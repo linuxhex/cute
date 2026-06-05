@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 pub(crate) const WORKTREE_LIST_SEPARATOR: &str = "\u{1e}";
+const BRANCH_INFO_SEPARATOR: char = '\u{1f}'; // Unit separator for branch info fields
 
 const ENCODED_VALUE_SEPARATOR: char = '\u{1f}';
 const WORKTREE_TAG: &str = "worktree";
@@ -11,6 +12,16 @@ pub(crate) struct GitBranchOnClickValue {
     pub(crate) branch_name: String,
     pub(crate) worktree_path: Option<String>,
     pub(crate) is_linked_worktree: bool,
+    /// Latest commit hash (short form)
+    pub(crate) latest_commit_hash: Option<String>,
+    /// Latest commit subject/message
+    pub(crate) latest_commit_subject: Option<String>,
+    /// Latest commit author
+    pub(crate) latest_commit_author: Option<String>,
+    /// Latest commit date (relative format like "2 days ago")
+    pub(crate) latest_commit_date: Option<String>,
+    /// Whether this is a remote branch
+    pub(crate) is_remote: bool,
 }
 
 impl GitBranchOnClickValue {
@@ -19,6 +30,11 @@ impl GitBranchOnClickValue {
             branch_name,
             worktree_path: None,
             is_linked_worktree: false,
+            latest_commit_hash: None,
+            latest_commit_subject: None,
+            latest_commit_author: None,
+            latest_commit_date: None,
+            is_remote: false,
         }
     }
 
@@ -27,40 +43,129 @@ impl GitBranchOnClickValue {
             branch_name,
             worktree_path,
             is_linked_worktree: true,
+            latest_commit_hash: None,
+            latest_commit_subject: None,
+            latest_commit_author: None,
+            latest_commit_date: None,
+            is_remote: false,
         }
+    }
+
+    pub(crate) fn with_commit_info(
+        mut self,
+        hash: Option<String>,
+        subject: Option<String>,
+        author: Option<String>,
+        date: Option<String>,
+    ) -> Self {
+        self.latest_commit_hash = hash;
+        self.latest_commit_subject = subject;
+        self.latest_commit_author = author;
+        self.latest_commit_date = date;
+        self
+    }
+
+    pub(crate) fn with_remote(mut self, is_remote: bool) -> Self {
+        self.is_remote = is_remote;
+        self
     }
 
     pub(crate) fn encode(&self) -> String {
+        // Format: branch_name\037worktree_tag\037path\037hash\037subject\037author\037date\037is_remote
+        let mut parts = vec![self.branch_name.clone()];
+
         if self.is_linked_worktree {
-            match &self.worktree_path {
-                Some(path) => format!(
-                    "{}{ENCODED_VALUE_SEPARATOR}{WORKTREE_TAG}{ENCODED_VALUE_SEPARATOR}{path}",
-                    self.branch_name
-                ),
-                None => format!(
-                    "{}{ENCODED_VALUE_SEPARATOR}{WORKTREE_TAG}",
-                    self.branch_name
-                ),
+            parts.push(WORKTREE_TAG.to_string());
+            if let Some(ref path) = self.worktree_path {
+                parts.push(path.clone());
             }
-        } else {
-            self.branch_name.clone()
         }
+
+        // Add commit info
+        if let Some(ref hash) = self.latest_commit_hash {
+            parts.push(hash.clone());
+        }
+        if let Some(ref subject) = self.latest_commit_subject {
+            parts.push(subject.clone());
+        }
+        if let Some(ref author) = self.latest_commit_author {
+            parts.push(author.clone());
+        }
+        if let Some(ref date) = self.latest_commit_date {
+            parts.push(date.clone());
+        }
+        if self.is_remote {
+            parts.push("remote".to_string());
+        }
+
+        parts.join(&ENCODED_VALUE_SEPARATOR.to_string())
     }
 
     pub(crate) fn decode(value: &str) -> Self {
-        let mut parts = value.splitn(3, ENCODED_VALUE_SEPARATOR);
-        let branch_name = parts.next().unwrap_or_default().to_string();
-
-        match parts.next() {
-            Some(WORKTREE_TAG) => {
-                let worktree_path = parts
-                    .next()
-                    .filter(|path| !path.is_empty())
-                    .map(str::to_string);
-                Self::linked_worktree(branch_name, worktree_path)
-            }
-            _ => Self::new(branch_name),
+        let parts: Vec<&str> = value.split(ENCODED_VALUE_SEPARATOR).collect();
+        if parts.is_empty() {
+            return Self::new(String::new());
         }
+
+        let branch_name = parts[0].to_string();
+        let mut result = Self::new(branch_name);
+
+        // Check for worktree tag
+        let mut idx = 1;
+        if idx < parts.len() && parts[idx] == WORKTREE_TAG {
+            result.is_linked_worktree = true;
+            idx += 1;
+            if idx < parts.len() && !parts[idx].is_empty() && parts[idx] != WORKTREE_TAG {
+                result.worktree_path = Some(parts[idx].to_string());
+                idx += 1;
+            }
+        }
+
+        // Parse remaining parts for commit info
+        // The format is: hash, subject, author, date, remote
+        let remaining: Vec<&str> = parts[idx..].to_vec();
+
+        // Find which parts are what by checking patterns
+        for (i, part) in remaining.iter().enumerate() {
+            if part.is_empty() {
+                continue;
+            }
+
+            // Check if it's a hash (7-8 hex characters)
+            if part.len() >= 7 && part.len() <= 10 && part.chars().all(|c| c.is_ascii_hexdigit()) {
+                if result.latest_commit_hash.is_none() {
+                    result.latest_commit_hash = Some(part.to_string());
+                    continue;
+                }
+            }
+
+            // Check if it's "remote" tag
+            if *part == "remote" {
+                result.is_remote = true;
+                continue;
+            }
+
+            // Check if it looks like a relative date
+            if part.contains("ago") || part.contains("day") || part.contains("week")
+                || part.contains("month") || part.contains("year") || part.contains("hour")
+                || part.contains("minute") || part.contains("second") {
+                if result.latest_commit_date.is_none() {
+                    result.latest_commit_date = Some(part.to_string());
+                    continue;
+                }
+            }
+
+            // If it's one of the first few non-hash, non-date parts, it's likely subject or author
+            if i < 3 {
+                if result.latest_commit_subject.is_none() && part.len() > 10 {
+                    result.latest_commit_subject = Some(part.to_string());
+                } else if result.latest_commit_author.is_none() && !part.contains(' ') && part.len() < 30 {
+                    result.latest_commit_author = Some(part.to_string());
+                }
+            }
+        }
+
+        result
     }
 }
 
@@ -68,6 +173,11 @@ struct ParsedGitBranchLine {
     branch_name: String,
     is_current: bool,
     is_linked_worktree: bool,
+    latest_commit_hash: Option<String>,
+    latest_commit_subject: Option<String>,
+    latest_commit_author: Option<String>,
+    latest_commit_date: Option<String>,
+    is_remote: bool,
 }
 
 pub(crate) fn filter_git_branch_on_click_values(
@@ -98,7 +208,7 @@ pub(crate) fn filter_git_branch_on_click_values(
             .into_iter()
             .chain(other_branches)
             .map(|branch| {
-                if branch.is_linked_worktree {
+                let value = if branch.is_linked_worktree {
                     GitBranchOnClickValue::linked_worktree(
                         branch.branch_name.clone(),
                         branch_to_worktree_path.get(&branch.branch_name).cloned(),
@@ -106,7 +216,14 @@ pub(crate) fn filter_git_branch_on_click_values(
                 } else {
                     GitBranchOnClickValue::new(branch.branch_name)
                 }
-                .encode()
+                .with_commit_info(
+                    branch.latest_commit_hash,
+                    branch.latest_commit_subject,
+                    branch.latest_commit_author,
+                    branch.latest_commit_date,
+                )
+                .with_remote(branch.is_remote);
+                value.encode()
             })
             .collect()
     })
@@ -118,6 +235,43 @@ fn parse_git_branch_line(line: &str) -> Option<ParsedGitBranchLine> {
         return None;
     }
 
+    // New format: branch_name\037hash\037subject\037author\037date
+    // Check if this line contains the separator
+    if trimmed.contains(BRANCH_INFO_SEPARATOR) {
+        let parts: Vec<&str> = trimmed.split(BRANCH_INFO_SEPARATOR).collect();
+        if parts.is_empty() {
+            return None;
+        }
+
+        let branch_name = parts[0].trim();
+        if branch_name.is_empty() {
+            return None;
+        }
+
+        // Check for status markers (* for current, + for linked worktree)
+        let (status_marker, clean_name) = if branch_name.starts_with('*') {
+            (Some('*'), branch_name[1..].trim())
+        } else if branch_name.starts_with('+') {
+            (Some('+'), branch_name[1..].trim())
+        } else {
+            (None, branch_name)
+        };
+
+        let is_remote = clean_name.starts_with("origin/") || clean_name.contains('/');
+
+        return Some(ParsedGitBranchLine {
+            branch_name: clean_name.to_string(),
+            is_current: status_marker == Some('*'),
+            is_linked_worktree: status_marker == Some('+'),
+            latest_commit_hash: parts.get(1).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()),
+            latest_commit_subject: parts.get(2).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()),
+            latest_commit_author: parts.get(3).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()),
+            latest_commit_date: parts.get(4).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()),
+            is_remote,
+        });
+    }
+
+    // Old format: just branch name with optional status marker
     let status_marker = ['*', '+'].into_iter().find_map(|marker| {
         trimmed.strip_prefix(marker).and_then(|rest| {
             rest.chars()
@@ -139,10 +293,17 @@ fn parse_git_branch_line(line: &str) -> Option<ParsedGitBranchLine> {
         return None;
     }
 
+    let is_remote = branch_name.starts_with("origin/") || branch_name.contains('/');
+
     Some(ParsedGitBranchLine {
         branch_name: branch_name.to_string(),
         is_current: status_marker == Some('*'),
         is_linked_worktree: status_marker == Some('+'),
+        latest_commit_hash: None,
+        latest_commit_subject: None,
+        latest_commit_author: None,
+        latest_commit_date: None,
+        is_remote,
     })
 }
 

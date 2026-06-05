@@ -149,6 +149,11 @@ impl RemoteDiffStateModel {
                         .map(|info| BranchEntry {
                             name: info.name.clone(),
                             is_main: info.is_main,
+                            latest_commit_hash: None,
+                            latest_commit_subject: None,
+                            latest_commit_author: None,
+                            latest_commit_date: None,
+                            is_remote: false,
                         })
                         .collect(),
                     Err(err) => {

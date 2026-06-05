@@ -651,7 +651,7 @@ impl BranchSelectorView {
         .finish();
 
         ConstrainedBox::new(left_scrollable)
-            .with_min_width(240.0)
+            .with_min_width(200.0)
             .finish()
     }
 
@@ -936,7 +936,7 @@ impl BranchSelectorView {
         .finish();
 
         ConstrainedBox::new(middle_scrollable)
-            .with_min_width(360.0)
+            .with_min_width(320.0)
             .finish()
     }
 
@@ -1086,7 +1086,7 @@ impl BranchSelectorView {
         .finish();
 
         ConstrainedBox::new(right_scrollable)
-            .with_min_width(240.0)
+            .with_min_width(200.0)
             .finish()
     }
 

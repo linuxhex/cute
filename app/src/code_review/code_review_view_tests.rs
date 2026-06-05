@@ -791,14 +791,29 @@ fn test_setup_dropdown_with_branches_includes_all_items() {
             if let Some(repo) = view.active_repo.as_mut() {
                 repo.available_branches = vec![
                     BranchEntry {
+                                    latest_commit_hash: None,
+                                    latest_commit_subject: None,
+                                    latest_commit_author: None,
+                                    latest_commit_date: None,
+                                    is_remote: false,
                         name: "main".to_string(),
                         is_main: true,
                     },
                     BranchEntry {
+                                    latest_commit_hash: None,
+                                    latest_commit_subject: None,
+                                    latest_commit_author: None,
+                                    latest_commit_date: None,
+                                    is_remote: false,
                         name: "feature-1".to_string(),
                         is_main: false,
                     },
                     BranchEntry {
+                                    latest_commit_hash: None,
+                                    latest_commit_subject: None,
+                                    latest_commit_author: None,
+                                    latest_commit_date: None,
+                                    is_remote: false,
                         name: "feature-2".to_string(),
                         is_main: false,
                     },
@@ -850,10 +865,20 @@ fn test_on_close_then_on_open_reinitializes_repo_state() {
             if let Some(repo) = view.active_repo.as_mut() {
                 repo.available_branches = vec![
                     BranchEntry {
+                                    latest_commit_hash: None,
+                                    latest_commit_subject: None,
+                                    latest_commit_author: None,
+                                    latest_commit_date: None,
+                                    is_remote: false,
                         name: "main".to_string(),
                         is_main: true,
                     },
                     BranchEntry {
+                                    latest_commit_hash: None,
+                                    latest_commit_subject: None,
+                                    latest_commit_author: None,
+                                    latest_commit_date: None,
+                                    is_remote: false,
                         name: "feature-1".to_string(),
                         is_main: false,
                     },
