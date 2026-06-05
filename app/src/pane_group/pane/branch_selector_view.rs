@@ -88,7 +88,15 @@ impl BranchSelectorView {
 
     pub fn set_branches(&mut self, branches: Vec<BranchInfo>, current_branch: Option<String>, ctx: &mut ViewContext<Self>) {
         self.state.branches = branches;
-        self.state.current_branch = current_branch;
+        self.state.current_branch = current_branch.clone();
+
+        // 自动选中当前分支
+        if let Some(ref current) = current_branch {
+            if let Some(idx) = self.state.branches.iter().position(|b| &b.name == current && !b.is_remote) {
+                self.state.select_branch(idx);
+            }
+        }
+
         ctx.notify();
     }
 
@@ -472,19 +480,24 @@ impl BranchSelectorView {
 
         let branch_count = self.state.branches.len();
         let local_count = self.state.branches.iter().filter(|b| !b.is_remote).count();
+        let remote_count = branch_count - local_count;
+
+        // 标题栏
         left_column.add_child(
             Container::new(
                 Flex::row()
                     .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
+                    .with_cross_axis_alignment(CrossAxisAlignment::Center)
                     .with_child(
-                        Text::new(
-                            format!("分支 ({} 本地, {} 远程)", local_count, branch_count - local_count),
-                            font_family,
-                            font_size,
-                        )
-                        .with_color(theme.foreground().into_solid())
-                        .with_style(Properties::default().weight(Weight::Semibold))
-                        .finish(),
+                        Text::new("分支".to_string(), font_family, font_size * 1.1)
+                            .with_color(theme.foreground().into_solid())
+                            .with_style(Properties::default().weight(Weight::Bold))
+                            .finish(),
+                    )
+                    .with_child(
+                        Text::new(format!("{} 本地 / {} 远程", local_count, remote_count), font_family, font_size * 0.85)
+                            .with_color(theme.sub_text_color(theme.surface_1()).into_solid())
+                            .finish(),
                     )
                     .finish(),
             )
@@ -518,19 +531,35 @@ impl BranchSelectorView {
             }
         }
 
-        let mut branch_list = Flex::column().with_spacing(6.0);
+        let mut branch_list = Flex::column().with_spacing(4.0);
 
         for (group_name, branches_in_group) in grouped_branches {
             // 分组标题
+            let is_local = group_name == "本地";
             branch_list.add_child(
                 Container::new(
-                    Text::new(group_name.clone(), font_family, font_size * 0.9)
-                        .with_color(theme.ansi_fg_blue())
-                        .with_style(Properties::default().weight(Weight::Semibold))
+                    Flex::row()
+                        .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                        .with_spacing(6.0)
+                        .with_child(
+                            Text::new(if is_local { "📁" } else { "🌐" }, font_family, font_size * 0.9)
+                                .finish(),
+                        )
+                        .with_child(
+                            Text::new(group_name.clone(), font_family, font_size * 0.9)
+                                .with_color(if is_local { theme.ansi_fg_green() } else { theme.ansi_fg_blue() })
+                                .with_style(Properties::default().weight(Weight::Semibold))
+                                .finish(),
+                        )
+                        .with_child(
+                            Text::new(format!("({})", branches_in_group.len()), font_family, font_size * 0.8)
+                                .with_color(theme.sub_text_color(theme.surface_1()).into_solid())
+                                .finish(),
+                        )
                         .finish(),
                 )
-                .with_padding_top(8.0)
-                .with_padding_bottom(4.0)
+                .with_padding_top(10.0)
+                .with_padding_bottom(6.0)
                 .finish(),
             );
 
@@ -545,45 +574,33 @@ impl BranchSelectorView {
                     theme.surface_1()
                 };
 
-                let text_color = if is_current {
-                    theme.ansi_fg_green()
-                } else {
-                    theme.foreground().into_solid()
-                };
+                let mut branch_item = Flex::column().with_spacing(4.0);
 
-                let mut branch_item = Flex::row()
+                // 第一行：分支名 + 状态
+                let mut row1 = Flex::row()
                     .with_cross_axis_alignment(CrossAxisAlignment::Center)
-                    .with_spacing(10.0);
-
-                // 分支图标
-                let branch_icon = if branch.is_remote { "⑂" } else { "⎇" };
-                branch_item.add_child(
-                    Text::new(branch_icon.to_string(), font_family, font_size)
-                        .with_color(if is_current {
-                            theme.ansi_fg_green()
-                        } else {
-                            theme.sub_text_color(theme.surface_1()).into_solid()
-                        })
-                        .finish(),
-                );
+                    .with_spacing(8.0);
 
                 // 当前分支标记
                 if is_current {
-                    branch_item.add_child(
+                    row1.add_child(
                         Container::new(
                             Text::new("●".to_string(), font_family, font_size * 0.7)
                                 .with_color(theme.ansi_fg_green())
                                 .finish(),
                         )
-                        .with_padding_right(2.0)
                         .finish(),
                     );
                 }
 
                 // 分支名称
-                branch_item.add_child(
-                    Text::new(branch.name.clone(), font_family, font_size * 1.05)
-                        .with_color(text_color)
+                row1.add_child(
+                    Text::new(branch.name.clone(), font_family, font_size)
+                        .with_color(if is_current {
+                            theme.ansi_fg_green()
+                        } else {
+                            theme.foreground().into_solid()
+                        })
                         .with_style(if is_current {
                             Properties::default().weight(Weight::Bold)
                         } else {
@@ -592,35 +609,49 @@ impl BranchSelectorView {
                         .finish(),
                 );
 
-                // 最后提交信息
+                branch_item.add_child(row1.finish());
+
+                // 第二行：提交信息
                 if let Some(commit) = &branch.last_commit {
+                    let mut row2 = Flex::row()
+                        .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                        .with_spacing(6.0);
+
                     let hash_short: String = commit.hash.chars().take(7).collect();
-                    branch_item.add_child(
-                        Text::new(hash_short, font_family, font_size * 0.85)
+                    row2.add_child(
+                        Text::new(hash_short, font_family, font_size * 0.8)
                             .with_color(theme.ansi_fg_yellow())
                             .finish(),
                     );
 
-                    let msg = if commit.message.len() > 30 {
-                        format!("{}...", &commit.message.chars().take(30).collect::<String>())
+                    let msg = if commit.message.len() > 25 {
+                        format!("{}...", &commit.message.chars().take(25).collect::<String>())
                     } else {
                         commit.message.clone()
                     };
-                    branch_item.add_child(
-                        Text::new(msg, font_family, font_size * 0.9)
+                    row2.add_child(
+                        Text::new(msg, font_family, font_size * 0.85)
                             .with_color(theme.sub_text_color(theme.surface_1()).into_solid())
                             .finish(),
                     );
+
+                    row2.add_child(
+                        Text::new(commit.timestamp.format("%m-%d").to_string(), font_family, font_size * 0.75)
+                            .with_color(theme.sub_text_color(theme.surface_1()).into_solid())
+                            .finish(),
+                    );
+
+                    branch_item.add_child(row2.finish());
                 }
 
                 let branch_container = EventHandler::new(
                     Container::new(branch_item.finish())
                         .with_background(bg_color)
                         .with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.0)))
-                        .with_padding_top(10.0)
-                        .with_padding_bottom(10.0)
-                        .with_padding_left(14.0)
-                        .with_padding_right(14.0)
+                        .with_padding_top(6.0)
+                        .with_padding_bottom(6.0)
+                        .with_padding_left(10.0)
+                        .with_padding_right(10.0)
                         .finish(),
                 )
                 .on_left_mouse_down(move |ctx, _, _| {
@@ -637,7 +668,7 @@ impl BranchSelectorView {
             }
         }
 
-        left_column.add_child(Container::new(branch_list.finish()).with_padding_top(6.0).finish());
+        left_column.add_child(Container::new(branch_list.finish()).with_padding_top(4.0).finish());
 
         let left_scrollable = ClippedScrollable::vertical(
             self.state.branch_scroll_state.clone(),
@@ -819,20 +850,21 @@ impl BranchSelectorView {
                     for (commit_idx, commit) in branch.recent_commits.iter().enumerate() {
                         let hash_short: String = commit.hash.chars().take(7).collect();
 
-                        let mut commit_item = Flex::column().with_spacing(4.0);
+                        let mut commit_item = Flex::column().with_spacing(6.0);
 
+                        // 第一行：hash + 时间
                         let mut commit_header = Flex::row()
                             .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
                             .with_cross_axis_alignment(CrossAxisAlignment::Center);
 
                         let mut left_part = Flex::row()
                             .with_cross_axis_alignment(CrossAxisAlignment::Center)
-                            .with_spacing(6.0);
+                            .with_spacing(8.0);
 
                         if let Some(graph_line) = &commit.graph_line {
                             let graph_text = convert_graph_to_display(graph_line);
                             left_part.add_child(
-                                Text::new(graph_text, font_family, font_size * 0.9)
+                                Text::new(graph_text, font_family, font_size * 0.85)
                                     .with_color(theme.ansi_fg_cyan())
                                     .finish(),
                             );
@@ -847,12 +879,11 @@ impl BranchSelectorView {
 
                         commit_header.add_child(left_part.finish());
 
-                        // 时间
                         commit_header.add_child(
                             Text::new(
                                 commit.timestamp.format("%m-%d %H:%M").to_string(),
                                 font_family,
-                                font_size * 0.85,
+                                font_size * 0.8,
                             )
                             .with_color(theme.sub_text_color(theme.surface_1()).into_solid())
                             .finish(),
@@ -860,9 +891,9 @@ impl BranchSelectorView {
 
                         commit_item.add_child(commit_header.finish());
 
-                        // 提交消息
-                        let msg = if commit.message.len() > 60 {
-                            format!("{}...", commit.message.chars().take(60).collect::<String>())
+                        // 第二行：提交消息
+                        let msg = if commit.message.len() > 50 {
+                            format!("{}...", commit.message.chars().take(50).collect::<String>())
                         } else {
                             commit.message.clone()
                         };
@@ -872,12 +903,12 @@ impl BranchSelectorView {
                                 .finish(),
                         );
 
-                        // 作者信息
+                        // 第三行：作者信息
                         commit_item.add_child(
                             Text::new(
-                                format!("{} <{}>", commit.author, commit.author_email),
+                                format!("by {}", commit.author),
                                 font_family,
-                                font_size * 0.85,
+                                font_size * 0.8,
                             )
                             .with_color(theme.ansi_fg_cyan())
                             .finish(),
@@ -910,7 +941,7 @@ impl BranchSelectorView {
 
                         if commit_idx < branch.recent_commits.len() - 1 {
                             middle_column.add_child(
-                                Container::new(Empty::new().finish()).with_padding_top(6.0).finish(),
+                                Container::new(Empty::new().finish()).with_padding_top(4.0).finish(),
                             );
                         }
                     }
