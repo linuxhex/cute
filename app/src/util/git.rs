@@ -39,6 +39,33 @@ pub fn list_local_branches_sync(_repo_path: &Path) -> HashSet<String> {
     HashSet::new()
 }
 
+/// Returns the set of remote branch names for the repo at `repo_path`.
+/// Returns branch names in format "remote/branch" (e.g., "origin/main").
+/// Returns an empty set on any failure.
+#[cfg(feature = "local_fs")]
+pub fn list_remote_branches_sync(repo_path: &Path) -> HashSet<String> {
+    let output = command::blocking::Command::new("git")
+        .args(["branch", "--list", "-r", "--format=%(refname:short)"])
+        .current_dir(repo_path)
+        .stdout(command::Stdio::piped())
+        .stderr(command::Stdio::null())
+        .output();
+
+    match output {
+        Ok(out) if out.status.success() => String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .map(|line| line.trim().to_string())
+            .filter(|line| !line.is_empty())
+            .collect(),
+        _ => HashSet::new(),
+    }
+}
+
+#[cfg(not(feature = "local_fs"))]
+pub fn list_remote_branches_sync(_repo_path: &Path) -> HashSet<String> {
+    HashSet::new()
+}
+
 /// Fetches the current git branch.
 #[cfg(not(feature = "local_fs"))]
 pub async fn detect_current_branch(_repo_path: &Path) -> Result<String> {
@@ -445,6 +472,39 @@ pub async fn get_commit_files(repo_path: &Path, hash: &str) -> Result<Vec<FileCh
 
 #[cfg(not(feature = "local_fs"))]
 pub async fn get_commit_files(_repo_path: &Path, _hash: &str) -> Result<Vec<FileChangeEntry>> {
+    Err(anyhow!("Not supported on wasm"))
+}
+
+/// Get commit history for a specific branch
+/// Returns up to `limit` commits from the branch
+#[cfg(feature = "local_fs")]
+pub async fn get_branch_commits(
+    repo_path: &Path,
+    branch_name: &str,
+    limit: usize,
+) -> Result<Vec<Commit>> {
+    let limit_arg = format!("-{}", limit);
+    let output = run_git_command(
+        repo_path,
+        &[
+            "log",
+            &limit_arg,
+            branch_name,
+            "--format=COMMIT:%H\t%s",
+            "--numstat",
+        ],
+    )
+    .await?;
+
+    parse_commit_log(&output)
+}
+
+#[cfg(not(feature = "local_fs"))]
+pub async fn get_branch_commits(
+    _repo_path: &Path,
+    _branch_name: &str,
+    _limit: usize,
+) -> Result<Vec<Commit>> {
     Err(anyhow!("Not supported on wasm"))
 }
 
@@ -1013,6 +1073,16 @@ pub async fn create_pr(
 pub struct BranchEntry {
     pub name: String,
     pub is_main: bool,
+    /// Latest commit hash (short form)
+    pub latest_commit_hash: Option<String>,
+    /// Latest commit subject/message
+    pub latest_commit_subject: Option<String>,
+    /// Latest commit author
+    pub latest_commit_author: Option<String>,
+    /// Latest commit date (relative format like "2 days ago")
+    pub latest_commit_date: Option<String>,
+    /// Whether this is a remote branch
+    pub is_remote: bool,
 }
 
 /// Gets git branches, sorted by commit date (most recent first).
@@ -1057,11 +1127,14 @@ async fn fetch_branch_list_with_main(
 ) -> Result<Vec<BranchEntry>> {
     let count_arg = format!("--count={}", max_branch_count.unwrap_or(100));
 
+    // Format includes: refname, objectname (hash), subject, author, committerdate
+    let format_arg = format!("--format=%(refname:short)%00%(objectname:short)%00%(contents:subject)%00%(authorname)%00%(committerdate:relative)");
+
     let mut args = vec![
         "for-each-ref",
         count_arg.as_str(),
         "--sort=-committerdate",
-        "--format=%(refname:short)",
+        &format_arg,
         "refs/heads",
     ];
 
@@ -1076,21 +1149,36 @@ async fn fetch_branch_list_with_main(
 
     let mut branches = Vec::new();
 
-    for branch in output.lines() {
-        let branch = branch.trim();
-        if branch.is_empty() {
+    for line in output.lines() {
+        let line = line.trim();
+        if line.is_empty() {
             continue;
         }
+
+        // Parse the line: refname\0hash\0subject\0author\0date
+        let parts: Vec<&str> = line.split('\0').collect();
+        if parts.is_empty() {
+            continue;
+        }
+
+        let branch_name = parts[0].trim();
 
         // Skip HEAD pointer and detached HEAD states
-        if branch.contains("HEAD") || branch.starts_with('(') {
+        if branch_name.contains("HEAD") || branch_name.starts_with('(') {
             continue;
         }
 
-        let is_main = branch == main_branch || branch == main_branch.trim_start_matches("origin/");
+        let is_remote = branch_name.starts_with("origin/") || branch_name.contains('/');
+        let is_main = branch_name == main_branch || branch_name == main_branch.trim_start_matches("origin/");
+
         branches.push(BranchEntry {
-            name: branch.to_string(),
+            name: branch_name.to_string(),
             is_main,
+            latest_commit_hash: parts.get(1).map(|s| s.trim().to_string()),
+            latest_commit_subject: parts.get(2).map(|s| s.trim().to_string()),
+            latest_commit_author: parts.get(3).map(|s| s.trim().to_string()),
+            latest_commit_date: parts.get(4).map(|s| s.trim().to_string()),
+            is_remote,
         });
     }
 
@@ -1192,4 +1280,266 @@ fn count_lines_if_text_file(path: &Path) -> u32 {
         return 0;
     }
     bytecount::count(&content, b'\n') as u32
+}
+
+/// Checkout a branch
+#[cfg(feature = "local_fs")]
+pub async fn checkout_branch(repo_path: &Path, branch_name: &str) -> Result<()> {
+    log::debug!("[GIT OPERATION] checkout_branch: {}", branch_name);
+    run_git_command(repo_path, &["checkout", branch_name]).await?;
+    Ok(())
+}
+
+#[cfg(not(feature = "local_fs"))]
+pub async fn checkout_branch(_repo_path: &Path, _branch_name: &str) -> Result<()> {
+    Err(anyhow!("Not supported on wasm"))
+}
+
+/// Merge a branch into the current branch
+#[cfg(feature = "local_fs")]
+pub async fn merge_branch(repo_path: &Path, branch_name: &str) -> Result<()> {
+    log::debug!("[GIT OPERATION] merge_branch: {}", branch_name);
+    run_git_command(repo_path, &["merge", branch_name]).await?;
+    Ok(())
+}
+
+#[cfg(not(feature = "local_fs"))]
+pub async fn merge_branch(_repo_path: &Path, _branch_name: &str) -> Result<()> {
+    Err(anyhow!("Not supported on wasm"))
+}
+
+/// Delete a local branch
+#[cfg(feature = "local_fs")]
+pub async fn delete_branch(repo_path: &Path, branch_name: &str) -> Result<()> {
+    log::debug!("[GIT OPERATION] delete_branch: {}", branch_name);
+    run_git_command(repo_path, &["branch", "-D", branch_name]).await?;
+    Ok(())
+}
+
+#[cfg(not(feature = "local_fs"))]
+pub async fn delete_branch(_repo_path: &Path, _branch_name: &str) -> Result<()> {
+    Err(anyhow!("Not supported on wasm"))
+}
+
+/// 获取所有分支列表（本地和远程）
+#[cfg(feature = "local_fs")]
+pub async fn list_all_branches(repo_path: &Path) -> Result<Vec<String>> {
+    log::debug!("[GIT OPERATION] list_all_branches");
+    let output = run_git_command(
+        repo_path,
+        &["branch", "--all", "--format=%(refname:short)"],
+    )
+    .await?;
+    Ok(output
+        .lines()
+        .map(|line| line.trim().to_string())
+        .filter(|line| !line.is_empty())
+        .collect())
+}
+
+#[cfg(not(feature = "local_fs"))]
+pub async fn list_all_branches(_repo_path: &Path) -> Result<Vec<String>> {
+    Err(anyhow!("Not supported on wasm"))
+}
+
+/// 获取分支的最后一次提交信息
+#[cfg(feature = "local_fs")]
+pub async fn get_branch_last_commit(repo_path: &Path, branch_name: &str) -> Result<Option<Commit>> {
+    log::debug!("[GIT OPERATION] get_branch_last_commit: {}", branch_name);
+    let output = run_git_command(
+        repo_path,
+        &[
+            "log",
+            "-1",
+            branch_name,
+            "--format=%H\t%s\t%an\t%ae\t%at",
+        ],
+    )
+    .await?;
+
+    let line = output.lines().next();
+    if let Some(line) = line {
+        let parts: Vec<&str> = line.split('\t').collect();
+        if parts.len() >= 5 {
+            return Ok(Some(Commit {
+                hash: parts[0].to_string(),
+                subject: parts[1].to_string(),
+                files_changed: 0,
+                additions: 0,
+                deletions: 0,
+            }));
+        }
+    }
+    Ok(None)
+}
+
+#[cfg(not(feature = "local_fs"))]
+pub async fn get_branch_last_commit(
+    _repo_path: &Path,
+    _branch_name: &str,
+) -> Result<Option<Commit>> {
+    Err(anyhow!("Not supported on wasm"))
+}
+
+/// 获取两个分支之间的改动文件列表
+#[cfg(feature = "local_fs")]
+pub async fn get_changed_files_between_branches(
+    repo_path: &Path,
+    from_branch: &str,
+    to_branch: &str,
+) -> Result<Vec<FileChangeEntry>> {
+    log::debug!(
+        "[GIT OPERATION] get_changed_files_between_branches: {} -> {}",
+        from_branch,
+        to_branch
+    );
+    let range = format!("{}..{}", from_branch, to_branch);
+    let output = run_git_command(repo_path, &["diff", "--numstat", &range]).await?;
+
+    let mut entries = Vec::new();
+    for line in output.lines() {
+        if line.is_empty() {
+            continue;
+        }
+        let parts: Vec<&str> = line.split('\t').collect();
+        if parts.len() >= 3 {
+            entries.push(FileChangeEntry {
+                path: parts[2].to_string(),
+                additions: parts[0].parse().unwrap_or(0),
+                deletions: parts[1].parse().unwrap_or(0),
+            });
+        }
+    }
+    Ok(entries)
+}
+
+#[cfg(not(feature = "local_fs"))]
+pub async fn get_changed_files_between_branches(
+    _repo_path: &Path,
+    _from_branch: &str,
+    _to_branch: &str,
+) -> Result<Vec<FileChangeEntry>> {
+    Err(anyhow!("Not supported on wasm"))
+}
+
+/// 获取文件的 diff 内容
+#[cfg(feature = "local_fs")]
+pub async fn get_file_diff(
+    repo_path: &Path,
+    file_path: &str,
+    from_branch: &str,
+    to_branch: &str,
+) -> Result<String> {
+    log::debug!(
+        "[GIT OPERATION] get_file_diff: {} ({} -> {})",
+        file_path,
+        from_branch,
+        to_branch
+    );
+    let range = format!("{}..{}", from_branch, to_branch);
+    run_git_command(repo_path, &["diff", &range, "--", file_path]).await
+}
+
+#[cfg(not(feature = "local_fs"))]
+pub async fn get_file_diff(
+    _repo_path: &Path,
+    _file_path: &str,
+    _from_branch: &str,
+    _to_branch: &str,
+) -> Result<String> {
+    Err(anyhow!("Not supported on wasm"))
+}
+
+/// 获取分支统计（领先/落后提交数）
+#[cfg(feature = "local_fs")]
+pub async fn get_branch_ahead_behind(
+    repo_path: &Path,
+    branch_name: &str,
+    base_branch: &str,
+) -> Result<(u32, u32)> {
+    log::debug!(
+        "[GIT OPERATION] get_branch_ahead_behind: {} vs {}",
+        branch_name,
+        base_branch
+    );
+    let output = run_git_command(
+        repo_path,
+        &[
+            "rev-list",
+            "--left-right",
+            "--count",
+            &format!("{}...{}", branch_name, base_branch),
+        ],
+    )
+    .await?;
+
+    let parts: Vec<&str> = output.trim().split_whitespace().collect();
+    if parts.len() >= 2 {
+        let ahead: u32 = parts[0].parse().unwrap_or(0);
+        let behind: u32 = parts[1].parse().unwrap_or(0);
+        Ok((ahead, behind))
+    } else {
+        Ok((0, 0))
+    }
+}
+
+#[cfg(not(feature = "local_fs"))]
+pub async fn get_branch_ahead_behind(
+    _repo_path: &Path,
+    _branch_name: &str,
+    _base_branch: &str,
+) -> Result<(u32, u32)> {
+    Err(anyhow!("Not supported on wasm"))
+}
+
+/// 创建新分支
+#[cfg(feature = "local_fs")]
+pub async fn create_branch(repo_path: &Path, branch_name: &str, from_branch: Option<&str>) -> Result<()> {
+    log::debug!("[GIT OPERATION] create_branch: {} from {:?}", branch_name, from_branch);
+    match from_branch {
+        Some(from) => {
+            run_git_command(repo_path, &["branch", branch_name, from]).await?;
+        }
+        None => {
+            run_git_command(repo_path, &["branch", branch_name]).await?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(not(feature = "local_fs"))]
+pub async fn create_branch(
+    _repo_path: &Path,
+    _branch_name: &str,
+    _from_branch: Option<&str>,
+) -> Result<()> {
+    Err(anyhow!("Not supported on wasm"))
+}
+
+/// Detect current branch synchronously
+#[cfg(feature = "local_fs")]
+pub fn detect_current_branch_sync(repo_path: &Path) -> Option<String> {
+    let output = command::blocking::Command::new("git")
+        .args(["branch", "--show-current"])
+        .current_dir(repo_path)
+        .stdout(command::Stdio::piped())
+        .stderr(command::Stdio::null())
+        .output();
+
+    match output {
+        Ok(out) if out.status.success() => {
+            let branch = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            if branch.is_empty() {
+                None
+            } else {
+                Some(branch)
+            }
+        }
+        _ => None,
+    }
+}
+
+#[cfg(not(feature = "local_fs"))]
+pub fn detect_current_branch_sync(_repo_path: &Path) -> Option<String> {
+    None
 }
