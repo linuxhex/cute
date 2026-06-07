@@ -1169,7 +1169,8 @@ async fn fetch_branch_list_with_main(
         }
 
         let is_remote = branch_name.starts_with("origin/") || branch_name.contains('/');
-        let is_main = branch_name == main_branch || branch_name == main_branch.trim_start_matches("origin/");
+        let is_main =
+            branch_name == main_branch || branch_name == main_branch.trim_start_matches("origin/");
 
         branches.push(BranchEntry {
             name: branch_name.to_string(),
@@ -1325,11 +1326,8 @@ pub async fn delete_branch(_repo_path: &Path, _branch_name: &str) -> Result<()> 
 #[cfg(feature = "local_fs")]
 pub async fn list_all_branches(repo_path: &Path) -> Result<Vec<String>> {
     log::debug!("[GIT OPERATION] list_all_branches");
-    let output = run_git_command(
-        repo_path,
-        &["branch", "--all", "--format=%(refname:short)"],
-    )
-    .await?;
+    let output =
+        run_git_command(repo_path, &["branch", "--all", "--format=%(refname:short)"]).await?;
     Ok(output
         .lines()
         .map(|line| line.trim().to_string())
@@ -1348,12 +1346,7 @@ pub async fn get_branch_last_commit(repo_path: &Path, branch_name: &str) -> Resu
     log::debug!("[GIT OPERATION] get_branch_last_commit: {}", branch_name);
     let output = run_git_command(
         repo_path,
-        &[
-            "log",
-            "-1",
-            branch_name,
-            "--format=%H\t%s\t%an\t%ae\t%at",
-        ],
+        &["log", "-1", branch_name, "--format=%H\t%s\t%an\t%ae\t%at"],
     )
     .await?;
 
@@ -1494,8 +1487,16 @@ pub async fn get_branch_ahead_behind(
 
 /// 创建新分支
 #[cfg(feature = "local_fs")]
-pub async fn create_branch(repo_path: &Path, branch_name: &str, from_branch: Option<&str>) -> Result<()> {
-    log::debug!("[GIT OPERATION] create_branch: {} from {:?}", branch_name, from_branch);
+pub async fn create_branch(
+    repo_path: &Path,
+    branch_name: &str,
+    from_branch: Option<&str>,
+) -> Result<()> {
+    log::debug!(
+        "[GIT OPERATION] create_branch: {} from {:?}",
+        branch_name,
+        from_branch
+    );
     match from_branch {
         Some(from) => {
             run_git_command(repo_path, &["branch", branch_name, from]).await?;

@@ -51,32 +51,54 @@ impl PaneContent for BranchSelectorPane {
 
         let pane_id = self.id();
         let child = self.view.as_ref(ctx).child(ctx);
-        ctx.subscribe_to_view(&child, move |pane_group, _, event, ctx| {
-            match event {
-                BranchSelectorViewEvent::Pane(pane_event) => {
-                    pane_group.handle_pane_event(pane_id, pane_event, ctx);
-                }
-                BranchSelectorViewEvent::BranchSelected { index } => {
-                    pane_group.handle_branch_selected(pane_id, *index, ctx);
-                }
-                BranchSelectorViewEvent::CommitSelected { commit_index } => {
-                    pane_group.handle_commit_selected(pane_id, *commit_index, ctx);
-                }
-                BranchSelectorViewEvent::FileSelected { file_index } => {
-                    pane_group.handle_file_selected(pane_id, *file_index, ctx);
-                }
-                BranchSelectorViewEvent::CloseRequested => {
-                    pane_group.handle_pane_event(pane_id, &crate::pane_group::PaneEvent::Close, ctx);
-                }
-                BranchSelectorViewEvent::SwitchBranch { branch_name } => {
-                    pane_group.handle_switch_branch(branch_name.clone(), ctx);
-                }
-                BranchSelectorViewEvent::MergeBranch { branch_name } => {
-                    pane_group.handle_merge_branch(branch_name.clone(), ctx);
-                }
-                BranchSelectorViewEvent::DeleteBranch { branch_name } => {
-                    pane_group.handle_delete_branch(branch_name.clone(), ctx);
-                }
+        ctx.subscribe_to_view(&child, move |pane_group, _, event, ctx| match event {
+            BranchSelectorViewEvent::Pane(pane_event) => {
+                pane_group.handle_pane_event(pane_id, pane_event, ctx);
+            }
+            BranchSelectorViewEvent::BranchSelected { index } => {
+                pane_group.handle_branch_selected(pane_id, *index, ctx);
+            }
+            BranchSelectorViewEvent::CommitSelected { commit_index } => {
+                pane_group.handle_commit_selected(pane_id, *commit_index, ctx);
+            }
+            BranchSelectorViewEvent::FileSelected { file_index } => {
+                pane_group.handle_file_selected(pane_id, *file_index, ctx);
+            }
+            BranchSelectorViewEvent::CloseRequested => {
+                pane_group.handle_pane_event(pane_id, &crate::pane_group::PaneEvent::Close, ctx);
+            }
+            BranchSelectorViewEvent::SwitchBranch { branch_name } => {
+                pane_group.handle_switch_branch(branch_name.clone(), ctx);
+            }
+            BranchSelectorViewEvent::MergeBranch { branch_name } => {
+                pane_group.handle_merge_branch(branch_name.clone(), ctx);
+            }
+            BranchSelectorViewEvent::DeleteBranch { branch_name } => {
+                pane_group.handle_delete_branch(branch_name.clone(), ctx);
+            }
+            BranchSelectorViewEvent::OpenDiffRequested => {
+                pane_group.handle_open_diff_for_selected_file(pane_id, ctx);
+            }
+            BranchSelectorViewEvent::CreateBranchFromCommit { base_ref } => {
+                pane_group.handle_create_branch_from_commit(base_ref.clone(), ctx);
+            }
+            BranchSelectorViewEvent::ViewCommitDetails { commit_hash } => {
+                pane_group.handle_view_commit_details(commit_hash.clone(), ctx);
+            }
+            BranchSelectorViewEvent::ResetToCommit { commit_hash } => {
+                pane_group.handle_reset_to_commit(commit_hash.clone(), ctx);
+            }
+            BranchSelectorViewEvent::CherryPick { commit_hash } => {
+                pane_group.handle_cherry_pick(commit_hash.clone(), ctx);
+            }
+            BranchSelectorViewEvent::OpenInEditor { file_path } => {
+                pane_group.handle_open_in_editor(file_path.clone(), ctx);
+            }
+            BranchSelectorViewEvent::ViewFileHistory { file_path } => {
+                pane_group.handle_view_file_history(file_path.clone(), ctx);
+            }
+            BranchSelectorViewEvent::ViewInBrowser { branch_name } => {
+                pane_group.handle_view_in_browser(branch_name.clone(), ctx);
             }
         });
     }

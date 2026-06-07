@@ -146,9 +146,15 @@ impl GitBranchOnClickValue {
             }
 
             // Check if it looks like a relative date
-            if part.contains("ago") || part.contains("day") || part.contains("week")
-                || part.contains("month") || part.contains("year") || part.contains("hour")
-                || part.contains("minute") || part.contains("second") {
+            if part.contains("ago")
+                || part.contains("day")
+                || part.contains("week")
+                || part.contains("month")
+                || part.contains("year")
+                || part.contains("hour")
+                || part.contains("minute")
+                || part.contains("second")
+            {
                 if result.latest_commit_date.is_none() {
                     result.latest_commit_date = Some(part.to_string());
                     continue;
@@ -159,7 +165,10 @@ impl GitBranchOnClickValue {
             if i < 3 {
                 if result.latest_commit_subject.is_none() && part.len() > 10 {
                     result.latest_commit_subject = Some(part.to_string());
-                } else if result.latest_commit_author.is_none() && !part.contains(' ') && part.len() < 30 {
+                } else if result.latest_commit_author.is_none()
+                    && !part.contains(' ')
+                    && part.len() < 30
+                {
                     result.latest_commit_author = Some(part.to_string());
                 }
             }
@@ -263,10 +272,22 @@ fn parse_git_branch_line(line: &str) -> Option<ParsedGitBranchLine> {
             branch_name: clean_name.to_string(),
             is_current: status_marker == Some('*'),
             is_linked_worktree: status_marker == Some('+'),
-            latest_commit_hash: parts.get(1).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()),
-            latest_commit_subject: parts.get(2).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()),
-            latest_commit_author: parts.get(3).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()),
-            latest_commit_date: parts.get(4).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()),
+            latest_commit_hash: parts
+                .get(1)
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty()),
+            latest_commit_subject: parts
+                .get(2)
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty()),
+            latest_commit_author: parts
+                .get(3)
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty()),
+            latest_commit_date: parts
+                .get(4)
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty()),
             is_remote,
         });
     }
