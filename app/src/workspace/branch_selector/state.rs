@@ -132,6 +132,10 @@ pub struct FileDiff {
     pub new_content: Option<String>,
     /// 差异块列表
     pub hunks: Vec<DiffHunk>,
+    /// 是否为二进制文件（如图片）
+    pub is_binary: bool,
+    /// 图片本地文件路径（工作区图片）
+    pub image_local_path: Option<String>,
 }
 
 /// 文件历史记录项

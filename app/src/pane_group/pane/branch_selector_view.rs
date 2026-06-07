@@ -7,7 +7,7 @@ use warpui::elements::{
     Border, ChildAnchor, ChildView, ClippedScrollable, ConstrainedBox, Container, CornerRadius,
     CrossAxisAlignment, DispatchEventResult, Empty, EventHandler, Fill, Flex, Hoverable,
     MainAxisAlignment, MouseStateHandle, OffsetPositioning, ParentAnchor, ParentElement,
-    ParentOffsetBounds, Radius, SavePosition, ScrollbarWidth, Shrinkable, Stack, Text,
+    ParentOffsetBounds, Padding, Radius, SavePosition, ScrollbarWidth, Shrinkable, Stack, Text,
 };
 use warpui::fonts::{FamilyId, Properties, Weight};
 use warpui::{
@@ -687,97 +687,152 @@ impl BranchSelectorView {
                 .finish(),
         );
 
-        // Diff内容
-        let mut diff_content = Flex::column();
-        for hunk in &diff.hunks {
-            diff_content.add_child(
-                Container::new(
-                    Text::new(
-                        format!(
-                            "@@ -{},{} +{},{} @@",
-                            hunk.old_start, hunk.old_count, hunk.new_start, hunk.new_count
-                        ),
-                        font_family,
-                        font_size * 0.85,
-                    )
-                    .with_color(theme.ansi_fg_blue())
-                    .finish(),
-                )
-                .with_background(theme.surface_2())
-                .with_padding_left(12.0)
-                .with_padding_top(4.0)
-                .with_padding_bottom(4.0)
-                .finish(),
-            );
+        // 判断是否为图片
+        if diff.is_binary {
+            // 图片 Diff 视图
+            let mut diff_content = Flex::column().with_spacing(16.0);
 
-            for line in &hunk.lines {
-                let bg_color: Fill = match line.line_type {
-                    DiffLineType::Context => theme.surface_1().into(),
-                    DiffLineType::Delete => theme.ansi_bg_red().into(),
-                    DiffLineType::Add => theme.ansi_bg_green().into(),
-                };
-                let (text_color, prefix) = match line.line_type {
-                    DiffLineType::Context => (theme.foreground().into_solid(), " "),
-                    DiffLineType::Delete => (theme.ansi_fg_red(), "-"),
-                    DiffLineType::Add => (theme.ansi_fg_green(), "+"),
-                };
-
-                let line_num_text = match (&line.old_line, &line.new_line) {
-                    (Some(old), Some(new)) => format!("{:4} {:4} ", old, new),
-                    (Some(old), None) => format!("{:4}     ", old),
-                    (None, Some(new)) => format!("     {:4} ", new),
-                    (None, None) => "          ".to_string(),
-                };
-
-                let mut line_row = Flex::row().with_spacing(8.0);
-                line_row.add_child(
-                    Text::new(line_num_text, font_family, font_size * 0.8)
-                        .with_color(theme.sub_text_color(theme.surface_1()).into_solid())
-                        .finish(),
-                );
-
-                let line_text = format!("{}{}", prefix, line.content);
-                line_row.add_child(
-                    Text::new(line_text, font_family, font_size * 0.9)
-                        .with_color(text_color)
-                        .finish(),
-                );
-
+            if let Some(ref image_path) = diff.image_local_path {
+                // 显示图片路径信息
                 diff_content.add_child(
-                    Container::new(line_row.finish())
-                        .with_background(bg_color)
-                        .with_padding_left(12.0)
-                        .with_padding_right(12.0)
-                        .with_padding_top(2.0)
-                        .with_padding_bottom(2.0)
+                    Container::new(
+                        Flex::column()
+                            .with_spacing(8.0)
+                            .with_child(
+                                Text::new(
+                                    "📷 图片文件".to_string(),
+                                    font_family,
+                                    font_size * 1.1,
+                                )
+                                .with_color(theme.foreground().into_solid())
+                                .with_style(Properties::default().weight(Weight::Bold))
+                                .finish(),
+                            )
+                            .with_child(
+                                Text::new(
+                                    image_path.clone(),
+                                    font_family,
+                                    font_size * 0.9,
+                                )
+                                .with_color(theme.sub_text_color(theme.surface_1()).into_solid())
+                                .finish(),
+                            )
+                            .finish(),
+                    )
+                    .with_padding(Padding::uniform(32.0))
+                    .finish(),
+                );
+            } else {
+                // 无法获取本地路径时显示提示
+                diff_content.add_child(
+                    Container::new(
+                        Text::new(
+                            format!("图片文件: {}", diff.file_path),
+                            font_family,
+                            font_size,
+                        )
+                        .with_color(theme.foreground().into_solid())
                         .finish(),
+                    )
+                    .with_padding(Padding::uniform(32.0))
+                    .finish(),
                 );
             }
-        }
 
-        // 可滚动的Diff内容区域
-        let diff_scrollable = ClippedScrollable::vertical(
-            self.state.diff_scroll_state.clone(),
-            diff_content.finish(),
-            ScrollbarWidth::Custom(8.0),
-            theme.nonactive_ui_detail().into(),
-            theme.active_ui_detail().into(),
-            ElementFill::None,
-        )
-        .with_overlayed_scrollbar()
-        .finish();
-
-        modal_content.add_child(
-            Shrinkable::new(
-                1.0,
-                Container::new(diff_scrollable)
-                    .with_padding_top(8.0)
-                    .with_padding_left(24.0)
-                    .with_padding_right(24.0)
+            modal_content.add_child(diff_content.finish());
+        } else {
+            // 文本 Diff 视图
+            let mut diff_content = Flex::column();
+            for hunk in &diff.hunks {
+                diff_content.add_child(
+                    Container::new(
+                        Text::new(
+                            format!(
+                                "@@ -{},{} +{},{} @@",
+                                hunk.old_start, hunk.old_count, hunk.new_start, hunk.new_count
+                            ),
+                            font_family,
+                            font_size * 0.85,
+                        )
+                        .with_color(theme.ansi_fg_blue())
+                        .finish(),
+                    )
+                    .with_background(theme.surface_2())
+                    .with_padding_left(12.0)
+                    .with_padding_top(4.0)
+                    .with_padding_bottom(4.0)
                     .finish(),
+                );
+
+                for line in &hunk.lines {
+                    let bg_color: Fill = match line.line_type {
+                        DiffLineType::Context => theme.surface_1().into(),
+                        DiffLineType::Delete => theme.ansi_bg_red().into(),
+                        DiffLineType::Add => theme.ansi_bg_green().into(),
+                    };
+                    let (text_color, prefix) = match line.line_type {
+                        DiffLineType::Context => (theme.foreground().into_solid(), " "),
+                        DiffLineType::Delete => (theme.ansi_fg_red(), "-"),
+                        DiffLineType::Add => (theme.ansi_fg_green(), "+"),
+                    };
+
+                    let line_num_text = match (&line.old_line, &line.new_line) {
+                        (Some(old), Some(new)) => format!("{:4} {:4} ", old, new),
+                        (Some(old), None) => format!("{:4}     ", old),
+                        (None, Some(new)) => format!("     {:4} ", new),
+                        (None, None) => "          ".to_string(),
+                    };
+
+                    let mut line_row = Flex::row().with_spacing(8.0);
+                    line_row.add_child(
+                        Text::new(line_num_text, font_family, font_size * 0.8)
+                            .with_color(theme.sub_text_color(theme.surface_1()).into_solid())
+                            .finish(),
+                    );
+
+                    let line_text = format!("{}{}", prefix, line.content);
+                    line_row.add_child(
+                        Text::new(line_text, font_family, font_size * 0.9)
+                            .with_color(text_color)
+                            .finish(),
+                    );
+
+                    diff_content.add_child(
+                        Container::new(line_row.finish())
+                            .with_background(bg_color)
+                            .with_padding_left(12.0)
+                            .with_padding_right(12.0)
+                            .with_padding_top(2.0)
+                            .with_padding_bottom(2.0)
+                            .finish(),
+                    );
+                }
+            }
+
+            // 可滚动的Diff内容区域
+            let diff_scrollable = ClippedScrollable::vertical(
+                self.state.diff_scroll_state.clone(),
+                diff_content.finish(),
+                ScrollbarWidth::Custom(8.0),
+                theme.nonactive_ui_detail().into(),
+                theme.active_ui_detail().into(),
+                ElementFill::None,
             )
-            .finish(),
-        );
+            .with_overlayed_scrollbar()
+            .finish();
+
+            modal_content.add_child(
+                Shrinkable::new(
+                    1.0,
+                    Container::new(diff_scrollable)
+                        .with_padding_top(8.0)
+                        .with_padding_left(24.0)
+                        .with_padding_right(24.0)
+                        .finish(),
+                )
+                .finish(),
+            );
+        }
 
         // Modal容器 - 居中显示，带阴影
         let modal_container = Container::new(modal_content.finish())
