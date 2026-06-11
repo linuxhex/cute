@@ -118,8 +118,6 @@ use crate::pane_group::focus_state::{PaneFocusHandle, PaneGroupFocusEvent};
 use crate::pane_group::pane::{view, BackingView, PaneEvent};
 use crate::pane_group::PaneId;
 use crate::quit_warning::UnsavedStateSummary;
-#[cfg(feature = "local_fs")]
-use crate::server::telemetry::CodePanelsFileOpenEntrypoint;
 use crate::settings::AISettings;
 use crate::settings_view::SettingsSection;
 use crate::terminal::cli_agent::{
