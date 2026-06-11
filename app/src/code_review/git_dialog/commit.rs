@@ -4,7 +4,6 @@
 
 use std::path::Path;
 
-use warp_core::send_telemetry_from_ctx;
 use warp_core::ui::appearance::Appearance;
 use warpui::elements::{
     ChildView, ClippedScrollStateHandle, Container, CornerRadius, CrossAxisAlignment, Element,
@@ -445,15 +444,6 @@ pub(super) fn start_confirm(me: &mut GitDialog, ctx: &mut ViewContext<GitDialog>
                     show_toast(user_facing_git_error(&err.to_string()), ctx);
                 }
             }
-            send_telemetry_from_ctx!(
-                CodeReviewTelemetryEvent::GitDialogCompleted {
-                    is_local: Some(true),
-                    operation,
-                    status,
-                    error,
-                },
-                ctx
-            );
             // Success or failure, the dialog is done and the parent should
             // close it and refresh.
             ctx.emit(GitDialogEvent::Completed);

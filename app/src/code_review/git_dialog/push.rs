@@ -7,7 +7,6 @@
 
 use std::collections::HashMap;
 
-use warp_core::send_telemetry_from_ctx;
 use warp_core::ui::appearance::Appearance;
 use warpui::elements::{
     Border, ClippedScrollStateHandle, ClippedScrollable, ConstrainedBox, Container, CornerRadius,
@@ -166,19 +165,6 @@ pub(super) fn start_confirm(me: &mut GitDialog, ctx: &mut ViewContext<GitDialog>
                     show_toast(user_facing_git_error(&e.to_string()), ctx);
                 }
             }
-            send_telemetry_from_ctx!(
-                CodeReviewTelemetryEvent::GitDialogCompleted {
-                    is_local: Some(true),
-                    operation: if publish {
-                        GitOperationKind::Publish
-                    } else {
-                        GitOperationKind::Push
-                    },
-                    status,
-                    error,
-                },
-                ctx
-            );
             let _ = me;
             ctx.emit(GitDialogEvent::Completed);
         },
