@@ -29,9 +29,7 @@ use warpui::{
 };
 
 use crate::code::editor::{add_color, remove_color};
-use crate::code_review::telemetry_event::{
-    CodeReviewTelemetryEvent, GitDialogStatus, GitOperationKind,
-};
+use crate::code_review::telemetry_event::GitOperationKind;
 use crate::settings::AISettings;
 #[cfg(feature = "local_tty")]
 use crate::terminal::local_shell::LocalShellState;

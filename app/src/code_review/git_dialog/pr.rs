@@ -18,9 +18,7 @@ use crate::code_review::git_dialog::{
     should_send_git_ops_ai_request, show_toast, user_facing_git_error, GitDialog, GitDialogAction,
     GitDialogEvent, GitDialogMode,
 };
-use crate::code_review::telemetry_event::{
-    CodeReviewTelemetryEvent, GitDialogStatus, GitOperationKind,
-};
+use crate::code_review::telemetry_event::GitDialogStatus;
 use crate::server::server_api::ai::AIClient;
 use crate::server::server_api::ServerApiProvider;
 use crate::ui_components::icons::Icon;
