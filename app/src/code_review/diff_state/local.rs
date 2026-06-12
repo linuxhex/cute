@@ -1380,7 +1380,7 @@ impl LocalDiffStateModel {
             Ok(metadata) => {
                 self.metadata = Some(metadata);
             }
-            Err(e) => {
+            Err(_e) => {
                 self.metadata = None;
             }
         }
@@ -1413,8 +1413,8 @@ impl LocalDiffStateModel {
                 .tracked_diff_load_start_time
                 .take()
                 .map(|start| start.elapsed()),
-            Err(e) => {
-                let load_duration = self
+            Err(_e) => {
+                let _load_duration = self
                     .tracked_diff_load_start_time
                     .take()
                     .map(|start| start.elapsed());

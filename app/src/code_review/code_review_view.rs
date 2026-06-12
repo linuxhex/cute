@@ -2404,7 +2404,7 @@ impl CodeReviewView {
     fn invalidate_all(
         &mut self,
         diff_data: Option<&GitDiffWithBaseContent>,
-        load_duration: Option<Duration>,
+        _load_duration: Option<Duration>,
         ctx: &mut ViewContext<Self>,
     ) {
         if self.active_repo.is_none() {
@@ -2474,8 +2474,8 @@ impl CodeReviewView {
         self.viewported_list_state = Self::create_list_state(ctx);
 
         let file_states_vec = self.build_view_state_for_file_diffs(&diff_data.files, ctx);
-        let is_local = self.repo_is_local();
-        let diff_mode = self.diff_state_model.as_ref(ctx).diff_mode(ctx);
+        let _is_local = self.repo_is_local();
+        let _diff_mode = self.diff_state_model.as_ref(ctx).diff_mode(ctx);
 
         if let Some(repo) = self.active_repo.as_mut() {
             repo.state = CodeReviewViewState::Loaded(LoadedState {
@@ -2712,7 +2712,7 @@ impl CodeReviewView {
 
     fn delete_comment_by_id(&mut self, id: CommentId, ctx: &mut ViewContext<Self>) {
         if let Some(model) = self.active_comment_model.clone() {
-            let is_imported = model
+            let _is_imported = model
                 .read(ctx, |batch, _| {
                     batch
                         .get_review_comment_by_id(id)
@@ -3511,7 +3511,7 @@ impl CodeReviewView {
         }
 
         if !newly_imported_ids.is_empty() {
-            let (active_count, outdated_count) = relocated_comments
+            let (_active_count, _outdated_count) = relocated_comments
                 .iter()
                 .filter(|c| newly_imported_ids.contains(&c.id))
                 .fold((0usize, 0usize), |(active, outdated), c| {
@@ -4134,9 +4134,9 @@ impl CodeReviewView {
     ) {
         match result {
             ReviewSubmissionResult::Success {
-                comment_count,
-                file_count,
-                destination,
+                comment_count: _comment_count,
+                file_count: _file_count,
+                destination: _destination,
             } => {
                 log::info!("Successfully submitted review comments to terminal");
 
@@ -5560,7 +5560,7 @@ impl CodeReviewView {
             if let Some(routing) = terminal_view.update(ctx, |tv, ctx| {
                 tv.try_send_text_to_cli_agent_or_rich_input(prompt, ctx)
             }) {
-                let destination = match routing {
+                let _destination = match routing {
                     CliAgentRouting::RichInput => CodeReviewContextDestination::RichInput,
                     CliAgentRouting::Pty => CodeReviewContextDestination::Pty,
                 };
@@ -5627,7 +5627,7 @@ impl CodeReviewView {
         {
             let active_cli_agent = terminal_view.read(ctx, |tv, ctx| tv.active_cli_agent(ctx));
 
-            let diff_set_scope = match &scope {
+            let _diff_set_scope = match &scope {
                 DiffSetScope::All => DiffSetContextScope::All,
                 DiffSetScope::File(_) => DiffSetContextScope::File,
             };
@@ -5652,7 +5652,7 @@ impl CodeReviewView {
                     let routing = terminal_view.update(ctx, |tv, ctx| {
                         tv.send_diff_context_to_cli_agent_or_rich_input(&file_diffs, ctx)
                     });
-                    let destination = match routing {
+                    let _destination = match routing {
                         Some(CliAgentRouting::RichInput) => CodeReviewContextDestination::RichInput,
                         _ => CodeReviewContextDestination::Pty,
                     };
@@ -7045,7 +7045,7 @@ impl TypedActionView for CodeReviewView {
                     .as_ref()
                     .is_some_and(|h| h.is_maximized(ctx));
 
-                let state_change = if is_currently_maximized {
+                let _state_change = if is_currently_maximized {
                     PaneStateChange::Minimized
                 } else {
                     PaneStateChange::Maximized
