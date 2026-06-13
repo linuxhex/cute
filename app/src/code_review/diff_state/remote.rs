@@ -4,18 +4,14 @@
 //! since remote_server has been removed. All remote diff state functionality
 //! should use the local backend instead.
 
-use std::path::PathBuf;
 
-use anyhow::Result;
-use instant::Instant;
 use warp_util::remote_path::RemotePath;
 use warpui::{ModelContext, SingletonEntity};
 
 use super::{
-    DiffMetadata, DiffMode, DiffState, DiffStateModelEvent, DiffStats, FileDiffAndContent,
-    GitDiffData, GitDiffWithBaseContent,
+    DiffMode, DiffState, DiffStateModelEvent, DiffStats,
 };
-use crate::util::git::{BranchEntry, Commit};
+use crate::util::git::Commit;
 
 /// Stub remote diff state model. Construction panics since remote_server has been removed.
 pub struct RemoteDiffStateModel {

@@ -5840,7 +5840,7 @@ impl CodeReviewView {
                             ctx,
                         )
                     });
-                    let destination = match routing {
+                    let _destination = match routing {
                         Some(CliAgentRouting::RichInput) => CodeReviewContextDestination::RichInput,
                         _ => CodeReviewContextDestination::Pty,
                     };

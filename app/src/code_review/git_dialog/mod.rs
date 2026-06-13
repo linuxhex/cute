@@ -792,7 +792,7 @@ impl TypedActionView for GitDialog {
         match action {
             GitDialogAction::Cancel => {
                 if !self.loading {
-                    let operation = match &self.mode {
+                    let _operation = match &self.mode {
                         GitDialogMode::Commit(state) => match state.intent {
                             CommitIntent::CommitOnly => GitOperationKind::CommitOnly,
                             CommitIntent::CommitAndPush => GitOperationKind::CommitAndPush,
