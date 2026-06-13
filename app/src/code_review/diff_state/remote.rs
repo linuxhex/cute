@@ -64,8 +64,8 @@ impl RemoteDiffStateModel {
         unimplemented!("RemoteDiffStateModel::upstream_differs_from_main: remote_server has been removed")
     }
 
-    pub fn is_git_operation_blocked(&self) -> bool {
-        unimplemented!("RemoteDiffStateModel::is_git_operation_blocked: remote_server has been removed")
+    pub fn is_git_operation_blocked(&self, _ctx: &warpui::AppContext) -> bool {
+        false
     }
 
     pub fn has_head(&self) -> bool {
