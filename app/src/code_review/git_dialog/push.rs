@@ -7,7 +7,6 @@
 
 use std::collections::HashMap;
 
-use warp_core::send_telemetry_from_ctx;
 use warp_core::ui::appearance::Appearance;
 use warpui::elements::{
     Border, ClippedScrollStateHandle, ClippedScrollable, ConstrainedBox, Container, CornerRadius,
@@ -22,9 +21,7 @@ use crate::code_review::git_dialog::{
     interactive_path_future, render_branch_section, render_chevron_icon, render_file_list,
     show_toast, user_facing_git_error, GitDialog, GitDialogAction, GitDialogEvent, GitDialogMode,
 };
-use crate::code_review::telemetry_event::{
-    CodeReviewTelemetryEvent, GitDialogStatus, GitOperationKind,
-};
+use crate::code_review::telemetry_event::GitDialogStatus;
 use crate::ui_components::icons::Icon;
 use crate::util::git::{Commit, FileChangeEntry};
 
@@ -148,7 +145,7 @@ pub(super) fn start_confirm(me: &mut GitDialog, ctx: &mut ViewContext<GitDialog>
             crate::util::git::run_push(&repo_path, &branch, path_env.as_deref()).await
         },
         move |me, result, ctx| {
-            let (status, error) = match &result {
+            let (_status, _error) = match &result {
                 Ok(_) => (GitDialogStatus::Succeeded, None),
                 Err(err) => (GitDialogStatus::Failed, Some(err.to_string())),
             };
@@ -166,19 +163,6 @@ pub(super) fn start_confirm(me: &mut GitDialog, ctx: &mut ViewContext<GitDialog>
                     show_toast(user_facing_git_error(&e.to_string()), ctx);
                 }
             }
-            send_telemetry_from_ctx!(
-                CodeReviewTelemetryEvent::GitDialogCompleted {
-                    is_local: Some(true),
-                    operation: if publish {
-                        GitOperationKind::Publish
-                    } else {
-                        GitOperationKind::Push
-                    },
-                    status,
-                    error,
-                },
-                ctx
-            );
             let _ = me;
             ctx.emit(GitDialogEvent::Completed);
         },
