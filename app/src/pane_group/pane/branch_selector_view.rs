@@ -2,15 +2,15 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 
 use pathfinder_geometry::vector::vec2f;
-use warp_core::ui::appearance::Appearance;
-use warpui::elements::{
+use cute_core::ui::appearance::Appearance;
+use cuteui::elements::{
     Border, ChildAnchor, ChildView, ClippedScrollable, ConstrainedBox, Container, CornerRadius,
     CrossAxisAlignment, DispatchEventResult, Empty, EventHandler, Fill, Flex, Hoverable,
     MainAxisAlignment, MouseStateHandle, OffsetPositioning, ParentAnchor, ParentElement,
     ParentOffsetBounds, Padding, Radius, SavePosition, ScrollbarWidth, Shrinkable, Stack, Text,
 };
-use warpui::fonts::{FamilyId, Properties, Weight};
-use warpui::{
+use cuteui::fonts::{FamilyId, Properties, Weight};
+use cuteui::{
     AppContext, Element, Entity, EventContext, ModelHandle, SingletonEntity as _, TypedActionView,
     UpdateView, View, ViewContext, ViewHandle,
 };
@@ -2002,7 +2002,7 @@ impl BackingView for BranchSelectorView {
             title: "Git Branches".to_string(),
             title_secondary: None,
             title_style: None,
-            title_clip_config: warpui::text_layout::ClipConfig::start(),
+            title_clip_config: cuteui::text_layout::ClipConfig::start(),
             title_max_width: None,
             left_of_title: None,
             right_of_title: None,
@@ -2171,7 +2171,7 @@ impl TypedActionView for BranchSelectorView {
                 self.state.close_context_menu();
                 // 复制到剪贴板
                 ctx.clipboard()
-                    .write(warpui::clipboard::ClipboardContent::plain_text(
+                    .write(cuteui::clipboard::ClipboardContent::plain_text(
                         hash.clone(),
                     ));
                 ctx.notify();
@@ -2180,7 +2180,7 @@ impl TypedActionView for BranchSelectorView {
                 self.state.close_context_menu();
                 // 复制到剪贴板
                 ctx.clipboard()
-                    .write(warpui::clipboard::ClipboardContent::plain_text(
+                    .write(cuteui::clipboard::ClipboardContent::plain_text(
                         path.clone(),
                     ));
                 ctx.notify();

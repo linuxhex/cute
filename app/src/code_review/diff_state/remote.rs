@@ -5,8 +5,8 @@
 //! should use the local backend instead.
 
 
-use warp_util::remote_path::RemotePath;
-use warpui::{ModelContext, SingletonEntity};
+use cute_util::remote_path::RemotePath;
+use cuteui::{ModelContext, SingletonEntity};
 
 use super::{
     DiffMode, DiffState, DiffStateModelEvent, DiffStats,
@@ -60,7 +60,7 @@ impl RemoteDiffStateModel {
         unimplemented!("RemoteDiffStateModel::upstream_differs_from_main: remote_server has been removed")
     }
 
-    pub fn is_git_operation_blocked(&self, _ctx: &warpui::AppContext) -> bool {
+    pub fn is_git_operation_blocked(&self, _ctx: &cuteui::AppContext) -> bool {
         false
     }
 
@@ -89,7 +89,7 @@ impl RemoteDiffStateModel {
     }
 }
 
-impl warpui::Entity for RemoteDiffStateModel {
+impl cuteui::Entity for RemoteDiffStateModel {
     type Event = DiffStateModelEvent;
 }
 

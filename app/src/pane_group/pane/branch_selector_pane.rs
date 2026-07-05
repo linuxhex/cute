@@ -1,4 +1,4 @@
-use warpui::{AppContext, ModelHandle, View, ViewContext, ViewHandle};
+use cuteui::{AppContext, ModelHandle, View, ViewContext, ViewHandle};
 
 use super::branch_selector_view::{BranchSelectorView, BranchSelectorViewEvent};
 use crate::app_state::LeafContents;

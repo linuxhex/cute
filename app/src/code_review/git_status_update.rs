@@ -5,8 +5,8 @@ use crate::util::git::{PrInfo, RepositoryInfo};
 #[cfg(feature = "local_fs")]
 use settings::Setting as _;
 #[cfg(feature = "local_fs")]
-use warpui::ModelContext;
-use warpui::{Entity, SingletonEntity};
+use cuteui::ModelContext;
+use cuteui::{Entity, SingletonEntity};
 #[cfg(feature = "local_fs")]
 use {
     crate::report_if_error,
@@ -26,7 +26,7 @@ use {
         collections::{HashMap, HashSet},
         time::Duration,
     },
-    warpui::{r#async::SpawnedFutureHandle, EntityId, ModelHandle, WeakModelHandle},
+    cuteui::{r#async::SpawnedFutureHandle, EntityId, ModelHandle, WeakModelHandle},
 };
 
 #[cfg(feature = "local_fs")]

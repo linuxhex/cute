@@ -1,7 +1,7 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
-use warpui::elements::ClippedScrollStateHandle;
+use cuteui::elements::ClippedScrollStateHandle;
 
 /// 分支信息
 #[derive(Debug, Clone, Serialize, Deserialize)]
