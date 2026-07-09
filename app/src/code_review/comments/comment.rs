@@ -2,7 +2,7 @@ use std::fmt::{Display, Formatter};
 
 use chrono::{DateTime, Local};
 use cute_editor::render::model::LineCount;
-use warp_multi_agent_api::{self as api};
+use cute_multi_agent_api::{self as api};
 
 use crate::ai::agent::{CurrentHead, DiffBase};
 use crate::code::buffer_location::LocalOrRemotePath;
