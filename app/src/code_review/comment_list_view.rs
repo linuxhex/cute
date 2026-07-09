@@ -47,7 +47,7 @@ use crate::code_review::comments::{
     ReviewCommentBatch, ReviewCommentBatchEvent,
 };
 use crate::menu::{Event, Menu, MenuItem, MenuItemFields};
-use crate::notebooks::editor::view::{EditorViewEvent, RichTextEditorView};
+use crate::cloud_stub_types::{EditorViewEvent, RichTextEditorView};
 use crate::settings::AISettings;
 use crate::ui_components::icons::Icon;
 use crate::view_components::action_button::{
@@ -80,10 +80,9 @@ fn markdown_to_html(
 ) -> Option<String> {
     editor_view.read(ctx, |view, ctx| {
         let model = view.model();
-        model.read(ctx, |model, ctx| {
-            let buffer = model.content();
-            let range = CharOffset::from(1)..buffer.as_ref(ctx).max_charoffset();
-            buffer.as_ref(ctx).ranges_as_html(vec1![range], ctx)
+        model.read(ctx, |_model, _ctx| {
+            // Stub: comment HTML rendering not available without notebook editor
+            None::<String>
         })
     })
 }

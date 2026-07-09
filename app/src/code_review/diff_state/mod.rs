@@ -1,9 +1,6 @@
 //! Unified diff state module.
 //!
-//! [`DiffStateModel`] is an enum that provides a unified API over local and remote models.
-//! It holds one of [`LocalDiffStateModel`] or [`RemoteDiffStateModel`] and dispatches
-//! operations to whichever is active.
-//! All consumers should use `DiffStateModel` rather than accessing sub-models directly.
+//! [`DiffStateModel`] is a wrapper around [`LocalDiffStateModel`].
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -11,7 +8,7 @@ use std::time::Duration;
 
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
-use cute_util::remote_path::RemotePath;
+
 use cute_util::standardized_path::StandardizedPath;
 use cuteui::{AppContext, ModelContext, ModelHandle};
 
@@ -23,8 +20,7 @@ mod local;
 pub(crate) use local::diff_metadata_against_head;
 pub use local::LocalDiffStateModel;
 
-mod remote;
-pub use remote::RemoteDiffStateModel;
+
 
 // -- Shared types ──────────────────────────────────────────────────────
 
@@ -328,14 +324,9 @@ pub enum DiffStateModelEvent {
 
 // ── Unified model ────────────────────────────────────────────────────────
 
-/// Unified diff state model that dispatches to a local or remote backend.
-///
-/// Only one variant is populated at a time, since a diff state belongs to
-/// exactly one repository (either local or remote). All consumers should
-/// interact with this enum rather than accessing sub-models directly.
-pub enum DiffStateModel {
-    Local(ModelHandle<LocalDiffStateModel>),
-    Remote(ModelHandle<RemoteDiffStateModel>),
+/// Unified diff state model that wraps a local backend.
+pub struct DiffStateModel {
+    local: ModelHandle<LocalDiffStateModel>,
 }
 
 impl cuteui::Entity for DiffStateModel {
@@ -343,31 +334,12 @@ impl cuteui::Entity for DiffStateModel {
 }
 
 impl DiffStateModel {
-    // ── Construction ─────────────────────────────────────────────────
-
-    /// Creates a new local-backed `DiffStateModel`. The wrapper subscribes
-    /// to the inner model so it can forward events.
     pub fn new_local(path: PathBuf, ctx: &mut ModelContext<Self>) -> Self {
         let repo_path = Some(path.display().to_string());
         let local = ctx.add_model(|ctx| LocalDiffStateModel::new(repo_path, ctx));
         ctx.subscribe_to_model(&local, Self::forward_event);
-        Self::Local(local)
+        Self { local }
     }
-
-    /// Creates a new remote-backed `DiffStateModel`. The model is
-    /// session-agnostic and is keyed by `(host_id, repo, mode)`; the
-    /// `RemoteServerManager` resolves a connected session for the host at
-    /// every outbound RPC, so the wrapper does not need to thread a
-    /// `SessionId` through. Callers must ensure a session for the host is
-    /// connected before constructing.
-    pub fn new_remote(remote_path: RemotePath, ctx: &mut ModelContext<Self>) -> Self {
-        let remote =
-            ctx.add_model(|ctx| RemoteDiffStateModel::new(remote_path, DiffMode::default(), ctx));
-        ctx.subscribe_to_model(&remote, Self::forward_event);
-        Self::Remote(remote)
-    }
-
-    // ── Event forwarding ─────────────────────────────────────────────
 
     fn forward_event(&mut self, event: &DiffStateModelEvent, ctx: &mut ModelContext<Self>) {
         match event {
@@ -401,86 +373,49 @@ impl DiffStateModel {
         }
     }
 
-    // ── Unified read API ─────────────────────────────────────────────
-
     pub(crate) fn get(&self, ctx: &AppContext) -> DiffState {
-        match self {
-            Self::Local(m) => m.as_ref(ctx).get(),
-            Self::Remote(m) => m.as_ref(ctx).get(),
-        }
+        self.local.as_ref(ctx).get()
     }
 
     pub(crate) fn diff_mode(&self, ctx: &AppContext) -> DiffMode {
-        match self {
-            Self::Local(m) => m.as_ref(ctx).diff_mode(),
-            Self::Remote(m) => m.as_ref(ctx).diff_mode(),
-        }
+        self.local.as_ref(ctx).diff_mode()
     }
 
     pub(crate) fn get_uncommitted_stats(&self, ctx: &AppContext) -> Option<DiffStats> {
-        match self {
-            Self::Local(m) => m.as_ref(ctx).get_uncommitted_stats(),
-            Self::Remote(m) => m.as_ref(ctx).get_uncommitted_stats(),
-        }
+        self.local.as_ref(ctx).get_uncommitted_stats()
     }
 
     pub(crate) fn get_main_branch_name(&self, ctx: &AppContext) -> Option<String> {
-        match self {
-            Self::Local(m) => m.as_ref(ctx).get_main_branch_name(),
-            Self::Remote(m) => m.as_ref(ctx).get_main_branch_name(),
-        }
+        self.local.as_ref(ctx).get_main_branch_name()
     }
 
     pub fn get_current_branch_name(&self, ctx: &AppContext) -> Option<String> {
-        match self {
-            Self::Local(m) => m.as_ref(ctx).get_current_branch_name(),
-            Self::Remote(m) => m.as_ref(ctx).get_current_branch_name(),
-        }
+        self.local.as_ref(ctx).get_current_branch_name()
     }
 
     pub(crate) fn is_on_main_branch(&self, ctx: &AppContext) -> bool {
-        match self {
-            Self::Local(m) => m.as_ref(ctx).is_on_main_branch(),
-            Self::Remote(m) => m.as_ref(ctx).is_on_main_branch(),
-        }
+        self.local.as_ref(ctx).is_on_main_branch()
     }
 
     pub(crate) fn unpushed_commits<'a>(&self, ctx: &'a AppContext) -> &'a [Commit] {
-        match self {
-            Self::Local(m) => m.as_ref(ctx).unpushed_commits(),
-            Self::Remote(m) => m.as_ref(ctx).unpushed_commits(),
-        }
+        self.local.as_ref(ctx).unpushed_commits()
     }
 
     pub(crate) fn upstream_ref<'a>(&self, ctx: &'a AppContext) -> Option<&'a str> {
-        match self {
-            Self::Local(m) => m.as_ref(ctx).upstream_ref(),
-            Self::Remote(m) => m.as_ref(ctx).upstream_ref(),
-        }
+        self.local.as_ref(ctx).upstream_ref()
     }
 
     pub(crate) fn upstream_differs_from_main(&self, ctx: &AppContext) -> bool {
-        match self {
-            Self::Local(m) => m.as_ref(ctx).upstream_differs_from_main(),
-            Self::Remote(m) => m.as_ref(ctx).upstream_differs_from_main(),
-        }
+        self.local.as_ref(ctx).upstream_differs_from_main()
     }
 
     pub(crate) fn is_git_operation_blocked(&self, ctx: &AppContext) -> bool {
-        match self {
-            Self::Local(m) => m.as_ref(ctx).is_git_operation_blocked(ctx),
-            Self::Remote(m) => m.as_ref(ctx).is_git_operation_blocked(ctx),
-        }
+        self.local.as_ref(ctx).is_git_operation_blocked(ctx)
     }
 
     pub(crate) fn has_head(&self, ctx: &AppContext) -> bool {
-        match self {
-            Self::Local(m) => m.as_ref(ctx).has_head(),
-            Self::Remote(m) => m.as_ref(ctx).has_head(),
-        }
+        self.local.as_ref(ctx).has_head()
     }
-
-    // ── Unified write API ─────────────────────────────────────────────
 
     pub(crate) fn set_diff_mode(
         &self,
@@ -489,18 +424,9 @@ impl DiffStateModel {
         track_load_duration: bool,
         ctx: &mut ModelContext<Self>,
     ) {
-        match self {
-            Self::Local(local) => {
-                local.update(ctx, |local, ctx| {
-                    local.set_diff_mode(mode, should_fetch_base, track_load_duration, ctx);
-                });
-            }
-            Self::Remote(model) => {
-                model.update(ctx, |model, ctx| {
-                    model.set_diff_mode(mode, track_load_duration, ctx);
-                });
-            }
-        }
+        self.local.update(ctx, |local, ctx| {
+            local.set_diff_mode(mode, should_fetch_base, track_load_duration, ctx);
+        });
     }
 
     pub(crate) fn set_diff_mode_and_fetch_base(
@@ -508,18 +434,9 @@ impl DiffStateModel {
         mode: DiffMode,
         ctx: &mut ModelContext<Self>,
     ) {
-        match self {
-            Self::Local(local) => {
-                local.update(ctx, |local, ctx| {
-                    local.set_diff_mode_and_fetch_base(mode, ctx);
-                });
-            }
-            Self::Remote(model) => {
-                model.update(ctx, |model, ctx| {
-                    model.set_diff_mode(mode, true, ctx);
-                });
-            }
-        }
+        self.local.update(ctx, |local, ctx| {
+            local.set_diff_mode_and_fetch_base(mode, ctx);
+        });
     }
 
     pub(crate) fn load_diffs_for_current_repo(
@@ -528,18 +445,9 @@ impl DiffStateModel {
         track_load_duration: bool,
         ctx: &mut ModelContext<Self>,
     ) {
-        match self {
-            Self::Local(local) => {
-                local.update(ctx, |local, ctx| {
-                    local.load_diffs_for_current_repo(should_fetch_base, track_load_duration, ctx);
-                });
-            }
-            Self::Remote(remote) => {
-                remote.update(ctx, |remote, ctx| {
-                    remote.fetch_fresh_snapshot(track_load_duration, ctx);
-                });
-            }
-        }
+        self.local.update(ctx, |local, ctx| {
+            local.load_diffs_for_current_repo(should_fetch_base, track_load_duration, ctx);
+        });
     }
 
     pub(crate) fn set_code_review_metadata_refresh_enabled(
@@ -547,40 +455,21 @@ impl DiffStateModel {
         enabled: bool,
         ctx: &mut ModelContext<Self>,
     ) {
-        match self {
-            Self::Local(local) => {
-                local.update(ctx, |local, ctx| {
-                    local.set_code_review_metadata_refresh_enabled(enabled, ctx);
-                });
-            }
-            Self::Remote(_) => {}
-        }
+        self.local.update(ctx, |local, ctx| {
+            local.set_code_review_metadata_refresh_enabled(enabled, ctx);
+        });
     }
 
     pub(crate) fn fetch_branches(&self, ctx: &mut ModelContext<Self>) {
-        match self {
-            Self::Local(local) => {
-                local.update(ctx, |local, ctx| {
-                    local.fetch_branches(ctx);
-                });
-            }
-            Self::Remote(model) => {
-                model.update(ctx, |model, ctx| {
-                    model.fetch_branches(ctx);
-                });
-            }
-        }
+        self.local.update(ctx, |local, ctx| {
+            local.fetch_branches(ctx);
+        });
     }
 
     pub(crate) fn refresh_metadata_after_git_operation(&self, ctx: &mut ModelContext<Self>) {
-        match self {
-            Self::Local(local) => {
-                local.update(ctx, |local, ctx| {
-                    local.refresh_metadata_after_git_operation(ctx);
-                });
-            }
-            Self::Remote(_) => {}
-        }
+        self.local.update(ctx, |local, ctx| {
+            local.refresh_metadata_after_git_operation(ctx);
+        });
     }
 
     pub(crate) fn discard_files(
@@ -590,46 +479,25 @@ impl DiffStateModel {
         branch_name: Option<String>,
         ctx: &mut ModelContext<Self>,
     ) {
-        match self {
-            Self::Local(local) => {
-                local.update(ctx, |local, ctx| {
-                    local.discard_files(file_infos, should_stash, branch_name, ctx);
-                });
-            }
-            Self::Remote(model) => {
-                model.update(ctx, |model, ctx| {
-                    model.discard_files(file_infos, should_stash, branch_name, ctx);
-                });
-            }
-        }
+        self.local.update(ctx, |local, ctx| {
+            local.discard_files(file_infos, should_stash, branch_name, ctx);
+        });
     }
 
     #[cfg(feature = "local_fs")]
     pub(crate) fn stop_active_watcher(&self, ctx: &mut ModelContext<Self>) {
-        match self {
-            Self::Local(local) => {
-                local.update(ctx, |local, ctx| {
-                    local.stop_active_watcher(ctx);
-                });
-            }
-            Self::Remote(remote) => {
-                remote.update(ctx, |remote, ctx| {
-                    remote.unsubscribe(ctx);
-                });
-            }
-        }
+        self.local.update(ctx, |local, ctx| {
+            local.stop_active_watcher(ctx);
+        });
     }
 }
 
 #[cfg(test)]
 impl DiffStateModel {
-    /// Test-only constructor that creates a local-backend model without a
-    /// repository. All existing tests exercise local behavior; add a
-    /// `new_for_test_remote` variant when remote-backend tests are needed.
     pub fn new_for_test(ctx: &mut ModelContext<Self>) -> Self {
         let local = ctx.add_model(LocalDiffStateModel::new_for_test);
         ctx.subscribe_to_model(&local, Self::forward_event);
-        Self::Local(local)
+        Self { local }
     }
 }
 
