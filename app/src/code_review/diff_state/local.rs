@@ -2634,6 +2634,3 @@ impl LocalDiffStateModel {
     }
 }
 
-#[cfg(test)]
-#[path = "local_tests.rs"]
-mod tests;

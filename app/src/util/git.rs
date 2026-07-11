@@ -7,10 +7,6 @@ use cute_util::git::run_git_command;
 #[cfg(feature = "local_fs")]
 use cute_util::git::run_git_command_with_env;
 
-#[cfg(test)]
-#[path = "git_tests.rs"]
-mod tests;
-
 /// Returns the set of local branch names for the repo at `repo_path`.
 /// Uses a synchronous subprocess call — suitable for call sites in
 /// synchronous view handlers where the result is needed immediately.

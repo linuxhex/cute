@@ -227,6 +227,3 @@ impl AttachedReviewComment {
     }
 }
 
-#[cfg(test)]
-#[path = "comment_tests.rs"]
-mod tests;

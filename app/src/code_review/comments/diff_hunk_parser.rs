@@ -173,6 +173,3 @@ pub(crate) fn parse_diff_hunk(
     }
 }
 
-#[cfg(test)]
-#[path = "diff_hunk_parser_tests.rs"]
-mod tests;

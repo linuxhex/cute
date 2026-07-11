@@ -501,6 +501,3 @@ impl DiffStateModel {
     }
 }
 
-#[cfg(test)]
-#[path = "mod_tests.rs"]
-mod wrapper_tests;

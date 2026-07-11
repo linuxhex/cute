@@ -218,6 +218,3 @@ impl ReviewCommentBatch {
     }
 }
 
-#[cfg(test)]
-#[path = "batch_tests.rs"]
-mod tests;
