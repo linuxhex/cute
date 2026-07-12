@@ -23,7 +23,7 @@ cfg_if::cfg_if! {
 use cute_core::channel::ChannelState;
 #[cfg(feature = "local_fs")]
 use cute_core::sync_queue::SyncQueue;
-use cute_util::git::run_git_command;
+use cute_util::git::{run_git_command, run_git_command_with_env};
 use cuteui::r#async::SpawnedFutureHandle;
 #[cfg(not(target_arch = "wasm32"))]
 use cuteui::AppContext;
@@ -2510,8 +2510,16 @@ impl LocalDiffStateModel {
 pub(crate) async fn diff_metadata_against_head(
     repo_path: &Path,
 ) -> Result<DiffMetadataAgainstBase> {
+    diff_metadata_against_head_with_path(repo_path, None).await
+}
+
+/// Like [`diff_metadata_against_head`] but sets `PATH` on the child when `path_env` is `Some`.
+pub(crate) async fn diff_metadata_against_head_with_path(
+    repo_path: &Path,
+    path_env: Option<&str>,
+) -> Result<DiffMetadataAgainstBase> {
     // First, get the list of changed files with their status
-    let status_output = run_git_command(
+    let status_output = run_git_command_with_env(
         repo_path,
         &[
             "--no-optional-locks", // Avoid taking locks that might interfere with other git operations
@@ -2521,6 +2529,7 @@ pub(crate) async fn diff_metadata_against_head(
             "--porcelain=2",         // Use porcelain=2 to match git desktop implementation
             "-z",                    // Split output by null characters
         ],
+        path_env,
     )
     .await?;
 
@@ -2633,4 +2642,3 @@ impl LocalDiffStateModel {
         }
     }
 }
-

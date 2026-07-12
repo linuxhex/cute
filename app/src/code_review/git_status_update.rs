@@ -364,8 +364,22 @@ impl GitRepoStatusModel {
             handle.abort();
         }
         let repo_path_buf = self.repo_path.clone();
+        #[cfg(feature = "local_tty")]
+        let path_future = {
+            // Use the shell's interactive PATH so `git` can be found when Warp
+            // was launched outside of a login shell, e.g. from the macOS GUI.
+            use crate::terminal::local_shell::LocalShellState;
+            LocalShellState::handle(ctx).update(ctx, |shell_state, ctx| {
+                shell_state.get_interactive_path_env_var(ctx)
+            })
+        };
+        #[cfg(not(feature = "local_tty"))]
+        let path_future = futures::future::ready(None);
         self.computing_metadata_abort_handle = Some(ctx.spawn(
-            async move { Self::load_metadata(repo_path_buf).await },
+            async move {
+                let path_env = path_future.await;
+                Self::load_metadata(repo_path_buf, path_env.as_deref()).await
+            },
             |me, result, ctx| {
                 me.handle_metadata_result(result, ctx);
             },
@@ -609,14 +623,23 @@ impl GitRepoStatusModel {
     /// This reuses logic extracted from `DiffStateModel::load_metadata_for_repo`
     /// but only computes the HEAD (uncommitted) stats since that's all the git
     /// chip needs.
-    async fn load_metadata(repo_path: PathBuf) -> anyhow::Result<GitStatusMetadata> {
+    async fn load_metadata(
+        repo_path: PathBuf,
+        path_env: Option<&str>,
+    ) -> anyhow::Result<GitStatusMetadata> {
         // Detect main branch.
-        let main_branch_name = detect_main_branch(&repo_path).await?;
+        let main_branch_name =
+            crate::util::git::detect_main_branch_with_path(&repo_path, path_env).await?;
         // Detect current branch (using the display variant so detached HEAD
         // shows the short SHA instead of the literal "HEAD").
-        let current_branch_name = detect_current_branch_display(&repo_path).await?;
+        let current_branch_name =
+            crate::util::git::detect_current_branch_display_with_path(&repo_path, path_env).await?;
         // Diff stats against HEAD.
-        let stats_against_head = diff_metadata_against_head(&repo_path).await?;
+        let stats_against_head =
+            crate::code_review::diff_state::diff_metadata_against_head_with_path(
+                &repo_path, path_env,
+            )
+            .await?;
 
         Ok(GitStatusMetadata {
             current_branch_name,

@@ -72,12 +72,18 @@ pub async fn detect_current_branch(_repo_path: &Path) -> Result<String> {
 /// In detached HEAD state this returns the literal string "HEAD".
 #[cfg(feature = "local_fs")]
 pub async fn detect_current_branch(repo_path: &Path) -> Result<String> {
+    detect_current_branch_with_path(repo_path, None).await
+}
+
+/// Like [`detect_current_branch`] but sets `PATH` on the child when `path_env` is `Some`.
+#[cfg(feature = "local_fs")]
+pub async fn detect_current_branch_with_path(repo_path: &Path, path_env: Option<&str>) -> Result<String> {
     log::debug!("[GIT OPERATION] git.rs detect_current_branch git rev-parse --abbrev-ref HEAD");
-    let result = run_git_command(repo_path, &["rev-parse", "--abbrev-ref", "HEAD"]).await;
+    let result = run_git_command_with_env(repo_path, &["rev-parse", "--abbrev-ref", "HEAD"], path_env).await;
 
     if result.is_err() {
         log::debug!("[GIT OPERATION] git.rs detect_current_branch git branch --show-current");
-        run_git_command(repo_path, &["branch", "--show-current"]).await
+        run_git_command_with_env(repo_path, &["branch", "--show-current"], path_env).await
     } else {
         result
     }
@@ -89,9 +95,15 @@ pub async fn detect_current_branch(repo_path: &Path) -> Result<String> {
 /// (Matches the shell command `git symbolic-ref --short HEAD || git rev-parse --short HEAD`.)
 #[cfg(feature = "local_fs")]
 pub async fn detect_current_branch_display(repo_path: &Path) -> Result<String> {
-    let branch = detect_current_branch(repo_path).await?;
+    detect_current_branch_display_with_path(repo_path, None).await
+}
+
+/// Like [`detect_current_branch_display`] but sets `PATH` on the child when `path_env` is `Some`.
+#[cfg(feature = "local_fs")]
+pub async fn detect_current_branch_display_with_path(repo_path: &Path, path_env: Option<&str>) -> Result<String> {
+    let branch = detect_current_branch_with_path(repo_path, path_env).await?;
     if branch == "HEAD" {
-        run_git_command(repo_path, &["rev-parse", "--short", "HEAD"])
+        run_git_command_with_env(repo_path, &["rev-parse", "--short", "HEAD"], path_env)
             .await
             .map(|sha| sha.trim().to_owned())
     } else {
@@ -113,11 +125,17 @@ pub async fn detect_main_branch(_repo_path: &Path) -> Result<String> {
 /// Detects the main branch using git-branchless style heuristics.
 #[cfg(feature = "local_fs")]
 pub async fn detect_main_branch(repo_path: &Path) -> Result<String> {
+    detect_main_branch_with_path(repo_path, None).await
+}
+
+/// Like [`detect_main_branch`] but sets `PATH` on the child when `path_env` is `Some`.
+#[cfg(feature = "local_fs")]
+pub async fn detect_main_branch_with_path(repo_path: &Path, path_env: Option<&str>) -> Result<String> {
     // First try to get the default branch from origin
     log::debug!(
         "[GIT OPERATION] git.rs detect_main_branch git symbolic-ref refs/remotes/origin/HEAD"
     );
-    match run_git_command(repo_path, &["symbolic-ref", "refs/remotes/origin/HEAD"]).await {
+    match run_git_command_with_env(repo_path, &["symbolic-ref", "refs/remotes/origin/HEAD"], path_env).await {
         Ok(output) => {
             let branch_ref = output.trim();
             if let Some(branch_name) = branch_ref.strip_prefix("refs/remotes/") {
@@ -136,9 +154,10 @@ pub async fn detect_main_branch(repo_path: &Path) -> Result<String> {
         log::debug!(
             "[GIT OPERATION] git.rs detect_main_branch git rev-parse --verify {candidate}^{{}}"
         );
-        let result = run_git_command(
+        let result = run_git_command_with_env(
             repo_path,
             &["rev-parse", "--verify", &format!("{candidate}^{{}}")],
+            path_env,
         )
         .await;
 
@@ -149,7 +168,7 @@ pub async fn detect_main_branch(repo_path: &Path) -> Result<String> {
 
     // Final fallback if all else fails.
     log::debug!("[GIT OPERATION] git.rs detect_main_branch git branch --show-current");
-    run_git_command(repo_path, &["branch", "--show-current"]).await
+    run_git_command_with_env(repo_path, &["branch", "--show-current"], path_env).await
 }
 
 /// Returns the SHA where `HEAD` forked from any other ref. Use

@@ -18,6 +18,8 @@ use crate::util::git::{BranchEntry, Commit, PrInfo};
 mod local;
 #[cfg(feature = "local_fs")]
 pub(crate) use local::diff_metadata_against_head;
+#[cfg(feature = "local_fs")]
+pub(crate) use local::diff_metadata_against_head_with_path;
 pub use local::LocalDiffStateModel;
 
 
