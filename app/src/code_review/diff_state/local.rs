@@ -313,6 +313,7 @@ impl LocalDiffStateModel {
     }
 
     /// Returns the current diff metadata, if available.
+    #[allow(dead_code)]
     pub fn metadata(&self) -> Option<&DiffMetadata> {
         self.metadata.as_ref()
     }
@@ -1336,6 +1337,7 @@ impl LocalDiffStateModel {
     /// serve late-joining subscribers that need `content_at_head` for editor
     /// rendering, without disturbing the model's state.
     #[cfg(feature = "local_fs")]
+    #[allow(dead_code)]
     pub async fn load_diffs_with_content_for_mode(
         mode: DiffMode,
         repo_path: PathBuf,

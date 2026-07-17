@@ -95,6 +95,7 @@ impl CodeReviewFindModel {
         self.results = None;
     }
 
+    #[allow(dead_code)]
     fn repo_is_local(&self, ctx: &AppContext) -> Option<bool> {
         self.weak_view_handle
             .upgrade(ctx)

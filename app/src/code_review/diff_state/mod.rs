@@ -259,6 +259,7 @@ pub enum DiffState {
     Loaded,
     /// The remote connection was lost. The model will re-subscribe
     /// automatically when a session becomes available.
+    #[allow(dead_code)]
     Disconnected,
 }
 
