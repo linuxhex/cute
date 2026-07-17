@@ -3,8 +3,6 @@ use std::borrow::Cow;
 use indexmap::IndexMap;
 use pathfinder_color::ColorU;
 use pathfinder_geometry::vector::vec2f;
-use string_offset::CharOffset;
-use vec1::vec1;
 use cute_core::features::FeatureFlag;
 use cute_core::ui::color::blend::Blend;
 use cute_core::ui::theme::color::internal_colors::{
@@ -12,7 +10,6 @@ use cute_core::ui::theme::color::internal_colors::{
     text_sub,
 };
 use cute_core::ui::theme::Fill;
-use cute_editor::model::CoreEditorModel;
 use cuteui::clipboard::ClipboardContent;
 use cuteui::elements::new_scrollable::{NewScrollable, ScrollableAppearance, SingleAxisConfig};
 use cuteui::elements::resizable::{

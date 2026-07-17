@@ -13,7 +13,7 @@ use {
     crate::terminal::session_settings::{GithubPrPromptChipDefaultValidation, SessionSettings},
     crate::throttle::throttle,
     crate::util::git::{
-        detect_current_branch_display, detect_main_branch, get_pr_for_branch, get_repository_info,
+        get_pr_for_branch, get_repository_info,
         is_gh_auth_error, is_gh_missing_error,
     },
     async_channel::Sender,
@@ -30,7 +30,7 @@ use {
 };
 
 #[cfg(feature = "local_fs")]
-use super::diff_state::{diff_metadata_against_head, DiffStats};
+use super::diff_state::DiffStats;
 #[cfg(feature = "local_fs")]
 const PR_INFO_FETCH_TIMEOUT: Duration = Duration::from_secs(5);
 #[cfg(feature = "local_fs")]
