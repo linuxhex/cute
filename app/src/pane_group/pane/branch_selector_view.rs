@@ -1,17 +1,19 @@
 use std::cell::RefCell;
 use std::path::PathBuf;
 
-use pathfinder_geometry::vector::vec2f;
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::{vec2f, Vector2F};
 use cute_core::ui::appearance::Appearance;
 use cuteui::elements::{
     Border, ChildAnchor, ChildView, ClippedScrollable, ConstrainedBox, Container, CornerRadius,
     CrossAxisAlignment, DispatchEventResult, Empty, EventHandler, Fill, Flex, Hoverable,
     MainAxisAlignment, MouseStateHandle, OffsetPositioning, ParentAnchor, ParentElement,
-    ParentOffsetBounds, Padding, Radius, SavePosition, ScrollbarWidth, Shrinkable, Stack, Text,
+    ParentOffsetBounds, Padding, Radius, Rect, SavePosition, ScrollbarWidth, Shrinkable, Stack, Text,
 };
 use cuteui::fonts::{FamilyId, Properties, Weight};
 use cuteui::{
-    AppContext, Element, Entity, EventContext, ModelHandle, SingletonEntity as _, TypedActionView,
+    AppContext, Element, Entity, EventContext, ModelHandle,
+    SingletonEntity as _, TypedActionView,
     UpdateView, View, ViewContext, ViewHandle,
 };
 
@@ -27,22 +29,326 @@ use crate::workspace::branch_selector::{
 // ElementFill 是 Fill 的别名，用于 ClippedScrollable
 type ElementFill = Fill;
 
-/// 将 git log --graph 输出的图形字符转换为更美观的显示形式
-fn convert_graph_to_display(graph: &str) -> String {
-    graph
-        .chars()
-        .map(|c| match c {
-            '*' => '●',
-            '|' => '│',
-            '\\' => '╲',
-            '/' => '╱',
-            '_' => '─',
-            '.' => '·',
-            'o' => '○',
-            c => c,
-        })
-        .collect()
+/// Branch graph colors for different lanes
+fn graph_color_for_lane(lane: usize) -> ColorU {
+    let colors = [
+        ColorU::new(0, 186, 255, 255),   // Blue
+        ColorU::new(255, 123, 114, 255),  // Red/Coral
+        ColorU::new(57, 211, 83, 255),    // Green
+        ColorU::new(255, 189, 64, 255),   // Orange
+        ColorU::new(187, 134, 252, 255),  // Purple
+        ColorU::new(0, 217, 191, 255),    // Teal
+    ];
+    colors[lane % colors.len()]
 }
+
+/// A segment in a single graph row, parsed from `git log --graph` output.
+/// Each lane column (2 chars wide) maps to one segment.
+#[derive(Debug, Clone)]
+enum GraphSegment {
+    /// Vertical line through this lane
+    Vertical { lane: usize },
+    /// Commit dot (asterisk) in this lane
+    Commit { lane: usize },
+    /// Diagonal going right-down: `\` (from this lane to lane+1)
+    DiagonalRight { lane: usize },
+    /// Diagonal going left-down: `/` (from lane+1 to this lane)
+    DiagonalLeft { lane: usize },
+    /// Horizontal line connecting lane and lane+1
+    Horizontal { lane: usize },
+}
+
+/// Parse a single graph line string into a list of segments.
+///
+/// Git log --graph output format uses 2-char wide columns per lane.
+/// Column positions: 0-1 = lane 0, 2-3 = lane 1, 4-5 = lane 2, etc.
+/// The primary character is at the even index (0, 2, 4, ...).
+/// Some characters like `\` and `/` appear in the odd position (1, 3, 5, ...)
+/// because they connect adjacent lanes — they belong to the lane on their left.
+fn parse_graph_line(graph: &str) -> Vec<GraphSegment> {
+    let chars: Vec<char> = graph.chars().collect();
+    let mut segments = Vec::new();
+
+    // Process each 2-char column
+    let mut lane = 0;
+    let mut ci = 0;
+    while ci < chars.len() {
+        let c1 = if ci < chars.len() { chars[ci] } else { ' ' };
+        let c2 = if ci + 1 < chars.len() { chars[ci + 1] } else { ' ' };
+
+        match c1 {
+            '*' => {
+                // Commit dot in this lane; c2 can be ' ' or '|'
+                segments.push(GraphSegment::Commit { lane });
+            }
+            '|' => {
+                // Vertical line in this lane
+                // c2 could be '\' or '`' (fork/split going right from this lane)
+                // or '/' or '\'' (merge coming from the right)
+                // or ' ' (plain vertical)
+                if c2 == '\\' || c2 == '`' {
+                    // Fork: this lane has vertical + a branch going right
+                    segments.push(GraphSegment::Vertical { lane });
+                    // The diagonal starts at this lane going right — it will be
+                    // drawn as a diagonal from (lane_x, y_mid) to (lane_x(lane+1), y_bottom)
+                    segments.push(GraphSegment::DiagonalRight { lane });
+                } else if c2 == '/' || c2 == '\'' {
+                    // Merge: vertical + a branch coming from the right
+                    segments.push(GraphSegment::Vertical { lane });
+                    segments.push(GraphSegment::DiagonalLeft { lane });
+                } else {
+                    segments.push(GraphSegment::Vertical { lane });
+                }
+            }
+            '\\' | '`' => {
+                // Diagonal going right from this lane (appears at even position after |)
+                segments.push(GraphSegment::DiagonalRight { lane });
+            }
+            '/' => {
+                // Diagonal going left — merges into this lane
+                segments.push(GraphSegment::DiagonalLeft { lane });
+            }
+            '\'' => {
+                // Same as / in some git graph styles
+                segments.push(GraphSegment::DiagonalLeft { lane });
+            }
+            '_' | '-' => {
+                // Horizontal connector
+                segments.push(GraphSegment::Horizontal { lane });
+            }
+            ' ' | '.' | 'o' | '+' => {
+                // Space or minor characters — check c2 for diagonals
+                // A '/' at c2 position means a merge diagonal that belongs to this lane
+                if c2 == '/' || c2 == '\'' {
+                    segments.push(GraphSegment::DiagonalLeft { lane });
+                } else if c2 == '\\' || c2 == '`' {
+                    segments.push(GraphSegment::DiagonalRight { lane });
+                }
+                // Otherwise nothing in this lane
+            }
+            _ => {
+                // Unknown char — skip
+            }
+        }
+
+        lane += 1;
+        ci += 2;
+    }
+
+    segments
+}
+
+/// Build the graph column using standard cuteui elements (Flex + Container + Rect)
+/// This is more reliable than custom Element with Scene API.
+fn build_graph_column(
+    mut graph_rows: Vec<Vec<GraphSegment>>,
+    graph_col_width: f32,
+    row_height: f32,
+    lane_spacing: f32,
+) -> Box<dyn Element> {
+    let lw = 2.0;
+    let half_lw = lw / 2.0;
+    let dot_size = 6.0;
+
+    fn lane_x(lane: usize, lane_spacing: f32) -> f32 {
+        8.0 + lane as f32 * lane_spacing + lane_spacing / 2.0
+    }
+
+    // Create a Flex column for each row
+    let mut graph_flex = Flex::column().with_spacing(0.0);
+
+    for (row_idx, segments) in graph_rows.iter().enumerate() {
+        // Each row is a Stack for absolute positioning of line segments
+        let mut row_stack = Stack::new();
+
+        for seg in segments {
+            match seg {
+                GraphSegment::Vertical { lane } => {
+                    let x = lane_x(*lane, lane_spacing);
+                    let color = graph_color_for_lane(*lane);
+                    
+                    let line_rect = Rect::new()
+                        .with_background(Fill::Solid(color))
+                        .finish();
+                    
+                    let constrained_line = ConstrainedBox::new(line_rect)
+                        .with_min_width(lw)
+                        .with_max_width(lw)
+                        .with_min_height(row_height)
+                        .with_max_height(row_height)
+                        .finish();
+                    
+                    let positioning = OffsetPositioning::offset_from_parent(
+                        vec2f(x - half_lw, 0.0),
+                        ParentOffsetBounds::Unbounded,
+                        ParentAnchor::TopLeft,
+                        ChildAnchor::TopLeft,
+                    );
+                    
+                    row_stack = row_stack.with_positioned_child(constrained_line, positioning);
+                }
+                GraphSegment::Commit { lane } => {
+                    let x = lane_x(*lane, lane_spacing);
+                    let color = graph_color_for_lane(*lane);
+
+                    // Vertical line
+                    let line_rect = Rect::new()
+                        .with_background(Fill::Solid(color))
+                        .finish();
+                    let constrained_line = ConstrainedBox::new(line_rect)
+                        .with_min_width(lw)
+                        .with_max_width(lw)
+                        .with_min_height(row_height)
+                        .with_max_height(row_height)
+                        .finish();
+                    row_stack = row_stack.with_positioned_child(
+                        constrained_line,
+                        OffsetPositioning::offset_from_parent(
+                            vec2f(x - half_lw, 0.0),
+                            ParentOffsetBounds::Unbounded,
+                            ParentAnchor::TopLeft,
+                            ChildAnchor::TopLeft,
+                        ),
+                    );
+
+                    // Commit dot
+                    let dot_y = row_height * 0.35;
+                    let dot_rect = Rect::new()
+                        .with_background(Fill::Solid(color))
+                        .with_corner_radius(CornerRadius::with_all(Radius::Pixels(dot_size / 2.0)))
+                        .finish();
+                    let constrained_dot = ConstrainedBox::new(dot_rect)
+                        .with_min_width(dot_size)
+                        .with_max_width(dot_size)
+                        .with_min_height(dot_size)
+                        .with_max_height(dot_size)
+                        .finish();
+                    row_stack = row_stack.with_positioned_child(
+                        constrained_dot,
+                        OffsetPositioning::offset_from_parent(
+                            vec2f(x - dot_size / 2.0, dot_y - dot_size / 2.0),
+                            ParentOffsetBounds::Unbounded,
+                            ParentAnchor::TopLeft,
+                            ChildAnchor::TopLeft,
+                        ),
+                    );
+                }
+                GraphSegment::DiagonalRight { lane } => {
+                    let x1 = lane_x(*lane, lane_spacing);
+                    let x2 = lane_x(*lane + 1, lane_spacing);
+                    let color = graph_color_for_lane(*lane);
+                    let dy = row_height * 0.65;
+                    let dx = x2 - x1;
+                    let steps = (dy / 2.0).ceil().max(1.0) as usize;
+                    
+                    for i in 0..steps {
+                        let t = i as f32 / steps as f32;
+                        let sx = x1 + dx * t;
+                        let sy = row_height * 0.35 + dy * t;
+                        let sh = dy / steps as f32;
+
+                        let seg_rect = Rect::new()
+                            .with_background(Fill::Solid(color))
+                            .finish();
+                        let constrained_seg = ConstrainedBox::new(seg_rect)
+                            .with_min_width(lw)
+                            .with_max_width(lw)
+                            .with_min_height(sh)
+                            .with_max_height(sh)
+                            .finish();
+                        row_stack = row_stack.with_positioned_child(
+                            constrained_seg,
+                            OffsetPositioning::offset_from_parent(
+                                vec2f(sx - half_lw, sy),
+                                ParentOffsetBounds::Unbounded,
+                                ParentAnchor::TopLeft,
+                                ChildAnchor::TopLeft,
+                            ),
+                        );
+                    }
+                }
+                GraphSegment::DiagonalLeft { lane } => {
+                    let x1 = lane_x(*lane + 1, lane_spacing);
+                    let x2 = lane_x(*lane, lane_spacing);
+                    let color = graph_color_for_lane(*lane);
+                    let dy = row_height * 0.35;
+                    let dx = x2 - x1;
+                    let steps = (dy / 2.0).ceil().max(1.0) as usize;
+                    
+                    for i in 0..steps {
+                        let t = i as f32 / steps as f32;
+                        let sx = x1 + dx * t;
+                        let sy = dy * t;
+                        let sh = dy / steps as f32;
+
+                        let seg_rect = Rect::new()
+                            .with_background(Fill::Solid(color))
+                            .finish();
+                        let constrained_seg = ConstrainedBox::new(seg_rect)
+                            .with_min_width(lw)
+                            .with_max_width(lw)
+                            .with_min_height(sh)
+                            .with_max_height(sh)
+                            .finish();
+                        row_stack = row_stack.with_positioned_child(
+                            constrained_seg,
+                            OffsetPositioning::offset_from_parent(
+                                vec2f(sx - half_lw, sy),
+                                ParentOffsetBounds::Unbounded,
+                                ParentAnchor::TopLeft,
+                                ChildAnchor::TopLeft,
+                            ),
+                        );
+                    }
+                }
+                GraphSegment::Horizontal { lane } => {
+                    let x1 = lane_x(*lane, lane_spacing);
+                    let x2 = lane_x(*lane + 1, lane_spacing);
+                    let color = graph_color_for_lane(*lane);
+                    let y = row_height * 0.35;
+
+                    let h_rect = Rect::new()
+                        .with_background(Fill::Solid(color))
+                        .finish();
+                    let constrained_h = ConstrainedBox::new(h_rect)
+                        .with_min_width(x2 - x1 + lw)
+                        .with_max_width(x2 - x1 + lw)
+                        .with_min_height(lw)
+                        .with_max_height(lw)
+                        .finish();
+                    row_stack = row_stack.with_positioned_child(
+                        constrained_h,
+                        OffsetPositioning::offset_from_parent(
+                            vec2f(x1 - half_lw, y - half_lw),
+                            ParentOffsetBounds::Unbounded,
+                            ParentAnchor::TopLeft,
+                            ChildAnchor::TopLeft,
+                        ),
+                    );
+                }
+            }
+        }
+
+        // Wrap each row stack in a ConstrainedBox with fixed height
+        let constrained_row = ConstrainedBox::new(row_stack.finish())
+            .with_min_height(row_height)
+            .with_max_height(row_height)
+            .finish();
+        
+        graph_flex.add_child(constrained_row);
+    }
+
+    // Wrap the whole graph in a Container with fixed width
+    let constrained_graph = ConstrainedBox::new(graph_flex.finish())
+        .with_min_width(graph_col_width)
+        .with_max_width(graph_col_width)
+        .finish();
+    Container::new(constrained_graph)
+        .with_background(Fill::None)
+        .finish()
+}
+
+
 
 #[derive(Debug, Clone)]
 pub enum BranchSelectorViewEvent {
@@ -1578,40 +1884,57 @@ impl BranchSelectorView {
                     middle_column.add_child(status_row.finish());
                 }
 
-                // 最近提交列表
+                // 最近提交列表 — 左侧连续分支图 + 右侧提交信息
                 if !branch.recent_commits.is_empty() {
+                    // 计算图形参数
+                    let max_lanes = branch.recent_commits.iter()
+                        .filter_map(|c| c.graph_line.as_ref())
+                        .map(|g| (g.chars().count() + 1) / 2)
+                        .max()
+                        .unwrap_or(0);
+                    let lane_spacing = font_size * 1.1;
+                    let graph_col_width = 8.0 + max_lanes as f32 * lane_spacing + 4.0;
+
+                    // 估算每行提交的高度（3行文本 + padding）
+                    let row_height = font_size * 5.2;
+
+                    // 解析所有行的图形数据
+                    let graph_rows: Vec<Vec<GraphSegment>> = branch.recent_commits.iter()
+                        .map(|c| {
+                            c.graph_line.as_ref()
+                                .map(|g| parse_graph_line(g))
+                                .unwrap_or_default()
+                        })
+                        .collect();
+
+                    // 创建连续线段图形列
+                    let graph_column = build_graph_column(
+                        graph_rows,
+                        graph_col_width,
+                        row_height,
+                        lane_spacing,
+                    );
+
+                    // 右侧提交列表（每行高度固定，与图形对齐）
+                    let mut commit_list = Flex::column().with_spacing(0.0);
+
                     for (commit_idx, commit) in branch.recent_commits.iter().enumerate() {
                         let position_id_for_closure = position_id.to_string();
                         let hash_short: String = commit.hash.chars().take(7).collect();
 
-                        let mut commit_item = Flex::column().with_spacing(6.0);
+                        let mut commit_item = Flex::column().with_spacing(4.0);
 
                         // 第一行：hash + 时间
                         let mut commit_header = Flex::row()
                             .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
                             .with_cross_axis_alignment(CrossAxisAlignment::Center);
 
-                        let mut left_part = Flex::row()
-                            .with_cross_axis_alignment(CrossAxisAlignment::Center)
-                            .with_spacing(8.0);
-
-                        if let Some(graph_line) = &commit.graph_line {
-                            let graph_text = convert_graph_to_display(graph_line);
-                            left_part.add_child(
-                                Text::new(graph_text, font_family, font_size * 0.85)
-                                    .with_color(theme.ansi_fg_cyan())
-                                    .finish(),
-                            );
-                        }
-
-                        left_part.add_child(
+                        commit_header.add_child(
                             Text::new(hash_short.to_string(), font_family, font_size * 0.9)
                                 .with_color(theme.ansi_fg_yellow())
                                 .with_style(Properties::default().weight(Weight::Bold))
                                 .finish(),
                         );
-
-                        commit_header.add_child(left_part.finish());
 
                         commit_header.add_child(
                             Text::new(
@@ -1656,51 +1979,56 @@ impl BranchSelectorView {
                             theme.surface_1()
                         };
 
-                        let commit_container = EventHandler::new(
-                            Container::new(commit_item.finish())
-                                .with_background(commit_bg_color)
-                                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.0)))
-                                .with_padding_top(8.0)
-                                .with_padding_bottom(8.0)
-                                .with_padding_left(10.0)
-                                .with_padding_right(10.0)
-                                .finish(),
-                        )
-                        .on_left_mouse_down(move |ctx, _, _| {
-                            ctx.dispatch_typed_action(BranchSelectorAction::SelectCommit(
-                                commit_idx,
-                            ));
-                            DispatchEventResult::StopPropagation
-                        })
-                        .on_right_mouse_down(move |event: &mut EventContext, _, pos| {
-                            // 获取父元素位置，计算相对偏移
-                            let offset = if let Some(parent_bounds) =
-                                event.element_position_by_id(&position_id_for_closure)
-                            {
-                                pos - parent_bounds.origin()
-                            } else {
-                                pos
-                            };
-                            event.dispatch_typed_action(
-                                BranchSelectorAction::OpenCommitContextMenu {
-                                    commit_index: commit_idx,
-                                    position: offset,
-                                },
-                            );
-                            DispatchEventResult::StopPropagation
-                        })
-                        .finish();
+                        let commit_content = Container::new(commit_item.finish())
+                            .with_background(commit_bg_color)
+                            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.0)))
+                            .with_padding_top(6.0)
+                            .with_padding_bottom(6.0)
+                            .with_padding_left(8.0)
+                            .with_padding_right(10.0)
+                            .finish();
 
-                        middle_column.add_child(commit_container);
+                        // 每行提交（仅右侧内容，左侧图形单独绘制）
+                        let commit_row = EventHandler::new(commit_content)
+                            .on_left_mouse_down(move |ctx, _, _| {
+                                ctx.dispatch_typed_action(BranchSelectorAction::SelectCommit(
+                                    commit_idx,
+                                ));
+                                DispatchEventResult::StopPropagation
+                            })
+                            .on_right_mouse_down(move |event: &mut EventContext, _, pos| {
+                                let offset = if let Some(parent_bounds) =
+                                    event.element_position_by_id(&position_id_for_closure)
+                                {
+                                    pos - parent_bounds.origin()
+                                } else {
+                                    pos
+                                };
+                                event.dispatch_typed_action(
+                                    BranchSelectorAction::OpenCommitContextMenu {
+                                        commit_index: commit_idx,
+                                        position: offset,
+                                    },
+                                );
+                                DispatchEventResult::StopPropagation
+                            })
+                            .finish();
 
-                        if commit_idx < branch.recent_commits.len() - 1 {
-                            middle_column.add_child(
-                                Container::new(Empty::new().finish())
-                                    .with_padding_top(4.0)
-                                    .finish(),
-                            );
-                        }
+                        commit_list.add_child(commit_row);
                     }
+
+                    // 左侧图形 + 右侧提交列表并排
+                    let mut graph_and_commits = Flex::row()
+                        .with_cross_axis_alignment(CrossAxisAlignment::Start)
+                        .with_spacing(0.0);
+                    graph_and_commits.add_child(graph_column);
+                    graph_and_commits.add_child(Shrinkable::new(1.0, commit_list.finish()).finish());
+
+                    middle_column.add_child(
+                        Container::new(graph_and_commits.finish())
+                            .with_padding_top(8.0)
+                            .finish(),
+                    );
                 }
             }
         } else {
@@ -1740,10 +2068,10 @@ impl BranchSelectorView {
     ) -> Box<dyn Element> {
         let mut right_column = Flex::column();
 
-        // 判断是否选择了分支或提交
-        let has_selection = self.state.selected_branch_index.is_some();
+        // 判断是否选择了提交
+        let has_commit = self.state.selected_commit_index.is_some();
 
-        if has_selection {
+        if has_commit {
             let file_count = self.state.changed_files.len();
 
             // 确保 file_mouse_states 有足够的元素
@@ -1754,16 +2082,9 @@ impl BranchSelectorView {
                 }
             }
 
-            // 标题显示当前查看的内容
-            let title = if self.state.selected_commit_index.is_some() {
-                "提交改动文件".to_string()
-            } else {
-                "分支改动文件".to_string()
-            };
-
             right_column.add_child(
                 Text::new(
-                    format!("{} ({})", title, file_count),
+                    format!("提交改动 ({})", file_count),
                     font_family,
                     font_size,
                 )
@@ -1921,7 +2242,7 @@ impl BranchSelectorView {
             }
         } else {
             right_column.add_child(
-                Text::new("改动文件".to_string(), font_family, font_size)
+                Text::new("提交改动".to_string(), font_family, font_size)
                     .with_color(theme.sub_text_color(theme.surface_1()).into_solid())
                     .with_style(Properties::default().weight(Weight::Semibold))
                     .finish(),
@@ -1935,7 +2256,7 @@ impl BranchSelectorView {
 
             right_column.add_child(
                 Text::new(
-                    "选择分支或提交查看改动".to_string(),
+                    "选择提交查看改动".to_string(),
                     font_family,
                     font_size * 0.95,
                 )
