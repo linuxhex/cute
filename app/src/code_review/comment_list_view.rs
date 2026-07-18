@@ -44,7 +44,7 @@ use crate::code_review::comments::{
     ReviewCommentBatch, ReviewCommentBatchEvent,
 };
 use crate::menu::{Event, Menu, MenuItem, MenuItemFields};
-use crate::cloud_stub_types::{EditorViewEvent, RichTextEditorView};
+use crate::local_storage_types::{EditorViewEvent, RichTextEditorView};
 use crate::settings::AISettings;
 use crate::ui_components::icons::Icon;
 use crate::view_components::action_button::{
