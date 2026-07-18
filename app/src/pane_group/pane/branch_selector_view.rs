@@ -2,7 +2,7 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 
 use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::{vec2f, Vector2F};
+use pathfinder_geometry::vector::vec2f;
 use cute_core::ui::appearance::Appearance;
 use cuteui::elements::{
     Border, ChildAnchor, ChildView, ClippedScrollable, ConstrainedBox, Container, CornerRadius,
@@ -141,7 +141,7 @@ fn parse_graph_line(graph: &str) -> Vec<GraphSegment> {
 /// Build the graph column using standard cuteui elements (Flex + Container + Rect)
 /// This is more reliable than custom Element with Scene API.
 fn build_graph_column(
-    mut graph_rows: Vec<Vec<GraphSegment>>,
+    graph_rows: Vec<Vec<GraphSegment>>,
     graph_col_width: f32,
     row_height: f32,
     lane_spacing: f32,
@@ -157,7 +157,7 @@ fn build_graph_column(
     // Create a Flex column for each row
     let mut graph_flex = Flex::column().with_spacing(0.0);
 
-    for (row_idx, segments) in graph_rows.iter().enumerate() {
+    for (_row_idx, segments) in graph_rows.iter().enumerate() {
         // Each row is a Stack for absolute positioning of line segments
         let mut row_stack = Stack::new();
 
