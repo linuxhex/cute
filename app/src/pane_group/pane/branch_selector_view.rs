@@ -139,6 +139,220 @@ fn parse_graph_line(graph: &str) -> Vec<GraphSegment> {
     segments
 }
 
+/// Build the graph column with per-row heights.
+/// This allows pure graph rows to be more compact.
+fn build_graph_column_with_heights(
+    graph_rows: Vec<Vec<GraphSegment>>,
+    graph_col_width: f32,
+    row_heights: Vec<f32>,
+    lane_spacing: f32,
+) -> Box<dyn Element> {
+    let lw = 2.0;
+    let half_lw = lw / 2.0;
+    let dot_size = 6.0;
+
+    fn lane_x(lane: usize, lane_spacing: f32) -> f32 {
+        8.0 + lane as f32 * lane_spacing + lane_spacing / 2.0
+    }
+
+    // Create a Flex column for each row
+    let mut graph_flex = Flex::column().with_spacing(0.0);
+
+    for (row_idx, segments) in graph_rows.iter().enumerate() {
+        let row_height = row_heights.get(row_idx).copied().unwrap_or(20.0);
+
+        // Each row is a Stack for absolute positioning of line segments
+        let mut row_stack = Stack::new();
+
+        for seg in segments {
+            match seg {
+                GraphSegment::Vertical { lane } => {
+                    let x = lane_x(*lane, lane_spacing);
+                    let color = graph_color_for_lane(*lane);
+                    
+                    let line_rect = Rect::new()
+                        .with_background(Fill::Solid(color))
+                        .finish();
+                    
+                    let constrained_line = ConstrainedBox::new(line_rect)
+                        .with_min_width(lw)
+                        .with_max_width(lw)
+                        .with_min_height(row_height)
+                        .with_max_height(row_height)
+                        .finish();
+                    
+                    let positioning = OffsetPositioning::offset_from_parent(
+                        vec2f(x - half_lw, 0.0),
+                        ParentOffsetBounds::Unbounded,
+                        ParentAnchor::TopLeft,
+                        ChildAnchor::TopLeft,
+                    );
+                    
+                    row_stack = row_stack.with_positioned_child(constrained_line, positioning);
+                }
+                GraphSegment::Commit { lane } => {
+                    let x = lane_x(*lane, lane_spacing);
+                    let color = graph_color_for_lane(*lane);
+
+                    // Vertical line
+                    let line_rect = Rect::new()
+                        .with_background(Fill::Solid(color))
+                        .finish();
+                    let constrained_line = ConstrainedBox::new(line_rect)
+                        .with_min_width(lw)
+                        .with_max_width(lw)
+                        .with_min_height(row_height)
+                        .with_max_height(row_height)
+                        .finish();
+                    row_stack = row_stack.with_positioned_child(
+                        constrained_line,
+                        OffsetPositioning::offset_from_parent(
+                            vec2f(x - half_lw, 0.0),
+                            ParentOffsetBounds::Unbounded,
+                            ParentAnchor::TopLeft,
+                            ChildAnchor::TopLeft,
+                        ),
+                    );
+
+                    // Commit dot (adjusted for row height)
+                    let dot_y = row_height * 0.5; // Center the dot vertically
+                    let dot_rect = Rect::new()
+                        .with_background(Fill::Solid(color))
+                        .with_corner_radius(CornerRadius::with_all(Radius::Pixels(dot_size / 2.0)))
+                        .finish();
+                    let constrained_dot = ConstrainedBox::new(dot_rect)
+                        .with_min_width(dot_size)
+                        .with_max_width(dot_size)
+                        .with_min_height(dot_size)
+                        .with_max_height(dot_size)
+                        .finish();
+                    row_stack = row_stack.with_positioned_child(
+                        constrained_dot,
+                        OffsetPositioning::offset_from_parent(
+                            vec2f(x - dot_size / 2.0, dot_y - dot_size / 2.0),
+                            ParentOffsetBounds::Unbounded,
+                            ParentAnchor::TopLeft,
+                            ChildAnchor::TopLeft,
+                        ),
+                    );
+                }
+                GraphSegment::DiagonalRight { lane } => {
+                    let x1 = lane_x(*lane, lane_spacing);
+                    let x2 = lane_x(*lane + 1, lane_spacing);
+                    let color = graph_color_for_lane(*lane);
+                    let dy = row_height;
+                    let dx = x2 - x1;
+                    let steps = (dy / 2.0).ceil().max(1.0) as usize;
+                    
+                    for i in 0..steps {
+                        let t = i as f32 / steps as f32;
+                        let sx = x1 + dx * t;
+                        let sy = dy * t;
+                        let sh = dy / steps as f32;
+
+                        let seg_rect = Rect::new()
+                            .with_background(Fill::Solid(color))
+                            .finish();
+                        let constrained_seg = ConstrainedBox::new(seg_rect)
+                            .with_min_width(lw)
+                            .with_max_width(lw)
+                            .with_min_height(sh)
+                            .with_max_height(sh)
+                            .finish();
+                        row_stack = row_stack.with_positioned_child(
+                            constrained_seg,
+                            OffsetPositioning::offset_from_parent(
+                                vec2f(sx - half_lw, sy),
+                                ParentOffsetBounds::Unbounded,
+                                ParentAnchor::TopLeft,
+                                ChildAnchor::TopLeft,
+                            ),
+                        );
+                    }
+                }
+                GraphSegment::DiagonalLeft { lane } => {
+                    let x1 = lane_x(*lane + 1, lane_spacing);
+                    let x2 = lane_x(*lane, lane_spacing);
+                    let color = graph_color_for_lane(*lane);
+                    let dy = row_height;
+                    let dx = x2 - x1;
+                    let steps = (dy / 2.0).ceil().max(1.0) as usize;
+                    
+                    for i in 0..steps {
+                        let t = i as f32 / steps as f32;
+                        let sx = x1 + dx * t;
+                        let sy = dy * t;
+                        let sh = dy / steps as f32;
+
+                        let seg_rect = Rect::new()
+                            .with_background(Fill::Solid(color))
+                            .finish();
+                        let constrained_seg = ConstrainedBox::new(seg_rect)
+                            .with_min_width(lw)
+                            .with_max_width(lw)
+                            .with_min_height(sh)
+                            .with_max_height(sh)
+                            .finish();
+                        row_stack = row_stack.with_positioned_child(
+                            constrained_seg,
+                            OffsetPositioning::offset_from_parent(
+                                vec2f(sx - half_lw, sy),
+                                ParentOffsetBounds::Unbounded,
+                                ParentAnchor::TopLeft,
+                                ChildAnchor::TopLeft,
+                            ),
+                        );
+                    }
+                }
+                GraphSegment::Horizontal { lane } => {
+                    let x1 = lane_x(*lane, lane_spacing);
+                    let x2 = lane_x(*lane + 1, lane_spacing);
+                    let color = graph_color_for_lane(*lane);
+                    let y = row_height * 0.5;
+
+                    let h_rect = Rect::new()
+                        .with_background(Fill::Solid(color))
+                        .finish();
+                    let constrained_h = ConstrainedBox::new(h_rect)
+                        .with_min_width(x2 - x1)
+                        .with_max_width(x2 - x1)
+                        .with_min_height(lw)
+                        .with_max_height(lw)
+                        .finish();
+                    row_stack = row_stack.with_positioned_child(
+                        constrained_h,
+                        OffsetPositioning::offset_from_parent(
+                            vec2f(x1, y - half_lw),
+                            ParentOffsetBounds::Unbounded,
+                            ParentAnchor::TopLeft,
+                            ChildAnchor::TopLeft,
+                        ),
+                    );
+                }
+            }
+        }
+
+        // Wrap each row stack in a ConstrainedBox with its specific height
+        let constrained_row = ConstrainedBox::new(row_stack.finish())
+            .with_min_height(row_height)
+            .with_max_height(row_height)
+            .with_min_width(graph_col_width)
+            .with_max_width(graph_col_width)
+            .finish();
+        
+        graph_flex.add_child(constrained_row);
+    }
+
+    // Wrap the whole graph in a Container with fixed width
+    let constrained_graph = ConstrainedBox::new(graph_flex.finish())
+        .with_min_width(graph_col_width)
+        .with_max_width(graph_col_width)
+        .finish();
+    Container::new(constrained_graph)
+        .with_background(Fill::None)
+        .finish()
+}
+
 /// Build the graph column using standard cuteui elements (Flex + Container + Rect)
 /// This is more reliable than custom Element with Scene API.
 /// Automatically extends vertical lines between commits to create continuous branches.
@@ -2098,8 +2312,12 @@ impl BranchSelectorView {
                     let lane_spacing = font_size * 1.1;
                     let graph_col_width = 8.0 + max_lanes as f32 * lane_spacing + 4.0;
 
-                    // 估算每行提交的高度（3行文本 + padding）
-                    let row_height = font_size * 5.2;
+                    // 计算每行的高度（纯图形行高度更小）
+                    let normal_row_height = font_size * 5.2; // 正常提交行高度
+                    let graph_row_height = font_size * 2.0;  // 纯图形行高度（更紧凑）
+                    let row_heights: Vec<f32> = branch.recent_commits.iter()
+                        .map(|c| if c.hash.is_empty() { graph_row_height } else { normal_row_height })
+                        .collect();
 
                     // 解析所有行的图形数据
                     let graph_rows: Vec<Vec<GraphSegment>> = branch.recent_commits.iter()
@@ -2110,11 +2328,11 @@ impl BranchSelectorView {
                         })
                         .collect();
 
-                    // 创建连续线段图形列
-                    let graph_column = build_graph_column(
+                    // 创建连续线段图形列（传递每行的高度）
+                    let graph_column = build_graph_column_with_heights(
                         graph_rows,
                         graph_col_width,
-                        row_height,
+                        row_heights,
                         lane_spacing,
                     );
 
@@ -2122,6 +2340,20 @@ impl BranchSelectorView {
                     let mut commit_list = Flex::column().with_spacing(0.0);
 
                     for (commit_idx, commit) in branch.recent_commits.iter().enumerate() {
+                        // 检查是否为纯图形行（没有提交信息）
+                        let is_graph_only = commit.hash.is_empty();
+
+                        // 纯图形行：显示更紧凑的高度（只显示图形，不显示提交信息）
+                        if is_graph_only {
+                            let small_height = font_size * 2.0; // 纯图形行高度更小
+                            let empty_space = ConstrainedBox::new(Empty::new().finish())
+                                .with_min_height(small_height)
+                                .with_max_height(small_height)
+                                .finish();
+                            commit_list.add_child(empty_space);
+                            continue;
+                        }
+
                         let position_id_for_closure = position_id.to_string();
                         let hash_short: String = commit.hash.chars().take(7).collect();
 
