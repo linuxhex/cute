@@ -21,7 +21,7 @@ use crate::menu::{Menu, MenuItem, MenuItemFields};
 use crate::pane_group::focus_state::PaneFocusHandle;
 use crate::pane_group::pane::view;
 use crate::pane_group::{BackingView, PaneConfiguration, PaneEvent};
-use crate::themes::theme::WarpTheme;
+use crate::themes::theme::CuteTheme;
 use crate::workspace::branch_selector::{
     BranchInfo, BranchSelectorState, ChangedFile, DiffLineType, FileDiff, FileStatus,
 };
@@ -938,7 +938,7 @@ impl BranchSelectorView {
     fn render_diff_modal(
         &self,
         diff: &FileDiff,
-        theme: &WarpTheme,
+        theme: &CuteTheme,
         font_family: FamilyId,
         font_size: f32,
     ) -> Box<dyn Element> {
@@ -1162,7 +1162,7 @@ impl BranchSelectorView {
     /// Render File History as a full-screen modal overlay
     fn render_file_history_modal(
         &self,
-        theme: &WarpTheme,
+        theme: &CuteTheme,
         font_family: FamilyId,
         font_size: f32,
     ) -> Box<dyn Element> {
@@ -1329,7 +1329,7 @@ impl BranchSelectorView {
     /// Render Create Branch Modal
     fn render_create_branch_modal(
         &self,
-        theme: &WarpTheme,
+        theme: &CuteTheme,
         font_family: FamilyId,
         font_size: f32,
     ) -> Box<dyn Element> {
@@ -1525,7 +1525,7 @@ impl BranchSelectorView {
 
     fn render_branch_list(
         &self,
-        theme: &WarpTheme,
+        theme: &CuteTheme,
         font_family: FamilyId,
         font_size: f32,
         position_id: &str,
@@ -1790,7 +1790,7 @@ impl BranchSelectorView {
 
     fn render_branch_detail(
         &self,
-        theme: &WarpTheme,
+        theme: &CuteTheme,
         font_family: FamilyId,
         font_size: f32,
         position_id: &str,
@@ -2061,7 +2061,7 @@ impl BranchSelectorView {
 
     fn render_file_list(
         &self,
-        theme: &WarpTheme,
+        theme: &CuteTheme,
         font_family: FamilyId,
         font_size: f32,
         position_id: &str,

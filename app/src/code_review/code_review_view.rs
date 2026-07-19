@@ -124,7 +124,7 @@ use crate::terminal::cli_agent::{
 };
 use crate::terminal::input::MenuPositioning;
 use crate::terminal::view::{CliAgentRouting, InitProjectModel, TerminalAction, TerminalView};
-use crate::themes::theme::WarpTheme;
+use crate::themes::theme::CuteTheme;
 use crate::ui_components::blended_colors::{neutral_2, neutral_3};
 use crate::ui_components::buttons::icon_button_with_color;
 use crate::ui_components::dialog::{dialog_styles, Dialog};
@@ -5018,7 +5018,7 @@ impl CodeReviewView {
 
     fn styled_file_content_container(
         content: Box<dyn Element>,
-        theme: &WarpTheme,
+        theme: &CuteTheme,
     ) -> Box<dyn Element> {
         Container::new(
             Flex::row()
