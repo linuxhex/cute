@@ -1047,106 +1047,138 @@ impl BranchSelectorView {
 
             modal_content.add_child(diff_content.finish());
         } else {
-            // 文本 Diff 视图 - 显示整个文件内容并高亮差异
+            // 文本 Diff 视图 - 根据文件大小选择显示方式
             let mut diff_content = Flex::column();
 
-            // 如果有完整文件内容，显示整个文件并高亮修改部分
-            if let Some(ref content) = diff.new_content {
-                // 显示新版本文件内容（包含修改）
-                let lines: Vec<&str> = content.lines().collect();
+            // 检查文件大小，大文件只显示hunks以提升性能
+            let should_show_full_file = if let Some(ref content) = diff.new_content {
+                content.lines().count() < 500 // 小于500行才显示完整文件
+            } else if let Some(ref content) = diff.old_content {
+                content.lines().count() < 500
+            } else {
+                false
+            };
 
-                // 构建行号到hunk的映射，用于高亮显示
-                let mut modified_lines = std::collections::HashSet::new();
-                for hunk in &diff.hunks {
-                    for line in &hunk.lines {
-                        if let Some(new_ln) = line.new_line {
-                            modified_lines.insert(new_ln as usize);
-                        }
-                    }
-                }
+            // 如果有完整文件内容且文件不大，显示整个文件并高亮修改部分
+            if should_show_full_file {
+                if let Some(ref content) = diff.new_content {
+                    // 显示新版本文件内容（包含修改）
+                    let lines: Vec<&str> = content.lines().collect();
 
-                // 显示所有行，并高亮修改的部分
-                for (line_idx, line_text) in lines.iter().enumerate() {
-                    let line_number = line_idx + 1;
-
-                    // 查找这一行对应的 diff 类型
-                    let mut line_type = DiffLineType::Context;
+                    // 构建行号到hunk的映射，用于高亮显示
+                    let mut modified_lines = std::collections::HashSet::new();
                     for hunk in &diff.hunks {
-                        for hunk_line in &hunk.lines {
-                            if hunk_line.new_line == Some(line_number as u32) {
-                                line_type = hunk_line.line_type.clone();
-                                break;
+                        for line in &hunk.lines {
+                            if let Some(new_ln) = line.new_line {
+                                modified_lines.insert(new_ln as usize);
                             }
                         }
                     }
 
-                    let bg_color: Fill = match line_type {
-                        DiffLineType::Context => theme.surface_1().into(),
-                        DiffLineType::Delete => theme.ansi_bg_red().into(),
-                        DiffLineType::Add => theme.ansi_bg_green().into(),
-                    };
-                    let text_color = match line_type {
-                        DiffLineType::Context => theme.foreground().into_solid(),
-                        DiffLineType::Delete => theme.ansi_fg_red(),
-                        DiffLineType::Add => theme.ansi_fg_green(),
-                    };
+                    // 显示所有行，并高亮修改的部分
+                    for (line_idx, line_text) in lines.iter().enumerate() {
+                        let line_number = line_idx + 1;
 
-                    let line_num_text = format!("{:4} ", line_number);
+                        // 查找这一行对应的 diff 类型
+                        let mut line_type = DiffLineType::Context;
+                        for hunk in &diff.hunks {
+                            for hunk_line in &hunk.lines {
+                                if hunk_line.new_line == Some(line_number as u32) {
+                                    line_type = hunk_line.line_type.clone();
+                                    break;
+                                }
+                            }
+                        }
 
-                    let mut line_row = Flex::row().with_spacing(8.0);
-                    line_row.add_child(
-                        Text::new(line_num_text, font_family, font_size * 0.8)
-                            .with_color(theme.sub_text_color(theme.surface_1()).into_solid())
-                            .finish(),
-                    );
-                    line_row.add_child(
-                        Text::new(line_text.to_string(), font_family, font_size * 0.9)
-                            .with_color(text_color)
-                            .finish(),
-                    );
+                        let bg_color: Fill = match line_type {
+                            DiffLineType::Context => theme.surface_1().into(),
+                            DiffLineType::Delete => theme.ansi_bg_red().into(),
+                            DiffLineType::Add => theme.ansi_bg_green().into(),
+                        };
+                        let text_color = match line_type {
+                            DiffLineType::Context => theme.foreground().into_solid(),
+                            DiffLineType::Delete => theme.ansi_fg_red(),
+                            DiffLineType::Add => theme.ansi_fg_green(),
+                        };
 
-                    diff_content.add_child(
-                        Container::new(line_row.finish())
-                            .with_background(bg_color)
-                            .with_padding_left(12.0)
-                            .with_padding_right(12.0)
-                            .with_padding_top(2.0)
-                            .with_padding_bottom(2.0)
-                            .finish(),
-                    );
-                }
-            } else if let Some(ref content) = diff.old_content {
-                // 如果只有旧版本，显示旧版本
-                let lines: Vec<&str> = content.lines().collect();
+                        let line_num_text = format!("{:4} ", line_number);
 
-                for (line_idx, line_text) in lines.iter().enumerate() {
-                    let line_number = line_idx + 1;
-                    let line_num_text = format!("{:4} ", line_number);
+                        let mut line_row = Flex::row().with_spacing(8.0);
+                        line_row.add_child(
+                            Text::new(line_num_text, font_family, font_size * 0.8)
+                                .with_color(theme.sub_text_color(theme.surface_1()).into_solid())
+                                .finish(),
+                        );
+                        line_row.add_child(
+                            Text::new(line_text.to_string(), font_family, font_size * 0.9)
+                                .with_color(text_color)
+                                .finish(),
+                        );
 
-                    let mut line_row = Flex::row().with_spacing(8.0);
-                    line_row.add_child(
-                        Text::new(line_num_text, font_family, font_size * 0.8)
-                            .with_color(theme.sub_text_color(theme.surface_1()).into_solid())
-                            .finish(),
-                    );
-                    line_row.add_child(
-                        Text::new(line_text.to_string(), font_family, font_size * 0.9)
-                            .with_color(theme.foreground().into_solid())
-                            .finish(),
-                    );
+                        diff_content.add_child(
+                            Container::new(line_row.finish())
+                                .with_background(bg_color)
+                                .with_padding_left(12.0)
+                                .with_padding_right(12.0)
+                                .with_padding_top(2.0)
+                                .with_padding_bottom(2.0)
+                                .finish(),
+                        );
+                    }
+                } else if let Some(ref content) = diff.old_content {
+                    // 如果只有旧版本，显示旧版本
+                    let lines: Vec<&str> = content.lines().collect();
 
-                    diff_content.add_child(
-                        Container::new(line_row.finish())
-                            .with_background(ElementFill::Solid(theme.surface_1().into_solid()))
-                            .with_padding_left(12.0)
-                            .with_padding_right(12.0)
-                            .with_padding_top(2.0)
-                            .with_padding_bottom(2.0)
-                            .finish(),
-                    );
+                    for (line_idx, line_text) in lines.iter().enumerate() {
+                        let line_number = line_idx + 1;
+                        let line_num_text = format!("{:4} ", line_number);
+
+                        let mut line_row = Flex::row().with_spacing(8.0);
+                        line_row.add_child(
+                            Text::new(line_num_text, font_family, font_size * 0.8)
+                                .with_color(theme.sub_text_color(theme.surface_1()).into_solid())
+                                .finish(),
+                        );
+                        line_row.add_child(
+                            Text::new(line_text.to_string(), font_family, font_size * 0.9)
+                                .with_color(theme.foreground().into_solid())
+                                .finish(),
+                        );
+
+                        diff_content.add_child(
+                            Container::new(line_row.finish())
+                                .with_background(ElementFill::Solid(theme.surface_1().into_solid()))
+                                .with_padding_left(12.0)
+                                .with_padding_right(12.0)
+                                .with_padding_top(2.0)
+                                .with_padding_bottom(2.0)
+                                .finish(),
+                        );
+                    }
                 }
             } else {
-                // 如果没有完整内容，显示传统的hunk视图
+                // 大文件或没有完整内容，显示传统的hunk视图（性能更好）
+                if let Some(ref content) = diff.new_content {
+                    // 显示文件大小提示
+                    let line_count = content.lines().count();
+                    diff_content.add_child(
+                        Container::new(
+                            Text::new(
+                                format!("文件较大（{}行），仅显示修改部分", line_count),
+                                font_family,
+                                font_size * 0.85,
+                            )
+                            .with_color(theme.sub_text_color(theme.surface_1()).into_solid())
+                            .finish(),
+                        )
+                        .with_background(theme.surface_2())
+                        .with_padding_left(12.0)
+                        .with_padding_top(4.0)
+                        .with_padding_bottom(4.0)
+                        .finish(),
+                    );
+                }
+
                 for hunk in &diff.hunks {
                     diff_content.add_child(
                         Container::new(
