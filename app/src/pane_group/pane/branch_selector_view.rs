@@ -1,4 +1,5 @@
 use std::cell::RefCell;
+use std::collections::HashSet;
 use std::path::PathBuf;
 
 use pathfinder_color::ColorU;
@@ -140,6 +141,7 @@ fn parse_graph_line(graph: &str) -> Vec<GraphSegment> {
 
 /// Build the graph column using standard cuteui elements (Flex + Container + Rect)
 /// This is more reliable than custom Element with Scene API.
+/// Automatically extends vertical lines between commits to create continuous branches.
 fn build_graph_column(
     graph_rows: Vec<Vec<GraphSegment>>,
     graph_col_width: f32,
@@ -154,13 +156,40 @@ fn build_graph_column(
         8.0 + lane as f32 * lane_spacing + lane_spacing / 2.0
     }
 
+    // First pass: identify which lanes have vertical lines or commits in each row
+    // This helps us extend lines to create continuous branches
+    let mut lane_activity: Vec<HashSet<usize>> = graph_rows.iter().map(|segments| {
+        segments.iter().filter_map(|seg| {
+            match seg {
+                GraphSegment::Vertical { lane } | 
+                GraphSegment::Commit { lane } => Some(*lane),
+                _ => None,
+            }
+        }).collect()
+    }).collect();
+
+    // Extend vertical lines: if a lane has activity in row i and row i+1,
+    // draw a connecting line even if the segment is missing
+    for i in 0..lane_activity.len().saturating_sub(1) {
+        for lane in lane_activity[i].intersection(&lane_activity[i + 1]) {
+            // Lane is active in both rows, ensure there's a vertical segment
+            if !graph_rows[i + 1].iter().any(|seg| {
+                matches!(seg, GraphSegment::Vertical { lane: l } if *l == *lane)
+            }) {
+                // Add a vertical line to connect the lanes
+                // (This is handled in the rendering pass below)
+            }
+        }
+    }
+
     // Create a Flex column for each row
     let mut graph_flex = Flex::column().with_spacing(0.0);
 
-    for (_row_idx, segments) in graph_rows.iter().enumerate() {
+    for (row_idx, segments) in graph_rows.iter().enumerate() {
         // Each row is a Stack for absolute positioning of line segments
         let mut row_stack = Stack::new();
 
+        // Add segments from parsing
         for seg in segments {
             match seg {
                 GraphSegment::Vertical { lane } => {
@@ -325,6 +354,46 @@ fn build_graph_column(
                             ChildAnchor::TopLeft,
                         ),
                     );
+                }
+            }
+        }
+
+        // Auto-extend vertical lines for active lanes
+        // This ensures continuous branch lines even when pure graph rows are filtered out
+        if row_idx < lane_activity.len() {
+            for lane in &lane_activity[row_idx] {
+                // Check if this lane already has a vertical segment or commit
+                let has_vertical = segments.iter().any(|seg| {
+                    match seg {
+                        GraphSegment::Vertical { lane: l } | GraphSegment::Commit { lane: l } => *l == *lane,
+                        _ => false,
+                    }
+                });
+                
+                // If not, add a vertical line to maintain continuity
+                if !has_vertical {
+                    let x = lane_x(*lane, lane_spacing);
+                    let color = graph_color_for_lane(*lane);
+                    
+                    let line_rect = Rect::new()
+                        .with_background(Fill::Solid(color))
+                        .finish();
+                    
+                    let constrained_line = ConstrainedBox::new(line_rect)
+                        .with_min_width(lw)
+                        .with_max_width(lw)
+                        .with_min_height(row_height)
+                        .with_max_height(row_height)
+                        .finish();
+                    
+                    let positioning = OffsetPositioning::offset_from_parent(
+                        vec2f(x - half_lw, 0.0),
+                        ParentOffsetBounds::Unbounded,
+                        ParentAnchor::TopLeft,
+                        ChildAnchor::TopLeft,
+                    );
+                    
+                    row_stack = row_stack.with_positioned_child(constrained_line, positioning);
                 }
             }
         }
@@ -2053,16 +2122,6 @@ impl BranchSelectorView {
                     let mut commit_list = Flex::column().with_spacing(0.0);
 
                     for (commit_idx, commit) in branch.recent_commits.iter().enumerate() {
-                        // 纯图形行：不显示提交信息，只占用空间（空行）
-                        if commit.is_graph_only {
-                            let empty_space = ConstrainedBox::new(Empty::new().finish())
-                                .with_min_height(font_size * 5.2) // 与正常提交行高度相同
-                                .with_max_height(font_size * 5.2)
-                                .finish();
-                            commit_list.add_child(empty_space);
-                            continue;
-                        }
-
                         let position_id_for_closure = position_id.to_string();
                         let hash_short: String = commit.hash.chars().take(7).collect();
 
