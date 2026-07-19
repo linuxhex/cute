@@ -2050,6 +2050,16 @@ impl BranchSelectorView {
                     let mut commit_list = Flex::column().with_spacing(0.0);
 
                     for (commit_idx, commit) in branch.recent_commits.iter().enumerate() {
+                        // 纯图形行：不显示提交信息，只占用空间（空行）
+                        if commit.is_graph_only {
+                            let empty_space = ConstrainedBox::new(Empty::new().finish())
+                                .with_min_height(font_size * 5.2) // 与正常提交行高度相同
+                                .with_max_height(font_size * 5.2)
+                                .finish();
+                            commit_list.add_child(empty_space);
+                            continue;
+                        }
+
                         let position_id_for_closure = position_id.to_string();
                         let hash_short: String = commit.hash.chars().take(7).collect();
 

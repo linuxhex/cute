@@ -29,19 +29,21 @@ pub struct BranchInfo {
 /// 提交信息
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CommitInfo {
-    /// 提交hash
+    /// 提交hash（纯图形行为空字符串）
     pub hash: String,
-    /// 提交消息
+    /// 提交消息（纯图形行为空字符串）
     pub message: String,
-    /// 作者名称
+    /// 作者名称（纯图形行为空字符串）
     pub author: String,
-    /// 作者邮箱
+    /// 作者邮箱（纯图形行为空字符串）
     pub author_email: String,
-    /// 提交时间
+    /// 提交时间（纯图形行为当前时间）
     pub timestamp: DateTime<Utc>,
     /// 分支图形行（用于显示类似IDEA的分支图线）
     /// 存储 git log --graph 输出的图形部分（*、|、\、/ 等字符）
     pub graph_line: Option<String>,
+    /// 是否为纯图形行（没有提交信息，只有图形）
+    pub is_graph_only: bool,
 }
 
 /// 文件改动状态
