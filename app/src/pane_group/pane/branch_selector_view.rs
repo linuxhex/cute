@@ -330,9 +330,12 @@ fn build_graph_column(
         }
 
         // Wrap each row stack in a ConstrainedBox with fixed height
+        // 即使没有图形段，也要保持固定高度（纯图形行）
         let constrained_row = ConstrainedBox::new(row_stack.finish())
             .with_min_height(row_height)
             .with_max_height(row_height)
+            .with_min_width(graph_col_width)
+            .with_max_width(graph_col_width)
             .finish();
         
         graph_flex.add_child(constrained_row);
