@@ -1094,8 +1094,10 @@ pub struct BranchEntry {
     pub latest_commit_subject: Option<String>,
     /// Latest commit author
     pub latest_commit_author: Option<String>,
-    /// Latest commit date (relative format like "2 days ago")
+    /// Latest commit date (ISO 8601 format like "2024-01-15 10:30:00 +0800")
     pub latest_commit_date: Option<String>,
+    /// Latest commit date (relative format like "2 days ago")
+    pub latest_commit_date_relative: Option<String>,
     /// Whether this is a remote branch
     pub is_remote: bool,
 }
@@ -1143,7 +1145,8 @@ async fn fetch_branch_list_with_main(
     let count_arg = format!("--count={}", max_branch_count.unwrap_or(100));
 
     // Format includes: refname, objectname (hash), subject, author, committerdate
-    let format_arg = format!("--format=%(refname:short)%00%(objectname:short)%00%(contents:subject)%00%(authorname)%00%(committerdate:relative)");
+    // Show both relative and absolute date for better clarity
+    let format_arg = format!("--format=%(refname:short)%00%(objectname:short)%00%(contents:subject)%00%(authorname)%00%(committerdate:iso8601)%00%(committerdate:relative)");
 
     let mut args = vec![
         "for-each-ref",
@@ -1194,6 +1197,7 @@ async fn fetch_branch_list_with_main(
             latest_commit_subject: parts.get(2).map(|s| s.trim().to_string()),
             latest_commit_author: parts.get(3).map(|s| s.trim().to_string()),
             latest_commit_date: parts.get(4).map(|s| s.trim().to_string()),
+            latest_commit_date_relative: parts.get(5).map(|s| s.trim().to_string()),
             is_remote,
         });
     }
