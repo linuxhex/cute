@@ -2289,7 +2289,6 @@ impl BranchSelectorView {
                         let file_idx_for_dbl = file_idx;
                         let file_idx_for_ctx = file_idx;
 
-                        let file_path_for_dbl = file.path.clone();
                         let file_hoverable = Hoverable::new(mouse_state.clone(), |_| {
                             Container::new(file_item.finish())
                                 .with_background(bg_color)
@@ -2306,13 +2305,11 @@ impl BranchSelectorView {
                             ));
                         })
                         .on_double_click(move |ctx, _, _| {
-                            // 双击打开编辑器（比只显示 diff 更有用）
+                            // 双击打开 diff 视图（显示文件改动差异）
                             ctx.dispatch_typed_action(BranchSelectorAction::SelectFile(
                                 file_idx_for_dbl,
                             ));
-                            ctx.dispatch_typed_action(BranchSelectorAction::OpenInEditor(
-                                file_path_for_dbl.clone(),
-                            ));
+                            ctx.dispatch_typed_action(BranchSelectorAction::OpenDiffViewer);
                         })
                         .finish();
 
