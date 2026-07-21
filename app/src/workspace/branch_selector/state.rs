@@ -1,7 +1,7 @@
-use chrono::{DateTime, Utc};
+use chrono::DateTime;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
-use cuteui::elements::ClippedScrollStateHandle;
+use cuteui::elements::{ClippedScrollStateHandle, ScrollStateHandle, UniformListState};
 
 /// 分支信息
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -18,8 +18,12 @@ pub struct BranchInfo {
     pub remote_name: Option<String>,
     /// 最后提交信息
     pub last_commit: Option<CommitInfo>,
-    /// 最近多条提交记录（最多10条）
+    /// 最近多条提交记录（不包含纯图形行）
     pub recent_commits: Vec<CommitInfo>,
+    /// 所有图形行数据（包括纯图形行），用于绘制连续的分支图
+    pub graph_lines: Vec<String>,
+    /// 每个提交在 graph_lines 中的行索引，用于对齐图形与提交信息
+    pub commit_row_indices: Vec<usize>,
     /// 领先主分支的提交数
     pub ahead: u32,
     /// 落后主分支的提交数
@@ -38,10 +42,17 @@ pub struct CommitInfo {
     /// 作者邮箱（纯图形行为空）
     pub author_email: String,
     /// 提交时间（纯图形行为当前时间）
-    pub timestamp: DateTime<Utc>,
+    /// 使用本地时区，确保显示正确的时间
+    pub timestamp: DateTime<chrono::Local>,
     /// 分支图形行（用于显示类似IDEA的分支图线）
     /// 存储 git log --graph 输出的图形部分（*、|、\、/ 等字符）
     pub graph_line: Option<String>,
+    /// 是否为合并提交（有多个父提交）
+    pub is_merge: bool,
+    /// git 装饰引用（分支/标签），如 ["HEAD -> main", "origin/main", "tag: v1.0"]
+    pub refs: Vec<String>,
+    /// 是否为当前检出分支的 HEAD 提交（refs 中包含 HEAD 标记）
+    pub is_head: bool,
 }
 
 /// 文件改动状态
@@ -148,7 +159,7 @@ pub struct FileHistoryEntry {
     /// 作者名称
     pub author: String,
     /// 提交时间
-    pub timestamp: DateTime<Utc>,
+    pub timestamp: DateTime<chrono::Local>,
 }
 
 /// 右键菜单类型
@@ -257,6 +268,10 @@ pub struct BranchSelectorState {
     pub create_branch_base_ref: Option<String>,
     /// 创建分支的输入名称
     pub create_branch_input: String,
+    /// 提交列表虚拟化滚动状态
+    pub commit_list_state: UniformListState,
+    /// 提交列表 Scrollable 滚动状态
+    pub commit_scroll_state: ScrollStateHandle,
 }
 
 impl Default for BranchSelectorState {
@@ -295,6 +310,8 @@ impl BranchSelectorState {
             create_branch_modal_open: false,
             create_branch_base_ref: None,
             create_branch_input: String::new(),
+            commit_list_state: UniformListState::new(),
+            commit_scroll_state: ScrollStateHandle::default(),
         }
     }
 
