@@ -44,9 +44,6 @@ pub struct CommitInfo {
     /// 提交时间（纯图形行为当前时间）
     /// 使用本地时区，确保显示正确的时间
     pub timestamp: DateTime<chrono::Local>,
-    /// 分支图形行（用于显示类似IDEA的分支图线）
-    /// 存储 git log --graph 输出的图形部分（*、|、\、/ 等字符）
-    pub graph_line: Option<String>,
     /// 是否为合并提交（有多个父提交）
     pub is_merge: bool,
     /// git 装饰引用（分支/标签），如 ["HEAD -> main", "origin/main", "tag: v1.0"]
@@ -66,18 +63,6 @@ pub enum FileStatus {
     Deleted,
     /// 重命名
     Renamed,
-}
-
-impl FileStatus {
-    /// 获取状态显示字符
-    pub fn as_char(&self) -> char {
-        match self {
-            FileStatus::Modified => 'M',
-            FileStatus::Added => 'A',
-            FileStatus::Deleted => 'D',
-            FileStatus::Renamed => 'R',
-        }
-    }
 }
 
 /// 改动文件信息
@@ -181,14 +166,10 @@ pub enum ContextMenuItem {
     SwitchToBranch,
     /// 合并到当前分支
     MergeIntoCurrent,
-    /// 从当前分支合并
-    MergeFromCurrent,
     /// 创建新分支
     CreateNewBranch,
     /// 删除分支
     DeleteBranch,
-    /// 在浏览器中查看
-    ViewInBrowser,
 
     // === 提交菜单项 ===
     /// 查看提交详情
@@ -248,8 +229,6 @@ pub struct BranchSelectorState {
     pub current_branch: Option<String>,
     /// 分支列表滚动状态（左栏）
     pub branch_scroll_state: ClippedScrollStateHandle,
-    /// 分支详情滚动状态（中栏）
-    pub detail_scroll_state: ClippedScrollStateHandle,
     /// 文件列表滚动状态（右栏）
     pub file_scroll_state: ClippedScrollStateHandle,
     /// Diff视图滚动状态
@@ -300,7 +279,6 @@ impl BranchSelectorState {
             repo_path: None,
             current_branch: None,
             branch_scroll_state: ClippedScrollStateHandle::default(),
-            detail_scroll_state: ClippedScrollStateHandle::default(),
             file_scroll_state: ClippedScrollStateHandle::default(),
             diff_scroll_state: ClippedScrollStateHandle::default(),
             file_history_open: false,
@@ -477,11 +455,6 @@ impl BranchSelectorState {
                     // 当前分支不能删除
                     if !target.is_current {
                         items.push(ContextMenuItem::DeleteBranch);
-                    }
-
-                    // 远程分支可以在浏览器中查看
-                    if target.is_remote {
-                        items.push(ContextMenuItem::ViewInBrowser);
                     }
                 }
             }

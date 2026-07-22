@@ -1,4 +1,5 @@
 use std::cell::RefCell;
+use std::collections::HashSet;
 use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -32,7 +33,6 @@ use crate::workspace::branch_selector::{
     BranchInfo, BranchSelectorState, ChangedFile, CommitInfo, DiffLineType, FileDiff, FileStatus,
 };
 
-// ElementFill 是 Fill 的别名，用于 ClippedScrollable
 type ElementFill = Fill;
 
 /// Branch graph colors for different lanes
@@ -172,27 +172,17 @@ fn compute_all_segments(branch: &BranchInfo) -> Vec<Vec<GraphSegment>> {
             branch.graph_lines.len()
         };
 
+        // 用 HashSet 去重，O(1) 查找替代 O(n) 的 iter().any()
+        let mut seen_keys: HashSet<(u8, usize)> = segments.iter().map(|s| seg_key(s)).collect();
+
         for between_idx in (graph_row_idx + 1)..next_graph_row_idx {
             if let Some(between_line) = branch.graph_lines.get(between_idx) {
                 for seg in parse_graph_line(between_line) {
-                    match seg {
-                        GraphSegment::Vertical { lane: _ }
-                        | GraphSegment::DiagonalRight { lane: _ }
-                        | GraphSegment::DiagonalLeft { lane: _ } => {
-                            let already_has = segments.iter().any(|s|
-                                std::mem::discriminant(s) == std::mem::discriminant(&seg)
-                                && match (s, &seg) {
-                                    (GraphSegment::Vertical { lane: a }, GraphSegment::Vertical { lane: b }) => a == b,
-                                    (GraphSegment::DiagonalRight { lane: a }, GraphSegment::DiagonalRight { lane: b }) => a == b,
-                                    (GraphSegment::DiagonalLeft { lane: a }, GraphSegment::DiagonalLeft { lane: b }) => a == b,
-                                    _ => false,
-                                }
-                            );
-                            if !already_has {
-                                segments.push(seg);
-                            }
-                        }
-                        _ => {}
+                    let key = seg_key(&seg);
+                    if matches!(seg, GraphSegment::Vertical { .. } | GraphSegment::DiagonalRight { .. } | GraphSegment::DiagonalLeft { .. })
+                        && seen_keys.insert(key)
+                    {
+                        segments.push(seg);
                     }
                 }
             }
@@ -202,6 +192,17 @@ fn compute_all_segments(branch: &BranchInfo) -> Vec<Vec<GraphSegment>> {
     }
 
     all_segments
+}
+
+/// 生成 GraphSegment 的去重 key：(类型标识, lane)
+fn seg_key(seg: &GraphSegment) -> (u8, usize) {
+    match seg {
+        GraphSegment::Vertical { lane } => (0, *lane),
+        GraphSegment::Commit { lane } => (1, *lane),
+        GraphSegment::DiagonalRight { lane } => (2, *lane),
+        GraphSegment::DiagonalLeft { lane } => (3, *lane),
+        GraphSegment::Horizontal { lane } => (4, *lane),
+    }
 }
 
 /// Build the graph slice for a SINGLE commit row (y_offset = 0).
@@ -332,7 +333,7 @@ fn build_row_graph_stack(
                 let color = graph_color_for_lane(*lane);
 
                 let dy = row_height;
-                let steps = (dy / 1.5).ceil().max(4.0) as usize;
+                let steps = (dy / 3.0).ceil().max(3.0) as usize;
 
                 for i in 0..steps {
                     let t0 = i as f32 / steps as f32;
@@ -370,7 +371,7 @@ fn build_row_graph_stack(
                 let color = graph_color_for_lane(*lane + 1);
 
                 let dy = row_height;
-                let steps = (dy / 1.5).ceil().max(4.0) as usize;
+                let steps = (dy / 3.0).ceil().max(3.0) as usize;
 
                 for i in 0..steps {
                     let t0 = i as f32 / steps as f32;
@@ -442,7 +443,6 @@ fn build_row_graph_stack(
 struct CommitListSnapshot {
     commits: Vec<CommitInfo>,
     all_segments: Vec<Vec<GraphSegment>>,
-    is_merge_flags: Vec<bool>,
     selected_commit_index: Option<usize>,
     graph_col_width: f32,
     row_height: f32,
@@ -552,7 +552,7 @@ fn render_commit_row(
         Some(c) => c,
         None => return Empty::new().finish(),
     };
-    let is_merge = snapshot.is_merge_flags.get(idx).copied().unwrap_or(false);
+    let is_merge = commit.is_merge;
     let is_head = commit.is_head;
     let is_selected = snapshot.selected_commit_index == Some(idx);
 
@@ -705,7 +705,6 @@ pub enum BranchSelectorViewEvent {
     CherryPick { commit_hash: String },
     OpenInEditor { file_path: String },
     ViewFileHistory { file_path: String },
-    ViewInBrowser { branch_name: String },
 }
 
 impl Entity for BranchSelectorView {
@@ -994,17 +993,6 @@ impl BranchSelectorView {
                         );
                     }
                 }
-                crate::workspace::branch_selector::ContextMenuItem::ViewInBrowser => {
-                    if let Some(target_branch) = self.state.context_menu_target() {
-                        let bn = target_branch.name.clone();
-                        items.push(
-                            MenuItemFields::new("在浏览器中查看")
-                                .with_on_select_action(BranchSelectorAction::ViewInBrowser(bn))
-                                .into_item(),
-                        );
-                    }
-                }
-                _ => continue,
             }
         }
 
@@ -1099,7 +1087,8 @@ impl BranchSelectorView {
         );
 
         // 主体：三栏布局 - 设置最小宽度确保三栏都能显示
-        let mut body = Flex::row();
+        let mut body = Flex::row()
+            .with_cross_axis_alignment(CrossAxisAlignment::Stretch);
 
         // 左栏：分支列表 (最小280px)
         let left_column = self.render_branch_list(theme, font_family, font_size, &self.position_id);
@@ -2371,11 +2360,6 @@ impl BranchSelectorView {
                     let snapshot = Arc::new(CommitListSnapshot {
                         commits: branch.recent_commits.clone(),
                         all_segments: compute_all_segments(branch),
-                        is_merge_flags: branch
-                            .recent_commits
-                            .iter()
-                            .map(|c| c.is_merge)
-                            .collect(),
                         selected_commit_index: self.state.selected_commit_index,
                         graph_col_width,
                         row_height,
@@ -2754,7 +2738,6 @@ pub enum BranchSelectorAction {
     CherryPick(String),
     OpenInEditor(String),
     ViewFileHistory(String),
-    ViewInBrowser(String),
     // 创建分支弹窗相关
     OpenCreateBranchModal {
         base_ref: String,
@@ -2926,13 +2909,6 @@ impl TypedActionView for BranchSelectorView {
                 self.state.close_context_menu();
                 ctx.emit(BranchSelectorViewEvent::ViewFileHistory {
                     file_path: file_path.clone(),
-                });
-                ctx.notify();
-            }
-            BranchSelectorAction::ViewInBrowser(branch_name) => {
-                self.state.close_context_menu();
-                ctx.emit(BranchSelectorViewEvent::ViewInBrowser {
-                    branch_name: branch_name.clone(),
                 });
                 ctx.notify();
             }
