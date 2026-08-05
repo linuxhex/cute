@@ -65,6 +65,7 @@ mod suggestions;
 mod system;
 mod tab;
 mod throttle;
+mod adaptive_throttle;
 mod tips;
 mod tracing;
 mod ui_components;

@@ -500,7 +500,6 @@ use crate::terminal::{
     SizeUpdate, SizeUpdateReason,
 };
 use crate::themes::theme::CuteTheme;
-use crate::throttle::throttle;
 use crate::ui_components::icons::{self};
 use crate::util::bindings::{
     custom_tag_to_keystroke, keybinding_name_to_display_string, keybinding_name_to_keystroke,
@@ -589,6 +588,13 @@ pub const OVERFLOW_BUTTON_OFFSET_X: f32 = -3.;
 pub const MAX_WAKEUPS_PER_SECOND: u64 = 60;
 pub const WAKEUP_THROTTLE_PERIOD: Duration =
     Duration::from_micros(1000 * 1000 / MAX_WAKEUPS_PER_SECOND);
+
+/// Adaptive throttle: use min period (60fps) when output rate is low,
+/// scale up to max period (5fps) when output rate is very high.
+pub const WAKEUP_ADAPTIVE_MIN_PERIOD: Duration = WAKEUP_THROTTLE_PERIOD;
+pub const WAKEUP_ADAPTIVE_MAX_PERIOD: Duration = Duration::from_millis(200);
+pub const WAKEUP_ADAPTIVE_LOW_RATE_THRESHOLD: f64 = 10.0;
+pub const WAKEUP_ADAPTIVE_HIGH_RATE_THRESHOLD: f64 = 40.0;
 
 pub const EXECUTE_PENDING_COMMAND_DELAY: Duration = Duration::from_millis(100);
 
@@ -3402,7 +3408,13 @@ impl TerminalView {
         );
 
         let _ = ctx.spawn_stream_local(
-            throttle(WAKEUP_THROTTLE_PERIOD, wakeups_rx),
+            crate::adaptive_throttle::adaptive_throttle(
+                WAKEUP_ADAPTIVE_MIN_PERIOD,
+                WAKEUP_ADAPTIVE_MAX_PERIOD,
+                WAKEUP_ADAPTIVE_HIGH_RATE_THRESHOLD,
+                WAKEUP_ADAPTIVE_LOW_RATE_THRESHOLD,
+                wakeups_rx,
+            ),
             Self::handle_terminal_wakeup,
             |_, _| {}, /* on_done */
         );
@@ -8073,11 +8085,21 @@ impl TerminalView {
             });
         }
 
-        // For simplicity, we simply rescan the entire block for block filter matches.
-        self.model
-            .lock()
-            .block_list_mut()
-            .maybe_refilter_active_block_output();
+        // Acquire the model lock once for all model operations to reduce lock contention.
+        // This is especially important when multiple tabs have heavy output.
+        {
+            let mut model = self.model.lock();
+            let is_alt_screen_active = model.is_alt_screen_active();
+
+            // Rescan the entire block for block filter matches.
+            model.block_list_mut().maybe_refilter_active_block_output();
+
+            // Update block heights if not in alt screen mode.
+            if !is_alt_screen_active {
+                model.block_list_mut().update_background_block_height();
+                model.block_list_mut().update_active_block_height();
+            }
+        }
 
         // If the block filter editor is open on an active block we update the
         // number of line matches.
@@ -8095,14 +8117,6 @@ impl TerminalView {
             }
         }
 
-        // The active block height could have changed since the last time it was calculated, as
-        // one cause of the Wakeup signal is the long-running process timer. Make sure that the
-        // model is up-to-date with the current height information.
-        if !self.model.lock().is_alt_screen_active() {
-            let mut model = self.model.lock();
-            model.block_list_mut().update_background_block_height();
-            model.block_list_mut().update_active_block_height();
-        }
         self.maybe_emit_terminal_view_state_changed_for_long_running_block(ctx);
         self.use_agent_footer.update(ctx, |footer, ctx| {
             footer.notify_and_notify_children(ctx);
