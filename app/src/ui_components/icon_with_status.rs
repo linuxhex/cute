@@ -5,9 +5,15 @@ use cute_core::ui::theme::color::internal_colors;
 use cute_core::ui::theme::{Fill as CuteThemeFill, CuteTheme};
 use cuteui::assets::asset_cache::AssetSource;
 use cuteui::elements::{
-    CacheOption, ChildAnchor, ConstrainedBox, Container, CornerRadius, Element, Empty, Image,
-    OffsetPositioning, ParentAnchor, ParentElement, ParentOffsetBounds, Radius, Stack,
+    CacheOption, ChildAnchor, ConstrainedBox, Container, CornerRadius, Element, Image,
+    OffsetPositioning, ParentAnchor, ParentElement, ParentOffsetBounds, Point, Radius, Stack,
 };
+use cuteui::{
+    AfterLayoutContext, AppContext, EventContext, LayoutContext, PaintContext, SizeConstraint,
+};
+use cuteui::event::DispatchedEvent;
+use pathfinder_geometry::vector::Vector2F;
+use std::time::Duration;
 
 use crate::ai::agent::conversation::{ConversationStatus, StatusColorStyle};
 use crate::terminal::CLIAgent;
@@ -271,8 +277,20 @@ pub(crate) fn render_icon_with_status_with_animation(
         } => {
             if agent.uses_full_color_icon() {
                 let icon = render_full_color_cli_agent_icon(agent, total_size);
+                // Cute: Add breathing animation for full color icons too
+                let animated_icon = if animation_phase.is_some() {
+                    let brand_color = agent.brand_color().unwrap_or(ColorU::new(100, 100, 100, 255));
+                    render_circle_with_animation(
+                        icon,
+                        ThemeFill::Solid(brand_color),
+                        total_size,
+                        animation_phase,
+                    )
+                } else {
+                    icon
+                };
                 attach_status_overlay(
-                    icon,
+                    animated_icon,
                     status.as_ref(),
                     is_ambient,
                     total_size,
@@ -358,13 +376,14 @@ fn render_circle(
     render_circle_with_animation(icon_element, background, total_size, None)
 }
 
-/// Cute: Render circle with optional breathing animation phase (0.0 ~ 1.0)
+/// Cute: Render circle with optional animation phase (currently ignored - breathing glow removed from tabs)
 fn render_circle_with_animation(
     icon_element: Box<dyn Element>,
     background: CuteThemeFill,
     total_size: f32,
-    animation_phase: Option<f32>,
+    _animation_phase: Option<f32>,
 ) -> Box<dyn Element> {
+    // Cute: Always use static rendering - breathing light is in the status bar, not on tabs
     let icon = icon_size(total_size);
     let padding = circle_padding(total_size);
     let inner = ConstrainedBox::new(icon_element)
@@ -372,63 +391,179 @@ fn render_circle_with_animation(
         .with_height(icon)
         .finish();
 
-    // Cute: 呼吸动画只驱动外圈光晕，品牌色圆底保持不透明，避免 tab 上只剩白色 glyph
-    let (animated_background, glow_alpha) = match (&background, animation_phase) {
-        (CuteThemeFill::Solid(_color), Some(phase)) => {
-            let glow = ((phase * std::f32::consts::PI * 2.0).sin().max(0.0) * 120.0) as u8;
-            (background, glow)
-        }
-        _ => (background, 0),
-    };
-
-    // Cute: Add glow effect when animation is active
-    if glow_alpha > 0 {
-        if let CuteThemeFill::Solid(bg_color) = background {
-            // Build glow layer (larger circle behind)
-            let glow_color = ColorU {
-                r: bg_color.r,
-                g: bg_color.g,
-                b: bg_color.b,
-                a: glow_alpha,
-            };
-            let glow_size = circle_size(total_size) + 6.0;
-            let glow_inner = Container::new(Box::new(Empty::new()))
-                .with_background(CuteThemeFill::Solid(glow_color))
-                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(glow_size / 2.)))
-                .finish();
-            let glow = ConstrainedBox::new(glow_inner)
-                .with_width(glow_size)
-                .with_height(glow_size)
-                .finish();
-            // Build main circle
-            let circle = Container::new(inner)
-                .with_uniform_padding(padding)
-                .with_background(animated_background)
-                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(
-                    circle_size(total_size) / 2.,
-                )))
-                .finish();
-            let mut stack = Stack::new().with_child(glow);
-            stack.add_positioned_child(
-                circle,
-                OffsetPositioning::offset_from_parent(
-                    vec2f(0., 0.),
-                    ParentOffsetBounds::Unbounded,
-                    ParentAnchor::Center,
-                    ChildAnchor::Center,
-                ),
-            );
-            return stack.finish();
-        }
-    }
-
     Container::new(inner)
         .with_uniform_padding(padding)
-        .with_background(animated_background)
+        .with_background(background)
         .with_corner_radius(CornerRadius::with_all(Radius::Pixels(
             circle_size(total_size) / 2.,
         )))
         .finish()
+}
+
+/// Cute: A self-animating breathing glow element.
+/// Computes glow effect in paint phase for continuous animation.
+pub(crate) struct BreathingGlowElement {
+    icon_element: Option<Box<dyn Element>>,
+    background_color: ColorU,
+    total_size: f32,
+    animation_start: std::time::Instant,
+    size: Option<Vector2F>,
+    origin: Option<Point>,
+    laid_out_icon: Option<Box<dyn Element>>,
+}
+
+impl BreathingGlowElement {
+    pub(crate) fn new(
+        icon_element: Box<dyn Element>,
+        background: CuteThemeFill,
+        total_size: f32,
+    ) -> Self {
+        let background_color = match background {
+            CuteThemeFill::Solid(color) => color,
+            _ => ColorU::new(100, 100, 100, 255),
+        };
+        Self {
+            icon_element: Some(icon_element),
+            background_color,
+            total_size,
+            animation_start: std::time::Instant::now(),
+            size: None,
+            origin: None,
+            laid_out_icon: None,
+        }
+    }
+}
+
+impl Element for BreathingGlowElement {
+    fn layout(
+        &mut self,
+        constraint: SizeConstraint,
+        ctx: &mut LayoutContext,
+        app: &AppContext,
+    ) -> Vector2F {
+        // Layout the icon element and store it
+        if let Some(icon_element) = self.icon_element.take() {
+            let icon = icon_size(self.total_size);
+            let mut constrained_icon = ConstrainedBox::new(icon_element)
+                .with_width(icon)
+                .with_height(icon)
+                .finish();
+            constrained_icon.layout(constraint, ctx, app);
+            self.laid_out_icon = Some(constrained_icon);
+        }
+
+        // Total size includes glow layers
+        let size = Vector2F::new(self.total_size, self.total_size);
+        let size = Vector2F::new(
+            size.x().max(constraint.min.x()).min(constraint.max.x()),
+            size.y().max(constraint.min.y()).min(constraint.max.y()),
+        );
+        self.size = Some(size);
+        size
+    }
+
+    fn after_layout(&mut self, _ctx: &mut AfterLayoutContext, _app: &AppContext) {}
+
+    fn paint(&mut self, origin: Vector2F, ctx: &mut PaintContext, _app: &AppContext) {
+        // Request continuous repaint for animation
+        ctx.repaint_after(Duration::from_millis(32));
+
+        self.origin = Some(Point::from_vec2f(origin, ctx.scene.z_index()));
+
+        // Compute animation phase from elapsed time (2-second cycle)
+        let elapsed = self.animation_start.elapsed();
+        let phase = (elapsed.as_millis() as f32 % 2000.0) / 2000.0;
+
+        // Compute breathing effect
+        let breath = (phase * std::f32::consts::PI).sin();
+        let smooth_breath = breath * breath;
+        let glow_alpha = (60.0 + smooth_breath * 140.0) as u8;
+        let scale_factor = 0.96 + smooth_breath * 0.04;
+
+        let bg_color = self.background_color;
+        let circle_sz = circle_size(self.total_size);
+        let padding = circle_padding(self.total_size);
+
+        // Draw outer glow layer
+        let outer_glow_color = ColorU {
+            r: bg_color.r,
+            g: bg_color.g,
+            b: bg_color.b,
+            a: (glow_alpha as f32 * 0.4) as u8,
+        };
+        let outer_glow_size = (circle_sz + 12.0) * scale_factor;
+        let outer_glow_origin = origin + vec2f(
+            (self.total_size - outer_glow_size) / 2.0,
+            (self.total_size - outer_glow_size) / 2.0,
+        );
+        let outer_glow_rect = pathfinder_geometry::rect::RectF::new(
+            outer_glow_origin,
+            vec2f(outer_glow_size, outer_glow_size),
+        );
+        ctx.scene
+            .draw_rect_with_hit_recording(outer_glow_rect)
+            .with_background(cute_core::ui::theme::Fill::Solid(outer_glow_color))
+            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(outer_glow_size / 2.0)));
+
+        // Draw inner glow layer
+        let inner_glow_color = ColorU {
+            r: bg_color.r,
+            g: bg_color.g,
+            b: bg_color.b,
+            a: glow_alpha,
+        };
+        let inner_glow_size = (circle_sz + 6.0) * scale_factor;
+        let inner_glow_origin = origin + vec2f(
+            (self.total_size - inner_glow_size) / 2.0,
+            (self.total_size - inner_glow_size) / 2.0,
+        );
+        let inner_glow_rect = pathfinder_geometry::rect::RectF::new(
+            inner_glow_origin,
+            vec2f(inner_glow_size, inner_glow_size),
+        );
+        ctx.scene
+            .draw_rect_with_hit_recording(inner_glow_rect)
+            .with_background(cute_core::ui::theme::Fill::Solid(inner_glow_color))
+            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(inner_glow_size / 2.0)));
+
+        // Draw main circle with icon
+        let scaled_size = circle_sz * scale_factor;
+        let circle_origin = origin + vec2f(
+            (self.total_size - scaled_size) / 2.0,
+            (self.total_size - scaled_size) / 2.0,
+        );
+        let circle_rect = pathfinder_geometry::rect::RectF::new(
+            circle_origin,
+            vec2f(scaled_size, scaled_size),
+        );
+        ctx.scene
+            .draw_rect_with_hit_recording(circle_rect)
+            .with_background(cute_core::ui::theme::Fill::Solid(bg_color))
+            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(scaled_size / 2.0)));
+
+        // Paint the laid-out icon element
+        if let Some(ref mut icon) = self.laid_out_icon {
+            let icon_origin = circle_origin + vec2f(padding, padding);
+            icon.paint(icon_origin, ctx, _app);
+        }
+    }
+
+    fn size(&self) -> Option<Vector2F> {
+        self.size
+    }
+
+    fn origin(&self) -> Option<Point> {
+        self.origin
+    }
+
+    fn dispatch_event(
+        &mut self,
+        _event: &DispatchedEvent,
+        _ctx: &mut EventContext,
+        _app: &AppContext,
+    ) -> bool {
+        false
+    }
 }
 
 /// Builds the neutral circle: a full-`total_size` container with the glyph at

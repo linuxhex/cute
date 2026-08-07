@@ -13,15 +13,20 @@ use cuteui::elements::{
     Align, Border, ChildAnchor, Clipped, ConstrainedBox, Container, CornerRadius,
     CrossAxisAlignment, DragAxis, Draggable, DraggableState, DropTarget, Element, Empty, Fill,
     Flex, Hoverable, MainAxisAlignment, MainAxisSize, MouseStateHandle, OffsetPositioning, Padding,
-    ParentAnchor, ParentElement, ParentOffsetBounds, PositionedElementAnchor,
+    ParentAnchor, ParentElement, ParentOffsetBounds, Point, PositionedElementAnchor,
     PositionedElementOffsetBounds, Radius, Rect, SavePosition, Shrinkable, SizeConstraintCondition,
     SizeConstraintSwitch, Stack, Text,
 };
+use cuteui::event::DispatchedEvent;
 use cuteui::fonts::Weight;
 use cuteui::text_layout::ClipConfig;
 use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use cuteui::ui_components::text_input::TextInput;
-use cuteui::{AppContext, SingletonEntity, ViewHandle};
+use cuteui::{
+    AfterLayoutContext, AppContext, EventContext, LayoutContext, PaintContext, SingletonEntity,
+    SizeConstraint, ViewHandle,
+};
+use pathfinder_geometry::vector::Vector2F;
 
 use crate::ai::agent::conversation::ConversationStatus;
 use crate::ai::conversation_status_ui::render_status_element;
@@ -36,12 +41,13 @@ use crate::pane_group::{PaneGroup, PaneId};
 use crate::shell_indicator::ShellIndicatorType;
 
 use crate::terminal::view::TerminalViewState;
+use crate::terminal::cli_agent_sessions::{CLIAgentSessionStatus, CLIAgentSessionsModel};
 use crate::themes::theme::{AnsiColorIdentifier, Fill as ThemeFill, VerticalGradient};
 use crate::ui_components::agent_icon::terminal_view_agent_icon_variant;
 use crate::ui_components::buttons::icon_button;
 use crate::ui_components::color_dot::{render_color_dot, TAB_COLOR_OPTIONS};
 use crate::ui_components::icon_with_status::{
-    render_icon_with_status_with_animation, IconWithStatusVariant,
+    render_icon_with_status, IconWithStatusVariant,
 };
 use crate::ui_components::icons::{Icon, ICON_DIMENSIONS};
 use crate::util::color::{coloru_with_opacity, Opacity};
@@ -72,6 +78,135 @@ const TAB_CLOSE_BUTTON_WIDTH: f32 = 16.0;
 const MAX_TOOLTIP_LENGTH: usize = 80;
 
 const TAB_INDICATOR_SYNCED_COLOR: u32 = 0x4A93FFFF;
+
+// Cute: Activity indicator constants
+const REPAINT_INTERVAL_MS: u64 = 50;
+const ROLLING_DOT_COUNT: usize = 8;  // More dots for smoother circle
+const ROLLING_DOT_RADIUS: f32 = 0.5;  // Very small dots: 1px diameter
+const ROLLING_CIRCLE_RADIUS: f32 = 3.5;  // Circle arrangement radius
+const ROLLING_DOT_CYCLE_MS: f32 = 1000.0;  // Slower rotation for smoother effect
+
+fn rolling_dots_size() -> f32 {
+    ROLLING_CIRCLE_RADIUS * 2.0 + ROLLING_DOT_RADIUS * 2.0  // Total: 8px
+}
+
+/// Cute: Multiple small dots that roll/cycle to indicate agent activity on inactive tabs.
+/// Only animates when the agent is actively working.
+pub(crate) struct RollingDotsElement {
+    size: Option<Vector2F>,
+    origin: Option<Point>,
+    animation_start: std::time::Instant,
+    is_active: bool,
+}
+
+impl RollingDotsElement {
+    pub(crate) fn new(is_active: bool) -> Self {
+        Self {
+            size: None,
+            origin: None,
+            animation_start: std::time::Instant::now(),
+            is_active,
+        }
+    }
+}
+
+impl Element for RollingDotsElement {
+    fn layout(
+        &mut self,
+        _constraint: SizeConstraint,
+        _ctx: &mut LayoutContext,
+        _app: &AppContext,
+    ) -> Vector2F {
+        let size = vec2f(rolling_dots_size(), rolling_dots_size());
+        self.size = Some(size);
+        size
+    }
+
+    fn after_layout(&mut self, _ctx: &mut AfterLayoutContext, _app: &AppContext) {}
+
+    fn paint(&mut self, origin: Vector2F, ctx: &mut PaintContext, _app: &AppContext) {
+        self.origin = Some(Point::from_vec2f(origin, ctx.scene.z_index()));
+
+        // Only animate when agent is actively working
+        if self.is_active {
+            ctx.repaint_after(Duration::from_millis(REPAINT_INTERVAL_MS));
+        }
+
+        let elapsed = self.animation_start.elapsed();
+        let phase = (elapsed.as_millis() as f32 % ROLLING_DOT_CYCLE_MS) / ROLLING_DOT_CYCLE_MS;
+
+        // Center of the circle
+        let center_x = origin.x() + rolling_dots_size() / 2.0;
+        let center_y = origin.y() + rolling_dots_size() / 2.0;
+
+        // Active dot position (the "head" of the comet)
+        let active_pos = phase * ROLLING_DOT_COUNT as f32;
+
+        // Arrange dots in a circle with gradient trail
+        for i in 0..ROLLING_DOT_COUNT {
+            // Calculate angle for this dot (evenly spaced around the circle)
+            let angle = (i as f32 / ROLLING_DOT_COUNT as f32) * 2.0 * std::f32::consts::PI - std::f32::consts::FRAC_PI_2;
+            
+            // Calculate position on the circle
+            let x = center_x + ROLLING_CIRCLE_RADIUS * angle.cos() - ROLLING_DOT_RADIUS;
+            let y = center_y + ROLLING_CIRCLE_RADIUS * angle.sin() - ROLLING_DOT_RADIUS;
+
+            // Calculate distance from active position for gradient fade
+            let dist = (i as f32 - active_pos).abs().min(ROLLING_DOT_COUNT as f32 - (i as f32 - active_pos).abs());
+            
+            // Gradient opacity: head is bright, trail fades out
+            let opacity = if self.is_active {
+                match dist as usize {
+                    0 => 1.0,    // Head: full brightness
+                    1 => 0.8,    // Trail 1
+                    2 => 0.6,    // Trail 2
+                    3 => 0.4,    // Trail 3
+                    4 => 0.2,    // Trail 4
+                    _ => 0.1,    // Rest: very dim
+                }
+            } else {
+                0.3  // Idle: all dots dim
+            };
+            let alpha = (opacity * 255.0) as u8;
+
+            // Draw solid filled circle (dot)
+            let dot_rect = pathfinder_geometry::rect::RectF::new(
+                vec2f(x, y),
+                vec2f(ROLLING_DOT_RADIUS * 2.0, ROLLING_DOT_RADIUS * 2.0),
+            );
+
+            ctx.scene
+                .draw_rect_with_hit_recording(dot_rect)
+                .with_background(Fill::Solid(ColorU::new(255, 255, 255, alpha)))
+                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(ROLLING_DOT_RADIUS)));
+        }
+    }
+
+    fn size(&self) -> Option<Vector2F> {
+        self.size
+    }
+
+    fn origin(&self) -> Option<Point> {
+        self.origin
+    }
+
+    fn dispatch_event(
+        &mut self,
+        _event: &DispatchedEvent,
+        _ctx: &mut EventContext,
+        _app: &AppContext,
+    ) -> bool {
+        false
+    }
+}
+
+/// Cute: Render rolling dots to indicate agent activity on inactive tabs.
+/// `is_active` controls whether the dots animate (agent working) or stay dim (agent idle).
+pub(crate) fn render_agent_activity_indicator(is_active: bool) -> Box<dyn Element> {
+    Container::new(RollingDotsElement::new(is_active).finish())
+        .with_margin_right(4.)
+        .finish()
+}
 
 // Width threshold (in px) below which we render an icon-only tab
 const COMPACT_TAB_WIDTH_THRESHOLD: f32 = 42.0;
@@ -1292,16 +1427,48 @@ impl<'a> TabComponent<'a> {
                         let status_container_background =
                             ThemeFill::Solid(theme.surface_3().into_solid());
 
-                        // Cute: Pass animation phase for breathing effect
-                        Some(render_icon_with_status_with_animation(
+                        // Cute: Use render_icon_with_status (no animation phase) to avoid
+                        // wrapping full-color icons (Claude/Qoder/Trae) in a circle background
+                        let agent_icon = render_icon_with_status(
                             variant,
                             total_size,
                             overlay_extra_overhang_ratio,
-                            crate::ui_components::icon_with_status::StatusBadgeStyle::DEFAULT,
                             theme,
                             status_container_background,
-                            Some(self.tab_bar.agent_animation_phase),
-                        ))
+                        );
+
+                        // Cute: Only show rolling dots on inactive tabs;
+                        // active tab shows the agent icon alone
+                        if self.is_active_tab() {
+                            Some(agent_icon)
+                        } else {
+                            // Check if agent is actively working
+                            let is_agent_working = CLIAgentSessionsModel::as_ref(self.ctx)
+                                .session(terminal_view_ref.id())
+                                .is_some_and(|s| {
+                                    if s.listener.is_some() {
+                                        // Plugin-based: check actual event data
+                                        matches!(s.status, CLIAgentSessionStatus::InProgress) 
+                                        && s.session_context.query.is_some()
+                                        && s.session_context.response.is_none()
+                                    } else {
+                                        // Command-detected: cannot accurately detect if agent is working with LLM
+                                        // The process runs continuously and has output from previous interactions,
+                                        // so we can't distinguish between "working" and "idle"
+                                        false
+                                    }
+                                });
+                            
+                            let rolling_dots = render_agent_activity_indicator(is_agent_working);
+                            let mut row = Flex::row()
+                                .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                                .with_spacing(4.0);
+                            row.add_child(rolling_dots);
+                            row.add_child(agent_icon);
+                            Some(ConstrainedBox::new(row.finish())
+                                .with_max_height(TAB_INDICATOR_HEIGHT)
+                                .finish())
+                        }
                     } else {
                         None
                     }
@@ -1314,8 +1481,14 @@ impl<'a> TabComponent<'a> {
         icon.map(|icon| {
             // Cute: Ensure indicator doesn't get compressed
             // Add size constraints to prevent infinite width crash
+            // For AgentActive on inactive tabs, we need extra width for bouncing dots
+            let max_width = if matches!(self.indicator, Indicator::AgentActive) && !self.is_active_tab() {
+                TAB_INDICATOR_HEIGHT + 26.0 // icon + bouncing dots + margins
+            } else {
+                TAB_INDICATOR_HEIGHT + 8.0 // icon + margin
+            };
             ConstrainedBox::new(Container::new(icon).with_margin_right(4.).finish())
-                .with_max_width(TAB_INDICATOR_HEIGHT + 8.0) // icon + margin
+                .with_max_width(max_width)
                 .with_max_height(TAB_INDICATOR_HEIGHT + 4.0)
                 .finish()
         })
