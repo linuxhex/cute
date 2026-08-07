@@ -3,6 +3,7 @@ pub mod listener;
 #[cfg(not(target_family = "wasm"))]
 pub(crate) mod plugin_manager;
 
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
 use event::{CLIAgentEvent, CLIAgentEventType};
@@ -44,6 +45,9 @@ pub struct CLIAgentSessionContext {
     pub summary: Option<String>,
     pub query: Option<String>,
     pub response: Option<String>,
+    pub model: Option<String>,
+    pub context_used: Option<u64>,
+    pub context_total: Option<u64>,
 }
 
 /// State of the rich input editor for composing a prompt to send to a CLI agent.
@@ -138,6 +142,11 @@ pub struct CLIAgentSession {
     /// the first word of the command (the binary/alias the user typed).
     /// Used to customize plugin instructions and force manual install mode.
     pub custom_command_prefix: Option<String>,
+    /// For command-detected sessions: tracks the last known output content height.
+    /// Uses RefCell for interior mutability so it can be updated during rendering.
+    /// Used to detect if the agent is actively producing output (working) vs idle.
+    /// None means no baseline has been established yet.
+    pub last_output_height: RefCell<Option<f64>>,
 }
 
 impl CLIAgentSession {
@@ -168,6 +177,19 @@ impl CLIAgentSession {
             .session_id
             .clone()
             .or(self.session_context.session_id.take());
+        self.session_context.model = event
+            .payload
+            .model
+            .clone()
+            .or(self.session_context.model.take());
+        self.session_context.context_used = event
+            .payload
+            .context_used
+            .or(self.session_context.context_used.take());
+        self.session_context.context_total = event
+            .payload
+            .context_total
+            .or(self.session_context.context_total.take());
 
         let new_status = match &event.event {
             CLIAgentEventType::PromptSubmit => {
@@ -375,6 +397,7 @@ impl CLIAgentSessionsModel {
                 remote_host,
                 draft_text: None,
                 custom_command_prefix: None,
+                last_output_height: RefCell::new(None),
             },
             ctx,
         );
@@ -537,6 +560,29 @@ impl CLIAgentSessionsModel {
     pub fn has_plugin_auto_failed(&self, agent: CLIAgent, remote_host: &Option<String>) -> bool {
         self.plugin_auto_failures
             .contains(&(agent, remote_host.clone()))
+    }
+}
+
+impl CLIAgentSession {
+    /// For command-detected sessions: checks if the agent is actively producing output.
+    /// Compares current output height with stored height. Returns true if height changed
+    /// (agent is working), false if unchanged (agent is idle). Updates the stored height.
+    pub fn check_and_update_output_height(&self, current_height: f64) -> bool {
+        let mut last_height_opt = self.last_output_height.borrow_mut();
+        
+        let is_working = match *last_height_opt {
+            Some(last_height) => {
+                // If height changed significantly, agent is actively working
+                (current_height - last_height).abs() > 0.001
+            }
+            None => {
+                // First check: establish baseline, assume working if there's output
+                current_height > 0.0
+            }
+        };
+
+        *last_height_opt = Some(current_height);
+        is_working
     }
 }
 

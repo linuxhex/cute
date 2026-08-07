@@ -10478,7 +10478,7 @@ impl TerminalView {
             }
             ModelEvent::ClipboardStore(_, contents) => {
                 ctx.clipboard()
-                    .write(ClipboardContent::plain_text(contents.to_owned()));
+                    .write(ClipboardContent::plain_text(contents.as_ref().clone()));
             }
             ModelEvent::ClipboardLoad(_, format) => {
                 self.write_to_pty(
@@ -10540,7 +10540,7 @@ impl TerminalView {
             ModelEvent::BlockCompleted(block_completed_event) => {
                 record_trace_event!("command_execution:block_completed");
                 end_trace_after_next!("window:redraw:end");
-                let block_completed_event_clone = block_completed_event.clone();
+                let block_completed_event_clone = (**block_completed_event).clone();
                 self.input.update(ctx, |input, ctx| {
                     input.handle_block_completed_event(block_completed_event_clone, ctx);
                 });
@@ -10830,6 +10830,7 @@ impl TerminalView {
                                                         remote_host,
                                                         draft_text: None,
                                                         custom_command_prefix: custom_command_prefix.clone(),
+                                                        last_output_height: RefCell::new(None),
                                                     },
                                                     ctx,
                                                 );
@@ -10878,13 +10879,14 @@ impl TerminalView {
                     });
                 }
             }
-            ModelEvent::AfterBlockCompleted(AfterBlockCompletedEvent {
-                command_finished_to_precmd_delay,
-                block_type,
-                num_secrets_obfuscated: _,
-                cloud_workflow_id,
-                cloud_env_var_collection_id,
-            }) => {
+            ModelEvent::AfterBlockCompleted(after_block_event) => {
+                let AfterBlockCompletedEvent {
+                    command_finished_to_precmd_delay,
+                    block_type,
+                    num_secrets_obfuscated: _,
+                    cloud_workflow_id,
+                    cloud_env_var_collection_id,
+                } = after_block_event.as_ref();
                 // To automatically warpify a subshell, we run the relevant command to open the
                 // subshell and create a future to delay bootstrapping the subshell long enough for
                 // the command to complete. We receive AfterBlockCompleted if the subshell command
@@ -11407,11 +11409,11 @@ impl TerminalView {
                 self.handle_detected_end_of_ssh_login(check_type, ctx);
             }
             ModelEvent::RemoteWarpificationIsUnavailable(reason) => {
-                self.handle_remote_warpification_is_unavailable(reason.clone(), ctx);
+                self.handle_remote_warpification_is_unavailable((**reason).clone(), ctx);
             }
             ModelEvent::SshTmuxInstaller(tmux_installation) => {
                 self.warpify_state
-                    .set_tmux_installation_state(*tmux_installation);
+                    .set_tmux_installation_state((**tmux_installation).clone());
             }
             ModelEvent::TmuxInstallFailed { line, command } => {
                 let system_details = self
@@ -11434,7 +11436,7 @@ impl TerminalView {
                 let active_session_id = self.active_block_session_id();
                 if let Some(active_session_id) = active_session_id {
                     self.sessions.update(ctx, |sessions, _ctx| {
-                        sessions.handle_executed_command_event(active_session_id, event.clone());
+                        sessions.handle_executed_command_event(active_session_id, (**event).clone());
                     });
                 }
             }
@@ -11575,13 +11577,13 @@ impl TerminalView {
                         title.clone().unwrap_or_else(|| "Notification".to_string());
                     let notification = BlockNotification {
                         title: notification_title,
-                        body: body.clone(),
+                        body: (**body).clone(),
                     };
                     ctx.emit(Event::SendNotification(notification));
                 } else {
                     ctx.emit(Event::PluggableNotification {
                         title: title.clone(),
-                        body: body.clone(),
+                        body: (**body).clone(),
                     });
                 }
             }

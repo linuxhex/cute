@@ -1452,10 +1452,13 @@ impl<'a> TabComponent<'a> {
                                         && s.session_context.query.is_some()
                                         && s.session_context.response.is_none()
                                     } else {
-                                        // Command-detected: cannot accurately detect if agent is working with LLM
-                                        // The process runs continuously and has output from previous interactions,
-                                        // so we can't distinguish between "working" and "idle"
-                                        false
+                                        // Command-detected: check if output is actively changing
+                                        let model = terminal_view_ref.model.lock();
+                                        let block = model.block_list().active_block();
+                                        let current_height = block.output_grid_full_content_height().as_f64();
+                                        
+                                        // Check and update output height using interior mutability
+                                        s.check_and_update_output_height(current_height)
                                     }
                                 });
                             
