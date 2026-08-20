@@ -1,5 +1,7 @@
 use std::collections::HashSet;
 use std::path::Path;
+use std::sync::{Condvar, Mutex};
+use std::time::Duration;
 
 use anyhow::{anyhow, Result};
 use cute_core::safe_warn;
@@ -7,21 +9,169 @@ use cute_util::git::run_git_command;
 #[cfg(feature = "local_fs")]
 use cute_util::git::run_git_command_with_env;
 
+/// Default timeout for synchronous git operations invoked from UI paths.
+/// 10 seconds is generous enough for any local git operation while still
+/// preventing the UI from hanging indefinitely.
+const GIT_SYNC_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Maximum number of concurrent background threads for git/command operations.
+const MAX_CONCURRENT_COMMAND_THREADS: usize = 4;
+
+/// Semaphore to limit concurrent background command threads.
+struct CommandThreadSemaphore {
+    mutex: Mutex<usize>,
+    condvar: Condvar,
+}
+
+impl CommandThreadSemaphore {
+    const fn new(max: usize) -> Self {
+        Self {
+            mutex: Mutex::new(max),
+            condvar: Condvar::new(),
+        }
+    }
+
+    fn acquire(&self) {
+        let mut count = self.mutex.lock().unwrap();
+        while *count == 0 {
+            count = self.condvar.wait(count).unwrap();
+        }
+        *count -= 1;
+    }
+
+    fn release(&self) {
+        let mut count = self.mutex.lock().unwrap();
+        *count += 1;
+        self.condvar.notify_one();
+    }
+}
+
+static COMMAND_THREAD_SEMAPHORE: CommandThreadSemaphore =
+    CommandThreadSemaphore::new(MAX_CONCURRENT_COMMAND_THREADS);
+
+/// Run a blocking git command on a background thread with a timeout.
+///
+/// This prevents the main/UI thread from blocking indefinitely when git
+/// operations stall (e.g. due to lock files, network hooks, or large repos).
+/// Returns `None` if the command times out or fails.
+#[cfg(feature = "local_fs")]
+pub fn run_git_sync_with_timeout(
+    repo_path: &Path,
+    args: &[&str],
+    timeout: Duration,
+) -> Option<std::process::Output> {
+    let repo_path = repo_path.to_path_buf();
+    let args: Vec<String> = args.iter().map(|s| s.to_string()).collect();
+    COMMAND_THREAD_SEMAPHORE.acquire();
+    let handle = std::thread::spawn(move || {
+        let result = {
+            let mut cmd = command::blocking::Command::new("git");
+            cmd.args(args.iter().map(|s| s.as_str()))
+                .current_dir(&repo_path)
+                .stdout(command::Stdio::piped())
+                .stderr(command::Stdio::piped());
+            cmd.output().ok()
+        };
+        COMMAND_THREAD_SEMAPHORE.release();
+        result
+    });
+    // Wait for the thread with a timeout.
+    let start = std::time::Instant::now();
+    loop {
+        if handle.is_finished() {
+            return handle.join().ok().flatten();
+        }
+        if start.elapsed() >= timeout {
+            log::warn!("Git command timed out after {timeout:?}");
+            return None;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+}
+
+/// Run a blocking command (any program) on a background thread with a timeout.
+/// `env_vars` is a list of (key, value) pairs to set on the child process.
+/// Returns `None` on timeout or failure.
+pub fn run_command_sync_with_timeout(
+    program: &str,
+    args: &[&str],
+    working_dir: Option<&Path>,
+    timeout: Duration,
+) -> Option<std::process::Output> {
+    run_command_sync_with_timeout_and_env(program, args, working_dir, timeout, &[])
+}
+
+/// Run a blocking command (any program) on a background thread with a timeout.
+/// `env_vars` is a list of (key, value) pairs to set on the child process.
+/// Returns `None` on timeout or failure.
+pub fn run_command_sync_with_timeout_and_env(
+    program: &str,
+    args: &[&str],
+    working_dir: Option<&Path>,
+    timeout: Duration,
+    env_vars: &[(&str, &str)],
+) -> Option<std::process::Output> {
+    let program = program.to_string();
+    let args: Vec<String> = args.iter().map(|s| s.to_string()).collect();
+    let working_dir = working_dir.map(|p| p.to_path_buf());
+    let env_vars: Vec<(String, String)> = env_vars
+        .iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect();
+    let program_for_log = program.clone();
+    let args_for_log = args.clone();
+    COMMAND_THREAD_SEMAPHORE.acquire();
+    let handle = std::thread::spawn(move || {
+        let result = {
+            let mut cmd = command::blocking::Command::new(&program);
+            cmd.args(args.iter().map(|s| s.as_str()))
+                .stdout(command::Stdio::piped())
+                .stderr(command::Stdio::piped());
+            if let Some(dir) = &working_dir {
+                cmd.current_dir(dir);
+            }
+            for (k, v) in &env_vars {
+                cmd.env(k, v);
+            }
+            cmd.output().ok()
+        };
+        COMMAND_THREAD_SEMAPHORE.release();
+        result
+    });
+    // Wait for the thread with a timeout.
+    let start = std::time::Instant::now();
+    loop {
+        if handle.is_finished() {
+            return handle.join().ok().flatten();
+        }
+        if start.elapsed() >= timeout {
+            log::warn!(
+                "Blocking command '{} {}' timed out after {timeout:?}",
+                program_for_log,
+                args_for_log.join(" ")
+            );
+            // We cannot abort the thread, but we return None so the caller
+            // is not blocked. The orphan thread will finish on its own.
+            return None;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+}
+
 /// Returns the set of local branch names for the repo at `repo_path`.
-/// Uses a synchronous subprocess call — suitable for call sites in
+/// Uses a synchronous subprocess call with a timeout — suitable for call sites in
 /// synchronous view handlers where the result is needed immediately.
 /// Returns an empty set on any failure (not a git repo, git not found, etc.).
 #[cfg(feature = "local_fs")]
 pub fn list_local_branches_sync(repo_path: &Path) -> HashSet<String> {
-    let output = command::blocking::Command::new("git")
-        .args(["branch", "--list", "--format=%(refname:short)"])
-        .current_dir(repo_path)
-        .stdout(command::Stdio::piped())
-        .stderr(command::Stdio::null())
-        .output();
+    let output = run_git_sync_with_timeout(
+        repo_path,
+        &["branch", "--list", "--format=%(refname:short)"],
+        GIT_SYNC_TIMEOUT,
+    );
 
     match output {
-        Ok(out) if out.status.success() => String::from_utf8_lossy(&out.stdout)
+        Some(out) if out.status.success() => String::from_utf8_lossy(&out.stdout)
             .lines()
             .map(|line| line.trim().to_string())
             .filter(|line| !line.is_empty())
@@ -40,15 +190,14 @@ pub fn list_local_branches_sync(_repo_path: &Path) -> HashSet<String> {
 /// Returns an empty set on any failure.
 #[cfg(feature = "local_fs")]
 pub fn list_remote_branches_sync(repo_path: &Path) -> HashSet<String> {
-    let output = command::blocking::Command::new("git")
-        .args(["branch", "--list", "-r", "--format=%(refname:short)"])
-        .current_dir(repo_path)
-        .stdout(command::Stdio::piped())
-        .stderr(command::Stdio::null())
-        .output();
+    let output = run_git_sync_with_timeout(
+        repo_path,
+        &["branch", "--list", "-r", "--format=%(refname:short)"],
+        GIT_SYNC_TIMEOUT,
+    );
 
     match output {
-        Ok(out) if out.status.success() => String::from_utf8_lossy(&out.stdout)
+        Some(out) if out.status.success() => String::from_utf8_lossy(&out.stdout)
             .lines()
             .map(|line| line.trim().to_string())
             .filter(|line| !line.is_empty())
@@ -449,6 +598,44 @@ pub async fn get_unpushed_commits(
     _upstream_ref: Option<&str>,
 ) -> Result<Vec<Commit>> {
     Err(anyhow!("Not supported on wasm"))
+}
+
+/// Synchronous version of `get_unpushed_commits` for use in keyboard shortcut handlers
+/// where async is not available.
+#[cfg(feature = "local_fs")]
+pub fn get_unpushed_commits_sync(
+    repo_path: &Path,
+    _current_branch_name: Option<&str>,
+    upstream_ref: Option<&str>,
+) -> Vec<Commit> {
+    let output = if let Some(upstream_ref) = upstream_ref.map(str::trim).filter(|s| !s.is_empty()) {
+        let range = format!("{upstream_ref}..HEAD");
+        run_git_sync_with_timeout(
+            repo_path,
+            &["log", &range, "--format=COMMIT:%H\t%s", "--numstat"],
+            GIT_SYNC_TIMEOUT,
+        )
+    } else {
+        // No upstream - just show recent commits on HEAD
+        run_git_sync_with_timeout(
+            repo_path,
+            &["log", "HEAD", "-20", "--format=COMMIT:%H\t%s", "--numstat"],
+            GIT_SYNC_TIMEOUT,
+        )
+    };
+    output
+        .and_then(|out| String::from_utf8(out.stdout).ok())
+        .and_then(|s| parse_commit_log(&s).ok())
+        .unwrap_or_default()
+}
+
+#[cfg(not(feature = "local_fs"))]
+pub fn get_unpushed_commits_sync(
+    _repo_path: &Path,
+    _current_branch_name: Option<&str>,
+    _upstream_ref: Option<&str>,
+) -> Vec<Commit> {
+    Vec::new()
 }
 
 /// Returns the list of files changed in a specific commit, with per-file stats.
@@ -1536,18 +1723,18 @@ pub async fn create_branch(
     Err(anyhow!("Not supported on wasm"))
 }
 
-/// Detect current branch synchronously
+/// Detect current branch synchronously with a timeout to prevent
+/// blocking the UI thread indefinitely.
 #[cfg(feature = "local_fs")]
 pub fn detect_current_branch_sync(repo_path: &Path) -> Option<String> {
-    let output = command::blocking::Command::new("git")
-        .args(["branch", "--show-current"])
-        .current_dir(repo_path)
-        .stdout(command::Stdio::piped())
-        .stderr(command::Stdio::null())
-        .output();
+    let output = run_git_sync_with_timeout(
+        repo_path,
+        &["branch", "--show-current"],
+        GIT_SYNC_TIMEOUT,
+    );
 
     match output {
-        Ok(out) if out.status.success() => {
+        Some(out) if out.status.success() => {
             let branch = String::from_utf8_lossy(&out.stdout).trim().to_string();
             if branch.is_empty() {
                 None
@@ -1561,5 +1748,67 @@ pub fn detect_current_branch_sync(repo_path: &Path) -> Option<String> {
 
 #[cfg(not(feature = "local_fs"))]
 pub fn detect_current_branch_sync(_repo_path: &Path) -> Option<String> {
+    None
+}
+
+/// Synchronous version of `detect_main_branch` for use in keyboard shortcut handlers.
+/// Uses the same heuristic: try origin/HEAD, then common candidates.
+#[cfg(feature = "local_fs")]
+pub fn detect_main_branch_sync(repo_path: &Path) -> Option<String> {
+    // Try origin/HEAD first
+    if let Some(output) = run_git_sync_with_timeout(
+        repo_path,
+        &["symbolic-ref", "refs/remotes/origin/HEAD"],
+        GIT_SYNC_TIMEOUT,
+    ) {
+        if output.status.success() {
+            let branch_ref = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            if let Some(branch_name) = branch_ref.strip_prefix("refs/remotes/") {
+                return Some(branch_name.to_string());
+            }
+        }
+    }
+
+    // Fallback: try common main branch names
+    let candidates = ["origin/main", "origin/master", "main", "master", "develop"];
+    for candidate in candidates {
+        let verify_arg = format!("{candidate}^{{}}");
+        if let Some(output) = run_git_sync_with_timeout(
+            repo_path,
+            &["rev-parse", "--verify", &verify_arg],
+            GIT_SYNC_TIMEOUT,
+        ) {
+            if output.status.success() {
+                return Some(candidate.to_string());
+            }
+        }
+    }
+
+    // Final fallback: current branch
+    detect_current_branch_sync(repo_path)
+}
+
+#[cfg(not(feature = "local_fs"))]
+pub fn detect_main_branch_sync(_repo_path: &Path) -> Option<String> {
+    None
+}
+
+/// Synchronous version of upstream ref detection.
+/// Runs `git rev-parse --abbrev-ref --symbolic-full-name @{u}` to get the upstream tracking ref.
+#[cfg(feature = "local_fs")]
+pub fn get_upstream_ref_sync(repo_path: &Path) -> Option<String> {
+    let output = run_git_sync_with_timeout(
+        repo_path,
+        &["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"],
+        GIT_SYNC_TIMEOUT,
+    );
+    output
+        .filter(|out| out.status.success())
+        .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string())
+        .filter(|s| !s.is_empty())
+}
+
+#[cfg(not(feature = "local_fs"))]
+pub fn get_upstream_ref_sync(_repo_path: &Path) -> Option<String> {
     None
 }

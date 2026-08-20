@@ -7393,39 +7393,40 @@ impl Workspace {
             return;
         };
 
-        let diff_state_model = self.working_directories_model.update(ctx, |model, ctx| {
-            model.get_or_create_diff_state_model(repo_path.clone(), ctx)
-        });
-
-        let Some(diff_state_model) = diff_state_model else {
-            return;
-        };
-
         let Some(local_repo_path) = repo_path.to_local_path().map(|p| p.to_path_buf()) else {
             return;
         };
 
-        let branch_name = diff_state_model
-            .read(ctx, |model, ctx| model.get_current_branch_name(ctx))
+        // Use sync git commands to get branch name and commits directly,
+        // since DiffStateModel's metadata is populated asynchronously.
+        let branch_name = crate::util::git::detect_current_branch_sync(&local_repo_path)
             .unwrap_or_default();
 
         let dialog = match kind {
             GitDialogKind::Commit => {
-                let diff_state = diff_state_model.as_ref(ctx);
-                let allow_create_pr = !diff_state.is_on_main_branch(ctx);
-                let has_upstream = diff_state.upstream_ref(ctx).is_some();
+                // Check if on main branch and if upstream exists
+                let main_branch = crate::util::git::detect_main_branch_sync(&local_repo_path);
+                let is_on_main = main_branch
+                    .as_ref()
+                    .is_some_and(|main| branch_name == *main || branch_name == main.strip_prefix("origin/").unwrap_or(main));
+                let has_upstream = crate::util::git::get_upstream_ref_sync(&local_repo_path).is_some();
                 ctx.add_typed_action_view(|ctx| {
                     crate::code_review::git_dialog::GitDialog::new_for_commit(
                         local_repo_path,
                         branch_name,
-                        allow_create_pr,
+                        !is_on_main,
                         has_upstream,
                         ctx,
                     )
                 })
             }
             GitDialogKind::Push { publish } => {
-                let commits = diff_state_model.as_ref(ctx).unpushed_commits(ctx).to_vec();
+                let upstream_ref = crate::util::git::get_upstream_ref_sync(&local_repo_path);
+                let commits = crate::util::git::get_unpushed_commits_sync(
+                    &local_repo_path,
+                    Some(&branch_name),
+                    upstream_ref.as_deref(),
+                );
                 ctx.add_typed_action_view(|ctx| {
                     crate::code_review::git_dialog::GitDialog::new_for_push(
                         local_repo_path,
@@ -7437,7 +7438,7 @@ impl Workspace {
                 })
             }
             GitDialogKind::CreatePr => {
-                let base_branch_name = diff_state_model.as_ref(ctx).get_main_branch_name(ctx);
+                let base_branch_name = crate::util::git::detect_main_branch_sync(&local_repo_path);
                 ctx.add_typed_action_view(|ctx| {
                     crate::code_review::git_dialog::GitDialog::new_for_pr(
                         local_repo_path,
