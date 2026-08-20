@@ -776,22 +776,14 @@ pub fn init(ctx: &mut AppContext) {
         .with_context_predicate(id!("EditorView") & !id!("IMEOpen"))
         .with_mac_key_binding("alt-delete")
         .with_linux_or_windows_key_binding("ctrl-delete"),
-        EditableBinding::new(
-            "editor_view:clear_lines",
-            "Clear selected lines",
-            EditorAction::ClearAndCopyLines,
-        )
-        .with_context_predicate(id!("EditorView") & !id!("IMEOpen") & !id!("Vim"))
-        // Mac only because otherwise this would conflict with the keybinding to clear all blocks.
-        // NOTE ctrl-u exists as a default binding for this action that works across all platforms.
-        .with_mac_key_binding("cmd-shift-K"),
+        // cmd-shift-K removed to avoid conflict with workspace push dialog binding.
+        // Use ctrl-u instead (bound in default_key_bindings).
         EditableBinding::new(
             "editor_view:cut_all_right",
             "Cut all right",
             EditorAction::CutAllRight,
         )
-        .with_context_predicate(id!("EditorView") & !id!("IMEOpen"))
-        .with_key_binding("ctrl-k"),
+        .with_context_predicate(id!("EditorView") & !id!("IMEOpen")),
         EditableBinding::new(
             "editor_view:delete_all_right",
             "Delete all right",

@@ -213,6 +213,8 @@ pub fn init(app: &mut AppContext) {
     )
     .with_context_predicate(id!("Workspace"))]);
 
+    // Commit/push dialog bindings moved to the main registration block below (with cmd-shift-+)
+
     #[cfg(feature = "dhat_heap_profiling")]
     {
         app.register_editable_bindings([EditableBinding::new(
@@ -586,6 +588,23 @@ pub fn init(app: &mut AppContext) {
         .with_context_predicate(id!("Workspace"))
         .with_mac_key_binding("cmd-shift-+")
         .with_linux_or_windows_key_binding("ctrl-shift-+"),
+        // Git commit/push dialog shortcuts
+        EditableBinding::new(
+            "workspace:open_commit_dialog",
+            "Open commit dialog",
+            WorkspaceAction::OpenGlobalCommitDialog,
+        )
+        .with_context_predicate(id!("Workspace"))
+        .with_mac_key_binding("cmd-k")
+        .with_linux_or_windows_key_binding("ctrl-k"),
+        EditableBinding::new(
+            "workspace:open_push_dialog",
+            "Open push dialog",
+            WorkspaceAction::OpenGlobalPushDialog,
+        )
+        .with_context_predicate(id!("Workspace"))
+        .with_mac_key_binding("cmd-shift-K")
+        .with_linux_or_windows_key_binding("ctrl-shift-K"),
         EditableBinding::new(
             TOGGLE_VERTICAL_TABS_PANEL_BINDING_NAME,
             BindingDescription::new("Toggle vertical tabs panel")

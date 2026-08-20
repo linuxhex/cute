@@ -24,8 +24,9 @@ use std::fmt::Write;
 use std::path::{Path, PathBuf};
 #[cfg(target_os = "macos")]
 use std::process;
-use std::sync::{mpsc, Arc, Mutex};
-use std::time::Duration;
+use std::sync::atomic::AtomicBool;
+use std::sync::{mpsc, Arc};
+use std::time::{Duration, Instant};
 #[cfg(target_os = "macos")]
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -197,6 +198,7 @@ use crate::code::editor::{add_color, remove_color};
 use crate::code::editor_management::CodeManager;
 use crate::code::editor_management::CodeSource;
 use crate::code_review::diff_state::DiffStateModel;
+use crate::code_review::git_dialog::GitDialogKind;
 use crate::code_review::GlobalCodeReviewModel;
 use crate::coding_panel_enablement_state::CodingPanelEnablementState;
 use crate::context_chips::ChipRuntimeCapabilities;
@@ -517,9 +519,6 @@ const KEYBINDINGS_TO_CACHE: [&str; 4] = [
     TOGGLE_COMMAND_PALETTE_KEYBINDING_NAME,
 ];
 
-#[allow(dead_code)]
-const WORKFLOW_AND_ENV_VAR_SPLIT_RATIO: f32 = 0.56;
-
 #[cfg(target_family = "wasm")]
 const MOBILE_OVERLAY_PANEL_WIDTH_RATIO: f32 = 0.9;
 #[cfg(target_family = "wasm")]
@@ -537,8 +536,12 @@ const MAX_WINDOW_TITLE_LENGTH: usize = 80;
 /// The default display name used for the user if they have no associated display name.
 pub const DEFAULT_USER_DISPLAY_NAME: &str = "User";
 
+/// A static empty block lists HashMap to avoid repeated allocations.
+static EMPTY_BLOCK_LISTS: std::sync::LazyLock<Arc<HashMap<PaneUuid, Vec<SerializedBlockListItem>>>> =
+    std::sync::LazyLock::new(|| Arc::new(HashMap::new()));
+
 lazy_static! {
-    static ref OPENING_WARP_DRIVE_ON_START_UP: Arc<Mutex<bool>> = Arc::new(Mutex::new(false));
+    static ref OPENING_WARP_DRIVE_ON_START_UP: AtomicBool = AtomicBool::new(false);
     static ref PANEL_CORNER_RADIUS: CornerRadius = CornerRadius::with_all(Radius::Pixels(8.));
     static ref PANEL_HEADER_CORNER_RADIUS: CornerRadius =
         CornerRadius::with_top(Radius::Pixels(8.));
@@ -825,7 +828,6 @@ pub struct Workspace {
     rewind_confirmation_dialog: ViewHandle<RewindConfirmationDialog>,
     delete_conversation_confirmation_dialog: ViewHandle<DeleteConversationConfirmationDialog>,
     // Cute: 禁用云端资源中心 - 本地版本不启用 launchpad/dashboard
-    #[allow(dead_code)]
     resource_center_view: ViewHandle<ResourceCenterView>,
     command_search_view: ViewHandle<CommandSearchView>,
     reauth_banner_dismissed: bool,
@@ -870,6 +872,9 @@ pub struct Workspace {
     transcript_details_panel: ViewHandle<ConversationDetailsPanel>,
 
     file_upload_sessions: FileUploadSessions,
+    /// Debounce timestamp for agent session events — limits workspace re-renders
+    /// triggered by high-frequency agent status changes to at most once per 150ms.
+    last_agent_notify_time: Option<Instant>,
     ai_fact_view: ViewHandle<AIFactView>,
     left_panel_open: bool,
     vertical_tabs_panel_open: bool,
@@ -893,9 +898,6 @@ pub struct Workspace {
     /// transferred to another window aren't torn down when this window closes
     /// via `TerminationMode::ContentTransferred`.
     suppress_detach_panes_on_window_close: bool,
-    /// Cute: Animation phase for agent breathing effect (0.0 ~ 1.0)
-    #[allow(dead_code)]
-    agent_animation_phase: f32,
     /// True while this workspace is acting as the temporary preview window
     /// for a multi-tab cross-window drag. Reduces chrome (e.g. hides traffic
     /// lights). Cleared when the preview is promoted or hands off its tab.
@@ -917,6 +919,9 @@ pub struct Workspace {
     /// orchestration cards' "New API key…" flow. Cloud mode renders the
     /// FTUX view inline and does not use this.
     create_auth_secret_modal: Option<ViewHandle<Modal<AuthSecretFtuxView>>>,
+    /// Global git dialog (commit/push) shown as a workspace-level modal overlay.
+    /// Used when opening git dialogs via global shortcuts without showing the changes panel.
+    global_git_dialog: Option<ViewHandle<crate::code_review::git_dialog::GitDialog>>,
 }
 
 #[allow(dead_code)]
@@ -933,18 +938,6 @@ impl Workspace {
         self.suppress_detach_panes_on_window_close = value;
     }
 
-    /// Cute: Compute animation phase for agent breathing effect (0.0 ~ 1.0)
-    fn compute_agent_animation_phase() -> f32 {
-        use std::time::{SystemTime, UNIX_EPOCH};
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_millis() as f32;
-        // 2-second breathing cycle
-        let phase = (now % 2000.0) / 2000.0;
-        // Smooth sine wave: 0 -> 1 -> 0
-        (phase * std::f32::consts::PI).sin().abs()
-    }
     fn tab_rename_editor_font_size(ctx: &AppContext, appearance: &Appearance) -> f32 {
         if FeatureFlag::VerticalTabs.is_enabled() && *TabSettings::as_ref(ctx).use_vertical_tabs {
             match *TabSettings::as_ref(ctx)
@@ -980,7 +973,7 @@ impl Workspace {
         use crate::workspace::branch_selector::BranchInfo;
         use crate::terminal::local_shell::LocalShellState;
 
-        let mut branches = Vec::new();
+        let mut branches = Vec::with_capacity(50);
 
         // Get cached interactive PATH from shell (for GUI-launched apps)
         let path_env = LocalShellState::handle(ctx)
@@ -989,17 +982,25 @@ impl Workspace {
         // Get current branch (1 command)
         let current_branch = crate::util::git::detect_current_branch_sync(repo_path);
 
-        // Helper function to run git command with PATH env
+        // Helper function to run git command with PATH env and a timeout
         let run_git_with_path = |args: &[&str]| -> Option<String> {
-            let mut cmd = command::blocking::Command::new("git");
-            cmd.args(args)
-                .current_dir(repo_path)
-                .stdout(command::Stdio::piped())
-                .stderr(command::Stdio::null());
-            if let Some(path) = &path_env {
-                cmd.env("PATH", path);
-            }
-            cmd.output().ok().and_then(|out| {
+            let result = if let Some(ref path) = path_env {
+                crate::util::git::run_command_sync_with_timeout_and_env(
+                    "git",
+                    args,
+                    Some(repo_path),
+                    std::time::Duration::from_secs(10),
+                    &[("PATH", path.as_str())],
+                )
+            } else {
+                crate::util::git::run_command_sync_with_timeout(
+                    "git",
+                    args,
+                    Some(repo_path),
+                    std::time::Duration::from_secs(10),
+                )
+            };
+            result.and_then(|out| {
                 if out.status.success() {
                     Some(String::from_utf8_lossy(&out.stdout).to_string())
                 } else {
@@ -1164,27 +1165,40 @@ impl Workspace {
         // 使用 --graph 参数获取分支图形信息
         // --format 使用特殊分隔符 ||| 来分隔图形和提交信息
         // 不使用 --first-parent，保留完整的分支图信息
-        let mut cmd = command::blocking::Command::new("git");
-        cmd.args([
-            "log",
-            &format!("-{}", limit),
-            branch_name,
-            "--graph",
-            "--format=%H|||%s|||%an|||%ae|||%at|||%P|||%d",
-        ])
-        .current_dir(repo_path)
-        .stdout(command::Stdio::piped())
-        .stderr(command::Stdio::null());
-        if let Some(path) = path_env {
-            cmd.env("PATH", path);
-        }
-        let output = cmd.output();
+        let output = if let Some(path) = path_env {
+            crate::util::git::run_command_sync_with_timeout_and_env(
+                "git",
+                &[
+                    "log",
+                    &format!("-{}", limit),
+                    branch_name,
+                    "--graph",
+                    "--format=%H|||%s|||%an|||%ae|||%at|||%P|||%d",
+                ],
+                Some(repo_path),
+                std::time::Duration::from_secs(10),
+                &[("PATH", path)],
+            )
+        } else {
+            crate::util::git::run_command_sync_with_timeout(
+                "git",
+                &[
+                    "log",
+                    &format!("-{}", limit),
+                    branch_name,
+                    "--graph",
+                    "--format=%H|||%s|||%an|||%ae|||%at|||%P|||%d",
+                ],
+                Some(repo_path),
+                std::time::Duration::from_secs(10),
+            )
+        };
 
-        let mut commits = Vec::new();
+        let mut commits = Vec::with_capacity(limit);
         // 独立存储图形数据（包括纯图形行）
-        let mut graph_lines = Vec::new();
+        let mut graph_lines = Vec::with_capacity(limit);
         // 每个提交在 graph_lines 中的行索引
-        let mut commit_row_indices = Vec::new();
+        let mut commit_row_indices = Vec::with_capacity(limit);
 
         let is_graph_char = |c: char| {
             matches!(
@@ -1193,7 +1207,7 @@ impl Workspace {
             )
         };
 
-        if let Ok(out) = output {
+        if let Some(out) = output {
             if out.status.success() {
                 let lines = String::from_utf8_lossy(&out.stdout);
                 for line in lines.lines() {
@@ -1213,7 +1227,7 @@ impl Workspace {
 
                     // 保存所有图形数据（包括纯图形行）
                     let graph_line_idx = graph_lines.len();
-                    graph_lines.push(graph_line.clone());
+                    graph_lines.push(graph_line);
 
                     // 纯图形行只用于绘制分支图，不在提交列表中显示
                     if graph_end == line.len() {
@@ -1269,15 +1283,6 @@ impl Workspace {
         (commits, graph_lines, commit_row_indices)
     }
 
-    #[allow(dead_code)]
-    fn clear_new_session_sidecar_menu(&mut self, ctx: &mut ViewContext<Self>) {
-        self.new_session_sidecar_menu.update(ctx, |menu, view_ctx| {
-            menu.clear_pinned_header_builder();
-            menu.clear_pinned_footer_builder();
-            menu.set_content_padding_overrides(None, None);
-            menu.reset_selection(view_ctx);
-        });
-    }
 
     fn close_new_session_dropdown_menu(&mut self, ctx: &mut ViewContext<Self>) {
         self.show_new_session_dropdown_menu = None;
@@ -2709,7 +2714,6 @@ impl Workspace {
             Self::build_settings_views(global_resource_handles, tips_completed.clone(), ctx);
 
         // Cute: 禁用云端资源中心 - 本地版本不启用 launchpad/dashboard
-        #[allow(dead_code)]
         let resource_center_view =
             Self::build_resource_center_view(ctx, tips_completed.clone(), changelog_model.clone());
 
@@ -3053,7 +3057,6 @@ impl Workspace {
             rewind_confirmation_dialog,
             delete_conversation_confirmation_dialog,
             // Cute: 禁用云端资源中心
-            #[allow(dead_code)]
             resource_center_view,
             command_search_view,
             reauth_banner_dismissed: false,
@@ -3084,6 +3087,7 @@ impl Workspace {
             user_menu,
             native_modal,
             file_upload_sessions: Default::default(),
+            last_agent_notify_time: None,
             ai_fact_view,
             left_panel_open: false,
             vertical_tabs_panel_open: false,
@@ -3113,7 +3117,6 @@ impl Workspace {
             hoa_vtabs_callout_pinned_position: None,
             pending_pane_group_transfer: false,
             suppress_detach_panes_on_window_close: false,
-            agent_animation_phase: 0.0,
             is_tab_drag_preview: false,
             new_session_sidecar_menu,
             show_new_session_sidecar: false,
@@ -3127,6 +3130,7 @@ impl Workspace {
                 Self::build_remove_tab_config_confirmation_dialog(ctx),
             // Removed: handoff_environment_creation_modal: None - not needed in local version
             create_auth_secret_modal: None,
+            global_git_dialog: None,
         };
 
         ws.configure_new_workspace(workspace_setting, ctx);
@@ -3270,10 +3274,24 @@ impl Workspace {
             event,
             BlocklistAIHistoryEvent::UpdatedConversationStatus { .. }
         ) {
-            ctx.notify();
+            self.debounced_notify(ctx);
         }
 
         if self.agent_conversation_event_affects_vertical_tabs(event, ctx) {
+            self.debounced_notify(ctx);
+        }
+    }
+
+    /// Debounced workspace notification — at most one re-render per 150ms.
+    /// Shared across high-frequency event handlers (agent sessions, AI history).
+    fn debounced_notify(&mut self, ctx: &mut ViewContext<Self>) {
+        const NOTIFY_DEBOUNCE: Duration = Duration::from_millis(150);
+        let now = Instant::now();
+        let should_notify = self
+            .last_agent_notify_time
+            .map_or(true, |last| now.duration_since(last) >= NOTIFY_DEBOUNCE);
+        if should_notify {
+            self.last_agent_notify_time = Some(now);
             ctx.notify();
         }
     }
@@ -3324,7 +3342,7 @@ impl Workspace {
                 | CLIAgentSessionsModelEvent::SessionUpdated { .. }
         ) && self.workspace_contains_terminal_view(event.terminal_view_id(), ctx)
         {
-            ctx.notify();
+            self.debounced_notify(ctx);
         }
     }
 
@@ -3472,7 +3490,7 @@ impl Workspace {
             .for_each(|(tab_index, tab_template)| {
                 self.add_tab_with_pane_layout(
                     PanesLayout::Template(tab_template.layout.clone()),
-                    Arc::new(HashMap::new()),
+                    EMPTY_BLOCK_LISTS.clone(),
                     tab_template.title.clone(),
                     ctx,
                 );
@@ -3598,7 +3616,7 @@ impl Workspace {
             NewWorkspaceSource::Session { options } => {
                 self.add_tab_with_pane_layout(
                     PanesLayout::SingleTerminal(options),
-                    Arc::new(HashMap::new()),
+                    EMPTY_BLOCK_LISTS.clone(),
                     None,
                     ctx,
                 );
@@ -3616,7 +3634,7 @@ impl Workspace {
             } => {
                 self.add_tab_with_pane_layout(
                     PanesLayout::SingleTerminal(options),
-                    Arc::new(HashMap::new()),
+                    EMPTY_BLOCK_LISTS.clone(),
                     None,
                     ctx,
                 );
@@ -3629,7 +3647,7 @@ impl Workspace {
             NewWorkspaceSource::AmbientAgent => {
                 self.add_tab_with_pane_layout(
                     PanesLayout::AmbientAgent,
-                    Arc::new(HashMap::new()),
+                    EMPTY_BLOCK_LISTS.clone(),
                     None,
                     ctx,
                 );
@@ -3657,7 +3675,7 @@ impl Workspace {
                 self.set_is_tab_drag_preview(is_tab_drag_preview);
                 self.add_tab_with_pane_layout(
                     Default::default(),
-                    Arc::new(HashMap::new()),
+                    EMPTY_BLOCK_LISTS.clone(),
                     custom_title,
                     ctx,
                 );
@@ -3686,7 +3704,7 @@ impl Workspace {
                 self.set_is_tab_drag_preview(is_tab_drag_preview);
                 self.add_tab_with_pane_layout(
                     Default::default(),
-                    Arc::new(HashMap::new()),
+                    EMPTY_BLOCK_LISTS.clone(),
                     custom_title,
                     ctx,
                 );
@@ -4842,8 +4860,9 @@ impl Workspace {
             self.reconcile_left_panel_open_for_active_tab(ctx);
         }
 
-        let left_active_pane_group = self.active_tab_pane_group().clone();
-        let right_active_pane_group = self.active_tab_pane_group().clone();
+        let active_pane_group = self.active_tab_pane_group().clone();
+        let left_active_pane_group = active_pane_group.clone();
+        let right_active_pane_group = active_pane_group;
         let working_directories_model = self.working_directories_model.clone();
 
         self.left_panel_view.update(ctx, |left_panel, ctx| {
@@ -4890,7 +4909,6 @@ impl Workspace {
         ctx.windows().set_window_title(window_id, &window_title);
     }
 
-    #[allow(dead_code)]
     fn rename_tab_internal(&mut self, index: usize, title: &str, ctx: &mut ViewContext<Self>) {
         // Focusing on the clicked tab
         if index >= self.tab_count() {
@@ -5573,7 +5591,7 @@ impl Workspace {
                     hide_homepage: true,
                     ..Default::default()
                 })),
-                Arc::new(HashMap::new()),
+                EMPTY_BLOCK_LISTS.clone(),
                 None,
                 ctx,
             );
@@ -6003,7 +6021,7 @@ impl Workspace {
             crate::tab_configs::render_tab_config(&tab_config, &param_values, worktree_branch_name);
         self.add_tab_with_pane_layout(
             PanesLayout::Template(pane_template),
-            Arc::new(HashMap::new()),
+            EMPTY_BLOCK_LISTS.clone(),
             rendered_title,
             ctx,
         );
@@ -6057,35 +6075,51 @@ impl Workspace {
     #[cfg(feature = "local_fs")]
     fn create_and_open_new_tab_config(&mut self, ctx: &mut ViewContext<Self>) {
         let dir = tab_configs_dir();
-        if let Err(e) = std::fs::create_dir_all(&dir) {
-            log::warn!("Failed to create tab_configs dir: {e:?}");
-            return;
-        }
-        let path = find_unused_tab_config_path(&dir);
         const TEMPLATE: &str =
             include_str!("../../resources/tab_configs/new_tab_config_template.toml");
-        if let Err(e) = std::fs::write(&path, TEMPLATE) {
-            log::warn!("Failed to write new tab config template: {e:?}");
-            return;
-        }
-        let settings = EditorSettings::as_ref(ctx);
-        let target = resolve_file_target_with_editor_choice(
-            &path,
-            *settings.open_code_panels_file_editor,
-            *settings.prefer_markdown_viewer,
-            *settings.open_file_layout,
-            None,
-        );
-        self.open_file_with_target(
-            path.clone(),
-            target,
-            None,
-            CodeSource::Link {
-                path,
-                range_start: None,
-                range_end: None,
+        
+        ctx.spawn(
+            async move {
+                tokio::task::spawn_blocking(move || {
+                    if let Err(e) = std::fs::create_dir_all(&dir) {
+                        log::warn!("Failed to create tab_configs dir: {e:?}");
+                        return None;
+                    }
+                    let path = find_unused_tab_config_path(&dir);
+                    if let Err(e) = std::fs::write(&path, TEMPLATE) {
+                        log::warn!("Failed to write new tab config template: {e:?}");
+                        return None;
+                    }
+                    Some(path)
+                })
+                .await
+                .ok()
+                .flatten()
             },
-            ctx,
+            |me, result, ctx| {
+                let Some(path) = result else {
+                    return;
+                };
+                let settings = EditorSettings::as_ref(ctx);
+                let target = resolve_file_target_with_editor_choice(
+                    &path,
+                    *settings.open_code_panels_file_editor,
+                    *settings.prefer_markdown_viewer,
+                    *settings.open_file_layout,
+                    None,
+                );
+                me.open_file_with_target(
+                    path.clone(),
+                    target,
+                    None,
+                    CodeSource::Link {
+                        path,
+                        range_start: None,
+                        range_end: None,
+                    },
+                    ctx,
+                );
+            },
         );
     }
 
@@ -6592,7 +6626,7 @@ impl Workspace {
         })));
         self.add_tab_with_pane_layout(
             panes_layout,
-            Arc::new(HashMap::new()),
+            EMPTY_BLOCK_LISTS.clone(),
             Some("Settings".to_owned()),
             ctx,
         );
@@ -6673,7 +6707,7 @@ impl Workspace {
         let options = NewTerminalOptions::default().with_initial_directory(path.clone());
         self.add_tab_with_pane_layout(
             PanesLayout::SingleTerminal(Box::new(options)),
-            Arc::new(HashMap::new()),
+            EMPTY_BLOCK_LISTS.clone(),
             None,
             ctx,
         );
@@ -7337,6 +7371,100 @@ impl Workspace {
                 right_panel_view.close_code_review(ctx);
             })
         }
+    }
+
+    /// Opens a git dialog (commit/push) from a global keyboard shortcut.
+    /// Creates the dialog as a workspace-level modal overlay without opening the changes panel.
+    fn open_global_git_dialog(&mut self, kind: GitDialogKind, ctx: &mut ViewContext<Self>) {
+        if self.global_git_dialog.is_some() {
+            return;
+        }
+
+        let active_pane_group = self.active_tab_pane_group().clone();
+
+        let session_info = active_pane_group.read(ctx, |pane_group, ctx| {
+            pane_group.active_session_view(ctx).map(|tv| {
+                let repo_path = tv.as_ref(ctx).current_repo_path().cloned();
+                (repo_path, tv.downgrade())
+            })
+        });
+
+        let Some((Some(repo_path), _terminal_view)) = session_info else {
+            return;
+        };
+
+        let diff_state_model = self.working_directories_model.update(ctx, |model, ctx| {
+            model.get_or_create_diff_state_model(repo_path.clone(), ctx)
+        });
+
+        let Some(diff_state_model) = diff_state_model else {
+            return;
+        };
+
+        let Some(local_repo_path) = repo_path.to_local_path().map(|p| p.to_path_buf()) else {
+            return;
+        };
+
+        let branch_name = diff_state_model
+            .read(ctx, |model, ctx| model.get_current_branch_name(ctx))
+            .unwrap_or_default();
+
+        let dialog = match kind {
+            GitDialogKind::Commit => {
+                let diff_state = diff_state_model.as_ref(ctx);
+                let allow_create_pr = !diff_state.is_on_main_branch(ctx);
+                let has_upstream = diff_state.upstream_ref(ctx).is_some();
+                ctx.add_typed_action_view(|ctx| {
+                    crate::code_review::git_dialog::GitDialog::new_for_commit(
+                        local_repo_path,
+                        branch_name,
+                        allow_create_pr,
+                        has_upstream,
+                        ctx,
+                    )
+                })
+            }
+            GitDialogKind::Push { publish } => {
+                let commits = diff_state_model.as_ref(ctx).unpushed_commits(ctx).to_vec();
+                ctx.add_typed_action_view(|ctx| {
+                    crate::code_review::git_dialog::GitDialog::new_for_push(
+                        local_repo_path,
+                        branch_name,
+                        publish,
+                        commits,
+                        ctx,
+                    )
+                })
+            }
+            GitDialogKind::CreatePr => {
+                let base_branch_name = diff_state_model.as_ref(ctx).get_main_branch_name(ctx);
+                ctx.add_typed_action_view(|ctx| {
+                    crate::code_review::git_dialog::GitDialog::new_for_pr(
+                        local_repo_path,
+                        branch_name,
+                        base_branch_name,
+                        ctx,
+                    )
+                })
+            }
+        };
+
+        ctx.subscribe_to_view(&dialog, move |me, _, event, ctx| {
+            match event {
+                crate::code_review::git_dialog::GitDialogEvent::Completed => {
+                    me.global_git_dialog = None;
+                    ctx.notify();
+                }
+                crate::code_review::git_dialog::GitDialogEvent::Cancelled => {
+                    me.global_git_dialog = None;
+                    ctx.notify();
+                }
+            }
+        });
+
+        self.global_git_dialog = Some(dialog.clone());
+        ctx.focus(&dialog);
+        ctx.notify();
     }
 
     fn open_code_review_panel_from_arg(
@@ -8382,44 +8510,63 @@ impl Workspace {
         );
 
         let dir = tab_configs_dir();
-        if let Err(e) = std::fs::create_dir_all(&dir) {
-            log::warn!("Failed to create tab_configs dir: {e:?}");
-            return;
-        }
+        let filename_hint_clone = filename_hint.clone();
+        let toml_content_clone = toml_content.clone();
+        let worktree_branch_name_owned = worktree_branch_name.map(|s| s.to_string());
+        
+        ctx.spawn(
+            async move {
+                tokio::task::spawn_blocking(move || {
+                    if let Err(e) = std::fs::create_dir_all(&dir) {
+                        log::warn!("Failed to create tab_configs dir: {e:?}");
+                        return None;
+                    }
 
-        let path = find_unused_worktree_config_path(&dir, &filename_hint);
-        if let Err(e) = std::fs::write(&path, &toml_content) {
-            log::warn!("Failed to write worktree tab config: {e:?}");
-            return;
-        }
-
-        match toml::from_str::<crate::tab_configs::TabConfig>(&toml_content) {
-            Ok(tab_config) => {
-                let _naming_mode = if worktree_branch_name.is_some() {
-                    WorktreeBranchNamingMode::Manual
-                } else {
-                    WorktreeBranchNamingMode::Auto
+                    let path = find_unused_worktree_config_path(&dir, &filename_hint_clone);
+                    if let Err(e) = std::fs::write(&path, &toml_content_clone) {
+                        log::warn!("Failed to write worktree tab config: {e:?}");
+                        return None;
+                    }
+                    Some(path)
+                })
+                .await
+                .ok()
+                .flatten()
+            },
+            move |me, result, ctx| {
+                let Some(_path) = result else {
+                    return;
                 };
-                if let Some(name) = worktree_branch_name {
-                    // First open with manual name — bypass the params modal.
-                    let mut param_values = HashMap::new();
-                    param_values.insert("worktree_branch_name".to_string(), name.to_string());
-                    self.open_tab_config_with_params(tab_config, param_values, None, ctx);
-                } else {
-                    // Autogenerate — open with the name we just generated.
-                    let param_values = tab_config.default_param_values();
-                    self.open_tab_config_with_params(
-                        tab_config,
-                        param_values,
-                        Some(&filename_hint),
-                        ctx,
-                    );
+
+                match toml::from_str::<crate::tab_configs::TabConfig>(&toml_content) {
+                    Ok(tab_config) => {
+                        let _naming_mode = if worktree_branch_name_owned.is_some() {
+                            WorktreeBranchNamingMode::Manual
+                        } else {
+                            WorktreeBranchNamingMode::Auto
+                        };
+                        if let Some(name) = worktree_branch_name_owned {
+                            // First open with manual name — bypass the params modal.
+                            let mut param_values = HashMap::new();
+                            param_values.insert("worktree_branch_name".to_string(), name.to_string());
+                            me.open_tab_config_with_params(tab_config, param_values, None, ctx);
+                        } else {
+                            // Autogenerate — open with the name we just generated.
+                            let param_values = tab_config.default_param_values();
+                            me.open_tab_config_with_params(
+                                tab_config,
+                                param_values,
+                                Some(&filename_hint),
+                                ctx,
+                            );
+                        }
+                    }
+                    Err(e) => {
+                        log::warn!("Failed to parse generated worktree config: {e:?}");
+                    }
                 }
-            }
-            Err(e) => {
-                log::warn!("Failed to parse generated worktree config: {e:?}");
-            }
-        }
+            },
+        );
     }
 
     #[cfg(not(feature = "local_fs"))]
@@ -8462,13 +8609,7 @@ impl Workspace {
         log::info!("open_worktree_in_repo requested: repo_path={repo_path:?}");
         let config_path = ensure_default_worktree_config();
         log::info!("Reading default worktree config from {config_path:?}");
-        let template_toml = match std::fs::read_to_string(&config_path) {
-            Ok(s) => s,
-            Err(e) => {
-                log::warn!("Failed to read default worktree config from {config_path:?}: {e:?}");
-                return;
-            }
-        };
+        
         let branches = crate::util::git::list_local_branches_sync(Path::new(&repo_path));
         let branch_refs: HashSet<&str> = branches.iter().map(|s| s.as_str()).collect();
         let branch_name = cute_util::worktree_names::generate_worktree_branch_name(&branch_refs);
@@ -8489,42 +8630,69 @@ impl Workspace {
             "Materializing default worktree config: repo_path={repo_path:?}, branch_name={branch_name:?}, pane_type={pane_type}"
         );
 
-        let (toml_content, tab_config) = match materialize_default_worktree_config(
-            &template_toml,
-            &config_name,
-            &repo_path,
-            pane_type,
-        ) {
-            Ok(materialized) => materialized,
-            Err(e) => {
-                log::warn!(
-                    "Failed to materialize default worktree config from {config_path:?}: {e}"
-                );
-                return;
-            }
-        };
+        let repo_path_clone = repo_path.clone();
+        let repo_display_name_clone = repo_display_name.clone();
+        
+        ctx.spawn(
+            async move {
+                tokio::task::spawn_blocking(move || {
+                    let template_toml = match std::fs::read_to_string(&config_path) {
+                        Ok(s) => s,
+                        Err(e) => {
+                            log::warn!("Failed to read default worktree config from {config_path:?}: {e:?}");
+                            return None;
+                        }
+                    };
 
-        let dir = tab_configs_dir();
-        if let Err(e) = std::fs::create_dir_all(&dir) {
-            log::warn!("Failed to create tab_configs dir: {e:?}");
-            return;
-        }
+                    let (toml_content, tab_config) = match materialize_default_worktree_config(
+                        &template_toml,
+                        &config_name,
+                        &repo_path_clone,
+                        pane_type,
+                    ) {
+                        Ok(materialized) => materialized,
+                        Err(e) => {
+                            log::warn!(
+                                "Failed to materialize default worktree config from {config_path:?}: {e}"
+                            );
+                            return None;
+                        }
+                    };
 
-        let saved_config_path =
-            find_unused_toml_path(&dir, &sanitize_toml_base_name(&repo_display_name));
-        if let Err(e) = std::fs::write(&saved_config_path, &toml_content) {
-            log::warn!("Failed to write worktree tab config to {saved_config_path:?}: {e:?}");
-            return;
-        }
+                    let dir = tab_configs_dir();
+                    if let Err(e) = std::fs::create_dir_all(&dir) {
+                        log::warn!("Failed to create tab_configs dir: {e:?}");
+                        return None;
+                    }
 
-        log::info!(
-            "Saved default worktree config to {saved_config_path:?}: config_name={:?}",
-            tab_config.name
+                    let saved_config_path =
+                        find_unused_toml_path(&dir, &sanitize_toml_base_name(&repo_display_name_clone));
+                    if let Err(e) = std::fs::write(&saved_config_path, &toml_content) {
+                        log::warn!("Failed to write worktree tab config to {saved_config_path:?}: {e:?}");
+                        return None;
+                    }
+
+                    log::info!(
+                        "Saved default worktree config to {saved_config_path:?}: config_name={:?}",
+                        tab_config.name
+                    );
+
+                    Some((toml_content, tab_config, saved_config_path))
+                })
+                .await
+                .ok()
+                .flatten()
+            },
+            move |me, result, ctx| {
+                let Some((_toml_content, tab_config, _saved_config_path)) = result else {
+                    return;
+                };
+
+                let param_values = tab_config.default_param_values();
+                log::info!("Opening tab from saved worktree config");
+                me.open_tab_config_with_params(tab_config, param_values, Some(&branch_name), ctx);
+            },
         );
-
-        let param_values = tab_config.default_param_values();
-        log::info!("Opening tab from saved worktree config");
-        self.open_tab_config_with_params(tab_config, param_values, Some(&branch_name), ctx);
     }
 
     #[cfg(not(feature = "local_fs"))]
@@ -9685,7 +9853,7 @@ impl Workspace {
                 custom_vertical_tabs_title: None,
                 contents: LeafContents::Welcome { startup_directory },
             }))),
-            Arc::new(HashMap::new()),
+            EMPTY_BLOCK_LISTS.clone(),
             None,
             ctx,
         );
@@ -9699,7 +9867,7 @@ impl Workspace {
                 custom_vertical_tabs_title: None,
                 contents: LeafContents::GetStarted,
             }))),
-            Arc::new(HashMap::new()),
+            EMPTY_BLOCK_LISTS.clone(),
             None,
             ctx,
         );
@@ -9759,7 +9927,7 @@ impl Workspace {
 
         self.add_tab_with_pane_layout(
             PanesLayout::AmbientAgent,
-            Arc::new(HashMap::new()),
+            EMPTY_BLOCK_LISTS.clone(),
             None,
             ctx,
         );
@@ -9855,7 +10023,7 @@ impl Workspace {
                 hide_homepage,
                 ..Default::default()
             })),
-            Arc::new(HashMap::new()),
+            EMPTY_BLOCK_LISTS.clone(),
             None, /*custom_tab_title*/
             ctx,
         );
@@ -10099,7 +10267,7 @@ impl Workspace {
                 settings: Some(settings.clone()),
             }),
         })));
-        self.add_tab_with_pane_layout(panes_layout, Arc::new(HashMap::new()), None, ctx);
+        self.add_tab_with_pane_layout(panes_layout, EMPTY_BLOCK_LISTS.clone(), None, ctx);
     }
 
     fn add_tab_for_cloud_workflow(
@@ -10116,7 +10284,7 @@ impl Workspace {
                 settings: settings.clone(),
             }),
         })));
-        self.add_tab_with_pane_layout(panes_layout, Arc::new(HashMap::new()), None, ctx);
+        self.add_tab_with_pane_layout(panes_layout, EMPTY_BLOCK_LISTS.clone(), None, ctx);
     }
 
     /// Add a tab with a file notebook pane open.
@@ -10132,7 +10300,7 @@ impl Workspace {
                 path: file_path.unwrap_or_default(),
             }),
         })));
-        self.add_tab_with_pane_layout(panes_layout, Arc::new(HashMap::new()), None, ctx);
+        self.add_tab_with_pane_layout(panes_layout, EMPTY_BLOCK_LISTS.clone(), None, ctx);
     }
 
     /// Add a tab with a code pane open for the specified file.
@@ -10274,7 +10442,7 @@ impl Workspace {
                 hide_homepage: true,
                 ..Default::default()
             })),
-            Arc::new(HashMap::new()),
+            EMPTY_BLOCK_LISTS.clone(),
             None,
             ctx,
         );
@@ -11824,15 +11992,14 @@ impl Workspace {
             } => match ChannelState::app_version() {
                 Some(version) => {
                     let opening_warp_drive_on_start_up = OPENING_WARP_DRIVE_ON_START_UP
-                        .lock()
-                        .expect("Should be able to access OPENING_WARP_DRIVE_ON_START_UP");
+                        .load(std::sync::atomic::Ordering::Relaxed);
 
                     request_type = Some(ChangelogRequestType::WindowLaunch);
                     // Do not show changelog on quake mode window or if it has already been shown
                     // or if we are opening Warp Drive on start up
                     quake_mode_window_id() != Some(ctx.window_id())
                         && !Settings::has_changelog_been_shown(version, ctx)
-                        && !*opening_warp_drive_on_start_up
+                        && !opening_warp_drive_on_start_up
                 }
                 None => false,
             },
@@ -12217,24 +12384,21 @@ impl Workspace {
     /// Get working directory changes (unstaged + staged changes)
     fn get_working_directory_changes(
         repo_path: &std::path::Path,
-        path_env: Option<&str>,
+        _path_env: Option<&str>,
     ) -> Vec<crate::workspace::branch_selector::ChangedFile> {
         use crate::workspace::branch_selector::{ChangedFile, FileStatus};
 
         // Get status output for working directory changes
-        let mut cmd = command::blocking::Command::new("git");
-        cmd.args(["status", "--porcelain"])
-            .current_dir(repo_path)
-            .stdout(command::Stdio::piped())
-            .stderr(command::Stdio::null());
-        if let Some(path) = path_env {
-            cmd.env("PATH", path);
-        }
-        let output = cmd.output();
+        let output = crate::util::git::run_command_sync_with_timeout(
+            "git",
+            &["status", "--porcelain"],
+            Some(repo_path),
+            std::time::Duration::from_secs(10),
+        );
 
-        let mut files = Vec::new();
+        let mut files = Vec::with_capacity(64);
 
-        if let Ok(out) = output {
+        if let Some(out) = output {
             if out.status.success() {
                 let lines = String::from_utf8_lossy(&out.stdout);
                 for line in lines.lines() {
@@ -12480,17 +12644,16 @@ impl Workspace {
 
             if let Some(cute_util::local_or_remote_path::LocalOrRemotePath::Local(repo_path)) = cwd
             {
-                // Execute git checkout command
-                let mut cmd = command::blocking::Command::new("git");
-                cmd.args(["checkout", &branch_name])
-                    .current_dir(&repo_path);
-                if let Some(path) = &path_env {
-                    cmd.env("PATH", path);
-                }
-                let output = cmd.output();
+                // Execute git checkout command with timeout
+                let output = crate::util::git::run_command_sync_with_timeout(
+                    "git",
+                    &["checkout", &branch_name],
+                    Some(&repo_path),
+                    std::time::Duration::from_secs(30),
+                );
 
                 let window_id = ctx.window_id();
-                if let Ok(output) = output {
+                if let Some(output) = output {
                     if output.status.success() {
                         log::info!("Switched to branch: {}", branch_name);
                         ToastStack::handle(ctx).update(ctx, |toast_stack, ctx| {
@@ -12573,28 +12736,57 @@ impl Workspace {
 
             if let Some(cute_util::local_or_remote_path::LocalOrRemotePath::Local(repo_path)) = cwd
             {
-                // Execute git merge command
-                let output = command::blocking::Command::new("git")
-                    .args(["merge", &branch_name])
-                    .current_dir(&repo_path)
-                    .output();
+                // 先获取当前分支名，用于显示详细的合并方向
+                let current_branch_output = crate::util::git::run_command_sync_with_timeout(
+                    "git",
+                    &["branch", "--show-current"],
+                    Some(&repo_path),
+                    std::time::Duration::from_secs(5),
+                );
+                
+                let current_branch = current_branch_output
+                    .and_then(|output| {
+                        if output.status.success() {
+                            String::from_utf8(output.stdout)
+                                .ok()
+                                .map(|s| s.trim().to_string())
+                        } else {
+                            None
+                        }
+                    })
+                    .unwrap_or_else(|| "当前分支".to_string());
+
+                // Execute git merge command with timeout
+                let output = crate::util::git::run_command_sync_with_timeout(
+                    "git",
+                    &["merge", &branch_name],
+                    Some(&repo_path),
+                    std::time::Duration::from_secs(30),
+                );
 
                 let window_id = ctx.window_id();
-                if let Ok(output) = output {
+                if let Some(output) = output {
                     if output.status.success() {
-                        log::info!("Merged branch: {}", branch_name);
+                        log::info!("Merged branch {} into {}", branch_name, current_branch);
                         ToastStack::handle(ctx).update(ctx, |toast_stack, ctx| {
                             toast_stack.add_ephemeral_toast(
-                                DismissibleToast::success(format!("已合并分支 {}", branch_name)),
+                                DismissibleToast::success(format!(
+                                    "已将分支 {} 合并到 {}",
+                                    branch_name, current_branch
+                                )),
                                 window_id,
                                 ctx,
                             );
                         });
                     } else {
-                        log::warn!("Failed to merge branch {}", branch_name);
+                        log::warn!("Failed to merge branch {} into {}", branch_name, current_branch);
+                        let error_msg = String::from_utf8_lossy(&output.stderr).to_string();
                         ToastStack::handle(ctx).update(ctx, |toast_stack, ctx| {
                             toast_stack.add_ephemeral_toast(
-                                DismissibleToast::error("合并分支失败".to_string()),
+                                DismissibleToast::error(format!(
+                                    "合并失败：将 {} 合并到 {} 时出错\n{}",
+                                    branch_name, current_branch, error_msg
+                                )),
                                 window_id,
                                 ctx,
                             );
@@ -12628,21 +12820,25 @@ impl Workspace {
             {
                 let window_id = ctx.window_id();
 
-                // Try normal delete first
-                let output = command::blocking::Command::new("git")
-                    .args(["branch", "-d", &branch_name])
-                    .current_dir(&repo_path)
-                    .output();
+                // Try normal delete first, with timeout
+                let output = crate::util::git::run_command_sync_with_timeout(
+                    "git",
+                    &["branch", "-d", &branch_name],
+                    Some(&repo_path),
+                    std::time::Duration::from_secs(15),
+                );
 
-                let success = if let Ok(output) = output {
+                let success = if let Some(output) = output {
                     if output.status.success() {
                         true
                     } else {
-                        // Try force delete
-                        let force_output = command::blocking::Command::new("git")
-                            .args(["branch", "-D", &branch_name])
-                            .current_dir(&repo_path)
-                            .output();
+                        // Try force delete with timeout
+                        let force_output = crate::util::git::run_command_sync_with_timeout(
+                            "git",
+                            &["branch", "-D", &branch_name],
+                            Some(&repo_path),
+                            std::time::Duration::from_secs(15),
+                        );
 
                         force_output.map(|o| o.status.success()).unwrap_or(false)
                     }
@@ -12724,14 +12920,16 @@ impl Workspace {
                     (base_ref.clone(), format!("feature-{}", timestamp))
                 };
 
-                // Execute git checkout -b command to create and switch to new branch
-                let output = command::blocking::Command::new("git")
-                    .args(["checkout", "-b", &new_branch_name, &actual_base])
-                    .current_dir(&repo_path)
-                    .output();
+                // Execute git checkout -b command to create and switch to new branch, with timeout
+                let output = crate::util::git::run_command_sync_with_timeout(
+                    "git",
+                    &["checkout", "-b", &new_branch_name, &actual_base],
+                    Some(&repo_path),
+                    std::time::Duration::from_secs(15),
+                );
 
                 let window_id = ctx.window_id();
-                if let Ok(output) = output {
+                if let Some(output) = output {
                     if output.status.success() {
                         log::info!(
                             "Created and switched to new branch: {} from {}",
@@ -12813,29 +13011,26 @@ impl Workspace {
     fn get_changed_files_for_commit(
         repo_path: &std::path::Path,
         commit_hash: &str,
-        path_env: Option<&str>,
+        _path_env: Option<&str>,
     ) -> Vec<crate::workspace::branch_selector::ChangedFile> {
         use crate::workspace::branch_selector::{ChangedFile, FileStatus};
 
         // 只用 --name-status 获取变更文件列表，避免 --numstat 导致每个文件重复出现两次
-        let mut cmd = command::blocking::Command::new("git");
-        cmd.args([
-            "show",
-            "--name-status",
-            "--format=",
-            commit_hash,
-        ])
-        .current_dir(repo_path)
-        .stdout(command::Stdio::piped())
-        .stderr(command::Stdio::null());
-        if let Some(path) = path_env {
-            cmd.env("PATH", path);
-        }
-        let output = cmd.output();
+        let output = crate::util::git::run_command_sync_with_timeout(
+            "git",
+            &[
+                "show",
+                "--name-status",
+                "--format=",
+                commit_hash,
+            ],
+            Some(repo_path),
+            std::time::Duration::from_secs(10),
+        );
 
         let mut files = Vec::new();
 
-        if let Ok(out) = output {
+        if let Some(out) = output {
             if out.status.success() {
                 let lines = String::from_utf8_lossy(&out.stdout);
                 for line in lines.lines() {
@@ -12884,19 +13079,21 @@ impl Workspace {
 
             if let Some(cute_util::local_or_remote_path::LocalOrRemotePath::Local(repo_path)) = cwd
             {
-                // Get commit info
-                let output = command::blocking::Command::new("git")
-                    .args([
+                // Get commit info with timeout
+                let output = crate::util::git::run_command_sync_with_timeout(
+                    "git",
+                    &[
                         "show",
                         "--no-patch",
                         "--format=%H%n%an%n%ae%n%s%n%ci",
                         &commit_hash,
-                    ])
-                    .current_dir(&repo_path)
-                    .output();
+                    ],
+                    Some(&repo_path),
+                    std::time::Duration::from_secs(10),
+                );
 
                 let window_id = ctx.window_id();
-                if let Ok(output) = output {
+                if let Some(output) = output {
                     if output.status.success() {
                         let info = String::from_utf8_lossy(&output.stdout);
                         let lines: Vec<&str> = info.lines().collect();
@@ -12945,14 +13142,16 @@ impl Workspace {
 
             if let Some(cute_util::local_or_remote_path::LocalOrRemotePath::Local(repo_path)) = cwd
             {
-                // Execute git reset --hard
-                let output = command::blocking::Command::new("git")
-                    .args(["reset", "--hard", &commit_hash])
-                    .current_dir(&repo_path)
-                    .output();
+                // Execute git reset --hard with timeout
+                let output = crate::util::git::run_command_sync_with_timeout(
+                    "git",
+                    &["reset", "--hard", &commit_hash],
+                    Some(&repo_path),
+                    std::time::Duration::from_secs(30),
+                );
 
                 let window_id = ctx.window_id();
-                if let Ok(output) = output {
+                if let Some(output) = output {
                     if output.status.success() {
                         log::info!("Reset to commit: {}", commit_hash);
                         ToastStack::handle(ctx).update(ctx, |toast_stack, ctx| {
@@ -13001,13 +13200,15 @@ impl Workspace {
 
             if let Some(cute_util::local_or_remote_path::LocalOrRemotePath::Local(repo_path)) = cwd
             {
-                let output = command::blocking::Command::new("git")
-                    .args(["cherry-pick", &commit_hash])
-                    .current_dir(&repo_path)
-                    .output();
+                let output = crate::util::git::run_command_sync_with_timeout(
+                    "git",
+                    &["cherry-pick", &commit_hash],
+                    Some(&repo_path),
+                    std::time::Duration::from_secs(30),
+                );
 
                 let window_id = ctx.window_id();
-                if let Ok(output) = output {
+                if let Some(output) = output {
                     if output.status.success() {
                         log::info!("Cherry-picked commit: {}", commit_hash);
                         ToastStack::handle(ctx).update(ctx, |toast_stack, ctx| {
@@ -13100,20 +13301,22 @@ impl Workspace {
 
             if let Some(cute_util::local_or_remote_path::LocalOrRemotePath::Local(repo_path)) = cwd
             {
-                // Get detailed file history
-                let output = command::blocking::Command::new("git")
-                    .args([
+                // Get detailed file history with timeout
+                let output = crate::util::git::run_command_sync_with_timeout(
+                    "git",
+                    &[
                         "log",
                         "--pretty=format:%H|%s|%an|%ci",
                         "-20",
                         "--",
                         &file_path,
-                    ])
-                    .current_dir(&repo_path)
-                    .output();
+                    ],
+                    Some(&repo_path),
+                    std::time::Duration::from_secs(10),
+                );
 
                 let window_id = ctx.window_id();
-                if let Ok(output) = output {
+                if let Some(output) = output {
                     if output.status.success() {
                         let history_text = String::from_utf8_lossy(&output.stdout);
                         if history_text.is_empty() {
@@ -13127,7 +13330,7 @@ impl Workspace {
                         } else {
                             // Parse history entries
                             use crate::workspace::branch_selector::FileHistoryEntry;
-                            let mut history_entries = Vec::new();
+                            let mut history_entries = Vec::with_capacity(20);
                             for line in history_text.lines() {
                                 let parts: Vec<&str> = line.splitn(4, '|').collect();
                                 if parts.len() >= 4 {
@@ -13231,20 +13434,20 @@ impl Workspace {
         use crate::workspace::branch_selector::{ChangedFile, FileStatus};
 
         // 只用 --name-status，避免 --numstat 导致每个文件重复出现两次
-        let output = command::blocking::Command::new("git")
-            .args([
+        let output = crate::util::git::run_command_sync_with_timeout(
+            "git",
+            &[
                 "diff",
                 "--name-status",
                 &format!("{}...{}", base_branch, target_branch),
-            ])
-            .current_dir(repo_path)
-            .stdout(command::Stdio::piped())
-            .stderr(command::Stdio::null())
-            .output();
+            ],
+            Some(repo_path),
+            std::time::Duration::from_secs(10),
+        );
 
         let mut files = Vec::new();
 
-        if let Ok(out) = output {
+        if let Some(out) = output {
             if out.status.success() {
                 let lines = String::from_utf8_lossy(&out.stdout);
                 for line in lines.lines() {
@@ -13281,7 +13484,7 @@ impl Workspace {
         repo_path: &std::path::Path,
         commit_hash: &str,
         file_path: &str,
-        path_env: Option<&str>,
+        _path_env: Option<&str>,
     ) -> Option<crate::workspace::branch_selector::FileDiff> {
         use crate::workspace::branch_selector::{DiffHunk, DiffLine, DiffLineType, FileDiff};
 
@@ -13310,29 +13513,25 @@ impl Workspace {
 
         // 性能优化：先执行 diff-tree（最关键，包含 diff 信息）
         // 如果成功且解析到 hunks，直接返回，避免额外的 git show 命令（从 3 次降到 1 次）
-        let mut diff_cmd = command::blocking::Command::new("git");
-        diff_cmd
-            .args([
+        let diff_output = crate::util::git::run_command_sync_with_timeout(
+            "git",
+            &[
                 "diff-tree",
                 "--no-commit-id",
                 "-p",
                 commit_hash,
                 "--",
                 file_path,
-            ])
-            .current_dir(repo_path)
-            .stdout(command::Stdio::piped())
-            .stderr(command::Stdio::piped());
-        if let Some(path) = path_env {
-            diff_cmd.env("PATH", path);
-        }
-        let diff_output = diff_cmd.output();
+            ],
+            Some(repo_path),
+            std::time::Duration::from_secs(10),
+        );
 
-        if let Ok(out) = diff_output {
+        if let Some(out) = diff_output {
             if out.status.success() {
                 let diff_text = String::from_utf8_lossy(&out.stdout);
 
-                let mut hunks: Vec<DiffHunk> = Vec::new();
+                let mut hunks: Vec<DiffHunk> = Vec::with_capacity(8);
                 let mut current_hunk: Option<DiffHunk> = None;
                 let mut old_line = 0u32;
                 let mut new_line = 0u32;
@@ -13443,44 +13642,34 @@ impl Workspace {
         // 降级处理：diff-tree 失败或无 hunks 时，获取文件内容构建 diff
         // 确保所有改动文件都能双击打开查看 diff，而不是完全无反应
         // 获取新版本文件内容（提交中的版本）
-        let mut new_cmd = command::blocking::Command::new("git");
-        new_cmd
-            .args(["show", &format!("{}:{}", commit_hash, file_path)])
-            .current_dir(repo_path)
-            .stdout(command::Stdio::piped())
-            .stderr(command::Stdio::piped());
-        if let Some(path) = path_env {
-            new_cmd.env("PATH", path);
-        }
-        let new_content = new_cmd.output()
-            .ok()
-            .and_then(|out| {
-                if out.status.success() {
-                    Some(String::from_utf8_lossy(&out.stdout).to_string())
-                } else {
-                    None
-                }
-            });
+        let new_content = crate::util::git::run_command_sync_with_timeout(
+            "git",
+            &["show", &format!("{}:{}", commit_hash, file_path)],
+            Some(repo_path),
+            std::time::Duration::from_secs(10),
+        )
+        .and_then(|out| {
+            if out.status.success() {
+                Some(String::from_utf8_lossy(&out.stdout).to_string())
+            } else {
+                None
+            }
+        });
 
         // 获取旧版本文件内容（提交之前的版本）
-        let mut old_cmd = command::blocking::Command::new("git");
-        old_cmd
-            .args(["show", &format!("{}^:{}", commit_hash, file_path)])
-            .current_dir(repo_path)
-            .stdout(command::Stdio::piped())
-            .stderr(command::Stdio::piped());
-        if let Some(path) = path_env {
-            old_cmd.env("PATH", path);
-        }
-        let old_content = old_cmd.output()
-            .ok()
-            .and_then(|out| {
-                if out.status.success() {
-                    Some(String::from_utf8_lossy(&out.stdout).to_string())
-                } else {
-                    None
-                }
-            });
+        let old_content = crate::util::git::run_command_sync_with_timeout(
+            "git",
+            &["show", &format!("{}^:{}", commit_hash, file_path)],
+            Some(repo_path),
+            std::time::Duration::from_secs(10),
+        )
+        .and_then(|out| {
+            if out.status.success() {
+                Some(String::from_utf8_lossy(&out.stdout).to_string())
+            } else {
+                None
+            }
+        });
 
         if new_content.is_some() || old_content.is_some() {
             return Some(FileDiff {
@@ -13503,29 +13692,26 @@ impl Workspace {
         base_branch: &str,
         target_branch: &str,
         file_path: &str,
-        path_env: Option<&str>,
+        _path_env: Option<&str>,
     ) -> Option<crate::workspace::branch_selector::FileDiff> {
         // 如果是同一个分支，获取工作区 diff
         if base_branch == target_branch {
-            return Self::get_file_diff_for_working_directory(repo_path, file_path, path_env);
+            return Self::get_file_diff_for_working_directory(repo_path, file_path, _path_env);
         }
 
-        let mut cmd = command::blocking::Command::new("git");
-        cmd.args([
-            "diff",
-            &format!("{}...{}", base_branch, target_branch),
-            "--",
-            file_path,
-        ])
-        .current_dir(repo_path)
-        .stdout(command::Stdio::piped())
-        .stderr(command::Stdio::piped());
-        if let Some(path) = path_env {
-            cmd.env("PATH", path);
-        }
-        let output = cmd.output();
+        let output = crate::util::git::run_command_sync_with_timeout(
+            "git",
+            &[
+                "diff",
+                &format!("{}...{}", base_branch, target_branch),
+                "--",
+                file_path,
+            ],
+            Some(repo_path),
+            std::time::Duration::from_secs(10),
+        );
 
-        if let Ok(out) = output {
+        if let Some(out) = output {
             if out.status.success() {
                 let diff_text = String::from_utf8_lossy(&out.stdout);
                 return Self::parse_diff_text(file_path, &diff_text);
@@ -13541,7 +13727,7 @@ impl Workspace {
     fn get_file_diff_for_working_directory(
         repo_path: &std::path::Path,
         file_path: &str,
-        path_env: Option<&str>,
+        _path_env: Option<&str>,
     ) -> Option<crate::workspace::branch_selector::FileDiff> {
         use crate::workspace::branch_selector::{DiffHunk, DiffLine, DiffLineType, FileDiff};
 
@@ -13566,18 +13752,14 @@ impl Workspace {
         }
 
         // Get diff for working directory changes (HEAD vs working tree)
-        let mut diff_cmd = command::blocking::Command::new("git");
-        diff_cmd
-            .args(["diff", "HEAD", "--", file_path])
-            .current_dir(repo_path)
-            .stdout(command::Stdio::piped())
-            .stderr(command::Stdio::piped());
-        if let Some(path) = path_env {
-            diff_cmd.env("PATH", path);
-        }
-        let output = diff_cmd.output();
+        let output = crate::util::git::run_command_sync_with_timeout(
+            "git",
+            &["diff", "HEAD", "--", file_path],
+            Some(repo_path),
+            std::time::Duration::from_secs(10),
+        );
 
-        if let Ok(out) = output {
+        if let Some(out) = output {
             if out.status.success() {
                 let diff_text = String::from_utf8_lossy(&out.stdout);
                 log::debug!("[DIFF] Working dir diff for '{}': output length={}", file_path, diff_text.len());
@@ -13592,18 +13774,14 @@ impl Workspace {
         }
 
         // If no diff with HEAD, check if it's an untracked file or staged file
-        let mut status_cmd = command::blocking::Command::new("git");
-        status_cmd
-            .args(["status", "--porcelain", "--", file_path])
-            .current_dir(repo_path)
-            .stdout(command::Stdio::piped())
-            .stderr(command::Stdio::piped());
-        if let Some(path) = path_env {
-            status_cmd.env("PATH", path);
-        }
-        let status_output = status_cmd.output();
+        let status_output = crate::util::git::run_command_sync_with_timeout(
+            "git",
+            &["status", "--porcelain", "--", file_path],
+            Some(repo_path),
+            std::time::Duration::from_secs(10),
+        );
 
-        if let Ok(out) = status_output {
+        if let Some(out) = status_output {
             if out.status.success() {
                 let status = String::from_utf8_lossy(&out.stdout);
                 log::debug!("[DIFF] git status for '{}': '{}'", file_path, status.trim());
@@ -13611,7 +13789,13 @@ impl Workspace {
                 if status.starts_with("??") || status.starts_with("A") {
                     // 读取文件内容，全部标记为新增行
                     let full_path = repo_path.join(file_path);
-                    if let Ok(content) = std::fs::read_to_string(&full_path) {
+                    let content = std::thread::scope(|s| {
+                        s.spawn(|| std::fs::read_to_string(&full_path))
+                            .join()
+                            .ok()
+                            .and_then(|r| r.ok())
+                    });
+                    if let Some(content) = content {
                         let lines: Vec<&str> = content.lines().collect();
                         let diff_lines: Vec<DiffLine> = lines
                             .iter()
@@ -13648,7 +13832,13 @@ impl Workspace {
         // 兜底处理：git diff/status 都无法获取 diff 时，尝试直接读取文件内容
         // 确保所有在改动列表中的文件都能双击打开
         let full_path = repo_path.join(file_path);
-        if let Ok(content) = std::fs::read_to_string(&full_path) {
+        let content = std::thread::scope(|s| {
+            s.spawn(|| std::fs::read_to_string(&full_path))
+                .join()
+                .ok()
+                .and_then(|r| r.ok())
+        });
+        if let Some(content) = content {
             log::debug!("[DIFF] Fallback: reading file content directly for: {}", file_path);
             return Some(FileDiff {
                 file_path: file_path.to_string(),
@@ -13671,7 +13861,7 @@ impl Workspace {
     ) -> Option<crate::workspace::branch_selector::FileDiff> {
         use crate::workspace::branch_selector::{DiffHunk, DiffLine, DiffLineType, FileDiff};
 
-        let mut hunks: Vec<DiffHunk> = Vec::new();
+        let mut hunks: Vec<DiffHunk> = Vec::with_capacity(8);
         let mut current_hunk: Option<DiffHunk> = None;
         let mut old_line = 0u32;
         let mut new_line = 0u32;
@@ -13786,14 +13976,6 @@ impl Workspace {
     fn show_create_auth_secret_modal(&mut self, _harness: Harness, _ctx: &mut ViewContext<Self>) {
         // 不显示弹框，直接返回
         // 用户可以在设置中自行配置API密钥
-    }
-
-    #[allow(dead_code)]
-    fn dismiss_create_auth_secret_modal(&mut self, ctx: &mut ViewContext<Self>) {
-        if self.create_auth_secret_modal.take().is_some() {
-            self.focus_active_tab(ctx);
-            ctx.notify();
-        }
     }
 
     // Removed: show_cloud_mode_v2_environment_creation_modal - not needed in local version
@@ -15041,7 +15223,6 @@ impl Workspace {
     }
 
     // Cute: 禁用云端资源中心 - 但字段已保留
-    #[allow(dead_code)]
     fn handle_resource_center_event(
         &mut self,
         event: &ResourceCenterEvent,
@@ -16904,7 +17085,6 @@ impl Workspace {
                 is_any_tab_renaming: false,
                 is_any_tab_dragging: false,
                 hover_fixed_width: None,
-                agent_animation_phase: Self::compute_agent_animation_phase(),
             };
             // `.for_drag_ghost()` makes the resulting element skip the
             // outer `SavePosition`, `Draggable`, and `DropTarget` wrappers
@@ -17515,8 +17695,6 @@ impl Workspace {
             };
 
             let drag_model = CrossWindowTabDrag::as_ref(ctx);
-            // Cute: Update animation phase on every render for breathing effect
-            let agent_animation_phase = Self::compute_agent_animation_phase();
             let tab_bar_state = TabBarState {
                 tab_count: self.tabs.len(),
                 active_tab_index,
@@ -17524,7 +17702,6 @@ impl Workspace {
                 is_any_tab_dragging: self.current_workspace_state.is_tab_being_dragged
                     || drag_model.is_active(),
                 hover_fixed_width,
-                agent_animation_phase,
             };
             // Collapse the detached-placeholder slot to 0 width while it
             // exists in this (source) window. After a put-back handoff the
@@ -18313,7 +18490,6 @@ impl Workspace {
     }
 
     #[cfg(not(target_family = "wasm"))]
-    #[allow(dead_code)]
     fn render_resource_center(&self) -> Box<dyn Element> {
         // Cute: 禁用云端资源中心 - 但字段已保留
         ConstrainedBox::new(ChildView::new(&self.resource_center_view).finish())
@@ -20301,6 +20477,12 @@ impl TypedActionView for Workspace {
             }
             #[cfg(not(feature = "local_fs"))]
             OpenCodeReviewPanel(_) => {}
+            OpenGlobalCommitDialog => {
+                self.open_global_git_dialog(GitDialogKind::Commit, ctx);
+            }
+            OpenGlobalPushDialog => {
+                self.open_global_git_dialog(GitDialogKind::Push { publish: false }, ctx);
+            }
             ToggleVerticalTabsPanel => {
                 self.toggle_vertical_tabs_panel(ctx);
             }
@@ -22424,6 +22606,18 @@ impl View for Workspace {
 
         if let Some(create_auth_secret_modal) = &self.create_auth_secret_modal {
             stack.add_child(ChildView::new(create_auth_secret_modal).finish());
+        }
+
+        if let Some(global_git_dialog) = &self.global_git_dialog {
+            stack.add_positioned_overlay_child(
+                ChildView::new(global_git_dialog).finish(),
+                OffsetPositioning::offset_from_parent(
+                    Vector2F::zero(),
+                    ParentOffsetBounds::WindowByPosition,
+                    ParentAnchor::Center,
+                    ChildAnchor::Center,
+                ),
+            );
         }
 
         if self

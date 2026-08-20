@@ -208,7 +208,13 @@ lazy_static! {
         // on TerminalView on all platforms.
         Keystroke::parse("ctrl-c").expect("should be able to construct ctrl-c keystroke"),
         // The resume conversation binding uses cmd-shift-R on Mac and should be allowed
-        Keystroke::parse("cmd-shift-R").expect("should be able to construct cmd-shift-R keystroke")
+        Keystroke::parse("cmd-shift-R").expect("should be able to construct cmd-shift-R keystroke"),
+        // Commit dialog shortcut (Cmd+K on Mac, Ctrl+K on Win/Linux)
+        // ctrl-k is a terminal control character (VT), needs to be allowed
+        Keystroke::parse("ctrl-k").expect("should be able to construct ctrl-k keystroke"),
+        // Push dialog shortcut (Cmd+Shift+K on Mac, Ctrl+Shift+K on Win/Linux)
+        // ctrl-shift-K needs to be allowed to avoid PTY interference
+        Keystroke::parse("ctrl-shift-K").expect("should be able to construct ctrl-shift-K keystroke"),
     ]);
 }
 
@@ -342,7 +348,7 @@ pub fn custom_tag_to_keystroke(custom: CustomTag) -> Option<Keystroke> {
         CustomAction::NavigationPalette => mac_only_keystroke("cmd-shift-P"),
         CustomAction::LaunchConfigPalette => mac_only_keystroke("ctrl-cmd-l"),
         CustomAction::FilesPalette => Keystroke::parse(cmd_or_ctrl_shift("o")).ok(),
-        CustomAction::ClearBlocks => Keystroke::parse(cmd_or_ctrl_shift("k")).ok(),
+        CustomAction::ClearBlocks => Keystroke::parse(cmd_or_ctrl_shift("l")).ok(),
         CustomAction::SelectBlockAbove => Keystroke::parse("cmdorctrl-up").ok(),
         CustomAction::SelectBlockBelow => Keystroke::parse("cmdorctrl-down").ok(),
         // Cute: CreateBlockPermalink binding removed - cloud feature

@@ -636,6 +636,9 @@ pub struct CodeReviewView {
     code_review_footer: Option<ViewHandle<CodeFooterView>>,
     /// Active git-operation dialog overlay (commit / push / publish), if open.
     git_dialog: Option<ViewHandle<GitDialog>>,
+    /// When true, only render the git_dialog modal, not the main content.
+    /// Used when opening git dialogs via global shortcuts without showing the changes panel.
+    rendering_modal_only: bool,
     /// Per-repo git status model for the current repository, if any.
     #[cfg(feature = "local_fs")]
     git_repo_status: Option<ModelHandle<GitRepoStatusModel>>,
@@ -1317,6 +1320,7 @@ impl CodeReviewView {
             is_open: false,
             code_review_footer: None,
             git_dialog: None,
+            rendering_modal_only: false,
             #[cfg(feature = "local_fs")]
             git_repo_status: None,
         };
@@ -6225,7 +6229,7 @@ impl CodeReviewView {
     /// subscription that clears `git_dialog` + refreshes repo state when the
     /// dialog completes. Each dialog mode handles its own success/failure
     /// toasts internally.
-    fn open_git_dialog(&mut self, kind: GitDialogKind, ctx: &mut ViewContext<Self>) {
+    pub(crate) fn open_git_dialog(&mut self, kind: GitDialogKind, ctx: &mut ViewContext<Self>) {
         if self.git_dialog.is_some() {
             return;
         }
@@ -6292,15 +6296,18 @@ impl CodeReviewView {
             match event {
                 GitDialogEvent::Completed => {
                     me.git_dialog = None;
+                    me.rendering_modal_only = false;
                     me.refresh_after_git_operation(ctx);
                 }
                 GitDialogEvent::Cancelled => {
                     me.git_dialog = None;
+                    me.rendering_modal_only = false;
                 }
             }
             ctx.notify();
         });
         self.git_dialog = Some(dialog.clone());
+        self.rendering_modal_only = true;
         ctx.focus(&dialog);
         ctx.notify();
     }
@@ -6786,6 +6793,28 @@ impl View for CodeReviewView {
 
         if self.active_repo.is_none() {
             return self.render_no_repo_for_env(ctx, appearance);
+        }
+
+        // When rendering modal only (e.g., from global shortcut), skip main content
+        if self.rendering_modal_only && self.git_dialog.is_some() {
+            let dialog = self.git_dialog.as_ref().unwrap();
+            let dialog_element = ChildView::new(dialog).finish();
+            let styled_dialog = ConstrainedBox::new(dialog_element)
+                .with_max_width(600.)
+                .with_max_height(500.)
+                .finish();
+            return Stack::new()
+                .with_child(Empty::new().finish())
+                .with_positioned_overlay_child(
+                    styled_dialog,
+                    OffsetPositioning::offset_from_parent(
+                        vec2f(0., 0.),
+                        ParentOffsetBounds::WindowByPosition,
+                        ParentAnchor::Center,
+                        ChildAnchor::Center,
+                    ),
+                )
+                .finish();
         }
 
         let is_in_split_pane = self
