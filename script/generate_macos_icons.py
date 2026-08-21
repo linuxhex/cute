@@ -4,7 +4,7 @@
 用于打包后的 .app 和 .dmg 显示
 """
 
-from PIL import Image, ImageDraw
+from PIL import Image
 import os
 
 SOURCE_ICON = "app/channels/cute/icon/no-padding/original_square.png"
@@ -13,20 +13,6 @@ OUTPUT_DIR = "app/channels/cute/icon/with-white-border"
 SIZES = [16, 32, 48, 64, 128, 256, 512, 1024]
 
 WHITE_BORDER_RATIO = 0.5  # 白边比例：增加到0.5，使白边更宽
-CORNER_RADIUS_RATIO = 0.18  # 圆角比例：减小以配合更宽的白边
-
-
-def create_rounded_rectangle(draw, bbox, radius, fill):
-    x0, y0, x1, y1 = bbox
-    diameter = radius * 2
-    
-    draw.pieslice([x0, y0, x0 + diameter, y0 + diameter], 180, 270, fill=fill)
-    draw.pieslice([x1 - diameter, y0, x1, y0 + diameter], 270, 360, fill=fill)
-    draw.pieslice([x0, y1 - diameter, x0 + diameter, y1], 90, 180, fill=fill)
-    draw.pieslice([x1 - diameter, y1 - diameter, x1, y1], 0, 90, fill=fill)
-    
-    draw.rectangle([x0 + radius, y0, x1 - radius, y1], fill=fill)
-    draw.rectangle([x0, y0 + radius, x1, y1 - radius], fill=fill)
 
 
 def extract_dark_pattern(source_img, threshold=245):
@@ -55,7 +41,7 @@ def extract_dark_pattern(source_img, threshold=245):
     return result
 
 
-def add_white_border(source_img, target_size, border_ratio=WHITE_BORDER_RATIO, corner_radius_ratio=CORNER_RADIUS_RATIO):
+def add_white_border(source_img, target_size, border_ratio=WHITE_BORDER_RATIO):
     """
     为图标添加厚白边和圆角背景
     """
@@ -83,15 +69,9 @@ def add_white_border(source_img, target_size, border_ratio=WHITE_BORDER_RATIO, c
     scaled_icon = core_icon.crop((left, top, right, bottom)).resize((new_width, new_height), Image.Resampling.LANCZOS)
     
     bg_size = target_size
-    background = Image.new('RGBA', (bg_size, bg_size), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(background)
-    
-    corner_radius = int(target_size * corner_radius_ratio)
-    
-    # 单层白边：白底铺满圆角容器，不再额外留透明外圈，避免视觉上像“双层边框”。
-    padding = 0
-    bg_bbox = [padding, padding, bg_size - padding, bg_size - padding]
-    create_rounded_rectangle(draw, bg_bbox, corner_radius, (255, 255, 255, 255))
+    # 白色背景铺满整个正方形，不留透明角。
+    # macOS 会自行对 app icon 做圆角裁切，透明角会导致裁切后出现阴影/黑边。
+    background = Image.new('RGBA', (bg_size, bg_size), (255, 255, 255, 255))
     
     x_offset = (bg_size - new_width) // 2
     y_offset = (bg_size - new_height) // 2

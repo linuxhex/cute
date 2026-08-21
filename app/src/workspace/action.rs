@@ -248,6 +248,10 @@ pub enum WorkspaceAction {
         tab_index: usize,
     },
     OpenLaunchConfigSaveModal,
+    /// Open the global commit dialog (Cmd+K)
+    OpenGlobalCommitDialog,
+    /// Open the global push dialog (Cmd+Shift+K)
+    OpenGlobalPushDialog,
     SelectTabConfig(TabConfig),
     DispatchToSettingsTab(SettingsTabAction),
     ToggleResourceCenter,
@@ -956,6 +960,8 @@ impl WorkspaceAction {
             DismissWaylandCrashRecoveryBannerAndOpenLink => false,
             #[cfg(target_family = "wasm")]
             OpenLinkOnDesktop(_) => false,
+            // Global git dialogs don't need to save app state
+            OpenGlobalCommitDialog | OpenGlobalPushDialog => false,
             // actions that are related to updating user settings or
             // managing some ui elements (like closing/opening modals)
             // that don't reflect on actual workspace and don't need to

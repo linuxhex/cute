@@ -17086,6 +17086,7 @@ impl Workspace {
                 is_any_tab_renaming: false,
                 is_any_tab_dragging: false,
                 hover_fixed_width: None,
+                agent_animation_phase: 0.0,
             };
             // `.for_drag_ghost()` makes the resulting element skip the
             // outer `SavePosition`, `Draggable`, and `DropTarget` wrappers
@@ -17703,6 +17704,7 @@ impl Workspace {
                 is_any_tab_dragging: self.current_workspace_state.is_tab_being_dragged
                     || drag_model.is_active(),
                 hover_fixed_width,
+                agent_animation_phase: 0.0,
             };
             // Collapse the detached-placeholder slot to 0 width while it
             // exists in this (source) window. After a put-back handoff the

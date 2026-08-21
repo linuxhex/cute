@@ -177,19 +177,20 @@ impl CLIAgentSession {
             .session_id
             .clone()
             .or(self.session_context.session_id.take());
-        self.session_context.model = event
-            .payload
-            .model
-            .clone()
-            .or(self.session_context.model.take());
-        self.session_context.context_used = event
-            .payload
-            .context_used
-            .or(self.session_context.context_used.take());
-        self.session_context.context_total = event
-            .payload
-            .context_total
-            .or(self.session_context.context_total.take());
+        // Note: model, context_used, context_total fields were removed in revert
+        // self.session_context.model = event
+        //     .payload
+        //     .model
+        //     .clone()
+        //     .or(self.session_context.model.take());
+        // self.session_context.context_used = event
+        //     .payload
+        //     .context_used
+        //     .or(self.session_context.context_used.take());
+        // self.session_context.context_total = event
+        //     .payload
+        //     .context_total
+        //     .or(self.session_context.context_total.take());
 
         let new_status = match &event.event {
             CLIAgentEventType::PromptSubmit => {

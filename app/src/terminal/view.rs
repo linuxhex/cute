@@ -10478,7 +10478,7 @@ impl TerminalView {
             }
             ModelEvent::ClipboardStore(_, contents) => {
                 ctx.clipboard()
-                    .write(ClipboardContent::plain_text(contents.as_ref().clone()));
+                    .write(ClipboardContent::plain_text(contents.clone()));
             }
             ModelEvent::ClipboardLoad(_, format) => {
                 self.write_to_pty(
@@ -10540,7 +10540,7 @@ impl TerminalView {
             ModelEvent::BlockCompleted(block_completed_event) => {
                 record_trace_event!("command_execution:block_completed");
                 end_trace_after_next!("window:redraw:end");
-                let block_completed_event_clone = (**block_completed_event).clone();
+                let block_completed_event_clone = block_completed_event.clone();
                 self.input.update(ctx, |input, ctx| {
                     input.handle_block_completed_event(block_completed_event_clone, ctx);
                 });
@@ -10886,7 +10886,7 @@ impl TerminalView {
                     num_secrets_obfuscated: _,
                     cloud_workflow_id,
                     cloud_env_var_collection_id,
-                } = after_block_event.as_ref();
+                } = after_block_event;
                 // To automatically warpify a subshell, we run the relevant command to open the
                 // subshell and create a future to delay bootstrapping the subshell long enough for
                 // the command to complete. We receive AfterBlockCompleted if the subshell command
@@ -11068,7 +11068,7 @@ impl TerminalView {
                         self.block_duration(&block_completed.serialized_block)
                     {
                         self.maybe_send_block_completed_notification(
-                            block_completed,
+                            &block_completed,
                             block_duration,
                             ctx,
                         );
@@ -11076,13 +11076,13 @@ impl TerminalView {
 
                     // We don't want any suggestion UIs on AI requested blocks.
                     if !block_completed.was_part_of_agent_interaction {
-                        self.maybe_generate_command_suggestions(block_completed, ctx);
+                        self.maybe_generate_command_suggestions(&block_completed, ctx);
 
                         if self.can_suggest_alias_expansion(ctx) {
-                            self.maybe_suggest_alias_expansion(block_completed, ctx);
+                            self.maybe_suggest_alias_expansion(&block_completed, ctx);
                         }
 
-                        self.maybe_suggest_open_in_warp(block_completed, ctx);
+                        self.maybe_suggest_open_in_warp(&block_completed, ctx);
                     }
 
                     // Check if the user tried to run an AWS login command but AWS CLI wasn't installed.
@@ -11096,7 +11096,7 @@ impl TerminalView {
                     if block_completed.was_part_of_agent_interaction
                         && self.has_active_init_project(ctx)
                     {
-                        self.maybe_handle_environment_create_command(block_completed, ctx);
+                        self.maybe_handle_environment_create_command(&block_completed, ctx);
                     }
 
                     let terminal_view_state = {
@@ -11409,11 +11409,11 @@ impl TerminalView {
                 self.handle_detected_end_of_ssh_login(check_type, ctx);
             }
             ModelEvent::RemoteWarpificationIsUnavailable(reason) => {
-                self.handle_remote_warpification_is_unavailable((**reason).clone(), ctx);
+                self.handle_remote_warpification_is_unavailable(reason.clone(), ctx);
             }
             ModelEvent::SshTmuxInstaller(tmux_installation) => {
                 self.warpify_state
-                    .set_tmux_installation_state((**tmux_installation).clone());
+                    .set_tmux_installation_state(tmux_installation.clone());
             }
             ModelEvent::TmuxInstallFailed { line, command } => {
                 let system_details = self
@@ -11436,7 +11436,7 @@ impl TerminalView {
                 let active_session_id = self.active_block_session_id();
                 if let Some(active_session_id) = active_session_id {
                     self.sessions.update(ctx, |sessions, _ctx| {
-                        sessions.handle_executed_command_event(active_session_id, (**event).clone());
+                        sessions.handle_executed_command_event(active_session_id, event.clone());
                     });
                 }
             }
@@ -11577,13 +11577,13 @@ impl TerminalView {
                         title.clone().unwrap_or_else(|| "Notification".to_string());
                     let notification = BlockNotification {
                         title: notification_title,
-                        body: (**body).clone(),
+                        body: body.clone(),
                     };
                     ctx.emit(Event::SendNotification(notification));
                 } else {
                     ctx.emit(Event::PluggableNotification {
                         title: title.clone(),
-                        body: (**body).clone(),
+                        body: body.clone(),
                     });
                 }
             }
