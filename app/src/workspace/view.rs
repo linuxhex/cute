@@ -277,7 +277,7 @@ use crate::settings_view::{flags, SettingsSection, SettingsView, SettingsViewEve
 use crate::shell_indicator::ShellIndicatorType;
 use crate::tab::{
     tab_position_id, uses_vertical_tabs, NewSessionMenuItem, PaneNameMenuTarget, SelectedTabColor,
-    TabBarState, TabComponent, TabData, TAB_BAR_BORDER_HEIGHT,
+    TabBarState, TabComponent, TabData, MAX_TAB_WIDTH, TAB_BAR_BORDER_HEIGHT,
 };
 use crate::tab_configs::action_sidecar::SidecarItemKind;
 use crate::tab_configs::remove_confirmation_dialog::{
@@ -436,7 +436,6 @@ pub const TOTAL_TAB_BAR_HEIGHT: f32 = TAB_BAR_HEIGHT + TAB_BAR_BORDER_HEIGHT;
 
 const TAB_BAR_ICON_PADDING: f32 = 4.;
 
-
 const TAB_BAR_OVERFLOW_MENU_WIDTH: f32 = 300.;
 
 /// Position id for the tab overflow ("…") button, read by the overflow menu's
@@ -446,7 +445,13 @@ const TAB_BAR_OVERFLOW_BUTTON_POSITION_ID: &str = "tab_bar_overflow_button";
 /// Horizontal footprint reserved for the overflow ("…") button.
 const TAB_OVERFLOW_BUTTON_WIDTH: f32 = 40.;
 
-#[cfg(not(target_family = "wasm"))]
+/// Horizontal footprint of one header toolbar side button: 24px icon plus 4px
+/// of padding on each side, plus the inter-button margin.
+const SIDE_BUTTON_FOOTPRINT: f32 = 24. + 4. * 2. + TAB_BAR_ICON_PADDING;
+
+/// Upper bound on total side-button width, used as a cheap early-out in
+/// [`Workspace::compute_visible_tab_count`] before reading the toolbar config.
+const MAX_SIDE_BUTTONS_WIDTH: f32 = 6. * SIDE_BUTTON_FOOTPRINT;
 
 // Ratio of terminal : theme chooser when theme chooser is active
 const THEME_CHOOSER_RATIO: f32 = 3.5;
@@ -6134,7 +6139,12 @@ impl Workspace {
             return;
         }
 
-        let (visible_count, total_count) = self.compute_visible_tab_count(ctx);
+        let config = TabSettings::as_ref(ctx)
+            .header_toolbar_chip_selection
+            .clone();
+        let left_padding = self.compute_tab_bar_left_padding(ctx);
+        let (visible_count, total_count) =
+            self.compute_visible_tab_count(&config, left_padding, ctx);
         if visible_count >= total_count {
             return;
         }
@@ -16709,7 +16719,6 @@ impl Workspace {
                 is_any_tab_renaming: false,
                 is_any_tab_dragging: false,
                 hover_fixed_width: None,
-                _agent_animation_phase: 0.0,
             };
             // `.for_drag_ghost()` makes the resulting element skip the
             // outer `SavePosition`, `Draggable`, and `DropTarget` wrappers
@@ -17242,6 +17251,9 @@ impl Workspace {
         let config = TabSettings::as_ref(ctx)
             .header_toolbar_chip_selection
             .clone();
+        // Computed once: both the vertical and horizontal paths pad their outer
+        // container with this, and the overflow calculation needs it too.
+        let tab_bar_left_padding = self.compute_tab_bar_left_padding(ctx);
         if knowledge_center_closed && !self.is_theme_chooser_open() {
             let left_toolbar_buttons = config
                 .left_items()
@@ -17272,8 +17284,6 @@ impl Workspace {
                 ctx,
             );
 
-            let left_padding = self.compute_tab_bar_left_padding(ctx);
-
             let tab_bar = Flex::row()
                 .with_main_axis_size(MainAxisSize::Max)
                 .with_cross_axis_alignment(CrossAxisAlignment::Center)
@@ -17298,7 +17308,7 @@ impl Workspace {
 
             return EventHandler::new(
                 Container::new(tab_bar)
-                    .with_padding_left(left_padding)
+                    .with_padding_left(tab_bar_left_padding)
                     .with_padding_right(TAB_BAR_PADDING_RIGHT)
                     .finish(),
             )
@@ -17327,7 +17337,6 @@ impl Workspace {
                 is_any_tab_dragging: self.current_workspace_state.is_tab_being_dragged
                     || drag_model.is_active(),
                 hover_fixed_width,
-                _agent_animation_phase: 0.0,
             };
             // Collapse the detached-placeholder slot to 0 width while it
             // exists in this (source) window. After a put-back handoff the
@@ -17358,7 +17367,7 @@ impl Workspace {
             let (visible_count, total_count) = if is_dragging {
                 (self.tabs.len(), self.tabs.len())
             } else {
-                self.compute_visible_tab_count(ctx)
+                self.compute_visible_tab_count(&config, tab_bar_left_padding, ctx)
             };
             let hidden_count = total_count.saturating_sub(visible_count);
 
@@ -17434,11 +17443,9 @@ impl Workspace {
             ctx,
         );
 
-        let left_padding = self.compute_tab_bar_left_padding(ctx);
-
         EventHandler::new(
             Container::new(tab_bar.finish())
-                .with_padding_left(left_padding)
+                .with_padding_left(tab_bar_left_padding)
                 .with_padding_right(TAB_BAR_PADDING_RIGHT)
                 .finish(),
         )
@@ -17655,7 +17662,16 @@ impl Workspace {
     /// Returns `(visible_count, total_count)`. When `visible_count == total_count`
     /// all tabs fit; otherwise only `visible_count` tabs are shown and the rest
     /// go into the overflow dropdown.
-    fn compute_visible_tab_count(&self, ctx: &AppContext) -> (usize, usize) {
+    ///
+    /// `config` and `left_padding` are threaded in rather than re-derived: this
+    /// runs every frame, `left_items()`/`right_items()` each allocate a `Vec`,
+    /// and the caller already computes the padding for its own container.
+    fn compute_visible_tab_count(
+        &self,
+        config: &HeaderToolbarChipSelection,
+        left_padding: f32,
+        ctx: &AppContext,
+    ) -> (usize, usize) {
         let tab_count = self.tabs.len();
         if tab_count <= 1 {
             return (tab_count, tab_count);
@@ -17667,31 +17683,30 @@ impl Workspace {
             return (tab_count, tab_count);
         };
 
-        let config = TabSettings::as_ref(ctx)
-            .header_toolbar_chip_selection
-            .clone();
+        // Cheap early out before touching the toolbar config: if every tab fits
+        // even with zero space reserved for side buttons, none can overflow.
+        let width_without_side_buttons =
+            bar_bounds.width() - left_padding - TAB_BAR_PADDING_RIGHT;
+        if tab_count as f32 * MAX_TAB_WIDTH <= width_without_side_buttons - MAX_SIDE_BUTTONS_WIDTH {
+            return (tab_count, tab_count);
+        }
+
         let side_button_count = config
             .left_items()
             .into_iter()
             .chain(config.right_items())
             .filter(|item| item.is_available(ctx))
             .count();
-        let side_buttons_width = side_button_count as f32 * (24. + 4. * 2. + TAB_BAR_ICON_PADDING);
+        let side_buttons_width = side_button_count as f32 * SIDE_BUTTON_FOOTPRINT;
 
-        let available = bar_bounds.width()
-            - self.compute_tab_bar_left_padding(ctx)
-            - TAB_BAR_PADDING_RIGHT
-            - side_buttons_width;
+        let available = width_without_side_buttons - side_buttons_width;
 
-        let tab_width: f32 = 200.;
-        let total_tabs_width = tab_count as f32 * tab_width;
-
-        if total_tabs_width <= available {
+        if tab_count as f32 * MAX_TAB_WIDTH <= available {
             return (tab_count, tab_count);
         }
 
         let overflow_budget = available - TAB_OVERFLOW_BUTTON_WIDTH;
-        let visible_count = (overflow_budget / tab_width).floor().max(1.) as usize;
+        let visible_count = (overflow_budget / MAX_TAB_WIDTH).floor().max(1.) as usize;
         (visible_count.min(tab_count), tab_count)
     }
 
@@ -17804,26 +17819,29 @@ impl Workspace {
     }
 
     fn compute_tab_bar_left_padding(&self, ctx: &AppContext) -> f32 {
-        let zoom_factor = WindowSettings::as_ref(ctx).zoom_level.as_zoom_factor();
-        let traffic_light_data = traffic_light_data(ctx, self.window_id);
+        // Early out before the window/settings lookups below: with the left
+        // panel open the traffic lights and zoom level don't matter.
+        if self.current_workspace_state.is_left_panel_open() {
+            return 0.;
+        }
+
         let is_window_fullscreen = ctx
             .windows()
             .platform_window(self.window_id)
             .map(|window| window.fullscreen_state() == FullscreenState::Fullscreen)
             .unwrap_or(false);
-        if self.current_workspace_state.is_left_panel_open() {
-            0.
-        } else if is_window_fullscreen && cfg!(target_os = "macos") {
+        if is_window_fullscreen && cfg!(target_os = "macos") {
             // Full-screen mode on MacOS does not need as much padding (traffic lights are hidden).
-            TAB_BAR_PADDING_LEFT
-        } else {
-            traffic_light_data
-                .as_ref()
-                .filter(|data| data.side == TrafficLightSide::Left)
-                .map(|data| data.width(zoom_factor))
-                .unwrap_or(0.)
-                + 16.
+            return TAB_BAR_PADDING_LEFT;
         }
+
+        let zoom_factor = WindowSettings::as_ref(ctx).zoom_level.as_zoom_factor();
+        traffic_light_data(ctx, self.window_id)
+            .as_ref()
+            .filter(|data| data.side == TrafficLightSide::Left)
+            .map(|data| data.width(zoom_factor))
+            .unwrap_or(0.)
+            + 16.
     }
 
     /// Renders the tab bar contents, wrapped in hover and drag-drop behaviors.
@@ -23593,13 +23611,12 @@ mod tab_overflow_tests {
         if tab_count <= 1 {
             return tab_count;
         }
-        let tab_width: f32 = 200.;
-        let total_tabs_width = tab_count as f32 * tab_width;
+        let total_tabs_width = tab_count as f32 * MAX_TAB_WIDTH;
         if total_tabs_width <= available {
             return tab_count;
         }
         let overflow_budget = available - TAB_OVERFLOW_BUTTON_WIDTH;
-        let count = (overflow_budget / tab_width).floor().max(1.) as usize;
+        let count = (overflow_budget / MAX_TAB_WIDTH).floor().max(1.) as usize;
         count.min(tab_count)
     }
 

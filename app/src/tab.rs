@@ -64,6 +64,11 @@ use crate::workspace::{
 use crate::BlocklistAIHistoryModel;
 
 pub const TAB_BAR_BORDER_HEIGHT: f32 = 1.0;
+
+/// Widest a horizontal tab is allowed to grow. The tab bar's overflow
+/// calculation assumes this same value when deciding how many tabs fit, so the
+/// two must stay in sync — keep it here as the single definition.
+pub const MAX_TAB_WIDTH: f32 = 200.0;
 const TAB_INDICATOR_HEIGHT: f32 = 14.0;
 
 /// True when the user has opted into vertical tabs and the feature flag is on.
@@ -787,8 +792,6 @@ pub struct TabBarState {
     pub is_any_tab_renaming: bool,
     pub is_any_tab_dragging: bool,
     pub hover_fixed_width: Option<f32>,
-    /// Cute: Animation phase for agent breathing effect (0.0 ~ 1.0)
-    pub _agent_animation_phase: f32,
 }
 
 /// Possible states of the tab indicator.
@@ -1342,7 +1345,47 @@ impl<'a> TabComponent<'a> {
         .finish()
     }
 
-    fn render_indicator(&self) -> Option<Box<dyn Element>> {
+    /// Cute: Whether the agent on this tab is actively producing output.
+    ///
+    /// Split out of [`Self::render_indicator`] because the underlying
+    /// `check_and_update_output_height` is stateful — it writes back the
+    /// height it compared against. `render_indicator` runs once per layout
+    /// variant (full + compact), so calling this inside it made the second
+    /// call always observe an unchanged height and report "not working".
+    /// Computed once per frame and passed into both render paths.
+    fn compute_agent_activity(&self) -> bool {
+        if !matches!(self.indicator, Indicator::AgentActive) || self.is_active_tab() {
+            return false;
+        }
+
+        let Some(terminal_view) = self
+            .tab
+            .pane_group
+            .as_ref(self.ctx)
+            .focused_session_view(self.ctx)
+        else {
+            return false;
+        };
+
+        CLIAgentSessionsModel::as_ref(self.ctx)
+            .session(terminal_view.as_ref(self.ctx).id())
+            .is_some_and(|s| {
+                if s.listener.is_some() {
+                    // Plugin-based: check actual event data
+                    matches!(s.status, CLIAgentSessionStatus::InProgress)
+                        && s.session_context.query.is_some()
+                        && s.session_context.response.is_none()
+                } else {
+                    // Command-detected: check if output is actively changing
+                    let model = terminal_view.as_ref(self.ctx).model.lock();
+                    let block = model.block_list().active_block();
+                    let current_height = block.output_grid_full_content_height().as_f64();
+                    s.check_and_update_output_height(current_height)
+                }
+            })
+    }
+
+    fn render_indicator(&self, agent_activity: bool) -> Option<Box<dyn Element>> {
         let icon = match &self.indicator {
             Indicator::UnsavedChanges => Some(
                 Container::new(
@@ -1442,27 +1485,9 @@ impl<'a> TabComponent<'a> {
                         if self.is_active_tab() {
                             Some(agent_icon)
                         } else {
-                            // Check if agent is actively working
-                            let is_agent_working = CLIAgentSessionsModel::as_ref(self.ctx)
-                                .session(terminal_view_ref.id())
-                                .is_some_and(|s| {
-                                    if s.listener.is_some() {
-                                        // Plugin-based: check actual event data
-                                        matches!(s.status, CLIAgentSessionStatus::InProgress) 
-                                        && s.session_context.query.is_some()
-                                        && s.session_context.response.is_none()
-                                    } else {
-                                        // Command-detected: check if output is actively changing
-                                        let model = terminal_view_ref.model.lock();
-                                        let block = model.block_list().active_block();
-                                        let current_height = block.output_grid_full_content_height().as_f64();
-                                        
-                                        // Check and update output height using interior mutability
-                                        s.check_and_update_output_height(current_height)
-                                    }
-                                });
-                            
-                            let rolling_dots = render_agent_activity_indicator(is_agent_working);
+                            // `agent_activity` is computed once per frame by
+                            // `compute_agent_activity` — see the note there.
+                            let rolling_dots = render_agent_activity_indicator(agent_activity);
                             let mut row = Flex::row()
                                 .with_cross_axis_alignment(CrossAxisAlignment::Center)
                                 .with_spacing(4.0);
@@ -1516,6 +1541,9 @@ impl<'a> TabComponent<'a> {
         let theme = self.appearance.theme();
         let is_active = self.is_active_tab();
 
+        // Computed once here, then passed to both layout variants below.
+        let agent_activity = self.compute_agent_activity();
+
         // Arc 风格背景色：活跃 tab 用 surface_2 浮起，hover 用 surface_1 微妙提升，普通 tab 透明
         let (background_color, border_fill) = {
             let bg = if let Some(custom_background) = self.styles.background {
@@ -1548,12 +1576,8 @@ impl<'a> TabComponent<'a> {
                 Fill::None
             };
 
-            // 活跃 tab 边框用 outline 色，增强浮起感
-            let border = if is_active {
-                theme.outline()
-            } else {
-                theme.outline()
-            };
+            // 活跃/非活跃 tab 都用 outline 色描边
+            let border = theme.outline();
 
             (bg, border)
         };
@@ -1563,7 +1587,7 @@ impl<'a> TabComponent<'a> {
                 .with_main_axis_size(MainAxisSize::Max)
                 .with_main_axis_alignment(MainAxisAlignment::Center)
                 .with_cross_axis_alignment(cuteui::elements::CrossAxisAlignment::Center);
-            if let Some(indicator) = self.render_indicator() {
+            if let Some(indicator) = self.render_indicator(agent_activity) {
                 flex_row.add_child(indicator);
             }
             flex_row.add_child(
@@ -1580,7 +1604,7 @@ impl<'a> TabComponent<'a> {
         };
 
         let compact_icon = {
-            if let Some(indicator) = self.render_indicator() {
+            if let Some(indicator) = self.render_indicator(agent_activity) {
                 indicator
             } else {
                 // Fallback to terminal icon if no indicator is present
@@ -1939,7 +1963,7 @@ impl UiComponent for TabComponent<'_> {
         } else {
             // Use dynamic sizing when not hovering
             ConstrainedBox::new(tab.finish())
-                .with_max_width(200.)
+                .with_max_width(MAX_TAB_WIDTH)
                 .finish()
         };
 
