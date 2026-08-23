@@ -1722,7 +1722,7 @@ impl<'a> TabComponent<'a> {
 
         // Arc 风格：圆角卡片式 tab，活跃 tab 浮起，非活跃 tab 沉下
         let mut tab = Container::new(stack)
-            .with_vertical_padding(3.)
+            .with_vertical_padding(2.)
             .with_horizontal_padding(2.)
             .with_background(background_color)
             .with_corner_radius(CornerRadius::with_all(Radius::Pixels(7.0)));
