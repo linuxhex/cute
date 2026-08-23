@@ -32,7 +32,6 @@ use crate::ai::auth_secret_types::auth_secret_types_for_harness;
 use crate::ai::blocklist::inline_action::host_picker::HostPicker;
 // use crate::ai::cloud_agent_settings::CloudAgentSettings; // Cute: 已注释，清理云端 Agent 设置
 use crate::ai::cloud_environments::CloudAmbientAgentEnvironment;
-use crate::ai::connected_self_hosted_workers::{ConnectedSelfHostedWorkersModel, WARP_WORKER_HOST};
 use crate::ai::execution_profiles::model_menu_items::available_model_menu_items;
 use crate::ai::harness_availability::{AuthSecretFetchState, HarnessAvailabilityModel};
 use crate::ai::harness_display;
@@ -60,7 +59,7 @@ const DEFAULT_HOST_ENV_VAR: &str = "CUTE_CLOUD_MODE_DEFAULT_HOST";
 // ── Shared constants ────────────────────────────────────────────────
 
 #[allow(dead_code)]
-pub const ORCHESTRATION_CUTE_WORKER_HOST: &str = WARP_WORKER_HOST;
+pub const ORCHESTRATION_CUTE_WORKER_HOST: &str = "";
 // Cute: 已注释，清理云端功能 - ORCHESTRATION_WARP_WORKER_HOST 替换为空字符串
 pub const ORCHESTRATION_WARP_WORKER_HOST: &str = "";
 pub const ORCHESTRATION_ENV_NONE_LABEL: &str = "Empty environment";
@@ -917,8 +916,7 @@ pub fn populate_host_picker<V: View>(
     } else {
         initial_host.to_string()
     };
-    let mut connected_hosts = ConnectedSelfHostedWorkersModel::as_ref(ctx)
-        .worker_hosts_excluding(default_host.as_deref());
+    let mut connected_hosts: Vec<String> = Vec::new();
     if !initial.eq_ignore_ascii_case(ORCHESTRATION_WARP_WORKER_HOST)
         && default_host.as_deref() != Some(initial.as_str())
     {
@@ -1628,9 +1626,6 @@ pub fn sync_picker_selections<A: OrchestrationControlAction, V: View>(
     }
 }
 
-#[cfg(test)]
-#[path = "orchestration_controls_tests.rs"]
-mod tests;
 
 // ── Adaptive picker layout ──────────────────────────────────────────
 

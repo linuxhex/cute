@@ -40,7 +40,8 @@ function relpath() {
 }
 
 # Defaults for command-line flags
-UNIVERSAL_BINARY=true
+# Cute: 默认只编译本机架构，需要 universal 时传 --universal
+UNIVERSAL_BINARY=false
 BUILD_BINARY=true
 TARGET_ARCH=""
 DEBUG=false
@@ -70,6 +71,11 @@ while (( "$#" )); do
       echo "Self-signing enabled."
       CODESIGN=false
       SELFSIGN=true
+      shift
+      ;;
+    --universal)
+      echo "Building a universal binary."
+      UNIVERSAL_BINARY=true
       shift
       ;;
     --nouniversal)
@@ -115,7 +121,7 @@ FEATURES="release_bundle,extern_plist,gui"
 if [[ $DEBUG = true ]]; then
   CARGO_PROFILE="dev"
 else
-  CARGO_PROFILE="release-lto"
+  CARGO_PROFILE="release"
 fi
 
 TARGET_PROFILE_DIR="$CARGO_PROFILE"
@@ -126,29 +132,9 @@ fi
 OUT_DIR="target/$TARGET_PROFILE_DIR/bundle/osx"
 DOCK_TILE_PLUGIN_DIR="target/$TARGET_PROFILE_DIR/WarpDockTilePlugin.docktileplugin"
 
-if [[ -n "$TARGET_ARCH" ]]; then
-    if [[ "$TARGET_ARCH" == "$INTEL_ARCH" ]]; then
-        echo "Building specifically for $INTEL_TARGET"
-        DEFAULT_TARGET="$INTEL_TARGET"
-        BUNDLE_DIR="target/$INTEL_TARGET/$TARGET_PROFILE_DIR/bundle/osx"
-    elif [[ "$TARGET_ARCH" == "$ARM_ARCH" ]]; then
-        echo "Building specifically for $ARM_TARGET"
-        DEFAULT_TARGET="$ARM_TARGET"
-        BUNDLE_DIR="target/$ARM_TARGET/$TARGET_PROFILE_DIR/bundle/osx"
-    fi
-else
-    if [[ "$DEFAULT_ARCH" == *"$INTEL_ARCH"* ]]; then
-        echo "Default target is $INTEL_TARGET"
-        DEFAULT_TARGET="$INTEL_TARGET"
-        ADDITIONAL_TARGET="$ARM_TARGET"
-        BUNDLE_DIR="target/$INTEL_TARGET/$TARGET_PROFILE_DIR/bundle/osx"
-    elif [[ "$DEFAULT_ARCH" == *"$ARM_ARCH"* ]]; then
-        echo "Default target is $ARM_TARGET"
-        DEFAULT_TARGET="$ARM_TARGET"
-        ADDITIONAL_TARGET="$INTEL_TARGET"
-        BUNDLE_DIR="target/$ARM_TARGET/$TARGET_PROFILE_DIR/bundle/osx"
-    fi
-fi
+# Default to aarch64 (Apple Silicon) only
+DEFAULT_TARGET="$ARM_TARGET"
+BUNDLE_DIR="target/$ARM_TARGET/$TARGET_PROFILE_DIR/bundle/osx"
 
 if [[ $UNIVERSAL_BINARY = true ]]; then
     rustup target add "$ADDITIONAL_TARGET"
@@ -176,7 +162,7 @@ cargo bundle --profile "$CARGO_PROFILE" --bin "$WARP_BIN" --target "$DEFAULT_TAR
 popd > /dev/null
 
 echo "Adding rpath to support mac frameworks"
-install_name_tool -add_rpath "@executable_path/../Frameworks" "$BUNDLE_DIR/$WARP_APP_NAME.app/Contents/MacOS/$WARP_BIN"
+install_name_tool -add_rpath "@executable_path/../Frameworks" "$BUNDLE_DIR/$WARP_APP_NAME.app/Contents/MacOS/$WARP_BIN" 2>/dev/null || true
 
 export WARP_SCHEME_NAME
 export WARP_PLIST_PATH="$BUNDLE_DIR/$WARP_APP_NAME.app/Contents/Info.plist"
@@ -241,8 +227,8 @@ if [[ $UNIVERSAL_BINARY = true ]]; then
     tmp_bundle_dir=$(mktemp -d -t ci-XXXXXXXXXX)
 
     echo "Adding rpath to both binaries for universal executable"
-    install_name_tool -add_rpath "@executable_path/../Frameworks" "target/$INTEL_TARGET/$TARGET_PROFILE_DIR/$WARP_BIN"
-    install_name_tool -add_rpath "@executable_path/../Frameworks"  "target/$ARM_TARGET/$TARGET_PROFILE_DIR/$WARP_BIN"
+    install_name_tool -add_rpath "@executable_path/../Frameworks" "target/$INTEL_TARGET/$TARGET_PROFILE_DIR/$WARP_BIN" 2>/dev/null || true
+    install_name_tool -add_rpath "@executable_path/../Frameworks"  "target/$ARM_TARGET/$TARGET_PROFILE_DIR/$WARP_BIN" 2>/dev/null || true
 
     echo "Building universal binary using lipo."
     lipo -create -output "$tmp_bundle_dir/$WARP_BIN" \

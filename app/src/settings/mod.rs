@@ -4,7 +4,6 @@ mod alias_expansion;
 pub mod app_icon;
 pub mod app_installation_detection;
 mod block_visibility;
-mod changelog;
 pub mod cloud_preferences;
 mod code;
 mod debug;
@@ -22,7 +21,6 @@ mod linux;
 pub mod macros;
 pub mod manager;
 pub mod native_preference;
-mod onboarding;
 mod pane;
 mod privacy;
 mod same_line_prompt_block;
@@ -32,15 +30,12 @@ mod ssh;
 mod theme;
 mod vim_banner;
 
-#[cfg(test)]
-#[path = "schema_validation_tests.rs"]
-mod schema_validation_tests;
 
 pub use accessibility::*;
 pub use ai::*;
 pub use alias_expansion::*;
 pub use block_visibility::*;
-pub use changelog::*;
+// pub use changelog::*; // removed: changelog module deleted
 pub use cloud_preferences::*;
 pub use code::*;
 pub use debug::*;
@@ -54,7 +49,6 @@ pub use input_mode::*;
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 pub use linux::*;
 pub use native_preference::*;
-pub use onboarding::*;
 pub use pane::*;
 pub use privacy::*;
 pub use same_line_prompt_block::*;

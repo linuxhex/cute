@@ -54,3 +54,6 @@ warp-command-signatures = {workspace = true, features = ["embed-signatures"]}
 v2 = ["dep:cute_js", "dep:rquickjs"]
 # Enables utilities for testing.
 test-util = ["cute_js?/test-util"]
+
+[dev-dependencies]
+cute_completer = { path = ".", features = ["test-util"] }

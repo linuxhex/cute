@@ -2,5 +2,3 @@
 //! warp-server that serves Agent Predict.
 
 mod api;
-
-pub use api::*;

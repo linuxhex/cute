@@ -4,7 +4,7 @@ use cute_core::settings::macros::define_settings_group;
 use cute_core::settings::{RespectUserSyncSetting, SupportedPlatforms, SyncToCloud};
 
 use crate::banner::BannerState;
-use crate::resource_center::Tip;
+use crate::welcome_tips::Tip;
 
 define_settings_group!(GeneralSettings, settings: [
     show_warning_before_quitting: ShowWarningBeforeQuitting {

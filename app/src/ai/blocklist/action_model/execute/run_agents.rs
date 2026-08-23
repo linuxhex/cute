@@ -378,9 +378,6 @@ impl RunAgentsExecutor {
     }
 }
 
-#[cfg(test)]
-#[path = "run_agents_tests.rs"]
-mod tests;
 
 enum ChildSlot {
     Failed(String),

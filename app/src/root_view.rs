@@ -3,12 +3,8 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
 
-use cfg_if::cfg_if;
 use itertools::Itertools;
 use lazy_static::lazy_static;
-use onboarding::{
-    AgentOnboardingEvent, AgentOnboardingView, OnboardingIntention, SelectedSettings,
-};
 use parking_lot::Mutex;
 use pathfinder_geometry::rect::RectF;
 use pathfinder_geometry::vector::{vec2f, Vector2F};
@@ -34,14 +30,10 @@ use cuteui::{
 
 use crate::ai::agent::api::ServerConversationToken;
 use crate::ai::blocklist::SerializedBlockListItem;
-use crate::ai::llms::{LLMPreferences, LLMPreferencesEvent};
-use crate::ai::onboarding::{build_onboarding_models, current_onboarding_auth_state};
 use crate::app_state::{AppState, PaneUuid, WindowSnapshot};
 use crate::appearance::Appearance;
-use crate::auth::auth_manager::{AuthManager, AuthManagerEvent};
 // Cloud model and drive object imports enabled for local version
 use crate::local_storage_types::OpenWarpDriveObjectSettings;
-use crate::features::FeatureFlag;
 use crate::interval_timer::IntervalTimer;
 use crate::launch_configs::launch_config;
 use crate::linear::LinearIssueWork;
@@ -51,24 +43,21 @@ use crate::persistence::ModelEvent;
 use crate::server::ids::SyncId;
 use crate::server::server_api::{ServerApi, ServerApiProvider};
 use crate::server::telemetry::LaunchConfigUiLocation;
-use crate::settings::{apply_onboarding_settings, AISettings, QuakeModeSettings, ThemeSettings};
+use crate::settings::{QuakeModeSettings};
 use crate::settings_view::{flags, SettingsSection};
 use crate::terminal::available_shells::AvailableShell;
 use crate::terminal::general_settings::GeneralSettings;
 use crate::terminal::keys_settings::KeysSettings;
 use crate::terminal::shell::ShellType;
 use crate::terminal::view::{cell_size_and_padding, TerminalAction};
-use crate::themes::onboarding_theme_picker_themes;
-use crate::themes::theme::{AnsiColorIdentifier, ThemeKind, CuteThemeConfig};
+use crate::themes::theme::AnsiColorIdentifier;
 use crate::uri::OpenMCPSettingsArgs;
 use crate::util::bindings::{self, is_binding_pty_compliant};
 use crate::util::traffic_lights::{traffic_light_data, TrafficLightData, TrafficLightMouseStates};
 use crate::window_settings::WindowSettings;
-use crate::workspace::hoa_onboarding::mark_hoa_onboarding_completed;
-use crate::workspace::view::OnboardingTutorial;
 use crate::workspace::{PaneViewLocator, Workspace, WorkspaceAction, WorkspaceRegistry};
-use crate::{report_if_error, ChannelState, GlobalResourceHandles, GlobalResourceHandlesProvider, UpdateQuakeModeEventArg};
-use session_sharing_protocol::common::SessionId as SharedSessionId;
+use crate::{ChannelState, GlobalResourceHandles, GlobalResourceHandlesProvider, UpdateQuakeModeEventArg};
+use crate::session_ids::SessionId as SharedSessionId;
 
 const WINDOW_TITLE: &str = "Cute";
 
@@ -237,13 +226,6 @@ pub fn init(app: &mut AppContext) {
         "root_view:move_quake_mode_window_from_screen_change",
         move_quake_mode_window_from_screen_change,
     );
-    #[cfg(feature = "voice_input")]
-    app.add_global_action("root_view:abort_voice_input", abort_voice_input);
-    #[cfg(feature = "voice_input")]
-    app.add_action(
-        "root_view:maybe_stop_active_voice_input",
-        RootView::maybe_stop_active_voice_input,
-    );
     app.add_action(
         "root_view:add_session_at_path",
         RootView::add_session_at_path,
@@ -369,18 +351,6 @@ pub fn init(app: &mut AppContext) {
         .with_group(bindings::BindingGroup::Navigation.as_str())
         .with_context_predicate(id!("RootView"))
         .with_linux_or_windows_key_binding("f11"),
-        // Debug binding for onboarding state
-        EditableBinding::new(
-            "root_view:enter_onboarding_state",
-            "[Debug] Enter Onboarding State",
-            RootViewAction::DebugEnterOnboardingState,
-        )
-        .with_group(bindings::BindingGroup::Settings.as_str())
-        .with_context_predicate(id!("RootView"))
-        .with_key_binding("shift-f12")
-        .with_enabled(|| {
-            FeatureFlag::AgentOnboarding.is_enabled() && ChannelState::enable_debug_features()
-        }),
     ])
 }
 
@@ -782,23 +752,22 @@ fn create_environment(arg: &CreateEnvironmentArg, ctx: &mut AppContext) {
     );
 
     root_handle.update(ctx, |root_view, ctx| {
-        if let AuthOnboardingState::Terminal(workspace_handle) = &root_view.auth_onboarding_state {
-            workspace_handle.update(ctx, |workspace, ctx| {
-                workspace
-                    .active_tab_pane_group()
-                    .update(ctx, |pane_group, ctx| {
-                        pane_group.set_title("Create Environment", ctx);
+        let AuthOnboardingState::Terminal(workspace_handle) = &root_view.auth_onboarding_state;
+        workspace_handle.update(ctx, |workspace, ctx| {
+            workspace
+                .active_tab_pane_group()
+                .update(ctx, |pane_group, ctx| {
+                    pane_group.set_title("Create Environment", ctx);
 
-                        if let Some(terminal_view) = pane_group.active_session_view(ctx) {
-                            terminal_view.update(ctx, |_, ctx| {
-                                ctx.dispatch_typed_action_deferred(
-                                    TerminalAction::SetupCloudEnvironment(repos.clone()),
-                                );
-                            });
-                        }
-                    });
-            });
-        }
+                    if let Some(terminal_view) = pane_group.active_session_view(ctx) {
+                        terminal_view.update(ctx, |_, ctx| {
+                            ctx.dispatch_typed_action_deferred(
+                                TerminalAction::SetupCloudEnvironment(repos.clone()),
+                            );
+                        });
+                    }
+                });
+        });
     });
 
     ctx.windows().show_window_and_focus_app(window_id);
@@ -815,23 +784,22 @@ fn create_environment_and_run(arg: &CreateEnvironmentArg, ctx: &mut AppContext) 
     );
 
     root_handle.update(ctx, |root_view, ctx| {
-        if let AuthOnboardingState::Terminal(workspace_handle) = &root_view.auth_onboarding_state {
-            workspace_handle.update(ctx, |workspace, ctx| {
-                workspace
-                    .active_tab_pane_group()
-                    .update(ctx, |pane_group, ctx| {
-                        pane_group.set_title("Create Environment", ctx);
+        let AuthOnboardingState::Terminal(workspace_handle) = &root_view.auth_onboarding_state;
+        workspace_handle.update(ctx, |workspace, ctx| {
+            workspace
+                .active_tab_pane_group()
+                .update(ctx, |pane_group, ctx| {
+                    pane_group.set_title("Create Environment", ctx);
 
-                        if let Some(terminal_view) = pane_group.active_session_view(ctx) {
-                            terminal_view.update(ctx, |_, ctx| {
-                                ctx.dispatch_typed_action_deferred(
-                                    TerminalAction::SetupCloudEnvironmentAndStart(repos.clone()),
-                                );
-                            });
-                        }
-                    });
-            });
-        }
+                    if let Some(terminal_view) = pane_group.active_session_view(ctx) {
+                        terminal_view.update(ctx, |_, ctx| {
+                            ctx.dispatch_typed_action_deferred(
+                                TerminalAction::SetupCloudEnvironmentAndStart(repos.clone()),
+                            );
+                        });
+                    }
+                });
+        });
     });
 
     ctx.windows().show_window_and_focus_app(window_id);
@@ -840,16 +808,14 @@ fn create_environment_and_run(arg: &CreateEnvironmentArg, ctx: &mut AppContext) 
 fn open_settings_page_in_new_window(section: &SettingsSection, ctx: &mut AppContext) {
     let root_handle = open_new_window_get_handles(None, ctx).1;
     root_handle.update(ctx, |root_view, ctx| {
-        if let AuthOnboardingState::Terminal(workspace_view_handle) =
-            &root_view.auth_onboarding_state
-        {
-            let window_id = ctx.window_id();
-            ctx.dispatch_typed_action_for_view(
-                window_id,
-                workspace_view_handle.id(),
-                &WorkspaceAction::ShowSettingsPage(*section),
-            );
-        }
+        let AuthOnboardingState::Terminal(workspace_view_handle) =
+            &root_view.auth_onboarding_state;
+        let window_id = ctx.window_id();
+        ctx.dispatch_typed_action_for_view(
+            window_id,
+            workspace_view_handle.id(),
+            &WorkspaceAction::ShowSettingsPage(*section),
+        );
     });
 }
 
@@ -860,21 +826,19 @@ fn open_mcp_settings_in_new_window(args: &OpenMCPSettingsArgs, ctx: &mut AppCont
     let _autoinstall = args.autoinstall.clone();
     let root_handle = open_new_window_get_handles(None, ctx).1;
     root_handle.update(ctx, |root_view, ctx| {
-        if let AuthOnboardingState::Terminal(workspace_view_handle) =
-            &root_view.auth_onboarding_state
-        {
-            // let initial_load_complete = UpdateManager::as_ref(ctx).initial_load_complete();
-            workspace_view_handle.update(ctx, |_, _ctx| {
-                // Simplified: directly open MCP servers page without waiting
-                // let _ = ctx.spawn(async move { initial_load_complete }, move |workspace, _, ctx| {
-                //     workspace.open_mcp_servers_page(
-                //         MCPServersSettingsPage::List,
-                //         autoinstall.as_deref(),
-                //         ctx,
-                //     )
-                // });
-            });
-        }
+        let AuthOnboardingState::Terminal(workspace_view_handle) =
+            &root_view.auth_onboarding_state;
+        // let initial_load_complete = UpdateManager::as_ref(ctx).initial_load_complete();
+        workspace_view_handle.update(ctx, |_, _ctx| {
+            // Simplified: directly open MCP servers page without waiting
+            // let _ = ctx.spawn(async move { initial_load_complete }, move |workspace, _, ctx| {
+            //     workspace.open_mcp_servers_page(
+            //         MCPServersSettingsPage::List,
+            //         autoinstall.as_deref(),
+            //         ctx,
+            //     )
+            // });
+        });
     });
 }
 
@@ -883,12 +847,10 @@ fn open_mcp_settings_in_new_window(args: &OpenMCPSettingsArgs, ctx: &mut AppCont
 fn open_codex_in_new_window(_: &(), ctx: &mut AppContext) {
     let root_handle = open_new_window_get_handles(None, ctx).1;
     root_handle.update(ctx, |root_view, _ctx| {
-        if let AuthOnboardingState::Terminal(workspace_view_handle) =
-            &root_view.auth_onboarding_state
-        {
-            // Cute: Codex modal removed in local version
-            let _ = workspace_view_handle;
-        }
+        let AuthOnboardingState::Terminal(workspace_view_handle) =
+            &root_view.auth_onboarding_state;
+        // Cute: Codex modal removed in local version
+        let _ = workspace_view_handle;
     });
 }
 
@@ -897,13 +859,11 @@ fn open_linear_issue_work_in_new_window(args: &LinearIssueWork, ctx: &mut AppCon
     let (_, root_handle) = open_new_window_get_handles(None, ctx);
     let args = args.clone();
     root_handle.update(ctx, |root_view, ctx| {
-        if let AuthOnboardingState::Terminal(workspace_view_handle) =
-            &root_view.auth_onboarding_state
-        {
-            workspace_view_handle.update(ctx, |workspace, ctx| {
-                workspace.open_linear_issue_work(&args, ctx);
-            });
-        }
+        let AuthOnboardingState::Terminal(workspace_view_handle) =
+            &root_view.auth_onboarding_state;
+        workspace_view_handle.update(ctx, |workspace, ctx| {
+            workspace.open_linear_issue_work(&args, ctx);
+        });
     });
 }
 
@@ -961,13 +921,11 @@ fn open_new_tab_insert_subshell_command_and_bootstrap_if_supported(
     let root_view_handle = match root_view_handle {
         Some(root_view_handle) => {
             root_view_handle.update(ctx, |root_view, ctx| {
-                if let AuthOnboardingState::Terminal(workspace_view_handle) =
-                    &root_view.auth_onboarding_state
-                {
-                    workspace_view_handle.update(ctx, |workspace, ctx| {
-                        workspace.add_terminal_tab(false /* hide_homepage */, ctx);
-                    });
-                }
+                let AuthOnboardingState::Terminal(workspace_view_handle) =
+                    &root_view.auth_onboarding_state;
+                workspace_view_handle.update(ctx, |workspace, ctx| {
+                    workspace.add_terminal_tab(false /* hide_homepage */, ctx);
+                });
             });
             root_view_handle
         }
@@ -1269,16 +1227,6 @@ fn show_or_hide_non_quake_mode_windows(_: &(), ctx: &mut AppContext) {
     };
 }
 
-#[cfg(feature = "voice_input")]
-fn abort_voice_input(_: &(), ctx: &mut AppContext) {
-    let voice_input = voice_input::VoiceInput::handle(ctx);
-    if voice_input.as_ref(ctx).is_listening() {
-        voice_input.update(ctx, |voice_input, _| {
-            voice_input.abort_listening();
-        });
-    }
-}
-
 #[derive(Clone)]
 pub enum NewWorkspaceSource {
     Empty {
@@ -1368,26 +1316,10 @@ struct WorkspaceArgs {
     workspace_setting: NewWorkspaceSource,
 }
 
-// Some onboarding states can either contain a ref to an existing terminal view
-// if it exists or, if it doesn't, the args needed to create a new empty one.
-#[derive(Clone)]
-enum AuthOnboardingTarget {
-    Workspace(Box<WorkspaceArgs>),
-}
-
 /// User preferences key to track whether the user has completed the onboarding slides locally
 /// (before login). This is needed because the server-side `is_onboarded` flag requires
 /// authentication.
 const HAS_COMPLETED_ONBOARDING_KEY: &str = "HasCompletedOnboarding";
-
-/// Returns whether the user has completed the onboarding slides locally (before login).
-pub(crate) fn has_completed_local_onboarding(ctx: &AppContext) -> bool {
-    ctx.private_user_preferences()
-        .read_value(HAS_COMPLETED_ONBOARDING_KEY)
-        .unwrap_or_default()
-        .and_then(|s| serde_json::from_str::<bool>(&s).ok())
-        .unwrap_or(false)
-}
 
 /// Persists the local onboarding-completed flag so we don't show onboarding again.
 fn mark_local_onboarding_completed(ctx: &AppContext) {
@@ -1398,13 +1330,7 @@ fn mark_local_onboarding_completed(ctx: &AppContext) {
 }
 
 enum AuthOnboardingState {
-    Onboarding {
-        onboarding_view: ViewHandle<AgentOnboardingView>,
-        target: AuthOnboardingTarget,
-    },
     Terminal(ViewHandle<Workspace>),
-    #[cfg(target_family = "wasm")]
-    WebImport(AuthOnboardingTarget),
 }
 
 pub struct RootView {
@@ -1413,9 +1339,6 @@ pub struct RootView {
     pub model_event_sender: Option<SyncSender<ModelEvent>>,
     mouse_states: TrafficLightMouseStates,
     window_id: WindowId,
-    pending_tutorial: Option<OnboardingTutorial>,
-    #[allow(dead_code)]
-    pending_post_auth_onboarding_settings: Option<SelectedSettings>,
     #[cfg(target_family = "wasm")]
     web_handoff_view: Option<ViewHandle<Workspace>>,
     paste_auth_token_modal: Option<ViewHandle<Workspace>>,
@@ -1436,60 +1359,23 @@ impl RootView {
             workspace_setting,
         };
 
-        let has_completed_local_onboarding = FeatureFlag::OpenWarpNewSettingsModes.is_enabled()
-            && has_completed_local_onboarding(ctx);
-        let should_show_pre_login_onboarding = false
-            && FeatureFlag::OpenWarpNewSettingsModes.is_enabled()
-            && FeatureFlag::AgentOnboarding.is_enabled()
-            && !has_completed_local_onboarding;
-
         // Cute OMJF-11111: 本地模式跳过登录前引导，直接进入 workspace
         {
             mark_local_onboarding_completed(ctx);
         }
 
-        let auth_onboarding_state = if should_show_pre_login_onboarding {
-            let workspace_args_box: Box<WorkspaceArgs> = workspace_args.into();
-            let onboarding_view = Self::create_agent_onboarding_view(ctx);
-            onboarding_view.update(ctx, |view, ctx| {
-                view.start_onboarding(ctx);
-            });
-            AuthOnboardingState::Onboarding {
-                onboarding_view,
-                target: AuthOnboardingTarget::Workspace(workspace_args_box),
-            }
-        } else {
-            AuthOnboardingState::Terminal(workspace_args.create_workspace(ctx))
-        };
-
         let root_view = Self {
-            auth_onboarding_state,
+            auth_onboarding_state: AuthOnboardingState::Terminal(
+                workspace_args.create_workspace(ctx),
+            ),
             server_api: server_api.clone(),
             model_event_sender,
             mouse_states: Default::default(),
             window_id: ctx.window_id(),
-            pending_tutorial: None,
-            pending_post_auth_onboarding_settings: None,
             #[cfg(target_family = "wasm")]
             web_handoff_view: None,
             paste_auth_token_modal: None,
         };
-
-        // match &root_view.auth_onboarding_state {
-        //     AuthOnboardingState::Terminal(workspace) if FeatureFlag::Changelog.is_enabled() => {
-        //         workspace.update(ctx, |workspace, ctx| {
-        //             workspace.check_for_changelog(ChangelogRequestType::WindowLaunch, ctx);
-        //         })
-        //     }
-        //     _ => {}
-        // }
-
-        if let AuthOnboardingState::Onboarding {
-            onboarding_view, ..
-        } = &root_view.auth_onboarding_state
-        {
-            ctx.focus(onboarding_view);
-        }
 
         root_view
     }
@@ -1498,20 +1384,7 @@ impl RootView {
     pub fn workspace_view(&self) -> Option<&ViewHandle<Workspace>> {
         match &self.auth_onboarding_state {
             AuthOnboardingState::Terminal(workspace) => Some(workspace),
-            _ => None,
         }
-    }
-
-
-
-    /// Hand off the authenticated user from the host web application.
-    #[cfg(target_family = "wasm")]
-    fn web_handoff(&mut self, ctx: &mut ViewContext<Self>) {
-        log::debug!("Starting handoff from host application");
-        // TODO: Implement web handoff view
-        self.auth_onboarding_state.show_web_handoff_view();
-        ctx.emit(RootViewEvent::AuthOnboardingStateChanged);
-        ctx.notify();
     }
 
     fn close_window(&mut self, _: &(), ctx: &mut ViewContext<Self>) -> bool {
@@ -1532,208 +1405,6 @@ impl RootView {
             state.toggle_fullscreen(window_id, ctx);
         });
         true
-    }
-
-    fn build_plan_yearly_price_cents(_ctx: &AppContext) -> Option<i32> {
-        // Simplified: no cloud pricing
-        None
-    }
-
-    fn create_agent_onboarding_view(
-        ctx: &mut ViewContext<Self>,
-    ) -> ViewHandle<AgentOnboardingView> {
-        LLMPreferences::handle(ctx).update(ctx, |prefs, ctx| {
-            prefs.refresh_available_models(ctx);
-        });
-
-        let themes = onboarding_theme_picker_themes();
-        let onboarding_view = ctx.add_typed_action_view(move |ctx| {
-            let (models, default_model_id) =
-                build_onboarding_models(LLMPreferences::as_ref(ctx), ctx);
-
-            let workspace_enforces_autonomy = false; // UserWorkspaces::as_ref(ctx)
-            //     .ai_autonomy_settings()
-            //     .has_any_overrides();
-
-            let agent_price_cents = Self::build_plan_yearly_price_cents(ctx);
-
-            let auth_state = current_onboarding_auth_state(ctx);
-
-            AgentOnboardingView::new(
-                themes.clone(),
-                false, // Always use unskippable onboarding.
-                models,
-                default_model_id,
-                workspace_enforces_autonomy,
-                FeatureFlag::AgentView.is_enabled(),
-                false, // is_free_user_no_ai_experiment_active - experiments removed
-                agent_price_cents,
-                auth_state,
-                ctx,
-            )
-        });
-
-        // Pricing module removed - no pricing updates subscription needed
-
-        let onboarding_view_clone = onboarding_view.clone();
-        ctx.subscribe_to_model(
-            &LLMPreferences::handle(ctx),
-            move |_, llm_preferences, event, ctx| match event {
-                LLMPreferencesEvent::UpdatedAvailableLLMs => {
-                    let (models, default_model_id) =
-                        build_onboarding_models(llm_preferences.as_ref(ctx), ctx);
-                    onboarding_view_clone.update(ctx, |onboarding_view, ctx| {
-                        onboarding_view.set_onboarding_models(models, default_model_id, ctx);
-                    })
-                }
-
-                LLMPreferencesEvent::UpdatedActiveAgentModeLLM
-                | LLMPreferencesEvent::UpdatedActiveCodingLLM => {}
-            },
-        );
-
-        // Subscribe to workspace changes to update autonomy enforcement state and detect upgrades.
-        // Removed: UserWorkspaces/TeamsChanged subscription (team features not needed in local version)
-
-        let onboarding_view_for_auth = onboarding_view.clone();
-        ctx.subscribe_to_model(
-            &AuthManager::handle(ctx),
-            move |_, _auth_manager, event, ctx| {
-                if matches!(
-                    event,
-                    AuthManagerEvent::AuthComplete | AuthManagerEvent::SkippedLogin
-                ) {
-                    let auth_state = current_onboarding_auth_state(ctx);
-                    onboarding_view_for_auth.update(ctx, |onboarding_view, ctx| {
-                        onboarding_view.set_auth_state(auth_state, ctx);
-                    });
-                    if matches!(event, AuthManagerEvent::AuthComplete) {
-                        LLMPreferences::handle(ctx).update(ctx, |prefs, ctx| {
-                            prefs.refresh_available_models(ctx);
-                        });
-                    }
-                }
-            },
-        );
-
-        ctx.subscribe_to_view(&onboarding_view, |me, _view, event, ctx| {
-            me.handle_agent_onboarding_event(event, ctx);
-        });
-        onboarding_view
-    }
-
-    /// Debug method to enter the onboarding state.
-    fn debug_enter_onboarding_state(&mut self, _: &(), _ctx: &mut ViewContext<Self>) -> bool {
-        if !ChannelState::enable_debug_features() {
-            log::warn!("Attempted to enter onboarding state in release build");
-            return false;
-        }
-
-        if !FeatureFlag::AgentOnboarding.is_enabled() {
-            log::warn!("Attempted to enter onboarding state without AgentOnboarding enabled");
-            return false;
-        }
-
-        // TODO: Reimplement this method after removing deprecated AuthOnboardingState variants
-        log::warn!("debug_enter_onboarding_state is temporarily disabled");
-        false
-    }
-
-    fn onboarding_theme_kind(theme_name: &str) -> Option<ThemeKind> {
-        CuteThemeConfig::new()
-            .theme_items()
-            .find_map(|(kind, theme)| {
-                (theme.name().as_deref() == Some(theme_name)).then(|| kind.clone())
-            })
-    }
-
-    fn handle_agent_onboarding_event(
-        &mut self,
-        event: &AgentOnboardingEvent,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        match event {
-            AgentOnboardingEvent::ThemeSelected { theme_name } => {
-                let Some(theme_kind) = Self::onboarding_theme_kind(theme_name) else {
-                    log::warn!("Unknown onboarding theme selected: {theme_name}");
-                    return;
-                };
-
-                // Update both what we render with immediately, and the user's theme setting.
-                ThemeSettings::handle(ctx).update(ctx, |settings, ctx| {
-                    report_if_error!(settings.use_system_theme.set_value(false, ctx));
-                    report_if_error!(settings.theme_kind.set_value(theme_kind.clone(), ctx));
-                });
-            }
-            AgentOnboardingEvent::SyncWithOsToggled { enabled } => {
-                ThemeSettings::handle(ctx).update(ctx, |settings, ctx| {
-                    report_if_error!(settings.use_system_theme.set_value(*enabled, ctx));
-                });
-            }
-            AgentOnboardingEvent::OnboardingCompleted(selected_settings) => {
-                let AuthOnboardingState::Onboarding {
-                    target,
-                    ..
-                } = &self.auth_onboarding_state
-                else {
-                    return;
-                };
-                let target = target.clone();
-
-                mark_local_onboarding_completed(ctx);
-                if FeatureFlag::HOAOnboardingFlow.is_enabled() {
-                    mark_hoa_onboarding_completed(ctx);
-                }
-
-                apply_onboarding_settings(selected_settings, ctx);
-
-                let workspace = target.to_workspace(ctx);
-                let tutorial = OnboardingTutorial::from(selected_settings.clone());
-                self.pending_tutorial = Some(tutorial);
-                self.auth_onboarding_state = AuthOnboardingState::Terminal(workspace);
-                ctx.emit(RootViewEvent::AuthOnboardingStateChanged);
-                self.start_pending_tutorial(ctx);
-                ctx.notify();
-            }
-            AgentOnboardingEvent::OnboardingSkipped => {
-                let AuthOnboardingState::Onboarding { target, .. } = &self.auth_onboarding_state
-                else {
-                    return;
-                };
-
-                mark_local_onboarding_completed(ctx);
-                if FeatureFlag::HOAOnboardingFlow.is_enabled() {
-                    mark_hoa_onboarding_completed(ctx);
-                }
-
-                // 注释掉登录状态检查 - 本地版本不需要
-                // if AuthStateProvider::as_ref(ctx).get().is_logged_in() {
-                //     AuthManager::handle(ctx)
-                //         .update(ctx, |model, ctx| model.set_user_onboarded(ctx));
-                // }
-
-                let workspace = target.to_workspace(ctx);
-                self.auth_onboarding_state = AuthOnboardingState::Terminal(workspace);
-                ctx.emit(RootViewEvent::AuthOnboardingStateChanged);
-                ctx.notify();
-            }
-            // Simplified: local version has no upgrade
-            AgentOnboardingEvent::UpgradeRequested => {
-                // No-op for local version
-            }
-            AgentOnboardingEvent::UpgradeCopyUrlRequested => {
-                // No-op for local version
-            }
-            AgentOnboardingEvent::PrivacySettingsFromTerminalThemeSlideRequested => {
-            }
-            AgentOnboardingEvent::AppBecameActive => {
-                // fetch the models when the user tabs/intents back
-                // into the app during onboarding after potentially upgrading
-                LLMPreferences::handle(ctx).update(ctx, |prefs, ctx| {
-                    prefs.refresh_available_models(ctx);
-                });
-            }
-        }
     }
 
     fn minimize_window(&mut self, _: &(), ctx: &mut ViewContext<Self>) -> bool {
@@ -1760,11 +1431,10 @@ impl RootView {
         ctx.windows().show_window_and_focus_app(window_id);
 
         // Focus the appropriate tab/pane.
-        if let AuthOnboardingState::Terminal(workspace) = &self.auth_onboarding_state {
-            workspace.update(ctx, |view, ctx| {
-                view.focus_pane(*pane_view_locator, ctx);
-            });
-        }
+        let AuthOnboardingState::Terminal(workspace) = &self.auth_onboarding_state;
+        workspace.update(ctx, |view, ctx| {
+            view.focus_pane(*pane_view_locator, ctx);
+        });
         true
     }
 
@@ -1774,11 +1444,10 @@ impl RootView {
         ctx: &mut ViewContext<Self>,
     ) -> bool {
         ctx.windows().show_window_and_focus_app(ctx.window_id());
-        if let AuthOnboardingState::Terminal(workspace) = &self.auth_onboarding_state {
-            workspace.update(ctx, |view, ctx| {
-                view.activate_tab_by_pane_group_id(*pane_group_id, ctx);
-            });
-        }
+        let AuthOnboardingState::Terminal(workspace) = &self.auth_onboarding_state;
+        workspace.update(ctx, |view, ctx| {
+            view.activate_tab_by_pane_group_id(*pane_group_id, ctx);
+        });
         true
     }
 
@@ -1795,23 +1464,20 @@ impl RootView {
     #[allow(clippy::ptr_arg)]
     fn add_session_at_path(&mut self, path: &PathBuf, ctx: &mut ViewContext<Self>) -> bool {
         let window_id = ctx.window_id();
-        if let AuthOnboardingState::Terminal(handle) = &self.auth_onboarding_state {
-            handle.update(ctx, |view, ctx| {
-                view.add_tab_with_pane_layout(
-                    PanesLayout::SingleTerminal(Box::new(
-                        NewTerminalOptions::default()
-                            .with_initial_directory_opt(path_if_directory(path).map(Into::into)),
-                    )),
-                    Arc::new(HashMap::new()),
-                    None,
-                    ctx,
-                );
-                ctx.windows().show_window_and_focus_app(window_id);
-                ctx.notify();
-            })
-        } else {
-            log::warn!("Auth not complete before trying to add new session at path");
-        }
+        let AuthOnboardingState::Terminal(handle) = &self.auth_onboarding_state;
+        handle.update(ctx, |view, ctx| {
+            view.add_tab_with_pane_layout(
+                PanesLayout::SingleTerminal(Box::new(
+                    NewTerminalOptions::default()
+                        .with_initial_directory_opt(path_if_directory(path).map(Into::into)),
+                )),
+                Arc::new(HashMap::new()),
+                None,
+                ctx,
+            );
+            ctx.windows().show_window_and_focus_app(window_id);
+            ctx.notify();
+        });
         true
     }
 
@@ -1913,39 +1579,35 @@ impl RootView {
         arg: &CreateEnvironmentArg,
         ctx: &mut ViewContext<Self>,
     ) -> bool {
-        if let AuthOnboardingState::Terminal(handle) = &self.auth_onboarding_state {
-            let repos = arg.repos.clone();
+        let AuthOnboardingState::Terminal(handle) = &self.auth_onboarding_state;
+        let repos = arg.repos.clone();
 
-            handle.update(ctx, |workspace, ctx| {
-                workspace.add_tab_with_pane_layout(
-                    PanesLayout::SingleTerminal(Box::default()),
-                    Arc::new(HashMap::new()),
-                    None,
-                    ctx,
-                );
+        handle.update(ctx, |workspace, ctx| {
+            workspace.add_tab_with_pane_layout(
+                PanesLayout::SingleTerminal(Box::default()),
+                Arc::new(HashMap::new()),
+                None,
+                ctx,
+            );
 
-                workspace
-                    .active_tab_pane_group()
-                    .update(ctx, |pane_group, ctx| {
-                        pane_group.set_title("Create Environment", ctx);
+            workspace
+                .active_tab_pane_group()
+                .update(ctx, |pane_group, ctx| {
+                    pane_group.set_title("Create Environment", ctx);
 
-                        if let Some(terminal_view) = pane_group.active_session_view(ctx) {
-                            terminal_view.update(ctx, |_, ctx| {
-                                ctx.dispatch_typed_action_deferred(
-                                    TerminalAction::SetupCloudEnvironment(repos.clone()),
-                                );
-                            });
-                        }
-                    });
-            });
-            let window_id = ctx.window_id();
-            ctx.windows().show_window_and_focus_app(window_id);
-            ctx.notify();
-            true
-        } else {
-            log::warn!("Auth not complete before trying to create environment");
-            false
-        }
+                    if let Some(terminal_view) = pane_group.active_session_view(ctx) {
+                        terminal_view.update(ctx, |_, ctx| {
+                            ctx.dispatch_typed_action_deferred(
+                                TerminalAction::SetupCloudEnvironment(repos.clone()),
+                            );
+                        });
+                    }
+                });
+        });
+        let window_id = ctx.window_id();
+        ctx.windows().show_window_and_focus_app(window_id);
+        ctx.notify();
+        true
     }
 
     /// Adds a tab and starts the guided `/create-environment` setup flow immediately.
@@ -1954,10 +1616,7 @@ impl RootView {
         arg: &CreateEnvironmentArg,
         ctx: &mut ViewContext<Self>,
     ) -> bool {
-        let AuthOnboardingState::Terminal(handle) = &self.auth_onboarding_state else {
-            log::warn!("Auth not complete before trying to create environment");
-            return false;
-        };
+        let AuthOnboardingState::Terminal(handle) = &self.auth_onboarding_state;
 
         let repos = arg.repos.clone();
 
@@ -1993,16 +1652,13 @@ impl RootView {
     }
 
     pub fn add_file_pane(&mut self, path: &PathBuf, ctx: &mut ViewContext<Self>) -> bool {
-        if let AuthOnboardingState::Terminal(handle) = &self.auth_onboarding_state {
-            handle.update(ctx, |workspace, ctx| {
-                workspace.add_tab_for_file_notebook(Some(path.to_owned()), ctx);
-            });
-            let window_id = ctx.window_id();
-            ctx.windows().show_window_and_focus_app(window_id);
-            ctx.notify();
-        } else {
-            log::warn!("Auth not complete before trying to open file pane");
-        }
+        let AuthOnboardingState::Terminal(handle) = &self.auth_onboarding_state;
+        handle.update(ctx, |workspace, ctx| {
+            workspace.add_tab_for_file_notebook(Some(path.to_owned()), ctx);
+        });
+        let window_id = ctx.window_id();
+        ctx.windows().show_window_and_focus_app(window_id);
+        ctx.notify();
         true
     }
 
@@ -2015,18 +1671,15 @@ impl RootView {
         ctx: &mut ViewContext<Self>,
     ) -> bool {
         let window_id = ctx.window_id();
-        if let AuthOnboardingState::Terminal(handle) = &self.auth_onboarding_state {
-            handle.update(ctx, |workspace, ctx| {
-                workspace.insert_subshell_command_and_bootstrap_if_supported(
-                    &arg.command,
-                    arg.shell_type,
-                    ctx,
-                );
-                ctx.windows().show_window_and_focus_app(window_id);
-            })
-        } else {
-            log::warn!("Auth not complete before trying to fill input");
-        }
+        let AuthOnboardingState::Terminal(handle) = &self.auth_onboarding_state;
+        handle.update(ctx, |workspace, ctx| {
+            workspace.insert_subshell_command_and_bootstrap_if_supported(
+                &arg.command,
+                arg.shell_type,
+                ctx,
+            );
+            ctx.windows().show_window_and_focus_app(window_id);
+        });
         true
     }
 
@@ -2036,16 +1689,13 @@ impl RootView {
         ctx: &mut ViewContext<Self>,
     ) -> bool {
         let window_id = ctx.window_id();
-        if let AuthOnboardingState::Terminal(handle) = &self.auth_onboarding_state {
-            ctx.dispatch_typed_action_for_view(
-                window_id,
-                handle.id(),
-                &WorkspaceAction::ShowSettingsPage(*section),
-            );
-            ctx.windows().show_window_and_focus_app(window_id);
-        } else {
-            log::error!("Auth not complete before trying to open settings page {section:?}");
-        }
+        let AuthOnboardingState::Terminal(handle) = &self.auth_onboarding_state;
+        ctx.dispatch_typed_action_for_view(
+            window_id,
+            handle.id(),
+            &WorkspaceAction::ShowSettingsPage(*section),
+        );
+        ctx.windows().show_window_and_focus_app(window_id);
         true
     }
 
@@ -2057,24 +1707,21 @@ impl RootView {
         args: &OpenMCPSettingsArgs,
         ctx: &mut ViewContext<Self>,
     ) -> bool {
-        if let AuthOnboardingState::Terminal(handle) = &self.auth_onboarding_state {
-            let _autoinstall = args.autoinstall.clone();
-            // let initial_load_complete = UpdateManager::as_ref(ctx).initial_load_complete();
-            handle.update(ctx, |_, _ctx| {
-                // Simplified: directly open MCP servers page without waiting
-                // let _ = ctx.spawn(async move { initial_load_complete }, move |workspace, _, ctx| {
-                //     workspace.open_mcp_servers_page(
-                //         MCPServersSettingsPage::List,
-                //         autoinstall.as_deref(),
-                //         ctx,
-                //     )
-                // });
-            });
-            let window_id = ctx.window_id();
-            ctx.windows().show_window_and_focus_app(window_id);
-        } else {
-            log::error!("Auth not complete before trying to open MCP settings page");
-        }
+        let AuthOnboardingState::Terminal(handle) = &self.auth_onboarding_state;
+        let _autoinstall = args.autoinstall.clone();
+        // let initial_load_complete = UpdateManager::as_ref(ctx).initial_load_complete();
+        handle.update(ctx, |_, _ctx| {
+            // Simplified: directly open MCP servers page without waiting
+            // let _ = ctx.spawn(async move { initial_load_complete }, move |workspace, _, ctx| {
+            //     workspace.open_mcp_servers_page(
+            //         MCPServersSettingsPage::List,
+            //         autoinstall.as_deref(),
+            //         ctx,
+            //     )
+            // });
+        });
+        let window_id = ctx.window_id();
+        ctx.windows().show_window_and_focus_app(window_id);
         true
     }
 
@@ -2092,112 +1739,22 @@ impl RootView {
         ctx: &mut ViewContext<Self>,
     ) -> bool {
         let window_id = ctx.window_id();
-        if let AuthOnboardingState::Terminal(handle) = &self.auth_onboarding_state {
-            let args = args.clone();
-            handle.update(ctx, |workspace, ctx| {
-                workspace.open_linear_issue_work(&args, ctx);
-            });
-            ctx.windows().show_window_and_focus_app(window_id);
-        } else {
-            log::error!("Auth not complete before trying to open Linear issue work");
-        }
+        let AuthOnboardingState::Terminal(handle) = &self.auth_onboarding_state;
+        let args = args.clone();
+        handle.update(ctx, |workspace, ctx| {
+            workspace.open_linear_issue_work(&args, ctx);
+        });
+        ctx.windows().show_window_and_focus_app(window_id);
         true
     }
 
 
 
     pub fn focus(&mut self, ctx: &mut ViewContext<Self>) -> bool {
-        match &self.auth_onboarding_state {
-            AuthOnboardingState::Onboarding {
-                onboarding_view, ..
-            } => {
-                ctx.focus(onboarding_view);
-            }
-            AuthOnboardingState::Terminal(workspace) => {
-                ctx.focus(workspace);
-            }
-            #[cfg(target_family = "wasm")]
-            AuthOnboardingState::WebImport(_) => {
-                // No workspace view to focus in this state
-            }
-        }
+        let AuthOnboardingState::Terminal(workspace) = &self.auth_onboarding_state;
+        ctx.focus(workspace);
         ctx.notify();
         true
-    }
-
-    /// Stops active voice input, if the configured voice input toggle key is released.
-    #[cfg(feature = "voice_input")]
-    fn maybe_stop_active_voice_input(
-        &mut self,
-        key_code: &cuteui::platform::keyboard::KeyCode,
-        ctx: &mut ViewContext<Self>,
-    ) -> bool {
-        use voice_input::{VoiceInput, VoiceInputState, VoiceInputToggledFrom};
-        use cuteui::event::KeyState;
-
-        use crate::settings::AISettings;
-
-        // Check that the released key matches the configured voice input toggle key.
-        let ai_settings = AISettings::as_ref(ctx);
-        if let Some(configured_key_code) = ai_settings.voice_input_toggle_key.value().to_key_code()
-        {
-            if configured_key_code == *key_code {
-                let voice_input = VoiceInput::handle(ctx);
-                // Check if we're actively listening and it was started from a key press.
-                if let VoiceInputState::Listening { enabled_from, .. } =
-                    voice_input.as_ref(ctx).state()
-                {
-                    if matches!(
-                        enabled_from,
-                        VoiceInputToggledFrom::Key {
-                            state: KeyState::Pressed
-                        }
-                    ) {
-                        log::debug!("Voice input key release detected: {key_code:?}");
-                        // Stop listening and proceed to transcription (don't abort).
-                        voice_input.update(ctx, |voice_input, ctx| {
-                            if let Err(e) = voice_input.stop_listening(ctx) {
-                                log::error!("Failed to stop voice input on key release: {e:?}");
-                            }
-                        });
-                    }
-                }
-            }
-        }
-        true
-    }
-
-    /// If onboarding stashed `SelectedSettings` to be applied after auth + the
-    /// If onboarding stored a pending tutorial (because login was required first),
-    /// start it now that the workspace exists.
-    fn start_pending_tutorial(&mut self, ctx: &mut ViewContext<Self>) {
-        let Some(tutorial) = self.pending_tutorial.take() else {
-            return;
-        };
-
-        let AuthOnboardingState::Terminal(workspace) = &self.auth_onboarding_state else {
-            return;
-        };
-
-        if FeatureFlag::OpenWarpNewSettingsModes.is_enabled()
-            && FeatureFlag::TabConfigs.is_enabled()
-        {
-            let intention = tutorial.intention();
-            if matches!(intention, OnboardingIntention::AgentDrivenDevelopment) {
-                workspace.update(ctx, |view, ctx| {
-                    view.open_vertical_tabs_panel_if_enabled(ctx);
-                    view.start_agent_onboarding_tutorial(tutorial, ctx);
-                });
-            } else {
-                workspace.update(ctx, |view, ctx| {
-                    view.open_vertical_tabs_panel_if_enabled(ctx);
-                });
-            }
-        } else if *AISettings::as_ref(ctx).is_any_ai_enabled {
-            workspace.update(ctx, |view, ctx| {
-                view.start_agent_onboarding_tutorial(tutorial, ctx);
-            });
-        }
     }
 
     fn traffic_light_data(&self, ctx: &AppContext) -> Option<TrafficLightData> {
@@ -2230,26 +1787,14 @@ impl View for RootView {
             self.focus(ctx);
         } else if self.paste_auth_token_modal.is_some() {
             // Modal is open — focus belongs to the editor inside it.
-        } else if matches!(
-            self.auth_onboarding_state,
-            AuthOnboardingState::Onboarding { .. }
-        ) {
-            // During onboarding, aggressively redirect focus.
-            // This ensures keystrokes (Enter) are handled by the correct view rather
-            // than something hidden like the input editor.
-            self.focus(ctx);
         }
     }
 
     fn render(&self, app: &AppContext) -> Box<dyn Element> {
         // Helper to get workspace from terminal state or return a placeholder
         let _get_workspace_view = || -> ViewHandle<Workspace> {
-            if let AuthOnboardingState::Terminal(workspace) = &self.auth_onboarding_state {
-                workspace.clone()
-            } else {
-                // This shouldn't happen but return a dummy handle
-                panic!("Expected Terminal state for workspace view");
-            }
+            let AuthOnboardingState::Terminal(workspace) = &self.auth_onboarding_state;
+            workspace.clone()
         };
 
         let child = match &self.auth_onboarding_state {
@@ -2260,9 +1805,6 @@ impl View for RootView {
                     |view| ChildView::new(view).finish(),
                 )
             }
-            AuthOnboardingState::Onboarding {
-                onboarding_view, ..
-            } => ChildView::new(onboarding_view).finish(),
             AuthOnboardingState::Terminal(workspace) => ChildView::new(workspace).finish(),
         };
 
@@ -2291,21 +1833,7 @@ impl View for RootView {
             );
         }
 
-        cfg_if! {
-            if #[cfg(feature = "voice_input")] {
-                use cuteui::elements::{EventHandler, DispatchEventResult};
-                EventHandler::new(stack.finish())
-                    .on_modifier_state_changed(|ctx, _app, key_code, key_state| {
-                        if matches!(key_state, cuteui::event::KeyState::Released) {
-                            ctx.dispatch_action("root_view:maybe_stop_active_voice_input", *key_code);
-                        }
-                        DispatchEventResult::PropagateToParent
-                    })
-                    .finish()
-            } else {
-                stack.finish()
-            }
-        }
+        stack.finish()
     }
 
     fn keymap_context(&self, app: &AppContext) -> cuteui::keymap::Context {
@@ -2328,7 +1856,6 @@ pub enum RootViewAction {
     ToggleQuakeModeWindow,
     ShowOrHideNonQuakeModeWindows,
     ToggleFullscreen,
-    DebugEnterOnboardingState,
 }
 
 impl TypedActionView for RootView {
@@ -2349,9 +1876,6 @@ impl TypedActionView for RootView {
                     state.toggle_fullscreen(window_id, ctx);
                 });
             }
-            RootViewAction::DebugEnterOnboardingState => {
-                self.debug_enter_onboarding_state(&(), ctx);
-            }
         }
     }
 }
@@ -2369,43 +1893,3 @@ impl WorkspaceArgs {
     }
 }
 
-impl AuthOnboardingState {
-
-
-
-    #[cfg(target_family = "wasm")]
-    fn show_web_handoff_view(&mut self) {
-        match self {
-            AuthOnboardingState::WebImport(_) => (),
-            AuthOnboardingState::NeedsSsoLink(target) => {
-                *self = AuthOnboardingState::WebImport(target.clone())
-            }
-            AuthOnboardingState::Onboarding { .. } => {
-                // For onboarding, we don't have a workspace yet, so we can't convert to web import
-                // This case shouldn't normally occur
-            }
-        }
-    }
-
-    #[cfg(target_family = "wasm")]
-    fn complete_web_import(&mut self, ctx: &mut ViewContext<RootView>) {
-        if let AuthOnboardingState::WebImport(target) = self {
-            *self = AuthOnboardingState::Terminal(target.to_workspace(ctx));
-            ctx.emit(RootViewEvent::AuthOnboardingStateChanged);
-        }
-    }
-
-
-}
-
-impl AuthOnboardingTarget {
-    fn to_workspace(&self, ctx: &mut ViewContext<RootView>) -> ViewHandle<Workspace> {
-        match self {
-            AuthOnboardingTarget::Workspace(args) => args.clone().create_workspace(ctx),
-        }
-    }
-}
-
-#[cfg(test)]
-#[path = "root_view_tests.rs"]
-mod tests;

@@ -31,7 +31,7 @@ use crate::ai::predict::generate_am_query_suggestions::{
 use crate::ai_assistant::execution_context::WarpAiExecutionContext;
 use crate::network::NetworkStatus;
 use crate::report_error;
-use crate::server::server_api::ServerApiProvider;
+use crate::server::server_api::AIApiError;
 use crate::server::telemetry::PromptSuggestionFallbackReason;
 use crate::settings::AISettings;
 use crate::terminal::event::{BlockType, UserBlockCompleted};
@@ -267,24 +267,12 @@ impl PassiveSuggestionsModel {
             return;
         }
 
-        let Some(execution_context) = self
-            .active_session
-            .as_ref(ctx)
-            .ai_execution_environment(ctx)
-        else {
-            return;
+        // generate_am_query_suggestions server API method was removed (hit empty server URL in OSS build).
+        let request_future = async move {
+            Err::<GenerateAMQuerySuggestionsResponse, AIApiError>(AIApiError::Other(anyhow::anyhow!(
+                "AM query suggestions not supported in local version"
+            )))
         };
-        let Some(request) = build_prompt_suggestions_request(
-            &block_completed,
-            execution_context,
-            &self.terminal_model,
-        ) else {
-            return;
-        };
-
-        let server_api = ServerApiProvider::handle(ctx).as_ref(ctx).get();
-        let request_future =
-            async move { server_api.generate_am_query_suggestions(&request).await };
 
         self.prompt_suggestions_future_handle =
             Some(ctx.spawn(request_future, move |me, result, ctx| {

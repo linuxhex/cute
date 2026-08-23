@@ -52,7 +52,7 @@ use crate::local_storage_types::CloudObjectTypeAndId;
 use crate::persistence::{
     database_file_path_for_scope, establish_ro_connection, ModelEvent, PersistenceScope,
 };
-use crate::server::sync_queue::InitiatedBy;
+use crate::local_storage_types::InitiatedBy;
 use crate::server::ids::{ServerId, SyncId};
 // use crate::server::cloud_objects::UpdateManager; // Removed: cloud sync feature
 use crate::settings::AISettings;

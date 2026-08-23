@@ -18,10 +18,7 @@ pub(crate) fn run() -> anyhow::Result<()> {
     }
 
     #[cfg(target_os = "linux")]
-    println!(
-        "Package type: {:?}",
-        crate::autoupdate::linux::UpdateMethod::detect()
-    );
+    println!("Package type: unknown (autoupdate removed)");
 
     #[cfg_attr(windows, expect(unused_mut))]
     #[cfg_attr(any(target_os = "macos", target_family = "wasm"), expect(unused))]

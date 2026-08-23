@@ -1,4 +1,4 @@
-use crate::anyhow;
+use anyhow::anyhow;
 use crate::local_storage_types::model::actions::{ObjectAction, ObjectActionHistory, ObjectActionSubtype, ObjectActionType};
 use crate::server::ids::{HashedSqliteId, ObjectUid, ServerId, SyncId};
 
@@ -27,12 +27,12 @@ pub fn object_action_history_from_gql(
     Ok(ObjectActionHistory {
         uid,
         hashed_sqlite_id,
-        latest_processed_at_timestamp: history
+        latest_processed_at_timestamp: Some(history
             .latest_processed_at_timestamp
             .ok_or(anyhow!(
                 "Parsing error: latest processed at timestamp did not exist."
             ))?
-            .utc(),
+            .utc()),
         actions,
     })
 }
@@ -56,6 +56,7 @@ fn try_into_object_action(
 ) -> Result<ObjectAction, anyhow::Error> {
     match record {
         cute_graphql::object_actions::ActionRecord::SingleAction(s) => Ok(ObjectAction {
+            id: String::new(),
             action_type: try_into_object_action_type(s.action_type)?,
             action_subtype: ObjectActionSubtype::SingleAction {
                 timestamp: s.timestamp.utc(),
@@ -67,12 +68,15 @@ fn try_into_object_action(
             hashed_sqlite_id,
         }),
         cute_graphql::object_actions::ActionRecord::BundledActions(b) => Ok(ObjectAction {
+            id: String::new(),
             action_type: try_into_object_action_type(b.action_type)?,
             action_subtype: ObjectActionSubtype::BundledActions {
                 count: b.count,
                 oldest_timestamp: b.oldest_timestamp.utc(),
                 latest_timestamp: b.latest_timestamp.utc(),
                 latest_processed_at_timestamp: b.latest_processed_at_timestamp.utc(),
+                pending: false,
+                timestamp: b.latest_timestamp.utc(),
             },
             uid,
             hashed_sqlite_id,

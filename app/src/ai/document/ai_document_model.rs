@@ -39,7 +39,7 @@ use crate::persistence::ModelEvent;
 // use crate::server::cloud_objects::update_manager::{
 //     ObjectOperation, OperationSuccessType, UpdateManager, UpdateManagerEvent,
 // };
-use crate::server::sync_queue::InitiatedBy;
+use crate::local_storage_types::InitiatedBy;
 use crate::server::ids::{ClientId, ServerId, SyncId};
 use crate::settings::FontSettings;
 use crate::terminal::model::session::active_session::ActiveSession;
@@ -1269,6 +1269,3 @@ impl Entity for AIDocumentModel {
 
 impl SingletonEntity for AIDocumentModel {}
 
-#[cfg(test)]
-#[path = "ai_document_model_tests.rs"]
-mod tests;

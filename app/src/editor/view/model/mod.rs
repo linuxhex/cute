@@ -109,11 +109,11 @@ pub enum InteractionState {
     Disabled,
 }
 
-impl From<&session_sharing_protocol::common::Role> for InteractionState {
-    fn from(role: &session_sharing_protocol::common::Role) -> Self {
+impl From<&crate::session_ids::Role> for InteractionState {
+    fn from(role: &crate::session_ids::Role) -> Self {
         match role {
-            session_sharing_protocol::common::Role::Reader => InteractionState::Selectable,
-            session_sharing_protocol::common::Role::Executor | session_sharing_protocol::common::Role::Full => InteractionState::Editable,
+            crate::session_ids::Role::Reader => InteractionState::Selectable,
+            crate::session_ids::Role::Executor | crate::session_ids::Role::Full => InteractionState::Editable,
         }
     }
 }

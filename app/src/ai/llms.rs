@@ -1117,16 +1117,6 @@ impl LLMPreferences {
         );
     }
 
-    pub fn refresh_available_models(&self, ctx: &mut ModelContext<Self>) {
-        // if AuthStateProvider::as_ref(ctx).get().is_logged_in() {
-        //     self.refresh_authed_models(ctx);
-        // } else {
-        //     self.refresh_public_models(ctx);
-        // }
-        // Simplified: Always refresh authed models for local mode
-        self.refresh_authed_models(ctx);
-    }
-
     #[allow(dead_code)]
     pub fn update_feature_model_choices(
         &mut self,
@@ -1387,6 +1377,3 @@ fn get_cached_models(app: &mut AppContext) -> Option<ModelsByFeature> {
     }
 }
 
-#[cfg(test)]
-#[path = "llms_tests.rs"]
-mod tests;

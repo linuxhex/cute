@@ -531,6 +531,24 @@ pub fn init(app: &mut AppContext) {
         .with_mac_key_binding("shift-cmd-}")
         .with_linux_or_windows_key_binding("ctrl-pagedown"),
         EditableBinding::new(
+            "workspace:activate_prev_tab_shift_left",
+            "Activate previous tab (Shift+Left)",
+            WorkspaceAction::ActivatePrevTab,
+        )
+        .with_context_predicate(
+            id!("Workspace") & id!("Workspace_MultipleTabs") & !id!("Workspace_PaneDragging"),
+        )
+        .with_key_binding("shift-left"),
+        EditableBinding::new(
+            "workspace:activate_next_tab_shift_right",
+            "Activate next tab (Shift+Right)",
+            WorkspaceAction::ActivateNextTab,
+        )
+        .with_context_predicate(
+            id!("Workspace") & id!("Workspace_MultipleTabs") & !id!("Workspace_PaneDragging"),
+        )
+        .with_key_binding("shift-right"),
+        EditableBinding::new(
             "pane_group:navigate_prev",
             "Activate previous pane",
             WorkspaceAction::NavigatePrevPaneOrPanel,
@@ -874,42 +892,7 @@ pub fn init(app: &mut AppContext) {
         .with_enabled(|| ContextFlag::LaunchConfigurations.is_enabled()),
     ]);
 
-    if FeatureFlag::Autoupdate.is_enabled() {
-        app.register_editable_bindings([
-            EditableBinding::new(
-                "workspace:update_and_relaunch",
-                "Install update and relaunch",
-                // TODO(vorporeal): I wonder if we should change wording here?
-                WorkspaceAction::ApplyUpdate,
-            )
-            .with_group(bindings::BindingGroup::AutoUpdate.as_str())
-            .with_context_predicate(id!("Workspace") & id!("AutoupdateState_UpdateReady"))
-            .with_enabled(|| ContextFlag::PromptForVersionUpdates.is_enabled()),
-            EditableBinding::new(
-                "workspace:check_for_updates",
-                "Check for updates",
-                WorkspaceAction::CheckForUpdate,
-            )
-            .with_group(bindings::BindingGroup::AutoUpdate.as_str())
-            .with_context_predicate(id!("Workspace") & !id!("AutoupdateState_UpdateReady"))
-            .with_enabled(|| ContextFlag::PromptForVersionUpdates.is_enabled()),
-        ]);
-    }
-
     // Cute: workspace:log_out binding 已删除 - 本地版始终已登录
-
-    // Cute: 禁用云端资源中心快捷键 - 但保留action注册（dead_code）
-    #[allow(dead_code)]
-    if !FeatureFlag::AvatarInTabBar.is_enabled() {
-        app.register_editable_bindings([EditableBinding::new(
-            "workspace:toggle_resource_center",
-            "Toggle resource center",
-            WorkspaceAction::ToggleResourceCenter,
-        )
-        .with_group(bindings::BindingGroup::Navigation.as_str())
-        .with_context_predicate(id!("Workspace"))
-        .with_custom_action(CustomAction::ToggleResourceCenter)]);
-    }
 
     // Simplified: removed workspace:export_all_warp_drive_objects binding
 
@@ -933,34 +916,6 @@ pub fn init(app: &mut AppContext) {
             .with_context_predicate(id!("Workspace")),
         ]);
     }
-
-    // if FeatureFlag::Changelog.is_enabled() {
-    //     app.register_editable_bindings([
-    //         // Always show the "View latest changelog" action in the command palette,
-    //         // but without a keybinding when the update toast is not visible.
-    //         EditableBinding::new(
-    //             "workspace:view_changelog",
-    //             "View latest changelog",
-    //             WorkspaceAction::ViewLatestChangelog,
-    //         )
-    //         .with_context_predicate(id!("Workspace") & !id!("UpdateToastVisible"))
-    //         .with_group(bindings::BindingGroup::Settings.as_str())
-    //         // Note that while the changelog resides in WarpEssentials, we should gate access to
-    //         // the changelog based on whether WarpEssentials is an available view.
-    //         .with_enabled(|| ContextFlag::WarpEssentials.is_enabled()),
-    //         // When the update toast is visible, register the keybinding as well.
-    //         EditableBinding::new(
-    //             "workspace:view_changelog",
-    //             "View latest changelog",
-    //             WorkspaceAction::ViewLatestChangelog,
-    //         )
-    //         .with_context_predicate(id!("Workspace") & id!("UpdateToastVisible"))
-    //         .with_group(bindings::BindingGroup::Settings.as_str())
-    //         .with_custom_action(CustomAction::ViewChangelog)
-    //         .with_linux_or_windows_key_binding(format!("alt-{}", cmd_or_ctrl_shift("o")))
-    //         .with_enabled(|| ContextFlag::WarpEssentials.is_enabled()),
-    //     ]);
-    // }
 
     // Simplified: removed workspace:toggle_ai_assistant bindings
 
@@ -1058,15 +1013,6 @@ fn add_open_setting_pages_as_editable_binding(app: &mut AppContext) {
         )
         .with_group(bindings::BindingGroup::Settings.as_str())
         .with_context_predicate(id!("Workspace")),
-        EditableBinding::new(
-            "workspace:show_settings_shared_blocks_page",
-            BindingDescription::new("Open Settings: Shared Blocks")
-                .with_custom_description(bindings::MAC_MENUS_CONTEXT, "View Shared Blocks..."),
-            WorkspaceAction::ShowSettingsPage(SettingsSection::SharedBlocks),
-        )
-        .with_group(bindings::BindingGroup::Settings.as_str())
-        .with_context_predicate(id!("Workspace"))
-        .with_custom_action(CustomAction::ViewSharedBlocks),
         EditableBinding::new(
             "workspace:show_settings_keyboard_shortcuts_page",
             BindingDescription::new("Open Settings: Keyboard Shortcuts").with_custom_description(

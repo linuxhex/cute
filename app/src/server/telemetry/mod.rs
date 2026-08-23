@@ -491,7 +491,3 @@ pub mod context_provider {
         }
     }
 }
-
-pub fn telemetry_context() -> serde_json::Value {
-    serde_json::json!({})
-}

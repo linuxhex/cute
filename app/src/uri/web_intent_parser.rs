@@ -21,7 +21,12 @@ pub enum WebIntent {
 impl WebIntent {
     pub fn try_from_url(url: &Url) -> Result<Self> {
         // Only handle URLs that point at the current channel's web server.
+        // In the local/OSS version, server_root_url() returns empty string,
+        // so web intent parsing is not supported.
         let server_root = ChannelState::server_root_url();
+        if server_root.is_empty() {
+            return Err(anyhow!("Web intent parsing not available in local version"));
+        }
         let server_root_url = Url::parse(&server_root)?;
         if url.scheme() != server_root_url.scheme()
             || url.domain() != server_root_url.domain()

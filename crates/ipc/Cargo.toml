@@ -23,3 +23,6 @@ cuteui.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 interprocess = {version = "1.2.1", features = ["tokio_support"]}
+
+[dev-dependencies]
+parking_lot.workspace = true

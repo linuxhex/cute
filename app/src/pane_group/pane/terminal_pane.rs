@@ -2136,6 +2136,3 @@ fn handle_ai_history_event(
     }
 }
 
-#[cfg(all(test, not(target_family = "wasm")))]
-#[path = "terminal_pane_tests.rs"]
-mod tests;

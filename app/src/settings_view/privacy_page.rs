@@ -87,15 +87,8 @@ const DATA_MANAGEMENT_LINK_TEXT: &str = "Visit the data management page";
 const PRIVACY_POLICY_TITLE: &str = "Privacy policy";
 const PRIVACY_POLICY_LINK_TEXT: &str = "Read Cute's privacy policy";
 
-pub fn data_management_url(custom_token: Option<&str>) -> String {
-    match custom_token {
-        Some(token) => format!(
-            "{}/data_management?customToken={}",
-            ChannelState::server_root_url(),
-            token
-        ),
-        None => format!("{}/data_management", ChannelState::server_root_url(),),
-    }
+pub fn data_management_url(_custom_token: Option<&str>) -> String {
+    String::new()
 }
 
 pub struct PrivacyPageView {

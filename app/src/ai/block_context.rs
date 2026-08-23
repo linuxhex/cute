@@ -1,4 +1,4 @@
-use channel_versions::overrides::TargetOS;
+use cute_util::target_os::TargetOS;
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
 use cute_core::command::ExitCode;

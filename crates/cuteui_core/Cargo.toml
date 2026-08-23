@@ -94,3 +94,7 @@ woothee = "0.13.0"
 
 [build-dependencies]
 cfg_aliases.workspace = true
+
+[dev-dependencies]
+ctor = "0.2"
+simplelog.workspace = true

@@ -35,7 +35,7 @@ use crate::search_bar::SearchBar;
 // DELETED: 云端功能 UpdateManager 相关导入已移除
 // use crate::server::cloud_objects::update_manager::{UpdateManager, UpdateManagerEvent};
 use crate::server::ids::SyncId;
-use crate::server::sync_queue::SyncQueue;
+// use crate::server::sync_queue::SyncQueue; // Removed: dead code stub
 use crate::settings::{AISettings, AISettingsChangedEvent};
 use crate::ui_components::icons::Icon;
 use crate::view_components::action_button::{ActionButton, NakedTheme};
@@ -681,7 +681,7 @@ impl RuleView {
 
         let item = ai_row.fact.to_cute_drive_item(appearance)?;
         let icon = item.sync_status_icon(
-            SyncQueue::as_ref(app).is_dequeueing(),
+            false, // SyncQueue removed: cloud sync disabled
             ai_row.mouse_states.sync_status_icon.clone(),
             appearance,
         )?;

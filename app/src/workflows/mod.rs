@@ -1,4 +1,3 @@
-use std::sync::Arc;
 
 pub use crate::local_storage_types::models::{CloudWorkflow, CloudWorkflowModel, WorkflowId};
 pub use manager::WorkflowOpenSource;
@@ -7,7 +6,6 @@ use cute_core::context_flag::ContextFlag;
 use cuteui::{AppContext, SingletonEntity};
 
 pub mod categories;
-use anyhow::Result;
 use workflow::Workflow;
 
 pub mod aliases;
@@ -26,8 +24,7 @@ pub use categories::{CategoriesView, CategoriesViewEvent, WorkflowsViewAction};
 use crate::appearance::Appearance;
 use crate::local_storage_types::model::view::CloudViewModel;
 use crate::local_storage_types::{
-    CloudModelType, CloudObjectUpsertParams, CreateCloudObjectResult,
-    CreateObjectRequest, GenericServerObject, ObjectType, Revision, UpdateCloudObjectResult,
+    CloudModelType, CloudObjectUpsertParams, ObjectType,
 };
 // use crate::local_storage_types::items::workflow::CuteDriveWorkflow;
 use crate::local_storage_types::CuteDriveItem;
@@ -35,7 +32,7 @@ use crate::local_storage_types::CloudObjectTypeAndId;
 use crate::local_storage_types::{NotebookId, NotebookLocation};
 use crate::persistence::ModelEvent;
 use crate::server::ids::{ServerId, SyncId};
-use crate::server::server_api::object::ObjectClient;
+// use crate::server::server_api::object::ObjectClient; // Removed: dead code stub
 use crate::local_storage_types::CuteDriveWorkflow;
 
 pub fn init(app: &mut AppContext) {
@@ -250,27 +247,8 @@ impl CloudModelType for CloudWorkflowModel {
         true
     }
 
-    async fn send_create_request(
-        object_client: Arc<dyn ObjectClient>,
-        request: CreateObjectRequest,
-    ) -> Result<CreateCloudObjectResult> {
-        object_client.create_workflow(request).await
-    }
-
-    async fn send_update_request(
-        &self,
-        object_client: Arc<dyn ObjectClient>,
-        server_id: ServerId,
-        revision: Option<Revision>,
-    ) -> Result<UpdateCloudObjectResult<GenericServerObject<WorkflowId, Self>>> {
-        object_client
-            .update_workflow(
-                server_id.into(),
-                serde_json::to_string(&self.data)?.into(),
-                revision,
-            )
-            .await
-    }
+    // Removed: send_create_request and send_update_request overrides
+    // (ObjectClient was deleted; trait defaults return "cloud sync has been removed" errors)
 
     fn renders_in_cute_drive(&self) -> bool {
         true

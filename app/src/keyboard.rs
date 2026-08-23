@@ -148,6 +148,9 @@ where
 {
 }
 
+#[cfg(test)]
+pub fn write_custom_keybinding(_: String, _: UserDefinedKeybinding) {}
+
 /// Struct that represents the full custom keybindings file for (de-)serialization
 ///
 /// The file format is a top-level YAML map of (Editable Binding Name) -> Keybinding

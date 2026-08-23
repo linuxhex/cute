@@ -3,14 +3,12 @@
 
 mod ai;
 mod alloc;
-mod antivirus;
 #[cfg(target_os = "macos")]
 mod app_menus;
 mod app_services;
 mod app_state;
 mod auth;
 mod banner;
-mod changelog_model;
 mod chip_configurator;
 mod code;
 mod code_review;
@@ -46,8 +44,6 @@ mod notification;
 mod palette;
 mod persistence;
 mod platform;
-#[cfg(feature = "plugin_host")]
-mod plugin;
 mod prefix;
 #[cfg(target_os = "macos")]
 mod preview_config_migration;
@@ -55,7 +51,6 @@ mod profiling;
 mod projects;
 mod prompt;
 mod quit_warning;
-mod remote_server;
 mod resource_limits;
 mod safe_triangle;
 mod search_bar;
@@ -66,7 +61,6 @@ mod system;
 mod tab;
 mod throttle;
 mod adaptive_throttle;
-mod tips;
 mod tracing;
 mod ui_components;
 mod undo_close;
@@ -75,7 +69,6 @@ mod user_config;
 pub mod util;
 mod view_components;
 mod vim_registers;
-mod voice;
 mod cute_managed_paths_watcher;
 mod window_settings;
 
@@ -94,7 +87,8 @@ pub mod input_suggestions;
 pub mod keyboard;
 pub mod launch_configs;
 pub mod pane_group;
-pub mod resource_center;
+mod welcome_tips;
+mod session_ids;
 pub mod root_view;
 pub mod search;
 pub mod settings;
@@ -127,7 +121,6 @@ use repo_metadata::{
     repositories::DetectedRepositories, watcher::DirectoryWatcher, RepoMetadataModel,
 };
 use server::telemetry::context_provider::AppTelemetryContextProvider;
-use server::voice_transcriber::ServerVoiceTranscriber;
 #[cfg(feature = "local_fs")]
 use settings::import::model::ImportedConfigModel;
 use settings_view::pane_manager::SettingsPaneManager;
@@ -136,7 +129,6 @@ use terminal::keys_settings::KeysSettings;
 #[cfg(all(not(target_family = "wasm"), feature = "local_tty"))]
 use terminal::local_shell::LocalShellState;
 pub use util::bindings::cmd_or_ctrl_shift;
-use voice::transcriber::VoiceTranscriber;
 use cute_cli::agent::AgentCommand;
 use cute_cli::{CliCommand, GlobalOptions};
 #[cfg(feature = "local_fs")]
@@ -148,7 +140,7 @@ use crate::ai::aws_credentials::AwsCredentialRefresher as _;
 use crate::ai::mcp::{FileBasedMCPManager, FileMCPWatcher};
 use crate::uri::web_intent_parser::maybe_rewrite_web_url_to_intent;
 pub mod workflows;
-pub mod workspaces;
+
 pub mod workspace;
 
 use std::borrow::Cow;
@@ -164,8 +156,6 @@ use appearance::{Appearance, AppearanceManager};
 use channel::ChannelState;
 use interval_timer::IntervalTimer;
 use itertools::Itertools;
-#[cfg(feature = "plugin_host")]
-pub use plugin::{run_plugin_host, PLUGIN_HOST_FLAG};
 use server::server_api::ServerApiProvider;
 use settings::{ExtraMetaKeys, PrivacySettings};
 use terminal::input;
@@ -181,7 +171,6 @@ pub use cute_core::{safe_debug, safe_error, safe_info, safe_warn};
 #[cfg(feature = "local_fs")]
 use cute_files::FileModel;
 use cute_logging::LogDestination;
-use cute_managed_secrets::ManagedSecretManager;
 use cuteui::TestDriver;
 use cuteui::platform::app::ApproveTerminateResult;
 use cuteui::platform::TerminationMode;
@@ -194,7 +183,6 @@ use workspace::sync_inputs::SyncedInputState;
 use self::features::FeatureFlag;
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::ambient_agent_types::github_auth_notifier::GitHubAuthNotifier;
-use crate::ai::connected_self_hosted_workers::ConnectedSelfHostedWorkersModel;
 use crate::ai::document::ai_document_model::AIDocumentModel;
 use crate::ai::facts::manager::AIFactManager;
 use crate::ai::harness_availability::HarnessAvailabilityModel;
@@ -204,9 +192,7 @@ use crate::ai::outline::RepoOutlines;
 use crate::ai::restored_conversations::RestoredAgentConversations;
 use crate::ai::skills::SkillManager;
 use crate::ai::AIRequestUsageModel;
-use crate::antivirus::AntivirusInfo;
 use crate::app_state::AppState;
-use crate::changelog_model::ChangelogModel;
 use crate::local_storage_types::model::actions::ObjectActions;
 use crate::local_storage_types::model::persistence::CloudModel;
 use crate::local_storage_types::model::view::CloudViewModel;
@@ -251,9 +237,9 @@ pub use crate::local_storage_types::models::CloudWorkflow;
 pub use crate::local_storage_types::models::CloudNotebook;
 pub use cute_server_client::cloud_object::Owner;
 pub use cute_server_client::cloud_object::CloudObjectSyncStatus;
-pub use crate::server::server_api::object::{ObjectActionType, ObjectActionSubtype, ObjectAction, ObjectActionHistory};
-pub use crate::workspaces::user_workspaces::WorkspacesMetadataResponse;
-pub use crate::local_storage_types::{CloudAgentSettings, UpdateManager};
+pub use crate::local_storage_types::model::actions::{ObjectActionType, ObjectActionSubtype, ObjectAction, ObjectActionHistory};
+
+pub use crate::local_storage_types::UpdateManager;
 pub use crate::local_storage_types::CloudObjectMetadata;
 pub use crate::local_storage_types::CloudObjectStatuses;
 pub use crate::local_storage_types::CloudObjectPermissions;
@@ -270,7 +256,6 @@ use crate::root_view::{
     quake_mode_window_id, quake_mode_window_is_open, OpenFromRestoredArg, OpenPath,
 };
 
-use crate::server::sync_queue::SyncQueue;
 use crate::settings::manager::SettingsManager;
 use crate::settings::{AISettings, AccessibilitySettings, ScrollSettings, SelectionSettings};
 use crate::settings_view::keybindings::KeybindingChangedNotifier;
@@ -514,10 +499,6 @@ pub fn run() -> Result<()> {
                 crate::terminal::local_tty::server::run_terminal_server(args);
                 return Ok(());
             }
-            #[cfg(feature = "plugin_host")]
-            cute_cli::Command::Worker(cute_cli::WorkerCommand::PluginHost { .. }) => {
-                return crate::run_plugin_host();
-            }
             #[cfg(feature = "local_tty")]
             cute_cli::Command::Worker(cute_cli::WorkerCommand::MinidumpServer { socket_name }) => {
                 let _ = socket_name;
@@ -541,11 +522,7 @@ pub fn run() -> Result<()> {
                 .map_err(|err| anyhow!(err.to_string()))?;
                 return Ok(());
             }
-            #[cfg(not(any(
-                feature = "local_tty",
-                feature = "plugin_host",
-                not(target_family = "wasm")
-            )))]
+            #[cfg(not(any(feature = "local_tty", not(target_family = "wasm"))))]
             cute_cli::Command::Worker(worker) => {
                 // Need this case to handle platforms where there are no enum variants in
                 // cute_cli::WorkerCommand, as we still need to check Command::Worker.
@@ -874,10 +851,6 @@ fn run_internal(mut launch_mode: LaunchMode) -> Result<()> {
         #[cfg(enable_crash_recovery)]
         ctx.add_singleton_model(move |_ctx| crash_recovery);
 
-        #[cfg(feature = "plugin_host")]
-        ctx.add_singleton_model(move |ctx| {
-            plugin::PluginHost::new(ctx).expect("Could not instantiate PluginHost")
-        });
         let app_state = initialize_app(
             &launch_mode,
             timer,
@@ -963,9 +936,6 @@ pub(crate) fn initialize_app(
     ctx.add_singleton_model(|_ctx| GPUState::new());
 
     PrivacySettings::register_singleton(ctx);
-
-    // Register the stub RemoteCodebaseIndexModel
-    ctx.add_singleton_model(|_ctx| remote_server::codebase_index_model::RemoteCodebaseIndexModel::default());
 
     // If any part of sqlite initialization fails, we just don't do session restoration (i.e.
     // feature degradation).
@@ -1075,12 +1045,6 @@ pub(crate) fn initialize_app(
         CloudModel::new(model_event_sender, persisted_cloud_objects, None)
     });
 
-    // Register ChangelogModel as singleton
-    ctx.add_singleton_model({
-        let server_api = server_api.clone();
-        |_ctx| ChangelogModel::new(server_api)
-    });
-
     // Register UserWorkspaces stub for local version
     ctx.add_singleton_model(|_ctx| UserWorkspaces::default());
 
@@ -1093,7 +1057,6 @@ pub(crate) fn initialize_app(
         manager
     });
 
-    ctx.add_singleton_model(AntivirusInfo::new);
 
     // Crash reporting has been removed; skip initialization.
     let _is_crash_reporting_enabled = false;
@@ -1109,13 +1072,8 @@ pub(crate) fn initialize_app(
     ctx.add_singleton_model(|_| SettingsPaneManager::new());
     ctx.add_singleton_model(|_| AIFactManager::new());
     ctx.add_singleton_model(|_| ExecutionProfileEditorManager::default());
-    ctx.add_singleton_model(|ctx| {
-        // Not using the *Provider types isn't ideal, but it's worth it for the ability to move managed secrets to a separate crate.
-        ManagedSecretManager::new(
-            server_api_provider.as_ref(ctx).get_managed_secrets_client(),
-            auth_state.clone(),
-        )
-    });
+    // ManagedSecretManager singleton removed: get_managed_secrets_client() was deleted
+    // (ManagedSecretsClient impl was dead code — returned "not supported in local version")
 
     #[cfg(target_os = "macos")]
     if !launch_mode.is_headless() {
@@ -1284,9 +1242,7 @@ pub(crate) fn initialize_app(
     terminal::init(ctx);
     input::init(ctx);
     editor::init(ctx);
-    onboarding::init(ctx);
     menu::init(ctx);
-    tips::tip_view::init(ctx);
     launch_configs::init(ctx);
     workflows::init(ctx);
     themes::theme_chooser::init(ctx);
@@ -1344,22 +1300,10 @@ pub(crate) fn initialize_app(
     #[cfg(feature = "local_fs")]
     ctx.add_singleton_model(|_| LanguageServerShutdownManager::new());
 
-    #[cfg(feature = "voice_input")]
-    ctx.add_singleton_model(voice_input::VoiceInput::new);
-    ctx.add_singleton_model(|_| {
-        VoiceTranscriber::new(Arc::new(ServerVoiceTranscriber::new(server_api.clone())))
-    });
-
     // 删除：云端功能已禁用 - notebooks extraction
     // 删除：云端功能已禁用 - CloudModel creation
     // 删除：云端功能已禁用 - unsynced_actions
-
-    ctx.add_singleton_model(|ctx| {
-        SyncQueue::new(
-            server_api_provider.as_ref(ctx).get_cloud_objects_client(),
-            ctx,
-        )
-    });
+    // 删除：云端功能已禁用 - SyncQueue singleton
 
     // Seed the orchestration pin set from persisted conversation data
     // before the conversations vec is consumed by the singletons below.
@@ -1494,7 +1438,6 @@ pub(crate) fn initialize_app(
 
     ctx.add_singleton_model(LLMPreferences::new);
     ctx.add_singleton_model(HarnessAvailabilityModel::new);
-    ctx.add_singleton_model(ConnectedSelfHostedWorkersModel::new);
 
     let tip_model_handle = ctx.add_singleton_model(|ctx| {
         ai::agent_tips::AITipModel::<ai::AgentTip>::new_for_agent_tips(ctx)
@@ -1638,21 +1581,6 @@ pub(crate) fn app_callbacks(is_integration_test: bool) -> cuteui::platform::AppC
             let active_window_id = ctx.windows().active_window();
             let update_quake_mode_arg = UpdateQuakeModeEventArg { active_window_id };
 
-            #[cfg(feature = "voice_input")]
-            {
-                if let voice_input::VoiceInputState::Listening { enabled_from, .. } =
-                    voice_input::VoiceInput::as_ref(ctx).state()
-                {
-                    // Abort the voice input if it's toggled from a key press, as we cannot listen to key events
-                    // if the user is focused on a different app - we could miss the release of the key.
-                    if matches!(
-                        *enabled_from,
-                        voice_input::VoiceInputToggledFrom::Key { .. }
-                    ) {
-                        ctx.dispatch_global_action("root_view:abort_voice_input", &());
-                    }
-                }
-            }
             ctx.dispatch_global_action("root_view:update_quake_mode_state", &update_quake_mode_arg);
 
             let auth_state = AuthStateProvider::as_ref(ctx).get();

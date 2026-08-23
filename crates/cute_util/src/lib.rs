@@ -15,6 +15,7 @@ pub mod path;
 pub mod remote_path;
 pub mod standardized_path;
 pub mod sync;
+pub mod target_os;
 pub mod user_input;
 pub mod worktree_names;
 

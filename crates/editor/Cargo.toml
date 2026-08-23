@@ -52,3 +52,7 @@ rayon.workspace = true
 line-ending.workspace = true
 vim.workspace = true
 imara-diff = "0.2"
+
+[dev-dependencies]
+cuteui = { workspace = true, features = ["test-util"] }
+env_logger = "0.11"

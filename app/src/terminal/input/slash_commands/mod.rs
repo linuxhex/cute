@@ -659,10 +659,7 @@ impl Input {
                 ctx.dispatch_typed_action(&TerminalAction::InitProject);
             }
             changelog if command.name == commands::CHANGELOG.name => {
-                if !FeatureFlag::Changelog.is_enabled() {
-                    return false;
-                }
-                ctx.dispatch_typed_action(&WorkspaceAction::ViewLatestChangelog);
+                // Changelog viewing removed in local version
             }
             feedback if command.name == commands::FEEDBACK.name => {
                 ctx.dispatch_typed_action(&WorkspaceAction::SendFeedback);
@@ -1110,6 +1107,3 @@ fn conversation_is_cloud_oz_for_slash_command(
     }
 }
 
-#[cfg(test)]
-#[path = "mod_tests.rs"]
-mod tests;

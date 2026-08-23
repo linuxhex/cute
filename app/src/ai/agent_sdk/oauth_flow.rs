@@ -1,9 +1,7 @@
-use std::sync::Arc;
 
-use anyhow::{anyhow, Result};
-use cute_graphql::queries::get_oauth_connect_tx_status::OauthConnectTxStatus;
+// Removed unused imports: anyhow::{anyhow, Result}, OauthConnectTxStatus
 
-use crate::server::server_api::integrations::IntegrationsClient;
+// use crate::server::server_api::integrations::IntegrationsClient; // Removed: dead code stub
 
 // 注释掉 OAuth 轮询逻辑 - 本地版本不需要 OAuth 认证
 // /// Shared helpers for OAuth-based connect flows (txId + polling).
@@ -46,9 +44,8 @@ use crate::server::server_api::integrations::IntegrationsClient;
 // }
 
 // 保留函数签名但返回错误
-pub async fn poll_oauth_until_terminal(
-    _integrations_client: Arc<dyn IntegrationsClient>,
-    _tx_id: String,
-) -> Result<OauthConnectTxStatus> {
-    Err(anyhow!("OAuth authentication not supported in local version"))
-}
+// pub async fn poll_oauth_until_terminal(
+//     _tx_id: String,
+// ) -> Result<OauthConnectTxStatus> {
+//     Err(anyhow!("OAuth authentication not supported in local version"))
+// }

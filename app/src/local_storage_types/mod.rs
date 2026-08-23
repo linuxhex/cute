@@ -90,7 +90,7 @@ pub mod export {
 pub mod folders {
     pub use crate::local_storage_types::models::CloudFolder;
     
-    pub use crate::local_storage_types::FolderId;
+    
 }
 
 /// Re-export settings module (was crate::drive::settings)
@@ -189,9 +189,7 @@ pub use cute_server_client::cloud_object::*;
 // Override the stub CloudObjectTypeAndId (empty struct) from cloud_object::models
 // with the real enum from cute_server_client::drive
 pub use cute_server_client::drive::CloudObjectTypeAndId;
-pub use models::{
-    ServerFolder, ServerNotebook, ServerWorkflow, NotebookId,
-};
+pub use models::NotebookId;
 
 // ===== Minimal Stub Types for Cloud Object Operations =====
 // These types provide minimal definitions for cloud operations that have been removed
@@ -2988,17 +2986,22 @@ pub trait CloudObject: Debug {
 
     fn clone_box(&self) -> Box<dyn CloudObject>;
 
-    fn create_object_queue_item(
-        &self,
-        _entrypoint: CloudObjectEventEntrypoint,
-        _initiated_by: crate::server::sync_queue::InitiatedBy,
-    ) -> Option<crate::server::sync_queue::QueueItem> {
-        None
-    }
+    // Removed: create_object_queue_item and update_object_queue_item
+    // (sync_queue module was deleted; cloud sync is disabled)
+}
 
-    fn update_object_queue_item(&self, _revision: Option<Revision>) -> Option<crate::server::sync_queue::QueueItem> {
-        None
-    }
+/// Stub for InitiatedBy - previously in deleted server::sync_queue module.
+/// Indicates whether an action was initiated by the user or the system.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InitiatedBy {
+    User,
+    System,
+}
+
+/// Stub for QueueItem - previously in deleted server::sync_queue module.
+#[derive(Clone, Debug)]
+pub struct QueueItem {
+    pub _placeholder: (),
 }
 
 #[cfg_attr(not(target_family = "wasm"), async_trait::async_trait)]
@@ -3042,21 +3045,8 @@ pub trait CloudModelType: Debug + Clone + Send + Sync {
     where
         Self: Sized;
 
-    async fn send_create_request(
-        _object_client: Arc<dyn crate::server::server_api::object::ObjectClient>,
-        _request: CreateObjectRequest,
-    ) -> anyhow::Result<CreateCloudObjectResult> {
-        Err(anyhow::anyhow!("cloud sync has been removed"))
-    }
-
-    async fn send_update_request(
-        &self,
-        _object_client: Arc<dyn crate::server::server_api::object::ObjectClient>,
-        _server_id: ServerId,
-        _revision: Option<Revision>,
-    ) -> anyhow::Result<UpdateCloudObjectResult<GenericServerObject<Self::IdType, Self>>> {
-        Err(anyhow::anyhow!("cloud sync has been removed"))
-    }
+    // Removed: send_create_request and send_update_request
+    // (referenced deleted ObjectClient type; cloud sync is disabled)
 
     fn can_move_to_space(&self, _current_space: Space, _new_space: Space) -> bool {
         true
@@ -3832,7 +3822,6 @@ impl cuteui::SingletonEntity for UserWorkspaces {}
 impl UserWorkspaces {
     pub fn new(
         _team_client: std::sync::Arc<dyn std::any::Any>,
-        _workspace_client: std::sync::Arc<dyn crate::server::server_api::workspace::WorkspaceClient>,
         _cached_workspaces: Vec<WorkspaceMetadata>,
         _ctx: &mut cuteui::ModelContext<Self>,
     ) -> Self {

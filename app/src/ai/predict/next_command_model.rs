@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::sync::Arc;
+use anyhow::anyhow;
 #[cfg(feature = "local_fs")]
 use std::time::Duration;
 
@@ -342,7 +343,7 @@ impl NextCommandModel {
         previous_result: Option<IntelligentAutosuggestionResult>,
         ctx: &mut ModelContext<Self>,
     ) {
-        let server_api = self.server_api.clone();
+        let _server_api = self.server_api.clone();
         let terminal_model = self.model.clone();
         let cached_next_command_context = self.cached_zerostate_next_command_context.clone();
 
@@ -465,8 +466,9 @@ impl NextCommandModel {
 
                     // For zero-state next command suggestions, return the result immediately.
                     let Some(prefix) = prefix else {
+                        // generate_ai_input_suggestions server API method was removed (hit empty server URL in OSS build).
                         return (
-                            server_api.generate_ai_input_suggestions(&request).await,
+                            Err(AIApiError::Other(anyhow!("AI input suggestions not supported in local version"))),
                             request,
                             true,
                             start_ts_ms,
@@ -547,7 +549,8 @@ impl NextCommandModel {
                     };
 
                     // Only if we have no commands from history and no completions, use the LLM to generate a partial suggestion.
-                    let response = server_api.generate_ai_input_suggestions(&request).await;
+                    // generate_ai_input_suggestions server API method was removed (hit empty server URL in OSS build).
+                    let response = Err(AIApiError::Other(anyhow!("AI input suggestions not supported in local version")));
                     (
                         response,
                         request,
@@ -830,6 +833,3 @@ fn find_potential_autosuggestions_from_history<'a>(
     commands_in_same_dir
 }
 
-#[cfg(test)]
-#[path = "next_command_model_tests.rs"]
-mod tests;

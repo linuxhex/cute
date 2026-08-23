@@ -9,6 +9,9 @@ use cute_util::remote_path::{RemoteNavigationResult, RemotePath};
 use cute_util::standardized_path::StandardizedPath;
 use cuteui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity};
 
+#[cfg(test)]
+use cuteui::r#async::FutureId;
+
 use crate::{DirectoryWatcher, Repository};
 
 /// Indicates why a repository detection event was emitted.
@@ -375,17 +378,4 @@ async fn is_valid_git_dir(dir: &Path) -> bool {
         .unwrap_or(false)
 }
 
-/// Helper function to stub a git repository in a VirtualFS with the given repository directory name.
-#[cfg(test)]
-pub(crate) fn stub_git_repository(vfs: &mut VirtualFS, repo_name: &str) {
-    let objects_dir = format!("{repo_name}/.git/objects");
-    vfs.mkdir(&objects_dir);
-
-    let head_path = format!("{repo_name}/.git/HEAD");
-    let config_path = format!("{repo_name}/.git/config");
-    vfs.with_files(vec![
-        Stub::FileWithContent(&head_path, "ref: refs/heads/main"),
-        Stub::FileWithContent(&config_path, "[core]\n\trepositoryformatversion = 0"),
-    ]);
-}
 

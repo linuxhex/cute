@@ -16,7 +16,6 @@ pub use convert_from::{
 use futures_lite::Stream;
 pub use r#impl::generate_multi_agent_output;
 use serde::Serialize;
-use cute_core::channel::ChannelState;
 use cute_core::execution_mode::AppExecutionMode;
 use cute_core::features::FeatureFlag;
 use cute_core::user_preferences::GetUserPreferences;
@@ -50,19 +49,11 @@ impl ServerConversationToken {
     }
 
     pub fn debug_link(&self) -> String {
-        format!(
-            "{}/debug/maa/{}",
-            ChannelState::server_root_url(),
-            self.as_str()
-        )
+        String::new()
     }
 
     pub fn conversation_link(&self) -> String {
-        format!(
-            "{}/conversation/{}",
-            ChannelState::server_root_url(),
-            self.as_str()
-        )
+        String::new()
     }
 }
 
@@ -73,14 +64,14 @@ impl From<ServerConversationToken> for String {
 }
 
 // Conversions between AI ServerConversationToken and protocol ServerConversationToken
-impl From<session_sharing_protocol::common::ServerConversationToken> for ServerConversationToken {
-    fn from(token: session_sharing_protocol::common::ServerConversationToken) -> Self {
+impl From<crate::session_ids::ServerConversationToken> for ServerConversationToken {
+    fn from(token: crate::session_ids::ServerConversationToken) -> Self {
         Self(token.to_string())
     }
 }
 
 impl TryFrom<ServerConversationToken>
-    for session_sharing_protocol::common::ServerConversationToken
+    for crate::session_ids::ServerConversationToken
 {
     type Error = std::convert::Infallible;
 

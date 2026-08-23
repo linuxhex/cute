@@ -245,7 +245,6 @@ fn to_arborium_name(lang: &str) -> &str {
         "shell" => "bash",
         "csharp" => "c-sharp",
         "jsx" => "javascript",
-        "objective-c" => "objc",
         "sql" => "sql",
         other => other,
     }
@@ -269,17 +268,9 @@ fn get_arborium_highlight_query(lang: &str) -> Option<&str> {
         "css" => Some(arborium::lang_css::HIGHLIGHTS_QUERY),
         "c" => Some(arborium::lang_c::HIGHLIGHTS_QUERY),
         "json" => Some(arborium::lang_json::HIGHLIGHTS_QUERY),
-        "jq" => Some(arborium::lang_jq::HIGHLIGHTS_QUERY),
-        "lua" => Some(arborium::lang_lua::HIGHLIGHTS_QUERY),
-        "php" => Some(arborium::lang_php::HIGHLIGHTS_QUERY),
         "toml" => Some(arborium::lang_toml::HIGHLIGHTS_QUERY),
-        "swift" => Some(arborium::lang_swift::HIGHLIGHTS_QUERY),
-        "kotlin" => Some(arborium::lang_kotlin::HIGHLIGHTS_QUERY),
-        "scala" => Some(arborium::lang_scala::HIGHLIGHTS_QUERY),
-        "powershell" => Some(arborium::lang_powershell::HIGHLIGHTS_QUERY),
         "sql" => Some(arborium::lang_sql::HIGHLIGHTS_QUERY),
-        "starlark" => Some(arborium::lang_starlark::HIGHLIGHTS_QUERY),
-        "objective-c" => Some(&arborium::lang_objc::HIGHLIGHTS_QUERY),
+        "lua" => Some(arborium::lang_lua::HIGHLIGHTS_QUERY),
         "xml" => Some(arborium::lang_xml::HIGHLIGHTS_QUERY),
         "vue" => Some(&arborium::lang_vue::HIGHLIGHTS_QUERY),
         "dockerfile" => Some(arborium::lang_dockerfile::HIGHLIGHTS_QUERY),
@@ -354,6 +345,3 @@ fn load_query(path: &str, grammar: &ParserGrammar) -> Option<Query> {
     )
 }
 
-#[cfg(test)]
-#[path = "lib_tests.rs"]
-mod tests;

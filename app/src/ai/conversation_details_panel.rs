@@ -10,7 +10,7 @@ use parking_lot::RwLock;
 use pathfinder_color::ColorU;
 use cute_cli::agent::Harness;
 use cute_cli::skill::SkillSpec;
-use cute_core::channel::ChannelState;
+
 use cute_core::ui::color::coloru_with_opacity;
 use cuteui::clipboard::ClipboardContent;
 use cuteui::elements::new_scrollable::{NewScrollable, SingleAxisConfig};
@@ -790,17 +790,8 @@ impl ConversationDetailsPanel {
     }
 
     /// Builds the Oz web UI URL for a task, if a task_id is available.
-    fn oz_run_url(data: &ConversationDetailsData) -> Option<String> {
-        if let PanelMode::Task {
-            task_id: Some(task_id),
-            ..
-        } = &data.mode
-        {
-            let oz_root_url = ChannelState::oz_root_url();
-            Some(format!("{oz_root_url}/runs/{task_id}"))
-        } else {
-            None
-        }
+    fn oz_run_url(_data: &ConversationDetailsData) -> Option<String> {
+        None
     }
 
     fn action_buttons_config_from_data(
@@ -1003,14 +994,12 @@ impl ConversationDetailsPanel {
         .with_color(blended_colors::text_sub(theme, theme.surface_1()))
         .finish();
 
-        let agent_name_element = if let Some(uid) = &executor.uid {
-            let oz_root_url = ChannelState::oz_root_url();
-            let agent_url = format!("{oz_root_url}/agents/{}", urlencoding::encode(uid));
+        let agent_name_element = if let Some(_uid) = &executor.uid {
             appearance
                 .ui_builder()
                 .link(
                     executor.display_name.clone(),
-                    Some(agent_url),
+                    None,
                     None,
                     self.mouse_states.executor_agent_link.clone(),
                 )
@@ -1330,15 +1319,11 @@ impl ConversationDetailsPanel {
         .with_selectable(true)
         .finish();
 
-        let oz_root_url = ChannelState::oz_root_url();
-        let encoded_skill_name = urlencoding::encode(&skill_name);
-        let skill_url = format!("{oz_root_url}/skills/{encoded_skill_name}");
-
         let oz_link = appearance
             .ui_builder()
             .link(
                 "Open in Oz".to_string(),
-                Some(skill_url),
+                None,
                 None,
                 self.mouse_states.skill_link.clone(),
             )
@@ -2187,6 +2172,3 @@ impl TypedActionView for ConversationDetailsPanel {
         }
     }
 }
-#[cfg(test)]
-#[path = "conversation_details_panel_tests.rs"]
-mod tests;

@@ -1,9 +1,72 @@
 use std::collections::HashMap;
 
 use chrono::{DateTime, Duration, Utc};
-pub use crate::server::server_api::object::{
-    ObjectAction, ObjectActionHistory, ObjectActionSubtype, ObjectActionType,
-};
+// ObjectAction types were previously imported from the deleted server_api::object module.
+// Defining minimal local stubs since cloud object actions are not supported in local version.
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ObjectActionType {
+    Execute,
+}
+
+impl ObjectActionType {
+    pub fn singular(&self) -> &'static str {
+        match self {
+            ObjectActionType::Execute => "execution",
+        }
+    }
+
+    pub fn plural(&self) -> &'static str {
+        match self {
+            ObjectActionType::Execute => "executions",
+        }
+    }
+}
+
+impl std::fmt::Display for ObjectActionType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ObjectActionType::Execute => write!(f, "EXECUTED"),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub enum ObjectActionSubtype {
+    SingleAction {
+        pending: bool,
+        timestamp: DateTime<Utc>,
+        data: Option<String>,
+        processed_at_timestamp: Option<DateTime<Utc>>,
+    },
+    BundledActions {
+        pending: bool,
+        timestamp: DateTime<Utc>,
+        count: i32,
+        oldest_timestamp: DateTime<Utc>,
+        latest_timestamp: DateTime<Utc>,
+        latest_processed_at_timestamp: DateTime<Utc>,
+    },
+}
+
+#[derive(Clone, Debug)]
+pub struct ObjectAction {
+    pub id: String,
+    pub uid: String,
+    pub hashed_sqlite_id: HashedSqliteId,
+    pub action_type: ObjectActionType,
+    pub action_subtype: ObjectActionSubtype,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ObjectActionHistory {
+    pub uid: String,
+    pub hashed_sqlite_id: HashedSqliteId,
+    pub latest_processed_at_timestamp: Option<DateTime<Utc>>,
+    pub actions: Vec<ObjectAction>,
+}
+
+// REMOVED: pub use crate::server::server_api::object::{
 use cuteui::{Entity, ModelContext, SingletonEntity};
 
 use crate::server::ids::{HashedSqliteId, ObjectUid};
@@ -41,6 +104,8 @@ pub fn object_action_from_persisted(
             oldest_timestamp,
             latest_timestamp,
             latest_processed_at_timestamp,
+            pending: false,
+            timestamp: latest_timestamp,
         }
     } else {
         let timestamp = other
@@ -76,6 +141,7 @@ pub fn object_action_from_persisted(
     let uid = crate::server::ids::parse_sqlite_id_to_uid(hashed_object_id.clone())?;
 
     Ok(ObjectAction {
+        id: String::new(),
         uid: uid.to_string(),
         hashed_sqlite_id: hashed_object_id,
         action_type,
@@ -123,6 +189,7 @@ impl ObjectActions {
     ) -> ObjectAction {
         // Create an action with pending=true.
         let action = ObjectAction {
+            id: String::new(),
             action_type,
             uid: uid.clone(),
             hashed_sqlite_id,

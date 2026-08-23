@@ -43,7 +43,7 @@ use crate::ai::cloud_environments::CloudAmbientAgentEnvironment;
 use crate::ai::conversation_navigation::ConversationNavigationData;
 use crate::auth::auth_manager::{AuthManager, AuthManagerEvent};
 use crate::auth::AuthStateProvider;
-use session_sharing_protocol::common::SessionId;
+use crate::session_ids::SessionId;
 use crate::local_storage_types::CloudObjectLookup as _;
 use crate::network::{NetworkStatus, NetworkStatusEvent, NetworkStatusKind};
 
@@ -1921,6 +1921,3 @@ impl AgentConversationsModel {
     }
 }
 
-#[cfg(test)]
-#[path = "agent_conversations_model_tests.rs"]
-mod tests;

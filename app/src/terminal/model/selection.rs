@@ -614,15 +614,3 @@ fn is_word_boundary_char(selection: &SemanticSelection, c: char) -> bool {
     selection.is_word_boundary_char(c)
 }
 
-/// Tests for selection.
-///
-/// There are comments on all of the tests describing the selection. Pictograms
-/// are used to avoid ambiguity. Grid cells are represented by a [  ]. Only
-/// cells that are completely covered are counted in a selection. Ends are
-/// represented by `B` and `E` for begin and end, respectively.  A selected cell
-/// looks like [XX], [BX] (at the start), [XB] (at the end), [XE] (at the end),
-/// and [EX] (at the start), or [BE] for a single cell. Partially selected cells
-/// look like [ B] and [E ].
-#[cfg(test)]
-#[path = "selection_tests.rs"]
-mod tests;

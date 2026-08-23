@@ -8,7 +8,7 @@ use std::task::{Context, Poll};
 use std::time::Duration;
 
 use futures::channel::oneshot;
-use session_sharing_protocol::common::{Role, SessionId};
+use crate::session_ids::{Role, SessionId};
 use cute_cli::share::{ShareAccessLevel, ShareRequest};
 use cute_completer::completer::CommandOutput;
 use cute_core::command::ExitCode;
@@ -79,7 +79,7 @@ pub(crate) enum TerminalDriverEvent {
     /// The terminal session has established a shared session.
     #[allow(dead_code)]
     EstablishedSharedSession {
-        session_id: session_sharing_protocol::common::SessionId,
+        session_id: crate::session_ids::SessionId,
         join_url: String,
     },
 }
@@ -181,7 +181,7 @@ impl TerminalDriver {
     /// already-created terminal view.
     fn new(
         terminal_view: ViewHandle<TerminalView>,
-        should_share: bool,
+        _should_share: bool,
         task_id: Option<AmbientAgentTaskId>,
         working_dir: PathBuf,
         ctx: &mut ModelContext<Self>,
@@ -191,8 +191,7 @@ impl TerminalDriver {
         // Create a oneshot channel for session sharing when sharing is expected.
         // When sharing is disabled (or running against ngrok), leave both halves
         // as None so that `wait_for_session_shared` returns immediately.
-        let sharing_expected =
-            should_share && !cute_core::channel::ChannelState::server_root_url().contains("ngrok");
+        let sharing_expected = false;
         let (mut session_share_tx, session_share_rx) = if sharing_expected {
             // Session sharing feature has been removed. Fail immediately.
             log::warn!(

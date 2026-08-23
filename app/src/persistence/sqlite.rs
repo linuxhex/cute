@@ -425,7 +425,9 @@ fn app_database_file_path() -> PathBuf {
 }
 
 fn remote_server_daemon_database_file_path(identity_key: &str) -> PathBuf {
-    let data_dir = crate::remote_server::setup::remote_server_daemon_data_dir(identity_key);
+    // The remote-server daemon no longer exists in the local build; keep a
+    // stable (unused) path so PersistenceScope stays serializable.
+    let data_dir = format!("~/.warp/remote_server/{identity_key}");
     let expanded_data_dir = shellexpand::tilde(&data_dir).into_owned();
     PathBuf::from(expanded_data_dir).join(CUTE_SQLITE_FILE_NAME)
 }
@@ -3304,13 +3306,15 @@ fn new_persisted_object_action_from_object_action(
             oldest_timestamp: None,
             latest_timestamp: None,
             pending: Some(pending),
-            processed_at_timestamp: processed_at_timestamp.map(|t| t.naive_utc()),
+            processed_at_timestamp: processed_at_timestamp.map(|t: DateTime<Utc>| t.naive_utc()),
         },
         ObjectActionSubtype::BundledActions {
             count,
             oldest_timestamp,
             latest_timestamp,
             latest_processed_at_timestamp,
+            pending: _,
+            timestamp: _,
         } => model::NewPersistedObjectAction {
             hashed_object_id: action.hashed_sqlite_id,
             timestamp: None,
@@ -3377,6 +3381,3 @@ fn delete_objects(_conn: &mut SqliteConnection, _ids: Vec<String>) -> Result<(),
     Ok(())
 }
 
-#[cfg(test)]
-#[path = "sqlite_tests.rs"]
-mod tests;

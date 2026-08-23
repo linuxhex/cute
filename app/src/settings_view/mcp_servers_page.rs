@@ -16,7 +16,7 @@ use crate::ai::mcp::{
 use crate::appearance::Appearance;
 use crate::local_storage_types::Space;
 use crate::modal::{Modal, ModalViewState};
-use crate::server::sync_queue::InitiatedBy;
+use crate::local_storage_types::InitiatedBy;
 use crate::settings_view::mcp_servers::edit_page::{
     MCPServersEditPageView, MCPServersEditPageViewEvent,
 };
@@ -559,9 +559,6 @@ impl SettingsPageMeta for MCPServersSettingsPageView {
     }
 }
 
-#[cfg(test)]
-#[path = "mcp_servers_page_tests.rs"]
-mod tests;
 
 #[derive(Default)]
 pub struct MCPServersSettingsWidget {

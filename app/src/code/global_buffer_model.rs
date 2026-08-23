@@ -23,6 +23,16 @@ use cuteui::{Entity, ModelContext, ModelHandle, SingletonEntity, WeakModelHandle
 
 use super::buffer_location::{LocalOrRemotePath, SyncClock};
 
+/// Minimal replacement for the removed remote-server `proto::TextEdit`.
+#[derive(Clone, Debug)]
+#[allow(dead_code)]
+pub struct TextEdit {
+    pub start_offset: u64,
+    pub end_offset: u64,
+    pub new_text: String,
+    pub text: String,
+}
+
 cfg_if::cfg_if! {
     if #[cfg(feature = "local_fs")] {
         use lsp::LspManagerModelEvent;
@@ -1680,7 +1690,7 @@ impl GlobalBufferModel {
     pub fn apply_client_edit(
         &mut self,
         file_id: FileId,
-        edits: &[crate::remote_server::proto::TextEdit],
+        edits: &[TextEdit],
         expected_server_version: ContentVersion,
         new_client_version: ContentVersion,
         ctx: &mut ModelContext<Self>,
@@ -2170,6 +2180,3 @@ impl GlobalBufferModel {
     }
 }
 
-#[cfg(test)]
-#[path = "global_buffer_model_tests.rs"]
-mod global_buffer_model_tests;

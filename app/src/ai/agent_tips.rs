@@ -11,7 +11,6 @@ use cuteui::{AppContext, Entity, ModelContext, SingletonEntity};
 use crate::ai::persisted_workspace::PersistedWorkspace;
 use crate::palette::PaletteMode;
 use crate::server::telemetry::PaletteSource;
-use crate::settings::AISettings;
 use crate::terminal::input::SET_INPUT_MODE_AGENT_ACTION_NAME;
 use crate::terminal::view::init::{
     CANCEL_COMMAND_KEYBINDING, SELECT_PREVIOUS_BLOCK_ACTION_NAME,
@@ -22,7 +21,6 @@ use crate::workspace::view::{
     TOGGLE_COMMAND_PALETTE_KEYBINDING_NAME, TOGGLE_RIGHT_PANEL_BINDING_NAME,
 };
 use crate::workspace::WorkspaceAction;
-use crate::UserWorkspaces;
 
 /// Trait for tip implementations that can be displayed to users.
 /// Tips provide helpful information with optional links and keybindings.
@@ -357,11 +355,6 @@ impl AITip for AgentTip {
     fn keystroke(&self, app: &AppContext) -> Option<Keystroke> {
         let binding_name = self.binding_name?;
 
-        // Special case: voice input uses settings, not editable bindings
-        if binding_name == "FN" {
-            return AISettings::as_ref(app).voice_input_toggle_key.keystroke();
-        }
-
         if let Some(binding) = app.editable_bindings().find(|b| b.name == binding_name) {
             return trigger_to_keystroke(binding.trigger);
         }
@@ -438,28 +431,9 @@ impl WorkspaceAction {
     }
 }
 
-/// Helper function to build the list of agent tips, including the voice tip if enabled.
-pub fn get_agent_tips(ctx: &AppContext) -> Vec<AgentTip> {
-    let mut tips = DEFAULT_TIPS.clone();
-
-    if cfg!(feature = "voice_input")
-        && UserWorkspaces::as_ref(ctx).is_voice_enabled()
-        && AISettings::as_ref(ctx).is_voice_input_enabled(ctx)
-    {
-        tips.push(AgentTip {
-            description: "Hold <keybinding> to speak your prompt directly to the agent."
-                .to_string(),
-            link: Some(
-                "https://docs.cute.dev/agent-platform/local-agents/interacting-with-agents/voice"
-                    .to_string(),
-            ),
-            binding_name: Some("FN"),
-            action: None,
-            kind: AgentTipKind::General,
-        });
-    }
-
-    tips
+/// Helper function to build the list of agent tips.
+pub fn get_agent_tips(_ctx: &AppContext) -> Vec<AgentTip> {
+    DEFAULT_TIPS.clone()
 }
 
 /// A model for managing tips with cooldown logic.

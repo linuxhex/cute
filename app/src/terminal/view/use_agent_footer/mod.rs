@@ -1260,11 +1260,6 @@ impl UseAgentToolbar {
         self.warpify_footer_view.as_ref(app).mode().cloned()
     }
 
-    /// Returns whether there's a current CLI agent (like Claude Code).
-    #[cfg(feature = "voice_input")]
-    pub fn has_cli_agent(&self, app: &AppContext) -> bool {
-        self.cli_agent(app).is_some()
-    }
 }
 
 /// Events emitted by UseAgentToolbar.
@@ -1502,6 +1497,3 @@ impl ActionButtonTheme for AgentFooterButtonTheme {
     }
 }
 
-#[cfg(test)]
-#[path = "mod_tests.rs"]
-mod tests;

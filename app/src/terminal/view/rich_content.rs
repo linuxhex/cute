@@ -268,12 +268,6 @@ pub enum RichContentMetadata {
         pending_user_query_block_handle: ViewHandle<PendingUserQueryBlock>,
     },
     HarnessSessionHeader,
-    SshRemoteServerFailedBanner {
-        handle: ViewHandle<super::ssh_remote_server_failed_banner::SshRemoteServerFailedBanner>,
-    },
-    SshRemoteServerChoiceBlock {
-        handle: ViewHandle<super::ssh_remote_server_choice_view::SshRemoteServerChoiceView>,
-    },
 }
 
 impl TerminalView {

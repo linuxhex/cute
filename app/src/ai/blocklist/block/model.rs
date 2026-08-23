@@ -4,7 +4,7 @@ mod model_impl;
 use chrono::TimeDelta;
 pub use helper::AIBlockModelHelper;
 pub use model_impl::*;
-use session_sharing_protocol::common::ParticipantId;
+use crate::session_ids::ParticipantId;
 use cute_core::features::FeatureFlag;
 use cuteui::{AppContext, ViewContext};
 

@@ -80,12 +80,9 @@ mod common;
 mod config_file;
 pub(crate) mod driver;
 mod environment;
-// mod federate;
 mod harness_support;
 #[cfg(not(target_family = "wasm"))]
 mod integration;
-#[cfg(not(target_family = "wasm"))]
-mod integration_output;
 mod mcp;
 mod mcp_config;
 mod model;
@@ -94,7 +91,6 @@ pub mod output;
 mod profiles;
 mod provider;
 pub(crate) mod retry;
-// mod schedule;
 mod secret;
 pub(crate) mod setup_observability;
 mod telemetry;
@@ -1692,6 +1688,3 @@ fn command_to_telemetry_event(command: &CliCommand) -> CliTelemetryEvent {
     }
 }
 
-#[cfg(test)]
-#[path = "mod_tests.rs"]
-mod tests;

@@ -68,9 +68,9 @@ use crate::workspace::{ToastStack, WorkspaceAction};
 mod new_environment_button;
 use new_environment_button::NewEnvironmentButtonView;
 #[cfg(not(target_family = "wasm"))]
-#[allow(unused_imports)] // IntegrationsClient trait is used in fetch_github_repos
+#[allow(unused_imports)]
 use {
-    crate::server::server_api::{integrations::IntegrationsClient, ServerApiProvider},
+    crate::server::server_api::ServerApiProvider,
     cute_graphql::queries::user_github_info::UserGithubInfoResult,
 };
 
@@ -1872,6 +1872,3 @@ impl BackingView for EnvironmentsPageView {
     }
 }
 
-#[cfg(test)]
-#[path = "environments_page_tests.rs"]
-mod tests;

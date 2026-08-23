@@ -1,5 +1,5 @@
 use chrono::{DateTime, Utc};
-use session_sharing_protocol::common::SessionId;
+use crate::session_ids::SessionId;
 use cute_cli::agent::Harness;
 use cuteui::{AppContext, SingletonEntity};
 

@@ -9,7 +9,6 @@ resolver = "2"
 # wasm binaries and not something we want to regularly compile or run).
 default-members = [
   "app",
-  "crates/channel_versions",
   "crates/command",
   "crates/editor",
   "crates/graphql",
@@ -33,9 +32,7 @@ ai = { path = "crates/ai" }
 app-installation-detection = { path = "crates/app-installation-detection" }
 asset_cache = { path = "crates/asset_cache" }
 asset_macro = { path = "crates/asset_macro" }
-channel_versions = { path = "crates/channel_versions", default-features = false }
 command = { path = "crates/command" }
-command-signatures-v2 = { path = "crates/command-signatures-v2" }
 computer_use = { path = "crates/computer_use" }
 field_mask = { path = "crates/field_mask" }
 fuzzy_match = { path = "crates/fuzzy_match" }
@@ -51,7 +48,6 @@ markdown_parser = { path = "crates/markdown_parser" }
 mcp = { path = "crates/mcp" }
 natural_language_detection = { path = "crates/natural_language_detection" }
 node_runtime = { path = "crates/node_runtime" }
-onboarding = { path = "crates/onboarding" }
 persistence = { path = "crates/persistence" }
 prevent_sleep = { path = "crates/prevent_sleep" }
 repo_metadata = { path = "crates/repo_metadata" }
@@ -65,11 +61,11 @@ syntax_tree = { path = "crates/syntax_tree" }
 ui_components = { path = "crates/ui_components" }
 vim = { path = "crates/vim" }
 virtual-fs = { path = "crates/virtual_fs" }
-voice_input = { path = "crates/voice_input" }
 cute = { path = "app" }
 cute_assets = { path = "crates/cute_assets" }
 cute_cli = { path = "crates/cute_cli" }
 cute_completer = { path = "crates/cute_completer" }
+cute_js = { path = "crates/cute_js" }
 cute_core = { path = "crates/cute_core" }
 cute_editor = { path = "crates/editor" }
 cute_features = { path = "crates/cute_features" }
@@ -77,7 +73,6 @@ cute_files = { path = "crates/cute_files" }
 cute_graphql = { path = "crates/graphql" }
 cute_graphql_schema = { path = "crates/cute_graphql_schema" }
 cute_isolation_platform = { path = "crates/isolation_platform" }
-cute_js = { path = "crates/cute_js" }
 cute_logging = { path = "crates/cute_logging" }
 cute_managed_secrets = { path = "crates/managed_secrets" }
 cute_ripgrep = { path = "crates/cute_ripgrep" }
@@ -91,7 +86,6 @@ cuteui_core = { path = "crates/cuteui_core" }
 cuteui_extras = { path = "crates/cuteui_extras", default-features = false }
 watcher = { path = "crates/watcher" }
 websocket = { path = "crates/websocket" }
-session-sharing-protocol = { path = "crates/session_sharing_protocol" }
 
 # Workspace-level dependencies used by multiple crates. Prefer adding dependencies
 # here to copying-and-pasting versions.
@@ -279,17 +273,9 @@ arborium = { version = "2", default-features = false, features = [
   "lang-css",
   "lang-c",
   "lang-json",
-  "lang-jq",
-  "lang-lua",
-  "lang-php",
   "lang-toml",
-  "lang-swift",
-  "lang-kotlin",
-  "lang-scala",
-  "lang-powershell",
   "lang-sql",
-  "lang-starlark",
-  "lang-objc",
+  "lang-lua",
   "lang-xml",
   "lang-vue",
   "lang-dockerfile",
@@ -373,7 +359,6 @@ winreg = "0.55.0"
 typed-path = "0.10.0"
 streaming-iterator = "0.1.0"
 derivative = "2.2.0"
-parquet = { version = "55.0.0", features = ["arrow"] }
 rmcp = { version = "1.6" }
 
 [profile.release]
@@ -387,6 +372,16 @@ rmcp = { version = "1.6" }
 debug = 1
 # Force the rust compiler to create a dSYM. Starting in 1.53 the default on MacOS is "unpacked".
 split-debuginfo = "packed"
+# Optimize for size instead of speed
+opt-level = "s"
+# Enable LTO for better cross-crate optimization
+lto = "thin"
+# Single codegen unit for better optimization (slower compile, smaller binary)
+codegen-units = 1
+# Strip debug info from the final binary
+strip = "debuginfo"
+# Abort on panic — no unwind tables needed for a GUI app
+panic = "abort"
 
 [profile.dev]
 # Use line-tables-only to speed up dev builds. Change to `debug = true` if you

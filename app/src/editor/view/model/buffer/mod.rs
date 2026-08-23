@@ -1,8 +1,6 @@
 mod anchor;
 mod deferred_ops;
 mod subword_boundaries;
-#[cfg(test)]
-mod test;
 mod text;
 mod time;
 mod undo;

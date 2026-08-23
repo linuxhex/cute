@@ -788,7 +788,7 @@ pub struct TabBarState {
     pub is_any_tab_dragging: bool,
     pub hover_fixed_width: Option<f32>,
     /// Cute: Animation phase for agent breathing effect (0.0 ~ 1.0)
-    pub agent_animation_phase: f32,
+    pub _agent_animation_phase: f32,
 }
 
 /// Possible states of the tab indicator.
@@ -1971,7 +1971,19 @@ impl UiComponent for TabComponent<'_> {
         };
 
         if FeatureFlag::NewTabStyling.is_enabled() {
-            Shrinkable::new(1.0, full_tab)
+            // Arc 风格：3px 间距。必须在 `Shrinkable` 内部 —— `Container`
+            // 不转发 `parent_data()`，包在外面会让 `Flex` 认为 tab 不可收缩。
+            //
+            // 垂直 margin 是必需的：`Flex` 会把自身的 `min.y` 原样透传给可伸缩
+            // 子元素，而 tab bar 是 `with_height(TAB_BAR_HEIGHT)`（min == max），
+            // 不留 margin 的话卡片会被强制撑满整条 bar 的高度。
+            Shrinkable::new(
+                1.0,
+                Container::new(full_tab)
+                    .with_vertical_margin(4.)
+                    .with_margin_left(3.)
+                    .finish(),
+            )
         } else {
             Shrinkable::new(
                 1.0,

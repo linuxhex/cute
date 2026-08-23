@@ -45,9 +45,9 @@ pub struct CLIAgentSessionContext {
     pub summary: Option<String>,
     pub query: Option<String>,
     pub response: Option<String>,
-    pub model: Option<String>,
-    pub context_used: Option<u64>,
-    pub context_total: Option<u64>,
+    pub _model: Option<String>,
+    pub _context_used: Option<u64>,
+    pub _context_total: Option<u64>,
 }
 
 /// State of the rich input editor for composing a prompt to send to a CLI agent.

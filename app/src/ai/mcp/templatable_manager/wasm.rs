@@ -8,7 +8,7 @@ use crate::ai::mcp::templatable::{CloudTemplatableMCPServer, TemplatableMCPServe
 use crate::ai::mcp::templatable_installation::{TemplatableMCPServerInstallation, VariableValue};
 use crate::ai::mcp::MCPServerUpdate;
 use crate::local_storage_types::Space;
-use crate::server::sync_queue::InitiatedBy;
+use crate::local_storage_types::InitiatedBy;
 use crate::server::ids::ServerId;
 
 impl TemplatableMCPServerManager {

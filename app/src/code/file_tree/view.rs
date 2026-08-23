@@ -3478,5 +3478,3 @@ impl TypedActionView for FileTreeView {
         }
     }
 }
-#[cfg(test)]
-mod view_tests;

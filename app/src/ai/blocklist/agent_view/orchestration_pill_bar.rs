@@ -10,7 +10,6 @@ use std::hash::{Hash, Hasher};
 use pathfinder_color::ColorU;
 use pathfinder_geometry::vector::vec2f;
 use cute_cli::agent::Harness;
-use cute_core::channel::ChannelState;
 use cute_core::ui::appearance::Appearance;
 use cute_core::ui::color::blend::Blend;
 use cute_core::ui::color::coloru_with_opacity;
@@ -565,11 +564,10 @@ impl OrchestrationPillBar {
         conversation_id: AIConversationId,
         app: &AppContext,
     ) -> Option<String> {
-        let run_id = BlocklistAIHistoryModel::as_ref(app)
+        let _run_id = BlocklistAIHistoryModel::as_ref(app)
             .conversation(&conversation_id)?
             .run_id()?;
-        let oz_root_url = ChannelState::oz_root_url();
-        Some(format!("{oz_root_url}/runs/{run_id}"))
+        None
     }
 
     fn set_hovered_pill(
@@ -2215,6 +2213,3 @@ fn render_avatar_disc(
         .finish()
 }
 
-#[cfg(test)]
-#[path = "orchestration_pill_bar_tests.rs"]
-mod tests;

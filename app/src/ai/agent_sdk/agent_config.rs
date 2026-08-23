@@ -1,18 +1,14 @@
 //! Commands to interact with available agents via the public API.
 
 use cute_cli::agent::ListAgentSkillsArgs;
-use cute_graphql::queries::get_oauth_connect_tx_status::OauthConnectTxStatus;
-use cute_graphql::queries::user_repo_auth_status::UserRepoAuthStatusEnum;
 use cuteui::platform::TerminationMode;
 use cuteui::{AppContext, ModelContext, SingletonEntity};
 
-use crate::ai::agent_sdk::oauth_flow::poll_oauth_until_terminal;
 use crate::ai::cloud_environments::GithubRepo;
 use crate::server::server_api::ai::AgentSkillItem;
 use crate::server::server_api::ServerApiProvider;
 
 const MAX_LINE_WIDTH: usize = 90;
-const MAX_AUTH_ATTEMPTS: u32 = 8;
 
 /// Singleton model that runs async work for agent CLI commands.
 struct AgentConfigRunner;
@@ -69,148 +65,14 @@ impl AgentConfigRunner {
     /// Check GitHub auth for repos, then list agents.
     fn auth_then_list(
         &self,
-        repos: Vec<GithubRepo>,
-        attempt: u32,
+        _repos: Vec<GithubRepo>,
+        _attempt: u32,
         repo_spec: Option<String>,
         ctx: &mut ModelContext<Self>,
     ) {
-        if attempt > MAX_AUTH_ATTEMPTS {
-            ctx.terminate_app(
-                TerminationMode::ForceTerminate,
-                Some(Err(anyhow::anyhow!(
-                    "Exceeded maximum number of authorization attempts ({}). Please try again later.",
-                    MAX_AUTH_ATTEMPTS
-                ))),
-            );
-            return;
-        }
-
-        let integrations_client = ServerApiProvider::handle(ctx)
-            .as_ref(ctx)
-            .get_integrations_client();
-
-        let repo_tuples: Vec<(String, String)> = repos
-            .iter()
-            .map(|repo| (repo.owner.clone(), repo.repo.clone()))
-            .collect();
-
-        let auth_check_future = async move {
-            integrations_client
-                .check_user_repo_auth_status(repo_tuples)
-                .await
-        };
-
-        ctx.spawn(auth_check_future, move |runner, auth_result, ctx| {
-            match auth_result {
-                Ok(response) => {
-                    let mut has_blocking_private_issues = false;
-
-                    for status in &response.statuses {
-                        match status.status {
-                            UserRepoAuthStatusEnum::Success => {}
-                            UserRepoAuthStatusEnum::NoInstallationOrAccessForRepo => {
-                                if !status.is_public {
-                                    eprintln!(
-                                        "Cannot access private repo {}/{}",
-                                        status.owner, status.repo,
-                                    );
-                                    has_blocking_private_issues = true;
-                                }
-                                // Public repos without auth are fine - no warning needed
-                            }
-                            UserRepoAuthStatusEnum::UserNotConnectedToGithub => {
-                                eprintln!("User not connected to GitHub");
-                                has_blocking_private_issues = true;
-                                break;
-                            }
-                        }
-                    }
-
-                    if !has_blocking_private_issues {
-                        // No blocking issues - proceed with listing
-                        runner.fetch_and_display_agents(repo_spec, ctx);
-                        return;
-                    }
-
-                    // Handle OAuth flow if server provides auth_url + tx_id
-                    match (response.auth_url, response.tx_id) {
-                        (Some(auth_url), Some(tx_id)) => {
-                            println!("\nAuthorization required for private repository access.");
-                            println!("Opening browser for GitHub authorization: {auth_url}\n");
-                            ctx.open_url(&auth_url);
-
-                            let integrations_client = ServerApiProvider::handle(ctx)
-                                .as_ref(ctx)
-                                .get_integrations_client();
-                            let tx_id = tx_id.into_inner();
-                            let poll_future = poll_oauth_until_terminal(integrations_client, tx_id);
-
-                            let next_attempt = attempt + 1;
-
-                            ctx.spawn(poll_future, move |runner, poll_result, ctx| {
-                                match poll_result {
-                                    Ok(OauthConnectTxStatus::Completed) => {
-                                        // OAuth completed, retry
-                                        runner.auth_then_list(repos, next_attempt, repo_spec, ctx);
-                                    }
-                                    Ok(OauthConnectTxStatus::Failed) => {
-                                        ctx.terminate_app(
-                                            TerminationMode::ForceTerminate,
-                                            Some(Err(anyhow::anyhow!(
-                                                "GitHub authorization failed. Please try again."
-                                            ))),
-                                        );
-                                    }
-                                    Ok(OauthConnectTxStatus::Expired) => {
-                                        ctx.terminate_app(
-                                            TerminationMode::ForceTerminate,
-                                            Some(Err(anyhow::anyhow!(
-                                                "GitHub authorization expired. Please try again."
-                                            ))),
-                                        );
-                                    }
-                                    Ok(_) => {
-                                        ctx.terminate_app(
-                                            TerminationMode::ForceTerminate,
-                                            Some(Err(anyhow::anyhow!(
-                                                "Unexpected OAuth status"
-                                            ))),
-                                        );
-                                    }
-                                    Err(err) => {
-                                        ctx.terminate_app(
-                                            TerminationMode::ForceTerminate,
-                                            Some(Err(anyhow::anyhow!(
-                                                "Error polling OAuth status: {err}"
-                                            ))),
-                                        );
-                                    }
-                                }
-                            });
-                        }
-                        (Some(auth_url), None) => {
-                            println!("\nAuthorize access here: {auth_url}\n");
-                            println!("After authorizing, please re-run this command.");
-                            ctx.terminate_app(TerminationMode::ForceTerminate, None);
-                        }
-                        _ => {
-                            ctx.terminate_app(
-                                TerminationMode::ForceTerminate,
-                                Some(Err(anyhow::anyhow!(
-                                    "Cannot list agents: authorization required but no auth flow provided"
-                                ))),
-                            );
-                        }
-                    }
-                }
-                Err(e) => {
-                    ctx.terminate_app(
-                        TerminationMode::ForceTerminate,
-                        Some(Err(e.context("Failed to check GitHub auth status"))),
-                    );
-                }
-            }
-        });
+        // IntegrationsClient removed: auth check was dead code (always returned "not supported")
+        // Bypass auth check and proceed directly to listing agents.
+        self.fetch_and_display_agents(repo_spec, ctx);
     }
 
     fn fetch_and_display_agents(&self, repo: Option<String>, ctx: &mut ModelContext<Self>) {

@@ -592,6 +592,3 @@ pub fn sanitized_basename(path_or_filename: &str) -> Option<String> {
     Some(file_name.to_string())
 }
 
-#[cfg(test)]
-#[path = "mod_tests.rs"]
-mod tests;

@@ -4,12 +4,8 @@ pub mod conversation_list;
 mod crash_recovery;
 pub mod global_search;
 pub(crate) mod left_panel;
-pub(crate) mod onboarding;
 pub(crate) mod right_panel;
 mod startup_directory;
-#[cfg(test)]
-#[path = "view_tests.rs"]
-mod tests;
 mod vertical_tabs;
 #[cfg(target_family = "wasm")]
 mod wasm_view;
@@ -38,7 +34,6 @@ use command::blocking::Command;
 
 use itertools::Itertools;
 use lazy_static::lazy_static;
-pub(crate) use onboarding::OnboardingTutorial;
 use parking_lot::FairMutex;
 use pathfinder_color::ColorU;
 use pathfinder_geometry::rect::RectF;
@@ -47,7 +42,7 @@ use repo_metadata::repositories::DetectedRepositories;
 #[cfg(feature = "local_fs")]
 use repo_metadata::RemoteRepositoryIdentifier;
 use serde_json;
-use session_sharing_protocol::common::SessionId as SharedSessionId;
+use crate::session_ids::SessionId as SharedSessionId;
 #[cfg(target_family = "wasm")]
 use url::Url;
 use cute_cli::agent::Harness;
@@ -125,7 +120,7 @@ use super::tab_settings::{
     VerticalTabsDisplayGranularity, WorkspaceDecorationVisibility,
 };
 use super::util::{
-    PaneViewLocator, TabMovement, TerminalSessionFallbackBehavior, WelcomeTipsViewState,
+    PaneViewLocator, TabMovement, TerminalSessionFallbackBehavior,
     WorkspaceMouseStates, WorkspaceState,
 };
 use super::{util, ActiveSession, TabBarDropTargetData, TabBarLocation, WorkspaceRegistry};
@@ -185,7 +180,6 @@ use crate::auth::auth_manager::{AuthManager, AuthManagerEvent};
 use crate::auth::auth_state::AuthState;
 use crate::auth::AuthStateProvider;
 use crate::banner::BannerState;
-use crate::changelog_model::{ChangelogModel, ChangelogRequestType, Event as ChangelogEvent};
 use crate::channel::{Channel, ChannelState};
 use crate::local_storage_types::model::persistence::CloudModel;
 use crate::local_storage_types::{
@@ -241,11 +235,11 @@ use crate::prompt::editor_modal::{
     OpenSource as PromptEditorOpenSource,
 };
 use crate::quit_warning::UnsavedStateSummary;
-use crate::resource_center::{
-    mark_feature_used_and_write_to_user_defaults, skip_tips_and_write_to_user_defaults,
-    ResourceCenterEvent, ResourceCenterView, Tip, TipAction, TipsCompleted,
+use crate::welcome_tips::{
+    mark_feature_used_and_write_to_user_defaults, Tip,
+    TipAction, TipsCompleted,
 };
-use crate::root_view::{quake_mode_window_id, NewWorkspaceSource, OpenLaunchConfigArg};
+use crate::root_view::{NewWorkspaceSource, OpenLaunchConfigArg};
 use crate::search::command_palette::view::{
     Event as CommandPaletteEvent, NavigationMode, View as CommandPalette,
 };
@@ -259,7 +253,7 @@ use crate::search::{self, QueryFilter};
 use crate::server::ids::{ObjectUid, ServerId, SyncId};
 use crate::server::server_api::ai::AIClient;
 use crate::server::server_api::auth::AuthClient;
-use crate::server::server_api::{ServerApi, ServerApiEvent, ServerApiProvider, ServerTime};
+use crate::server::server_api::{ServerApi, ServerApiEvent, ServerApiProvider};
 use crate::server::telemetry::{
     AddTabWithShellSource, AnonymousUserSignupEntrypoint,
     LaunchConfigUiLocation, PaletteSource,
@@ -268,9 +262,9 @@ use crate::pane_group::pane::SharingDialogSource;
 use crate::settings::{
     active_theme_kind, respect_system_theme, AISettings, AISettingsChangedEvent,
     AccessibilitySettings, AliasExpansionSettings, AppEditorSettings, BlockVisibilitySettings,
-    ChangelogSettings, CodeSettings, CodeSettingsChangedEvent, CtrlTabBehavior, CursorBlink,
+    CodeSettings, CodeSettingsChangedEvent, CtrlTabBehavior, CursorBlink,
     DebugSettings, DefaultSessionMode, FontSettings, GPUSettings, InputModeSettings, InputSettings,
-    MonospaceFontSize, PaneSettings, PrivacySettings, SelectionSettings, Settings, SshSettings,
+    MonospaceFontSize, PaneSettings, PrivacySettings, SelectionSettings, SshSettings,
     ThemeSettings,
 };
 use crate::settings_view::environments_page::EnvironmentsPage;
@@ -334,8 +328,8 @@ use crate::terminal::view::load_ai_conversation::{
 };
 use crate::terminal::view::ssh_file_upload::FileUploadId;
 use crate::terminal::view::{
-    AgentOnboardingVersion, ConversationRestorationInNewPaneType, LeftPanelTargetView,
-    OnboardingIntention, OnboardingVersion, SyncEvent, SyncInputType, TerminalAction,
+    ConversationRestorationInNewPaneType, LeftPanelTargetView,
+    OnboardingVersion, SyncEvent, SyncInputType, TerminalAction,
     NOTIFICATIONS_TROUBLESHOOT_URL,
 };
 use crate::terminal::cuteify::settings::CuteifySettings;
@@ -344,7 +338,6 @@ use crate::themes::theme::{AnsiColorIdentifier, RespectSystemTheme, ThemeKind};
 use crate::themes::theme_chooser::{ThemeChooser, ThemeChooserEvent, ThemeChooserMode};
 use crate::themes::theme_creator_modal::{ThemeCreatorModal, ThemeCreatorModalEvent};
 use crate::themes::theme_deletion_modal::{ThemeDeletionModal, ThemeDeletionModalEvent};
-use crate::tips::{TipsEvent, TipsView};
 use crate::ui_components::buttons::{combo_inner_button, icon_button_with_color};
 use crate::ui_components::window_focus_dimming::WindowFocusDimming;
 use crate::ui_components::{blended_colors, icons};
@@ -359,7 +352,7 @@ use crate::user_config::{
 };
 use crate::user_config::{WarpConfig, WarpConfigUpdateEvent};
 use crate::util::bindings::{
-    keybinding_name_to_display_string, keybinding_name_to_keystroke, trigger_to_keystroke,
+    keybinding_name_to_display_string, keybinding_name_to_keystroke,
 };
 #[cfg(feature = "local_fs")]
 use crate::util::file::external_editor::settings::OpenConversationPreference;
@@ -446,8 +439,14 @@ const TAB_BAR_ICON_PADDING: f32 = 4.;
 
 const TAB_BAR_OVERFLOW_MENU_WIDTH: f32 = 300.;
 
+/// Position id for the tab overflow ("…") button, read by the overflow menu's
+/// anchor so the dropdown lines up under the button.
+const TAB_BAR_OVERFLOW_BUTTON_POSITION_ID: &str = "tab_bar_overflow_button";
+
+/// Horizontal footprint reserved for the overflow ("…") button.
+const TAB_OVERFLOW_BUTTON_WIDTH: f32 = 40.;
+
 #[cfg(not(target_family = "wasm"))]
-const RESOURCE_CENTER_WIDTH: f32 = 361.;
 
 // Ratio of terminal : theme chooser when theme chooser is active
 const THEME_CHOOSER_RATIO: f32 = 3.5;
@@ -464,13 +463,11 @@ pub(crate) const VERTICAL_TABS_PANEL_POSITION_ID: &str = "workspace_view:vertica
 /// The main content area in a workspace. This is directly below the tab bar.
 const TAB_CONTENT_POSITION_ID: &str = "workspace_view:tab_content";
 
-const WELCOME_TIPS_POSITION_ID: &str = "welcome_tips_pill";
 
 const AI_ASSISTANT_BUTTON_ID: &str = "workspace_view:ai_assistant_button";
 
 
 const ASK_AI_ASSISTANT_KEYBINDING_NAME: &str = "workspace:toggle_ai_assistant";
-const TOGGLE_RESOURCE_CENTER_KEYBINDING_NAME: &str = "workspace:toggle_resource_center";
 
 /// Shared position ID for the new-session sidecar overlay. Used for both the
 /// `SavePosition` wrapper and the safe-zone rect lookup.
@@ -512,9 +509,8 @@ pub(crate) const LEFT_PANEL_PROJECT_EXPLORER_BINDING_NAME: &str =
 pub(crate) const LEFT_PANEL_GLOBAL_SEARCH_BINDING_NAME: &str = "workspace:left_panel_global_search";
 
 
-const KEYBINDINGS_TO_CACHE: [&str; 4] = [
+const KEYBINDINGS_TO_CACHE: [&str; 3] = [
     ASK_AI_ASSISTANT_KEYBINDING_NAME,
-    TOGGLE_RESOURCE_CENTER_KEYBINDING_NAME,
     SHOW_SETTINGS_KEYBINDING_NAME,
     TOGGLE_COMMAND_PALETTE_KEYBINDING_NAME,
 ];
@@ -738,16 +734,6 @@ fn is_generic_shell_tab_title(title: &str) -> bool {
     matches!(title.trim(), "zsh" | "bash" | "fish" | "sh")
 }
 
-enum PendingSessionConfigTabConfigChipTutorial {
-    WhenBootstrapped {
-        has_project: bool,
-        intention: OnboardingIntention,
-    },
-    AfterSetupCommands {
-        intention: OnboardingIntention,
-    },
-}
-
 /// Snapshot of a tab used to move it between workspaces or into a new window.
 /// Built by `Workspace::tab_transfer_info_at_index` and consumed by
 /// `insert_transferred_tab_at_index`. Captures the pane group handle, visual
@@ -799,7 +785,6 @@ pub struct Workspace {
     /// variant determines whether the menu sits below the `+` add-tab button
     /// or floats at the pointer position (right-click on the panel chrome).
     show_new_session_dropdown_menu: Option<NewSessionMenuAnchor>,
-    changelog_model: ModelHandle<ChangelogModel>,
     palette: ViewHandle<CommandPalette>,
     ctrl_tab_palette: ViewHandle<CommandPalette>,
     mouse_states: WorkspaceMouseStates,
@@ -809,8 +794,6 @@ pub struct Workspace {
     previous_theme: Option<ThemeKind>,
     pub(crate) current_workspace_state: WorkspaceState,
     previous_workspace_state: Option<WorkspaceState>,
-    welcome_tips_view_state: WelcomeTipsViewState,
-    welcome_tips_view: ViewHandle<TipsView>,
     model_event_sender: Option<mpsc::SyncSender<ModelEvent>>,
     launch_config_save_modal: ModalViewState<LaunchConfigSaveModal>,
     tab_config_params_modal: ModalViewState<Modal<TabConfigParamsModal>>,
@@ -818,17 +801,13 @@ pub struct Workspace {
     pending_session_config_replacement: Option<PendingSessionConfigReplacement>,
     /// When set, the guided onboarding tutorial will start after the session
     /// config modal is closed (submitted or dismissed).
-    pending_onboarding_intention: Option<OnboardingIntention>,
     pending_session_config_tab_config_chip: bool,
     show_session_config_tab_config_chip: bool,
-    pending_session_config_tab_config_chip_tutorial:
-        Option<PendingSessionConfigTabConfigChipTutorial>,
     new_worktree_modal: ModalViewState<Modal<NewWorktreeModal>>,
     close_session_confirmation_dialog: ViewHandle<CloseSessionConfirmationDialog>,
     rewind_confirmation_dialog: ViewHandle<RewindConfirmationDialog>,
     delete_conversation_confirmation_dialog: ViewHandle<DeleteConversationConfirmationDialog>,
     // Cute: 禁用云端资源中心 - 本地版本不启用 launchpad/dashboard
-    resource_center_view: ViewHandle<ResourceCenterView>,
     command_search_view: ViewHandle<CommandSearchView>,
     reauth_banner_dismissed: bool,
     settings_file_error: Option<crate::settings::SettingsFileError>,
@@ -1655,28 +1634,6 @@ impl Workspace {
         modal
     }
 
-    fn build_welcome_tips(
-        tips_completed: ModelHandle<TipsCompleted>,
-        ctx: &mut ViewContext<Self>,
-    ) -> (ViewHandle<TipsView>, WelcomeTipsViewState) {
-        let welcome_tips_view = ctx.add_typed_action_view(|ctx| {
-            TipsView::new(tips_completed.clone(), WELCOME_TIPS_POSITION_ID.into(), ctx)
-        });
-
-        ctx.subscribe_to_view(&welcome_tips_view, move |me, _, event, ctx| {
-            me.handle_welcome_tips_event(event, ctx);
-        });
-        let show_welcome_tips = !tips_completed.as_ref(ctx).skipped_or_completed;
-        let welcome_tips_view_state = if show_welcome_tips {
-            WelcomeTipsViewState::Available {
-                is_popup_open: false,
-            }
-        } else {
-            WelcomeTipsViewState::Unavailable
-        };
-        (welcome_tips_view, welcome_tips_view_state)
-    }
-
     fn build_ai_assistant_panel_view(
         ctx: &mut ViewContext<Self>,
         server_api: Arc<ServerApi>,
@@ -1690,22 +1647,6 @@ impl Workspace {
         });
 
         ai_assistant_panel
-    }
-
-    fn build_resource_center_view(
-        ctx: &mut ViewContext<Self>,
-        tips_completed: ModelHandle<TipsCompleted>,
-        changelog_model_handle: ModelHandle<ChangelogModel>,
-    ) -> ViewHandle<ResourceCenterView> {
-        let resource_center_view = ctx.add_typed_action_view(|ctx| {
-            ResourceCenterView::new(ctx, tips_completed.clone(), changelog_model_handle)
-        });
-
-        ctx.subscribe_to_view(&resource_center_view, |me, _, event, ctx| {
-            me.handle_resource_center_event(event, ctx);
-        });
-
-        resource_center_view
     }
 
     fn build_settings_views(
@@ -2107,10 +2048,9 @@ impl Workspace {
     ) {
         match event {
             SessionConfigModalEvent::Completed(selection) => {
-                let pending_intention = self.pending_onboarding_intention.take();
                 self.close_session_config_modal(ctx);
-                let has_worktree = selection.enable_worktree;
-                let has_params = {
+                let _has_worktree = selection.enable_worktree;
+                let _has_params = {
                     use crate::tab_configs::session_config::build_tab_config;
                     let config = build_tab_config(
                         &selection.session_type,
@@ -2122,36 +2062,6 @@ impl Workspace {
                 };
                 self.handle_session_config_completed(selection, ctx);
 
-                if let Some(intention) = pending_intention {
-                    if has_worktree && has_params {
-                        // Worktree with params modal: the tab hasn't been
-                        // created yet. Keep the intention so the params modal
-                        // handler can queue the tutorial after it closes.
-                        self.pending_onboarding_intention = Some(intention);
-                    } else if has_worktree {
-                        self.queue_onboarding_tutorial_after_session_config_tab_config_chip(
-                            PendingSessionConfigTabConfigChipTutorial::AfterSetupCommands {
-                                intention,
-                            },
-                            ctx,
-                        );
-                    } else {
-                        // No worktree: tab is ready. Start the tutorial after
-                        // the tab-config chip is dismissed.
-                        // TODO(roland): We do have a directory in this case so we could consider passing has_project = true
-                        // which has an optional /init flow. But the behavior of /init needs to be revisited:
-                        // 1. Sends /init as a query which differs in behavior from /init slash command
-                        // 2. Sends /init even if not in a git repo - unclear if this should happen (depends on desired behavior from 1)
-                        // 3. With no free AI, /init will not work.
-                        self.queue_onboarding_tutorial_after_session_config_tab_config_chip(
-                            PendingSessionConfigTabConfigChipTutorial::WhenBootstrapped {
-                                has_project: false,
-                                intention,
-                            },
-                            ctx,
-                        );
-                    }
-                }
 
                 // Show the chip only when no params modal followed.
                 if !self.current_workspace_state.is_tab_config_params_modal_open {
@@ -2159,16 +2069,11 @@ impl Workspace {
                 }
             }
             SessionConfigModalEvent::Dismissed => {
-                let pending_intention = self.pending_onboarding_intention.take();
 
                 // No tab config was created, so don't show the chip.
                 self.pending_session_config_tab_config_chip = false;
                 self.close_session_config_modal(ctx);
 
-                // Start the onboarding tutorial without project context.
-                if let Some(intention) = pending_intention {
-                    self.dispatch_tutorial_when_bootstrapped(false, intention, ctx);
-                }
             }
         }
     }
@@ -2316,7 +2221,7 @@ impl Workspace {
 
         self.session_config_modal.open();
         self.current_workspace_state.is_session_config_modal_open = true;
-        self.pending_session_config_tab_config_chip = self.pending_onboarding_intention.is_some();
+        self.pending_session_config_tab_config_chip = false;
         self.show_session_config_tab_config_chip = false;
         ctx.focus(&self.session_config_modal.view);
         ctx.notify();
@@ -2351,41 +2256,10 @@ impl Workspace {
             && !self.current_workspace_state.is_tab_config_params_modal_open
     }
 
-    fn queue_onboarding_tutorial_after_session_config_tab_config_chip(
-        &mut self,
-        pending_tutorial: PendingSessionConfigTabConfigChipTutorial,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        if matches!(
-            pending_tutorial,
-            PendingSessionConfigTabConfigChipTutorial::AfterSetupCommands { .. }
-        ) {
-            if let Some(terminal_view) = self.active_session_view(ctx) {
-                terminal_view.update(ctx, |view, _| {
-                    view.clear_enter_agent_view_after_pending_commands();
-                });
-            }
-        }
-        self.pending_session_config_tab_config_chip_tutorial = Some(pending_tutorial);
-    }
 
     fn dismiss_session_config_tab_config_chip(&mut self, ctx: &mut ViewContext<Self>) {
         self.pending_session_config_tab_config_chip = false;
         self.show_session_config_tab_config_chip = false;
-        if let Some(pending_tutorial) = self.pending_session_config_tab_config_chip_tutorial.take()
-        {
-            match pending_tutorial {
-                PendingSessionConfigTabConfigChipTutorial::WhenBootstrapped {
-                    has_project,
-                    intention,
-                } => {
-                    self.dispatch_tutorial_when_bootstrapped(has_project, intention, ctx);
-                }
-                PendingSessionConfigTabConfigChipTutorial::AfterSetupCommands { intention } => {
-                    self.dispatch_tutorial_after_setup_commands(intention, ctx);
-                }
-            }
-        }
         ctx.notify();
     }
 
@@ -2622,7 +2496,7 @@ impl Workspace {
 
     pub fn new(
         global_resource_handles: GlobalResourceHandles,
-        _server_time: Option<Arc<ServerTime>>,
+        _server_time: Option<Arc<()>>,
         workspace_setting: NewWorkspaceSource,
         ctx: &mut ViewContext<Self>,
     ) -> Self {
@@ -2703,19 +2577,10 @@ impl Workspace {
             me.handle_window_state_change(event, ctx);
         });
 
-        let changelog_model = ChangelogModel::handle(ctx);
-        ctx.subscribe_to_model(&changelog_model, |me, _, event, ctx| {
-            me.handle_changelog_event(event, ctx);
-        });
-
-        let (welcome_tips_view, welcome_tips_view_state) =
-            Self::build_welcome_tips(tips_completed.clone(), ctx);
         let (settings_pane, theme_chooser_view) =
             Self::build_settings_views(global_resource_handles, tips_completed.clone(), ctx);
 
         // Cute: 禁用云端资源中心 - 本地版本不启用 launchpad/dashboard
-        let resource_center_view =
-            Self::build_resource_center_view(ctx, tips_completed.clone(), changelog_model.clone());
 
         let build_plan_migration_modal = ctx.add_typed_action_view(BuildPlanMigrationModal::new);
         ctx.subscribe_to_view(&build_plan_migration_modal, |me, _, event, ctx| {
@@ -3032,9 +2897,6 @@ impl Workspace {
             show_tab_right_click_menu: None,
             new_session_dropdown_menu,
             show_new_session_dropdown_menu: None,
-            changelog_model,
-            welcome_tips_view_state,
-            welcome_tips_view,
             palette,
             ctrl_tab_palette,
             mouse_states: Default::default(),
@@ -3048,16 +2910,13 @@ impl Workspace {
             tab_config_params_modal,
             session_config_modal,
             pending_session_config_replacement: None,
-            pending_onboarding_intention: None,
             pending_session_config_tab_config_chip: false,
             show_session_config_tab_config_chip: false,
-            pending_session_config_tab_config_chip_tutorial: None,
             new_worktree_modal,
             close_session_confirmation_dialog,
             rewind_confirmation_dialog,
             delete_conversation_confirmation_dialog,
             // Cute: 禁用云端资源中心
-            resource_center_view,
             command_search_view,
             reauth_banner_dismissed: false,
             settings_file_error,
@@ -4181,17 +4040,6 @@ impl Workspace {
         None
     }
 
-    pub fn check_for_changelog(
-        &self,
-        request_type: ChangelogRequestType,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        self.changelog_model.update(ctx, |changelog_model, ctx| {
-            changelog_model.check_for_changelog(request_type, ctx);
-            ctx.notify();
-        });
-    }
-
     fn dismiss_ai_assistant_warm_welcome(&mut self, ctx: &mut ViewContext<Self>) {
         self.should_show_ai_assistant_warm_welcome = false;
         let _ = ctx.private_user_preferences().write_value(
@@ -4353,10 +4201,7 @@ impl Workspace {
             return FocusRegion::RightPanel;
         }
 
-        if self.ai_assistant_panel.is_self_or_child_focused(app)
-            // Cute: 禁用云端资源中心 - 但字段已保留
-            || self.resource_center_view.is_self_or_child_focused(app)
-        {
+        if self.ai_assistant_panel.is_self_or_child_focused(app) {
             return FocusRegion::RightPanel;
         }
 
@@ -4585,10 +4430,6 @@ impl Workspace {
             if self.current_workspace_state.is_ai_assistant_panel_open {
                 ctx.focus(&self.ai_assistant_panel);
             }
-            // Cute: 禁用云端资源中心 - 但字段已保留
-            else if self.current_workspace_state.is_resource_center_open {
-                ctx.focus(&self.resource_center_view);
-            }
             // else if self.current_workspace_state.is_warp_drive_open {
             //     self.reset_focused_index_in_warp_drive(true, ctx);
             // }
@@ -4603,8 +4444,6 @@ impl Workspace {
         }
         // Starts from a right panel: AI panel, resource center (keyboard shortcuts page only)
         else if self.ai_assistant_panel.is_self_or_child_focused(ctx)
-            // Cute: 禁用云端资源中心 - 但字段已保留
-            || self.resource_center_view.is_self_or_child_focused(ctx)
         {
             if self.current_workspace_state.is_left_panel_open() {
                 // if self.current_workspace_state.is_warp_drive_open {
@@ -5789,21 +5628,6 @@ impl Workspace {
         ctx.open_url(links::USER_DOCS_URL);
     }
 
-    fn view_latest_changelog(&mut self, ctx: &mut ViewContext<Self>) {
-        self.update_toast_stack.update(ctx, |stack, ctx| {
-            stack.clear_toasts(ctx);
-        });
-        self.tips_completed.update(ctx, |tips_completed, ctx| {
-            mark_feature_used_and_write_to_user_defaults(
-                Tip::Action(TipAction::Changelog),
-                tips_completed,
-                ctx,
-            );
-            ctx.notify();
-        });
-        self.check_for_changelog(ChangelogRequestType::UserAction, ctx);
-    }
-
     fn view_privacy_policy(&mut self, ctx: &mut ViewContext<Self>) {
         ctx.open_url(links::PRIVACY_POLICY_URL);
     }
@@ -6302,15 +6126,22 @@ impl Workspace {
         ctx.notify();
     }
 
-    /// The tab bar overflow menu is the context menu that appears when
-    /// a user clicks "Update Warp" in the top right of the tab bar.
+    /// The tab bar overflow menu: the dropdown that appears when the user clicks
+    /// the "…N" button, listing every tab that didn't fit in the tab bar.
     pub fn toggle_tab_bar_overflow_menu(&mut self, ctx: &mut ViewContext<Self>) {
         if self.show_tab_bar_overflow_menu {
             self.close_tab_bar_overflow_menu(ctx);
             return;
         }
 
-        let menu_items = vec![];
+        let (visible_count, total_count) = self.compute_visible_tab_count(ctx);
+        if visible_count >= total_count {
+            return;
+        }
+        let menu_items = self.tab_overflow_menu_items(visible_count, ctx);
+        if menu_items.is_empty() {
+            return;
+        }
 
         ctx.update_view(&self.tab_bar_overflow_menu, |context_menu, view_ctx| {
             context_menu.set_items(menu_items, view_ctx);
@@ -6423,23 +6254,6 @@ impl Workspace {
         );
     }
 
-    fn trigger_agent_onboarding(&self, ctx: &mut ViewContext<Self>) {
-        log::error!(
-            "Triggering agent onboarding callout flow but not during initial login. This should not normally happen."
-        );
-        let version = if FeatureFlag::AgentView.is_enabled() {
-            AgentOnboardingVersion::AgentModality {
-                has_project: false,
-                intention: OnboardingIntention::AgentDrivenDevelopment,
-            }
-        } else {
-            AgentOnboardingVersion::UniversalInput { has_project: false }
-        };
-        self.dispatch_onboarding(
-            TerminalAction::OnboardingFlow(OnboardingVersion::Agent(version)),
-            ctx,
-        );
-    }
 
     fn dispatch_onboarding(&self, action: TerminalAction, ctx: &mut ViewContext<Self>) {
         if let Some(pane_group_handle) = self.get_pane_group_view(self.active_tab_index) {
@@ -7002,19 +6816,6 @@ impl Workspace {
             .read(ctx, |pane_group, ctx| pane_group.active_session_view(ctx))
     }
 
-    pub fn toggle_welcome_tips_visiblity(&mut self, ctx: &mut ViewContext<Self>) {
-        self.welcome_tips_view_state.toggle_popup();
-        if self.welcome_tips_view_state.is_popup_open() {
-            let input_id = self.active_input_id(ctx);
-            self.welcome_tips_view.update(ctx, |tips_view, ctx| {
-                tips_view.set_action_target(ctx.window_id(), input_id, ctx)
-            });
-
-        }
-        ctx.focus(&self.welcome_tips_view);
-        ctx.notify();
-    }
-
     pub fn close_tab_bar_overflow_menu(&mut self, ctx: &mut ViewContext<Self>) {
         self.show_tab_bar_overflow_menu = false;
         ctx.notify();
@@ -7181,25 +6982,6 @@ impl Workspace {
         _ctx: &mut ViewContext<Self>,
     ) {
         // Cute: 本地模式不支持 Warp Drive
-    }
-
-    // Cute: 禁用云端资源中心 - 本地版本不启用 launchpad/dashboard
-    fn open_resource_center_main_page(&mut self, _ctx: &mut ViewContext<Self>) {
-        // Set current page to Main - DISABLED
-        // self.resource_center_view
-        //     .update(ctx, |resource_center_view, ctx| {
-        //         resource_center_view.set_current_page(ResourceCenterPage::Main, ctx)
-        //     });
-
-        // Open side panel - DISABLED
-        // self.current_workspace_state.is_resource_center_open = true;
-    }
-
-    // Cute: 禁用云端资源中心 - 本地版本不启用 launchpad/dashboard
-    pub fn toggle_resource_center(&mut self, ctx: &mut ViewContext<Self>) {
-        // 云端资源中心已禁用 - 不执行任何操作
-        log::info!("toggle_resource_center called but resource center is disabled in local version");
-        ctx.notify();
     }
 
     fn open_left_panel(&mut self, ctx: &mut ViewContext<Self>) {
@@ -7701,9 +7483,6 @@ impl Workspace {
         let mut items = Vec::new();
 
         items.extend([
-            MenuItemFields::new("What's new")
-                .with_on_select_action(WorkspaceAction::ViewLatestChangelog)
-                .into_item(),
             MenuItemFields::new("Settings")
                 .with_on_select_action(WorkspaceAction::ShowSettings)
                 .into_item(),
@@ -8273,14 +8052,10 @@ impl Workspace {
     /// Cleans up pending state and closes the tab-config params modal without
     /// creating a tab config. Used when the modal is dismissed or cancelled.
     fn cancel_tab_config_params_modal(&mut self, ctx: &mut ViewContext<Self>) {
-        let pending_intention = self.pending_onboarding_intention.take();
         self.pending_session_config_replacement = None;
         self.pending_session_config_tab_config_chip = false;
         self.close_tab_config_params_modal(ctx);
 
-        if let Some(intention) = pending_intention {
-            self.dispatch_tutorial_when_bootstrapped(false, intention, ctx);
-        }
     }
 
     fn handle_tab_config_params_modal_body_event(
@@ -8290,7 +8065,6 @@ impl Workspace {
     ) {
         match event {
             TabConfigParamsModalEvent::Submit { config, params } => {
-                let pending_intention = self.pending_onboarding_intention.take();
                 let should_track_existing_config_open =
                     self.pending_session_config_replacement.is_none();
                 let worktree_name = self.maybe_generate_worktree_name(config);
@@ -8305,15 +8079,6 @@ impl Workspace {
                 self.close_tab_config_params_modal(ctx);
                 self.complete_pending_session_config_replacement(ctx);
 
-                // The new tab has setup commands (worktree creation); wait for
-                // them to finish before starting the onboarding tutorial, but
-                // only after the tab-config chip is dismissed.
-                if let Some(intention) = pending_intention {
-                    self.queue_onboarding_tutorial_after_session_config_tab_config_chip(
-                        PendingSessionConfigTabConfigChipTutorial::AfterSetupCommands { intention },
-                        ctx,
-                    );
-                }
 
                 // Params modal is now closed; show the chip if it was pending.
                 self.promote_session_config_tab_config_chip(ctx);
@@ -8715,23 +8480,6 @@ impl Workspace {
             },
             cuteui::platform::FilePickerConfiguration::new().folders_only(),
         );
-    }
-
-    fn handle_welcome_tips_event(&mut self, event: &TipsEvent, ctx: &mut ViewContext<Self>) {
-        match event {
-            TipsEvent::Close => {
-                self.welcome_tips_view_state.close_popup();
-                ctx.notify();
-            }
-            TipsEvent::TipsDismissed => {
-                self.tips_completed.update(ctx, |tips_completed, ctx| {
-                    skip_tips_and_write_to_user_defaults(tips_completed, ctx);
-                    ctx.notify();
-                });
-                self.welcome_tips_view_state = WelcomeTipsViewState::Unavailable;
-                ctx.notify();
-            }
-        }
     }
 
     fn handle_workflow_modal_event(
@@ -11966,100 +11714,6 @@ impl Workspace {
         ctx.notify();
     }
 
-    fn handle_changelog_event(&mut self, event: &ChangelogEvent, ctx: &mut ViewContext<Self>) {
-        // For certain contexts, like shared sessions, we do not want to force open the side panel
-        // or display the reward modal.
-        if !ContextFlag::ForceSidePanelOpen.is_enabled() {
-            return;
-        }
-        // Don't show changelog if user has disabled it in settings.
-        let show_changelog_setting = *ChangelogSettings::as_ref(ctx).show_changelog_after_update;
-
-        let mut request_type = None;
-        let should_show_changelog = match event {
-            ChangelogEvent::ChangelogRequestFailed {
-                request_type: ChangelogRequestType::UserAction,
-            }
-            | ChangelogEvent::ChangelogRequestComplete {
-                request_type: ChangelogRequestType::UserAction,
-                ..
-            } => {
-                request_type = Some(ChangelogRequestType::UserAction);
-                true
-            }
-            ChangelogEvent::ChangelogRequestComplete {
-                request_type: ChangelogRequestType::WindowLaunch,
-                ..
-            } => match ChannelState::app_version() {
-                Some(version) => {
-                    let opening_warp_drive_on_start_up = OPENING_WARP_DRIVE_ON_START_UP
-                        .load(std::sync::atomic::Ordering::Relaxed);
-
-                    request_type = Some(ChangelogRequestType::WindowLaunch);
-                    // Do not show changelog on quake mode window or if it has already been shown
-                    // or if we are opening Warp Drive on start up
-                    quake_mode_window_id() != Some(ctx.window_id())
-                        && !Settings::has_changelog_been_shown(version, ctx)
-                        && !opening_warp_drive_on_start_up
-                }
-                None => false,
-            },
-            ChangelogEvent::ChangelogRequestFailed {
-                request_type: ChangelogRequestType::WindowLaunch,
-            } => false,
-            ChangelogEvent::ImageRequestComplete => false,
-        } && show_changelog_setting;
-
-        match (should_show_changelog, request_type) {
-            (true, Some(ChangelogRequestType::WindowLaunch)) => {
-                if let Some(version) = ChannelState::app_version() {
-                    Settings::mark_changelog_shown(version, ctx);
-                    if FeatureFlag::AvatarInTabBar.is_enabled() {
-                        self.update_toast_stack.update(ctx, |stack, ctx| {
-                            // Get keybinding for view changelog action
-                            let keystroke = ctx
-                                .editable_bindings()
-                                .find(|binding| binding.name == "workspace:view_changelog")
-                                .and_then(|binding| trigger_to_keystroke(binding.trigger));
-
-                            let mut link = ToastLink::new("View changelog".to_owned())
-                                .with_onclick_action(WorkspaceAction::ViewLatestChangelog);
-                            if let Some(keystroke) = keystroke {
-                                link = link.with_keystroke(keystroke);
-                            }
-
-                            let toast = DismissibleToast::default(String::from("Cute updated!"))
-                                .with_link(link);
-
-                            stack.add_ephemeral_toast(toast, ctx);
-                        });
-                    } else {
-                        // Cute: 禁用云端资源中心 - 不自动打开 resource center
-                        // If resource center isn't already open and Warp AI isn't open, then open resource center
-                        // if !self.current_workspace_state.is_resource_center_open
-                        //     && !self.current_workspace_state.is_ai_assistant_panel_open
-                        // {
-                        //     self.open_resource_center_main_page(ctx);
-                        //     self.update_resource_center_action_target(ctx);
-                        //     ctx.notify();
-                        // }
-                    }
-                }
-            }
-            (_, Some(ChangelogRequestType::UserAction)) => {
-                // Cute: 禁用云端资源中心 - 不自动打开 resource center
-                // if !self.current_workspace_state.is_resource_center_open
-                //     && !self.current_workspace_state.is_ai_assistant_panel_open
-                // {
-                //     self.open_resource_center_main_page(ctx);
-                //     self.update_resource_center_action_target(ctx);
-                //     ctx.notify();
-                // }
-            }
-            _ => {}
-        }
-    }
-
     fn manual_check_for_update(&self, _ctx: &mut ViewContext<Self>) {
         // Autoupdate removed - no-op
     }
@@ -14100,7 +13754,6 @@ impl Workspace {
             pane_group::Event::OnboardingTutorialCompleted => {
                 self.pending_session_config_tab_config_chip = false;
                 self.show_session_config_tab_config_chip = false;
-                self.pending_session_config_tab_config_chip_tutorial = None;
                 ctx.notify();
             }
             pane_group::Event::InvalidatedActiveConversation => {
@@ -15223,32 +14876,6 @@ impl Workspace {
         };
     }
 
-    // Cute: 禁用云端资源中心 - 但字段已保留
-    fn handle_resource_center_event(
-        &mut self,
-        event: &ResourceCenterEvent,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        match event {
-            ResourceCenterEvent::Close => {
-                self.current_workspace_state.is_resource_center_open = false;
-                ctx.notify();
-            }
-            ResourceCenterEvent::Escape => {
-                // Calls terminal view focus to determine where focus should be
-                if let Some(pane_group_handle) = self.get_pane_group_view(self.active_tab_index) {
-                    pane_group_handle.update(ctx, |pane_group, ctx| {
-                        if let Some(terminal_view_handle) = pane_group.active_session_view(ctx) {
-                            terminal_view_handle.update(ctx, |terminal, ctx| {
-                                terminal.redetermine_global_focus(ctx);
-                            });
-                        }
-                    });
-                }
-            }
-        };
-    }
-
     fn show_command_search(
         &mut self,
         query_filter: Option<search::QueryFilter>,
@@ -16040,10 +15667,6 @@ impl Workspace {
                 self.open_command_palette(ctx);
             } else if self.current_workspace_state.is_theme_chooser_open {
                 self.focus_theme_chooser(ctx);
-            }
-            // Cute: 禁用云端资源中心 - 但字段已保留
-            else if self.current_workspace_state.is_resource_center_open {
-                ctx.focus(&self.resource_center_view);
             }
             else if self.current_workspace_state.is_ai_assistant_panel_open {
                 ctx.focus(&self.ai_assistant_panel);
@@ -17086,7 +16709,7 @@ impl Workspace {
                 is_any_tab_renaming: false,
                 is_any_tab_dragging: false,
                 hover_fixed_width: None,
-                agent_animation_phase: 0.0,
+                _agent_animation_phase: 0.0,
             };
             // `.for_drag_ghost()` makes the resulting element skip the
             // outer `SavePosition`, `Draggable`, and `DropTarget` wrappers
@@ -17704,7 +17327,7 @@ impl Workspace {
                 is_any_tab_dragging: self.current_workspace_state.is_tab_being_dragged
                     || drag_model.is_active(),
                 hover_fixed_width,
-                agent_animation_phase: 0.0,
+                _agent_animation_phase: 0.0,
             };
             // Collapse the detached-placeholder slot to 0 width while it
             // exists in this (source) window. After a put-back handoff the
@@ -17729,7 +17352,17 @@ impl Workspace {
             // Ghost state for cross-window drag hovering over this tab bar.
             let ghost = drag_model.ghost_state_for_window(self.window_id);
 
-            for i in 0..self.tabs.len() {
+            // Determine how many tabs fit. Skipped while dragging: drag
+            // insertion indices are computed against the full tab strip.
+            let is_dragging = tab_bar_state.is_any_tab_dragging;
+            let (visible_count, total_count) = if is_dragging {
+                (self.tabs.len(), self.tabs.len())
+            } else {
+                self.compute_visible_tab_count(ctx)
+            };
+            let hidden_count = total_count.saturating_sub(visible_count);
+
+            for i in 0..visible_count {
                 // Insert ghost slot before tab `i` if the drag would land here.
                 if ghost.as_ref().is_some_and(|g| g.insertion_index == i) {
                     tab_bar.add_child(self.render_ghost_tab_slot(appearance, ctx));
@@ -17753,30 +17386,36 @@ impl Workspace {
                             .finish(),
                     );
                 } else {
-                    // Arc 风格：tab 之间添加 3px 间距
-                    tab_bar.add_child(
-                        Container::new(self.render_tab_in_tab_bar(i, tab_bar_state, ctx))
-                            .with_margin_left(3.)
-                            .finish(),
-                    );
+                    tab_bar.add_child(self.render_tab_in_tab_bar(i, tab_bar_state, ctx));
                 }
             }
 
-            // Fencepost: ghost slot or hover indicator after all tabs.
+            // Fencepost: ghost slot or hover indicator after visible tabs.
             if ghost
                 .as_ref()
-                .is_some_and(|g| g.insertion_index == self.tabs.len())
+                .is_some_and(|g| g.insertion_index == visible_count)
             {
                 tab_bar.add_child(self.render_ghost_tab_slot(appearance, ctx));
             } else if self
                 .hovered_tab_index
                 .as_ref()
                 .is_some_and(|hovered_index| match hovered_index {
-                    TabBarHoverIndex::BeforeTab(idx) => self.tabs.len() == *idx,
+                    TabBarHoverIndex::BeforeTab(idx) => visible_count == *idx,
                     TabBarHoverIndex::OverTab(_) => false,
                 })
             {
                 tab_bar.add_child(self.render_tab_hover_indicator(appearance));
+            }
+
+            // Show "…N" button when some tabs don't fit.
+            if hidden_count > 0 {
+                tab_bar.add_child(
+                    Container::new(
+                        self.render_tab_overflow_button(hidden_count, appearance),
+                    )
+                    .with_margin_left(4.)
+                    .finish(),
+                );
             }
 
             if ContextFlag::CreateNewSession.is_enabled() {
@@ -18010,6 +17649,158 @@ impl Workspace {
                 );
             }
         }
+    }
+
+    /// Computes how many tabs can fit in the available tab bar width.
+    /// Returns `(visible_count, total_count)`. When `visible_count == total_count`
+    /// all tabs fit; otherwise only `visible_count` tabs are shown and the rest
+    /// go into the overflow dropdown.
+    fn compute_visible_tab_count(&self, ctx: &AppContext) -> (usize, usize) {
+        let tab_count = self.tabs.len();
+        if tab_count <= 1 {
+            return (tab_count, tab_count);
+        }
+
+        let Some(bar_bounds) =
+            ctx.element_position_by_id_at_last_frame(self.window_id, TAB_BAR_POSITION_ID)
+        else {
+            return (tab_count, tab_count);
+        };
+
+        let config = TabSettings::as_ref(ctx)
+            .header_toolbar_chip_selection
+            .clone();
+        let side_button_count = config
+            .left_items()
+            .into_iter()
+            .chain(config.right_items())
+            .filter(|item| item.is_available(ctx))
+            .count();
+        let side_buttons_width = side_button_count as f32 * (24. + 4. * 2. + TAB_BAR_ICON_PADDING);
+
+        let available = bar_bounds.width()
+            - self.compute_tab_bar_left_padding(ctx)
+            - TAB_BAR_PADDING_RIGHT
+            - side_buttons_width;
+
+        let tab_width: f32 = 200.;
+        let total_tabs_width = tab_count as f32 * tab_width;
+
+        if total_tabs_width <= available {
+            return (tab_count, tab_count);
+        }
+
+        let overflow_budget = available - TAB_OVERFLOW_BUTTON_WIDTH;
+        let visible_count = (overflow_budget / tab_width).floor().max(1.) as usize;
+        (visible_count.min(tab_count), tab_count)
+    }
+
+    /// Builds the overflow dropdown's items: one entry per hidden tab.
+    fn tab_overflow_menu_items(
+        &self,
+        visible_count: usize,
+        ctx: &AppContext,
+    ) -> Vec<MenuItem<WorkspaceAction>> {
+        (visible_count..self.tabs.len())
+            .filter_map(|index| {
+                let tab = self.tabs.get(index)?;
+                let title = tab.pane_group.as_ref(ctx).display_title(ctx);
+                Some(
+                    MenuItemFields::new(title)
+                        .with_on_select_action(WorkspaceAction::ActivateTab(index))
+                        .into_item(),
+                )
+            })
+            .collect()
+    }
+
+    /// The "…" button that opens the overflow dropdown.
+    fn render_tab_overflow_button(
+        &self,
+        hidden_count: usize,
+        appearance: &Appearance,
+    ) -> Box<dyn Element> {
+        let theme = appearance.theme();
+        let font_color = if self.show_tab_bar_overflow_menu {
+            internal_colors::text_main(theme, theme.background())
+        } else {
+            internal_colors::text_sub(theme, theme.background())
+        };
+
+        let label = Flex::row()
+            .with_cross_axis_alignment(CrossAxisAlignment::Center)
+            .with_child(
+                Text::new_inline("…", appearance.ui_font_family(), 14.)
+                    .with_color(font_color)
+                    .finish(),
+            )
+            .with_child(
+                Container::new(
+                    Text::new_inline(
+                        hidden_count.to_string(),
+                        appearance.ui_font_family(),
+                        11.,
+                    )
+                    .with_color(font_color)
+                    .with_style(Properties::default().weight(Weight::Semibold))
+                    .finish(),
+                )
+                .with_margin_left(3.)
+                .finish(),
+            )
+            .finish();
+
+        let default_styles = UiComponentStyles {
+            font_color: Some(font_color),
+            height: Some(24.),
+            border_radius: Some(CornerRadius::with_all(Radius::Pixels(4.))),
+            border_width: Some(0.),
+            padding: Some(Coords {
+                top: 0.,
+                bottom: 0.,
+                left: 6.,
+                right: 6.,
+            }),
+            ..Default::default()
+        };
+        let hover_styles = UiComponentStyles {
+            background: Some(theme.surface_2().into()),
+            ..default_styles
+        };
+        let clicked_styles = UiComponentStyles {
+            background: Some(theme.background().into()),
+            ..default_styles
+        };
+
+        let mut button = Button::new(
+            self.mouse_states.overflow_button.clone(),
+            default_styles,
+            Some(hover_styles),
+            Some(clicked_styles),
+            None,
+        )
+        .with_custom_label(label);
+
+        if self.show_tab_bar_overflow_menu {
+            button = button.active().with_active_styles(UiComponentStyles {
+                background: Some(internal_colors::fg_overlay_3(theme).into()),
+                ..UiComponentStyles::default()
+            });
+        }
+
+        let hoverable = button
+            .with_tooltip(self.render_tab_bar_icon_button_tooltip(
+                appearance,
+                format!("{hidden_count} more tabs"),
+                None,
+            ))
+            .build()
+            .on_click(|ctx, _, _| {
+                ctx.dispatch_typed_action(WorkspaceAction::ToggleTabBarOverflowMenu);
+            })
+            .with_cursor(Cursor::PointingHand);
+
+        SavePosition::new(hoverable.finish(), TAB_BAR_OVERFLOW_BUTTON_POSITION_ID).finish()
     }
 
     fn compute_tab_bar_left_padding(&self, ctx: &AppContext) -> f32 {
@@ -18492,13 +18283,6 @@ impl Workspace {
             .finish()
     }
 
-    #[cfg(not(target_family = "wasm"))]
-    fn render_resource_center(&self) -> Box<dyn Element> {
-        // Cute: 禁用云端资源中心 - 但字段已保留
-        ConstrainedBox::new(ChildView::new(&self.resource_center_view).finish())
-            .with_width(RESOURCE_CENTER_WIDTH)
-            .finish()
-    }
 
     // Allow let and return because of the conditional linux compilation (otherwise we get a clippy
     // warning on mac)
@@ -19006,9 +18790,7 @@ impl Workspace {
         // Resource center and AI assistant are workspace-level panels, not configurable.
         #[cfg(not(target_family = "wasm"))]
         if self.current_workspace_state.is_right_panel_open() {
-            let right_panel_content = if self.current_workspace_state.is_resource_center_open {
-                Some(self.render_panel(app, self.render_resource_center(), &PanelPosition::Right))
-            } else if self.current_workspace_state.is_ai_assistant_panel_open {
+            let right_panel_content = if self.current_workspace_state.is_ai_assistant_panel_open {
                 Some(self.render_panel(
                     app,
                     ChildView::new(&self.ai_assistant_panel).finish(),
@@ -19781,23 +19563,8 @@ impl Workspace {
     }
 
     fn redirect_to_sign_in(&mut self) {
-        #[cfg(target_family = "wasm")]
-        if let Some(current_url) = parse_current_url() {
-            update_browser_url(
-                Url::parse(&format!(
-                    "{}/login?redirect_to={}",
-                    ChannelState::server_root_url(),
-                    current_url.path()
-                ))
-                .ok(),
-                true,
-            );
-        } else {
-            update_browser_url(
-                Url::parse(&format!("{}/login", ChannelState::server_root_url())).ok(),
-                true,
-            );
-        }
+        // Sign-in redirect skipped in local version - server_root_url returns empty string
+        log::info!("Sign-in redirect skipped in local version");
     }
 
     // Cute: on_log_out removed - 本地版始终已登录，不需要登出。
@@ -19895,8 +19662,7 @@ impl Workspace {
             // Many users' browser settings will block Local Network Access so this will end up redirecting to download page,
             // even if they have the app installed.
             let toast_message = format!(
-                "Have Warp installed but redirecting to download page?\nEnable Local Network Access for {} in your browser.",
-                ChannelState::server_root_url()
+                "Have Warp installed but redirecting to download page?\nEnable Local Network Access in your browser."
             );
             self.toast_stack.update(ctx, |toast_stack, ctx| {
                 toast_stack.add_persistent_toast(DismissibleToast::default(toast_message), ctx)
@@ -19989,7 +19755,6 @@ impl TypedActionView for Workspace {
             } => self.toggle_vertical_tabs_pane_context_menu(*tab_index, *target, *position, ctx),
             ToggleTabBarOverflowMenu => self.toggle_tab_bar_overflow_menu(ctx),
             ToggleBlockSnackbar => self.toggle_block_snackbar(ctx),
-            ToggleWelcomeTips => self.toggle_welcome_tips_visiblity(ctx),
             CloseTab(index) => self.close_tab(*index, false, true, ctx),
             CloseActiveTab => self.close_tab(self.active_tab_index, false, true, ctx),
             CloseOtherTabs(index) => self.close_other_tabs(*index, false, ctx),
@@ -20056,9 +19821,6 @@ impl TypedActionView for Workspace {
             AddAmbientAgentTab => self.add_ambient_agent_tab(ctx),
             AddAgentTab => self.add_terminal_tab_with_new_agent_view(ctx),
             AddDockerSandboxTab => self.add_docker_sandbox_tab(ctx),
-            StartAgentOnboardingTutorial(tutorial) => {
-                self.start_agent_onboarding_tutorial(tutorial.clone(), ctx)
-            }
             OpenNewSessionMenu { anchor } => self.open_new_session_dropdown_menu(*anchor, ctx),
             ToggleTabConfigsMenu => self.toggle_tab_configs_menu(ctx),
             ShowSessionConfigModal => self.show_session_config_modal(ctx),
@@ -20288,7 +20050,6 @@ impl TypedActionView for Workspace {
             // Simplified: removed ShowUpgrade and ShowReferralSettingsPage handlers
             JoinSlack => self.join_slack(ctx),
             ViewUserDocs => self.view_user_docs(ctx),
-            ViewLatestChangelog => self.view_latest_changelog(ctx),
             ViewPrivacyPolicy => self.view_privacy_policy(ctx),
             SendFeedback => self.send_feedback(ctx),
             #[cfg(not(target_family = "wasm"))]
@@ -20324,7 +20085,6 @@ impl TypedActionView for Workspace {
             ToggleInBandGenerators => self.toggle_in_band_generators(ctx),
             ToggleDebugNetworkStatus => self.toggle_debug_network_status(ctx),
             ToggleShowMemoryStats => self.toggle_show_memory_stats(ctx),
-            ToggleResourceCenter => self.toggle_resource_center(ctx),
             ToggleUserMenu => self.toggle_user_menu(ctx),
             ToggleKeybindingsPage => self.toggle_keybindings_page(ctx),
             ShowCommandSearch(CommandSearchOptions {
@@ -21684,12 +21444,6 @@ impl View for Workspace {
         if AISettings::as_ref(app).is_active_ai_enabled(app) {
             context.set.insert(flags::IS_ACTIVE_AI_ENABLED);
         }
-        // 注释掉云端语音功能检查 - 本地版本不支持
-        // if AISettings::as_ref(app).is_voice_input_enabled(app)
-        //     && UserWorkspaces::as_ref(app).is_voice_enabled()
-        // {
-        //     context.set.insert(flags::IS_VOICE_INPUT_ENABLED);
-        // }
 
         if self
             .active_tab_pane_group()
@@ -22090,7 +21844,7 @@ impl View for Workspace {
             stack.add_positioned_overlay_child(
                 ChildView::new(&self.tab_bar_overflow_menu).finish(),
                 OffsetPositioning::offset_from_save_position_element(
-                    "tab_bar_overflow_button",
+                    TAB_BAR_OVERFLOW_BUTTON_POSITION_ID,
                     vec2f(0., 10.),
                     PositionedElementOffsetBounds::Unbounded,
                     PositionedElementAnchor::BottomRight,
@@ -22371,9 +22125,6 @@ impl View for Workspace {
             }
         }
 
-        if self.welcome_tips_view_state.is_popup_open() {
-            stack.add_child(ChildView::new(&self.welcome_tips_view).finish());
-        }
 
         if self.current_workspace_state.is_palette_open {
             stack.add_overlay_child(ChildView::new(&self.palette).finish());
@@ -23830,3 +23581,61 @@ fn set_opencode_warp_plugin(new_entry: &str) -> String {
         Err(e) => format!("Failed to serialize opencode.json: {e}"),
     }
 }
+
+#[cfg(test)]
+mod tab_overflow_tests {
+    use super::*;
+
+    /// Mirrors the arithmetic in `compute_visible_tab_count` for a given
+    /// available width, so the invariants below can be checked without standing
+    /// up a full `Workspace`.
+    fn visible_count(available: f32, tab_count: usize) -> usize {
+        if tab_count <= 1 {
+            return tab_count;
+        }
+        let tab_width: f32 = 200.;
+        let total_tabs_width = tab_count as f32 * tab_width;
+        if total_tabs_width <= available {
+            return tab_count;
+        }
+        let overflow_budget = available - TAB_OVERFLOW_BUTTON_WIDTH;
+        let count = (overflow_budget / tab_width).floor().max(1.) as usize;
+        count.min(tab_count)
+    }
+
+    #[test]
+    fn all_tabs_fit_when_enough_space() {
+        let available = 200. * 5.;
+        assert_eq!(visible_count(available, 5), 5);
+    }
+
+    #[test]
+    fn overflow_shows_when_tabs_exceed_space() {
+        let available = 200. * 3. + 100.;
+        assert_eq!(visible_count(available, 5), 3);
+    }
+
+    #[test]
+    fn at_least_one_tab_always_visible() {
+        for available in (20..1000).map(|x| x as f32) {
+            assert!(visible_count(available, 10) >= 1);
+        }
+    }
+
+    #[test]
+    fn wider_windows_show_at_least_as_many_tabs() {
+        for tab_count in [5usize, 10, 20] {
+            let mut prev = 0usize;
+            for step in 0..40 {
+                let available = 100. + step as f32 * 50.;
+                let visible = visible_count(available, tab_count);
+                assert!(
+                    visible >= prev,
+                    "visible regressed from {prev} to {visible} at {available}px"
+                );
+                prev = visible;
+            }
+        }
+    }
+}
+

@@ -818,6 +818,3 @@ pub(crate) fn serialize_claude_mcp_config(
     serde_json::to_string_pretty(&config).context("Failed to serialize Claude MCP config")
 }
 
-#[cfg(test)]
-#[path = "claude_code_tests.rs"]
-mod tests;

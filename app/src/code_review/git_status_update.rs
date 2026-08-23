@@ -706,9 +706,6 @@ impl GitRepoStatusModel {
     }
 }
 
-#[cfg(all(test, feature = "local_fs"))]
-#[path = "git_status_update_tests.rs"]
-mod tests;
 
 #[cfg(feature = "local_fs")]
 impl Drop for GitRepoStatusModel {

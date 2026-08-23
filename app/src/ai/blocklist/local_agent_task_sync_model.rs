@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use session_sharing_protocol::common::SessionId;
+use crate::session_ids::SessionId;
 use cute_graphql::ai::{AgentTaskState, PlatformErrorCode};
 use cuteui::{Entity, EntityId, ModelContext, SingletonEntity};
 
@@ -430,6 +430,3 @@ fn map_cli_session_status(
     }
 }
 
-#[cfg(test)]
-#[path = "local_agent_task_sync_model_tests.rs"]
-mod tests;

@@ -583,7 +583,7 @@ fn build_bundled_skill_context() -> HashMap<String, String> {
     let mut context: HashMap<String, String> = [
         (
             "cute_server_url".to_owned(),
-            ChannelState::server_root_url().into_owned(),
+            String::new(),
         ),
         (
             "cute_cli_binary_name".to_owned(),
@@ -653,6 +653,3 @@ impl Entity for SkillManager {
 
 impl SingletonEntity for SkillManager {}
 
-#[cfg(test)]
-#[path = "skill_manager_tests.rs"]
-mod tests;

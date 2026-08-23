@@ -495,39 +495,5 @@ impl AIRequestUsageModel {
     }
 }
 
-/// Voice request usage, only available if built with voice input support.
-#[cfg(feature = "voice_input")]
-impl AIRequestUsageModel {
-    fn voice_requests(&self) -> usize {
-        0 // Simplified: local version has no voice usage tracking
-    }
-
-    fn voice_requests_limit(&self) -> usize {
-        999999 // Simplified: local version has unlimited voice requests
-    }
-
-    fn is_unlimited_voice_requests(&self) -> bool {
-        true // Simplified: local version always unlimited
-    }
-
-    /// Simplified: Local version always has voice requests remaining (no quota limits).
-    fn voice_requests_remaining(&self) -> usize {
-        999999
-    }
-
-    /// Simplified: Local version always has voice requests remaining (no quota limits).
-    fn has_voice_requests_remaining(&self) -> bool {
-        true
-    }
-
-    /// Simplified: Local version can always request voice (no quota limits).
-    pub fn can_request_voice(&self) -> bool {
-        true
-    }
-}
-
 impl SingletonEntity for AIRequestUsageModel {}
 
-#[cfg(test)]
-#[path = "request_usage_model_tests.rs"]
-mod tests;

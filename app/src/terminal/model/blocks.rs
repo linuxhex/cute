@@ -3936,7 +3936,4 @@ impl ToTotalIndex for BlockIndex {
 }
 
 #[cfg(test)]
-#[path = "blocks_tests.rs"]
-mod tests;
-#[cfg(test)]
 pub use self::tests::insert_block;

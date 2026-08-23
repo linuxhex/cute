@@ -14,8 +14,7 @@ use cute_core::errors::AnyhowErrorExt as _;
 //     oauth2::EndpointNotSet,    // HasRevocationUrl
 //     oauth2::EndpointSet,       // HasTokenUrl
 // >;
-use crate::auth::credentials::{AuthToken, Credentials};
-use crate::auth::user::User;
+use crate::auth::credentials::AuthToken;
 
 #[derive(Clone, Debug, serde::Deserialize)]
 #[allow(dead_code)]
@@ -29,48 +28,11 @@ pub const AMBIENT_WORKLOAD_TOKEN_HEADER: &str = "X-Warp-Ambient-Workload-Token";
 pub const CLOUD_AGENT_ID_HEADER: &str = "X-Warp-Cloud-Agent-ID";
 const AMBIENT_WORKLOAD_TOKEN_DURATION: instant::Duration = instant::Duration::from_secs(3 * 60 * 60);
 
-#[allow(dead_code)]
-pub struct SyncedUserSettings {
-    pub is_cloud_conversation_storage_enabled: bool,
-    pub is_crash_reporting_enabled: bool,
-    pub is_telemetry_enabled: bool,
-}
-
-impl Default for SyncedUserSettings {
-    fn default() -> Self {
-        Self {
-            is_cloud_conversation_storage_enabled: false,
-            is_crash_reporting_enabled: false,
-            is_telemetry_enabled: false,
-        }
-    }
-}
-
-#[allow(dead_code)]
-pub struct FetchUserResult {
-    pub user: User,
-    pub credentials: Credentials,
-    pub from_refresh: bool,
-    pub llms: crate::ai::llms::ModelsByFeature,
-}
-
 #[cfg_attr(test, mockall::automock)]
 #[cfg_attr(not(target_family = "wasm"), async_trait)]
 #[cfg_attr(target_family = "wasm", async_trait(?Send))]
 pub trait AuthClient: 'static + Send + Sync {
     async fn get_or_refresh_access_token(&self) -> Result<AuthToken>;
-    #[allow(dead_code)]
-    async fn get_user_settings(&self) -> Result<Option<SyncedUserSettings>>;
-    #[allow(dead_code)]
-    async fn set_is_telemetry_enabled(&self, value: bool) -> Result<()>;
-    #[allow(dead_code)]
-    async fn set_is_crash_reporting_enabled(&self, value: bool) -> Result<()>;
-    #[allow(dead_code)]
-    async fn set_is_cloud_conversation_storage_enabled(&self, value: bool) -> Result<()>;
-    #[allow(dead_code)]
-    async fn update_user_settings(&self, settings_snapshot: crate::settings::PrivacySettingsSnapshot) -> Result<()>;
-    #[allow(dead_code)]
-    async fn set_user_is_onboarded(&self) -> Result<bool>;
     #[allow(dead_code)]
     async fn list_api_keys(&self) -> Result<Vec<cute_graphql::queries::api_keys::ApiKeyProperties>>;
     async fn create_api_key(
@@ -97,30 +59,6 @@ impl ServerApi {
 impl AuthClient for ServerApi {
     async fn get_or_refresh_access_token(&self) -> Result<AuthToken> {
         self.access_token().await
-    }
-
-    async fn get_user_settings(&self) -> Result<Option<SyncedUserSettings>> {
-        Ok(Some(SyncedUserSettings::default()))
-    }
-
-    async fn set_is_telemetry_enabled(&self, _value: bool) -> Result<()> {
-        Ok(())
-    }
-
-    async fn set_is_crash_reporting_enabled(&self, _value: bool) -> Result<()> {
-        Ok(())
-    }
-
-    async fn set_is_cloud_conversation_storage_enabled(&self, _value: bool) -> Result<()> {
-        Ok(())
-    }
-
-    async fn update_user_settings(&self, _settings_snapshot: crate::settings::PrivacySettingsSnapshot) -> Result<()> {
-        Ok(())
-    }
-
-    async fn set_user_is_onboarded(&self) -> Result<bool> {
-        Ok(true)
     }
 
     async fn list_api_keys(&self) -> Result<Vec<cute_graphql::queries::api_keys::ApiKeyProperties>> {

@@ -1293,15 +1293,12 @@ pub mod json {
 
 use std::io::{self, BufWriter, Write};
 
-use cute_core::channel::ChannelState;
-
 use crate::ai::agent::{AIAgentText, AIAgentTextSection};
 use crate::code::editor_management::CodeSource;
 
 /// Constructs the Oz dashboard URL for a given run ID.
-fn run_url(run_id: &str) -> String {
-    let oz_root_url = ChannelState::oz_root_url();
-    format!("{oz_root_url}/runs/{run_id}")
+fn run_url(_run_id: &str) -> String {
+    String::new()
 }
 
 /// Execute a closure with a buffered stdout writer and flush it afterwards.

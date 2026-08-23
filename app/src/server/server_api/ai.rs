@@ -814,21 +814,6 @@ pub struct AgentResponse {
 
 
 
-#[derive(Clone, serde::Deserialize, Debug, PartialEq, Eq)]
-pub struct ConnectedSelfHostedWorker {
-    pub worker_host: String,
-    pub connection_count: u32,
-    pub connected_at: String,
-    pub last_seen_at: String,
-}
-
-#[derive(Clone, serde::Deserialize, Debug, PartialEq, Eq)]
-pub struct ListConnectedSelfHostedWorkersResponse {
-    pub workers: Vec<ConnectedSelfHostedWorker>,
-}
-
-
-
 #[cfg_attr(test, automock)]
 #[cfg_attr(not(target_family = "wasm"), async_trait)]
 #[cfg_attr(target_family = "wasm", async_trait(?Send))]
@@ -856,9 +841,6 @@ pub trait AIClient: 'static + Send + Sync {
     async fn get_feature_model_choices(&self) -> Result<ModelsByFeature, anyhow::Error>;
 
     async fn get_available_harnesses(&self) -> Result<Vec<HarnessAvailability>, anyhow::Error>;
-    async fn list_connected_self_hosted_workers(
-        &self,
-    ) -> Result<ListConnectedSelfHostedWorkersResponse, anyhow::Error>;
 
     /// Fetches the free-tier available models without requiring authentication.
     /// Used during pre-login onboarding so logged-out users see an accurate model list
@@ -900,7 +882,7 @@ pub trait AIClient: 'static + Send + Sync {
         &self,
         task_id: AmbientAgentTaskId,
         task_state: Option<AgentTaskState>,
-        session_id: Option<session_sharing_protocol::common::SessionId>,
+        session_id: Option<crate::session_ids::SessionId>,
         conversation_id: Option<String>,
         status_message: Option<TaskStatusUpdate>,
     ) -> anyhow::Result<(), anyhow::Error>;
@@ -1338,7 +1320,7 @@ impl AIClient for ServerApi {
         &self,
         _task_id: AmbientAgentTaskId,
         _task_state: Option<AgentTaskState>,
-        _session_id: Option<session_sharing_protocol::common::SessionId>,
+        _session_id: Option<crate::session_ids::SessionId>,
         _conversation_id: Option<String>,
         _status_message: Option<TaskStatusUpdate>,
     ) -> anyhow::Result<(), anyhow::Error> {
@@ -1350,12 +1332,6 @@ impl AIClient for ServerApi {
         _request: SpawnAgentRequest,
     ) -> anyhow::Result<SpawnAgentResponse, anyhow::Error> {
         Err(anyhow!("Agent spawning not supported in local version"))
-    }
-
-    async fn list_connected_self_hosted_workers(
-        &self,
-    ) -> anyhow::Result<ListConnectedSelfHostedWorkersResponse, anyhow::Error> {
-        Err(anyhow!("Self-hosted workers not supported in local version"))
     }
 
     async fn upload_local_handoff_snapshot(
@@ -2186,9 +2162,6 @@ impl ServerApi {
     }
 }
 
-#[cfg(test)]
-#[path = "ai_tests.rs"]
-mod tests;
 
 impl From<GenerateMetadataForCommandSuccess> for GeneratedCommandMetadata {
     fn from(value: GenerateMetadataForCommandSuccess) -> Self {

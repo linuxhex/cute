@@ -13,7 +13,6 @@ pub use input_classifier::{InputClassifierDecisionSource, InputType};
 use instant::Instant;
 use parking_lot::FairMutex;
 use serde::{Deserialize, Serialize};
-use session_sharing_protocol::common::InputMode;
 use settings::Setting as _;
 use cute_completer::completer::CompletionContext;
 use cute_core::features::FeatureFlag;
@@ -74,8 +73,6 @@ pub enum InputTypeAutoDetectionSource {
     RestoreSavedConfig,
     /// `set_input_config_for_classic_mode` reset (CtrlC, delete-all-left, etc.).
     ClassicModeReset,
-    /// Toggling voice input forced AI mode.
-    VoiceInputToggle,
     /// Inserting from the AI `@` context menu forced AI mode.
     AtContextMenuInsert,
 }
@@ -98,7 +95,7 @@ use crate::terminal::input::decorations::ParsedTokensSnapshot;
 use crate::terminal::model::rich_content::RichContentType;
 use crate::terminal::model::session::SessionId;
 use crate::terminal::{History, TerminalModel};
-use crate::{report_if_error, PrivacySettings};
+use crate::PrivacySettings;
 
 /// Cutoff score for deciding an user input matches a history command entry.
 const HISTORY_ENTRY_MATCH_CUTOFF: f32 = 0.9;
@@ -176,15 +173,6 @@ impl InputConfig {
 
     pub fn is_shell(&self) -> bool {
         self.input_type == InputType::Shell
-    }
-}
-
-impl From<InputConfig> for InputMode {
-    fn from(config: InputConfig) -> Self {
-        match config.input_type {
-            InputType::AI => InputMode::Agent,
-            InputType::Shell => InputMode::Terminal,
-        }
     }
 }
 
@@ -526,12 +514,6 @@ impl BlocklistAIInputModel {
         }
 
         if new_config.input_type.is_ai() {
-            AISettings::handle(ctx).update(ctx, |settings, ctx| {
-                let new_num_times = *settings.entered_agent_mode_num_times + 1;
-                report_if_error!(settings
-                    .entered_agent_mode_num_times
-                    .set_value(new_num_times, ctx));
-            });
         }
 
         self.input_config = new_config;

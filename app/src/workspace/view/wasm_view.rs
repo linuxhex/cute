@@ -1,6 +1,5 @@
 //! WASM-only view functions for the Workspace.
 
-use cute_core::channel::ChannelState;
 use cuteui::elements::{ChildView, Element};
 use cuteui::{AppContext, SingletonEntity, ViewContext, ViewHandle};
 
@@ -21,11 +20,6 @@ use crate::BlocklistAIHistoryModel;
 
 const TRANSCRIPT_PANEL_WIDTH: f32 = 280.0;
 
-/// Builds the OZ runs URL for viewing all cloud runs.
-fn build_oz_runs_url() -> String {
-    format!("{}/runs", ChannelState::oz_root_url())
-}
-
 impl Workspace {
     pub(super) fn build_open_in_warp_button(
         ctx: &mut ViewContext<Self>,
@@ -45,10 +39,9 @@ impl Workspace {
     pub(super) fn build_view_cloud_runs_button(
         ctx: &mut ViewContext<Self>,
     ) -> ViewHandle<ActionButton> {
-        let url = build_oz_runs_url();
         ctx.add_typed_action_view(|_ctx| {
-            ActionButton::new("View all cloud runs", SecondaryTheme).on_click(move |ctx| {
-                ctx.dispatch_typed_action(WorkspaceAction::OpenLink(url.clone()));
+            ActionButton::new("View all cloud runs", SecondaryTheme).on_click(move |_ctx| {
+                log::info!("Cloud runs view skipped in local version");
             })
         })
     }

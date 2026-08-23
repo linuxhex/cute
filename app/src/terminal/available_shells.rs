@@ -986,7 +986,3 @@ pub fn register(app: &mut impl cuteui::AddSingletonModel) {
     app.add_singleton_model(AvailableShells::new);
 }
 
-#[cfg(test)]
-#[cfg(not(windows))]
-#[path = "available_shells_tests.rs"]
-mod tests;

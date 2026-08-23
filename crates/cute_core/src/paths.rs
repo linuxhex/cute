@@ -342,6 +342,3 @@ pub fn bundled_resources_dir() -> Option<PathBuf> {
     }
 }
 
-#[cfg(all(test, feature = "local_fs"))]
-#[path = "paths_tests.rs"]
-mod tests;

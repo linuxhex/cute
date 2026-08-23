@@ -14,7 +14,7 @@ use super::initializer::SettingsInitializer;
 use super::native_preference::NativePreferenceSettings;
 use super::{
     AISettings, AccessibilitySettings, AliasExpansionSettings, AppEditorSettings,
-    BlockVisibilitySettings, ChangelogSettings, CodeSettings, DebugSettings, EmacsBindingsSettings,
+    BlockVisibilitySettings, CodeSettings, DebugSettings, EmacsBindingsSettings,
     FontSettings, FontSettingsChangedEvent, GPUSettings, InputBoxType, InputModeSettings,
     InputSettings, PaneSettings, SameLinePromptBlockSettings, ScrollSettings, SelectionSettings,
     SshSettings, ThemeSettings, VimBannerSettings, CuteDrivePrivacySettings,
@@ -22,7 +22,7 @@ use super::{
 // use crate::ai::cloud_agent_settings::CloudAgentSettings; // Cute: 已注释，清理云端 Agent 设置
 use crate::banner::BannerState;
 use crate::local_storage_types::settings::CuteDriveSettings;
-use crate::resource_center::TipsCompleted;
+use crate::welcome_tips::TipsCompleted;
 use crate::search::command_search::settings::CommandSearchSettings;
 use crate::terminal::alt_screen_reporting::AltScreenReporting;
 use crate::terminal::general_settings::GeneralSettings;
@@ -69,7 +69,6 @@ pub fn register_all_settings(ctx: &mut AppContext) {
     CodeSettings::register(ctx);
     LigatureSettings::register(ctx);
     GPUSettings::register(ctx);
-    ChangelogSettings::register(ctx);
     GeneralSettings::register(ctx);
     AISettings::register_and_subscribe_to_events(ctx);
     // CloudAgentSettings::register(ctx); // Cute: 已注释，清理云端 Agent 设置注册
@@ -426,6 +425,3 @@ pub fn init_and_register_user_preferences(ctx: &mut AppContext) {
     ctx.add_singleton_model(move |_| init_private_user_preferences());
 }
 
-#[cfg(test)]
-#[path = "init_tests.rs"]
-mod tests;

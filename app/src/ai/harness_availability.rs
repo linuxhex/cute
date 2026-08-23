@@ -10,17 +10,13 @@ use cute_core::features::FeatureFlag;
 use cute_core::user_preferences::GetUserPreferences;
 use cute_managed_secrets::client::SecretOwner;
 use cute_managed_secrets::{ManagedSecretManager, ManagedSecretValue};
-use cuteui::{Entity, ModelContext, RequestState, SingletonEntity};
+use cuteui::{Entity, ModelContext, SingletonEntity};
 
 use crate::ai::harness_display;
 // use crate::auth::auth_manager::{AuthManager, AuthManagerEvent};
 // use crate::auth::AuthStateProvider;
 use crate::network::{NetworkStatus, NetworkStatusEvent, NetworkStatusKind};
 use crate::report_error;
-use crate::server::retry_strategies::{
-    is_transient_graphql_or_http_error, OUT_OF_BAND_REQUEST_RETRY_STRATEGY,
-};
-use crate::server::server_api::ServerApiProvider;
 // use crate::local_storage_types::AuthManager; // Cute: 已禁用认证管理器
 // use crate::local_storage_types::AuthManagerEvent; // Cute: 已禁用认证管理器事件
 
@@ -222,61 +218,16 @@ impl HarnessAvailabilityModel {
     }
 
     fn fetch_auth_secrets(&mut self, harness: Harness, ctx: &mut ModelContext<Self>) {
-        let Some(agent_harness) = harness_to_graphql_harness(harness) else {
+        let Some(_agent_harness) = harness_to_graphql_harness(harness) else {
             return;
         };
 
-        // 注释掉登录状态检查 - 本地版本不需要
-        // if !AuthStateProvider::as_ref(ctx).get().is_logged_in() {
-        //     return;
-        // }
-
+        // ManagedSecretsClient removed: managed secrets not supported in local version
         self.auth_secrets
-            .insert(harness, AuthSecretFetchState::Loading);
-        self.auth_secret_retry_after.remove(&harness);
-
-        let api = ServerApiProvider::as_ref(ctx).get_managed_secrets_client();
-        ctx.spawn_with_retry_on_error_when(
-            move || {
-                let api = api.clone();
-                let agent_harness = agent_harness.clone();
-                async move { api.list_harness_auth_secrets(agent_harness).await }
-            },
-            OUT_OF_BAND_REQUEST_RETRY_STRATEGY,
-            is_transient_graphql_or_http_error,
-            move |me,
-                  result: RequestState<Vec<cute_graphql::managed_secrets::ManagedSecret>>,
-                  ctx| match result {
-                RequestState::RequestSucceeded(secrets) => {
-                    let entries = secrets
-                        .into_iter()
-                        .map(|s| AuthSecretEntry {
-                            owner: secret_owner_from_space(&s.owner),
-                            name: s.name,
-                        })
-                        .collect();
-                    me.auth_secrets
-                        .insert(harness, AuthSecretFetchState::Loaded(entries));
-                    me.auth_secret_retry_after.remove(&harness);
-                    ctx.emit(HarnessAvailabilityEvent::AuthSecretsLoaded);
-                }
-                RequestState::RequestFailedRetryPending(e) => {
-                    log::warn!("Failed to fetch harness auth secrets; retrying: {e:#}");
-                }
-                RequestState::RequestFailed(e) => {
-                    let msg = e.to_string();
-                    report_error!(e.context("Failed to fetch harness auth secrets"));
-                    me.auth_secrets
-                        .insert(harness, AuthSecretFetchState::Failed(msg));
-                    me.auth_secret_retry_after
-                        .insert(harness, Instant::now() + AUTH_SECRET_FETCH_FAILURE_COOLDOWN);
-                    // Notify subscribers so they can drop any
-                    // "Loading…" placeholder rendered during the
-                    // in-flight fetch and surface the error state.
-                    ctx.emit(HarnessAvailabilityEvent::AuthSecretsFetchFailed);
-                }
-            },
-        );
+            .insert(harness, AuthSecretFetchState::Failed(
+                "Managed secrets are not supported in local version".to_string()
+            ));
+        ctx.notify();
     }
 
     fn can_retry_auth_secret_fetch(&self, harness: Harness) -> bool {

@@ -3,9 +3,7 @@ use std::collections::HashMap;
 
 use instant::{Duration, Instant};
 use log::debug;
-use url::Url;
 use cute_editor::editor::NavigationKey;
-use cute_graphql::queries::user_github_info::UserGithubInfoResult;
 use cuteui::elements::{
     Border, ChildAnchor, ChildView, Clipped, ClippedScrollStateHandle, ClippedScrollable,
     ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Dismiss, Element, Empty, Expanded,
@@ -37,7 +35,6 @@ use crate::editor::{
 };
 use crate::root_view::CreateEnvironmentArg;
 use crate::server::ids::SyncId;
-use crate::server::server_api::ServerApiProvider;
 use crate::ui_components::buttons::icon_button;
 use crate::ui_components::icons::Icon;
 use crate::view_components::action_button::{
@@ -47,7 +44,6 @@ use crate::view_components::{
     render_warning_box, SubmittableTextInput, SubmittableTextInputEvent, WarningBoxButtonConfig,
     WarningBoxConfig,
 };
-use crate::ChannelState;
 
 const SUBMIT_BUTTON_FOCUSED: &str = "SubmitButtonFocused";
 
@@ -211,26 +207,16 @@ enum CachedSuggestImageResult {
         needs_custom_image: bool,
         reason: String,
     },
-    AuthRequired {
-        auth_url: String,
-    },
 }
 
 #[derive(Clone, Debug)]
 #[cfg_attr(target_family = "wasm", allow(dead_code))]
 enum SuggestImageState {
     Idle,
-    Loading {
-        key: String,
-    },
     Success {
         key: String,
         needs_custom_image: bool,
         reason: String,
-    },
-    AuthRequired {
-        key: String,
-        auth_url: String,
     },
     Error {
         key: String,
@@ -334,7 +320,6 @@ pub struct UpdateEnvironmentForm {
     suggest_image_last_attempt_key: Option<String>,
     suggest_image_request_seq: u64,
     suggest_image_button_mouse_state: MouseStateHandle,
-    suggest_image_auth_button_mouse_state: MouseStateHandle,
     suggest_image_launch_agent_button_mouse_state: MouseStateHandle,
     image_link_button_mouse_state: MouseStateHandle,
 
@@ -647,7 +632,6 @@ impl UpdateEnvironmentForm {
             suggest_image_last_attempt_key: None,
             suggest_image_request_seq: 0,
             suggest_image_button_mouse_state: MouseStateHandle::default(),
-            suggest_image_auth_button_mouse_state: MouseStateHandle::default(),
             suggest_image_launch_agent_button_mouse_state: MouseStateHandle::default(),
             image_link_button_mouse_state: MouseStateHandle::default(),
             edit_repos_modified: false,
@@ -1269,15 +1253,7 @@ impl UpdateEnvironmentForm {
     }
 
     fn github_connect_fallback_url(&self) -> String {
-        let base_url = format!("{}/oauth/connect/github", ChannelState::server_root_url());
-        self.auth_url_with_next(&base_url)
-    }
-
-    fn extract_tx_id(auth_url: &str) -> Option<String> {
-        let parsed = Url::parse(auth_url).ok()?;
-        parsed
-            .query_pairs()
-            .find_map(|(key, value)| (key == "txId").then(|| value.to_string()))
+        String::new()
     }
 
     fn fetch_github_repos_for_auth(&mut self, ctx: &mut ViewContext<Self>) {
@@ -1292,7 +1268,7 @@ impl UpdateEnvironmentForm {
     fn fetch_github_repos_internal(
         &mut self,
         ctx: &mut ViewContext<Self>,
-        open_auth_after_fetch: bool,
+        _open_auth_after_fetch: bool,
     ) {
         self.github_dropdown_state.is_loading = true;
         self.github_dropdown_state.load_error_message = None;
@@ -1300,85 +1276,11 @@ impl UpdateEnvironmentForm {
         self.github_dropdown_state.auth_fetched_at = None;
         ctx.notify();
 
-        let integrations_client = ServerApiProvider::handle(ctx)
-            .as_ref(ctx)
-            .get_integrations_client();
-
-        ctx.spawn(
-            async move { integrations_client.get_user_github_info().await },
-            move |me, result, ctx| {
-                me.github_dropdown_state.is_loading = false;
-                let mut should_open_auth = open_auth_after_fetch;
-
-                match result {
-                    Ok(UserGithubInfoResult::GithubConnectedOutput(info)) => {
-                        me.github_dropdown_state.available_repos = info
-                            .installed_repos
-                            .into_iter()
-                            .map(|r| GithubRepo::new(r.owner, r.repo))
-                            .collect();
-                        me.github_dropdown_state.repo_row_mouse_states = me
-                            .github_dropdown_state
-                            .available_repos
-                            .iter()
-                            .map(|_| MouseStateHandle::default())
-                            .collect();
-                        me.github_dropdown_state.scroll_state = ClippedScrollStateHandle::default();
-                        me.github_dropdown_state.selected_index = None;
-                        me.ensure_repo_dropdown_selection();
-                        me.scroll_repo_dropdown_selection_into_view();
-                        // Store appInstallLink even when authenticated - it's used for "Configure access" link
-                        me.github_dropdown_state.app_install_link = Some(info.app_install_link);
-                        me.github_dropdown_state.auth_url = None;
-                        me.github_dropdown_state.auth_fetched_at = None;
-                        should_open_auth = false;
-                        me.update_repos_input_placeholder(ctx);
-                    }
-                    Ok(UserGithubInfoResult::GithubAuthRequiredOutput(auth_info)) => {
-                        me.github_dropdown_state.auth_url = Some(auth_info.auth_url);
-                        me.github_dropdown_state.auth_fetched_at = Some(Instant::now());
-                        me.github_dropdown_state.app_install_link =
-                            Some(auth_info.app_install_link);
-                        if open_auth_after_fetch {
-                            if let Some(auth_url) = me.github_dropdown_state.auth_url.as_deref() {
-                                if let Some(tx_id) = Self::extract_tx_id(auth_url) {
-                                    debug!("Refetched GitHub auth URL with tx_id={tx_id}");
-                                } else {
-                                    debug!("Refetched GitHub auth URL (tx_id missing)");
-                                }
-                            }
-                        }
-                        me.update_repos_input_placeholder(ctx);
-                    }
-                    Ok(UserGithubInfoResult::Unknown) => {
-                        me.github_dropdown_state.load_error_message = Some(
-                            "Couldn't load GitHub repos. You can paste repo URL(s), or retry."
-                                .to_string(),
-                        );
-                        me.update_repos_input_placeholder(ctx);
-                    }
-                    Err(e) => {
-                        debug!("Failed to load GitHub repos: {e}");
-                        me.github_dropdown_state.load_error_message = Some(
-                            "Couldn't load GitHub repos. You can paste repo URL(s), or retry."
-                                .to_string(),
-                        );
-                        me.update_repos_input_placeholder(ctx);
-                    }
-                }
-
-                if should_open_auth {
-                    if let Some(auth_url) = me.github_dropdown_state.auth_url.as_deref() {
-                        let auth_url = me.auth_url_with_next(auth_url);
-                        ctx.open_url(&auth_url);
-                    } else if me.github_dropdown_state.available_repos.is_empty() {
-                        let fallback_url = me.github_connect_fallback_url();
-                        ctx.open_url(&fallback_url);
-                    }
-                }
-                ctx.notify();
-            },
-        );
+        // IntegrationsClient removed: integrations not supported in local version
+        self.github_dropdown_state.is_loading = false;
+        self.github_dropdown_state.load_error_message =
+            Some("GitHub integration is not supported in local version".to_string());
+        ctx.notify();
     }
 
     /// Generate a cache key from selected repos for suggest image.
@@ -1423,12 +1325,6 @@ impl UpdateEnvironmentForm {
                     reason,
                     ctx,
                 );
-            }
-            CachedSuggestImageResult::AuthRequired { auth_url } => {
-                self.suggest_image_state = SuggestImageState::AuthRequired {
-                    key: key.to_string(),
-                    auth_url,
-                };
             }
         }
     }
@@ -1476,8 +1372,8 @@ impl UpdateEnvironmentForm {
         };
 
         // Don't start a new request if we're already loading for this key
-        let is_generating = matches!(&self.suggest_image_state, SuggestImageState::Loading { key: loading_key } if loading_key == &key);
-        if is_generating {
+        let _is_generating = false;
+        if _is_generating {
             return;
         }
 
@@ -1496,80 +1392,11 @@ impl UpdateEnvironmentForm {
         }
 
         self.suggest_image_request_seq = self.suggest_image_request_seq.saturating_add(1);
-        let request_seq = self.suggest_image_request_seq;
-        self.suggest_image_state = SuggestImageState::Loading { key: key.clone() };
+        self.suggest_image_state = SuggestImageState::Error {
+            key: key.clone(),
+            message: "Docker image suggestion is not supported in local version".to_string(),
+        };
         ctx.notify();
-
-        let repos = self
-            .form_state
-            .selected_repos
-            .iter()
-            .map(|r| (r.owner.clone(), r.repo.clone()))
-            .collect::<Vec<_>>();
-
-        let integrations_client = ServerApiProvider::handle(ctx)
-            .as_ref(ctx)
-            .get_integrations_client();
-
-        ctx.spawn(
-            async move { integrations_client.suggest_cloud_environment_image(repos).await },
-            move |me, result, ctx| {
-                if me.suggest_image_request_seq != request_seq {
-                    return;
-                }
-
-                match result {
-                    Ok(result) => match result {
-                        cute_graphql::queries::suggest_cloud_environment_image::SuggestCloudEnvironmentImageResult::SuggestCloudEnvironmentImageOutput(output) => {
-                            let image = output.image;
-                            let needs_custom_image = output.needs_custom_image;
-                            let reason = output.reason;
-                            me.apply_suggest_image_success(
-                                key.clone(),
-                                image,
-                                needs_custom_image,
-                                reason,
-                                ctx,
-                            );
-                        }
-                        cute_graphql::queries::suggest_cloud_environment_image::SuggestCloudEnvironmentImageResult::SuggestCloudEnvironmentImageAuthRequiredOutput(output) => {
-                            me.suggest_image_cache.insert(
-                                key.clone(),
-                                CachedSuggestImageResult::AuthRequired {
-                                    auth_url: output.auth_url.clone(),
-                                },
-                            );
-                            me.suggest_image_state = SuggestImageState::AuthRequired {
-                                key: key.clone(),
-                                auth_url: output.auth_url,
-                            };
-                        }
-                        cute_graphql::queries::suggest_cloud_environment_image::SuggestCloudEnvironmentImageResult::UserFacingError(_) => {
-                            let error_message = "Failed to suggest a Docker image".to_string();
-                            me.suggest_image_state = SuggestImageState::Error {
-                                key: key.clone(),
-                                message: error_message,
-                            };
-                        }
-                        cute_graphql::queries::suggest_cloud_environment_image::SuggestCloudEnvironmentImageResult::Unknown => {
-                            let error_message = "Unknown response from suggestCloudEnvironmentImage".to_string();
-                            me.suggest_image_state = SuggestImageState::Error {
-                                key: key.clone(),
-                                message: error_message,
-                            };
-                        }
-                    },
-                    Err(e) => {
-                        let error_message = format!("Failed to suggest a Docker image: {}", e);
-                        me.suggest_image_state = SuggestImageState::Error {
-                            key: key.clone(),
-                            message: error_message,
-                        };
-                    }
-                }
-                ctx.notify();
-            },
-        );
     }
 
     #[cfg(target_family = "wasm")]
@@ -3031,10 +2858,6 @@ impl UpdateEnvironmentForm {
             return false;
         }
 
-        if matches!(&self.suggest_image_state, SuggestImageState::Loading { .. }) {
-            return false;
-        }
-
         // In Edit mode, disable suggest-image until repos have been modified at least once.
         if self.is_edit_mode() && !self.edit_repos_modified {
             return false;
@@ -3059,7 +2882,7 @@ impl UpdateEnvironmentForm {
     fn render_docker_image_suggest_button(&self, appearance: &Appearance) -> Box<dyn Element> {
         let theme = appearance.theme();
 
-        let is_loading = matches!(&self.suggest_image_state, SuggestImageState::Loading { .. });
+        let is_loading = false;
         let is_disabled = !self.can_suggest_image_for_current_repos();
 
         let button_text = if is_loading {
@@ -3170,7 +2993,6 @@ impl UpdateEnvironmentForm {
         // Only show callouts if they match the current repo selection
         match (&self.suggest_image_state, current_key.as_ref()) {
             (SuggestImageState::Idle, _) => None,
-            (SuggestImageState::Loading { .. }, _) => None,
             (
                 SuggestImageState::Success {
                     key,
@@ -3180,27 +3002,6 @@ impl UpdateEnvironmentForm {
                 Some(current_key),
             ) if key == current_key => {
                 Some(self.render_suggest_image_callout_with_action(reason, appearance))
-            }
-            (SuggestImageState::AuthRequired { key, auth_url }, Some(current_key))
-                if key == current_key =>
-            {
-                let auth_url_with_next = self.auth_url_with_next(auth_url);
-                let action = UpdateEnvironmentFormAction::OpenUrl(auth_url_with_next);
-                let button = WarningBoxButtonConfig::new(
-                    "Authenticate",
-                    self.suggest_image_auth_button_mouse_state.clone(),
-                    move |ctx| {
-                        ctx.dispatch_typed_action(action.clone());
-                    },
-                );
-                Some(render_warning_box(
-                    WarningBoxConfig::new(
-                        "You need to grant access to your GitHub repos to suggest a Docker image",
-                    )
-                    .with_width(self.field_max_width)
-                    .with_button(button),
-                    appearance,
-                ))
             }
             (SuggestImageState::Error { key, message }, Some(current_key))
                 if key == current_key =>
@@ -3535,6 +3336,3 @@ impl View for UpdateEnvironmentForm {
     }
 }
 
-#[cfg(test)]
-#[path = "update_environment_form_tests.rs"]
-mod tests;

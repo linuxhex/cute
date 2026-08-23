@@ -4,7 +4,7 @@ use cuteui::{Entity, ModelHandle, SingletonEntity};
 
 use crate::banner::BannerState;
 use crate::persistence::ModelEvent;
-use crate::resource_center::TipsCompleted;
+use crate::welcome_tips::TipsCompleted;
 use crate::settings::SettingsFileError;
 
 /// Interfaces that allow us to interact with global resources owned by the main

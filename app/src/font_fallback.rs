@@ -3,15 +3,8 @@ use std::sync::Arc;
 use lazy_static::lazy_static;
 use cuteui::fonts::ExternalFontFamily;
 
-use crate::ChannelState;
-
-fn url_for_font(family_name: &str, font_file: &str) -> String {
-    format!(
-        "{}/assets/client/static/fallback-fonts/{}/{}",
-        ChannelState::server_root_url(),
-        family_name,
-        font_file
-    )
+fn url_for_font(_family_name: &str, _font_file: &str) -> String {
+    String::new()
 }
 
 lazy_static! {

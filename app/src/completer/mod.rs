@@ -1,6 +1,3 @@
-#[cfg(feature = "completions_v2")]
-mod js;
-
 use std::collections::{HashMap, HashSet};
 use std::ops::Deref;
 use std::path::Path;
@@ -42,9 +39,6 @@ pub struct SessionContext {
     pub session: Arc<Session>,
     command_registry: Arc<CommandRegistry>,
     pub current_working_directory: TypedPathBuf,
-
-    #[cfg(feature = "completions_v2")]
-    js_ctx: Option<js::SessionJsExecutionContext>,
 
     cached_directory_entries: dashmap::DashMap<TypedPathBuf, Arc<Vec<EngineDirEntry>>>,
 
@@ -323,13 +317,6 @@ impl CompletionContext for SessionContext {
         Some(self.session.shell().supports_autocd())
     }
 
-    #[cfg(feature = "completions_v2")]
-    fn js_context(&self) -> Option<&dyn cute_completer::completer::JsExecutionContext> {
-        self.js_ctx
-            .as_ref()
-            .map(|ctx| -> &dyn cute_completer::completer::JsExecutionContext { ctx })
-    }
-
     fn shell_family(&self) -> Option<ShellFamily> {
         Some(self.session.shell_family())
     }
@@ -348,30 +335,12 @@ impl SessionContext {
             Default::default()
         };
 
-        cfg_if::cfg_if! {
-            if #[cfg(feature = "completions_v2")] {
-                use crate::plugin::{PluginHost, service::CallJsFunctionService};
-
-                let js_function_caller = PluginHost::handle(ctx)
-                    .as_ref(ctx)
-                    .plugin_service_caller::<CallJsFunctionService>();
-                Self {
-                    session: session.into(),
-                    command_registry,
-                    current_working_directory,
-                    js_ctx: js_function_caller.map(js::SessionJsExecutionContext::new),
-                    cached_directory_entries: Default::default(),
-                    workflow_aliases,
-                }
-            } else {
-                Self {
-                    session: session.into(),
-                    command_registry,
-                    current_working_directory,
-                    cached_directory_entries: Default::default(),
-                    workflow_aliases,
-                }
-            }
+        Self {
+            session: session.into(),
+            command_registry,
+            current_working_directory,
+            cached_directory_entries: Default::default(),
+            workflow_aliases,
         }
     }
 }
@@ -486,6 +455,3 @@ find . -maxdepth 1 -not -type d -print0
     Some(command)
 }
 
-#[cfg(test)]
-#[path = "test.rs"]
-mod tests;

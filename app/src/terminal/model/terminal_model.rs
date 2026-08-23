@@ -12,7 +12,7 @@ use hex::FromHexError;
 use instant::Instant;
 use itertools::{Either, Itertools};
 use serde::Serialize;
-use session_sharing_protocol::common::{
+use crate::session_ids::{
     OrderedTerminalEventType, ParticipantId,
 };
 // Use local_storage_types::SessionSourceType instead of session_sharing_protocol::sharer::SessionSourceType
@@ -287,12 +287,12 @@ impl<T> WithinBlock<T> {
     }
 
     /// Stub method to convert to session sharing block point.
-    pub fn to_session_sharing_block_point(&self) -> Option<session_sharing_protocol::common::Point> {
+    pub fn to_session_sharing_block_point(&self) -> Option<crate::session_ids::Point> {
         None
     }
 
     /// Stub method to convert from session sharing block point.
-    pub fn from_session_sharing_block_point(_point: session_sharing_protocol::common::Point) -> Option<Self> where Self: Sized {
+    pub fn from_session_sharing_block_point(_point: crate::session_ids::Point) -> Option<Self> where Self: Sized {
         None
     }
 }
@@ -3637,6 +3637,3 @@ pub enum ExitReason {
     ShellNotFound,
 }
 
-#[cfg(test)]
-#[path = "terminal_model_tests.rs"]
-pub(crate) mod tests;

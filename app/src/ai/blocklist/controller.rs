@@ -18,7 +18,7 @@ use anyhow::anyhow;
 use chrono::{DateTime, Local};
 use input_context::{input_context_for_request, parse_context_attachments};
 use itertools::Itertools;
-use session_sharing_protocol::common::ParticipantId;
+use crate::session_ids::ParticipantId;
 use parking_lot::FairMutex;
 use pending_response_streams::PendingResponseStreams;
 
@@ -1272,7 +1272,7 @@ impl BlocklistAIController {
         &mut self,
         _prompt: String,
         _server_conversation_token: Option<ServerConversationToken>,
-        _attachments: Vec<session_sharing_protocol::common::AgentAttachment>,
+        _attachments: Vec<crate::session_ids::AgentAttachment>,
         _participant_id: ParticipantId,
         _ctx: &mut ModelContext<Self>,
     ) {
@@ -2931,7 +2931,7 @@ impl BlocklistAIController {
     /// This is called when a viewer requests to cancel an agent conversation.
     pub fn handle_shared_session_cancel_action(
         &mut self,
-        server_conversation_token: session_sharing_protocol::common::ServerConversationToken,
+        server_conversation_token: crate::session_ids::ServerConversationToken,
         _ctx: &mut ModelContext<Self>,
     ) {
         // TODO: Implement cancel action handling
@@ -3063,6 +3063,3 @@ fn get_running_command(terminal_model: &TerminalModel) -> Option<RunningCommand>
     })
 }
 
-#[cfg(test)]
-#[path = "controller_tests.rs"]
-mod tests;

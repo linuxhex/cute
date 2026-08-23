@@ -78,3 +78,7 @@ notify-debouncer-full.workspace = true
 
 [build-dependencies]
 anyhow.workspace = true
+
+[dev-dependencies]
+virtual-fs.workspace = true
+tempfile.workspace = true

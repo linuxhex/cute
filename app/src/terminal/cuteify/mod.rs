@@ -3,7 +3,7 @@ pub mod settings;
 pub mod success_block;
 pub mod trigger_state;
 
-use channel_versions::overrides::TargetOS;
+use cute_util::target_os::TargetOS;
 use cuteui::AssetProvider;
 
 use crate::terminal::model::terminal_model::SubshellInitializationInfo;

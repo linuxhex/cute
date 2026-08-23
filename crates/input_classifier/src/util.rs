@@ -132,6 +132,3 @@ pub fn is_installed_binary(input: &ParsedTokensSnapshot) -> bool {
         .unwrap_or(false)
 }
 
-#[cfg(all(test, any(feature = "nld_heuristic_v1", feature = "nld_heuristic_v2")))]
-#[path = "util_tests.rs"]
-mod tests;

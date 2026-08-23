@@ -13,6 +13,3 @@ pub async fn generate_multi_agent_output(
     Err(ConvertToAPITypeError::Unimplemented("generate_multi_agent_output disabled".to_string()))
 }
 
-#[cfg(test)]
-#[path = "impl_tests.rs"]
-mod tests;

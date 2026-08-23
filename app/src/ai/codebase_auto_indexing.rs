@@ -10,6 +10,7 @@ use crate::settings::CodeSettings;
 pub(crate) enum CodebaseAutoIndexingSurface {
     #[allow(dead_code)]
     Local,
+    #[allow(dead_code)]
     Remote,
 }
 
@@ -22,6 +23,7 @@ impl CodebaseAutoIndexingSurface {
     }
 }
 
+#[allow(dead_code)]
 pub(crate) fn should_use_codebase_indexing(
     surface: CodebaseAutoIndexingSurface,
     _ctx: &AppContext,

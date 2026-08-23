@@ -58,7 +58,6 @@ pub enum AgentToolbarItemKind {
     RichInput,
 
     // Both
-    VoiceInput,
     // Renamed from ImageAttach; alias preserves existing user toolbar configs.
     #[serde(alias = "ImageAttach")]
     FileAttach,
@@ -75,7 +74,7 @@ pub enum AgentToolbarItemKind {
 impl AgentToolbarItemKind {
     pub fn available_in(&self) -> ToolbarAvailability {
         match self {
-            Self::ContextChip(_) | Self::VoiceInput | Self::FileAttach | Self::ShareSession => {
+            Self::ContextChip(_) | Self::FileAttach | Self::ShareSession => {
                 ToolbarAvailability::Both
             }
             Self::ModelSelector
@@ -107,8 +106,7 @@ impl AgentToolbarItemKind {
             | Self::ModelSelector
             | Self::NLDToggle
             | Self::ContextWindowUsage
-            | Self::RichInput
-            | Self::VoiceInput => true,
+            | Self::RichInput => true,
         }
     }
 
@@ -117,7 +115,6 @@ impl AgentToolbarItemKind {
             Self::ContextChip(_) => "Context Chip",
             Self::ModelSelector => "Model Selector",
             Self::NLDToggle => "Autodetection",
-            Self::VoiceInput => "Voice Input",
             Self::FileAttach => "Attach File",
             Self::ContextWindowUsage => "Context Usage",
             Self::FileExplorer => "File Explorer",
@@ -134,7 +131,6 @@ impl AgentToolbarItemKind {
             Self::ContextChip(kind) => kind.udi_icon(),
             Self::ModelSelector => Some(Icon::Oz),
             Self::NLDToggle => Some(Icon::NLD),
-            Self::VoiceInput => Some(Icon::Microphone),
             Self::FileAttach => Some(Icon::Plus),
             Self::ContextWindowUsage => Some(Icon::ConversationContext0),
             Self::FileExplorer => Some(Icon::FileCopy),
@@ -193,7 +189,6 @@ impl AgentToolbarItemKind {
         // {
         //     items.push(Self::HandoffToCloud);
         // }
-        items.push(Self::VoiceInput);
         items.push(Self::FileAttach);
         items
     }
@@ -207,7 +202,6 @@ impl AgentToolbarItemKind {
         items.extend([
             Self::ModelSelector,
             Self::NLDToggle,
-            Self::VoiceInput,
             Self::FileAttach,
             Self::ContextWindowUsage,
         ]);
@@ -227,7 +221,6 @@ impl AgentToolbarItemKind {
     pub fn cli_default_left() -> Vec<Self> {
         let mut items = vec![
             Self::FileAttach,
-            Self::VoiceInput,
             Self::ContextChip(ContextChipKind::GitDiffStats),
         ];
         items.push(Self::FileExplorer);
@@ -257,7 +250,6 @@ impl AgentToolbarItemKind {
             Self::FileExplorer,
             Self::RichInput,
             Self::FileAttach,
-            Self::VoiceInput,
             Self::Settings,
         ]);
         items
