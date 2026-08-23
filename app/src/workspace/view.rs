@@ -17256,9 +17256,9 @@ impl Workspace {
         let tab_bar_left_padding = self.compute_tab_bar_left_padding(ctx);
         if knowledge_center_closed && !self.is_theme_chooser_open() {
             let left_toolbar_buttons = config
-                .left_items()
-                .into_iter()
-                .filter_map(|item| self.render_header_toolbar_button(&item, appearance, ctx))
+                .left_items_ref()
+                .iter()
+                .filter_map(|item| self.render_header_toolbar_button(item, appearance, ctx))
                 .collect::<Vec<_>>();
             let left_toolbar_button_count = left_toolbar_buttons.len();
             for (index, button) in left_toolbar_buttons.into_iter().enumerate() {
@@ -17600,8 +17600,8 @@ impl Workspace {
             );
         }
 
-        for item in config.right_items() {
-            if let Some(button) = self.render_header_toolbar_button(&item, appearance, ctx) {
+        for item in config.right_items_ref().iter() {
+            if let Some(button) = self.render_header_toolbar_button(item, appearance, ctx) {
                 target.add_child(button);
             }
         }
@@ -17692,9 +17692,9 @@ impl Workspace {
         }
 
         let side_button_count = config
-            .left_items()
-            .into_iter()
-            .chain(config.right_items())
+            .left_items_ref()
+            .iter()
+            .chain(config.right_items_ref().iter())
             .filter(|item| item.is_available(ctx))
             .count();
         let side_buttons_width = side_button_count as f32 * SIDE_BUTTON_FOOTPRINT;
@@ -18225,7 +18225,7 @@ impl Workspace {
                 .header_toolbar_chip_selection
                 .clone();
             let mut prev_panel_added = false;
-            for item in config.left_items() {
+            for item in config.left_items_ref().iter() {
                 Self::add_panel_with_separator(
                     &mut main_content,
                     &mut prev_panel_added,
@@ -18243,7 +18243,7 @@ impl Workspace {
                 prev_panel_added = true;
             }
 
-            for item in config.right_items() {
+            for item in config.right_items_ref().iter() {
                 Self::add_panel_with_separator(
                     &mut main_content,
                     &mut prev_panel_added,
@@ -18723,7 +18723,7 @@ impl Workspace {
                 .clone();
             let pane_group = self.active_tab_pane_group().as_ref(app);
 
-            for item in config.left_items() {
+            for item in config.left_items_ref().iter() {
                 Self::add_panel_with_separator(
                     &mut panels_view,
                     &mut prev_panel_added,
@@ -18832,13 +18832,13 @@ impl Workspace {
 
     fn is_mailbox_on_left(config: &HeaderToolbarChipSelection) -> bool {
         config
-            .left_items()
+            .left_items_ref()
             .contains(&HeaderToolbarItemKind::NotificationsMailbox)
     }
 
     fn tabs_panel_side(config: &HeaderToolbarChipSelection) -> PanelPosition {
         if config
-            .left_items()
+            .left_items_ref()
             .contains(&HeaderToolbarItemKind::TabsPanel)
         {
             PanelPosition::Left

@@ -98,12 +98,18 @@ impl HeaderToolbarItemKind {
     }
 
     pub fn default_left() -> Vec<Self> {
-        vec![Self::TabsPanel, Self::ToolsPanel, Self::AgentManagement]
+        Self::DEFAULT_LEFT.to_vec()
     }
 
     pub fn default_right() -> Vec<Self> {
-        vec![Self::CodeReview]
+        Self::DEFAULT_RIGHT.to_vec()
     }
+
+    /// Default layouts as static slices so [`super::tab_settings::HeaderToolbarChipSelection`]
+    /// can hand them out without allocating — the toolbar is rebuilt every frame.
+    pub(crate) const DEFAULT_LEFT: &'static [Self] =
+        &[Self::TabsPanel, Self::ToolsPanel, Self::AgentManagement];
+    pub(crate) const DEFAULT_RIGHT: &'static [Self] = &[Self::CodeReview];
 
     /// All toolbar item variants (availability filtering is done at the call site).
     pub fn all_items() -> Vec<Self> {

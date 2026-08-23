@@ -253,24 +253,41 @@ pub enum HeaderToolbarChipSelection {
 }
 
 impl HeaderToolbarChipSelection {
-    pub fn left_items(&self) -> Vec<super::header_toolbar_item::HeaderToolbarItemKind> {
+    /// Borrowed view of the left-side items. Returns `Cow` so neither variant
+    /// allocates: `Default` hands back a static slice, `Custom` borrows its
+    /// `Vec`. The toolbar is rebuilt every frame, so the allocating
+    /// [`Self::left_items`] showed up as per-frame garbage.
+    pub fn left_items_ref(
+        &self,
+    ) -> std::borrow::Cow<'_, [super::header_toolbar_item::HeaderToolbarItemKind]> {
         use super::header_toolbar_item::HeaderToolbarItemKind;
         match self {
-            Self::Default => HeaderToolbarItemKind::default_left(),
-            Self::Custom { left, .. } => left.clone(),
+            Self::Default => std::borrow::Cow::Borrowed(HeaderToolbarItemKind::DEFAULT_LEFT),
+            Self::Custom { left, .. } => std::borrow::Cow::Borrowed(left.as_slice()),
         }
+    }
+
+    /// Borrowed view of the right-side items. See [`Self::left_items_ref`].
+    pub fn right_items_ref(
+        &self,
+    ) -> std::borrow::Cow<'_, [super::header_toolbar_item::HeaderToolbarItemKind]> {
+        use super::header_toolbar_item::HeaderToolbarItemKind;
+        match self {
+            Self::Default => std::borrow::Cow::Borrowed(HeaderToolbarItemKind::DEFAULT_RIGHT),
+            Self::Custom { right, .. } => std::borrow::Cow::Borrowed(right.as_slice()),
+        }
+    }
+
+    pub fn left_items(&self) -> Vec<super::header_toolbar_item::HeaderToolbarItemKind> {
+        self.left_items_ref().into_owned()
     }
 
     pub fn right_items(&self) -> Vec<super::header_toolbar_item::HeaderToolbarItemKind> {
-        use super::header_toolbar_item::HeaderToolbarItemKind;
-        match self {
-            Self::Default => HeaderToolbarItemKind::default_right(),
-            Self::Custom { right, .. } => right.clone(),
-        }
+        self.right_items_ref().into_owned()
     }
 
     pub fn contains_item(&self, item: &super::header_toolbar_item::HeaderToolbarItemKind) -> bool {
-        self.left_items().contains(item) || self.right_items().contains(item)
+        self.left_items_ref().contains(item) || self.right_items_ref().contains(item)
     }
 }
 
