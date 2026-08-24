@@ -60,6 +60,7 @@ use crate::workspace::tab_settings::{
 };
 use crate::workspace::{
     PaneViewLocator, TabBarDropTargetData, TabBarLocation, TabContextMenuAnchor, WorkspaceAction,
+    TAB_BAR_HEIGHT,
 };
 use crate::BlocklistAIHistoryModel;
 
@@ -69,6 +70,17 @@ pub const TAB_BAR_BORDER_HEIGHT: f32 = 1.0;
 /// calculation assumes this same value when deciding how many tabs fit, so the
 /// two must stay in sync — keep it here as the single definition.
 pub const MAX_TAB_WIDTH: f32 = 200.0;
+
+/// Height of the rounded tab card itself (excluding the vertical margin that
+/// separates it from the tab bar's top/bottom edges).
+///
+/// This must be set explicitly: `Flex` passes its own `constraint.min.y`
+/// straight through to shrinkable children, and the tab bar is laid out with
+/// `ConstrainedBox::with_height(TAB_BAR_HEIGHT)` (min == max), so without a
+/// hard height here the card stretches to fill whatever the bar leaves over
+/// after margins. Adjusting the card's padding has no effect on its outer
+/// height for the same reason.
+const TAB_HEIGHT: f32 = 22.0;
 const TAB_INDICATOR_HEIGHT: f32 = 14.0;
 
 /// True when the user has opted into vertical tabs and the feature flag is on.
@@ -1998,15 +2010,20 @@ impl UiComponent for TabComponent<'_> {
             // Arc 风格：3px 间距。必须在 `Shrinkable` 内部 —— `Container`
             // 不转发 `parent_data()`，包在外面会让 `Flex` 认为 tab 不可收缩。
             //
-            // 垂直 margin 是必需的：`Flex` 会把自身的 `min.y` 原样透传给可伸缩
-            // 子元素，而 tab bar 是 `with_height(TAB_BAR_HEIGHT)`（min == max），
-            // 不留 margin 的话卡片会被强制撑满整条 bar 的高度。
+            // `ConstrainedBox::with_height` 是必需的：`Flex` 会把自身的 `min.y`
+            // 原样透传给可伸缩子元素，而 tab bar 是 `with_height(TAB_BAR_HEIGHT)`
+            // （min == max），不钉死高度的话卡片会被撑满整条 bar 减去 margin 的
+            // 全部空间（改内部 padding 对外框高度没有任何影响）。
             Shrinkable::new(
                 1.0,
-                Container::new(full_tab)
-                    .with_vertical_margin(4.)
-                    .with_margin_left(3.)
-                    .finish(),
+                Container::new(
+                    ConstrainedBox::new(full_tab)
+                        .with_height(TAB_HEIGHT)
+                        .finish(),
+                )
+                .with_vertical_margin((TAB_BAR_HEIGHT - TAB_HEIGHT) / 2.)
+                .with_margin_left(3.)
+                .finish(),
             )
         } else {
             Shrinkable::new(
