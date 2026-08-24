@@ -464,6 +464,7 @@ extern "C" {
     fn open_save_file_picker(callback: *mut c_void, default_filename: id, default_directory: id);
     fn open_url(urlString: id);
     fn set_titlebar_height(window: id, height: f64);
+    fn set_window_always_on_top(window: id, alwaysOnTop: BOOL);
 }
 
 pub type FrameCaptureCallback = Box<dyn FnOnce(platform::CapturedFrame) + Send + 'static>;
@@ -976,6 +977,10 @@ impl platform::Window for Window {
     fn set_titlebar_height(&self, height: f64) {
         self.0.set_titlebar_height(height);
     }
+
+    fn set_always_on_top(&self, always_on_top: bool) {
+        self.0.set_always_on_top(always_on_top);
+    }
 }
 
 impl platform::WindowContext for Window {
@@ -1096,6 +1101,12 @@ impl WindowState {
     fn set_titlebar_height(&self, height: f64) {
         unsafe {
             set_titlebar_height(self.native_window, height);
+        }
+    }
+
+    fn set_always_on_top(&self, always_on_top: bool) {
+        unsafe {
+            set_window_always_on_top(self.native_window, always_on_top as BOOL);
         }
     }
 }

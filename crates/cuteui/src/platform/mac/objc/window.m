@@ -1056,6 +1056,22 @@ void set_titlebar_height(id window, CGFloat height) {
     }
 }
 
+// Toggles whether the window floats above other applications' windows.
+//
+// NSFloatingWindowLevel is the same level the quake-mode panel uses: it floats
+// over ordinary windows without covering the Dock, menu bar, or Spotlight.
+//
+// WarpPanel is skipped deliberately. The hotkey window sets its own floating
+// level in `positionPinnedPanel`, and dropping it back to NSNormalWindowLevel
+// here would make it disappear behind whatever the user was working in.
+void set_window_always_on_top(id window, BOOL alwaysOnTop) {
+    if ([window isKindOfClass:[WarpPanel class]]) {
+        return;
+    }
+
+    [window setLevel:(alwaysOnTop ? NSFloatingWindowLevel : NSNormalWindowLevel)];
+}
+
 void position_and_order_front(WarpWindow<WarpWindowProtocol> *window) {
     // Called from Rust to position ourselves and order front.
     // TODO: use NSUserDefaults to remember window locations.

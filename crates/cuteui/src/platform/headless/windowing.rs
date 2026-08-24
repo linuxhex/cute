@@ -210,6 +210,8 @@ impl platform::Window for Window {
 
     fn set_titlebar_height(&self, _height: f64) {}
 
+    fn set_always_on_top(&self, _always_on_top: bool) {}
+
     fn supports_transparency(&self) -> bool {
         false
     }

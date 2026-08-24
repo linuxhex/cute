@@ -3001,6 +3001,7 @@ impl Workspace {
         ws.sync_panel_positions_from_config(ctx);
         ws.sync_window_button_visibility(ctx);
         ws.update_titlebar_height(ctx);
+        ws.sync_always_on_top(ctx);
         // Seed the settings pane with the initial settings-file error (if
         // any) read from `GlobalResourceHandles`. Subsequent updates are
         // pushed by `subscribe_to_settings_errors` and `dismiss_workspace_banner`.
@@ -11184,6 +11185,19 @@ impl Workspace {
         }
     }
 
+    /// Pushes the persisted always-on-top preference onto this window.
+    ///
+    /// Window level is native state that a fresh window starts at its style's
+    /// default, so it has to be re-applied on every window creation — not just
+    /// when the user flips the setting.
+    pub fn sync_always_on_top(&self, ctx: &mut ViewContext<Self>) {
+        let always_on_top = *WindowSettings::as_ref(ctx).always_on_top;
+
+        if let Some(platform_window) = ctx.windows().platform_window(ctx.window_id()) {
+            platform_window.as_ref().set_always_on_top(always_on_top);
+        }
+    }
+
     fn request_notification_permissions_if_needed(&mut self, ctx: &mut ViewContext<Self>) {
         // Request permissions any time notifications are currently enabled.
         let current_mode = SessionSettings::as_ref(ctx).notifications.value().mode;
@@ -15663,6 +15677,15 @@ impl Workspace {
             WindowSettingsChangedEvent::ZoomLevel { .. } => {
                 self.update_titlebar_height(ctx);
             }
+            WindowSettingsChangedEvent::AlwaysOnTop { .. } => {
+                // The toggling window applies this to every window itself, but
+                // the setting can also change from a settings sync or a direct
+                // edit of the config file, so each window re-applies its own.
+                self.sync_always_on_top(ctx);
+            }
+            WindowSettingsChangedEvent::DimUnfocusedHeader { .. } => {
+                ctx.notify();
+            }
             _ => {}
         }
     }
@@ -19170,6 +19193,12 @@ impl Workspace {
 
         if *pane_settings.should_dim_inactive_panes {
             context.set.insert(flags::DIM_INACTIVE_PANES_FLAG);
+        }
+        if *window_settings.dim_unfocused_header {
+            context.set.insert(flags::DIM_UNFOCUSED_HEADER_FLAG);
+        }
+        if *window_settings.always_on_top {
+            context.set.insert(flags::ALWAYS_ON_TOP_FLAG);
         }
         if *window_settings.open_windows_at_custom_size {
             context.set.insert(flags::OPEN_WINDOWS_AT_CUSTOM_SIZE_FLAG);

@@ -37,6 +37,9 @@ impl WindowFocusDimming {
 
     /// Applies dimming overlay for headers and top bar areas.
     /// Takes height and background color parameters for maximum flexibility.
+    ///
+    /// Returns `element` untouched when the window is focused, or when the user
+    /// has turned off `appearance.window.dim_unfocused_header`.
     pub fn apply_panel_header_dimming(
         element: Box<dyn Element>,
         mouse_state: MouseStateHandle,
@@ -45,6 +48,10 @@ impl WindowFocusDimming {
         window_id: WindowId,
         ctx: &AppContext,
     ) -> Box<dyn Element> {
+        if !*WindowSettings::as_ref(ctx).dim_unfocused_header {
+            return element;
+        }
+
         if !Self::is_window_focused(window_id, ctx) {
             let background_opacity = WindowSettings::as_ref(ctx)
                 .background_opacity

@@ -447,6 +447,16 @@ pub trait Window: 'static + WindowContext + std::any::Any {
     fn uses_native_window_decorations(&self) -> bool;
     fn set_titlebar_height(&self, height: f64);
 
+    /// Sets whether this window floats above windows belonging to other
+    /// applications.
+    ///
+    /// Unlike [`WindowStyle::Pin`], which is fixed when the window is created,
+    /// this can be toggled at any point in the window's life. Implementations
+    /// must leave a pinned (quake-mode) window's level alone — it is already
+    /// floating for its own reasons, and lowering it would break the hotkey
+    /// window.
+    fn set_always_on_top(&self, always_on_top: bool);
+
     /// Whether any hardware supports window transparency
     fn supports_transparency(&self) -> bool;
     fn graphics_backend(&self) -> GraphicsBackend;

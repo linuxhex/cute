@@ -689,6 +689,15 @@ struct Inner {
     /// behavior, and so we must re-set the window level. In order to re-set it, we must store the
     /// intended window level.
     level: WindowLevel,
+    /// The level implied by the window's [`WindowStyle`] alone, before the
+    /// user's always-on-top preference is applied.
+    ///
+    /// Kept so `set_always_on_top` can tell "this window is at
+    /// `AlwaysOnTop` because the user asked for it" apart from "this window is
+    /// a quake-mode panel, which must stay floating regardless". Without it,
+    /// turning the preference off would drop the hotkey window behind whatever
+    /// the user was working in.
+    base_level: WindowLevel,
 }
 
 impl Inner {
@@ -783,6 +792,7 @@ impl Window {
             surface_size: initial_surface_size,
             surface_requires_reconfiguration: false,
             level: window_level_for_style(window_options.style),
+            base_level: window_level_for_style(window_options.style),
         }));
         Ok(window_id)
     }
@@ -1622,6 +1632,27 @@ impl crate::platform::Window for Window {
 
     fn set_titlebar_height(&self, height: f64) {
         self.titlebar_height.set(height as f32);
+    }
+
+    fn set_always_on_top(&self, always_on_top: bool) {
+        let mut inner = self.inner.borrow_mut();
+        let Some(inner) = inner.as_mut() else {
+            return;
+        };
+
+        // A window whose style already floats it (the quake-mode panel) or
+        // sinks it (a non-focus-stealing window) keeps that level — the user
+        // preference only governs ordinary windows.
+        if inner.base_level != WindowLevel::Normal {
+            return;
+        }
+
+        inner.level = if always_on_top {
+            WindowLevel::AlwaysOnTop
+        } else {
+            WindowLevel::Normal
+        };
+        inner.window.set_window_level(inner.level);
     }
 }
 

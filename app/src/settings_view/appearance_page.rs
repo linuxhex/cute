@@ -84,8 +84,9 @@ use crate::util::bindings;
 use crate::view_components::action_button::{ActionButton, ButtonSize, NakedTheme};
 use crate::view_components::{Dropdown, DropdownItem, FilterableDropdown};
 use crate::window_settings::{
-    BackgroundBlurRadius, BackgroundBlurTexture, BackgroundOpacity, LeftPanelVisibilityAcrossTabs,
-    OpenWindowsAtCustomSize, WindowSettings, WindowSettingsChangedEvent, ZoomLevel,
+    apply_always_on_top_to_all_windows, AlwaysOnTop, BackgroundBlurRadius, BackgroundBlurTexture,
+    BackgroundOpacity, DimUnfocusedHeader, LeftPanelVisibilityAcrossTabs, OpenWindowsAtCustomSize,
+    WindowSettings, WindowSettingsChangedEvent, ZoomLevel,
 };
 use crate::workspace::header_toolbar_editor::HeaderToolbarInlineEditor;
 use crate::workspace::tab_settings::{
@@ -202,6 +203,24 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
         )),
         context,
         flags::DIM_INACTIVE_PANES_FLAG,
+    ));
+
+    toggle_binding_pairs.push(ToggleSettingActionPair::new(
+        "dim unfocused window header",
+        builder(SettingsAction::AppearancePageToggle(
+            AppearancePageAction::ToggleDimUnfocusedHeader,
+        )),
+        context,
+        flags::DIM_UNFOCUSED_HEADER_FLAG,
+    ));
+
+    toggle_binding_pairs.push(ToggleSettingActionPair::new(
+        "always on top",
+        builder(SettingsAction::AppearancePageToggle(
+            AppearancePageAction::ToggleAlwaysOnTop,
+        )),
+        context,
+        flags::ALWAYS_ON_TOP_FLAG,
     ));
 
     app.register_fixed_bindings(vec![FixedBinding::empty(
@@ -509,6 +528,8 @@ pub enum AppearancePageAction {
     ToggleRespectSystemTheme,
     ToggleOpenWindowsAtCustomSize,
     ToggleDimInactivePanes,
+    ToggleDimUnfocusedHeader,
+    ToggleAlwaysOnTop,
     ToggleAllAvailableFonts,
     ToggleMatchNotebookToMonospaceFontSize,
     ToggleMatchAIToTerminalFontFamily,
@@ -638,6 +659,8 @@ impl TypedActionView for AppearanceSettingsPageView {
             ToggleRespectSystemTheme => self.toggle_respect_system_theme(ctx),
             ToggleAllAvailableFonts => self.toggle_all_available_fonts(ctx),
             ToggleDimInactivePanes => self.toggle_dim_inactive_panes(ctx),
+            ToggleDimUnfocusedHeader => self.toggle_dim_unfocused_header(ctx),
+            ToggleAlwaysOnTop => self.toggle_always_on_top(ctx),
             ToggleBlurTexture => self.toggle_blur_texture(ctx),
             ToggleLeftPanelVisibility => self.toggle_left_panel_visibility(ctx),
             SetInputMode {
@@ -1352,6 +1375,20 @@ impl AppearanceSettingsPageView {
             .is_supported_on_current_platform()
         {
             window_settings_widgets.push(Box::new(ToolsPanelStateScopeWidget::default()));
+        }
+
+        if window_settings
+            .always_on_top
+            .is_supported_on_current_platform()
+        {
+            window_settings_widgets.push(Box::new(AlwaysOnTopWidget::default()));
+        }
+
+        if window_settings
+            .dim_unfocused_header
+            .is_supported_on_current_platform()
+        {
+            window_settings_widgets.push(Box::new(DimUnfocusedHeaderWidget::default()));
         }
 
         if !window_settings_widgets.is_empty() {
@@ -2164,6 +2201,31 @@ impl AppearanceSettingsPageView {
                 }
             }
         });
+    }
+
+    pub fn toggle_dim_unfocused_header(&mut self, ctx: &mut ViewContext<Self>) {
+        WindowSettings::handle(ctx).update(ctx, |window_settings, ctx| {
+            report_if_error!(window_settings
+                .dim_unfocused_header
+                .toggle_and_save_value(ctx));
+        });
+        ctx.notify();
+    }
+
+    pub fn toggle_always_on_top(&mut self, ctx: &mut ViewContext<Self>) {
+        let enabled = WindowSettings::handle(ctx).update(ctx, |window_settings, ctx| {
+            match window_settings.always_on_top.toggle_and_save_value(ctx) {
+                Ok(new_value) => new_value,
+                Err(e) => {
+                    report_error!(e);
+                    // Fall back to the stored value so the windows below stay
+                    // consistent with what the setting actually reads as.
+                    *window_settings.always_on_top.value()
+                }
+            }
+        });
+        apply_always_on_top_to_all_windows(enabled, ctx);
+        ctx.notify();
     }
 
     pub fn toggle_blur_texture(&mut self, ctx: &mut ViewContext<Self>) {
@@ -3486,6 +3548,92 @@ impl SettingsWidget for DimInactivePanesWidget {
                 .build()
                 .on_click(move |ctx, _, _| {
                     ctx.dispatch_typed_action(AppearancePageAction::ToggleDimInactivePanes);
+                })
+                .finish(),
+            None,
+        )
+    }
+}
+
+#[derive(Default)]
+struct AlwaysOnTopWidget {
+    switch_state: SwitchStateHandle,
+}
+
+impl SettingsWidget for AlwaysOnTopWidget {
+    type View = AppearanceSettingsPageView;
+
+    fn search_terms(&self) -> &str {
+        "always on top float above other apps pin window"
+    }
+
+    fn render(
+        &self,
+        view: &Self::View,
+        appearance: &Appearance,
+        app: &AppContext,
+    ) -> Box<dyn Element> {
+        render_body_item::<AppearancePageAction>(
+            "Always on top".into(),
+            None,
+            LocalOnlyIconState::for_setting(
+                AlwaysOnTop::storage_key(),
+                AlwaysOnTop::sync_to_cloud(),
+                &mut view.local_only_icon_tooltip_states.borrow_mut(),
+                app,
+            ),
+            ToggleState::Enabled,
+            appearance,
+            appearance
+                .ui_builder()
+                .switch(self.switch_state.clone())
+                .check(*WindowSettings::as_ref(app).always_on_top)
+                .build()
+                .on_click(move |ctx, _, _| {
+                    ctx.dispatch_typed_action(AppearancePageAction::ToggleAlwaysOnTop);
+                })
+                .finish(),
+            None,
+        )
+    }
+}
+
+#[derive(Default)]
+struct DimUnfocusedHeaderWidget {
+    switch_state: SwitchStateHandle,
+}
+
+impl SettingsWidget for DimUnfocusedHeaderWidget {
+    type View = AppearanceSettingsPageView;
+
+    fn search_terms(&self) -> &str {
+        "dim unfocused window header tab bar inactive"
+    }
+
+    fn render(
+        &self,
+        view: &Self::View,
+        appearance: &Appearance,
+        app: &AppContext,
+    ) -> Box<dyn Element> {
+        render_body_item::<AppearancePageAction>(
+            "Dim unfocused window header".into(),
+            None,
+            LocalOnlyIconState::for_setting(
+                DimUnfocusedHeader::storage_key(),
+                DimUnfocusedHeader::sync_to_cloud(),
+                &mut view.local_only_icon_tooltip_states.borrow_mut(),
+                app,
+            ),
+            ToggleState::Enabled,
+            appearance,
+            appearance
+                .ui_builder()
+                .switch(self.switch_state.clone())
+                .check(*WindowSettings::as_ref(app).dim_unfocused_header)
+                .build()
+                .on_click(move |ctx, _, _| {
+                    ctx.dispatch_typed_action(AppearancePageAction::ToggleDimUnfocusedHeader);
                 })
                 .finish(),
             None,

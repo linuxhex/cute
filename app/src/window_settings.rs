@@ -78,7 +78,42 @@ define_settings_group!(WindowSettings, settings: [
         toml_path: "appearance.window.zoom_level",
         description: "The zoom level for the window, as a percentage.",
     },
+    dim_unfocused_header: DimUnfocusedHeader {
+        type: bool,
+        default: true,
+        supported_platforms: SupportedPlatforms::DESKTOP,
+        sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
+        private: false,
+        toml_path: "appearance.window.dim_unfocused_header",
+        description: "Whether the tab bar and panel headers are dimmed while the window is unfocused.",
+    },
+    always_on_top: AlwaysOnTop {
+        type: bool,
+        default: false,
+        supported_platforms: SupportedPlatforms::DESKTOP,
+        sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
+        private: false,
+        toml_path: "appearance.window.always_on_top",
+        description: "Whether windows float above windows of other applications.",
+    },
 ]);
+
+/// Applies the always-on-top preference to every currently-open window.
+///
+/// Window level is native state, not something the renderer derives from
+/// settings each frame, so it has to be pushed out explicitly — both when the
+/// user toggles the setting and when a new window is created.
+///
+/// Windows created with a non-default [`cuteui::platform::WindowStyle`] (the
+/// quake-mode panel, drag previews) ignore this; see
+/// `platform::Window::set_always_on_top`.
+pub fn apply_always_on_top_to_all_windows(always_on_top: bool, ctx: &AppContext) {
+    for window_id in ctx.windows().ordered_window_ids() {
+        if let Some(window) = ctx.windows().platform_window(window_id) {
+            window.set_always_on_top(always_on_top);
+        }
+    }
+}
 
 impl ZoomLevel {
     /// Available zoom values (percent): 50, 60, 70, 80, 90, 100, 110, 125, 150, 175, 200, 225, 250, 300, 350.
