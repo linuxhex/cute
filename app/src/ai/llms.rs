@@ -327,12 +327,18 @@ pub struct AvailableLLMs {
     /// The Warp "default" LLM.
     default_id: LLMId,
     choices: Vec<LLMInfo>,
+    #[serde(skip)]
+    choices_index: std::collections::HashMap<LLMId, usize>,
 
     #[serde(default)]
     preferred_codex_model_id: Option<LLMId>,
 }
 
 impl AvailableLLMs {
+    fn build_index(choices: &[LLMInfo]) -> std::collections::HashMap<LLMId, usize> {
+        choices.iter().enumerate().map(|(i, info)| (info.id.clone(), i)).collect()
+    }
+
     /// Constructs an `AvailableLLMs` instance from the given default ID and choices.
     ///
     /// If choices is empty, returns an error.
@@ -361,15 +367,18 @@ impl AvailableLLMs {
             default_id = fallback_default.id.clone();
         }
 
+        let choices_index = Self::build_index(&choices);
+
         Ok(Self {
             default_id,
             choices: choices.into_iter().collect(),
+            choices_index,
             preferred_codex_model_id,
         })
     }
 
     fn info_for_id(&self, id: &LLMId) -> Option<&LLMInfo> {
-        self.choices.iter().find(|info| info.id == *id)
+        self.choices_index.get(id).map(|&i| &self.choices[i])
     }
 
     /// Returns the info for the given id only if the model is usable (present
@@ -390,9 +399,12 @@ impl AvailableLLMs {
 
     #[cfg(feature = "integration_tests")]
     pub fn new_for_test(llm_name: &str) -> Self {
+        let choices = vec![LLMInfo::new_for_test(llm_name)];
+        let choices_index = Self::build_index(&choices);
         Self {
             default_id: llm_name.into(),
-            choices: vec![LLMInfo::new_for_test(llm_name)],
+            choices,
+            choices_index,
             preferred_codex_model_id: None,
         }
     }
@@ -435,12 +447,39 @@ impl ModelsByFeature {
 /// Returns the default AvailableLLMs for computer use.
 /// Used both in `ModelsByFeature::default()` and as a fallback in `get_computer_use_available()`.
 fn default_computer_use_llms() -> AvailableLLMs {
+    let choices = vec![LLMInfo {
+        display_name: "auto".to_owned(),
+        base_model_name: "auto".to_owned(),
+        id: "computer-use-agent-auto".to_owned().into(),
+        reasoning_level: None,
+        usage_metadata: LLMUsageMetadata {
+            request_multiplier: 1,
+            credit_multiplier: None,
+        },
+        description: None,
+        disable_reason: None,
+        vision_supported: true,
+        spec: None,
+        provider: LLMProvider::Unknown,
+        host_configs: HashMap::new(),
+        discount_percentage: None,
+        context_window: LLMContextWindow::default(),
+    }];
+    let choices_index = AvailableLLMs::build_index(&choices);
     AvailableLLMs {
         default_id: "computer-use-agent-auto".to_owned().into(),
-        choices: vec![LLMInfo {
-            display_name: "auto".to_owned(),
-            base_model_name: "auto".to_owned(),
-            id: "computer-use-agent-auto".to_owned().into(),
+        choices,
+        choices_index,
+        preferred_codex_model_id: None,
+    }
+}
+
+impl Default for ModelsByFeature {
+    fn default() -> Self {
+        let agent_mode_choices = vec![LLMInfo {
+            display_name: "auto (cost-efficient)".to_owned(),
+            base_model_name: "auto (cost-efficient)".to_owned(),
+            id: "auto".to_owned().into(),
             reasoning_level: None,
             usage_metadata: LLMUsageMetadata {
                 request_multiplier: 1,
@@ -454,78 +493,60 @@ fn default_computer_use_llms() -> AvailableLLMs {
             host_configs: HashMap::new(),
             discount_percentage: None,
             context_window: LLMContextWindow::default(),
-        }],
-        preferred_codex_model_id: None,
-    }
-}
-
-impl Default for ModelsByFeature {
-    fn default() -> Self {
+        }];
+        let coding_choices = vec![LLMInfo {
+            display_name: "auto (responsive)".to_owned(),
+            base_model_name: "auto (responsive)".to_owned(),
+            id: "auto".to_owned().into(),
+            reasoning_level: None,
+            usage_metadata: LLMUsageMetadata {
+                request_multiplier: 1,
+                credit_multiplier: None,
+            },
+            description: None,
+            disable_reason: None,
+            vision_supported: true,
+            spec: None,
+            provider: LLMProvider::Unknown,
+            host_configs: HashMap::new(),
+            discount_percentage: None,
+            context_window: LLMContextWindow::default(),
+        }];
+        let cli_agent_choices = vec![LLMInfo {
+            display_name: "auto".to_owned(),
+            base_model_name: "auto".to_owned(),
+            id: "cli-agent-auto".to_owned().into(),
+            reasoning_level: None,
+            usage_metadata: LLMUsageMetadata {
+                request_multiplier: 1,
+                credit_multiplier: None,
+            },
+            description: None,
+            disable_reason: None,
+            vision_supported: false,
+            spec: None,
+            provider: LLMProvider::Unknown,
+            host_configs: HashMap::new(),
+            discount_percentage: None,
+            context_window: LLMContextWindow::default(),
+        }];
         Self {
             agent_mode: AvailableLLMs {
                 default_id: "auto".to_owned().into(),
-                choices: vec![LLMInfo {
-                    display_name: "auto (cost-efficient)".to_owned(),
-                    base_model_name: "auto (cost-efficient)".to_owned(),
-                    id: "auto".to_owned().into(),
-                    reasoning_level: None,
-                    usage_metadata: LLMUsageMetadata {
-                        request_multiplier: 1,
-                        credit_multiplier: None,
-                    },
-                    description: None,
-                    disable_reason: None,
-                    vision_supported: true,
-                    spec: None,
-                    provider: LLMProvider::Unknown,
-                    host_configs: HashMap::new(),
-                    discount_percentage: None,
-                    context_window: LLMContextWindow::default(),
-                }],
+                choices_index: AvailableLLMs::build_index(&agent_mode_choices),
+                choices: agent_mode_choices,
                 preferred_codex_model_id: None,
             },
             coding: AvailableLLMs {
                 default_id: "auto".to_owned().into(),
-                choices: vec![LLMInfo {
-                    display_name: "auto (responsive)".to_owned(),
-                    base_model_name: "auto (responsive)".to_owned(),
-                    id: "auto".to_owned().into(),
-                    reasoning_level: None,
-                    usage_metadata: LLMUsageMetadata {
-                        request_multiplier: 1,
-                        credit_multiplier: None,
-                    },
-                    description: None,
-                    disable_reason: None,
-                    vision_supported: true,
-                    spec: None,
-                    provider: LLMProvider::Unknown,
-                    host_configs: HashMap::new(),
-                    discount_percentage: None,
-                    context_window: LLMContextWindow::default(),
-                }],
+                choices_index: AvailableLLMs::build_index(&coding_choices),
+                choices: coding_choices,
                 preferred_codex_model_id: None,
             },
             cli_agent: Some(AvailableLLMs {
                 default_id: "cli-agent-auto".to_owned().into(),
-                choices: vec![LLMInfo {
-                    display_name: "auto".to_owned(),
-                    base_model_name: "auto".to_owned(),
-                    id: "cli-agent-auto".to_owned().into(),
-                    reasoning_level: None,
-                    usage_metadata: LLMUsageMetadata {
-                        request_multiplier: 1,
-                        credit_multiplier: None,
-                    },
-                    description: None,
-                    disable_reason: None,
-                    vision_supported: false,
-                    spec: None,
-                    provider: LLMProvider::Unknown,
-                    host_configs: HashMap::new(),
-                    discount_percentage: None,
-                    context_window: LLMContextWindow::default(),
-                }],
+                choices_index: AvailableLLMs::build_index(&cli_agent_choices),
+                choices: cli_agent_choices,
                 preferred_codex_model_id: None,
             }),
             computer_use: Some(default_computer_use_llms()),

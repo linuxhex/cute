@@ -3030,7 +3030,6 @@ dependencies = [
  "directories",
  "dirs 6.0.0",
  "dunce",
- "email_address",
  "embed-resource",
  "embed_plist",
  "enclose",
@@ -3080,7 +3079,6 @@ dependencies = [
  "libsqlite3-sys",
  "line-ending",
  "log",
- "log-panics",
  "lsp",
  "lsp-types",
  "lz4_flex 0.11.6",
@@ -4554,14 +4552,6 @@ dependencies = [
  "sec1",
  "subtle",
  "zeroize",
-]
-
-[[package]]
-name = "email_address"
-version = "0.2.3"
-source = "git+https://github.com/warpdotdev/rust-email_address?branch=main#b3e5205b4efdc83832f230d8eb6894fd00a9ec32"
-dependencies = [
- "serde",
 ]
 
 [[package]]
