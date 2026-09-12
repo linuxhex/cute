@@ -204,16 +204,21 @@ impl MessageHydrator {
     where
         I: IntoIterator<Item = &'a str>,
     {
-        let mut failures = Vec::new();
-        // TODO(REMOTE-1266): Parallelize delivery acknowledgements for bursty
-        // batches once the parent-bridge restore path is hardened enough to
-        // tolerate a concurrent FuturesUnordered/join_all flow here.
-        for message_id in message_ids {
-            if let Err(err) = self.mark_message_delivered(message_id).await {
-                failures.push((message_id.to_string(), err));
-            }
-        }
-        failures
+        let ids: Vec<&str> = message_ids.into_iter().collect();
+        let results = futures::future::join_all(
+            ids.iter()
+                .map(|message_id| self.mark_message_delivered(message_id)),
+        )
+        .await;
+
+        ids.into_iter()
+            .zip(results)
+            .filter_map(|(id, result)| {
+                result
+                    .err()
+                    .map(|err| (id.to_string(), err))
+            })
+            .collect()
     }
 }
 

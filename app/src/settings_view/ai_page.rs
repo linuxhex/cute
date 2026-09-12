@@ -6379,9 +6379,6 @@ struct ApiKeysWidget {
     anthropic_api_key_editor: ViewHandle<EditorView>,
     google_api_key_editor: ViewHandle<EditorView>,
 
-    #[allow(dead_code)]
-    upgrade_highlight_index: HighlightedHyperlink,
-
     custom_inference_info_tooltip: MouseStateHandle,
     custom_inference_terms_index: HighlightedHyperlink,
     description_learn_more_index: HighlightedHyperlink,
@@ -6490,8 +6487,6 @@ impl ApiKeysWidget {
             openai_api_key_editor,
             anthropic_api_key_editor,
             google_api_key_editor,
-
-            upgrade_highlight_index: Default::default(),
 
             custom_inference_info_tooltip: Default::default(),
             custom_inference_terms_index: Default::default(),

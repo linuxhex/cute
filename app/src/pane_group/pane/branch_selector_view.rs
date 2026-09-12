@@ -1090,7 +1090,7 @@ impl BranchSelectorView {
         let mut body = Flex::row()
             .with_cross_axis_alignment(CrossAxisAlignment::Stretch);
 
-        // 左栏：分支列表 (最小280px)
+        // 左栏：分支列表 (最小200px)
         let left_column = self.render_branch_list(theme, font_family, font_size, &self.position_id);
         body.add_child(
             Shrinkable::new(
@@ -1104,13 +1104,13 @@ impl BranchSelectorView {
                         .with_padding_right(12.0)
                         .finish(),
                 )
-                .with_min_width(280.0)
+                .with_min_width(200.0)
                 .finish(),
             )
             .finish(),
         );
 
-        // 中栏：分支详情 (最小400px)
+        // 中栏：分支详情 (最小250px)
         let middle_column =
             self.render_branch_detail(theme, font_family, font_size, &self.position_id);
         body.add_child(
@@ -1125,13 +1125,13 @@ impl BranchSelectorView {
                         .with_padding_right(16.0)
                         .finish(),
                 )
-                .with_min_width(400.0)
+                .with_min_width(250.0)
                 .finish(),
             )
             .finish(),
         );
 
-        // 右栏：改动文件列表 (最小280px)
+        // 右栏：改动文件列表 (最小200px)
         let right_column = self.render_file_list(theme, font_family, font_size, &self.position_id);
         body.add_child(
             Shrinkable::new(
@@ -1144,7 +1144,7 @@ impl BranchSelectorView {
                         .with_padding_right(20.0)
                         .finish(),
                 )
-                .with_min_width(280.0)
+                .with_min_width(200.0)
                 .finish(),
             )
             .finish(),
@@ -2581,9 +2581,9 @@ impl View for BranchSelectorView {
 
     fn render(&self, app: &AppContext) -> Box<dyn Element> {
         let appearance = Appearance::as_ref(app);
-        // 整体最小宽度1400px，确保三栏都能舒适显示
+        // 最小宽度800px，三栏可收缩适应小窗口
         ConstrainedBox::new(self.render_content(appearance))
-            .with_min_width(1400.0)
+            .with_min_width(800.0)
             .finish()
     }
 }

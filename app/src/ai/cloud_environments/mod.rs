@@ -8,8 +8,8 @@ use crate::UserWorkspaces;
 
 // Re-export types from cloud_object::models::cloud_environment
 pub use crate::local_storage_types::models::cloud_environment::{
-    AmbientAgentEnvironment, AwsProviderConfig, BaseImage, CloudAmbientAgentEnvironment,
-    GcpProviderConfig, GithubRepo, ProvidersConfig,
+    AmbientAgentEnvironment, CloudAmbientAgentEnvironment,
+    GithubRepo,
 };
 
 /// Stub function: Get the owner for a new environment (team preference).

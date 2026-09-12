@@ -992,9 +992,12 @@ pub const MIN_SIDEBAR_WIDTH: f32 = 200.0;
 /// Maximum sidebar width ratio
 pub const MAX_SIDEBAR_WIDTH_RATIO: f32 = 0.4;
 
-/// Stub function for checking if file is markdown
-pub fn is_markdown_file(_path: impl AsRef<std::path::Path>) -> bool {
-    false
+/// Check if a file path has a markdown extension
+pub fn is_markdown_file(path: impl AsRef<std::path::Path>) -> bool {
+    path.as_ref()
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| matches!(ext.to_ascii_lowercase().as_str(), "md" | "markdown" | "mdx"))
 }
 
 /// Stub function for rich text styles

@@ -179,28 +179,6 @@ pub(crate) fn render_icon_with_status(
     )
 }
 
-/// Like [`render_icon_with_status`] but with a custom [`StatusBadgeStyle`]. The
-/// cloud-lobe path (`is_ambient`) ignores it.
-#[allow(dead_code)]
-pub(crate) fn render_icon_with_status_with_badge_style(
-    variant: IconWithStatusVariant,
-    total_size: f32,
-    overlay_extra_overhang_ratio: f32,
-    badge_style: StatusBadgeStyle,
-    theme: &CuteTheme,
-    status_container_background: CuteThemeFill,
-) -> Box<dyn Element> {
-    render_icon_with_status_with_animation(
-        variant,
-        total_size,
-        overlay_extra_overhang_ratio,
-        badge_style,
-        theme,
-        status_container_background,
-        None,
-    )
-}
-
 /// Cute: Full render function with animation support
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn render_icon_with_status_with_animation(
@@ -359,17 +337,6 @@ fn render_full_color_cli_agent_icon(agent: CLIAgent, total_size: f32) -> Box<dyn
 /// Builds the brand-circle container around `icon_element`. The circle's diameter is
 /// `circle_size(total)` and the icon glyph is `icon_size(total)`, with the rest going
 /// to symmetric padding around the glyph.
-/// The returned element is `circle_size(total)` wide; agent callers wrap it via
-/// `attach_status_overlay` to occupy the full `total_size` footprint.
-#[allow(dead_code)]
-fn render_circle(
-    icon_element: Box<dyn Element>,
-    background: CuteThemeFill,
-    total_size: f32,
-) -> Box<dyn Element> {
-    render_circle_with_animation(icon_element, background, total_size, None)
-}
-
 /// Cute: Render circle with optional animation phase (currently ignored - breathing glow removed from tabs)
 fn render_circle_with_animation(
     icon_element: Box<dyn Element>,

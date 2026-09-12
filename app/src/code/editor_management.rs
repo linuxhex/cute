@@ -15,24 +15,6 @@ use crate::code_review::code_review_view::CodeReviewView;
 use crate::pane_group::{PaneGroup, PaneId};
 use crate::workspace::PaneViewLocator;
 
-#[allow(dead_code)]
-pub struct CodeEditorSummary<'a> {
-    pub unsaved_changes: Vec<&'a CodeEditorStatus>,
-}
-
-impl<'a> CodeEditorSummary<'a> {
-    /// Create a summary from the currently open Code Editors.
-    #[allow(dead_code)]
-    pub fn new(editors: &'a [CodeEditorStatus]) -> Self {
-        let unsaved_changes = editors
-            .iter()
-            .filter(|editor| editor.unsaved_changes)
-            .collect();
-
-        Self { unsaved_changes }
-    }
-}
-
 #[derive(Copy, Clone)]
 pub struct CodeEditorStatus {
     #[allow(dead_code)]
@@ -267,7 +249,6 @@ struct CodePaneData {
     locator: PaneViewLocator,
 }
 
-// Allow dead_code here for wasm compilation
 #[allow(dead_code)]
 pub enum CodeManagerEvent {
     EditCompleted { action_id: AIAgentActionId },

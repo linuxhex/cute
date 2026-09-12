@@ -34,8 +34,8 @@ use cuteui::{AppContext, Entity, ModelContext, ModelHandle, ModelSpawner, Single
 
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent::{
-    AIAgentActionResultType, AIAgentExchange, AIAgentInput, AIAgentOutput, CancellationReason,
-    RenderableAIError, RequestFileEditsResult,
+    AIAgentExchange, AIAgentInput, AIAgentOutput, CancellationReason,
+    RenderableAIError,
 };
 use crate::ai::agent_sdk::driver::harness::{
     harness_model_env_vars, task_env_vars, HarnessCleanupDisposition, HarnessKind, HarnessRunner,
@@ -88,7 +88,6 @@ use crate::terminal::model::BlockId;
 use crate::terminal::view::ConversationRestorationInNewPaneType;
 
 pub(crate) mod attachments;
-pub(crate) mod cloud_provider;
 pub(crate) mod environment;
 mod error_classification;
 pub(crate) mod git_credentials;
@@ -229,8 +228,6 @@ pub struct AgentDriverOptions {
     /// determines which harness-specific path is taken (Oz transcript restore vs.
     /// third-party-harness payload rehydration).
     pub resume: Option<ResumeOptions>,
-    /// Cloud providers to configure within the agent's session.
-    pub cloud_providers: Vec<Box<dyn cloud_provider::CloudProvider>>,
     /// Resolved environment configuration, if any.
     pub environment: Option<AmbientAgentEnvironment>,
     /// Selected execution harness for this run.
@@ -285,9 +282,6 @@ pub struct AgentDriver {
     /// preparing the harness runner and cleared afterward.
     resume_payload: Option<ResumePayload>,
 
-    /// Cloud providers set up within this driver session.
-    cloud_providers: Vec<Box<dyn cloud_provider::CloudProvider>>,
-
     /// Resolved environment configuration.
     environment: Option<AmbientAgentEnvironment>,
 
@@ -310,12 +304,6 @@ pub struct AgentDriver {
     /// streamer recognizes the child role in driver-hosted processes.
     parent_run_id: Option<String>,
     third_party_harness_model_config: Option<HarnessModelConfig>,
-
-    /// Async writer that records `file` declarations for paths the agent creates or edits
-    /// via `RequestFileEdits`. Cloud handoff feature has been removed in local version.
-    /// `None` keeps the observer a pure no-op for local runs.
-    #[allow(dead_code)]
-    snapshot_file_writer: Option<snapshot::DeclarationsWriterHandle>,
 }
 
 pub(crate) enum SDKConversationOutputStatus {
@@ -413,8 +401,6 @@ pub enum AgentDriverError {
     EnvironmentNotFound(String),
     #[error("Environment setup failed: {0}")]
     EnvironmentSetupFailed(String),
-    #[error("Cloud provider setup failed")]
-    CloudProviderSetupFailed(#[from] cloud_provider::CloudProviderSetupError),
     #[error("Could not resolve working directory {}", path.display())]
     InvalidWorkingDirectory {
         path: PathBuf,
@@ -522,7 +508,6 @@ impl AgentDriver {
             idle_on_complete,
             secrets,
             resume,
-            cloud_providers,
             environment,
             selected_harness,
             third_party_harness_model_config,
@@ -568,8 +553,6 @@ impl AgentDriver {
 
         let mut env_vars = build_secret_env_vars(&secrets);
 
-        // Inject cloud provider env vars.
-        cloud_provider::collect_env_vars(&cloud_providers, &mut env_vars)?;
         // Clone before consuming for env vars; the field on `Self` is
         // also needed at register time.
         let parent_run_id_for_self = parent_run_id.clone();
@@ -622,7 +605,6 @@ impl AgentDriver {
         // read what it produces: feature enabled, cloud task run, and --no-snapshot not set.
         // Cloud handoff feature has been removed in local version, so snapshot_file_writer is always None.
         let snapshot_disabled_value = snapshot_disabled.unwrap_or(false);
-        let snapshot_file_writer = None;
 
         Ok(Self {
             terminal_driver,
@@ -635,7 +617,6 @@ impl AgentDriver {
             idle_on_complete,
             restored_conversation_id,
             resume_payload,
-            cloud_providers,
             environment,
             snapshot_disabled: snapshot_disabled_value,
             snapshot_upload_timeout: snapshot_upload_timeout
@@ -645,7 +626,6 @@ impl AgentDriver {
             run_conversation_id,
             parent_run_id: parent_run_id_for_self,
             third_party_harness_model_config,
-            snapshot_file_writer,
         })
     }
 
@@ -676,7 +656,6 @@ impl AgentDriver {
             idle_on_complete: None,
             restored_conversation_id: None,
             resume_payload: None,
-            cloud_providers: Vec::new(),
             environment: None,
             snapshot_disabled: false,
             snapshot_upload_timeout: snapshot::DEFAULT_SNAPSHOT_UPLOAD_TIMEOUT,
@@ -684,7 +663,6 @@ impl AgentDriver {
             run_conversation_id: None,
             parent_run_id: None,
             third_party_harness_model_config: None,
-            snapshot_file_writer: None,
         }
     }
 
@@ -1638,15 +1616,6 @@ impl AgentDriver {
             })
             .await?;
 
-        // Once the terminal session is bootstrapped, perform cloud provider setup before spawning MCP servers.
-        // MCP servers *may* rely on cloud provider credentials.
-        setup_events
-            .record_result(
-                SetupStep::CloudProviderSetup,
-                Self::setup_cloud_providers(&foreground),
-            )
-            .await?;
-
         // For the Oz harness only: set up MCP servers, model overrides, and profile information.
         if matches!(&task.harness, HarnessKind::Oz) {
             // Resolve MCP specs into existing server UUIDs and ephemeral installations.
@@ -2509,26 +2478,6 @@ impl AgentDriver {
                         .write_exchange_inputs(exchange)
                         .context("Failed to write exchange inputs"));
 
-                    // Forward any successful file-edit paths from this exchange's inputs to the
-                    // snapshot declarations writer so the end-of-run upload covers files written
-                    // outside any declared repo.
-                    if let Some(writer) = me.snapshot_file_writer.as_ref() {
-                        let mut paths = Vec::new();
-                        for input in &exchange.input {
-                            if let AIAgentInput::ActionResult { result, .. } = input {
-                                if let AIAgentActionResultType::RequestFileEdits(
-                                    RequestFileEditsResult::Success { updated_files, .. },
-                                ) = &result.result
-                                {
-                                    for updated in updated_files {
-                                        paths.push(updated.file_context.file_name.clone());
-                                    }
-                                }
-                            }
-                        }
-                        writer.append(paths);
-                    }
-
                     // Reset the idle timer only if we've already scheduled one.
                     // This handles the case where a follow-up query creates new exchanges after
                     // the conversation has finished and an idle timer was set.
@@ -2994,64 +2943,19 @@ impl AgentDriver {
         }
     }
 
-    /// Set up each cloud provider in sequence.
-    async fn setup_cloud_providers(spawner: &ModelSpawner<Self>) -> Result<(), AgentDriverError> {
-        let (mut providers, terminal_spawner) = spawner
-            .spawn(|me, ctx| {
-                let terminal_spawner = me.terminal_driver.update(ctx, |_, ctx| ctx.spawner());
-                // Temporarily take all cloud providers so we can move them onto the background thread.
-                //
-                // Since the Vec of cloud providers is owned by the AgentDriver model, which is
-                // itself owned by the UI framework, we can only mutate them in-place on the UI thread.
-                // So that `CloudProvider::setup` can be `async` _and_ take `&mut self`, the
-                // `setup_cloud_providers` future takes ownership of all the providers, and then moves
-                // them back to the UI thread. This is somewhat similar to how views and models are removed
-                // from the UI framework temporarily while being mutated.
-                let providers = std::mem::take(&mut me.cloud_providers);
-                (providers, terminal_spawner)
-            })
-            .await?;
-
-        let mut result = Ok(());
-
-        for provider in providers.iter_mut() {
-            let provider_result = provider.setup(terminal_spawner.clone()).await;
-            if provider_result.is_err() {
-                result = provider_result;
-                break;
-            }
-        }
-
-        // Restore the cloud providers.
-        spawner
-            .spawn(move |me, _| {
-                me.cloud_providers = providers;
-            })
-            .await?;
-
-        result?;
-        Ok(())
-    }
-
     /// Perform cleanup after the agent has finished running.
     async fn cleanup(spawner: ModelSpawner<Self>) {
-        let Ok((providers, task_id)) = spawner
-            .spawn(|me, _| (std::mem::take(&mut me.cloud_providers), me.task_id))
+        let Ok(task_id) = spawner
+            .spawn(|me, _| me.task_id.clone())
             .await
         else {
-            log::error!("Unable to retrieve cloud providers for cleanup");
+            log::error!("Unable to retrieve task_id for cleanup");
             return;
         };
 
         log::info!(
             "Ambient agent lifecycle: event=driver_cleanup_started task_id={task_id:?} next=terminal_process_exit"
         );
-
-        for provider in providers {
-            if let Err(err) = provider.cleanup().await {
-                report_error!(anyhow!(err).context("Unable to clean up cloud provider"));
-            }
-        }
     }
 
     /// Invoke the end-of-run snapshot upload pipeline if the feature flag is enabled and this

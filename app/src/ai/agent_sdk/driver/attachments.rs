@@ -1,21 +1,13 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
-use anyhow::Context;
 use base64::engine::general_purpose;
 use base64::Engine;
-use futures::future::join_all;
-use futures::TryStreamExt as _;
 use mime_guess::from_path;
-use tokio::fs;
-use tokio_util::io::StreamReader;
 
-use crate::ai::agent_sdk::retry::with_bounded_retry;
-use crate::ai::ambient_agent_types::task::{AttachmentInput, TaskAttachment};
-use crate::ai::ambient_agent_types::AmbientAgentTaskId;
+use crate::ai::ambient_agent_types::task::AttachmentInput;
 use crate::ai::attachment_utils::MAX_ATTACHMENT_SIZE_BYTES;
 use crate::server::server_api::ai::AIClient;
-use crate::server::server_api::presigned_upload::HttpStatusError;
 use crate::server::server_api::ServerApi;
 use crate::util::image::MIN_IMAGE_HEADER_SIZE;
 
@@ -38,160 +30,6 @@ pub(crate) async fn fetch_and_download_attachments(
 ) -> anyhow::Result<Option<String>> {
     // Image upload is disabled as cloud feature is removed.
     Ok(None)
-}
-
-/// Fetches handoff snapshot attachments for the active execution and downloads
-/// them into `{attachments_dir}/handoff/{attachment_uuid}` so the runtime's
-/// rehydration prompt references always point at a file that exists on disk.
-///
-/// Returns `Some(attachments_dir)` when at least one attachment wrote to disk, mirroring
-/// the contract of the sibling [`fetch_and_download_attachments`]. Partial failures are
-/// logged at WARN level inside this function; per-file errors are not surfaced to callers.
-///
-/// Fatal failures (listing the attachments, creating the handoff dir) return `Err`.
-#[allow(dead_code)]
-pub(crate) async fn fetch_and_download_handoff_snapshot_attachments(
-    _ai_client: Arc<dyn AIClient>,
-    _http_client: &http_client::Client,
-    _task_id: AmbientAgentTaskId,
-    _attachments_dir: PathBuf,
-) -> anyhow::Result<Option<String>> {
-    // Cloud handoff feature has been removed in local version.
-    // This function should not be called anymore.
-    log::warn!(
-        "fetch_and_download_handoff_snapshot_attachments called in local version where cloud handoff is disabled"
-    );
-    return Ok(None);
-}
-
-/// Downloads task attachments from presigned URLs and writes them to the filesystem.
-/// Downloads are performed concurrently using `join_all`.
-/// Makes a best-effort attempt to download all attachments, logging warnings for failures.
-/// The filename is already formatted by the server with UUID prefix (e.g., "uuid_filename.png").
-#[allow(dead_code)]
-async fn download_and_write_attachments(
-    attachments: Vec<TaskAttachment>,
-    attachment_dir: &Path,
-    http_client: &ServerApi,
-) -> anyhow::Result<()> {
-    fs::create_dir_all(attachment_dir)
-        .await
-        .context("Failed to create attachments directory")?;
-    log::info!(
-        "Created attachments directory at: {}",
-        attachment_dir.display()
-    );
-
-    let http = http_client.http_client();
-    let download_futures = attachments
-        .into_iter()
-        .map(|attachment| download_task_attachment(attachment, attachment_dir, http));
-    let results = join_all(download_futures).await;
-
-    let mut successful = 0;
-    let mut failed = 0;
-    for result in results {
-        match result {
-            Ok(()) => successful += 1,
-            Err(_) => failed += 1,
-        }
-    }
-
-    log::info!("Attachment download complete: {successful} successful, {failed} failed");
-
-    Ok(())
-}
-
-/// Download a single task attachment into `attachment_dir/<sanitized filename>`.
-///
-/// Delegates to [`download_attachment`] so transient failures retry on the shared schedule.
-#[allow(dead_code)]
-async fn download_task_attachment(
-    attachment: TaskAttachment,
-    attachment_dir: &Path,
-    http_client: &http_client::Client,
-) -> anyhow::Result<()> {
-    let safe_filename = Path::new(&attachment.filename)
-        .file_name()
-        .and_then(|n| n.to_str())
-        .ok_or_else(|| anyhow::anyhow!("Invalid filename for file_id={}", attachment.file_id))?
-        .to_string();
-
-    let file_path = attachment_dir.join(&safe_filename);
-    log::info!(
-        "Downloading attachment: {} -> {}",
-        attachment.filename,
-        file_path.display()
-    );
-
-    download_attachment(http_client, &attachment.download_url, &file_path).await?;
-
-    log::info!("Successfully wrote attachment to: {}", file_path.display());
-    Ok(())
-}
-
-/// Download a single handoff attachment into `file_path`, mapping failure to
-/// `(filename, error_message)` so the aggregator in
-/// [`fetch_and_download_handoff_snapshot_attachments`] can log and count per-file outcomes.
-#[allow(dead_code)]
-async fn download_handoff_entry(
-    attachment: TaskAttachment,
-    file_path: PathBuf,
-    http_client: &http_client::Client,
-) -> Result<(), (String, String)> {
-    // Factor `file_id` and `download_url` out before the retry closure so `attachment` is fully
-    // consumed up-front. The closure borrows the two fields it needs as references.
-    let TaskAttachment {
-        file_id,
-        download_url,
-        ..
-    } = attachment;
-    download_attachment(http_client, &download_url, &file_path)
-        .await
-        .map_err(|e| (file_id, format!("{e:#}")))
-}
-
-/// Shared download primitive: GET `download_url`, write the body to `file_path`, and retry
-/// transient HTTP failures on the shared bounded-backoff schedule. Non-2xx responses surface
-/// an [`HttpStatusError`] so the retry classifier can decide whether to retry.
-#[allow(dead_code)]
-async fn download_attachment(
-    http_client: &http_client::Client,
-    download_url: &str,
-    file_path: &Path,
-) -> anyhow::Result<()> {
-    let operation = format!("download attachment '{}'", file_path.display());
-    with_bounded_retry(&operation, || async {
-        let response = http_client
-            .get(download_url)
-            .send()
-            .await
-            .context("Failed to send download request")?;
-
-        if !response.status().is_success() {
-            let status = response.status();
-            let body = response.text().await.unwrap_or_default();
-            return Err(anyhow::Error::new(HttpStatusError {
-                status: status.as_u16(),
-                body: body.clone(),
-            })
-            .context(format!("Download failed with status {status}: {body}")));
-        }
-
-        // Stream the response body directly to disk instead of buffering the full payload
-        // in memory.
-        let mut file = fs::File::create(file_path)
-            .await
-            .context("Failed to create file")?;
-        let mut response_stream =
-            StreamReader::new(response.bytes_stream().map_err(std::io::Error::other));
-        tokio::io::copy(&mut response_stream, &mut file)
-            .await
-            .context("Failed to write file")?;
-
-        Ok(())
-    })
-    .await
 }
 
 /// Process a file attachment for ambient agent upload.

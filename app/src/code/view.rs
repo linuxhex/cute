@@ -16,9 +16,9 @@ use cuteui::clipboard::ClipboardContent;
 use cuteui::elements::{
     AcceptedByDropTarget, Align, Border, ChildAnchor, ChildView, Clipped, ConstrainedBox,
     Container, CornerRadius, CrossAxisAlignment, Draggable, DraggableState, DropTarget, Empty,
-    Expanded, Flex, Hoverable, MainAxisAlignment, MainAxisSize, MouseStateHandle,
-    OffsetPositioning, Padding, ParentAnchor, ParentElement, ParentOffsetBounds, Radius, Rect,
-    SavePosition, Shrinkable, Stack, Text,
+    Expanded, Flex, FormattedTextElement, Hoverable, MainAxisAlignment, MainAxisSize,
+    MouseStateHandle, OffsetPositioning, Padding, ParentAnchor, ParentElement, ParentOffsetBounds,
+    Radius, Rect, SavePosition, Shrinkable, Stack, Text,
 };
 use cuteui::fonts::{Properties, Style, Weight};
 use cuteui::keymap::EditableBinding;
@@ -241,6 +241,7 @@ pub struct CodeView {
     window_id: WindowId,
     drag_position: Option<TabBarDragPosition>,
     markdown_mode_segmented_control: Option<ViewHandle<MarkdownToggleView>>,
+    markdown_display_mode: MarkdownDisplayMode,
 }
 
 impl CodeView {
@@ -257,6 +258,7 @@ impl CodeView {
             window_id,
             drag_position: None,
             markdown_mode_segmented_control: None,
+            markdown_display_mode: MarkdownDisplayMode::Raw,
         }
     }
 
@@ -2110,6 +2112,39 @@ impl CodeView {
         self.tab_group.extend(to_extend);
         self.set_active_tab_index(active_tab_index, ctx);
     }
+
+    #[cfg(feature = "local_fs")]
+    fn render_markdown_preview(&self, tab: &TabData, app: &AppContext) -> Box<dyn Element> {
+        let appearance = Appearance::as_ref(app);
+        let theme = appearance.theme();
+        let font_family = appearance.ui_font_family();
+        let code_font_family = appearance.monospace_font_family();
+        let font_size = appearance.ui_font_size();
+        let font_color = theme.main_text_color(theme.background()).into_solid();
+
+        let text_content = tab
+            .editor_view
+            .as_ref(app)
+            .editor()
+            .as_ref(app)
+            .text(app)
+            .into_string();
+
+        match markdown_parser::parse_markdown(&text_content) {
+            Ok(formatted_text) => FormattedTextElement::new(
+                formatted_text,
+                font_size,
+                font_family,
+                code_font_family,
+                font_color,
+                Default::default(),
+            )
+            .finish(),
+            Err(_) => {
+                ChildView::new(&tab.editor_view).finish()
+            }
+        }
+    }
 }
 
 impl Entity for CodeView {
@@ -2124,6 +2159,13 @@ impl View for CodeView {
     fn render(&self, app: &AppContext) -> Box<dyn Element> {
         let tab = self.tab_at(self.active_tab_index);
         let body = if let Some(tab) = tab {
+            #[cfg(feature = "local_fs")]
+            let is_rendered_markdown = matches!(self.markdown_display_mode, MarkdownDisplayMode::Rendered)
+                && tab.location
+                    .as_ref()
+                    .map(|loc| is_markdown_file(std::path::Path::new(&loc.display_path())))
+                    .unwrap_or(false);
+
             match self.source {
                 CodeSource::AIAction { .. } => Flex::column()
                     .with_child(self.render_request_edit_action_header(tab, app))
@@ -2131,6 +2173,10 @@ impl View for CodeView {
                         Shrinkable::new(1., ChildView::new(&tab.editor_view).finish()).finish(),
                     )
                     .finish(),
+                #[cfg(feature = "local_fs")]
+                _ if is_rendered_markdown => {
+                    self.render_markdown_preview(tab, app)
+                }
                 _ => ChildView::new(&tab.editor_view).finish(),
             }
         } else {
@@ -2235,7 +2281,12 @@ impl TypedActionView for CodeView {
             }
             #[cfg(feature = "local_fs")]
             CodeViewAction::RenderMarkdown => {
-                // Cute: MarkdownViewer/Notebook was a cloud feature, keep in CodeEditor
+                self.markdown_display_mode = match self.markdown_display_mode {
+                    MarkdownDisplayMode::Rendered => MarkdownDisplayMode::Raw,
+                    MarkdownDisplayMode::Raw | MarkdownDisplayMode::Source => {
+                        MarkdownDisplayMode::Rendered
+                    }
+                };
             }
 
             CodeViewAction::DragOverIndex {

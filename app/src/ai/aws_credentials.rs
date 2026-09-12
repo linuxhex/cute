@@ -23,10 +23,6 @@ impl std::fmt::Display for LoadAwsCredentialsError {
 
 impl std::error::Error for LoadAwsCredentialsError {}
 
-pub(crate) fn aws_role_session_name(run_id: &str) -> String {
-    format!("Oz_Run_{run_id}")
-}
-
 pub trait AwsCredentialRefresher {
     fn register_model_event_dispatcher(
         &mut self,

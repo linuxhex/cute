@@ -1,13 +1,6 @@
 use std::collections::HashMap;
 use std::path::Path;
-#[cfg(feature = "local_fs")]
-use std::sync::Arc;
 
-#[cfg(feature = "local_fs")]
-#[cfg(not(target_family = "wasm"))]
-use diesel::SqliteConnection;
-#[cfg(feature = "local_fs")]
-use parking_lot::Mutex;
 use pathfinder_geometry::vector::vec2f;
 use uuid::Uuid;
 use cute_core::ui::appearance::Appearance;
@@ -36,8 +29,6 @@ use crate::banner::{Banner, BannerTextContent};
 use crate::local_storage_types::{CloudObject, Space};
 use crate::code::editor::view::{CodeEditorRenderOptions, CodeEditorView};
 use crate::persistence::ModelEvent;
-#[cfg(feature = "local_fs")]
-use crate::persistence::{database_file_path_for_scope, establish_ro_connection, PersistenceScope};
 use crate::local_storage_types::InitiatedBy;
 use crate::settings_view::mcp_servers::destructive_mcp_confirmation_dialog::{
     DestructiveMCPConfirmationDialog, DestructiveMCPConfirmationDialogEvent,
@@ -116,10 +107,6 @@ pub struct MCPServersEditPageView {
     destructive_mcp_confirmation_dialog: ViewHandle<DestructiveMCPConfirmationDialog>,
     log_out_icon_button_mouse_handle: MouseStateHandle,
     editing_disabled_banner: ViewHandle<Banner<()>>,
-
-    #[cfg(feature = "local_fs")]
-    #[allow(dead_code)]
-    database_connection: Option<Arc<Mutex<SqliteConnection>>>,
 }
 
 impl MCPServersEditPageView {
@@ -185,15 +172,6 @@ impl MCPServersEditPageView {
             .with_icon(Icon::Warning)
         });
 
-        #[cfg(feature = "local_fs")]
-        let database_connection = database_file_path_for_scope(&PersistenceScope::App)
-            .to_str()
-            .and_then(|db_url| {
-                establish_ro_connection(db_url)
-                    .ok()
-                    .map(|conn| Arc::new(Mutex::new(conn)))
-            });
-
         Self {
             server_card_item_id: None,
             server_model: ServerModel::None,
@@ -206,9 +184,6 @@ impl MCPServersEditPageView {
             destructive_mcp_confirmation_dialog,
             log_out_icon_button_mouse_handle: Default::default(),
             editing_disabled_banner,
-
-            #[cfg(feature = "local_fs")]
-            database_connection,
         }
     }
 

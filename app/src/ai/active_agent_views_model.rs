@@ -69,7 +69,7 @@ impl ConversationOrTaskId {
 }
 
 /// State of the focused terminal view and the active conversation in that terminal view.
-#[derive(Clone)]
+#[derive(Clone, Copy)]
 struct FocusedTerminalState {
     #[cfg_attr(target_family = "wasm", allow(dead_code))]
     focused_terminal_id: EntityId,
@@ -90,6 +90,12 @@ pub struct ActiveAgentViewsModel {
     ambient_sessions: HashMap<EntityId, AmbientAgentTaskId>,
     /// Tracks when each conversation was last opened/focused for sorting purposes.
     last_opened_times: HashMap<ConversationOrTaskId, DateTime<Utc>>,
+    /// Reverse index: conversation_id → terminal_view_id for O(1) lookup.
+    conversation_to_terminal: HashMap<AIConversationId, EntityId>,
+    /// Reverse index: ambient_task_id → terminal_view_id for O(1) lookup.
+    ambient_task_to_terminal: HashMap<AmbientAgentTaskId, EntityId>,
+    /// Reverse index: terminal_view_id → window_id for O(1) lookup.
+    terminal_to_window: HashMap<EntityId, WindowId>,
 }
 
 impl Entity for ActiveAgentViewsModel {
@@ -106,6 +112,9 @@ impl ActiveAgentViewsModel {
             agent_view_handles: HashMap::new(),
             ambient_sessions: HashMap::new(),
             last_opened_times: HashMap::new(),
+            conversation_to_terminal: HashMap::new(),
+            ambient_task_to_terminal: HashMap::new(),
+            terminal_to_window: HashMap::new(),
         }
     }
 
@@ -114,14 +123,17 @@ impl ActiveAgentViewsModel {
         terminal_view_id: EntityId,
         conversation_id: Option<ConversationOrTaskId>,
     ) {
-        for focused_terminal_state in self.focused_terminal_states.values_mut() {
-            if focused_terminal_state.focused_terminal_id == terminal_view_id
-                && !matches!(
-                    focused_terminal_state.active_conversation_id,
-                    Some(ConversationOrTaskId::TaskId(_))
-                )
-            {
-                focused_terminal_state.active_conversation_id = conversation_id;
+        // Use reverse index for O(1) lookup of the window owning this terminal.
+        if let Some(window_id) = self.terminal_to_window.get(&terminal_view_id).copied() {
+            if let Some(state) = self.focused_terminal_states.get_mut(&window_id) {
+                if state.focused_terminal_id == terminal_view_id
+                    && !matches!(
+                        state.active_conversation_id,
+                        Some(ConversationOrTaskId::TaskId(_))
+                    )
+                {
+                    state.active_conversation_id = conversation_id;
+                }
             }
         }
 
@@ -175,6 +187,8 @@ impl ActiveAgentViewsModel {
             .active_conversation_id()
         {
             register_agent_event_consumer(conversation_id, terminal_view_id, ctx);
+            self.conversation_to_terminal
+                .insert(conversation_id, terminal_view_id);
         }
 
         ctx.subscribe_to_model(controller, move |model, event, ctx| match event {
@@ -183,6 +197,9 @@ impl ActiveAgentViewsModel {
             } => {
                 let conv_id = ConversationOrTaskId::ConversationId(*conversation_id);
                 model.last_opened_times.insert(conv_id, Utc::now());
+                model
+                    .conversation_to_terminal
+                    .insert(*conversation_id, terminal_view_id);
 
                 // Update the focused conversation in whichever window owns this terminal view.
                 // We ignore agent view changes if we are focused on an ambient conversation,
@@ -208,6 +225,7 @@ impl ActiveAgentViewsModel {
                 model
                     .last_opened_times
                     .remove(&ConversationOrTaskId::ConversationId(*conversation_id));
+                model.conversation_to_terminal.remove(conversation_id);
 
                 // Clear the focused conversation in whichever window owns this terminal view.
                 model.update_focused_conversation_for_terminal(terminal_view_id, None);
@@ -235,9 +253,10 @@ impl ActiveAgentViewsModel {
                 .upgrade(ctx)
                 .and_then(|c| c.as_ref(ctx).agent_view_state().active_conversation_id());
 
-            // If the focused terminal is the one being unregistered, clear the focused state.
-            self.focused_terminal_states
-                .retain(|_, state| state.focused_terminal_id != terminal_pane_id);
+            // Use reverse index for O(1) cleanup instead of O(windows) retain scan.
+            if let Some(window_id) = self.terminal_to_window.remove(&terminal_pane_id) {
+                self.focused_terminal_states.remove(&window_id);
+            }
             if self
                 .last_focused_terminal_state
                 .as_ref()
@@ -249,6 +268,7 @@ impl ActiveAgentViewsModel {
             if let Some(conversation_id) = closed_conversation_id {
                 // The pane-close path bypasses exit_agent_view_internal, so
                 // unregister the streamer consumer here.
+                self.conversation_to_terminal.remove(&conversation_id);
                 unregister_agent_event_consumer(conversation_id, terminal_pane_id, ctx);
                 ctx.emit(ActiveAgentViewsEvent::ConversationClosed { conversation_id });
             }
@@ -285,8 +305,9 @@ impl ActiveAgentViewsModel {
                 focused_terminal_id: terminal_view_id,
                 active_conversation_id,
             };
-            self.last_focused_terminal_state = Some(new_state.clone());
+            self.last_focused_terminal_state = Some(new_state);
             self.focused_terminal_states.insert(window_id, new_state);
+            self.terminal_to_window.insert(terminal_view_id, window_id);
         } else {
             self.focused_terminal_states.remove(&window_id);
         }
@@ -361,7 +382,8 @@ impl ActiveAgentViewsModel {
         window_id: WindowId,
         ctx: &mut ModelContext<Self>,
     ) {
-        if self.focused_terminal_states.remove(&window_id).is_some() {
+        if let Some(state) = self.focused_terminal_states.remove(&window_id) {
+            self.terminal_to_window.remove(&state.focused_terminal_id);
             ctx.emit(ActiveAgentViewsEvent::WindowClosed);
         }
     }
@@ -374,9 +396,15 @@ impl ActiveAgentViewsModel {
         task_id: AmbientAgentTaskId,
         ctx: &mut ModelContext<Self>,
     ) {
-        self.ambient_sessions
-            .retain(|view_id, id| *view_id == terminal_view_id || *id != task_id);
+        // Use reverse index to evict old mapping for this task_id in O(1)
+        // instead of O(n) retain scan over all ambient sessions.
+        if let Some(old_view_id) = self.ambient_task_to_terminal.get(&task_id).copied() {
+            if old_view_id != terminal_view_id {
+                self.ambient_sessions.remove(&old_view_id);
+            }
+        }
         let existing = self.ambient_sessions.insert(terminal_view_id, task_id);
+        self.ambient_task_to_terminal.insert(task_id, terminal_view_id);
         if existing != Some(task_id) {
             self.last_opened_times
                 .insert(ConversationOrTaskId::TaskId(task_id), Utc::now());
@@ -392,7 +420,12 @@ impl ActiveAgentViewsModel {
         ctx: &mut ModelContext<Self>,
     ) {
         if let Some(task_id) = self.ambient_sessions.remove(&terminal_view_id) {
-            if !self.ambient_sessions.values().any(|id| *id == task_id) {
+            // Clean up ambient task reverse index.
+            if self.ambient_task_to_terminal.get(&task_id) == Some(&terminal_view_id) {
+                self.ambient_task_to_terminal.remove(&task_id);
+            }
+            // Use reverse index for O(1) check instead of O(n) values scan.
+            if !self.ambient_task_to_terminal.contains_key(&task_id) {
                 self.last_opened_times
                     .remove(&ConversationOrTaskId::TaskId(task_id));
                 ctx.emit(ActiveAgentViewsEvent::AmbientSessionClosed { task_id });
@@ -407,17 +440,16 @@ impl ActiveAgentViewsModel {
         conversation_id: AIConversationId,
         ctx: &AppContext,
     ) -> Option<EntityId> {
-        self.agent_view_handles
-            .iter()
-            .find_map(|(terminal_view_id, handles)| {
-                let controller = handles.controller.upgrade(ctx)?;
-                controller
-                    .as_ref(ctx)
-                    .agent_view_state()
-                    .active_conversation_id()
-                    .is_some_and(|id| id == conversation_id)
-                    .then_some(*terminal_view_id)
-            })
+        let terminal_view_id = self.conversation_to_terminal.get(&conversation_id)?;
+        // Verify the handle is still alive.
+        let handles = self.agent_view_handles.get(terminal_view_id)?;
+        let controller = handles.controller.upgrade(ctx)?;
+        controller
+            .as_ref(ctx)
+            .agent_view_state()
+            .active_conversation_id()
+            .is_some_and(|id| id == conversation_id)
+            .then_some(*terminal_view_id)
     }
 
     /// Returns true if the conversation is currently open
@@ -438,20 +470,19 @@ impl ActiveAgentViewsModel {
         conversation_id: AIConversationId,
         ctx: &AppContext,
     ) -> Option<ModelHandle<ActiveSession>> {
-        for handles in self.agent_view_handles.values() {
-            let Some(controller) = handles.controller.upgrade(ctx) else {
-                continue;
-            };
-            let is_active = controller
-                .as_ref(ctx)
-                .agent_view_state()
-                .active_conversation_id()
-                .is_some_and(|id| id == conversation_id);
-            if is_active {
-                return handles.active_session.upgrade(ctx);
-            }
+        let terminal_view_id = self.conversation_to_terminal.get(&conversation_id)?;
+        let handles = self.agent_view_handles.get(terminal_view_id)?;
+        let controller = handles.controller.upgrade(ctx)?;
+        let is_active = controller
+            .as_ref(ctx)
+            .agent_view_state()
+            .active_conversation_id()
+            .is_some_and(|id| id == conversation_id);
+        if is_active {
+            handles.active_session.upgrade(ctx)
+        } else {
+            None
         }
-        None
     }
 
     /// Returns the controller for a conversation if it's currently active
@@ -461,19 +492,19 @@ impl ActiveAgentViewsModel {
         conversation_id: AIConversationId,
         ctx: &AppContext,
     ) -> Option<ModelHandle<AgentViewController>> {
-        for handles in self.agent_view_handles.values() {
-            if let Some(controller) = handles.controller.upgrade(ctx) {
-                let is_active = controller
-                    .as_ref(ctx)
-                    .agent_view_state()
-                    .active_conversation_id()
-                    .is_some_and(|id| id == conversation_id);
-                if is_active {
-                    return Some(controller);
-                }
-            }
+        let terminal_view_id = self.conversation_to_terminal.get(&conversation_id)?;
+        let handles = self.agent_view_handles.get(terminal_view_id)?;
+        let controller = handles.controller.upgrade(ctx)?;
+        let is_active = controller
+            .as_ref(ctx)
+            .agent_view_state()
+            .active_conversation_id()
+            .is_some_and(|id| id == conversation_id);
+        if is_active {
+            Some(controller)
+        } else {
+            None
         }
-        None
     }
 
     /// Returns the last opened time for a conversation, used for sorting active conversations.
@@ -486,9 +517,7 @@ impl ActiveAgentViewsModel {
         &self,
         task_id: AmbientAgentTaskId,
     ) -> Option<EntityId> {
-        self.ambient_sessions
-            .iter()
-            .find_map(|(view_id, id)| (*id == task_id).then_some(*view_id))
+        self.ambient_task_to_terminal.get(&task_id).copied()
     }
 
     /// Returns the terminal view ID that has an active conversation with the given ID.
@@ -497,21 +526,19 @@ impl ActiveAgentViewsModel {
         conversation_id: AIConversationId,
         ctx: &AppContext,
     ) -> Option<EntityId> {
-        for (terminal_view_id, handles) in &self.agent_view_handles {
-            let Some(controller) = handles.controller.upgrade(ctx) else {
-                continue;
-            };
-            let is_active = controller
-                .as_ref(ctx)
-                .agent_view_state()
-                .active_conversation_id()
-                .is_some_and(|id| id == conversation_id);
-            if is_active {
-                return Some(*terminal_view_id);
-            }
+        let terminal_view_id = self.conversation_to_terminal.get(&conversation_id)?;
+        let handles = self.agent_view_handles.get(terminal_view_id)?;
+        let controller = handles.controller.upgrade(ctx)?;
+        let is_active = controller
+            .as_ref(ctx)
+            .agent_view_state()
+            .active_conversation_id()
+            .is_some_and(|id| id == conversation_id);
+        if is_active {
+            Some(*terminal_view_id)
+        } else {
+            None
         }
-
-        None
     }
 
     pub fn get_terminal_view_id_for_entry(

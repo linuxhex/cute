@@ -1,13 +1,14 @@
 #![allow(dead_code)]
 
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::anyhow;
 use async_trait::async_trait;
 use futures::channel::mpsc;
-use uuid::Uuid;
+use futures::StreamExt;
 use cute_cli::agent::Harness;
 use cute_multi_agent_api as api;
 use cuteui::r#async::{SpawnedFutureHandle, Timer};
@@ -39,14 +40,16 @@ const RESTORE_FETCH_BACKOFF_STEPS: &[u64] = &[1, 2, 5, 10];
 /// Retries still happen in case the error was spurious, but at a much
 /// lower frequency to avoid log spam.
 const RESTORE_FETCH_PERMANENT_BACKOFF_STEPS: &[u64] = &[30];
-/// How often (milliseconds) the drain timer checks for SSE events.
-const SSE_DRAIN_INTERVAL_MS: u64 = 500;
 /// Cap killed-run tombstones while keeping normal sessions well below the limit.
 const MAX_KILLED_RUN_IDS: usize = 1024;
 /// Max child runs fetched per cold-start `?ancestor_run_id=` REST seed in
 /// viewer mode. Matches the legacy `OrchestrationViewerModel` poller's value
 /// (the server caps at 100 anyway).
 const VIEWER_MODE_SEED_FETCH_LIMIT: i32 = 100;
+
+/// Monotonic counter for lifecycle event IDs. Cheaper than Uuid::new_v4()
+/// (no RNG call, no 36-char String allocation) while still unique within a process.
+static LIFECYCLE_EVENT_ID_COUNTER: AtomicU64 = AtomicU64::new(1);
 
 /// Per-event item delivered from the SSE background task to the entity.
 struct SseStreamItem {
@@ -65,10 +68,18 @@ struct SseConnectionState {
     /// Snapshot of `watched_run_ids` at the time this connection was opened;
     /// compared in `reevaluate_eligibility` to skip same-set reconnects.
     connected_run_ids: HashSet<String>,
+    /// Sends a wake signal when a new event arrives in `event_receiver`.
+    /// The drain timer awaits `wake_rx` instead of polling on a fixed interval.
+    wake_tx: mpsc::UnboundedSender<()>,
+    /// Receiver for wake signals; taken into the async drain future and
+    /// returned via the completion callback after each drain cycle.
+    wake_rx: Option<mpsc::UnboundedReceiver<()>>,
 }
 
 struct SseForwardingConsumer {
     tx: mpsc::UnboundedSender<SseStreamItem>,
+    /// Sends a wake signal to the drain timer after each event is buffered.
+    wake_tx: mpsc::UnboundedSender<()>,
     self_run_id: String,
     hydrator: MessageHydrator,
     hydrate_new_messages: bool,
@@ -99,6 +110,7 @@ struct AncestorSseStreamItem {
 /// [`SseForwardingConsumer::hydrate_new_messages`].
 struct AncestorForwardingConsumer {
     tx: mpsc::UnboundedSender<AncestorSseStreamItem>,
+    wake_tx: mpsc::UnboundedSender<()>,
 }
 
 /// State for an ancestor SSE connection. Mirrors [`SseConnectionState`]
@@ -108,6 +120,10 @@ struct AncestorSseConnectionState {
     event_receiver: mpsc::UnboundedReceiver<AncestorSseStreamItem>,
     generation: u64,
     abort_handle: futures::future::AbortHandle,
+    /// Sends a wake signal when a new ancestor event arrives.
+    wake_tx: mpsc::UnboundedSender<()>,
+    /// Receiver for wake signals; taken into the async drain future.
+    wake_rx: Option<mpsc::UnboundedReceiver<()>>,
 }
 
 #[cfg_attr(target_family = "wasm", async_trait(?Send))]
@@ -120,6 +136,7 @@ impl AgentEventConsumer for AncestorForwardingConsumer {
         self.tx
             .unbounded_send(AncestorSseStreamItem { event })
             .map_err(|_| anyhow!("ancestor SSE event receiver dropped"))?;
+        let _ = self.wake_tx.unbounded_send(());
         Ok(AgentEventConsumerControlFlow::Continue)
     }
 }
@@ -188,6 +205,8 @@ impl AgentEventConsumer for SseForwardingConsumer {
             })
             .map_err(|_| anyhow!("SSE event receiver dropped"))?;
 
+        let _ = self.wake_tx.unbounded_send(());
+
         Ok(AgentEventConsumerControlFlow::Continue)
     }
 }
@@ -209,7 +228,7 @@ struct ConversationStreamState {
     /// Message IDs awaiting server-side `mark_delivered` confirmation,
     /// triggered when the recipient streams a `MessagesReceivedFromAgents`
     /// chunk through `BlocklistAIHistoryEvent::UpdatedStreamingExchange`.
-    pending_message_ids: Vec<String>,
+    pending_message_ids: HashSet<String>,
     /// Local consumers (terminal pane id for an open agent view, driver
     /// model id for `agent_sdk`) that need events delivered to this
     /// conversation.
@@ -796,6 +815,7 @@ impl OrchestrationEventStreamer {
     ) {
         let server_api = self.server_api.clone();
         let (tx, rx) = mpsc::unbounded();
+        let (wake_tx, wake_rx) = mpsc::unbounded();
         let generation = self.next_sse_generation;
         self.next_sse_generation += 1;
 
@@ -807,10 +827,14 @@ impl OrchestrationEventStreamer {
         let filter = AgentEventFilter::AncestorRunId(parent_task_id.to_string());
         let config = AgentEventDriverConfig::retry_forever(filter, cursor);
         let source = ServerApiAgentEventSource::new(server_api);
+        let consumer_wake_tx = wake_tx.clone();
 
         let handle = ctx.spawn(
             async move {
-                let mut consumer = AncestorForwardingConsumer { tx };
+                let mut consumer = AncestorForwardingConsumer {
+                    tx,
+                    wake_tx: consumer_wake_tx,
+                };
                 run_agent_event_driver(source, config, &mut consumer).await
             },
             move |me, result, ctx| {
@@ -838,26 +862,51 @@ impl OrchestrationEventStreamer {
                 event_receiver: rx,
                 generation,
                 abort_handle: handle.abort_handle(),
+                wake_tx,
+                wake_rx: Some(wake_rx),
             });
         }
 
         self.start_ancestor_sse_drain_timer(parent_task_id, generation, ctx);
     }
 
-    /// Periodically fires to drain buffered ancestor SSE events into the
-    /// broadcast event dispatch path. Mirrors
-    /// [`Self::start_sse_drain_timer`] for the ancestor pipeline.
+    /// Waits for a wake signal (or safety timeout), then drains buffered
+    /// ancestor SSE events. Mirrors [`Self::start_sse_drain_timer`] for the
+    /// ancestor pipeline.
     fn start_ancestor_sse_drain_timer(
-        &self,
+        &mut self,
         parent_task_id: AmbientAgentTaskId,
         generation: u64,
         ctx: &mut ModelContext<Self>,
     ) {
+        let Some(wake_rx) = self
+            .viewer_mode_orchestrators
+            .get_mut(&parent_task_id)
+            .and_then(|entry| entry.sse_connection.as_mut())
+            .and_then(|c| c.wake_rx.take())
+        else {
+            return;
+        };
+
         ctx.spawn(
             async move {
-                Timer::after(Duration::from_millis(SSE_DRAIN_INTERVAL_MS)).await;
+                let mut wake_rx = wake_rx;
+                let next_wake = wake_rx.next();
+                futures::pin_mut!(next_wake);
+                let timeout = Timer::after(Duration::from_secs(30));
+                futures::pin_mut!(timeout);
+                match futures::future::select(next_wake, timeout).await {
+                    futures::future::Either::Left((result, _timeout)) => {
+                        (result, wake_rx)
+                    }
+                    futures::future::Either::Right((_timeout, _next_wake)) => {
+                        (None, wake_rx)
+                    }
+                }
             },
-            move |me, _, ctx| {
+            move |me, output, ctx| {
+                let (_wake_result, wake_rx) = output;
+
                 let is_current = me
                     .viewer_mode_orchestrators
                     .get(&parent_task_id)
@@ -866,6 +915,15 @@ impl OrchestrationEventStreamer {
                 if !is_current {
                     return;
                 }
+
+                if let Some(sse) = me
+                    .viewer_mode_orchestrators
+                    .get_mut(&parent_task_id)
+                    .and_then(|entry| entry.sse_connection.as_mut())
+                {
+                    sse.wake_rx = Some(wake_rx);
+                }
+
                 me.drain_ancestor_events(parent_task_id, ctx);
                 me.start_ancestor_sse_drain_timer(parent_task_id, generation, ctx);
             },
@@ -1135,14 +1193,14 @@ impl OrchestrationEventStreamer {
         exchange_id: AIAgentExchangeId,
         ctx: &mut ModelContext<Self>,
     ) {
-        // Snapshot pending IDs so the immutable borrow on `self.streams`
-        // doesn't collide with the history model lookup below.
-        let pending_ids: HashSet<String> = match self.streams.get(&conversation_id) {
-            Some(s) if !s.pending_message_ids.is_empty() => {
-                s.pending_message_ids.iter().cloned().collect()
-            }
-            _ => return,
-        };
+        // Check if pending_message_ids is non-empty (HashSet, no clone needed)
+        if self
+            .streams
+            .get(&conversation_id)
+            .is_none_or(|s| s.pending_message_ids.is_empty())
+        {
+            return;
+        }
 
         let Some(conversation) =
             BlocklistAIHistoryModel::as_ref(ctx).conversation(&conversation_id)
@@ -1155,15 +1213,19 @@ impl OrchestrationEventStreamer {
 
         // Check if the exchange output contains any of the messages we're
         // waiting to confirm.
-        let mut confirmed_ids = Vec::new();
+        let mut confirmed_ids = HashSet::new();
         if let Some(output) = exchange.output_status.output() {
             for msg in &output.get().messages {
                 if let AIAgentOutputMessageType::MessagesReceivedFromAgents { messages } =
                     &msg.message
                 {
                     for received in messages {
-                        if pending_ids.contains(received.message_id.as_str()) {
-                            confirmed_ids.push(received.message_id.clone());
+                        let pending = self
+                            .streams
+                            .get(&conversation_id)
+                            .is_some_and(|s| s.pending_message_ids.contains(received.message_id.as_str()));
+                        if pending {
+                            confirmed_ids.insert(received.message_id.clone());
                         }
                     }
                 }
@@ -1174,11 +1236,11 @@ impl OrchestrationEventStreamer {
             return;
         }
 
-        // Remove confirmed messages from pending.
+        // Remove confirmed messages from pending using HashSet::remove (O(1) per removal)
         if let Some(stream) = self.streams.get_mut(&conversation_id) {
-            stream
-                .pending_message_ids
-                .retain(|id| !confirmed_ids.contains(id));
+            for id in &confirmed_ids {
+                stream.pending_message_ids.remove(id);
+            }
         }
 
         let hydrator =
@@ -1713,6 +1775,7 @@ impl OrchestrationEventStreamer {
         let self_run_id = self.self_run_id(conversation_id, ctx).unwrap_or_default();
 
         let (tx, rx) = mpsc::unbounded();
+        let (wake_tx, wake_rx) = mpsc::unbounded();
         let generation = self.next_sse_generation;
         self.next_sse_generation += 1;
 
@@ -1724,11 +1787,13 @@ impl OrchestrationEventStreamer {
         let config = AgentEventDriverConfig::retry_forever_run_ids(run_ids.clone(), cursor);
         let source = ServerApiAgentEventSource::new(server_api);
         let hydrator = self.message_hydrator_for_run_id(&self_run_id);
+        let consumer_wake_tx = wake_tx.clone();
 
         let handle = ctx.spawn(
             async move {
                 let mut consumer = SseForwardingConsumer {
                     tx,
+                    wake_tx: consumer_wake_tx,
                     self_run_id,
                     hydrator,
                     hydrate_new_messages: true,
@@ -1763,6 +1828,8 @@ impl OrchestrationEventStreamer {
             generation,
             abort_handle: handle.abort_handle(),
             connected_run_ids,
+            wake_tx,
+            wake_rx: Some(wake_rx),
         });
 
         // Start periodic event drain.
@@ -1781,19 +1848,43 @@ impl OrchestrationEventStreamer {
         stream.watched_run_ids != connection.connected_run_ids
     }
 
-    /// Periodically fires to drain buffered SSE events into the event
-    /// service.
+    /// Waits for a wake signal (or safety timeout), then drains buffered SSE
+    /// events into the event service. Uses an event-driven wake instead of
+    /// fixed-interval polling to avoid unnecessary CPU usage when idle.
     fn start_sse_drain_timer(
-        &self,
+        &mut self,
         conversation_id: AIConversationId,
         generation: u64,
         ctx: &mut ModelContext<Self>,
     ) {
+        let Some(wake_rx) = self
+            .streams
+            .get_mut(&conversation_id)
+            .and_then(|s| s.sse_connection.as_mut())
+            .and_then(|c| c.wake_rx.take())
+        else {
+            return;
+        };
+
         ctx.spawn(
             async move {
-                Timer::after(Duration::from_millis(SSE_DRAIN_INTERVAL_MS)).await;
+                let mut wake_rx = wake_rx;
+                let next_wake = wake_rx.next();
+                futures::pin_mut!(next_wake);
+                let timeout = Timer::after(Duration::from_secs(30));
+                futures::pin_mut!(timeout);
+                match futures::future::select(next_wake, timeout).await {
+                    futures::future::Either::Left((result, _timeout)) => {
+                        (result, wake_rx)
+                    }
+                    futures::future::Either::Right((_timeout, _next_wake)) => {
+                        (None, wake_rx)
+                    }
+                }
             },
-            move |me, _, ctx| {
+            move |me, output, ctx| {
+                let (_wake_result, wake_rx) = output;
+
                 let is_current = me
                     .streams
                     .get(&conversation_id)
@@ -1802,6 +1893,16 @@ impl OrchestrationEventStreamer {
                 if !is_current {
                     return;
                 }
+
+                // Return the wake receiver for the next drain cycle.
+                if let Some(sse) = me
+                    .streams
+                    .get_mut(&conversation_id)
+                    .and_then(|s| s.sse_connection.as_mut())
+                {
+                    sse.wake_rx = Some(wake_rx);
+                }
+
                 me.drain_sse_events(conversation_id, ctx);
                 me.start_sse_drain_timer(conversation_id, generation, ctx);
             },
@@ -1888,16 +1989,13 @@ impl OrchestrationEventStreamer {
             }
         }
         // Track message IDs for server-side mark_delivered calls.
-        let message_ids: Vec<String> = messages
-            .iter()
-            .map(|message| message.message_id.clone())
-            .collect();
-        if !message_ids.is_empty() {
+        // Extend HashSet directly without intermediate Vec allocation.
+        if !messages.is_empty() {
             self.streams
                 .entry(conversation_id)
                 .or_default()
                 .pending_message_ids
-                .extend(message_ids);
+                .extend(messages.iter().map(|message| message.message_id.clone()));
         }
 
         let lifecycle_events = convert_lifecycle_events(&events, self_run_id);
@@ -2085,7 +2183,7 @@ fn convert_lifecycle_events(events: &[AgentRunEvent], self_run_id: &str) -> Vec<
                 },
                 _ => LifecycleEventDetailPayload::default(),
             };
-            let event_id = Uuid::new_v4().to_string();
+            let event_id = format!("lifecycle-{}", LIFECYCLE_EVENT_ID_COUNTER.fetch_add(1, Ordering::Relaxed));
             Some(build_lifecycle_event(
                 event_id,
                 event.run_id.clone(),
@@ -2103,16 +2201,22 @@ fn build_pending_events(
     lifecycle_events: Vec<api::AgentEvent>,
 ) -> Vec<PendingEvent> {
     let mut pending = Vec::with_capacity(messages.len() + lifecycle_events.len());
+
+    let new_message_events: HashMap<&str, &AgentRunEvent> = events
+        .iter()
+        .filter(|e| e.event_type == "new_message")
+        .filter_map(|e| e.ref_id.as_deref().map(|id| (id, e)))
+        .collect();
+
+    // Pre-compute fallback timestamp once instead of per-message chrono call.
+    let fallback_timestamp = chrono::Utc::now().to_rfc3339();
+
     for msg in &messages {
-        let metadata = events
-            .iter()
-            .find(|event| {
-                event.event_type == "new_message"
-                    && event.ref_id.as_deref() == Some(msg.message_id.as_str())
-            })
+        let metadata = new_message_events
+            .get(msg.message_id.as_str())
             .map(|event| (event.sequence, event.occurred_at.clone()));
         let (sequence, occurred_at) =
-            metadata.unwrap_or_else(|| (0, chrono::Utc::now().to_rfc3339()));
+            metadata.unwrap_or_else(|| (0, fallback_timestamp.clone()));
         pending.push(PendingEvent {
             event_id: msg.message_id.clone(),
             source_agent_id: msg.sender_agent_id.clone(),

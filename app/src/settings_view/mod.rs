@@ -217,8 +217,6 @@ pub enum SettingsSection {
     Keybindings,
     Privacy,
     #[allow(dead_code)]
-    Referrals,
-    #[allow(dead_code)]
     Teams,
     WarpDrive,
     Warpify,
@@ -350,7 +348,6 @@ impl FromStr for SettingsSection {
             "Features" => Ok(Self::Features),
             "Keyboard shortcuts" => Ok(Self::Keybindings),
             "Privacy" => Ok(Self::Privacy),
-            "Referrals" => Ok(Self::Referrals),
             "Teams" => Ok(Self::Teams),
             "Warpify" => Ok(Self::Warpify),
             "WarpDrive" | "Warp Drive" | "Drive" => Ok(Self::WarpDrive),
