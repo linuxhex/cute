@@ -878,10 +878,3 @@ short_description = "The terminal for developers, developer build."
 
 [package.metadata.cargo-udeps.ignore]
 normal = ["embed_plist"]
-
-[profile.release]
-opt-level = "z"
-lto = "thin"
-codegen-units = 1
-strip = true
-panic = "abort"
