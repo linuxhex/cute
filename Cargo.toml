@@ -363,12 +363,12 @@ rmcp = { version = "1.6" }
 debug = 0
 # No split debuginfo since we're stripping everything
 split-debuginfo = "off"
-# Optimize for size instead of speed
-opt-level = "s"
-# Enable fat LTO for maximum cross-crate optimization (slower but smaller)
-lto = "fat"
-# Single codegen unit for better optimization (slower compile, smaller binary)
-codegen-units = 1
+# Optimize aggressively for size instead of speed ("z" is smaller than "s")
+opt-level = "z"
+# Enable ThinLTO for good cross-crate optimization with much faster link times than fat LTO
+lto = "thin"
+# Keep codegen-units reasonable; ThinLTO manages its own parallelism
+codegen-units = 16
 # Strip all symbols from the final binary
 strip = "symbols"
 # Abort on panic — no unwind tables needed for a GUI app
