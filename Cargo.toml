@@ -363,12 +363,12 @@ rmcp = { version = "1.6" }
 debug = 0
 # No split debuginfo since we're stripping everything
 split-debuginfo = "off"
-# Optimize aggressively for size instead of speed ("z" is smaller than "s")
-opt-level = "z"
+# Optimize for maximum runtime speed
+opt-level = 3
 # Enable ThinLTO for good cross-crate optimization with much faster link times than fat LTO
 lto = "thin"
-# Keep codegen-units reasonable; ThinLTO manages its own parallelism
-codegen-units = 16
+# Use single codegen unit for better optimization
+codegen-units = 1
 # Strip all symbols from the final binary
 strip = "symbols"
 # Abort on panic — no unwind tables needed for a GUI app
@@ -501,3 +501,6 @@ tikv-jemalloc-sys = { git = "https://github.com/warpdotdev/jemallocator.git", re
 [patch."https://github.com/warpdotdev/warp-proto-apis.git"]
 # Uncomment for local development of warp-proto-apis
 # warp_multi_agent_api = { path = "../warp-proto-apis/apis/multi_agent/v1/gen/rust" }
+
+[patch."https://github.com/warpdotdev/command-signatures.git"]
+warp-command-signatures = { path = "crates/command-signatures-patch" }

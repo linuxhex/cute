@@ -529,14 +529,19 @@ pub fn default_compute_baseline_position(
 }
 
 /// Returns closure computing the default baseline offset for given font metrics.
-pub fn default_compute_baseline_position_fn() -> ComputeBaselinePositionFn {
-    Box::new(|font_metrics| {
-        default_compute_baseline_position(
-            font_metrics.font_size,
-            font_metrics.line_height_ratio,
-            font_metrics.ascent,
-            font_metrics.descent,
-        )
+/// Uses OnceLock to avoid heap allocation on every call.
+pub fn default_compute_baseline_position_fn() -> &'static ComputeBaselinePositionFn {
+    use std::sync::OnceLock;
+    static DEFAULT_FN: OnceLock<ComputeBaselinePositionFn> = OnceLock::new();
+    DEFAULT_FN.get_or_init(|| {
+        Box::new(|font_metrics| {
+            default_compute_baseline_position(
+                font_metrics.font_size,
+                font_metrics.line_height_ratio,
+                font_metrics.ascent,
+                font_metrics.descent,
+            )
+        })
     })
 }
 
@@ -1290,7 +1295,7 @@ impl Line {
             default_color,
             font_cache,
             scene,
-            &default_compute_baseline_position_fn(),
+            default_compute_baseline_position_fn(),
         )
     }
 

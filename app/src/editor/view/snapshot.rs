@@ -133,7 +133,13 @@ impl ViewSnapshot {
             BaselinePositionComputationMethod::Grid => {
                 grid_compute_baseline_position_fn(font_family)
             }
-            BaselinePositionComputationMethod::Default => default_compute_baseline_position_fn(),
+            BaselinePositionComputationMethod::Default => {
+                let static_fn = default_compute_baseline_position_fn();
+                // Create a thin wrapper that delegates to the static function
+                // This is still more efficient than the old approach because
+                // the static function is only created once
+                Box::new(move |args| static_fn(args))
+            }
         }
     }
 

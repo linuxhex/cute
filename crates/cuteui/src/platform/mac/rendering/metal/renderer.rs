@@ -124,6 +124,11 @@ struct Resources {
     quad_indices: metal::Buffer,
     glyph_cache: GlyphCache<metal::Texture>,
     texture_cache: TextureCache<metal::Texture>,
+    // Pre-allocated buffers for per-frame uniforms to avoid heap allocations
+    rect_uniforms_buffer: Vec<shader::PerRectUniforms>,
+    image_uniforms_buffer: Vec<shader::PerRectUniforms>,
+    // Pre-allocated HashMap for grouping glyphs by texture
+    texture_to_glyph_buffer: HashMap<TextureId, Vec<shader::PerGlyphUniforms>>,
 }
 
 /// A structure that manages rendering scenes using a particular hardware
@@ -207,6 +212,10 @@ impl Renderer {
                 quad_indices,
                 glyph_cache,
                 texture_cache: TextureCache::new(),
+                // Pre-allocate with reasonable capacity to avoid reallocations
+                rect_uniforms_buffer: Vec::with_capacity(1024),
+                image_uniforms_buffer: Vec::with_capacity(64),
+                texture_to_glyph_buffer: HashMap::with_capacity(64),
             },
             command_queue: device.new_command_queue(),
         }
@@ -356,7 +365,7 @@ impl<'a> Frame<'a> {
             ui_corner_radius = CornerRadius::default();
         }
 
-        let mut per_rect_uniforms = Vec::new();
+        self.resources.image_uniforms_buffer.clear();
         let scale_factor = self.scene.scale_factor();
         let bounds = bounds * scale_factor;
         let min_dimension = f32::min(bounds.height(), bounds.width());
@@ -365,7 +374,7 @@ impl<'a> Frame<'a> {
             scale_factor,
             min_dimension,
         );
-        per_rect_uniforms.push(shader::PerRectUniforms::new(
+        self.resources.image_uniforms_buffer.push(shader::PerRectUniforms::new(
             bounds.origin().into(),
             bounds.size().into(),
             corner_radius,
@@ -392,7 +401,7 @@ impl<'a> Frame<'a> {
         ));
         let per_rect_uniforms_buffer = new_metal_buffer(
             self.ctx.device,
-            &per_rect_uniforms,
+            &self.resources.image_uniforms_buffer,
             MTLResourceOptions::StorageModeManaged,
         );
 
@@ -452,7 +461,7 @@ impl<'a> Frame<'a> {
             MTLIndexType::UInt16,
             self.resources.quad_indices.as_ref(),
             0,
-            per_rect_uniforms.len() as u64,
+            self.resources.image_uniforms_buffer.len() as u64,
         );
     }
 
@@ -477,7 +486,7 @@ impl<'a> Frame<'a> {
         }
     }
 
-    fn draw_rects(&self, layer: &Layer) {
+    fn draw_rects(&mut self, layer: &Layer) {
         if layer.rects.is_empty() {
             // It's a mac assertion error to create an empty metal buffer, so exit early
             return;
@@ -488,7 +497,10 @@ impl<'a> Frame<'a> {
         self.command_encoder
             .set_vertex_buffer(0, Some(self.resources.quad_vertices.as_ref()), 0);
 
-        let mut per_rect_uniforms = Vec::new();
+        // Reuse pre-allocated buffer to avoid heap allocation
+        self.resources.rect_uniforms_buffer.clear();
+        let per_rect_uniforms = &mut self.resources.rect_uniforms_buffer;
+        
         for rect in &layer.rects {
             let scale_factor = self.scene.scale_factor();
             let bounds = rect.bounds * scale_factor;
@@ -628,8 +640,10 @@ impl<'a> Frame<'a> {
 
         let scale_factor = self.scene.scale_factor();
 
-        let mut texture_to_glyph: HashMap<TextureId, Vec<shader::PerGlyphUniforms>> =
-            HashMap::new();
+        // Reuse pre-allocated HashMap to avoid heap allocation
+        self.resources.texture_to_glyph_buffer.clear();
+        let texture_to_glyph = &mut self.resources.texture_to_glyph_buffer;
+        
         for glyph in &layer.glyphs {
             let glyph_position = glyph.position * scale_factor;
             let subpixel_alignment = SubpixelAlignment::new(glyph_position);

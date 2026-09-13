@@ -71,7 +71,7 @@ impl<Texture> GlyphCache<Texture> {
     pub(crate) fn new(glyph_config: rendering::GlyphConfig) -> Self {
         GlyphCache {
             textures: Vec::new(),
-            cache: HashMap::new(),
+            cache: HashMap::with_capacity(4096),
             glyph_config,
             atlas_manager: atlas::Manager::new(ATLAS_SIZE),
         }
