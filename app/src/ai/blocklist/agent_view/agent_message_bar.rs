@@ -27,7 +27,7 @@ use crate::ai::document::ai_document_model::{AIDocumentModel, AIDocumentModelEve
 use crate::ai::mcp::templatable_manager::{FigmaMcpStatus, TemplatableMCPServerManagerEvent};
 use crate::ai::mcp::TemplatableMCPServerManager;
 use crate::ai::request_usage_model::{
-    AIRequestUsageModel, AIRequestUsageModelEvent, AMBIENT_AGENT_TRIAL_CREDIT_THRESHOLD,
+    AIRequestUsageModel, AMBIENT_AGENT_TRIAL_CREDIT_THRESHOLD,
 };
 use crate::search::slash_command_menu::static_commands::commands;
 use crate::terminal::input::buffer_model::{InputBufferModel, InputBufferUpdateEvent};
@@ -212,12 +212,6 @@ impl AgentMessageBar {
                 },
             );
         }
-
-        ctx.subscribe_to_model(&AIRequestUsageModel::handle(ctx), |_, _, event, ctx| {
-            if matches!(event, AIRequestUsageModelEvent::RequestUsageUpdated) {
-                ctx.notify();
-            }
-        });
 
         Self {
             agent_view_controller,
@@ -708,8 +702,7 @@ fn should_fork_from_last_known_good_state(
         RenderableAIError::QuotaLimit { .. }
         | RenderableAIError::ServerOverloaded
         | RenderableAIError::ContextWindowExceeded(_)
-        | RenderableAIError::InvalidApiKey { .. }
-        | RenderableAIError::AwsBedrockCredentialsExpiredOrInvalid { .. } => false,
+        | RenderableAIError::InvalidApiKey { .. } => false,
         RenderableAIError::InternalWarpError => true,
         RenderableAIError::Other {
             will_attempt_resume,

@@ -129,22 +129,19 @@ impl HiddenComputerUseArgs {
 #[derive(Debug, Copy, Clone, ValueEnum, Eq, PartialEq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Harness {
-    /// Use Warp's built-in MAA infrastructure (default).
-    #[default]
-    #[value(name = "oz")]
-    Oz,
     /// Delegate to the `claude` CLI.
+    #[default]
     #[value(name = "claude", alias = "claude-code")]
     Claude,
-    /// Delegate to the `opencode` CLI.
-    #[value(name = "opencode", alias = "open-code")]
-    OpenCode,
-    /// Delegate to the `gemini` CLI.
-    #[value(name = "gemini")]
-    Gemini,
+    /// Delegate to the `qoder` CLI.
+    #[value(name = "qoder", alias = "opencode", alias = "open-code")]
+    Qoder,
     /// Delegate to the `codex` CLI.
     #[value(name = "codex")]
     Codex,
+    /// Delegate to the `cursor` CLI.
+    #[value(name = "cursor")]
+    Cursor,
     /// A harness produced by a newer client/server that this client doesn't
     /// recognize. Surfaced via deserialization fallbacks (e.g. unknown GraphQL
     /// enum values, unknown `harness_type` strings); never selectable from the
@@ -162,18 +159,17 @@ impl Harness {
 
     pub fn parse_local_child_harness(value: &str) -> Option<Self> {
         match Self::parse_orchestration_harness(value) {
-            Some(harness @ (Self::Claude | Self::OpenCode | Self::Codex)) => Some(harness),
-            Some(Self::Oz) | Some(Self::Gemini) | Some(Self::Unknown) | None => None,
+            Some(harness @ (Self::Claude | Self::Qoder | Self::Codex | Self::Cursor)) => Some(harness),
+            Some(Self::Unknown) | None => None,
         }
     }
 
     pub fn display_name(self) -> &'static str {
         match self {
-            Self::Oz => "Oz",
             Self::Claude => "Claude Code",
-            Self::OpenCode => "OpenCode",
-            Self::Gemini => "Gemini CLI",
+            Self::Qoder => "Qoder",
             Self::Codex => "Codex",
+            Self::Cursor => "Cursor",
             Self::Unknown => "Unknown",
         }
     }
@@ -187,11 +183,10 @@ impl Harness {
     /// non-Oz, non-runnable harness.
     pub fn from_config_name(name: &str) -> Option<Self> {
         match name {
-            "oz" => Some(Harness::Oz),
             "claude" => Some(Harness::Claude),
-            "opencode" => Some(Harness::OpenCode),
-            "gemini" => Some(Harness::Gemini),
+            "qoder" | "opencode" => Some(Harness::Qoder),
             "codex" => Some(Harness::Codex),
+            "cursor" => Some(Harness::Cursor),
             "unknown" => Some(Harness::Unknown),
             _ => None,
         }
@@ -204,11 +199,10 @@ impl Harness {
     /// `Unknown` when a new variant is added.
     pub fn config_name(self) -> &'static str {
         match self {
-            Harness::Oz => "oz",
             Harness::Claude => "claude",
-            Harness::OpenCode => "opencode",
-            Harness::Gemini => "gemini",
+            Harness::Qoder => "qoder",
             Harness::Codex => "codex",
+            Harness::Cursor => "cursor",
             Harness::Unknown => "unknown",
         }
     }
@@ -374,7 +368,7 @@ pub struct RunAgentArgs {
     ///
     /// "oz" (default) uses Warp's built-in agent infrastructure.
     /// "claude" delegates to the `claude` CLI.
-    #[arg(long = "harness", value_name = "HARNESS", default_value_t = Harness::Oz, hide = true)]
+    #[arg(long = "harness", value_name = "HARNESS", default_value_t = Harness::Claude, hide = true)]
     pub harness: Harness,
 }
 
@@ -503,7 +497,7 @@ pub struct RunCloudArgs {
     ///
     /// "oz" (default) uses Warp's built-in agent infrastructure.
     /// "claude" delegates to the `claude` CLI.
-    #[arg(long = "harness", value_name = "HARNESS", default_value_t = Harness::Oz, hide = true)]
+    #[arg(long = "harness", value_name = "HARNESS", default_value_t = Harness::Claude, hide = true)]
     pub harness: Harness,
 
     /// Name of a managed secret for Claude Code harness authentication.

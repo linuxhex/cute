@@ -38,7 +38,7 @@ pub(crate) mod claude_code;
 pub(crate) mod claude_transcript;
 mod codex;
 pub(crate) mod codex_transcript;
-mod gemini;
+mod cursor;
 mod json_utils;
 mod opencode;
 mod telemetry;
@@ -46,8 +46,8 @@ pub(crate) use claude_code::ClaudeHarness;
 use claude_transcript::ClaudeResumeInfo;
 use codex::CodexHarness;
 use codex_transcript::CodexResumeInfo;
-use gemini::GeminiHarness;
-use opencode::OpenCodeHarness;
+use cursor::CursorHarness;
+use opencode::QoderHarness;
 pub(crate) use telemetry::ThirdPartyHarnessTelemetryEvent;
 
 /// Harness-agnostic payload describing how to resume an existing conversation.
@@ -209,8 +209,7 @@ pub(crate) trait ThirdPartyHarness: Send + Sync {
 
 /// Harness type for driver dispatch.
 pub(crate) enum HarnessKind {
-    Oz,
-    /// Third-party CLI-backed harness (e.g. Claude, Gemini).
+    /// Third-party CLI-backed harness (e.g. Claude, Codex).
     ThirdParty(Box<dyn ThirdPartyHarness>),
     /// Harnesses that exist in the shared CLI enum but are not supported by the
     /// standalone agent driver.
@@ -222,7 +221,6 @@ impl HarnessKind {
     /// Corresponding [`Harness`] enum value.
     pub(crate) fn harness(&self) -> Harness {
         match self {
-            HarnessKind::Oz => Harness::Oz,
             HarnessKind::ThirdParty(h) => h.harness(),
             HarnessKind::Unsupported(harness) => *harness,
         }
@@ -242,11 +240,10 @@ impl fmt::Debug for HarnessKind {
 /// it.
 pub(crate) fn harness_kind(harness: Harness) -> Result<HarnessKind, AgentDriverError> {
     match harness {
-        Harness::Oz => Ok(HarnessKind::Oz),
         Harness::Claude => Ok(HarnessKind::ThirdParty(Box::new(ClaudeHarness))),
         Harness::Codex => Ok(HarnessKind::ThirdParty(Box::new(CodexHarness))),
-        Harness::OpenCode => Ok(HarnessKind::ThirdParty(Box::new(OpenCodeHarness))),
-        Harness::Gemini => Ok(HarnessKind::ThirdParty(Box::new(GeminiHarness))),
+        Harness::Qoder => Ok(HarnessKind::ThirdParty(Box::new(QoderHarness))),
+        Harness::Cursor => Ok(HarnessKind::ThirdParty(Box::new(CursorHarness))),
         Harness::Unknown => Err(AgentDriverError::InvalidRuntimeState),
     }
 }
@@ -258,9 +255,8 @@ pub(crate) fn harness_kind(harness: Harness) -> Result<HarnessKind, AgentDriverE
 /// rather than being mistaken for the main harness invocation, which
 /// shares the same CLI prefix).
 ///
-/// Returns `None` for [`Harness::Oz`], for unsupported harnesses, and
-/// for any third-party harness whose `auth_check_command` returns `None`
-/// (e.g. Gemini today).
+/// Returns `None` for unsupported harnesses and
+/// for any third-party harness whose `auth_check_command` returns `None`.
 #[allow(dead_code)]
 pub(crate) fn auth_check_command_for(harness: Harness) -> Option<String> {
     let HarnessKind::ThirdParty(third_party) = harness_kind(harness).ok()? else {
@@ -403,7 +399,7 @@ pub(crate) fn task_env_vars(
 }
 
 /// Returns environment variables that configure the model for a third-party harness.
-/// Returns an empty map for Oz or when no model is specified.
+/// Returns an empty map when no model is specified.
 ///
 /// We use the `ANTHROPIC_MODEL` env var rather than the `--model` CLI flag because
 /// the env var is the most reliable mechanism and avoids precedence conflicts with
@@ -424,7 +420,7 @@ pub(crate) fn harness_model_env_vars(
         Harness::Claude => {
             env_vars.insert(OsString::from("ANTHROPIC_MODEL"), OsString::from(model_id));
         }
-        Harness::Oz | Harness::OpenCode | Harness::Gemini | Harness::Codex | Harness::Unknown => {}
+        Harness::Qoder | Harness::Codex | Harness::Cursor | Harness::Unknown => {}
     }
 
     env_vars

@@ -24,7 +24,7 @@ use std::thread::JoinHandle;
 
 use ai::project_context::model::ProjectRulePath;
 use ai::workspace::WorkspaceMetadata as CodeWorkspaceMetadata;
-use chrono::{DateTime, Local, Utc};
+use chrono::{DateTime, Local};
 use instant::Instant;
 use lsp::supported_servers::LSPServerType;
 #[cfg(any(feature = "local_fs", feature = "integration_tests"))]
@@ -79,37 +79,6 @@ pub fn initialize(
             sqlite::initialize(ctx, scope)
         } else {
             (None, None)
-        }
-    }
-}
-
-// Remove sqlite database as part of Logout v0.
-// TODO: Implement per user scoping of sqlite.
-#[cfg_attr(not(feature = "local_fs"), allow(unused_variables))]
-#[allow(dead_code)]
-pub fn remove(sender: &Option<SyncSender<ModelEvent>>) {
-    cfg_if::cfg_if! {
-        if #[cfg(feature = "local_fs")] {
-            if let Some(sender) = sender.clone() {
-                sqlite::remove(sender);
-            }
-        } else {
-            log::info!("Local filesystem persistence is not enabled.");
-        }
-    }
-}
-
-// Reconstruct sqlite database as part of Logout v0.
-#[cfg_attr(not(feature = "local_fs"), allow(unused_variables))]
-#[allow(dead_code)]
-pub fn reconstruct(sender: &Option<SyncSender<ModelEvent>>) {
-    cfg_if::cfg_if! {
-        if #[cfg(feature = "local_fs")] {
-            if let Some(sender) = sender.clone() {
-                sqlite::reconstruct(sender);
-            }
-        } else {
-            log::info!("Local filesystem persistence is not enabled.");
         }
     }
 }
@@ -200,10 +169,6 @@ pub struct PersistedData {
     pub mcp_server_installations: HashMap<Uuid, TemplatableMCPServerInstallation>,
     pub mcp_servers_to_restore: Vec<Uuid>,
     pub cloud_objects: Vec<Box<dyn crate::local_storage_types::CloudObject>>,
-    #[allow(dead_code)]
-    pub time_of_next_force_object_refresh: Option<DateTime<Utc>>,
-    #[allow(dead_code)]
-    pub object_actions: Vec<ObjectAction>,
 }
 
 #[derive(Clone, Debug)]

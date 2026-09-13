@@ -1,25 +1,21 @@
 use std::fmt::Write;
 
-use itertools::Itertools;
-use settings::ToggleableSetting as _;
 use cuteui::modals::{AlertDialogWithCallbacks, AppModalCallback, ModalButton};
 use cuteui::{AppContext, EntityId, SingletonEntity, ViewContext, WeakViewHandle, WindowId};
+use settings::ToggleableSetting as _;
 
 use crate::code::editor_management::CodeEditorStatus;
-use crate::pane_group::{CodePane, PaneGroup, PaneId, TerminalPane};
-use crate::server::telemetry::CloseTarget;
-// Session navigation types are now exported from crate root
-use crate::{RunningSessionSummary, SessionNavigationData};
+use crate::pane_group::{PaneGroup, PaneId};
+use crate::RunningSessionSummary;
 use crate::terminal::general_settings::GeneralSettings;
 use crate::workspace::Workspace;
 use crate::report_if_error;
 
 /// Scope of what's being quit/closed.
 #[derive(Clone)]
-enum QuitScope<'a> {
+enum QuitScope {
+    #[allow(dead_code)]
     Pane {
-        #[allow(dead_code)]
-        pane_group: &'a PaneGroup,
         pane_group_id: EntityId,
         window_id: WindowId,
         pane_id: PaneId,
@@ -28,16 +24,16 @@ enum QuitScope<'a> {
     #[allow(dead_code)]
     Window(WindowId),
     App,
-    #[allow(dead_code)]
     EditorTab {
         file_name: Option<String>,
+        #[allow(dead_code)]
         editor_status: Vec<CodeEditorStatus>,
     }, // TODO: Include the "log out" confirmation modal too.
 }
 
 /// Summary of unsaved data and running processes to show the user before they quit.
-pub struct UnsavedStateSummary<'a> {
-    scope: QuitScope<'a>,
+pub struct UnsavedStateSummary {
+    scope: QuitScope,
 
     /// Total number of long-running commands.
     pub total_long_running_commands: usize,
@@ -46,17 +42,13 @@ pub struct UnsavedStateSummary<'a> {
     /// Number of tabs with long-running commands.
     tabs_with_long_running_commands: usize,
 
-    /// All terminal sessions in this scope.
-    #[allow(dead_code)]
-    terminal_sessions: Vec<SessionNavigationData>,
-
     /// Whether or not there are unsaved code changes.
     unsaved_code_changes: bool,
 }
 
 /// Builder for a warning dialog that displays unsaved state.
 pub struct QuitWarningDialog<'a> {
-    state: &'a UnsavedStateSummary<'a>,
+    state: &'a UnsavedStateSummary,
 
     on_confirm: Option<AppModalCallback>,
     on_cancel: Option<AppModalCallback>,
@@ -65,115 +57,7 @@ pub struct QuitWarningDialog<'a> {
     on_discard_changes: Option<AppModalCallback>,
 }
 
-impl QuitScope<'_> {
-    /// All sessions in this scope.
-    #[allow(dead_code)]
-    fn sessions(&self, ctx: &AppContext) -> Vec<SessionNavigationData> {
-        match self {
-            Self::Pane {
-                pane_group,
-                pane_id,
-                pane_group_id,
-                window_id,
-            } => pane_group
-                .downcast_pane_by_id::<TerminalPane>(*pane_id)
-                .map(|pane| pane.session_navigation_data(*pane_group_id, *window_id, ctx))
-                .into_iter()
-                .collect_vec(),
-            Self::Tabs(ref tabs) => {
-                // We can't use SessionNavigationData::all_sessions here, as the caller is likely
-                // updating the tab's Workspace. This temporarily removes it from the app context,
-                // so it's not visible to all_sessions.
-                tabs.iter()
-                    .filter_map(|tab| tab.upgrade(ctx))
-                    .flat_map(|pane_group| {
-                        pane_group.as_ref(ctx).pane_sessions(
-                            pane_group.id(),
-                            pane_group.window_id(ctx),
-                            ctx,
-                        )
-                    })
-                    .collect_vec()
-            }
-            Self::Window(window_id) => SessionNavigationData::all_sessions(ctx)
-                .filter(|session| session.window_id() == *window_id)
-                .collect_vec(),
-            Self::App => SessionNavigationData::all_sessions(ctx).collect_vec(),
-            Self::EditorTab { .. } => Vec::new(),
-        }
-    }
-
-    /// All code editors in this scope.
-    #[allow(dead_code)]
-    fn code_editors(&self, ctx: &AppContext) -> Vec<CodeEditorStatus> {
-        match self {
-            Self::Pane {
-                pane_group,
-                pane_id,
-                ..
-            } => pane_group
-                .downcast_pane_by_id::<CodePane>(*pane_id)
-                .map(|code_pane| code_pane.editor_status(ctx))
-                .into_iter()
-                .collect(),
-            Self::Tabs(ref tabs) => tabs
-                .iter()
-                .filter_map(|tab| tab.upgrade(ctx))
-                .flat_map(|pane_group| CodeEditorStatus::editors_in_tab(&pane_group, ctx))
-                .collect_vec(),
-            Self::Window(window_id) => {
-                CodeEditorStatus::editors_in_window(*window_id, ctx).collect_vec()
-            }
-            Self::App => CodeEditorStatus::all_editors(ctx).collect_vec(),
-            Self::EditorTab { editor_status, .. } => editor_status.clone(),
-        }
-    }
-
-    /// All code review views in this scope (from the panel, not panes).
-    #[allow(dead_code)]
-    fn code_review_views(&self, ctx: &AppContext) -> Vec<CodeEditorStatus> {
-        match self {
-            Self::Pane { .. } => {
-                vec![] // There cannot be a code review view in a pane.
-            }
-            Self::Tabs(ref tabs) => {
-                let window_ids: Vec<_> = tabs
-                    .iter()
-                    .filter_map(|tab| tab.upgrade(ctx))
-                    .map(|pane_group| pane_group.window_id(ctx))
-                    .unique()
-                    .collect();
-                window_ids
-                    .into_iter()
-                    .flat_map(|window_id| {
-                        CodeEditorStatus::code_review_views_in_window(window_id, ctx)
-                    })
-                    .collect_vec()
-            }
-            Self::Window(window_id) => {
-                CodeEditorStatus::code_review_views_in_window(*window_id, ctx).collect_vec()
-            }
-            Self::App => ctx
-                .window_ids()
-                .flat_map(|window_id| CodeEditorStatus::code_review_views_in_window(window_id, ctx))
-                .collect_vec(),
-            Self::EditorTab { .. } => vec![],
-        }
-    }
-
-    #[allow(dead_code)]
-    fn close_target(&self) -> CloseTarget {
-        match self {
-            Self::Pane { .. } => CloseTarget::PANE,
-            Self::Tabs(_) => CloseTarget::TAB,
-            Self::Window(_) => CloseTarget::WINDOW,
-            Self::App => CloseTarget::APP,
-            Self::EditorTab { .. } => CloseTarget::EDITOR_TAB,
-        }
-    }
-}
-
-impl UnsavedStateSummary<'static> {
+impl UnsavedStateSummary {
     pub fn for_app(ctx: &mut AppContext) -> Self {
         Self::for_scope(QuitScope::App, ctx)
     }
@@ -186,7 +70,6 @@ impl UnsavedStateSummary<'static> {
         Self::for_scope(QuitScope::Tabs(tabs), ctx)
     }
 
-    #[allow(dead_code)]
     pub fn for_editor_tab(
         file_name: Option<String>,
         editor_status: Vec<CodeEditorStatus>,
@@ -202,15 +85,13 @@ impl UnsavedStateSummary<'static> {
     }
 }
 
-impl<'a> UnsavedStateSummary<'a> {
+impl UnsavedStateSummary {
     pub fn for_pane(
-        pane_group: &'a PaneGroup,
         pane_id: PaneId,
         ctx: &mut ViewContext<PaneGroup>,
     ) -> Self {
         Self::for_scope(
             QuitScope::Pane {
-                pane_group,
                 pane_id,
                 pane_group_id: ctx.view_id(),
                 window_id: ctx.window_id(),
@@ -219,7 +100,7 @@ impl<'a> UnsavedStateSummary<'a> {
         )
     }
 
-    fn for_scope(scope: QuitScope<'a>, ctx: &mut AppContext) -> Self {
+    fn for_scope(scope: QuitScope, ctx: &mut AppContext) -> Self {
         let _ = scope;
         let _ = ctx;
         // RunningSessionSummary disabled - return empty summary
@@ -228,7 +109,6 @@ impl<'a> UnsavedStateSummary<'a> {
             total_long_running_commands: 0,
             windows_with_long_running_commands: 0,
             tabs_with_long_running_commands: 0,
-            terminal_sessions: Vec::new(),
             unsaved_code_changes: false,
         }
     }
@@ -323,14 +203,12 @@ impl<'a> QuitWarningDialog<'a> {
         self
     }
 
-    #[allow(dead_code)]
     /// Set the callback to invoke if the user wants to save changes before exiting an editor tab.
     pub fn on_save_changes<F: FnOnce(&mut AppContext) + 'static>(mut self, f: F) -> Self {
         self.on_save_changes = Some(Box::new(f));
         self
     }
 
-    #[allow(dead_code)]
     /// Set the callback to invoke if the user wants to discard changes before exiting an editor tab.
     pub fn on_discard_changes<F: FnOnce(&mut AppContext) + 'static>(mut self, f: F) -> Self {
         self.on_discard_changes = Some(Box::new(f));

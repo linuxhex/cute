@@ -244,7 +244,6 @@ pub struct ObjectsToUpdate {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SharedSessionSource {
     pub source_type: SessionSourceType,
-    #[allow(dead_code)]
     pub source_task_id: Option<String>,
 }
 
@@ -1639,14 +1638,6 @@ pub enum ShareableObject {
     Notebook(String),
     Workflow(String),
     EnvVarCollection(String),
-    #[allow(dead_code)]
-    Session {
-        #[allow(dead_code)]
-        handle: cuteui::EntityId,
-        session_id: String,
-        #[allow(dead_code)]
-        started_at: chrono::DateTime<chrono::Local>,
-    },
 }
 
 impl ShareableObject {
@@ -3941,30 +3932,11 @@ impl UserWorkspaces {
         false
     }
 
-    /// Returns whether AWS Bedrock credentials are enabled.
-    pub fn is_aws_bedrock_credentials_enabled(&self) -> bool {
-        false
-    }
-
-    /// Returns whether AWS Bedrock is available from workspace.
-    pub fn is_aws_bedrock_available_from_workspace(&self) -> bool {
-        false
-    }
-
-    /// Returns whether AWS Bedrock credentials are toggleable.
-    pub fn is_aws_bedrock_credentials_toggleable(&self) -> bool {
-        false
-    }
-
     /// Returns whether user has teams.
     pub fn has_teams(&self) -> bool {
         false
     }
 
-    /// Returns AWS Bedrock host enablement setting.
-    pub fn aws_bedrock_host_enablement_setting(&self) -> AdminEnablementSetting {
-        AdminEnablementSetting::Disabled
-    }
 
     /// Returns upgrade link.
     pub fn upgrade_link(&self) -> Option<String> {

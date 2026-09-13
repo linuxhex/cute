@@ -46,16 +46,15 @@ impl From<AmbientAgentTaskId> for cynic::Id {
 
 /// High-level outcome of an ambient agent conversation.
 #[derive(Clone, Debug)]
+#[allow(dead_code)]
 pub enum AmbientConversationStatus {
     Success,
     Error {
         error: RenderableAIError,
     },
-    #[allow(dead_code)]
     Cancelled {
         reason: CancellationReason,
     },
-    #[allow(dead_code)]
     Blocked {
         blocked_action: String,
     },
@@ -63,6 +62,7 @@ pub enum AmbientConversationStatus {
 
 /// Derive an [`AmbientConversationStatus`] from the given conversation, if it has
 /// reached a terminal state that we care about for ambient agents.
+#[allow(dead_code)]
 pub fn conversation_output_status_from_conversation(
     conversation: &AIConversation,
 ) -> Option<AmbientConversationStatus> {
@@ -396,19 +396,15 @@ pub mod spawn {
 
     /// Events emitted while spawning/monitoring an ambient agent task (stub).
     #[derive(Debug, Clone)]
+    #[allow(dead_code)]
     pub enum AmbientAgentEvent {
-        #[allow(dead_code)]
         TaskSpawned { task_id: AmbientAgentTaskId },
-        #[allow(dead_code)]
         AtCapacity,
-        #[allow(dead_code)]
         StateChanged {
             state: AmbientAgentTaskState,
             status_message: Option<TaskStatusMessage>,
         },
-        #[allow(dead_code)]
         SessionStarted { session_join_info: SessionJoinInfo },
-        #[allow(dead_code)]
         TimedOut,
     }
 
@@ -458,11 +454,6 @@ pub mod scheduled {
     impl SingletonEntity for ScheduledAgentManager {}
 
     impl ScheduledAgentManager {
-        #[allow(dead_code)]
-        pub fn new(_ctx: &mut cuteui::ModelContext<Self>) -> Self {
-            Self
-        }
-
         #[allow(dead_code)]
         pub fn create_schedule(
             &self,
@@ -538,18 +529,6 @@ pub mod scheduled {
     }
 }
 
-/// `telemetry` submodule: ambient agent telemetry types (stubs).
-pub mod telemetry {
-    /// Entry point for a cloud handoff flow (stub).
-    #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-    #[allow(dead_code)]
-    pub enum HandoffEntryPoint {
-        FooterChip,
-        #[default]
-        Ampersand,
-        SlashCommand,
-    }
-}
 
 /// `github_auth_url` submodule: GitHub OAuth URL builders (stubs).
 pub mod github_auth_url {
@@ -585,15 +564,6 @@ pub mod github_auth_url {
         String::new()
     }
 
-    #[allow(dead_code)]
-    pub fn build_auth_url_with_next(
-        _base_auth_url: &str,
-        _target: GithubAuthRedirectTarget,
-        _scheme: &str,
-        _auth_source: AuthSource,
-    ) -> String {
-        String::new()
-    }
 }
 
 /// `github_auth_notifier` submodule: GitHub auth completion notifier (stubs).

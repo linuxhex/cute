@@ -556,7 +556,7 @@ fn requires_default_auth_secret_for_execution(request: &RunAgentsRequest) -> boo
     let Some(harness) = Harness::parse_orchestration_harness(&request.harness_type) else {
         return false;
     };
-    harness != Harness::Oz && !auth_secret_types_for_harness(harness).is_empty()
+    harness != Harness::Claude && !auth_secret_types_for_harness(harness).is_empty()
 }
 
 fn can_execute_with_auth_secret(
@@ -581,7 +581,7 @@ fn default_auth_secret_name_for_harness(
     _ctx: &ModelContext<RunAgentsExecutor>,
 ) -> Option<String> {
     let harness = Harness::parse_orchestration_harness(harness_type)?;
-    if harness == Harness::Oz {
+    if harness == Harness::Claude {
         return None;
     }
     // REMOVED: Cloud feature - last_selected_auth_secret field access disabled in local version

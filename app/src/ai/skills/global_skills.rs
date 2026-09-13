@@ -47,6 +47,7 @@ pub fn resolve_skill_repos(raw_specs: &[String]) -> (Vec<SkillSpec>, Vec<GithubR
 /// For simple skill names, this mirrors cached skill resolution by checking parsed skill names
 /// in provider precedence order. For full-path specs, it matches the exact path relative to the
 /// repo root.
+#[allow(dead_code)]
 pub fn filter_skills_by_spec(
     repo_path: &LocalOrRemotePath,
     skills: Vec<ParsedSkill>,
@@ -78,6 +79,7 @@ pub fn filter_skills_by_spec(
         .collect()
 }
 
+#[allow(dead_code)]
 fn matching_skill_path(
     repo_path: &LocalOrRemotePath,
     skills_by_path: &HashMap<LocalOrRemotePath, &ParsedSkill>,
@@ -90,6 +92,7 @@ fn matching_skill_path(
     matching_simple_skill_path(repo_path, skills_by_path, &spec.skill_identifier)
 }
 
+#[allow(dead_code)]
 fn matching_simple_skill_path(
     repo_path: &LocalOrRemotePath,
     skills_by_path: &HashMap<LocalOrRemotePath, &ParsedSkill>,

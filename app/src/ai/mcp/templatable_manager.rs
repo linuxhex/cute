@@ -89,12 +89,8 @@ pub struct TemplatableMCPServerManager {
 }
 
 /// Information about a spawned server task.
-#[cfg_attr(target_family = "wasm", allow(dead_code))]
 struct SpawnedServerInfo {
     abort_handle: AbortHandle,
-    #[cfg(not(target_family = "wasm"))]
-    #[allow(dead_code)]
-    oauth_result_tx: async_channel::Sender<oauth::CallbackResult>,
 }
 
 /// Information about a single connected MCP server.
@@ -109,12 +105,6 @@ pub struct TemplatableMCPServerInfo {
     tools: Vec<rmcp::model::Tool>,
     installation_id: Uuid,
     description: Option<String>,
-    /// Whether the underlying transport uses authentication.
-    ///
-    /// TODO(vorporeal): Use this to display a toast when server authentication and connection is complete, and
-    /// to provide a "log out" button.
-    #[allow(dead_code)]
-    is_authenticated_transport: bool,
 }
 
 impl TemplatableMCPServerInfo {
@@ -350,14 +340,13 @@ impl TemplatableMCPServerManager {
 pub enum TemplatableMCPServerManagerEvent {
     StateChanged {
         uuid: Uuid,
+        #[allow(dead_code)]
         state: MCPServerState,
     },
     // TODO(aeybel) Right now most of the app doesn't use these events to communicate
     // We should change them so this manager is source of truth and all communication goes through here
-    #[allow(dead_code)]
-    ServerInstallationAdded(Uuid),
-    #[allow(dead_code)]
-    ServerInstallationDeleted(Uuid),
+    ServerInstallationAdded(#[allow(dead_code)] Uuid),
+    ServerInstallationDeleted(#[allow(dead_code)] Uuid),
     TemplatableMCPServersUpdated,
     LegacyServerConverted,
 }

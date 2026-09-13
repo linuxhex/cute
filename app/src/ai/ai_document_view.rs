@@ -990,16 +990,6 @@ impl AIDocumentView {
         });
     }
 
-    #[allow(dead_code)]
-    fn create_cute_drive_notebook(&self, ctx: &mut ViewContext<Self>) {
-        let success = AIDocumentModel::handle(ctx).update(ctx, |model, ctx| {
-            model.sync_to_cute_drive(self.document_id, ctx)
-        });
-        if !success {
-            log::error!("Failed to create Cute Drive notebook");
-        }
-    }
-
     /// Export the current content as a markdown file.
     #[cfg(feature = "local_fs")]
     fn export(&self, ctx: &mut ViewContext<Self>) {

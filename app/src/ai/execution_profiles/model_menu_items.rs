@@ -10,7 +10,7 @@ use cuteui::fonts::{Properties, Style};
 use cuteui::{Action, AppContext, Element, SingletonEntity as _};
 
 use crate::ai::llms::{
-    is_using_api_key_for_provider, should_show_bedrock_icon_for_model, DisableReason, LLMId,
+    is_using_api_key_for_provider, DisableReason, LLMId,
     LLMInfo, LLMPreferences,
 };
 use crate::menu::{MenuItem, MenuItemFields, MenuTooltipPosition};
@@ -85,14 +85,9 @@ fn make_item_fields<A: Action + Clone>(
     let is_custom_endpoint = LLMPreferences::as_ref(app)
         .custom_llm_info_for_id(&llm.id)
         .is_some();
-    let is_using_bedrock = should_show_bedrock_icon_for_model(llm, app);
     let is_using_api_key = is_custom_endpoint || is_using_api_key_for_provider(&llm.provider, app);
-    let leading_icon = if is_using_bedrock {
-        Icon::Aws
-    } else {
-        llm.provider.icon().unwrap_or(Icon::Oz)
-    };
-    let trailing_credential_icon = if !is_using_bedrock && is_using_api_key {
+    let leading_icon = llm.provider.icon().unwrap_or(Icon::Oz);
+    let trailing_credential_icon = if is_using_api_key {
         Some(Icon::Key)
     } else {
         None

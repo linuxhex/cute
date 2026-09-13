@@ -7,10 +7,10 @@ use std::path::Path;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use ai::api_keys::{ApiKeyManager, AwsCredentialsRefreshStrategy};
+
 use crate::local_storage_types::{CloudModel, CloudObjectLookup};
 use anyhow::Context;
-pub(crate) use driver::harness::{task_env_vars, validate_cli_installed, ClaudeHarness};
+pub(crate) use driver::harness::{task_env_vars, validate_cli_installed};
 pub use driver::AgentDriver;
 use driver::AgentDriverError;
 use telemetry::CliTelemetryEvent;
@@ -40,10 +40,6 @@ use cute_managed_secrets::ManagedSecretManager;
 use cuteui::platform::TerminationMode;
 use cuteui::{AppContext, ModelSpawner, SingletonEntity};
 
-use crate::ai::agent::api::convert_conversation::{
-    convert_conversation_data_to_ai_conversation, RestorationMode,
-};
-use crate::ai::agent::api::ServerConversationToken;
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent_sdk::driver::harness::{harness_kind, HarnessKind};
 use crate::ai::agent_sdk::driver::{AgentDriverOptions, AgentRunPrompt, Task};
@@ -54,8 +50,6 @@ use crate::ai::agent_sdk::setup_observability::{
 use crate::ai::ambient_agent_types::task::HarnessConfig;
 use crate::ai::ambient_agent_types::AmbientAgentTaskId;
 use crate::ai::attachment_utils::attachments_download_dir;
-#[cfg(not(target_family = "wasm"))]
-use crate::ai::aws_credentials::refresh_aws_credentials;
 use crate::ai::cloud_environments::CloudAmbientAgentEnvironment;
 use crate::ai::llms::LLMId;
 use crate::ai::skills::{
@@ -66,7 +60,6 @@ use crate::auth::AuthStateProvider;
 use crate::server::ids::{ServerId, SyncId};
 use crate::server::server_api::ai::{AIClient, AgentConfigSnapshot};
 use crate::server::server_api::ServerApiProvider;
-use crate::terminal::view::ConversationRestorationInNewPaneType;
 use crate::workflows::workflow::Workflow;
 
 mod admin;
@@ -84,7 +77,6 @@ mod integration;
 mod mcp;
 mod mcp_config;
 mod model;
-mod oauth_flow;
 pub mod output;
 mod profiles;
 mod provider;
@@ -249,10 +241,10 @@ fn run_agent(
             if args.skill.is_some() && !FeatureFlag::OzPlatformSkills.is_enabled() {
                 return Err(anyhow::anyhow!("unexpected argument '--skill' found"));
             }
-            if args.harness != Harness::Oz && !FeatureFlag::AgentHarness.is_enabled() {
+            if args.harness != Harness::Claude && !FeatureFlag::AgentHarness.is_enabled() {
                 return Err(anyhow::anyhow!("unexpected argument '--harness' found"));
             }
-            if args.harness == Harness::OpenCode {
+            if args.harness == Harness::Qoder {
                 return Err(anyhow::anyhow!(
                     "The opencode harness is only supported for local child agent launches."
                 ));
@@ -292,7 +284,7 @@ fn run_agent(
                     "unexpected argument '--conversation' found"
                 ));
             }
-            if args.harness != Harness::Oz && !FeatureFlag::AgentHarness.is_enabled() {
+            if args.harness != Harness::Claude && !FeatureFlag::AgentHarness.is_enabled() {
                 return Err(anyhow::anyhow!("unexpected argument '--harness' found"));
             }
             if args.claude_auth_secret.is_some() && args.harness != Harness::Claude {
@@ -354,18 +346,18 @@ fn build_merged_config_and_task(
     };
 
     // When a non-Oz harness is active, --model targets the harness rather than the Oz model.
-    let harness_model_id = if args.harness != Harness::Oz {
+    let harness_model_id = if args.harness != Harness::Claude {
         args.model.model.clone()
     } else {
         None
     };
-    let harness_override = (args.harness != Harness::Oz).then_some(HarnessConfig {
+    let harness_override = (args.harness != Harness::Claude).then_some(HarnessConfig {
         harness_type: args.harness,
         model_id: harness_model_id,
         reasoning_level: None,
     });
 
-    let oz_model = if args.harness == Harness::Oz {
+    let oz_model = if args.harness == Harness::Claude {
         args.model.model.clone().or(file_merged.model_id)
     } else {
         None
@@ -398,7 +390,7 @@ fn build_merged_config_and_task(
     let model_override: Option<LLMId> = merged_config
         .model_id
         .as_deref()
-        .filter(|_| args.harness == Harness::Oz)
+        .filter(|_| args.harness == Harness::Claude)
         .map(|model_id| common::validate_agent_mode_base_model_id(model_id, ctx))
         .transpose()?;
 
@@ -445,12 +437,12 @@ fn build_server_side_task(
         None => Vec::new(),
     };
 
-    let harness_model_id = if args.harness != Harness::Oz {
+    let harness_model_id = if args.harness != Harness::Claude {
         args.model.model.clone()
     } else {
         None
     };
-    let model_override: Option<LLMId> = if args.harness == Harness::Oz {
+    let model_override: Option<LLMId> = if args.harness == Harness::Claude {
         args.model
             .model
             .as_deref()
@@ -460,7 +452,7 @@ fn build_server_side_task(
         None
     };
 
-    let harness_override = (args.harness != Harness::Oz).then_some(HarnessConfig {
+    let harness_override = (args.harness != Harness::Claude).then_some(HarnessConfig {
         harness_type: args.harness,
         model_id: harness_model_id,
         reasoning_level: None,
@@ -506,7 +498,7 @@ fn reconcile_task_harness(
     selected_harness: &mut Harness,
     task_harness: Harness,
 ) -> Result<HarnessKind, AgentDriverError> {
-    if *selected_harness == Harness::Oz {
+    if *selected_harness == Harness::Claude {
         *selected_harness = task_harness;
     } else if task_harness != *selected_harness {
         return Err(AgentDriverError::TaskHarnessMismatch {
@@ -627,8 +619,6 @@ impl AgentDriverRunner {
         let result: Result<(), AgentDriverError> = async {
             // Pull relevant variables out of args before moving it into the closure.
             let share_requests = args.share.share.clone();
-            let bedrock_inference_role = args.bedrock_inference_role.clone();
-            let bedrock_role_region = args.bedrock_role_region.clone();
             let has_task_id = args.task_id.is_some();
             let args_harness = args.harness;
             // `--conversation` path (user-invoked local resume): validate before any task side
@@ -667,42 +657,6 @@ impl AgentDriverRunner {
             // needed here. Just merge the task's linked conversation id into the resume target.
             let resume_conversation_id = resume_conversation_id.or(task_conversation_id);
 
-            let bedrock_task_id = driver_options.task_id.map(|id| id.to_string());
-
-            #[cfg(not(target_family = "wasm"))]
-            if let Some(role_arn) = bedrock_inference_role {
-                // clap's `requires` constraint enforces this at parse time, so a missing
-                // region here means a caller is constructing `RunAgentArgs` directly
-                // without the flag. Fail loudly so callers don't silently fall back to a
-                // hard-coded STS region.
-                let role_region = bedrock_role_region.ok_or_else(|| {
-                    AgentDriverError::AwsBedrockCredentialsFailed(
-                        "--bedrock-role-region is required when --bedrock-inference-role is set"
-                            .to_string(),
-                    )
-                })?;
-                // Set the OIDC strategy on the UI thread and kick off the refresh; the
-                // returned future resolves when credentials are committed to the model.
-                let refresh_future = foreground
-                    .spawn(move |_, ctx| {
-                        ApiKeyManager::handle(ctx).update(ctx, |manager, ctx| {
-                            // From here on, refresh credentials via OIDC federation only.
-                            manager.set_aws_credentials_refresh_strategy(
-                                AwsCredentialsRefreshStrategy::OidcManaged {
-                                    task_id: bedrock_task_id,
-                                    role_arn,
-                                    region: role_region,
-                                },
-                            );
-                            refresh_aws_credentials(manager, ctx)
-                        })
-                    })
-                    .await?;
-
-                refresh_future
-                    .await
-                    .map_err(AgentDriverError::AwsBedrockCredentialsFailed)?;
-            }
 
             match &task.harness {
                 HarnessKind::Unsupported(harness) => {
@@ -713,7 +667,7 @@ impl AgentDriverRunner {
                         ),
                     });
                 }
-                HarnessKind::Oz | HarnessKind::ThirdParty(_) => {}
+                HarnessKind::ThirdParty(_) => {}
             }
 
             // Validate that the third-party harness is installed and authed.
@@ -899,15 +853,6 @@ impl AgentDriverRunner {
                     environment: None,
                     selected_harness: args.harness,
                     third_party_harness_model_config,
-                    snapshot_disabled: args.snapshot.no_snapshot.then_some(true),
-                    snapshot_upload_timeout: args
-                        .snapshot
-                        .snapshot_upload_timeout
-                        .map(|duration| duration.into()),
-                    snapshot_script_timeout: args
-                        .snapshot
-                        .snapshot_script_timeout
-                        .map(|duration| duration.into()),
                 };
 
                 Ok((merged_config, task, driver_options))
@@ -1200,7 +1145,7 @@ impl AgentDriverRunner {
                         .and_then(|c| c.harness.as_ref());
                     let task_harness = task_harness_config
                         .map(|h| h.harness_type)
-                        .unwrap_or(Harness::Oz);
+                        .unwrap_or(Harness::Claude);
                     let task_harness_model_config =
                         task_harness_config.and_then(|h| h.model_config());
                     (
@@ -1267,39 +1212,6 @@ impl AgentDriverRunner {
         harness: &HarnessKind,
     ) -> Result<Option<driver::ResumeOptions>, AgentDriverError> {
         match harness {
-            HarnessKind::Oz => {
-                let server_api = foreground
-                    .spawn(|_, ctx| {
-                        ServerApiProvider::handle(ctx)
-                            .as_ref(ctx)
-                            .get_ai_client()
-                            .clone()
-                    })
-                    .await?;
-                let token = ServerConversationToken::new(conversation_id.clone());
-                let (conversation_data, metadata) = server_api
-                    .get_ai_conversation(token)
-                    .await
-                    .map_err(|err| AgentDriverError::ConversationLoadFailed(format!("{err}")))?;
-                let conversation = convert_conversation_data_to_ai_conversation(
-                    AIConversationId::default(),
-                    &conversation_data,
-                    metadata,
-                    RestorationMode::Continue,
-                )
-                .ok_or_else(|| {
-                    AgentDriverError::ConversationLoadFailed(
-                        "Failed to convert conversation data to AIConversation".into(),
-                    )
-                })?;
-                Ok(Some(driver::ResumeOptions::Oz(Box::new(
-                    ConversationRestorationInNewPaneType::Historical {
-                        conversation,
-                        should_use_live_appearance: false,
-                        ambient_agent_task_id: None,
-                    },
-                ))))
-            }
             HarnessKind::ThirdParty(h) => {
                 let harness_support_client = foreground
                     .spawn(|_, ctx| ServerApiProvider::as_ref(ctx).get_harness_support_client())
@@ -1505,15 +1417,6 @@ fn launch_command(
     Ok(())
 }
 
-/// Check if we're running within Warp (for example, if this is an invocation of the Warp CLI
-/// within a Warp terminal session).
-#[allow(dead_code)]
-pub fn is_running_in_warp() -> bool {
-    std::env::var("TERM_PROGRAM")
-        .map(|v| v == "WarpTerminal")
-        .unwrap_or(false)
-}
-
 /// Report a fatal error and terminate the app.
 fn report_fatal_error(err: anyhow::Error, ctx: &mut AppContext) {
     let mut message = err.to_string();
@@ -1541,11 +1444,10 @@ fn resolve_orchestration_harness_label() -> &'static str {
         return "unknown";
     };
     match Harness::parse_orchestration_harness(&raw) {
-        Some(Harness::Oz) => "oz",
         Some(Harness::Claude) => "claude",
-        Some(Harness::OpenCode) => "opencode",
-        Some(Harness::Gemini) => "gemini",
+        Some(Harness::Qoder) => "qoder",
         Some(Harness::Codex) => "codex",
+        Some(Harness::Cursor) => "cursor",
         Some(Harness::Unknown) | None => "unknown",
     }
 }

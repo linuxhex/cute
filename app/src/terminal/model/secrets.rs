@@ -517,10 +517,6 @@ pub mod regexes {
     /// Identifies a Fireworks API Key. Format: fw_ followed by 24 alphanumeric characters.
     pub const FIREWORKS_API_KEY: &str = r"\bfw_[a-zA-Z0-9]{24}\b";
 
-    /// Identifies an AWS Access ID.
-    pub const AWS_ACCESS_ID: &str =
-        r"\b(AKIA|A3T|AGPA|AIDA|AROA|AIPA|ANPA|ANVA|ASIA)[A-Z0-9]{12,}\b";
-
     /// Identifies a Slack app token.
     pub const SLACK_APP_TOKEN: &str = r"\bxapp-[0-9]+-[A-Za-z0-9_]+-[0-9]+-[a-f0-9]+\b";
 
@@ -569,10 +565,6 @@ pub mod regexes {
         DefaultRegex {
             pattern: GOOGLE_API_KEY,
             name: "Google API Key",
-        },
-        DefaultRegex {
-            pattern: AWS_ACCESS_ID,
-            name: "AWS Access ID",
         },
         DefaultRegex {
             pattern: SLACK_APP_TOKEN,

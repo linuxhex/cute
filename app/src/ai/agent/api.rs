@@ -228,7 +228,6 @@ impl RequestParams {
         let is_byo_enabled = false; // user_workspaces.is_byo_api_key_enabled(app);
         let api_keys = api_key_manager.api_keys_for_request(
             is_byo_enabled,
-            false, // user_workspaces.is_aws_bedrock_credentials_enabled(app),
         );
         let is_custom_inference_enabled = false; // user_workspaces.is_custom_inference_enabled(app);
         let custom_model_providers = FeatureFlag::CustomInferenceEndpoints

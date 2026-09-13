@@ -296,10 +296,6 @@ impl crate::ai::agent_tips::AITip for CloudModeTip {
         None
     }
 
-    fn link(&self) -> Option<String> {
-        None
-    }
-
     fn description(&self) -> &str {
         ""
     }

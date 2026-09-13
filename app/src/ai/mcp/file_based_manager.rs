@@ -550,9 +550,11 @@ pub enum FileBasedMCPManagerEvent {
         installation_hashes: Vec<u64>,
     },
     CloudEnvMcpScanComplete {
+        #[allow(dead_code)]
         repo_path: PathBuf,
         #[allow(dead_code)]
         detected_servers: Vec<CloudEnvMcpScanServer>,
+        #[allow(dead_code)]
         wait_server_uuids: Vec<Uuid>,
     },
 }

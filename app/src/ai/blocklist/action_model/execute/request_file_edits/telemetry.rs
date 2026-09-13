@@ -1,9 +1,3 @@
-#[allow(dead_code)]
-/// Coarse format classification for the edit payload that produced a code diff.
-///
-/// This distinguishes the legacy search/replace edit format from the structured
-/// V4A patch format used by `apply_patch`.
-
 use ai::diff_validation::DiffMatchFailures;
 use serde::Serialize;
 use serde_json::json;
@@ -14,24 +8,17 @@ use crate::ai::agent::AIIdentifiers;
 use crate::ai::blocklist::RequestedEditResolution;
 
 /// Telemetry events associated with the `RequestFileEdits` AI agent action.
+#[allow(dead_code)]
 #[derive(Serialize, Debug, EnumDiscriminants)]
 #[strum_discriminants(derive(EnumIter))]
 pub enum RequestFileEditsTelemetryEvent {
-    #[allow(dead_code)]
     EditResolved(EditResolvedEvent),
-    #[allow(dead_code)]
     EditAcceptClicked(EditAcceptClickedEvent),
-    #[allow(dead_code)]
     EditAcceptAndContinueClicked(EditAcceptAndContinueClickedEvent),
-    #[allow(dead_code)]
     DiffMatchFailed(DiffMatchFailedEvent),
-    #[allow(dead_code)]
     DiffInvalidFile(DiffInvalidFileEvent),
-    #[allow(dead_code)]
     EditReceived(EditReceivedEvent),
-    #[allow(dead_code)]
     MissingLineNumbers(MissingLineNumbersEvent),
-    #[allow(dead_code)]
     MalformedFinalLineProxy(MalformedFinalLineProxyEvent),
 }
 
@@ -120,6 +107,10 @@ pub struct MissingLineNumbersEvent {
     pub passive_diff: bool,
 }
 
+/// Coarse format classification for the edit payload that produced a code diff.
+///
+/// This distinguishes the legacy search/replace edit format from the structured
+/// V4A patch format used by `apply_patch`.
 #[derive(Serialize, Debug, Clone, Copy)]
 #[serde(rename_all = "snake_case")]
 pub enum RequestFileEditsFormatKind {

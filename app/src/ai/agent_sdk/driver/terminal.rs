@@ -254,6 +254,7 @@ impl TerminalDriver {
     }
 
     /// Provide mutable access to the terminal view through a closure.
+    #[allow(dead_code)]
     pub fn with_terminal_view(
         &self,
         ctx: &mut ModelContext<Self>,
@@ -480,15 +481,6 @@ impl TerminalDriver {
     ) -> impl Future<Output = Result<CommandOutput, AgentDriverError>> {
         let cd_command = self.build_cd_command(target, ctx);
         self.execute_silent_command(cd_command, ctx)
-    }
-
-    /// The current working directory of the active terminal session, if known.
-    #[allow(dead_code)]
-    pub fn current_directory(&self, ctx: &AppContext) -> Option<PathBuf> {
-        // TODO(ben): This should handle non-local paths.
-        self.terminal_view
-            .as_ref(ctx)
-            .active_session_path_if_local(ctx)
     }
 
     /// Returns a future that resolves when the session has bootstrapped.

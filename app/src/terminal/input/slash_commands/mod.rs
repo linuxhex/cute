@@ -1102,7 +1102,7 @@ fn conversation_is_cloud_oz_for_slash_command(
         .as_ref()
         .and_then(|s| s.harness.as_ref())
     {
-        Some(config) => config.harness_type == Harness::Oz,
+        Some(config) => config.harness_type == Harness::Claude,
         None => true,
     }
 }

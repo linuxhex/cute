@@ -3,7 +3,6 @@
 use std::fmt;
 use std::future::Future;
 use std::sync::Arc;
-use std::time::Duration;
 
 use inquire::{InquireError, Select};
 use cute_cli::agent::Harness;
@@ -21,10 +20,6 @@ use crate::local_storage_types::Owner;
 use crate::server::ids::{ServerId, SyncId};
 use crate::server::server_api::ai::AIClient;
 use crate::server::server_api::ServerApiProvider;
-
-/// How long to wait for workspace metadata to refresh.
-#[allow(dead_code)]
-pub const WORKSPACE_METADATA_REFRESH_TIMEOUT: Duration = Duration::from_secs(10);
 
 pub fn validate_agent_mode_base_model_id(
     model_id: &str,
@@ -156,17 +151,6 @@ pub fn refresh_cute_drive(
         // }
         Ok(())
     }
-}
-
-/// Alias for `refresh_cute_drive` for backwards compatibility.
-#[allow(dead_code)]
-pub fn refresh_warp_drive<C>(
-    ctx: &mut C,
-) -> impl Future<Output = anyhow::Result<()>> + Send + 'static
-where
-    C: GetSingletonModelHandle + UpdateModel,
-{
-    refresh_workspace_metadata(ctx)
 }
 
 /// Fetch the conversation's server metadata and validate that its harness matches the caller's

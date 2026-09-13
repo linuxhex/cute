@@ -24,9 +24,6 @@ use crate::auth::auth_state::AuthState;
 use crate::server::graphql::default_request_options;
 use crate::ChannelState;
 
-#[allow(dead_code)]
-const EXPERIMENT_ID_HEADER: &str = "X-Warp-Experiment-Id";
-
 /// We use a special error code header `X-Warp-Error-Code` to allow the server to send
 /// more specific error code information, so that the client can discern between different
 /// errors with the same error code.
@@ -368,11 +365,6 @@ impl ServerApi {
             .is_none_or(|credentials| !credentials.is_externally_managed())
     }
 
-    #[allow(dead_code)]
-    pub(super) fn anonymous_id(&self) -> String {
-        self.auth_state.anonymous_id()
-    }
-
     /// Sets the ambient agent task ID to be sent with all subsequent requests.
     pub fn set_ambient_agent_task_id(&self, task_id: Option<AmbientAgentTaskId>) {
         *self.ambient_agent_task_id.write() = task_id;
@@ -429,40 +421,6 @@ impl ServerApi {
         let url = format!("{}/api/v1/{}", ChannelState::server_root_url(), path);
 
         let mut request = self.client.post(&url).json(body);
-        if let Some(token) = auth_token.as_bearer_token() {
-            request = request.bearer_auth(token);
-        }
-
-        for (name, value) in self.ambient_agent_headers_for_task(task_id).await? {
-            request = request.header(name, value);
-        }
-
-        let response = request
-            .send()
-            .await
-            .with_context(|| format!("Failed to send API request to {url}"))?;
-
-        if response.status().is_success() {
-            Ok(response)
-        } else {
-            Err(Self::error_from_response(response).await)
-        }
-    }
-
-    #[allow(dead_code)]
-    async fn get_public_api_response_for_task(
-        &self,
-        task_id: &AmbientAgentTaskId,
-        path: &str,
-    ) -> Result<http_client::Response> {
-        let auth_token = self
-            .get_or_refresh_access_token()
-            .await
-            .context("Failed to get access token for API request")?;
-
-        let url = format!("{}/api/v1/{}", ChannelState::server_root_url(), path);
-
-        let mut request = self.client.get(&url);
         if let Some(token) = auth_token.as_bearer_token() {
             request = request.bearer_auth(token);
         }

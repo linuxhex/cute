@@ -391,7 +391,7 @@ impl StartAgentExecutor {
                 let harness_type = Harness::parse_orchestration_harness(&harness_type)
                     .map(|harness| harness.to_string())
                     .unwrap_or(harness_type);
-                if Harness::parse_orchestration_harness(&harness_type) == Some(Harness::OpenCode) {
+                if Harness::parse_orchestration_harness(&harness_type) == Some(Harness::Qoder) {
                     return ActionExecution::Sync(AIAgentActionResultType::StartAgent(
                         StartAgentResult::Error {
                             error: "Remote child agents do not support the opencode harness yet."

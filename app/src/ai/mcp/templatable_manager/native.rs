@@ -557,6 +557,7 @@ impl TemplatableMCPServerManager {
     }
 
     /// Spawns an ephemeral MCP server started via the CLI (`oz agent run --mcp`).
+    #[allow(dead_code)]
     pub fn spawn_cli_ephemeral_server(
         &mut self,
         installation: TemplatableMCPServerInstallation,
@@ -730,32 +731,7 @@ impl TemplatableMCPServerManager {
         };
         let logger_clone = logger.clone();
 
-        // Create channel that we can use to send OAuth callback results
-        // to the server initialization task, if the server requires OAuth.
-        let (oauth_result_tx, oauth_result_rx) = async_channel::unbounded();
-
-        let is_headless = AppExecutionMode::as_ref(ctx).is_autonomous();
-
-        let mut persisted_credentials = self.server_credentials.get(&template_uuid).cloned();
-        if persisted_credentials.is_none() && FeatureFlag::FileBasedMcp.is_enabled() {
-            persisted_credentials = installation
-                .hash()
-                .and_then(|hash| self.file_based_server_credentials.get(&hash).cloned());
-        }
-
-        let is_file_based = FeatureFlag::FileBasedMcp.is_enabled()
-            && FileBasedMCPManager::as_ref(ctx)
-                .get_hash_by_uuid(installation_uuid)
-                .is_some();
-
-        let auth_context = AuthContext {
-            oauth_result_rx,
-            spawner: ctx.spawner(),
-            uuid: installation_uuid,
-            persisted_credentials,
-            is_headless,
-            is_file_based,
-        };
+        let auth_context = AuthContext;
 
         let server_name = server.name.clone();
         let description = installation.templatable_mcp_server().description.clone();
@@ -833,7 +809,6 @@ impl TemplatableMCPServerManager {
             installation_uuid,
             SpawnedServerInfo {
                 abort_handle: task.abort_handle(),
-                oauth_result_tx,
             },
         );
 
@@ -1599,7 +1574,6 @@ async fn spawn_server(
 ) -> Result<TemplatableMCPServerInfo, rmcp::RmcpError> {
     logger.log("[note] Attention! There may be sensitive information (such as API keys) in these logs. Make sure to redact any secrets before sharing with others.".to_string());
 
-    let mut is_authenticated_transport = false;
     let service = match transport_type {
         TransportType::CLIServer(cli_server) => {
             logger.log("[info] MCP: Using stdio transport".to_string());
@@ -1714,8 +1688,6 @@ async fn spawn_server(
             {
                 // TODO: these need headers also?
                 Ok(Transport::Http(Some(client))) => {
-                    is_authenticated_transport = true;
-
                     logger.log("[info] MCP: Using Streaming HTTP transport".to_string());
                     let transport = rmcp::transport::StreamableHttpClientTransport::with_client(
                         client,
@@ -1751,8 +1723,6 @@ async fn spawn_server(
                     Ok(make_client_info().into_dyn().serve(transport).await?)
                 }
                 Ok(Transport::Sse(Some(client))) => {
-                    is_authenticated_transport = true;
-
                     logger.log("[info] MCP: Using (legacy) SSE transport (due to preflight failing with a 404)".to_string());
                     let transport = mcp::sse_transport::SseClientTransport::start_with_client(
                         client,
@@ -1821,7 +1791,6 @@ async fn spawn_server(
         tools,
         installation_id: uuid,
         description,
-        is_authenticated_transport,
     })
 }
 

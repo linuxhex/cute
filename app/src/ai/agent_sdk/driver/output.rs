@@ -3,6 +3,7 @@ pub mod text {
     use std::fmt;
     use std::io::{self, Write};
 
+    #[allow(dead_code)]
     const CANCELLED_MESSAGE: &str = "<cancelled>";
 
     use ai::agent::action_result::{FetchConversationResult, ReadSkillResult, UseComputerResult};
@@ -23,6 +24,7 @@ pub mod text {
     ///
     /// Unlike other contexts where we format agent inputs, this is a user-facing API. Consider
     /// what details are relevant and acceptable to expose.
+    #[allow(dead_code)]
     pub fn format_input<W: Write>(input: &AIAgentInput, w: &mut W) -> io::Result<()> {
         match input {
             AIAgentInput::UserQuery { .. }
@@ -306,6 +308,7 @@ pub mod text {
         }
     }
 
+    #[allow(dead_code)]
     pub fn format_output<W: Write>(output: &AIAgentOutput, w: &mut W) -> io::Result<()> {
         for message in output.messages.iter() {
             match &message.message {
@@ -509,6 +512,7 @@ pub mod text {
     }
 
     /// Format a list of TODO items.
+    #[allow(dead_code)]
     fn format_todos<W: Write>(todos: &[AIAgentTodo], w: &mut W) -> io::Result<()> {
         for todo in todos {
             writeln!(w, "* {}", todo.title)?;
@@ -517,6 +521,7 @@ pub mod text {
     }
 
     /// Report that the agent conversation has started. This debug ID can be reported to us for troubleshooting.
+    #[allow(dead_code)]
     pub fn conversation_started<W: Write>(conversation_id: &str, w: &mut W) -> io::Result<()> {
         writeln!(
             w,
@@ -537,6 +542,7 @@ pub mod text {
     }
 
     /// Format a list of query patterns.
+    #[allow(dead_code)]
     fn format_queries<I: IntoIterator<Item = S>, S: fmt::Display>(queries: I) -> String {
         match queries.into_iter().exactly_one() {
             Ok(query) => query.to_string(),
@@ -546,6 +552,7 @@ pub mod text {
 
     /// Write an artifact_created message for a plan to stdout. We have a separate function for
     /// this since we report creation on plan WD sync.
+    #[allow(dead_code)]
     pub fn plan_artifact_created<W: Write>(
         document_id: &str,
         notebook_link: &str,
@@ -581,6 +588,7 @@ pub mod json {
     /// a stable interface for callers.
     #[derive(Serialize)]
     #[serde(tag = "type")]
+    #[allow(dead_code)]
     enum JsonMessage<'a> {
         #[serde(rename = "tool_result")]
         ToolResult(JsonToolResult<'a>),
@@ -626,6 +634,7 @@ pub mod json {
 
     #[derive(Serialize)]
     #[serde(tag = "event_type", rename_all = "snake_case")]
+    #[allow(dead_code)]
     enum JsonSystemEvent<'a> {
         ConversationStarted { conversation_id: &'a str },
         RunStarted { run_id: &'a str, run_url: &'a str },
@@ -634,6 +643,7 @@ pub mod json {
 
     #[derive(Serialize)]
     #[serde(tag = "tool", rename_all = "snake_case")]
+    #[allow(dead_code)]
     enum JsonToolCall<'a> {
         RunCommand {
             command: &'a str,
@@ -674,6 +684,7 @@ pub mod json {
 
     #[derive(Serialize)]
     #[serde(tag = "tool", rename_all = "snake_case")]
+    #[allow(dead_code)]
     enum JsonToolResult<'a> {
         RunCommand(JsonRunCommandResult<'a>),
         EditFiles(JsonEditFilesResult<'a>),
@@ -688,6 +699,7 @@ pub mod json {
 
     #[derive(Serialize)]
     #[serde(tag = "status", rename_all = "snake_case")]
+    #[allow(dead_code)]
     enum JsonRunCommandResult<'a> {
         Complete { exit_code: i32, output: &'a str },
         Running,
@@ -746,6 +758,7 @@ pub mod json {
 
     #[derive(Serialize)]
     #[serde(tag = "artifact_type", rename_all = "snake_case")]
+    #[allow(dead_code)]
     enum JsonArtifact<'a> {
         PullRequest {
             url: &'a str,
@@ -772,6 +785,7 @@ pub mod json {
     }
 
     impl<'a> JsonMessage<'a> {
+        #[allow(dead_code)]
         fn from_input(input: &'a AIAgentInput) -> Option<Self> {
             match input {
                 // Do not include the user query, since it's already provided as input to the agent.
@@ -799,6 +813,7 @@ pub mod json {
             }
         }
 
+        #[allow(dead_code)]
         fn from_action_result(result: &'a AIAgentActionResultType) -> Option<Self> {
             match result {
                 AIAgentActionResultType::RequestCommandOutput(result) => match result {
@@ -993,6 +1008,7 @@ pub mod json {
             }
         }
 
+        #[allow(dead_code)]
         fn from_output_message(output: &'a AIAgentOutputMessage) -> Option<Self> {
             match &output.message {
                 AIAgentOutputMessageType::Text(text) => {
@@ -1146,6 +1162,7 @@ pub mod json {
     }
 
     impl<'a> JsonFile<'a> {
+        #[allow(dead_code)]
         fn from_file_contexts(contexts: &'a [FileContext]) -> Vec<Self> {
             contexts.iter().map(Self::from).collect()
         }
@@ -1161,6 +1178,7 @@ pub mod json {
     }
 
     impl<'a> JsonComment<'a> {
+        #[allow(dead_code)]
         fn from_review_comments(comments: &'a [ReviewComment]) -> Vec<Self> {
             comments.iter().map(Self::from).collect()
         }
@@ -1182,6 +1200,7 @@ pub mod json {
     }
 
     impl<'a> JsonTodo<'a> {
+        #[allow(dead_code)]
         fn from_todos(todos: &'a [AIAgentTodo]) -> Vec<Self> {
             todos.iter().map(Self::from).collect()
         }
@@ -1232,6 +1251,7 @@ pub mod json {
     }
 
     /// Write an artifact_created message for a plan to stdout.
+    #[allow(dead_code)]
     pub fn plan_artifact_created<W: Write>(
         document_id: &str,
         notebook_link: &str,
@@ -1252,6 +1272,7 @@ pub mod json {
         Ok(())
     }
 
+    #[allow(dead_code)]
     pub fn format_output<W: Write>(output: &AIAgentOutput, w: &mut W) -> io::Result<()> {
         for message in output.messages.iter() {
             if let Some(message) = JsonMessage::from_output_message(message) {
@@ -1261,6 +1282,7 @@ pub mod json {
         Ok(())
     }
 
+    #[allow(dead_code)]
     pub fn format_input<W: Write>(input: &AIAgentInput, w: &mut W) -> io::Result<()> {
         match JsonMessage::from_input(input) {
             Some(message) => write_message(&message, w),
@@ -1269,6 +1291,7 @@ pub mod json {
     }
 
     /// Write a conversation_started system event to stdout.
+    #[allow(dead_code)]
     pub fn conversation_started<W: Write>(conversation_id: &str, w: &mut W) -> io::Result<()> {
         let message = JsonMessage::System(JsonSystemEvent::ConversationStarted { conversation_id });
         write_message(&message, w)
@@ -1313,6 +1336,7 @@ where
     buf.flush()
 }
 
+#[allow(dead_code)]
 fn format_agent_text<W: Write>(text: &AIAgentText, w: &mut W) -> io::Result<()> {
     let mut wrote_newline = false;
     for section in &text.sections {

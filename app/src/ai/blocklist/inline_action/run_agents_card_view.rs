@@ -256,7 +256,7 @@ fn resolve_interactive_defaults(
     if state.orch.model_id.is_empty() {
         let harness =
             cute_cli::agent::Harness::parse_orchestration_harness(&state.orch.harness_type);
-        if matches!(harness, Some(cute_cli::agent::Harness::Oz) | None) {
+        if matches!(harness, Some(cute_cli::agent::Harness::Claude) | None) {
             if let Some(base) = block_model.base_model(ctx).map(|id| id.to_string()) {
                 state.orch.model_id = base;
             }
@@ -506,7 +506,7 @@ impl RunAgentsCardView {
         if new_state.orch.model_id.is_empty() {
             let harness =
                 cute_cli::agent::Harness::parse_orchestration_harness(&new_state.orch.harness_type);
-            if matches!(harness, Some(cute_cli::agent::Harness::Oz) | None) {
+            if matches!(harness, Some(cute_cli::agent::Harness::Claude) | None) {
                 if let Some(base) = self.block_model.base_model(ctx).map(|id| id.to_string()) {
                     new_state.orch.model_id = base;
                 }

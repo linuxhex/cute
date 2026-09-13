@@ -539,6 +539,10 @@ fn init_internal(
 
     let mut base_logger = env_logger::builder();
 
+    // Release builds default to no logging; debug builds default to Info
+    #[cfg(not(debug_assertions))]
+    base_logger.filter_level(LevelFilter::Off);
+    #[cfg(debug_assertions)]
     base_logger.filter_level(LevelFilter::Info);
 
     // Only include `WARN` or higher logs for wgpu. By default, wgpu outputs logs at the `INFO`

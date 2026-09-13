@@ -3287,16 +3287,6 @@ impl AIConversation {
             .find_map(|exchange| exchange.working_directory.clone())
     }
 
-    #[allow(dead_code)]
-    pub fn total_request_cost(&self) -> RequestCost {
-        self.total_request_cost
-    }
-
-    #[allow(dead_code)]
-    pub fn total_token_usage(&self) -> Vec<TokenUsage> {
-        self.total_token_usage_by_model.values().cloned().collect()
-    }
-
     /// Normalize all newlines to CRLF so restored blocks render lines starting at column 0,
     /// which is consistent with how we serialize real terminal blocks.
     fn to_stylized_bytes(s: &str) -> Vec<u8> {
@@ -3974,9 +3964,7 @@ impl TryFrom<String> for AIConversationId {
 /// The harness that produced an agent conversation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AIAgentHarness {
-    Oz,
     ClaudeCode,
-    Gemini,
     Codex,
     Unknown,
 }

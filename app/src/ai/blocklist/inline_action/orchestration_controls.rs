@@ -58,8 +58,6 @@ const DEFAULT_HOST_ENV_VAR: &str = "CUTE_CLOUD_MODE_DEFAULT_HOST";
 
 // ── Shared constants ────────────────────────────────────────────────
 
-#[allow(dead_code)]
-pub const ORCHESTRATION_CUTE_WORKER_HOST: &str = "";
 // Cute: 已注释，清理云端功能 - ORCHESTRATION_WARP_WORKER_HOST 替换为空字符串
 pub const ORCHESTRATION_WARP_WORKER_HOST: &str = "";
 pub const ORCHESTRATION_ENV_NONE_LABEL: &str = "Empty environment";
@@ -492,7 +490,7 @@ pub fn populate_model_picker_for_harness<A: OrchestrationControlAction, V: View>
     dropdown.update(ctx, |dropdown, ctx_dropdown| {
         let harness = Harness::parse_orchestration_harness(&harness_type);
         match harness {
-            Some(Harness::Oz) | None => {
+            Some(Harness::Claude) | None => {
                 // Oz / unset: Warp LLM catalog. Custom models excluded for
                 // cloud runs (not supported by remote workers).
                 // Order: auto models first, then custom models, then other models.
@@ -594,7 +592,7 @@ pub fn is_model_in_filtered_choices<V: View>(
 ) -> bool {
     let harness = Harness::parse_orchestration_harness(harness_type);
     match harness {
-        Some(Harness::Oz) | None => {
+        Some(Harness::Claude) | None => {
             let llm_prefs = LLMPreferences::as_ref(ctx);
             get_base_model_choices(llm_prefs, ctx, is_local)
                 .any(|llm| llm.id.to_string() == model_id)
@@ -623,7 +621,7 @@ pub fn first_filtered_model_id<V: View>(
 ) -> Option<String> {
     let harness = Harness::parse_orchestration_harness(harness_type);
     match harness {
-        Some(Harness::Oz) | None => {
+        Some(Harness::Claude) | None => {
             let llm_prefs = LLMPreferences::as_ref(ctx);
             llm_prefs
                 .get_base_llm_choices_for_agent_mode(ctx)
@@ -655,10 +653,8 @@ pub fn populate_harness_picker<A: OrchestrationControlAction, V: View>(
 
         let resolve_entry_harness = |harness: Harness, display_name: &str| match harness {
             Harness::Unknown => [
-                Harness::Oz,
                 Harness::Claude,
-                Harness::OpenCode,
-                Harness::Gemini,
+                Harness::Qoder,
                 Harness::Codex,
             ]
             .into_iter()
@@ -669,14 +665,11 @@ pub fn populate_harness_picker<A: OrchestrationControlAction, V: View>(
 
         // Sort selectable harnesses before disabled ones, preserving
         // relative order within each group.
-        // Filter out Gemini — it is not yet supported as a multi-agent
-        // harness and causes an infinite "Spawning agents" hang.
         let mut sorted: Vec<_> = harnesses
             .iter()
             .filter(|entry| {
                 let harness = resolve_entry_harness(entry.harness, &entry.display_name);
-                harness != Harness::Gemini
-                    && (!is_local || local_harness_is_product_enabled(harness))
+                !is_local || local_harness_is_product_enabled(harness)
             })
             .collect();
         sorted.sort_by_key(|entry| {
@@ -1017,45 +1010,10 @@ pub fn should_show_auth_secret_picker(state: &OrchestrationEditState) -> bool {
     let Some(harness) = Harness::parse_orchestration_harness(&state.harness_type) else {
         return false;
     };
-    if harness == Harness::Oz {
+    if harness == Harness::Claude {
         return false;
     }
     !auth_secret_types_for_harness(harness).is_empty()
-}
-
-/// Returns the persisted last-selected secret name for this harness, or
-/// `None`. Only promotes a persisted name; never auto-picks the first
-/// loaded secret. Validates against the loaded secrets list when present,
-/// returning `None` if the persisted name has been deleted server-side.
-/// Cute: 已注释，清理云端 auth secret 选择逻辑
-/// 本地 Agent 不需要云端 auth secret 选择
-#[allow(dead_code)]
-pub fn resolve_default_auth_secret_for_harness(
-    harness_type: &str,
-    _ctx: &AppContext,
-) -> Option<String> {
-    let harness = Harness::parse_orchestration_harness(harness_type)?;
-    if harness == Harness::Oz {
-        return None;
-    }
-    None
-    // let persisted = CloudAgentSettings::as_ref(ctx)
-    //     .last_selected_auth_secret
-    //     .value()
-    //     .get(harness.config_name())
-    //     .cloned()
-    //     .filter(|name| !name.trim().is_empty());
-    //
-    // let availability = HarnessAvailabilityModel::as_ref(ctx);
-    // match availability.auth_secrets_for(harness) {
-    //     AuthSecretFetchState::Loaded(secrets) => {
-    //         // Drop the persisted name if the secret was deleted server-side.
-    //         persisted.filter(|name| secrets.iter().any(|s| s.name == *name))
-    //     }
-    //     // Pre-fetch: optimistically show the persisted name; the
-    //     // `AuthSecretsLoaded` subscription will re-resolve.
-    //     _ => persisted,
-    // }
 }
 
 /// Returns the full persisted selection (Named / Inherit / Unset) for
@@ -1071,7 +1029,7 @@ pub fn resolve_auth_secret_selection_for_harness(
     let Some(harness) = Harness::parse_orchestration_harness(harness_type) else {
         return AuthSecretSelection::Unset;
     };
-    if harness == Harness::Oz {
+    if harness == Harness::Claude {
         return AuthSecretSelection::Unset;
     }
     AuthSecretSelection::Unset
@@ -1105,7 +1063,7 @@ pub fn auth_secret_selection_required(state: &OrchestrationEditState, _ctx: &App
     let Some(harness) = Harness::parse_orchestration_harness(&state.harness_type) else {
         return false;
     };
-    if harness == Harness::Oz || auth_secret_types_for_harness(harness).is_empty() {
+    if harness == Harness::Claude || auth_secret_types_for_harness(harness).is_empty() {
         return false;
     }
     true
@@ -1152,7 +1110,7 @@ pub fn populate_auth_secret_picker_for_harness<A: OrchestrationControlAction, V:
     let Some(harness) = Harness::parse_orchestration_harness(harness_type) else {
         return;
     };
-    if harness == Harness::Oz {
+    if harness == Harness::Claude {
         return;
     }
     // Trigger lazy fetch so the next paint shows real entries.
@@ -1304,32 +1262,9 @@ fn persist_auth_secret_selection<V: View>(
     let Some(harness) = Harness::parse_orchestration_harness(harness_type) else {
         return;
     };
-    if harness == Harness::Oz {
+    if harness == Harness::Claude {
         return;
     }
-    // let key = harness.config_name().to_string();
-    // CloudAgentSettings::handle(ctx).update(ctx, |settings, ctx| {
-    //     let mut named_map = settings.last_selected_auth_secret.value().clone();
-    //     let mut inherit_map = settings.inherit_auth_secret_harnesses.value().clone();
-    //     match selection {
-    //         AuthSecretSelection::Named(name) => {
-    //             named_map.insert(key.clone(), name.clone());
-    //             inherit_map.remove(&key);
-    //         }
-    //         AuthSecretSelection::Inherit => {
-    //             named_map.remove(&key);
-    //             inherit_map.insert(key, true);
-    //         }
-    //         AuthSecretSelection::Unset => {
-    //             named_map.remove(&key);
-    //             inherit_map.remove(&key);
-    //         }
-    //     }
-    //     report_if_error!(settings.last_selected_auth_secret.set_value(named_map, ctx));
-    //     report_if_error!(settings
-    //         .inherit_auth_secret_harnesses
-    //         .set_value(inherit_map, ctx));
-    // });
 }
 
 // ── Shared action helpers ───────────────────────────────────────────
@@ -1487,7 +1422,7 @@ pub fn repopulate_all_pickers<A: OrchestrationControlAction, V: View>(
     }
     // Drop any `Named(_)` selection whose secret no longer exists.
     if let Some(harness) = Harness::parse_orchestration_harness(&state.harness_type) {
-        if harness != Harness::Oz {
+        if harness != Harness::Claude {
             if let AuthSecretFetchState::Loaded(secrets) =
                 HarnessAvailabilityModel::as_ref(ctx).auth_secrets_for(harness)
             {
@@ -1537,7 +1472,7 @@ pub fn sync_picker_selections<A: OrchestrationControlAction, V: View>(
         model_picker.update(ctx, |dropdown, ctx_dropdown| {
             let harness = Harness::parse_orchestration_harness(&harness_type);
             let display_name = match harness {
-                Some(Harness::Oz) | None => {
+                Some(Harness::Claude) | None => {
                     let llm_prefs = LLMPreferences::as_ref(ctx_dropdown);
                     llm_prefs
                         .get_base_llm_choices_for_agent_mode(ctx_dropdown)
@@ -1572,7 +1507,7 @@ pub fn sync_picker_selections<A: OrchestrationControlAction, V: View>(
             } else {
                 dropdown.set_disabled(ctx_dropdown);
             }
-            let target = Harness::parse_orchestration_harness(&harness_type).unwrap_or(Harness::Oz);
+            let target = Harness::parse_orchestration_harness(&harness_type).unwrap_or(Harness::Claude);
             // Use the server-provided display_name from HarnessAvailabilityModel
             // so the selection matches the labels (which also use display_name).
             let display = HarnessAvailabilityModel::as_ref(ctx_dropdown)
@@ -1609,7 +1544,7 @@ pub fn sync_picker_selections<A: OrchestrationControlAction, V: View>(
     if let Some(auth_secret_picker) = handles.auth_secret_picker.clone() {
         let selection = state.auth_secret_selection.clone();
         let supports_create_new = Harness::parse_orchestration_harness(&state.harness_type)
-            .filter(|h| *h != Harness::Oz)
+            .filter(|h| *h != Harness::Claude)
             .map(|h| !auth_secret_types_for_harness(h).is_empty())
             .unwrap_or(false);
         auth_secret_picker.update(ctx, |dropdown, ctx_dropdown| {

@@ -26,7 +26,7 @@ use crate::server::server_api::ServerApi;
 use crate::terminal::model::block::BlockId;
 use crate::terminal::CLIAgent;
 
-pub(crate) struct OpenCodeHarness;
+pub(crate) struct QoderHarness;
 
 const OPENCODE_CLI_FORMAT: &str = "qoder_cli";
 const OPENCODE_CLI_NAME: &str = "qoder";
@@ -34,9 +34,9 @@ const OPENCODE_EXIT_COMMAND: &str = "/exit";
 
 #[cfg_attr(not(target_family = "wasm"), async_trait)]
 #[cfg_attr(target_family = "wasm", async_trait(?Send))]
-impl ThirdPartyHarness for OpenCodeHarness {
+impl ThirdPartyHarness for QoderHarness {
     fn harness(&self) -> Harness {
-        Harness::OpenCode
+        Harness::Qoder
     }
 
     fn cli_agent(&self) -> CLIAgent {
@@ -68,7 +68,7 @@ impl ThirdPartyHarness for OpenCodeHarness {
             _ => prompt.to_string(),
         };
         let client: Arc<dyn HarnessSupportClient> = server_api;
-        Ok(Box::new(OpenCodeHarnessRunner::new(
+        Ok(Box::new(QoderHarnessRunner::new(
             OPENCODE_CLI_NAME,
             &effective_prompt,
             working_dir,
@@ -91,7 +91,7 @@ enum OpenCodeRunnerState {
     },
 }
 
-struct OpenCodeHarnessRunner {
+struct QoderHarnessRunner {
     command: String,
     cli_name: String,
     client: Arc<dyn HarnessSupportClient>,
@@ -99,7 +99,7 @@ struct OpenCodeHarnessRunner {
     state: Mutex<OpenCodeRunnerState>,
 }
 
-impl OpenCodeHarnessRunner {
+impl QoderHarnessRunner {
     fn new(
         cli_command: &str,
         prompt: &str,
@@ -119,7 +119,7 @@ impl OpenCodeHarnessRunner {
 
 #[cfg_attr(not(target_family = "wasm"), async_trait)]
 #[cfg_attr(target_family = "wasm", async_trait(?Send))]
-impl HarnessRunner for OpenCodeHarnessRunner {
+impl HarnessRunner for QoderHarnessRunner {
     fn harness_name(&self) -> &str {
         &self.cli_name
     }
@@ -214,9 +214,9 @@ impl HarnessRunner for OpenCodeHarnessRunner {
     }
 }
 
-impl fmt::Debug for OpenCodeHarnessRunner {
+impl fmt::Debug for QoderHarnessRunner {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("OpenCodeHarnessRunner")
+        f.debug_struct("QoderHarnessRunner")
             .field("command", &self.command)
             .field("cli_name", &self.cli_name)
             .finish()

@@ -75,6 +75,7 @@ impl SkillWatcher {
     /// Requires file trees to already be built (i.e. `RepositoryUpdated` has fired).
     /// Returns the parsed skills; the caller is responsible for feeding them into
     /// `SkillManager::handle_skills_added`.
+    #[allow(dead_code)]
     pub fn read_local_skills_for_repos(
         repo_paths: &[PathBuf],
         ctx: &AppContext,

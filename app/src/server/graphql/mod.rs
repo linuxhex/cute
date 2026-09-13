@@ -1,5 +1,3 @@
-pub mod schema;
-
 use cute_graphql::client::RequestOptions;
 pub use cute_graphql::client::GraphQLError;
 

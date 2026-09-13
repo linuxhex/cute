@@ -3743,52 +3743,6 @@ impl Workspace {
         let _initial_tab = self.active_tab_pane_group().clone();
 
         if open_warp_drive && false {
-            // // We open Warp Drive automatically in two cases:
-            // // * The user is new to Warp, and went through the overall onboarding flow
-            // // * The user is on the web, so we can't open a terminal session.
-            // let initial_load_complete = UpdateManager::as_ref(ctx).initial_load_complete();
-            // // Note: initial_load_complete() returns bool (stubbed), wrap in async block for ctx.spawn
-            // ctx.spawn(async move { initial_load_complete }, move |me, _, ctx| {
-            //     // New Warp users can have non-welcome objects if they were directly invited OR if
-            //     // linked objects were copied over from an anonymous user.
-            //     if CloudModel::as_ref(ctx).has_non_welcome_objects() {
-            //         me.open_or_toggle_warp_drive(false, false, ctx);
-            //         // After opening Warp Drive, if we rendered the Warp Home placeholder panel, replace it with one of
-            //         // the user's own objects.
-            //         if show_warp_home {
-            //             let cloud_model = CloudModel::as_ref(ctx);
-            //             let candidate_objects = cloud_model
-            //                 .cloud_objects()
-            //                 .filter(|object| {
-            //                     !object.is_trashed(cloud_model)
-            //                         && object.renders_in_warp_drive()
-            //                         && !object.metadata().is_welcome_object
-            //                 })
-            //                 .map(|object| object.cloud_object_type_and_id())
-            //                 .collect_vec();
-            //             // Collect into a temporary Vec so that we can create a pane for the first
-            //             // supported object.
-            //             let target_object_pane = candidate_objects
-            //                 .into_iter()
-            //                 .find_map(|object_id| me.create_cloud_object_pane(object_id, ctx));
-            //
-            //             if let Some((target_object_pane, placeholder_pane)) =
-            //                 target_object_pane.zip(placeholder_pane)
-            //             {
-            //                 initial_tab.update(ctx, |pane_group, ctx| {
-            //                     pane_group.add_pane_sibling(
-            //                         placeholder_pane,
-            //                         Direction::Left,
-            //                         target_object_pane,
-            //                         true,
-            //                         ctx,
-            //                     );
-            //                     pane_group.close_pane(placeholder_pane, ctx);
-            //                 });
-            //             }
-            //         }
-            //     }
-            // });
         }
     }
 
@@ -14646,27 +14600,6 @@ impl Workspace {
                 );
             }
             pane_group::Event::OpenAddPromptPane { initial_content: _ } => {
-                // 注释掉云端个人存储功能 - 本地版本不支持
-                // if UserWorkspaces::as_ref(ctx).personal_drive(ctx).is_some() {
-                //     self.update_warp_drive_view(ctx, |drive_view, ctx| {
-                //         if let Some(initial_content) = initial_content {
-                //             drive_view.create_workflow_with_content(
-                //                 Space::Personal,
-                //                 None,
-                //                 initial_content.clone(),
-                //                 true, // is_for_agent_mode
-                //                 ctx,
-                //             );
-                //         } else {
-                //             drive_view.open_cloud_object_dialog(
-                //                 DriveObjectType::AgentModeWorkflow,
-                //                 Space::Personal,
-                //                 None,
-                //                 ctx,
-                //             );
-                //         }
-                //     });
-                // }
             }
             pane_group::Event::OpenFilesPalette { source } => {
                 self.open_palette_action(PaletteMode::Files, *source, None, ctx);
@@ -15388,27 +15321,6 @@ impl Workspace {
         if self.is_readonly_shared_session_active(ctx) {
             return;
         }
-        // if self.auth_state.is_anonymous_or_logged_out()
-        //     && workflow.as_workflow().is_agent_mode_workflow()
-        // {
-        //     AuthManager::handle(ctx).update(ctx, |auth_manager, ctx| {
-        //         auth_manager.attempt_login_gated_feature(
-        //             crate::workspace::WorkspaceAction::RunWorkflow {
-        //                 workflow: std::sync::Arc::new(workflow.clone()),
-        //                 workflow_source: WorkflowSource::Notebook {
-        //                     notebook_id: None,
-        //                     team_uid: None,
-        //                     location: crate::local_storage_types::NotebookLocation::PersonalCloud,
-        //                 },
-        //                 workflow_selection_source: WorkflowSelectionSource::WarpDrive,
-        //                 argument_override: None,
-        //             },
-        //             AuthViewVariant::RequireLoginCloseable,
-        //             ctx,
-        //         )
-        //     });
-        //     return;
-        // }
         if let Some(terminal_view_handle) =
             self.focus_terminal_input(workflow.object_id(), fallback_behavior, ctx)
         {
@@ -20138,69 +20050,6 @@ impl TypedActionView for Workspace {
                 filter,
                 init_content,
             }) => self.show_command_search(*filter, init_content, ctx),
-            // 注释掉云端个人存储功能 - 本地版本不支持
-            // ImportToPersonalDrive => {
-            //     if let Some(personal_drive) = UserWorkspaces::as_ref(ctx).personal_drive(ctx) {
-            //         self.open_import_modal(personal_drive, &None, ctx);
-            //     }
-            // }
-            // CreatePersonalNotebook => {
-            //     if let Some(personal_drive) = UserWorkspaces::as_ref(ctx).personal_drive(ctx) {
-            //         self.open_notebook(
-            //             &NotebookSource::New {
-            //                 title: None,
-            //                 owner: personal_drive,
-            //                 initial_folder_id: None,
-            //             },
-            //             &OpenWarpDriveObjectSettings::default(),
-            //             ctx,
-            //             true,
-            //         );
-            //     }
-            // }
-            // CreatePersonalEnvVarCollection => {
-            //     if let Some(personal_drive) = UserWorkspaces::as_ref(ctx).personal_drive(ctx) {
-            //         self.open_env_var_collection(
-            //             &EnvVarCollectionSource::New {
-            //                 title: None,
-            //                 owner: personal_drive,
-            //                 initial_folder_id: None,
-            //             },
-            //             false,
-            //             ctx,
-            //         );
-            //     }
-            // }
-            // CreatePersonalWorkflow => {
-            //     if let Some(personal_drive) = UserWorkspaces::as_ref(ctx).personal_drive(ctx) {
-            //         let source = WorkflowOpenSource::New {
-            //             title: None,
-            //             content: None,
-            //             owner: personal_drive,
-            //             initial_folder_id: None,
-            //             is_for_agent_mode: false,
-            //         };
-            //         self.open_workflow_in_pane(
-            //             &source,
-            //             &OpenWarpDriveObjectSettings::default(),
-            //             WorkflowViewMode::Create,
-            //             ctx,
-            //         );
-            //     }
-            // }
-            // 注释掉云端个人文件夹功能 - 本地版本不支持
-            // CreatePersonalFolder => {
-            //     self.update_warp_drive_view(ctx, |drive_panel, ctx| {
-            //         drive_panel.open_cloud_object_dialog(
-            //             DriveObjectType::Folder,
-            //             Space::Personal,
-            //             None,
-            //             ctx,
-            //         );
-            //     });
-            //     self.current_workspace_state.is_warp_drive_open = true;
-            //     ctx.notify();
-            // }
             ToggleMouseReporting => self.toggle_mouse_reporting(ctx),
             ToggleScrollReporting => self.toggle_scroll_reporting(ctx),
             ToggleFocusReporting => self.toggle_focus_reporting(ctx),
@@ -21114,21 +20963,6 @@ impl TypedActionView for Workspace {
                     }
                 });
                 log::info!("Build plan migration modal dismissed state has been reset");
-            }
-            #[cfg(debug_assertions)]
-            DebugResetAwsBedrockLoginBannerDismissed => {
-                // Reset the AWS Bedrock login banner dismissed state for debugging
-                AISettings::handle(ctx).update(ctx, |ai_settings, ctx| {
-                    if let Err(e) = ai_settings
-                        .aws_bedrock_login_banner_dismissed
-                        .set_value(false, ctx)
-                    {
-                        log::warn!(
-                            "Failed to reset AWS Bedrock login banner dismissed setting: {e}"
-                        );
-                    }
-                });
-                log::info!("AWS Bedrock login banner dismissed state has been reset");
             }
             #[cfg(debug_assertions)]
             InstallOpenCodeWarpPlugin => {

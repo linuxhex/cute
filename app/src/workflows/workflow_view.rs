@@ -973,48 +973,6 @@ impl WorkflowView {
         }
     }
 
-    // fn handle_alias_bar_event(&mut self, event: &AliasBarEvent, ctx: &mut ViewContext<Self>) {
-    //     if !FeatureFlag::WorkflowAliases.is_enabled() {
-    //         return;
-    //     }
-    //
-    //     match event {
-    //         AliasBarEvent::SelectedAliasChanged => {
-    //             // Clone the arguments so that we can update the argument editors.
-    //             let argument_values = self
-    //                 .alias_bar
-    //                 .as_ref(ctx)
-    //                 .current_argument_values()
-    //                 .cloned();
-    //             let arguments = self.arguments_with_metadata(ctx);
-    //
-    //             for (row, arg) in self.arguments_rows.iter_mut().zip(arguments.iter()) {
-    //                 row.alias_argument_selector.update(ctx, |selector, ctx| {
-    //                     let value = argument_values
-    //                         .as_ref()
-    //                         .and_then(|args| args.get(&row.name));
-    //                     selector.set_argument(&arg.arg_type, value, &self.all_workflow_enums, ctx);
-    //                 });
-    //             }
-    //
-    //             self.env_vars_selector.update(ctx, |selector, ctx| {
-    //                 let selected_env_vars = if self.alias_bar.as_ref(ctx).has_selected_alias() {
-    //                     self.alias_bar.as_ref(ctx).current_env_vars()
-    //                 } else {
-    //                     self.env_vars_state.default_env_vars
-    //                 };
-    //                 selector.set_selected_env_vars(selected_env_vars, ctx);
-    //             });
-    //
-    //             ctx.notify();
-    //         }
-    //         AliasBarEvent::AliasesUpdated => {
-    //             // Recompute dirty state.
-    //             ctx.notify();
-    //         }
-    //     }
-    // }
-
     fn handle_env_vars_selector_event(
         &mut self,
         event: &EnvVarSelectorEvent,

@@ -39,7 +39,7 @@ const INTERIOR_BLOCK_SPACING: f32 = 7.;
 const PADDING_INTERIOR: f32 = 16.;
 const PADDING_VERTICAL: f32 = 24.;
 const PADDING_HORIZONTAL: f32 = 18.;
-const TOOL_PATTERNS: [&str; 5] = ["aws", "gcloud", "az", "kubectl", "docker"];
+const TOOL_PATTERNS: [&str; 4] = ["gcloud", "az", "kubectl", "docker"];
 
 lazy_static! {
     static ref PATH_REGEX: Regex =

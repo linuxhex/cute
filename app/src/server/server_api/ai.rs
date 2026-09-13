@@ -21,11 +21,11 @@ use cute_graphql::queries::get_scheduled_agent_history::ScheduledAgentHistory;
 
 use cute_multi_agent_api::ConversationData;
 
-use super::harness_support::{ResolvePromptRequest, ResolvedHarnessPrompt, UploadField, UploadFieldValue, UploadTarget};
+use super::harness_support::{ResolvePromptRequest, ResolvedHarnessPrompt, UploadField, UploadTarget};
 use super::ServerApi;
 use crate::ai::agent::api::ServerConversationToken;
 use crate::ai::agent::conversation::{
-    AIAgentConversationFormat, AIAgentHarness, AIAgentSerializedBlockFormat,
+    AIAgentConversationFormat, AIAgentHarness,
     ServerAIConversationMetadata,
 };
 pub use crate::ai::agent::UserQueryMode;
@@ -638,89 +638,6 @@ impl RunSortOrder {
     }
 }
 
-/// Build the path + query string for `GET /api/v1/agent/runs` from a filter.
-#[allow(dead_code)]
-pub(crate) fn build_list_agent_runs_url(limit: i32, filter: &TaskListFilter) -> String {
-    let mut url = format!("agent/runs?limit={limit}");
-
-    let mut push = |key: &str, value: &str| {
-        url.push('&');
-        url.push_str(key);
-        url.push('=');
-        url.push_str(urlencoding::encode(value).as_ref());
-    };
-
-    if let Some(creator_uid) = filter.creator_uid.as_deref() {
-        push("creator", creator_uid);
-    }
-    if let Some(updated_after) = filter.updated_after {
-        push("updated_after", &updated_after.to_rfc3339());
-    }
-    if let Some(created_after) = filter.created_after {
-        push("created_after", &created_after.to_rfc3339());
-    }
-    if let Some(created_before) = filter.created_before {
-        push("created_before", &created_before.to_rfc3339());
-    }
-    if let Some(states) = filter.states.as_ref() {
-        for state in states {
-            push("state", state.as_query_param());
-        }
-    }
-    if let Some(source) = filter.source.as_ref() {
-        push("source", source.as_str());
-    }
-    if let Some(execution_location) = filter.execution_location {
-        push("execution_location", execution_location.as_query_param());
-    }
-    if let Some(environment_id) = filter.environment_id.as_deref() {
-        push("environment_id", environment_id);
-    }
-    if let Some(skill_spec) = filter.skill_spec.as_deref() {
-        push("skill_spec", skill_spec);
-    }
-    if let Some(schedule_id) = filter.schedule_id.as_deref() {
-        push("schedule_id", schedule_id);
-    }
-    if let Some(ancestor_run_id) = filter.ancestor_run_id.as_deref() {
-        push("ancestor_run_id", ancestor_run_id);
-    }
-    if let Some(config_name) = filter.config_name.as_deref() {
-        push("name", config_name);
-    }
-    if let Some(model_id) = filter.model_id.as_deref() {
-        push("model_id", model_id);
-    }
-    if let Some(artifact_type) = filter.artifact_type {
-        push("artifact_type", artifact_type.as_query_param());
-    }
-    if let Some(search_query) = filter.search_query.as_deref() {
-        push("q", search_query);
-    }
-    if let Some(sort_by) = filter.sort_by {
-        push("sort_by", sort_by.as_query_param());
-    }
-    if let Some(sort_order) = filter.sort_order {
-        push("sort_order", sort_order.as_query_param());
-    }
-    if let Some(cursor) = filter.cursor.as_deref() {
-        push("cursor", cursor);
-    }
-
-    url
-}
-
-#[allow(dead_code)]
-pub(crate) fn build_run_followup_url(run_id: &AmbientAgentTaskId) -> String {
-    format!("agent/runs/{run_id}/followups")
-}
-#[allow(dead_code)]
-pub(crate) fn build_fork_conversation_url(conversation_id: &str) -> String {
-    format!(
-        "agent/conversations/{}/fork",
-        urlencoding::encode(conversation_id)
-    )
-}
 
 
 
@@ -1114,57 +1031,7 @@ pub trait AIClient: 'static + Send + Sync {
     ) -> Result<GenerateCodeReviewContentResponse, anyhow::Error>;
 }
 
-#[allow(dead_code)]
-fn into_file_artifact_record(
-    artifact: cute_graphql::mutations::create_file_artifact_upload_target::FileArtifact,
-) -> FileArtifactRecord {
-    FileArtifactRecord {
-        artifact_uid: artifact.artifact_uid.into_inner(),
-        filepath: artifact.filepath,
-        description: artifact.description,
-        mime_type: artifact.mime_type,
-        size_bytes: artifact.size_bytes,
-    }
-}
-
 impl ServerApi {
-    #[allow(dead_code)]
-    pub(crate) async fn send_agent_message_for_task(
-        &self,
-        task_id: &AmbientAgentTaskId,
-        request: SendAgentMessageRequest,
-    ) -> anyhow::Result<SendAgentMessageResponse, anyhow::Error> {
-        let response = self
-            .post_public_api_response_for_task(task_id, "agent/messages", &request)
-            .await?;
-        let response = response.json::<SendAgentMessageResponse>().await?;
-        Ok(response)
-    }
-
-    #[cfg_attr(target_family = "wasm", allow(dead_code))]
-    #[allow(dead_code)]
-    pub(crate) async fn list_agent_messages_for_task(
-        &self,
-        task_id: &AmbientAgentTaskId,
-        run_id: &str,
-        request: ListAgentMessagesRequest,
-    ) -> anyhow::Result<Vec<AgentMessageHeader>, anyhow::Error> {
-        let mut params = vec![format!("limit={}", request.limit)];
-        if request.unread_only {
-            params.push("unread=true".to_string());
-        }
-        if let Some(since) = request.since {
-            params.push(format!("since={}", urlencoding::encode(&since)));
-        }
-
-        let path = format!("agent/messages/{run_id}?{}", params.join("&"));
-        let response = self
-            .get_public_api_response_for_task(task_id, &path)
-            .await?;
-        let response = response.json::<Vec<AgentMessageHeader>>().await?;
-        Ok(response)
-    }
-
     pub(crate) async fn mark_message_delivered_for_task(
         &self,
         task_id: &AmbientAgentTaskId,
@@ -1196,34 +1063,6 @@ impl ServerApi {
     }
 }
 
-/// Convert a cynic `FileArtifactUploadField` into the shared [`UploadField`]
-/// domain type. Unknown variants bubble as an error rather than being silently
-/// dropped, because a server-provided field we can't represent will almost certainly
-/// cause the upload to fail.
-#[allow(dead_code)]
-fn convert_upload_field(
-    field: cute_graphql::mutations::create_file_artifact_upload_target::FileArtifactUploadField,
-) -> anyhow::Result<UploadField> {
-    use cute_graphql::mutations::create_file_artifact_upload_target::FileArtifactUploadFieldValue;
-
-    let value = match field.value {
-        FileArtifactUploadFieldValue::StaticUploadFieldValue(v) => {
-            UploadFieldValue::Static { value: v.value }
-        }
-        FileArtifactUploadFieldValue::ContentCRC32CFieldValue(_) => UploadFieldValue::ContentCrc32C,
-        FileArtifactUploadFieldValue::ContentDataFieldValue(_) => UploadFieldValue::ContentData,
-        FileArtifactUploadFieldValue::Unknown => {
-            return Err(anyhow!(
-                "Unknown UploadFieldValue variant for field '{}'; update client GraphQL types",
-                field.name
-            ));
-        }
-    };
-    Ok(UploadField {
-        name: field.name,
-        value,
-    })
-}
 
 #[cfg_attr(not(target_family = "wasm"), async_trait)]
 #[cfg_attr(target_family = "wasm", async_trait(?Send))]
@@ -1787,18 +1626,10 @@ impl From<cute_graphql::queries::get_feature_model_choices::LlmModelHost> for LL
             cute_graphql::queries::get_feature_model_choices::LlmModelHost::DirectApi => {
                 LLMModelHost::DirectApi
             }
-            cute_graphql::queries::get_feature_model_choices::LlmModelHost::AwsBedrock => {
-                LLMModelHost::AwsBedrock
-            }
             cute_graphql::queries::get_feature_model_choices::LlmModelHost::CustomEndpoint => {
                 LLMModelHost::CustomEndpoint
             }
-            cute_graphql::queries::get_feature_model_choices::LlmModelHost::Other(value) => {
-                report_error!(anyhow!(
-                    "Unknown LlmModelHost '{value}'. Make sure to update client GraphQL types!"
-                ));
-                LLMModelHost::Unknown
-            }
+            _ => LLMModelHost::Unknown,
         }
     }
 }
@@ -1809,18 +1640,10 @@ impl From<cute_graphql::workspace::LlmModelHost> for LLMModelHost {
             cute_graphql::workspace::LlmModelHost::DirectApi => {
                 LLMModelHost::DirectApi
             }
-            cute_graphql::workspace::LlmModelHost::AwsBedrock => {
-                LLMModelHost::AwsBedrock
-            }
             cute_graphql::workspace::LlmModelHost::CustomEndpoint => {
                 LLMModelHost::CustomEndpoint
             }
-            cute_graphql::workspace::LlmModelHost::Other(value) => {
-                report_error!(anyhow!(
-                    "Unknown LlmModelHost '{value}'. Make sure to update client GraphQL types!"
-                ));
-                LLMModelHost::Unknown
-            }
+            _ => LLMModelHost::Unknown,
         }
     }
 }
@@ -1947,9 +1770,9 @@ impl From<cute_graphql::workspace::DisableReason> for DisableReason {
 
 fn convert_harness(harness: cute_graphql::ai::AgentHarness) -> AIAgentHarness {
     match harness {
-        cute_graphql::ai::AgentHarness::Oz => AIAgentHarness::Oz,
+        cute_graphql::ai::AgentHarness::Oz => AIAgentHarness::Unknown,
         cute_graphql::ai::AgentHarness::ClaudeCode => AIAgentHarness::ClaudeCode,
-        cute_graphql::ai::AgentHarness::Gemini => AIAgentHarness::Gemini,
+        cute_graphql::ai::AgentHarness::Gemini => AIAgentHarness::Unknown,
         cute_graphql::ai::AgentHarness::Codex => AIAgentHarness::Codex,
         cute_graphql::ai::AgentHarness::Other(value) => {
             report_error!(anyhow!(
@@ -1960,24 +1783,6 @@ fn convert_harness(harness: cute_graphql::ai::AgentHarness) -> AIAgentHarness {
     }
 }
 
-#[allow(dead_code)]
-fn convert_block_snapshot_format(
-    format: cute_graphql::ai::SerializedBlockFormat,
-) -> AIAgentSerializedBlockFormat {
-    match format {
-        cute_graphql::ai::SerializedBlockFormat::JsonV1 => AIAgentSerializedBlockFormat::JsonV1,
-    }
-}
-
-#[allow(dead_code)]
-fn convert_conversation_format(
-    format: cute_graphql::ai::AIConversationFormat,
-) -> AIAgentConversationFormat {
-    AIAgentConversationFormat {
-        has_task_list: format.has_task_list,
-        block_snapshot: format.block_snapshot.map(convert_block_snapshot_format),
-    }
-}
 
 // Helper function
 fn convert_usage_metadata(

@@ -1472,7 +1472,7 @@ fn render_hover_card(
     // Harness chip: prefer the spawn-time `orchestration_harness_type`
     // so child agents report their harness immediately; fall back to
     // Oz so the chip slot stays populated.
-    let harness = conversation.orchestration_harness().unwrap_or(Harness::Oz);
+    let harness = conversation.orchestration_harness().unwrap_or(Harness::Claude);
     let harness_icon = harness_display::icon_for(harness);
     let harness_label = harness_display::display_name(harness).to_string();
     let harness_color = harness_display::brand_color(harness).unwrap_or(sub_text);

@@ -171,7 +171,7 @@ lazy_static! {
     /// Matches "gcloud compute ssh" for connecting to GCP VMs.
     static ref GCLOUD_REGEX: Regex = Regex::new(r"^gcloud\s+compute\s+ssh\s.+").expect("gcloud SSH regex invalid");
 
-    /// Matches "eb ssh" for connecting to AWS Elastic Beanstalk VMs.
+    /// Matches "eb ssh" for connecting to Elastic Beanstalk VMs.
     static ref ELASTIC_BEANSTALK_REGEX: Regex = Regex::new(r"^eb\s+ssh\s.+").expect("elastic beanstalk SSH regex invalid");
 
     /// Matches "doctl compute ssh" for connecting to a digital ocean droplet.

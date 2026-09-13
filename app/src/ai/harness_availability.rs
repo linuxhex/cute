@@ -43,20 +43,8 @@ pub struct HarnessAvailability {
 fn default_harnesses() -> Vec<HarnessAvailability> {
     vec![
         HarnessAvailability {
-            harness: Harness::Oz,
-            display_name: "Cute".to_string(),
-            enabled: true,
-            available_models: vec![],
-        },
-        HarnessAvailability {
             harness: Harness::Claude,
             display_name: "Claude".to_string(),
-            enabled: true,
-            available_models: vec![],
-        },
-        HarnessAvailability {
-            harness: Harness::Gemini,
-            display_name: "Gemini".to_string(),
             enabled: true,
             available_models: vec![],
         },
@@ -67,7 +55,7 @@ fn default_harnesses() -> Vec<HarnessAvailability> {
             available_models: vec![],
         },
         HarnessAvailability {
-            harness: Harness::OpenCode,
+            harness: Harness::Qoder,
             display_name: "Qoder".to_string(),
             enabled: true,
             available_models: vec![],
@@ -369,11 +357,9 @@ fn remove_deleted_auth_secret_entry(
 }
 fn harness_to_graphql_harness(harness: Harness) -> Option<cute_graphql::ai::AgentHarness> {
     match harness {
-        Harness::Oz => Some(cute_graphql::ai::AgentHarness::Oz),
         Harness::Claude => Some(cute_graphql::ai::AgentHarness::ClaudeCode),
-        Harness::Gemini => Some(cute_graphql::ai::AgentHarness::Gemini),
         Harness::Codex => Some(cute_graphql::ai::AgentHarness::Codex),
-        Harness::OpenCode | Harness::Unknown => None,
+        Harness::Qoder | Harness::Cursor | Harness::Unknown => None,
     }
 }
 

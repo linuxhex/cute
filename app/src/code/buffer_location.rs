@@ -49,18 +49,5 @@ impl SyncClock {
         self.server_version = ContentVersion::new();
         self.server_version
     }
-
-    /// Check whether a server push's expected client version matches our local state.
-    #[allow(dead_code)]
-    pub fn server_push_matches(&self, expected_client_version: ContentVersion) -> bool {
-        self.client_version == expected_client_version
-    }
-
-    /// Check whether a client edit's expected server version matches our local state.
-    #[cfg_attr(not(feature = "local_fs"), allow(dead_code))]
-    #[allow(dead_code)]
-    pub fn client_edit_matches(&self, expected_server_version: ContentVersion) -> bool {
-        self.server_version == expected_server_version
-    }
 }
 

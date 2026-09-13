@@ -61,8 +61,6 @@ use crate::ui_components::icons::Icon;
 use crate::workspace::{RestoreConversationLayout, WorkspaceAction};
 
 const POLLING_INTERVAL: Duration = Duration::from_secs(30);
-#[allow(dead_code)]
-const RTC_TASK_REFRESH_THROTTLE: Duration = Duration::from_secs(5);
 const INITIAL_TASK_AMOUNT: i32 = 100;
 
 /// How long to skip refetching a task that just failed with a transient error
@@ -126,36 +124,6 @@ enum TaskFetchState {
     /// The `TaskFetchError` carries structured failure details for display in the UI.
     #[allow(dead_code)]
     TransientlyFailed { at: Instant, error: TaskFetchError },
-}
-
-/// Tracks the cooldown window for RTC-triggered task-list refreshes. Pending events keep
-/// the earliest timestamp in the burst because `updated_after` is a lower bound; using the
-/// latest timestamp could skip tasks that changed earlier in the same window.
-#[derive(Default)]
-enum RtcTaskRefreshThrottleState {
-    #[default]
-    Idle,
-    #[allow(dead_code)]
-    CoolingDown {
-        pending_timestamp: Option<DateTime<Utc>>,
-        timer_abort_handle: AbortHandle,
-    },
-}
-
-#[allow(dead_code)]
-fn record_earliest_rtc_task_refresh_timestamp(
-    pending_timestamp: &mut Option<DateTime<Utc>>,
-    timestamp: DateTime<Utc>,
-) {
-    match pending_timestamp {
-        Some(existing_timestamp) if timestamp < *existing_timestamp => {
-            *existing_timestamp = timestamp;
-        }
-        None => {
-            *pending_timestamp = Some(timestamp);
-        }
-        Some(_) => {}
-    }
 }
 
 /// Protected eviction: we'll always keep at least 200 personal tasks in the model.
@@ -566,8 +534,6 @@ pub struct AgentConversationsModel {
     /// the meaning of each variant. Tasks that have been successfully fetched live in `tasks`
     /// and are absent from this map.
     task_fetch_state: HashMap<AmbientAgentTaskId, TaskFetchState>,
-    #[allow(dead_code)]
-    rtc_task_refresh_throttle_state: RtcTaskRefreshThrottleState,
     /// Earliest RTC timestamp received while no list surface was open.
     /// On next `register_view_open`, triggers a single `fetch_tasks_updated_after`.
     dirty_since: Option<DateTime<Utc>>,
@@ -617,7 +583,6 @@ impl AgentConversationsModel {
                 active_data_consumers_per_window: HashMap::new(),
                 has_finished_initial_load: true,
                 task_fetch_state: HashMap::new(),
-                rtc_task_refresh_throttle_state: RtcTaskRefreshThrottleState::default(),
                 dirty_since: None,
             };
         }
@@ -642,12 +607,6 @@ impl AgentConversationsModel {
             me.sync_conversations(ctx);
         });
 
-        // // Subscribe to UpdateManager for RTC task updates
-        // if FeatureFlag::AmbientAgentsRTC.is_enabled() {
-        //     let update_manager = UpdateManager::handle(ctx);
-        //     ctx.subscribe_to_model(&update_manager, Self::handle_update_manager_event);
-        // }
-
         let mut model = Self {
             tasks: HashMap::new(),
             conversations: HashMap::new(),
@@ -656,7 +615,6 @@ impl AgentConversationsModel {
             active_data_consumers_per_window: HashMap::new(),
             has_finished_initial_load: false,
             task_fetch_state: HashMap::new(),
-            rtc_task_refresh_throttle_state: RtcTaskRefreshThrottleState::default(),
             dirty_since: None,
         };
 
@@ -715,97 +673,6 @@ impl AgentConversationsModel {
             && AppExecutionMode::as_ref(ctx).can_fetch_agent_runs_for_management()
         {
             self.fetch_ambient_agent_tasks_and_cloud_convo_metadata(ctx);
-        }
-    }
-
-    // fn handle_update_manager_event(
-    //     &mut self,
-    //     event: &UpdateManagerEvent,
-    //     ctx: &mut ModelContext<Self>,
-    // ) {
-    //     let UpdateManagerEvent::AmbientTaskUpdated { task_id, timestamp } = event else {
-    //         return;
-    //     };
-    //
-    //     let has_list_consumers = self
-    //         .active_data_consumers_per_window
-    //         .values()
-    //         .any(|views| !views.is_empty());
-    //     if has_list_consumers {
-    //         // (a) If management view or conversation list is open, throttled list-fetch.
-    //         self.handle_rtc_for_list_views(*timestamp, ctx);
-    //     } else {
-    //         let has_open_tab = ActiveAgentViewsModel::as_ref(ctx)
-    //             .get_terminal_view_id_for_ambient_task(*task_id)
-    //             .is_some();
-    //         if has_open_tab {
-    //             // (b) If this task has an open tab (any window), force a re-fetch.
-    //             self.async_fetch_task(task_id, ctx);
-    //         } else {
-    //             // (c) No list surface open: record earliest timestamp for flush on next view open.
-    //             record_earliest_rtc_task_refresh_timestamp(&mut self.dirty_since, *timestamp);
-    //         }
-    //     }
-    // }
-
-    // Handle RTC invalidations for list views, respecting the refresh throttling.
-    #[allow(dead_code)]
-    fn handle_rtc_for_list_views(
-        &mut self,
-        timestamp: DateTime<Utc>,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        match std::mem::take(&mut self.rtc_task_refresh_throttle_state) {
-            RtcTaskRefreshThrottleState::Idle => {
-                self.fetch_tasks_updated_after(timestamp, ctx);
-                self.start_rtc_task_refresh_throttle_timer(ctx);
-            }
-            RtcTaskRefreshThrottleState::CoolingDown {
-                mut pending_timestamp,
-                timer_abort_handle,
-            } => {
-                record_earliest_rtc_task_refresh_timestamp(&mut pending_timestamp, timestamp);
-                self.rtc_task_refresh_throttle_state = RtcTaskRefreshThrottleState::CoolingDown {
-                    pending_timestamp,
-                    timer_abort_handle,
-                };
-            }
-        }
-    }
-
-    fn start_rtc_task_refresh_throttle_timer(&mut self, ctx: &mut ModelContext<Self>) {
-        let future_handle = ctx.spawn(
-            async move {
-                Timer::after(RTC_TASK_REFRESH_THROTTLE).await;
-            },
-            |model, _, ctx| {
-                let pending_timestamp =
-                    match std::mem::take(&mut model.rtc_task_refresh_throttle_state) {
-                        RtcTaskRefreshThrottleState::Idle => None,
-                        RtcTaskRefreshThrottleState::CoolingDown {
-                            pending_timestamp, ..
-                        } => pending_timestamp,
-                    };
-
-                if let Some(timestamp) = pending_timestamp {
-                    model.fetch_tasks_updated_after(timestamp, ctx);
-                    model.start_rtc_task_refresh_throttle_timer(ctx);
-                }
-            },
-        );
-        self.rtc_task_refresh_throttle_state = RtcTaskRefreshThrottleState::CoolingDown {
-            pending_timestamp: None,
-            timer_abort_handle: future_handle.abort_handle(),
-        };
-    }
-
-    #[allow(dead_code)]
-    fn abort_rtc_task_refresh_throttle(&mut self) {
-        if let RtcTaskRefreshThrottleState::CoolingDown {
-            timer_abort_handle, ..
-        } = std::mem::take(&mut self.rtc_task_refresh_throttle_state)
-        {
-            timer_abort_handle.abort();
         }
     }
 
@@ -1185,22 +1052,6 @@ impl AgentConversationsModel {
         self.tasks.insert(task.task_id, task);
     }
 
-    #[allow(dead_code)]
-    pub(crate) fn mark_task_execution_ended(
-        &mut self,
-        task_id: AmbientAgentTaskId,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        let Some(task) = self.tasks.get_mut(&task_id) else {
-            return;
-        };
-        let was_active = task.has_active_execution();
-        task.is_sandbox_running = false;
-        if was_active {
-            ctx.emit(AgentConversationsModelEvent::TasksUpdated);
-        }
-    }
-
     /// Returns normalized, owned entries for agent management/navigation surfaces.
     pub fn get_entries(
         &self,
@@ -1575,20 +1426,6 @@ impl AgentConversationsModel {
         self.tasks.get(task_id).cloned()
     }
 
-    /// Returns the error details when the most recent fetch for `task_id` ended in a
-    /// permanent or transient failure and the cooldown has not yet elapsed. The caller
-    /// can use this to display an error state in the details panel.
-    #[allow(dead_code)]
-    pub(crate) fn task_fetch_error(&self, task_id: &AmbientAgentTaskId) -> Option<&TaskFetchError> {
-        match self.task_fetch_state.get(task_id) {
-            Some(
-                TaskFetchState::PermanentlyFailed { error, .. }
-                | TaskFetchState::TransientlyFailed { error, .. },
-            ) => Some(error),
-            _ => None,
-        }
-    }
-
     /// Get raw task data by task ID, fetching from server if not in memory.
     /// If the task is already in memory, returns it immediately.
     /// If not, spawns an async task to fetch it from the server, stores it in memory,
@@ -1905,19 +1742,5 @@ impl AgentConversationsModel {
         self.tasks = personal.into_iter().chain(team).collect();
     }
 
-    /// Clears all stored conversation and task data in memory.
-    /// This is used when logging out to ensure no conversation history persists across users.
-    #[allow(dead_code)]
-    pub(crate) fn reset(&mut self) {
-        self.tasks.clear();
-        self.conversations.clear();
-        self.abort_existing_poll();
-        self.abort_rtc_task_refresh_throttle();
-        self.active_data_consumers_per_window.clear();
-        self.task_fetch_state.clear();
-        self.dirty_since = None;
-        // Reset the initial load flag so that we can retry the initial sync with the new logged in user
-        self.has_finished_initial_load = false;
-    }
 }
 

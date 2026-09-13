@@ -5,7 +5,6 @@ mod cli_agent;
 mod common;
 pub mod conversations;
 pub mod decorations;
-pub(crate) mod handoff_compose;
 pub mod inline_history;
 pub mod inline_menu;
 pub mod message_bar;
@@ -99,7 +98,6 @@ use cuteui::{
 };
 
 use self::decorations::InputBackgroundJobOptions;
-pub use self::handoff_compose::{HandoffComposeState, HandoffComposeStateEvent};
 use super::alias::is_expandable_alias;
 use super::block_list_viewport::InputMode;
 use super::event::{BlockCompletedEvent, BlockType, UserBlockCompleted};
@@ -370,7 +368,7 @@ const AGENT_MODE_HINT_OPTIONS: &[&str] = &[
     "Warp anything e.g. Find and fix the memory leak in my Node.js application",
     "Warp anything e.g. Create a backup script for my PostgreSQL database and schedule it",
     "Warp anything e.g. Help me migrate my data from MySQL to PostgreSQL",
-    "Warp anything e.g. Set up monitoring and alerts for my AWS infrastructure",
+    "Warp anything e.g. Set up monitoring and alerts for my cloud infrastructure",
     "Warp anything e.g. Build a REST API for my mobile app using FastAPI",
     "Warp anything e.g. Help me optimize my SQL queries that are running slowly",
     "Warp anything e.g. Create a GitHub Actions workflow to automatically deploy on merge",

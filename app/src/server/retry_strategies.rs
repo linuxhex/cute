@@ -1,9 +1,6 @@
-use std::future::Future;
 use std::time::Duration;
 
-use anyhow::{anyhow, Result};
-use cuteui::r#async::Timer;
-use cuteui::{duration_with_jitter, RetryOption};
+use cuteui::RetryOption;
 
 use crate::server::server_api::presigned_upload::HttpStatusError;
 
@@ -45,39 +42,4 @@ pub(crate) fn is_transient_http_error(e: &anyhow::Error) -> bool {
 
 fn is_transient_status(status: u16) -> bool {
     matches!(status, 408 | 429 | 500..=599)
-}
-
-#[allow(dead_code)]
-pub(crate) const MAX_ATTEMPTS: usize = 3;
-
-#[allow(dead_code)]
-const INITIAL_BACKOFF: Duration = Duration::from_millis(500);
-
-#[allow(dead_code)]
-const BACKOFF_FACTOR: f32 = 2.0;
-
-#[allow(dead_code)]
-const BACKOFF_JITTER: f32 = 0.3;
-
-#[allow(dead_code)]
-pub(crate) async fn with_bounded_retry<T, F, Fut>(operation: &str, mut attempt_fn: F) -> Result<T>
-where
-    F: FnMut() -> Fut,
-    Fut: Future<Output = Result<T>>,
-{
-    let mut delay = INITIAL_BACKOFF;
-    for attempt in 1..=MAX_ATTEMPTS {
-        match attempt_fn().await {
-            Ok(value) => return Ok(value),
-            Err(e) if attempt >= MAX_ATTEMPTS || !is_transient_http_error(&e) => return Err(e),
-            Err(e) => {
-                log::warn!("{operation}: attempt {attempt}/{MAX_ATTEMPTS} failed, retrying: {e:#}");
-                Timer::after(duration_with_jitter(delay, BACKOFF_JITTER)).await;
-                delay = delay.mul_f32(BACKOFF_FACTOR);
-            }
-        }
-    }
-    Err(anyhow!(
-        "retry loop exhausted without attempting operation (MAX_ATTEMPTS={MAX_ATTEMPTS})"
-    ))
 }

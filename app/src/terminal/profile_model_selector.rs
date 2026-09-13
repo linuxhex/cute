@@ -650,7 +650,7 @@ impl ProfileModelSelector {
         self.ambient_agent_view_model.as_ref().is_some_and(|m| {
             let model = m.as_ref(app);
             model.task_id().is_some()
-                && !matches!(model.selected_harness(), Harness::Oz | Harness::Unknown)
+                && !matches!(model.selected_harness(), Harness::Claude | Harness::Unknown)
         })
     }
 
@@ -658,11 +658,11 @@ impl ProfileModelSelector {
         self.is_locked_for_cloud_followup(app) || self.is_locked_for_non_oz_run(app)
     }
 
-    /// True when a non-Oz harness is selected.
+    /// True when a non-default harness is selected.
     fn is_third_party_harness(&self, app: &AppContext) -> bool {
         self.ambient_agent_view_model.as_ref().is_some_and(|m| {
             let model = m.as_ref(app);
-            !matches!(model.selected_harness(), Harness::Oz | Harness::Unknown)
+            !matches!(model.selected_harness(), Harness::Claude | Harness::Unknown)
         })
     }
 
@@ -2131,30 +2131,6 @@ impl TypedActionView for ProfileModelSelector {
                 reasoning_level: _,
             } => {
                 let _is_default = model_id.is_empty();
-                // Cute: 已注释，清理云端 Agent 模型选择和持久化逻辑
-                // 本地 Agent 的模型选择由 LLMPreferences 管理，不需要 CloudAgentSettings
-                // if let Some(ambient_agent_model) = self.ambient_agent_view_model.clone() {
-                //     ambient_agent_model.update(ctx, |model, ctx| {
-                //         model.set_harness_model_selection(
-                //             (!is_default).then(|| model_id.clone()),
-                //             if is_default {
-                //                 None
-                //             } else {
-                //                 reasoning_level.clone()
-                //             },
-                //             ctx,
-                //         );
-                //     });
-                //     let harness = ambient_agent_model.as_ref(ctx).selected_harness();
-                //     CloudAgentSettings::handle(ctx).update(ctx, |settings, ctx| {
-                //         settings.persist_harness_model_selection(
-                //             harness,
-                //             model_id,
-                //             reasoning_level.clone(),
-                //             ctx,
-                //         );
-                //     });
-                // }
                 self.set_model_menu_visibility(false, ctx);
             }
             ProfileModelSelectorAction::ManageProfiles => {

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use chrono::{DateTime, Local, Utc};
+use chrono::{DateTime, Utc};
 use instant::Instant;
 use serde::{Deserialize, Serialize};
 use cute_core::user_preferences::GetUserPreferences as _;
@@ -12,7 +12,6 @@ use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent::AIAgentExchangeId;
 // use crate::auth::AuthStateProvider;
 use crate::server::server_api::ai::AIClient;
-use crate::settings::AISettings;
 use crate::WorkspaceUid;
 use crate::BlocklistAIHistoryModel;
 
@@ -23,15 +22,6 @@ pub const AMBIENT_AGENT_TRIAL_CREDIT_THRESHOLD: i32 = 20;
 pub enum BonusGrantScope {
     User,
     Workspace(WorkspaceUid),
-}
-
-#[allow(dead_code)]
-#[derive(Clone, Debug, PartialEq, Default)]
-pub enum BuyCreditsBannerDisplayState {
-    #[default]
-    Hidden,
-    OutOfCredits,
-    MonthlyLimitReached,
 }
 
 #[derive(Clone, Debug)]
@@ -147,15 +137,6 @@ impl RequestLimitInfo {
     }
 }
 
-#[allow(dead_code)]
-fn cache_request_limit_info(request_limit_info: RequestLimitInfo, app_mut: &mut AppContext) {
-    if let Ok(serialized) = serde_json::to_string(&request_limit_info) {
-        let _ = app_mut
-            .private_user_preferences()
-            .write_value(REQUEST_LIMIT_INFO_CACHE_KEY, serialized);
-    }
-}
-
 fn get_cached_request_limit_info(app_mut: &mut AppContext) -> Option<RequestLimitInfo> {
     app_mut
         .private_user_preferences()
@@ -173,9 +154,6 @@ pub struct AIRequestUsageModel {
     request_limit_info: RequestLimitInfo,
 
     bonus_grants: Vec<BonusGrant>,
-
-    /// Whether the buy credits banner has been dismissed by the user.
-    buy_addon_credits_banner_dismissed: bool,
 }
 
 impl Entity for AIRequestUsageModel {
@@ -183,8 +161,6 @@ impl Entity for AIRequestUsageModel {
 }
 
 pub enum AIRequestUsageModelEvent {
-    #[allow(dead_code)]
-    RequestUsageUpdated,
     RequestBonusRefunded {
         requests_refunded: i32,
         server_conversation_id: String,
@@ -204,7 +180,6 @@ impl AIRequestUsageModel {
             request_limit_info,
             last_update_time: None,
             bonus_grants: vec![],
-            buy_addon_credits_banner_dismissed: false,
         }
     }
 
@@ -215,7 +190,6 @@ impl AIRequestUsageModel {
             last_update_time: None,
             request_limit_info: RequestLimitInfo::default(),
             bonus_grants: vec![],
-            buy_addon_credits_banner_dismissed: false,
         }
     }
 
@@ -227,23 +201,6 @@ impl AIRequestUsageModel {
     pub fn refresh_request_usage_async(&mut self, _ctx: &mut ModelContext<Self>) {
         // Skip refreshing from server - local version has no quota limits
         // The model is initialized with default values that indicate unlimited usage
-    }
-
-    #[allow(dead_code)]
-    pub fn update_request_limit_info(
-        &mut self,
-        request_limit_info: RequestLimitInfo,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        self.last_update_time = Some(Instant::now());
-        self.request_limit_info = request_limit_info;
-        cache_request_limit_info(request_limit_info, ctx);
-
-        AISettings::handle(ctx).update(ctx, |ai_settings, ctx| {
-            ai_settings.update_quota_info(&request_limit_info, ctx);
-        });
-
-        ctx.emit(AIRequestUsageModelEvent::RequestUsageUpdated);
     }
 
     pub fn provide_negative_feedback_response_for_ai_conversation(
@@ -337,12 +294,6 @@ impl AIRequestUsageModel {
     }
 
     /// Simplified: Local version always has requests remaining (no quota limits).
-    #[allow(dead_code)]
-    fn requests_remaining(&self) -> usize {
-        999999
-    }
-
-    /// Simplified: Local version always has requests remaining (no quota limits).
     pub fn has_requests_remaining(&self) -> bool {
         true
     }
@@ -398,12 +349,6 @@ impl AIRequestUsageModel {
         self.request_limit_info.next_refresh_time.utc()
     }
 
-    /// Simplified: local version has no refresh time display
-    #[allow(dead_code)]
-    pub fn next_refresh_time_local(&self) -> DateTime<Local> {
-        Local::now()
-    }
-
     pub fn is_unlimited(&self) -> bool {
         self.request_limit_info.is_unlimited
     }
@@ -414,11 +359,6 @@ impl AIRequestUsageModel {
             RequestLimitRefreshDuration::Monthly => "monthly".to_string(),
             RequestLimitRefreshDuration::EveryTwoWeeks => "biweekly".to_string(),
         }
-    }
-
-    #[allow(dead_code)]
-    pub fn bonus_grants(&self) -> &[BonusGrant] {
-        &self.bonus_grants
     }
 
     /// Returns the total remaining ambient-only credits for the user.
@@ -441,58 +381,6 @@ impl AIRequestUsageModel {
         }
     }
 
-    #[allow(dead_code)]
-    pub fn total_workspace_bonus_credits_remaining(&self, uid: WorkspaceUid) -> i32 {
-        let now = Utc::now();
-        let uid_ref = &uid;  // Use reference instead of moving uid
-        self.bonus_grants
-            .iter()
-            .filter(|grant| grant.scope == BonusGrantScope::Workspace(uid_ref.clone()))
-            .filter(|grant| grant.expiration.is_none_or(|exp| now < exp))
-            .map(|grant| grant.request_credits_remaining)
-            .sum()
-    }
-
-    #[allow(dead_code)]
-    pub fn total_current_workspace_bonus_credits_remaining(&self, _ctx: &AppContext) -> i32 {
-        0 // UserWorkspaces::as_ref(ctx)
-        //     .current_workspace()
-        //     .map(|workspace| self.total_workspace_bonus_credits_remaining(workspace.uid))
-        //     .unwrap_or(0)
-    }
-
-    #[allow(dead_code)]
-    pub fn total_user_interactive_bonus_credits_remaining(&self) -> i32 {
-        let now = Utc::now();
-        self.bonus_grants
-            .iter()
-            .filter(|grant| grant.scope == BonusGrantScope::User)
-            .filter(|grant| grant.grant_type != BonusGrantType::AmbientOnly)
-            .filter(|grant| grant.expiration.is_none_or(|exp| now < exp))
-            .map(|grant| grant.request_credits_remaining)
-            .sum()
-    }
-
-    /// Simplified: local version has no add-on credits purchase
-    #[allow(dead_code)]
-    pub fn compute_buy_addon_credits_banner_display_state(
-        &self,
-        _ctx: &AppContext,
-    ) -> BuyCreditsBannerDisplayState {
-        BuyCreditsBannerDisplayState::Hidden
-    }
-
-    #[allow(dead_code)]
-    pub fn dismiss_buy_credits_banner(&mut self, ctx: &mut ModelContext<Self>) {
-        self.buy_addon_credits_banner_dismissed = true;
-        ctx.notify();
-    }
-
-    #[allow(dead_code)]
-    pub fn enable_buy_credits_banner(&mut self, ctx: &mut ModelContext<Self>) {
-        self.buy_addon_credits_banner_dismissed = false;
-        ctx.notify();
-    }
 }
 
 impl SingletonEntity for AIRequestUsageModel {}

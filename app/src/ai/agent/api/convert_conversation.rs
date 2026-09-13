@@ -50,6 +50,7 @@ use crate::terminal::model::block::BlockId;
 use crate::terminal::model::terminal_model::BlockIndex;
 
 /// How to restore a conversation from the cloud.
+#[allow(dead_code)]
 pub enum RestorationMode {
     /// Continue the same conversation (use the same server ID).
     Continue,
@@ -61,6 +62,7 @@ pub enum RestorationMode {
 /// Converts a cloud ConversationData to an AIConversation.
 /// The `metadata` contains all server-side information about the conversation, including usage data.
 /// `restoration_mode` controls how the server metadata is handled - we should only keep the metadata when continuing, not forking
+#[allow(dead_code)]
 pub fn convert_conversation_data_to_ai_conversation(
     conversation_id: AIConversationId,
     conversation_data: &api::ConversationData,

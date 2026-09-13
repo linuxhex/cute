@@ -1,4 +1,4 @@
-use anyhow::{anyhow, bail, Result};
+use anyhow::{bail, Result};
 use async_trait::async_trait;
 
 use super::ServerApi;
@@ -35,14 +35,6 @@ pub trait AuthClient: 'static + Send + Sync {
     async fn get_or_refresh_access_token(&self) -> Result<AuthToken>;
     #[allow(dead_code)]
     async fn list_api_keys(&self) -> Result<Vec<cute_graphql::queries::api_keys::ApiKeyProperties>>;
-    async fn create_api_key(
-        &self,
-        name: String,
-        team_id: Option<cynic::Id>,
-        agent_uid: Option<cynic::Id>,
-        expires_at: Option<cute_graphql::scalars::Time>,
-    ) -> Result<cute_graphql::mutations::generate_api_key::GenerateApiKeyResult>;
-    async fn expire_api_key(&self, key_uid: &crate::server::ids::ApiKeyUid) -> Result<cute_graphql::mutations::expire_api_key::ExpireApiKeyResult>;
     #[allow(dead_code)]
     async fn list_agent_identities(&self) -> Result<Vec<AgentIdentity>>;
     async fn get_or_create_ambient_workload_token(&self) -> Result<Option<String>>;
@@ -63,20 +55,6 @@ impl AuthClient for ServerApi {
 
     async fn list_api_keys(&self) -> Result<Vec<cute_graphql::queries::api_keys::ApiKeyProperties>> {
         Ok(vec![])
-    }
-
-    async fn create_api_key(
-        &self,
-        _name: String,
-        _team_id: Option<cynic::Id>,
-        _agent_uid: Option<cynic::Id>,
-        _expires_at: Option<cute_graphql::scalars::Time>,
-    ) -> Result<cute_graphql::mutations::generate_api_key::GenerateApiKeyResult> {
-        Err(anyhow!("API keys not supported in local version"))
-    }
-
-    async fn expire_api_key(&self, _key_uid: &crate::server::ids::ApiKeyUid) -> Result<cute_graphql::mutations::expire_api_key::ExpireApiKeyResult> {
-        Err(anyhow!("API keys not supported in local version"))
     }
 
     async fn list_agent_identities(&self) -> Result<Vec<AgentIdentity>> {

@@ -17,9 +17,7 @@ pub struct GalleryMCPServer {
     uuid: Uuid,
     title: String,
     description: String,
-    #[allow(dead_code)]
     version: i32,
-    #[allow(dead_code)]
     instructions_in_markdown: Option<String>,
     json_template: JsonTemplate,
 }
@@ -148,29 +146,6 @@ impl MCPGalleryManager {
         self.templatable_mcp_servers.get(&gallery_uuid)
     }
 
-    /// Update gallery items from the server response
-    #[allow(dead_code)]
-    pub fn update_gallery_items(
-        &mut self,
-        gallery_items: Vec<GalleryMCPServer>,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        let mut items = HashMap::new();
-        let mut templatable_mcp_servers = HashMap::new();
-
-        for gallery_item in gallery_items {
-            let uuid = gallery_item.uuid();
-            if let Ok(templatable) = TemplatableMCPServer::try_from(gallery_item.clone()) {
-                items.insert(uuid, gallery_item);
-                templatable_mcp_servers.insert(uuid, templatable);
-            }
-        }
-
-        self.gallery_items = items;
-        self.templatable_mcp_servers = templatable_mcp_servers;
-
-        ctx.emit(MCPGalleryManagerEvent::ItemsRefreshed);
-    }
 }
 
 pub enum MCPGalleryManagerEvent {

@@ -28,7 +28,7 @@ impl LocalHarnessSetupState {
 pub(crate) fn local_harness_product_disabled_message(harness: Harness) -> Option<&'static str> {
     match harness {
         Harness::Codex => Some("Local Codex child agents are temporarily disabled."),
-        Harness::Oz | Harness::Claude | Harness::OpenCode | Harness::Gemini | Harness::Unknown => {
+        Harness::Claude | Harness::Qoder | Harness::Cursor | Harness::Unknown => {
             None
         }
     }
@@ -56,7 +56,7 @@ fn local_harness_setup_state_with_cli_resolver(
         Harness::Claude if !cli_is_installed("claude") => LocalHarnessSetupState::MissingHarness {
             tooltip: LOCAL_HARNESS_INSTALLATION_REQUIRED_TOOLTIP,
         },
-        Harness::Oz | Harness::Claude | Harness::OpenCode | Harness::Gemini | Harness::Unknown => {
+        Harness::Claude | Harness::Qoder | Harness::Cursor | Harness::Unknown => {
             LocalHarnessSetupState::Ready
         }
         Harness::Codex => {

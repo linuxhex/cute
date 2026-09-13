@@ -13,11 +13,7 @@ use futures::channel::oneshot;
 use futures::future::BoxFuture;
 use futures::FutureExt;
 use itertools::Itertools;
-#[allow(unused_imports)]
-pub use telemetry::{EditAcceptAndContinueClickedEvent, EditAcceptClickedEvent};
-pub use telemetry::{
-    RequestFileEditsFormatKind,
-};
+pub use telemetry::RequestFileEditsFormatKind;
 use vec1::{vec1, Vec1};
 use cute_util::file::FileSaveError;
 use cuteui::{Entity, EntityId, ModelContext, ModelHandle, SingletonEntity as _, ViewHandle};

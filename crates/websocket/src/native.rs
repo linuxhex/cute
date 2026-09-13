@@ -1,7 +1,5 @@
 //! A WebSocket+TLS client based on `async-tungstenite`.
 
-use std::sync::Arc;
-
 use async_tungstenite::tokio::{
     client_async_tls_with_connector_and_config, connect_async_with_tls_connector, ClientStream,
 };
@@ -9,9 +7,8 @@ use async_tungstenite::tungstenite::client::IntoClientRequest;
 use async_tungstenite::WebSocketStream;
 use futures::{Sink, Stream};
 use futures_util::StreamExt as _;
-use rustls_platform_verifier::ConfigVerifierExt;
 use tokio::net::TcpStream;
-use tokio_rustls::TlsConnector;
+use tokio_native_tls::TlsConnector;
 
 use crate::WebsocketMessage;
 
@@ -21,8 +18,10 @@ pub use async_tungstenite::tungstenite::Message;
 
 pub struct WebSocket(WebSocketStream<ClientStream<TcpStream>>);
 
-static CLIENT_CONFIG: std::sync::LazyLock<Result<Arc<rustls::ClientConfig>, rustls::Error>> =
-    std::sync::LazyLock::new(|| Ok(Arc::new(rustls::ClientConfig::with_platform_verifier()?)));
+fn create_tls_connector() -> TlsConnector {
+    let connector = native_tls::TlsConnector::new().expect("Failed to create TLS connector");
+    TlsConnector::from(connector)
+}
 
 /// Connects to a WebSocket address (optionally secured by TLS).
 ///
@@ -31,7 +30,7 @@ static CLIENT_CONFIG: std::sync::LazyLock<Result<Arc<rustls::ClientConfig>, rust
 /// The `NO_PROXY` environment variable is respected to bypass the proxy for specific hosts.
 pub async fn connect(request: impl IntoClientRequest + Unpin) -> anyhow::Result<WebSocket> {
     let request = request.into_client_request()?;
-    let tls_connector = Some(TlsConnector::from(CLIENT_CONFIG.clone()?));
+    let tls_connector = Some(create_tls_connector());
 
     if let Some(proxy_info) = proxy::resolve_proxy(request.uri())? {
         log::debug!(

@@ -3755,9 +3755,7 @@ impl PaneGroup {
                 }
                 let harness = match cli_conversation.metadata.harness {
                     AIAgentHarness::ClaudeCode => Some(Harness::Claude),
-                    AIAgentHarness::Gemini => Some(Harness::Gemini),
                     AIAgentHarness::Codex => Some(Harness::Codex),
-                    AIAgentHarness::Oz => None,
                     AIAgentHarness::Unknown => Some(Harness::Unknown),
                 };
                 let fallback_title = cli_conversation.metadata.title.clone();
@@ -4368,7 +4366,7 @@ impl PaneGroup {
             }
         }
 
-        let summary = UnsavedStateSummary::for_pane(self, pane_id, ctx);
+        let summary = UnsavedStateSummary::for_pane(pane_id, ctx);
         if summary.should_display_warning(ctx) && ChannelState::channel() != Channel::Integration {
             log::info!("Displaying unsaved changes warning for pane");
             let confirm_self = ctx.handle();

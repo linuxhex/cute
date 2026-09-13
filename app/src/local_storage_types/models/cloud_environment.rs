@@ -55,27 +55,6 @@ impl fmt::Display for BaseImage {
 ///     #[serde(default, skip_serializing_if = "Option::is_none")]
 ///     pub service_account_email: Option<String>,
 /// }
-/// 
-/// /// AWS provider configuration for OIDC federation
-/// #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
-/// pub struct AwsProviderConfig {
-///     pub role_arn: String,
-/// }
-/// 
-/// /// Cloud provider configurations for automatic authentication
-/// #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
-/// pub struct ProvidersConfig {
-///     #[serde(default, skip_serializing_if = "Option::is_none")]
-///     pub gcp: Option<GcpProviderConfig>,
-///     #[serde(default, skip_serializing_if = "Option::is_none")]
-///     pub aws: Option<AwsProviderConfig>,
-/// }
-/// 
-/// impl ProvidersConfig {
-///     pub fn is_empty(&self) -> bool {
-///         self.gcp.is_none() && self.aws.is_none()
-///     }
-/// }
 
 // Stub types to maintain compatibility
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -90,18 +69,10 @@ pub struct GcpProviderConfig {
     pub service_account_email: Option<String>,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
-pub struct AwsProviderConfig {
-    #[serde(default)]
-    pub role_arn: String,
-}
-
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 pub struct ProvidersConfig {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gcp: Option<GcpProviderConfig>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub aws: Option<AwsProviderConfig>,
 }
 
 impl ProvidersConfig {

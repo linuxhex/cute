@@ -60,7 +60,7 @@ pub(crate) fn terminal_view_agent_icon_variant(
                 .as_ref()
                 .and_then(|config| config.harness.as_ref())
                 .map(|harness| harness.harness_type)
-                .unwrap_or(Harness::Oz);
+                .unwrap_or(Harness::Claude);
             return Some(agent_icon_variant_for_run(harness, status, true));
         }
     }
@@ -93,7 +93,7 @@ pub(crate) fn agent_conversation_entry_icon_variant(
         || entry.backing.has_ambient_run
         || entry.identity.ambient_agent_task_id.is_some();
     agent_icon_variant_for_run(
-        entry.display.harness.unwrap_or(Harness::Oz),
+        entry.display.harness.unwrap_or(Harness::Claude),
         status,
         is_ambient,
     )

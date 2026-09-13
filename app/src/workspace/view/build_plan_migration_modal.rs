@@ -11,7 +11,6 @@ use cuteui::elements::{
     MainAxisSize, MouseStateHandle, OffsetPositioning, ParentAnchor,
     ParentElement, ParentOffsetBounds, Radius, Stack,
 };
-use cuteui::keymap::FixedBinding;
 use cuteui::ui_components::components::UiComponent;
 use cuteui::{AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext};
 
@@ -22,17 +21,6 @@ const MODAL_WIDTH: f32 = 400.;
 const MODAL_HEIGHT: f32 = 200.;
 const PANEL_PADDING: f32 = 24.;
 const CORNER_RADIUS: f32 = 10.;
-
-#[allow(dead_code)]
-pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
-
-    app.register_fixed_bindings([FixedBinding::new(
-        "escape",
-        BuildPlanMigrationModalViewAction::Close,
-        id!("BuildPlanMigrationModal"),
-    )]);
-}
 
 #[derive(Debug, Clone, PartialEq, Copy)]
 #[allow(dead_code)]

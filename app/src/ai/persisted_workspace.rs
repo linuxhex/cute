@@ -24,16 +24,10 @@ use serde::{Deserialize, Serialize};
 use cute_core::channel::ChannelState;
 use cute_core::features::FeatureFlag;
 #[cfg(feature = "local_fs")]
-use cute_util::local_or_remote_path::LocalOrRemotePath;
-#[cfg(feature = "local_fs")]
 use cuteui::windowing::WindowManager;
 use cuteui::{AppContext, Entity, ModelContext, SingletonEntity};
 
 use crate::ai::blocklist::{BlocklistAIHistoryEvent, BlocklistAIHistoryModel};
-#[cfg(feature = "local_fs")]
-use crate::ai::codebase_auto_indexing::{
-    auto_index_candidate_roots, should_auto_index_codebase, CodebaseAutoIndexingSurface,
-};
 use crate::ai::AIRequestUsageModel;
 #[cfg(feature = "local_fs")]
 use crate::code::language_server_shutdown_manager::LanguageServerShutdownManager;
@@ -612,57 +606,6 @@ impl PersistedWorkspace {
                     .count()
             })
             .sum()
-    }
-
-    #[allow(dead_code)]
-    fn on_settings_changed(&mut self, ctx: &mut ModelContext<Self>) {
-        Self::maybe_enable_codebase_indexing(ctx);
-    }
-
-    #[allow(dead_code)]
-    pub fn on_user_changed(&self, ctx: &mut ModelContext<Self>) {
-        Self::maybe_enable_codebase_indexing(ctx);
-    }
-
-    /// Enables or disables codebase indexing according to the setting.
-    fn maybe_enable_codebase_indexing(ctx: &mut ModelContext<Self>) {
-        CodebaseIndexManager::handle(ctx).update(ctx, |manager, ctx| {
-            if !manager.is_indexing_enabled() {
-                return;
-            }
-            let codebase_context_enabled = true; // UserWorkspaces::as_ref(ctx).is_codebase_context_enabled(ctx);
-            if codebase_context_enabled {
-                Self::enable_codebase_indexing(manager, ctx);
-            } else {
-                manager.reset_codebase_indexing(ctx);
-            }
-        });
-    }
-
-    fn enable_codebase_indexing(
-        manager: &mut CodebaseIndexManager,
-        ctx: &mut ModelContext<CodebaseIndexManager>,
-    ) {
-        let request_model = AIRequestUsageModel::handle(ctx);
-        let codebase_limits = request_model.as_ref(ctx).codebase_context_limits();
-        manager.update_max_limits(
-            codebase_limits.max_indices_allowed,
-            codebase_limits.max_files_per_repo,
-            codebase_limits.embedding_generation_batch_size,
-            ctx,
-        );
-
-        #[cfg(feature = "local_fs")]
-        if should_auto_index_codebase(CodebaseAutoIndexingSurface::Local, ctx) {
-            let roots = all_working_directories(ctx).into_iter().filter_map(|dir| {
-                DetectedRepositories::as_ref(ctx)
-                    .get_root_for_path(&LocalOrRemotePath::Local(dir))
-                    .and_then(|root| root.to_local_path().map(Path::to_path_buf))
-            });
-            for root in auto_index_candidate_roots(roots, |_| true) {
-                manager.index_directory(root, ctx);
-            }
-        }
     }
 
     #[cfg_attr(not(feature = "local_fs"), allow(dead_code))]

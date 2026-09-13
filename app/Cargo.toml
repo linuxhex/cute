@@ -44,7 +44,6 @@ path = "src/bin/generate_settings_schema.rs"
 test = false
 
 [dependencies]
-addr = "0.15.6"
 ai.workspace = true
 anyhow.workspace = true
 arrayvec.workspace = true
@@ -193,11 +192,9 @@ ui_components.workspace = true
 unicase = "2.7.0"
 unicode-general-category.workspace = true
 unicode-width.workspace = true
-unindent = "0.1.7"
 url = { workspace = true, features = ["serde"] }
 urlocator.workspace = true
 uuid.workspace = true
-validator = "0.19.0"
 variant_count = "1.1.0"
 vec1.workspace = true
 version-compare.workspace = true

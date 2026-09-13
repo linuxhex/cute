@@ -1,7 +1,7 @@
 use std::collections::hash_map::Entry;
 use std::collections::HashMap;
 
-use cuteui::{Entity, EntityId, ModelContext, SingletonEntity, WeakViewHandle};
+use cuteui::{Entity, EntityId, ModelContext, SingletonEntity};
 
 use crate::local_storage_types::model::persistence::CloudModel;
 use crate::local_storage_types::Owner;
@@ -38,21 +38,6 @@ impl EnvVarCollectionManager {
 
         EnvVarCollectionManager {
             panes_by_hashed_id: HashMap::new(),
-        }
-    }
-
-    /// If the collection is already open in a pane, finds the location of that pane.
-    #[allow(dead_code)]
-    pub fn find_pane(
-        &self,
-        source: &EnvVarCollectionSource,
-    ) -> Option<(WindowId, PaneViewLocator)> {
-        match source {
-            EnvVarCollectionSource::Existing(env_var_collection_id) => {
-                let pane_data = self.panes_by_hashed_id.get(&env_var_collection_id.uid())?;
-                Some((pane_data.window_id, pane_data.locator))
-            }
-            EnvVarCollectionSource::New { .. } => None,
         }
     }
 
@@ -97,7 +82,7 @@ impl EnvVarCollectionManager {
         &mut self,
         pane: &EnvVarCollectionPane,
         pane_group_id: EntityId,
-        window_id: WindowId,
+        _window_id: WindowId,
         ctx: &mut ModelContext<Self>,
     ) {
         let Some(env_var_collection_id) = pane
@@ -112,13 +97,10 @@ impl EnvVarCollectionManager {
         let entry = self.panes_by_hashed_id.entry(env_var_collection_id.uid());
         if let Entry::Vacant(entry) = entry {
             entry.insert(EnvVarCollectionPaneData {
-                env_var_collection_id,
-                window_id,
                 locator: PaneViewLocator {
                     pane_group_id,
                     pane_id: pane.id(),
                 },
-                handle: pane.env_var_collection_view(ctx).downgrade(),
             });
         } else {
             safe_warn!(
@@ -152,40 +134,9 @@ impl EnvVarCollectionManager {
         }
     }
 
-    #[allow(dead_code)]
-    pub fn reload_collection(
-        &mut self,
-        source: &EnvVarCollectionSource,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        match source {
-            EnvVarCollectionSource::Existing(env_var_collection_id) => {
-                if let Some(pane_data) = self.panes_by_hashed_id.get(&env_var_collection_id.uid()) {
-                    let env_var_collection = CloudModel::as_ref(ctx)
-                        .get_env_var_collection(env_var_collection_id)
-                        .cloned();
-                    if let Some(env_var_collection) = env_var_collection {
-                        if let Some(data) = pane_data.handle.upgrade(ctx) {
-                            data.update(ctx, |view, ctx| view.load(env_var_collection, ctx));
-                        }
-                    }
-                }
-            }
-            _ => log::warn!("Can only reload existing environment variable collection"),
-        }
-    }
-
-    #[allow(dead_code)]
-    pub fn reset(&mut self) {
-        self.panes_by_hashed_id.clear();
-    }
 }
 
 struct EnvVarCollectionPaneData {
-    #[allow(dead_code)]
-    env_var_collection_id: SyncId,
-    window_id: WindowId,
-    handle: WeakViewHandle<EnvVarCollectionView>,
     locator: PaneViewLocator,
 }
 

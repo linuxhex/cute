@@ -25,7 +25,7 @@ use cuteui::ModelSpawner;
 
 use crate::ai::agent_events::{
     run_agent_event_driver, AgentEventConsumer, AgentEventConsumerControlFlow,
-    AgentEventDriverConfig, AgentMessageEventMetadata, MessageHydrator, ServerApiAgentEventSource,
+    AgentEventDriverConfig, MessageHydrator, ServerApiAgentEventSource,
 };
 use crate::ai::agent_sdk::driver::{AgentDriver, OZ_MESSAGE_LISTENER_STATE_ROOT_ENV};
 use crate::ai::ambient_agent_types::AmbientAgentTaskId;
@@ -338,58 +338,6 @@ pub(super) fn stage_parent_bridge_message(
     let target = parent_bridge_staged_message_path(state_dir, record.sequence, &record.message_id);
     if !target.exists() {
         write_parent_bridge_json_atomically(&target, record)?;
-    }
-    Ok(())
-}
-
-#[allow(dead_code)]
-pub(super) async fn prime_parent_bridge_staged_for_self_managed_wake(
-    hydrator: &MessageHydrator,
-    state_dir: &Path,
-    wake_message: Option<&AgentMessageEventMetadata>,
-) -> Result<()> {
-    remove_file_if_exists(&parent_bridge_hook_output_file(state_dir))?;
-    remove_file_if_exists(&parent_bridge_hook_output_ack_file(state_dir))?;
-    move_parent_bridge_surfaced_messages_to_staged(state_dir)?;
-
-    let Some(wake_message) = wake_message else {
-        return Ok(());
-    };
-
-    let record = hydrate_parent_bridge_message_record(
-        hydrator,
-        &MessageBridgeMessageRecord {
-            sequence: wake_message.sequence,
-            message_id: wake_message.message_id.clone(),
-            sender_run_id: String::new(),
-            subject: String::new(),
-            body: String::new(),
-            occurred_at: wake_message.occurred_at.clone(),
-        },
-    )
-    .await?;
-    stage_parent_bridge_message(state_dir, &record)?;
-    write_parent_bridge_event_cursor(state_dir, wake_message.sequence)
-}
-
-#[allow(dead_code)]
-fn move_parent_bridge_surfaced_messages_to_staged(state_dir: &Path) -> Result<()> {
-    let surfaced_records = parent_bridge_message_records(&parent_bridge_surfaced_dir(state_dir))?;
-    for (path, record) in surfaced_records {
-        let target =
-            parent_bridge_staged_message_path(state_dir, record.sequence, &record.message_id);
-        if target.exists() {
-            write_parent_bridge_json_atomically(&target, &record)?;
-            remove_file_if_exists(&path)?;
-        } else {
-            fs::rename(&path, &target).with_context(|| {
-                format!(
-                    "Failed to move message bridge record {} back to {}",
-                    path.display(),
-                    target.display()
-                )
-            })?;
-        }
     }
     Ok(())
 }

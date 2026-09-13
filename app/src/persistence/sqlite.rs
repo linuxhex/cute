@@ -3,7 +3,6 @@ use std::convert::TryInto;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
-use std::sync::mpsc::SyncSender;
 use std::sync::{Arc, Once};
 use std::{fs, thread};
 
@@ -43,7 +42,7 @@ use super::block_list::{
 use super::model::{
     self, ActiveMCPServer, CurrentUserInformation, MCPEnvironmentVariables, NewActiveMCPServer,
     NewApp, NewCommand, NewFolder, NewNotebook, NewTab,
-    NewWindow, NewWorkflow, NewWorkspace, NewWorkspaceMetadata, ObjectMetadata, Project, Tab, Window, WorkspaceMetadata as WorkspaceMetadataModel,
+    NewWindow, NewWorkflow, NewWorkspaceMetadata, ObjectMetadata, Project, Tab, Window, WorkspaceMetadata as WorkspaceMetadataModel,
     AI_DOCUMENT_PANE_KIND, AI_FACT_PANE_KIND, CODE_PANE_KIND, ENV_VAR_COLLECTION_PANE_KIND,
     EXECUTION_PROFILE_EDITOR_PANE_KIND, MCP_SERVER_PANE_KIND, NOTEBOOK_PANE_KIND,
     SETTINGS_PANE_KIND, TERMINAL_PANE_KIND, WELCOME_PANE_KIND, WORKFLOW_PANE_KIND,
@@ -81,8 +80,6 @@ use crate::auth::auth_manager::PersistedCurrentUserInformation;
 use crate::auth::auth_state::AuthStateProvider;
 use crate::auth::UserUid;
 use crate::code::editor_management::CodeSource;
-// 删除云端功能import
-// use crate::local_storage_types::OpenCuteDriveObjectSettings;
 use crate::persistence::agent::read_agent_conversations;
 use crate::persistence::block_list::{get_all_restored_blocks, read_ai_queries};
 use crate::persistence::model::{
@@ -90,8 +87,6 @@ use crate::persistence::model::{
     ProjectRules, CODE_REVIEW_PANE_KIND, GET_STARTED_PANE_KIND,
 };
 use crate::server::ids::{ClientId, HashableId, SyncId, ToServerId};
-// 删除云端功能import
-// use crate::local_storage_types::NotebookId;
 use crate::workflows::WorkflowId;
 use crate::settings_view::SettingsSection;
 use crate::suggestions::ignored_suggestions_model::SuggestionType;
@@ -99,22 +94,13 @@ use crate::tab::SelectedTabColor;
 use crate::terminal::history::PersistedCommand;
 use crate::terminal::ShellLaunchData;
 use crate::themes::theme::AnsiColorIdentifier;
-use crate::{report_error, report_if_error, safe_info};
+use crate::{report_error, safe_info};
 
 use crate::local_storage_types::{
     NotebookId, OpenCuteDriveObjectSettings, GenericStringObjectId,
     TeamMetadata, Owner,
 };
-// use crate::local_storage_types::{
-//     CloudObject, CloudObjectMetadata, CloudObjectPermissions, CloudObjectStatuses,
-//     CloudObjectSyncStatus, GENERIC_STRING_OBJECT_PREFIX,
-//     NumInFlightRequests, ObjectIdType, ObjectType, Owner, Revision, RevisionAndLastEditor,
-//     ServerCreationInfo,
-// };
-use crate::local_storage_types::model::actions::{ObjectAction, ObjectActionSubtype, object_action_from_persisted};
-// use crate::local_storage_types::model::generic_string_model::{CloudStringObject, GenericStringObjectId};
-// use crate::local_storage_types::models::{CloudNotebook, CloudWorkflow};
-// use crate::local_storage_types::folders::{CloudFolder, FolderId};
+use crate::local_storage_types::model::actions::{ObjectAction, ObjectActionSubtype};
 
 diesel::define_sql_function! {
     fn json_extract(target: diesel::sql_types::Text, path: diesel::sql_types::Text) -> diesel::sql_types::Text;
@@ -126,13 +112,6 @@ const CHANNEL_SIZE: usize = 1024;
 const COMMANDS_COUNT_LIMIT: i64 = 10000;
 
 const CUTE_SQLITE_FILE_NAME: &str = "cute.sqlite";
-
-/// When delete a cloud object, this callback is used to delete the cloud
-/// object. It takes the id of the cloud object to delete as a parameter.
-/// The supplied conn has already started a transaction.
-#[allow(dead_code)]
-type DeleteCloudObjectFn =
-    Box<dyn FnOnce(&mut SqliteConnection, CloudObjectId) -> Result<(), Error>>;
 
 /// Runs any migrations and creates the Sqlite database if it doesn't exist.
 /// Reads from the sqlite database to get the app state for session restoration.
@@ -259,30 +238,6 @@ unsafe fn init_logging() {
             // sentry_log configuration, warnings are added as breadcrumbs to other events and
             // debug messages are ignored.
             // In local builds without crash reporting, all SQLite messages get logged locally.
-
-            // Sentry error reporting disabled - local logging preserved
-            // #[cfg(feature = "crash_reporting")]
-            // if level == log::Level::Error {
-            //     sentry::with_scope(
-            //         |scope| {
-            //             let mut context = std::collections::BTreeMap::new();
-            //             context.insert("message".to_string(), err_message.into());
-            //             context.insert("code".to_string(), err_code.into());
-            //             context.insert(
-            //                 "code_description".to_string(),
-            //                 sqlite3::code_to_str(err_code).into(),
-            //             );
-            //             scope.set_context("sqlite", sentry::protocol::Context::Other(context));
-            //         },
-            //         || {
-            //             sentry::capture_message(
-            //                 "Sqlite Error",
-            //                 sentry_log::convert_log_level(level),
-            //             )
-            //         },
-            //     );
-            //     return;
-            // }
 
             log::log!(
                 level,
@@ -461,25 +416,6 @@ fn ensure_owner_only_file(path: &Path) -> Result<()> {
 #[cfg(not(unix))]
 fn ensure_owner_only_file(_path: &Path) -> Result<()> {
     Ok(())
-}
-
-#[allow(dead_code)]
-pub(super) fn remove(sender: SyncSender<ModelEvent>) {
-    // Instruct the writer thread to remove the database and pause processing
-    // events.
-    // Ideally, we'd drop any other events in the channel, but it's not worth the complexity right
-    // now. Having the writer thread remove the database file prevents race conditions if the
-    // thread is in the middle of another update.
-    report_if_error!(sender
-        .send(ModelEvent::PauseAndRemoveDatabase)
-        .context("Error requesting database deletion"));
-}
-
-#[allow(dead_code)]
-pub(super) fn reconstruct(sender: SyncSender<ModelEvent>) {
-    report_if_error!(sender
-        .send(ModelEvent::ReconstructAndResume)
-        .context("Error resuming SQLite thread"));
 }
 
 fn reconstruct_database(path: &Path) -> Result<SqliteConnection> {
@@ -1792,120 +1728,6 @@ fn remove_ignored_suggestion(
     Ok(())
 }
 
-#[allow(dead_code)]
-fn save_workspace(conn: &mut SqliteConnection, workspace: WorkspaceMetadata) -> Result<()> {
-    // Set all existing workspaces as not selected
-    diesel::update(workspaces)
-        .set(is_selected.eq(false))
-        .execute(conn)?;
-
-    // Clone uid to avoid move errors later
-    let workspace_uid = workspace.uid.clone();
-
-    // Save new workspace and set it as current workspace
-    use schema::workspaces::dsl::*;
-    let new_workspace = NewWorkspace {
-        name: workspace.name,
-        server_uid: workspace_uid.clone().into(),
-        is_selected: true,
-    };
-
-    diesel::insert_into(workspaces)
-        .values(&new_workspace)
-        .on_conflict(schema::workspaces::dsl::server_uid)
-        .do_update()
-        // If there's already a workspace with this server_uid, then lets just update the other values
-        .set(&new_workspace)
-        .execute(conn)?;
-
-    // Save teams for workspace - simplified: no team features in local version
-    // WorkspaceMetadata no longer has a teams field
-
-    Ok(())
-}
-
-#[allow(dead_code)]
-fn save_workspaces(
-    conn: &mut SqliteConnection,
-    workspaces_to_insert: Vec<WorkspaceMetadata>,
-) -> Result<()> {
-    use schema::workspaces::dsl::*;
-
-    // Get currently selected workspace uid if there is one
-    let current_workspace_uid: Option<WorkspaceUid> = workspaces
-        .filter(is_selected.eq(true))
-        .select(schema::workspaces::dsl::server_uid)
-        .first::<String>(conn)
-        .optional()?
-        .map(|uid| uid.into());
-
-    // Remove all team-related data and workspaces stored locally.
-    // Simplified: no team features in local version, just clean up and insert workspaces.
-    diesel::delete(schema::team_members::dsl::team_members).execute(conn)?;
-    diesel::delete(schema::team_settings::dsl::team_settings).execute(conn)?;
-    diesel::delete(schema::workspace_teams::dsl::workspace_teams).execute(conn)?;
-    diesel::delete(schema::teams::dsl::teams).execute(conn)?;
-    diesel::delete(workspaces).execute(conn)?;
-
-    // Insert workspaces returned by server (doing nothing on conflict), set is_selected
-    // to true for the current_workspace_uid if it is in the list of workspaces.
-    let new_workspace_values: Vec<NewWorkspace> = workspaces_to_insert
-        .clone()
-        .into_iter()
-        .map(|workspace| {
-            let workspace_uid = workspace.uid.clone();
-            NewWorkspace {
-                server_uid: workspace_uid.clone().into(),
-                name: workspace.name,
-                is_selected: current_workspace_uid.clone()
-                    .map(|current_uid| workspace_uid == current_uid)
-                    .unwrap_or(false),
-            }
-        })
-        .collect();
-    diesel::insert_or_ignore_into(workspaces)
-        .values(&new_workspace_values)
-        .execute(conn)?;
-
-    // No team insertion needed - WorkspaceMetadata no longer has a teams field
-
-    if let Some(current_workspace_uid) = current_workspace_uid {
-        if !workspaces_to_insert
-            .iter()
-            .any(|workspace| workspace.uid == current_workspace_uid)
-        {
-            // If the currently selected workspace is not in the list of workspaces, set
-            // the first workspace as the current workspace.
-            if let Some(first_workspace) = workspaces_to_insert.first() {
-                diesel::update(workspaces.filter(
-                    schema::workspaces::dsl::server_uid.eq::<String>(first_workspace.uid.clone().into()),
-                ))
-                .set(is_selected.eq(true))
-                .execute(conn)?;
-            }
-        }
-    }
-
-    Ok(())
-}
-
-#[allow(dead_code)]
-fn set_current_workspace(conn: &mut SqliteConnection, workspace_uid: WorkspaceUid) -> Result<()> {
-    use schema::workspaces::dsl::*;
-
-    // Set all existing workspaces as not selected
-    diesel::update(workspaces)
-        .set(is_selected.eq(false))
-        .execute(conn)?;
-
-    diesel::update(
-        workspaces.filter(schema::workspaces::dsl::server_uid.eq::<String>(workspace_uid.into())),
-    )
-    .set(is_selected.eq(true))
-    .execute(conn)?;
-
-    Ok(())
-}
 
 /// Mark a shareable object as no longer having pending changes.
 fn mark_object_as_synced(
@@ -1981,35 +1803,6 @@ fn update_object_after_server_creation(
         Ok(())
     })
 }
-
-/// Helper function to delete a cloud object identified by `sync_id`. If a valid object metadata row
-/// for the object is found, `delete_object_fn` is called to delete the actual object.
-// 删除云端对象功能已禁用
-/*
-fn delete_cloud_object(
-    conn: &mut SqliteConnection,
-    sync_id: SyncId,
-    object_id_type: ObjectIdType,
-    delete_object_fn: DeleteCloudObjectFn,
-) -> Result<(), Error> {
-    // 云端对象删除功能已禁用
-    Ok(())
-}
-*/
-
-/// SQLite endpoint for the ObjectMetadataUpdated RTC message that updates the metadata ts and other
-/// metadata like current team_id of the object.
-// 云端对象元数据更新功能已禁用
-/*
-fn update_object_metadata(
-    conn: &mut SqliteConnection,
-    hashed_id: String,
-    metadata: CloudObjectMetadata,
-) -> Result<(), Error> {
-    // 云端对象元数据更新功能已禁用
-    Ok(())
-}
-*/
 
 /// The sqlite id of a cloud object (the i32 primary key in the type-specific table).
 type CloudObjectId = i32;
@@ -2884,12 +2677,6 @@ fn read_sqlite_data(
         .map(|p| crate::local_storage_types::UserProfile { email: p.email, photo_url: p.photo_url })
         .collect();
 
-    let object_actions: Vec<ObjectAction> = schema::object_actions::dsl::object_actions
-        .load_iter::<model::PersistedObjectAction, DefaultLoadingMode>(conn)?
-        .filter_map(|object_action| object_action.ok()) // parse into PersistedObjectAction
-        .filter_map(|action| object_action_from_persisted(action).ok())
-        .collect();
-
     let restored_blocks = get_all_restored_blocks(conn)?;
 
     // Load active MCP servers from database
@@ -2901,14 +2688,6 @@ fn read_sqlite_data(
         block_lists: Arc::new(restored_blocks),
         running_mcp_servers,
     };
-
-    // Find the smallest refresh timestamp to pass into CloudModel.
-    let time_of_next_force_object_refresh: Option<DateTime<Utc>> =
-        schema::cloud_objects_refreshes::dsl::cloud_objects_refreshes
-            .load_iter::<model::CloudObjectsRefresh, DefaultLoadingMode>(conn)?
-            .filter_map(|refresh| refresh.ok())
-            .map(|refresh| refresh.time_of_next_refresh.and_utc())
-            .min();
 
     let ai_queries = read_ai_queries(conn)?;
 
@@ -2926,8 +2705,6 @@ fn read_sqlite_data(
         cloud_objects,
         // Removed fields: workspaces, current_workspace_uid, user_profiles (not in local version)
         command_history: commands,
-        time_of_next_force_object_refresh,
-        object_actions,
         ai_queries,
         codebase_indices,
         workspace_language_servers,
@@ -3111,24 +2888,6 @@ fn rebuild_cloud_objects(
     Ok(cloud_objects)
 }
 
-// fn to_cloud_object_metadata(metadata: &ObjectMetadata) -> CloudObjectMetadata {
-//     CloudObjectMetadata::default()
-// }
-
-// fn to_cloud_object_permissions(
-//     permissions: &ObjectPermissions,
-//     default_user_id: Option<UserUid>,
-// ) -> Option<CloudObjectPermissions> {
-//     None
-// }
-
-// fn owner_for_permissions(
-//     permissions: &ObjectPermissions,
-//     default_user_id: Option<UserUid>,
-// ) -> Option<Owner> {
-//     None
-// }
-
 impl From<StartedCommandMetadata> for model::NewCommand {
     fn from(metadata: StartedCommandMetadata) -> Self {
         Self {
@@ -3204,21 +2963,6 @@ fn update_finished_command(
     })
 }
 
-// fn upsert_user_profiles(
-//     conn: &mut SqliteConnection,
-//     profiles: Vec<UserProfileWithUID>,
-// ) -> Result<(), Error> {
-//     Ok(())
-// }
-
-#[allow(dead_code)]
-fn clear_user_profiles(conn: &mut SqliteConnection) -> Result<(), Error> {
-    conn.transaction::<(), Error, _>(|conn| {
-        diesel::delete(schema::user_profiles::dsl::user_profiles).execute(conn)?;
-
-        Ok(())
-    })
-}
 
 fn record_time_of_next_refresh(
     conn: &mut SqliteConnection,
@@ -3368,16 +3112,5 @@ fn sync_object_actions(
             .execute(conn)?;
         Ok(())
     })
-}
-
-// 删除云端对象功能已禁用
-// fn delete_objects(conn: &mut SqliteConnection, ids: Vec<String>) -> Result<(), Error> {
-//     // 云端对象删除功能已禁用
-//     Ok(())
-// }
-#[allow(dead_code)]
-fn delete_objects(_conn: &mut SqliteConnection, _ids: Vec<String>) -> Result<(), Error> {
-    // 云端对象删除功能已禁用，直接返回成功
-    Ok(())
 }
 

@@ -1,40 +1,33 @@
 use std::borrow::Cow;
-use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::future::Future;
-use std::io::{self, Write};
+use std::io;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
-use ai::skills::{ParsedSkill, SKILL_PROVIDER_DEFINITIONS};
+use ai::skills::ParsedSkill;
 use anyhow::{anyhow, Context as _};
 use futures::channel::oneshot;
-use futures::future::{self, join_all, Either};
 use futures::FutureExt as _;
-use itertools::Itertools as _;
-use oneshot::{Canceled, Receiver, Sender};
-use repo_metadata::local_model::IndexedRepoState;
-use repo_metadata::{RepoMetadataModel, RepositoryIdentifier};
+use oneshot::Canceled;
 use uuid::Uuid;
 use cute_cli::agent::{Harness, OutputFormat};
 use cute_cli::mcp::MCPSpec;
 use cute_cli::share::ShareRequest;
-use cute_cli::skill::SkillSpec;
 use cute_core::features::FeatureFlag;
 use cute_core::{report_error, report_if_error, safe_debug, safe_error, safe_info};
 use cute_graphql::ai::AgentTaskState;
 use cute_managed_secrets::ManagedSecretValue;
-use cute_util::local_or_remote_path::LocalOrRemotePath;
 use cuteui::r#async::{FutureExt, TimeoutError};
 use cuteui::{AppContext, Entity, ModelContext, ModelHandle, ModelSpawner, SingletonEntity};
 
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent::{
-    AIAgentExchange, AIAgentInput, AIAgentOutput, CancellationReason,
+    CancellationReason,
     RenderableAIError,
 };
 use crate::ai::agent_sdk::driver::harness::{
@@ -43,36 +36,23 @@ use crate::ai::agent_sdk::driver::harness::{
 };
 use crate::ai::agent_sdk::setup_observability::{SetupClientEventReporter, SetupStep};
 use crate::ai::ambient_agent_types::task::HarnessModelConfig;
-use crate::ai::ambient_agent_types::{
-    conversation_output_status_from_conversation, AmbientAgentTaskId, AmbientConversationStatus,
-};
-use crate::ai::blocklist::agent_view::AgentViewEntryOrigin;
+use crate::ai::ambient_agent_types::AmbientAgentTaskId;
 use crate::ai::blocklist::local_agent_task_sync_model::LocalAgentTaskSyncModel;
 use crate::ai::blocklist::orchestration_event_streamer::{
     register_agent_event_consumer, unregister_agent_event_consumer,
 };
-use crate::ai::blocklist::{
-    BlocklistAIHistoryEvent, BlocklistAIHistoryModel, BlocklistAIPermissions,
-};
+use crate::ai::blocklist::BlocklistAIHistoryModel;
 use crate::ai::cloud_environments::{
     AmbientAgentEnvironment, CloudAmbientAgentEnvironment, GithubRepo,
 };
 use crate::local_storage_types::{CloudObject, CloudObjectLookup};
-use crate::ai::document::ai_document_model::{AIDocumentModel, AIDocumentModelEvent};
-use crate::ai::execution_profiles::profiles::AIExecutionProfilesModel;
-use crate::ai::llms::{LLMId, LLMPreferences};
-use crate::ai::mcp::file_based_manager::{FileBasedMCPManager, FileBasedMCPManagerEvent};
+use crate::ai::llms::LLMId;
 use crate::ai::mcp::parsing::{normalize_mcp_json, resolve_json, ParsedTemplatableMCPServerResult};
-use crate::ai::mcp::templatable_manager::TemplatableMCPServerManagerEvent;
 use crate::ai::mcp::{
-    JSONMCPServer, MCPServerState, TemplatableMCPServerInstallation, TemplatableMCPServerManager,
+    JSONMCPServer, TemplatableMCPServerInstallation, TemplatableMCPServerManager,
 };
-use crate::ai::skills::{
-    filter_skills_by_spec, read_skills_from_directories, resolve_skill_repos, SkillManager,
-    SkillWatcher,
-};
+use crate::ai::skills::resolve_skill_repos;
 use crate::auth::AuthStateProvider;
-use crate::server::ids::{ServerId, SyncId};
 use crate::server::server_api::ai::AIClient;
 use crate::server::server_api::harness_support::{
     HarnessSupportClient, ResolvePromptAttachedSkill, ResolvePromptRequest,
@@ -100,17 +80,10 @@ pub(crate) mod terminal;
 use environment::PrepareEnvironmentError;
 use terminal::TerminalDriverEvent;
 
-const MCP_SERVER_STARTUP_TIMEOUT: Duration = Duration::from_secs(20);
 const HARNESS_SAVE_INTERVAL: Duration = Duration::from_secs(30);
 /// Timeout for individual harness auth preflight commands.
 const PREFLIGHT_CHECK_TIMEOUT: Duration = Duration::from_secs(30);
-#[allow(dead_code)]
-pub(crate) const WARP_DRIVE_SYNC_TIMEOUT: Duration = Duration::from_secs(60);
 const SETUP_FAILED_IDLE_TIMEOUT: Duration = Duration::from_secs(120);
-/// Maximum time to wait for an automatic error resume before propagating the error.
-/// If no follow-up status arrives within this window, the driver terminates with the
-/// original error so the CLI does not hang indefinitely.
-const AUTO_RESUME_TIMEOUT: Duration = Duration::from_secs(120);
 /// Signals to Claude child-harness hooks that Warp already owns the background
 /// message-listener lifecycle, so the plugin should reuse the shared state
 /// files instead of spawning and cleaning up its own listener.
@@ -202,11 +175,9 @@ impl<T: Send + 'static> IdleTimeoutSender<T> {
 
 /// How to resume an existing conversation when starting an agent run.
 ///
-/// The Oz harness restores the full conversation transcript into the terminal pane and treats
-/// any new prompt as a follow-up; third-party harnesses round-trip a harness-specific payload
-/// (see [`ResumePayload`]) instead.
+/// Third-party harnesses round-trip a harness-specific payload
+/// (see [`ResumePayload`]).
 pub enum ResumeOptions {
-    Oz(Box<ConversationRestorationInNewPaneType>),
     ThirdParty(Box<ResumePayload>),
 }
 
@@ -234,12 +205,6 @@ pub struct AgentDriverOptions {
     pub selected_harness: Harness,
     /// Model config for the selected harness. Only used for non-Oz harnesses.
     pub third_party_harness_model_config: Option<HarnessModelConfig>,
-    /// Whether to skip end-of-run snapshot upload.
-    pub snapshot_disabled: Option<bool>,
-    /// End-of-run snapshot upload timeout override.
-    pub snapshot_upload_timeout: Option<Duration>,
-    /// Declarations script timeout override.
-    pub snapshot_script_timeout: Option<Duration>,
 }
 
 /// `AgentDriver` is a model for driving an ambient Warp agent to completion.
@@ -275,8 +240,8 @@ pub struct AgentDriver {
     // and exit after this period of inactivity.
     idle_on_complete: Option<Duration>,
 
-    // The conversation ID to continue (if provided).
-    restored_conversation_id: Option<AIConversationId>,
+    // The conversation ID to continue (if provided) - used only during construction.
+    // Stored temporarily via conversation_restoration in TerminalDriverOptions.
 
     /// If set, a third-party-harness conversation to resume. Consumed when
     /// preparing the harness runner and cleared afterward.
@@ -284,14 +249,6 @@ pub struct AgentDriver {
 
     /// Resolved environment configuration.
     environment: Option<AmbientAgentEnvironment>,
-
-    // End-of-run snapshot upload controls.
-    #[allow(dead_code)]
-    snapshot_disabled: bool,
-    #[allow(dead_code)]
-    snapshot_upload_timeout: Duration,
-    #[allow(dead_code)]
-    snapshot_script_timeout: Duration,
 
     /// Conversation ID this driver is running. Set at construction for
     /// resumed runs and on `ConversationServerTokenAssigned` for fresh
@@ -302,33 +259,7 @@ pub struct AgentDriver {
     /// this driver run was spawned by another agent. Stamped onto the
     /// conversation's `parent_agent_id` field at register time so the
     /// streamer recognizes the child role in driver-hosted processes.
-    parent_run_id: Option<String>,
     third_party_harness_model_config: Option<HarnessModelConfig>,
-}
-
-pub(crate) enum SDKConversationOutputStatus {
-    Success,
-    Error { error: RenderableAIError },
-    Cancelled { reason: CancellationReason },
-    Blocked { blocked_action: String },
-}
-
-impl SDKConversationOutputStatus {
-    pub fn into_result(self) -> Result<(), AgentDriverError> {
-        match self {
-            SDKConversationOutputStatus::Success => Ok(()),
-            SDKConversationOutputStatus::Error { error } => {
-                Err(AgentDriverError::ConversationError { error })
-            }
-            // NOTE: this doesn't happen in the SDK (yet) because CTRL+C kills the whole program.
-            SDKConversationOutputStatus::Cancelled { reason } => {
-                Err(AgentDriverError::ConversationCancelled { reason })
-            }
-            SDKConversationOutputStatus::Blocked { blocked_action } => {
-                Err(AgentDriverError::ConversationBlocked { blocked_action })
-            }
-        }
-    }
 }
 
 /// Task configuration for running an agent.
@@ -336,8 +267,10 @@ impl SDKConversationOutputStatus {
 pub struct Task {
     /// The prompt for the agent.
     pub prompt: AgentRunPrompt,
+    #[allow(dead_code)]
     pub model: Option<LLMId>,
     /// ID of the profile to run as (SyncId string). If None, use the default profile.
+    #[allow(dead_code)]
     pub profile: Option<String>,
     /// MCP server specifications to start prior to execution.
     pub mcp_specs: Vec<MCPSpec>,
@@ -346,7 +279,6 @@ pub struct Task {
 }
 
 struct GlobalSkillResolution {
-    specs: Vec<SkillSpec>,
     repos: Vec<GithubRepo>,
 }
 
@@ -367,6 +299,7 @@ pub enum AgentRunPrompt {
 }
 
 #[derive(Debug, thiserror::Error)]
+#[allow(dead_code)]
 pub enum AgentDriverError {
     #[error("Terminal session is not available.")]
     TerminalUnavailable,
@@ -425,8 +358,6 @@ pub enum AgentDriverError {
     SecretsFetchFailed(#[source] anyhow::Error),
     #[error("Failed to load conversation: {0}")]
     ConversationLoadFailed(String),
-    #[error("Failed to initialize AWS Bedrock credentials: {0}")]
-    AwsBedrockCredentialsFailed(String),
     #[error(
         "Conversation {conversation_id} was produced by the {expected} harness, but --harness {got} was requested. \
          Re-run with --harness {expected} (or omit --harness to match) to continue this conversation."
@@ -511,16 +442,12 @@ impl AgentDriver {
             environment,
             selected_harness,
             third_party_harness_model_config,
-            snapshot_disabled,
-            snapshot_upload_timeout,
-            snapshot_script_timeout,
+            ..
         } = options;
 
         // Split the unified resume option into the two internal slots that the rest of
-        // the driver consumes: terminal-driven Oz transcript restoration vs. third-party
-        // harness payload rehydration.
+        // the driver consumes: third-party harness payload rehydration.
         let (conversation_restoration, resume_payload) = match resume {
-            Some(ResumeOptions::Oz(restoration)) => (Some(*restoration), None),
             Some(ResumeOptions::ThirdParty(payload)) => (None, Some(*payload)),
             None => (None, None),
         };
@@ -601,11 +528,6 @@ impl AgentDriver {
             run_conversation_id = Some(conv_id);
         }
 
-        // Spawn the async declarations writer only when the snapshot pipeline will actually
-        // read what it produces: feature enabled, cloud task run, and --no-snapshot not set.
-        // Cloud handoff feature has been removed in local version, so snapshot_file_writer is always None.
-        let snapshot_disabled_value = snapshot_disabled.unwrap_or(false);
-
         Ok(Self {
             terminal_driver,
             working_dir,
@@ -615,16 +537,9 @@ impl AgentDriver {
             task_id,
             harness: None,
             idle_on_complete,
-            restored_conversation_id,
             resume_payload,
             environment,
-            snapshot_disabled: snapshot_disabled_value,
-            snapshot_upload_timeout: snapshot_upload_timeout
-                .unwrap_or(snapshot::DEFAULT_SNAPSHOT_UPLOAD_TIMEOUT),
-            snapshot_script_timeout: snapshot_script_timeout
-                .unwrap_or(snapshot::DEFAULT_DECLARATIONS_SCRIPT_TIMEOUT),
             run_conversation_id,
-            parent_run_id: parent_run_id_for_self,
             third_party_harness_model_config,
         })
     }
@@ -654,14 +569,9 @@ impl AgentDriver {
             task_id: None,
             harness: None,
             idle_on_complete: None,
-            restored_conversation_id: None,
             resume_payload: None,
             environment: None,
-            snapshot_disabled: false,
-            snapshot_upload_timeout: snapshot::DEFAULT_SNAPSHOT_UPLOAD_TIMEOUT,
-            snapshot_script_timeout: snapshot::DEFAULT_DECLARATIONS_SCRIPT_TIMEOUT,
             run_conversation_id: None,
-            parent_run_id: None,
             third_party_harness_model_config: None,
         }
     }
@@ -896,432 +806,12 @@ impl AgentDriver {
         Ok((existing_uuids, ephemeral_installations))
     }
 
-    /// Start MCP servers from profile allowlist for the terminal.
-    fn start_profile_mcp_servers(
-        &self,
-        ctx: &mut ModelContext<Self>,
-    ) -> impl Future<Output = Result<(), AgentDriverError>> {
-        let terminal_id = self.terminal_driver.as_ref(ctx).terminal_view().id();
-        let permissions = BlocklistAIPermissions::as_ref(ctx);
-        let profile_allowlist = permissions.get_mcp_allowlist(ctx, Some(terminal_id));
-
-        if !profile_allowlist.is_empty() {
-            log::info!(
-                "Starting {} MCP servers allowlisted in profile",
-                profile_allowlist.len()
-            );
-        }
-        self.start_mcp_servers(&profile_allowlist, ctx)
-    }
-
-    fn get_mcp_servers_to_start(
-        &self,
-        uuids: &[uuid::Uuid],
-        ctx: &mut ModelContext<Self>,
-    ) -> Result<HashSet<Uuid>, AgentDriverError> {
-        let templatable_mcp_manager = TemplatableMCPServerManager::handle(ctx);
-
-        let mut servers_to_start: HashSet<Uuid> = HashSet::new();
-
-        for uuid in uuids.iter() {
-            if templatable_mcp_manager
-                .as_ref(ctx)
-                .is_server_active_or_pending(*uuid)
-            {
-                log::debug!("MCP server {uuid} is already active or pending; skipping");
-                continue;
-            } else if templatable_mcp_manager
-                .as_ref(ctx)
-                .get_installed_server(uuid)
-                .is_some()
-            {
-                servers_to_start.insert(*uuid);
-            } else {
-                return Err(AgentDriverError::MCPServerNotFound(*uuid));
-            }
-        }
-
-        Ok(servers_to_start)
-    }
-
-    fn subscribe_to_mcp_managers(
-        &self,
-        tx: Sender<Result<(), AgentDriverError>>,
-        servers_to_start: HashSet<Uuid>,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        use std::rc::Rc;
-
-        let templatable_mcp_manager = TemplatableMCPServerManager::handle(ctx);
-        let mcp_to_start = Rc::new(RefCell::new(servers_to_start));
-        let manager_clone = templatable_mcp_manager.clone();
-        let mut tx = Some(tx);
-        ctx.subscribe_to_model(
-            &templatable_mcp_manager,
-            move |_me, event, ctx| match event {
-                TemplatableMCPServerManagerEvent::StateChanged { uuid, state } => {
-                    let mut pending_ids = mcp_to_start.borrow_mut();
-                    if !pending_ids.contains(uuid) {
-                        return;
-                    }
-                    match state {
-                        MCPServerState::Running => {
-                            pending_ids.remove(uuid);
-                            if pending_ids.is_empty() {
-                                log::info!("All MCP servers started");
-                                if let Some(sender) = tx.take() {
-                                    let _ = sender.send(Ok(()));
-                                }
-                                ctx.unsubscribe_from_model(&manager_clone);
-                            }
-                        }
-                        MCPServerState::FailedToStart => {
-                            log::warn!("Failed to start MCP server {uuid}");
-                            if let Some(sender) = tx.take() {
-                                let _ = sender.send(Err(AgentDriverError::MCPStartupFailed));
-                            }
-                            ctx.unsubscribe_from_model(&manager_clone);
-                        }
-                        _ => {}
-                    }
-                }
-                TemplatableMCPServerManagerEvent::ServerInstallationAdded(_)
-                | TemplatableMCPServerManagerEvent::ServerInstallationDeleted(_)
-                | TemplatableMCPServerManagerEvent::TemplatableMCPServersUpdated
-                | TemplatableMCPServerManagerEvent::LegacyServerConverted => {}
-            },
-        );
-    }
-
-    fn spawn_inactive_servers(
-        &self,
-        servers_to_start: HashSet<Uuid>,
-        ctx: &mut ModelContext<Self>,
-    ) {
-        let templatable_mcp_manager = TemplatableMCPServerManager::handle(ctx);
-        templatable_mcp_manager.update(ctx, |manager, ctx| {
-            for uuid in servers_to_start {
-                manager.spawn_server(uuid, ctx);
-            }
-        });
-    }
-
-    fn start_mcp_servers(
-        &self,
-        uuids: &[uuid::Uuid],
-        ctx: &mut ModelContext<Self>,
-    ) -> impl Future<Output = Result<(), AgentDriverError>> {
-        let (tx, rx) = oneshot::channel();
-        let servers_to_start = match self.get_mcp_servers_to_start(uuids, ctx) {
-            Ok(val) => val,
-            Err(e) => {
-                return Either::Right(future::ready(Err(e)));
-            }
-        };
-
-        // If we don't need to start any servers, complete immediately.
-        if servers_to_start.is_empty() {
-            return Either::Right(future::ready(Ok(())));
-        }
-
-        log::info!("Starting {} MCP servers...", servers_to_start.len());
-
-        self.subscribe_to_mcp_managers(tx, servers_to_start.clone(), ctx);
-
-        self.spawn_inactive_servers(servers_to_start, ctx);
-
-        Either::Left(async move {
-            match rx.with_timeout(MCP_SERVER_STARTUP_TIMEOUT).await {
-                Ok(Ok(result)) => result,
-                Ok(Err(Canceled)) => {
-                    log::error!("Subscription dropped before MCP servers started");
-                    Err(AgentDriverError::InvalidRuntimeState)
-                }
-                Err(TimeoutError) => {
-                    log::error!("Timed out waiting for MCP servers to start");
-                    Err(AgentDriverError::MCPStartupFailed)
-                }
-            }
-        })
-    }
-
-    /// Start ephemeral MCP servers from inline JSON specifications.
-    /// These servers are not persisted and exist only for the duration of the agent run.
-    fn start_ephemeral_mcp_servers(
-        &self,
-        mut installations: Vec<TemplatableMCPServerInstallation>,
-        ctx: &mut ModelContext<Self>,
-    ) -> impl Future<Output = Result<(), AgentDriverError>> {
-        if installations.is_empty() {
-            return Either::Right(future::ready(Ok(())));
-        }
-
-        // Inject secrets into the ephemeral MCP server installations.
-        for installation in installations.iter_mut() {
-            installation.apply_secrets(&self.secrets);
-        }
-
-        let (tx, rx) = oneshot::channel();
-        let mut tx = Some(tx);
-        let mut uuids_to_start: HashSet<Uuid> = installations.iter().map(|i| i.uuid()).collect();
-
-        log::info!("Starting {} ephemeral MCP servers...", installations.len());
-
-        // Subscribe to state changes for these ephemeral servers.
-        let templatable_mcp_manager = TemplatableMCPServerManager::handle(ctx);
-        let manager_clone = templatable_mcp_manager.clone();
-
-        ctx.subscribe_to_model(&templatable_mcp_manager, move |_me, event, ctx| {
-            if let TemplatableMCPServerManagerEvent::StateChanged { uuid, state } = event {
-                if !uuids_to_start.contains(uuid) {
-                    return;
-                }
-                match state {
-                    MCPServerState::Running => {
-                        uuids_to_start.remove(uuid);
-                        if uuids_to_start.is_empty() {
-                            log::info!("All ephemeral MCP servers started");
-                            if let Some(sender) = tx.take() {
-                                let _ = sender.send(Ok(()));
-                            }
-                            ctx.unsubscribe_from_model(&manager_clone);
-                        }
-                    }
-                    MCPServerState::FailedToStart => {
-                        log::warn!("Failed to start ephemeral MCP server {uuid}");
-                        if let Some(sender) = tx.take() {
-                            let _ = sender.send(Err(AgentDriverError::MCPStartupFailed));
-                        }
-                        ctx.unsubscribe_from_model(&manager_clone);
-                    }
-                    _ => {}
-                }
-            }
-        });
-
-        // Spawn the ephemeral servers.
-        templatable_mcp_manager.update(ctx, move |manager, ctx| {
-            for installation in installations {
-                manager.spawn_cli_ephemeral_server(installation, ctx);
-            }
-        });
-
-        Either::Left(async move {
-            match rx.with_timeout(MCP_SERVER_STARTUP_TIMEOUT).await {
-                Ok(Ok(result)) => result,
-                Ok(Err(Canceled)) => {
-                    log::error!("Subscription dropped before ephemeral MCP servers started");
-                    Err(AgentDriverError::InvalidRuntimeState)
-                }
-                Err(TimeoutError) => {
-                    log::error!("Timed out waiting for ephemeral MCP servers to start");
-                    Err(AgentDriverError::MCPStartupFailed)
-                }
-            }
-        })
-    }
-
-    /// Subscribe to [`FileBasedMCPManagerEvent::CloudEnvMcpScanComplete`]
-    /// paths and return a receiver that fires with auto-start-requested server UUIDs once every repo
-    /// reports in. Must be called **before** `prepare_environment` so no events are missed.
-    fn setup_file_based_mcp_discovery(
-        &self,
-        expected_repos: Vec<PathBuf>,
-        ctx: &mut ModelContext<Self>,
-    ) -> Receiver<Vec<Uuid>> {
-        let (tx, rx) = oneshot::channel::<Vec<Uuid>>();
-
-        if expected_repos.is_empty() {
-            let _ = tx.send(vec![]);
-            return rx;
-        }
-
-        log::info!(
-            "Waiting for {} cloud environment repo(s) to report back file-based MCP server UUIDs...",
-            expected_repos.len()
-        );
-
-        let mut tx = Some(tx);
-        let mut pending_repos: HashSet<PathBuf> = HashSet::from_iter(expected_repos);
-        let mut collected_wait_uuids = Vec::<Uuid>::new();
-
-        let file_based_mcp_manager = FileBasedMCPManager::handle(ctx);
-        let manager_clone = file_based_mcp_manager.clone();
-
-        ctx.subscribe_to_model(&file_based_mcp_manager, move |_me, event, ctx| {
-            if let FileBasedMCPManagerEvent::CloudEnvMcpScanComplete {
-                repo_path,
-                wait_server_uuids,
-                ..
-            } = event
-            {
-                if pending_repos.remove(repo_path) {
-                    collected_wait_uuids.extend(wait_server_uuids.iter().copied());
-                    // If we've received all scan results from all cloud environment repos, send
-                    // back the auto-start-requested UUIDs and begin waiting for initialization.
-                    if pending_repos.is_empty() {
-                        let uuids = collected_wait_uuids.clone();
-                        if let Some(sender) = tx.take() {
-                            log::info!(
-                                "Collected {} auto-started file-based MCP server(s) from cloud environment repos",
-                                uuids.len()
-                            );
-                            let _ = sender.send(uuids);
-                        }
-                        ctx.unsubscribe_from_model(&manager_clone);
-                    }
-                }
-            }
-        });
-
-        rx
-    }
-
-    /// Wait for auto-start-requested file-based MCP servers to reach a terminal state
-    /// (`Running` or `FailedToStart`). Non-fatal: always completes without returning an error.
-    ///
-    /// **Sequencing note:** `AgentDriver` supports only one active subscription to
-    /// [`TemplatableMCPServerManager`] at a time. This function, [`Self::start_mcp_servers`],
-    /// and [`Self::start_ephemeral_mcp_servers`] must therefore run sequentially, never
-    /// concurrently.
-    fn wait_for_file_based_mcps_running(
-        &self,
-        uuids: Vec<Uuid>,
-        ctx: &mut ModelContext<Self>,
-    ) -> impl Future<Output = ()> {
-        // Filter out UUIDs that have already reached a terminal state.
-        let mut pending_uuids: HashSet<Uuid> = {
-            let templatable_manager = TemplatableMCPServerManager::as_ref(ctx);
-            uuids
-                .into_iter()
-                .filter(|uuid| {
-                    !matches!(
-                        templatable_manager.get_server_state(*uuid),
-                        Some(MCPServerState::Running) | Some(MCPServerState::FailedToStart)
-                    )
-                })
-                .collect()
-        };
-
-        if pending_uuids.is_empty() {
-            log::info!("All file-based MCP servers have reached a terminal state; proceeding");
-            return Either::Right(future::ready(()));
-        }
-
-        let pending_state_details = {
-            let templatable_manager = TemplatableMCPServerManager::as_ref(ctx);
-            let file_based_manager = FileBasedMCPManager::as_ref(ctx);
-            Arc::new(Mutex::new(
-                pending_uuids
-                    .iter()
-                    .map(|uuid| {
-                        let server_name = file_based_manager
-                            .get_installation_by_uuid(*uuid)
-                            .map(|installation| installation.templatable_mcp_server().name.clone())
-                            .unwrap_or_else(|| "<unknown>".to_string());
-                        let state = templatable_manager
-                            .get_server_state(*uuid)
-                            .map(|state| format!("{state:?}"))
-                            .unwrap_or_else(|| "no state".to_string());
-                        let error = templatable_manager
-                            .get_server_error_message(*uuid)
-                            .map(|message| format!(", error={message}"))
-                            .unwrap_or_default();
-                        (*uuid, format!("{server_name} ({uuid}): {state}{error}"))
-                    })
-                    .collect::<HashMap<_, _>>(),
-            ))
-        };
-        let file_based_mcp_names = {
-            let file_based_manager = FileBasedMCPManager::as_ref(ctx);
-            pending_uuids
-                .iter()
-                .map(|uuid| {
-                    let server_name = file_based_manager
-                        .get_installation_by_uuid(*uuid)
-                        .map(|installation| installation.templatable_mcp_server().name.clone())
-                        .unwrap_or_else(|| "<unknown>".to_string());
-                    (*uuid, server_name)
-                })
-                .collect::<HashMap<_, _>>()
-        };
-        log::info!(
-            "Waiting for {} file-based MCP server(s) to reach a terminal state",
-            pending_uuids.len()
-        );
-
-        let (tx, rx) = oneshot::channel::<()>();
-        let mut tx = Some(tx);
-
-        let templatable_manager_handle = TemplatableMCPServerManager::handle(ctx);
-        let manager_clone = templatable_manager_handle.clone();
-        let pending_state_details_for_subscription = Arc::clone(&pending_state_details);
-
-        ctx.subscribe_to_model(&templatable_manager_handle, move |_me, event, ctx| {
-            if let TemplatableMCPServerManagerEvent::StateChanged { uuid, state } = event {
-                if !pending_uuids.contains(uuid) {
-                    return;
-                }
-                let server_name = file_based_mcp_names
-                    .get(uuid)
-                    .map(String::as_str)
-                    .unwrap_or("<unknown>");
-                let error = TemplatableMCPServerManager::as_ref(ctx)
-                    .get_server_error_message(*uuid)
-                    .map(|message| format!(", error={message}"))
-                    .unwrap_or_default();
-                if let Ok(mut details) = pending_state_details_for_subscription.lock() {
-                    details.insert(*uuid, format!("{server_name} ({uuid}): {state:?}{error}"));
-                }
-                match state {
-                    MCPServerState::Running | MCPServerState::FailedToStart => {
-                        pending_uuids.remove(uuid);
-                        if let Ok(mut details) = pending_state_details_for_subscription.lock() {
-                            details.remove(uuid);
-                        }
-                    }
-                    _ => {
-                        return;
-                    }
-                }
-                if pending_uuids.is_empty() {
-                    log::info!("All file-based MCP servers reached a terminal state; proceeding");
-                    if let Some(sender) = tx.take() {
-                        let _ = sender.send(());
-                    }
-                    ctx.unsubscribe_from_model(&manager_clone);
-                }
-            }
-        });
-
-        Either::Left(async move {
-            match rx.with_timeout(MCP_SERVER_STARTUP_TIMEOUT).await {
-                Ok(Ok(())) => {}
-                Ok(Err(Canceled)) => {
-                    log::warn!(
-                        "File-based MCP server readiness subscription dropped early; proceeding"
-                    );
-                }
-                Err(TimeoutError) => {
-                    let pending_details = pending_state_details
-                        .lock()
-                        .map(|details| details.values().cloned().join("; "))
-                        .unwrap_or_else(|_| "<unable to read pending state>".to_string());
-                    log::warn!(
-                        "Timed out waiting for file-based MCP servers to reach a terminal state; proceeding without. Still pending: {pending_details}"
-                    );
-                }
-            }
-        })
-    }
-
     /// Resolve global skill specs and the GitHub repositories that should be cloned for them.
     async fn resolve_global_skills(
         foreground: &ModelSpawner<Self>,
     ) -> Result<GlobalSkillResolution, AgentDriverError> {
         if !FeatureFlag::OzPlatformSkills.is_enabled() {
             return Ok(GlobalSkillResolution {
-                specs: Vec::new(),
                 repos: Vec::new(),
             });
         }
@@ -1329,12 +819,11 @@ impl AgentDriver {
         let raw_global_specs = foreground
             .spawn(|_, ctx| AuthStateProvider::as_ref(ctx).get().global_skills())
             .await?;
-        let (global_specs, global_repos) = resolve_skill_repos(&raw_global_specs);
+        let (_global_specs, global_repos) = resolve_skill_repos(&raw_global_specs);
         if !global_repos.is_empty() {
             log::info!("Resolving {} global skill repo(s)", global_repos.len());
         }
         Ok(GlobalSkillResolution {
-            specs: global_specs,
             repos: global_repos,
         })
     }
@@ -1368,199 +857,6 @@ impl AgentDriver {
         }
 
         Ok(())
-    }
-
-    /// Load skills from environment repositories.
-    ///
-    /// It's assumed that `prepare_environment` registers all cloned repositories
-    /// with the `DetectedRepositories` model, so that we can scan for skills
-    // here.
-    async fn load_environment_skills(foreground: &ModelSpawner<Self>, repos: Vec<GithubRepo>) {
-        if repos.is_empty() {
-            log::info!("No environment repositories for skill loading");
-            return;
-        }
-        safe_info!(
-            safe: ("Loading skills from {} environment repositories", repos.len()),
-            full: (
-                "Loading environment skills from repositories: {}",
-                repos.iter().join(", ")
-            )
-        );
-
-        // Skill-scanning depends on the in-memory RepoMetadataModel index, so wait for
-        // initial indexing of all repos to complete.
-        let repo_index_waits = foreground
-            .spawn(move |me, ctx| {
-                let repo_paths: Vec<PathBuf> = repos
-                    .iter()
-                    .map(|repo| me.working_dir.join(&repo.repo))
-                    .collect();
-                let repo_metadata = RepoMetadataModel::handle(ctx);
-                let mut repo_index_waits = Vec::new();
-                for repo_path in &repo_paths {
-                    let Some(id) = RepositoryIdentifier::try_local(repo_path) else {
-                        log::warn!(
-                            "Cannot wait for repository metadata indexing for non-local path {}",
-                            repo_path.display()
-                        );
-                        continue;
-                    };
-                    let wait = repo_metadata.update(ctx, |repo_metadata, ctx| {
-                        repo_metadata.repository_indexed(&id, ctx)
-                    });
-                    repo_index_waits.push((repo_path.clone(), id, wait));
-                }
-                (repo_paths, repo_index_waits)
-            })
-            .await;
-
-        let (repo_paths, repo_index_waits) = match repo_index_waits {
-            Ok(result) => result,
-            Err(err) => {
-                log::warn!("Failed to prepare environment skill loading: {err}");
-                return;
-            }
-        };
-
-        if !repo_index_waits.is_empty() {
-            log::info!(
-                "Waiting for repository metadata indexing before loading skills from {} repo(s)",
-                repo_index_waits.len()
-            );
-            let (repo_index_targets, wait_futures): (Vec<_>, Vec<_>) = repo_index_waits
-                .into_iter()
-                .map(|(repo_path, id, wait)| ((repo_path, id), wait))
-                .unzip();
-            join_all(wait_futures).await;
-            let repo_index_statuses = foreground
-                .spawn(move |_, ctx| {
-                    let repo_metadata = RepoMetadataModel::handle(ctx);
-                    repo_index_targets
-                        .into_iter()
-                        .filter_map(|(repo_path, id)| {
-                            let RepositoryIdentifier::Local(repo_id_path) = &id else {
-                                return None;
-                            };
-                            let error = match repo_metadata.as_ref(ctx).repository_state(&id, ctx) {
-                                Some(IndexedRepoState::Indexed(_)) => None,
-                                Some(IndexedRepoState::Pending(_)) => Some(format!(
-                                    "Repository indexing is still pending: {repo_id_path}"
-                                )),
-                                Some(IndexedRepoState::Failed(error)) => {
-                                    Some(format!("Repository indexing failed: {error}"))
-                                }
-                                None => Some(format!("Repository not found: {repo_id_path}")),
-                            };
-                            Some((repo_path, error))
-                        })
-                        .collect::<Vec<_>>()
-                })
-                .await;
-
-            let repo_index_statuses = match repo_index_statuses {
-                Ok(repo_index_statuses) => repo_index_statuses,
-                Err(err) => {
-                    log::warn!("Failed to check repository indexing status: {err}");
-                    Vec::new()
-                }
-            };
-            for (repo_path, error) in repo_index_statuses {
-                if let Some(err) = error {
-                    log::warn!(
-                        "Repository metadata indexing was not ready for skill loading in {}: {err}",
-                        repo_path.display()
-                    );
-                }
-            }
-        }
-
-        let load_skills_result = foreground
-            .spawn(move |_, ctx| {
-                let skills = SkillWatcher::read_local_skills_for_repos(&repo_paths, ctx);
-                if !skills.is_empty() {
-                    log::info!("Loaded {} environment skill(s)", skills.len());
-                } else {
-                    log::info!("No environment skills found");
-                }
-                SkillManager::handle(ctx).update(ctx, |manager, _| {
-                    manager.set_cloud_environment(true);
-                    manager.handle_skills_added(skills);
-                });
-            })
-            .await;
-
-        if let Err(err) = load_skills_result {
-            log::warn!("Failed to load environment skills: {err}");
-        }
-    }
-
-    /// Load explicitly requested global skills by reading directly from disk.
-    async fn load_global_skills(
-        foreground: &ModelSpawner<Self>,
-        specs: Vec<SkillSpec>,
-        repos: Vec<GithubRepo>,
-    ) {
-        if specs.is_empty() || repos.is_empty() {
-            return;
-        }
-        safe_info!(
-            safe: ("Loading {} global skill(s) from {} repo(s)", specs.len(), repos.len()),
-            full: (
-                "Loading global skills {} from repos: {}",
-                specs.iter().map(|s| &s.skill_identifier).join(", "),
-                repos.iter().join(", ")
-            )
-        );
-
-        let load_result = foreground
-            .spawn(move |me, _| {
-                let mut all_skills = Vec::new();
-                for repo in &repos {
-                    let repo_path = me.working_dir.join(&repo.repo);
-                    // Read skills from all known provider directories on disk,
-                    // without depending on RepoMetadataModel.
-                    let skill_dirs = SKILL_PROVIDER_DEFINITIONS
-                        .iter()
-                        .map(|def| repo_path.join(&def.skills_path));
-                    let repo_skills = read_skills_from_directories(skill_dirs);
-                    let filtered = filter_skills_by_spec(
-                        &LocalOrRemotePath::Local(repo_path),
-                        repo_skills,
-                        &specs,
-                    );
-                    all_skills.extend(filtered);
-                }
-                all_skills
-            })
-            .await;
-
-        let skills = match load_result {
-            Ok(skills) => skills,
-            Err(err) => {
-                log::warn!("Failed to load global skills: {err}");
-                return;
-            }
-        };
-
-        if skills.is_empty() {
-            log::info!("No global skills matched the requested specs");
-            return;
-        }
-
-        log::info!("Loaded {} global skill(s)", skills.len());
-        let add_result = foreground
-            .spawn(move |_, ctx| {
-                SkillManager::handle(ctx).update(ctx, |manager, _| {
-                    manager.set_cloud_environment(true);
-                    manager.handle_skills_added(skills);
-                });
-            })
-            .await;
-
-        if let Err(err) = add_result {
-            log::warn!("Failed to add global skills to SkillManager: {err}");
-        }
     }
 
     /// Runs the agent to completion.
@@ -1616,68 +912,6 @@ impl AgentDriver {
             })
             .await?;
 
-        // For the Oz harness only: set up MCP servers, model overrides, and profile information.
-        if matches!(&task.harness, HarnessKind::Oz) {
-            // Resolve MCP specs into existing server UUIDs and ephemeral installations.
-            let mcp_specs = task.mcp_specs.clone();
-            let (existing_uuids, ephemeral_installations) = foreground
-                .spawn(move |_, _| Self::resolve_mcp_specs(&mcp_specs))
-                .await??;
-
-            // Start any requested existing MCP servers first.
-            log::info!(
-                "Starting {} existing and {} ephemeral MCP servers",
-                existing_uuids.len(),
-                ephemeral_installations.len()
-            );
-
-            setup_events
-                .record_result(SetupStep::McpServerStartup, async {
-                    // TODO(BenS): combine these
-                    if !existing_uuids.is_empty() {
-                        foreground
-                            .spawn(move |me, ctx| me.start_mcp_servers(&existing_uuids, ctx))
-                            .await?
-                            .await?;
-                    }
-                    // Start ephemeral MCP servers from inline JSON specs.
-                    if !ephemeral_installations.is_empty() {
-                        foreground
-                            .spawn(move |me, ctx| {
-                                me.start_ephemeral_mcp_servers(ephemeral_installations, ctx)
-                            })
-                            .await?
-                            .await?;
-                    }
-                    Ok::<(), AgentDriverError>(())
-                })
-                .await?;
-            let profile = task.profile.clone();
-            setup_events
-                .record_result(SetupStep::AgentProfileConfiguration, async {
-                    foreground
-                        .spawn(move |me, ctx| me.configure_terminal(profile, ctx))
-                        .await??;
-                    Ok::<(), AgentDriverError>(())
-                })
-                .await?;
-
-            if let Some(model_id) = task.model.clone() {
-                foreground
-                    .spawn(move |me, ctx| me.set_base_model_override(model_id, ctx))
-                    .await??;
-            }
-
-            setup_events
-                .record_result(SetupStep::ProfileMcpServerStartup, async {
-                    foreground
-                        .spawn(|me, ctx| me.start_profile_mcp_servers(ctx))
-                        .await?
-                        .await
-                })
-                .await?;
-        }
-
         // For all harnesses: wait for the shared session and prepare the environment.
         setup_events
             .record_result(SetupStep::SharedSessionEstablishment, async {
@@ -1706,37 +940,11 @@ impl AgentDriver {
                 Self::clone_global_skill_repos(&foreground, &global_skill_resolution.repos),
             )
             .await?;
-        let mut environment_skill_repos = Vec::new();
-
         let environment_opt = foreground.spawn(|me, _| me.environment.clone()).await?;
 
         if let Some(environment) = environment_opt {
             log::info!("Loading environment...");
-            let environment_github_repos = environment.github_repos.clone();
-            environment_skill_repos = environment_github_repos.clone();
-
-            // Subscribe to file-based MCP discovery BEFORE prepare_environment triggers the
-            // pipeline so no CloudEnvMcpScanComplete events are missed.
-            //
-            // File-based MCP discovery is Oz-only.
-            // TODO(REMOTE-1345): handle MCP setup for third-party harnesses.
-            let file_based_discovery_rx = match &task.harness {
-                HarnessKind::Oz => {
-                    let github_repos = environment_github_repos.clone();
-                    Some(
-                        foreground
-                            .spawn(move |me, ctx| {
-                                let expected_repo_paths: Vec<PathBuf> = github_repos
-                                    .iter()
-                                    .map(|repo| me.working_dir.join(&repo.repo))
-                                    .collect();
-                                me.setup_file_based_mcp_discovery(expected_repo_paths, ctx)
-                            })
-                            .await?,
-                    )
-                }
-                HarnessKind::ThirdParty(_) | HarnessKind::Unsupported(_) => None,
-            };
+            let _environment_github_repos = environment.github_repos.clone();
 
             let harness = task.harness.harness();
             let setup_events_for_environment = setup_events.clone();
@@ -1757,74 +965,6 @@ impl AgentDriver {
                 .await?
                 .await
                 .map_err(AgentDriverError::from)?;
-
-            if let Some(file_based_discovery_rx) = file_based_discovery_rx {
-                // Await discovery: collect UUIDs of file-based MCP servers that were auto-started
-                // while scanning cloned repos.
-                let wait_uuids = setup_events
-                    .record_value(SetupStep::FileBasedMcpDiscovery, async {
-                        match file_based_discovery_rx
-                            .with_timeout(MCP_SERVER_STARTUP_TIMEOUT)
-                            .await
-                        {
-                            Ok(Ok(uuids)) => uuids,
-                            Ok(Err(Canceled)) => {
-                                log::warn!(
-                                    "File-based MCP discovery subscription dropped early; proceeding without"
-                                );
-                                vec![]
-                            }
-                            Err(TimeoutError) => {
-                                log::warn!(
-                                    "Timed out waiting for file-based MCP servers to be parsed; proceeding without"
-                                );
-                                vec![]
-                            }
-                        }
-                    })
-                    .await;
-
-                // Wait for auto-started servers to reach Running (non-fatal: always unblocks).
-                if !wait_uuids.is_empty() {
-                    log::info!(
-                        "Checking readiness for {} auto-started file-based MCP server(s)",
-                        wait_uuids.len()
-                    );
-                    setup_events
-                        .record_result(SetupStep::FileBasedMcpReadiness, async {
-                            foreground
-                                .spawn(move |me, ctx| {
-                                    me.wait_for_file_based_mcps_running(wait_uuids, ctx)
-                                })
-                                .await?
-                                .await;
-                            Ok::<(), AgentDriverError>(())
-                        })
-                        .await?;
-                }
-            }
-        }
-
-        // Skill loading is Oz-only; third-party harnesses have their own skill systems.
-        if matches!(&task.harness, HarnessKind::Oz) {
-            // Load skills from repos synchronously so the initial message includes them.
-            // File trees are ready after prepare_environment and global skill repo cloning above.
-            let GlobalSkillResolution {
-                specs: global_skill_specs,
-                repos: global_skill_repos,
-            } = global_skill_resolution;
-            setup_events
-                .record_value(
-                    SetupStep::EnvironmentSkillLoading,
-                    Self::load_environment_skills(&foreground, environment_skill_repos),
-                )
-                .await;
-            setup_events
-                .record_value(
-                    SetupStep::GlobalSkillLoading,
-                    Self::load_global_skills(&foreground, global_skill_specs, global_skill_repos),
-                )
-                .await;
         }
 
         let (task_id_for_refresh, ai_client_for_refresh) = foreground
@@ -1843,43 +983,6 @@ impl AgentDriver {
         // refresh loop. The refresh future never resolves on its own — it is dropped
         // automatically when `select!` resolves on the harness result.
         match task.harness {
-            HarnessKind::Oz => {
-                let status_rx = foreground
-                    .spawn(move |me, ctx| me.execute_run(task.prompt, ctx))
-                    .await?;
-
-                let conversation_status = if let Some(task_id) = task_id_for_refresh {
-                    let refresh =
-                        git_credentials::refresh_loop(task_id, ai_client_for_refresh).fuse();
-                    futures::pin_mut!(refresh);
-                    futures::select! {
-                        result = status_rx.fuse() => result.map_err(|_| {
-                            log::error!("Subscription dropped before agent finished");
-                            AgentDriverError::InvalidRuntimeState
-                        })?,
-                        _ = refresh => unreachable!("git credentials refresh loop resolved unexpectedly"),
-                    }
-                } else {
-                    status_rx.await.map_err(|_| {
-                        log::error!("Subscription dropped before agent finished");
-                        AgentDriverError::InvalidRuntimeState
-                    })?
-                };
-
-                log::info!(
-                    "Ambient agent Oz lifecycle: event=run_exit_received idle_on_complete_elapsed_or_not_configured=true next=terminal_teardown_after_flush"
-                );
-
-                // Pause before returning to make sure that all conversation events are transmitted before the session is closed.
-                // TODO: This is a bit of a bandaid fix, and it would be better if we explicitly waited for the session to end before terminating.
-                // The way we could do that is through having the driver wait for all in-flight streams to be finished before terminating
-                // and then call stop_sharing_session when they're done. To know when streams are finished, we would need to modify start_ordered_terminal_events_listener
-                // to send a message when the streams are finished, flushed, and the websocket is disconnected. For now, we'll just sleep for a second, as this seems
-                // to be enough time for the streams to be finished and the events to be flushed.
-                cuteui::r#async::Timer::after(Duration::from_secs(1)).await;
-
-                conversation_status.into_result()
-            }
             HarnessKind::ThirdParty(harness) => {
                 let (harness_exit_rx, runner) = setup_events
                     .record_result(SetupStep::ThirdPartyHarnessPreparation, async {
@@ -2363,454 +1466,6 @@ impl AgentDriver {
         }
     }
 
-    /// Configure the active terminal session with the specified profile.
-    fn configure_terminal(
-        &self,
-        profile: Option<String>,
-        ctx: &mut ModelContext<Self>,
-    ) -> Result<(), AgentDriverError> {
-        let terminal_id = self.terminal_driver.as_ref(ctx).terminal_view().id();
-
-        if let Some(profile) = profile {
-            let server_id = ServerId::try_from(profile.as_str())
-                .map_err(|_| AgentDriverError::ProfileError(profile.clone()))?;
-            let sync_id = SyncId::ServerId(server_id);
-            AIExecutionProfilesModel::handle(ctx).update(ctx, |model, ctx| {
-                if let Some(profile_id) = model.get_profile_id_by_sync_id(&sync_id) {
-                    model.set_active_profile(terminal_id, profile_id, ctx);
-                } else {
-                    return Err(AgentDriverError::ProfileError(profile.clone()));
-                }
-                Ok(())
-            })?;
-        }
-
-        Ok(())
-    }
-
-    fn set_base_model_override(
-        &self,
-        model_id: LLMId,
-        ctx: &mut ModelContext<Self>,
-    ) -> Result<(), AgentDriverError> {
-        let terminal_view_id = self.terminal_driver.as_ref(ctx).terminal_view().id();
-        log::info!("Selecting base agent model {model_id} (from agent driver)");
-
-        LLMPreferences::handle(ctx).update(ctx, |preferences, ctx| {
-            preferences.update_preferred_agent_mode_llm(&model_id, terminal_view_id, ctx);
-        });
-        Ok(())
-    }
-
-    /// Execute an AI run in the terminal session and wait for it to complete.
-    ///
-    /// Conversation output is streamed as it's available.
-    fn execute_run(
-        &self,
-        task_prompt: AgentRunPrompt,
-        ctx: &mut ModelContext<Self>,
-    ) -> Receiver<SDKConversationOutputStatus> {
-        // Create a oneshot channel to signal task completion.
-        let (tx, rx) = oneshot::channel();
-        let run_exit = IdleTimeoutSender::new(tx);
-
-        // Subscribe before the conversation starts.
-        let history_model_handle = BlocklistAIHistoryModel::handle(ctx);
-        let terminal_id = self.terminal_driver.as_ref(ctx).terminal_view().id();
-        let mut written_conversation_id = false;
-
-        // Create shared storage for the conversation ID
-        let conversation_id_cell = Arc::new(Mutex::new(Option::<String>::None));
-        let conversation_id_cell_for_handler = Arc::clone(&conversation_id_cell);
-
-        // Get the server API from context
-        let server_api = ServerApiProvider::as_ref(ctx).get_ai_client();
-        let server_api_for_conversation_update = server_api.clone();
-        let task_id_for_conversation_update = self.task_id;
-
-        ctx.subscribe_to_model(&history_model_handle, move |me, event, ctx| {
-            if event.terminal_view_id().is_some_and(|id| id != terminal_id) {
-                return;
-            }
-
-            // Fresh runs learn their conversation_id via
-            // `ConversationServerTokenAssigned`; resumed runs already
-            // registered in `new` (and so skip this branch).
-            if me.run_conversation_id.is_none() {
-                if let BlocklistAIHistoryEvent::ConversationServerTokenAssigned {
-                    conversation_id,
-                    ..
-                } = event
-                {
-                    me.run_conversation_id = Some(*conversation_id);
-                    stamp_parent_agent_id_if_some(
-                        *conversation_id,
-                        me.parent_run_id.as_deref(),
-                        ctx,
-                    );
-                    register_agent_event_consumer(*conversation_id, ctx.model_id(), ctx);
-                }
-            }
-
-            match event {
-                BlocklistAIHistoryEvent::UpdatedTodoList { .. } => {
-                    // TODO: Log TODO list updates.
-                }
-                BlocklistAIHistoryEvent::AppendedExchange {
-                    exchange_id,
-                    conversation_id,
-                    ..
-                } => {
-                    let Some(conversation) = BlocklistAIHistoryModel::as_ref(ctx)
-                        .conversation(conversation_id)
-                    else {
-                        log::warn!("Invalid conversation ID: {conversation_id:?}");
-                        return;
-                    };
-
-                    let Some(exchange) = conversation.exchange_with_id(*exchange_id) else {
-                        log::warn!("Invalid exchange ID: {exchange_id:?}");
-                        return;
-                    };
-
-                    // When a new exchange is appended, we should already have its inputs available.
-                    report_if_error!(me
-                        .write_exchange_inputs(exchange)
-                        .context("Failed to write exchange inputs"));
-
-                    // Reset the idle timer only if we've already scheduled one.
-                    // This handles the case where a follow-up query creates new exchanges after
-                    // the conversation has finished and an idle timer was set.
-                    run_exit.cancel_idle_timeout();
-                }
-                BlocklistAIHistoryEvent::UpdatedStreamingExchange {
-                    exchange_id,
-                    conversation_id,
-                    ..
-                } => {
-                    // Get conversation data first to avoid borrowing conflicts
-                    let history_model = BlocklistAIHistoryModel::handle(ctx);
-                    let conversation_data = history_model.as_ref(ctx).conversation(conversation_id)
-                        .and_then(|conv| {
-                            let token = conv.server_conversation_token().map(|t| t.as_str().to_string());
-                            let exchange = conv.exchange_with_id(*exchange_id)?;
-                            Some((token, exchange))
-                        });
-                    let Some((token_opt, exchange)) = conversation_data else {
-                        log::warn!("Invalid conversation or exchange ID: {conversation_id:?}, {exchange_id:?}");
-                        return;
-                    };
-
-                    // Track whether we should spawn an async task to update the server.
-                    let mut pending_conversation_update: Option<String> = None;
-
-                    if !written_conversation_id {
-                        if let Some(token) = token_opt {
-                            report_if_error!(output::with_stdout_buffered(|buf| match me.output_format {
-                                OutputFormat::Json | OutputFormat::Ndjson => output::json::conversation_started(&token, buf),
-                                OutputFormat::Text | OutputFormat::Pretty => output::text::conversation_started(&token, buf),
-                            }).context("Failed to write conversation ID"));
-                            written_conversation_id = true;
-
-                            // Store the server conversation token and record that we should update the task
-                            if let Ok(mut guard) = conversation_id_cell_for_handler.lock() {
-                                *guard = Some(token.clone());
-
-                                if task_id_for_conversation_update.is_some() {
-                                    pending_conversation_update = Some(token);
-                                }
-                            }
-                        }
-                    }
-
-                    // Once the outputs are fully streamed from the server, write them to stdout.
-                    if exchange.output_status.is_finished() {
-                        report_if_error!(me
-                            .write_exchange_output(exchange)
-                            .context("Failed to write exchange output"));
-                    }
-
-                    // Perform task update after all immutable borrows end
-                    if let (Some(task_id), Some(conversation_id_str)) = (
-                        task_id_for_conversation_update,
-                        pending_conversation_update,
-                    ) {
-                        let server_api = server_api_for_conversation_update.clone();
-                        ctx.spawn(
-                            async move {
-                                if let Err(e) = server_api
-                                    .update_agent_task(
-                                        task_id,
-                                        None, // Don't change state, just update conversation ID
-                                        None, // Don't update session_id from CLI context
-                                        Some(conversation_id_str),
-                                        None,
-                                    )
-                                    .await
-                                {
-                                    log::error!("Failed to update agent task with conversation ID: {e}");
-                                }
-                            },
-                            |_, _, _| {},
-                        );
-                    }
-                }
-
-                BlocklistAIHistoryEvent::UpdatedConversationStatus { terminal_view_id: conversation_terminal_id, conversation_id, .. } => {
-                    if *conversation_terminal_id != terminal_id {
-                        return;
-                    }
-                    let history_model = BlocklistAIHistoryModel::as_ref(ctx);
-                    let Some(conversation) = history_model.conversation(conversation_id) else {
-                        log::warn!("No active conversation for terminal view {conversation_terminal_id} with id {conversation_id}");
-                        return;
-                    };
-
-                    if conversation.status().is_in_progress() {
-                        // Conversation resumed or a new one started; cancel any pending idle timeout.
-                        log::info!(
-                            "Ambient agent idle lifecycle: event=idle_timeout_cancel_requested task_id={:?} terminal_view_id={terminal_id:?} trigger=conversation_in_progress",
-                            me.task_id
-                        );
-                        run_exit.cancel_idle_timeout();
-                        return;
-                    }
-
-                    // Conversation is no longer in progress. Handle completion based on the result.
-                    if let Some(conversation_status) =
-                         conversation_output_status_from_conversation(conversation)
-                    {
-                        let output_status = match conversation_status {
-                            AmbientConversationStatus::Success => {
-                                SDKConversationOutputStatus::Success
-                            }
-                            AmbientConversationStatus::Cancelled { reason } => {
-                                SDKConversationOutputStatus::Cancelled { reason }
-                            }
-                            AmbientConversationStatus::Error { error } => {
-                                SDKConversationOutputStatus::Error { error }
-                            }
-                            AmbientConversationStatus::Blocked { blocked_action } => {
-                                SDKConversationOutputStatus::Blocked { blocked_action }
-                            }
-                        };
-
-                        match output_status {
-                            SDKConversationOutputStatus::Success
-                            | SDKConversationOutputStatus::Blocked { .. }
-                            | SDKConversationOutputStatus::Cancelled { .. } => {
-                                // Whether to keep the process alive after completion is controlled by
-                                // the `warp agent run --idle-on-complete[=<DURATION>]` flag.
-                                if let Some(idle_timeout) = me.idle_on_complete {
-                                    log::info!(
-                                        "Ambient agent idle lifecycle: event=idle_timeout_scheduled task_id={:?} terminal_view_id={terminal_id:?} timeout={idle_timeout:?} outcome=non_error_completion",
-                                        me.task_id
-                                    );
-                                    run_exit.end_run_after(idle_timeout, output_status);
-                                } else {
-                                    log::info!(
-                                        "Ambient agent idle lifecycle: event=run_completion_immediate task_id={:?} terminal_view_id={terminal_id:?} outcome=non_error_completion",
-                                        me.task_id
-                                    );
-                                    run_exit.end_run_now(output_status);
-                                }
-                            }
-                            // For errors, check if we expect an automatic retry.
-                            SDKConversationOutputStatus::Error { ref error } => {
-                                // If the error indicates that an automatic resume will be attempted,
-                                // don't terminate yet - give the retry a chance to succeed.
-                                // However, bound the wait so the CLI doesn't hang indefinitely
-                                // if the follow-up never arrives.
-                                if error.will_attempt_resume() {
-                                    log::info!("Error occurred but automatic resume will be attempted; waiting up to {AUTO_RESUME_TIMEOUT:?} for retry");
-                                    log::info!(
-                                        "Ambient agent idle lifecycle: event=idle_timeout_scheduled task_id={:?} terminal_view_id={terminal_id:?} timeout={AUTO_RESUME_TIMEOUT:?} outcome=automatic_resume_pending",
-                                        me.task_id
-                                    );
-                                    run_exit.end_run_after(AUTO_RESUME_TIMEOUT, output_status);
-                                    return;
-                                }
-
-                                log::info!(
-                                    "Ambient agent idle lifecycle: event=run_completion_immediate task_id={:?} terminal_view_id={terminal_id:?} outcome=error",
-                                    me.task_id
-                                );
-                                run_exit.end_run_now(output_status);
-                            }
-                        }
-                    }
-                }
-
-                BlocklistAIHistoryEvent::SetActiveConversation { .. } => {
-                    // Continuing an existing conversation should reset the idle timer.
-                    run_exit.cancel_idle_timeout();
-                }
-                BlocklistAIHistoryEvent::StartedNewConversation { .. }
-                | BlocklistAIHistoryEvent::ReassignedExchange { .. }
-                | BlocklistAIHistoryEvent::ClearedConversationsInTerminalView { .. }
-                | BlocklistAIHistoryEvent::UpdatedAutoexecuteOverride { .. }
-                | BlocklistAIHistoryEvent::SplitConversation { .. }
-                | BlocklistAIHistoryEvent::RemoveConversation { .. }
-                | BlocklistAIHistoryEvent::DeletedConversation { .. }
-                | BlocklistAIHistoryEvent::RestoredConversations { .. }
-                | BlocklistAIHistoryEvent::CreatedSubtask { .. }
-                | BlocklistAIHistoryEvent::UpgradedTask { .. }
-                | BlocklistAIHistoryEvent::UpdatedConversationMetadata { .. }
-                | BlocklistAIHistoryEvent::ClearedActiveConversation { .. }
-                | BlocklistAIHistoryEvent::UpdatedConversationArtifacts { .. }
-                | BlocklistAIHistoryEvent::ConversationServerTokenAssigned { .. }
-                | BlocklistAIHistoryEvent::ConversationOwnershipTransferred { .. }
-                | BlocklistAIHistoryEvent::NewConversationRequestComplete { .. }
-                | BlocklistAIHistoryEvent::OrchestrationConfigUpdated { .. }
-                | BlocklistAIHistoryEvent::ConversationUsageMetadataUpdated { .. }
-                | BlocklistAIHistoryEvent::LocalSharedSessionEstablished { .. } => (),
-            }
-        });
-
-        // Subscribe to document model events to emit artifact_created when plans sync to Warp Drive.
-        ctx.subscribe_to_model(&AIDocumentModel::handle(ctx), move |me, event, ctx| {
-            let AIDocumentModelEvent::DocumentSaveStatusUpdated(document_id) = event else {
-                return;
-            };
-
-            let doc_model = AIDocumentModel::as_ref(ctx);
-
-            // Only emit when the document transitions to "Saved" (has a ServerId)
-            if !doc_model.get_document_save_status(document_id).is_saved() {
-                return;
-            }
-
-            // Get the document to extract the notebook link
-            let Some(document) = doc_model.get_current_document(document_id) else {
-                return;
-            };
-
-            // Get the notebook link from the document model
-            let Some(notebook_link) =
-                doc_model.get_document_cute_drive_object_link(document_id, ctx)
-            else {
-                return;
-            };
-
-            let document_id_str = document_id.to_string();
-
-            report_if_error!(output::with_stdout_buffered(|buf| {
-                match me.output_format {
-                    OutputFormat::Json | OutputFormat::Ndjson => {
-                        output::json::plan_artifact_created(
-                            &document_id_str,
-                            &notebook_link,
-                            &document.title,
-                            buf,
-                        )
-                    }
-                    OutputFormat::Text | OutputFormat::Pretty => {
-                        output::text::plan_artifact_created(
-                            &document_id_str,
-                            &notebook_link,
-                            &document.title,
-                            buf,
-                        )
-                    }
-                }
-            })
-            .context("Failed to write artifact_created"));
-        });
-
-        // Submit the AI query.
-        // If we restored a conversation from --conversation, use that conversation ID
-        // so the prompt is sent as a follow-up to the restored conversation.
-        let restored_conversation_id = self.restored_conversation_id;
-        self.terminal_driver.update(ctx, |td, ctx| {
-            td.with_terminal_view(ctx, |terminal, ctx| match task_prompt {
-                AgentRunPrompt::Local(prompt_str) => {
-                    if FeatureFlag::AgentView.is_enabled() {
-                        terminal.enter_agent_view(
-                            Some(prompt_str),
-                            restored_conversation_id,
-                            AgentViewEntryOrigin::Cli,
-                            ctx,
-                        );
-                    } else {
-                        terminal.set_ai_input_mode_with_query(Some(&prompt_str), ctx);
-                        terminal
-                            .input()
-                            .update(ctx, |input, ctx| input.input_enter(ctx));
-                    }
-                }
-                AgentRunPrompt::ServerSide {
-                    skill,
-                    attachments_dir,
-                } => {
-                    let Some(task_id) = self.task_id else {
-                        log::error!("ServerSide prompt without task_id");
-                        return;
-                    };
-                    let ambient_run_id = task_id.to_string();
-
-                    if FeatureFlag::AgentView.is_enabled() {
-                        terminal.enter_agent_view(
-                            None,
-                            restored_conversation_id,
-                            AgentViewEntryOrigin::Cli,
-                            ctx,
-                        );
-                    }
-
-                    terminal.ai_controller().update(ctx, |controller, ctx| {
-                        controller.send_ai_input_with_context(
-                            |context| AIAgentInput::StartFromAmbientRunPrompt {
-                                ambient_run_id: ambient_run_id.clone(),
-                                context,
-                                runtime_skill: skill.clone(),
-                                attachments_dir: attachments_dir.clone(),
-                            },
-                            ctx,
-                        );
-                    });
-                }
-            })
-        });
-
-        rx
-    }
-
-    /// Write the inputs to an exchange to stdout.
-    fn write_exchange_inputs(&self, exchange: &AIAgentExchange) -> io::Result<()> {
-        output::with_stdout_buffered(|buf| {
-            for input in &exchange.input {
-                self.write_input(buf, input)?;
-            }
-            Ok(())
-        })
-    }
-
-    /// Write the outputs of an exchange to stdout.
-    fn write_exchange_output(&self, exchange: &AIAgentExchange) -> io::Result<()> {
-        let Some(shared) = exchange.output_status.output() else {
-            return Ok(());
-        };
-        let output = shared.get();
-
-        output::with_stdout_buffered(|buf| self.write_output(buf, &output))
-    }
-
-    /// Format an agent input for display.
-    fn write_input<W: Write>(&self, w: &mut W, input: &AIAgentInput) -> io::Result<()> {
-        match self.output_format {
-            OutputFormat::Json | OutputFormat::Ndjson => output::json::format_input(input, w),
-            OutputFormat::Text | OutputFormat::Pretty => output::text::format_input(input, w),
-        }
-    }
-
-    /// Format an agent output for display.
-    fn write_output<W: Write>(&self, w: &mut W, output: &AIAgentOutput) -> io::Result<()> {
-        match self.output_format {
-            OutputFormat::Json | OutputFormat::Ndjson => output::json::format_output(output, w),
-            OutputFormat::Text | OutputFormat::Pretty => output::text::format_output(output, w),
-        }
-    }
-
     /// Subscribe to the singleton `CLIAgentSessionsModel` so that idle-on-complete
     /// timers are driven by CLI agent session status changes.
     ///
@@ -2975,7 +1630,7 @@ impl AgentDriver {
 ///
 /// Precedence order:
 /// 1. Worker-injected process env (already non-empty in `std::env`). Never overridden.
-/// 2. Typed auth secrets (`AnthropicApiKey`, `AnthropicBedrock*`). Inserted atomically:
+/// 2. Typed auth secrets (`AnthropicApiKey`). Inserted atomically:
 ///    if any one env var for a typed secret is already worker-injected, the entire
 ///    secret is skipped.
 /// 3. Generic `RawValue` secrets. Skipped on collision with either of the above.
@@ -3051,34 +1706,6 @@ fn typed_secret_entries(secret: &ManagedSecretValue) -> Vec<(&'static str, &str)
         ManagedSecretValue::RawValue { .. } => vec![],
         ManagedSecretValue::AnthropicApiKey { api_key } => {
             vec![("ANTHROPIC_API_KEY", api_key.as_str())]
-        }
-        ManagedSecretValue::AnthropicBedrockApiKey {
-            aws_bearer_token_bedrock,
-            aws_region,
-        } => vec![
-            (
-                "AWS_BEARER_TOKEN_BEDROCK",
-                aws_bearer_token_bedrock.as_str(),
-            ),
-            ("CLAUDE_CODE_USE_BEDROCK", "1"),
-            ("AWS_REGION", aws_region.as_str()),
-        ],
-        ManagedSecretValue::AnthropicBedrockAccessKey {
-            aws_access_key_id,
-            aws_secret_access_key,
-            aws_session_token,
-            aws_region,
-        } => {
-            let mut entries = vec![
-                ("AWS_ACCESS_KEY_ID", aws_access_key_id.as_str()),
-                ("AWS_SECRET_ACCESS_KEY", aws_secret_access_key.as_str()),
-                ("CLAUDE_CODE_USE_BEDROCK", "1"),
-                ("AWS_REGION", aws_region.as_str()),
-            ];
-            if let Some(token) = aws_session_token.as_deref() {
-                entries.push(("AWS_SESSION_TOKEN", token));
-            }
-            entries
         }
         ManagedSecretValue::OpenaiApiKey { api_key, .. } => {
             vec![("OPENAI_API_KEY", api_key.as_str())]

@@ -119,31 +119,6 @@ impl ConversationNavigationData {
         self.id
     }
 
-    #[allow(dead_code)]
-    pub fn title(&self) -> &str {
-        &self.title
-    }
-
-    #[allow(dead_code)]
-    pub fn last_updated(&self) -> chrono::DateTime<chrono::Local> {
-        self.last_updated
-    }
-
-    #[allow(dead_code)]
-    pub fn pane_view_locator(&self) -> Option<PaneViewLocator> {
-        self.pane_view_locator
-    }
-
-    #[allow(dead_code)]
-    pub fn is_in_active_pane(&self) -> bool {
-        self.is_in_active_pane
-    }
-
-    #[allow(dead_code)]
-    pub fn window_id(&self) -> Option<WindowId> {
-        self.window_id
-    }
-
     // A conversation is historical if it does not have an open terminal view associated with it
     pub fn is_historical(&self) -> bool {
         self.terminal_view_id.is_none() || self.is_closed

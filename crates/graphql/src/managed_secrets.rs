@@ -5,8 +5,6 @@ use crate::schema;
 #[derive(cynic::Enum, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum ManagedSecretType {
     AnthropicApiKey,
-    AnthropicBedrockAccessKey,
-    AnthropicBedrockApiKey,
     Dotenvx,
     OpenaiApiKey,
     RawValue,
@@ -17,8 +15,6 @@ impl ManagedSecretType {
     pub fn envelope_name(&self) -> &str {
         match self {
             ManagedSecretType::AnthropicApiKey => "anthropic_api_key",
-            ManagedSecretType::AnthropicBedrockAccessKey => "anthropic_bedrock_access_key",
-            ManagedSecretType::AnthropicBedrockApiKey => "anthropic_bedrock_api_key",
             ManagedSecretType::Dotenvx => "dotenvx",
             ManagedSecretType::OpenaiApiKey => "openai_api_key",
             ManagedSecretType::RawValue => "raw_value",

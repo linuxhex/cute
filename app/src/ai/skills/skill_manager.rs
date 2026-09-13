@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use ai::skills::{parse_bundled_skill, provider_rank, ParsedSkill, SkillProvider, SkillReference};
 pub use file_watchers::{
-    extract_skill_parent_directory, read_skills_from_directories, SkillWatcher, SkillWatcherEvent,
+    extract_skill_parent_directory, SkillWatcher, SkillWatcherEvent,
 };
 use cute_core::channel::ChannelState;
 use cute_core::features::FeatureFlag;
@@ -115,6 +115,7 @@ impl SkillManager {
 
     /// Marks this manager as running in a cloud environment, enabling all
     /// directory skills to be in scope regardless of the current working directory.
+    #[allow(dead_code)]
     pub fn set_cloud_environment(&mut self, value: bool) {
         self.is_cloud_environment = value;
     }

@@ -54,6 +54,7 @@ impl SetupClientEventReporter {
         result
     }
 
+    #[allow(dead_code)]
     pub(crate) async fn record_value<T>(
         &self,
         step: SetupStep,
@@ -153,6 +154,7 @@ impl SetupTimelineEvent {
 }
 
 #[derive(Clone, Copy)]
+#[allow(dead_code)]
 pub(crate) enum SetupStep {
     TeamMetadataRefresh,
     WarpDriveSync,

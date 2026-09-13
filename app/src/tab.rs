@@ -46,9 +46,7 @@ use crate::themes::theme::{AnsiColorIdentifier, Fill as ThemeFill, VerticalGradi
 use crate::ui_components::agent_icon::terminal_view_agent_icon_variant;
 use crate::ui_components::buttons::icon_button;
 use crate::ui_components::color_dot::{render_color_dot, TAB_COLOR_OPTIONS};
-use crate::ui_components::icon_with_status::{
-    render_icon_with_status, IconWithStatusVariant,
-};
+use crate::ui_components::icon_with_status::render_icon_with_status;
 use crate::ui_components::icons::{Icon, ICON_DIMENSIONS};
 use crate::util::color::{coloru_with_opacity, Opacity};
 use crate::util::truncation::truncate_from_end;
@@ -368,50 +366,6 @@ impl TabData {
         ctx: &AppContext,
     ) -> Vec<MenuItem<WorkspaceAction>> {
         let mut menu_items = vec![];
-
-        // Cute: CreatingSharedSessions feature removed
-        // if FeatureFlag::CreatingSharedSessions.is_enabled()
-        //     && ContextFlag::CreateSharedSession.is_enabled()
-        // {
-        //     let shared_session_view_ids = self.pane_group.as_ref(ctx).shared_session_view_ids(ctx);
-        //     let focused_session_view = self.pane_group.as_ref(ctx).focused_session_view(ctx);
-        //
-        //     // If the focused pane is one of the shared sessions, add an option to stop it specifically,
-        //     // otherwise add an option to share it.
-        //     if let Some(focused_session_view) = focused_session_view {
-        //         if focused_session_view
-        //             .as_ref(ctx)
-        //             .model
-        //             .lock()
-        //     .shared_session_status()
-            //     .is_active_sharer()
-            //     {
-            //         menu_items.push(
-            //             MenuItemFields::new("Stop sharing")
-            //                 .with_on_select_action(WorkspaceAction::StopSharingSessionFromTabMenu {
-            //                     terminal_view_id: focused_session_view.id(),
-            //                 })
-            //                 .into_item(),
-            //         );
-            //     } else {
-            //         menu_items.push(
-            //             MenuItemFields::new("Share session")
-            //                 .with_on_select_action(WorkspaceAction::OpenShareSessionModal(index))
-            //                 .into_item(),
-            //         );
-            //     }
-            // }
-            //
-            // // Always show an option to stop sharing all when there's at least 1 shared session in the tab.
-            // if !shared_session_view_ids.is_empty() {
-            //     menu_items.push(
-            //         MenuItemFields::new("Stop sharing all")
-            //             .with_on_select_action(WorkspaceAction::StopSharingAllSessionsInTab {
-            //                 pane_group: self.pane_group.downgrade(),
-            //             })
-            //             .into_item(),
-            //     );
-            // }
 
         // Add "Copy link" option if the focused session in this tab is being shared or viewed
         let is_shared_or_viewed = self
@@ -1069,14 +1023,6 @@ impl<'a> TabComponent<'a> {
 
         log::debug!("Cute: agent_indicator - no agent found in any pane");
         None
-    }
-
-    /// Get the agent icon variant for rendering
-    #[allow(dead_code)]
-    fn get_agent_icon_variant(tab: &TabData, app: &AppContext) -> Option<IconWithStatusVariant> {
-        let terminal_view = tab.pane_group.as_ref(app).focused_session_view(app)?;
-        let terminal_view_ref = terminal_view.as_ref(app);
-        terminal_view_agent_icon_variant(terminal_view_ref, app)
     }
 
     /// Determine if this tab is the active tab.

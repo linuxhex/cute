@@ -92,7 +92,7 @@ const AUGGIE_COLOR: ColorU = ColorU {
 };
 
 /// Cursor brand color (#26251E, from official brand assets)
-const CURSOR_COLOR: ColorU = ColorU {
+pub(crate) const CURSOR_COLOR: ColorU = ColorU {
     r: 38,
     g: 37,
     b: 30,
@@ -203,12 +203,11 @@ impl CLIAgent {
     /// distinct CLI agent identity).
     pub fn from_harness(harness: Harness) -> Option<Self> {
         match harness {
-            Harness::Oz => None,
             Harness::Claude => Some(CLIAgent::Claude),
-            Harness::Gemini => Some(CLIAgent::Gemini),
             // OpenCode 会话需要保持原始 agent 身份，避免输入/图标策略误路由到 Qoder。
-            Harness::OpenCode => Some(CLIAgent::OpenCode),
+            Harness::Qoder => Some(CLIAgent::OpenCode),
             Harness::Codex => Some(CLIAgent::Codex),
+            Harness::Cursor => Some(CLIAgent::CursorCli),
             Harness::Unknown => Some(CLIAgent::Unknown),
         }
     }

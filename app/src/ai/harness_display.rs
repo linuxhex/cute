@@ -11,17 +11,16 @@ use cute_core::ui::theme::{Fill as CuteThemeFill, CuteTheme};
 
 use crate::ai::agent::conversation::AIAgentHarness;
 use crate::ai::blocklist::CLAUDE_ORANGE;
-use crate::terminal::cli_agent::{GEMINI_BLUE, OPENAI_COLOR, OPENCODE_COLOR};
+use crate::terminal::cli_agent::{OPENAI_COLOR, OPENCODE_COLOR, CURSOR_COLOR};
 use crate::ui_components::icons::Icon;
 
 /// User-visible display name for a [`Harness`].
 pub fn display_name(harness: Harness) -> &'static str {
     match harness {
-        Harness::Oz => "Cute",
         Harness::Claude => "Claude Code",
-        Harness::OpenCode => "OpenCode",
-        Harness::Gemini => "Gemini CLI",
+        Harness::Qoder => "Qoder",
         Harness::Codex => "Codex",
+        Harness::Cursor => "Cursor",
         Harness::Unknown => "Unknown",
     }
 }
@@ -29,11 +28,10 @@ pub fn display_name(harness: Harness) -> &'static str {
 /// Leading icon for a [`Harness`].
 pub fn icon_for(harness: Harness) -> Icon {
     match harness {
-        Harness::Oz => Icon::Warp,
         Harness::Claude => Icon::ClaudeLogo,
-        Harness::OpenCode => Icon::OpenCodeLogo,
-        Harness::Gemini => Icon::GeminiLogo,
+        Harness::Qoder => Icon::OpenCodeLogo,
         Harness::Codex => Icon::OpenAILogo,
+        Harness::Cursor => Icon::CursorLogo,
         Harness::Unknown => Icon::HelpCircle,
     }
 }
@@ -42,11 +40,10 @@ pub fn icon_for(harness: Harness) -> Icon {
 /// default foreground color".
 pub fn brand_color(harness: Harness) -> Option<ColorU> {
     match harness {
-        Harness::Oz => None,
         Harness::Claude => Some(CLAUDE_ORANGE),
-        Harness::OpenCode => None,
-        Harness::Gemini => Some(GEMINI_BLUE),
+        Harness::Qoder => None,
         Harness::Codex => Some(OPENAI_COLOR),
+        Harness::Cursor => None,
         Harness::Unknown => None,
     }
 }
@@ -55,11 +52,10 @@ pub fn brand_color(harness: Harness) -> Option<ColorU> {
 /// Matches the treatment used in the vertical-tabs sidebar.
 pub fn circle_background(harness: Harness, theme: &CuteTheme) -> CuteThemeFill {
     match harness {
-        Harness::Oz => theme.background(),
         Harness::Claude => CuteThemeFill::Solid(CLAUDE_ORANGE),
         Harness::Codex => CuteThemeFill::Solid(OPENAI_COLOR),
-        Harness::Gemini => CuteThemeFill::Solid(GEMINI_BLUE),
-        Harness::OpenCode => CuteThemeFill::Solid(OPENCODE_COLOR),
+        Harness::Qoder => CuteThemeFill::Solid(OPENCODE_COLOR),
+        Harness::Cursor => CuteThemeFill::Solid(CURSOR_COLOR),
         Harness::Unknown => internal_colors::fg_overlay_2(theme),
     }
 }
@@ -67,8 +63,7 @@ pub fn circle_background(harness: Harness, theme: &CuteTheme) -> CuteThemeFill {
 /// Icon fill color when rendered on the branded circle background.
 pub fn icon_fill_on_circle(harness: Harness, theme: &CuteTheme) -> CuteThemeFill {
     match harness {
-        Harness::Oz => theme.main_text_color(theme.background()),
-        Harness::Claude | Harness::Codex | Harness::Gemini | Harness::OpenCode => {
+        Harness::Claude | Harness::Codex | Harness::Qoder | Harness::Cursor => {
             CuteThemeFill::Solid(ColorU::white())
         }
         Harness::Unknown => theme.main_text_color(internal_colors::fg_overlay_2(theme)),
@@ -80,9 +75,7 @@ pub fn icon_fill_on_circle(harness: Harness, theme: &CuteTheme) -> CuteThemeFill
 impl From<AIAgentHarness> for Harness {
     fn from(harness: AIAgentHarness) -> Self {
         match harness {
-            AIAgentHarness::Oz => Harness::Oz,
             AIAgentHarness::ClaudeCode => Harness::Claude,
-            AIAgentHarness::Gemini => Harness::Gemini,
             AIAgentHarness::Codex => Harness::Codex,
             AIAgentHarness::Unknown => Harness::Unknown,
         }

@@ -1536,7 +1536,7 @@ fn launch_local_no_harness_child(
                         parent_pane_id,
                         name: request_name.clone(),
                         parent_conversation_id,
-                        orchestration_harness: Some(Harness::Oz),
+                        orchestration_harness: Some(Harness::Claude),
                         env_vars: HashMap::new(),
                         task_context: Some(HiddenChildAgentTaskContext {
                             task_id: child_task_id,
@@ -1598,7 +1598,7 @@ fn launch_local_no_harness_child(
                             name: request_name,
                             parent_conversation_id,
                             request_id: Some(request_id),
-                            orchestration_harness: Some(Harness::Oz),
+                            orchestration_harness: Some(Harness::Claude),
                             error_message:
                                 "Failed to create a hidden pane for the local child agent."
                                     .to_string(),
@@ -1615,7 +1615,7 @@ fn launch_local_no_harness_child(
                         name: request_name,
                         parent_conversation_id,
                         request_id: Some(request_id),
-                        orchestration_harness: Some(Harness::Oz),
+                        orchestration_harness: Some(Harness::Claude),
                         error_message: format!("Failed to create local child task: {error}"),
                     },
                     ctx,
@@ -1823,7 +1823,7 @@ fn launch_remote_child(
 
     let request_id = request.id;
     let orchestration_harness = if harness_type.trim().is_empty() {
-        Harness::Oz
+        Harness::Claude
     } else {
         Harness::parse_orchestration_harness(&harness_type).unwrap_or(Harness::Unknown)
     };
@@ -1915,7 +1915,7 @@ fn launch_remote_child(
         }
     };
     let computer_use_enabled =
-        (orchestration_harness == Harness::Oz).then_some(computer_use_enabled);
+        (orchestration_harness == Harness::Claude).then_some(computer_use_enabled);
     // Map the run-wide auth secret name into the harness-specific
     // config variant. For unsupported harnesses (Oz, OpenCode, Gemini,
     // Unknown), the secret is silently ignored — those harnesses either
@@ -1933,7 +1933,7 @@ fn launch_remote_child(
                 claude_auth_secret_name: None,
                 codex_auth_secret_name: Some(name.clone()),
             }),
-            Harness::Oz | Harness::OpenCode | Harness::Gemini | Harness::Unknown => None,
+            Harness::Qoder | Harness::Cursor | Harness::Unknown => None,
         });
     let _spawn_request = SpawnAgentRequest {
         prompt: Some(request.prompt),

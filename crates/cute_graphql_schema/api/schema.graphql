@@ -487,10 +487,6 @@ type AvailableLlms {
   preferredCodexModelId: String
 }
 
-type AwsProviderConfig {
-  roleArn: String!
-}
-
 type BillingCycleUsageHistory {
   currentPeriodEnd: Time!
   currentPeriodStart: Time!
@@ -1981,7 +1977,7 @@ type LlmHostSettings {
   enablementSetting: HostEnablementSetting
 
   """
-  IAM role ARN that Oz Cloud Agents assume via the OIDC trust flow to obtain credentials for AWS Bedrock requests.
+  IAM role ARN that Oz Cloud Agents assume via the OIDC trust flow to obtain credentials for cloud provider requests.
   """
   oidcAssumeRoleArn: String
   optOutOfNewModels: Boolean!
@@ -2031,7 +2027,6 @@ LLM model hosting provider type.
 Add self-hosted and other cloud providers here as needed.
 """
 enum LlmModelHost {
-  AWS_BEDROCK
   CUSTOM_ENDPOINT
   DIRECT_API
 }
@@ -2165,27 +2160,6 @@ type ManagedSecretAnthropicApiKeyValue {
   apiKey: String!
 }
 
-"""
-A managed secret value representing Anthropic Bedrock access key credentials.
-"""
-type ManagedSecretAnthropicBedrockAccessKeyValue {
-  awsAccessKeyId: String!
-  awsRegion: String!
-  awsSecretAccessKey: String!
-
-  """
-  Optional AWS session token. Only required when using temporary credentials
-  (e.g. STS-issued credentials). Persistent IAM access keys do not need one.
-  """
-  awsSessionToken: String
-}
-
-"""A managed secret value representing an Anthropic Bedrock API key."""
-type ManagedSecretAnthropicBedrockApiKeyValue {
-  awsBearerTokenBedrock: String!
-  awsRegion: String!
-}
-
 """ManagedSecretConfig contains configuration for managed secrets."""
 type ManagedSecretConfig {
   """
@@ -2215,14 +2189,12 @@ type ManagedSecretRawValue {
 """Type of Warp-managed secret values."""
 enum ManagedSecretType {
   ANTHROPIC_API_KEY
-  ANTHROPIC_BEDROCK_ACCESS_KEY
-  ANTHROPIC_BEDROCK_API_KEY
   DOTENVX
   OPENAI_API_KEY
   RAW_VALUE
 }
 
-union ManagedSecretValue = ManagedSecretAnthropicApiKeyValue | ManagedSecretAnthropicBedrockAccessKeyValue | ManagedSecretAnthropicBedrockApiKeyValue | ManagedSecretOpenAiApiKeyValue | ManagedSecretRawValue
+union ManagedSecretValue = ManagedSecretAnthropicApiKeyValue | ManagedSecretOpenAiApiKeyValue | ManagedSecretRawValue
 
 input ManagedSecretsInput {
   """Pagination cursor, currently unused."""
@@ -2574,7 +2546,6 @@ input ProvideNegativeFeedbackResponseForAiConversationInput {
 }
 
 type ProvidersConfig {
-  aws: AwsProviderConfig
   gcp: GcpProviderConfig
 }
 

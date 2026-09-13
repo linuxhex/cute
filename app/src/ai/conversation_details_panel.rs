@@ -175,12 +175,6 @@ impl PrincipalInfo {
         }
     }
 
-    /// Create a PrincipalInfo with just the first character as a fallback.
-    #[allow(dead_code)]
-    fn from_uid_fallback(uid: &str) -> Self {
-        let first_char = uid.chars().next().unwrap_or('?').to_uppercase().to_string();
-        Self::new(first_char, None)
-    }
 }
 
 impl From<&TaskPrincipalInfo> for PrincipalInfo {
@@ -272,7 +266,10 @@ impl ConversationDetailsData {
                     creator = Some(PrincipalInfo::new(display_name, photo_url));
                 } else {
                     // Fallback to first character of UID
-                    creator = Some(PrincipalInfo::from_uid_fallback(creator_uid_str));
+                    creator = Some(PrincipalInfo::new(
+                        creator_uid_str.chars().next().unwrap_or('?').to_uppercase().to_string(),
+                        None,
+                    ));
                 }
             }
 
@@ -313,7 +310,7 @@ impl ConversationDetailsData {
         let harness = conversation
             .server_metadata()
             .map(|m| Harness::from(m.harness))
-            .or(Some(Harness::Oz));
+            .or(Some(Harness::Claude));
 
         ConversationDetailsData {
             mode: PanelMode::Conversation {
@@ -371,7 +368,7 @@ impl ConversationDetailsData {
                 .harness
                 .as_ref()
                 .map(|h| h.harness_type)
-                .or(Some(Harness::Oz))
+                .or(Some(Harness::Claude))
         });
 
         ConversationDetailsData {
@@ -534,47 +531,6 @@ impl ConversationDetailsData {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
-    #[allow(dead_code)]
-    /// Used to populate the details panel from the management view, where we don't always have access
-    /// to the full `AIConversation`.
-    pub fn from_conversation_metadata(
-        ai_conversation_id: AIConversationId,
-        title: String,
-        creator_name: Option<String>,
-        created_at: DateTime<Local>,
-        directory: Option<String>,
-        credits_used: Option<f32>,
-        conversation_id: Option<String>,
-        artifacts: Vec<Artifact>,
-        open_action: Option<WorkspaceAction>,
-        status: Option<ConversationStatus>,
-        initial_query: Option<String>,
-        copy_link_url: Option<String>,
-        harness: Option<Harness>,
-    ) -> Self {
-        ConversationDetailsData {
-            mode: PanelMode::Conversation {
-                directory,
-                server_conversation_id: conversation_id,
-                ai_conversation_id: Some(ai_conversation_id),
-                status,
-            },
-            title,
-            creator: creator_name.map(|name| PrincipalInfo::new(name, None)),
-            executor: None,
-            created_at: Some(created_at),
-            credits: credits_used,
-            run_time: None,
-            open_action,
-            artifacts,
-            source_prompt: initial_query,
-            copy_link_url,
-            skill_spec: None,
-            harness,
-            fetch_error: None,
-        }
-    }
 }
 
 /// Events emitted by the ConversationDetailsPanel.
@@ -739,7 +695,7 @@ impl ConversationDetailsPanel {
                 }
                 // Hide for non-Oz harnesses (e.g. Claude, Gemini): they can't be
                 // forked into a local Warp conversation.
-                if matches!(self.data.harness, Some(h) if h != Harness::Oz) {
+                if matches!(self.data.harness, Some(h) if h != Harness::Claude) {
                     return None;
                 }
 
