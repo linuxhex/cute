@@ -1502,36 +1502,45 @@ impl<'a> TabComponent<'a> {
         // Computed once here, then passed to both layout variants below.
         let agent_activity = self.compute_agent_activity();
 
-        // Arc 风格背景色：活跃 tab 用 surface_2 浮起，hover 用 surface_1 微妙提升，普通 tab 透明
+        // Arc 风格背景色：未激活 tab 常态统一用终端主题的 ANSI 绿色（黄绿）20% 暗色打底，
+        // 保证所有未激活 tab 颜色一致；hover 时换成该 tab 自己的自定义颜色（40%）提示其
+        // 真实配色；激活 tab 保留各自的自定义颜色高亮（60%），无自定义色则用 surface_2 浮起
         let (background_color, border_fill) = {
-            let bg = if let Some(custom_background) = self.styles.background {
-                // 自定义 tab 背景色保留，用透明度区分状态
-                let base_opacity = if is_active {
-                    60
-                } else if is_hovered {
-                    40
+            // 显式标注为 cuteui Fill，避免 ColorU::into() 在两个 Fill 类型间产生歧义
+            let bg: Fill = if is_active {
+                if let Some(custom_background) = self.styles.background {
+                    let opacity = (60 as f32 * self.background_opacity as f32 / 100.) as u8;
+                    match custom_background {
+                        ThemeFill::Solid(color) => coloru_with_opacity(color, opacity).into(),
+                        ThemeFill::VerticalGradient(gradient) => {
+                            coloru_with_opacity(gradient.get_most_opaque(), opacity).into()
+                        }
+                        ThemeFill::HorizontalGradient(gradient) => {
+                            coloru_with_opacity(gradient.get_most_opaque(), opacity).into()
+                        }
+                    }
                 } else {
-                    20
-                };
-                let opacity = (base_opacity as f32 * self.background_opacity as f32 / 100.) as u8;
-                match custom_background {
-                    ThemeFill::Solid(color) => coloru_with_opacity(color, opacity).into(),
-                    ThemeFill::VerticalGradient(gradient) => {
-                        coloru_with_opacity(gradient.get_most_opaque(), opacity).into()
-                    }
-                    ThemeFill::HorizontalGradient(gradient) => {
-                        coloru_with_opacity(gradient.get_most_opaque(), opacity).into()
-                    }
+                    // 活跃 tab：surface_2 背景，浮起感
+                    theme.surface_2().into()
                 }
-            } else if is_active {
-                // 活跃 tab：surface_2 背景，浮起感
-                theme.surface_2().into()
-            } else if is_hovered {
-                // hover tab：surface_1 背景，微妙提升
-                theme.surface_1().into()
             } else {
-                // 普通 tab：透明
-                Fill::None
+                // 未激活 tab 常态：统一用终端主题的 ANSI 绿色（黄绿调，与用户选定的示例 tab
+                // 同源），保证所有未激活 tab 颜色一致；hover 时换成该 tab 自己的自定义颜色，
+                // 提示其真实配色，无自定义色则同色提亮
+                let unified_green: ColorU = theme.terminal_colors().normal.green.into();
+                let base_opacity = if is_hovered { 40 } else { 20 };
+                let base_color = if is_hovered {
+                    self.styles.background.map(|custom_background| match custom_background {
+                        ThemeFill::Solid(color) => color,
+                        ThemeFill::VerticalGradient(gradient) => gradient.get_most_opaque(),
+                        ThemeFill::HorizontalGradient(gradient) => gradient.get_most_opaque(),
+                    })
+                } else {
+                    None
+                };
+                let base_color = base_color.unwrap_or(unified_green);
+                let opacity = (base_opacity as f32 * self.background_opacity as f32 / 100.) as u8;
+                coloru_with_opacity(base_color, opacity).into()
             };
 
             // 活跃/非活跃 tab 都用 outline 色描边

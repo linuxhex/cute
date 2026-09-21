@@ -54,7 +54,8 @@ const EXPORT_DEFAULT_SETTINGS_CSV_MENU_ITEM_NAME: &str =
     "Export Default Settings as CSV to home dir";
 
 const SETTINGS_CSV_FILE_NAME: &str = "warp_default_settings.csv";
-const MAX_RECENT_REPOS_IN_MENU: usize = 10;
+/// 菜单栏"最近仓库"下拉展示上限；历史按最近导航排序，超出上限的旧条目自动被最新条目挤出
+const MAX_RECENT_REPOS_IN_MENU: usize = 20;
 
 /// Creates the root app menu bar
 pub fn menu_bar(ctx: &mut AppContext) -> MenuBar {

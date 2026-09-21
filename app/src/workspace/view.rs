@@ -5662,10 +5662,11 @@ impl Workspace {
             .collect();
 
         // Cute: Show recent workspaces from history (exclude currently open ones)
+        // 上限 20：历史按最近使用排序，新打开的目录自然把最旧的挤出列表
         let workspaces: Vec<_> = PersistedWorkspace::as_ref(ctx)
             .workspaces()
             .filter(|workspace| !open_directories.contains(&workspace.path))
-            .take(10)
+            .take(20)
             .collect();
 
         for workspace in workspaces {

@@ -80,6 +80,12 @@ impl Renderer {
             return Ok(());
         }
 
+        // Acquire the surface before building the frame: when the frame can't
+        // be presented (e.g. the window is occluded) we bail out below, and
+        // building the frame first would allocate per-frame instance buffers
+        // that then get dropped without ever being presented.
+        let surface_texture = resources.get_surface_texture()?;
+
         let mut ctx = WGPUContext {
             resources,
             rasterize_glyph_fn,
@@ -99,13 +105,16 @@ impl Renderer {
             (frame, _) => frame,
         };
 
-        let surface_texture = resources.get_surface_texture()?;
-
         let mut encoder = device.create_command_encoder(&ENCODER_DESCRIPTOR);
         let (_, error) = with_error_scope(device, || {
             frame.draw(resources, &mut encoder, &surface_texture);
             queue.submit(Some(encoder.finish()));
         });
+
+        // wgpu only frees buffers dropped on earlier frames while polling the
+        // device; without this, per-frame instance buffers accumulate without
+        // bound under continuous redraws (measured growth of multiple GB/hour).
+        let _ = device.poll(wgpu::PollType::Poll);
 
         if let Some(callback) = capture_callback {
             if let Err(err) =
