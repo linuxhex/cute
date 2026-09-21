@@ -2,6 +2,7 @@ use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 #[cfg(feature = "local_fs")]
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 use ai::skills::SkillPathOrigin;
 use anyhow::anyhow;
@@ -175,6 +176,10 @@ pub enum UpdateHistoryError {
     ConversationNotFound(AIConversationId),
 }
 
+/// Maximum number of conversations kept in memory. Older conversations that
+/// are not live in any terminal view are evicted to bound memory usage.
+const MAX_CONVERSATIONS_IN_MEMORY: usize = 100;
+
 /// Responsible for managing the history of user and AI exchanges.
 #[derive(Default)]
 pub struct BlocklistAIHistoryModel {
@@ -244,6 +249,9 @@ pub struct BlocklistAIHistoryModel {
     /// Populated at startup from the local DB and kept in sync at runtime
     /// via `set_parent_for_conversation` and `restore_conversations`.
     children_by_parent: HashMap<AIConversationId, Vec<AIConversationId>>,
+
+    /// Tracks the last time each conversation was accessed, used for LRU eviction.
+    last_conversation_access: HashMap<AIConversationId, Instant>,
 
     #[cfg(feature = "local_fs")]
     db_connection: Option<Arc<Mutex<SqliteConnection>>>,
@@ -377,6 +385,10 @@ impl BlocklistAIHistoryModel {
         &mut self,
         conversation_id: &AIConversationId,
     ) -> Option<&mut AIConversation> {
+        if self.conversations_by_id.contains_key(conversation_id) {
+            self.last_conversation_access
+                .insert(*conversation_id, Instant::now());
+        }
         self.conversations_by_id.get_mut(conversation_id)
     }
 
@@ -990,6 +1002,10 @@ impl BlocklistAIHistoryModel {
             .push(new_conversation_id);
         self.conversations_by_id
             .insert(new_conversation_id, new_conversation);
+        self.last_conversation_access
+            .insert(new_conversation_id, Instant::now());
+
+        self.evict_stale_conversations(ctx);
 
         ctx.emit(BlocklistAIHistoryEvent::StartedNewConversation {
             new_conversation_id,
@@ -1827,6 +1843,53 @@ impl BlocklistAIHistoryModel {
         }
     }
 
+    /// Evicts conversations from memory when the total count exceeds
+    /// `MAX_CONVERSATIONS_IN_MEMORY`. Only conversations that are not live in
+    /// any terminal view are eligible for eviction. Eviction picks the least
+    /// recently accessed conversations first.
+    fn evict_stale_conversations(&mut self, ctx: &mut ModelContext<Self>) {
+        if self.conversations_by_id.len() <= MAX_CONVERSATIONS_IN_MEMORY {
+            return;
+        }
+
+        let live_ids: HashSet<AIConversationId> = self
+            .live_conversation_ids_for_terminal_view
+            .values()
+            .flatten()
+            .copied()
+            .collect();
+
+        let mut evictable: Vec<(AIConversationId, Instant)> = self
+            .conversations_by_id
+            .keys()
+            .filter(|id| !live_ids.contains(id))
+            .filter_map(|id| {
+                self.last_conversation_access
+                    .get(id)
+                    .map(|&t| (*id, t))
+            })
+            .collect();
+
+        evictable.sort_by_key(|&(_, t)| t);
+
+        let excess = self.conversations_by_id.len() - MAX_CONVERSATIONS_IN_MEMORY;
+        let to_evict: Vec<AIConversationId> = evictable
+            .into_iter()
+            .take(excess)
+            .map(|(id, _)| id)
+            .collect();
+
+        if !to_evict.is_empty() {
+            let count = to_evict.len();
+            for conversation_id in to_evict {
+                self.remove_conversation_from_memory(conversation_id, None, ctx);
+            }
+            log::debug!(
+                "Evicted {count} stale conversations from memory (limit={MAX_CONVERSATIONS_IN_MEMORY})",
+            );
+        }
+    }
+
     /// Remove a conversation from all in-memory storage.
     fn remove_conversation_from_memory(
         &mut self,
@@ -1868,6 +1931,7 @@ impl BlocklistAIHistoryModel {
 
         self.all_conversations_metadata.remove(&conversation_id);
         self.conversations_by_id.remove(&conversation_id);
+        self.last_conversation_access.remove(&conversation_id);
 
         if let Some(terminal_view_id) = terminal_view_id {
             if self

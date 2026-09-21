@@ -5,7 +5,6 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use anyhow::anyhow;
 use async_trait::async_trait;
 use futures::channel::mpsc;
 use futures::StreamExt;
@@ -42,6 +41,9 @@ const RESTORE_FETCH_BACKOFF_STEPS: &[u64] = &[1, 2, 5, 10];
 const RESTORE_FETCH_PERMANENT_BACKOFF_STEPS: &[u64] = &[30];
 /// Cap killed-run tombstones while keeping normal sessions well below the limit.
 const MAX_KILLED_RUN_IDS: usize = 1024;
+/// Bounded capacity for SSE event channels. Prevents unbounded memory growth
+/// when events arrive faster than the drain timer can process them.
+const SSE_EVENT_CHANNEL_CAPACITY: usize = 1024;
 /// Max child runs fetched per cold-start `?ancestor_run_id=` REST seed in
 /// viewer mode. Matches the legacy `OrchestrationViewerModel` poller's value
 /// (the server caps at 100 anyway).
@@ -60,7 +62,7 @@ struct SseStreamItem {
 /// State for a single active SSE connection.
 struct SseConnectionState {
     /// Receives parsed events from the background SSE task.
-    event_receiver: mpsc::UnboundedReceiver<SseStreamItem>,
+    event_receiver: mpsc::Receiver<SseStreamItem>,
     /// Generation counter; used to discard stale callbacks after reconnect.
     generation: u64,
     /// Abort handle for the spawned SSE driver task, used to cancel on teardown.
@@ -77,7 +79,7 @@ struct SseConnectionState {
 }
 
 struct SseForwardingConsumer {
-    tx: mpsc::UnboundedSender<SseStreamItem>,
+    tx: mpsc::Sender<SseStreamItem>,
     /// Sends a wake signal to the drain timer after each event is buffered.
     wake_tx: mpsc::UnboundedSender<()>,
     self_run_id: String,
@@ -109,7 +111,7 @@ struct AncestorSseStreamItem {
 /// point this consumer would gain an opt-in hydrate flag analogous to
 /// [`SseForwardingConsumer::hydrate_new_messages`].
 struct AncestorForwardingConsumer {
-    tx: mpsc::UnboundedSender<AncestorSseStreamItem>,
+    tx: mpsc::Sender<AncestorSseStreamItem>,
     wake_tx: mpsc::UnboundedSender<()>,
 }
 
@@ -117,7 +119,7 @@ struct AncestorForwardingConsumer {
 /// but parameterised on [`AncestorSseStreamItem`] because the only
 /// current caller (viewer mode) does not hydrate messages.
 struct AncestorSseConnectionState {
-    event_receiver: mpsc::UnboundedReceiver<AncestorSseStreamItem>,
+    event_receiver: mpsc::Receiver<AncestorSseStreamItem>,
     generation: u64,
     abort_handle: futures::future::AbortHandle,
     /// Sends a wake signal when a new ancestor event arrives.
@@ -134,8 +136,10 @@ impl AgentEventConsumer for AncestorForwardingConsumer {
         event: AgentRunEvent,
     ) -> anyhow::Result<AgentEventConsumerControlFlow> {
         self.tx
-            .unbounded_send(AncestorSseStreamItem { event })
-            .map_err(|_| anyhow!("ancestor SSE event receiver dropped"))?;
+            .try_send(AncestorSseStreamItem { event })
+            .unwrap_or_else(|_| {
+                log::warn!("Ancestor SSE event channel full, dropping event");
+            });
         let _ = self.wake_tx.unbounded_send(());
         Ok(AgentEventConsumerControlFlow::Continue)
     }
@@ -199,11 +203,13 @@ impl AgentEventConsumer for SseForwardingConsumer {
         };
 
         self.tx
-            .unbounded_send(SseStreamItem {
+            .try_send(SseStreamItem {
                 event,
                 fetched_message,
             })
-            .map_err(|_| anyhow!("SSE event receiver dropped"))?;
+            .unwrap_or_else(|_| {
+                log::warn!("SSE event channel full, dropping event");
+            });
 
         let _ = self.wake_tx.unbounded_send(());
 
@@ -814,7 +820,7 @@ impl OrchestrationEventStreamer {
         ctx: &mut ModelContext<Self>,
     ) {
         let server_api = self.server_api.clone();
-        let (tx, rx) = mpsc::unbounded();
+        let (tx, rx) = mpsc::channel(SSE_EVENT_CHANNEL_CAPACITY);
         let (wake_tx, wake_rx) = mpsc::unbounded();
         let generation = self.next_sse_generation;
         self.next_sse_generation += 1;
@@ -1774,7 +1780,7 @@ impl OrchestrationEventStreamer {
 
         let self_run_id = self.self_run_id(conversation_id, ctx).unwrap_or_default();
 
-        let (tx, rx) = mpsc::unbounded();
+        let (tx, rx) = mpsc::channel(SSE_EVENT_CHANNEL_CAPACITY);
         let (wake_tx, wake_rx) = mpsc::unbounded();
         let generation = self.next_sse_generation;
         self.next_sse_generation += 1;

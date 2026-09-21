@@ -203,6 +203,8 @@ pub struct FontInfo {
 
 type RasterBoundsKey = (GlyphKey, (OrderedFloat<f32>, OrderedFloat<f32>));
 
+const MAX_FONT_CACHE_SIZE: usize = 10_000;
+
 pub struct Cache {
     selections: DashMap<(FamilyId, Properties), FontId>,
     /// Note that the properties stored in this map might not exactly match the
@@ -365,6 +367,7 @@ impl Cache {
     }
 
     pub fn glyph_advance(&self, font: FontId, point_size: f32, glyph: GlyphId) -> Result<Vector2F> {
+        self.evict_caches_if_needed();
         let advance = match self.glyph_advances.entry((font, glyph)) {
             Entry::Occupied(entry) => entry.into_ref(),
             Entry::Vacant(entry) => entry.insert(self.platform.glyph_advance(font, glyph)),
@@ -454,6 +457,7 @@ impl Cache {
         char: char,
         include_fallback_fonts: bool,
     ) -> Option<(GlyphId, FontId)> {
+        self.evict_caches_if_needed();
         let mut should_check_fallback_fonts = false;
         match self.glyphs_by_char.entry((font, char)) {
             Entry::Occupied(entry) => {
@@ -519,6 +523,16 @@ impl Cache {
 
     pub(crate) fn remove_glyphs_by_char_entry(&mut self, key: (FontId, char)) {
         self.glyphs_by_char.remove(&key);
+    }
+
+    pub(crate) fn evict_caches_if_needed(&self) {
+        if self.glyphs_by_char.len() > MAX_FONT_CACHE_SIZE {
+            self.glyphs_by_char.clear();
+            self.glyph_advances.clear();
+            self.glyph_typographic_bounds.clear();
+            self.raster_bounds.clear();
+            log::debug!("Evicted font caches (exceeded {MAX_FONT_CACHE_SIZE} entries)");
+        }
     }
 }
 

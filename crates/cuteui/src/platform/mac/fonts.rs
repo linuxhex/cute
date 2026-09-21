@@ -204,6 +204,7 @@ impl Default for FontDB {
 }
 
 const DEFAULT_FONT_SIZE: f64 = 16.0;
+const MAX_NATIVE_FONTS_CACHE_SIZE: usize = 2_000;
 
 // Returns the horizontal advance (in points) of a single space in the given font.
 fn space_advance_width(font: &CTFont) -> Option<f64> {
@@ -443,6 +444,10 @@ impl FontDB {
     }
 
     pub fn native_font(&self, font_id: FontId, size: f32) -> NativeFont {
+        if self.native_fonts.len() > MAX_NATIVE_FONTS_CACHE_SIZE {
+            self.native_fonts.clear();
+            log::debug!("Evicted native fonts cache (exceeded {MAX_NATIVE_FONTS_CACHE_SIZE} entries)");
+        }
         match self.native_fonts.entry((font_id, OrderedFloat(size))) {
             Entry::Occupied(entry) => entry.get().clone(),
             Entry::Vacant(entry) => entry

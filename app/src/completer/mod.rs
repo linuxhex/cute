@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::ops::Deref;
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Instant;
 
 use anyhow::Result;
 use async_trait::async_trait;
@@ -34,6 +35,9 @@ lazy_static! {
     static ref EMPTY_COMMAND_REGISTRY: Arc<CommandRegistry> = Arc::new(CommandRegistry::empty());
 }
 
+const MAX_DIRECTORY_CACHE_SIZE: usize = 1_000;
+const DIRECTORY_CACHE_TTL_SECS: u64 = 600;
+
 #[derive(Clone)]
 pub struct SessionContext {
     pub session: Arc<Session>,
@@ -41,6 +45,7 @@ pub struct SessionContext {
     pub current_working_directory: TypedPathBuf,
 
     cached_directory_entries: dashmap::DashMap<TypedPathBuf, Arc<Vec<EngineDirEntry>>>,
+    directory_cache_timestamps: dashmap::DashMap<TypedPathBuf, Instant>,
 
     /// Snapshot of all Warp workflow aliases.
     workflow_aliases: HashMap<String, String>,
@@ -189,7 +194,11 @@ impl PathCompletionContext for SessionContext {
 
     async fn list_directory_entries(&self, directory: TypedPathBuf) -> Arc<Vec<EngineDirEntry>> {
         if let Some(entries) = self.cached_directory_entries.get(&directory) {
-            return entries.clone();
+            if let Some(ts) = self.directory_cache_timestamps.get(&directory) {
+                if ts.elapsed().as_secs() < DIRECTORY_CACHE_TTL_SECS {
+                    return entries.clone();
+                }
+            }
         }
 
         let result = self
@@ -198,7 +207,24 @@ impl PathCompletionContext for SessionContext {
 
         let result = Arc::new(result);
         self.cached_directory_entries
-            .insert(directory, result.clone());
+            .insert(directory.clone(), result.clone());
+        self.directory_cache_timestamps
+            .insert(directory, Instant::now());
+
+        if self.cached_directory_entries.len() > MAX_DIRECTORY_CACHE_SIZE {
+            let ttl = std::time::Duration::from_secs(DIRECTORY_CACHE_TTL_SECS);
+            let expired: Vec<TypedPathBuf> = self
+                .directory_cache_timestamps
+                .iter()
+                .filter(|entry| entry.value().elapsed() > ttl)
+                .map(|entry| entry.key().clone())
+                .collect();
+            for key in &expired {
+                self.cached_directory_entries.remove(key);
+                self.directory_cache_timestamps.remove(key);
+            }
+        }
+
         result
     }
 
@@ -340,6 +366,7 @@ impl SessionContext {
             command_registry,
             current_working_directory,
             cached_directory_entries: Default::default(),
+            directory_cache_timestamps: Default::default(),
             workflow_aliases,
         }
     }

@@ -726,6 +726,7 @@ impl SkillWatcher {
 
         for canonical_path in empty_canonicals {
             self.symlink_canonical_to_originals.remove(&canonical_path);
+            self.symlink_target_watchers.remove(&canonical_path);
         }
     }
 

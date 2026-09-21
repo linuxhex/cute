@@ -11,6 +11,7 @@ use crate::rendering::atlas::{self, AllocatedRegion, TextureId};
 use crate::scene::GlyphKey;
 
 const ATLAS_SIZE: usize = 1024;
+const MAX_GLYPH_CACHE_SIZE: usize = 8192;
 
 /// Callback to create a texture at a given size.
 type CreateTextureCallback<'a, T> = dyn Fn(usize) -> T + 'a;
@@ -142,6 +143,15 @@ impl<Texture> GlyphCache<Texture> {
                 };
 
                 self.cache.insert(cache_key, glyph_texture_offset);
+
+                if self.cache.len() > MAX_GLYPH_CACHE_SIZE {
+                    self.cache.clear();
+                    self.atlas_manager = atlas::Manager::new(ATLAS_SIZE);
+                    log::debug!(
+                        "Evicted glyph cache (exceeded {MAX_GLYPH_CACHE_SIZE} entries)"
+                    );
+                }
+
                 Ok(Some(glyph_texture_offset))
             }
             Some(gto) => Ok(Some(*gto)),
