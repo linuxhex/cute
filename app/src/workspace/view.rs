@@ -7595,11 +7595,9 @@ impl Workspace {
                 agent_type,
                 directory,
             } => {
-                ctx.dispatch_typed_action(&WorkspaceAction::OpenExternalAgentSession {
-                    session_id,
-                    agent_type,
-                    directory,
-                });
+                // 直接调用，不走 dispatch_typed_action —— 后者的 ctx 来自 sidecar
+                // menu，Workspace 的 handle_action 收不到，会 warn "no view handled it"。
+                self.open_external_agent_session(session_id, agent_type, directory, ctx);
             }
         }
     }
