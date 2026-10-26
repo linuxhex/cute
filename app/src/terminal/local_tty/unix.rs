@@ -265,6 +265,12 @@ fn build_host_shell_command(
     // See: https://specifications.freedesktop.org/startup-notification-spec/startup-notification-latest.txt
     builder.env_remove("DESKTOP_STARTUP_ID");
 
+    // 清掉继承的 CLAUDE_CODE_CHILD_SESSION：cute 自身可能是被父 agent（如 Qoder）
+    // 以子会话模式启动的，会继承这个 marker。若不清，从 cute 终端启动的 claude/qoder
+    // 都会被判定为"子会话"，关闭 transcript 持久化——用户在 sidecar 里看不到这些会话。
+    // 清掉后，cute 终端里启动的 agent 都以独立会话模式运行，transcript 正常持久化。
+    builder.env_remove("CLAUDE_CODE_CHILD_SESSION");
+
     if let Some(version) = ChannelState::app_version() {
         builder.env("TERM_PROGRAM_VERSION", version);
 
@@ -769,6 +775,8 @@ fn build_docker_sandbox_command(
     builder.env("TERM_PROGRAM", "WarpTerminal");
     builder.env("COLORTERM", "truecolor");
     builder.env_remove("DESKTOP_STARTUP_ID");
+    // 同上：清掉继承的 CLAUDE_CODE_CHILD_SESSION，避免子会话 marker 传播
+    builder.env_remove("CLAUDE_CODE_CHILD_SESSION");
     if let Some(version) = ChannelState::app_version() {
         builder.env("TERM_PROGRAM_VERSION", version);
         builder.env("WARP_CLIENT_VERSION", version);

@@ -902,6 +902,9 @@ pub struct Workspace {
     /// parent item, following the model picker sidecar pattern.
     new_session_sidecar_menu: ViewHandle<Menu<NewSessionSidecarSelection>>,
     show_new_session_sidecar: bool,
+    /// 当前 sidecar 展示的目录，用于避免同一目录下重复 hover 时重建 items。
+    /// None 表示 sidecar 没有展示目录会话（或展示的是 worktree/action sidecar）。
+    directory_sidecar_dir: Option<std::path::PathBuf>,
     worktree_sidecar_active: bool,
     worktree_sidecar_search_editor: ViewHandle<EditorView>,
     worktree_sidecar_search_query: String,
@@ -950,6 +953,7 @@ impl Workspace {
     /// Clears the worktree sidecar state and hides the sidecar.
     fn clear_worktree_sidecar_state(&mut self, ctx: &mut ViewContext<Self>) {
         self.show_new_session_sidecar = false;
+        self.directory_sidecar_dir = None;
         self.worktree_sidecar_active = false;
         self.worktree_sidecar_search_query.clear();
         self.worktree_sidecar_search_editor
@@ -3002,6 +3006,7 @@ impl Workspace {
             is_tab_drag_preview: false,
             new_session_sidecar_menu,
             show_new_session_sidecar: false,
+            directory_sidecar_dir: None,
             worktree_sidecar_active: false,
             worktree_sidecar_search_editor: Self::build_worktree_sidecar_search_input(ctx),
             worktree_sidecar_search_query: String::new(),
@@ -6553,12 +6558,9 @@ impl Workspace {
             ctx.notify();
         });
 
-        // 在新 tab 的终端输入框填充并执行恢复命令（claude -r <session_id> / qoder -r <session_id>）
-        let command = format!(
-            "{} -r {}",
-            agent_type,
-            shell_words::quote(&session_id)
-        );
+        // 在新 tab 的终端输入框填充并执行恢复命令（claude -r <session_id> / qoder -r <session_id>）。
+        // 终端 shell 启动时已 env_remove CLAUDE_CODE_CHILD_SESSION，这里无需再 unset。
+        let command = format!("{} -r {}", agent_type, shell_words::quote(&session_id));
         if let Some(input_handle) = self.get_active_input_view_handle(ctx) {
             input_handle.update(ctx, |input_view, ctx| {
                 input_view.replace_buffer_content(&command, ctx);
@@ -7576,7 +7578,7 @@ impl Workspace {
         selection: NewSessionSidecarSelection,
         ctx: &mut ViewContext<Self>,
     ) {
-        log::info!("[sidecar] execute_new_session_sidecar_selection 进入，selection={:?}", selection);
+        log::debug!("[sidecar] execute_new_session_sidecar_selection 进入，selection={:?}", selection);
         match selection {
             NewSessionSidecarSelection::OpenWorktreeRepo { repo_path } => {
                 self.open_worktree_in_repo(repo_path, ctx);
@@ -7657,10 +7659,9 @@ impl Workspace {
             MenuEvent::Close { via_select_item } => {
                 let selection = if *via_select_item {
                     let s = self.selected_new_session_sidecar_selection(ctx);
-                    log::info!("[sidecar] Close(via_select=true)，selected={:?}", s);
+                    log::debug!("[sidecar] Close(via_select=true)，selected={:?}", s);
                     s
                 } else {
-                    log::info!("[sidecar] Close(via_select=false)");
                     None
                 };
                 log::info!(
@@ -7864,6 +7865,7 @@ impl Workspace {
 
         self.worktree_sidecar_active = true;
         self.show_new_session_sidecar = true;
+        self.directory_sidecar_dir = None;
         let sidecar_rect = ctx
             .element_position_by_id_at_last_frame(self.window_id, NEW_SESSION_SIDECAR_POSITION_ID);
         log::info!(
@@ -7887,10 +7889,25 @@ impl Workspace {
     ) {
         let mut items: Vec<MenuItem<NewSessionSidecarSelection>> = Vec::new();
 
-        // 1. cute 自己管理的会话
+        // 混合 cute 会话与外部 agent 会话，按时间倒序取最新 15 条
+        //（cute 会话来自 history_model，外部 agent 会话来自全局缓存扫描）
         let history_model = BlocklistAIHistoryModel::as_ref(ctx);
+        let cache = crate::ai::blocklist::external_agent_scanner::global_cache();
+        cache.ensure_scan_started();
+
+        /// 统一的会话条目，便于混合排序
+        struct DirSession {
+            title: String,
+            timestamp: chrono::DateTime<chrono::Local>,
+            selection: NewSessionSidecarSelection,
+            sort_time: SystemTime,
+        }
+
+        let mut all_sessions: Vec<DirSession> = Vec::new();
+
+        // 1. cute 自己管理的会话
         let conversation_ids = history_model.local_conversations_in_directory(directory);
-        for conversation_id in conversation_ids.iter().take(8) {
+        for conversation_id in conversation_ids.iter() {
             let Some(metadata) = history_model.get_conversation_metadata(conversation_id) else {
                 continue;
             };
@@ -7905,35 +7922,54 @@ impl Workspace {
             if title.chars().count() > 28 {
                 title = format!("{}…", title.chars().take(28).collect::<String>());
             }
+            let display_title = format!("[cute] {}", title);
             let timestamp = chrono::Local.from_utc_datetime(&metadata.last_modified_at);
-            items.push(
-                MenuItemFields::new(title)
-                    .with_timestamp(timestamp)
-                    .with_on_select_action(NewSessionSidecarSelection::OpenCuteConversation {
-                        conversation_id: *conversation_id,
-                    })
-                    .into_item(),
-            );
+            let sort_time = SystemTime::UNIX_EPOCH
+                + std::time::Duration::from_secs(metadata.last_modified_at.timestamp().max(0) as u64);
+            all_sessions.push(DirSession {
+                title: display_title,
+                timestamp,
+                selection: NewSessionSidecarSelection::OpenCuteConversation {
+                    conversation_id: *conversation_id,
+                },
+                sort_time,
+            });
         }
 
-        // 2. 外部 agent（claude、qoder 等）的会话（读全局缓存，不阻塞 UI）
-        let cache = crate::ai::blocklist::external_agent_scanner::global_cache();
-        cache.ensure_scan_started();
-        for session in cache.sessions_for_directory(directory).iter().take(8) {
+        // 2. 外部 agent（claude、qoder 等）的会话
+        let external_sessions = cache.sessions_for_directory(directory);
+        log::info!(
+            "[sidecar] 目录 {:?} 外部会话数={}，最新: {:?}",
+            directory,
+            external_sessions.len(),
+            external_sessions.first().map(|s| (&s.session_id, &s.title, s.last_modified))
+        );
+        for session in external_sessions.iter() {
             let mut title = session.title.clone();
             if title.chars().count() > 28 {
                 title = format!("{}…", title.chars().take(28).collect::<String>());
             }
             let display_title = format!("[{}] {}", session.agent_type, title);
             let timestamp = chrono::DateTime::<chrono::Local>::from(session.last_modified);
+            all_sessions.push(DirSession {
+                title: display_title,
+                timestamp,
+                selection: NewSessionSidecarSelection::OpenExternalAgentSession {
+                    session_id: session.session_id.clone(),
+                    agent_type: session.agent_type.clone(),
+                    directory: directory.to_path_buf(),
+                },
+                sort_time: session.last_modified,
+            });
+        }
+
+        // 按时间倒序，取最新 15 条——最新写入的会话（含正在运行的）排最前
+        all_sessions.sort_by(|a, b| b.sort_time.cmp(&a.sort_time));
+        for s in all_sessions.into_iter().take(15) {
             items.push(
-                MenuItemFields::new(display_title)
-                    .with_timestamp(timestamp)
-                    .with_on_select_action(NewSessionSidecarSelection::OpenExternalAgentSession {
-                        session_id: session.session_id.clone(),
-                        agent_type: session.agent_type.clone(),
-                        directory: directory.to_path_buf(),
-                    })
+                MenuItemFields::new(s.title)
+                    .with_timestamp(s.timestamp)
+                    .with_on_select_action(s.selection)
                     .into_item(),
             );
         }
@@ -7957,6 +7993,7 @@ impl Workspace {
         self.worktree_sidecar_active = false;
         self.tab_config_action_sidecar_item = None;
         self.show_new_session_sidecar = true;
+        self.directory_sidecar_dir = Some(directory.to_path_buf());
 
         let sidecar_rect = ctx
             .element_position_by_id_at_last_frame(self.window_id, NEW_SESSION_SIDECAR_POSITION_ID);
@@ -8131,6 +8168,12 @@ impl Workspace {
 
         // hover 到目录项：右侧展示该目录下的会话列表
         if let Some(directory) = hovered_directory {
+            // 同一目录下重复 hover 不重建 sidecar，避免每帧重建 items 造成的卡顿与日志噪音
+            if self.directory_sidecar_dir.as_deref() == Some(directory.as_path())
+                && self.show_new_session_sidecar
+            {
+                return;
+            }
             self.configure_directory_sessions_sidecar(&directory, hovered_index, ctx);
             ctx.notify();
             return;

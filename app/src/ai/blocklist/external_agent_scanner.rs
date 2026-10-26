@@ -1,8 +1,10 @@
 /// 扫描外部 agent（claude、qoder 等）的会话历史，提取会话信息供 UI 展示。
 ///
 /// 性能关键设计：
-/// - 扫描在**子线程**执行，避免在主线程（UI 线程）阻塞
-/// - 单次扫描后结果缓存在内存，UI 菜单只查缓存（O(1)）
+/// - 首次扫描在**子线程**执行，避免在主线程（UI 线程）阻塞
+/// - 结果缓存在内存，UI 菜单只查缓存（O(1)）
+/// - **文件监听增量更新**：用 notify 监听 ~/.claude/projects 与 ~/.qoder/projects，
+///   有新 JSONL 写入就只解析那一个文件更新缓存（秒级、只读 8KB head），不重扫全部
 /// - 标题只读取文件**前 8KB**（第一条 user 消息通常在文件开头），绝不读完整 26MB 文件
 /// - 目录名已编码路径（`-Users-caomunian-Study-cute` → `/Users/caomunian/Study/cute`），
 ///   cwd 仅作补充，不强依赖全文解析
@@ -13,6 +15,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
+use notify_debouncer_full::notify::{self, RecursiveMode, Watcher};
 use serde::Deserialize;
 
 /// 一个外部 agent 会话的摘要信息
@@ -36,49 +39,56 @@ struct AgentSource {
     projects_dir: PathBuf,
 }
 
-/// 全局缓存：扫描一次后保存，UI 只查这里
+/// 全局缓存：扫描后保存，UI 只查这里
 pub struct ExternalAgentCache {
     /// 按目录分组的所有会话
     by_dir: Arc<Mutex<HashMap<PathBuf, Vec<ExternalAgentSession>>>>,
-    /// 是否已完成首次扫描
-    scanned: Arc<Mutex<bool>>,
+    /// 上次扫描完成时间（用于增量刷新判断）。None = 从未扫描过。
+    last_scan_complete: Arc<Mutex<Option<SystemTime>>>,
+    /// 是否有扫描线程正在运行（避免并发重复扫描）
+    scanning: Arc<Mutex<bool>>,
 }
+
+/// 增量刷新间隔：距上次扫描超过此时长，菜单打开时触发重新扫描。
+/// 30 秒——会话结束后重新打开菜单即可看到新会话。
+const RESCAN_INTERVAL: std::time::Duration = std::time::Duration::from_secs(30);
 
 impl ExternalAgentCache {
     pub fn new() -> Self {
         Self {
             by_dir: Arc::new(Mutex::new(HashMap::new())),
-            scanned: Arc::new(Mutex::new(false)),
+            last_scan_complete: Arc::new(Mutex::new(None)),
+            scanning: Arc::new(Mutex::new(false)),
         }
     }
 
-    /// 在子线程中执行完整扫描（只调用一次）
-    pub fn scan_in_background(&self) {
-        let cache = self.by_dir.clone();
-        let scanned_flag = self.scanned.clone();
-        std::thread::spawn(move || {
-            let scanner = ExternalAgentScanner::new();
-            let result = scanner.scan_all();
-            *cache.lock().unwrap() = result;
-            *scanned_flag.lock().unwrap() = true;
-        });
-    }
-
-    /// 从缓存中查询指定目录的会话（非阻塞，O(1) 查表）
+    /// 从缓存中查询指定目录的会话（非阻塞，O(1) 查表）。
+    ///
+    /// 容错处理：若后台扫描线程 panic 导致锁毒化，这里取毒锁时拿回内部数据
+    /// （最后一次写回的缓存），而不是让 UI 线程跟着 panic。
     pub fn sessions_for_directory(&self, dir: &Path) -> Vec<ExternalAgentSession> {
-        let guard = self.by_dir.lock().unwrap();
+        let mut guard = match self.by_dir.lock() {
+            Ok(g) => g,
+            // 锁毒化（后台线程 panic），取回内部数据
+            Err(e) => e.into_inner(),
+        };
         let result = guard.get(dir).cloned().unwrap_or_default();
         log::info!(
-            "[external_agent] 查询目录 {:?} → 命中 {} 条会话 (缓存目录总数={})",
+            "[external_agent] 查询 {:?} → 命中 {} 条 (缓存 key 数={}, 该 key 精确匹配={})",
             dir,
             result.len(),
-            guard.len()
+            guard.len(),
+            guard.contains_key(dir)
         );
         result
     }
 
     pub fn is_scanned(&self) -> bool {
-        *self.scanned.lock().unwrap()
+        let guard = match self.last_scan_complete.lock() {
+            Ok(g) => g,
+            Err(e) => e.into_inner(),
+        };
+        guard.is_some()
     }
 }
 
@@ -93,27 +103,159 @@ pub fn global_cache() -> &'static ExternalAgentCache {
 }
 
 impl ExternalAgentCache {
-    /// 若尚未扫描，则启动后台扫描（幂等）
+    /// 若从未扫描过，立即启动后台扫描；若距上次扫描完成超过 RESCAN_INTERVAL，
+    /// 也重新扫描（增量刷新，让用户新开的会话能出现在 sidecar 里）。
+    /// 已有扫描线程在跑时不重复 spawn。
     pub fn ensure_scan_started(&self) {
-        let mut scanned = self.scanned.lock().unwrap();
-        if !*scanned {
-            *scanned = true; // 先置位，防止重复启动
-            self.scan_in_background_inner();
+        let mut last_complete = match self.last_scan_complete.lock() {
+            Ok(g) => g,
+            Err(e) => e.into_inner(),
+        };
+        let need_scan = match *last_complete {
+            None => true,
+            Some(t) => SystemTime::now()
+                .duration_since(t)
+                .map(|d| d > RESCAN_INTERVAL)
+                .unwrap_or(true),
+        };
+        if !need_scan {
+            return;
         }
+        // 检查是否有扫描线程在跑
+        let mut scanning = match self.scanning.lock() {
+            Ok(g) => g,
+            Err(e) => e.into_inner(),
+        };
+        if *scanning {
+            return;
+        }
+        *scanning = true;
+        drop(last_complete);
+        drop(scanning);
+        self.scan_in_background_inner();
     }
 
     fn scan_in_background_inner(&self) {
-        // scanned 已置位，这里直接启动线程
         let cache = self.by_dir.clone();
+        let last_complete = self.last_scan_complete.clone();
+        let scanning = self.scanning.clone();
         std::thread::spawn(move || {
             log::info!("[external_agent] 后台扫描线程启动");
             let scanner = ExternalAgentScanner::new();
             let result = scanner.scan_all();
             let total = result.values().map(|v| v.len()).sum::<usize>();
             log::info!("[external_agent] 扫描完成，目录数={} 总会话数={}", result.len(), total);
-            *cache.lock().unwrap() = result;
+            // 容错写回：锁毒化也能更新缓存
+            match cache.lock() {
+                Ok(mut g) => {
+                    log::info!(
+                        "[external_agent] 写回缓存，key 数={}，含 code-projects={}，前5个 key={:?}",
+                        result.len(),
+                        result.keys().any(|k| k.to_string_lossy().contains("code-projects")),
+                        result.keys().take(5).collect::<Vec<_>>()
+                    );
+                    *g = result;
+                }
+                Err(e) => *e.into_inner() = result,
+            }
+            // 标记扫描完成时间，释放 scanning 标记
+            let now = SystemTime::now();
+            match last_complete.lock() {
+                Ok(mut g) => *g = Some(now),
+                Err(e) => *e.into_inner() = Some(now),
+            }
+            match scanning.lock() {
+                Ok(mut g) => *g = false,
+                Err(e) => *e.into_inner() = false,
+            }
+            // 扫描完成后启动文件监听（只启一次），新会话写入即时增量更新
+            start_file_watcher(cache);
         });
     }
+}
+
+/// 启动文件监听线程，监听所有 agent 的 projects 目录。
+/// 收到 JSONL 变化事件后只解析那一个文件，增量更新缓存。
+/// 用 std::sync::OnceLock 保证只启动一次。
+fn start_file_watcher(cache: Arc<Mutex<HashMap<PathBuf, Vec<ExternalAgentSession>>>>) {
+    static STARTED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+    if STARTED.set(()).is_err() {
+        return; // 已经启动过
+    }
+
+    std::thread::Builder::new()
+        .name("external-agent-fs-watcher".into())
+        .spawn(move || {
+            let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"));
+            let mut watch_roots = Vec::new();
+            for agent_name in &["claude", "qoder"] {
+                let projects_dir = home.join(format!(".{}/projects", agent_name));
+                if projects_dir.is_dir() {
+                    watch_roots.push(projects_dir);
+                }
+            }
+            if watch_roots.is_empty() {
+                return;
+            }
+
+            // 用 notify::RecommendedWatcher + channel，回调里只收集路径。
+            // 通过 Watcher trait 的 new 构造（跨平台：macOS=FsEventWatcher 等）。
+            let (tx, rx) = std::sync::mpsc::channel();
+            let mut watcher: notify::RecommendedWatcher = match Watcher::new(
+                move |res: notify::Result<notify::Event>| {
+                    if let Ok(ev) = res {
+                        for p in &ev.paths {
+                            if p.extension().and_then(|e| e.to_str()) == Some("jsonl") {
+                                let _ = tx.send(p.clone());
+                            }
+                        }
+                    }
+                },
+                notify::Config::default(),
+            ) {
+                Ok(w) => w,
+                Err(e) => {
+                    log::warn!("[external_agent] 启动文件监听失败: {e:?}");
+                    return;
+                }
+            };
+
+            for root in &watch_roots {
+                if let Err(e) = watcher.watch(root, RecursiveMode::Recursive) {
+                    log::warn!("[external_agent] 监听 {root:?} 失败: {e:?}");
+                }
+            }
+            log::info!(
+                "[external_agent] 文件监听已启动，监听 {} 个根目录",
+                watch_roots.len()
+            );
+
+            // 保持 watcher 不被 drop：事件循环里持有它
+            let scanner = ExternalAgentScanner::new();
+            for file_path in rx {
+                // 增量解析单个文件
+                let Some(session) = scanner.parse_file(&file_path) else {
+                    continue;
+                };
+                // 容错更新缓存
+                let mut guard = match cache.lock() {
+                    Ok(g) => g,
+                    Err(e) => e.into_inner(),
+                };
+                for dir in &session.directories {
+                    let sessions = guard.entry(dir.clone()).or_default();
+                    // 删掉同 id+agent 的旧条目，再插入新条目
+                    sessions.retain(|s| {
+                        !(s.session_id == session.session_id
+                            && s.agent_type == session.agent_type)
+                    });
+                    sessions.push(session.clone());
+                    sessions.sort_by(|a, b| b.last_modified.cmp(&a.last_modified));
+                }
+            }
+            log::info!("[external_agent] 文件监听线程退出");
+        })
+        .ok();
 }
 
 pub struct ExternalAgentScanner {
@@ -143,18 +285,13 @@ impl ExternalAgentScanner {
     /// 在子线程调用，可安全读取全部文件
     pub fn scan_all(&self) -> HashMap<PathBuf, Vec<ExternalAgentSession>> {
         let mut by_dir: HashMap<PathBuf, Vec<ExternalAgentSession>> = HashMap::new();
-        let now = SystemTime::now();
-        // 排除最近 1 分钟内修改的会话（可能是当前正在运行的）
-        let one_minute_ago = now
-            .checked_sub(std::time::Duration::from_secs(60))
-            .unwrap_or(now);
 
         for source in &self.sources {
             for session in self.scan_source(source) {
-                // 排除最近 1 分钟内修改的会话
-                if session.last_modified > one_minute_ago {
-                    continue;
-                }
+                log::info!(
+                    "[external_agent] scan_all session: id={} agent={} dirs={:?}",
+                    session.session_id, session.agent_type, session.directories
+                );
                 for dir in &session.directories {
                     by_dir.entry(dir.clone()).or_default().push(session.clone());
                 }
@@ -230,6 +367,59 @@ impl ExternalAgentScanner {
 
         sessions
     }
+
+    /// 增量解析单个 JSONL 文件，返回其会话信息。
+    /// 用于文件监听回调：收到文件变更事件后只解析那一个文件，不重扫全部。
+    /// 路径形如 ~/.claude/projects/-Users-.../<uuid>.jsonl，
+    /// 从中反推 agent_type 与解码后的目录。
+    pub fn parse_file(&self, file_path: &Path) -> Option<ExternalAgentSession> {
+        // 验证是 .jsonl 文件
+        if file_path.extension().and_then(|e| e.to_str()) != Some("jsonl") {
+            return None;
+        }
+
+        // 反推 agent_type：路径里应该含 ".<agent>/projects"
+        let agent_type = self.sources.iter().find_map(|s| {
+            // s.projects_dir 形如 ~/.claude/projects
+            let projects_dir_str = s.projects_dir.to_string_lossy();
+            let file_str = file_path.to_string_lossy();
+            // 用标准化比较（忽略末尾斜杠差异）
+            let norm = |p: &str| p.trim_end_matches('/').to_string();
+            if norm(&file_str).starts_with(&norm(&projects_dir_str)) {
+                Some(s.name.to_string())
+            } else {
+                None
+            }
+        })?;
+
+        // 反推 decoded_dir：文件父目录名就是编码后的目录名
+        let parent_dir = file_path.parent()?;
+        let dir_name = parent_dir.file_name()?.to_str()?;
+        let decoded_dir = decode_dir_name(dir_name);
+
+        let session_id = file_path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("")
+            .to_string();
+        if session_id.is_empty() {
+            return None;
+        }
+
+        let last_modified = fs::metadata(file_path)
+            .and_then(|m| m.modified())
+            .unwrap_or(SystemTime::UNIX_EPOCH);
+
+        let (title, directories) = parse_jsonl_session_head(file_path, &decoded_dir);
+
+        Some(ExternalAgentSession {
+            session_id,
+            agent_type,
+            title,
+            directories,
+            last_modified,
+        })
+    }
 }
 
 /// 解析目录名编码：-Users-caomunian-Study-cute → /Users/caomunian/Study/cute
@@ -237,12 +427,10 @@ fn decode_dir_name(name: &str) -> PathBuf {
     if name == "-" {
         return PathBuf::from("/");
     }
-    let path_str = if name.starts_with('-') {
-        // 第一个 - 代表 /，后面的 - 代表 /
-        let without_first = &name[1..];
-        format!("/{}", without_first.replace('-', "/"))
-    } else {
-        name.replace('-', "/")
+    // 用 strip_prefix 避免裸字节切片（&name[1..]）在非 ASCII 首字符时 panic
+    let path_str = match name.strip_prefix('-') {
+        Some(rest) => format!("/{}", rest.replace('-', "/")),
+        None => name.replace('-', "/"),
     };
     PathBuf::from(path_str)
 }
@@ -259,8 +447,6 @@ struct JsonlLine {
 
 #[derive(Deserialize, Debug)]
 struct JsonlMessage {
-    #[allow(dead_code)]
-    role: Option<String>,
     content: Option<serde_json::Value>,
 }
 
@@ -330,7 +516,15 @@ fn parse_jsonl_session_head(path: &Path, fallback_dir: &Path) -> (String, Vec<Pa
 
 fn extract_text(content: &serde_json::Value) -> String {
     match content {
-        serde_json::Value::String(s) => s.clone(),
+        serde_json::Value::String(s) => {
+            // 跳过系统注入的前缀消息（如 <local-command-caveat>、<system-reminder>），
+            // 这些不是用户真正的提问，用作标题会误导。
+            let trimmed = s.trim_start();
+            if trimmed.starts_with('<') && trimmed.contains('>') {
+                return String::new();
+            }
+            s.clone()
+        }
         serde_json::Value::Array(arr) => {
             let mut text = String::new();
             for item in arr {
