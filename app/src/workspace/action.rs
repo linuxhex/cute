@@ -172,6 +172,12 @@ pub enum WorkspaceAction {
     OpenDirectoryInNewTab {
         path: PathBuf,
     },
+    /// Cute: Open an external agent session (claude -r, qoder -r, etc.)
+    OpenExternalAgentSession {
+        session_id: String,
+        agent_type: String,
+        directory: PathBuf,
+    },
     AddTerminalTab {
         hide_homepage: bool,
     },
@@ -923,6 +929,7 @@ impl WorkspaceAction {
             | OpenBranchSelector { .. }
             | OpenBranchSelectorFromChip { .. }
             | OpenDirectoryInNewTab { .. } => false,
+            OpenExternalAgentSession { .. } => false,
             #[cfg(debug_assertions)]
             ShowHoaOnboardingFlow => false,
             #[cfg(target_family = "wasm")]

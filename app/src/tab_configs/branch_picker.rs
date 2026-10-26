@@ -136,9 +136,11 @@ impl BranchPicker {
             async move {
                 let branches = match known_main {
                     Some(ref main) => {
-                        get_all_branches_with_known_main(&cwd, main, None, false).await
+                        // include_remotes=true：下拉列出远程分支（origin/xxx），与 IDEA 一致；
+                        // 远端分支名自带 origin/ 前缀，天然与本地分支区分
+                        get_all_branches_with_known_main(&cwd, main, None, true).await
                     }
-                    None => get_all_branches(&cwd, None, false).await,
+                    None => get_all_branches(&cwd, None, true).await,
                 };
 
                 // git for-each-ref only lists refs backed by actual commits,

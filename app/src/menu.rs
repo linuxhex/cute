@@ -473,6 +473,11 @@ pub struct MenuItemFields<A: Action + Clone> {
     /// [`MenuItemLabel::Text`] labels — multiline/stacked/labeled/icon/custom
     /// variants ignore this field.
     clip_config: Option<ClipConfig>,
+    /// Optional override for the save-position id used to anchor sibling overlays
+    /// (e.g. sidecar menus). When `None`, the item's `label()` is used, which
+    /// can collide across items sharing the same label (e.g. two "hubble"
+    /// directories). Set this to a unique value (e.g. full path) to disambiguate.
+    save_position_id: Option<String>,
 }
 
 impl<A: Action + Clone> std::fmt::Debug for MenuItemFields<A> {
@@ -514,6 +519,7 @@ impl<A: Action + Clone> MenuItemFields<A> {
             override_hover_background_color: None,
             icon_size_override: None,
             clip_config: None,
+            save_position_id: None,
         }
     }
 
@@ -544,6 +550,7 @@ impl<A: Action + Clone> MenuItemFields<A> {
             override_hover_background_color: None,
             icon_size_override: None,
             clip_config: None,
+            save_position_id: None,
         }
     }
 
@@ -577,6 +584,7 @@ impl<A: Action + Clone> MenuItemFields<A> {
             override_hover_background_color: None,
             icon_size_override: None,
             clip_config: None,
+            save_position_id: None,
         }
     }
 
@@ -613,6 +621,7 @@ impl<A: Action + Clone> MenuItemFields<A> {
             override_hover_background_color: None,
             icon_size_override: None,
             clip_config: None,
+            save_position_id: None,
         }
     }
 
@@ -647,6 +656,7 @@ impl<A: Action + Clone> MenuItemFields<A> {
             override_hover_background_color: None,
             icon_size_override: None,
             clip_config: None,
+            save_position_id: None,
         }
     }
 
@@ -680,6 +690,7 @@ impl<A: Action + Clone> MenuItemFields<A> {
             override_hover_background_color: None,
             icon_size_override: None,
             clip_config: None,
+            save_position_id: None,
         }
     }
 
@@ -710,6 +721,7 @@ impl<A: Action + Clone> MenuItemFields<A> {
             override_hover_background_color: None,
             icon_size_override: None,
             clip_config: None,
+            save_position_id: None,
         }
     }
 
@@ -762,6 +774,7 @@ impl<A: Action + Clone> MenuItemFields<A> {
             override_hover_background_color: self.override_hover_background_color,
             icon_size_override: self.icon_size_override,
             clip_config: self.clip_config,
+            save_position_id: self.save_position_id,
         }
     }
 
@@ -823,6 +836,14 @@ impl<A: Action + Clone> MenuItemFields<A> {
     /// The default is `appearance.ui_font_size()`.
     pub fn with_icon_size_override(mut self, size: f32) -> Self {
         self.icon_size_override = Some(size);
+        self
+    }
+
+    /// Sets a unique save-position id used to anchor sibling overlays (e.g.
+    /// sidecar menus). Defaults to the item's label, which can collide across
+    /// same-labeled items. Prefer a stable unique value such as a full path.
+    pub fn with_save_position_id(mut self, id: impl Into<String>) -> Self {
+        self.save_position_id = Some(id.into());
         self
     }
 
@@ -929,6 +950,14 @@ impl<A: Action + Clone> MenuItemFields<A> {
 
     pub fn label(&self) -> &str {
         self.element.label().unwrap_or_default()
+    }
+
+    /// Returns the save-position id for this item: the explicit override if set,
+    /// otherwise the label. Used to anchor sibling overlays (e.g. sidecar menus).
+    pub fn save_position_id(&self) -> &str {
+        self.save_position_id
+            .as_deref()
+            .unwrap_or_else(|| self.label())
     }
 
     pub fn is_disabled(&self) -> bool {
@@ -1456,7 +1485,8 @@ impl<A: Action + Clone> MenuItemFields<A> {
                 .finish();
         }
 
-        SavePosition::new(element, self.label()).finish()
+        let save_position_id = self.save_position_id.as_deref().unwrap_or_else(|| self.label());
+        SavePosition::new(element, save_position_id).finish()
     }
 }
 

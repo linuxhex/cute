@@ -2243,6 +2243,57 @@ impl BlocklistAIHistoryModel {
         self.all_conversations_metadata.get(conversation_id)
     }
 
+    /// 返回在指定目录下发起的会话元数据，按最近活跃倒序，供"目录历史 → 会话二级列表"使用。
+    ///
+    /// 包含本地已有完整数据的会话（`has_local_data`）；纯云端会话需异步拉取后才会进入该列表。
+    /// 目录匹配基于路径 components 归一化，容忍 `~/x` 与 `/Users/u/x` 之外的书写差异（如多余 `./`）。
+    pub fn local_conversations_in_directory(
+        &self,
+        directory: &std::path::Path,
+    ) -> Vec<AIConversationId> {
+        let target = normalize_dir_for_compare(directory);
+
+        // 调试：统计元数据池中的会话情况，定位"取不到会话"的根因
+        let total = self.all_conversations_metadata.len();
+        let with_local = self.all_conversations_metadata.values().filter(|m| m.has_local_data).count();
+        let with_dir = self.all_conversations_metadata.values()
+            .filter(|m| m.has_local_data && m.initial_working_directory.is_some())
+            .count();
+        log::info!(
+            "[cwork-debug] local_conversations_in_directory: target={:?} total={} has_local={} has_dir={}",
+            directory, total, with_local, with_dir
+        );
+        // 打印前 5 个会话的目录，确认存储格式
+        for (i, (_, m)) in self.all_conversations_metadata.iter().take(5).enumerate() {
+            log::info!(
+                "[cwork-debug]   conv[{}]: has_local={} dir={:?} title={:?}",
+                i, m.has_local_data, m.initial_working_directory, m.title
+            );
+        }
+
+        let mut matched: Vec<(&AIConversationMetadata, AIConversationId)> = self
+            .all_conversations_metadata
+            .iter()
+            .filter(|(_, m)| m.has_local_data)
+            .filter(|(_, m)| {
+                m.initial_working_directory
+                    .as_deref()
+                    .map(|dir| normalize_dir_for_compare(std::path::Path::new(dir)) == target)
+                    .unwrap_or(false)
+            })
+            .map(|(id, m)| (m, *id))
+            .collect();
+
+        log::info!(
+            "[cwork-debug]   matched={} for target={:?}",
+            matched.len(), directory
+        );
+
+        // 最近活跃的会话排在最前，与目录历史的"最近使用"心智一致
+        matched.sort_by(|a, b| b.0.last_modified_at.cmp(&a.0.last_modified_at));
+        matched.into_iter().map(|(_, id)| id).collect()
+    }
+
     /// Returns whether a conversation can be shared.
     ///
     /// A conversation can be shared if we have server metadata available
@@ -2944,3 +2995,40 @@ pub const FORK_PREFIX: &str = "(Fork) ";
 /// The prefix used when saving a conversation before a rewind operation.
 pub const PRE_REWIND_PREFIX: &str = "(Pre-Rewind) ";
 
+
+/// 目录路径归一化，用于会话归属目录的比较：按 components 收集，消除 `./`、重复分隔符等书写差异。
+/// 注意：不做 symlink/canonicalize 解析，符号链接场景以书写形式为准（与目录历史的存储形式一致）。
+fn normalize_dir_for_compare(path: &std::path::Path) -> Vec<std::ffi::OsString> {
+    path.components()
+        .filter(|c| !matches!(c, std::path::Component::CurDir))
+        .map(|c| c.as_os_str().to_os_string())
+        .collect()
+}
+
+#[cfg(test)]
+mod directory_tests {
+    use super::{normalize_dir_for_compare, BlocklistAIHistoryModel};
+    use std::path::Path;
+
+    #[test]
+    fn normalize_strips_cur_dir_and_duplicate_separators() {
+        let a = normalize_dir_for_compare(Path::new("/Users/u/./proj"));
+        let b = normalize_dir_for_compare(Path::new("/Users/u/proj"));
+        assert_eq!(a, b);
+    }
+
+    #[test]
+    fn normalize_keeps_distinct_dirs_distinct() {
+        let a = normalize_dir_for_compare(Path::new("/Users/u/proj"));
+        let b = normalize_dir_for_compare(Path::new("/Users/u/proj2"));
+        assert_ne!(a, b);
+    }
+
+    #[test]
+    fn conversations_in_directory_empty_model_returns_empty() {
+        let model = BlocklistAIHistoryModel::new_for_test();
+        assert!(model
+            .local_conversations_in_directory(Path::new("/Users/u/proj"))
+            .is_empty());
+    }
+}

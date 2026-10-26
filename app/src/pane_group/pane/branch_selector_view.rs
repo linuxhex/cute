@@ -2075,6 +2075,22 @@ impl BranchSelectorView {
                         .finish(),
                 );
 
+                // 与上游的领先/落后提交数（IDEA 风格 ↑n ↓m），无差异时不显示
+                if branch.ahead > 0 || branch.behind > 0 {
+                    let mut track = String::new();
+                    if branch.ahead > 0 {
+                        track.push_str(&format!("↑{}", branch.ahead));
+                    }
+                    if branch.behind > 0 {
+                        track.push_str(&format!("↓{}", branch.behind));
+                    }
+                    row1.add_child(
+                        Text::new(track, font_family, font_size * 0.8)
+                            .with_color(theme.sub_text_color(theme.surface_1()).into_solid())
+                            .finish(),
+                    );
+                }
+
                 branch_item.add_child(row1.finish());
 
                 // 第二行：提交信息

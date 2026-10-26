@@ -29,6 +29,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use ::settings::{Setting, ToggleableSetting};
 use ai::index::full_source_code_embedding::manager::CodebaseIndexManager;
 use chrono;
+use chrono::TimeZone;
 #[cfg(target_os = "macos")]
 use command::blocking::Command;
 
@@ -653,6 +654,16 @@ type WorkspaceMenuHandles = (
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum NewSessionSidecarSelection {
     OpenWorktreeRepo { repo_path: String },
+    /// 打开 cute 自己管理的会话
+    OpenCuteConversation {
+        conversation_id: crate::ai::agent::conversation::AIConversationId,
+    },
+    /// 打开外部 agent（claude、qoder 等）的会话
+    OpenExternalAgentSession {
+        session_id: String,
+        agent_type: String,
+        directory: PathBuf,
+    },
 }
 
 #[derive(Debug, Default)]
@@ -994,12 +1005,13 @@ impl Workspace {
         };
 
         // Optimized: Get all local branches with last commit info in ONE command
-        // Format: %(refname:short) %(objectname:short) %(subject) %(authorname) %(authoremail) %(authordate:unix)
+        // Format: %(refname:short) %(objectname:short) %(subject) %(authorname) %(authoremail) %(authordate:unix) %(upstream:track)
+        // 最后一列 upstream:track 一次性拿到与上游的领先/落后关系（形如 "[ahead 2, behind 1]"），避免逐分支额外进程
         if let Some(stdout) = run_git_with_path(&[
             "for-each-ref",
             "--sort=-committerdate",
             "--count=50",  // 限制加载数量,避免分支过多
-            "--format=%(refname:short)	%(objectname:short)	%(subject)	%(authorname)	%(authoremail)	%(authordate:unix)",
+            "--format=%(refname:short)	%(objectname:short)	%(subject)	%(authorname)	%(authoremail)	%(authordate:unix)	%(upstream:track)",
             "refs/heads/",
         ]) {
             for line in stdout.lines() {
@@ -1008,6 +1020,9 @@ impl Workspace {
                     let branch_name = parts[0].to_string();
                     let is_current = current_branch.as_ref() == Some(&branch_name);
                     let timestamp = parts[5].parse::<i64>().ok();
+                    // 解析 upstream:track（"[ahead 2, behind 1]" / "[ahead 3]" / "[gone]" / 空）
+                    let (ahead, behind) =
+                        crate::util::git::parse_upstream_track(parts.get(6).copied().unwrap_or(""));
 
                     let last_commit = timestamp.map(|ts| {
                         crate::workspace::branch_selector::CommitInfo {
@@ -1034,8 +1049,8 @@ impl Workspace {
                         recent_commits: Vec::new(), // 延迟加载
                         graph_lines: Vec::new(),    // 延迟加载
                         commit_row_indices: Vec::new(),
-                        ahead: 0,
-                        behind: 0,
+                        ahead,
+                        behind,
                     });
                 }
             }
@@ -1072,6 +1087,9 @@ impl Workspace {
                         continue;
                     }
 
+                    // 远程分支名保留 origin/ 前缀，与本地同名分支明确区分（IDEA 风格）
+                    let display_name = format!("{}/{}", remote_name, branch_name);
+
                     let timestamp = parts[5].parse::<i64>().ok();
                     let last_commit = timestamp.map(|ts| {
                         crate::workspace::branch_selector::CommitInfo {
@@ -1089,7 +1107,7 @@ impl Workspace {
                     });
 
                     branches.push(BranchInfo {
-                        name: branch_name,
+                        name: display_name,
                         full_name: full_ref_name.to_string(),
                         is_current: false,
                         is_remote: true,
@@ -5663,6 +5681,7 @@ impl Workspace {
 
         // Cute: Show recent workspaces from history (exclude currently open ones)
         // 上限 20：历史按最近使用排序，新打开的目录自然把最旧的挤出列表
+        let history_model = BlocklistAIHistoryModel::as_ref(ctx);
         let workspaces: Vec<_> = PersistedWorkspace::as_ref(ctx)
             .workspaces()
             .filter(|workspace| !open_directories.contains(&workspace.path))
@@ -5675,10 +5694,22 @@ impl Workspace {
                 .file_name()
                 .map(|n| n.to_string_lossy().to_string())
                 .unwrap_or_else(|| path.display().to_string());
-            let item = MenuItemFields::new(display_name)
-                .with_on_select_action(WorkspaceAction::OpenDirectoryInNewTab { path })
-                .with_icon(icons::Icon::Folder);
-            menu_items.push(item.into_item());
+
+            // 目录项：点击直接打开目录；hover 时右侧 sidecar 展示该目录下的会话
+            //（会话列表见 configure_directory_sessions_sidecar，不再平铺在目录下方）
+            //
+            // Cute: 用完整路径作为 save-position id，避免同名目录（如两个 hubble）
+            // 导致 sidecar 锚点冲突。显示文本仍是目录名。
+            let position_id = path.display().to_string();
+            menu_items.push(
+                MenuItemFields::new(display_name)
+                    .with_save_position_id(position_id)
+                    .with_icon(icons::Icon::Folder)
+                    .with_on_select_action(WorkspaceAction::OpenDirectoryInNewTab {
+                        path: path.clone(),
+                    })
+                    .into_item(),
+            );
         }
 
         menu_items
@@ -6490,6 +6521,60 @@ impl Workspace {
             EMPTY_BLOCK_LISTS.clone(),
             None,
             ctx,
+        );
+
+        // 注册到 workspace 历史，确保目录出现在下拉列表中
+        PersistedWorkspace::handle(ctx).update(ctx, |persisted, ctx| {
+            persisted.ensure_workspace_for_path(&path);
+            ctx.notify();
+        });
+    }
+
+    /// 打开外部 agent 会话：在指定目录下新开终端，执行 `agent -r <session_id>` 恢复会话
+    fn open_external_agent_session(
+        &mut self,
+        session_id: String,
+        agent_type: String,
+        directory: PathBuf,
+        ctx: &mut ViewContext<Self>,
+    ) {
+        // 在该目录下新开一个终端 tab
+        let options = NewTerminalOptions::default().with_initial_directory(directory.clone());
+        self.add_tab_with_pane_layout(
+            PanesLayout::SingleTerminal(Box::new(options)),
+            EMPTY_BLOCK_LISTS.clone(),
+            None,
+            ctx,
+        );
+
+        // 注册到 workspace 历史
+        PersistedWorkspace::handle(ctx).update(ctx, |persisted, ctx| {
+            persisted.ensure_workspace_for_path(&directory);
+            ctx.notify();
+        });
+
+        // 在新 tab 的终端输入框填充并执行恢复命令（claude -r <session_id> / qoder -r <session_id>）
+        let command = format!(
+            "{} -r {}",
+            agent_type,
+            shell_words::quote(&session_id)
+        );
+        if let Some(input_handle) = self.get_active_input_view_handle(ctx) {
+            input_handle.update(ctx, |input_view, ctx| {
+                input_view.replace_buffer_content(&command, ctx);
+                input_view.run_command_in_synced_terminal_input(ctx);
+            });
+        } else {
+            log::warn!(
+                "Opening external agent session {} but no active input view to run command",
+                session_id
+            );
+        }
+        log::info!(
+            "Opening external agent session: {} in {} (agent: {})",
+            session_id,
+            directory.display(),
+            agent_type
         );
     }
 
@@ -7491,9 +7576,30 @@ impl Workspace {
         selection: NewSessionSidecarSelection,
         ctx: &mut ViewContext<Self>,
     ) {
+        log::info!("[sidecar] execute_new_session_sidecar_selection 进入，selection={:?}", selection);
         match selection {
             NewSessionSidecarSelection::OpenWorktreeRepo { repo_path } => {
                 self.open_worktree_in_repo(repo_path, ctx);
+            }
+            NewSessionSidecarSelection::OpenCuteConversation { conversation_id } => {
+                ctx.dispatch_typed_action(&WorkspaceAction::RestoreOrNavigateToConversation {
+                    pane_view_locator: None,
+                    window_id: None,
+                    conversation_id,
+                    terminal_view_id: None,
+                    restore_layout: Some(RestoreConversationLayout::NewTab),
+                });
+            }
+            NewSessionSidecarSelection::OpenExternalAgentSession {
+                session_id,
+                agent_type,
+                directory,
+            } => {
+                ctx.dispatch_typed_action(&WorkspaceAction::OpenExternalAgentSession {
+                    session_id,
+                    agent_type,
+                    directory,
+                });
             }
         }
     }
@@ -7552,8 +7658,11 @@ impl Workspace {
         match event {
             MenuEvent::Close { via_select_item } => {
                 let selection = if *via_select_item {
-                    self.selected_new_session_sidecar_selection(ctx)
+                    let s = self.selected_new_session_sidecar_selection(ctx);
+                    log::info!("[sidecar] Close(via_select=true)，selected={:?}", s);
+                    s
                 } else {
+                    log::info!("[sidecar] Close(via_select=false)");
                     None
                 };
                 log::info!(
@@ -7770,6 +7879,95 @@ impl Workspace {
         ctx.focus(&self.worktree_sidecar_search_editor);
     }
 
+    /// hover 到目录项时，在右侧 sidecar 中展示该目录下的会话
+    /// （cute 自己的会话 + 外部 agent 的会话），类似模型选择的二级列表。
+    fn configure_directory_sessions_sidecar(
+        &mut self,
+        directory: &std::path::Path,
+        hovered_index: usize,
+        ctx: &mut ViewContext<Self>,
+    ) {
+        let mut items: Vec<MenuItem<NewSessionSidecarSelection>> = Vec::new();
+
+        // 1. cute 自己管理的会话
+        let history_model = BlocklistAIHistoryModel::as_ref(ctx);
+        let conversation_ids = history_model.local_conversations_in_directory(directory);
+        for conversation_id in conversation_ids.iter().take(8) {
+            let Some(metadata) = history_model.get_conversation_metadata(conversation_id) else {
+                continue;
+            };
+            let mut title = if metadata.title.is_empty() {
+                metadata.initial_query.clone()
+            } else {
+                metadata.title.clone()
+            };
+            if title.is_empty() {
+                title = "（无标题会话）".to_string();
+            }
+            if title.chars().count() > 28 {
+                title = format!("{}…", title.chars().take(28).collect::<String>());
+            }
+            let timestamp = chrono::Local.from_utc_datetime(&metadata.last_modified_at);
+            items.push(
+                MenuItemFields::new(title)
+                    .with_timestamp(timestamp)
+                    .with_on_select_action(NewSessionSidecarSelection::OpenCuteConversation {
+                        conversation_id: *conversation_id,
+                    })
+                    .into_item(),
+            );
+        }
+
+        // 2. 外部 agent（claude、qoder 等）的会话（读全局缓存，不阻塞 UI）
+        let cache = crate::ai::blocklist::external_agent_scanner::global_cache();
+        cache.ensure_scan_started();
+        for session in cache.sessions_for_directory(directory).iter().take(8) {
+            let mut title = session.title.clone();
+            if title.chars().count() > 28 {
+                title = format!("{}…", title.chars().take(28).collect::<String>());
+            }
+            let display_title = format!("[{}] {}", session.agent_type, title);
+            let timestamp = chrono::DateTime::<chrono::Local>::from(session.last_modified);
+            items.push(
+                MenuItemFields::new(display_title)
+                    .with_timestamp(timestamp)
+                    .with_on_select_action(NewSessionSidecarSelection::OpenExternalAgentSession {
+                        session_id: session.session_id.clone(),
+                        agent_type: session.agent_type.clone(),
+                        directory: directory.to_path_buf(),
+                    })
+                    .into_item(),
+            );
+        }
+
+        // 没有会话时给一个不可点的占位项
+        if items.is_empty() {
+            items.push(
+                MenuItemFields::new("（该目录暂无 agent 会话）")
+                    .with_no_interaction_on_hover()
+                    .into_item(),
+            );
+        }
+
+        self.new_session_sidecar_menu.update(ctx, |menu, view_ctx| {
+            menu.set_items(items, view_ctx);
+            menu.clear_pinned_header_builder();
+            menu.clear_pinned_footer_builder();
+            menu.set_content_padding_overrides(None, None);
+        });
+
+        self.worktree_sidecar_active = false;
+        self.tab_config_action_sidecar_item = None;
+        self.show_new_session_sidecar = true;
+
+        let sidecar_rect = ctx
+            .element_position_by_id_at_last_frame(self.window_id, NEW_SESSION_SIDECAR_POSITION_ID);
+        self.new_session_dropdown_menu.update(ctx, |menu, _| {
+            menu.set_safe_zone_target(sidecar_rect);
+            menu.set_submenu_being_shown_for_item_index(Some(hovered_index));
+        });
+    }
+
     fn configure_action_sidecar_for_hovered_item(
         &mut self,
         label: &str,
@@ -7898,13 +8096,27 @@ impl Workspace {
             return;
         };
 
-        // Check what the hovered item is by reading its label.
+        // Check what the hovered item is by reading its label and action.
         let hovered_label = self.new_session_dropdown_menu.read(ctx, |menu, _| {
             menu.items().get(hovered_index).and_then(|item| match item {
                 MenuItem::Item(fields) => Some(fields.label().to_string()),
                 _ => None,
             })
         });
+        // 目录项通过 action 识别（label 是可变目录名）
+        let hovered_directory =
+            self.new_session_dropdown_menu
+                .read(ctx, |menu, _| {
+                    menu.items().get(hovered_index).and_then(|item| match item {
+                        MenuItem::Item(fields) => match fields.on_select_action() {
+                            Some(WorkspaceAction::OpenDirectoryInNewTab { path }) => {
+                                Some(path.clone())
+                            }
+                            _ => None,
+                        },
+                        _ => None,
+                    })
+                });
 
         // Separator or non-labeled item — hide sidecar.
         let Some(label) = hovered_label else {
@@ -7918,6 +8130,13 @@ impl Workspace {
             }
             return;
         };
+
+        // hover 到目录项：右侧展示该目录下的会话列表
+        if let Some(directory) = hovered_directory {
+            self.configure_directory_sessions_sidecar(&directory, hovered_index, ctx);
+            ctx.notify();
+            return;
+        }
 
         match label.as_str() {
             "New worktree config" => {
@@ -19728,6 +19947,11 @@ impl TypedActionView for Workspace {
             CloseTabGroup(group_id) => self.close_tab_group(*group_id, ctx),
             ToggleTabGroupCollapsed(group_id) => self.toggle_tab_group_collapsed(*group_id, ctx),
             OpenDirectoryInNewTab { path } => self.open_directory_in_new_tab(path.clone(), ctx),
+            OpenExternalAgentSession {
+                session_id,
+                agent_type,
+                directory,
+            } => self.open_external_agent_session(session_id.clone(), agent_type.clone(), directory.clone(), ctx),
             AddDefaultTab => {
                 let effective_mode = AISettings::as_ref(ctx).default_session_mode(ctx);
                 match effective_mode {
@@ -21845,16 +22069,16 @@ impl View for Workspace {
 
             // Sidecar menu for submenu parents (New worktree config).
             if self.show_new_session_sidecar {
-                let anchor_label = self.new_session_dropdown_menu.read(app, |menu, _| {
+                let anchor_id = self.new_session_dropdown_menu.read(app, |menu, _| {
                     menu.hovered_index().and_then(|idx| {
                         menu.items().get(idx).and_then(|item| match item {
-                            MenuItem::Item(fields) => Some(fields.label().to_string()),
+                            MenuItem::Item(fields) => Some(fields.save_position_id().to_string()),
                             _ => None,
                         })
                     })
                 });
 
-                if let Some(anchor_label) = anchor_label {
+                if let Some(anchor_id) = anchor_id {
                     let sidecar_element = SavePosition::new(
                         ChildView::new(&self.new_session_sidecar_menu).finish(),
                         NEW_SESSION_SIDECAR_POSITION_ID,
@@ -21862,7 +22086,7 @@ impl View for Workspace {
                     .finish();
 
                     let render_left = self.should_render_sidecar_left(
-                        &anchor_label,
+                        &anchor_id,
                         NEW_SESSION_SIDECAR_WIDTH,
                         app,
                     );
@@ -21883,7 +22107,7 @@ impl View for Workspace {
                     stack.add_positioned_overlay_child(
                         sidecar_element,
                         OffsetPositioning::offset_from_save_position_element(
-                            anchor_label,
+                            anchor_id,
                             offset,
                             PositionedElementOffsetBounds::WindowByPosition,
                             parent_anchor,
@@ -21898,7 +22122,7 @@ impl View for Workspace {
                 let anchor_label = self.new_session_dropdown_menu.read(app, |menu, _| {
                     menu.hovered_index().and_then(|idx| {
                         menu.items().get(idx).and_then(|item| match item {
-                            MenuItem::Item(fields) => Some(fields.label().to_string()),
+                            MenuItem::Item(fields) => Some(fields.save_position_id().to_string()),
                             _ => None,
                         })
                     })

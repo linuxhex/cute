@@ -1412,6 +1412,22 @@ pub fn sort_branches_main_first(branches: &[BranchEntry]) -> impl Iterator<Item 
         .chain(branches.iter().filter(|entry| !entry.is_main))
 }
 
+/// 解析 `git for-each-ref` 的 `%(upstream:track)` 输出，得到本地分支与上游的领先/落后提交数。
+/// 合法输入形如 `[ahead 2, behind 1]`、`[ahead 3]`、`[behind 1]`；`[gone]`（上游已删除）与空串均视为 (0, 0)。
+pub fn parse_upstream_track(track: &str) -> (u32, u32) {
+    let mut ahead = 0;
+    let mut behind = 0;
+    for token in track.trim().trim_start_matches('[').trim_end_matches(']').split(',') {
+        let token = token.trim();
+        if let Some(count) = token.strip_prefix("ahead ") {
+            ahead = count.trim().parse().unwrap_or(0);
+        } else if let Some(count) = token.strip_prefix("behind ") {
+            behind = count.trim().parse().unwrap_or(0);
+        }
+    }
+    (ahead, behind)
+}
+
 /// Represents a parsed unified diff header.
 /// Format: `@@ -old_start,old_count +new_start,new_count @@ [optional context]`
 #[derive(Clone, Debug, PartialEq)]
@@ -1811,4 +1827,31 @@ pub fn get_upstream_ref_sync(repo_path: &Path) -> Option<String> {
 #[cfg(not(feature = "local_fs"))]
 pub fn get_upstream_ref_sync(_repo_path: &Path) -> Option<String> {
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_upstream_track;
+
+    #[test]
+    fn parse_upstream_track_ahead_and_behind() {
+        assert_eq!(parse_upstream_track("[ahead 2, behind 1]"), (2, 1));
+    }
+
+    #[test]
+    fn parse_upstream_track_ahead_only() {
+        assert_eq!(parse_upstream_track("[ahead 3]"), (3, 0));
+    }
+
+    #[test]
+    fn parse_upstream_track_behind_only() {
+        assert_eq!(parse_upstream_track("[behind 7]"), (0, 7));
+    }
+
+    #[test]
+    fn parse_upstream_track_gone_or_empty_is_zero() {
+        // 上游已删除 / 未设置上游时都视为与上游无差异
+        assert_eq!(parse_upstream_track("[gone]"), (0, 0));
+        assert_eq!(parse_upstream_track(""), (0, 0));
+    }
 }

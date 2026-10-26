@@ -14,6 +14,8 @@ mod passive_suggestions;
 pub(crate) mod queued_query;
 pub(super) use controller::RequestInput;
 pub mod history_model;
+pub mod external_agent_scanner;
+pub use external_agent_scanner::{ExternalAgentCache, ExternalAgentScanner, ExternalAgentSession};
 pub mod inline_action;
 mod input_model;
 mod permissions;
