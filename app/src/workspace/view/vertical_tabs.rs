@@ -3657,7 +3657,8 @@ impl PaneGroup {
             | IPaneType::NetworkLog
             | IPaneType::Welcome
             | IPaneType::BranchSelector
-            | IPaneType::DeferredPlaceholder => TypedPane::Other,
+            | IPaneType::DeferredPlaceholder
+            | IPaneType::AgentGroup => TypedPane::Other,
             #[cfg(test)]
             IPaneType::Dummy => TypedPane::Other,
         }

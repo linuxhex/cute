@@ -90,6 +90,7 @@ use crate::local_storage_types::FileNotebookView;
 use crate::palette::PaletteMode;
 use crate::pane_group::focus_state::PaneGroupFocusEvent;
 use crate::pane_group::pane::get_started_pane::GetStartedPane;
+use crate::pane_group::pane::agent_group_pane::AgentGroupPane;
 #[cfg(not(target_family = "wasm"))]
 use crate::pane_group::pane::terminal_pane::{
     host_terminal_shared_session_source_type, inherit_share_for_local_child,
@@ -2043,12 +2044,16 @@ impl PaneGroup {
                     "Environment management panes are not restored"
                 ))
             }
-            LeafContents::AgentGroup(_) => {
-                // TODO(agent-group): Implement AgentGroup pane restoration.
-                // For now, return an error so the pane is skipped during restore.
-                Err(anyhow::anyhow!(
-                    "Agent Group pane restoration not yet implemented"
-                ))
+            LeafContents::AgentGroup(snapshot) => {
+                let pane: Box<dyn AnyPaneContent + 'static> =
+                    Box::new(AgentGroupPane::restore(&snapshot, ctx)?);
+                let pane_id = pane.as_pane().id();
+                pane_contents.insert(pane_id, pane);
+                let focus = InitialFocus {
+                    focused_pane: leaf.is_focused.then_some(pane_id),
+                    active_session: None,
+                };
+                Ok((PaneData::new(pane_id), focus))
             }
         };
 

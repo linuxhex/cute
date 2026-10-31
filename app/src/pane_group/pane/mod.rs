@@ -10,6 +10,8 @@
 //! used to render a [`PaneView`] which internally renders the pane, including the [`BackingView`].
 pub(super) mod ai_document_pane;
 pub(super) mod ai_fact_pane;
+pub(super) mod agent_group_pane;
+pub(super) mod agent_group_view;
 pub(crate) mod branch_selector_pane;
 pub(crate) mod branch_selector_view;
 pub(super) mod code_diff_pane;
@@ -44,6 +46,7 @@ use cuteui::{
     View, ViewContext, ViewHandle, WeakModelHandle,
 };
 use welcome_view::WelcomeView;
+use agent_group_view::AgentGroupView;
 
 pub use self::view::{PaneHeaderAction, PaneHeaderCustomAction, PaneView, PaneViewEvent};
 use super::{ActivationReason, LeafContents, PaneGroup, PaneGroupAction};
@@ -163,6 +166,7 @@ pub(crate) enum IPaneType {
     DeferredPlaceholder,
     BranchSelector,
     NetworkLog,
+    AgentGroup,
     /// A pane type only for tests.
     #[cfg(test)]
     Dummy,
@@ -188,6 +192,7 @@ impl Display for IPaneType {
             IPaneType::DeferredPlaceholder => write!(f, "Placeholder"),
             IPaneType::BranchSelector => write!(f, "Branch Selector"),
             IPaneType::NetworkLog => write!(f, "Network Log"),
+            IPaneType::AgentGroup => write!(f, "Agent Group"),
             #[cfg(test)]
             IPaneType::Dummy => write!(f, "Dummy"),
         }
@@ -387,6 +392,18 @@ impl PaneId {
         Self::new(IPaneType::BranchSelector, branch_selector_pane_view)
     }
 
+    pub fn from_agent_group_pane_ctx(
+        ctx: &ViewContext<PaneView<AgentGroupView>>,
+    ) -> Self {
+        Self::new_from_ctx(IPaneType::AgentGroup, ctx)
+    }
+
+    pub fn from_agent_group_pane_view(
+        agent_group_pane_view: &ViewHandle<PaneView<AgentGroupView>>,
+    ) -> Self {
+        Self::new(IPaneType::AgentGroup, agent_group_pane_view)
+    }
+
     pub fn from_welcome_pane_view(welcome_pane_view: &ViewHandle<PaneView<WelcomeView>>) -> Self {
         Self::new(IPaneType::Welcome, welcome_pane_view)
     }
@@ -512,6 +529,9 @@ impl PaneId {
             .finish(),
             IPaneType::DeferredPlaceholder => cuteui::elements::Empty::new().finish(),
             IPaneType::NetworkLog => cuteui::elements::Empty::new().finish(),
+            IPaneType::AgentGroup => {
+                ChildView::<PaneView<AgentGroupView>>::with_id(self.0.pane_view_id).finish()
+            }
             #[cfg(test)]
             IPaneType::Dummy => cuteui::elements::Empty::new().finish(),
         };
