@@ -78,13 +78,8 @@ impl HeaderToolbarItemKind {
             }
             Self::CodeReview => cfg!(feature = "local_fs"),
             Self::AgentGroup => {
-                let is_web_anonymous_user = AuthStateProvider::as_ref(app)
-                    .get()
-                    .is_user_web_anonymous_user()
-                    .unwrap_or_default();
+                // Agent Group Chat 功能 - 只需要 AI 启用即可
                 AISettings::as_ref(app).is_any_ai_enabled(app)
-                    && FeatureFlag::AgentManagementView.is_enabled()
-                    && !is_web_anonymous_user
             }
             Self::NotificationsMailbox => FeatureFlag::HOANotifications.is_enabled(),
         }
