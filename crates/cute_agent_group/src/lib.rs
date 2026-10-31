@@ -344,8 +344,21 @@ impl AgentGroup {
     ) -> Self {
         let mut group = Self::new(name, coordinator_harness, shared_worktree_id, now_ms);
 
-        // 协调者首先发言
-        let greeting = "👋 Hello! I'm your coordinator agent. I'll help you orchestrate tasks across multiple agents.\n\nI have access to cwork skills by default:\n- cwork-do: Goal-driven autonomous workflows\n- cwork-implement: Requirement analysis and implementation\n- cwork-bug: Bug fixing\n- cwork-test: Automated testing\n- cwork-deploy: Deployment\n\nTell me what you'd like to build, and I'll coordinate the worker agents to help!";
+        // 协调者首先发言 — 介绍自己 + cwork-do 工作流
+        let greeting = "👋 **Coordinator agent online.**\n\n\
+            I orchestrate multi-agent tasks using **cwork-do** workflow:\n\n\
+            ```\n\
+            Goal → Decompose → Dispatch → Execute → Verify → Converge\n\
+            ```\n\n\
+            **Available cwork skills:**\n\
+            - 🎯 cwork-do — goal-driven autonomous workflow\n\
+            - 🛠️ cwork-implement — requirement analysis + implementation\n\
+            - 🐛 cwork-bug — fast bug fixing\n\
+            - 🧪 cwork-test — automated testing\n\
+            - 🚀 cwork-deploy — build & deployment\n\
+            - 📊 cwork-log / cwork-graf / cwork-data — observability\n\
+            - 📝 cwork-commit / cwork-doc — commit & docs\n\n\
+            **Tell me what you want to build.** I'll break it down and dispatch to workers.";
 
         let msg = GroupMessage::agent_message(
             group.coordinator_id.clone(),

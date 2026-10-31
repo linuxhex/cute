@@ -78,21 +78,48 @@ impl AgentGroupModel {
         true
     }
 
-    /// 模拟群成员回复（当前没有真实 harness 接入时的占位逻辑）。
+    /// 模拟群成员回复（展示 cwork-do 工作流执行过程）。
     /// 真实实现中应由 AgentGroupHarness 实际启动 claude/codex 进程并回传消息。
     fn simulate_reply(&mut self, recipient_id: &str) {
+        let last_user_msg = self
+            .group
+            .messages
+            .iter()
+            .rev()
+            .find(|m| matches!(m.sender, MessageSender::User))
+            .map(|m| m.content.clone())
+            .unwrap_or_default();
+
         let reply = if recipient_id == "coordinator" || self.group.find_member_by_id(recipient_id).is_none() {
+            // 协调者使用 cwork-do 工作流分解任务
             Some((
                 self.group.coordinator_id.clone(),
-                "📋 Received your request. I'll coordinate the worker agents and break this down into tasks. (Coordinator mode — real agent harness integration coming next.)".to_string(),
+                format!(
+                    "🎯 **cwork-do workflow activated**\n\n\
+                     Received: \"{}\"\n\n\
+                     **Step 1: Goal Clarification**\n\
+                     Breaking down the requirement into concrete deliverables...\n\n\
+                     **Step 2: Task Decomposition**\n\
+                     - Task A: Analysis & design → @worker-1\n\
+                     - Task B: Implementation → @worker-2\n\
+                     - Task C: Testing & validation → @worker-3\n\n\
+                     **Step 3: Dispatch to workers**\n\
+                     Workers will execute using cwork-implement / cwork-test skills.\n\n\
+                     *(Real agent harness integration pending — workers are simulated for now)*",
+                    last_user_msg.chars().take(80).collect::<String>()
+                ),
             ))
         } else {
-            // 发给某个 worker
+            // Worker 使用 cwork 技能执行任务
             self.group.find_member_by_id(recipient_id).map(|w| {
                 (
                     w.member_id.clone(),
                     format!(
-                        "🔧 Worker '{}' acknowledged the task. Working on it with cwork skills...",
+                        "🔧 **Worker '{}' executing with cwork skills**\n\n\
+                         - Skill: cwork-implement (requirement analysis + implementation)\n\
+                         - Status: Working in shared worktree\n\
+                         - Progress: Analyzing task → coding → running tests → verifying\n\n\
+                         *(Simulated response — real harness will stream actual output)*",
                         w.name
                     ),
                 )
