@@ -20629,13 +20629,19 @@ impl TypedActionView for Workspace {
                     self.current_workspace_state.is_agent_group_open = is_open;
 
                     if is_open {
-                        // TODO(agent-group): open the Agent Group chat panel/pane.
-                        // For now, show a toast message.
-                        let window_id = self.window_id;
-                        ToastStack::handle(ctx).update(ctx, |toast_stack, ctx| {
-                            toast_stack.add_ephemeral_toast(
-                                DismissibleToast::success("🤖 Agent Group Chat - Coming Soon".to_string()),
-                                window_id,
+                        // Open Agent Group chat pane directly
+                        let pane_group = self.active_tab_pane_group();
+                        pane_group.update(ctx, |pg, ctx| {
+                            let agent_group_pane = crate::pane_group::pane::agent_group_pane::AgentGroupPane::new(
+                                "Agent Group".to_string(),
+                                ctx,
+                            );
+
+                            // Add pane to the root of the pane group
+                            pg.add_pane_with_direction(
+                                Direction::Right,
+                                agent_group_pane,
+                                true, /* focus_new_pane */
                                 ctx,
                             );
                         });
