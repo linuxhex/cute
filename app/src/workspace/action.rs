@@ -579,6 +579,7 @@ pub enum WorkspaceAction {
         select_first: bool,
     },
     ToggleAgentManagementView,
+    ToggleAgentGroup,
     ViewAgentRunsForEnvironment {
         environment_id: String,
     },
@@ -902,6 +903,7 @@ impl WorkspaceAction {
             | ToggleConversationListView
             | ToggleNotificationMailbox { .. }
             | ToggleAgentManagementView
+            | ToggleAgentGroup
             | ViewAgentRunsForEnvironment { .. }
             | ToggleAIDocumentPane { .. }
             | HideAIDocumentPanes

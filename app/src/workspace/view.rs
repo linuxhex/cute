@@ -17222,6 +17222,89 @@ impl Workspace {
         .finish()
     }
 
+    /// Renders the Agent Group toolbar button — a letter "T" button that opens the
+    /// Agent Group chat panel. Mirrors `render_right_panel_button`'s theme styling
+    /// (24px height, 4px radius, theme-driven colors) but uses a literal "T" glyph
+    /// instead of an icon, placed to the left of the Code Review button.
+    fn render_agent_group_button(
+        &self,
+        appearance: &Appearance,
+        ctx: &AppContext,
+    ) -> Box<dyn Element> {
+        let theme = appearance.theme();
+        let is_active = self.current_workspace_state.is_agent_group_open;
+        let font_color = if is_active {
+            theme.main_text_color(theme.background())
+        } else {
+            theme.sub_text_color(theme.background())
+        };
+
+        let label = Text::new_inline("T", appearance.ui_font_family(), 14.)
+            .with_color(font_color.into_solid())
+            .with_style(Properties::default().weight(Weight::Semibold))
+            .finish();
+
+        let default_styles = UiComponentStyles {
+            font_color: Some(font_color.into()),
+            font_size: Some(14.),
+            font_weight: Some(Weight::Semibold),
+            font_family_id: Some(appearance.ui_font_family()),
+            height: Some(24.),
+            border_radius: Some(CornerRadius::with_all(Radius::Pixels(4.))),
+            border_width: Some(0.),
+            padding: Some(Coords {
+                top: 0.,
+                bottom: 0.,
+                left: 4.,
+                right: 4.,
+            }),
+            ..Default::default()
+        };
+
+        let hover_styles = UiComponentStyles {
+            background: Some(theme.surface_2().into()),
+            ..default_styles
+        };
+
+        let clicked_styles = UiComponentStyles {
+            background: Some(theme.background().into()),
+            ..default_styles
+        };
+
+        let mut button = Button::new(
+            self.mouse_states.agent_group_button.clone(),
+            default_styles,
+            Some(hover_styles),
+            Some(clicked_styles),
+            None,
+        )
+        .with_custom_label(label);
+
+        if is_active {
+            button = button.active().with_active_styles(UiComponentStyles {
+                background: Some(internal_colors::fg_overlay_3(theme).into()),
+                ..UiComponentStyles::default()
+            });
+        }
+
+        let hoverable = button
+            .with_tooltip(self.render_tab_bar_icon_button_tooltip(
+                appearance,
+                "Agent group chat".to_string(),
+                keybinding_name_to_display_string("workspace:toggle_agent_group", ctx),
+            ))
+            .build()
+            .on_click(move |ctx, _, _| {
+                ctx.dispatch_typed_action(WorkspaceAction::ToggleAgentGroup);
+            });
+
+        SavePosition::new(
+            Container::new(Align::new(hoverable.finish()).finish()).finish(),
+            "workspace:agent_group_button",
+        )
+        .finish()
+    }
+
     /// Renders an invisible rect for detecting hovers over the tab bar.
     fn render_tab_bar_hover_area(&self) -> Box<dyn Element> {
         self.render_tab_bar_hoverable(
@@ -17682,6 +17765,7 @@ impl Workspace {
             HeaderToolbarItemKind::AgentManagement => {
                 self.render_agent_management_view_button(appearance, ctx)
             }
+            HeaderToolbarItemKind::AgentGroup => self.render_agent_group_button(appearance, ctx),
             HeaderToolbarItemKind::CodeReview => self.render_right_panel_button(appearance, ctx),
             HeaderToolbarItemKind::NotificationsMailbox => {
                 self.render_notifications_mailbox_button(appearance, ctx)
@@ -19085,7 +19169,8 @@ impl Workspace {
                 Some(ChildView::new(&self.right_panel_view).finish())
             }
             HeaderToolbarItemKind::AgentManagement
-            | HeaderToolbarItemKind::NotificationsMailbox => None,
+            | HeaderToolbarItemKind::NotificationsMailbox
+            | HeaderToolbarItemKind::AgentGroup => None,
         }
     }
 
@@ -20529,6 +20614,22 @@ impl TypedActionView for Workspace {
 
                     if is_open {
                         ctx.focus(&self.agent_management_view);
+                    } else {
+                        self.focus_active_tab(ctx);
+                    }
+
+                    ctx.notify();
+                }
+            }
+            ToggleAgentGroup => {
+                if AISettings::as_ref(ctx).is_any_ai_enabled(ctx)
+                    && FeatureFlag::AgentManagementView.is_enabled()
+                {
+                    let is_open = !self.current_workspace_state.is_agent_group_open;
+                    self.current_workspace_state.is_agent_group_open = is_open;
+
+                    if is_open {
+                        // TODO(agent-group): open the Agent Group chat panel/pane.
                     } else {
                         self.focus_active_tab(ctx);
                     }

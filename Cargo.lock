@@ -3166,6 +3166,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "cute_agent_group"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "thiserror 1.0.63",
+ "uuid",
+]
+
+[[package]]
 name = "cute_assets"
 version = "0.0.0"
 dependencies = [
