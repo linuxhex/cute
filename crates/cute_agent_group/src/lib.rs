@@ -335,6 +335,28 @@ impl AgentGroup {
         }
     }
 
+    /// 创建新群，并添加协调者的初始化问候消息（协调者先说话）。
+    pub fn new_with_greeting(
+        name: String,
+        coordinator_harness: String,
+        shared_worktree_id: Option<String>,
+        now_ms: u64,
+    ) -> Self {
+        let mut group = Self::new(name, coordinator_harness, shared_worktree_id, now_ms);
+
+        // 协调者首先发言
+        let greeting = "👋 Hello! I'm your coordinator agent. I'll help you orchestrate tasks across multiple agents.\n\nI have access to cwork skills by default:\n- cwork-do: Goal-driven autonomous workflows\n- cwork-implement: Requirement analysis and implementation\n- cwork-bug: Bug fixing\n- cwork-test: Automated testing\n- cwork-deploy: Deployment\n\nTell me what you'd like to build, and I'll coordinate the worker agents to help!";
+
+        let msg = GroupMessage::agent_message(
+            group.coordinator_id.clone(),
+            greeting.to_string(),
+            "all".to_string(),
+            now_ms,
+        );
+        group.push_message(msg);
+        group
+    }
+
     /// 添加一个 worker 成员（由协调者动态创建时调用）。
     pub fn add_worker(
         &mut self,

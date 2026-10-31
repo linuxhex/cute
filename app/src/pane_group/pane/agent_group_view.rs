@@ -28,6 +28,15 @@ impl AgentGroupView {
         }
     }
 
+    pub fn new_with_greeting(group_name: String, ctx: &mut ViewContext<Self>) -> Self {
+        let pane_configuration = ctx.add_model(|_ctx| PaneConfiguration::new("Agent Group"));
+        Self {
+            pane_configuration,
+            focus_handle: None,
+            group_name,
+        }
+    }
+
     pub fn pane_configuration(&self) -> ModelHandle<PaneConfiguration> {
         self.pane_configuration.clone()
     }
@@ -57,23 +66,26 @@ impl View for AgentGroupView {
         use cuteui::fonts::FamilyId;
         use std::borrow::Cow;
 
+        // 当前是简化版 UI：显示群信息和协调者问候
         // TODO(agent-group): 实现完整的群聊 UI
         // - 消息列表（协调者 + worker 对话）
         // - 输入框（默认发给协调者，可 @worker）
         // - Agent 状态栏（协调者 + worker 列表 + 状态）
-        // - 共享 worktree 文件变更视图
 
-        let skill_info = "Default skills: cwork-do, cwork-implement, cwork-bug, cwork-test, cwork-deploy";
+        let greeting = "👋 Hello! I'm your coordinator agent.\n\n\
+            I can help you orchestrate tasks across multiple worker agents.\n\n\
+            Default skills: cwork-do, cwork-implement, cwork-bug, cwork-test, cwork-deploy\n\n\
+            Tell me what you'd like to build!";
 
         Container::new(
             Text::new_inline(
                 Cow::Owned(format!(
                     "🤖 Agent Group: {}\n\n\
-                     Status: Ready\n\
+                     Coordinator: Ready\n\n\
                      {}\n\n\
                      Chat UI coming soon...",
                     self.group_name,
-                    skill_info
+                    greeting
                 )),
                 FamilyId(0),
                 16.,

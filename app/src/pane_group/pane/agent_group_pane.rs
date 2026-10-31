@@ -34,6 +34,20 @@ impl AgentGroupPane {
         }
     }
 
+    pub fn new_with_greeting(group_name: String, ctx: &mut ViewContext<PaneGroup>) -> Self {
+        let agent_group_view =
+            ctx.add_typed_action_view(|ctx| AgentGroupView::new_with_greeting(group_name, ctx));
+        let pane_configuration = agent_group_view.as_ref(ctx).pane_configuration();
+        let pane_view = ctx.add_typed_action_view(|ctx| {
+            let pane_id = PaneId::from_agent_group_pane_ctx(ctx);
+            PaneView::new(pane_id, agent_group_view, (), pane_configuration.clone(), ctx)
+        });
+        Self {
+            view: pane_view,
+            pane_configuration,
+        }
+    }
+
     pub fn restore(
         snapshot: &AgentGroupPaneSnapshot,
         ctx: &mut ViewContext<PaneGroup>,

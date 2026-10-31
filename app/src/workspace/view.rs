@@ -20628,22 +20628,15 @@ impl TypedActionView for Workspace {
                     self.current_workspace_state.is_agent_group_open = is_open;
 
                     if is_open {
-                        // Open Agent Group chat pane directly
-                        let pane_group = self.active_tab_pane_group();
-                        pane_group.update(ctx, |pg, ctx| {
-                            let agent_group_pane = crate::pane_group::pane::agent_group_pane::AgentGroupPane::new(
-                                "Agent Group".to_string(),
-                                ctx,
-                            );
-
-                            // Add pane to the root of the pane group
-                            pg.add_pane_with_direction(
-                                Direction::Right,
-                                agent_group_pane,
-                                true, /* focus_new_pane */
-                                ctx,
-                            );
-                        });
+                        // Open Agent Group chat as a NEW TAB
+                        self.add_tab_with_pane_layout(
+                            crate::pane_group::PanesLayout::AgentGroup {
+                                group_name: "Agent Group".to_string(),
+                            },
+                            std::sync::Arc::new(std::collections::HashMap::new()),
+                            Some("🤖 Agent Group".to_string()),
+                            ctx,
+                        );
                     } else {
                         self.focus_active_tab(ctx);
                     }

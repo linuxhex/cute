@@ -869,6 +869,9 @@ pub enum PanesLayout {
     Snapshot(Box<PaneNodeSnapshot>),
     Template(PaneTemplateType),
     AmbientAgent,
+    AgentGroup {
+        group_name: String,
+    },
 }
 
 impl Default for PanesLayout {
@@ -3500,6 +3503,20 @@ impl PaneGroup {
                         pane_history,
                         ctx,
                     )
+                }
+                PanesLayout::AgentGroup { group_name } => {
+                    let agent_group_pane = crate::pane_group::pane::agent_group_pane::AgentGroupPane::new_with_greeting(
+                        group_name,
+                        ctx,
+                    );
+                    let pane_id = agent_group_pane.id();
+                    pane_contents.insert(pane_id, Box::new(agent_group_pane));
+                    pane_history.push(pane_id);
+                    let focus = InitialFocus {
+                        focused_pane: Some(pane_id),
+                        active_session: None,
+                    };
+                    (PaneData::new(pane_id), focus)
                 }
             }
         };
