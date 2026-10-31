@@ -42,6 +42,18 @@ impl AgentStatus {
     pub fn is_active(&self) -> bool {
         matches!(self, Self::Working | Self::Spawning)
     }
+
+    /// 状态图标（用于 UI 显示）。
+    pub fn icon(&self) -> &'static str {
+        match self {
+            Self::Working => "⚙️",
+            Self::Blocked => "🚫",
+            Self::Waiting => "⏳",
+            Self::Done => "✅",
+            Self::Spawning => "🚀",
+            Self::Failed => "❌",
+        }
+    }
 }
 
 /// Worktree 隔离策略。第一版只实现 Shared。
@@ -52,6 +64,17 @@ pub enum WorktreeMode {
     /// （预留）每个 worker 独立 worktree —— Orca 默认模式，后续迭代可选。
     #[allow(dead_code)]
     Isolated,
+}
+
+/// 消息发送者类型。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MessageSender {
+    /// 用户消息。
+    User,
+    /// Agent 消息（成员 id）。
+    Agent(String),
+    /// 系统消息。
+    System,
 }
 
 /// 群内单个成员（协调者或 worker）的状态投影。
@@ -104,18 +127,101 @@ impl GroupMember {
         self.status = status;
         self.updated_at = now_ms;
     }
+
+    /// 设置当前任务。
+    pub fn set_task(&mut self, task: Option<String>, now_ms: u64) {
+        self.current_task = task;
+        self.updated_at = now_ms;
+    }
 }
 
 /// 一条群聊消息（无论来自用户、协调者还是 worker）。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GroupMessage {
     pub id: String,
-    /// 发送者成员 id；用户消息为特殊值 "user"。
-    pub sender_id: String,
+    /// 发送者。
+    pub sender: MessageSender,
     /// 接收者成员 id；"all" 表示群发（如发给协调者）。
     pub recipient_id: String,
     pub content: String,
     pub timestamp_ms: u64,
+    /// 消息类型（用于 UI 渲染）。
+    pub message_type: MessageType,
+}
+
+/// 消息类型。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MessageType {
+    /// 普通对话消息。
+    Chat,
+    /// 任务分派消息。
+    TaskDispatch,
+    /// 任务完成消息。
+    TaskComplete,
+    /// 系统通知。
+    System,
+    /// 错误消息。
+    Error,
+}
+
+impl GroupMessage {
+    /// 创建用户消息。
+    pub fn user_message(content: String, recipient_id: String, now_ms: u64) -> Self {
+        Self {
+            id: Uuid::new_v4().to_string(),
+            sender: MessageSender::User,
+            recipient_id,
+            content,
+            timestamp_ms: now_ms,
+            message_type: MessageType::Chat,
+        }
+    }
+
+    /// 创建 agent 消息。
+    pub fn agent_message(
+        agent_id: String,
+        content: String,
+        recipient_id: String,
+        now_ms: u64,
+    ) -> Self {
+        Self {
+            id: Uuid::new_v4().to_string(),
+            sender: MessageSender::Agent(agent_id),
+            recipient_id,
+            content,
+            timestamp_ms: now_ms,
+            message_type: MessageType::Chat,
+        }
+    }
+
+    /// 创建系统消息。
+    pub fn system_message(content: String, now_ms: u64) -> Self {
+        Self {
+            id: Uuid::new_v4().to_string(),
+            sender: MessageSender::System,
+            recipient_id: "all".to_string(),
+            content,
+            timestamp_ms: now_ms,
+            message_type: MessageType::System,
+        }
+    }
+
+    /// 创建任务分派消息。
+    pub fn task_dispatch_message(
+        from_agent: String,
+        to_agent: String,
+        task: String,
+        now_ms: u64,
+    ) -> Self {
+        Self {
+            id: Uuid::new_v4().to_string(),
+            sender: MessageSender::Agent(from_agent),
+            recipient_id: to_agent,
+            content: task,
+            timestamp_ms: now_ms,
+            message_type: MessageType::TaskDispatch,
+        }
+    }
 }
 
 /// 一个 Agent 群：一个协调者 + 动态 worker 集合。
@@ -135,8 +241,57 @@ pub struct AgentGroup {
     /// 默认使用的 cwork 技能列表（如 ["cwork-do", "cwork-implement"]）。
     /// 所有成员在群内工作时默认使用这些技能。
     pub default_skills: Vec<String>,
+    /// 活跃任务列表。
+    pub active_tasks: Vec<AgentTask>,
     pub created_at: u64,
     pub updated_at: u64,
+}
+
+/// Agent 任务。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AgentTask {
+    pub id: String,
+    /// 任务分派者（通常是协调者）。
+    pub assignee_id: String,
+    /// 任务执行者。
+    pub worker_id: String,
+    /// 任务描述。
+    pub description: String,
+    /// 任务状态。
+    pub status: TaskStatus,
+    /// 创建时间。
+    pub created_at: u64,
+    /// 更新时间。
+    pub updated_at: u64,
+}
+
+/// 任务状态。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TaskStatus {
+    Pending,
+    InProgress,
+    Completed,
+    Failed,
+    Cancelled,
+}
+
+impl AgentTask {
+    pub fn new(assignee_id: String, worker_id: String, description: String, now_ms: u64) -> Self {
+        Self {
+            id: Uuid::new_v4().to_string(),
+            assignee_id,
+            worker_id,
+            description,
+            status: TaskStatus::Pending,
+            created_at: now_ms,
+            updated_at: now_ms,
+        }
+    }
+
+    pub fn set_status(&mut self, status: TaskStatus, now_ms: u64) {
+        self.status = status;
+        self.updated_at = now_ms;
+    }
 }
 
 impl AgentGroup {
@@ -174,6 +329,7 @@ impl AgentGroup {
             worktree_mode: WorktreeMode::Shared,
             messages: Vec::new(),
             default_skills,
+            active_tasks: Vec::new(),
             created_at: now_ms,
             updated_at: now_ms,
         }
@@ -210,6 +366,11 @@ impl AgentGroup {
         self.members.get(&self.coordinator_id)
     }
 
+    /// 获取协调者可变引用。
+    pub fn coordinator_mut(&mut self) -> Option<&mut GroupMember> {
+        self.members.get_mut(&self.coordinator_id)
+    }
+
     /// 获取所有 worker（不含协调者）。
     pub fn workers(&self) -> impl Iterator<Item = &GroupMember> {
         self.members
@@ -222,6 +383,86 @@ impl AgentGroup {
         self.members
             .values()
             .find(|m| m.name.eq_ignore_ascii_case(name))
+    }
+
+    /// 根据成员 id 查找。
+    pub fn find_member_by_id(&self, id: &str) -> Option<&GroupMember> {
+        self.members.get(id)
+    }
+
+    /// 根据成员 id 查找（可变）。
+    pub fn find_member_by_id_mut(&mut self, id: &str) -> Option<&mut GroupMember> {
+        self.members.get_mut(id)
+    }
+
+    /// 创建任务并分派给 worker。
+    pub fn dispatch_task(
+        &mut self,
+        worker_id: String,
+        description: String,
+        now_ms: u64,
+    ) -> String {
+        let task = AgentTask::new(
+            self.coordinator_id.clone(),
+            worker_id.clone(),
+            description.clone(),
+            now_ms,
+        );
+        let task_id = task.id.clone();
+        self.active_tasks.push(task);
+
+        // 更新 worker 状态
+        if let Some(worker) = self.members.get_mut(&worker_id) {
+            worker.set_status(AgentStatus::Working, now_ms);
+            worker.set_task(Some(description.clone()), now_ms);
+        }
+
+        // 添加任务分派消息
+        let msg = GroupMessage::task_dispatch_message(
+            self.coordinator_id.clone(),
+            worker_id,
+            description,
+            now_ms,
+        );
+        self.push_message(msg);
+
+        task_id
+    }
+
+    /// 更新任务状态。
+    pub fn update_task_status(&mut self, task_id: &str, status: TaskStatus, now_ms: u64) {
+        if let Some(task) = self.active_tasks.iter_mut().find(|t| t.id == task_id) {
+            task.set_status(status, now_ms);
+
+            // 如果任务完成，更新 worker 状态
+            if status == TaskStatus::Completed || status == TaskStatus::Failed {
+                if let Some(worker) = self.members.get_mut(&task.worker_id) {
+                    worker.set_status(
+                        if status == TaskStatus::Completed {
+                            AgentStatus::Done
+                        } else {
+                            AgentStatus::Failed
+                        },
+                        now_ms,
+                    );
+                    worker.set_task(None, now_ms);
+                }
+            }
+        }
+        self.updated_at = now_ms;
+    }
+
+    /// 获取成员的状态摘要（用于 UI 显示）。
+    pub fn status_summary(&self) -> String {
+        let total = self.members.len();
+        let working = self.members.values().filter(|m| m.status.is_active()).count();
+        let done = self.members.values().filter(|m| m.status == AgentStatus::Done).count();
+        let failed = self.members.values().filter(|m| m.status == AgentStatus::Failed).count();
+
+        format!(
+            "Total: {} | Working: {} | Done: {} | Failed: {}",
+            total, working, done, failed
+        )
     }
 
     /// 生成 agent 启动时的技能上下文提示。
@@ -246,6 +487,19 @@ impl AgentGroup {
              Coordinate with other agents in the group when needed.\n",
             skills_list
         )
+    }
+
+    /// 获取最近 N 条消息（用于 UI 显示）。
+    pub fn recent_messages(&self, count: usize) -> &[GroupMessage] {
+        let start = self.messages.len().saturating_sub(count);
+        &self.messages[start..]
+    }
+
+    /// 获取所有活跃任务。
+    pub fn pending_tasks(&self) -> impl Iterator<Item = &AgentTask> {
+        self.active_tasks
+            .iter()
+            .filter(|t| t.status == TaskStatus::Pending || t.status == TaskStatus::InProgress)
     }
 }
 
@@ -334,5 +588,60 @@ mod tests {
     fn parse_mentions_finds_workers() {
         let mentions = parse_mentions("hey @worker-1 can you check @worker-2 file?");
         assert_eq!(mentions, vec!["worker-1".to_string(), "worker-2".to_string()]);
+    }
+
+    #[test]
+    fn dispatch_task_updates_worker_status() {
+        let mut g = AgentGroup::new("test".into(), "claude".into(), None, 0);
+        let worker_id = g.add_worker("worker-1".into(), "claude".into(), 100);
+
+        let task_id = g.dispatch_task(worker_id.clone(), "Fix bug".into(), 200);
+
+        let worker = g.find_member_by_id(&worker_id).unwrap();
+        assert_eq!(worker.status, AgentStatus::Working);
+        assert_eq!(worker.current_task, Some("Fix bug".to_string()));
+        assert_eq!(g.active_tasks.len(), 1);
+        assert_eq!(g.active_tasks[0].id, task_id);
+    }
+
+    #[test]
+    fn complete_task_updates_status() {
+        let mut g = AgentGroup::new("test".into(), "claude".into(), None, 0);
+        let worker_id = g.add_worker("worker-1".into(), "claude".into(), 0);
+        let task_id = g.dispatch_task(worker_id.clone(), "Fix bug".into(), 100);
+
+        g.update_task_status(&task_id, TaskStatus::Completed, 200);
+
+        let worker = g.find_member_by_id(&worker_id).unwrap();
+        assert_eq!(worker.status, AgentStatus::Done);
+        assert_eq!(worker.current_task, None);
+        assert_eq!(g.active_tasks[0].status, TaskStatus::Completed);
+    }
+
+    #[test]
+    fn status_summary_counts_correctly() {
+        let mut g = AgentGroup::new("test".into(), "claude".into(), None, 0);
+        // Set coordinator to Waiting (not active)
+        g.coordinator_mut().unwrap().set_status(AgentStatus::Waiting, 0);
+
+        let w1 = g.add_worker("worker-1".into(), "claude".into(), 0);
+        let w2 = g.add_worker("worker-2".into(), "claude".into(), 0);
+
+        g.dispatch_task(w1.clone(), "Task 1".into(), 100);
+        g.find_member_by_id_mut(&w2).unwrap().set_status(AgentStatus::Done, 100);
+
+        let summary = g.status_summary();
+        assert!(summary.contains("Total: 3"));
+        assert!(summary.contains("Working: 1"));
+        assert!(summary.contains("Done: 1"));
+    }
+
+    #[test]
+    fn build_skill_context_includes_skills() {
+        let g = AgentGroup::new("test".into(), "claude".into(), None, 0);
+        let context = g.build_skill_context_prompt();
+        assert!(context.contains("cwork-do"));
+        assert!(context.contains("cwork-implement"));
+        assert!(context.contains("Agent Group Context"));
     }
 }
