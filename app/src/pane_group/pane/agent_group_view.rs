@@ -63,9 +63,18 @@ impl View for AgentGroupView {
         // - Agent 状态栏（协调者 + worker 列表 + 状态）
         // - 共享 worktree 文件变更视图
 
+        let skill_info = "Default skills: cwork-do, cwork-implement, cwork-bug, cwork-test, cwork-deploy";
+
         Container::new(
             Text::new_inline(
-                Cow::Owned(format!("🤖 Agent Group: {}\n\nComing Soon...", self.group_name)),
+                Cow::Owned(format!(
+                    "🤖 Agent Group: {}\n\n\
+                     Status: Ready\n\
+                     {}\n\n\
+                     Chat UI coming soon...",
+                    self.group_name,
+                    skill_info
+                )),
                 FamilyId(0),
                 16.,
             )
