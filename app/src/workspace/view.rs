@@ -20623,7 +20623,6 @@ impl TypedActionView for Workspace {
             }
             ToggleAgentGroup => {
                 if AISettings::as_ref(ctx).is_any_ai_enabled(ctx)
-                    && FeatureFlag::AgentManagementView.is_enabled()
                 {
                     let is_open = !self.current_workspace_state.is_agent_group_open;
                     self.current_workspace_state.is_agent_group_open = is_open;
