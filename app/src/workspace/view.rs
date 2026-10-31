@@ -20630,6 +20630,15 @@ impl TypedActionView for Workspace {
 
                     if is_open {
                         // TODO(agent-group): open the Agent Group chat panel/pane.
+                        // For now, show a toast message.
+                        let window_id = self.window_id;
+                        ToastStack::handle(ctx).update(ctx, |toast_stack, ctx| {
+                            toast_stack.add_ephemeral_toast(
+                                DismissibleToast::success("🤖 Agent Group Chat - Coming Soon".to_string()),
+                                window_id,
+                                ctx,
+                            );
+                        });
                     } else {
                         self.focus_active_tab(ctx);
                     }
