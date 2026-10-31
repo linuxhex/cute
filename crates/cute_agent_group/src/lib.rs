@@ -132,12 +132,16 @@ pub struct AgentGroup {
     pub worktree_mode: WorktreeMode,
     /// 群聊消息流（按时间追加）。
     pub messages: Vec<GroupMessage>,
+    /// 默认使用的 cwork 技能列表（如 ["cwork-do", "cwork-implement"]）。
+    /// 所有成员在群内工作时默认使用这些技能。
+    pub default_skills: Vec<String>,
     pub created_at: u64,
     pub updated_at: u64,
 }
 
 impl AgentGroup {
     /// 创建新群，自动包含一个协调者成员。
+    /// 默认启用 cwork 技能（cwork-do, cwork-implement）。
     pub fn new(
         name: String,
         coordinator_harness: String,
@@ -155,6 +159,12 @@ impl AgentGroup {
         let coordinator_id = coordinator.member_id.clone();
         members.insert(coordinator_id.clone(), coordinator);
 
+        // 默认使用 cwork 技能
+        let default_skills = vec![
+            "cwork-do".to_string(),
+            "cwork-implement".to_string(),
+        ];
+
         Self {
             id: Uuid::new_v4().to_string(),
             name,
@@ -163,6 +173,7 @@ impl AgentGroup {
             shared_worktree_id,
             worktree_mode: WorktreeMode::Shared,
             messages: Vec::new(),
+            default_skills,
             created_at: now_ms,
             updated_at: now_ms,
         }
@@ -211,6 +222,30 @@ impl AgentGroup {
         self.members
             .values()
             .find(|m| m.name.eq_ignore_ascii_case(name))
+    }
+
+    /// 生成 agent 启动时的技能上下文提示。
+    /// 返回一段文本，告知 agent 当前处于群聊模式，应默认使用指定的 cwork 技能。
+    pub fn build_skill_context_prompt(&self) -> String {
+        if self.default_skills.is_empty() {
+            return String::new();
+        }
+
+        let skills_list = self.default_skills.join(", ");
+        format!(
+            "\n\n## Agent Group Context\n\
+             You are working in an Agent Group Chat with other agents.\n\
+             Default skills available: {}\n\
+             When working on tasks, prefer using these skills:\n\
+             - cwork-do: For goal-driven autonomous workflows\n\
+             - cwork-implement: For requirement analysis and implementation\n\
+             - cwork-bug: For bug fixing\n\
+             - cwork-test: For automated testing\n\
+             - cwork-deploy: For deployment\n\
+             \n\
+             Coordinate with other agents in the group when needed.\n",
+            skills_list
+        )
     }
 }
 
