@@ -124,6 +124,7 @@ impl HeaderToolbarItemKind {
             Self::TabsPanel,
             Self::ToolsPanel,
             Self::AgentManagement,
+            Self::AgentGroup,
             Self::CodeReview,
             Self::NotificationsMailbox,
         ]
