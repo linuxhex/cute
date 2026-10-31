@@ -2965,6 +2965,7 @@ dependencies = [
  "counter 0.6.0",
  "crc",
  "csv",
+ "cute_agent_group",
  "cute_assets",
  "cute_cli",
  "cute_completer",

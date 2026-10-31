@@ -73,6 +73,8 @@ mod config_file;
 pub(crate) mod driver;
 mod harness_support;
 #[cfg(not(target_family = "wasm"))]
+pub mod agent_group_harness;
+#[cfg(not(target_family = "wasm"))]
 mod integration;
 mod mcp;
 mod mcp_config;

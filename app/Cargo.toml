@@ -205,6 +205,7 @@ cute_assets.workspace = true
 cute_completer.workspace = true
 cute_cli.workspace = true
 cute_core.workspace = true
+cute_agent_group.workspace = true
 cute_editor.workspace = true
 cute_graphql.workspace = true
 cute_search_core.workspace = true
