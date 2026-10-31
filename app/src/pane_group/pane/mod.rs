@@ -12,6 +12,7 @@ pub(super) mod ai_document_pane;
 pub(super) mod ai_fact_pane;
 pub(crate) mod agent_group_pane;
 pub(crate) mod agent_group_view;
+pub(crate) mod agent_group_model;
 pub(crate) mod branch_selector_pane;
 pub(crate) mod branch_selector_view;
 pub(super) mod code_diff_pane;
