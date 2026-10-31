@@ -23,7 +23,7 @@ use lsp::supported_servers::LSPServerType;
 use num_traits::FromPrimitive;
 use pathfinder_geometry::rect::RectF;
 use pathfinder_geometry::vector::Vector2F;
-use persistence::model::AMBIENT_AGENT_PANE_KIND;
+use persistence::model::{AMBIENT_AGENT_PANE_KIND, AGENT_GROUP_PANE_KIND};
 use uuid::Uuid;
 use cute_graphql::scalars::time::ServerTimestamp;
 use cuteui::platform::FullscreenState;
@@ -1030,6 +1030,7 @@ fn save_pane_state(
         LeafContents::GetStarted => GET_STARTED_PANE_KIND,
         LeafContents::Welcome { .. } => WELCOME_PANE_KIND,
         LeafContents::AIDocument(_) => AI_DOCUMENT_PANE_KIND,
+        LeafContents::AgentGroup(_) => AGENT_GROUP_PANE_KIND,
         LeafContents::EnvironmentManagement(_) | LeafContents::NetworkLog => {
             // These pane types are filtered out before this function is
             // called; see `LeafContents::is_persisted` and the skip in
@@ -1256,6 +1257,12 @@ fn save_pane_state(
                     .execute(conn)?;
             }
         },
+        LeafContents::AgentGroup(agent_group_snapshot) => {
+            // Agent Group pane: minimal persistence for now.
+            // The full group state (members, messages, worktree) is managed in memory
+            // and will be enhanced with a dedicated `agent_group_panes` table in a future migration.
+            let _ = agent_group_snapshot;
+        }
         LeafContents::AmbientAgent(snapshot) => {
             let ambient_agent_pane = model::NewAmbientAgentPane {
                 id,
@@ -2435,6 +2442,14 @@ fn read_node(conn: &mut SqliteConnection, node: model::PaneNode) -> Result<PaneN
                     LeafContents::AmbientAgent(AmbientAgentPaneSnapshot {
                         uuid: pane.uuid,
                         task_id,
+                    })
+                }
+                AGENT_GROUP_PANE_KIND => {
+                    // Agent Group pane: minimal restore for now.
+                    // The full group state (members, messages, worktree) will be
+                    // loaded from a dedicated `agent_group_panes` table in a future migration.
+                    LeafContents::AgentGroup(crate::app_state::AgentGroupPaneSnapshot {
+                        pane_node_id: node.id,
                     })
                 }
                 other => bail!("Unrecognized pane kind: {other}"),

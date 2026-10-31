@@ -2043,6 +2043,13 @@ impl PaneGroup {
                     "Environment management panes are not restored"
                 ))
             }
+            LeafContents::AgentGroup(_) => {
+                // TODO(agent-group): Implement AgentGroup pane restoration.
+                // For now, return an error so the pane is skipped during restore.
+                Err(anyhow::anyhow!(
+                    "Agent Group pane restoration not yet implemented"
+                ))
+            }
         };
 
         if let (Ok((pane_data, _)), Some(title)) = (&result, custom_vertical_tabs_title.as_deref())

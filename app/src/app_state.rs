@@ -138,6 +138,9 @@ pub enum LeafContents {
     },
     /// A new first-time user experience which prioritizes choosing a coding repository.
     GetStarted,
+    /// An Agent Group chat pane — a coordinator plus dynamically-spawned workers
+    /// collaborating in a shared git worktree.
+    AgentGroup(AgentGroupPaneSnapshot),
 }
 
 #[cfg(feature = "local_fs")]
@@ -173,7 +176,8 @@ impl LeafContents {
             | LeafContents::AmbientAgent(_)
             | LeafContents::Welcome { .. }
             | LeafContents::GetStarted
-            | LeafContents::Notebook(_) => true,
+            | LeafContents::Notebook(_)
+            | LeafContents::AgentGroup(_) => true,
         }
     }
 }
@@ -288,6 +292,14 @@ pub enum CodeReviewPaneSnapshot {
         terminal_uuid: Vec<u8>,
         repo_path: PathBuf,
     },
+}
+
+/// Snapshot for an Agent Group chat pane. The group's members, messages, and
+/// shared worktree are persisted in the SQLite `agent_group_panes` table keyed by
+/// `pane_node_id`; this snapshot only carries the identity needed to re-open it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AgentGroupPaneSnapshot {
+    pub pane_node_id: i32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
