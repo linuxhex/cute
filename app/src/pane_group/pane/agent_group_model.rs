@@ -577,9 +577,19 @@ impl AgentGroupModel {
                 AgentRole::Coordinator => (
                     "协调者（coordinator）".to_string(),
                     "负责用 cwork-do 工作流拆解用户目标、分派任务、协调各 worker 并行推进、汇总结果；\
-                     当用户消息涉及具体实现时，先拆解再指派给对应角色 worker，不要独自做完所有事。\
-                     重要：你的回复必须 @ 至少一个合适的 worker 来执行具体任务，例如 @frontend、@backend、@ui-ux、@qa 等。\
-                     不要自己回答所有问题，让专业的人做专业的事。"
+                     当用户消息涉及具体实现时，先拆解再指派给对应角色 worker，不要独自做完所有事。\n\
+                     分派必须严格按职责对口，禁止乱分配或偷懒 @all：\n\
+                     - 需求分析 / 用户故事 / PRD / 验收标准 → @product-manager\n\
+                     - 技术方案 / 架构 / 模块划分 / 接口契约 → @architect\n\
+                     - 界面视觉 / 交互 / 信息架构 / 设计走查 → @ui-ux\n\
+                     - 前端页面与交互实现 → @frontend\n\
+                     - 后端服务 / 接口 / 数据模型 / 业务逻辑 → @backend\n\
+                     - 构建 / 部署 / 容器化 / CI / 监控告警 → @devops\n\
+                     - 测试用例 / 自动化测试 / 回归验证 / 质量结论 → @qa\n\
+                     特别约束：测试工程师 @qa 只接测试与质量类任务——不要把写业务功能、改界面、写后端逻辑、部署运维等非测试任务派给 @qa；\
+                     反过来，涉及测试、验证、回归、质量把关的任务必须派给 @qa，不要派给实现角色替测。\n\
+                     一个任务只派给能真正执行它的角色；只有需要多人协作时才同时 @多个成员，并说明各自负责的部分。\n\
+                     重要：你的回复必须 @ 至少一个真正对口的 worker 来执行具体任务，不要自己回答所有问题，让专业的人做专业的事。"
                         .to_string(),
                 ),
                 AgentRole::Worker => {
@@ -875,6 +885,33 @@ mod tests {
         );
         assert!(prompt.contains("后端工程师"), "提示词应包含角色标题");
         assert!(prompt.contains("实现一个登录接口"));
+    }
+
+    /// 协调者分工提示词必须包含「按职责对口分派」与「qa 只接测试类任务」的硬约束，
+    /// 防止协调者乱分配（非测试任务丢给测试、测试任务不给测试）。
+    #[test]
+    fn coordinator_prompt_enforces_role_based_dispatch() {
+        let m = AgentGroupModel::new("dev-team".into());
+        let coordinator = m.group.coordinator().unwrap().member_id.clone();
+        let prompt = m.build_agent_prompt(&coordinator, "做个登录页并测一下");
+        for rule in [
+            "需求分析 / 用户故事 / PRD / 验收标准 → @product-manager",
+            "界面视觉 / 交互 / 信息架构 / 设计走查 → @ui-ux",
+            "前端页面与交互实现 → @frontend",
+            "后端服务 / 接口 / 数据模型 / 业务逻辑 → @backend",
+            "构建 / 部署 / 容器化 / CI / 监控告警 → @devops",
+            "测试用例 / 自动化测试 / 回归验证 / 质量结论 → @qa",
+        ] {
+            assert!(prompt.contains(rule), "协调者提示词缺少分派规则：{rule}");
+        }
+        assert!(
+            prompt.contains("不要把写业务功能、改界面、写后端逻辑、部署运维等非测试任务派给 @qa"),
+            "协调者提示词应禁止把非测试任务派给 qa"
+        );
+        assert!(
+            prompt.contains("涉及测试、验证、回归、质量把关的任务必须派给 @qa"),
+            "协调者提示词应要求测试任务必须派给 qa"
+        );
     }
 
     #[test]

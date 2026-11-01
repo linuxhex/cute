@@ -103,6 +103,8 @@ pub struct AgentGroupView {
     inflight_semaphore: std::sync::Arc<tokio::sync::Semaphore>,
     /// 取消标志：Stop 按钮 / 关页签时置 true，所有在飞 Runner 检查后自杀。
     cancelled: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// 首次渲染滚底标志：打开页签时展示最新消息，只触发一次。
+    initial_scroll_done: std::cell::Cell<bool>,
 }
 
 impl AgentGroupView {
@@ -157,6 +159,7 @@ impl AgentGroupView {
             mention_selected: 0,
             inflight_semaphore: std::sync::Arc::new(tokio::sync::Semaphore::new(max_inflight)),
             cancelled: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            initial_scroll_done: std::cell::Cell::new(false),
         }
     }
 
@@ -966,6 +969,13 @@ impl View for AgentGroupView {
     }
 
     fn render(&self, app: &AppContext) -> Box<dyn cuteui::Element> {
+        // 首次渲染时滚到底部：打开页签时展示最新群消息。
+        // 用 Cell 标志位控制只触发一次，避免用户手动滚动后被重置。
+        if !self.initial_scroll_done.get() {
+            self.scroll_state.scroll_to(f32::MAX.into_pixels());
+            self.initial_scroll_done.set(true);
+        }
+
         let appearance = Appearance::as_ref(app);
         let theme = appearance.theme();
         let model = self.model.as_ref(app);
