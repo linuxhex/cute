@@ -631,6 +631,38 @@ pub fn is_broadcast_mention(content: &str) -> bool {
         .any(|name| is_broadcast_alias(name))
 }
 
+/// 解析一条群消息应当派发给哪些成员（P0 路由真源，view 只调这一个函数）。
+///
+/// 规则（产品已签字）：
+/// 1. 显式 `@all` / `@所有人` / `@全员` → 全员（含协调者）；
+/// 2. 普通 `@某人` → 只派给被提及者（按出现顺序，去重由 dispatch 的 spoken 负责）；
+/// 3. 无 `@` → 只派给协调者，**禁止**默认全员扇出。
+///
+/// `resolve_name` 负责把成员名解析成成员 id（大小写/中文映射在 model 层）。
+/// 提名的成员一个都解析不出来时，同样回落给协调者，避免消息石沉大海。
+pub fn resolve_dispatch_targets<F>(
+    content: &str,
+    coordinator_id: &str,
+    all_member_ids: &[String],
+    resolve_name: F,
+) -> Vec<String>
+where
+    F: Fn(&str) -> Option<String>,
+{
+    if is_broadcast_mention(content) {
+        return all_member_ids.to_vec();
+    }
+    let mentioned: Vec<String> = parse_mentions(content)
+        .iter()
+        .filter_map(|name| resolve_name(name))
+        .collect();
+    if mentioned.is_empty() {
+        vec![coordinator_id.to_string()]
+    } else {
+        mentioned
+    }
+}
+
 /// 名字主体允许的字符：字母、数字、连字符、下划线。
 /// CJK 文字走 `is_alphanumeric`；中文标点、空白、ASCII 标点都不算，
 /// 遇到即视为名字结束——这是「@前端，」能解析、而「@所有人，看一下」不会把
@@ -850,6 +882,67 @@ mod tests {
         assert!(is_broadcast_mention("@ALL"));
         assert!(!is_broadcast_mention("@frontend 帮我看下"));
         assert!(!is_broadcast_mention("大家好，无 @"));
+    }
+
+    /// TC-01：无 @ 时只派给协调者，禁止默认全员扇出。
+    #[test]
+    fn resolve_targets_without_mention_only_coordinator() {
+        let all = vec!["coord".to_string(), "frontend".to_string(), "backend".to_string()];
+        let resolve = |name: &str| match name {
+            "frontend" => Some("frontend".to_string()),
+            "backend" => Some("backend".to_string()),
+            _ => None,
+        };
+
+        assert_eq!(
+            resolve_dispatch_targets("大家看下这个需求", "coord", &all, resolve),
+            vec!["coord".to_string()]
+        );
+        // 未命中任何成员的 @ 也不能静默丢消息，回落协调者。
+        assert_eq!(
+            resolve_dispatch_targets("@不存在的人 看下", "coord", &all, resolve),
+            vec!["coord".to_string()]
+        );
+    }
+
+    /// TC-02：单个 @ 只派给被点名者（中文 / 无空格 / 带标点）。
+    #[test]
+    fn resolve_targets_single_mention_only_named() {
+        let all = vec!["coord".to_string(), "frontend".to_string(), "backend".to_string()];
+        let resolve = |name: &str| match name {
+            "frontend" | "前端" => Some("frontend".to_string()),
+            "backend" => Some("backend".to_string()),
+            _ => None,
+        };
+
+        for text in ["@frontend 帮我看下", "@前端，帮我改一下", "@backend。跟一下"] {
+            let targets = resolve_dispatch_targets(text, "coord", &all, resolve);
+            assert_eq!(targets.len(), 1, "text={text} targets={targets:?}");
+            assert_ne!(targets[0], "coord", "text={text} 不能回落协调者");
+        }
+    }
+
+    /// TC-03：`@all` / `@所有人` / `@全员` 才扇出全员；普通 @ 不受影响。
+    #[test]
+    fn resolve_targets_broadcast_fans_out_all() {
+        let all = vec!["coord".to_string(), "frontend".to_string(), "backend".to_string()];
+        let resolve = |name: &str| match name {
+            "frontend" => Some("frontend".to_string()),
+            _ => None,
+        };
+
+        for text in ["@all 汇报进度", "@所有人，开会", "@全员。"] {
+            assert_eq!(
+                resolve_dispatch_targets(text, "coord", &all, resolve),
+                all,
+                "text={text}"
+            );
+        }
+        // 广播词与具体成员混写：广播优先，仍是全员。
+        assert_eq!(
+            resolve_dispatch_targets("@all @frontend 看下", "coord", &all, resolve),
+            all
+        );
     }
 
     /// TC-04：`cancel_in_progress_tasks` 把残留 Pending/InProgress 标 Cancelled，

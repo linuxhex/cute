@@ -8,11 +8,78 @@ use cuteui::Entity;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// 同时允许在飞的 claude CLI 上限。超出应排队，禁止一次扇出打满本机。
-/// 通过 `AgentGroupModel::max_inflight` 可配置；这里只是默认值。
+/// 通过 `AgentGroupModel::set_max_inflight` 可配置；这里只是默认值。
 pub const AGENT_GROUP_DEFAULT_MAX_INFLIGHT: usize = 2;
 
-/// 单次 CLI 硬超时（秒）。超时必须 kill 子进程，不能只标失败文案。
+/// `max_inflight` 硬顶。即使配置写错也不允许超过 5——
+/// 8 人 `@all` 一次扇出 8 个 claude 进程会直接把本机打满（token 爆炸 + OOM）。
+pub const AGENT_GROUP_MAX_INFLIGHT_HARD_CAP: usize = 5;
+
+/// 单次 CLI 硬超时默认值（秒）。超时必须 kill 子进程，不能只标失败文案。
 pub const AGENT_GROUP_CLI_TIMEOUT_SECS: u64 = 600;
+
+/// 超时秒数的环境变量名。测试/演示环境用它覆盖，避免被 600s 门禁卡死。
+pub const AGENT_GROUP_CLI_TIMEOUT_ENV: &str = "CUTE_AGENT_GROUP_CLI_TIMEOUT_SECS";
+
+/// 单次 CLI 超时上限（秒），防止误配成天文数字把超时保护本身废掉。
+pub const AGENT_GROUP_CLI_TIMEOUT_MAX_SECS: u64 = 86_400;
+
+/// 读取运行时生效的单次 CLI 超时（秒）。
+///
+/// - 未设置环境变量 → `AGENT_GROUP_CLI_TIMEOUT_SECS`（600）
+/// - `0` → 不设超时（仅限本地联调/演示，进程仍需可被 Stop 手动 kill）
+/// - 其余按 `[1, AGENT_GROUP_CLI_TIMEOUT_MAX_SECS]` clamp
+///
+/// 返回 0 时调用方必须跳过 `tokio::time::timeout`，改用 `child.wait()` 直等。
+pub fn agent_group_cli_timeout_secs() -> u64 {
+    let raw = std::env::var(AGENT_GROUP_CLI_TIMEOUT_ENV).ok();
+    let secs = parse_cli_timeout_secs(raw.as_deref());
+    // 每个进程只打一条「最终生效值」，运维排查时能一眼看到是默认 600 还是被 env 改过。
+    static LOGGED: std::sync::Once = std::sync::Once::new();
+    LOGGED.call_once(|| {
+        let source = if raw.is_some() { "env" } else { "default" };
+        log::info!(
+            target: "agent_group",
+            "agent_group_cli_timeout_effective{{secs={secs},source={source},env_var={AGENT_GROUP_CLI_TIMEOUT_ENV}}}"
+        );
+        if secs == 0 {
+            log::warn!(
+                target: "agent_group",
+                "agent_group_cli_timeout_disabled{{env_var={AGENT_GROUP_CLI_TIMEOUT_ENV}}} 超时已关闭，仅限本地联调/演示；生产环境禁止，挂起的 CLI 只能靠 Stop 手动 kill"
+            );
+        }
+    });
+    secs
+}
+
+/// 纯解析（不读进程环境，便于单测）：`None` → 默认 600；
+/// `0` → 0（禁用）；非法值 → 默认并告警；其余 clamp 到 `AGENT_GROUP_CLI_TIMEOUT_MAX_SECS`。
+fn parse_cli_timeout_secs(raw: Option<&str>) -> u64 {
+    let Some(raw) = raw else {
+        return AGENT_GROUP_CLI_TIMEOUT_SECS;
+    };
+    match raw.trim().parse::<u64>() {
+        Ok(0) => 0,
+        Ok(secs) => {
+            let applied = secs.min(AGENT_GROUP_CLI_TIMEOUT_MAX_SECS);
+            if applied != secs {
+                log::warn!(
+                    target: "agent_group",
+                    "agent_group_cli_timeout_clamped requested={secs} applied={applied} max={AGENT_GROUP_CLI_TIMEOUT_MAX_SECS}"
+                );
+            }
+            applied
+        }
+        Err(_) => {
+            log::warn!(
+                target: "agent_group",
+                "agent_group_cli_timeout_invalid raw={:?} fallback={AGENT_GROUP_CLI_TIMEOUT_SECS}",
+                raw.trim()
+            );
+            AGENT_GROUP_CLI_TIMEOUT_SECS
+        }
+    }
+}
 
 /// 是否默认 bypassPermissions。
 ///
@@ -43,6 +110,29 @@ pub fn resolve_workspace_dir(override_dir: Option<&std::path::Path>) -> std::pat
         }
     }
     std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."))
+}
+
+/// 解析是否启用 bypassPermissions。
+///
+/// `AGENT_GROUP_BYPASS_PERMISSIONS=1|true|yes` 显式打开，供本地联调跑 cwork 技能；
+/// 未设置或其它值一律按 `AGENT_GROUP_DEFAULT_BYPASS_PERMISSIONS`（关）。
+/// 这样演示机器可以显式放行，默认环境保持只读安全。
+pub fn resolve_bypass_permissions() -> bool {
+    match std::env::var("AGENT_GROUP_BYPASS_PERMISSIONS") {
+        Ok(v) => matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes"),
+        Err(_) => AGENT_GROUP_DEFAULT_BYPASS_PERMISSIONS,
+    }
+}
+
+/// bypass 开启审计。字段名锁定（devops/qa 契约）：
+///   agent_group_bypass_enabled{group_id,user_confirm_ts,source}
+/// `source` 区分是环境变量（env）还是运行时设置（runtime_set）；
+/// `user_confirm_ts` 为 0 表示来源环境变量、没有用户确认动作。
+fn audit_bypass_enabled(group_id: &str, source: &str, confirm_ts: u64) {
+    log::warn!(
+        target: "agent_group",
+        "agent_group_bypass_enabled{{group_id={group_id},user_confirm_ts={confirm_ts},source={source}}}"
+    );
 }
 
 fn now_ms() -> u64 {
@@ -215,6 +305,20 @@ impl AgentGroupModel {
         self.max_inflight
     }
 
+    /// 设置同时在飞上限。会被 clamp 到 `[1, AGENT_GROUP_MAX_INFLIGHT_HARD_CAP]`：
+    /// 0 会让 Semaphore 永不释放（死锁），超过硬顶则失去限流意义。
+    #[allow(dead_code)]
+    pub fn set_max_inflight(&mut self, n: usize) {
+        let clamped = n.clamp(1, AGENT_GROUP_MAX_INFLIGHT_HARD_CAP);
+        if clamped != n {
+            log::warn!(
+                target: "agent_group",
+                "agent_group_max_inflight_clamped requested={n} applied={clamped} hard_cap={AGENT_GROUP_MAX_INFLIGHT_HARD_CAP}"
+            );
+        }
+        self.max_inflight = clamped;
+    }
+
     /// 是否启用 bypassPermissions。
     pub fn bypass_permissions(&self) -> bool {
         self.bypass_permissions
@@ -222,9 +326,15 @@ impl AgentGroupModel {
 
     /// 显式开关 bypassPermissions。默认关；仅开发联调需要时置 true。
     /// 当前由 `set_bypass_permissions` 供 P1 设置面板 / 环境变量接线，暂无 UI 入口。
+    ///
+    /// 开启必须留审计：bypass 意味着 agent 可在用户工程目录下无确认执行命令，
+    /// 出事要能回答「谁在什么时候放开的」。
     #[allow(dead_code)]
     pub fn set_bypass_permissions(&mut self, on: bool) {
         self.bypass_permissions = on;
+        if on {
+            audit_bypass_enabled(&self.group.id, "runtime_set", now_ms());
+        }
     }
 
     /// agent CLI 的工作目录。
@@ -325,13 +435,18 @@ impl AgentGroupModel {
             }
             // 启动时残留的 InProgress 任务一律标 Cancelled——进程已不在，不能假装还在跑。
             group.cancel_in_progress_tasks(now);
+            let bypass = resolve_bypass_permissions();
+            if bypass {
+                // 环境变量放开的绕过，没有用户确认动作，user_confirm_ts 记 0。
+                audit_bypass_enabled(&group.id, "env", 0);
+            }
             return Self {
                 group,
                 input_buffer: String::new(),
                 selected_recipient: "coordinator".to_string(),
                 last_recipient: "coordinator".to_string(),
                 max_inflight: AGENT_GROUP_DEFAULT_MAX_INFLIGHT,
-                bypass_permissions: AGENT_GROUP_DEFAULT_BYPASS_PERMISSIONS,
+                bypass_permissions: bypass,
                 workspace_dir,
                 session_ids: std::collections::HashMap::new(),
             };
@@ -356,13 +471,17 @@ impl AgentGroupModel {
             member.set_status(AgentStatus::Waiting, now);
         }
 
+        let bypass = resolve_bypass_permissions();
+        if bypass {
+            audit_bypass_enabled(&group.id, "env", 0);
+        }
         Self {
             group,
             input_buffer: String::new(),
             selected_recipient: "coordinator".to_string(),
             last_recipient: "coordinator".to_string(),
             max_inflight: AGENT_GROUP_DEFAULT_MAX_INFLIGHT,
-            bypass_permissions: AGENT_GROUP_DEFAULT_BYPASS_PERMISSIONS,
+            bypass_permissions: bypass,
             workspace_dir,
             session_ids: std::collections::HashMap::new(),
         }
@@ -424,10 +543,11 @@ impl AgentGroupModel {
     /// 「停止本轮」：把所有 Working/Spawning 成员重置为 Waiting，活跃任务标 Cancelled，
     /// 并在群里推一条系统消息。
     ///
-    /// 注意（运维底线）：这里只重置内存态。已 spawn 出去的 claude CLI 子进程
-    /// 此时没有 Child 句柄，**不会被真正 kill**——要等 @backend 把 run_agent_cli 改成
-    /// 持有 Child / JoinHandle 后，由 cancel 入口统一杀子树。
-    /// 在那之前，点「停止本轮」只是让 UI 不再显示「工作中」，子进程仍会跑到自然结束或超时。
+    /// 停止链路（architect ADR §6.4-2）：`AgentGroupView::handle_action(StopRound)` 先置
+    /// `cancelled` 原子标志 → 在飞 Runner 的 `poll_cancelled` 察觉 → `kill_process_group`
+    /// 整组 SIGKILL → 进程 exit → 这里再重置内存态 + 任务标 Cancelled。
+    /// 即「kill 子树 → 等 exit → 标 Cancelled → 成员回 Waiting」已闭环，
+    /// 不是只清内存态（进程真的会被杀，不会残留叠加）。
     pub fn stop_current_round(&mut self) {
         let now = now_ms();
         self.group.cancel_in_progress_tasks(now);
@@ -553,23 +673,58 @@ impl AgentGroupModel {
 
     /// 按 @提及 的名字解析出成员 id：先匹配英文成员名，再匹配中文角色标题。
     /// 例：`@frontend`、`@前端`、`@产品经理`、`@协调者` 都能命中。
+    ///
+    /// 模糊匹配（architect ADR §6.4-1）：扫描出的 token 可能比真实成员名/标题更长
+    /// 或更短——例如 `@前端工程师帮我改`（token 以标题开头）或 `@前端`（标题以 token 开头）。
+    /// 双向最长匹配兜底，避免「全名+后缀」时把消息静默回退给协调者。
     pub fn resolve_recipient(&self, mention: &str) -> Option<String> {
+        let mention = mention.trim();
+        if mention.is_empty() {
+            return None;
+        }
+
+        // 1) 精确：英文名 / 中文标题完全匹配（最高优先）
         if let Some(m) = self.group.find_member_by_name(mention) {
             return Some(m.member_id.clone());
         }
-        let mention = mention.trim();
         if mention == "协调者" || mention.eq_ignore_ascii_case("coordinator") {
             return Some(self.group.coordinator_id.clone());
         }
         for (name, title, _, _) in TEAM_WORKERS {
-            // 中文标题完全匹配，或提及是标题的一部分（@UI → UI/UX 设计师）
-            if *title == mention || title.starts_with(mention) {
+            if *title == mention {
                 if let Some(m) = self.group.find_member_by_name(name) {
                     return Some(m.member_id.clone());
                 }
             }
         }
-        None
+
+        // 2) 模糊：token 与已知 alias（成员名 / 中文标题）双向最长前缀匹配。
+        //    - `alias.starts_with(token)`：token 更短（@前端 → 前端工程师）；
+        //    - `token.starts_with(alias)`：token 更长（@前端工程师帮我改 → 前端工程师），
+        //      要求 alias 至少 2 字符，避免 `@c` 误命中 coordinator。
+        let mut best: Option<(usize, String)> = None;
+        let consider = |alias: &str, id: String, best: &mut Option<(usize, String)>| {
+            let alias_len = alias.chars().count();
+            let hit = if mention.starts_with(alias) {
+                alias_len >= 2
+            } else if alias.starts_with(mention) {
+                true
+            } else {
+                false
+            };
+            if hit && best.as_ref().map_or(true, |(l, _)| alias_len > *l) {
+                *best = Some((alias_len, id));
+            }
+        };
+        consider("coordinator", self.group.coordinator_id.clone(), &mut best);
+        consider("协调者", self.group.coordinator_id.clone(), &mut best);
+        for (name, title, _, _) in TEAM_WORKERS {
+            if let Some(m) = self.group.find_member_by_name(name) {
+                consider(name, m.member_id.clone(), &mut best);
+                consider(title, m.member_id.clone(), &mut best);
+            }
+        }
+        best.map(|(_, id)| id)
     }
 
     /// 设置成员运行状态（view 在请求/收到回复时调用，用于「谁在干活」可视化）。
@@ -580,6 +735,10 @@ impl AgentGroupModel {
     }
 
     /// 成员使用的 harness 类型（claude / codex / ...），用于 UI 标识。
+    ///
+    /// 侧栏副标题已按 ui-ux 结论砍掉 harness 段（8 人全是 claude 属噪音），当前无调用方；
+    /// 留给 P1 多 harness 混编时再接回，先显式标注避免 dead_code 噪音。
+    #[allow(dead_code)]
     pub fn harness_of(&self, member_id: &str) -> String {
         self.group
             .find_member_by_id(member_id)
@@ -758,6 +917,35 @@ mod tests {
         );
     }
 
+    /// TC-03（ADR §6.4-1 前缀匹配）：@+长串中文（token 比真实标题更长）仍能命中，
+    /// 不能静默回退协调者。覆盖 `@前端工程师帮我改` → 前端。
+    #[test]
+    fn resolve_recipient_long_token_prefix_match() {
+        let m = AgentGroupModel::new("dev-team".into());
+        let frontend = m
+            .group
+            .find_member_by_name("frontend")
+            .unwrap()
+            .member_id
+            .clone();
+        assert_eq!(
+            m.resolve_recipient("前端工程师帮我改个按钮"),
+            Some(frontend.clone()),
+            "超长 token 应按标题前缀最长匹配落到对应成员"
+        );
+        // 短 token（比标题短）同样命中
+        assert_eq!(m.resolve_recipient("前端"), Some(frontend));
+    }
+
+    /// TC-03（ADR §6.4-1）：@all 仍走广播，resolve_recipient 对广播别名返回 None。
+    #[test]
+    fn resolve_recipient_broadcast_returns_none() {
+        let m = AgentGroupModel::new("dev-team".into());
+        assert!(m.resolve_recipient("all").is_none());
+        assert!(m.resolve_recipient("所有人").is_none());
+        assert!(m.resolve_recipient("全员").is_none());
+    }
+
     /// TC-03：消息里 @all 时，model 层无法解析到具体成员，回退到默认 recipient（协调者）。
     /// 真正的扇出由 view 层根据 parse_mentions 含 "all" 自行处理。
     #[test]
@@ -769,6 +957,41 @@ mod tests {
         assert_eq!(
             m.last_recipient, coordinator,
             "@all 未解析到具体成员时回退协调者；扇出由 view 层处理"
+        );
+    }
+
+    // ---- 运维：CLI 超时开关（CUTE_AGENT_GROUP_CLI_TIMEOUT_SECS）----
+    // 用纯解析函数断言，不碰 std::env，避免并发测试互相踩环境变量。
+
+    /// OPS-01：未设置 env → 默认 600s，生产保护不被悄悄改掉。
+    #[test]
+    fn cli_timeout_default_is_600() {
+        assert_eq!(parse_cli_timeout_secs(None), 600);
+        assert_eq!(parse_cli_timeout_secs(None), AGENT_GROUP_CLI_TIMEOUT_SECS);
+    }
+
+    /// OPS-02：显式 0 才禁用超时；空串/空白/负号/非数字一律回落默认，不能变成 0。
+    #[test]
+    fn cli_timeout_zero_disables_but_garbage_falls_back() {
+        assert_eq!(parse_cli_timeout_secs(Some("0")), 0);
+        assert_eq!(parse_cli_timeout_secs(Some("  0  ")), 0);
+        for bad in ["", "  ", "-1", "abc", "600s", "0.5"] {
+            assert_eq!(
+                parse_cli_timeout_secs(Some(bad)),
+                AGENT_GROUP_CLI_TIMEOUT_SECS,
+                "非法值 {bad:?} 必须回落默认 600，不能被当成禁用超时"
+            );
+        }
+    }
+
+    /// OPS-03：正常覆盖值原样生效，超上限按 86400 clamp，防止把超时保护配成天文数字。
+    #[test]
+    fn cli_timeout_override_and_clamp() {
+        assert_eq!(parse_cli_timeout_secs(Some("30")), 30);
+        assert_eq!(parse_cli_timeout_secs(Some("1800")), 1800);
+        assert_eq!(
+            parse_cli_timeout_secs(Some("999999")),
+            AGENT_GROUP_CLI_TIMEOUT_MAX_SECS
         );
     }
 }

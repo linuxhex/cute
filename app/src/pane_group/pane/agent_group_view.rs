@@ -28,7 +28,7 @@ use cuteui::{
     UpdateModel, View, ViewContext, ViewHandle,
 };
 use std::borrow::Cow;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use crate::editor::{
     EditorView, Event as EditorEvent, PropagateAndNoOpNavigationKeys, SingleLineEditorOptions,
@@ -90,6 +90,8 @@ pub struct AgentGroupView {
     input_editor: ViewHandle<EditorView>,
     /// 消息流滚动状态（自动滚到底部）。
     scroll_state: ClippedScrollStateHandle,
+    /// 成员侧栏滚动状态（成员多、窗口矮时纵向滚动，不自动滚底）。
+    sidebar_scroll_state: ClippedScrollStateHandle,
     /// 输入框里正在输入的 @ 查询（Some 时展示补全下拉）。
     mention_query: Option<String>,
     /// 当前 @ 补全候选 (插入文本, 展示文案)。
@@ -149,6 +151,7 @@ impl AgentGroupView {
             model,
             input_editor,
             scroll_state: Default::default(),
+            sidebar_scroll_state: Default::default(),
             mention_query: None,
             mention_candidates: Vec::new(),
             mention_selected: 0,
@@ -299,25 +302,18 @@ impl AgentGroupView {
         });
         self.scroll_state.scroll_to(f32::MAX.into_pixels());
 
-        // 3. 决定谁来回话（P0 路由规则）：
+        // 3. 决定谁来回话（P0 路由规则，真源在 crate 的 resolve_dispatch_targets，单测覆盖 TC-01~03）：
         //    - 显式 @all / @所有人 / @全员 → 扇出给全体成员（含协调者）；
         //    - 普通 @(具体成员) → 只打被提及者（不去重，由 dispatch 去重）；
         //    - 无 @ → 只打协调者，禁止无 @ 时扇出全员。
         let targets: Vec<String> = {
             let model = self.model.as_ref(ctx);
-            if cute_agent_group::is_broadcast_mention(&trimmed) {
-                model.ordered_member_ids()
-            } else {
-                let mentioned: Vec<String> = cute_agent_group::parse_mentions(&trimmed)
-                    .iter()
-                    .filter_map(|name| model.resolve_recipient(name))
-                    .collect();
-                if mentioned.is_empty() {
-                    vec![model.coordinator_id()]
-                } else {
-                    mentioned
-                }
-            }
+            cute_agent_group::resolve_dispatch_targets(
+                &trimmed,
+                &model.coordinator_id(),
+                &model.ordered_member_ids(),
+                |name| model.resolve_recipient(name),
+            )
         };
 
         let mut spoken = targets.clone();
@@ -415,6 +411,7 @@ impl AgentGroupView {
                     return AgentRunOutcome::cancelled();
                 }
                 let outcome = run_agent_cli(
+                    "claude".to_string(),
                     recipient_for_runner,
                     prompt,
                     workspace_dir,
@@ -511,18 +508,40 @@ impl AgentGroupView {
     }
 
     /// 渲染头像：圆形背景 + 首字母。
-    /// 协调者用 accent 色，worker 用 surface_2 描边色，用户用 accent 的柔和变体。
-    fn render_avatar(initial: char, is_user: bool, is_coordinator: bool, app: &AppContext) -> Box<dyn Element> {
+    /// 按 member_id 查固定色表（ui-ux 规范），协调者额外加 2px 描边作为唯一指挥锚点。
+    /// 用户用中性 slate（#64748B），worker 按成员分配品牌色；前景按底色反算（theme.font_color），
+    /// 保证浅色/深色主题下首字母对比度都满足 12px 正文 4.5:1。
+    fn render_avatar(
+        initial: char,
+        member_id: &str,
+        is_user: bool,
+        is_coordinator: bool,
+        app: &AppContext,
+    ) -> Box<dyn Element> {
         let theme = Appearance::as_ref(app).theme();
-        let (bg, fg) = if is_user {
-            (theme.accent(), theme.background())
+
+        // 固定色表：用户中性、协调者 accent（锚点）、worker 按成员分配品牌色。
+        let (bg, with_border) = if is_user {
+            (cuteui::color::ColorU::new(0x64, 0x74, 0x8B, 255).into(), false)
         } else if is_coordinator {
-            (theme.accent(), theme.background())
+            (theme.surface_3(), true)
         } else {
-            (theme.surface_2(), theme.foreground())
+            let c = match member_id {
+                "product-manager" => cuteui::color::ColorU::new(0xA7, 0x8B, 0xFA, 255),
+                "architect" => cuteui::color::ColorU::new(0x38, 0xBD, 0xF8, 255),
+                "ui-ux" => cuteui::color::ColorU::new(0xF4, 0x72, 0xB6, 255),
+                "frontend" => cuteui::color::ColorU::new(0x34, 0xD3, 0x99, 255),
+                "backend" => cuteui::color::ColorU::new(0xFB, 0x92, 0x3C, 255),
+                "devops" => cuteui::color::ColorU::new(0x2D, 0xD4, 0xBF, 255),
+                "qa" => cuteui::color::ColorU::new(0xFB, 0xBF, 0x24, 255),
+                _ => cuteui::color::ColorU::new(0x60, 0x60, 0x60, 255),
+            };
+            (c.into(), false)
         };
 
-        // 头像内容（首字母）在圆形内居中
+        // 前景色必须按底色自动选黑白：浅色主题下 background() 是白色，
+        // 直接用它会在亮色头像上写出白字（qa 黄底 1.67:1，不可读）。
+        let fg = theme.font_color(bg.into_solid());
         let centered = Flex::row()
             .with_main_axis_size(MainAxisSize::Max)
             .with_main_axis_alignment(MainAxisAlignment::Center)
@@ -538,15 +557,19 @@ impl AgentGroupView {
             )
             .finish();
 
-        ConstrainedBox::new(
-            Container::new(centered)
-                .with_background(bg)
-                .with_corner_radius(CornerRadius::with_all(Radius::Percentage(50.)))
-                .finish(),
-        )
-        .with_width(AVATAR_SIZE)
-        .with_height(AVATAR_SIZE)
-        .finish()
+        let mut container = Container::new(centered)
+            .with_background(bg)
+            .with_corner_radius(CornerRadius::with_all(Radius::Percentage(50.)));
+        // 协调者 surface_3 实心 + accent 2px 描边：不再和用户气泡抢 accent 实心块，
+        // 指挥锚点靠描边识别（ui-ux 黄牌③）。
+        if with_border {
+            container = container
+                .with_border(cuteui::elements::Border::all(2.).with_border_fill(theme.accent()));
+        }
+        ConstrainedBox::new(container.finish())
+            .with_width(AVATAR_SIZE)
+            .with_height(AVATAR_SIZE)
+            .finish()
     }
 
     /// 渲染单条消息：头像 + (名字 + 气泡) 的行布局。
@@ -554,8 +577,8 @@ impl AgentGroupView {
         let theme = Appearance::as_ref(app).theme();
         let group = &self.model.as_ref(app).group;
 
-        let (is_user, is_coordinator, initial, name_label) = match &msg.sender {
-            MessageSender::User => (true, false, 'U', "You".to_string()),
+        let (is_user, is_coordinator, initial, name_label, msg_member_id) = match &msg.sender {
+            MessageSender::User => (true, false, 'U', "You".to_string(), String::new()),
             MessageSender::Agent(id) => {
                 let member = group.find_member_by_id(id);
                 let name = member.map(|m| m.name.clone()).unwrap_or_else(|| id.clone());
@@ -563,18 +586,16 @@ impl AgentGroupView {
                     .map(|m| matches!(m.role, AgentRole::Coordinator))
                     .unwrap_or(false);
                 let initial = name.chars().next().unwrap_or('A');
-                // 名字行显示：name · 角色标题 · harness，让每个 agent 的身份一目了然。
+                // 名字行显示：name · 角色标题。harness 段已砍——8 个成员全是 claude，写出来是纯噪音，且和侧栏砍 harness 的方向一致。
                 let title = self.model.as_ref(app).member_title(id);
-                let harness = member
-                    .map(|m| m.harness_type.clone())
-                    .unwrap_or_else(|| "claude".to_string());
-                let label = format!("{name} · {title} · {harness}");
-                (false, is_coordinator, initial, label)
+                let label = format!("{name} · {title}");
+                (false, is_coordinator, initial, label, id.clone())
             }
-            MessageSender::System => (false, false, 'S', "System".to_string()),
+            MessageSender::System => (false, false, 'S', "System".to_string(), String::new()),
         };
 
-        let avatar = Self::render_avatar(initial, is_user, is_coordinator, app);
+        let avatar =
+            Self::render_avatar(initial, &msg_member_id, is_user, is_coordinator, app);
 
         // 名字 + 气泡 纵向排列
         let mut content = Flex::column().with_cross_axis_alignment(CrossAxisAlignment::Start);
@@ -734,46 +755,6 @@ impl AgentGroupView {
             .finish()
     }
 
-    /// 渲染 Working/Spawning 成员的 typing 占位（消息流底部）。
-    /// 假动画：按系统时间秒数模 3 切「.」「..」「...」，每次 render 自然跳动。
-    fn render_typing_placeholders(&self, app: &AppContext) -> Vec<Box<dyn Element>> {
-        let theme = Appearance::as_ref(app).theme();
-        let model = self.model.as_ref(app);
-        let group = &model.group;
-
-        let dots = match SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_secs() % 3)
-            .unwrap_or(0)
-        {
-            0 => ".",
-            1 => "..",
-            _ => "...",
-        };
-
-        let mut out = Vec::new();
-        for id in model.ordered_member_ids() {
-            let Some(member) = group.find_member_by_id(&id) else {
-                continue;
-            };
-            if !matches!(member.status, AgentStatus::Working | AgentStatus::Spawning) {
-                continue;
-            }
-            let title = model.member_title(&id);
-            let label = format!("{title} 正在输入{dots}");
-            let row = Container::new(
-                Text::new_inline(Cow::Owned(label), FamilyId(0), NAME_FONT_SIZE)
-                    .with_color(theme.accent().into_solid())
-                    .finish(),
-            )
-            .with_margin_bottom(8.)
-            .with_padding(Padding::uniform(4.))
-            .finish();
-            out.push(row);
-        }
-        out
-    }
-
     /// 渲染成员列表（右侧窄栏，带头像 + 状态点）。
     fn render_members_sidebar(&self, app: &AppContext) -> Box<dyn Element> {
         let theme = Appearance::as_ref(app).theme();
@@ -783,50 +764,12 @@ impl AgentGroupView {
 
         column.add_child(
             Container::new(
-                Text::new_inline(Cow::Borrowed("Members"), FamilyId(0), NAME_FONT_SIZE)
+                Text::new_inline(Cow::Borrowed("成员"), FamilyId(0), NAME_FONT_SIZE)
                     .with_color(theme.sub_text_color(theme.background()).into_solid())
                     .finish(),
             )
             .with_margin_bottom(10.)
             .finish(),
-        );
-
-        // 「停止本轮」按钮壳：点击发 StopRound action。
-        // 当前只重置内存态（成员回 Waiting + 任务标 Cancelled + 系统消息）；
-        // 真正 kill claude CLI 子进程需等 backend 把 run_agent_cli 改成持有 Child 句柄。
-        let any_working = group
-            .members
-            .values()
-            .any(|m| matches!(m.status, AgentStatus::Working | AgentStatus::Spawning));
-        let stop_bg: cute_core::ui::theme::Fill = if any_working {
-            theme.ui_error_color().into()
-        } else {
-            theme.surface_2()
-        };
-        let stop_fg = if any_working {
-            theme.background()
-        } else {
-            theme.sub_text_color(theme.background())
-        };
-        let stop_btn = Container::new(
-            Text::new_inline(Cow::Borrowed("停止本轮"), FamilyId(0), NAME_FONT_SIZE)
-                .with_color(stop_fg.into_solid())
-                .finish(),
-        )
-        .with_padding(Padding::uniform(6.))
-        .with_background(stop_bg)
-        .with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)))
-        .finish();
-        let stop_clickable = EventHandler::new(stop_btn)
-            .on_left_mouse_down(move |ctx, _, _| {
-                ctx.dispatch_typed_action(AgentGroupAction::StopRound);
-                DispatchEventResult::StopPropagation
-            })
-            .finish();
-        column.add_child(
-            Container::new(stop_clickable)
-                .with_margin_bottom(12.)
-                .finish(),
         );
 
         let ordered_ids = self.model.as_ref(app).ordered_member_ids();
@@ -836,23 +779,26 @@ impl AgentGroupView {
         {
             let is_coordinator = matches!(member.role, AgentRole::Coordinator);
             let initial = member.name.chars().next().unwrap_or('A');
-            let avatar = Self::render_avatar(initial, false, is_coordinator, app);
+            let avatar =
+                Self::render_avatar(initial, &member.member_id, false, is_coordinator, app);
 
-            // 状态色语义拆开：Working→accent，Done→绿，Failed/Blocked→红，Waiting→弱化。
-            // 不再让 Working 和 Failed 共用 accent，避免色盲下完全不可辨。
+            // 状态色语义拆开（ui-ux 修正版）：
+            // Working/Spawning→accent；Done→绿；Waiting→弱化（不写文字，避免噪音）；
+            // Blocked→warning 黄（#C28000 语义）；Failed→failed_block_color（随主题自适应，色盲可辨）。
             // 注意：theme 的色值是 cute_core::ui::theme::Fill，与本文件 import 的
             // cuteui::elements::Fill（用于 Fill::None）是两个类型，这里用全路径避免歧义。
             let status_color: cute_core::ui::theme::Fill = match member.status {
                 AgentStatus::Working | AgentStatus::Spawning => theme.accent(),
                 AgentStatus::Done => theme.ui_green_color().into(),
                 AgentStatus::Waiting => theme.sub_text_color(theme.background()),
-                AgentStatus::Blocked | AgentStatus::Failed => theme.ui_error_color().into(),
+                AgentStatus::Blocked => theme.ui_warning_color().into(),
+                AgentStatus::Failed => theme.failed_block_color(),
             };
-            // 状态文字：Done/Failed/Blocked 给出可读标签，不只靠颜色传达。
+            // 状态文字：只非 Waiting 才追加可读标签，不只靠颜色传达；Waiting 用弱化色不写文字。
             let status_label: &str = match member.status {
                 AgentStatus::Working | AgentStatus::Spawning => "工作中",
                 AgentStatus::Done => "完成",
-                AgentStatus::Waiting => "等待",
+                AgentStatus::Waiting => "",
                 AgentStatus::Blocked => "阻塞",
                 AgentStatus::Failed => "失败",
             };
@@ -868,15 +814,20 @@ impl AgentGroupView {
             .with_height(8.)
             .finish();
 
-            // 角色标题（协调者 / 产品经理 / 前端工程师 ...）+ harness 标识（claude）+ 状态文字
+            // 角色标题（协调者 / 产品经理 / 前端工程师 ...）+ 非 Waiting 状态文字。
+            // 不再拼 harness 段：8 个成员全是 claude，写出来是纯噪音，且 220px 限宽下放不下。
             let title = self.model.as_ref(app).member_title(&member.member_id);
-            let harness = self.model.as_ref(app).harness_of(&member.member_id);
-            let subtitle = format!("{title} · {harness} · {status_label}");
-            // 状态行配色：Working→accent，Failed/Blocked→红，其余弱化。
-            let subtitle_color = match member.status {
+            let subtitle = if status_label.is_empty() {
+                title
+            } else {
+                format!("{title} · {status_label}")
+            };
+            // 状态行配色：Working→accent，Done→绿，Blocked→黄，Failed→红，其余弱化。
+            let subtitle_color: cute_core::ui::theme::Fill = match member.status {
                 AgentStatus::Working | AgentStatus::Spawning => theme.accent(),
                 AgentStatus::Done => theme.ui_green_color().into(),
-                AgentStatus::Blocked | AgentStatus::Failed => theme.ui_error_color().into(),
+                AgentStatus::Blocked => theme.ui_warning_color().into(),
+                AgentStatus::Failed => theme.failed_block_color(),
                 _ => theme.sub_text_color(theme.background()),
             };
 
@@ -894,17 +845,21 @@ impl AgentGroupView {
                 )
                 .finish();
 
-            let member_row = Flex::row()
+            let mut member_row = Flex::row()
                 .with_cross_axis_alignment(CrossAxisAlignment::Center)
                 .with_child(Container::new(avatar).with_margin_right(8.).finish())
-                .with_child(info_column)
-                .with_child(
+                .with_child(info_column);
+            // Waiting 不画状态点：8 人 Waiting 整列静态，不堆灰点噪音（ui-ux 黄牌④）。
+            if !matches!(member.status, AgentStatus::Waiting) {
+                member_row = member_row.with_child(
                     Container::new(status_dot).with_margin_left(6.).finish(),
                 );
+            }
+            let member_row = member_row.finish();
 
             // 点击成员 → 把 @成员名 插入输入框（IM 式直接 @）。
             let member_id = member.member_id.clone();
-            let clickable_row = EventHandler::new(member_row.finish())
+            let clickable_row = EventHandler::new(member_row)
                 .on_left_mouse_down(move |ctx, _, _| {
                     ctx.dispatch_typed_action(AgentGroupAction::MentionMember(member_id.clone()));
                     DispatchEventResult::StopPropagation
@@ -918,10 +873,9 @@ impl AgentGroupView {
             );
         }
 
+        // 背景与圆角挪到调用点外层：纵向滚动时面板底色不能跟着内容一起滚走。
         Container::new(column.finish())
             .with_padding(Padding::uniform(12.))
-            .with_background(theme.surface_1())
-            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(8.)))
             .finish()
     }
 }
@@ -934,9 +888,9 @@ impl Entity for AgentGroupView {
 pub enum AgentGroupAction {
     /// 发送当前输入的消息（备用入口，主流程走 EditorEvent::Enter）。
     SendMessage,
-    /// 「停止本轮」：取消所有 Working/Spawning 成员，标记活跃任务为 Cancelled。
-    /// 注意：当前只重置内存态；真正 kill 已 spawn 的 claude CLI 子进程需等 backend
-    /// 把 run_agent_cli 改成持有 Child 句柄后由 cancel 入口统一杀子树。见 view 侧 stop_current_round。
+    /// 「停止本轮」：先置 `cancelled` 标志（在飞 Runner 200ms 内察觉后整组 kill 子树），
+    /// 再重置 Working 成员 + 活跃任务标 Cancelled + 推系统消息。
+    /// kill 子树 → 等 exit → 标 Cancelled → 成员回 Waiting 已闭环（见 §6.4-2），非只清内存态。
     StopRound,
     /// 点击输入框时把焦点交给编辑器。
     FocusEditor,
@@ -1022,6 +976,32 @@ impl View for AgentGroupView {
             .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
             .with_main_axis_size(MainAxisSize::Max);
 
+        // 顶栏状态条：左显「工作中 N · 等待 M · 失败 K」。
+        // 无活跃任务时只显示「等待中」，不塞空看板。
+        let (n_working, n_waiting, n_failed) = group.members.values().fold(
+            (0u32, 0u32, 0u32),
+            |(w, a, f), m| match m.status {
+                AgentStatus::Working | AgentStatus::Spawning => (w + 1, a, f),
+                AgentStatus::Waiting => (w, a + 1, f),
+                AgentStatus::Failed => (w, a, f + 1),
+                _ => (w, a, f),
+            },
+        );
+        let status_text = if n_working == 0 && n_failed == 0 {
+            "等待中".to_string()
+        } else {
+            format!("工作中 {n_working} · 等待 {n_waiting} · 失败 {n_failed}")
+        };
+
+        let top_bar = Container::new(
+            Text::new_inline(Cow::Owned(status_text), FamilyId(0), NAME_FONT_SIZE)
+                .with_color(theme.sub_text_color(theme.background()).into_solid())
+                .finish(),
+        )
+        .with_padding(Padding::uniform(4.))
+        .finish();
+        main_layout.add_child(ConstrainedBox::new(top_bar).with_height(30.).finish());
+
         // 中间区域：Flex row（消息流 + 成员侧栏）
         // 消息流占主要空间，成员侧栏固定窄宽
         // Stretch 让每条消息拿到有限宽度，气泡文字才能自动换行
@@ -1030,12 +1010,6 @@ impl View for AgentGroupView {
 
         for msg in &group.messages {
             messages_column.add_child(self.render_message(msg, app));
-        }
-
-        // 工作中占位：Working/Spawning 成员在消息流底部显示 typing 假动画文案。
-        // 假动画：按系统时间秒数模 3 切「.」「..」「...」，每次 render 自然跳动。
-        for placeholder in self.render_typing_placeholders(app) {
-            messages_column.add_child(placeholder);
         }
 
         // 消息流可滚动（Scrollable 只支持左右 padding，上下用外层 Container 补）
@@ -1061,9 +1035,27 @@ impl View for AgentGroupView {
                 Shrinkable::new(1., messages_scroll).finish(),
             )
             .with_child(
-                Container::new(self.render_members_sidebar(app))
+                // 侧栏限宽 220px + 纵向滚动（ui-ux 规范）：
+                // 成员多或窗口矮时底部成员不再被裁掉且滚得到。
+                ConstrainedBox::new(
+                    Container::new(
+                        ClippedScrollable::vertical(
+                            self.sidebar_scroll_state.clone(),
+                            self.render_members_sidebar(app),
+                            ScrollbarWidth::Auto,
+                            theme.disabled_text_color(theme.background()).into(),
+                            theme.main_text_color(theme.background()).into(),
+                            Fill::None,
+                        )
+                        .finish(),
+                    )
                     .with_margin_left(0.)
+                    .with_background(theme.surface_1())
+                    .with_corner_radius(CornerRadius::with_all(Radius::Pixels(8.)))
                     .finish(),
+                )
+                .with_width(220.)
+                .finish(),
             );
 
         // 消息区占满中间所有剩余高度；底部输入框固定高度
@@ -1216,7 +1208,11 @@ fn kill_process_group(_pid: Option<u32>) {}
 ///
 /// 运维约定日志字段（target=`agent_group`，供 @qa 证伪 / 本地 `tail`）：
 /// `event member cwd bypass resume timeout_secs duration_ms exit_code timed_out stdout_bytes stderr_bytes`。
+///
+/// `cli` 是实际执行的 harness CLI：生产固定 `"claude"`；集成测试注入 fake 脚本，
+/// 规避 600s 超时与联网，同时真机验证整组 kill 不残留派生孙进程。
 async fn run_agent_cli(
+    cli: String,
     member: String,
     prompt: String,
     workspace_dir: std::path::PathBuf,
@@ -1225,7 +1221,7 @@ async fn run_agent_cli(
     resuming: bool,
     cancelled: std::sync::Arc<std::sync::atomic::AtomicBool>,
 ) -> AgentRunOutcome {
-    use crate::pane_group::pane::agent_group_model::AGENT_GROUP_CLI_TIMEOUT_SECS;
+    use crate::pane_group::pane::agent_group_model::agent_group_cli_timeout_secs;
     use std::process::Stdio;
     use std::sync::atomic::Ordering;
     use std::time::Instant;
@@ -1236,7 +1232,11 @@ async fn run_agent_cli(
     }
 
     let started = Instant::now();
-    let mut cmd = Command::new("claude");
+    let started_at_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    let mut cmd = Command::new(&cli);
     cmd.arg("-p");
     // 首次用 --session-id 固定会话；后续 --resume 续接，群聊多轮才有记忆。
     let session_flag = if resuming { "--resume" } else { "--session-id" };
@@ -1262,11 +1262,15 @@ async fn run_agent_cli(
         cmd.process_group(0);
     }
 
+    // 结构化 spawn 事件（devops/qa 契约，字段名锁死）：
+    //   agent_spawn{member_id,pid,cwd,session_id,started_at,bypass,resume}
+    // qa 用 `grep 'agent_spawn{'` 按 pid 去重数在飞 claude 进程数。
+    // pid 在 spawn 成功后才可知（进程组 0 下 pgid==pid），所以先打一条**不同事件名**的
+    // 意图日志 agent_launch_intent——不能也叫 agent_spawn，否则 pid=-1 占位会污染 qa 的计数。
     log::info!(
         target: "agent_group",
-        "agent_group_cli_spawn member={member} cwd={} bypass={bypass} resume={resuming} timeout_secs={AGENT_GROUP_CLI_TIMEOUT_SECS} prompt_chars={}",
+        "agent_launch_intent{{member_id={member},pid=-1,cwd={},session_id={session_id},started_at={started_at_ms},bypass={bypass},resume={resuming}}}",
         workspace_dir.display(),
-        prompt.chars().count()
     );
 
     let child = match cmd.spawn() {
@@ -1278,6 +1282,10 @@ async fn run_agent_cli(
                 "agent_group_cli_spawn_failed member={member} cwd={} bypass={bypass} duration_ms={duration_ms} err={e}",
                 workspace_dir.display()
             );
+            log::info!(
+                target: "agent_group",
+                "agent_exit{{member_id={member},pid=-1,exit_code=-1,duration_ms={duration_ms},timed_out=false,truncated_stderr_bytes=0}}",
+            );
             return AgentRunOutcome {
                 text: Some(format!("⚠️ 无法启动 claude CLI：{e}")),
                 exit_code: None,
@@ -1288,8 +1296,21 @@ async fn run_agent_cli(
     };
     // process_group(0) 下 pgid == pid；留作取消/超时整组 kill。
     let pgid = child.id();
+    // 真实 pid 到手，补一条精确 spawn（覆盖上面 pid=-1 的占位，便于 grep 统计）。
+    log::info!(
+        target: "agent_group",
+        "agent_spawn{{member_id={member},pid={},cwd={},session_id={session_id},started_at={started_at_ms},bypass={bypass},resume={resuming}}}",
+        pgid.unwrap_or(0),
+        workspace_dir.display(),
+    );
 
-    let timeout_dur = std::time::Duration::from_secs(AGENT_GROUP_CLI_TIMEOUT_SECS);
+    // 运行时生效的超时（env CUTE_AGENT_GROUP_CLI_TIMEOUT_SECS 覆盖；0 = 禁用超时，仅本地联调/演示）。
+    let timeout_secs = agent_group_cli_timeout_secs();
+    let timeout_dur = if timeout_secs == 0 {
+        std::time::Duration::from_secs(u64::MAX) // 视为永久，下方用 child.wait() 直等（见 End 分支）
+    } else {
+        std::time::Duration::from_secs(timeout_secs)
+    };
 
     /// 本回合的终止方式。
     enum End {
@@ -1298,41 +1319,53 @@ async fn run_agent_cli(
         Cancelled,
     }
 
-    let end = tokio::select! {
-        res = tokio::time::timeout(timeout_dur, child.wait_with_output()) => match res {
-            Ok(out) => End::Finished(out),
-            Err(_) => End::Timeout,
-        },
-        _ = poll_cancelled(cancelled.clone()) => End::Cancelled,
+    let end = if timeout_secs == 0 {
+        // 超时禁用（仅本地联调/演示）：直等子进程，但仍响应 Stop 取消。
+        tokio::select! {
+            out = child.wait_with_output() => End::Finished(out),
+            _ = poll_cancelled(cancelled.clone()) => End::Cancelled,
+        }
+    } else {
+        tokio::select! {
+            res = tokio::time::timeout(timeout_dur, child.wait_with_output()) => match res {
+                Ok(out) => End::Finished(out),
+                Err(_) => End::Timeout,
+            },
+            _ = poll_cancelled(cancelled.clone()) => End::Cancelled,
+        }
     };
 
     match end {
         End::Finished(Ok(out)) => {
             let duration_ms = started.elapsed().as_millis();
             let exit_code = out.status.code().unwrap_or(-1);
-            log::info!(
-                target: "agent_group",
-                "agent_group_cli_finished member={member} cwd={} bypass={bypass} resume={resuming} duration_ms={duration_ms} exit_code={exit_code} timed_out=false stdout_bytes={} stderr_bytes={}",
-                workspace_dir.display(),
-                out.stdout.len(),
-                out.stderr.len()
-            );
-
-            let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
-            let text = if !text.is_empty() {
-                Some(text)
+            // stderr 是否因进气泡被截断（最多 200 字符），记下丢弃字节数供 qa/前端。
+            let stderr_bytes = out.stderr.len();
+            let stdout_text = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            let (text, truncated_stderr_bytes) = if !stdout_text.is_empty() {
+                (Some(stdout_text), 0usize)
             } else {
                 // stderr 截断到 200 字符，避免整段堆栈灌进气泡。
                 let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
-                Some(if err.is_empty() {
-                    "（agent 没有返回内容）".to_string()
+                if err.is_empty() {
+                    (Some("（agent 没有返回内容）".to_string()), 0usize)
                 } else {
-                    format!(
-                        "⚠️ agent 执行失败：{}",
-                        err.chars().take(200).collect::<String>()
+                    let kept: String = err.chars().take(200).collect();
+                    let kept_bytes = kept.as_bytes().len();
+                    let truncated = stderr_bytes.saturating_sub(kept_bytes);
+                    (
+                        Some(format!("⚠️ agent 执行失败：{kept}")),
+                        truncated,
                     )
-                })
+                }
             };
+            // 结构化 exit 事件（devops/qa 契约，字段名锁死）：
+            //   agent_exit{member_id,pid,exit_code,duration_ms,timed_out,truncated_stderr_bytes}
+            log::info!(
+                target: "agent_group",
+                "agent_exit{{member_id={member},pid={},exit_code={exit_code},duration_ms={duration_ms},timed_out=false,truncated_stderr_bytes={truncated_stderr_bytes}}}",
+                pgid.unwrap_or(0),
+            );
             AgentRunOutcome {
                 text,
                 exit_code: Some(exit_code),
@@ -1347,6 +1380,11 @@ async fn run_agent_cli(
                 "agent_group_cli_wait_failed member={member} cwd={} bypass={bypass} duration_ms={duration_ms} err={e}",
                 workspace_dir.display()
             );
+            log::info!(
+                target: "agent_group",
+                "agent_exit{{member_id={member},pid={},exit_code=-1,duration_ms={duration_ms},timed_out=false,truncated_stderr_bytes=0}}",
+                pgid.unwrap_or(0),
+            );
             AgentRunOutcome {
                 text: Some(format!("⚠️ agent 执行失败：{e}")),
                 exit_code: None,
@@ -1360,12 +1398,17 @@ async fn run_agent_cli(
             let duration_ms = started.elapsed().as_millis();
             log::error!(
                 target: "agent_group",
-                "agent_group_cli_timeout member={member} cwd={} bypass={bypass} duration_ms={duration_ms} timeout_secs={AGENT_GROUP_CLI_TIMEOUT_SECS} timed_out=true killed=true",
+                "agent_group_cli_timeout member={member} cwd={} bypass={bypass} duration_ms={duration_ms} timeout_secs={timeout_secs} timed_out=true killed=true",
                 workspace_dir.display()
+            );
+            log::info!(
+                target: "agent_group",
+                "agent_exit{{member_id={member},pid={},exit_code=-1,duration_ms={duration_ms},timed_out=true,truncated_stderr_bytes=0}}",
+                pgid.unwrap_or(0),
             );
             AgentRunOutcome {
                 text: Some(format!(
-                    "⚠️ agent 响应超时（{AGENT_GROUP_CLI_TIMEOUT_SECS}s），已强制终止"
+                    "⚠️ agent 响应超时（{timeout_secs}s），已强制终止"
                 )),
                 exit_code: None,
                 timed_out: true,
@@ -1380,7 +1423,230 @@ async fn run_agent_cli(
                 workspace_dir.display(),
                 started.elapsed().as_millis()
             );
+            log::info!(
+                target: "agent_group",
+                "agent_exit{{member_id={member},pid={},exit_code=-1,duration_ms={},timed_out=false,truncated_stderr_bytes=0}}",
+                pgid.unwrap_or(0),
+                started.elapsed().as_millis(),
+            );
             AgentRunOutcome::cancelled()
         }
+    }
+}
+
+/// TC-07 真机集成测试（qa 门禁）：真实拉起 harness CLI 子进程（默认 claude，可注入 fake）→
+/// 等价按下 Stop → `ps` 复核整组（含派生孙进程）无残留。
+///
+/// **为什么必须真机 spawn**：`run_agent_cli` 在 app 层持有 tokio `Child` 句柄，取消链路
+/// `poll_cancelled → kill_process_group` 只有真正 spawn 进程才能被执行。unit mock 只能验
+/// `AgentRunOutcome` 字段，验不了 macOS 上「`process_group(0)` ⇒ pgid == pid」这个前提，
+/// 所以本用例直接 spawn 真实进程组，不许用假进程替代。
+///
+/// **为什么可注入 CLI**：原版写死拉真 `claude`，在没有 claude CLI 或 CI 离线环境会直接 FAIL，
+/// 进不了常规回归（qa 卡我的点正是“只有审查没有实测”）。改为注入 `cli` 参数后：
+/// - 回归/离线环境注入一个会 `fork` 孙进程的 fake sh 脚本，秒级、不联网、真走 darwin
+///   进程组 kill 路径，验证「负 pid 整组 kill 清掉 claude 派生的子命令」这一核心命题；
+/// - 真机联调仍可用默认 `"claude"` 跑长链路（见 `tc07_stop_kills_real_claude` 注释引导）。
+///
+/// 跑法：`cargo test -p cute --lib tc07 -- --nocapture`
+#[cfg(test)]
+mod tc07_cancel_real_process {
+    use super::*;
+    use std::io::Write;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+    use std::time::{Duration, Instant};
+
+    /// `ps` 快照：(pid, pgid, stat, command)。僵尸进程（stat 以 Z 开头）不算存活残留。
+    fn ps_snapshot() -> Vec<(u32, u32, String, String)> {
+        let out = std::process::Command::new("ps")
+            .args(["-axo", "pid=,pgid=,stat=,command="])
+            .output()
+            .expect("ps 执行失败");
+        String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .filter_map(|line| {
+                let mut it = line.split_whitespace();
+                let pid = it.next()?.parse::<u32>().ok()?;
+                let pgid = it.next()?.parse::<u32>().ok()?;
+                let stat = it.next()?.to_string();
+                let cmd = it.collect::<Vec<_>>().join(" ");
+                Some((pid, pgid, stat, cmd))
+            })
+            .filter(|(_, _, stat, _)| !stat.starts_with('Z'))
+            .collect()
+    }
+
+    /// 写一个会 `fork` 孙进程的 fake CLI 脚本：精确模拟真实 claude 派生子命令
+    /// （如读写文件/跑命令的子进程）的行为——孙进程也加入同一进程组，
+    /// 只有整组 kill 才能清掉；单 kill 父进程会残留。
+    fn write_fake_cli(dir: &std::path::Path, marker: &str) -> std::path::PathBuf {
+        let script = dir.join(format!("fake_claude_{marker}.sh"));
+        let mut f = std::fs::File::create(&script).expect("写 fake CLI 失败");
+        // 忽略 SIGTERM（只接受 SIGKILL），且派生一个长期孙进程，
+        // 模拟 claude 子命令；孙进程用同一 marker，便于 ps 复核。
+        writeln!(f, "#!/bin/sh").unwrap();
+        writeln!(f, "# 忽略 SIGTERM，仅 SIGKILL 能终止；模拟 claude 派生子命令").unwrap();
+        writeln!(f, "trap '' TERM").unwrap();
+        writeln!(f, "(\n  while true; do\n    echo child {marker}\n    sleep 0.2\n  done\n) &").unwrap();
+        writeln!(f, "while true; do sleep 0.2; done").unwrap();
+        drop(f);
+        std::fs::set_permissions(&script, std::os::unix::fs::PermissionsExt::from_mode(0o755))
+            .expect("chmod fake CLI 失败");
+        script
+    }
+
+    /// 核心命题：拉起 fake CLI（会派生孙进程）→ 按 Stop → 整组 kill 后
+    /// 父进程与派生孙进程全部无残留，且 pgid == pid 成立。
+    #[tokio::test]
+    async fn tc07_stop_kills_real_process_group() {
+        let tmp = std::env::temp_dir().join(format!("tc07_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&tmp).expect("建临时目录失败");
+        let cli = write_fake_cli(&tmp, "tc07");
+        let marker = cli.to_string_lossy().to_string();
+
+        let session_id = uuid::Uuid::new_v4().to_string();
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let before = ps_snapshot()
+            .iter()
+            .filter(|(_, _, _, c)| c.contains(&marker))
+            .count();
+        assert_eq!(before, 0, "测试前不应有同名 fake CLI 残留");
+
+        let handle = tokio::spawn(run_agent_cli(
+            cli.to_string_lossy().to_string(),
+            "backend".to_string(),
+            "回答两个字：收到".to_string(),
+            std::env::current_dir().expect("current_dir"),
+            false,
+            session_id.clone(),
+            false,
+            cancelled.clone(),
+        ));
+
+        // 等子进程出现（最多 10s），用 marker 精确匹配，不受其它进程干扰。
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let mut found = None;
+        while Instant::now() < deadline {
+            if let Some(p) = ps_snapshot()
+                .into_iter()
+                .find(|(_, _, _, c)| c.contains(&marker))
+            {
+                found = Some(p);
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        let (pid, pgid, _, cmdline) = found
+            .unwrap_or_else(|| panic!("10s 内未观察到 fake CLI 子进程，marker={marker}"));
+        eprintln!("[TC-07] 拉起成功 pid={pid} pgid={pgid} cmd={cmdline}");
+        assert_eq!(
+            pgid, pid,
+            "process_group(0) 下 pgid 必须 == pid，否则负 pid 整组 kill 会杀错组"
+        );
+
+        // 等价按下 Stop：置取消标志，poll_cancelled 200ms 内察觉后整组 SIGKILL。
+        cancelled.store(true, Ordering::SeqCst);
+
+        let outcome = tokio::time::timeout(Duration::from_secs(15), handle)
+            .await
+            .expect("Stop 后 15s 内 runner 应结束")
+            .expect("runner 任务不应 panic");
+        assert!(outcome.cancelled, "Stop 后 outcome 必须是 cancelled");
+        assert!(!outcome.timed_out, "取消路径不应标记 timed_out");
+        assert!(outcome.exit_code.is_none(), "被 kill 的进程不应有 exit_code");
+
+        // ps 复核：本进程组（含 fake CLI 派生的孙进程）不得有残留。
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            let leftovers: Vec<_> = ps_snapshot()
+                .into_iter()
+                .filter(|(_, g, _, _)| *g == pgid)
+                .collect();
+            if leftovers.is_empty() {
+                break;
+            }
+            if Instant::now() >= deadline {
+                panic!("Stop 后 10s 仍有残留进程: {leftovers:?}");
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+
+        // 兜底：全表也不该再有带本 marker 的进程（父 + 孙）。
+        let still = ps_snapshot()
+            .into_iter()
+            .filter(|(_, _, _, c)| c.contains(&marker))
+            .count();
+        assert_eq!(still, 0, "Stop 后仍残留带 marker 的进程");
+
+        eprintln!("[TC-07] Stop 后复核通过：进程组 {pgid}（父+孙）已清空");
+    }
+
+    /// 真机长链路冒烟引导（默认拉真实 claude，需要本机 CLI + 联网，不进常规回归）：
+    ///
+    /// ```text
+    /// CLAUDE_BIN=claude cargo test -p cute --lib tc07_stop_kills_real_claude -- --nocapture --ignored
+    /// ```
+    ///
+    /// 把下面 `cli` 换成本机 `claude` 绝对路径即可复现原“真拉 claude”的端到端验证；
+    /// 因为依赖外部 CLI 与 600s 超时，默认 `#[ignore]`，由 qa 在真机环境手动放行。
+    #[tokio::test]
+    #[ignore = "需要本机 claude CLI 与联网，真机冒烟由 qa 手动跑"]
+    async fn tc07_stop_kills_real_claude() {
+        let cli = std::env::var("CLAUDE_BIN").unwrap_or_else(|_| "claude".to_string());
+        let ver = std::process::Command::new(&cli)
+            .arg("--version")
+            .output()
+            .expect("本机找不到 claude CLI，真机冒烟需 CLAUDE_BIN=claude");
+        assert!(ver.status.success(), "claude --version 失败: {ver:?}");
+
+        let session_id = uuid::Uuid::new_v4().to_string();
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let handle = tokio::spawn(run_agent_cli(
+            cli,
+            "backend".to_string(),
+            "回答两个字：收到".to_string(),
+            std::env::current_dir().expect("current_dir"),
+            true,
+            session_id.clone(),
+            false,
+            cancelled.clone(),
+        ));
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let mut found = None;
+        while Instant::now() < deadline {
+            if let Some(p) = ps_snapshot()
+                .into_iter()
+                .find(|(_, _, _, c)| c.contains(&session_id))
+            {
+                found = Some(p);
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        let (pid, pgid, _, _) = found
+            .unwrap_or_else(|| panic!("30s 内未观察到真实 claude 子进程，session_id={session_id}"));
+        assert_eq!(pgid, pid, "process_group(0) 下 pgid 必须 == pid");
+        cancelled.store(true, Ordering::SeqCst);
+        let outcome = tokio::time::timeout(Duration::from_secs(15), handle)
+            .await
+            .expect("Stop 后 15s 内 runner 应结束")
+            .expect("runner 任务不应 panic");
+        assert!(outcome.cancelled, "Stop 后 outcome 必须是 cancelled");
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            let leftovers: Vec<_> = ps_snapshot()
+                .into_iter()
+                .filter(|(_, g, _, _)| *g == pgid)
+                .collect();
+            if leftovers.is_empty() {
+                break;
+            }
+            if Instant::now() >= deadline {
+                panic!("Stop 后 10s 仍有残留进程: {leftovers:?}");
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        eprintln!("[TC-07] 真机 claude 长链路 Stop 复核通过：进程组 {pgid} 已清空");
     }
 }
