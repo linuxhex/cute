@@ -344,21 +344,21 @@ impl AgentGroup {
     ) -> Self {
         let mut group = Self::new(name, coordinator_harness, shared_worktree_id, now_ms);
 
-        // 协调者首先发言 — 介绍自己 + cwork-do 工作流
-        let greeting = "👋 **Coordinator agent online.**\n\n\
-            I orchestrate multi-agent tasks using **cwork-do** workflow:\n\n\
+        // 协调者首先发言 — 介绍自己 + 团队 + cwork-do 工作流
+        let greeting = "👋 **协调者上线。**\n\n\
+            我是这个多 agent 开发团队的协调者，负责用 **cwork-do** 工作流拆解需求、分派任务：\n\n\
             ```\n\
-            Goal → Decompose → Dispatch → Execute → Verify → Converge\n\
+            目标 → 拆解 → 分派 → 执行 → 验证 → 收敛\n\
             ```\n\n\
-            **Available cwork skills:**\n\
-            - 🎯 cwork-do — goal-driven autonomous workflow\n\
-            - 🛠️ cwork-implement — requirement analysis + implementation\n\
-            - 🐛 cwork-bug — fast bug fixing\n\
-            - 🧪 cwork-test — automated testing\n\
-            - 🚀 cwork-deploy — build & deployment\n\
-            - 📊 cwork-log / cwork-graf / cwork-data — observability\n\
-            - 📝 cwork-commit / cwork-doc — commit & docs\n\n\
-            **Tell me what you want to build.** I'll break it down and dispatch to workers.";
+            **团队成员：**\n\
+            - 📋 产品经理（product-manager）— 需求分析、PRD\n\
+            - 🏗️ 架构师（architect）— 技术方案、架构审查\n\
+            - 🎨 UI/UX 设计师（ui-ux）— 界面设计、交互\n\
+            - 💻 前端工程师（frontend）— 前端实现\n\
+            - ⚙️ 后端工程师（backend）— 后端实现\n\
+            - 🚀 运维工程师（devops）— 部署、监控\n\
+            - 🧪 测试工程师（qa）— 测试、质量保障\n\n\
+            **告诉我你想做什么，我来拆解并分派给团队。**";
 
         let msg = GroupMessage::agent_message(
             group.coordinator_id.clone(),
@@ -586,14 +586,21 @@ impl AgentGroupManager {
     }
 }
 
-/// 解析消息中的 @worker 提及，返回被 @ 的成员名列表。
+/// 解析消息中的 @提及，返回被 @ 的成员名列表。
+/// 支持英文（@frontend）、带连字符（@product-manager）、中文（@前端、@产品经理）。
+/// 会去掉末尾的标点符号（，。！？、等），但保留名字内部的中文/字母/连字符。
 pub fn parse_mentions(content: &str) -> Vec<String> {
     content
         .split_whitespace()
         .filter_map(|token| {
-            let t = token.trim_end_matches(|c: char| !c.is_alphanumeric() && c != '-' && c != '_');
+            // 去掉末尾的标点（中英文标点、括号等），但保留名字主体
+            let t = token.trim_end_matches(|c: char| {
+                c.is_ascii_punctuation()
+                    || matches!(c, '，' | '。' | '！' | '？' | '、' | '；' | '：' | '（' | '）' | '(' | ')')
+            });
             t.strip_prefix('@').map(|name| name.to_string())
         })
+        .filter(|name| !name.is_empty())
         .collect()
 }
 
@@ -623,6 +630,20 @@ mod tests {
     fn parse_mentions_finds_workers() {
         let mentions = parse_mentions("hey @worker-1 can you check @worker-2 file?");
         assert_eq!(mentions, vec!["worker-1".to_string(), "worker-2".to_string()]);
+    }
+
+    #[test]
+    fn parse_mentions_supports_chinese() {
+        // 中文 @、末尾中文标点、带连字符的英文名都要能解析出来
+        let mentions = parse_mentions("请 @前端 评估，然后 @产品经理 确认。最后 @product-manager 同步");
+        assert_eq!(
+            mentions,
+            vec![
+                "前端".to_string(),
+                "产品经理".to_string(),
+                "product-manager".to_string()
+            ]
+        );
     }
 
     #[test]

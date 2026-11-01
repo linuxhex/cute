@@ -20634,7 +20634,7 @@ impl TypedActionView for Workspace {
                                 group_name: "Agent Group".to_string(),
                             },
                             std::sync::Arc::new(std::collections::HashMap::new()),
-                            Some("🤖 Agent Group".to_string()),
+                            Some("💬 Agent Group".to_string()),
                             ctx,
                         );
                     } else {

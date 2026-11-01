@@ -3075,7 +3075,7 @@ impl TypedPane<'_> {
             TypedPane::AIFact => WarpIcon::BookOpen,
             TypedPane::AIDocument => WarpIcon::Compass,
             TypedPane::ExecutionProfileEditor => WarpIcon::Lightning,
-            TypedPane::AgentGroup => WarpIcon::Users,
+            TypedPane::AgentGroup => WarpIcon::ChatDashed,
             TypedPane::Other => WarpIcon::File,
         }
     }
@@ -4483,7 +4483,7 @@ fn summary_pane_kind_icon(
         SummaryPaneKind::AIFact => (WarpIcon::BookOpen, drive_color(DriveObjectType::AIFact)),
         SummaryPaneKind::AIDocument => (WarpIcon::Compass, sub_text),
         SummaryPaneKind::ExecutionProfileEditor => (WarpIcon::Lightning, sub_text),
-        SummaryPaneKind::AgentGroup => (WarpIcon::Users, sub_text),
+        SummaryPaneKind::AgentGroup => (WarpIcon::ChatDashed, sub_text),
         SummaryPaneKind::Other => (WarpIcon::File, sub_text),
     }
 }
