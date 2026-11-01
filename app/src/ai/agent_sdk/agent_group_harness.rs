@@ -1,10 +1,21 @@
 //! Agent Group Harness 集成层
 //!
-//! 负责：
+//! # 状态：DEPRECATED（P2，勿接 UI）
+//!
+//! 当前群聊真跑路径是 `agent_group_view::run_agent_cli`（一次性 `claude -p`）。
+//! 本模块的长驻 stdin/stdout 模型尚未接到 View，继续留着会和文档互相误导。
+//! 第一阶段统一走 one-shot Runner；本文件仅保留 `Child` / `kill_*` 形状供后续偷师，
+//! 在真正需要 session 复用前 **禁止** 再接到 `AgentGroupView`。
+//!
+//! 原设计负责：
 //! 1. 通过本地 CLI 启动 agent（claude/codex/gemini 等）
 //! 2. 传递 cwork 技能上下文到 agent
 //! 3. 管理 agent 生命周期（spawn/kill/restart）
 //! 4. 消息路由（用户 ↔ 协调者 ↔ worker）
+#![allow(dead_code)]
+#![deprecated(
+    note = "P2：AgentGroupHarness 未接 UI；群聊请用 agent_group_view::run_agent_cli / 后续 GroupCliRunner"
+)]
 
 use std::collections::HashMap;
 use std::process::Stdio;

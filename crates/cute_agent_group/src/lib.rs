@@ -469,19 +469,42 @@ impl AgentGroup {
         if let Some(task) = self.active_tasks.iter_mut().find(|t| t.id == task_id) {
             task.set_status(status, now_ms);
 
-            // 如果任务完成，更新 worker 状态
-            if status == TaskStatus::Completed || status == TaskStatus::Failed {
+            // 终态：Completed / Failed / Cancelled 都要把 worker 从 Working 收回。
+            if matches!(
+                status,
+                TaskStatus::Completed | TaskStatus::Failed | TaskStatus::Cancelled
+            ) {
                 if let Some(worker) = self.members.get_mut(&task.worker_id) {
                     worker.set_status(
-                        if status == TaskStatus::Completed {
-                            AgentStatus::Done
-                        } else {
-                            AgentStatus::Failed
+                        match status {
+                            TaskStatus::Completed => AgentStatus::Done,
+                            TaskStatus::Failed => AgentStatus::Failed,
+                            TaskStatus::Cancelled => AgentStatus::Waiting,
+                            _ => unreachable!(),
                         },
                         now_ms,
                     );
                     worker.set_task(None, now_ms);
                 }
+            }
+        }
+        self.updated_at = now_ms;
+    }
+
+    /// 把所有残留的 Pending / InProgress 任务标为 Cancelled。
+    ///
+    /// 用于群聊启动恢复时：上次进程已不在，不能假装还在跑。
+    /// 对应 worker 若仍处于 Working / Spawning，也一并回到 Waiting。
+    pub fn cancel_in_progress_tasks(&mut self, now_ms: u64) {
+        for task in self.active_tasks.iter_mut() {
+            if matches!(task.status, TaskStatus::Pending | TaskStatus::InProgress) {
+                task.set_status(TaskStatus::Cancelled, now_ms);
+            }
+        }
+        for member in self.members.values_mut() {
+            if matches!(member.status, AgentStatus::Working | AgentStatus::Spawning) {
+                member.set_status(AgentStatus::Waiting, now_ms);
+                member.set_task(None, now_ms);
             }
         }
         self.updated_at = now_ms;
@@ -588,20 +611,70 @@ impl AgentGroupManager {
 
 /// 解析消息中的 @提及，返回被 @ 的成员名列表。
 /// 支持英文（@frontend）、带连字符（@product-manager）、中文（@前端、@产品经理）。
-/// 会去掉末尾的标点符号（，。！？、等），但保留名字内部的中文/字母/连字符。
+/// 名字在遇到标点、空白或任何非名字字符时立即结束，因此 `@前端，看一下` /
+/// `@所有人。` / `@frontend!` 都能正确解析，不要求 @ 后面跟空格。
+///
+/// 注意：`@all` / `@所有人` / `@全员` 是「全员广播」标记，不在成员列表里返回，
+/// 由 `is_broadcast_mention` 单独判定，调用方据此决定是否扇出给全体 worker。
 pub fn parse_mentions(content: &str) -> Vec<String> {
-    content
-        .split_whitespace()
-        .filter_map(|token| {
-            // 去掉末尾的标点（中英文标点、括号等），但保留名字主体
-            let t = token.trim_end_matches(|c: char| {
-                c.is_ascii_punctuation()
-                    || matches!(c, '，' | '。' | '！' | '？' | '、' | '；' | '：' | '（' | '）' | '(' | ')')
-            });
-            t.strip_prefix('@').map(|name| name.to_string())
-        })
-        .filter(|name| !name.is_empty())
+    scan_mention_tokens(content)
+        .into_iter()
+        .filter(|name| !is_broadcast_alias(name))
         .collect()
+}
+
+/// 判定一个 @ 提及是否为「全员广播」。
+/// 支持 `@all`、`@所有人`、`@全员`（忽略大小写，标点/空格紧贴均可识别）。
+pub fn is_broadcast_mention(content: &str) -> bool {
+    scan_mention_tokens(content)
+        .iter()
+        .any(|name| is_broadcast_alias(name))
+}
+
+/// 名字主体允许的字符：字母、数字、连字符、下划线。
+/// CJK 文字走 `is_alphanumeric`；中文标点、空白、ASCII 标点都不算，
+/// 遇到即视为名字结束——这是「@前端，」能解析、而「@所有人，看一下」不会把
+/// 「看一下」吞进名字的关键。
+fn is_mention_char(c: char) -> bool {
+    c.is_alphanumeric() || c == '-' || c == '_'
+}
+
+/// 扫描文本里所有 `@名字` 的主体（不做广播别名过滤）。
+///
+/// 只有「紧跟在 ASCII 字母/数字后面的 @」才忽略，用来挡掉 `a@b.com` 这类邮箱；
+/// 中文正文里直接写 `请@产品经理。确认`（@ 前是汉字、没有空格）仍然要识别。
+fn scan_mention_tokens(content: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    let mut prev: Option<char> = None;
+    let mut chars = content.chars().peekable();
+
+    while let Some(c) = chars.next() {
+        let follows_word_ascii =
+            prev.is_some_and(|p| p.is_ascii_alphanumeric() || p == '_' || p == '-');
+        if c == '@' && !follows_word_ascii {
+            let mut name = String::new();
+            while let Some(&next) = chars.peek() {
+                if is_mention_char(next) {
+                    name.push(next);
+                    chars.next();
+                } else {
+                    break;
+                }
+            }
+            if !name.is_empty() {
+                names.push(name);
+            }
+        }
+        prev = Some(c);
+    }
+
+    names
+}
+
+/// 一个 @ 名字是否属于全员广播别名（不区分大小写）。
+fn is_broadcast_alias(name: &str) -> bool {
+    let lower = name.to_lowercase();
+    lower == "all" || name == "所有人" || name == "全员"
 }
 
 #[cfg(test)]
@@ -699,5 +772,147 @@ mod tests {
         assert!(context.contains("cwork-do"));
         assert!(context.contains("cwork-implement"));
         assert!(context.contains("Agent Group Context"));
+    }
+
+    // ===== P0 验收补充用例（TC-01～TC-04 的纯逻辑部分） =====
+    // 路由/hop 的并发与递归逻辑在 app 层（agent_group_view.rs），归 @backend；
+    // 这里只钉死 parse_mentions 的边界行为，让 backend 改路由时不会回退这些契约。
+
+    /// TC-01：无 @ 提及时，parse_mentions 必须返回空向量。
+    /// 路由层据此判定「只发给协调者」，禁止无 @ 时扇出全员。
+    #[test]
+    fn parse_mentions_empty_when_no_at() {
+        assert!(parse_mentions("大家好，帮我看看这个需求").is_empty());
+        assert!(parse_mentions("plain text no mentions here").is_empty());
+        assert!(parse_mentions("").is_empty());
+    }
+
+    /// TC-02：英文标点紧贴 @ 名字时，标点被剥离，名字仍能解析。
+    /// 覆盖 `@frontend!` / `@backend,` / `@qa?` 等常见写法。
+    #[test]
+    fn parse_mentions_strips_ascii_punctuation_suffix() {
+        let m = parse_mentions("@frontend! check this @backend, and @qa?");
+        assert_eq!(
+            m,
+            vec![
+                "frontend".to_string(),
+                "backend".to_string(),
+                "qa".to_string(),
+            ]
+        );
+    }
+
+    /// TC-02：中文标点紧贴 @ 名字时（无空格），标点被剥离，中文角色名仍能解析。
+    /// 覆盖 `@前端，` / `@产品经理。` / `@后端？` 等中文写法。
+    /// 注意：parse_mentions 按 whitespace 分词，中文若中间无空格会被当成一个 token，
+    /// 这里钉死当前行为，backend 若改分词策略需同步更新此契约。
+    #[test]
+    fn parse_mentions_strips_chinese_punctuation_suffix() {
+        // 用空格分隔的中文 @，末尾带中文标点
+        let m = parse_mentions("@前端， 帮我看下 @产品经理。");
+        assert_eq!(m, vec!["前端".to_string(), "产品经理".to_string()]);
+    }
+
+    /// TC-03：`@all` / `@所有人` / `@全员` 是保留的「全员广播」关键字。
+    /// parse_mentions **不会**把它们当成普通成员名返回（避免被路由层误当单聊），
+    /// 而是由 `is_broadcast_mention` 单独判定，调用方据此显式扇出给全体 worker。
+    #[test]
+    fn parse_mentions_excludes_broadcast_aliases() {
+        // @all 不进成员列表
+        assert!(parse_mentions("@all 每个人汇报一下进度").is_empty());
+        assert!(parse_mentions("@所有人 看一下").is_empty());
+        assert!(parse_mentions("@全员 评审").is_empty());
+        // 大小写不敏感
+        assert!(parse_mentions("@ALL 看一下").is_empty());
+        // 与普通 @ 混合时，广播关键字被剔除，普通成员保留
+        let m = parse_mentions("@all @frontend @backend 都看下");
+        assert_eq!(m, vec!["frontend".to_string(), "backend".to_string()]);
+    }
+
+    /// TC-02：中文 @ 后面**没有空格**、紧跟中文标点或正文时，名字仍要正确截断。
+    /// 这是 PM 验收口径里「@前端（无空格、带标点）」的硬约束：
+    /// 旧实现按 whitespace 分词，会把「前端，看一下」整体当名字，导致路由回退到协调者。
+    #[test]
+    fn parse_mentions_stops_at_non_name_char_without_space() {
+        assert_eq!(parse_mentions("@前端，看一下"), vec!["前端".to_string()]);
+        assert_eq!(parse_mentions("请@产品经理。确认"), vec!["产品经理".to_string()]);
+        assert_eq!(parse_mentions("@backend!看下"), vec!["backend".to_string()]);
+        // 邮箱/包名里的 @ 不算提及（@ 前一个字符是名字主体）
+        assert!(parse_mentions("发给 a@b.com 就行").is_empty());
+    }
+
+    /// TC-03：`is_broadcast_mention` 正确识别全员广播关键字（含中文/标点紧贴）。
+    #[test]
+    fn is_broadcast_mention_detects_aliases() {
+        assert!(is_broadcast_mention("@all 每个人汇报一下进度"));
+        assert!(is_broadcast_mention("@所有人，看一下"));
+        assert!(is_broadcast_mention("@全员。"));
+        assert!(is_broadcast_mention("@ALL"));
+        assert!(!is_broadcast_mention("@frontend 帮我看下"));
+        assert!(!is_broadcast_mention("大家好，无 @"));
+    }
+
+    /// TC-04：`cancel_in_progress_tasks` 把残留 Pending/InProgress 标 Cancelled，
+    /// 并把仍在 Working/Spawning 的 worker 收回 Waiting。已 Done/Failed 的不动。
+    #[test]
+    fn cancel_in_progress_tasks_resets_runtime_state() {
+        let mut g = AgentGroup::new("test".into(), "claude".into(), None, 0);
+        let w1 = g.add_worker("worker-1".into(), "claude".into(), 0);
+        let w2 = g.add_worker("worker-2".into(), "claude".into(), 0);
+        let w3 = g.add_worker("worker-3".into(), "claude".into(), 0);
+
+        let t1 = g.dispatch_task(w1.clone(), "running".into(), 100); // Pending→Working
+        let t2 = g.dispatch_task(w2.clone(), "done".into(), 100);
+        g.update_task_status(&t2, TaskStatus::Completed, 200); // Done
+
+        // w3 手动塞成 Spawning（模拟上次崩溃残留）
+        g.find_member_by_id_mut(&w3).unwrap().set_status(AgentStatus::Spawning, 100);
+
+        g.cancel_in_progress_tasks(300);
+
+        assert_eq!(
+            g.active_tasks.iter().find(|t| t.id == t1).unwrap().status,
+            TaskStatus::Cancelled
+        );
+        // 已完成的不应被改成 Cancelled
+        assert_eq!(
+            g.active_tasks.iter().find(|t| t.id == t2).unwrap().status,
+            TaskStatus::Completed
+        );
+        // w1 从 Working→Waiting
+        assert_eq!(
+            g.find_member_by_id(&w1).unwrap().status,
+            AgentStatus::Waiting
+        );
+        // w2 保持 Done
+        assert_eq!(g.find_member_by_id(&w2).unwrap().status, AgentStatus::Done);
+        // w3 从 Spawning→Waiting
+        assert_eq!(
+            g.find_member_by_id(&w3).unwrap().status,
+            AgentStatus::Waiting
+        );
+    }
+
+    /// TC-03：多个 @ 提及按出现顺序全部解析，不去重。
+    /// 去重由路由层负责；parse_mentions 只负责忠实提取。
+    #[test]
+    fn parse_mentions_preserves_order_and_duplicates() {
+        let m = parse_mentions("@frontend @backend @frontend 都看下");
+        assert_eq!(
+            m,
+            vec![
+                "frontend".to_string(),
+                "backend".to_string(),
+                "frontend".to_string(),
+            ]
+        );
+    }
+
+    /// TC-02：单独的 `@` 后面无内容（只有标点/空格）不应产出空名字。
+    #[test]
+    fn parse_mentions_ignores_bare_at_sign() {
+        assert!(parse_mentions("@ 空提及").is_empty());
+        assert!(parse_mentions("结尾@").is_empty());
+        assert!(parse_mentions("@, @! @？").is_empty());
     }
 }

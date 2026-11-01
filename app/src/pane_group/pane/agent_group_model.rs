@@ -7,9 +7,43 @@ use cute_agent_group::{AgentGroup, AgentRole, AgentStatus, GroupMessage, Message
 use cuteui::Entity;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// 所有 agent 固定工作的根目录。群聊开启后，claude CLI 以此为 cwd 启动，
-/// 让每个成员都能真实读写该目录下的工程代码，而不是空谈。
-pub const WORKSPACE_DIR: &str = "/Users/caomunian/Work/code-projects";
+/// 同时允许在飞的 claude CLI 上限。超出应排队，禁止一次扇出打满本机。
+/// 通过 `AgentGroupModel::max_inflight` 可配置；这里只是默认值。
+pub const AGENT_GROUP_DEFAULT_MAX_INFLIGHT: usize = 2;
+
+/// 单次 CLI 硬超时（秒）。超时必须 kill 子进程，不能只标失败文案。
+pub const AGENT_GROUP_CLI_TIMEOUT_SECS: u64 = 600;
+
+/// 是否默认 bypassPermissions。
+///
+/// 安全底线：默认 **关**。开发联调需要放行时，请通过 `AgentGroupModel::bypass_permissions`
+/// 显式置 true，且此时强制同时满足 max_inflight + 关页签杀子树 + 结构化运行日志。
+/// 禁止再回到「写死 true」的旧默认，那会让 agent 在用户工程目录下自由执行命令。
+pub const AGENT_GROUP_DEFAULT_BYPASS_PERMISSIONS: bool = false;
+
+/// 本地 JSON 存档最多保留的消息条数，防止长会话无界膨胀。
+pub const AGENT_GROUP_MAX_PERSISTED_MESSAGES: usize = 200;
+
+/// 解析 agent 应使用的 workspace 根目录。
+///
+/// 优先级：
+/// 1. 调用方传入的显式 `override_dir`（例如从当前 workspace / 设置读取的真实工程根）；
+/// 2. `AGENT_GROUP_WORKSPACE_DIR` 环境变量（仅用于本地联调覆盖）；
+/// 3. 进程当前目录 `std::env::current_dir()`。
+///
+/// 禁止再写死个人绝对路径（旧实现写死 `/Users/caomunian/Work/code-projects`，不可移植）。
+/// 返回的路径会作为 claude CLI 的 cwd，调用方应保证它是当前工程根或其子目录。
+pub fn resolve_workspace_dir(override_dir: Option<&std::path::Path>) -> std::path::PathBuf {
+    if let Some(dir) = override_dir {
+        return dir.to_path_buf();
+    }
+    if let Ok(dir) = std::env::var("AGENT_GROUP_WORKSPACE_DIR") {
+        if !dir.is_empty() {
+            return std::path::PathBuf::from(dir);
+        }
+    }
+    std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."))
+}
 
 fn now_ms() -> u64 {
     SystemTime::now()
@@ -36,14 +70,65 @@ fn load_group_state(group_name: &str) -> Option<AgentGroup> {
     serde_json::from_str::<AgentGroup>(&content).ok()
 }
 
-/// 把群状态写入本地 JSON 存档；失败时静默忽略（不影响内存态使用）。
+/// 把群状态写入本地 JSON 存档。
+///
+/// 持久化要求（运维底线）：
+/// 1. 原子写：先写同目录临时文件，再 `rename` 覆盖，避免并行 save / kill -9 半截 JSON；
+/// 2. 写失败必须打日志，禁止静默吞掉；
+/// 3. 消息截断到最近 N 条，防止存档无界增长。
 fn save_group_state(group: &AgentGroup) {
     let path = group_state_path(&group.name);
     if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
+        if let Err(err) = std::fs::create_dir_all(parent) {
+            log::error!(
+                target: "agent_group",
+                "agent_group_save_mkdir_failed group={} path={} err={err}",
+                group.name,
+                parent.display()
+            );
+            return;
+        }
     }
-    if let Ok(json) = serde_json::to_string_pretty(group) {
-        let _ = std::fs::write(path, json);
+
+    // 只截断落盘副本的消息；内存态仍保留完整会话，避免 UI 突然丢气泡。
+    let mut persisted = group.clone();
+    let total = persisted.messages.len();
+    if total > AGENT_GROUP_MAX_PERSISTED_MESSAGES {
+        let skip = total - AGENT_GROUP_MAX_PERSISTED_MESSAGES;
+        persisted.messages = persisted.messages.into_iter().skip(skip).collect();
+    }
+
+    let json = match serde_json::to_string_pretty(&persisted) {
+        Ok(json) => json,
+        Err(err) => {
+            log::error!(
+                target: "agent_group",
+                "agent_group_save_serialize_failed group={} err={err}",
+                group.name
+            );
+            return;
+        }
+    };
+
+    let tmp_path = path.with_extension("json.tmp");
+    if let Err(err) = std::fs::write(&tmp_path, json) {
+        log::error!(
+            target: "agent_group",
+            "agent_group_save_write_failed group={} path={} err={err}",
+            group.name,
+            tmp_path.display()
+        );
+        return;
+    }
+    if let Err(err) = std::fs::rename(&tmp_path, &path) {
+        log::error!(
+            target: "agent_group",
+            "agent_group_save_rename_failed group={} from={} to={} err={err}",
+            group.name,
+            tmp_path.display(),
+            path.display()
+        );
+        let _ = std::fs::remove_file(&tmp_path);
     }
 }
 
@@ -112,6 +197,96 @@ pub struct AgentGroupModel {
     pub selected_recipient: String,
     /// 最近一次发送消息实际解析出的收件人 id（含 @mention 解析结果）。
     pub last_recipient: String,
+    /// 同时允许在飞的 claude CLI 上限，超出应排队。默认 `AGENT_GROUP_DEFAULT_MAX_INFLIGHT`。
+    max_inflight: usize,
+    /// 是否对 claude CLI 启用 bypassPermissions。默认 false（安全）；
+    /// 开发联调需放行时显式置 true。
+    bypass_permissions: bool,
+    /// agent CLI 的工作目录（从当前 workspace 解析，禁止写死个人绝对路径）。
+    workspace_dir: std::path::PathBuf,
+    /// 每个成员的稳定 claude session_id。首次启动用 `--session-id`，后续用 `--resume`。
+    /// key = member_id, value = session_id（uuid 字符串）。
+    session_ids: std::collections::HashMap<String, String>,
+}
+
+impl AgentGroupModel {
+    /// 同时允许在飞的 claude CLI 上限（view 用它初始化 Semaphore）。
+    pub fn max_inflight(&self) -> usize {
+        self.max_inflight
+    }
+
+    /// 是否启用 bypassPermissions。
+    pub fn bypass_permissions(&self) -> bool {
+        self.bypass_permissions
+    }
+
+    /// 显式开关 bypassPermissions。默认关；仅开发联调需要时置 true。
+    /// 当前由 `set_bypass_permissions` 供 P1 设置面板 / 环境变量接线，暂无 UI 入口。
+    #[allow(dead_code)]
+    pub fn set_bypass_permissions(&mut self, on: bool) {
+        self.bypass_permissions = on;
+    }
+
+    /// agent CLI 的工作目录。
+    pub fn workspace_dir(&self) -> &std::path::Path {
+        &self.workspace_dir
+    }
+
+    /// 设置 workspace 目录（应来自当前 workspace / 设置，禁止写死个人路径）。
+    /// 当前由 `set_workspace_dir` 供 P1 设置面板接线，暂无 UI 入口。
+    #[allow(dead_code)]
+    pub fn set_workspace_dir(&mut self, dir: std::path::PathBuf) {
+        self.workspace_dir = dir;
+    }
+
+    /// 取某成员的稳定 session_id：首次返回 None（调用方用 `--session-id` 启动新会话），
+    /// 之后返回已有 id（调用方用 `--resume` 续接）。
+    pub fn session_id_for(&self, member_id: &str) -> Option<&str> {
+        self.session_ids.get(member_id).map(|s| s.as_str())
+    }
+
+    /// 记录某成员首次启动分配的 session_id（后续回合据此 `--resume`）。
+    pub fn record_session_id(&mut self, member_id: &str, session_id: String) {
+        self.session_ids
+            .entry(member_id.to_string())
+            .or_insert(session_id);
+    }
+
+    /// 协调者向某 worker 扇出任务前建任务记录（接线 `AgentGroup::dispatch_task`）。
+    /// 返回 task_id，供 CLI 完成/失败/取消时更新状态。
+    /// 协调者自身回合（无 @ 场景）不建任务，返回 None，只标 Working。
+    pub fn open_task_for(&mut self, member_id: &str, description: String) -> Option<String> {
+        let now = now_ms();
+        let member = self.group.find_member_by_id(member_id)?;
+        if matches!(member.role, AgentRole::Coordinator) {
+            self.set_member_status(member_id, AgentStatus::Working);
+            return None;
+        }
+        let task_id = self.group.dispatch_task(member_id.to_string(), description, now);
+        Some(task_id)
+    }
+
+    /// 标记任务终态：CLI 成功→Completed，失败/超时→Failed，取消→Cancelled。
+    /// task_id 为 None（协调者回合）时只更新成员状态。
+    pub fn close_task(
+        &mut self,
+        task_id: Option<&str>,
+        status: cute_agent_group::TaskStatus,
+        member_id: &str,
+    ) {
+        let now = now_ms();
+        if let Some(tid) = task_id {
+            self.group.update_task_status(tid, status, now);
+        } else {
+            let back = match status {
+                cute_agent_group::TaskStatus::Completed => AgentStatus::Done,
+                cute_agent_group::TaskStatus::Failed => AgentStatus::Failed,
+                cute_agent_group::TaskStatus::Cancelled => AgentStatus::Waiting,
+                _ => AgentStatus::Waiting,
+            };
+            self.set_member_status(member_id, back);
+        }
+    }
 }
 
 /// 每个角色优先使用的 cwork 技能（提示词里明确告知，让 agent 真去调用而不是空谈）。
@@ -134,6 +309,7 @@ impl AgentGroupModel {
     /// 没有存档时才新建群并预置固定开发团队。
     pub fn new(group_name: String) -> Self {
         let now = now_ms();
+        let workspace_dir = resolve_workspace_dir(None);
 
         // 先尝试恢复历史聊天记录。
         if let Some(mut group) = load_group_state(&group_name) {
@@ -147,11 +323,17 @@ impl AgentGroupModel {
             for member in group.members.values_mut() {
                 member.set_status(AgentStatus::Waiting, now);
             }
+            // 启动时残留的 InProgress 任务一律标 Cancelled——进程已不在，不能假装还在跑。
+            group.cancel_in_progress_tasks(now);
             return Self {
                 group,
                 input_buffer: String::new(),
                 selected_recipient: "coordinator".to_string(),
                 last_recipient: "coordinator".to_string(),
+                max_inflight: AGENT_GROUP_DEFAULT_MAX_INFLIGHT,
+                bypass_permissions: AGENT_GROUP_DEFAULT_BYPASS_PERMISSIONS,
+                workspace_dir,
+                session_ids: std::collections::HashMap::new(),
             };
         }
 
@@ -179,6 +361,10 @@ impl AgentGroupModel {
             input_buffer: String::new(),
             selected_recipient: "coordinator".to_string(),
             last_recipient: "coordinator".to_string(),
+            max_inflight: AGENT_GROUP_DEFAULT_MAX_INFLIGHT,
+            bypass_permissions: AGENT_GROUP_DEFAULT_BYPASS_PERMISSIONS,
+            workspace_dir,
+            session_ids: std::collections::HashMap::new(),
         }
     }
 
@@ -233,6 +419,24 @@ impl AgentGroupModel {
         }
         let msg = GroupMessage::agent_message(member_id.to_string(), content, "all".to_string(), now_ms());
         self.group.push_message(msg);
+    }
+
+    /// 「停止本轮」：把所有 Working/Spawning 成员重置为 Waiting，活跃任务标 Cancelled，
+    /// 并在群里推一条系统消息。
+    ///
+    /// 注意（运维底线）：这里只重置内存态。已 spawn 出去的 claude CLI 子进程
+    /// 此时没有 Child 句柄，**不会被真正 kill**——要等 @backend 把 run_agent_cli 改成
+    /// 持有 Child / JoinHandle 后，由 cancel 入口统一杀子树。
+    /// 在那之前，点「停止本轮」只是让 UI 不再显示「工作中」，子进程仍会跑到自然结束或超时。
+    pub fn stop_current_round(&mut self) {
+        let now = now_ms();
+        self.group.cancel_in_progress_tasks(now);
+        self.group.push_message(GroupMessage::system_message(
+            "已发出停止信号：成员回到等待，活跃任务标记为已取消。\
+             （子进程需等 backend Child 改造后才能真正终止）"
+                .to_string(),
+            now,
+        ));
     }
 
     /// 构造发给真实 agent 的提示词：带上角色职责 + 工作目录 + 群成员信息 + 最近对话上下文。
@@ -317,7 +521,7 @@ impl AgentGroupModel {
              用户最新消息：{user_message}\n\n\
              请以 {name} 的身份回复：",
             self.group.name,
-            WORKSPACE_DIR,
+            self.workspace_dir.display(),
             members.join("、"),
             if history.is_empty() { "（无）".to_string() } else { history.join("\n") },
             user_message = user_message,
@@ -506,7 +710,10 @@ mod tests {
         let m = AgentGroupModel::new("dev-team".into());
         let backend = m.group.find_member_by_name("backend").unwrap().member_id.clone();
         let prompt = m.build_agent_prompt(&backend, "实现一个登录接口");
-        assert!(prompt.contains(WORKSPACE_DIR), "提示词应包含工作目录");
+        assert!(
+            prompt.contains(&m.workspace_dir().display().to_string()),
+            "提示词应包含工作目录"
+        );
         assert!(prompt.contains("后端工程师"), "提示词应包含角色标题");
         assert!(prompt.contains("实现一个登录接口"));
     }
@@ -518,5 +725,50 @@ mod tests {
         assert!(m.send_user_message());
         let frontend = m.group.find_member_by_name("frontend").unwrap().member_id.clone();
         assert_eq!(m.last_recipient, frontend);
+    }
+
+    // ===== P0 验收契约测试（TC-01 / TC-03 的 model 层部分） =====
+    // 这些测试钉死路由契约的「数据层一面」：
+    //   - 无 @ → 只协调者（model.send_user_message 的默认 recipient）
+    //   - @all → 不解析成任何单个成员（resolve_recipient 返回 None）
+    // 注意：view 层 send_current_message 当前的「无 @ 扇出全员」行为违反 TC-01 目标态，
+    // 那段路由逻辑改造归 @backend；本测试只保证 model 层契约不被回退。
+
+    /// TC-01：无 @ 提及时，消息只发给协调者，不扇出。
+    #[test]
+    fn no_mention_routes_to_coordinator_only() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        m.input_buffer = "大家帮我看看这个登录需求".to_string();
+        assert!(m.send_user_message());
+        let coordinator = m.group.coordinator_id.clone();
+        assert_eq!(
+            m.last_recipient, coordinator,
+            "无 @ 时必须只发给协调者，禁止扇出全员"
+        );
+    }
+
+    /// TC-03：`@all` 是保留扇出关键字，resolve_recipient 必须返回 None，
+    /// 让 view 层走「显式扇出」分支，而不是误把 @all 当成某个 worker 单聊。
+    #[test]
+    fn resolve_recipient_all_returns_none() {
+        let m = AgentGroupModel::new("dev-team".into());
+        assert!(
+            m.resolve_recipient("all").is_none(),
+            "@all 不应被解析成单个成员，必须走显式扇出分支"
+        );
+    }
+
+    /// TC-03：消息里 @all 时，model 层无法解析到具体成员，回退到默认 recipient（协调者）。
+    /// 真正的扇出由 view 层根据 parse_mentions 含 "all" 自行处理。
+    #[test]
+    fn at_all_falls_back_to_coordinator_in_model() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        m.input_buffer = "@all 每个人汇报进度".to_string();
+        assert!(m.send_user_message());
+        let coordinator = m.group.coordinator_id.clone();
+        assert_eq!(
+            m.last_recipient, coordinator,
+            "@all 未解析到具体成员时回退协调者；扇出由 view 层处理"
+        );
     }
 }

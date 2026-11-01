@@ -429,6 +429,15 @@ jobs:
         if: success() || failure()
         run: cargo test ${{ env.WORKSPACE_TEST_ARGS }} ${{ matrix.extra_test_args }} --doc
 
+        # Run cute_agent_group unit tests explicitly. The workspace-wide nextest run above
+        # already covers this crate, but we add a dedicated gate so agent_group regressions
+        # surface as a clearly-labeled step in the CI log (and still run even if other
+        # crates fail, mirroring the doc-test / completions-on-js pattern).
+        # Field/log schema: docs/agent_group_runtime_log.md
+      - name: Run cute_agent_group unit tests
+        if: success() || failure()
+        run: cargo test --locked -p cute_agent_group
+
         # Run cute_completer tests with the "v2" (completions-on-js) flag enabled. We do this to
         # ensure that the v2 completions implementation doesn't regress/rot while it's development
         # is paused.
