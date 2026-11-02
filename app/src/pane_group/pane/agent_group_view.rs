@@ -553,12 +553,16 @@ impl AgentGroupView {
             m.open_task_for(&recipient, trigger.chars().take(80).collect::<String>())
         });
 
-        // 上下文策略：每次都是 one-shot `claude -p`（无 --resume）。
-        // --resume 会把整段会话历史重新发给模型推理，历史累积导致越来越慢/超时。
-        // 改由 app 层在 prompt 里只注入最近 3 条群消息（每条截断 200 字），上下文完全可控。
-        // 代价：丢掉 --resume 的完整工具调用记录，换来永远快。群聊场景下最近 3 条够定位语义。
-        let (prompt, workspace_dir, bypass) = {
+        // 会话记忆：用 --resume 续接每个 agent 自己的会话历史（打开群时能接上之前聊的）。
+        // 超时 30s：历史太长导致卡住时强制 kill 标 Failed，Failed 时 clear_session_id
+        // 重新开新会话，不会因坏会话永久卡死。
+        let (prompt, workspace_dir, bypass, session_id, resuming) = {
             let model = self.model.as_ref(ctx);
+            let existing = model.session_id_for(&recipient).map(|s| s.to_string());
+            let (sid, resuming) = match existing {
+                Some(sid) => (sid, true),
+                None => (uuid::Uuid::new_v4().to_string(), false),
+            };
             (
                 model.build_agent_prompt_with_routing(
                     &recipient,
@@ -567,8 +571,20 @@ impl AgentGroupView {
                 ),
                 model.workspace_dir().to_path_buf(),
                 model.bypass_permissions(),
+                sid,
+                resuming,
             )
         };
+
+        // 首次回合记录 session_id，后续才能 --resume 续上下文。
+        // 失败/取消时 close_task 会 clear_session_id，下一轮重新开新会话。
+        if !resuming {
+            let sid = session_id.clone();
+            let recipient_for_sid = recipient.clone();
+            ctx.update_model(&self.model, |m, _| {
+                m.record_session_id(&recipient_for_sid, sid);
+            });
+        }
 
         // 标记该成员为「工作中」，侧边栏可看出谁在干活
         ctx.update_model(&self.model, |m, _| {
@@ -640,6 +656,8 @@ impl AgentGroupView {
                     prompt,
                     workspace_dir,
                     bypass,
+                    session_id,
+                    resuming,
                     cancelled.clone(),
                 )
                 .await;
@@ -1864,22 +1882,21 @@ fn kill_process_group(_pid: Option<u32>) {}
 /// 因此每个成员的回复都来自真实模型推理。
 ///
 /// 执行模型（P0）：
-/// - 每次 one-shot `claude -p`（无 --session-id / --resume）：--resume 会把整段会话历史
-///   重新发给模型推理，历史累积导致越来越慢/超时。上下文由 app 层在 prompt 里控制。
+/// - `--session-id <uuid>` 首次开新会话，`--resume <uuid>` 续上下文（每个 agent 自己的记忆）；
+/// - 超时 30s：历史太长卡住时强制 kill 标 Failed，Failed 时 clear_session_id 重开新会话；
 /// - 每个回合是独立进程，`kill_on_drop(true)` + 独立进程组兜底防僵尸；
 /// - 超时或取消（Stop / 关页签）时显式 `kill_process_group`，不只标失败文案。
 ///
 /// 运维约定日志字段（target=`agent_group`，供 @qa 证伪 / 本地 `tail`）：
-/// `event member cwd bypass timeout_secs duration_ms exit_code timed_out stdout_bytes stderr_bytes`。
-///
-/// `cli` 是实际执行的 harness CLI：生产固定 `"claude"`；集成测试注入 fake 脚本，
-/// 规避超时与联网，同时真机验证整组 kill 不残留派生孙进程。
+/// `event member cwd bypass resume timeout_secs duration_ms exit_code timed_out stdout_bytes stderr_bytes`。
 async fn run_agent_cli(
     cli: String,
     member: String,
     prompt: String,
     workspace_dir: std::path::PathBuf,
     bypass: bool,
+    session_id: String,
+    resuming: bool,
     cancelled: std::sync::Arc<std::sync::atomic::AtomicBool>,
 ) -> AgentRunOutcome {
     use crate::pane_group::pane::agent_group_model::agent_group_cli_timeout_secs;
@@ -1899,6 +1916,9 @@ async fn run_agent_cli(
         .unwrap_or(0);
     let mut cmd = Command::new(&cli);
     cmd.arg("-p");
+    // 首次 --session-id 开新会话；后续 --resume 续接，agent 有自己的记忆。
+    let session_flag = if resuming { "--resume" } else { "--session-id" };
+    cmd.arg(session_flag).arg(&session_id);
     if bypass {
         // bypassPermissions：群里的 agent 需要真正调用 cwork 技能（技能内部会读写文件、跑命令），
         // 非交互模式下无法回答权限弹窗，因此联调时显式放行。
@@ -1921,13 +1941,13 @@ async fn run_agent_cli(
     }
 
     // 结构化 spawn 事件（devops/qa 契约，字段名锁死）：
-    //   agent_spawn{member_id,pid,cwd,started_at,bypass}
+    //   agent_spawn{member_id,pid,cwd,session_id,started_at,bypass,resume}
     // qa 用 `grep 'agent_spawn{'` 按 pid 去重数在飞 claude 进程数。
     // pid 在 spawn 成功后才可知（进程组 0 下 pgid==pid），所以先打一条**不同事件名**的
     // 意图日志 agent_launch_intent——不能也叫 agent_spawn，否则 pid=-1 占位会污染 qa 的计数。
     log::info!(
         target: "agent_group",
-        "agent_launch_intent{{member_id={member},pid=-1,cwd={},started_at={started_at_ms},bypass={bypass}}}",
+        "agent_launch_intent{{member_id={member},pid=-1,cwd={},session_id={session_id},started_at={started_at_ms},bypass={bypass},resume={resuming}}}",
         workspace_dir.display(),
     );
 
@@ -1957,7 +1977,7 @@ async fn run_agent_cli(
     // 真实 pid 到手，补一条精确 spawn（覆盖上面 pid=-1 的占位，便于 grep 统计）。
     log::info!(
         target: "agent_group",
-        "agent_spawn{{member_id={member},pid={},cwd={},started_at={started_at_ms},bypass={bypass}}}",
+        "agent_spawn{{member_id={member},pid={},cwd={},session_id={session_id},started_at={started_at_ms},bypass={bypass},resume={resuming}}}",
         pgid.unwrap_or(0),
         workspace_dir.display(),
     );

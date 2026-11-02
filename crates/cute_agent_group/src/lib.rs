@@ -1643,6 +1643,55 @@ mod tests {
         assert!(matches!(task.status, TaskStatus::Pending | TaskStatus::InProgress));
     }
 
+    /// §5 GWT：enforced 空产物走 Failed/Cancelled 允许终态；不假装 Completed；不清业务阻塞。
+    #[test]
+    fn failed_cancelled_allow_without_artifacts() {
+        for terminal in [TaskStatus::Failed, TaskStatus::Cancelled] {
+            let mut g = AgentGroup::new("test".into(), "claude".into(), None, 0);
+            let wid = g.add_worker("backend".into(), "claude".into(), 10);
+            let task_id = g.dispatch_task(wid.clone(), "实现 B1".into(), 20);
+            assert!(g.active_tasks.iter().any(|t| t.id == task_id && t.handoff_enforced));
+            assert!(g
+                .active_tasks
+                .iter()
+                .find(|t| t.id == task_id)
+                .unwrap()
+                .handoff
+                .artifact_refs
+                .is_empty());
+
+            // 先开一条业务阻塞（非交接物缺失），终态后必须仍开。
+            let biz = GroupMessage::agent_message(
+                wid.clone(),
+                "[阻塞] 缺 schema".into(),
+                "all".into(),
+                25,
+            );
+            g.observe_message_for_blockers(&biz);
+            assert_eq!(g.open_blockers.iter().filter(|b| b.is_open()).count(), 1);
+            let biz_id = g.open_blockers[0].id.clone();
+
+            g.update_task_status(&task_id, terminal, 30);
+
+            let task = g.active_tasks.iter().find(|t| t.id == task_id).unwrap();
+            assert_eq!(task.status, terminal, "{terminal:?} must reach terminal");
+            assert_ne!(task.status, TaskStatus::Completed);
+            assert_eq!(
+                g.find_member_by_id(&wid).unwrap().status,
+                AgentStatus::Waiting,
+                "{terminal:?} worker back to Waiting"
+            );
+
+            let open: Vec<_> = g.open_blockers.iter().filter(|b| b.is_open()).collect();
+            assert_eq!(open.len(), 1, "{terminal:?} must keep business blocker open");
+            assert_eq!(open[0].id, biz_id);
+            assert!(
+                !open[0].summary.contains(HANDOFF_MISSING_SUMMARY),
+                "remaining open blocker must be the business one, not handoff-missing"
+            );
+        }
+    }
+
     #[test]
     fn blocker_opens_on_blocked_prefix() {
         let mut g = AgentGroup::new("test".into(), "claude".into(), None, 0);
