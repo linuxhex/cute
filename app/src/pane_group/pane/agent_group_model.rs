@@ -960,10 +960,29 @@ impl AgentGroupModel {
         member_states.sort();
         let member_states = member_states.join("；");
 
-        // 历史上下文：不主动塞群聊历史——agent 的记忆靠 --resume 自己的会话层。
-        // 这里留空，prompt 只给「当前用户消息 + 路由指令 + 成员状态快照」。
-        let _history_len = history_len;
-        let history: Vec<String> = Vec::new();
+        // 最近 3 条群消息作为最低限度上下文（one-shot 无 --resume，需要这点定位语义）。
+        // 每条截断 200 字，避免长消息把 prompt 撑大拖慢 CLI。
+        let history_len = 3;
+        let start = self.group.messages.len().saturating_sub(history_len + 1);
+        let history: Vec<String> = self
+            .group
+            .messages
+            .iter()
+            .skip(start)
+            .map(|m| {
+                let who = match &m.sender {
+                    MessageSender::User => "用户".to_string(),
+                    MessageSender::Agent(id) => self
+                        .group
+                        .find_member_by_id(id)
+                        .map(|mm| mm.name.clone())
+                        .unwrap_or_else(|| id.clone()),
+                    MessageSender::System => "系统".to_string(),
+                };
+                let body: String = m.content.chars().take(200).collect();
+                format!("{}: {body}", who)
+            })
+            .collect();
 
         // 路由指令单独分区：标「系统内部指令，禁止写入群聊回复」。
         let routing_section = routing_hint
