@@ -20,10 +20,9 @@ pub const AGENT_GROUP_DEFAULT_MAX_INFLIGHT: usize = 2;
 pub const AGENT_GROUP_MAX_INFLIGHT_HARD_CAP: usize = 5;
 
 /// 单次 CLI 硬超时默认值（秒）。超时必须 kill 子进程，不能只标失败文案。
-/// 30s：群聊要求即时反馈，--resume 历史太长会卡，30s 内正常回复都能完成。
-/// 超时 → kill 标 Failed → clear_session_id 重开新会话，不因坏会话永久卡死。
+/// 60s：one-shot 冷启动 7~13s + 推理，60s 够正常回复；超时 kill 标 Failed。
 /// 需要长跑（深度实现/部署）时用 env `CUTE_AGENT_GROUP_CLI_TIMEOUT_SECS` 调高。
-pub const AGENT_GROUP_CLI_TIMEOUT_SECS: u64 = 30;
+pub const AGENT_GROUP_CLI_TIMEOUT_SECS: u64 = 60;
 
 /// 超时秒数的环境变量名。测试/演示环境用它覆盖，避免被 600s 门禁卡死。
 pub const AGENT_GROUP_CLI_TIMEOUT_ENV: &str = "CUTE_AGENT_GROUP_CLI_TIMEOUT_SECS";
@@ -846,25 +845,17 @@ impl AgentGroupModel {
         user_message: &str,
         routing_hint: Option<&str>,
     ) -> String {
-        // 历史上下文：不主动塞。每个 agent 用 --resume 续自己的会话记忆，
-        // 不需要 prompt 再灌群聊历史——灌了反而把 claude -p 拖到卡死。
-        // 保留 history_len 参数签名只为兼容旧调用，实际 history 取空。
-        let history_len = 0;
-        self.build_agent_prompt_with_history(
-            recipient_id,
-            user_message,
-            routing_hint,
-            history_len,
-        )
+        // one-shot（无 --resume）：prompt 里只带「该 agent 自己在群里的最近 3 条对话」
+        // 作为最低定位语义，不灌全群历史——灌了会把 claude -p 拖到卡死。
+        self.build_agent_prompt_with_history(recipient_id, user_message, routing_hint)
     }
 
-    /// 带上最近 N 条消息作为上下文构造提示词。
+    /// 构造提示词，附带该 agent 自己在群里的最近 3 条对话作为上下文。
     pub fn build_agent_prompt_with_history(
         &self,
         recipient_id: &str,
         user_message: &str,
         routing_hint: Option<&str>,
-        history_len: usize,
     ) -> String {
         let member = self.group.find_member_by_id(recipient_id);
         let workspace = self.workspace_dir.as_path();
@@ -961,23 +952,27 @@ impl AgentGroupModel {
         member_states.sort();
         let member_states = member_states.join("；");
 
-        // 最近 3 条群消息作为最低限度上下文（one-shot 无 --resume，需要这点定位语义）。
-        // 每条截断 200 字，避免长消息把 prompt 撑大拖慢 CLI。
-        let history_len = 3;
-        let start = self.group.messages.len().saturating_sub(history_len + 1);
+        // 每个 agent 自己在群里的最近 3 条对话（one-shot 无 --resume，靠这点定位语义）。
+        // 只取该 agent 发的 + 用户发的消息，过滤掉其他 agent 和系统消息，
+        // 让 agent 看到「自己之前说了什么 + 用户问了什么」。每条截断 200 字。
         let history: Vec<String> = self
             .group
             .messages
             .iter()
-            .skip(start)
+            .rev()
+            .filter(|m| match &m.sender {
+                MessageSender::User => true,
+                MessageSender::Agent(id) => id == recipient_id,
+                MessageSender::System => false,
+            })
+            .take(3)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
             .map(|m| {
                 let who = match &m.sender {
                     MessageSender::User => "用户".to_string(),
-                    MessageSender::Agent(id) => self
-                        .group
-                        .find_member_by_id(id)
-                        .map(|mm| mm.name.clone())
-                        .unwrap_or_else(|| id.clone()),
+                    MessageSender::Agent(_) => name.clone(),
                     MessageSender::System => "系统".to_string(),
                 };
                 let body: String = m.content.chars().take(200).collect();
