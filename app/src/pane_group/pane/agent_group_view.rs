@@ -588,11 +588,10 @@ impl AgentGroupView {
         let recipient_for_runner = recipient.clone();
         let task_id_for_cb = task_id.clone();
 
-        // 3s ack：CLI 没在 3s 内返回真实回复，就先以该成员身份回一句「收到，正在处理：xxx」，
-        // 让用户知道消息没石沉大海。真回复到了再补上（ack 标志防重复推）。
-        // 用独立 spawn：定时器回调在 ViewContext 里，能直接 update_model。
+        // 3s ack：CLI 没在 3s 内返回真回复，就先以该成员身份回一句固定的「收到，正在看，稍后回复。」
+        // 不把 trigger 原文当任务描述复读（用户发「继续」→ ack 成「正在处理：继续」很傻）。
+        // 真回复到了再补上；CAS 标志防重复推。
         let ack_sent = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let ack_task_desc = trigger.chars().take(30).collect::<String>();
         let ack_member_id = recipient.clone();
         let ack_model = self.model.clone();
         let ack_sent_for_timer = ack_sent.clone();
@@ -609,10 +608,7 @@ impl AgentGroupView {
                     return;
                 }
                 ctx.update_model(&ack_model, |m, _| {
-                    m.push_agent_reply(
-                        &ack_member_id,
-                        format!("收到，正在处理：{ack_task_desc}"),
-                    );
+                    m.push_agent_reply(&ack_member_id, "收到，正在看，稍后回复。".to_string());
                 });
                 me.scroll_state.scroll_to(f32::MAX.into_pixels());
                 ctx.notify();
@@ -747,10 +743,12 @@ impl AgentGroupView {
                 }
             }
 
-            // 死链兜底：worker 说完没有 @ 任何人（阻塞/失败/没给下一步），协调者必须出面收口，
-            // 不允许对话就此卡住。协调者自己说完没 @ 人则正常结束，避免自我循环。
-            // 即使到达 MAX_PEER_HOPS，也允许协调者多走这最后一轮。
+            // 死链兜底：worker 说完没有 @ 任何人、且本轮不是「用户直接 @ 的那一跳」时，
+            // 才让协调者出面收口。depth==0 是用户直接发起的回合——被 @ 的人回完没 @ 别人
+            // 是正常的（用户问 architect、architect 答了就结束），不该被当死链让协调者转发一遍。
+            // 协调者自己说完没 @ 人则正常结束，避免自我循环。
             let coordinator_fallback = peers.is_empty()
+                && depth > 0
                 && recipient != coordinator_id
                 && coordinator_reentries < MAX_COORDINATOR_REENTRIES;
             if coordinator_fallback {
