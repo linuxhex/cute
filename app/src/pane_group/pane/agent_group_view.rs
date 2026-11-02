@@ -18,22 +18,29 @@ use cute_core::ui::appearance::Appearance;
 use cuteui::elements::{
     ClippedScrollStateHandle, ClippedScrollable, ConstrainedBox, Container, CornerRadius,
     CrossAxisAlignment, DispatchEventResult, Empty, EventHandler, Fill, Flex, FormattedTextElement,
-    MainAxisAlignment, MainAxisSize, Padding, ParentElement, Radius, ScrollbarWidth, Shrinkable, Text,
+    Border, ChildAnchor, MainAxisAlignment, MainAxisSize, OffsetPositioning, Padding, ParentAnchor,
+    ParentElement,
+    ParentOffsetBounds, Radius, SavePosition, ScrollbarWidth, Shrinkable, Stack, Text,
 };
 use cuteui::fonts::FamilyId;
 use cuteui::ui_components::components::UiComponent;
 use cuteui::units::IntoPixels;
+use cuteui::clipboard::ClipboardContent;
+use pathfinder_geometry::vector::vec2f;
 use cuteui::{
     AppContext, Element, Entity, FocusContext, ModelHandle, SingletonEntity as _, TypedActionView,
-    UpdateModel, View, ViewContext, ViewHandle,
+    UpdateModel, UpdateView, View, ViewContext, ViewHandle,
 };
+use cuteui::keymap::FixedBinding;
+use crate::util::bindings::CustomAction;
 use std::borrow::Cow;
 use std::time::{Duration, Instant};
 
 use crate::editor::{
-    EditorView, Event as EditorEvent, PropagateAndNoOpNavigationKeys, SingleLineEditorOptions,
-    TextOptions,
+    EditorView, Event as EditorEvent, PlainTextEditorViewAction, PropagateAndNoOpNavigationKeys,
+    SingleLineEditorOptions, TextOptions,
 };
+use crate::menu::{Menu, MenuItem, MenuItemFields};
 use cute_editor::editor::NavigationKey;
 use crate::pane_group::focus_state::PaneFocusHandle;
 use crate::pane_group::pane::agent_group_model::AgentGroupModel;
@@ -45,6 +52,26 @@ use crate::pane_group::{BackingView, PaneConfiguration, PaneEvent};
 /// 只剥 ``` 围栏和 ** 加粗（群聊气泡里不需要这些视觉装饰）。
 fn strip_markdown(content: &str) -> String {
     content.replace("```", "").replace("**", "")
+}
+
+/// 判断回复是否在无脑复读 trigger（典型：「继续」→「继续」）。
+/// 去掉空白与 @提及后，若剩余正文与 trigger 实质相同，就视为复读——
+/// 这种气泡没有信息量，不应进群聊，也不应再当 peer trigger 往下传。
+fn is_echo_of_trigger(trigger: &str, reply: &str) -> bool {
+    let normalize = |s: &str| -> String {
+        let without_mentions: String = s
+            .split_whitespace()
+            .filter(|tok| !tok.starts_with('@'))
+            .collect::<Vec<_>>()
+            .join("");
+        without_mentions
+            .chars()
+            .filter(|c| !c.is_whitespace() && *c != '（' && *c != '）' && *c != '(' && *c != ')')
+            .collect()
+    };
+    let t = normalize(trigger);
+    let r = normalize(reply);
+    !t.is_empty() && !r.is_empty() && t == r
 }
 
 /// 提取输入框末尾正在输入的 `@前缀`：最后一个 @ 之后到末尾没有空白字符，才算在打 @。
@@ -109,11 +136,37 @@ pub struct AgentGroupView {
     cancelled: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// 首次渲染滚底标志：打开页签时展示最新消息，只触发一次。
     initial_scroll_done: std::cell::Cell<bool>,
+    /// 消息流选中状态（让聊天内容可选中复制，同 AI block 的做法）。
+    message_selection_handle: cuteui::elements::SelectionHandle,
+    /// 消息流当前选中文本（SelectableArea 回调捕获；Cmd/Ctrl+C 时写剪贴板）。
+    selected_text: std::sync::Arc<std::sync::Mutex<Option<String>>>,
+    /// 成员右键菜单（Menu 系统，without_item_action_dispatch 模式同 branch_selector）。
+    context_menu: ViewHandle<Menu<AgentGroupAction>>,
+    /// 视图根 SavePosition ID：右键菜单按「成员行坐标 - 视图根原点」定位。
+    context_menu_position_id: String,
+    /// 右键菜单打开标志 + 相对视图根的坐标 + 目标成员 member_id。
+    context_menu_open: bool,
+    context_menu_position: (f32, f32),
+    context_menu_target_member: Option<String>,
+    /// 本条消息待发送的截图附件绝对路径（粘贴截图产生，发送后清空）。
+    pending_image_paths: Vec<String>,
+}
+
+/// 注册 Cmd/Ctrl+C → CopySelection。
+/// 必须走 FixedBinding：消息区选中后焦点常在输入框，子树 EventHandler 收不到 keydown。
+pub fn init(app: &mut AppContext) {
+    use cuteui::keymap::macros::*;
+    app.register_fixed_bindings([FixedBinding::custom(
+        CustomAction::Copy,
+        AgentGroupAction::CopySelection,
+        "Copy",
+        id!(AgentGroupView::ui_name()) & !id!("IMEOpen"),
+    )]);
 }
 
 impl AgentGroupView {
     pub fn new(group_name: String, ctx: &mut ViewContext<Self>) -> Self {
-        let pane_configuration = ctx.add_model(|_ctx| PaneConfiguration::new("Agent Group"));
+        let pane_configuration = ctx.add_model(|_ctx| PaneConfiguration::new("Agent Team"));
         let model = ctx.add_model(|_ctx| AgentGroupModel::new(group_name.clone()));
 
         // 创建聊天输入编辑器：复用 SearchBar 的 proven 模式（SingleLineEditorOptions）。
@@ -150,6 +203,21 @@ impl AgentGroupView {
         // max_inflight 以 model 为唯一真源；Config 改动后下次新建页签生效（P1 再做热更新）。
         let max_inflight = model.as_ref(ctx).max_inflight().max(1);
 
+        // 成员右键菜单：Menu 只 emit Event 不 dispatch action（PaneView 的 Action 类型
+        // 是 PaneAction，收不了 AgentGroupAction），选中项在订阅回调里手动 handle_action。
+        let context_menu = ctx.add_typed_action_view(|ctx| {
+            let theme = Appearance::as_ref(ctx).theme();
+            Menu::new()
+                .with_width(180.0)
+                .with_border(Border::all(1.0).with_border_color(theme.outline().into()))
+                .with_drop_shadow()
+                .prevent_interaction_with_other_elements()
+                .without_item_action_dispatch()
+        });
+        ctx.subscribe_to_view(&context_menu, |me, _, event, ctx| {
+            me.handle_member_menu_event(event, ctx);
+        });
+
         Self {
             pane_configuration,
             focus_handle: None,
@@ -164,6 +232,14 @@ impl AgentGroupView {
             inflight_semaphore: std::sync::Arc::new(tokio::sync::Semaphore::new(max_inflight)),
             cancelled: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
             initial_scroll_done: std::cell::Cell::new(false),
+            message_selection_handle: Default::default(),
+            selected_text: std::sync::Arc::new(std::sync::Mutex::new(None)),
+            context_menu,
+            context_menu_position_id: format!("agent_group_{}", uuid::Uuid::new_v4()),
+            context_menu_open: false,
+            context_menu_position: (0., 0.),
+            context_menu_target_member: None,
+            pending_image_paths: Vec::new(),
         }
     }
 
@@ -229,6 +305,11 @@ impl AgentGroupView {
                     ctx.notify();
                 }
             }
+            EditorEvent::Paste => {
+                // 编辑器默认粘贴已处理文本；这里只接管剪贴板里的截图：
+                // 每张存到 <workspace>/.agent-team-media/ 并插入 [截图N] 占位 token。
+                self.handle_paste(ctx);
+            }
             EditorEvent::Activate => {
                 // 点击编辑器时 EditorView 已自行聚焦；这里不要调用 focus_self()，
                 // 否则会把焦点从编辑器抢回父视图，导致后续按键收不到。
@@ -281,6 +362,55 @@ impl AgentGroupView {
         ctx.notify();
     }
 
+    /// 处理粘贴事件里的截图（文本粘贴由编辑器默认行为处理，不在这里重复插入）：
+    /// 剪贴板有截图 → 每张存到 `<workspace>/.agent-team-media/`，插入 `[截图N]` 占位 token。
+    fn handle_paste(&mut self, ctx: &mut ViewContext<Self>) {
+        let content = ctx.clipboard().read();
+        if !content.has_image_data() {
+            return;
+        }
+        let images = content.images.unwrap_or_default();
+        let workspace = self.model.as_ref(ctx).workspace_dir().to_path_buf();
+        let mut inserted = String::new();
+        for img in images {
+            let ext = match img.mime_type.as_str() {
+                "image/jpeg" => "jpg",
+                "image/gif" => "gif",
+                "image/webp" => "webp",
+                _ => "png",
+            };
+            let dir = workspace.join(".agent-team-media");
+            if let Err(e) = std::fs::create_dir_all(&dir) {
+                log::warn!(target: "agent_group", "agent_group_paste_image_dir_failed err={e}");
+                continue;
+            }
+            let ts = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis())
+                .unwrap_or_default();
+            let path = dir.join(format!("paste-{ts}.{}", ext));
+            if let Err(e) = std::fs::write(&path, &img.data) {
+                log::warn!(target: "agent_group", "agent_group_paste_image_write_failed err={e}");
+                continue;
+            }
+            self.pending_image_paths.push(path.display().to_string());
+            let n = self.pending_image_paths.len();
+            inserted.push_str(&format!("[截图{n}] "));
+            log::info!(
+                target: "agent_group",
+                "agent_group_paste_image_saved path={} bytes={}",
+                path.display(),
+                img.data.len()
+            );
+        }
+        if !inserted.is_empty() {
+            self.input_editor.update(ctx, |editor, ctx| {
+                editor.user_initiated_insert(&inserted, PlainTextEditorViewAction::Paste, ctx);
+            });
+        }
+        ctx.notify();
+    }
+
     /// 发送输入框里的消息，并异步请求真实 agent（本地 claude CLI）回复。
     fn send_current_message(&mut self, ctx: &mut ViewContext<Self>) {
         let buffer_text = self.input_editor.as_ref(ctx).buffer_text(ctx);
@@ -293,7 +423,9 @@ impl AgentGroupView {
         // 新一轮发送：清掉上一次的取消标志，允许新回合 spawn。
         self.cancelled
             .store(false, std::sync::atomic::Ordering::SeqCst);
+        let image_paths = std::mem::take(&mut self.pending_image_paths);
         ctx.update_model(&self.model, |m, _| {
+            m.set_pending_images(image_paths.clone());
             m.input_buffer = trimmed.clone();
             m.send_user_message();
         });
@@ -323,9 +455,22 @@ impl AgentGroupView {
             )
         };
 
+        // 带截图时把文件路径附进 trigger：agent 用 Read 工具就能看图（气泡里只显示缩略图）。
+        let trigger = if image_paths.is_empty() {
+            trimmed.clone()
+        } else {
+            let mut t = trimmed.clone();
+            t.push_str("\n\n（用户随消息附带了截图，已保存到本地：");
+            for p in &image_paths {
+                t.push_str(&format!("\n- {p}"));
+            }
+            t.push_str("\n请先用 Read 工具查看这些图片再回答。）");
+            t
+        };
+
         let mut spoken = targets.clone();
         for target in targets {
-            self.dispatch_agent_turn(target, trimmed.clone(), 0, &mut spoken, ctx);
+            self.dispatch_agent_turn(target, trigger.clone(), None, 0, &mut spoken, ctx);
         }
     }
 
@@ -342,6 +487,7 @@ impl AgentGroupView {
         &mut self,
         recipient: String,
         trigger: String,
+        routing_hint: Option<String>,
         depth: usize,
         spoken: &mut Vec<String>,
         ctx: &mut ViewContext<Self>,
@@ -350,6 +496,7 @@ impl AgentGroupView {
         spoken.push(recipient.clone());
 
         // 建任务记录（协调者回合不建任务）。任务板由此可见 Pending/Working/Done。
+        // 任务摘要只用 trigger，不含 routing_hint——hint 是内部指令，不能出现在任务板/UI。
         let task_id = ctx.update_model(&self.model, |m, _| {
             m.open_task_for(&recipient, trigger.chars().take(80).collect::<String>())
         });
@@ -362,7 +509,12 @@ impl AgentGroupView {
                 None => (uuid::Uuid::new_v4().to_string(), false),
             };
             (
-                model.build_agent_prompt(&recipient, &trigger),
+                // routing_hint 单独分区注入：禁止并进 user_message，否则模型会复读成群聊垃圾气泡。
+                model.build_agent_prompt_with_routing(
+                    &recipient,
+                    &trigger,
+                    routing_hint.as_deref(),
+                ),
                 model.workspace_dir().to_path_buf(),
                 model.bypass_permissions(),
                 sid,
@@ -370,8 +522,9 @@ impl AgentGroupView {
             )
         };
 
-        // 首次回合就把 session_id 记下来，后续 `--resume` 才能续上下文。
-        // 提前记录而不是等成功：即使本轮失败，下一轮也复用同一 id，避免会话分裂。
+        // 首次回合就把 session_id 记下来，后续成功回合才能 `--resume` 续上下文。
+        // 失败/取消时 close_task 会 clear_session_id，下一轮重新 `--session-id` 开新会话，
+        // 避免坏会话 resume 导致该成员再也拉不起来。
         if !resuming {
             let sid = session_id.clone();
             let recipient_for_sid = recipient.clone();
@@ -442,8 +595,18 @@ impl AgentGroupView {
             };
             ctx.update_model(&model_handle, |m, _| {
                 m.close_task(task_id_for_cb.as_deref(), task_status, &recipient_for_task);
+                // 复读 trigger（如用户说「继续」、agent 也只回「继续」）不进群聊——
+                // 没信息量，还会被下一跳 peer 当成 trigger 继续无脑转发。
                 if let Some(reply) = &outcome.text {
-                    m.push_agent_reply(&recipient_for_task, reply.clone());
+                    if !is_echo_of_trigger(&trigger_for_peers, reply) {
+                        m.push_agent_reply(&recipient_for_task, reply.clone());
+                    } else {
+                        log::info!(
+                            target: "agent_group",
+                            "agent_group_echo_suppressed member={recipient_for_task} trigger_chars={}",
+                            trigger_for_peers.chars().count()
+                        );
+                    }
                 }
                 m.save();
             });
@@ -469,7 +632,12 @@ impl AgentGroupView {
             drop(model);
 
             let mut peers: Vec<String> = Vec::new();
-            if let Some(reply) = &outcome.text {
+            // 复读 trigger 的回复当空：既不进群聊，也不拿去 @ 下家，否则「继续」会一直被转发。
+            let reply_for_peers = outcome
+                .text
+                .as_ref()
+                .filter(|r| !is_echo_of_trigger(&trigger_for_peers, r));
+            if let Some(reply) = reply_for_peers {
                 if depth < MAX_PEER_HOPS {
                     let model = me.model.as_ref(ctx);
                     for name in cute_agent_group::parse_mentions(reply) {
@@ -505,26 +673,30 @@ impl AgentGroupView {
                 let mut next_spoken = spoken_snapshot.clone();
                 next_spoken.extend(peers.iter().cloned());
 
-                // 每个被 @ 的成员各起一个回合，prompt 里带上触发它的消息。
-                // 后缀用成员名（不是 uuid），并明确禁止复述原文。
+                // peer 的 trigger = 刚发出的这条群消息（本回合有效 reply）。
+                // 绝不能传最初用户短句（如「继续」）——那会让被 @ 的人无脑复读。
+                // 无有效 reply（失败/复读被压制）才回落原始 trigger，并靠 routing_hint 说明卡点。
+                let peer_trigger = reply_for_peers
+                    .map(|s| s.to_string())
+                    .unwrap_or_else(|| trigger_for_peers.clone());
+
                 for peer in peers {
-                    let peer_trigger = if coordinator_fallback && peer == coordinator_id {
-                        format!(
-                            "{trigger_for_peers}\n\n\
-                             （{sender_name} 未能继续推进——阻塞、失败或没有给出下一步。\
+                    let routing_hint = if coordinator_fallback && peer == coordinator_id {
+                        Some(format!(
+                            "{sender_name} 未能继续推进——阻塞、失败、复读或没有给出下一步。\
                              请你出面协调：分析卡点、指认下一步负责人，或向用户说明需要什么放行/决策。\
-                             不要复述本条提示。）"
-                        )
+                             不要复述本条路由指令，也不要只回「继续」。"
+                        ))
                     } else {
-                        format!(
-                            "{trigger_for_peers}\n\n\
-                             （上一条群消息来自 {sender_name}，它 @ 了你，请针对它的内容回应。\
-                             不要复述本条提示或用户原话，直接给出你的回复。）"
-                        )
+                        Some(format!(
+                            "上一条群消息来自 {sender_name}，它 @ 了你，请针对它的内容回应。\
+                             不要复述本条路由指令或用户原话，不要只回「继续」，直接给出你的回复。"
+                        ))
                     };
                     me.dispatch_agent_turn(
                         peer,
-                        peer_trigger,
+                        peer_trigger.clone(),
+                        routing_hint,
                         depth + 1,
                         &mut next_spoken.clone(),
                         ctx,
@@ -557,20 +729,22 @@ impl AgentGroupView {
     /// 保证浅色/深色主题下首字母对比度都满足 12px 正文 4.5:1。
     fn render_avatar(
         initial: char,
-        member_id: &str,
+        role_base: &str,
         is_user: bool,
         is_coordinator: bool,
         app: &AppContext,
     ) -> Box<dyn Element> {
         let theme = Appearance::as_ref(app).theme();
 
-        // 固定色表：用户中性、协调者 accent（锚点）、worker 按成员分配品牌色。
+        // 固定色表：用户中性、协调者 accent（锚点）、worker 按 role_base 分配品牌色。
+        // 副本（qa-2）与基底（qa）同色家族——按 role_base 查，不按 member_id（uuid）match，
+        // 否则所有 worker 都掉灰 0x606060（既有 bug，扩编前就是错的）。
         let (bg, with_border) = if is_user {
             (cuteui::color::ColorU::new(0x64, 0x74, 0x8B, 255).into(), false)
         } else if is_coordinator {
             (theme.surface_3(), true)
         } else {
-            let c = match member_id {
+            let c = match role_base {
                 "product-manager" => cuteui::color::ColorU::new(0xA7, 0x8B, 0xFA, 255),
                 "architect" => cuteui::color::ColorU::new(0x38, 0xBD, 0xF8, 255),
                 "ui-ux" => cuteui::color::ColorU::new(0xF4, 0x72, 0xB6, 255),
@@ -621,8 +795,8 @@ impl AgentGroupView {
         let theme = Appearance::as_ref(app).theme();
         let group = &self.model.as_ref(app).group;
 
-        let (is_user, is_coordinator, initial, name_label, msg_member_id) = match &msg.sender {
-            MessageSender::User => (true, false, 'U', "You".to_string(), String::new()),
+        let (is_user, is_coordinator, initial, name_label, msg_member_id, role_base) = match &msg.sender {
+            MessageSender::User => (true, false, 'U', "You".to_string(), String::new(), "user".to_string()),
             MessageSender::Agent(id) => {
                 let member = group.find_member_by_id(id);
                 let name = member.map(|m| m.name.clone()).unwrap_or_else(|| id.clone());
@@ -633,13 +807,18 @@ impl AgentGroupView {
                 // 名字行显示：name · 角色标题。harness 段已砍——8 个成员全是 claude，写出来是纯噪音，且和侧栏砍 harness 的方向一致。
                 let title = self.model.as_ref(app).member_title(id);
                 let label = format!("{name} · {title}");
-                (false, is_coordinator, initial, label, id.clone())
+                // 头像色按 role_base：副本 qa-2 与基底 qa 同色家族（ui-ux 第 1 条）。
+                let base = if is_coordinator {
+                    "coordinator".to_string()
+                } else {
+                    cute_agent_group::role_base_of(&name).to_string()
+                };
+                (false, is_coordinator, initial, label, id.clone(), base)
             }
-            MessageSender::System => (false, false, 'S', "System".to_string(), String::new()),
+            MessageSender::System => (false, false, 'S', "System".to_string(), String::new(), "system".to_string()),
         };
 
-        let avatar =
-            Self::render_avatar(initial, &msg_member_id, is_user, is_coordinator, app);
+        let avatar = Self::render_avatar(initial, &role_base, is_user, is_coordinator, app);
 
         // 名字 + 气泡 纵向排列
         let mut content = Flex::column().with_cross_axis_alignment(CrossAxisAlignment::Start);
@@ -662,10 +841,22 @@ impl AgentGroupView {
             theme.foreground()
         };
 
-        // 气泡内容：解析 @ 提及，渲染成高亮标签（像钉钉那样）
-        let bubble_content =
-            self.render_message_content(&msg.content, bubble_fg.into_solid(), app);
+        // 气泡内容：解析 @ 提及，渲染成高亮标签（像钉钉那样）；
+        // 带截图时在文字下方放缩略图（点不开大图，P1 再接 Lightbox）。
+        let text_content = self.render_message_content(&msg.content, bubble_fg.into_solid(), app);
+        let bubble_content: Box<dyn cuteui::Element> = if msg.image_paths.is_empty() {
+            text_content
+        } else {
+            let mut col = Flex::column().with_cross_axis_alignment(CrossAxisAlignment::Start);
+            col.add_child(text_content);
+            for path in &msg.image_paths {
+                col.add_child(Self::render_image_thumbnail(path, app));
+            }
+            col.finish()
+        };
 
+        // 气泡不能包 EventHandler：EventHandler 不转发 as_selectable_element，
+        // 会把 SelectableArea 到 FormattedTextElement 的选区链切断。
         let bubble = Container::new(bubble_content)
             .with_padding(Padding::uniform(10.))
             .with_background(bubble_bg)
@@ -703,6 +894,35 @@ impl AgentGroupView {
             .finish()
     }
 
+    /// 渲染消息里的截图缩略图（LocalFile 走 Image 缓存，高度 140，圆角 8）。
+    fn render_image_thumbnail(path: &str, app: &AppContext) -> Box<dyn cuteui::Element> {
+        use cuteui::assets::asset_cache::AssetSource;
+        use cuteui::image_cache::CacheOption;
+        use cuteui::image_cache;
+        let appearance = Appearance::as_ref(app);
+        let placeholder = cuteui::elements::Text::new(
+            Cow::Borrowed("🖼️"),
+            appearance.ui_font_family(),
+            NAME_FONT_SIZE,
+        )
+        .finish();
+        let image = cuteui::elements::Image::new(
+            AssetSource::LocalFile {
+                path: path.to_string(),
+            },
+            CacheOption::BySize,
+        )
+        .contain()
+        .before_load(placeholder)
+        .with_corner_radius(cuteui::elements::CornerRadius::with_all(
+            cuteui::elements::Radius::Pixels(8.),
+        ));
+        ConstrainedBox::new(Box::new(image))
+            .with_height(140.)
+            .with_max_width(320.)
+            .finish()
+    }
+
     /// 渲染消息内容：把有效的 @ 提及渲染成高亮标签（像钉钉那样），其余文字正常显示。
     /// 用 FormattedTextElement 的 inline_code 片段实现——它自带背景色，且能整体自动换行，
     /// 不像 Flex::row 拼 token 那样不会换行。
@@ -716,15 +936,31 @@ impl AgentGroupView {
         let cleaned = strip_markdown(content);
         let aliases = self.model.as_ref(app).mention_aliases();
 
-        // 扫描文本：遇到 @ 且后面紧跟一个已知成员名/中文标题，就切成高亮片段。
-        // 支持「请@前端看下」这种中间没空格的中文写法。
+        // 扫描文本：遇到 @ 且后面（允许最多 4 个 emoji/空格装饰）紧跟已知成员名/中文标题，
+        // 或括号里写了真名（`@⚙️ 后端工程师 (backend)`），就切成高亮片段。
+        // 与 crate 的 scan_mention_tokens 保持同一套容错规则（路由与高亮不能分叉）。
         let chars: Vec<char> = cleaned.chars().collect();
         let mut fragments: Vec<markdown_parser::FormattedTextFragment> = Vec::new();
         let mut buf = String::new();
         let mut i = 0;
         while i < chars.len() {
             if chars[i] == '@' {
-                let rest: String = chars[i + 1..].iter().take(64).collect();
+                // 装饰字符：非名字字符（emoji/符号/空白），最多 4 个，遇到名字字符或括号即停。
+                let mut j = i + 1;
+                let mut deco = String::new();
+                while j < chars.len()
+                    && deco.chars().count() < 4
+                    && !chars[j].is_alphanumeric()
+                    && chars[j] != '-'
+                    && chars[j] != '_'
+                    && chars[j] != '('
+                    && chars[j] != '（'
+                {
+                    deco.push(chars[j]);
+                    j += 1;
+                }
+                // 情形 A：装饰后直接是别名（@⚙️ 后端工程师 → 后端工程师）。
+                let rest: String = chars[j..].iter().take(64).collect();
                 let matched = aliases.iter().find(|alias| rest.starts_with(alias.as_str()));
                 if let Some(alias) = matched {
                     if !buf.is_empty() {
@@ -733,10 +969,37 @@ impl AgentGroupView {
                         ));
                     }
                     fragments.push(markdown_parser::FormattedTextFragment::inline_code(format!(
-                        "@{alias}"
+                        "@{deco}{alias}"
                     )));
-                    i += 1 + alias.chars().count();
+                    i = j + alias.chars().count();
                     continue;
+                }
+                // 情形 B：括号真名（@架构师（architect） / @🔧 测试工程师 (qa)）。
+                if j < chars.len() && (chars[j] == '(' || chars[j] == '（') {
+                    let close = if chars[j] == '(' { ')' } else { '）' };
+                    let mut inner = String::new();
+                    let mut k = j + 1;
+                    while k < chars.len() && chars[k] != close && inner.chars().count() < 64 {
+                        inner.push(chars[k]);
+                        k += 1;
+                    }
+                    let inner_alias = aliases
+                        .iter()
+                        .find(|a| a.as_str() == inner.trim())
+                        .cloned();
+                    if let Some(alias) = inner_alias {
+                        if !buf.is_empty() {
+                            fragments.push(markdown_parser::FormattedTextFragment::plain_text(
+                                std::mem::take(&mut buf),
+                            ));
+                        }
+                        // 高亮整段（含括号），视觉上是一个完整 @ token。
+                        let end = (k + 1).min(chars.len());
+                        let whole: String = chars[i..end].iter().collect();
+                        fragments.push(markdown_parser::FormattedTextFragment::inline_code(whole));
+                        i = end;
+                        continue;
+                    }
                 }
             }
             buf.push(chars[i]);
@@ -757,6 +1020,11 @@ impl AgentGroupView {
             fg,
             Default::default(),
         )
+        // @提及 用微信式高亮：蓝字、无底色（用户气泡 accent 底上不糊）。
+        // 必须显式 set_selectable(true)：FormattedTextElement 默认不可选，
+        // 否则外面包了 SelectableArea 也选不中聊天内容（Text 默认可选，无此问题）。
+        .set_selectable(true)
+        .with_inline_code_properties(Some(cuteui::color::ColorU::new(0x1D, 0x6F, 0xEB, 255)), None)
         .finish()
     }
 
@@ -802,7 +1070,6 @@ impl AgentGroupView {
     /// 渲染成员列表（右侧窄栏，带头像 + 状态点）。
     fn render_members_sidebar(&self, app: &AppContext) -> Box<dyn Element> {
         let theme = Appearance::as_ref(app).theme();
-        let group = &self.model.as_ref(app).group;
 
         let mut column = Flex::column().with_cross_axis_alignment(CrossAxisAlignment::Start);
 
@@ -816,22 +1083,19 @@ impl AgentGroupView {
             .finish(),
         );
 
-        let ordered_ids = self.model.as_ref(app).ordered_member_ids();
-        for member in ordered_ids
-            .iter()
-            .filter_map(|id| group.find_member_by_id(id))
-        {
-            let is_coordinator = matches!(member.role, AgentRole::Coordinator);
-            let initial = member.name.chars().next().unwrap_or('A');
-            let avatar =
-                Self::render_avatar(initial, &member.member_id, false, is_coordinator, app);
+        // 唯一数据源 roster_items()：排序（副本紧随基底）/标题/状态/忙碌态全在里面，
+        // 不再 ordered_ids + find_member 二次拼接——两处数据源迟早漂移。
+        for item in self.model.as_ref(app).roster_items() {
+            let is_coordinator = item.role_base == "coordinator";
+            let initial = item.name.chars().next().unwrap_or('A');
+            let avatar = Self::render_avatar(initial, &item.role_base, false, is_coordinator, app);
 
             // 状态色语义拆开（ui-ux 修正版）：
             // Working/Spawning→accent；Done→绿；Waiting→弱化（不写文字，避免噪音）；
             // Blocked→warning 黄（#C28000 语义）；Failed→failed_block_color（随主题自适应，色盲可辨）。
             // 注意：theme 的色值是 cute_core::ui::theme::Fill，与本文件 import 的
             // cuteui::elements::Fill（用于 Fill::None）是两个类型，这里用全路径避免歧义。
-            let status_color: cute_core::ui::theme::Fill = match member.status {
+            let status_color: cute_core::ui::theme::Fill = match item.status {
                 AgentStatus::Working | AgentStatus::Spawning => theme.accent(),
                 AgentStatus::Done => theme.ui_green_color().into(),
                 AgentStatus::Waiting => theme.sub_text_color(theme.background()),
@@ -840,7 +1104,7 @@ impl AgentGroupView {
                 AgentStatus::Failed => theme.failed_block_color(),
             };
             // 状态文字：只非 Waiting 才追加可读标签，不只靠颜色传达；Waiting 用弱化色不写文字。
-            let status_label: &str = match member.status {
+            let status_label: &str = match item.status {
                 AgentStatus::Working | AgentStatus::Spawning => "工作中",
                 AgentStatus::Done => "完成",
                 AgentStatus::Waiting => "",
@@ -862,14 +1126,14 @@ impl AgentGroupView {
 
             // 角色标题（协调者 / 产品经理 / 前端工程师 ...）+ 非 Waiting 状态文字。
             // 不再拼 harness 段：8 个成员全是 claude，写出来是纯噪音，且 220px 限宽下放不下。
-            let title = self.model.as_ref(app).member_title(&member.member_id);
+            let title = item.title.clone();
             let subtitle = if status_label.is_empty() {
                 title
             } else {
                 format!("{title} · {status_label}")
             };
             // 状态行配色：Working→accent，Done→绿，Blocked→黄，Failed→红，其余弱化。
-            let subtitle_color: cute_core::ui::theme::Fill = match member.status {
+            let subtitle_color: cute_core::ui::theme::Fill = match item.status {
                 AgentStatus::Working | AgentStatus::Spawning => theme.accent(),
                 AgentStatus::Done => theme.ui_green_color().into(),
                 AgentStatus::Blocked => theme.ui_warning_color().into(),
@@ -880,7 +1144,7 @@ impl AgentGroupView {
             let info_column = Flex::column()
                 .with_cross_axis_alignment(CrossAxisAlignment::Start)
                 .with_child(
-                    Text::new_inline(Cow::Owned(member.name.clone()), FamilyId(0), NAME_FONT_SIZE)
+                    Text::new_inline(Cow::Owned(item.name.clone()), FamilyId(0), NAME_FONT_SIZE)
                         .with_color(theme.foreground().into_solid())
                         .finish(),
                 )
@@ -896,7 +1160,7 @@ impl AgentGroupView {
                 .with_child(Container::new(avatar).with_margin_right(8.).finish())
                 .with_child(info_column);
             // Waiting 不画状态点：8 人 Waiting 整列静态，不堆灰点噪音（ui-ux 黄牌④）。
-            if !matches!(member.status, AgentStatus::Waiting) {
+            if !matches!(item.status, AgentStatus::Waiting) {
                 member_row = member_row.with_child(
                     Container::new(status_dot).with_margin_left(6.).finish(),
                 );
@@ -904,16 +1168,38 @@ impl AgentGroupView {
             let member_row = member_row.finish();
 
             // 点击成员 → 把 @成员名 插入输入框（IM 式直接 @）。
-            let member_id = member.member_id.clone();
+            // 右键成员 → 打开成员菜单（新建副本 / 回收实例，出口按 instance_index 收窄）。
+            let member_id = item.member_id.clone();
+            let member_id_for_menu = item.member_id.clone();
+            let root_position_id = self.context_menu_position_id.clone();
             let clickable_row = EventHandler::new(member_row)
                 .on_left_mouse_down(move |ctx, _, _| {
                     ctx.dispatch_typed_action(AgentGroupAction::MentionMember(member_id.clone()));
                     DispatchEventResult::StopPropagation
                 })
+                .on_right_mouse_down(move |event, _, pos| {
+                    // 换算成相对视图根的坐标，供 Stack 叠加定位（同 branch_selector）。
+                    let offset = if let Some(root_bounds) =
+                        event.element_position_by_id(&root_position_id)
+                    {
+                        pos - root_bounds.origin()
+                    } else {
+                        pos
+                    };
+                    event.dispatch_typed_action(AgentGroupAction::OpenMemberContextMenu {
+                        member_id: member_id_for_menu.clone(),
+                        position: (offset.x(), offset.y()),
+                    });
+                    DispatchEventResult::StopPropagation
+                })
                 .finish();
 
+            // 副本缩进：instance_index>1 的实例整行左缩 16px，视觉上「从属基底」；
+            // 排序已由 roster_items 保证副本紧随基底，缩进只补最后一块层级感。
+            let indent = if item.instance_index > 1 { 16. } else { 0. };
             column.add_child(
                 Container::new(clickable_row)
+                    .with_margin_left(indent)
                     .with_margin_bottom(8.)
                     .finish(),
             );
@@ -924,13 +1210,77 @@ impl AgentGroupView {
             .with_padding(Padding::uniform(12.))
             .finish()
     }
+
+    /// 处理成员右键菜单 Menu 系统的事件（同 branch_selector 的 without_item_action_dispatch 模式）。
+    fn handle_member_menu_event(&mut self, event: &crate::menu::Event, ctx: &mut ViewContext<Self>) {
+        use crate::menu::Event;
+        match event {
+            Event::Close { via_select_item: _ } => {
+                self.close_member_context_menu(ctx);
+            }
+            Event::ItemSelected => {
+                // 取选中菜单项的 action，手动走 handle_action（Menu 自身不 dispatch）。
+                let menu = self.context_menu.as_ref(ctx);
+                if let Some(menu_item) = menu.selected_item() {
+                    if let Some(action) = menu_item.item_on_select_action() {
+                        self.handle_action(action, ctx);
+                    }
+                }
+                self.close_member_context_menu(ctx);
+            }
+            Event::ItemHovered => {}
+        }
+    }
+
+    /// 关闭成员右键菜单并清目标。
+    fn close_member_context_menu(&mut self, ctx: &mut ViewContext<Self>) {
+        if self.context_menu_open || self.context_menu_target_member.is_some() {
+            self.context_menu_open = false;
+            self.context_menu_target_member = None;
+            ctx.notify();
+        }
+    }
+
+    /// 按右键目标构建菜单项（出口收窄，层级判断在这里而不是报错）：
+    /// 基底 worker（instance_index==1）→「新建副本」；副本（>1）→「回收实例」；
+    /// 协调者 → 空菜单（OpenMemberContextMenu 处不弹）。
+    /// 两层硬限制只动这一个条件：将来要三层嵌套，Model 层不用改。
+    fn build_member_menu_items(&self, app: &AppContext) -> Vec<MenuItem<AgentGroupAction>> {
+        let mut items = Vec::new();
+        let Some(target_id) = self.context_menu_target_member.as_deref() else {
+            return items;
+        };
+        let Some(item) = self
+            .model
+            .as_ref(app)
+            .roster_items()
+            .into_iter()
+            .find(|i| i.member_id == target_id)
+        else {
+            return items;
+        };
+        if item.instance_index == 1 && item.role_base != "coordinator" {
+            items.push(
+                MenuItemFields::new(format!("新建 {} 副本", item.name))
+                    .with_on_select_action(AgentGroupAction::SpawnWorker(item.role_base.clone()))
+                    .into_item(),
+            );
+        } else if item.instance_index > 1 {
+            items.push(
+                MenuItemFields::new(format!("回收 {}", item.name))
+                    .with_on_select_action(AgentGroupAction::DespawnWorker(item.name.clone()))
+                    .into_item(),
+            );
+        }
+        items
+    }
 }
 
 impl Entity for AgentGroupView {
     type Event = PaneEvent;
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum AgentGroupAction {
     /// 发送当前输入的消息（备用入口，主流程走 EditorEvent::Enter）。
     SendMessage,
@@ -940,10 +1290,26 @@ pub enum AgentGroupAction {
     StopRound,
     /// 点击输入框时把焦点交给编辑器。
     FocusEditor,
+    /// 消息区产生选区时把焦点留在本 View（让 FixedBinding Cmd/Ctrl+C 能命中）。
+    FocusSelf,
     /// 点击成员列表里的某人：把 `@成员名` 插入输入框（IM 式直接 @）。
     MentionMember(String),
     /// 点击 @ 补全下拉里的候选。
     SelectMention(usize),
+    /// 消息流选中状态下 Cmd/Ctrl+C 或右键：把选中内容写剪贴板。
+    /// 双条件红线在 keydown 侧拦截（编辑器有焦点时事件穿透），这里只做兜底。
+    CopySelection,
+    /// 右键成员行 → 打开上下文菜单（position 为相对视图根的坐标）。
+    OpenMemberContextMenu {
+        member_id: String,
+        position: (f32, f32),
+    },
+    /// 点击菜单外任意处 / Esc 关闭成员右键菜单。
+    CloseMemberContextMenu,
+    /// 菜单项：以 role_base 扩编一个 worker 副本（底层走 spawn_worker）。
+    SpawnWorker(String),
+    /// 菜单项：回收一个 worker 副本实例（底层走 despawn_worker）。
+    DespawnWorker(String),
 }
 
 impl TypedActionView for AgentGroupView {
@@ -985,6 +1351,11 @@ impl TypedActionView for AgentGroupView {
                 ctx.focus(&self.input_editor);
                 ctx.notify();
             }
+            AgentGroupAction::FocusSelf => {
+                // 选中消息后把焦点留在本 View：FixedBinding(Cmd/Ctrl+C) 依赖 AgentGroupView 上下文。
+                ctx.focus_self();
+                ctx.notify();
+            }
             AgentGroupAction::MentionMember(member_id) => {
                 let name = self.model.as_ref(ctx).member_name(member_id);
                 if !name.is_empty() {
@@ -993,6 +1364,58 @@ impl TypedActionView for AgentGroupView {
             }
             AgentGroupAction::SelectMention(idx) => {
                 self.apply_mention(*idx, ctx);
+            }
+            AgentGroupAction::CopySelection => {
+                // 消息区有选区就写剪贴板。不再因输入框焦点而跳过——
+                // 选中后 focus_self 把焦点留在 AgentGroupView，FixedBinding 才能命中；
+                // 若仍拦「编辑器有焦点」会永远复制失败。
+                let text = self
+                    .selected_text
+                    .lock()
+                    .expect("selection mutex poisoned")
+                    .clone()
+                    .unwrap_or_default();
+                if !text.is_empty() {
+                    ctx.clipboard().write(ClipboardContent::plain_text(text));
+                    log::info!(target: "agent_group", "agent_group_selection_copied");
+                }
+            }
+            AgentGroupAction::OpenMemberContextMenu { member_id, position } => {
+                self.context_menu_target_member = Some(member_id.clone());
+                self.context_menu_position = *position;
+                // 出口收窄：无可用菜单项（如右键协调者）就不弹，而不是弹空菜单。
+                let menu_items = self.build_member_menu_items(ctx);
+                if menu_items.is_empty() {
+                    self.context_menu_target_member = None;
+                    return;
+                }
+                self.context_menu_open = true;
+                ctx.update_view(&self.context_menu, |menu, view_ctx| {
+                    menu.set_items(menu_items, view_ctx);
+                });
+                ctx.focus(&self.context_menu);
+                ctx.notify();
+            }
+            AgentGroupAction::CloseMemberContextMenu => {
+                self.close_member_context_menu(ctx);
+            }
+            AgentGroupAction::SpawnWorker(role_base) => {
+                let base = role_base.clone();
+                ctx.update_model(&self.model, |m, _| {
+                    m.spawn_worker_with_feedback(&base);
+                });
+                self.close_member_context_menu(ctx);
+                self.scroll_state.scroll_to(f32::MAX.into_pixels());
+                ctx.notify();
+            }
+            AgentGroupAction::DespawnWorker(instance) => {
+                let name = instance.clone();
+                ctx.update_model(&self.model, |m, _| {
+                    m.despawn_worker_with_feedback(&name);
+                });
+                self.close_member_context_menu(ctx);
+                self.scroll_state.scroll_to(f32::MAX.into_pixels());
+                ctx.notify();
             }
         }
     }
@@ -1005,8 +1428,17 @@ impl View for AgentGroupView {
 
     fn on_focus(&mut self, focus_ctx: &FocusContext, ctx: &mut ViewContext<Self>) {
         if focus_ctx.is_self_focused() {
-            // 当 view 获得焦点时，转发到输入编辑器
-            ctx.focus(&self.input_editor);
+            // 消息区有选区时保持焦点在本 View（FixedBinding Cmd+C 依赖 AgentGroupView 上下文）；
+            // 无选区才把焦点转给输入框，方便打字。
+            let has_selection = self
+                .selected_text
+                .lock()
+                .expect("selection mutex poisoned")
+                .as_deref()
+                .is_some_and(|t| !t.is_empty());
+            if !has_selection {
+                ctx.focus(&self.input_editor);
+            }
             ctx.notify();
         }
     }
@@ -1065,13 +1497,41 @@ impl View for AgentGroupView {
             messages_column.add_child(self.render_message(msg, app));
         }
 
-        // 消息流可滚动（Scrollable 只支持左右 padding，上下用外层 Container 补）
+        // 选区链：SelectableArea 的 child 必须实现 SelectableElement。
+        // ClippedScrollable 没实现 → 不能包在外面；把 SelectableArea 放进滚动容器里，
+        // 直接包消息列（Container/Flex 都实现了 SelectableElement）。
+        // NewScrollable 虽实现 SelectableElement，但和本面板的 scroll_to / 布局不兼容
+        // （卡顿 + 打不开最新消息），所以继续用 ClippedScrollable。
+        // 选中后把焦点留在 AgentGroupView：FixedBinding(Cmd/Ctrl+C) 依赖本 View 的 keymap 上下文；
+        // 若焦点仍在输入框，复制快捷键永远进不了 AgentGroupAction::CopySelection。
+        let messages_content = {
+            let semantic_selection = cute_core::semantic_selection::SemanticSelection::as_ref(app);
+            let selected_text_slot = self.selected_text.clone();
+            cuteui::elements::SelectableArea::new(
+                self.message_selection_handle.clone(),
+                move |args, ctx, _| {
+                    *selected_text_slot.lock().expect("selection mutex poisoned") =
+                        args.selection.clone();
+                    if args.selection.as_deref().is_some_and(|t| !t.is_empty()) {
+                        ctx.dispatch_typed_action(AgentGroupAction::FocusSelf);
+                    }
+                },
+                Container::new(messages_column.finish())
+                    .with_padding_top(16.)
+                    .with_padding_bottom(16.)
+                    .finish(),
+            )
+            .with_word_boundaries_policy(semantic_selection.word_boundary_policy())
+            .with_smart_select_fn(semantic_selection.smart_select_fn())
+            .on_selection_updated(|ctx, _| {
+                ctx.dispatch_typed_action(AgentGroupAction::FocusSelf);
+            })
+            .finish()
+        };
+
         let messages_scroll = ClippedScrollable::vertical(
             self.scroll_state.clone(),
-            Container::new(messages_column.finish())
-                .with_padding_top(16.)
-                .with_padding_bottom(16.)
-                .finish(),
+            messages_content,
             ScrollbarWidth::Auto,
             theme.disabled_text_color(theme.background()).into(),
             theme.main_text_color(theme.background()).into(),
@@ -1081,11 +1541,30 @@ impl View for AgentGroupView {
         .with_padding_end(16.)
         .finish();
 
+        // 右键复制当前选区（Cmd/Ctrl+C 走 FixedBinding，见 init）。
+        let messages_area = {
+            let selected_text = self.selected_text.clone();
+            EventHandler::new(messages_scroll)
+                .on_right_mouse_down(move |ctx, _app, _position| {
+                    let has_selection = selected_text
+                        .lock()
+                        .expect("selection mutex poisoned")
+                        .as_deref()
+                        .is_some_and(|t| !t.is_empty());
+                    if !has_selection {
+                        return DispatchEventResult::PropagateToParent;
+                    }
+                    ctx.dispatch_typed_action(AgentGroupAction::CopySelection);
+                    DispatchEventResult::StopPropagation
+                })
+                .finish()
+        };
+
         let middle_area = Flex::row()
             .with_main_axis_size(MainAxisSize::Max)
             .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
             .with_child(
-                Shrinkable::new(1., messages_scroll).finish(),
+                Shrinkable::new(1., messages_area).finish(),
             )
             .with_child(
                 // 侧栏限宽 220px + 纵向滚动（ui-ux 规范）：
@@ -1148,9 +1627,45 @@ impl View for AgentGroupView {
                 .finish(),
         );
 
-        Container::new(main_layout.finish())
-            .with_background(theme.background())
+        // 菜单打开时点击视图任意处先关菜单（同 branch_selector 的 click-catcher）。
+        let base = if self.context_menu_open {
+            EventHandler::new(
+                Container::new(main_layout.finish())
+                    .with_background(theme.background())
+                    .finish(),
+            )
+            .on_left_mouse_down(|ctx, _, _| {
+                ctx.dispatch_typed_action(AgentGroupAction::CloseMemberContextMenu);
+                DispatchEventResult::PropagateToParent
+            })
             .finish()
+        } else {
+            Container::new(main_layout.finish())
+                .with_background(theme.background())
+                .finish()
+        };
+
+        // SavePosition 保存视图根位置，供成员行右键计算相对坐标（同 branch_selector）。
+        let positioned = SavePosition::new(base, &self.context_menu_position_id).finish();
+
+        // 右键菜单叠加：Stack + 相对视图根坐标定位（同 branch_selector 的 Menu 模式）。
+        if self.context_menu_open {
+            let menu_pos = vec2f(self.context_menu_position.0, self.context_menu_position.1);
+            let mut stack = Stack::new();
+            stack.add_child(positioned);
+            stack.add_positioned_overlay_child(
+                cuteui::elements::ChildView::new(&self.context_menu).finish(),
+                OffsetPositioning::offset_from_parent(
+                    menu_pos,
+                    ParentOffsetBounds::WindowByPosition,
+                    ParentAnchor::TopLeft,
+                    ChildAnchor::TopLeft,
+                ),
+            );
+            stack.finish()
+        } else {
+            positioned
+        }
     }
 }
 

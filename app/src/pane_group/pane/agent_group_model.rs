@@ -236,6 +236,9 @@ fn save_group_state(group: &AgentGroup) {
 /// (成员名, 角色标题, 职责说明, 性格/主见)
 /// 性格不是装饰：提示词里会要求 agent 用这个性格表态、敢于质疑和反对别人，
 /// 避免所有 agent 都像同一个客服模板。
+///
+/// 运行时优先读 `docs/agent-team/roles/<name>.md`（群里可自己改着升级）；
+/// 文件缺失或字段不全时回落本表默认值。角色名 roster 本身仍锁在这里。
 const TEAM_WORKERS: &[(&str, &str, &str, &str)] = &[
     (
         "product-manager",
@@ -307,7 +310,17 @@ pub struct AgentGroupModel {
     /// 每个成员的稳定 claude session_id。首次启动用 `--session-id`，后续用 `--resume`。
     /// key = member_id, value = session_id（uuid 字符串）。
     session_ids: std::collections::HashMap<String, String>,
+    /// 用户随下一条消息发送的截图附件路径（粘贴截图时由 view 写入，发送时消费）。
+    pending_images: Vec<String>,
+    /// 上一次成功扩编的时间戳（毫秒）。连点去重闸：冷却窗口内第二次 `spawn_worker_with_feedback`
+    /// 直接静默 `None`（不走 SpawnError），防止双击「新建副本」一次 spawn 出 qa-2 和 qa-3。
+    /// 只在成功时刷新——失败不占冷却，用户改完条件能立即重试。
+    last_spawn_ms: u64,
 }
+
+/// 扩编连点去重的冷却窗口。双击间隔通常 <300ms，取 800ms：足够挡住连点，
+/// 又不至于让「关掉菜单再开」的正常节奏被误伤。
+const SPAWN_DEBOUNCE_MS: u64 = 800;
 
 impl AgentGroupModel {
     /// 同时允许在飞的 claude CLI 上限（view 用它初始化 Semaphore）。
@@ -361,15 +374,29 @@ impl AgentGroupModel {
 
     /// 取某成员的稳定 session_id：首次返回 None（调用方用 `--session-id` 启动新会话），
     /// 之后返回已有 id（调用方用 `--resume` 续接）。
+    /// 空字符串（SPAWN 预留槽）视为未分配，返回 None，避免 `--resume ""` 直接失败。
     pub fn session_id_for(&self, member_id: &str) -> Option<&str> {
-        self.session_ids.get(member_id).map(|s| s.as_str())
+        self.session_ids
+            .get(member_id)
+            .map(|s| s.as_str())
+            .filter(|s| !s.is_empty())
     }
 
     /// 记录某成员首次启动分配的 session_id（后续回合据此 `--resume`）。
     pub fn record_session_id(&mut self, member_id: &str, session_id: String) {
+        if session_id.is_empty() {
+            return;
+        }
         self.session_ids
-            .entry(member_id.to_string())
-            .or_insert(session_id);
+            .insert(member_id.to_string(), session_id);
+    }
+
+    /// 清掉某成员的 session 槽。失败/取消后必须清——坏会话 `--resume` 会让该成员再也拉不起来。
+    pub fn clear_session_id(&mut self, member_id: &str) {
+        if let Some(slot) = self.session_ids.get_mut(member_id) {
+            // 保留 key（SPAWN 副本仍占槽），只清空内容，下次按「首次」建新会话。
+            slot.clear();
+        }
     }
 
     /// 协调者向某 worker 扇出任务前建任务记录（接线 `AgentGroup::dispatch_task`）。
@@ -388,6 +415,9 @@ impl AgentGroupModel {
 
     /// 标记任务终态：CLI 成功→Completed，失败/超时→Failed，取消→Cancelled。
     /// task_id 为 None（协调者回合）时只更新成员状态。
+    ///
+    /// 失败/取消后成员回到 Waiting（可再次被派工），并清空 session——
+    /// 否则侧栏永远「失败」，且下一轮 `--resume` 坏会话导致再也拉不起来。
     pub fn close_task(
         &mut self,
         task_id: Option<&str>,
@@ -397,14 +427,25 @@ impl AgentGroupModel {
         let now = now_ms();
         if let Some(tid) = task_id {
             self.group.update_task_status(tid, status, now);
-        } else {
-            let back = match status {
-                cute_agent_group::TaskStatus::Completed => AgentStatus::Done,
-                cute_agent_group::TaskStatus::Failed => AgentStatus::Failed,
-                cute_agent_group::TaskStatus::Cancelled => AgentStatus::Waiting,
-                _ => AgentStatus::Waiting,
-            };
-            self.set_member_status(member_id, back);
+        }
+        // 成员态：成功→Done；失败/取消→Waiting（可再调度）。
+        // 即使 update_task_status 已写过成员态，这里再钉一次，保证协调者回合（无 task）也一致。
+        let back = match status {
+            cute_agent_group::TaskStatus::Completed => AgentStatus::Done,
+            cute_agent_group::TaskStatus::Failed
+            | cute_agent_group::TaskStatus::Cancelled => AgentStatus::Waiting,
+            _ => AgentStatus::Waiting,
+        };
+        self.set_member_status(member_id, back);
+        if matches!(
+            status,
+            cute_agent_group::TaskStatus::Failed | cute_agent_group::TaskStatus::Cancelled
+        ) {
+            self.clear_session_id(member_id);
+            log::info!(
+                target: "agent_group",
+                "agent_group_session_cleared{{member_id={member_id},reason={status:?}}}"
+            );
         }
     }
 }
@@ -465,6 +506,8 @@ impl AgentGroupModel {
                 bypass_permissions: bypass,
                 workspace_dir,
                 session_ids: std::collections::HashMap::new(),
+                pending_images: Vec::new(),
+                last_spawn_ms: 0,
             };
         }
 
@@ -505,6 +548,8 @@ impl AgentGroupModel {
             bypass_permissions: bypass,
             workspace_dir,
             session_ids: std::collections::HashMap::new(),
+            pending_images: Vec::new(),
+            last_spawn_ms: 0,
         }
     }
 
@@ -534,6 +579,7 @@ impl AgentGroupModel {
             recipient.clone()
         };
 
+        let images = std::mem::take(&mut self.pending_images);
         let msg = GroupMessage {
             id: uuid::Uuid::new_v4().to_string(),
             sender: MessageSender::User,
@@ -541,6 +587,7 @@ impl AgentGroupModel {
             content,
             timestamp_ms: now_ms(),
             message_type: MessageType::Chat,
+            image_paths: images,
         };
         self.group.push_message(msg);
 
@@ -550,6 +597,11 @@ impl AgentGroupModel {
         // 真实回复由视图层异步调用本地 agent CLI 后回填（见 AgentGroupView::request_agent_reply）。
         self.input_buffer.clear();
         true
+    }
+
+    /// 设置随下一条用户消息发送的截图附件（粘贴截图时由 view 调用）。
+    pub fn set_pending_images(&mut self, paths: Vec<String>) {
+        self.pending_images = paths;
     }
 
     /// 把 agent 的真实回复追加到群消息流。
@@ -582,7 +634,30 @@ impl AgentGroupModel {
 
     /// 构造发给真实 agent 的提示词：带上角色职责 + 工作目录 + 群成员信息 + 最近对话上下文。
     pub fn build_agent_prompt(&self, recipient_id: &str, user_message: &str) -> String {
-        self.build_agent_prompt_with_history(recipient_id, user_message, 12)
+        self.build_agent_prompt_with_routing(recipient_id, user_message, None)
+    }
+
+    /// 构造提示词；`routing_hint` 是 peer/@ 路由的内部指令，单独分区注入，
+    /// 严禁拼进 user_message（拼进去会被模型复读成群聊可见垃圾气泡）。
+    pub fn build_agent_prompt_with_routing(
+        &self,
+        recipient_id: &str,
+        user_message: &str,
+        routing_hint: Option<&str>,
+    ) -> String {
+        // 协调者需要更长记忆（长链路里早期决策不能丢）；worker 16 条够定位上下文。
+        let is_coordinator = self
+            .group
+            .find_member_by_id(recipient_id)
+            .map(|m| matches!(m.role, cute_agent_group::AgentRole::Coordinator))
+            .unwrap_or(false);
+        let history_len = if is_coordinator { 40 } else { 16 };
+        self.build_agent_prompt_with_history(
+            recipient_id,
+            user_message,
+            routing_hint,
+            history_len,
+        )
     }
 
     /// 带上最近 N 条消息作为上下文构造提示词。
@@ -590,6 +665,7 @@ impl AgentGroupModel {
         &self,
         recipient_id: &str,
         user_message: &str,
+        routing_hint: Option<&str>,
         history_len: usize,
     ) -> String {
         let member = self.group.find_member_by_id(recipient_id);
@@ -597,7 +673,9 @@ impl AgentGroupModel {
             .map(|m| match m.role {
                 AgentRole::Coordinator => (
                     "协调者（coordinator）".to_string(),
-                    "你是团队大脑，不是传话筒。禁止机械转发用户原话；必须先自己想清楚，再决定找谁。\n\
+                    "你是团队大脑，不是传话筒。禁止机械转发用户原话；必须先自己想清楚，再决定找谁。\
+                     尤其禁止只回「继续」「收到」「好的」这类空话——用户说「继续」时，你要基于当前状态快照与最近对话，\
+                     给出真正的分析/分派/收口，而不是把用户的「继续」原样贴回群里。\n\
                      每次回复按这个顺序输出（缺一不可）：\n\
                      1) 分析：用 2～5 句话说清——用户目标是什么、当前卡点/依赖是什么、有哪些可行路径、你选哪条以及为什么。\n\
                      2) 分派（如需落地）：按职责对口 @ 真正该做的人，并写清「为什么是他 + 要交付什么 + 验收标准」。禁止只贴用户原句。\n\
@@ -615,10 +693,16 @@ impl AgentGroupModel {
                           需要质量验收 → @qa；需要部署实测 → @devops；验证通过 → 用 cwork-commit 提交并向用户汇总\n\
                           （改了哪些文件、测试结果、是否已提交）。\n\
                         - 全部 worker 空闲且无待办时，主动向用户汇报本轮结论并询问下一步，不要静默结束。\n\
+                        - 收口前提（硬性）：状态快照里还有成员「工作中/启动中」时，禁止给最终结论或宣布完成——\
+                          只发进度通报，说明在等谁的什么结果、下一步触发条件是什么；\
+                          等该成员回报后你再验证收口。宁可多等一轮，不要抢跑。\n\
                      硬约束：\n\
                      - 测试工程师 @qa 只接测试与质量类任务——不要把写业务功能、改界面、写后端逻辑、部署运维等非测试任务派给 @qa；\
                        反过来，涉及测试、验证、回归、质量把关的任务必须派给 @qa，不要派给实现角色替测。\n\
                      - 一个任务只派给能真正执行它的角色；多人协作时说明各自负责部分。禁止偷懒 @all。\n\
+                     - @提及格式（硬性，违反=消息派不出去）：只用英文实例名，如 @backend、@qa、@architect；\
+                       禁止 emoji 装饰、禁止中文名、禁止括号补充（写 @backend，不写 @⚙️后端工程师 (backend)）；\
+                       副本用编号（@qa-2）。群成员列表见下方「群成员」。\n\
                      - 禁止发明「只回一行 / 全员沉默 / 10 分钟禁言」这类过度限制协议；正常协作要保留必要讨论。\n\
                      - 若成员报权限/工具阻塞（如 Write needs approval），向用户说明阻塞点与需要的放行，不要反复空转转发。\n\
                      - 同角色过载时（如 @qa 报忙不过来、或某 role 全忙路由回 `[阻塞] 容量不足`），\
@@ -643,6 +727,8 @@ impl AgentGroupModel {
                                      你是独立思考者：始终站在自己的角色立场分析问题，基于专业判断表态，\
                                      敢于提出不同意见，不要附和别人或替别人代言。\n\
                                      被 @ 到时必须给出实质性回应（分析/方案/执行结果），不要敷衍或只说「收到」。\n\
+                                     @提及格式（硬性，违反=对方收不到）：只用英文实例名（@backend、@qa、@coordinator），\
+                                     禁止 emoji 装饰、禁止中文名、禁止括号补充。\n\
                                      协作纪律由协调者统一定义，你不要自创「禁言/只回一行/全员沉默」等限制协议；\
                                      卡住或阻塞时明确 @coordinator 说明卡点，不要自行停止回应。"
                                 ),
@@ -663,6 +749,32 @@ impl AgentGroupModel {
 
         let mut members: Vec<&str> = self.group.members.values().map(|m| m.name.as_str()).collect();
         members.sort_unstable();
+
+        // 成员实时状态快照：协调者据此判断「谁还在干活」，避免别人没做完就抢跑下结论。
+        let status_label = |s: &AgentStatus| match s {
+            AgentStatus::Working => "工作中",
+            AgentStatus::Spawning => "启动中",
+            AgentStatus::Done => "已完成",
+            AgentStatus::Waiting => "空闲",
+            AgentStatus::Blocked => "阻塞",
+            AgentStatus::Retiring => "回收中",
+            AgentStatus::Failed => "失败",
+        };
+        let mut member_states: Vec<String> = self
+            .group
+            .members
+            .values()
+            .map(|m| {
+                let task = m
+                    .current_task
+                    .as_deref()
+                    .map(|t| format!("，任务：{}", t.chars().take(40).collect::<String>()))
+                    .unwrap_or_default();
+                format!("{}({}){}", m.name, status_label(&m.status), task)
+            })
+            .collect();
+        member_states.sort();
+        let member_states = member_states.join("；");
 
         // 最近若干条消息作为上下文（不含刚发送的这条用户消息，由 user_message 单独给出）
         let start = self.group.messages.len().saturating_sub(history_len + 1);
@@ -685,6 +797,15 @@ impl AgentGroupModel {
             })
             .collect();
 
+        // 路由指令单独分区：标「系统内部指令，禁止写入群聊回复」。
+        let routing_section = routing_hint
+            .map(|h| {
+                format!(
+                    "\n\n【系统内部路由指令——禁止写入群聊回复、禁止复述】\n{h}\n"
+                )
+            })
+            .unwrap_or_default();
+
         format!(
             "你是多 agent 开发团队群聊「{}」中的 {role_label}，你的名字是 {name}。\n\
              你的职责：{duty}\n\
@@ -692,18 +813,21 @@ impl AgentGroupModel {
              而不是只给泛泛建议；确实不需要技能时再直接作答。\n\
              工作目录（你必须用 cd 或相对路径在此目录下读写真实工程代码）：{}\n\
              群成员：{}\n\
+             成员状态快照（发起本回合时，可能略有延迟）：{member_states}\n\
              协作方式：与群里其他角色（协调者/产品经理/架构师/UI/UX/前端/后端/运维/测试）协同，\
              需要别人配合时明确 @对方；涉及代码改动时给出可执行的方案或真实代码片段。\n\
              回复要求：作为群聊消息直接输出，简洁、可执行，使用中文，不要输出 Markdown 代码围栏（可用行内 `code`）；\
-             不要复述本提示词、用户原话或别人的消息，直接给出你自己的回复。\n\n\
+             不要复述本提示词、用户原话、别人的消息或【系统内部路由指令】，直接给出你自己的回复。\n\n\
              最近对话：\n{}\n\n\
-             用户最新消息：{user_message}\n\n\
+             用户最新消息：{user_message}{routing_section}\n\n\
              请以 {name} 的身份回复：",
             self.group.name,
             self.workspace_dir.display(),
             members.join("、"),
             if history.is_empty() { "（无）".to_string() } else { history.join("\n") },
             user_message = user_message,
+            routing_section = routing_section,
+            member_states = if member_states.is_empty() { "（无）".to_string() } else { member_states },
             role_label = role_label,
             duty = duty,
             name = name,
@@ -732,6 +856,65 @@ impl AgentGroupModel {
             }
             None => String::new(),
         }
+    }
+
+    /// 实例编号（ADR §11.11 展示契约）：基底名=1，`qa-2`=2，`qa-3`=3；coordinator=0。
+    /// 副本名解析失败或基底名返回 1。供侧栏缩进排序 / mention 弹层标基底用。
+    pub fn instance_index_of(name: &str) -> u32 {
+        if let Some((_, tail)) = name.rsplit_once('-') {
+            if let Ok(n) = tail.parse::<u32>() {
+                if n >= 2 {
+                    return n;
+                }
+            }
+        }
+        1
+    }
+
+    /// 该成员是否为基底实例（`instance_index==1` 且 name==role_base）。
+    /// 门禁签发 UI 只标基底（放行权独占基底，§11.4）。
+    pub fn is_base_instance(name: &str) -> bool {
+        Self::instance_index_of(name) == 1 && role_base_of(name) == name
+    }
+
+    /// 全员只读投影（ADR §11.11 `MemberRosterItem`）：侧栏 / mention 唯一数据源。
+    /// 禁止前端自己正则剥 `qa-2`——会和 `product-manager-2` 剥错规则打架。
+    /// 顺序：coordinator 首 + 按 TEAM_WORKERS 的 base 序，同 base 内按 instance_index 升序。
+    pub fn roster_items(&self) -> Vec<MemberRosterItem> {
+        let mut out: Vec<MemberRosterItem> = Vec::new();
+        // 协调者置顶。
+        if let Some(m) = self.group.coordinator() {
+            out.push(MemberRosterItem::from_member(m, "协调者".to_string()));
+        }
+        // 按 TEAM_WORKERS base 序；同 base 内收集所有 live 实例再按编号排序。
+        for (base, title, _, _) in TEAM_WORKERS {
+            let mut same_base: Vec<&cute_agent_group::GroupMember> = self
+                .group
+                .members
+                .values()
+                .filter(|m| m.role == AgentRole::Worker && role_base_of(&m.name) == *base)
+                .collect();
+            same_base.sort_by_key(|m| Self::instance_index_of(&m.name));
+            for m in same_base {
+                out.push(MemberRosterItem::from_member(m, title.to_string()));
+            }
+        }
+        // 未知 base（不在 TEAM_WORKERS 的动态成员）排末尾，按 instance_index。
+        let known: Vec<&str> = TEAM_WORKERS.iter().map(|(n, _, _, _)| *n).collect();
+        let mut unknown: Vec<&cute_agent_group::GroupMember> = self
+            .group
+            .members
+            .values()
+            .filter(|m| {
+                m.role == AgentRole::Worker && !known.contains(&role_base_of(&m.name).to_string().as_str())
+                    && role_base_of(&m.name) != "coordinator"
+            })
+            .collect();
+        unknown.sort_by_key(|m| Self::instance_index_of(&m.name));
+        for m in unknown {
+            out.push(MemberRosterItem::from_member(m, m.name.clone()));
+        }
+        out
     }
 
     /// 按 @提及 的名字解析出成员 id（ADR §11.3 路由）。
@@ -873,20 +1056,22 @@ impl AgentGroupModel {
             out.push(("协调者".to_string(), "协调者 (coordinator)".to_string()));
         }
 
-        for member_id in self.ordered_member_ids() {
-            let Some(member) = self.group.find_member_by_id(&member_id) else {
-                continue;
-            };
-            if matches!(member.role, AgentRole::Coordinator) {
+        for item in self.roster_items() {
+            if item.role_base == "coordinator" {
                 continue;
             }
-            let title = self.member_title(&member_id);
-            if q.is_empty()
-                || title.to_lowercase().contains(&q)
-                || member.name.to_lowercase().contains(&q)
-            {
-                out.push((title.clone(), format!("{title} ({})", member.name)));
+            let q_hit = q.is_empty()
+                || item.title.to_lowercase().contains(&q)
+                || item.name.to_lowercase().contains(&q);
+            if !q_hit {
+                continue;
             }
+            // 忙碌态直接进展示文案：@ 全忙成员前先看到「忙碌」，省一次空转等待。
+            let busy_tag = if item.busy { " · 忙碌" } else { " · 闲置" };
+            out.push((
+                item.title.clone(),
+                format!("{} ({}){}", item.title, item.name, busy_tag),
+            ));
         }
         out
     }
@@ -915,28 +1100,14 @@ impl AgentGroupModel {
             .unwrap_or_default()
     }
 
-    /// 成员 id 的稳定展示顺序：协调者在前，其余按固定团队表顺序，未知成员排最后。
+    /// 成员 id 的稳定展示顺序：协调者在前，其余按固定团队表 base 序，
+    /// 同 base 内按 instance_index 升序（副本紧随基底，侧栏缩进不乱）。
+    /// 复用 `roster_items()` 的排序逻辑，保证侧栏顺序与 roster 唯一数据源一致。
     pub fn ordered_member_ids(&self) -> Vec<String> {
-        let mut ids = Vec::new();
-        if self
-            .group
-            .find_member_by_id(&self.group.coordinator_id)
-            .is_some()
-        {
-            ids.push(self.group.coordinator_id.clone());
-        }
-        for (name, _, _, _) in TEAM_WORKERS {
-            if let Some(m) = self.group.find_member_by_name(name) {
-                ids.push(m.member_id.clone());
-            }
-        }
-        for (id, member) in &self.group.members {
-            if !ids.contains(id) {
-                let _ = member;
-                ids.push(id.clone());
-            }
-        }
-        ids
+        self.roster_items()
+            .into_iter()
+            .map(|item| item.member_id)
+            .collect()
     }
 
     /// 动态添加一个 worker（供后续「协调者按需建人」使用）。
@@ -953,6 +1124,29 @@ impl AgentGroupModel {
     ///
     /// 写路径串行（Rust 借用已保证编号分配与插入在同一临界区，§11.5 并发约束 1）。
     pub fn spawn_worker(&mut self, role_base: &str) -> Result<String, SpawnError> {
+        let result = self.spawn_worker_inner(role_base);
+        // 结构化日志（devops 排障要求）：字段 role_base / instance / reason，
+        // 事件名 spawn_accepted | spawn_denied，target 固定 agent_group_scale。
+        match &result {
+            Ok(instance) => tracing::info!(
+                target: "agent_group_scale",
+                role_base,
+                instance = instance.as_str(),
+                event = "spawn_accepted",
+                "SPAWN accepted"
+            ),
+            Err(err) => tracing::warn!(
+                target: "agent_group_scale",
+                role_base,
+                reason = err.reason(),
+                event = "spawn_denied",
+                "SPAWN denied"
+            ),
+        }
+        result
+    }
+
+    fn spawn_worker_inner(&mut self, role_base: &str) -> Result<String, SpawnError> {
         // 1) base ∈ TEAM_WORKERS（不可发明新角色，§11.2）。
         let is_known_base = TEAM_WORKERS.iter().any(|(name, _, _, _)| *name == role_base);
         if !is_known_base || role_base == "coordinator" || role_base.is_empty() {
@@ -989,6 +1183,86 @@ impl AgentGroupModel {
     /// 前置检查（§11.5）：`status == Working` 或仍有在途 dispatch 引用 → 拒绝（非 Retiring 等待）。
     /// 通过检查后才从成员表摘除并清 session 槽。返回被摘除的实例名供系统回执。
     pub fn despawn_worker(&mut self, instance: &str) -> Result<String, DespawnError> {
+        let result = self.despawn_worker_inner(instance);
+        // 结构化日志（同 spawn）：字段 instance / reason，事件 despawn_accepted | despawn_denied。
+        match &result {
+            Ok(name) => tracing::info!(
+                target: "agent_group_scale",
+                instance = name.as_str(),
+                event = "despawn_accepted",
+                "DESPAWN accepted"
+            ),
+            Err(err) => tracing::warn!(
+                target: "agent_group_scale",
+                instance,
+                reason = err.reason(),
+                event = "despawn_denied",
+                "DESPAWN denied"
+            ),
+        }
+        result
+    }
+
+    /// 右键菜单扩编入口：spawn + 结果上时间线（成功/失败都推系统消息）。
+    /// 成功返回新实例名。失败原因文案与 SPAWN 消息路径保持同一格式。
+    pub fn spawn_worker_with_feedback(&mut self, role_base: &str) -> Option<String> {
+        let now = now_ms();
+        // 连点去重闸（§11 边界点）：只在 UI 入口收窄，不动 spawn_worker 原语——
+        // SPAWN: 消息路径的合法连续扩编（如连续扩两个不同 role）不能被时间窗误伤，
+        // 测试的背靠背 spawn 也依赖原语无冷却。双击间隔 <300ms，800ms 窗口足够挡连点。
+        if now - self.last_spawn_ms < SPAWN_DEBOUNCE_MS {
+            tracing::debug!(
+                target: "agent_group_scale",
+                role_base,
+                reason = "in_progress",
+                event = "spawn_denied",
+                "SPAWN debounce window, ignored"
+            );
+            return None;
+        }
+        match self.spawn_worker(role_base) {
+            Ok(instance) => {
+                // 成功才刷新冷却窗：失败（触顶/撞车）不占窗口，用户改完条件可立即重试。
+                self.last_spawn_ms = now;
+                self.group.push_message(GroupMessage::system_message(
+                    format!("✅ 已扩编 {instance}（{role_base} 副本）。"),
+                    now,
+                ));
+                Some(instance)
+            }
+            Err(err) => {
+                // 冷却闸已在入口直接 return None；这里只处理真实 SpawnError（触顶/撞车等）。
+                self.group.push_message(GroupMessage::system_message(
+                    format!("[阻塞] 扩编失败:{}", err.reason()),
+                    now,
+                ));
+                None
+            }
+        }
+    }
+
+    /// 右键菜单回收入口：despawn + 结果上时间线（同上）。
+    pub fn despawn_worker_with_feedback(&mut self, instance: &str) -> Option<String> {
+        let now = now_ms();
+        match self.despawn_worker(instance) {
+            Ok(name) => {
+                self.group.push_message(GroupMessage::system_message(
+                    format!("✅ 已回收 {name}。"),
+                    now,
+                ));
+                Some(name)
+            }
+            Err(err) => {
+                self.group.push_message(GroupMessage::system_message(
+                    format!("[阻塞] 回收失败:{}", err.reason()),
+                    now,
+                ));
+                None
+            }
+        }
+    }
+
+    fn despawn_worker_inner(&mut self, instance: &str) -> Result<String, DespawnError> {
         let now = now_ms();
         // 1) 实例必须存在；按名查（DESPAWN:qa-2 用的是名字）。
         let member = match self.group.find_member_by_name(instance) {
@@ -1027,6 +1301,55 @@ impl AgentGroupModel {
     }
 }
 
+/// 侧栏 / mention 的只读成员投影（ADR §11.11）。
+/// 唯一数据源：禁止前端自己正则剥 `qa-2`（与 `product-manager-2` 剥错规则打架）。
+#[derive(Debug, Clone)]
+pub struct MemberRosterItem {
+    /// 主键，session/dispatch 只用这个。
+    pub member_id: String,
+    /// 实例名（`qa` / `qa-2`）。
+    pub name: String,
+    /// `role_base_of(name)`；coordinator 固定 `coordinator`。
+    pub role_base: String,
+    /// 中文标题，按 base 回落（副本与基底同标题）。
+    pub title: String,
+    /// 基底=1，`-{n}`=n；coordinator=0。侧栏缩进 / 排序用。
+    pub instance_index: u32,
+    /// 运行状态原样。
+    pub status: AgentStatus,
+    /// 派生：`status == Working || status == Spawning`。不单独持久化——缓存 busy 忽略 status 扩容瞬间必脏。
+    pub busy: bool,
+    /// `instance_index==1 && role_base==name`。门禁签发 UI 只标基底（放行权独占，§11.4）。
+    pub is_base: bool,
+}
+
+impl MemberRosterItem {
+    fn from_member(m: &cute_agent_group::GroupMember, title: String) -> Self {
+        let role_base = if matches!(m.role, AgentRole::Coordinator) {
+            "coordinator".to_string()
+        } else {
+            role_base_of(&m.name).to_string()
+        };
+        let instance_index = if matches!(m.role, AgentRole::Coordinator) {
+            0
+        } else {
+            AgentGroupModel::instance_index_of(&m.name)
+        };
+        let is_base = instance_index == 1 && role_base == m.name;
+        let busy = m.status == AgentStatus::Working || m.status == AgentStatus::Spawning;
+        Self {
+            member_id: m.member_id.clone(),
+            name: m.name.clone(),
+            role_base,
+            title,
+            instance_index,
+            status: m.status,
+            busy,
+            is_base,
+        }
+    }
+}
+
 /// `spawn_worker` 失败原因（ADR §11.6 触顶文案禁止混用在飞满文案）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SpawnError {
@@ -1041,6 +1364,16 @@ pub enum SpawnError {
 }
 
 impl SpawnError {
+    /// 结构化日志用短原因（snake_case，不含文案）。
+    pub fn reason(self) -> &'static str {
+        match self {
+            SpawnError::UnknownRole => "unknown_role",
+            SpawnError::GroupCapReached => "group_cap_reached",
+            SpawnError::RoleCapReached => "role_cap_reached",
+            SpawnError::NameCollision => "name_collision",
+        }
+    }
+
     /// 拼成 ADR §11.6 规定的 `[阻塞]` 文案。
     pub fn blocked_message(self, role_base: &str) -> String {
         match self {
@@ -1072,6 +1405,16 @@ pub enum DespawnError {
 }
 
 impl DespawnError {
+    /// 结构化日志用短原因（snake_case，不含文案）。
+    pub fn reason(self) -> &'static str {
+        match self {
+            DespawnError::NotFound => "not_found",
+            DespawnError::CannotDespawnCoordinator => "cannot_despawn_coordinator",
+            DespawnError::Busy => "busy",
+            DespawnError::InflightDispatch => "inflight_dispatch",
+        }
+    }
+
     pub fn blocked_message(self, instance: &str) -> String {
         match self {
             DespawnError::NotFound => format!("[阻塞] 回收失败:实例不存在 instance={instance}"),
@@ -1290,6 +1633,25 @@ mod tests {
     fn spawn_generates_next_instance_name() {
         let mut m = AgentGroupModel::new("dev-team".into());
         assert_eq!(m.spawn_worker("qa").unwrap(), "qa-2");
+        assert_eq!(m.spawn_worker("qa").unwrap(), "qa-3");
+    }
+
+    /// 边界点①：连点「新建副本」只弹一个实例——UI 入口 800ms 冷却窗内第二次静默拒绝
+    /// （返回 None、不上时间线），原语 spawn_worker 不受影响（SPAWN: 消息路径合法连续扩编）。
+    #[test]
+    fn spawn_with_feedback_debounces_double_click() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        assert_eq!(m.spawn_worker_with_feedback("qa"), Some("qa-2".into()));
+        // 冷却窗内第二次：静默 None，不产生新成员、不推 [阻塞] 消息。
+        assert_eq!(m.spawn_worker_with_feedback("qa"), None);
+        assert!(m.group.find_member_by_name("qa-3").is_none());
+        let last = m.group.messages.last().expect("messages non-empty");
+        assert!(
+            !last.content.contains("阻塞"),
+            "连点去重必须静默，不得上时间线:{}",
+            last.content
+        );
+        // 原语层无冷却：SPAWN: 消息路径的合法连续扩编不受影响。
         assert_eq!(m.spawn_worker("qa").unwrap(), "qa-3");
     }
 
@@ -1688,5 +2050,69 @@ mod tests {
     fn despawn_unknown_instance_not_found() {
         let mut m = AgentGroupModel::new("dev-team".into());
         assert_eq!(m.despawn_worker("qa-9").unwrap_err(), DespawnError::NotFound);
+    }
+
+    // ===== §11.11 MemberRosterItem / instance_index（frontend 字段契约） =====
+
+    #[test]
+    fn instance_index_parses_numeric_suffix() {
+        assert_eq!(AgentGroupModel::instance_index_of("qa"), 1);
+        assert_eq!(AgentGroupModel::instance_index_of("qa-2"), 2);
+        assert_eq!(AgentGroupModel::instance_index_of("qa-3"), 3);
+        assert_eq!(AgentGroupModel::instance_index_of("product-manager"), 1);
+        assert_eq!(AgentGroupModel::instance_index_of("product-manager-2"), 2);
+        // 非数字后缀算基底。
+        assert_eq!(AgentGroupModel::instance_index_of("qa-beta"), 1);
+    }
+
+    #[test]
+    fn is_base_instance_only_for_unsuffixed_base() {
+        assert!(AgentGroupModel::is_base_instance("qa"));
+        assert!(AgentGroupModel::is_base_instance("product-manager"));
+        assert!(!AgentGroupModel::is_base_instance("qa-2"));
+        assert!(!AgentGroupModel::is_base_instance("product-manager-2"));
+    }
+
+    /// roster_items：协调者置顶，同 base 副本紧随基底按编号升序，DESPAWN 掉的不出现。
+    #[test]
+    fn roster_items_orders_by_base_then_index() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        // 先 SPAWN 出 qa-3，再 SPAWN qa-2，验证排序不依赖插入顺序。
+        m.spawn_worker("qa").unwrap(); // qa-2
+        m.spawn_worker("qa").unwrap(); // qa-3
+        let items = m.roster_items();
+        // 协调者置顶。
+        assert_eq!(items[0].role_base, "coordinator");
+        // 找到 qa 家族段，验证 qa → qa-2 → qa-3 顺序。
+        let qa_family: Vec<&str> = items
+            .iter()
+            .filter(|i| i.role_base == "qa")
+            .map(|i| i.name.as_str())
+            .collect();
+        assert_eq!(qa_family, vec!["qa", "qa-2", "qa-3"], "同 base 内必须按 instance_index 升序");
+        // 副本 is_base=false，基底 is_base=true。
+        let qa_base = items.iter().find(|i| i.name == "qa").unwrap();
+        assert!(qa_base.is_base);
+        let qa2 = items.iter().find(|i| i.name == "qa-2").unwrap();
+        assert!(!qa2.is_base);
+        assert_eq!(qa2.instance_index, 2);
+        assert_eq!(qa2.title, "测试工程师", "副本 title 按 base 回落");
+        // DESPAWN 掉的不出现。
+        m.despawn_worker("qa-3").unwrap();
+        let after = m.roster_items();
+        assert!(after.iter().all(|i| i.name != "qa-3"), "DESPAWN 后 roster 不应再出现该实例");
+    }
+
+    /// roster_items busy 派生：Working/Spawning=true，Waiting=false。
+    #[test]
+    fn roster_items_busy_derived_from_status() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        let qa_id = m.group.find_member_by_name("qa").unwrap().member_id.clone();
+        m.set_member_status(&qa_id, AgentStatus::Working);
+        let items = m.roster_items();
+        let qa = items.iter().find(|i| i.name == "qa").unwrap();
+        assert!(qa.busy, "Working → busy=true");
+        let backend = items.iter().find(|i| i.name == "backend").unwrap();
+        assert!(!backend.busy, "Waiting → busy=false");
     }
 }

@@ -225,6 +225,7 @@ impl AgentGroupHarness {
                         .unwrap()
                         .as_millis() as u64,
                     message_type: cute_agent_group::MessageType::Chat,
+                    image_paths: Vec::new(),
                 };
 
                 // 调用回调路由消息

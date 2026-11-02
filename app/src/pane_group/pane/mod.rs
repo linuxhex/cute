@@ -90,6 +90,7 @@ pub(super) fn init(app: &mut AppContext) {
     self::view::init(app);
     welcome_view::init(app);
     get_started_view::init(app);
+    agent_group_view::init(app);
 }
 
 /// The opaque identifier for an arbitrary pane. Consumers
@@ -193,7 +194,7 @@ impl Display for IPaneType {
             IPaneType::DeferredPlaceholder => write!(f, "Placeholder"),
             IPaneType::BranchSelector => write!(f, "Branch Selector"),
             IPaneType::NetworkLog => write!(f, "Network Log"),
-            IPaneType::AgentGroup => write!(f, "Agent Group"),
+            IPaneType::AgentGroup => write!(f, "Agent Team"),
             #[cfg(test)]
             IPaneType::Dummy => write!(f, "Dummy"),
         }

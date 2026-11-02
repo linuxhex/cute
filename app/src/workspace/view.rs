@@ -20631,10 +20631,10 @@ impl TypedActionView for Workspace {
                         // Open Agent Group chat as a NEW TAB
                         self.add_tab_with_pane_layout(
                             crate::pane_group::PanesLayout::AgentGroup {
-                                group_name: "Agent Group".to_string(),
+                                group_name: "Agent Team".to_string(),
                             },
                             std::sync::Arc::new(std::collections::HashMap::new()),
-                            Some("💬 Agent Group".to_string()),
+                            Some("💬 Agent Team".to_string()),
                             ctx,
                         );
                     } else {

@@ -7,9 +7,11 @@
 //! - 本 crate 只负责内存状态编排与消息路由元数据，**不 spawn 任何进程**；
 //!   真正的 agent 启动由 app 层对接 cute 已有的本地 harness 管道（`claude` / `codex` 等 CLI）。
 
+pub mod ghost;
 pub mod scaleout;
 pub mod signals;
 
+pub use ghost::{ghost_target_check, ghost_target_check_full, GhostVerdict};
 pub use scaleout::{next_instance_name, role_base_of, MAX_GROUP_MEMBERS, MAX_ROLE_REPLICAS};
 
 use serde::{Deserialize, Serialize};
@@ -155,6 +157,9 @@ pub struct GroupMessage {
     pub timestamp_ms: u64,
     /// 消息类型（用于 UI 渲染）。
     pub message_type: MessageType,
+    /// 随消息附带的截图绝对路径（粘贴截图发图）。旧存档无此字段，serde default 兜底。
+    #[serde(default)]
+    pub image_paths: Vec<String>,
 }
 
 /// 消息类型。
@@ -182,6 +187,25 @@ impl GroupMessage {
             content,
             timestamp_ms: now_ms,
             message_type: MessageType::Chat,
+            image_paths: Vec::new(),
+        }
+    }
+
+    /// 创建带截图附件的用户消息（粘贴截图发图）。
+    pub fn user_message_with_images(
+        content: String,
+        recipient_id: String,
+        image_paths: Vec<String>,
+        now_ms: u64,
+    ) -> Self {
+        Self {
+            id: Uuid::new_v4().to_string(),
+            sender: MessageSender::User,
+            recipient_id,
+            content,
+            timestamp_ms: now_ms,
+            message_type: MessageType::Chat,
+            image_paths,
         }
     }
 
@@ -199,6 +223,7 @@ impl GroupMessage {
             content,
             timestamp_ms: now_ms,
             message_type: MessageType::Chat,
+            image_paths: Vec::new(),
         }
     }
 
@@ -211,6 +236,7 @@ impl GroupMessage {
             content,
             timestamp_ms: now_ms,
             message_type: MessageType::System,
+            image_paths: Vec::new(),
         }
     }
 
@@ -228,6 +254,7 @@ impl GroupMessage {
             content: task,
             timestamp_ms: now_ms,
             message_type: MessageType::TaskDispatch,
+            image_paths: Vec::new(),
         }
     }
 }
@@ -505,6 +532,7 @@ impl AgentGroup {
             task.set_status(status, now_ms);
 
             // 终态：Completed / Failed / Cancelled 都要把 worker 从 Working 收回。
+            // Failed 也回 Waiting——失败是任务结果，不是成员永久禁闭；否则再派工永远拉不起来。
             if matches!(
                 status,
                 TaskStatus::Completed | TaskStatus::Failed | TaskStatus::Cancelled
@@ -513,8 +541,7 @@ impl AgentGroup {
                     worker.set_status(
                         match status {
                             TaskStatus::Completed => AgentStatus::Done,
-                            TaskStatus::Failed => AgentStatus::Failed,
-                            TaskStatus::Cancelled => AgentStatus::Waiting,
+                            TaskStatus::Failed | TaskStatus::Cancelled => AgentStatus::Waiting,
                             _ => unreachable!(),
                         },
                         now_ms,
@@ -710,6 +737,11 @@ fn is_mention_char(c: char) -> bool {
 ///
 /// 只有「紧跟在 ASCII 字母/数字后面的 @」才忽略，用来挡掉 `a@b.com` 这类邮箱；
 /// 中文正文里直接写 `请@产品经理。确认`（@ 前是汉字、没有空格）仍然要识别。
+///
+/// 兼容装饰写法（LLM 高频产出，实测截图）：
+/// - `@⚙️ 后端工程师`：@ 与名字之间夹 emoji/空格（最多跳 4 个装饰字符）；
+/// - `@🔧 测试工程师 (qa)` / `@架构师（architect）`：括号里的真名/实例名
+///   （如 `qa-2`）也作为候选一并返回，优先级高于装饰后的展示名。
 fn scan_mention_tokens(content: &str) -> Vec<String> {
     let mut names = Vec::new();
     let mut prev: Option<char> = None;
@@ -719,6 +751,31 @@ fn scan_mention_tokens(content: &str) -> Vec<String> {
         let follows_word_ascii =
             prev.is_some_and(|p| p.is_ascii_alphanumeric() || p == '_' || p == '-');
         if c == '@' && !follows_word_ascii {
+            // 跳过装饰字符：emoji/符号（最多 4 个），其后可再跟一段空白；
+            // 纯空格不算装饰（`@ 空提及` 仍是空提及），@/括号/名字字符即停。
+            let mut skipped_symbol = false;
+            let mut skipped = 0;
+            while let Some(&next) = chars.peek() {
+                if next == '('
+                    || next == '（'
+                    || next == '@'
+                    || is_mention_char(next)
+                    || skipped >= 4
+                {
+                    break;
+                }
+                if next == ' ' || next == '\u{00A0}' {
+                    if !skipped_symbol {
+                        break;
+                    }
+                    chars.next();
+                    skipped += 1;
+                    continue;
+                }
+                chars.next();
+                skipped_symbol = true;
+                skipped += 1;
+            }
             let mut name = String::new();
             while let Some(&next) = chars.peek() {
                 if is_mention_char(next) {
@@ -729,7 +786,37 @@ fn scan_mention_tokens(content: &str) -> Vec<String> {
                 }
             }
             if !name.is_empty() {
-                names.push(name);
+                names.push(name.clone());
+            }
+            // `@名字 (真名)`：可选空格后跟括号 → 括号内文本也作为候选（截断 64 字符防吞全文）。
+            let mut saw_space = false;
+            while let Some(&next) = chars.peek() {
+                if next == ' ' || next == '\u{00A0}' {
+                    if saw_space {
+                        break;
+                    }
+                    saw_space = true;
+                    chars.next();
+                } else if next == '(' || next == '（' {
+                    chars.next();
+                    let mut inner = String::new();
+                    for inner_c in chars.by_ref() {
+                        if inner_c == ')' || inner_c == '）' || inner == "@" {
+                            break;
+                        }
+                        if inner.chars().count() >= 64 {
+                            break;
+                        }
+                        inner.push(inner_c);
+                    }
+                    let inner = inner.trim().to_string();
+                    if !inner.is_empty() && inner != name {
+                        names.push(inner);
+                    }
+                    break;
+                } else {
+                    break;
+                }
             }
         }
         prev = Some(c);
@@ -978,6 +1065,35 @@ mod tests {
             resolve_dispatch_targets("@all @frontend 看下", "coord", &all, resolve),
             all
         );
+    }
+
+    /// TC-03b：装饰写法（LLM 高频产出）——@ 与名字夹 emoji/空格、括号补真名，
+    /// 必须能解析出提及，否则路由断链（实测：`@⚙️ 后端工程师 (backend)` 无响应）。
+    #[test]
+    fn parse_mentions_supports_decorated_and_parenthesized_names() {
+        // emoji 装饰 + 中文标题。
+        assert_eq!(
+            parse_mentions("@⚙️后端工程师 (backend) 你认领第1条"),
+            vec!["后端工程师".to_string(), "backend".to_string()]
+        );
+        // emoji + 空格 + 括号英文实例名。
+        assert_eq!(
+            parse_mentions("@🔧 测试工程师 (qa) 守住把关端"),
+            vec!["测试工程师".to_string(), "qa".to_string()]
+        );
+        // 全角括号。
+        assert_eq!(
+            parse_mentions("@🧠 架构师（architect） 认领第2条"),
+            vec!["架构师".to_string(), "architect".to_string()]
+        );
+        // 括号实例名（qa-2）优先可用。
+        assert_eq!(
+            parse_mentions("@🧪 QA (qa-2) 跑回归"),
+            vec!["QA".to_string(), "qa-2".to_string()]
+        );
+        // 老写法不受影响；邮箱不被误吞。
+        assert_eq!(parse_mentions("@frontend 帮我看下"), vec!["frontend".to_string()]);
+        assert!(parse_mentions("联系我 a@b.com").is_empty());
     }
 
     /// TC-04：`cancel_in_progress_tasks` 把残留 Pending/InProgress 标 Cancelled，

@@ -3030,7 +3030,7 @@ impl TypedPane<'_> {
             TypedPane::AIFact => "Rules",
             TypedPane::AIDocument => "Plan",
             TypedPane::ExecutionProfileEditor => "Execution Profile",
-            TypedPane::AgentGroup => "Agent Group",
+            TypedPane::AgentGroup => "Agent Team",
             TypedPane::Other => "Other",
         }
     }
