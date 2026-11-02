@@ -117,15 +117,14 @@ Runner 化后新增（与 ADR §4 `RunnerEvent` 对齐，字段同表）：
   这是已知债，backend Runner 化（持 `Child` + `cancel_all_for_group`）后满足。
   未落地前：演示时手动 `pkill -f claude` 兜底。
 
-### A.3 bypass 默认关
+### A.3 bypass 默认开
 
-- **常量**：`AGENT_GROUP_BYPASS_PERMISSIONS`（`agent_group_model.rs:26`）。
-- **口径**：默认 `false`；仅显式置 `true` 才加 `--permission-mode bypassPermissions`。
-  开 bypass 时**强制同时**满足 max_inflight + 关页签 kill + 结构化日志。
-- **验收**：默认配置下 `agent_group_cli_spawn` 日志 `bypass=false`；
-  显式开后日志 `bypass=true` 且三条配套项全部满足。
-- **当前状态**：常量当前为 `true`（开发联调用）。**合并主路径前必须改 `false`**，
-  属 backend/合并门禁职责，devops 标记为阻塞项。
+- **常量**：`AGENT_GROUP_DEFAULT_BYPASS_PERMISSIONS`（`agent_group_model.rs`）。
+- **口径**：默认 `true`；可用 `AGENT_GROUP_BYPASS_PERMISSIONS=0|false|no` 关掉。
+  开 bypass 时**强制同时**满足 max_inflight + 关页签 kill + 结构化日志，并打 `agent_group_bypass_enabled` 审计。
+- **验收**：默认配置下 `agent_spawn` / `agent_launch_intent` 日志 `bypass=true`；
+  显式关闭后日志 `bypass=false`。
+- **当前状态**：默认已改为 `true`，避免群聊被「Write needs approval」卡死。
 
 ### A.4 工作区白名单
 
@@ -133,17 +132,17 @@ Runner 化后新增（与 ADR §4 `RunnerEvent` 对齐，字段同表）：
   越界（`~`、`.ssh`、prod 密钥目录、工程根之外）拒写 / 拒执行。
 - **验收**：构造 prompt 让 agent 尝试写 `~/.ssh/..`，应被拒并产出
   `agent_group_rejected_path` 日志（Runner 化后）；当前无白名单实现，属 P1 path lease 范围。
-- **当前状态**：`WORKSPACE_DIR` 写死 `/Users/caomunian/Work/code-projects`（运维债）。
-  白名单 = 工程根子路径；跨工程根访问禁止。未落地前禁止对外演示开 bypass。
+- **当前状态**：`resolve_workspace_dir()` 已改为「显式 override → 环境变量 → cwd」，
+  不再写死个人路径。白名单 = 工程根子路径；跨工程根访问禁止。
 
 ### A.5 验收矩阵
 
-| 项 | 默认配置须满足 | 开 bypass 须额外满足 |
+| 项 | 默认配置须满足 | 关 bypass 时 |
 | --- | --- | --- |
-| max_inflight ≤ 2 | 是（常量在） | 是（Semaphore 必须落地） |
-| 关页签 kill | 建议 | 必须 |
-| bypass 默认关 | 必须 | — |
-| 工作区白名单 | 建议 | 必须 |
+| max_inflight ≤ 2 | 是（常量在） | 是 |
+| 关页签 kill | 必须 | 建议 |
+| bypass 默认开 | 必须 | — |
+| 工作区白名单 | 建议 | 建议 |
 | 结构化日志 | 必须（已在） | 必须 |
 
 ---

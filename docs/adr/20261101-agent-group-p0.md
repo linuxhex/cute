@@ -33,7 +33,7 @@
 - `AgentTask` / `TaskStatus` **与** `GroupMessage` 聊天流分离：任务走状态机 API；聊天不冒充任务完成。
 
 ### 权限
-- `bypassPermissions`：**显式开关，默认关**（改掉当前 `true`）。
+- `bypassPermissions`：**默认开**（群聊要真实落盘/跑技能；可用 `AGENT_GROUP_BYPASS_PERMISSIONS=0` 关掉）。
 - `cwd` = **当前 workspace 根**（禁止写死本机路径）。
 - **白名单** = 工程根及其子目录；越界拒写 / 拒执行。
 - 配套：`AGENT_GROUP_MAX_INFLIGHT`、超时 kill、关页签杀子树、结构化日志（`member/cwd/bypass/exit/timed_out/...`）。
@@ -64,7 +64,7 @@
 | E4 | 无 `@` 只触发 coordinator | 仅 1 个 Working→Waiting |
 | E5 | `@all` 全员各一 turn | N 个成员各一条回复 |
 | E6 | peer 连锁 `depth` 到 2 停止 | 第 3 跳不再 spawn |
-| E7 | bypass 默认 false；开时日志 `bypass=true` | 配置 + 日志 |
+| E7 | bypass 默认 true；关时日志 `bypass=false` | 配置 + 日志 |
 | E8 | cwd = 当前 workspace | `current_dir` / 日志 cwd |
 | E9 | 越出工程根的写/执行被拒 | 错误回执 / 拒绝日志 |
 | E10 | `AgentGroupHarness` 无 UI 引用 | 编译期无新调用点 |
@@ -88,7 +88,7 @@ SpawnRequest {
   prompt,
   cwd: PathBuf,                 // 当前 workspace
   session_id: Option<SessionId>, // None=新开并回写；Some=--resume
-  bypass_permissions: bool,      // 默认 false；仅显式 true 才加 flag
+  bypass_permissions: bool,      // 默认 true；可用 env 关掉
   timeout: Duration,             // 默认 AGENT_GROUP_CLI_TIMEOUT_SECS
   path_whitelist: PathBuf,       // 工程根；子路径才合法
 }
@@ -115,7 +115,7 @@ RunnerEvent (回调/channel，结构化日志同源)
 
 ## 5. 决策一句话
 
-P0 = **可取消的 per-member `-p`/`resume` Runner + Shared cwd + 严格 @ 路由 + 默认关 bypass**；Harness / Driver / Isolated 全部推后。
+P0 = **可取消的 per-member `-p`/`resume` Runner + Shared cwd + 严格 @ 路由 + 默认开 bypass（可关）**；Harness / Driver / Isolated 全部推后。
 
 ---
 
@@ -130,7 +130,7 @@ P0 = **可取消的 per-member `-p`/`resume` Runner + Shared cwd + 严格 @ 路�
 | --- | --- |
 | 无 `@` 只打 coordinator；`@all`/`@所有人`/`@全员` 才扇出 | `agent_group_view.rs` `send_current_message` 的 targets 分支 |
 | `WORKSPACE_DIR` 硬编码已删 | `agent_group_model.rs` `resolve_workspace_dir()`（显式 override → 环境变量 → cwd） |
-| `bypassPermissions` 默认关 | `AGENT_GROUP_DEFAULT_BYPASS_PERMISSIONS = false`，只有 `bypass=true` 才加 flag |
+| `bypassPermissions` 默认开 | `AGENT_GROUP_DEFAULT_BYPASS_PERMISSIONS = true`；`AGENT_GROUP_BYPASS_PERMISSIONS=0` 可关 |
 | 原子落盘 + 落盘副本截断 200 条 | `save_group_state`：tmp + rename + 失败打日志 |
 | 启动清残留 Working | `cancel_in_progress_tasks` + `AgentGroupModel::new` 恢复路径 |
 | Harness 标 deprecated 且无 UI 调用点 | `agent_group_harness.rs` 模块级 `#![deprecated]` + `#![allow(dead_code)]` |

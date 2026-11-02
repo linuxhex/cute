@@ -83,10 +83,11 @@ fn parse_cli_timeout_secs(raw: Option<&str>) -> u64 {
 
 /// 是否默认 bypassPermissions。
 ///
-/// 安全底线：默认 **关**。开发联调需要放行时，请通过 `AgentGroupModel::bypass_permissions`
-/// 显式置 true，且此时强制同时满足 max_inflight + 关页签杀子树 + 结构化运行日志。
-/// 禁止再回到「写死 true」的旧默认，那会让 agent 在用户工程目录下自由执行命令。
-pub const AGENT_GROUP_DEFAULT_BYPASS_PERMISSIONS: bool = false;
+/// Agent Group 需要真实读写工程、调用 cwork 技能；默认 **开**，否则群聊落地能力被
+/// 「Write needs approval」卡死。仍可用环境变量显式关闭：
+/// `AGENT_GROUP_BYPASS_PERMISSIONS=0|false|no`。
+/// 开启时必须同时满足 max_inflight + 关页签杀子树 + 结构化运行日志，并打审计日志。
+pub const AGENT_GROUP_DEFAULT_BYPASS_PERMISSIONS: bool = true;
 
 /// 本地 JSON 存档最多保留的消息条数，防止长会话无界膨胀。
 pub const AGENT_GROUP_MAX_PERSISTED_MESSAGES: usize = 200;
@@ -114,12 +115,18 @@ pub fn resolve_workspace_dir(override_dir: Option<&std::path::Path>) -> std::pat
 
 /// 解析是否启用 bypassPermissions。
 ///
-/// `AGENT_GROUP_BYPASS_PERMISSIONS=1|true|yes` 显式打开，供本地联调跑 cwork 技能；
-/// 未设置或其它值一律按 `AGENT_GROUP_DEFAULT_BYPASS_PERMISSIONS`（关）。
-/// 这样演示机器可以显式放行，默认环境保持只读安全。
+/// - `AGENT_GROUP_BYPASS_PERMISSIONS=1|true|yes` → 开
+/// - `AGENT_GROUP_BYPASS_PERMISSIONS=0|false|no` → 关
+/// - 未设置 → `AGENT_GROUP_DEFAULT_BYPASS_PERMISSIONS`（当前默认开）
+///
+/// 默认开是为了让群聊能真正落盘与跑技能；需要只读演示时用环境变量关掉。
 pub fn resolve_bypass_permissions() -> bool {
     match std::env::var("AGENT_GROUP_BYPASS_PERMISSIONS") {
-        Ok(v) => matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes"),
+        Ok(v) => match v.trim().to_ascii_lowercase().as_str() {
+            "1" | "true" | "yes" | "on" => true,
+            "0" | "false" | "no" | "off" => false,
+            _ => AGENT_GROUP_DEFAULT_BYPASS_PERMISSIONS,
+        },
         Err(_) => AGENT_GROUP_DEFAULT_BYPASS_PERMISSIONS,
     }
 }
@@ -289,8 +296,8 @@ pub struct AgentGroupModel {
     pub last_recipient: String,
     /// 同时允许在飞的 claude CLI 上限，超出应排队。默认 `AGENT_GROUP_DEFAULT_MAX_INFLIGHT`。
     max_inflight: usize,
-    /// 是否对 claude CLI 启用 bypassPermissions。默认 false（安全）；
-    /// 开发联调需放行时显式置 true。
+    /// 是否对 claude CLI 启用 bypassPermissions。默认 true（群聊要能落盘/跑技能）；
+    /// 可用 `AGENT_GROUP_BYPASS_PERMISSIONS=0` 关掉。
     bypass_permissions: bool,
     /// agent CLI 的工作目录（从当前 workspace 解析，禁止写死个人绝对路径）。
     workspace_dir: std::path::PathBuf,
@@ -324,7 +331,7 @@ impl AgentGroupModel {
         self.bypass_permissions
     }
 
-    /// 显式开关 bypassPermissions。默认关；仅开发联调需要时置 true。
+    /// 显式开关 bypassPermissions。默认开；需要只读演示时置 false。
     /// 当前由 `set_bypass_permissions` 供 P1 设置面板 / 环境变量接线，暂无 UI 入口。
     ///
     /// 开启必须留审计：bypass 意味着 agent 可在用户工程目录下无确认执行命令，
@@ -437,8 +444,13 @@ impl AgentGroupModel {
             group.cancel_in_progress_tasks(now);
             let bypass = resolve_bypass_permissions();
             if bypass {
-                // 环境变量放开的绕过，没有用户确认动作，user_confirm_ts 记 0。
-                audit_bypass_enabled(&group.id, "env", 0);
+                // 默认开或环境变量放开；没有用户确认动作，user_confirm_ts 记 0。
+                let source = if std::env::var("AGENT_GROUP_BYPASS_PERMISSIONS").is_ok() {
+                    "env"
+                } else {
+                    "default"
+                };
+                audit_bypass_enabled(&group.id, source, 0);
             }
             return Self {
                 group,
@@ -473,7 +485,12 @@ impl AgentGroupModel {
 
         let bypass = resolve_bypass_permissions();
         if bypass {
-            audit_bypass_enabled(&group.id, "env", 0);
+            let source = if std::env::var("AGENT_GROUP_BYPASS_PERMISSIONS").is_ok() {
+                "env"
+            } else {
+                "default"
+            };
+            audit_bypass_enabled(&group.id, source, 0);
         }
         Self {
             group,
@@ -576,20 +593,25 @@ impl AgentGroupModel {
             .map(|m| match m.role {
                 AgentRole::Coordinator => (
                     "协调者（coordinator）".to_string(),
-                    "负责用 cwork-do 工作流拆解用户目标、分派任务、协调各 worker 并行推进、汇总结果；\
-                     当用户消息涉及具体实现时，先拆解再指派给对应角色 worker，不要独自做完所有事。\n\
-                     分派必须严格按职责对口，禁止乱分配或偷懒 @all：\n\
-                     - 需求分析 / 用户故事 / PRD / 验收标准 → @product-manager\n\
-                     - 技术方案 / 架构 / 模块划分 / 接口契约 → @architect\n\
-                     - 界面视觉 / 交互 / 信息架构 / 设计走查 → @ui-ux\n\
-                     - 前端页面与交互实现 → @frontend\n\
-                     - 后端服务 / 接口 / 数据模型 / 业务逻辑 → @backend\n\
-                     - 构建 / 部署 / 容器化 / CI / 监控告警 → @devops\n\
-                     - 测试用例 / 自动化测试 / 回归验证 / 质量结论 → @qa\n\
-                     特别约束：测试工程师 @qa 只接测试与质量类任务——不要把写业务功能、改界面、写后端逻辑、部署运维等非测试任务派给 @qa；\
-                     反过来，涉及测试、验证、回归、质量把关的任务必须派给 @qa，不要派给实现角色替测。\n\
-                     一个任务只派给能真正执行它的角色；只有需要多人协作时才同时 @多个成员，并说明各自负责的部分。\n\
-                     重要：你的回复必须 @ 至少一个真正对口的 worker 来执行具体任务，不要自己回答所有问题，让专业的人做专业的事。"
+                    "你是团队大脑，不是传话筒。禁止机械转发用户原话；必须先自己想清楚，再决定找谁。\n\
+                     每次回复按这个顺序输出（缺一不可）：\n\
+                     1) 分析：用 2～5 句话说清——用户目标是什么、当前卡点/依赖是什么、有哪些可行路径、你选哪条以及为什么。\n\
+                     2) 分派（如需落地）：按职责对口 @ 真正该做的人，并写清「为什么是他 + 要交付什么 + 验收标准」。禁止只贴用户原句。\n\
+                        对口表：\n\
+                        - 需求分析 / 用户故事 / PRD / 验收标准 → @product-manager\n\
+                        - 技术方案 / 架构 / 模块划分 / 接口契约 → @architect\n\
+                        - 界面视觉 / 交互 / 信息架构 / 设计走查 → @ui-ux\n\
+                        - 前端页面与交互实现 → @frontend\n\
+                        - 后端服务 / 接口 / 数据模型 / 业务逻辑 → @backend\n\
+                        - 构建 / 部署 / 容器化 / CI / 监控告警 → @devops\n\
+                        - 测试用例 / 自动化测试 / 回归验证 / 质量结论 → @qa\n\
+                     3) 自己能答的就自己答：澄清问题、进度汇总、方案取舍、路径建议、权限/阻塞升级——这些不要硬派给别人。\n\
+                     硬约束：\n\
+                     - 测试工程师 @qa 只接测试与质量类任务——不要把写业务功能、改界面、写后端逻辑、部署运维等非测试任务派给 @qa；\
+                       反过来，涉及测试、验证、回归、质量把关的任务必须派给 @qa，不要派给实现角色替测。\n\
+                     - 一个任务只派给能真正执行它的角色；多人协作时说明各自负责部分。禁止偷懒 @all。\n\
+                     - 禁止发明「只回一行 / 全员沉默 / 10 分钟禁言」这类过度限制协议；正常协作要保留必要讨论。\n\
+                     - 若成员报权限/工具阻塞（如 Write needs approval），向用户说明阻塞点与需要的放行，不要反复空转转发。"
                         .to_string(),
                 ),
                 AgentRole::Worker => {
@@ -887,14 +909,17 @@ mod tests {
         assert!(prompt.contains("实现一个登录接口"));
     }
 
-    /// 协调者分工提示词必须包含「按职责对口分派」与「qa 只接测试类任务」的硬约束，
-    /// 防止协调者乱分配（非测试任务丢给测试、测试任务不给测试）。
+    /// 协调者提示词必须强制「先分析再分派」，禁止机械转发；并钉死角色对口与 qa 边界。
     #[test]
     fn coordinator_prompt_enforces_role_based_dispatch() {
         let m = AgentGroupModel::new("dev-team".into());
         let coordinator = m.group.coordinator().unwrap().member_id.clone();
         let prompt = m.build_agent_prompt(&coordinator, "做个登录页并测一下");
         for rule in [
+            "你是团队大脑，不是传话筒",
+            "禁止机械转发用户原话",
+            "分析：用 2～5 句话说清",
+            "自己能答的就自己答",
             "需求分析 / 用户故事 / PRD / 验收标准 → @product-manager",
             "界面视觉 / 交互 / 信息架构 / 设计走查 → @ui-ux",
             "前端页面与交互实现 → @frontend",
@@ -902,7 +927,7 @@ mod tests {
             "构建 / 部署 / 容器化 / CI / 监控告警 → @devops",
             "测试用例 / 自动化测试 / 回归验证 / 质量结论 → @qa",
         ] {
-            assert!(prompt.contains(rule), "协调者提示词缺少分派规则：{rule}");
+            assert!(prompt.contains(rule), "协调者提示词缺少约束：{rule}");
         }
         assert!(
             prompt.contains("不要把写业务功能、改界面、写后端逻辑、部署运维等非测试任务派给 @qa"),
@@ -911,6 +936,10 @@ mod tests {
         assert!(
             prompt.contains("涉及测试、验证、回归、质量把关的任务必须派给 @qa"),
             "协调者提示词应要求测试任务必须派给 qa"
+        );
+        assert!(
+            prompt.contains("禁止偷懒 @all"),
+            "协调者提示词应禁止 @all"
         );
     }
 

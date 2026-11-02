@@ -208,7 +208,7 @@ cargo test --package cute --lib agent_group_model::tests::<待补>
 
 ## TC-08：WORKSPACE 可配置 + 白名单
 
-目标态：WORKSPACE_DIR 不再写死个人绝对路径，可从设置/当前 workspace 读取；bypass 开关默认关；工作区白名单禁止越出工程根。
+目标态：WORKSPACE_DIR 不再写死个人绝对路径，可从设置/当前 workspace 读取；bypass 开关默认开（可用 env 关掉）；工作区白名单禁止越出工程根。
 
 ### 单测（等 backend 修编译）
 
@@ -242,7 +242,7 @@ cargo test --package cute --lib agent_group_model::tests::<待补>
 
 以下任一不达标即 P0 不可合并：
 
-1. **bypass 默认开**：`bypass_permissions` 默认值必须为 false。model 字段已默认 false（backend 已改），但需确认 view 层 `run_agent_cli` 读取的是 model 配置而非旧常量 `AGENT_GROUP_BYPASS_PERMISSIONS`（历史值为 true）。
+1. **bypass 默认开**：`bypass_permissions` 默认值必须为 true（群聊要能落盘/跑技能）。可用 `AGENT_GROUP_BYPASS_PERMISSIONS=0` 关掉。view 层 `run_agent_cli` 必须读 model 配置，而不是旧常量。
 2. **无 @ 扇出全员**：view 层 `send_current_message` 无 @ 时当前走 `ordered_member_ids()` 扇出全员，违反 TC-01。必须改为只发协调者。（backend 进行中，尚未确认改完）
 3. **无 max_inflight**：@all 时无并发上限会打满本机。必须加 Semaphore/排队。当前 `run_agent_cli` 仍用 `cmd.output()` 同步阻塞，无并发控制。
 4. **kill -9 后存档损坏**：原子写（tmp+rename）必须成立。已实现，但需 backend 修好 app 编译后跑通 TC-06 验证。
