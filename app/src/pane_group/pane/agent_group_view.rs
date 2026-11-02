@@ -79,6 +79,9 @@ const AVATAR_SIZE: f32 = 28.;
 const MAX_INPUT_HEIGHT: f32 = 120.;
 /// agent 间 @ 触发链的最大深度（用户消息算深度 0），防止互相 @ 形成死循环。
 const MAX_PEER_HOPS: usize = 2;
+/// 同一轮里协调者允许被 worker 反问再入的最大次数。
+/// 不限次会 A↔协调者 互相 @ 打转；0 等于禁用澄清回路，worker 报 [阻塞] 后对话死链。
+const MAX_COORDINATOR_REENTRIES: usize = 2;
 
 /// Agent Group Chat 视图
 pub struct AgentGroupView {
@@ -445,28 +448,54 @@ impl AgentGroupView {
             });
             me.scroll_state.scroll_to(f32::MAX.into_pixels());
 
-            // 取消/失败时不触发 peer 接力，避免继续放大成本。
-            if outcome.cancelled || task_status == cute_agent_group::TaskStatus::Failed {
+            // 取消（用户 Stop）不接力；失败继续走下方兜底——卡住必须有人收口。
+            if outcome.cancelled {
                 ctx.notify();
                 return;
             }
 
             // 从回复里解析 @其他成员，触发对方在群里发言（agent 间互发消息）
+            // 协调者特判：worker 反问协调者（澄清/阻塞指认）不看 spoken 去重，
+            // 否则协调者本轮已发言就永远不再回应，对话死链；只限再入次数防打转。
+            let model = me.model.as_ref(ctx);
+            let coordinator_id = model.coordinator_id();
+            let sender_name = model.member_name(&recipient);
+            let coordinator_reentries = spoken_snapshot
+                .iter()
+                .filter(|id| **id == coordinator_id)
+                .count();
+            drop(model);
+
             let mut peers: Vec<String> = Vec::new();
             if let Some(reply) = &outcome.text {
                 if depth < MAX_PEER_HOPS {
                     let model = me.model.as_ref(ctx);
                     for name in cute_agent_group::parse_mentions(reply) {
                         if let Some(peer_id) = model.resolve_recipient(&name) {
-                            if peer_id != recipient
-                                && !spoken_snapshot.contains(&peer_id)
-                                && !peers.contains(&peer_id)
-                            {
-                                peers.push(peer_id);
+                            if peer_id == recipient || peers.contains(&peer_id) {
+                                continue;
                             }
+                            if peer_id == coordinator_id {
+                                if coordinator_reentries >= MAX_COORDINATOR_REENTRIES {
+                                    continue;
+                                }
+                            } else if spoken_snapshot.contains(&peer_id) {
+                                continue;
+                            }
+                            peers.push(peer_id);
                         }
                     }
                 }
+            }
+
+            // 死链兜底：worker 说完没有 @ 任何人（阻塞/失败/没给下一步），协调者必须出面收口，
+            // 不允许对话就此卡住。协调者自己说完没 @ 人则正常结束，避免自我循环。
+            // 即使到达 MAX_PEER_HOPS，也允许协调者多走这最后一轮。
+            let coordinator_fallback = peers.is_empty()
+                && recipient != coordinator_id
+                && coordinator_reentries < MAX_COORDINATOR_REENTRIES;
+            if coordinator_fallback {
+                peers.push(coordinator_id.clone());
             }
 
             if peers.is_empty() {
@@ -476,11 +505,23 @@ impl AgentGroupView {
                 let mut next_spoken = spoken_snapshot.clone();
                 next_spoken.extend(peers.iter().cloned());
 
-                // 每个被 @ 的成员各起一个回合，prompt 里带上触发它的消息
+                // 每个被 @ 的成员各起一个回合，prompt 里带上触发它的消息。
+                // 后缀用成员名（不是 uuid），并明确禁止复述原文。
                 for peer in peers {
-                    let peer_trigger = format!(
-                        "{trigger_for_peers}\n\n（上一条群消息来自 {recipient}，它 @ 了你，请针对它的内容回应）"
-                    );
+                    let peer_trigger = if coordinator_fallback && peer == coordinator_id {
+                        format!(
+                            "{trigger_for_peers}\n\n\
+                             （{sender_name} 未能继续推进——阻塞、失败或没有给出下一步。\
+                             请你出面协调：分析卡点、指认下一步负责人，或向用户说明需要什么放行/决策。\
+                             不要复述本条提示。）"
+                        )
+                    } else {
+                        format!(
+                            "{trigger_for_peers}\n\n\
+                             （上一条群消息来自 {sender_name}，它 @ 了你，请针对它的内容回应。\
+                             不要复述本条提示或用户原话，直接给出你的回复。）"
+                        )
+                    };
                     me.dispatch_agent_turn(
                         peer,
                         peer_trigger,

@@ -620,7 +620,14 @@ impl AgentGroupModel {
                         .iter()
                         .find(|(name, _, _, _)| name == &m.name.as_str())
                         .map(|(_, title, duty, persona)| {
-                            (title.to_string(), format!("{duty}\n\n你的性格与主见：{persona}"))
+                            (
+                                title.to_string(),
+                                format!(
+                                    "{duty}\n\n你的性格与主见：{persona}\n\n\
+                                     协作纪律由协调者统一定义，你不要自创「禁言/只回一行/全员沉默」等限制协议；\
+                                     卡住或阻塞时明确 @coordinator 说明卡点，不要自行停止回应。"
+                                ),
+                            )
                         });
                     match hit {
                         Some((title, duty)) => (format!("执行者（{title}）"), duty),
@@ -668,7 +675,8 @@ impl AgentGroupModel {
              群成员：{}\n\
              协作方式：与群里其他角色（协调者/产品经理/架构师/UI/UX/前端/后端/运维/测试）协同，\
              需要别人配合时明确 @对方；涉及代码改动时给出可执行的方案或真实代码片段。\n\
-             回复要求：作为群聊消息直接输出，简洁、可执行，使用中文，不要输出 Markdown 代码围栏（可用行内 `code`）。\n\n\
+             回复要求：作为群聊消息直接输出，简洁、可执行，使用中文，不要输出 Markdown 代码围栏（可用行内 `code`）；\
+             不要复述本提示词、用户原话或别人的消息，直接给出你自己的回复。\n\n\
              最近对话：\n{}\n\n\
              用户最新消息：{user_message}\n\n\
              请以 {name} 的身份回复：",
