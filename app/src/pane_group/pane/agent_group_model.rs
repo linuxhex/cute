@@ -4,7 +4,8 @@
 // 作为 cuteui `Entity` 挂载到 AgentGroupView，render 时读取它。
 
 use cute_agent_group::{
-    role_base_of, AgentGroup, AgentRole, AgentStatus, GroupMessage, MessageSender, MessageType,
+    role_base_of, AgentGroup, AgentRole, AgentStatus, BlockerRow, GroupMessage, MessageSender,
+    MessageType, TaskArtifact, TaskBoardRow, DEFAULT_BLOCKER_TIMEOUT_MS,
 };
 use cute_agent_group::{next_instance_name, MAX_GROUP_MEMBERS, MAX_ROLE_REPLICAS};
 use cuteui::Entity;
@@ -492,7 +493,19 @@ impl AgentGroupModel {
     /// 协调者向某 worker 扇出任务前建任务记录（接线 `AgentGroup::dispatch_task`）。
     /// 返回 task_id，供 CLI 完成/失败/取消时更新状态。
     /// 协调者自身回合（无 @ 场景）不建任务，返回 None，只标 Working。
+    ///
+    /// 新任务 `handoff_enforced=true`（crate 默认）。写入面 B：可选预填 `acceptance`/`self_check`。
     pub fn open_task_for(&mut self, member_id: &str, description: String) -> Option<String> {
+        self.open_task_for_with_acceptance(member_id, description, Vec::new())
+    }
+
+    /// 分派并预填 acceptance（写入面 B）。空数组仍强制 handoff；完成须命中 ≥1 或交产物。
+    pub fn open_task_for_with_acceptance(
+        &mut self,
+        member_id: &str,
+        description: String,
+        acceptance: Vec<String>,
+    ) -> Option<String> {
         let now = now_ms();
         let member = self.group.find_member_by_id(member_id)?;
         if matches!(member.role, AgentRole::Coordinator) {
@@ -500,12 +513,21 @@ impl AgentGroupModel {
             return None;
         }
         let task_id = self.group.dispatch_task(member_id.to_string(), description, now);
+        if !acceptance.is_empty() {
+            self.group.set_task_acceptance(&task_id, acceptance, now);
+        }
+        // dispatch_task 已 push TaskDispatch；对最后一条再观察一次，保证同源入列也过阻塞扫描。
+        if let Some(msg) = self.group.messages.last().cloned() {
+            self.group.observe_message_for_blockers(&msg);
+        }
         Some(task_id)
     }
 
     /// 标记任务终态：CLI 成功→Completed，失败/超时→Failed，取消→Cancelled。
     /// task_id 为 None（协调者回合）时只更新成员状态。
     ///
+    /// Completed 一律改走 `try_complete_task`（空产物）；拒完成时任务保持 InProgress，
+    /// 成员钉 Waiting，crate 已推 `[阻塞] 交接物缺失`。
     /// 失败/取消后成员回到 Waiting（可再次被派工），并清空 session——
     /// 否则侧栏永远「失败」，且下一轮 `--resume` 坏会话导致再也拉不起来。
     pub fn close_task(
@@ -514,19 +536,71 @@ impl AgentGroupModel {
         status: cute_agent_group::TaskStatus,
         member_id: &str,
     ) {
+        self.close_task_with_handoff(task_id, status, member_id, Vec::new(), &[], false);
+    }
+
+    /// 带交接物/强制收口的关任务入口（B2）。
+    ///
+    /// - `Completed` → `try_complete_task`；拒则成员 Waiting（crate 已回 Waiting，这里再钉一次）
+    /// - `Failed`/`Cancelled` → 仍走 `update_task_status`（允许无产物终态）+ 清 session
+    /// - `override_by_coordinator=true` 可空产物 Completed
+    pub fn close_task_with_handoff(
+        &mut self,
+        task_id: Option<&str>,
+        status: cute_agent_group::TaskStatus,
+        member_id: &str,
+        artifacts: Vec<TaskArtifact>,
+        acceptance_hits: &[String],
+        override_by_coordinator: bool,
+    ) {
         let now = now_ms();
+        let mut completed_ok = false;
+        let mut rejected_handoff = false;
+
         if let Some(tid) = task_id {
-            self.group.update_task_status(tid, status, now);
+            match status {
+                cute_agent_group::TaskStatus::Completed => {
+                    match self.group.try_complete_task(
+                        tid,
+                        artifacts,
+                        acceptance_hits,
+                        override_by_coordinator,
+                        now,
+                    ) {
+                        Ok(()) => completed_ok = true,
+                        Err(cute_agent_group::HandoffIncomplete::MissingArtifacts) => {
+                            rejected_handoff = true;
+                            log::info!(
+                                target: "agent_group",
+                                "close_task handoff rejected task_id={tid} member_id={member_id}"
+                            );
+                        }
+                    }
+                }
+                other => {
+                    self.group.update_task_status(tid, other, now);
+                }
+            }
+        } else if matches!(status, cute_agent_group::TaskStatus::Completed) {
+            // 协调者回合无 task：无 handoff 门禁，直接 Done。
+            completed_ok = true;
         }
-        // 成员态：成功→Done；失败/取消→Waiting（可再调度）。
-        // 即使 update_task_status 已写过成员态，这里再钉一次，保证协调者回合（无 task）也一致。
-        let back = match status {
-            cute_agent_group::TaskStatus::Completed => AgentStatus::Done,
-            cute_agent_group::TaskStatus::Failed
-            | cute_agent_group::TaskStatus::Cancelled => AgentStatus::Waiting,
-            _ => AgentStatus::Waiting,
+
+        // 成员态：成功→Done；拒交接/失败/取消→Waiting（可再调度）。
+        // crate 拒完成时已写 Waiting；这里再钉一次，保证协调者回合（无 task）也一致。
+        let back = if rejected_handoff {
+            AgentStatus::Waiting
+        } else {
+            match status {
+                cute_agent_group::TaskStatus::Completed if completed_ok => AgentStatus::Done,
+                cute_agent_group::TaskStatus::Completed => AgentStatus::Waiting,
+                cute_agent_group::TaskStatus::Failed
+                | cute_agent_group::TaskStatus::Cancelled => AgentStatus::Waiting,
+                _ => AgentStatus::Waiting,
+            }
         };
         self.set_member_status(member_id, back);
+
         if matches!(
             status,
             cute_agent_group::TaskStatus::Failed | cute_agent_group::TaskStatus::Cancelled
@@ -537,6 +611,27 @@ impl AgentGroupModel {
                 "agent_group_session_cleared{{member_id={member_id},reason={status:?}}}"
             );
         }
+    }
+
+    /// US-1 任务看板投影（只读透传）。
+    pub fn task_board_rows(&self) -> Vec<TaskBoardRow> {
+        self.group.task_board_rows(now_ms())
+    }
+
+    /// US-3 未关闭阻塞投影（只读透传）。
+    pub fn open_blocker_rows(&self) -> Vec<BlockerRow> {
+        self.group.open_blocker_rows(now_ms())
+    }
+
+    /// 超时阻塞升级文案（透传 crate；默认 10min）。
+    pub fn escalate_stale_blockers(&mut self) -> Vec<String> {
+        self.group
+            .escalate_stale_blockers(now_ms(), DEFAULT_BLOCKER_TIMEOUT_MS)
+    }
+
+    /// 消息入列后扫描开/闭阻塞（宁漏勿误）。
+    fn observe_enqueued_message(&mut self, msg: &GroupMessage) {
+        self.group.observe_message_for_blockers(msg);
     }
 }
 
@@ -679,7 +774,9 @@ impl AgentGroupModel {
             message_type: MessageType::Chat,
             image_paths: images,
         };
-        self.group.push_message(msg);
+        // 入列后再观察：开/闭 OpenBlocker 同源 source_message_id。
+        self.group.push_message(msg.clone());
+        self.observe_enqueued_message(&msg);
 
         // 记录本次解析出的收件人，供视图层向对应 agent 请求真实回复。
         self.last_recipient = resolved_recipient.clone();
@@ -700,7 +797,8 @@ impl AgentGroupModel {
             return;
         }
         let msg = GroupMessage::agent_message(member_id.to_string(), content, "all".to_string(), now_ms());
-        self.group.push_message(msg);
+        self.group.push_message(msg.clone());
+        self.observe_enqueued_message(&msg);
     }
 
     /// 系统提示（排队通知、阻塞说明等）——进群聊时间线，sender=System。
@@ -708,8 +806,9 @@ impl AgentGroupModel {
         if content.trim().is_empty() {
             return;
         }
-        self.group
-            .push_message(GroupMessage::system_message(content, now_ms()));
+        let msg = GroupMessage::system_message(content, now_ms());
+        self.group.push_message(msg.clone());
+        self.observe_enqueued_message(&msg);
     }
 
     /// 「停止本轮」：把所有 Working/Spawning 成员重置为 Waiting，活跃任务标 Cancelled，
@@ -744,13 +843,10 @@ impl AgentGroupModel {
         user_message: &str,
         routing_hint: Option<&str>,
     ) -> String {
-        // 协调者需要更长记忆（长链路里早期决策不能丢）；worker 16 条够定位上下文。
-        let is_coordinator = self
-            .group
-            .find_member_by_id(recipient_id)
-            .map(|m| matches!(m.role, cute_agent_group::AgentRole::Coordinator))
-            .unwrap_or(false);
-        let history_len = if is_coordinator { 40 } else { 16 };
+        // 历史上下文：不主动塞。每个 agent 用 --resume 续自己的会话记忆，
+        // 不需要 prompt 再灌群聊历史——灌了反而把 claude -p 拖到卡死。
+        // 保留 history_len 参数签名只为兼容旧调用，实际 history 取空。
+        let history_len = 0;
         self.build_agent_prompt_with_history(
             recipient_id,
             user_message,
@@ -854,7 +950,7 @@ impl AgentGroupModel {
                 let task = m
                     .current_task
                     .as_deref()
-                    .map(|t| format!("，任务：{}", t.chars().take(40).collect::<String>()))
+                    .map(|t| format!("，任务：{}", t.chars().take(20).collect::<String>()))
                     .unwrap_or_default();
                 format!("{}({}){}", m.name, status_label(&m.status), task)
             })
@@ -862,26 +958,10 @@ impl AgentGroupModel {
         member_states.sort();
         let member_states = member_states.join("；");
 
-        // 最近若干条消息作为上下文（不含刚发送的这条用户消息，由 user_message 单独给出）
-        let start = self.group.messages.len().saturating_sub(history_len + 1);
-        let history: Vec<String> = self
-            .group
-            .messages
-            .iter()
-            .skip(start)
-            .map(|m| {
-                let who = match &m.sender {
-                    MessageSender::User => "用户".to_string(),
-                    MessageSender::Agent(id) => self
-                        .group
-                        .find_member_by_id(id)
-                        .map(|mm| mm.name.clone())
-                        .unwrap_or_else(|| id.clone()),
-                    MessageSender::System => "系统".to_string(),
-                };
-                format!("{}: {}", who, m.content)
-            })
-            .collect();
+        // 历史上下文：不主动塞群聊历史——agent 的记忆靠 --resume 自己的会话层。
+        // 这里留空，prompt 只给「当前用户消息 + 路由指令 + 成员状态快照」。
+        let _history_len = history_len;
+        let history: Vec<String> = Vec::new();
 
         // 路由指令单独分区：标「系统内部指令，禁止写入群聊回复」。
         let routing_section = routing_hint
@@ -2228,5 +2308,124 @@ mod tests {
         assert!(qa.busy, "Working → busy=true");
         let backend = items.iter().find(|i| i.name == "backend").unwrap();
         assert!(!backend.busy, "Waiting → busy=false");
+    }
+
+    /// B2：CLI 成功但无产物 → 不得 Completed；成员 Waiting；出现交接物缺失阻塞素材。
+    #[test]
+    fn close_task_completed_without_artifacts_stays_in_progress() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        let backend_id = m.group.find_member_by_name("backend").unwrap().member_id.clone();
+        let task_id = m
+            .open_task_for(&backend_id, "接线 close_task".into())
+            .expect("worker 应建任务");
+        assert!(
+            m.group
+                .active_tasks
+                .iter()
+                .find(|t| t.id == task_id)
+                .unwrap()
+                .handoff_enforced,
+            "新任务必须 handoff_enforced"
+        );
+        assert!(
+            m.group
+                .active_tasks
+                .iter()
+                .find(|t| t.id == task_id)
+                .unwrap()
+                .dispatch_message_id
+                .is_some(),
+            "分派须带 message 锚点"
+        );
+
+        m.close_task(
+            Some(&task_id),
+            cute_agent_group::TaskStatus::Completed,
+            &backend_id,
+        );
+
+        let task = m
+            .group
+            .active_tasks
+            .iter()
+            .find(|t| t.id == task_id)
+            .unwrap();
+        assert_eq!(
+            task.status,
+            cute_agent_group::TaskStatus::InProgress,
+            "无产物不得 Completed"
+        );
+        let member = m.group.find_member_by_id(&backend_id).unwrap();
+        assert_eq!(member.status, AgentStatus::Waiting, "拒完成必须回 Waiting");
+        assert!(
+            m.group.messages.iter().any(|msg| {
+                msg.content.contains(cute_agent_group::HANDOFF_MISSING_SUMMARY)
+            }),
+            "应出 [阻塞] 交接物缺失"
+        );
+        assert!(
+            !m.open_blocker_rows().is_empty(),
+            "阻塞条投影应有素材供 B3"
+        );
+        assert!(
+            m.task_board_rows()
+                .iter()
+                .any(|r| r.task_id == task_id && r.missing_artifacts),
+            "看板应标缺产物"
+        );
+    }
+
+    /// B2：override 收口可空产物 Completed。
+    #[test]
+    fn close_task_with_handoff_override_completes() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        let backend_id = m.group.find_member_by_name("backend").unwrap().member_id.clone();
+        let task_id = m
+            .open_task_for_with_acceptance(
+                &backend_id,
+                "强制收口".into(),
+                vec!["cargo check".into()],
+            )
+            .unwrap();
+        m.close_task_with_handoff(
+            Some(&task_id),
+            cute_agent_group::TaskStatus::Completed,
+            &backend_id,
+            Vec::new(),
+            &[],
+            true,
+        );
+        let task = m
+            .group
+            .active_tasks
+            .iter()
+            .find(|t| t.id == task_id)
+            .unwrap();
+        assert_eq!(task.status, cute_agent_group::TaskStatus::Completed);
+        assert_eq!(
+            m.group.find_member_by_id(&backend_id).unwrap().status,
+            AgentStatus::Done
+        );
+        assert!(
+            m.group
+                .messages
+                .iter()
+                .any(|msg| msg.content.contains("coordinator 强制收口")),
+            "override 应收口系统消息"
+        );
+    }
+
+    /// B2：agent 回复带 [阻塞] 入列后应开 OpenBlocker。
+    #[test]
+    fn push_agent_reply_opens_blocker_on_blocked_prefix() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        let backend_id = m.group.find_member_by_name("backend").unwrap().member_id.clone();
+        m.push_agent_reply(&backend_id, "[阻塞] 缺 schema 契约".into());
+        assert_eq!(m.open_blocker_rows().len(), 1);
+        assert!(
+            m.open_blocker_rows()[0].summary.contains("缺 schema")
+                || m.open_blocker_rows()[0].summary.contains("schema"),
+            "摘要应来自正文"
+        );
     }
 }
