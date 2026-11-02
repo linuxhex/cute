@@ -7,11 +7,20 @@
 //! - 本 crate 只负责内存状态编排与消息路由元数据，**不 spawn 任何进程**；
 //!   真正的 agent 启动由 app 层对接 cute 已有的本地 harness 管道（`claude` / `codex` 等 CLI）。
 
+pub mod blocker;
 pub mod ghost;
+pub mod handoff;
 pub mod scaleout;
 pub mod signals;
 
+pub use blocker::{
+    BlockerKind, BlockerRow, OpenBlocker, DEFAULT_BLOCKER_TIMEOUT_MS, HANDOFF_MISSING_SUMMARY,
+    LOG_BLOCKERS_OPEN, LOG_BLOCKERS_STALE,
+};
 pub use ghost::{ghost_target_check, ghost_target_check_full, GhostVerdict};
+pub use handoff::{
+    truncate_chars, ArtifactKind, HandoffIncomplete, HandoffSpec, TaskArtifact, TaskBoardRow,
+};
 pub use scaleout::{next_instance_name, role_base_of, MAX_GROUP_MEMBERS, MAX_ROLE_REPLICAS};
 
 use serde::{Deserialize, Serialize};
@@ -278,6 +287,9 @@ pub struct AgentGroup {
     pub default_skills: Vec<String>,
     /// 活跃任务列表。
     pub active_tasks: Vec<AgentTask>,
+    /// US-3 打开的阻塞记录；旧存档缺字段时 serde default → 空。
+    #[serde(default)]
+    pub open_blockers: Vec<OpenBlocker>,
     pub created_at: u64,
     pub updated_at: u64,
 }
@@ -298,6 +310,15 @@ pub struct AgentTask {
     pub created_at: u64,
     /// 更新时间。
     pub updated_at: u64,
+    /// US-1：分派消息锚点；旧存档缺字段 → None。
+    #[serde(default)]
+    pub dispatch_message_id: Option<String>,
+    /// US-2 交接契约；旧存档缺字段 → Default。
+    #[serde(default)]
+    pub handoff: HandoffSpec,
+    /// 新任务默认 true；`#[serde(default)]` → false 兼容旧 JSON。
+    #[serde(default)]
+    pub handoff_enforced: bool,
 }
 
 /// 任务状态。
@@ -310,7 +331,24 @@ pub enum TaskStatus {
     Cancelled,
 }
 
+impl TaskStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Pending => "Pending",
+            Self::InProgress => "InProgress",
+            Self::Completed => "Completed",
+            Self::Failed => "Failed",
+            Self::Cancelled => "Cancelled",
+        }
+    }
+
+    pub fn is_terminal(self) -> bool {
+        matches!(self, Self::Completed | Self::Failed | Self::Cancelled)
+    }
+}
+
 impl AgentTask {
+    /// 新建任务：默认开启 handoff 强制（B1 新派路径）。
     pub fn new(assignee_id: String, worker_id: String, description: String, now_ms: u64) -> Self {
         Self {
             id: Uuid::new_v4().to_string(),
@@ -320,12 +358,30 @@ impl AgentTask {
             status: TaskStatus::Pending,
             created_at: now_ms,
             updated_at: now_ms,
+            dispatch_message_id: None,
+            handoff: HandoffSpec::default(),
+            handoff_enforced: true,
         }
     }
 
     pub fn set_status(&mut self, status: TaskStatus, now_ms: u64) {
         self.status = status;
         self.updated_at = now_ms;
+    }
+
+    /// 是否允许在无 override 时标 Completed（写入面 B）。
+    pub fn handoff_satisfied(&self, artifacts: &[TaskArtifact], acceptance_hits: &[String]) -> bool {
+        if !self.handoff_enforced {
+            return true;
+        }
+        let has_artifacts = !artifacts.is_empty() || !self.handoff.artifact_refs.is_empty();
+        let has_hit = acceptance_hits.iter().any(|h| {
+            self.handoff
+                .acceptance
+                .iter()
+                .any(|a| a == h)
+        });
+        has_artifacts || has_hit
     }
 }
 
@@ -365,6 +421,7 @@ impl AgentGroup {
             messages: Vec::new(),
             default_skills,
             active_tasks: Vec::new(),
+            open_blockers: Vec::new(),
             created_at: now_ms,
             updated_at: now_ms,
         }
@@ -493,64 +550,343 @@ impl AgentGroup {
     }
 
     /// 创建任务并分派给 worker。
+    ///
+    /// 顺序硬约束：先造 `TaskDispatch` msg → 写 `dispatch_message_id` → push task → push msg。
+    /// 新任务 `handoff_enforced=true`。
     pub fn dispatch_task(
         &mut self,
         worker_id: String,
         description: String,
         now_ms: u64,
     ) -> String {
-        let task = AgentTask::new(
+        let mut task = AgentTask::new(
             self.coordinator_id.clone(),
             worker_id.clone(),
             description.clone(),
             now_ms,
         );
+        // 先造消息拿锚点，再写 task，再 push——保证 US-1 同源。
+        let msg = GroupMessage::task_dispatch_message(
+            self.coordinator_id.clone(),
+            worker_id.clone(),
+            description.clone(),
+            now_ms,
+        );
+        task.dispatch_message_id = Some(msg.id.clone());
         let task_id = task.id.clone();
         self.active_tasks.push(task);
 
-        // 更新 worker 状态
         if let Some(worker) = self.members.get_mut(&worker_id) {
             worker.set_status(AgentStatus::Working, now_ms);
-            worker.set_task(Some(description.clone()), now_ms);
+            worker.set_task(Some(description), now_ms);
         }
 
-        // 添加任务分派消息
-        let msg = GroupMessage::task_dispatch_message(
-            self.coordinator_id.clone(),
-            worker_id,
-            description,
-            now_ms,
-        );
         self.push_message(msg);
-
         task_id
     }
 
-    /// 更新任务状态。
-    pub fn update_task_status(&mut self, task_id: &str, status: TaskStatus, now_ms: u64) {
+    /// 预填分派自检项（写入面 B）；找不到任务则 no-op。
+    pub fn set_task_acceptance(&mut self, task_id: &str, acceptance: Vec<String>, now_ms: u64) {
         if let Some(task) = self.active_tasks.iter_mut().find(|t| t.id == task_id) {
-            task.set_status(status, now_ms);
+            task.handoff.acceptance = acceptance;
+            task.updated_at = now_ms;
+            self.updated_at = now_ms;
+        }
+    }
 
-            // 终态：Completed / Failed / Cancelled 都要把 worker 从 Working 收回。
-            // Failed 也回 Waiting——失败是任务结果，不是成员永久禁闭；否则再派工永远拉不起来。
-            if matches!(
-                status,
-                TaskStatus::Completed | TaskStatus::Failed | TaskStatus::Cancelled
-            ) {
-                if let Some(worker) = self.members.get_mut(&task.worker_id) {
-                    worker.set_status(
-                        match status {
-                            TaskStatus::Completed => AgentStatus::Done,
-                            TaskStatus::Failed | TaskStatus::Cancelled => AgentStatus::Waiting,
-                            _ => unreachable!(),
-                        },
-                        now_ms,
-                    );
-                    worker.set_task(None, now_ms);
+    /// US-2 严格完成门禁。
+    ///
+    /// - enforced + 无产物且无命中 acceptance + 非 override → `Err(MissingArtifacts)`，
+    ///   状态保持/回到 InProgress，并 upsert「交接物缺失」阻塞 + 系统消息。
+    /// - override 或满足产物 → Completed，合并 artifacts。
+    pub fn try_complete_task(
+        &mut self,
+        task_id: &str,
+        artifacts: Vec<TaskArtifact>,
+        acceptance_hits: &[String],
+        override_by_coordinator: bool,
+        now_ms: u64,
+    ) -> Result<(), HandoffIncomplete> {
+        let Some(task_idx) = self.active_tasks.iter().position(|t| t.id == task_id) else {
+            return Ok(());
+        };
+
+        let satisfied = {
+            let task = &self.active_tasks[task_idx];
+            override_by_coordinator || task.handoff_satisfied(&artifacts, acceptance_hits)
+        };
+
+        if !satisfied {
+            // 拒 Completed：钉 InProgress；成员 Waiting 属 B2，crate 侧先回 Waiting 以免挂死 Working。
+            let worker_id = self.active_tasks[task_idx].worker_id.clone();
+            self.active_tasks[task_idx].set_status(TaskStatus::InProgress, now_ms);
+            if let Some(worker) = self.members.get_mut(&worker_id) {
+                worker.set_status(AgentStatus::Waiting, now_ms);
+            }
+            self.upsert_handoff_missing_blocker(task_id, &worker_id, now_ms);
+            self.updated_at = now_ms;
+            return Err(HandoffIncomplete::MissingArtifacts);
+        }
+
+        {
+            let task = &mut self.active_tasks[task_idx];
+            for a in artifacts {
+                if !task
+                    .handoff
+                    .artifact_refs
+                    .iter()
+                    .any(|x| x.kind == a.kind && x.ref_path == a.ref_path)
+                {
+                    task.handoff.artifact_refs.push(a);
                 }
             }
         }
+
+        // 走内部完成路径（已满足，不再二次门禁）。
+        self.apply_task_terminal(task_id, TaskStatus::Completed, now_ms);
+        if override_by_coordinator {
+            let sys = GroupMessage::system_message(
+                "coordinator 强制收口".to_string(),
+                now_ms,
+            );
+            self.push_message(sys);
+        }
+        Ok(())
+    }
+
+    /// 更新任务状态。
+    ///
+    /// Completed + enforced + 无产物：拒绝静默完成（no-op + warn），须走 `try_complete_task`。
+    /// Failed/Cancelled：允许直接终态（失败不是交付逃逸）。
+    pub fn update_task_status(&mut self, task_id: &str, status: TaskStatus, now_ms: u64) {
+        let Some(task) = self.active_tasks.iter().find(|t| t.id == task_id) else {
+            return;
+        };
+        if status == TaskStatus::Completed
+            && task.handoff_enforced
+            && task.handoff.artifact_refs.is_empty()
+        {
+            log::warn!(
+                target: "agent_group",
+                "update_task_status refused Completed on enforced empty-artifact task={{task_id={task_id}}}"
+            );
+            return;
+        }
+        self.apply_task_terminal(task_id, status, now_ms);
+    }
+
+    /// 内部终态写入（Completed 调用方须已通过门禁，或 Failed/Cancelled）。
+    fn apply_task_terminal(&mut self, task_id: &str, status: TaskStatus, now_ms: u64) {
+        let Some(task) = self.active_tasks.iter_mut().find(|t| t.id == task_id) else {
+            return;
+        };
+        task.set_status(status, now_ms);
+        let worker_id = task.worker_id.clone();
+
+        // 终态：Completed / Failed / Cancelled 都要把 worker 从 Working 收回。
+        // Failed 也回 Waiting——失败是任务结果，不是成员永久禁闭；否则再派工永远拉不起来。
+        if matches!(
+            status,
+            TaskStatus::Completed | TaskStatus::Failed | TaskStatus::Cancelled
+        ) {
+            if let Some(worker) = self.members.get_mut(&worker_id) {
+                worker.set_status(
+                    match status {
+                        TaskStatus::Completed => AgentStatus::Done,
+                        TaskStatus::Failed | TaskStatus::Cancelled => AgentStatus::Waiting,
+                        _ => unreachable!(),
+                    },
+                    now_ms,
+                );
+                worker.set_task(None, now_ms);
+            }
+        }
         self.updated_at = now_ms;
+    }
+
+    /// 缺产物时 upsert「交接物缺失」阻塞 + 系统消息（同源 source_message_id）。
+    fn upsert_handoff_missing_blocker(
+        &mut self,
+        task_id: &str,
+        opener_id: &str,
+        now_ms: u64,
+    ) {
+        let content = blocker::handoff_missing_system_content(task_id);
+        // 已有同 task 未关闭的交接物缺失 → 不重复开。
+        let already = self.open_blockers.iter().any(|b| {
+            b.is_open()
+                && b.summary.contains(HANDOFF_MISSING_SUMMARY)
+                && b.summary.contains(task_id)
+        });
+        let msg = GroupMessage::system_message(content, now_ms);
+        if !already {
+            let blocker = blocker::open_blocker_from_message(
+                &msg,
+                BlockerKind::Blocked,
+                format!("{HANDOFF_MISSING_SUMMARY} (task={task_id})"),
+                self.coordinator_id.clone(),
+            );
+            // opener 用 worker，覆盖 system 默认。
+            let mut blocker = blocker;
+            blocker.opener_id = opener_id.to_string();
+            self.open_blockers.push(blocker);
+        }
+        self.push_message(msg);
+        self.log_blocker_counts();
+    }
+
+    fn log_blocker_counts(&self) {
+        let open = self.open_blockers.iter().filter(|b| b.is_open()).count();
+        let stale = self
+            .open_blockers
+            .iter()
+            .filter(|b| b.is_open() && b.escalated_at.is_some())
+            .count();
+        log::info!(
+            target: "agent_group",
+            "{LOG_BLOCKERS_OPEN}={{count={open}}} {LOG_BLOCKERS_STALE}={{count={stale}}}"
+        );
+    }
+
+    /// US-1 看板投影：Pending|InProgress 全量 + 本会话最近终态 ≤5（按 updated_at）。
+    pub fn task_board_rows(&self, _now_ms: u64) -> Vec<TaskBoardRow> {
+        let mut active: Vec<&AgentTask> = self
+            .active_tasks
+            .iter()
+            .filter(|t| matches!(t.status, TaskStatus::Pending | TaskStatus::InProgress))
+            .collect();
+        active.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+
+        let mut terminal: Vec<&AgentTask> = self
+            .active_tasks
+            .iter()
+            .filter(|t| t.status.is_terminal())
+            .collect();
+        terminal.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+        terminal.truncate(5);
+
+        active
+            .into_iter()
+            .chain(terminal)
+            .map(|t| {
+                let worker_name = self
+                    .members
+                    .get(&t.worker_id)
+                    .map(|m| m.name.clone())
+                    .unwrap_or_else(|| t.worker_id.clone());
+                let missing = t.handoff_enforced
+                    && t.handoff.artifact_refs.is_empty()
+                    && matches!(t.status, TaskStatus::Pending | TaskStatus::InProgress);
+                TaskBoardRow {
+                    task_id: t.id.clone(),
+                    worker_id: t.worker_id.clone(),
+                    worker_name,
+                    status: t.status.as_str().to_string(),
+                    description_truncated: truncate_chars(&t.description, 28),
+                    updated_at: t.updated_at,
+                    dispatch_message_id: t.dispatch_message_id.clone(),
+                    artifact_count: t.handoff.artifact_refs.len(),
+                    missing_artifacts: missing,
+                }
+            })
+            .collect()
+    }
+
+    /// US-3：未关闭阻塞投影。
+    pub fn open_blocker_rows(&self, now_ms: u64) -> Vec<BlockerRow> {
+        self.open_blockers
+            .iter()
+            .filter(|b| b.is_open())
+            .map(|b| {
+                let opener_name = self
+                    .members
+                    .get(&b.opener_id)
+                    .map(|m| m.name.clone())
+                    .unwrap_or_else(|| b.opener_id.clone());
+                let owner_name = self
+                    .members
+                    .get(&b.owner_id)
+                    .map(|m| m.name.clone())
+                    .unwrap_or_else(|| b.owner_id.clone());
+                blocker::to_blocker_row(b, opener_name, owner_name, now_ms)
+            })
+            .collect()
+    }
+
+    /// 消息入列后开/闭 OpenBlocker。关闭宁漏勿误。
+    pub fn observe_message_for_blockers(&mut self, msg: &GroupMessage) {
+        if !blocker::should_observe(msg) {
+            return;
+        }
+        let content = &msg.content;
+
+        // 开：`[阻塞]` / `[待决]`
+        if let Some((kind, summary)) = blocker::detect_open_kind(content) {
+            // 同 source_message_id 不重复开。
+            let dup = self
+                .open_blockers
+                .iter()
+                .any(|b| b.source_message_id == msg.id);
+            if !dup {
+                let b = blocker::open_blocker_from_message(
+                    msg,
+                    kind,
+                    summary,
+                    self.coordinator_id.clone(),
+                );
+                self.open_blockers.push(b);
+                self.log_blocker_counts();
+            }
+        }
+
+        // 关：UNBLOCK 同门
+        if let Some(gate) = blocker::parse_unblock_gate(content) {
+            for b in self.open_blockers.iter_mut() {
+                if b.is_open() && blocker::gate_matches_summary(&gate, &b.summary) {
+                    b.closed_at = Some(msg.timestamp_ms);
+                    b.close_reason = Some("unblock".to_string());
+                }
+            }
+            self.log_blocker_counts();
+        }
+
+        // 关：`[决策]` 只关显式引用
+        if blocker::is_decision_message(content) {
+            let mut closed_any = false;
+            for b in self.open_blockers.iter_mut() {
+                if b.is_open() && blocker::decision_references_blocker(content, b) {
+                    b.closed_at = Some(msg.timestamp_ms);
+                    b.close_reason = Some("decision".to_string());
+                    closed_any = true;
+                }
+            }
+            if closed_any {
+                self.log_blocker_counts();
+            }
+        }
+    }
+
+    /// 超时升级：只产文案，不改 task、不 SPAWN；同一 blocker 不重复刷屏。
+    pub fn escalate_stale_blockers(&mut self, now_ms: u64, timeout_ms: u64) -> Vec<String> {
+        let mut out = Vec::new();
+        for b in self.open_blockers.iter_mut() {
+            if !b.is_open() || b.escalated_at.is_some() {
+                continue;
+            }
+            if now_ms.saturating_sub(b.opened_at) < timeout_ms {
+                continue;
+            }
+            b.escalated_at = Some(now_ms);
+            out.push(format!(
+                "待你决策：{}（已等待 {} 分钟）",
+                truncate_chars(&b.summary, 36),
+                now_ms.saturating_sub(b.opened_at) / 60_000
+            ));
+        }
+        if !out.is_empty() {
+            self.log_blocker_counts();
+        }
+        out
     }
 
     /// 把所有残留的 Pending / InProgress 任务标为 Cancelled。
@@ -893,7 +1229,15 @@ mod tests {
         let worker_id = g.add_worker("worker-1".into(), "claude".into(), 0);
         let task_id = g.dispatch_task(worker_id.clone(), "Fix bug".into(), 100);
 
-        g.update_task_status(&task_id, TaskStatus::Completed, 200);
+        // 新任务 handoff_enforced=true：须走 try_complete（产物或 override）。
+        g.try_complete_task(
+            &task_id,
+            vec![TaskArtifact::new(ArtifactKind::Path, "src/lib.rs")],
+            &[],
+            false,
+            200,
+        )
+        .unwrap();
 
         let worker = g.find_member_by_id(&worker_id).unwrap();
         assert_eq!(worker.status, AgentStatus::Done);
@@ -1107,7 +1451,14 @@ mod tests {
 
         let t1 = g.dispatch_task(w1.clone(), "running".into(), 100); // Pending→Working
         let t2 = g.dispatch_task(w2.clone(), "done".into(), 100);
-        g.update_task_status(&t2, TaskStatus::Completed, 200); // Done
+        g.try_complete_task(
+            &t2,
+            vec![TaskArtifact::new(ArtifactKind::Test, "cargo test -p x")],
+            &[],
+            false,
+            200,
+        )
+        .unwrap(); // Done
 
         // w3 手动塞成 Spawning（模拟上次崩溃残留）
         g.find_member_by_id_mut(&w3).unwrap().set_status(AgentStatus::Spawning, 100);
@@ -1158,5 +1509,227 @@ mod tests {
         assert!(parse_mentions("@ 空提及").is_empty());
         assert!(parse_mentions("结尾@").is_empty());
         assert!(parse_mentions("@, @! @？").is_empty());
+    }
+
+    // ===== B1 / US-1·2·3 验收四件套 =====
+
+    #[test]
+    fn dispatch_sets_message_anchor() {
+        let mut g = AgentGroup::new("test".into(), "claude".into(), None, 0);
+        let wid = g.add_worker("backend".into(), "claude".into(), 10);
+        let task_id = g.dispatch_task(wid, "实现 B1".into(), 20);
+        let task = g.active_tasks.iter().find(|t| t.id == task_id).unwrap();
+        let anchor = task.dispatch_message_id.clone().expect("must set anchor");
+        let msg = g
+            .messages
+            .iter()
+            .find(|m| m.id == anchor)
+            .expect("anchor must point to pushed TaskDispatch");
+        assert_eq!(msg.message_type, MessageType::TaskDispatch);
+        assert!(task.handoff_enforced);
+    }
+
+    #[test]
+    fn try_complete_rejects_without_artifacts() {
+        let mut g = AgentGroup::new("test".into(), "claude".into(), None, 0);
+        let wid = g.add_worker("backend".into(), "claude".into(), 10);
+        let task_id = g.dispatch_task(wid.clone(), "实现 B1".into(), 20);
+        let err = g
+            .try_complete_task(&task_id, vec![], &[], false, 30)
+            .unwrap_err();
+        assert_eq!(err, HandoffIncomplete::MissingArtifacts);
+        let task = g.active_tasks.iter().find(|t| t.id == task_id).unwrap();
+        assert_eq!(task.status, TaskStatus::InProgress);
+        assert_eq!(
+            g.find_member_by_id(&wid).unwrap().status,
+            AgentStatus::Waiting
+        );
+        assert!(
+            g.messages.iter().any(|m| {
+                m.message_type == MessageType::System
+                    && m.content.contains(HANDOFF_MISSING_SUMMARY)
+            }),
+            "must emit [阻塞] 交接物缺失"
+        );
+        assert!(
+            g.open_blockers.iter().any(|b| b.is_open()),
+            "must open blocker"
+        );
+    }
+
+    #[test]
+    fn try_complete_override_ok() {
+        let mut g = AgentGroup::new("test".into(), "claude".into(), None, 0);
+        let wid = g.add_worker("backend".into(), "claude".into(), 10);
+        let task_id = g.dispatch_task(wid.clone(), "实现 B1".into(), 20);
+        g.try_complete_task(&task_id, vec![], &[], true, 30)
+            .unwrap();
+        let task = g.active_tasks.iter().find(|t| t.id == task_id).unwrap();
+        assert_eq!(task.status, TaskStatus::Completed);
+        assert_eq!(g.find_member_by_id(&wid).unwrap().status, AgentStatus::Done);
+        assert!(
+            g.messages
+                .iter()
+                .any(|m| m.content.contains("coordinator 强制收口"))
+        );
+    }
+
+    #[test]
+    fn legacy_task_unenforced_still_completes() {
+        // 旧 JSON 缺 handoff 字段 → serde default：enforced=false，可直接 Completed。
+        let json = r#"{
+            "id": "g1",
+            "name": "legacy",
+            "coordinator_id": "c1",
+            "members": {
+                "c1": {
+                    "member_id": "c1",
+                    "name": "coordinator",
+                    "role": "Coordinator",
+                    "harness_type": "claude",
+                    "status": "Waiting",
+                    "current_task": null,
+                    "worktree_id": null,
+                    "created_at": 0,
+                    "updated_at": 0
+                },
+                "w1": {
+                    "member_id": "w1",
+                    "name": "backend",
+                    "role": "Worker",
+                    "harness_type": "claude",
+                    "status": "Working",
+                    "current_task": "旧任务",
+                    "worktree_id": null,
+                    "created_at": 0,
+                    "updated_at": 0
+                }
+            },
+            "shared_worktree_id": null,
+            "worktree_mode": "Shared",
+            "messages": [],
+            "default_skills": [],
+            "active_tasks": [{
+                "id": "t-legacy",
+                "assignee_id": "c1",
+                "worker_id": "w1",
+                "description": "旧任务",
+                "status": "InProgress",
+                "created_at": 1,
+                "updated_at": 1
+            }],
+            "created_at": 0,
+            "updated_at": 0
+        }"#;
+        let mut g: AgentGroup = serde_json::from_str(json).expect("old JSON must deserialize");
+        assert!(!g.active_tasks[0].handoff_enforced);
+        assert!(g.active_tasks[0].dispatch_message_id.is_none());
+        assert!(g.active_tasks[0].handoff.artifact_refs.is_empty());
+        assert!(g.open_blockers.is_empty());
+
+        g.update_task_status("t-legacy", TaskStatus::Completed, 99);
+        assert_eq!(g.active_tasks[0].status, TaskStatus::Completed);
+        assert_eq!(g.find_member_by_id("w1").unwrap().status, AgentStatus::Done);
+    }
+
+    #[test]
+    fn update_task_status_completed_enforced_noop() {
+        let mut g = AgentGroup::new("test".into(), "claude".into(), None, 0);
+        let wid = g.add_worker("backend".into(), "claude".into(), 10);
+        let task_id = g.dispatch_task(wid, "实现 B1".into(), 20);
+        g.update_task_status(&task_id, TaskStatus::Completed, 30);
+        let task = g.active_tasks.iter().find(|t| t.id == task_id).unwrap();
+        assert_ne!(task.status, TaskStatus::Completed);
+        assert!(matches!(task.status, TaskStatus::Pending | TaskStatus::InProgress));
+    }
+
+    #[test]
+    fn blocker_opens_on_blocked_prefix() {
+        let mut g = AgentGroup::new("test".into(), "claude".into(), None, 0);
+        let wid = g.add_worker("backend".into(), "claude".into(), 10);
+        let msg = GroupMessage::agent_message(
+            wid,
+            "[阻塞] 缺 schema".into(),
+            "all".into(),
+            50,
+        );
+        g.observe_message_for_blockers(&msg);
+        assert_eq!(g.open_blocker_rows(50).len(), 1);
+        assert_eq!(g.open_blockers[0].source_message_id, msg.id);
+        assert!(g.open_blockers[0].closed_at.is_none());
+    }
+
+    #[test]
+    fn decision_closes_only_referenced_blocker() {
+        let mut g = AgentGroup::new("test".into(), "claude".into(), None, 0);
+        let wid = g.add_worker("backend".into(), "claude".into(), 10);
+        let m1 = GroupMessage::agent_message(
+            wid.clone(),
+            "[阻塞] 缺 schema".into(),
+            "all".into(),
+            50,
+        );
+        let m2 = GroupMessage::agent_message(
+            wid,
+            "[阻塞] 缺 API".into(),
+            "all".into(),
+            51,
+        );
+        g.observe_message_for_blockers(&m1);
+        g.observe_message_for_blockers(&m2);
+        assert_eq!(g.open_blockers.iter().filter(|b| b.is_open()).count(), 2);
+
+        let b1_id = g.open_blockers[0].id.clone();
+        let decision = GroupMessage::agent_message(
+            g.coordinator_id.clone(),
+            format!("[决策] 关闭 {b1_id}"),
+            "all".into(),
+            60,
+        );
+        g.observe_message_for_blockers(&decision);
+        let open: Vec<_> = g.open_blockers.iter().filter(|b| b.is_open()).collect();
+        assert_eq!(open.len(), 1, "unreferenced blocker must stay open");
+        assert_ne!(open[0].id, b1_id);
+
+        // 无引用的决策不得误关剩余
+        let fuzzy = GroupMessage::agent_message(
+            g.coordinator_id.clone(),
+            "[决策] 大家都继续干".into(),
+            "all".into(),
+            70,
+        );
+        g.observe_message_for_blockers(&fuzzy);
+        assert_eq!(g.open_blockers.iter().filter(|b| b.is_open()).count(), 1);
+    }
+
+    #[test]
+    fn unblock_closes_same_gate_only() {
+        let mut g = AgentGroup::new("test".into(), "claude".into(), None, 0);
+        let wid = g.add_worker("backend".into(), "claude".into(), 10);
+        let m1 = GroupMessage::agent_message(
+            wid.clone(),
+            "[阻塞] 等 master-ready".into(),
+            "all".into(),
+            50,
+        );
+        let m2 = GroupMessage::agent_message(
+            wid,
+            "[阻塞] 等 schema".into(),
+            "all".into(),
+            51,
+        );
+        g.observe_message_for_blockers(&m1);
+        g.observe_message_for_blockers(&m2);
+
+        let ub = GroupMessage::agent_message(
+            g.coordinator_id.clone(),
+            "UNBLOCK:master-ready".into(),
+            "all".into(),
+            60,
+        );
+        g.observe_message_for_blockers(&ub);
+        let open: Vec<_> = g.open_blockers.iter().filter(|b| b.is_open()).collect();
+        assert_eq!(open.len(), 1);
+        assert!(open[0].summary.contains("schema"));
     }
 }

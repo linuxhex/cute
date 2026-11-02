@@ -3170,7 +3170,9 @@ dependencies = [
 name = "cute_agent_group"
 version = "0.1.0"
 dependencies = [
+ "log",
  "serde",
+ "serde_json",
  "thiserror 1.0.63",
  "uuid",
 ]
