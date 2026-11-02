@@ -91,12 +91,14 @@
 | `[待决]` | `[待决] <问题>` | 任意成员 | coordinator / 用户 | 挂起待用户或协调者拍板，链路不停 |
 | `<member>:<task>-done` | `backend:1546-removed` 之类，`<发起人名>:<任务slug>-<结果>` | 任务 owner 本人 | qa、coordinator | 任务完成回执，须伴随 commit/文件清单 |
 | `[决策]` | `[决策] <结论>` | coordinator | 全员 | 已拍板事项，任何人不得复议重开 |
+| `SPAWN:` | `SPAWN:<role-base>`（例 `SPAWN:qa`） | coordinator | 运行时 / 全员可见系统回执 | 同角色扩编；仅协调者可发；成功后系统消息「已扩编 <instance>」 |
+| `DESPAWN:` | `DESPAWN:<instance>`（例 `DESPAWN:qa-2`） | coordinator | 运行时 / 全员可见系统回执 | 回收副本；Working 或在途 dispatch 引用中拒绝；见 §11.5 |
 
 规则：
 
 1. 前缀区分大小写，出现在消息**开头**（允许一个前导空格）才算命中。
 2. 白名单只豁免「纯复述」判定，不豁免空文本与重复发言（同一状态无增量仍算违禁，`[决策]` 除外）。
-3. 括号等字符以本表前缀列的字面字符为准（`[阻塞]` 只认全角方括号），不做全角/半角等价归一；实现与测试均不引入归一化函数。
+3. 括号等字符以本表前缀列的字面字符为准：方括号以半角 `[` `]` 为准（`[阻塞]` / `[待决]` / `[决策]`），不做全/半角归一；实现与测试均不引入归一化函数。此条推翻早期「全角」口令——以契约表与 `signals.rs` hexdump（0x5b/0x5d）为准。
 4. 新增信号必须先改本表再改 signals.rs，ADR 与代码以 PR/commit 绑定同步，禁止口头约定。
 5. 若测试期白名单消息误伤率仍高（qa 判定 §4 风险成立），降级路径不变：只拦空文本，白名单保留为文档契约不删。
 
@@ -136,3 +138,133 @@ backend 与 qa（或其他两角色）结论不一致时（如 backend 称已修
 | OpenAI Swarm（轻量 handoff） | agent 间直接 handoff 函数交接 | **不采纳** | handoff 模糊了「负责人唯一」（§1 范围 3），任务 ownership 转移必须过 coordinator，否则验收项 3 失效 |
 
 对标结论：本协议不需要引入任何外部依赖，全部机制可用「门枚举 + 前缀信号表 + 两条机械校验」表达。复杂度红线：任何新增机制若需要模型参与判定（而非正则/枚举），默认进 backlog 不进协议。
+
+---
+
+## 11. 同角色扩编（Scale-out）
+
+**动机**：用户明确要求「协调者可按负载拉起同职能副本」（例：qa 忙不过来 → 再起一个测试 agent）。crate 层 `AgentGroup::add_worker` 已支持无限追加；真正卡住的是 app 层——`TEAM_WORKERS` 启动时一次性固定 7 人、persona/`@` 解析按全名精确匹配、`AgentGroupModel::add_worker` 标了 `#[allow(dead_code)]` 无人调用。本节把「能拉」变成「按契约拉」。
+
+### 11.1 触发条件（三选一即可，不叠 AND）
+
+1. 成员自报（可机读）：`[阻塞] 容量不足: role=<base> inflight=<n> queue=<slug>`（例：`[阻塞] 容量不足: role=qa inflight=3 queue=CP-SCALE-*`）。人话可以附在后面，但冒号后的键值必须在，否则 coordinator 只按普通阻塞处理、不自动 SPAWN。
+2. 用户明示：「再拉一个 qa / 再开一个测试」
+3. coordinator 判定：同角色全部实例 `status == Working`，且本轮仍有未分派的该角色任务
+
+禁止：worker 互相点名扩编；禁止 coordinator 空喊「再拉一个」而不发 `SPAWN:` 信号。
+
+### 11.2 命名契约
+
+- 基底角色名 = `TEAM_WORKERS` 里的英文名（`qa` / `backend` / `product-manager` / …），不可发明新角色。
+- 首个实例保持原名（`qa`）；第 2 个起为 `{base}-{n}`，`n` 从 2 起递增，跳过已占用编号（`qa-2`、`qa-3`…；`product-manager-2` 合法）。
+- `role_base_of(name)` 只剥尾部 `-\d+`（锚定末尾的连字符+数字），禁止按「最后一个 `-`」切——否则 `product-manager-2` → `product`，persona 回落空壳（backend 预研失败场景，必须单测钉死）。
+- 同名撞车 → `spawn_worker` 返回 Err，不静默覆盖。
+- 禁止克隆 `coordinator`（协调者唯一，§1 范围 3 ownership 不变量）。
+
+### 11.3 `@` 路由
+
+| 写法 | 语义 |
+| --- | --- |
+| `@qa-2` | 精确命中该实例；若实例已 DESPAWN / 不存在 → 解析失败，回落 @coordinator 并附 `[阻塞] 幽灵派工：qa-2 不存在`，禁止静默丢 |
+| `@qa` / `@测试工程师`（及一切映射到同一 role base 的中文标题别名） | **同一套闲置选择**：同角色实例中选 `status != Working` 且编号最小者；**全忙时路由层唯一合法动作是立刻回 `[阻塞] 容量不足: role=<base> inflight=<n>`，不自动 SPAWN、不挂待投递队列、不静默丢**——是否 `SPAWN:<base>` 仅由 coordinator 显式决定（扩编权与派工权同属协调者，禁止运行时/worker 私自扩） |
+| `@all` | 不变，广播全员（含副本） |
+
+实现锚点：`parse_mentions` 已支持连字符名；`resolve_recipient` 必须遍历 **live 成员**（含 `qa-2`），不能只扫 `TEAM_WORKERS` 静态表；中文标题命中后走与英文 base 相同的闲置策略。禁止再只 `find(|(name,_)| name == m.name)`。
+
+### 11.4 提示词 / persona / 放行权继承
+
+- 副本复用 `TEAM_WORKERS` 同 role base 的 title / duty / persona / skills；查找按 **role base**（去掉尾部 `-\d+`）回落，不得因名字是 `qa-2` 就落到「执行者（worker）」空壳。空 duty / 空 skills = 实现失败（对应 CP-SCALE-5）。
+- `member_id` / `name` / session 独立；提示词里「你的名字是 {name}」用实例名，职责用 base。session key 必须按 `member_id`（不得按 name），否则 `qa-2` 会污染 `qa` 的 resume——这是 backend 硬前置。
+- 副本不另写性格，避免同职能人格漂移。
+- **放行权不随副本复制**：门禁类回执（如 `qa:*-green`）只允许基底实例（原名 `qa`）签发；`qa-2`/`qa-3` 只承担并行执行与证据采集，改期望值或自行放行 = 协议违例。其他角色同理（`backend:*-done` 等完成回执仍由接任务的具体实例签发，但「质量门 green」这种门禁语义独占基底）。
+
+### 11.5 生命周期
+
+| 动作 | 谁发 | 格式 | 效果 |
+| --- | --- | --- | --- |
+| 创建 | 仅 coordinator | `SPAWN:<role-base>`（例 `SPAWN:qa`） | 调 `spawn_worker`，成功后系统消息入列「已扩编 qa-2」；失败回 `[阻塞]` |
+| 回收 | 仅 coordinator | `DESPAWN:<instance>`（例 `DESPAWN:qa-2`） | 目标先标 `Retiring`（=Draining）：① `status == Working` → 直接拒绝；② 仍有未完成 dispatch 引用该 `member_id` → 同样拒绝（或保持 Retiring 直到在途 hop 排空），禁止瞬间硬删导致下一跳 `resolve_recipient` 变 None 死链；③ 在途排空且非 Working 后才从成员表摘除 |
+| 自动回收 | — | — | **不做**。副本完成任务回到 Waiting 后保留，由 coordinator 显式 DESPAWN 或会话结束一并清理。理由：自动回收会 concurrent 踩正在被 @ 的实例。 |
+
+**并发约束（backend 卡点收编）**：
+
+1. `spawn_worker` 的「扫描已占用编号 + 插入成员」必须在同一临界区完成；两轮 `SPAWN:qa` 并发时至多一个拿到 `qa-2`，另一个要么拿到 `qa-3`，要么触顶返 Err——禁止双分到同名或静默覆盖。model 写路径串行即可，不另引入分布式锁。
+2. 新副本的 session 必须在插入成功后立刻按新 `member_id` 建立空槽，禁止复用基底实例 resume（现状 `session_ids: HashMap<member_id, uuid>` 已按 id 隔离，保持这个不变量）。
+3. `SPAWN:` / `DESPAWN:` 加入 §7 白名单表（发起人 = coordinator，消费方 = 运行时 / 全员可见系统回执）。**同时 `parse_receipt` 必须排除所有信号前缀**——现状 `split_once(':')` 会把 `SPAWN:qa` 误解析成回执 `(SPAWN, qa)`，门控与回执通道交叉污染；信号表与回执解析同 commit 修复。常量字节先 hexdump 再入表（半角教训）。
+
+### 11.6 上限（成员上限 ≠ 在飞上限，必须拆开）
+
+两套闸门独立，扩编不得偷偷抬高在飞硬顶——否则拉起 `qa-2`/`qa-3` 只是让排队更长，吞吐不涨（对应 CP-SCALE-7）。
+
+| 闸门 | 常量 | 默认/硬顶 | 触顶行为 |
+| --- | --- | --- | --- |
+| 每 role 成员数 | `MAX_ROLE_REPLICAS` | 3（含原名，最多到 `-3`） | `SPAWN:` 返回 Err + `[阻塞] 扩编触顶:role=<base>` |
+| 群总成员数 | `MAX_GROUP_MEMBERS` | 16（含 coordinator） | `SPAWN:` 返回 Err + `[阻塞] 扩编触顶:group` |
+| 同时在飞 CLI | `max_inflight`（已有） | 默认 2 / 硬顶 `AGENT_GROUP_MAX_INFLIGHT_HARD_CAP=5` | **扩编不修改此值**；超出在飞的回合按现有 semaphore 排队等待，不标 Blocked |
+
+两套错误文案禁止混用：成员触顶用 `扩编触顶:role|group`；在飞满不是阻塞信号，沿用 await。不引入第二套排队队列服务。
+
+### 11.7 开源对标（本轮检索限额失败，以机制事实 + §10 既有对标推进；网络恢复后补链接）
+
+| 框架机制 | 参考内容 | 决策 | 理由 |
+| --- | --- | --- | --- |
+| CrewAI hierarchical process | manager agent 按需把任务分给 worker 池 | **采纳形** | coordinator = manager；`SPAWN:` = 池扩容。不引入 CrewAI 依赖与其 LLM-as-manager 选人 |
+| LangGraph `Send` fan-out | 运行时按 map 扇出到同构节点 | **采纳形不采实现** | `@qa` 默认路由 ≈ 选闲置实例；不做动态图重编译 |
+| Claude Code Task / subagent | 主 agent 派生子 agent，结果摘要回传 | **部分采纳** | 采纳「coordinator 拉起、结果回时间线」；**不采纳**每任务隔离 worktree（§10 已否决，粒度不值） |
+| AutoGen speaker selection / GroupChat | 每轮 LLM 选下一位 | **不采纳** | 与 §10 同因：贵、慢、不可解释；`@` + 闲置策略已够 |
+| OpenAI Swarm handoff | agent 间直接交接 | **不采纳** | ownership 必须过 coordinator；扩编是加人手，不是交棒 |
+
+### 11.8 不做（防过度设计）
+
+- 不做跨角色「万能替身」（frontend 忙了拉起 frontend-as-qa）——角色契约互斥是价值，不是障碍。
+- 不做基于 token/耗时的自动弹性伸缩——触发必须可解释（§11.1 三条）。
+- 不做副本间私有信道——一律走群时间线，否则 §7/§8 机械校验失效。
+- 不克隆 coordinator。
+
+### 11.9 实现分工锚点（供 backend，本节冻结后才动手）
+
+1. `AgentGroupModel::spawn_worker(role_base) -> Result<String, SpawnError>`：校验 base ∈ TEAM_WORKERS、未触顶、生成下一编号、调已有 `add_worker`；写路径串行（编号分配与插入同临界区）。
+2. 抽纯函数 `role_base_of(name) -> &str`——**仅剥尾部 `-\d+`**；单测必须覆盖 `product-manager-2` → `product-manager`（不是 `product`）。`member_title` / persona / `skills_for_name` 全部改走 base 回落——可先于 SPAWN 入口单独落地。
+3. `resolve_recipient`：精确名 → 中文标题（同 base 走闲置策略，`@测试工程师` ≡ `@qa`）→ 再模糊；必须遍历 live 成员含副本，不能只扫静态 `TEAM_WORKERS`；全忙走 §11.3；DESPAWN 后精确 @ 失败回落 coordinator（CP-SCALE-8）。
+4. coordinator 提示词补一句：同角色过载时发 `SPAWN:<role>`，禁止只口头说「再拉一个」。
+5. signals.rs 增 `SPAWN:` / `DESPAWN:`；**`parse_receipt` 排除全部信号前缀**；契约测试覆盖「`SPAWN:qa` 不是回执」。常量字节先 hexdump。
+6. 断言 `spawn_worker` 路径不调用 `set_max_inflight`（CP-SCALE-7）。
+7. 单测额外必测：并发双 SPAWN 不撞名；`product-manager-2` base 回落；Retiring 在途禁摘表。
+
+### 11.10 验收锚点（与 qa CP-SCALE-1～8 一一对应）
+
+| qa 用例 | 本节条款 |
+| --- | --- |
+| CP-SCALE-1 SPAWN 产出 `qa-2`、禁同名 | §11.2 |
+| CP-SCALE-2 已有 `qa`/`qa-2` → `qa-3` | §11.2 |
+| CP-SCALE-3 `@qa-2` 精确命中 | §11.3 |
+| CP-SCALE-4 `@qa` 选闲置；全忙唯一动作 | §11.3（已写死：回 `[阻塞] 容量不足`，**不**自动 SPAWN） |
+| CP-SCALE-5 `qa-2` prompt 与 base 同源 | §11.4 |
+| CP-SCALE-6 成员上限触顶回阻塞 | §11.6 行 1/2 |
+| CP-SCALE-7 扩编不抬 `max_inflight` | §11.6 行 3 + §11.9.6 |
+| CP-SCALE-8 DESPAWN 后 `@qa-2` 失败回落 | §11.3 + §11.5 |
+
+缺任一条 = §11 未完成，qa 有权拒收。backend 按本锚点实现后 qa 跑 CP-SCALE-* 给 `qa:scaleout-tests-green`。
+
+### 11.11 花名册视图契约（供 frontend，防口头对接）
+
+侧栏 / mention 弹层只消费以下只读投影，不直接扫 `TEAM_WORKERS` 静态表。backend 在 `spawn_worker` / `despawn_worker` / 状态变更后更新投影；缺字段 frontend 有权 `@backend` 要契约，禁止臆造。
+
+`MemberRosterView` 每行字段：
+
+| 字段 | 类型 | 语义 |
+| --- | --- | --- |
+| `member_id` | string | 唯一键，session 亦按此 |
+| `name` | string | 实例名（`qa` / `qa-2`） |
+| `role_base` | string | `role_base_of(name)` 结果 |
+| `instance_index` | u32 | 原名=1，`-2`→2，`-3`→3 |
+| `title` | string | 中文职称（按 base 回落） |
+| `status` | enum | Waiting/Working/Spawning/Done/Failed/Retiring… |
+| `busy` | bool | `status == Working \|\| Spawning` 的派生，供弹层标「闲置/工作中」 |
+
+UI 约束（与 frontend / ui-ux 提案对齐，本轮可做 1+2，描边闪为顺手项）：
+
+1. 侧栏按 `role_base` 分组；主行 `标题 · 闲置数/总数`；Working/Blocked/Retiring 实例强制展开顶出。同 base 副本缩进，不另开分区标题。
+2. mention 弹层同时列出 base 默认项与精确实例，默认项旁标闲置/工作中；气泡显示 `name · 短职称`，后缀不藏。
+3. SPAWN 成功后侧栏按投影增量插入一行（Spawning→Waiting），禁止整表+消息区全量重排；系统回执「已扩编 …」用独立弱样式，触顶阻塞用 warning 色，不与 Failed 红抢语义。
+4. **视觉家族**：头像色表 / 首字母 / 标题一律按 `role_base` 回落——`qa-2` 不得掉到灰底默认色；色值与间距规范由 ui-ux 出一页，frontend 改 `render_avatar` + sidebar，UI 层禁止另造 `role_base` 解析（复用 backend 纯函数）。

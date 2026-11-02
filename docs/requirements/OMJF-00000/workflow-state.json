@@ -1,0 +1,8 @@
+{
+  "requirement_id": "OMJF-00000",
+  "phase": "implement",
+  "multi_service_mode": false,
+  "main_service": "cute",
+  "slice": "scaleout_full_11_9",
+  "notes": "§11 frozen; A-D decided; full spawn_worker authorized; preview-only superseded; local commit only, no push"
+}

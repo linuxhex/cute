@@ -56,9 +56,37 @@ pub const RECEIPT: SignalSpec = SignalSpec {
     desc: "任务完成回执，格式为 `<成员名>:<交付物标记>`，须附带改动文件清单或验证输出",
 };
 
+/// 同角色扩编信号（ADR §11.5）：`SPAWN:<role-base>`（如 `SPAWN:qa`）。
+/// 仅 coordinator 可发；消费方 = 运行时 / 全员可见的系统回执。
+pub const SPAWN: SignalSpec = SignalSpec {
+    prefix: "SPAWN:",
+    sender: "coordinator",
+    consumer: "运行时 / 全员可见系统回执",
+    desc: "同角色扩编；仅协调者可发；成功后系统消息「已扩编 <instance>」",
+};
+
+/// 副本回收信号（ADR §11.5）：`DESPAWN:<instance>`（如 `DESPAWN:qa-2`）。
+/// 仅 coordinator 可发；Working 或在途 dispatch 引用中拒绝。
+pub const DESPAWN: SignalSpec = SignalSpec {
+    prefix: "DESPAWN:",
+    sender: "coordinator",
+    consumer: "运行时 / 全员可见系统回执",
+    desc: "回收副本；Working 或在途 dispatch 引用中拒绝；见 §11.5",
+};
+
+/// 所有信号前缀（用于 `parse_receipt` 排除：信号不是回执，两通道不得交叉污染）。
+/// ADR §11.5 并发约束 3：`SPAWN:qa` 绝不能被 `split_once(':')` 误吞成回执 `(SPAWN, qa)`。
+pub const SIGNAL_PREFIXES: &[&str] = &[UNBLOCK.prefix, SPAWN.prefix, DESPAWN.prefix];
+
 /// 白名单前缀全集：命中任一前缀的消息不受「纯复述」判定拦截。
-pub const WHITELIST_PREFIXES: &[&str] =
-    &[UNBLOCK.prefix, BLOCKED.prefix, PENDING.prefix, DECISION.prefix];
+pub const WHITELIST_PREFIXES: &[&str] = &[
+    UNBLOCK.prefix,
+    BLOCKED.prefix,
+    PENDING.prefix,
+    DECISION.prefix,
+    SPAWN.prefix,
+    DESPAWN.prefix,
+];
 
 /// 判断消息是否命中白名单前缀（用于复述判定豁免）。
 ///
@@ -75,8 +103,16 @@ pub fn is_empty_text(message: &str) -> bool {
 }
 
 /// 解析完成回执 `<成员名>:<交付物标记>`，非回执格式返回 `None`。
+///
+/// 信号前缀（`UNBLOCK:` / `SPAWN:` / `DESPAWN:`）必须先排除（ADR §11.5 并发约束 3）：
+/// 否则 `SPAWN:qa` 会被 `split_once(':')` 误解析成回执 `(SPAWN, qa)`，
+/// 门控与回执通道交叉污染。信号走信号通道，回执走回执通道，不得互吞。
 pub fn parse_receipt(message: &str) -> Option<(String, String)> {
     let trimmed = message.trim();
+    // 先排除信号前缀：以任一信号前缀开头的消息不是回执。
+    if SIGNAL_PREFIXES.iter().any(|p| trimmed.starts_with(p)) {
+        return None;
+    }
     let (name, marker) = trimmed.split_once(':')?;
     let name = name.trim();
     let marker = marker.trim();
@@ -132,11 +168,42 @@ mod tests {
     #[test]
     fn spec_contract_fields_present() {
         // 契约完整性：每条信号必须写明发起人与消费方，禁止匿名信号入表。
-        for spec in [UNBLOCK, BLOCKED, PENDING, DECISION, RECEIPT] {
+        for spec in [UNBLOCK, BLOCKED, PENDING, DECISION, RECEIPT, SPAWN, DESPAWN] {
             assert!(!spec.prefix.is_empty());
             assert!(!spec.sender.is_empty());
             assert!(!spec.consumer.is_empty());
             assert!(!spec.desc.is_empty());
         }
+    }
+
+    #[test]
+    fn spawn_despawn_are_whitelisted() {
+        assert!(is_whitelisted("SPAWN:qa"));
+        assert!(is_whitelisted("DESPAWN:qa-2"));
+    }
+
+    #[test]
+    fn spawn_despawn_prefixes_are_halfwidth_ascii() {
+        // ADR §7 规则 3 / §11.5：方括号与冒号前缀以半角为准（推翻早期「全角」口令）。
+        // SPAWN: 的 ':' 是 0x3a，不是全角 `：`（0xff1a）；前缀不含方括号。
+        assert_eq!(SPAWN.prefix.as_bytes()[5], b':');
+        assert_eq!(DESPAWN.prefix.as_bytes()[7], b':');
+        assert_eq!(SPAWN.prefix, "SPAWN:");
+        assert_eq!(DESPAWN.prefix, "DESPAWN:");
+        // 信号本身不应该是全角方括号前缀。
+        assert!(!SPAWN.prefix.contains('【'));
+        assert!(!DESPAWN.prefix.contains('【'));
+    }
+
+    #[test]
+    fn parse_receipt_excludes_signal_prefixes() {
+        // ADR §11.5 并发约束 3：信号绝不能被吞成回执。
+        assert!(parse_receipt("SPAWN:qa").is_none());
+        assert!(parse_receipt("DESPAWN:qa-2").is_none());
+        assert!(parse_receipt("UNBLOCK:master-ready b1af26855").is_none());
+        // 真回执仍正常解析。
+        let (name, marker) = parse_receipt("backend:1546-removed").unwrap();
+        assert_eq!(name, "backend");
+        assert_eq!(marker, "1546-removed");
     }
 }

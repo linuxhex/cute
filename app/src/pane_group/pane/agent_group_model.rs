@@ -3,7 +3,10 @@
 // 持有群聊的全部可变状态：消息流、成员、输入框内容。
 // 作为 cuteui `Entity` 挂载到 AgentGroupView，render 时读取它。
 
-use cute_agent_group::{AgentGroup, AgentRole, AgentStatus, GroupMessage, MessageSender, MessageType};
+use cute_agent_group::{
+    role_base_of, AgentGroup, AgentRole, AgentStatus, GroupMessage, MessageSender, MessageType,
+};
+use cute_agent_group::{next_instance_name, MAX_GROUP_MEMBERS, MAX_ROLE_REPLICAS};
 use cuteui::Entity;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -407,8 +410,9 @@ impl AgentGroupModel {
 }
 
 /// 每个角色优先使用的 cwork 技能（提示词里明确告知，让 agent 真去调用而不是空谈）。
+/// 入参可以是实例名（`qa-2`）；内部先 `role_base_of` 再查表，避免副本零技能。
 fn skills_for_name(name: &str) -> &'static str {
-    match name {
+    match role_base_of(name) {
         "coordinator" => "cwork-do（拆解目标、调度执行）、cwork-implement（实现阶段：写计划→分派执行→部署实测→收敛验证）、cwork-commit（收敛后提交）",
         "product-manager" => "cwork-requirement（查需求范围）、cwork-doc（写技术/需求方案）",
         "architect" => "cwork-doc（技术方案设计）、cwork-code（找代码/看调用链）",
@@ -616,14 +620,21 @@ impl AgentGroupModel {
                        反过来，涉及测试、验证、回归、质量把关的任务必须派给 @qa，不要派给实现角色替测。\n\
                      - 一个任务只派给能真正执行它的角色；多人协作时说明各自负责部分。禁止偷懒 @all。\n\
                      - 禁止发明「只回一行 / 全员沉默 / 10 分钟禁言」这类过度限制协议；正常协作要保留必要讨论。\n\
-                     - 若成员报权限/工具阻塞（如 Write needs approval），向用户说明阻塞点与需要的放行，不要反复空转转发。"
+                     - 若成员报权限/工具阻塞（如 Write needs approval），向用户说明阻塞点与需要的放行，不要反复空转转发。\n\
+                     - 同角色过载时（如 @qa 报忙不过来、或某 role 全忙路由回 `[阻塞] 容量不足`），\
+                       由你发 `SPAWN:<role-base>`（例 `SPAWN:qa`）扩编同角色副本；\
+                       成功后系统回执「已扩编 qa-2」，失败回 `[阻塞] 扩编触顶/失败`。\
+                       扩编是协调者特权，禁止 worker 私自发 SPAWN；禁止只口头说「再拉一个测试」而不发 SPAWN 信号。\n\
+                       回收副本同理发 `DESPAWN:<instance>`（例 `DESPAWN:qa-2`）；Working 或有在途任务的实例会被拒绝。"
                         .to_string(),
                 ),
                 AgentRole::Worker => {
-                    // 从固定团队表里取该 worker 的中文标题与职责。
+                    // 按 role base 回落 TEAM_WORKERS（ADR §11.4）：`qa-2` 必须拿到与 `qa` 同源的 duty/persona，
+                    // 禁止精确全名匹配落到「执行者（worker）」空壳。
+                    let base = role_base_of(&m.name);
                     let hit = TEAM_WORKERS
                         .iter()
-                        .find(|(name, _, _, _)| name == &m.name.as_str())
+                        .find(|(name, _, _, _)| *name == base)
                         .map(|(_, title, duty, persona)| {
                             (
                                 title.to_string(),
@@ -706,47 +717,60 @@ impl AgentGroupModel {
     }
 
     /// 查询成员的中文角色标题（协调者→协调者，worker→固定团队表里的中文标题）。
+    /// 副本名（`qa-2`）按 role base 回落，避免标题退化成英文实例名。
     pub fn member_title(&self, member_id: &str) -> String {
         let member = self.group.find_member_by_id(member_id);
         match member {
             Some(m) if matches!(m.role, AgentRole::Coordinator) => "协调者".to_string(),
-            Some(m) => TEAM_WORKERS
-                .iter()
-                .find(|(name, _, _, _)| name == &m.name.as_str())
-                .map(|(_, title, _, _)| title.to_string())
-                .unwrap_or_else(|| m.name.clone()),
+            Some(m) => {
+                let base = role_base_of(&m.name);
+                TEAM_WORKERS
+                    .iter()
+                    .find(|(name, _, _, _)| *name == base)
+                    .map(|(_, title, _, _)| title.to_string())
+                    .unwrap_or_else(|| m.name.clone())
+            }
             None => String::new(),
         }
     }
 
-    /// 按 @提及 的名字解析出成员 id：先匹配英文成员名，再匹配中文角色标题。
-    /// 例：`@frontend`、`@前端`、`@产品经理`、`@协调者` 都能命中。
+    /// 按 @提及 的名字解析出成员 id（ADR §11.3 路由）。
     ///
-    /// 模糊匹配（architect ADR §6.4-1）：扫描出的 token 可能比真实成员名/标题更长
-    /// 或更短——例如 `@前端工程师帮我改`（token 以标题开头）或 `@前端`（标题以 token 开头）。
-    /// 双向最长匹配兜底，避免「全名+后缀」时把消息静默回退给协调者。
+    /// 解析顺序：
+    /// 1. **精确实例名**：`@qa-2`（带数字后缀）→ 直接命中该实例；不存在则 None
+    ///    （CP-SCALE-8 幽灵派工，调用方回落 coordinator 并附 `[阻塞] 幽灵派工`）。
+    /// 2. **协调者**：`@coordinator` / `@协调者` → 协调者 id。
+    /// 3. **同角色闲置选择**（§11.3）：`@qa` / `@测试工程师`（base 名或映射到 base 的中文标题）
+    ///    → 在同 base 的 live 实例里选 `status != Working` 且编号最小者；**全忙返回 None**
+    ///    （调用方据此回 `[阻塞] 容量不足: role=<base>`，路由层绝不自动 SPAWN、不挂队列、不静默丢）。
+    /// 4. **模糊兜底**：双向最长前缀匹配（`@前端` / `@前端工程师帮我改`）。
     pub fn resolve_recipient(&self, mention: &str) -> Option<String> {
         let mention = mention.trim();
         if mention.is_empty() {
             return None;
         }
 
-        // 1) 精确：英文名 / 中文标题完全匹配（最高优先）
-        if let Some(m) = self.group.find_member_by_name(mention) {
-            return Some(m.member_id.clone());
-        }
+        // 0) 协调者别名优先（避免被「同 base 闲置」误吞）。
         if mention == "协调者" || mention.eq_ignore_ascii_case("coordinator") {
             return Some(self.group.coordinator_id.clone());
         }
-        for (name, title, _, _) in TEAM_WORKERS {
-            if *title == mention {
-                if let Some(m) = self.group.find_member_by_name(name) {
-                    return Some(m.member_id.clone());
-                }
+
+        // 1) 精确实例名：带数字后缀（role_base_of(mention) != mention）→ 只认这一个实例。
+        //    `@qa-2` 命中 qa-2；qa-2 已 DESPAWN → None（幽灵派工，禁止静默回落别的实例）。
+        if role_base_of(mention) != mention {
+            if let Some(m) = self.group.find_member_by_name(mention) {
+                return Some(m.member_id.clone());
             }
+            return None;
         }
 
-        // 2) 模糊：token 与已知 alias（成员名 / 中文标题）双向最长前缀匹配。
+        // 2) 同角色闲置选择：mention 是已知 role base（如 `@qa`）或映射到 base 的中文标题
+        //    （如 `@测试工程师` → base `qa`）。
+        if let Some(base) = self.mention_to_role_base(mention) {
+            return self.select_idle_for_base(base);
+        }
+
+        // 3) 模糊：token 与已知 alias（成员名 / 中文标题）双向最长前缀匹配。
         //    - `alias.starts_with(token)`：token 更短（@前端 → 前端工程师）；
         //    - `token.starts_with(alias)`：token 更长（@前端工程师帮我改 → 前端工程师），
         //      要求 alias 至少 2 字符，避免 `@c` 误命中 coordinator。
@@ -773,6 +797,50 @@ impl AgentGroupModel {
             }
         }
         best.map(|(_, id)| id)
+    }
+
+    /// 把 @mention 文本映射到 role base（ADR §11.3）：英文 base 名原样返回；
+    /// 中文标题（如 `测试工程师`）回落到 TEAM_WORKERS 对应英文名（如 `qa`）。
+    /// 不命中已知角色返回 None。
+    fn mention_to_role_base(&self, mention: &str) -> Option<&'static str> {
+        // 英文 base 名直接命中 TEAM_WORKERS。
+        for (name, _, _, _) in TEAM_WORKERS {
+            if *name == mention {
+                return Some(name);
+            }
+        }
+        // 中文标题 → base 名。
+        for (name, title, _, _) in TEAM_WORKERS {
+            if *title == mention {
+                return Some(name);
+            }
+        }
+        None
+    }
+
+    /// 在同 role base 的 live 实例里选闲置（status != Working）且编号最小者（§11.3）。
+    /// - 基底实例（`qa`）算编号 1，副本 `qa-2` 算 2，依此排序。
+    /// - 全忙 → None（调用方回 `[阻塞] 容量不足`，不自动 SPAWN）。
+    /// - 无任何实例（base 没被拉起）→ None。
+    fn select_idle_for_base(&self, base: &str) -> Option<String> {
+        let mut candidates: Vec<(u32, String)> = self
+            .group
+            .members
+            .values()
+            .filter(|m| role_base_of(&m.name) == base && m.role == AgentRole::Worker)
+            .filter(|m| m.status != AgentStatus::Working)
+            .map(|m| {
+                let idx = m
+                    .name
+                    .rsplit_once('-')
+                    .and_then(|(_, tail)| tail.parse::<u32>().ok())
+                    .filter(|n| *n >= 2)
+                    .unwrap_or(1);
+                (idx, m.member_id.clone())
+            })
+            .collect();
+        candidates.sort_by_key(|(idx, _)| *idx);
+        candidates.into_iter().next().map(|(_, id)| id)
     }
 
     /// 设置成员运行状态（view 在请求/收到回复时调用，用于「谁在干活」可视化）。
@@ -875,6 +943,146 @@ impl AgentGroupModel {
     #[allow(dead_code)]
     pub fn add_worker(&mut self, name: String, harness_type: String) {
         self.group.add_worker(name, harness_type, now_ms());
+    }
+
+    /// 同角色扩编（ADR §11）。仅协调者通过 `SPAWN:<role-base>` 触发。
+    ///
+    /// 成功返回新实例名（如 `qa-2`）；失败返回结构化原因，由调用方拼成
+    /// `[阻塞] 扩编失败:<reason>` 上时间线。**扩编不修改 `max_inflight`**
+    ///（§11.6：成员上限与在飞上限是两套独立闸门，扩编不得偷抬在飞硬顶）。
+    ///
+    /// 写路径串行（Rust 借用已保证编号分配与插入在同一临界区，§11.5 并发约束 1）。
+    pub fn spawn_worker(&mut self, role_base: &str) -> Result<String, SpawnError> {
+        // 1) base ∈ TEAM_WORKERS（不可发明新角色，§11.2）。
+        let is_known_base = TEAM_WORKERS.iter().any(|(name, _, _, _)| *name == role_base);
+        if !is_known_base || role_base == "coordinator" || role_base.is_empty() {
+            return Err(SpawnError::UnknownRole);
+        }
+        // 2) 群总成员硬顶（§11.6）。
+        if self.group.members.len() >= MAX_GROUP_MEMBERS {
+            return Err(SpawnError::GroupCapReached);
+        }
+        // 3) 生成下一编号：扫描 live 成员名（含已扩编副本）。
+        let existing: Vec<&str> = self
+            .group
+            .members
+            .values()
+            .map(|m| m.name.as_str())
+            .collect();
+        let new_name = next_instance_name(role_base, existing.iter().copied())
+            .map_err(|_| SpawnError::RoleCapReached)?;
+        // 4) 同名撞车防御（§11.2）：理论上 next_instance_name 已避开，但并发/恢复路径下
+        //    仍要钉死——若名字已存在，绝不静默覆盖。
+        if self.group.find_member_by_name(&new_name).is_some() {
+            return Err(SpawnError::NameCollision);
+        }
+        // 5) 插入：复用已有 add_worker，harness 统一 claude。
+        let id = self.group.add_worker(new_name.clone(), "claude".to_string(), now_ms());
+        // 6) 立刻按新 member_id 建空 session 槽（§11.5 并发约束 2：禁止复用基底 resume）。
+        //    不预填 uuid——首次回合 session_id_for 返回 None，调用方用 --session-id 新建。
+        self.session_ids.entry(id).or_insert_with(|| String::new());
+        Ok(new_name)
+    }
+
+    /// 回收副本（ADR §11.5）。仅协调者通过 `DESPAWN:<instance>` 触发。
+    ///
+    /// 前置检查（§11.5）：`status == Working` 或仍有在途 dispatch 引用 → 拒绝（非 Retiring 等待）。
+    /// 通过检查后才从成员表摘除并清 session 槽。返回被摘除的实例名供系统回执。
+    pub fn despawn_worker(&mut self, instance: &str) -> Result<String, DespawnError> {
+        let now = now_ms();
+        // 1) 实例必须存在；按名查（DESPAWN:qa-2 用的是名字）。
+        let member = match self.group.find_member_by_name(instance) {
+            Some(m) => m,
+            None => return Err(DespawnError::NotFound),
+        };
+        // 2) 不得回收协调者（§11.8）。
+        if member.member_id == self.group.coordinator_id {
+            return Err(DespawnError::CannotDespawnCoordinator);
+        }
+        let member_id = member.member_id.clone();
+        let member_status = member.status;
+        let instance_name = member.name.clone();
+        // 3) Working → 直接拒绝（§11.5 表第②条）。
+        if member_status == AgentStatus::Working {
+            return Err(DespawnError::Busy);
+        }
+        // 4) 在途 dispatch 引用：active_tasks 里 worker_id 命中该 member_id 且未终态 → 拒绝。
+        let inflight = self.group.active_tasks.iter().any(|t| {
+            t.worker_id == member_id
+                && !matches!(
+                    t.status,
+                    cute_agent_group::TaskStatus::Completed
+                        | cute_agent_group::TaskStatus::Cancelled
+                        | cute_agent_group::TaskStatus::Failed
+                )
+        });
+        if inflight {
+            return Err(DespawnError::InflightDispatch);
+        }
+        // 5) 落刀：摘成员 + 清 session 槽（§11.5：防止残留 session 复活幽灵实例）。
+        //    remove_worker 返回 Err 仅在 member_id 是协调者或不存在时——前面已查过，忽略是安全的。
+        let _ = self.group.remove_worker(&member_id, now);
+        self.session_ids.remove(&member_id);
+        Ok(instance_name)
+    }
+}
+
+/// `spawn_worker` 失败原因（ADR §11.6 触顶文案禁止混用在飞满文案）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpawnError {
+    /// base 不在 TEAM_WORKERS / 是 coordinator / 空。
+    UnknownRole,
+    /// 群总成员触顶（`MAX_GROUP_MEMBERS`）。
+    GroupCapReached,
+    /// 同 role 副本触顶（`MAX_ROLE_REPLICAS`）。
+    RoleCapReached,
+    /// 生成的实例名已被占用（并发/恢复防御，§11.2）。
+    NameCollision,
+}
+
+impl SpawnError {
+    /// 拼成 ADR §11.6 规定的 `[阻塞]` 文案。
+    pub fn blocked_message(self, role_base: &str) -> String {
+        match self {
+            SpawnError::UnknownRole => format!("[阻塞] 扩编失败:未知角色 role={role_base}"),
+            SpawnError::GroupCapReached => {
+                format!("[阻塞] 扩编触顶:group (上限 {MAX_GROUP_MEMBERS})")
+            }
+            SpawnError::RoleCapReached => {
+                format!("[阻塞] 扩编触顶:role={role_base} (上限 {MAX_ROLE_REPLICAS})")
+            }
+            SpawnError::NameCollision => {
+                format!("[阻塞] 扩编失败:实例名撞车 role={role_base}")
+            }
+        }
+    }
+}
+
+/// `despawn_worker` 失败原因（ADR §11.5）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DespawnError {
+    /// 实例不存在（幽灵 DESPAWN）。
+    NotFound,
+    /// 目标是协调者，禁止回收（§11.8）。
+    CannotDespawnCoordinator,
+    /// 正在 Working，拒绝（非 Retiring 等待）。
+    Busy,
+    /// 有在途 dispatch 引用，拒绝。
+    InflightDispatch,
+}
+
+impl DespawnError {
+    pub fn blocked_message(self, instance: &str) -> String {
+        match self {
+            DespawnError::NotFound => format!("[阻塞] 回收失败:实例不存在 instance={instance}"),
+            DespawnError::CannotDespawnCoordinator => {
+                "[阻塞] 回收失败:协调者不可回收".to_string()
+            }
+            DespawnError::Busy => format!("[阻塞] 回收失败:实例工作中 instance={instance}"),
+            DespawnError::InflightDispatch => {
+                format!("[阻塞] 回收失败:实例有在途任务 instance={instance}")
+            }
+        }
     }
 }
 
@@ -1042,6 +1250,226 @@ mod tests {
         );
     }
 
+    // ---- §11：副本回落（纯函数单测在 cute_agent_group::scaleout；此处钉 app 接线）----
+
+    #[test]
+    fn replica_title_and_skills_fall_back_to_role_base() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        // 手动加副本验证回落（spawn 入口另测）。
+        m.add_worker("qa-2".into(), "claude".into());
+        let qa2_id = m.group.find_member_by_name("qa-2").unwrap().member_id.clone();
+        assert_eq!(m.member_title(&qa2_id), "测试工程师");
+        assert_eq!(skills_for_name("qa-2"), skills_for_name("qa"));
+        assert!(!skills_for_name("qa-2").is_empty(), "副本不得零技能");
+
+        m.add_worker("product-manager-2".into(), "claude".into());
+        let pm2 = m
+            .group
+            .find_member_by_name("product-manager-2")
+            .unwrap()
+            .member_id
+            .clone();
+        assert_eq!(m.member_title(&pm2), "产品经理");
+        let prompt = m.build_agent_prompt(&pm2, "补一条验收");
+        assert!(
+            prompt.contains("产品经理"),
+            "product-manager-2 提示词必须回落产品经理职责，不能空壳"
+        );
+        assert!(
+            !prompt.contains("执行者（worker）"),
+            "副本不得落到空壳 worker 标题"
+        );
+    }
+
+    // ---- §11 同角色扩编：spawn/despawn/route（CP-SCALE-1~15）----
+    // 验收锚点：命名递增、角色上限、群上限、闲置路由、全忙不自动 SPAWN、
+    // DESPAWN 拒绝（Working/在途）、触顶文案拆 role/group、session 按 member_id。
+
+    /// CP-SCALE-1/2：SPAWN 生成下一编号，基底占原名，副本从 -2 起递增。
+    #[test]
+    fn spawn_generates_next_instance_name() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        assert_eq!(m.spawn_worker("qa").unwrap(), "qa-2");
+        assert_eq!(m.spawn_worker("qa").unwrap(), "qa-3");
+    }
+
+    /// CP-SCALE-3/6a：同 role 触顶（≤3 含原名）→ Err，文案拆 role。
+    #[test]
+    fn spawn_role_cap_returns_role_blocked_message() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        m.spawn_worker("qa").unwrap();
+        m.spawn_worker("qa").unwrap();
+        // 第 4 个实例（qa + qa-2 + qa-3 已满）触顶。
+        let err = m.spawn_worker("qa").unwrap_err();
+        assert_eq!(err, SpawnError::RoleCapReached);
+        let msg = err.blocked_message("qa");
+        assert!(msg.contains("扩编触顶:role=qa"), "触顶文案必须拆 role：{msg}");
+        assert!(!msg.contains("group"), "role 触顶不得混 group 文案");
+    }
+
+    /// CP-SCALE-6b：群总成员触顶（≤16 含 coordinator）→ Err，文案拆 group。
+    #[test]
+    fn spawn_group_cap_returns_group_blocked_message() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        // 已有 8 成员（1 协调者 + 7 worker）。每个 role 最多 3，7 role × 拉满到 3 = 21，
+        // 但群硬顶 16 会先撞。逐 role 各拉 2 个副本（基底已在），到群满即停。
+        let bases = ["product-manager", "architect", "ui-ux", "frontend", "backend", "devops", "qa"];
+        for base in bases {
+            // 每 base 拉到上限 3（基底 + 2 副本），群成员 = 8 + 14 = 22 > 16，中途必触顶。
+            let _ = m.spawn_worker(base);
+            if m.group.members.len() >= MAX_GROUP_MEMBERS {
+                break;
+            }
+            let _ = m.spawn_worker(base);
+            if m.group.members.len() >= MAX_GROUP_MEMBERS {
+                break;
+            }
+        }
+        // 触顶后再 spawn 任一 role → GroupCapReached。
+        let err = m.spawn_worker("qa").unwrap_err();
+        assert_eq!(err, SpawnError::GroupCapReached);
+        let msg = err.blocked_message("qa");
+        assert!(msg.contains("扩编触顶:group"), "触顶文案必须拆 group：{msg}");
+    }
+
+    /// CP-SCALE-7：扩编不触碰 max_inflight（两套闸门独立）。
+    #[test]
+    fn spawn_does_not_modify_max_inflight() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        let before = m.max_inflight();
+        m.spawn_worker("qa").unwrap();
+        assert_eq!(
+            m.max_inflight(),
+            before,
+            "扩编不得偷抬 max_inflight（§11.6）"
+        );
+    }
+
+    /// CP-SCALE-4：@qa 全忙时路由返回 None（调用方回阻塞），不自动 SPAWN、不静默丢。
+    #[test]
+    fn resolve_recipient_all_busy_returns_none_no_autospawn() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        let qa_id = m.group.find_member_by_name("qa").unwrap().member_id.clone();
+        // 把 qa 标 Working，无其他副本 → @qa 全忙。
+        m.set_member_status(&qa_id, AgentStatus::Working);
+        assert!(
+            m.resolve_recipient("qa").is_none(),
+            "全忙时路由层必须返回 None，不得自动 SPAWN 或静默丢"
+        );
+        // 成员数不应因路由查询变化（没偷偷 spawn）。
+        assert_eq!(m.group.members.len(), 8);
+    }
+
+    /// CP-SCALE-13：@测试工程师 与 @qa 同一套闲置策略，命中闲置副本。
+    #[test]
+    fn chinese_title_routes_to_idle_replica_same_as_base() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        let qa_id = m.group.find_member_by_name("qa").unwrap().member_id.clone();
+        m.spawn_worker("qa").unwrap(); // qa-2
+        let qa2_id = m.group.find_member_by_name("qa-2").unwrap().member_id.clone();
+        // qa 忙、qa-2 闲置 → @测试工程师 应命中 qa-2，与 @qa 同结果。
+        m.set_member_status(&qa_id, AgentStatus::Working);
+        let by_base = m.resolve_recipient("qa").unwrap();
+        let by_title = m.resolve_recipient("测试工程师").unwrap();
+        assert_eq!(by_base, qa2_id, "@qa 应选闲置最小编号");
+        assert_eq!(by_title, qa2_id, "@测试工程师 必须与 @qa 同策略");
+    }
+
+    /// CP-SCALE-8：DESPAWN 后精确 @qa-2 失败（幽灵派工，回落由调用方处理）。
+    #[test]
+    fn despawn_then_precise_mention_returns_none() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        m.spawn_worker("qa").unwrap();
+        let name = m.despawn_worker("qa-2").unwrap();
+        assert_eq!(name, "qa-2");
+        // qa-2 已摘表 → 精确 @ 返回 None（幽灵派工，禁止静默回落别的实例）。
+        assert!(m.resolve_recipient("qa-2").is_none());
+        // session 槽应被清。
+        let qa2_id_was = "qa-2"; // 名已不在表，仅验证无残留：成员数回到 8。
+        let _ = qa2_id_was;
+        assert_eq!(m.group.members.len(), 8);
+    }
+
+    /// CP-SCALE-8：Working 中 DESPAWN 被拒。
+    #[test]
+    fn despawn_busy_worker_rejected() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        m.spawn_worker("qa").unwrap();
+        let qa2_id = m.group.find_member_by_name("qa-2").unwrap().member_id.clone();
+        m.set_member_status(&qa2_id, AgentStatus::Working);
+        let err = m.despawn_worker("qa-2").unwrap_err();
+        assert_eq!(err, DespawnError::Busy);
+        // 成员仍在。
+        assert!(m.group.find_member_by_name("qa-2").is_some());
+    }
+
+    /// CP-SCALE-8：有在途 dispatch 引用时 DESPAWN 被拒。
+    #[test]
+    fn despawn_inflight_dispatch_rejected() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        m.spawn_worker("qa").unwrap();
+        let qa2_id = m.group.find_member_by_name("qa-2").unwrap().member_id.clone();
+        // 建一个指向 qa-2 的未完成任务。
+        m.group
+            .dispatch_task(qa2_id.clone(), "跑回归".into(), now_ms());
+        let err = m.despawn_worker("qa-2").unwrap_err();
+        assert_eq!(err, DespawnError::InflightDispatch);
+    }
+
+    /// CP-SCALE-9：并发双 SPAWN 不撞名——串行写路径下第二发拿下一编号或触顶 Err。
+    /// （model 单线程，用连续两次调用模拟并发到达顺序。）
+    #[test]
+    fn concurrent_double_spawn_no_collision() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        let first = m.spawn_worker("qa").unwrap();
+        let second = m.spawn_worker("qa").unwrap();
+        assert_ne!(first, second, "两发不得分到同名");
+        assert_eq!(first, "qa-2");
+        assert_eq!(second, "qa-3");
+        // 成员表里 qa-2 / qa-3 各一个，无双份。
+        assert_eq!(
+            m.group
+                .members
+                .values()
+                .filter(|mm| mm.name == "qa-2")
+                .count(),
+            1
+        );
+    }
+
+    /// CP-SCALE-11：spawn 后新 member_id 独立 session 槽，不复用基底。
+    #[test]
+    fn spawn_creates_isolated_session_slot() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        let qa_id = m.group.find_member_by_name("qa").unwrap().member_id.clone();
+        m.record_session_id(&qa_id, "uuid-qa".into());
+        m.spawn_worker("qa").unwrap();
+        let qa2_id = m.group.find_member_by_name("qa-2").unwrap().member_id.clone();
+        // qa-2 还没 record → None；qa 的 session 不被覆盖。
+        assert!(m.session_id_for(&qa2_id).is_none(), "新副本初始无 session");
+        assert_eq!(m.session_id_for(&qa_id), Some("uuid-qa"));
+        // record qa-2 的 session，互不污染。
+        m.record_session_id(&qa2_id, "uuid-qa2".into());
+        assert_eq!(m.session_id_for(&qa2_id), Some("uuid-qa2"));
+        assert_eq!(m.session_id_for(&qa_id), Some("uuid-qa"));
+        assert_ne!(qa_id, qa2_id, "member_id 必须不同");
+    }
+
+    /// CP-SCALE-12：product-manager 连字符不被切错——base 回落正确。
+    #[test]
+    fn spawn_product_manager_keeps_base_with_hyphen() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        let name = m.spawn_worker("product-manager").unwrap();
+        assert_eq!(name, "product-manager-2");
+        let pm2 = m.group.find_member_by_name("product-manager-2").unwrap();
+        assert_eq!(role_base_of(&pm2.name), "product-manager");
+        assert_eq!(
+            m.member_title(&pm2.member_id),
+            "产品经理",
+            "副本标题必须按 base 回落"
+        );
+    }
+
     // ---- 运维：CLI 超时开关（CUTE_AGENT_GROUP_CLI_TIMEOUT_SECS）----
     // 用纯解析函数断言，不碰 std::env，避免并发测试互相踩环境变量。
 
@@ -1075,5 +1503,190 @@ mod tests {
             parse_cli_timeout_secs(Some("999999")),
             AGENT_GROUP_CLI_TIMEOUT_MAX_SECS
         );
+    }
+
+    // ===== CP-SCALE：同角色扩编验收（ADR §11，qa 用例 1～15 的 model 层断言） =====
+
+    /// CP-SCALE-1/2：SPAWN 生成递增实例名，基底占原名，副本从 -2 起。
+    #[test]
+    fn cp_scale_1_2_spawn_produces_incremental_names() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        assert_eq!(m.spawn_worker("qa").unwrap(), "qa-2");
+        assert_eq!(m.spawn_worker("qa").unwrap(), "qa-3");
+        // 成员表里确有两个副本 + 基底，无重名。
+        assert!(m.group.find_member_by_name("qa-2").is_some());
+        assert!(m.group.find_member_by_name("qa-3").is_some());
+        assert!(m.group.find_member_by_name("qa").is_some());
+    }
+
+    /// CP-SCALE-3：第 4 个实例触顶（基底 + 2 副本 = MAX_ROLE_REPLICAS=3）。
+    #[test]
+    fn cp_scale_3_role_cap_reached_blocks_fourth() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        m.spawn_worker("qa").unwrap();
+        m.spawn_worker("qa").unwrap();
+        // 第三次触顶：基底 qa + qa-2 + qa-3 已满 3。
+        assert_eq!(m.spawn_worker("qa").unwrap_err(), SpawnError::RoleCapReached);
+        // 文案是 role 触顶，不是 group 触顶（CP-SCALE-6 拆两套）。
+        assert!(m.spawn_worker("qa").unwrap_err().blocked_message("qa").contains("role=qa"));
+    }
+
+    /// CP-SCALE-6：role 触顶 vs group 触顶文案必须分开，禁止混成一句。
+    #[test]
+    fn cp_scale_6_role_and_group_cap_messages_are_distinct() {
+        let role_msg = SpawnError::RoleCapReached.blocked_message("qa");
+        let group_msg = SpawnError::GroupCapReached.blocked_message("qa");
+        assert!(role_msg.contains("role=qa"), "role 触顶文案须含 role=<base>");
+        assert!(!role_msg.contains("group"), "role 触顶文案不得混入 group");
+        assert!(group_msg.contains("group"), "group 触顶文案须含 group");
+        assert!(!group_msg.contains("role=qa"), "group 触顶文案不得混入 role=<base>");
+    }
+
+    /// CP-SCALE-9：连续两轮 SPAWN 不撞名（model 写路径串行即临界区）。
+    /// 第二发必须拿到下一号，不得静默覆盖已有实例。
+    #[test]
+    fn cp_scale_9_consecutive_spawns_never_collide() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        let first = m.spawn_worker("backend").unwrap();
+        let second = m.spawn_worker("backend").unwrap();
+        assert_ne!(first, second, "两轮 SPAWN 不得分到同名实例");
+        assert!(m.group.find_member_by_name(&first).is_some());
+        assert!(m.group.find_member_by_name(&second).is_some());
+    }
+
+    /// CP-SCALE-4/13：同角色闲置选择。qa Working、qa-2 Waiting 时，
+    /// `@qa` 与 `@测试工程师` 都命中 qa-2（非 Working 的最小编号）。
+    #[test]
+    fn cp_scale_4_13_idle_routing_picks_non_working_min_index() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        m.spawn_worker("qa").unwrap(); // qa-2
+        let qa_id = m.group.find_member_by_name("qa").unwrap().member_id.clone();
+        let qa2_id = m.group.find_member_by_name("qa-2").unwrap().member_id.clone();
+        // 基底 qa 标 Working，闲置路由应跳到 qa-2。
+        m.set_member_status(&qa_id, AgentStatus::Working);
+        assert_eq!(m.resolve_recipient("qa"), Some(qa2_id.clone()), "@qa 应命中闲置的 qa-2");
+        assert_eq!(
+            m.resolve_recipient("测试工程师"),
+            Some(qa2_id.clone()),
+            "@测试工程师 应与 @qa 同一套闲置策略"
+        );
+        // 两个都闲时选最小编号（基底 qa）。
+        m.set_member_status(&qa_id, AgentStatus::Waiting);
+        assert_eq!(m.resolve_recipient("qa"), Some(qa_id), "全闲时选最小编号（基底）");
+    }
+
+    /// CP-SCALE-4：全忙时路由层返回 None（调用方据此回 `[阻塞] 容量不足`），
+    /// 绝不自动 SPAWN、不静默丢。
+    #[test]
+    fn cp_scale_4_all_busy_returns_none_no_autospawn() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        m.spawn_worker("qa").unwrap();
+        let qa_id = m.group.find_member_by_name("qa").unwrap().member_id.clone();
+        let qa2_id = m.group.find_member_by_name("qa-2").unwrap().member_id.clone();
+        m.set_member_status(&qa_id, AgentStatus::Working);
+        m.set_member_status(&qa2_id, AgentStatus::Working);
+        assert!(m.resolve_recipient("qa").is_none(), "全忙必须返回 None，由 coordinator 决策 SPAWN");
+        // 关键：全忙不得偷偷 SPAWN 出新成员。
+        assert_eq!(m.group.workers().filter(|w| role_base_of(&w.name) == "qa").count(), 2);
+    }
+
+    /// CP-SCALE-8：DESPAWN 遇 Working 拒绝、遇在途 dispatch 拒绝；空闲才摘除。
+    #[test]
+    fn cp_scale_8_despawn_rejects_busy_and_inflight() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        m.spawn_worker("qa").unwrap();
+        let qa2_id = m.group.find_member_by_name("qa-2").unwrap().member_id.clone();
+        // Working → 拒。
+        m.set_member_status(&qa2_id, AgentStatus::Working);
+        assert_eq!(m.despawn_worker("qa-2").unwrap_err(), DespawnError::Busy);
+        // 恢复空闲后可摘除。
+        m.set_member_status(&qa2_id, AgentStatus::Waiting);
+        let removed = m.despawn_worker("qa-2").unwrap();
+        assert_eq!(removed, "qa-2");
+        assert!(m.group.find_member_by_name("qa-2").is_none(), "DESPAWN 后成员必须摘除");
+    }
+
+    /// CP-SCALE-8：DESPAWN 摘除后精确 @ 失败回落（resolve_recipient 对已删实例名返回 None）。
+    #[test]
+    fn cp_scale_8_despawned_instance_not_resolvable() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        m.spawn_worker("qa").unwrap();
+        m.despawn_worker("qa-2").unwrap();
+        assert!(m.resolve_recipient("qa-2").is_none(), "幽灵派工：qa-2 已 DESPAWN，禁止静默命中别实例");
+    }
+
+    /// CP-SCALE-11/15：spawn 后 session 槽按 member_id 隔离，
+    /// qa-2 的 session key ≠ qa，resume 互不污染。
+    #[test]
+    fn cp_scale_11_15_session_isolated_by_member_id() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        let qa_id = m.group.find_member_by_name("qa").unwrap().member_id.clone();
+        m.record_session_id(&qa_id, "qa-uuid-111".to_string());
+        m.spawn_worker("qa").unwrap();
+        let qa2_id = m.group.find_member_by_name("qa-2").unwrap().member_id.clone();
+        assert_ne!(qa_id, qa2_id, "副本必须有独立 member_id");
+        // qa-2 槽为空（spawn 只建空槽），不会拿到 qa 的 uuid。
+        assert!(m.session_id_for(&qa2_id).is_none() || m.session_id_for(&qa2_id).unwrap().is_empty());
+        assert_eq!(m.session_id_for(&qa_id), Some("qa-uuid-111"), "qa 的 session 不被副本污染");
+        m.record_session_id(&qa2_id, "qa2-uuid-222".to_string());
+        assert_eq!(m.session_id_for(&qa2_id), Some("qa2-uuid-222"));
+        assert_eq!(m.session_id_for(&qa_id), Some("qa-uuid-111"), "两次 record 互不覆盖");
+    }
+
+    /// CP-SCALE-11：DESPAWN 后 session 槽一并清除，避免死键膨胀。
+    #[test]
+    fn cp_scale_11_despawn_clears_session_slot() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        m.spawn_worker("qa").unwrap();
+        let qa2_id = m.group.find_member_by_name("qa-2").unwrap().member_id.clone();
+        m.record_session_id(&qa2_id, "qa2-uuid".to_string());
+        m.despawn_worker("qa-2").unwrap();
+        assert!(m.session_id_for(&qa2_id).is_none(), "DESPAWN 后 session 槽必须清除");
+    }
+
+    /// CP-SCALE-12：`product-manager` 有连字符，role_base_of 不得切成 `product`；
+    /// SPAWN 生成 `product-manager-2`，persona/title/skills 与基底同源。
+    #[test]
+    fn cp_scale_12_product_manager_hyphen_preserved() {
+        assert_eq!(role_base_of("product-manager"), "product-manager");
+        assert_eq!(role_base_of("product-manager-2"), "product-manager");
+        let mut m = AgentGroupModel::new("dev-team".into());
+        assert_eq!(m.spawn_worker("product-manager").unwrap(), "product-manager-2");
+        // 副本 title 与基底同源（按 base 回落，不是空壳）。
+        let pm2_id = m.group.find_member_by_name("product-manager-2").unwrap().member_id.clone();
+        assert_eq!(m.member_title(&pm2_id), "产品经理", "副本 title 必须按 base 回落，不得退化成英文实例名");
+    }
+
+    /// CP-SCALE-7：扩编不得修改 max_inflight（成员上限 ≠ 在飞上限，两套闸门独立）。
+    #[test]
+    fn cp_scale_7_spawn_does_not_touch_max_inflight() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        let before = m.max_inflight();
+        m.spawn_worker("qa").unwrap();
+        m.spawn_worker("backend").unwrap();
+        assert_eq!(m.max_inflight(), before, "扩编不得偷抬在飞硬顶");
+    }
+
+    /// CP-SCALE-10：禁止克隆 coordinator；未知角色拒绝 SPAWN。
+    #[test]
+    fn cp_scale_10_spawn_rejects_coordinator_and_unknown_role() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        assert_eq!(m.spawn_worker("coordinator").unwrap_err(), SpawnError::UnknownRole);
+        assert_eq!(m.spawn_worker("nonsense").unwrap_err(), SpawnError::UnknownRole);
+        assert_eq!(m.spawn_worker("").unwrap_err(), SpawnError::UnknownRole);
+    }
+
+    /// DESPAWN 协调者拒绝（§11.8：不克隆 coordinator，同理不回收）。
+    #[test]
+    fn despawn_rejects_coordinator() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        assert_eq!(m.despawn_worker("coordinator").unwrap_err(), DespawnError::CannotDespawnCoordinator);
+    }
+
+    /// DESPAWN 不存在的实例 → NotFound（幽灵回收）。
+    #[test]
+    fn despawn_unknown_instance_not_found() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        assert_eq!(m.despawn_worker("qa-9").unwrap_err(), DespawnError::NotFound);
     }
 }

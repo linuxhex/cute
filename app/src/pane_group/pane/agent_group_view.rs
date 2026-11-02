@@ -836,6 +836,7 @@ impl AgentGroupView {
                 AgentStatus::Done => theme.ui_green_color().into(),
                 AgentStatus::Waiting => theme.sub_text_color(theme.background()),
                 AgentStatus::Blocked => theme.ui_warning_color().into(),
+                AgentStatus::Retiring => theme.sub_text_color(theme.background()),
                 AgentStatus::Failed => theme.failed_block_color(),
             };
             // 状态文字：只非 Waiting 才追加可读标签，不只靠颜色传达；Waiting 用弱化色不写文字。
@@ -844,6 +845,7 @@ impl AgentGroupView {
                 AgentStatus::Done => "完成",
                 AgentStatus::Waiting => "",
                 AgentStatus::Blocked => "阻塞",
+                AgentStatus::Retiring => "回收中",
                 AgentStatus::Failed => "失败",
             };
 

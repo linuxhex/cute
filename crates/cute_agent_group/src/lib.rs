@@ -7,7 +7,10 @@
 //! - 本 crate 只负责内存状态编排与消息路由元数据，**不 spawn 任何进程**；
 //!   真正的 agent 启动由 app 层对接 cute 已有的本地 harness 管道（`claude` / `codex` 等 CLI）。
 
+pub mod scaleout;
 pub mod signals;
+
+pub use scaleout::{next_instance_name, role_base_of, MAX_GROUP_MEMBERS, MAX_ROLE_REPLICAS};
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -35,6 +38,8 @@ pub enum AgentStatus {
     Done,
     /// 创建中（harness 尚未回执）。
     Spawning,
+    /// 回收中：DESPAWN 已受理，等待在途 hop 排空后摘表（ADR §11.5）。
+    Retiring,
     /// 失败。
     Failed,
 }
@@ -53,6 +58,7 @@ impl AgentStatus {
             Self::Waiting => "⏳",
             Self::Done => "✅",
             Self::Spawning => "🚀",
+            Self::Retiring => "🏁",
             Self::Failed => "❌",
         }
     }
@@ -392,6 +398,26 @@ impl AgentGroup {
         id
     }
 
+    /// 按 member_id 摘除 worker（DESPAWN 在途排空后调用）。禁止删协调者。
+    pub fn remove_worker(&mut self, member_id: &str, now_ms: u64) -> Result<(), &'static str> {
+        if member_id == self.coordinator_id {
+            return Err("cannot_remove_coordinator");
+        }
+        if self.members.remove(member_id).is_none() {
+            return Err("member_not_found");
+        }
+        self.updated_at = now_ms;
+        Ok(())
+    }
+
+    /// 是否仍有未完成任务引用该 worker（Pending/InProgress）。
+    pub fn has_inflight_dispatch(&self, member_id: &str) -> bool {
+        self.active_tasks.iter().any(|t| {
+            t.worker_id == member_id
+                && matches!(t.status, TaskStatus::Pending | TaskStatus::InProgress)
+        })
+    }
+
     /// 追加一条消息。
     pub fn push_message(&mut self, msg: GroupMessage) {
         self.updated_at = msg.timestamp_ms;
@@ -419,6 +445,13 @@ impl AgentGroup {
     pub fn find_member_by_name(&self, name: &str) -> Option<&GroupMember> {
         self.members
             .values()
+            .find(|m| m.name.eq_ignore_ascii_case(name))
+    }
+
+    /// 根据成员名查找（可变）。
+    pub fn find_member_by_name_mut(&mut self, name: &str) -> Option<&mut GroupMember> {
+        self.members
+            .values_mut()
             .find(|m| m.name.eq_ignore_ascii_case(name))
     }
 
