@@ -2,8 +2,10 @@
 
 - **作者**：product-manager
 - **日期**：2026-11-02
-- **状态**：草稿（等 coordinator 拍板进实施的 2～3 项）
+- **状态**：**P0 已冻结**（US-1/2/3；US-2=严格拦 Completed + override + 旧任务兼容；coordinator 已拍板）
 - **范围**：只做「用户可感知且可验收」的协作能力；不引入 MetaGPT/CrewAI/AutoGen 依赖；不推翻现有两层 spawn / ownership 过 coordinator 的设计。
+- **架构对齐**：采纳 `dispatch_message_id` + `try_complete_task` + `open_blockers`；P0 不扩信号前缀、不上 SharedFactLedger、不做自动重规划进程。
+- **交互对齐（ui-ux）**：阻塞条落**消息流顶 sticky**；任务区落**侧栏成员下折叠段**；二者不同栈。description≤28 字；阻塞默认最多 3 条。
 
 ## 0. 产品立场（先砍）
 
@@ -43,49 +45,50 @@
 **作为**用户，**我希望**侧栏一眼看到每个活跃任务的负责人、状态、一句话摘要，**以便**不靠翻聊天判断群是否在空转。
 
 **验收标准**：
-1. 侧栏「任务」区列出 `active_tasks` 中 `Pending|InProgress`（及本会话最近终态 ≤5 条）。
-2. 每行至少：`worker_name` · `TaskStatus` · 截断后的 `description`（≤40 字）· 相对时间。
-3. 点任务行 → 消息流滚到对应 `TaskDispatch` 消息；无对应消息则灰显「无锚点」。
-4. `dispatch_agent_turn` 建任务、终态更新与看板同一数据源；禁止用 Chat 正则冒充任务完成（对齐 E11）。
-5. 无活跃任务时显示空态「等待分派」，不渲染空表头假繁荣。
+1. 侧栏成员树下「任务」折叠段列出 `task_board_rows`（`Pending|InProgress` 全量 + 本会话最近终态 ≤5）；数据同源 `active_tasks`，禁止扫 Chat。
+2. 每行单行密排：状态点 + `worker_name` · 状态短标 · `description`（**≤28 字**，220px 不双行）· 相对时间右对齐。
+3. 有 `dispatch_message_id`：整行可点 → 滚到对应 `TaskDispatch`；无锚点：灰显「无锚点」、不可点。
+4. 建任务/终态与看板同一数据源；禁止 Chat 正则冒充完成（对齐 E11）。
+5. 空态：不画表头；弱文案「等待分派」；N=0 默认收起，有活跃任务默认展开。
 
-**不做**：拖拽改派、甘特图、跨群聚合。
+**不做**：拖拽改派、甘特图、跨群聚合、顶栏塞任务板。
 
 ### US-2 P0｜交接物契约（对应 MetaGPT SOP 产物 / G2）
 
 **作为**coordinator/qa，**我希望**任务完成时强制带「交付物清单 + 自检项」，**以便**下一棒不用猜「改了啥、怎么验」。
 
 **验收标准**：
-1. `AgentTask`（或并行投影）增加可选结构化字段：`artifacts: [{kind, ref, note}]`、`self_check: [str]`（kind ∈ `diff|path|test|grep|url|other`）。
-2. worker 报完成若缺 `artifacts`（空数组）→ 系统回执提示「交接不完整」，任务不得标 `Completed`（可标 `InProgress` 并附 `[阻塞] 交接物缺失`）；coordinator 可强制收口（显式 override 记一条系统消息）。
-3. QA 复验视图（或消息气泡扩展）能展开该任务的 artifacts，逐条勾「已核/未核」。
-4. 与现协议兼容：聊天里仍可用自然语言，但完成态以结构化字段为准。
+1. `AgentTask` 增：`artifacts: [{kind, ref_path, note}]`、`self_check: [str]`、`handoff_enforced: bool`（kind ∈ `diff|path|test|grep|url|other`；新派默认 `true`，反序列化缺省 `false`=旧任务兼容）。
+2. 完成必须走 `try_complete_task`：`handoff_enforced && artifacts 空` → **不得**标 `Completed`，保持 `InProgress` + 系统消息 `[阻塞] 交接物缺失`；coordinator 显式 override → Completed + System「coordinator 强制收口」。
+3. P0：任务行/完成气泡**只读展开** artifacts；逐条勾「已核/未核」放二期（不挡本迭代）。
+4. 与现协议兼容：聊天仍可用自然语言，但 enforced 任务完成态以结构化字段为准；禁止裸 `update_task_status(..., Completed)`。
 
-**不做**：自动从 git diff 推断 artifacts（可后续）；不引入外部文档仓库。
+**不做**：自动从 git diff 推断 artifacts（可后续）；不引入外部文档仓库；不做「仅 warning 仍可 Completed」（产品否决）。
 
 ### US-3 P0｜阻塞升级可视化（对应 Magentic-One 重规划入口 / G3）
 
 **作为**用户，**我希望**所有未关闭的 `[阻塞]`/`[待决]` 聚在一处并显示负责人与等待时长，**以便**知道该催谁、何时该我拍板。
 
 **验收标准**：
-1. 侧栏或消息流顶部「阻塞条」：列出未关闭阻塞（解析自带 `[阻塞]`/`[待决]` 前缀且无对应 `[决策]`/`UNBLOCK:` 关闭）。
-2. 每条显示：发起人、一句话卡点、等待分钟数、当前 owner（默认 coordinator）。
-3. 超时策略（产品默认）：阻塞 >10 分钟且无 coordinator 回应 → 系统自动 @用户一条「待你决策」摘要（不自动重派任务）。
-4. coordinator 发 `[决策]` 或相关 `UNBLOCK:` 后，对应条目关闭并留痕。
-5. 与 ADR §9 冲突升级路径一致：对质→仲裁→终审；UI 只可视化，不改协议语义。
+1. **消息流顶 sticky「阻塞条」**（有才显，禁止空壳；**不上侧栏**——避免与成员黄点双重噪音）：列出 `open_blockers()` 未关闭项。
+2. 每条：`[阻塞|待决]` · opener · summary≤36 字 · 等待 Xm · owner（默认 coordinator）；默认最多显 3，其余「还有 N 条」展开；最旧在上。
+3. 超时：>10 分钟且无 coordinator 回应 → 条警告态 + 系统 @用户「待你决策」（不自动改派、不弹模态）；已升级留弱标，不闪烁。
+4. `[决策]`/`UNBLOCK:` 后条移除；关闭留痕靠原消息，不另开历史抽屉。
+5. 与 ADR §9 一致：UI 只可视化，不改协议语义；点条滚到 `source_message_id`。
 
-**不做**：自动重试失败任务；不做「全员禁言」类伪协议。
+**不做**：自动重试/改派；侧栏再列阻塞；「全员禁言」类伪协议。
 
 ### US-4 P1｜共享事实卡（对应 Magentic-One shared facts / G4）
 
 **作为**qa/architect，**我希望**关键已核事实（如 `SpawnError::InProgress` grep=0）钉在侧栏事实卡，**以便**后人不得用近邻符号冒充完成证据。
 
-**验收标准**：
-1. 成员可用 `[事实] <陈述> | 证据:<path:line或命令摘要>` 写入；仅 coordinator / qa 可 `[事实:废止]`。
-2. 侧栏事实卡展示有效事实 ≤20 条；废止条灰显可折叠。
-3. 完成线/放行话术若引用已废止事实 → QA 预审清单自动标红（至少文档级，代码钩子可二期）。
+**验收标准（修订，与架构对齐）**：
+1. **不新增** `[事实]` 信号前缀（P0/P1 首版都不扩协议表）。
+2. 写入只认结构化回执 / `[决策]` / `UNBLOCK:` 成功路径 upsert（若落地 SharedFactLedger）；禁止 Chat 启发式抽事实。
+3. 侧栏事实卡展示有效事实 ≤20 条（按 `updated_at` 淘汰）；废止/覆盖留痕。
+4. 完成线/放行话术若引用已废止事实 → QA 预审清单至少文档级标红。
 
-**不做**：向量检索知识库；不做跨会话永久知识图谱。
+**不做**：向量检索知识库；不做跨会话永久知识图谱；不做「先加 `[事实]` 前缀再补写入」。本迭代 **不进 P0**。
 
 ### US-5 P1｜@与扩编的即时交互反馈（对应交互能力 / G5）
 
@@ -118,6 +121,8 @@
 - 不自动弹性伸缩（触发必须可解释，ADR §11.1）。
 - 不做跨会话永久记忆库。
 - 不把聊天正则当任务完成依据。
+- **本迭代不上 SharedFactLedger / 自动重规划进程 / US-4 事实卡 UI**（一律 P1/另单）。
+- 不把阻塞条与任务板塞进同一侧栏垂直栈；不拓宽 220 侧栏。
 
 ## 6. 验收总闸（设计冻结必过）
 
@@ -126,7 +131,11 @@
 3. QA 预审：handoff 完整（US-2）、无半截阻塞链（US-3）、任务板与状态机同源（US-1）。
 4. architect 提案必须声明：改哪些模块、不改两层 spawn、风险评估；否则不开 backend 实施单。
 
-## 7. 开放问题（只需 coordinator 拍 2 个）
+## 7. 冻结结论（coordinator 已拍 · 产品落文档）
 
-1. P0 是否按我建议锁定 US-1/2/3？
-2. US-2 缺 artifacts 时：严格拦完成（我主张）还是仅 warning 仍可 Completed？
+1. ✅ P0 锁定 US-1/2/3；US-4/5 → P1
+2. ✅ US-2：**严格拦 Completed** + coordinator override + `handoff_enforced` 旧兼容；否决「仅 warning」
+3. ✅ 授权 architect 按 P0-a→b→c 拆 backend 实施单；不扩信号前缀、不改两层 spawn
+4. ✅ **交互改口（采 ui-ux）**：阻塞条=消息流顶；任务区=侧栏成员下；description≤28；阻塞默认≤3；勾选核验=P1
+
+**产品已签字、禁止回潮**：SharedFactLedger/自动重规划不上本迭代；`[事实]` 前缀不做；侧栏不硬塞「成员+阻塞+任务」三栈。

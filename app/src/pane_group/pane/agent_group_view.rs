@@ -150,6 +150,9 @@ pub struct AgentGroupView {
     context_menu_target_member: Option<String>,
     /// 本条消息待发送的截图附件绝对路径（粘贴截图产生，发送后清空）。
     pending_image_paths: Vec<String>,
+    /// 成员已在 Working 时，用户/@peer 再点名的排队请求。
+    /// key=member_id；当前回合结束后按 FIFO 弹出再开一轮，避免同 session 并行 --resume。
+    pending_turns: std::collections::HashMap<String, Vec<(String, Option<String>)>>,
 }
 
 /// 注册 Cmd/Ctrl+C → CopySelection。
@@ -240,6 +243,7 @@ impl AgentGroupView {
             context_menu_position: (0., 0.),
             context_menu_target_member: None,
             pending_image_paths: Vec::new(),
+            pending_turns: std::collections::HashMap::new(),
         }
     }
 
@@ -495,6 +499,39 @@ impl AgentGroupView {
         // 同一轮里每个成员只发言一次，避免 A→B→A 反复触发。
         spoken.push(recipient.clone());
 
+        // 忙着就排队：成员已 Working/Spawning 时不能并行 --resume 同一 session，
+        // 否则会挂死或互相踩上下文。当前回合结束后再开（用户 @ 必达）。
+        let already_busy = {
+            let model = self.model.as_ref(ctx);
+            model
+                .group
+                .find_member_by_id(&recipient)
+                .map(|m| {
+                    matches!(m.status, AgentStatus::Working | AgentStatus::Spawning)
+                })
+                .unwrap_or(false)
+        };
+        if already_busy {
+            let name = self.model.as_ref(ctx).member_name(&recipient);
+            self.pending_turns
+                .entry(recipient.clone())
+                .or_default()
+                .push((trigger, routing_hint));
+            ctx.update_model(&self.model, |m, _| {
+                m.push_system_notice(format!(
+                    "@{name} 正在工作中，你的点名已排队，当前回合结束后立刻回应。"
+                ));
+            });
+            log::info!(
+                target: "agent_group",
+                "agent_group_turn_queued member={recipient} depth={depth} queue_len={}",
+                self.pending_turns.get(&recipient).map(|q| q.len()).unwrap_or(0)
+            );
+            self.scroll_state.scroll_to(f32::MAX.into_pixels());
+            ctx.notify();
+            return;
+        }
+
         // 建任务记录（协调者回合不建任务）。任务板由此可见 Pending/Working/Done。
         // 任务摘要只用 trigger，不含 routing_hint——hint 是内部指令，不能出现在任务板/UI。
         let task_id = ctx.update_model(&self.model, |m, _| {
@@ -612,10 +649,31 @@ impl AgentGroupView {
             });
             me.scroll_state.scroll_to(f32::MAX.into_pixels());
 
-            // 取消（用户 Stop）不接力；失败继续走下方兜底——卡住必须有人收口。
+            // 取消（用户 Stop）不接力、也不弹排队；清掉该成员积压，避免 Stop 后幽灵回合。
             if outcome.cancelled {
+                me.pending_turns.remove(&recipient_for_task);
                 ctx.notify();
                 return;
+            }
+
+            // 当前回合结束：若有排队点名（用户/@peer 在其 Working 时发来的），立刻弹一个再开。
+            // 每次只弹一个，避免同 session 并行；剩下的等下一轮 close_task 再弹。
+            if let Some(queue) = me.pending_turns.get_mut(&recipient_for_task) {
+                if let Some((queued_trigger, queued_hint)) = queue.first().cloned() {
+                    queue.remove(0);
+                    if queue.is_empty() {
+                        me.pending_turns.remove(&recipient_for_task);
+                    }
+                    let mut drain_spoken = spoken_snapshot.clone();
+                    me.dispatch_agent_turn(
+                        recipient_for_task.clone(),
+                        queued_trigger,
+                        queued_hint,
+                        depth, // 排队回合沿用原 depth，不额外占 hop
+                        &mut drain_spoken,
+                        ctx,
+                    );
+                }
             }
 
             // 从回复里解析 @其他成员，触发对方在群里发言（agent 间互发消息）。

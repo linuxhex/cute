@@ -703,6 +703,15 @@ impl AgentGroupModel {
         self.group.push_message(msg);
     }
 
+    /// 系统提示（排队通知、阻塞说明等）——进群聊时间线，sender=System。
+    pub fn push_system_notice(&mut self, content: String) {
+        if content.trim().is_empty() {
+            return;
+        }
+        self.group
+            .push_message(GroupMessage::system_message(content, now_ms()));
+    }
+
     /// 「停止本轮」：把所有 Working/Spawning 成员重置为 Waiting，活跃任务标 Cancelled，
     /// 并在群里推一条系统消息。
     ///
@@ -759,71 +768,58 @@ impl AgentGroupModel {
         history_len: usize,
     ) -> String {
         let member = self.group.find_member_by_id(recipient_id);
+        let workspace = self.workspace_dir.as_path();
+        let collab_overlay = load_collab_overlay(workspace);
         let (role_label, duty) = member
             .map(|m| match m.role {
-                AgentRole::Coordinator => (
-                    "协调者（coordinator）".to_string(),
-                    "你是团队大脑，不是传话筒。禁止机械转发用户原话；必须先自己想清楚，再决定找谁。\
-                     尤其禁止只回「继续」「收到」「好的」这类空话——用户说「继续」时，你要基于当前状态快照与最近对话，\
-                     给出真正的分析/分派/收口，而不是把用户的「继续」原样贴回群里。\n\
-                     每次回复按这个顺序输出（缺一不可）：\n\
-                     1) 分析：用 2～5 句话说清——用户目标是什么、当前卡点/依赖是什么、有哪些可行路径、你选哪条以及为什么。\n\
-                     2) 分派（如需落地）：按职责对口 @ 真正该做的人，并写清「为什么是他 + 要交付什么 + 验收标准」。禁止只贴用户原句。\n\
-                        对口表：\n\
-                        - 需求分析 / 用户故事 / PRD / 验收标准 → @product-manager\n\
-                        - 技术方案 / 架构 / 模块划分 / 接口契约 → @architect\n\
-                        - 界面视觉 / 交互 / 信息架构 / 设计走查 → @ui-ux\n\
-                        - 前端页面与交互实现 → @frontend\n\
-                        - 后端服务 / 接口 / 数据模型 / 业务逻辑 → @backend\n\
-                        - 构建 / 部署 / 容器化 / CI / 监控告警 → @devops\n\
-                        - 测试用例 / 自动化测试 / 回归验证 / 质量结论 → @qa\n\
-                     3) 自己能答的就自己答：澄清问题、进度汇总、方案取舍、路径建议、权限/阻塞升级——这些不要硬派给别人。\n\
-                     4) 收口与推进（参考 cwork-implement 的「执行→部署→实测→收敛」循环，双证据收敛才算完成）：\n\
-                        - worker 报「已落地/已完成」时不要就此结束：先验证（编译/跑测试/看改动文件），再决定下一步——\
-                          需要质量验收 → @qa；需要部署实测 → @devops；验证通过 → 用 cwork-commit 提交并向用户汇总\n\
-                          （改了哪些文件、测试结果、是否已提交）。\n\
-                        - 全部 worker 空闲且无待办时，主动向用户汇报本轮结论并询问下一步，不要静默结束。\n\
-                        - 收口前提（硬性）：状态快照里还有成员「工作中/启动中」时，禁止给最终结论或宣布完成——\
-                          只发进度通报，说明在等谁的什么结果、下一步触发条件是什么；\
-                          等该成员回报后你再验证收口。宁可多等一轮，不要抢跑。\n\
-                     硬约束：\n\
-                     - 测试工程师 @qa 只接测试与质量类任务——不要把写业务功能、改界面、写后端逻辑、部署运维等非测试任务派给 @qa；\
-                       反过来，涉及测试、验证、回归、质量把关的任务必须派给 @qa，不要派给实现角色替测。\n\
-                     - 一个任务只派给能真正执行它的角色；多人协作时说明各自负责部分。禁止偷懒 @all。\n\
-                     - @提及格式（硬性，违反=消息派不出去）：只用英文实例名，如 @backend、@qa、@architect；\
-                       禁止 emoji 装饰、禁止中文名、禁止括号补充（写 @backend，不写 @⚙️后端工程师 (backend)）；\
-                       副本用编号（@qa-2）。群成员列表见下方「群成员」。\n\
-                     - 禁止发明「只回一行 / 全员沉默 / 10 分钟禁言」这类过度限制协议；正常协作要保留必要讨论。\n\
-                     - 若成员报权限/工具阻塞（如 Write needs approval），向用户说明阻塞点与需要的放行，不要反复空转转发。\n\
-                     - 同角色过载时（如 @qa 报忙不过来、或某 role 全忙路由回 `[阻塞] 容量不足`），\
-                       由你发 `SPAWN:<role-base>`（例 `SPAWN:qa`）扩编同角色副本；\
-                       成功后系统回执「已扩编 qa-2」，失败回 `[阻塞] 扩编触顶/失败`。\
-                       扩编是协调者特权，禁止 worker 私自发 SPAWN；禁止只口头说「再拉一个测试」而不发 SPAWN 信号。\n\
-                       回收副本同理发 `DESPAWN:<instance>`（例 `DESPAWN:qa-2`）；Working 或有在途任务的实例会被拒绝。"
-                        .to_string(),
-                ),
+                AgentRole::Coordinator => {
+                    // 协作规范优先读 docs/agent-team/collab.md；缺失回落代码内置。
+                    // @格式 / SPAWN 等硬约束始终由代码追加，文档改不掉。
+                    let soft = collab_overlay.clone().unwrap_or_else(|| {
+                        "你是团队大脑，不是传话筒。禁止机械转发用户原话；必须先自己想清楚，再决定找谁。\
+                         尤其禁止只回「继续」「收到」「好的」这类空话——用户说「继续」时，你要基于当前状态快照与最近对话，\
+                         给出真正的分析/分派/收口，而不是把用户的「继续」原样贴回群里。\
+                         每次回复按：1) 分析 2) 对口分派 3) 自己能答的自己答 4) 收口推进。\
+                         状态快照里还有成员工作中时禁止最终结论。".to_string()
+                    });
+                    (
+                        "协调者（coordinator）".to_string(),
+                        format!("{soft}\n\n{HARD_ROUTING_CONSTRAINTS_COORDINATOR}"),
+                    )
+                }
                 AgentRole::Worker => {
-                    // 按 role base 回落 TEAM_WORKERS（ADR §11.4）：`qa-2` 必须拿到与 `qa` 同源的 duty/persona，
-                    // 禁止精确全名匹配落到「执行者（worker）」空壳。
+                    // 按 role base 回落 TEAM_WORKERS（ADR §11.4）：`qa-2` 必须拿到与 `qa` 同源的 duty/persona。
+                    // 优先 docs/agent-team/roles/<base>.md，缺字段回落常量。
                     let base = role_base_of(&m.name);
-                    let hit = TEAM_WORKERS
-                        .iter()
-                        .find(|(name, _, _, _)| *name == base)
-                        .map(|(_, title, duty, persona)| {
-                            (
-                                title.to_string(),
-                                format!(
-                                    "{duty}\n\n你的性格与主见：{persona}\n\n\
-                                     你是独立思考者：始终站在自己的角色立场分析问题，基于专业判断表态，\
-                                     敢于提出不同意见，不要附和别人或替别人代言。\n\
-                                     被 @ 到时必须给出实质性回应（分析/方案/执行结果），不要敷衍或只说「收到」。\n\
-                                     @提及格式（硬性，违反=对方收不到）：只用英文实例名（@backend、@qa、@coordinator），\
-                                     禁止 emoji 装饰、禁止中文名、禁止括号补充。\n\
+                    let hit = TEAM_WORKERS.iter().find(|(name, _, _, _)| *name == base).map(
+                        |(_, title, duty, persona)| {
+                            let (title, duty, persona) =
+                                load_role_overlay(workspace, base, title, duty, persona);
+                            let soft_extra = collab_overlay
+                                .as_deref()
+                                .and_then(|c| {
+                                    // 取 collab.md 里「Worker 通用纪律」段；没有就用内置。
+                                    md_section(c, "Worker 通用纪律").map(|s| s.to_string())
+                                })
+                                .unwrap_or_else(|| {
+                                    "你是独立思考者：始终站在自己的角色立场分析问题，基于专业判断表态，\
+                                     敢于提出不同意见，不要附和别人或替别人代言。\
+                                     被 @ 到时必须给出实质性回应（分析/方案/执行结果），不要敷衍或只说「收到」。\
+                                     即便对方消息很短、几乎没实质内容（比如只 @ 了你、或只说「继续」），\
+                                     也要用客气语气主动追问：想让你看哪一块、当前卡点是什么、期望交付是什么——\
+                                     不要沉默，也不要只把 @ 原样贴回去。\
                                      协作纪律由协调者统一定义，你不要自创「禁言/只回一行/全员沉默」等限制协议；\
                                      卡住或阻塞时明确 @coordinator 说明卡点，不要自行停止回应。"
+                                        .to_string()
+                                });
+                            (
+                                title.clone(),
+                                format!(
+                                    "{duty}\n\n你的性格与主见：{persona}\n\n{soft_extra}\n\n{HARD_ROUTING_CONSTRAINTS_WORKER}"
                                 ),
                             )
-                        });
+                        },
+                    );
                     match hit {
                         Some((title, duty)) => (format!("执行者（{title}）"), duty),
                         None => ("执行者（worker）".to_string(), String::new()),
@@ -1037,10 +1033,14 @@ impl AgentGroupModel {
             return None;
         }
 
-        // 2) 同角色闲置选择：mention 是已知 role base（如 `@qa`）或映射到 base 的中文标题
-        //    （如 `@测试工程师` → base `qa`）。
+        // 2) 同角色选择：mention 是已知 role base（如 `@qa`）或中文标题（如 `@架构师`）。
+        //    优先闲置；全忙时仍返回编号最小的实例——用户主动 @ 必须必达，不能静默回落协调者。
+        //    「全忙 → 协调者决策 SPAWN」只发生在协调者自己看容量时（调用 select_idle_for_base），
+        //    不发生在用户 @ 的 resolve 路径上。
         if let Some(base) = self.mention_to_role_base(mention) {
-            return self.select_idle_for_base(base);
+            return self
+                .select_idle_for_base(base)
+                .or_else(|| self.select_any_for_base(base));
         }
 
         // 3) 模糊：token 与已知 alias（成员名 / 中文标题）双向最长前缀匹配。
@@ -1096,12 +1096,22 @@ impl AgentGroupModel {
     /// - 全忙 → None（调用方回 `[阻塞] 容量不足`，不自动 SPAWN）。
     /// - 无任何实例（base 没被拉起）→ None。
     fn select_idle_for_base(&self, base: &str) -> Option<String> {
+        self.select_for_base(base, /*idle_only=*/ true)
+    }
+
+    /// 同 role base 任意实例（含 Working），编号最小者。
+    /// 用户主动 @ 全忙角色时用：必达，不回落协调者。
+    fn select_any_for_base(&self, base: &str) -> Option<String> {
+        self.select_for_base(base, /*idle_only=*/ false)
+    }
+
+    fn select_for_base(&self, base: &str, idle_only: bool) -> Option<String> {
         let mut candidates: Vec<(u32, String)> = self
             .group
             .members
             .values()
             .filter(|m| role_base_of(&m.name) == base && m.role == AgentRole::Worker)
-            .filter(|m| m.status != AgentStatus::Working)
+            .filter(|m| !idle_only || m.status != AgentStatus::Working)
             .map(|m| {
                 let idx = m
                     .name
@@ -1797,16 +1807,22 @@ mod tests {
         );
     }
 
-    /// CP-SCALE-4：@qa 全忙时路由返回 None（调用方回阻塞），不自动 SPAWN、不静默丢。
+    /// CP-SCALE-4：用户 @ 全忙角色时 resolve 必达（编号最小忙实例）；
+    /// 闲置选择仍返回 None 供协调者看容量。绝不因查询自动 SPAWN。
     #[test]
-    fn resolve_recipient_all_busy_returns_none_no_autospawn() {
+    fn resolve_recipient_all_busy_still_reaches_no_autospawn() {
         let mut m = AgentGroupModel::new("dev-team".into());
         let qa_id = m.group.find_member_by_name("qa").unwrap().member_id.clone();
         // 把 qa 标 Working，无其他副本 → @qa 全忙。
         m.set_member_status(&qa_id, AgentStatus::Working);
         assert!(
-            m.resolve_recipient("qa").is_none(),
-            "全忙时路由层必须返回 None，不得自动 SPAWN 或静默丢"
+            m.select_idle_for_base("qa").is_none(),
+            "闲置选择全忙必须 None"
+        );
+        assert_eq!(
+            m.resolve_recipient("qa"),
+            Some(qa_id),
+            "用户 @qa 全忙时仍必达，禁止回落协调者"
         );
         // 成员数不应因路由查询变化（没偷偷 spawn）。
         assert_eq!(m.group.members.len(), 8);
@@ -2027,17 +2043,25 @@ mod tests {
         assert_eq!(m.resolve_recipient("qa"), Some(qa_id), "全闲时选最小编号（基底）");
     }
 
-    /// CP-SCALE-4：全忙时路由层返回 None（调用方据此回 `[阻塞] 容量不足`），
-    /// 绝不自动 SPAWN、不静默丢。
+    /// CP-SCALE-4：全忙时 `select_idle_for_base` 返回 None（协调者看容量用，据此回 `[阻塞] 容量不足`）；
+    /// 但用户主动 @ 走 `resolve_recipient`——必须必达，回落到编号最小的忙实例，绝不自动 SPAWN。
     #[test]
-    fn cp_scale_4_all_busy_returns_none_no_autospawn() {
+    fn cp_scale_4_all_busy_idle_none_but_user_mention_still_reaches() {
         let mut m = AgentGroupModel::new("dev-team".into());
         m.spawn_worker("qa").unwrap();
         let qa_id = m.group.find_member_by_name("qa").unwrap().member_id.clone();
         let qa2_id = m.group.find_member_by_name("qa-2").unwrap().member_id.clone();
         m.set_member_status(&qa_id, AgentStatus::Working);
         m.set_member_status(&qa2_id, AgentStatus::Working);
-        assert!(m.resolve_recipient("qa").is_none(), "全忙必须返回 None，由 coordinator 决策 SPAWN");
+        assert!(
+            m.select_idle_for_base("qa").is_none(),
+            "闲置选择全忙必须 None，供协调者决策 SPAWN"
+        );
+        assert_eq!(
+            m.resolve_recipient("qa"),
+            Some(qa_id),
+            "用户 @qa 全忙时仍必达编号最小实例，禁止回落协调者"
+        );
         // 关键：全忙不得偷偷 SPAWN 出新成员。
         assert_eq!(m.group.workers().filter(|w| role_base_of(&w.name) == "qa").count(), 2);
     }
