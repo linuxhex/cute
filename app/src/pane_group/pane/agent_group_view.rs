@@ -445,23 +445,25 @@ impl AgentGroupView {
         });
         self.scroll_state.scroll_to(f32::MAX.into_pixels());
 
-        // 3. 决定谁来回话（P0 路由规则，真源在 crate 的 resolve_dispatch_targets，单测覆盖 TC-01~03）：
-        //    - 显式 @all / @所有人 / @全员 → 扇出给全体成员（含协调者）；
-        //    - 普通 @(具体成员) → 只打被提及者（不去重，由 dispatch 去重）；
-        //    - 无 @ → 只打协调者，禁止无 @ 时扇出全员。
-        //    - 用户 @ 了具体人时，绝不把协调者塞进 targets——协调者不转发用户消息。
+        // 3. 决定谁来回话（路由规则）：
+        //    - 无 @ 或 @all → 扇出给全体成员（含协调者）：用户没指定具体人 = 「大家都看下」。
+        //    - @(具体成员) → 只打被提及者，且去掉协调者（协调者不转发用户消息）。
         let coordinator_id = self.model.as_ref(ctx).coordinator_id();
-        let mentions_hit = cute_agent_group::parse_mentions(&trimmed)
+        let mentions = cute_agent_group::parse_mentions(&trimmed);
+        let mentions_hit = mentions
             .iter()
             .any(|name| name != "all" && name != "所有人" && name != "全员");
         let mut targets: Vec<String> = {
             let model = self.model.as_ref(ctx);
-            cute_agent_group::resolve_dispatch_targets(
-                &trimmed,
-                &model.coordinator_id(),
-                &model.ordered_member_ids(),
-                |name| model.resolve_recipient(name),
-            )
+            if mentions_hit {
+                mentions
+                    .iter()
+                    .filter_map(|name| model.resolve_recipient(name))
+                    .collect()
+            } else {
+                // 无 @ 或 @all：全员都看。
+                model.ordered_member_ids()
+            }
         };
         if mentions_hit {
             // 用户明确 @ 了具体人：去掉协调者，避免协调者复读用户消息。
