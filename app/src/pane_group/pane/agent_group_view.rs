@@ -446,10 +446,13 @@ impl AgentGroupView {
         self.scroll_state.scroll_to(f32::MAX.into_pixels());
 
         // 3. 决定谁来回话（路由规则）：
-        //    - 无 @ 或 @all → 扇出给全体成员（含协调者）：用户没指定具体人 = 「大家都看下」。
+        //    - 无 @ → 只派协调者：实测单个 claude -p 要 7~13s，全员扇出 8 个排队 40s+ 太卡。
+        //      协调者拿到后自行分析、按职责 @ 相关角色，轻且快。
+        //    - @all / @所有人 / @全员 → 扇出全体（用户显式要大家都看）。
         //    - @(具体成员) → 只打被提及者，且去掉协调者（协调者不转发用户消息）。
         let coordinator_id = self.model.as_ref(ctx).coordinator_id();
         let mentions = cute_agent_group::parse_mentions(&trimmed);
+        let is_broadcast = cute_agent_group::is_broadcast_mention(&trimmed);
         let mentions_hit = mentions
             .iter()
             .any(|name| name != "all" && name != "所有人" && name != "全员");
@@ -460,9 +463,11 @@ impl AgentGroupView {
                     .iter()
                     .filter_map(|name| model.resolve_recipient(name))
                     .collect()
-            } else {
-                // 无 @ 或 @all：全员都看。
+            } else if is_broadcast {
                 model.ordered_member_ids()
+            } else {
+                // 无 @：只派协调者，由它分析后 @ 相关角色。
+                vec![coordinator_id.clone()]
             }
         };
         if mentions_hit {
