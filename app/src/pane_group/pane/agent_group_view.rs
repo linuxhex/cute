@@ -588,6 +588,37 @@ impl AgentGroupView {
         let recipient_for_runner = recipient.clone();
         let task_id_for_cb = task_id.clone();
 
+        // 3s ack：CLI 没在 3s 内返回真实回复，就先以该成员身份回一句「收到，正在处理：xxx」，
+        // 让用户知道消息没石沉大海。真回复到了再补上（ack 标志防重复推）。
+        // 用独立 spawn：定时器回调在 ViewContext 里，能直接 update_model。
+        let ack_sent = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let ack_task_desc = trigger.chars().take(30).collect::<String>();
+        let ack_member_id = recipient.clone();
+        let ack_model = self.model.clone();
+        let ack_sent_for_timer = ack_sent.clone();
+        ctx.spawn(
+            async move {
+                tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+                // CAS false→true：只有第一个到的（定时器 or outcome）能成功。
+                ack_sent_for_timer
+                    .compare_exchange(false, true, std::sync::atomic::Ordering::SeqCst, std::sync::atomic::Ordering::SeqCst)
+                    .is_ok()
+            },
+            move |me, ack_due, ctx| {
+                if !ack_due {
+                    return;
+                }
+                ctx.update_model(&ack_model, |m, _| {
+                    m.push_agent_reply(
+                        &ack_member_id,
+                        format!("收到，正在处理：{ack_task_desc}"),
+                    );
+                });
+                me.scroll_state.scroll_to(f32::MAX.into_pixels());
+                ctx.notify();
+            },
+        );
+
         ctx.spawn(
             async move {
                 // max_inflight 排队：名额满时在这里 await，而不是把成员标 Blocked。
@@ -617,6 +648,13 @@ impl AgentGroupView {
                 outcome
             },
             move |me, outcome, ctx| {
+            // 真回复到了：抢先把 ack 标志置 true，挡掉 3s 定时器的重复 ack。
+            let _ = ack_sent.compare_exchange(
+                false,
+                true,
+                std::sync::atomic::Ordering::SeqCst,
+                std::sync::atomic::Ordering::SeqCst,
+            );
             // 终态回写：成功→Completed，超时/错误→Failed，取消→Cancelled。
             let task_status = if outcome.cancelled {
                 cute_agent_group::TaskStatus::Cancelled
