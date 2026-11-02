@@ -7,6 +7,8 @@
 //! - 本 crate 只负责内存状态编排与消息路由元数据，**不 spawn 任何进程**；
 //!   真正的 agent 启动由 app 层对接 cute 已有的本地 harness 管道（`claude` / `codex` 等 CLI）。
 
+pub mod signals;
+
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use uuid::Uuid;

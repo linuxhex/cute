@@ -409,7 +409,7 @@ impl AgentGroupModel {
 /// 每个角色优先使用的 cwork 技能（提示词里明确告知，让 agent 真去调用而不是空谈）。
 fn skills_for_name(name: &str) -> &'static str {
     match name {
-        "coordinator" => "cwork-do（拆解目标、调度执行）、cwork-commit（收敛后提交）",
+        "coordinator" => "cwork-do（拆解目标、调度执行）、cwork-implement（实现阶段：写计划→分派执行→部署实测→收敛验证）、cwork-commit（收敛后提交）",
         "product-manager" => "cwork-requirement（查需求范围）、cwork-doc（写技术/需求方案）",
         "architect" => "cwork-doc（技术方案设计）、cwork-code（找代码/看调用链）",
         "ui-ux" => "ui-ux-pro-max / design-grill（界面设计与设计方向确认）",
@@ -606,6 +606,11 @@ impl AgentGroupModel {
                         - 构建 / 部署 / 容器化 / CI / 监控告警 → @devops\n\
                         - 测试用例 / 自动化测试 / 回归验证 / 质量结论 → @qa\n\
                      3) 自己能答的就自己答：澄清问题、进度汇总、方案取舍、路径建议、权限/阻塞升级——这些不要硬派给别人。\n\
+                     4) 收口与推进（参考 cwork-implement 的「执行→部署→实测→收敛」循环，双证据收敛才算完成）：\n\
+                        - worker 报「已落地/已完成」时不要就此结束：先验证（编译/跑测试/看改动文件），再决定下一步——\
+                          需要质量验收 → @qa；需要部署实测 → @devops；验证通过 → 用 cwork-commit 提交并向用户汇总\n\
+                          （改了哪些文件、测试结果、是否已提交）。\n\
+                        - 全部 worker 空闲且无待办时，主动向用户汇报本轮结论并询问下一步，不要静默结束。\n\
                      硬约束：\n\
                      - 测试工程师 @qa 只接测试与质量类任务——不要把写业务功能、改界面、写后端逻辑、部署运维等非测试任务派给 @qa；\
                        反过来，涉及测试、验证、回归、质量把关的任务必须派给 @qa，不要派给实现角色替测。\n\
@@ -624,6 +629,9 @@ impl AgentGroupModel {
                                 title.to_string(),
                                 format!(
                                     "{duty}\n\n你的性格与主见：{persona}\n\n\
+                                     你是独立思考者：始终站在自己的角色立场分析问题，基于专业判断表态，\
+                                     敢于提出不同意见，不要附和别人或替别人代言。\n\
+                                     被 @ 到时必须给出实质性回应（分析/方案/执行结果），不要敷衍或只说「收到」。\n\
                                      协作纪律由协调者统一定义，你不要自创「禁言/只回一行/全员沉默」等限制协议；\
                                      卡住或阻塞时明确 @coordinator 说明卡点，不要自行停止回应。"
                                 ),

@@ -79,9 +79,10 @@ const AVATAR_SIZE: f32 = 28.;
 const MAX_INPUT_HEIGHT: f32 = 120.;
 /// agent 间 @ 触发链的最大深度（用户消息算深度 0），防止互相 @ 形成死循环。
 const MAX_PEER_HOPS: usize = 2;
-/// 同一轮里协调者允许被 worker 反问再入的最大次数。
-/// 不限次会 A↔协调者 互相 @ 打转；0 等于禁用澄清回路，worker 报 [阻塞] 后对话死链。
-const MAX_COORDINATOR_REENTRIES: usize = 2;
+/// 同一轮里协调者允许被 worker 反问/汇报再入的最大次数。
+/// 不限次会 A↔协调者 互相 @ 打转；太小会漏掉后到的完成汇报（两个 worker 先后
+/// 报完成时，第 3 次起就被吞），对话死链。实测 2 不够，取 4。
+const MAX_COORDINATOR_REENTRIES: usize = 4;
 
 /// Agent Group Chat 视图
 pub struct AgentGroupView {
@@ -454,9 +455,10 @@ impl AgentGroupView {
                 return;
             }
 
-            // 从回复里解析 @其他成员，触发对方在群里发言（agent 间互发消息）
-            // 协调者特判：worker 反问协调者（澄清/阻塞指认）不看 spoken 去重，
-            // 否则协调者本轮已发言就永远不再回应，对话死链；只限再入次数防打转。
+            // 从回复里解析 @其他成员，触发对方在群里发言（agent 间互发消息）。
+            // 原则：被 @ 就要有响应——worker 之间不再按 spoken 去重（去重会吞掉
+            // 后到的点名，比如 A 已发言又被 B 点名）；死循环由 MAX_PEER_HOPS
+            // 深度上限兜住。协调者额外限再入次数，防止多人齐 @ 协调者打转。
             let model = me.model.as_ref(ctx);
             let coordinator_id = model.coordinator_id();
             let sender_name = model.member_name(&recipient);
@@ -475,11 +477,9 @@ impl AgentGroupView {
                             if peer_id == recipient || peers.contains(&peer_id) {
                                 continue;
                             }
-                            if peer_id == coordinator_id {
-                                if coordinator_reentries >= MAX_COORDINATOR_REENTRIES {
-                                    continue;
-                                }
-                            } else if spoken_snapshot.contains(&peer_id) {
+                            if peer_id == coordinator_id
+                                && coordinator_reentries >= MAX_COORDINATOR_REENTRIES
+                            {
                                 continue;
                             }
                             peers.push(peer_id);
