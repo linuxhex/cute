@@ -20,7 +20,9 @@ pub const AGENT_GROUP_DEFAULT_MAX_INFLIGHT: usize = 2;
 pub const AGENT_GROUP_MAX_INFLIGHT_HARD_CAP: usize = 5;
 
 /// 单次 CLI 硬超时默认值（秒）。超时必须 kill 子进程，不能只标失败文案。
-pub const AGENT_GROUP_CLI_TIMEOUT_SECS: u64 = 600;
+/// 120s：群聊要求即时反馈，超过 2 分钟用户体感「卡死」。
+/// 需要长跑（深度实现/部署）时用 env `CUTE_AGENT_GROUP_CLI_TIMEOUT_SECS` 调高。
+pub const AGENT_GROUP_CLI_TIMEOUT_SECS: u64 = 120;
 
 /// 超时秒数的环境变量名。测试/演示环境用它覆盖，避免被 600s 门禁卡死。
 pub const AGENT_GROUP_CLI_TIMEOUT_ENV: &str = "CUTE_AGENT_GROUP_CLI_TIMEOUT_SECS";
