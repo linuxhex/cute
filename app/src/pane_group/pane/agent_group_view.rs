@@ -512,22 +512,17 @@ impl AgentGroupView {
                 .unwrap_or(false)
         };
         if already_busy {
-            let name = self.model.as_ref(ctx).member_name(&recipient);
+            // 静默排队：不打 System 提示（用户不需要看到「已排队」文案）。
+            // 当前回合结束（close_task 回调）后自动弹出再开一轮。
             self.pending_turns
                 .entry(recipient.clone())
                 .or_default()
                 .push((trigger, routing_hint));
-            ctx.update_model(&self.model, |m, _| {
-                m.push_system_notice(format!(
-                    "@{name} 正在工作中，你的点名已排队，当前回合结束后立刻回应。"
-                ));
-            });
             log::info!(
                 target: "agent_group",
                 "agent_group_turn_queued member={recipient} depth={depth} queue_len={}",
                 self.pending_turns.get(&recipient).map(|q| q.len()).unwrap_or(0)
             );
-            self.scroll_state.scroll_to(f32::MAX.into_pixels());
             ctx.notify();
             return;
         }
@@ -1387,6 +1382,8 @@ impl TypedActionView for AgentGroupView {
                 // 标志置位后新一轮发送会重新清 false，不会误伤下一条消息。
                 self.cancelled
                     .store(true, std::sync::atomic::Ordering::SeqCst);
+                // 停止本轮时一并清掉积压排队，避免 Stop 后幽灵回合一个个弹出来。
+                self.pending_turns.clear();
                 let any_working = {
                     let model = self.model.as_ref(ctx);
                     model
