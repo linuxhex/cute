@@ -449,7 +449,12 @@ impl AgentGroupView {
         //    - 显式 @all / @所有人 / @全员 → 扇出给全体成员（含协调者）；
         //    - 普通 @(具体成员) → 只打被提及者（不去重，由 dispatch 去重）；
         //    - 无 @ → 只打协调者，禁止无 @ 时扇出全员。
-        let targets: Vec<String> = {
+        //    - 用户 @ 了具体人时，绝不把协调者塞进 targets——协调者不转发用户消息。
+        let coordinator_id = self.model.as_ref(ctx).coordinator_id();
+        let mentions_hit = cute_agent_group::parse_mentions(&trimmed)
+            .iter()
+            .any(|name| name != "all" && name != "所有人" && name != "全员");
+        let mut targets: Vec<String> = {
             let model = self.model.as_ref(ctx);
             cute_agent_group::resolve_dispatch_targets(
                 &trimmed,
@@ -458,6 +463,14 @@ impl AgentGroupView {
                 |name| model.resolve_recipient(name),
             )
         };
+        if mentions_hit {
+            // 用户明确 @ 了具体人：去掉协调者，避免协调者复读用户消息。
+            targets.retain(|id| *id != coordinator_id);
+            // 若去掉后空了（@ 的人没命中任何成员），仍回落协调者兜底。
+            if targets.is_empty() {
+                targets.push(coordinator_id);
+            }
+        }
 
         // 带截图时把文件路径附进 trigger：agent 用 Read 工具就能看图（气泡里只显示缩略图）。
         let trigger = if image_paths.is_empty() {
