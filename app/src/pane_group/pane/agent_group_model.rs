@@ -291,6 +291,96 @@ const TEAM_WORKERS: &[(&str, &str, &str, &str)] = &[
     ),
 ];
 
+/// `@` 提及格式等路由硬约束——锁在代码，不开放给 `docs/agent-team/` 覆盖。
+/// 违反会导致消息派不出去，所以绝不能让可编辑规范冲掉。
+const HARD_ROUTING_CONSTRAINTS_COORDINATOR: &str = "\
+硬约束（锁死，改 docs/agent-team 无效）：\n\
+- @提及格式：只用英文实例名，如 @backend、@qa、@architect；\
+  禁止 emoji 装饰、禁止中文名、禁止括号补充（写 @backend，不写 @⚙️后端工程师 (backend)）；\
+  副本用编号（@qa-2）。群成员列表见下方「群成员」。\n\
+- SPAWN/DESPAWN 信号契约与扩编权：同角色过载时由你发 `SPAWN:<role-base>`；\
+  扩编是协调者特权，禁止 worker 私自发 SPAWN；禁止只口头说「再拉一个」而不发信号。\
+  回收发 `DESPAWN:<instance>`；Working 或有在途任务的实例会被拒绝。\n\
+- 禁止发明「只回一行 / 全员沉默 / 10 分钟禁言」这类过度限制协议。";
+
+const HARD_ROUTING_CONSTRAINTS_WORKER: &str = "\
+@提及格式（硬性，违反=对方收不到）：只用英文实例名（@backend、@qa、@coordinator），\
+禁止 emoji 装饰、禁止中文名、禁止括号补充。";
+
+/// 从 markdown 文本里取 `## 标题` 到下一个 `##`/`---` 之间的正文。
+fn md_section<'a>(src: &'a str, heading: &str) -> Option<&'a str> {
+    let marker = format!("## {heading}");
+    let start = src.find(&marker)?;
+    let after = &src[start + marker.len()..];
+    let end = after
+        .find("\n## ")
+        .or_else(|| after.find("\n---"))
+        .unwrap_or(after.len());
+    let body = after[..end].trim();
+    if body.is_empty() {
+        None
+    } else {
+        Some(body)
+    }
+}
+
+/// 从 frontmatter 取 `key: value`。
+fn md_frontmatter_value<'a>(src: &'a str, key: &str) -> Option<&'a str> {
+    let rest = src.strip_prefix("---")?;
+    let end = rest.find("\n---")?;
+    let block = &rest[..end];
+    for line in block.lines() {
+        let line = line.trim();
+        if let Some(v) = line.strip_prefix(key).and_then(|s| s.strip_prefix(':')) {
+            let v = v.trim();
+            if !v.is_empty() {
+                return Some(v);
+            }
+        }
+    }
+    None
+}
+
+/// 读 `docs/agent-team/collab.md`；缺失则 None（回落代码内置协调者/worker 纪律）。
+fn load_collab_overlay(workspace: &std::path::Path) -> Option<String> {
+    let path = workspace.join("docs/agent-team/collab.md");
+    let text = std::fs::read_to_string(&path).ok()?;
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed.to_string())
+    }
+}
+
+/// 读 `docs/agent-team/roles/<base>.md`；返回 (title, duty, persona)，缺字段用默认填。
+fn load_role_overlay(
+    workspace: &std::path::Path,
+    base: &str,
+    default_title: &str,
+    default_duty: &str,
+    default_persona: &str,
+) -> (String, String, String) {
+    let path = workspace.join(format!("docs/agent-team/roles/{base}.md"));
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return (
+            default_title.to_string(),
+            default_duty.to_string(),
+            default_persona.to_string(),
+        );
+    };
+    let title = md_frontmatter_value(&text, "title")
+        .unwrap_or(default_title)
+        .to_string();
+    let duty = md_section(&text, "职责")
+        .unwrap_or(default_duty)
+        .to_string();
+    let persona = md_section(&text, "性格")
+        .unwrap_or(default_persona)
+        .to_string();
+    (title, duty, persona)
+}
+
 /// Agent Group 群聊运行时状态。
 pub struct AgentGroupModel {
     pub group: AgentGroup,
