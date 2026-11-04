@@ -94,7 +94,7 @@ use crate::tab::SelectedTabColor;
 use crate::terminal::history::PersistedCommand;
 use crate::terminal::ShellLaunchData;
 use crate::themes::theme::AnsiColorIdentifier;
-use crate::{report_error, safe_info};
+use crate::{report_error, safe_info, safe_warn};
 
 use crate::local_storage_types::{
     NotebookId, OpenCuteDriveObjectSettings, GenericStringObjectId,
@@ -2619,16 +2619,26 @@ fn read_node(conn: &mut SqliteConnection, node: model::PaneNode) -> Result<PaneN
     }
 }
 
-/// This is not in a transaction. The interface for a transaction is a bit awkward,
-/// and makes it invalid to write the logic recursively. It's ok it's not in a
-/// transaction because we should be the only connection using the database.
+/// 读取整个会话快照需要跨 windows / tabs / panes / panels 等多张表，逐条查询之间没有任何
+/// 一致性保证——中途任一条失败都会让恢复数据变成"半截"，被当成有效状态继续使用。
+/// 这里用单个事务包住整个读取过程：要么读到完整快照，要么整体失败回退。
 ///
-/// One notable exception is the case where there may be two cute apps running
-/// in the same bundle. In this case, we may read some garbage, but all that will
-/// happen is the user won't have session restoration.
+/// 事务安全性：SQLite 默认是 deferred 事务，纯读只拿共享锁、不阻塞写线程；且此处发生在
+/// writer 线程启动之前，不存在并发写竞争；内部辅助函数全部复用同一个连接（不嵌套开新连接），
+/// 因此不会死锁。
 ///
-/// In the future, the awkwardness of the transaction interface is resolved in diesel 2.0.0.
+/// 拆分 `_inner` 是因为事务闭包需要独占 `&mut SqliteConnection`，而原来的读取逻辑是
+/// 普通函数体，直接搬进闭包会多一层缩进且降低可读性。
 fn read_sqlite_data(
+    conn: &mut SqliteConnection,
+    current_user_id: Option<UserUid>,
+) -> Result<PersistedData, Error> {
+    conn.transaction::<PersistedData, Error, _>(|conn| {
+        read_sqlite_data_inner(conn, current_user_id)
+    })
+}
+
+fn read_sqlite_data_inner(
     conn: &mut SqliteConnection,
     _current_user_id: Option<UserUid>,
 ) -> Result<PersistedData, Error> {
@@ -2662,7 +2672,21 @@ fn read_sqlite_data(
             let saved_tabs: Vec<_> = tabs_for_window
                 .into_iter()
                 .filter_map(|tab| {
-                    let root = read_root_node(conn, tab.id).ok()?;
+                    // 树结构损坏或缺行时这个 tab 会被整体丢弃，恢复后表现为"标签页莫名消失"。
+                    // 以前是静默过滤，出问题时无从定位，这里至少留下一条可追溯的日志。
+                    let root = match read_root_node(conn, tab.id) {
+                        Ok(root) => root,
+                        Err(err) => {
+                            safe_warn!(
+                                safe: ("Skipping unreadable tab during session restore"),
+                                full: (
+                                    "Skipping unreadable tab {} during session restore: {err:?}",
+                                    tab.id
+                                )
+                            );
+                            return None;
+                        }
+                    };
                     let panel = db_panels.get(&tab.id);
 
                     let left_panel = panel

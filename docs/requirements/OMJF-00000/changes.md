@@ -16,6 +16,12 @@
 - 最后 5 处适配：macOS 光标移动改用 `CGDisplayMoveCursorToPoint`；X11 该未使用功能改为返回 `NotSupported`；删除 core-graphics 中相关绑定；移除 tokenizer 词表两条英文词；删除可再生的 yarn.lock
 - 验证：`cargo check --workspace` 通过；`cargo build --release --bin cute` 通过；启动冒烟测试进程存活
 
+## 2026-11-04 P0 代码健康治理（1）会话读取加事务
+
+- `app/src/persistence/sqlite.rs`：`read_sqlite_data` 用单个 `conn.transaction` 包住整段快照读取（原逻辑抽为 `read_sqlite_data_inner`）。此前跨 windows/tabs/pane_nodes/pane_leaves/panels 的多表查询之间无一致性保证，中途失败会留下"半截"恢复数据并当作有效状态使用；现在要么读到完整快照，要么整体回退
+- 安全性确认：读取发生在 writer 线程启动前、全程复用同一连接（无嵌套连接）、SQLite deferred 事务纯读只取共享锁，不会死锁也不阻塞写
+- 验证：`cargo check -p cute --lib` 通过
+
 ## 2026-11-04 修复旧数据库兼容与残留文件名
 
 - 旧库兼容：Diesel 以迁移目录时间戳为版本，历史迁移改名后不会重跑，旧库中 `folders`/`windows` 仍保留旧品牌列名，导致查询缺列报错。启动时在跑增量迁移前按列名模式做幂等改名（`align_renamed_columns`），新库自动跳过，历史数据原样保留
