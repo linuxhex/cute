@@ -31,6 +31,8 @@ pub enum HeaderToolbarItemKind {
     AgentManagement,
     CodeReview,
     AgentGroup,
+    /// "N" 入口：工作台面板（待办 / 消息 / 对话），背后接 Obsidian MCP。
+    AgentNote,
     NotificationsMailbox,
 }
 
@@ -42,6 +44,7 @@ impl HeaderToolbarItemKind {
             Self::AgentManagement => "Agent Management",
             Self::CodeReview => "Code Review",
             Self::AgentGroup => "Agent Team",
+            Self::AgentNote => "工作台",
             Self::NotificationsMailbox => "Notifications",
         }
     }
@@ -53,6 +56,7 @@ impl HeaderToolbarItemKind {
             Self::AgentManagement => Icon::Grid,
             Self::CodeReview => Icon::Diff,
             Self::AgentGroup => Icon::AgentMode,
+            Self::AgentNote => Icon::Notebook,
             Self::NotificationsMailbox => Icon::Inbox,
         }
     }
@@ -79,6 +83,10 @@ impl HeaderToolbarItemKind {
             Self::CodeReview => cfg!(feature = "local_fs"),
             Self::AgentGroup => {
                 // Agent Group Chat 功能 - 只需要 AI 启用即可
+                AISettings::as_ref(app).is_any_ai_enabled(app)
+            }
+            Self::AgentNote => {
+                // 知识库对话入口，同样只需 AI 启用
                 AISettings::as_ref(app).is_any_ai_enabled(app)
             }
             Self::NotificationsMailbox => FeatureFlag::HOANotifications.is_enabled(),
@@ -116,7 +124,8 @@ impl HeaderToolbarItemKind {
     /// can hand them out without allocating — the toolbar is rebuilt every frame.
     pub(crate) const DEFAULT_LEFT: &'static [Self] =
         &[Self::TabsPanel, Self::ToolsPanel, Self::AgentManagement];
-    pub(crate) const DEFAULT_RIGHT: &'static [Self] = &[Self::AgentGroup, Self::CodeReview];
+    pub(crate) const DEFAULT_RIGHT: &'static [Self] =
+        &[Self::AgentGroup, Self::AgentNote, Self::CodeReview];
 
     /// All toolbar item variants (availability filtering is done at the call site).
     pub fn all_items() -> Vec<Self> {
@@ -125,6 +134,7 @@ impl HeaderToolbarItemKind {
             Self::ToolsPanel,
             Self::AgentManagement,
             Self::AgentGroup,
+            Self::AgentNote,
             Self::CodeReview,
             Self::NotificationsMailbox,
         ]

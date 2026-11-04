@@ -78,6 +78,7 @@ mod window_settings;
 // or not the function/type is used by another crate that pulls in this one as
 // a dependency.
 pub mod ai_assistant;
+pub mod workbench_panel;
 pub mod appearance;
 pub mod channel;
 pub mod editor;

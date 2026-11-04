@@ -170,6 +170,7 @@ use crate::ai::persisted_workspace::PersistedWorkspace;
 use crate::ai::conversation_utils;
 use crate::ai_assistant::execution_context::CuteAiExecutionContext;
 use crate::ai_assistant::panel::{AIAssistantPanelEvent, AIAssistantPanelView};
+use crate::workbench_panel::WorkbenchPanelView;
 use crate::ai_assistant::{AskAIType, AI_ASSISTANT_FEATURE_NAME, AI_ASSISTANT_LOGO_COLOR};
 use crate::app_state::{
     LeafContents, LeafSnapshot, LeftPanelDisplayedTab, LeftPanelSnapshot, NotebookPaneSnapshot,
@@ -829,6 +830,7 @@ pub struct Workspace {
     settings_file_error: Option<crate::settings::SettingsFileError>,
     settings_error_banner_dismissed: bool,
     ai_assistant_panel: ViewHandle<AIAssistantPanelView>,
+    workbench_panel: ViewHandle<WorkbenchPanelView>,
     should_show_ai_assistant_warm_welcome: bool,
     ai_assistant_close_warm_welcome_mouse_state_handle: MouseStateHandle,
     workflow_modal: ViewHandle<WorkflowModal>,
@@ -2734,6 +2736,9 @@ impl Workspace {
         let ai_assistant_panel =
             Self::build_ai_assistant_panel_view(ctx, server_api.clone(), ai_client.clone());
 
+        let workbench_panel =
+            ctx.add_view(|ctx| WorkbenchPanelView::new(ctx));
+
         ctx.observe(&tips_completed, Workspace::on_tips_model_changed);
 
         ctx.subscribe_to_model(
@@ -2949,6 +2954,7 @@ impl Workspace {
             settings_file_error,
             settings_error_banner_dismissed: false,
             ai_assistant_panel,
+            workbench_panel,
             should_show_ai_assistant_warm_welcome,
             ai_assistant_close_warm_welcome_mouse_state_handle: Default::default(),
             suggested_agent_mode_workflow_modal,
@@ -17305,6 +17311,76 @@ impl Workspace {
         .finish()
     }
 
+    /// Renders the Notes ("N") toolbar button — opens a knowledge-base conversation
+    /// (notes / todos backed by the Obsidian MCP server). Styled identically to the
+    /// Agent Group "T" button and placed to its right by default.
+    fn render_agent_note_button(
+        &self,
+        appearance: &Appearance,
+        ctx: &AppContext,
+    ) -> Box<dyn Element> {
+        let theme = appearance.theme();
+        let font_color = theme.sub_text_color(theme.background());
+
+        let label = Text::new_inline("N", appearance.ui_font_family(), 14.)
+            .with_color(font_color.into_solid())
+            .with_style(Properties::default().weight(Weight::Semibold))
+            .finish();
+
+        let default_styles = UiComponentStyles {
+            font_color: Some(font_color.into()),
+            font_size: Some(14.),
+            font_weight: Some(Weight::Semibold),
+            font_family_id: Some(appearance.ui_font_family()),
+            height: Some(24.),
+            border_radius: Some(CornerRadius::with_all(Radius::Pixels(4.))),
+            border_width: Some(0.),
+            padding: Some(Coords {
+                top: 0.,
+                bottom: 0.,
+                left: 4.,
+                right: 4.,
+            }),
+            ..Default::default()
+        };
+
+        let hover_styles = UiComponentStyles {
+            background: Some(theme.surface_2().into()),
+            ..default_styles
+        };
+
+        let clicked_styles = UiComponentStyles {
+            background: Some(theme.background().into()),
+            ..default_styles
+        };
+
+        let button = Button::new(
+            self.mouse_states.agent_note_button.clone(),
+            default_styles,
+            Some(hover_styles),
+            Some(clicked_styles),
+            None,
+        )
+        .with_custom_label(label);
+
+        let hoverable = button
+            .with_tooltip(self.render_tab_bar_icon_button_tooltip(
+                appearance,
+                "工作台".to_string(),
+                keybinding_name_to_display_string("workspace:toggle_agent_note", ctx),
+            ))
+            .build()
+            .on_click(move |ctx, _, _| {
+                ctx.dispatch_typed_action(WorkspaceAction::ToggleAgentNote);
+            });
+
+        SavePosition::new(
+            Container::new(Align::new(hoverable.finish()).finish()).finish(),
+            "workspace:agent_note_button",
+        )
+        .finish()
+    }
+
     /// Renders an invisible rect for detecting hovers over the tab bar.
     fn render_tab_bar_hover_area(&self) -> Box<dyn Element> {
         self.render_tab_bar_hoverable(
@@ -17766,6 +17842,7 @@ impl Workspace {
                 self.render_agent_management_view_button(appearance, ctx)
             }
             HeaderToolbarItemKind::AgentGroup => self.render_agent_group_button(appearance, ctx),
+            HeaderToolbarItemKind::AgentNote => self.render_agent_note_button(appearance, ctx),
             HeaderToolbarItemKind::CodeReview => self.render_right_panel_button(appearance, ctx),
             HeaderToolbarItemKind::NotificationsMailbox => {
                 self.render_notifications_mailbox_button(appearance, ctx)
@@ -19094,6 +19171,12 @@ impl Workspace {
                     ChildView::new(&self.ai_assistant_panel).finish(),
                     &PanelPosition::Right,
                 ))
+            } else if self.current_workspace_state.is_workbench_panel_open {
+                Some(self.render_panel(
+                    app,
+                    ChildView::new(&self.workbench_panel).finish(),
+                    &PanelPosition::Right,
+                ))
             } else {
                 log::warn!(
                     "is_right_panel_open() returned true, but neither the resource center nor AI \
@@ -19170,7 +19253,8 @@ impl Workspace {
             }
             HeaderToolbarItemKind::AgentManagement
             | HeaderToolbarItemKind::NotificationsMailbox
-            | HeaderToolbarItemKind::AgentGroup => None,
+            | HeaderToolbarItemKind::AgentGroup
+            | HeaderToolbarItemKind::AgentNote => None,
         }
     }
 
@@ -20643,6 +20727,43 @@ impl TypedActionView for Workspace {
 
                     ctx.notify();
                 }
+            }
+            ToggleAgentNote => {
+                // N 入口：切换右侧工作台面板的显示/隐藏。
+                if AISettings::as_ref(ctx).is_any_ai_enabled(ctx) {
+                    let is_open = !self.current_workspace_state.is_workbench_panel_open;
+                    self.current_workspace_state.is_workbench_panel_open = is_open;
+                    if is_open {
+                        // 打开工作台时关闭 AI 助手面板（同侧互斥）
+                        self.current_workspace_state.is_ai_assistant_panel_open = false;
+                        let pane_group = self.active_tab_pane_group().clone();
+                        pane_group.update(ctx, |pane_group, ctx| {
+                            pane_group.right_panel_open = true;
+                            ctx.notify();
+                        });
+                    } else {
+                        let pane_group = self.active_tab_pane_group().clone();
+                        pane_group.update(ctx, |pane_group, ctx| {
+                            if !self.current_workspace_state.is_ai_assistant_panel_open {
+                                pane_group.right_panel_open = false;
+                                ctx.notify();
+                            }
+                        });
+                    }
+                    ctx.notify();
+                }
+            }
+            ToggleWorkbenchPanel => {
+                // 关闭按钮触发的关闭
+                self.current_workspace_state.is_workbench_panel_open = false;
+                let pane_group = self.active_tab_pane_group().clone();
+                pane_group.update(ctx, |pane_group, ctx| {
+                    if !self.current_workspace_state.is_ai_assistant_panel_open {
+                        pane_group.right_panel_open = false;
+                        ctx.notify();
+                    }
+                });
+                ctx.notify();
             }
             ViewAgentRunsForEnvironment { environment_id } => {
                 if AISettings::as_ref(ctx).is_any_ai_enabled(ctx)

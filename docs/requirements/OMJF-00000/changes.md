@@ -38,3 +38,13 @@
 
 - 旧库兼容：Diesel 以迁移目录时间戳为版本，历史迁移改名后不会重跑，旧库中 `folders`/`windows` 仍保留旧品牌列名，导致查询缺列报错。启动时在跑增量迁移前按列名模式做幂等改名（`align_renamed_columns`），新库自动跳过，历史数据原样保留
 - 文件名/目录名：删除与 `cute-ui-guidelines`、`test-cute-ui` 内容完全相同的旧品牌副本目录；`crates/cuteui_core/src/elements/flex` 下的旧品牌布局调试文档重命名为 `CUTE.md`
+
+## 2026-11-04 N 入口（知识库对话）
+
+- `app/src/workspace/header_toolbar_item.rs`：新增枚举变体 `AgentNote`（标签 "Notes"，图标 `Icon::Notebook`）；`DEFAULT_RIGHT` 改为 `[AgentGroup, AgentNote, CodeReview]`，N 位于 T 右侧；`is_supported` 要求 AI 启用；`is_panel` 为 false；`all_items` 补入
+- `app/src/workspace/util.rs`：`WorkspaceMouseStates` 增加 `agent_note_button`
+- `app/src/workspace/action.rs`：新增 `WorkspaceAction::ToggleAgentNote`；`should_save_app_state_on_action` 补入
+- `app/src/workspace/view.rs`：新增 `render_agent_note_button`（镜像 T 按钮，字母 "N"，tooltip "Notes / knowledge base"）；`render_header_toolbar_button` / `render_config_panel` 补分支；`handle_action` 中 `ToggleAgentNote` 复用 `add_terminal_tab_with_new_agent_view` 打开知识库对话
+- 知识库地基（不在仓库内）：`~/Documents/Notes/`（含 `.obsidian/`、`认知/`、`待办/`、`inbox.md`）；`~/.cute-oss/.mcp.json` 注册 `obsidian-mcp@2`（`npx -y obsidian-mcp@2 serve --vault notes=/Users/caomunian/Documents/Notes`）
+- 页签 hover 显示窗口 agent 会话名：`app/src/tab.rs` 新增 `get_window_agent_conversation_title`，`get_tooltip_message` 优先返回窗口级专注会话标题
+- 待办：N 每次点击新建一个 agent 会话 Tab（尚未做「同一会话持久化」，后续迭代补）

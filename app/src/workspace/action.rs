@@ -580,6 +580,10 @@ pub enum WorkspaceAction {
     },
     ToggleAgentManagementView,
     ToggleAgentGroup,
+    /// "N" 入口：打开知识库对话（笔记 / 待办）。
+    ToggleAgentNote,
+    /// 切换右侧工作台面板的显示/隐藏。
+    ToggleWorkbenchPanel,
     ViewAgentRunsForEnvironment {
         environment_id: String,
     },
@@ -904,6 +908,8 @@ impl WorkspaceAction {
             | ToggleNotificationMailbox { .. }
             | ToggleAgentManagementView
             | ToggleAgentGroup
+            | ToggleAgentNote
+            | ToggleWorkbenchPanel
             | ViewAgentRunsForEnvironment { .. }
             | ToggleAIDocumentPane { .. }
             | HideAIDocumentPanes

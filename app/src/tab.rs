@@ -61,6 +61,8 @@ use crate::workspace::{
     TAB_BAR_HEIGHT,
 };
 use crate::BlocklistAIHistoryModel;
+use crate::ai::active_agent_views_model::ActiveAgentViewsModel;
+use crate::ai::agent_conversations_model::AgentConversationsModel;
 
 pub const TAB_BAR_BORDER_HEIGHT: f32 = 1.0;
 
@@ -1056,6 +1058,13 @@ impl<'a> TabComponent<'a> {
         tab: &TabData,
         ctx: &AppContext,
     ) -> Option<String> {
+        // First, try to show the current window's focused agent conversation title.
+        // This gives users a quick way to see which agent session is active in the window.
+        if let Some(window_title) = Self::get_window_agent_conversation_title(tab, ctx) {
+            return Some(window_title);
+        }
+
+        // Fall back to the tab's own agent task tooltip if it's an agent indicator
         if Self::is_agent_task_indicator(indicator) {
             return Self::get_agent_task_tooltip_message(tab, ctx);
         }
@@ -1099,6 +1108,29 @@ impl<'a> TabComponent<'a> {
         let truncated_name = truncate_from_end(&trimmed_title, MAX_TOOLTIP_LENGTH);
 
         Some(truncated_name)
+    }
+
+    /// Get the current window's focused agent conversation title.
+    /// This is used to show the window-level agent session name in tab tooltips.
+    fn get_window_agent_conversation_title(tab: &TabData, ctx: &AppContext) -> Option<String> {
+        let window_id = tab.pane_group.window_id(ctx);
+        let focused_conversation = ActiveAgentViewsModel::as_ref(ctx)
+            .get_focused_conversation(window_id)?;
+
+        // Convert ConversationOrTaskId to AgentConversationEntryId
+        let entry_id = focused_conversation.into();
+
+        // Get the entry and extract the title
+        let entry = AgentConversationsModel::as_ref(ctx)
+            .get_entry_by_id(&entry_id, ctx)?;
+
+        let title = entry.display.title.trim().to_owned();
+        if title.is_empty() {
+            return None;
+        }
+
+        // Truncate to prevent rendering issues
+        Some(truncate_from_end(&title, MAX_TOOLTIP_LENGTH))
     }
 
     /// Check if the given indicator is an agent task indicator
