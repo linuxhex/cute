@@ -95,7 +95,7 @@ pub enum ServiceAgreementType {
 pub struct Tier {
     pub name: String,
     pub description: String,
-    pub warp_ai_policy: Option<WarpAiPolicy>,
+    pub warp_ai_policy: Option<CuteAiPolicy>,
     pub team_size_policy: Option<TeamSizePolicy>,
     pub shared_notebooks_policy: Option<SharedNotebooksPolicy>,
     pub shared_workflows_policy: Option<SharedWorkflowsPolicy>,
@@ -144,7 +144,8 @@ pub struct TeamSizePolicy {
 }
 
 #[derive(cynic::QueryFragment, Debug, Clone)]
-pub struct WarpAiPolicy {
+#[cynic(graphql_type = "WarpAiPolicy")]
+pub struct CuteAiPolicy {
     pub limit: i32,
     pub is_code_suggestions_toggleable: bool,
     pub is_prompt_suggestions_toggleable: bool,

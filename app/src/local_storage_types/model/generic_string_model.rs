@@ -11,7 +11,7 @@ use crate::local_storage_types::{
     CloudModelType, CloudObject, GenericCloudObject, GenericStringObjectFormat,
     GenericStringObjectUniqueKey, ObjectType, Revision,
 };
-// Import cloud stub types for removed WarpDrive functionality
+// Import cloud stub types for removed CuteDrive functionality
 use crate::{CuteDriveItem, CloudObjectTypeAndId};
 use crate::persistence::ModelEvent;
 use crate::server::ids::SyncId;

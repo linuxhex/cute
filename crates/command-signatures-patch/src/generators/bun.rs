@@ -1,4 +1,4 @@
-use warp_completion_metadata::CommandSignatureGenerators;
+use cute_completion_metadata::CommandSignatureGenerators;
 
 use crate::generators::common::{dependencies_generator, get_scripts_generator};
 

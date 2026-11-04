@@ -187,7 +187,7 @@ pub enum SettingsViewEvent {
     Pane(PaneEvent),
     StartResize,
     CheckForUpdate,
-    OpenWarpDrive,
+    OpenCuteDrive,
     SignupAnonymousUser,
     ShowToast {
         message: String,
@@ -218,15 +218,15 @@ pub enum SettingsSection {
     Privacy,
     #[allow(dead_code)]
     Teams,
-    WarpDrive,
-    Warpify,
+    CuteDrive,
+    Cuteify,
     /// Internal backing-page identifier for AISettingsPageView. Multiple subpages
-    /// (WarpAgent, AgentProfiles, Knowledge, ThirdPartyCLIAgents) share this single
+    /// (CuteAgent, AgentProfiles, Knowledge, ThirdPartyCLIAgents) share this single
     /// backing page, so this variant is needed as the key in `settings_pages`.
-    /// External callers should navigate to a specific subpage (e.g. `WarpAgent`) instead.
+    /// External callers should navigate to a specific subpage (e.g. `CuteAgent`) instead.
     AI,
     // ── Agents umbrella subpages ──
-    WarpAgent,
+    CuteAgent,
     AgentProfiles,
     AgentMCPServers,
     Knowledge,
@@ -253,8 +253,8 @@ impl Display for SettingsSection {
         match self {
             SettingsSection::Keybindings => write!(f, "Keyboard shortcuts"),
             SettingsSection::MCPServers => write!(f, "MCP Servers"),
-            SettingsSection::WarpDrive => write!(f, "Drive"),
-            SettingsSection::WarpAgent => write!(f, "Agent"),
+            SettingsSection::CuteDrive => write!(f, "Drive"),
+            SettingsSection::CuteAgent => write!(f, "Agent"),
             SettingsSection::AgentProfiles => write!(f, "Profiles"),
             SettingsSection::AgentMCPServers => write!(f, "MCP servers"),
             SettingsSection::Knowledge => write!(f, "Knowledge"),
@@ -278,7 +278,7 @@ impl SettingsSection {
     pub fn is_ai_subpage(&self) -> bool {
         matches!(
             self,
-            Self::WarpAgent
+            Self::CuteAgent
                 | Self::AgentProfiles
                 | Self::AgentMCPServers
                 | Self::Knowledge
@@ -315,7 +315,7 @@ impl SettingsSection {
     /// The ordered list of AI subpage sections shown under the Agents umbrella.
     pub fn ai_subpages() -> &'static [Self] {
         &[
-            Self::WarpAgent,
+            Self::CuteAgent,
             Self::AgentProfiles,
             Self::AgentMCPServers,
             Self::Knowledge,
@@ -349,10 +349,10 @@ impl FromStr for SettingsSection {
             "Keyboard shortcuts" => Ok(Self::Keybindings),
             "Privacy" => Ok(Self::Privacy),
             "Teams" => Ok(Self::Teams),
-            "Warpify" => Ok(Self::Warpify),
-            "WarpDrive" | "Warp Drive" | "Drive" => Ok(Self::WarpDrive),
+            "Cuteify" => Ok(Self::Cuteify),
+            "CuteDrive" | "Warp Drive" | "Drive" => Ok(Self::CuteDrive),
             // This page was called "Oz" at one point, keep for backward compatibility.
-            "Oz" | "Warp Agent" | "Agent" => Ok(Self::WarpAgent),
+            "Oz" | "Warp Agent" | "Agent" => Ok(Self::CuteAgent),
             "Profiles" | "AgentProfiles" => Ok(Self::AgentProfiles),
             "MCP servers" | "AgentMCPServers" => Ok(Self::AgentMCPServers),
             "Knowledge" => Ok(Self::Knowledge),
@@ -403,7 +403,7 @@ pub mod flags {
     pub const FOCUS_REPORTING_CONTEXT_FLAG: &str = "Focus_Reporting";
     #[deprecated = "Use `SSH_TMUX_WRAPPER_CONTEXT_FLAG` for new ssh warpification logic"]
     pub const LEGACY_SSH_WRAPPER_CONTEXT_FLAG: &str = "SSH_Wrapper";
-    pub const SSH_WARPIFICATION_CONTEXT_FLAG: &str = "SSH_Warpification";
+    pub const SSH_WARPIFICATION_CONTEXT_FLAG: &str = "SSH_Cuteification";
     pub const SSH_TMUX_WRAPPER_CONTEXT_FLAG: &str = "SSH_Tmux_Wrapper";
     pub const NOTIFICATIONS_CONTEXT_FLAG: &str = "Notifications_Enabled";
     pub const LONG_RUNNING_NOTIFICATIONS_FLAG: &str = "Long_Running_Notifications";
@@ -519,7 +519,7 @@ pub mod flags {
     pub const UNIVERSAL_DEVELOPER_INPUT_ENABLED: &str = "UniversalDeveloperInputEnabled";
     pub const AGENT_MODE_INPUT: &str = "InputAgentMode";
     pub const TERMINAL_MODE_INPUT: &str = "InputTerminalMode";
-    pub const WARP_IS_DEFAULT_TERMINAL: &str = "WarpIsDefaultTerminal";
+    pub const WARP_IS_DEFAULT_TERMINAL: &str = "CuteIsDefaultTerminal";
     pub const PASSIVE_CODE_DIFF_KEYBINDINGS_ENABLED: &str = "PassiveCodeDiffKeybindingsEnabled";
     /// When set, ctrl-enter should accept a prompt suggestion rather than insert a newline.
     /// This flag is set by the terminal Input when there's a pending passive code diff.
@@ -546,7 +546,7 @@ pub mod flags {
     pub const AUTO_OPEN_RICH_INPUT_ON_CLI_AGENT_START_FLAG: &str =
         "AutoOpenRichInputOnCLIAgentStart";
     pub const AUTO_DISMISS_RICH_INPUT_AFTER_SUBMIT_FLAG: &str = "AutoDismissRichInputAfterSubmit";
-    pub const ENABLE_WARP_DRIVE: &str = "EnableWarpDrive";
+    pub const ENABLE_WARP_DRIVE: &str = "EnableCuteDrive";
     // Tools panel settings
     pub const SHOW_CONVERSATION_HISTORY: &str = "ShowConversationHistory";
     pub const SHOW_PROJECT_EXPLORER: &str = "ShowProjectExplorer";
@@ -867,7 +867,7 @@ pub enum SettingsAction {
     PrivacyPageToggle(PrivacyPageAction),
     AI(AISettingsPageAction),
     Code(CodeSettingsPageAction),
-    // WarpDrive(cute_drive_page::WarpDriveSettingsPageAction), // Removed: drive module deleted
+    // CuteDrive(cute_drive_page::CuteDriveSettingsPageAction), // Removed: drive module deleted
     WarpifyPageToggle(CuteifyPageAction),
     Tab,
     Split(Direction),
@@ -1011,13 +1011,13 @@ macro_rules! update_page {
             SettingsPageViewHandle::Appearance(handle) => $ctx.update_view(handle, $update),
             SettingsPageViewHandle::Features(handle) => $ctx.update_view(handle, $update),
             SettingsPageViewHandle::Keybindings(handle) => $ctx.update_view(handle, $update),
-            SettingsPageViewHandle::Warpify(handle) => $ctx.update_view(handle, $update),
+            SettingsPageViewHandle::Cuteify(handle) => $ctx.update_view(handle, $update),
             SettingsPageViewHandle::Privacy(handle) => $ctx.update_view(handle, $update),
             SettingsPageViewHandle::AI(handle) => $ctx.update_view(handle, $update),
             SettingsPageViewHandle::About(handle) => $ctx.update_view(handle, $update),
             SettingsPageViewHandle::Code(handle) => $ctx.update_view(handle, $update),
             SettingsPageViewHandle::MCPServers(handle) => $ctx.update_view(handle, $update),
-            // WarpDrive removed - cloud feature not available in local version
+            // CuteDrive removed - cloud feature not available in local version
         }
     };
 }
@@ -1107,12 +1107,12 @@ impl SettingsView {
         });
 
         // let warp_drive_page_handle =
-        //     ctx.add_view(|ctx| SettingsPageView::new(WarpDriveSettingsPageView::new(ctx)));
+        //     ctx.add_view(|ctx| SettingsPageView::new(CuteDriveSettingsPageView::new(ctx)));
         // ctx.subscribe_to_view(&warp_drive_page_handle, |me, _, event, ctx| {
         //     me.handle_settings_page_event(event, ctx);
         // });
         // let warp_drive_page_handle = None; // Placeholder for disabled cloud drive
-        //     ctx.add_typed_action_view(cute_drive_page::WarpDriveSettingsPageView::new);
+        //     ctx.add_typed_action_view(cute_drive_page::CuteDriveSettingsPageView::new);
         // ctx.subscribe_to_view(&warp_drive_page_handle, |me, _, event, ctx| {
         //     me.handle_warp_drive_page_event(event, ctx);
         // });
@@ -1644,11 +1644,11 @@ impl SettingsView {
 
     // fn handle_warp_drive_page_event(
     //     &mut self,
-    //     event: &cute_drive_page::WarpDriveSettingsPageEvent,
+    //     event: &cute_drive_page::CuteDriveSettingsPageEvent,
     //     ctx: &mut ViewContext<Self>,
     // ) {
     //     match event {
-    //         cute_drive_page::WarpDriveSettingsPageEvent::SignUp => {
+    //         cute_drive_page::CuteDriveSettingsPageEvent::SignUp => {
     //             ctx.emit(SettingsViewEvent::SignupAnonymousUser)
     //         }
     //     }
@@ -1731,7 +1731,7 @@ impl SettingsView {
         // Map internal backing-page sections to their default subpage.
         // External callers should use subpage variants directly.
         let section = match section {
-            SettingsSection::AI => SettingsSection::WarpAgent,
+            SettingsSection::AI => SettingsSection::CuteAgent,
             SettingsSection::Code => SettingsSection::CodeIndexing,
             other => other,
         };
@@ -1826,11 +1826,11 @@ impl SettingsView {
             SettingsPageViewHandle::Appearance(v) => v.as_ref(app).should_render(app),
             SettingsPageViewHandle::About(v) => v.as_ref(app).should_render(app),
             SettingsPageViewHandle::Privacy(v) => v.as_ref(app).should_render(app),
-            SettingsPageViewHandle::Warpify(v) => v.as_ref(app).should_render(app),
+            SettingsPageViewHandle::Cuteify(v) => v.as_ref(app).should_render(app),
             SettingsPageViewHandle::AI(v) => v.as_ref(app).should_render(app),
             SettingsPageViewHandle::MCPServers(v) => v.as_ref(app).should_render(app),
             SettingsPageViewHandle::Code(v) => v.as_ref(app).should_render(app),
-            // WarpDrive removed - cloud feature not available in local version
+            // CuteDrive removed - cloud feature not available in local version
         }
     }
 
@@ -2394,10 +2394,10 @@ impl TypedActionView for SettingsView {
                     }
                 }
             }
-            // 已注释：清理 WarpDrive 功能
-            // SettingsAction::WarpDrive(warp_drive_action) => {
-            //     if let Some(warp_drive_page) = self.settings_page(SettingsSection::WarpDrive) {
-            //         if let SettingsPageViewHandle::WarpDrive(view) = &warp_drive_page.view_handle {
+            // 已注释：清理 CuteDrive 功能
+            // SettingsAction::CuteDrive(warp_drive_action) => {
+            //     if let Some(warp_drive_page) = self.settings_page(SettingsSection::CuteDrive) {
+            //         if let SettingsPageViewHandle::CuteDrive(view) = &warp_drive_page.view_handle {
             //             view.update(ctx, |view, ctx| {
             //                 view.handle_action(warp_drive_action, ctx);
             //             })
@@ -2405,8 +2405,8 @@ impl TypedActionView for SettingsView {
             //     }
             // }
             SettingsAction::WarpifyPageToggle(warpify_action) => {
-                if let Some(warpify_page) = self.settings_page(SettingsSection::Warpify) {
-                    if let SettingsPageViewHandle::Warpify(view) = &warpify_page.view_handle {
+                if let Some(warpify_page) = self.settings_page(SettingsSection::Cuteify) {
+                    if let SettingsPageViewHandle::Cuteify(view) = &warpify_page.view_handle {
                         view.update(ctx, |view, ctx| {
                             view.handle_action(warpify_action, ctx);
                         })

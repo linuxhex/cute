@@ -23,7 +23,7 @@ use crate::ai::agent::AIAgentExchangeId;
 use crate::ai::ambient_agent_types::AmbientAgentTaskId;
 use crate::ai::document::ai_document_model::{AIDocumentId, AIDocumentVersion};
 use crate::auth::auth_manager::LoginGatedFeature;
-use crate::local_storage_types::items::WarpDriveItemId;
+use crate::local_storage_types::items::CuteDriveItemId;
 use crate::local_storage_types::CloudObjectTypeAndId;
 use crate::palette::PaletteMode;
 use crate::pane_group::{PaneGroup, PaneId};
@@ -278,10 +278,10 @@ pub enum WorkspaceAction {
     /// Warp Drive. This happens as explicit action from the user.
     ToggleLeftPanel,
     /// Toggles directly to the Warp Drive tab of the left panel in Code Mode V2
-    ToggleWarpDrive,
+    ToggleCuteDrive,
     /// Unconditionally opens Warp Drive. This is used in the case of user lifecycle
     /// events like new user onboarding or when the user joins a team.
-    OpenWarpDrive,
+    OpenCuteDrive,
     /// Toggles the right panel. This happens as an explicit action from the user.
     ToggleRightPanel,
     /// Opens the code review panel (right panel) without toggling. If already open,
@@ -373,7 +373,7 @@ pub enum WorkspaceAction {
     /// Moves focus to the panel on the right
     FocusRightPanel,
     /// An action to view a newly created/edited workflow in WD from the toast
-    ViewObjectInWarpDrive(WarpDriveItemId),
+    ViewObjectInCuteDrive(CuteDriveItemId),
     UndoTrash(CloudObjectTypeAndId),
     /// Open a local path in the file explorer.
     OpenInExplorer {
@@ -820,8 +820,8 @@ impl WorkspaceAction {
             | DragTab { .. }
             | StartTabDrag
             | ToggleLeftPanel
-            | ToggleWarpDrive
-            | OpenWarpDrive
+            | ToggleCuteDrive
+            | OpenCuteDrive
             | ClosePanel
             | ToggleRightPanel
             | OpenCodeReviewPanel(..)
@@ -883,7 +883,7 @@ impl WorkspaceAction {
             | AttemptLoginGatedAIUpgrade
             | UndoTrash(_)
             | OpenFilePath { .. }
-            | ViewObjectInWarpDrive(_)
+            | ViewObjectInCuteDrive(_)
             | TerminateApp
             | SignInAnonymousWebUser
             | TabHoverWidthStart { .. }

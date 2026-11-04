@@ -34,7 +34,7 @@ use super::keybindings::KeybindingsView;
 use super::mcp_servers_page::MCPServersSettingsPageView;
 use super::privacy_page::PrivacyPageView;
 // use super::referrals_page::ReferralsPageView; // Removed: referral feature
-// use super::cute_drive_page::WarpDriveSettingsPageView; // Removed: cute drive feature
+// use super::cute_drive_page::CuteDriveSettingsPageView; // Removed: cute drive feature
 use super::cuteify_page::CuteifyPageView;
 use super::SettingsSection;
 use crate::appearance::Appearance;
@@ -99,10 +99,10 @@ pub enum SettingsPageViewHandle {
     About(ViewHandle<AboutPageView>),
     Code(ViewHandle<CodeSettingsPageView>),
     Privacy(ViewHandle<PrivacyPageView>),
-    Warpify(ViewHandle<CuteifyPageView>),
+    Cuteify(ViewHandle<CuteifyPageView>),
     AI(ViewHandle<AISettingsPageView>),
     MCPServers(ViewHandle<MCPServersSettingsPageView>),
-    // WarpDrive removed - cloud feature not available in local version
+    // CuteDrive removed - cloud feature not available in local version
 }
 
 impl SettingsPageViewHandle {
@@ -115,10 +115,10 @@ impl SettingsPageViewHandle {
             About(view_handle) => ChildView::new(view_handle).finish(),
             Code(view_handle) => ChildView::new(view_handle).finish(),
             Privacy(view_handle) => ChildView::new(view_handle).finish(),
-            Warpify(view_handle) => ChildView::new(view_handle).finish(),
+            Cuteify(view_handle) => ChildView::new(view_handle).finish(),
             AI(view_handle) => ChildView::new(view_handle).finish(),
             MCPServers(view_handle) => ChildView::new(view_handle).finish(),
-            // WarpDrive removed - cloud feature not available in local version
+            // CuteDrive removed - cloud feature not available in local version
         }
     }
 }

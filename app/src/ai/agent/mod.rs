@@ -43,7 +43,7 @@ use super::llms::LLMId;
 use crate::ai::block_context::BlockContext;
 use crate::ai::blocklist::block::view_impl::output::are_all_text_sections_empty;
 use crate::ai::skills::SkillDescriptor;
-use crate::ai_assistant::execution_context::WarpAiExecutionContext;
+use crate::ai_assistant::execution_context::CuteAiExecutionContext;
 use crate::code::editor_management::CodeSource;
 use crate::code_review::comments::{
     AttachedReviewComment as CodeReviewComment, ReviewCommentBatch,
@@ -1525,7 +1525,7 @@ pub enum SubagentType {
         /// The ID of the agent run being searched.
         agent_run_id: Option<String>,
     },
-    WarpDocumentationSearch,
+    CuteDocumentationSearch,
     Unknown,
 }
 
@@ -1987,7 +1987,7 @@ pub enum AIAgentContext {
 
     /// Information about the execution environment (OS, shell type and version) is included in the
     /// query.
-    ExecutionEnvironment(WarpAiExecutionContext),
+    ExecutionEnvironment(CuteAiExecutionContext),
 
     /// The current date and time.
     CurrentTime {

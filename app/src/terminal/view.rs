@@ -62,7 +62,7 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use action::RememberForWarpification;
+use action::RememberForCuteification;
 pub use action::{AgentOnboardingVersion, OnboardingVersion, TerminalAction};
 use ai::index::full_source_code_embedding::manager::{BuildSource, CodebaseIndexManager};
 use async_channel::{Receiver, Sender};
@@ -124,7 +124,7 @@ use cute_util::local_or_remote_path::LocalOrRemotePath;
 #[cfg(feature = "local_fs")]
 use cute_util::path::LineAndColumnArg;
 use cute_util::path::ShellFamily;
-use cuteui::accessibility::{AccessibilityContent, ActionAccessibilityContent, WarpA11yRole};
+use cuteui::accessibility::{AccessibilityContent, ActionAccessibilityContent, CuteA11yRole};
 use cuteui::assets::asset_cache::{AssetCache, AssetCacheEvent};
 use cuteui::clipboard::ClipboardContent;
 use cuteui::clipboard_utils::get_image_filepaths_from_paths;
@@ -168,7 +168,7 @@ use super::available_shells::AvailableShell;
 use super::block_list_viewport::FindMatchScrollLocation;
 use super::event::SshLoginStatus;
 use super::find::FindOptions;
-use super::model::ansi::{SystemDetails, WarpificationUnavailableReason};
+use super::model::ansi::{SystemDetails, CuteificationUnavailableReason};
 use super::model::block::{
     BlockSection, BlocklistEnvVarMetadata, LONG_RUNNING_COMMAND_DURATION_MS,
 };
@@ -195,9 +195,9 @@ use super::ssh::cuteify::{
     SshWarpifyBlockEvent,
 };
 use super::ssh::SSH_WARPIFY_TIMEOUT_DURATION;
-use super::cuteify::success_block::{WarpifySuccessBlock, WarpifySuccessBlockEvent};
-use super::cuteify::trigger_state::{SshBlockState, WarpifyState};
-use super::cuteify::WarpificationSource;
+use super::cuteify::success_block::{CuteifySuccessBlock, CuteifySuccessBlockEvent};
+use super::cuteify::trigger_state::{SshBlockState, CuteifyState};
+use super::cuteify::CuteificationSource;
 use super::{cli_agent, CLIAgent, GridType, HistoryEvent};
 use crate::ai::agent::api::ServerConversationToken;
 use crate::ai::agent::conversation::{AIConversation, AIConversationId, ConversationStatus};
@@ -1748,7 +1748,7 @@ pub enum Event {
 #[derive(Clone, Copy, Debug)]
 pub enum LeftPanelTargetView {
     FileTree,
-    WarpDrive,
+    CuteDrive,
 }
 
 #[derive(Clone)]
@@ -2446,7 +2446,7 @@ pub struct TerminalView {
 
     find_model: ModelHandle<TerminalFindModel>,
 
-    warpify_state: WarpifyState,
+    warpify_state: CuteifyState,
 
     /// The keystroke bound to canceling a command.
     ///
@@ -6288,7 +6288,7 @@ impl TerminalView {
                             .requested_command_copied_from_doc(action_id, ctx)
                     })
                     .and_then(|citation| {
-                        if let AIAgentCitation::WarpDriveObject { uid } = citation {
+                        if let AIAgentCitation::CuteDriveObject { uid } = citation {
                             CloudModel::as_ref(ctx).get_workflow_by_uid(&uid)
                         } else {
                             None
@@ -8128,7 +8128,7 @@ impl TerminalView {
         _triggered_by_rc_file_snippet: bool,
         ctx: &mut ViewContext<Self>,
     ) {
-        self.dismiss_warpify_banner(&RememberForWarpification::DoNotRememberSubshellCommand, ctx);
+        self.dismiss_warpify_banner(&RememberForCuteification::DoNotRememberSubshellCommand, ctx);
 
         // Record the active long-running block so we can hide it later once the remote
         // actually confirms subshell bootstrap is in progress.
@@ -8189,7 +8189,7 @@ impl TerminalView {
     }
 
     fn clear_ssh_blocks(&mut self, ctx: &mut ViewContext<Self>) {
-        self.dismiss_warpify_banner(&RememberForWarpification::DoNotRememberSSHHost, ctx);
+        self.dismiss_warpify_banner(&RememberForCuteification::DoNotRememberSSHHost, ctx);
         if let Some(ssh_block) = self.warpify_state.ssh_block_state() {
             let view_id = ssh_block.get_block_view_id();
 
@@ -8226,13 +8226,13 @@ impl TerminalView {
 
     fn handle_remote_warpification_is_unavailable(
         &mut self,
-        reason: WarpificationUnavailableReason,
+        reason: CuteificationUnavailableReason,
         ctx: &mut ViewContext<Self>,
     ) {
         // Stop the pending timeout on warpification.
         self.warpify_state.abort_ssh_cuteify_timeout();
         match &reason {
-            WarpificationUnavailableReason::TmuxNotInstalled {
+            CuteificationUnavailableReason::TmuxNotInstalled {
                 system_details,
                 root_access,
             } => {
@@ -8264,7 +8264,7 @@ impl TerminalView {
                     return;
                 }
             }
-            WarpificationUnavailableReason::UnsupportedTmuxVersion { system_details } => {
+            CuteificationUnavailableReason::UnsupportedTmuxVersion { system_details } => {
                 if system_details.writable_home != Some(true) {
                     if let Some(shell_type) = ShellType::from_name(&system_details.shell) {
                         self.trigger_subshell_bootstrap(Some(shell_type), false, ctx);
@@ -8419,7 +8419,7 @@ impl TerminalView {
 
     fn add_ssh_error_block(
         &mut self,
-        error_reason: WarpificationUnavailableReason,
+        error_reason: CuteificationUnavailableReason,
         ctx: &mut ViewContext<Self>,
     ) {
         // If there's already an error block showing, don't overwrite the existing one.
@@ -8484,14 +8484,14 @@ impl TerminalView {
         }
 
         let warpification_source = match session_type {
-            BootstrapSessionType::WarpifiedRemote => WarpificationSource::Ssh,
-            BootstrapSessionType::Local => WarpificationSource::Subshell,
+            BootstrapSessionType::WarpifiedRemote => CuteificationSource::Ssh,
+            BootstrapSessionType::Local => CuteificationSource::Subshell,
         };
         let disable_tmux = FeatureFlag::SSHTmuxWrapper.is_enabled()
-            && matches!(warpification_source, WarpificationSource::Ssh)
+            && matches!(warpification_source, CuteificationSource::Ssh)
             && { !self.model.lock().tmux_control_mode_active() };
         let ssh_success_block_handle = ctx.add_typed_action_view(|ctx| {
-            WarpifySuccessBlock::new(
+            CuteifySuccessBlock::new(
                 warpification_source,
                 spawning_command,
                 subshell_info,
@@ -8506,9 +8506,9 @@ impl TerminalView {
 
         self.clear_ssh_blocks(ctx);
         self.insert_rich_content(
-            Some(RichContentType::WarpifySuccessBlock),
+            Some(RichContentType::CuteifySuccessBlock),
             ssh_success_block_handle.clone(),
-            Some(RichContentMetadata::WarpifySuccessBlock {
+            Some(RichContentMetadata::CuteifySuccessBlock {
                 bootstrap_success_block_handle: ssh_success_block_handle.clone(),
             }),
             RichContentInsertionPosition::Append {
@@ -8573,7 +8573,7 @@ impl TerminalView {
                 self.warpify_state.abort_ssh_cuteify_timeout();
                 self.user_write_ctrl_c_to_pty(ctx);
             }
-            SshInstallTmuxBlockEvent::InstallTmuxAndWarpify(install_source) => {
+            SshInstallTmuxBlockEvent::InstallTmuxAndCuteify(install_source) => {
                 self.clear_ssh_blocks(ctx);
                 self.install_tmux_and_warpify(ctx, install_source);
                 self.update_scroll_position_locking(
@@ -8628,7 +8628,7 @@ impl TerminalView {
                 self.clear_ssh_blocks(ctx);
                 self.trigger_subshell_bootstrap(shell_type, false, ctx);
             }
-            SshErrorBlockEvent::ContinueWithoutWarpification => {
+            SshErrorBlockEvent::ContinueWithoutCuteification => {
                 self.cancel_bootstrap_workflow(ctx);
             }
         }
@@ -8636,19 +8636,19 @@ impl TerminalView {
 
     fn handle_ssh_success_block_events(
         &mut self,
-        event: &WarpifySuccessBlockEvent,
+        event: &CuteifySuccessBlockEvent,
         ctx: &mut ViewContext<Self>,
     ) {
         match event {
-            WarpifySuccessBlockEvent::OpenCuteifySettings => {
-                ctx.emit(Event::OpenSettings(SettingsSection::Warpify));
+            CuteifySuccessBlockEvent::OpenCuteifySettings => {
+                ctx.emit(Event::OpenSettings(SettingsSection::Cuteify));
             }
         }
     }
 
     fn dismiss_warpify_banner(
         &mut self,
-        remember_command: &RememberForWarpification,
+        remember_command: &RememberForCuteification,
         ctx: &mut ViewContext<Self>,
     ) {
         {
@@ -8665,18 +8665,18 @@ impl TerminalView {
         }
 
         match remember_command {
-            RememberForWarpification::RememberSubshellCommand(command) => {
+            RememberForCuteification::RememberSubshellCommand(command) => {
                 CuteifySettings::handle(ctx).update(ctx, |warpify, ctx| {
                     warpify.denylist_subshell_command(command, ctx);
                 });
             }
-            RememberForWarpification::RememberSSHHost(host) => {
+            RememberForCuteification::RememberSSHHost(host) => {
                 CuteifySettings::handle(ctx).update(ctx, |warpify, ctx| {
                     warpify.denylist_ssh_host(host, ctx);
                 });
             }
-            RememberForWarpification::DoNotRememberSubshellCommand
-            | RememberForWarpification::DoNotRememberSSHHost => {}
+            RememberForCuteification::DoNotRememberSubshellCommand
+            | RememberForCuteification::DoNotRememberSSHHost => {}
         }
     }
 
@@ -8705,11 +8705,11 @@ impl TerminalView {
 
         let a11y_message = match &warpify_keybinding {
             Some(keystroke) => format!(
-                "You can press {} to Warpify this {} for more Warp features.",
+                "You can press {} to Cuteify this {} for more Warp features.",
                 keystroke.displayed(),
                 lowercase_title
             ),
-            None => format!("You can Warpify this {lowercase_title} for more Warp features."),
+            None => format!("You can Cuteify this {lowercase_title} for more Warp features."),
         };
 
         model
@@ -8721,7 +8721,7 @@ impl TerminalView {
         let a11y_content = AccessibilityContent::new(
             format!("{title} recognized."),
             a11y_message,
-            WarpA11yRole::TextRole,
+            CuteA11yRole::TextRole,
         );
         ctx.emit_a11y_content(a11y_content);
 
@@ -8822,7 +8822,7 @@ impl TerminalView {
         let a11y_content = AccessibilityContent::new(
             trigger.discovery_banner_copy(),
             "You can enable notifications through the command palette.",
-            WarpA11yRole::TextRole,
+            CuteA11yRole::TextRole,
         );
         ctx.emit_a11y_content(a11y_content);
 
@@ -8860,7 +8860,7 @@ impl TerminalView {
         let a11y_content = AccessibilityContent::new(
             banner_title,
             "Make sure you have enabled access for Warp notifications in System Preferences.",
-            WarpA11yRole::TextRole,
+            CuteA11yRole::TextRole,
         );
         ctx.emit_a11y_content(a11y_content);
 
@@ -10494,7 +10494,7 @@ impl TerminalView {
                     });
                 let warpify_command = expanded_command.as_deref().unwrap_or(command.as_str());
 
-                // Check if the current running command spawns a subshell eligible for Warpification.
+                // Check if the current running command spawns a subshell eligible for Cuteification.
                 let shell_family = self.shell_family(ctx);
                 let cuteify_settings = CuteifySettings::as_ref(ctx);
                 let is_compatible_subshell_command = cuteify_settings
@@ -10725,7 +10725,7 @@ impl TerminalView {
                 }
 
                 self.dismiss_warpify_banner(
-                    &RememberForWarpification::DoNotRememberSubshellCommand,
+                    &RememberForCuteification::DoNotRememberSubshellCommand,
                     ctx,
                 );
 
@@ -11199,7 +11199,7 @@ impl TerminalView {
                     .and_then(|s| s.get_system_details(ctx));
                 self.warpify_state.abort_ssh_cuteify_timeout();
                 self.add_ssh_error_block(
-                    WarpificationUnavailableReason::TmuxInstallFailed {
+                    CuteificationUnavailableReason::TmuxInstallFailed {
                         system_details,
                         line: Some(line.to_string()),
                         command: Some(command.to_string()),
@@ -13032,7 +13032,7 @@ impl TerminalView {
             let a11y_content = AccessibilityContent::new(
                 format!("Suggested corrected command: {}", correction.command),
                 "Press right arrow to insert or keep editing to ignore",
-                WarpA11yRole::HelpRole,
+                CuteA11yRole::HelpRole,
             );
             ctx.emit_a11y_content(a11y_content);
 
@@ -17574,9 +17574,9 @@ impl TerminalView {
                         env_var_collection_block.clear_selection(ctx);
                     });
                 }
-                Some(RichContentMetadata::WarpifySuccessBlock { .. }) => {
+                Some(RichContentMetadata::CuteifySuccessBlock { .. }) => {
                     // TODO(Simon): We should be checking for WarpifySuccessBlocks here as well.
-                    // The `WarpifySuccessBlock` implements a `SelectableArea`.
+                    // The `CuteifySuccessBlock` implements a `SelectableArea`.
                 }
                 _ => {}
             }
@@ -17790,10 +17790,10 @@ impl TerminalView {
                 ctx.notify();
             }
             AIBlockEvent::OpenCitation(citation) => match citation {
-                AIAgentCitation::WarpDriveObject { uid } => {
+                AIAgentCitation::CuteDriveObject { uid } => {
                     ctx.emit(Event::OpenWarpDriveObjectInPane(uid.clone()));
                 }
-                AIAgentCitation::WarpDocumentation { path } => {
+                AIAgentCitation::CuteDocumentation { path } => {
                     ctx.open_url(&format!("https://github.com/linuxhex/cute/docs/{path}"));
                 }
                 AIAgentCitation::WebPage { url } => {
@@ -17875,7 +17875,7 @@ impl TerminalView {
                 self.handle_usage_footer_toggled(block.id(), *conversation_id, *is_expanded, ctx);
             }
             AIBlockEvent::OpenSettings => {
-                ctx.emit(Event::OpenSettings(SettingsSection::WarpAgent));
+                ctx.emit(Event::OpenSettings(SettingsSection::CuteAgent));
             }
             #[cfg(feature = "local_fs")]
             AIBlockEvent::OpenCodeInWarp { source, layout } => {
@@ -21901,7 +21901,7 @@ impl TerminalView {
                 // TODO (a11y) Keybindings should be taken from the actual user's
                 // configuration
                 "Press cmd-C to read and copy both command and output, and cmd-option-shift-C to read and copy output only. Press cmd-B to bookmark the block: you could navigate between bookmarked blocks quickly using option-up and option-down.",
-                WarpA11yRole::TextRole,
+                CuteA11yRole::TextRole,
             )
         })
     }
@@ -22045,7 +22045,7 @@ impl TerminalView {
             }
             Settings => {
                 if FeatureFlag::SSHTmuxWrapper.is_enabled() {
-                    ctx.emit(Event::OpenSettings(SettingsSection::Warpify));
+                    ctx.emit(Event::OpenSettings(SettingsSection::Cuteify));
                 } else {
                     ctx.emit(Event::OpenSettings(SettingsSection::Features));
                 }
@@ -22622,7 +22622,7 @@ impl TerminalView {
             );
         } else {
             self.add_ssh_error_block(
-                WarpificationUnavailableReason::UnsupportedShell {
+                CuteificationUnavailableReason::UnsupportedShell {
                     shell_name: shell_type.name().to_string(),
                 },
                 ctx,
@@ -22666,7 +22666,7 @@ impl TerminalView {
                     && terminal_view.model.lock().block_list().active_block_id() == &active_block_id
                 {
                     terminal_view.add_ssh_error_block(
-                        WarpificationUnavailableReason::Timeout {
+                        CuteificationUnavailableReason::Timeout {
                             is_tmux_install: false,
                             is_shell_detection,
                             system_details,
@@ -22706,7 +22706,7 @@ impl TerminalView {
                     },
                 );
             }
-            SshLoginStatus::ReadyToWarpify => {
+            SshLoginStatus::ReadyToCuteify => {
                 // After the confirmation check, we are confident enough to auto-warpify or offer warpification.
                 let Some(command) = &self.warpify_state.get_pending_ssh_command() else {
                     return;
@@ -22723,7 +22723,7 @@ impl TerminalView {
                     cuteify_settings,
                 );
 
-                if let SshInteractiveSessionDetected::ShouldPromptWarpification {
+                if let SshInteractiveSessionDetected::ShouldPromptCuteification {
                     ref host,
                     ref command,
                 } = ssh_interactive_session_event
@@ -22881,7 +22881,7 @@ impl TypedActionView for TerminalView {
                     .map_or(Empty, |selected| {
                         Custom(AccessibilityContent::new_without_help(
                             selected,
-                            WarpA11yRole::TextRole,
+                            CuteA11yRole::TextRole,
                         ))
                     })
             }
@@ -22907,7 +22907,7 @@ impl TypedActionView for TerminalView {
             BookmarkBlock(_) | BookmarkSelectedBlock => {
                 Custom(AccessibilityContent::new_without_help(
                     "Toggle Bookmark block",
-                    WarpA11yRole::TextRole,
+                    CuteA11yRole::TextRole,
                 ))
             }
             ExpandBlockSelectionAbove | ExpandBlockSelectionBelow => {
@@ -22929,19 +22929,19 @@ impl TypedActionView for TerminalView {
                     "Selected all {} blocks.",
                     self.num_non_hidden_selected_blocks()
                 ),
-                WarpA11yRole::TextRole,
+                CuteA11yRole::TextRole,
             )),
             ScrollToBottomOfSelectedBlocks => Custom(AccessibilityContent::new_without_help(
                 "Scrolled to bottom of selected block".to_string(),
-                WarpA11yRole::TextRole,
+                CuteA11yRole::TextRole,
             )),
             ScrollToTopOfSelectedBlocks => Custom(AccessibilityContent::new_without_help(
                 "Scrolled to top of selected block".to_string(),
-                WarpA11yRole::TextRole,
+                CuteA11yRole::TextRole,
             )),
             ScrollToBottomOfOverhangingBlock(_) => Custom(AccessibilityContent::new_without_help(
                 "Scrolled to bottom of bottommost visible block".to_string(),
-                WarpA11yRole::TextRole,
+                CuteA11yRole::TextRole,
             )),
             CopyOutputs => {
                 let mut outputs = vec![];
@@ -22962,7 +22962,7 @@ impl TypedActionView for TerminalView {
                 );
                 Custom(AccessibilityContent::new_without_help(
                     text,
-                    WarpA11yRole::TextRole,
+                    CuteA11yRole::TextRole,
                 ))
             }
             Copy => {
@@ -22981,7 +22981,7 @@ impl TypedActionView for TerminalView {
                 let text = format!("Copied {} blocks.\n{}", blocks.len(), blocks.join("\n"));
                 Custom(AccessibilityContent::new_without_help(
                     text,
-                    WarpA11yRole::TextRole,
+                    CuteA11yRole::TextRole,
                 ))
             }
             FocusInputAndClearSelection => {
@@ -22989,7 +22989,7 @@ impl TypedActionView for TerminalView {
                     INPUT_A11Y_LABEL,
                     // TODO (a11y) use bindings from user settings
                     INPUT_A11Y_HELPER,
-                    WarpA11yRole::TextareaRole,
+                    CuteA11yRole::TextareaRole,
                 ))
             }
             KeyDown(key) => {
@@ -23000,24 +23000,24 @@ impl TypedActionView for TerminalView {
                 };
                 Custom(AccessibilityContent::new_without_help(
                     label,
-                    WarpA11yRole::TextareaRole,
+                    CuteA11yRole::TextareaRole,
                 ))
             }
             OpenBlockFilterEditor(block_index) => Custom(AccessibilityContent::new_without_help(
                 format!("Open block filter editor for block {block_index}"),
-                WarpA11yRole::TextRole,
+                CuteA11yRole::TextRole,
             )),
             ShowInitializationBlock => Custom(AccessibilityContent::new_without_help(
                 "Showed initialization block",
-                WarpA11yRole::TextareaRole,
+                CuteA11yRole::TextareaRole,
             )),
             ShowCuteifySettings => Custom(AccessibilityContent::new_without_help(
-                "Opened Warpify Settings",
-                WarpA11yRole::ButtonRole,
+                "Opened Cuteify Settings",
+                CuteA11yRole::ButtonRole,
             )),
             OpenFilesPalette { .. } => Custom(AccessibilityContent::new_without_help(
                 "Opened file search palette",
-                WarpA11yRole::ButtonRole,
+                CuteA11yRole::ButtonRole,
             )),
             InsertCommandCorrection { .. }
             | BlockListContextMenu(_)
@@ -23083,28 +23083,28 @@ impl TypedActionView for TerminalView {
             OpenInWarpBanner(action) => self.open_in_warp_banner_accessibility_content(*action),
             OpenAIBlockAttachedBlocksMenu { .. } => Custom(AccessibilityContent::new_without_help(
                 "Open list of blocks attached as context to this AI query.".to_owned(),
-                WarpA11yRole::PopoverRole,
+                CuteA11yRole::PopoverRole,
             )),
             OpenAIBlockOverflowMenu { .. } => Custom(AccessibilityContent::new_without_help(
                 "Open overflow menu with copy options for this AI block.".to_owned(),
-                WarpA11yRole::PopoverRole,
+                CuteA11yRole::PopoverRole,
             )),
             RewindAIConversation { .. } => Custom(AccessibilityContent::new_without_help(
                 "Show confirmation dialog to rewind to before this point in the AI conversation."
                     .to_owned(),
-                WarpA11yRole::ButtonRole,
+                CuteA11yRole::ButtonRole,
             )),
             ExecuteRewindAIConversation { .. } => Custom(AccessibilityContent::new_without_help(
                 "Execute rewind to before this point in the AI conversation.".to_owned(),
-                WarpA11yRole::ButtonRole,
+                CuteA11yRole::ButtonRole,
             )),
             SelectAIAttachedBlock(_) => Custom(AccessibilityContent::new_without_help(
                 "Click on a block attached as context to this AI query.".to_owned(),
-                WarpA11yRole::ButtonRole,
+                CuteA11yRole::ButtonRole,
             )),
             PickRepoToOpen => Custom(AccessibilityContent::new_without_help(
                 "Use file picker to select a git repository".to_owned(),
-                WarpA11yRole::PopoverRole,
+                CuteA11yRole::PopoverRole,
             )),
             // Below are actions that are most likely irrelevant to users or are very noisy and the
             // debug version shouldn't be announced.
@@ -23785,7 +23785,7 @@ impl TypedActionView for TerminalView {
             LoadAgentModeConversation => {
                 self.load_agent_mode_conversation(ctx);
             }
-            ShowCuteifySettings => ctx.emit(Event::OpenSettings(SettingsSection::Warpify)),
+            ShowCuteifySettings => ctx.emit(Event::OpenSettings(SettingsSection::Cuteify)),
             DeleteAttachment { index } => {
                 self.ai_context_model.update(ctx, |context_model, ctx| {
                     context_model.remove_pending_attachment(*index, ctx);

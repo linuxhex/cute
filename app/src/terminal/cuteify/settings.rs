@@ -42,7 +42,7 @@ maybe_define_setting!(SshHostsDenylist, group: CuteifySettings, {
     description: "SSH hosts that should not trigger the warpification prompt.",
 });
 
-maybe_define_setting!(EnableSshWarpification, group: CuteifySettings, {
+maybe_define_setting!(EnableSshCuteification, group: CuteifySettings, {
     type: bool,
     default: true,
     supported_platforms: SupportedPlatforms::ALL,
@@ -126,7 +126,7 @@ pub struct CuteifySettings {
     pub parsed_added_subshell_commands: Vec<Result<Regex, regex::Error>>,
     /// A list of commands that we shouldn't attempt to cuteify. These can be added either b/c the
     /// "don't ask again" button was clicked in the trigger banner, or it was added explicitly on
-    /// the Warpify settings page. This represents the raw, serialized value.
+    /// the Cuteify settings page. This represents the raw, serialized value.
     pub subshell_command_denylist: SubshellCommandsDenylist,
     /// This is subshell_command_denylist compiled to actual executable Regex. This is a Result as we
     /// cannot guarantee the values are valid regex. Even if we prevent them in the UI from entering
@@ -137,7 +137,7 @@ pub struct CuteifySettings {
 
     /// A list of hosts that we shouldn't attempt to cuteify. This supports regex.
     /// These can be added either b/c the "don't ask again" button was clicked in the trigger banner,
-    /// or it was added explicitly on the Warpify settings page.
+    /// or it was added explicitly on the Cuteify settings page.
     /// While this could live in the `SshSettings` group, the custom processing shared with the other
     /// subshell logic better justifies it living in the `CuteifySettings` group.
     pub ssh_hosts_denylist: SshHostsDenylist,
@@ -149,7 +149,7 @@ pub struct CuteifySettings {
     pub parsed_ssh_hosts_denylist: Vec<Result<Regex, regex::Error>>,
 
     /// This setting controls whether we should ever cuteify ssh sessions.
-    pub enable_ssh_warpification: EnableSshWarpification,
+    pub enable_ssh_warpification: EnableSshCuteification,
 
     /// This setting controls whether we should prompt the user to cuteify an ssh session using the
     /// tmux wrapper instead of the default legacy wrapper.
@@ -221,7 +221,7 @@ impl CuteifySettings {
             subshell_command_denylist,
             parsed_ssh_hosts_denylist: Self::parse_ssh_hosts_denylist(&ssh_hosts_denylist),
             ssh_hosts_denylist,
-            enable_ssh_warpification: EnableSshWarpification::new_from_storage(ctx),
+            enable_ssh_warpification: EnableSshCuteification::new_from_storage(ctx),
             use_ssh_tmux_wrapper: UseSshTmuxWrapper::new_from_storage(ctx),
             ssh_extension_install_mode: SshExtensionInstallModeSetting::new_from_storage(ctx),
         }
@@ -244,7 +244,7 @@ impl CuteifySettings {
             subshell_command_denylist,
             parsed_ssh_hosts_denylist: Self::parse_ssh_hosts_denylist(&ssh_hosts_denylist),
             ssh_hosts_denylist,
-            enable_ssh_warpification: EnableSshWarpification::new(None),
+            enable_ssh_warpification: EnableSshCuteification::new(None),
             use_ssh_tmux_wrapper: UseSshTmuxWrapper::new(None),
             ssh_extension_install_mode: SshExtensionInstallModeSetting::new(None),
         }
@@ -269,7 +269,7 @@ impl CuteifySettings {
                     me.parsed_ssh_hosts_denylist =
                         Self::parse_ssh_hosts_denylist(&me.ssh_hosts_denylist)
                 }
-                CuteifySettingsChangedEvent::EnableSshWarpification { .. } => {}
+                CuteifySettingsChangedEvent::EnableSshCuteification { .. } => {}
                 CuteifySettingsChangedEvent::UseSshTmuxWrapper { .. } => {}
                 CuteifySettingsChangedEvent::SshExtensionInstallModeSetting { .. } => {}
             })
@@ -294,7 +294,7 @@ impl CuteifySettings {
         register_settings_events!(
             CuteifySettings,
             enable_ssh_warpification,
-            EnableSshWarpification,
+            EnableSshCuteification,
             handle.clone(),
             ctx
         );
@@ -338,7 +338,7 @@ pub enum CuteifySettingsChangedEvent {
     SshHostsDenylist {
         change_event_reason: ChangeEventReason,
     },
-    EnableSshWarpification {
+    EnableSshCuteification {
         change_event_reason: ChangeEventReason,
     },
     UseSshTmuxWrapper {

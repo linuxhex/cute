@@ -77,12 +77,12 @@ fn init_overlapping_keybindings(app: &mut AppContext) {
     app.register_fixed_bindings([
         FixedBinding::new(
             escape_key,
-            TerminalAction::NotifySshErrorBlock(SshErrorBlockAction::ContinueWithoutWarpification),
+            TerminalAction::NotifySshErrorBlock(SshErrorBlockAction::ContinueWithoutCuteification),
             id!(SSH_ERROR_BLOCK_VISIBLE_KEY) & block_action_context(),
         ),
         FixedBinding::new(
             cmd_or_ctrl_enter,
-            TerminalAction::NotifySshErrorBlock(SshErrorBlockAction::ContinueWithoutWarpification),
+            TerminalAction::NotifySshErrorBlock(SshErrorBlockAction::ContinueWithoutCuteification),
             id!(SSH_ERROR_BLOCK_VISIBLE_KEY) & block_action_context(),
         ),
     ]);
@@ -335,7 +335,7 @@ pub fn init(app: &mut AppContext) {
         ),
         EditableBinding::new(
             "terminal:warpify_subshell",
-            "Warpify subshell",
+            "Cuteify subshell",
             TerminalAction::TriggerSubshellBootstrap,
         )
         .with_key_binding("ctrl-i")
@@ -344,7 +344,7 @@ pub fn init(app: &mut AppContext) {
         ),
         EditableBinding::new(
             "terminal:warpify_ssh_session",
-            "Warpify ssh session",
+            "Cuteify ssh session",
             TerminalAction::WarpifySSHSession,
         )
         .with_key_binding("ctrl-i")
@@ -757,7 +757,7 @@ pub fn init(app: &mut AppContext) {
         )
         .with_enabled(|| FeatureFlag::AgentMode.is_enabled())
         .with_custom_action(CustomAction::AttachSelectionAsAgentModeContext)
-        .with_group(bindings::BindingGroup::WarpAi.as_str())
+        .with_group(bindings::BindingGroup::CuteAi.as_str())
         // When possible, prioritize the text selection action over attaching a block as
         // context.
         .with_context_predicate(
@@ -780,7 +780,7 @@ pub fn init(app: &mut AppContext) {
         )
         .with_enabled(|| FeatureFlag::AgentMode.is_enabled())
         .with_custom_action(CustomAction::AttachSelectionAsAgentModeContext)
-        .with_group(bindings::BindingGroup::WarpAi.as_str())
+        .with_group(bindings::BindingGroup::CuteAi.as_str())
         .with_context_predicate(
             id!("Terminal")
                 & (id!("ActiveBlockTextSelection") | id!("ActiveAltScreenSelection"))
@@ -797,7 +797,7 @@ pub fn init(app: &mut AppContext) {
         )
         .with_enabled(|| !FeatureFlag::AgentMode.is_enabled())
         .with_custom_action(CustomAction::AttachSelectionAsAgentModeContext)
-        .with_group(bindings::BindingGroup::WarpAi.as_str())
+        .with_group(bindings::BindingGroup::CuteAi.as_str())
         .with_context_predicate(
             id!("Terminal")
                 & id!(flags::IS_ANY_AI_ENABLED)
@@ -815,7 +815,7 @@ pub fn init(app: &mut AppContext) {
         )
         .with_enabled(|| !FeatureFlag::AgentMode.is_enabled())
         .with_key_binding("ctrl-shift->")
-        .with_group(bindings::BindingGroup::WarpAi.as_str())
+        .with_group(bindings::BindingGroup::CuteAi.as_str())
         .with_context_predicate(
             id!("Terminal") & id!("TerminalView_NonEmptyBlockList") & id!(flags::IS_ANY_AI_ENABLED),
         ),
@@ -825,7 +825,7 @@ pub fn init(app: &mut AppContext) {
             TerminalAction::ContextMenu(ContextMenuAction::AskAI(AskAISource::SelectedInputText)),
         )
         .with_enabled(|| !FeatureFlag::AgentMode.is_enabled())
-        .with_group(bindings::BindingGroup::WarpAi.as_str())
+        .with_group(bindings::BindingGroup::CuteAi.as_str())
         .with_key_binding("ctrl-shift-space")
         .with_context_predicate(id!("Input") & id!(flags::IS_ANY_AI_ENABLED)),
     ]);
@@ -881,7 +881,7 @@ pub fn init(app: &mut AppContext) {
             TerminalAction::ToggleAutoexecuteMode,
         )
         .with_key_binding("cmdorctrl-shift-I")
-        .with_group(bindings::BindingGroup::WarpAi.as_str())
+        .with_group(bindings::BindingGroup::CuteAi.as_str())
         .with_context_predicate(id!(flags::IS_ANY_AI_ENABLED) & id!("Terminal"))
         .with_enabled(|| FeatureFlag::FastForwardAutoexecuteButton.is_enabled()),
         EditableBinding::new(
@@ -890,7 +890,7 @@ pub fn init(app: &mut AppContext) {
             TerminalAction::ToggleQueueNextPrompt,
         )
         .with_key_binding("cmdorctrl-shift-J")
-        .with_group(bindings::BindingGroup::WarpAi.as_str())
+        .with_group(bindings::BindingGroup::CuteAi.as_str())
         .with_context_predicate(id!(flags::IS_ANY_AI_ENABLED) & id!("Terminal"))
         .with_enabled(|| FeatureFlag::QueueSlashCommand.is_enabled()),
         EditableBinding::new(
@@ -898,7 +898,7 @@ pub fn init(app: &mut AppContext) {
             "[Debug] Generate codebase index",
             TerminalAction::GenerateCodebaseIndex,
         )
-        .with_group(bindings::BindingGroup::WarpAi.as_str())
+        .with_group(bindings::BindingGroup::CuteAi.as_str())
         .with_context_predicate(id!("Terminal") & !id!("IMEOpen"))
         .with_enabled(|| {
             FeatureFlag::FullSourceCodeEmbedding.is_enabled()
@@ -974,7 +974,7 @@ pub fn init(app: &mut AppContext) {
         "Toggle Conversation Details Panel",
         TerminalAction::ToggleConversationDetailsPanel,
     )
-    .with_group(bindings::BindingGroup::WarpAi.as_str())
+    .with_group(bindings::BindingGroup::CuteAi.as_str())
     .with_context_predicate(id!("Terminal") & id!(CAN_SHOW_CONVERSATION_DETAILS_KEY))]);
 
     // Register bindings for starting a new cloud agent conversation.
@@ -992,7 +992,7 @@ pub fn init(app: &mut AppContext) {
                 && false
                 && false
         })
-        .with_group(bindings::BindingGroup::WarpAi.as_str())]);
+        .with_group(bindings::BindingGroup::CuteAi.as_str())]);
         if cfg!(target_os = "macos") {
             // On MacOS, if the user has the 'Option as meta' setting enabled, the cmd-alt-enter
             // binding above will not match.
@@ -1066,7 +1066,7 @@ fn register_input_mode_bindings(app: &mut AppContext) {
             "Set Input Mode to Agent Mode",
             TerminalAction::SetInputModeAgent,
         )
-        .with_group(bindings::BindingGroup::WarpAi.as_str())
+        .with_group(bindings::BindingGroup::CuteAi.as_str())
         .with_context_predicate(agent_mode_predicate)
         .with_mac_key_binding("cmd-i")
         .with_linux_or_windows_key_binding("ctrl-i"),
@@ -1075,7 +1075,7 @@ fn register_input_mode_bindings(app: &mut AppContext) {
             "Set Input Mode to Terminal Mode",
             TerminalAction::SetInputModeTerminal,
         )
-        .with_group(bindings::BindingGroup::WarpAi.as_str())
+        .with_group(bindings::BindingGroup::CuteAi.as_str())
         .with_context_predicate(terminal_mode_predicate)
         .with_mac_key_binding("cmd-i")
         .with_linux_or_windows_key_binding("ctrl-i"),
@@ -1085,7 +1085,7 @@ fn register_input_mode_bindings(app: &mut AppContext) {
             TerminalAction::ToggleHideCliResponses,
         )
         .with_key_binding("cmdorctrl-g")
-        .with_group(bindings::BindingGroup::WarpAi.as_str())
+        .with_group(bindings::BindingGroup::CuteAi.as_str())
         .with_context_predicate(
             id!(flags::IS_ANY_AI_ENABLED) & !id!(LONG_RUNNING_AGENT_REQUESTED_COMMAND_CONTEXT_KEY),
         ),

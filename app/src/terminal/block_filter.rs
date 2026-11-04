@@ -2,7 +2,7 @@ use pathfinder_color::ColorU;
 use pathfinder_geometry::vector::vec2f;
 use regex_automata::hybrid::BuildError;
 use cute_editor::editor::NavigationKey;
-use cuteui::accessibility::{AccessibilityContent, WarpA11yRole};
+use cuteui::accessibility::{AccessibilityContent, CuteA11yRole};
 use cuteui::elements::{
     Align, Border, ChildAnchor, Clipped, ConstrainedBox, Container, CornerRadius,
     CrossAxisAlignment, Dash, Dismiss, DropShadow, Empty, Flex, Hoverable, MouseStateHandle,
@@ -728,7 +728,7 @@ impl View for BlockFilterEditor {
         Some(AccessibilityContent::new(
             "Type searched phrase.",
             "Press escape to quit",
-            WarpA11yRole::TextareaRole,
+            CuteA11yRole::TextareaRole,
         ))
     }
 }

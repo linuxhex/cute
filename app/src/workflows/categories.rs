@@ -7,7 +7,7 @@ use itertools::Itertools;
 use cute_core::ui::builder::UiBuilder;
 use cute_core::ui::theme::color::internal_colors;
 use cute_workflows::workflows as global_workflows;
-use cuteui::accessibility::{AccessibilityContent, WarpA11yRole};
+use cuteui::accessibility::{AccessibilityContent, CuteA11yRole};
 use cuteui::color::ColorU;
 use cuteui::elements::{
     Align, ConstrainedBox, Container, CrossAxisAlignment, DispatchEventResult, Element,
@@ -27,7 +27,7 @@ use super::workflow::Workflow;
 use super::WorkflowSource;
 use crate::appearance::Appearance;
 use crate::themes::theme::{self, Blend, CuteTheme};
-use crate::user_config::{WarpConfig, WarpConfigUpdateEvent};
+use crate::user_config::{CuteConfig, CuteConfigUpdateEvent};
 use crate::workflows::WorkflowType;
 
 const SCROLLBAR_WIDTH: ScrollbarWidth = ScrollbarWidth::Auto;
@@ -161,7 +161,7 @@ impl WorkflowViewType {
             WorkflowViewType::Team => "Showing team workflows".into(),
         };
 
-        AccessibilityContent::new_without_help(a11y_content, WarpA11yRole::UserAction)
+        AccessibilityContent::new_without_help(a11y_content, CuteA11yRole::UserAction)
     }
 }
 
@@ -392,8 +392,8 @@ impl CategoriesView {
         //     ctx.notify();
         // });
 
-        ctx.subscribe_to_model(&WarpConfig::handle(ctx), |me, _, event, ctx| {
-            if let WarpConfigUpdateEvent::LocalUserWorkflows = event {
+        ctx.subscribe_to_model(&CuteConfig::handle(ctx), |me, _, event, ctx| {
+            if let CuteConfigUpdateEvent::LocalUserWorkflows = event {
                 me.update_workflows(ctx);
             }
         });
@@ -639,7 +639,7 @@ impl CategoriesView {
             );
             ctx.emit_a11y_content(AccessibilityContent::new_without_help(
                 a11y_content_text,
-                WarpA11yRole::MenuItemRole,
+                CuteA11yRole::MenuItemRole,
             ));
         }
     }
@@ -1043,7 +1043,7 @@ impl CategoriesView {
     }
 
     fn update_workflows(&mut self, ctx: &mut ViewContext<Self>) {
-        let workflows = WarpConfig::as_ref(ctx)
+        let workflows = CuteConfig::as_ref(ctx)
             .local_user_workflows()
             .iter()
             .map(Clone::clone)
@@ -1099,7 +1099,7 @@ impl View for CategoriesView {
         Some(AccessibilityContent::new(
             "Workflows",
             "Search or use arrow up and arrow down keys to navigate and find a workflow. Use enter to confirm the workflow and esc to quit.",
-            WarpA11yRole::MenuRole,
+            CuteA11yRole::MenuRole,
         ))
     }
 

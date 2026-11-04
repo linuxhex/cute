@@ -10,7 +10,7 @@ use cuteui::platform::Cursor;
 use cuteui::{AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext};
 
 use crate::appearance::Appearance;
-// Cute: WarpDriveSettings/CuteDriveSettings import removed
+// Cute: CuteDriveSettings/CuteDriveSettings import removed
 use crate::search::{FilterChipRenderer, QueryFilter};
 use crate::settings::{AISettings, AISettingsChangedEvent};
 
@@ -56,7 +56,7 @@ impl CommandSearchZeroStateView {
             }
         });
 
-        // Cute: WarpDriveSettings subscription removed - CuteDrive disabled
+        // Cute: CuteDriveSettings subscription removed - CuteDrive disabled
 
         Self {
             filter_chip_to_mouse_state_handle: QueryFilter::all()
@@ -291,7 +291,7 @@ fn valid_query_filters(app: &AppContext) -> Vec<QueryFilter> {
         filters.push(QueryFilter::PromptHistory);
     }
 
-    // WarpDriveSettings::is_warp_drive_enabled disabled
+    // CuteDriveSettings::is_warp_drive_enabled disabled
     filters.extend([QueryFilter::Workflows]);
     filters.push(QueryFilter::EnvironmentVariables);
 

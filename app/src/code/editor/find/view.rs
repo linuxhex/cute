@@ -4,7 +4,7 @@
 use pathfinder_color::ColorU;
 use cute_editor::editor::NavigationKey;
 use cute_editor::search::{SearchEvent, Searcher};
-pub use cuteui::accessibility::{AccessibilityContent, WarpA11yRole};
+pub use cuteui::accessibility::{AccessibilityContent, CuteA11yRole};
 use cuteui::elements::{
     Align, Border, ChildAnchor, Clipped, ConstrainedBox, Container, CornerRadius,
     CrossAxisAlignment, DropShadow, Element, Flex, Hoverable, MainAxisAlignment, MouseStateHandle,
@@ -376,10 +376,10 @@ impl CodeEditorFind {
                     self.searcher.as_ref(ctx).match_count()
                 ),
                 "Use enter and shift-enter to navigate between matches. Escape to quit.",
-                WarpA11yRole::UserAction,
+                CuteA11yRole::UserAction,
             )
         } else {
-            AccessibilityContent::new_without_help("No results.", WarpA11yRole::UserAction)
+            AccessibilityContent::new_without_help("No results.", CuteA11yRole::UserAction)
         };
         ctx.emit_a11y_content(content);
     }
@@ -394,12 +394,12 @@ impl CodeEditorFind {
                     "Successfully replaced match. Selected match is {match_index} of {remaining_matches}"
                 ),
                 "Continue pressing Enter to replace more matches, or use up/down arrows to navigate.",
-                WarpA11yRole::UserAction,
+                CuteA11yRole::UserAction,
             )
         } else {
             AccessibilityContent::new_without_help(
                 "Successfully replaced the last match.",
-                WarpA11yRole::UserAction,
+                CuteA11yRole::UserAction,
             )
         };
         ctx.emit_a11y_content(content);
@@ -930,7 +930,7 @@ impl View for CodeEditorFind {
         Some(AccessibilityContent::new(
             description,
             help_text,
-            WarpA11yRole::TextareaRole,
+            CuteA11yRole::TextareaRole,
         ))
     }
 

@@ -46,7 +46,7 @@ use cute_core::ui::theme::color::internal_colors;
 use cute_core::ui::theme::Fill as ThemeFill;
 use cute_core::report_error;
 use cute_terminal::model::escape_sequences::{BRACKETED_PASTE_END, BRACKETED_PASTE_START};
-use cuteify_footer::{WarpifyFooterView, WarpifyFooterViewEvent};
+use cuteify_footer::{WarpifyFooterView, CuteifyFooterViewEvent};
 use cuteui::elements::{
     ChildView, Container, CrossAxisAlignment, Empty, Expanded, Flex, MainAxisSize, ParentElement,
 };
@@ -287,7 +287,7 @@ impl TerminalView {
             UseAgentToolbarEvent::HideRichInput => {
                 self.close_cli_agent_rich_input_and_disable_auto_toggle(ctx);
             }
-            UseAgentToolbarEvent::Warpify { mode } => {
+            UseAgentToolbarEvent::Cuteify { mode } => {
                 self.hide_use_agent_footer_in_blocklist(ctx);
                 match mode {
                     WarpificationMode::Ssh { .. } => {
@@ -1042,7 +1042,7 @@ pub struct UseAgentToolbar {
     // Shared agent input footer (renders CLI agent mode when a CLI session is active).
     agent_input_footer: ViewHandle<AgentInputFooter>,
 
-    // Warpify footer UI (shown when a subshell/SSH command is detected).
+    // Cuteify footer UI (shown when a subshell/SSH command is detected).
     warpify_footer_view: ViewHandle<WarpifyFooterView>,
 
     // `true` if the user has dismissed the footer.
@@ -1195,17 +1195,17 @@ impl UseAgentToolbar {
 
     fn handle_warpify_footer_event(
         &mut self,
-        event: &WarpifyFooterViewEvent,
+        event: &CuteifyFooterViewEvent,
         ctx: &mut ViewContext<Self>,
     ) {
         match event {
-            WarpifyFooterViewEvent::Warpify { mode } => {
-                ctx.emit(UseAgentToolbarEvent::Warpify { mode: mode.clone() });
+            CuteifyFooterViewEvent::Cuteify { mode } => {
+                ctx.emit(UseAgentToolbarEvent::Cuteify { mode: mode.clone() });
             }
-            WarpifyFooterViewEvent::UseAgent => {
+            CuteifyFooterViewEvent::UseAgent => {
                 ctx.emit(UseAgentToolbarEvent::UseAgent);
             }
-            WarpifyFooterViewEvent::Dismiss => {
+            CuteifyFooterViewEvent::Dismiss => {
                 ctx.emit(UseAgentToolbarEvent::Dismiss);
             }
         }
@@ -1285,7 +1285,7 @@ pub enum UseAgentToolbarEvent {
     /// Hide the rich input editor (same as Escape).
     HideRichInput,
     /// User chose to warpify the subshell/SSH session.
-    Warpify { mode: WarpificationMode },
+    Cuteify { mode: WarpificationMode },
     /// User chose to use the agent.
     UseAgent,
 }

@@ -1,7 +1,7 @@
 use pathfinder_color::ColorU;
 use settings::Setting as _;
 use cute_editor::editor::NavigationKey;
-use cuteui::accessibility::{AccessibilityContent, WarpA11yRole};
+use cuteui::accessibility::{AccessibilityContent, CuteA11yRole};
 use cuteui::elements::{
     Align, ChildAnchor, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment,
     DispatchEventResult, Element, Empty, EventHandler, Fill, Flex, Hoverable, Icon,
@@ -36,7 +36,7 @@ use crate::themes::theme::{
 use crate::ui_components::buttons::{close_button, icon_button};
 use crate::ui_components::icons;
 use crate::ui_components::window_focus_dimming::WindowFocusDimming;
-use crate::user_config::{load_theme_configs, themes_dir, WarpConfig, WarpConfigUpdateEvent};
+use crate::user_config::{load_theme_configs, themes_dir, CuteConfig, CuteConfigUpdateEvent};
 use crate::util::traffic_lights::{traffic_light_data, TrafficLightData, TrafficLightSide};
 use crate::window_settings::WindowSettings;
 use crate::workspace::PANEL_HEADER_HEIGHT;
@@ -202,9 +202,9 @@ impl ThemeChooser {
             me.handle_editor_event(event, ctx);
         });
 
-        let warp_config_handle = WarpConfig::handle(ctx);
+        let warp_config_handle = CuteConfig::handle(ctx);
         ctx.subscribe_to_model(&warp_config_handle, |me, _, event, ctx| {
-            if let WarpConfigUpdateEvent::Themes = event {
+            if let CuteConfigUpdateEvent::Themes = event {
                 me.update_themes(ctx);
                 ctx.notify();
             }
@@ -223,7 +223,7 @@ impl ThemeChooser {
             }
         });
 
-        let themes = theme_chooser_items(WarpConfig::as_ref(ctx).theme_config());
+        let themes = theme_chooser_items(CuteConfig::as_ref(ctx).theme_config());
 
         Self {
             themes: Tracked::new(themes),
@@ -285,7 +285,7 @@ impl ThemeChooser {
         ctx.spawn(
             async move { load_theme_configs(&themes_dir()) },
             move |theme_chooser, loaded_themes, ctx| {
-                ctx.update_model(&WarpConfig::handle(ctx), move |warp_config, ctx| {
+                ctx.update_model(&CuteConfig::handle(ctx), move |warp_config, ctx| {
                     warp_config.update_theme_config(loaded_themes, ctx);
                 });
                 theme_chooser.update_themes(ctx);
@@ -298,7 +298,7 @@ impl ThemeChooser {
         ctx.spawn(
             async move { load_theme_configs(&themes_dir()) },
             move |theme_chooser, loaded_themes, ctx| {
-                ctx.update_model(&WarpConfig::handle(ctx), move |warp_config, ctx| {
+                ctx.update_model(&CuteConfig::handle(ctx), move |warp_config, ctx| {
                     warp_config.update_theme_config(loaded_themes, ctx);
                 });
                 theme_chooser.update_themes(ctx);
@@ -481,7 +481,7 @@ impl ThemeChooser {
     }
 
     fn update_themes(&mut self, ctx: &mut ViewContext<Self>) {
-        *self.themes = theme_chooser_items(WarpConfig::as_ref(ctx).theme_config());
+        *self.themes = theme_chooser_items(CuteConfig::as_ref(ctx).theme_config());
     }
 
     fn up(&mut self, ctx: &mut ViewContext<Self>) {
@@ -810,7 +810,7 @@ impl View for ThemeChooser {
         Some(AccessibilityContent::new(
                 "Theme chooser. Unfortunately, theme chooser window isn't compatible with screen readers yet.",
                 "Press escape to close.",
-                WarpA11yRole::WindowRole,
+                CuteA11yRole::WindowRole,
         ))
     }
 

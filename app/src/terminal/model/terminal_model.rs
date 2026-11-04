@@ -33,7 +33,7 @@ use cuteui::AppContext;
 use super::super::{AltScreen, BlockList};
 use super::ansi::{
     BootstrappedValue, FinishUpdateValue, InputBufferValue, Mode, PendingHook,
-    TmuxInstallFailedInfo, WarpificationUnavailableReason,
+    TmuxInstallFailedInfo, CuteificationUnavailableReason,
 };
 use super::block::{
     AgentInteractionMetadata, Block, BlockId, BlockMetadata, BlockSize, BlockState,
@@ -431,12 +431,12 @@ impl FromStr for TmuxInstallationState {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct WarpInitiatedTmuxControlMode {
+pub struct CuteInitiatedTmuxControlMode {
     pub start_time: Instant,
     pub tmux_installation: Option<TmuxInstallationState>,
 }
 
-impl WarpInitiatedTmuxControlMode {
+impl CuteInitiatedTmuxControlMode {
     pub fn new(tmux_installation: Option<TmuxInstallationState>) -> Self {
         Self {
             start_time: Instant::now(),
@@ -448,14 +448,14 @@ impl WarpInitiatedTmuxControlMode {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum TmuxControlModeContext {
     UserInitiated,
-    WarpInitiatedForSsh(WarpInitiatedTmuxControlMode),
+    CuteInitiatedForSsh(CuteInitiatedTmuxControlMode),
 }
 
 impl TmuxControlModeContext {
     pub fn tmux_installation(&self) -> Option<TmuxInstallationState> {
         match self {
             TmuxControlModeContext::UserInitiated => None,
-            TmuxControlModeContext::WarpInitiatedForSsh(warp_initiated) => {
+            TmuxControlModeContext::CuteInitiatedForSsh(warp_initiated) => {
                 warp_initiated.tmux_installation
             }
         }
@@ -504,7 +504,7 @@ pub struct TerminalModel {
     /// control mode. Whenever we attempt to warpify an ssh session, we track the context of when warp initiated
     /// control mode, indicating that we expect the shell to enter control mode. We reset to None whenever
     /// the active block finishes. If we enter control mode and option is None, then we know it's user-initiated.
-    pending_warp_initiated_control_mode: Option<WarpInitiatedTmuxControlMode>,
+    pending_warp_initiated_control_mode: Option<CuteInitiatedTmuxControlMode>,
 
     tmux_control_mode_context: Option<TmuxControlModeContext>,
 
@@ -2200,12 +2200,12 @@ use crate::local_storage_types::SharedSessionStatus;
             .tmux_control_mode_context
             .and_then(|context| context.tmux_installation());
         self.pending_warp_initiated_control_mode =
-            Some(WarpInitiatedTmuxControlMode::new(tmux_installation));
+            Some(CuteInitiatedTmuxControlMode::new(tmux_installation));
     }
 
     pub fn set_pending_warp_initiated_control_mode_with_install_tmux(&mut self, with_root: bool) {
         self.pending_warp_initiated_control_mode =
-            Some(WarpInitiatedTmuxControlMode::new(Some(if with_root {
+            Some(CuteInitiatedTmuxControlMode::new(Some(if with_root {
                 TmuxInstallationState::InstalledByWarpRootInThisSession
             } else {
                 TmuxInstallationState::InstalledByWarpInThisSession
@@ -2265,7 +2265,7 @@ use crate::local_storage_types::SharedSessionStatus;
             SshLoginState::LastLogin | SshLoginState::PromptDetected => {
                 self.event_proxy
                     .send_terminal_event(Event::DetectedEndOfSshLogin(
-                        SshLoginStatus::ReadyToWarpify,
+                        SshLoginStatus::ReadyToCuteify,
                     ));
 
                 ssh_login_state.notification_state = SshLoginNotificationState::Completed;
@@ -2286,7 +2286,7 @@ use crate::local_storage_types::SharedSessionStatus;
                 } else {
                     self.event_proxy
                         .send_terminal_event(Event::DetectedEndOfSshLogin(
-                            SshLoginStatus::ReadyToWarpify,
+                            SshLoginStatus::ReadyToCuteify,
                         ));
 
                     ssh_login_state.notification_state = SshLoginNotificationState::Completed;
@@ -2321,7 +2321,7 @@ use crate::local_storage_types::SharedSessionStatus;
     pub fn is_warpified_ssh(&self) -> bool {
         matches!(
             self.tmux_control_mode_context,
-            Some(TmuxControlModeContext::WarpInitiatedForSsh { .. })
+            Some(TmuxControlModeContext::CuteInitiatedForSsh { .. })
         )
     }
 }
@@ -2930,7 +2930,7 @@ impl ansi::Handler for TerminalModel {
                 self.pending_legacy_ssh_session.take(),
                 matches!(
                     self.tmux_control_mode_context,
-                    Some(TmuxControlModeContext::WarpInitiatedForSsh { .. })
+                    Some(TmuxControlModeContext::CuteInitiatedForSsh { .. })
                 ),
                 self.block_list().active_block().session_id(),
             );
@@ -2972,7 +2972,7 @@ impl ansi::Handler for TerminalModel {
             if is_tmux_ssh {
                 self.event_proxy
                     .send_terminal_event(Event::RemoteWarpificationIsUnavailable(
-                        WarpificationUnavailableReason::UnsupportedShell {
+                        CuteificationUnavailableReason::UnsupportedShell {
                             shell_name: data.shell,
                         },
                     ))
@@ -3019,7 +3019,7 @@ impl ansi::Handler for TerminalModel {
             _ => self
                 .event_proxy
                 .send_terminal_event(Event::RemoteWarpificationIsUnavailable(
-                    WarpificationUnavailableReason::UnsupportedShell {
+                    CuteificationUnavailableReason::UnsupportedShell {
                         shell_name: data.shell,
                     },
                 )),
@@ -3031,7 +3031,7 @@ impl ansi::Handler for TerminalModel {
             .send_terminal_event(Event::FinishUpdate(data));
     }
 
-    fn remote_warpification_is_unavailable(&mut self, data: WarpificationUnavailableReason) {
+    fn remote_warpification_is_unavailable(&mut self, data: CuteificationUnavailableReason) {
         self.event_proxy
             .send_terminal_event(Event::RemoteWarpificationIsUnavailable(data));
     }
@@ -3165,7 +3165,7 @@ impl ansi::Handler for TerminalModel {
             tmux::ControlModeEvent::Starting => {
                 if let Some(warp_initiated_for_ssh) = self.pending_warp_initiated_control_mode {
                     self.tmux_control_mode_context = Some(
-                        TmuxControlModeContext::WarpInitiatedForSsh(warp_initiated_for_ssh),
+                        TmuxControlModeContext::CuteInitiatedForSsh(warp_initiated_for_ssh),
                     );
                 } else {
                     self.tmux_control_mode_context = Some(TmuxControlModeContext::UserInitiated);

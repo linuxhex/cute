@@ -10,7 +10,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use smol_str::SmolStr;
 use typed_path::{TypedPath, TypedPathBuf};
-use warp_command_signatures::IconType;
+use cute_command_signatures::IconType;
 use cute_core::command::ExitCode;
 use cute_util::path::{EscapeChar, ShellFamily, TEST_SESSION_HOME_DIR};
 

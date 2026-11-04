@@ -1,6 +1,6 @@
 use serde::Deserialize;
 use serde_json::Result;
-use warp_completion_metadata::{
+use cute_completion_metadata::{
     CommandBuilder, CommandSignatureGenerators, Generator, GeneratorResults,
     GeneratorResultsCollector, IconType, Suggestion, TemplateFilter,
 };

@@ -160,7 +160,7 @@ pub fn description_row(text: &str, theme: &CuteTheme, appearance: &Appearance) -
     .finish()
 }
 
-/// Renders a "Never Warpify this host" link or nothing.
+/// Renders a "Never Cuteify this host" link or nothing.
 pub fn render_never_cuteify_ssh_link(
     ssh_host: &Option<String>,
     app: &AppContext,
@@ -174,14 +174,14 @@ pub fn render_never_cuteify_ssh_link(
 
     let settings = CuteifySettings::handle(app);
     if settings.as_ref(app).is_ssh_host_denylisted(ssh_host) {
-        // Should only happen if user manually attempts to Warpify a denylisted host.
+        // Should only happen if user manually attempts to Cuteify a denylisted host.
         return None;
     }
 
     let link = appearance
         .ui_builder()
         .link(
-            "Never Warpify this host".into(),
+            "Never Cuteify this host".into(),
             None,
             Some(Box::new({
                 let ssh_host = ssh_host.clone();

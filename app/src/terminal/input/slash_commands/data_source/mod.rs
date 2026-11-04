@@ -12,7 +12,7 @@ pub(crate) use saved_prompts::*;
 use cute_cli::agent::Harness;
 use cute_core::features::FeatureFlag;
 use cute_core::ui::appearance::Appearance;
-use cute_core::ui::Icon as WarpIcon;
+use cute_core::ui::Icon as CuteIcon;
 use cuteui::fonts::FamilyId;
 use cuteui::{AppContext, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
 pub use zero_state::*;
@@ -616,13 +616,13 @@ impl InlineItem {
             override_icon
         } else {
             match skill.provider {
-                SkillProvider::Warp => WarpIcon::Warp,
-                SkillProvider::Claude => WarpIcon::ClaudeLogo,
-                SkillProvider::Codex => WarpIcon::OpenAILogo,
-                SkillProvider::Gemini => WarpIcon::GeminiLogo,
-                SkillProvider::Droid => WarpIcon::DroidLogo,
-                SkillProvider::OpenCode => WarpIcon::OpenCodeLogo,
-                _ => WarpIcon::Warp,
+                SkillProvider::Warp => CuteIcon::Warp,
+                SkillProvider::Claude => CuteIcon::ClaudeLogo,
+                SkillProvider::Codex => CuteIcon::OpenAILogo,
+                SkillProvider::Gemini => CuteIcon::GeminiLogo,
+                SkillProvider::Droid => CuteIcon::DroidLogo,
+                SkillProvider::OpenCode => CuteIcon::OpenCodeLogo,
+                _ => CuteIcon::Warp,
             }
         };
 

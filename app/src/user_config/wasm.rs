@@ -7,7 +7,7 @@ use crate::tab_configs::{TabConfig, TabConfigError};
 use crate::themes::theme::CuteThemeConfig;
 use crate::workflows::workflow::Workflow;
 
-impl super::WarpConfig {
+impl super::CuteConfig {
     pub fn new(_ctx: &mut ModelContext<Self>) -> Self {
         Self {
             launch_configs: Default::default(),

@@ -593,7 +593,7 @@ impl BlockList {
     /// the block as the input and consider that one whole block to create,
     /// feed input into, and finish whereas `finalize_block_and_advance_list` will create the _subsequent_
     /// block.
-    /// 3. Create the `BootstrapStage::WarpInput` block through
+    /// 3. Create the `BootstrapStage::CuteInput` block through
     /// `create_warp_input_block`. From here on, there is always a default
     /// block which is hidden while it is empty.
     /// 4. We progress through the bootstrap stages with the `finalize_block_and_advance_list` function.
@@ -779,13 +779,13 @@ impl BlockList {
     fn create_warp_input_block(&mut self) {
         self.create_new_block(
             BlockId::new(),
-            BootstrapStage::WarpInput,
+            BootstrapStage::CuteInput,
             Default::default(),
             None,
         );
         self.start_active_block();
         self.update_active_block_height();
-        self.bootstrap_stage = BootstrapStage::WarpInput;
+        self.bootstrap_stage = BootstrapStage::CuteInput;
     }
 
     pub fn restored_session_ts(&self) -> &Option<DateTime<Local>> {
@@ -3346,7 +3346,7 @@ impl BlockList {
         let mut contents = String::new();
         for block in self.blocks.iter() {
             match block.bootstrap_stage() {
-                BootstrapStage::WarpInput | BootstrapStage::ScriptExecution => {
+                BootstrapStage::CuteInput | BootstrapStage::ScriptExecution => {
                     contents.push_str(&block.command_to_string());
                     contents.push('\n');
                 }

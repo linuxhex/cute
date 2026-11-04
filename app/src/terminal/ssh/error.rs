@@ -15,7 +15,7 @@ use cuteui::{
 };
 
 use crate::appearance::Appearance;
-use crate::terminal::model::ansi::WarpificationUnavailableReason;
+use crate::terminal::model::ansi::CuteificationUnavailableReason;
 use crate::terminal::cuteify;
 use crate::terminal::cuteify::render::{apply_spacing_styles, build_description_row};
 use crate::terminal::cuteify::settings::CuteifySettings;
@@ -48,51 +48,51 @@ fn get_ssh_github_issue_url(title: &str) -> String {
     format!("{url}&title={title}")
 }
 
-impl WarpificationUnavailableReason {
+impl CuteificationUnavailableReason {
     fn error_message(&self) -> &'static str {
         match self {
-            WarpificationUnavailableReason::TmuxNotInstalled { .. } => TMUX_NOT_INSTALLED_ERROR,
-            WarpificationUnavailableReason::UnsupportedTmuxVersion { .. } => {
+            CuteificationUnavailableReason::TmuxNotInstalled { .. } => TMUX_NOT_INSTALLED_ERROR,
+            CuteificationUnavailableReason::UnsupportedTmuxVersion { .. } => {
                 UNSUPPORTED_TMUX_VERSION_ERROR
             }
-            WarpificationUnavailableReason::TmuxFailed => TMUX_FAILED_ERROR,
-            WarpificationUnavailableReason::Timeout { .. } => WARPIFY_TIMEOUT_ERROR,
-            WarpificationUnavailableReason::UnsupportedShell { .. } => UNSUPPORTED_SHELL_ERROR,
-            WarpificationUnavailableReason::TmuxInstallFailed { .. } => TMUX_INSTALL_FAILED_ERROR,
+            CuteificationUnavailableReason::TmuxFailed => TMUX_FAILED_ERROR,
+            CuteificationUnavailableReason::Timeout { .. } => WARPIFY_TIMEOUT_ERROR,
+            CuteificationUnavailableReason::UnsupportedShell { .. } => UNSUPPORTED_SHELL_ERROR,
+            CuteificationUnavailableReason::TmuxInstallFailed { .. } => TMUX_INSTALL_FAILED_ERROR,
         }
     }
 
     fn error_title(&self) -> &'static str {
         match self {
-            WarpificationUnavailableReason::TmuxNotInstalled { .. } => "tmux Not Installed",
-            WarpificationUnavailableReason::UnsupportedTmuxVersion { .. } => {
+            CuteificationUnavailableReason::TmuxNotInstalled { .. } => "tmux Not Installed",
+            CuteificationUnavailableReason::UnsupportedTmuxVersion { .. } => {
                 "Unsupported Tmux Version"
             }
-            WarpificationUnavailableReason::TmuxFailed => "tmux Failed",
-            WarpificationUnavailableReason::Timeout {
+            CuteificationUnavailableReason::TmuxFailed => "tmux Failed",
+            CuteificationUnavailableReason::Timeout {
                 is_tmux_install, ..
             } => {
                 if *is_tmux_install {
                     "tmux Install Timeout"
                 } else {
-                    "SSH Warpify Timeout"
+                    "SSH Cuteify Timeout"
                 }
             }
-            WarpificationUnavailableReason::UnsupportedShell { .. } => "Unsupported Shell",
-            WarpificationUnavailableReason::TmuxInstallFailed { .. } => "tmux Install Failed",
+            CuteificationUnavailableReason::UnsupportedShell { .. } => "Unsupported Shell",
+            CuteificationUnavailableReason::TmuxInstallFailed { .. } => "tmux Install Failed",
         }
     }
 }
 
 #[derive(Debug, Clone)]
 pub enum SshErrorBlockEvent {
-    ContinueWithoutWarpification,
+    ContinueWithoutCuteification,
     WarpifyWithoutTmux,
 }
 
 #[derive(Debug, Clone)]
 pub enum SshErrorBlockAction {
-    ContinueWithoutWarpification,
+    ContinueWithoutCuteification,
     WarpifyWithoutTmux,
     OpenUrl(String),
     AddSshHostToDenylist(String),
@@ -100,7 +100,7 @@ pub enum SshErrorBlockAction {
 }
 
 pub struct SshErrorBlock {
-    error_reason: WarpificationUnavailableReason,
+    error_reason: CuteificationUnavailableReason,
     ssh_host: Option<String>,
     warpify_without_tmux_button_mouse_state: MouseStateHandle,
     continue_button_mouse_state: MouseStateHandle,
@@ -121,12 +121,12 @@ pub fn init(app: &mut AppContext) {
         ),
         FixedBinding::new(
             "escape",
-            SshErrorBlockAction::ContinueWithoutWarpification,
+            SshErrorBlockAction::ContinueWithoutCuteification,
             id!(SshErrorBlock::ui_name()),
         ),
         FixedBinding::new(
             "ctrl-c",
-            SshErrorBlockAction::ContinueWithoutWarpification,
+            SshErrorBlockAction::ContinueWithoutCuteification,
             id!(SshErrorBlock::ui_name()),
         ),
     ]);
@@ -134,7 +134,7 @@ pub fn init(app: &mut AppContext) {
 
 impl SshErrorBlock {
     #[allow(clippy::new_without_default)]
-    pub fn new(error_reason: WarpificationUnavailableReason, ssh_host: Option<String>) -> Self {
+    pub fn new(error_reason: CuteificationUnavailableReason, ssh_host: Option<String>) -> Self {
         Self {
             error_reason,
             ssh_host,
@@ -160,8 +160,8 @@ impl SshErrorBlock {
     fn should_show_report_to_warp_button(&self) -> bool {
         matches!(
             self.error_reason,
-            WarpificationUnavailableReason::Timeout { .. }
-                | WarpificationUnavailableReason::TmuxInstallFailed { .. }
+            CuteificationUnavailableReason::Timeout { .. }
+                | CuteificationUnavailableReason::TmuxInstallFailed { .. }
         )
     }
 
@@ -256,7 +256,7 @@ impl View for SshErrorBlock {
                             ButtonVariant::Accent,
                             self.warpify_without_tmux_button_mouse_state.clone(),
                         )
-                        .with_centered_text_label("Warpify without TMUX".into())
+                        .with_centered_text_label("Cuteify without TMUX".into())
                         .with_style(UiComponentStyles {
                             font_size: Some(appearance.monospace_font_size()),
                             ..Default::default()
@@ -277,7 +277,7 @@ impl View for SshErrorBlock {
                         ButtonVariant::Secondary,
                         self.continue_button_mouse_state.clone(),
                     )
-                    .with_centered_text_label("Continue without Warpification".into())
+                    .with_centered_text_label("Continue without Cuteification".into())
                     .with_style(UiComponentStyles {
                         font_size: Some(appearance.monospace_font_size()),
                         ..Default::default()
@@ -285,7 +285,7 @@ impl View for SshErrorBlock {
                     .build()
                     .with_cursor(Cursor::PointingHand)
                     .on_click(move |ctx, _, _| {
-                        ctx.dispatch_typed_action(SshErrorBlockAction::ContinueWithoutWarpification)
+                        ctx.dispatch_typed_action(SshErrorBlockAction::ContinueWithoutCuteification)
                     })
                     .finish(),
             );
@@ -332,8 +332,8 @@ impl TypedActionView for SshErrorBlock {
             SshErrorBlockAction::WarpifyWithoutTmux => {
                 ctx.emit(SshErrorBlockEvent::WarpifyWithoutTmux)
             }
-            SshErrorBlockAction::ContinueWithoutWarpification => {
-                ctx.emit(SshErrorBlockEvent::ContinueWithoutWarpification)
+            SshErrorBlockAction::ContinueWithoutCuteification => {
+                ctx.emit(SshErrorBlockEvent::ContinueWithoutCuteification)
             }
             SshErrorBlockAction::OpenUrl(url) => {
                 ctx.open_url(url);
@@ -343,7 +343,7 @@ impl TypedActionView for SshErrorBlock {
                 settings.update(ctx, |cuteify, ctx| {
                     cuteify.denylist_ssh_host(ssh_host, ctx);
                 });
-                ctx.emit(SshErrorBlockEvent::ContinueWithoutWarpification);
+                ctx.emit(SshErrorBlockEvent::ContinueWithoutCuteification);
                 ctx.notify()
             }
             SshErrorBlockAction::Focus => {

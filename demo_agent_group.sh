@@ -20,7 +20,7 @@ echo ""
 
 # 3. 显示实现的功能
 echo "3. 已实现的功能："
-echo "   ✅ AgentGroup 数据模型（协调者 + worker）"
+echo "   ✅ AgentGroup 数据模型（pm + worker）"
 echo "   ✅ 消息系统（用户/Agent/系统消息）"
 echo "   ✅ 任务管理（分派/状态更新/完成）"
 echo "   ✅ cwork 技能集成（默认 15+ 技能）"

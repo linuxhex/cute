@@ -14,7 +14,7 @@ pub enum SshInteractiveSessionDetected {
     #[serde(rename = "host_denylisted")]
     HostDenylisted,
     #[serde(rename = "warpify_prompt")]
-    ShouldPromptWarpification {
+    ShouldPromptCuteification {
         #[serde(skip)]
         command: String,
         #[serde(skip)]
@@ -46,7 +46,7 @@ pub fn evaluate_warpify_ssh_host(
         }
     }
 
-    SshInteractiveSessionDetected::ShouldPromptWarpification {
+    SshInteractiveSessionDetected::ShouldPromptCuteification {
         host: ssh_host.map(|host| host.to_owned()),
         command: command.to_string(),
     }

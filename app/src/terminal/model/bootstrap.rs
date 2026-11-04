@@ -5,7 +5,7 @@ pub enum BootstrapStage {
     /// bootstrapping.
     RestoreBlocks,
     /// Warp is writing the bootstrap script into the running shell.
-    WarpInput,
+    CuteInput,
     /// Execution of any shell startup scripts such as .rc or .profile files.
     ScriptExecution,
     /// Model is fully bootstrapped (i.e the `Bootstrap` message was successfully received by Warp).   
@@ -17,8 +17,8 @@ pub enum BootstrapStage {
 impl BootstrapStage {
     pub fn next_stage(&self) -> Self {
         match self {
-            BootstrapStage::RestoreBlocks => BootstrapStage::WarpInput,
-            BootstrapStage::WarpInput => BootstrapStage::ScriptExecution,
+            BootstrapStage::RestoreBlocks => BootstrapStage::CuteInput,
+            BootstrapStage::CuteInput => BootstrapStage::ScriptExecution,
             BootstrapStage::ScriptExecution => {
                 log::error!("calling next_stage on a block that should be bootstrapped");
                 BootstrapStage::ScriptExecution
@@ -44,9 +44,9 @@ impl BootstrapStage {
         matches!(self, BootstrapStage::PostBootstrapPrecmd)
     }
 
-    /// WarpInput is the one block that is hidden by default (unless debug mode is on).
+    /// CuteInput is the one block that is hidden by default (unless debug mode is on).
     pub fn is_hidden(&self) -> bool {
-        matches!(self, BootstrapStage::WarpInput)
+        matches!(self, BootstrapStage::CuteInput)
     }
 
     /// We only can have an empty block that's shown if it's a block a user created by hitting enter, or if it's

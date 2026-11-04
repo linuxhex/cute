@@ -604,14 +604,14 @@ impl AgentDriverRunner {
         // prompt resolution (SavedPrompt -> workflow lookup) and environment
         // resolution (CloudAmbientAgentEnvironment lookup) depend on it.
         setup_events
-            .record_result(SetupStep::WarpDriveSync, async {
+            .record_result(SetupStep::CuteDriveSync, async {
                 if foreground
                     .spawn(|_, ctx| common::refresh_cute_drive(ctx))
                     .await?
                     .await
                     .is_err()
                 {
-                    return Err(AgentDriverError::WarpDriveSyncFailed);
+                    return Err(AgentDriverError::CuteDriveSyncFailed);
                 }
                 Ok(())
             })

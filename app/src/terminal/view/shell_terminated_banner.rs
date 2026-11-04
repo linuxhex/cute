@@ -184,7 +184,7 @@ impl TerminationType {
             }
             TerminationType::Premature { shell_detail, .. } => format!(
                 "Something went wrong while starting {shell_detail} and Warpifying it, causing the \
-                process to terminate. Warpify script output is displayed here, which may point at \
+                process to terminate. Cuteify script output is displayed here, which may point at \
                 a cause."
             )
             .into(),

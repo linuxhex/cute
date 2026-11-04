@@ -52,9 +52,6 @@ pub const GENERIC_STRING_OBJECT_PREFIX: &str = "GENERIC_STRING_";
 pub mod items {
     pub use crate::local_storage_types::CuteDriveItemId;
 
-    /// Type alias for backward compatibility
-    pub type WarpDriveItemId = CuteDriveItemId;
-
     /// Re-export ai_fact submodule
     pub mod ai_fact {
         pub use crate::local_storage_types::CuteDriveAIFact;
@@ -95,12 +92,7 @@ pub mod folders {
 
 /// Re-export settings module (was crate::drive::settings)
 pub mod settings {
-    // WarpDriveSettings has been renamed to CuteDriveSettings
     pub use crate::local_storage_types::{CuteDriveSettings, CuteDriveSettingsChangedEvent};
-
-    /// Type alias for backward compatibility
-    pub type WarpDriveSettings = CuteDriveSettings;
-    pub type WarpDriveSettingsChangedEvent = CuteDriveSettingsChangedEvent;
 }
 
 /// Re-export workflows module (was crate::drive::workflows)
@@ -291,9 +283,6 @@ pub enum CuteDriveItemId {
     MCPServerCollection,
     Space(crate::server::ids::ServerId),
 }
-
-/// Type alias for backward compatibility
-pub type WarpDriveItemId = CuteDriveItemId;
 
 /// Re-export Owner from cute_server_client (already exported via pub use cute_server_client::cloud_object::*)
 
@@ -1633,8 +1622,8 @@ impl SyncDataSource for CloudNotebooksDataSource {
 #[derive(Clone, Debug)]
 pub enum ShareableObject {
     AIConversation(String),
-    WarpDriveObject(CloudObjectTypeAndId),
-    CuteDriveObject(String),
+    CuteDriveObject(CloudObjectTypeAndId),
+    CuteDriveObjectLegacy(String),
     Notebook(String),
     Workflow(String),
     EnvVarCollection(String),
@@ -2525,7 +2514,7 @@ impl EditorViewEvent {
 #[derive(Clone, Debug)]
 pub enum CuteDriveSettingsChangedEvent {
     EnableCuteDrive { enabled: bool },
-    EnableWarpDrive { enabled: bool },
+    EnableCuteDriveLegacy { enabled: bool },
     DisableCuteDrive,
     SettingsUpdated,
 }
@@ -3500,17 +3489,17 @@ impl From<Owner> for WorkflowSource {
 
 // ===== Compatibility Type Aliases (from removed drive module) =====
 
-// WarpDriveItemId has been renamed to CuteDriveItemId
-// Note: WarpDriveItem cannot be a type alias to a trait (CuteDriveItem).
+// CuteDriveItemId has been renamed to CuteDriveItemId
+// Note: CuteDriveItem cannot be a type alias to a trait (CuteDriveItem).
 // Use CuteDriveItem directly wherever a trait object is needed (e.g., dyn CuteDriveItem).
-// WarpDriveItem is still available as a re-export in the items submodule for non-trait-bound usage.
-// WarpDriveWorkflow has been renamed to CuteDriveWorkflow
-// WarpDriveEnvVarCollection has been renamed to CuteDriveEnvVarCollection
-// WarpDriveAIFact has been renamed to CuteDriveAIFact
-// WarpDriveMCPServer has been renamed to CuteDriveMCPServer
+// CuteDriveItem is still available as a re-export in the items submodule for non-trait-bound usage.
+// CuteDriveWorkflow has been renamed to CuteDriveWorkflow
+// CuteDriveEnvVarCollection has been renamed to CuteDriveEnvVarCollection
+// CuteDriveAIFact has been renamed to CuteDriveAIFact
+// CuteDriveMCPServer has been renamed to CuteDriveMCPServer
 // OpenWarpDriveObjectArgs has been renamed to OpenCuteDriveObjectArgs
-// WarpDriveSettings has been renamed to CuteDriveSettings
-// WarpDriveSettingsChangedEvent has been renamed to CuteDriveSettingsChangedEvent
+// CuteDriveSettings has been renamed to CuteDriveSettings
+// CuteDriveSettingsChangedEvent has been renamed to CuteDriveSettingsChangedEvent
 
 // ===== SharedSessionSource Stub (Session Sharing) =====
 

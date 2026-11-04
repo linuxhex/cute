@@ -1,4 +1,4 @@
-use cuteui::elements::Icon as WarpUiIcon;
+use cuteui::elements::Icon as CuteUiIcon;
 
 use crate::ui::theme::Fill;
 
@@ -63,9 +63,9 @@ pub enum Icon {
     CloudOffline,
     Compass,
     CreateTeam,
-    WarpDrive,
+    CuteDrive,
     Warp,
-    WarpLogoLight,
+    CuteLogoLight,
     ArrowLeft,
     ArrowBlockLeft,
     ArrowBlockUp,
@@ -395,9 +395,9 @@ impl From<Icon> for &'static str {
             Icon::CloudOffline => "bundled/svg/cloud-offline.svg",
             Icon::Compass => "bundled/svg/compass-3.svg",
             Icon::CreateTeam => "bundled/svg/create-team.svg",
-            Icon::WarpDrive => "bundled/svg/warp.svg",
+            Icon::CuteDrive => "bundled/svg/warp.svg",
             Icon::Warp => "bundled/svg/warp-drive.svg",
-            Icon::WarpLogoLight => "bundled/svg/warp-logo-light.svg",
+            Icon::CuteLogoLight => "bundled/svg/warp-logo-light.svg",
             Icon::ArrowLeft => "bundled/svg/arrow-left.svg",
             Icon::ArrowBlockLeft => "bundled/svg/arrow-block-left.svg",
             Icon::ArrowBlockUp => "bundled/svg/arrow-block-up.svg",
@@ -664,11 +664,11 @@ impl From<Icon> for &'static str {
 }
 
 impl Icon {
-    pub fn to_cuteui_icon(self, color: Fill) -> WarpUiIcon {
-        WarpUiIcon::new(self.into(), color.into_solid())
+    pub fn to_cuteui_icon(self, color: Fill) -> CuteUiIcon {
+        CuteUiIcon::new(self.into(), color.into_solid())
     }
 
-    pub fn icon_for_key(key: &str) -> Option<WarpUiIcon> {
+    pub fn icon_for_key(key: &str) -> Option<CuteUiIcon> {
         match key {
             "⏎" => Some(Self::CornerDownLeft.to_cuteui_icon(Fill::black())),
             _ => None,

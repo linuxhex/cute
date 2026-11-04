@@ -3,7 +3,7 @@
 #![cfg_attr(feature = "release_bundle", windows_subsystem = "windows")]
 
 use anyhow::Result;
-use cute_core::channel::{Channel, ChannelConfig, ChannelState, OzConfig, WarpServerConfig};
+use cute_core::channel::{Channel, ChannelConfig, ChannelState, OzConfig, CuteServerConfig};
 use cute_core::AppId;
 
 // Simple wrapper around warp::run() for Warp OSS builds.
@@ -13,7 +13,7 @@ fn main() -> Result<()> {
         ChannelConfig {
             app_id: AppId::new("dev", "cute", "Cute"),
             logfile_name: "cute.log".into(),
-            server_config: WarpServerConfig::production(),
+            server_config: CuteServerConfig::production(),
             oz_config: OzConfig::production(),
             telemetry_config: None,
             crash_reporting_config: None,

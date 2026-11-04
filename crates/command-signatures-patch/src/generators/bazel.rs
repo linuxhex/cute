@@ -1,5 +1,5 @@
 use regex::Regex;
-use warp_completion_metadata::{
+use cute_completion_metadata::{
     CommandBuilder, CommandSignatureGenerators, Generator, GeneratorResultsCollector, Importance,
     Order, Priority, Suggestion,
 };

@@ -16,7 +16,7 @@ use crate::view_components::action_button::{
 };
 
 /// Footer view rendered for detected subshell/SSH commands, offering both
-/// "Warpify" and "Use agent" buttons in a horizontal row.
+/// "Cuteify" and "Use agent" buttons in a horizontal row.
 pub(super) struct WarpifyFooterView {
     terminal_model: Arc<FairMutex<TerminalModel>>,
     warpify_button: ViewHandle<ActionButton>,
@@ -30,13 +30,13 @@ impl WarpifyFooterView {
         let button_size = ButtonSize::XSmall;
 
         let warpify_button = ctx.add_typed_action_view(|_ctx| {
-            ActionButton::new("Warpify subshell", AgentFooterButtonTheme::new(None))
+            ActionButton::new("Cuteify subshell", AgentFooterButtonTheme::new(None))
                 .with_icon(Icon::Warp)
                 .with_size(button_size)
                 .with_tooltip("Enable Warp shell integration in this session")
                 .with_tooltip_alignment(TooltipAlignment::Left)
                 .on_click(|ctx| {
-                    ctx.dispatch_typed_action(WarpifyFooterViewAction::Warpify);
+                    ctx.dispatch_typed_action(CuteifyFooterViewAction::Cuteify);
                 })
         });
 
@@ -48,7 +48,7 @@ impl WarpifyFooterView {
                 .with_tooltip("Ask the Warp agent to assist")
                 .with_tooltip_alignment(TooltipAlignment::Left)
                 .on_click(|ctx| {
-                    ctx.dispatch_typed_action(WarpifyFooterViewAction::UseAgent);
+                    ctx.dispatch_typed_action(CuteifyFooterViewAction::UseAgent);
                 })
         });
 
@@ -56,7 +56,7 @@ impl WarpifyFooterView {
             ActionButton::new("Dismiss", AgentFooterButtonTheme::new(None))
                 .with_size(button_size)
                 .on_click(|ctx| {
-                    ctx.dispatch_typed_action(WarpifyFooterViewAction::Dismiss);
+                    ctx.dispatch_typed_action(CuteifyFooterViewAction::Dismiss);
                 })
         });
 
@@ -73,9 +73,9 @@ impl WarpifyFooterView {
     pub fn set_mode(&mut self, mode: WarpificationMode, ctx: &mut ViewContext<Self>) {
         let (label, binding_name) = match mode {
             WarpificationMode::Ssh { .. } => {
-                ("Warpify SSH session", "terminal:warpify_ssh_session")
+                ("Cuteify SSH session", "terminal:warpify_ssh_session")
             }
-            WarpificationMode::Subshell { .. } => ("Warpify subshell", "terminal:warpify_subshell"),
+            WarpificationMode::Subshell { .. } => ("Cuteify subshell", "terminal:warpify_subshell"),
         };
         self.warpify_button.update(ctx, |button, ctx| {
             button.set_label(label, ctx);
@@ -101,20 +101,20 @@ impl WarpifyFooterView {
 }
 
 #[derive(Debug, Clone)]
-pub enum WarpifyFooterViewAction {
-    Warpify,
+pub enum CuteifyFooterViewAction {
+    Cuteify,
     UseAgent,
     Dismiss,
 }
 
-pub enum WarpifyFooterViewEvent {
-    Warpify { mode: WarpificationMode },
+pub enum CuteifyFooterViewEvent {
+    Cuteify { mode: WarpificationMode },
     UseAgent,
     Dismiss,
 }
 
 impl Entity for WarpifyFooterView {
-    type Event = WarpifyFooterViewEvent;
+    type Event = CuteifyFooterViewEvent;
 }
 
 impl View for WarpifyFooterView {
@@ -149,23 +149,23 @@ impl View for WarpifyFooterView {
 }
 
 impl TypedActionView for WarpifyFooterView {
-    type Action = WarpifyFooterViewAction;
+    type Action = CuteifyFooterViewAction;
 
     fn handle_action(&mut self, action: &Self::Action, ctx: &mut ViewContext<Self>) {
         match action {
-            WarpifyFooterViewAction::Warpify => {
+            CuteifyFooterViewAction::Cuteify => {
                 if let Some(mode) = self.mode.clone() {
                     self.clear_mode(ctx);
-                    ctx.emit(WarpifyFooterViewEvent::Warpify { mode });
+                    ctx.emit(CuteifyFooterViewEvent::Cuteify { mode });
                 }
             }
-            WarpifyFooterViewAction::UseAgent => {
+            CuteifyFooterViewAction::UseAgent => {
                 self.clear_mode(ctx);
-                ctx.emit(WarpifyFooterViewEvent::UseAgent);
+                ctx.emit(CuteifyFooterViewEvent::UseAgent);
             }
-            WarpifyFooterViewAction::Dismiss => {
+            CuteifyFooterViewAction::Dismiss => {
                 self.clear_mode(ctx);
-                ctx.emit(WarpifyFooterViewEvent::Dismiss);
+                ctx.emit(CuteifyFooterViewEvent::Dismiss);
             }
         }
     }

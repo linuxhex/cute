@@ -11,7 +11,7 @@ use super::{
 };
 use crate::appearance::Appearance;
 use crate::terminal::model::session::Session;
-use crate::terminal::view::open_in_warp::OpenablePath;
+use crate::terminal::view::open_in_cute::OpenablePath;
 use crate::terminal::view::{InlineBannerId, TerminalAction};
 use crate::util::openable_file_type::OpenableFileType;
 

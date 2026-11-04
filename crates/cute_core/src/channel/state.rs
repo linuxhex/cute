@@ -8,7 +8,7 @@ use url::Url;
 use super::Channel;
 use crate::channel::config::{
     ChannelConfig, IapConfig, McpOAuthProviderConfig, OzConfig, RudderStackDestination,
-    WarpServerConfig,
+    CuteServerConfig,
 };
 use crate::features::FeatureFlag;
 use crate::AppId;
@@ -44,7 +44,7 @@ impl ChannelState {
             config: ChannelConfig {
                 app_id,
                 logfile_name: "".into(),
-                server_config: WarpServerConfig::production(),
+                server_config: CuteServerConfig::production(),
                 oz_config: OzConfig::production(),
                 telemetry_config: None,
                 autoupdate_config: None,

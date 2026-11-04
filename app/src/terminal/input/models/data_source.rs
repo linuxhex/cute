@@ -487,7 +487,7 @@ impl SearchItem for ModelSearchItem {
                 .on_click(move |ctx, _, _| {
                     ctx.dispatch_typed_action(WorkspaceAction::ShowSettingsPageWithSearch {
                         search_query: search_query.clone(),
-                        section: Some(SettingsSection::WarpAgent),
+                        section: Some(SettingsSection::CuteAgent),
                     });
                 })
                 .finish();

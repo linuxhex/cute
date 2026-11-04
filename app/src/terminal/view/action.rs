@@ -62,7 +62,7 @@ pub enum OnboardingVersion {
 /// This represents whether entering a subshell for a particular command should become automatic in
 /// the future, or to ask again.
 #[derive(Clone, Debug)]
-pub enum RememberForWarpification {
+pub enum RememberForCuteification {
     /// If yes, need to transmit the command itself so it can be persisted to user-defaults
     RememberSubshellCommand(String),
     RememberSSHHost(String),
@@ -70,22 +70,22 @@ pub enum RememberForWarpification {
     DoNotRememberSSHHost,
 }
 
-impl RememberForWarpification {
+impl RememberForCuteification {
     pub fn as_bool(&self) -> bool {
         match self {
-            RememberForWarpification::RememberSubshellCommand(_) => true,
-            RememberForWarpification::RememberSSHHost(_) => true,
-            RememberForWarpification::DoNotRememberSubshellCommand => false,
-            RememberForWarpification::DoNotRememberSSHHost => false,
+            RememberForCuteification::RememberSubshellCommand(_) => true,
+            RememberForCuteification::RememberSSHHost(_) => true,
+            RememberForCuteification::DoNotRememberSubshellCommand => false,
+            RememberForCuteification::DoNotRememberSSHHost => false,
         }
     }
 
     pub fn is_ssh(&self) -> bool {
         match self {
-            RememberForWarpification::RememberSSHHost(_) => true,
-            RememberForWarpification::DoNotRememberSSHHost => true,
-            RememberForWarpification::RememberSubshellCommand(_) => false,
-            RememberForWarpification::DoNotRememberSubshellCommand => false,
+            RememberForCuteification::RememberSSHHost(_) => true,
+            RememberForCuteification::DoNotRememberSSHHost => true,
+            RememberForCuteification::RememberSubshellCommand(_) => false,
+            RememberForCuteification::DoNotRememberSubshellCommand => false,
         }
     }
 }
@@ -273,12 +273,12 @@ pub enum TerminalAction {
     },
     /// Starts a subshell in the active session.
     TriggerSubshellBootstrap,
-    /// If the user says "no" to Warpification, possibly requesting not to be asked again
-    DismissWarpifyBanner(RememberForWarpification),
+    /// If the user says "no" to Cuteification, possibly requesting not to be asked again
+    DismissWarpifyBanner(RememberForCuteification),
     /// Triggers the banner asking to turn the running block into a subshell. The String is the
     /// command that the user entered.
     ShowSubshellBanner(String),
-    /// Triggers the banner asking to Warpify the active ssh session. The String is the
+    /// Triggers the banner asking to Cuteify the active ssh session. The String is the
     /// command that the user entered.
     ShowWarpifySshBanner(String, Option<String>),
     InsertMostRecentCommandCorrection,
@@ -294,7 +294,7 @@ pub enum TerminalAction {
     /// it if possible.
     SelectAIAttachedBlock(BlockIndex),
     DragAndDropFiles(Vec<String>),
-    /// Triggers an ssh session to warpify, even if there is no Warpify Block.
+    /// Triggers an ssh session to warpify, even if there is no Cuteify Block.
     WarpifySSHSession,
     NotifySshErrorBlock(SshErrorBlockAction),
     /// Sets the input mode to Agent Mode

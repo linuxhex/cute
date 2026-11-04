@@ -13,7 +13,7 @@ pub struct ChannelConfig {
     pub logfile_name: Cow<'static, str>,
 
     /// Configuration for talking to Warp's servers.
-    pub server_config: WarpServerConfig,
+    pub server_config: CuteServerConfig,
     /// Configuration for Oz/ambient agents.
     pub oz_config: OzConfig,
     /// Configuration for telemetry sending, or [`None`] if telemetry should be
@@ -37,14 +37,14 @@ pub struct IapConfig {
 }
 
 #[derive(Debug, Deserialize, Serialize)]
-pub struct WarpServerConfig {
+pub struct CuteServerConfig {
     /// Configuration for GCP Identity-Aware Proxy authentication, present only on
     /// staging builds. [`None`] on production builds.
     #[serde(default)]
     pub iap_config: Option<IapConfig>,
 }
 
-impl WarpServerConfig {
+impl CuteServerConfig {
     pub fn production() -> Self {
         Self {
             iap_config: None,

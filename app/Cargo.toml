@@ -82,7 +82,7 @@ deltae = "0.3.1"
 derivative.workspace = true
 dhat = { version = "0.3.2", optional = true }
 diesel.workspace = true
-difflib = { git = "https://github.com/warpdotdev/difflib.git", rev = "114177e7d8e1f8017baca397f943e11644b14d63" }
+difflib = { path = "../vendor/difflib" }
 directories.workspace = true
 dirs.workspace = true
 dunce.workspace = true
@@ -294,7 +294,7 @@ rmcp = { workspace = true, features = [
 notify-debouncer-full.workspace = true
 rustls.workspace = true
 sysinfo.workspace = true
-warp-command-signatures = { workspace = true, features = ["embed-signatures"] }
+cute-command-signatures = { workspace = true, features = ["embed-signatures"] }
 is_executable = "1.0.1"
 gethostname = "1.1.0"
 watcher.workspace = true
@@ -317,7 +317,7 @@ getrandom = { version = "0.2", features = ["js"] }
 gloo.workspace = true
 serde-wasm-bindgen = "0.6.5"
 # For wasm, we don't use the feature "embed-signatures".
-warp-command-signatures = { workspace = true }
+cute-command-signatures = { workspace = true }
 web-sys.workspace = true
 cute_web_event_bus.workspace = true
 

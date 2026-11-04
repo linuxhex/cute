@@ -20,7 +20,7 @@ cfg_if::cfg_if! {
         pub use legacy::*;
 
         pub fn create_test_command_registry(
-            signatures: impl IntoIterator<Item = warp_command_signatures::Signature>,
+            signatures: impl IntoIterator<Item = cute_command_signatures::Signature>,
         ) -> CommandRegistry {
             use std::collections::HashMap;
 

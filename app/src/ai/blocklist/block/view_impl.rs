@@ -652,12 +652,12 @@ pub fn render_citation(
     let theme = appearance.theme();
 
     let (icon, name) = match citation {
-        AIAgentCitation::WarpDriveObject { uid: _ } => {
-            // WarpDrive item disabled
+        AIAgentCitation::CuteDriveObject { uid: _ } => {
+            // CuteDrive item disabled
             let name = String::from("Untitled");
             (None, name)
         }
-        AIAgentCitation::WarpDocumentation { .. } => {
+        AIAgentCitation::CuteDocumentation { .. } => {
             let icon = Icon::Warp.to_cuteui_icon(theme.foreground()).finish();
             let name = String::from("Warp Docs");
             (Some(icon), name)
@@ -831,7 +831,7 @@ pub fn render_autonomy_checkbox_setting_speedbump_footer(
                                 ctx.dispatch_typed_action(
                                     WorkspaceAction::ShowSettingsPageWithSearch {
                                         search_query: "Autonomy".to_string(),
-                                        section: Some(SettingsSection::WarpAgent),
+                                        section: Some(SettingsSection::CuteAgent),
                                     },
                                 );
                             })),

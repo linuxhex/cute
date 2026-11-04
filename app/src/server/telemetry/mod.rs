@@ -39,7 +39,7 @@ pub enum PaletteSource {
     CtrlTab { shift_pressed_initially: bool },
     TitleBarSearchBar,
     ConversationManager,
-    WarpDrive,
+    CuteDrive,
     ContextChip,
     AgentTip,
 }
@@ -242,11 +242,11 @@ pub struct CloudObjectTelemetryMetadata {
 // Additional stub types
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum AgentModeCitation {
-    WarpDriveObject {
+    CuteDriveObject {
         object_type: String,
         uid: String,
     },
-    WarpDocs {
+    CuteDocs {
         page: String,
     },
     WebPage {

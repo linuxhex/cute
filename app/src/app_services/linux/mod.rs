@@ -154,8 +154,8 @@ impl ApplicationService {
 // invoking org.freedesktop.Application IPC methods.
 #[proxy(
     interface = "org.freedesktop.Application",
-    default_service = "dev.warp.WarpLocal",
-    default_path = "/dev/warp/WarpLocal",
+    default_service = "dev.warp.CuteLocal",
+    default_path = "/dev/warp/CuteLocal",
     gen_blocking = false
 )]
 trait ExistingApplication {

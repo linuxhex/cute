@@ -24,7 +24,7 @@ pub enum ContextFlag {
     NetworkLogConsole,
     RunWorkflow,
     LaunchConfigurations,
-    WarpEssentials,
+    CuteEssentials,
     AllowSettingsModalToClose,
     ShowSlowShellStartupBanner,
     DynamicBrowserUrl,
@@ -65,7 +65,7 @@ impl ContextFlag {
         disable_flag(Self::CreateNewSession);
         disable_flag(Self::CloseWindow);
         disable_flag(Self::PromptForVersionUpdates);
-        disable_flag(Self::WarpEssentials);
+        disable_flag(Self::CuteEssentials);
         disable_flag(Self::NetworkLogConsole);
         disable_flag(Self::ShowMCPServers);
     }
@@ -79,7 +79,7 @@ impl ContextFlag {
         disable_flag(Self::CreateNewSession);
         disable_flag(Self::CloseWindow);
         disable_flag(Self::PromptForVersionUpdates);
-        disable_flag(Self::WarpEssentials);
+        disable_flag(Self::CuteEssentials);
         disable_flag(Self::NetworkLogConsole);
         disable_flag(Self::AllowSettingsModalToClose);
         disable_flag(Self::ShowSlowShellStartupBanner);
@@ -96,7 +96,7 @@ impl ContextFlag {
         disable_flag(Self::CreateNewSession);
         disable_flag(Self::CloseWindow);
         disable_flag(Self::PromptForVersionUpdates);
-        disable_flag(Self::WarpEssentials);
+        disable_flag(Self::CuteEssentials);
         disable_flag(Self::NetworkLogConsole);
         disable_flag(Self::ShowMCPServers);
     }
@@ -112,7 +112,7 @@ impl ContextFlag {
         disable_flag(Self::PromptForVersionUpdates);
         disable_flag(Self::NetworkLogConsole);
         disable_flag(Self::LaunchConfigurations);
-        disable_flag(Self::WarpEssentials);
+        disable_flag(Self::CuteEssentials);
         disable_flag(Self::ShowMCPServers);
     }
 
@@ -126,7 +126,7 @@ impl ContextFlag {
         disable_flag(Self::PromptForVersionUpdates);
         disable_flag(Self::NetworkLogConsole);
         disable_flag(Self::LaunchConfigurations);
-        disable_flag(Self::WarpEssentials);
+        disable_flag(Self::CuteEssentials);
         disable_flag(Self::ShowMCPServers);
         disable_flag(Self::RunWorkflow);
     }
@@ -147,7 +147,7 @@ impl FromStr for ContextFlag {
             "NetworkLogConsole" => Ok(Self::NetworkLogConsole),
             "RunWorkflow" => Ok(Self::RunWorkflow),
             "LaunchConfigurations" => Ok(Self::LaunchConfigurations),
-            "WarpEssentials" => Ok(Self::WarpEssentials),
+            "CuteEssentials" => Ok(Self::CuteEssentials),
             _ => Err(()),
         }
     }

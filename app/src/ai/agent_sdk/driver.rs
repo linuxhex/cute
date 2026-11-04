@@ -329,7 +329,7 @@ pub enum AgentDriverError {
         error: terminal::ShareSessionError,
     },
     #[error("Error syncing Warp Drive")]
-    WarpDriveSyncFailed,
+    CuteDriveSyncFailed,
     #[error("Requested environment not found: {0}")]
     EnvironmentNotFound(String),
     #[error("Environment setup failed: {0}")]

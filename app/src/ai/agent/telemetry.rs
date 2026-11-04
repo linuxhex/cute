@@ -20,9 +20,9 @@ impl ForTelemetry for AIAgentCitation {
 
     fn for_telemetry<T>(&self, _ctx: T) -> Option<Self::Output> {
         match self {
-            Self::WarpDriveObject { .. } => None,
-            Self::WarpDocumentation { path } => {
-                Some(CitationForTelemetry::WarpDocs { page: path.clone() })
+            Self::CuteDriveObject { .. } => None,
+            Self::CuteDocumentation { path } => {
+                Some(CitationForTelemetry::CuteDocs { page: path.clone() })
             }
             Self::WebPage { url } => Some(CitationForTelemetry::WebPage { url: url.clone() }),
         }

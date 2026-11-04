@@ -761,7 +761,7 @@ pub enum SessionType {
     Local,
 
     /// The session host is a different host from where Warp is running.
-    /// Note that we only know this for sure when we Warpify a block.
+    /// Note that we only know this for sure when we Cuteify a block.
     ///
     /// `host_id` is `Some` when the remote server feature flag is enabled and
     /// `RemoteServerManager` has completed the connection handshake. It is

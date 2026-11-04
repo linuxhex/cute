@@ -306,7 +306,7 @@ pub struct AgentGroupPaneSnapshot {
 pub enum LeftPanelDisplayedTab {
     FileTree,
     GlobalSearch,
-    WarpDrive,
+    CuteDrive,
     ConversationListView,
 }
 

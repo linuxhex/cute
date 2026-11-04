@@ -33,17 +33,13 @@ workarounds = [
     "rustls",
 ]
 
-# These are Warp's own private crates, sourced via git from the warpdotdev
-# organization. They are not part of this workspace and do not have explicit
-# licenses yet (they will be open-sourced soon). cargo-about will skip them
-# during generation. Once they are open-sourced and have license fields, they
-# will be included automatically and we can add --fail back to the generate
-# invocation.
+# Previously these were Warp's own private crates sourced via git from the
+# warpdotdev organization. They have now been vendored locally under vendor/
+# and each has its own workspace root with an explicit license field.
+# cargo-about will include them automatically in license attribution.
 #
-# Excluded crates (same as deny.toml exceptions):
-#   - command-corrections
-#   - session-sharing-protocol
-#   - warp-command-signatures
-#   - warp-completion-metadata
-#   - warp-workflows
-#   - warp-workflows-types
+# Vendored crates (with licenses):
+#   - command-corrections (AGPL-3.0-only)
+#   - cute-command-signatures / cute-completion-metadata (local path deps in crates/)
+#   - cute-workflows / cute-workflows-types (Apache-2.0, vendor/workflows/)
+#   - cute_multi_agent_api (AGPL-3.0-only, vendor/warp-proto-apis/)

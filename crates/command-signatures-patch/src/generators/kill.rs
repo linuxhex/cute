@@ -1,6 +1,6 @@
 use lazy_static::lazy_static;
 use regex::Regex;
-use warp_completion_metadata::{
+use cute_completion_metadata::{
     CommandBuilder, CommandSignatureGenerators, Generator, GeneratorResultsCollector, Suggestion,
 };
 

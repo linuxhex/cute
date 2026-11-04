@@ -11,7 +11,7 @@ use crate::terminal::shell::ShellType;
 use crate::ASSETS;
 
 #[derive(Debug)]
-pub enum WarpificationSource {
+pub enum CuteificationSource {
     Ssh,
     Subshell,
 }

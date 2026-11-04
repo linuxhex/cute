@@ -594,7 +594,7 @@ impl AIDocumentView {
             .and_then(|sync_id| sync_id.into_server());
 
         self.pane_configuration.update(ctx, |pc, ctx| {
-            pc.set_shareable_object(server_id.map(|id| ShareableObject::WarpDriveObject(CloudObjectTypeAndId::Notebook(crate::server::ids::SyncId::ServerId(id)))), ctx);
+            pc.set_shareable_object(server_id.map(|id| ShareableObject::CuteDriveObject(CloudObjectTypeAndId::Notebook(crate::server::ids::SyncId::ServerId(id)))), ctx);
             pc.refresh_pane_header_overflow_menu_items(ctx);
         });
         ctx.notify();

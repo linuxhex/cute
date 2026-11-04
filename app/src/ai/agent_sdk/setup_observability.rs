@@ -157,7 +157,7 @@ impl SetupTimelineEvent {
 #[allow(dead_code)]
 pub(crate) enum SetupStep {
     TeamMetadataRefresh,
-    WarpDriveSync,
+    CuteDriveSync,
     TaskDataFetch,
     EnvironmentResolution,
     SkillRepoClone,
@@ -184,7 +184,7 @@ impl SetupStep {
     fn as_event_name(self) -> &'static str {
         match self {
             Self::TeamMetadataRefresh => "setup_team_metadata_refresh",
-            Self::WarpDriveSync => "setup_warp_drive_sync",
+            Self::CuteDriveSync => "setup_warp_drive_sync",
             Self::TaskDataFetch => "setup_task_metadata_secrets_attachments_git_credentials_fetch",
             Self::EnvironmentResolution => "setup_environment_resolution",
             Self::SkillRepoClone => "setup_skill_repo_clone",

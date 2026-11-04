@@ -24,7 +24,7 @@ use cuteui::{
     ViewContext, ViewHandle,
 };
 
-use super::execution_context::WarpAiExecutionContext;
+use super::execution_context::CuteAiExecutionContext;
 use super::requests::{Event as RequestsEvent, RequestStatus, Requests};
 use super::transcript::{Transcript, TranscriptEvent};
 use super::utils::{render_prepared_response_button, render_request_limit_info, TranscriptPart};
@@ -223,7 +223,7 @@ impl AIAssistantPanelView {
         let resizable_data_handle = ResizableData::handle(ctx);
         let resizable_state_handle = match resizable_data_handle
             .as_ref(ctx)
-            .get_handle(ctx.window_id(), ModalType::WarpAIWidth)
+            .get_handle(ctx.window_id(), ModalType::CuteAIWidth)
         {
             Some(handle) => handle,
             None => {
@@ -259,7 +259,7 @@ impl AIAssistantPanelView {
             .as_ref(ctx)
             .session(window_id)
             .as_ref()
-            .map(WarpAiExecutionContext::new);
+            .map(CuteAiExecutionContext::new);
         self.requests_model.update(ctx, |requests, _| {
             requests.update_ai_execution_context(ai_execution_context);
         });

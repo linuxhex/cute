@@ -598,7 +598,7 @@ impl WorkflowView {
                 pane_config.set_title(workflow_name, ctx);
                 if let Some(server_id) = workflow.id.into_server() {
                     pane_config.set_shareable_object(
-                        Some(ShareableObject::WarpDriveObject(CloudObjectTypeAndId::Workflow(crate::server::ids::SyncId::ServerId(server_id)))),
+                        Some(ShareableObject::CuteDriveObject(CloudObjectTypeAndId::Workflow(crate::server::ids::SyncId::ServerId(server_id)))),
                         ctx,
                     );
                 }

@@ -15,8 +15,8 @@ use crate::local_storage_types::{
     ObjectIdType, ObjectType, Owner,
     Space,
 };
-//  // Removed: WarpDrive functionality
-// Import cloud stub types for removed WarpDrive functionality
+//  // Removed: CuteDrive functionality
+// Import cloud stub types for removed CuteDrive functionality
 use crate::{CloudObjectTypeAndId, CloudFolder, CloudFolderModel, CloudNotebook, DriveIndexVariant};
 use crate::env_vars::{CloudEnvVarCollection, CloudEnvVarCollectionModel, EnvVarCollection};
 // use crate::local_storage_types::CloudNotebook; // Removed: cloud notebook functionality

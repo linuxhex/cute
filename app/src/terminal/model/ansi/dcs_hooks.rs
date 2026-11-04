@@ -73,7 +73,7 @@ pub(super) enum DProtoHook {
     },
     RemoteWarpificationIsUnavailable {
         // If a value is provided, it's suggesting a way to install TMUX on the remote.
-        value: WarpificationUnavailableReason,
+        value: CuteificationUnavailableReason,
     },
     SshTmuxInstaller {
         value: String,
@@ -376,7 +376,7 @@ pub struct SystemDetails {
 /// to warpify.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all(serialize = "snake_case"))]
-pub enum WarpificationUnavailableReason {
+pub enum CuteificationUnavailableReason {
     TmuxFailed,
     UnsupportedTmuxVersion {
         #[serde(flatten)]

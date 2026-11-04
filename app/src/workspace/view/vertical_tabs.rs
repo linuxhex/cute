@@ -15,7 +15,7 @@ use cute_core::ui::color::blend::Blend;
 use cute_core::ui::color::coloru_with_opacity;
 use cute_core::ui::theme::color::internal_colors;
 use cute_core::ui::theme::{AnsiColorIdentifier, Fill as CuteThemeFill, CuteTheme};
-use cute_core::ui::Icon as WarpIcon;
+use cute_core::ui::Icon as CuteIcon;
 use cuteui::elements::{
     resizable_state_handle, Border, ChildAnchor, Clipped, ClippedScrollStateHandle,
     ClippedScrollable, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment,
@@ -1254,7 +1254,7 @@ fn render_control_bar(
     let theme = appearance.theme();
     let sub_text = theme.sub_text_color(theme.background());
 
-    let search_icon = ConstrainedBox::new(WarpIcon::Search.to_cuteui_icon(sub_text).finish())
+    let search_icon = ConstrainedBox::new(CuteIcon::Search.to_cuteui_icon(sub_text).finish())
         .with_width(SEARCH_ICON_SIZE)
         .with_height(SEARCH_ICON_SIZE)
         .finish();
@@ -1320,24 +1320,24 @@ fn render_detail_kind_badge_icon(
             }
 
             let icon = if terminal_view.is_ambient_agent_session(app) {
-                WarpIcon::OzCloud
+                CuteIcon::OzCloud
             } else if terminal_view
                 .selected_conversation_display_title(app)
                 .is_some()
             {
-                WarpIcon::Oz
+                CuteIcon::Oz
             } else {
-                WarpIcon::Terminal
+                CuteIcon::Terminal
             };
             let color = match icon {
-                WarpIcon::Oz | WarpIcon::OzCloud => oz_icon_fill(theme),
-                WarpIcon::Terminal => disabled_text,
+                CuteIcon::Oz | CuteIcon::OzCloud => oz_icon_fill(theme),
+                CuteIcon::Terminal => disabled_text,
                 _ => sub_text,
             };
             icon.to_cuteui_icon(color).finish()
         }
         TypedPane::Code(_) => icon_from_file_path(&props.title, appearance)
-            .unwrap_or_else(|| WarpIcon::Code2.to_cuteui_icon(sub_text).finish()),
+            .unwrap_or_else(|| CuteIcon::Code2.to_cuteui_icon(sub_text).finish()),
         typed => {
             let fill = typed
                 .warp_drive_object_type()
@@ -1364,7 +1364,7 @@ fn render_settings_button(
         state.settings_button_mouse_state.clone(),
         move |hover_state| {
             let icon = ConstrainedBox::new(
-                WarpIcon::Settings
+                CuteIcon::Settings
                     .to_cuteui_icon(if is_popup_open { main_text } else { sub_text })
                     .finish(),
             )
@@ -2299,7 +2299,7 @@ fn render_group_action_buttons(
 
     let kebab_button = Hoverable::new(kebab_mouse_state, move |button_state| {
         let mut container = Container::new(
-            ConstrainedBox::new(WarpIcon::DotsVertical.to_cuteui_icon(meta_color).finish())
+            ConstrainedBox::new(CuteIcon::DotsVertical.to_cuteui_icon(meta_color).finish())
                 .with_width(GROUP_ACTION_BUTTON_ICON_SIZE)
                 .with_height(GROUP_ACTION_BUTTON_ICON_SIZE)
                 .finish(),
@@ -2322,7 +2322,7 @@ fn render_group_action_buttons(
 
     let close_button = Hoverable::new(close_mouse_state, move |button_state| {
         let mut container = Container::new(
-            ConstrainedBox::new(WarpIcon::X.to_cuteui_icon(meta_color).finish())
+            ConstrainedBox::new(CuteIcon::X.to_cuteui_icon(meta_color).finish())
                 .with_width(GROUP_ACTION_BUTTON_ICON_SIZE)
                 .with_height(GROUP_ACTION_BUTTON_ICON_SIZE)
                 .finish(),
@@ -2396,7 +2396,7 @@ pub(crate) fn render_tab_group_for_drag_ghost(
 
 /// Small icon button for the tab-group header; consumes clicks so they don't bubble.
 fn render_tab_group_header_icon_button(
-    icon: WarpIcon,
+    icon: CuteIcon,
     icon_size: f32,
     icon_color: CuteThemeFill,
     hover_background: CuteThemeFill,
@@ -2445,9 +2445,9 @@ fn render_grouped_tabs_header(
     let group_id = group.id;
 
     let chevron_icon = if is_collapsed {
-        WarpIcon::ChevronRight
+        CuteIcon::ChevronRight
     } else {
-        WarpIcon::ChevronDown
+        CuteIcon::ChevronDown
     };
     let chevron_button = render_tab_group_header_icon_button(
         chevron_icon,
@@ -2497,7 +2497,7 @@ fn render_grouped_tabs_header(
 
     let action_buttons = if show_action_buttons {
         let kebab_button = render_tab_group_header_icon_button(
-            WarpIcon::DotsVertical,
+            CuteIcon::DotsVertical,
             TAB_GROUP_HEADER_ACTION_ICON_SIZE,
             sub_text_color,
             internal_colors::fg_overlay_2(theme),
@@ -2506,7 +2506,7 @@ fn render_grouped_tabs_header(
             None,
         );
         let close_button = render_tab_group_header_icon_button(
-            WarpIcon::X,
+            CuteIcon::X,
             TAB_GROUP_HEADER_ACTION_ICON_SIZE,
             sub_text_color,
             internal_colors::fg_overlay_3(theme),
@@ -2777,7 +2777,7 @@ fn resolve_icon_with_status_variant(
             } else {
                 // Plain terminal: use foreground color per design spec
                 IconWithStatusVariant::Neutral {
-                    icon: WarpIcon::Terminal,
+                    icon: CuteIcon::Terminal,
                     icon_color: main_text,
                 }
             }
@@ -2787,7 +2787,7 @@ fn resolve_icon_with_status_variant(
                 IconWithStatusVariant::NeutralElement { icon_element }
             } else {
                 IconWithStatusVariant::Neutral {
-                    icon: WarpIcon::Code2,
+                    icon: CuteIcon::Code2,
                     icon_color: sub_text,
                 }
             }
@@ -2848,7 +2848,7 @@ const INDICATOR_DOT_SIZE: f32 = 8.;
 
 fn render_title_indicator(theme: &CuteTheme) -> Box<dyn Element> {
     ConstrainedBox::new(
-        WarpIcon::CircleFilled
+        CuteIcon::CircleFilled
             .to_cuteui_icon(theme.accent())
             .finish(),
     )
@@ -3058,25 +3058,25 @@ impl TypedPane<'_> {
         }
     }
 
-    fn icon(&self) -> WarpIcon {
+    fn icon(&self) -> CuteIcon {
         match self {
-            TypedPane::Terminal(_) => WarpIcon::Terminal,
-            TypedPane::Code(_) => WarpIcon::Code2,
-            TypedPane::CodeDiff => WarpIcon::Diff,
-            TypedPane::File => WarpIcon::File,
-            TypedPane::Notebook { is_plan: true } => WarpIcon::Compass,
-            TypedPane::Notebook { is_plan: false } => WarpIcon::Notebook,
-            TypedPane::Workflow { is_ai_prompt: true } => WarpIcon::Prompt,
+            TypedPane::Terminal(_) => CuteIcon::Terminal,
+            TypedPane::Code(_) => CuteIcon::Code2,
+            TypedPane::CodeDiff => CuteIcon::Diff,
+            TypedPane::File => CuteIcon::File,
+            TypedPane::Notebook { is_plan: true } => CuteIcon::Compass,
+            TypedPane::Notebook { is_plan: false } => CuteIcon::Notebook,
+            TypedPane::Workflow { is_ai_prompt: true } => CuteIcon::Prompt,
             TypedPane::Workflow {
                 is_ai_prompt: false,
-            } => WarpIcon::Workflow,
-            TypedPane::Settings | TypedPane::EnvironmentManagement => WarpIcon::Gear,
-            TypedPane::EnvVarCollection => WarpIcon::EnvVarCollection,
-            TypedPane::AIFact => WarpIcon::BookOpen,
-            TypedPane::AIDocument => WarpIcon::Compass,
-            TypedPane::ExecutionProfileEditor => WarpIcon::Lightning,
-            TypedPane::AgentGroup => WarpIcon::ChatDashed,
-            TypedPane::Other => WarpIcon::File,
+            } => CuteIcon::Workflow,
+            TypedPane::Settings | TypedPane::EnvironmentManagement => CuteIcon::Gear,
+            TypedPane::EnvVarCollection => CuteIcon::EnvVarCollection,
+            TypedPane::AIFact => CuteIcon::BookOpen,
+            TypedPane::AIDocument => CuteIcon::Compass,
+            TypedPane::ExecutionProfileEditor => CuteIcon::Lightning,
+            TypedPane::AgentGroup => CuteIcon::ChatDashed,
+            TypedPane::Other => CuteIcon::File,
         }
     }
 }
@@ -4359,12 +4359,12 @@ fn render_summary_pane_kind_icon_circle(
             );
         }
         SummaryPaneKind::OzAgent { .. } => (
-            WarpIcon::Oz.to_cuteui_icon(oz_icon_fill(theme)).finish(),
+            CuteIcon::Oz.to_cuteui_icon(oz_icon_fill(theme)).finish(),
             theme.background().into(),
         ),
         SummaryPaneKind::Code { title } => (
             icon_from_file_path(&title, appearance).unwrap_or_else(|| {
-                WarpIcon::Code2
+                CuteIcon::Code2
                     .to_cuteui_icon(theme.sub_text_color(theme.background()))
                     .finish()
             }),
@@ -4428,7 +4428,7 @@ fn ambient_agent_variant(kind: &SummaryPaneKind) -> Option<IconWithStatusVariant
 fn summary_pane_kind_icon(
     kind: SummaryPaneKind,
     appearance: &Appearance,
-) -> (WarpIcon, CuteThemeFill) {
+) -> (CuteIcon, CuteThemeFill) {
     let theme = appearance.theme();
     let main_text = theme.main_text_color(theme.background());
     let sub_text = theme.sub_text_color(theme.background());
@@ -4437,10 +4437,10 @@ fn summary_pane_kind_icon(
     };
 
     match kind {
-        SummaryPaneKind::Terminal => (WarpIcon::Terminal, main_text),
-        SummaryPaneKind::OzAgent { .. } => (WarpIcon::Oz, main_text),
+        SummaryPaneKind::Terminal => (CuteIcon::Terminal, main_text),
+        SummaryPaneKind::OzAgent { .. } => (CuteIcon::Oz, main_text),
         SummaryPaneKind::CLIAgent { agent, .. } => (
-            agent.icon().unwrap_or(WarpIcon::Terminal),
+            agent.icon().unwrap_or(CuteIcon::Terminal),
             // 侧边栏 summary 图标本身不带品牌圆底，这里使用品牌主色，避免 Claude 等显示成纯白图标。
             CuteThemeFill::Solid(
                 agent
@@ -4448,14 +4448,14 @@ fn summary_pane_kind_icon(
                     .unwrap_or_else(|| agent.brand_icon_color()),
             ),
         ),
-        SummaryPaneKind::Code { .. } => (WarpIcon::Code2, sub_text),
-        SummaryPaneKind::CodeDiff => (WarpIcon::Diff, sub_text),
-        SummaryPaneKind::File => (WarpIcon::File, sub_text),
+        SummaryPaneKind::Code { .. } => (CuteIcon::Code2, sub_text),
+        SummaryPaneKind::CodeDiff => (CuteIcon::Diff, sub_text),
+        SummaryPaneKind::File => (CuteIcon::File, sub_text),
         SummaryPaneKind::Notebook { is_plan } => (
             if is_plan {
-                WarpIcon::Compass
+                CuteIcon::Compass
             } else {
-                WarpIcon::Notebook
+                CuteIcon::Notebook
             },
             drive_color(DriveObjectType::Notebook {
                 is_ai_document: is_plan,
@@ -4463,9 +4463,9 @@ fn summary_pane_kind_icon(
         ),
         SummaryPaneKind::Workflow { is_ai_prompt } => (
             if is_ai_prompt {
-                WarpIcon::Prompt
+                CuteIcon::Prompt
             } else {
-                WarpIcon::Workflow
+                CuteIcon::Workflow
             },
             if is_ai_prompt {
                 drive_color(DriveObjectType::AgentModeWorkflow)
@@ -4474,17 +4474,17 @@ fn summary_pane_kind_icon(
             },
         ),
         SummaryPaneKind::Settings | SummaryPaneKind::EnvironmentManagement => {
-            (WarpIcon::Gear, main_text)
+            (CuteIcon::Gear, main_text)
         }
         SummaryPaneKind::EnvVarCollection => (
-            WarpIcon::EnvVarCollection,
+            CuteIcon::EnvVarCollection,
             drive_color(DriveObjectType::EnvVarCollection),
         ),
-        SummaryPaneKind::AIFact => (WarpIcon::BookOpen, drive_color(DriveObjectType::AIFact)),
-        SummaryPaneKind::AIDocument => (WarpIcon::Compass, sub_text),
-        SummaryPaneKind::ExecutionProfileEditor => (WarpIcon::Lightning, sub_text),
-        SummaryPaneKind::AgentGroup => (WarpIcon::ChatDashed, sub_text),
-        SummaryPaneKind::Other => (WarpIcon::File, sub_text),
+        SummaryPaneKind::AIFact => (CuteIcon::BookOpen, drive_color(DriveObjectType::AIFact)),
+        SummaryPaneKind::AIDocument => (CuteIcon::Compass, sub_text),
+        SummaryPaneKind::ExecutionProfileEditor => (CuteIcon::Lightning, sub_text),
+        SummaryPaneKind::AgentGroup => (CuteIcon::ChatDashed, sub_text),
+        SummaryPaneKind::Other => (CuteIcon::File, sub_text),
     }
 }
 
@@ -5178,7 +5178,7 @@ pub(super) fn render_settings_popup(
                 Expanded::new(
                     1.,
                     render_popup_segment(
-                        WarpIcon::Menu01,
+                        CuteIcon::Menu01,
                         matches!(current_mode, VerticalTabsViewMode::Compact),
                         state.compact_segment_mouse_state.clone(),
                         VerticalTabsViewMode::Compact,
@@ -5192,7 +5192,7 @@ pub(super) fn render_settings_popup(
                 Expanded::new(
                     1.,
                     render_popup_segment(
-                        WarpIcon::Grid,
+                        CuteIcon::Grid,
                         matches!(current_mode, VerticalTabsViewMode::Expanded),
                         state.expanded_segment_mouse_state.clone(),
                         VerticalTabsViewMode::Expanded,
@@ -5428,7 +5428,7 @@ fn render_compact_subtitle_option(
     let main_text = theme.main_text_color(theme.background());
     Hoverable::new(mouse_state, move |hover_state| {
         let check_icon: Box<dyn Element> = if is_selected {
-            ConstrainedBox::new(WarpIcon::Check.to_cuteui_icon(main_text).finish())
+            ConstrainedBox::new(CuteIcon::Check.to_cuteui_icon(main_text).finish())
                 .with_width(ICON_SIZE)
                 .with_height(ICON_SIZE)
                 .finish()
@@ -5481,7 +5481,7 @@ fn render_tab_item_mode_option(
     let main_text = theme.main_text_color(theme.background());
     Hoverable::new(mouse_state, move |hover_state| {
         let check_icon: Box<dyn Element> = if is_selected {
-            ConstrainedBox::new(WarpIcon::Check.to_cuteui_icon(main_text).finish())
+            ConstrainedBox::new(CuteIcon::Check.to_cuteui_icon(main_text).finish())
                 .with_width(ICON_SIZE)
                 .with_height(ICON_SIZE)
                 .finish()
@@ -5534,7 +5534,7 @@ fn render_primary_info_option(
     let main_text = theme.main_text_color(theme.background());
     Hoverable::new(mouse_state, move |hover_state| {
         let check_icon: Box<dyn Element> = if is_selected {
-            ConstrainedBox::new(WarpIcon::Check.to_cuteui_icon(main_text).finish())
+            ConstrainedBox::new(CuteIcon::Check.to_cuteui_icon(main_text).finish())
                 .with_width(ICON_SIZE)
                 .with_height(ICON_SIZE)
                 .finish()
@@ -5601,7 +5601,7 @@ fn render_show_toggle_option(
 
     Hoverable::new(mouse_state, move |hover_state| {
         let check_icon: Box<dyn Element> = if is_enabled {
-            ConstrainedBox::new(WarpIcon::Check.to_cuteui_icon(main_text).finish())
+            ConstrainedBox::new(CuteIcon::Check.to_cuteui_icon(main_text).finish())
                 .with_width(ICON_SIZE)
                 .with_height(ICON_SIZE)
                 .finish()
@@ -5671,7 +5671,7 @@ fn render_show_toggle_option(
 }
 
 fn render_popup_segment(
-    icon: WarpIcon,
+    icon: CuteIcon,
     is_selected: bool,
     mouse_state: MouseStateHandle,
     mode: VerticalTabsViewMode,

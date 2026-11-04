@@ -198,7 +198,7 @@ pub fn init(
 
     appearance::register(ctx);
 
-    // Set up hot-reload for the settings file. When the WarpConfig watcher
+    // Set up hot-reload for the settings file. When the CuteConfig watcher
     // detects a change to settings.toml, reload preferences from disk and
     // push changed values into setting models.
     #[cfg(feature = "local_fs")]
@@ -206,7 +206,7 @@ pub fn init(
         let prefs = <settings::PublicPreferences as cuteui::SingletonEntity>::as_ref(ctx);
         if prefs.is_settings_file() {
             ctx.subscribe_to_model(
-                &crate::user_config::WarpConfig::handle(ctx),
+                &crate::user_config::CuteConfig::handle(ctx),
                 handle_warp_config_change,
             );
         }
@@ -215,24 +215,24 @@ pub fn init(
     user_defaults_on_startup
 }
 
-/// Handles a `WarpConfig` change event, reloading settings from disk when
+/// Handles a `CuteConfig` change event, reloading settings from disk when
 /// the settings file is modified, created, or deleted.
 #[cfg(feature = "local_fs")]
 fn handle_warp_config_change(
-    _: cuteui::ModelHandle<crate::user_config::WarpConfig>,
-    event: &crate::user_config::WarpConfigUpdateEvent,
+    _: cuteui::ModelHandle<crate::user_config::CuteConfig>,
+    event: &crate::user_config::CuteConfigUpdateEvent,
     ctx: &mut AppContext,
 ) {
-    use crate::user_config::{WarpConfig, WarpConfigUpdateEvent};
+    use crate::user_config::{CuteConfig, CuteConfigUpdateEvent};
 
-    if !matches!(event, WarpConfigUpdateEvent::Settings) {
+    if !matches!(event, CuteConfigUpdateEvent::Settings) {
         return;
     }
     let prefs = <settings::PublicPreferences as cuteui::SingletonEntity>::as_ref(ctx);
     if let Err(err) = prefs.reload_from_disk() {
         log::warn!("Settings file reload failed: {err}");
-        WarpConfig::handle(ctx).update(ctx, |_, ctx| {
-            ctx.emit(WarpConfigUpdateEvent::SettingsErrors(
+        CuteConfig::handle(ctx).update(ctx, |_, ctx| {
+            ctx.emit(CuteConfigUpdateEvent::SettingsErrors(
                 super::SettingsFileError::FileParseFailed(err.to_string()),
             ));
         });
@@ -240,11 +240,11 @@ fn handle_warp_config_change(
     }
     let failed_keys = settings::SettingsManager::handle(ctx)
         .update(ctx, |manager, ctx| manager.reload_all_public_settings(ctx));
-    WarpConfig::handle(ctx).update(ctx, |_, ctx| {
+    CuteConfig::handle(ctx).update(ctx, |_, ctx| {
         if failed_keys.is_empty() {
-            ctx.emit(WarpConfigUpdateEvent::SettingsErrorsCleared);
+            ctx.emit(CuteConfigUpdateEvent::SettingsErrorsCleared);
         } else {
-            ctx.emit(WarpConfigUpdateEvent::SettingsErrors(
+            ctx.emit(CuteConfigUpdateEvent::SettingsErrors(
                 super::SettingsFileError::InvalidSettings(failed_keys),
             ));
         }

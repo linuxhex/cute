@@ -93,8 +93,8 @@ use crate::UserWorkspacesEvent;
 /// When `None`, the page shows all widgets (legacy/full view).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AISubpage {
-    /// The main "WarpAgent" page: global AI toggle + Active AI + Input + Other sections.
-    WarpAgent,
+    /// The main "CuteAgent" page: global AI toggle + Active AI + Input + Other sections.
+    CuteAgent,
     /// Agent profiles and permissions.
     Profiles,
     /// Knowledge / Rules settings.
@@ -106,7 +106,7 @@ pub enum AISubpage {
 impl AISubpage {
     pub fn from_section(section: SettingsSection) -> Option<Self> {
         match section {
-            SettingsSection::WarpAgent => Some(Self::WarpAgent),
+            SettingsSection::CuteAgent => Some(Self::CuteAgent),
             SettingsSection::AgentProfiles => Some(Self::Profiles),
             SettingsSection::Knowledge => Some(Self::Knowledge),
             SettingsSection::ThirdPartyCLIAgents => Some(Self::ThirdPartyCLIAgents),
@@ -172,7 +172,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
             context,
             flags::IS_ANY_AI_ENABLED,
         )
-        .with_group(bindings::BindingGroup::WarpAi)],
+        .with_group(bindings::BindingGroup::CuteAi)],
         app,
     );
 
@@ -183,7 +183,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
             &(context.clone() & id!(flags::IS_ANY_AI_ENABLED)),
             flags::IS_ACTIVE_AI_ENABLED,
         )
-        .with_group(bindings::BindingGroup::WarpAi)],
+        .with_group(bindings::BindingGroup::CuteAi)],
         app,
     );
 
@@ -200,7 +200,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
             &(context.clone() & id!(flags::IS_ANY_AI_ENABLED)),
             flags::AI_INPUT_AUTODETECTION_FLAG,
         )
-        .with_group(bindings::BindingGroup::WarpAi)
+        .with_group(bindings::BindingGroup::CuteAi)
         .with_enabled(|| FeatureFlag::AgentMode.is_enabled())],
         app,
     );
@@ -213,7 +213,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
             &(context.clone() & id!(flags::IS_ANY_AI_ENABLED)),
             flags::NLD_IN_TERMINAL_FLAG,
         )
-        .with_group(bindings::BindingGroup::WarpAi)
+        .with_group(bindings::BindingGroup::CuteAi)
         .with_enabled(|| FeatureFlag::AgentView.is_enabled())],
         app,
     );
@@ -226,7 +226,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
             &(context.clone() & id!(flags::IS_ACTIVE_AI_ENABLED)),
             flags::INTELLIGENT_AUTOSUGGESTIONS_FLAG,
         )
-        .with_group(bindings::BindingGroup::WarpAi)],
+        .with_group(bindings::BindingGroup::CuteAi)],
         app,
     );
     ToggleSettingActionPair::add_toggle_setting_action_pairs_as_bindings(
@@ -238,7 +238,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
             &(context.clone() & id!(flags::IS_ACTIVE_AI_ENABLED)),
             flags::PROMPT_SUGGESTIONS_FLAG,
         )
-        .with_group(bindings::BindingGroup::WarpAi)],
+        .with_group(bindings::BindingGroup::CuteAi)],
         app,
     );
     ToggleSettingActionPair::add_toggle_setting_action_pairs_as_bindings(
@@ -252,7 +252,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
                 & id!(flags::PROMPT_SUGGESTIONS_FLAG)),
             flags::CODE_SUGGESTIONS_FLAG,
         )
-        .with_group(bindings::BindingGroup::WarpAi)],
+        .with_group(bindings::BindingGroup::CuteAi)],
         app,
     );
     ToggleSettingActionPair::add_toggle_setting_action_pairs_as_bindings(
@@ -267,7 +267,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
             ),
             None,
         )
-        .with_group(bindings::BindingGroup::WarpAi)
+        .with_group(bindings::BindingGroup::CuteAi)
         .with_enabled(|| FeatureFlag::AgentTips.is_enabled())],
         app,
     );
@@ -290,7 +290,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
             ),
             None,
         )
-        .with_group(bindings::BindingGroup::WarpAi)
+        .with_group(bindings::BindingGroup::CuteAi)
         .with_enabled(|| FeatureFlag::AgentView.is_enabled())],
         app,
     );
@@ -316,7 +316,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
                     )),
                     ai_context.clone() & !id!(context_flag),
                 )
-                .with_group(bindings::BindingGroup::WarpAi.as_str())
+                .with_group(bindings::BindingGroup::CuteAi.as_str())
             })
             .collect();
         app.register_fixed_bindings(mode_bindings);
@@ -330,7 +330,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
             &(context.clone() & id!(flags::IS_ACTIVE_AI_ENABLED)),
             flags::NATURAL_LANGUAGE_AUTOSUGGESTIONS_FLAG,
         )
-        .with_group(bindings::BindingGroup::WarpAi)
+        .with_group(bindings::BindingGroup::CuteAi)
         .with_enabled(|| FeatureFlag::PredictAMQueries.is_enabled())],
         app,
     );
@@ -343,7 +343,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
             &(context.clone() & id!(flags::IS_ACTIVE_AI_ENABLED)),
             flags::SHARED_BLOCK_TITLE_GENERATION_FLAG,
         )
-        .with_group(bindings::BindingGroup::WarpAi)
+        .with_group(bindings::BindingGroup::CuteAi)
         .with_enabled(|| FeatureFlag::SharedBlockTitleGeneration.is_enabled())],
         app,
     );
@@ -382,7 +382,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
             ),
             None,
         )
-        .with_group(bindings::BindingGroup::WarpAi)],
+        .with_group(bindings::BindingGroup::CuteAi)],
         app,
     );
     ToggleSettingActionPair::add_toggle_setting_action_pairs_as_bindings(
@@ -395,7 +395,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
                 &(context.clone() & id!(flags::IS_ANY_AI_ENABLED)),
                 flags::INCLUDE_AGENT_COMMANDS_IN_HISTORY_FLAG,
             )
-            .with_group(bindings::BindingGroup::WarpAi),
+            .with_group(bindings::BindingGroup::CuteAi),
             ToggleSettingActionPair::new(
                 "conversation history in tools panel",
                 builder(SettingsAction::AI(
@@ -404,7 +404,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
                 &(context.clone() & id!(flags::IS_ANY_AI_ENABLED)),
                 flags::SHOW_CONVERSATION_HISTORY,
             )
-            .with_group(bindings::BindingGroup::WarpAi),
+            .with_group(bindings::BindingGroup::CuteAi),
             ToggleSettingActionPair::new(
                 "model picker in prompt",
                 builder(SettingsAction::AI(
@@ -413,7 +413,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
                 &(context.clone() & id!(flags::IS_ANY_AI_ENABLED)),
                 flags::SHOW_BASE_MODEL_PICKER_IN_PROMPT_FLAG,
             )
-            .with_group(bindings::BindingGroup::WarpAi),
+            .with_group(bindings::BindingGroup::CuteAi),
             ToggleSettingActionPair::new(
                 "coding agent toolbar",
                 builder(SettingsAction::AI(
@@ -422,7 +422,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
                 context,
                 flags::CLI_AGENT_FOOTER_ENABLED,
             )
-            .with_group(bindings::BindingGroup::WarpAi),
+            .with_group(bindings::BindingGroup::CuteAi),
         ],
         app,
     );
@@ -434,7 +434,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
                 &(context.clone() & id!(flags::IS_ANY_AI_ENABLED)),
                 flags::AI_RULES_FLAG,
             )
-            .with_group(bindings::BindingGroup::WarpAi)
+            .with_group(bindings::BindingGroup::CuteAi)
             .with_enabled(|| FeatureFlag::AIRules.is_enabled()),
             ToggleSettingActionPair::new(
                 "Suggested Rules",
@@ -444,7 +444,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
                 &(context.clone() & id!(flags::IS_ANY_AI_ENABLED)),
                 flags::SUGGESTED_RULES_FLAG,
             )
-            .with_group(bindings::BindingGroup::WarpAi)
+            .with_group(bindings::BindingGroup::CuteAi)
             .with_enabled(|| {
                 FeatureFlag::AIRules.is_enabled() && FeatureFlag::SuggestedRules.is_enabled()
             }),
@@ -456,7 +456,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
                 &(context.clone() & id!(flags::IS_ANY_AI_ENABLED)),
                 flags::WARP_DRIVE_CONTEXT_FLAG,
             )
-            .with_group(bindings::BindingGroup::WarpAi)
+            .with_group(bindings::BindingGroup::CuteAi)
             .with_enabled(|| FeatureFlag::AIRules.is_enabled()),
             ToggleSettingActionPair::new(
                 "Auto-spawn servers from third-party agents",
@@ -464,7 +464,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
                 &(context.clone() & id!(flags::IS_ANY_AI_ENABLED)),
                 flags::FILE_BASED_MCP_FLAG,
             )
-            .with_group(bindings::BindingGroup::WarpAi)
+            .with_group(bindings::BindingGroup::CuteAi)
             .with_enabled(|| {
                 FeatureFlag::McpServer.is_enabled()
                     && FeatureFlag::FileBasedMcp.is_enabled()
@@ -483,7 +483,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
                 &(context.clone() & id!(flags::CLI_AGENT_FOOTER_ENABLED)),
                 flags::AUTO_TOGGLE_RICH_INPUT_FLAG,
             )
-            .with_group(bindings::BindingGroup::WarpAi)
+            .with_group(bindings::BindingGroup::CuteAi)
             .with_enabled(|| FeatureFlag::CLIAgentRichInput.is_enabled()),
             ToggleSettingActionPair::new(
                 "auto open Rich Input when a coding agent session starts",
@@ -493,7 +493,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
                 &(context.clone() & id!(flags::CLI_AGENT_FOOTER_ENABLED)),
                 flags::AUTO_OPEN_RICH_INPUT_ON_CLI_AGENT_START_FLAG,
             )
-            .with_group(bindings::BindingGroup::WarpAi)
+            .with_group(bindings::BindingGroup::CuteAi)
             .with_enabled(|| FeatureFlag::CLIAgentRichInput.is_enabled()),
             ToggleSettingActionPair::new(
                 "auto dismiss Rich Input after prompt submission",
@@ -503,7 +503,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
                 &(context.clone() & id!(flags::CLI_AGENT_FOOTER_ENABLED)),
                 flags::AUTO_DISMISS_RICH_INPUT_AFTER_SUBMIT_FLAG,
             )
-            .with_group(bindings::BindingGroup::WarpAi)
+            .with_group(bindings::BindingGroup::CuteAi)
             .with_enabled(|| FeatureFlag::CLIAgentRichInput.is_enabled()),
         ],
         app,
@@ -1915,7 +1915,7 @@ impl AISettingsPageView {
                     widgets.push(Box::new(CloudAgentComputerUseWidget::default()));
                 }
             }
-            Some(AISubpage::WarpAgent) => {
+            Some(AISubpage::CuteAgent) => {
                 // Oz page: global toggle + Active AI + Input + Other
                 widgets.push(Box::new(GlobalAIWidget::default()));
                 if ai_settings

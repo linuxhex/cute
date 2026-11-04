@@ -3,7 +3,7 @@ use pathfinder_geometry::vector::vec2f;
 use cute_core::ui::theme::color::internal_colors;
 use cuteui::elements::{
     Border, ChildAnchor, ConstrainedBox, Container, CornerRadius, Expanded, Flex, Hoverable,
-    Icon as WarpUiIcon, MainAxisAlignment, MainAxisSize, MouseStateHandle, OffsetPositioning,
+    Icon as CuteUiIcon, MainAxisAlignment, MainAxisSize, MouseStateHandle, OffsetPositioning,
     ParentAnchor, ParentElement as _, ParentOffsetBounds, Percentage, Radius, Rect, Stack, Text,
 };
 use cuteui::prelude::{Align, CrossAxisAlignment};
@@ -274,7 +274,7 @@ fn render_info_tooltip(tooltip: CostRowTooltip, appearance: &Appearance) -> Box<
     let tooltip_text = tooltip.text.to_string();
     Hoverable::new(tooltip.mouse_state, move |state| {
         let info_icon = Container::new(
-            ConstrainedBox::new(WarpUiIcon::new("bundled/svg/info.svg", icon_color).finish())
+            ConstrainedBox::new(CuteUiIcon::new("bundled/svg/info.svg", icon_color).finish())
                 .with_width(13.)
                 .with_height(13.)
                 .finish(),

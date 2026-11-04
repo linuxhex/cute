@@ -6,7 +6,7 @@ use cute_core::ui::appearance::Appearance;
 use cuteui::r#async::SpawnedFutureHandle;
 use cuteui::{AppContext, EntityId, SingletonEntity as _, ViewContext, ViewHandle};
 
-use super::success_block::WarpifySuccessBlock;
+use super::success_block::CuteifySuccessBlock;
 use crate::terminal::model::ansi::SystemDetails;
 use crate::terminal::model::block::BlockId;
 use crate::terminal::model::session::SessionId;
@@ -48,7 +48,7 @@ pub enum SshBlockState {
         handle: ViewHandle<SshWarpifyBlock>,
     },
     WarpifySuccess {
-        handle: ViewHandle<WarpifySuccessBlock>,
+        handle: ViewHandle<CuteifySuccessBlock>,
     },
     InstallTmux {
         handle: ViewHandle<SshInstallTmuxBlock>,
@@ -130,9 +130,9 @@ impl SshBlockState {
     }
 }
 
-/// Temporary state used to trigger Warpification.
+/// Temporary state used to trigger Cuteification.
 #[derive(Default)]
-struct WarpifyTriggerState {
+struct CuteifyTriggerState {
     block_id: Option<BlockId>,
 
     /// Lets us abort an attempt to auto cuteify if the subshell command
@@ -144,9 +144,9 @@ struct WarpifyTriggerState {
     /// TerminalEvent::BlockCompleted event can abort the banner.
     subshell_banner_abort_handle: Option<SpawnedFutureHandle>,
 
-    /// The command which may trigger ssh Warpification
+    /// The command which may trigger ssh Cuteification
     pending_command: Option<String>,
-    /// The Host which may trigger ssh Warpification
+    /// The Host which may trigger ssh Cuteification
     pending_cuteify_ssh_host: Option<String>,
 
     /// Which, if any, SSH block is currently added to the blocklist.
@@ -162,17 +162,17 @@ struct WarpifyTriggerState {
 }
 
 #[derive(Default)]
-pub struct WarpifyState {
+pub struct CuteifyState {
     session_id: Option<SessionId>,
 
-    pending_state: Option<WarpifyTriggerState>,
+    pending_state: Option<CuteifyTriggerState>,
     /// Stores the metadata needed to render any separators above the first block of a subshell.
     subshell_separator_state: SubshellSeparatorState,
     /// A unique-enough ID that is used to validate that a timeout is still valid.
     timeout_id: u8,
 }
 
-impl WarpifyState {
+impl CuteifyState {
     pub fn delete_state(&mut self) {
         self.pending_state.take();
     }
@@ -309,19 +309,19 @@ impl WarpifyState {
     pub fn get_pending_ssh_host(&self) -> Option<String> {
         self.pending_state
             .as_ref()
-            .and_then(|state: &WarpifyTriggerState| state.pending_cuteify_ssh_host.clone())
+            .and_then(|state: &CuteifyTriggerState| state.pending_cuteify_ssh_host.clone())
     }
 
     pub fn get_pending_ssh_command(&self) -> Option<String> {
         self.pending_state
             .as_ref()
-            .and_then(|state: &WarpifyTriggerState| state.pending_command.clone())
+            .and_then(|state: &CuteifyTriggerState| state.pending_command.clone())
     }
 
     pub fn take_pending_ssh_host(&mut self) -> Option<String> {
         self.pending_state
             .as_mut()
-            .and_then(|state: &mut WarpifyTriggerState| state.pending_cuteify_ssh_host.take())
+            .and_then(|state: &mut CuteifyTriggerState| state.pending_cuteify_ssh_host.take())
     }
 
     pub fn clear_pending_ssh_host(&mut self) {
@@ -380,10 +380,10 @@ impl WarpifyState {
     }
 
     /// Called once whenever we get a local block completed, as opposed to a remote ssh block
-    /// and we have a Warpify Success block.
+    /// and we have a Cuteify Success block.
     fn on_warpified_session_complete(
         &mut self,
-        state: WarpifyTriggerState,
+        state: CuteifyTriggerState,
         ctx: &mut ViewContext<TerminalView>,
     ) -> Option<EntityId> {
         self.clear_ssh_block_state();

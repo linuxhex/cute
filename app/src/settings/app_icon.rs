@@ -64,7 +64,7 @@ pub enum AppIcon {
     Sticker,
     /// Previous default icon with solid blue background.
     #[schemars(description = "Warp 1")]
-    WarpOne,
+    CuteOne,
 }
 
 impl std::fmt::Display for AppIcon {
@@ -86,7 +86,7 @@ impl std::fmt::Display for AppIcon {
             AppIcon::Original => "Original",
             AppIcon::Starburst => "Starburst",
             AppIcon::Sticker => "Sticker",
-            AppIcon::WarpOne => "Warp 1",
+            AppIcon::CuteOne => "Warp 1",
         };
         write!(f, "{value}")
     }
@@ -116,7 +116,7 @@ impl AppIconSettings {
             AppIcon::Original => "original",
             AppIcon::Starburst => "starburst",
             AppIcon::Sticker => "sticker",
-            AppIcon::WarpOne => "blue",
+            AppIcon::CuteOne => "blue",
         }
     }
 }

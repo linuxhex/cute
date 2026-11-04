@@ -6,7 +6,7 @@ pub mod registry;
 
 pub use registry::CommandRegistry;
 #[cfg(feature = "test-util")]
-use warp_command_signatures::Signature;
+use cute_command_signatures::Signature;
 
 static GLOBAL_REGISTRY: OnceLock<Arc<CommandRegistry>> = OnceLock::new();
 
@@ -33,14 +33,14 @@ impl CommandRegistry {
         let registry = CommandRegistry::new(
             |command| {
                 let start = instant::Instant::now();
-                let signature = warp_command_signatures::signature_by_name(command);
+                let signature = cute_command_signatures::signature_by_name(command);
                 log::debug!(
                     "Lazily loaded command signature for {command} in {}s",
                     start.elapsed().as_secs_f32()
                 );
                 signature
             },
-            warp_command_signatures::dynamic_command_signature_data(),
+            cute_command_signatures::dynamic_command_signature_data(),
         );
 
         Self::register_warp_signatures(&registry);
@@ -76,13 +76,13 @@ impl CommandRegistry {
 
     /// Returns a [`CommandRegistry`] that uses the provided set of signatures
     /// and generators.  This does not utilize any data from the
-    /// warp-command-signatures crate.
+    /// cute-command-signatures crate.
     #[cfg(feature = "test-util")]
     pub fn new_for_test(
         signatures: impl IntoIterator<Item = Signature>,
         generators: std::collections::HashMap<
             String,
-            warp_command_signatures::DynamicCompletionData,
+            cute_command_signatures::DynamicCompletionData,
         >,
     ) -> Self {
         let registry = CommandRegistry::new(|_| None, generators);

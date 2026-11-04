@@ -228,7 +228,7 @@ pub use crate::local_storage_types::NotebookId;
 // Session navigation types (moved from session_management module)
 pub use crate::local_storage_types::{
     SessionNavigationData, TabNavigationData, RunningSessionSummary, SessionSource, CommandContext,
-    CuteDriveItemId, WarpDriveItemId, SessionNavigationPromptElements, PromptGrid, PromptChipSnapshot,
+    CuteDriveItemId, SessionNavigationPromptElements, PromptGrid, PromptChipSnapshot,
 };
 pub use crate::local_storage_types::models::CloudWorkflow;
 pub use crate::local_storage_types::models::CloudNotebook;
@@ -265,7 +265,7 @@ use crate::terminal::resizable_data::ResizableData;
 
 use crate::terminal::{AudibleBell, CustomSecretRegexUpdater, History};
 use crate::undo_close::UndoCloseStack;
-use crate::user_config::WarpConfig;
+use crate::user_config::CuteConfig;
 use crate::util::bindings::is_binding_cross_platform;
 use crate::vim_registers::VimRegisters;
 use crate::cute_managed_paths_watcher::{ensure_cute_watch_roots_exist, CuteManagedPathsWatcher};
@@ -881,7 +881,7 @@ pub(crate) fn initialize_app(
     ensure_cute_watch_roots_exist();
     ctx.add_singleton_model(CuteManagedPathsWatcher::new);
 
-    ctx.add_singleton_model(WarpConfig::new);
+    ctx.add_singleton_model(CuteConfig::new);
     ctx.add_singleton_model(|_ctx| SettingsManager::default());
 
     let user_defaults_on_startup = settings::init(startup_toml_parse_error, ctx);

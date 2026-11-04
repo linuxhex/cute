@@ -47,7 +47,7 @@ use crate::ai::llms::{
 #[cfg(feature = "agent_mode_evals")]
 use crate::ai::request_usage_model::RequestLimitInfo;
 use crate::ai::RequestUsageInfo;
-use crate::ai_assistant::execution_context::WarpAiExecutionContext;
+use crate::ai_assistant::execution_context::CuteAiExecutionContext;
 use crate::ai_assistant::requests::GenerateDialogueResult;
 use crate::ai_assistant::utils::TranscriptPart;
 use crate::ai_assistant::{AIGeneratedCommand, GenerateCommandsFromNaturalLanguageError};
@@ -738,14 +738,14 @@ pub trait AIClient: 'static + Send + Sync {
     async fn generate_commands_from_natural_language(
         &self,
         prompt: String,
-        ai_execution_context: Option<WarpAiExecutionContext>,
+        ai_execution_context: Option<CuteAiExecutionContext>,
     ) -> Result<Vec<AIGeneratedCommand>, GenerateCommandsFromNaturalLanguageError>;
 
     async fn generate_dialogue_answer(
         &self,
         transcript: Vec<TranscriptPart>,
         prompt: String,
-        ai_execution_context: Option<WarpAiExecutionContext>,
+        ai_execution_context: Option<CuteAiExecutionContext>,
     ) -> anyhow::Result<GenerateDialogueResult>;
 
     async fn generate_metadata_for_command(
@@ -1070,7 +1070,7 @@ impl AIClient for ServerApi {
     async fn generate_commands_from_natural_language(
         &self,
         _prompt: String,
-        _ai_execution_context: Option<WarpAiExecutionContext>,
+        _ai_execution_context: Option<CuteAiExecutionContext>,
     ) -> Result<Vec<AIGeneratedCommand>, GenerateCommandsFromNaturalLanguageError> {
         Err(GenerateCommandsFromNaturalLanguageError::Other)
     }
@@ -1079,7 +1079,7 @@ impl AIClient for ServerApi {
         &self,
         _transcript: Vec<TranscriptPart>,
         _prompt: String,
-        _ai_execution_context: Option<WarpAiExecutionContext>,
+        _ai_execution_context: Option<CuteAiExecutionContext>,
     ) -> anyhow::Result<GenerateDialogueResult> {
         Err(anyhow!("AI dialogue generation not supported in local version"))
     }

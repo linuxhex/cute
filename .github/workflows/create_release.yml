@@ -222,6 +222,14 @@ jobs:
           headers: |-
             cache-control: ${{ steps.get-config.outputs.gcs_cache_control_value }}
 
+      - name: Clean up local distribution artifacts (post-upload)
+        # DMG + .app are now in GCS + GitHub Release — keep the runner disk
+        # from accumulating them across builds. See docs/ARTIFACT_MANAGEMENT.md.
+        if: ${{ always() && needs.prepare_release.outputs.should_publish == 'true' }}
+        run: |
+          rm -rf target/release/*.dmg target/release/*.app target/release/dmg
+          echo "Cleaned local distribution artifacts."
+
       - name: Upload DMG as workflow artifact
         if: ${{ needs.prepare_release.outputs.should_publish != 'true' }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -400,6 +408,14 @@ jobs:
           headers: |-
             cache-control: ${{ steps.get-config.outputs.gcs_cache_control_value }}
 
+      - name: Clean up local distribution artifacts (post-upload)
+        # DMG + .app are now in GCS + GitHub Release — keep the runner disk
+        # from accumulating them across builds. See docs/ARTIFACT_MANAGEMENT.md.
+        if: ${{ always() && needs.prepare_release.outputs.should_publish == 'true' }}
+        run: |
+          rm -rf target/release/*.dmg target/release/*.app target/release/dmg
+          echo "Cleaned local distribution artifacts."
+
       - name: Upload DMG as workflow artifact
         if: ${{ needs.prepare_release.outputs.should_publish != 'true' }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -487,6 +503,14 @@ jobs:
           destination: warp-releases/${{ steps.get-config.outputs.channel }}/${{ needs.prepare_release.outputs.release_tag }}/cli/macos/${{ matrix.arch }}
           headers: |-
             cache-control: ${{ steps.get-config.outputs.gcs_cache_control_value }}
+
+      - name: Clean up local CLI artifacts (post-upload)
+        # CLI tarball is now in GCS — keep the runner disk from accumulating
+        # it across builds. See docs/ARTIFACT_MANAGEMENT.md.
+        if: ${{ always() && needs.prepare_release.outputs.should_publish == 'true' }}
+        run: |
+          rm -f oz-${{ steps.get-config.outputs.channel }}-macos-*.tar.gz
+          echo "Cleaned local CLI artifacts."
 
       - name: Upload CLI as workflow artifact
         if: ${{ needs.prepare_release.outputs.should_publish != 'true' }}

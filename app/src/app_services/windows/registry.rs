@@ -12,9 +12,9 @@ pub(super) fn register_uri_handler() {
         return;
     };
 
-    // The Windows Registry entry for Warp (assuming the channel is WarpLocal):
+    // The Windows Registry entry for Warp (assuming the channel is CuteLocal):
     // warplocal
-    //   (Default) = "WarpLocal"
+    //   (Default) = "CuteLocal"
     //   URL Protocol = ""
     //   DefaultIcon
     //      (Default) = "{path_to_channel_icon},0" TODO(CORE-2860): Add icon file path here.

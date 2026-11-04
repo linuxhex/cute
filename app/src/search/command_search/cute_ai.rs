@@ -11,7 +11,7 @@ use cuteui::{AppContext, Element, SingletonEntity};
 
 use super::workflows::{WorkflowIdentity, WorkflowSearchItem};
 use crate::ai::AIRequestUsageModel;
-use crate::ai_assistant::execution_context::WarpAiExecutionContext;
+use crate::ai_assistant::execution_context::CuteAiExecutionContext;
 use crate::ai_assistant::{GenerateCommandsFromNaturalLanguageError, AI_ASSISTANT_LOGO_COLOR};
 use crate::appearance::Appearance;
 use crate::features::FeatureFlag;
@@ -33,24 +33,24 @@ const OPEN_WARP_AI_ITEM_BODY_TEXT: &str = "Ask Warp AI for command suggestions";
 const TRANSLATE_WITH_WARP_AI_ITEM_BODY_TEXT: &str = "Translate into shell command using Warp AI";
 
 #[derive(Clone, Debug)]
-pub enum WarpAISearchItem {
+pub enum CuteAISearchItem {
     /// Translates the query within command search.
     Translate,
 
-    /// Opens WarpAI with the query.
+    /// Opens CuteAI with the query.
     Open,
 }
 
-impl WarpAISearchItem {
+impl CuteAISearchItem {
     fn item_body_text(&self) -> &'static str {
         match self {
-            WarpAISearchItem::Translate => TRANSLATE_WITH_WARP_AI_ITEM_BODY_TEXT,
-            WarpAISearchItem::Open => OPEN_WARP_AI_ITEM_BODY_TEXT,
+            CuteAISearchItem::Translate => TRANSLATE_WITH_WARP_AI_ITEM_BODY_TEXT,
+            CuteAISearchItem::Open => OPEN_WARP_AI_ITEM_BODY_TEXT,
         }
     }
 }
 
-impl SearchItem for WarpAISearchItem {
+impl SearchItem for CuteAISearchItem {
     type Action = CommandSearchItemAction;
 
     fn render_icon(
@@ -120,15 +120,15 @@ impl SearchItem for WarpAISearchItem {
 
     fn accept_result(&self) -> CommandSearchItemAction {
         match self {
-            WarpAISearchItem::Translate => CommandSearchItemAction::TranslateUsingWarpAI,
-            WarpAISearchItem::Open => CommandSearchItemAction::OpenWarpAI,
+            CuteAISearchItem::Translate => CommandSearchItemAction::TranslateUsingWarpAI,
+            CuteAISearchItem::Open => CommandSearchItemAction::OpenWarpAI,
         }
     }
 
     fn execute_result(&self) -> CommandSearchItemAction {
         match self {
-            WarpAISearchItem::Translate => CommandSearchItemAction::TranslateUsingWarpAI,
-            WarpAISearchItem::Open => CommandSearchItemAction::OpenWarpAI,
+            CuteAISearchItem::Translate => CommandSearchItemAction::TranslateUsingWarpAI,
+            CuteAISearchItem::Open => CommandSearchItemAction::OpenWarpAI,
         }
     }
 
@@ -144,15 +144,15 @@ impl SearchItem for WarpAISearchItem {
 /// In most cases, the data source should be registered _twice_: once as a sync source
 /// and once as an async source. That way, the mixer will treat these as two separate
 /// data sources.
-pub struct WarpAIDataSource {
+pub struct CuteAIDataSource {
     ai_client: Arc<dyn AIClient>,
-    ai_execution_context: Option<WarpAiExecutionContext>,
+    ai_execution_context: Option<CuteAiExecutionContext>,
 }
 
-impl WarpAIDataSource {
+impl CuteAIDataSource {
     pub fn new(
         ai_client: Arc<dyn AIClient>,
-        ai_execution_context: Option<WarpAiExecutionContext>,
+        ai_execution_context: Option<CuteAiExecutionContext>,
     ) -> Self {
         Self {
             ai_client,
@@ -161,7 +161,7 @@ impl WarpAIDataSource {
     }
 }
 
-impl SyncDataSource for WarpAIDataSource {
+impl SyncDataSource for CuteAIDataSource {
     type Action = CommandSearchItemAction;
 
     fn run_query(
@@ -170,17 +170,17 @@ impl SyncDataSource for WarpAIDataSource {
         _app: &AppContext,
     ) -> Result<Vec<QueryResult<Self::Action>>, DataSourceRunErrorWrapper> {
         if query.filters.is_empty() {
-            Ok(vec![WarpAISearchItem::Translate.into()])
+            Ok(vec![CuteAISearchItem::Translate.into()])
         } else {
             // Since the query matched, the `#` filter must be applied in this case.
-            Ok(vec![WarpAISearchItem::Open.into()])
+            Ok(vec![CuteAISearchItem::Open.into()])
         }
     }
 }
 
 #[cfg_attr(not(target_family = "wasm"), async_trait)]
 #[cfg_attr(target_family = "wasm", async_trait(?Send))]
-impl AsyncDataSource for WarpAIDataSource {
+impl AsyncDataSource for CuteAIDataSource {
     type Action = CommandSearchItemAction;
 
     fn run_query(
@@ -212,7 +212,7 @@ impl AsyncDataSource for WarpAIDataSource {
                                         origin: AIWorkflowOrigin::CommandSearch,
                                     },
                                 )),
-                                source: WorkflowSource::WarpAI,
+                                source: WorkflowSource::CuteAI,
                                 fuzzy_matched_workflow: FuzzyMatchWorkflowResult::no_match(),
                             }
                             .into()

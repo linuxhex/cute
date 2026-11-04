@@ -10,7 +10,7 @@ use lsp::ReferenceLocation;
 use pathfinder_geometry::vector::Vector2F;
 use string_offset::CharOffset;
 use cute_core::ui::appearance::Appearance;
-use cute_core::ui::icons::Icon as WarpIcon;
+use cute_core::ui::icons::Icon as CuteIcon;
 use cute_core::ui::theme::color::internal_colors;
 use cute_editor::content::buffer::InitialBufferState;
 use cute_editor::render::element::VerticalExpansionBehavior;
@@ -517,7 +517,7 @@ fn render_header(
     let icon_color = theme.sub_text_color(theme.background());
     let close_button = Hoverable::new(back_mouse_state, move |state| {
         let close_icon = ConstrainedBox::new(
-            cuteui::elements::Icon::new(WarpIcon::X.into(), icon_color).finish(),
+            cuteui::elements::Icon::new(CuteIcon::X.into(), icon_color).finish(),
         )
         .with_width(16.)
         .with_height(16.)

@@ -8,7 +8,7 @@ use std::time::Duration;
 use instant::Instant;
 
 use super::history::HistoryEntry;
-use super::model::ansi::{FinishUpdateValue, WarpificationUnavailableReason};
+use super::model::ansi::{FinishUpdateValue, CuteificationUnavailableReason};
 use super::model::block::BlockId;
 use super::model::session::{SessionId, SessionInfo};
 use super::model::terminal_model::{BlockIndex, ExitReason, TmuxInstallationState};
@@ -85,7 +85,7 @@ pub enum Event {
     },
     /// See comment above [crate::terminal::ModelEvent::DetectedEndOfSshLogin].
     DetectedEndOfSshLogin(SshLoginStatus),
-    RemoteWarpificationIsUnavailable(WarpificationUnavailableReason),
+    RemoteWarpificationIsUnavailable(CuteificationUnavailableReason),
     SshTmuxInstaller(TmuxInstallationState),
     TmuxInstallFailed {
         line: String,
@@ -176,7 +176,7 @@ pub enum SshLoginStatus {
     /// We have some evidence login is complete but should check again.
     RecheckBeforeWarpifying,
     /// We have high confidence login is complete.
-    ReadyToWarpify,
+    ReadyToCuteify,
 }
 
 #[derive(Clone, Debug)]
@@ -254,7 +254,7 @@ pub enum BlockType {
     /// This is a block containing background process output.
     Background(Arc<SerializedBlock>),
 
-    /// This is a block containing static/hardcoded content (e.g. the subshell Warpification
+    /// This is a block containing static/hardcoded content (e.g. the subshell Cuteification
     /// welcome block).
     Static,
 }

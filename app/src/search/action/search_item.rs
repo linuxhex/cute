@@ -182,7 +182,7 @@ impl SearchItemIcon for BindingGroup {
     fn icon(&self) -> Icon {
         match self {
             Self::Settings => Icon::Gear,
-            Self::WarpAi => {
+            Self::CuteAi => {
                 if !FeatureFlag::AgentMode.is_enabled() {
                     Icon::AiAssistant
                 } else {
@@ -212,10 +212,10 @@ impl SearchItemIcon for BindingGroup {
             | Self::Folders
             | Self::Terminal
             | Self::Notifications => appearance.theme().foreground().into_solid(),
-            Self::WarpAi if !FeatureFlag::AgentMode.is_enabled() => {
+            Self::CuteAi if !FeatureFlag::AgentMode.is_enabled() => {
                 ColorU::from_u32(colors::WARP_AI)
             }
-            Self::WarpAi => appearance.theme().foreground().into_solid(),
+            Self::CuteAi => appearance.theme().foreground().into_solid(),
             Self::Workflow => cute_drive_icon_color(appearance, DriveObjectType::Workflow).into(),
             Self::Notebooks => cute_drive_icon_color(
                 appearance,

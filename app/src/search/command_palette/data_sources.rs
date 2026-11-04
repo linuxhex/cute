@@ -177,7 +177,7 @@ impl DataSourceStore {
             }
             ItemSummary::CloudObject => {
                 // We don't yet support all cloud objects in the command palette but
-                // we have a `ViewInWarpDrive` action that supports all of them, so
+                // we have a `ViewInCuteDrive` action that supports all of them, so
                 // this is necessary to make the compiler happy.
                 None
             }

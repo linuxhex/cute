@@ -1,6 +1,6 @@
 use pathfinder_color::ColorU;
 use pathfinder_geometry::vector::vec2f;
-use cute_core::ui::icons::Icon as WarpIcon;
+use cute_core::ui::icons::Icon as CuteIcon;
 use cute_core::ui::theme::color::internal_colors;
 use cute_core::ui::theme::{Fill as CuteThemeFill, CuteTheme};
 use cuteui::assets::asset_cache::AssetSource;
@@ -124,7 +124,7 @@ fn corner_overlay_offset(total: f32, overlay_extra_overhang_ratio: f32) -> f32 {
 pub(crate) enum IconWithStatusVariant {
     /// A generic icon with a given color on an overlay background.
     Neutral {
-        icon: WarpIcon,
+        icon: CuteIcon,
         icon_color: CuteThemeFill,
     },
     /// A pre-built icon element on an overlay background.
@@ -213,9 +213,9 @@ pub(crate) fn render_icon_with_status_with_animation(
             // matching the treatment used in the agent view header. Non-ambient runs
             // continue to use the plain `Oz` glyph.
             let oz_glyph = if is_ambient {
-                WarpIcon::OzCloud
+                CuteIcon::OzCloud
             } else {
-                WarpIcon::Oz
+                CuteIcon::Oz
             };
             // Cloud (ambient) runs use a black glyph on the light-purple background
             // for consistency with the web app; local runs keep the theme text color.
@@ -282,7 +282,7 @@ pub(crate) fn render_icon_with_status_with_animation(
                         icon.to_cuteui_icon(CuteThemeFill::Solid(icon_color))
                             .finish()
                     })
-                    .unwrap_or_else(|| WarpIcon::Terminal.to_cuteui_icon(sub_text).finish());
+                    .unwrap_or_else(|| CuteIcon::Terminal.to_cuteui_icon(sub_text).finish());
                 let circle = render_circle_with_animation(
                     icon_element,
                     ThemeFill::Solid(brand_color),
@@ -428,7 +428,7 @@ fn render_with_cloud_status_badge(
 ) -> Box<dyn Element> {
     let cloud_diameter = cloud_icon_size(total_size);
     let cloud = ConstrainedBox::new(
-        WarpIcon::CloudFilled
+        CuteIcon::CloudFilled
             .to_cuteui_icon(theme.foreground())
             .finish(),
     )

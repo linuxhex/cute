@@ -1,7 +1,7 @@
 //! Contains the legacy implementation of flag suggestion generation that depends on the legacy
-//! command signature struct (`warp_command_signatures::Signature`).
+//! command signature struct (`cute_command_signatures::Signature`).
 use itertools::Itertools;
-use warp_command_signatures::{FlagStyle, Signature as SpecSignature};
+use cute_command_signatures::{FlagStyle, Signature as SpecSignature};
 
 use crate::completer::describe::OptionCaseSensitivity;
 use crate::completer::engine::LocationType;

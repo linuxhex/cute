@@ -1,6 +1,6 @@
 use std::iter;
 
-use warp_completion_metadata::{
+use cute_completion_metadata::{
     CommandBuilder, CommandSignatureGenerators, Generator, GeneratorResults,
     GeneratorResultsCollector, Importance, Order, Priority, Suggestion,
 };

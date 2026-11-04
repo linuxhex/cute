@@ -1,6 +1,6 @@
 use serde::Deserialize;
 use std::collections::HashMap;
-use warp_completion_metadata::{
+use cute_completion_metadata::{
     CommandBuilder, Generator, GeneratorResults, GeneratorResultsCollector, Suggestion,
 };
 

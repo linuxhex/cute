@@ -171,7 +171,7 @@ impl Log for WasmLogger {
                             .map_or_else(|| "[Unknown]".to_string(), |line| line.to_string()),
                     );
                     // Send error logs to Sentry.
-                    cute_web_event_bus::emit_event(cute_web_event_bus::WarpEvent::ErrorLogged {
+                    cute_web_event_bus::emit_event(cute_web_event_bus::CuteEvent::ErrorLogged {
                         error,
                     });
 

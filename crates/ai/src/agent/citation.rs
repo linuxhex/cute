@@ -5,18 +5,18 @@ use cute_multi_agent_api as api;
 /// A citation listed in an AI response.
 #[derive(Debug, Clone, Hash, Eq, PartialEq)]
 pub enum AIAgentCitation {
-    WarpDriveObject { uid: String },
-    WarpDocumentation { path: String },
+    CuteDriveObject { uid: String },
+    CuteDocumentation { path: String },
     WebPage { url: String },
 }
 
 impl Display for AIAgentCitation {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            AIAgentCitation::WarpDriveObject { uid } => {
+            AIAgentCitation::CuteDriveObject { uid } => {
                 write!(f, "Warp Drive Object: {uid}")
             }
-            AIAgentCitation::WarpDocumentation { path } => {
+            AIAgentCitation::CuteDocumentation { path } => {
                 write!(f, "Warp Documentation: {path}")
             }
             AIAgentCitation::WebPage { url } => {
@@ -39,13 +39,14 @@ impl TryFrom<api::Citation> for AIAgentCitation {
             .unwrap_or(api::DocumentType::Unknown);
 
         match doc_type {
+            // 这些变体名来自 proto 生成代码（Wire 协议名，必须与服务端一致），不能改名。
             api::DocumentType::WarpDriveWorkflow
             | api::DocumentType::WarpDriveNotebook
             | api::DocumentType::WarpDriveEnvVar
-            | api::DocumentType::Rule => Ok(AIAgentCitation::WarpDriveObject {
+            | api::DocumentType::Rule => Ok(AIAgentCitation::CuteDriveObject {
                 uid: citation.document_id,
             }),
-            api::DocumentType::WarpDocumentation => Ok(AIAgentCitation::WarpDocumentation {
+            api::DocumentType::WarpDocumentation => Ok(AIAgentCitation::CuteDocumentation {
                 path: citation.document_id,
             }),
             api::DocumentType::WebPage => Ok(AIAgentCitation::WebPage {

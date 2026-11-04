@@ -19,7 +19,7 @@ use crate::terminal::ssh::cuteify::SshWarpifyBlock;
 use crate::terminal::view::ambient_agent::AmbientAgentEntryBlock;
 use crate::terminal::view::block_onboarding::onboarding_agentic_suggestions_block::OnboardingAgenticSuggestionsBlock;
 use crate::terminal::view::init_environment::InitEnvironmentBlock;
-use crate::terminal::cuteify::success_block::WarpifySuccessBlock;
+use crate::terminal::cuteify::success_block::CuteifySuccessBlock;
 use crate::terminal::TerminalView;
 
 /// Specifies where to insert rich content in the blocklist.
@@ -250,8 +250,8 @@ pub enum RichContentMetadata {
     SshErrorBlock {
         ssh_error_block_handle: ViewHandle<SshErrorBlock>,
     },
-    WarpifySuccessBlock {
-        bootstrap_success_block_handle: ViewHandle<WarpifySuccessBlock>,
+    CuteifySuccessBlock {
+        bootstrap_success_block_handle: ViewHandle<CuteifySuccessBlock>,
     },
     TelemetryBanner {
         telemetry_banner_handle: ViewHandle<TelemetryBanner>,

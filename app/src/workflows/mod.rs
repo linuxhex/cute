@@ -49,7 +49,7 @@ pub enum WorkflowSource {
         team_uid: ServerId,
     },
     PersonalCloud,
-    WarpAI,
+    CuteAI,
     Notebook {
         notebook_id: Option<NotebookId>,
         team_uid: Option<ServerId>,
@@ -63,10 +63,10 @@ pub enum WorkflowSource {
 
 #[derive(Copy, Clone, Debug, Deserialize, Serialize, Eq, PartialEq, Hash, PartialOrd)]
 pub enum WorkflowSelectionSource {
-    WarpDrive,
+    CuteDrive,
     CommandPalette,
     UniversalSearch,
-    WarpAI,
+    CuteAI,
     Notebook,
     SlashMenu,
     UpArrowHistory,

@@ -638,7 +638,7 @@ impl EnvVarCollectionView {
         if let Some(server_id) = env_var_collection.id.into_server() {
             self.pane_configuration.update(ctx, |pane_config, ctx| {
                 pane_config
-                    .set_shareable_object(Some(ShareableObject::WarpDriveObject(CloudObjectTypeAndId::GenericStringObject { object_type: crate::local_storage_types::models::env_var_collection::ENV_VAR_COLLECTION_FORMAT, id: crate::server::ids::SyncId::ServerId(server_id) })), ctx);
+                    .set_shareable_object(Some(ShareableObject::CuteDriveObject(CloudObjectTypeAndId::GenericStringObject { object_type: crate::local_storage_types::models::env_var_collection::ENV_VAR_COLLECTION_FORMAT, id: crate::server::ids::SyncId::ServerId(server_id) })), ctx);
             });
         }
 
@@ -901,7 +901,7 @@ impl EnvVarCollectionView {
                 self.update_breadcrumbs(ctx);
                 self.pane_configuration.update(ctx, |pane_config, ctx| {
                     pane_config.set_shareable_object(
-                        Some(ShareableObject::WarpDriveObject(CloudObjectTypeAndId::GenericStringObject { object_type: crate::local_storage_types::models::env_var_collection::ENV_VAR_COLLECTION_FORMAT, id: crate::server::ids::SyncId::ServerId(*server_id) })),
+                        Some(ShareableObject::CuteDriveObject(CloudObjectTypeAndId::GenericStringObject { object_type: crate::local_storage_types::models::env_var_collection::ENV_VAR_COLLECTION_FORMAT, id: crate::server::ids::SyncId::ServerId(*server_id) })),
                         ctx,
                     );
                 });

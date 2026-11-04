@@ -15,7 +15,7 @@ pub enum Tip {
 pub enum TipAction {
     ThemePicker,
     SplitPane,
-    WarpAI,
+    CuteAI,
     AiCommandSearch,
     SaveNewLaunchConfig,
     CommandPalette,

@@ -52,7 +52,7 @@ use cute_core::safe_error;
 use cute_editor::editor::NavigationKey;
 use cute_util::path::ShellFamily;
 use cute_util::user_input::UserInput;
-use cuteui::accessibility::{AccessibilityContent, ActionAccessibilityContent, WarpA11yRole};
+use cuteui::accessibility::{AccessibilityContent, ActionAccessibilityContent, CuteA11yRole};
 use cuteui::actions::StandardAction;
 use cuteui::clipboard::ClipboardContent;
 use cuteui::elements::{
@@ -8177,7 +8177,7 @@ impl TypedActionView for EditorView {
     ) -> ActionAccessibilityContent {
         match action {
             EditorAction::UserInsert(text) => ActionAccessibilityContent::Custom(
-                AccessibilityContent::new_without_help(text.to_string(), WarpA11yRole::UserAction),
+                AccessibilityContent::new_without_help(text.to_string(), CuteA11yRole::UserAction),
             ),
             EditorAction::SelectLeft
             | EditorAction::SelectToLineEnd
@@ -8212,7 +8212,7 @@ impl TypedActionView for EditorView {
             EditorAction::Paste => {
                 ActionAccessibilityContent::Custom(AccessibilityContent::new_without_help(
                     format!("Pasting: {}", self.clipboard_content(ctx)),
-                    WarpA11yRole::UserAction,
+                    CuteA11yRole::UserAction,
                 ))
             }
             _ => ActionAccessibilityContent::from_debug(),

@@ -6,7 +6,7 @@ use cuteui::{Entity, ModelContext, ModelHandle};
 
 use super::event::{BootstrappedEvent, SshLoginStatus};
 use super::model::ansi;
-use super::model::ansi::{FinishUpdateValue, WarpificationUnavailableReason};
+use super::model::ansi::{FinishUpdateValue, CuteificationUnavailableReason};
 use super::model::block::BlockId;
 use super::model::completions::ShellCompletion;
 use super::model::session::{SessionId, SessionInfo};
@@ -158,7 +158,7 @@ impl ModelEventDispatcher {
                 context,
             }) => {
                 {
-                    if let Some(TmuxControlModeContext::WarpInitiatedForSsh(control_mode)) = context
+                    if let Some(TmuxControlModeContext::CuteInitiatedForSsh(control_mode)) = context
                     {
                         let _duration_ms = Instant::now()
                             .duration_since(control_mode.start_time)
@@ -356,7 +356,7 @@ pub enum ModelEvent {
     /// A line such as "Last login: Wed Oct 30" for example indicates login is complete. This is
     /// useful for detecting when an ssh session becomes ready for warpification.
     DetectedEndOfSshLogin(SshLoginStatus),
-    RemoteWarpificationIsUnavailable(WarpificationUnavailableReason),
+    RemoteWarpificationIsUnavailable(CuteificationUnavailableReason),
     SshTmuxInstaller(TmuxInstallationState),
     TmuxInstallFailed {
         line: String,

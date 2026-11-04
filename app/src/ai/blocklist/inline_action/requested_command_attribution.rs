@@ -22,7 +22,7 @@ pub(crate) fn is_command_copied_from_document(
     let command = command.trim();
 
     match document {
-        AIAgentCitation::WarpDriveObject { uid } => {
+        AIAgentCitation::CuteDriveObject { uid } => {
             is_command_copied_from_cute_drive_object(command, uid, shell_type, ctx)
         }
         _ => false,

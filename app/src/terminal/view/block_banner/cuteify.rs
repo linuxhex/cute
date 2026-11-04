@@ -12,7 +12,7 @@ use cuteui::{AppContext, Element};
 use super::{render_block_banner, BLOCK_BANNER_DESCRIPTION_MAX_HEIGHT};
 use crate::appearance::Appearance;
 use crate::terminal::ssh::cuteify::warpify_description;
-use crate::terminal::view::{RememberForWarpification, TerminalAction};
+use crate::terminal::view::{RememberForCuteification, TerminalAction};
 use crate::themes::theme::Fill;
 use crate::ui_components::blended_colors;
 
@@ -62,7 +62,7 @@ pub struct WarpifyBannerState {
     pub dont_ask_button_mouse_state: MouseStateHandle,
     pub dismiss_button_mouse_state: MouseStateHandle,
 
-    /// This keybinding gets rendered in the Warpification banner, but we can't look it up
+    /// This keybinding gets rendered in the Cuteification banner, but we can't look it up
     /// during render as a &mut AppContext is not available then. This needs to get
     /// looked up during action handling and cached here.
     pub initialize_warpify_keybinding: Option<Keystroke>,
@@ -88,8 +88,8 @@ impl WarpifyBannerState {
 
     pub fn title(&self) -> &str {
         match &self.mode {
-            WarpificationMode::Ssh { .. } => "Warpify SSH session",
-            WarpificationMode::Subshell { .. } => "Warpify subshell",
+            WarpificationMode::Ssh { .. } => "Cuteify SSH session",
+            WarpificationMode::Subshell { .. } => "Cuteify subshell",
         }
     }
 
@@ -100,28 +100,28 @@ impl WarpifyBannerState {
         }
     }
 
-    fn remember_for_warpification(&self, should_remember: bool) -> RememberForWarpification {
+    fn remember_for_warpification(&self, should_remember: bool) -> RememberForCuteification {
         match &self.mode {
             WarpificationMode::Ssh { command, host, .. } => {
                 let Some(host) = host else {
                     if should_remember {
-                        return RememberForWarpification::RememberSubshellCommand(
+                        return RememberForCuteification::RememberSubshellCommand(
                             command.to_owned(),
                         );
                     }
-                    return RememberForWarpification::DoNotRememberSSHHost;
+                    return RememberForCuteification::DoNotRememberSSHHost;
                 };
                 if should_remember {
-                    RememberForWarpification::RememberSSHHost(host.to_owned())
+                    RememberForCuteification::RememberSSHHost(host.to_owned())
                 } else {
-                    RememberForWarpification::DoNotRememberSSHHost
+                    RememberForCuteification::DoNotRememberSSHHost
                 }
             }
             WarpificationMode::Subshell { command } => {
                 if should_remember {
-                    RememberForWarpification::RememberSubshellCommand(command.to_owned())
+                    RememberForCuteification::RememberSubshellCommand(command.to_owned())
                 } else {
-                    RememberForWarpification::DoNotRememberSubshellCommand
+                    RememberForCuteification::DoNotRememberSubshellCommand
                 }
             }
         }

@@ -12,7 +12,7 @@ use super::util::{
     parse_multi_workflow_dir_entry, parse_single_theme_dir_entry, parse_tab_config_dir_entry,
 };
 use super::{
-    launch_configs_dir, tab_configs_dir, themes_dir, workflows_dir, WarpConfigUpdateEvent,
+    launch_configs_dir, tab_configs_dir, themes_dir, workflows_dir, CuteConfigUpdateEvent,
     LAUNCH_CONFIG_COMMENT,
 };
 use crate::features::FeatureFlag;
@@ -25,7 +25,7 @@ use crate::cute_managed_paths_watcher::{
 };
 use crate::workflows::workflow::Workflow;
 
-impl super::WarpConfig {
+impl super::CuteConfig {
     pub fn new(ctx: &mut ModelContext<Self>) -> Self {
         // Load launch configs, and workflows from disk asynchronously on a background
         // thread.
@@ -37,7 +37,7 @@ impl super::WarpConfig {
             async move { load_launch_configs(&launch_configs_dir()) },
             |me, launch_configs, ctx| {
                 me.launch_configs = launch_configs;
-                ctx.emit(WarpConfigUpdateEvent::LaunchConfigs);
+                ctx.emit(CuteConfigUpdateEvent::LaunchConfigs);
             },
         );
         if FeatureFlag::TabConfigs.is_enabled() {
@@ -46,7 +46,7 @@ impl super::WarpConfig {
                 |me, (tab_configs, tab_config_errors), ctx| {
                     me.tab_configs = tab_configs;
                     me.tab_config_errors = tab_config_errors;
-                    ctx.emit(WarpConfigUpdateEvent::TabConfigs);
+                    ctx.emit(CuteConfigUpdateEvent::TabConfigs);
                     // Don't emit TabConfigErrors on startup — the error toast
                     // should only appear when the user saves a config file,
                     // not on app restart.
@@ -57,7 +57,7 @@ impl super::WarpConfig {
             async move { load_workflows(&workflows_dir()) },
             |me, user_workflows, ctx| {
                 me.local_user_workflows = user_workflows;
-                ctx.emit(WarpConfigUpdateEvent::LocalUserWorkflows);
+                ctx.emit(CuteConfigUpdateEvent::LocalUserWorkflows);
             },
         );
         ctx.subscribe_to_model(
@@ -84,7 +84,7 @@ impl super::WarpConfig {
                 async move { load_theme_configs(&theme_dir) },
                 |me, theme_config, ctx| {
                     me.theme_config = theme_config;
-                    ctx.emit(WarpConfigUpdateEvent::Themes);
+                    ctx.emit(CuteConfigUpdateEvent::Themes);
                 },
             );
         }
@@ -95,7 +95,7 @@ impl super::WarpConfig {
                 async move { load_workflows(&workflow_dir) },
                 |me, workflows, ctx| {
                     me.local_user_workflows = workflows;
-                    ctx.emit(WarpConfigUpdateEvent::LocalUserWorkflows);
+                    ctx.emit(CuteConfigUpdateEvent::LocalUserWorkflows);
                 },
             );
         }
@@ -106,7 +106,7 @@ impl super::WarpConfig {
                 async move { load_launch_configs(&launch_config_dir) },
                 |me, launch_configs, ctx| {
                     me.launch_configs = launch_configs;
-                    ctx.emit(WarpConfigUpdateEvent::LaunchConfigs);
+                    ctx.emit(CuteConfigUpdateEvent::LaunchConfigs);
                 },
             );
         }
@@ -118,9 +118,9 @@ impl super::WarpConfig {
                 |me, (configs, errors), ctx| {
                     me.tab_configs = configs;
                     me.tab_config_errors = errors.clone();
-                    ctx.emit(WarpConfigUpdateEvent::TabConfigs);
+                    ctx.emit(CuteConfigUpdateEvent::TabConfigs);
                     if !errors.is_empty() {
-                        ctx.emit(WarpConfigUpdateEvent::TabConfigErrors(errors));
+                        ctx.emit(CuteConfigUpdateEvent::TabConfigErrors(errors));
                     }
                 },
             );
@@ -129,7 +129,7 @@ impl super::WarpConfig {
         if FeatureFlag::SettingsFile.is_enabled()
             && update_touches_path(update, &crate::settings::user_preferences_toml_file_path())
         {
-            ctx.emit(WarpConfigUpdateEvent::Settings);
+            ctx.emit(CuteConfigUpdateEvent::Settings);
         }
     }
 

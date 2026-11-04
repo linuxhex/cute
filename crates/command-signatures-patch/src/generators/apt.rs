@@ -1,5 +1,5 @@
 /// Used for debian-based package managers like apt-get, aptitude, etc.
-use warp_completion_metadata::{
+use cute_completion_metadata::{
     CommandBuilder, CommandSignatureGenerators, Generator, GeneratorResults,
     GeneratorResultsCollector, Priority, Suggestion,
 };

@@ -11,7 +11,7 @@ use cute_completer::parsers::hir::{Command, Expression};
 use cute_completer::parsers::simple::all_parsed_commands;
 use cute_completer::signatures::CommandRegistry;
 use cute_util::path::EscapeChar;
-use cuteui::accessibility::{AccessibilityContent, ActionAccessibilityContent, WarpA11yRole};
+use cuteui::accessibility::{AccessibilityContent, ActionAccessibilityContent, CuteA11yRole};
 use cuteui::{SingletonEntity, ViewContext};
 
 use super::{Event, InlineBannerItem, InlineBannerType, TerminalView};
@@ -222,7 +222,7 @@ impl TerminalView {
                     Some(banner_state) => {
                         ActionAccessibilityContent::Custom(AccessibilityContent::new_without_help(
                             format!("Open {} in Warp", banner_state.target.path.display()),
-                            WarpA11yRole::UserAction,
+                            CuteA11yRole::UserAction,
                         ))
                     }
                     None => ActionAccessibilityContent::Empty,
@@ -231,14 +231,14 @@ impl TerminalView {
             OpenInWarpBannerAction::Close => {
                 ActionAccessibilityContent::Custom(AccessibilityContent::new_without_help(
                     "Close View in Warp banner",
-                    WarpA11yRole::UserAction,
+                    CuteA11yRole::UserAction,
                 ))
             }
             OpenInWarpBannerAction::LearnMore => {
                 ActionAccessibilityContent::Custom(AccessibilityContent::new(
                     "Learn more",
                     "Learn more about opening Markdown files in Warp",
-                    WarpA11yRole::UserAction,
+                    CuteA11yRole::UserAction,
                 ))
             }
         }

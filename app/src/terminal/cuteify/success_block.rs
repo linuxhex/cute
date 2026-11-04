@@ -14,7 +14,7 @@ use cuteui::{AppContext, Element, Entity, SingletonEntity, TypedActionView, View
 
 use super::render::{HORIZONTAL_TEXT_MARGIN, SSH_DOCS_URL, SUBSHELL_DOCS_URL};
 use super::settings::CuteifySettings;
-use super::{render, subshell_bootstrap_success_block_bytes, WarpificationSource};
+use super::{render, subshell_bootstrap_success_block_bytes, CuteificationSource};
 use crate::ai::agent::ProgrammingLanguage;
 use crate::ai::blocklist::code_block::{render_runnable_code_snippet, CodeSnippetButtonHandles};
 use crate::appearance::Appearance;
@@ -27,12 +27,12 @@ use crate::workspace::WorkspaceAction;
 const VERTICAL_TEXT_MARGIN: f32 = 16.;
 
 #[derive(Debug, Clone)]
-pub enum WarpifySuccessBlockEvent {
+pub enum CuteifySuccessBlockEvent {
     OpenCuteifySettings,
 }
 
 #[derive(Debug, Clone, Eq, PartialEq)]
-pub enum WarpifySuccessBlockAction {
+pub enum CuteifySuccessBlockAction {
     ClearAutoWarpifySnippet,
     OpenCuteifySettings,
     OpenUrl(String),
@@ -52,17 +52,17 @@ struct AutoWarpifySnippet {
     can_write_to_rc: bool,
 }
 
-pub struct WarpifySuccessBlock {
-    source: WarpificationSource,
+pub struct CuteifySuccessBlock {
+    source: CuteificationSource,
     spawning_command: String,
     learn_more_link_mouse_states: MouseStateHandle,
     auto_cuteify_snippet: Option<AutoWarpifySnippet>,
 }
 
-impl WarpifySuccessBlock {
+impl CuteifySuccessBlock {
     #[allow(clippy::new_without_default)]
     pub fn new(
-        source: WarpificationSource,
+        source: CuteificationSource,
         spawning_command: String,
         subshell_info: Option<SubshellInitializationInfo>,
         shell: Shell,
@@ -113,7 +113,7 @@ impl WarpifySuccessBlock {
         let auto_cuteify_snippet = auto_cuteify_snippet.map(|(output_grid, can_write_to_rc)| {
             AutoWarpifySnippet {
                 description: (if !output_grid.is_empty() {
-                    "Run the following to automatically Warpify in the future:"
+                    "Run the following to automatically Cuteify in the future:"
                 } else {
                     "In remote subshells, Warp runs commands in the background to power completions, syntax highlighting, and other features."
                 }).into(),
@@ -182,8 +182,8 @@ impl WarpifySuccessBlock {
 
     fn render_learn_more_link(&self, appearance: &Appearance) -> Box<dyn Element> {
         let url = match self.source {
-            WarpificationSource::Ssh => SSH_DOCS_URL,
-            WarpificationSource::Subshell => SUBSHELL_DOCS_URL,
+            CuteificationSource::Ssh => SSH_DOCS_URL,
+            CuteificationSource::Subshell => SUBSHELL_DOCS_URL,
         };
 
         let font_family_id = appearance.monospace_font_family();
@@ -195,7 +195,7 @@ impl WarpifySuccessBlock {
                 None,
                 Some(Box::new({
                     move |ctx| {
-                        ctx.dispatch_typed_action(WarpifySuccessBlockAction::OpenUrl(
+                        ctx.dispatch_typed_action(CuteifySuccessBlockAction::OpenUrl(
                             url.to_owned(),
                         ));
                     }
@@ -249,7 +249,7 @@ impl WarpifySuccessBlock {
                         code_snippet.to_string(),
                     ));
 
-                    ctx.dispatch_typed_action(WarpifySuccessBlockAction::ClearAutoWarpifySnippet);
+                    ctx.dispatch_typed_action(CuteifySuccessBlockAction::ClearAutoWarpifySnippet);
                 }
             })),
             Some(Box::new({
@@ -264,7 +264,7 @@ impl WarpifySuccessBlock {
         let semantic_selection = SemanticSelection::as_ref(app);
         let selected_text = auto_cuteify_snippet.selected_text.clone();
 
-        // TODO(Simon): Implement full selection and copying functionality for the WarpifySuccessBlock.
+        // TODO(Simon): Implement full selection and copying functionality for the CuteifySuccessBlock.
         // Look to the `EnvVarCollectionBlock` for the existing implementation paradigm. We don't
         // yet have a robust way of ensuring that every aspect of text selection is implemented
         // properly, so be extra careful not to miss any details!
@@ -305,15 +305,15 @@ impl WarpifySuccessBlock {
     }
 }
 
-impl Entity for WarpifySuccessBlock {
-    type Event = WarpifySuccessBlockEvent;
+impl Entity for CuteifySuccessBlock {
+    type Event = CuteifySuccessBlockEvent;
 }
 
 pub const WARPIFY_SUCCESS_BLOCK_VISIBLE_KEY: &str = "WarpifySuccessBlockVisible";
 
-impl View for WarpifySuccessBlock {
+impl View for CuteifySuccessBlock {
     fn ui_name() -> &'static str {
-        "WarpifySuccessBlock"
+        "CuteifySuccessBlock"
     }
 
     fn render(&self, app: &AppContext) -> Box<dyn Element> {
@@ -338,18 +338,18 @@ impl View for WarpifySuccessBlock {
     }
 }
 
-impl TypedActionView for WarpifySuccessBlock {
-    type Action = WarpifySuccessBlockAction;
+impl TypedActionView for CuteifySuccessBlock {
+    type Action = CuteifySuccessBlockAction;
 
     fn handle_action(&mut self, action: &Self::Action, ctx: &mut ViewContext<Self>) {
         match action {
-            WarpifySuccessBlockAction::OpenCuteifySettings => {
-                ctx.emit(WarpifySuccessBlockEvent::OpenCuteifySettings);
+            CuteifySuccessBlockAction::OpenCuteifySettings => {
+                ctx.emit(CuteifySuccessBlockEvent::OpenCuteifySettings);
             }
-            WarpifySuccessBlockAction::OpenUrl(url) => {
+            CuteifySuccessBlockAction::OpenUrl(url) => {
                 ctx.open_url(url);
             }
-            WarpifySuccessBlockAction::ClearAutoWarpifySnippet => {
+            CuteifySuccessBlockAction::ClearAutoWarpifySnippet => {
                 self.clear_auto_cuteify_snippet(ctx);
             }
         }

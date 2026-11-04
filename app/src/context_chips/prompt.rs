@@ -6,7 +6,7 @@ use cuteui::{Entity, GetSingletonModelHandle, ModelContext, SingletonEntity, Upd
 pub use super::ContextChipKind;
 use crate::settings::{
     AISettings, AISettingsChangedEvent, InputSettings, InputSettingsChangedEvent,
-    WarpPromptSeparator,
+    CutePromptSeparator,
 };
 use crate::terminal::session_settings::{SessionSettings, SessionSettingsChangedEvent};
 
@@ -93,7 +93,7 @@ pub struct PromptConfiguration {
     same_line_prompt_enabled: bool,
     /// The separator to use as a trailing character at the end of Warp prompt, if any.
     #[schemars(description = "Trailing separator character for the prompt.")]
-    separator: WarpPromptSeparator,
+    separator: CutePromptSeparator,
 }
 
 #[derive(
@@ -133,9 +133,9 @@ impl PromptSelection {
         }
     }
 
-    pub fn separator(&self) -> WarpPromptSeparator {
+    pub fn separator(&self) -> CutePromptSeparator {
         match self {
-            PromptSelection::Default => WarpPromptSeparator::None,
+            PromptSelection::Default => CutePromptSeparator::None,
             PromptSelection::CustomChipSelection(config) => config.separator(),
         }
     }
@@ -172,7 +172,7 @@ impl Prompt {
         &mut self,
         chips: I,
         same_line_prompt_enabled: bool,
-        separator: WarpPromptSeparator,
+        separator: CutePromptSeparator,
         ctx: &mut ModelContext<Self>,
     ) -> anyhow::Result<()>
     where
@@ -233,7 +233,7 @@ impl Prompt {
     pub fn mock_with(
         chips: impl IntoIterator<Item = ContextChipKind>,
         same_line_prompt_enabled: bool,
-        separator: WarpPromptSeparator,
+        separator: CutePromptSeparator,
     ) -> Self {
         Self {
             config: PromptConfiguration::from_chips(chips, same_line_prompt_enabled, separator),
@@ -246,7 +246,7 @@ impl Prompt {
     }
 
     /// The separator to be used for the Warp prompt.
-    pub fn separator(&self) -> WarpPromptSeparator {
+    pub fn separator(&self) -> CutePromptSeparator {
         self.config.separator
     }
 
@@ -335,13 +335,13 @@ impl PromptConfiguration {
             chips.push(ContextChipKind::GithubPullRequest);
         }
 
-        Self::from_chips(chips, false, WarpPromptSeparator::None)
+        Self::from_chips(chips, false, CutePromptSeparator::None)
     }
 
     pub fn from_chips(
         chips: impl IntoIterator<Item = ContextChipKind>,
         same_line_prompt_enabled: bool,
-        separator: WarpPromptSeparator,
+        separator: CutePromptSeparator,
     ) -> Self {
         Self {
             chips: chips
@@ -395,7 +395,7 @@ impl PromptConfiguration {
         self.same_line_prompt_enabled
     }
 
-    pub fn separator(&self) -> WarpPromptSeparator {
+    pub fn separator(&self) -> CutePromptSeparator {
         self.separator
     }
 

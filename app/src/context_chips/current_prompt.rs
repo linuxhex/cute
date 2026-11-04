@@ -30,7 +30,7 @@ use crate::context_chips::display_chip::GitLineChanges;
 use crate::editor::EditorView;
 use crate::features::FeatureFlag;
 use crate::menu::{MenuItem, MenuItemFields};
-use crate::settings::{InputSettings, WarpPromptSeparator};
+use crate::settings::{InputSettings, CutePromptSeparator};
 use crate::terminal::event::{BlockType, UserBlockCompleted};
 use crate::terminal::model::block::{Block, BlockMetadata};
 use crate::terminal::model::session::{ExecuteCommandOptions, Session, Sessions, SessionsEvent};
@@ -148,7 +148,7 @@ pub struct CurrentPrompt {
 
     same_line_prompt_enabled: bool,
     /// The separator to use as a trailing character at the end of Warp prompt, if any.
-    separator: WarpPromptSeparator,
+    separator: CutePromptSeparator,
 
     latest_context: Option<PromptContext>,
     sessions: ModelHandle<Sessions>,
@@ -313,7 +313,7 @@ impl CurrentPrompt {
     }
 
     /// The separator for the current Warp prompt.
-    pub fn separator(&self) -> WarpPromptSeparator {
+    pub fn separator(&self) -> CutePromptSeparator {
         self.separator
     }
 

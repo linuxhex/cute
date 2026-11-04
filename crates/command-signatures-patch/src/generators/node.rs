@@ -1,4 +1,4 @@
-use warp_completion_metadata::{
+use cute_completion_metadata::{
     CommandSignatureGenerators, Importance, Order, Priority, TemplateFilter,
 };
 

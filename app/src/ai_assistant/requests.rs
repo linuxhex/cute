@@ -8,7 +8,7 @@ use futures::stream::AbortHandle;
 use cute_core::user_preferences::GetUserPreferences as _;
 use cuteui::{AppContext, Entity, ModelContext, SingletonEntity};
 
-use super::execution_context::WarpAiExecutionContext;
+use super::execution_context::CuteAiExecutionContext;
 use super::utils::{markdown_segments_from_text, FormattedTranscriptMessage, TranscriptPart};
 use crate::ai::{RequestLimitInfo, RequestUsageInfo};
 use crate::ai_assistant::utils::{AssistantTranscriptPart, TranscriptPartSubType};
@@ -80,7 +80,7 @@ pub struct Requests {
     /// This list is mutually exclusive from current_transcript.  
     old_transcript_parts: Vec<TranscriptPart>,
 
-    ai_execution_context: Option<WarpAiExecutionContext>,
+    ai_execution_context: Option<CuteAiExecutionContext>,
 }
 
 impl Entity for Requests {
@@ -140,7 +140,7 @@ impl Requests {
 
     pub fn update_ai_execution_context(
         &mut self,
-        ai_execution_context: Option<WarpAiExecutionContext>,
+        ai_execution_context: Option<CuteAiExecutionContext>,
     ) {
         self.ai_execution_context = ai_execution_context;
     }

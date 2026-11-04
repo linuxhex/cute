@@ -304,7 +304,7 @@ pub trait Handler {
 
     /// Callback emitted from the warpify_ssh_session script if it's discovered
     /// that we can't warpify the remote session.
-    fn remote_warpification_is_unavailable(&mut self, _data: WarpificationUnavailableReason) {}
+    fn remote_warpification_is_unavailable(&mut self, _data: CuteificationUnavailableReason) {}
 
     /// How tmux was installed.
     fn notify_ssh_tmux_is_installed(&mut self, _tmux_installation: TmuxInstallationState) {}

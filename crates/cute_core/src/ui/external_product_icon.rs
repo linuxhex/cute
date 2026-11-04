@@ -1,4 +1,4 @@
-use cuteui::elements::Icon as WarpUiIcon;
+use cuteui::elements::Icon as CuteUiIcon;
 
 use crate::ui::theme::Fill;
 
@@ -36,8 +36,8 @@ impl ExternalProductIcon {
         }
     }
 
-    pub fn to_cuteui_icon(&self, color: Fill) -> WarpUiIcon {
+    pub fn to_cuteui_icon(&self, color: Fill) -> CuteUiIcon {
         let path = self.get_path();
-        WarpUiIcon::new(path, color.into_solid())
+        CuteUiIcon::new(path, color.into_solid())
     }
 }
