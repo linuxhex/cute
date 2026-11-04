@@ -204,7 +204,7 @@ use crate::local_storage_types::items::CuteDriveItemId;
 use crate::local_storage_types::workflows::arguments::ArgumentsState;
 use crate::local_storage_types::workflows::modal::{WorkflowModal, WorkflowModalEvent};
 use crate::local_storage_types::{
-    CloudObjectTypeAndId, DrivePanel, DrivePanelEvent, OpenWarpDriveObjectSettings,
+    CloudObjectTypeAndId, DrivePanel, DrivePanelEvent, OpenCuteDriveObjectSettings,
 };
 use crate::editor::{
     EditorView, Event as EditorEvent, PropagateAndNoOpNavigationKeys, SingleLineEditorOptions,
@@ -422,7 +422,7 @@ const MAX_FONT_SIZE: f32 = 25.0;
 const FONT_SIZE_INCREMENT: f32 = 1.0;
 
 pub const TAB_BAR_HEIGHT: f32 = 34.;
-/// Height for all panel headers (tab bar, warp drive, resource center, theme chooser, etc.).
+/// Height for all panel headers (tab bar, cute drive, resource center, theme chooser, etc.).
 /// This ensures consistent header heights across all UI panels.
 pub const PANEL_HEADER_HEIGHT: f32 = TAB_BAR_HEIGHT;
 /// The hover area height for states where the tab bar is revealed on hover.
@@ -636,7 +636,7 @@ impl ShowTabBar {
 #[cfg(target_family = "wasm")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SimplifiedWasmTabBarContent {
-    /// Viewing a Warp Drive object (notebook, workflow, env vars, AI facts, MCP servers)
+    /// Viewing a Cute Drive object (notebook, workflow, env vars, AI facts, MCP servers)
     CuteDriveObject,
     /// Participating in a shared session (viewer or writer). Contains the optional ambient agent task ID.
     SharedSession { task_id: Option<AmbientAgentTaskId> },
@@ -858,7 +858,7 @@ pub struct Workspace {
 
 
     #[cfg(target_family = "wasm")]
-    open_in_warp_button: ViewHandle<ActionButton>,
+    open_in_cute_button: ViewHandle<ActionButton>,
     #[cfg(target_family = "wasm")]
     view_cloud_runs_button: ViewHandle<ActionButton>,
     #[cfg(target_family = "wasm")]
@@ -1596,7 +1596,7 @@ impl Workspace {
                 if let Some(id) = id_to_force_expand {
                     self.open_notebook(
                         &NotebookSource::Existing(id),
-                        &OpenWarpDriveObjectSettings::default(),
+                        &OpenCuteDriveObjectSettings::default(),
                         ctx,
                         true,
                     );
@@ -1612,7 +1612,7 @@ impl Workspace {
                 if let Some(id) = id_to_force_expand {
                     self.open_workflow_with_existing(
                         id,
-                        &OpenWarpDriveObjectSettings::default(),
+                        &OpenCuteDriveObjectSettings::default(),
                         ctx,
                     );
                     CloudModel::handle(ctx).update(ctx, |cloud_model, ctx| {
@@ -2043,8 +2043,8 @@ impl Workspace {
                         );
                     });
                 } else {
-                    CuteConfig::handle(ctx).update(ctx, |warp_config, ctx| {
-                        warp_config.remove_tab_config_by_path(path, ctx);
+                    CuteConfig::handle(ctx).update(ctx, |cute_config, ctx| {
+                        cute_config.remove_tab_config_by_path(path, ctx);
                     });
                 }
                 self.current_workspace_state
@@ -2758,7 +2758,7 @@ impl Workspace {
             me.handle_window_settings_changed_event(event, ctx);
         });
 
-        // Show the Warp AI warm welcome iff the user hasn't dismissed it nor interacted with Warp AI before.
+        // Show the Cute AI warm welcome iff the user hasn't dismissed it nor interacted with Cute AI before.
         // Also, avoid showing it in integration tests to prevent interaction with other tests.
         let should_show_ai_assistant_warm_welcome: bool = !FeatureFlag::AgentMode.is_enabled()
             && AISettings::as_ref(ctx).is_any_ai_enabled(ctx)
@@ -2799,7 +2799,7 @@ impl Workspace {
             ctx.add_typed_action_view(|_| DismissibleToastStack::new(Duration::from_secs(4)));
 
         #[cfg(target_family = "wasm")]
-        let open_in_warp_button = Self::build_open_in_warp_button(ctx);
+        let open_in_cute_button = Self::build_open_in_cute_button(ctx);
 
         #[cfg(target_family = "wasm")]
         let transcript_info_button = Self::build_transcript_info_button(ctx);
@@ -2986,7 +2986,7 @@ impl Workspace {
 
 
             #[cfg(target_family = "wasm")]
-            open_in_warp_button,
+            open_in_cute_button,
             #[cfg(target_family = "wasm")]
             transcript_info_button,
             #[cfg(target_family = "wasm")]
@@ -3735,8 +3735,8 @@ impl Workspace {
         shell: Option<AvailableShell>,
         ctx: &mut ViewContext<Self>,
     ) {
-        let show_warp_home = false;
-        let open_warp_drive = if !show_warp_home {
+        let show_cute_home = false;
+        let open_cute_drive = if !show_cute_home {
             if self.should_trigger_get_started_onboarding(ctx) {
                 self.trigger_get_started_onboarding(ctx);
             } else if FeatureFlag::WelcomeTab.is_enabled() {
@@ -3759,13 +3759,13 @@ impl Workspace {
             let _placeholder_pane = Some(home_pane.as_pane().id());
             self.add_tab_from_existing_pane(home_pane, 0, ctx);
 
-            // If we can't start a terminal session to run the onboarding flow, show the Warp Home
-            // placeholder along with Warp Drive.
+            // If we can't start a terminal session to run the onboarding flow, show the Cute Home
+            // placeholder along with Cute Drive.
             true
         };
         let _initial_tab = self.active_tab_pane_group().clone();
 
-        if open_warp_drive && false {
+        if open_cute_drive && false {
         }
     }
 
@@ -4014,9 +4014,9 @@ impl Workspace {
             }
         }
 
-        // // Check if focused pane is a Warp Drive object
+        // // Check if focused pane is a Cute Drive object
         // let focused_pane_id = pane_group.focused_pane_id(ctx);
-        // if focused_pane_id.is_warp_drive_object_pane() {
+        // if focused_pane_id.is_cute_drive_object_pane() {
         //     return Some(SimplifiedWasmTabBarContent::CuteDriveObject);
         // }
 
@@ -4113,9 +4113,9 @@ impl Workspace {
         });
 
         // The panel is already open and no models are open, so just refocus the panel.
-        // If there is a modal open, it would sit above the Warp AI panel and we would end up
-        // focusing the Warp AI panel _behind_ the floating modal. Instead, we opt for the normal
-        // toggle behavior which will close the current modal view and then toggle Warp AI.
+        // If there is a modal open, it would sit above the Cute AI panel and we would end up
+        // focusing the Cute AI panel _behind_ the floating modal. Instead, we opt for the normal
+        // toggle behavior which will close the current modal view and then toggle Cute AI.
         if self.current_workspace_state.is_ai_assistant_panel_open
             && !self.ai_assistant_panel.is_self_or_child_focused(ctx)
             && !self.current_workspace_state.is_any_modal_open(ctx)
@@ -4128,7 +4128,7 @@ impl Workspace {
         self.current_workspace_state.is_ai_assistant_panel_open =
             !self.current_workspace_state.is_ai_assistant_panel_open;
 
-        // Close any other modals that could be floating on top of the Warp AI panel.
+        // Close any other modals that could be floating on top of the Cute AI panel.
         self.current_workspace_state.close_all_modals();
 
         if self.current_workspace_state.is_ai_assistant_panel_open {
@@ -4159,9 +4159,9 @@ impl Workspace {
         false
         // self.left_panel_view
         //     .as_ref(app)
-        //     .warp_drive_view()
+        //     .cute_drive_view()
         //     .as_ref(app)
-        //     .has_warp_drive_initialized_sections(app)
+        //     .has_cute_drive_initialized_sections(app)
     }
 
     /// Check if Cute Drive view is focused within.
@@ -4363,12 +4363,12 @@ impl Workspace {
     }
 
     /// This function shifts focus to the panel on the left.
-    /// The current focusable panels are: Warp Drive, theme chooser, AI, and resource center (keyboard shortcuts page only)
+    /// The current focusable panels are: Cute Drive, theme chooser, AI, and resource center (keyboard shortcuts page only)
     fn focus_left_panel(&mut self, ctx: &mut ViewContext<Self>) {
         // Starts from terminal
         if self.active_tab_pane_group().is_self_or_child_focused(ctx) {
-            if self.current_workspace_state.is_warp_drive_open {
-                // self.reset_focused_index_in_warp_drive(true, ctx);
+            if self.current_workspace_state.is_cute_drive_open {
+                // self.reset_focused_index_in_cute_drive(true, ctx);
             } else if self.is_theme_chooser_open() {
                 ctx.focus(&self.theme_chooser_view);
             } else if self.current_workspace_state.is_ai_assistant_panel_open {
@@ -4379,7 +4379,7 @@ impl Workspace {
         else if self.ai_assistant_panel.is_self_or_child_focused(ctx) {
             self.focus_active_tab(ctx);
         }
-        // Starts from a left panel: Warp Drive
+        // Starts from a left panel: Cute Drive
         else if self.is_cute_drive_view_focused(ctx) {
             if self.current_workspace_state.is_right_panel_open() {
                 self.set_selected_object(None, ctx);
@@ -4413,14 +4413,14 @@ impl Workspace {
             if self.current_workspace_state.is_ai_assistant_panel_open {
                 ctx.focus(&self.ai_assistant_panel);
             }
-            // else if self.current_workspace_state.is_warp_drive_open {
-            //     self.reset_focused_index_in_warp_drive(true, ctx);
+            // else if self.current_workspace_state.is_cute_drive_open {
+            //     self.reset_focused_index_in_cute_drive(true, ctx);
             // }
             else if self.is_theme_chooser_open() {
                 ctx.focus(&self.theme_chooser_view);
             }
         }
-        // Starts from a left panel: theme chooser (Warp Drive disabled)
+        // Starts from a left panel: theme chooser (Cute Drive disabled)
         else if self.theme_chooser_view.is_self_or_child_focused(ctx)
         {
             self.focus_active_tab(ctx);
@@ -4429,8 +4429,8 @@ impl Workspace {
         else if self.ai_assistant_panel.is_self_or_child_focused(ctx)
         {
             if self.current_workspace_state.is_left_panel_open() {
-                // if self.current_workspace_state.is_warp_drive_open {
-                //     self.reset_focused_index_in_warp_drive(true, ctx);
+                // if self.current_workspace_state.is_cute_drive_open {
+                //     self.reset_focused_index_in_cute_drive(true, ctx);
                 // }
                 if self.is_theme_chooser_open() {
                     ctx.focus(&self.theme_chooser_view);
@@ -5359,7 +5359,7 @@ impl Workspace {
             AgentManagementViewEvent::OpenPlanNotebook { notebook_uid } => {
                 self.open_notebook(
                     &NotebookSource::Existing((*notebook_uid).into()),
-                    &OpenWarpDriveObjectSettings::default(),
+                    &OpenCuteDriveObjectSettings::default(),
                     ctx,
                     false,
                 );
@@ -5891,7 +5891,7 @@ impl Workspace {
         }
     }
 
-    /// Writes the default tab config template to an unused path in `~/.warp/tab_configs/`
+    /// Writes the default tab config template to an unused path in `~/.cute/tab_configs/`
     /// and opens it respecting the user's configured editor setting.
     #[cfg(feature = "local_fs")]
     fn create_and_open_new_tab_config(&mut self, ctx: &mut ViewContext<Self>) {
@@ -5945,7 +5945,7 @@ impl Workspace {
     }
 
     /// Snapshots the given tab's pane layout and writes it as a new tab config
-    /// TOML to `~/.warp/tab_configs/`, then opens the file in the user's editor.
+    /// TOML to `~/.cute/tab_configs/`, then opens the file in the user's editor.
     #[cfg(feature = "local_fs")]
     fn save_current_tab_as_new_config(&mut self, tab_index: usize, ctx: &mut ViewContext<Self>) {
         use crate::tab_configs::session_config::{tab_config_from_pane_snapshot, write_tab_config};
@@ -6314,18 +6314,18 @@ impl Workspace {
     pub fn open_notebook(
         &mut self,
         _source: &NotebookSource,
-        _settings: &OpenWarpDriveObjectSettings,
+        _settings: &OpenCuteDriveObjectSettings,
         _ctx: &mut ViewContext<Self>,
         _default_to_new_pane: bool,
     ) {
         // Cute OMJF-11111: 本地模式不支持云 Notebook
     }
 
-    /// Open a Warp Drive workflow in response to an intent URL.
+    /// Open a Cute Drive workflow in response to an intent URL.
     pub fn open_workflow_from_intent(
         &mut self,
         _workflow_id: SyncId,
-        _settings: &OpenWarpDriveObjectSettings,
+        _settings: &OpenCuteDriveObjectSettings,
         _ctx: &mut ViewContext<Self>,
     ) {
         // Cute: 本地模式不支持云 Workflow
@@ -6334,7 +6334,7 @@ impl Workspace {
     pub fn open_workflow_in_pane(
         &mut self,
         _source: &WorkflowOpenSource,
-        _settings: &OpenWarpDriveObjectSettings,
+        _settings: &OpenCuteDriveObjectSettings,
         _mode: WorkflowViewMode,
         _ctx: &mut ViewContext<Self>,
     ) {
@@ -6874,7 +6874,7 @@ impl Workspace {
         ctx.notify();
     }
 
-    /// Find an active session and pre-fill the input editor the Warp executable with the
+    /// Find an active session and pre-fill the input editor the Cute executable with the
     /// [`cute_cli::Command::DumpDebugInfo`] subcommand.
     fn dump_debug_info(&mut self, ctx: &mut ViewContext<Self>) {
         if let Some(exec) = std::env::current_exe()
@@ -6913,7 +6913,7 @@ impl Workspace {
         }
     }
 
-    /// Install the Warp CLI by creating a symlink in /usr/local/bin
+    /// Install the Cute CLI by creating a symlink in /usr/local/bin
     #[cfg(target_os = "macos")]
     fn install_cli(&mut self, ctx: &mut ViewContext<Self>) {
         ctx.spawn(async { cli_install::install_cli() }, |view, result, ctx| {
@@ -6943,7 +6943,7 @@ impl Workspace {
         });
     }
 
-    /// Uninstall the Warp CLI by removing the symlink from /usr/local/bin
+    /// Uninstall the Cute CLI by removing the symlink from /usr/local/bin
     #[cfg(target_os = "macos")]
     fn uninstall_cli(&mut self, ctx: &mut ViewContext<Self>) {
         ctx.spawn(
@@ -7028,13 +7028,13 @@ impl Workspace {
         ctx.notify();
     }
 
-    pub fn open_or_toggle_warp_drive(
+    pub fn open_or_toggle_cute_drive(
         &mut self,
         _toggle: bool,
         _explicit_user_action: bool,
         _ctx: &mut ViewContext<Self>,
     ) {
-        // Cute: 本地模式不支持 Warp Drive
+        // Cute: 本地模式不支持 Cute Drive
     }
 
     fn open_left_panel(&mut self, ctx: &mut ViewContext<Self>) {
@@ -8237,8 +8237,8 @@ impl Workspace {
                 ctx.notify();
             }
             LaunchConfigModalEvent::SuccessfullySavedConfig(launch_config) => {
-                ctx.update_model(&CuteConfig::handle(ctx), move |warp_config, ctx| {
-                    warp_config.append_launch_config(launch_config, ctx);
+                ctx.update_model(&CuteConfig::handle(ctx), move |cute_config, ctx| {
+                    cute_config.append_launch_config(launch_config, ctx);
                 });
                 ctx.notify();
             }
@@ -8456,7 +8456,7 @@ impl Workspace {
         ))
     }
 
-    /// Generates a worktree tab config TOML, writes it to `~/.warp/tab_configs/`,
+    /// Generates a worktree tab config TOML, writes it to `~/.cute/tab_configs/`,
     /// and opens the resulting config as a new tab.
     ///
     /// When `worktree_branch_name` is `None` (autogenerate), the TOML stores
@@ -8594,7 +8594,7 @@ impl Workspace {
     }
 
     /// Opens a worktree in the given repo using the default worktree tab config,
-    /// saving the materialized config to `~/.warp/tab_configs/` first.
+    /// saving the materialized config to `~/.cute/tab_configs/` first.
     /// The branch name is auto-generated.
     #[cfg(feature = "local_fs")]
     fn open_worktree_in_repo(&mut self, repo_path: String, ctx: &mut ViewContext<Self>) {
@@ -8734,7 +8734,7 @@ impl Workspace {
             // Simplified: local version has no upgrade
             WorkflowModalEvent::AiAssistUpgradeError(_team_uid, _user_id) => {}
             WorkflowModalEvent::OpenFromCuteDrive(id, _settings) => {
-                self.view_in_and_focus_warp_drive(CuteDriveItemId::Object(id.clone()), ctx);
+                self.view_in_and_focus_cute_drive(CuteDriveItemId::Object(id.clone()), ctx);
             }
         }
     }
@@ -9163,10 +9163,10 @@ impl Workspace {
                 .size()
         });
 
-        let warp_ai_width = modal_sizes.map(|ms| {
-            ms.warp_ai_width
+        let cute_ai_width = modal_sizes.map(|ms| {
+            ms.cute_ai_width
                 .lock()
-                .expect("should be able to lock warp_ai resizable state handle")
+                .expect("should be able to lock cute_ai resizable state handle")
                 .size()
         });
 
@@ -9196,7 +9196,7 @@ impl Workspace {
             fullscreen_state: window_fullscreen_state,
             quake_mode,
             universal_search_width,
-            warp_ai_width,
+            cute_ai_width,
             left_panel_open: self.left_panel_open,
             vertical_tabs_panel_open: self.vertical_tabs_panel_open,
             left_panel_width,
@@ -10230,7 +10230,7 @@ impl Workspace {
     pub fn add_tab_for_cloud_notebook(
         &mut self,
         notebook_id: SyncId,
-        settings: &OpenWarpDriveObjectSettings,
+        settings: &OpenCuteDriveObjectSettings,
         ctx: &mut ViewContext<Self>,
     ) {
         // TODO: We should validate that this notebook exists and fallback if it doesn't
@@ -10248,7 +10248,7 @@ impl Workspace {
     fn add_tab_for_cloud_workflow(
         &mut self,
         workflow_id: SyncId,
-        settings: &OpenWarpDriveObjectSettings,
+        settings: &OpenCuteDriveObjectSettings,
         ctx: &mut ViewContext<Self>,
     ) {
         let panes_layout = PanesLayout::Snapshot(Box::new(PaneNodeSnapshot::Leaf(LeafSnapshot {
@@ -10856,7 +10856,7 @@ impl Workspace {
         // True when the fork is paired with a follow-up that fires immediately after restore
         // (a prompt to send, or a `/summarize` triggered by `summarize_after_fork`).
         // Used to suppress the `couldn't find original conversation directory` ephemeral hint
-        // for cloud-to-local forks, which would otherwise mask the warping indicator while the
+        // for cloud-to-local forks, which would otherwise mask the cuteing indicator while the
         // agent processes the follow-up. See `BlocklistAIStatusBar::render`'s
         // `ephemeral_message_model.current_message().is_none()` gate.
         let has_initial_query = summarize_after_fork || initial_prompt.is_some();
@@ -11875,7 +11875,7 @@ impl Workspace {
     }
 
     /// This function is used when we set a selected object, which is an object open in an active pane.
-    /// We do not want to focus Warp Drive, instead we want to focus the editor of the open object.
+    /// We do not want to focus Cute Drive, instead we want to focus the editor of the open object.
     fn view_in_cute_drive(&mut self, item_id: CuteDriveItemId, ctx: &mut ViewContext<Self>) {
         self.open_left_panel(ctx);
         // self.left_panel_view.update(ctx, |left_panel, ctx| {
@@ -11887,38 +11887,38 @@ impl Workspace {
                 model.force_expand_object_and_ancestors_cloud_id(object_id.clone(), ctx);
             });
         }
-        self.update_warp_drive_view(ctx, |warp_drive, ctx| {
-            warp_drive.scroll_item_into_view(item_id.clone(), ctx);
-            warp_drive.expand_section_for_drive_item_id(&item_id, ctx);
-            warp_drive.initialize_drive_section_states(ctx);
+        self.update_cute_drive_view(ctx, |cute_drive, ctx| {
+            cute_drive.scroll_item_into_view(item_id.clone(), ctx);
+            cute_drive.expand_section_for_drive_item_id(&item_id, ctx);
+            cute_drive.initialize_drive_section_states(ctx);
         });
     }
 
-    /// This function is used when we want to view an item in Warp Drive AND focus Warp Drive.
-    pub fn view_in_and_focus_warp_drive(
+    /// This function is used when we want to view an item in Cute Drive AND focus Cute Drive.
+    pub fn view_in_and_focus_cute_drive(
         &mut self,
         item_id: CuteDriveItemId,
         ctx: &mut ViewContext<Self>,
     ) {
         self.view_in_cute_drive(item_id.clone(), ctx);
 
-        self.update_warp_drive_view(ctx, |warp_drive, ctx| {
-            warp_drive.reset_and_open_to_main_index(ctx);
-            warp_drive.set_focused_item(&item_id, ctx);
+        self.update_cute_drive_view(ctx, |cute_drive, ctx| {
+            cute_drive.reset_and_open_to_main_index(ctx);
+            cute_drive.set_focused_item(&item_id, ctx);
         });
         ctx.notify();
     }
 
-    /// Updates the left panel's warp drive view.
+    /// Updates the left panel's cute drive view.
     /// Cute: DrivePanel disabled - this is now a no-op.
-    fn update_warp_drive_view<F>(&mut self, _ctx: &mut ViewContext<Self>, _update_fn: F)
+    fn update_cute_drive_view<F>(&mut self, _ctx: &mut ViewContext<Self>, _update_fn: F)
     where
         F: FnOnce(&mut DrivePanel, &mut ViewContext<DrivePanel>),
     {
         // DrivePanel is disabled in local mode
     }
 
-    /// View an object in Warp Drive and open its sharing settings.
+    /// View an object in Cute Drive and open its sharing settings.
     fn open_object_sharing_settings(
         &mut self,
         object_id: CloudObjectTypeAndId,
@@ -11927,9 +11927,9 @@ impl Workspace {
         ctx: &mut ViewContext<Self>,
     ) {
         self.view_in_cute_drive(CuteDriveItemId::Object(object_id.clone()), ctx);
-        self.update_warp_drive_view(ctx, |warp_drive, ctx| {
-            warp_drive.reset_and_open_to_main_index(ctx);
-            warp_drive.open_object_sharing_settings(&object_id, ctx);
+        self.update_cute_drive_view(ctx, |cute_drive, ctx| {
+            cute_drive.reset_and_open_to_main_index(ctx);
+            cute_drive.open_object_sharing_settings(&object_id, ctx);
         });
 
         ctx.notify();
@@ -11941,14 +11941,14 @@ impl Workspace {
         _space: Space,
         ctx: &mut ViewContext<Self>,
     ) {
-        self.update_warp_drive_view(ctx, |warp_drive, ctx| {
-            warp_drive.move_object_to_team_owner(cloud_object_type_and_id, ctx);
+        self.update_cute_drive_view(ctx, |cute_drive, ctx| {
+            cute_drive.move_object_to_team_owner(cloud_object_type_and_id, ctx);
         });
     }
 
     fn set_focused_index(&mut self, _index: Option<usize>, ctx: &mut ViewContext<Self>) {
-        self.update_warp_drive_view(ctx, |warp_drive, ctx| {
-            warp_drive.set_focused_index(ctx);
+        self.update_cute_drive_view(ctx, |cute_drive, ctx| {
+            cute_drive.set_focused_index(ctx);
         });
         ctx.notify();
     }
@@ -11974,8 +11974,8 @@ impl Workspace {
         self.current_workspace_state.is_workflow_modal_open
     }
 
-    pub fn is_warp_drive_open(&self) -> bool {
-        self.current_workspace_state.is_warp_drive_open
+    pub fn is_cute_drive_open(&self) -> bool {
+        self.current_workspace_state.is_cute_drive_open
     }
 
     pub fn is_left_panel_open(&self, ctx: &AppContext) -> bool {
@@ -12008,7 +12008,7 @@ impl Workspace {
             }
             SettingsViewEvent::OpenCuteDrive => {
                 self.close_all_overlays(ctx);
-                self.open_or_toggle_warp_drive(
+                self.open_or_toggle_cute_drive(
                     false, /* toggle */
                     false, /* explicit_user_action */
                     ctx,
@@ -14011,7 +14011,7 @@ impl Workspace {
             pane_group::Event::OpenCloudWorkflowForEdit(workflow_id) => self
                 .open_workflow_with_existing(
                     *workflow_id,
-                    &OpenWarpDriveObjectSettings::default(),
+                    &OpenCuteDriveObjectSettings::default(),
                     ctx,
                 ),
             pane_group::Event::OpenWorkflowModalWithTemporary(workflow) => {
@@ -14048,7 +14048,7 @@ impl Workspace {
                 );
             }
             #[cfg_attr(not(feature = "local_fs"), allow(unused_variables))]
-            pane_group::Event::OpenFileInWarp { path, session } => {
+            pane_group::Event::OpenFileInCute { path, session } => {
                 #[cfg(feature = "local_fs")]
                 {
                     let layout = *EditorSettings::as_ref(ctx).open_file_layout.value();
@@ -14070,11 +14070,11 @@ impl Workspace {
             } => {
                 self.move_to_drive_space(cloud_object_type_and_id.clone(), *space, ctx);
             }
-            pane_group::Event::OpenWarpDriveLink {
-                open_warp_drive_args,
+            pane_group::Event::OpenCuteDriveLink {
+                open_cute_drive_args,
             } => {
                 let object_found = CloudModel::as_ref(ctx)
-                    .get_by_uid(&open_warp_drive_args.server_id.uid())
+                    .get_by_uid(&open_cute_drive_args.server_id.uid())
                     .is_some();
 
                 if !object_found {
@@ -14088,15 +14088,15 @@ impl Workspace {
                     return;
                 }
 
-                let server_id = open_warp_drive_args.server_id;
-                match open_warp_drive_args.object_type {
+                let server_id = open_cute_drive_args.server_id;
+                match open_cute_drive_args.object_type {
                     ObjectType::Notebook => self.open_notebook(
                         &NotebookSource::Existing(SyncId::ServerId(server_id)),
-                        &open_warp_drive_args.settings,
+                        &open_cute_drive_args.settings,
                         ctx,
                         true,
                     ),
-                    ObjectType::Workflow => self.view_in_and_focus_warp_drive(
+                    ObjectType::Workflow => self.view_in_and_focus_cute_drive(
                         CuteDriveItemId::Object(CloudObjectTypeAndId::Workflow(SyncId::ServerId(
                             server_id,
                         ))),
@@ -14104,26 +14104,26 @@ impl Workspace {
                     ),
                     ObjectType::GenericStringObject(GenericStringObjectFormat::Json(
                         JsonObjectType::EnvVarCollection,
-                    )) => self.view_in_and_focus_warp_drive(
+                    )) => self.view_in_and_focus_cute_drive(
                         CuteDriveItemId::Object(CloudObjectTypeAndId::from_generic_string_object(
                             GenericStringObjectFormat::Json(JsonObjectType::EnvVarCollection),
                             SyncId::ServerId(server_id),
                         )),
                         ctx,
                     ),
-                    ObjectType::Folder => self.view_in_and_focus_warp_drive(
+                    ObjectType::Folder => self.view_in_and_focus_cute_drive(
                         CuteDriveItemId::Object(CloudObjectTypeAndId::Folder(SyncId::ServerId(
                             server_id,
                         ))),
                         ctx,
                     ),
                     _ => {
-                        log::warn!("Attempted to open an unsupported Warp Drive link")
+                        log::warn!("Attempted to open an unsupported Cute Drive link")
                     }
                 }
             }
             #[cfg(feature = "local_fs")]
-            pane_group::Event::OpenCodeInWarp {
+            pane_group::Event::OpenCodeInCute {
                 source,
                 layout,
                 line_col,
@@ -14131,7 +14131,7 @@ impl Workspace {
                 self.open_code(source.clone(), *layout, *line_col, false, &[], ctx);
             }
             #[cfg(feature = "local_fs")]
-            pane_group::Event::PreviewCodeInWarp { source } => {
+            pane_group::Event::PreviewCodeInCute { source } => {
                 self.open_code(
                     source.clone(),
                     EditorLayout::SplitPane, // preview always uses split pane
@@ -14683,7 +14683,7 @@ impl Workspace {
                 ctx.notify();
             }
             pane_group::Event::ClearHoveredTabIndex => self.hovered_tab_index = None,
-            pane_group::Event::OpenWarpDriveObjectInPane(uid) => {
+            pane_group::Event::OpenCuteDriveObjectInPane(uid) => {
                 self.open_cute_drive_object_in_new_pane(uid, ctx);
             }
             pane_group::Event::OpenSuggestedAgentModeWorkflowModal { workflow_and_id } => {
@@ -15214,7 +15214,7 @@ impl Workspace {
     }
 
     /// Insert the given command that should open a subshell. And set a flag that we should
-    /// automatically bootstrap AKA "warpify" that subshell if we support it. No-op if there is
+    /// automatically bootstrap AKA "cuteify" that subshell if we support it. No-op if there is
     /// no active terminal session.
     pub fn insert_subshell_command_and_bootstrap_if_supported(
         &mut self,
@@ -15371,8 +15371,8 @@ impl Workspace {
         }
     }
 
-    /// Cute: DrivePanel disabled - handle_warp_drive_event is a no-op
-    fn handle_warp_drive_event(&mut self, _event: &DrivePanelEvent, _ctx: &mut ViewContext<Self>) {
+    /// Cute: DrivePanel disabled - handle_cute_drive_event is a no-op
+    fn handle_cute_drive_event(&mut self, _event: &DrivePanelEvent, _ctx: &mut ViewContext<Self>) {
         // DrivePanel is disabled in local mode
     }
 
@@ -15752,7 +15752,7 @@ impl Workspace {
                             ctx.notify();
                         });
                     }
-                    TranslateUsingWarpAI => {
+                    TranslateUsingCuteAI => {
                         active_input_handle.update(ctx, |input, ctx| {
                             let content = format!("# {query}");
                             input.focus_input_box(ctx);
@@ -15765,7 +15765,7 @@ impl Workspace {
                     AcceptNotebook(sync_id) => {
                         self.open_notebook(
                             &NotebookSource::Existing(*sync_id),
-                            &OpenWarpDriveObjectSettings::default(),
+                            &OpenCuteDriveObjectSettings::default(),
                             ctx,
                             true,
                         );
@@ -15777,7 +15777,7 @@ impl Workspace {
                             ctx,
                         );
                     }
-                    OpenWarpAI => {
+                    OpenCuteAI => {
                         if !AISettings::as_ref(ctx).is_any_ai_enabled(ctx) {
                             return;
                         }
@@ -16226,12 +16226,12 @@ impl Workspace {
     }
 
     fn set_selected_object(&mut self, id: Option<CuteDriveItemId>, ctx: &mut ViewContext<Self>) {
-        // Set Warp drive index selected state
-        self.update_warp_drive_view(ctx, |drive_panel, ctx| {
+        // Set Cute drive index selected state
+        self.update_cute_drive_view(ctx, |drive_panel, ctx| {
             drive_panel.set_selected_object(id.clone(), ctx);
         });
         // If WD open, show the highlighted object (force expand necessary ancestors)
-        if self.current_workspace_state.is_warp_drive_open {
+        if self.current_workspace_state.is_cute_drive_open {
             if let Some(id) = id {
                 self.view_in_cute_drive(id, ctx);
                 ctx.notify();
@@ -16371,12 +16371,12 @@ impl Workspace {
                 let command = code.trim().to_string();
                 let args_state =
                     ArgumentsState::for_command_workflow(&Default::default(), command.clone());
-                let workflow = Workflow::new("Command from Warp AI", command)
+                let workflow = Workflow::new("Command from Cute AI", command)
                     .with_arguments(args_state.arguments);
                 self.run_workflow_in_active_input(
                     &WorkflowType::AIGenerated {
                         workflow,
-                        origin: AIWorkflowOrigin::LegacyWarpAI,
+                        origin: AIWorkflowOrigin::LegacyCuteAI,
                     },
                     WorkflowSource::CuteAI,
                     WorkflowSelectionSource::CuteAI,
@@ -16703,7 +16703,7 @@ impl Workspace {
     fn open_workflow_with_existing(
         &mut self,
         workflow_id: SyncId,
-        settings: &OpenWarpDriveObjectSettings,
+        settings: &OpenCuteDriveObjectSettings,
         ctx: &mut ViewContext<Self>,
     ) {
         let source = WorkflowOpenSource::Existing(workflow_id);
@@ -16724,7 +16724,7 @@ impl Workspace {
         // };
         // self.open_workflow_in_pane(
         //     &source,
-        //     &OpenWarpDriveObjectSettings::default(),
+        //     &OpenCuteDriveObjectSettings::default(),
         //     WorkflowViewMode::Create,
         //     ctx,
         // );
@@ -16747,7 +16747,7 @@ impl Workspace {
         // };
         // self.open_workflow_in_pane(
         //     &source,
-        //     &OpenWarpDriveObjectSettings::default(),
+        //     &OpenCuteDriveObjectSettings::default(),
         //     WorkflowViewMode::Create,
         //     ctx,
         // );
@@ -16814,7 +16814,7 @@ impl Workspace {
         let body = appearance
             .ui_builder()
             .wrappable_text(
-                "Ask Warp AI to explain errors, suggest commands or write scripts.".to_owned(),
+                "Ask Cute AI to explain errors, suggest commands or write scripts.".to_owned(),
                 true,
             )
             .with_style(UiComponentStyles {
@@ -17435,7 +17435,7 @@ impl Workspace {
             .is_user_web_anonymous_user()
             .unwrap_or_default();
 
-        // Simplified mode for viewing Warp Drive objects, shared sessions, or conversation transcripts on WASM
+        // Simplified mode for viewing Cute Drive objects, shared sessions, or conversation transcripts on WASM
         #[cfg(target_family = "wasm")]
         if let Some(content_type) = self.get_simplified_wasm_tab_bar_content(ctx) {
             // Use MainAxisAlignment::SpaceBetween and expand to fill width
@@ -17444,10 +17444,10 @@ impl Workspace {
                 .with_main_axis_size(MainAxisSize::Max);
             let bg_color = blended_colors::neutral_1(appearance.theme());
 
-            // Left: Warp logo - clickable to link to warp.dev
-            let warp_logo = Hoverable::new(self.mouse_states.warp_logo.clone(), |_state| {
+            // Left: Cute logo - clickable to link to warp.dev
+            let cute_logo = Hoverable::new(self.mouse_states.cute_logo.clone(), |_state| {
                 ConstrainedBox::new(
-                    cute_core::ui::Icon::Warp
+                    cute_core::ui::Icon::Cute
                         .to_cuteui_icon(appearance.theme().foreground())
                         .finish(),
                 )
@@ -17460,9 +17460,9 @@ impl Workspace {
             })
             .with_cursor(Cursor::PointingHand)
             .finish();
-            tab_bar.add_child(warp_logo);
+            tab_bar.add_child(cute_logo);
 
-            // Right: Info button + "View all cloud runs" button (for ambient agent sessions) + "Open in Warp" button
+            // Right: Info button + "View all cloud runs" button (for ambient agent sessions) + "Open in Cute" button
             let mut right_row = Flex::row()
                 .with_cross_axis_alignment(CrossAxisAlignment::Center)
                 .with_main_axis_size(MainAxisSize::Min);
@@ -17502,9 +17502,9 @@ impl Workspace {
                 }
             }
 
-            // Hide "Open in Warp" button on mobile devices
+            // Hide "Open in Cute" button on mobile devices
             if !cuteui::platform::wasm::is_mobile_device() {
-                right_row.add_child(ChildView::new(&self.open_in_warp_button).finish());
+                right_row.add_child(ChildView::new(&self.open_in_cute_button).finish());
             }
             tab_bar.add_child(right_row.finish());
 
@@ -17895,7 +17895,7 @@ impl Workspace {
             target.add_child(
                 Container::new(
                     SavePosition::new(
-                        self.render_legacy_warp_ai_entrypoint_button(appearance),
+                        self.render_legacy_cute_ai_entrypoint_button(appearance),
                         AI_ASSISTANT_BUTTON_ID,
                     )
                     .finish(),
@@ -17908,7 +17908,7 @@ impl Workspace {
         // Cute: Removed avatar/settings button from tab bar
 
         // if self.auth_state.is_anonymous_or_logged_out()
-        //     && !FeatureFlag::OpenWarpNewSettingsModes.is_enabled()
+        //     && !FeatureFlag::OpenCuteNewSettingsModes.is_enabled()
         // {
         //     if is_web_anonymous_user {
         //         target.add_child(
@@ -18352,7 +18352,7 @@ impl Workspace {
         Align::new(hoverable.finish()).finish()
     }
 
-    fn render_legacy_warp_ai_entrypoint_button(&self, appearance: &Appearance) -> Box<dyn Element> {
+    fn render_legacy_cute_ai_entrypoint_button(&self, appearance: &Appearance) -> Box<dyn Element> {
         let (icon, action, label) = (
             icons::Icon::AiAssistant,
             WorkspaceAction::ClickedAIAssistantIcon,
@@ -19313,7 +19313,7 @@ impl Workspace {
             #[allow(deprecated)]
             context.set.insert(flags::LEGACY_SSH_WRAPPER_CONTEXT_FLAG);
         }
-        if *cuteify_settings.enable_ssh_warpification.value() {
+        if *cuteify_settings.enable_ssh_cuteification.value() {
             context.set.insert(flags::SSH_WARPIFICATION_CONTEXT_FLAG);
         }
 
@@ -19801,7 +19801,7 @@ impl Workspace {
     fn process_updated_sync_state(&self, ctx: &mut ViewContext<Self>) {
         // If there is an active terminal, return a sync event that all
         // other synced terminals should apply to match it.
-        // If there is no active terminal (like when all Warp windows are
+        // If there is no active terminal (like when all Cute windows are
         // minimized), return an event to start syncing.
         let sync_event = self
             .active_tab_pane_group()
@@ -19928,7 +19928,7 @@ impl Workspace {
                 entry_focus: GlobalSearchEntryFocus::Results,
             });
         }
-        // if CuteDriveSettings::is_warp_drive_enabled(ctx) {
+        // if CuteDriveSettings::is_cute_drive_enabled(ctx) {
         //     views.push(ToolPanelView::CuteDrive);
         // }
         views
@@ -19944,7 +19944,7 @@ impl Workspace {
         });
     }
 
-    /// Opens a given URL in the desktop Warp app if installed, or redirects to download page.
+    /// Opens a given URL in the desktop Cute app if installed, or redirects to download page.
     #[cfg(target_family = "wasm")]
     fn open_link_on_desktop(&mut self, url: &Url, ctx: &mut ViewContext<Self>) {
         use crate::settings::app_installation_detection::{
@@ -19967,7 +19967,7 @@ impl Workspace {
             // Many users' browser settings will block Local Network Access so this will end up redirecting to download page,
             // even if they have the app installed.
             let toast_message = format!(
-                "Have Warp installed but redirecting to download page?\nEnable Local Network Access in your browser."
+                "Have Cute installed but redirecting to download page?\nEnable Local Network Access in your browser."
             );
             self.toast_stack.update(ctx, |toast_stack, ctx| {
                 toast_stack.add_persistent_toast(DismissibleToast::default(toast_message), ctx)
@@ -20326,7 +20326,7 @@ impl TypedActionView for Workspace {
             AutoupdateFailureLink => self.open_autoupdate_failure_link(ctx),
             ApplyUpdate => self.apply_update(ctx),
             // Cute: LogOut variant removed - 本地版始终已登录
-            ExportAllWarpDriveObjects => {
+            ExportAllCuteDriveObjects => {
                 self.export_all_cute_drive_objects(ctx);
             }
             CopyVersion(version) => self.copy_version(version, ctx),
@@ -20410,7 +20410,7 @@ impl TypedActionView for Workspace {
                 self.current_workspace_state.is_tab_being_dragged = true;
             }
             OpenCuteDrive => {
-                // if CuteDriveSettings::is_warp_drive_enabled(ctx) {
+                // if CuteDriveSettings::is_cute_drive_enabled(ctx) {
                 //     self.open_left_panel_view(&LeftPanelAction::CuteDrive, ctx);
                 // }
             }
@@ -20426,9 +20426,9 @@ impl TypedActionView for Workspace {
                 let file_tree_active = self
                     .left_panel_view
                     .read(ctx, |lp, _| lp.is_file_tree_active());
-                // let warp_drive_active = self
+                // let cute_drive_active = self
                 //     .left_panel_view
-                //     .read(ctx, |lp, _| lp.is_warp_drive_active());
+                //     .read(ctx, |lp, _| lp.is_cute_drive_active());
 
                 self.toggle_left_panel(ctx);
 
@@ -20858,7 +20858,7 @@ impl TypedActionView for Workspace {
                 });
                 self.open_workflow_with_existing(
                     *workflow_id,
-                    &OpenWarpDriveObjectSettings::default(),
+                    &OpenCuteDriveObjectSettings::default(),
                     ctx,
                 );
             }
@@ -20929,11 +20929,11 @@ impl TypedActionView for Workspace {
             FocusRightPanel => self.focus_right_panel(ctx),
             ViewObjectInCuteDrive(item_id) => {
                 // Focus newly created object in WD
-                self.view_in_and_focus_warp_drive(item_id.clone(), ctx);
+                self.view_in_and_focus_cute_drive(item_id.clone(), ctx);
             }
             UndoTrash(cloud_object_type_and_id) => {
-                self.update_warp_drive_view(ctx, |warp_drive, ctx| {
-                    warp_drive.undo_trash(cloud_object_type_and_id.clone(), ctx);
+                self.update_cute_drive_view(ctx, |cute_drive, ctx| {
+                    cute_drive.undo_trash(cloud_object_type_and_id.clone(), ctx);
                 });
             }
             TerminateApp => {
@@ -21162,7 +21162,7 @@ impl TypedActionView for Workspace {
             }
             OpenNotebook { id } => self.open_notebook(
                 &NotebookSource::Existing(*id),
-                &OpenWarpDriveObjectSettings::default(),
+                &OpenCuteDriveObjectSettings::default(),
                 ctx,
                 true,
             ),
@@ -21300,7 +21300,7 @@ impl TypedActionView for Workspace {
             //         };
             //         self.open_workflow_in_pane(
             //             &source,
-            //             &OpenWarpDriveObjectSettings::default(),
+            //             &OpenCuteDriveObjectSettings::default(),
             //             WorkflowViewMode::Create,
             //             ctx,
             //         );
@@ -21339,19 +21339,19 @@ impl TypedActionView for Workspace {
                 log::info!("Build plan migration modal dismissed state has been reset");
             }
             #[cfg(debug_assertions)]
-            InstallOpenCodeWarpPlugin => {
-                let message = set_opencode_warp_plugin("github:warpdotdev/opencode-warp-internal");
+            InstallOpenCodeCutePlugin => {
+                let message = set_opencode_cute_plugin("github:cutedotdev/opencode-cute-internal");
                 self.toast_stack.update(ctx, |view, ctx| {
                     view.add_ephemeral_toast(DismissibleToast::default(message), ctx);
                 });
             }
             #[cfg(debug_assertions)]
-            UseLocalOpenCodeWarpPlugin => {
+            UseLocalOpenCodeCutePlugin => {
                 let message = match dirs::home_dir() {
                     Some(home) => {
-                        let plugin_path = home.join("opencode-warp/src/index.ts");
+                        let plugin_path = home.join("opencode-cute/src/index.ts");
                         let entry = format!("file://{}", plugin_path.display());
-                        set_opencode_warp_plugin(&entry)
+                        set_opencode_cute_plugin(&entry)
                     }
                     None => "Failed to determine home directory".to_string(),
                 };
@@ -21367,7 +21367,7 @@ impl TypedActionView for Workspace {
                     .unwrap_or_default()
                     .as_secs();
                 let output_path = env::temp_dir()
-                    .join(format!("warp_sample_{timestamp}.txt"))
+                    .join(format!("cute_sample_{timestamp}.txt"))
                     .display()
                     .to_string();
 
@@ -21434,7 +21434,7 @@ impl TypedActionView for Workspace {
                 }
             }
             ToggleCuteDrive => {
-                // if CuteDriveSettings::is_warp_drive_enabled(ctx) {
+                // if CuteDriveSettings::is_cute_drive_enabled(ctx) {
                 //     let is_showing =
                 //         self.left_panel_view.as_ref(ctx).active_view() == ToolPanelView::CuteDrive;
                 //     self.toggle_left_panel_view(&LeftPanelAction::CuteDrive, is_showing, ctx);
@@ -21790,7 +21790,7 @@ impl View for Workspace {
         }
 
         let default_terminal = DefaultTerminal::as_ref(app);
-        if default_terminal.is_warp_default() {
+        if default_terminal.is_cute_default() {
             context.set.insert(flags::WARP_IS_DEFAULT_TERMINAL);
         }
 
@@ -21864,7 +21864,7 @@ impl View for Workspace {
 
         let tab_bar_mode = self.tab_bar_mode(app);
 
-        // For WASM simplified tab bar views (Warp Drive objects, shared sessions, conversation transcripts),
+        // For WASM simplified tab bar views (Cute Drive objects, shared sessions, conversation transcripts),
         // we render the tab bar outside of panels so that the details panel only affects content below the tab bar.
         cfg_if::cfg_if! {
             if #[cfg(target_family = "wasm")] {
@@ -23780,11 +23780,11 @@ fn compute_default_panel_widths(
     }
 }
 
-/// Idempotently sets the opencode-warp plugin entry in `~/.config/opencode/opencode.json`.
-/// Removes any existing opencode-warp plugin entries (both local file:// and github:) and adds
+/// Idempotently sets the opencode-cute plugin entry in `~/.config/opencode/opencode.json`.
+/// Removes any existing opencode-cute plugin entries (both local file:// and github:) and adds
 /// the given `new_entry`. Creates the config file with a default structure if it doesn't exist.
 #[cfg(debug_assertions)]
-fn set_opencode_warp_plugin(new_entry: &str) -> String {
+fn set_opencode_cute_plugin(new_entry: &str) -> String {
     let Some(home) = dirs::home_dir() else {
         return "Failed to determine home directory".to_string();
     };
@@ -23816,10 +23816,10 @@ fn set_opencode_warp_plugin(new_entry: &str) -> String {
         return "opencode.json has unexpected structure (plugin is not an array)".to_string();
     };
 
-    // Remove any existing opencode-warp entries
+    // Remove any existing opencode-cute entries
     plugins.retain(|entry| {
         let s = entry.as_str().unwrap_or("");
-        !s.contains("opencode-warp")
+        !s.contains("opencode-cute")
     });
 
     plugins.push(serde_json::Value::String(new_entry.to_string()));

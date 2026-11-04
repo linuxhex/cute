@@ -31,11 +31,11 @@ struct GridTooltipLink {
     mouse_state: MouseStateHandle,
 }
 
-/// If appropriate, returns a GridTooltipLink for opening the file in warp.
+/// If appropriate, returns a GridTooltipLink for opening the file in cute.
 /// Mutates `detail_for_default` leaving None in place if the GridTooltipLink returned is the default
 /// action on "Cmd+Click" and thus should use the detail_for_default.
 #[cfg(feature = "local_fs")]
-fn open_in_warp_tooltip(
+fn open_in_cute_tooltip(
     path: std::path::PathBuf,
     line_and_column_num: Option<cute_util::path::LineAndColumnArg>,
     detail_for_default: &mut Option<String>,
@@ -47,9 +47,9 @@ fn open_in_warp_tooltip(
 
     use crate::settings::CodeSettings;
     use crate::util::file::external_editor::EditorSettings;
-    use crate::util::tooltips::should_show_open_in_warp_link;
+    use crate::util::tooltips::should_show_open_in_cute_link;
 
-    if !should_show_open_in_warp_link(&path, app) {
+    if !should_show_open_in_cute_link(&path, app) {
         return None;
     }
 
@@ -59,8 +59,8 @@ fn open_in_warp_tooltip(
         None
     };
     Some(GridTooltipLink {
-        text: "Open in Warp".to_string(),
-        action: TerminalAction::OpenCodeInWarp {
+        text: "Open in Cute".to_string(),
+        action: TerminalAction::OpenCodeInCute {
             path,
             layout: *EditorSettings::as_ref(app).open_file_layout.value(),
             line_col: line_and_column_num,
@@ -205,7 +205,7 @@ impl TerminalView {
 
         #[cfg_attr(not(feature = "local_fs"), allow(unused_mut))]
         if let Some(link) = &self.open_grid_link_tool_tip {
-            let mut open_in_warp = None;
+            let mut open_in_cute = None;
             let mut show_in_file_explorer = None;
             let modifier = directly_open_link_keybinding_string();
             let mut detail = Some(format!("[{modifier} Click]"));
@@ -213,11 +213,11 @@ impl TerminalView {
             {
                 if let GridHighlightedLink::File(file_link) = link {
                     if let Some(path) = file_link.get_inner().absolute_path() {
-                        open_in_warp = open_in_warp_tooltip(
+                        open_in_cute = open_in_cute_tooltip(
                             path.clone(),
                             file_link.get_inner().line_and_column_num,
                             &mut detail,
-                            self.mouse_states.open_in_warp_tooltip.clone(),
+                            self.mouse_states.open_in_cute_tooltip.clone(),
                             app,
                         );
                         show_in_file_explorer = Some(show_in_file_explorer_tooltip(
@@ -235,14 +235,14 @@ impl TerminalView {
                 detail,
             });
 
-            links.extend(open_in_warp);
+            links.extend(open_in_cute);
             links.extend(show_in_file_explorer);
         }
 
         #[cfg_attr(not(feature = "local_fs"), allow(unused_mut))]
         if let Some(tooltip_info) = &self.open_rich_content_link_tool_tip {
             element_id = tooltip_info.position_id.to_owned();
-            let mut open_in_warp = None;
+            let mut open_in_cute = None;
             let mut show_in_file_explorer = None;
             let modifier_string = directly_open_link_keybinding_string();
             let mut detail = Some(format!("[{modifier_string} Click]"));
@@ -255,11 +255,11 @@ impl TerminalView {
                     ..
                 } = &tooltip_info.link
                 {
-                    open_in_warp = open_in_warp_tooltip(
+                    open_in_cute = open_in_cute_tooltip(
                         absolute_path.clone(),
                         *line_and_column_num,
                         &mut detail,
-                        self.mouse_states.open_in_warp_tooltip.clone(),
+                        self.mouse_states.open_in_cute_tooltip.clone(),
                         app,
                     );
                     show_in_file_explorer = Some(show_in_file_explorer_tooltip(
@@ -276,7 +276,7 @@ impl TerminalView {
                 detail,
             });
 
-            links.extend(open_in_warp);
+            links.extend(open_in_cute);
             links.extend(show_in_file_explorer);
         }
 

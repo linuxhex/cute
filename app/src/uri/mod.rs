@@ -20,7 +20,7 @@ use self::docker::open_docker_container;
 use crate::ai::active_agent_views_model::{ActiveAgentViewsModel, ConversationOrTaskId};
 use crate::ai::agent::api::ServerConversationToken;
 // use crate::local_storage_types::ObjectType;
-// use crate::local_storage_types::{OpenWarpDriveObjectArgs, OpenWarpDriveObjectSettings};
+// use crate::local_storage_types::{OpenCuteDriveObjectArgs, OpenCuteDriveObjectSettings};
 use crate::features::FeatureFlag;
 use crate::launch_configs::launch_config::LaunchConfig;
 use crate::linear::{LinearAction, LinearIssueWork};
@@ -33,7 +33,7 @@ use crate::settings_view::SettingsSection;
 use crate::tab_configs::TabConfig;
 use crate::user_config::{load_launch_configs, load_tab_configs, tab_configs_dir};
 use crate::util::openable_file_type::{
-    is_file_openable_in_warp, is_markdown_file, is_runnable_shell_script, starts_with_shebang,
+    is_file_openable_in_cute, is_markdown_file, is_runnable_shell_script, starts_with_shebang,
 };
 use crate::view_components::DismissibleToast;
 use crate::workspace::util::PaneViewLocator;
@@ -60,11 +60,11 @@ pub enum UriHost {
     /// A host prefix for all actions that involve launch configurations
     Launch,
 
-    /// Supports viewing AI conversations via a warp:// URI.
+    /// Supports viewing AI conversations via a cute:// URI.
     Conversation,
     /// Supports WD object actions
     Drive,
-    /// Supports opening warp's settings panel via URI
+    /// Supports opening cute's settings panel via URI
     Settings,
     /// A host prefix for a general-purpose home/landing page. Unlike other intent URIs, the home
     /// page behavior may change over time and vary from platform to platform.
@@ -148,7 +148,7 @@ impl UriHost {
             }
             UriHost::Conversation => {
                 // We expect the uri to have the conversation ID as the last segment.
-                // e.g. warp://conversation/{conversation_id}
+                // e.g. cute://conversation/{conversation_id}
                 let conversation_id: Option<ServerConversationToken> = url
                     .path_segments()
                     .into_iter()
@@ -186,12 +186,12 @@ impl UriHost {
             }
             UriHost::Settings => {
                 // We support opening different settings pages through URI:
-                // - warp://settings/teams?invite={email} - opens team settings with invite modal
-                // - warp://settings/billing_and_usage - opens billing and usage settings page
-                // - warp://settings/environments - opens environments settings page
-                // - warp://settings/mcp - opens MCP servers settings page
-                // - warp://settings/platform - opens platform settings page
-                // - warp://settings/appearance - opens appearance settings page (themes, fonts, etc.)
+                // - cute://settings/teams?invite={email} - opens team settings with invite modal
+                // - cute://settings/billing_and_usage - opens billing and usage settings page
+                // - cute://settings/environments - opens environments settings page
+                // - cute://settings/mcp - opens MCP servers settings page
+                // - cute://settings/platform - opens platform settings page
+                // - cute://settings/appearance - opens appearance settings page (themes, fonts, etc.)
                 let settings_sub_page: Option<String> = url
                     .path_segments()
                     .into_iter()
@@ -212,7 +212,7 @@ impl UriHost {
                             );
                         }
                         "mcp" => {
-                            // warp://settings/mcp?autoinstall=<name> auto-installs a gallery MCP server.
+                            // cute://settings/mcp?autoinstall=<name> auto-installs a gallery MCP server.
                             // The value is matched case-insensitively against gallery titles.
                             let autoinstall =
                                 query_string.get("autoinstall").map(|v| v.to_string());
@@ -543,13 +543,13 @@ fn find_matching_config_name<'a>(
         .find(|&config| config.name.to_lowercase() == target_name_lower)
 }
 
-/// Handles `warp://tab_config/<name>` deeplinks.
+/// Handles `cute://tab_config/<name>` deeplinks.
 ///
 /// Resolution rules:
 /// - `<name>` is matched case-insensitively against each tab config's file
-///   stem, so both `warp://tab_config/my_tab` and
-///   `warp://tab_config/my_tab.toml` work.
-/// - When `?new_window=true` (or no Warp window is open) the tab config opens
+///   stem, so both `cute://tab_config/my_tab` and
+///   `cute://tab_config/my_tab.toml` work.
+/// - When `?new_window=true` (or no Cute window is open) the tab config opens
 ///   in a brand-new window. Otherwise it opens as a new tab in the active
 ///   window.
 fn handle_tab_config_uri(primary_window_id: Option<WindowId>, url: &Url, ctx: &mut AppContext) {
@@ -902,7 +902,7 @@ impl Action {
             | Self::FocusCloudMode => W::default(),
             Self::NewTab => W::ShowPrimaryWindow(WindowActivationFallbackBehavior::Notify {
                 title: "New tab created".to_owned(),
-                description: "Go to Warp to see your new tab.".to_owned(),
+                description: "Go to Cute to see your new tab.".to_owned(),
             }),
             Self::NewWindow => W::Nothing,
         }
@@ -914,7 +914,7 @@ impl Action {
 pub fn handle_incoming_uri(url: &Url, ctx: &mut AppContext) {
     // Non-dogfood builds must never log the full URL here: URLs routed to this
     // handler can carry secrets in their query string (for example, the
-    // Firebase `refresh_token` on `warp://auth/desktop_redirect?...`). Log
+    // Firebase `refresh_token` on `cute://auth/desktop_redirect?...`). Log
     // only the non-sensitive components (scheme, host, path) on release
     // channels; dogfood builds retain the full URL for local debugging.
     safe_info!(
@@ -988,7 +988,7 @@ fn get_primary_window(
 enum OpenFileAction {
     /// Open in the markdown notebook pane.
     Notebook,
-    /// Open in Warp's code/text editor pane.
+    /// Open in Cute's code/text editor pane.
     Editor,
     /// Open a session at the parent directory and queue the file as the pending command,
     /// or just open a session at the directory path if `path` is a directory.
@@ -1003,7 +1003,7 @@ fn classify_open_file_action(path: &Path) -> OpenFileAction {
     } else if is_runnable_shell_script(path) {
         OpenFileAction::ExecuteInSession
     } else if path.is_file()
-        && (is_file_openable_in_warp(path).is_some() || starts_with_shebang(path))
+        && (is_file_openable_in_cute(path).is_some() || starts_with_shebang(path))
     {
         OpenFileAction::Editor
     } else {
@@ -1013,7 +1013,7 @@ fn classify_open_file_action(path: &Path) -> OpenFileAction {
 
 #[cfg(feature = "local_fs")]
 fn can_open_file_editor_path(path: &Path) -> bool {
-    path.is_file() && is_file_openable_in_warp(path).is_some()
+    path.is_file() && is_file_openable_in_cute(path).is_some()
 }
 
 /// Handle an incoming `file://` URL.
@@ -1047,11 +1047,11 @@ fn open_file(window_id: Option<WindowId>, path: PathBuf, ctx: &mut AppContext) {
             use crate::code::editor_management::CodeSource;
             use crate::root_view::{open_new_with_workspace_source, NewWorkspaceSource};
             use crate::util::file::external_editor::EditorSettings;
-            use crate::util::openable_file_type::resolve_file_target_to_open_in_warp;
+            use crate::util::openable_file_type::resolve_file_target_to_open_in_cute;
 
-            // Open text/code files in Warp's code editor, respecting the user's layout preference.
+            // Open text/code files in Cute's code editor, respecting the user's layout preference.
             let editor_settings = EditorSettings::as_ref(ctx);
-            let target = resolve_file_target_to_open_in_warp(&path, editor_settings, None);
+            let target = resolve_file_target_to_open_in_cute(&path, editor_settings, None);
 
             let window_id = if let Some((wid, _)) = primary_window_and_view {
                 wid
@@ -1134,7 +1134,7 @@ fn open_file_editor(
         use crate::root_view::{open_new_with_workspace_source, NewWorkspaceSource};
         use crate::util::{
             file::external_editor::EditorSettings,
-            openable_file_type::resolve_file_target_to_open_in_warp,
+            openable_file_type::resolve_file_target_to_open_in_cute,
         };
 
         if !can_open_file_editor_path(&path) {
@@ -1143,7 +1143,7 @@ fn open_file_editor(
         }
 
         let editor_settings = EditorSettings::as_ref(ctx);
-        let target = resolve_file_target_to_open_in_warp(&path, editor_settings, None);
+        let target = resolve_file_target_to_open_in_cute(&path, editor_settings, None);
 
         let window_id = if let Some((wid, _)) = primary_window_id.and_then(|window_id| {
             ctx.root_view_id(window_id)
@@ -1370,7 +1370,7 @@ fn validate_custom_uri(url: &Url) -> Result<UriHost> {
 /// The returned string contains only the URL's scheme, host, and path — never
 /// its query string, fragment, or userinfo component. URLs that reach
 /// [`handle_incoming_uri`] can carry secrets in their query (for example, the
-/// Firebase refresh token in `warp://auth/desktop_redirect?refresh_token=...`),
+/// Firebase refresh token in `cute://auth/desktop_redirect?refresh_token=...`),
 /// so this helper exists to give [`safe_info!`] a redacted representation that
 /// still preserves enough signal for triage.
 ///

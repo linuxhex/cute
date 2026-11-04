@@ -38,7 +38,7 @@ pub fn make_router() -> Router {
             origin == "http://localhost:8080"
                 || origin == "http://localhost:8082"
                 || origin == "https://warp.dev"
-                || origin.as_bytes().ends_with(b".warp.dev")
+                || origin.as_bytes().ends_with(b".cute.dev")
         });
 
     let cors = CorsLayer::new()

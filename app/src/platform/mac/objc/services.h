@@ -3,5 +3,5 @@
 @end
 
 // Functions implemented in Rust.
-id warp_services_provider_custom_url_scheme();
-void warp_app_open_urls(id app, id urls);
+id cute_services_provider_custom_url_scheme();
+void cute_app_open_urls(id app, id urls);

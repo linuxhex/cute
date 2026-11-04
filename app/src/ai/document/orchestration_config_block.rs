@@ -405,7 +405,7 @@ impl OrchestrationConfigBlockView {
         let mut filled_defaults = false;
         if needs_host {
             // Prefer the workspace default (or the dev env-var override)
-            // over the bare "warp" fallback so self-hosted teams see
+            // over the bare "cute" fallback so self-hosted teams see
             // their default pre-selected. Mirrors the Oz webapp's
             // `HostSelector` initial-selection behavior.
             let default_host = oc::resolve_default_host_slug(ctx)

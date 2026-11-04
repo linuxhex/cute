@@ -12,10 +12,10 @@ const GET_COMMAND_NAMES: &str = "Get-Command -Type Cmdlet, Function, Alias | \
 const GET_PROCESS_NAMES: &str = "Get-Process | Select-Object -ExpandProperty Name | \
     Sort-Object | Get-Unique";
 
-/// Exclude Warp internal variables here to avoid encouraging users to alter those. Doing so may
+/// Exclude Cute internal variables here to avoid encouraging users to alter those. Doing so may
 /// break their session.
 const GET_VARIABLE_NAMES: &str = "Get-Variable | \
-    Where-Object { -not $_.Name.ToLower().StartsWith('_warp') } | \
+    Where-Object { -not $_.Name.ToLower().StartsWith('_cute') } | \
     Select-Object -ExpandProperty Name";
 
 #[derive(Deserialize)]

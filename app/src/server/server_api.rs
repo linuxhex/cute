@@ -24,7 +24,7 @@ use crate::auth::auth_state::AuthState;
 use crate::server::graphql::default_request_options;
 use crate::ChannelState;
 
-/// We use a special error code header `X-Warp-Error-Code` to allow the server to send
+/// We use a special error code header `X-Cute-Error-Code` to allow the server to send
 /// more specific error code information, so that the client can discern between different
 /// errors with the same error code.
 /// See errors/http_error_codes.go on the server for possible values.
@@ -49,7 +49,7 @@ pub const EVAL_USER_ID_HEADER: &str = "X-Eval-User-ID";
 /// DO NOT REMOVE OR CHANGE THESE USERS!
 ///
 /// Keep this list in sync with `script/populate_agent_mode_eval_user.sql`
-/// in warp-server. Those rows need to exist in the DB so the authz user loader
+/// in cute-server. Those rows need to exist in the DB so the authz user loader
 /// can resolve these IDs during task creation; otherwise the server will 500
 /// on every eval request with a nil-deref in `UserIDFromUser`.
 #[cfg(feature = "agent_mode_evals")]
@@ -158,7 +158,7 @@ impl AIApiError {
         headers: &::http::HeaderMap,
         body: Option<String>,
     ) -> Self {
-        // For HTTP 429 errors, check the X-Warp-Error-Code header to distinguish
+        // For HTTP 429 errors, check the X-Cute-Error-Code header to distinguish
         // between out-of-credits and server-overload.
         if err.status() == Some(http::StatusCode::TOO_MANY_REQUESTS) {
             return Self::error_for_429(headers, body);
@@ -196,7 +196,7 @@ impl AIApiError {
         AIApiError::Transport(err)
     }
 
-    /// Returns the appropriate error for a 429 response by checking the X-Warp-Error-Code header.
+    /// Returns the appropriate error for a 429 response by checking the X-Cute-Error-Code header.
     fn error_for_429(headers: &::http::HeaderMap, body: Option<String>) -> Self {
         if headers
             .get(WARP_ERROR_CODE_HEADER)
@@ -273,7 +273,7 @@ impl fmt::Debug for ServerApiEvent {
     }
 }
 
-/// An API wrapper struct with methods to requests to warp-server.
+/// An API wrapper struct with methods to requests to cute-server.
 ///
 /// Prefer NOT adding new methods directly on this struct; instead, add to one of the existing
 /// client trait objects, or create your own. This helps keep `ServerApi` from being overloaded
@@ -502,7 +502,7 @@ impl ServerApi {
                     full: ("graphql response for {:?} had errors {:?}", operation_name, errors)
                 );
 
-                // "User not in context: Not found" comes from warp-server as an error when attempting
+                // "User not in context: Not found" comes from cute-server as an error when attempting
                 // to get a required user for some gql field. If we see that, since we have already
                 // successfully refreshed the user's access token earlier in this function, we know
                 // that this error is the result of the user's account being disabled/deleted.
@@ -566,7 +566,7 @@ impl ServerApi {
     /// items until the connection closes or an error occurs. The caller is
     /// responsible for reading the stream and handling reconnection.
     ///
-    /// The stream is served by warp-server-rtc (not the main warp-server pool),
+    /// The stream is served by cute-server-rtc (not the main cute-server pool),
     /// so the URL is built from `ChannelState::rtc_http_url()` rather than
     /// `server_root_url()`.
     pub async fn stream_agent_events(
@@ -766,7 +766,7 @@ impl ServerApiProvider {
     }
 
     /// Returns the shared HTTP client. This client is wired into network logging
-    /// and includes standard Warp request headers.
+    /// and includes standard Cute request headers.
     pub fn get_http_client(&self) -> Arc<http_client::Client> {
         self.server_api.client.clone()
     }

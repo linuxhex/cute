@@ -295,7 +295,7 @@ impl CLISubagentController {
     /// Force the currently in-flight poll for the given long-running command block to
     /// resolve immediately with a fresh snapshot, bypassing the agent-set timeout.
     /// Backs the `Check now` affordance surfaced next to the `Last seen by agent ...`
-    /// indicator in the warping footer.
+    /// indicator in the cuteing footer.
     pub fn request_force_refresh(&self, block_id: &BlockId, ctx: &mut ModelContext<Self>) {
         let executor_handle = self.action_model.as_ref(ctx).shell_command_executor(ctx);
         let block_id = block_id.clone();

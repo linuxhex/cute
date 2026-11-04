@@ -246,7 +246,7 @@ pub struct RunAgentsCardView {
 /// matching.
 ///
 /// 1. Defaults the Oz model to the conversation's base model.
-/// 2. Defaults Remote worker_host to "warp".
+/// 2. Defaults Remote worker_host to "cute".
 /// 3. Defaults a Remote environment from settings / recency.
 fn resolve_interactive_defaults(
     state: &mut RunAgentsEditState,
@@ -272,7 +272,7 @@ fn resolve_interactive_defaults(
         let needs_env = environment_id.is_empty();
         if needs_host {
             // Prefer the workspace default (or the dev env-var override)
-            // over the bare "warp" fallback so self-hosted teams see
+            // over the bare "cute" fallback so self-hosted teams see
             // their default pre-selected. Mirrors the Oz webapp's
             // `HostSelector` initial-selection behavior.
             let default_host = oc::resolve_default_host_slug(ctx)
@@ -389,7 +389,7 @@ impl RunAgentsCardView {
             _ => {}
         });
 
-        // Repopulate the model picker when available Warp LLMs change.
+        // Repopulate the model picker when available Cute LLMs change.
         // Only relevant for Oz harness — non-Oz harnesses get their
         // model catalog from HarnessAvailabilityModel, not LLMPreferences.
         ctx.subscribe_to_model(&LLMPreferences::handle(ctx), |me, _, event, ctx| {

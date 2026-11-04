@@ -8,7 +8,7 @@ use cuteui::prelude::Empty;
 use cuteui::{AppContext, Element, Entity, TypedActionView, View, ViewContext, ViewHandle};
 
 use super::{AgentFooterButtonTheme, USE_AGENT_KEYSTROKE};
-use crate::terminal::view::block_banner::WarpificationMode;
+use crate::terminal::view::block_banner::CuteificationMode;
 use crate::terminal::view::{TerminalModel, PADDING_LEFT};
 use crate::ui_components::icons::Icon;
 use crate::view_components::action_button::{
@@ -17,23 +17,23 @@ use crate::view_components::action_button::{
 
 /// Footer view rendered for detected subshell/SSH commands, offering both
 /// "Cuteify" and "Use agent" buttons in a horizontal row.
-pub(super) struct WarpifyFooterView {
+pub(super) struct CuteifyFooterView {
     terminal_model: Arc<FairMutex<TerminalModel>>,
-    warpify_button: ViewHandle<ActionButton>,
+    cuteify_button: ViewHandle<ActionButton>,
     use_agent_button: ViewHandle<ActionButton>,
     dismiss_button: ViewHandle<ActionButton>,
-    mode: Option<WarpificationMode>,
+    mode: Option<CuteificationMode>,
 }
 
-impl WarpifyFooterView {
+impl CuteifyFooterView {
     pub fn new(terminal_model: Arc<FairMutex<TerminalModel>>, ctx: &mut ViewContext<Self>) -> Self {
         let button_size = ButtonSize::XSmall;
 
-        let warpify_button = ctx.add_typed_action_view(|_ctx| {
+        let cuteify_button = ctx.add_typed_action_view(|_ctx| {
             ActionButton::new("Cuteify subshell", AgentFooterButtonTheme::new(None))
-                .with_icon(Icon::Warp)
+                .with_icon(Icon::Cute)
                 .with_size(button_size)
-                .with_tooltip("Enable Warp shell integration in this session")
+                .with_tooltip("Enable Cute shell integration in this session")
                 .with_tooltip_alignment(TooltipAlignment::Left)
                 .on_click(|ctx| {
                     ctx.dispatch_typed_action(CuteifyFooterViewAction::Cuteify);
@@ -45,7 +45,7 @@ impl WarpifyFooterView {
                 .with_icon(Icon::Oz)
                 .with_keybinding(KeystrokeSource::Fixed(USE_AGENT_KEYSTROKE.clone()), ctx)
                 .with_size(button_size)
-                .with_tooltip("Ask the Warp agent to assist")
+                .with_tooltip("Ask the Cute agent to assist")
                 .with_tooltip_alignment(TooltipAlignment::Left)
                 .on_click(|ctx| {
                     ctx.dispatch_typed_action(CuteifyFooterViewAction::UseAgent);
@@ -62,22 +62,22 @@ impl WarpifyFooterView {
 
         Self {
             terminal_model,
-            warpify_button,
+            cuteify_button,
             use_agent_button,
             dismiss_button,
             mode: None,
         }
     }
 
-    /// Updates the warpify button label, keybinding, and stores the current warpification mode.
-    pub fn set_mode(&mut self, mode: WarpificationMode, ctx: &mut ViewContext<Self>) {
+    /// Updates the cuteify button label, keybinding, and stores the current cuteification mode.
+    pub fn set_mode(&mut self, mode: CuteificationMode, ctx: &mut ViewContext<Self>) {
         let (label, binding_name) = match mode {
-            WarpificationMode::Ssh { .. } => {
-                ("Cuteify SSH session", "terminal:warpify_ssh_session")
+            CuteificationMode::Ssh { .. } => {
+                ("Cuteify SSH session", "terminal:cuteify_ssh_session")
             }
-            WarpificationMode::Subshell { .. } => ("Cuteify subshell", "terminal:warpify_subshell"),
+            CuteificationMode::Subshell { .. } => ("Cuteify subshell", "terminal:cuteify_subshell"),
         };
-        self.warpify_button.update(ctx, |button, ctx| {
+        self.cuteify_button.update(ctx, |button, ctx| {
             button.set_label(label, ctx);
             button.set_keybinding(Some(KeystrokeSource::Binding(binding_name)), ctx);
         });
@@ -85,15 +85,15 @@ impl WarpifyFooterView {
         ctx.notify();
     }
 
-    /// Returns the current warpification mode, if set.
-    pub fn mode(&self) -> Option<&WarpificationMode> {
+    /// Returns the current cuteification mode, if set.
+    pub fn mode(&self) -> Option<&CuteificationMode> {
         self.mode.as_ref()
     }
 
-    /// Clears the warpification mode.
+    /// Clears the cuteification mode.
     pub fn clear_mode(&mut self, ctx: &mut ViewContext<Self>) {
         self.mode = None;
-        self.warpify_button.update(ctx, |button, ctx| {
+        self.cuteify_button.update(ctx, |button, ctx| {
             button.set_keybinding(None, ctx);
         });
         ctx.notify();
@@ -108,18 +108,18 @@ pub enum CuteifyFooterViewAction {
 }
 
 pub enum CuteifyFooterViewEvent {
-    Cuteify { mode: WarpificationMode },
+    Cuteify { mode: CuteificationMode },
     UseAgent,
     Dismiss,
 }
 
-impl Entity for WarpifyFooterView {
+impl Entity for CuteifyFooterView {
     type Event = CuteifyFooterViewEvent;
 }
 
-impl View for WarpifyFooterView {
+impl View for CuteifyFooterView {
     fn ui_name() -> &'static str {
-        "WarpifyFooterView"
+        "CuteifyFooterView"
     }
 
     fn render(&self, _app: &AppContext) -> Box<dyn Element> {
@@ -129,7 +129,7 @@ impl View for WarpifyFooterView {
             .with_spacing(4.)
             .with_main_axis_size(MainAxisSize::Max)
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
-            .with_child(ChildView::new(&self.warpify_button).finish())
+            .with_child(ChildView::new(&self.cuteify_button).finish())
             .with_child(ChildView::new(&self.use_agent_button).finish())
             .with_child(Expanded::new(1., Empty::new().finish()).finish())
             .with_child(ChildView::new(&self.dismiss_button).finish());
@@ -148,7 +148,7 @@ impl View for WarpifyFooterView {
     }
 }
 
-impl TypedActionView for WarpifyFooterView {
+impl TypedActionView for CuteifyFooterView {
     type Action = CuteifyFooterViewAction;
 
     fn handle_action(&mut self, action: &Self::Action, ctx: &mut ViewContext<Self>) {

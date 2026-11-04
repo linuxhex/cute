@@ -67,7 +67,7 @@ use crate::workspace::Workspace;
 use crate::ToastStack;
 use crate::UserWorkspaces;
 
-const DESCRIPTION_TEXT: &str = "Add MCP servers to extend the Warp Agent's capabilities. MCP servers expose data sources or tools to agents through a standardized interface, essentially acting like plugins. Add a custom server, or use the presets to get started with popular servers. You can also find team servers that have been shared with you here. ";
+const DESCRIPTION_TEXT: &str = "Add MCP servers to extend the Cute Agent's capabilities. MCP servers expose data sources or tools to agents through a standardized interface, essentially acting like plugins. Add a custom server, or use the presets to get started with popular servers. You can also find team servers that have been shared with you here. ";
 
 #[derive(Debug, Clone)]
 pub enum MCPServersListPageViewEvent {
@@ -1232,7 +1232,7 @@ impl MCPServersListPageView {
                     ));
                 } else if !filtered_gallery_cards.is_empty() {
                     page.add_child(self.render_server_cards_section(
-                        "Shared from Warp",
+                        "Shared from Cute",
                         &filtered_gallery_cards,
                         appearance,
                         app,
@@ -1492,7 +1492,7 @@ impl MCPServersListPageView {
             }
         }
 
-        // If the path is the Cute data directory (e.g. ~/.warp or ~/.warp_dev), set the text to
+        // If the path is the Cute data directory (e.g. ~/.cute or ~/.cute_dev), set the text to
         // "global". The Cute provider stores its data directory as the root path rather than the
         // home directory, unlike other providers that store the home directory directly.
         if root_path == &crate::cute_managed_paths_watcher::cute_data_dir() {

@@ -22,20 +22,20 @@ use directories::BaseDirs;
 use crate::channel::{Channel, ChannelState};
 use crate::AppId;
 
-/// The name of the directory in which to put non-global Warp-specific files.
+/// The name of the directory in which to put non-global Cute-specific files.
 ///
 /// This should be used, for example, as the base directory under which
-/// repository workflows would be stored (in "./.warp/workflows").
-pub const CUTE_CONFIG_DIR: &str = ".warp";
+/// repository workflows would be stored (in "./.cute/workflows").
+pub const CUTE_CONFIG_DIR: &str = ".cute";
 
-/// The name of the folder that stores Warp execution logs and network logs.
+/// The name of the folder that stores Cute execution logs and network logs.
 /// This is currently only used on Windows to maintain backwards compatibility.
 pub const CUTE_LOGS_DIR: &str = "logs";
 
-fn base_warp_config_dir_name() -> String {
+fn base_cute_config_dir_name() -> String {
     match ChannelState::channel() {
         // Preview shares the same directory as Stable for backward
-        // compatibility — existing users already have config in `.warp`.
+        // compatibility — existing users already have config in `.cute`.
         Channel::Stable | Channel::Preview => CUTE_CONFIG_DIR.to_owned(),
         Channel::Oss => format!("{CUTE_CONFIG_DIR}-oss"),
         Channel::Dev => format!("{CUTE_CONFIG_DIR}-dev"),
@@ -43,12 +43,12 @@ fn base_warp_config_dir_name() -> String {
         Channel::Local => format!("{CUTE_CONFIG_DIR}-local"),
     }
 }
-/// Returns the home-relative Warp config directory name for the current channel and data profile.
+/// Returns the home-relative Cute config directory name for the current channel and data profile.
 ///
-/// This preserves the historical `.warp*` directory shape while still isolating dev, local,
+/// This preserves the historical `.cute*` directory shape while still isolating dev, local,
 /// integration, oss, and optional development profiles.
-pub fn warp_home_config_dir_name() -> String {
-    let base_dir_name = base_warp_config_dir_name();
+pub fn cute_home_config_dir_name() -> String {
+    let base_dir_name = base_cute_config_dir_name();
 
     if let Some(data_profile) = ChannelState::data_profile() {
         format!("{base_dir_name}-{data_profile}")
@@ -57,27 +57,27 @@ pub fn warp_home_config_dir_name() -> String {
     }
 }
 
-/// Returns the home-relative Warp config directory for the current channel and data profile.
+/// Returns the home-relative Cute config directory for the current channel and data profile.
 ///
 /// Unlike [`data_dir`] and [`config_local_dir`] on non-macOS platforms, this intentionally keeps
-/// Warp-authored, user-facing config under a `.warp*` directory in the home directory instead of
+/// Cute-authored, user-facing config under a `.cute*` directory in the home directory instead of
 /// using the platform XDG/AppData project directories.
-pub fn warp_home_config_dir() -> Option<PathBuf> {
-    dirs::home_dir().map(|home_dir| home_dir.join(warp_home_config_dir_name()))
+pub fn cute_home_config_dir() -> Option<PathBuf> {
+    dirs::home_dir().map(|home_dir| home_dir.join(cute_home_config_dir_name()))
 }
 
-pub fn warp_home_skills_dir() -> Option<PathBuf> {
-    warp_home_config_dir().map(|warp_config_dir| warp_config_dir.join("skills"))
+pub fn cute_home_skills_dir() -> Option<PathBuf> {
+    cute_home_config_dir().map(|cute_config_dir| cute_config_dir.join("skills"))
 }
 
-pub fn warp_home_mcp_config_file_path() -> Option<PathBuf> {
-    warp_home_config_dir().map(|warp_config_dir| warp_config_dir.join(".mcp.json"))
+pub fn cute_home_mcp_config_file_path() -> Option<PathBuf> {
+    cute_home_config_dir().map(|cute_config_dir| cute_config_dir.join(".mcp.json"))
 }
 
 /// Returns the macOS config directory name for the current channel.
 ///
-/// Stable uses `.warp`, while other channels include a channel suffix
-/// (e.g., `.warp-dev`, `.warp-local`).
+/// Stable uses `.cute`, while other channels include a channel suffix
+/// (e.g., `.cute-dev`, `.cute-local`).
 ///
 /// These suffixes are persisted on disk as directory names and must not be
 /// changed once established, or existing user data will be orphaned.
@@ -138,7 +138,7 @@ pub fn base_config_dir() -> PathBuf {
 ///
 /// This is the appropriate home for files like our sqlite database, which
 /// contains durable but non-critical and non-portable data like what windows
-/// the user had open and cached state of known Warp Drive objects.
+/// the user had open and cached state of known Cute Drive objects.
 pub fn state_dir() -> PathBuf {
     let Some(project_dirs) = project_dirs() else {
         return PathBuf::new();
@@ -164,7 +164,7 @@ pub fn secure_state_dir() -> Option<PathBuf> {
 
     #[cfg(target_os = "macos")]
     if let Some(app_group_root) = app_group_container_path() {
-        // The macOS project_path is the bundle ID (i.e. `dev.warp.Warp-Stable`).
+        // The macOS project_path is the bundle ID (i.e. `dev.warp.Cute-Stable`).
         let project_dirs = project_dirs()?;
         return Some(
             app_group_root
@@ -237,12 +237,12 @@ fn project_dirs_for_app_id(
     cfg_if::cfg_if! {
         if #[cfg(any(target_os = "linux", target_os = "freebsd"))] {
             // Adjust the base application name so that we end up with
-            // directories like "warp-terminal" and "warp-terminal-dev", to
+            // directories like "cute-terminal" and "cute-terminal-dev", to
             // match our Linux package name.
             let base_app_name = match app_id.application_name() {
-                "Warp" => "Warp-Terminal".to_owned(),
+                "Cute" => "Cute-Terminal".to_owned(),
                 "Cute" => "Cute".to_owned(),
-                other if other.starts_with("Warp") => other.replace("Warp", "Warp-Terminal-"),
+                other if other.starts_with("Cute") => other.replace("Cute", "Cute-Terminal-"),
                 _ => app_id.application_name().to_owned(),
             };
         } else {
@@ -268,7 +268,7 @@ fn project_dirs_for_app_id(
 #[cfg(target_os = "macos")]
 pub fn app_group_container_path() -> Option<PathBuf> {
     // Cute(Oss) 无 Apple 团队签名 / app group entitlement，而下面的 group id
-    // 写死的是官方 Warp 的（`{APPLE_TEAM_ID}.dev.warp`）。访问 Warp 的 Group
+    // 写死的是官方 Cute 的（`{APPLE_TEAM_ID}.dev.warp`）。访问 Cute 的 Group
     // Container 时 `tempfile_in` 的 open() 会触发权限仲裁、永久阻塞主线程，
     // 导致应用卡在 finishLaunching、窗口无法创建。Oss 渠道跳过它，改用普通
     // 的 state_dir（~/Library/Application Support/dev.cute.Cute/）。
@@ -302,21 +302,21 @@ pub fn app_group_container_path() -> Option<PathBuf> {
     LazyLock::force(&CONTAINER_PATH).clone()
 }
 
-/// Returns the path to resources included in the Warp distribution.
+/// Returns the path to resources included in the Cute distribution.
 ///
 /// Unlike [`cuteui::AssetProvider`] assets, which are generally embedded in the binary, these are
-/// stored on the filesystem alongside the rest of Warp.
+/// stored on the filesystem alongside the rest of Cute.
 ///
 /// ## macOS
-/// The resources directory is `$APP_DIR/Contents/Resources` (e.g. `/Applications/Warp.app/Contents/Resources`).
+/// The resources directory is `$APP_DIR/Contents/Resources` (e.g. `/Applications/Cute.app/Contents/Resources`).
 ///
 /// ## Linux
 /// The resources directory is `$INSTALL_DIR/resources`, where `$INSTALL_DIR` depends on the
-/// specific package manager. For example, on Ubuntu this might be `/opt/warpdotdev/warp-terminal/resources`.
+/// specific package manager. For example, on Ubuntu this might be `/opt/warpdotdev/cute-terminal/resources`.
 ///
 /// ## Windows
 /// The resources directory is `$INSTALL_DIR/resources`, where `$INSTALL_DIR` is the directory
-/// containing the Warp executable (e.g. `C:\Program Files\CuteDev\resources`).
+/// containing the Cute executable (e.g. `C:\Program Files\CuteDev\resources`).
 pub fn bundled_resources_dir() -> Option<PathBuf> {
     cfg_if::cfg_if! {
         if #[cfg(target_os = "macos")] {

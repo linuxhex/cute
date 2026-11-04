@@ -1,4 +1,4 @@
-//! AI Assistant has since been renamed to "Warp AI" in the product.
+//! AI Assistant has since been renamed to "Cute AI" in the product.
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -14,7 +14,7 @@ use cute_graphql::ai::{
 use cute_graphql::mutations::generate_commands::{GenerateCommandsFailureType, GeneratedCommand};
 
 use crate::ai::{RequestLimitInfo, RequestLimitRefreshDuration};
-use crate::server::telemetry::OpenedWarpAISource;
+use crate::server::telemetry::OpenedCuteAISource;
 use crate::terminal::model::terminal_model::BlockIndex;
 use crate::workflows::workflow::{Argument, Workflow};
 
@@ -67,14 +67,14 @@ pub enum AskAIType {
     },
 }
 
-impl From<&AskAIType> for OpenedWarpAISource {
+impl From<&AskAIType> for OpenedCuteAISource {
     fn from(value: &AskAIType) -> Self {
         match value {
-            AskAIType::FromAICommandSearch { .. } => OpenedWarpAISource::FROM_AI_COMMAND_SEARCH,
+            AskAIType::FromAICommandSearch { .. } => OpenedCuteAISource::FROM_AI_COMMAND_SEARCH,
             AskAIType::FromBlock { .. } | AskAIType::FromBlocks { .. } => {
-                OpenedWarpAISource::HELP_WITH_BLOCK
+                OpenedCuteAISource::HELP_WITH_BLOCK
             }
-            AskAIType::FromTextSelection { .. } => OpenedWarpAISource::HELP_WITH_TEXT_SELECTION,
+            AskAIType::FromTextSelection { .. } => OpenedCuteAISource::HELP_WITH_TEXT_SELECTION,
         }
     }
 }

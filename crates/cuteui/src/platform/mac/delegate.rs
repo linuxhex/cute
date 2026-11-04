@@ -284,7 +284,7 @@ impl platform::Delegate for AppDelegate {
         dispatch::Queue::main().exec_async(move || unsafe {
             // See https://developer.apple.com/documentation/appkit/nsapplication/1428455-orderfrontcharacterpalette.
             // If the `sender` argument is nil, the palette is shown relative to the
-            // first responder's cursor location. In our case, that will be the Warp
+            // first responder's cursor location. In our case, that will be the Cute
             // host view, with a location set via the `active_cursor_position` API.
             let () = msg_send![NSApp(), orderFrontCharacterPalette: nil];
         });
@@ -373,7 +373,7 @@ impl platform::Delegate for AppDelegate {
     fn show_native_platform_modal(&self, id: ModalId, modal: AlertDialog) {
         let alert = create_native_platform_modal(modal);
         unsafe {
-            let _: () = msg_send![app::get_warp_app(), showModal: alert modalId: id];
+            let _: () = msg_send![app::get_cute_app(), showModal: alert modalId: id];
         }
     }
 
@@ -441,7 +441,7 @@ impl platform::Delegate for AppDelegate {
 /// # Safety
 /// This function is marked unsafe because it retrieves the pointer to the callback
 /// function that we sent down to the Objective-C code.
-pub unsafe extern "C-unwind" fn warp_on_request_notification_permissions_completed(
+pub unsafe extern "C-unwind" fn cute_on_request_notification_permissions_completed(
     result_type: NSUInteger,
     result_msg: id,
     callback: *mut c_void,
@@ -458,7 +458,7 @@ pub unsafe extern "C-unwind" fn warp_on_request_notification_permissions_complet
 /// # Safety
 /// This function is marked unsafe because it retrieves the pointer to the callback
 /// function that we sent down to the Objective-C code.
-pub unsafe extern "C-unwind" fn warp_on_notification_send_error(
+pub unsafe extern "C-unwind" fn cute_on_notification_send_error(
     error_type: NSUInteger,
     error_msg: id,
     callback: *mut c_void,

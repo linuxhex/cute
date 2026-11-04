@@ -237,7 +237,7 @@ impl CommandSearchView {
                 );
             }
 
-            if false {  // CuteDriveSettings::is_warp_drive_enabled disabled
+            if false {  // CuteDriveSettings::is_cute_drive_enabled disabled
                 mixer.add_sync_source(
                     WorkflowsDataSource::new(session_context.as_ref(), ctx),
                     HashSet::from([QueryFilter::Workflows]),
@@ -438,9 +438,9 @@ impl CommandSearchView {
                 AcceptHistory(_)
                 | AcceptWorkflow(_)
                 | AcceptNotebook(_)
-                | OpenWarpAI
+                | OpenCuteAI
                 | AcceptEnvVarCollection(_)
-                | TranslateUsingWarpAI
+                | TranslateUsingCuteAI
                 | AcceptAIQuery(_) => false,
             };
 

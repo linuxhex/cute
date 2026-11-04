@@ -15,7 +15,7 @@ use crate::terminal::settings::TerminalSettings;
 use crate::terminal::shell::ShellType;
 use crate::terminal::ssh::error::SshErrorBlock;
 use crate::terminal::ssh::install_tmux::SshInstallTmuxBlock;
-use crate::terminal::ssh::cuteify::SshWarpifyBlock;
+use crate::terminal::ssh::cuteify::SshCuteifyBlock;
 use crate::terminal::{TerminalModel, TerminalView};
 
 /// A unique identifier for a subshell separator.
@@ -44,10 +44,10 @@ impl SubshellSeparatorState {
 
 #[derive(Debug)]
 pub enum SshBlockState {
-    Warpifying {
-        handle: ViewHandle<SshWarpifyBlock>,
+    Cuteifying {
+        handle: ViewHandle<SshCuteifyBlock>,
     },
-    WarpifySuccess {
+    CuteifySuccess {
         handle: ViewHandle<CuteifySuccessBlock>,
     },
     InstallTmux {
@@ -65,8 +65,8 @@ impl SshBlockState {
 
     pub fn get_block_view_id(&self) -> EntityId {
         match self {
-            SshBlockState::Warpifying { handle, .. } => handle.id(),
-            SshBlockState::WarpifySuccess { handle, .. } => handle.id(),
+            SshBlockState::Cuteifying { handle, .. } => handle.id(),
+            SshBlockState::CuteifySuccess { handle, .. } => handle.id(),
             SshBlockState::InstallTmux { handle, .. } => handle.id(),
             SshBlockState::Error { handle } => handle.id(),
         }
@@ -78,18 +78,18 @@ impl SshBlockState {
             SshBlockState::InstallTmux { handle, .. } => {
                 handle.update(ctx, |block, ctx| block.collapse_script(ctx))
             }
-            SshBlockState::Warpifying { .. } => false,
-            SshBlockState::WarpifySuccess { .. } => false,
+            SshBlockState::Cuteifying { .. } => false,
+            SshBlockState::CuteifySuccess { .. } => false,
             SshBlockState::Error { .. } => false,
         }
     }
 
     pub fn focus(&mut self, ctx: &mut ViewContext<TerminalView>) {
         match self {
-            SshBlockState::Warpifying { handle } => {
+            SshBlockState::Cuteifying { handle } => {
                 handle.update(ctx, |block, ctx| block.focus(ctx));
             }
-            SshBlockState::WarpifySuccess { .. } => {}
+            SshBlockState::CuteifySuccess { .. } => {}
             SshBlockState::InstallTmux { handle } => {
                 handle.update(ctx, |block, ctx| block.focus(ctx));
             }
@@ -104,24 +104,24 @@ impl SshBlockState {
             SshBlockState::InstallTmux { handle, .. } => {
                 Some(handle.read(app, |view, _| view.system_details()))
             }
-            SshBlockState::Warpifying { .. } => None,
-            SshBlockState::WarpifySuccess { .. } => None,
+            SshBlockState::Cuteifying { .. } => None,
+            SshBlockState::CuteifySuccess { .. } => None,
             SshBlockState::Error { .. } => None,
         }
     }
 
-    pub fn on_warpified_session_complete(
+    pub fn on_cuteified_session_complete(
         &self,
         ctx: &mut ViewContext<TerminalView>,
     ) -> Option<EntityId> {
         match self {
-            SshBlockState::InstallTmux { .. } | SshBlockState::Warpifying { .. } => {
+            SshBlockState::InstallTmux { .. } | SshBlockState::Cuteifying { .. } => {
                 let block_id = self.get_block_view_id();
                 return Some(block_id);
             }
-            SshBlockState::WarpifySuccess { handle } => {
+            SshBlockState::CuteifySuccess { handle } => {
                 handle.update(ctx, |block, ctx| {
-                    block.on_warpified_session_complete(ctx);
+                    block.on_cuteified_session_complete(ctx);
                 });
             }
             SshBlockState::Error { .. } => {}
@@ -381,7 +381,7 @@ impl CuteifyState {
 
     /// Called once whenever we get a local block completed, as opposed to a remote ssh block
     /// and we have a Cuteify Success block.
-    fn on_warpified_session_complete(
+    fn on_cuteified_session_complete(
         &mut self,
         state: CuteifyTriggerState,
         ctx: &mut ViewContext<TerminalView>,
@@ -391,14 +391,14 @@ impl CuteifyState {
         let Some(block) = &state.ssh_block_state else {
             return None;
         };
-        block.on_warpified_session_complete(ctx)
+        block.on_cuteified_session_complete(ctx)
     }
 
     pub fn on_cuteify_start(&mut self, active_session_id: Option<SessionId>) {
         self.session_id = active_session_id;
     }
 
-    /// Called whenever a block is completed, to determine whether a Warpified session
+    /// Called whenever a block is completed, to determine whether a Cuteified session
     /// has been completed.
     pub fn get_completed_cuteify_session_id(
         &mut self,
@@ -409,7 +409,7 @@ impl CuteifyState {
             return None;
         }
         if let Some(state) = self.pending_state.take() {
-            return self.on_warpified_session_complete(state, ctx);
+            return self.on_cuteified_session_complete(state, ctx);
         };
         None
     }

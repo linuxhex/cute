@@ -12,7 +12,7 @@ pub struct ChannelConfig {
     /// The name of the file to which logs should be written.
     pub logfile_name: Cow<'static, str>,
 
-    /// Configuration for talking to Warp's servers.
+    /// Configuration for talking to Cute's servers.
     pub server_config: CuteServerConfig,
     /// Configuration for Oz/ambient agents.
     pub oz_config: OzConfig,

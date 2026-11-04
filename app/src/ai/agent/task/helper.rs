@@ -37,7 +37,7 @@ pub trait SubagentExt {
     fn is_computer_use(&self) -> bool;
     fn is_summarization(&self) -> bool;
     fn is_conversation_search(&self) -> bool;
-    fn is_warp_documentation_search(&self) -> bool;
+    fn is_cute_documentation_search(&self) -> bool;
     fn type_name(&self) -> &'static str;
 }
 
@@ -190,7 +190,7 @@ impl SubagentExt for api::message::tool_call::Subagent {
         })
     }
 
-    fn is_warp_documentation_search(&self) -> bool {
+    fn is_cute_documentation_search(&self) -> bool {
         self.metadata.as_ref().is_some_and(|metadata| {
             matches!(
                 metadata,
@@ -208,7 +208,7 @@ impl SubagentExt for api::message::tool_call::Subagent {
             Some(Metadata::ComputerUse(_)) => "computer_use",
             Some(Metadata::Summarization(_)) => "summarization",
             Some(Metadata::ConversationSearch(_)) => "conversation_search",
-            Some(Metadata::WarpDocumentationSearch(_)) => "warp_documentation_search",
+            Some(Metadata::WarpDocumentationSearch(_)) => "cute_documentation_search",
             None => "unknown",
         }
     }

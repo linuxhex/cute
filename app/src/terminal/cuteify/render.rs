@@ -92,7 +92,7 @@ fn green_check_icon(appearance: &Appearance, size: f32) -> Box<dyn Element> {
         .finish()
 }
 
-/// UI helper to render the ssh command that caused the warpification prompt.
+/// UI helper to render the ssh command that caused the cuteification prompt.
 pub fn build_command_row(
     command: String,
     theme: &CuteTheme,

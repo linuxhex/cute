@@ -10,11 +10,11 @@
 #import "host_view.h"
 #import "window_blur.h"
 
-// NSWindow.delegate is a weak reference, so the WarpWindowDelegate we create in
-// `create_warp_nswindow` / `create_warp_nspanel` would otherwise be leaked with a +1
+// NSWindow.delegate is a weak reference, so the CuteWindowDelegate we create in
+// `create_cute_nswindow` / `create_cute_nspanel` would otherwise be leaked with a +1
 // retain count. Associating it with the window ties its lifetime to the window: the
 // associated object is released by the runtime when the window itself is deallocated.
-static const void *kWarpWindowDelegateAssocKey = &kWarpWindowDelegateAssocKey;
+static const void *kCuteWindowDelegateAssocKey = &kCuteWindowDelegateAssocKey;
 
 NSWindowStyleMask warpWindowMask = NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable |
                                    NSWindowStyleMaskResizable | NSWindowStyleMaskTitled;
@@ -54,7 +54,7 @@ dispatch_once_t fullscreenQueueOnce;
 }
 @end
 
-@protocol WarpWindowProtocol
+@protocol CuteWindowProtocol
 
 @property BOOL testMode;
 
@@ -75,15 +75,15 @@ dispatch_once_t fullscreenQueueOnce;
 
 @end
 
-@class WarpWindow;
+@class CuteWindow;
 @class WarpPanel;
 
 // Declaration of functions implemented in Rust.
-void warp_dealloc_window(id self);
-void warp_dispatch_standard_action(id self, NSInteger tag);
-void warp_app_window_moved(id self, NSRect rect);
-void warp_open_panel_file_selected(id urls, void *callback);
-void warp_save_panel_file_selected(id url, void *callback);
+void cute_dealloc_window(id self);
+void cute_dispatch_standard_action(id self, NSInteger tag);
+void cute_app_window_moved(id self, NSRect rect);
+void cute_open_panel_file_selected(id urls, void *callback);
+void cute_save_panel_file_selected(id url, void *callback);
 
 NSNumber *previouslyActiveAppPID;
 
@@ -114,13 +114,13 @@ NSNumber *previouslyActiveAppPID;
 }
 @end
 
-@interface WarpWindow : NSWindow <WarpWindowProtocol>
+@interface CuteWindow : NSWindow <CuteWindowProtocol>
 @end
 
-@interface WarpWindowDelegate : NSObject <NSWindowDelegate>
+@interface CuteWindowDelegate : NSObject <NSWindowDelegate>
 @end
 
-@implementation WarpWindowDelegate {
+@implementation CuteWindowDelegate {
     void *windowState;
 
     BOOL forceTermination;
@@ -129,34 +129,34 @@ NSNumber *previouslyActiveAppPID;
 - (void)windowDidMove:(NSNotification *)notification {
     if (windowState) {
         NSWindow *window = notification.object;
-        warp_app_window_moved(self, window.frame);
+        cute_app_window_moved(self, window.frame);
     }
 }
 
 - (void)windowWillStartLiveResize:(NSNotification *)notification {
-    WarpWindow *warp_window = notification.object;
-    WarpHostView *warp_view = warp_window.contentView;
+    CuteWindow *cute_window = notification.object;
+    CuteHostView *cute_view = cute_window.contentView;
 
     // This is a hack to get around `borrowMut` errors within the UI framework
     // caused by the fact that it incorrectly assumes that callbacks cannot
     // synchronously cause another callback to be triggered. To avoid this for now,
     // we explicitly force callbacks to be synchronous if it's caused by the user instead
     // of another system call (such as the active screen changing)
-    [warp_view setAsyncCallback:NO];
+    [cute_view setAsyncCallback:NO];
 
     // While the user is dragging to resize the window, we want to present frames
     // within transactions to ensure the resize is visually smooth and there is no
     // stuttering resulting from asynchronous presentation.
-    [warp_view setPresentsWithTransaction:YES];
+    [cute_view setPresentsWithTransaction:YES];
 }
 
 - (void)windowDidEndLiveResize:(NSNotification *)notification {
-    WarpWindow *warp_window = notification.object;
-    WarpHostView *warp_view = warp_window.contentView;
+    CuteWindow *cute_window = notification.object;
+    CuteHostView *cute_view = cute_window.contentView;
 
     // Reset state changed in `windowWillStartLiveResize`.
-    [warp_view setAsyncCallback:YES];
-    [warp_view setPresentsWithTransaction:NO];
+    [cute_view setAsyncCallback:YES];
+    [cute_view setPresentsWithTransaction:NO];
 }
 
 - (void)setForceTermination {
@@ -169,7 +169,7 @@ NSNumber *previouslyActiveAppPID;
     }
 
     NSApplication *application = [NSApplication sharedApplication];
-    BOOL okToClose = warp_app_should_close_window(application, window);
+    BOOL okToClose = cute_app_should_close_window(application, window);
 
     if (okToClose) {
         return YES;
@@ -180,7 +180,7 @@ NSNumber *previouslyActiveAppPID;
 
 - (void)windowWillClose:(NSNotification *)note {
     if (windowState) {
-        warp_app_window_will_close([NSApplication sharedApplication], self);
+        cute_app_window_will_close([NSApplication sharedApplication], self);
     }
 }
 
@@ -190,7 +190,7 @@ NSNumber *previouslyActiveAppPID;
 }
 
 - (void)windowWillEnterFullScreen:(NSNotification *)notification {
-    NSWindow<WarpWindowProtocol> *window = notification.object;
+    NSWindow<CuteWindowProtocol> *window = notification.object;
     [window applyFullscreenTitlebarHeight];
     // macOS automatically detaches the title bar in fullscreen (see
     // willUseFullScreenPresentationOptions), and shows it along with the mac menu on hover. Since
@@ -199,7 +199,7 @@ NSNumber *previouslyActiveAppPID;
 }
 
 - (void)windowWillExitFullScreen:(NSNotification *)notification {
-    NSWindow<WarpWindowProtocol> *window = notification.object;
+    NSWindow<CuteWindowProtocol> *window = notification.object;
     window.titlebarAppearsTransparent = window.hideTitleBar;
     [window restoreConfiguredTitlebarHeight];
 }
@@ -292,7 +292,7 @@ static NSLayoutConstraint *configure_titlebar_height(NSWindow *window, CGFloat h
 }
 
 // Initializes an NSWindow that conforms to our window protocol.
-void init_warp_nswindow(NSWindow<WarpWindowProtocol> *window, bool testMode, bool hideTitleBar) {
+void init_cute_nswindow(NSWindow<CuteWindowProtocol> *window, bool testMode, bool hideTitleBar) {
     window.testMode = testMode;
     window.hideTitleBar = hideTitleBar;
     NSSize minWindowSize = testMode ? TEST_MIN_WINDOW_SIZE : MIN_WINDOW_SIZE;
@@ -316,7 +316,7 @@ void init_warp_nswindow(NSWindow<WarpWindowProtocol> *window, bool testMode, boo
     }
 }
 
-@implementation WarpWindow {
+@implementation CuteWindow {
     // The windowState is managed on the Rust side.
     void *windowState;
     // Height constraint for the titlebar view (also indicates if constraints are configured)
@@ -433,7 +433,7 @@ void init_warp_nswindow(NSWindow<WarpWindowProtocol> *window, bool testMode, boo
 
 - (void)dealloc {
     [[NSNotificationCenter defaultCenter] removeObserver:self];
-    warp_dealloc_window(self);
+    cute_dealloc_window(self);
     [super dealloc];
 }
 
@@ -453,18 +453,18 @@ void init_warp_nswindow(NSWindow<WarpWindowProtocol> *window, bool testMode, boo
         // keyDownImpl and Rust suppresses the keystroke (composing mode), we return NO, and AppKit
         // proceeds to call keyDown: — running interpretKeyEvents a second time for the same event.
         // See #9709.
-        if ([(WarpHostView *)self.contentView hasMarkedText]) {
+        if ([(CuteHostView *)self.contentView hasMarkedText]) {
             return [super performKeyEquivalent:event];
         }
 
         NSApplication *application = [NSApplication sharedApplication];
 
         // If we are recording a keystroke for an EditableBinding.
-        BOOL keyBindingsDisabled = warp_app_are_key_bindings_disabled_for_window(application, self);
+        BOOL keyBindingsDisabled = cute_app_are_key_bindings_disabled_for_window(application, self);
         // If Warp has assigned a binding for this keystroke.
-        BOOL keystrokeIsAssigned = warp_app_has_binding_for_keystroke(application, event);
+        BOOL keystrokeIsAssigned = cute_app_has_binding_for_keystroke(application, event);
 
-        BOOL triggersCustomAction = warp_app_has_custom_action_for_keystroke(application, event);
+        BOOL triggersCustomAction = cute_app_has_custom_action_for_keystroke(application, event);
 
         if (keyBindingsDisabled || (keystrokeIsAssigned && !triggersCustomAction)) {
             if ([self.contentView keyDownImpl:event]) {
@@ -478,7 +478,7 @@ void init_warp_nswindow(NSWindow<WarpWindowProtocol> *window, bool testMode, boo
 
 - (void)closeWindowAsync:(BOOL)forceTermination {
     dispatch_async(dispatch_get_main_queue(), ^{
-      WarpWindowDelegate *delegate = self.delegate;
+      CuteWindowDelegate *delegate = self.delegate;
       if (forceTermination) {
           [delegate setForceTermination];
           // Bypass performClose: (which can be deferred or vetoed by the
@@ -518,7 +518,7 @@ void init_warp_nswindow(NSWindow<WarpWindowProtocol> *window, bool testMode, boo
 }
 
 // Note this returns a retained object ("create" rule).
-+ (WarpWindow *)createWithContentRect:(NSRect)contentRect
++ (CuteWindow *)createWithContentRect:(NSRect)contentRect
                           metalDevice:(id)metalDevice
                        hidingTitleBar:(BOOL)hideTitleBar
            backgroundBlurRadiusPixels:(uint8)backgoundBlurRadiusPixels
@@ -529,11 +529,11 @@ void init_warp_nswindow(NSWindow<WarpWindowProtocol> *window, bool testMode, boo
         mask |= NSWindowStyleMaskFullSizeContentView;
     }
 
-    WarpWindow *window_result = [[WarpWindow alloc] initWithContentRect:contentRect
+    CuteWindow *window_result = [[CuteWindow alloc] initWithContentRect:contentRect
                                                               styleMask:mask
                                                                 backing:NSBackingStoreBuffered
                                                                   defer:NO];
-    init_warp_nswindow(window_result, testMode, hideTitleBar);
+    init_cute_nswindow(window_result, testMode, hideTitleBar);
 
     return window_result;
 }
@@ -542,7 +542,7 @@ void init_warp_nswindow(NSWindow<WarpWindowProtocol> *window, bool testMode, boo
 
 // A panel is basically a NSWindow with the exception that it could be displayed
 // above fullscreen apps.
-@interface WarpPanel : NSPanel <WarpWindowProtocol>
+@interface WarpPanel : NSPanel <CuteWindowProtocol>
 @end
 
 @implementation WarpPanel {
@@ -620,7 +620,7 @@ void init_warp_nswindow(NSWindow<WarpWindowProtocol> *window, bool testMode, boo
 
 - (void)dealloc {
     [[NSNotificationCenter defaultCenter] removeObserver:self];
-    warp_dealloc_window(self);
+    cute_dealloc_window(self);
     [super dealloc];
 }
 
@@ -633,14 +633,14 @@ void init_warp_nswindow(NSWindow<WarpWindowProtocol> *window, bool testMode, boo
 
 - (void)closeWindowAsync:(BOOL)forceTermination {
     dispatch_async(dispatch_get_main_queue(), ^{
-      WarpWindowDelegate *delegate = self.delegate;
+      CuteWindowDelegate *delegate = self.delegate;
       [delegate setForceTermination];
       [self close];
     });
 }
 
 - (void)performClose:(id)sender {
-    warp_dispatch_standard_action(self, [sender tag]);
+    cute_dispatch_standard_action(self, [sender tag]);
 }
 
 - (void)makeKeyAndOrderFront:(id)sender {
@@ -697,7 +697,7 @@ void init_warp_nswindow(NSWindow<WarpWindowProtocol> *window, bool testMode, boo
                                                             styleMask:mask
                                                               backing:NSBackingStoreBuffered
                                                                 defer:NO];
-    init_warp_nswindow(window_result, testMode, hideTitleBar);
+    init_cute_nswindow(window_result, testMode, hideTitleBar);
 
     return window_result;
 }
@@ -716,23 +716,23 @@ void set_window_background_blur_radius(id window, uint8 blurRadiusPixels) {
     }
 }
 
-// Attaches a WarpWindowDelegate to |window| and ties its lifetime to the window.
+// Attaches a CuteWindowDelegate to |window| and ties its lifetime to the window.
 //
 // NSWindow.delegate is a weak property, so the delegate must be kept alive
 // externally. We do this by associating it with the window via
 // objc_setAssociatedObject, which retains the delegate and releases it when
 // the window is deallocated. The caller's +1 from alloc/init is then balanced
 // by the final [delegate release].
-static void attach_warp_window_delegate(NSWindow *window) {
-    WarpWindowDelegate *delegate = [[WarpWindowDelegate alloc] init];
+static void attach_cute_window_delegate(NSWindow *window) {
+    CuteWindowDelegate *delegate = [[CuteWindowDelegate alloc] init];
     [window setDelegate:delegate];
-    objc_setAssociatedObject(window, kWarpWindowDelegateAssocKey, delegate,
+    objc_setAssociatedObject(window, kCuteWindowDelegateAssocKey, delegate,
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [delegate release];
 }
 
 // \return a new, retained WarpPanel with the given content rect.
-id create_warp_nspanel(NSRect contentRect, id metalDevice, BOOL hideTitleBar,
+id create_cute_nspanel(NSRect contentRect, id metalDevice, BOOL hideTitleBar,
                        uint8 backgroundBlurRadiusPixels, BOOL testMode) {
     NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
 
@@ -748,12 +748,12 @@ id create_warp_nspanel(NSRect contentRect, id metalDevice, BOOL hideTitleBar,
                               backgroundBlurRadiusPixels:backgroundBlurRadiusPixels
                                             withTestMode:testMode];
 
-    WarpHostView *hostView = [[[WarpHostView alloc] initWithFrame:contentRect
+    CuteHostView *hostView = [[[CuteHostView alloc] initWithFrame:contentRect
                                                       metalDevice:metalDevice
                                                enableTitlebarDrag:NO
                                                          testMode:testMode] autorelease];
 
-    attach_warp_window_delegate(window);
+    attach_cute_window_delegate(window);
 
     window.contentView = hostView;
     [window makeFirstResponder:hostView];
@@ -762,8 +762,8 @@ id create_warp_nspanel(NSRect contentRect, id metalDevice, BOOL hideTitleBar,
     return window;
 }
 
-// \return a new, retained WarpWindow with the given content rect.
-id create_warp_nswindow(NSRect contentRect, id metalDevice, BOOL hideTitleBar,
+// \return a new, retained CuteWindow with the given content rect.
+id create_cute_nswindow(NSRect contentRect, id metalDevice, BOOL hideTitleBar,
                         uint8 backgroundBlurRadiusPixels, BOOL testMode) {
     NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
 
@@ -773,18 +773,18 @@ id create_warp_nswindow(NSRect contentRect, id metalDevice, BOOL hideTitleBar,
         });
     }
 
-    WarpWindow *window = [WarpWindow createWithContentRect:contentRect
+    CuteWindow *window = [CuteWindow createWithContentRect:contentRect
                                                metalDevice:metalDevice
                                             hidingTitleBar:hideTitleBar
                                 backgroundBlurRadiusPixels:backgroundBlurRadiusPixels
                                               withTestMode:testMode];
 
-    WarpHostView *hostView = [[[WarpHostView alloc] initWithFrame:contentRect
+    CuteHostView *hostView = [[[CuteHostView alloc] initWithFrame:contentRect
                                                       metalDevice:metalDevice
                                                enableTitlebarDrag:YES
                                                          testMode:testMode] autorelease];
 
-    attach_warp_window_delegate(window);
+    attach_cute_window_delegate(window);
 
     window.contentView = hostView;
     [window makeFirstResponder:hostView];
@@ -793,8 +793,8 @@ id create_warp_nswindow(NSRect contentRect, id metalDevice, BOOL hideTitleBar,
     return window;
 }
 
-BOOL is_warp_window(id window) {
-    return [window isKindOfClass:[WarpWindow class]] || [window isKindOfClass:[WarpPanel class]];
+BOOL is_cute_window(id window) {
+    return [window isKindOfClass:[CuteWindow class]] || [window isKindOfClass:[WarpPanel class]];
 }
 
 // Returns the front-most window in the app's window list, or null if there are
@@ -912,14 +912,14 @@ void open_file_picker(void *callback, NSArray<NSString *> *fileTypes, BOOL allow
 
     // Open panel as sheet on main window.
     [openPanel beginWithCompletionHandler:^(NSInteger result) {
-      // warp_open_panel_file_selected must be called unconditionally to avoid a memory leak
+      // cute_open_panel_file_selected must be called unconditionally to avoid a memory leak
       if (result == NSModalResponseOK) {
           dispatch_async(dispatch_get_main_queue(), ^{
-            warp_open_panel_file_selected([openPanel URLs], callback);
+            cute_open_panel_file_selected([openPanel URLs], callback);
           });
       } else {
           dispatch_async(dispatch_get_main_queue(), ^{
-            warp_open_panel_file_selected([NSArray array], callback);
+            cute_open_panel_file_selected([NSArray array], callback);
           });
       }
     }];
@@ -941,14 +941,14 @@ void open_save_file_picker(void *callback, NSString *defaultFilename, NSString *
 
     // Show save panel as sheet
     [savePanel beginWithCompletionHandler:^(NSInteger result) {
-      // warp_save_panel_file_selected must be called unconditionally to avoid a memory leak
+      // cute_save_panel_file_selected must be called unconditionally to avoid a memory leak
       if (result == NSModalResponseOK) {
           dispatch_async(dispatch_get_main_queue(), ^{
-            warp_save_panel_file_selected([savePanel URL], callback);
+            cute_save_panel_file_selected([savePanel URL], callback);
           });
       } else {
           dispatch_async(dispatch_get_main_queue(), ^{
-            warp_save_panel_file_selected(nil, callback);
+            cute_save_panel_file_selected(nil, callback);
           });
       }
     }];
@@ -976,7 +976,7 @@ void activate_app() {
     }
 }
 
-void show_window_and_focus_app(WarpWindow<WarpWindowProtocol> *window, bool bringToFront) {
+void show_window_and_focus_app(CuteWindow<CuteWindowProtocol> *window, bool bringToFront) {
     previouslyActiveAppPID = [PreviousStateHelper storePreviousState];
 
     // Make sure the window is included in the application's window list.  This
@@ -1012,7 +1012,7 @@ void show_window_and_focus_app(WarpWindow<WarpWindowProtocol> *window, bool brin
     }
 }
 
-void hide_window(WarpWindow<WarpWindowProtocol> *window) {
+void hide_window(CuteWindow<CuteWindowProtocol> *window) {
     NSRunningApplication *runningApp = [[NSWorkspace sharedWorkspace] frontmostApplication];
 
     // Don't activate to previous state if:
@@ -1035,7 +1035,7 @@ void hide_window(WarpWindow<WarpWindowProtocol> *window) {
 // cheaper way to visually hide a window (e.g. a tab drag preview) without
 // triggering AppKit's `orderOut:` machinery or the previous-app activation
 // dance.
-void set_window_alpha(WarpWindow<WarpWindowProtocol> *window, double alpha) {
+void set_window_alpha(CuteWindow<CuteWindowProtocol> *window, double alpha) {
     [window setAlphaValue:alpha];
 }
 
@@ -1051,8 +1051,8 @@ void set_window_title(id window, NSString *title) {
 }
 
 void set_titlebar_height(id window, CGFloat height) {
-    if ([window conformsToProtocol:@protocol(WarpWindowProtocol)]) {
-        [(id<WarpWindowProtocol>)window configureTitlebarHeight:height];
+    if ([window conformsToProtocol:@protocol(CuteWindowProtocol)]) {
+        [(id<CuteWindowProtocol>)window configureTitlebarHeight:height];
     }
 }
 
@@ -1072,7 +1072,7 @@ void set_window_always_on_top(id window, BOOL alwaysOnTop) {
     [window setLevel:(alwaysOnTop ? NSFloatingWindowLevel : NSNormalWindowLevel)];
 }
 
-void position_and_order_front(WarpWindow<WarpWindowProtocol> *window) {
+void position_and_order_front(CuteWindow<CuteWindowProtocol> *window) {
     // Called from Rust to position ourselves and order front.
     // TODO: use NSUserDefaults to remember window locations.
     // We cascade relative to the front-most window.  This will typically be the
@@ -1093,7 +1093,7 @@ void position_and_order_front(WarpWindow<WarpWindowProtocol> *window) {
     [window makeKeyAndOrderFront:nil];
 }
 
-void position_at_given_location(WarpWindow<WarpWindowProtocol> *window, NSPoint origin) {
+void position_at_given_location(CuteWindow<CuteWindowProtocol> *window, NSPoint origin) {
     // Use an explicit top-left point for drag handoff windows. Unlike the cascade helper above,
     // tab transfer needs deterministic placement at a Rust-provided screen position.
     NSPoint topLeft = NSMakePoint(origin.x, origin.y + [window frame].size.height);
@@ -1101,7 +1101,7 @@ void position_at_given_location(WarpWindow<WarpWindowProtocol> *window, NSPoint 
     [window makeKeyAndOrderFront:nil];
 }
 
-void order_front_without_focus(WarpWindow<WarpWindowProtocol> *window, NSPoint origin) {
+void order_front_without_focus(CuteWindow<CuteWindowProtocol> *window, NSPoint origin) {
     [window setFrameOrigin:origin];
     [window orderFront:nil];
 }

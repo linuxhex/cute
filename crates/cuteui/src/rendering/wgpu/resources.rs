@@ -36,7 +36,7 @@ lazy_static! {
     /// of Mesa's llvmpipe software renderer.
     ///
     /// While lavapipe is theoretically Vulkan 1.3 compatible starting in version
-    /// 22.1.2, in practice, Warp windows don't render properly until 24.0.2.
+    /// 22.1.2, in practice, Cute windows don't render properly until 24.0.2.
     static ref MIN_SUPPORTED_LAVAPIPE_VERSION: Version<'static> = Version::from("24.0.2")
         .expect("should not fail to parse version");
 
@@ -405,7 +405,7 @@ fn is_vulkan_nvidia_adapter(adapter_info: &wgpu::AdapterInfo) -> bool {
     adapter_info.backend == wgpu::Backend::Vulkan && is_nvidia_adapter(adapter_info)
 }
 
-/// Returns whether or not the provided adapter is an unsupported Nvidia driver version for warpui
+/// Returns whether or not the provided adapter is an unsupported Nvidia driver version for cuteui
 /// to render properly.
 fn is_older_nvidia_adapter(adapter_info: &wgpu::AdapterInfo) -> bool {
     if !is_vulkan_nvidia_adapter(adapter_info) {
@@ -465,7 +465,7 @@ fn is_gl_to_metal_adapter_on_windows_in_parallels(adapter_info: &wgpu::AdapterIn
 }
 
 /// Returns whether or not the provided adapter is an unsupported Intel UHD Mesa driver version for
-/// warpui to render properly. Currently, we limit this to "Intel UHD Graphics 620", but we do have
+/// cuteui to render properly. Currently, we limit this to "Intel UHD Graphics 620", but we do have
 /// some suspicion that more Intel UHD devices are affected, e.g. PLAT-599 has a "Intel(R) UHD
 /// Graphics (TGL GT1)" user seeing the exact same issue.
 fn is_older_vulkan_intel_uhd_adapter(adapter_info: &wgpu::AdapterInfo) -> bool {
@@ -550,7 +550,7 @@ fn is_v3d_vulkan_adapter(adapter_info: &wgpu::AdapterInfo) -> bool {
 }
 
 /// Checks whether the provided adapter info describes a lavapipe
-/// (Vulkan llvmpipe) adapter that may not work properly with warpui.
+/// (Vulkan llvmpipe) adapter that may not work properly with cuteui.
 fn is_older_lavapipe_adapter(adapter_info: &wgpu::AdapterInfo) -> bool {
     // Only consider Vulkan adapters using the llvmpipe driver.
     if adapter_info.backend != wgpu::Backend::Vulkan || adapter_info.driver != "llvmpipe" {
@@ -787,7 +787,7 @@ enum AdapterSupport {
     Supported = 0,
     /// The adapter is somewhat usable, but there have been some problems.
     SupportedWithIssues = 1,
-    /// The adapter is basically not viable. Warpui will either crash or not render.
+    /// The adapter is basically not viable. Cuteui will either crash or not render.
     Unsupported = 2,
 }
 

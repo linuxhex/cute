@@ -56,7 +56,7 @@ pub enum WorkflowSource {
         location: NotebookLocation,
     },
 
-    /// A hardcoded workflow type that allows Warp to surface features as Workflows (e.g.
+    /// A hardcoded workflow type that allows Cute to surface features as Workflows (e.g.
     /// a command to see our network log)
     App,
 }
@@ -135,7 +135,7 @@ impl WorkflowViewMode {
 pub enum AIWorkflowOrigin {
     CommandSearch,
     AgentMode,
-    LegacyWarpAI,
+    LegacyCuteAI,
 }
 
 /// Wrapper type for a workflow that may be saved locally or using cloud sync.
@@ -145,7 +145,7 @@ pub enum WorkflowType {
     Local(Workflow),
     /// Saved workflows from personal or team collections, saved using cloud-sync.
     Cloud(Box<CloudWorkflow>),
-    /// Ephemeral/transient workflows created from Warp AI output
+    /// Ephemeral/transient workflows created from Cute AI output
     AIGenerated {
         workflow: Workflow,
         origin: AIWorkflowOrigin,

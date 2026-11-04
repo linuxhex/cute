@@ -1340,7 +1340,7 @@ fn render_detail_kind_badge_icon(
             .unwrap_or_else(|| CuteIcon::Code2.to_cuteui_icon(sub_text).finish()),
         typed => {
             let fill = typed
-                .warp_drive_object_type()
+                .cute_drive_object_type()
                 .map(|object_type| {
                     CuteThemeFill::Solid(cute_drive_icon_color(appearance, object_type).into())
                 })
@@ -2797,7 +2797,7 @@ fn resolve_icon_with_status_variant(
             icon: typed.icon(),
             icon_color: main_text,
         },
-        // Warp Drive object types use their established index colors
+        // Cute Drive object types use their established index colors
         TypedPane::Notebook { is_plan } => IconWithStatusVariant::Neutral {
             icon: typed.icon(),
             icon_color: drive_color(DriveObjectType::Notebook {
@@ -3008,13 +3008,13 @@ impl TypedPane<'_> {
         }
     }
 
-    fn warp_drive_object_type(&self) -> Option<DriveObjectType> {
-        typed_pane_warp_drive_object_type(self)
+    fn cute_drive_object_type(&self) -> Option<DriveObjectType> {
+        typed_pane_cute_drive_object_type(self)
     }
 
     fn supports_vertical_tabs_detail_sidecar(&self) -> bool {
         matches!(self, TypedPane::Terminal(_) | TypedPane::Code(_))
-            || self.warp_drive_object_type().is_some()
+            || self.cute_drive_object_type().is_some()
     }
     fn kind_label(&self) -> &'static str {
         match self {
@@ -4912,8 +4912,8 @@ fn compute_tab_group_color_mode(
                 })
             } else if let Some(code_view) = pane_group.code_view_from_pane_id(pane_id, app) {
                 // Code pane: determine color from the open file path using longest-prefix
-                // matching against configured directories, so e.g. warp-internal/code.rs
-                // inherits the color assigned to warp-internal.
+                // matching against configured directories, so e.g. cute-internal/code.rs
+                // inherits the color assigned to cute-internal.
                 code_view
                     .as_ref(app)
                     .local_path(app)
@@ -6237,7 +6237,7 @@ fn render_code_detail_section(
         .finish()
 }
 
-fn render_warp_drive_object_detail_section(
+fn render_cute_drive_object_detail_section(
     props: &PaneProps<'_>,
     appearance: &Appearance,
     app: &AppContext,
@@ -6273,7 +6273,7 @@ fn code_detail_kind_label(file_name: &str) -> Option<String> {
         .map(|language| language.display_name().to_string())
 }
 
-fn typed_pane_warp_drive_object_type(typed: &TypedPane<'_>) -> Option<DriveObjectType> {
+fn typed_pane_cute_drive_object_type(typed: &TypedPane<'_>) -> Option<DriveObjectType> {
     match typed {
         TypedPane::Notebook { is_plan } => Some(DriveObjectType::Notebook {
             is_ai_document: *is_plan,
@@ -6316,7 +6316,7 @@ fn render_detail_section(
         | TypedPane::Workflow { .. }
         | TypedPane::EnvVarCollection
         | TypedPane::AIFact
-        | TypedPane::AIDocument => render_warp_drive_object_detail_section(props, appearance, app),
+        | TypedPane::AIDocument => render_cute_drive_object_detail_section(props, appearance, app),
         TypedPane::CodeDiff
         | TypedPane::File
         | TypedPane::Settings

@@ -196,10 +196,10 @@ impl PrivacySettings {
 
         // Initialize from `CuteDrivePrivacySettings`, which is the source of truth for these
         // booleans.
-        let warp_drive_privacy = CuteDrivePrivacySettings::as_ref(ctx);
-        let is_telemetry_enabled = *warp_drive_privacy.is_telemetry_enabled.value();
-        let is_crash_reporting_enabled = *warp_drive_privacy.is_crash_reporting_enabled.value();
-        let is_cloud_conversation_storage_enabled = *warp_drive_privacy
+        let cute_drive_privacy = CuteDrivePrivacySettings::as_ref(ctx);
+        let is_telemetry_enabled = *cute_drive_privacy.is_telemetry_enabled.value();
+        let is_crash_reporting_enabled = *cute_drive_privacy.is_crash_reporting_enabled.value();
+        let is_cloud_conversation_storage_enabled = *cute_drive_privacy
             .is_cloud_conversation_storage_enabled
             .value();
 
@@ -273,7 +273,7 @@ impl PrivacySettings {
     pub fn fetch_or_update_settings(&mut self, ctx: &mut ModelContext<Self>) {
         // Simplified: Local-only mode - no server sync
         // Just initialize default regexes
-        self.maybe_sync_with_warp_drive_prefs(ctx);
+        self.maybe_sync_with_cute_drive_prefs(ctx);
     }
 
     /// Returns a snapshot of the user's privacy settings.
@@ -482,15 +482,15 @@ impl PrivacySettings {
 
 
 
-    /// Simplified: local version does not sync with warp drive prefs.
-    /// We wait until warp drive prefs have loaded and then either
+    /// Simplified: local version does not sync with cute drive prefs.
+    /// We wait until cute drive prefs have loaded and then either
     /// 1) use them as the data store for is_telemetry_enabled and is_crash_reporting_enabled, if those
-    ///    values are set in warp drive, or
-    /// 2) update the warp drive prefs to match the values from the legacy user_settings endpoint so
-    ///    that we can use warp drive prefs going forward.
-    pub fn maybe_sync_with_warp_drive_prefs(&mut self, ctx: &mut ModelContext<Self>) {
-        // // Wait for cloud objects to load, and, if telemetry & crash reporting are synced to warp drive
-        // // initialize from the warp drive values.
+    ///    values are set in cute drive, or
+    /// 2) update the cute drive prefs to match the values from the legacy user_settings endpoint so
+    ///    that we can use cute drive prefs going forward.
+    pub fn maybe_sync_with_cute_drive_prefs(&mut self, ctx: &mut ModelContext<Self>) {
+        // // Wait for cloud objects to load, and, if telemetry & crash reporting are synced to cute drive
+        // // initialize from the cute drive values.
         // let update_manager = UpdateManager::as_ref(ctx);
         // Simplified: directly initialize default regexes without waiting for cloud
         self.initialize_default_regexes_once(ctx);

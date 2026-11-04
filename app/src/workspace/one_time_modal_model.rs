@@ -51,7 +51,7 @@ impl OneTimeModalModel {
             });
             GeneralSettings::handle(ctx).update(ctx, |settings, ctx| {
                 let _ = settings
-                    .did_check_to_trigger_openwarp_launch_modal
+                    .did_check_to_trigger_opencute_launch_modal
                     .set_value(true, ctx);
             });
         }

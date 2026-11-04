@@ -957,9 +957,9 @@ impl BlockList {
                                 if let Some(ssh_block) = app
                                     .view_with_id::<CuteifySuccessBlock>(active_window_id, *view_id)
                                 {
-                                    let warpify_success_block = app.view(&ssh_block);
+                                    let cuteify_success_block = app.view(&ssh_block);
                                     if let Some(selected_text) =
-                                        warpify_success_block.selected_text()
+                                        cuteify_success_block.selected_text()
                                     {
                                         selected_texts.push(selected_text);
                                     }
@@ -1081,8 +1081,8 @@ impl BlockList {
                         if let Some(ssh_block) =
                             app.view_with_id::<CuteifySuccessBlock>(active_window_id, view_id)
                         {
-                            let warpify_success_block = app.view(&ssh_block);
-                            if let Some(selected_text) = warpify_success_block.selected_text() {
+                            let cuteify_success_block = app.view(&ssh_block);
+                            if let Some(selected_text) = cuteify_success_block.selected_text() {
                                 selected_texts.push(selected_text);
                             }
                         }

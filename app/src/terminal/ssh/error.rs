@@ -28,7 +28,7 @@ const UNSUPPORTED_TMUX_VERSION_ERROR: &str =
     "The tmux version available on the remote machine is below 3.0. Please install tmux 3.0 or greater using a different method and try again.";
 const TMUX_FAILED_ERROR: &str =
     "tmux failed to execute on the remote machine. Please re-install tmux and try again.";
-const WARPIFY_TIMEOUT_ERROR: &str = "Warpifying the session hit a timeout.";
+const WARPIFY_TIMEOUT_ERROR: &str = "Cuteifying the session hit a timeout.";
 const UNSUPPORTED_SHELL_ERROR: &str =
     "Unsupported shell. Please set bash, zsh, or fish as your default shell and try again.";
 const TMUX_INSTALL_FAILED_ERROR: &str =
@@ -38,7 +38,7 @@ const SSH_GITHUB_ISSUE_URL: &str = "https://github.com/warpdotdev/Warp/issues/ne
 
 fn get_ssh_github_issue_url(title: &str) -> String {
     let url = if let Some(version) = ChannelState::app_version() {
-        format!("{SSH_GITHUB_ISSUE_URL}&warp-version={version}")
+        format!("{SSH_GITHUB_ISSUE_URL}&cute-version={version}")
     } else {
         SSH_GITHUB_ISSUE_URL.to_string()
     };
@@ -87,13 +87,13 @@ impl CuteificationUnavailableReason {
 #[derive(Debug, Clone)]
 pub enum SshErrorBlockEvent {
     ContinueWithoutCuteification,
-    WarpifyWithoutTmux,
+    CuteifyWithoutTmux,
 }
 
 #[derive(Debug, Clone)]
 pub enum SshErrorBlockAction {
     ContinueWithoutCuteification,
-    WarpifyWithoutTmux,
+    CuteifyWithoutTmux,
     OpenUrl(String),
     AddSshHostToDenylist(String),
     Focus,
@@ -102,10 +102,10 @@ pub enum SshErrorBlockAction {
 pub struct SshErrorBlock {
     error_reason: CuteificationUnavailableReason,
     ssh_host: Option<String>,
-    warpify_without_tmux_button_mouse_state: MouseStateHandle,
+    cuteify_without_tmux_button_mouse_state: MouseStateHandle,
     continue_button_mouse_state: MouseStateHandle,
     report_link_highlight_index: HighlightedHyperlink,
-    never_warpify_mouse_state_handle: MouseStateHandle,
+    never_cuteify_mouse_state_handle: MouseStateHandle,
     block_mouse_state: MouseStateHandle,
     is_focused: bool,
 }
@@ -116,7 +116,7 @@ pub fn init(app: &mut AppContext) {
     app.register_fixed_bindings([
         FixedBinding::new(
             "enter",
-            SshErrorBlockAction::WarpifyWithoutTmux,
+            SshErrorBlockAction::CuteifyWithoutTmux,
             id!(SshErrorBlock::ui_name()),
         ),
         FixedBinding::new(
@@ -138,10 +138,10 @@ impl SshErrorBlock {
         Self {
             error_reason,
             ssh_host,
-            warpify_without_tmux_button_mouse_state: Default::default(),
+            cuteify_without_tmux_button_mouse_state: Default::default(),
             continue_button_mouse_state: Default::default(),
             report_link_highlight_index: Default::default(),
-            never_warpify_mouse_state_handle: Default::default(),
+            never_cuteify_mouse_state_handle: Default::default(),
             block_mouse_state: Default::default(),
             is_focused: false,
         }
@@ -157,7 +157,7 @@ impl SshErrorBlock {
         None
     }
 
-    fn should_show_report_to_warp_button(&self) -> bool {
+    fn should_show_report_to_cute_button(&self) -> bool {
         matches!(
             self.error_reason,
             CuteificationUnavailableReason::Timeout { .. }
@@ -172,7 +172,7 @@ impl SshErrorBlock {
         appearance: &Appearance,
     ) -> Box<dyn Element> {
         let header_contents = cuteify::render::build_header_row(
-            "Error Warpifying session",
+            "Error Cuteifying session",
             Icon::new(UiIcon::AlertTriangle.into(), theme.ui_error_color()),
             theme,
             appearance,
@@ -184,7 +184,7 @@ impl SshErrorBlock {
             &self.ssh_host,
             app,
             appearance,
-            self.never_warpify_mouse_state_handle.clone(),
+            self.never_cuteify_mouse_state_handle.clone(),
             move |ctx, ssh_host| {
                 ctx.dispatch_typed_action(SshErrorBlockAction::AddSshHostToDenylist(
                     ssh_host.to_owned(),
@@ -233,9 +233,9 @@ impl View for SshErrorBlock {
 
         let ui_builder = appearance.ui_builder();
 
-        if self.should_show_report_to_warp_button() {
+        if self.should_show_report_to_cute_button() {
             let report_issue_text = build_description_row(FormattedText::new([FormattedTextLine::Line(vec![
-                    FormattedTextFragment::plain_text("We are actively working on improving the stability of SSH in Warp. Please consider "),
+                    FormattedTextFragment::plain_text("We are actively working on improving the stability of SSH in Cute. Please consider "),
                     FormattedTextFragment::hyperlink("filing an issue", get_ssh_github_issue_url(self.error_reason.error_title())),
                     FormattedTextFragment::plain_text(" on GitHub so we can better identify the problem."),
                 ])]),
@@ -254,7 +254,7 @@ impl View for SshErrorBlock {
                     ui_builder
                         .button(
                             ButtonVariant::Accent,
-                            self.warpify_without_tmux_button_mouse_state.clone(),
+                            self.cuteify_without_tmux_button_mouse_state.clone(),
                         )
                         .with_centered_text_label("Cuteify without TMUX".into())
                         .with_style(UiComponentStyles {
@@ -264,7 +264,7 @@ impl View for SshErrorBlock {
                         .build()
                         .with_cursor(Cursor::PointingHand)
                         .on_click(move |ctx, _, _| {
-                            ctx.dispatch_typed_action(SshErrorBlockAction::WarpifyWithoutTmux)
+                            ctx.dispatch_typed_action(SshErrorBlockAction::CuteifyWithoutTmux)
                         })
                         .finish(),
                 )
@@ -329,8 +329,8 @@ impl TypedActionView for SshErrorBlock {
 
     fn handle_action(&mut self, action: &Self::Action, ctx: &mut ViewContext<Self>) {
         match action {
-            SshErrorBlockAction::WarpifyWithoutTmux => {
-                ctx.emit(SshErrorBlockEvent::WarpifyWithoutTmux)
+            SshErrorBlockAction::CuteifyWithoutTmux => {
+                ctx.emit(SshErrorBlockEvent::CuteifyWithoutTmux)
             }
             SshErrorBlockAction::ContinueWithoutCuteification => {
                 ctx.emit(SshErrorBlockEvent::ContinueWithoutCuteification)

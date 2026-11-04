@@ -1,4 +1,4 @@
-//! Support for pane contents that are shareable, like sessions and Warp Drive objects.
+//! Support for pane contents that are shareable, like sessions and Cute Drive objects.
 //!
 //! This is tightly coupled to the pane header so that different overlays (context menus, etc.)
 //! are correctly displayed.

@@ -96,7 +96,7 @@ impl SessionContext {
     /// a connected `RemoteServerClient`.
     pub fn host_id(&self) -> Option<&cute_core::HostId> {
         match &self.session_type {
-            Some(SessionType::WarpifiedRemote { host_id }) => host_id.as_ref(),
+            Some(SessionType::CuteifiedRemote { host_id }) => host_id.as_ref(),
             Some(SessionType::Local) | None => None,
         }
     }
@@ -112,8 +112,8 @@ impl SessionContext {
         match &self.session_type {
             // CutefiedRemote removed - cloud sessions disabled
             Some(SessionType::Local) | None => SkillPathOrigin::Local,
-            // WarpifiedRemote disabled in local version
-            Some(SessionType::WarpifiedRemote { .. }) => SkillPathOrigin::Local,
+            // CuteifiedRemote disabled in local version
+            Some(SessionType::CuteifiedRemote { .. }) => SkillPathOrigin::Local,
         }
     }
 
@@ -299,7 +299,7 @@ pub struct BlocklistAIController {
     should_refresh_available_llms_on_stream_finish: bool,
 
     /// Ambient agent task ID attached to this controller. This is a property of the controller, and not an individual
-    /// conversation, because the ambient agent task driver owns the entire Warp window working on a task, and any
+    /// conversation, because the ambient agent task driver owns the entire Cute window working on a task, and any
     /// sessions within it. In the future, one task may span several sessions with background processes.
     ambient_agent_task_id: Option<AmbientAgentTaskId>,
 

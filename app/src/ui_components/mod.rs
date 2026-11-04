@@ -1,6 +1,6 @@
-//! Warp UI Components module contains functions and structs that implement our internal components
+//! Cute UI Components module contains functions and structs that implement our internal components
 //! used for the apps design (our buttons with styling, headers and panels etc.) as well definition
-//! of colors (aka blended colors from the figma designs derived from Warp theme) and icons used
+//! of colors (aka blended colors from the figma designs derived from Cute theme) and icons used
 //! within the app.
 pub(crate) mod agent_icon;
 pub(crate) mod avatar;

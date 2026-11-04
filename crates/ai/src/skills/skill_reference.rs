@@ -8,7 +8,7 @@ use cute_util::local_or_remote_path::LocalOrRemotePath;
 pub enum SkillReference {
     /// A skill identified by the path to its SKILL.md file.
     Path(LocalOrRemotePath),
-    /// A bundled skill distributed with Warp.
+    /// A bundled skill distributed with Cute.
     BundledSkillId(String),
 }
 
@@ -16,7 +16,7 @@ impl fmt::Display for SkillReference {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
             SkillReference::Path(path) => path.display_path().fmt(f),
-            SkillReference::BundledSkillId(id) => write!(f, "@warp-skill:{id}"),
+            SkillReference::BundledSkillId(id) => write!(f, "@cute-skill:{id}"),
         }
     }
 }

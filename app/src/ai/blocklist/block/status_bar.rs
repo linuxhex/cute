@@ -22,9 +22,9 @@ use cuteui::{
 use super::cli_controller::{CLISubagentController, CLISubagentEvent, UserTakeOverReason};
 use super::model::{AIBlockModel, AIBlockModelImpl, AIBlockOutputStatus};
 use super::view_impl::common::{
-    render_switch_control_to_user_button, render_warping_indicator, render_warping_indicator_base,
+    render_switch_control_to_user_button, render_cuteing_indicator, render_cuteing_indicator_base,
     AutoExecuteButtonProps, ButtonProps, ForceRefreshButtonProps, MaybeShimmeringText,
-    WarpingIndicatorProps, WarpingProps, LOAD_OUTPUT_MESSAGE, WAITING_FOR_USER_INPUT_MESSAGE,
+    CuteingIndicatorProps, CuteingProps, LOAD_OUTPUT_MESSAGE, WAITING_FOR_USER_INPUT_MESSAGE,
 };
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent::{
@@ -111,12 +111,12 @@ pub struct BlocklistAIStatusBar {
     summarization_timer_handle: Option<SpawnedFutureHandle>,
     summarization_start_time: Option<Instant>,
     /// Handle for the 1-second periodic timer that refreshes the "Last read …" suffix in
-    /// the warping indicator while the active block has a recorded LRC snapshot.
+    /// the cuteing indicator while the active block has a recorded LRC snapshot.
     last_read_refresh_handle: Option<SpawnedFutureHandle>,
 
     latest_response_stream_id: Option<ResponseStreamId>,
 
-    /// Agent tip to display below the warping indicator.
+    /// Agent tip to display below the cuteing indicator.
     current_tip: Option<AgentTip>,
 
     ephemeral_message_model: ModelHandle<EphemeralMessageModel>,
@@ -733,7 +733,7 @@ impl BlocklistAIStatusBar {
         }
     }
 
-    fn render_warping_indicator_for_latest_exchange(
+    fn render_cuteing_indicator_for_latest_exchange(
         &self,
         app: &AppContext,
     ) -> Option<Box<dyn Element>> {
@@ -748,12 +748,12 @@ impl BlocklistAIStatusBar {
                 .is_some_and(|metadata| {
                     !metadata.should_hide_block() && metadata.long_running_control_state().is_none()
                 });
-        let should_render_warping = !model.request_type(app).is_passive()
+        let should_render_cuteing = !model.request_type(app).is_passive()
             && !has_expanded_requested_command_with_no_subagent
             && (conversation.status().is_in_progress()
                 || (active_block.is_agent_in_control() && !active_block.is_agent_blocked()));
 
-        if !should_render_warping {
+        if !should_render_cuteing {
             return None;
         }
 
@@ -788,24 +788,24 @@ impl BlocklistAIStatusBar {
             })
             .unwrap_or((None, None));
 
-        let fallback_warping_text = resolve_fallback_warping_message(
+        let fallback_cuteing_text = resolve_fallback_cuteing_message(
             current_is_fallback,
             current_display_name,
             model.as_ref(),
             app,
         );
-        let default_warping_text = fallback_warping_text
+        let default_cuteing_text = fallback_cuteing_text
             .as_deref()
             .unwrap_or(LOAD_OUTPUT_MESSAGE)
             .to_owned();
-        let secondary_element = if fallback_warping_text.is_some() {
+        let secondary_element = if fallback_cuteing_text.is_some() {
             Some(render_fallback_explanation(model.as_ref(), app))
         } else {
             self.render_tip(app)
         };
 
-        Some(render_warping_indicator(
-            WarpingProps {
+        Some(render_cuteing_indicator(
+            CuteingProps {
                 model: model.as_ref(),
                 terminal_model: &terminal_model,
                 action_model: self.action_model.as_ref(app),
@@ -852,7 +852,7 @@ impl BlocklistAIStatusBar {
                     should_hide_responses,
                 )),
                 force_refresh_button,
-                default_warping_text,
+                default_cuteing_text,
                 secondary_element,
                 last_snapshot_at,
             },
@@ -973,16 +973,16 @@ fn render_fallback_explanation<V: View>(
     .finish()
 }
 
-/// If the current exchange is using a fallback model, returns the warping message to display
-/// (e.g. "Warping with Claude 3.5 Haiku."). When the current exchange's output doesn't have
+/// If the current exchange is using a fallback model, returns the cuteing message to display
+/// (e.g. "Cuteing with Claude 3.5 Haiku."). When the current exchange's output doesn't have
 /// model info yet (the ModelUsed message hasn't arrived), we check the most recent previous
 /// exchange as a best guess — if the conversation already fell back, the next exchange likely
-/// will too. This avoids a flicker from "Warping..." to "Warping with {name}." on follow-ups.
+/// will too. This avoids a flicker from "Cuteing..." to "Cuteing with {name}." on follow-ups.
 ///
 /// We skip the lookback for new user queries because the underlying model may have recovered
 /// since the previous exchange. For agent-initiated follow-up exchanges (action results, etc.)
 /// the lookback is still applied.
-fn resolve_fallback_warping_message<V: View>(
+fn resolve_fallback_cuteing_message<V: View>(
     current_is_fallback: Option<bool>,
     current_display_name: Option<String>,
     model: &dyn AIBlockModel<View = V>,
@@ -1012,8 +1012,8 @@ fn resolve_fallback_warping_message<V: View>(
         return None;
     }
     Some(match display_name.as_deref() {
-        Some(name) => format!("Warping with {name}."),
-        None => "Warping with another model.".to_owned(),
+        Some(name) => format!("Cuteing with {name}."),
+        None => "Cuteing with another model.".to_owned(),
     })
 }
 
@@ -1045,10 +1045,10 @@ impl View for BlocklistAIStatusBar {
                     .current_message()
                     .is_none()
             {
-                render_warping_indicator_base(
-                    WarpingIndicatorProps {
+                render_cuteing_indicator_base(
+                    CuteingIndicatorProps {
                         icon: Some(icons::gray_clock_icon(appearance).finish()),
-                        warping_indicator_text: MaybeShimmeringText::Static(
+                        cuteing_indicator_text: MaybeShimmeringText::Static(
                             WAITING_FOR_USER_INPUT_MESSAGE.into(),
                         ),
                         non_shimmering_text: None,
@@ -1068,14 +1068,14 @@ impl View for BlocklistAIStatusBar {
                     },
                     app,
                 )
-            } else if let (Some(warping_indicator), true) = (
-                self.render_warping_indicator_for_latest_exchange(app),
+            } else if let (Some(cuteing_indicator), true) = (
+                self.render_cuteing_indicator_for_latest_exchange(app),
                 self.ephemeral_message_model
                     .as_ref(app)
                     .current_message()
                     .is_none(),
             ) {
-                warping_indicator
+                cuteing_indicator
             } else if self.ambient_agent_view_model.as_ref().is_some_and(
                 |ambient_agent_view_model| {
                     ambient_agent_view_model
@@ -1083,7 +1083,7 @@ impl View for BlocklistAIStatusBar {
                         .is_waiting_for_session()
                 },
             ) {
-                // Don't render warping indicator - the loading screen is shown in the main view
+                // Don't render cuteing indicator - the loading screen is shown in the main view
                 return Empty::new().finish();
             } else if agent_view_controller.is_active() {
                 // The new orchestration pill bar in the agent view header
@@ -1158,7 +1158,7 @@ impl View for BlocklistAIStatusBar {
         }
 
         // When the agent view is active, keep the child agent status card
-        // visible above the warping/status indicator so it doesn't disappear
+        // visible above the cuteing/status indicator so it doesn't disappear
         // while the agent is working. The new orchestration pill bar
         // replaces this card, so skip it when that flag is on.
         if agent_view_controller.is_active() && !false {
@@ -1189,7 +1189,7 @@ pub enum BlocklistAIStatusBarAction {
     Stop,
     /// Force the agent's pending poll for a long-running command to resolve
     /// immediately with a fresh snapshot, bypassing its agent-set timer. Dispatched
-    /// by the inline `Check now` affordance in the warping indicator.
+    /// by the inline `Check now` affordance in the cuteing indicator.
     ForceRefreshAgentView {
         block_id: crate::terminal::model::block::BlockId,
     },

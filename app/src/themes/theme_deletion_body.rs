@@ -78,7 +78,7 @@ impl ThemeDeletionBody {
                 if let Ok(theme_from_yaml) = from_yaml::<CuteTheme>(custom_theme.path()) {
                     // If theme has an image
                     if let Some(image) = theme_from_yaml.background_image() {
-                        // Only delete the image if it is in the ./warp/themes directory.
+                        // Only delete the image if it is in the ./cute/themes directory.
                         // We don't want to delete images from other parts of the user's filesystem.
                         if let AssetSource::LocalFile { path } = image.source() {
                             let image_path_in_themes_dir = dir.join(path.as_str());

@@ -96,7 +96,7 @@ pub enum AIDocumentAction {
     SelectVersion(AIDocumentVersion),
     Export,
     OpenVersionMenu,
-    CreateWarpDriveNotebook,
+    CreateCuteDriveNotebook,
     RevertToDocumentVersion,
     SendUpdatedPlan,
     CopyLink(String),
@@ -109,7 +109,7 @@ pub enum AIDocumentEvent {
     Pane(PaneEvent),
     CloseRequested,
     #[cfg(feature = "local_fs")]
-    OpenCodeInWarp {
+    OpenCodeInCute {
         source: CodeSource,
         layout: EditorLayout,
         line_col: Option<LineAndColumnArg>,
@@ -390,7 +390,7 @@ impl AIDocumentView {
             pane_config.refresh_pane_header_overflow_menu_items(ctx)
         });
 
-        // Create sync button mouse state (for Warp Drive syncing)
+        // Create sync button mouse state (for Cute Drive syncing)
         let sync_button_mouse_state = MouseStateHandle::default();
 
         // Create Update Agent button
@@ -654,7 +654,7 @@ impl AIDocumentView {
                 let appearance = Appearance::as_ref(app);
                 let ui_builder = appearance.ui_builder().clone();
                 let tooltip = ui_builder
-                    .tool_tip("Save and auto-sync this plan to your Warp Drive".to_string())
+                    .tool_tip("Save and auto-sync this plan to your Cute Drive".to_string())
                     .build()
                     .finish();
                 let sync_button_mouse_state = self.sync_button_mouse_state.clone();
@@ -670,7 +670,7 @@ impl AIDocumentView {
                 .on_click(|ctx, _, _| {
                     ctx.dispatch_typed_action(
                         PaneHeaderAction::<AIDocumentAction, AIDocumentAction>::CustomAction(
-                            AIDocumentAction::CreateWarpDriveNotebook,
+                            AIDocumentAction::CreateCuteDriveNotebook,
                         ),
                     )
                 })
@@ -707,7 +707,7 @@ impl AIDocumentView {
                 let color = theme.nonactive_ui_detail().into_solid();
                 let ui_builder = appearance.ui_builder().clone();
                 let tooltip_text =
-                    "This plan is synced to your Warp Drive and will auto save any edits you make."
+                    "This plan is synced to your Cute Drive and will auto save any edits you make."
                         .to_string();
                 let synced_status_mouse_state = self.synced_status_mouse_state.clone();
                 Container::new(
@@ -939,21 +939,21 @@ impl AIDocumentView {
             EditorViewEvent::OpenFile {
                 path,
                 line_and_column_num,
-                force_open_in_warp,
+                force_open_in_cute,
             } => {
                 use crate::util::file::external_editor::EditorSettings;
                 use crate::util::openable_file_type::{
                     is_supported_image_file, resolve_file_target,
                 };
 
-                if *force_open_in_warp {
+                if *force_open_in_cute {
                     let layout = *EditorSettings::as_ref(ctx).open_file_layout;
                     let source = CodeSource::Link {
                         path: path.clone(),
                         range_start: *line_and_column_num,
                         range_end: None,
                     };
-                    ctx.emit(AIDocumentEvent::OpenCodeInWarp {
+                    ctx.emit(AIDocumentEvent::OpenCodeInCute {
                         source,
                         layout,
                         line_col: *line_and_column_num,
@@ -1230,8 +1230,8 @@ impl TypedActionView for AIDocumentView {
                 self.update_header_buttons(ctx);
             }
             #[allow(unreachable_patterns)]
-            AIDocumentAction::CreateWarpDriveNotebook => {
-                // CreateWarpDriveNotebook variant disabled
+            AIDocumentAction::CreateCuteDriveNotebook => {
+                // CreateCuteDriveNotebook variant disabled
             }
             AIDocumentAction::AttachToActiveSession => {
                 ctx.emit(AIDocumentEvent::AttachPlanAsContext(self.document_id));

@@ -1458,7 +1458,7 @@ impl AgentInputFooter {
         );
         drop(terminal_model);
 
-        // Read directly from the conversation, same data source as the warping
+        // Read directly from the conversation, same data source as the cuteing
         // indicator footer's auto-approve chip.
         let is_active = BlocklistAIHistoryModel::as_ref(ctx)
             .active_conversation(self.terminal_view_id)

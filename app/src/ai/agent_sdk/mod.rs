@@ -103,7 +103,7 @@ fn maybe_warn_team_api_key(ctx: &AppContext) {
     );
 }
 
-/// Run a Warp CLI command.
+/// Run a Cute CLI command.
 pub fn run(
     ctx: &mut AppContext,
     command: CliCommand,
@@ -159,7 +159,7 @@ fn dispatch_command(
             return Err(anyhow::anyhow!("Scheduled agents are disabled in this version"));
         }
         CliCommand::Secret(secret_cmd) => {
-            if !FeatureFlag::WarpManagedSecrets.is_enabled() {
+            if !FeatureFlag::CuteManagedSecrets.is_enabled() {
                 return Err(anyhow::anyhow!("invalid value 'secret'"));
             }
             secret::run(ctx, global_options, secret_cmd)
@@ -600,7 +600,7 @@ impl AgentDriverRunner {
             )
             .await?;
 
-        // Wait for Warp Drive to sync before building the task config, since
+        // Wait for Cute Drive to sync before building the task config, since
         // prompt resolution (SavedPrompt -> workflow lookup) and environment
         // resolution (CloudAmbientAgentEnvironment lookup) depend on it.
         setup_events
@@ -914,7 +914,7 @@ impl AgentDriverRunner {
     }
 
     /// Creates a new task on the server for this agent run, sets the task ID on the driver
-    /// options, and updates the Server API provider so that all subsequent requests to warp-server
+    /// options, and updates the Server API provider so that all subsequent requests to cute-server
     /// contain this new task ID.
     async fn initialize_new_task(
         foreground: &ModelSpawner<Self>,
@@ -1370,7 +1370,7 @@ fn launch_command(
         return dispatch_command(ctx, command, global_options);
     }
 
-    let cli_name = cute_cli::binary_name().unwrap_or_else(|| "warp".to_string());
+    let cli_name = cute_cli::binary_name().unwrap_or_else(|| "cute".to_string());
 
     let auth_state = AuthStateProvider::handle(ctx).as_ref(ctx).get();
     if !auth_state.is_logged_in() {
@@ -1431,7 +1431,7 @@ fn report_fatal_error(err: anyhow::Error, ctx: &mut AppContext) {
         if let Ok(path) = log_file_path() {
             let _ = write!(
                 message,
-                "\n\nFor more information, check Warp logs at {}",
+                "\n\nFor more information, check Cute logs at {}",
                 path.display()
             );
         }

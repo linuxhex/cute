@@ -13,7 +13,7 @@ pub enum SshInteractiveSessionDetected {
     FeatureDisabled,
     #[serde(rename = "host_denylisted")]
     HostDenylisted,
-    #[serde(rename = "warpify_prompt")]
+    #[serde(rename = "cuteify_prompt")]
     ShouldPromptCuteification {
         #[serde(skip)]
         command: String,
@@ -22,14 +22,14 @@ pub enum SshInteractiveSessionDetected {
     },
 }
 
-/// Determines whether a host could be warpified.
-pub fn evaluate_warpify_ssh_host(
+/// Determines whether a host could be cuteified.
+pub fn evaluate_cuteify_ssh_host(
     command: &str,
     ssh_host: Option<&str>,
     shell_family: ShellFamily,
     cuteify_settings: &CuteifySettings,
 ) -> SshInteractiveSessionDetected {
-    let should_prompt_ssh_tmux_wrapper = *cuteify_settings.enable_ssh_warpification.value()
+    let should_prompt_ssh_tmux_wrapper = *cuteify_settings.enable_ssh_cuteification.value()
         && *cuteify_settings.use_ssh_tmux_wrapper.value();
     let matches_subshell = cuteify_settings.is_denylisted_subshell_command(command)
         || cuteify_settings.is_compatible_subshell_command(command, shell_family);

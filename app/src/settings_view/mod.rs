@@ -135,7 +135,7 @@ pub(super) fn editor_text_colors(appearance: &Appearance) -> TextColors {
 }
 
 /// Small inline pill rendered next to a settings label to mark a feature as beta.
-/// Used for experimental features (i.e. AsyncFind) that are enabled for Friends of Warp (i.e. Dogfood/Preview) and toggleable by others.
+/// Used for experimental features (i.e. AsyncFind) that are enabled for Friends of Cute (i.e. Dogfood/Preview) and toggleable by others.
 pub(super) fn render_beta_chip(appearance: &Appearance) -> Box<dyn Element> {
     let theme = appearance.theme();
     let chip_color = theme.sub_text_color(theme.surface_3()).into_solid();
@@ -350,9 +350,9 @@ impl FromStr for SettingsSection {
             "Privacy" => Ok(Self::Privacy),
             "Teams" => Ok(Self::Teams),
             "Cuteify" => Ok(Self::Cuteify),
-            "CuteDrive" | "Warp Drive" | "Drive" => Ok(Self::CuteDrive),
+            "CuteDrive" | "Cute Drive" | "Drive" => Ok(Self::CuteDrive),
             // This page was called "Oz" at one point, keep for backward compatibility.
-            "Oz" | "Warp Agent" | "Agent" => Ok(Self::CuteAgent),
+            "Oz" | "Cute Agent" | "Agent" => Ok(Self::CuteAgent),
             "Profiles" | "AgentProfiles" => Ok(Self::AgentProfiles),
             "MCP servers" | "AgentMCPServers" => Ok(Self::AgentMCPServers),
             "Knowledge" => Ok(Self::Knowledge),
@@ -401,7 +401,7 @@ pub mod flags {
     pub const MOUSE_REPORTING_CONTEXT_FLAG: &str = "Mouse_Reporting";
     pub const SCROLL_REPORTING_CONTEXT_FLAG: &str = "Scroll_Reporting";
     pub const FOCUS_REPORTING_CONTEXT_FLAG: &str = "Focus_Reporting";
-    #[deprecated = "Use `SSH_TMUX_WRAPPER_CONTEXT_FLAG` for new ssh warpification logic"]
+    #[deprecated = "Use `SSH_TMUX_WRAPPER_CONTEXT_FLAG` for new ssh cuteification logic"]
     pub const LEGACY_SSH_WRAPPER_CONTEXT_FLAG: &str = "SSH_Wrapper";
     pub const SSH_WARPIFICATION_CONTEXT_FLAG: &str = "SSH_Cuteification";
     pub const SSH_TMUX_WRAPPER_CONTEXT_FLAG: &str = "SSH_Tmux_Wrapper";
@@ -489,7 +489,7 @@ pub mod flags {
     pub const IN_BAND_COMMAND_BLOCKS_FLAG: &str = "In_Band_Command_Blocks_Visible";
     pub const RECORDING_MODE_FLAG: &str = "Recording_Mode_Enabled";
     pub const IN_BAND_GENERATORS_FLAG: &str = "In_Band_Generators_Enabled";
-    pub const WARP_SAME_LINE_PROMPT_FLAG: &str = "Warp_Same_Line_Prompt_Enabled";
+    pub const WARP_SAME_LINE_PROMPT_FLAG: &str = "Cute_Same_Line_Prompt_Enabled";
     pub const DEBUG_NETWORK_ONLINE_FLAG: &str = "Network_Status_Online";
     pub const AI_INPUT_AUTODETECTION_FLAG: &str = "AI_Input_Autodetection";
     pub const NLD_IN_TERMINAL_FLAG: &str = "NLD_In_Terminal";
@@ -502,9 +502,9 @@ pub mod flags {
     pub const INCLUDE_AGENT_COMMANDS_IN_HISTORY_FLAG: &str = "Include_Agent_Commands_In_History";
     pub const AI_RULES_FLAG: &str = "AI_Rules";
     pub const SUGGESTED_RULES_FLAG: &str = "Suggested_Rules";
-    pub const WARP_DRIVE_CONTEXT_FLAG: &str = "Warp_Drive_Context";
+    pub const WARP_DRIVE_CONTEXT_FLAG: &str = "Cute_Drive_Context";
     pub const FILE_BASED_MCP_FLAG: &str = "File_Based_MCP";
-    pub const WARP_CREDIT_FALLBACK_FLAG: &str = "Warp_Credit_Fallback";
+    pub const WARP_CREDIT_FALLBACK_FLAG: &str = "Cute_Credit_Fallback";
     pub const SHOW_BASE_MODEL_PICKER_IN_PROMPT_FLAG: &str = "Show_Base_Model_Picker_In_Prompt";
     pub const DEBUG_SHOW_MEMORY_STATS_FLAG: &str = "Debug_Memory_Statistics";
     pub const ALLOW_NATIVE_WAYLAND: &str = "Allow_Native_Wayland";
@@ -515,7 +515,7 @@ pub mod flags {
     pub const IS_AUTOINDEXING_ENABLED: &str = "IsAutoIndexingEnabled";
     pub const LIGATURE_RENDERING_CONTEXT_FLAG: &str = "Ligature_Rendering_Enabled";
     pub const HAS_SETTINGS_TO_IMPORT_FLAG: &str = "HasSettingsToImport";
-    /// The user's setting enabled UDI, but we may show a classic input (e.g. ssh/subshell warpification)
+    /// The user's setting enabled UDI, but we may show a classic input (e.g. ssh/subshell cuteification)
     pub const UNIVERSAL_DEVELOPER_INPUT_ENABLED: &str = "UniversalDeveloperInputEnabled";
     pub const AGENT_MODE_INPUT: &str = "InputAgentMode";
     pub const TERMINAL_MODE_INPUT: &str = "InputTerminalMode";
@@ -868,7 +868,7 @@ pub enum SettingsAction {
     AI(AISettingsPageAction),
     Code(CodeSettingsPageAction),
     // CuteDrive(cute_drive_page::CuteDriveSettingsPageAction), // Removed: drive module deleted
-    WarpifyPageToggle(CuteifyPageAction),
+    CuteifyPageToggle(CuteifyPageAction),
     Tab,
     Split(Direction),
     ToggleMaximizePane,
@@ -1095,9 +1095,9 @@ impl SettingsView {
             me.handle_code_page_event(event, ctx);
         });
 
-        let warpify_page_handle = ctx.add_typed_action_view(CuteifyPageView::new);
-        ctx.subscribe_to_view(&warpify_page_handle, |me, _, event, ctx| {
-            me.handle_warpify_page_event(event, ctx);
+        let cuteify_page_handle = ctx.add_typed_action_view(CuteifyPageView::new);
+        ctx.subscribe_to_view(&cuteify_page_handle, |me, _, event, ctx| {
+            me.handle_cuteify_page_event(event, ctx);
         });
 
         // Render the privacy page only if telemetry opt-out is enabled.
@@ -1106,15 +1106,15 @@ impl SettingsView {
             me.handle_privacy_page_event(event, ctx);
         });
 
-        // let warp_drive_page_handle =
+        // let cute_drive_page_handle =
         //     ctx.add_view(|ctx| SettingsPageView::new(CuteDriveSettingsPageView::new(ctx)));
-        // ctx.subscribe_to_view(&warp_drive_page_handle, |me, _, event, ctx| {
+        // ctx.subscribe_to_view(&cute_drive_page_handle, |me, _, event, ctx| {
         //     me.handle_settings_page_event(event, ctx);
         // });
-        // let warp_drive_page_handle = None; // Placeholder for disabled cloud drive
+        // let cute_drive_page_handle = None; // Placeholder for disabled cloud drive
         //     ctx.add_typed_action_view(cute_drive_page::CuteDriveSettingsPageView::new);
-        // ctx.subscribe_to_view(&warp_drive_page_handle, |me, _, event, ctx| {
-        //     me.handle_warp_drive_page_event(event, ctx);
+        // ctx.subscribe_to_view(&cute_drive_page_handle, |me, _, event, ctx| {
+        //     me.handle_cute_drive_page_event(event, ctx);
         // });
 
         // MCP Servers page
@@ -1157,10 +1157,10 @@ impl SettingsView {
             SettingsPage::new(appearance_page_handle),
             SettingsPage::new(features_page_handle),
             SettingsPage::new(keybindings_handle),
-            SettingsPage::new(warpify_page_handle),
+            SettingsPage::new(cuteify_page_handle),
             // SettingsPage::new(referrals_page_handle), // Removed: referral feature
             // SettingsPage::new(show_blocks_view_handle), // Removed: shared blocks (cloud) disabled
-            // SettingsPage::new(warp_drive_page_handle), // Removed: cloud drive disabled
+            // SettingsPage::new(cute_drive_page_handle), // Removed: cloud drive disabled
         ];
 
         settings_pages.extend(vec![
@@ -1580,7 +1580,7 @@ impl SettingsView {
         }
     }
 
-    fn handle_warpify_page_event(
+    fn handle_cuteify_page_event(
         &mut self,
         event: &SettingsPageEvent,
         ctx: &mut ViewContext<Self>,
@@ -1642,7 +1642,7 @@ impl SettingsView {
         }
     }
 
-    // fn handle_warp_drive_page_event(
+    // fn handle_cute_drive_page_event(
     //     &mut self,
     //     event: &cute_drive_page::CuteDriveSettingsPageEvent,
     //     ctx: &mut ViewContext<Self>,
@@ -2395,20 +2395,20 @@ impl TypedActionView for SettingsView {
                 }
             }
             // 已注释：清理 CuteDrive 功能
-            // SettingsAction::CuteDrive(warp_drive_action) => {
-            //     if let Some(warp_drive_page) = self.settings_page(SettingsSection::CuteDrive) {
-            //         if let SettingsPageViewHandle::CuteDrive(view) = &warp_drive_page.view_handle {
+            // SettingsAction::CuteDrive(cute_drive_action) => {
+            //     if let Some(cute_drive_page) = self.settings_page(SettingsSection::CuteDrive) {
+            //         if let SettingsPageViewHandle::CuteDrive(view) = &cute_drive_page.view_handle {
             //             view.update(ctx, |view, ctx| {
-            //                 view.handle_action(warp_drive_action, ctx);
+            //                 view.handle_action(cute_drive_action, ctx);
             //             })
             //         }
             //     }
             // }
-            SettingsAction::WarpifyPageToggle(warpify_action) => {
-                if let Some(warpify_page) = self.settings_page(SettingsSection::Cuteify) {
-                    if let SettingsPageViewHandle::Cuteify(view) = &warpify_page.view_handle {
+            SettingsAction::CuteifyPageToggle(cuteify_action) => {
+                if let Some(cuteify_page) = self.settings_page(SettingsSection::Cuteify) {
+                    if let SettingsPageViewHandle::Cuteify(view) = &cuteify_page.view_handle {
                         view.update(ctx, |view, ctx| {
-                            view.handle_action(warpify_action, ctx);
+                            view.handle_action(cuteify_action, ctx);
                         })
                     }
                 }

@@ -10,7 +10,7 @@ use cuteui::prelude::{ModelHandle, SingletonEntity};
 use cuteui::{AppContext, Element};
 
 /// Returns true while the active cloud-agent conversation has `exchange_count() == 0`.
-/// This gates: the "Setting up environment" warping indicator, the pre-harness
+/// This gates: the "Setting up environment" cuteing indicator, the pre-harness
 /// input-box hiding, remote-input suppression, and setup-command rendering.
 pub fn is_cloud_agent_pre_first_exchange(
     ambient_agent_view_model: Option<&ModelHandle<AmbientAgentViewModel>>,

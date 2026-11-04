@@ -105,10 +105,10 @@ pub fn on_crash_recovery_process_killed() {
 }
 
 /// Handles the crash recovery process "recovering" from a parent crash by:
-/// 1) Renaming the log file from the main process (which just panicked) to `warp.log.old.temp`.
-/// 2) Moving the crash recovery process log (which is located at `warp.log.recovery`) to the usual
-///    path warp logs are located (log_directory/warp.log).
-///    The temp log file (`warp.log.old.temp`) will ultimately be rotated to `warp.log.old.0` the next
+/// 1) Renaming the log file from the main process (which just panicked) to `cute.log.old.temp`.
+/// 2) Moving the crash recovery process log (which is located at `cute.log.recovery`) to the usual
+///    path cute logs are located (log_directory/cute.log).
+///    The temp log file (`cute.log.old.temp`) will ultimately be rotated to `cute.log.old.0` the next
 ///    time [`rotate_log_files`] is called (which will get called when the event loop starts and we
 ///    have access to the `AppContext`)
 pub fn on_parent_process_crash() {
@@ -189,7 +189,7 @@ pub async fn rotate_files(channel_file_name: &str, max_rotation: usize) -> Resul
     // co-locates each old session's final state with its mid-session chunks.
     migrate_previous_session_in_session_chunks(&log_directory, channel_file_name);
 
-    // Rename `warp.log.old.temp` (the temporary file) to `warp.log.old.0`.
+    // Rename `cute.log.old.temp` (the temporary file) to `cute.log.old.0`.
     let temp_file_path = temp_log_file_path(&log_directory);
 
     let _ = fs::rename(
@@ -302,7 +302,7 @@ pub fn init(config: LogConfig) -> Result<()> {
 /// Return the path to the log file that is used within the crash recovery process.
 /// We use a separate log file for the crash recovery process. If the crash
 /// recovery process handles a crash, we'll move the crash recovery process log file to its usual
-/// location at `log_directory/warp.log`.
+/// location at `log_directory/cute.log`.
 fn crash_recovery_process_log_file_path(log_directory: impl AsRef<Path>) -> PathBuf {
     log_directory
         .as_ref()
@@ -323,7 +323,7 @@ pub fn log_file_path() -> Result<PathBuf> {
     Ok(main_process_log_file_path(&dir))
 }
 
-/// Collects paths to the current warp instance's log file and any older
+/// Collects paths to the current cute instance's log file and any older
 /// log files (up to 6 retained, all potentially useful for debugging).
 ///
 /// Returned ordering is newest-first, grouped by session:
@@ -422,7 +422,7 @@ fn collect_log_paths_in(log_directory: &Path, logfile_name: &str) -> Result<Vec<
 
     if files.is_empty() {
         return Err(anyhow::anyhow!(
-            "No warp logs were found for {logfile_name}"
+            "No cute logs were found for {logfile_name}"
         ));
     }
 
@@ -495,7 +495,7 @@ fn sentry_log_filter(md: &log::Metadata) -> sentry_log::LogFilter {
 
         // Filter out logs from the crash-reporting implementation, in case it logs
         // anything in the process of forwarding logs to Sentry.
-        t if t.starts_with("warp::crash_reporting::") => sentry_log::LogFilter::Ignore,
+        t if t.starts_with("cute::crash_reporting::") => sentry_log::LogFilter::Ignore,
 
         _ => sentry_log::default_filter(md),
     }
@@ -507,7 +507,7 @@ fn init_internal(
     log_destination: Option<LogDestination>,
     max_file_size_bytes: Option<u64>,
 ) -> Result<()> {
-    /// Returns an empty file named `warp.log` to log the current execution, and
+    /// Returns an empty file named `cute.log` to log the current execution, and
     /// renames the previous execution's log to a temporary name.
     fn setup_log_files_for_current_execution(
         log_directory: &Path,
@@ -517,13 +517,13 @@ fn init_internal(
 
         let main_log_path = if is_from_crash_recovery_process {
             // Use a temporary file for logs within the crash recovery process. We intentionally do
-            // not rename the old main log file to `warp.log.temp` like we do below because this
+            // not rename the old main log file to `cute.log.temp` like we do below because this
             // would result in us moving the log file of the parent process.
             crash_recovery_process_log_file_path(log_directory)
         } else {
             let main_log_path = main_process_log_file_path(log_directory);
 
-            // Rename the old main log file to `warp.log.temp`.
+            // Rename the old main log file to `cute.log.temp`.
             // We rotate the log files later in the background to make fewer blocking calls.
             let _ = fs::rename(main_log_path.clone(), temp_log_file_path(log_directory));
             main_log_path
@@ -590,7 +590,7 @@ fn init_internal(
         // Crash-recovery logs are short-lived (the file is renamed into place
         // by the parent on crash, and otherwise deleted on clean exit), so
         // skip in-session rotation for them — `max_file_size_bytes` only
-        // applies to the main process's `warp.log`.
+        // applies to the main process's `cute.log`.
         let target: Box<dyn std::io::Write + Send + 'static> = if is_from_crash_recovery_process {
             Box::new(file)
         } else {
@@ -697,14 +697,14 @@ mod tests {
     #[test]
     fn collects_active_in_session_and_old_logs_in_expected_order() {
         let tmp = tempfile::tempdir().unwrap();
-        let active = touch(tmp.path(), "warp.log");
-        let in_session_0 = touch(tmp.path(), "warp.log.in_session.0");
-        let in_session_1 = touch(tmp.path(), "warp.log.in_session.1");
-        let in_session_2 = touch(tmp.path(), "warp.log.in_session.2");
-        let old_0 = touch(tmp.path(), "warp.log.old.0");
-        let old_1 = touch(tmp.path(), "warp.log.old.1");
+        let active = touch(tmp.path(), "cute.log");
+        let in_session_0 = touch(tmp.path(), "cute.log.in_session.0");
+        let in_session_1 = touch(tmp.path(), "cute.log.in_session.1");
+        let in_session_2 = touch(tmp.path(), "cute.log.in_session.2");
+        let old_0 = touch(tmp.path(), "cute.log.old.0");
+        let old_1 = touch(tmp.path(), "cute.log.old.1");
 
-        let paths = collect_log_paths_in(tmp.path(), "warp.log").unwrap();
+        let paths = collect_log_paths_in(tmp.path(), "cute.log").unwrap();
 
         assert_eq!(
             paths,
@@ -722,9 +722,9 @@ mod tests {
     #[test]
     fn includes_in_session_logs_even_when_no_active_or_old_logs_exist() {
         let tmp = tempfile::tempdir().unwrap();
-        let in_session_0 = touch(tmp.path(), "warp.log.in_session.0");
+        let in_session_0 = touch(tmp.path(), "cute.log.in_session.0");
 
-        let paths = collect_log_paths_in(tmp.path(), "warp.log").unwrap();
+        let paths = collect_log_paths_in(tmp.path(), "cute.log").unwrap();
 
         assert_eq!(paths, vec![in_session_0]);
     }
@@ -732,14 +732,14 @@ mod tests {
     #[test]
     fn ignores_unrelated_files_and_malformed_suffixes() {
         let tmp = tempfile::tempdir().unwrap();
-        let active = touch(tmp.path(), "warp.log");
-        touch(tmp.path(), "warp.log.in_session.abc"); // not a number
-        touch(tmp.path(), "warp.log.in_session."); // empty suffix
-        touch(tmp.path(), "warp.log.old.xyz"); // not a number
+        let active = touch(tmp.path(), "cute.log");
+        touch(tmp.path(), "cute.log.in_session.abc"); // not a number
+        touch(tmp.path(), "cute.log.in_session."); // empty suffix
+        touch(tmp.path(), "cute.log.old.xyz"); // not a number
         touch(tmp.path(), "other.log"); // unrelated
-        touch(tmp.path(), "warp.log.old.temp"); // matches old. prefix but non-numeric
+        touch(tmp.path(), "cute.log.old.temp"); // matches old. prefix but non-numeric
 
-        let paths = collect_log_paths_in(tmp.path(), "warp.log").unwrap();
+        let paths = collect_log_paths_in(tmp.path(), "cute.log").unwrap();
 
         assert_eq!(paths, vec![active]);
     }
@@ -747,8 +747,8 @@ mod tests {
     #[test]
     fn errors_when_directory_is_empty() {
         let tmp = tempfile::tempdir().unwrap();
-        let err = collect_log_paths_in(tmp.path(), "warp.log").unwrap_err();
-        assert!(err.to_string().contains("No warp logs were found"));
+        let err = collect_log_paths_in(tmp.path(), "cute.log").unwrap_err();
+        assert!(err.to_string().contains("No cute logs were found"));
     }
 
     #[test]
@@ -756,12 +756,12 @@ mod tests {
         // Beta/preview channels use a different base name; make sure scanning
         // is gated on that name and doesn't pick up the wrong channel's files.
         let tmp = tempfile::tempdir().unwrap();
-        let active = touch(tmp.path(), "warp_preview.log");
-        let in_session_0 = touch(tmp.path(), "warp_preview.log.in_session.0");
-        touch(tmp.path(), "warp.log"); // different channel — must be ignored
-        touch(tmp.path(), "warp.log.in_session.0");
+        let active = touch(tmp.path(), "cute_preview.log");
+        let in_session_0 = touch(tmp.path(), "cute_preview.log.in_session.0");
+        touch(tmp.path(), "cute.log"); // different channel — must be ignored
+        touch(tmp.path(), "cute.log.in_session.0");
 
-        let paths = collect_log_paths_in(tmp.path(), "warp_preview.log").unwrap();
+        let paths = collect_log_paths_in(tmp.path(), "cute_preview.log").unwrap();
 
         assert_eq!(paths, vec![active, in_session_0]);
     }
@@ -773,15 +773,15 @@ mod tests {
         // immediately followed by its .old.K.in_session.M chunks before
         // moving on to .old.{K+1}.
         let tmp = tempfile::tempdir().unwrap();
-        let active = touch(tmp.path(), "warp.log");
-        let cur_in_session_0 = touch(tmp.path(), "warp.log.in_session.0");
-        let old_0 = touch(tmp.path(), "warp.log.old.0");
-        let old_0_chunk_0 = touch(tmp.path(), "warp.log.old.0.in_session.0");
-        let old_0_chunk_1 = touch(tmp.path(), "warp.log.old.0.in_session.1");
-        let old_1 = touch(tmp.path(), "warp.log.old.1");
-        let old_1_chunk_0 = touch(tmp.path(), "warp.log.old.1.in_session.0");
+        let active = touch(tmp.path(), "cute.log");
+        let cur_in_session_0 = touch(tmp.path(), "cute.log.in_session.0");
+        let old_0 = touch(tmp.path(), "cute.log.old.0");
+        let old_0_chunk_0 = touch(tmp.path(), "cute.log.old.0.in_session.0");
+        let old_0_chunk_1 = touch(tmp.path(), "cute.log.old.0.in_session.1");
+        let old_1 = touch(tmp.path(), "cute.log.old.1");
+        let old_1_chunk_0 = touch(tmp.path(), "cute.log.old.1.in_session.0");
 
-        let paths = collect_log_paths_in(tmp.path(), "warp.log").unwrap();
+        let paths = collect_log_paths_in(tmp.path(), "cute.log").unwrap();
 
         assert_eq!(
             paths,
@@ -803,10 +803,10 @@ mod tests {
         // remain (e.g. truncated by manual cleanup), the chunks should
         // still be bundled rather than silently dropped.
         let tmp = tempfile::tempdir().unwrap();
-        let active = touch(tmp.path(), "warp.log");
-        let orphan_chunk = touch(tmp.path(), "warp.log.old.3.in_session.0");
+        let active = touch(tmp.path(), "cute.log");
+        let orphan_chunk = touch(tmp.path(), "cute.log.old.3.in_session.0");
 
-        let paths = collect_log_paths_in(tmp.path(), "warp.log").unwrap();
+        let paths = collect_log_paths_in(tmp.path(), "cute.log").unwrap();
 
         assert_eq!(paths, vec![active, orphan_chunk]);
     }
@@ -816,27 +816,27 @@ mod tests {
         // Mid-session chunks from the previous session belong with the
         // .old.0 slot that holds that session's final-state log.
         let tmp = tempfile::tempdir().unwrap();
-        touch(tmp.path(), "warp.log.in_session.0");
-        touch(tmp.path(), "warp.log.in_session.1");
-        touch(tmp.path(), "warp.log.in_session.2");
+        touch(tmp.path(), "cute.log.in_session.0");
+        touch(tmp.path(), "cute.log.in_session.1");
+        touch(tmp.path(), "cute.log.in_session.2");
 
-        migrate_previous_session_in_session_chunks(tmp.path(), "warp.log");
+        migrate_previous_session_in_session_chunks(tmp.path(), "cute.log");
 
-        assert!(tmp.path().join("warp.log.old.0.in_session.0").is_file());
-        assert!(tmp.path().join("warp.log.old.0.in_session.1").is_file());
-        assert!(tmp.path().join("warp.log.old.0.in_session.2").is_file());
+        assert!(tmp.path().join("cute.log.old.0.in_session.0").is_file());
+        assert!(tmp.path().join("cute.log.old.0.in_session.1").is_file());
+        assert!(tmp.path().join("cute.log.old.0.in_session.2").is_file());
         // Bare .in_session.* slots are free for the new session.
-        assert!(!tmp.path().join("warp.log.in_session.0").exists());
-        assert!(!tmp.path().join("warp.log.in_session.1").exists());
-        assert!(!tmp.path().join("warp.log.in_session.2").exists());
+        assert!(!tmp.path().join("cute.log.in_session.0").exists());
+        assert!(!tmp.path().join("cute.log.in_session.1").exists());
+        assert!(!tmp.path().join("cute.log.in_session.2").exists());
     }
 
     #[test]
     fn migrate_previous_session_is_a_noop_when_no_in_session_chunks_exist() {
         let tmp = tempfile::tempdir().unwrap();
-        let unrelated = touch(tmp.path(), "warp.log");
+        let unrelated = touch(tmp.path(), "cute.log");
 
-        migrate_previous_session_in_session_chunks(tmp.path(), "warp.log");
+        migrate_previous_session_in_session_chunks(tmp.path(), "cute.log");
 
         // Active log untouched; no spurious .old.0.in_session.* files.
         assert!(unrelated.is_file());
@@ -846,7 +846,7 @@ mod tests {
             .any(|e| {
                 e.file_name()
                     .to_string_lossy()
-                    .starts_with("warp.log.old.0.in_session.")
+                    .starts_with("cute.log.old.0.in_session.")
             });
         assert!(!any_nested);
     }
@@ -854,15 +854,15 @@ mod tests {
     #[test]
     fn migrate_previous_session_ignores_malformed_in_session_filenames() {
         let tmp = tempfile::tempdir().unwrap();
-        let real = touch(tmp.path(), "warp.log.in_session.0");
-        let bogus_a = touch(tmp.path(), "warp.log.in_session.abc");
-        let bogus_b = touch(tmp.path(), "warp.log.in_session.");
-        let unrelated = touch(tmp.path(), "warp.log.in_session.0.weird"); // not a usize
+        let real = touch(tmp.path(), "cute.log.in_session.0");
+        let bogus_a = touch(tmp.path(), "cute.log.in_session.abc");
+        let bogus_b = touch(tmp.path(), "cute.log.in_session.");
+        let unrelated = touch(tmp.path(), "cute.log.in_session.0.weird"); // not a usize
 
-        migrate_previous_session_in_session_chunks(tmp.path(), "warp.log");
+        migrate_previous_session_in_session_chunks(tmp.path(), "cute.log");
 
         assert!(!real.exists()); // moved
-        assert!(tmp.path().join("warp.log.old.0.in_session.0").is_file());
+        assert!(tmp.path().join("cute.log.old.0.in_session.0").is_file());
         // Malformed entries are left where they are.
         assert!(bogus_a.is_file());
         assert!(bogus_b.is_file());
@@ -872,41 +872,41 @@ mod tests {
     #[test]
     fn shift_nested_chunks_renames_old_n_in_session_to_old_n_plus_1() {
         let tmp = tempfile::tempdir().unwrap();
-        touch(tmp.path(), "warp.log.old.0.in_session.0");
-        touch(tmp.path(), "warp.log.old.0.in_session.1");
+        touch(tmp.path(), "cute.log.old.0.in_session.0");
+        touch(tmp.path(), "cute.log.old.0.in_session.1");
 
-        shift_old_session_in_session_chunks(tmp.path(), "warp.log", 0);
+        shift_old_session_in_session_chunks(tmp.path(), "cute.log", 0);
 
-        assert!(tmp.path().join("warp.log.old.1.in_session.0").is_file());
-        assert!(tmp.path().join("warp.log.old.1.in_session.1").is_file());
-        assert!(!tmp.path().join("warp.log.old.0.in_session.0").exists());
-        assert!(!tmp.path().join("warp.log.old.0.in_session.1").exists());
+        assert!(tmp.path().join("cute.log.old.1.in_session.0").is_file());
+        assert!(tmp.path().join("cute.log.old.1.in_session.1").is_file());
+        assert!(!tmp.path().join("cute.log.old.0.in_session.0").exists());
+        assert!(!tmp.path().join("cute.log.old.0.in_session.1").exists());
     }
 
     #[test]
     fn shift_nested_chunks_only_touches_the_requested_slot() {
         // Shifting slot 0 must not disturb slot 1's nested chunks.
         let tmp = tempfile::tempdir().unwrap();
-        touch(tmp.path(), "warp.log.old.0.in_session.0");
-        let slot1_chunk = touch(tmp.path(), "warp.log.old.1.in_session.0");
+        touch(tmp.path(), "cute.log.old.0.in_session.0");
+        let slot1_chunk = touch(tmp.path(), "cute.log.old.1.in_session.0");
 
-        shift_old_session_in_session_chunks(tmp.path(), "warp.log", 0);
+        shift_old_session_in_session_chunks(tmp.path(), "cute.log", 0);
 
-        assert!(tmp.path().join("warp.log.old.1.in_session.0").is_file());
-        assert_eq!(tmp.path().join("warp.log.old.1.in_session.0"), slot1_chunk);
+        assert!(tmp.path().join("cute.log.old.1.in_session.0").is_file());
+        assert_eq!(tmp.path().join("cute.log.old.1.in_session.0"), slot1_chunk);
     }
 
     #[test]
     fn remove_nested_chunks_deletes_every_chunk_of_the_target_slot() {
         let tmp = tempfile::tempdir().unwrap();
-        touch(tmp.path(), "warp.log.old.4.in_session.0");
-        touch(tmp.path(), "warp.log.old.4.in_session.1");
-        let survivor = touch(tmp.path(), "warp.log.old.3.in_session.0");
+        touch(tmp.path(), "cute.log.old.4.in_session.0");
+        touch(tmp.path(), "cute.log.old.4.in_session.1");
+        let survivor = touch(tmp.path(), "cute.log.old.3.in_session.0");
 
-        remove_old_session_in_session_chunks(tmp.path(), "warp.log", 4);
+        remove_old_session_in_session_chunks(tmp.path(), "cute.log", 4);
 
-        assert!(!tmp.path().join("warp.log.old.4.in_session.0").exists());
-        assert!(!tmp.path().join("warp.log.old.4.in_session.1").exists());
+        assert!(!tmp.path().join("cute.log.old.4.in_session.0").exists());
+        assert!(!tmp.path().join("cute.log.old.4.in_session.1").exists());
         // Other slots' chunks are untouched.
         assert!(survivor.is_file());
     }

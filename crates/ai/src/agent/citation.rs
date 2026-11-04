@@ -14,10 +14,10 @@ impl Display for AIAgentCitation {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             AIAgentCitation::CuteDriveObject { uid } => {
-                write!(f, "Warp Drive Object: {uid}")
+                write!(f, "Cute Drive Object: {uid}")
             }
             AIAgentCitation::CuteDocumentation { path } => {
-                write!(f, "Warp Documentation: {path}")
+                write!(f, "Cute Documentation: {path}")
             }
             AIAgentCitation::WebPage { url } => {
                 write!(f, "Web Page: {url}")

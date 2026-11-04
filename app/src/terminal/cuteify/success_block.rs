@@ -33,12 +33,12 @@ pub enum CuteifySuccessBlockEvent {
 
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub enum CuteifySuccessBlockAction {
-    ClearAutoWarpifySnippet,
+    ClearAutoCuteifySnippet,
     OpenCuteifySettings,
     OpenUrl(String),
 }
 
-struct AutoWarpifySnippet {
+struct AutoCuteifySnippet {
     /// On subshell initialization, this will contain the output grid to display,
     /// containing info like how to auto-cuteify the subshell.
     output_grid: Cow<'static, str>,
@@ -56,7 +56,7 @@ pub struct CuteifySuccessBlock {
     source: CuteificationSource,
     spawning_command: String,
     learn_more_link_mouse_states: MouseStateHandle,
-    auto_cuteify_snippet: Option<AutoWarpifySnippet>,
+    auto_cuteify_snippet: Option<AutoCuteifySnippet>,
 }
 
 impl CuteifySuccessBlock {
@@ -86,7 +86,7 @@ impl CuteifySuccessBlock {
             None
         } else {
             subshell_info.and_then(|subshell_info| {
-                // If warpification wasn't triggered automatically, show a snippet about
+                // If cuteification wasn't triggered automatically, show a snippet about
                 // how to automatically cuteify.
                 (!subshell_info.was_triggered_by_rc_file_snippet).then(|| {
                     let (command, is_executable) = subshell_bootstrap_success_block_bytes(
@@ -111,11 +111,11 @@ impl CuteifySuccessBlock {
             })
         };
         let auto_cuteify_snippet = auto_cuteify_snippet.map(|(output_grid, can_write_to_rc)| {
-            AutoWarpifySnippet {
+            AutoCuteifySnippet {
                 description: (if !output_grid.is_empty() {
                     "Run the following to automatically Cuteify in the future:"
                 } else {
-                    "In remote subshells, Warp runs commands in the background to power completions, syntax highlighting, and other features."
+                    "In remote subshells, Cute runs commands in the background to power completions, syntax highlighting, and other features."
                 }).into(),
                 output_grid: output_grid.into(),
                 selection_handle: Default::default(),
@@ -153,8 +153,8 @@ impl CuteifySuccessBlock {
 
     pub fn render_title_ui(&self, theme: &CuteTheme, appearance: &Appearance) -> Box<dyn Element> {
         let header_contents = render::build_header_row(
-            "Session Warpified",
-            Icon::new(UiIcon::Warp.into(), theme.active_ui_detail()),
+            "Session Cuteified",
+            Icon::new(UiIcon::Cute.into(), theme.active_ui_detail()),
             theme,
             appearance,
         )
@@ -212,8 +212,8 @@ impl CuteifySuccessBlock {
             .finish()
     }
 
-    /// Fired when a block ends and we are not in a Warpified session.
-    pub fn on_warpified_session_complete(&mut self, ctx: &mut ViewContext<Self>) {
+    /// Fired when a block ends and we are not in a Cuteified session.
+    pub fn on_cuteified_session_complete(&mut self, ctx: &mut ViewContext<Self>) {
         self.clear_auto_cuteify_snippet(ctx);
     }
 
@@ -249,7 +249,7 @@ impl CuteifySuccessBlock {
                         code_snippet.to_string(),
                     ));
 
-                    ctx.dispatch_typed_action(CuteifySuccessBlockAction::ClearAutoWarpifySnippet);
+                    ctx.dispatch_typed_action(CuteifySuccessBlockAction::ClearAutoCuteifySnippet);
                 }
             })),
             Some(Box::new({
@@ -309,7 +309,7 @@ impl Entity for CuteifySuccessBlock {
     type Event = CuteifySuccessBlockEvent;
 }
 
-pub const WARPIFY_SUCCESS_BLOCK_VISIBLE_KEY: &str = "WarpifySuccessBlockVisible";
+pub const WARPIFY_SUCCESS_BLOCK_VISIBLE_KEY: &str = "CuteifySuccessBlockVisible";
 
 impl View for CuteifySuccessBlock {
     fn ui_name() -> &'static str {
@@ -349,7 +349,7 @@ impl TypedActionView for CuteifySuccessBlock {
             CuteifySuccessBlockAction::OpenUrl(url) => {
                 ctx.open_url(url);
             }
-            CuteifySuccessBlockAction::ClearAutoWarpifySnippet => {
+            CuteifySuccessBlockAction::ClearAutoCuteifySnippet => {
                 self.clear_auto_cuteify_snippet(ctx);
             }
         }

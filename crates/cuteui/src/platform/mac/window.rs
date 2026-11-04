@@ -106,7 +106,7 @@ impl platform::WindowManager for WindowManager {
     }
 
     fn app_is_active(&self) -> bool {
-        let res: BOOL = unsafe { msg_send![app::get_warp_app(), isActive] };
+        let res: BOOL = unsafe { msg_send![app::get_cute_app(), isActive] };
         res == YES
     }
 
@@ -230,7 +230,7 @@ impl platform::WindowManager for WindowManager {
             let mut result = Vec::with_capacity(count as usize);
             for i in 0..count {
                 let window: id = ordered_windows.objectAtIndex(i);
-                if is_warp_window(window) == YES {
+                if is_cute_window(window) == YES {
                     result.push(get_window_state(&*window).window_id);
                 }
             }
@@ -416,27 +416,27 @@ mod Ivar {
 // Declarations of functions implemented in ObjC files.
 // These signatures must be manually synced - there's no type checking here.
 extern "C" {
-    fn create_warp_nswindow(
+    fn create_cute_nswindow(
         contentRect: NSRect,
         metalDevice: id,
         hideTitleBar: BOOL,
         backgroundBlurRadiusPixels: u8,
         testMode: BOOL,
     ) -> id;
-    fn create_warp_nspanel(
+    fn create_cute_nspanel(
         contentRect: NSRect,
         metalDevice: id,
         hideTitleBar: BOOL,
         backgroundBlurRadiusPixels: u8,
         testMode: BOOL,
     ) -> id;
-    fn is_warp_window(window: id) -> BOOL;
+    fn is_cute_window(window: id) -> BOOL;
     fn get_frontmost_window() -> id;
     fn set_accessibility_contents(
         window: id,
         value: id,    /* NSString */
         help: id,     /* NSString */
-        warpRole: id, /* NSString */
+        cuteRole: id, /* NSString */
         setFrame: BOOL,
         frame: NSRect,
     );
@@ -537,7 +537,7 @@ impl Window {
 
             let native_window: id = match options.style {
                 WindowStyle::Pin => {
-                    let panel: id = create_warp_nspanel(
+                    let panel: id = create_cute_nspanel(
                         frame,
                         metal_device_ptr,
                         options.hide_title_bar as BOOL,
@@ -550,7 +550,7 @@ impl Window {
                     let _: () = msg_send![panel, positionPinnedPanel];
                     panel
                 }
-                _ => create_warp_nswindow(
+                _ => create_cute_nswindow(
                     frame,
                     metal_device_ptr,
                     options.hide_title_bar as BOOL,
@@ -602,7 +602,7 @@ impl Window {
             (*native_window_delegate).set_ivar(WINDOW_STATE_IVAR, Ivar::from_state(&window_state));
 
             // Set the initial scale properly.
-            warp_view_did_change_backing_properties(&*native_view, true);
+            cute_view_did_change_backing_properties(&*native_view, true);
 
             match options.style {
                 WindowStyle::Normal | WindowStyle::Pin => {
@@ -647,7 +647,7 @@ impl Window {
     pub fn active_window_id() -> Option<WindowId> {
         unsafe {
             let native_window = Self::key_window()?;
-            let is_ours: bool = is_warp_window(native_window) == YES;
+            let is_ours: bool = is_cute_window(native_window) == YES;
             if is_ours {
                 Some(get_window_state(&*native_window).window_id)
             } else {
@@ -659,7 +659,7 @@ impl Window {
     pub fn frontmost_window_id() -> Option<WindowId> {
         unsafe {
             let native_window: id = get_frontmost_window();
-            let is_ours: bool = is_warp_window(native_window) == YES;
+            let is_ours: bool = is_cute_window(native_window) == YES;
             if is_ours {
                 Some(get_window_state(&*native_window).window_id)
             } else {
@@ -683,7 +683,7 @@ impl Window {
             let Some(native_window) = Self::key_window() else {
                 return;
             };
-            let is_ours: bool = is_warp_window(native_window) == YES;
+            let is_ours: bool = is_cute_window(native_window) == YES;
             if is_ours {
                 Self::send_close_ime_msg(&*native_window);
             }
@@ -770,7 +770,7 @@ impl Window {
             let Some(native_window) = Self::key_window() else {
                 return false;
             };
-            let is_ours: bool = is_warp_window(native_window) == YES;
+            let is_ours: bool = is_cute_window(native_window) == YES;
             if is_ours {
                 get_window_state(&*native_window).ime_active.get()
             } else {
@@ -784,7 +784,7 @@ impl Window {
             let Some(native_window) = Self::key_window() else {
                 return;
             };
-            if is_warp_window(native_window) == YES {
+            if is_cute_window(native_window) == YES {
                 let frame = if let Some(frame) = content.frame {
                     RectF::new(
                         transform_origin_from_rect_coord_to_frame_coord(
@@ -821,7 +821,7 @@ impl Window {
             let windows: id = msg_send![NSApp(), windows];
             for i in 0..windows.count() {
                 let window: id = windows.objectAtIndex(i);
-                if is_warp_window(window) == YES {
+                if is_cute_window(window) == YES {
                     set_window_background_blur_radius(window, blur_radius_pixels)
                 }
             }
@@ -861,7 +861,7 @@ impl Window {
         (0..windows.count())
             .find(|i| {
                 let window: id = windows.objectAtIndex(*i);
-                let is_ours: bool = is_warp_window(window) == YES;
+                let is_ours: bool = is_cute_window(window) == YES;
 
                 is_ours && get_window_state(&*window).window_id == window_id
             })
@@ -1196,7 +1196,7 @@ impl WindowExt for &dyn platform::Window {
 }
 
 #[no_mangle]
-extern "C-unwind" fn warp_view_did_change_backing_properties(this: &Object, async_callback: bool) {
+extern "C-unwind" fn cute_view_did_change_backing_properties(this: &Object, async_callback: bool) {
     let window;
     unsafe {
         window = get_window_state(this);
@@ -1241,7 +1241,7 @@ extern "C-unwind" fn warp_view_did_change_backing_properties(this: &Object, asyn
 }
 
 #[no_mangle]
-pub extern "C-unwind" fn warp_get_accessibility_contents(object: &mut Object) -> id {
+pub extern "C-unwind" fn cute_get_accessibility_contents(object: &mut Object) -> id {
     let state = unsafe { get_window_state(object) };
     let window_id = state.window_id;
     let accessibility_data = app::callback_dispatcher()
@@ -1254,7 +1254,7 @@ pub extern "C-unwind" fn warp_get_accessibility_contents(object: &mut Object) ->
 }
 
 #[no_mangle]
-pub extern "C-unwind" fn warp_ime_position(object: &mut Object, content_rect: NSRect) -> NSRect {
+pub extern "C-unwind" fn cute_ime_position(object: &mut Object, content_rect: NSRect) -> NSRect {
     let state = unsafe { get_window_state(object) };
 
     let cursor_info = app::callback_dispatcher()
@@ -1283,7 +1283,7 @@ pub extern "C-unwind" fn warp_ime_position(object: &mut Object, content_rect: NS
 }
 
 #[no_mangle]
-extern "C-unwind" fn warp_view_set_frame_size(this: &Object, size: NSSize, async_callback: bool) {
+extern "C-unwind" fn cute_view_set_frame_size(this: &Object, size: NSSize, async_callback: bool) {
     let window;
     unsafe {
         window = get_window_state(this);
@@ -1322,7 +1322,7 @@ extern "C-unwind" fn warp_view_set_frame_size(this: &Object, size: NSSize, async
 }
 
 #[no_mangle]
-extern "C-unwind" fn warp_update_layer(this: &Object) {
+extern "C-unwind" fn cute_update_layer(this: &Object) {
     if !app::callback_dispatcher().can_borrow_mut() {
         #[cfg(debug_assertions)]
         log::warn!(
@@ -1357,19 +1357,19 @@ extern "C-unwind" fn warp_update_layer(this: &Object) {
             "Should not be holding a borrow of the scene RefCell before beginning to render."
         );
 
-        // SAFETY: warp_update_layer should only be invoked for windows
+        // SAFETY: cute_update_layer should only be invoked for windows
         // created via Window::open(), which always sets a non-None device.
         let device = window
             .device
             .as_ref()
-            .expect("warp_update_layer should not be called for a window that has no real display");
-        // SAFETY: warp_update_layer is only invoked by the event loop,
+            .expect("cute_update_layer should not be called for a window that has no real display");
+        // SAFETY: cute_update_layer is only invoked by the event loop,
         // which should never attempt to draw a window while it is already
         // being drawn.
         let mut renderer_manager = window
             .renderer_manager
             .as_ref()
-            .expect("warp_update_layer should never be called twice in parallel")
+            .expect("cute_update_layer should never be called twice in parallel")
             .borrow_mut();
         let renderer = renderer_manager.renderer_for_device(device, window.physical_size());
 
@@ -1385,7 +1385,7 @@ extern "C-unwind" fn warp_update_layer(this: &Object) {
 
 /// Returns whether this event was handled.
 #[no_mangle]
-extern "C-unwind" fn warp_handle_view_event(
+extern "C-unwind" fn cute_handle_view_event(
     this: &Object,
     native_event: id,
     composing_state: bool,
@@ -1430,7 +1430,7 @@ extern "C-unwind" fn warp_handle_view_event(
 /// gain focus.
 /// Returns whether this event was handled.
 #[no_mangle]
-extern "C-unwind" fn warp_handle_first_mouse_event(this: &Object, native_event: id) -> bool {
+extern "C-unwind" fn cute_handle_first_mouse_event(this: &Object, native_event: id) -> bool {
     let window = unsafe { get_window_state(this) };
     let event =
         unsafe { super::event::from_native(native_event, Some(window.logical_size().y()), true) };
@@ -1444,7 +1444,7 @@ extern "C-unwind" fn warp_handle_first_mouse_event(this: &Object, native_event: 
 }
 
 #[no_mangle]
-extern "C-unwind" fn warp_handle_insert_text(this: &Object, characters: id) {
+extern "C-unwind" fn cute_handle_insert_text(this: &Object, characters: id) {
     let string = unsafe { to_string(characters) };
     let window = unsafe { get_window_state(this) };
     app::callback_dispatcher()
@@ -1453,7 +1453,7 @@ extern "C-unwind" fn warp_handle_insert_text(this: &Object, characters: id) {
 }
 
 #[no_mangle]
-extern "C-unwind" fn warp_handle_drag_and_drop(this: &Object, paths: id, point: NSPoint) {
+extern "C-unwind" fn cute_handle_drag_and_drop(this: &Object, paths: id, point: NSPoint) {
     let paths = unsafe {
         (0..paths.count())
             .map(|i| {
@@ -1471,7 +1471,7 @@ extern "C-unwind" fn warp_handle_drag_and_drop(this: &Object, paths: id, point: 
 }
 
 #[no_mangle]
-extern "C-unwind" fn warp_handle_file_drag(this: &Object, point: NSPoint) {
+extern "C-unwind" fn cute_handle_file_drag(this: &Object, point: NSPoint) {
     let window = unsafe { get_window_state(this) };
     let location = vec2f(point.x as f32, window.logical_size().y() - point.y as f32);
 
@@ -1481,7 +1481,7 @@ extern "C-unwind" fn warp_handle_file_drag(this: &Object, point: NSPoint) {
 }
 
 #[no_mangle]
-extern "C-unwind" fn warp_handle_file_drag_exit(this: &Object) {
+extern "C-unwind" fn cute_handle_file_drag_exit(this: &Object) {
     let window = unsafe { get_window_state(this) };
 
     app::callback_dispatcher()
@@ -1490,7 +1490,7 @@ extern "C-unwind" fn warp_handle_file_drag_exit(this: &Object) {
 }
 
 #[no_mangle]
-extern "C-unwind" fn warp_update_ime_state(this: &mut Object, ime_active: bool) {
+extern "C-unwind" fn cute_update_ime_state(this: &mut Object, ime_active: bool) {
     let state = unsafe { get_window_state(this) };
     state.ime_active.set(ime_active);
 }
@@ -1504,7 +1504,7 @@ fn nsrange_to_rust_range(ns_range: NSRange) -> std::ops::Range<usize> {
 }
 
 #[no_mangle]
-extern "C-unwind" fn warp_marked_text_updated(
+extern "C-unwind" fn cute_marked_text_updated(
     this: &mut Object,
     marked_text: id,
     selected_range: NSRange,
@@ -1521,7 +1521,7 @@ extern "C-unwind" fn warp_marked_text_updated(
 }
 
 #[no_mangle]
-extern "C-unwind" fn warp_marked_text_cleared(this: &mut Object) {
+extern "C-unwind" fn cute_marked_text_cleared(this: &mut Object) {
     let state = unsafe { get_window_state(&*this) };
     app::callback_dispatcher()
         .for_window(&Window(state.clone()))
@@ -1529,7 +1529,7 @@ extern "C-unwind" fn warp_marked_text_cleared(this: &mut Object) {
 }
 
 #[no_mangle]
-pub extern "C-unwind" fn warp_dispatch_standard_action(this: id, tag: NSInteger) {
+pub extern "C-unwind" fn cute_dispatch_standard_action(this: id, tag: NSInteger) {
     if let Some(action) = StandardAction::from_isize(tag as isize) {
         let state = unsafe { get_window_state(&*this) };
         app::callback_dispatcher()
@@ -1539,7 +1539,7 @@ pub extern "C-unwind" fn warp_dispatch_standard_action(this: id, tag: NSInteger)
 }
 
 #[no_mangle]
-pub extern "C-unwind" fn warp_app_window_moved(this: id, rect: NSRect) {
+pub extern "C-unwind" fn cute_app_window_moved(this: id, rect: NSRect) {
     let state = unsafe { get_window_state(&*this) };
     let point = Vector2F::new(rect.origin.x as f32, rect.origin.y as f32);
     let size = Vector2F::new(rect.size.width as f32, rect.size.height as f32);
@@ -1574,7 +1574,7 @@ unsafe fn remove_state_ivar_from_object(object: &mut Object) -> Rc<WindowState> 
 // because its retain count has dropped to zero. This is our chance to release
 // our Rust resources. Do not call this manually.
 #[no_mangle]
-pub extern "C-unwind" fn warp_dealloc_window(native_window: &mut Object) {
+pub extern "C-unwind" fn cute_dealloc_window(native_window: &mut Object) {
     log::info!("dealloc native window {native_window:p}");
     let state;
     unsafe {

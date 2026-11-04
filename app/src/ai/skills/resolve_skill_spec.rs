@@ -1,6 +1,6 @@
 //! Skill resolution for agent runs.
 //!
-//! This module exists primarily for `warp agent run --skill ...` (and related flows) where we need to
+//! This module exists primarily for `cute agent run --skill ...` (and related flows) where we need to
 //! resolve a CLI-provided `--skill` specifier (`SkillSpec`) into a concrete `SKILL.md` file and its
 //! parsed instruction body.
 //!

@@ -1,6 +1,6 @@
 //! Skill provider definitions and utilities.
 //!
-//! This module defines the supported skill providers (i.e. Agents, Claude, Codex, Warp) and their
+//! This module defines the supported skill providers (i.e. Agents, Claude, Codex, Cute) and their
 //! associated skills directory paths. It provides utilities for looking up providers
 //! from paths and vice versa.
 use std::path::{Path, PathBuf};
@@ -15,7 +15,7 @@ use cute_core::ui::theme::Fill;
 use cute_util::local_or_remote_path::LocalOrRemotePath;
 use cute_util::standardized_path::StandardizedPath;
 
-/// Represents a skill provider/origin (Agents, Claude, Codex, or Warp).
+/// Represents a skill provider/origin (Agents, Claude, Codex, or Cute).
 #[derive(
     Debug,
     Clone,
@@ -63,7 +63,7 @@ pub enum SkillScope {
     Home,
     /// Skills from a project directory (e.g., `./repo/.agents/skills`).
     Project,
-    /// Bundled skills distributed with Warp.
+    /// Bundled skills distributed with Cute.
     Bundled,
 }
 
@@ -111,7 +111,7 @@ pub static SKILL_PROVIDER_DEFINITIONS: LazyLock<Vec<SkillProviderDefinition>> =
             },
             SkillProviderDefinition {
                 provider: SkillProvider::Warp,
-                skills_path: PathBuf::from(".warp").join("skills"),
+                skills_path: PathBuf::from(".cute").join("skills"),
             },
             SkillProviderDefinition {
                 provider: SkillProvider::Claude,
@@ -160,7 +160,7 @@ pub fn provider_rank(provider: SkillProvider) -> usize {
 
 pub fn home_skills_path(provider: SkillProvider) -> Option<PathBuf> {
     if provider == SkillProvider::Warp {
-        return cute_core::paths::warp_home_skills_dir();
+        return cute_core::paths::cute_home_skills_dir();
     }
     let definition = SKILL_PROVIDER_DEFINITIONS
         .iter()
@@ -228,20 +228,20 @@ mod tests {
     use cute_util::standardized_path::StandardizedPath;
 
     #[test]
-    fn warp_home_skills_path_uses_warp_home_path() {
+    fn cute_home_skills_path_uses_cute_home_path() {
         assert_eq!(
             home_skills_path(SkillProvider::Warp),
-            cute_core::paths::warp_home_skills_dir()
+            cute_core::paths::cute_home_skills_dir()
         );
     }
 
     #[test]
-    fn warp_home_skill_path_is_home_warp_skill() {
-        let Some(warp_home_skills_dir) = cute_core::paths::warp_home_skills_dir() else {
+    fn cute_home_skill_path_is_home_cute_skill() {
+        let Some(cute_home_skills_dir) = cute_core::paths::cute_home_skills_dir() else {
             eprintln!("Skipping test: home directory not available");
             return;
         };
-        let path = warp_home_skills_dir.join("my-skill").join("SKILL.md");
+        let path = cute_home_skills_dir.join("my-skill").join("SKILL.md");
 
         assert_eq!(
             get_provider_for_path(&LocalOrRemotePath::Local(path.clone())),

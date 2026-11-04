@@ -45,12 +45,12 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
     let mut toggle_binding_pairs = vec![];
     if FeatureFlag::SSHTmuxWrapper.is_enabled()
         && CuteifySettings::as_ref(app)
-            .enable_ssh_warpification
+            .enable_ssh_cuteification
             .is_supported_on_current_platform()
     {
         toggle_binding_pairs.push(ToggleSettingActionPair::new(
             "SSH Cuteification",
-            builder(SettingsAction::WarpifyPageToggle(
+            builder(SettingsAction::CuteifyPageToggle(
                 CuteifyPageAction::ToggleSshCuteification,
             )),
             context,
@@ -65,7 +65,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
     {
         toggle_binding_pairs.push(ToggleSettingActionPair::new(
             "SSH session detection for Cuteification",
-            builder(SettingsAction::WarpifyPageToggle(
+            builder(SettingsAction::CuteifyPageToggle(
                 CuteifyPageAction::ToggleTmuxCuteification,
             )),
             context,
@@ -82,13 +82,13 @@ const ITEM_VERTICAL_SPACING: f32 = 24.;
 const BUILT_IN_TEXT_INPUT_MARGIN: f32 = 10.;
 const SPACE_AFTER_TEXT_INPUT: f32 = ITEM_VERTICAL_SPACING - BUILT_IN_TEXT_INPUT_MARGIN;
 
-const SSH_TMUX_WARPIFICATION_DESCRIPTION: &str = "The tmux ssh wrapper works in many situations where the default one does not, but may require you to hit a button to warpify. Takes effect in new tabs.";
+const SSH_TMUX_WARPIFICATION_DESCRIPTION: &str = "The tmux ssh wrapper works in many situations where the default one does not, but may require you to hit a button to cuteify. Takes effect in new tabs.";
 
-/// This page lets users configure when they get asked to warpify a session. Some shell commands
+/// This page lets users configure when they get asked to cuteify a session. Some shell commands
 /// are recognized by default. Users can add new shell commands, or prevent the default ones from
 /// asking. Users can also enable the SSH wrapper, and add hosts to a denylist.
 /// This page is essentially the View for the SubshellSettings model, as well as the SshSettings
-/// related to warpification.
+/// related to cuteification.
 pub struct CuteifyPageView {
     page: PageType<Self>,
     /// This needs to mirror the length of SubshellSettings::added_remove_button_states.
@@ -184,7 +184,7 @@ impl CuteifyPageView {
         let cuteify_settings = CuteifySettings::as_ref(ctx);
         if FeatureFlag::SSHTmuxWrapper.is_enabled()
             && cuteify_settings
-                .enable_ssh_warpification
+                .enable_ssh_cuteification
                 .is_supported_on_current_platform()
         {
             categories.push(
@@ -289,20 +289,20 @@ impl CuteifyPageView {
     }
 
     fn remove_denylisted_command(&self, index: usize, ctx: &mut ViewContext<Self>) {
-        CuteifySettings::handle(ctx).update(ctx, |warpify, ctx| {
-            warpify.remove_denylisted_subshell_command(index, ctx)
+        CuteifySettings::handle(ctx).update(ctx, |cuteify, ctx| {
+            cuteify.remove_denylisted_subshell_command(index, ctx)
         });
     }
 
     fn remove_added_command(&self, index: usize, ctx: &mut ViewContext<Self>) {
-        CuteifySettings::handle(ctx).update(ctx, |warpify, ctx| {
-            warpify.remove_added_subshell_command(index, ctx)
+        CuteifySettings::handle(ctx).update(ctx, |cuteify, ctx| {
+            cuteify.remove_added_subshell_command(index, ctx)
         });
     }
 
     fn remove_denylisted_ssh_host(&self, index: usize, ctx: &mut ViewContext<Self>) {
-        CuteifySettings::handle(ctx).update(ctx, |warpify, ctx| {
-            warpify.remove_denylisted_ssh_host(index, ctx)
+        CuteifySettings::handle(ctx).update(ctx, |cuteify, ctx| {
+            cuteify.remove_denylisted_ssh_host(index, ctx)
         });
     }
 }
@@ -340,8 +340,8 @@ impl CuteifyPageView {
         let current_mode = *CuteifySettings::as_ref(ctx)
             .ssh_extension_install_mode
             .value();
-        let enable_ssh_warpification = *CuteifySettings::as_ref(ctx)
-            .enable_ssh_warpification
+        let enable_ssh_cuteification = *CuteifySettings::as_ref(ctx)
+            .enable_ssh_cuteification
             .value();
 
         ctx.add_typed_action_view(move |ctx| {
@@ -353,7 +353,7 @@ impl CuteifyPageView {
                 CuteifyPageAction::SetSshExtensionInstallMode(current_mode),
                 ctx,
             );
-            if !enable_ssh_warpification {
+            if !enable_ssh_cuteification {
                 dropdown.set_disabled(ctx);
             }
             dropdown
@@ -438,11 +438,11 @@ impl TypedActionView for CuteifyPageView {
             ToggleSshCuteification => {
                 CuteifySettings::handle(ctx).update(ctx, |ssh_settings, ctx| {
                     report_if_error!(ssh_settings
-                        .enable_ssh_warpification
+                        .enable_ssh_cuteification
                         .toggle_and_save_value(ctx));
                 });
                 let enabled = *CuteifySettings::as_ref(ctx)
-                    .enable_ssh_warpification
+                    .enable_ssh_cuteification
                     .value();
                 self.ssh_extension_install_mode_dropdown
                     .update(ctx, |dropdown, ctx| {
@@ -510,9 +510,9 @@ struct TitleWidget {
 
 impl TitleWidget {
     fn render_top_of_page(&self, appearance: &Appearance, _app: &AppContext) -> Box<dyn Element> {
-        let warpify_description = vec![
+        let cuteify_description = vec![
             FormattedTextFragment::plain_text(
-                "Configure whether Warp attempts to “Cuteify” (add support for blocks, \
+                "Configure whether Cute attempts to “Cuteify” (add support for blocks, \
                     input modes, etc) certain shells. ",
             ),
             FormattedTextFragment::hyperlink(
@@ -521,8 +521,8 @@ impl TitleWidget {
             ),
         ];
 
-        let warpify_description = FormattedTextElement::new(
-            FormattedText::new([FormattedTextLine::Line(warpify_description)]),
+        let cuteify_description = FormattedTextElement::new(
+            FormattedText::new([FormattedTextLine::Line(cuteify_description)]),
             CONTENT_FONT_SIZE,
             appearance.ui_font_family(),
             appearance.ui_font_family(),
@@ -537,7 +537,7 @@ impl TitleWidget {
 
         Flex::column()
             .with_child(render_page_title("Cuteify", HEADER_FONT_SIZE, appearance))
-            .with_child(warpify_description)
+            .with_child(cuteify_description)
             .finish()
     }
 }
@@ -546,7 +546,7 @@ impl SettingsWidget for TitleWidget {
     type View = CuteifyPageView;
 
     fn search_terms(&self) -> &str {
-        "ssh subshell warpify session"
+        "ssh subshell cuteify session"
     }
 
     fn render(
@@ -608,7 +608,7 @@ impl SettingsWidget for SubshellsWidget {
     type View = CuteifyPageView;
 
     fn search_terms(&self) -> &str {
-        "warpify subshell"
+        "cuteify subshell"
     }
 
     fn render(
@@ -625,8 +625,8 @@ impl SettingsWidget for SubshellsWidget {
 
 #[derive(Default)]
 struct SSHWidget {
-    tmux_warpification_switch_state: SwitchStateHandle,
-    enable_ssh_warpification_switch_state: SwitchStateHandle,
+    tmux_cuteification_switch_state: SwitchStateHandle,
+    enable_ssh_cuteification_switch_state: SwitchStateHandle,
     additional_info_mouse_state: MouseStateHandle,
     local_only_icon_tooltip_states: RefCell<HashMap<String, MouseStateHandle>>,
 }
@@ -635,7 +635,7 @@ impl SettingsWidget for SSHWidget {
     type View = CuteifyPageView;
 
     fn search_terms(&self) -> &str {
-        "warpify ssh"
+        "cuteify ssh"
     }
 
     fn render(
@@ -650,8 +650,8 @@ impl SettingsWidget for SSHWidget {
             .theme()
             .sub_text_color(appearance.theme().surface_2());
 
-        let enable_ssh_warpification = *CuteifySettings::as_ref(app)
-            .enable_ssh_warpification
+        let enable_ssh_cuteification = *CuteifySettings::as_ref(app)
+            .enable_ssh_cuteification
             .value();
 
         let should_prompt_ssh_tmux_wrapper =
@@ -659,7 +659,7 @@ impl SettingsWidget for SSHWidget {
 
         add_setting(
             &mut column,
-            &CuteifySettings::as_ref(app).enable_ssh_warpification,
+            &CuteifySettings::as_ref(app).enable_ssh_cuteification,
             move || {
                 render_body_item::<CuteifyPageAction>(
                     "Cuteify SSH Sessions".into(),
@@ -673,8 +673,8 @@ impl SettingsWidget for SSHWidget {
                     ToggleState::Enabled,
                     appearance,
                     ui_builder
-                        .switch(self.enable_ssh_warpification_switch_state.clone())
-                        .check(enable_ssh_warpification)
+                        .switch(self.enable_ssh_cuteification_switch_state.clone())
+                        .check(enable_ssh_cuteification)
                         .build()
                         .on_click(move |ctx, _, _| {
                             ctx.dispatch_typed_action(CuteifyPageAction::ToggleSshCuteification);
@@ -686,8 +686,8 @@ impl SettingsWidget for SSHWidget {
         );
 
 
-        // Only show the tmux warpification toggle if the user has explicitly changed
-        // the setting. We are gradually deprecating tmux warpification, so new users
+        // Only show the tmux cuteification toggle if the user has explicitly changed
+        // the setting. We are gradually deprecating tmux cuteification, so new users
         // should not see this option, but existing users who opted in keep it.
         if !CuteifySettings::as_ref(app)
             .use_ssh_tmux_wrapper
@@ -718,15 +718,15 @@ impl SettingsWidget for SSHWidget {
                         &mut self.local_only_icon_tooltip_states.borrow_mut(),
                         app,
                     ),
-                    enable_ssh_warpification.into(),
+                    enable_ssh_cuteification.into(),
                     appearance,
                     ui_builder
-                        .switch(self.tmux_warpification_switch_state.clone())
+                        .switch(self.tmux_cuteification_switch_state.clone())
                         .check(should_prompt_ssh_tmux_wrapper)
-                        .with_disabled(!enable_ssh_warpification)
+                        .with_disabled(!enable_ssh_cuteification)
                         .build()
                         .on_click(move |ctx, _, _| {
-                            if !enable_ssh_warpification {
+                            if !enable_ssh_cuteification {
                                 return;
                             }
 
@@ -752,7 +752,7 @@ impl SettingsWidget for SSHWidget {
                         .finish(),
                 );
 
-                if enable_ssh_warpification && should_prompt_ssh_tmux_wrapper {
+                if enable_ssh_cuteification && should_prompt_ssh_tmux_wrapper {
                     let cuteify_settings = CuteifySettings::as_ref(app);
                     column.add_child(
                         view.build_input_list(

@@ -557,12 +557,12 @@ impl TerminalManager {
         });
     }
 
-    /// Sends bindkey to notify shell process to switch to Warp prompt logic for prompt
+    /// Sends bindkey to notify shell process to switch to Cute prompt logic for prompt
     /// with the combined prompt/command grid (we unset the PS1, but save the value for potential
     /// future restoration).
-    pub fn send_switch_to_warp_prompt_bindkey(&self, app_ctx: &mut AppContext) {
+    pub fn send_switch_to_cute_prompt_bindkey(&self, app_ctx: &mut AppContext) {
         self.pty_controller.update(app_ctx, |pty_controller, ctx| {
-            pty_controller.send_switch_to_warp_prompt_bindkey(ctx);
+            pty_controller.send_switch_to_cute_prompt_bindkey(ctx);
         });
     }
 
@@ -617,7 +617,7 @@ impl TerminalManager {
         // The TMUX SSH wrapper supercedes the original ControlMaster wrapper.
         let enable_ssh_wrapper = if FeatureFlag::SSHTmuxWrapper.is_enabled() {
             *CuteifySettings::as_ref(ctx)
-                .enable_ssh_warpification
+                .enable_ssh_cuteification
                 .value()
                 && !*CuteifySettings::as_ref(ctx).use_ssh_tmux_wrapper.value()
         } else {

@@ -18,19 +18,19 @@ use crate::ui_components::icons::Icon as UiIcon;
 use cute_core::session_id::SessionId;
 
 #[derive(Debug, Clone)]
-pub enum SshWarpifyBlockEvent {
-    WarpifySession,
+pub enum SshCuteifyBlockEvent {
+    CuteifySession,
     Cancel,
     Interrupt,
 }
 
 #[derive(Debug, Clone, Eq, PartialEq)]
-pub enum SshWarpifyBlockAction {
+pub enum SshCuteifyBlockAction {
     Interrupt,
     Focus,
 }
 
-pub struct SshWarpifyBlock {
+pub struct SshCuteifyBlock {
     block_mouse_state: MouseStateHandle,
     ssh_command: String,
 }
@@ -40,12 +40,12 @@ pub fn init(app: &mut AppContext) {
 
     app.register_fixed_bindings([FixedBinding::new(
         "ctrl-c",
-        SshWarpifyBlockAction::Interrupt,
-        id!(SshWarpifyBlock::ui_name()),
+        SshCuteifyBlockAction::Interrupt,
+        id!(SshCuteifyBlock::ui_name()),
     )]);
 }
 
-impl SshWarpifyBlock {
+impl SshCuteifyBlock {
     #[allow(clippy::new_without_default)]
     pub fn new(ssh_command: String) -> Self {
         Self {
@@ -65,14 +65,14 @@ impl SshWarpifyBlock {
     }
 }
 
-impl Entity for SshWarpifyBlock {
-    type Event = SshWarpifyBlockEvent;
+impl Entity for SshCuteifyBlock {
+    type Event = SshCuteifyBlockEvent;
 }
 
-impl SshWarpifyBlock {
+impl SshCuteifyBlock {
     fn render_title_ui(&self, theme: &CuteTheme, appearance: &Appearance) -> Box<dyn Element> {
-        let icon = Icon::new(UiIcon::Warp.into(), theme.active_ui_detail());
-        cuteify::render::header_row("Warpifying SSH Session...", icon, theme, appearance)
+        let icon = Icon::new(UiIcon::Cute.into(), theme.active_ui_detail());
+        cuteify::render::header_row("Cuteifying SSH Session...", icon, theme, appearance)
     }
 }
 
@@ -85,7 +85,7 @@ pub fn cuteify_description(
 
     let description = FormattedText::new(vec![FormattedTextLine::Line(vec![
         FormattedTextFragment::plain_text(
-            "Bring Warp's features to your remote session. Blocks, full text editing, auto-complete, Oz, and more. "
+            "Bring Cute's features to your remote session. Blocks, full text editing, auto-complete, Oz, and more. "
         ),
         FormattedTextFragment::hyperlink("Learn more", SSH_DOCS_URL),
     ])]);
@@ -97,17 +97,10 @@ pub fn cuteify_description(
         .finish()
 }
 
-/// Backward compatibility alias for cuteify_description
-pub fn warpify_description(
-    app: &AppContext,
-    hyperlink_index: &HighlightedHyperlink,
-) -> Box<dyn Element> {
-    cuteify_description(app, hyperlink_index)
-}
 
-impl View for SshWarpifyBlock {
+impl View for SshCuteifyBlock {
     fn ui_name() -> &'static str {
-        "SshWarpifyBlock"
+        "SshCuteifyBlock"
     }
 
     fn render(&self, app: &AppContext) -> Box<dyn Element> {
@@ -137,21 +130,21 @@ impl View for SshWarpifyBlock {
                 .finish()
         })
         .on_click(|ctx, _, _| {
-            ctx.dispatch_typed_action(SshWarpifyBlockAction::Focus);
+            ctx.dispatch_typed_action(SshCuteifyBlockAction::Focus);
         })
         .finish()
     }
 }
 
-impl TypedActionView for SshWarpifyBlock {
-    type Action = SshWarpifyBlockAction;
+impl TypedActionView for SshCuteifyBlock {
+    type Action = SshCuteifyBlockAction;
 
     fn handle_action(&mut self, action: &Self::Action, ctx: &mut ViewContext<Self>) {
         match action {
-            SshWarpifyBlockAction::Interrupt => {
-                ctx.emit(SshWarpifyBlockEvent::Interrupt);
+            SshCuteifyBlockAction::Interrupt => {
+                ctx.emit(SshCuteifyBlockEvent::Interrupt);
             }
-            SshWarpifyBlockAction::Focus => {
+            SshCuteifyBlockAction::Focus => {
                 self.focus(ctx);
             }
         }
@@ -196,16 +189,4 @@ pub fn cuteify_ssh_session_command(
     }
 }
 
-/// Backward compatibility alias for begin_cuteify_ssh_session_command
-pub fn begin_warpify_ssh_session_command(app: &AppContext) -> String {
-    begin_cuteify_ssh_session_command(app)
-}
 
-/// Backward compatibility alias for cuteify_ssh_session_command
-pub fn warpify_ssh_session_command(
-    uname: &str,
-    shell_type: ShellType,
-    app: &AppContext,
-) -> Option<String> {
-    cuteify_ssh_session_command(uname, shell_type, app)
-}

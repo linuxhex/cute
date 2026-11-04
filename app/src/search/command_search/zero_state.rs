@@ -291,7 +291,7 @@ fn valid_query_filters(app: &AppContext) -> Vec<QueryFilter> {
         filters.push(QueryFilter::PromptHistory);
     }
 
-    // CuteDriveSettings::is_warp_drive_enabled disabled
+    // CuteDriveSettings::is_cute_drive_enabled disabled
     filters.extend([QueryFilter::Workflows]);
     filters.push(QueryFilter::EnvironmentVariables);
 

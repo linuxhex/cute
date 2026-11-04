@@ -361,7 +361,7 @@ impl TextStyleOperation {
     /// ```
     /// use cuteui::color::ColorU;
     /// use cuteui::text_layout::TextStyle;
-    /// use warp::editor::TextStyleOperation;
+    /// use cute::editor::TextStyleOperation;
     /// TextStyleOperation::apply_text_style_operation(
     ///     TextStyle::default(),
     ///     TextStyleOperation::default().set_error_underline_color(ColorU::black()),
@@ -1642,8 +1642,8 @@ impl Buffer {
     /// # Example
     /// ```ignore
     /// use cuteui::{color::ColorU, App, ModelHandle};
-    /// use warp::Assets;
-    /// use warp::editor::model::buffer::{Buffer, TextStyleOperation, EditOrigin};
+    /// use cute::Assets;
+    /// use cute::editor::model::buffer::{Buffer, TextStyleOperation, EditOrigin};
     /// use string_offset::CharOffset;
     /// App::test((), |mut app| async move {
     ///     let buffer_model: &mut ModelHandle<Buffer> =

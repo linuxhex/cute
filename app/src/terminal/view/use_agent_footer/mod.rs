@@ -46,7 +46,7 @@ use cute_core::ui::theme::color::internal_colors;
 use cute_core::ui::theme::Fill as ThemeFill;
 use cute_core::report_error;
 use cute_terminal::model::escape_sequences::{BRACKETED_PASTE_END, BRACKETED_PASTE_START};
-use cuteify_footer::{WarpifyFooterView, CuteifyFooterViewEvent};
+use cuteify_footer::{CuteifyFooterView, CuteifyFooterViewEvent};
 use cuteui::elements::{
     ChildView, Container, CrossAxisAlignment, Empty, Expanded, Flex, MainAxisSize, ParentElement,
 };
@@ -69,7 +69,7 @@ use crate::settings::{
 };
 use crate::terminal::cli_agent_sessions::CLIAgentRichInputCloseReason;
 use crate::terminal::model_events::{ModelEvent, ModelEventDispatcher};
-use crate::terminal::view::block_banner::WarpificationMode;
+use crate::terminal::view::block_banner::CuteificationMode;
 pub use crate::terminal::CLIAgent;
 use crate::terminal::TerminalModel;
 use crate::ui_components::blended_colors;
@@ -290,10 +290,10 @@ impl TerminalView {
             UseAgentToolbarEvent::Cuteify { mode } => {
                 self.hide_use_agent_footer_in_blocklist(ctx);
                 match mode {
-                    WarpificationMode::Ssh { .. } => {
-                        self.handle_action(&TerminalAction::WarpifySSHSession, ctx);
+                    CuteificationMode::Ssh { .. } => {
+                        self.handle_action(&TerminalAction::CuteifySSHSession, ctx);
                     }
-                    WarpificationMode::Subshell { .. } => {
+                    CuteificationMode::Subshell { .. } => {
                         self.handle_action(&TerminalAction::TriggerSubshellBootstrap, ctx);
                     }
                 }
@@ -318,11 +318,11 @@ impl TerminalView {
     ) -> bool {
         let ai_settings = AISettings::as_ref(app);
 
-        // If a warpify mode is set, that means ssh or subshell is detected and we should show the footer.
+        // If a cuteify mode is set, that means ssh or subshell is detected and we should show the footer.
         if self
             .use_agent_footer
             .as_ref(app)
-            .warpify_mode(app)
+            .cuteify_mode(app)
             .is_some()
         {
             return true;
@@ -337,7 +337,7 @@ impl TerminalView {
         if cli_agent.is_some() {
             // For CLI agent commands, only check the CLI agent footer setting.
             // This is independent of the global AI toggle so that users who
-            // disable Warp AI still get the footer for third-party coding agents.
+            // disable Cute AI still get the footer for third-party coding agents.
             if !*ai_settings.should_render_cli_agent_footer {
                 return false;
             }
@@ -450,7 +450,7 @@ impl TerminalView {
 
         if !self.model.lock().is_alt_screen_active() {
             self.use_agent_footer.update(ctx, |footer, ctx| {
-                footer.clear_warpify_mode(ctx);
+                footer.clear_cuteify_mode(ctx);
             });
             self.hide_use_agent_footer_in_blocklist(ctx);
         }
@@ -1043,7 +1043,7 @@ pub struct UseAgentToolbar {
     agent_input_footer: ViewHandle<AgentInputFooter>,
 
     // Cuteify footer UI (shown when a subshell/SSH command is detected).
-    warpify_footer_view: ViewHandle<WarpifyFooterView>,
+    cuteify_footer_view: ViewHandle<CuteifyFooterView>,
 
     // `true` if the user has dismissed the footer.
     //
@@ -1070,7 +1070,7 @@ impl UseAgentToolbar {
             .with_icon(Icon::Oz)
             .with_keybinding(KeystrokeSource::Fixed(USE_AGENT_KEYSTROKE.clone()), ctx)
             .with_size(button_size)
-            .with_tooltip("Ask the Warp agent to assist")
+            .with_tooltip("Ask the Cute agent to assist")
             .with_tooltip_alignment(TooltipAlignment::Left)
             .on_click(|ctx| {
                 ctx.dispatch_typed_action(TerminalAction::SetInputModeAgent);
@@ -1084,7 +1084,7 @@ impl UseAgentToolbar {
             .with_icon(Icon::Oz)
             .with_keybinding(KeystrokeSource::Fixed(USE_AGENT_KEYSTROKE.clone()), ctx)
             .with_size(button_size)
-            .with_tooltip("Ask the Warp agent to resume")
+            .with_tooltip("Ask the Cute agent to resume")
             .with_tooltip_alignment(TooltipAlignment::Left)
             .on_click(|ctx| {
                 ctx.dispatch_typed_action(TerminalAction::SetInputModeAgent);
@@ -1116,11 +1116,11 @@ impl UseAgentToolbar {
             me.handle_agent_input_footer_event(event, ctx);
         });
 
-        let warpify_footer_view =
-            ctx.add_typed_action_view(|ctx| WarpifyFooterView::new(terminal_model.clone(), ctx));
+        let cuteify_footer_view =
+            ctx.add_typed_action_view(|ctx| CuteifyFooterView::new(terminal_model.clone(), ctx));
 
-        ctx.subscribe_to_view(&warpify_footer_view, |me, _, event, ctx| {
-            me.handle_warpify_footer_event(event, ctx);
+        ctx.subscribe_to_view(&cuteify_footer_view, |me, _, event, ctx| {
+            me.handle_cuteify_footer_event(event, ctx);
         });
 
         ctx.subscribe_to_model(model_event_dispatcher, |me, _, event, ctx| {
@@ -1146,7 +1146,7 @@ impl UseAgentToolbar {
             dismiss_button,
             dont_show_again_button,
             agent_input_footer,
-            warpify_footer_view,
+            cuteify_footer_view,
             terminal_model,
             did_user_dismiss: false,
         }
@@ -1193,7 +1193,7 @@ impl UseAgentToolbar {
         }
     }
 
-    fn handle_warpify_footer_event(
+    fn handle_cuteify_footer_event(
         &mut self,
         event: &CuteifyFooterViewEvent,
         ctx: &mut ViewContext<Self>,
@@ -1214,7 +1214,7 @@ impl UseAgentToolbar {
     pub(in crate::terminal) fn notify_and_notify_children(&mut self, ctx: &mut ViewContext<Self>) {
         ctx.notify();
         self.agent_input_footer.update(ctx, |_, ctx| ctx.notify());
-        self.warpify_footer_view.update(ctx, |_, ctx| ctx.notify());
+        self.cuteify_footer_view.update(ctx, |_, ctx| ctx.notify());
         self.button.update(ctx, |_, ctx| ctx.notify());
         self.give_control_back_button
             .update(ctx, |_, ctx| ctx.notify());
@@ -1234,30 +1234,30 @@ impl UseAgentToolbar {
             .map(|session| session.agent)
     }
 
-    /// Sets the current warpification mode. When set, the footer shows the
-    /// warpify view instead of the CLI agent or regular "Use agent" views.
-    pub(in crate::terminal) fn set_warpify_mode(
+    /// Sets the current cuteification mode. When set, the footer shows the
+    /// cuteify view instead of the CLI agent or regular "Use agent" views.
+    pub(in crate::terminal) fn set_cuteify_mode(
         &mut self,
-        mode: WarpificationMode,
+        mode: CuteificationMode,
         ctx: &mut ViewContext<Self>,
     ) {
-        self.warpify_footer_view.update(ctx, |view, ctx| {
+        self.cuteify_footer_view.update(ctx, |view, ctx| {
             view.set_mode(mode, ctx);
         });
         ctx.notify();
     }
 
-    /// Clears the warpification mode so the footer reverts to its default behavior.
-    pub(in crate::terminal) fn clear_warpify_mode(&mut self, ctx: &mut ViewContext<Self>) {
-        self.warpify_footer_view.update(ctx, |view, ctx| {
+    /// Clears the cuteification mode so the footer reverts to its default behavior.
+    pub(in crate::terminal) fn clear_cuteify_mode(&mut self, ctx: &mut ViewContext<Self>) {
+        self.cuteify_footer_view.update(ctx, |view, ctx| {
             view.clear_mode(ctx);
         });
         ctx.notify();
     }
 
-    /// Returns the current warpification mode, if set.
-    pub(in crate::terminal) fn warpify_mode(&self, app: &AppContext) -> Option<WarpificationMode> {
-        self.warpify_footer_view.as_ref(app).mode().cloned()
+    /// Returns the current cuteification mode, if set.
+    pub(in crate::terminal) fn cuteify_mode(&self, app: &AppContext) -> Option<CuteificationMode> {
+        self.cuteify_footer_view.as_ref(app).mode().cloned()
     }
 
 }
@@ -1284,8 +1284,8 @@ pub enum UseAgentToolbarEvent {
     OpenRichInput,
     /// Hide the rich input editor (same as Escape).
     HideRichInput,
-    /// User chose to warpify the subshell/SSH session.
-    Cuteify { mode: WarpificationMode },
+    /// User chose to cuteify the subshell/SSH session.
+    Cuteify { mode: CuteificationMode },
     /// User chose to use the agent.
     UseAgent,
 }
@@ -1300,9 +1300,9 @@ impl View for UseAgentToolbar {
     }
 
     fn render(&self, app: &AppContext) -> Box<dyn Element> {
-        // If a warpify mode is set, delegate rendering to the warpify footer view.
-        if self.warpify_footer_view.as_ref(app).mode().is_some() {
-            return ChildView::new(&self.warpify_footer_view).finish();
+        // If a cuteify mode is set, delegate rendering to the cuteify footer view.
+        if self.cuteify_footer_view.as_ref(app).mode().is_some() {
+            return ChildView::new(&self.cuteify_footer_view).finish();
         }
 
         // Hide the toolbar entirely when CLI rich input is open,

@@ -1,5 +1,5 @@
 //! This module defines CellGlyphCache, a struct which manages the caching of glyph values for cells
-//! when rendering Grids within Warp.
+//! when rendering Grids within Cute.
 use std::collections::HashMap;
 
 use cuteui::elements::DEFAULT_LINE_HEIGHT_RATIO;

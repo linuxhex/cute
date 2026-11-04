@@ -253,7 +253,6 @@ impl SharedSessionSource {
 }
 
 // Define missing type aliases
-pub type OpenWarpDriveObjectSettings = OpenCuteDriveObjectSettings;
 
 use self::breadcrumbs::ContainingObject;
 use self::model::actions::ObjectActions;
@@ -855,7 +854,7 @@ pub enum EditorViewEvent {
     OpenFile {
         path: std::path::PathBuf,
         line_and_column_num: Option<cute_util::path::LineAndColumnArg>,
-        force_open_in_warp: bool,
+        force_open_in_cute: bool,
     },
     TextSelectionChanged,
     ContentChanged,
@@ -1508,7 +1507,7 @@ pub enum RichTextEditorModelEvent {
     ContentChanged(CuteEditOrigin),
 }
 
-/// Stub functions for warp drive icon colors
+/// Stub functions for cute drive icon colors
 pub fn cute_drive_icon_color(_appearance: &cute_core::ui::appearance::Appearance, _object_type: DriveObjectType) -> pathfinder_color::ColorU {
     pathfinder_color::ColorU::new(128, 128, 128, 255)
 }
@@ -3497,7 +3496,7 @@ impl From<Owner> for WorkflowSource {
 // CuteDriveEnvVarCollection has been renamed to CuteDriveEnvVarCollection
 // CuteDriveAIFact has been renamed to CuteDriveAIFact
 // CuteDriveMCPServer has been renamed to CuteDriveMCPServer
-// OpenWarpDriveObjectArgs has been renamed to OpenCuteDriveObjectArgs
+// OpenCuteDriveObjectArgs has been renamed to OpenCuteDriveObjectArgs
 // CuteDriveSettings has been renamed to CuteDriveSettings
 // CuteDriveSettingsChangedEvent has been renamed to CuteDriveSettingsChangedEvent
 

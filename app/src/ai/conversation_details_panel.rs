@@ -247,7 +247,7 @@ impl ConversationDetailsData {
 
     /// Build details data from an in-memory `AIConversation`. Used both by the WASM
     /// transcript/shared-session details panel and by the native pane-level details panel
-    /// when the active conversation is a local (non-cloud) Warp Agent run.
+    /// when the active conversation is a local (non-cloud) Cute Agent run.
     #[allow(dead_code)]
     pub fn from_conversation(conversation: &AIConversation, app: &AppContext) -> Self {
         let mut directory = None;
@@ -694,7 +694,7 @@ impl ConversationDetailsPanel {
                     return None;
                 }
                 // Hide for non-Oz harnesses (e.g. Claude, Gemini): they can't be
-                // forked into a local Warp conversation.
+                // forked into a local Cute conversation.
                 if matches!(self.data.harness, Some(h) if h != Harness::Claude) {
                     return None;
                 }
@@ -1261,7 +1261,7 @@ impl ConversationDetailsPanel {
         let ui_font_size = appearance.ui_font_size();
         let sub_color = blended_colors::text_sub(theme, theme.surface_1());
 
-        let icon = ConstrainedBox::new(Icon::Warp.to_cuteui_icon(theme.foreground()).finish())
+        let icon = ConstrainedBox::new(Icon::Cute.to_cuteui_icon(theme.foreground()).finish())
             .with_width(20.)
             .with_height(20.)
             .finish();

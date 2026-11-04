@@ -115,7 +115,7 @@ impl ReadFilesExecutor {
         // Remote session without a usable remote server client. File reading
         // requires either local access or a connected remote server, neither
         // of which is available.
-        if matches!(session_type, Some(SessionType::WarpifiedRemote { .. })) {
+        if matches!(session_type, Some(SessionType::CuteifiedRemote { .. })) {
             return ActionExecution::Sync(AIAgentActionResultType::ReadFiles(
                 ReadFilesResult::Error(
                     "The file read/edit tool is not available on this remote session. \

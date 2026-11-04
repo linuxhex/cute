@@ -201,7 +201,7 @@ impl AmbientAgentViewModel {
     }
 
     /// Returns the CLI agent corresponding to the selected harness, if it's a third-party harness.
-    /// Returns None for Harness::Oz (Warp's built-in harness) or when the feature flag is disabled.
+    /// Returns None for Harness::Oz (Cute's built-in harness) or when the feature flag is disabled.
     pub fn selected_third_party_cli_agent(&self) -> Option<CLIAgent> {
         if self.is_third_party_harness() {
             CLIAgent::from_harness(self.harness)

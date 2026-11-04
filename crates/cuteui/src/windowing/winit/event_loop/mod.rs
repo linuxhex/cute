@@ -232,7 +232,7 @@ impl LogicalPositionExt for winit::dpi::LogicalPosition<f32> {
 }
 
 /// The state that we need to track across frames in order to properly convert
-/// winit events into warpui events.
+/// winit events into cuteui events.
 #[derive(Default)]
 struct State {
     windows: HashMap<winit::window::WindowId, WindowState>,
@@ -889,7 +889,7 @@ impl EventLoop {
                 };
 
                 // There is a winit bug such that events which cause a window to switch displays to
-                // one with a different scale factor resize the Warp window to an absurdly small
+                // one with a different scale factor resize the Cute window to an absurdly small
                 // size, <157, 25> on my system when I repro it. Events include unplugging a
                 // display, changing a display from extended to mirrored, and the like. We work
                 // around that by listening for [`WindowEvent::ScaleFactorChanged`] and changing
@@ -1271,7 +1271,7 @@ impl EventLoop {
                 }
 
                 // If the event is a modifier key, just by itself, we handle it specially, issuing
-                // the appropriate Warp-side event (ModifierKeyChanged).
+                // the appropriate Cute-side event (ModifierKeyChanged).
                 if let (None, keyboard::PhysicalKey::Code(keycode)) =
                     (&event.text, &event.physical_key)
                 {
@@ -1288,9 +1288,9 @@ impl EventLoop {
                 let is_unidentified_key =
                     matches!(event.logical_key, keyboard::Key::Unidentified(_));
                 match convert_keyboard_input_event(event, window_state, is_synthetic) {
-                    Some(warp_ui_event) => Some(ConvertedEvent::KeyDownWithTypedCharacters {
+                    Some(cute_ui_event) => Some(ConvertedEvent::KeyDownWithTypedCharacters {
                         chars: event_text,
-                        event: warp_ui_event,
+                        event: cute_ui_event,
                     }),
                     None if is_unidentified_key
                         && !is_synthetic
@@ -1447,7 +1447,7 @@ impl EventLoop {
         self.handle_converted_cuteui_event(window_id, drag_drop_event);
     }
 
-    /// Handles a request to close the window with the given warpui and winit
+    /// Handles a request to close the window with the given cuteui and winit
     /// IDs.
     fn close_window_requested(
         &mut self,
@@ -1560,7 +1560,7 @@ impl EventLoop {
         };
     }
 
-    /// Handle events that may be handled by warpui, or maybe not in some cases, e.g. window
+    /// Handle events that may be handled by cuteui, or maybe not in some cases, e.g. window
     /// drag-to-resize or drag-to-move.
     fn handle_converted_cuteui_event(
         &mut self,
@@ -1587,7 +1587,7 @@ impl EventLoop {
         }
 
         // Check if we should start a window drag-resize. If so, do that instead of
-        // passing the event into warpui. Skip for touch events as drag_resize_window
+        // passing the event into cuteui. Skip for touch events as drag_resize_window
         // doesn't work properly with touch input on Windows.
         if let crate::event::Event::LeftMouseDown { .. } = event {
             if !winit_window.is_decorated()
@@ -1607,7 +1607,7 @@ impl EventLoop {
             .for_window(winit_window)
             .dispatch_event(event.clone());
 
-        // If the app didn't handle the event, warpui might still want to do something
+        // If the app didn't handle the event, cuteui might still want to do something
         // with it if it's a click within the "titlebar region" at the top.
         if !dispatch_result.handled {
             if let crate::event::Event::LeftMouseDown {
@@ -1927,7 +1927,7 @@ impl EventLoop {
 
     /// Handles input events from the soft keyboard on mobile WASM.
     ///
-    /// Converts `SoftKeyboardInput` events into warpui `Event`s and dispatches
+    /// Converts `SoftKeyboardInput` events into cuteui `Event`s and dispatches
     /// them to the active window, similar to how `handle_ime_event` works.
     #[cfg(target_family = "wasm")]
     fn handle_soft_keyboard_input(&mut self, input: crate::platform::wasm::SoftKeyboardInput) {

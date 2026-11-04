@@ -120,7 +120,7 @@ impl AltScreenElement {
             pane_state: terminal_view_render_context.pane_state,
             active_session_state: terminal_view_render_context.active_session_state,
             grid_render_params: GridRenderParams {
-                warp_theme: appearance.theme().clone(),
+                cute_theme: appearance.theme().clone(),
                 font_family: appearance.monospace_font_family(),
                 font_size: appearance.monospace_font_size(),
                 font_weight: appearance.monospace_font_weight(),
@@ -486,7 +486,7 @@ impl AltScreenElement {
     fn render_selections(&self, size_info: &SizeInfo, origin: Vector2F, ctx: &mut PaintContext) {
         let text_selection_color = self
             .grid_render_params
-            .warp_theme
+            .cute_theme
             .text_selection_color()
             .into_solid();
 
@@ -633,7 +633,7 @@ impl Element for AltScreenElement {
             end_row.ceil() as usize,
             &model.colors(),
             &override_colors,
-            &self.grid_render_params.warp_theme,
+            &self.grid_render_params.cute_theme,
             properties,
             self.grid_render_params.font_family,
             self.grid_render_params.font_size,
@@ -671,7 +671,7 @@ impl Element for AltScreenElement {
                 model.alt_screen().cursor_style(),
                 padding_x,
                 adjusted_grid_origin,
-                self.grid_render_params.warp_theme.cursor().into(),
+                self.grid_render_params.cute_theme.cursor().into(),
                 ctx,
                 self.terminal_view_id,
                 self.cursor_hint_text.as_mut(),

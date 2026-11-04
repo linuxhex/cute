@@ -21,15 +21,15 @@ use crate::report_if_error;
 use crate::terminal::event::UserBlockCompleted;
 use crate::terminal::general_settings::GeneralSettings;
 use crate::terminal::model::session::Session;
-use crate::terminal::view::inline_banner::{OpenInWarpBannerAction, OpenInWarpBannerState};
-use crate::util::openable_file_type::{is_file_openable_in_warp, OpenableFileType};
+use crate::terminal::view::inline_banner::{OpenInCuteBannerAction, OpenInCuteBannerState};
+use crate::util::openable_file_type::{is_file_openable_in_cute, OpenableFileType};
 
 
 const LEARN_MORE_MARKDOWN_URL: &str =
     "https://docs.warp.dev/terminal/more-features/markdown-viewer";
 const LEARN_MORE_CODE_URL: &str = "https://docs.warp.dev/code/overview#built-in-code-editor";
 
-/// A path to a file that can be opened in Warp, along with its type.
+/// A path to a file that can be opened in Cute, along with its type.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpenablePath {
     pub path: PathBuf,
@@ -37,7 +37,7 @@ pub struct OpenablePath {
 }
 
 impl TerminalView {
-    pub(super) fn maybe_suggest_open_in_warp(
+    pub(super) fn maybe_suggest_open_in_cute(
         &mut self,
         block_completed: &UserBlockCompleted,
         ctx: &mut ViewContext<TerminalView>,
@@ -61,7 +61,7 @@ impl TerminalView {
             let escape_char = session.shell_family().escape_char();
             ctx.spawn(
                 async move {
-                    check_openable_in_warp(
+                    check_openable_in_cute(
                         command,
                         working_directory,
                         command_case_sensitivity,
@@ -75,7 +75,7 @@ impl TerminalView {
                             openable_path.file_type,
                             OpenableFileType::Markdown | OpenableFileType::Code
                         ) {
-                            view.suggest_open_in_warp(openable_path, session, ctx);
+                            view.suggest_open_in_cute(openable_path, session, ctx);
                         }
                     }
                 },
@@ -83,20 +83,20 @@ impl TerminalView {
         }
     }
 
-    /// Whether or not the "Open in Warp" banner is open.
+    /// Whether or not the "Open in Cute" banner is open.
     #[cfg(feature = "integration_tests")]
-    pub fn is_open_in_warp_banner_open(&self) -> bool {
-        self.inline_banners_state.open_in_warp_banner.is_some()
+    pub fn is_open_in_cute_banner_open(&self) -> bool {
+        self.inline_banners_state.open_in_cute_banner.is_some()
     }
 
-    fn close_open_in_warp_banner(&mut self, banner_id: usize) {
+    fn close_open_in_cute_banner(&mut self, banner_id: usize) {
         self.model
             .lock()
             .block_list_mut()
             .remove_inline_banner(banner_id);
     }
 
-    fn open_in_warp_banner_type_dismissed(
+    fn open_in_cute_banner_type_dismissed(
         &self,
         file_type: OpenableFileType,
         ctx: &ViewContext<Self>,
@@ -104,33 +104,33 @@ impl TerminalView {
         let general_settings = GeneralSettings::as_ref(ctx);
         match file_type {
             OpenableFileType::Markdown => {
-                *general_settings.open_in_warp_banner_dismissed_for_markdown
+                *general_settings.open_in_cute_banner_dismissed_for_markdown
             }
             OpenableFileType::Code | OpenableFileType::Text => {
-                *general_settings.open_in_warp_banner_dismissed_for_code_and_text
+                *general_settings.open_in_cute_banner_dismissed_for_code_and_text
             }
         }
     }
 
     /// Insert a suggestion banner for opening the file `openable_path`, originating from
-    /// `session`, in a Warp pane.
-    fn suggest_open_in_warp(
+    /// `session`, in a Cute pane.
+    fn suggest_open_in_cute(
         &mut self,
         openable_path: OpenablePath,
         session: Arc<Session>,
         ctx: &mut ViewContext<Self>,
     ) {
-        if self.open_in_warp_banner_type_dismissed(openable_path.file_type, ctx) {
+        if self.open_in_cute_banner_type_dismissed(openable_path.file_type, ctx) {
             return;
         }
 
         // We only show a banner for the most recent command.
-        if let Some(prev_state) = &self.inline_banners_state.open_in_warp_banner {
-            self.close_open_in_warp_banner(prev_state.id);
+        if let Some(prev_state) = &self.inline_banners_state.open_in_cute_banner {
+            self.close_open_in_cute_banner(prev_state.id);
         }
 
         let banner_id = self.inline_banners_state.next_banner_id();
-        self.inline_banners_state.open_in_warp_banner = Some(OpenInWarpBannerState::new(
+        self.inline_banners_state.open_in_cute_banner = Some(OpenInCuteBannerState::new(
             banner_id,
             openable_path,
             session,
@@ -140,29 +140,29 @@ impl TerminalView {
             .block_list_mut()
             .append_inline_banner(InlineBannerItem::new(
                 banner_id,
-                InlineBannerType::OpenInWarp,
+                InlineBannerType::OpenInCute,
             ));
         ctx.notify();
     }
 
-    pub fn handle_open_in_warp_banner_action(
+    pub fn handle_open_in_cute_banner_action(
         &mut self,
-        action: OpenInWarpBannerAction,
+        action: OpenInCuteBannerAction,
         ctx: &mut ViewContext<Self>,
     ) {
         match action {
-            OpenInWarpBannerAction::OpenFile => {
-                if let Some(banner_state) = self.inline_banners_state.open_in_warp_banner.take() {
+            OpenInCuteBannerAction::OpenFile => {
+                if let Some(banner_state) = self.inline_banners_state.open_in_cute_banner.take() {
                     match banner_state.target.file_type {
                         OpenableFileType::Markdown => {
-                            ctx.emit(Event::OpenFileInWarp {
+                            ctx.emit(Event::OpenFileInCute {
                                 path: banner_state.target.path,
                                 session: banner_state.session,
                             });
                         }
                         OpenableFileType::Code | OpenableFileType::Text => {
                             #[cfg(feature = "local_fs")]
-                            ctx.emit(Event::OpenCodeInWarp {
+                            ctx.emit(Event::OpenCodeInCute {
                                 source: CodeSource::Link {
                                     path: banner_state.target.path,
                                     range_start: None,
@@ -174,12 +174,12 @@ impl TerminalView {
                             });
                         }
                     }
-                    self.close_open_in_warp_banner(banner_state.id);
+                    self.close_open_in_cute_banner(banner_state.id);
                     ctx.notify();
                 }
             }
-            OpenInWarpBannerAction::LearnMore => {
-                if let Some(banner_state) = &self.inline_banners_state.open_in_warp_banner {
+            OpenInCuteBannerAction::LearnMore => {
+                if let Some(banner_state) = &self.inline_banners_state.open_in_cute_banner {
                     let url = match banner_state.target.file_type {
                         OpenableFileType::Markdown => LEARN_MORE_MARKDOWN_URL,
                         OpenableFileType::Code | OpenableFileType::Text => LEARN_MORE_CODE_URL,
@@ -187,21 +187,21 @@ impl TerminalView {
                     ctx.open_url(url);
                 }
             }
-            OpenInWarpBannerAction::Close => {
-                if let Some(banner_state) = self.inline_banners_state.open_in_warp_banner.take() {
-                    self.close_open_in_warp_banner(banner_state.id);
+            OpenInCuteBannerAction::Close => {
+                if let Some(banner_state) = self.inline_banners_state.open_in_cute_banner.take() {
+                    self.close_open_in_cute_banner(banner_state.id);
                     match banner_state.target.file_type {
                         OpenableFileType::Markdown => {
                             GeneralSettings::handle(ctx).update(ctx, |settings, ctx| {
                                 report_if_error!(settings
-                                    .open_in_warp_banner_dismissed_for_markdown
+                                    .open_in_cute_banner_dismissed_for_markdown
                                     .set_value(true, ctx));
                             });
                         }
                         OpenableFileType::Code | OpenableFileType::Text => {
                             GeneralSettings::handle(ctx).update(ctx, |settings, ctx| {
                                 report_if_error!(settings
-                                    .open_in_warp_banner_dismissed_for_code_and_text
+                                    .open_in_cute_banner_dismissed_for_code_and_text
                                     .set_value(true, ctx));
                             });
                         }
@@ -212,32 +212,32 @@ impl TerminalView {
         }
     }
 
-    pub fn open_in_warp_banner_accessibility_content(
+    pub fn open_in_cute_banner_accessibility_content(
         &self,
-        action: OpenInWarpBannerAction,
+        action: OpenInCuteBannerAction,
     ) -> ActionAccessibilityContent {
         match action {
-            OpenInWarpBannerAction::OpenFile => {
-                match &self.inline_banners_state.open_in_warp_banner {
+            OpenInCuteBannerAction::OpenFile => {
+                match &self.inline_banners_state.open_in_cute_banner {
                     Some(banner_state) => {
                         ActionAccessibilityContent::Custom(AccessibilityContent::new_without_help(
-                            format!("Open {} in Warp", banner_state.target.path.display()),
+                            format!("Open {} in Cute", banner_state.target.path.display()),
                             CuteA11yRole::UserAction,
                         ))
                     }
                     None => ActionAccessibilityContent::Empty,
                 }
             }
-            OpenInWarpBannerAction::Close => {
+            OpenInCuteBannerAction::Close => {
                 ActionAccessibilityContent::Custom(AccessibilityContent::new_without_help(
-                    "Close View in Warp banner",
+                    "Close View in Cute banner",
                     CuteA11yRole::UserAction,
                 ))
             }
-            OpenInWarpBannerAction::LearnMore => {
+            OpenInCuteBannerAction::LearnMore => {
                 ActionAccessibilityContent::Custom(AccessibilityContent::new(
                     "Learn more",
-                    "Learn more about opening Markdown files in Warp",
+                    "Learn more about opening Markdown files in Cute",
                     CuteA11yRole::UserAction,
                 ))
             }
@@ -250,8 +250,8 @@ lazy_static! {
         HashSet::from(["bat", "cat", "glow", "less", "open"]);
 }
 
-/// Examines `command` for a file openable in Warp, returning the resolved path and type if found.
-async fn check_openable_in_warp(
+/// Examines `command` for a file openable in Cute, returning the resolved path and type if found.
+async fn check_openable_in_cute(
     command: String,
     working_directory: Option<String>,
     command_case_sensitivity: TopLevelCommandCaseSensitivity,
@@ -295,7 +295,7 @@ async fn check_openable_in_warp(
 
                 let relative_path = Path::new(arg.value().as_str());
 
-                let Some(file_type) = is_file_openable_in_warp(relative_path) else {
+                let Some(file_type) = is_file_openable_in_cute(relative_path) else {
                     continue;
                 };
 
@@ -305,7 +305,7 @@ async fn check_openable_in_warp(
                 );
 
                 if async_fs::metadata(&resolved).await.is_ok() {
-                    // We've found a file that exists and can be opened in Warp.
+                    // We've found a file that exists and can be opened in Cute.
                     return Some(OpenablePath {
                         path: resolved,
                         file_type,

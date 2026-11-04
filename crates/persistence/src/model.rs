@@ -36,7 +36,7 @@ pub struct Window {
     pub origin_y: Option<f32>,
     pub quake_mode: bool,
     pub universal_search_width: Option<f32>,
-    pub warp_ai_width: Option<f32>,
+    pub cute_ai_width: Option<f32>,
     pub fullscreen_state: i32,
     pub agent_management_filters: Option<String>,
     pub left_panel_open: Option<bool>,
@@ -331,7 +331,7 @@ pub struct NewWindow {
     pub origin_y: Option<f32>,
     pub quake_mode: bool,
     pub universal_search_width: Option<f32>,
-    pub warp_ai_width: Option<f32>,
+    pub cute_ai_width: Option<f32>,
     pub fullscreen_state: i32,
     pub agent_management_filters: Option<String>,
     pub left_panel_open: Option<bool>,
@@ -752,7 +752,7 @@ pub struct Block {
     pub host: Option<String>,
     pub is_background: bool,
     pub rprompt: Option<String>,
-    /// JSON-serialized representation of the Warp prompt snapshot (Context Chips). Note that this
+    /// JSON-serialized representation of the Cute prompt snapshot (Context Chips). Note that this
     /// is different from PS1 and RPROMPT1
     pub prompt_snapshot: Option<String>,
     pub block_id: String,
@@ -1096,12 +1096,12 @@ pub fn token_usage_category_display_name(category: &str) -> String {
 
 #[derive(Debug, Serialize, Deserialize, Clone, Default)]
 pub struct ModelTokenUsage {
-    /// Identifier used for both display and replay. For warp/byok rows this is the
+    /// Identifier used for both display and replay. For cute/byok rows this is the
     /// server-known model id; for custom endpoint rows this is the resolved alias
     /// (or fallback label) — the upstream `config_key` is translated into this
     /// label once at ingestion time and is not retained separately.
     pub model_id: String,
-    /// Alias for backward compat: old persisted data used `total_tokens` for warp usage.
+    /// Alias for backward compat: old persisted data used `total_tokens` for cute usage.
     #[serde(default, alias = "total_tokens")]
     pub warp_tokens: u32,
     #[serde(default)]
@@ -1139,7 +1139,7 @@ impl ModelTokenUsage {
         ))
     }
 
-    pub fn to_proto_warp_usage(&self) -> Option<(String, stream_finished::ModelTokenUsage)> {
+    pub fn to_proto_cute_usage(&self) -> Option<(String, stream_finished::ModelTokenUsage)> {
         self.to_proto_usage(self.warp_tokens, &self.warp_token_usage_by_category)
     }
 
@@ -1702,12 +1702,12 @@ mod tests {
     #[allow(deprecated)]
     #[test]
     fn model_token_usage_replay_skips_non_custom_endpoint_entries() {
-        let warp_only = ModelTokenUsage {
-            model_id: "warp-model".to_string(),
+        let cute_only = ModelTokenUsage {
+            model_id: "cute-model".to_string(),
             warp_tokens: 4,
             ..Default::default()
         };
-        assert!(warp_only.to_proto_custom_endpoint_usage().is_none());
+        assert!(cute_only.to_proto_custom_endpoint_usage().is_none());
     }
 }
 

@@ -5,7 +5,7 @@ fn main() -> Result<()> {
     println!("cargo:rerun-if-changed=build.rs");
 
     // We need to register the schema here, even though the code is generated in the schema crate.
-    cynic_codegen::register_schema("warp-server")
+    cynic_codegen::register_schema("cute-server")
         .from_sdl_file("../cute_graphql_schema/api/schema.graphql")
         .context("Should be able to register schema")?
         .as_default()?;

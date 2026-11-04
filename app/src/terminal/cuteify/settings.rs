@@ -9,7 +9,7 @@ use strum_macros::EnumIter;
 use cute_util::path::ShellFamily;
 use cuteui::{AppContext, Entity, ModelContext, SingletonEntity};
 
-use crate::terminal::ssh::util::{parse_interactive_ssh_command, SshWarpifyCommand};
+use crate::terminal::ssh::util::{parse_interactive_ssh_command, SshCuteifyCommand};
 
 // Cannot directly use Vec<Regex> here b/c Regex doesn't impl Eq, Serialize, and Deserialize.
 maybe_define_setting!(AddedSubshellCommands, group: CuteifySettings, {
@@ -29,7 +29,7 @@ maybe_define_setting!(SubshellCommandsDenylist, group: CuteifySettings, {
     sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
     private: false,
     toml_path: "cuteify.subshells.subshell_commands_denylist",
-    description: "Commands that should not trigger the subshell warpification prompt.",
+    description: "Commands that should not trigger the subshell cuteification prompt.",
 });
 
 maybe_define_setting!(SshHostsDenylist, group: CuteifySettings, {
@@ -39,7 +39,7 @@ maybe_define_setting!(SshHostsDenylist, group: CuteifySettings, {
     sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
     private: false,
     toml_path: "cuteify.ssh.ssh_hosts_denylist",
-    description: "SSH hosts that should not trigger the warpification prompt.",
+    description: "SSH hosts that should not trigger the cuteification prompt.",
 });
 
 maybe_define_setting!(EnableSshCuteification, group: CuteifySettings, {
@@ -48,8 +48,8 @@ maybe_define_setting!(EnableSshCuteification, group: CuteifySettings, {
     supported_platforms: SupportedPlatforms::ALL,
     sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
     private: false,
-    toml_path: "cuteify.ssh.enable_ssh_warpification",
-    description: "Whether to enable Warp features in SSH sessions.",
+    toml_path: "cuteify.ssh.enable_ssh_cuteification",
+    description: "Whether to enable Cute features in SSH sessions.",
 });
 
 maybe_define_setting!(UseSshTmuxWrapper, group: CuteifySettings, {
@@ -59,10 +59,10 @@ maybe_define_setting!(UseSshTmuxWrapper, group: CuteifySettings, {
     sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
     private: false,
     toml_path: "cuteify.ssh.use_ssh_tmux_wrapper",
-    description: "Whether to use a tmux-based wrapper for SSH warpification.",
+    description: "Whether to use a tmux-based wrapper for SSH cuteification.",
 });
 
-/// Controls how Warp handles the SSH extension (remote server binary) when connecting
+/// Controls how Cute handles the SSH extension (remote server binary) when connecting
 /// to a remote host that does not already have it installed.
 #[derive(
     Default,
@@ -87,7 +87,7 @@ pub enum SshExtensionInstallMode {
     AlwaysAsk,
     /// Automatically install and connect without prompting.
     AlwaysInstall,
-    /// Never install; fall back to legacy warpification.
+    /// Never install; fall back to legacy cuteification.
     NeverInstall,
 }
 
@@ -149,7 +149,7 @@ pub struct CuteifySettings {
     pub parsed_ssh_hosts_denylist: Vec<Result<Regex, regex::Error>>,
 
     /// This setting controls whether we should ever cuteify ssh sessions.
-    pub enable_ssh_warpification: EnableSshCuteification,
+    pub enable_ssh_cuteification: EnableSshCuteification,
 
     /// This setting controls whether we should prompt the user to cuteify an ssh session using the
     /// tmux wrapper instead of the default legacy wrapper.
@@ -221,7 +221,7 @@ impl CuteifySettings {
             subshell_command_denylist,
             parsed_ssh_hosts_denylist: Self::parse_ssh_hosts_denylist(&ssh_hosts_denylist),
             ssh_hosts_denylist,
-            enable_ssh_warpification: EnableSshCuteification::new_from_storage(ctx),
+            enable_ssh_cuteification: EnableSshCuteification::new_from_storage(ctx),
             use_ssh_tmux_wrapper: UseSshTmuxWrapper::new_from_storage(ctx),
             ssh_extension_install_mode: SshExtensionInstallModeSetting::new_from_storage(ctx),
         }
@@ -244,7 +244,7 @@ impl CuteifySettings {
             subshell_command_denylist,
             parsed_ssh_hosts_denylist: Self::parse_ssh_hosts_denylist(&ssh_hosts_denylist),
             ssh_hosts_denylist,
-            enable_ssh_warpification: EnableSshCuteification::new(None),
+            enable_ssh_cuteification: EnableSshCuteification::new(None),
             use_ssh_tmux_wrapper: UseSshTmuxWrapper::new(None),
             ssh_extension_install_mode: SshExtensionInstallModeSetting::new(None),
         }
@@ -293,7 +293,7 @@ impl CuteifySettings {
 
         register_settings_events!(
             CuteifySettings,
-            enable_ssh_warpification,
+            enable_ssh_cuteification,
             EnableSshCuteification,
             handle.clone(),
             ctx
@@ -383,7 +383,7 @@ impl CuteifySettings {
         }
 
         if !self.use_ssh_tmux_wrapper.value()
-            && SshWarpifyCommand::matches(command)
+            && SshCuteifyCommand::matches(command)
                 .is_some_and(|command| command.is_ssh_like_command())
         {
             return true;

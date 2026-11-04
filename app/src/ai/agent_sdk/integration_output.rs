@@ -112,13 +112,13 @@ fn format_mcp_server_display(name: &str, config: &Value) -> String {
         return format!("{name}: {command} {}", args.join(" "));
     }
 
-    if let Some(warp_id) = obj
-        .get("warp_id")
+    if let Some(cute_id) = obj
+        .get("cute_id")
         .and_then(Value::as_str)
         .map(str::trim)
         .filter(|s| !s.is_empty())
     {
-        return format!("{name}: warp_id={warp_id}");
+        return format!("{name}: cute_id={cute_id}");
     }
 
     name.to_string()

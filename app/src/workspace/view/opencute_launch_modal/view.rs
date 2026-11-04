@@ -45,7 +45,7 @@ const FEATURE_ITEMS: &[FeatureItem] = &[
     FeatureItem {
         icon: Icon::HeartHand,
         title: "Contribute",
-        description: "Warp's client code is now open source. Get started by using the /feedback skill to open an issue, and follow the contribution guidelines here.",
+        description: "Cute's client code is now open source. Get started by using the /feedback skill to open an issue, and follow the contribution guidelines here.",
         inline_link: Some(InlineLink {
             text: "here",
             url: CONTRIBUTING_URL,
@@ -64,19 +64,19 @@ pub fn init(app: &mut AppContext) {
 
     app.register_fixed_bindings([FixedBinding::new(
         "escape",
-        OpenWarpLaunchModalAction::Close,
-        id!(OpenWarpLaunchModal::ui_name()),
+        OpenCuteLaunchModalAction::Close,
+        id!(OpenCuteLaunchModal::ui_name()),
     )]);
 }
 
 #[derive(Clone, Debug)]
-pub enum OpenWarpLaunchModalAction {
+pub enum OpenCuteLaunchModalAction {
     Close,
     VisitRepo,
 }
 
 #[derive(Clone, Debug)]
-pub enum OpenWarpLaunchModalEvent {
+pub enum OpenCuteLaunchModalEvent {
     Close,
 }
 
@@ -118,24 +118,24 @@ impl ActionButtonTheme for CtaButtonTheme {
     }
 }
 
-pub struct OpenWarpLaunchModal {
+pub struct OpenCuteLaunchModal {
     close_button: ViewHandle<ActionButton>,
     cta_button: ViewHandle<ActionButton>,
 }
 
-impl OpenWarpLaunchModal {
+impl OpenCuteLaunchModal {
     pub fn new(ctx: &mut ViewContext<Self>) -> Self {
         let close_button = ctx.add_view(|_ctx| {
             ActionButton::new("", CloseButtonTheme)
                 .with_icon(Icon::X)
                 .with_size(ButtonSize::Small)
-                .on_click(|ctx| ctx.dispatch_typed_action(OpenWarpLaunchModalAction::Close))
+                .on_click(|ctx| ctx.dispatch_typed_action(OpenCuteLaunchModalAction::Close))
         });
 
         let cta_button = ctx.add_view(|_ctx| {
             ActionButton::new("Visit the repo", CtaButtonTheme)
                 .with_full_width(true)
-                .on_click(|ctx| ctx.dispatch_typed_action(OpenWarpLaunchModalAction::VisitRepo))
+                .on_click(|ctx| ctx.dispatch_typed_action(OpenCuteLaunchModalAction::VisitRepo))
         });
 
         Self {
@@ -210,7 +210,7 @@ impl OpenWarpLaunchModal {
 
     fn render_description(appearance: &Appearance) -> Box<dyn Element> {
         Text::new(
-            "You, our community, can participate in building Warp using an agent-first workflow.",
+            "You, our community, can participate in building Cute using an agent-first workflow.",
             appearance.ui_font_family(),
             14.,
         )
@@ -360,11 +360,11 @@ impl OpenWarpLaunchModal {
     }
 }
 
-impl Entity for OpenWarpLaunchModal {
-    type Event = OpenWarpLaunchModalEvent;
+impl Entity for OpenCuteLaunchModal {
+    type Event = OpenCuteLaunchModalEvent;
 }
 
-impl View for OpenWarpLaunchModal {
+impl View for OpenCuteLaunchModal {
     fn ui_name() -> &'static str {
         "OpenWarpLaunchModal"
     }
@@ -398,17 +398,17 @@ impl View for OpenWarpLaunchModal {
     }
 }
 
-impl TypedActionView for OpenWarpLaunchModal {
-    type Action = OpenWarpLaunchModalAction;
+impl TypedActionView for OpenCuteLaunchModal {
+    type Action = OpenCuteLaunchModalAction;
 
     fn handle_action(&mut self, action: &Self::Action, ctx: &mut ViewContext<Self>) {
         match action {
-            OpenWarpLaunchModalAction::Close => {
-                ctx.emit(OpenWarpLaunchModalEvent::Close);
+            OpenCuteLaunchModalAction::Close => {
+                ctx.emit(OpenCuteLaunchModalEvent::Close);
             }
-            OpenWarpLaunchModalAction::VisitRepo => {
+            OpenCuteLaunchModalAction::VisitRepo => {
                 ctx.open_url(REPO_URL);
-                ctx.emit(OpenWarpLaunchModalEvent::Close);
+                ctx.emit(OpenCuteLaunchModalEvent::Close);
             }
         }
     }

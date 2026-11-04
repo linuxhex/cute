@@ -27,8 +27,8 @@ use windows_only::*;
 /// app context, enabling usage such as:
 ///
 /// ```
-/// use warpui::{App, SingletonEntity};
-/// use warpui_extras::secure_storage;
+/// use cuteui::{App, SingletonEntity};
+/// use cuteui_extras::secure_storage;
 ///
 /// App::test((), |mut app| async move {
 ///     app.update(|ctx| {
@@ -49,7 +49,7 @@ pub type Model = Box<dyn SecureStorage>;
 ///
 /// The service name is used as a namespace for the application's secrets.  It
 /// is recommended that this be a unique identifier for the application; one
-/// common scheme is reverse-DNS notation (e.g.: "dev.warp.Warp").
+/// common scheme is reverse-DNS notation (e.g.: "dev.warp.Cute").
 #[cfg(not(target_os = "windows"))]
 pub fn register(service_name: &str, ctx: &mut cuteui::AppContext) {
     ctx.add_singleton_model(|_| -> Model { Box::new(imp::SecureStorage::new(service_name)) });
@@ -154,8 +154,8 @@ impl From<FromUtf8Error> for Error {
 /// An extension trait to make secure storage easier to use.
 ///
 /// ```
-/// use warpui::{App, SingletonEntity};
-/// use warpui_extras::secure_storage;
+/// use cuteui::{App, SingletonEntity};
+/// use cuteui_extras::secure_storage;
 ///
 /// App::test((), |mut app| async move {
 ///     app.update(|ctx| {

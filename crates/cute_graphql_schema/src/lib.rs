@@ -1,2 +1,2 @@
-#[cynic::schema("warp-server")]
+#[cynic::schema("cute-server")]
 pub mod schema {}

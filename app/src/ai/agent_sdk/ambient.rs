@@ -1,4 +1,4 @@
-//! Commands to interact with ambient agents on Warp's platform.
+//! Commands to interact with ambient agents on Cute's platform.
 use futures::StreamExt;
 use cute_cli::agent::{Harness, OutputFormat, Prompt, RunCloudArgs};
 use cute_cli::json_filter::JsonOutput;
@@ -198,8 +198,8 @@ impl AmbientAgentRunner {
         }
 
         let refresh_future = super::common::refresh_workspace_metadata(ctx);
-        // let warp_drive_sync_future = super::common::refresh_warp_drive(ctx);
-        // let setup_future = future::try_join(refresh_future, warp_drive_sync_future);
+        // let cute_drive_sync_future = super::common::refresh_cute_drive(ctx);
+        // let setup_future = future::try_join(refresh_future, cute_drive_sync_future);
         let setup_future = refresh_future; // Simplified: use only workspace metadata refresh
 
         ctx.spawn(setup_future, move |_runner, setup_result, ctx| {

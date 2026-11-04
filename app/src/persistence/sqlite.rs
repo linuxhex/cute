@@ -382,7 +382,7 @@ fn app_database_file_path() -> PathBuf {
 fn remote_server_daemon_database_file_path(identity_key: &str) -> PathBuf {
     // The remote-server daemon no longer exists in the local build; keep a
     // stable (unused) path so PersistenceScope stays serializable.
-    let data_dir = format!("~/.warp/remote_server/{identity_key}");
+    let data_dir = format!("~/.cute/remote_server/{identity_key}");
     let expanded_data_dir = shellexpand::tilde(&data_dir).into_owned();
     PathBuf::from(expanded_data_dir).join(CUTE_SQLITE_FILE_NAME)
 }
@@ -835,7 +835,7 @@ fn save_app_state(conn: &mut SqliteConnection, app_state: &AppState) -> Result<(
                 origin_y,
                 quake_mode: window.quake_mode,
                 universal_search_width: window.universal_search_width,
-                warp_ai_width: window.warp_ai_width,
+                cute_ai_width: window.cute_ai_width,
                 left_panel_open: Some(window.left_panel_open),
                 vertical_tabs_panel_open: Some(window.vertical_tabs_panel_open),
                 fullscreen_state: window.fullscreen_state as i32,
@@ -2644,7 +2644,7 @@ fn read_sqlite_data(
                 quake_mode: window.quake_mode,
                 bounds,
                 universal_search_width: window.universal_search_width,
-                warp_ai_width: window.warp_ai_width,
+                cute_ai_width: window.cute_ai_width,
                 left_panel_open: window_left_panel_open,
                 vertical_tabs_panel_open: window.vertical_tabs_panel_open.unwrap_or(false),
                 fullscreen_state: fullscreen_state_val,

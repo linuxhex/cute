@@ -1450,10 +1450,10 @@ impl DisplayChip {
             .as_ref()
             .map(|ctx| match ctx.session.session_type() {
                 SessionType::Local => true,
-                SessionType::WarpifiedRemote { host_id: Some(_) } => {
+                SessionType::CuteifiedRemote { host_id: Some(_) } => {
                     false
                 }
-                SessionType::WarpifiedRemote { host_id: None } => false,
+                SessionType::CuteifiedRemote { host_id: None } => false,
             })
             .unwrap_or(false);
 
@@ -2089,7 +2089,7 @@ pub fn format_git_branch_command(encoded_git_branch_on_click_value: &str) -> Str
         return format!(
             "echo {}",
             shell_single_quote(&format!(
-                "Branch '{}' is already checked out in another worktree, but Warp couldn't find its path.",
+                "Branch '{}' is already checked out in another worktree, but Cute couldn't find its path.",
                 branch.branch_name
             ))
         );

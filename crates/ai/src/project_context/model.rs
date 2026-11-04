@@ -33,13 +33,13 @@ pub struct ProjectRule {
 #[derive(Debug, Default, Clone)]
 struct RuleAtPath {
     parent_path: PathBuf,
-    warp_md: Option<ProjectRule>,
+    cute_md: Option<ProjectRule>,
     agents_md: Option<ProjectRule>,
 }
 
 impl RuleAtPath {
     fn respected_rule(&self) -> Option<&ProjectRule> {
-        self.warp_md.as_ref().or(self.agents_md.as_ref())
+        self.cute_md.as_ref().or(self.agents_md.as_ref())
     }
 }
 
@@ -114,8 +114,8 @@ impl ProjectRules {
             .iter_mut()
             .find(|rule| rule.parent_path == parent)?;
 
-        if file_name.to_lowercase() == "warp.md" {
-            rule.warp_md.take()
+        if file_name.to_lowercase() == "cute.md" {
+            rule.cute_md.take()
         } else if file_name.to_lowercase() == "agents.md" {
             rule.agents_md.take()
         } else {
@@ -146,8 +146,8 @@ impl ProjectRules {
 
         match existing_rule {
             Some(rule) => {
-                if file_name.to_lowercase() == "warp.md" {
-                    rule.warp_md = rule_file;
+                if file_name.to_lowercase() == "cute.md" {
+                    rule.cute_md = rule_file;
                 } else if file_name.to_lowercase() == "agents.md" {
                     rule.agents_md = rule_file;
                 }
@@ -157,8 +157,8 @@ impl ProjectRules {
                     parent_path: parent.to_path_buf(),
                     ..Default::default()
                 };
-                if file_name.to_lowercase() == "warp.md" {
-                    rule.warp_md = rule_file;
+                if file_name.to_lowercase() == "cute.md" {
+                    rule.cute_md = rule_file;
                 } else if file_name.to_lowercase() == "agents.md" {
                     rule.agents_md = rule_file;
                 }
@@ -290,7 +290,7 @@ impl ProjectContextModel {
                                 .rules
                                 .iter()
                                 .filter_map(|rule| {
-                                    rule.warp_md.as_ref().map(|rule| ProjectRulePath {
+                                    rule.cute_md.as_ref().map(|rule| ProjectRulePath {
                                         project_root: root_clone.clone(),
                                         path: rule.path.clone(),
                                     })

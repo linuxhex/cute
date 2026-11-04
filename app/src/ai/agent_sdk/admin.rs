@@ -1,4 +1,4 @@
-//! General-purpose administrative commands in the Warp CLI.
+//! General-purpose administrative commands in the Cute CLI.
 
 use anyhow::{Context, Result};
 use serde::Serialize;
@@ -216,7 +216,7 @@ pub fn whoami(ctx: &mut AppContext, output_format: OutputFormat) -> Result<()> {
     Ok(())
 }
 
-/// Log out of Warp using the same logic as the app.
+/// Log out of Cute using the same logic as the app.
 /// Cute: 本地版始终已登录，登出为空操作。
 pub fn logout(ctx: &mut AppContext) -> Result<()> {
     println!("Logout is not available in local-only mode.");

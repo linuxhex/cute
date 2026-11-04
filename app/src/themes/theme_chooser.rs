@@ -202,8 +202,8 @@ impl ThemeChooser {
             me.handle_editor_event(event, ctx);
         });
 
-        let warp_config_handle = CuteConfig::handle(ctx);
-        ctx.subscribe_to_model(&warp_config_handle, |me, _, event, ctx| {
+        let cute_config_handle = CuteConfig::handle(ctx);
+        ctx.subscribe_to_model(&cute_config_handle, |me, _, event, ctx| {
             if let CuteConfigUpdateEvent::Themes = event {
                 me.update_themes(ctx);
                 ctx.notify();
@@ -285,8 +285,8 @@ impl ThemeChooser {
         ctx.spawn(
             async move { load_theme_configs(&themes_dir()) },
             move |theme_chooser, loaded_themes, ctx| {
-                ctx.update_model(&CuteConfig::handle(ctx), move |warp_config, ctx| {
-                    warp_config.update_theme_config(loaded_themes, ctx);
+                ctx.update_model(&CuteConfig::handle(ctx), move |cute_config, ctx| {
+                    cute_config.update_theme_config(loaded_themes, ctx);
                 });
                 theme_chooser.update_themes(ctx);
                 theme_chooser.select_and_save_theme(&theme, ctx);
@@ -298,8 +298,8 @@ impl ThemeChooser {
         ctx.spawn(
             async move { load_theme_configs(&themes_dir()) },
             move |theme_chooser, loaded_themes, ctx| {
-                ctx.update_model(&CuteConfig::handle(ctx), move |warp_config, ctx| {
-                    warp_config.update_theme_config(loaded_themes, ctx);
+                ctx.update_model(&CuteConfig::handle(ctx), move |cute_config, ctx| {
+                    cute_config.update_theme_config(loaded_themes, ctx);
                 });
                 theme_chooser.update_themes(ctx);
                 theme_chooser.select_latest_theme(ctx);
@@ -756,16 +756,16 @@ impl ThemeChooser {
                     .collect::<Vec<_>>()
                     .into_iter()
             });
-            let warp_theme = appearance.theme();
+            let cute_theme = appearance.theme();
 
             Scrollable::vertical(
                 self.scroll_state.clone(),
                 list.finish_scrollable(),
                 SCROLLBAR_WIDTH,
-                warp_theme
-                    .disabled_text_color(warp_theme.surface_2())
+                cute_theme
+                    .disabled_text_color(cute_theme.surface_2())
                     .into(),
-                warp_theme.main_text_color(warp_theme.surface_2()).into(),
+                cute_theme.main_text_color(cute_theme.surface_2()).into(),
                 Fill::None,
             )
             .finish()
@@ -840,21 +840,21 @@ impl View for ThemeChooser {
 #[derive(Clone)]
 struct ThemeChooserItem {
     pub kind: ThemeKind,
-    warp_theme: CuteTheme,
+    cute_theme: CuteTheme,
     mouse_state: MouseStateHandle,
 }
 
 impl ThemeChooserItem {
-    pub fn new(kind: ThemeKind, warp_theme: CuteTheme) -> Self {
+    pub fn new(kind: ThemeKind, cute_theme: CuteTheme) -> Self {
         Self {
             kind,
-            warp_theme,
+            cute_theme,
             mouse_state: MouseStateHandle::default(),
         }
     }
 
     fn render_thumbnail(&self, font_family: FamilyId) -> Box<dyn Element> {
-        theme::render_preview(&self.warp_theme, font_family, None)
+        theme::render_preview(&self.cute_theme, font_family, None)
     }
 
     pub fn render(

@@ -14,7 +14,7 @@ use crate::local_storage_types::GenericStringObjectUniqueKey;
 pub struct GithubRepo {
     /// Repository owner (e.g. "warpdotdev")
     pub owner: String,
-    /// Repository name (e.g. "warp-internal")
+    /// Repository name (e.g. "cute-internal")
     pub repo: String,
 }
 
@@ -82,7 +82,7 @@ impl ProvidersConfig {
     }
 }
 
-/// An AmbientAgentEnvironment represents an environment that we would run a Warp agent in.
+/// An AmbientAgentEnvironment represents an environment that we would run a Cute agent in.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct AmbientAgentEnvironment {
     /// Environment name

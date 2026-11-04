@@ -5,12 +5,12 @@ use cuteui::{Entity, ModelContext, SingletonEntity};
 // Global execution mode, for logic that runs outside the UI framework.
 static GLOBAL_EXECUTION_MODE: OnceLock<ExecutionMode> = OnceLock::new();
 
-/// Execution mode that Warp is running under.
+/// Execution mode that Cute is running under.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ExecutionMode {
-    /// Warp is running as a normal desktop app.
+    /// Cute is running as a normal desktop app.
     App,
-    /// Warp is running as a CLI.
+    /// Cute is running as a CLI.
     Sdk,
 }
 
@@ -19,15 +19,15 @@ impl ExecutionMode {
     /// This must stay in sync with the util/client.go constants on the server.
     pub fn client_id(&self) -> &'static str {
         match self {
-            ExecutionMode::App => "warp-app",
-            ExecutionMode::Sdk => "warp-cli",
+            ExecutionMode::App => "cute-app",
+            ExecutionMode::Sdk => "cute-cli",
         }
     }
 }
 
-/// Model tracking the mode that Warp is running in.
+/// Model tracking the mode that Cute is running in.
 ///
-/// This gates functionality that's disabled when Warp is running in SDK mode.
+/// This gates functionality that's disabled when Cute is running in SDK mode.
 #[derive(Clone, Debug)]
 pub struct AppExecutionMode {
     mode: ExecutionMode,
@@ -107,7 +107,7 @@ impl AppExecutionMode {
         self.mode.client_id()
     }
 
-    /// If true, Warp is running in a sandbox like a Docker container or VM, rather than directly
+    /// If true, Cute is running in a sandbox like a Docker container or VM, rather than directly
     /// on a user machine.
     pub fn is_sandboxed(&self) -> bool {
         self.is_sandboxed
@@ -120,7 +120,7 @@ impl Entity for AppExecutionMode {
 
 impl SingletonEntity for AppExecutionMode {}
 
-/// Returns the current global client ID string ("warp-app", "warp-cli", or "warp-remote-server-daemon").
+/// Returns the current global client ID string ("cute-app", "cute-cli", or "cute-remote-server-daemon").
 /// This is set when AppExecutionMode is constructed during application start.
 /// Returns None if the execution mode has not been set yet.
 pub fn current_client_id() -> Option<&'static str> {

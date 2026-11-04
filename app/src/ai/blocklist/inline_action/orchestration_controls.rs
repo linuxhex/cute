@@ -460,7 +460,7 @@ pub fn new_standard_filterable_picker_dropdown<A: OrchestrationControlAction, V:
     })
 }
 
-/// Returns Warp base-model choices for orchestration.
+/// Returns Cute base-model choices for orchestration.
 fn get_base_model_choices<'a>(
     llm_prefs: &'a LLMPreferences,
     app: &'a AppContext,
@@ -491,7 +491,7 @@ pub fn populate_model_picker_for_harness<A: OrchestrationControlAction, V: View>
         let harness = Harness::parse_orchestration_harness(&harness_type);
         match harness {
             Some(Harness::Claude) | None => {
-                // Oz / unset: Warp LLM catalog. Custom models excluded for
+                // Oz / unset: Cute LLM catalog. Custom models excluded for
                 // cloud runs (not supported by remote workers).
                 // Order: auto models first, then custom models, then other models.
                 let llm_prefs = LLMPreferences::as_ref(ctx_dropdown);
@@ -613,7 +613,7 @@ pub fn is_model_in_filtered_choices<V: View>(
 
 /// Returns the default model_id for the given harness.
 ///
-/// For Oz this is the first Warp LLM; for non-Oz harnesses it is an empty
+/// For Oz this is the first Cute LLM; for non-Oz harnesses it is an empty
 /// string (the "Default model" entry).
 pub fn first_filtered_model_id<V: View>(
     harness_type: &str,
@@ -940,7 +940,7 @@ pub fn resolve_default_host_slug(ctx: &AppContext) -> Option<String> {
 }
 
 /// Returns the user's last-selected custom host slug from
-/// `CloudAgentSettings.last_selected_host`, excluding `"warp"` and the
+/// `CloudAgentSettings.last_selected_host`, excluding `"cute"` and the
 /// workspace default (those are surfaced as separate menu rows).
 /// Cute: 已注释，清理云端 Agent host 选择逻辑
 /// 本地 Agent 不需要云端 host 选择，直接返回 None
@@ -949,7 +949,7 @@ pub fn resolve_recent_host_slug(_ctx: &AppContext) -> Option<String> {
 }
 
 /// Persists the user's most-recent host selection to
-/// `CloudAgentSettings.last_selected_host`. Skipped for `"warp"` and
+/// `CloudAgentSettings.last_selected_host`. Skipped for `"cute"` and
 /// empty values (those don't represent a custom slug worth remembering).
 pub fn persist_host_selection<V: View>(_worker_host: &str, _ctx: &mut ViewContext<V>) {
     // Cute: 已注释，清理云端 host 保存逻辑

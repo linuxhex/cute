@@ -25,7 +25,7 @@ pub enum ModalType {
 /// of session restoration.
 pub struct ModalSizes {
     pub universal_search_width: ResizableStateHandle,
-    pub warp_ai_width: ResizableStateHandle,
+    pub cute_ai_width: ResizableStateHandle,
     pub settings_panel_width: ResizableStateHandle,
     pub left_panel_width: ResizableStateHandle,
     pub right_panel_width: ResizableStateHandle,
@@ -41,8 +41,8 @@ impl ModalSizes {
         let universal_search_width = window_snapshot
             .universal_search_width
             .unwrap_or(DEFAULT_UNIVERSAL_SEARCH_WIDTH);
-        let warp_ai_width = window_snapshot
-            .warp_ai_width
+        let cute_ai_width = window_snapshot
+            .cute_ai_width
             .unwrap_or(DEFAULT_WARP_AI_WIDTH);
         let settings_panel_width = DEFAULT_SETTINGS_PANEL_WIDTH;
         let left_panel_width = window_snapshot.left_panel_width.unwrap_or(left_panel_size);
@@ -52,7 +52,7 @@ impl ModalSizes {
 
         Self {
             universal_search_width: resizable_state_handle(universal_search_width),
-            warp_ai_width: resizable_state_handle(warp_ai_width),
+            cute_ai_width: resizable_state_handle(cute_ai_width),
             settings_panel_width: resizable_state_handle(settings_panel_width),
             left_panel_width: resizable_state_handle(left_panel_width),
             right_panel_width: resizable_state_handle(right_panel_width),
@@ -62,7 +62,7 @@ impl ModalSizes {
     pub fn default_with_panel_defaults(left_default: f32, right_default: f32) -> Self {
         ModalSizes {
             universal_search_width: resizable_state_handle(DEFAULT_UNIVERSAL_SEARCH_WIDTH),
-            warp_ai_width: resizable_state_handle(DEFAULT_WARP_AI_WIDTH),
+            cute_ai_width: resizable_state_handle(DEFAULT_WARP_AI_WIDTH),
             settings_panel_width: resizable_state_handle(DEFAULT_SETTINGS_PANEL_WIDTH),
             left_panel_width: resizable_state_handle(left_default),
             right_panel_width: resizable_state_handle(right_default),
@@ -73,7 +73,7 @@ impl ModalSizes {
     pub fn get_resizable_state_handle(&self, modal: ModalType) -> ResizableStateHandle {
         match modal {
             ModalType::UniversalSearchWidth => self.universal_search_width.clone(),
-            ModalType::CuteAIWidth => self.warp_ai_width.clone(),
+            ModalType::CuteAIWidth => self.cute_ai_width.clone(),
             ModalType::SettingsPanelWidth => self.settings_panel_width.clone(),
             ModalType::LeftPanelWidth => self.left_panel_width.clone(),
             ModalType::RightPanelWidth => self.right_panel_width.clone(),
@@ -87,7 +87,7 @@ impl Default for ModalSizes {
     fn default() -> Self {
         Self {
             universal_search_width: resizable_state_handle(DEFAULT_UNIVERSAL_SEARCH_WIDTH),
-            warp_ai_width: resizable_state_handle(DEFAULT_WARP_AI_WIDTH),
+            cute_ai_width: resizable_state_handle(DEFAULT_WARP_AI_WIDTH),
             settings_panel_width: resizable_state_handle(DEFAULT_SETTINGS_PANEL_WIDTH),
             left_panel_width: resizable_state_handle(DEFAULT_LEFT_PANEL_WIDTH),
             right_panel_width: resizable_state_handle(DEFAULT_RIGHT_PANEL_WIDTH),

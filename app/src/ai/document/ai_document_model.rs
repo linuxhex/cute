@@ -257,10 +257,6 @@ impl AIDocumentModel {
         true
     }
 
-    /// Alias for `sync_to_cute_drive` for backwards compatibility.
-    pub fn sync_to_warp_drive(&mut self, id: AIDocumentId, ctx: &mut ModelContext<Self>) -> bool {
-        self.sync_to_cute_drive(id, ctx)
-    }
 
     pub fn get_document_save_status(&self, id: &AIDocumentId) -> AIDocumentSaveStatus {
         let sync_id = self.documents.get(id).and_then(|doc| doc.sync_id);
@@ -633,14 +629,6 @@ impl AIDocumentModel {
         notebook.object_link()
     }
 
-    /// Alias for `get_document_cute_drive_object_link` for backwards compatibility.
-    pub fn get_document_warp_drive_object_link(
-        &self,
-        id: &AIDocumentId,
-        ctx: &AppContext,
-    ) -> Option<String> {
-        self.get_document_cute_drive_object_link(id, ctx)
-    }
 
     /// Get the raw markdown content of a document by id.
     pub fn get_document_content(

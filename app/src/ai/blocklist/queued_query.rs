@@ -27,7 +27,7 @@ pub enum QueuedQueryOrigin {
     InitialCloudMode,
     /// Filed via the `/queue <prompt>` slash command.
     QueueSlashCommand,
-    /// Filed via the auto-queue toggle in the warping indicator.
+    /// Filed via the auto-queue toggle in the cuteing indicator.
     AutoQueueToggle,
 }
 

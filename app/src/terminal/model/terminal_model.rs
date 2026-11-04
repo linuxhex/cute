@@ -374,7 +374,7 @@ enum IsReceivingHook {
     No,
 }
 
-/// Information needed to render a warpify "success" block upon successful subshell bootstrap.
+/// Information needed to render a cuteify "success" block upon successful subshell bootstrap.
 #[derive(Debug, Clone)]
 pub struct SubshellSuccessBlockInfo {
     /// The ID of the newly bootstrapped subshell session.
@@ -394,15 +394,15 @@ pub struct SubshellSuccessBlockInfo {
 #[derive(Debug, Default, Clone, Copy, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TmuxInstallationState {
-    /// This means tmux was installed by Warp in this session, successfully or unsuccessfully.
+    /// This means tmux was installed by Cute in this session, successfully or unsuccessfully.
     /// It also means we had root access and used a package manager to install tmux and all
     /// dependencies.
     InstalledByWarpRootInThisSession,
-    /// This means tmux was installed by Warp in this session, successfully or unsuccessfully.
+    /// This means tmux was installed by Cute in this session, successfully or unsuccessfully.
     InstalledByWarpInThisSession,
     InstalledByWarpInPriorSession,
-    /// This means that warp did not install it locally. It was either installed by the user
-    /// or it was installed by warp in a prior session using the package manager.
+    /// This means that cute did not install it locally. It was either installed by the user
+    /// or it was installed by cute in a prior session using the package manager.
     InstalledByUser,
     /// This means we never tried to install tmux in this session.
     #[default]
@@ -414,13 +414,13 @@ impl FromStr for TmuxInstallationState {
 
     fn from_str(input: &str) -> Result<Self, Self::Err> {
         match input {
-            "installed_by_warp_root_in_this_session" => {
+            "installed_by_cute_root_in_this_session" => {
                 Ok(TmuxInstallationState::InstalledByWarpRootInThisSession)
             }
-            "installed_by_warp_in_this_session" => {
+            "installed_by_cute_in_this_session" => {
                 Ok(TmuxInstallationState::InstalledByWarpInThisSession)
             }
-            "warp" | "installed_by_warp_in_prior_session" => {
+            "cute" | "installed_by_cute_in_prior_session" => {
                 Ok(TmuxInstallationState::InstalledByWarpInPriorSession)
             }
             "user" | "installed_by_user" => Ok(TmuxInstallationState::InstalledByUser),
@@ -455,8 +455,8 @@ impl TmuxControlModeContext {
     pub fn tmux_installation(&self) -> Option<TmuxInstallationState> {
         match self {
             TmuxControlModeContext::UserInitiated => None,
-            TmuxControlModeContext::CuteInitiatedForSsh(warp_initiated) => {
-                warp_initiated.tmux_installation
+            TmuxControlModeContext::CuteInitiatedForSsh(cute_initiated) => {
+                cute_initiated.tmux_installation
             }
         }
     }
@@ -500,11 +500,11 @@ pub struct TerminalModel {
     /// machine) and when the remote shell sends the `InitShell` DCS.
     pending_legacy_ssh_session: Option<SSHValue>,
 
-    /// This variable allows us to differentiate between warp-initiated and user-initiated invocations of
-    /// control mode. Whenever we attempt to warpify an ssh session, we track the context of when warp initiated
+    /// This variable allows us to differentiate between cute-initiated and user-initiated invocations of
+    /// control mode. Whenever we attempt to cuteify an ssh session, we track the context of when cute initiated
     /// control mode, indicating that we expect the shell to enter control mode. We reset to None whenever
     /// the active block finishes. If we enter control mode and option is None, then we know it's user-initiated.
-    pending_warp_initiated_control_mode: Option<CuteInitiatedTmuxControlMode>,
+    pending_cute_initiated_control_mode: Option<CuteInitiatedTmuxControlMode>,
 
     tmux_control_mode_context: Option<TmuxControlModeContext>,
 
@@ -1025,7 +1025,7 @@ impl SelectedBlocks {
 pub enum TerminalInputState {
     /// Alt-screen on which programs like vim run is visible.
     AltScreen,
-    /// Warp Input View is visible.
+    /// Cute Input View is visible.
     InputEditor,
     /// Block-list is visible but input will go to the running command.
     LongRunningCommand,
@@ -1180,7 +1180,7 @@ use crate::local_storage_types::SharedSessionStatus;
             is_receiving_agent_conversation_replay: false,
             tmux_background_outputs: HashMap::new(),
             tmux_control_mode_context: None,
-            pending_warp_initiated_control_mode: None,
+            pending_cute_initiated_control_mode: None,
             notify_on_end_of_ssh_login: None,
             is_receiving_hook: IsReceivingHook::No,
             image_id_to_metadata: HashMap::new(),
@@ -2163,7 +2163,7 @@ use crate::local_storage_types::SharedSessionStatus;
     pub fn set_custom_title(&mut self, custom_title: Option<String>) {
         self.custom_title.clone_from(&custom_title);
         // If the custom title set by the user is None, we "reset" to whatever the title was set by
-        // the shell / Warp itself.
+        // the shell / Cute itself.
         self.send_title_event(match custom_title {
             Some(_) => custom_title,
             None => self.title.clone(),
@@ -2195,16 +2195,16 @@ use crate::local_storage_types::SharedSessionStatus;
         self.env_var_collection_name = value;
     }
 
-    pub fn set_pending_warp_initiated_control_mode(&mut self) {
+    pub fn set_pending_cute_initiated_control_mode(&mut self) {
         let tmux_installation = self
             .tmux_control_mode_context
             .and_then(|context| context.tmux_installation());
-        self.pending_warp_initiated_control_mode =
+        self.pending_cute_initiated_control_mode =
             Some(CuteInitiatedTmuxControlMode::new(tmux_installation));
     }
 
-    pub fn set_pending_warp_initiated_control_mode_with_install_tmux(&mut self, with_root: bool) {
-        self.pending_warp_initiated_control_mode =
+    pub fn set_pending_cute_initiated_control_mode_with_install_tmux(&mut self, with_root: bool) {
+        self.pending_cute_initiated_control_mode =
             Some(CuteInitiatedTmuxControlMode::new(Some(if with_root {
                 TmuxInstallationState::InstalledByWarpRootInThisSession
             } else {
@@ -2212,8 +2212,8 @@ use crate::local_storage_types::SharedSessionStatus;
             })));
     }
 
-    pub fn clear_pending_warp_initiated_control_mode(&mut self) {
-        self.pending_warp_initiated_control_mode = None;
+    pub fn clear_pending_cute_initiated_control_mode(&mut self) {
+        self.pending_cute_initiated_control_mode = None;
     }
 
     /// Informs the terminal model to start watching for ssh output that indicates the session
@@ -2242,7 +2242,7 @@ use crate::local_storage_types::SharedSessionStatus;
     /// a line of output that is not a known SSH output, we consider that to be some mild evidence that
     /// login is complete. Though, because that output line might be a false alarm (i.e., it could be
     /// an SSH banner OR a line like "Permission denied."), we wait some amount of time and check again
-    /// before indicating we're ready for warpification.
+    /// before indicating we're ready for cuteification.
     pub fn check_for_end_of_ssh_login(&mut self, confirmation_check: bool) {
         let Some(mut ssh_login_state) = self.notify_on_end_of_ssh_login.clone() else {
             return;
@@ -2276,7 +2276,7 @@ use crate::local_storage_types::SharedSessionStatus;
                     if ssh_login_state.notification_state == SshLoginNotificationState::Monitoring {
                         self.event_proxy
                             .send_terminal_event(Event::DetectedEndOfSshLogin(
-                                SshLoginStatus::RecheckBeforeWarpifying,
+                                SshLoginStatus::RecheckBeforeCuteifying,
                             ));
 
                         // We want to avoid emitting redundant events for the initial check.
@@ -2314,11 +2314,11 @@ use crate::local_storage_types::SharedSessionStatus;
         self.tmux_control_mode_context.is_some()
     }
 
-    pub fn is_pending_warp_initiated_control_mode(&self) -> bool {
-        self.pending_warp_initiated_control_mode.is_some()
+    pub fn is_pending_cute_initiated_control_mode(&self) -> bool {
+        self.pending_cute_initiated_control_mode.is_some()
     }
 
-    pub fn is_warpified_ssh(&self) -> bool {
+    pub fn is_cuteified_ssh(&self) -> bool {
         matches!(
             self.tmux_control_mode_context,
             Some(TmuxControlModeContext::CuteInitiatedForSsh { .. })
@@ -2799,7 +2799,7 @@ impl ansi::Handler for TerminalModel {
         // remote shell's bytes through this same Performer, so a remote box
         // with a coincident hostname could still slip through. Drop the
         // update entirely while we know we're inside an SSH-launching block.
-        if self.is_ssh_block() || self.is_warpified_ssh() {
+        if self.is_ssh_block() || self.is_cuteified_ssh() {
             log::debug!("Ignoring OSC 7 CWD update inside SSH session: {path:?}");
             return;
         }
@@ -2955,7 +2955,7 @@ impl ansi::Handler for TerminalModel {
     }
 
     fn init_subshell(&mut self, data: InitSubshellValue) {
-        let is_tmux_ssh = self.pending_warp_initiated_control_mode.is_some();
+        let is_tmux_ssh = self.pending_cute_initiated_control_mode.is_some();
         let shell_type = ShellType::from_name(data.shell.as_str());
         if let Some(shell_type) = shell_type {
             self.event_proxy
@@ -2999,7 +2999,7 @@ impl ansi::Handler for TerminalModel {
                 }
                 None => {
                     log::error!(
-                        "Received invalid shell name in SourcedRCFileForWarpValue: {}",
+                        "Received invalid shell name in SourcedRCFileForCuteValue: {}",
                         data.shell
                     );
                 }
@@ -3031,14 +3031,14 @@ impl ansi::Handler for TerminalModel {
             .send_terminal_event(Event::FinishUpdate(data));
     }
 
-    fn remote_warpification_is_unavailable(&mut self, data: CuteificationUnavailableReason) {
+    fn remote_cuteification_is_unavailable(&mut self, data: CuteificationUnavailableReason) {
         self.event_proxy
             .send_terminal_event(Event::RemoteWarpificationIsUnavailable(data));
     }
 
     fn notify_ssh_tmux_is_installed(&mut self, tmux_installation: TmuxInstallationState) {
-        if let Some(ref mut warp_initiated_for_ssh) = self.pending_warp_initiated_control_mode {
-            warp_initiated_for_ssh.tmux_installation = Some(tmux_installation);
+        if let Some(ref mut cute_initiated_for_ssh) = self.pending_cute_initiated_control_mode {
+            cute_initiated_for_ssh.tmux_installation = Some(tmux_installation);
         }
         self.event_proxy
             .send_terminal_event(Event::SshTmuxInstaller(tmux_installation));
@@ -3163,9 +3163,9 @@ impl ansi::Handler for TerminalModel {
                 }
             }
             tmux::ControlModeEvent::Starting => {
-                if let Some(warp_initiated_for_ssh) = self.pending_warp_initiated_control_mode {
+                if let Some(cute_initiated_for_ssh) = self.pending_cute_initiated_control_mode {
                     self.tmux_control_mode_context = Some(
-                        TmuxControlModeContext::CuteInitiatedForSsh(warp_initiated_for_ssh),
+                        TmuxControlModeContext::CuteInitiatedForSsh(cute_initiated_for_ssh),
                     );
                 } else {
                     self.tmux_control_mode_context = Some(TmuxControlModeContext::UserInitiated);
@@ -3576,7 +3576,7 @@ impl ModeProvider for TerminalModel {
     }
 }
 
-/// Validates and decodes in-band command output sent via `warp_send_generator_output_osc_message`.
+/// Validates and decodes in-band command output sent via `cute_send_generator_output_osc_message`.
 /// Upon success, returns the string content of the generator output. The OSC payload is expected
 /// to conform to the following format:
 ///

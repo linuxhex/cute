@@ -51,7 +51,7 @@ const MODAL_CONTENT_FONT_SIZE: f32 = 14.;
 const CHECKBOX_SIZE: f32 = 16.;
 
 const MODAL_TITLE: &str = "Edit prompt";
-const WARP_PROMPT_SECTION_HEADER: &str = "Warp terminal prompt";
+const WARP_PROMPT_SECTION_HEADER: &str = "Cute terminal prompt";
 const SHELL_PROMPT_SECTION_HEADER: &str = "Shell prompt (PS1)";
 const RESTORE_DEFAULT_BUTTON: &str = "Restore default";
 
@@ -80,8 +80,8 @@ pub enum EditorModalEvent {
 struct MouseStateHandles {
     cancel_button_handle: MouseStateHandle,
     save_button_handle: MouseStateHandle,
-    restore_default_warp_prompt_handle: MouseStateHandle,
-    warp_prompt_mouse_state_handle: MouseStateHandle,
+    restore_default_cute_prompt_handle: MouseStateHandle,
+    cute_prompt_mouse_state_handle: MouseStateHandle,
     ps1_mouse_state_handle: MouseStateHandle,
     same_line_prompt_checkbox_state_handle: MouseStateHandle,
 }
@@ -107,11 +107,11 @@ pub struct EditorModal {
     /// used for saving changes.
     same_line_prompt_enabled: bool,
 
-    /// Dropdown to select the separator for the Warp prompt, in the case of
-    /// same line prompt. This separator is added at the end of the Warp prompt.
-    warp_prompt_separator_dropdown: ViewHandle<Dropdown<EditorModalAction>>,
-    /// The separator currently selected for the Warp prompt.
-    warp_prompt_separator: CutePromptSeparator,
+    /// Dropdown to select the separator for the Cute prompt, in the case of
+    /// same line prompt. This separator is added at the end of the Cute prompt.
+    cute_prompt_separator_dropdown: ViewHandle<Dropdown<EditorModalAction>>,
+    /// The separator currently selected for the Cute prompt.
+    cute_prompt_separator: CutePromptSeparator,
 
     /// True if there was any change while the modal was open.
     is_dirty: bool,
@@ -122,17 +122,17 @@ pub struct EditorModal {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum PromptType {
     PS1,
-    Warp,
+    Cute,
     CuteDefault,
 }
 
 impl PromptType {
-    fn warp_prompt_from_settings(app: &AppContext) -> PromptType {
+    fn cute_prompt_from_settings(app: &AppContext) -> PromptType {
         let session_settings = SessionSettings::as_ref(app);
         if matches!(*session_settings.saved_prompt, PromptSelection::Default) {
             PromptType::CuteDefault
         } else {
-            PromptType::Warp
+            PromptType::Cute
         }
     }
 
@@ -141,7 +141,7 @@ impl PromptType {
         if *session_settings.honor_ps1 {
             PromptType::PS1
         } else {
-            Self::warp_prompt_from_settings(app)
+            Self::cute_prompt_from_settings(app)
         }
     }
 }
@@ -152,8 +152,8 @@ pub enum EditorModalAction {
     Save,
     Chip(ChipConfiguratorAction),
     UsePS1,
-    UseWarpPrompt,
-    ResetWarpPrompt,
+    UseCutePrompt,
+    ResetCutePrompt,
     ToggleSameLinePrompt,
     SetCutePromptSeparator { separator: CutePromptSeparator },
 }
@@ -167,14 +167,14 @@ impl EditorModal {
             .value()
             .same_line_prompt_enabled();
 
-        let warp_prompt_separator = match SessionSettings::as_ref(ctx).saved_prompt.value() {
+        let cute_prompt_separator = match SessionSettings::as_ref(ctx).saved_prompt.value() {
             PromptSelection::CustomChipSelection(config) => config.separator(),
-            // If the "default Warp prompt" i.e. no context chips, is selected, then default to no Warp prompt separator.
+            // If the "default Cute prompt" i.e. no context chips, is selected, then default to no Cute prompt separator.
             _ => CutePromptSeparator::None,
         };
-        let warp_prompt_separator_label = warp_prompt_separator.dropdown_item_label().to_owned();
+        let cute_prompt_separator_label = cute_prompt_separator.dropdown_item_label().to_owned();
 
-        let warp_prompt_separator_dropdown = ctx.add_typed_action_view(|ctx| {
+        let cute_prompt_separator_dropdown = ctx.add_typed_action_view(|ctx| {
             let mut dropdown = Dropdown::new(ctx);
             dropdown.set_top_bar_max_width(DROPDOWN_WIDTH);
             dropdown.set_menu_width(DROPDOWN_WIDTH, ctx);
@@ -212,7 +212,7 @@ impl EditorModal {
             }
 
             dropdown.set_items(items, ctx);
-            dropdown.set_selected_by_name(warp_prompt_separator_label, ctx);
+            dropdown.set_selected_by_name(cute_prompt_separator_label, ctx);
             dropdown
         });
 
@@ -224,8 +224,8 @@ impl EditorModal {
             prompt_type,
             chip_runtime_capabilities: Default::default(),
             same_line_prompt_enabled,
-            warp_prompt_separator_dropdown,
-            warp_prompt_separator,
+            cute_prompt_separator_dropdown,
+            cute_prompt_separator,
         }
     }
 
@@ -286,16 +286,16 @@ impl EditorModal {
         ctx.notify();
     }
 
-    /// Updates the state of the Warp prompt separator dropdown to be enabled/disabled based on the current state of the modal.
-    fn update_warp_separator_dropdown_state(&mut self, ctx: &mut ViewContext<Self>) {
-        // If we are using the Warp prompt and SLP is enabled, then we enable the dropdown. Otherwise, disable it.
+    /// Updates the state of the Cute prompt separator dropdown to be enabled/disabled based on the current state of the modal.
+    fn update_cute_separator_dropdown_state(&mut self, ctx: &mut ViewContext<Self>) {
+        // If we are using the Cute prompt and SLP is enabled, then we enable the dropdown. Otherwise, disable it.
         if self.prompt_type != PromptType::PS1 && self.same_line_prompt_enabled {
-            self.warp_prompt_separator_dropdown
+            self.cute_prompt_separator_dropdown
                 .update(ctx, |dropdown, ctx| {
                     dropdown.set_enabled(ctx);
                 });
         } else {
-            self.warp_prompt_separator_dropdown
+            self.cute_prompt_separator_dropdown
                 .update(ctx, |dropdown, ctx| {
                     dropdown.set_disabled(ctx);
                 });
@@ -306,7 +306,7 @@ impl EditorModal {
         if self.is_dirty {
             match self.prompt_type {
                 PromptType::PS1 => {
-                    // TODO: we need to stop the Warp prompt generators from running at this point
+                    // TODO: we need to stop the Cute prompt generators from running at this point
                     SessionSettings::handle(ctx).update(ctx, |settings, ctx| {
                         report_if_error!(settings.honor_ps1.set_value(true, ctx));
                     });
@@ -316,7 +316,7 @@ impl EditorModal {
                         report_if_error!(prompt.reset(ctx));
                     });
                 }
-                PromptType::Warp => {
+                PromptType::Cute => {
                     let new_setup = self
                         .chip_configurator
                         .used_chips
@@ -334,7 +334,7 @@ impl EditorModal {
                         report_if_error!(prompt.update(
                             new_setup,
                             self.same_line_prompt_enabled,
-                            self.warp_prompt_separator,
+                            self.cute_prompt_separator,
                             ctx
                         ));
                     });
@@ -344,7 +344,7 @@ impl EditorModal {
             let _prompt_info = match self.prompt_type {
                 PromptType::PS1 => PromptChoice::PS1,
                 PromptType::CuteDefault => PromptChoice::DEFAULT,
-                PromptType::Warp => PromptChoice::CUSTOM,
+                PromptType::Cute => PromptChoice::CUSTOM,
             };
         }
     }
@@ -377,33 +377,33 @@ impl TypedActionView for EditorModal {
                 let mutated = self.chip_configurator.handle_action(chip_action, ctx);
                 if mutated {
                     self.is_dirty = true;
-                    self.prompt_type = PromptType::Warp;
+                    self.prompt_type = PromptType::Cute;
                 }
                 ctx.notify();
             }
             Self::Action::UsePS1 => {
                 self.is_dirty = true;
                 self.prompt_type = PromptType::PS1;
-                // Disable the Warp separator dropdown (only applies to Warp prompt).
-                self.update_warp_separator_dropdown_state(ctx);
+                // Disable the Cute separator dropdown (only applies to Cute prompt).
+                self.update_cute_separator_dropdown_state(ctx);
                 ctx.notify();
             }
-            Self::Action::UseWarpPrompt => {
+            Self::Action::UseCutePrompt => {
                 self.is_dirty = true;
-                self.prompt_type = PromptType::warp_prompt_from_settings(ctx);
-                // Enable the Warp separator dropdown, if SLP is on.
-                self.update_warp_separator_dropdown_state(ctx);
+                self.prompt_type = PromptType::cute_prompt_from_settings(ctx);
+                // Enable the Cute separator dropdown, if SLP is on.
+                self.update_cute_separator_dropdown_state(ctx);
                 ctx.notify();
             }
-            Self::Action::ResetWarpPrompt => {
+            Self::Action::ResetCutePrompt => {
                 self.is_dirty = true;
                 self.prompt_type = PromptType::CuteDefault;
 
                 let default_prompt = PromptConfiguration::default_prompt();
                 self.same_line_prompt_enabled = default_prompt.same_line_prompt_enabled();
-                self.warp_prompt_separator = default_prompt.separator();
-                // Disable the Warp separator dropdown, since SLP is off for the default Warp prompt.
-                self.update_warp_separator_dropdown_state(ctx);
+                self.cute_prompt_separator = default_prompt.separator();
+                // Disable the Cute separator dropdown, since SLP is off for the default Cute prompt.
+                self.update_cute_separator_dropdown_state(ctx);
                 let restored_chips = default_prompt.chip_kinds();
                 self.update_used_chips(restored_chips, ctx);
                 ctx.notify();
@@ -412,16 +412,16 @@ impl TypedActionView for EditorModal {
                 self.is_dirty = true;
                 self.same_line_prompt_enabled = !self.same_line_prompt_enabled;
 
-                // In case we had previously picked default Warp prompt, but now the user toggled
+                // In case we had previously picked default Cute prompt, but now the user toggled
                 // same line prompt - it's no longer the default prompt.
-                self.prompt_type = PromptType::Warp;
+                self.prompt_type = PromptType::Cute;
 
-                self.update_warp_separator_dropdown_state(ctx);
+                self.update_cute_separator_dropdown_state(ctx);
                 ctx.notify();
             }
             Self::Action::SetCutePromptSeparator { separator } => {
                 self.is_dirty = true;
-                self.warp_prompt_separator = *separator;
+                self.cute_prompt_separator = *separator;
                 ctx.notify();
             }
         }
@@ -470,7 +470,7 @@ impl EditorModal {
 
     fn render_unused_chips(&self, appearance: &Appearance) -> Box<dyn Element> {
         self.chip_configurator.render_unused_chips_bank(
-            EditorModalAction::UseWarpPrompt,
+            EditorModalAction::UseCutePrompt,
             EditorModalAction::Chip,
             appearance,
         )
@@ -478,7 +478,7 @@ impl EditorModal {
 
     fn render_used_chips(&self, appearance: &Appearance) -> Box<dyn Element> {
         self.chip_configurator.render_used_drop_zone(
-            EditorModalAction::UseWarpPrompt,
+            EditorModalAction::UseCutePrompt,
             EditorModalAction::Chip,
             appearance,
         )
@@ -538,13 +538,13 @@ impl EditorModal {
         .finish()
     }
 
-    fn render_restore_default_warp_prompt_button(
+    fn render_restore_default_cute_prompt_button(
         &self,
         appearance: &Appearance,
     ) -> Box<dyn Element> {
         let button = Hoverable::new(
             self.mouse_state_handles
-                .restore_default_warp_prompt_handle
+                .restore_default_cute_prompt_handle
                 .clone(),
             |_state| {
                 appearance
@@ -558,7 +558,7 @@ impl EditorModal {
                     .finish()
             },
         )
-        .on_click(|ctx, _, _| ctx.dispatch_typed_action(EditorModalAction::ResetWarpPrompt))
+        .on_click(|ctx, _, _| ctx.dispatch_typed_action(EditorModalAction::ResetCutePrompt))
         .with_cursor(Cursor::PointingHand);
 
         if matches!(self.prompt_type, PromptType::CuteDefault) && !self.is_dirty {
@@ -568,7 +568,7 @@ impl EditorModal {
         }
     }
 
-    // TODO: consider supporting SLP with the new Warp prompt.
+    // TODO: consider supporting SLP with the new Cute prompt.
     #[allow(dead_code)]
     fn render_same_line_prompt_section(&self, appearance: &Appearance) -> Box<dyn Element> {
         let label = appearance
@@ -624,14 +624,14 @@ impl EditorModal {
                 .finish(),
             )
             .with_child(
-                Container::new(ChildView::new(&self.warp_prompt_separator_dropdown).finish())
+                Container::new(ChildView::new(&self.cute_prompt_separator_dropdown).finish())
                     .with_margin_left(DROPDOWN_LABEL_MARGIN_RIGHT)
                     .finish(),
             )
             .finish()
     }
 
-    fn render_warp_prompt_section(&self, appearance: &Appearance) -> Box<dyn Element> {
+    fn render_cute_prompt_section(&self, appearance: &Appearance) -> Box<dyn Element> {
         let body = Flex::column()
             .with_child(
                 Container::new(self.render_unused_chips(appearance))
@@ -658,21 +658,21 @@ impl EditorModal {
                     .build()
                     .finish(),
             )
-            .with_child(self.render_restore_default_warp_prompt_button(appearance))
+            .with_child(self.render_restore_default_cute_prompt_button(appearance))
             .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
             .with_main_axis_size(MainAxisSize::Max)
             .finish();
 
         self.render_prompt_section(
             appearance,
-            matches!(self.prompt_type, PromptType::Warp | PromptType::CuteDefault),
+            matches!(self.prompt_type, PromptType::Cute | PromptType::CuteDefault),
             header_row,
             None,
             body,
             self.mouse_state_handles
-                .warp_prompt_mouse_state_handle
+                .cute_prompt_mouse_state_handle
                 .clone(),
-            EditorModalAction::UseWarpPrompt,
+            EditorModalAction::UseCutePrompt,
         )
     }
 
@@ -768,9 +768,9 @@ impl EditorModal {
 
         // We disable the save button in a couple of cases:
         // - there are no changes
-        // - the Warp prompt is used but there are no chips selected
+        // - the Cute prompt is used but there are no chips selected
         let save_disabled = !self.is_dirty
-            || (matches!(self.prompt_type, PromptType::Warp)
+            || (matches!(self.prompt_type, PromptType::Cute)
                 && self.chip_configurator.used_chips.is_empty());
         let save_button = self.render_primary_button(
             "Save changes".to_string(),
@@ -819,7 +819,7 @@ impl View for EditorModal {
             ConstrainedBox::new(
                 column
                     .with_child(
-                        Container::new(self.render_warp_prompt_section(appearance))
+                        Container::new(self.render_cute_prompt_section(appearance))
                             .with_margin_bottom(MARGIN_BETWEEN_MODAL_SECTIONS)
                             .finish(),
                     )

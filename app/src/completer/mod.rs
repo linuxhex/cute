@@ -47,7 +47,7 @@ pub struct SessionContext {
     cached_directory_entries: dashmap::DashMap<TypedPathBuf, Arc<Vec<EngineDirEntry>>>,
     directory_cache_timestamps: dashmap::DashMap<TypedPathBuf, Instant>,
 
-    /// Snapshot of all Warp workflow aliases.
+    /// Snapshot of all Cute workflow aliases.
     workflow_aliases: HashMap<String, String>,
 }
 
@@ -84,7 +84,7 @@ impl SessionContext {
                     .filter_map(|res| res.and_then(EngineDirEntry::try_from).ok())
                     .collect::<Vec<_>>()
             }
-            SessionType::WarpifiedRemote { .. } => {
+            SessionType::CuteifiedRemote { .. } => {
                 let env_vars = self
                     .session
                     .path()
@@ -242,7 +242,7 @@ impl GeneratorContext for SessionContext {
     ) -> Result<CommandOutput> {
         let mut env_vars = session_env_vars.unwrap_or_default();
         // We need to run the command with the PATH var set explicitly even if we have session env vars
-        // because if the user opened Warp through a parent process that didn't have the PATH var set
+        // because if the user opened Cute through a parent process that didn't have the PATH var set
         // (i.e. outside of a shell, for example opening the app via Finder),
         // the subshell won't inherit the PATH var, but we need the PATH var
         // to reference executables we might run as part of generators.

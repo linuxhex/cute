@@ -97,8 +97,8 @@ pub enum Event {
     SourcedRcFileInSubshell(SourcedRcFileInSubshellEvent),
     /// Emitted when the active block's prompt has been updated.
     PromptUpdated,
-    /// Emitted when the honor_ps1 state of the shell is out-of-sync with Warp's settings.
-    /// This can happen in cases such as when the user changes between PS1 and Warp prompt inside
+    /// Emitted when the honor_ps1 state of the shell is out-of-sync with Cute's settings.
+    /// This can happen in cases such as when the user changes between PS1 and Cute prompt inside
     /// of an SSH session (the bindkeys are sent to the SSH session but not the local session, so
     /// they are out-of-sync when the user exits SSH).
     HonorPS1OutOfSync,
@@ -128,7 +128,7 @@ pub enum Event {
     },
     BootstrapPrecmdDone,
     /// A pluggable notification triggered via OSC 9 or OSC 777 escape sequences.
-    /// External programs can use this to trigger notifications in Warp.
+    /// External programs can use this to trigger notifications in Cute.
     ///
     /// References:
     /// - OSC 9: <https://conemu.github.io/en/AnsiEscapeCodes.html#OSC_Operating_system_commands>
@@ -174,7 +174,7 @@ pub enum TerminalMode {
 #[derive(Clone, Debug)]
 pub enum SshLoginStatus {
     /// We have some evidence login is complete but should check again.
-    RecheckBeforeWarpifying,
+    RecheckBeforeCuteifying,
     /// We have high confidence login is complete.
     ReadyToCuteify,
 }
@@ -480,7 +480,7 @@ impl Debug for Event {
                 write!(f, "DetectedEndOfSshLogin: {check_type:?}")
             }
             Event::RemoteWarpificationIsUnavailable(_) => {
-                write!(f, "RemoteWarpificationIsUnavailable")
+                write!(f, "RemoteCuteificationIsUnavailable")
             }
             Event::SshTmuxInstaller(installer) => {
                 write!(f, "SshTmuxInstaller({installer:?})")

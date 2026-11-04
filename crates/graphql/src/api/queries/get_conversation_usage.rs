@@ -27,7 +27,7 @@ query GetConversationUsage(
             creditsSpent
             summarized
             tokenUsage { modelId totalTokens }
-            warpTokenUsage { modelId totalTokens tokenUsageByCategory { category tokens } }
+            cuteTokenUsage { modelId totalTokens tokenUsageByCategory { category tokens } }
             byokTokenUsage { modelId totalTokens tokenUsageByCategory { category tokens } }
             toolUsageMetadata {
               runCommandStats { count }
@@ -122,12 +122,12 @@ pub struct ConversationUsageMetadata {
 }
 
 fn convert_token_usage(
-    warp_token_usage: &[TokenUsage],
+    cute_token_usage: &[TokenUsage],
     byok_token_usage: &[TokenUsage],
 ) -> Vec<persistence::model::ModelTokenUsage> {
     let mut usage_by_model: HashMap<String, persistence::model::ModelTokenUsage> = HashMap::new();
 
-    for usage in warp_token_usage {
+    for usage in cute_token_usage {
         let entry = usage_by_model
             .entry(usage.model_id.clone())
             .or_insert_with(|| persistence::model::ModelTokenUsage {

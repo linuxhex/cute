@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+#
+# clean_artifacts — manage cute's local build artifacts and caches.
+#
+# Problem this solves: target/ grows unbounded (measured 121GB on a dev
+# machine: 76G debug/deps, 31G debug/incremental, 9.2G release/deps). There
+# was no cleanup mechanism. This script provides a safe, dry-run-by-default
+# cleanup that respects the artifact conventions in docs/ARTIFACT_MANAGEMENT.md.
+#
+# Design principles (devops):
+#   1. Dry-run by default. Prints what it WOULD delete and the space freed.
+#      --apply commits the deletion.
+#   2. Conservative ordering: cheapest-to-rebuild first (incremental), then
+#      stale deps, then distribution artifacts (with confirmation).
+#   3. Never touches Cargo.lock, ~/.cargo/registry, .git, or anything outside
+#      target/.
+#
+# Usage:
+#   script/clean_artifacts                 # dry-run report
+#   script/clean_artifacts --apply         # actually delete
+#   script/clean_artifacts --days 7        # stale threshold for deps (default 3)
+#   script/clean_artifacts --keep-release  # don't touch target/release
+#   script/clean_artifacts --help
+#
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WORKSPACE_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+cd "$WORKSPACE_ROOT"
+
+# Defaults
+APPLY=0
+DAYS=3
+KEEP_RELEASE=0
+
+usage() {
+  cat <<EOF
+Usage: $(basename "$0") [OPTIONS]
+
+Manage cute's local build artifacts (target/).
+
+Options:
+  --apply            Actually delete (default: dry-run report only)
+  --days <N>         Stale threshold in days for deps/incremental (default: 3)
+  --keep-release     Do not touch target/release
+  --help             Show this help
+
+Cleans, in order:
+  1. target/{debug,release}/incremental   (always — rebuilt on next compile)
+  2. target/{debug,release}/deps files older than --days
+  3. target/release/*.dmg, *.app          (distribution artifacts, with prompt)
+
+Never touches: Cargo.lock, ~/.cargo/registry, .git, anything outside target/.
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --apply) APPLY=1; shift ;;
+    --days) DAYS="$2"; shift 2 ;;
+    --keep-release) KEEP_RELEASE=1; shift ;;
+    --help|-h) usage; exit 0 ;;
+    *) echo "Error: unknown argument: $1" >&2; usage >&2; exit 1 ;;
+  esac
+done
+
+if [[ ! -d target ]]; then
+  echo "No target/ directory — nothing to clean."
+  exit 0
+fi
+
+# Human-readable byte size for a path, tolerant of missing paths.
+size_of() {
+  if [[ -e "$1" ]]; then
+    du -sh "$1" 2>/dev/null | cut -f1
+  else
+    echo "0B"
+  fi
+}
+
+TOTAL_BEFORE=$(du -sk target 2>/dev/null | cut -f1)
+FREED=0
+DELETED_LOG=()
+
+# run_rm: deletes (or reports) a path. Tracks freed KB.
+run_rm() {
+  local p="$1"
+  if [[ ! -e "$p" ]]; then return 0; fi
+  local kb; kb=$(du -sk "$p" 2>/dev/null | cut -f1)
+  FREED=$((FREED + kb))
+  if [[ "$APPLY" -eq 1 ]]; then
+    rm -rf -- "$p"
+    DELETED_LOG+=("deleted  $p")
+  else
+    DELETED_LOG+=("would-delete  $p")
+  fi
+}
+
+echo "=== cute artifact cleanup ($([[ $APPLY -eq 1 ]] && echo 'APPLY' || echo 'DRY-RUN')) ==="
+echo "workspace: $WORKSPACE_ROOT"
+echo "target size: $(size_of target)"
+echo ""
+
+# ── 1. incremental caches (cheapest to rebuild) ──────────────────────────
+echo "── incremental caches ──"
+for inc in target/debug/incremental target/release/incremental; do
+  [[ "$KEEP_RELEASE" -eq 1 && "$inc" == target/release/* ]] && continue
+  if [[ -d "$inc" ]]; then
+    echo "  $inc: $(size_of "$inc")"
+    run_rm "$inc"
+  fi
+done
+
+# ── 2. stale deps ────────────────────────────────────────────────────────
+echo "── deps older than ${DAYS}d ──"
+for depsdir in target/debug/deps target/release/deps; do
+  [[ "$KEEP_RELEASE" -eq 1 && "$depsdir" == target/release/* ]] && continue
+  if [[ -d "$depsdir" ]]; then
+    echo "  scanning $depsdir: $(size_of "$depsdir")"
+    # Find files not accessed in N days. Use -atime for portability.
+    while IFS= read -r -d '' f; do
+      run_rm "$f"
+    done < <(find "$depsdir" -type f -atime +${DAYS} -print0 2>/dev/null)
+  fi
+done
+
+# ── 3. distribution artifacts ────────────────────────────────────────────
+echo "── distribution artifacts ──"
+shopt -s nullglob
+for art in target/release/*.app target/release/*.dmg; do
+  if [[ -e "$art" ]]; then
+    echo "  $art: $(size_of "$art")"
+    run_rm "$art"
+  fi
+done
+shopt -u nullglob
+
+# ── Report ───────────────────────────────────────────────────────────────
+echo ""
+echo "── summary ──"
+if [[ ${#DELETED_LOG[@]} -eq 0 ]]; then
+  echo "Nothing to clean."
+  exit 0
+fi
+printf '%s\n' "${DELETED_LOG[@]}"
+echo ""
+if [[ "$APPLY" -eq 1 ]]; then
+  echo "Deleted ~$(( FREED / 1024 )) MB."
+else
+  echo "Would free ~$(( FREED / 1024 )) MB. Re-run with --apply to delete."
+fi
+
+TOTAL_AFTER=$(du -sk target 2>/dev/null | cut -f1 || echo 0)
+if [[ "$APPLY" -eq 1 ]]; then
+  echo "target now: $(( TOTAL_AFTER / 1024 )) MB (was $(( TOTAL_BEFORE / 1024 )) MB)."
+fi

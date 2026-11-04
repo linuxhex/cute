@@ -7,7 +7,7 @@ use super::workflow::Workflow;
 use super::CloudWorkflowModel;
 use crate::local_storage_types::model::persistence::CloudModel;
 use cute_server_client::cloud_object::{GenericCloudObject, Owner};
-use crate::local_storage_types::OpenWarpDriveObjectSettings;
+use crate::local_storage_types::OpenCuteDriveObjectSettings;
 use crate::pane_group::{PaneContent, WorkflowPane};
 
 use crate::server::ids::{ClientId, SyncId};
@@ -61,7 +61,7 @@ impl WorkflowManager {
     pub fn create_pane(
         &mut self,
         source: &WorkflowOpenSource,
-        settings: &OpenWarpDriveObjectSettings,
+        settings: &OpenCuteDriveObjectSettings,
         mode: WorkflowViewMode,
         window_id: WindowId,
         ctx: &mut ModelContext<Self>,
@@ -116,7 +116,7 @@ impl WorkflowManager {
                             *initial_folder_id,
                             ClientId::default(),
                         ),
-                        &OpenWarpDriveObjectSettings::default(),
+                        &OpenCuteDriveObjectSettings::default(),
                         mode,
                         ctx,
                     );

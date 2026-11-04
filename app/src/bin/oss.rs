@@ -6,7 +6,7 @@ use anyhow::Result;
 use cute_core::channel::{Channel, ChannelConfig, ChannelState, OzConfig, CuteServerConfig};
 use cute_core::AppId;
 
-// Simple wrapper around warp::run() for Warp OSS builds.
+// Simple wrapper around cute::run() for Cute OSS builds.
 fn main() -> Result<()> {
     let mut state = ChannelState::new(
         Channel::Oss,

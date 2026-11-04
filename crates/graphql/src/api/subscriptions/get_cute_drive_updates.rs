@@ -12,7 +12,7 @@ pub struct GetWarpDriveUpdates {
 }
 
 #[derive(cynic::InlineFragments, Debug)]
-// Rust 侧类型已改名为 CuteDriveUpdate，但 GraphQL schema 中的类型名仍是 WarpDriveUpdate，
+// Rust 侧类型已改名为 CuteDriveUpdate，但 GraphQL schema 中的类型名仍是 CuteDriveUpdate，
 // 必须用 graphql_type 绑定原名，否则运行时查询会因找不到类型而失败。
 #[cynic(graphql_type = "WarpDriveUpdate")]
 #[allow(clippy::large_enum_variant)]

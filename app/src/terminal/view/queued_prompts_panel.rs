@@ -1,4 +1,4 @@
-//! Multi-prompt queue panel rendered between the warping indicator and the input editor in
+//! Multi-prompt queue panel rendered between the cuteing indicator and the input editor in
 //! [`TerminalView`].
 //!
 //! Reads from the `QueuedQueryModel` singleton (keyed by `AIConversationId`) for the queue of the

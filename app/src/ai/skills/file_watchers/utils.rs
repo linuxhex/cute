@@ -198,7 +198,7 @@ pub fn is_skill_file(path: &Path) -> bool {
 pub fn extract_skill_parent_directory(
     path: &LocalOrRemotePath,
 ) -> Result<LocalOrRemotePath, Error> {
-    let is_warp_home_skill = path
+    let is_cute_home_skill = path
         .to_local_path()
         .and_then(Path::file_name)
         .and_then(|name| name.to_str())
@@ -208,7 +208,7 @@ pub fn extract_skill_parent_directory(
             .and_then(Path::parent)
             .and_then(Path::parent)
             .is_some_and(|parent| cute_managed_skill_dirs().iter().any(|dir| parent == dir));
-    if is_warp_home_skill {
+    if is_cute_home_skill {
         return dirs::home_dir()
             .map(LocalOrRemotePath::Local)
             .ok_or_else(|| {

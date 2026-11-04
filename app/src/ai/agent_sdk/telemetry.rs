@@ -7,7 +7,7 @@ use crate::features::FeatureFlag;
 #[derive(Debug, EnumDiscriminants)]
 #[strum_discriminants(derive(EnumIter))]
 pub(super) enum CliTelemetryEvent {
-    /// Executing `warp agent run`
+    /// Executing `cute agent run`
     AgentRun {
         gui: bool,
         requested_mcp_servers: usize,
@@ -17,105 +17,105 @@ pub(super) enum CliTelemetryEvent {
         /// Which execution harness was selected (e.g. "oz", "claude").
         harness: String,
     },
-    /// Executing `warp agent run-ambient`
+    /// Executing `cute agent run-ambient`
     AgentRunAmbient,
-    /// Executing `warp agent profile list`
+    /// Executing `cute agent profile list`
     AgentProfileList,
-    /// Executing `warp agent list`
+    /// Executing `cute agent list`
     AgentList,
-    /// Executing `warp agent get`
+    /// Executing `cute agent get`
     AgentGet,
-    /// Executing `warp agent create`
+    /// Executing `cute agent create`
     AgentCreate,
-    /// Executing `warp agent update`
+    /// Executing `cute agent update`
     AgentUpdate,
-    /// Executing `warp agent delete`
+    /// Executing `cute agent delete`
     AgentDelete,
-    /// Executing `warp agent skills`
+    /// Executing `cute agent skills`
     AgentSkills,
-    /// Executing `warp environment list`
+    /// Executing `cute environment list`
     EnvironmentList,
-    /// Executing `warp environment create`
+    /// Executing `cute environment create`
     EnvironmentCreate,
-    /// Executing `warp environment delete`
+    /// Executing `cute environment delete`
     EnvironmentDelete,
-    /// Executing `warp environment update`
+    /// Executing `cute environment update`
     EnvironmentUpdate,
-    /// Executing `warp environment get`
+    /// Executing `cute environment get`
     EnvironmentGet,
-    /// Executing `warp environment image list`
+    /// Executing `cute environment image list`
     EnvironmentImageList,
-    /// Executing `warp mcp list`
+    /// Executing `cute mcp list`
     MCPList,
-    /// Executing `warp model list`
+    /// Executing `cute model list`
     ModelList,
-    /// Executing `warp task list`
+    /// Executing `cute task list`
     TaskList,
-    /// Executing `warp task get`
+    /// Executing `cute task get`
     TaskGet,
-    /// Executing `warp run conversation get`
+    /// Executing `cute run conversation get`
     ConversationGet,
-    /// Executing `warp run get <id> --conversation`
+    /// Executing `cute run get <id> --conversation`
     RunConversationGet,
-    /// Executing `warp run message watch`
+    /// Executing `cute run message watch`
     RunMessageWatch { harness: &'static str },
-    /// Executing `warp run message send`
+    /// Executing `cute run message send`
     RunMessageSend { harness: &'static str },
-    /// Executing `warp run message list`
+    /// Executing `cute run message list`
     RunMessageList { harness: &'static str },
-    /// Executing `warp run message read`
+    /// Executing `cute run message read`
     RunMessageRead { harness: &'static str },
-    /// Executing `warp run message mark-delivered`
+    /// Executing `cute run message mark-delivered`
     RunMessageMarkDelivered { harness: &'static str },
-    /// Executing `warp login`
+    /// Executing `cute login`
     Login,
-    /// Executing `warp logout`
+    /// Executing `cute logout`
     Logout,
-    /// Executing `warp whoami`
+    /// Executing `cute whoami`
     Whoami,
-    /// Executing `warp provider setup`
+    /// Executing `cute provider setup`
     ProviderSetup,
-    /// Executing `warp provider list`
+    /// Executing `cute provider list`
     ProviderList,
-    /// Executing `warp integration create`
+    /// Executing `cute integration create`
     IntegrationCreate,
-    /// Executing `warp integration update`
+    /// Executing `cute integration update`
     IntegrationUpdate,
-    /// Executing `warp integration list`
+    /// Executing `cute integration list`
     IntegrationList,
-    /// Executing `warp artifact upload`
+    /// Executing `cute artifact upload`
     ArtifactUpload,
-    /// Executing `warp artifact get`
+    /// Executing `cute artifact get`
     ArtifactGet,
-    /// Executing `warp artifact download`
+    /// Executing `cute artifact download`
     ArtifactDownload,
-    /// Executing `warp api-key list`
+    /// Executing `cute api-key list`
     ApiKeyList,
-    /// Executing `warp api-key create`
+    /// Executing `cute api-key create`
     ApiKeyCreate,
-    /// Executing `warp api-key expire`
+    /// Executing `cute api-key expire`
     ApiKeyExpire,
-    /// Executing `warp schedule create`
+    /// Executing `cute schedule create`
     ScheduleCreate,
-    /// Executing `warp schedule list`
+    /// Executing `cute schedule list`
     ScheduleList,
-    /// Executing `warp schedule get`
+    /// Executing `cute schedule get`
     ScheduleGet,
-    /// Executing `warp schedule pause`
+    /// Executing `cute schedule pause`
     SchedulePause,
-    /// Executing `warp schedule unpause`
+    /// Executing `cute schedule unpause`
     ScheduleUnpause,
-    /// Executing `warp schedule update`
+    /// Executing `cute schedule update`
     ScheduleUpdate,
-    /// Executing `warp schedule delete`
+    /// Executing `cute schedule delete`
     ScheduleDelete,
-    /// Executing `warp secret create`
+    /// Executing `cute secret create`
     SecretCreate,
-    /// Executing `warp secret delete`
+    /// Executing `cute secret delete`
     SecretDelete,
-    /// Executing `warp secret update`
+    /// Executing `cute secret update`
     SecretUpdate,
-    /// Executing `warp secret list`
+    /// Executing `cute secret list`
     SecretList,
     /// FederateIssueToken => "CLI.Execute.Federate.IssueToken",
     /// FederateIssueGcpToken => "CLI.Execute.Federate.IssueGcpToken",
@@ -124,15 +124,15 @@ pub(super) enum CliTelemetryEvent {
     FederateIssueToken,
     #[allow(dead_code)]
     FederateIssueGcpToken,
-    /// Executing `warp harness-support ping`
+    /// Executing `cute harness-support ping`
     HarnessSupportPing,
-    /// Executing `warp harness-support report-artifact`
+    /// Executing `cute harness-support report-artifact`
     HarnessSupportReportArtifact { artifact_type: &'static str },
-    /// Executing `warp harness-support notify-user`
+    /// Executing `cute harness-support notify-user`
     HarnessSupportNotifyUser,
-    /// Executing `warp harness-support finish-task`
+    /// Executing `cute harness-support finish-task`
     HarnessSupportFinishTask { success: bool },
-    /// Executing `warp harness-support report-shutdown`
+    /// Executing `cute harness-support report-shutdown`
     HarnessSupportReportShutdown,
 }
 
@@ -327,139 +327,139 @@ impl TelemetryEventDesc for CliTelemetryEventDiscriminants {
 
     fn description(&self) -> &'static str {
         match self {
-            CliTelemetryEventDiscriminants::AgentRun => "Ran an agent from the Warp CLI",
+            CliTelemetryEventDiscriminants::AgentRun => "Ran an agent from the Cute CLI",
             CliTelemetryEventDiscriminants::AgentRunAmbient => {
-                "Ran an ambient agent from the Warp CLI"
+                "Ran an ambient agent from the Cute CLI"
             }
             CliTelemetryEventDiscriminants::AgentProfileList => {
-                "Listed agent profiles from the Warp CLI"
+                "Listed agent profiles from the Cute CLI"
             }
-            CliTelemetryEventDiscriminants::AgentList => "Listed agents from the Warp CLI",
-            CliTelemetryEventDiscriminants::AgentGet => "Got agent details from the Warp CLI",
-            CliTelemetryEventDiscriminants::AgentCreate => "Created an agent from the Warp CLI",
-            CliTelemetryEventDiscriminants::AgentUpdate => "Updated an agent from the Warp CLI",
-            CliTelemetryEventDiscriminants::AgentDelete => "Deleted an agent from the Warp CLI",
-            CliTelemetryEventDiscriminants::AgentSkills => "Listed agent skills from the Warp CLI",
+            CliTelemetryEventDiscriminants::AgentList => "Listed agents from the Cute CLI",
+            CliTelemetryEventDiscriminants::AgentGet => "Got agent details from the Cute CLI",
+            CliTelemetryEventDiscriminants::AgentCreate => "Created an agent from the Cute CLI",
+            CliTelemetryEventDiscriminants::AgentUpdate => "Updated an agent from the Cute CLI",
+            CliTelemetryEventDiscriminants::AgentDelete => "Deleted an agent from the Cute CLI",
+            CliTelemetryEventDiscriminants::AgentSkills => "Listed agent skills from the Cute CLI",
             CliTelemetryEventDiscriminants::EnvironmentList => {
-                "Listed cloud environments from the Warp CLI"
+                "Listed cloud environments from the Cute CLI"
             }
             CliTelemetryEventDiscriminants::EnvironmentCreate => {
-                "Created a cloud environment from the Warp CLI"
+                "Created a cloud environment from the Cute CLI"
             }
             CliTelemetryEventDiscriminants::EnvironmentDelete => {
-                "Deleted a cloud environment from the Warp CLI"
+                "Deleted a cloud environment from the Cute CLI"
             }
             CliTelemetryEventDiscriminants::EnvironmentUpdate => {
-                "Updated a cloud environment from the Warp CLI"
+                "Updated a cloud environment from the Cute CLI"
             }
             CliTelemetryEventDiscriminants::EnvironmentGet => {
-                "Got cloud environment details from the Warp CLI"
+                "Got cloud environment details from the Cute CLI"
             }
             CliTelemetryEventDiscriminants::EnvironmentImageList => {
-                "Listed available base images from the Warp CLI"
+                "Listed available base images from the Cute CLI"
             }
-            CliTelemetryEventDiscriminants::MCPList => "Listed MCP servers from the Warp CLI",
-            CliTelemetryEventDiscriminants::ModelList => "Listed models from the Warp CLI",
-            CliTelemetryEventDiscriminants::TaskList => "Listed tasks from the Warp CLI",
-            CliTelemetryEventDiscriminants::TaskGet => "Got status of task from the Warp CLI",
+            CliTelemetryEventDiscriminants::MCPList => "Listed MCP servers from the Cute CLI",
+            CliTelemetryEventDiscriminants::ModelList => "Listed models from the Cute CLI",
+            CliTelemetryEventDiscriminants::TaskList => "Listed tasks from the Cute CLI",
+            CliTelemetryEventDiscriminants::TaskGet => "Got status of task from the Cute CLI",
             CliTelemetryEventDiscriminants::ConversationGet => {
-                "Got conversation by ID from the Warp CLI"
+                "Got conversation by ID from the Cute CLI"
             }
             CliTelemetryEventDiscriminants::RunConversationGet => {
-                "Got run conversation from the Warp CLI"
+                "Got run conversation from the Cute CLI"
             }
             CliTelemetryEventDiscriminants::RunMessageWatch => {
-                "Watched run messages from the Warp CLI"
+                "Watched run messages from the Cute CLI"
             }
             CliTelemetryEventDiscriminants::RunMessageSend => {
-                "Sent a run message from the Warp CLI"
+                "Sent a run message from the Cute CLI"
             }
             CliTelemetryEventDiscriminants::RunMessageList => {
-                "Listed run messages from the Warp CLI"
+                "Listed run messages from the Cute CLI"
             }
             CliTelemetryEventDiscriminants::RunMessageRead => {
-                "Read a run message from the Warp CLI"
+                "Read a run message from the Cute CLI"
             }
             CliTelemetryEventDiscriminants::RunMessageMarkDelivered => {
-                "Marked a run message as delivered from the Warp CLI"
+                "Marked a run message as delivered from the Cute CLI"
             }
-            CliTelemetryEventDiscriminants::Login => "Logged in via the Warp CLI",
-            CliTelemetryEventDiscriminants::Logout => "Logged out via the Warp CLI",
-            CliTelemetryEventDiscriminants::Whoami => "Printed current user info from the Warp CLI",
-            CliTelemetryEventDiscriminants::ProviderSetup => "Set up a provider via the Warp CLI",
-            CliTelemetryEventDiscriminants::ProviderList => "Listed providers from the Warp CLI",
+            CliTelemetryEventDiscriminants::Login => "Logged in via the Cute CLI",
+            CliTelemetryEventDiscriminants::Logout => "Logged out via the Cute CLI",
+            CliTelemetryEventDiscriminants::Whoami => "Printed current user info from the Cute CLI",
+            CliTelemetryEventDiscriminants::ProviderSetup => "Set up a provider via the Cute CLI",
+            CliTelemetryEventDiscriminants::ProviderList => "Listed providers from the Cute CLI",
             CliTelemetryEventDiscriminants::IntegrationCreate => {
-                "Created an integration from the Warp CLI"
+                "Created an integration from the Cute CLI"
             }
             CliTelemetryEventDiscriminants::IntegrationUpdate => {
-                "Updated an integration from the Warp CLI"
+                "Updated an integration from the Cute CLI"
             }
             CliTelemetryEventDiscriminants::IntegrationList => {
-                "Listed integrations from the Warp CLI"
+                "Listed integrations from the Cute CLI"
             }
             CliTelemetryEventDiscriminants::ArtifactUpload => {
-                "Uploaded an artifact from the Warp CLI"
+                "Uploaded an artifact from the Cute CLI"
             }
             CliTelemetryEventDiscriminants::ArtifactGet => {
-                "Got artifact metadata from the Warp CLI"
+                "Got artifact metadata from the Cute CLI"
             }
             CliTelemetryEventDiscriminants::ArtifactDownload => {
-                "Downloaded an artifact from the Warp CLI"
+                "Downloaded an artifact from the Cute CLI"
             }
-            CliTelemetryEventDiscriminants::ApiKeyList => "Listed API keys from the Warp CLI",
-            CliTelemetryEventDiscriminants::ApiKeyCreate => "Created an API key from the Warp CLI",
-            CliTelemetryEventDiscriminants::ApiKeyExpire => "Expired an API key from the Warp CLI",
+            CliTelemetryEventDiscriminants::ApiKeyList => "Listed API keys from the Cute CLI",
+            CliTelemetryEventDiscriminants::ApiKeyCreate => "Created an API key from the Cute CLI",
+            CliTelemetryEventDiscriminants::ApiKeyExpire => "Expired an API key from the Cute CLI",
             CliTelemetryEventDiscriminants::ScheduleCreate => {
-                "Created a scheduled agent from the Warp CLI"
+                "Created a scheduled agent from the Cute CLI"
             }
             CliTelemetryEventDiscriminants::ScheduleList => {
-                "Listed scheduled agents from the Warp CLI"
+                "Listed scheduled agents from the Cute CLI"
             }
             CliTelemetryEventDiscriminants::ScheduleGet => {
-                "Got scheduled agent configuration from the Warp CLI"
+                "Got scheduled agent configuration from the Cute CLI"
             }
             CliTelemetryEventDiscriminants::SchedulePause => {
-                "Paused a scheduled agent from the Warp CLI"
+                "Paused a scheduled agent from the Cute CLI"
             }
             CliTelemetryEventDiscriminants::ScheduleUnpause => {
-                "Unpaused a scheduled agent from the Warp CLI"
+                "Unpaused a scheduled agent from the Cute CLI"
             }
             CliTelemetryEventDiscriminants::ScheduleUpdate => {
-                "Updated a scheduled agent from the Warp CLI"
+                "Updated a scheduled agent from the Cute CLI"
             }
             CliTelemetryEventDiscriminants::ScheduleDelete => {
-                "Deleted a scheduled agent from the Warp CLI"
+                "Deleted a scheduled agent from the Cute CLI"
             }
-            CliTelemetryEventDiscriminants::SecretCreate => "Created a secret from the Warp CLI",
-            CliTelemetryEventDiscriminants::SecretDelete => "Deleted a secret from the Warp CLI",
-            CliTelemetryEventDiscriminants::SecretUpdate => "Updated a secret from the Warp CLI",
-            CliTelemetryEventDiscriminants::SecretList => "Listed secrets from the Warp CLI",
+            CliTelemetryEventDiscriminants::SecretCreate => "Created a secret from the Cute CLI",
+            CliTelemetryEventDiscriminants::SecretDelete => "Deleted a secret from the Cute CLI",
+            CliTelemetryEventDiscriminants::SecretUpdate => "Updated a secret from the Cute CLI",
+            CliTelemetryEventDiscriminants::SecretList => "Listed secrets from the Cute CLI",
             // CliTelemetryEventDiscriminants::FederateIssueToken => {
-            //     "Issued a federated identity token from the Warp CLI"
+            //     "Issued a federated identity token from the Cute CLI"
             // }
             // CliTelemetryEventDiscriminants::FederateIssueGcpToken => {
-            //     "Issued a GCP federated identity token from the Warp CLI"
+            //     "Issued a GCP federated identity token from the Cute CLI"
             // }
             CliTelemetryEventDiscriminants::FederateIssueToken => {
-                "Issued a federated identity token from the Warp CLI"
+                "Issued a federated identity token from the Cute CLI"
             }
             CliTelemetryEventDiscriminants::FederateIssueGcpToken => {
-                "Issued a GCP federated identity token from the Warp CLI"
+                "Issued a GCP federated identity token from the Cute CLI"
             }
             CliTelemetryEventDiscriminants::HarnessSupportPing => {
-                "Pinged harness-support from the Warp CLI"
+                "Pinged harness-support from the Cute CLI"
             }
             CliTelemetryEventDiscriminants::HarnessSupportReportArtifact => {
-                "Reported an artifact via harness-support from the Warp CLI"
+                "Reported an artifact via harness-support from the Cute CLI"
             }
             CliTelemetryEventDiscriminants::HarnessSupportNotifyUser => {
-                "Sent a user notification via harness-support from the Warp CLI"
+                "Sent a user notification via harness-support from the Cute CLI"
             }
             CliTelemetryEventDiscriminants::HarnessSupportFinishTask => {
-                "Reported task completion via harness-support from the Warp CLI"
+                "Reported task completion via harness-support from the Cute CLI"
             }
             CliTelemetryEventDiscriminants::HarnessSupportReportShutdown => {
-                "Reported agent shutdown via harness-support from the Warp CLI"
+                "Reported agent shutdown via harness-support from the Cute CLI"
             }
         }
     }

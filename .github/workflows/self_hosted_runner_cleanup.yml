@@ -1,0 +1,53 @@
+# Self-hosted Runner Cleanup
+#
+# Purpose
+#   Self-hosted runners accumulate target/ across many builds (measured
+#   121GB on a dev machine: 38G incremental, 76G debug deps). GitHub-hosted
+#   runners are ephemeral and don't need this; self-hosted ones do.
+#
+# Schedule
+#   Daily at 09:00 UTC (off-hours for most timezones). Keeps target/ from
+#   filling the runner disk and failing builds with "no space left on device".
+#
+# What it cleans
+#   Runs script/clean_artifacts --apply --days 7 — incremental caches always,
+#   deps older than 7 days. Distribution artifacts (dmg/app) are cleaned per-
+#   build by create_release.yml's post-upload step, so this job targets the
+#   long-tail accumulation in deps/ and incremental/.
+
+name: Self-hosted Runner Cleanup
+
+on:
+  schedule:
+    - cron: '0 9 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  clean:
+    name: Clean accumulated build artifacts
+    runs-on: self_hosted
+    steps:
+      - name: Check out code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+
+      - name: Report disk usage before
+        run: |
+          echo "=== before ==="
+          df -h . | tee /tmp/cleanup_df_before.txt
+          du -sh target 2>/dev/null || echo "no target/"
+
+      - name: Clean artifacts
+        run: |
+          # --apply: actually delete. --days 7: keep deps touched in the last
+          # week (still warm for active branches). Incremental is always wiped.
+          script/clean_artifacts --apply --days 7
+
+      - name: Report disk usage after
+        if: ${{ always() }}
+        run: |
+          echo "=== after ==="
+          df -h . | tee /tmp/cleanup_df_after.txt
+          du -sh target 2>/dev/null || echo "no target/"

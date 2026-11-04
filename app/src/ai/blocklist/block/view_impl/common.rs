@@ -64,7 +64,7 @@ use crate::ai::blocklist::block::{
     TableSectionHandles,
 };
 use crate::ai::blocklist::code_block::{
-    render_code_block_plain, render_code_block_with_warp_text, CodeBlockOptions,
+    render_code_block_plain, render_code_block_with_cute_text, CodeBlockOptions,
     CodeSnippetButtonHandles,
 };
 use crate::ai::blocklist::history_model::BlocklistAIHistoryModel;
@@ -104,9 +104,9 @@ pub const WAITING_FOR_USER_INPUT_MESSAGE: &str = "Agent waiting for instructions
 const IMAGE_SOURCE_LINK_LINE_INDEX: usize = 1;
 
 const ERROR_APOLOGY_TEXT: &str = "I'm sorry, I couldn't complete that request.";
-const INTERNAL_WARP_ERROR: &str = "Internal Warp error.";
+const INTERNAL_WARP_ERROR: &str = "Internal Cute error.";
 
-pub const LOAD_OUTPUT_MESSAGE: &str = "Warping...";
+pub const LOAD_OUTPUT_MESSAGE: &str = "Cuteing...";
 pub const LOAD_OUTPUT_MESSAGE_FOR_ADJUSTING: &str = "Adjusting tasks...";
 pub const LOAD_OUTPUT_MESSAGE_FOR_PASSIVE_CODE_GEN: &str = "Generating fix...";
 pub const LOAD_OUTPUT_MESSAGE_FOR_CREATING_DIFF: &str = "Creating diff...";
@@ -151,7 +151,7 @@ const VISUAL_CARD_HEADER_VERTICAL_PADDING: f32 = 8.;
 const VISUAL_CARD_HEADER_HORIZONTAL_PADDING: f32 = 16.;
 const MERMAID_CANVAS_PADDING: f32 = 32.;
 
-pub struct WarpingProps<'a, V> {
+pub struct CuteingProps<'a, V> {
     pub model: &'a dyn AIBlockModel<View = V>,
     pub shimmering_text_handle: &'a ShimmeringTextStateHandle,
     pub summarization_start_time: Option<instant::Instant>,
@@ -161,12 +161,12 @@ pub struct WarpingProps<'a, V> {
     pub queue_next_prompt_button: Option<ButtonProps<'a>>,
     pub stop_button: Option<ButtonProps<'a>>,
     /// Inline `Check now` affordance displayed alongside `Last seen by agent ...`
-    /// in the warping indicator. When set, the agent's pending poll future is
+    /// in the cuteing indicator. When set, the agent's pending poll future is
     /// short-circuited on click and a fresh snapshot is returned immediately.
     pub force_refresh_button: Option<ForceRefreshButtonProps<'a>>,
     pub action_model: &'a BlocklistAIActionModel,
     pub terminal_model: &'a TerminalModel,
-    pub default_warping_text: String,
+    pub default_cuteing_text: String,
     pub secondary_element: Option<Box<dyn Element>>,
     /// When an LRC subagent has sent at least one snapshot, the timestamp of the most recent snapshot.
     pub last_snapshot_at: Option<instant::Instant>,
@@ -178,7 +178,7 @@ pub struct ButtonProps<'a> {
     pub is_active: bool,
 }
 
-/// Props for the auto-approve / fast-forward button in the warping indicator.
+/// Props for the auto-approve / fast-forward button in the cuteing indicator.
 ///
 /// When `is_locked` is set, the button is rendered in its always-on state and
 /// the click handler (plus the action dispatched by the keybinding) are no-ops.
@@ -196,8 +196,8 @@ pub struct ForceRefreshButtonProps<'a> {
     pub block_id: crate::terminal::model::block::BlockId,
 }
 
-pub fn render_warping_indicator<V: View>(
-    props: WarpingProps<'_, V>,
+pub fn render_cuteing_indicator<V: View>(
+    props: CuteingProps<'_, V>,
     app: &AppContext,
 ) -> Box<dyn Element> {
     let output_status = props.model.status(app);
@@ -412,7 +412,7 @@ pub fn render_warping_indicator<V: View>(
                         }
                     }
                 } else {
-                    props.default_warping_text.clone()
+                    props.default_cuteing_text.clone()
                 }
             }
         }
@@ -465,7 +465,7 @@ pub fn render_warping_indicator<V: View>(
             .with_spacing(4.);
     }
 
-    let warping_indicator_text = if !should_render_waiting_icon {
+    let cuteing_indicator_text = if !should_render_waiting_icon {
         MaybeShimmeringText::Shimmering {
             text: message.into(),
             shimmering_text_handle: props.shimmering_text_handle.clone(),
@@ -485,10 +485,10 @@ pub fn render_warping_indicator<V: View>(
         _ => None,
     };
 
-    render_warping_indicator_base(
-        WarpingIndicatorProps {
+    render_cuteing_indicator_base(
+        CuteingIndicatorProps {
             icon: should_render_waiting_icon.then(|| icons::gray_clock_icon(appearance).finish()),
-            warping_indicator_text,
+            cuteing_indicator_text,
             non_shimmering_text,
             non_shimmering_suffix,
             buttons: if has_buttons {
@@ -511,9 +511,9 @@ pub enum MaybeShimmeringText {
     },
 }
 
-pub struct WarpingIndicatorProps {
+pub struct CuteingIndicatorProps {
     pub icon: Option<Box<dyn Element>>,
-    pub warping_indicator_text: MaybeShimmeringText,
+    pub cuteing_indicator_text: MaybeShimmeringText,
     pub non_shimmering_text: Option<String>,
     /// Optional element rendered inline to the right of `non_shimmering_text`. Used
     /// today for the `Check now` affordance next to `Last seen by agent ...`.
@@ -523,36 +523,36 @@ pub struct WarpingIndicatorProps {
     pub secondary_element: Option<Box<dyn Element>>,
 }
 
-/// Helper function to render text in the "warping..." footer.
+/// Helper function to render text in the "cuteing..." footer.
 /// Additional text that does not use the shimmering text animation can be passed in via
 /// `non_shimmering_text` which is useful if you want some part of the text to constantly update
 /// without the animation resetting.
-pub fn render_warping_indicator_base(
-    props: WarpingIndicatorProps,
+pub fn render_cuteing_indicator_base(
+    props: CuteingIndicatorProps,
     app: &AppContext,
 ) -> Box<dyn Element> {
-    let WarpingIndicatorProps {
+    let CuteingIndicatorProps {
         icon,
-        warping_indicator_text,
+        cuteing_indicator_text,
         non_shimmering_text,
         non_shimmering_suffix,
         buttons,
         is_passive_code_diff,
         secondary_element,
     } = props;
-    // Unicode code point for the Warp glyph that is embedded in the version of Roboto we bundle
+    // Unicode code point for the Cute glyph that is embedded in the version of Roboto we bundle
     // into the app. This code point MUST be rendered using Roboto (the default ui font) or else the
     // glyph may not be rendered.
     const WARP_GLYPH: &str = "\u{E500}";
 
     let appearance = Appearance::as_ref(app);
 
-    let should_indent_tip_for_warp_glyph = matches!(
-        warping_indicator_text,
+    let should_indent_tip_for_cute_glyph = matches!(
+        cuteing_indicator_text,
         MaybeShimmeringText::Shimmering { .. }
     );
 
-    let text = render_output_status_text(warping_indicator_text, appearance, app);
+    let text = render_output_status_text(cuteing_indicator_text, appearance, app);
 
     let text_content = {
         let mut row = Flex::row().with_child(Shrinkable::new(1., text).finish());
@@ -575,10 +575,10 @@ pub fn render_warping_indicator_base(
 
     let mut text_col = Flex::column();
     if let Some(sub_element) = secondary_element {
-        // Our warping indicator text prepends the Warp glyph (and a space) to the label.
+        // Our cuteing indicator text prepends the Cute glyph (and a space) to the label.
         // If we render the tip directly underneath, it will align to the glyph instead of
-        // the start of the actual warping text.
-        let sub_element = if should_indent_tip_for_warp_glyph {
+        // the start of the actual cuteing text.
+        let sub_element = if should_indent_tip_for_cute_glyph {
             let font_size = appearance.monospace_font_size() - 3.;
             let glyph_indent = Text::new_inline(
                 format!("{WARP_GLYPH} "),
@@ -767,7 +767,7 @@ fn render_hide_responses_button(
         "Hide agent responses"
     };
 
-    render_warping_indicator_button(
+    render_cuteing_indicator_button(
         props.button_handle.clone(),
         appearance,
         text,
@@ -799,7 +799,7 @@ pub fn render_switch_control_to_user_button(
     )
     .finish();
 
-    render_warping_indicator_button(
+    render_cuteing_indicator_button(
         props.button_handle.clone(),
         appearance,
         text,
@@ -823,7 +823,7 @@ fn render_stop_button(props: ButtonProps, appearance: &Appearance) -> Box<dyn El
     )
     .finish();
 
-    render_warping_indicator_button(
+    render_cuteing_indicator_button(
         props.button_handle.clone(),
         appearance,
         stop_icon,
@@ -861,7 +861,7 @@ fn render_queue_next_prompt_button(
         "Auto-queue next prompt while agent is responding"
     };
 
-    render_warping_indicator_button(
+    render_cuteing_indicator_button(
         props.button_handle.clone(),
         appearance,
         icon,
@@ -907,7 +907,7 @@ fn render_auto_approve_button(
         "Auto-approve all agent actions for this task"
     };
 
-    render_warping_indicator_button(
+    render_cuteing_indicator_button(
         props.button_handle.clone(),
         appearance,
         icon,
@@ -933,7 +933,7 @@ fn get_icon_size(appearance: &Appearance) -> f32 {
 }
 
 /// Renders the inline `Check now` affordance displayed alongside
-/// `Last seen by agent ...` in the warping indicator. On click, short-circuits the
+/// `Last seen by agent ...` in the cuteing indicator. On click, short-circuits the
 /// agent's pending poll timer for the given block and delivers a fresh snapshot.
 fn render_force_refresh_inline(
     props: ForceRefreshButtonProps<'_>,
@@ -997,7 +997,7 @@ fn render_force_refresh_inline(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn render_warping_indicator_button<F>(
+fn render_cuteing_indicator_button<F>(
     mouse_state: MouseStateHandle,
     appearance: &Appearance,
     content: Box<dyn Element>,
@@ -1760,7 +1760,7 @@ struct VisualMarkdownBlockOptions<A: 'static> {
     alignment: VisualMarkdownAlignment,
     lightbox_trigger: Option<VisualMarkdownLightboxTrigger>,
     /// When `Some(non_empty)`, the rendered image is wrapped in the standard
-    /// Warp tooltip primitive so hovering surfaces the CommonMark image title.
+    /// Cute tooltip primitive so hovering surfaces the CommonMark image title.
     /// Mermaid diagrams pass `None` here because CommonMark titles do not
     /// apply to them.
     tooltip: Option<String>,
@@ -2206,7 +2206,7 @@ fn render_visual_markdown_block<A: Action>(
         VisualMarkdownAlignment::Center => Align::new(content).finish(),
     };
 
-    // Wrap the rendered image in the standard Warp tooltip when the source
+    // Wrap the rendered image in the standard Cute tooltip when the source
     // carried a CommonMark `title`. Branching on `Some(non_empty)` here means
     // untitled images remain un-wrapped, matching `specs/GH849/product.md`
     // invariant 6 (no tooltip for empty or absent titles). The tooltip's
@@ -2775,7 +2775,7 @@ pub fn render_code_output_section<A: Action>(
     let allow_execution = props.language.is_none_or(|lang| lang.is_shell());
 
     match props.editor_view {
-        Some(view) => render_code_block_with_warp_text(
+        Some(view) => render_code_block_with_cute_text(
             CodeBlockOptions {
                 on_open: match (props.open_code_block_action_factory, open_source.clone()) {
                     #[allow(unused)]
@@ -3002,7 +3002,7 @@ pub fn render_failed_output(props: FailedOutputProps, app: &AppContext) -> Box<d
             }
         }
         RenderableAIError::ServerOverloaded => {
-            "Warp is currently overloaded. Please try again later.".to_string()
+            "Cute is currently overloaded. Please try again later.".to_string()
         }
         RenderableAIError::InternalWarpError => {
             format!("{ERROR_APOLOGY_TEXT}\n\n{INTERNAL_WARP_ERROR}")

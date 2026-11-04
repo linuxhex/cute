@@ -447,7 +447,7 @@ pub(crate) fn add_highlights_to_rich_text(
                     .detected_links
                     .iter()
                     .filter_map(|(range, link)| {
-                        // Stylings like [](https://example.com) would cause warp to panic. We need to filter that out.
+                        // Stylings like [](https://example.com) would cause cute to panic. We need to filter that out.
                         if range.is_empty() {
                             return None;
                         }
@@ -658,8 +658,8 @@ pub fn render_citation(
             (None, name)
         }
         AIAgentCitation::CuteDocumentation { .. } => {
-            let icon = Icon::Warp.to_cuteui_icon(theme.foreground()).finish();
-            let name = String::from("Warp Docs");
+            let icon = Icon::Cute.to_cuteui_icon(theme.foreground()).finish();
+            let name = String::from("Cute Docs");
             (Some(icon), name)
         }
         AIAgentCitation::WebPage { url } => {

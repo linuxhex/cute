@@ -1,4 +1,4 @@
-//! Context chips built into Warp
+//! Context chips built into Cute
 
 use chrono::Local;
 use cute_util::path::user_friendly_path;
@@ -87,7 +87,7 @@ pub fn ssh_session(ctx: &GeneratorContext) -> Option<ChipValue> {
     if session.is_legacy_ssh_session()
         || matches!(
             session.session_type(),
-            crate::terminal::model::session::SessionType::WarpifiedRemote { .. }
+            crate::terminal::model::session::SessionType::CuteifiedRemote { .. }
         )
     {
         let user = session.user();

@@ -29,8 +29,8 @@ use crate::ui_components::icons::Icon as UIIcon;
 use crate::util::color::{ContrastingColor, MinimumAllowedContrast};
 use crate::workflows::{AIWorkflowOrigin, WorkflowSource, WorkflowType};
 
-const OPEN_WARP_AI_ITEM_BODY_TEXT: &str = "Ask Warp AI for command suggestions";
-const TRANSLATE_WITH_WARP_AI_ITEM_BODY_TEXT: &str = "Translate into shell command using Warp AI";
+const OPEN_WARP_AI_ITEM_BODY_TEXT: &str = "Ask Cute AI for command suggestions";
+const TRANSLATE_WITH_WARP_AI_ITEM_BODY_TEXT: &str = "Translate into shell command using Cute AI";
 
 #[derive(Clone, Debug)]
 pub enum CuteAISearchItem {
@@ -58,7 +58,7 @@ impl SearchItem for CuteAISearchItem {
         highlight_state: ItemHighlightState,
         appearance: &Appearance,
     ) -> Box<dyn Element> {
-        // Since the Warp AI logo color is hardcoded, let's find the best
+        // Since the Cute AI logo color is hardcoded, let's find the best
         // contrasting color depending on the user's theme and the item's selected state.
         let command_search_background = appearance.theme().surface_1();
         let item_background_color = match highlight_state.container_background_fill(appearance) {
@@ -120,26 +120,26 @@ impl SearchItem for CuteAISearchItem {
 
     fn accept_result(&self) -> CommandSearchItemAction {
         match self {
-            CuteAISearchItem::Translate => CommandSearchItemAction::TranslateUsingWarpAI,
-            CuteAISearchItem::Open => CommandSearchItemAction::OpenWarpAI,
+            CuteAISearchItem::Translate => CommandSearchItemAction::TranslateUsingCuteAI,
+            CuteAISearchItem::Open => CommandSearchItemAction::OpenCuteAI,
         }
     }
 
     fn execute_result(&self) -> CommandSearchItemAction {
         match self {
-            CuteAISearchItem::Translate => CommandSearchItemAction::TranslateUsingWarpAI,
-            CuteAISearchItem::Open => CommandSearchItemAction::OpenWarpAI,
+            CuteAISearchItem::Translate => CommandSearchItemAction::TranslateUsingCuteAI,
+            CuteAISearchItem::Open => CommandSearchItemAction::OpenCuteAI,
         }
     }
 
     fn accessibility_label(&self) -> String {
-        format!("Warp AI: {}", self.item_body_text())
+        format!("Cute AI: {}", self.item_body_text())
     }
 }
 
-/// The Warp AI data source provides two different types of results:
+/// The Cute AI data source provides two different types of results:
 /// - synchronous: the synchronous result provided by this data source is a
-///   single item that opens/translates using Warp AI when selected.
+///   single item that opens/translates using Cute AI when selected.
 /// - asynchronous: the asynchronous results are AI generated workflows
 /// In most cases, the data source should be registered _twice_: once as a sync source
 /// and once as an async source. That way, the mixer will treat these as two separate

@@ -366,7 +366,7 @@ impl GitRepoStatusModel {
         let repo_path_buf = self.repo_path.clone();
         #[cfg(feature = "local_tty")]
         let path_future = {
-            // Use the shell's interactive PATH so `git` can be found when Warp
+            // Use the shell's interactive PATH so `git` can be found when Cute
             // was launched outside of a login shell, e.g. from the macOS GUI.
             use crate::terminal::local_shell::LocalShellState;
             LocalShellState::handle(ctx).update(ctx, |shell_state, ctx| {
@@ -395,7 +395,7 @@ impl GitRepoStatusModel {
         let repo_path = self.repo_path.clone();
         #[cfg(feature = "local_tty")]
         let path_future = {
-            // Use the shell's interactive PATH so `gh` can be found when Warp
+            // Use the shell's interactive PATH so `gh` can be found when Cute
             // was launched outside of a login shell, e.g. from the macOS GUI.
             use crate::terminal::local_shell::LocalShellState;
             LocalShellState::handle(ctx).update(ctx, |shell_state, ctx| {
@@ -468,7 +468,7 @@ impl GitRepoStatusModel {
         let repo_path = self.repo_path.clone();
         #[cfg(feature = "local_tty")]
         let path_future = {
-            // Use the shell's interactive PATH so `gh` can be found when Warp
+            // Use the shell's interactive PATH so `gh` can be found when Cute
             // was launched outside of a login shell, e.g. from the macOS GUI.
             use crate::terminal::local_shell::LocalShellState;
             LocalShellState::handle(ctx).update(ctx, |shell_state, ctx| {

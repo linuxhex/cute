@@ -1,0 +1,159 @@
+# Rollback Release
+#
+# Purpose
+#   Roll a release channel back to a previously-published known-good version.
+#   This is the counterpart to create_release.yml: create_release publishes a
+#   new version forward; this workflow points a channel BACK at an older tag.
+#
+# How a rollback works for cute (self-updating client)
+#   cute clients poll the `channel-versions` manifest to decide which version
+#   to fetch from GCS (warp-releases/{channel}/{tag}). A rollback does NOT
+#   rebuild or redeploy anything — it re-points the manifest at an older tag
+#   whose artifacts are still in GCS (uploads are immutable: cache-control
+#   "private/public, max-age=604800, immutable"). Clients that already pulled
+#   the bad version will see the manifest change on next poll and fetch the
+#   rolled-back version.
+#
+# Prerequisite (NOT satisfiable in this fork — see ROLLOUT note below)
+#   The `warpdotdev/channel-versions` repository must expose a receiving
+#   workflow that listens for event-type `rollback-channel` and rewrites the
+#   channel's manifest entry to the given target_tag. create_release uses the
+#   same dispatch mechanism (event-type `update-channel-versions`) for forward
+#   publishes, so the plumbing exists — only the rollback receiver is new.
+#
+# Trigger policy (see ROLLOUT note)
+#   - Manual only in this first cut. workflow_dispatch gated to repo write
+#     access, matching changelog_draft.yml's restriction.
+#   - Automatic triggering on Sentry crash-rate threshold is deliberately
+#     deferred (P2): a false-positive auto-rollback re-points a good channel
+#     at an older version. Get the manual path proven first.
+
+name: Rollback Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "Release channel to roll back (stable, preview, dev)"
+        required: true
+        type: choice
+        options:
+          - stable
+          - preview
+          - dev
+      target_tag:
+        description: "Known-good tag to roll back to (e.g. v0.2026.06.09.19.54.stable_00). Must already exist in GCS."
+        required: true
+        type: string
+      reason:
+        description: "Why rollback (one line — recorded in audit + Slack)"
+        required: true
+        type: string
+      confirmation:
+        description: 'Type ROLLBACK to confirm'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    name: Roll back ${{ inputs.channel }} to ${{ inputs.target_tag }}
+    runs-on: ubuntu-latest
+    # Restrict to actors with write access, consistent with changelog_draft.yml.
+    if: ${{ github.event.inputs.confirmation == 'ROLLBACK' }}
+    steps:
+      - name: Verify actor has write access
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ACTOR="${{ github.actor }}"
+          # Query the repo collaborator permission; anything >= write is allowed.
+          PERM=$(gh api "repos/${{ github.repository }}/collaborators/${ACTOR}/permission" \
+                  --jq '.permission' 2>/dev/null || echo "none")
+          echo "Actor ${ACTOR} permission: ${PERM}"
+          case "${PERM}" in
+            admin|maintain|write) ;;
+            *) echo "::error::${ACTOR} lacks write access — rollback aborted."; exit 1 ;;
+          esac
+
+      - name: Load channel config
+        id: cfg
+        run: |
+          CHANNEL="${{ inputs.channel }}"
+          CFG=".github/workflows/release_configurations.json"
+          SLACK=$(jq -r --arg c "$CHANNEL" '.channels[] | select(.channel==$c) | .changelog_slack_channel' "$CFG")
+          echo "slack_channel=${SLACK}" >> "$GITHUB_OUTPUT"
+
+      - name: Verify target_tag artifacts exist in GCS
+        id: verify_gcs
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        # Auth is optional in the fork; skip verification if no creds.
+        continue-on-error: true
+        with:
+          credentials_json: ${{ secrets.GOOGLE_APPLICATION_CREDENTIALS }}
+
+      - name: List target_tag in GCS
+        if: ${{ success() }}
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          TARGET_TAG: ${{ inputs.target_tag }}
+        run: |
+          echo "Checking gs://warp-releases/${CHANNEL}/${TARGET_TAG}/ ..."
+          # Fail loudly if the rolled-back-to artifacts are missing — without
+          # them the manifest would point at a version clients cannot fetch.
+          if ! gsutil ls "gs://warp-releases/${CHANNEL}/${TARGET_TAG}/" >/dev/null 2>&1; then
+            echo "::error::No artifacts found at gs://warp-releases/${CHANNEL}/${TARGET_TAG}/ — cannot roll back to a tag with no published artifacts."
+            exit 1
+          fi
+          echo "Artifacts present. Safe to re-point manifest."
+
+      - name: Re-point channel-versions manifest (dispatch)
+        uses: peter-evans/repository-dispatch@28959ce8df70de7be546dd1250a005dd32156697 # v4.0.1
+        with:
+          repository: warpdotdev/channel-versions
+          token: ${{ secrets.CHANNEL_VERSIONS_REPOSITORY_DISPATCH_TOKEN }}
+          event-type: rollback-channel
+          client-payload: |
+            {
+              "channel": "${{ inputs.channel }}",
+              "target_tag": "${{ inputs.target_tag }}",
+              "reason": "${{ inputs.reason }}",
+              "initiated_by": "${{ github.actor }}",
+              "run_url": "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            }
+
+      - name: Notify Slack (audit trail)
+        if: ${{ always() }}
+        continue-on-error: true
+        env:
+          SLACK_WEBHOOK: ${{ secrets.RELEASE_ROLLBACK_SLACK_WEBHOOK }}
+          CHANNEL: ${{ inputs.channel }}
+          TARGET_TAG: ${{ inputs.target_tag }}
+          REASON: ${{ inputs.reason }}
+          ACTOR: ${{ github.actor }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          # No creds / no webhook in the fork → skip silently. When wired this
+          # posts an audit message so every rollback is visible to the team.
+          if [ -z "$SLACK_WEBHOOK" ]; then
+            echo "RELEASE_ROLLBACK_SLACK_WEBHOOK not set — skipping Slack notification."
+            exit 0
+          fi
+          curl -fsSL -X POST "$SLACK_WEBHOOK" \
+            -H 'Content-Type: application/json' \
+            --data "{\"text\":\"⏮️ Rollback initiated: \`${CHANNEL}\` → \`${TARGET_TAG}\`\nReason: ${REASON}\nInitiated by: ${ACTOR}\nRun: ${RUN_URL}\"}"
+
+      - name: Audit summary
+        run: |
+          echo "## Rollback summary" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Field | Value |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Channel | \`${{ inputs.channel }}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Rolled back to | \`${{ inputs.target_tag }}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Reason | ${{ inputs.reason }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Initiated by | \`${{ github.actor }}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "⚠️ ROLLOUT NOTE: in the linuxhex/cute fork the channel-versions receiver and Slack webhook are NOT wired. See workflow header comment." >> "$GITHUB_STEP_SUMMARY"

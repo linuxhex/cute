@@ -408,7 +408,7 @@ pub struct AIExecutionProfile {
 
     pub context_window_limit: Option<u32>,
 
-    /// Whether plans created by the agent should be automatically synced to Warp Drive
+    /// Whether plans created by the agent should be automatically synced to Cute Drive
     pub autosync_plans_to_cute_drive: bool,
 
     /// Whether the agent may use web search when helpful for completing tasks

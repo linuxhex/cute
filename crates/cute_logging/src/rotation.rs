@@ -1,19 +1,19 @@
-//! In-session size-based rotation for `warp.log`.
+//! In-session size-based rotation for `cute.log`.
 //!
 //! The existing startup rotation (`rotate_log_files`) handles the
-//! per-execution boundary: each launch's `warp.log` becomes `warp.log.old.N`
+//! per-execution boundary: each launch's `cute.log` becomes `cute.log.old.N`
 //! at the next launch, with older files shifting up and the oldest dropping
 //! off. That model bounds disk usage *per restart* but the active session's
 //! log itself grows unboundedly.
 //!
 //! This module adds the orthogonal in-session bound: a `Write` wrapper that
 //! rotates the active file once its byte count crosses a configured
-//! threshold. Rotated copies land at `warp.log.in_session.N` (distinct from
+//! threshold. Rotated copies land at `cute.log.in_session.N` (distinct from
 //! the startup `.old.N` slots, which log-bundle uploads and other UX depend
 //! on). When the configured number of `.in_session.N` slots is full, the
 //! oldest is discarded — matching `rotate_log_files`'s overflow semantics.
 //!
-//! See warpdotdev/warp#10879.
+//! See warpdotdev/cute#10879.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
@@ -186,31 +186,31 @@ mod tests {
     #[test]
     fn writes_below_threshold_do_not_rotate() {
         let tmp = tempfile::tempdir().unwrap();
-        let mut w = RotatingFileWriter::open(tmp.path(), "warp.log", 1024, 3).unwrap();
+        let mut w = RotatingFileWriter::open(tmp.path(), "cute.log", 1024, 3).unwrap();
         w.write_all(b"hello world\n").unwrap();
         w.flush().unwrap();
-        assert_eq!(read(&tmp.path().join("warp.log")), "hello world\n");
-        assert!(!tmp.path().join("warp.log.in_session.0").exists());
+        assert_eq!(read(&tmp.path().join("cute.log")), "hello world\n");
+        assert!(!tmp.path().join("cute.log.in_session.0").exists());
     }
 
     #[test]
     fn crossing_threshold_rotates_to_in_session_zero() {
         let tmp = tempfile::tempdir().unwrap();
-        let mut w = RotatingFileWriter::open(tmp.path(), "warp.log", 16, 3).unwrap();
+        let mut w = RotatingFileWriter::open(tmp.path(), "cute.log", 16, 3).unwrap();
         w.write_all(b"first batch ").unwrap(); // 12 bytes
         w.write_all(b"more content").unwrap(); // crosses 16 → rotate before write
         w.flush().unwrap();
         assert_eq!(
-            read(&tmp.path().join("warp.log.in_session.0")),
+            read(&tmp.path().join("cute.log.in_session.0")),
             "first batch "
         );
-        assert_eq!(read(&tmp.path().join("warp.log")), "more content");
+        assert_eq!(read(&tmp.path().join("cute.log")), "more content");
     }
 
     #[test]
     fn repeated_rotations_shift_slots_up() {
         let tmp = tempfile::tempdir().unwrap();
-        let mut w = RotatingFileWriter::open(tmp.path(), "warp.log", 8, 3).unwrap();
+        let mut w = RotatingFileWriter::open(tmp.path(), "cute.log", 8, 3).unwrap();
         // Each write of ~10 bytes crosses the 8-byte threshold and triggers
         // a rotation before the write lands. So the *previous* batch becomes
         // .in_session.0 each time, shifting older slots up.
@@ -219,17 +219,17 @@ mod tests {
         w.write_all(b"ccccccccc\n").unwrap(); // rotates "bbb..." -> .0, "aaa..." -> .1
         w.write_all(b"ddddddddd\n").unwrap(); // rotates "ccc..." -> .0, "bbb..." -> .1, "aaa..." -> .2
         w.flush().unwrap();
-        assert_eq!(read(&tmp.path().join("warp.log")), "ddddddddd\n");
+        assert_eq!(read(&tmp.path().join("cute.log")), "ddddddddd\n");
         assert_eq!(
-            read(&tmp.path().join("warp.log.in_session.0")),
+            read(&tmp.path().join("cute.log.in_session.0")),
             "ccccccccc\n"
         );
         assert_eq!(
-            read(&tmp.path().join("warp.log.in_session.1")),
+            read(&tmp.path().join("cute.log.in_session.1")),
             "bbbbbbbbb\n"
         );
         assert_eq!(
-            read(&tmp.path().join("warp.log.in_session.2")),
+            read(&tmp.path().join("cute.log.in_session.2")),
             "aaaaaaaaa\n"
         );
     }
@@ -237,22 +237,22 @@ mod tests {
     #[test]
     fn overflow_drops_the_oldest_slot() {
         let tmp = tempfile::tempdir().unwrap();
-        let mut w = RotatingFileWriter::open(tmp.path(), "warp.log", 8, 2).unwrap();
+        let mut w = RotatingFileWriter::open(tmp.path(), "cute.log", 8, 2).unwrap();
         w.write_all(b"aaaaaaaaa\n").unwrap();
         w.write_all(b"bbbbbbbbb\n").unwrap(); // rotates -> .0 = aaa
         w.write_all(b"ccccccccc\n").unwrap(); // rotates -> .0 = bbb, .1 = aaa
         w.write_all(b"ddddddddd\n").unwrap(); // rotates -> .0 = ccc, .1 = bbb, aaa dropped
         w.flush().unwrap();
-        assert_eq!(read(&tmp.path().join("warp.log")), "ddddddddd\n");
+        assert_eq!(read(&tmp.path().join("cute.log")), "ddddddddd\n");
         assert_eq!(
-            read(&tmp.path().join("warp.log.in_session.0")),
+            read(&tmp.path().join("cute.log.in_session.0")),
             "ccccccccc\n"
         );
         assert_eq!(
-            read(&tmp.path().join("warp.log.in_session.1")),
+            read(&tmp.path().join("cute.log.in_session.1")),
             "bbbbbbbbb\n"
         );
-        assert!(!tmp.path().join("warp.log.in_session.2").exists());
+        assert!(!tmp.path().join("cute.log.in_session.2").exists());
     }
 
     #[test]
@@ -263,12 +263,12 @@ mod tests {
         // before any useful data exists. The oversized payload stays in the
         // active file and is promoted on the next real rotation.
         let tmp = tempfile::tempdir().unwrap();
-        let mut w = RotatingFileWriter::open(tmp.path(), "warp.log", 8, 3).unwrap();
+        let mut w = RotatingFileWriter::open(tmp.path(), "cute.log", 8, 3).unwrap();
         w.write_all(b"oversized first payload\n").unwrap(); // 24 bytes, > 8
         w.flush().unwrap();
-        assert!(!tmp.path().join("warp.log.in_session.0").exists());
+        assert!(!tmp.path().join("cute.log.in_session.0").exists());
         assert_eq!(
-            read(&tmp.path().join("warp.log")),
+            read(&tmp.path().join("cute.log")),
             "oversized first payload\n"
         );
 
@@ -277,16 +277,16 @@ mod tests {
         w.write_all(b"next\n").unwrap();
         w.flush().unwrap();
         assert_eq!(
-            read(&tmp.path().join("warp.log.in_session.0")),
+            read(&tmp.path().join("cute.log.in_session.0")),
             "oversized first payload\n"
         );
-        assert_eq!(read(&tmp.path().join("warp.log")), "next\n");
+        assert_eq!(read(&tmp.path().join("cute.log")), "next\n");
     }
 
     #[test]
     fn zero_max_rotation_truncates_in_place_without_sidecar() {
         let tmp = tempfile::tempdir().unwrap();
-        let mut w = RotatingFileWriter::open(tmp.path(), "warp.log", 8, 0).unwrap();
+        let mut w = RotatingFileWriter::open(tmp.path(), "cute.log", 8, 0).unwrap();
         // First write skips rotation since the active file is still empty;
         // both batches land sequentially, and the second crosses the
         // threshold so the truncate-in-place branch fires.
@@ -294,21 +294,21 @@ mod tests {
         w.write_all(b"second batch\n").unwrap();
         w.flush().unwrap();
         // With max_rotation=0, no .in_session.N file should ever exist.
-        assert!(!tmp.path().join("warp.log.in_session.0").exists());
+        assert!(!tmp.path().join("cute.log.in_session.0").exists());
         // The active file holds only the most recent batch (older content
         // truncated since slot 0 is not retained).
-        assert_eq!(read(&tmp.path().join("warp.log")), "second batch\n");
+        assert_eq!(read(&tmp.path().join("cute.log")), "second batch\n");
     }
 
     #[test]
     fn zero_max_bytes_disables_rotation_entirely() {
         let tmp = tempfile::tempdir().unwrap();
-        let mut w = RotatingFileWriter::open(tmp.path(), "warp.log", 0, 3).unwrap();
+        let mut w = RotatingFileWriter::open(tmp.path(), "cute.log", 0, 3).unwrap();
         for _ in 0..100 {
             w.write_all(b"line\n").unwrap();
         }
         w.flush().unwrap();
-        assert!(!tmp.path().join("warp.log.in_session.0").exists());
-        assert_eq!(read(&tmp.path().join("warp.log")).len(), 500);
+        assert!(!tmp.path().join("cute.log.in_session.0").exists());
+        assert_eq!(read(&tmp.path().join("cute.log")).len(), 500);
     }
 }

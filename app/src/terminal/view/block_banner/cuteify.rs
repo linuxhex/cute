@@ -11,7 +11,7 @@ use cuteui::{AppContext, Element};
 
 use super::{render_block_banner, BLOCK_BANNER_DESCRIPTION_MAX_HEIGHT};
 use crate::appearance::Appearance;
-use crate::terminal::ssh::cuteify::warpify_description;
+use crate::terminal::ssh::cuteify::cuteify_description;
 use crate::terminal::view::{RememberForCuteification, TerminalAction};
 use crate::themes::theme::Fill;
 use crate::ui_components::blended_colors;
@@ -20,7 +20,7 @@ const CLOSE_BUTTON_DIAMETER: f32 = 20.0;
 const STANDARD_PADDING: f32 = 8.0;
 
 #[derive(Clone)]
-pub enum WarpificationMode {
+pub enum CuteificationMode {
     Ssh {
         command: String,
         host: Option<String>,
@@ -31,7 +31,7 @@ pub enum WarpificationMode {
     },
 }
 
-impl WarpificationMode {
+impl CuteificationMode {
     pub fn ssh(command: String, host: Option<String>) -> Self {
         Self::Ssh {
             command,
@@ -49,14 +49,14 @@ impl WarpificationMode {
     }
 }
 
-impl WarpificationMode {
+impl CuteificationMode {
     pub fn is_ssh(&self) -> bool {
         matches!(self, Self::Ssh { .. })
     }
 }
 
-pub struct WarpifyBannerState {
-    pub mode: WarpificationMode,
+pub struct CuteifyBannerState {
+    pub mode: CuteificationMode,
     pub height: f32,
     pub accept_button_mouse_state: MouseStateHandle,
     pub dont_ask_button_mouse_state: MouseStateHandle,
@@ -65,16 +65,16 @@ pub struct WarpifyBannerState {
     /// This keybinding gets rendered in the Cuteification banner, but we can't look it up
     /// during render as a &mut AppContext is not available then. This needs to get
     /// looked up during action handling and cached here.
-    pub initialize_warpify_keybinding: Option<Keystroke>,
+    pub initialize_cuteify_keybinding: Option<Keystroke>,
     pub hover_state: MouseStateHandle,
 }
 
-impl WarpifyBannerState {
-    pub fn new(mode: WarpificationMode, initialize_warpify_keybinding: Option<Keystroke>) -> Self {
+impl CuteifyBannerState {
+    pub fn new(mode: CuteificationMode, initialize_cuteify_keybinding: Option<Keystroke>) -> Self {
         Self {
             mode,
             height: 0.0,
-            initialize_warpify_keybinding,
+            initialize_cuteify_keybinding,
             accept_button_mouse_state: Default::default(),
             dont_ask_button_mouse_state: Default::default(),
             dismiss_button_mouse_state: Default::default(),
@@ -88,21 +88,21 @@ impl WarpifyBannerState {
 
     pub fn title(&self) -> &str {
         match &self.mode {
-            WarpificationMode::Ssh { .. } => "Cuteify SSH session",
-            WarpificationMode::Subshell { .. } => "Cuteify subshell",
+            CuteificationMode::Ssh { .. } => "Cuteify SSH session",
+            CuteificationMode::Subshell { .. } => "Cuteify subshell",
         }
     }
 
     pub fn action(&self) -> TerminalAction {
         match &self.mode {
-            WarpificationMode::Ssh { .. } => TerminalAction::WarpifySSHSession,
-            WarpificationMode::Subshell { .. } => TerminalAction::TriggerSubshellBootstrap,
+            CuteificationMode::Ssh { .. } => TerminalAction::CuteifySSHSession,
+            CuteificationMode::Subshell { .. } => TerminalAction::TriggerSubshellBootstrap,
         }
     }
 
-    fn remember_for_warpification(&self, should_remember: bool) -> RememberForCuteification {
+    fn remember_for_cuteification(&self, should_remember: bool) -> RememberForCuteification {
         match &self.mode {
-            WarpificationMode::Ssh { command, host, .. } => {
+            CuteificationMode::Ssh { command, host, .. } => {
                 let Some(host) = host else {
                     if should_remember {
                         return RememberForCuteification::RememberSubshellCommand(
@@ -117,7 +117,7 @@ impl WarpifyBannerState {
                     RememberForCuteification::DoNotRememberSSHHost
                 }
             }
-            WarpificationMode::Subshell { command } => {
+            CuteificationMode::Subshell { command } => {
                 if should_remember {
                     RememberForCuteification::RememberSubshellCommand(command.to_owned())
                 } else {
@@ -131,19 +131,19 @@ impl WarpifyBannerState {
 /// This banner is shown when the user runs a command which is recognized as a subshell-compatible
 /// command. It asks if they want to bootstrap a subshell and, if so, whether we should ask again
 /// next time they run the same command.
-pub fn render_warpification_banner(
-    state: &WarpifyBannerState,
+pub fn render_cuteification_banner(
+    state: &CuteifyBannerState,
     appearance: &Appearance,
     app: &AppContext,
 ) -> Box<dyn Element> {
     let yes_button = render_yes_button(
         state,
-        &state.initialize_warpify_keybinding,
+        &state.initialize_cuteify_keybinding,
         &state.accept_button_mouse_state,
         appearance,
     );
 
-    let remember = state.remember_for_warpification(true);
+    let remember = state.remember_for_cuteification(true);
     let dont_ask_button = Container::new(
         appearance
             .ui_builder()
@@ -154,7 +154,7 @@ pub fn render_warpification_banner(
             .with_text_label("Do not show again".to_owned())
             .build()
             .on_click(move |ctx, _, _| {
-                ctx.dispatch_typed_action(TerminalAction::DismissWarpifyBanner(
+                ctx.dispatch_typed_action(TerminalAction::DismissCuteifyBanner(
                     remember.to_owned(),
                 ));
             })
@@ -163,7 +163,7 @@ pub fn render_warpification_banner(
     .with_margin_right(16.)
     .finish();
 
-    let do_not_remember = state.remember_for_warpification(false);
+    let do_not_remember = state.remember_for_cuteification(false);
     let close_button = appearance
         .ui_builder()
         .close_button(
@@ -172,7 +172,7 @@ pub fn render_warpification_banner(
         )
         .build()
         .on_click(move |ctx, _, _| {
-            ctx.dispatch_typed_action(TerminalAction::DismissWarpifyBanner(
+            ctx.dispatch_typed_action(TerminalAction::DismissCuteifyBanner(
                 do_not_remember.to_owned(),
             ));
         })
@@ -193,11 +193,11 @@ pub fn render_warpification_banner(
 
     render_block_banner(
         |hover_state| {
-            if let WarpificationMode::Ssh {
+            if let CuteificationMode::Ssh {
                 hyperlink_index, ..
             } = &state.mode
             {
-                let description = Container::new(warpify_description(app, hyperlink_index))
+                let description = Container::new(cuteify_description(app, hyperlink_index))
                     .with_uniform_margin(STANDARD_PADDING)
                     .with_margin_top(4.)
                     .finish();
@@ -218,12 +218,12 @@ pub fn render_warpification_banner(
 }
 
 fn render_yes_button(
-    state: &WarpifyBannerState,
-    initialize_warpification_keybinding: &Option<Keystroke>,
+    state: &CuteifyBannerState,
+    initialize_cuteification_keybinding: &Option<Keystroke>,
     mouse_state: &MouseStateHandle,
     appearance: &Appearance,
 ) -> Box<dyn Element> {
-    let yes_button = match initialize_warpification_keybinding {
+    let yes_button = match initialize_cuteification_keybinding {
         Some(keystroke) => appearance
             .ui_builder()
             .keyboard_shortcut_button(state.title().to_owned(), keystroke, mouse_state.clone())

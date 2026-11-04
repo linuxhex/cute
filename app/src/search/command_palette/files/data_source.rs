@@ -26,7 +26,7 @@ const MAX_RESULTS: usize = 100;
 enum FileRanking {
     None,
     ChangedInGit,
-    OpenedInWarp { timestamp: Instant },
+    OpenedInCute { timestamp: Instant },
 }
 
 pub struct FileDataSource {
@@ -155,7 +155,7 @@ impl FileDataSource {
                         .as_ref()
                         .and_then(|of: &OpenedFilesInRepo| of.get(&item.path))
                     {
-                        file_ranking = FileRanking::OpenedInWarp {
+                        file_ranking = FileRanking::OpenedInCute {
                             timestamp: *last_opened_timestamp,
                         };
                     }

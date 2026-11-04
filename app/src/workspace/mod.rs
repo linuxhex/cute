@@ -87,7 +87,7 @@ pub fn init(app: &mut AppContext) {
     hoa_onboarding::init(app);
     tab_configs::session_config_modal::init(app);
 
-    // view::openwarp_launch_modal::init(app);
+    // view::opencute_launch_modal::init(app);
     // view::orchestration_launch_modal::init(app);
     // view::codex_modal::init(app);
     view::global_search::view::GlobalSearchView::init(app);
@@ -172,15 +172,15 @@ pub fn init(app: &mut AppContext) {
                 )
                 .with_context_predicate(id!("Workspace")),
                 EditableBinding::new(
-                    "workspace:install_opencode_warp_plugin",
-                    "[Debug] Install OpenCode Warp plugin",
-                    WorkspaceAction::InstallOpenCodeWarpPlugin,
+                    "workspace:install_opencode_cute_plugin",
+                    "[Debug] Install OpenCode Cute plugin",
+                    WorkspaceAction::InstallOpenCodeCutePlugin,
                 )
                 .with_context_predicate(id!("Workspace")),
                 EditableBinding::new(
-                    "workspace:use_local_opencode_warp_plugin",
-                    "[Debug] Use local OpenCode Warp plugin (testing only)",
-                    WorkspaceAction::UseLocalOpenCodeWarpPlugin,
+                    "workspace:use_local_opencode_cute_plugin",
+                    "[Debug] Use local OpenCode Cute plugin (testing only)",
+                    WorkspaceAction::UseLocalOpenCodeCutePlugin,
                 )
                 .with_context_predicate(id!("Workspace")),
                 EditableBinding::new(
@@ -782,7 +782,7 @@ pub fn init(app: &mut AppContext) {
     app.register_editable_bindings([
         EditableBinding::new(
             "workspace:terminate_app",
-            "Quit Warp",
+            "Quit Cute",
             WorkspaceAction::TerminateApp,
         )
         .with_context_predicate(id!("Workspace"))
@@ -888,7 +888,7 @@ pub fn init(app: &mut AppContext) {
 
     // Cute: workspace:log_out binding 已删除 - 本地版始终已登录
 
-    // Simplified: removed workspace:export_all_warp_drive_objects binding
+    // Simplified: removed workspace:export_all_cute_drive_objects binding
 
     // CLI install/uninstall actions (macOS only)
     #[cfg(target_os = "macos")]
@@ -1021,12 +1021,12 @@ fn add_open_setting_pages_as_editable_binding(app: &mut AppContext) {
         EditableBinding::new(
             "workspace:show_settings_about_page",
             BindingDescription::new("Open Settings: About")
-                .with_custom_description(bindings::MAC_MENUS_CONTEXT, "About Warp"),
+                .with_custom_description(bindings::MAC_MENUS_CONTEXT, "About Cute"),
             WorkspaceAction::ShowSettingsPage(SettingsSection::About),
         )
         .with_group(bindings::BindingGroup::Settings.as_str())
         .with_context_predicate(id!("Workspace"))
-        .with_custom_action(CustomAction::ShowAboutWarp),
+        .with_custom_action(CustomAction::ShowAboutCute),
         EditableBinding::new(
             "workspace:show_settings_privacy_page",
             BindingDescription::new("Open Settings: Privacy"),
@@ -1035,7 +1035,7 @@ fn add_open_setting_pages_as_editable_binding(app: &mut AppContext) {
         .with_group(bindings::BindingGroup::Settings.as_str())
         .with_context_predicate(id!("Workspace")),
         EditableBinding::new(
-            "workspace:show_settings_warpify_page",
+            "workspace:show_settings_cuteify_page",
             BindingDescription::new("Open Settings: Cuteify")
                 .with_custom_description(bindings::MAC_MENUS_CONTEXT, "Configure Cuteify..."),
             WorkspaceAction::ShowSettingsPage(SettingsSection::Cuteify),
@@ -1099,7 +1099,7 @@ fn add_overflow_menu_items_as_editable_binding(app: &mut AppContext) {
         #[cfg(not(target_family = "wasm"))]
         EditableBinding::new(
             "workspace:view_logs",
-            "View Warp logs",
+            "View Cute logs",
             WorkspaceAction::ViewLogs,
         )
         .with_context_predicate(id!("Workspace")),

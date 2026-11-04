@@ -333,8 +333,8 @@ impl From<&'static str> for FilterTemplateSuggestion {
     }
 }
 
-/// A Generator returns GeneratorResults. If is_ordered is true, then Warp
-/// will not reorder the suggestions. Otherwise, Warp will provide a default
+/// A Generator returns GeneratorResults. If is_ordered is true, then Cute
+/// will not reorder the suggestions. Otherwise, Cute will provide a default
 /// lexicographical sort over the suggestions.
 /// Note: any Suggestion in suggestions with priority other than Default
 /// will be treated separately and not sorted with the other suggestions.
