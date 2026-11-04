@@ -620,6 +620,7 @@ fn reconstruct_database(path: &Path) -> Result<SqliteConnection> {
 fn start_writer(conn: SqliteConnection, database_path: PathBuf) -> Result<WriterHandles> {
     let (tx, rx) = std::sync::mpsc::sync_channel(CHANNEL_SIZE);
     let mut current_conn = conn;
+    let mut last_saved_app_state: Option<AppState> = None;
     let handle = thread::Builder::new()
         .name("SQLite Writer".into())
         .spawn(move || {
@@ -649,6 +650,7 @@ fn start_writer(conn: SqliteConnection, database_path: PathBuf) -> Result<Writer
                                 Ok(conn) => {
                                     current_conn = conn;
                                     paused = false;
+                                    last_saved_app_state = None; // 重建后清空，下次保存必须写盘
                                     log::info!("SQLite Writer is resumed");
                                 }
                                 Err(err) => {
@@ -676,8 +678,26 @@ fn start_writer(conn: SqliteConnection, database_path: PathBuf) -> Result<Writer
                                 log::info!("Ignoring event as SQLite Writer is on pause");
                                 continue;
                             }
+
+                            // 快照事件：如果与上次保存的完全一致，跳过写盘（避免无意义的 20 表全删重插）
+                            if let ModelEvent::Snapshot(ref s) = event {
+                                if last_saved_app_state.as_ref() == Some(s) {
+                                    log::info!("Skipping redundant snapshot save (no changes)");
+                                    continue;
+                                }
+                            }
+
+                            // 仅在确认要保存时才克隆快照，避免跳过时的无谓拷贝
+                            let snapshot_to_update = if let ModelEvent::Snapshot(ref s) = event {
+                                Some(s.clone())
+                            } else {
+                                None
+                            };
+
                             if let Err(err) = handle_model_event(event, &mut current_conn) {
                                 report_db_error("Model", err, &database_path);
+                            } else if let Some(s) = snapshot_to_update {
+                                last_saved_app_state = Some(s);
                             }
                         }
                     }
@@ -964,6 +984,14 @@ struct SaveAppStateNodeTraversal<'a> {
 // Saves the app state snapshot in the sqlite database. Removes any old app state.
 // Does so in a transaction so we're never in a partial state.
 fn save_app_state(conn: &mut SqliteConnection, app_state: &AppState) -> Result<()> {
+    safe_info!(
+        safe: ("Saving app state snapshot"),
+        full: (
+            "Saving app state snapshot: {} windows, {} total tabs",
+            app_state.windows.len(),
+            app_state.windows.iter().map(|w| w.tabs.len()).sum::<usize>()
+        )
+    );
     conn.transaction::<(), Error, _>(|conn| {
         // Remove old app state
         diesel::delete(schema::app::dsl::app).execute(conn)?;
