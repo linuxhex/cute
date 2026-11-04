@@ -16,6 +16,12 @@
 - 最后 5 处适配：macOS 光标移动改用 `CGDisplayMoveCursorToPoint`；X11 该未使用功能改为返回 `NotSupported`；删除 core-graphics 中相关绑定；移除 tokenizer 词表两条英文词；删除可再生的 yarn.lock
 - 验证：`cargo check --workspace` 通过；`cargo build --release --bin cute` 通过；启动冒烟测试进程存活
 
+## 2026-11-04 P0 代码健康治理（4）写事务补全
+
+- `upsert_workspace_language_server`：多步操作（先查 workspace_metadata，再查/改 workspace_language_server）补事务保证一致性
+- `upsert_cloud_object`：跨两张表（object_metadata + object_permissions）的多步操作补事务保证一致性
+- 验证：编译通过，应用启动正常，无新增错误日志
+
 ## 2026-11-04 P0 代码健康治理（3）终端块滚动保留 + 查询索引
 
 - 索引：新增迁移 `2026-11-04-100000_add_session_restore_indexes`，为 `blocks(pane_leaf_uuid)`、`tabs(window_id)`、`pane_nodes(tab_id)` 建索引。实测 `EXPLAIN QUERY PLAN` 从 `SCAN` 变为 `SEARCH ... USING INDEX`；50 万行合成数据上单次查询 19ms → 1ms
