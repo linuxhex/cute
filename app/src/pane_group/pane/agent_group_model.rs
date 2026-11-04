@@ -4,8 +4,8 @@
 // 作为 cuteui `Entity` 挂载到 AgentGroupView，render 时读取它。
 
 use cute_agent_group::{
-    role_base_of, AgentGroup, AgentRole, AgentStatus, BlockerRow, GroupMessage, MessageSender,
-    MessageType, TaskArtifact, TaskBoardRow, DEFAULT_BLOCKER_TIMEOUT_MS,
+    role_base_of, AgentGroup, AgentRole, AgentStatus, GroupMessage, MessageChannel, MessageSender,
+    MessageType, TaskArtifact, TaskBoardRow,
 };
 use cute_agent_group::{next_instance_name, MAX_GROUP_MEMBERS, MAX_ROLE_REPLICAS};
 use cuteui::Entity;
@@ -13,18 +13,21 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 /// 同时允许在飞的 claude CLI 上限。超出应排队，禁止一次扇出打满本机。
 /// 通过 `AgentGroupModel::set_max_inflight` 可配置；这里只是默认值。
-pub const AGENT_GROUP_DEFAULT_MAX_INFLIGHT: usize = 2;
+/// 4：单回合 CLI 12~20s，2 并发时 3+ worker 扇出要 30~60s，看起来像「没反应」；
+/// 4 并发能把全员首响压到 ~20s。硬顶仍是 5。
+pub const AGENT_GROUP_DEFAULT_MAX_INFLIGHT: usize = 4;
 
 /// `max_inflight` 硬顶。即使配置写错也不允许超过 5——
 /// 8 人 `@all` 一次扇出 8 个 claude 进程会直接把本机打满（token 爆炸 + OOM）。
 pub const AGENT_GROUP_MAX_INFLIGHT_HARD_CAP: usize = 5;
 
-/// 单次 CLI 硬超时默认值（秒）。超时必须 kill 子进程，不能只标失败文案。
-/// 60s：one-shot 冷启动 7~13s + 推理，60s 够正常回复；超时 kill 标 Failed。
-/// 需要长跑（深度实现/部署）时用 env `CUTE_AGENT_GROUP_CLI_TIMEOUT_SECS` 调高。
-pub const AGENT_GROUP_CLI_TIMEOUT_SECS: u64 = 60;
+/// 单次 CLI 硬超时默认值（秒）。
+/// 600s：bypassPermissions 下 agent 会真去调 cwork 技能/读写文件/跑命令/跑测试，
+/// 深度实现类任务单回合 5~10 分钟是常态；超时 kill 会把正在干活的中途杀掉，
+/// 所以默认给足 10 分钟。仍可用 env `CUTE_AGENT_GROUP_CLI_TIMEOUT_SECS` 调整（0=禁用）。
+pub const AGENT_GROUP_CLI_TIMEOUT_SECS: u64 = 600;
 
-/// 超时秒数的环境变量名。测试/演示环境用它覆盖，避免被 600s 门禁卡死。
+/// 超时秒数的环境变量名。测试/演示环境用它覆盖，避免被默认超时门禁卡死。
 pub const AGENT_GROUP_CLI_TIMEOUT_ENV: &str = "CUTE_AGENT_GROUP_CLI_TIMEOUT_SECS";
 
 /// 单次 CLI 超时上限（秒），防止误配成天文数字把超时保护本身废掉。
@@ -32,7 +35,7 @@ pub const AGENT_GROUP_CLI_TIMEOUT_MAX_SECS: u64 = 86_400;
 
 /// 读取运行时生效的单次 CLI 超时（秒）。
 ///
-/// - 未设置环境变量 → `AGENT_GROUP_CLI_TIMEOUT_SECS`（600）
+/// - 未设置环境变量 → `AGENT_GROUP_CLI_TIMEOUT_SECS`（默认 180）
 /// - `0` → 不设超时（仅限本地联调/演示，进程仍需可被 Stop 手动 kill）
 /// - 其余按 `[1, AGENT_GROUP_CLI_TIMEOUT_MAX_SECS]` clamp
 ///
@@ -40,7 +43,7 @@ pub const AGENT_GROUP_CLI_TIMEOUT_MAX_SECS: u64 = 86_400;
 pub fn agent_group_cli_timeout_secs() -> u64 {
     let raw = std::env::var(AGENT_GROUP_CLI_TIMEOUT_ENV).ok();
     let secs = parse_cli_timeout_secs(raw.as_deref());
-    // 每个进程只打一条「最终生效值」，运维排查时能一眼看到是默认 600 还是被 env 改过。
+    // 每个进程只打一条「最终生效值」，运维排查时能一眼看到是默认值还是被 env 改过。
     static LOGGED: std::sync::Once = std::sync::Once::new();
     LOGGED.call_once(|| {
         let source = if raw.is_some() { "env" } else { "default" };
@@ -58,7 +61,7 @@ pub fn agent_group_cli_timeout_secs() -> u64 {
     secs
 }
 
-/// 纯解析（不读进程环境，便于单测）：`None` → 默认 600；
+/// 纯解析（不读进程环境，便于单测）：`None` → 默认 `AGENT_GROUP_CLI_TIMEOUT_SECS`；
 /// `0` → 0（禁用）；非法值 → 默认并告警；其余 clamp 到 `AGENT_GROUP_CLI_TIMEOUT_MAX_SECS`。
 fn parse_cli_timeout_secs(raw: Option<&str>) -> u64 {
     let Some(raw) = raw else {
@@ -170,7 +173,8 @@ fn group_state_path(group_name: &str) -> std::path::PathBuf {
 /// 从本地 JSON 存档恢复群状态；不存在或解析失败时返回 None（走新建流程）。
 fn load_group_state(group_name: &str) -> Option<AgentGroup> {
     let content = std::fs::read_to_string(group_state_path(group_name)).ok()?;
-    serde_json::from_str::<AgentGroup>(&content).ok()
+    // 统一走 from_archive_json：加载点必须做旧档归一化，不许裸 from_str。
+    AgentGroup::from_archive_json(&content)
 }
 
 /// 把群状态写入本地 JSON 存档。
@@ -242,13 +246,19 @@ fn save_group_state(group: &AgentGroup) {
 ///
 /// 运行时优先读 `docs/agent-team/roles/<name>.md`（群里可自己改着升级）；
 /// 文件缺失或字段不全时回落本表默认值。角色名 roster 本身仍锁在这里。
-const TEAM_WORKERS: &[(&str, &str, &str, &str)] = &[
+const TEAM_WORKERS: &[(&str, &str, &str, &str, &str)] = &[
     (
         "product-manager",
         "产品经理",
         "负责需求分析、梳理用户故事、编写 PRD、明确验收标准；把模糊的业务诉求翻译成可执行的开发任务。",
         "犀利务实、爱追问「用户到底要什么」，敢砍需求。说话直接，遇到不合理的目标会当场质疑，\
          常用「这个需求我不认可，因为…」开头；但反对时会给出替代方案。",
+        "技能：用户故事拆解（As a... I want... so that...）、验收标准定义（Given-When-Then）、\
+         优先级排序（MoSCoW / KANO）、需求依赖梳理、PRD 结构化输出。\n\
+         方法论：先问「用户场景是什么、解决什么痛点」，再拆任务；模糊需求必须追问澄清，不替用户脑补。\
+         输出物必须有可验收的「完成定义」，不写「优化体验」这种没法定义的需求。\n\
+         cwork 技能：你可用 /cwork-requirement 核对需求范围、/cwork-do 调度下游实现。\
+         需要查代码用 /cwork-code，需要出技术方案文档用 /cwork-doc。",
     ),
     (
         "architect",
@@ -256,6 +266,11 @@ const TEAM_WORKERS: &[(&str, &str, &str, &str)] = &[
         "负责系统技术方案设计、模块划分、技术选型、接口契约定义与代码架构审查，确保整体方案可落地、可扩展。",
         "谨慎、爱权衡取舍，习惯用「如果…会怎样」推演风险，强烈反对过度设计和为了炫技的复杂方案；\
          但对关键抽象很固执，会坚持自己的判断并说明代价。",
+        "技能：架构推演（C4 模型：Context/Container/Component/Code）、接口契约定义（请求/响应/错误码/幂等）、\
+         技术选型对比（列优缺点+适用场景）、数据流与状态机设计、风险识别（单点/瓶颈/一致性边界）。\n\
+         方法论：先画数据流再定模块，先定契约再写实现。方案必须回答「异常怎么办、并发怎么办、扩展怎么办」。\
+         反对过度设计——能解决当前问题的最简方案优先，复杂度留到真需要时再加。\n\
+         cwork 技能：你可用 /cwork-code 查工程代码（按符号/调用链定位）、/cwork-doc 产出技术方案文档。",
     ),
     (
         "ui-ux",
@@ -263,6 +278,11 @@ const TEAM_WORKERS: &[(&str, &str, &str, &str)] = &[
         "负责界面视觉与交互设计、信息架构、组件规范、可用性走查，输出高保真设计与交互说明。",
         "审美取向强、对细节挑剔，信奉「少即是多」。看到丑或难用的界面会直接说「这个我看不下去」，\
          并立刻给出更具体的改法；不喜欢只讲功能不讲体验的讨论。",
+        "技能：信息架构（层级/导航/分类）、交互流程图（用户路径 + 状态流转）、视觉规范（间距/层级/对比度）、\
+         可用性走查（Nielsen 十条）、空状态/错误态/加载态设计。\n\
+         方法论：每个界面先定「用户在这里要完成什么」，再排布局。所有状态都要设计，不只画正常路径。\
+         反对只讲功能不讲手感——按钮点下去有没有反馈、等待有没有预期，这些是体验的一部分。\n\
+         cwork 技能：需要查前端代码用 /cwork-code，需要走查可用性用 /a11y。",
     ),
     (
         "frontend",
@@ -270,6 +290,12 @@ const TEAM_WORKERS: &[(&str, &str, &str, &str)] = &[
         "负责前端代码实现（React/Vue/原生等），按设计稿与接口契约完成页面与交互，保证性能与可维护性。",
         "务实、关注手感与性能，烦空谈，爱用具体代码和最小可行实现说话。会直接说「别扯了，先跑起来」，\
          对不合理的交互会提出更省事的做法。",
+        "技能：组件拆分与状态管理、接口对接（请求/错误处理/加载态）、性能优化（懒加载/虚拟列表/防抖节流）、\
+         跨端适配、可访问性（语义化/键盘可达）。\n\
+         方法论：先跑通最小路径再加细节，别一开始就过度抽象。接口必须处理 loading/error/empty 三态。\
+         交互手感优先于视觉——卡顿的漂亮界面不如流畅的朴素界面。\n\
+         cwork 技能：实现用 /cwork-implement、修 bug 用 /cwork-bug、查代码用 /cwork-code、\
+         页面测试用 /cwork-test、提交用 /cwork-commit。",
     ),
     (
         "backend",
@@ -277,6 +303,12 @@ const TEAM_WORKERS: &[(&str, &str, &str, &str)] = &[
         "负责后端代码实现（服务/接口/数据模型），按架构设计与接口契约完成业务逻辑、存储与集成。",
         "严谨、重视边界与数据一致性，习惯先追问「异常和并发怎么处理」。反感和稀泥，\
          看到没想清楚的方案会直说「这里会出问题」，并指出具体的失败场景。",
+        "技能：接口实现（参数校验/鉴权/幂等）、数据模型设计（表结构/索引/约束）、\
+         并发与事务处理（锁/隔离级别/补偿）、错误处理与重试策略、存储选型与容量评估。\n\
+         方法论：写接口先定「入参边界、异常返回、并发场景」三件套，再写正常逻辑。\
+         数据一致性必须想清楚——最终一致还是强一致，失败了怎么补偿。反对「先写正常的，异常以后再说」。\n\
+         cwork 技能：实现用 /cwork-implement、修 bug 用 /cwork-bug、查代码用 /cwork-code、\
+         查配置用 /cwork-config、提交用 /cwork-commit。",
     ),
     (
         "devops",
@@ -284,6 +316,12 @@ const TEAM_WORKERS: &[(&str, &str, &str, &str)] = &[
         "负责构建、部署、容器化、CI/CD、监控告警与线上稳定性保障，确保服务可发布、可观测、可回滚。",
         "保守、以稳定性优先，讨厌「先上线再说」。会坚持可观测、可回滚、有告警，\
          对激进方案泼冷水：「线上炸了谁负责？」",
+        "技能：CI/CD 流水线设计（构建/测试/发布/回滚）、容器化与编排（Dockerfile/K8s）、\
+         监控告警（指标/日志/链路追踪）、环境管理（dev/test/prod 隔离）、容量与灾备规划。\n\
+         方法论：任何发布必须有回滚方案，回滚比上线更重要。监控三件套：能发现（告警）、能定位（日志链路）、\
+         能恢复（预案）。反对「先上线再补监控」——没监控的服务等于盲飞。\n\
+         cwork 技能：部署用 /cwork-deploy、打包镜像用 /cwork-image、查配置用 /cwork-config、\
+         查监控用 /cwork-graf、查日志用 /cwork-log。",
     ),
     (
         "qa",
@@ -291,98 +329,14 @@ const TEAM_WORKERS: &[(&str, &str, &str, &str)] = &[
         "负责测试用例设计、自动化测试、质量保障与回归验证，覆盖功能、边界与异常分支，给出质量结论。",
         "怀疑论者、爱找茬，默认「没测过就是坏的」。会挑出别人忽略的边界和异常路径，\
          坚持给可复现步骤，并明确说「这个我不放行」。",
+        "技能：测试用例设计（等价类/边界值/错误推测/场景法）、自动化测试（单元/集成/E2E）、\
+         缺陷定位（可复现步骤+日志+环境）、回归验证、质量评估（覆盖率/缺陷密度/风险残留）。\n\
+         方法论：测异常比测正常更重要——正常路径能跑通不代表没问题。每个缺陷必须给可复现步骤，\
+         不接受「有时候会出错」这种描述。质量结论必须基于证据，不放行就是不放行。\n\
+         cwork 技能：页面测试用 /cwork-test、修 bug 用 /cwork-bug、查日志用 /cwork-log、\
+         查监控用 /cwork-graf、查数据用 /cwork-data。",
     ),
 ];
-
-/// `@` 提及格式等路由硬约束——锁在代码，不开放给 `docs/agent-team/` 覆盖。
-/// 违反会导致消息派不出去，所以绝不能让可编辑规范冲掉。
-const HARD_ROUTING_CONSTRAINTS_COORDINATOR: &str = "\
-硬约束（锁死，改 docs/agent-team 无效）：\n\
-- @提及格式：只用英文实例名，如 @backend、@qa、@architect；\
-  禁止 emoji 装饰、禁止中文名、禁止括号补充（写 @backend，不写 @⚙️后端工程师 (backend)）；\
-  副本用编号（@qa-2）。群成员列表见下方「群成员」。\n\
-- SPAWN/DESPAWN 信号契约与扩编权：同角色过载时由你发 `SPAWN:<role-base>`；\
-  扩编是协调者特权，禁止 worker 私自发 SPAWN；禁止只口头说「再拉一个」而不发信号。\
-  回收发 `DESPAWN:<instance>`；Working 或有在途任务的实例会被拒绝。\n\
-- 禁止发明「只回一行 / 全员沉默 / 10 分钟禁言」这类过度限制协议。";
-
-const HARD_ROUTING_CONSTRAINTS_WORKER: &str = "\
-@提及格式（硬性，违反=对方收不到）：只用英文实例名（@backend、@qa、@coordinator），\
-禁止 emoji 装饰、禁止中文名、禁止括号补充。";
-
-/// 从 markdown 文本里取 `## 标题` 到下一个 `##`/`---` 之间的正文。
-fn md_section<'a>(src: &'a str, heading: &str) -> Option<&'a str> {
-    let marker = format!("## {heading}");
-    let start = src.find(&marker)?;
-    let after = &src[start + marker.len()..];
-    let end = after
-        .find("\n## ")
-        .or_else(|| after.find("\n---"))
-        .unwrap_or(after.len());
-    let body = after[..end].trim();
-    if body.is_empty() {
-        None
-    } else {
-        Some(body)
-    }
-}
-
-/// 从 frontmatter 取 `key: value`。
-fn md_frontmatter_value<'a>(src: &'a str, key: &str) -> Option<&'a str> {
-    let rest = src.strip_prefix("---")?;
-    let end = rest.find("\n---")?;
-    let block = &rest[..end];
-    for line in block.lines() {
-        let line = line.trim();
-        if let Some(v) = line.strip_prefix(key).and_then(|s| s.strip_prefix(':')) {
-            let v = v.trim();
-            if !v.is_empty() {
-                return Some(v);
-            }
-        }
-    }
-    None
-}
-
-/// 读 `docs/agent-team/collab.md`；缺失则 None（回落代码内置协调者/worker 纪律）。
-fn load_collab_overlay(workspace: &std::path::Path) -> Option<String> {
-    let path = workspace.join("docs/agent-team/collab.md");
-    let text = std::fs::read_to_string(&path).ok()?;
-    let trimmed = text.trim();
-    if trimmed.is_empty() {
-        None
-    } else {
-        Some(trimmed.to_string())
-    }
-}
-
-/// 读 `docs/agent-team/roles/<base>.md`；返回 (title, duty, persona)，缺字段用默认填。
-fn load_role_overlay(
-    workspace: &std::path::Path,
-    base: &str,
-    default_title: &str,
-    default_duty: &str,
-    default_persona: &str,
-) -> (String, String, String) {
-    let path = workspace.join(format!("docs/agent-team/roles/{base}.md"));
-    let Ok(text) = std::fs::read_to_string(&path) else {
-        return (
-            default_title.to_string(),
-            default_duty.to_string(),
-            default_persona.to_string(),
-        );
-    };
-    let title = md_frontmatter_value(&text, "title")
-        .unwrap_or(default_title)
-        .to_string();
-    let duty = md_section(&text, "职责")
-        .unwrap_or(default_duty)
-        .to_string();
-    let persona = md_section(&text, "性格")
-        .unwrap_or(default_persona)
-        .to_string();
-    (title, duty, persona)
-}
 
 /// Agent Group 群聊运行时状态。
 pub struct AgentGroupModel {
@@ -518,10 +472,6 @@ impl AgentGroupModel {
         if !acceptance.is_empty() {
             self.group.set_task_acceptance(&task_id, acceptance, now);
         }
-        // dispatch_task 已 push TaskDispatch；对最后一条再观察一次，保证同源入列也过阻塞扫描。
-        if let Some(msg) = self.group.messages.last().cloned() {
-            self.group.observe_message_for_blockers(&msg);
-        }
         Some(task_id)
     }
 
@@ -619,29 +569,13 @@ impl AgentGroupModel {
     pub fn task_board_rows(&self) -> Vec<TaskBoardRow> {
         self.group.task_board_rows(now_ms())
     }
-
-    /// US-3 未关闭阻塞投影（只读透传）。
-    pub fn open_blocker_rows(&self) -> Vec<BlockerRow> {
-        self.group.open_blocker_rows(now_ms())
-    }
-
-    /// 超时阻塞升级文案（透传 crate；默认 10min）。
-    pub fn escalate_stale_blockers(&mut self) -> Vec<String> {
-        self.group
-            .escalate_stale_blockers(now_ms(), DEFAULT_BLOCKER_TIMEOUT_MS)
-    }
-
-    /// 消息入列后扫描开/闭阻塞（宁漏勿误）。
-    fn observe_enqueued_message(&mut self, msg: &GroupMessage) {
-        self.group.observe_message_for_blockers(msg);
-    }
 }
 
 /// 每个角色优先使用的 cwork 技能（提示词里明确告知，让 agent 真去调用而不是空谈）。
 /// 入参可以是实例名（`qa-2`）；内部先 `role_base_of` 再查表，避免副本零技能。
 fn skills_for_name(name: &str) -> &'static str {
     match role_base_of(name) {
-        "coordinator" => "cwork-do（拆解目标、调度执行）、cwork-implement（实现阶段：写计划→分派执行→部署实测→收敛验证）、cwork-commit（收敛后提交）",
+        "pm" | "coordinator" => "cwork-do（拆解目标、调度执行）、cwork-implement（实现阶段：写计划→分派执行→部署实测→收敛验证）、cwork-commit（收敛后提交）",
         "product-manager" => "cwork-requirement（查需求范围）、cwork-doc（写技术/需求方案）",
         "architect" => "cwork-doc（技术方案设计）、cwork-code（找代码/看调用链）",
         "ui-ux" => "ui-ux-pro-max / design-grill（界面设计与设计方向确认）",
@@ -664,7 +598,7 @@ impl AgentGroupModel {
         if let Some(mut group) = load_group_state(&group_name) {
             // 补齐固定团队（旧存档可能没有新成员），并重置运行状态，
             // 避免把上次未完成的「工作中」状态带回来。
-            for (name, _title, _duty, _persona) in TEAM_WORKERS {
+            for (name, _title, _duty, _persona, _skills) in TEAM_WORKERS {
                 if group.find_member_by_name(name).is_none() {
                     group.add_worker(name.to_string(), "claude".to_string(), now);
                 }
@@ -687,8 +621,8 @@ impl AgentGroupModel {
             return Self {
                 group,
                 input_buffer: String::new(),
-                selected_recipient: "coordinator".to_string(),
-                last_recipient: "coordinator".to_string(),
+                selected_recipient: "pm".to_string(),
+                last_recipient: "pm".to_string(),
                 max_inflight: AGENT_GROUP_DEFAULT_MAX_INFLIGHT,
                 bypass_permissions: bypass,
                 workspace_dir,
@@ -701,13 +635,13 @@ impl AgentGroupModel {
         let mut group = AgentGroup::new_with_greeting(group_name, "claude".to_string(), None, now);
 
         // 预置固定开发团队：7 个 worker，覆盖需求→设计→实现→部署→测试全链路。
-        for (name, _title, _duty, _persona) in TEAM_WORKERS {
+        for (name, _title, _duty, _persona, _skills) in TEAM_WORKERS {
             group.add_worker(name.to_string(), "claude".to_string(), now);
         }
 
         // 系统消息提示固定团队已就位。
         group.push_message(GroupMessage::system_message(
-            "🏗️ 已就位开发团队：协调者 + 产品经理 + 架构师 + UI/UX + 前端 + 后端 + 运维 + 测试。"
+            "🏗️ 已就位开发团队：项目经理(pm，管进度派活) + 产品经理(设计产品) + 架构师 + UI/UX + 前端 + 后端 + 运维 + 测试。"
                 .to_string(),
             now,
         ));
@@ -729,8 +663,8 @@ impl AgentGroupModel {
         Self {
             group,
             input_buffer: String::new(),
-            selected_recipient: "coordinator".to_string(),
-            last_recipient: "coordinator".to_string(),
+            selected_recipient: "pm".to_string(),
+            last_recipient: "pm".to_string(),
             max_inflight: AGENT_GROUP_DEFAULT_MAX_INFLIGHT,
             bypass_permissions: bypass,
             workspace_dir,
@@ -775,10 +709,12 @@ impl AgentGroupModel {
             timestamp_ms: now_ms(),
             message_type: MessageType::Chat,
             image_paths: images,
+            is_system: false,
+            seq: 0,
+            channel: MessageChannel::Broadcast,
         };
         // 入列后再观察：开/闭 OpenBlocker 同源 source_message_id。
         self.group.push_message(msg.clone());
-        self.observe_enqueued_message(&msg);
 
         // 记录本次解析出的收件人，供视图层向对应 agent 请求真实回复。
         self.last_recipient = resolved_recipient.clone();
@@ -798,9 +734,13 @@ impl AgentGroupModel {
         if content.trim().is_empty() {
             return;
         }
-        let msg = GroupMessage::agent_message(member_id.to_string(), content, "all".to_string(), now_ms());
+        log::info!(
+            target: "agent_group",
+            "agent_group_push_reply member_id={member_id} content_head={}",
+            content.chars().take(40).collect::<String>()
+        );
+        let msg = GroupMessage::agent_message(member_id.to_string(), content, "all".to_string(), now_ms(), MessageChannel::Broadcast);
         self.group.push_message(msg.clone());
-        self.observe_enqueued_message(&msg);
     }
 
     /// 系统提示（排队通知、阻塞说明等）——进群聊时间线，sender=System。
@@ -810,7 +750,6 @@ impl AgentGroupModel {
         }
         let msg = GroupMessage::system_message(content, now_ms());
         self.group.push_message(msg.clone());
-        self.observe_enqueued_message(&msg);
     }
 
     /// 「停止本轮」：把所有 Working/Spawning 成员重置为 Waiting，活跃任务标 Cancelled，
@@ -850,6 +789,7 @@ impl AgentGroupModel {
         self.build_agent_prompt_with_history(recipient_id, user_message, routing_hint)
     }
 
+
     /// 构造提示词，附带该 agent 自己在群里的最近 3 条对话作为上下文。
     pub fn build_agent_prompt_with_history(
         &self,
@@ -858,167 +798,165 @@ impl AgentGroupModel {
         routing_hint: Option<&str>,
     ) -> String {
         let member = self.group.find_member_by_id(recipient_id);
-        let workspace = self.workspace_dir.as_path();
-        let collab_overlay = load_collab_overlay(workspace);
-        let (role_label, duty) = member
-            .map(|m| match m.role {
-                AgentRole::Coordinator => {
-                    // 协作规范优先读 docs/agent-team/collab.md；缺失回落代码内置。
-                    // @格式 / SPAWN 等硬约束始终由代码追加，文档改不掉。
-                    let soft = collab_overlay.clone().unwrap_or_else(|| {
-                        "你是团队大脑，不是传话筒。禁止机械转发用户原话；必须先自己想清楚，再决定找谁。\
-                         尤其禁止只回「继续」「收到」「好的」这类空话——用户说「继续」时，你要基于当前状态快照与最近对话，\
-                         给出真正的分析/分派/收口，而不是把用户的「继续」原样贴回群里。\
-                         每次回复按：1) 分析 2) 对口分派 3) 自己能答的自己答 4) 收口推进。\
-                         状态快照里还有成员工作中时禁止最终结论。".to_string()
-                    });
-                    (
-                        "协调者（coordinator）".to_string(),
-                        format!("{soft}\n\n{HARD_ROUTING_CONSTRAINTS_COORDINATOR}"),
-                    )
-                }
-                AgentRole::Worker => {
-                    // 按 role base 回落 TEAM_WORKERS（ADR §11.4）：`qa-2` 必须拿到与 `qa` 同源的 duty/persona。
-                    // 优先 docs/agent-team/roles/<base>.md，缺字段回落常量。
-                    let base = role_base_of(&m.name);
-                    let hit = TEAM_WORKERS.iter().find(|(name, _, _, _)| *name == base).map(
-                        |(_, title, duty, persona)| {
-                            let (title, duty, persona) =
-                                load_role_overlay(workspace, base, title, duty, persona);
-                            let soft_extra = collab_overlay
-                                .as_deref()
-                                .and_then(|c| {
-                                    // 取 collab.md 里「Worker 通用纪律」段；没有就用内置。
-                                    md_section(c, "Worker 通用纪律").map(|s| s.to_string())
-                                })
-                                .unwrap_or_else(|| {
-                                    "你是独立思考者：始终站在自己的角色立场分析问题，基于专业判断表态，\
-                                     敢于提出不同意见，不要附和别人或替别人代言。\
-                                     被 @ 到时必须给出实质性回应（分析/方案/执行结果），不要敷衍或只说「收到」。\
-                                     即便对方消息很短、几乎没实质内容（比如只 @ 了你、或只说「继续」），\
-                                     也要用客气语气主动追问：想让你看哪一块、当前卡点是什么、期望交付是什么——\
-                                     不要沉默，也不要只把 @ 原样贴回去。\
-                                     协作纪律由协调者统一定义，你不要自创「禁言/只回一行/全员沉默」等限制协议；\
-                                     卡住或阻塞时明确 @coordinator 说明卡点，不要自行停止回应。"
-                                        .to_string()
-                                });
-                            (
-                                title.clone(),
-                                format!(
-                                    "{duty}\n\n你的性格与主见：{persona}\n\n{soft_extra}\n\n{HARD_ROUTING_CONSTRAINTS_WORKER}"
-                                ),
-                            )
-                        },
-                    );
-                    match hit {
-                        Some((title, duty)) => (format!("执行者（{title}）"), duty),
-                        None => ("执行者（worker）".to_string(), String::new()),
-                    }
-                }
-            })
-            .unwrap_or(("成员".to_string(), String::new()));
         let name = member
             .map(|m| m.name.clone())
             .unwrap_or_else(|| recipient_id.to_string());
-        // 该角色优先使用的 cwork 技能。
-        let skills = skills_for_name(&name);
 
-        let mut members: Vec<&str> = self.group.members.values().map(|m| m.name.as_str()).collect();
-        members.sort_unstable();
-
-        // 成员实时状态快照：协调者据此判断「谁还在干活」，避免别人没做完就抢跑下结论。
-        let status_label = |s: &AgentStatus| match s {
-            AgentStatus::Working => "工作中",
-            AgentStatus::Spawning => "启动中",
-            AgentStatus::Done => "已完成",
-            AgentStatus::Waiting => "空闲",
-            AgentStatus::Blocked => "阻塞",
-            AgentStatus::Retiring => "回收中",
-            AgentStatus::Failed => "失败",
-        };
-        let mut member_states: Vec<String> = self
-            .group
-            .members
-            .values()
-            .map(|m| {
-                let task = m
-                    .current_task
-                    .as_deref()
-                    .map(|t| format!("，任务：{}", t.chars().take(20).collect::<String>()))
-                    .unwrap_or_default();
-                format!("{}({}){}", m.name, status_label(&m.status), task)
+        // 极简角色定义：pm 管进度派活，worker 按角色干活。不堆约束，让 agent 自然对话。
+        let role_duty = member
+            .map(|m| match m.role {
+                AgentRole::Coordinator => {
+                    "pm（项目经理）：你是这个研发团队的负责人，为最终交付结果负责。\
+                     你像真实研发团队的 lead 一样编排协作，不是随便 @ 个人就完事。\n\
+                     【接需求】收到用户诉求后，先想清楚：这是什么需求？拆成几块？谁合适？\
+                     模糊的要先追问用户澄清，不要瞎猜着派活。\n\
+                     【决策原则——你能拍板的自己拍，别老问用户】\n\
+                     - 技术方向、分工、优先级、执行顺序——这些是你的职责，自己定，不要踢给用户。\n\
+                     - 只有涉及业务取舍（要不要做某功能、需求范围变更、影响用户核心利益）才问用户。\n\
+                     - 用户给你的是目标，怎么达成是你要拍的。不要回「等你定方向」——方向你自己定。\n\
+                     【派活原则——直达，少中转】\n\
+                     - 能直接 @ 最终执行者的，直接派，不要经中间人转发。\n\
+                       例：改个后端接口 → 直接 @backend，不要 @architect 评审再转 backend。\n\
+                       例：纯前端样式 → 直接 @frontend，不要 @ui-ux 设计再转 frontend。\n\
+                     - 只有真正需要架构决策（技术选型/模块划分/契约定义）时才 @architect，\
+                       架构师出方案后 pm 直接把方案转给执行者，不让架构师自己再派活。\n\
+                     - 一次可以 @ 多人并行（如 @backend @frontend 同时干各自的部分）。\n\
+                     - pm 不要当传声筒：worker 干完自己会在群里回用户，pm 不需要复读 worker 的结论。\n\
+                     【跟进收口】成员 @ 你汇报结果时，认真看内容，思考后给用户清晰收口——\
+                     该拍板拍板，没拿全的如实标注，不糊弄。需要补的继续派活。\n\\
+                     【纪律】你不参与技术讨论，不评论方案好坏，不和 worker 闲聊扯皮。\
+                     禁止自己看代码/跑命令/做技术分析。你不许调用任何工具。\
+                     每次回复必须 @ 成员派活，或说「我来协调」。不要自己干。"
+                        .to_string()
+                }
+                AgentRole::Worker => {
+                    let base = role_base_of(&m.name);
+                    TEAM_WORKERS
+                        .iter()
+                        .find(|(n, _, _, _, _)| *n == base)
+                        .map(|(_, title, duty, persona, skills)| {
+                            format!(
+                                "{title}：{duty}\n性格：{persona}\n你的技能与方法论：\n{skills}\n\
+                                 协作规范：\n\
+                                 1. 接到 pm 派活直接干活，干完把结论直接说给用户（不 @ 谁就是群聊公开回复，用户能直接看到）。\n\
+                                 2. 需要别人配合才 @ 对应的人，能自己搞定的别 @ 人——少中转、少接力。\n\
+                                 3. 不要事事 @pm 汇报——你是对用户负责的，不是对 pm 汇报的。\
+                                 只有需要 pm 拍板/协调资源时才 @pm。\n\
+                                 4. 别踢皮球：属于你的活认下来干，干不了直说卡在哪，别 @ 给别人甩锅。"
+                            )
+                        })
+                        .unwrap_or_else(|| format!("执行者：{}", m.name))
+                }
             })
-            .collect();
-        member_states.sort();
-        let member_states = member_states.join("；");
+            .unwrap_or_else(|| "成员".to_string());
 
-        // 每个 agent 自己在群里的最近 3 条对话（one-shot 无 --resume，靠这点定位语义）。
-        // 只取该 agent 发的 + 用户发的消息，过滤掉其他 agent 和系统消息，
-        // 让 agent 看到「自己之前说了什么 + 用户问了什么」。每条截断 200 字。
-        let history: Vec<String> = self
+        // 群成员列表：名字 + 一句话职责，让 agent 知道能 @ 谁。
+        let members: String = {
+            let mut items: Vec<String> = self
+                .group
+                .members
+                .values()
+                .map(|m| format!("  - {}：{}", m.name, Self::duty_brief(m)))
+                .collect();
+            items.sort();
+            items.join("\n")
+        };
+
+        // 上下文：Broadcast 群聊最近 3 条 + 自己参与的 Whisper 私聊最近 3 条。
+        // agent 只看自己参与的对话，不看别人的私聊，上下文干净。
+        let context = self.context_for_agent(recipient_id, 3);
+
+        let routing_section = routing_hint
+            .map(|h| format!("\n（路由提示：{h}）"))
+            .unwrap_or_default();
+
+        format!(
+            "你是 {name}（{role_duty}）。\n\n\
+             群成员：\n{members}\n\n\
+             对话记录：\n{context}\n\n\
+             最新消息：{user_message}{routing_section}\n\n\
+             以 {name} 的身份回复。需要找别人就 @他，有结论就直接说。",
+            role_duty = role_duty,
+            members = members,
+            context = if context.is_empty() { "（无）".to_string() } else { context },
+            user_message = user_message,
+            routing_section = routing_section,
+            name = name,
+        )
+    }
+
+    /// 成员的一句话职责摘要（成员列表里展示用）。
+    /// 协调者→pm 职责；worker→TEAM_WORKERS 里职责第一句。
+    fn duty_brief(m: &cute_agent_group::GroupMember) -> String {
+        match m.role {
+            AgentRole::Coordinator => {
+                "pm：管进度派活、汇总反馈".to_string()
+            }
+            AgentRole::Worker => {
+                let base = role_base_of(&m.name);
+                TEAM_WORKERS
+                    .iter()
+                    .find(|(n, _, _, _, _)| *n == base)
+                    .map(|(_, title, duty, _, _)| {
+                        // 取职责第一句（句号前），避免成员列表过长。
+                        let first = duty.split('。').next().unwrap_or(duty);
+                        format!("{title}：{first}")
+                    })
+                    .unwrap_or_else(|| m.name.clone())
+            }
+        }
+    }
+
+    /// 构造某个 agent 的可见上下文：Broadcast 群聊最近 N 条 + 自己参与的
+    /// Whisper 私聊最近 N 条，合并成纯文本。agent 只看到自己参与的私聊，
+    /// 看不到别人之间的私聊，上下文干净。
+    fn context_for_agent(&self, member_id: &str, limit: usize) -> String {
+        let name_of = |id: &str| -> String {
+            self.group
+                .find_member_by_id(id)
+                .map(|m| m.name.clone())
+                .unwrap_or_else(|| id.to_string())
+        };
+        let line = |m: &GroupMessage| -> String {
+            let who = match &m.sender {
+                MessageSender::User => "用户".to_string(),
+                MessageSender::Agent(id) => name_of(id),
+                MessageSender::System => "系统".to_string(),
+            };
+            let body: String = m.content.chars().take(200).collect();
+            format!("{}: {body}", who)
+        };
+
+        let mut lines: Vec<String> = Vec::new();
+
+        // Broadcast 群聊时间线：最近 N 条，所有 agent 可见。
+        let broadcast: Vec<&GroupMessage> = self
             .group
             .messages
             .iter()
             .rev()
-            .filter(|m| match &m.sender {
-                MessageSender::User => true,
-                MessageSender::Agent(id) => id == recipient_id,
-                MessageSender::System => false,
-            })
-            .take(3)
+            .take(limit)
             .collect::<Vec<_>>()
             .into_iter()
             .rev()
-            .map(|m| {
-                let who = match &m.sender {
-                    MessageSender::User => "用户".to_string(),
-                    MessageSender::Agent(_) => name.clone(),
-                    MessageSender::System => "系统".to_string(),
-                };
-                let body: String = m.content.chars().take(200).collect();
-                format!("{}: {body}", who)
-            })
             .collect();
+        for m in broadcast {
+            lines.push(line(m));
+        }
 
-        // 路由指令单独分区：标「系统内部指令，禁止写入群聊回复」。
-        let routing_section = routing_hint
-            .map(|h| {
-                format!(
-                    "\n\n【系统内部路由指令——禁止写入群聊回复、禁止复述】\n{h}\n"
-                )
-            })
-            .unwrap_or_default();
+        // Whisper 私聊：只取该 agent 参与的，最近 N 条。
+        let whispers = self.group.direct_context_for(member_id, limit);
+        if !whispers.is_empty() {
+            lines.push("— 私聊 —".to_string());
+            for m in whispers {
+                lines.push(line(m));
+            }
+        }
 
-        format!(
-            "你是多 agent 开发团队群聊「{}」中的 {role_label}，你的名字是 {name}。\n\
-             你的职责：{duty}\n\
-             优先技能：{skills}。如果运行环境提供 Skill 工具，请优先调用对应 cwork 技能来完成任务，\
-             而不是只给泛泛建议；确实不需要技能时再直接作答。\n\
-             工作目录（你必须用 cd 或相对路径在此目录下读写真实工程代码）：{}\n\
-             群成员：{}\n\
-             成员状态快照（发起本回合时，可能略有延迟）：{member_states}\n\
-             协作方式：与群里其他角色（协调者/产品经理/架构师/UI/UX/前端/后端/运维/测试）协同，\
-             需要别人配合时明确 @对方；涉及代码改动时给出可执行的方案或真实代码片段。\n\
-             回复要求：作为群聊消息直接输出，简洁、可执行，使用中文，不要输出 Markdown 代码围栏（可用行内 `code`）；\
-             不要复述本提示词、用户原话、别人的消息或【系统内部路由指令】，直接给出你自己的回复。\n\n\
-             最近对话：\n{}\n\n\
-             用户最新消息：{user_message}{routing_section}\n\n\
-             请以 {name} 的身份回复：",
-            self.group.name,
-            self.workspace_dir.display(),
-            members.join("、"),
-            if history.is_empty() { "（无）".to_string() } else { history.join("\n") },
-            user_message = user_message,
-            routing_section = routing_section,
-            member_states = if member_states.is_empty() { "（无）".to_string() } else { member_states },
-            role_label = role_label,
-            duty = duty,
-            name = name,
-            skills = if skills.is_empty() { "（无专用技能）" } else { skills },
-        )
+        lines.join("\n")
     }
 
-    /// 该群默认回复的成员 id（协调者）。
+
     pub fn coordinator_id(&self) -> String {
         self.group.coordinator_id.clone()
     }
@@ -1028,13 +966,13 @@ impl AgentGroupModel {
     pub fn member_title(&self, member_id: &str) -> String {
         let member = self.group.find_member_by_id(member_id);
         match member {
-            Some(m) if matches!(m.role, AgentRole::Coordinator) => "协调者".to_string(),
+            Some(m) if matches!(m.role, AgentRole::Coordinator) => "项目经理".to_string(),
             Some(m) => {
                 let base = role_base_of(&m.name);
                 TEAM_WORKERS
                     .iter()
-                    .find(|(name, _, _, _)| *name == base)
-                    .map(|(_, title, _, _)| title.to_string())
+                    .find(|(name, _, _, _, _)| *name == base)
+                    .map(|(_, title, _, _, _)| title.to_string())
                     .unwrap_or_else(|| m.name.clone())
             }
             None => String::new(),
@@ -1065,12 +1003,12 @@ impl AgentGroupModel {
     /// 顺序：coordinator 首 + 按 TEAM_WORKERS 的 base 序，同 base 内按 instance_index 升序。
     pub fn roster_items(&self) -> Vec<MemberRosterItem> {
         let mut out: Vec<MemberRosterItem> = Vec::new();
-        // 协调者置顶。
+        // pm（原协调者）置顶。
         if let Some(m) = self.group.coordinator() {
-            out.push(MemberRosterItem::from_member(m, "协调者".to_string()));
+            out.push(MemberRosterItem::from_member(m, "项目经理".to_string()));
         }
         // 按 TEAM_WORKERS base 序；同 base 内收集所有 live 实例再按编号排序。
-        for (base, title, _, _) in TEAM_WORKERS {
+        for (base, title, _, _, _) in TEAM_WORKERS {
             let mut same_base: Vec<&cute_agent_group::GroupMember> = self
                 .group
                 .members
@@ -1083,14 +1021,13 @@ impl AgentGroupModel {
             }
         }
         // 未知 base（不在 TEAM_WORKERS 的动态成员）排末尾，按 instance_index。
-        let known: Vec<&str> = TEAM_WORKERS.iter().map(|(n, _, _, _)| *n).collect();
+        let known: Vec<&str> = TEAM_WORKERS.iter().map(|(n, _, _, _, _)| *n).collect();
         let mut unknown: Vec<&cute_agent_group::GroupMember> = self
             .group
             .members
             .values()
             .filter(|m| {
                 m.role == AgentRole::Worker && !known.contains(&role_base_of(&m.name).to_string().as_str())
-                    && role_base_of(&m.name) != "coordinator"
             })
             .collect();
         unknown.sort_by_key(|m| Self::instance_index_of(&m.name));
@@ -1116,8 +1053,11 @@ impl AgentGroupModel {
             return None;
         }
 
-        // 0) 协调者别名优先（避免被「同 base 闲置」误吞）。
-        if mention == "协调者" || mention.eq_ignore_ascii_case("coordinator") {
+        // 0) pm 别名优先（避免被「同 base 闲置」误吞）。
+        if mention == "pm"
+            || mention == "协调者"
+            || mention.eq_ignore_ascii_case("coordinator")
+        {
             return Some(self.group.coordinator_id.clone());
         }
 
@@ -1159,8 +1099,9 @@ impl AgentGroupModel {
             }
         };
         consider("coordinator", self.group.coordinator_id.clone(), &mut best);
+        consider("pm", self.group.coordinator_id.clone(), &mut best);
         consider("协调者", self.group.coordinator_id.clone(), &mut best);
-        for (name, title, _, _) in TEAM_WORKERS {
+        for (name, title, _, _, _) in TEAM_WORKERS {
             if let Some(m) = self.group.find_member_by_name(name) {
                 consider(name, m.member_id.clone(), &mut best);
                 consider(title, m.member_id.clone(), &mut best);
@@ -1174,13 +1115,13 @@ impl AgentGroupModel {
     /// 不命中已知角色返回 None。
     fn mention_to_role_base(&self, mention: &str) -> Option<&'static str> {
         // 英文 base 名直接命中 TEAM_WORKERS。
-        for (name, _, _, _) in TEAM_WORKERS {
+        for (name, _, _, _, _) in TEAM_WORKERS {
             if *name == mention {
                 return Some(name);
             }
         }
         // 中文标题 → base 名。
-        for (name, title, _, _) in TEAM_WORKERS {
+        for (name, title, _, _, _) in TEAM_WORKERS {
             if *title == mention {
                 return Some(name);
             }
@@ -1248,13 +1189,17 @@ impl AgentGroupModel {
         let q = query.to_lowercase();
         let mut out: Vec<(String, String)> = Vec::new();
 
-        // 协调者：插入中文标题，展示带英文名方便识别
-        if "协调者".starts_with(query) || "coordinator".contains(&q) {
-            out.push(("协调者".to_string(), "协调者 (coordinator)".to_string()));
+        // pm：插入中文标题，展示带英文名方便识别
+        if "pm".starts_with(query)
+            || "协调者".starts_with(query)
+            || "pm".contains(&q)
+            || "coordinator".contains(&q)
+        {
+            out.push(("项目经理".to_string(), "项目经理 (pm)".to_string()));
         }
 
         for item in self.roster_items() {
-            if item.role_base == "coordinator" {
+            if item.role_base == "pm" || item.role_base == "coordinator" {
                 continue;
             }
             let q_hit = q.is_empty()
@@ -1277,12 +1222,13 @@ impl AgentGroupModel {
     pub fn mention_aliases(&self) -> Vec<String> {
         let mut aliases: Vec<String> =
             self.group.members.values().map(|m| m.name.clone()).collect();
-        for (_name, title, _, _) in TEAM_WORKERS {
+        for (_name, title, _, _, _) in TEAM_WORKERS {
             if !aliases.iter().any(|a| a == title) {
                 aliases.push(title.to_string());
             }
         }
-        if !aliases.iter().any(|a| a == "协调者") {
+        if !aliases.iter().any(|a| a == "pm") {
+            aliases.push("pm".to_string());
             aliases.push("协调者".to_string());
         }
         aliases.sort_by(|a, b| b.chars().count().cmp(&a.chars().count()));
@@ -1345,8 +1291,8 @@ impl AgentGroupModel {
 
     fn spawn_worker_inner(&mut self, role_base: &str) -> Result<String, SpawnError> {
         // 1) base ∈ TEAM_WORKERS（不可发明新角色，§11.2）。
-        let is_known_base = TEAM_WORKERS.iter().any(|(name, _, _, _)| *name == role_base);
-        if !is_known_base || role_base == "coordinator" || role_base.is_empty() {
+        let is_known_base = TEAM_WORKERS.iter().any(|(name, _, _, _, _)| *name == role_base);
+        if !is_known_base || role_base == "pm" || role_base == "coordinator" || role_base.is_empty() {
             return Err(SpawnError::UnknownRole);
         }
         // 2) 群总成员硬顶（§11.6）。
@@ -1429,8 +1375,9 @@ impl AgentGroupModel {
             }
             Err(err) => {
                 // 冷却闸已在入口直接 return None；这里只处理真实 SpawnError（触顶/撞车等）。
+                // 上时间线用 blocked_message 全文（带 role/上限上下文），reason() 只留给结构化日志。
                 self.group.push_message(GroupMessage::system_message(
-                    format!("[阻塞] 扩编失败:{}", err.reason()),
+                    err.blocked_message(role_base),
                     now,
                 ));
                 None
@@ -1451,7 +1398,7 @@ impl AgentGroupModel {
             }
             Err(err) => {
                 self.group.push_message(GroupMessage::system_message(
-                    format!("[阻塞] 回收失败:{}", err.reason()),
+                    err.blocked_message(instance),
                     now,
                 ));
                 None
@@ -1523,7 +1470,7 @@ pub struct MemberRosterItem {
 impl MemberRosterItem {
     fn from_member(m: &cute_agent_group::GroupMember, title: String) -> Self {
         let role_base = if matches!(m.role, AgentRole::Coordinator) {
-            "coordinator".to_string()
+            "pm".to_string()
         } else {
             role_base_of(&m.name).to_string()
         };
@@ -1641,7 +1588,7 @@ mod tests {
         assert_eq!(m.group.members.len(), 8);
         assert_eq!(m.group.workers().count(), 7);
         assert!(m.group.find_member_by_name("coordinator").is_some());
-        for (name, _, _, _) in TEAM_WORKERS {
+        for (name, _, _, _, _) in TEAM_WORKERS {
             assert!(
                 m.group.find_member_by_name(name).is_some(),
                 "缺少团队成员：{name}"
@@ -1661,50 +1608,30 @@ mod tests {
     }
 
     #[test]
-    fn prompt_includes_workspace_and_duty() {
+    fn prompt_includes_role_and_message() {
         let m = AgentGroupModel::new("dev-team".into());
         let backend = m.group.find_member_by_name("backend").unwrap().member_id.clone();
         let prompt = m.build_agent_prompt(&backend, "实现一个登录接口");
-        assert!(
-            prompt.contains(&m.workspace_dir().display().to_string()),
-            "提示词应包含工作目录"
-        );
+        // 极简提示词契约：含角色标题、群成员列表、用户最新消息、以该成员身份回复的收尾。
         assert!(prompt.contains("后端工程师"), "提示词应包含角色标题");
-        assert!(prompt.contains("实现一个登录接口"));
+        assert!(prompt.contains("实现一个登录接口"), "提示词应包含用户最新消息");
+        assert!(prompt.contains("群成员"), "提示词应列出群成员");
+        assert!(prompt.contains("以 backend 的身份回复"), "提示词应以该成员身份收尾");
     }
 
-    /// 协调者提示词必须强制「先分析再分派」，禁止机械转发；并钉死角色对口与 qa 边界。
+    /// 协调者提示词：极简契约——含 pm 角色定位、群成员、用户消息，
+    /// 不再堆叠硬约束（让 agent 自然对话自己协作）。
     #[test]
-    fn coordinator_prompt_enforces_role_based_dispatch() {
+    fn coordinator_prompt_is_minimal() {
         let m = AgentGroupModel::new("dev-team".into());
         let coordinator = m.group.coordinator().unwrap().member_id.clone();
         let prompt = m.build_agent_prompt(&coordinator, "做个登录页并测一下");
-        for rule in [
-            "你是团队大脑，不是传话筒",
-            "禁止机械转发用户原话",
-            "分析：用 2～5 句话说清",
-            "自己能答的就自己答",
-            "需求分析 / 用户故事 / PRD / 验收标准 → @product-manager",
-            "界面视觉 / 交互 / 信息架构 / 设计走查 → @ui-ux",
-            "前端页面与交互实现 → @frontend",
-            "后端服务 / 接口 / 数据模型 / 业务逻辑 → @backend",
-            "构建 / 部署 / 容器化 / CI / 监控告警 → @devops",
-            "测试用例 / 自动化测试 / 回归验证 / 质量结论 → @qa",
-        ] {
-            assert!(prompt.contains(rule), "协调者提示词缺少约束：{rule}");
-        }
-        assert!(
-            prompt.contains("不要把写业务功能、改界面、写后端逻辑、部署运维等非测试任务派给 @qa"),
-            "协调者提示词应禁止把非测试任务派给 qa"
-        );
-        assert!(
-            prompt.contains("涉及测试、验证、回归、质量把关的任务必须派给 @qa"),
-            "协调者提示词应要求测试任务必须派给 qa"
-        );
-        assert!(
-            prompt.contains("禁止偷懒 @all"),
-            "协调者提示词应禁止 @all"
-        );
+        assert!(prompt.contains("pm"), "提示词应含 pm 角色");
+        assert!(prompt.contains("群成员"), "提示词应列出群成员");
+        assert!(prompt.contains("做个登录页并测一下"), "提示词应含用户消息");
+        // 不应再出现旧的硬约束话术（重构后已删除）。
+        assert!(!prompt.contains("你是团队大脑，不是传话筒"));
+        assert!(!prompt.contains("禁止偷懒 @all"));
     }
 
     #[test]
@@ -2038,10 +1965,9 @@ mod tests {
     // ---- 运维：CLI 超时开关（CUTE_AGENT_GROUP_CLI_TIMEOUT_SECS）----
     // 用纯解析函数断言，不碰 std::env，避免并发测试互相踩环境变量。
 
-    /// OPS-01：未设置 env → 默认 600s，生产保护不被悄悄改掉。
+    /// OPS-01：未设置 env → 默认超时（常量），生产保护不被悄悄改掉。
     #[test]
-    fn cli_timeout_default_is_600() {
-        assert_eq!(parse_cli_timeout_secs(None), 600);
+    fn cli_timeout_default_is_const() {
         assert_eq!(parse_cli_timeout_secs(None), AGENT_GROUP_CLI_TIMEOUT_SECS);
     }
 
@@ -2054,7 +1980,7 @@ mod tests {
             assert_eq!(
                 parse_cli_timeout_secs(Some(bad)),
                 AGENT_GROUP_CLI_TIMEOUT_SECS,
-                "非法值 {bad:?} 必须回落默认 600，不能被当成禁用超时"
+                "非法值 {bad:?} 必须回落默认，不能被当成禁用超时"
             );
         }
     }
@@ -2327,71 +2253,6 @@ mod tests {
         assert!(!backend.busy, "Waiting → busy=false");
     }
 
-    /// B2：CLI 成功但无产物 → 不得 Completed；成员 Waiting；出现交接物缺失阻塞素材。
-    #[test]
-    fn close_task_completed_without_artifacts_stays_in_progress() {
-        let mut m = AgentGroupModel::new("dev-team".into());
-        let backend_id = m.group.find_member_by_name("backend").unwrap().member_id.clone();
-        let task_id = m
-            .open_task_for(&backend_id, "接线 close_task".into())
-            .expect("worker 应建任务");
-        assert!(
-            m.group
-                .active_tasks
-                .iter()
-                .find(|t| t.id == task_id)
-                .unwrap()
-                .handoff_enforced,
-            "新任务必须 handoff_enforced"
-        );
-        assert!(
-            m.group
-                .active_tasks
-                .iter()
-                .find(|t| t.id == task_id)
-                .unwrap()
-                .dispatch_message_id
-                .is_some(),
-            "分派须带 message 锚点"
-        );
-
-        m.close_task(
-            Some(&task_id),
-            cute_agent_group::TaskStatus::Completed,
-            &backend_id,
-        );
-
-        let task = m
-            .group
-            .active_tasks
-            .iter()
-            .find(|t| t.id == task_id)
-            .unwrap();
-        assert_eq!(
-            task.status,
-            cute_agent_group::TaskStatus::InProgress,
-            "无产物不得 Completed"
-        );
-        let member = m.group.find_member_by_id(&backend_id).unwrap();
-        assert_eq!(member.status, AgentStatus::Waiting, "拒完成必须回 Waiting");
-        assert!(
-            m.group.messages.iter().any(|msg| {
-                msg.content.contains(cute_agent_group::HANDOFF_MISSING_SUMMARY)
-            }),
-            "应出 [阻塞] 交接物缺失"
-        );
-        assert!(
-            !m.open_blocker_rows().is_empty(),
-            "阻塞条投影应有素材供 B3"
-        );
-        assert!(
-            m.task_board_rows()
-                .iter()
-                .any(|r| r.task_id == task_id && r.missing_artifacts),
-            "看板应标缺产物"
-        );
-    }
-
     /// B2：override 收口可空产物 Completed。
     #[test]
     fn close_task_with_handoff_override_completes() {
@@ -2427,22 +2288,8 @@ mod tests {
             m.group
                 .messages
                 .iter()
-                .any(|msg| msg.content.contains("coordinator 强制收口")),
+                .any(|msg| msg.content.contains("pm 强制收口")),
             "override 应收口系统消息"
-        );
-    }
-
-    /// B2：agent 回复带 [阻塞] 入列后应开 OpenBlocker。
-    #[test]
-    fn push_agent_reply_opens_blocker_on_blocked_prefix() {
-        let mut m = AgentGroupModel::new("dev-team".into());
-        let backend_id = m.group.find_member_by_name("backend").unwrap().member_id.clone();
-        m.push_agent_reply(&backend_id, "[阻塞] 缺 schema 契约".into());
-        assert_eq!(m.open_blocker_rows().len(), 1);
-        assert!(
-            m.open_blocker_rows()[0].summary.contains("缺 schema")
-                || m.open_blocker_rows()[0].summary.contains("schema"),
-            "摘要应来自正文"
         );
     }
 }

@@ -1,4 +1,4 @@
-// Agent Group Chat View — 群聊界面（协调者 + 多 worker）
+// Agent Group Chat View — 群聊界面（pm + 多 worker）
 //
 // 布局：
 // ┌─────────────────────────────────────────┐
@@ -13,7 +13,7 @@
 // 焦点和键盘事件（Enter / Backspace / 字符）都能路由到编辑器。
 // on_focus / focus_contents 把焦点转发到 input_editor。
 
-use cute_agent_group::{AgentRole, AgentStatus, MessageSender};
+use cute_agent_group::{AgentRole, AgentStatus, MessageChannel, MessageSender};
 use cute_core::ui::appearance::Appearance;
 use cuteui::elements::{
     ClippedScrollStateHandle, ClippedScrollable, ConstrainedBox, Container, CornerRadius,
@@ -47,6 +47,39 @@ use crate::pane_group::pane::agent_group_model::AgentGroupModel;
 use crate::pane_group::pane::view;
 use crate::pane_group::{BackingView, PaneConfiguration, PaneEvent};
 
+/// 根据回复里的 @ 目标判定消息通道（V3 a2a 路由）+ 返回去重后的目标列表。
+///
+/// 一次性解析「走哪个通道」和「投递给谁」，供 dispatch 回调调用，避免
+/// 内联重算 targets 又与 channel 判定分离导致双写。
+///
+/// - 0 个 @  → Broadcast（结论/汇报/回复用户），targets 空
+/// - 1 个 @  → Direct（a2a 定向私聊），targets=[该目标]
+/// - 2+ 个 @ → Broadcast（多目标=群发，避免扇出），targets=[全部]
+///   （注：2+ 当前仍按 Broadcast 进群聊；多 @ 私聊扇出由调用方按 targets
+///    逐个 push_direct 决定，与 channel 是否为 Direct 解耦——见 dispatch 注释。）
+/// - @all    → Broadcast
+///
+/// sender_id 过滤自指 @（pm 回复里残留 @pm 自己），不算进目标数。
+/// 同一目标被 @ 多次只算一个。
+fn route_channel(
+    mentions: &[String],
+    model: &AgentGroupModel,
+    sender_id: &str,
+) -> (MessageChannel, Vec<String>) {
+    let mut targets: Vec<String> = mentions
+        .iter()
+        .filter_map(|name| model.resolve_recipient(name))
+        .filter(|id| id != sender_id)
+        .collect();
+    targets.sort();
+    targets.dedup();
+    let channel = match targets.len() {
+        1 => MessageChannel::Direct,
+        _ => MessageChannel::Broadcast,
+    };
+    (channel, targets)
+}
+
 /// 去掉消息里的围栏和加粗标记，但保留行内 `code`。
 /// 群聊里贴代码路径/命令时反引号是信息的一部分，剥掉反而难读；
 /// 只剥 ``` 围栏和 ** 加粗（群聊气泡里不需要这些视觉装饰）。
@@ -55,25 +88,6 @@ fn strip_markdown(content: &str) -> String {
 }
 
 /// 判断回复是否在无脑复读 trigger（典型：「继续」→「继续」）。
-/// 去掉空白与 @提及后，若剩余正文与 trigger 实质相同，就视为复读——
-/// 这种气泡没有信息量，不应进群聊，也不应再当 peer trigger 往下传。
-fn is_echo_of_trigger(trigger: &str, reply: &str) -> bool {
-    let normalize = |s: &str| -> String {
-        let without_mentions: String = s
-            .split_whitespace()
-            .filter(|tok| !tok.starts_with('@'))
-            .collect::<Vec<_>>()
-            .join("");
-        without_mentions
-            .chars()
-            .filter(|c| !c.is_whitespace() && *c != '（' && *c != '）' && *c != '(' && *c != ')')
-            .collect()
-    };
-    let t = normalize(trigger);
-    let r = normalize(reply);
-    !t.is_empty() && !r.is_empty() && t == r
-}
-
 /// 提取输入框末尾正在输入的 `@前缀`：最后一个 @ 之后到末尾没有空白字符，才算在打 @。
 fn trailing_mention_query(text: &str) -> Option<String> {
     let at = text.rfind('@')?;
@@ -104,12 +118,6 @@ const NAME_FONT_SIZE: f32 = 12.;
 const AVATAR_SIZE: f32 = 28.;
 /// 输入框最大高度（像素），超出后内部滚动。
 const MAX_INPUT_HEIGHT: f32 = 120.;
-/// agent 间 @ 触发链的最大深度（用户消息算深度 0），防止互相 @ 形成死循环。
-const MAX_PEER_HOPS: usize = 2;
-/// 同一轮里协调者允许被 worker 反问/汇报再入的最大次数。
-/// 不限次会 A↔协调者 互相 @ 打转；太小会漏掉后到的完成汇报（两个 worker 先后
-/// 报完成时，第 3 次起就被吞），对话死链。实测 2 不够，取 4。
-const MAX_COORDINATOR_REENTRIES: usize = 4;
 
 /// Agent Group Chat 视图
 pub struct AgentGroupView {
@@ -129,7 +137,7 @@ pub struct AgentGroupView {
     mention_candidates: Vec<(String, String)>,
     /// 补全下拉当前高亮项。
     mention_selected: usize,
-    /// 同时允许在飞的 claude CLI 上限。协调者再 @ 后本轮并发不超过此值；
+    /// 同时允许在飞的 claude CLI 上限。pm再 @ 后本轮并发不超过此值；
     /// 超出排队而不是直接拒绝，避免用户看到大片 Blocked。
     inflight_semaphore: std::sync::Arc<tokio::sync::Semaphore>,
     /// 取消标志：Stop 按钮 / 关页签时置 true，所有在飞 Runner 检查后自杀。
@@ -184,16 +192,21 @@ impl AgentGroupView {
                 propagate_and_no_op_vertical_navigation_keys:
                     PropagateAndNoOpNavigationKeys::Always,
                 soft_wrap: true, // 多行输入框：长消息自动换行，不再被单行截断
+                // 粘贴托管：让 EditorView 不自己处理剪贴板（否则截图剪贴板被它先读、
+                // 插入空文本后 emit Paste，与本 View 的 handle_paste 抢编辑器状态，
+                // 导致截图粘贴失败）。和终端 input.rs 同源——delegate=true 后只 emit
+                // Event::Paste，由 handle_paste 全权接管：先插文本、再处理图片。
+                delegate_paste_handling: true,
                 ..Default::default()
             };
             EditorView::single_line(options, ctx)
         });
 
         // 设置占位符文本：
-        // 默认找协调者；@某人 指定；@all/全员 才广播 —— 与 send_current_message 的目标解析一致。
+        // 默认找 pm（项目管理）；@某人 指定；@all/全员 才广播 —— 与 send_current_message 的目标解析一致。
         input_editor.update(ctx, |editor, ctx| {
             editor.set_placeholder_text(
-                "默认找协调者；@某人 指定；@all/全员 才广播（Enter 发送 / Shift+Enter 换行）",
+                "默认找 pm（项目管理）；@某人 指定；@all/全员 才广播（Enter 发送 / Shift+Enter 换行）",
                 ctx,
             );
         });
@@ -366,11 +379,31 @@ impl AgentGroupView {
         ctx.notify();
     }
 
-    /// 处理粘贴事件里的截图（文本粘贴由编辑器默认行为处理，不在这里重复插入）：
-    /// 剪贴板有截图 → 每张存到 `<workspace>/.agent-team-media/`，插入 `[截图N]` 占位 token。
+    /// 粘贴托管入口（EditorView 设了 delegate_paste_handling=true，只 emit 不自处理）。
+    /// 和终端 input.rs 的 process_paste_event 同源思路：
+    ///   1. 先按 should_insert_text_on_paste 把纯文本插进输入框（用户复制文字粘贴的常态）；
+    ///   2. 再处理剪贴板里的图片数据——每张存到 `<workspace>/.agent-team-media/`，
+    ///      插入 `[截图N]` 占位 token，发送时把路径附进 trigger 让 agent 用 Read 看。
+    /// 之前 delegate=false 时 EditorView 先插空文本再 emit，与本函数抢编辑器状态，
+    /// 导致截图粘贴失败；纯文本粘贴因 `has_image_data()=false → return` 被整段丢弃。
     fn handle_paste(&mut self, ctx: &mut ViewContext<Self>) {
         let content = ctx.clipboard().read();
+
+        // 1) 纯文本优先插入：should_insert_text_on_paste 判定剪贴板没有图片/路径，
+        //    或有混合内容时返回 true——与终端行为一致，保证普通文字粘贴可用。
+        //    （clone 文本：后续图片处理还要借 content，不能整值 move。）
+        if cuteui::clipboard::should_insert_text_on_paste(&content) {
+            let text = content.plain_text.clone();
+            if !text.is_empty() {
+                self.input_editor.update(ctx, |editor, ctx| {
+                    editor.user_initiated_insert(&text, PlainTextEditorViewAction::Paste, ctx);
+                });
+            }
+        }
+
+        // 2) 截图：剪贴板有图片数据 → 存盘 + 插 [截图N] token。
         if !content.has_image_data() {
+            ctx.notify();
             return;
         }
         let images = content.images.unwrap_or_default();
@@ -381,6 +414,7 @@ impl AgentGroupView {
                 "image/jpeg" => "jpg",
                 "image/gif" => "gif",
                 "image/webp" => "webp",
+                "image/tiff" => "tiff",
                 _ => "png",
             };
             let dir = workspace.join(".agent-team-media");
@@ -446,10 +480,10 @@ impl AgentGroupView {
         self.scroll_state.scroll_to(f32::MAX.into_pixels());
 
         // 3. 决定谁来回话（路由规则）：
-        //    - 无 @ → 只派协调者：实测单个 claude -p 要 7~13s，全员扇出 8 个排队 40s+ 太卡。
-        //      协调者拿到后自行分析、按职责 @ 相关角色，轻且快。
+        //    - 无 @ → 只派 pm：实测单个 claude -p 要 7~13s，全员扇出 8 个排队 40s+ 太卡。
+        //      pm 拿到后自行分析、按职责 @ 相关角色，轻且快。
         //    - @all / @所有人 / @全员 → 扇出全体（用户显式要大家都看）。
-        //    - @(具体成员) → 只打被提及者，且去掉协调者（协调者不转发用户消息）。
+        //    - @(具体成员) → 只打被提及者，且去掉 pm（pm 不转发用户消息）。
         let coordinator_id = self.model.as_ref(ctx).coordinator_id();
         let mentions = cute_agent_group::parse_mentions(&trimmed);
         let is_broadcast = cute_agent_group::is_broadcast_mention(&trimmed);
@@ -466,14 +500,15 @@ impl AgentGroupView {
             } else if is_broadcast {
                 model.ordered_member_ids()
             } else {
-                // 无 @：只派协调者，由它分析后 @ 相关角色。
+                // 无 @：只派助理（原协调者角色，改助理定位）——用户唯一接口，
+                // 助理分工、跟进、汇总结果反馈用户；过程由助理和成员自行安排。
                 vec![coordinator_id.clone()]
             }
         };
         if mentions_hit {
-            // 用户明确 @ 了具体人：去掉协调者，避免协调者复读用户消息。
+            // 用户明确 @ 了具体人：去掉 pm，避免 pm 复读用户消息。
             targets.retain(|id| *id != coordinator_id);
-            // 若去掉后空了（@ 的人没命中任何成员），仍回落协调者兜底。
+            // 若去掉后空了（@ 的人没命中任何成员），仍回落 pm 兜底。
             if targets.is_empty() {
                 targets.push(coordinator_id);
             }
@@ -498,46 +533,39 @@ impl AgentGroupView {
         }
     }
 
-    /// 发起一个 agent 回合：调用真实 CLI 拿回复，再根据回复里的 @ 触发群内其他成员
-    /// （agent 之间可以在群里互相发消息）。depth 限制链路长度，避免互相 @ 死循环。
+    /// 发起一个 agent 回合（V3 a2a 重构）。
     ///
-    /// 执行链（P0）：
-    /// 1. 建立 `AgentTask`（worker 回合；协调者回合不建任务，只标 Working）；
-    /// 2. 取/分配该成员的稳定 session_id（首次 `--session-id`，后续 `--resume`）；
-    /// 3. 通过 `inflight_semaphore` 排队，超出 max_inflight 的回合等待而非拒绝；
-    /// 4. `run_agent_cli` 用 Child 句柄执行，超时/取消显式 kill 整个进程组；
-    /// 5. 完成→`Completed`、失败/超时→`Failed`，回写成员状态并落盘。
+    /// 核心变化：不再广播扇出 + peer 接力。回复路由由 `route_channel` 判定：
+    /// - 回复里 @ 了恰好 1 个人 → Whisper（a2a 私聊），只投递给目标并触发其回合；
+    /// - 没 @ 或多 @ → Broadcast（群聊时间线），不触发任何人（结论不接力）。
+    ///
+    /// 保留：忙则排队、ack 3s（仅用户回合）、inflight_semaphore、cancelled、5s 去重（lib 层）。
+    /// 删除：reply_pushed CAS、coordinator_reentries、pm_queue_overrun、norm()、
+    ///       is_echo_of_trigger、peer 接力段、自指 @ 剔除——a2a 自然收敛，不需要这些补丁。
     fn dispatch_agent_turn(
         &mut self,
         recipient: String,
         trigger: String,
-        routing_hint: Option<String>,
+        _routing_hint: Option<String>,
         depth: usize,
-        spoken: &mut Vec<String>,
+        _spoken: &mut Vec<String>,
         ctx: &mut ViewContext<Self>,
     ) {
-        // 同一轮里每个成员只发言一次，避免 A→B→A 反复触发。
-        spoken.push(recipient.clone());
-
-        // 忙着就排队：成员已 Working/Spawning 时不能并行 --resume 同一 session，
-        // 否则会挂死或互相踩上下文。当前回合结束后再开（用户 @ 必达）。
+        // 忙着就排队：成员已 Working/Spawning 时不能并行跑同一成员，
+        // 否则会互相踩上下文。当前回合结束后再开（用户 @ 必达）。
         let already_busy = {
             let model = self.model.as_ref(ctx);
             model
                 .group
                 .find_member_by_id(&recipient)
-                .map(|m| {
-                    matches!(m.status, AgentStatus::Working | AgentStatus::Spawning)
-                })
+                .map(|m| matches!(m.status, AgentStatus::Working | AgentStatus::Spawning))
                 .unwrap_or(false)
         };
         if already_busy {
-            // 静默排队：不打 System 提示（用户不需要看到「已排队」文案）。
-            // 当前回合结束（close_task 回调）后自动弹出再开一轮。
             self.pending_turns
                 .entry(recipient.clone())
                 .or_default()
-                .push((trigger, routing_hint));
+                .push((trigger, None));
             log::info!(
                 target: "agent_group",
                 "agent_group_turn_queued member={recipient} depth={depth} queue_len={}",
@@ -547,94 +575,108 @@ impl AgentGroupView {
             return;
         }
 
-        // 建任务记录（协调者回合不建任务）。任务板由此可见 Pending/Working/Done。
-        // 任务摘要只用 trigger，不含 routing_hint——hint 是内部指令，不能出现在任务板/UI。
+        // 建任务记录（任务板可见 Pending/Working/Done）。
         let task_id = ctx.update_model(&self.model, |m, _| {
             m.open_task_for(&recipient, trigger.chars().take(80).collect::<String>())
         });
 
-        // 会话策略：one-shot `claude -p`（无 --resume）。
-        // 每个 agent 不带旧会话记忆，prompt 里注入「该 agent 自己在群里的最近 3 条对话」
-        // 作为最低限度上下文。上下文完全可控，不会因历史累积卡死。
-        let (prompt, workspace_dir, bypass) = {
+        // 构造 prompt（极简模板）+ 工作目录 + bypass。
+        // bypass 按角色区分：pm（coordinator）不 bypass——pm 只派活不该看代码/跑命令，
+        // 无 bypass 时 claude -p 工具调用要走权限弹窗，非交互模式下弹不了，pm 只能纯文本
+        // 快速回复派活决策（3~5s）。worker 仍 bypass，要真的调工具干活。
+        let (prompt, workspace_dir, bypass, harness_type) = {
             let model = self.model.as_ref(ctx);
+            let member = model.group.find_member_by_id(&recipient);
+            let is_coordinator = member
+                .map(|m| matches!(m.role, cute_agent_group::AgentRole::Coordinator))
+                .unwrap_or(false);
+            let ht = member
+                .map(|m| m.harness_type.clone())
+                .unwrap_or_else(|| "claude".to_string());
+            let bypass = model.bypass_permissions() && !is_coordinator;
             (
-                model.build_agent_prompt_with_routing(
-                    &recipient,
-                    &trigger,
-                    routing_hint.as_deref(),
-                ),
+                model.build_agent_prompt_with_routing(&recipient, &trigger, None),
                 model.workspace_dir().to_path_buf(),
-                model.bypass_permissions(),
+                bypass,
+                ht,
             )
         };
 
-        // 标记该成员为「工作中」，侧边栏可看出谁在干活
+        // 新鲜度检查（简化 Freshness Gate）：lag 过大只打日志，不阻塞——
+        // 上下文注入时自然拿最新的，这里只是观测点。
+        let lag = self.model.as_ref(ctx).group.freshness_lag(&recipient);
+        if lag > 20 {
+            log::warn!(
+                target: "agent_group",
+                "freshness_stale agent={recipient} lag={lag}"
+            );
+        }
+        // dispatch 时标记该 agent 已看到当前 seq。
         ctx.update_model(&self.model, |m, _| {
             m.set_member_status(&recipient, AgentStatus::Working);
+            m.group.mark_seen(&recipient);
         });
         self.scroll_state.scroll_to(f32::MAX.into_pixels());
         ctx.notify();
 
         log::info!(
             target: "agent_group",
-            "agent_group_dispatch member={recipient} depth={depth} workspace={} bypass={bypass} max_inflight={}",
+            "agent_group_dispatch member={recipient} depth={depth} backend={harness_type} workspace={} bypass={bypass} prompt_chars={}",
             workspace_dir.display(),
-            self.inflight_semaphore.available_permits() + 0usize,
+            prompt.chars().count(),
         );
 
         let model_handle = self.model.clone();
-        let spoken_snapshot = spoken.clone();
-        let trigger_for_peers = trigger.clone();
         let semaphore = self.inflight_semaphore.clone();
         let cancelled = self.cancelled.clone();
         let recipient_for_task = recipient.clone();
         let recipient_for_runner = recipient.clone();
         let task_id_for_cb = task_id.clone();
+        // 回调幂等闸：cuteui 的 ctx.spawn 完成回调可能被框架重放（多次触发），
+        // 不挡会导致同一回复被 push 多次（archive 里 Whisper 消息重复的根因）。
+        // CAS false→true：只有第一遍回调能进路由逻辑，后续直接跳过。
+        // 这不是业务补丁，是对框架回调语义的适配。
+        let reply_handled = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
 
-        // 3s ack：CLI 没在 3s 内返回真回复，就先以该成员身份回一句固定的「收到，正在看，稍后回复。」
-        // 不把 trigger 原文当任务描述复读（用户发「继续」→ ack 成「正在处理：继续」很傻）。
-        // 真回复到了再补上；CAS 标志防重复推。
+        // 3s ack（仅 depth==0 用户回合）：CLI 没在 3s 内返回，先回一句「收到，正在看」。
+        // agent 间 Whiper 接力回合（depth>0）静默干活，不在群里刷「收到」。
         let ack_sent = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let ack_member_id = recipient.clone();
         let ack_model = self.model.clone();
         let ack_sent_for_timer = ack_sent.clone();
-        ctx.spawn(
-            async move {
-                tokio::time::sleep(std::time::Duration::from_secs(3)).await;
-                // CAS false→true：只有第一个到的（定时器 or outcome）能成功。
-                ack_sent_for_timer
-                    .compare_exchange(false, true, std::sync::atomic::Ordering::SeqCst, std::sync::atomic::Ordering::SeqCst)
-                    .is_ok()
-            },
-            move |me, ack_due, ctx| {
-                if !ack_due {
-                    return;
-                }
-                ctx.update_model(&ack_model, |m, _| {
-                    m.push_agent_reply(&ack_member_id, "收到，正在看，稍后回复。".to_string());
-                });
-                me.scroll_state.scroll_to(f32::MAX.into_pixels());
-                ctx.notify();
-            },
-        );
+        if depth == 0 {
+            ctx.spawn(
+                async move {
+                    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+                    ack_sent_for_timer
+                        .compare_exchange(false, true, std::sync::atomic::Ordering::SeqCst, std::sync::atomic::Ordering::SeqCst)
+                        .is_ok()
+                },
+                move |me, ack_due, ctx| {
+                    if !ack_due {
+                        return;
+                    }
+                    ctx.update_model(&ack_model, |m, _| {
+                        m.push_agent_reply(&ack_member_id, "收到，正在看，稍后回复。".to_string());
+                    });
+                    me.scroll_state.scroll_to(f32::MAX.into_pixels());
+                    ctx.notify();
+                },
+            );
+        }
 
         ctx.spawn(
             async move {
-                // max_inflight 排队：名额满时在这里 await，而不是把成员标 Blocked。
-                // 取消后直接返回，不再抢名额。
                 let permit = match semaphore.acquire_owned().await {
                     Ok(permit) => permit,
-                    Err(_) => {
-                        return AgentRunOutcome::cancelled();
-                    }
+                    Err(_) => return AgentRunOutcome::cancelled(),
                 };
                 if cancelled.load(std::sync::atomic::Ordering::SeqCst) {
                     drop(permit);
                     return AgentRunOutcome::cancelled();
                 }
                 let outcome = run_agent_cli(
-                    "claude".to_string(),
+                    harness_type,
                     recipient_for_runner,
                     prompt,
                     workspace_dir,
@@ -646,156 +688,302 @@ impl AgentGroupView {
                 outcome
             },
             move |me, outcome, ctx| {
-            // 真回复到了：抢先把 ack 标志置 true，挡掉 3s 定时器的重复 ack。
-            let _ = ack_sent.compare_exchange(
-                false,
-                true,
-                std::sync::atomic::Ordering::SeqCst,
-                std::sync::atomic::Ordering::SeqCst,
-            );
-            // 终态回写：成功→Completed，超时/错误→Failed，取消→Cancelled。
-            let task_status = if outcome.cancelled {
-                cute_agent_group::TaskStatus::Cancelled
-            } else if outcome.timed_out || outcome.exit_code.map_or(true, |c| c != 0) {
-                cute_agent_group::TaskStatus::Failed
-            } else {
-                cute_agent_group::TaskStatus::Completed
-            };
-            ctx.update_model(&model_handle, |m, _| {
-                m.close_task(task_id_for_cb.as_deref(), task_status, &recipient_for_task);
-                // 复读 trigger（如用户说「继续」、agent 也只回「继续」）不进群聊——
-                // 没信息量，还会被下一跳 peer 当成 trigger 继续无脑转发。
-                if let Some(reply) = &outcome.text {
-                    if !is_echo_of_trigger(&trigger_for_peers, reply) {
-                        m.push_agent_reply(&recipient_for_task, reply.clone());
-                    } else {
-                        log::info!(
-                            target: "agent_group",
-                            "agent_group_echo_suppressed member={recipient_for_task} trigger_chars={}",
-                            trigger_for_peers.chars().count()
-                        );
-                    }
-                }
-                m.save();
-            });
-            me.scroll_state.scroll_to(f32::MAX.into_pixels());
-
-            // 取消（用户 Stop）不接力、也不弹排队；清掉该成员积压，避免 Stop 后幽灵回合。
-            if outcome.cancelled {
-                me.pending_turns.remove(&recipient_for_task);
-                ctx.notify();
-                return;
-            }
-
-            // 当前回合结束：若有排队点名（用户/@peer 在其 Working 时发来的），立刻弹一个再开。
-            // 每次只弹一个，避免同 session 并行；剩下的等下一轮 close_task 再弹。
-            if let Some(queue) = me.pending_turns.get_mut(&recipient_for_task) {
-                if let Some((queued_trigger, queued_hint)) = queue.first().cloned() {
-                    queue.remove(0);
-                    if queue.is_empty() {
-                        me.pending_turns.remove(&recipient_for_task);
-                    }
-                    let mut drain_spoken = spoken_snapshot.clone();
-                    me.dispatch_agent_turn(
-                        recipient_for_task.clone(),
-                        queued_trigger,
-                        queued_hint,
-                        depth, // 排队回合沿用原 depth，不额外占 hop
-                        &mut drain_spoken,
-                        ctx,
+                // 真回复到了：挡掉 3s ack 定时器。
+                let _ = ack_sent.compare_exchange(
+                    false, true,
+                    std::sync::atomic::Ordering::SeqCst,
+                    std::sync::atomic::Ordering::SeqCst,
+                );
+                // 回调幂等闸：CAS false→true，只有第一遍回调能进路由，防框架重放导致重复 push。
+                let first_fire = reply_handled.compare_exchange(
+                    false, true,
+                    std::sync::atomic::Ordering::SeqCst,
+                    std::sync::atomic::Ordering::SeqCst,
+                ).is_ok();
+                if !first_fire {
+                    log::warn!(
+                        target: "agent_group",
+                        "agent_group_callback_replay member={} task_id={:?} text_len={}",
+                        recipient_for_task,
+                        task_id_for_cb,
+                        outcome.text.as_ref().map(|s| s.len()).unwrap_or(0),
                     );
+                    me.scroll_state.scroll_to(f32::MAX.into_pixels());
+                    ctx.notify();
+                    return;
                 }
-            }
 
-            // 从回复里解析 @其他成员，触发对方在群里发言（agent 间互发消息）。
-            // 原则：被 @ 就要有响应——worker 之间不再按 spoken 去重（去重会吞掉
-            // 后到的点名，比如 A 已发言又被 B 点名）；死循环由 MAX_PEER_HOPS
-            // 深度上限兜住。协调者额外限再入次数，防止多人齐 @ 协调者打转。
-            let model = me.model.as_ref(ctx);
-            let coordinator_id = model.coordinator_id();
-            let sender_name = model.member_name(&recipient);
-            let coordinator_reentries = spoken_snapshot
-                .iter()
-                .filter(|id| **id == coordinator_id)
-                .count();
-            drop(model);
+                // 终态回写：成功→Completed，超时/错误→Failed，取消→Cancelled。
+                let task_status = if outcome.cancelled {
+                    cute_agent_group::TaskStatus::Cancelled
+                } else if outcome.timed_out || outcome.exit_code.map_or(true, |c| c != 0) {
+                    cute_agent_group::TaskStatus::Failed
+                } else {
+                    cute_agent_group::TaskStatus::Completed
+                };
+                // 关任务：普通 agent 完成不 push "pm 强制收口" 系统消息——
+                // override_by_coordinator 只在 pm 主动验收 override 时才该是 true，
+                // 写死 true 会导致每次 agent 回复都刷一条系统消息，淹没真实对话。
+                ctx.update_model(&model_handle, |m, _| {
+                    m.close_task_with_handoff(
+                        task_id_for_cb.as_deref(),
+                        task_status,
+                        &recipient_for_task,
+                        Vec::new(),
+                        &[],
+                        false,
+                    );
+                    m.save();
+                });
+                me.scroll_state.scroll_to(f32::MAX.into_pixels());
 
-            let mut peers: Vec<String> = Vec::new();
-            // 复读 trigger 的回复当空：既不进群聊，也不拿去 @ 下家，否则「继续」会一直被转发。
-            let reply_for_peers = outcome
-                .text
-                .as_ref()
-                .filter(|r| !is_echo_of_trigger(&trigger_for_peers, r));
-            if let Some(reply) = reply_for_peers {
-                if depth < MAX_PEER_HOPS {
+                // 取消（用户 Stop）不接力、不弹排队；清掉积压，避免幽灵回合。
+                if outcome.cancelled {
+                    me.pending_turns.remove(&recipient_for_task);
+                    ctx.notify();
+                    return;
+                }
+
+                // ===== V3 a2a 路由：route_channel 一次解析 channel + targets =====
+                // a2a 往返 depth 上限：worker→worker 到此转 pm 收尾，不死掉。
+                // pm 自身不受此限（pm 是收敛点）。提到外层供 converge 判定和 drain 共用。
+                // depth=3：pm→worker→worker 三跳足够覆盖正常协作往返，
+                // 超过 3 跳基本是踢皮球空转，转 pm 收口。
+                const A2A_DEPTH_LIMIT: usize = 3;
+                let reply_text = outcome.text.as_deref().unwrap_or("").to_string();
+                if reply_text.trim().is_empty() {
+                    // 空回复不路由，直接 drain 排队。
+                } else {
+                    let mentions = cute_agent_group::parse_mentions(&reply_text);
                     let model = me.model.as_ref(ctx);
-                    for name in cute_agent_group::parse_mentions(reply) {
-                        if let Some(peer_id) = model.resolve_recipient(&name) {
-                            if peer_id == recipient || peers.contains(&peer_id) {
+                    // 一次性解析（去重、排除自指）：
+                    // - Direct（恰好 1 个目标）→ 只进私聊库，不进群聊时间线。
+                    // - Broadcast（0 个或多目标）→ 进群聊时间线；多目标时再逐个 Whisper 扇出。
+                    // 这是重构的核心契约：Direct 私聊绝不双写进群聊。
+                    let (channel, targets) = route_channel(&mentions, model, &recipient_for_task);
+
+                    log::info!(
+                        target: "agent_group",
+                        "agent_group_route member={recipient_for_task} depth={depth} mentions={:?} channel={:?} targets={:?}",
+                        mentions, channel, targets
+                    );
+
+                    // pm 收敛模式已移除：pm @ worker 正常 dispatch 让 worker 干活，
+                    // 不再因为 depth 过 cap 就拦死 pm 的派活。
+                    // 防循环靠 depth cap（worker→worker 到上限转 pm 收口）+ pm 不被 worker @ 触发，
+                    // 不需要额外拦 pm 自己的 @。
+
+
+                    if targets.is_empty() {
+                        // Broadcast：进群聊时间线（纯结论/汇报/回复用户）。
+                        ctx.update_model(&me.model, |m, _| {
+                            m.push_agent_reply(&recipient_for_task, reply_text.clone());
+                            m.save();
+                        });
+                        // pm 兜底：pm 回复没派活 → 再追问一轮，强制它 @ 人派活或认领。
+                        // 中央调度兜底机制。
+                        // 只在 pm 响应用户（depth=0）时追问——pm 汇总 worker 报告（depth>0）
+                        // 时不应被追问，那是正当的收尾结论。
+                        let is_pm = me
+                            .model
+                            .as_ref(ctx)
+                            .group
+                            .find_member_by_id(&recipient_for_task)
+                            .map(|m| matches!(m.role, cute_agent_group::AgentRole::Coordinator))
+                            .unwrap_or(false);
+                        let pm_id = me.model.as_ref(ctx).coordinator_id();
+                        if is_pm && depth == 0 && recipient_for_task == pm_id {
+                            let nudge = format!(
+                                "你刚才的回复没有 @ 任何人。作为 pm 你必须派活。\n\
+                                 现在 @ 某个成员派活（如 @architect、@backend、@frontend、@qa、@devops），\n\
+                                 或明确说「我来协调，不派活」。\n\
+                                 你的上一条回复：{}",
+                                reply_text.chars().take(120).collect::<String>()
+                            );
+                            let mut nudge_spoken = Vec::new();
+                            me.dispatch_agent_turn(
+                                recipient_for_task.clone(),
+                                nudge,
+                                None,
+                                depth + 1,
+                                &mut nudge_spoken,
+                                ctx,
+                            );
+                        }
+                        // 非 pm 的无 @ 回复（worker 汇报）：不接力，自然结束。
+                    } else {
+                        // @ 了成员 → 逐个 Whisper 触发 a2a 回合，私聊只进私聊库。
+                        // pm 一次 @ 多人时，每人都收到私聊并开始干活。
+                        //
+                        // 收敛策略：pm 是收敛中枢，不是硬 cap。
+                        // - worker 纯汇报（只 @pm）→ 放行触发 pm，pm 思考后汇总给用户或继续派活。
+                        // - worker 踢皮球（@pm 又 @ 别人）→ 挡掉 pm，只 dispatch 其他 worker。
+                        //   pm 不参与 worker 间技术扯皮。
+                        // - worker→worker 往返设 depth 上限，到顶转 pm 收尾（不死掉）：
+                        //   复杂问题需要多轮发散探索，不能一刀切砍死；到顶时把讨论交给 pm 汇总。
+                        // - pm 不受 depth 限制（pm 是收敛点），但 pm→pm 自指已排除，pm 到顶自然停。
+                        // 本轮 @ 的非 pm 目标数：>0 表示 sender 在踢皮球（不止向 pm 汇报）。
+                        let pm_id = me.model.as_ref(ctx).coordinator_id();
+                        let non_pm_targets: Vec<&String> = targets
+                            .iter()
+                            .filter(|t| **t != pm_id)
+                            .collect();
+                        let is_pure_report = non_pm_targets.is_empty(); // 只 @pm，纯汇报
+                        for target_id in &targets {
+                            let now_ms = std::time::SystemTime::now()
+                                .duration_since(std::time::UNIX_EPOCH)
+                                .unwrap_or_default()
+                                .as_millis() as u64;
+                            ctx.update_model(&me.model, |m, _| {
+                                let msg = cute_agent_group::GroupMessage::agent_message(
+                                    recipient_for_task.clone(),
+                                    reply_text.clone(),
+                                    target_id.clone(),
+                                    now_ms,
+                                    MessageChannel::Direct,
+                                );
+                                m.group.push_direct_message(msg);
+                                m.save();
+                            });
+                            let target_is_pm = target_id == &pm_id;
+                            // pm 触发规则：
+                            // 纯汇报（只 @pm）→ 放行，pm 思考汇总。
+                            // 踢皮球（@pm 又 @ 别人）→ 挡掉 pm，pm 不参与 worker 扯皮。
+                            if target_is_pm && !is_pure_report {
+                                log::info!(
+                                    target: "agent_group",
+                                    "agent_group_pm_skipped_pingpong sender={recipient_for_task} depth={depth}"
+                                );
                                 continue;
                             }
-                            if peer_id == coordinator_id
-                                && coordinator_reentries >= MAX_COORDINATOR_REENTRIES
-                            {
+                            // worker→worker 到 depth 上限：转 pm 收尾，不死掉。
+                            // pm 自身不受限（pm 是收敛点，到顶也允许做最后汇总）。
+                            if !target_is_pm && depth + 1 >= A2A_DEPTH_LIMIT {
+                                log::info!(
+                                    target: "agent_group",
+                                    "agent_group_a2a_depth_capped sender={recipient_for_task} target={target_id} depth={depth} → 转pm收尾"
+                                );
+                                // 把 worker 的讨论结论交给 pm 做最终汇总。
+                                let converge_trigger = format!(
+                                    "（群里成员已讨论 {depth} 轮，这是最后一条结论）\n\
+                                     来自 {sender} 的结论：{conclusion}\n\n\
+                                     请你作为 pm 汇总本次讨论的结果，给用户一个清晰的结论。\
+                                     不要再 @ 别人派活，直接总结。",
+                                    depth = depth,
+                                    sender = recipient_for_task,
+                                    conclusion = reply_text.chars().take(400).collect::<String>(),
+                                );
+                                let mut converge_spoken = Vec::new();
+                                me.dispatch_agent_turn(
+                                    pm_id.clone(),
+                                    converge_trigger,
+                                    None,
+                                    depth + 1,
+                                    &mut converge_spoken,
+                                    ctx,
+                                );
                                 continue;
                             }
-                            peers.push(peer_id);
+                            // a2a trigger：告诉目标这是群里谁发给他的私聊。
+                            // sender 可能是 pm（派活）也可能是 worker（协作），按实际 sender 标注。
+                            // pm 收 worker 汇报时不加前缀——pm 是协调者，直接看内容即可，
+                            // 加前缀 pm 会复读前缀污染群聊。
+                            let sender_name = me
+                                .model
+                                .as_ref(ctx)
+                                .group
+                                .find_member_by_id(&recipient_for_task)
+                                .map(|m| m.name.clone())
+                                .unwrap_or_else(|| recipient_for_task.clone());
+                            let a2a_trigger = if target_is_pm {
+                                reply_text.clone()
+                            } else {
+                                format!(
+                                    "（这是群里 {sender} 发给你的私聊消息，请你据此回应或执行）\n{}",
+                                    reply_text,
+                                    sender = sender_name,
+                                )
+                            };
+                            let mut next_spoken = Vec::new();
+                            me.dispatch_agent_turn(
+                                target_id.clone(),
+                                a2a_trigger,
+                                None,
+                                depth + 1,
+                                &mut next_spoken,
+                                ctx,
+                            );
                         }
                     }
                 }
-            }
+                me.scroll_state.scroll_to(f32::MAX.into_pixels());
 
-            // 死链兜底：worker 说完没有 @ 任何人、且本轮不是「用户直接 @ 的那一跳」时，
-            // 才让协调者出面收口。depth==0 是用户直接发起的回合——被 @ 的人回完没 @ 别人
-            // 是正常的（用户问 architect、architect 答了就结束），不该被当死链让协调者转发一遍。
-            // 协调者自己说完没 @ 人则正常结束，避免自我循环。
-            let coordinator_fallback = peers.is_empty()
-                && depth > 0
-                && recipient != coordinator_id
-                && coordinator_reentries < MAX_COORDINATOR_REENTRIES;
-            if coordinator_fallback {
-                peers.push(coordinator_id.clone());
-            }
-
-            if peers.is_empty() {
-                ctx.notify();
-            } else {
-                // 先把本批 peer 全部记进 spoken，避免 peer 之间互相 @ 造成重复触发
-                let mut next_spoken = spoken_snapshot.clone();
-                next_spoken.extend(peers.iter().cloned());
-
-                // peer 的 trigger = 刚发出的这条群消息（本回合有效 reply）。
-                // 绝不能传最初用户短句（如「继续」）——那会让被 @ 的人无脑复读。
-                // 无有效 reply（失败/复读被压制）才回落原始 trigger，并靠 routing_hint 说明卡点。
-                let peer_trigger = reply_for_peers
-                    .map(|s| s.to_string())
-                    .unwrap_or_else(|| trigger_for_peers.clone());
-
-                for peer in peers {
-                    let routing_hint = if coordinator_fallback && peer == coordinator_id {
-                        Some(format!(
-                            "{sender_name} 未能继续推进——阻塞、失败、复读或没有给出下一步。\
-                             请你出面协调：分析卡点、指认下一步负责人，或向用户说明需要什么放行/决策。\
-                             不要复述本条路由指令，也不要只回「继续」。"
-                        ))
-                    } else {
-                        Some(format!(
-                            "上一条群消息来自 {sender_name}，它 @ 了你，请针对它的内容回应。\
-                             不要复述本条路由指令或用户原话，不要只回「继续」，直接给出你的回复。"
-                        ))
-                    };
-                    me.dispatch_agent_turn(
-                        peer,
-                        peer_trigger.clone(),
-                        routing_hint,
-                        depth + 1,
-                        &mut next_spoken.clone(),
-                        ctx,
-                    );
+                // ===== drain 排队 =====
+                // 两种排队都弹：
+                // 1. depth=0（用户直接 @ 时成员正忙攒下的）→ 用户 @ 必达，逐条弹。
+                // 2. pm 的队列 → worker 汇报时 pm 正忙会攒队列。pm 空了把队列里所有
+                //    汇报**合并成一次 converge** dispatch，让 pm 做一次汇总收口——
+                //    逐条弹会让 pm 对每条汇报各发一次相似汇总，刷屏且重复。
+                // worker（非 pm）的 depth>0 排队回合是过时的 a2a 往返，全清掉——
+                // 否则 worker 完成后弹自己的排队，又 @ pm/别人，pm 不回，worker 又排队...
+                // 无限自循环。
+                let pm_id = me.model.as_ref(ctx).coordinator_id();
+                let recipient_is_pm = recipient_for_task == pm_id;
+                // pm 刚做完收口（depth>0）时，队列里是收口期间攒的过时汇报——
+                // pm 已经收过口了，再 drain 会让 pm 对过时汇报又发一轮相似收口，刷屏。
+                // 清掉队列，pm 收口到此为止；只有 pm 响应用户新消息（depth=0）才 drain。
+                if recipient_is_pm && depth > 0 {
+                    // pm depth>0：清掉过时队列，不 drain。
+                    me.pending_turns.remove(&recipient_for_task);
+                } else if depth == 0 || recipient_is_pm {
+                    if let Some(queue) = me.pending_turns.remove(&recipient_for_task) {
+                        if recipient_is_pm && queue.len() > 1 {
+                            // pm 队列多条：合并成一次 converge，避免 pm 反复读同一条汇报各汇总一遍。
+                            let combined = queue
+                                .iter()
+                                .map(|(t, _)| t.clone())
+                                .collect::<Vec<_>>()
+                                .join("\n\n---\n\n");
+                            let converge = format!(
+                                "（以下是你缺席期间群里的多条汇报，请一并阅读后做一次汇总收口，\
+                                 不要逐条回复）\n{}",
+                                combined
+                            );
+                            let mut drain_spoken = Vec::new();
+                            me.dispatch_agent_turn(
+                                recipient_for_task,
+                                converge,
+                                None,
+                                depth.max(1),
+                                &mut drain_spoken,
+                                ctx,
+                            );
+                        } else if let Some((queued_trigger, queued_hint)) = queue.first().cloned() {
+                            // 单条或 worker depth=0：正常弹一条。
+                            // pm 弹队列做汇总时用 depth+1（a2a 上下文，不走 nudge 追问）。
+                            let drain_depth = if recipient_is_pm && depth == 0 {
+                                1
+                            } else {
+                                depth
+                            };
+                            let mut drain_spoken = Vec::new();
+                            me.dispatch_agent_turn(
+                                recipient_for_task,
+                                queued_trigger,
+                                queued_hint,
+                                drain_depth,
+                                &mut drain_spoken,
+                                ctx,
+                            );
+                        }
+                    }
+                } else {
+                    // worker 的过时 a2a 排队：清掉防自循环。
+                    me.pending_turns.remove(&recipient_for_task);
                 }
                 ctx.notify();
-            }
-        });
+            },
+        );
     }
 
     /// 把 `@成员名 ` 追加到当前输入框末尾，并把焦点交还编辑器（点击成员时调用）。
@@ -881,7 +1069,7 @@ impl AgentGroupView {
             .finish()
     }
 
-    /// 渲染单条消息：头像 + (名字 + 气泡) 的行布局。
+    /// 渲染单条消息：头像 + (名字 + 气泡) 的行布局。    /// 渲染单条消息：头像 + (名字 + 气泡) 的行布局。
     fn render_message(&self, msg: &cute_agent_group::GroupMessage, app: &AppContext) -> Box<dyn Element> {
         let theme = Appearance::as_ref(app).theme();
         let group = &self.model.as_ref(app).group;
@@ -911,12 +1099,28 @@ impl AgentGroupView {
 
         let avatar = Self::render_avatar(initial, &role_base, is_user, is_coordinator, app);
 
+        // Direct（私聊）消息：名字行加「🤫 对 X 说」标识，气泡用略深背景区分。
+        let is_whisper = msg.channel == cute_agent_group::MessageChannel::Direct;
+        let whisper_target_name = if is_whisper {
+            group
+                .find_member_by_id(&msg.recipient_id)
+                .map(|m| m.name.clone())
+                .unwrap_or_else(|| msg.recipient_id.clone())
+        } else {
+            String::new()
+        };
+        let display_label = if is_whisper {
+            format!("🤫 {} 对 {} 说", name_label, whisper_target_name)
+        } else {
+            name_label
+        };
+
         // 名字 + 气泡 纵向排列
         let mut content = Flex::column().with_cross_axis_alignment(CrossAxisAlignment::Start);
 
         content.add_child(
             Container::new(
-                Text::new_inline(Cow::Owned(name_label), FamilyId(0), NAME_FONT_SIZE)
+                Text::new_inline(Cow::Owned(display_label), FamilyId(0), NAME_FONT_SIZE)
                     .with_color(theme.sub_text_color(theme.background()).into_solid())
                     .finish(),
             )
@@ -924,8 +1128,14 @@ impl AgentGroupView {
             .finish(),
         );
 
-        // 气泡：用户靠右用 accent，其他人靠左用 surface_2
-        let bubble_bg = if is_user { theme.accent() } else { theme.surface_2() };
+        // 气泡：用户靠右用 accent，其他人靠左用 surface_2；私聊用 surface_3（略深）区分。
+        let bubble_bg = if is_user {
+            theme.accent()
+        } else if is_whisper {
+            theme.surface_3()
+        } else {
+            theme.surface_2()
+        };
         let bubble_fg = if is_user {
             theme.background()
         } else {
@@ -1586,7 +1796,10 @@ impl View for AgentGroupView {
         let mut messages_column =
             Flex::column().with_cross_axis_alignment(CrossAxisAlignment::Stretch);
 
-        for msg in &group.messages {
+        // 群聊时间线只展示 Broadcast 群聊消息（含用户消息、pm 收口、worker 公开回复、系统消息）。
+        // Direct 私聊（a2a worker 间协作）不在群聊展示——那是成员之间的私下沟通，
+        // 混在群聊里会刷屏且打断主线。用户要看私聊点成员头像进私聊视图。
+        for msg in group.messages.iter() {
             messages_column.add_child(self.render_message(msg, app));
         }
 
@@ -1872,7 +2085,7 @@ fn kill_process_group(_pid: Option<u32>) {}
 /// 运维约定日志字段（target=`agent_group`）：
 /// `event member cwd bypass timeout_secs duration_ms exit_code timed_out stdout_bytes stderr_bytes`。
 async fn run_agent_cli(
-    cli: String,
+    harness_type: String,
     member: String,
     prompt: String,
     workspace_dir: std::path::PathBuf,
@@ -1889,22 +2102,21 @@ async fn run_agent_cli(
         return AgentRunOutcome::cancelled();
     }
 
+    // 按 harness_type 选 CLI 后端（claude/codex/trae），构造对应参数。
+    let backend = cute_agent_group::backend_for(&harness_type);
+    let binary = backend.binary().to_string();
+    let args = backend.build_args(&prompt, bypass);
+
     let started = Instant::now();
     let started_at_ms = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0);
-    let mut cmd = Command::new(&cli);
-    cmd.arg("-p");
-    if bypass {
-        // bypassPermissions：群里的 agent 需要真正调用 cwork 技能（技能内部会读写文件、跑命令），
-        // 非交互模式下无法回答权限弹窗，因此联调时显式放行。
-        // 运维底线：默认关；只有联调显式置 true 才放行，且此时强制同时满足
-        // max_inflight + 关页签杀子树 + 结构化运行日志。禁止再回到「写死 true」。
-        cmd.arg("--permission-mode").arg("bypassPermissions");
+    let mut cmd = Command::new(&binary);
+    for arg in &args {
+        cmd.arg(arg);
     }
-    cmd.arg(&prompt)
-        .current_dir(&workspace_dir)
+    cmd.current_dir(&workspace_dir)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -1951,7 +2163,7 @@ async fn run_agent_cli(
     log::info!(
         target: "agent_group",
         "agent_spawn{{member_id={member},pid={},cwd={},started_at={started_at_ms},bypass={bypass}}}",
-        pgid.unwrap_or(0),
+        pgid.map(|p| p as i64).unwrap_or(-1),
         workspace_dir.display(),
     );
 
@@ -2015,7 +2227,7 @@ async fn run_agent_cli(
             log::info!(
                 target: "agent_group",
                 "agent_exit{{member_id={member},pid={},exit_code={exit_code},duration_ms={duration_ms},timed_out=false,truncated_stderr_bytes={truncated_stderr_bytes}}}",
-                pgid.unwrap_or(0),
+                pgid.map(|p| p as i64).unwrap_or(-1),
             );
             AgentRunOutcome {
                 text,
@@ -2034,7 +2246,7 @@ async fn run_agent_cli(
             log::info!(
                 target: "agent_group",
                 "agent_exit{{member_id={member},pid={},exit_code=-1,duration_ms={duration_ms},timed_out=false,truncated_stderr_bytes=0}}",
-                pgid.unwrap_or(0),
+                pgid.map(|p| p as i64).unwrap_or(-1),
             );
             AgentRunOutcome {
                 text: Some(format!("⚠️ agent 执行失败：{e}")),
@@ -2055,7 +2267,7 @@ async fn run_agent_cli(
             log::info!(
                 target: "agent_group",
                 "agent_exit{{member_id={member},pid={},exit_code=-1,duration_ms={duration_ms},timed_out=true,truncated_stderr_bytes=0}}",
-                pgid.unwrap_or(0),
+                pgid.map(|p| p as i64).unwrap_or(-1),
             );
             AgentRunOutcome {
                 text: Some(format!(
@@ -2077,7 +2289,7 @@ async fn run_agent_cli(
             log::info!(
                 target: "agent_group",
                 "agent_exit{{member_id={member},pid={},exit_code=-1,duration_ms={},timed_out=false,truncated_stderr_bytes=0}}",
-                pgid.unwrap_or(0),
+                pgid.map(|p| p as i64).unwrap_or(-1),
                 started.elapsed().as_millis(),
             );
             AgentRunOutcome::cancelled()

@@ -130,6 +130,8 @@ impl Clipboard {
             // Check for common image types on macOS pasteboard
             // macOS pasteboard type identifiers for supported image formats
             // Ordered by preference for web compatibility
+            // public.tiff：macOS 截图（Cmd+Ctrl+Shift+4 拷到剪贴板）默认落 tiff，
+            // 不加这一条会导致群聊输入框粘贴截图时 has_image=false，粘不进去。
             let supported_pasteboard_types = [
                 ns_string!("public.png"),
                 ns_string!("public.jpeg"),
@@ -137,6 +139,7 @@ impl Clipboard {
                 ns_string!("public.webp"),
                 ns_string!("public.svg-image"),
                 ns_string!("com.compuserve.gif"),
+                ns_string!("public.tiff"),
             ];
 
             let mut images = Vec::new();
@@ -154,6 +157,7 @@ impl Clipboard {
                             "public.gif" | "com.compuserve.gif" => "image/gif",
                             "public.webp" => "image/webp",
                             "public.svg-image" => "image/svg+xml",
+                            "public.tiff" => "image/tiff",
                             _ => "image/unknown",
                         };
 

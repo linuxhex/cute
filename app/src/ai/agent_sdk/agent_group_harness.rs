@@ -21,7 +21,7 @@ use std::collections::HashMap;
 use std::process::Stdio;
 use std::sync::Arc;
 
-use cute_agent_group::{AgentGroup, AgentStatus, GroupMessage, MessageSender};
+use cute_agent_group::{AgentGroup, AgentStatus, GroupMessage, MessageChannel, MessageSender};
 use tokio::process::{Child, Command};
 use tokio::sync::Mutex;
 use tokio::io::{AsyncBufReadExt, BufReader};
@@ -222,10 +222,13 @@ impl AgentGroupHarness {
                     content: line,
                     timestamp_ms: std::time::SystemTime::now()
                         .duration_since(std::time::UNIX_EPOCH)
-                        .unwrap()
-                        .as_millis() as u64,
+                        .map(|d| d.as_millis() as u64)
+                        .unwrap_or(0),
                     message_type: cute_agent_group::MessageType::Chat,
                     image_paths: Vec::new(),
+                    is_system: false,
+                    seq: 0,
+                    channel: MessageChannel::Broadcast,
                 };
 
                 // 调用回调路由消息

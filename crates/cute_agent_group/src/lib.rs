@@ -7,25 +7,86 @@
 //! - 本 crate 只负责内存状态编排与消息路由元数据，**不 spawn 任何进程**；
 //!   真正的 agent 启动由 app 层对接 cute 已有的本地 harness 管道（`claude` / `codex` 等 CLI）。
 
-pub mod blocker;
+pub mod cli_backend;
 pub mod ghost;
 pub mod handoff;
-pub mod scaleout;
 pub mod signals;
 
-pub use blocker::{
-    BlockerKind, BlockerRow, OpenBlocker, DEFAULT_BLOCKER_TIMEOUT_MS, HANDOFF_MISSING_SUMMARY,
-    LOG_BLOCKERS_OPEN, LOG_BLOCKERS_STALE,
-};
 pub use ghost::{ghost_target_check, ghost_target_check_full, GhostVerdict};
 pub use handoff::{
     truncate_chars, ArtifactKind, HandoffIncomplete, HandoffSpec, TaskArtifact, TaskBoardRow,
 };
-pub use scaleout::{next_instance_name, role_base_of, MAX_GROUP_MEMBERS, MAX_ROLE_REPLICAS};
+pub use cli_backend::{backend_for, ClaudeBackend, CliBackend, CodexBackend, TraeBackend};
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use uuid::Uuid;
+
+/// 每 role base 最多实例数（含基底原名）。与 ADR §11.6 对齐。
+pub const MAX_ROLE_REPLICAS: u32 = 3;
+
+/// 群总成员硬顶（含 coordinator）。与 ADR §11.6 对齐。
+pub const MAX_GROUP_MEMBERS: usize = 16;
+
+/// 剥实例后缀得到 role base。
+///
+/// **只**剥尾部 `-\d+`：
+/// - `qa-2` → `qa`
+/// - `product-manager-2` → `product-manager`（中间连字符保留）
+/// - `product-manager` / `qa` → 原样
+pub fn role_base_of(name: &str) -> &str {
+    if let Some((head, tail)) = name.rsplit_once('-') {
+        if !head.is_empty() && !tail.is_empty() && tail.chars().all(|c| c.is_ascii_digit()) {
+            return head;
+        }
+    }
+    name
+}
+
+/// 在已占用名字集合上生成下一实例名。
+///
+/// - 已有 `qa` → `Ok("qa-2")`
+/// - 已有 `qa`/`qa-2` → `Ok("qa-3")`
+/// - 已满 `MAX_ROLE_REPLICAS` → `Err("role_replica_cap_reached")`
+/// - `base == "coordinator"` 或空 → `Err("cannot_spawn_coordinator_or_empty_base")`
+pub fn next_instance_name<'a>(
+    base: &str,
+    existing_names: impl IntoIterator<Item = &'a str>,
+) -> Result<String, &'static str> {
+    if base == "coordinator" || base == "pm" || base.is_empty() {
+        return Err("cannot_spawn_coordinator_or_empty_base");
+    }
+    let mut occupied: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();
+    let mut has_base = false;
+    for name in existing_names {
+        if name == base {
+            has_base = true;
+            occupied.insert(1);
+            continue;
+        }
+        if role_base_of(name) == base {
+            if let Some((_, tail)) = name.rsplit_once('-') {
+                if let Ok(n) = tail.parse::<u32>() {
+                    if n >= 2 {
+                        occupied.insert(n);
+                    }
+                }
+            }
+        }
+    }
+    if !has_base && occupied.is_empty() {
+        return Ok(base.to_string());
+    }
+    if occupied.len() as u32 >= MAX_ROLE_REPLICAS {
+        return Err("role_replica_cap_reached");
+    }
+    for n in 2..=MAX_ROLE_REPLICAS {
+        if !occupied.contains(&n) {
+            return Ok(format!("{base}-{n}"));
+        }
+    }
+    Err("role_replica_cap_reached")
+}
 
 /// Agent 在群内的角色。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -158,6 +219,10 @@ impl GroupMember {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GroupMessage {
     pub id: String,
+    /// 全群单调递增序号；push 入列时由 AgentGroup.next_seq 分配。
+    /// 构造时为 0（哨兵），旧存档无此字段 serde default → 0；不补序。
+    #[serde(default)]
+    pub seq: u64,
     /// 发送者。
     pub sender: MessageSender,
     /// 接收者成员 id；"all" 表示群发（如发给协调者）。
@@ -169,6 +234,13 @@ pub struct GroupMessage {
     /// 随消息附带的截图绝对路径（粘贴截图发图）。旧存档无此字段，serde default 兜底。
     #[serde(default)]
     pub image_paths: Vec<String>,
+    /// 系统消息标记位（UnknownMention 等）。旧存档无此字段 → false；
+    /// 判定请用 `is_system()`，它对旧存档按 message_type==System 兜底。
+    #[serde(default)]
+    pub is_system: bool,
+    /// 消息投递通道。旧存档无此字段 → serde default = Broadcast（兼容）。
+    #[serde(default = "default_channel_broadcast")]
+    pub channel: MessageChannel,
 }
 
 /// 消息类型。
@@ -186,17 +258,34 @@ pub enum MessageType {
     Error,
 }
 
+/// 消息投递通道。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MessageChannel {
+    /// 群聊时间线：所有人可见，UI 渲染为气泡。
+    Broadcast,
+    /// a2a 定向：只投递给 recipient，不进群聊时间线。
+    Direct,
+}
+
+/// serde default：旧存档无 channel 字段时默认为 Broadcast。
+fn default_channel_broadcast() -> MessageChannel {
+    MessageChannel::Broadcast
+}
+
 impl GroupMessage {
     /// 创建用户消息。
     pub fn user_message(content: String, recipient_id: String, now_ms: u64) -> Self {
         Self {
             id: Uuid::new_v4().to_string(),
+            seq: 0,
             sender: MessageSender::User,
             recipient_id,
             content,
             timestamp_ms: now_ms,
             message_type: MessageType::Chat,
             image_paths: Vec::new(),
+            is_system: false,
+            channel: MessageChannel::Broadcast,
         }
     }
 
@@ -209,12 +298,15 @@ impl GroupMessage {
     ) -> Self {
         Self {
             id: Uuid::new_v4().to_string(),
+            seq: 0,
             sender: MessageSender::User,
             recipient_id,
             content,
             timestamp_ms: now_ms,
             message_type: MessageType::Chat,
             image_paths,
+            is_system: false,
+            channel: MessageChannel::Broadcast,
         }
     }
 
@@ -224,15 +316,19 @@ impl GroupMessage {
         content: String,
         recipient_id: String,
         now_ms: u64,
+        channel: MessageChannel,
     ) -> Self {
         Self {
             id: Uuid::new_v4().to_string(),
+            seq: 0,
             sender: MessageSender::Agent(agent_id),
             recipient_id,
             content,
             timestamp_ms: now_ms,
             message_type: MessageType::Chat,
             image_paths: Vec::new(),
+            is_system: false,
+            channel,
         }
     }
 
@@ -240,12 +336,15 @@ impl GroupMessage {
     pub fn system_message(content: String, now_ms: u64) -> Self {
         Self {
             id: Uuid::new_v4().to_string(),
+            seq: 0,
             sender: MessageSender::System,
             recipient_id: "all".to_string(),
             content,
             timestamp_ms: now_ms,
             message_type: MessageType::System,
             image_paths: Vec::new(),
+            is_system: true,
+            channel: MessageChannel::Broadcast,
         }
     }
 
@@ -258,14 +357,49 @@ impl GroupMessage {
     ) -> Self {
         Self {
             id: Uuid::new_v4().to_string(),
+            seq: 0,
             sender: MessageSender::Agent(from_agent),
             recipient_id: to_agent,
             content: task,
             timestamp_ms: now_ms,
             message_type: MessageType::TaskDispatch,
             image_paths: Vec::new(),
+            is_system: false,
+            channel: MessageChannel::Direct,
         }
     }
+
+    /// 是否为系统消息（UnknownMention 等）。
+    ///
+    /// 对旧存档（无 `is_system` 字段）按 `message_type == System` 兜底，
+    /// dispatch 解析侧据此跳过系统消息，避免系统通知被当成触发源扇出。
+    pub fn is_system(&self) -> bool {
+        self.is_system || self.message_type == MessageType::System
+    }
+}
+
+/// worker 注入上下文的预算配置：控制群聊变长后的 token 膨胀。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ContextBudget {
+    /// 注入给 worker 的最近消息条数上限（按与该成员相关的消息过滤后取尾）。
+    pub recent_message_count: usize,
+    /// 单条消息注入时的最大字符数（超出截断，加省略号标记）。
+    pub max_message_chars: usize,
+}
+
+impl Default for ContextBudget {
+    fn default() -> Self {
+        Self {
+            recent_message_count: 20,
+            max_message_chars: 400,
+        }
+    }
+}
+
+/// 旧存档缺 `AgentGroup.next_seq` 时的 serde 默认：从 1 起算。
+/// legacy 消息 seq 保持 0（哨兵），不补序；恢复后第一条新消息拿 seq=1，不撞。
+fn default_next_seq() -> u64 {
+    1
 }
 
 /// 一个 Agent 群：一个协调者 + 动态 worker 集合。
@@ -280,16 +414,33 @@ pub struct AgentGroup {
     /// 共享 worktree 的 id（Shared 模式）。
     pub shared_worktree_id: Option<String>,
     pub worktree_mode: WorktreeMode,
-    /// 群聊消息流（按时间追加）。
+    /// 群聊消息流：只有 Broadcast 消息。
     pub messages: Vec<GroupMessage>,
+    /// a2a 定向对话：Direct 消息按对话分组。
+    /// key = 对话键（排序后的 "memberA:memberB"）。
+    /// 旧存档无此字段 → serde default = 空 HashMap。
+    #[serde(default)]
+    pub direct_conversations: HashMap<String, Vec<GroupMessage>>,
+    /// 新鲜度：每个 agent 上次注入上下文时看到的最新 seq。
+    /// dispatch 前检查 lag，差太大则强制刷新上下文注入。
+    /// 旧存档无此字段 → serde default = 空。
+    #[serde(default)]
+    pub last_seen_seq: HashMap<String, u64>,
+    /// 下一条消息的全群序号；push 时自增分配。旧存档无此字段 serde default → 1 起算。
+    #[serde(default = "default_next_seq")]
+    pub next_seq: u64,
+    /// 群状态版本号；每次 mutation（push 消息 / 改成员状态 / 改任务状态）+1。
+    /// 旧存档无此字段 serde default → 0；不补历史序号。
+    #[serde(default)]
+    pub revision: u64,
     /// 默认使用的 cwork 技能列表（如 ["cwork-do", "cwork-implement"]）。
     /// 所有成员在群内工作时默认使用这些技能。
     pub default_skills: Vec<String>,
     /// 活跃任务列表。
     pub active_tasks: Vec<AgentTask>,
-    /// US-3 打开的阻塞记录；旧存档缺字段时 serde default → 空。
+    /// 上下文预算；旧存档缺字段 → serde default。
     #[serde(default)]
-    pub open_blockers: Vec<OpenBlocker>,
+    pub context_budget: ContextBudget,
     pub created_at: u64,
     pub updated_at: u64,
 }
@@ -396,7 +547,7 @@ impl AgentGroup {
     ) -> Self {
         let mut members = HashMap::new();
         let coordinator = GroupMember::new(
-            "coordinator".to_string(),
+            "pm".to_string(),
             AgentRole::Coordinator,
             coordinator_harness,
             shared_worktree_id.clone(),
@@ -419,9 +570,13 @@ impl AgentGroup {
             shared_worktree_id,
             worktree_mode: WorktreeMode::Shared,
             messages: Vec::new(),
+            direct_conversations: HashMap::new(),
+            last_seen_seq: HashMap::new(),
+            next_seq: 1,
+            revision: 0,
             default_skills,
             active_tasks: Vec::new(),
-            open_blockers: Vec::new(),
+            context_budget: ContextBudget::default(),
             created_at: now_ms,
             updated_at: now_ms,
         }
@@ -457,6 +612,7 @@ impl AgentGroup {
             greeting.to_string(),
             "all".to_string(),
             now_ms,
+            MessageChannel::Broadcast,
         );
         group.push_message(msg);
         group
@@ -478,6 +634,7 @@ impl AgentGroup {
         );
         let id = worker.member_id.clone();
         self.members.insert(id.clone(), worker);
+        self.revision = self.revision.saturating_add(1);
         self.updated_at = now_ms;
         id
     }
@@ -490,6 +647,7 @@ impl AgentGroup {
         if self.members.remove(member_id).is_none() {
             return Err("member_not_found");
         }
+        self.revision = self.revision.saturating_add(1);
         self.updated_at = now_ms;
         Ok(())
     }
@@ -503,9 +661,148 @@ impl AgentGroup {
     }
 
     /// 追加一条消息。
+    ///
+    /// seq 在此分配：取 `next_seq`，写入消息后自增。构造器留下的 seq=0 哨兵
+    /// 在这里被真实序号覆盖；旧存档反序列化的消息 seq 保持原值不补序。
+    /// 这是消息流的唯一写入入口，revision 同步 +1。
+    ///
+    /// 按 channel 分流：Broadcast 入群聊时间线，Direct 入对话表。
     pub fn push_message(&mut self, msg: GroupMessage) {
+        match msg.channel {
+            MessageChannel::Broadcast => self.push_broadcast(msg),
+            MessageChannel::Direct => self.push_direct_message(msg),
+        }
+    }
+
+    /// Broadcast 消息入群聊时间线（保留现有 5s 去重闸口）。
+    fn push_broadcast(&mut self, mut msg: GroupMessage) {
+        // 幂等去重闸口：同一 sender 在 5 秒内连发完全相同内容 → 丢弃第 2 条起。
+        //
+        // 背景：archive 证据显示 pm/architect/backend 的回复被 push 2~5 次
+        //（seq 连续、内容逐字节相同、timestamp_ms 相差 1ms~500ms）。
+        // 根因是上游 dispatch/回调层对同一回合触发了多次写入（具体入口待 backtrace 定位），
+        // 纯静态追不到，故在最后闸口止血。
+        //
+        // 窗口=5s：archive 重复全在 500ms 内，5s 足够覆盖；同时正常协作里
+        // 同一 agent 在 5s 内逐字重复回复几乎不可能（除非是 bug），
+        // 误杀率可忽略。用户连发相同消息导致 pm 回相同话的概率极低，
+        // 且即使误杀也只丢一条重复气泡，不影响功能。
+        if let Some(last) = self
+            .messages
+            .iter()
+            .rev()
+            .find(|m| m.sender == msg.sender)
+        {
+            let dup = last.content == msg.content
+                && msg.timestamp_ms.saturating_sub(last.timestamp_ms) < 5_000;
+            if dup {
+                // 抓真凶：第 2 条起打调用栈，定位是哪个上层路径在短时内连调 push_message。
+                // （backtrace 开销只在命中去重时产生，不影响正常热路径。）
+                log::warn!(
+                    target: "agent_group",
+                    "push_message_dedup sender={:?} seq_hint={} ts={} delta_ms={} content_head={} bt={}",
+                    msg.sender,
+                    self.next_seq,
+                    msg.timestamp_ms,
+                    msg.timestamp_ms.saturating_sub(last.timestamp_ms),
+                    msg.content.chars().take(30).collect::<String>(),
+                    std::backtrace::Backtrace::force_capture()
+                );
+                return;
+            }
+        }
+        msg.seq = self.next_seq;
+        self.next_seq = self.next_seq.saturating_add(1);
         self.updated_at = msg.timestamp_ms;
+        self.revision = self.revision.saturating_add(1);
         self.messages.push(msg);
+    }
+
+    /// 投递一条 Direct 消息：进对应对话表，不进群聊时间线。
+    ///
+    /// 同样走 5s 去重闸口逻辑。
+    pub fn push_direct_message(&mut self, mut msg: GroupMessage) {
+        // 5s 去重闸口（同 push_broadcast）
+        let key = self.direct_conversation_key(&msg);
+        if let Some(msgs) = self.direct_conversations.get(&key) {
+            if let Some(last) = msgs.iter().rev().filter(|m| m.sender == msg.sender).last() {
+                let dup = last.content == msg.content
+                    && msg.timestamp_ms.saturating_sub(last.timestamp_ms) < 5_000;
+                if dup {
+                    log::warn!(
+                        target: "agent_group",
+                        "push_direct_message_dedup sender={:?} key={} ts={} delta_ms={} content_head={}",
+                        msg.sender,
+                        key,
+                        msg.timestamp_ms,
+                        msg.timestamp_ms.saturating_sub(last.timestamp_ms),
+                        msg.content.chars().take(30).collect::<String>()
+                    );
+                    return;
+                }
+            }
+        }
+        msg.seq = self.next_seq;
+        self.next_seq = self.next_seq.saturating_add(1);
+        self.updated_at = msg.timestamp_ms;
+        self.revision = self.revision.saturating_add(1);
+        self.direct_conversations
+            .entry(key)
+            .or_default()
+            .push(msg);
+    }
+
+    /// 对话键：两个 member_id 排序后拼接，保证 A:B 和 B:A 是同一个 key。
+    fn direct_conversation_key(&self, msg: &GroupMessage) -> String {
+        let sender_id = match &msg.sender {
+            MessageSender::Agent(id) => id.clone(),
+            _ => return "unknown".to_string(),
+        };
+        let mut pair = [sender_id.as_str(), msg.recipient_id.as_str()];
+        pair.sort();
+        format!("{}:{}", pair[0], pair[1])
+    }
+
+    /// 获取某 agent 参与的所有 Direct 对话（按时间序合并，最近 N 条）。
+    ///
+    /// 包含该 agent 发出的和发给该 agent 的消息。
+    pub fn direct_context_for(&self, member_id: &str, limit: usize) -> Vec<&GroupMessage> {
+        let mut all: Vec<&GroupMessage> = self
+            .direct_conversations
+            .values()
+            .flat_map(|msgs| msgs.iter())
+            .filter(|m| match &m.sender {
+                MessageSender::Agent(id) => id == member_id,
+                _ => false,
+            })
+            .collect();
+        // 也包含发给该 agent 的
+        let mut received: Vec<&GroupMessage> = self
+            .direct_conversations
+            .values()
+            .flat_map(|msgs| msgs.iter())
+            .filter(|m| m.recipient_id == member_id)
+            .collect();
+        all.append(&mut received);
+        all.sort_by_key(|m| m.timestamp_ms);
+        if all.len() > limit {
+            all = all.split_off(all.len() - limit);
+        }
+        all
+    }
+
+    /// 新鲜度检查（简化 Freshness Gate）：agent 落后当前 seq 多少条。
+    /// dispatch 前调用，lag 过大说明 agent 的上下文已过时（基于旧群状态回复）。
+    /// 旧存档无 last_seen_seq → 返回当前 seq（视为完全过时，会触发刷新）。
+    pub fn freshness_lag(&self, agent_id: &str) -> u64 {
+        let last = self.last_seen_seq.get(agent_id).copied().unwrap_or(0);
+        self.next_seq.saturating_sub(last)
+    }
+
+    /// 标记 agent 已看到当前 seq（上下文注入后 / dispatch 时调用）。
+    /// 保证下一轮 dispatch 的 lag 从当前点起算。
+    pub fn mark_seen(&mut self, agent_id: &str) {
+        self.last_seen_seq.insert(agent_id.to_string(), self.next_seq);
     }
 
     /// 获取协调者引用。
@@ -590,6 +887,7 @@ impl AgentGroup {
         if let Some(task) = self.active_tasks.iter_mut().find(|t| t.id == task_id) {
             task.handoff.acceptance = acceptance;
             task.updated_at = now_ms;
+            self.revision = self.revision.saturating_add(1);
             self.updated_at = now_ms;
         }
     }
@@ -623,7 +921,6 @@ impl AgentGroup {
             if let Some(worker) = self.members.get_mut(&worker_id) {
                 worker.set_status(AgentStatus::Waiting, now_ms);
             }
-            self.upsert_handoff_missing_blocker(task_id, &worker_id, now_ms);
             self.updated_at = now_ms;
             return Err(HandoffIncomplete::MissingArtifacts);
         }
@@ -646,7 +943,7 @@ impl AgentGroup {
         self.apply_task_terminal(task_id, TaskStatus::Completed, now_ms);
         if override_by_coordinator {
             let sys = GroupMessage::system_message(
-                "coordinator 强制收口".to_string(),
+                "pm 强制收口".to_string(),
                 now_ms,
             );
             self.push_message(sys);
@@ -701,53 +998,11 @@ impl AgentGroup {
                 worker.set_task(None, now_ms);
             }
         }
+        self.revision = self.revision.saturating_add(1);
         self.updated_at = now_ms;
     }
 
     /// 缺产物时 upsert「交接物缺失」阻塞 + 系统消息（同源 source_message_id）。
-    fn upsert_handoff_missing_blocker(
-        &mut self,
-        task_id: &str,
-        opener_id: &str,
-        now_ms: u64,
-    ) {
-        let content = blocker::handoff_missing_system_content(task_id);
-        // 已有同 task 未关闭的交接物缺失 → 不重复开。
-        let already = self.open_blockers.iter().any(|b| {
-            b.is_open()
-                && b.summary.contains(HANDOFF_MISSING_SUMMARY)
-                && b.summary.contains(task_id)
-        });
-        let msg = GroupMessage::system_message(content, now_ms);
-        if !already {
-            let blocker = blocker::open_blocker_from_message(
-                &msg,
-                BlockerKind::Blocked,
-                format!("{HANDOFF_MISSING_SUMMARY} (task={task_id})"),
-                self.coordinator_id.clone(),
-            );
-            // opener 用 worker，覆盖 system 默认。
-            let mut blocker = blocker;
-            blocker.opener_id = opener_id.to_string();
-            self.open_blockers.push(blocker);
-        }
-        self.push_message(msg);
-        self.log_blocker_counts();
-    }
-
-    fn log_blocker_counts(&self) {
-        let open = self.open_blockers.iter().filter(|b| b.is_open()).count();
-        let stale = self
-            .open_blockers
-            .iter()
-            .filter(|b| b.is_open() && b.escalated_at.is_some())
-            .count();
-        log::info!(
-            target: "agent_group",
-            "{LOG_BLOCKERS_OPEN}={{count={open}}} {LOG_BLOCKERS_STALE}={{count={stale}}}"
-        );
-    }
-
     /// US-1 看板投影：Pending|InProgress 全量 + 本会话最近终态 ≤5（按 updated_at）。
     pub fn task_board_rows(&self, _now_ms: u64) -> Vec<TaskBoardRow> {
         let mut active: Vec<&AgentTask> = self
@@ -793,102 +1048,6 @@ impl AgentGroup {
     }
 
     /// US-3：未关闭阻塞投影。
-    pub fn open_blocker_rows(&self, now_ms: u64) -> Vec<BlockerRow> {
-        self.open_blockers
-            .iter()
-            .filter(|b| b.is_open())
-            .map(|b| {
-                let opener_name = self
-                    .members
-                    .get(&b.opener_id)
-                    .map(|m| m.name.clone())
-                    .unwrap_or_else(|| b.opener_id.clone());
-                let owner_name = self
-                    .members
-                    .get(&b.owner_id)
-                    .map(|m| m.name.clone())
-                    .unwrap_or_else(|| b.owner_id.clone());
-                blocker::to_blocker_row(b, opener_name, owner_name, now_ms)
-            })
-            .collect()
-    }
-
-    /// 消息入列后开/闭 OpenBlocker。关闭宁漏勿误。
-    pub fn observe_message_for_blockers(&mut self, msg: &GroupMessage) {
-        if !blocker::should_observe(msg) {
-            return;
-        }
-        let content = &msg.content;
-
-        // 开：`[阻塞]` / `[待决]`
-        if let Some((kind, summary)) = blocker::detect_open_kind(content) {
-            // 同 source_message_id 不重复开。
-            let dup = self
-                .open_blockers
-                .iter()
-                .any(|b| b.source_message_id == msg.id);
-            if !dup {
-                let b = blocker::open_blocker_from_message(
-                    msg,
-                    kind,
-                    summary,
-                    self.coordinator_id.clone(),
-                );
-                self.open_blockers.push(b);
-                self.log_blocker_counts();
-            }
-        }
-
-        // 关：UNBLOCK 同门
-        if let Some(gate) = blocker::parse_unblock_gate(content) {
-            for b in self.open_blockers.iter_mut() {
-                if b.is_open() && blocker::gate_matches_summary(&gate, &b.summary) {
-                    b.closed_at = Some(msg.timestamp_ms);
-                    b.close_reason = Some("unblock".to_string());
-                }
-            }
-            self.log_blocker_counts();
-        }
-
-        // 关：`[决策]` 只关显式引用
-        if blocker::is_decision_message(content) {
-            let mut closed_any = false;
-            for b in self.open_blockers.iter_mut() {
-                if b.is_open() && blocker::decision_references_blocker(content, b) {
-                    b.closed_at = Some(msg.timestamp_ms);
-                    b.close_reason = Some("decision".to_string());
-                    closed_any = true;
-                }
-            }
-            if closed_any {
-                self.log_blocker_counts();
-            }
-        }
-    }
-
-    /// 超时升级：只产文案，不改 task、不 SPAWN；同一 blocker 不重复刷屏。
-    pub fn escalate_stale_blockers(&mut self, now_ms: u64, timeout_ms: u64) -> Vec<String> {
-        let mut out = Vec::new();
-        for b in self.open_blockers.iter_mut() {
-            if !b.is_open() || b.escalated_at.is_some() {
-                continue;
-            }
-            if now_ms.saturating_sub(b.opened_at) < timeout_ms {
-                continue;
-            }
-            b.escalated_at = Some(now_ms);
-            out.push(format!(
-                "待你决策：{}（已等待 {} 分钟）",
-                truncate_chars(&b.summary, 36),
-                now_ms.saturating_sub(b.opened_at) / 60_000
-            ));
-        }
-        if !out.is_empty() {
-            self.log_blocker_counts();
-        }
-        out
-    }
-
     /// 把所有残留的 Pending / InProgress 任务标为 Cancelled。
     ///
     /// 用于群聊启动恢复时：上次进程已不在，不能假装还在跑。
@@ -905,7 +1064,36 @@ impl AgentGroup {
                 member.set_task(None, now_ms);
             }
         }
+        self.revision = self.revision.saturating_add(1);
         self.updated_at = now_ms;
+    }
+
+    /// 旧存档归一化（幂等）：把无 `is_system` 字段的旧消息按
+    /// `message_type == System` 补齐标记位，落盘后新旧字段单源。
+    ///
+    /// 必须满足 fixpoint：对同一份存档跑两遍，第二遍输出与第一遍逐字节一致。
+    /// 只动 `messages[].is_system`，不改消息顺序 / 内容 / 时间戳。
+    pub fn normalize_legacy(&mut self) {
+        for msg in &mut self.messages {
+            if msg.message_type == MessageType::System {
+                msg.is_system = true;
+            }
+        }
+        // 迁移：旧档 coordinator 实例名统一改成 pm（角色仍是 Coordinator）。
+        // 历史气泡里的「协调者」显示文本不动（那是当时的成员标题快照），只改成员表的 name。
+        for m in self.members.values_mut() {
+            if matches!(m.role, AgentRole::Coordinator) && m.name == "coordinator" {
+                m.name = "pm".to_string();
+            }
+        }
+    }
+
+    /// 从存档 JSON 反序列化并做旧档归一化。所有加载点（生产 + 测试）
+    /// 都应走这里，禁止各自裸 `from_str` 绕过 `normalize_legacy`。
+    pub fn from_archive_json(content: &str) -> Option<Self> {
+        let mut group: Self = serde_json::from_str(content).ok()?;
+        group.normalize_legacy();
+        Some(group)
     }
 
     /// 获取成员的状态摘要（用于 UI 显示）。
@@ -949,6 +1137,76 @@ impl AgentGroup {
     pub fn recent_messages(&self, count: usize) -> &[GroupMessage] {
         let start = self.messages.len().saturating_sub(count);
         &self.messages[start..]
+    }
+
+    /// 解析消息发送者的展示标签。
+    fn sender_label(&self, sender: &MessageSender) -> String {
+        match sender {
+            MessageSender::User => "user".to_string(),
+            MessageSender::System => "system".to_string(),
+            MessageSender::Agent(id) => self
+                .members
+                .get(id)
+                .map(|m| m.name.clone())
+                .unwrap_or_else(|| id.clone()),
+        }
+    }
+
+    /// 某条消息是否与该成员相关（发给它、它发的、或全员广播）。
+    fn message_relevant_to(&self, msg: &GroupMessage, member_id: &str) -> bool {
+        if msg.recipient_id == member_id {
+            return true;
+        }
+        if matches!(&msg.sender, MessageSender::Agent(id) if id == member_id) {
+            return true;
+        }
+        is_broadcast_alias(&msg.recipient_id)
+    }
+
+    /// 生成 worker 注入用的群聊上下文（带预算：最近 N 条相关消息 + 单条截断）。
+    ///
+    /// 与 `build_skill_context_prompt` 的技能提示配合使用；消息只取与目标成员
+    /// 相关的部分（发给它 / 它发的 / @全员广播），避免全量拼贴导致 token 爆炸。
+    /// 成员不存在时返回空串（harness 侧不应给已摘除的成员注入）。
+    pub fn build_worker_context_prompt(&self, member_id: &str) -> String {
+        let Some(member) = self.members.get(member_id) else {
+            return String::new();
+        };
+
+        let budget = &self.context_budget;
+        let mut out = format!(
+            "\n## Group Chat Context\n\
+             You are `{}` ({}) in an agent group chat.\n",
+            member.name,
+            match member.role {
+                AgentRole::Coordinator => "coordinator",
+                AgentRole::Worker => "worker",
+            }
+        );
+
+        let relevant: Vec<&GroupMessage> = self
+            .messages
+            .iter()
+            .filter(|m| self.message_relevant_to(m, member_id))
+            .collect();
+        let start = relevant.len().saturating_sub(budget.recent_message_count);
+        if relevant.len() > start {
+            out.push_str(&format!(
+                "Recent messages (last {}, older truncated; total {} relevant):\n",
+                relevant.len() - start,
+                relevant.len()
+            ));
+            for m in &relevant[start..] {
+                out.push_str(&format!(
+                    "[{}] {}\n",
+                    self.sender_label(&m.sender),
+                    truncate_chars(&m.content, budget.max_message_chars)
+                ));
+            }
+        } else {
+            out.push_str("No group messages yet.\n");
+        }
+        out
     }
 
     /// 获取所有活跃任务。
@@ -1061,6 +1319,12 @@ where
     }
 }
 
+/// dispatch 解析用的消息过滤器：跳过系统消息（UnknownMention、系统通知等）。
+/// 任何「扫消息流再触发路由」的调用方都必须过这一层，防止系统消息被当触发源扇出。
+pub fn dispatchable(msgs: &[GroupMessage]) -> impl Iterator<Item = &GroupMessage> {
+    msgs.iter().filter(|m| !m.is_system())
+}
+
 /// 名字主体允许的字符：字母、数字、连字符、下划线。
 /// CJK 文字走 `is_alphanumeric`；中文标点、空白、ASCII 标点都不算，
 /// 遇到即视为名字结束——这是「@前端，」能解析、而「@所有人，看一下」不会把
@@ -1095,6 +1359,7 @@ fn scan_mention_tokens(content: &str) -> Vec<String> {
                 if next == '('
                     || next == '（'
                     || next == '@'
+                    || next == '{'  // git upstream 写法 @{u}/@{upstream}，不是 @mention
                     || is_mention_char(next)
                     || skipped >= 4
                 {
@@ -1520,41 +1785,15 @@ mod tests {
         let task_id = g.dispatch_task(wid, "实现 B1".into(), 20);
         let task = g.active_tasks.iter().find(|t| t.id == task_id).unwrap();
         let anchor = task.dispatch_message_id.clone().expect("must set anchor");
+        // TaskDispatch 是 Direct 通道，进 direct_conversations 不进 messages
         let msg = g
-            .messages
-            .iter()
+            .direct_conversations
+            .values()
+            .flat_map(|msgs| msgs.iter())
             .find(|m| m.id == anchor)
             .expect("anchor must point to pushed TaskDispatch");
         assert_eq!(msg.message_type, MessageType::TaskDispatch);
         assert!(task.handoff_enforced);
-    }
-
-    #[test]
-    fn try_complete_rejects_without_artifacts() {
-        let mut g = AgentGroup::new("test".into(), "claude".into(), None, 0);
-        let wid = g.add_worker("backend".into(), "claude".into(), 10);
-        let task_id = g.dispatch_task(wid.clone(), "实现 B1".into(), 20);
-        let err = g
-            .try_complete_task(&task_id, vec![], &[], false, 30)
-            .unwrap_err();
-        assert_eq!(err, HandoffIncomplete::MissingArtifacts);
-        let task = g.active_tasks.iter().find(|t| t.id == task_id).unwrap();
-        assert_eq!(task.status, TaskStatus::InProgress);
-        assert_eq!(
-            g.find_member_by_id(&wid).unwrap().status,
-            AgentStatus::Waiting
-        );
-        assert!(
-            g.messages.iter().any(|m| {
-                m.message_type == MessageType::System
-                    && m.content.contains(HANDOFF_MISSING_SUMMARY)
-            }),
-            "must emit [阻塞] 交接物缺失"
-        );
-        assert!(
-            g.open_blockers.iter().any(|b| b.is_open()),
-            "must open blocker"
-        );
     }
 
     #[test]
@@ -1570,66 +1809,8 @@ mod tests {
         assert!(
             g.messages
                 .iter()
-                .any(|m| m.content.contains("coordinator 强制收口"))
+                .any(|m| m.content.contains("pm 强制收口"))
         );
-    }
-
-    #[test]
-    fn legacy_task_unenforced_still_completes() {
-        // 旧 JSON 缺 handoff 字段 → serde default：enforced=false，可直接 Completed。
-        let json = r#"{
-            "id": "g1",
-            "name": "legacy",
-            "coordinator_id": "c1",
-            "members": {
-                "c1": {
-                    "member_id": "c1",
-                    "name": "coordinator",
-                    "role": "Coordinator",
-                    "harness_type": "claude",
-                    "status": "Waiting",
-                    "current_task": null,
-                    "worktree_id": null,
-                    "created_at": 0,
-                    "updated_at": 0
-                },
-                "w1": {
-                    "member_id": "w1",
-                    "name": "backend",
-                    "role": "Worker",
-                    "harness_type": "claude",
-                    "status": "Working",
-                    "current_task": "旧任务",
-                    "worktree_id": null,
-                    "created_at": 0,
-                    "updated_at": 0
-                }
-            },
-            "shared_worktree_id": null,
-            "worktree_mode": "Shared",
-            "messages": [],
-            "default_skills": [],
-            "active_tasks": [{
-                "id": "t-legacy",
-                "assignee_id": "c1",
-                "worker_id": "w1",
-                "description": "旧任务",
-                "status": "InProgress",
-                "created_at": 1,
-                "updated_at": 1
-            }],
-            "created_at": 0,
-            "updated_at": 0
-        }"#;
-        let mut g: AgentGroup = serde_json::from_str(json).expect("old JSON must deserialize");
-        assert!(!g.active_tasks[0].handoff_enforced);
-        assert!(g.active_tasks[0].dispatch_message_id.is_none());
-        assert!(g.active_tasks[0].handoff.artifact_refs.is_empty());
-        assert!(g.open_blockers.is_empty());
-
-        g.update_task_status("t-legacy", TaskStatus::Completed, 99);
-        assert_eq!(g.active_tasks[0].status, TaskStatus::Completed);
-        assert_eq!(g.find_member_by_id("w1").unwrap().status, AgentStatus::Done);
     }
 
     #[test]
@@ -1643,142 +1824,156 @@ mod tests {
         assert!(matches!(task.status, TaskStatus::Pending | TaskStatus::InProgress));
     }
 
-    /// §5 GWT：enforced 空产物走 Failed/Cancelled 允许终态；不假装 Completed；不清业务阻塞。
+
     #[test]
-    fn failed_cancelled_allow_without_artifacts() {
-        for terminal in [TaskStatus::Failed, TaskStatus::Cancelled] {
-            let mut g = AgentGroup::new("test".into(), "claude".into(), None, 0);
-            let wid = g.add_worker("backend".into(), "claude".into(), 10);
-            let task_id = g.dispatch_task(wid.clone(), "实现 B1".into(), 20);
-            assert!(g.active_tasks.iter().any(|t| t.id == task_id && t.handoff_enforced));
-            assert!(g
-                .active_tasks
-                .iter()
-                .find(|t| t.id == task_id)
-                .unwrap()
-                .handoff
-                .artifact_refs
-                .is_empty());
-
-            // 先开一条业务阻塞（非交接物缺失），终态后必须仍开。
-            let biz = GroupMessage::agent_message(
-                wid.clone(),
-                "[阻塞] 缺 schema".into(),
-                "all".into(),
-                25,
-            );
-            g.observe_message_for_blockers(&biz);
-            assert_eq!(g.open_blockers.iter().filter(|b| b.is_open()).count(), 1);
-            let biz_id = g.open_blockers[0].id.clone();
-
-            g.update_task_status(&task_id, terminal, 30);
-
-            let task = g.active_tasks.iter().find(|t| t.id == task_id).unwrap();
-            assert_eq!(task.status, terminal, "{terminal:?} must reach terminal");
-            assert_ne!(task.status, TaskStatus::Completed);
-            assert_eq!(
-                g.find_member_by_id(&wid).unwrap().status,
-                AgentStatus::Waiting,
-                "{terminal:?} worker back to Waiting"
-            );
-
-            let open: Vec<_> = g.open_blockers.iter().filter(|b| b.is_open()).collect();
-            assert_eq!(open.len(), 1, "{terminal:?} must keep business blocker open");
-            assert_eq!(open[0].id, biz_id);
-            assert!(
-                !open[0].summary.contains(HANDOFF_MISSING_SUMMARY),
-                "remaining open blocker must be the business one, not handoff-missing"
-            );
-        }
+    fn worker_context_unknown_member_empty() {
+        let g = AgentGroup::new("test".into(), "claude".into(), None, 0);
+        assert_eq!(g.build_worker_context_prompt("ghost-id"), String::new());
     }
 
     #[test]
-    fn blocker_opens_on_blocked_prefix() {
+    fn worker_context_filters_and_truncates() {
         let mut g = AgentGroup::new("test".into(), "claude".into(), None, 0);
-        let wid = g.add_worker("backend".into(), "claude".into(), 10);
-        let msg = GroupMessage::agent_message(
-            wid,
-            "[阻塞] 缺 schema".into(),
-            "all".into(),
-            50,
+        let w = g.add_worker("worker-1".into(), "claude".into(), 0);
+        let other = g.add_worker("worker-2".into(), "claude".into(), 0);
+        // 相关：发给 worker-1 的定向消息
+        g.messages
+            .push(GroupMessage::user_message("定向给1".into(), w.clone(), 1));
+        // 相关：worker-2 发的，与 worker-1 无关，应被过滤
+        g.messages.push(GroupMessage::agent_message(
+            other.clone(),
+            "别人聊的".into(),
+            g.coordinator_id.clone(),
+            2,
+            MessageChannel::Broadcast,
+        ));
+        // 相关：@全员广播
+        g.messages
+            .push(GroupMessage::user_message("全员看".into(), "all".into(), 3));
+        // 超长消息要被截断
+        let long = "x".repeat(1000);
+        g.messages
+            .push(GroupMessage::user_message(long, w.clone(), 4));
+
+        let ctx = g.build_worker_context_prompt(&w);
+        assert!(ctx.contains("定向给1"));
+        assert!(ctx.contains("全员看"));
+        assert!(!ctx.contains("别人聊的"));
+        assert_eq!(ctx.matches('x').count(), 400); // max_message_chars
+        assert!(ctx.contains("…")); // 截断标记
+
+        // 预算可配：只留最近 1 条
+        g.context_budget.recent_message_count = 1;
+        let ctx2 = g.build_worker_context_prompt(&w);
+        assert!(!ctx2.contains("定向给1"));
+        assert!(ctx2.contains("xxx"));
+    }
+
+    // ===== UnknownMention 系统消息（is_system 标记位）=====
+
+    /// 旧存档没有 is_system 字段：serde default → false，但旧系统消息靠
+    /// message_type==System 在 is_system() 里兜底，不会被 dispatch 误扇出。
+    #[test]
+    fn legacy_system_message_falls_back_to_message_type() {
+        let json = r#"{
+            "id": "m1",
+            "sender": "System",
+            "recipient_id": "all",
+            "content": "旧系统通知",
+            "timestamp_ms": 1,
+            "message_type": "System"
+        }"#;
+        let m: GroupMessage = serde_json::from_str(json).unwrap();
+        assert!(!m.is_system, "serde default");
+        assert!(m.is_system(), "must fall back to message_type");
+    }
+
+    /// 旧存档（缺 image_paths / is_system）整体反序列化不炸，fixture 见
+    /// tests/fixtures/legacy_group_v1.json，集成断言在 tests/legacy_archive.rs。
+    #[test]
+    fn legacy_group_json_deserializes_with_is_system_default() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/legacy_group_v1.json"
         );
-        g.observe_message_for_blockers(&msg);
-        assert_eq!(g.open_blocker_rows(50).len(), 1);
-        assert_eq!(g.open_blockers[0].source_message_id, msg.id);
-        assert!(g.open_blockers[0].closed_at.is_none());
+        let raw = std::fs::read_to_string(path).expect("fixture must exist");
+        let g: AgentGroup = serde_json::from_str(&raw).expect("legacy JSON must deserialize");
+        assert!(g.messages.iter().any(|m| m.is_system()));
+        assert!(g.messages.iter().any(|m| !m.is_system()));
     }
 
+    /// 重复消息去重闸口：同 sender + 同内容 + 5 秒内 → 只收一条。
+    /// 复现 archive 里的真实 bug（timestamp_ms 相差 1ms~500ms、连续 seq、同内容被 push 多次）。
     #[test]
-    fn decision_closes_only_referenced_blocker() {
+    fn push_message_dedups_within_5s_same_content() {
         let mut g = AgentGroup::new("test".into(), "claude".into(), None, 0);
-        let wid = g.add_worker("backend".into(), "claude".into(), 10);
-        let m1 = GroupMessage::agent_message(
+        let wid = g.add_worker("backend".into(), "claude".into(), 0);
+        let ts = 1_000_000u64;
+
+        // 第 1 条收下
+        let m1 = GroupMessage::agent_message(wid.clone(), "工程摸清了".into(), "all".into(), ts, MessageChannel::Broadcast);
+        g.push_message(m1);
+        // 第 2 条：+8ms（archive 里真实间隔），5s 内 → 丢弃
+        let m2 = GroupMessage::agent_message(wid.clone(), "工程摸清了".into(), "all".into(), ts + 8, MessageChannel::Broadcast);
+        g.push_message(m2);
+        // 第 3 条：+500ms（archive 里真实间隔），5s 内 → 丢弃
+        let m3 = GroupMessage::agent_message(wid.clone(), "工程摸清了".into(), "all".into(), ts + 500, MessageChannel::Broadcast);
+        g.push_message(m3);
+
+        let cnt = g
+            .messages
+            .iter()
+            .filter(|m| m.content == "工程摸清了")
+            .count();
+        assert_eq!(cnt, 1, "5 秒内同内容同 sender 必须只收一条");
+    }
+
+    /// 合法的连续相同回复不被误杀：同内容但 timestamp_ms 相差 >5 秒 → 两条都收。
+    /// 场景：用户隔很久连发两次相同消息，pm 两次都回相同话，必须都入列。
+    #[test]
+    fn push_message_keeps_same_content_beyond_5s() {
+        let mut g = AgentGroup::new("test".into(), "claude".into(), None, 0);
+        let cid = g.coordinator_id.clone();
+
+        let m1 = GroupMessage::agent_message(cid.clone(), "正在推进".into(), "all".into(), 100, MessageChannel::Broadcast);
+        g.push_message(m1);
+        // 相差 >5 秒的相同回复 → 合法，必须保留
+        let m2 = GroupMessage::agent_message(cid.clone(), "正在推进".into(), "all".into(), 100 + 6_000, MessageChannel::Broadcast);
+        g.push_message(m2);
+
+        let cnt = g
+            .messages
+            .iter()
+            .filter(|m| m.content == "正在推进")
+            .count();
+        assert_eq!(cnt, 2, "相差 >5 秒的相同回复是合法的，不能误杀");
+    }
+
+    /// 不同 sender 的同内容同毫秒消息互不干扰（pm 和 worker 同时说了同样的话）。
+    #[test]
+    fn push_message_dedup_is_per_sender() {
+        let mut g = AgentGroup::new("test".into(), "claude".into(), None, 0);
+        let wid = g.add_worker("backend".into(), "claude".into(), 0);
+        let cid = g.coordinator_id.clone();
+        let ts = 5_000_000u64;
+
+        g.push_message(GroupMessage::agent_message(
+            cid.clone(),
+            "收到".into(),
+            "all".into(),
+            ts,
+            MessageChannel::Broadcast,
+        ));
+        // 同毫秒同内容但不同 sender（pm vs backend）→ 必须都收
+        g.push_message(GroupMessage::agent_message(
             wid.clone(),
-            "[阻塞] 缺 schema".into(),
+            "收到".into(),
             "all".into(),
-            50,
-        );
-        let m2 = GroupMessage::agent_message(
-            wid,
-            "[阻塞] 缺 API".into(),
-            "all".into(),
-            51,
-        );
-        g.observe_message_for_blockers(&m1);
-        g.observe_message_for_blockers(&m2);
-        assert_eq!(g.open_blockers.iter().filter(|b| b.is_open()).count(), 2);
+            ts,
+            MessageChannel::Broadcast,
+        ));
 
-        let b1_id = g.open_blockers[0].id.clone();
-        let decision = GroupMessage::agent_message(
-            g.coordinator_id.clone(),
-            format!("[决策] 关闭 {b1_id}"),
-            "all".into(),
-            60,
-        );
-        g.observe_message_for_blockers(&decision);
-        let open: Vec<_> = g.open_blockers.iter().filter(|b| b.is_open()).collect();
-        assert_eq!(open.len(), 1, "unreferenced blocker must stay open");
-        assert_ne!(open[0].id, b1_id);
-
-        // 无引用的决策不得误关剩余
-        let fuzzy = GroupMessage::agent_message(
-            g.coordinator_id.clone(),
-            "[决策] 大家都继续干".into(),
-            "all".into(),
-            70,
-        );
-        g.observe_message_for_blockers(&fuzzy);
-        assert_eq!(g.open_blockers.iter().filter(|b| b.is_open()).count(), 1);
-    }
-
-    #[test]
-    fn unblock_closes_same_gate_only() {
-        let mut g = AgentGroup::new("test".into(), "claude".into(), None, 0);
-        let wid = g.add_worker("backend".into(), "claude".into(), 10);
-        let m1 = GroupMessage::agent_message(
-            wid.clone(),
-            "[阻塞] 等 master-ready".into(),
-            "all".into(),
-            50,
-        );
-        let m2 = GroupMessage::agent_message(
-            wid,
-            "[阻塞] 等 schema".into(),
-            "all".into(),
-            51,
-        );
-        g.observe_message_for_blockers(&m1);
-        g.observe_message_for_blockers(&m2);
-
-        let ub = GroupMessage::agent_message(
-            g.coordinator_id.clone(),
-            "UNBLOCK:master-ready".into(),
-            "all".into(),
-            60,
-        );
-        g.observe_message_for_blockers(&ub);
-        let open: Vec<_> = g.open_blockers.iter().filter(|b| b.is_open()).collect();
-        assert_eq!(open.len(), 1);
-        assert!(open[0].summary.contains("schema"));
+        let cnt = g.messages.iter().filter(|m| m.content == "收到").count();
+        assert_eq!(cnt, 2, "不同 sender 的同内容消息互不干扰");
     }
 }

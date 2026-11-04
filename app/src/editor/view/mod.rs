@@ -1501,7 +1501,7 @@ impl From<SingleLineEditorOptions> for EditorOptions {
             allow_user_cursor_preference: options.allow_user_cursor_preference,
             convert_newline_to_space: options.convert_newline_to_space,
             include_ai_context_menu: false,
-            delegate_paste_handling: false,
+            delegate_paste_handling: options.delegate_paste_handling,
             drag_drop_path_transformer: None,
             is_password: options.is_password,
             keymap_context_modifier: None,
@@ -1537,6 +1537,11 @@ pub struct SingleLineEditorOptions {
     pub allow_user_cursor_preference: bool,
     pub convert_newline_to_space: bool,
     pub is_password: bool,
+    /// Whether to delegate paste handling to the parent view. Single-line editors
+    /// default to `false` (the editor handles paste itself); set `true` when the
+    /// parent needs to intercept pasted images or mixed clipboard content, the same
+    /// way the terminal input does. See `EditorOptions::delegate_paste_handling`.
+    pub delegate_paste_handling: bool,
 }
 
 impl Default for SingleLineEditorOptions {
@@ -1560,6 +1565,7 @@ impl Default for SingleLineEditorOptions {
             allow_user_cursor_preference: false,
             convert_newline_to_space: true,
             is_password: false,
+            delegate_paste_handling: false,
         }
     }
 }
