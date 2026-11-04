@@ -14,7 +14,7 @@ use diesel::result::Error;
 use diesel::sqlite::SqliteConnection;
 use diesel::{
     BelongingToDsl, BoolExpressionMethods, Connection, ExpressionMethods, GroupedBy,
-    OptionalExtension, QueryDsl, RunQueryDsl, SelectableHelper,
+    OptionalExtension, QueryDsl, QueryableByName, RunQueryDsl, SelectableHelper,
 };
 use diesel_migrations::MigrationHarness;
 use itertools::Itertools;
@@ -354,10 +354,138 @@ fn setup_database(database_path: &Path) -> Result<SqliteConnection> {
         safe: ("Connecting to SQLite database"),
         full: ("Connecting to SQLite database at {db_url}")
     );
+    // 历史迁移文件里的列名已随品牌重命名改掉，但 Diesel 以迁移目录的时间戳前缀作为版本号：
+    // 旧库中这些迁移早已记录为“已执行”，不会重跑，列名仍是旧名，后续查询会因缺列直接报错。
+    // 因此这里在跑增量迁移之前，把旧列名原地对齐到当前列名（新库上这些表/列不存在，自动跳过）。
+    align_renamed_columns(&mut conn)?;
+
     conn.run_pending_migrations(persistence::MIGRATIONS)
         .map_err(|e| anyhow!(e))
         .context("Failed to perform migrations")?;
     Ok(conn)
+}
+
+#[derive(QueryableByName)]
+struct TableColumnName {
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    name: String,
+}
+
+/// 读取指定表的列名。表名均为本文件内的常量，PRAGMA 也不支持参数绑定，不存在注入风险。
+fn table_column_names(conn: &mut SqliteConnection, table: &str) -> Result<Vec<String>> {
+    diesel::sql_query(format!("PRAGMA table_info('{table}')"))
+        .load::<TableColumnName>(conn)
+        .map(|rows| rows.into_iter().map(|row| row.name).collect())
+        .map_err(|e| anyhow!(e))
+}
+
+/// 把旧品牌命名的列改名成当前列名，幂等：目标列已存在或表不存在时都不做改动。
+fn align_renamed_columns(conn: &mut SqliteConnection) -> Result<()> {
+    rename_legacy_column(conn, "folders", "is_cute_pack", |column| {
+        column.starts_with("is_") && column.ends_with("_pack")
+    })?;
+    rename_legacy_column(conn, "windows", "cute_ai_width", |column| {
+        column.ends_with("_ai_width")
+    })?;
+    Ok(())
+}
+
+fn rename_legacy_column(
+    conn: &mut SqliteConnection,
+    table: &str,
+    current_name: &str,
+    is_legacy_name: impl Fn(&str) -> bool,
+) -> Result<()> {
+    let columns = table_column_names(conn, table)?;
+    if columns.iter().any(|column| column == current_name) {
+        return Ok(());
+    }
+    let Some(legacy_name) = columns.iter().find(|column| is_legacy_name(column)) else {
+        return Ok(());
+    };
+    // 旧库里的历史数据必须原样保留，因此只改列名，不做删列重建。
+    diesel::sql_query(format!(
+        "ALTER TABLE \"{table}\" RENAME COLUMN \"{legacy_name}\" TO \"{current_name}\""
+    ))
+    .execute(conn)
+    .map_err(|e| anyhow!(e))
+    .with_context(|| format!("Failed to rename legacy column {table}.{legacy_name}"))?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod legacy_column_tests {
+    use super::*;
+
+    #[derive(QueryableByName)]
+    struct PackRow {
+        #[diesel(sql_type = diesel::sql_types::Bool)]
+        is_cute_pack: bool,
+    }
+
+    #[derive(QueryableByName)]
+    struct WidthRow {
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Float>)]
+        cute_ai_width: Option<f32>,
+    }
+
+    fn in_memory_connection() -> SqliteConnection {
+        SqliteConnection::establish(":memory:").expect("in-memory sqlite connection")
+    }
+
+    #[test]
+    fn renames_legacy_columns_and_keeps_data() {
+        let mut conn = in_memory_connection();
+        diesel::sql_query(
+            "CREATE TABLE folders (id INTEGER PRIMARY KEY, name TEXT NOT NULL, is_open BOOLEAN \
+             NOT NULL, is_legacy_brand_pack BOOLEAN NOT NULL DEFAULT FALSE)",
+        )
+        .execute(&mut conn)
+        .unwrap();
+        diesel::sql_query(
+            "INSERT INTO folders (id, name, is_open, is_legacy_brand_pack) VALUES (1, 'kept', 0, 1)",
+        )
+        .execute(&mut conn)
+        .unwrap();
+        diesel::sql_query("CREATE TABLE windows (id INTEGER PRIMARY KEY, legacy_brand_ai_width FLOAT)")
+            .execute(&mut conn)
+            .unwrap();
+        diesel::sql_query("INSERT INTO windows (id, legacy_brand_ai_width) VALUES (1, 320.0)")
+            .execute(&mut conn)
+            .unwrap();
+
+        align_renamed_columns(&mut conn).unwrap();
+        // 二次执行必须是无操作，否则每次启动都会重复改列。
+        align_renamed_columns(&mut conn).unwrap();
+
+        let folder_columns = table_column_names(&mut conn, "folders").unwrap();
+        assert!(folder_columns.iter().any(|column| column == "is_cute_pack"));
+        assert!(!folder_columns
+            .iter()
+            .any(|column| column == "is_legacy_brand_pack"));
+        let folder_rows = diesel::sql_query("SELECT is_cute_pack FROM folders WHERE id = 1")
+            .load::<PackRow>(&mut conn)
+            .unwrap();
+        assert!(folder_rows[0].is_cute_pack, "历史数据必须随列名一起保留");
+
+        let window_rows = diesel::sql_query("SELECT cute_ai_width FROM windows WHERE id = 1")
+            .load::<WidthRow>(&mut conn)
+            .unwrap();
+        assert_eq!(window_rows[0].cute_ai_width, Some(320.0));
+    }
+
+    #[test]
+    fn leaves_current_schema_untouched() {
+        let mut conn = in_memory_connection();
+        diesel::sql_query("CREATE TABLE folders (id INTEGER PRIMARY KEY, is_cute_pack BOOLEAN NOT NULL DEFAULT FALSE)")
+            .execute(&mut conn)
+            .unwrap();
+
+        align_renamed_columns(&mut conn).unwrap();
+
+        let columns = table_column_names(&mut conn, "folders").unwrap();
+        assert_eq!(columns, vec!["id".to_string(), "is_cute_pack".to_string()]);
+    }
 }
 
 /// The path at which the sqlite database is located for the given scope.

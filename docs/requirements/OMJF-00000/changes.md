@@ -15,3 +15,8 @@
 - 外部主机：按「本地应用、无后端」统一指向 `localhost`；GitHub/组织标识改为 `cute-dev` 命名
 - 最后 5 处适配：macOS 光标移动改用 `CGDisplayMoveCursorToPoint`；X11 该未使用功能改为返回 `NotSupported`；删除 core-graphics 中相关绑定；移除 tokenizer 词表两条英文词；删除可再生的 yarn.lock
 - 验证：`cargo check --workspace` 通过；`cargo build --release --bin cute` 通过；启动冒烟测试进程存活
+
+## 2026-11-04 修复旧数据库兼容与残留文件名
+
+- 旧库兼容：Diesel 以迁移目录时间戳为版本，历史迁移改名后不会重跑，旧库中 `folders`/`windows` 仍保留旧品牌列名，导致查询缺列报错。启动时在跑增量迁移前按列名模式做幂等改名（`align_renamed_columns`），新库自动跳过，历史数据原样保留
+- 文件名/目录名：删除与 `cute-ui-guidelines`、`test-cute-ui` 内容完全相同的旧品牌副本目录；`crates/cuteui_core/src/elements/flex` 下的旧品牌布局调试文档重命名为 `CUTE.md`
