@@ -605,9 +605,21 @@ impl AgentGroupView {
             return;
         }
 
-        // 建任务记录（任务板可见 Pending/Working/Done）。
-        let task_id = ctx.update_model(&self.model, |m, _| {
-            m.open_task_for(&recipient, trigger.chars().take(80).collect::<String>())
+        // 建任务记录（任务板可见 Pending/Working/Done），同时准备会话 id。
+        let (task_id, session) = ctx.update_model(&self.model, |m, _| {
+            let task_id =
+                m.open_task_for(&recipient, trigger.chars().take(80).collect::<String>());
+            // 会话复用：首回合生成并记录 id（`--session-id`），后续回合续接（`--resume`）。
+            // 不这么做的话每个回合都是全新 CLI 冷启动，首响要等 7~13s。
+            let session = match m.session_id_for(&recipient).map(str::to_string) {
+                Some(id) => (id, false),
+                None => {
+                    let id = uuid::Uuid::new_v4().to_string();
+                    m.record_session_id(&recipient, id.clone());
+                    (id, true)
+                }
+            };
+            (task_id, Some(session))
         });
 
         // 构造 prompt（极简模板）+ 工作目录 + bypass。
@@ -711,6 +723,7 @@ impl AgentGroupView {
                     prompt,
                     workspace_dir,
                     bypass,
+                    session,
                     cancelled.clone(),
                 )
                 .await;
@@ -2139,6 +2152,8 @@ async fn run_agent_cli(
     prompt: String,
     workspace_dir: std::path::PathBuf,
     bypass: bool,
+    // (session_id, 是否新建)。None 表示后端不支持会话或调用方未提供。
+    session: Option<(String, bool)>,
     cancelled: std::sync::Arc<std::sync::atomic::AtomicBool>,
 ) -> AgentRunOutcome {
     use crate::pane_group::pane::agent_group_model::agent_group_cli_timeout_secs;
@@ -2154,7 +2169,19 @@ async fn run_agent_cli(
     // 按 harness_type 选 CLI 后端（claude/codex/trae），构造对应参数。
     let backend = cute_agent_group::backend_for(&harness_type);
     let binary = backend.binary().to_string();
-    let args = backend.build_args(&prompt, bypass);
+    // 会话复用：首回合 `--session-id` 新建，后续 `--resume` 续接。
+    // 每回合仍起独立进程（隔离崩溃/kill），但省掉 CLI 冷启动。
+    let args = match session.as_ref() {
+        Some((id, is_new)) => backend.build_args_with_session(
+            &prompt,
+            bypass,
+            Some(cute_agent_group::SessionSpec {
+                id,
+                resume: !*is_new,
+            }),
+        ),
+        None => backend.build_args(&prompt, bypass),
+    };
 
     let started = Instant::now();
     let started_at_ms = std::time::SystemTime::now()
@@ -2430,6 +2457,7 @@ mod tc07_cancel_real_process {
             "回答两个字：收到".to_string(),
             std::env::current_dir().expect("current_dir"),
             false,
+            None,
             cancelled.clone(),
         ));
 
@@ -2516,6 +2544,7 @@ mod tc07_cancel_real_process {
             "回答两个字：收到".to_string(),
             std::env::current_dir().expect("current_dir"),
             true,
+            None,
             cancelled.clone(),
         ));
         let deadline = Instant::now() + Duration::from_secs(30);

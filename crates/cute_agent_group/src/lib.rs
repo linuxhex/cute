@@ -16,7 +16,7 @@ pub use ghost::{ghost_target_check, ghost_target_check_full, GhostVerdict};
 pub use handoff::{
     truncate_chars, ArtifactKind, HandoffIncomplete, HandoffSpec, TaskArtifact, TaskBoardRow,
 };
-pub use cli_backend::{backend_for, ClaudeBackend, CliBackend, CodexBackend, TraeBackend};
+pub use cli_backend::{backend_for, ClaudeBackend, CliBackend, CodexBackend, SessionSpec, TraeBackend};
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;

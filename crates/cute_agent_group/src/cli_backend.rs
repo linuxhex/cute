@@ -4,6 +4,19 @@
 //! 会话记录按成员隔离，天然支持混合后端（群里同时有 claude 和 codex 成员）。
 
 /// CLI 后端抽象：不同 agent CLI 的参数构造。
+/// 会话续接参数。
+///
+/// `resume=false`：以 `id` 新建会话（claude `--session-id`）；
+/// `resume=true`：续接已有会话（claude `--resume`）。
+///
+/// 每回合新起进程、但复用同一个会话，可以省掉 agent CLI 的冷启动
+/// （实测 one-shot 冷启动 7~13s），同时保持上下文连续。
+#[derive(Clone, Copy, Debug)]
+pub struct SessionSpec<'a> {
+    pub id: &'a str,
+    pub resume: bool,
+}
+
 pub trait CliBackend: Send + Sync {
     /// 可执行文件名（"claude" / "codex" / "trae"）。
     fn binary(&self) -> &str;
@@ -11,6 +24,20 @@ pub trait CliBackend: Send + Sync {
     /// 构造非交互 one-shot 命令的参数。
     /// `prompt` 是完整提示词，`bypass` 是是否放行权限。
     fn build_args(&self, prompt: &str, bypass: bool) -> Vec<String>;
+
+    /// 带会话续接的 one-shot 参数。
+    ///
+    /// 默认实现忽略会话（codex/trae 等后端暂无稳定会话协议），
+    /// 由支持的后端覆写。
+    fn build_args_with_session(
+        &self,
+        prompt: &str,
+        bypass: bool,
+        session: Option<SessionSpec<'_>>,
+    ) -> Vec<String> {
+        let _ = session;
+        self.build_args(prompt, bypass)
+    }
 }
 
 /// Claude Code CLI。
@@ -26,6 +53,26 @@ impl CliBackend for ClaudeBackend {
             // 非交互模式无法回答权限弹窗，联调时显式放行。
             args.push("--permission-mode".to_string());
             args.push("bypassPermissions".to_string());
+        }
+        args.push(prompt.to_string());
+        args
+    }
+
+    fn build_args_with_session(
+        &self,
+        prompt: &str,
+        bypass: bool,
+        session: Option<SessionSpec<'_>>,
+    ) -> Vec<String> {
+        let mut args = vec!["-p".to_string()];
+        if bypass {
+            args.push("--permission-mode".to_string());
+            args.push("bypassPermissions".to_string());
+        }
+        if let Some(spec) = session {
+            // --session-id 必须是合法 UUID；--resume 接受会话 id。
+            args.push(if spec.resume { "--resume" } else { "--session-id" }.to_string());
+            args.push(spec.id.to_string());
         }
         args.push(prompt.to_string());
         args
@@ -63,5 +110,48 @@ pub fn backend_for(harness_type: &str) -> Box<dyn CliBackend> {
         "codex" => Box::new(CodexBackend),
         "trae" => Box::new(TraeBackend),
         _ => Box::new(ClaudeBackend),
+    }
+}
+
+#[cfg(test)]
+mod session_args_tests {
+    use super::*;
+
+    #[test]
+    fn claude_new_session_uses_session_id() {
+        let backend = ClaudeBackend;
+        let args = backend.build_args_with_session(
+            "hi",
+            false,
+            Some(SessionSpec { id: "abc", resume: false }),
+        );
+        assert!(args.iter().any(|a| a == "--session-id"));
+        assert!(args.iter().any(|a| a == "abc"));
+        assert!(!args.iter().any(|a| a == "--resume"));
+        assert_eq!(args.last().map(String::as_str), Some("hi"), "prompt 仍是最后一个参数");
+    }
+
+    #[test]
+    fn claude_resume_uses_resume_flag() {
+        let backend = ClaudeBackend;
+        let args = backend.build_args_with_session(
+            "hi",
+            true,
+            Some(SessionSpec { id: "abc", resume: true }),
+        );
+        assert!(args.iter().any(|a| a == "--resume"));
+        assert!(!args.iter().any(|a| a == "--session-id"));
+        // bypass 仍保留
+        assert!(args.iter().any(|a| a == "bypassPermissions"));
+    }
+
+    #[test]
+    fn backends_without_session_support_ignore_it() {
+        let args = CodexBackend.build_args_with_session(
+            "hi",
+            false,
+            Some(SessionSpec { id: "abc", resume: true }),
+        );
+        assert_eq!(args, vec!["--quiet".to_string(), "hi".to_string()]);
     }
 }
