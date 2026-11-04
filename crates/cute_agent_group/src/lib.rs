@@ -882,6 +882,25 @@ impl AgentGroup {
         task_id
     }
 
+    /// 聊天型回合的派工：与 [`Self::dispatch_task`] 唯一区别是不强制交接物（`handoff_enforced=false`）。
+    ///
+    /// 群聊里 worker 的一次回复是对话，不存在"交付物/验收项"。若沿用严格门禁，
+    /// 完成时只能传空产物（`close_task_with_handoff` 不伪造 override），任务会被永久钉在
+    /// `InProgress`——成员永远无法回收（`despawn_worker_inner` 见到在途任务直接拒绝），
+    /// 看板也会一直显示"缺交接物"。结构化派工仍应走 `dispatch_task`。
+    pub fn dispatch_chat_task(
+        &mut self,
+        worker_id: String,
+        description: String,
+        now_ms: u64,
+    ) -> String {
+        let task_id = self.dispatch_task(worker_id, description, now_ms);
+        if let Some(task) = self.active_tasks.iter_mut().find(|t| t.id == task_id) {
+            task.handoff_enforced = false;
+        }
+        task_id
+    }
+
     /// 预填分派自检项（写入面 B）；找不到任务则 no-op。
     pub fn set_task_acceptance(&mut self, task_id: &str, acceptance: Vec<String>, now_ms: u64) {
         if let Some(task) = self.active_tasks.iter_mut().find(|t| t.id == task_id) {
@@ -1508,6 +1527,38 @@ mod tests {
         assert_eq!(worker.status, AgentStatus::Done);
         assert_eq!(worker.current_task, None);
         assert_eq!(g.active_tasks[0].status, TaskStatus::Completed);
+    }
+
+    /// 聊天型回合：不强制交接物，空产物也能收口，且在途任务随之为空。
+    #[test]
+    fn chat_task_completes_without_artifacts() {
+        let mut g = AgentGroup::new("test".into(), "claude".into(), None, 0);
+        let worker_id = g.add_worker("worker-1".into(), "claude".into(), 0);
+        let task_id = g.dispatch_chat_task(worker_id.clone(), "看一下登录模块".into(), 100);
+
+        assert!(
+            !g.active_tasks[0].handoff_enforced,
+            "聊天任务不应强制交接物"
+        );
+        g.try_complete_task(&task_id, Vec::new(), &[], false, 200)
+            .expect("聊天回合空产物也应可完成");
+
+        assert_eq!(g.active_tasks[0].status, TaskStatus::Completed);
+        assert!(!g.has_inflight_dispatch(&worker_id), "不应残留在途任务");
+    }
+
+    /// 结构化派工仍走严格门禁：空产物必须被拒。
+    #[test]
+    fn structured_task_still_enforces_handoff() {
+        let mut g = AgentGroup::new("test".into(), "claude".into(), None, 0);
+        let worker_id = g.add_worker("worker-1".into(), "claude".into(), 0);
+        let task_id = g.dispatch_task(worker_id.clone(), "交付报告".into(), 100);
+
+        assert!(
+            g.try_complete_task(&task_id, Vec::new(), &[], false, 200)
+                .is_err(),
+            "结构化派工不能被空产物绕过"
+        );
     }
 
     #[test]

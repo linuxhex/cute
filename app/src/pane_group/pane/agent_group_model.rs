@@ -450,9 +450,21 @@ impl AgentGroupModel {
     /// 返回 task_id，供 CLI 完成/失败/取消时更新状态。
     /// 协调者自身回合（无 @ 场景）不建任务，返回 None，只标 Working。
     ///
-    /// 新任务 `handoff_enforced=true`（crate 默认）。写入面 B：可选预填 `acceptance`/`self_check`。
+    /// 这是**聊天型回合**（群聊里 worker 的一次回复），不强制交接物：完成时调用方传空产物，
+    /// 若仍按 `handoff_enforced=true` 走严格门禁，任务会永远停在 InProgress，
+    /// 成员也无法被回收（`despawn_worker_inner` 见到在途任务直接拒绝）。
+    /// 需要验收/交付物的结构化派工请用 [`Self::open_task_for_with_acceptance`]。
     pub fn open_task_for(&mut self, member_id: &str, description: String) -> Option<String> {
-        self.open_task_for_with_acceptance(member_id, description, Vec::new())
+        let now = now_ms();
+        let member = self.group.find_member_by_id(member_id)?;
+        if matches!(member.role, AgentRole::Coordinator) {
+            self.set_member_status(member_id, AgentStatus::Working);
+            return None;
+        }
+        Some(
+            self.group
+                .dispatch_chat_task(member_id.to_string(), description, now),
+        )
     }
 
     /// 分派并预填 acceptance（写入面 B）。空数组仍强制 handoff；完成须命中 ≥1 或交产物。
@@ -2290,6 +2302,43 @@ mod tests {
                 .iter()
                 .any(|msg| msg.content.contains("pm 强制收口")),
             "override 应收口系统消息"
+        );
+    }
+
+    /// 回归：聊天型回合（open_task_for）完成时传空产物，任务必须能正常收口。
+    /// 若沿用 handoff 严格门禁，任务会被永久钉在 InProgress，成员也永远无法回收。
+    #[test]
+    fn chat_turn_task_completes_without_artifacts() {
+        let mut m = AgentGroupModel::new("dev-team".into());
+        let backend_id = m.group.find_member_by_name("backend").unwrap().member_id.clone();
+        let task_id = m
+            .open_task_for(&backend_id, "看一下登录模块".into())
+            .expect("聊天回合应建任务");
+
+        m.close_task_with_handoff(
+            Some(&task_id),
+            cute_agent_group::TaskStatus::Completed,
+            &backend_id,
+            Vec::new(),
+            &[],
+            false,
+        );
+
+        let task = m
+            .group
+            .active_tasks
+            .iter()
+            .find(|t| t.id == task_id)
+            .unwrap();
+        assert_eq!(
+            task.status,
+            cute_agent_group::TaskStatus::Completed,
+            "聊天回合不应被交接物门禁拦住"
+        );
+        assert!(!m.group.has_inflight_dispatch(&backend_id), "不应残留在途任务");
+        assert!(
+            m.despawn_worker("backend").is_ok(),
+            "任务收口后成员应可回收"
         );
     }
 }
