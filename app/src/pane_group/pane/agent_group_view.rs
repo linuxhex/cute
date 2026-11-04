@@ -19,6 +19,9 @@ use cute_agent_group::{AgentRole, AgentStatus, MessageChannel, MessageSender};
 /// 列表没有虚拟滚动，全量渲染会随会话变长线性变卡；配合「滚动保留最新」的产品取向，
 /// 只渲染最近一段，历史仍完整落盘。
 const TIMELINE_MESSAGE_LIMIT: usize = 300;
+
+/// 单个成员忙碌时最多排队多少条待处理消息；超出后丢弃最旧的一条。
+const MAX_PENDING_TURNS_PER_MEMBER: usize = 20;
 use cute_core::ui::appearance::Appearance;
 use cuteui::elements::{
     ClippedScrollStateHandle, ClippedScrollable, ConstrainedBox, Container, CornerRadius,
@@ -497,21 +500,25 @@ impl AgentGroupView {
             .any(|name| name != "all" && name != "所有人" && name != "全员");
         let mut targets: Vec<String> = {
             let model = self.model.as_ref(ctx);
-            if mentions_hit {
+            // 广播优先：与 crate 的 `resolve_dispatch_targets` 契约保持一致。
+            // 此前这里先判具体 @，导致 `@all @frontend` 只发给 frontend、不广播——
+            // 同一语义在 crate 和 view 两处实现分叉。
+            if is_broadcast {
+                model.ordered_member_ids()
+            } else if mentions_hit {
                 mentions
                     .iter()
                     .filter_map(|name| model.resolve_recipient(name))
                     .collect()
-            } else if is_broadcast {
-                model.ordered_member_ids()
             } else {
                 // 无 @：只派助理（原协调者角色，改助理定位）——用户唯一接口，
                 // 助理分工、跟进、汇总结果反馈用户；过程由助理和成员自行安排。
                 vec![coordinator_id.clone()]
             }
         };
-        if mentions_hit {
+        if mentions_hit && !is_broadcast {
             // 用户明确 @ 了具体人：去掉 pm，避免 pm 复读用户消息。
+            // 广播场景（含 `@all @frontend` 这种混写）保留 pm：广播语义是"全员都看"。
             targets.retain(|id| *id != coordinator_id);
             // 若去掉后空了（@ 的人没命中任何成员），仍回落 pm 兜底。
             if targets.is_empty() {
@@ -567,10 +574,17 @@ impl AgentGroupView {
                 .unwrap_or(false)
         };
         if already_busy {
-            self.pending_turns
-                .entry(recipient.clone())
-                .or_default()
-                .push((trigger, None));
+            let queue = self.pending_turns.entry(recipient.clone()).or_default();
+            // 队列有上限：出队时会合并成一次回合，无上限会让拼出来的 prompt 无限膨胀。
+            if queue.len() >= MAX_PENDING_TURNS_PER_MEMBER {
+                let dropped = queue.remove(0);
+                log::warn!(
+                    target: "agent_group",
+                    "agent_group_turn_queue_overflow member={recipient} dropped_head={:?}",
+                    dropped.0.chars().take(40).collect::<String>()
+                );
+            }
+            queue.push((trigger, None));
             log::info!(
                 target: "agent_group",
                 "agent_group_turn_queued member={recipient} depth={depth} queue_len={}",
@@ -942,18 +956,28 @@ impl AgentGroupView {
                     me.pending_turns.remove(&recipient_for_task);
                 } else if depth == 0 || recipient_is_pm {
                     if let Some(queue) = me.pending_turns.remove(&recipient_for_task) {
-                        if recipient_is_pm && queue.len() > 1 {
-                            // pm 队列多条：合并成一次 converge，避免 pm 反复读同一条汇报各汇总一遍。
+                        if queue.len() > 1 {
+                            // 队列多条：合并成一次回合，避免逐条弹导致刷屏/自循环。
+                            // 此前只有 pm 走合并，worker 在 depth=0 时只弹第一条、其余被
+                            // `remove` 整队摘走后静默丢弃——用户连续 @ 同一成员时消息会凭空消失。
                             let combined = queue
                                 .iter()
                                 .map(|(t, _)| t.clone())
                                 .collect::<Vec<_>>()
                                 .join("\n\n---\n\n");
-                            let converge = format!(
-                                "（以下是你缺席期间群里的多条汇报，请一并阅读后做一次汇总收口，\
-                                 不要逐条回复）\n{}",
-                                combined
-                            );
+                            let converge = if recipient_is_pm {
+                                format!(
+                                    "（以下是你缺席期间群里的多条汇报，请一并阅读后做一次汇总收口，\
+                                     不要逐条回复）\n{}",
+                                    combined
+                                )
+                            } else {
+                                format!(
+                                    "（以下是你忙碌期间收到的多条消息，请一并处理后回复一次，\
+                                     不要逐条回复）\n{}",
+                                    combined
+                                )
+                            };
                             let mut drain_spoken = Vec::new();
                             me.dispatch_agent_turn(
                                 recipient_for_task,
