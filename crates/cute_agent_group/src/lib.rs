@@ -752,6 +752,25 @@ impl AgentGroup {
             .push(msg);
     }
 
+    /// 群时间线：Broadcast 组播与各条 Direct 私聊按 `seq` 合并，取最近 `limit` 条。
+    ///
+    /// Direct 消息此前只躺在 `direct_conversations` 里、不参与渲染，导致用户看不到
+    /// agent 之间的协作过程（界面表现为"agent 在干活但没反应"）。渲染层用弱化样式展示它们，
+    /// 与组播消息区分。`seq` 由同一个 `next_seq` 分配，合并后即为全局时间序；
+    /// 旧存档的 `seq` 可能为 0，用时间戳兜底排序。
+    pub fn timeline_messages(&self, limit: usize) -> Vec<&GroupMessage> {
+        let mut all: Vec<&GroupMessage> = self
+            .messages
+            .iter()
+            .chain(self.direct_conversations.values().flat_map(|msgs| msgs.iter()))
+            .collect();
+        all.sort_by_key(|m| (m.seq, m.timestamp_ms));
+        if all.len() > limit {
+            all = all.split_off(all.len() - limit);
+        }
+        all
+    }
+
     /// 对话键：两个 member_id 排序后拼接，保证 A:B 和 B:A 是同一个 key。
     fn direct_conversation_key(&self, msg: &GroupMessage) -> String {
         let sender_id = match &msg.sender {
@@ -1527,6 +1546,41 @@ mod tests {
         assert_eq!(worker.status, AgentStatus::Done);
         assert_eq!(worker.current_task, None);
         assert_eq!(g.active_tasks[0].status, TaskStatus::Completed);
+    }
+
+    /// 时间线合并：Broadcast 与 Direct 按 seq 交错出现，私聊不再对 UI 不可见。
+    #[test]
+    fn timeline_merges_broadcast_and_direct() {
+        let mut g = AgentGroup::new("test".into(), "claude".into(), None, 0);
+        let w1 = g.add_worker("worker-1".into(), "claude".into(), 0);
+        let w2 = g.add_worker("worker-2".into(), "claude".into(), 0);
+
+        g.push_message(GroupMessage::user_message("开始".into(), "u".into(), 10));
+        g.push_message(GroupMessage::agent_message(
+            w1.clone(),
+            "收到".into(),
+            g.coordinator_id.clone(),
+            20,
+            MessageChannel::Direct,
+        ));
+        g.push_message(GroupMessage::user_message("继续".into(), "u".into(), 30));
+
+        let timeline = g.timeline_messages(100);
+        assert_eq!(timeline.len(), 3, "私聊应并入时间线");
+        assert!(
+            timeline
+                .iter()
+                .any(|m| m.channel == MessageChannel::Direct),
+            "Direct 私聊必须出现在时间线里"
+        );
+        // 按 seq 单调递增（全局时间序）
+        let seqs: Vec<u64> = timeline.iter().map(|m| m.seq).collect();
+        assert!(
+            seqs.windows(2).all(|w| w[0] <= w[1]),
+            "时间线必须按 seq 有序: {seqs:?}"
+        );
+        assert_eq!(g.timeline_messages(2).len(), 2, "limit 生效");
+        let _ = w2;
     }
 
     /// 聊天型回合：不强制交接物，空产物也能收口，且在途任务随之为空。

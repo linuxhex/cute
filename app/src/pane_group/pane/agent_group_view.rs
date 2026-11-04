@@ -14,6 +14,11 @@
 // on_focus / focus_contents 把焦点转发到 input_editor。
 
 use cute_agent_group::{AgentRole, AgentStatus, MessageChannel, MessageSender};
+
+/// 群时间线最多渲染最近多少条（组播 + 私聊合并后）。
+/// 列表没有虚拟滚动，全量渲染会随会话变长线性变卡；配合「滚动保留最新」的产品取向，
+/// 只渲染最近一段，历史仍完整落盘。
+const TIMELINE_MESSAGE_LIMIT: usize = 300;
 use cute_core::ui::appearance::Appearance;
 use cuteui::elements::{
     ClippedScrollStateHandle, ClippedScrollable, ConstrainedBox, Container, CornerRadius,
@@ -1796,10 +1801,11 @@ impl View for AgentGroupView {
         let mut messages_column =
             Flex::column().with_cross_axis_alignment(CrossAxisAlignment::Stretch);
 
-        // 群聊时间线只展示 Broadcast 群聊消息（含用户消息、pm 收口、worker 公开回复、系统消息）。
-        // Direct 私聊（a2a worker 间协作）不在群聊展示——那是成员之间的私下沟通，
-        // 混在群聊里会刷屏且打断主线。用户要看私聊点成员头像进私聊视图。
-        for msg in group.messages.iter() {
+        // 时间线 = Broadcast 组播 + Direct 私聊，按 seq 合并后取最近若干条。
+        // Direct 消息用弱化样式（「🤫 对 X 说」+ 深色气泡）展示，既不打断主线，
+        // 又能让用户看到 agent 之间的协作过程——此前它们只写进 direct_conversations、
+        // 从不参与渲染，界面表现就是"agent 在干活但没有反应"。
+        for msg in group.timeline_messages(TIMELINE_MESSAGE_LIMIT) {
             messages_column.add_child(self.render_message(msg, app));
         }
 
