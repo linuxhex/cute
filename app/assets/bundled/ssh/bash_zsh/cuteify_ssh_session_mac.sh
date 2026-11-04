@@ -8,7 +8,7 @@ _log() {
 }
 
 _err() {
-    _log RemoteWarpificationIsUnavailable "$1"
+    _log RemoteCuteificationIsUnavailable "$1"
 }
 
 _sd() {
@@ -23,9 +23,9 @@ _sd() {
 
   # _check_tmux is used in tmux install script post install!
 _check_tmux() {
-    TMUX="$HOME/.warp/tmux/execute_tmux.sh"
+    TMUX="$HOME/.cute/tmux/execute_tmux.sh"
     if _find "$TMUX"; then
-        _log SshTmuxInstaller "\"warp\""
+        _log SshTmuxInstaller "\"cute\""
     elif _find tmux; then
         TMUX="tmux"
         _log SshTmuxInstaller "\"user\""
@@ -46,4 +46,4 @@ _check_tmux() {
     return 1
 }
 
-_check_tmux && $TMUX -Lwarp -CC && exit
+_check_tmux && $TMUX -Lcute -CC && exit

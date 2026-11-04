@@ -1,4 +1,4 @@
-module github.com/warpdotdev/warp-proto-apis/apis/multi_agent
+module github.com/cute-dev/cute-proto-apis/apis/multi_agent
 
 go 1.23.5
 

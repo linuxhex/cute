@@ -24,28 +24,28 @@ FEATURES="default"
 # Skip common skills installation for OSS version (no access to private repos)
 INSTALL_COMMON_SKILLS=0
 FORCE_COMMON_SKILLS=0
-COMMON_SKILLS_TARGET="${WARP_COMMON_SKILLS_INSTALL_TARGET:-}"
+COMMON_SKILLS_TARGET="${CUTE_COMMON_SKILLS_INSTALL_TARGET:-}"
 
 # Skip internal config installation for OSS version (no SSH access to private repo)
 # ./script/install_channel_config || echo "Skipping internal channel config installation (no repo access)."
 
 
-# Cute application only - no warp support
-WARP_BIN_NAME="cute"
-WARP_CHANNEL="oss"
+# Cute application only - no cute support
+CUTE_BIN_NAME="cute"
+CUTE_CHANNEL="oss"
 
 # Shared argument parsing. macOS-specific flags (--dont-open,
 # --open_with_launchd, --generate-schema) are forwarded through MAC_ARGS and
 # silently ignored on other platforms.
 MAC_ARGS=()
 CARGO_PARAMS=()
-WARP_ARGS=()
+CUTE_ARGS=()
 
 while (( "$#" )); do
   case "$1" in
     --)
       shift
-      WARP_ARGS=("$@")
+      CUTE_ARGS=("$@")
       break
       ;;
     --features)
@@ -59,7 +59,7 @@ while (( "$#" )); do
       ;;
     --host-id)
       if [ -n "$2" ] && [ "${2:0:1}" != "-" ]; then
-        export WARP_CLOUD_MODE_DEFAULT_HOST="$2"
+        export CUTE_CLOUD_MODE_DEFAULT_HOST="$2"
         shift 2
       else
         echo "Error: Argument for $1 is missing" >&2
@@ -104,7 +104,7 @@ if [[ "$INSTALL_COMMON_SKILLS" -eq 1 ]]; then
   if [[ "${COMMON_SKILLS_TARGET}" = "project" || "${COMMON_SKILLS_TARGET}" = "global" ]]; then
     COMMON_SKILLS_ARGS=("--${COMMON_SKILLS_TARGET}")
   fi
-  if [[ "${WARP_SKIP_COMMON_SKILLS_INSTALL:-}" = "1" ]]; then
+  if [[ "${CUTE_SKIP_COMMON_SKILLS_INSTALL:-}" = "1" ]]; then
     :
   elif [[ "$FORCE_COMMON_SKILLS" -eq 1 ]]; then
     if [[ "${#COMMON_SKILLS_ARGS[@]}" -gt 0 ]]; then
@@ -122,7 +122,7 @@ if [[ "$INSTALL_COMMON_SKILLS" -eq 1 ]]; then
 fi
 
 # These cargo features were removed and replaced by environment variables read
-# by warp-channel-config. Intercept them here so that existing --features
+# by cute-channel-config. Intercept them here so that existing --features
 # invocations keep working.
 for mapping in \
     "with_local_server:WITH_LOCAL_SERVER" \
@@ -139,8 +139,8 @@ for mapping in \
 done
 
 export FEATURES
-export WARP_BIN_NAME
-export WARP_CHANNEL
+export CUTE_BIN_NAME
+export CUTE_CHANNEL
 
 # Cute 图标固定使用 cute 渠道 + with-white-border 资源
 export CUTE_ICON_CHANNEL="cute"
@@ -151,17 +151,17 @@ if [[ "$OS_TYPE" = "Darwin" ]]; then
   # shellcheck source=script/cute_icon.sh
   source "${REPO_ROOT}/script/cute_icon.sh"
   verify_cute_icon_assets
-  if [[ ${#WARP_ARGS[@]} -gt 0 ]]; then
-    exec ./script/macos/run "${MAC_ARGS[@]}" -- "${WARP_ARGS[@]}"
+  if [[ ${#CUTE_ARGS[@]} -gt 0 ]]; then
+    exec ./script/macos/run "${MAC_ARGS[@]}" -- "${CUTE_ARGS[@]}"
   else
     exec ./script/macos/run "${MAC_ARGS[@]}"
   fi
 elif [[ "$OS_TYPE" = "Linux" ]] || [[ "$OS_TYPE" =~ ^(MINGW64_NT|MSYS_NT) ]]; then
-  echo "Running cargo run --bin $WARP_BIN_NAME --features \"$FEATURES\" ${CARGO_PARAMS[*]}"
-  if [[ ${#WARP_ARGS[@]} -gt 0 ]]; then
-    cargo run --bin "$WARP_BIN_NAME" --features "$FEATURES" "${CARGO_PARAMS[@]}" -- "${WARP_ARGS[@]}"
+  echo "Running cargo run --bin $CUTE_BIN_NAME --features \"$FEATURES\" ${CARGO_PARAMS[*]}"
+  if [[ ${#CUTE_ARGS[@]} -gt 0 ]]; then
+    cargo run --bin "$CUTE_BIN_NAME" --features "$FEATURES" "${CARGO_PARAMS[@]}" -- "${CUTE_ARGS[@]}"
   else
-    cargo run --bin "$WARP_BIN_NAME" --features "$FEATURES" "${CARGO_PARAMS[@]}"
+    cargo run --bin "$CUTE_BIN_NAME" --features "$FEATURES" "${CARGO_PARAMS[@]}"
   fi
 else
   echo "No run script defined for the current platform ($OS_TYPE)!" >&2

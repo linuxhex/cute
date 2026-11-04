@@ -7,7 +7,7 @@
 #
 # How a rollback works for cute (self-updating client)
 #   cute clients poll the `channel-versions` manifest to decide which version
-#   to fetch from GCS (warp-releases/{channel}/{tag}). A rollback does NOT
+#   to fetch from GCS (cute-releases/{channel}/{tag}). A rollback does NOT
 #   rebuild or redeploy anything — it re-points the manifest at an older tag
 #   whose artifacts are still in GCS (uploads are immutable: cache-control
 #   "private/public, max-age=604800, immutable"). Clients that already pulled
@@ -100,11 +100,11 @@ jobs:
           CHANNEL: ${{ inputs.channel }}
           TARGET_TAG: ${{ inputs.target_tag }}
         run: |
-          echo "Checking gs://warp-releases/${CHANNEL}/${TARGET_TAG}/ ..."
+          echo "Checking gs://cute-releases/${CHANNEL}/${TARGET_TAG}/ ..."
           # Fail loudly if the rolled-back-to artifacts are missing — without
           # them the manifest would point at a version clients cannot fetch.
-          if ! gsutil ls "gs://warp-releases/${CHANNEL}/${TARGET_TAG}/" >/dev/null 2>&1; then
-            echo "::error::No artifacts found at gs://warp-releases/${CHANNEL}/${TARGET_TAG}/ — cannot roll back to a tag with no published artifacts."
+          if ! gsutil ls "gs://cute-releases/${CHANNEL}/${TARGET_TAG}/" >/dev/null 2>&1; then
+            echo "::error::No artifacts found at gs://cute-releases/${CHANNEL}/${TARGET_TAG}/ — cannot roll back to a tag with no published artifacts."
             exit 1
           fi
           echo "Artifacts present. Safe to re-point manifest."

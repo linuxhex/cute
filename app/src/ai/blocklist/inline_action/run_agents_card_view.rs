@@ -276,7 +276,7 @@ fn resolve_interactive_defaults(
             // their default pre-selected. Mirrors the Oz webapp's
             // `HostSelector` initial-selection behavior.
             let default_host = oc::resolve_default_host_slug(ctx)
-                .unwrap_or_else(|| oc::ORCHESTRATION_WARP_WORKER_HOST.to_string());
+                .unwrap_or_else(|| oc::ORCHESTRATION_CUTE_WORKER_HOST.to_string());
             state.orch.set_worker_host(default_host);
         }
         if needs_env {
@@ -736,7 +736,7 @@ impl RunAgentsCardView {
         if self.handles.pickers.host_picker.is_none() {
             let initial_host = match &state.orch.execution_mode {
                 RunAgentsExecutionMode::Remote { worker_host, .. } => worker_host.as_str(),
-                RunAgentsExecutionMode::Local => oc::ORCHESTRATION_WARP_WORKER_HOST,
+                RunAgentsExecutionMode::Local => oc::ORCHESTRATION_CUTE_WORKER_HOST,
             };
             let handle = ctx.add_typed_action_view(HostPicker::new);
             // Open upward so the menu doesn't overlap pickers below it,

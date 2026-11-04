@@ -367,7 +367,7 @@ class Request(_message.Message):
         agent_name: str
         def __init__(self, conversation_id: _Optional[str] = ..., logging: _Optional[_Mapping[str, _struct_pb2.Value]] = ..., ambient_agent_task_id: _Optional[str] = ..., forked_from_conversation_id: _Optional[str] = ..., parent_agent_id: _Optional[str] = ..., agent_name: _Optional[str] = ...) -> None: ...
     class Settings(_message.Message):
-        __slots__ = ("model_config", "rules_enabled", "web_context_retrieval_enabled", "supports_parallel_tool_calls", "use_anthropic_text_editor_tools", "planning_enabled", "warp_drive_context_enabled", "supports_create_files", "supported_tools", "supports_long_running_commands", "should_preserve_file_content_in_history", "supports_todos_ui", "supports_linked_code_blocks", "supports_started_child_task_message", "supports_suggest_prompt", "supports_read_image_files", "supports_reasoning_message", "api_keys", "autonomy_level", "isolation_level", "web_search_enabled", "supported_cli_agent_tools", "supports_v4a_file_diffs", "supports_summarization_via_message_replacement", "supports_bundled_skills", "supports_research_agent", "supports_orchestration_v2")
+        __slots__ = ("model_config", "rules_enabled", "web_context_retrieval_enabled", "supports_parallel_tool_calls", "use_anthropic_text_editor_tools", "planning_enabled", "cute_drive_context_enabled", "supports_create_files", "supported_tools", "supports_long_running_commands", "should_preserve_file_content_in_history", "supports_todos_ui", "supports_linked_code_blocks", "supports_started_child_task_message", "supports_suggest_prompt", "supports_read_image_files", "supports_reasoning_message", "api_keys", "autonomy_level", "isolation_level", "web_search_enabled", "supported_cli_agent_tools", "supports_v4a_file_diffs", "supports_summarization_via_message_replacement", "supports_bundled_skills", "supports_research_agent", "supports_orchestration_v2")
         class ModelConfig(_message.Message):
             __slots__ = ("base", "planning", "coding", "cli_agent", "computer_use_agent")
             BASE_FIELD_NUMBER: _ClassVar[int]
@@ -382,7 +382,7 @@ class Request(_message.Message):
             computer_use_agent: str
             def __init__(self, base: _Optional[str] = ..., planning: _Optional[str] = ..., coding: _Optional[str] = ..., cli_agent: _Optional[str] = ..., computer_use_agent: _Optional[str] = ...) -> None: ...
         class ApiKeys(_message.Message):
-            __slots__ = ("anthropic", "openai", "google", "open_router", "allow_use_of_warp_credits", "aws_credentials")
+            __slots__ = ("anthropic", "openai", "google", "open_router", "allow_use_of_cute_credits", "aws_credentials")
             class AWSCredentials(_message.Message):
                 __slots__ = ("access_key", "secret_key", "session_token", "region")
                 ACCESS_KEY_FIELD_NUMBER: _ClassVar[int]
@@ -398,22 +398,22 @@ class Request(_message.Message):
             OPENAI_FIELD_NUMBER: _ClassVar[int]
             GOOGLE_FIELD_NUMBER: _ClassVar[int]
             OPEN_ROUTER_FIELD_NUMBER: _ClassVar[int]
-            ALLOW_USE_OF_WARP_CREDITS_FIELD_NUMBER: _ClassVar[int]
+            ALLOW_USE_OF_CUTE_CREDITS_FIELD_NUMBER: _ClassVar[int]
             AWS_CREDENTIALS_FIELD_NUMBER: _ClassVar[int]
             anthropic: str
             openai: str
             google: str
             open_router: str
-            allow_use_of_warp_credits: bool
+            allow_use_of_cute_credits: bool
             aws_credentials: Request.Settings.ApiKeys.AWSCredentials
-            def __init__(self, anthropic: _Optional[str] = ..., openai: _Optional[str] = ..., google: _Optional[str] = ..., open_router: _Optional[str] = ..., allow_use_of_warp_credits: _Optional[bool] = ..., aws_credentials: _Optional[_Union[Request.Settings.ApiKeys.AWSCredentials, _Mapping]] = ...) -> None: ...
+            def __init__(self, anthropic: _Optional[str] = ..., openai: _Optional[str] = ..., google: _Optional[str] = ..., open_router: _Optional[str] = ..., allow_use_of_cute_credits: _Optional[bool] = ..., aws_credentials: _Optional[_Union[Request.Settings.ApiKeys.AWSCredentials, _Mapping]] = ...) -> None: ...
         MODEL_CONFIG_FIELD_NUMBER: _ClassVar[int]
         RULES_ENABLED_FIELD_NUMBER: _ClassVar[int]
         WEB_CONTEXT_RETRIEVAL_ENABLED_FIELD_NUMBER: _ClassVar[int]
         SUPPORTS_PARALLEL_TOOL_CALLS_FIELD_NUMBER: _ClassVar[int]
         USE_ANTHROPIC_TEXT_EDITOR_TOOLS_FIELD_NUMBER: _ClassVar[int]
         PLANNING_ENABLED_FIELD_NUMBER: _ClassVar[int]
-        WARP_DRIVE_CONTEXT_ENABLED_FIELD_NUMBER: _ClassVar[int]
+        CUTE_DRIVE_CONTEXT_ENABLED_FIELD_NUMBER: _ClassVar[int]
         SUPPORTS_CREATE_FILES_FIELD_NUMBER: _ClassVar[int]
         SUPPORTED_TOOLS_FIELD_NUMBER: _ClassVar[int]
         SUPPORTS_LONG_RUNNING_COMMANDS_FIELD_NUMBER: _ClassVar[int]
@@ -440,7 +440,7 @@ class Request(_message.Message):
         supports_parallel_tool_calls: bool
         use_anthropic_text_editor_tools: bool
         planning_enabled: bool
-        warp_drive_context_enabled: bool
+        cute_drive_context_enabled: bool
         supports_create_files: bool
         supported_tools: _containers.RepeatedScalarFieldContainer[_task_pb2.ToolType]
         supports_long_running_commands: bool
@@ -461,7 +461,7 @@ class Request(_message.Message):
         supports_bundled_skills: bool
         supports_research_agent: bool
         supports_orchestration_v2: bool
-        def __init__(self, model_config: _Optional[_Union[Request.Settings.ModelConfig, _Mapping]] = ..., rules_enabled: _Optional[bool] = ..., web_context_retrieval_enabled: _Optional[bool] = ..., supports_parallel_tool_calls: _Optional[bool] = ..., use_anthropic_text_editor_tools: _Optional[bool] = ..., planning_enabled: _Optional[bool] = ..., warp_drive_context_enabled: _Optional[bool] = ..., supports_create_files: _Optional[bool] = ..., supported_tools: _Optional[_Iterable[_Union[_task_pb2.ToolType, str]]] = ..., supports_long_running_commands: _Optional[bool] = ..., should_preserve_file_content_in_history: _Optional[bool] = ..., supports_todos_ui: _Optional[bool] = ..., supports_linked_code_blocks: _Optional[bool] = ..., supports_started_child_task_message: _Optional[bool] = ..., supports_suggest_prompt: _Optional[bool] = ..., supports_read_image_files: _Optional[bool] = ..., supports_reasoning_message: _Optional[bool] = ..., api_keys: _Optional[_Union[Request.Settings.ApiKeys, _Mapping]] = ..., autonomy_level: _Optional[_Union[AutonomyLevel, str]] = ..., isolation_level: _Optional[_Union[IsolationLevel, str]] = ..., web_search_enabled: _Optional[bool] = ..., supported_cli_agent_tools: _Optional[_Iterable[_Union[_task_pb2.ToolType, str]]] = ..., supports_v4a_file_diffs: _Optional[bool] = ..., supports_summarization_via_message_replacement: _Optional[bool] = ..., supports_bundled_skills: _Optional[bool] = ..., supports_research_agent: _Optional[bool] = ..., supports_orchestration_v2: _Optional[bool] = ...) -> None: ...
+        def __init__(self, model_config: _Optional[_Union[Request.Settings.ModelConfig, _Mapping]] = ..., rules_enabled: _Optional[bool] = ..., web_context_retrieval_enabled: _Optional[bool] = ..., supports_parallel_tool_calls: _Optional[bool] = ..., use_anthropic_text_editor_tools: _Optional[bool] = ..., planning_enabled: _Optional[bool] = ..., cute_drive_context_enabled: _Optional[bool] = ..., supports_create_files: _Optional[bool] = ..., supported_tools: _Optional[_Iterable[_Union[_task_pb2.ToolType, str]]] = ..., supports_long_running_commands: _Optional[bool] = ..., should_preserve_file_content_in_history: _Optional[bool] = ..., supports_todos_ui: _Optional[bool] = ..., supports_linked_code_blocks: _Optional[bool] = ..., supports_started_child_task_message: _Optional[bool] = ..., supports_suggest_prompt: _Optional[bool] = ..., supports_read_image_files: _Optional[bool] = ..., supports_reasoning_message: _Optional[bool] = ..., api_keys: _Optional[_Union[Request.Settings.ApiKeys, _Mapping]] = ..., autonomy_level: _Optional[_Union[AutonomyLevel, str]] = ..., isolation_level: _Optional[_Union[IsolationLevel, str]] = ..., web_search_enabled: _Optional[bool] = ..., supported_cli_agent_tools: _Optional[_Iterable[_Union[_task_pb2.ToolType, str]]] = ..., supports_v4a_file_diffs: _Optional[bool] = ..., supports_summarization_via_message_replacement: _Optional[bool] = ..., supports_bundled_skills: _Optional[bool] = ..., supports_research_agent: _Optional[bool] = ..., supports_orchestration_v2: _Optional[bool] = ...) -> None: ...
     class MCPContext(_message.Message):
         __slots__ = ("resources", "tools", "servers")
         class MCPResource(_message.Message):

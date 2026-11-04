@@ -1,7 +1,7 @@
 // The request types for the multi-agent API.
 edition = "2023";
 
-package warp.multi_agent.v1;
+package cute.multi_agent.v1;
 
 import "google/protobuf/empty.proto";
 import "google/protobuf/go_features.proto";
@@ -16,7 +16,7 @@ import "task.proto";
 import "skill.proto";
 import "orchestration.proto";
 
-option go_package = "github.com/warpdotdev/warp-proto-apis/apis/multi_agent/v1/gen/go;v1";
+option go_package = "github.com/cute-dev/cute-proto-apis/apis/multi_agent/v1/gen/go;v1";
 option features.(pb.go).api_level = API_OPAQUE;
 
 // The main request type. Every multi-agent API call begins with a `Request`.
@@ -211,7 +211,7 @@ message Request {
       message AgenticOnboardingKickoff {}
     }
     
-    // A query to perform an automatic code diff e.g. Warp detects compilation errors
+    // A query to perform an automatic code diff e.g. Cute detects compilation errors
     // in the last run block, and surfaces relevant a code diff to show to the user.
     message AutoCodeDiffQuery { string query = 1 [ (sensitive) = true ]; }
 
@@ -233,7 +233,7 @@ message Request {
       string url = 1 [ (sensitive) = true ];
     }
 
-    // An input to create a development environment. This will override the query with a hardcoded prompt to set up a warp environment.
+    // An input to create a development environment. This will override the query with a hardcoded prompt to set up a cute environment.
     message CreateEnvironment {
       repeated string repo_paths = 1 [ (sensitive) = true ];
     }
@@ -366,8 +366,8 @@ message Request {
     // If `true`, planning is never suggested.
     bool planning_enabled = 6;
 
-    // If `true`, the user's Warp Drive contents can be used as Agent Mode context.
-    bool warp_drive_context_enabled = 7;
+    // If `true`, the user's Cute Drive contents can be used as Agent Mode context.
+    bool cute_drive_context_enabled = 7;
 
     // If `true`, the `ApplyFileDiffs` tool call may use the `new_files` argument for creating
     // files. Otherwise, new files are created by emitting a diff with an empty `search` field.
@@ -415,7 +415,7 @@ message Request {
     bool supports_reasoning_message = 17;
 
     // Optional user-provided API keys for LLM providers.
-    // If provided, these keys will be used instead of Warp's default keys.
+    // If provided, these keys will be used instead of Cute's default keys.
     ApiKeys api_keys = 18;
 
     AutonomyLevel autonomy_level = 19;
@@ -447,7 +447,7 @@ message Request {
     // A registry of custom model providers configured by the user.
     CustomModelProviders custom_model_providers = 28;
 
-    // The model IDs provided in the model config can either be a warp-hosted model ID
+    // The model IDs provided in the model config can either be a cute-hosted model ID
     // (e.g. "gemini-2.5-pro") or the `config_key` for a model provided in
     // `custom_model_providers`.
     message ModelConfig {
@@ -477,10 +477,10 @@ message Request {
       string google = 3 [ (sensitive) = true ];
       string open_router = 4 [ (sensitive) = true ];
 
-      // If `true`, the client allows LLM calls to fall back to Warp credits.
+      // If `true`, the client allows LLM calls to fall back to Cute credits.
       // Note that this setting applies to both user-provided keys and custom
       // endpoints. It lives on the ApiKeys message for legacy reasons.
-      bool allow_use_of_warp_credits = 5;
+      bool allow_use_of_cute_credits = 5;
 
       // Optional AWS credentials (e.g. for Bedrock).
       AWSCredentials aws_credentials = 6;

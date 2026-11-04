@@ -152,7 +152,7 @@ impl From<SkillScope> for api::skill_descriptor::Scope {
 impl From<SkillProvider> for api::skill_descriptor::Provider {
     fn from(scope: SkillProvider) -> Self {
         let provider_type: api::skill_descriptor::provider::Type = match scope {
-            SkillProvider::Warp => api::skill_descriptor::provider::Type::Warp(()),
+            SkillProvider::Cute => api::skill_descriptor::provider::Type::Cute(()),
             SkillProvider::Agents => api::skill_descriptor::provider::Type::Agents(()),
             SkillProvider::Claude => api::skill_descriptor::provider::Type::Claude(()),
             SkillProvider::Codex => api::skill_descriptor::provider::Type::Codex(()),
@@ -246,7 +246,7 @@ fn convert_provider(
     };
 
     match provider_type {
-        api::skill_descriptor::provider::Type::Warp(_) => Ok(SkillProvider::Warp),
+        api::skill_descriptor::provider::Type::Cute(_) => Ok(SkillProvider::Cute),
         api::skill_descriptor::provider::Type::Agents(_) => Ok(SkillProvider::Agents),
         api::skill_descriptor::provider::Type::Claude(_) => Ok(SkillProvider::Claude),
         api::skill_descriptor::provider::Type::Codex(_) => Ok(SkillProvider::Codex),

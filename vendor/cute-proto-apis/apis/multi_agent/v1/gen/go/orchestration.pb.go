@@ -1451,14 +1451,14 @@ var File_orchestration_proto protoreflect.FileDescriptor
 
 const file_orchestration_proto_rawDesc = "" +
 	"\n" +
-	"\x13orchestration.proto\x12\x13warp.multi_agent.v1\x1a!google/protobuf/go_features.proto\"\x87\x03\n" +
+	"\x13orchestration.proto\x12\x13cute.multi_agent.v1\x1a!google/protobuf/go_features.proto\"\x87\x03\n" +
 	"\aHarness\x121\n" +
-	"\x02oz\x18\x01 \x01(\v2\x1f.warp.multi_agent.v1.Harness.OzH\x00R\x02oz\x12J\n" +
-	"\vclaude_code\x18\x02 \x01(\v2'.warp.multi_agent.v1.Harness.ClaudeCodeH\x00R\n" +
+	"\x02oz\x18\x01 \x01(\v2\x1f.cute.multi_agent.v1.Harness.OzH\x00R\x02oz\x12J\n" +
+	"\vclaude_code\x18\x02 \x01(\v2'.cute.multi_agent.v1.Harness.ClaudeCodeH\x00R\n" +
 	"claudeCode\x12D\n" +
-	"\topen_code\x18\x03 \x01(\v2%.warp.multi_agent.v1.Harness.OpenCodeH\x00R\bopenCode\x12=\n" +
-	"\x06gemini\x18\x04 \x01(\v2#.warp.multi_agent.v1.Harness.GeminiH\x00R\x06gemini\x12:\n" +
-	"\x05codex\x18\x05 \x01(\v2\".warp.multi_agent.v1.Harness.CodexH\x00R\x05codex\x1a\x04\n" +
+	"\topen_code\x18\x03 \x01(\v2%.cute.multi_agent.v1.Harness.OpenCodeH\x00R\bopenCode\x12=\n" +
+	"\x06gemini\x18\x04 \x01(\v2#.cute.multi_agent.v1.Harness.GeminiH\x00R\x06gemini\x12:\n" +
+	"\x05codex\x18\x05 \x01(\v2\".cute.multi_agent.v1.Harness.CodexH\x00R\x05codex\x1a\x04\n" +
 	"\x02Oz\x1a\f\n" +
 	"\n" +
 	"ClaudeCode\x1a\n" +
@@ -1469,9 +1469,9 @@ const file_orchestration_proto_rawDesc = "" +
 	"\avariant\"\xe8\x02\n" +
 	"\x13OrchestrationConfig\x12\x19\n" +
 	"\bmodel_id\x18\x01 \x01(\tR\amodelId\x126\n" +
-	"\aharness\x18\x02 \x01(\v2\x1c.warp.multi_agent.v1.HarnessR\aharness\x12F\n" +
-	"\x05local\x18\x03 \x01(\v2..warp.multi_agent.v1.OrchestrationConfig.LocalH\x00R\x05local\x12I\n" +
-	"\x06remote\x18\x04 \x01(\v2/.warp.multi_agent.v1.OrchestrationConfig.RemoteH\x00R\x06remote\x1a\a\n" +
+	"\aharness\x18\x02 \x01(\v2\x1c.cute.multi_agent.v1.HarnessR\aharness\x12F\n" +
+	"\x05local\x18\x03 \x01(\v2..cute.multi_agent.v1.OrchestrationConfig.LocalH\x00R\x05local\x12I\n" +
+	"\x06remote\x18\x04 \x01(\v2/.cute.multi_agent.v1.OrchestrationConfig.RemoteH\x00R\x06remote\x1a\a\n" +
 	"\x05Local\x1aP\n" +
 	"\x06Remote\x12%\n" +
 	"\x0eenvironment_id\x18\x01 \x01(\tR\renvironmentId\x12\x1f\n" +
@@ -1479,53 +1479,53 @@ const file_orchestration_proto_rawDesc = "" +
 	"workerHostB\x10\n" +
 	"\x0eexecution_mode\"\xe5\x01\n" +
 	"\x13OrchestrationStatus\x12O\n" +
-	"\bapproved\x18\x01 \x01(\v21.warp.multi_agent.v1.OrchestrationStatus.ApprovedH\x00R\bapproved\x12X\n" +
-	"\vdisapproved\x18\x02 \x01(\v24.warp.multi_agent.v1.OrchestrationStatus.DisapprovedH\x00R\vdisapproved\x1a\n" +
+	"\bapproved\x18\x01 \x01(\v21.cute.multi_agent.v1.OrchestrationStatus.ApprovedH\x00R\bapproved\x12X\n" +
+	"\vdisapproved\x18\x02 \x01(\v24.cute.multi_agent.v1.OrchestrationStatus.DisapprovedH\x00R\vdisapproved\x1a\n" +
 	"\n" +
 	"\bApproved\x1a\r\n" +
 	"\vDisapprovedB\b\n" +
 	"\x06status\"\xb8\x01\n" +
 	"\x19OrchestrationConfigUpdate\x12\x17\n" +
 	"\aplan_id\x18\x01 \x01(\tR\x06planId\x12@\n" +
-	"\x06config\x18\x02 \x01(\v2(.warp.multi_agent.v1.OrchestrationConfigR\x06config\x12@\n" +
-	"\x06status\x18\x03 \x01(\v2(.warp.multi_agent.v1.OrchestrationStatusR\x06status\"\xba\x01\n" +
+	"\x06config\x18\x02 \x01(\v2(.cute.multi_agent.v1.OrchestrationConfigR\x06config\x12@\n" +
+	"\x06status\x18\x03 \x01(\v2(.cute.multi_agent.v1.OrchestrationStatusR\x06status\"\xba\x01\n" +
 	"\x1bOrchestrationConfigSnapshot\x12\x17\n" +
 	"\aplan_id\x18\x01 \x01(\tR\x06planId\x12@\n" +
-	"\x06config\x18\x02 \x01(\v2(.warp.multi_agent.v1.OrchestrationConfigR\x06config\x12@\n" +
-	"\x06status\x18\x03 \x01(\v2(.warp.multi_agent.v1.OrchestrationStatusR\x06statusBMZCgithub.com/warpdotdev/warp-proto-apis/apis/multi_agent/v1/gen/go;v1\x92\x03\x05\xd2>\x02\x10\x03b\beditionsp\xe8\a"
+	"\x06config\x18\x02 \x01(\v2(.cute.multi_agent.v1.OrchestrationConfigR\x06config\x12@\n" +
+	"\x06status\x18\x03 \x01(\v2(.cute.multi_agent.v1.OrchestrationStatusR\x06statusBMZCgithub.com/cute-dev/cute-proto-apis/apis/multi_agent/v1/gen/go;v1\x92\x03\x05\xd2>\x02\x10\x03b\beditionsp\xe8\a"
 
 var file_orchestration_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_orchestration_proto_goTypes = []any{
-	(*Harness)(nil),                         // 0: warp.multi_agent.v1.Harness
-	(*OrchestrationConfig)(nil),             // 1: warp.multi_agent.v1.OrchestrationConfig
-	(*OrchestrationStatus)(nil),             // 2: warp.multi_agent.v1.OrchestrationStatus
-	(*OrchestrationConfigUpdate)(nil),       // 3: warp.multi_agent.v1.OrchestrationConfigUpdate
-	(*OrchestrationConfigSnapshot)(nil),     // 4: warp.multi_agent.v1.OrchestrationConfigSnapshot
-	(*Harness_Oz)(nil),                      // 5: warp.multi_agent.v1.Harness.Oz
-	(*Harness_ClaudeCode)(nil),              // 6: warp.multi_agent.v1.Harness.ClaudeCode
-	(*Harness_OpenCode)(nil),                // 7: warp.multi_agent.v1.Harness.OpenCode
-	(*Harness_Gemini)(nil),                  // 8: warp.multi_agent.v1.Harness.Gemini
-	(*Harness_Codex)(nil),                   // 9: warp.multi_agent.v1.Harness.Codex
-	(*OrchestrationConfig_Local)(nil),       // 10: warp.multi_agent.v1.OrchestrationConfig.Local
-	(*OrchestrationConfig_Remote)(nil),      // 11: warp.multi_agent.v1.OrchestrationConfig.Remote
-	(*OrchestrationStatus_Approved)(nil),    // 12: warp.multi_agent.v1.OrchestrationStatus.Approved
-	(*OrchestrationStatus_Disapproved)(nil), // 13: warp.multi_agent.v1.OrchestrationStatus.Disapproved
+	(*Harness)(nil),                         // 0: cute.multi_agent.v1.Harness
+	(*OrchestrationConfig)(nil),             // 1: cute.multi_agent.v1.OrchestrationConfig
+	(*OrchestrationStatus)(nil),             // 2: cute.multi_agent.v1.OrchestrationStatus
+	(*OrchestrationConfigUpdate)(nil),       // 3: cute.multi_agent.v1.OrchestrationConfigUpdate
+	(*OrchestrationConfigSnapshot)(nil),     // 4: cute.multi_agent.v1.OrchestrationConfigSnapshot
+	(*Harness_Oz)(nil),                      // 5: cute.multi_agent.v1.Harness.Oz
+	(*Harness_ClaudeCode)(nil),              // 6: cute.multi_agent.v1.Harness.ClaudeCode
+	(*Harness_OpenCode)(nil),                // 7: cute.multi_agent.v1.Harness.OpenCode
+	(*Harness_Gemini)(nil),                  // 8: cute.multi_agent.v1.Harness.Gemini
+	(*Harness_Codex)(nil),                   // 9: cute.multi_agent.v1.Harness.Codex
+	(*OrchestrationConfig_Local)(nil),       // 10: cute.multi_agent.v1.OrchestrationConfig.Local
+	(*OrchestrationConfig_Remote)(nil),      // 11: cute.multi_agent.v1.OrchestrationConfig.Remote
+	(*OrchestrationStatus_Approved)(nil),    // 12: cute.multi_agent.v1.OrchestrationStatus.Approved
+	(*OrchestrationStatus_Disapproved)(nil), // 13: cute.multi_agent.v1.OrchestrationStatus.Disapproved
 }
 var file_orchestration_proto_depIdxs = []int32{
-	5,  // 0: warp.multi_agent.v1.Harness.oz:type_name -> warp.multi_agent.v1.Harness.Oz
-	6,  // 1: warp.multi_agent.v1.Harness.claude_code:type_name -> warp.multi_agent.v1.Harness.ClaudeCode
-	7,  // 2: warp.multi_agent.v1.Harness.open_code:type_name -> warp.multi_agent.v1.Harness.OpenCode
-	8,  // 3: warp.multi_agent.v1.Harness.gemini:type_name -> warp.multi_agent.v1.Harness.Gemini
-	9,  // 4: warp.multi_agent.v1.Harness.codex:type_name -> warp.multi_agent.v1.Harness.Codex
-	0,  // 5: warp.multi_agent.v1.OrchestrationConfig.harness:type_name -> warp.multi_agent.v1.Harness
-	10, // 6: warp.multi_agent.v1.OrchestrationConfig.local:type_name -> warp.multi_agent.v1.OrchestrationConfig.Local
-	11, // 7: warp.multi_agent.v1.OrchestrationConfig.remote:type_name -> warp.multi_agent.v1.OrchestrationConfig.Remote
-	12, // 8: warp.multi_agent.v1.OrchestrationStatus.approved:type_name -> warp.multi_agent.v1.OrchestrationStatus.Approved
-	13, // 9: warp.multi_agent.v1.OrchestrationStatus.disapproved:type_name -> warp.multi_agent.v1.OrchestrationStatus.Disapproved
-	1,  // 10: warp.multi_agent.v1.OrchestrationConfigUpdate.config:type_name -> warp.multi_agent.v1.OrchestrationConfig
-	2,  // 11: warp.multi_agent.v1.OrchestrationConfigUpdate.status:type_name -> warp.multi_agent.v1.OrchestrationStatus
-	1,  // 12: warp.multi_agent.v1.OrchestrationConfigSnapshot.config:type_name -> warp.multi_agent.v1.OrchestrationConfig
-	2,  // 13: warp.multi_agent.v1.OrchestrationConfigSnapshot.status:type_name -> warp.multi_agent.v1.OrchestrationStatus
+	5,  // 0: cute.multi_agent.v1.Harness.oz:type_name -> cute.multi_agent.v1.Harness.Oz
+	6,  // 1: cute.multi_agent.v1.Harness.claude_code:type_name -> cute.multi_agent.v1.Harness.ClaudeCode
+	7,  // 2: cute.multi_agent.v1.Harness.open_code:type_name -> cute.multi_agent.v1.Harness.OpenCode
+	8,  // 3: cute.multi_agent.v1.Harness.gemini:type_name -> cute.multi_agent.v1.Harness.Gemini
+	9,  // 4: cute.multi_agent.v1.Harness.codex:type_name -> cute.multi_agent.v1.Harness.Codex
+	0,  // 5: cute.multi_agent.v1.OrchestrationConfig.harness:type_name -> cute.multi_agent.v1.Harness
+	10, // 6: cute.multi_agent.v1.OrchestrationConfig.local:type_name -> cute.multi_agent.v1.OrchestrationConfig.Local
+	11, // 7: cute.multi_agent.v1.OrchestrationConfig.remote:type_name -> cute.multi_agent.v1.OrchestrationConfig.Remote
+	12, // 8: cute.multi_agent.v1.OrchestrationStatus.approved:type_name -> cute.multi_agent.v1.OrchestrationStatus.Approved
+	13, // 9: cute.multi_agent.v1.OrchestrationStatus.disapproved:type_name -> cute.multi_agent.v1.OrchestrationStatus.Disapproved
+	1,  // 10: cute.multi_agent.v1.OrchestrationConfigUpdate.config:type_name -> cute.multi_agent.v1.OrchestrationConfig
+	2,  // 11: cute.multi_agent.v1.OrchestrationConfigUpdate.status:type_name -> cute.multi_agent.v1.OrchestrationStatus
+	1,  // 12: cute.multi_agent.v1.OrchestrationConfigSnapshot.config:type_name -> cute.multi_agent.v1.OrchestrationConfig
+	2,  // 13: cute.multi_agent.v1.OrchestrationConfigSnapshot.status:type_name -> cute.multi_agent.v1.OrchestrationStatus
 	14, // [14:14] is the sub-list for method output_type
 	14, // [14:14] is the sub-list for method input_type
 	14, // [14:14] is the sub-list for extension type_name

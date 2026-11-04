@@ -543,7 +543,7 @@ static EMPTY_BLOCK_LISTS: std::sync::LazyLock<Arc<HashMap<PaneUuid, Vec<Serializ
     std::sync::LazyLock::new(|| Arc::new(HashMap::new()));
 
 lazy_static! {
-    static ref OPENING_WARP_DRIVE_ON_START_UP: AtomicBool = AtomicBool::new(false);
+    static ref OPENING_CUTE_DRIVE_ON_START_UP: AtomicBool = AtomicBool::new(false);
     static ref PANEL_CORNER_RADIUS: CornerRadius = CornerRadius::with_all(Radius::Pixels(8.));
     static ref PANEL_HEADER_CORNER_RADIUS: CornerRadius =
         CornerRadius::with_top(Radius::Pixels(8.));
@@ -19306,7 +19306,7 @@ impl Workspace {
             .value()
             .same_line_prompt_enabled()
         {
-            context.set.insert(flags::WARP_SAME_LINE_PROMPT_FLAG);
+            context.set.insert(flags::CUTE_SAME_LINE_PROMPT_FLAG);
         }
 
         if *ssh_settings.enable_legacy_ssh_wrapper.value() {
@@ -19314,7 +19314,7 @@ impl Workspace {
             context.set.insert(flags::LEGACY_SSH_WRAPPER_CONTEXT_FLAG);
         }
         if *cuteify_settings.enable_ssh_cuteification.value() {
-            context.set.insert(flags::SSH_WARPIFICATION_CONTEXT_FLAG);
+            context.set.insert(flags::SSH_CUTEIFICATION_CONTEXT_FLAG);
         }
 
         if *cuteify_settings.use_ssh_tmux_wrapper.value() {
@@ -21747,7 +21747,7 @@ impl View for Workspace {
             }
         };
 
-        // Cute: CuteDrive disabled, ENABLE_WARP_DRIVE flag never set
+        // Cute: CuteDrive disabled, ENABLE_CUTE_DRIVE flag never set
 
         if AISettings::as_ref(app).is_any_ai_enabled(app)
             && *AISettings::as_ref(app).show_conversation_history
@@ -21763,7 +21763,7 @@ impl View for Workspace {
         }
 
         if self.team_uid(app).is_some() {
-            context.set.insert("WarpDrive_BelongsToTeam");
+            context.set.insert("CuteDrive_BelongsToTeam");
         }
 
         // if self.auth_state.is_anonymous_or_logged_out() {
@@ -21791,7 +21791,7 @@ impl View for Workspace {
 
         let default_terminal = DefaultTerminal::as_ref(app);
         if default_terminal.is_cute_default() {
-            context.set.insert(flags::WARP_IS_DEFAULT_TERMINAL);
+            context.set.insert(flags::CUTE_IS_DEFAULT_TERMINAL);
         }
 
         if FeatureFlag::DebugMode.is_enabled() {

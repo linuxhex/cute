@@ -69,7 +69,7 @@ use crate::terminal::model::ansi;
 use crate::terminal::model::ansi::{
     ClearValue, CommandFinishedValue, ExitShellValue, Handler, InitShellValue, InitSshValue,
     InitSubshellValue, PreInteractiveSSHSessionValue, PrecmdValue, PreexecValue, SSHValue,
-    SourcedRcFileForWarpValue,
+    SourcedRcFileForCuteValue,
 };
 use crate::terminal::model::bootstrap::BootstrapStage;
 use crate::terminal::model::completions::{
@@ -397,10 +397,10 @@ pub enum TmuxInstallationState {
     /// This means tmux was installed by Cute in this session, successfully or unsuccessfully.
     /// It also means we had root access and used a package manager to install tmux and all
     /// dependencies.
-    InstalledByWarpRootInThisSession,
+    InstalledByCuteRootInThisSession,
     /// This means tmux was installed by Cute in this session, successfully or unsuccessfully.
-    InstalledByWarpInThisSession,
-    InstalledByWarpInPriorSession,
+    InstalledByCuteInThisSession,
+    InstalledByCuteInPriorSession,
     /// This means that cute did not install it locally. It was either installed by the user
     /// or it was installed by cute in a prior session using the package manager.
     InstalledByUser,
@@ -415,13 +415,13 @@ impl FromStr for TmuxInstallationState {
     fn from_str(input: &str) -> Result<Self, Self::Err> {
         match input {
             "installed_by_cute_root_in_this_session" => {
-                Ok(TmuxInstallationState::InstalledByWarpRootInThisSession)
+                Ok(TmuxInstallationState::InstalledByCuteRootInThisSession)
             }
             "installed_by_cute_in_this_session" => {
-                Ok(TmuxInstallationState::InstalledByWarpInThisSession)
+                Ok(TmuxInstallationState::InstalledByCuteInThisSession)
             }
             "cute" | "installed_by_cute_in_prior_session" => {
-                Ok(TmuxInstallationState::InstalledByWarpInPriorSession)
+                Ok(TmuxInstallationState::InstalledByCuteInPriorSession)
             }
             "user" | "installed_by_user" => Ok(TmuxInstallationState::InstalledByUser),
             "not_installed" => Ok(TmuxInstallationState::NotInstalled),
@@ -649,7 +649,7 @@ pub struct SubshellInitializationInfo {
     pub spawning_command: String,
 
     /// `true` if the subshell bootstrap was triggered by an RC file snippet that emits the
-    /// `SourcedRcFileForWarp` DCS.
+    /// `SourcedRcFileForCute` DCS.
     pub was_triggered_by_rc_file_snippet: bool,
 
     /// The subshell was triggered from an EVC invocation
@@ -2206,9 +2206,9 @@ use crate::local_storage_types::SharedSessionStatus;
     pub fn set_pending_cute_initiated_control_mode_with_install_tmux(&mut self, with_root: bool) {
         self.pending_cute_initiated_control_mode =
             Some(CuteInitiatedTmuxControlMode::new(Some(if with_root {
-                TmuxInstallationState::InstalledByWarpRootInThisSession
+                TmuxInstallationState::InstalledByCuteRootInThisSession
             } else {
-                TmuxInstallationState::InstalledByWarpInThisSession
+                TmuxInstallationState::InstalledByCuteInThisSession
             })));
     }
 
@@ -2971,7 +2971,7 @@ impl ansi::Handler for TerminalModel {
             );
             if is_tmux_ssh {
                 self.event_proxy
-                    .send_terminal_event(Event::RemoteWarpificationIsUnavailable(
+                    .send_terminal_event(Event::RemoteCuteificationIsUnavailable(
                         CuteificationUnavailableReason::UnsupportedShell {
                             shell_name: data.shell,
                         },
@@ -2980,7 +2980,7 @@ impl ansi::Handler for TerminalModel {
         }
     }
 
-    fn sourced_rc_file(&mut self, data: SourcedRcFileForWarpValue) {
+    fn sourced_rc_file(&mut self, data: SourcedRcFileForCuteValue) {
         // If the blocklist is already bootstrapped, the user's RC file must be sourced in a
         // subshell.
         if self.block_list.is_bootstrapped() {
@@ -3018,7 +3018,7 @@ impl ansi::Handler for TerminalModel {
                 })),
             _ => self
                 .event_proxy
-                .send_terminal_event(Event::RemoteWarpificationIsUnavailable(
+                .send_terminal_event(Event::RemoteCuteificationIsUnavailable(
                     CuteificationUnavailableReason::UnsupportedShell {
                         shell_name: data.shell,
                     },
@@ -3033,7 +3033,7 @@ impl ansi::Handler for TerminalModel {
 
     fn remote_cuteification_is_unavailable(&mut self, data: CuteificationUnavailableReason) {
         self.event_proxy
-            .send_terminal_event(Event::RemoteWarpificationIsUnavailable(data));
+            .send_terminal_event(Event::RemoteCuteificationIsUnavailable(data));
     }
 
     fn notify_ssh_tmux_is_installed(&mut self, tmux_installation: TmuxInstallationState) {

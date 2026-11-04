@@ -3,7 +3,7 @@
 The workflow file format is a [yaml](https://yaml.org/) file and must have either a `.yml ` or `yaml` extension. If you're new to YAML and want to learn more, see "[Learn YAML in Y minutes](https://learnxinyminutes.com/docs/yaml/)."
 
 
-_Compatibility Note_: Warp is still in Beta and this format is subject to change.
+_Compatibility Note_: Cute is still in Beta and this format is subject to change.
 
 ####  `name`
 ---
@@ -71,7 +71,7 @@ arguments:
 
 #### `arguments.description` 
 -----
-The description of the argument. This is surfaced in both commands.dev and Warp to help users fill in Workflow arguments. Optional
+The description of the argument. This is surfaced in both commands.dev and Cute to help users fill in Workflow arguments. Optional
 
 #### `arguments.default_value`
 -----

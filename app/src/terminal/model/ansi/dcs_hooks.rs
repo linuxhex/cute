@@ -62,8 +62,8 @@ pub(super) enum DProtoHook {
     InitSubshell {
         value: InitSubshellValue,
     },
-    SourcedRcFileForWarp {
-        value: SourcedRcFileForWarpValue,
+    SourcedRcFileForCute {
+        value: SourcedRcFileForCuteValue,
     },
     InitSsh {
         value: InitSshValue,
@@ -71,7 +71,7 @@ pub(super) enum DProtoHook {
     FinishUpdate {
         value: FinishUpdateValue,
     },
-    RemoteWarpificationIsUnavailable {
+    RemoteCuteificationIsUnavailable {
         // If a value is provided, it's suggesting a way to install TMUX on the remote.
         value: CuteificationUnavailableReason,
     },
@@ -99,10 +99,10 @@ impl DProtoHook {
             DProtoHook::InputBuffer { .. } => "InputBuffer",
             DProtoHook::Clear { .. } => "Clear",
             DProtoHook::InitSubshell { .. } => "InitSubshell",
-            DProtoHook::SourcedRcFileForWarp { .. } => "SourcedRcFileForWarp",
+            DProtoHook::SourcedRcFileForCute { .. } => "SourcedRcFileForCute",
             DProtoHook::InitSsh { .. } => "InitSsh",
             DProtoHook::FinishUpdate { .. } => "FinishUpdate",
-            DProtoHook::RemoteWarpificationIsUnavailable { .. } => {
+            DProtoHook::RemoteCuteificationIsUnavailable { .. } => {
                 "RemoteCuteificationIsUnavailable"
             }
             DProtoHook::SshTmuxInstaller { .. } => "SshTmuxInstaller",
@@ -145,7 +145,7 @@ impl DProtoHook {
             "InitSubshell" => Some(DProtoHook::InitSubshell {
                 value: Default::default(),
             }),
-            "SourcedRcFileForWarp" => Some(DProtoHook::SourcedRcFileForWarp {
+            "SourcedRcFileForCute" => Some(DProtoHook::SourcedRcFileForCute {
                 value: Default::default(),
             }),
             "InitSsh" => Some(DProtoHook::InitSsh {
@@ -658,7 +658,7 @@ pub struct InitSubshellValue {
 /// created; if the session is for a subshell, this triggers Cute's bootstrap process.
 /// Otherwise, it's ignored.
 #[derive(Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
-pub struct SourcedRcFileForWarpValue {
+pub struct SourcedRcFileForCuteValue {
     pub shell: String,
     pub uname: Option<String>,
     pub tmux: Option<bool>,

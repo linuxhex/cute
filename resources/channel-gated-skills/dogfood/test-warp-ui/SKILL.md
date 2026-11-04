@@ -1,25 +1,25 @@
 ---
-name: test-warp-ui
+name: test-cute-ui
 description: >
-  Guides testing Warp UI features and changes using the computer use tool.
+  Guides testing Cute UI features and changes using the computer use tool.
   Use this skill only when the computer_use tool is available to the agent.
-  Covers launching Warp and verifying UI behavior.
+  Covers launching Cute and verifying UI behavior.
 user-invocable: false
 ---
 
-# Computer Use for Warp UI Testing
+# Computer Use for Cute UI Testing
 
-Use the `computer_use` tool to visually test that Warp looks and behaves as intended after UI changes.
+Use the `computer_use` tool to visually test that Cute looks and behaves as intended after UI changes.
 
-## Running Warp
+## Running Cute
 
-Launch Warp from the repository root with:
+Launch Cute from the repository root with:
 
 ```bash
-cargo run -- --api-key $STAGING_USER_WARP_API_KEY
+cargo run -- --api-key $STAGING_USER_CUTE_API_KEY
 ```
 
-The `--api-key` flag authenticates using the API key from the `STAGING_USER_WARP_API_KEY` environment variable, so the app starts directly without interactive login prompts.
+The `--api-key` flag authenticates using the API key from the `STAGING_USER_CUTE_API_KEY` environment variable, so the app starts directly without interactive login prompts.
 
 Initial builds may take several minutes; subsequent incremental builds are faster.
 
@@ -41,7 +41,7 @@ Keep mocked changes minimal and focused — only change what's necessary to reac
 
 Call the `computer_use` tool with a task description that includes:
 
-- The command to build and launch Warp (typically `cargo run -- --api-key $STAGING_USER_WARP_API_KEY` from the repo root)
+- The command to build and launch Cute (typically `cargo run -- --api-key $STAGING_USER_CUTE_API_KEY` from the repo root)
 - Step-by-step instructions for navigating to the UI being tested
 - **Specific observations to report**: describe exactly what elements, text, colors, layout, or states the tool should observe and describe back
 - Do **not** include expected values in the task — the tool should report what it sees, not judge correctness

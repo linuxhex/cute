@@ -2,7 +2,7 @@
 
 #import "services.h"
 
-@implementation WarpServicesProvider
+@implementation CuteServicesProvider
 
 // Opens a new tab for each file URL in the pasteboard, with the initial
 // directory set to the provided path (or parent directory, if the path
@@ -32,7 +32,7 @@
             [filePaths addObject:url.path];
         }
 
-        NSMutableArray<NSURL *> *warpUrls = [NSMutableArray array];
+        NSMutableArray<NSURL *> *cuteUrls = [NSMutableArray array];
         for (NSString *path in filePaths) {
             NSURLComponents *components = [[[NSURLComponents alloc] init] autorelease];
             NSString *scheme = cute_services_provider_custom_url_scheme();
@@ -42,20 +42,20 @@
             NSMutableArray *queryItems = [NSMutableArray array];
             [queryItems addObject:[NSURLQueryItem queryItemWithName:@"path" value:path]];
             [components setQueryItems:queryItems];
-            [warpUrls addObject:components.URL];
+            [cuteUrls addObject:components.URL];
         };
 
         NSApplication *app = [NSApplication sharedApplication];
-        cute_app_open_urls(app, warpUrls);
+        cute_app_open_urls(app, cuteUrls);
     }
 }
 
 @end
 
-// Creates a new WarpServicesProvider and registers it as the global services
+// Creates a new CuteServicesProvider and registers it as the global services
 // provider for the application
 void cute_register_services_provider() {
-    WarpServicesProvider *provider = [[WarpServicesProvider alloc] init];
+    CuteServicesProvider *provider = [[CuteServicesProvider alloc] init];
 
     // Set the global NSServices provider for the application.  This holds a
     // strong reference to the provider, so we don't have to worry about it

@@ -120,7 +120,7 @@ pub enum AgentManagementTelemetryEvent {
     SlashCommandContinueLocally,
     /// User clicked "Open in Cute" in the tombstone (wasm)
     #[cfg(target_family = "wasm")]
-    TombstoneOpenInWarp,
+    TombstoneOpenInCute,
     /// User cancelled a cloud run
     CloudRunCancelled { task_id: String },
     /// User forked a conversation

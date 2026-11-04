@@ -806,7 +806,7 @@ impl ConvertAPIToolCallToAIAgentAction for api::message::ToolCall {
                             agent_run_id,
                         }
                     }
-                    Some(Metadata::WarpDocumentationSearch(_)) => {
+                    Some(Metadata::CuteDocumentationSearch(_)) => {
                         SubagentType::CuteDocumentationSearch
                     }
                     None => SubagentType::Unknown,

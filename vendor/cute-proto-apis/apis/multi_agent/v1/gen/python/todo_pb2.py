@@ -24,7 +24,7 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\ntodo.proto\x12\x13warp.multi_agent.v1\":\n\x08TodoItem\x12\n\n\x02id\x18\x01 \x01(\t\x12\r\n\x05title\x18\x02 \x01(\t\x12\x13\n\x0b\x64\x65scription\x18\x03 \x01(\t\"F\n\x0e\x43reateTodoList\x12\x34\n\rinitial_todos\x18\x01 \x03(\x0b\x32\x1d.warp.multi_agent.v1.TodoItem\"R\n\x12UpdatePendingTodos\x12<\n\x15updated_pending_todos\x18\x01 \x03(\x0b\x32\x1d.warp.multi_agent.v1.TodoItem\"&\n\x12MarkTodosCompleted\x12\x10\n\x08todo_ids\x18\x01 \x03(\tb\x08\x65\x64itionsp\xe8\x07')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\ntodo.proto\x12\x13cute.multi_agent.v1\":\n\x08TodoItem\x12\n\n\x02id\x18\x01 \x01(\t\x12\r\n\x05title\x18\x02 \x01(\t\x12\x13\n\x0b\x64\x65scription\x18\x03 \x01(\t\"F\n\x0e\x43reateTodoList\x12\x34\n\rinitial_todos\x18\x01 \x03(\x0b\x32\x1d.cute.multi_agent.v1.TodoItem\"R\n\x12UpdatePendingTodos\x12<\n\x15updated_pending_todos\x18\x01 \x03(\x0b\x32\x1d.cute.multi_agent.v1.TodoItem\"&\n\x12MarkTodosCompleted\x12\x10\n\x08todo_ids\x18\x01 \x03(\tb\x08\x65\x64itionsp\xe8\x07')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)

@@ -18,7 +18,7 @@ on:
           - github_hosted
   workflow_call:
 
-name: Warp CI
+name: Cute CI
 
 env:
   CARGO_TERM_COLOR: always
@@ -31,7 +31,7 @@ env:
   RUSTFLAGS: -C debuginfo=line-tables-only --cfg=web_sys_unstable_apis
   # Ensure we open up real windows that render their contents via the GPU,
   # so that we can exercise the actual rendering logic.
-  WARPUI_USE_REAL_DISPLAY_IN_INTEGRATION_TESTS: 1
+  CUTEUI_USE_REAL_DISPLAY_IN_INTEGRATION_TESTS: 1
 
 concurrency:
   # Cancel any outstanding CI workflow runs against the same PR.
@@ -124,7 +124,7 @@ jobs:
             runner: windows-latest-large
             # We don't (yet) have any self-hosted Windows runners.
             is_self_hosted: false
-            extra_test_args: "--exclude command-signatures-v2 --exclude warp_js"
+            extra_test_args: "--exclude command-signatures-v2"
     runs-on: ${{ matrix.runner }}
     needs: params
     # Make sure an ID token is created with the necessary permissions to use
@@ -229,7 +229,7 @@ jobs:
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           workload_identity_provider: projects/63595664881/locations/global/workloadIdentityPools/github-pool/providers/github-provider
-          service_account: github-ci-workflow@warp-ssh-integration-testing.iam.gserviceaccount.com
+          service_account: github-ci-workflow@cute-ssh-integration-testing.iam.gserviceaccount.com
 
       - name: Install gcloud CLI tool
         # Skipped for fork PRs - see HAS_GCP_AUTH definition above.
@@ -263,7 +263,7 @@ jobs:
           # Unit tests may end up spawning a shell, but shouldn't care which
           # shell it is.  We'll use zsh, as it has the shortest bootstrap times
           # and tends to be the most reliable.
-          WARP_SHELL_PATH: ${{ steps.echo_default_shell.outputs.default_shell_path }}
+          CUTE_SHELL_PATH: ${{ steps.echo_default_shell.outputs.default_shell_path }}
 
       - name: Upload results of unit tests to trunk.io
         # Run this step even when the tests fail. Skip if the workflow is cancelled.
@@ -273,7 +273,7 @@ jobs:
         with:
           junit-paths: target/nextest/ci/junit.xml
           cli-version: 0.12.5
-          org-slug: warp
+          org-slug: cute
           token: ${{ secrets.TRUNK_API_TOKEN }}
           tags: type=unit
           variant: ${{ matrix.os }}
@@ -288,7 +288,7 @@ jobs:
         env:
           # We run shell-agnostic tests against zsh, as it has the shortest
           # bootstrap times and tends to be the most reliable.
-          WARP_SHELL_PATH: ${{ steps.echo_shells_unix.outputs.zsh_path }}
+          CUTE_SHELL_PATH: ${{ steps.echo_shells_unix.outputs.zsh_path }}
 
       - name: Upload results of shell-agnostic integration tests to trunk.io
         # Run this step even when the tests fail. Skip if the workflow is cancelled.
@@ -298,7 +298,7 @@ jobs:
         with:
           junit-paths: target/nextest/ci/junit.xml
           cli-version: 0.12.5
-          org-slug: warp
+          org-slug: cute
           token: ${{ secrets.TRUNK_API_TOKEN }}
           tags: type=integration,category=shell-agnostic
           variant: ${{ matrix.os }}
@@ -311,7 +311,7 @@ jobs:
         with:
           run: cargo nextest run ${{ env.WORKSPACE_TEST_ARGS }} ${{ matrix.extra_test_args }} -E "package(integration) and test(shell_integration_tests)${{ env.EXCLUDE_SSH_TESTS_FILTER }}${{ env.EXCLUDE_REMOTE_SERVER_TESTS_FILTER }}"
         env:
-          WARP_SHELL_PATH: ${{ steps.echo_shells_unix.outputs.default_bash_path }}
+          CUTE_SHELL_PATH: ${{ steps.echo_shells_unix.outputs.default_bash_path }}
 
       - name: Upload results of shell integration tests against default version of bash to trunk.io
         # Run this step even when the tests fail. Skip if the workflow is cancelled.
@@ -321,7 +321,7 @@ jobs:
         with:
           junit-paths: target/nextest/ci/junit.xml
           cli-version: 0.12.5
-          org-slug: warp
+          org-slug: cute
           token: ${{ secrets.TRUNK_API_TOKEN }}
           tags: type=integration,category=bash-default
           variant: ${{ matrix.os }}
@@ -337,7 +337,7 @@ jobs:
         with:
           run: cargo nextest run ${{ env.WORKSPACE_TEST_ARGS }} ${{ matrix.extra_test_args }} -E "package(integration) and test(shell_integration_tests)${{ env.EXCLUDE_SSH_TESTS_FILTER }}${{ env.EXCLUDE_REMOTE_SERVER_TESTS_FILTER }}"
         env:
-          WARP_SHELL_PATH: ${{ steps.echo_shells_unix.outputs.latest_bash_path }}
+          CUTE_SHELL_PATH: ${{ steps.echo_shells_unix.outputs.latest_bash_path }}
 
       - name: Upload results of shell integration tests against latest version of bash to trunk.io
         # Run this step even when the tests fail. Skip if the workflow is cancelled.
@@ -347,7 +347,7 @@ jobs:
         with:
           junit-paths: target/nextest/ci/junit.xml
           cli-version: 0.12.5
-          org-slug: warp
+          org-slug: cute
           token: ${{ secrets.TRUNK_API_TOKEN }}
           tags: type=integration,category=bash-latest
           variant: ${{ matrix.os }}
@@ -360,7 +360,7 @@ jobs:
         with:
           run: cargo nextest run ${{ env.WORKSPACE_TEST_ARGS }} ${{ matrix.extra_test_args }} -E "package(integration) and test(shell_integration_tests)${{ env.EXCLUDE_SSH_TESTS_FILTER }}${{ env.EXCLUDE_REMOTE_SERVER_TESTS_FILTER }}"
         env:
-          WARP_SHELL_PATH: ${{ steps.echo_shells_unix.outputs.fish_path }}
+          CUTE_SHELL_PATH: ${{ steps.echo_shells_unix.outputs.fish_path }}
 
       - name: Upload results of shell integration tests against fish to trunk.io
         # Run this step even when the tests fail. Skip if the workflow is cancelled.
@@ -370,7 +370,7 @@ jobs:
         with:
           junit-paths: target/nextest/ci/junit.xml
           cli-version: 0.12.5
-          org-slug: warp
+          org-slug: cute
           token: ${{ secrets.TRUNK_API_TOKEN }}
           tags: type=integration,category=fish
           variant: ${{ matrix.os }}
@@ -383,7 +383,7 @@ jobs:
         with:
           run: cargo nextest run ${{ env.WORKSPACE_TEST_ARGS }} ${{ matrix.extra_test_args }} -E "package(integration) and test(shell_integration_tests)${{ env.EXCLUDE_SSH_TESTS_FILTER }}${{ env.EXCLUDE_REMOTE_SERVER_TESTS_FILTER }}"
         env:
-          WARP_SHELL_PATH: ${{ steps.echo_shells_unix.outputs.zsh_path }}
+          CUTE_SHELL_PATH: ${{ steps.echo_shells_unix.outputs.zsh_path }}
 
       - name: Upload results of shell integration tests against zsh to trunk.io
         # Run this step even when the tests fail. Skip if the workflow is cancelled.
@@ -393,7 +393,7 @@ jobs:
         with:
           junit-paths: target/nextest/ci/junit.xml
           cli-version: 0.12.5
-          org-slug: warp
+          org-slug: cute
           token: ${{ secrets.TRUNK_API_TOKEN }}
           tags: type=integration,category=zsh
           variant: ${{ matrix.os }}
@@ -406,7 +406,7 @@ jobs:
         with:
           run: cargo nextest run ${{ env.WORKSPACE_TEST_ARGS }} ${{ matrix.extra_test_args }} -E "package(integration) and test(shell_integration_tests)${{ env.EXCLUDE_SSH_TESTS_FILTER }}${{ env.EXCLUDE_REMOTE_SERVER_TESTS_FILTER }}"
         env:
-          WARP_SHELL_PATH: ${{ steps.echo_shells_unix.outputs.powershell_path }}
+          CUTE_SHELL_PATH: ${{ steps.echo_shells_unix.outputs.powershell_path }}
 
       - name: Upload results of shell integration tests against powershell to trunk.io
         # Run this step even when the tests fail. Skip if the workflow is cancelled.
@@ -416,7 +416,7 @@ jobs:
         with:
           junit-paths: target/nextest/ci/junit.xml
           cli-version: 0.12.5
-          org-slug: warp
+          org-slug: cute
           token: ${{ secrets.TRUNK_API_TOKEN }}
           tags: type=integration,category=powershell
           variant: ${{ matrix.os }}
@@ -499,7 +499,7 @@ jobs:
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           workload_identity_provider: projects/63595664881/locations/global/workloadIdentityPools/github-pool/providers/github-provider
-          service_account: github-ci-workflow@warp-ssh-integration-testing.iam.gserviceaccount.com
+          service_account: github-ci-workflow@cute-ssh-integration-testing.iam.gserviceaccount.com
 
       - name: Install gcloud CLI tool
         uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
@@ -533,7 +533,7 @@ jobs:
         with:
           run: cargo nextest run ${{ env.WORKSPACE_TEST_ARGS }} -E "package(integration) and test(/remote_server/)"
         env:
-          WARP_SHELL_PATH: ${{ steps.echo_bash.outputs.default_bash_path }}
+          CUTE_SHELL_PATH: ${{ steps.echo_bash.outputs.default_bash_path }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload results of remote-server integration tests to trunk.io
@@ -543,7 +543,7 @@ jobs:
         with:
           junit-paths: target/nextest/ci/junit.xml
           cli-version: 0.12.5
-          org-slug: warp
+          org-slug: cute
           token: ${{ secrets.TRUNK_API_TOKEN }}
           tags: type=integration,category=remote-server
           variant: linux
@@ -606,7 +606,7 @@ jobs:
             # We don't (yet) have any self-hosted Windows runners.
             is_self_hosted: false
             null_device: "NUL"
-            clippy_excludes: "--exclude warp_js --exclude command-signatures-v2"
+            clippy_excludes: "--exclude command-signatures-v2"
     runs-on: ${{ matrix.runner }}
     needs: params
     #    if: ${{ needs.params.outputs.affects-rust-sources == 'true' }}
@@ -651,7 +651,7 @@ jobs:
           if [[ ! -d $(brew --prefix clang-format) ]]; then
             brew install clang-format
           fi
-          ./script/run-clang-format.py -r --extensions 'c,h,cpp,m' ./crates/warpui/src/ ./app/src/
+          ./script/run-clang-format.py -r --extensions 'c,h,cpp,m' ./crates/cuteui/src/ ./app/src/
 
   general-lint:
     name: Miscellaneous checks

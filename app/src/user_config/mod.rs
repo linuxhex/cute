@@ -23,7 +23,7 @@ use crate::workflows::workflow::Workflow;
 
 lazy_static! {
     pub static ref LAUNCH_CONFIG_COMMENT: String = format!(
-        "# Warp Launch Configuration
+        "# Cute Launch Configuration
 #
 #
 # Use this to start a certain configuration of windows, tabs, and panes.
@@ -42,7 +42,7 @@ lazy_static! {
 # windows:
 #  - tabs:
 #      - layout:
-#          cwd: /Users/warp-user/project
+#          cwd: /Users/cute-user/project
 #          commands:
 #            - exec: code .
 ",

@@ -10,7 +10,7 @@ function _log
 end
 
 function _err
-    _log RemoteWarpificationIsUnavailable $argv[1]
+    _log RemoteCuteificationIsUnavailable $argv[1]
 end
 
 function _system_details
@@ -55,9 +55,9 @@ function _check_tmux
     if _is tmux
         set TMUX "tmux"
         _log SshTmuxInstaller "\"user\""
-    else if _is $HOME/.warp/tmux/execute_tmux.sh
-        set TMUX "$HOME/.warp/tmux/execute_tmux.sh"
-        _log SshTmuxInstaller "\"warp\""
+    else if _is $HOME/.cute/tmux/execute_tmux.sh
+        set TMUX "$HOME/.cute/tmux/execute_tmux.sh"
+        _log SshTmuxInstaller "\"cute\""
     end
 
     if test -n "$TMUX"
@@ -77,4 +77,4 @@ function _check_tmux
     return 1
 end
 
-_check_tmux; and command $TMUX -Lwarp -CC; and exit
+_check_tmux; and command $TMUX -Lcute -CC; and exit

@@ -8,7 +8,7 @@ function _l
 end
 
 function _e
-    _l RemoteWarpificationIsUnavailable $argv[1]
+    _l RemoteCuteificationIsUnavailable $argv[1]
 end
 
 function _sd
@@ -23,9 +23,9 @@ end
 
   # _check_tmux is used in tmux install script post install!
 function _check_tmux
-    set -g TMUX "$HOME/.warp/tmux/execute_tmux.sh"
+    set -g TMUX "$HOME/.cute/tmux/execute_tmux.sh"
     if _is "$TMUX"
-        _l SshTmuxInstaller "\"warp\""
+        _l SshTmuxInstaller "\"cute\""
     else if _is tmux
         set TMUX "tmux"
         _l SshTmuxInstaller "\"user\""
@@ -48,4 +48,4 @@ function _check_tmux
     return 1
 end
 
-_check_tmux; and $TMUX -Lwarp -CC; and exit
+_check_tmux; and $TMUX -Lcute -CC; and exit

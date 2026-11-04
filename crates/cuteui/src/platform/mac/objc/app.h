@@ -43,6 +43,6 @@ void cute_app_process_modal_response(id app, NSUInteger modal_id, NSModalRespons
                                      BOOL disable_modal);
 
 // Notification callbacks (Rust side)
-void cute_on_request_notification_permissions_completed(int outcome_type, id outcome_msg,
-                                                         void *completion_handler);
-void cute_on_notification_send_error(int error_type, id error_msg, void *on_error_callback);
+void cute_on_request_notification_permissions_completed(NSUInteger outcome_type, id outcome_msg,
+                                                        void *completion_handler);
+void cute_on_notification_send_error(NSUInteger error_type, id error_msg, void *on_error_callback);

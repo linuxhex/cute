@@ -20,11 +20,11 @@ jobs:
     with:
       repo_sync_ref: main
       app_id: ${{ vars.REPO_SYNC_APP_ID }}
-      public_repo: warpdotdev/warp
-      private_repo: warpdotdev/warp-internal
+      public_repo: cute-dev/cute
+      private_repo: cute-dev/cute-internal
     secrets:
       app_private_key: ${{ secrets.REPO_SYNC_APP_PRIVATE_KEY }}
-      warp_api_key: ${{ secrets.WARP_API_KEY }}
+      cute_api_key: ${{ secrets.CUTE_API_KEY }}
 
   restack:
     # Run the restack workflow on PRs for `repo-sync/`-prefixed branches
@@ -40,11 +40,11 @@ jobs:
     with:
       repo_sync_ref: main
       app_id: ${{ vars.REPO_SYNC_APP_ID }}
-      public_repo: warpdotdev/warp
-      private_repo: warpdotdev/warp-internal
+      public_repo: cute-dev/cute
+      private_repo: cute-dev/cute-internal
     secrets:
       app_private_key: ${{ secrets.REPO_SYNC_APP_PRIVATE_KEY }}
-      warp_api_key: ${{ secrets.WARP_API_KEY }}
+      cute_api_key: ${{ secrets.CUTE_API_KEY }}
 
   approve:
     if: >-
@@ -55,8 +55,8 @@ jobs:
     with:
       repo_sync_ref: main
       approver_app_id: ${{ vars.REPO_SYNC_APPROVER_APP_ID }}
-      public_repo: warpdotdev/warp
-      private_repo: warpdotdev/warp-internal
+      public_repo: cute-dev/cute
+      private_repo: cute-dev/cute-internal
     secrets:
       approver_app_private_key: ${{ secrets.REPO_SYNC_APPROVER_APP_PRIVATE_KEY }}
 
@@ -66,8 +66,8 @@ jobs:
     with:
       repo_sync_ref: main
       app_id: ${{ vars.REPO_SYNC_APP_ID }}
-      public_repo: warpdotdev/warp
-      private_repo: warpdotdev/warp-internal
+      public_repo: cute-dev/cute
+      private_repo: cute-dev/cute-internal
       escalate_to: "@oncall-client-primary"
       escalate_after: "30m"
     secrets:

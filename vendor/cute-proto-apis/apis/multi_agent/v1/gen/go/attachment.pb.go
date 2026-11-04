@@ -2908,18 +2908,18 @@ var File_attachment_proto protoreflect.FileDescriptor
 
 const file_attachment_proto_rawDesc = "" +
 	"\n" +
-	"\x10attachment.proto\x12\x13warp.multi_agent.v1\x1a\x1bgoogle/protobuf/empty.proto\x1a!google/protobuf/go_features.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16document_content.proto\x1a\roptions.proto\x1a\x12file_content.proto\"\xf0\x04\n" +
+	"\x10attachment.proto\x12\x13cute.multi_agent.v1\x1a\x1bgoogle/protobuf/empty.proto\x1a!google/protobuf/go_features.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16document_content.proto\x1a\roptions.proto\x1a\x12file_content.proto\"\xf0\x04\n" +
 	"\n" +
 	"Attachment\x12%\n" +
 	"\n" +
 	"plain_text\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01H\x00R\tplainText\x12a\n" +
-	"\x16executed_shell_command\x18\x02 \x01(\v2).warp.multi_agent.v1.ExecutedShellCommandH\x00R\x14executedShellCommand\x12^\n" +
-	"\x15running_shell_command\x18\x03 \x01(\v2(.warp.multi_agent.v1.RunningShellCommandH\x00R\x13runningShellCommand\x12E\n" +
-	"\fdrive_object\x18\x04 \x01(\v2 .warp.multi_agent.v1.DriveObjectH\x00R\vdriveObject\x12@\n" +
-	"\tdiff_hunk\x18\x05 \x01(\v2\x1d.warp.multi_agent.v1.DiffHunkB\x02\x18\x01H\x00R\bdiffHunk\x129\n" +
-	"\bdiff_set\x18\x06 \x01(\v2\x1c.warp.multi_agent.v1.DiffSetH\x00R\adiffSet\x12Q\n" +
-	"\x10document_content\x18\a \x01(\v2$.warp.multi_agent.v1.DocumentContentH\x00R\x0fdocumentContent\x12X\n" +
-	"\x13file_path_reference\x18\b \x01(\v2&.warp.multi_agent.v1.FilePathReferenceH\x00R\x11filePathReferenceB\a\n" +
+	"\x16executed_shell_command\x18\x02 \x01(\v2).cute.multi_agent.v1.ExecutedShellCommandH\x00R\x14executedShellCommand\x12^\n" +
+	"\x15running_shell_command\x18\x03 \x01(\v2(.cute.multi_agent.v1.RunningShellCommandH\x00R\x13runningShellCommand\x12E\n" +
+	"\fdrive_object\x18\x04 \x01(\v2 .cute.multi_agent.v1.DriveObjectH\x00R\vdriveObject\x12@\n" +
+	"\tdiff_hunk\x18\x05 \x01(\v2\x1d.cute.multi_agent.v1.DiffHunkB\x02\x18\x01H\x00R\bdiffHunk\x129\n" +
+	"\bdiff_set\x18\x06 \x01(\v2\x1c.cute.multi_agent.v1.DiffSetH\x00R\adiffSet\x12Q\n" +
+	"\x10document_content\x18\a \x01(\v2$.cute.multi_agent.v1.DocumentContentH\x00R\x0fdocumentContent\x12X\n" +
+	"\x13file_path_reference\x18\b \x01(\v2&.cute.multi_agent.v1.FilePathReferenceH\x00R\x11filePathReferenceB\a\n" +
 	"\x05value\"\xb2\x02\n" +
 	"\x14ExecutedShellCommand\x12\x1e\n" +
 	"\acommand\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\acommand\x12\x1c\n" +
@@ -2934,7 +2934,7 @@ const file_attachment_proto_rawDesc = "" +
 	"\x10is_auto_attached\x18\a \x01(\bR\x0eisAutoAttached\"\x87\x01\n" +
 	"\x13RunningShellCommand\x12\x1e\n" +
 	"\acommand\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\acommand\x12P\n" +
-	"\bsnapshot\x18\x02 \x01(\v24.warp.multi_agent.v1.LongRunningShellCommandSnapshotR\bsnapshot\"\xca\x01\n" +
+	"\bsnapshot\x18\x02 \x01(\v24.cute.multi_agent.v1.LongRunningShellCommandSnapshotR\bsnapshot\"\xca\x01\n" +
 	"\x1fLongRunningShellCommandSnapshot\x12\x1c\n" +
 	"\x06output\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\x06output\x12\x16\n" +
 	"\x06cursor\x18\x02 \x01(\tR\x06cursor\x12\x1d\n" +
@@ -2944,9 +2944,9 @@ const file_attachment_proto_rawDesc = "" +
 	"\fis_preempted\x18\x05 \x01(\bR\visPreempted\"\x91\x02\n" +
 	"\vDriveObject\x12\x16\n" +
 	"\x03uid\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\x03uid\x12;\n" +
-	"\bworkflow\x18\x02 \x01(\v2\x1d.warp.multi_agent.v1.WorkflowH\x00R\bworkflow\x12;\n" +
-	"\bnotebook\x18\x03 \x01(\v2\x1d.warp.multi_agent.v1.NotebookH\x00R\bnotebook\x12^\n" +
-	"\x15generic_string_object\x18\x04 \x01(\v2(.warp.multi_agent.v1.GenericStringObjectH\x00R\x13genericStringObjectB\x10\n" +
+	"\bworkflow\x18\x02 \x01(\v2\x1d.cute.multi_agent.v1.WorkflowH\x00R\bworkflow\x12;\n" +
+	"\bnotebook\x18\x03 \x01(\v2\x1d.cute.multi_agent.v1.NotebookH\x00R\bnotebook\x12^\n" +
+	"\x15generic_string_object\x18\x04 \x01(\v2(.cute.multi_agent.v1.GenericStringObjectH\x00R\x13genericStringObjectB\x10\n" +
 	"\x0eobject_payload\"l\n" +
 	"\bWorkflow\x12\x18\n" +
 	"\x04name\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\x04name\x12&\n" +
@@ -2962,7 +2962,7 @@ const file_attachment_proto_rawDesc = "" +
 	"\bDiffHunk\x12!\n" +
 	"\tfile_path\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\bfilePath\x12H\n" +
 	"\n" +
-	"line_range\x18\x02 \x01(\v2).warp.multi_agent.v1.FileContentLineRangeR\tlineRange\x12'\n" +
+	"line_range\x18\x02 \x01(\v2).cute.multi_agent.v1.FileContentLineRangeR\tlineRange\x12'\n" +
 	"\fdiff_content\x18\x03 \x01(\tB\x04\x80\xb5\x18\x01R\vdiffContent\x12\x1f\n" +
 	"\vlines_added\x18\x04 \x01(\rR\n" +
 	"linesAdded\x12#\n" +
@@ -2988,62 +2988,62 @@ const file_attachment_proto_rawDesc = "" +
 	"\x13uncommitted_changes\x18\x03 \x01(\v2\x16.google.protobuf.EmptyH\x00R\x12uncommittedChangesB\x05\n" +
 	"\x03ref\"\xa4\x03\n" +
 	"\aDiffSet\x12;\n" +
-	"\x05hunks\x18\x01 \x03(\v2%.warp.multi_agent.v1.DiffSet.DiffHunkR\x05hunks\x12:\n" +
-	"\bcurr_ref\x18\x02 \x01(\v2\x1f.warp.multi_agent.v1.CurrentRefR\acurrRef\x127\n" +
-	"\bbase_ref\x18\x03 \x01(\v2\x1c.warp.multi_agent.v1.BaseRefR\abaseRef\x1a\xe6\x01\n" +
+	"\x05hunks\x18\x01 \x03(\v2%.cute.multi_agent.v1.DiffSet.DiffHunkR\x05hunks\x12:\n" +
+	"\bcurr_ref\x18\x02 \x01(\v2\x1f.cute.multi_agent.v1.CurrentRefR\acurrRef\x127\n" +
+	"\bbase_ref\x18\x03 \x01(\v2\x1c.cute.multi_agent.v1.BaseRefR\abaseRef\x1a\xe6\x01\n" +
 	"\bDiffHunk\x12!\n" +
 	"\tfile_path\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\bfilePath\x12H\n" +
 	"\n" +
-	"line_range\x18\x02 \x01(\v2).warp.multi_agent.v1.FileContentLineRangeR\tlineRange\x12'\n" +
+	"line_range\x18\x02 \x01(\v2).cute.multi_agent.v1.FileContentLineRangeR\tlineRange\x12'\n" +
 	"\fdiff_content\x18\x03 \x01(\tB\x04\x80\xb5\x18\x01R\vdiffContent\x12\x1f\n" +
 	"\vlines_added\x18\x04 \x01(\rR\n" +
 	"linesAdded\x12#\n" +
 	"\rlines_removed\x18\x05 \x01(\rR\flinesRemoved\"6\n" +
 	"\x11FilePathReference\x12!\n" +
-	"\tfile_path\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\bfilePathBMZCgithub.com/warpdotdev/warp-proto-apis/apis/multi_agent/v1/gen/go;v1\x92\x03\x05\xd2>\x02\x10\x03b\beditionsp\xe8\a"
+	"\tfile_path\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\bfilePathBMZCgithub.com/cute-dev/cute-proto-apis/apis/multi_agent/v1/gen/go;v1\x92\x03\x05\xd2>\x02\x10\x03b\beditionsp\xe8\a"
 
 var file_attachment_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_attachment_proto_goTypes = []any{
-	(*Attachment)(nil),                      // 0: warp.multi_agent.v1.Attachment
-	(*ExecutedShellCommand)(nil),            // 1: warp.multi_agent.v1.ExecutedShellCommand
-	(*RunningShellCommand)(nil),             // 2: warp.multi_agent.v1.RunningShellCommand
-	(*LongRunningShellCommandSnapshot)(nil), // 3: warp.multi_agent.v1.LongRunningShellCommandSnapshot
-	(*DriveObject)(nil),                     // 4: warp.multi_agent.v1.DriveObject
-	(*Workflow)(nil),                        // 5: warp.multi_agent.v1.Workflow
-	(*Notebook)(nil),                        // 6: warp.multi_agent.v1.Notebook
-	(*GenericStringObject)(nil),             // 7: warp.multi_agent.v1.GenericStringObject
-	(*DiffHunk)(nil),                        // 8: warp.multi_agent.v1.DiffHunk
-	(*CurrentRef)(nil),                      // 9: warp.multi_agent.v1.CurrentRef
-	(*BaseRef)(nil),                         // 10: warp.multi_agent.v1.BaseRef
-	(*DiffSet)(nil),                         // 11: warp.multi_agent.v1.DiffSet
-	(*FilePathReference)(nil),               // 12: warp.multi_agent.v1.FilePathReference
-	(*DiffSet_DiffHunk)(nil),                // 13: warp.multi_agent.v1.DiffSet.DiffHunk
-	(*DocumentContent)(nil),                 // 14: warp.multi_agent.v1.DocumentContent
+	(*Attachment)(nil),                      // 0: cute.multi_agent.v1.Attachment
+	(*ExecutedShellCommand)(nil),            // 1: cute.multi_agent.v1.ExecutedShellCommand
+	(*RunningShellCommand)(nil),             // 2: cute.multi_agent.v1.RunningShellCommand
+	(*LongRunningShellCommandSnapshot)(nil), // 3: cute.multi_agent.v1.LongRunningShellCommandSnapshot
+	(*DriveObject)(nil),                     // 4: cute.multi_agent.v1.DriveObject
+	(*Workflow)(nil),                        // 5: cute.multi_agent.v1.Workflow
+	(*Notebook)(nil),                        // 6: cute.multi_agent.v1.Notebook
+	(*GenericStringObject)(nil),             // 7: cute.multi_agent.v1.GenericStringObject
+	(*DiffHunk)(nil),                        // 8: cute.multi_agent.v1.DiffHunk
+	(*CurrentRef)(nil),                      // 9: cute.multi_agent.v1.CurrentRef
+	(*BaseRef)(nil),                         // 10: cute.multi_agent.v1.BaseRef
+	(*DiffSet)(nil),                         // 11: cute.multi_agent.v1.DiffSet
+	(*FilePathReference)(nil),               // 12: cute.multi_agent.v1.FilePathReference
+	(*DiffSet_DiffHunk)(nil),                // 13: cute.multi_agent.v1.DiffSet.DiffHunk
+	(*DocumentContent)(nil),                 // 14: cute.multi_agent.v1.DocumentContent
 	(*timestamppb.Timestamp)(nil),           // 15: google.protobuf.Timestamp
-	(*FileContentLineRange)(nil),            // 16: warp.multi_agent.v1.FileContentLineRange
+	(*FileContentLineRange)(nil),            // 16: cute.multi_agent.v1.FileContentLineRange
 	(*emptypb.Empty)(nil),                   // 17: google.protobuf.Empty
 }
 var file_attachment_proto_depIdxs = []int32{
-	1,  // 0: warp.multi_agent.v1.Attachment.executed_shell_command:type_name -> warp.multi_agent.v1.ExecutedShellCommand
-	2,  // 1: warp.multi_agent.v1.Attachment.running_shell_command:type_name -> warp.multi_agent.v1.RunningShellCommand
-	4,  // 2: warp.multi_agent.v1.Attachment.drive_object:type_name -> warp.multi_agent.v1.DriveObject
-	8,  // 3: warp.multi_agent.v1.Attachment.diff_hunk:type_name -> warp.multi_agent.v1.DiffHunk
-	11, // 4: warp.multi_agent.v1.Attachment.diff_set:type_name -> warp.multi_agent.v1.DiffSet
-	14, // 5: warp.multi_agent.v1.Attachment.document_content:type_name -> warp.multi_agent.v1.DocumentContent
-	12, // 6: warp.multi_agent.v1.Attachment.file_path_reference:type_name -> warp.multi_agent.v1.FilePathReference
-	15, // 7: warp.multi_agent.v1.ExecutedShellCommand.started_ts:type_name -> google.protobuf.Timestamp
-	15, // 8: warp.multi_agent.v1.ExecutedShellCommand.finished_ts:type_name -> google.protobuf.Timestamp
-	3,  // 9: warp.multi_agent.v1.RunningShellCommand.snapshot:type_name -> warp.multi_agent.v1.LongRunningShellCommandSnapshot
-	5,  // 10: warp.multi_agent.v1.DriveObject.workflow:type_name -> warp.multi_agent.v1.Workflow
-	6,  // 11: warp.multi_agent.v1.DriveObject.notebook:type_name -> warp.multi_agent.v1.Notebook
-	7,  // 12: warp.multi_agent.v1.DriveObject.generic_string_object:type_name -> warp.multi_agent.v1.GenericStringObject
-	16, // 13: warp.multi_agent.v1.DiffHunk.line_range:type_name -> warp.multi_agent.v1.FileContentLineRange
-	17, // 14: warp.multi_agent.v1.DiffHunk.uncommitted_changes:type_name -> google.protobuf.Empty
-	17, // 15: warp.multi_agent.v1.BaseRef.uncommitted_changes:type_name -> google.protobuf.Empty
-	13, // 16: warp.multi_agent.v1.DiffSet.hunks:type_name -> warp.multi_agent.v1.DiffSet.DiffHunk
-	9,  // 17: warp.multi_agent.v1.DiffSet.curr_ref:type_name -> warp.multi_agent.v1.CurrentRef
-	10, // 18: warp.multi_agent.v1.DiffSet.base_ref:type_name -> warp.multi_agent.v1.BaseRef
-	16, // 19: warp.multi_agent.v1.DiffSet.DiffHunk.line_range:type_name -> warp.multi_agent.v1.FileContentLineRange
+	1,  // 0: cute.multi_agent.v1.Attachment.executed_shell_command:type_name -> cute.multi_agent.v1.ExecutedShellCommand
+	2,  // 1: cute.multi_agent.v1.Attachment.running_shell_command:type_name -> cute.multi_agent.v1.RunningShellCommand
+	4,  // 2: cute.multi_agent.v1.Attachment.drive_object:type_name -> cute.multi_agent.v1.DriveObject
+	8,  // 3: cute.multi_agent.v1.Attachment.diff_hunk:type_name -> cute.multi_agent.v1.DiffHunk
+	11, // 4: cute.multi_agent.v1.Attachment.diff_set:type_name -> cute.multi_agent.v1.DiffSet
+	14, // 5: cute.multi_agent.v1.Attachment.document_content:type_name -> cute.multi_agent.v1.DocumentContent
+	12, // 6: cute.multi_agent.v1.Attachment.file_path_reference:type_name -> cute.multi_agent.v1.FilePathReference
+	15, // 7: cute.multi_agent.v1.ExecutedShellCommand.started_ts:type_name -> google.protobuf.Timestamp
+	15, // 8: cute.multi_agent.v1.ExecutedShellCommand.finished_ts:type_name -> google.protobuf.Timestamp
+	3,  // 9: cute.multi_agent.v1.RunningShellCommand.snapshot:type_name -> cute.multi_agent.v1.LongRunningShellCommandSnapshot
+	5,  // 10: cute.multi_agent.v1.DriveObject.workflow:type_name -> cute.multi_agent.v1.Workflow
+	6,  // 11: cute.multi_agent.v1.DriveObject.notebook:type_name -> cute.multi_agent.v1.Notebook
+	7,  // 12: cute.multi_agent.v1.DriveObject.generic_string_object:type_name -> cute.multi_agent.v1.GenericStringObject
+	16, // 13: cute.multi_agent.v1.DiffHunk.line_range:type_name -> cute.multi_agent.v1.FileContentLineRange
+	17, // 14: cute.multi_agent.v1.DiffHunk.uncommitted_changes:type_name -> google.protobuf.Empty
+	17, // 15: cute.multi_agent.v1.BaseRef.uncommitted_changes:type_name -> google.protobuf.Empty
+	13, // 16: cute.multi_agent.v1.DiffSet.hunks:type_name -> cute.multi_agent.v1.DiffSet.DiffHunk
+	9,  // 17: cute.multi_agent.v1.DiffSet.curr_ref:type_name -> cute.multi_agent.v1.CurrentRef
+	10, // 18: cute.multi_agent.v1.DiffSet.base_ref:type_name -> cute.multi_agent.v1.BaseRef
+	16, // 19: cute.multi_agent.v1.DiffSet.DiffHunk.line_range:type_name -> cute.multi_agent.v1.FileContentLineRange
 	20, // [20:20] is the sub-list for method output_type
 	20, // [20:20] is the sub-list for method input_type
 	20, // [20:20] is the sub-list for extension type_name

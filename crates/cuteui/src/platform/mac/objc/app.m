@@ -13,7 +13,7 @@
 
 static void *NSAppThemeChangeContext = &NSAppThemeChangeContext;
 
-NSMutableDictionary<NSNumber *, WarpHotKey *> *_hotKeys;
+NSMutableDictionary<NSNumber *, CuteHotKey *> *_hotKeys;
 UInt32 _nextHotKeyID;
 
 OSStatus HotkeyPressedHandler(EventHandlerCallRef _inCaller __unused, EventRef inEvent,
@@ -28,7 +28,7 @@ OSStatus HotkeyPressedHandler(EventHandlerCallRef _inCaller __unused, EventRef i
         return eventNotHandledErr;
     }
 
-    WarpHotKey *hotkey = _hotKeys[@(hotKeyID.id)];
+    CuteHotKey *hotkey = _hotKeys[@(hotKeyID.id)];
     if (hotkey) {
         cute_app_send_global_keybinding((NSApplication *)inUserData, hotkey->_modifierKeys,
                                         hotkey->_keyCode);
@@ -62,7 +62,7 @@ void *registerGlobalHotkey(NSUInteger key, NSUInteger modifiers) {
                             &hotKeyRef)) {
         return nil;
     };
-    [_hotKeys setObject:[[[WarpHotKey alloc] initWithEventHotKey:hotKeyRef
+    [_hotKeys setObject:[[[CuteHotKey alloc] initWithEventHotKey:hotKeyRef
                                                          keyCode:key
                                                     modifierKeys:modifiers] autorelease]
                  forKey:@(hotKeyID.id)];
@@ -167,7 +167,7 @@ NSUInteger activeScreenId() {
     // Tell the shared notification center to use the current view as the
     // `UNUserNotificationCenterDelegate` delegate. We only do this if the application
     // is bundled, otherwise the app will crash when trying to set the delegate. This allows
-    // warpui to still be run via `cargo run` since the app is not bundled in this case. Note this
+    // cuteui to still be run via `cargo run` since the app is not bundled in this case. Note this
     // has no functional change in the non-bundled case since the app must be bundled for
     // notifications to actually be sent/received.
     NSString *bundleIdentifier = [[NSBundle mainBundle] bundleIdentifier];
@@ -333,8 +333,8 @@ NSUInteger activeScreenId() {
     // We use an async dispatch here for two reasons:
     //  1. When the active window changes, this will be called twice (once for resign, once for
     //     activated). We can coalesce these calls.
-    //  2. When a new window is created, warp will activate it; if we recursively call back into
-    //     warp then we will cause the app to be mutably borrowed while already borrowed.
+    //  2. When a new window is created, cute will activate it; if we recursively call back into
+    //     cute then we will cause the app to be mutably borrowed while already borrowed.
     if (!hasPendingActiveWindowChange) {
         hasPendingActiveWindowChange = YES;
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -382,10 +382,10 @@ NSUInteger activeScreenId() {
 - (void)menuNeedsUpdate:(NSMenu *)menu {
     // Trigger cute_menu_item_needs_update for every item with our class set as its represented
     // object.
-    Class warpHandlerClass = [WarpCustomMenuItemHandler class];
+    Class cuteHandlerClass = [CuteCustomMenuItemHandler class];
     for (NSMenuItem *item in menu.itemArray) {
         id obj = item.representedObject;
-        if ([obj isKindOfClass:warpHandlerClass]) {
+        if ([obj isKindOfClass:cuteHandlerClass]) {
             [obj itemNeedsUpdate:item];
         }
     }
@@ -440,7 +440,7 @@ NSUInteger activeScreenId() {
 - (void)userNotificationCenter:(UNUserNotificationCenter *)center
     didReceiveNotificationResponse:(UNNotificationResponse *)response
              withCompletionHandler:(void (^)(void))completionHandler {
-    // Handle what happens when the user clicks the notification. Warp doesn't support any actions
+    // Handle what happens when the user clicks the notification. Cute doesn't support any actions
     // other than the default action currently.
     if ([response.actionIdentifier isEqualToString:UNNotificationDefaultActionIdentifier]) {
         NSDictionary *userInfo = response.notification.request.content.userInfo;
@@ -489,7 +489,7 @@ CuteApplication *get_cute_app() {
       sharedDelegate = [[CuteDelegate alloc] init];
       [app setDelegate:sharedDelegate];
 
-      // Hack to work around the fact that warp is frequently tested as a
+      // Hack to work around the fact that cute is frequently tested as a
       // standalone (unbundled) binary.
       app.activationPolicy = NSApplicationActivationPolicyRegular;
     });
@@ -519,11 +519,11 @@ NSMenuItem *make_services_menu_item() {
 }
 
 // \return a new menu item that wraps the given context pointer.
-// The pointer will be provided back to Warp in the callbacks (see menus.h).
+// The pointer will be provided back to Cute in the callbacks (see menus.h).
 // The result is autoreleased.
 NSMenuItem *make_cute_custom_menu_item(void *context) {
-    WarpCustomMenuItemHandler *handler =
-        [[[WarpCustomMenuItemHandler alloc] initWithContext:context] autorelease];
+    CuteCustomMenuItemHandler *handler =
+        [[[CuteCustomMenuItemHandler alloc] initWithContext:context] autorelease];
 
     // Sets action to NULL if menu item has submenu, so the menu doesn't close when item is clicked
     NSMenuItem *item = [[[NSMenuItem alloc] initWithTitle:@""

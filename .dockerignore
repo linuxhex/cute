@@ -6,7 +6,7 @@ app/frameworks/default/Carthage
 app/frameworks/dev/Carthage
 /target
 /app/target
-/warp.xcworkspace
+/cute.xcworkspace
 .idea/
 .DS_Store
 *.icloud
@@ -40,7 +40,7 @@ script/windows/Output
 [._]sw[a-p]
 
 # Don't include the PTY recording.
-warp.pty.recording
+cute.pty.recording
 
 # Ignore all Dockerfiles. A change in the Dockerfile would otherwise be
 # considered a change in the source code requiring a rebuild.
@@ -49,8 +49,8 @@ warp.pty.recording
 # Don't include CI configuration
 .github/
 
-# Don't include the warp-server checkout in SWE-bench runs.
-warp-server/
+# Don't include the cute-server checkout in SWE-bench runs.
+cute-server/
 
 # Ignore large directories that aren't required for any current Dockerfiles.
 app/assets/windows

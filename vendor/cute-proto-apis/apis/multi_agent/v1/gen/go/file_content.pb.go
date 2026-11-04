@@ -552,7 +552,7 @@ var File_file_content_proto protoreflect.FileDescriptor
 
 const file_file_content_proto_rawDesc = "" +
 	"\n" +
-	"\x12file_content.proto\x12\x13warp.multi_agent.v1\x1a!google/protobuf/go_features.proto\x1a\roptions.proto\">\n" +
+	"\x12file_content.proto\x12\x13cute.multi_agent.v1\x1a!google/protobuf/go_features.proto\x1a\roptions.proto\">\n" +
 	"\x14FileContentLineRange\x12\x14\n" +
 	"\x05start\x18\x01 \x01(\rR\x05start\x12\x10\n" +
 	"\x03end\x18\x02 \x01(\rR\x03end\"\x9a\x01\n" +
@@ -560,26 +560,26 @@ const file_file_content_proto_rawDesc = "" +
 	"\tfile_path\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\bfilePath\x12\x1e\n" +
 	"\acontent\x18\x02 \x01(\tB\x04\x80\xb5\x18\x01R\acontent\x12H\n" +
 	"\n" +
-	"line_range\x18\x03 \x01(\v2).warp.multi_agent.v1.FileContentLineRangeR\tlineRange\"J\n" +
+	"line_range\x18\x03 \x01(\v2).cute.multi_agent.v1.FileContentLineRangeR\tlineRange\"J\n" +
 	"\x11BinaryFileContent\x12!\n" +
 	"\tfile_path\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\bfilePath\x12\x12\n" +
 	"\x04data\x18\x02 \x01(\fR\x04data\"\xb3\x01\n" +
 	"\x0eAnyFileContent\x12O\n" +
-	"\x0ebinary_content\x18\x01 \x01(\v2&.warp.multi_agent.v1.BinaryFileContentH\x00R\rbinaryContent\x12E\n" +
-	"\ftext_content\x18\x02 \x01(\v2 .warp.multi_agent.v1.FileContentH\x00R\vtextContentB\t\n" +
-	"\acontentBMZCgithub.com/warpdotdev/warp-proto-apis/apis/multi_agent/v1/gen/go;v1\x92\x03\x05\xd2>\x02\x10\x03b\beditionsp\xe8\a"
+	"\x0ebinary_content\x18\x01 \x01(\v2&.cute.multi_agent.v1.BinaryFileContentH\x00R\rbinaryContent\x12E\n" +
+	"\ftext_content\x18\x02 \x01(\v2 .cute.multi_agent.v1.FileContentH\x00R\vtextContentB\t\n" +
+	"\acontentBMZCgithub.com/cute-dev/cute-proto-apis/apis/multi_agent/v1/gen/go;v1\x92\x03\x05\xd2>\x02\x10\x03b\beditionsp\xe8\a"
 
 var file_file_content_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_file_content_proto_goTypes = []any{
-	(*FileContentLineRange)(nil), // 0: warp.multi_agent.v1.FileContentLineRange
-	(*FileContent)(nil),          // 1: warp.multi_agent.v1.FileContent
-	(*BinaryFileContent)(nil),    // 2: warp.multi_agent.v1.BinaryFileContent
-	(*AnyFileContent)(nil),       // 3: warp.multi_agent.v1.AnyFileContent
+	(*FileContentLineRange)(nil), // 0: cute.multi_agent.v1.FileContentLineRange
+	(*FileContent)(nil),          // 1: cute.multi_agent.v1.FileContent
+	(*BinaryFileContent)(nil),    // 2: cute.multi_agent.v1.BinaryFileContent
+	(*AnyFileContent)(nil),       // 3: cute.multi_agent.v1.AnyFileContent
 }
 var file_file_content_proto_depIdxs = []int32{
-	0, // 0: warp.multi_agent.v1.FileContent.line_range:type_name -> warp.multi_agent.v1.FileContentLineRange
-	2, // 1: warp.multi_agent.v1.AnyFileContent.binary_content:type_name -> warp.multi_agent.v1.BinaryFileContent
-	1, // 2: warp.multi_agent.v1.AnyFileContent.text_content:type_name -> warp.multi_agent.v1.FileContent
+	0, // 0: cute.multi_agent.v1.FileContent.line_range:type_name -> cute.multi_agent.v1.FileContentLineRange
+	2, // 1: cute.multi_agent.v1.AnyFileContent.binary_content:type_name -> cute.multi_agent.v1.BinaryFileContent
+	1, // 2: cute.multi_agent.v1.AnyFileContent.text_content:type_name -> cute.multi_agent.v1.FileContent
 	3, // [3:3] is the sub-list for method output_type
 	3, // [3:3] is the sub-list for method input_type
 	3, // [3:3] is the sub-list for extension type_name

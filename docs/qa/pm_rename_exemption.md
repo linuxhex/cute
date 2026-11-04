@@ -2,11 +2,11 @@
 
 > 维护人：devops  
 > 依据：`docs/qa/baseline.md` 第 1 项 ——「设计文档中『协调者』若是历史决策记录可豁免，但需 devops 在 diff 里显式列出豁免清单，**默认不放行**」  
-> 作用域：`grep -rn "协调者" ~/Study/cute ~/.warp-oss/agent_groups/Agent_Team.json`
+> 作用域：`grep -rn "协调者" ~/Study/cute ~/.cute-oss/agent_groups/Agent_Team.json`
 
 ## 1. 运行时配置（注册段）— 已 clean，0 hit
 
-`~/.warp-oss/agent_groups/Agent_Team.json`：
+`~/.cute-oss/agent_groups/Agent_Team.json`：
 
 - 顶层 `coordinator_id` = UUID `30be8485…`，指向的 member 块 `name: "pm"`、`role: "Coordinator"`。  
   → `coordinator_id` 是**字段名/角色标识符**，不是残留文案；`name=pm` 已改名到位。运行时实例已是 pm。

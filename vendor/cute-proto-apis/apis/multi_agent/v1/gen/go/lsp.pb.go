@@ -139,15 +139,15 @@ var File_lsp_proto protoreflect.FileDescriptor
 
 const file_lsp_proto_rawDesc = "" +
 	"\n" +
-	"\tlsp.proto\x12\x13warp.multi_agent.v1\x1a!google/protobuf/go_features.proto\x1a\roptions.proto\"]\n" +
+	"\tlsp.proto\x12\x13cute.multi_agent.v1\x1a!google/protobuf/go_features.proto\x1a\roptions.proto\"]\n" +
 	"\rLspDescriptor\x12+\n" +
 	"\x0eworkspace_root\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\rworkspaceRoot\x12\x1f\n" +
 	"\vserver_name\x18\x02 \x01(\tR\n" +
-	"serverNameBMZCgithub.com/warpdotdev/warp-proto-apis/apis/multi_agent/v1/gen/go;v1\x92\x03\x05\xd2>\x02\x10\x03b\beditionsp\xe8\a"
+	"serverNameBMZCgithub.com/cute-dev/cute-proto-apis/apis/multi_agent/v1/gen/go;v1\x92\x03\x05\xd2>\x02\x10\x03b\beditionsp\xe8\a"
 
 var file_lsp_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
 var file_lsp_proto_goTypes = []any{
-	(*LspDescriptor)(nil), // 0: warp.multi_agent.v1.LspDescriptor
+	(*LspDescriptor)(nil), // 0: cute.multi_agent.v1.LspDescriptor
 }
 var file_lsp_proto_depIdxs = []int32{
 	0, // [0:0] is the sub-list for method output_type

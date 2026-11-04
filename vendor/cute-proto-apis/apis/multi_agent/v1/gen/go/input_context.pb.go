@@ -1652,7 +1652,7 @@ func (b0 InputContext_Git_Repository_builder) Build() *InputContext_Git_Reposito
 type InputContext_Git_PullRequest struct {
 	state                  protoimpl.MessageState             `protogen:"opaque.v1"`
 	xxx_hidden_Number      int32                              `protobuf:"varint,1,opt,name=number"`
-	xxx_hidden_State       InputContext_Git_PullRequest_State `protobuf:"varint,2,opt,name=state,enum=warp.multi_agent.v1.InputContext_Git_PullRequest_State"`
+	xxx_hidden_State       InputContext_Git_PullRequest_State `protobuf:"varint,2,opt,name=state,enum=cute.multi_agent.v1.InputContext_Git_PullRequest_State"`
 	xxx_hidden_BaseBranch  *string                            `protobuf:"bytes,4,opt,name=base_branch,json=baseBranch"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
@@ -1796,22 +1796,22 @@ var File_input_context_proto protoreflect.FileDescriptor
 
 const file_input_context_proto_rawDesc = "" +
 	"\n" +
-	"\x13input_context.proto\x12\x13warp.multi_agent.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a!google/protobuf/go_features.proto\x1a\x12file_content.proto\x1a\x10attachment.proto\x1a\roptions.proto\x1a\vskill.proto\x1a\tlsp.proto\"\xdc\x13\n" +
+	"\x13input_context.proto\x12\x13cute.multi_agent.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a!google/protobuf/go_features.proto\x1a\x12file_content.proto\x1a\x10attachment.proto\x1a\roptions.proto\x1a\vskill.proto\x1a\tlsp.proto\"\xdc\x13\n" +
 	"\fInputContext\x12I\n" +
-	"\tdirectory\x18\x01 \x01(\v2+.warp.multi_agent.v1.InputContext.DirectoryR\tdirectory\x12\\\n" +
-	"\x10operating_system\x18\x02 \x01(\v21.warp.multi_agent.v1.InputContext.OperatingSystemR\x0foperatingSystem\x12=\n" +
-	"\x05shell\x18\x03 \x01(\v2'.warp.multi_agent.v1.InputContext.ShellR\x05shell\x12=\n" +
+	"\tdirectory\x18\x01 \x01(\v2+.cute.multi_agent.v1.InputContext.DirectoryR\tdirectory\x12\\\n" +
+	"\x10operating_system\x18\x02 \x01(\v21.cute.multi_agent.v1.InputContext.OperatingSystemR\x0foperatingSystem\x12=\n" +
+	"\x05shell\x18\x03 \x01(\v2'.cute.multi_agent.v1.InputContext.ShellR\x05shell\x12=\n" +
 	"\fcurrent_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\vcurrentTime\x12H\n" +
-	"\tcodebases\x18\b \x03(\v2*.warp.multi_agent.v1.InputContext.CodebaseR\tcodebases\x12S\n" +
+	"\tcodebases\x18\b \x03(\v2*.cute.multi_agent.v1.InputContext.CodebaseR\tcodebases\x12S\n" +
 	"\rproject_rules\x18\n" +
-	" \x03(\v2..warp.multi_agent.v1.InputContext.ProjectRulesR\fprojectRules\x127\n" +
-	"\x03git\x18\v \x01(\v2%.warp.multi_agent.v1.InputContext.GitR\x03git\x12e\n" +
-	"\x16updated_skills_context\x18\f \x01(\v2/.warp.multi_agent.v1.InputContext.SkillsContextR\x14updatedSkillsContext\x12r\n" +
-	"\x1bupdated_lsp_servers_context\x18\r \x01(\v23.warp.multi_agent.v1.InputContext.LspServersContextR\x18updatedLspServersContext\x12e\n" +
-	"\x17executed_shell_commands\x18\x05 \x03(\v2).warp.multi_agent.v1.ExecutedShellCommandB\x02\x18\x01R\x15executedShellCommands\x12S\n" +
-	"\rselected_text\x18\x06 \x03(\v2..warp.multi_agent.v1.InputContext.SelectedTextR\fselectedText\x12?\n" +
-	"\x06images\x18\a \x03(\v2'.warp.multi_agent.v1.InputContext.ImageR\x06images\x12<\n" +
-	"\x05files\x18\t \x03(\v2&.warp.multi_agent.v1.InputContext.FileR\x05files\x1a(\n" +
+	" \x03(\v2..cute.multi_agent.v1.InputContext.ProjectRulesR\fprojectRules\x127\n" +
+	"\x03git\x18\v \x01(\v2%.cute.multi_agent.v1.InputContext.GitR\x03git\x12e\n" +
+	"\x16updated_skills_context\x18\f \x01(\v2/.cute.multi_agent.v1.InputContext.SkillsContextR\x14updatedSkillsContext\x12r\n" +
+	"\x1bupdated_lsp_servers_context\x18\r \x01(\v23.cute.multi_agent.v1.InputContext.LspServersContextR\x18updatedLspServersContext\x12e\n" +
+	"\x17executed_shell_commands\x18\x05 \x03(\v2).cute.multi_agent.v1.ExecutedShellCommandB\x02\x18\x01R\x15executedShellCommands\x12S\n" +
+	"\rselected_text\x18\x06 \x03(\v2..cute.multi_agent.v1.InputContext.SelectedTextR\fselectedText\x12?\n" +
+	"\x06images\x18\a \x03(\v2'.cute.multi_agent.v1.InputContext.ImageR\x06images\x12<\n" +
+	"\x05files\x18\t \x03(\v2&.cute.multi_agent.v1.InputContext.FileR\x05files\x1a(\n" +
 	"\fSelectedText\x12\x18\n" +
 	"\x04text\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\x04text\x1av\n" +
 	"\tDirectory\x12\x16\n" +
@@ -1831,25 +1831,25 @@ const file_input_context_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\x04name\x12\x18\n" +
 	"\x04path\x18\x02 \x01(\tB\x04\x80\xb5\x18\x01R\x04path\x1aB\n" +
 	"\x04File\x12:\n" +
-	"\acontent\x18\x01 \x01(\v2 .warp.multi_agent.v1.FileContentR\acontent\x1a\xb6\x01\n" +
+	"\acontent\x18\x01 \x01(\v2 .cute.multi_agent.v1.FileContentR\acontent\x1a\xb6\x01\n" +
 	"\fProjectRules\x12\x1b\n" +
 	"\troot_path\x18\x01 \x01(\tR\brootPath\x12L\n" +
-	"\x11active_rule_files\x18\x02 \x03(\v2 .warp.multi_agent.v1.FileContentR\x0factiveRuleFiles\x12;\n" +
+	"\x11active_rule_files\x18\x02 \x03(\v2 .cute.multi_agent.v1.FileContentR\x0factiveRuleFiles\x12;\n" +
 	"\x1aadditional_rule_file_paths\x18\x03 \x03(\tR\x17additionalRuleFilePaths\x1a\xbe\x04\n" +
 	"\x03Git\x12\x18\n" +
 	"\x04head\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\x04head\x12\x1c\n" +
 	"\x06branch\x18\x02 \x01(\tB\x04\x80\xb5\x18\x01R\x06branch\x12P\n" +
 	"\n" +
-	"repository\x18\x03 \x01(\v20.warp.multi_agent.v1.InputContext.Git.RepositoryR\n" +
+	"repository\x18\x03 \x01(\v20.cute.multi_agent.v1.InputContext.Git.RepositoryR\n" +
 	"repository\x12T\n" +
-	"\fpull_request\x18\x04 \x01(\v21.warp.multi_agent.v1.InputContext.Git.PullRequestR\vpullRequest\x1aB\n" +
+	"\fpull_request\x18\x04 \x01(\v21.cute.multi_agent.v1.InputContext.Git.PullRequestR\vpullRequest\x1aB\n" +
 	"\n" +
 	"Repository\x12\x18\n" +
 	"\x04name\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\x04name\x12\x1a\n" +
 	"\x05owner\x18\x02 \x01(\tB\x04\x80\xb5\x18\x01R\x05owner\x1a\x92\x02\n" +
 	"\vPullRequest\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\x05R\x06number\x12M\n" +
-	"\x05state\x18\x02 \x01(\x0e27.warp.multi_agent.v1.InputContext.Git.PullRequest.StateR\x05state\x12%\n" +
+	"\x05state\x18\x02 \x01(\x0e27.cute.multi_agent.v1.InputContext.Git.PullRequest.StateR\x05state\x12%\n" +
 	"\vbase_branch\x18\x04 \x01(\tB\x04\x80\xb5\x18\x01R\n" +
 	"baseBranch\"h\n" +
 	"\x05State\x12\x15\n" +
@@ -1860,55 +1860,55 @@ const file_input_context_proto_rawDesc = "" +
 	"\fSTATE_CLOSED\x10\x03\x12\x10\n" +
 	"\fSTATE_MERGED\x10\x04J\x04\b\x03\x10\x04R\x05draft\x1a`\n" +
 	"\rSkillsContext\x12O\n" +
-	"\x10available_skills\x18\x01 \x03(\v2$.warp.multi_agent.v1.SkillDescriptorR\x0favailableSkills\x1ak\n" +
+	"\x10available_skills\x18\x01 \x03(\v2$.cute.multi_agent.v1.SkillDescriptorR\x0favailableSkills\x1ak\n" +
 	"\x11LspServersContext\x12V\n" +
-	"\x15available_lsp_servers\x18\x01 \x03(\v2\".warp.multi_agent.v1.LspDescriptorR\x13availableLspServersBMZCgithub.com/warpdotdev/warp-proto-apis/apis/multi_agent/v1/gen/go;v1\x92\x03\x05\xd2>\x02\x10\x03b\beditionsp\xe8\a"
+	"\x15available_lsp_servers\x18\x01 \x03(\v2\".cute.multi_agent.v1.LspDescriptorR\x13availableLspServersBMZCgithub.com/cute-dev/cute-proto-apis/apis/multi_agent/v1/gen/go;v1\x92\x03\x05\xd2>\x02\x10\x03b\beditionsp\xe8\a"
 
 var file_input_context_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_input_context_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_input_context_proto_goTypes = []any{
-	(InputContext_Git_PullRequest_State)(0), // 0: warp.multi_agent.v1.InputContext.Git.PullRequest.State
-	(*InputContext)(nil),                    // 1: warp.multi_agent.v1.InputContext
-	(*InputContext_SelectedText)(nil),       // 2: warp.multi_agent.v1.InputContext.SelectedText
-	(*InputContext_Directory)(nil),          // 3: warp.multi_agent.v1.InputContext.Directory
-	(*InputContext_Shell)(nil),              // 4: warp.multi_agent.v1.InputContext.Shell
-	(*InputContext_OperatingSystem)(nil),    // 5: warp.multi_agent.v1.InputContext.OperatingSystem
-	(*InputContext_Image)(nil),              // 6: warp.multi_agent.v1.InputContext.Image
-	(*InputContext_Codebase)(nil),           // 7: warp.multi_agent.v1.InputContext.Codebase
-	(*InputContext_File)(nil),               // 8: warp.multi_agent.v1.InputContext.File
-	(*InputContext_ProjectRules)(nil),       // 9: warp.multi_agent.v1.InputContext.ProjectRules
-	(*InputContext_Git)(nil),                // 10: warp.multi_agent.v1.InputContext.Git
-	(*InputContext_SkillsContext)(nil),      // 11: warp.multi_agent.v1.InputContext.SkillsContext
-	(*InputContext_LspServersContext)(nil),  // 12: warp.multi_agent.v1.InputContext.LspServersContext
-	(*InputContext_Git_Repository)(nil),     // 13: warp.multi_agent.v1.InputContext.Git.Repository
-	(*InputContext_Git_PullRequest)(nil),    // 14: warp.multi_agent.v1.InputContext.Git.PullRequest
+	(InputContext_Git_PullRequest_State)(0), // 0: cute.multi_agent.v1.InputContext.Git.PullRequest.State
+	(*InputContext)(nil),                    // 1: cute.multi_agent.v1.InputContext
+	(*InputContext_SelectedText)(nil),       // 2: cute.multi_agent.v1.InputContext.SelectedText
+	(*InputContext_Directory)(nil),          // 3: cute.multi_agent.v1.InputContext.Directory
+	(*InputContext_Shell)(nil),              // 4: cute.multi_agent.v1.InputContext.Shell
+	(*InputContext_OperatingSystem)(nil),    // 5: cute.multi_agent.v1.InputContext.OperatingSystem
+	(*InputContext_Image)(nil),              // 6: cute.multi_agent.v1.InputContext.Image
+	(*InputContext_Codebase)(nil),           // 7: cute.multi_agent.v1.InputContext.Codebase
+	(*InputContext_File)(nil),               // 8: cute.multi_agent.v1.InputContext.File
+	(*InputContext_ProjectRules)(nil),       // 9: cute.multi_agent.v1.InputContext.ProjectRules
+	(*InputContext_Git)(nil),                // 10: cute.multi_agent.v1.InputContext.Git
+	(*InputContext_SkillsContext)(nil),      // 11: cute.multi_agent.v1.InputContext.SkillsContext
+	(*InputContext_LspServersContext)(nil),  // 12: cute.multi_agent.v1.InputContext.LspServersContext
+	(*InputContext_Git_Repository)(nil),     // 13: cute.multi_agent.v1.InputContext.Git.Repository
+	(*InputContext_Git_PullRequest)(nil),    // 14: cute.multi_agent.v1.InputContext.Git.PullRequest
 	(*timestamppb.Timestamp)(nil),           // 15: google.protobuf.Timestamp
-	(*ExecutedShellCommand)(nil),            // 16: warp.multi_agent.v1.ExecutedShellCommand
-	(*FileContent)(nil),                     // 17: warp.multi_agent.v1.FileContent
-	(*SkillDescriptor)(nil),                 // 18: warp.multi_agent.v1.SkillDescriptor
-	(*LspDescriptor)(nil),                   // 19: warp.multi_agent.v1.LspDescriptor
+	(*ExecutedShellCommand)(nil),            // 16: cute.multi_agent.v1.ExecutedShellCommand
+	(*FileContent)(nil),                     // 17: cute.multi_agent.v1.FileContent
+	(*SkillDescriptor)(nil),                 // 18: cute.multi_agent.v1.SkillDescriptor
+	(*LspDescriptor)(nil),                   // 19: cute.multi_agent.v1.LspDescriptor
 }
 var file_input_context_proto_depIdxs = []int32{
-	3,  // 0: warp.multi_agent.v1.InputContext.directory:type_name -> warp.multi_agent.v1.InputContext.Directory
-	5,  // 1: warp.multi_agent.v1.InputContext.operating_system:type_name -> warp.multi_agent.v1.InputContext.OperatingSystem
-	4,  // 2: warp.multi_agent.v1.InputContext.shell:type_name -> warp.multi_agent.v1.InputContext.Shell
-	15, // 3: warp.multi_agent.v1.InputContext.current_time:type_name -> google.protobuf.Timestamp
-	7,  // 4: warp.multi_agent.v1.InputContext.codebases:type_name -> warp.multi_agent.v1.InputContext.Codebase
-	9,  // 5: warp.multi_agent.v1.InputContext.project_rules:type_name -> warp.multi_agent.v1.InputContext.ProjectRules
-	10, // 6: warp.multi_agent.v1.InputContext.git:type_name -> warp.multi_agent.v1.InputContext.Git
-	11, // 7: warp.multi_agent.v1.InputContext.updated_skills_context:type_name -> warp.multi_agent.v1.InputContext.SkillsContext
-	12, // 8: warp.multi_agent.v1.InputContext.updated_lsp_servers_context:type_name -> warp.multi_agent.v1.InputContext.LspServersContext
-	16, // 9: warp.multi_agent.v1.InputContext.executed_shell_commands:type_name -> warp.multi_agent.v1.ExecutedShellCommand
-	2,  // 10: warp.multi_agent.v1.InputContext.selected_text:type_name -> warp.multi_agent.v1.InputContext.SelectedText
-	6,  // 11: warp.multi_agent.v1.InputContext.images:type_name -> warp.multi_agent.v1.InputContext.Image
-	8,  // 12: warp.multi_agent.v1.InputContext.files:type_name -> warp.multi_agent.v1.InputContext.File
-	17, // 13: warp.multi_agent.v1.InputContext.File.content:type_name -> warp.multi_agent.v1.FileContent
-	17, // 14: warp.multi_agent.v1.InputContext.ProjectRules.active_rule_files:type_name -> warp.multi_agent.v1.FileContent
-	13, // 15: warp.multi_agent.v1.InputContext.Git.repository:type_name -> warp.multi_agent.v1.InputContext.Git.Repository
-	14, // 16: warp.multi_agent.v1.InputContext.Git.pull_request:type_name -> warp.multi_agent.v1.InputContext.Git.PullRequest
-	18, // 17: warp.multi_agent.v1.InputContext.SkillsContext.available_skills:type_name -> warp.multi_agent.v1.SkillDescriptor
-	19, // 18: warp.multi_agent.v1.InputContext.LspServersContext.available_lsp_servers:type_name -> warp.multi_agent.v1.LspDescriptor
-	0,  // 19: warp.multi_agent.v1.InputContext.Git.PullRequest.state:type_name -> warp.multi_agent.v1.InputContext.Git.PullRequest.State
+	3,  // 0: cute.multi_agent.v1.InputContext.directory:type_name -> cute.multi_agent.v1.InputContext.Directory
+	5,  // 1: cute.multi_agent.v1.InputContext.operating_system:type_name -> cute.multi_agent.v1.InputContext.OperatingSystem
+	4,  // 2: cute.multi_agent.v1.InputContext.shell:type_name -> cute.multi_agent.v1.InputContext.Shell
+	15, // 3: cute.multi_agent.v1.InputContext.current_time:type_name -> google.protobuf.Timestamp
+	7,  // 4: cute.multi_agent.v1.InputContext.codebases:type_name -> cute.multi_agent.v1.InputContext.Codebase
+	9,  // 5: cute.multi_agent.v1.InputContext.project_rules:type_name -> cute.multi_agent.v1.InputContext.ProjectRules
+	10, // 6: cute.multi_agent.v1.InputContext.git:type_name -> cute.multi_agent.v1.InputContext.Git
+	11, // 7: cute.multi_agent.v1.InputContext.updated_skills_context:type_name -> cute.multi_agent.v1.InputContext.SkillsContext
+	12, // 8: cute.multi_agent.v1.InputContext.updated_lsp_servers_context:type_name -> cute.multi_agent.v1.InputContext.LspServersContext
+	16, // 9: cute.multi_agent.v1.InputContext.executed_shell_commands:type_name -> cute.multi_agent.v1.ExecutedShellCommand
+	2,  // 10: cute.multi_agent.v1.InputContext.selected_text:type_name -> cute.multi_agent.v1.InputContext.SelectedText
+	6,  // 11: cute.multi_agent.v1.InputContext.images:type_name -> cute.multi_agent.v1.InputContext.Image
+	8,  // 12: cute.multi_agent.v1.InputContext.files:type_name -> cute.multi_agent.v1.InputContext.File
+	17, // 13: cute.multi_agent.v1.InputContext.File.content:type_name -> cute.multi_agent.v1.FileContent
+	17, // 14: cute.multi_agent.v1.InputContext.ProjectRules.active_rule_files:type_name -> cute.multi_agent.v1.FileContent
+	13, // 15: cute.multi_agent.v1.InputContext.Git.repository:type_name -> cute.multi_agent.v1.InputContext.Git.Repository
+	14, // 16: cute.multi_agent.v1.InputContext.Git.pull_request:type_name -> cute.multi_agent.v1.InputContext.Git.PullRequest
+	18, // 17: cute.multi_agent.v1.InputContext.SkillsContext.available_skills:type_name -> cute.multi_agent.v1.SkillDescriptor
+	19, // 18: cute.multi_agent.v1.InputContext.LspServersContext.available_lsp_servers:type_name -> cute.multi_agent.v1.LspDescriptor
+	0,  // 19: cute.multi_agent.v1.InputContext.Git.PullRequest.state:type_name -> cute.multi_agent.v1.InputContext.Git.PullRequest.State
 	20, // [20:20] is the sub-list for method output_type
 	20, // [20:20] is the sub-list for method input_type
 	20, // [20:20] is the sub-list for extension type_name

@@ -7,8 +7,7 @@ pub struct Folder {
     pub name: String,
     pub metadata: ObjectMetadata,
     pub permissions: ObjectPermissions,
-    #[cynic(rename = "isWarpPack")]
-    pub is_warp_pack: bool,
+        pub is_cute_pack: bool,
 }
 
 #[derive(cynic::QueryFragment, Debug, Clone)]

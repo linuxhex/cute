@@ -1,9 +1,9 @@
 ---
-name: "Run Warp locally with shell"
-command: "WARP_SHELL_PATH={{shell}} cargo run"
-description: "Runs warp with the particular shell so devs don't need to change their login shell to test a different shell locally"
+name: "Run Cute locally with shell"
+command: "CUTE_SHELL_PATH={{shell}} cargo run"
+description: "Runs cute with the particular shell so devs don't need to change their login shell to test a different shell locally"
 arguments:
   - name: shell
     description: path of shell to use
-author: Warp Team
+author: Cute Team
 shells: []

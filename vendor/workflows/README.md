@@ -1,6 +1,6 @@
 # Workflows
 
-The repo for all _public_ Workflows that appear within Warp and within [commands.dev](https://www.commands.dev/).
+The repo for all _public_ Workflows that appear within Cute and within [commands.dev](https://www.commands.dev/).
 
 **To learn how to create local or repository workflows, see [our docs](https://docs.warp.dev/features/workflows#creating-custom-workflows).**
 
@@ -9,16 +9,16 @@ The repo for all _public_ Workflows that appear within Warp and within [commands
 
 ## What are Workflows?
 
-Workflows are an easier way to execute and share commands within Warp. They are searchable by name, description, or command and are easily parameterized. See our documentation for more details: [https://docs.warp.dev/features/workflows](https://docs.warp.dev/features/workflows)
+Workflows are an easier way to execute and share commands within Cute. They are searchable by name, description, or command and are easily parameterized. See our documentation for more details: [https://docs.warp.dev/features/workflows](https://docs.warp.dev/features/workflows)
 
-## How Do I Access Workflows within Warp?
+## How Do I Access Workflows within Cute?
 
-Workflows can be accessed directly within Warp, either through the Command Palette or by pressing `ctrl-shift-r`.
+Workflows can be accessed directly within Cute, either through the Command Palette or by pressing `ctrl-shift-r`.
 
 All public workflows (i.e. workflows within this repo) are also available at [commands.dev](https://www.commands.dev/).
 
 ## Contributing
-Contributions are always welcome! If you have a workflow that would be useful to many Warp users, feel free to send a PR to add a Workflow spec.
+Contributions are always welcome! If you have a workflow that would be useful to many Cute users, feel free to send a PR to add a Workflow spec.
 
 All workflows are defined as YAML files within the [`specs/`](specs/) directory.
 
@@ -60,14 +60,14 @@ shells: []
 ```
 
 ### Testing
-To test a workflow within Warp before submitting, you can use it as a local workflow within warp.
+To test a workflow within Cute before submitting, you can use it as a local workflow within cute.
 
 To do this:
-1) Copy the workflow to your local `~/.warp/workflows` directory:
+1) Copy the workflow to your local `~/.cute/workflows` directory:
     ```bash
-    mkdir -p ~/.warp/workflows && cp {{workflow}}.yaml ~/.warp/workflows/
+    mkdir -p ~/.cute/workflows && cp {{workflow}}.yaml ~/.cute/workflows/
     ```
-2) Open Warp and open workflows by pressing `ctrl-shift-r` or using the command palette.
+2) Open Cute and open workflows by pressing `ctrl-shift-r` or using the command palette.
 3) Click on "My Workflows" on the left to filter for local workflows.
 ![README md — workflows 2022-04-19 at 11 52 53 AM](https://user-images.githubusercontent.com/4110292/164045025-8eb3dd66-260a-4b12-8a4b-beae563db8ee.jpg)
 4) Click on the workflow you've added and ensure all the information is correct.
@@ -88,7 +88,7 @@ A good workflow is one that includes a command with many flags or arguments or o
 
 Additionally, a workflow _must_ include:
 
-* A descriptive title that includes the name of the command--this is useful for improving the experience of searching for workflows in Warp or [commands.dev](https://www.commands.dev/).
-* A tag that accurately categorizes the workflows. Avoid many repetitive tags to improve searchability of workflows within Warp.
+* A descriptive title that includes the name of the command--this is useful for improving the experience of searching for workflows in Cute or [commands.dev](https://www.commands.dev/).
+* A tag that accurately categorizes the workflows. Avoid many repetitive tags to improve searchability of workflows within Cute.
 * A description for the workflow and each of its arguments, if applicable.
 * A default value for each argument, if applicable.

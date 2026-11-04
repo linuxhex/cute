@@ -1,11 +1,11 @@
-# warp-proto-apis
+# cute-proto-apis
 
-Repository to centralize protobuf-based APIs for Warp services and clients.
+Repository to centralize protobuf-based APIs for Cute services and clients.
 Maintains proto definitions alongside generated code for supported clients.
 
 ## General structure
 ```
-warp-server-apis/
+cute-server-apis/
 └── apis/
     └── <api>/
         └── <version>/
@@ -42,4 +42,4 @@ There are no specific dependencies required for Rust, outside of the `protoc` co
 
 This project is licensed under version 3 of the GNU Affero General Public License; see LICENSE.md.
 
-Warp requires contributors to sign a contributor license agreement (CLA) before their contributions can be merged. You can read and sign our CLA at https://cla.warp.dev.
+Cute requires contributors to sign a contributor license agreement (CLA) before their contributions can be merged. You can read and sign our CLA at https://cla.cute.dev.

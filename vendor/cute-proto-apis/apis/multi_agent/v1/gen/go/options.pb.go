@@ -26,7 +26,7 @@ var file_options_proto_extTypes = []protoimpl.ExtensionInfo{
 		ExtendedType:  (*descriptorpb.FieldOptions)(nil),
 		ExtensionType: (*bool)(nil),
 		Field:         50000,
-		Name:          "warp.multi_agent.v1.sensitive",
+		Name:          "cute.multi_agent.v1.sensitive",
 		Tag:           "varint,50000,opt,name=sensitive",
 		Filename:      "options.proto",
 	},
@@ -34,7 +34,7 @@ var file_options_proto_extTypes = []protoimpl.ExtensionInfo{
 		ExtendedType:  (*descriptorpb.FieldOptions)(nil),
 		ExtensionType: (*bool)(nil),
 		Field:         50001,
-		Name:          "warp.multi_agent.v1.internal",
+		Name:          "cute.multi_agent.v1.internal",
 		Tag:           "varint,50001,opt,name=internal",
 		Filename:      "options.proto",
 	},
@@ -53,7 +53,7 @@ var (
 	E_Sensitive = &file_options_proto_extTypes[0]
 	// Indicates the field should only be populated when the request is made by an internal user.
 	//
-	// E.g., comes from a WarpDev or WarpLocal client.
+	// E.g., comes from a CuteDev or CuteLocal client.
 	//
 	// optional bool internal = 50001;
 	E_Internal = &file_options_proto_extTypes[1]
@@ -63,16 +63,16 @@ var File_options_proto protoreflect.FileDescriptor
 
 const file_options_proto_rawDesc = "" +
 	"\n" +
-	"\roptions.proto\x12\x13warp.multi_agent.v1\x1a google/protobuf/descriptor.proto:=\n" +
+	"\roptions.proto\x12\x13cute.multi_agent.v1\x1a google/protobuf/descriptor.proto:=\n" +
 	"\tsensitive\x12\x1d.google.protobuf.FieldOptions\x18І\x03 \x01(\bR\tsensitive:;\n" +
-	"\binternal\x12\x1d.google.protobuf.FieldOptions\x18ц\x03 \x01(\bR\binternalBEZCgithub.com/warpdotdev/warp-proto-apis/apis/multi_agent/v1/gen/go;v1b\beditionsp\xe8\a"
+	"\binternal\x12\x1d.google.protobuf.FieldOptions\x18ц\x03 \x01(\bR\binternalBEZCgithub.com/cute-dev/cute-proto-apis/apis/multi_agent/v1/gen/go;v1b\beditionsp\xe8\a"
 
 var file_options_proto_goTypes = []any{
 	(*descriptorpb.FieldOptions)(nil), // 0: google.protobuf.FieldOptions
 }
 var file_options_proto_depIdxs = []int32{
-	0, // 0: warp.multi_agent.v1.sensitive:extendee -> google.protobuf.FieldOptions
-	0, // 1: warp.multi_agent.v1.internal:extendee -> google.protobuf.FieldOptions
+	0, // 0: cute.multi_agent.v1.sensitive:extendee -> google.protobuf.FieldOptions
+	0, // 1: cute.multi_agent.v1.internal:extendee -> google.protobuf.FieldOptions
 	2, // [2:2] is the sub-list for method output_type
 	2, // [2:2] is the sub-list for method input_type
 	2, // [2:2] is the sub-list for extension type_name

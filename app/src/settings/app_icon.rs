@@ -63,7 +63,7 @@ pub enum AppIcon {
     #[schemars(description = "Sticker")]
     Sticker,
     /// Previous default icon with solid blue background.
-    #[schemars(description = "Warp 1")]
+    #[schemars(description = "Cute 1")]
     CuteOne,
 }
 
@@ -86,7 +86,7 @@ impl std::fmt::Display for AppIcon {
             AppIcon::Original => "Original",
             AppIcon::Starburst => "Starburst",
             AppIcon::Sticker => "Sticker",
-            AppIcon::CuteOne => "Warp 1",
+            AppIcon::CuteOne => "Cute 1",
         };
         write!(f, "{value}")
     }

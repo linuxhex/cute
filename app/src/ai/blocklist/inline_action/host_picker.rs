@@ -20,7 +20,7 @@ use cuteui::{
 
 use crate::ai::blocklist::inline_action::orchestration_controls::{
     self as oc, ORCHESTRATION_PICKER_BORDER_WIDTH, ORCHESTRATION_PICKER_FONT_SIZE,
-    ORCHESTRATION_PICKER_HEIGHT, ORCHESTRATION_PICKER_RADIUS, ORCHESTRATION_WARP_WORKER_HOST,
+    ORCHESTRATION_PICKER_HEIGHT, ORCHESTRATION_PICKER_RADIUS, ORCHESTRATION_CUTE_WORKER_HOST,
 };
 use crate::appearance::Appearance;
 use crate::editor::{
@@ -144,7 +144,7 @@ impl HostPicker {
         });
 
         let mut me = Self {
-            current_slug: ORCHESTRATION_WARP_WORKER_HOST.to_string(),
+            current_slug: ORCHESTRATION_CUTE_WORKER_HOST.to_string(),
             default_host: None,
             recent_host: None,
             connected_hosts: Vec::new(),
@@ -221,7 +221,7 @@ impl HostPicker {
     // ── Internals ───────────────────────────────────────────────────
 
     fn is_known_option(&self, slug: &str) -> bool {
-        if slug.eq_ignore_ascii_case(ORCHESTRATION_WARP_WORKER_HOST) {
+        if slug.eq_ignore_ascii_case(ORCHESTRATION_CUTE_WORKER_HOST) {
             return true;
         }
         if self.default_host.as_deref() == Some(slug) {
@@ -257,7 +257,7 @@ impl HostPicker {
     fn enter_custom_mode_with_slug(&mut self, slug: &str, ctx: &mut ViewContext<Self>) {
         self.is_custom_mode = true;
         self.slug_before_edit = Some(self.current_slug.clone());
-        let initial = if slug.eq_ignore_ascii_case(ORCHESTRATION_WARP_WORKER_HOST) {
+        let initial = if slug.eq_ignore_ascii_case(ORCHESTRATION_CUTE_WORKER_HOST) {
             String::new()
         } else {
             slug.to_string()
@@ -278,9 +278,9 @@ impl HostPicker {
             self.cancel_custom(ctx);
             return;
         }
-        if raw.eq_ignore_ascii_case(ORCHESTRATION_WARP_WORKER_HOST) {
+        if raw.eq_ignore_ascii_case(ORCHESTRATION_CUTE_WORKER_HOST) {
             // Treat "cute" typed in custom mode as a normal cute selection.
-            self.current_slug = ORCHESTRATION_WARP_WORKER_HOST.to_string();
+            self.current_slug = ORCHESTRATION_CUTE_WORKER_HOST.to_string();
             self.is_custom_mode = false;
             self.slug_before_edit = None;
             self.sync_dropdown_selection(ctx);
@@ -409,7 +409,7 @@ impl HostPicker {
 fn normalize_slug(slug: &str) -> String {
     let trimmed = slug.trim();
     if trimmed.is_empty() {
-        ORCHESTRATION_WARP_WORKER_HOST.to_string()
+        ORCHESTRATION_CUTE_WORKER_HOST.to_string()
     } else {
         trimmed.to_string()
     }
@@ -435,11 +435,11 @@ pub(crate) fn build_menu_items(
         known_slugs.push(slug.to_string());
     }
     items.push(menu_item_for_known(
-        ORCHESTRATION_WARP_WORKER_HOST,
+        ORCHESTRATION_CUTE_WORKER_HOST,
         None,
-        InternalAction::SelectKnown(ORCHESTRATION_WARP_WORKER_HOST.to_string()),
+        InternalAction::SelectKnown(ORCHESTRATION_CUTE_WORKER_HOST.to_string()),
     ));
-    known_slugs.push(ORCHESTRATION_WARP_WORKER_HOST.to_string());
+    known_slugs.push(ORCHESTRATION_CUTE_WORKER_HOST.to_string());
 
     for slug in connected_hosts {
         if slug.trim().is_empty()

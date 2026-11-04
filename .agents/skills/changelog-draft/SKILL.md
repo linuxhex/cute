@@ -36,11 +36,11 @@ Record the range as `previous_cut_tag..release_tag`.
 
 ### Step 2 — Fetch PR data
 
-Run the `fetch_prs.py` script to collect all public-release PRs merged in the release range and extract explicit changelog markers. Pass the repository that the workflow checked out, not necessarily the public repository. Release workflows run from `warpdotdev/warp-internal`, and the script deterministically resolves `warp-repo-sync[bot]` PRs back to their original public `warpdotdev/warp` PR metadata before emitting JSON. When running from `warpdotdev/warp-internal`, the script intentionally omits PRs that were not authored by the repo-sync bot, because those are private internal changes that must not be exposed to the changelog agent or generated artifacts.
+Run the `fetch_prs.py` script to collect all public-release PRs merged in the release range and extract explicit changelog markers. Pass the repository that the workflow checked out, not necessarily the public repository. Release workflows run from `cutedotdev/cute-internal`, and the script deterministically resolves `cute-repo-sync[bot]` PRs back to their original public `cutedotdev/cute` PR metadata before emitting JSON. When running from `cutedotdev/cute-internal`, the script intentionally omits PRs that were not authored by the repo-sync bot, because those are private internal changes that must not be exposed to the changelog agent or generated artifacts.
 
 ```bash
 python3 .agents/skills/changelog-draft/scripts/fetch_prs.py \
-  --repo "${GITHUB_REPOSITORY:-warpdotdev/warp}" \
+  --repo "${GITHUB_REPOSITORY:-cutedotdev/cute}" \
   --base-ref <previous_tag> \
   --head-ref <release_tag>
 ```
@@ -62,14 +62,14 @@ The script outputs JSON to stdout with this structure:
         { "category": "NEW-FEATURE", "text": "Added dark mode" }
       ],
       "linked_issues": [5678],
-      "changed_files": ["app/src/ai/agent.rs", "crates/warp_features/src/lib.rs"],
-      "source_repo": "warpdotdev/warp",
+      "changed_files": ["app/src/ai/agent.rs", "crates/cute_features/src/lib.rs"],
+      "source_repo": "cutedotdev/cute",
       "internal_pr": {
         "number": 25712,
         "url": "https://github.com/warpdotdev/warp-internal/pull/25712",
-        "author": "warp-repo-sync[bot]",
+        "author": "cute-repo-sync[bot]",
         "title": "...",
-        "repo": "warpdotdev/warp-internal"
+        "repo": "cutedotdev/cute-internal"
       }
     }
   ]
@@ -84,7 +84,7 @@ Run the `classify_contributors.py` script with the unique author logins from Ste
 
 ```bash
 python3 .agents/skills/changelog-draft/scripts/classify_contributors.py \
-  --org warpdotdev \
+  --org cutedotdev \
   --authors author1,author2,author3
 ```
 
@@ -104,7 +104,7 @@ Run the `extract_feature_flags.py` script to get the current flag gate lists:
 
 ```bash
 python3 .agents/skills/changelog-draft/scripts/extract_feature_flags.py \
-  --file crates/warp_features/src/lib.rs
+  --file crates/cute_features/src/lib.rs
 ```
 
 Output JSON:
@@ -122,8 +122,8 @@ Collect all unique `linked_issues` from Step 2 and fetch the original reporter f
 
 ```bash
 python3 .agents/skills/changelog-draft/scripts/fetch_issue_reporters.py \
-  --repo warpdotdev/warp \
-  --org warpdotdev \
+  --repo cutedotdev/cute \
+  --org cutedotdev \
   --issues 5678,9012
 ```
 
@@ -172,7 +172,7 @@ For each unmarked PR, produce a classification:
 - When in doubt, set `needs_review: true` and `confidence: "low"`
 - Bot PRs (dependabot, renovate, etc.) → `include: false`
 
-**Feature-flag detection:** Use the `changed_files` list from Step 2 to check if any PR touches `crates/warp_features/src/lib.rs` or references a `FeatureFlag` variant in its title/body. Cross-reference with the flag lists from Step 4 to determine channel visibility.
+**Feature-flag detection:** Use the `changed_files` list from Step 2 to check if any PR touches `crates/cute_features/src/lib.rs` or references a `FeatureFlag` variant in its title/body. Cross-reference with the flag lists from Step 4 to determine channel visibility.
 
 **Unknown contributors:** Authors in the `unknown` bucket (org membership check failed due to auth) should be treated conservatively — do not attribute them as external. Note them in the output for manual verification.
 
@@ -243,7 +243,7 @@ The markdown draft must **not** include "Needs Review" or "Skipped PRs" sections
       "confidence": "high",
       "rationale": null,
       "feature_flag": null,
-      "source_repo": "warpdotdev/warp",
+      "source_repo": "cutedotdev/cute",
       "internal_pr": null
     }
   ],

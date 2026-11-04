@@ -116,7 +116,7 @@ pub struct ConversationUsageMetadata {
     pub credits_spent: f64,
     pub summarized: bool,
     pub token_usage: Vec<ModelTokenUsage>,
-    pub warp_token_usage: Vec<TokenUsage>,
+    pub cute_token_usage: Vec<TokenUsage>,
     pub byok_token_usage: Vec<TokenUsage>,
     pub tool_usage_metadata: ToolUsageMetadata,
 }
@@ -134,10 +134,10 @@ fn convert_token_usage(
                 model_id: usage.model_id.clone(),
                 ..Default::default()
             });
-        entry.warp_tokens += u32::try_from(usage.total_tokens).unwrap_or_default();
+        entry.cute_tokens += u32::try_from(usage.total_tokens).unwrap_or_default();
         for category_breakdown in &usage.token_usage_by_category {
             *entry
-                .warp_token_usage_by_category
+                .cute_token_usage_by_category
                 .entry(category_breakdown.category.clone())
                 .or_default() += u32::try_from(category_breakdown.tokens).unwrap_or_default();
         }
@@ -171,7 +171,7 @@ impl From<&ConversationUsageMetadata> for persistence::model::ConversationUsageM
             context_window_usage: gql.context_window_usage as f32,
             credits_spent: gql.credits_spent as f32,
             credits_spent_for_last_block: None,
-            token_usage: convert_token_usage(&gql.warp_token_usage, &gql.byok_token_usage),
+            token_usage: convert_token_usage(&gql.cute_token_usage, &gql.byok_token_usage),
             tool_usage_metadata: (&gql.tool_usage_metadata).into(),
         }
     }

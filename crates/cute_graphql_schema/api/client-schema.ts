@@ -84,7 +84,7 @@ const clientQueries = [
   'getRelevantFragments',
   'rerankFragments',
   'harnessAuthSecrets',
-  'listWarpDevImages',
+  'listCuteDevImages',
   'pricingInfo',
   'managedSecrets',
   'syncMerkleTree',
@@ -105,7 +105,7 @@ const clientQueries = [
   'suggestCloudEnvironmentImage'
 ];
 
-const clientSubscriptions = ['warpDriveUpdates'];
+const clientSubscriptions = ['cuteDriveUpdates'];
 
 function filterToClient(schema: GraphQLSchema): GraphQLSchema {
   const filtered = filterSchema({

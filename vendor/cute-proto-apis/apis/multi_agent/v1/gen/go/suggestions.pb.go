@@ -390,10 +390,10 @@ var File_suggestions_proto protoreflect.FileDescriptor
 
 const file_suggestions_proto_rawDesc = "" +
 	"\n" +
-	"\x11suggestions.proto\x12\x13warp.multi_agent.v1\x1a!google/protobuf/go_features.proto\"\x96\x01\n" +
+	"\x11suggestions.proto\x12\x13cute.multi_agent.v1\x1a!google/protobuf/go_features.proto\"\x96\x01\n" +
 	"\vSuggestions\x128\n" +
-	"\x05rules\x18\x01 \x03(\v2\".warp.multi_agent.v1.SuggestedRuleR\x05rules\x12M\n" +
-	"\tworkflows\x18\x02 \x03(\v2/.warp.multi_agent.v1.SuggestedAgentModeWorkflowR\tworkflows\"\\\n" +
+	"\x05rules\x18\x01 \x03(\v2\".cute.multi_agent.v1.SuggestedRuleR\x05rules\x12M\n" +
+	"\tworkflows\x18\x02 \x03(\v2/.cute.multi_agent.v1.SuggestedAgentModeWorkflowR\tworkflows\"\\\n" +
 	"\rSuggestedRule\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
 	"\acontent\x18\x02 \x01(\tR\acontent\x12\x1d\n" +
@@ -403,17 +403,17 @@ const file_suggestions_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
 	"\x06prompt\x18\x02 \x01(\tR\x06prompt\x12\x1d\n" +
 	"\n" +
-	"logging_id\x18\x03 \x01(\tR\tloggingIdBMZCgithub.com/warpdotdev/warp-proto-apis/apis/multi_agent/v1/gen/go;v1\x92\x03\x05\xd2>\x02\x10\x03b\beditionsp\xe8\a"
+	"logging_id\x18\x03 \x01(\tR\tloggingIdBMZCgithub.com/cute-dev/cute-proto-apis/apis/multi_agent/v1/gen/go;v1\x92\x03\x05\xd2>\x02\x10\x03b\beditionsp\xe8\a"
 
 var file_suggestions_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
 var file_suggestions_proto_goTypes = []any{
-	(*Suggestions)(nil),                // 0: warp.multi_agent.v1.Suggestions
-	(*SuggestedRule)(nil),              // 1: warp.multi_agent.v1.SuggestedRule
-	(*SuggestedAgentModeWorkflow)(nil), // 2: warp.multi_agent.v1.SuggestedAgentModeWorkflow
+	(*Suggestions)(nil),                // 0: cute.multi_agent.v1.Suggestions
+	(*SuggestedRule)(nil),              // 1: cute.multi_agent.v1.SuggestedRule
+	(*SuggestedAgentModeWorkflow)(nil), // 2: cute.multi_agent.v1.SuggestedAgentModeWorkflow
 }
 var file_suggestions_proto_depIdxs = []int32{
-	1, // 0: warp.multi_agent.v1.Suggestions.rules:type_name -> warp.multi_agent.v1.SuggestedRule
-	2, // 1: warp.multi_agent.v1.Suggestions.workflows:type_name -> warp.multi_agent.v1.SuggestedAgentModeWorkflow
+	1, // 0: cute.multi_agent.v1.Suggestions.rules:type_name -> cute.multi_agent.v1.SuggestedRule
+	2, // 1: cute.multi_agent.v1.Suggestions.workflows:type_name -> cute.multi_agent.v1.SuggestedAgentModeWorkflow
 	2, // [2:2] is the sub-list for method output_type
 	2, // [2:2] is the sub-list for method input_type
 	2, // [2:2] is the sub-list for extension type_name

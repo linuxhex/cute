@@ -617,7 +617,7 @@ pub enum RenderableAIError {
         user_display_message: Option<String>,
     },
     ServerOverloaded,
-    InternalWarpError,
+    InternalCuteError,
     ContextWindowExceeded(String),
     InvalidApiKey {
         provider: String,
@@ -682,7 +682,7 @@ impl Display for RenderableAIError {
             Self::ServerOverloaded => {
                 write!(f, "Cute is currently overloaded. Please try again later.")
             }
-            Self::InternalWarpError => write!(f, "Internal Cute error."),
+            Self::InternalCuteError => write!(f, "Internal Cute error."),
             Self::ContextWindowExceeded(message) => {
                 write!(f, "Context window exceeded: {message}")
             }
@@ -2022,7 +2022,7 @@ pub enum AIAgentContext {
     Repository {
         /// The repository name (e.g. "cute-internal").
         name: String,
-        /// The repository owner/organization (e.g. "warpdotdev"), if determinable from the remote URL.
+        /// The repository owner/organization (e.g. "cute-dev"), if determinable from the remote URL.
         owner: Option<String>,
     },
 

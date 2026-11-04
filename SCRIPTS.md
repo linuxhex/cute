@@ -2,7 +2,7 @@
 
 ## 📋 概述
 
-本项目**仅支持 Cute 应用**,不再支持 Warp 相关的构建和运行。
+本项目**仅支持 Cute 应用**,不再支持 Cute 相关的构建和运行。
 
 ## 🚀 运行应用
 
@@ -27,7 +27,7 @@
 - ✅ 默认编译并运行 `cute` 应用
 - ✅ 使用 `oss` 渠道配置
 - ✅ macOS 上会生成 `.app` 包并自动打开
-- ❌ 不再支持 `warp` 或 `warp-local`
+- ❌ 不再支持 `cute` 或 `cute-local`
 
 ## 📦 打包应用
 
@@ -105,13 +105,13 @@ icon = ["channels/cute/icon/no-padding/512x512.png", "channels/cute/icon/no-padd
 
 运行脚本使用的环境变量:
 
-- `WARP_BIN_NAME` - 固定为 `cute`
-- `WARP_CHANNEL` - 固定为 `oss`
+- `CUTE_BIN_NAME` - 固定为 `cute`
+- `CUTE_CHANNEL` - 固定为 `oss`
 - `FEATURES` - cargo 特性,默认为 `gui`
 
 ## 📝 重要说明
 
-1. **仅支持 Cute**: 所有脚本已移除对 Warp 的支持
+1. **仅支持 Cute**: 所有脚本已移除对 Cute 的支持
 2. **图标处理**: 使用 `images/logoimg.png` 作为源文件
 3. **打包输出**: DMG 名称固定为 `Cute.dmg`
 4. **应用标识**: `dev.cute.Cute`

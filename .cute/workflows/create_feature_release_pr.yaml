@@ -4,5 +4,5 @@ description: "Creates a templated pull request that we use when releasing a feat
 arguments:
   - name: branch_name
     description: The name of the branch that enables the feature.
-author: Warp Team
+author: Cute Team
 shells: []

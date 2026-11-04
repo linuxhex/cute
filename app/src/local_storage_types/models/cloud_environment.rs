@@ -12,7 +12,7 @@ use crate::local_storage_types::GenericStringObjectUniqueKey;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct GithubRepo {
-    /// Repository owner (e.g. "warpdotdev")
+    /// Repository owner (e.g. "cute-dev")
     pub owner: String,
     /// Repository name (e.g. "cute-internal")
     pub repo: String,

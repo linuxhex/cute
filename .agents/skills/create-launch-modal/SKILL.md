@@ -1,11 +1,11 @@
 ---
 name: create-launch-modal
-description: Create a one-time launch modal in the Warp client (feature announcement, onboarding, etc.). Use when adding a new modal that should appear exactly once per user on startup, gated by a feature flag, with colors sourced from Warp theme tokens and terminal theme colors.
+description: Create a one-time launch modal in the Cute client (feature announcement, onboarding, etc.). Use when adding a new modal that should appear exactly once per user on startup, gated by a feature flag, with colors sourced from Cute theme tokens and terminal theme colors.
 ---
 
 # create-launch-modal
 
-Create a one-time launch modal — the feature-announcement design used for launches like "Orchestrate any agent, anywhere" or "Warp is now open-source."
+Create a one-time launch modal — the feature-announcement design used for launches like "Orchestrate any agent, anywhere" or "Cute is now open-source."
 
 ## Reference implementation
 
@@ -13,7 +13,7 @@ Create a one-time launch modal — the feature-announcement design used for laun
 
 ## Checklist
 
-- [ ] Feature flag in `warp_features/src/lib.rs`
+- [ ] Feature flag in `cute_features/src/lib.rs`
 - [ ] Settings field in `app/src/settings/ai.rs`
 - [ ] Trigger logic in `app/src/workspace/one_time_modal_model.rs`
 - [ ] View files under `app/src/workspace/view/<name>_launch_modal/`
@@ -44,7 +44,7 @@ Drop the SVG file at `app/assets/bundled/svg/your-icon-name.svg`. Use the same 2
 
 ## Step 1 – Feature flag
 
-Add to `crates/warp_features/src/lib.rs`:
+Add to `crates/cute_features/src/lib.rs`:
 
 ```rust
 /// Enables the <name> launch modal.
@@ -202,7 +202,7 @@ Create `app/src/workspace/view/<name>_launch_modal/view.rs`. Copy from `orchestr
 
 ### Color sources (important)
 
-- Prefer Warp theme tokens for modal backgrounds, text, overlays, and borders:
+- Prefer Cute theme tokens for modal backgrounds, text, overlays, and borders:
   - background surfaces: `appearance.theme().surface_3()` (or another `surface_*` token when needed)
   - primary/subtext: `appearance.theme().main_text_color(...)` and `appearance.theme().sub_text_color(...)`
   - overlays/hover fills: `appearance.theme().surface_overlay_1()` / `surface_overlay_2()`

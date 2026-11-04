@@ -1451,9 +1451,9 @@ type Request_Settings struct {
 	xxx_hidden_SupportsParallelToolCalls                  bool                                   `protobuf:"varint,4,opt,name=supports_parallel_tool_calls,json=supportsParallelToolCalls"`
 	xxx_hidden_UseAnthropicTextEditorTools                bool                                   `protobuf:"varint,5,opt,name=use_anthropic_text_editor_tools,json=useAnthropicTextEditorTools"`
 	xxx_hidden_PlanningEnabled                            bool                                   `protobuf:"varint,6,opt,name=planning_enabled,json=planningEnabled"`
-	xxx_hidden_WarpDriveContextEnabled                    bool                                   `protobuf:"varint,7,opt,name=warp_drive_context_enabled,json=warpDriveContextEnabled"`
+	xxx_hidden_CuteDriveContextEnabled                    bool                                   `protobuf:"varint,7,opt,name=cute_drive_context_enabled,json=cuteDriveContextEnabled"`
 	xxx_hidden_SupportsCreateFiles                        bool                                   `protobuf:"varint,8,opt,name=supports_create_files,json=supportsCreateFiles"`
-	xxx_hidden_SupportedTools                             []ToolType                             `protobuf:"varint,9,rep,packed,name=supported_tools,json=supportedTools,enum=warp.multi_agent.v1.ToolType"`
+	xxx_hidden_SupportedTools                             []ToolType                             `protobuf:"varint,9,rep,packed,name=supported_tools,json=supportedTools,enum=cute.multi_agent.v1.ToolType"`
 	xxx_hidden_SupportsLongRunningCommands                bool                                   `protobuf:"varint,10,opt,name=supports_long_running_commands,json=supportsLongRunningCommands"`
 	xxx_hidden_ShouldPreserveFileContentInHistory         bool                                   `protobuf:"varint,11,opt,name=should_preserve_file_content_in_history,json=shouldPreserveFileContentInHistory"`
 	xxx_hidden_SupportsTodosUi                            bool                                   `protobuf:"varint,12,opt,name=supports_todos_ui,json=supportsTodosUi"`
@@ -1463,10 +1463,10 @@ type Request_Settings struct {
 	xxx_hidden_SupportsReadImageFiles                     bool                                   `protobuf:"varint,16,opt,name=supports_read_image_files,json=supportsReadImageFiles"`
 	xxx_hidden_SupportsReasoningMessage                   bool                                   `protobuf:"varint,17,opt,name=supports_reasoning_message,json=supportsReasoningMessage"`
 	xxx_hidden_ApiKeys                                    *Request_Settings_ApiKeys              `protobuf:"bytes,18,opt,name=api_keys,json=apiKeys"`
-	xxx_hidden_AutonomyLevel                              AutonomyLevel                          `protobuf:"varint,19,opt,name=autonomy_level,json=autonomyLevel,enum=warp.multi_agent.v1.AutonomyLevel"`
-	xxx_hidden_IsolationLevel                             IsolationLevel                         `protobuf:"varint,20,opt,name=isolation_level,json=isolationLevel,enum=warp.multi_agent.v1.IsolationLevel"`
+	xxx_hidden_AutonomyLevel                              AutonomyLevel                          `protobuf:"varint,19,opt,name=autonomy_level,json=autonomyLevel,enum=cute.multi_agent.v1.AutonomyLevel"`
+	xxx_hidden_IsolationLevel                             IsolationLevel                         `protobuf:"varint,20,opt,name=isolation_level,json=isolationLevel,enum=cute.multi_agent.v1.IsolationLevel"`
 	xxx_hidden_WebSearchEnabled                           bool                                   `protobuf:"varint,21,opt,name=web_search_enabled,json=webSearchEnabled"`
-	xxx_hidden_SupportedCliAgentTools                     []ToolType                             `protobuf:"varint,22,rep,packed,name=supported_cli_agent_tools,json=supportedCliAgentTools,enum=warp.multi_agent.v1.ToolType"`
+	xxx_hidden_SupportedCliAgentTools                     []ToolType                             `protobuf:"varint,22,rep,packed,name=supported_cli_agent_tools,json=supportedCliAgentTools,enum=cute.multi_agent.v1.ToolType"`
 	xxx_hidden_SupportsV4AFileDiffs                       bool                                   `protobuf:"varint,23,opt,name=supports_v4a_file_diffs,json=supportsV4aFileDiffs"`
 	xxx_hidden_SupportsSummarizationViaMessageReplacement bool                                   `protobuf:"varint,24,opt,name=supports_summarization_via_message_replacement,json=supportsSummarizationViaMessageReplacement"`
 	xxx_hidden_SupportsBundledSkills                      bool                                   `protobuf:"varint,25,opt,name=supports_bundled_skills,json=supportsBundledSkills"`
@@ -1546,9 +1546,9 @@ func (x *Request_Settings) GetPlanningEnabled() bool {
 	return false
 }
 
-func (x *Request_Settings) GetWarpDriveContextEnabled() bool {
+func (x *Request_Settings) GetCuteDriveContextEnabled() bool {
 	if x != nil {
-		return x.xxx_hidden_WarpDriveContextEnabled
+		return x.xxx_hidden_CuteDriveContextEnabled
 	}
 	return false
 }
@@ -1733,8 +1733,8 @@ func (x *Request_Settings) SetPlanningEnabled(v bool) {
 	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 28)
 }
 
-func (x *Request_Settings) SetWarpDriveContextEnabled(v bool) {
-	x.xxx_hidden_WarpDriveContextEnabled = v
+func (x *Request_Settings) SetCuteDriveContextEnabled(v bool) {
+	x.xxx_hidden_CuteDriveContextEnabled = v
 	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 28)
 }
 
@@ -1881,7 +1881,7 @@ func (x *Request_Settings) HasPlanningEnabled() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
 }
 
-func (x *Request_Settings) HasWarpDriveContextEnabled() bool {
+func (x *Request_Settings) HasCuteDriveContextEnabled() bool {
 	if x == nil {
 		return false
 	}
@@ -2050,9 +2050,9 @@ func (x *Request_Settings) ClearPlanningEnabled() {
 	x.xxx_hidden_PlanningEnabled = false
 }
 
-func (x *Request_Settings) ClearWarpDriveContextEnabled() {
+func (x *Request_Settings) ClearCuteDriveContextEnabled() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
-	x.xxx_hidden_WarpDriveContextEnabled = false
+	x.xxx_hidden_CuteDriveContextEnabled = false
 }
 
 func (x *Request_Settings) ClearSupportsCreateFiles() {
@@ -2160,8 +2160,8 @@ type Request_Settings_builder struct {
 	UseAnthropicTextEditorTools *bool
 	// If `true`, planning is never suggested.
 	PlanningEnabled *bool
-	// If `true`, the user's Warp Drive contents can be used as Agent Mode context.
-	WarpDriveContextEnabled *bool
+	// If `true`, the user's Cute Drive contents can be used as Agent Mode context.
+	CuteDriveContextEnabled *bool
 	// If `true`, the `ApplyFileDiffs` tool call may use the `new_files` argument for creating
 	// files. Otherwise, new files are created by emitting a diff with an empty `search` field.
 	SupportsCreateFiles *bool
@@ -2198,7 +2198,7 @@ type Request_Settings_builder struct {
 	// If `true`, the client supports the `Reasoning` message type.
 	SupportsReasoningMessage *bool
 	// Optional user-provided API keys for LLM providers.
-	// If provided, these keys will be used instead of Warp's default keys.
+	// If provided, these keys will be used instead of Cute's default keys.
 	ApiKeys        *Request_Settings_ApiKeys
 	AutonomyLevel  *AutonomyLevel
 	IsolationLevel *IsolationLevel
@@ -2247,9 +2247,9 @@ func (b0 Request_Settings_builder) Build() *Request_Settings {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 28)
 		x.xxx_hidden_PlanningEnabled = *b.PlanningEnabled
 	}
-	if b.WarpDriveContextEnabled != nil {
+	if b.CuteDriveContextEnabled != nil {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 28)
-		x.xxx_hidden_WarpDriveContextEnabled = *b.WarpDriveContextEnabled
+		x.xxx_hidden_CuteDriveContextEnabled = *b.CuteDriveContextEnabled
 	}
 	if b.SupportsCreateFiles != nil {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 28)
@@ -2432,7 +2432,7 @@ type Request_Input_UserQuery struct {
 	xxx_hidden_Query                 *string                `protobuf:"bytes,1,opt,name=query"`
 	xxx_hidden_ReferencedAttachments map[string]*Attachment `protobuf:"bytes,2,rep,name=referenced_attachments,json=referencedAttachments" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	xxx_hidden_Mode                  *UserQueryMode         `protobuf:"bytes,3,opt,name=mode"`
-	xxx_hidden_IntendedAgent         AgentType              `protobuf:"varint,4,opt,name=intended_agent,json=intendedAgent,enum=warp.multi_agent.v1.AgentType"`
+	xxx_hidden_IntendedAgent         AgentType              `protobuf:"varint,4,opt,name=intended_agent,json=intendedAgent,enum=cute.multi_agent.v1.AgentType"`
 	XXX_raceDetectHookData           protoimpl.RaceDetectHookData
 	XXX_presence                     [1]uint32
 	unknownFields                    protoimpl.UnknownFields
@@ -4699,7 +4699,7 @@ func (*request_Input_QueryWithCannedResponse_CustomOnboardingRequest_) isRequest
 func (*request_Input_QueryWithCannedResponse_AgenticOnboardingKickoff_) isRequest_Input_QueryWithCannedResponse_Type() {
 }
 
-// A query to perform an automatic code diff e.g. Warp detects compilation errors
+// A query to perform an automatic code diff e.g. Cute detects compilation errors
 // in the last run block, and surfaces relevant a code diff to show to the user.
 type Request_Input_AutoCodeDiffQuery struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
@@ -5027,7 +5027,7 @@ func (b0 Request_Input_CloneRepository_builder) Build() *Request_Input_CloneRepo
 	return m0
 }
 
-// An input to create a development environment. This will override the query with a hardcoded prompt to set up a warp environment.
+// An input to create a development environment. This will override the query with a hardcoded prompt to set up a cute environment.
 type Request_Input_CreateEnvironment struct {
 	state                protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_RepoPaths []string               `protobuf:"bytes,1,rep,name=repo_paths,json=repoPaths"`
@@ -7265,7 +7265,7 @@ func (b0 Request_Input_CodeReview_InitialReviewComments_builder) Build() *Reques
 	return m0
 }
 
-// The model IDs provided in the model config can either be a warp-hosted model ID
+// The model IDs provided in the model config can either be a cute-hosted model ID
 // (e.g. "gemini-2.5-pro") or the `config_key` for a model provided in
 // `custom_model_providers`.
 type Request_Settings_ModelConfig struct {
@@ -7527,7 +7527,7 @@ type Request_Settings_ApiKeys struct {
 	xxx_hidden_Openai                *string                                  `protobuf:"bytes,2,opt,name=openai"`
 	xxx_hidden_Google                *string                                  `protobuf:"bytes,3,opt,name=google"`
 	xxx_hidden_OpenRouter            *string                                  `protobuf:"bytes,4,opt,name=open_router,json=openRouter"`
-	xxx_hidden_AllowUseOfWarpCredits bool                                     `protobuf:"varint,5,opt,name=allow_use_of_warp_credits,json=allowUseOfWarpCredits"`
+	xxx_hidden_AllowUseOfCuteCredits bool                                     `protobuf:"varint,5,opt,name=allow_use_of_cute_credits,json=allowUseOfCuteCredits"`
 	xxx_hidden_AwsCredentials        *Request_Settings_ApiKeys_AWSCredentials `protobuf:"bytes,6,opt,name=aws_credentials,json=awsCredentials"`
 	XXX_raceDetectHookData           protoimpl.RaceDetectHookData
 	XXX_presence                     [1]uint32
@@ -7600,9 +7600,9 @@ func (x *Request_Settings_ApiKeys) GetOpenRouter() string {
 	return ""
 }
 
-func (x *Request_Settings_ApiKeys) GetAllowUseOfWarpCredits() bool {
+func (x *Request_Settings_ApiKeys) GetAllowUseOfCuteCredits() bool {
 	if x != nil {
-		return x.xxx_hidden_AllowUseOfWarpCredits
+		return x.xxx_hidden_AllowUseOfCuteCredits
 	}
 	return false
 }
@@ -7634,8 +7634,8 @@ func (x *Request_Settings_ApiKeys) SetOpenRouter(v string) {
 	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 6)
 }
 
-func (x *Request_Settings_ApiKeys) SetAllowUseOfWarpCredits(v bool) {
-	x.xxx_hidden_AllowUseOfWarpCredits = v
+func (x *Request_Settings_ApiKeys) SetAllowUseOfCuteCredits(v bool) {
+	x.xxx_hidden_AllowUseOfCuteCredits = v
 	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 6)
 }
 
@@ -7671,7 +7671,7 @@ func (x *Request_Settings_ApiKeys) HasOpenRouter() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
 }
 
-func (x *Request_Settings_ApiKeys) HasAllowUseOfWarpCredits() bool {
+func (x *Request_Settings_ApiKeys) HasAllowUseOfCuteCredits() bool {
 	if x == nil {
 		return false
 	}
@@ -7705,9 +7705,9 @@ func (x *Request_Settings_ApiKeys) ClearOpenRouter() {
 	x.xxx_hidden_OpenRouter = nil
 }
 
-func (x *Request_Settings_ApiKeys) ClearAllowUseOfWarpCredits() {
+func (x *Request_Settings_ApiKeys) ClearAllowUseOfCuteCredits() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
-	x.xxx_hidden_AllowUseOfWarpCredits = false
+	x.xxx_hidden_AllowUseOfCuteCredits = false
 }
 
 func (x *Request_Settings_ApiKeys) ClearAwsCredentials() {
@@ -7721,10 +7721,10 @@ type Request_Settings_ApiKeys_builder struct {
 	Openai     *string
 	Google     *string
 	OpenRouter *string
-	// If `true`, the client allows LLM calls to fall back to Warp credits.
+	// If `true`, the client allows LLM calls to fall back to Cute credits.
 	// Note that this setting applies to both user-provided keys and custom
 	// endpoints. It lives on the ApiKeys message for legacy reasons.
-	AllowUseOfWarpCredits *bool
+	AllowUseOfCuteCredits *bool
 	// Optional AWS credentials (e.g. for Bedrock).
 	AwsCredentials *Request_Settings_ApiKeys_AWSCredentials
 }
@@ -7749,9 +7749,9 @@ func (b0 Request_Settings_ApiKeys_builder) Build() *Request_Settings_ApiKeys {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 6)
 		x.xxx_hidden_OpenRouter = b.OpenRouter
 	}
-	if b.AllowUseOfWarpCredits != nil {
+	if b.AllowUseOfCuteCredits != nil {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 6)
-		x.xxx_hidden_AllowUseOfWarpCredits = *b.AllowUseOfWarpCredits
+		x.xxx_hidden_AllowUseOfCuteCredits = *b.AllowUseOfCuteCredits
 	}
 	x.xxx_hidden_AwsCredentials = b.AwsCredentials
 	return m0
@@ -8737,68 +8737,68 @@ var File_request_proto protoreflect.FileDescriptor
 
 const file_request_proto_rawDesc = "" +
 	"\n" +
-	"\rrequest.proto\x12\x13warp.multi_agent.v1\x1a\x1bgoogle/protobuf/empty.proto\x1a!google/protobuf/go_features.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x13input_context.proto\x1a\x10attachment.proto\x1a\x12file_content.proto\x1a\roptions.proto\x1a\x11suggestions.proto\x1a\n" +
+	"\rrequest.proto\x12\x13cute.multi_agent.v1\x1a\x1bgoogle/protobuf/empty.proto\x1a!google/protobuf/go_features.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x13input_context.proto\x1a\x10attachment.proto\x1a\x12file_content.proto\x1a\roptions.proto\x1a\x11suggestions.proto\x1a\n" +
 	"task.proto\x1a\vskill.proto\x1a\x13orchestration.proto\"\xban\n" +
 	"\aRequest\x12K\n" +
-	"\ftask_context\x18\x01 \x01(\v2(.warp.multi_agent.v1.Request.TaskContextR\vtaskContext\x128\n" +
-	"\x05input\x18\x02 \x01(\v2\".warp.multi_agent.v1.Request.InputR\x05input\x12A\n" +
-	"\bsettings\x18\x03 \x01(\v2%.warp.multi_agent.v1.Request.SettingsR\bsettings\x12A\n" +
-	"\bmetadata\x18\x04 \x01(\v2%.warp.multi_agent.v1.Request.MetadataR\bmetadata\x12S\n" +
-	"\x14existing_suggestions\x18\x05 \x01(\v2 .warp.multi_agent.v1.SuggestionsR\x13existingSuggestions\x12H\n" +
-	"\vmcp_context\x18\x06 \x01(\v2'.warp.multi_agent.v1.Request.MCPContextR\n" +
+	"\ftask_context\x18\x01 \x01(\v2(.cute.multi_agent.v1.Request.TaskContextR\vtaskContext\x128\n" +
+	"\x05input\x18\x02 \x01(\v2\".cute.multi_agent.v1.Request.InputR\x05input\x12A\n" +
+	"\bsettings\x18\x03 \x01(\v2%.cute.multi_agent.v1.Request.SettingsR\bsettings\x12A\n" +
+	"\bmetadata\x18\x04 \x01(\v2%.cute.multi_agent.v1.Request.MetadataR\bmetadata\x12S\n" +
+	"\x14existing_suggestions\x18\x05 \x01(\v2 .cute.multi_agent.v1.SuggestionsR\x13existingSuggestions\x12H\n" +
+	"\vmcp_context\x18\x06 \x01(\v2'.cute.multi_agent.v1.Request.MCPContextR\n" +
 	"mcpContext\x1aT\n" +
 	"\vTaskContext\x12/\n" +
-	"\x05tasks\x18\x01 \x03(\v2\x19.warp.multi_agent.v1.TaskR\x05tasksJ\x04\b\x02\x10\x03R\x0eactive_task_id\x1a\xf2I\n" +
+	"\x05tasks\x18\x01 \x03(\v2\x19.cute.multi_agent.v1.TaskR\x05tasksJ\x04\b\x02\x10\x03R\x0eactive_task_id\x1a\xf2I\n" +
 	"\x05Input\x12;\n" +
-	"\acontext\x18\x01 \x01(\v2!.warp.multi_agent.v1.InputContextR\acontext\x12P\n" +
-	"\vuser_inputs\x18\x06 \x01(\v2-.warp.multi_agent.v1.Request.Input.UserInputsH\x00R\n" +
+	"\acontext\x18\x01 \x01(\v2!.cute.multi_agent.v1.InputContextR\acontext\x12P\n" +
+	"\vuser_inputs\x18\x06 \x01(\v2-.cute.multi_agent.v1.Request.Input.UserInputsH\x00R\n" +
 	"userInputs\x12y\n" +
-	"\x1aquery_with_canned_response\x18\x04 \x01(\v2:.warp.multi_agent.v1.Request.Input.QueryWithCannedResponseH\x00R\x17queryWithCannedResponse\x12g\n" +
-	"\x14auto_code_diff_query\x18\x05 \x01(\v24.warp.multi_agent.v1.Request.Input.AutoCodeDiffQueryH\x00R\x11autoCodeDiffQuery\x12h\n" +
-	"\x13resume_conversation\x18\a \x01(\v25.warp.multi_agent.v1.Request.Input.ResumeConversationH\x00R\x12resumeConversation\x12c\n" +
-	"\x12init_project_rules\x18\b \x01(\v23.warp.multi_agent.v1.Request.Input.InitProjectRulesH\x00R\x10initProjectRules\x12\x81\x01\n" +
-	"\x1cgenerate_passive_suggestions\x18\t \x01(\v2=.warp.multi_agent.v1.Request.Input.GeneratePassiveSuggestionsH\x00R\x1ageneratePassiveSuggestions\x12c\n" +
+	"\x1aquery_with_canned_response\x18\x04 \x01(\v2:.cute.multi_agent.v1.Request.Input.QueryWithCannedResponseH\x00R\x17queryWithCannedResponse\x12g\n" +
+	"\x14auto_code_diff_query\x18\x05 \x01(\v24.cute.multi_agent.v1.Request.Input.AutoCodeDiffQueryH\x00R\x11autoCodeDiffQuery\x12h\n" +
+	"\x13resume_conversation\x18\a \x01(\v25.cute.multi_agent.v1.Request.Input.ResumeConversationH\x00R\x12resumeConversation\x12c\n" +
+	"\x12init_project_rules\x18\b \x01(\v23.cute.multi_agent.v1.Request.Input.InitProjectRulesH\x00R\x10initProjectRules\x12\x81\x01\n" +
+	"\x1cgenerate_passive_suggestions\x18\t \x01(\v2=.cute.multi_agent.v1.Request.Input.GeneratePassiveSuggestionsH\x00R\x1ageneratePassiveSuggestions\x12c\n" +
 	"\x12create_new_project\x18\n" +
-	" \x01(\v23.warp.multi_agent.v1.Request.Input.CreateNewProjectH\x00R\x10createNewProject\x12_\n" +
-	"\x10clone_repository\x18\v \x01(\v22.warp.multi_agent.v1.Request.Input.CloneRepositoryH\x00R\x0fcloneRepository\x12P\n" +
-	"\vcode_review\x18\f \x01(\v2-.warp.multi_agent.v1.Request.Input.CodeReviewH\x00R\n" +
+	" \x01(\v23.cute.multi_agent.v1.Request.Input.CreateNewProjectH\x00R\x10createNewProject\x12_\n" +
+	"\x10clone_repository\x18\v \x01(\v22.cute.multi_agent.v1.Request.Input.CloneRepositoryH\x00R\x0fcloneRepository\x12P\n" +
+	"\vcode_review\x18\f \x01(\v2-.cute.multi_agent.v1.Request.Input.CodeReviewH\x00R\n" +
 	"codeReview\x12q\n" +
-	"\x16summarize_conversation\x18\r \x01(\v28.warp.multi_agent.v1.Request.Input.SummarizeConversationH\x00R\x15summarizeConversation\x12e\n" +
-	"\x12create_environment\x18\x0e \x01(\v24.warp.multi_agent.v1.Request.Input.CreateEnvironmentH\x00R\x11createEnvironment\x12l\n" +
-	"\x15fetch_review_comments\x18\x0f \x01(\v26.warp.multi_agent.v1.Request.Input.FetchReviewCommentsH\x00R\x13fetchReviewComments\x12\x80\x01\n" +
-	"\x1dstart_from_ambient_run_prompt\x18\x10 \x01(\v2<.warp.multi_agent.v1.Request.Input.StartFromAmbientRunPromptH\x00R\x19startFromAmbientRunPrompt\x12S\n" +
-	"\finvoke_skill\x18\x11 \x01(\v2..warp.multi_agent.v1.Request.Input.InvokeSkillH\x00R\vinvokeSkill\x12Q\n" +
+	"\x16summarize_conversation\x18\r \x01(\v28.cute.multi_agent.v1.Request.Input.SummarizeConversationH\x00R\x15summarizeConversation\x12e\n" +
+	"\x12create_environment\x18\x0e \x01(\v24.cute.multi_agent.v1.Request.Input.CreateEnvironmentH\x00R\x11createEnvironment\x12l\n" +
+	"\x15fetch_review_comments\x18\x0f \x01(\v26.cute.multi_agent.v1.Request.Input.FetchReviewCommentsH\x00R\x13fetchReviewComments\x12\x80\x01\n" +
+	"\x1dstart_from_ambient_run_prompt\x18\x10 \x01(\v2<.cute.multi_agent.v1.Request.Input.StartFromAmbientRunPromptH\x00R\x19startFromAmbientRunPrompt\x12S\n" +
+	"\finvoke_skill\x18\x11 \x01(\v2..cute.multi_agent.v1.Request.Input.InvokeSkillH\x00R\vinvokeSkill\x12Q\n" +
 	"\n" +
-	"user_query\x18\x02 \x01(\v2,.warp.multi_agent.v1.Request.Input.UserQueryB\x02\x18\x01H\x00R\tuserQuery\x12a\n" +
-	"\x10tool_call_result\x18\x03 \x01(\v21.warp.multi_agent.v1.Request.Input.ToolCallResultB\x02\x18\x01H\x00R\x0etoolCallResult\x1a\x91\x03\n" +
+	"user_query\x18\x02 \x01(\v2,.cute.multi_agent.v1.Request.Input.UserQueryB\x02\x18\x01H\x00R\tuserQuery\x12a\n" +
+	"\x10tool_call_result\x18\x03 \x01(\v21.cute.multi_agent.v1.Request.Input.ToolCallResultB\x02\x18\x01H\x00R\x0etoolCallResult\x1a\x91\x03\n" +
 	"\tUserQuery\x12\x1a\n" +
 	"\x05query\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\x05query\x12~\n" +
-	"\x16referenced_attachments\x18\x02 \x03(\v2G.warp.multi_agent.v1.Request.Input.UserQuery.ReferencedAttachmentsEntryR\x15referencedAttachments\x126\n" +
-	"\x04mode\x18\x03 \x01(\v2\".warp.multi_agent.v1.UserQueryModeR\x04mode\x12E\n" +
-	"\x0eintended_agent\x18\x04 \x01(\x0e2\x1e.warp.multi_agent.v1.AgentTypeR\rintendedAgent\x1ai\n" +
+	"\x16referenced_attachments\x18\x02 \x03(\v2G.cute.multi_agent.v1.Request.Input.UserQuery.ReferencedAttachmentsEntryR\x15referencedAttachments\x126\n" +
+	"\x04mode\x18\x03 \x01(\v2\".cute.multi_agent.v1.UserQueryModeR\x04mode\x12E\n" +
+	"\x0eintended_agent\x18\x04 \x01(\x0e2\x1e.cute.multi_agent.v1.AgentTypeR\rintendedAgent\x1ai\n" +
 	"\x1aReferencedAttachmentsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x125\n" +
-	"\x05value\x18\x02 \x01(\v2\x1f.warp.multi_agent.v1.AttachmentR\x05value:\x028\x01\x1a\xf6\x01\n" +
+	"\x05value\x18\x02 \x01(\v2\x1f.cute.multi_agent.v1.AttachmentR\x05value:\x028\x01\x1a\xf6\x01\n" +
 	"\x11CLIAgentUserQuery\x12K\n" +
 	"\n" +
-	"user_query\x18\x01 \x01(\v2,.warp.multi_agent.v1.Request.Input.UserQueryR\tuserQuery\x12Q\n" +
-	"\x0frunning_command\x18\x02 \x01(\v2(.warp.multi_agent.v1.RunningShellCommandR\x0erunningCommand\x12A\n" +
+	"user_query\x18\x01 \x01(\v2,.cute.multi_agent.v1.Request.Input.UserQueryR\tuserQuery\x12Q\n" +
+	"\x0frunning_command\x18\x02 \x01(\v2(.cute.multi_agent.v1.RunningShellCommandR\x0erunningCommand\x12A\n" +
 	"\x1erun_shell_command_tool_call_id\x18\x03 \x01(\tR\x19runShellCommandToolCallId\x1a\xa1\v\n" +
 	"\n" +
 	"UserInputs\x12O\n" +
-	"\x06inputs\x18\x01 \x03(\v27.warp.multi_agent.v1.Request.Input.UserInputs.UserInputR\x06inputs\x1a\xa8\x06\n" +
+	"\x06inputs\x18\x01 \x03(\v27.cute.multi_agent.v1.Request.Input.UserInputs.UserInputR\x06inputs\x1a\xa8\x06\n" +
 	"\tUserInput\x12M\n" +
 	"\n" +
-	"user_query\x18\x01 \x01(\v2,.warp.multi_agent.v1.Request.Input.UserQueryH\x00R\tuserQuery\x12]\n" +
-	"\x10tool_call_result\x18\x02 \x01(\v21.warp.multi_agent.v1.Request.Input.ToolCallResultH\x00R\x0etoolCallResult\x12g\n" +
-	"\x14cli_agent_user_query\x18\x03 \x01(\v24.warp.multi_agent.v1.Request.Input.CLIAgentUserQueryH\x00R\x11cliAgentUserQuery\x12\x8d\x01\n" +
-	"\x1dmessages_received_from_agents\x18\x04 \x01(\v2H.warp.multi_agent.v1.Request.Input.UserInputs.MessagesReceivedFromAgentsH\x00R\x1amessagesReceivedFromAgents\x12n\n" +
-	"\x12events_from_agents\x18\x05 \x01(\v2>.warp.multi_agent.v1.Request.Input.UserInputs.EventsFromAgentsH\x00R\x10eventsFromAgents\x12\x88\x01\n" +
-	"\x19passive_suggestion_result\x18\x06 \x01(\v2J.warp.multi_agent.v1.Request.Input.UserInputs.PassiveSuggestionResultInputH\x00R\x17passiveSuggestionResult\x12p\n" +
-	"\x1borchestration_config_update\x18\a \x01(\v2..warp.multi_agent.v1.OrchestrationConfigUpdateH\x00R\x19orchestrationConfigUpdateB\a\n" +
+	"user_query\x18\x01 \x01(\v2,.cute.multi_agent.v1.Request.Input.UserQueryH\x00R\tuserQuery\x12]\n" +
+	"\x10tool_call_result\x18\x02 \x01(\v21.cute.multi_agent.v1.Request.Input.ToolCallResultH\x00R\x0etoolCallResult\x12g\n" +
+	"\x14cli_agent_user_query\x18\x03 \x01(\v24.cute.multi_agent.v1.Request.Input.CLIAgentUserQueryH\x00R\x11cliAgentUserQuery\x12\x8d\x01\n" +
+	"\x1dmessages_received_from_agents\x18\x04 \x01(\v2H.cute.multi_agent.v1.Request.Input.UserInputs.MessagesReceivedFromAgentsH\x00R\x1amessagesReceivedFromAgents\x12n\n" +
+	"\x12events_from_agents\x18\x05 \x01(\v2>.cute.multi_agent.v1.Request.Input.UserInputs.EventsFromAgentsH\x00R\x10eventsFromAgents\x12\x88\x01\n" +
+	"\x19passive_suggestion_result\x18\x06 \x01(\v2J.cute.multi_agent.v1.Request.Input.UserInputs.PassiveSuggestionResultInputH\x00R\x17passiveSuggestionResult\x12p\n" +
+	"\x1borchestration_config_update\x18\a \x01(\v2..cute.multi_agent.v1.OrchestrationConfigUpdateH\x00R\x19orchestrationConfigUpdateB\a\n" +
 	"\x05input\x1a\xd4\x02\n" +
 	"\x1aMessagesReceivedFromAgents\x12t\n" +
-	"\bmessages\x18\x01 \x03(\v2X.warp.multi_agent.v1.Request.Input.UserInputs.MessagesReceivedFromAgents.ReceivedMessageR\bmessages\x1a\xbf\x01\n" +
+	"\bmessages\x18\x01 \x03(\v2X.cute.multi_agent.v1.Request.Input.UserInputs.MessagesReceivedFromAgents.ReceivedMessageR\bmessages\x1a\xbf\x01\n" +
 	"\x0fReceivedMessage\x12\x1d\n" +
 	"\n" +
 	"message_id\x18\x01 \x01(\tR\tmessageId\x12&\n" +
@@ -8807,58 +8807,58 @@ const file_request_proto_rawDesc = "" +
 	"\asubject\x18\x04 \x01(\tB\x04\x80\xb5\x18\x01R\asubject\x12'\n" +
 	"\fmessage_body\x18\x05 \x01(\tB\x04\x80\xb5\x18\x01R\vmessageBody\x1aV\n" +
 	"\x10EventsFromAgents\x12B\n" +
-	"\fagent_events\x18\x01 \x03(\v2\x1f.warp.multi_agent.v1.AgentEventR\vagentEvents\x1ah\n" +
+	"\fagent_events\x18\x01 \x03(\v2\x1f.cute.multi_agent.v1.AgentEventR\vagentEvents\x1ah\n" +
 	"\x1cPassiveSuggestionResultInput\x12H\n" +
-	"\x06result\x18\x01 \x01(\v20.warp.multi_agent.v1.PassiveSuggestionResultTypeR\x06result\x1a\xf6\x16\n" +
+	"\x06result\x18\x01 \x01(\v20.cute.multi_agent.v1.PassiveSuggestionResultTypeR\x06result\x1a\xf6\x16\n" +
 	"\x0eToolCallResult\x12 \n" +
 	"\ftool_call_id\x18\x01 \x01(\tR\n" +
 	"toolCallId\x12X\n" +
-	"\x11run_shell_command\x18\x02 \x01(\v2*.warp.multi_agent.v1.RunShellCommandResultH\x00R\x0frunShellCommand\x12E\n" +
+	"\x11run_shell_command\x18\x02 \x01(\v2*.cute.multi_agent.v1.RunShellCommandResultH\x00R\x0frunShellCommand\x12E\n" +
 	"\n" +
-	"read_files\x18\x03 \x01(\v2$.warp.multi_agent.v1.ReadFilesResultH\x00R\treadFiles\x12T\n" +
-	"\x0fsearch_codebase\x18\x04 \x01(\v2).warp.multi_agent.v1.SearchCodebaseResultH\x00R\x0esearchCodebase\x12U\n" +
-	"\x10apply_file_diffs\x18\x05 \x01(\v2).warp.multi_agent.v1.ApplyFileDiffsResultH\x00R\x0eapplyFileDiffs\x12K\n" +
-	"\fsuggest_plan\x18\x06 \x01(\v2&.warp.multi_agent.v1.SuggestPlanResultH\x00R\vsuggestPlan\x12^\n" +
-	"\x13suggest_create_plan\x18\a \x01(\v2,.warp.multi_agent.v1.SuggestCreatePlanResultH\x00R\x11suggestCreatePlan\x125\n" +
-	"\x04grep\x18\b \x01(\v2\x1f.warp.multi_agent.v1.GrepResultH\x00R\x04grep\x12B\n" +
-	"\tfile_glob\x18\t \x01(\v2#.warp.multi_agent.v1.FileGlobResultH\x00R\bfileGlob\x12X\n" +
-	"\x11read_mcp_resource\x18\v \x01(\v2*.warp.multi_agent.v1.ReadMCPResourceResultH\x00R\x0freadMcpResource\x12L\n" +
-	"\rcall_mcp_tool\x18\f \x01(\v2&.warp.multi_agent.v1.CallMCPToolResultH\x00R\vcallMcpTool\x12\x88\x01\n" +
-	"#write_to_long_running_shell_command\x18\r \x01(\v29.warp.multi_agent.v1.WriteToLongRunningShellCommandResultH\x00R\x1ewriteToLongRunningShellCommand\x12m\n" +
-	"\x18suggest_new_conversation\x18\x0e \x01(\v21.warp.multi_agent.v1.SuggestNewConversationResultH\x00R\x16suggestNewConversation\x12I\n" +
-	"\ffile_glob_v2\x18\x0f \x01(\v2%.warp.multi_agent.v1.FileGlobV2ResultH\x00R\n" +
+	"read_files\x18\x03 \x01(\v2$.cute.multi_agent.v1.ReadFilesResultH\x00R\treadFiles\x12T\n" +
+	"\x0fsearch_codebase\x18\x04 \x01(\v2).cute.multi_agent.v1.SearchCodebaseResultH\x00R\x0esearchCodebase\x12U\n" +
+	"\x10apply_file_diffs\x18\x05 \x01(\v2).cute.multi_agent.v1.ApplyFileDiffsResultH\x00R\x0eapplyFileDiffs\x12K\n" +
+	"\fsuggest_plan\x18\x06 \x01(\v2&.cute.multi_agent.v1.SuggestPlanResultH\x00R\vsuggestPlan\x12^\n" +
+	"\x13suggest_create_plan\x18\a \x01(\v2,.cute.multi_agent.v1.SuggestCreatePlanResultH\x00R\x11suggestCreatePlan\x125\n" +
+	"\x04grep\x18\b \x01(\v2\x1f.cute.multi_agent.v1.GrepResultH\x00R\x04grep\x12B\n" +
+	"\tfile_glob\x18\t \x01(\v2#.cute.multi_agent.v1.FileGlobResultH\x00R\bfileGlob\x12X\n" +
+	"\x11read_mcp_resource\x18\v \x01(\v2*.cute.multi_agent.v1.ReadMCPResourceResultH\x00R\x0freadMcpResource\x12L\n" +
+	"\rcall_mcp_tool\x18\f \x01(\v2&.cute.multi_agent.v1.CallMCPToolResultH\x00R\vcallMcpTool\x12\x88\x01\n" +
+	"#write_to_long_running_shell_command\x18\r \x01(\v29.cute.multi_agent.v1.WriteToLongRunningShellCommandResultH\x00R\x1ewriteToLongRunningShellCommand\x12m\n" +
+	"\x18suggest_new_conversation\x18\x0e \x01(\v21.cute.multi_agent.v1.SuggestNewConversationResultH\x00R\x16suggestNewConversation\x12I\n" +
+	"\ffile_glob_v2\x18\x0f \x01(\v2%.cute.multi_agent.v1.FileGlobV2ResultH\x00R\n" +
 	"fileGlobV2\x12Q\n" +
-	"\x0esuggest_prompt\x18\x10 \x01(\v2(.warp.multi_agent.v1.SuggestPromptResultH\x00R\rsuggestPrompt\x12U\n" +
-	"\x10open_code_review\x18\x11 \x01(\v2).warp.multi_agent.v1.OpenCodeReviewResultH\x00R\x0eopenCodeReview\x12K\n" +
-	"\finit_project\x18\x12 \x01(\v2&.warp.multi_agent.v1.InitProjectResultH\x00R\vinitProject\x12Q\n" +
-	"\x0eread_documents\x18\x13 \x01(\v2(.warp.multi_agent.v1.ReadDocumentsResultH\x00R\rreadDocuments\x12Q\n" +
-	"\x0eedit_documents\x18\x14 \x01(\v2(.warp.multi_agent.v1.EditDocumentsResultH\x00R\reditDocuments\x12W\n" +
-	"\x10create_documents\x18\x15 \x01(\v2*.warp.multi_agent.v1.CreateDocumentsResultH\x00R\x0fcreateDocuments\x12n\n" +
-	"\x19read_shell_command_output\x18\x16 \x01(\v21.warp.multi_agent.v1.ReadShellCommandOutputResultH\x00R\x16readShellCommandOutput\x12K\n" +
-	"\fuse_computer\x18\x17 \x01(\v2&.warp.multi_agent.v1.UseComputerResultH\x00R\vuseComputer\x12g\n" +
-	"\x16insert_review_comments\x18\x18 \x01(\v2/.warp.multi_agent.v1.InsertReviewCommentsResultH\x00R\x14insertReviewComments\x12a\n" +
-	"\x14request_computer_use\x18\x19 \x01(\v2-.warp.multi_agent.v1.RequestComputerUseResultH\x00R\x12requestComputerUse\x12E\n" +
+	"\x0esuggest_prompt\x18\x10 \x01(\v2(.cute.multi_agent.v1.SuggestPromptResultH\x00R\rsuggestPrompt\x12U\n" +
+	"\x10open_code_review\x18\x11 \x01(\v2).cute.multi_agent.v1.OpenCodeReviewResultH\x00R\x0eopenCodeReview\x12K\n" +
+	"\finit_project\x18\x12 \x01(\v2&.cute.multi_agent.v1.InitProjectResultH\x00R\vinitProject\x12Q\n" +
+	"\x0eread_documents\x18\x13 \x01(\v2(.cute.multi_agent.v1.ReadDocumentsResultH\x00R\rreadDocuments\x12Q\n" +
+	"\x0eedit_documents\x18\x14 \x01(\v2(.cute.multi_agent.v1.EditDocumentsResultH\x00R\reditDocuments\x12W\n" +
+	"\x10create_documents\x18\x15 \x01(\v2*.cute.multi_agent.v1.CreateDocumentsResultH\x00R\x0fcreateDocuments\x12n\n" +
+	"\x19read_shell_command_output\x18\x16 \x01(\v21.cute.multi_agent.v1.ReadShellCommandOutputResultH\x00R\x16readShellCommandOutput\x12K\n" +
+	"\fuse_computer\x18\x17 \x01(\v2&.cute.multi_agent.v1.UseComputerResultH\x00R\vuseComputer\x12g\n" +
+	"\x16insert_review_comments\x18\x18 \x01(\v2/.cute.multi_agent.v1.InsertReviewCommentsResultH\x00R\x14insertReviewComments\x12a\n" +
+	"\x14request_computer_use\x18\x19 \x01(\v2-.cute.multi_agent.v1.RequestComputerUseResultH\x00R\x12requestComputerUse\x12E\n" +
 	"\n" +
-	"read_skill\x18\x1a \x01(\v2$.warp.multi_agent.v1.ReadSkillResultH\x00R\treadSkill\x12]\n" +
-	"\x12fetch_conversation\x18\x1b \x01(\v2,.warp.multi_agent.v1.FetchConversationResultH\x00R\x11fetchConversation\x12H\n" +
-	"\vstart_agent\x18\x1c \x01(\v2%.warp.multi_agent.v1.StartAgentResultH\x00R\n" +
+	"read_skill\x18\x1a \x01(\v2$.cute.multi_agent.v1.ReadSkillResultH\x00R\treadSkill\x12]\n" +
+	"\x12fetch_conversation\x18\x1b \x01(\v2,.cute.multi_agent.v1.FetchConversationResultH\x00R\x11fetchConversation\x12H\n" +
+	"\vstart_agent\x18\x1c \x01(\v2%.cute.multi_agent.v1.StartAgentResultH\x00R\n" +
 	"startAgent\x12b\n" +
-	"\x15send_message_to_agent\x18\x1d \x01(\v2-.warp.multi_agent.v1.SendMessageToAgentResultH\x00R\x12sendMessageToAgent\x12\x91\x01\n" +
-	"&transfer_shell_command_control_to_user\x18\x1e \x01(\v2<.warp.multi_agent.v1.TransferShellCommandControlToUserResultH\x00R!transferShellCommandControlToUser\x12X\n" +
-	"\x11ask_user_question\x18\x1f \x01(\v2*.warp.multi_agent.v1.AskUserQuestionResultH\x00R\x0faskUserQuestion\x12O\n" +
-	"\x0estart_agent_v2\x18  \x01(\v2'.warp.multi_agent.v1.StartAgentV2ResultH\x00R\fstartAgentV2\x12a\n" +
-	"\x14upload_file_artifact\x18! \x01(\v2-.warp.multi_agent.v1.UploadFileArtifactResultH\x00R\x12uploadFileArtifact\x12R\n" +
-	"\x11run_agents_result\x18\" \x01(\v2$.warp.multi_agent.v1.RunAgentsResultH\x00R\x0frunAgentsResultB\b\n" +
+	"\x15send_message_to_agent\x18\x1d \x01(\v2-.cute.multi_agent.v1.SendMessageToAgentResultH\x00R\x12sendMessageToAgent\x12\x91\x01\n" +
+	"&transfer_shell_command_control_to_user\x18\x1e \x01(\v2<.cute.multi_agent.v1.TransferShellCommandControlToUserResultH\x00R!transferShellCommandControlToUser\x12X\n" +
+	"\x11ask_user_question\x18\x1f \x01(\v2*.cute.multi_agent.v1.AskUserQuestionResultH\x00R\x0faskUserQuestion\x12O\n" +
+	"\x0estart_agent_v2\x18  \x01(\v2'.cute.multi_agent.v1.StartAgentV2ResultH\x00R\fstartAgentV2\x12a\n" +
+	"\x14upload_file_artifact\x18! \x01(\v2-.cute.multi_agent.v1.UploadFileArtifactResultH\x00R\x12uploadFileArtifact\x12R\n" +
+	"\x11run_agents_result\x18\" \x01(\v2$.cute.multi_agent.v1.RunAgentsResultH\x00R\x0frunAgentsResultB\b\n" +
 	"\x06resultJ\x04\b\n" +
 	"\x10\vR\x06refine\x1a\xcc\x06\n" +
 	"\x17QueryWithCannedResponse\x12\x14\n" +
 	"\x05query\x18\x01 \x01(\tR\x05query\x12^\n" +
-	"\ainstall\x18\x02 \x01(\v2B.warp.multi_agent.v1.Request.Input.QueryWithCannedResponse.InstallH\x00R\ainstall\x12U\n" +
-	"\x04code\x18\x03 \x01(\v2?.warp.multi_agent.v1.Request.Input.QueryWithCannedResponse.CodeH\x00R\x04code\x12[\n" +
-	"\x06deploy\x18\x04 \x01(\v2A.warp.multi_agent.v1.Request.Input.QueryWithCannedResponse.DeployH\x00R\x06deploy\x12q\n" +
-	"\x0esomething_else\x18\x05 \x01(\v2H.warp.multi_agent.v1.Request.Input.QueryWithCannedResponse.SomethingElseH\x00R\rsomethingElse\x12\x90\x01\n" +
-	"\x19custom_onboarding_request\x18\x06 \x01(\v2R.warp.multi_agent.v1.Request.Input.QueryWithCannedResponse.CustomOnboardingRequestH\x00R\x17customOnboardingRequest\x12\x93\x01\n" +
-	"\x1aagentic_onboarding_kickoff\x18\a \x01(\v2S.warp.multi_agent.v1.Request.Input.QueryWithCannedResponse.AgenticOnboardingKickoffH\x00R\x18agenticOnboardingKickoff\x1a\t\n" +
+	"\ainstall\x18\x02 \x01(\v2B.cute.multi_agent.v1.Request.Input.QueryWithCannedResponse.InstallH\x00R\ainstall\x12U\n" +
+	"\x04code\x18\x03 \x01(\v2?.cute.multi_agent.v1.Request.Input.QueryWithCannedResponse.CodeH\x00R\x04code\x12[\n" +
+	"\x06deploy\x18\x04 \x01(\v2A.cute.multi_agent.v1.Request.Input.QueryWithCannedResponse.DeployH\x00R\x06deploy\x12q\n" +
+	"\x0esomething_else\x18\x05 \x01(\v2H.cute.multi_agent.v1.Request.Input.QueryWithCannedResponse.SomethingElseH\x00R\rsomethingElse\x12\x90\x01\n" +
+	"\x19custom_onboarding_request\x18\x06 \x01(\v2R.cute.multi_agent.v1.Request.Input.QueryWithCannedResponse.CustomOnboardingRequestH\x00R\x17customOnboardingRequest\x12\x93\x01\n" +
+	"\x1aagentic_onboarding_kickoff\x18\a \x01(\v2S.cute.multi_agent.v1.Request.Input.QueryWithCannedResponse.AgenticOnboardingKickoffH\x00R\x18agenticOnboardingKickoff\x1a\t\n" +
 	"\aInstall\x1a\x06\n" +
 	"\x04Code\x1a\b\n" +
 	"\x06Deploy\x1a\x0f\n" +
@@ -8878,25 +8878,25 @@ const file_request_proto_rawDesc = "" +
 	"\n" +
 	"repo_paths\x18\x01 \x03(\tB\x04\x80\xb5\x18\x01R\trepoPaths\x1a\xe8\x05\n" +
 	"\x1aGeneratePassiveSuggestions\x12A\n" +
-	"\vattachments\x18\x01 \x03(\v2\x1f.warp.multi_agent.v1.AttachmentR\vattachments\x12=\n" +
+	"\vattachments\x18\x01 \x03(\v2\x1f.cute.multi_agent.v1.AttachmentR\vattachments\x12=\n" +
 	"\rfiles_changed\x18\x02 \x01(\v2\x16.google.protobuf.EmptyH\x00R\ffilesChanged\x129\n" +
 	"\vcommand_run\x18\x03 \x01(\v2\x16.google.protobuf.EmptyH\x00R\n" +
 	"commandRun\x12\x8d\x01\n" +
-	"\x17shell_command_completed\x18\x04 \x01(\v2S.warp.multi_agent.v1.Request.Input.GeneratePassiveSuggestions.ShellCommandCompletedH\x00R\x15shellCommandCompleted\x12\x90\x01\n" +
-	"\x18agent_response_completed\x18\x05 \x01(\v2T.warp.multi_agent.v1.Request.Input.GeneratePassiveSuggestions.AgentResponseCompletedH\x00R\x16agentResponseCompleted\x1a\xc4\x01\n" +
+	"\x17shell_command_completed\x18\x04 \x01(\v2S.cute.multi_agent.v1.Request.Input.GeneratePassiveSuggestions.ShellCommandCompletedH\x00R\x15shellCommandCompleted\x12\x90\x01\n" +
+	"\x18agent_response_completed\x18\x05 \x01(\v2T.cute.multi_agent.v1.Request.Input.GeneratePassiveSuggestions.AgentResponseCompletedH\x00R\x16agentResponseCompleted\x1a\xc4\x01\n" +
 	"\x15ShellCommandCompleted\x12_\n" +
-	"\x16executed_shell_command\x18\x01 \x01(\v2).warp.multi_agent.v1.ExecutedShellCommandR\x14executedShellCommand\x12J\n" +
-	"\x0erelevant_files\x18\x02 \x03(\v2#.warp.multi_agent.v1.AnyFileContentR\rrelevantFiles\x1a\x18\n" +
+	"\x16executed_shell_command\x18\x01 \x01(\v2).cute.multi_agent.v1.ExecutedShellCommandR\x14executedShellCommand\x12J\n" +
+	"\x0erelevant_files\x18\x02 \x03(\v2#.cute.multi_agent.v1.AnyFileContentR\rrelevantFiles\x1a\x18\n" +
 	"\x16AgentResponseCompletedB\t\n" +
 	"\atrigger\x1a:\n" +
 	"\x18OnShellCommandCompletion\x12\x1e\n" +
 	"\acommand\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\acommand\x1a\xb8\x02\n" +
 	"\n" +
 	"CodeReview\x12}\n" +
-	"\x17initial_review_comments\x18\x01 \x01(\v2C.warp.multi_agent.v1.Request.Input.CodeReview.InitialReviewCommentsH\x00R\x15initialReviewComments\x1a\x9d\x01\n" +
+	"\x17initial_review_comments\x18\x01 \x01(\v2C.cute.multi_agent.v1.Request.Input.CodeReview.InitialReviewCommentsH\x00R\x15initialReviewComments\x1a\x9d\x01\n" +
 	"\x15InitialReviewComments\x12K\n" +
-	"\x0freview_comments\x18\x01 \x03(\v2\".warp.multi_agent.v1.ReviewCommentR\x0ereviewComments\x127\n" +
-	"\bdiff_set\x18\x02 \x01(\v2\x1c.warp.multi_agent.v1.DiffSetR\adiffSetB\v\n" +
+	"\x0freview_comments\x18\x01 \x03(\v2\".cute.multi_agent.v1.ReviewCommentR\x0ereviewComments\x127\n" +
+	"\bdiff_set\x18\x02 \x01(\v2\x1c.cute.multi_agent.v1.DiffSetR\adiffSetB\v\n" +
 	"\toperation\x1a8\n" +
 	"\x13FetchReviewComments\x12!\n" +
 	"\trepo_path\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\brepoPath\x1a5\n" +
@@ -8905,16 +8905,16 @@ const file_request_proto_rawDesc = "" +
 	"\x19StartFromAmbientRunPrompt\x12$\n" +
 	"\x0eambient_run_id\x18\x01 \x01(\tR\fambientRunId\x124\n" +
 	"\x13runtime_base_prompt\x18\x02 \x01(\tB\x04\x80\xb5\x18\x01R\x11runtimeBasePrompt\x12?\n" +
-	"\rruntime_skill\x18\x03 \x01(\v2\x1a.warp.multi_agent.v1.SkillR\fruntimeSkill\x12'\n" +
+	"\rruntime_skill\x18\x03 \x01(\v2\x1a.cute.multi_agent.v1.SkillR\fruntimeSkill\x12'\n" +
 	"\x0fattachments_dir\x18\x04 \x01(\tR\x0eattachmentsDir\x1a\x8c\x01\n" +
 	"\vInvokeSkill\x120\n" +
-	"\x05skill\x18\x01 \x01(\v2\x1a.warp.multi_agent.v1.SkillR\x05skill\x12K\n" +
+	"\x05skill\x18\x01 \x01(\v2\x1a.cute.multi_agent.v1.SkillR\x05skill\x12K\n" +
 	"\n" +
-	"user_query\x18\x02 \x01(\v2,.warp.multi_agent.v1.Request.Input.UserQueryR\tuserQueryB\x06\n" +
+	"user_query\x18\x02 \x01(\v2,.cute.multi_agent.v1.Request.Input.UserQueryR\tuserQueryB\x06\n" +
 	"\x04type\x1a\x94\x03\n" +
 	"\bMetadata\x12'\n" +
 	"\x0fconversation_id\x18\x01 \x01(\tR\x0econversationId\x12L\n" +
-	"\alogging\x18\x02 \x03(\v22.warp.multi_agent.v1.Request.Metadata.LoggingEntryR\alogging\x121\n" +
+	"\alogging\x18\x02 \x03(\v22.cute.multi_agent.v1.Request.Metadata.LoggingEntryR\alogging\x121\n" +
 	"\x15ambient_agent_task_id\x18\x03 \x01(\tR\x12ambientAgentTaskId\x12=\n" +
 	"\x1bforked_from_conversation_id\x18\x04 \x01(\tR\x18forkedFromConversationId\x12&\n" +
 	"\x0fparent_agent_id\x18\x05 \x01(\tR\rparentAgentId\x12#\n" +
@@ -8924,15 +8924,15 @@ const file_request_proto_rawDesc = "" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12,\n" +
 	"\x05value\x18\x02 \x01(\v2\x16.google.protobuf.ValueR\x05value:\x028\x01\x1a\x97\x17\n" +
 	"\bSettings\x12T\n" +
-	"\fmodel_config\x18\x01 \x01(\v21.warp.multi_agent.v1.Request.Settings.ModelConfigR\vmodelConfig\x12#\n" +
+	"\fmodel_config\x18\x01 \x01(\v21.cute.multi_agent.v1.Request.Settings.ModelConfigR\vmodelConfig\x12#\n" +
 	"\rrules_enabled\x18\x02 \x01(\bR\frulesEnabled\x12A\n" +
 	"\x1dweb_context_retrieval_enabled\x18\x03 \x01(\bR\x1awebContextRetrievalEnabled\x12?\n" +
 	"\x1csupports_parallel_tool_calls\x18\x04 \x01(\bR\x19supportsParallelToolCalls\x12D\n" +
 	"\x1fuse_anthropic_text_editor_tools\x18\x05 \x01(\bR\x1buseAnthropicTextEditorTools\x12)\n" +
 	"\x10planning_enabled\x18\x06 \x01(\bR\x0fplanningEnabled\x12;\n" +
-	"\x1awarp_drive_context_enabled\x18\a \x01(\bR\x17warpDriveContextEnabled\x122\n" +
+	"\x1acute_drive_context_enabled\x18\a \x01(\bR\x17cuteDriveContextEnabled\x122\n" +
 	"\x15supports_create_files\x18\b \x01(\bR\x13supportsCreateFiles\x12F\n" +
-	"\x0fsupported_tools\x18\t \x03(\x0e2\x1d.warp.multi_agent.v1.ToolTypeR\x0esupportedTools\x12C\n" +
+	"\x0fsupported_tools\x18\t \x03(\x0e2\x1d.cute.multi_agent.v1.ToolTypeR\x0esupportedTools\x12C\n" +
 	"\x1esupports_long_running_commands\x18\n" +
 	" \x01(\bR\x1bsupportsLongRunningCommands\x12S\n" +
 	"'should_preserve_file_content_in_history\x18\v \x01(\bR\"shouldPreserveFileContentInHistory\x12*\n" +
@@ -8942,17 +8942,17 @@ const file_request_proto_rawDesc = "" +
 	"\x17supports_suggest_prompt\x18\x0f \x01(\bR\x15supportsSuggestPrompt\x129\n" +
 	"\x19supports_read_image_files\x18\x10 \x01(\bR\x16supportsReadImageFiles\x12<\n" +
 	"\x1asupports_reasoning_message\x18\x11 \x01(\bR\x18supportsReasoningMessage\x12H\n" +
-	"\bapi_keys\x18\x12 \x01(\v2-.warp.multi_agent.v1.Request.Settings.ApiKeysR\aapiKeys\x12I\n" +
-	"\x0eautonomy_level\x18\x13 \x01(\x0e2\".warp.multi_agent.v1.AutonomyLevelR\rautonomyLevel\x12L\n" +
-	"\x0fisolation_level\x18\x14 \x01(\x0e2#.warp.multi_agent.v1.IsolationLevelR\x0eisolationLevel\x12,\n" +
+	"\bapi_keys\x18\x12 \x01(\v2-.cute.multi_agent.v1.Request.Settings.ApiKeysR\aapiKeys\x12I\n" +
+	"\x0eautonomy_level\x18\x13 \x01(\x0e2\".cute.multi_agent.v1.AutonomyLevelR\rautonomyLevel\x12L\n" +
+	"\x0fisolation_level\x18\x14 \x01(\x0e2#.cute.multi_agent.v1.IsolationLevelR\x0eisolationLevel\x12,\n" +
 	"\x12web_search_enabled\x18\x15 \x01(\bR\x10webSearchEnabled\x12X\n" +
-	"\x19supported_cli_agent_tools\x18\x16 \x03(\x0e2\x1d.warp.multi_agent.v1.ToolTypeR\x16supportedCliAgentTools\x125\n" +
+	"\x19supported_cli_agent_tools\x18\x16 \x03(\x0e2\x1d.cute.multi_agent.v1.ToolTypeR\x16supportedCliAgentTools\x125\n" +
 	"\x17supports_v4a_file_diffs\x18\x17 \x01(\bR\x14supportsV4aFileDiffs\x12b\n" +
 	".supports_summarization_via_message_replacement\x18\x18 \x01(\bR*supportsSummarizationViaMessageReplacement\x126\n" +
 	"\x17supports_bundled_skills\x18\x19 \x01(\bR\x15supportsBundledSkills\x126\n" +
 	"\x17supports_research_agent\x18\x1a \x01(\bR\x15supportsResearchAgent\x12:\n" +
 	"\x19supports_orchestration_v2\x18\x1b \x01(\bR\x17supportsOrchestrationV2\x12p\n" +
-	"\x16custom_model_providers\x18\x1c \x01(\v2:.warp.multi_agent.v1.Request.Settings.CustomModelProvidersR\x14customModelProviders\x1a\xea\x01\n" +
+	"\x16custom_model_providers\x18\x1c \x01(\v2:.cute.multi_agent.v1.Request.Settings.CustomModelProvidersR\x14customModelProviders\x1a\xea\x01\n" +
 	"\vModelConfig\x12\x12\n" +
 	"\x04base\x18\x01 \x01(\tR\x04base\x12\x1e\n" +
 	"\bplanning\x18\x02 \x01(\tB\x02\x18\x01R\bplanning\x12\x16\n" +
@@ -8966,8 +8966,8 @@ const file_request_proto_rawDesc = "" +
 	"\x06google\x18\x03 \x01(\tB\x04\x80\xb5\x18\x01R\x06google\x12%\n" +
 	"\vopen_router\x18\x04 \x01(\tB\x04\x80\xb5\x18\x01R\n" +
 	"openRouter\x128\n" +
-	"\x19allow_use_of_warp_credits\x18\x05 \x01(\bR\x15allowUseOfWarpCredits\x12e\n" +
-	"\x0faws_credentials\x18\x06 \x01(\v2<.warp.multi_agent.v1.Request.Settings.ApiKeys.AWSCredentialsR\x0eawsCredentials\x1a\x9d\x01\n" +
+	"\x19allow_use_of_cute_credits\x18\x05 \x01(\bR\x15allowUseOfCuteCredits\x12e\n" +
+	"\x0faws_credentials\x18\x06 \x01(\v2<.cute.multi_agent.v1.Request.Settings.ApiKeys.AWSCredentialsR\x0eawsCredentials\x1a\x9d\x01\n" +
 	"\x0eAWSCredentials\x12#\n" +
 	"\n" +
 	"access_key\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\taccessKey\x12#\n" +
@@ -8976,20 +8976,20 @@ const file_request_proto_rawDesc = "" +
 	"\rsession_token\x18\x03 \x01(\tB\x04\x80\xb5\x18\x01R\fsessionToken\x12\x16\n" +
 	"\x06region\x18\x04 \x01(\tR\x06region\x1a\xf8\x02\n" +
 	"\x14CustomModelProviders\x12l\n" +
-	"\tproviders\x18\x01 \x03(\v2N.warp.multi_agent.v1.Request.Settings.CustomModelProviders.CustomModelProviderR\tproviders\x1a\xaf\x01\n" +
+	"\tproviders\x18\x01 \x03(\v2N.cute.multi_agent.v1.Request.Settings.CustomModelProviders.CustomModelProviderR\tproviders\x1a\xaf\x01\n" +
 	"\x13CustomModelProvider\x12\x19\n" +
 	"\bbase_url\x18\x01 \x01(\tR\abaseUrl\x12\x1d\n" +
 	"\aapi_key\x18\x02 \x01(\tB\x04\x80\xb5\x18\x01R\x06apiKey\x12^\n" +
-	"\x06models\x18\x03 \x03(\v2F.warp.multi_agent.v1.Request.Settings.CustomModelProviders.CustomModelR\x06models\x1a@\n" +
+	"\x06models\x18\x03 \x03(\v2F.cute.multi_agent.v1.Request.Settings.CustomModelProviders.CustomModelR\x06models\x1a@\n" +
 	"\vCustomModel\x12\x12\n" +
 	"\x04slug\x18\x01 \x01(\tR\x04slug\x12\x1d\n" +
 	"\n" +
 	"config_key\x18\x02 \x01(\tR\tconfigKey\x1a\x86\x06\n" +
 	"\n" +
 	"MCPContext\x12U\n" +
-	"\tresources\x18\x01 \x03(\v23.warp.multi_agent.v1.Request.MCPContext.MCPResourceB\x02\x18\x01R\tresources\x12I\n" +
-	"\x05tools\x18\x02 \x03(\v2/.warp.multi_agent.v1.Request.MCPContext.MCPToolB\x02\x18\x01R\x05tools\x12K\n" +
-	"\aservers\x18\x03 \x03(\v21.warp.multi_agent.v1.Request.MCPContext.MCPServerR\aservers\x1a\x84\x01\n" +
+	"\tresources\x18\x01 \x03(\v23.cute.multi_agent.v1.Request.MCPContext.MCPResourceB\x02\x18\x01R\tresources\x12I\n" +
+	"\x05tools\x18\x02 \x03(\v2/.cute.multi_agent.v1.Request.MCPContext.MCPToolB\x02\x18\x01R\x05tools\x12K\n" +
+	"\aservers\x18\x03 \x03(\v21.cute.multi_agent.v1.Request.MCPContext.MCPServerR\aservers\x1a\x84\x01\n" +
 	"\vMCPResource\x12\x16\n" +
 	"\x03uri\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\x03uri\x12\x18\n" +
 	"\x04name\x18\x02 \x01(\tB\x04\x80\xb5\x18\x01R\x04name\x12&\n" +
@@ -9003,233 +9003,233 @@ const file_request_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\x04name\x12&\n" +
 	"\vdescription\x18\x02 \x01(\tB\x04\x80\xb5\x18\x01R\vdescription\x12\x0e\n" +
 	"\x02id\x18\x05 \x01(\tR\x02id\x12Q\n" +
-	"\tresources\x18\x03 \x03(\v23.warp.multi_agent.v1.Request.MCPContext.MCPResourceR\tresources\x12E\n" +
-	"\x05tools\x18\x04 \x03(\v2/.warp.multi_agent.v1.Request.MCPContext.MCPToolR\x05tools*1\n" +
+	"\tresources\x18\x03 \x03(\v23.cute.multi_agent.v1.Request.MCPContext.MCPResourceR\tresources\x12E\n" +
+	"\x05tools\x18\x04 \x03(\v2/.cute.multi_agent.v1.Request.MCPContext.MCPToolR\x05tools*1\n" +
 	"\rAutonomyLevel\x12\x0e\n" +
 	"\n" +
 	"SUPERVISED\x10\x00\x12\x10\n" +
 	"\fUNSUPERVISED\x10\x01*'\n" +
 	"\x0eIsolationLevel\x12\b\n" +
 	"\x04NONE\x10\x00\x12\v\n" +
-	"\aSANDBOX\x10\x01BMZCgithub.com/warpdotdev/warp-proto-apis/apis/multi_agent/v1/gen/go;v1\x92\x03\x05\xd2>\x02\x10\x03b\beditionsp\xe8\a"
+	"\aSANDBOX\x10\x01BMZCgithub.com/cute-dev/cute-proto-apis/apis/multi_agent/v1/gen/go;v1\x92\x03\x05\xd2>\x02\x10\x03b\beditionsp\xe8\a"
 
 var file_request_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
 var file_request_proto_msgTypes = make([]protoimpl.MessageInfo, 49)
 var file_request_proto_goTypes = []any{
-	(AutonomyLevel)(0),                                                          // 0: warp.multi_agent.v1.AutonomyLevel
-	(IsolationLevel)(0),                                                         // 1: warp.multi_agent.v1.IsolationLevel
-	(*Request)(nil),                                                             // 2: warp.multi_agent.v1.Request
-	(*Request_TaskContext)(nil),                                                 // 3: warp.multi_agent.v1.Request.TaskContext
-	(*Request_Input)(nil),                                                       // 4: warp.multi_agent.v1.Request.Input
-	(*Request_Metadata)(nil),                                                    // 5: warp.multi_agent.v1.Request.Metadata
-	(*Request_Settings)(nil),                                                    // 6: warp.multi_agent.v1.Request.Settings
-	(*Request_MCPContext)(nil),                                                  // 7: warp.multi_agent.v1.Request.MCPContext
-	(*Request_Input_UserQuery)(nil),                                             // 8: warp.multi_agent.v1.Request.Input.UserQuery
-	(*Request_Input_CLIAgentUserQuery)(nil),                                     // 9: warp.multi_agent.v1.Request.Input.CLIAgentUserQuery
-	(*Request_Input_UserInputs)(nil),                                            // 10: warp.multi_agent.v1.Request.Input.UserInputs
-	(*Request_Input_ToolCallResult)(nil),                                        // 11: warp.multi_agent.v1.Request.Input.ToolCallResult
-	(*Request_Input_QueryWithCannedResponse)(nil),                               // 12: warp.multi_agent.v1.Request.Input.QueryWithCannedResponse
-	(*Request_Input_AutoCodeDiffQuery)(nil),                                     // 13: warp.multi_agent.v1.Request.Input.AutoCodeDiffQuery
-	(*Request_Input_ResumeConversation)(nil),                                    // 14: warp.multi_agent.v1.Request.Input.ResumeConversation
-	(*Request_Input_InitProjectRules)(nil),                                      // 15: warp.multi_agent.v1.Request.Input.InitProjectRules
-	(*Request_Input_CreateNewProject)(nil),                                      // 16: warp.multi_agent.v1.Request.Input.CreateNewProject
-	(*Request_Input_CloneRepository)(nil),                                       // 17: warp.multi_agent.v1.Request.Input.CloneRepository
-	(*Request_Input_CreateEnvironment)(nil),                                     // 18: warp.multi_agent.v1.Request.Input.CreateEnvironment
-	(*Request_Input_GeneratePassiveSuggestions)(nil),                            // 19: warp.multi_agent.v1.Request.Input.GeneratePassiveSuggestions
-	(*Request_Input_OnShellCommandCompletion)(nil),                              // 20: warp.multi_agent.v1.Request.Input.OnShellCommandCompletion
-	(*Request_Input_CodeReview)(nil),                                            // 21: warp.multi_agent.v1.Request.Input.CodeReview
-	(*Request_Input_FetchReviewComments)(nil),                                   // 22: warp.multi_agent.v1.Request.Input.FetchReviewComments
-	(*Request_Input_SummarizeConversation)(nil),                                 // 23: warp.multi_agent.v1.Request.Input.SummarizeConversation
-	(*Request_Input_StartFromAmbientRunPrompt)(nil),                             // 24: warp.multi_agent.v1.Request.Input.StartFromAmbientRunPrompt
-	(*Request_Input_InvokeSkill)(nil),                                           // 25: warp.multi_agent.v1.Request.Input.InvokeSkill
-	nil,                                                                         // 26: warp.multi_agent.v1.Request.Input.UserQuery.ReferencedAttachmentsEntry
-	(*Request_Input_UserInputs_UserInput)(nil),                                  // 27: warp.multi_agent.v1.Request.Input.UserInputs.UserInput
-	(*Request_Input_UserInputs_MessagesReceivedFromAgents)(nil),                 // 28: warp.multi_agent.v1.Request.Input.UserInputs.MessagesReceivedFromAgents
-	(*Request_Input_UserInputs_EventsFromAgents)(nil),                           // 29: warp.multi_agent.v1.Request.Input.UserInputs.EventsFromAgents
-	(*Request_Input_UserInputs_PassiveSuggestionResultInput)(nil),               // 30: warp.multi_agent.v1.Request.Input.UserInputs.PassiveSuggestionResultInput
-	(*Request_Input_UserInputs_MessagesReceivedFromAgents_ReceivedMessage)(nil), // 31: warp.multi_agent.v1.Request.Input.UserInputs.MessagesReceivedFromAgents.ReceivedMessage
-	(*Request_Input_QueryWithCannedResponse_Install)(nil),                       // 32: warp.multi_agent.v1.Request.Input.QueryWithCannedResponse.Install
-	(*Request_Input_QueryWithCannedResponse_Code)(nil),                          // 33: warp.multi_agent.v1.Request.Input.QueryWithCannedResponse.Code
-	(*Request_Input_QueryWithCannedResponse_Deploy)(nil),                        // 34: warp.multi_agent.v1.Request.Input.QueryWithCannedResponse.Deploy
-	(*Request_Input_QueryWithCannedResponse_SomethingElse)(nil),                 // 35: warp.multi_agent.v1.Request.Input.QueryWithCannedResponse.SomethingElse
-	(*Request_Input_QueryWithCannedResponse_CustomOnboardingRequest)(nil),       // 36: warp.multi_agent.v1.Request.Input.QueryWithCannedResponse.CustomOnboardingRequest
-	(*Request_Input_QueryWithCannedResponse_AgenticOnboardingKickoff)(nil),      // 37: warp.multi_agent.v1.Request.Input.QueryWithCannedResponse.AgenticOnboardingKickoff
-	(*Request_Input_GeneratePassiveSuggestions_ShellCommandCompleted)(nil),      // 38: warp.multi_agent.v1.Request.Input.GeneratePassiveSuggestions.ShellCommandCompleted
-	(*Request_Input_GeneratePassiveSuggestions_AgentResponseCompleted)(nil),     // 39: warp.multi_agent.v1.Request.Input.GeneratePassiveSuggestions.AgentResponseCompleted
-	(*Request_Input_CodeReview_InitialReviewComments)(nil),                      // 40: warp.multi_agent.v1.Request.Input.CodeReview.InitialReviewComments
-	nil,                                  // 41: warp.multi_agent.v1.Request.Metadata.LoggingEntry
-	(*Request_Settings_ModelConfig)(nil), // 42: warp.multi_agent.v1.Request.Settings.ModelConfig
-	(*Request_Settings_ApiKeys)(nil),     // 43: warp.multi_agent.v1.Request.Settings.ApiKeys
-	(*Request_Settings_CustomModelProviders)(nil),                     // 44: warp.multi_agent.v1.Request.Settings.CustomModelProviders
-	(*Request_Settings_ApiKeys_AWSCredentials)(nil),                   // 45: warp.multi_agent.v1.Request.Settings.ApiKeys.AWSCredentials
-	(*Request_Settings_CustomModelProviders_CustomModelProvider)(nil), // 46: warp.multi_agent.v1.Request.Settings.CustomModelProviders.CustomModelProvider
-	(*Request_Settings_CustomModelProviders_CustomModel)(nil),         // 47: warp.multi_agent.v1.Request.Settings.CustomModelProviders.CustomModel
-	(*Request_MCPContext_MCPResource)(nil),                            // 48: warp.multi_agent.v1.Request.MCPContext.MCPResource
-	(*Request_MCPContext_MCPTool)(nil),                                // 49: warp.multi_agent.v1.Request.MCPContext.MCPTool
-	(*Request_MCPContext_MCPServer)(nil),                              // 50: warp.multi_agent.v1.Request.MCPContext.MCPServer
-	(*Suggestions)(nil),                                               // 51: warp.multi_agent.v1.Suggestions
-	(*Task)(nil),                                                      // 52: warp.multi_agent.v1.Task
-	(*InputContext)(nil),                                              // 53: warp.multi_agent.v1.InputContext
-	(ToolType)(0),                                                     // 54: warp.multi_agent.v1.ToolType
-	(*UserQueryMode)(nil),                                             // 55: warp.multi_agent.v1.UserQueryMode
-	(AgentType)(0),                                                    // 56: warp.multi_agent.v1.AgentType
-	(*RunningShellCommand)(nil),                                       // 57: warp.multi_agent.v1.RunningShellCommand
-	(*RunShellCommandResult)(nil),                                     // 58: warp.multi_agent.v1.RunShellCommandResult
-	(*ReadFilesResult)(nil),                                           // 59: warp.multi_agent.v1.ReadFilesResult
-	(*SearchCodebaseResult)(nil),                                      // 60: warp.multi_agent.v1.SearchCodebaseResult
-	(*ApplyFileDiffsResult)(nil),                                      // 61: warp.multi_agent.v1.ApplyFileDiffsResult
-	(*SuggestPlanResult)(nil),                                         // 62: warp.multi_agent.v1.SuggestPlanResult
-	(*SuggestCreatePlanResult)(nil),                                   // 63: warp.multi_agent.v1.SuggestCreatePlanResult
-	(*GrepResult)(nil),                                                // 64: warp.multi_agent.v1.GrepResult
-	(*FileGlobResult)(nil),                                            // 65: warp.multi_agent.v1.FileGlobResult
-	(*ReadMCPResourceResult)(nil),                                     // 66: warp.multi_agent.v1.ReadMCPResourceResult
-	(*CallMCPToolResult)(nil),                                         // 67: warp.multi_agent.v1.CallMCPToolResult
-	(*WriteToLongRunningShellCommandResult)(nil),                      // 68: warp.multi_agent.v1.WriteToLongRunningShellCommandResult
-	(*SuggestNewConversationResult)(nil),                              // 69: warp.multi_agent.v1.SuggestNewConversationResult
-	(*FileGlobV2Result)(nil),                                          // 70: warp.multi_agent.v1.FileGlobV2Result
-	(*SuggestPromptResult)(nil),                                       // 71: warp.multi_agent.v1.SuggestPromptResult
-	(*OpenCodeReviewResult)(nil),                                      // 72: warp.multi_agent.v1.OpenCodeReviewResult
-	(*InitProjectResult)(nil),                                         // 73: warp.multi_agent.v1.InitProjectResult
-	(*ReadDocumentsResult)(nil),                                       // 74: warp.multi_agent.v1.ReadDocumentsResult
-	(*EditDocumentsResult)(nil),                                       // 75: warp.multi_agent.v1.EditDocumentsResult
-	(*CreateDocumentsResult)(nil),                                     // 76: warp.multi_agent.v1.CreateDocumentsResult
-	(*ReadShellCommandOutputResult)(nil),                              // 77: warp.multi_agent.v1.ReadShellCommandOutputResult
-	(*UseComputerResult)(nil),                                         // 78: warp.multi_agent.v1.UseComputerResult
-	(*InsertReviewCommentsResult)(nil),                                // 79: warp.multi_agent.v1.InsertReviewCommentsResult
-	(*RequestComputerUseResult)(nil),                                  // 80: warp.multi_agent.v1.RequestComputerUseResult
-	(*ReadSkillResult)(nil),                                           // 81: warp.multi_agent.v1.ReadSkillResult
-	(*FetchConversationResult)(nil),                                   // 82: warp.multi_agent.v1.FetchConversationResult
-	(*StartAgentResult)(nil),                                          // 83: warp.multi_agent.v1.StartAgentResult
-	(*SendMessageToAgentResult)(nil),                                  // 84: warp.multi_agent.v1.SendMessageToAgentResult
-	(*TransferShellCommandControlToUserResult)(nil),                   // 85: warp.multi_agent.v1.TransferShellCommandControlToUserResult
-	(*AskUserQuestionResult)(nil),                                     // 86: warp.multi_agent.v1.AskUserQuestionResult
-	(*StartAgentV2Result)(nil),                                        // 87: warp.multi_agent.v1.StartAgentV2Result
-	(*UploadFileArtifactResult)(nil),                                  // 88: warp.multi_agent.v1.UploadFileArtifactResult
-	(*RunAgentsResult)(nil),                                           // 89: warp.multi_agent.v1.RunAgentsResult
-	(*Attachment)(nil),                                                // 90: warp.multi_agent.v1.Attachment
+	(AutonomyLevel)(0),                                                          // 0: cute.multi_agent.v1.AutonomyLevel
+	(IsolationLevel)(0),                                                         // 1: cute.multi_agent.v1.IsolationLevel
+	(*Request)(nil),                                                             // 2: cute.multi_agent.v1.Request
+	(*Request_TaskContext)(nil),                                                 // 3: cute.multi_agent.v1.Request.TaskContext
+	(*Request_Input)(nil),                                                       // 4: cute.multi_agent.v1.Request.Input
+	(*Request_Metadata)(nil),                                                    // 5: cute.multi_agent.v1.Request.Metadata
+	(*Request_Settings)(nil),                                                    // 6: cute.multi_agent.v1.Request.Settings
+	(*Request_MCPContext)(nil),                                                  // 7: cute.multi_agent.v1.Request.MCPContext
+	(*Request_Input_UserQuery)(nil),                                             // 8: cute.multi_agent.v1.Request.Input.UserQuery
+	(*Request_Input_CLIAgentUserQuery)(nil),                                     // 9: cute.multi_agent.v1.Request.Input.CLIAgentUserQuery
+	(*Request_Input_UserInputs)(nil),                                            // 10: cute.multi_agent.v1.Request.Input.UserInputs
+	(*Request_Input_ToolCallResult)(nil),                                        // 11: cute.multi_agent.v1.Request.Input.ToolCallResult
+	(*Request_Input_QueryWithCannedResponse)(nil),                               // 12: cute.multi_agent.v1.Request.Input.QueryWithCannedResponse
+	(*Request_Input_AutoCodeDiffQuery)(nil),                                     // 13: cute.multi_agent.v1.Request.Input.AutoCodeDiffQuery
+	(*Request_Input_ResumeConversation)(nil),                                    // 14: cute.multi_agent.v1.Request.Input.ResumeConversation
+	(*Request_Input_InitProjectRules)(nil),                                      // 15: cute.multi_agent.v1.Request.Input.InitProjectRules
+	(*Request_Input_CreateNewProject)(nil),                                      // 16: cute.multi_agent.v1.Request.Input.CreateNewProject
+	(*Request_Input_CloneRepository)(nil),                                       // 17: cute.multi_agent.v1.Request.Input.CloneRepository
+	(*Request_Input_CreateEnvironment)(nil),                                     // 18: cute.multi_agent.v1.Request.Input.CreateEnvironment
+	(*Request_Input_GeneratePassiveSuggestions)(nil),                            // 19: cute.multi_agent.v1.Request.Input.GeneratePassiveSuggestions
+	(*Request_Input_OnShellCommandCompletion)(nil),                              // 20: cute.multi_agent.v1.Request.Input.OnShellCommandCompletion
+	(*Request_Input_CodeReview)(nil),                                            // 21: cute.multi_agent.v1.Request.Input.CodeReview
+	(*Request_Input_FetchReviewComments)(nil),                                   // 22: cute.multi_agent.v1.Request.Input.FetchReviewComments
+	(*Request_Input_SummarizeConversation)(nil),                                 // 23: cute.multi_agent.v1.Request.Input.SummarizeConversation
+	(*Request_Input_StartFromAmbientRunPrompt)(nil),                             // 24: cute.multi_agent.v1.Request.Input.StartFromAmbientRunPrompt
+	(*Request_Input_InvokeSkill)(nil),                                           // 25: cute.multi_agent.v1.Request.Input.InvokeSkill
+	nil,                                                                         // 26: cute.multi_agent.v1.Request.Input.UserQuery.ReferencedAttachmentsEntry
+	(*Request_Input_UserInputs_UserInput)(nil),                                  // 27: cute.multi_agent.v1.Request.Input.UserInputs.UserInput
+	(*Request_Input_UserInputs_MessagesReceivedFromAgents)(nil),                 // 28: cute.multi_agent.v1.Request.Input.UserInputs.MessagesReceivedFromAgents
+	(*Request_Input_UserInputs_EventsFromAgents)(nil),                           // 29: cute.multi_agent.v1.Request.Input.UserInputs.EventsFromAgents
+	(*Request_Input_UserInputs_PassiveSuggestionResultInput)(nil),               // 30: cute.multi_agent.v1.Request.Input.UserInputs.PassiveSuggestionResultInput
+	(*Request_Input_UserInputs_MessagesReceivedFromAgents_ReceivedMessage)(nil), // 31: cute.multi_agent.v1.Request.Input.UserInputs.MessagesReceivedFromAgents.ReceivedMessage
+	(*Request_Input_QueryWithCannedResponse_Install)(nil),                       // 32: cute.multi_agent.v1.Request.Input.QueryWithCannedResponse.Install
+	(*Request_Input_QueryWithCannedResponse_Code)(nil),                          // 33: cute.multi_agent.v1.Request.Input.QueryWithCannedResponse.Code
+	(*Request_Input_QueryWithCannedResponse_Deploy)(nil),                        // 34: cute.multi_agent.v1.Request.Input.QueryWithCannedResponse.Deploy
+	(*Request_Input_QueryWithCannedResponse_SomethingElse)(nil),                 // 35: cute.multi_agent.v1.Request.Input.QueryWithCannedResponse.SomethingElse
+	(*Request_Input_QueryWithCannedResponse_CustomOnboardingRequest)(nil),       // 36: cute.multi_agent.v1.Request.Input.QueryWithCannedResponse.CustomOnboardingRequest
+	(*Request_Input_QueryWithCannedResponse_AgenticOnboardingKickoff)(nil),      // 37: cute.multi_agent.v1.Request.Input.QueryWithCannedResponse.AgenticOnboardingKickoff
+	(*Request_Input_GeneratePassiveSuggestions_ShellCommandCompleted)(nil),      // 38: cute.multi_agent.v1.Request.Input.GeneratePassiveSuggestions.ShellCommandCompleted
+	(*Request_Input_GeneratePassiveSuggestions_AgentResponseCompleted)(nil),     // 39: cute.multi_agent.v1.Request.Input.GeneratePassiveSuggestions.AgentResponseCompleted
+	(*Request_Input_CodeReview_InitialReviewComments)(nil),                      // 40: cute.multi_agent.v1.Request.Input.CodeReview.InitialReviewComments
+	nil,                                  // 41: cute.multi_agent.v1.Request.Metadata.LoggingEntry
+	(*Request_Settings_ModelConfig)(nil), // 42: cute.multi_agent.v1.Request.Settings.ModelConfig
+	(*Request_Settings_ApiKeys)(nil),     // 43: cute.multi_agent.v1.Request.Settings.ApiKeys
+	(*Request_Settings_CustomModelProviders)(nil),                     // 44: cute.multi_agent.v1.Request.Settings.CustomModelProviders
+	(*Request_Settings_ApiKeys_AWSCredentials)(nil),                   // 45: cute.multi_agent.v1.Request.Settings.ApiKeys.AWSCredentials
+	(*Request_Settings_CustomModelProviders_CustomModelProvider)(nil), // 46: cute.multi_agent.v1.Request.Settings.CustomModelProviders.CustomModelProvider
+	(*Request_Settings_CustomModelProviders_CustomModel)(nil),         // 47: cute.multi_agent.v1.Request.Settings.CustomModelProviders.CustomModel
+	(*Request_MCPContext_MCPResource)(nil),                            // 48: cute.multi_agent.v1.Request.MCPContext.MCPResource
+	(*Request_MCPContext_MCPTool)(nil),                                // 49: cute.multi_agent.v1.Request.MCPContext.MCPTool
+	(*Request_MCPContext_MCPServer)(nil),                              // 50: cute.multi_agent.v1.Request.MCPContext.MCPServer
+	(*Suggestions)(nil),                                               // 51: cute.multi_agent.v1.Suggestions
+	(*Task)(nil),                                                      // 52: cute.multi_agent.v1.Task
+	(*InputContext)(nil),                                              // 53: cute.multi_agent.v1.InputContext
+	(ToolType)(0),                                                     // 54: cute.multi_agent.v1.ToolType
+	(*UserQueryMode)(nil),                                             // 55: cute.multi_agent.v1.UserQueryMode
+	(AgentType)(0),                                                    // 56: cute.multi_agent.v1.AgentType
+	(*RunningShellCommand)(nil),                                       // 57: cute.multi_agent.v1.RunningShellCommand
+	(*RunShellCommandResult)(nil),                                     // 58: cute.multi_agent.v1.RunShellCommandResult
+	(*ReadFilesResult)(nil),                                           // 59: cute.multi_agent.v1.ReadFilesResult
+	(*SearchCodebaseResult)(nil),                                      // 60: cute.multi_agent.v1.SearchCodebaseResult
+	(*ApplyFileDiffsResult)(nil),                                      // 61: cute.multi_agent.v1.ApplyFileDiffsResult
+	(*SuggestPlanResult)(nil),                                         // 62: cute.multi_agent.v1.SuggestPlanResult
+	(*SuggestCreatePlanResult)(nil),                                   // 63: cute.multi_agent.v1.SuggestCreatePlanResult
+	(*GrepResult)(nil),                                                // 64: cute.multi_agent.v1.GrepResult
+	(*FileGlobResult)(nil),                                            // 65: cute.multi_agent.v1.FileGlobResult
+	(*ReadMCPResourceResult)(nil),                                     // 66: cute.multi_agent.v1.ReadMCPResourceResult
+	(*CallMCPToolResult)(nil),                                         // 67: cute.multi_agent.v1.CallMCPToolResult
+	(*WriteToLongRunningShellCommandResult)(nil),                      // 68: cute.multi_agent.v1.WriteToLongRunningShellCommandResult
+	(*SuggestNewConversationResult)(nil),                              // 69: cute.multi_agent.v1.SuggestNewConversationResult
+	(*FileGlobV2Result)(nil),                                          // 70: cute.multi_agent.v1.FileGlobV2Result
+	(*SuggestPromptResult)(nil),                                       // 71: cute.multi_agent.v1.SuggestPromptResult
+	(*OpenCodeReviewResult)(nil),                                      // 72: cute.multi_agent.v1.OpenCodeReviewResult
+	(*InitProjectResult)(nil),                                         // 73: cute.multi_agent.v1.InitProjectResult
+	(*ReadDocumentsResult)(nil),                                       // 74: cute.multi_agent.v1.ReadDocumentsResult
+	(*EditDocumentsResult)(nil),                                       // 75: cute.multi_agent.v1.EditDocumentsResult
+	(*CreateDocumentsResult)(nil),                                     // 76: cute.multi_agent.v1.CreateDocumentsResult
+	(*ReadShellCommandOutputResult)(nil),                              // 77: cute.multi_agent.v1.ReadShellCommandOutputResult
+	(*UseComputerResult)(nil),                                         // 78: cute.multi_agent.v1.UseComputerResult
+	(*InsertReviewCommentsResult)(nil),                                // 79: cute.multi_agent.v1.InsertReviewCommentsResult
+	(*RequestComputerUseResult)(nil),                                  // 80: cute.multi_agent.v1.RequestComputerUseResult
+	(*ReadSkillResult)(nil),                                           // 81: cute.multi_agent.v1.ReadSkillResult
+	(*FetchConversationResult)(nil),                                   // 82: cute.multi_agent.v1.FetchConversationResult
+	(*StartAgentResult)(nil),                                          // 83: cute.multi_agent.v1.StartAgentResult
+	(*SendMessageToAgentResult)(nil),                                  // 84: cute.multi_agent.v1.SendMessageToAgentResult
+	(*TransferShellCommandControlToUserResult)(nil),                   // 85: cute.multi_agent.v1.TransferShellCommandControlToUserResult
+	(*AskUserQuestionResult)(nil),                                     // 86: cute.multi_agent.v1.AskUserQuestionResult
+	(*StartAgentV2Result)(nil),                                        // 87: cute.multi_agent.v1.StartAgentV2Result
+	(*UploadFileArtifactResult)(nil),                                  // 88: cute.multi_agent.v1.UploadFileArtifactResult
+	(*RunAgentsResult)(nil),                                           // 89: cute.multi_agent.v1.RunAgentsResult
+	(*Attachment)(nil),                                                // 90: cute.multi_agent.v1.Attachment
 	(*emptypb.Empty)(nil),                                             // 91: google.protobuf.Empty
-	(*Skill)(nil),                                                     // 92: warp.multi_agent.v1.Skill
-	(*OrchestrationConfigUpdate)(nil),                                 // 93: warp.multi_agent.v1.OrchestrationConfigUpdate
-	(*AgentEvent)(nil),                                                // 94: warp.multi_agent.v1.AgentEvent
-	(*PassiveSuggestionResultType)(nil),                               // 95: warp.multi_agent.v1.PassiveSuggestionResultType
-	(*ExecutedShellCommand)(nil),                                      // 96: warp.multi_agent.v1.ExecutedShellCommand
-	(*AnyFileContent)(nil),                                            // 97: warp.multi_agent.v1.AnyFileContent
-	(*ReviewComment)(nil),                                             // 98: warp.multi_agent.v1.ReviewComment
-	(*DiffSet)(nil),                                                   // 99: warp.multi_agent.v1.DiffSet
+	(*Skill)(nil),                                                     // 92: cute.multi_agent.v1.Skill
+	(*OrchestrationConfigUpdate)(nil),                                 // 93: cute.multi_agent.v1.OrchestrationConfigUpdate
+	(*AgentEvent)(nil),                                                // 94: cute.multi_agent.v1.AgentEvent
+	(*PassiveSuggestionResultType)(nil),                               // 95: cute.multi_agent.v1.PassiveSuggestionResultType
+	(*ExecutedShellCommand)(nil),                                      // 96: cute.multi_agent.v1.ExecutedShellCommand
+	(*AnyFileContent)(nil),                                            // 97: cute.multi_agent.v1.AnyFileContent
+	(*ReviewComment)(nil),                                             // 98: cute.multi_agent.v1.ReviewComment
+	(*DiffSet)(nil),                                                   // 99: cute.multi_agent.v1.DiffSet
 	(*structpb.Value)(nil),                                            // 100: google.protobuf.Value
 	(*structpb.Struct)(nil),                                           // 101: google.protobuf.Struct
 }
 var file_request_proto_depIdxs = []int32{
-	3,   // 0: warp.multi_agent.v1.Request.task_context:type_name -> warp.multi_agent.v1.Request.TaskContext
-	4,   // 1: warp.multi_agent.v1.Request.input:type_name -> warp.multi_agent.v1.Request.Input
-	6,   // 2: warp.multi_agent.v1.Request.settings:type_name -> warp.multi_agent.v1.Request.Settings
-	5,   // 3: warp.multi_agent.v1.Request.metadata:type_name -> warp.multi_agent.v1.Request.Metadata
-	51,  // 4: warp.multi_agent.v1.Request.existing_suggestions:type_name -> warp.multi_agent.v1.Suggestions
-	7,   // 5: warp.multi_agent.v1.Request.mcp_context:type_name -> warp.multi_agent.v1.Request.MCPContext
-	52,  // 6: warp.multi_agent.v1.Request.TaskContext.tasks:type_name -> warp.multi_agent.v1.Task
-	53,  // 7: warp.multi_agent.v1.Request.Input.context:type_name -> warp.multi_agent.v1.InputContext
-	10,  // 8: warp.multi_agent.v1.Request.Input.user_inputs:type_name -> warp.multi_agent.v1.Request.Input.UserInputs
-	12,  // 9: warp.multi_agent.v1.Request.Input.query_with_canned_response:type_name -> warp.multi_agent.v1.Request.Input.QueryWithCannedResponse
-	13,  // 10: warp.multi_agent.v1.Request.Input.auto_code_diff_query:type_name -> warp.multi_agent.v1.Request.Input.AutoCodeDiffQuery
-	14,  // 11: warp.multi_agent.v1.Request.Input.resume_conversation:type_name -> warp.multi_agent.v1.Request.Input.ResumeConversation
-	15,  // 12: warp.multi_agent.v1.Request.Input.init_project_rules:type_name -> warp.multi_agent.v1.Request.Input.InitProjectRules
-	19,  // 13: warp.multi_agent.v1.Request.Input.generate_passive_suggestions:type_name -> warp.multi_agent.v1.Request.Input.GeneratePassiveSuggestions
-	16,  // 14: warp.multi_agent.v1.Request.Input.create_new_project:type_name -> warp.multi_agent.v1.Request.Input.CreateNewProject
-	17,  // 15: warp.multi_agent.v1.Request.Input.clone_repository:type_name -> warp.multi_agent.v1.Request.Input.CloneRepository
-	21,  // 16: warp.multi_agent.v1.Request.Input.code_review:type_name -> warp.multi_agent.v1.Request.Input.CodeReview
-	23,  // 17: warp.multi_agent.v1.Request.Input.summarize_conversation:type_name -> warp.multi_agent.v1.Request.Input.SummarizeConversation
-	18,  // 18: warp.multi_agent.v1.Request.Input.create_environment:type_name -> warp.multi_agent.v1.Request.Input.CreateEnvironment
-	22,  // 19: warp.multi_agent.v1.Request.Input.fetch_review_comments:type_name -> warp.multi_agent.v1.Request.Input.FetchReviewComments
-	24,  // 20: warp.multi_agent.v1.Request.Input.start_from_ambient_run_prompt:type_name -> warp.multi_agent.v1.Request.Input.StartFromAmbientRunPrompt
-	25,  // 21: warp.multi_agent.v1.Request.Input.invoke_skill:type_name -> warp.multi_agent.v1.Request.Input.InvokeSkill
-	8,   // 22: warp.multi_agent.v1.Request.Input.user_query:type_name -> warp.multi_agent.v1.Request.Input.UserQuery
-	11,  // 23: warp.multi_agent.v1.Request.Input.tool_call_result:type_name -> warp.multi_agent.v1.Request.Input.ToolCallResult
-	41,  // 24: warp.multi_agent.v1.Request.Metadata.logging:type_name -> warp.multi_agent.v1.Request.Metadata.LoggingEntry
-	42,  // 25: warp.multi_agent.v1.Request.Settings.model_config:type_name -> warp.multi_agent.v1.Request.Settings.ModelConfig
-	54,  // 26: warp.multi_agent.v1.Request.Settings.supported_tools:type_name -> warp.multi_agent.v1.ToolType
-	43,  // 27: warp.multi_agent.v1.Request.Settings.api_keys:type_name -> warp.multi_agent.v1.Request.Settings.ApiKeys
-	0,   // 28: warp.multi_agent.v1.Request.Settings.autonomy_level:type_name -> warp.multi_agent.v1.AutonomyLevel
-	1,   // 29: warp.multi_agent.v1.Request.Settings.isolation_level:type_name -> warp.multi_agent.v1.IsolationLevel
-	54,  // 30: warp.multi_agent.v1.Request.Settings.supported_cli_agent_tools:type_name -> warp.multi_agent.v1.ToolType
-	44,  // 31: warp.multi_agent.v1.Request.Settings.custom_model_providers:type_name -> warp.multi_agent.v1.Request.Settings.CustomModelProviders
-	48,  // 32: warp.multi_agent.v1.Request.MCPContext.resources:type_name -> warp.multi_agent.v1.Request.MCPContext.MCPResource
-	49,  // 33: warp.multi_agent.v1.Request.MCPContext.tools:type_name -> warp.multi_agent.v1.Request.MCPContext.MCPTool
-	50,  // 34: warp.multi_agent.v1.Request.MCPContext.servers:type_name -> warp.multi_agent.v1.Request.MCPContext.MCPServer
-	26,  // 35: warp.multi_agent.v1.Request.Input.UserQuery.referenced_attachments:type_name -> warp.multi_agent.v1.Request.Input.UserQuery.ReferencedAttachmentsEntry
-	55,  // 36: warp.multi_agent.v1.Request.Input.UserQuery.mode:type_name -> warp.multi_agent.v1.UserQueryMode
-	56,  // 37: warp.multi_agent.v1.Request.Input.UserQuery.intended_agent:type_name -> warp.multi_agent.v1.AgentType
-	8,   // 38: warp.multi_agent.v1.Request.Input.CLIAgentUserQuery.user_query:type_name -> warp.multi_agent.v1.Request.Input.UserQuery
-	57,  // 39: warp.multi_agent.v1.Request.Input.CLIAgentUserQuery.running_command:type_name -> warp.multi_agent.v1.RunningShellCommand
-	27,  // 40: warp.multi_agent.v1.Request.Input.UserInputs.inputs:type_name -> warp.multi_agent.v1.Request.Input.UserInputs.UserInput
-	58,  // 41: warp.multi_agent.v1.Request.Input.ToolCallResult.run_shell_command:type_name -> warp.multi_agent.v1.RunShellCommandResult
-	59,  // 42: warp.multi_agent.v1.Request.Input.ToolCallResult.read_files:type_name -> warp.multi_agent.v1.ReadFilesResult
-	60,  // 43: warp.multi_agent.v1.Request.Input.ToolCallResult.search_codebase:type_name -> warp.multi_agent.v1.SearchCodebaseResult
-	61,  // 44: warp.multi_agent.v1.Request.Input.ToolCallResult.apply_file_diffs:type_name -> warp.multi_agent.v1.ApplyFileDiffsResult
-	62,  // 45: warp.multi_agent.v1.Request.Input.ToolCallResult.suggest_plan:type_name -> warp.multi_agent.v1.SuggestPlanResult
-	63,  // 46: warp.multi_agent.v1.Request.Input.ToolCallResult.suggest_create_plan:type_name -> warp.multi_agent.v1.SuggestCreatePlanResult
-	64,  // 47: warp.multi_agent.v1.Request.Input.ToolCallResult.grep:type_name -> warp.multi_agent.v1.GrepResult
-	65,  // 48: warp.multi_agent.v1.Request.Input.ToolCallResult.file_glob:type_name -> warp.multi_agent.v1.FileGlobResult
-	66,  // 49: warp.multi_agent.v1.Request.Input.ToolCallResult.read_mcp_resource:type_name -> warp.multi_agent.v1.ReadMCPResourceResult
-	67,  // 50: warp.multi_agent.v1.Request.Input.ToolCallResult.call_mcp_tool:type_name -> warp.multi_agent.v1.CallMCPToolResult
-	68,  // 51: warp.multi_agent.v1.Request.Input.ToolCallResult.write_to_long_running_shell_command:type_name -> warp.multi_agent.v1.WriteToLongRunningShellCommandResult
-	69,  // 52: warp.multi_agent.v1.Request.Input.ToolCallResult.suggest_new_conversation:type_name -> warp.multi_agent.v1.SuggestNewConversationResult
-	70,  // 53: warp.multi_agent.v1.Request.Input.ToolCallResult.file_glob_v2:type_name -> warp.multi_agent.v1.FileGlobV2Result
-	71,  // 54: warp.multi_agent.v1.Request.Input.ToolCallResult.suggest_prompt:type_name -> warp.multi_agent.v1.SuggestPromptResult
-	72,  // 55: warp.multi_agent.v1.Request.Input.ToolCallResult.open_code_review:type_name -> warp.multi_agent.v1.OpenCodeReviewResult
-	73,  // 56: warp.multi_agent.v1.Request.Input.ToolCallResult.init_project:type_name -> warp.multi_agent.v1.InitProjectResult
-	74,  // 57: warp.multi_agent.v1.Request.Input.ToolCallResult.read_documents:type_name -> warp.multi_agent.v1.ReadDocumentsResult
-	75,  // 58: warp.multi_agent.v1.Request.Input.ToolCallResult.edit_documents:type_name -> warp.multi_agent.v1.EditDocumentsResult
-	76,  // 59: warp.multi_agent.v1.Request.Input.ToolCallResult.create_documents:type_name -> warp.multi_agent.v1.CreateDocumentsResult
-	77,  // 60: warp.multi_agent.v1.Request.Input.ToolCallResult.read_shell_command_output:type_name -> warp.multi_agent.v1.ReadShellCommandOutputResult
-	78,  // 61: warp.multi_agent.v1.Request.Input.ToolCallResult.use_computer:type_name -> warp.multi_agent.v1.UseComputerResult
-	79,  // 62: warp.multi_agent.v1.Request.Input.ToolCallResult.insert_review_comments:type_name -> warp.multi_agent.v1.InsertReviewCommentsResult
-	80,  // 63: warp.multi_agent.v1.Request.Input.ToolCallResult.request_computer_use:type_name -> warp.multi_agent.v1.RequestComputerUseResult
-	81,  // 64: warp.multi_agent.v1.Request.Input.ToolCallResult.read_skill:type_name -> warp.multi_agent.v1.ReadSkillResult
-	82,  // 65: warp.multi_agent.v1.Request.Input.ToolCallResult.fetch_conversation:type_name -> warp.multi_agent.v1.FetchConversationResult
-	83,  // 66: warp.multi_agent.v1.Request.Input.ToolCallResult.start_agent:type_name -> warp.multi_agent.v1.StartAgentResult
-	84,  // 67: warp.multi_agent.v1.Request.Input.ToolCallResult.send_message_to_agent:type_name -> warp.multi_agent.v1.SendMessageToAgentResult
-	85,  // 68: warp.multi_agent.v1.Request.Input.ToolCallResult.transfer_shell_command_control_to_user:type_name -> warp.multi_agent.v1.TransferShellCommandControlToUserResult
-	86,  // 69: warp.multi_agent.v1.Request.Input.ToolCallResult.ask_user_question:type_name -> warp.multi_agent.v1.AskUserQuestionResult
-	87,  // 70: warp.multi_agent.v1.Request.Input.ToolCallResult.start_agent_v2:type_name -> warp.multi_agent.v1.StartAgentV2Result
-	88,  // 71: warp.multi_agent.v1.Request.Input.ToolCallResult.upload_file_artifact:type_name -> warp.multi_agent.v1.UploadFileArtifactResult
-	89,  // 72: warp.multi_agent.v1.Request.Input.ToolCallResult.run_agents_result:type_name -> warp.multi_agent.v1.RunAgentsResult
-	32,  // 73: warp.multi_agent.v1.Request.Input.QueryWithCannedResponse.install:type_name -> warp.multi_agent.v1.Request.Input.QueryWithCannedResponse.Install
-	33,  // 74: warp.multi_agent.v1.Request.Input.QueryWithCannedResponse.code:type_name -> warp.multi_agent.v1.Request.Input.QueryWithCannedResponse.Code
-	34,  // 75: warp.multi_agent.v1.Request.Input.QueryWithCannedResponse.deploy:type_name -> warp.multi_agent.v1.Request.Input.QueryWithCannedResponse.Deploy
-	35,  // 76: warp.multi_agent.v1.Request.Input.QueryWithCannedResponse.something_else:type_name -> warp.multi_agent.v1.Request.Input.QueryWithCannedResponse.SomethingElse
-	36,  // 77: warp.multi_agent.v1.Request.Input.QueryWithCannedResponse.custom_onboarding_request:type_name -> warp.multi_agent.v1.Request.Input.QueryWithCannedResponse.CustomOnboardingRequest
-	37,  // 78: warp.multi_agent.v1.Request.Input.QueryWithCannedResponse.agentic_onboarding_kickoff:type_name -> warp.multi_agent.v1.Request.Input.QueryWithCannedResponse.AgenticOnboardingKickoff
-	90,  // 79: warp.multi_agent.v1.Request.Input.GeneratePassiveSuggestions.attachments:type_name -> warp.multi_agent.v1.Attachment
-	91,  // 80: warp.multi_agent.v1.Request.Input.GeneratePassiveSuggestions.files_changed:type_name -> google.protobuf.Empty
-	91,  // 81: warp.multi_agent.v1.Request.Input.GeneratePassiveSuggestions.command_run:type_name -> google.protobuf.Empty
-	38,  // 82: warp.multi_agent.v1.Request.Input.GeneratePassiveSuggestions.shell_command_completed:type_name -> warp.multi_agent.v1.Request.Input.GeneratePassiveSuggestions.ShellCommandCompleted
-	39,  // 83: warp.multi_agent.v1.Request.Input.GeneratePassiveSuggestions.agent_response_completed:type_name -> warp.multi_agent.v1.Request.Input.GeneratePassiveSuggestions.AgentResponseCompleted
-	40,  // 84: warp.multi_agent.v1.Request.Input.CodeReview.initial_review_comments:type_name -> warp.multi_agent.v1.Request.Input.CodeReview.InitialReviewComments
-	92,  // 85: warp.multi_agent.v1.Request.Input.StartFromAmbientRunPrompt.runtime_skill:type_name -> warp.multi_agent.v1.Skill
-	92,  // 86: warp.multi_agent.v1.Request.Input.InvokeSkill.skill:type_name -> warp.multi_agent.v1.Skill
-	8,   // 87: warp.multi_agent.v1.Request.Input.InvokeSkill.user_query:type_name -> warp.multi_agent.v1.Request.Input.UserQuery
-	90,  // 88: warp.multi_agent.v1.Request.Input.UserQuery.ReferencedAttachmentsEntry.value:type_name -> warp.multi_agent.v1.Attachment
-	8,   // 89: warp.multi_agent.v1.Request.Input.UserInputs.UserInput.user_query:type_name -> warp.multi_agent.v1.Request.Input.UserQuery
-	11,  // 90: warp.multi_agent.v1.Request.Input.UserInputs.UserInput.tool_call_result:type_name -> warp.multi_agent.v1.Request.Input.ToolCallResult
-	9,   // 91: warp.multi_agent.v1.Request.Input.UserInputs.UserInput.cli_agent_user_query:type_name -> warp.multi_agent.v1.Request.Input.CLIAgentUserQuery
-	28,  // 92: warp.multi_agent.v1.Request.Input.UserInputs.UserInput.messages_received_from_agents:type_name -> warp.multi_agent.v1.Request.Input.UserInputs.MessagesReceivedFromAgents
-	29,  // 93: warp.multi_agent.v1.Request.Input.UserInputs.UserInput.events_from_agents:type_name -> warp.multi_agent.v1.Request.Input.UserInputs.EventsFromAgents
-	30,  // 94: warp.multi_agent.v1.Request.Input.UserInputs.UserInput.passive_suggestion_result:type_name -> warp.multi_agent.v1.Request.Input.UserInputs.PassiveSuggestionResultInput
-	93,  // 95: warp.multi_agent.v1.Request.Input.UserInputs.UserInput.orchestration_config_update:type_name -> warp.multi_agent.v1.OrchestrationConfigUpdate
-	31,  // 96: warp.multi_agent.v1.Request.Input.UserInputs.MessagesReceivedFromAgents.messages:type_name -> warp.multi_agent.v1.Request.Input.UserInputs.MessagesReceivedFromAgents.ReceivedMessage
-	94,  // 97: warp.multi_agent.v1.Request.Input.UserInputs.EventsFromAgents.agent_events:type_name -> warp.multi_agent.v1.AgentEvent
-	95,  // 98: warp.multi_agent.v1.Request.Input.UserInputs.PassiveSuggestionResultInput.result:type_name -> warp.multi_agent.v1.PassiveSuggestionResultType
-	96,  // 99: warp.multi_agent.v1.Request.Input.GeneratePassiveSuggestions.ShellCommandCompleted.executed_shell_command:type_name -> warp.multi_agent.v1.ExecutedShellCommand
-	97,  // 100: warp.multi_agent.v1.Request.Input.GeneratePassiveSuggestions.ShellCommandCompleted.relevant_files:type_name -> warp.multi_agent.v1.AnyFileContent
-	98,  // 101: warp.multi_agent.v1.Request.Input.CodeReview.InitialReviewComments.review_comments:type_name -> warp.multi_agent.v1.ReviewComment
-	99,  // 102: warp.multi_agent.v1.Request.Input.CodeReview.InitialReviewComments.diff_set:type_name -> warp.multi_agent.v1.DiffSet
-	100, // 103: warp.multi_agent.v1.Request.Metadata.LoggingEntry.value:type_name -> google.protobuf.Value
-	45,  // 104: warp.multi_agent.v1.Request.Settings.ApiKeys.aws_credentials:type_name -> warp.multi_agent.v1.Request.Settings.ApiKeys.AWSCredentials
-	46,  // 105: warp.multi_agent.v1.Request.Settings.CustomModelProviders.providers:type_name -> warp.multi_agent.v1.Request.Settings.CustomModelProviders.CustomModelProvider
-	47,  // 106: warp.multi_agent.v1.Request.Settings.CustomModelProviders.CustomModelProvider.models:type_name -> warp.multi_agent.v1.Request.Settings.CustomModelProviders.CustomModel
-	101, // 107: warp.multi_agent.v1.Request.MCPContext.MCPTool.input_schema:type_name -> google.protobuf.Struct
-	48,  // 108: warp.multi_agent.v1.Request.MCPContext.MCPServer.resources:type_name -> warp.multi_agent.v1.Request.MCPContext.MCPResource
-	49,  // 109: warp.multi_agent.v1.Request.MCPContext.MCPServer.tools:type_name -> warp.multi_agent.v1.Request.MCPContext.MCPTool
+	3,   // 0: cute.multi_agent.v1.Request.task_context:type_name -> cute.multi_agent.v1.Request.TaskContext
+	4,   // 1: cute.multi_agent.v1.Request.input:type_name -> cute.multi_agent.v1.Request.Input
+	6,   // 2: cute.multi_agent.v1.Request.settings:type_name -> cute.multi_agent.v1.Request.Settings
+	5,   // 3: cute.multi_agent.v1.Request.metadata:type_name -> cute.multi_agent.v1.Request.Metadata
+	51,  // 4: cute.multi_agent.v1.Request.existing_suggestions:type_name -> cute.multi_agent.v1.Suggestions
+	7,   // 5: cute.multi_agent.v1.Request.mcp_context:type_name -> cute.multi_agent.v1.Request.MCPContext
+	52,  // 6: cute.multi_agent.v1.Request.TaskContext.tasks:type_name -> cute.multi_agent.v1.Task
+	53,  // 7: cute.multi_agent.v1.Request.Input.context:type_name -> cute.multi_agent.v1.InputContext
+	10,  // 8: cute.multi_agent.v1.Request.Input.user_inputs:type_name -> cute.multi_agent.v1.Request.Input.UserInputs
+	12,  // 9: cute.multi_agent.v1.Request.Input.query_with_canned_response:type_name -> cute.multi_agent.v1.Request.Input.QueryWithCannedResponse
+	13,  // 10: cute.multi_agent.v1.Request.Input.auto_code_diff_query:type_name -> cute.multi_agent.v1.Request.Input.AutoCodeDiffQuery
+	14,  // 11: cute.multi_agent.v1.Request.Input.resume_conversation:type_name -> cute.multi_agent.v1.Request.Input.ResumeConversation
+	15,  // 12: cute.multi_agent.v1.Request.Input.init_project_rules:type_name -> cute.multi_agent.v1.Request.Input.InitProjectRules
+	19,  // 13: cute.multi_agent.v1.Request.Input.generate_passive_suggestions:type_name -> cute.multi_agent.v1.Request.Input.GeneratePassiveSuggestions
+	16,  // 14: cute.multi_agent.v1.Request.Input.create_new_project:type_name -> cute.multi_agent.v1.Request.Input.CreateNewProject
+	17,  // 15: cute.multi_agent.v1.Request.Input.clone_repository:type_name -> cute.multi_agent.v1.Request.Input.CloneRepository
+	21,  // 16: cute.multi_agent.v1.Request.Input.code_review:type_name -> cute.multi_agent.v1.Request.Input.CodeReview
+	23,  // 17: cute.multi_agent.v1.Request.Input.summarize_conversation:type_name -> cute.multi_agent.v1.Request.Input.SummarizeConversation
+	18,  // 18: cute.multi_agent.v1.Request.Input.create_environment:type_name -> cute.multi_agent.v1.Request.Input.CreateEnvironment
+	22,  // 19: cute.multi_agent.v1.Request.Input.fetch_review_comments:type_name -> cute.multi_agent.v1.Request.Input.FetchReviewComments
+	24,  // 20: cute.multi_agent.v1.Request.Input.start_from_ambient_run_prompt:type_name -> cute.multi_agent.v1.Request.Input.StartFromAmbientRunPrompt
+	25,  // 21: cute.multi_agent.v1.Request.Input.invoke_skill:type_name -> cute.multi_agent.v1.Request.Input.InvokeSkill
+	8,   // 22: cute.multi_agent.v1.Request.Input.user_query:type_name -> cute.multi_agent.v1.Request.Input.UserQuery
+	11,  // 23: cute.multi_agent.v1.Request.Input.tool_call_result:type_name -> cute.multi_agent.v1.Request.Input.ToolCallResult
+	41,  // 24: cute.multi_agent.v1.Request.Metadata.logging:type_name -> cute.multi_agent.v1.Request.Metadata.LoggingEntry
+	42,  // 25: cute.multi_agent.v1.Request.Settings.model_config:type_name -> cute.multi_agent.v1.Request.Settings.ModelConfig
+	54,  // 26: cute.multi_agent.v1.Request.Settings.supported_tools:type_name -> cute.multi_agent.v1.ToolType
+	43,  // 27: cute.multi_agent.v1.Request.Settings.api_keys:type_name -> cute.multi_agent.v1.Request.Settings.ApiKeys
+	0,   // 28: cute.multi_agent.v1.Request.Settings.autonomy_level:type_name -> cute.multi_agent.v1.AutonomyLevel
+	1,   // 29: cute.multi_agent.v1.Request.Settings.isolation_level:type_name -> cute.multi_agent.v1.IsolationLevel
+	54,  // 30: cute.multi_agent.v1.Request.Settings.supported_cli_agent_tools:type_name -> cute.multi_agent.v1.ToolType
+	44,  // 31: cute.multi_agent.v1.Request.Settings.custom_model_providers:type_name -> cute.multi_agent.v1.Request.Settings.CustomModelProviders
+	48,  // 32: cute.multi_agent.v1.Request.MCPContext.resources:type_name -> cute.multi_agent.v1.Request.MCPContext.MCPResource
+	49,  // 33: cute.multi_agent.v1.Request.MCPContext.tools:type_name -> cute.multi_agent.v1.Request.MCPContext.MCPTool
+	50,  // 34: cute.multi_agent.v1.Request.MCPContext.servers:type_name -> cute.multi_agent.v1.Request.MCPContext.MCPServer
+	26,  // 35: cute.multi_agent.v1.Request.Input.UserQuery.referenced_attachments:type_name -> cute.multi_agent.v1.Request.Input.UserQuery.ReferencedAttachmentsEntry
+	55,  // 36: cute.multi_agent.v1.Request.Input.UserQuery.mode:type_name -> cute.multi_agent.v1.UserQueryMode
+	56,  // 37: cute.multi_agent.v1.Request.Input.UserQuery.intended_agent:type_name -> cute.multi_agent.v1.AgentType
+	8,   // 38: cute.multi_agent.v1.Request.Input.CLIAgentUserQuery.user_query:type_name -> cute.multi_agent.v1.Request.Input.UserQuery
+	57,  // 39: cute.multi_agent.v1.Request.Input.CLIAgentUserQuery.running_command:type_name -> cute.multi_agent.v1.RunningShellCommand
+	27,  // 40: cute.multi_agent.v1.Request.Input.UserInputs.inputs:type_name -> cute.multi_agent.v1.Request.Input.UserInputs.UserInput
+	58,  // 41: cute.multi_agent.v1.Request.Input.ToolCallResult.run_shell_command:type_name -> cute.multi_agent.v1.RunShellCommandResult
+	59,  // 42: cute.multi_agent.v1.Request.Input.ToolCallResult.read_files:type_name -> cute.multi_agent.v1.ReadFilesResult
+	60,  // 43: cute.multi_agent.v1.Request.Input.ToolCallResult.search_codebase:type_name -> cute.multi_agent.v1.SearchCodebaseResult
+	61,  // 44: cute.multi_agent.v1.Request.Input.ToolCallResult.apply_file_diffs:type_name -> cute.multi_agent.v1.ApplyFileDiffsResult
+	62,  // 45: cute.multi_agent.v1.Request.Input.ToolCallResult.suggest_plan:type_name -> cute.multi_agent.v1.SuggestPlanResult
+	63,  // 46: cute.multi_agent.v1.Request.Input.ToolCallResult.suggest_create_plan:type_name -> cute.multi_agent.v1.SuggestCreatePlanResult
+	64,  // 47: cute.multi_agent.v1.Request.Input.ToolCallResult.grep:type_name -> cute.multi_agent.v1.GrepResult
+	65,  // 48: cute.multi_agent.v1.Request.Input.ToolCallResult.file_glob:type_name -> cute.multi_agent.v1.FileGlobResult
+	66,  // 49: cute.multi_agent.v1.Request.Input.ToolCallResult.read_mcp_resource:type_name -> cute.multi_agent.v1.ReadMCPResourceResult
+	67,  // 50: cute.multi_agent.v1.Request.Input.ToolCallResult.call_mcp_tool:type_name -> cute.multi_agent.v1.CallMCPToolResult
+	68,  // 51: cute.multi_agent.v1.Request.Input.ToolCallResult.write_to_long_running_shell_command:type_name -> cute.multi_agent.v1.WriteToLongRunningShellCommandResult
+	69,  // 52: cute.multi_agent.v1.Request.Input.ToolCallResult.suggest_new_conversation:type_name -> cute.multi_agent.v1.SuggestNewConversationResult
+	70,  // 53: cute.multi_agent.v1.Request.Input.ToolCallResult.file_glob_v2:type_name -> cute.multi_agent.v1.FileGlobV2Result
+	71,  // 54: cute.multi_agent.v1.Request.Input.ToolCallResult.suggest_prompt:type_name -> cute.multi_agent.v1.SuggestPromptResult
+	72,  // 55: cute.multi_agent.v1.Request.Input.ToolCallResult.open_code_review:type_name -> cute.multi_agent.v1.OpenCodeReviewResult
+	73,  // 56: cute.multi_agent.v1.Request.Input.ToolCallResult.init_project:type_name -> cute.multi_agent.v1.InitProjectResult
+	74,  // 57: cute.multi_agent.v1.Request.Input.ToolCallResult.read_documents:type_name -> cute.multi_agent.v1.ReadDocumentsResult
+	75,  // 58: cute.multi_agent.v1.Request.Input.ToolCallResult.edit_documents:type_name -> cute.multi_agent.v1.EditDocumentsResult
+	76,  // 59: cute.multi_agent.v1.Request.Input.ToolCallResult.create_documents:type_name -> cute.multi_agent.v1.CreateDocumentsResult
+	77,  // 60: cute.multi_agent.v1.Request.Input.ToolCallResult.read_shell_command_output:type_name -> cute.multi_agent.v1.ReadShellCommandOutputResult
+	78,  // 61: cute.multi_agent.v1.Request.Input.ToolCallResult.use_computer:type_name -> cute.multi_agent.v1.UseComputerResult
+	79,  // 62: cute.multi_agent.v1.Request.Input.ToolCallResult.insert_review_comments:type_name -> cute.multi_agent.v1.InsertReviewCommentsResult
+	80,  // 63: cute.multi_agent.v1.Request.Input.ToolCallResult.request_computer_use:type_name -> cute.multi_agent.v1.RequestComputerUseResult
+	81,  // 64: cute.multi_agent.v1.Request.Input.ToolCallResult.read_skill:type_name -> cute.multi_agent.v1.ReadSkillResult
+	82,  // 65: cute.multi_agent.v1.Request.Input.ToolCallResult.fetch_conversation:type_name -> cute.multi_agent.v1.FetchConversationResult
+	83,  // 66: cute.multi_agent.v1.Request.Input.ToolCallResult.start_agent:type_name -> cute.multi_agent.v1.StartAgentResult
+	84,  // 67: cute.multi_agent.v1.Request.Input.ToolCallResult.send_message_to_agent:type_name -> cute.multi_agent.v1.SendMessageToAgentResult
+	85,  // 68: cute.multi_agent.v1.Request.Input.ToolCallResult.transfer_shell_command_control_to_user:type_name -> cute.multi_agent.v1.TransferShellCommandControlToUserResult
+	86,  // 69: cute.multi_agent.v1.Request.Input.ToolCallResult.ask_user_question:type_name -> cute.multi_agent.v1.AskUserQuestionResult
+	87,  // 70: cute.multi_agent.v1.Request.Input.ToolCallResult.start_agent_v2:type_name -> cute.multi_agent.v1.StartAgentV2Result
+	88,  // 71: cute.multi_agent.v1.Request.Input.ToolCallResult.upload_file_artifact:type_name -> cute.multi_agent.v1.UploadFileArtifactResult
+	89,  // 72: cute.multi_agent.v1.Request.Input.ToolCallResult.run_agents_result:type_name -> cute.multi_agent.v1.RunAgentsResult
+	32,  // 73: cute.multi_agent.v1.Request.Input.QueryWithCannedResponse.install:type_name -> cute.multi_agent.v1.Request.Input.QueryWithCannedResponse.Install
+	33,  // 74: cute.multi_agent.v1.Request.Input.QueryWithCannedResponse.code:type_name -> cute.multi_agent.v1.Request.Input.QueryWithCannedResponse.Code
+	34,  // 75: cute.multi_agent.v1.Request.Input.QueryWithCannedResponse.deploy:type_name -> cute.multi_agent.v1.Request.Input.QueryWithCannedResponse.Deploy
+	35,  // 76: cute.multi_agent.v1.Request.Input.QueryWithCannedResponse.something_else:type_name -> cute.multi_agent.v1.Request.Input.QueryWithCannedResponse.SomethingElse
+	36,  // 77: cute.multi_agent.v1.Request.Input.QueryWithCannedResponse.custom_onboarding_request:type_name -> cute.multi_agent.v1.Request.Input.QueryWithCannedResponse.CustomOnboardingRequest
+	37,  // 78: cute.multi_agent.v1.Request.Input.QueryWithCannedResponse.agentic_onboarding_kickoff:type_name -> cute.multi_agent.v1.Request.Input.QueryWithCannedResponse.AgenticOnboardingKickoff
+	90,  // 79: cute.multi_agent.v1.Request.Input.GeneratePassiveSuggestions.attachments:type_name -> cute.multi_agent.v1.Attachment
+	91,  // 80: cute.multi_agent.v1.Request.Input.GeneratePassiveSuggestions.files_changed:type_name -> google.protobuf.Empty
+	91,  // 81: cute.multi_agent.v1.Request.Input.GeneratePassiveSuggestions.command_run:type_name -> google.protobuf.Empty
+	38,  // 82: cute.multi_agent.v1.Request.Input.GeneratePassiveSuggestions.shell_command_completed:type_name -> cute.multi_agent.v1.Request.Input.GeneratePassiveSuggestions.ShellCommandCompleted
+	39,  // 83: cute.multi_agent.v1.Request.Input.GeneratePassiveSuggestions.agent_response_completed:type_name -> cute.multi_agent.v1.Request.Input.GeneratePassiveSuggestions.AgentResponseCompleted
+	40,  // 84: cute.multi_agent.v1.Request.Input.CodeReview.initial_review_comments:type_name -> cute.multi_agent.v1.Request.Input.CodeReview.InitialReviewComments
+	92,  // 85: cute.multi_agent.v1.Request.Input.StartFromAmbientRunPrompt.runtime_skill:type_name -> cute.multi_agent.v1.Skill
+	92,  // 86: cute.multi_agent.v1.Request.Input.InvokeSkill.skill:type_name -> cute.multi_agent.v1.Skill
+	8,   // 87: cute.multi_agent.v1.Request.Input.InvokeSkill.user_query:type_name -> cute.multi_agent.v1.Request.Input.UserQuery
+	90,  // 88: cute.multi_agent.v1.Request.Input.UserQuery.ReferencedAttachmentsEntry.value:type_name -> cute.multi_agent.v1.Attachment
+	8,   // 89: cute.multi_agent.v1.Request.Input.UserInputs.UserInput.user_query:type_name -> cute.multi_agent.v1.Request.Input.UserQuery
+	11,  // 90: cute.multi_agent.v1.Request.Input.UserInputs.UserInput.tool_call_result:type_name -> cute.multi_agent.v1.Request.Input.ToolCallResult
+	9,   // 91: cute.multi_agent.v1.Request.Input.UserInputs.UserInput.cli_agent_user_query:type_name -> cute.multi_agent.v1.Request.Input.CLIAgentUserQuery
+	28,  // 92: cute.multi_agent.v1.Request.Input.UserInputs.UserInput.messages_received_from_agents:type_name -> cute.multi_agent.v1.Request.Input.UserInputs.MessagesReceivedFromAgents
+	29,  // 93: cute.multi_agent.v1.Request.Input.UserInputs.UserInput.events_from_agents:type_name -> cute.multi_agent.v1.Request.Input.UserInputs.EventsFromAgents
+	30,  // 94: cute.multi_agent.v1.Request.Input.UserInputs.UserInput.passive_suggestion_result:type_name -> cute.multi_agent.v1.Request.Input.UserInputs.PassiveSuggestionResultInput
+	93,  // 95: cute.multi_agent.v1.Request.Input.UserInputs.UserInput.orchestration_config_update:type_name -> cute.multi_agent.v1.OrchestrationConfigUpdate
+	31,  // 96: cute.multi_agent.v1.Request.Input.UserInputs.MessagesReceivedFromAgents.messages:type_name -> cute.multi_agent.v1.Request.Input.UserInputs.MessagesReceivedFromAgents.ReceivedMessage
+	94,  // 97: cute.multi_agent.v1.Request.Input.UserInputs.EventsFromAgents.agent_events:type_name -> cute.multi_agent.v1.AgentEvent
+	95,  // 98: cute.multi_agent.v1.Request.Input.UserInputs.PassiveSuggestionResultInput.result:type_name -> cute.multi_agent.v1.PassiveSuggestionResultType
+	96,  // 99: cute.multi_agent.v1.Request.Input.GeneratePassiveSuggestions.ShellCommandCompleted.executed_shell_command:type_name -> cute.multi_agent.v1.ExecutedShellCommand
+	97,  // 100: cute.multi_agent.v1.Request.Input.GeneratePassiveSuggestions.ShellCommandCompleted.relevant_files:type_name -> cute.multi_agent.v1.AnyFileContent
+	98,  // 101: cute.multi_agent.v1.Request.Input.CodeReview.InitialReviewComments.review_comments:type_name -> cute.multi_agent.v1.ReviewComment
+	99,  // 102: cute.multi_agent.v1.Request.Input.CodeReview.InitialReviewComments.diff_set:type_name -> cute.multi_agent.v1.DiffSet
+	100, // 103: cute.multi_agent.v1.Request.Metadata.LoggingEntry.value:type_name -> google.protobuf.Value
+	45,  // 104: cute.multi_agent.v1.Request.Settings.ApiKeys.aws_credentials:type_name -> cute.multi_agent.v1.Request.Settings.ApiKeys.AWSCredentials
+	46,  // 105: cute.multi_agent.v1.Request.Settings.CustomModelProviders.providers:type_name -> cute.multi_agent.v1.Request.Settings.CustomModelProviders.CustomModelProvider
+	47,  // 106: cute.multi_agent.v1.Request.Settings.CustomModelProviders.CustomModelProvider.models:type_name -> cute.multi_agent.v1.Request.Settings.CustomModelProviders.CustomModel
+	101, // 107: cute.multi_agent.v1.Request.MCPContext.MCPTool.input_schema:type_name -> google.protobuf.Struct
+	48,  // 108: cute.multi_agent.v1.Request.MCPContext.MCPServer.resources:type_name -> cute.multi_agent.v1.Request.MCPContext.MCPResource
+	49,  // 109: cute.multi_agent.v1.Request.MCPContext.MCPServer.tools:type_name -> cute.multi_agent.v1.Request.MCPContext.MCPTool
 	110, // [110:110] is the sub-list for method output_type
 	110, // [110:110] is the sub-list for method input_type
 	110, // [110:110] is the sub-list for extension type_name

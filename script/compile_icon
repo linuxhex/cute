@@ -5,7 +5,7 @@
 #
 # Usage: compile_icon <channel> <app_bundle_path>
 #   channel: The release channel (e.g., stable)
-#   app_bundle_path: Path to the .app bundle (e.g., Warp.app)
+#   app_bundle_path: Path to the .app bundle (e.g., Cute.app)
 
 set -e
 

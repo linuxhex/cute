@@ -15,7 +15,7 @@ cfg_if::cfg_if! {
         };
         use crate::terminal::model::session::Sessions;
         use crate::terminal::model_events::ModelEventDispatcher;
-        use crate::terminal::view::WARP_PROMPT_HEIGHT_LINES;
+        use crate::terminal::view::CUTE_PROMPT_HEIGHT_LINES;
         use crate::terminal::{SizeInfo, TerminalModel};
 
         use crate::context_chips::prompt_type::PromptType;
@@ -77,7 +77,7 @@ impl TerminalView {
             block_padding,
             size: size_info,
             max_block_scroll_limit,
-            cute_prompt_height_lines: WARP_PROMPT_HEIGHT_LINES,
+            cute_prompt_height_lines: CUTE_PROMPT_HEIGHT_LINES,
         };
 
         let server_api = ServerApiProvider::new_for_test().get();

@@ -16,7 +16,7 @@
 // associated object is released by the runtime when the window itself is deallocated.
 static const void *kCuteWindowDelegateAssocKey = &kCuteWindowDelegateAssocKey;
 
-NSWindowStyleMask warpWindowMask = NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable |
+NSWindowStyleMask cuteWindowMask = NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable |
                                    NSWindowStyleMaskResizable | NSWindowStyleMaskTitled;
 
 // The default macOS titlebar height (in points).
@@ -76,7 +76,7 @@ dispatch_once_t fullscreenQueueOnce;
 @end
 
 @class CuteWindow;
-@class WarpPanel;
+@class CutePanel;
 
 // Declaration of functions implemented in Rust.
 void cute_dealloc_window(id self);
@@ -461,7 +461,7 @@ void init_cute_nswindow(NSWindow<CuteWindowProtocol> *window, bool testMode, boo
 
         // If we are recording a keystroke for an EditableBinding.
         BOOL keyBindingsDisabled = cute_app_are_key_bindings_disabled_for_window(application, self);
-        // If Warp has assigned a binding for this keystroke.
+        // If Cute has assigned a binding for this keystroke.
         BOOL keystrokeIsAssigned = cute_app_has_binding_for_keystroke(application, event);
 
         BOOL triggersCustomAction = cute_app_has_custom_action_for_keystroke(application, event);
@@ -523,7 +523,7 @@ void init_cute_nswindow(NSWindow<CuteWindowProtocol> *window, bool testMode, boo
                        hidingTitleBar:(BOOL)hideTitleBar
            backgroundBlurRadiusPixels:(uint8)backgoundBlurRadiusPixels
                          withTestMode:(BOOL)testMode {
-    NSWindowStyleMask mask = warpWindowMask;
+    NSWindowStyleMask mask = cuteWindowMask;
 
     if (hideTitleBar) {
         mask |= NSWindowStyleMaskFullSizeContentView;
@@ -542,10 +542,10 @@ void init_cute_nswindow(NSWindow<CuteWindowProtocol> *window, bool testMode, boo
 
 // A panel is basically a NSWindow with the exception that it could be displayed
 // above fullscreen apps.
-@interface WarpPanel : NSPanel <CuteWindowProtocol>
+@interface CutePanel : NSPanel <CuteWindowProtocol>
 @end
 
-@implementation WarpPanel {
+@implementation CutePanel {
     // The windowState is managed on the Rust side.
     void *windowState;
     // Height constraint for the titlebar view (also indicates if constraints are configured)
@@ -682,18 +682,18 @@ void init_cute_nswindow(NSWindow<CuteWindowProtocol> *window, bool testMode, boo
 }
 
 // Note this returns a retained object ("create" rule).
-+ (WarpPanel *)createWithContentRect:(NSRect)contentRect
++ (CutePanel *)createWithContentRect:(NSRect)contentRect
                          metalDevice:(id)metalDevice
                       hidingTitleBar:(BOOL)hideTitleBar
           backgroundBlurRadiusPixels:(uint8)backgoundBlurRadiusPixels
                         withTestMode:(BOOL)testMode {
-    NSWindowStyleMask mask = warpWindowMask | NSWindowStyleMaskNonactivatingPanel;
+    NSWindowStyleMask mask = cuteWindowMask | NSWindowStyleMaskNonactivatingPanel;
 
     if (hideTitleBar) {
         mask |= NSWindowStyleMaskFullSizeContentView;
     }
 
-    WarpPanel *window_result = [[WarpPanel alloc] initWithContentRect:contentRect
+    CutePanel *window_result = [[CutePanel alloc] initWithContentRect:contentRect
                                                             styleMask:mask
                                                               backing:NSBackingStoreBuffered
                                                                 defer:NO];
@@ -731,7 +731,7 @@ static void attach_cute_window_delegate(NSWindow *window) {
     [delegate release];
 }
 
-// \return a new, retained WarpPanel with the given content rect.
+// \return a new, retained CutePanel with the given content rect.
 id create_cute_nspanel(NSRect contentRect, id metalDevice, BOOL hideTitleBar,
                        uint8 backgroundBlurRadiusPixels, BOOL testMode) {
     NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
@@ -742,7 +742,7 @@ id create_cute_nspanel(NSRect contentRect, id metalDevice, BOOL hideTitleBar,
         });
     }
 
-    WarpPanel *window = [WarpPanel createWithContentRect:contentRect
+    CutePanel *window = [CutePanel createWithContentRect:contentRect
                                              metalDevice:metalDevice
                                           hidingTitleBar:hideTitleBar
                               backgroundBlurRadiusPixels:backgroundBlurRadiusPixels
@@ -794,7 +794,7 @@ id create_cute_nswindow(NSRect contentRect, id metalDevice, BOOL hideTitleBar,
 }
 
 BOOL is_cute_window(id window) {
-    return [window isKindOfClass:[CuteWindow class]] || [window isKindOfClass:[WarpPanel class]];
+    return [window isKindOfClass:[CuteWindow class]] || [window isKindOfClass:[CutePanel class]];
 }
 
 // Returns the front-most window in the app's window list, or null if there are
@@ -822,17 +822,17 @@ NSWindow *get_frontmost_window() {
 // @param window - id of the window for which the a11y content is set
 // @param value - the value of the hovered field
 // @param help - helper text (the difference between this and value is mostly in semantics)
-// @param warpRole - the role of the given element (we're using our own, internally defined roles,
+// @param cuteRole - the role of the given element (we're using our own, internally defined roles,
 //                    check cuteui::accessibility)
 // @param setFrame - boolean value that determines whether the passed frame should be set
 // @param frame - rectangle that describes where the actual highlighted element is on the screen
-void set_accessibility_contents(id window, NSString *value, NSString *help, NSString *warpRole,
+void set_accessibility_contents(id window, NSString *value, NSString *help, NSString *cuteRole,
                                 BOOL setFrame, NSRect frame) {
     // Setting the standard parameters used for indicating accessibility features
     [window setAccessibilityLabel:help];
     [window setAccessibilityValue:value];
     // "use" the role variable temporarily until we re-introduce its usage.
-    (void)warpRole;
+    (void)cuteRole;
     [window setAccessibilityValueDescription:value];
     if (setFrame) {
         [window setAccessibilityFrame:frame];
@@ -1040,7 +1040,7 @@ void set_window_alpha(CuteWindow<CuteWindowProtocol> *window, double alpha) {
 }
 
 void set_window_title(id window, NSString *title) {
-    if ([window isKindOfClass:[WarpPanel class]] && [window isVisible]) {
+    if ([window isKindOfClass:[CutePanel class]] && [window isVisible]) {
         // For the hotkey window (which is an NSPanel), we need to explicitly
         // add the panel to the windows list.  `changeWindowsItem` will add the
         // panel to the list if it isn't already there.
@@ -1061,11 +1061,11 @@ void set_titlebar_height(id window, CGFloat height) {
 // NSFloatingWindowLevel is the same level the quake-mode panel uses: it floats
 // over ordinary windows without covering the Dock, menu bar, or Spotlight.
 //
-// WarpPanel is skipped deliberately. The hotkey window sets its own floating
+// CutePanel is skipped deliberately. The hotkey window sets its own floating
 // level in `positionPinnedPanel`, and dropping it back to NSNormalWindowLevel
 // here would make it disappear behind whatever the user was working in.
 void set_window_always_on_top(id window, BOOL alwaysOnTop) {
-    if ([window isKindOfClass:[WarpPanel class]]) {
+    if ([window isKindOfClass:[CutePanel class]]) {
         return;
     }
 

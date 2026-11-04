@@ -40,13 +40,13 @@ impl TryFrom<api::Citation> for AIAgentCitation {
 
         match doc_type {
             // 这些变体名来自 proto 生成代码（Wire 协议名，必须与服务端一致），不能改名。
-            api::DocumentType::WarpDriveWorkflow
-            | api::DocumentType::WarpDriveNotebook
-            | api::DocumentType::WarpDriveEnvVar
+            api::DocumentType::CuteDriveWorkflow
+            | api::DocumentType::CuteDriveNotebook
+            | api::DocumentType::CuteDriveEnvVar
             | api::DocumentType::Rule => Ok(AIAgentCitation::CuteDriveObject {
                 uid: citation.document_id,
             }),
-            api::DocumentType::WarpDocumentation => Ok(AIAgentCitation::CuteDocumentation {
+            api::DocumentType::CuteDocumentation => Ok(AIAgentCitation::CuteDocumentation {
                 path: citation.document_id,
             }),
             api::DocumentType::WebPage => Ok(AIAgentCitation::WebPage {

@@ -22,18 +22,18 @@ use std::str::FromStr;
 /// ```ignore
 /// code-review                              // searches .agents/skills/, .cute/skills/, .claude/skills/, .codex/skills/
 /// cute-internal:code-review                // searches in "cute-internal" repo
-/// warpdotdev/cute-internal:code-review     // searches in specific org/repo
+/// cute-dev/cute-internal:code-review     // searches in specific org/repo
 /// ```
 ///
 /// Full paths (resolved directly, no precedence):
 /// ```ignore
 /// .agents/skills/my-skill/SKILL.md                              // directly resolves this path
 /// cute-server:.claude/skills/deploy/SKILL.md                    // exact path in "cute-server" repo
-/// warpdotdev/cute-internal:.claude/skills/code-review/SKILL.md  // exact path in org/repo
+/// cute-dev/cute-internal:.claude/skills/code-review/SKILL.md  // exact path in org/repo
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SkillSpec {
-    /// Optional GitHub organization (e.g., "warpdotdev" in "warpdotdev/cute-internal:code-review")
+    /// Optional GitHub organization (e.g., "cute-dev" in "cute-dev/cute-internal:code-review")
     pub org: Option<String>,
     /// Optional repository name (e.g., "cute-internal")
     pub repo: Option<String>,

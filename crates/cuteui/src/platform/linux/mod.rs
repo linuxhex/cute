@@ -57,7 +57,7 @@ pub fn is_wsl() -> bool {
 }
 
 pub fn is_wayland_env_var_set() -> bool {
-    std::env::var_os("WARP_ENABLE_WAYLAND")
+    std::env::var_os("CUTE_ENABLE_WAYLAND")
         .is_some_and(|cute_enable_wayland| cute_enable_wayland.eq_ignore_ascii_case("1"))
 }
 

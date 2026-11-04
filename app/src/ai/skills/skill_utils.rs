@@ -183,7 +183,7 @@ pub fn skill_path_from_location(location: &LocalOrRemotePath) -> Option<LocalOrR
 
 pub fn skill_path_from_file_path(file_path: &Path) -> Option<PathBuf> {
     for definition in SKILL_PROVIDER_DEFINITIONS.iter() {
-        let home_skill_dirs = if definition.provider == SkillProvider::Warp {
+        let home_skill_dirs = if definition.provider == SkillProvider::Cute {
             cute_managed_skill_dirs()
         } else {
             home_skills_path(definition.provider).into_iter().collect()

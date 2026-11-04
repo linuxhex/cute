@@ -366,7 +366,7 @@ impl Entity for OpenCuteLaunchModal {
 
 impl View for OpenCuteLaunchModal {
     fn ui_name() -> &'static str {
-        "OpenWarpLaunchModal"
+        "OpenCuteLaunchModal"
     }
 
     fn on_focus(&mut self, _focus_ctx: &cuteui::FocusContext, ctx: &mut ViewContext<Self>) {

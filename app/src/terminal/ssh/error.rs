@@ -28,7 +28,7 @@ const UNSUPPORTED_TMUX_VERSION_ERROR: &str =
     "The tmux version available on the remote machine is below 3.0. Please install tmux 3.0 or greater using a different method and try again.";
 const TMUX_FAILED_ERROR: &str =
     "tmux failed to execute on the remote machine. Please re-install tmux and try again.";
-const WARPIFY_TIMEOUT_ERROR: &str = "Cuteifying the session hit a timeout.";
+const CUTEIFY_TIMEOUT_ERROR: &str = "Cuteifying the session hit a timeout.";
 const UNSUPPORTED_SHELL_ERROR: &str =
     "Unsupported shell. Please set bash, zsh, or fish as your default shell and try again.";
 const TMUX_INSTALL_FAILED_ERROR: &str =
@@ -56,7 +56,7 @@ impl CuteificationUnavailableReason {
                 UNSUPPORTED_TMUX_VERSION_ERROR
             }
             CuteificationUnavailableReason::TmuxFailed => TMUX_FAILED_ERROR,
-            CuteificationUnavailableReason::Timeout { .. } => WARPIFY_TIMEOUT_ERROR,
+            CuteificationUnavailableReason::Timeout { .. } => CUTEIFY_TIMEOUT_ERROR,
             CuteificationUnavailableReason::UnsupportedShell { .. } => UNSUPPORTED_SHELL_ERROR,
             CuteificationUnavailableReason::TmuxInstallFailed { .. } => TMUX_INSTALL_FAILED_ERROR,
         }

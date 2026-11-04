@@ -4,7 +4,7 @@ void cute_menu_item_needs_update(NSMenuItem *, void *);
 void cute_menu_item_triggered(NSMenuItem *, void *);
 void cute_menu_item_deallocated(void *);
 
-@implementation WarpCustomMenuItemHandler
+@implementation CuteCustomMenuItemHandler
 
 - (id)initWithContext:(void *)context {
     self = [super init];

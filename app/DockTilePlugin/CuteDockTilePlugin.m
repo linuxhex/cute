@@ -25,7 +25,7 @@
             NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
             [formatter setDateFormat:@"yyyy-MM-dd_HH-mm-ss"];
             NSString *timestamp = [formatter stringFromDate:[NSDate date]];
-            NSString *logPath = [NSString stringWithFormat:@"/tmp/warp_docktile_%@.log", timestamp];
+            NSString *logPath = [NSString stringWithFormat:@"/tmp/cute_docktile_%@.log", timestamp];
             NSError *error = nil;
             [[NSFileManager defaultManager] createFileAtPath:logPath contents:nil attributes:nil];
             _logFileHandle = [NSFileHandle fileHandleForWritingAtPath:logPath];
@@ -115,7 +115,7 @@
         @"original": @"original",
         @"starburst": @"starburst",
         @"sticker": @"sticker",
-        @"warpone": @"blue",
+        @"cuteone": @"blue",
         @"cow": @"cow"
     };
 
@@ -123,7 +123,7 @@
 
     // If the mapping doesn't exist, return the default icon
     // conditional on whether this is a local, dev, cute, or preview build.
-    return fileName ?: isCute ? @"cute" : isLocal ? @"local" : isDev ? @"dev" : isPreview ? @"preview" : @"warp_2";
+    return fileName ?: isCute ? @"cute" : isLocal ? @"local" : isDev ? @"dev" : isPreview ? @"preview" : @"cute_2";
 }
 
 // Helper function to load named image from the plugin's resource bundle
@@ -138,7 +138,7 @@
     return [[NSImage alloc] initWithContentsOfFile:imagePath];
 }
 
-// Protocol method that is invoked by the system when the dock for Warp is updated.
+// Protocol method that is invoked by the system when the dock for Cute is updated.
 // Note that we listen for direct changes to the AppIcon key in the user defaults.
 - (void)setDockTile:(NSDockTile *)dockTile {
     @try {

@@ -1635,7 +1635,7 @@ impl AppearanceSettingsPageView {
             AppIcon::Original => "Original",
             AppIcon::Starburst => "Starburst",
             AppIcon::Sticker => "Sticker",
-            AppIcon::CuteOne => "Warp 1",
+            AppIcon::CuteOne => "Cute 1",
         }
     }
 

@@ -16,5 +16,5 @@ arguments:
     description: Commit hash for the commit to cherrypick
   - name: release
     description: "Name of the release channel to cherrypick into, possible values: [dev, preview, stable]"
-author: Warp Team
+author: Cute Team
 shells: []

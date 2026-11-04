@@ -162,21 +162,21 @@ var File_document_content_proto protoreflect.FileDescriptor
 
 const file_document_content_proto_rawDesc = "" +
 	"\n" +
-	"\x16document_content.proto\x12\x13warp.multi_agent.v1\x1a!google/protobuf/go_features.proto\x1a\roptions.proto\x1a\x12file_content.proto\"\x9c\x01\n" +
+	"\x16document_content.proto\x12\x13cute.multi_agent.v1\x1a!google/protobuf/go_features.proto\x1a\roptions.proto\x1a\x12file_content.proto\"\x9c\x01\n" +
 	"\x0fDocumentContent\x12\x1f\n" +
 	"\vdocument_id\x18\x01 \x01(\tR\n" +
 	"documentId\x12\x1e\n" +
 	"\acontent\x18\x02 \x01(\tB\x04\x80\xb5\x18\x01R\acontent\x12H\n" +
 	"\n" +
-	"line_range\x18\x03 \x01(\v2).warp.multi_agent.v1.FileContentLineRangeR\tlineRangeBMZCgithub.com/warpdotdev/warp-proto-apis/apis/multi_agent/v1/gen/go;v1\x92\x03\x05\xd2>\x02\x10\x03b\beditionsp\xe8\a"
+	"line_range\x18\x03 \x01(\v2).cute.multi_agent.v1.FileContentLineRangeR\tlineRangeBMZCgithub.com/cute-dev/cute-proto-apis/apis/multi_agent/v1/gen/go;v1\x92\x03\x05\xd2>\x02\x10\x03b\beditionsp\xe8\a"
 
 var file_document_content_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
 var file_document_content_proto_goTypes = []any{
-	(*DocumentContent)(nil),      // 0: warp.multi_agent.v1.DocumentContent
-	(*FileContentLineRange)(nil), // 1: warp.multi_agent.v1.FileContentLineRange
+	(*DocumentContent)(nil),      // 0: cute.multi_agent.v1.DocumentContent
+	(*FileContentLineRange)(nil), // 1: cute.multi_agent.v1.FileContentLineRange
 }
 var file_document_content_proto_depIdxs = []int32{
-	1, // 0: warp.multi_agent.v1.DocumentContent.line_range:type_name -> warp.multi_agent.v1.FileContentLineRange
+	1, // 0: cute.multi_agent.v1.DocumentContent.line_range:type_name -> cute.multi_agent.v1.FileContentLineRange
 	1, // [1:1] is the sub-list for method output_type
 	1, // [1:1] is the sub-list for method input_type
 	1, // [1:1] is the sub-list for extension type_name

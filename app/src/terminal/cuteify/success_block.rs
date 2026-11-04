@@ -309,7 +309,7 @@ impl Entity for CuteifySuccessBlock {
     type Event = CuteifySuccessBlockEvent;
 }
 
-pub const WARPIFY_SUCCESS_BLOCK_VISIBLE_KEY: &str = "CuteifySuccessBlockVisible";
+pub const CUTEIFY_SUCCESS_BLOCK_VISIBLE_KEY: &str = "CuteifySuccessBlockVisible";
 
 impl View for CuteifySuccessBlock {
     fn ui_name() -> &'static str {

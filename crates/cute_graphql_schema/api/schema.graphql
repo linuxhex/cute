@@ -35,7 +35,7 @@ directive @provides on FIELD_DEFINITION
 directive @requires on FIELD_DEFINITION
 
 """
-AIConversation represents an AI agent conversation that can be shared via Warp Drive.
+AIConversation represents an AI agent conversation that can be shared via Cute Drive.
 """
 type AIConversation {
   """
@@ -72,7 +72,7 @@ type AIConversationFormat {
   """
   blockSnapshot: SerializedBlockFormat
 
-  """True if there's a Warp MAA task list available for this format."""
+  """True if there's a Cute MAA task list available for this format."""
   hasTaskList: Boolean!
 }
 
@@ -295,7 +295,7 @@ enum AgentTaskState {
   """A worker has claimed this task"""
   CLAIMED
 
-  """The task failed due to an internal Warp/system error"""
+  """The task failed due to an internal Cute/system error"""
   ERROR
 
   """
@@ -411,18 +411,18 @@ input AiPermissionsSettingsInput {
 
 type AmbientAgentSettings {
   defaultHostSlug: String
-  enableWarpAttribution: AdminEnablementSetting!
+  enableCuteAttribution: AdminEnablementSetting!
   instanceShape: InstanceShape
   localAgentTracking: AgentVisibility!
-  warpHostedAgentsEnabled: Boolean!
+  cuteHostedAgentsEnabled: Boolean!
 }
 
 input AmbientAgentSettingsInput {
   defaultHostSlug: String
-  enableWarpAttribution: AdminEnablementSetting
+  enableCuteAttribution: AdminEnablementSetting
   instanceShape: InstanceShapeInput
   localAgentTracking: AgentVisibility
-  warpHostedAgentsEnabled: Boolean
+  cuteHostedAgentsEnabled: Boolean
 }
 
 type AmbientAgentsPolicy {
@@ -752,7 +752,7 @@ type ConfirmFileArtifactUploadOutput implements Response {
 union ConfirmFileArtifactUploadResult = ConfirmFileArtifactUploadOutput | UserFacingError
 
 """
-A Warp Drive entity that can contain other objects. Today, all objects are either
+A Cute Drive entity that can contain other objects. Today, all objects are either
 inside a folder or at the root of a drive.
 """
 union Container = FolderContainer | Space
@@ -790,14 +790,14 @@ type ConversationUsageMetadata {
   summarized: Boolean!
 
   """
-  Deprecated: Use warpTokenUsage and byokTokenUsage instead.
-  This field combines both Warp API key and user API key usage.
+  Deprecated: Use cuteTokenUsage and byokTokenUsage instead.
+  This field combines both Cute API key and user API key usage.
   """
-  tokenUsage: [ModelTokenUsage!]! @deprecated(reason: "Use warpTokenUsage and byokTokenUsage instead")
+  tokenUsage: [ModelTokenUsage!]! @deprecated(reason: "Use cuteTokenUsage and byokTokenUsage instead")
   toolUsageMetadata: ToolUsageMetadata!
 
-  """Token usage using the Warp API key, keyed by model."""
-  warpTokenUsage: [TokenUsage!]!
+  """Token usage using the Cute API key, keyed by model."""
+  cuteTokenUsage: [TokenUsage!]!
 }
 
 """Worker type for agent tasks."""
@@ -1275,8 +1275,8 @@ enum Experiment {
   SSH_REMOTE_SERVER_EXPERIMENT
   SUGGESTED_CODE_DIFFS_CONTROL
   SUGGESTED_CODE_DIFFS_EXPERIMENT
-  TMUX_SSH_WARPIFICATION_CONTROL
-  TMUX_SSH_WARPIFICATION_EXPERIMENT
+  TMUX_SSH_CUTEIFICATION_CONTROL
+  TMUX_SSH_CUTEIFICATION_EXPERIMENT
   UPGRADE_TO_PRO_MODAL_CONTROL
   UPGRADE_TO_PRO_MODAL_EXPERIMENT_NO_PROMO
   UPGRADE_TO_PRO_MODAL_EXPERIMENT_WITH_PROMO
@@ -1325,7 +1325,7 @@ type UserProfile {
 }
 
 type Folder {
-  isWarpPack: Boolean!
+  isCutePack: Boolean!
   metadata: ObjectMetadata!
   name: String!
   permissions: ObjectPermissions!
@@ -1775,7 +1775,7 @@ enum HostEnablementSetting {
 
 """ImageTag represents a Docker image tag with repository information."""
 type ImageTag {
-  """Full image name with tag (e.g., "warpdotdev/dev-ubuntu:latest")"""
+  """Full image name with tag (e.g., "cute-dev/dev-ubuntu:latest")"""
   image: String!
 
   """Languages label from the image (e.g., ["go", "golang"])"""
@@ -1917,13 +1917,13 @@ input ListHarnessAuthSecretsInput {
   harness: AgentHarness!
 }
 
-type ListWarpDevImagesOutput implements Response {
-  """List of available Warp dev base images from Docker Hub"""
+type ListCuteDevImagesOutput implements Response {
+  """List of available Cute dev base images from Docker Hub"""
   images: [ImageTag!]!
   responseContext: ResponseContext!
 }
 
-union ListWarpDevImagesResult = ListWarpDevImagesOutput | UserFacingError
+union ListCuteDevImagesResult = ListCuteDevImagesOutput | UserFacingError
 
 type ListedHarnessAuthSecretsConfig {
   claudeAuthSecretName: String
@@ -2186,7 +2186,7 @@ type ManagedSecretRawValue {
   value: String!
 }
 
-"""Type of Warp-managed secret values."""
+"""Type of Cute-managed secret values."""
 enum ManagedSecretType {
   ANTHROPIC_API_KEY
   DOTENVX
@@ -2914,10 +2914,10 @@ type RootQuery {
   listAIConversations(input: ListAIConversationsInput!, requestContext: RequestContext!): ListAIConversationsResult!
 
   """
-  List available Warp development base images from Docker Hub.
-  Returns all images with the 'dev-' prefix from the warpdotdev organization.
+  List available Cute development base images from Docker Hub.
+  Returns all images with the 'dev-' prefix from the cute-dev organization.
   """
-  listWarpDevImages: ListWarpDevImagesResult!
+  listCuteDevImages: ListCuteDevImagesResult!
   managedSecrets(input: ManagedSecretsInput!, requestContext: RequestContext!): ManagedSecretsResult!
   pricingInfo(requestContext: RequestContext!): PricingInfoResult!
   rerankFragments(input: RerankFragmentsInput!, requestContext: RequestContext!): RerankFragmentsResult!
@@ -2950,7 +2950,7 @@ type RootQuery {
 
 type RootSubscription {
   """Equivalent to GetCloudObjectUpdates in v1."""
-  warpDriveUpdates: WarpDriveUpdate!
+  cuteDriveUpdates: CuteDriveUpdate!
 }
 
 type RoutingHostConfig {
@@ -3445,7 +3445,7 @@ type Team {
   adminUid: String! @deprecated(reason: "Use members.role to determine admin status")
 
   """
-  The email domain associated with the team, if one has been set by Warp staff.
+  The email domain associated with the team, if one has been set by Cute staff.
   Required for features that key off the team's domain (e.g. domain capture, SSO).
   """
   domain: String
@@ -3533,8 +3533,8 @@ type Tier {
   ugcDataCollectionPolicy: UgcDataCollectionPolicy
   usageBasedPricingPolicy: UsageBasedPricingPolicy
   usageVisibilityPolicy: UsageVisibilityPolicy
-  warpAiPolicy: WarpAiPolicy
-  warpBasicPolicy: WarpBasicPolicy
+  cuteAiPolicy: CuteAiPolicy
+  cuteBasicPolicy: CuteBasicPolicy
 }
 
 type TierPricing {
@@ -4193,7 +4193,7 @@ type UserSettings {
   isTelemetryEnabled: Boolean!
 }
 
-type WarpAiPolicy {
+type CuteAiPolicy {
   acceptedAutosuggestionsLimit: Int!
   disablePremiumModels: Boolean!
   isCodeSuggestionsToggleable: Boolean!
@@ -4205,7 +4205,7 @@ type WarpAiPolicy {
   isUnlimitedSuggestedCodeDiffs: Boolean!
   isUnlimitedVoice: Boolean!
   isVoiceEnabled: Boolean!
-  isWarpDriveObjectIndexingEnabled: Boolean!
+  isCuteDriveObjectIndexingEnabled: Boolean!
   limit: Int!
   passiveSuggestionsSpendLimitCents: Float!
   requestPoolingType: PoolingType!
@@ -4215,11 +4215,11 @@ type WarpAiPolicy {
   voiceTokenLimit: Int!
 }
 
-type WarpBasicPolicy {
+type CuteBasicPolicy {
   enabled: Boolean!
 }
 
-union WarpDriveUpdate = AmbientTaskUpdated | ObjectActionOccurred | ObjectContentUpdated | ObjectDeleted | ObjectMetadataUpdated | ObjectPermissionsUpdated | TeamMembershipsChanged
+union CuteDriveUpdate = AmbientTaskUpdated | ObjectActionOccurred | ObjectContentUpdated | ObjectDeleted | ObjectMetadataUpdated | ObjectPermissionsUpdated | TeamMembershipsChanged
 
 type Workflow {
   data: String!
@@ -4248,7 +4248,7 @@ type Workspace {
 
   """
   availableLlms returns the LLMs available to the user.
-  By default, this returns only the models that the user can actively select in the warp-internal client.
+  By default, this returns only the models that the user can actively select in the cute-internal client.
   When includeAllConfigurableLlms is true, this returns all models that can be configured in organization settings,
   which is useful for displaying names in the admin UI (e.g., admin model settings page).
   """

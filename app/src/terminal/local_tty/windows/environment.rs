@@ -17,16 +17,16 @@ use crate::terminal::focus_env::{FOCUS_URL_ENV, TERMINAL_SESSION_UUID_ENV};
 use crate::terminal::local_tty::shell::{extra_path_entries, ssh_socket_dir, ShellStarter};
 use crate::terminal::local_tty::PtyOptions;
 
-const HONOR_PS1_NAME: &str = "WARP_HONOR_PS1";
-const INITIAL_WORKING_DIR_NAME: &str = "WARP_INITIAL_WORKING_DIR";
-const USE_SSH_WRAPPER_NAME: &str = "WARP_USE_SSH_WRAPPER";
-const SHELL_DEBUG_MODE_NAME: &str = "WARP_SHELL_DEBUG_MODE";
+const HONOR_PS1_NAME: &str = "CUTE_HONOR_PS1";
+const INITIAL_WORKING_DIR_NAME: &str = "CUTE_INITIAL_WORKING_DIR";
+const USE_SSH_WRAPPER_NAME: &str = "CUTE_USE_SSH_WRAPPER";
+const SHELL_DEBUG_MODE_NAME: &str = "CUTE_SHELL_DEBUG_MODE";
 const TERM_PROGRAM_NAME: &str = "TERM_PROGRAM";
-const IS_LOCAL_SESSION_NAME: &str = "WARP_IS_LOCAL_SHELL_SESSION";
+const IS_LOCAL_SESSION_NAME: &str = "CUTE_IS_LOCAL_SHELL_SESSION";
 const SSH_SOCKET_DIR: &str = "SSH_SOCKET_DIR";
-const PATH_APPEND_NAME: &str = "WARP_PATH_APPEND";
-const CLIENT_VERSION_NAME: &str = "WARP_CLIENT_VERSION";
-const CLI_AGENT_PROTOCOL_VERSION_NAME: &str = "WARP_CLI_AGENT_PROTOCOL_VERSION";
+const PATH_APPEND_NAME: &str = "CUTE_PATH_APPEND";
+const CLIENT_VERSION_NAME: &str = "CUTE_CLIENT_VERSION";
+const CLI_AGENT_PROTOCOL_VERSION_NAME: &str = "CUTE_CLI_AGENT_PROTOCOL_VERSION";
 const WSLENV: &str = "WSLENV";
 const HISTIGNORE: &str = "HISTIGNORE";
 
@@ -130,7 +130,7 @@ pub(super) fn get_shell_environment_variables(options: &PtyOptions) -> Vec<u16> 
         },
     );
 
-    // Set WARP_PATH_APPEND with additional PATH entries to append
+    // Set CUTE_PATH_APPEND with additional PATH entries to append
     let path_append = extra_path_entries()
         .map(|p| p.to_string_lossy().into_owned())
         .join(";");

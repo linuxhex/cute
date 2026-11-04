@@ -164,7 +164,7 @@ pub fn secure_state_dir() -> Option<PathBuf> {
 
     #[cfg(target_os = "macos")]
     if let Some(app_group_root) = app_group_container_path() {
-        // The macOS project_path is the bundle ID (i.e. `dev.warp.Cute-Stable`).
+        // The macOS project_path is the bundle ID (i.e. `dev.cute.Cute-Stable`).
         let project_dirs = project_dirs()?;
         return Some(
             app_group_root
@@ -268,7 +268,7 @@ fn project_dirs_for_app_id(
 #[cfg(target_os = "macos")]
 pub fn app_group_container_path() -> Option<PathBuf> {
     // Cute(Oss) 无 Apple 团队签名 / app group entitlement，而下面的 group id
-    // 写死的是官方 Cute 的（`{APPLE_TEAM_ID}.dev.warp`）。访问 Cute 的 Group
+    // 写死的是官方 Cute 的（`{APPLE_TEAM_ID}.dev.cute`）。访问 Cute 的 Group
     // Container 时 `tempfile_in` 的 open() 会触发权限仲裁、永久阻塞主线程，
     // 导致应用卡在 finishLaunching、窗口无法创建。Oss 渠道跳过它，改用普通
     // 的 state_dir（~/Library/Application Support/dev.cute.Cute/）。
@@ -282,7 +282,7 @@ pub fn app_group_container_path() -> Option<PathBuf> {
 
         let fm = NSFileManager::defaultManager();
         // Keep in sync with Entitlements.plist
-        let group_id = format!("{}.dev.warp", crate::macos::APPLE_TEAM_ID);
+        let group_id = format!("{}.dev.cute", crate::macos::APPLE_TEAM_ID);
         let group_id = NSString::from_str(&group_id);
         // containerURLForSecurityApplicationGroupIdentifier always returns a value on macOS (unlike iOS).
         // We have to double-check that the path points to a directory we can actually use. In addition to
@@ -312,7 +312,7 @@ pub fn app_group_container_path() -> Option<PathBuf> {
 ///
 /// ## Linux
 /// The resources directory is `$INSTALL_DIR/resources`, where `$INSTALL_DIR` depends on the
-/// specific package manager. For example, on Ubuntu this might be `/opt/warpdotdev/cute-terminal/resources`.
+/// specific package manager. For example, on Ubuntu this might be `/opt/cute-dev/cute-terminal/resources`.
 ///
 /// ## Windows
 /// The resources directory is `$INSTALL_DIR/resources`, where `$INSTALL_DIR` is the directory

@@ -104,7 +104,7 @@ pub const WAITING_FOR_USER_INPUT_MESSAGE: &str = "Agent waiting for instructions
 const IMAGE_SOURCE_LINK_LINE_INDEX: usize = 1;
 
 const ERROR_APOLOGY_TEXT: &str = "I'm sorry, I couldn't complete that request.";
-const INTERNAL_WARP_ERROR: &str = "Internal Cute error.";
+const INTERNAL_CUTE_ERROR: &str = "Internal Cute error.";
 
 pub const LOAD_OUTPUT_MESSAGE: &str = "Cuteing...";
 pub const LOAD_OUTPUT_MESSAGE_FOR_ADJUSTING: &str = "Adjusting tasks...";
@@ -543,7 +543,7 @@ pub fn render_cuteing_indicator_base(
     // Unicode code point for the Cute glyph that is embedded in the version of Roboto we bundle
     // into the app. This code point MUST be rendered using Roboto (the default ui font) or else the
     // glyph may not be rendered.
-    const WARP_GLYPH: &str = "\u{E500}";
+    const CUTE_GLYPH: &str = "\u{E500}";
 
     let appearance = Appearance::as_ref(app);
 
@@ -581,7 +581,7 @@ pub fn render_cuteing_indicator_base(
         let sub_element = if should_indent_tip_for_cute_glyph {
             let font_size = appearance.monospace_font_size() - 3.;
             let glyph_indent = Text::new_inline(
-                format!("{WARP_GLYPH} "),
+                format!("{CUTE_GLYPH} "),
                 appearance.ui_font_family(),
                 font_size,
             )
@@ -3004,8 +3004,8 @@ pub fn render_failed_output(props: FailedOutputProps, app: &AppContext) -> Box<d
         RenderableAIError::ServerOverloaded => {
             "Cute is currently overloaded. Please try again later.".to_string()
         }
-        RenderableAIError::InternalWarpError => {
-            format!("{ERROR_APOLOGY_TEXT}\n\n{INTERNAL_WARP_ERROR}")
+        RenderableAIError::InternalCuteError => {
+            format!("{ERROR_APOLOGY_TEXT}\n\n{INTERNAL_CUTE_ERROR}")
         }
         RenderableAIError::Other {
             error_message,

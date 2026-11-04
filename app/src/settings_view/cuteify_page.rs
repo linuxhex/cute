@@ -54,7 +54,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
                 CuteifyPageAction::ToggleSshCuteification,
             )),
             context,
-            flags::SSH_WARPIFICATION_CONTEXT_FLAG,
+            flags::SSH_CUTEIFICATION_CONTEXT_FLAG,
         ));
     }
 
@@ -82,7 +82,7 @@ const ITEM_VERTICAL_SPACING: f32 = 24.;
 const BUILT_IN_TEXT_INPUT_MARGIN: f32 = 10.;
 const SPACE_AFTER_TEXT_INPUT: f32 = ITEM_VERTICAL_SPACING - BUILT_IN_TEXT_INPUT_MARGIN;
 
-const SSH_TMUX_WARPIFICATION_DESCRIPTION: &str = "The tmux ssh wrapper works in many situations where the default one does not, but may require you to hit a button to cuteify. Takes effect in new tabs.";
+const SSH_TMUX_CUTEIFICATION_DESCRIPTION: &str = "The tmux ssh wrapper works in many situations where the default one does not, but may require you to hit a button to cuteify. Takes effect in new tabs.";
 
 /// This page lets users configure when they get asked to cuteify a session. Some shell commands
 /// are recognized by default. Users can add new shell commands, or prevent the default ones from
@@ -738,7 +738,7 @@ impl SettingsWidget for SSHWidget {
 
                 column.add_child(
                     ui_builder
-                        .paragraph(SSH_TMUX_WARPIFICATION_DESCRIPTION.to_owned())
+                        .paragraph(SSH_TMUX_CUTEIFICATION_DESCRIPTION.to_owned())
                         .with_style(UiComponentStyles {
                             font_color: Some(description_text_color.into_solid()),
                             margin: Some(

@@ -1,6 +1,6 @@
 edition = "2023";
 
-package warp.multi_agent.v1;
+package cute.multi_agent.v1;
 
 import "google/protobuf/empty.proto";
 import "google/protobuf/go_features.proto";
@@ -19,7 +19,7 @@ import "todo.proto";
 import "skill.proto";
 import "orchestration.proto";
 
-option go_package = "github.com/warpdotdev/warp-proto-apis/apis/multi_agent/v1/gen/go;v1";
+option go_package = "github.com/cute-dev/cute-proto-apis/apis/multi_agent/v1/gen/go;v1";
 option features.(pb.go).api_level = API_OPAQUE;
 
 // A task represents a unit of work with messages
@@ -250,7 +250,7 @@ message Message {
     AgentType intended_agent = 5;
   }
 
-  // System queries represent prompts from the Warp client that were
+  // System queries represent prompts from the Cute client that were
   // not explicitly sent by the end-user e.g. automatic code diff
   // suggestions for errors.
   message SystemQuery {
@@ -675,7 +675,7 @@ message Message {
         google.protobuf.Empty computer_use = 6;
         google.protobuf.Empty summarization = 7;
         ConversationSearchMetadata conversation_search = 8;
-        google.protobuf.Empty warp_documentation_search = 9;
+        google.protobuf.Empty cute_documentation_search = 9;
       }
 
       message CLISubagent { string command_id = 1; }
@@ -1035,7 +1035,7 @@ message Message {
 
   // Debug output message type for staging/local development only.
   // These messages are emitted by the server for debugging purposes
-  // and should only be displayed on WarpDev client builds.
+  // and should only be displayed on CuteDev client builds.
   message DebugOutput { string text = 1; }
 
   // Message for artifact-related events.
@@ -1083,7 +1083,7 @@ message Message {
     // Notifies the client that an artifact was created (e.g. a PR or file).
     message ArtifactCreated {
       // We do not use this event to notify the client about plan artifact
-      // creation, which happens when we sync a plan to Warp Drive, so we
+      // creation, which happens when we sync a plan to Cute Drive, so we
       // explicitly list the supported created artifact types instead of reusing the
       // `ConversationArtifact` type.
       oneof artifact {

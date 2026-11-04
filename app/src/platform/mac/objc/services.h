@@ -1,5 +1,5 @@
 // Our class for handling NSServices messages.
-@interface WarpServicesProvider : NSObject
+@interface CuteServicesProvider : NSObject
 @end
 
 // Functions implemented in Rust.

@@ -1,10 +1,10 @@
-# WARP.md
+# CUTE.md
 
-This file provides guidance to WARP (warp.dev) when working with code in this repository.
+This file provides guidance to CUTE (cute.dev) when working with code in this repository.
 
 ## Overview
 
-This repository centralizes protobuf-based APIs for Warp services and clients. It maintains proto definitions alongside generated code for supported languages (Go and Rust).
+This repository centralizes protobuf-based APIs for Cute services and clients. It maintains proto definitions alongside generated code for supported languages (Go and Rust).
 
 ## Common Commands
 
@@ -60,7 +60,7 @@ apis/
 ```
 
 ### Current APIs
-- `multi_agent/v1`: The primary API for Warp's multi-agent system, defining request/response messages, tasks, tool calls, and client actions
+- `multi_agent/v1`: The primary API for Cute's multi-agent system, defining request/response messages, tasks, tool calls, and client actions
 
 ## Code Generation Architecture
 
@@ -70,8 +70,8 @@ apis/
 - Must be regenerated manually via `./script/generate` after proto changes
 - Each API has a Go module at `apis/<api>/` (the module root, which includes all versioned proto files)
 - Generated Go bindings live in `apis/<api>/<version>/gen/go/`
-- Module path: `github.com/warpdotdev/warp-proto-apis/apis/<api>`
-- Go package import path: `github.com/warpdotdev/warp-proto-apis/apis/<api>/<version>/gen/go`
+- Module path: `github.com/cute-dev/cute-proto-apis/apis/<api>`
+- Go package import path: `github.com/cute-dev/cute-proto-apis/apis/<api>/<version>/gen/go`
 
 ### Rust
 - Uses `prost` and `prost-reflect` crates
@@ -95,7 +95,7 @@ string api_key = 1 [ (sensitive) = true ];
 When creating PRs, verify that all sensitive string fields are properly marked. See the PR template checklist.
 
 ### Internal Fields
-Fields that should only be populated by internal users (WarpDev/WarpLocal clients) can be marked with `(internal)`:
+Fields that should only be populated by internal users (CuteDev/CuteLocal clients) can be marked with `(internal)`:
 ```protobuf
 repeated TokenUsage token_usage = 8 [ (internal) = true ];
 ```
@@ -143,7 +143,7 @@ The repository has a GitHub Actions workflow that validates generated code is up
 4. Commit both proto and generated Go changes
 
 ### Working with Multi-Agent API
-The `multi_agent/v1` API is the core communication protocol between Warp clients and the multi-agent backend. Key message types:
+The `multi_agent/v1` API is the core communication protocol between Cute clients and the multi-agent backend. Key message types:
 - `Request`: Client requests with task context, user input, settings, and metadata
 - `ResponseEvent`: Streamed server responses with `ClientAction` directives
 - `Task`: Work units containing messages (queries, agent outputs, tool calls, etc.)

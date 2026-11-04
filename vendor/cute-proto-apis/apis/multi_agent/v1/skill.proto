@@ -1,12 +1,12 @@
 edition = "2023";
 
-package warp.multi_agent.v1;
+package cute.multi_agent.v1;
 
 import "google/protobuf/go_features.proto";
 import "google/protobuf/empty.proto";
 import "file_content.proto";
 
-option go_package = "github.com/warpdotdev/warp-proto-apis/apis/multi_agent/v1/gen/go;v1";
+option go_package = "github.com/cute-dev/cute-proto-apis/apis/multi_agent/v1/gen/go;v1";
 option features.(pb.go).api_level = API_OPAQUE;
 
 // A complete descriptor of a skill without file content.
@@ -25,7 +25,7 @@ message SkillDescriptor {
 
   message Provider {
     oneof type {
-      google.protobuf.Empty warp = 1;
+      google.protobuf.Empty cute = 1;
       google.protobuf.Empty agents = 2;
       google.protobuf.Empty claude = 3;
       google.protobuf.Empty codex = 4;

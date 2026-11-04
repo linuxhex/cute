@@ -2,7 +2,7 @@
 #
 # Prepares bundled resources for distribution.
 #
-# This script copies resources that should be bundled with Warp into a
+# This script copies resources that should be bundled with Cute into a
 # destination directory. It is used by macOS and Linux build scripts.
 #
 # Usage:
@@ -66,9 +66,9 @@ if [ -n "$GIT_RELEASE_TAG" ]; then
   VERSION_METADATA_DIR="$DEST_DIR/bundled/metadata"
   VERSION_METADATA_PATH="$VERSION_METADATA_DIR/version.json"
 
-  echo "Writing bundled Warp version metadata to $VERSION_METADATA_PATH"
+  echo "Writing bundled Cute version metadata to $VERSION_METADATA_PATH"
   mkdir -p "$VERSION_METADATA_DIR"
-  printf '{\n  "warp_version": "%s"\n}\n' "$GIT_RELEASE_TAG" > "$VERSION_METADATA_PATH"
+  printf '{\n  "cute_version": "%s"\n}\n' "$GIT_RELEASE_TAG" > "$VERSION_METADATA_PATH"
 fi
 
 # Copy channel-gated skills matching the current release channel.

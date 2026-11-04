@@ -25,7 +25,7 @@ _sym_db = _symbol_database.Default()
 from . import task_pb2 as task__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x17\x63onversation_data.proto\x12\x13warp.multi_agent.v1\x1a\ntask.proto\"]\n\x10\x43onversationData\x12(\n\x05tasks\x18\x01 \x03(\x0b\x32\x19.warp.multi_agent.v1.Task\x12\x1f\n\x13ordered_message_ids\x18\x02 \x03(\tB\x02\x18\x01\x62\x08\x65\x64itionsp\xe8\x07')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x17\x63onversation_data.proto\x12\x13cute.multi_agent.v1\x1a\ntask.proto\"]\n\x10\x43onversationData\x12(\n\x05tasks\x18\x01 \x03(\x0b\x32\x19.cute.multi_agent.v1.Task\x12\x1f\n\x13ordered_message_ids\x18\x02 \x03(\tB\x02\x18\x01\x62\x08\x65\x64itionsp\xe8\x07')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)

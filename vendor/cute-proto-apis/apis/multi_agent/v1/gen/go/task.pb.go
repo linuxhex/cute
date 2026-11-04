@@ -12118,7 +12118,7 @@ type Message_UserQuery struct {
 	xxx_hidden_Context               *InputContext          `protobuf:"bytes,2,opt,name=context"`
 	xxx_hidden_ReferencedAttachments map[string]*Attachment `protobuf:"bytes,3,rep,name=referenced_attachments,json=referencedAttachments" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	xxx_hidden_Mode                  *UserQueryMode         `protobuf:"bytes,4,opt,name=mode"`
-	xxx_hidden_IntendedAgent         AgentType              `protobuf:"varint,5,opt,name=intended_agent,json=intendedAgent,enum=warp.multi_agent.v1.AgentType"`
+	xxx_hidden_IntendedAgent         AgentType              `protobuf:"varint,5,opt,name=intended_agent,json=intendedAgent,enum=cute.multi_agent.v1.AgentType"`
 	XXX_raceDetectHookData           protoimpl.RaceDetectHookData
 	XXX_presence                     [1]uint32
 	unknownFields                    protoimpl.UnknownFields
@@ -12287,7 +12287,7 @@ func (b0 Message_UserQuery_builder) Build() *Message_UserQuery {
 	return m0
 }
 
-// System queries represent prompts from the Warp client that were
+// System queries represent prompts from the Cute client that were
 // not explicitly sent by the end-user e.g. automatic code diff
 // suggestions for errors.
 type Message_SystemQuery struct {
@@ -17906,7 +17906,7 @@ func (b0 Message_WebFetch_builder) Build() *Message_WebFetch {
 
 // Debug output message type for staging/local development only.
 // These messages are emitted by the server for debugging purposes
-// and should only be displayed on WarpDev client builds.
+// and should only be displayed on CuteDev client builds.
 type Message_DebugOutput struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Text        *string                `protobuf:"bytes,1,opt,name=text"`
@@ -19036,7 +19036,7 @@ type Message_ToolCall_RunShellCommand struct {
 	xxx_hidden_Citations              *[]*Citation                                              `protobuf:"bytes,4,rep,name=citations"`
 	xxx_hidden_IsRisky                bool                                                      `protobuf:"varint,5,opt,name=is_risky,json=isRisky"`
 	xxx_hidden_WaitUntilCompleteValue isMessage_ToolCall_RunShellCommand_WaitUntilCompleteValue `protobuf_oneof:"wait_until_complete_value"`
-	xxx_hidden_RiskCategory           RiskCategory                                              `protobuf:"varint,7,opt,name=risk_category,json=riskCategory,enum=warp.multi_agent.v1.RiskCategory"`
+	xxx_hidden_RiskCategory           RiskCategory                                              `protobuf:"varint,7,opt,name=risk_category,json=riskCategory,enum=cute.multi_agent.v1.RiskCategory"`
 	XXX_raceDetectHookData            protoimpl.RaceDetectHookData
 	XXX_presence                      [1]uint32
 	unknownFields                     protoimpl.UnknownFields
@@ -21152,10 +21152,10 @@ func (x *Message_ToolCall_Subagent) GetConversationSearch() *Message_ToolCall_Su
 	return nil
 }
 
-func (x *Message_ToolCall_Subagent) GetWarpDocumentationSearch() *emptypb.Empty {
+func (x *Message_ToolCall_Subagent) GetCuteDocumentationSearch() *emptypb.Empty {
 	if x != nil {
-		if x, ok := x.xxx_hidden_Metadata.(*message_ToolCall_Subagent_WarpDocumentationSearch); ok {
-			return x.WarpDocumentationSearch
+		if x, ok := x.xxx_hidden_Metadata.(*message_ToolCall_Subagent_CuteDocumentationSearch); ok {
+			return x.CuteDocumentationSearch
 		}
 	}
 	return nil
@@ -21219,12 +21219,12 @@ func (x *Message_ToolCall_Subagent) SetConversationSearch(v *Message_ToolCall_Su
 	x.xxx_hidden_Metadata = &message_ToolCall_Subagent_ConversationSearch{v}
 }
 
-func (x *Message_ToolCall_Subagent) SetWarpDocumentationSearch(v *emptypb.Empty) {
+func (x *Message_ToolCall_Subagent) SetCuteDocumentationSearch(v *emptypb.Empty) {
 	if v == nil {
 		x.xxx_hidden_Metadata = nil
 		return
 	}
-	x.xxx_hidden_Metadata = &message_ToolCall_Subagent_WarpDocumentationSearch{v}
+	x.xxx_hidden_Metadata = &message_ToolCall_Subagent_CuteDocumentationSearch{v}
 }
 
 func (x *Message_ToolCall_Subagent) HasTaskId() bool {
@@ -21296,11 +21296,11 @@ func (x *Message_ToolCall_Subagent) HasConversationSearch() bool {
 	return ok
 }
 
-func (x *Message_ToolCall_Subagent) HasWarpDocumentationSearch() bool {
+func (x *Message_ToolCall_Subagent) HasCuteDocumentationSearch() bool {
 	if x == nil {
 		return false
 	}
-	_, ok := x.xxx_hidden_Metadata.(*message_ToolCall_Subagent_WarpDocumentationSearch)
+	_, ok := x.xxx_hidden_Metadata.(*message_ToolCall_Subagent_CuteDocumentationSearch)
 	return ok
 }
 
@@ -21354,8 +21354,8 @@ func (x *Message_ToolCall_Subagent) ClearConversationSearch() {
 	}
 }
 
-func (x *Message_ToolCall_Subagent) ClearWarpDocumentationSearch() {
-	if _, ok := x.xxx_hidden_Metadata.(*message_ToolCall_Subagent_WarpDocumentationSearch); ok {
+func (x *Message_ToolCall_Subagent) ClearCuteDocumentationSearch() {
+	if _, ok := x.xxx_hidden_Metadata.(*message_ToolCall_Subagent_CuteDocumentationSearch); ok {
 		x.xxx_hidden_Metadata = nil
 	}
 }
@@ -21367,7 +21367,7 @@ const Message_ToolCall_Subagent_Advice_case case_Message_ToolCall_Subagent_Metad
 const Message_ToolCall_Subagent_ComputerUse_case case_Message_ToolCall_Subagent_Metadata = 6
 const Message_ToolCall_Subagent_Summarization_case case_Message_ToolCall_Subagent_Metadata = 7
 const Message_ToolCall_Subagent_ConversationSearch_case case_Message_ToolCall_Subagent_Metadata = 8
-const Message_ToolCall_Subagent_WarpDocumentationSearch_case case_Message_ToolCall_Subagent_Metadata = 9
+const Message_ToolCall_Subagent_CuteDocumentationSearch_case case_Message_ToolCall_Subagent_Metadata = 9
 
 func (x *Message_ToolCall_Subagent) WhichMetadata() case_Message_ToolCall_Subagent_Metadata {
 	if x == nil {
@@ -21386,8 +21386,8 @@ func (x *Message_ToolCall_Subagent) WhichMetadata() case_Message_ToolCall_Subage
 		return Message_ToolCall_Subagent_Summarization_case
 	case *message_ToolCall_Subagent_ConversationSearch:
 		return Message_ToolCall_Subagent_ConversationSearch_case
-	case *message_ToolCall_Subagent_WarpDocumentationSearch:
-		return Message_ToolCall_Subagent_WarpDocumentationSearch_case
+	case *message_ToolCall_Subagent_CuteDocumentationSearch:
+		return Message_ToolCall_Subagent_CuteDocumentationSearch_case
 	default:
 		return Message_ToolCall_Subagent_Metadata_not_set_case
 	}
@@ -21408,7 +21408,7 @@ type Message_ToolCall_Subagent_builder struct {
 	ComputerUse             *emptypb.Empty
 	Summarization           *emptypb.Empty
 	ConversationSearch      *Message_ToolCall_Subagent_ConversationSearchMetadata
-	WarpDocumentationSearch *emptypb.Empty
+	CuteDocumentationSearch *emptypb.Empty
 	// -- end of xxx_hidden_Metadata
 }
 
@@ -21442,8 +21442,8 @@ func (b0 Message_ToolCall_Subagent_builder) Build() *Message_ToolCall_Subagent {
 	if b.ConversationSearch != nil {
 		x.xxx_hidden_Metadata = &message_ToolCall_Subagent_ConversationSearch{b.ConversationSearch}
 	}
-	if b.WarpDocumentationSearch != nil {
-		x.xxx_hidden_Metadata = &message_ToolCall_Subagent_WarpDocumentationSearch{b.WarpDocumentationSearch}
+	if b.CuteDocumentationSearch != nil {
+		x.xxx_hidden_Metadata = &message_ToolCall_Subagent_CuteDocumentationSearch{b.CuteDocumentationSearch}
 	}
 	return m0
 }
@@ -21486,8 +21486,8 @@ type message_ToolCall_Subagent_ConversationSearch struct {
 	ConversationSearch *Message_ToolCall_Subagent_ConversationSearchMetadata `protobuf:"bytes,8,opt,name=conversation_search,json=conversationSearch,oneof"`
 }
 
-type message_ToolCall_Subagent_WarpDocumentationSearch struct {
-	WarpDocumentationSearch *emptypb.Empty `protobuf:"bytes,9,opt,name=warp_documentation_search,json=warpDocumentationSearch,oneof"`
+type message_ToolCall_Subagent_CuteDocumentationSearch struct {
+	CuteDocumentationSearch *emptypb.Empty `protobuf:"bytes,9,opt,name=cute_documentation_search,json=cuteDocumentationSearch,oneof"`
 }
 
 func (*message_ToolCall_Subagent_Cli) isMessage_ToolCall_Subagent_Metadata() {}
@@ -21502,7 +21502,7 @@ func (*message_ToolCall_Subagent_Summarization) isMessage_ToolCall_Subagent_Meta
 
 func (*message_ToolCall_Subagent_ConversationSearch) isMessage_ToolCall_Subagent_Metadata() {}
 
-func (*message_ToolCall_Subagent_WarpDocumentationSearch) isMessage_ToolCall_Subagent_Metadata() {}
+func (*message_ToolCall_Subagent_CuteDocumentationSearch) isMessage_ToolCall_Subagent_Metadata() {}
 
 // A tool call to read documents.
 type Message_ToolCall_ReadDocuments struct {
@@ -24876,7 +24876,7 @@ type Message_ToolCall_InsertReviewComments_CommentLineRange struct {
 	state                  protoimpl.MessageState                            `protogen:"opaque.v1"`
 	xxx_hidden_DiffHunk    *string                                           `protobuf:"bytes,1,opt,name=diff_hunk,json=diffHunk"`
 	xxx_hidden_Range       *FileContentLineRange                             `protobuf:"bytes,2,opt,name=range"`
-	xxx_hidden_Side        Message_ToolCall_InsertReviewComments_CommentSide `protobuf:"varint,3,opt,name=side,enum=warp.multi_agent.v1.Message_ToolCall_InsertReviewComments_CommentSide"`
+	xxx_hidden_Side        Message_ToolCall_InsertReviewComments_CommentSide `protobuf:"varint,3,opt,name=side,enum=cute.multi_agent.v1.Message_ToolCall_InsertReviewComments_CommentSide"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -25513,7 +25513,7 @@ func (b0 Message_ToolCall_UseComputer_Action_MouseMove_builder) Build() *Message
 
 type Message_ToolCall_UseComputer_Action_MouseDown struct {
 	state                  protoimpl.MessageState                          `protogen:"opaque.v1"`
-	xxx_hidden_Button      Message_ToolCall_UseComputer_Action_MouseButton `protobuf:"varint,1,opt,name=button,enum=warp.multi_agent.v1.Message_ToolCall_UseComputer_Action_MouseButton"`
+	xxx_hidden_Button      Message_ToolCall_UseComputer_Action_MouseButton `protobuf:"varint,1,opt,name=button,enum=cute.multi_agent.v1.Message_ToolCall_UseComputer_Action_MouseButton"`
 	xxx_hidden_At          *Coordinates                                    `protobuf:"bytes,2,opt,name=at"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
@@ -25615,7 +25615,7 @@ func (b0 Message_ToolCall_UseComputer_Action_MouseDown_builder) Build() *Message
 
 type Message_ToolCall_UseComputer_Action_MouseUp struct {
 	state                  protoimpl.MessageState                          `protogen:"opaque.v1"`
-	xxx_hidden_Button      Message_ToolCall_UseComputer_Action_MouseButton `protobuf:"varint,1,opt,name=button,enum=warp.multi_agent.v1.Message_ToolCall_UseComputer_Action_MouseButton"`
+	xxx_hidden_Button      Message_ToolCall_UseComputer_Action_MouseButton `protobuf:"varint,1,opt,name=button,enum=cute.multi_agent.v1.Message_ToolCall_UseComputer_Action_MouseButton"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -25693,7 +25693,7 @@ func (b0 Message_ToolCall_UseComputer_Action_MouseUp_builder) Build() *Message_T
 type Message_ToolCall_UseComputer_Action_MouseWheel struct {
 	state                  protoimpl.MessageState                                    `protogen:"opaque.v1"`
 	xxx_hidden_At          *Coordinates                                              `protobuf:"bytes,1,opt,name=at"`
-	xxx_hidden_Direction   Message_ToolCall_UseComputer_Action_MouseWheel_Direction  `protobuf:"varint,2,opt,name=direction,enum=warp.multi_agent.v1.Message_ToolCall_UseComputer_Action_MouseWheel_Direction"`
+	xxx_hidden_Direction   Message_ToolCall_UseComputer_Action_MouseWheel_Direction  `protobuf:"varint,2,opt,name=direction,enum=cute.multi_agent.v1.Message_ToolCall_UseComputer_Action_MouseWheel_Direction"`
 	xxx_hidden_Distance    isMessage_ToolCall_UseComputer_Action_MouseWheel_Distance `protobuf_oneof:"distance"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
@@ -28689,7 +28689,7 @@ type Message_ArtifactEvent_ArtifactCreated_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	// We do not use this event to notify the client about plan artifact
-	// creation, which happens when we sync a plan to Warp Drive, so we
+	// creation, which happens when we sync a plan to Cute Drive, so we
 	// explicitly list the supported created artifact types instead of reusing the
 	// `ConversationArtifact` type.
 
@@ -32191,7 +32191,7 @@ type RequestComputerUseResult_Approved struct {
 	state                        protoimpl.MessageState                     `protogen:"opaque.v1"`
 	xxx_hidden_ScreenDimensions  *ScreenDimensions                          `protobuf:"bytes,1,opt,name=screen_dimensions,json=screenDimensions"`
 	xxx_hidden_InitialScreenshot *RawImage                                  `protobuf:"bytes,2,opt,name=initial_screenshot,json=initialScreenshot"`
-	xxx_hidden_Platform          RequestComputerUseResult_Approved_Platform `protobuf:"varint,3,opt,name=platform,enum=warp.multi_agent.v1.RequestComputerUseResult_Approved_Platform"`
+	xxx_hidden_Platform          RequestComputerUseResult_Approved_Platform `protobuf:"varint,3,opt,name=platform,enum=cute.multi_agent.v1.RequestComputerUseResult_Approved_Platform"`
 	XXX_raceDetectHookData       protoimpl.RaceDetectHookData
 	XXX_presence                 [1]uint32
 	unknownFields                protoimpl.UnknownFields
@@ -32598,7 +32598,7 @@ func (b0 FetchConversationResult_Error_builder) Build() *FetchConversationResult
 
 type StartAgent_LifecycleSubscription struct {
 	state                 protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_EventTypes []LifecycleEventType   `protobuf:"varint,1,rep,packed,name=event_types,json=eventTypes,enum=warp.multi_agent.v1.LifecycleEventType"`
+	xxx_hidden_EventTypes []LifecycleEventType   `protobuf:"varint,1,rep,packed,name=event_types,json=eventTypes,enum=cute.multi_agent.v1.LifecycleEventType"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
@@ -33064,7 +33064,7 @@ func (b0 StartAgentResult_Error_builder) Build() *StartAgentResult_Error {
 
 type StartAgentV2_LifecycleSubscription struct {
 	state                 protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_EventTypes []LifecycleEventType   `protobuf:"varint,1,rep,packed,name=event_types,json=eventTypes,enum=warp.multi_agent.v1.LifecycleEventType"`
+	xxx_hidden_EventTypes []LifecycleEventType   `protobuf:"varint,1,rep,packed,name=event_types,json=eventTypes,enum=cute.multi_agent.v1.LifecycleEventType"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
@@ -36602,13 +36602,13 @@ var File_task_proto protoreflect.FileDescriptor
 const file_task_proto_rawDesc = "" +
 	"\n" +
 	"\n" +
-	"task.proto\x12\x13warp.multi_agent.v1\x1a\x1bgoogle/protobuf/empty.proto\x1a!google/protobuf/go_features.proto\x1a google/protobuf/descriptor.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x0fcitations.proto\x1a\x13input_context.proto\x1a\x10attachment.proto\x1a\x12file_content.proto\x1a\x16document_content.proto\x1a\roptions.proto\x1a\n" +
+	"task.proto\x12\x13cute.multi_agent.v1\x1a\x1bgoogle/protobuf/empty.proto\x1a!google/protobuf/go_features.proto\x1a google/protobuf/descriptor.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x0fcitations.proto\x1a\x13input_context.proto\x1a\x10attachment.proto\x1a\x12file_content.proto\x1a\x16document_content.proto\x1a\roptions.proto\x1a\n" +
 	"todo.proto\x1a\vskill.proto\x1a\x13orchestration.proto\"\xd9\x02\n" +
 	"\x04Task\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12J\n" +
-	"\fdependencies\x18\x03 \x01(\v2&.warp.multi_agent.v1.Task.DependenciesR\fdependencies\x128\n" +
-	"\bmessages\x18\x05 \x03(\v2\x1c.warp.multi_agent.v1.MessageR\bmessages\x12\x18\n" +
+	"\fdependencies\x18\x03 \x01(\v2&.cute.multi_agent.v1.Task.DependenciesR\fdependencies\x128\n" +
+	"\bmessages\x18\x05 \x03(\v2\x1c.cute.multi_agent.v1.MessageR\bmessages\x12\x18\n" +
 	"\asummary\x18\x06 \x01(\tR\asummary\x12\x1f\n" +
 	"\vserver_data\x18\b \x01(\tR\n" +
 	"serverData\x1aP\n" +
@@ -36619,20 +36619,20 @@ const file_task_proto_rawDesc = "" +
 	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12;\n" +
 	"\voccurred_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"occurredAt\x12Y\n" +
-	"\x0flifecycle_event\x18\x03 \x01(\v2..warp.multi_agent.v1.AgentEvent.LifecycleEventH\x00R\x0elifecycleEvent\x1a\xf5\x06\n" +
+	"\x0flifecycle_event\x18\x03 \x01(\v2..cute.multi_agent.v1.AgentEvent.LifecycleEventH\x00R\x0elifecycleEvent\x1a\xf5\x06\n" +
 	"\x0eLifecycleEvent\x12&\n" +
 	"\x0fsender_agent_id\x18\x01 \x01(\tR\rsenderAgentId\x12R\n" +
-	"\aerrored\x18\x02 \x01(\v26.warp.multi_agent.v1.AgentEvent.LifecycleEvent.ErroredH\x00R\aerrored\x126\n" +
+	"\aerrored\x18\x02 \x01(\v26.cute.multi_agent.v1.AgentEvent.LifecycleEvent.ErroredH\x00R\aerrored\x126\n" +
 	"\astarted\x18\x03 \x01(\v2\x16.google.protobuf.EmptyB\x02\x18\x01H\x00R\astarted\x120\n" +
 	"\x04idle\x18\x04 \x01(\v2\x16.google.protobuf.EmptyB\x02\x18\x01H\x00R\x04idle\x12:\n" +
 	"\trestarted\x18\x05 \x01(\v2\x16.google.protobuf.EmptyB\x02\x18\x01H\x00R\trestarted\x126\n" +
 	"\tcancelled\x18\x06 \x01(\v2\x16.google.protobuf.EmptyH\x00R\tcancelled\x12R\n" +
-	"\ablocked\x18\a \x01(\v26.warp.multi_agent.v1.AgentEvent.LifecycleEvent.BlockedH\x00R\ablocked\x129\n" +
+	"\ablocked\x18\a \x01(\v26.cute.multi_agent.v1.AgentEvent.LifecycleEvent.BlockedH\x00R\ablocked\x129\n" +
 	"\vin_progress\x18\b \x01(\v2\x16.google.protobuf.EmptyH\x00R\n" +
 	"inProgress\x126\n" +
 	"\tsucceeded\x18\t \x01(\v2\x16.google.protobuf.EmptyH\x00R\tsucceeded\x12O\n" +
 	"\x06failed\x18\n" +
-	" \x01(\v25.warp.multi_agent.v1.AgentEvent.LifecycleEvent.FailedH\x00R\x06failed\x1ab\n" +
+	" \x01(\v25.cute.multi_agent.v1.AgentEvent.LifecycleEvent.FailedH\x00R\x06failed\x1ab\n" +
 	"\aErrored\x12\x14\n" +
 	"\x05stage\x18\x01 \x01(\tR\x05stage\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x12)\n" +
@@ -36645,22 +36645,22 @@ const file_task_proto_rawDesc = "" +
 	"\x06detailB\a\n" +
 	"\x05event\"\xeb\x01\n" +
 	"\x0eReviewComments\x12M\n" +
-	"\x10pending_comments\x18\x01 \x03(\v2\".warp.multi_agent.v1.ReviewCommentR\x0fpendingComments\x12Q\n" +
-	"\x12completed_comments\x18\x02 \x03(\v2\".warp.multi_agent.v1.ReviewCommentR\x11completedComments\x127\n" +
-	"\bdiff_set\x18\x03 \x01(\v2\x1c.warp.multi_agent.v1.DiffSetR\adiffSet\"\xfb\x04\n" +
+	"\x10pending_comments\x18\x01 \x03(\v2\".cute.multi_agent.v1.ReviewCommentR\x0fpendingComments\x12Q\n" +
+	"\x12completed_comments\x18\x02 \x03(\v2\".cute.multi_agent.v1.ReviewCommentR\x11completedComments\x127\n" +
+	"\bdiff_set\x18\x03 \x01(\v2\x1c.cute.multi_agent.v1.DiffSetR\adiffSet\"\xfb\x04\n" +
 	"\rReviewComment\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1e\n" +
 	"\acomment\x18\x02 \x01(\tB\x04\x80\xb5\x18\x01R\acomment\x12F\n" +
-	"\x0ecommented_line\x18\x03 \x01(\v2\x1d.warp.multi_agent.v1.DiffHunkH\x00R\rcommentedLine\x12Y\n" +
-	"\x0ecommented_file\x18\x04 \x01(\v20.warp.multi_agent.v1.ReviewComment.CommentedFileH\x00R\rcommentedFile\x12b\n" +
-	"\x11commented_diffset\x18\x05 \x01(\v23.warp.multi_agent.v1.ReviewComment.CommentedDiffsetH\x00R\x10commentedDiffset\x1a\x9f\x01\n" +
+	"\x0ecommented_line\x18\x03 \x01(\v2\x1d.cute.multi_agent.v1.DiffHunkH\x00R\rcommentedLine\x12Y\n" +
+	"\x0ecommented_file\x18\x04 \x01(\v20.cute.multi_agent.v1.ReviewComment.CommentedFileH\x00R\rcommentedFile\x12b\n" +
+	"\x11commented_diffset\x18\x05 \x01(\v23.cute.multi_agent.v1.ReviewComment.CommentedDiffsetH\x00R\x10commentedDiffset\x1a\x9f\x01\n" +
 	"\rCommentedFile\x12!\n" +
 	"\tfile_path\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\bfilePath\x129\n" +
-	"\acurrent\x18\x02 \x01(\v2\x1f.warp.multi_agent.v1.CurrentRefR\acurrent\x120\n" +
-	"\x04base\x18\x03 \x01(\v2\x1c.warp.multi_agent.v1.BaseRefR\x04base\x1a\x7f\n" +
+	"\acurrent\x18\x02 \x01(\v2\x1f.cute.multi_agent.v1.CurrentRefR\acurrent\x120\n" +
+	"\x04base\x18\x03 \x01(\v2\x1c.cute.multi_agent.v1.BaseRefR\x04base\x1a\x7f\n" +
 	"\x10CommentedDiffset\x129\n" +
-	"\acurrent\x18\x01 \x01(\v2\x1f.warp.multi_agent.v1.CurrentRefR\acurrent\x120\n" +
-	"\x04base\x18\x02 \x01(\v2\x1c.warp.multi_agent.v1.BaseRefR\x04baseB\x10\n" +
+	"\acurrent\x18\x01 \x01(\v2\x1f.cute.multi_agent.v1.CurrentRefR\acurrent\x120\n" +
+	"\x04base\x18\x02 \x01(\v2\x1c.cute.multi_agent.v1.BaseRefR\x04baseB\x10\n" +
 	"\x0ecomment_target\"\xbf\xbf\x01\n" +
 	"\aMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
@@ -36669,38 +36669,38 @@ const file_task_proto_rawDesc = "" +
 	"request_id\x18\r \x01(\tR\trequestId\x128\n" +
 	"\ttimestamp\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\ttimestamp\x12.\n" +
 	"\x13server_message_data\x18\a \x01(\tR\x11serverMessageData\x12;\n" +
-	"\tcitations\x18\b \x03(\v2\x1d.warp.multi_agent.v1.CitationR\tcitations\x12G\n" +
+	"\tcitations\x18\b \x03(\v2\x1d.cute.multi_agent.v1.CitationR\tcitations\x12G\n" +
 	"\n" +
-	"user_query\x18\x02 \x01(\v2&.warp.multi_agent.v1.Message.UserQueryH\x00R\tuserQuery\x12M\n" +
-	"\fagent_output\x18\x03 \x01(\v2(.warp.multi_agent.v1.Message.AgentOutputH\x00R\vagentOutput\x12D\n" +
-	"\ttool_call\x18\x04 \x01(\v2%.warp.multi_agent.v1.Message.ToolCallH\x00R\btoolCall\x12W\n" +
-	"\x10tool_call_result\x18\x05 \x01(\v2+.warp.multi_agent.v1.Message.ToolCallResultH\x00R\x0etoolCallResult\x12M\n" +
-	"\fserver_event\x18\x06 \x01(\v2(.warp.multi_agent.v1.Message.ServerEventH\x00R\vserverEvent\x12M\n" +
-	"\fsystem_query\x18\t \x01(\v2(.warp.multi_agent.v1.Message.SystemQueryH\x00R\vsystemQuery\x12M\n" +
+	"user_query\x18\x02 \x01(\v2&.cute.multi_agent.v1.Message.UserQueryH\x00R\tuserQuery\x12M\n" +
+	"\fagent_output\x18\x03 \x01(\v2(.cute.multi_agent.v1.Message.AgentOutputH\x00R\vagentOutput\x12D\n" +
+	"\ttool_call\x18\x04 \x01(\v2%.cute.multi_agent.v1.Message.ToolCallH\x00R\btoolCall\x12W\n" +
+	"\x10tool_call_result\x18\x05 \x01(\v2+.cute.multi_agent.v1.Message.ToolCallResultH\x00R\x0etoolCallResult\x12M\n" +
+	"\fserver_event\x18\x06 \x01(\v2(.cute.multi_agent.v1.Message.ServerEventH\x00R\vserverEvent\x12M\n" +
+	"\fsystem_query\x18\t \x01(\v2(.cute.multi_agent.v1.Message.SystemQueryH\x00R\vsystemQuery\x12M\n" +
 	"\fupdate_todos\x18\n" +
-	" \x01(\v2(.warp.multi_agent.v1.Message.UpdateTodosH\x00R\vupdateTodos\x12V\n" +
-	"\x0fagent_reasoning\x18\x0f \x01(\v2+.warp.multi_agent.v1.Message.AgentReasoningH\x00R\x0eagentReasoning\x12R\n" +
-	"\rsummarization\x18\x10 \x01(\v2*.warp.multi_agent.v1.Message.SummarizationH\x00R\rsummarization\x12J\n" +
-	"\vcode_review\x18\x11 \x01(\v2'.warp.multi_agent.v1.Message.CodeReviewH\x00R\n" +
+	" \x01(\v2(.cute.multi_agent.v1.Message.UpdateTodosH\x00R\vupdateTodos\x12V\n" +
+	"\x0fagent_reasoning\x18\x0f \x01(\v2+.cute.multi_agent.v1.Message.AgentReasoningH\x00R\x0eagentReasoning\x12R\n" +
+	"\rsummarization\x18\x10 \x01(\v2*.cute.multi_agent.v1.Message.SummarizationH\x00R\rsummarization\x12J\n" +
+	"\vcode_review\x18\x11 \x01(\v2'.cute.multi_agent.v1.Message.CodeReviewH\x00R\n" +
 	"codeReview\x12i\n" +
-	"\x16update_review_comments\x18\x12 \x01(\v21.warp.multi_agent.v1.Message.UpdateReviewCommentsH\x00R\x14updateReviewComments\x12G\n" +
+	"\x16update_review_comments\x18\x12 \x01(\v21.cute.multi_agent.v1.Message.UpdateReviewCommentsH\x00R\x14updateReviewComments\x12G\n" +
 	"\n" +
-	"web_search\x18\x13 \x01(\v2&.warp.multi_agent.v1.Message.WebSearchH\x00R\twebSearch\x12D\n" +
-	"\tweb_fetch\x18\x14 \x01(\v2%.warp.multi_agent.v1.Message.WebFetchH\x00R\bwebFetch\x12M\n" +
-	"\fdebug_output\x18\x15 \x01(\v2(.warp.multi_agent.v1.Message.DebugOutputH\x00R\vdebugOutput\x12S\n" +
-	"\x0eartifact_event\x18\x16 \x01(\v2*.warp.multi_agent.v1.Message.ArtifactEventH\x00R\rartifactEvent\x12M\n" +
-	"\finvoke_skill\x18\x17 \x01(\v2(.warp.multi_agent.v1.Message.InvokeSkillH\x00R\vinvokeSkill\x12|\n" +
-	"\x1dmessages_received_from_agents\x18\x18 \x01(\v27.warp.multi_agent.v1.Message.MessagesReceivedFromAgentsH\x00R\x1amessagesReceivedFromAgents\x12G\n" +
+	"web_search\x18\x13 \x01(\v2&.cute.multi_agent.v1.Message.WebSearchH\x00R\twebSearch\x12D\n" +
+	"\tweb_fetch\x18\x14 \x01(\v2%.cute.multi_agent.v1.Message.WebFetchH\x00R\bwebFetch\x12M\n" +
+	"\fdebug_output\x18\x15 \x01(\v2(.cute.multi_agent.v1.Message.DebugOutputH\x00R\vdebugOutput\x12S\n" +
+	"\x0eartifact_event\x18\x16 \x01(\v2*.cute.multi_agent.v1.Message.ArtifactEventH\x00R\rartifactEvent\x12M\n" +
+	"\finvoke_skill\x18\x17 \x01(\v2(.cute.multi_agent.v1.Message.InvokeSkillH\x00R\vinvokeSkill\x12|\n" +
+	"\x1dmessages_received_from_agents\x18\x18 \x01(\v27.cute.multi_agent.v1.Message.MessagesReceivedFromAgentsH\x00R\x1amessagesReceivedFromAgents\x12G\n" +
 	"\n" +
-	"model_used\x18\x19 \x01(\v2&.warp.multi_agent.v1.Message.ModelUsedH\x00R\tmodelUsed\x12]\n" +
-	"\x12events_from_agents\x18\x1a \x01(\v2-.warp.multi_agent.v1.Message.EventsFromAgentsH\x00R\x10eventsFromAgents\x12r\n" +
-	"\x19passive_suggestion_result\x18\x1b \x01(\v24.warp.multi_agent.v1.Message.PassiveSuggestionResultH\x00R\x17passiveSuggestionResult\x12v\n" +
-	"\x1dorchestration_config_snapshot\x18\x1c \x01(\v20.warp.multi_agent.v1.OrchestrationConfigSnapshotH\x00R\x1borchestrationConfigSnapshot\x1a\xa0\x01\n" +
+	"model_used\x18\x19 \x01(\v2&.cute.multi_agent.v1.Message.ModelUsedH\x00R\tmodelUsed\x12]\n" +
+	"\x12events_from_agents\x18\x1a \x01(\v2-.cute.multi_agent.v1.Message.EventsFromAgentsH\x00R\x10eventsFromAgents\x12r\n" +
+	"\x19passive_suggestion_result\x18\x1b \x01(\v24.cute.multi_agent.v1.Message.PassiveSuggestionResultH\x00R\x17passiveSuggestionResult\x12v\n" +
+	"\x1dorchestration_config_snapshot\x18\x1c \x01(\v20.cute.multi_agent.v1.OrchestrationConfigSnapshotH\x00R\x1borchestrationConfigSnapshot\x1a\xa0\x01\n" +
 	"\x17PassiveSuggestionResult\x12H\n" +
-	"\x06result\x18\x01 \x01(\v20.warp.multi_agent.v1.PassiveSuggestionResultTypeR\x06result\x12;\n" +
-	"\acontext\x18\x02 \x01(\v2!.warp.multi_agent.v1.InputContextR\acontext\x1a\xc3\x02\n" +
+	"\x06result\x18\x01 \x01(\v20.cute.multi_agent.v1.PassiveSuggestionResultTypeR\x06result\x12;\n" +
+	"\acontext\x18\x02 \x01(\v2!.cute.multi_agent.v1.InputContextR\acontext\x1a\xc3\x02\n" +
 	"\x1aMessagesReceivedFromAgents\x12c\n" +
-	"\bmessages\x18\x01 \x03(\v2G.warp.multi_agent.v1.Message.MessagesReceivedFromAgents.ReceivedMessageR\bmessages\x1a\xbf\x01\n" +
+	"\bmessages\x18\x01 \x03(\v2G.cute.multi_agent.v1.Message.MessagesReceivedFromAgents.ReceivedMessageR\bmessages\x1a\xbf\x01\n" +
 	"\x0fReceivedMessage\x12\x1d\n" +
 	"\n" +
 	"message_id\x18\x01 \x01(\tR\tmessageId\x12&\n" +
@@ -36709,26 +36709,26 @@ const file_task_proto_rawDesc = "" +
 	"\asubject\x18\x04 \x01(\tB\x04\x80\xb5\x18\x01R\asubject\x12'\n" +
 	"\fmessage_body\x18\x05 \x01(\tB\x04\x80\xb5\x18\x01R\vmessageBody\x1aV\n" +
 	"\x10EventsFromAgents\x12B\n" +
-	"\fagent_events\x18\x01 \x03(\v2\x1f.warp.multi_agent.v1.AgentEventR\vagentEvents\x1a\xc8\x03\n" +
+	"\fagent_events\x18\x01 \x03(\v2\x1f.cute.multi_agent.v1.AgentEventR\vagentEvents\x1a\xc8\x03\n" +
 	"\tUserQuery\x12\x1a\n" +
 	"\x05query\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\x05query\x12;\n" +
-	"\acontext\x18\x02 \x01(\v2!.warp.multi_agent.v1.InputContextR\acontext\x12x\n" +
-	"\x16referenced_attachments\x18\x03 \x03(\v2A.warp.multi_agent.v1.Message.UserQuery.ReferencedAttachmentsEntryR\x15referencedAttachments\x126\n" +
-	"\x04mode\x18\x04 \x01(\v2\".warp.multi_agent.v1.UserQueryModeR\x04mode\x12E\n" +
-	"\x0eintended_agent\x18\x05 \x01(\x0e2\x1e.warp.multi_agent.v1.AgentTypeR\rintendedAgent\x1ai\n" +
+	"\acontext\x18\x02 \x01(\v2!.cute.multi_agent.v1.InputContextR\acontext\x12x\n" +
+	"\x16referenced_attachments\x18\x03 \x03(\v2A.cute.multi_agent.v1.Message.UserQuery.ReferencedAttachmentsEntryR\x15referencedAttachments\x126\n" +
+	"\x04mode\x18\x04 \x01(\v2\".cute.multi_agent.v1.UserQueryModeR\x04mode\x12E\n" +
+	"\x0eintended_agent\x18\x05 \x01(\x0e2\x1e.cute.multi_agent.v1.AgentTypeR\rintendedAgent\x1ai\n" +
 	"\x1aReferencedAttachmentsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x125\n" +
-	"\x05value\x18\x02 \x01(\v2\x1f.warp.multi_agent.v1.AttachmentR\x05value:\x028\x01\x1a\xf9\x06\n" +
+	"\x05value\x18\x02 \x01(\v2\x1f.cute.multi_agent.v1.AttachmentR\x05value:\x028\x01\x1a\xf9\x06\n" +
 	"\vSystemQuery\x12Q\n" +
-	"\x0eauto_code_diff\x18\x01 \x01(\v2).warp.multi_agent.v1.Message.AutoCodeDiffH\x00R\fautoCodeDiff\x12b\n" +
-	"\x13resume_conversation\x18\x03 \x01(\v2/.warp.multi_agent.v1.Message.ResumeConversationH\x00R\x12resumeConversation\x12{\n" +
-	"\x1cgenerate_passive_suggestions\x18\x04 \x01(\v27.warp.multi_agent.v1.Message.GeneratePassiveSuggestionsH\x00R\x1ageneratePassiveSuggestions\x12]\n" +
-	"\x12create_new_project\x18\x05 \x01(\v2-.warp.multi_agent.v1.Message.CreateNewProjectH\x00R\x10createNewProject\x12Y\n" +
-	"\x10clone_repository\x18\x06 \x01(\v2,.warp.multi_agent.v1.Message.CloneRepositoryH\x00R\x0fcloneRepository\x12k\n" +
-	"\x16summarize_conversation\x18\a \x01(\v22.warp.multi_agent.v1.Message.SummarizeConversationH\x00R\x15summarizeConversation\x12f\n" +
-	"\x15fetch_review_comments\x18\b \x01(\v20.warp.multi_agent.v1.Message.FetchReviewCommentsH\x00R\x13fetchReviewComments\x12b\n" +
-	"\x13handoff_rehydration\x18\t \x01(\v2/.warp.multi_agent.v1.Message.HandoffRehydrationH\x00R\x12handoffRehydration\x12;\n" +
-	"\acontext\x18\x02 \x01(\v2!.warp.multi_agent.v1.InputContextR\acontextB\x06\n" +
+	"\x0eauto_code_diff\x18\x01 \x01(\v2).cute.multi_agent.v1.Message.AutoCodeDiffH\x00R\fautoCodeDiff\x12b\n" +
+	"\x13resume_conversation\x18\x03 \x01(\v2/.cute.multi_agent.v1.Message.ResumeConversationH\x00R\x12resumeConversation\x12{\n" +
+	"\x1cgenerate_passive_suggestions\x18\x04 \x01(\v27.cute.multi_agent.v1.Message.GeneratePassiveSuggestionsH\x00R\x1ageneratePassiveSuggestions\x12]\n" +
+	"\x12create_new_project\x18\x05 \x01(\v2-.cute.multi_agent.v1.Message.CreateNewProjectH\x00R\x10createNewProject\x12Y\n" +
+	"\x10clone_repository\x18\x06 \x01(\v2,.cute.multi_agent.v1.Message.CloneRepositoryH\x00R\x0fcloneRepository\x12k\n" +
+	"\x16summarize_conversation\x18\a \x01(\v22.cute.multi_agent.v1.Message.SummarizeConversationH\x00R\x15summarizeConversation\x12f\n" +
+	"\x15fetch_review_comments\x18\b \x01(\v20.cute.multi_agent.v1.Message.FetchReviewCommentsH\x00R\x13fetchReviewComments\x12b\n" +
+	"\x13handoff_rehydration\x18\t \x01(\v2/.cute.multi_agent.v1.Message.HandoffRehydrationH\x00R\x12handoffRehydration\x12;\n" +
+	"\acontext\x18\x02 \x01(\v2!.cute.multi_agent.v1.InputContextR\acontextB\x06\n" +
 	"\x04type\x1a*\n" +
 	"\fAutoCodeDiff\x12\x1a\n" +
 	"\x05query\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\x05query\x1a\x14\n" +
@@ -36736,15 +36736,15 @@ const file_task_proto_rawDesc = "" +
 	"\x12HandoffRehydration\x12(\n" +
 	"\finstructions\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\finstructions\x1a\xdc\x05\n" +
 	"\x1aGeneratePassiveSuggestions\x12A\n" +
-	"\vattachments\x18\x01 \x03(\v2\x1f.warp.multi_agent.v1.AttachmentR\vattachments\x12=\n" +
+	"\vattachments\x18\x01 \x03(\v2\x1f.cute.multi_agent.v1.AttachmentR\vattachments\x12=\n" +
 	"\rfiles_changed\x18\x02 \x01(\v2\x16.google.protobuf.EmptyH\x00R\ffilesChanged\x129\n" +
 	"\vcommand_run\x18\x03 \x01(\v2\x16.google.protobuf.EmptyH\x00R\n" +
 	"commandRun\x12\x87\x01\n" +
-	"\x17shell_command_completed\x18\x04 \x01(\v2M.warp.multi_agent.v1.Message.GeneratePassiveSuggestions.ShellCommandCompletedH\x00R\x15shellCommandCompleted\x12\x8a\x01\n" +
-	"\x18agent_response_completed\x18\x05 \x01(\v2N.warp.multi_agent.v1.Message.GeneratePassiveSuggestions.AgentResponseCompletedH\x00R\x16agentResponseCompleted\x1a\xc4\x01\n" +
+	"\x17shell_command_completed\x18\x04 \x01(\v2M.cute.multi_agent.v1.Message.GeneratePassiveSuggestions.ShellCommandCompletedH\x00R\x15shellCommandCompleted\x12\x8a\x01\n" +
+	"\x18agent_response_completed\x18\x05 \x01(\v2N.cute.multi_agent.v1.Message.GeneratePassiveSuggestions.AgentResponseCompletedH\x00R\x16agentResponseCompleted\x1a\xc4\x01\n" +
 	"\x15ShellCommandCompleted\x12_\n" +
-	"\x16executed_shell_command\x18\x01 \x01(\v2).warp.multi_agent.v1.ExecutedShellCommandR\x14executedShellCommand\x12J\n" +
-	"\x0erelevant_files\x18\x02 \x03(\v2#.warp.multi_agent.v1.AnyFileContentR\rrelevantFiles\x1a\x18\n" +
+	"\x16executed_shell_command\x18\x01 \x01(\v2).cute.multi_agent.v1.ExecutedShellCommandR\x14executedShellCommand\x12J\n" +
+	"\x0erelevant_files\x18\x02 \x03(\v2#.cute.multi_agent.v1.AnyFileContentR\rrelevantFiles\x1a\x18\n" +
 	"\x16AgentResponseCompletedB\t\n" +
 	"\atrigger\x1a.\n" +
 	"\x10CreateNewProject\x12\x1a\n" +
@@ -36760,8 +36760,8 @@ const file_task_proto_rawDesc = "" +
 	"\x11finished_duration\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\x10finishedDuration\x1a\xc4\x03\n" +
 	"\rSummarization\x12F\n" +
 	"\x11finished_duration\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\x10finishedDuration\x12s\n" +
-	"\x14conversation_summary\x18\x01 \x01(\v2>.warp.multi_agent.v1.Message.Summarization.ConversationSummaryH\x00R\x13conversationSummary\x12{\n" +
-	"\x18tool_call_result_summary\x18\x03 \x01(\v2@.warp.multi_agent.v1.Message.Summarization.ToolCallResultSummaryH\x00R\x15toolCallResultSummary\x1aP\n" +
+	"\x14conversation_summary\x18\x01 \x01(\v2>.cute.multi_agent.v1.Message.Summarization.ConversationSummaryH\x00R\x13conversationSummary\x12{\n" +
+	"\x18tool_call_result_summary\x18\x03 \x01(\v2@.cute.multi_agent.v1.Message.Summarization.ToolCallResultSummaryH\x00R\x15toolCallResultSummary\x1aP\n" +
 	"\x13ConversationSummary\x12\x18\n" +
 	"\asummary\x18\x01 \x01(\tR\asummary\x12\x1f\n" +
 	"\vtoken_count\x18\x02 \x01(\x05R\n" +
@@ -36770,52 +36770,52 @@ const file_task_proto_rawDesc = "" +
 	"\fsummary_type\x1aM\n" +
 	"\n" +
 	"CodeReview\x12?\n" +
-	"\bcomments\x18\x01 \x01(\v2#.warp.multi_agent.v1.ReviewCommentsR\bcomments\x1a8\n" +
+	"\bcomments\x18\x01 \x01(\v2#.cute.multi_agent.v1.ReviewCommentsR\bcomments\x1a8\n" +
 	"\x13FetchReviewComments\x12!\n" +
 	"\trepo_path\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\brepoPath\x1a\xdb\\\n" +
 	"\bToolCall\x12 \n" +
 	"\ftool_call_id\x18\x01 \x01(\tR\n" +
 	"toolCallId\x12c\n" +
-	"\x11run_shell_command\x18\x02 \x01(\v25.warp.multi_agent.v1.Message.ToolCall.RunShellCommandH\x00R\x0frunShellCommand\x12_\n" +
-	"\x0fsearch_codebase\x18\x03 \x01(\v24.warp.multi_agent.v1.Message.ToolCall.SearchCodebaseH\x00R\x0esearchCodebase\x12F\n" +
-	"\x06server\x18\x04 \x01(\v2,.warp.multi_agent.v1.Message.ToolCall.ServerH\x00R\x06server\x12P\n" +
+	"\x11run_shell_command\x18\x02 \x01(\v25.cute.multi_agent.v1.Message.ToolCall.RunShellCommandH\x00R\x0frunShellCommand\x12_\n" +
+	"\x0fsearch_codebase\x18\x03 \x01(\v24.cute.multi_agent.v1.Message.ToolCall.SearchCodebaseH\x00R\x0esearchCodebase\x12F\n" +
+	"\x06server\x18\x04 \x01(\v2,.cute.multi_agent.v1.Message.ToolCall.ServerH\x00R\x06server\x12P\n" +
 	"\n" +
-	"read_files\x18\x05 \x01(\v2/.warp.multi_agent.v1.Message.ToolCall.ReadFilesH\x00R\treadFiles\x12`\n" +
-	"\x10apply_file_diffs\x18\x06 \x01(\v24.warp.multi_agent.v1.Message.ToolCall.ApplyFileDiffsH\x00R\x0eapplyFileDiffs\x12V\n" +
-	"\fsuggest_plan\x18\a \x01(\v21.warp.multi_agent.v1.Message.ToolCall.SuggestPlanH\x00R\vsuggestPlan\x12i\n" +
-	"\x13suggest_create_plan\x18\b \x01(\v27.warp.multi_agent.v1.Message.ToolCall.SuggestCreatePlanH\x00R\x11suggestCreatePlan\x12@\n" +
-	"\x04grep\x18\t \x01(\v2*.warp.multi_agent.v1.Message.ToolCall.GrepH\x00R\x04grep\x12Q\n" +
+	"read_files\x18\x05 \x01(\v2/.cute.multi_agent.v1.Message.ToolCall.ReadFilesH\x00R\treadFiles\x12`\n" +
+	"\x10apply_file_diffs\x18\x06 \x01(\v24.cute.multi_agent.v1.Message.ToolCall.ApplyFileDiffsH\x00R\x0eapplyFileDiffs\x12V\n" +
+	"\fsuggest_plan\x18\a \x01(\v21.cute.multi_agent.v1.Message.ToolCall.SuggestPlanH\x00R\vsuggestPlan\x12i\n" +
+	"\x13suggest_create_plan\x18\b \x01(\v27.cute.multi_agent.v1.Message.ToolCall.SuggestCreatePlanH\x00R\x11suggestCreatePlan\x12@\n" +
+	"\x04grep\x18\t \x01(\v2*.cute.multi_agent.v1.Message.ToolCall.GrepH\x00R\x04grep\x12Q\n" +
 	"\tfile_glob\x18\n" +
-	" \x01(\v2..warp.multi_agent.v1.Message.ToolCall.FileGlobB\x02\x18\x01H\x00R\bfileGlob\x12c\n" +
-	"\x11read_mcp_resource\x18\v \x01(\v25.warp.multi_agent.v1.Message.ToolCall.ReadMCPResourceH\x00R\x0freadMcpResource\x12W\n" +
-	"\rcall_mcp_tool\x18\f \x01(\v21.warp.multi_agent.v1.Message.ToolCall.CallMCPToolH\x00R\vcallMcpTool\x12\x93\x01\n" +
-	"#write_to_long_running_shell_command\x18\r \x01(\v2D.warp.multi_agent.v1.Message.ToolCall.WriteToLongRunningShellCommandH\x00R\x1ewriteToLongRunningShellCommand\x12x\n" +
-	"\x18suggest_new_conversation\x18\x0e \x01(\v2<.warp.multi_agent.v1.Message.ToolCall.SuggestNewConversationH\x00R\x16suggestNewConversation\x12T\n" +
-	"\ffile_glob_v2\x18\x0f \x01(\v20.warp.multi_agent.v1.Message.ToolCall.FileGlobV2H\x00R\n" +
+	" \x01(\v2..cute.multi_agent.v1.Message.ToolCall.FileGlobB\x02\x18\x01H\x00R\bfileGlob\x12c\n" +
+	"\x11read_mcp_resource\x18\v \x01(\v25.cute.multi_agent.v1.Message.ToolCall.ReadMCPResourceH\x00R\x0freadMcpResource\x12W\n" +
+	"\rcall_mcp_tool\x18\f \x01(\v21.cute.multi_agent.v1.Message.ToolCall.CallMCPToolH\x00R\vcallMcpTool\x12\x93\x01\n" +
+	"#write_to_long_running_shell_command\x18\r \x01(\v2D.cute.multi_agent.v1.Message.ToolCall.WriteToLongRunningShellCommandH\x00R\x1ewriteToLongRunningShellCommand\x12x\n" +
+	"\x18suggest_new_conversation\x18\x0e \x01(\v2<.cute.multi_agent.v1.Message.ToolCall.SuggestNewConversationH\x00R\x16suggestNewConversation\x12T\n" +
+	"\ffile_glob_v2\x18\x0f \x01(\v20.cute.multi_agent.v1.Message.ToolCall.FileGlobV2H\x00R\n" +
 	"fileGlobV2\x12\\\n" +
-	"\x0esuggest_prompt\x18\x10 \x01(\v23.warp.multi_agent.v1.Message.ToolCall.SuggestPromptH\x00R\rsuggestPrompt\x12`\n" +
-	"\x10open_code_review\x18\x11 \x01(\v24.warp.multi_agent.v1.Message.ToolCall.OpenCodeReviewH\x00R\x0eopenCodeReview\x12V\n" +
-	"\finit_project\x18\x12 \x01(\v21.warp.multi_agent.v1.Message.ToolCall.InitProjectH\x00R\vinitProject\x12L\n" +
-	"\bsubagent\x18\x13 \x01(\v2..warp.multi_agent.v1.Message.ToolCall.SubagentH\x00R\bsubagent\x12\\\n" +
-	"\x0eread_documents\x18\x14 \x01(\v23.warp.multi_agent.v1.Message.ToolCall.ReadDocumentsH\x00R\rreadDocuments\x12\\\n" +
-	"\x0eedit_documents\x18\x15 \x01(\v23.warp.multi_agent.v1.Message.ToolCall.EditDocumentsH\x00R\reditDocuments\x12b\n" +
-	"\x10create_documents\x18\x16 \x01(\v25.warp.multi_agent.v1.Message.ToolCall.CreateDocumentsH\x00R\x0fcreateDocuments\x12y\n" +
-	"\x19read_shell_command_output\x18\x17 \x01(\v2<.warp.multi_agent.v1.Message.ToolCall.ReadShellCommandOutputH\x00R\x16readShellCommandOutput\x12V\n" +
-	"\fuse_computer\x18\x18 \x01(\v21.warp.multi_agent.v1.Message.ToolCall.UseComputerH\x00R\vuseComputer\x12r\n" +
-	"\x16insert_review_comments\x18\x19 \x01(\v2:.warp.multi_agent.v1.Message.ToolCall.InsertReviewCommentsH\x00R\x14insertReviewComments\x12P\n" +
+	"\x0esuggest_prompt\x18\x10 \x01(\v23.cute.multi_agent.v1.Message.ToolCall.SuggestPromptH\x00R\rsuggestPrompt\x12`\n" +
+	"\x10open_code_review\x18\x11 \x01(\v24.cute.multi_agent.v1.Message.ToolCall.OpenCodeReviewH\x00R\x0eopenCodeReview\x12V\n" +
+	"\finit_project\x18\x12 \x01(\v21.cute.multi_agent.v1.Message.ToolCall.InitProjectH\x00R\vinitProject\x12L\n" +
+	"\bsubagent\x18\x13 \x01(\v2..cute.multi_agent.v1.Message.ToolCall.SubagentH\x00R\bsubagent\x12\\\n" +
+	"\x0eread_documents\x18\x14 \x01(\v23.cute.multi_agent.v1.Message.ToolCall.ReadDocumentsH\x00R\rreadDocuments\x12\\\n" +
+	"\x0eedit_documents\x18\x15 \x01(\v23.cute.multi_agent.v1.Message.ToolCall.EditDocumentsH\x00R\reditDocuments\x12b\n" +
+	"\x10create_documents\x18\x16 \x01(\v25.cute.multi_agent.v1.Message.ToolCall.CreateDocumentsH\x00R\x0fcreateDocuments\x12y\n" +
+	"\x19read_shell_command_output\x18\x17 \x01(\v2<.cute.multi_agent.v1.Message.ToolCall.ReadShellCommandOutputH\x00R\x16readShellCommandOutput\x12V\n" +
+	"\fuse_computer\x18\x18 \x01(\v21.cute.multi_agent.v1.Message.ToolCall.UseComputerH\x00R\vuseComputer\x12r\n" +
+	"\x16insert_review_comments\x18\x19 \x01(\v2:.cute.multi_agent.v1.Message.ToolCall.InsertReviewCommentsH\x00R\x14insertReviewComments\x12P\n" +
 	"\n" +
-	"read_skill\x18\x1a \x01(\v2/.warp.multi_agent.v1.Message.ToolCall.ReadSkillH\x00R\treadSkill\x12l\n" +
-	"\x14request_computer_use\x18\x1b \x01(\v28.warp.multi_agent.v1.Message.ToolCall.RequestComputerUseH\x00R\x12requestComputerUse\x12h\n" +
-	"\x12fetch_conversation\x18\x1c \x01(\v27.warp.multi_agent.v1.Message.ToolCall.FetchConversationH\x00R\x11fetchConversation\x12B\n" +
-	"\vstart_agent\x18\x1d \x01(\v2\x1f.warp.multi_agent.v1.StartAgentH\x00R\n" +
+	"read_skill\x18\x1a \x01(\v2/.cute.multi_agent.v1.Message.ToolCall.ReadSkillH\x00R\treadSkill\x12l\n" +
+	"\x14request_computer_use\x18\x1b \x01(\v28.cute.multi_agent.v1.Message.ToolCall.RequestComputerUseH\x00R\x12requestComputerUse\x12h\n" +
+	"\x12fetch_conversation\x18\x1c \x01(\v27.cute.multi_agent.v1.Message.ToolCall.FetchConversationH\x00R\x11fetchConversation\x12B\n" +
+	"\vstart_agent\x18\x1d \x01(\v2\x1f.cute.multi_agent.v1.StartAgentH\x00R\n" +
 	"startAgent\x12\\\n" +
-	"\x15send_message_to_agent\x18\x1e \x01(\v2'.warp.multi_agent.v1.SendMessageToAgentH\x00R\x12sendMessageToAgent\x12\x9c\x01\n" +
-	"&transfer_shell_command_control_to_user\x18\x1f \x01(\v2G.warp.multi_agent.v1.Message.ToolCall.TransferShellCommandControlToUserH\x00R!transferShellCommandControlToUser\x12R\n" +
-	"\x11ask_user_question\x18  \x01(\v2$.warp.multi_agent.v1.AskUserQuestionH\x00R\x0faskUserQuestion\x12I\n" +
-	"\x0estart_agent_v2\x18! \x01(\v2!.warp.multi_agent.v1.StartAgentV2H\x00R\fstartAgentV2\x12[\n" +
-	"\x14upload_file_artifact\x18\" \x01(\v2'.warp.multi_agent.v1.UploadFileArtifactH\x00R\x12uploadFileArtifact\x12?\n" +
+	"\x15send_message_to_agent\x18\x1e \x01(\v2'.cute.multi_agent.v1.SendMessageToAgentH\x00R\x12sendMessageToAgent\x12\x9c\x01\n" +
+	"&transfer_shell_command_control_to_user\x18\x1f \x01(\v2G.cute.multi_agent.v1.Message.ToolCall.TransferShellCommandControlToUserH\x00R!transferShellCommandControlToUser\x12R\n" +
+	"\x11ask_user_question\x18  \x01(\v2$.cute.multi_agent.v1.AskUserQuestionH\x00R\x0faskUserQuestion\x12I\n" +
+	"\x0estart_agent_v2\x18! \x01(\v2!.cute.multi_agent.v1.StartAgentV2H\x00R\fstartAgentV2\x12[\n" +
+	"\x14upload_file_artifact\x18\" \x01(\v2'.cute.multi_agent.v1.UploadFileArtifactH\x00R\x12uploadFileArtifact\x12?\n" +
 	"\n" +
-	"run_agents\x18# \x01(\v2\x1e.warp.multi_agent.v1.RunAgentsH\x00R\trunAgents\x1a<\n" +
+	"run_agents\x18# \x01(\v2\x1e.cute.multi_agent.v1.RunAgentsH\x00R\trunAgents\x1a<\n" +
 	"\x11FetchConversation\x12'\n" +
 	"\x0fconversation_id\x18\x01 \x01(\tR\x0econversationId\x1a\"\n" +
 	"\x06Server\x12\x18\n" +
@@ -36826,14 +36826,14 @@ const file_task_proto_rawDesc = "" +
 	"isReadOnly\x12\x1d\n" +
 	"\n" +
 	"uses_pager\x18\x03 \x01(\bR\tusesPager\x12;\n" +
-	"\tcitations\x18\x04 \x03(\v2\x1d.warp.multi_agent.v1.CitationR\tcitations\x12\x19\n" +
+	"\tcitations\x18\x04 \x03(\v2\x1d.cute.multi_agent.v1.CitationR\tcitations\x12\x19\n" +
 	"\bis_risky\x18\x05 \x01(\bR\aisRisky\x120\n" +
 	"\x13wait_until_complete\x18\x06 \x01(\bH\x00R\x11waitUntilComplete\x12F\n" +
-	"\rrisk_category\x18\a \x01(\x0e2!.warp.multi_agent.v1.RiskCategoryR\friskCategoryB\x1b\n" +
+	"\rrisk_category\x18\a \x01(\x0e2!.cute.multi_agent.v1.RiskCategoryR\friskCategoryB\x1b\n" +
 	"\x19wait_until_complete_value\x1a\xcf\x02\n" +
 	"\x1eWriteToLongRunningShellCommand\x12\x14\n" +
 	"\x05input\x18\x01 \x01(\fR\x05input\x12]\n" +
-	"\x04mode\x18\x02 \x01(\v2I.warp.multi_agent.v1.Message.ToolCall.WriteToLongRunningShellCommand.ModeR\x04mode\x12\x1d\n" +
+	"\x04mode\x18\x02 \x01(\v2I.cute.multi_agent.v1.Message.ToolCall.WriteToLongRunningShellCommand.ModeR\x04mode\x12\x1d\n" +
 	"\n" +
 	"command_id\x18\x03 \x01(\tR\tcommandId\x1a\x98\x01\n" +
 	"\x04Mode\x12*\n" +
@@ -36847,10 +36847,10 @@ const file_task_proto_rawDesc = "" +
 	"\n" +
 	"message_id\x18\x01 \x01(\tR\tmessageId\x1a\xbf\x01\n" +
 	"\tReadFiles\x12J\n" +
-	"\x05files\x18\x01 \x03(\v24.warp.multi_agent.v1.Message.ToolCall.ReadFiles.FileR\x05files\x1af\n" +
+	"\x05files\x18\x01 \x03(\v24.cute.multi_agent.v1.Message.ToolCall.ReadFiles.FileR\x05files\x1af\n" +
 	"\x04File\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12J\n" +
-	"\vline_ranges\x18\x02 \x03(\v2).warp.multi_agent.v1.FileContentLineRangeR\n" +
+	"\vline_ranges\x18\x02 \x03(\v2).cute.multi_agent.v1.FileContentLineRangeR\n" +
 	"lineRanges\x1an\n" +
 	"\x0eSearchCodebase\x12\x14\n" +
 	"\x05query\x18\x01 \x01(\tR\x05query\x12!\n" +
@@ -36858,10 +36858,10 @@ const file_task_proto_rawDesc = "" +
 	"\rcodebase_path\x18\x03 \x01(\tR\fcodebasePath\x1a\x80\b\n" +
 	"\x0eApplyFileDiffs\x12\x1e\n" +
 	"\asummary\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\asummary\x12S\n" +
-	"\x05diffs\x18\x02 \x03(\v2=.warp.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.FileDiffR\x05diffs\x12Y\n" +
-	"\tnew_files\x18\x03 \x03(\v2<.warp.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.NewFileR\bnewFiles\x12d\n" +
-	"\rdeleted_files\x18\x04 \x03(\v2?.warp.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.DeleteFileR\fdeletedFiles\x12c\n" +
-	"\vv4a_updates\x18\x05 \x03(\v2B.warp.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.V4AFileUpdateR\n" +
+	"\x05diffs\x18\x02 \x03(\v2=.cute.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.FileDiffR\x05diffs\x12Y\n" +
+	"\tnew_files\x18\x03 \x03(\v2<.cute.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.NewFileR\bnewFiles\x12d\n" +
+	"\rdeleted_files\x18\x04 \x03(\v2?.cute.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.DeleteFileR\fdeletedFiles\x12c\n" +
+	"\vv4a_updates\x18\x05 \x03(\v2B.cute.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.V4AFileUpdateR\n" +
 	"v4aUpdates\x1ak\n" +
 	"\bFileDiff\x12!\n" +
 	"\tfile_path\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\bfilePath\x12\x1c\n" +
@@ -36870,7 +36870,7 @@ const file_task_proto_rawDesc = "" +
 	"\rV4AFileUpdate\x12!\n" +
 	"\tfile_path\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\bfilePath\x12\x1d\n" +
 	"\amove_to\x18\x02 \x01(\tB\x04\x80\xb5\x18\x01R\x06moveTo\x12]\n" +
-	"\x05hunks\x18\x03 \x03(\v2G.warp.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.V4AFileUpdate.HunkR\x05hunks\x1a\xb3\x01\n" +
+	"\x05hunks\x18\x03 \x03(\v2G.cute.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.V4AFileUpdate.HunkR\x05hunks\x1a\xb3\x01\n" +
 	"\x04Hunk\x12+\n" +
 	"\x0echange_context\x18\x01 \x03(\tB\x04\x80\xb5\x18\x01R\rchangeContext\x12%\n" +
 	"\vpre_context\x18\x02 \x01(\tB\x04\x80\xb5\x18\x01R\n" +
@@ -36886,7 +36886,7 @@ const file_task_proto_rawDesc = "" +
 	"\tfile_path\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\bfilePath\x1ai\n" +
 	"\vSuggestPlan\x12\x18\n" +
 	"\asummary\x18\x01 \x01(\tR\asummary\x12@\n" +
-	"\x0eproposed_tasks\x18\x02 \x03(\v2\x19.warp.multi_agent.v1.TaskR\rproposedTasks\x1a\x13\n" +
+	"\x0eproposed_tasks\x18\x02 \x03(\v2\x19.cute.multi_agent.v1.TaskR\rproposedTasks\x1a\x13\n" +
 	"\x11SuggestCreatePlan\x1a4\n" +
 	"\x04Grep\x12\x18\n" +
 	"\aqueries\x18\x01 \x03(\tR\aqueries\x12\x12\n" +
@@ -36911,8 +36911,8 @@ const file_task_proto_rawDesc = "" +
 	"\x04args\x18\x02 \x01(\v2\x17.google.protobuf.StructR\x04args\x12\x1b\n" +
 	"\tserver_id\x18\x03 \x01(\tR\bserverId\x1a\xce\x03\n" +
 	"\rSuggestPrompt\x12w\n" +
-	"\x13inline_query_banner\x18\x01 \x01(\v2E.warp.multi_agent.v1.Message.ToolCall.SuggestPrompt.InlineQueryBannerH\x00R\x11inlineQueryBanner\x12a\n" +
-	"\vprompt_chip\x18\x02 \x01(\v2>.warp.multi_agent.v1.Message.ToolCall.SuggestPrompt.PromptChipH\x00R\n" +
+	"\x13inline_query_banner\x18\x01 \x01(\v2E.cute.multi_agent.v1.Message.ToolCall.SuggestPrompt.InlineQueryBannerH\x00R\x11inlineQueryBanner\x12a\n" +
+	"\vprompt_chip\x18\x02 \x01(\v2>.cute.multi_agent.v1.Message.ToolCall.SuggestPrompt.PromptChipH\x00R\n" +
 	"promptChip\x122\n" +
 	"\x15is_trigger_irrelevant\x18\x03 \x01(\bR\x13isTriggerIrrelevant\x1aa\n" +
 	"\x11InlineQueryBanner\x12\x14\n" +
@@ -36929,13 +36929,13 @@ const file_task_proto_rawDesc = "" +
 	"\bSubagent\x12\x17\n" +
 	"\atask_id\x18\x01 \x01(\tR\x06taskId\x12\x18\n" +
 	"\apayload\x18\x02 \x01(\tR\apayload\x12N\n" +
-	"\x03cli\x18\x03 \x01(\v2:.warp.multi_agent.v1.Message.ToolCall.Subagent.CLISubagentH\x00R\x03cli\x124\n" +
+	"\x03cli\x18\x03 \x01(\v2:.cute.multi_agent.v1.Message.ToolCall.Subagent.CLISubagentH\x00R\x03cli\x124\n" +
 	"\bresearch\x18\x04 \x01(\v2\x16.google.protobuf.EmptyH\x00R\bresearch\x120\n" +
 	"\x06advice\x18\x05 \x01(\v2\x16.google.protobuf.EmptyH\x00R\x06advice\x12;\n" +
 	"\fcomputer_use\x18\x06 \x01(\v2\x16.google.protobuf.EmptyH\x00R\vcomputerUse\x12>\n" +
 	"\rsummarization\x18\a \x01(\v2\x16.google.protobuf.EmptyH\x00R\rsummarization\x12|\n" +
-	"\x13conversation_search\x18\b \x01(\v2I.warp.multi_agent.v1.Message.ToolCall.Subagent.ConversationSearchMetadataH\x00R\x12conversationSearch\x12T\n" +
-	"\x19warp_documentation_search\x18\t \x01(\v2\x16.google.protobuf.EmptyH\x00R\x17warpDocumentationSearch\x1a,\n" +
+	"\x13conversation_search\x18\b \x01(\v2I.cute.multi_agent.v1.Message.ToolCall.Subagent.ConversationSearchMetadataH\x00R\x12conversationSearch\x12T\n" +
+	"\x19cute_documentation_search\x18\t \x01(\v2\x16.google.protobuf.EmptyH\x00R\x17cuteDocumentationSearch\x1a,\n" +
 	"\vCLISubagent\x12\x1d\n" +
 	"\n" +
 	"command_id\x18\x01 \x01(\tR\tcommandId\x1a\x8b\x01\n" +
@@ -36948,21 +36948,21 @@ const file_task_proto_rawDesc = "" +
 	"\n" +
 	"\bmetadata\x1a\xe4\x01\n" +
 	"\rReadDocuments\x12Z\n" +
-	"\tdocuments\x18\x01 \x03(\v2<.warp.multi_agent.v1.Message.ToolCall.ReadDocuments.DocumentR\tdocuments\x1aw\n" +
+	"\tdocuments\x18\x01 \x03(\v2<.cute.multi_agent.v1.Message.ToolCall.ReadDocuments.DocumentR\tdocuments\x1aw\n" +
 	"\bDocument\x12\x1f\n" +
 	"\vdocument_id\x18\x01 \x01(\tR\n" +
 	"documentId\x12J\n" +
-	"\vline_ranges\x18\x02 \x03(\v2).warp.multi_agent.v1.FileContentLineRangeR\n" +
+	"\vline_ranges\x18\x02 \x03(\v2).cute.multi_agent.v1.FileContentLineRangeR\n" +
 	"lineRanges\x1a\xca\x01\n" +
 	"\rEditDocuments\x12V\n" +
-	"\x05diffs\x18\x01 \x03(\v2@.warp.multi_agent.v1.Message.ToolCall.EditDocuments.DocumentDiffR\x05diffs\x1aa\n" +
+	"\x05diffs\x18\x01 \x03(\v2@.cute.multi_agent.v1.Message.ToolCall.EditDocuments.DocumentDiffR\x05diffs\x1aa\n" +
 	"\fDocumentDiff\x12\x1f\n" +
 	"\vdocument_id\x18\x01 \x01(\tR\n" +
 	"documentId\x12\x16\n" +
 	"\x06search\x18\x02 \x01(\tR\x06search\x12\x18\n" +
 	"\areplace\x18\x03 \x01(\tR\areplace\x1a\xb8\x01\n" +
 	"\x0fCreateDocuments\x12f\n" +
-	"\rnew_documents\x18\x01 \x03(\v2A.warp.multi_agent.v1.Message.ToolCall.CreateDocuments.NewDocumentR\fnewDocuments\x1a=\n" +
+	"\rnew_documents\x18\x01 \x03(\v2A.cute.multi_agent.v1.Message.ToolCall.CreateDocuments.NewDocumentR\fnewDocuments\x1a=\n" +
 	"\vNewDocument\x12\x18\n" +
 	"\acontent\x18\x01 \x01(\tR\acontent\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x1a\xb8\x01\n" +
@@ -36974,7 +36974,7 @@ const file_task_proto_rawDesc = "" +
 	"\x05delay\x1a\xad\a\n" +
 	"\x14InsertReviewComments\x12!\n" +
 	"\trepo_path\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\brepoPath\x12^\n" +
-	"\bcomments\x18\x02 \x03(\v2B.warp.multi_agent.v1.Message.ToolCall.InsertReviewComments.CommentR\bcomments\x12%\n" +
+	"\bcomments\x18\x02 \x03(\v2B.cute.multi_agent.v1.Message.ToolCall.InsertReviewComments.CommentR\bcomments\x12%\n" +
 	"\vbase_branch\x18\x03 \x01(\tB\x04\x80\xb5\x18\x01R\n" +
 	"baseBranch\x1a\xdc\x02\n" +
 	"\aComment\x12\x1d\n" +
@@ -36984,15 +36984,15 @@ const file_task_proto_rawDesc = "" +
 	"\x17last_modified_timestamp\x18\x03 \x01(\tR\x15lastModifiedTimestamp\x12'\n" +
 	"\fcomment_body\x18\x04 \x01(\tB\x04\x80\xb5\x18\x01R\vcommentBody\x12*\n" +
 	"\x11parent_comment_id\x18\x05 \x01(\tR\x0fparentCommentId\x12f\n" +
-	"\blocation\x18\x06 \x01(\v2J.warp.multi_agent.v1.Message.ToolCall.InsertReviewComments.CommentLocationR\blocation\x12\x1f\n" +
+	"\blocation\x18\x06 \x01(\v2J.cute.multi_agent.v1.Message.ToolCall.InsertReviewComments.CommentLocationR\blocation\x12\x1f\n" +
 	"\bhtml_url\x18\a \x01(\tB\x04\x80\xb5\x18\x01R\ahtmlUrl\x1a\x95\x01\n" +
 	"\x0fCommentLocation\x12!\n" +
 	"\tfile_path\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\bfilePath\x12_\n" +
-	"\x04line\x18\x02 \x01(\v2K.warp.multi_agent.v1.Message.ToolCall.InsertReviewComments.CommentLineRangeR\x04line\x1a\xd2\x01\n" +
+	"\x04line\x18\x02 \x01(\v2K.cute.multi_agent.v1.Message.ToolCall.InsertReviewComments.CommentLineRangeR\x04line\x1a\xd2\x01\n" +
 	"\x10CommentLineRange\x12!\n" +
 	"\tdiff_hunk\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\bdiffHunk\x12?\n" +
-	"\x05range\x18\x02 \x01(\v2).warp.multi_agent.v1.FileContentLineRangeR\x05range\x12Z\n" +
-	"\x04side\x18\x03 \x01(\x0e2F.warp.multi_agent.v1.Message.ToolCall.InsertReviewComments.CommentSideR\x04side\"\x1f\n" +
+	"\x05range\x18\x02 \x01(\v2).cute.multi_agent.v1.FileContentLineRangeR\x05range\x12Z\n" +
+	"\x04side\x18\x03 \x01(\x0e2F.cute.multi_agent.v1.Message.ToolCall.InsertReviewComments.CommentSideR\x04side\"\x1f\n" +
 	"\vCommentSide\x12\a\n" +
 	"\x03NEW\x10\x00\x12\a\n" +
 	"\x03OLD\x10\x01\x1a\x7f\n" +
@@ -37003,32 +37003,32 @@ const file_task_proto_rawDesc = "" +
 	"\x04name\x18\x03 \x01(\tR\x04nameB\x11\n" +
 	"\x0fskill_reference\x1a\xa7\x10\n" +
 	"\vUseComputer\x12R\n" +
-	"\aactions\x18\x01 \x03(\v28.warp.multi_agent.v1.Message.ToolCall.UseComputer.ActionR\aactions\x12{\n" +
-	"\x1epost_actions_screenshot_params\x18\x02 \x01(\v26.warp.multi_agent.v1.Message.ToolCall.ScreenshotParamsR\x1bpostActionsScreenshotParams\x12+\n" +
+	"\aactions\x18\x01 \x03(\v28.cute.multi_agent.v1.Message.ToolCall.UseComputer.ActionR\aactions\x12{\n" +
+	"\x1epost_actions_screenshot_params\x18\x02 \x01(\v26.cute.multi_agent.v1.Message.ToolCall.ScreenshotParamsR\x1bpostActionsScreenshotParams\x12+\n" +
 	"\x0eaction_summary\x18\x03 \x01(\tB\x04\x80\xb5\x18\x01R\ractionSummary\x1a\x99\x0e\n" +
 	"\x06Action\x12c\n" +
 	"\n" +
-	"mouse_move\x18\x01 \x01(\v2B.warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseMoveH\x00R\tmouseMove\x12c\n" +
+	"mouse_move\x18\x01 \x01(\v2B.cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseMoveH\x00R\tmouseMove\x12c\n" +
 	"\n" +
-	"mouse_down\x18\x02 \x01(\v2B.warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseDownH\x00R\tmouseDown\x12]\n" +
-	"\bmouse_up\x18\x03 \x01(\v2@.warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseUpH\x00R\amouseUp\x12f\n" +
-	"\vmouse_wheel\x18\x04 \x01(\v2C.warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseWheelH\x00R\n" +
+	"mouse_down\x18\x02 \x01(\v2B.cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseDownH\x00R\tmouseDown\x12]\n" +
+	"\bmouse_up\x18\x03 \x01(\v2@.cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseUpH\x00R\amouseUp\x12f\n" +
+	"\vmouse_wheel\x18\x04 \x01(\v2C.cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseWheelH\x00R\n" +
 	"mouseWheel\x12S\n" +
-	"\x04wait\x18\x05 \x01(\v2=.warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.WaitH\x00R\x04wait\x12`\n" +
-	"\ttype_text\x18\x06 \x01(\v2A.warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.TypeTextH\x00R\btypeText\x12]\n" +
-	"\bkey_down\x18\a \x01(\v2@.warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.KeyDownH\x00R\akeyDown\x12W\n" +
-	"\x06key_up\x18\b \x01(\v2>.warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.KeyUpH\x00R\x05keyUp\x1a=\n" +
+	"\x04wait\x18\x05 \x01(\v2=.cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.WaitH\x00R\x04wait\x12`\n" +
+	"\ttype_text\x18\x06 \x01(\v2A.cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.TypeTextH\x00R\btypeText\x12]\n" +
+	"\bkey_down\x18\a \x01(\v2@.cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.KeyDownH\x00R\akeyDown\x12W\n" +
+	"\x06key_up\x18\b \x01(\v2>.cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.KeyUpH\x00R\x05keyUp\x1a=\n" +
 	"\tMouseMove\x120\n" +
-	"\x02to\x18\x01 \x01(\v2 .warp.multi_agent.v1.CoordinatesR\x02to\x1a\x9b\x01\n" +
+	"\x02to\x18\x01 \x01(\v2 .cute.multi_agent.v1.CoordinatesR\x02to\x1a\x9b\x01\n" +
 	"\tMouseDown\x12\\\n" +
-	"\x06button\x18\x01 \x01(\x0e2D.warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseButtonR\x06button\x120\n" +
-	"\x02at\x18\x02 \x01(\v2 .warp.multi_agent.v1.CoordinatesR\x02at\x1ag\n" +
+	"\x06button\x18\x01 \x01(\x0e2D.cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseButtonR\x06button\x120\n" +
+	"\x02at\x18\x02 \x01(\v2 .cute.multi_agent.v1.CoordinatesR\x02at\x1ag\n" +
 	"\aMouseUp\x12\\\n" +
-	"\x06button\x18\x01 \x01(\x0e2D.warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseButtonR\x06button\x1a\x9f\x02\n" +
+	"\x06button\x18\x01 \x01(\x0e2D.cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseButtonR\x06button\x1a\x9f\x02\n" +
 	"\n" +
 	"MouseWheel\x120\n" +
-	"\x02at\x18\x01 \x01(\v2 .warp.multi_agent.v1.CoordinatesR\x02at\x12k\n" +
-	"\tdirection\x18\x02 \x01(\x0e2M.warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseWheel.DirectionR\tdirection\x12\x18\n" +
+	"\x02at\x18\x01 \x01(\v2 .cute.multi_agent.v1.CoordinatesR\x02at\x12k\n" +
+	"\tdirection\x18\x02 \x01(\x0e2M.cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseWheel.DirectionR\tdirection\x12\x18\n" +
 	"\x06pixels\x18\x03 \x01(\x05H\x00R\x06pixels\x12\x18\n" +
 	"\x06clicks\x18\x04 \x01(\x05H\x00R\x06clicks\"2\n" +
 	"\tDirection\x12\x06\n" +
@@ -37047,9 +37047,9 @@ const file_task_proto_rawDesc = "" +
 	"\x04char\x18\x02 \x01(\tH\x00R\x04charB\x06\n" +
 	"\x04data\x1aY\n" +
 	"\aKeyDown\x12N\n" +
-	"\x03key\x18\x01 \x01(\v2<.warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.KeyR\x03key\x1aW\n" +
+	"\x03key\x18\x01 \x01(\v2<.cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.KeyR\x03key\x1aW\n" +
 	"\x05KeyUp\x12N\n" +
-	"\x03key\x18\x02 \x01(\v2<.warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.KeyR\x03key\"E\n" +
+	"\x03key\x18\x02 \x01(\v2<.cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.KeyR\x03key\"E\n" +
 	"\vMouseButton\x12\b\n" +
 	"\x04LEFT\x10\x00\x12\t\n" +
 	"\x05RIGHT\x10\x01\x12\n" +
@@ -37060,60 +37060,60 @@ const file_task_proto_rawDesc = "" +
 	"\x04type\x1a\xa2\x01\n" +
 	"\x12RequestComputerUse\x12'\n" +
 	"\ftask_summary\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\vtaskSummary\x12c\n" +
-	"\x11screenshot_params\x18\x02 \x01(\v26.warp.multi_agent.v1.Message.ToolCall.ScreenshotParamsR\x10screenshotParams\x1a\xc1\x02\n" +
+	"\x11screenshot_params\x18\x02 \x01(\v26.cute.multi_agent.v1.Message.ToolCall.ScreenshotParamsR\x10screenshotParams\x1a\xc1\x02\n" +
 	"\x10ScreenshotParams\x12'\n" +
 	"\x10max_long_edge_px\x18\x01 \x01(\x05R\rmaxLongEdgePx\x12 \n" +
 	"\fmax_total_px\x18\x02 \x01(\x05R\n" +
 	"maxTotalPx\x12U\n" +
-	"\x06region\x18\x03 \x01(\v2=.warp.multi_agent.v1.Message.ToolCall.ScreenshotParams.RegionR\x06region\x1a\x8a\x01\n" +
+	"\x06region\x18\x03 \x01(\v2=.cute.multi_agent.v1.Message.ToolCall.ScreenshotParams.RegionR\x06region\x1a\x8a\x01\n" +
 	"\x06Region\x12;\n" +
-	"\btop_left\x18\x01 \x01(\v2 .warp.multi_agent.v1.CoordinatesR\atopLeft\x12C\n" +
-	"\fbottom_right\x18\x02 \x01(\v2 .warp.multi_agent.v1.CoordinatesR\vbottomRightB\x06\n" +
+	"\btop_left\x18\x01 \x01(\v2 .cute.multi_agent.v1.CoordinatesR\atopLeft\x12C\n" +
+	"\fbottom_right\x18\x02 \x01(\v2 .cute.multi_agent.v1.CoordinatesR\vbottomRightB\x06\n" +
 	"\x04tool\x1a\x8d\x1a\n" +
 	"\x0eToolCallResult\x12 \n" +
 	"\ftool_call_id\x18\x01 \x01(\tR\n" +
 	"toolCallId\x12;\n" +
-	"\acontext\x18\v \x01(\v2!.warp.multi_agent.v1.InputContextR\acontext\x12X\n" +
-	"\x11run_shell_command\x18\x02 \x01(\v2*.warp.multi_agent.v1.RunShellCommandResultH\x00R\x0frunShellCommand\x12T\n" +
-	"\x0fsearch_codebase\x18\x03 \x01(\v2).warp.multi_agent.v1.SearchCodebaseResultH\x00R\x0esearchCodebase\x12R\n" +
-	"\x06server\x18\x04 \x01(\v28.warp.multi_agent.v1.Message.ToolCallResult.ServerResultH\x00R\x06server\x12E\n" +
+	"\acontext\x18\v \x01(\v2!.cute.multi_agent.v1.InputContextR\acontext\x12X\n" +
+	"\x11run_shell_command\x18\x02 \x01(\v2*.cute.multi_agent.v1.RunShellCommandResultH\x00R\x0frunShellCommand\x12T\n" +
+	"\x0fsearch_codebase\x18\x03 \x01(\v2).cute.multi_agent.v1.SearchCodebaseResultH\x00R\x0esearchCodebase\x12R\n" +
+	"\x06server\x18\x04 \x01(\v28.cute.multi_agent.v1.Message.ToolCallResult.ServerResultH\x00R\x06server\x12E\n" +
 	"\n" +
-	"read_files\x18\x05 \x01(\v2$.warp.multi_agent.v1.ReadFilesResultH\x00R\treadFiles\x12U\n" +
-	"\x10apply_file_diffs\x18\x06 \x01(\v2).warp.multi_agent.v1.ApplyFileDiffsResultH\x00R\x0eapplyFileDiffs\x12K\n" +
-	"\fsuggest_plan\x18\a \x01(\v2&.warp.multi_agent.v1.SuggestPlanResultH\x00R\vsuggestPlan\x12^\n" +
-	"\x13suggest_create_plan\x18\b \x01(\v2,.warp.multi_agent.v1.SuggestCreatePlanResultH\x00R\x11suggestCreatePlan\x125\n" +
-	"\x04grep\x18\t \x01(\v2\x1f.warp.multi_agent.v1.GrepResultH\x00R\x04grep\x12F\n" +
+	"read_files\x18\x05 \x01(\v2$.cute.multi_agent.v1.ReadFilesResultH\x00R\treadFiles\x12U\n" +
+	"\x10apply_file_diffs\x18\x06 \x01(\v2).cute.multi_agent.v1.ApplyFileDiffsResultH\x00R\x0eapplyFileDiffs\x12K\n" +
+	"\fsuggest_plan\x18\a \x01(\v2&.cute.multi_agent.v1.SuggestPlanResultH\x00R\vsuggestPlan\x12^\n" +
+	"\x13suggest_create_plan\x18\b \x01(\v2,.cute.multi_agent.v1.SuggestCreatePlanResultH\x00R\x11suggestCreatePlan\x125\n" +
+	"\x04grep\x18\t \x01(\v2\x1f.cute.multi_agent.v1.GrepResultH\x00R\x04grep\x12F\n" +
 	"\tfile_glob\x18\n" +
-	" \x01(\v2#.warp.multi_agent.v1.FileGlobResultB\x02\x18\x01H\x00R\bfileGlob\x120\n" +
+	" \x01(\v2#.cute.multi_agent.v1.FileGlobResultB\x02\x18\x01H\x00R\bfileGlob\x120\n" +
 	"\x06cancel\x18\x0e \x01(\v2\x16.google.protobuf.EmptyH\x00R\x06cancel\x12X\n" +
-	"\x11read_mcp_resource\x18\x0f \x01(\v2*.warp.multi_agent.v1.ReadMCPResourceResultH\x00R\x0freadMcpResource\x12L\n" +
-	"\rcall_mcp_tool\x18\x10 \x01(\v2&.warp.multi_agent.v1.CallMCPToolResultH\x00R\vcallMcpTool\x12\x88\x01\n" +
-	"#write_to_long_running_shell_command\x18\x11 \x01(\v29.warp.multi_agent.v1.WriteToLongRunningShellCommandResultH\x00R\x1ewriteToLongRunningShellCommand\x12m\n" +
-	"\x18suggest_new_conversation\x18\x12 \x01(\v21.warp.multi_agent.v1.SuggestNewConversationResultH\x00R\x16suggestNewConversation\x12I\n" +
-	"\ffile_glob_v2\x18\x13 \x01(\v2%.warp.multi_agent.v1.FileGlobV2ResultH\x00R\n" +
+	"\x11read_mcp_resource\x18\x0f \x01(\v2*.cute.multi_agent.v1.ReadMCPResourceResultH\x00R\x0freadMcpResource\x12L\n" +
+	"\rcall_mcp_tool\x18\x10 \x01(\v2&.cute.multi_agent.v1.CallMCPToolResultH\x00R\vcallMcpTool\x12\x88\x01\n" +
+	"#write_to_long_running_shell_command\x18\x11 \x01(\v29.cute.multi_agent.v1.WriteToLongRunningShellCommandResultH\x00R\x1ewriteToLongRunningShellCommand\x12m\n" +
+	"\x18suggest_new_conversation\x18\x12 \x01(\v21.cute.multi_agent.v1.SuggestNewConversationResultH\x00R\x16suggestNewConversation\x12I\n" +
+	"\ffile_glob_v2\x18\x13 \x01(\v2%.cute.multi_agent.v1.FileGlobV2ResultH\x00R\n" +
 	"fileGlobV2\x12Q\n" +
-	"\x0esuggest_prompt\x18\x14 \x01(\v2(.warp.multi_agent.v1.SuggestPromptResultH\x00R\rsuggestPrompt\x12U\n" +
-	"\x10open_code_review\x18\x15 \x01(\v2).warp.multi_agent.v1.OpenCodeReviewResultH\x00R\x0eopenCodeReview\x12K\n" +
-	"\finit_project\x18\x16 \x01(\v2&.warp.multi_agent.v1.InitProjectResultH\x00R\vinitProject\x12X\n" +
-	"\bsubagent\x18\x17 \x01(\v2:.warp.multi_agent.v1.Message.ToolCallResult.SubagentResultH\x00R\bsubagent\x12Q\n" +
-	"\x0eread_documents\x18\x18 \x01(\v2(.warp.multi_agent.v1.ReadDocumentsResultH\x00R\rreadDocuments\x12Q\n" +
-	"\x0eedit_documents\x18\x19 \x01(\v2(.warp.multi_agent.v1.EditDocumentsResultH\x00R\reditDocuments\x12W\n" +
-	"\x10create_documents\x18\x1a \x01(\v2*.warp.multi_agent.v1.CreateDocumentsResultH\x00R\x0fcreateDocuments\x12n\n" +
-	"\x19read_shell_command_output\x18\x1b \x01(\v21.warp.multi_agent.v1.ReadShellCommandOutputResultH\x00R\x16readShellCommandOutput\x12K\n" +
-	"\fuse_computer\x18\x1c \x01(\v2&.warp.multi_agent.v1.UseComputerResultH\x00R\vuseComputer\x12g\n" +
-	"\x16insert_review_comments\x18\x1d \x01(\v2/.warp.multi_agent.v1.InsertReviewCommentsResultH\x00R\x14insertReviewComments\x12E\n" +
+	"\x0esuggest_prompt\x18\x14 \x01(\v2(.cute.multi_agent.v1.SuggestPromptResultH\x00R\rsuggestPrompt\x12U\n" +
+	"\x10open_code_review\x18\x15 \x01(\v2).cute.multi_agent.v1.OpenCodeReviewResultH\x00R\x0eopenCodeReview\x12K\n" +
+	"\finit_project\x18\x16 \x01(\v2&.cute.multi_agent.v1.InitProjectResultH\x00R\vinitProject\x12X\n" +
+	"\bsubagent\x18\x17 \x01(\v2:.cute.multi_agent.v1.Message.ToolCallResult.SubagentResultH\x00R\bsubagent\x12Q\n" +
+	"\x0eread_documents\x18\x18 \x01(\v2(.cute.multi_agent.v1.ReadDocumentsResultH\x00R\rreadDocuments\x12Q\n" +
+	"\x0eedit_documents\x18\x19 \x01(\v2(.cute.multi_agent.v1.EditDocumentsResultH\x00R\reditDocuments\x12W\n" +
+	"\x10create_documents\x18\x1a \x01(\v2*.cute.multi_agent.v1.CreateDocumentsResultH\x00R\x0fcreateDocuments\x12n\n" +
+	"\x19read_shell_command_output\x18\x1b \x01(\v21.cute.multi_agent.v1.ReadShellCommandOutputResultH\x00R\x16readShellCommandOutput\x12K\n" +
+	"\fuse_computer\x18\x1c \x01(\v2&.cute.multi_agent.v1.UseComputerResultH\x00R\vuseComputer\x12g\n" +
+	"\x16insert_review_comments\x18\x1d \x01(\v2/.cute.multi_agent.v1.InsertReviewCommentsResultH\x00R\x14insertReviewComments\x12E\n" +
 	"\n" +
-	"read_skill\x18\x1e \x01(\v2$.warp.multi_agent.v1.ReadSkillResultH\x00R\treadSkill\x12n\n" +
-	"\x1brequest_computer_use_result\x18\x1f \x01(\v2-.warp.multi_agent.v1.RequestComputerUseResultH\x00R\x18requestComputerUseResult\x12]\n" +
-	"\x12fetch_conversation\x18  \x01(\v2,.warp.multi_agent.v1.FetchConversationResultH\x00R\x11fetchConversation\x12H\n" +
-	"\vstart_agent\x18! \x01(\v2%.warp.multi_agent.v1.StartAgentResultH\x00R\n" +
+	"read_skill\x18\x1e \x01(\v2$.cute.multi_agent.v1.ReadSkillResultH\x00R\treadSkill\x12n\n" +
+	"\x1brequest_computer_use_result\x18\x1f \x01(\v2-.cute.multi_agent.v1.RequestComputerUseResultH\x00R\x18requestComputerUseResult\x12]\n" +
+	"\x12fetch_conversation\x18  \x01(\v2,.cute.multi_agent.v1.FetchConversationResultH\x00R\x11fetchConversation\x12H\n" +
+	"\vstart_agent\x18! \x01(\v2%.cute.multi_agent.v1.StartAgentResultH\x00R\n" +
 	"startAgent\x12b\n" +
-	"\x15send_message_to_agent\x18\" \x01(\v2-.warp.multi_agent.v1.SendMessageToAgentResultH\x00R\x12sendMessageToAgent\x12\x91\x01\n" +
-	"&transfer_shell_command_control_to_user\x18# \x01(\v2<.warp.multi_agent.v1.TransferShellCommandControlToUserResultH\x00R!transferShellCommandControlToUser\x12X\n" +
-	"\x11ask_user_question\x18$ \x01(\v2*.warp.multi_agent.v1.AskUserQuestionResultH\x00R\x0faskUserQuestion\x12O\n" +
-	"\x0estart_agent_v2\x18% \x01(\v2'.warp.multi_agent.v1.StartAgentV2ResultH\x00R\fstartAgentV2\x12a\n" +
-	"\x14upload_file_artifact\x18& \x01(\v2-.warp.multi_agent.v1.UploadFileArtifactResultH\x00R\x12uploadFileArtifact\x12R\n" +
-	"\x11run_agents_result\x18' \x01(\v2$.warp.multi_agent.v1.RunAgentsResultH\x00R\x0frunAgentsResult\x1a;\n" +
+	"\x15send_message_to_agent\x18\" \x01(\v2-.cute.multi_agent.v1.SendMessageToAgentResultH\x00R\x12sendMessageToAgent\x12\x91\x01\n" +
+	"&transfer_shell_command_control_to_user\x18# \x01(\v2<.cute.multi_agent.v1.TransferShellCommandControlToUserResultH\x00R!transferShellCommandControlToUser\x12X\n" +
+	"\x11ask_user_question\x18$ \x01(\v2*.cute.multi_agent.v1.AskUserQuestionResultH\x00R\x0faskUserQuestion\x12O\n" +
+	"\x0estart_agent_v2\x18% \x01(\v2'.cute.multi_agent.v1.StartAgentV2ResultH\x00R\fstartAgentV2\x12a\n" +
+	"\x14upload_file_artifact\x18& \x01(\v2-.cute.multi_agent.v1.UploadFileArtifactResultH\x00R\x12uploadFileArtifact\x12R\n" +
+	"\x11run_agents_result\x18' \x01(\v2$.cute.multi_agent.v1.RunAgentsResultH\x00R\x0frunAgentsResult\x1a;\n" +
 	"\fServerResult\x12+\n" +
 	"\x11serialized_result\x18\x01 \x01(\tR\x10serializedResult\x1a*\n" +
 	"\x0eSubagentResult\x12\x18\n" +
@@ -37122,41 +37122,41 @@ const file_task_proto_rawDesc = "" +
 	"\vServerEvent\x12\x18\n" +
 	"\apayload\x18\x01 \x01(\tR\apayload\x1a\xa5\x02\n" +
 	"\vUpdateTodos\x12O\n" +
-	"\x10create_todo_list\x18\x01 \x01(\v2#.warp.multi_agent.v1.CreateTodoListH\x00R\x0ecreateTodoList\x12[\n" +
-	"\x14update_pending_todos\x18\x02 \x01(\v2'.warp.multi_agent.v1.UpdatePendingTodosH\x00R\x12updatePendingTodos\x12[\n" +
-	"\x14mark_todos_completed\x18\x03 \x01(\v2'.warp.multi_agent.v1.MarkTodosCompletedH\x00R\x12markTodosCompletedB\v\n" +
+	"\x10create_todo_list\x18\x01 \x01(\v2#.cute.multi_agent.v1.CreateTodoListH\x00R\x0ecreateTodoList\x12[\n" +
+	"\x14update_pending_todos\x18\x02 \x01(\v2'.cute.multi_agent.v1.UpdatePendingTodosH\x00R\x12updatePendingTodos\x12[\n" +
+	"\x14mark_todos_completed\x18\x03 \x01(\v2'.cute.multi_agent.v1.MarkTodosCompletedH\x00R\x12markTodosCompletedB\v\n" +
 	"\toperation\x1a\xe1\x01\n" +
 	"\x14UpdateReviewComments\x12\x81\x01\n" +
-	"\x17address_review_comments\x18\x01 \x01(\v2G.warp.multi_agent.v1.Message.UpdateReviewComments.AddressReviewCommentsH\x00R\x15addressReviewComments\x1a8\n" +
+	"\x17address_review_comments\x18\x01 \x01(\v2G.cute.multi_agent.v1.Message.UpdateReviewComments.AddressReviewCommentsH\x00R\x15addressReviewComments\x1a8\n" +
 	"\x15AddressReviewComments\x12\x1f\n" +
 	"\vcomment_ids\x18\x01 \x03(\tR\n" +
 	"commentIdsB\v\n" +
 	"\toperation\x1a\xb0\x04\n" +
 	"\tWebSearch\x12E\n" +
-	"\x06status\x18\x01 \x01(\v2-.warp.multi_agent.v1.Message.WebSearch.StatusR\x06status\x1a\xdb\x03\n" +
+	"\x06status\x18\x01 \x01(\v2-.cute.multi_agent.v1.Message.WebSearch.StatusR\x06status\x1a\xdb\x03\n" +
 	"\x06Status\x12W\n" +
-	"\tsearching\x18\x01 \x01(\v27.warp.multi_agent.v1.Message.WebSearch.Status.SearchingH\x00R\tsearching\x12Q\n" +
-	"\asuccess\x18\x02 \x01(\v25.warp.multi_agent.v1.Message.WebSearch.Status.SuccessH\x00R\asuccess\x12.\n" +
+	"\tsearching\x18\x01 \x01(\v27.cute.multi_agent.v1.Message.WebSearch.Status.SearchingH\x00R\tsearching\x12Q\n" +
+	"\asuccess\x18\x02 \x01(\v25.cute.multi_agent.v1.Message.WebSearch.Status.SuccessH\x00R\asuccess\x12.\n" +
 	"\x05error\x18\x03 \x01(\v2\x16.google.protobuf.EmptyH\x00R\x05error\x1a'\n" +
 	"\tSearching\x12\x1a\n" +
 	"\x05query\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\x05query\x1a\xc3\x01\n" +
 	"\aSuccess\x12\x1a\n" +
 	"\x05query\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\x05query\x12X\n" +
-	"\x05pages\x18\x02 \x03(\v2B.warp.multi_agent.v1.Message.WebSearch.Status.Success.SearchedPageR\x05pages\x1aB\n" +
+	"\x05pages\x18\x02 \x03(\v2B.cute.multi_agent.v1.Message.WebSearch.Status.Success.SearchedPageR\x05pages\x1aB\n" +
 	"\fSearchedPage\x12\x16\n" +
 	"\x03url\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\x03url\x12\x1a\n" +
 	"\x05title\x18\x02 \x01(\tB\x04\x80\xb5\x18\x01R\x05titleB\x06\n" +
 	"\x04type\x1a\xa1\x04\n" +
 	"\bWebFetch\x12D\n" +
-	"\x06status\x18\x01 \x01(\v2,.warp.multi_agent.v1.Message.WebFetch.StatusR\x06status\x1a\xce\x03\n" +
+	"\x06status\x18\x01 \x01(\v2,.cute.multi_agent.v1.Message.WebFetch.StatusR\x06status\x1a\xce\x03\n" +
 	"\x06Status\x12S\n" +
-	"\bfetching\x18\x01 \x01(\v25.warp.multi_agent.v1.Message.WebFetch.Status.FetchingH\x00R\bfetching\x12P\n" +
-	"\asuccess\x18\x02 \x01(\v24.warp.multi_agent.v1.Message.WebFetch.Status.SuccessH\x00R\asuccess\x12.\n" +
+	"\bfetching\x18\x01 \x01(\v25.cute.multi_agent.v1.Message.WebFetch.Status.FetchingH\x00R\bfetching\x12P\n" +
+	"\asuccess\x18\x02 \x01(\v24.cute.multi_agent.v1.Message.WebFetch.Status.SuccessH\x00R\asuccess\x12.\n" +
 	"\x05error\x18\x03 \x01(\v2\x16.google.protobuf.EmptyH\x00R\x05error\x1a$\n" +
 	"\bFetching\x12\x18\n" +
 	"\x04urls\x18\x01 \x03(\tB\x04\x80\xb5\x18\x01R\x04urls\x1a\xbe\x01\n" +
 	"\aSuccess\x12V\n" +
-	"\x05pages\x18\x01 \x03(\v2@.warp.multi_agent.v1.Message.WebFetch.Status.Success.FetchedPageR\x05pages\x1a[\n" +
+	"\x05pages\x18\x01 \x03(\v2@.cute.multi_agent.v1.Message.WebFetch.Status.Success.FetchedPageR\x05pages\x1a[\n" +
 	"\vFetchedPage\x12\x16\n" +
 	"\x03url\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\x03url\x12\x1a\n" +
 	"\x05title\x18\x02 \x01(\tB\x04\x80\xb5\x18\x01R\x05title\x12\x18\n" +
@@ -37165,8 +37165,8 @@ const file_task_proto_rawDesc = "" +
 	"\vDebugOutput\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x1a\xf0\v\n" +
 	"\rArtifactEvent\x12V\n" +
-	"\acreated\x18\x01 \x01(\v2:.warp.multi_agent.v1.Message.ArtifactEvent.ArtifactCreatedH\x00R\acreated\x12a\n" +
-	"\x0efork_artifacts\x18\x02 \x01(\v28.warp.multi_agent.v1.Message.ArtifactEvent.ForkArtifactsH\x00R\rforkArtifacts\x1aK\n" +
+	"\acreated\x18\x01 \x01(\v2:.cute.multi_agent.v1.Message.ArtifactEvent.ArtifactCreatedH\x00R\acreated\x12a\n" +
+	"\x0efork_artifacts\x18\x02 \x01(\v28.cute.multi_agent.v1.Message.ArtifactEvent.ForkArtifactsH\x00R\rforkArtifacts\x1aK\n" +
 	"\x13PullRequestArtifact\x12\x16\n" +
 	"\x03url\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\x03url\x12\x1c\n" +
 	"\x06branch\x18\x02 \x01(\tB\x04\x80\xb5\x18\x01R\x06branch\x1a|\n" +
@@ -37187,29 +37187,29 @@ const file_task_proto_rawDesc = "" +
 	"\fnotebook_uid\x18\x02 \x01(\tR\vnotebookUid\x12\x1a\n" +
 	"\x05title\x18\x03 \x01(\tB\x04\x80\xb5\x18\x01R\x05title\x1a\x86\x03\n" +
 	"\x14ConversationArtifact\x12c\n" +
-	"\fpull_request\x18\x01 \x01(\v2>.warp.multi_agent.v1.Message.ArtifactEvent.PullRequestArtifactH\x00R\vpullRequest\x12_\n" +
+	"\fpull_request\x18\x01 \x01(\v2>.cute.multi_agent.v1.Message.ArtifactEvent.PullRequestArtifactH\x00R\vpullRequest\x12_\n" +
 	"\n" +
-	"screenshot\x18\x02 \x01(\v2=.warp.multi_agent.v1.Message.ArtifactEvent.ScreenshotArtifactH\x00R\n" +
+	"screenshot\x18\x02 \x01(\v2=.cute.multi_agent.v1.Message.ArtifactEvent.ScreenshotArtifactH\x00R\n" +
 	"screenshot\x12M\n" +
-	"\x04plan\x18\x03 \x01(\v27.warp.multi_agent.v1.Message.ArtifactEvent.PlanArtifactH\x00R\x04plan\x12M\n" +
-	"\x04file\x18\x04 \x01(\v27.warp.multi_agent.v1.Message.ArtifactEvent.FileArtifactH\x00R\x04fileB\n" +
+	"\x04plan\x18\x03 \x01(\v27.cute.multi_agent.v1.Message.ArtifactEvent.PlanArtifactH\x00R\x04plan\x12M\n" +
+	"\x04file\x18\x04 \x01(\v27.cute.multi_agent.v1.Message.ArtifactEvent.FileArtifactH\x00R\x04fileB\n" +
 	"\n" +
 	"\bartifact\x1a\xb2\x02\n" +
 	"\x0fArtifactCreated\x12c\n" +
-	"\fpull_request\x18\x01 \x01(\v2>.warp.multi_agent.v1.Message.ArtifactEvent.PullRequestArtifactH\x00R\vpullRequest\x12_\n" +
+	"\fpull_request\x18\x01 \x01(\v2>.cute.multi_agent.v1.Message.ArtifactEvent.PullRequestArtifactH\x00R\vpullRequest\x12_\n" +
 	"\n" +
-	"screenshot\x18\x02 \x01(\v2=.warp.multi_agent.v1.Message.ArtifactEvent.ScreenshotArtifactH\x00R\n" +
+	"screenshot\x18\x02 \x01(\v2=.cute.multi_agent.v1.Message.ArtifactEvent.ScreenshotArtifactH\x00R\n" +
 	"screenshot\x12M\n" +
-	"\x04file\x18\x03 \x01(\v27.warp.multi_agent.v1.Message.ArtifactEvent.FileArtifactH\x00R\x04fileB\n" +
+	"\x04file\x18\x03 \x01(\v27.cute.multi_agent.v1.Message.ArtifactEvent.FileArtifactH\x00R\x04fileB\n" +
 	"\n" +
 	"\bartifact\x1an\n" +
 	"\rForkArtifacts\x12]\n" +
-	"\tartifacts\x18\x01 \x03(\v2?.warp.multi_agent.v1.Message.ArtifactEvent.ConversationArtifactR\tartifactsB\a\n" +
+	"\tartifacts\x18\x01 \x03(\v2?.cute.multi_agent.v1.Message.ArtifactEvent.ConversationArtifactR\tartifactsB\a\n" +
 	"\x05event\x1a\x86\x01\n" +
 	"\vInvokeSkill\x120\n" +
-	"\x05skill\x18\x01 \x01(\v2\x1a.warp.multi_agent.v1.SkillR\x05skill\x12E\n" +
+	"\x05skill\x18\x01 \x01(\v2\x1a.cute.multi_agent.v1.SkillR\x05skill\x12E\n" +
 	"\n" +
-	"user_query\x18\x02 \x01(\v2&.warp.multi_agent.v1.Message.UserQueryR\tuserQuery\x1au\n" +
+	"user_query\x18\x02 \x01(\v2&.cute.multi_agent.v1.Message.UserQueryR\tuserQuery\x1au\n" +
 	"\tModelUsed\x12\x19\n" +
 	"\bmodel_id\x18\x01 \x01(\tR\amodelId\x12,\n" +
 	"\x12model_display_name\x18\x02 \x01(\tR\x10modelDisplayName\x12\x1f\n" +
@@ -37218,40 +37218,40 @@ const file_task_proto_rawDesc = "" +
 	"\amessageJ\x04\b\f\x10\rR\x12started_child_task\"\xab\x03\n" +
 	"\x15RunShellCommandResult\x12\x1e\n" +
 	"\acommand\x18\x03 \x01(\tB\x04\x80\xb5\x18\x01R\acommand\x12y\n" +
-	"\x1dlong_running_command_snapshot\x18\x04 \x01(\v24.warp.multi_agent.v1.LongRunningShellCommandSnapshotH\x00R\x1alongRunningCommandSnapshot\x12V\n" +
-	"\x10command_finished\x18\x05 \x01(\v2).warp.multi_agent.v1.ShellCommandFinishedH\x00R\x0fcommandFinished\x12T\n" +
-	"\x11permission_denied\x18\x06 \x01(\v2%.warp.multi_agent.v1.PermissionDeniedH\x00R\x10permissionDenied\x12\x1e\n" +
+	"\x1dlong_running_command_snapshot\x18\x04 \x01(\v24.cute.multi_agent.v1.LongRunningShellCommandSnapshotH\x00R\x1alongRunningCommandSnapshot\x12V\n" +
+	"\x10command_finished\x18\x05 \x01(\v2).cute.multi_agent.v1.ShellCommandFinishedH\x00R\x0fcommandFinished\x12T\n" +
+	"\x11permission_denied\x18\x06 \x01(\v2%.cute.multi_agent.v1.PermissionDeniedH\x00R\x10permissionDenied\x12\x1e\n" +
 	"\x06output\x18\x01 \x01(\tB\x06\x80\xb5\x18\x01\x18\x01R\x06output\x12\x1f\n" +
 	"\texit_code\x18\x02 \x01(\x05B\x02\x18\x01R\bexitCodeB\b\n" +
 	"\x06result\"\xed\x03\n" +
 	"\x0fReadFilesResult\x12e\n" +
-	"\x12text_files_success\x18\x01 \x01(\v25.warp.multi_agent.v1.ReadFilesResult.TextFilesSuccessH\x00R\x10textFilesSuccess\x12b\n" +
-	"\x11any_files_success\x18\x03 \x01(\v24.warp.multi_agent.v1.ReadFilesResult.AnyFilesSuccessH\x00R\x0fanyFilesSuccess\x12B\n" +
-	"\x05error\x18\x02 \x01(\v2*.warp.multi_agent.v1.ReadFilesResult.ErrorH\x00R\x05error\x1aJ\n" +
+	"\x12text_files_success\x18\x01 \x01(\v25.cute.multi_agent.v1.ReadFilesResult.TextFilesSuccessH\x00R\x10textFilesSuccess\x12b\n" +
+	"\x11any_files_success\x18\x03 \x01(\v24.cute.multi_agent.v1.ReadFilesResult.AnyFilesSuccessH\x00R\x0fanyFilesSuccess\x12B\n" +
+	"\x05error\x18\x02 \x01(\v2*.cute.multi_agent.v1.ReadFilesResult.ErrorH\x00R\x05error\x1aJ\n" +
 	"\x10TextFilesSuccess\x126\n" +
-	"\x05files\x18\x01 \x03(\v2 .warp.multi_agent.v1.FileContentR\x05files\x1aL\n" +
+	"\x05files\x18\x01 \x03(\v2 .cute.multi_agent.v1.FileContentR\x05files\x1aL\n" +
 	"\x0fAnyFilesSuccess\x129\n" +
-	"\x05files\x18\x01 \x03(\v2#.warp.multi_agent.v1.AnyFileContentR\x05files\x1a'\n" +
+	"\x05files\x18\x01 \x03(\v2#.cute.multi_agent.v1.AnyFileContentR\x05files\x1a'\n" +
 	"\x05Error\x12\x1e\n" +
 	"\amessage\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\amessageB\b\n" +
 	"\x06result\"\xa4\x02\n" +
 	"\x14SearchCodebaseResult\x12M\n" +
-	"\asuccess\x18\x01 \x01(\v21.warp.multi_agent.v1.SearchCodebaseResult.SuccessH\x00R\asuccess\x12G\n" +
-	"\x05error\x18\x02 \x01(\v2/.warp.multi_agent.v1.SearchCodebaseResult.ErrorH\x00R\x05error\x1aA\n" +
+	"\asuccess\x18\x01 \x01(\v21.cute.multi_agent.v1.SearchCodebaseResult.SuccessH\x00R\asuccess\x12G\n" +
+	"\x05error\x18\x02 \x01(\v2/.cute.multi_agent.v1.SearchCodebaseResult.ErrorH\x00R\x05error\x1aA\n" +
 	"\aSuccess\x126\n" +
-	"\x05files\x18\x01 \x03(\v2 .warp.multi_agent.v1.FileContentR\x05files\x1a'\n" +
+	"\x05files\x18\x01 \x03(\v2 .cute.multi_agent.v1.FileContentR\x05files\x1a'\n" +
 	"\x05Error\x12\x1e\n" +
 	"\amessage\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\amessageB\b\n" +
 	"\x06result\"\xb7\x05\n" +
 	"\x14ApplyFileDiffsResult\x12M\n" +
-	"\asuccess\x18\x01 \x01(\v21.warp.multi_agent.v1.ApplyFileDiffsResult.SuccessH\x00R\asuccess\x12G\n" +
-	"\x05error\x18\x02 \x01(\v2/.warp.multi_agent.v1.ApplyFileDiffsResult.ErrorH\x00R\x05error\x1a\xd3\x03\n" +
+	"\asuccess\x18\x01 \x01(\v21.cute.multi_agent.v1.ApplyFileDiffsResult.SuccessH\x00R\asuccess\x12G\n" +
+	"\x05error\x18\x02 \x01(\v2/.cute.multi_agent.v1.ApplyFileDiffsResult.ErrorH\x00R\x05error\x1a\xd3\x03\n" +
 	"\aSuccess\x12I\n" +
-	"\rupdated_files\x18\x01 \x03(\v2 .warp.multi_agent.v1.FileContentB\x02\x18\x01R\fupdatedFiles\x12n\n" +
-	"\x10updated_files_v2\x18\x02 \x03(\v2D.warp.multi_agent.v1.ApplyFileDiffsResult.Success.UpdatedFileContentR\x0eupdatedFilesV2\x12b\n" +
-	"\rdeleted_files\x18\x03 \x03(\v2=.warp.multi_agent.v1.ApplyFileDiffsResult.Success.DeletedFileR\fdeletedFiles\x1aw\n" +
+	"\rupdated_files\x18\x01 \x03(\v2 .cute.multi_agent.v1.FileContentB\x02\x18\x01R\fupdatedFiles\x12n\n" +
+	"\x10updated_files_v2\x18\x02 \x03(\v2D.cute.multi_agent.v1.ApplyFileDiffsResult.Success.UpdatedFileContentR\x0eupdatedFilesV2\x12b\n" +
+	"\rdeleted_files\x18\x03 \x03(\v2=.cute.multi_agent.v1.ApplyFileDiffsResult.Success.DeletedFileR\fdeletedFiles\x1aw\n" +
 	"\x12UpdatedFileContent\x124\n" +
-	"\x04file\x18\x01 \x01(\v2 .warp.multi_agent.v1.FileContentR\x04file\x12+\n" +
+	"\x04file\x18\x01 \x01(\v2 .cute.multi_agent.v1.FileContentR\x04file\x12+\n" +
 	"\x12was_edited_by_user\x18\x02 \x01(\bR\x0fwasEditedByUser\x1a0\n" +
 	"\vDeletedFile\x12!\n" +
 	"\tfile_path\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\bfilePath\x1a'\n" +
@@ -37262,19 +37262,19 @@ const file_task_proto_rawDesc = "" +
 	"\baccepted\x18\x01 \x01(\bR\baccepted\"\xeb\x01\n" +
 	"\x11SuggestPlanResult\x124\n" +
 	"\baccepted\x18\x01 \x01(\v2\x16.google.protobuf.EmptyH\x00R\baccepted\x12a\n" +
-	"\x10user_edited_plan\x18\x02 \x01(\v25.warp.multi_agent.v1.SuggestPlanResult.UserEditedPlanH\x00R\x0euserEditedPlan\x1a3\n" +
+	"\x10user_edited_plan\x18\x02 \x01(\v25.cute.multi_agent.v1.SuggestPlanResult.UserEditedPlanH\x00R\x0euserEditedPlan\x1a3\n" +
 	"\x0eUserEditedPlan\x12!\n" +
 	"\tplan_text\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\bplanTextB\b\n" +
 	"\x06result\"\xfc\x03\n" +
 	"\n" +
 	"GrepResult\x12C\n" +
-	"\asuccess\x18\x01 \x01(\v2'.warp.multi_agent.v1.GrepResult.SuccessH\x00R\asuccess\x12=\n" +
-	"\x05error\x18\x02 \x01(\v2%.warp.multi_agent.v1.GrepResult.ErrorH\x00R\x05error\x1a\xb6\x02\n" +
+	"\asuccess\x18\x01 \x01(\v2'.cute.multi_agent.v1.GrepResult.SuccessH\x00R\asuccess\x12=\n" +
+	"\x05error\x18\x02 \x01(\v2%.cute.multi_agent.v1.GrepResult.ErrorH\x00R\x05error\x1a\xb6\x02\n" +
 	"\aSuccess\x12Z\n" +
-	"\rmatched_files\x18\x01 \x03(\v25.warp.multi_agent.v1.GrepResult.Success.GrepFileMatchR\fmatchedFiles\x1a\xce\x01\n" +
+	"\rmatched_files\x18\x01 \x03(\v25.cute.multi_agent.v1.GrepResult.Success.GrepFileMatchR\fmatchedFiles\x1a\xce\x01\n" +
 	"\rGrepFileMatch\x12!\n" +
 	"\tfile_path\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\bfilePath\x12h\n" +
-	"\rmatched_lines\x18\x02 \x03(\v2C.warp.multi_agent.v1.GrepResult.Success.GrepFileMatch.GrepLineMatchR\fmatchedLines\x1a0\n" +
+	"\rmatched_lines\x18\x02 \x03(\v2C.cute.multi_agent.v1.GrepResult.Success.GrepFileMatch.GrepLineMatchR\fmatchedLines\x1a0\n" +
 	"\rGrepLineMatch\x12\x1f\n" +
 	"\vline_number\x18\x01 \x01(\rR\n" +
 	"lineNumber\x1a'\n" +
@@ -37282,18 +37282,18 @@ const file_task_proto_rawDesc = "" +
 	"\amessage\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\amessageB\b\n" +
 	"\x06result\"\x85\x02\n" +
 	"\x0eFileGlobResult\x12G\n" +
-	"\asuccess\x18\x01 \x01(\v2+.warp.multi_agent.v1.FileGlobResult.SuccessH\x00R\asuccess\x12A\n" +
-	"\x05error\x18\x02 \x01(\v2).warp.multi_agent.v1.FileGlobResult.ErrorH\x00R\x05error\x1a4\n" +
+	"\asuccess\x18\x01 \x01(\v2+.cute.multi_agent.v1.FileGlobResult.SuccessH\x00R\asuccess\x12A\n" +
+	"\x05error\x18\x02 \x01(\v2).cute.multi_agent.v1.FileGlobResult.ErrorH\x00R\x05error\x1a4\n" +
 	"\aSuccess\x12)\n" +
 	"\rmatched_files\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\fmatchedFiles\x1a'\n" +
 	"\x05Error\x12\x1e\n" +
 	"\amessage\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\amessageB\b\n" +
 	"\x06result\"\x99\x03\n" +
 	"\x10FileGlobV2Result\x12I\n" +
-	"\asuccess\x18\x01 \x01(\v2-.warp.multi_agent.v1.FileGlobV2Result.SuccessH\x00R\asuccess\x12C\n" +
-	"\x05error\x18\x02 \x01(\v2+.warp.multi_agent.v1.FileGlobV2Result.ErrorH\x00R\x05error\x1a\xc1\x01\n" +
+	"\asuccess\x18\x01 \x01(\v2-.cute.multi_agent.v1.FileGlobV2Result.SuccessH\x00R\asuccess\x12C\n" +
+	"\x05error\x18\x02 \x01(\v2+.cute.multi_agent.v1.FileGlobV2Result.ErrorH\x00R\x05error\x1a\xc1\x01\n" +
 	"\aSuccess\x12`\n" +
-	"\rmatched_files\x18\x01 \x03(\v2;.warp.multi_agent.v1.FileGlobV2Result.Success.FileGlobMatchR\fmatchedFiles\x12 \n" +
+	"\rmatched_files\x18\x01 \x03(\v2;.cute.multi_agent.v1.FileGlobV2Result.Success.FileGlobMatchR\fmatchedFiles\x12 \n" +
 	"\bwarnings\x18\x02 \x01(\tB\x04\x80\xb5\x18\x01R\bwarnings\x1a2\n" +
 	"\rFileGlobMatch\x12!\n" +
 	"\tfile_path\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\bfilePath\x1a'\n" +
@@ -37302,8 +37302,8 @@ const file_task_proto_rawDesc = "" +
 	"\x06result\"\xd0\x02\n" +
 	"\x12MCPResourceContent\x12\x16\n" +
 	"\x03uri\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\x03uri\x12B\n" +
-	"\x04text\x18\x02 \x01(\v2,.warp.multi_agent.v1.MCPResourceContent.TextH\x00R\x04text\x12H\n" +
-	"\x06binary\x18\x03 \x01(\v2..warp.multi_agent.v1.MCPResourceContent.BinaryH\x00R\x06binary\x1aC\n" +
+	"\x04text\x18\x02 \x01(\v2,.cute.multi_agent.v1.MCPResourceContent.TextH\x00R\x04text\x12H\n" +
+	"\x06binary\x18\x03 \x01(\v2..cute.multi_agent.v1.MCPResourceContent.BinaryH\x00R\x06binary\x1aC\n" +
 	"\x04Text\x12\x1e\n" +
 	"\acontent\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\acontent\x12\x1b\n" +
 	"\tmime_type\x18\x02 \x01(\tR\bmimeType\x1a?\n" +
@@ -37312,26 +37312,26 @@ const file_task_proto_rawDesc = "" +
 	"\tmime_type\x18\x02 \x01(\tR\bmimeTypeB\x0e\n" +
 	"\fcontent_type\"\xb4\x02\n" +
 	"\x15ReadMCPResourceResult\x12N\n" +
-	"\asuccess\x18\x01 \x01(\v22.warp.multi_agent.v1.ReadMCPResourceResult.SuccessH\x00R\asuccess\x12H\n" +
-	"\x05error\x18\x02 \x01(\v20.warp.multi_agent.v1.ReadMCPResourceResult.ErrorH\x00R\x05error\x1aN\n" +
+	"\asuccess\x18\x01 \x01(\v22.cute.multi_agent.v1.ReadMCPResourceResult.SuccessH\x00R\asuccess\x12H\n" +
+	"\x05error\x18\x02 \x01(\v20.cute.multi_agent.v1.ReadMCPResourceResult.ErrorH\x00R\x05error\x1aN\n" +
 	"\aSuccess\x12C\n" +
-	"\bcontents\x18\x01 \x03(\v2'.warp.multi_agent.v1.MCPResourceContentR\bcontents\x1a'\n" +
+	"\bcontents\x18\x01 \x03(\v2'.cute.multi_agent.v1.MCPResourceContentR\bcontents\x1a'\n" +
 	"\x05Error\x12\x1e\n" +
 	"\amessage\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\amessageB\b\n" +
 	"\x06result\"\xc3\x02\n" +
 	"$WriteToLongRunningShellCommandResult\x12y\n" +
-	"\x1dlong_running_command_snapshot\x18\x01 \x01(\v24.warp.multi_agent.v1.LongRunningShellCommandSnapshotH\x00R\x1alongRunningCommandSnapshot\x12V\n" +
-	"\x10command_finished\x18\x02 \x01(\v2).warp.multi_agent.v1.ShellCommandFinishedH\x00R\x0fcommandFinished\x12>\n" +
-	"\x05error\x18\x03 \x01(\v2&.warp.multi_agent.v1.ShellCommandErrorH\x00R\x05errorB\b\n" +
+	"\x1dlong_running_command_snapshot\x18\x01 \x01(\v24.cute.multi_agent.v1.LongRunningShellCommandSnapshotH\x00R\x1alongRunningCommandSnapshot\x12V\n" +
+	"\x10command_finished\x18\x02 \x01(\v2).cute.multi_agent.v1.ShellCommandFinishedH\x00R\x0fcommandFinished\x12>\n" +
+	"\x05error\x18\x03 \x01(\v2&.cute.multi_agent.v1.ShellCommandErrorH\x00R\x05errorB\b\n" +
 	"\x06result\"\xc6\x02\n" +
 	"'TransferShellCommandControlToUserResult\x12y\n" +
-	"\x1dlong_running_command_snapshot\x18\x01 \x01(\v24.warp.multi_agent.v1.LongRunningShellCommandSnapshotH\x00R\x1alongRunningCommandSnapshot\x12V\n" +
-	"\x10command_finished\x18\x02 \x01(\v2).warp.multi_agent.v1.ShellCommandFinishedH\x00R\x0fcommandFinished\x12>\n" +
-	"\x05error\x18\x03 \x01(\v2&.warp.multi_agent.v1.ShellCommandErrorH\x00R\x05errorB\b\n" +
+	"\x1dlong_running_command_snapshot\x18\x01 \x01(\v24.cute.multi_agent.v1.LongRunningShellCommandSnapshotH\x00R\x1alongRunningCommandSnapshot\x12V\n" +
+	"\x10command_finished\x18\x02 \x01(\v2).cute.multi_agent.v1.ShellCommandFinishedH\x00R\x0fcommandFinished\x12>\n" +
+	"\x05error\x18\x03 \x01(\v2&.cute.multi_agent.v1.ShellCommandErrorH\x00R\x05errorB\b\n" +
 	"\x06result\"\x93\x02\n" +
 	"\x1cSuggestNewConversationResult\x12X\n" +
-	"\baccepted\x18\x01 \x01(\v2:.warp.multi_agent.v1.SuggestNewConversationResult.AcceptedH\x00R\baccepted\x12X\n" +
-	"\brejected\x18\x02 \x01(\v2:.warp.multi_agent.v1.SuggestNewConversationResult.RejectedH\x00R\brejected\x1a)\n" +
+	"\baccepted\x18\x01 \x01(\v2:.cute.multi_agent.v1.SuggestNewConversationResult.AcceptedH\x00R\baccepted\x12X\n" +
+	"\brejected\x18\x02 \x01(\v2:.cute.multi_agent.v1.SuggestNewConversationResult.RejectedH\x00R\brejected\x1a)\n" +
 	"\bAccepted\x12\x1d\n" +
 	"\n" +
 	"message_id\x18\x01 \x01(\tR\tmessageId\x1a\n" +
@@ -37349,14 +37349,14 @@ const file_task_proto_rawDesc = "" +
 	"\x12denylisted_command\x18\x01 \x01(\v2\x16.google.protobuf.EmptyH\x00R\x11denylistedCommandB\b\n" +
 	"\x06reason\"\x9a\x05\n" +
 	"\x11CallMCPToolResult\x12J\n" +
-	"\asuccess\x18\x01 \x01(\v2..warp.multi_agent.v1.CallMCPToolResult.SuccessH\x00R\asuccess\x12D\n" +
-	"\x05error\x18\x02 \x01(\v2,.warp.multi_agent.v1.CallMCPToolResult.ErrorH\x00R\x05error\x1a\xbf\x03\n" +
+	"\asuccess\x18\x01 \x01(\v2..cute.multi_agent.v1.CallMCPToolResult.SuccessH\x00R\asuccess\x12D\n" +
+	"\x05error\x18\x02 \x01(\v2,.cute.multi_agent.v1.CallMCPToolResult.ErrorH\x00R\x05error\x1a\xbf\x03\n" +
 	"\aSuccess\x12O\n" +
-	"\aresults\x18\x01 \x03(\v25.warp.multi_agent.v1.CallMCPToolResult.Success.ResultR\aresults\x1a\xe2\x02\n" +
+	"\aresults\x18\x01 \x03(\v25.cute.multi_agent.v1.CallMCPToolResult.Success.ResultR\aresults\x1a\xe2\x02\n" +
 	"\x06Result\x12P\n" +
-	"\x04text\x18\x01 \x01(\v2:.warp.multi_agent.v1.CallMCPToolResult.Success.Result.TextH\x00R\x04text\x12S\n" +
-	"\x05image\x18\x02 \x01(\v2;.warp.multi_agent.v1.CallMCPToolResult.Success.Result.ImageH\x00R\x05image\x12E\n" +
-	"\bresource\x18\x03 \x01(\v2'.warp.multi_agent.v1.MCPResourceContentH\x00R\bresource\x1a \n" +
+	"\x04text\x18\x01 \x01(\v2:.cute.multi_agent.v1.CallMCPToolResult.Success.Result.TextH\x00R\x04text\x12S\n" +
+	"\x05image\x18\x02 \x01(\v2;.cute.multi_agent.v1.CallMCPToolResult.Success.Result.ImageH\x00R\x05image\x12E\n" +
+	"\bresource\x18\x03 \x01(\v2'.cute.multi_agent.v1.MCPResourceContentH\x00R\bresource\x1a \n" +
 	"\x04Text\x12\x18\n" +
 	"\x04text\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\x04text\x1a>\n" +
 	"\x05Image\x12\x18\n" +
@@ -37373,39 +37373,39 @@ const file_task_proto_rawDesc = "" +
 	"\x14OpenCodeReviewResult\"\x13\n" +
 	"\x11InitProjectResult\"\xad\x02\n" +
 	"\x13ReadDocumentsResult\x12L\n" +
-	"\asuccess\x18\x01 \x01(\v20.warp.multi_agent.v1.ReadDocumentsResult.SuccessH\x00R\asuccess\x12F\n" +
-	"\x05error\x18\x02 \x01(\v2..warp.multi_agent.v1.ReadDocumentsResult.ErrorH\x00R\x05error\x1aM\n" +
+	"\asuccess\x18\x01 \x01(\v20.cute.multi_agent.v1.ReadDocumentsResult.SuccessH\x00R\asuccess\x12F\n" +
+	"\x05error\x18\x02 \x01(\v2..cute.multi_agent.v1.ReadDocumentsResult.ErrorH\x00R\x05error\x1aM\n" +
 	"\aSuccess\x12B\n" +
-	"\tdocuments\x18\x01 \x03(\v2$.warp.multi_agent.v1.DocumentContentR\tdocuments\x1a'\n" +
+	"\tdocuments\x18\x01 \x03(\v2$.cute.multi_agent.v1.DocumentContentR\tdocuments\x1a'\n" +
 	"\x05Error\x12\x1e\n" +
 	"\amessage\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\amessageB\b\n" +
 	"\x06result\"\xbc\x02\n" +
 	"\x13EditDocumentsResult\x12L\n" +
-	"\asuccess\x18\x01 \x01(\v20.warp.multi_agent.v1.EditDocumentsResult.SuccessH\x00R\asuccess\x12F\n" +
-	"\x05error\x18\x02 \x01(\v2..warp.multi_agent.v1.EditDocumentsResult.ErrorH\x00R\x05error\x1a\\\n" +
+	"\asuccess\x18\x01 \x01(\v20.cute.multi_agent.v1.EditDocumentsResult.SuccessH\x00R\asuccess\x12F\n" +
+	"\x05error\x18\x02 \x01(\v2..cute.multi_agent.v1.EditDocumentsResult.ErrorH\x00R\x05error\x1a\\\n" +
 	"\aSuccess\x12Q\n" +
-	"\x11updated_documents\x18\x01 \x03(\v2$.warp.multi_agent.v1.DocumentContentR\x10updatedDocuments\x1a'\n" +
+	"\x11updated_documents\x18\x01 \x03(\v2$.cute.multi_agent.v1.DocumentContentR\x10updatedDocuments\x1a'\n" +
 	"\x05Error\x12\x1e\n" +
 	"\amessage\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\amessageB\b\n" +
 	"\x06result\"\xc2\x02\n" +
 	"\x15CreateDocumentsResult\x12N\n" +
-	"\asuccess\x18\x01 \x01(\v22.warp.multi_agent.v1.CreateDocumentsResult.SuccessH\x00R\asuccess\x12H\n" +
-	"\x05error\x18\x02 \x01(\v20.warp.multi_agent.v1.CreateDocumentsResult.ErrorH\x00R\x05error\x1a\\\n" +
+	"\asuccess\x18\x01 \x01(\v22.cute.multi_agent.v1.CreateDocumentsResult.SuccessH\x00R\asuccess\x12H\n" +
+	"\x05error\x18\x02 \x01(\v20.cute.multi_agent.v1.CreateDocumentsResult.ErrorH\x00R\x05error\x1a\\\n" +
 	"\aSuccess\x12Q\n" +
-	"\x11created_documents\x18\x01 \x03(\v2$.warp.multi_agent.v1.DocumentContentR\x10createdDocuments\x1a'\n" +
+	"\x11created_documents\x18\x01 \x03(\v2$.cute.multi_agent.v1.DocumentContentR\x10createdDocuments\x1a'\n" +
 	"\x05Error\x12\x1e\n" +
 	"\amessage\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\amessageB\b\n" +
 	"\x06result\"\xdb\x02\n" +
 	"\x1cReadShellCommandOutputResult\x12\x1e\n" +
 	"\acommand\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\acommand\x12y\n" +
-	"\x1dlong_running_command_snapshot\x18\x02 \x01(\v24.warp.multi_agent.v1.LongRunningShellCommandSnapshotH\x00R\x1alongRunningCommandSnapshot\x12V\n" +
-	"\x10command_finished\x18\x03 \x01(\v2).warp.multi_agent.v1.ShellCommandFinishedH\x00R\x0fcommandFinished\x12>\n" +
-	"\x05error\x18\x04 \x01(\v2&.warp.multi_agent.v1.ShellCommandErrorH\x00R\x05errorB\b\n" +
+	"\x1dlong_running_command_snapshot\x18\x02 \x01(\v24.cute.multi_agent.v1.LongRunningShellCommandSnapshotH\x00R\x1alongRunningCommandSnapshot\x12V\n" +
+	"\x10command_finished\x18\x03 \x01(\v2).cute.multi_agent.v1.ShellCommandFinishedH\x00R\x0fcommandFinished\x12>\n" +
+	"\x05error\x18\x04 \x01(\v2&.cute.multi_agent.v1.ShellCommandErrorH\x00R\x05errorB\b\n" +
 	"\x06result\"\xa1\x02\n" +
 	"\x1aInsertReviewCommentsResult\x12!\n" +
 	"\trepo_path\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\brepoPath\x12S\n" +
-	"\asuccess\x18\x02 \x01(\v27.warp.multi_agent.v1.InsertReviewCommentsResult.SuccessH\x00R\asuccess\x12M\n" +
-	"\x05error\x18\x03 \x01(\v25.warp.multi_agent.v1.InsertReviewCommentsResult.ErrorH\x00R\x05error\x1a\t\n" +
+	"\asuccess\x18\x02 \x01(\v27.cute.multi_agent.v1.InsertReviewCommentsResult.SuccessH\x00R\asuccess\x12M\n" +
+	"\x05error\x18\x03 \x01(\v25.cute.multi_agent.v1.InsertReviewCommentsResult.ErrorH\x00R\x05error\x1a\t\n" +
 	"\aSuccess\x1a'\n" +
 	"\x05Error\x12\x1e\n" +
 	"\amessage\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\amessageB\b\n" +
@@ -37414,21 +37414,21 @@ const file_task_proto_rawDesc = "" +
 	"\x01x\x18\x01 \x01(\x05R\x01x\x12\f\n" +
 	"\x01y\x18\x02 \x01(\x05R\x01y\"\xee\x02\n" +
 	"\x11UseComputerResult\x12J\n" +
-	"\asuccess\x18\x01 \x01(\v2..warp.multi_agent.v1.UseComputerResult.SuccessH\x00R\asuccess\x12D\n" +
-	"\x05error\x18\x02 \x01(\v2,.warp.multi_agent.v1.UseComputerResult.ErrorH\x00R\x05error\x1a\x93\x01\n" +
+	"\asuccess\x18\x01 \x01(\v2..cute.multi_agent.v1.UseComputerResult.SuccessH\x00R\asuccess\x12D\n" +
+	"\x05error\x18\x02 \x01(\v2,.cute.multi_agent.v1.UseComputerResult.ErrorH\x00R\x05error\x1a\x93\x01\n" +
 	"\aSuccess\x12=\n" +
 	"\n" +
-	"screenshot\x18\x01 \x01(\v2\x1d.warp.multi_agent.v1.RawImageR\n" +
+	"screenshot\x18\x01 \x01(\v2\x1d.cute.multi_agent.v1.RawImageR\n" +
 	"screenshot\x12I\n" +
-	"\x0fcursor_position\x18\x02 \x01(\v2 .warp.multi_agent.v1.CoordinatesR\x0ecursorPosition\x1a'\n" +
+	"\x0fcursor_position\x18\x02 \x01(\v2 .cute.multi_agent.v1.CoordinatesR\x0ecursorPosition\x1a'\n" +
 	"\x05Error\x12\x1e\n" +
 	"\amessage\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\amessageB\b\n" +
 	"\x06result\"\x99\x02\n" +
 	"\x0fReadSkillResult\x12H\n" +
-	"\asuccess\x18\x01 \x01(\v2,.warp.multi_agent.v1.ReadSkillResult.SuccessH\x00R\asuccess\x12B\n" +
-	"\x05error\x18\x02 \x01(\v2*.warp.multi_agent.v1.ReadSkillResult.ErrorH\x00R\x05error\x1aE\n" +
+	"\asuccess\x18\x01 \x01(\v2,.cute.multi_agent.v1.ReadSkillResult.SuccessH\x00R\asuccess\x12B\n" +
+	"\x05error\x18\x02 \x01(\v2*.cute.multi_agent.v1.ReadSkillResult.ErrorH\x00R\x05error\x1aE\n" +
 	"\aSuccess\x12:\n" +
-	"\acontent\x18\x01 \x01(\v2 .warp.multi_agent.v1.FileContentR\acontent\x1a'\n" +
+	"\acontent\x18\x01 \x01(\v2 .cute.multi_agent.v1.FileContentR\acontent\x1a'\n" +
 	"\x05Error\x12\x1e\n" +
 	"\amessage\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\amessageB\b\n" +
 	"\x06result\"J\n" +
@@ -37436,13 +37436,13 @@ const file_task_proto_rawDesc = "" +
 	"\bwidth_px\x18\x01 \x01(\x05R\awidthPx\x12\x1b\n" +
 	"\theight_px\x18\x02 \x01(\x05R\bheightPx\"\xa4\x05\n" +
 	"\x18RequestComputerUseResult\x12T\n" +
-	"\bapproved\x18\x01 \x01(\v26.warp.multi_agent.v1.RequestComputerUseResult.ApprovedH\x00R\bapproved\x12T\n" +
-	"\brejected\x18\x02 \x01(\v26.warp.multi_agent.v1.RequestComputerUseResult.RejectedH\x00R\brejected\x12K\n" +
-	"\x05error\x18\x03 \x01(\v23.warp.multi_agent.v1.RequestComputerUseResult.ErrorH\x00R\x05error\x1a\xcf\x02\n" +
+	"\bapproved\x18\x01 \x01(\v26.cute.multi_agent.v1.RequestComputerUseResult.ApprovedH\x00R\bapproved\x12T\n" +
+	"\brejected\x18\x02 \x01(\v26.cute.multi_agent.v1.RequestComputerUseResult.RejectedH\x00R\brejected\x12K\n" +
+	"\x05error\x18\x03 \x01(\v23.cute.multi_agent.v1.RequestComputerUseResult.ErrorH\x00R\x05error\x1a\xcf\x02\n" +
 	"\bApproved\x12R\n" +
-	"\x11screen_dimensions\x18\x01 \x01(\v2%.warp.multi_agent.v1.ScreenDimensionsR\x10screenDimensions\x12L\n" +
-	"\x12initial_screenshot\x18\x02 \x01(\v2\x1d.warp.multi_agent.v1.RawImageR\x11initialScreenshot\x12[\n" +
-	"\bplatform\x18\x03 \x01(\x0e2?.warp.multi_agent.v1.RequestComputerUseResult.Approved.PlatformR\bplatform\"D\n" +
+	"\x11screen_dimensions\x18\x01 \x01(\v2%.cute.multi_agent.v1.ScreenDimensionsR\x10screenDimensions\x12L\n" +
+	"\x12initial_screenshot\x18\x02 \x01(\v2\x1d.cute.multi_agent.v1.RawImageR\x11initialScreenshot\x12[\n" +
+	"\bplatform\x18\x03 \x01(\x0e2?.cute.multi_agent.v1.RequestComputerUseResult.Approved.PlatformR\bplatform\"D\n" +
 	"\bPlatform\x12\t\n" +
 	"\x05MACOS\x10\x00\x12\v\n" +
 	"\aWINDOWS\x10\x01\x12\r\n" +
@@ -37454,8 +37454,8 @@ const file_task_proto_rawDesc = "" +
 	"\amessage\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\amessageB\b\n" +
 	"\x06result\"\xa9\x02\n" +
 	"\x17FetchConversationResult\x12P\n" +
-	"\asuccess\x18\x01 \x01(\v24.warp.multi_agent.v1.FetchConversationResult.SuccessH\x00R\asuccess\x12J\n" +
-	"\x05error\x18\x02 \x01(\v22.warp.multi_agent.v1.FetchConversationResult.ErrorH\x00R\x05error\x1a=\n" +
+	"\asuccess\x18\x01 \x01(\v24.cute.multi_agent.v1.FetchConversationResult.SuccessH\x00R\asuccess\x12J\n" +
+	"\x05error\x18\x02 \x01(\v22.cute.multi_agent.v1.FetchConversationResult.ErrorH\x00R\x05error\x1a=\n" +
 	"\aSuccess\x12%\n" +
 	"\x0edirectory_path\x18\x02 \x01(\tR\rdirectoryPathJ\x04\b\x01\x10\x02R\x05tasks\x1a'\n" +
 	"\x05Error\x12\x1e\n" +
@@ -37472,20 +37472,20 @@ const file_task_proto_rawDesc = "" +
 	"StartAgent\x12\x18\n" +
 	"\x04name\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\x04name\x12\x1c\n" +
 	"\x06prompt\x18\x02 \x01(\tB\x04\x80\xb5\x18\x01R\x06prompt\x12l\n" +
-	"\x16lifecycle_subscription\x18\x03 \x01(\v25.warp.multi_agent.v1.StartAgent.LifecycleSubscriptionR\x15lifecycleSubscription\x12T\n" +
-	"\x0eexecution_mode\x18\x04 \x01(\v2-.warp.multi_agent.v1.StartAgent.ExecutionModeR\rexecutionMode\x1aa\n" +
+	"\x16lifecycle_subscription\x18\x03 \x01(\v25.cute.multi_agent.v1.StartAgent.LifecycleSubscriptionR\x15lifecycleSubscription\x12T\n" +
+	"\x0eexecution_mode\x18\x04 \x01(\v2-.cute.multi_agent.v1.StartAgent.ExecutionModeR\rexecutionMode\x1aa\n" +
 	"\x15LifecycleSubscription\x12H\n" +
-	"\vevent_types\x18\x01 \x03(\x0e2'.warp.multi_agent.v1.LifecycleEventTypeR\n" +
+	"\vevent_types\x18\x01 \x03(\x0e2'.cute.multi_agent.v1.LifecycleEventTypeR\n" +
 	"eventTypes\x1a\xc8\x01\n" +
 	"\rExecutionMode\x12.\n" +
 	"\x05local\x18\x01 \x01(\v2\x16.google.protobuf.EmptyH\x00R\x05local\x12N\n" +
-	"\x06remote\x18\x02 \x01(\v24.warp.multi_agent.v1.StartAgent.ExecutionMode.RemoteH\x00R\x06remote\x1a/\n" +
+	"\x06remote\x18\x02 \x01(\v24.cute.multi_agent.v1.StartAgent.ExecutionMode.RemoteH\x00R\x06remote\x1a/\n" +
 	"\x06Remote\x12%\n" +
 	"\x0eenvironment_id\x18\x01 \x01(\tR\renvironmentIdB\x06\n" +
 	"\x04mode\"\xf1\x01\n" +
 	"\x10StartAgentResult\x12I\n" +
-	"\asuccess\x18\x01 \x01(\v2-.warp.multi_agent.v1.StartAgentResult.SuccessH\x00R\asuccess\x12C\n" +
-	"\x05error\x18\x02 \x01(\v2+.warp.multi_agent.v1.StartAgentResult.ErrorH\x00R\x05error\x1a$\n" +
+	"\asuccess\x18\x01 \x01(\v2-.cute.multi_agent.v1.StartAgentResult.SuccessH\x00R\asuccess\x12C\n" +
+	"\x05error\x18\x02 \x01(\v2+.cute.multi_agent.v1.StartAgentResult.ErrorH\x00R\x05error\x1a$\n" +
 	"\aSuccess\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x1a\x1d\n" +
 	"\x05Error\x12\x14\n" +
@@ -37494,31 +37494,31 @@ const file_task_proto_rawDesc = "" +
 	"\fStartAgentV2\x12\x18\n" +
 	"\x04name\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\x04name\x12\x1c\n" +
 	"\x06prompt\x18\x02 \x01(\tB\x04\x80\xb5\x18\x01R\x06prompt\x12n\n" +
-	"\x16lifecycle_subscription\x18\x03 \x01(\v27.warp.multi_agent.v1.StartAgentV2.LifecycleSubscriptionR\x15lifecycleSubscription\x12V\n" +
-	"\x0eexecution_mode\x18\x04 \x01(\v2/.warp.multi_agent.v1.StartAgentV2.ExecutionModeR\rexecutionMode\x1aa\n" +
+	"\x16lifecycle_subscription\x18\x03 \x01(\v27.cute.multi_agent.v1.StartAgentV2.LifecycleSubscriptionR\x15lifecycleSubscription\x12V\n" +
+	"\x0eexecution_mode\x18\x04 \x01(\v2/.cute.multi_agent.v1.StartAgentV2.ExecutionModeR\rexecutionMode\x1aa\n" +
 	"\x15LifecycleSubscription\x12H\n" +
-	"\vevent_types\x18\x01 \x03(\x0e2'.warp.multi_agent.v1.LifecycleEventTypeR\n" +
+	"\vevent_types\x18\x01 \x03(\x0e2'.cute.multi_agent.v1.LifecycleEventTypeR\n" +
 	"eventTypes\x1a\xf9\x04\n" +
 	"\rExecutionMode\x12M\n" +
-	"\x05local\x18\x01 \x01(\v25.warp.multi_agent.v1.StartAgentV2.ExecutionMode.LocalH\x00R\x05local\x12P\n" +
-	"\x06remote\x18\x02 \x01(\v26.warp.multi_agent.v1.StartAgentV2.ExecutionMode.RemoteH\x00R\x06remote\x1a\x1d\n" +
+	"\x05local\x18\x01 \x01(\v25.cute.multi_agent.v1.StartAgentV2.ExecutionMode.LocalH\x00R\x05local\x12P\n" +
+	"\x06remote\x18\x02 \x01(\v26.cute.multi_agent.v1.StartAgentV2.ExecutionMode.RemoteH\x00R\x06remote\x1a\x1d\n" +
 	"\aHarness\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x1aZ\n" +
 	"\x05Local\x12Q\n" +
-	"\aharness\x18\x01 \x01(\v27.warp.multi_agent.v1.StartAgentV2.ExecutionMode.HarnessR\aharness\x1a\xc3\x02\n" +
+	"\aharness\x18\x01 \x01(\v27.cute.multi_agent.v1.StartAgentV2.ExecutionMode.HarnessR\aharness\x1a\xc3\x02\n" +
 	"\x06Remote\x12%\n" +
 	"\x0eenvironment_id\x18\x01 \x01(\tR\renvironmentId\x125\n" +
-	"\x06skills\x18\x02 \x03(\v2\x1d.warp.multi_agent.v1.SkillRefR\x06skills\x12\x19\n" +
+	"\x06skills\x18\x02 \x03(\v2\x1d.cute.multi_agent.v1.SkillRefR\x06skills\x12\x19\n" +
 	"\bmodel_id\x18\x03 \x01(\tR\amodelId\x120\n" +
 	"\x14computer_use_enabled\x18\x04 \x01(\bR\x12computerUseEnabled\x12\x1f\n" +
 	"\vworker_host\x18\x05 \x01(\tR\n" +
 	"workerHost\x12Q\n" +
-	"\aharness\x18\x06 \x01(\v27.warp.multi_agent.v1.StartAgentV2.ExecutionMode.HarnessR\aharness\x12\x1a\n" +
+	"\aharness\x18\x06 \x01(\v27.cute.multi_agent.v1.StartAgentV2.ExecutionMode.HarnessR\aharness\x12\x1a\n" +
 	"\x05title\x18\a \x01(\tB\x04\x80\xb5\x18\x01R\x05titleB\x06\n" +
 	"\x04mode\"\xf7\x01\n" +
 	"\x12StartAgentV2Result\x12K\n" +
-	"\asuccess\x18\x01 \x01(\v2/.warp.multi_agent.v1.StartAgentV2Result.SuccessH\x00R\asuccess\x12E\n" +
-	"\x05error\x18\x02 \x01(\v2-.warp.multi_agent.v1.StartAgentV2Result.ErrorH\x00R\x05error\x1a$\n" +
+	"\asuccess\x18\x01 \x01(\v2/.cute.multi_agent.v1.StartAgentV2Result.SuccessH\x00R\asuccess\x12E\n" +
+	"\x05error\x18\x02 \x01(\v2-.cute.multi_agent.v1.StartAgentV2Result.ErrorH\x00R\x05error\x1a$\n" +
 	"\aSuccess\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x1a\x1d\n" +
 	"\x05Error\x12\x14\n" +
@@ -37528,12 +37528,12 @@ const file_task_proto_rawDesc = "" +
 	"\asummary\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\asummary\x12%\n" +
 	"\vbase_prompt\x18\x02 \x01(\tB\x04\x80\xb5\x18\x01R\n" +
 	"basePrompt\x125\n" +
-	"\x06skills\x18\x03 \x03(\v2\x1d.warp.multi_agent.v1.SkillRefR\x06skills\x12\x19\n" +
+	"\x06skills\x18\x03 \x03(\v2\x1d.cute.multi_agent.v1.SkillRefR\x06skills\x12\x19\n" +
 	"\bmodel_id\x18\x04 \x01(\tR\amodelId\x126\n" +
-	"\aharness\x18\x05 \x01(\v2\x1c.warp.multi_agent.v1.HarnessR\aharness\x12<\n" +
-	"\x05local\x18\x06 \x01(\v2$.warp.multi_agent.v1.RunAgents.LocalH\x00R\x05local\x12?\n" +
-	"\x06remote\x18\a \x01(\v2%.warp.multi_agent.v1.RunAgents.RemoteH\x00R\x06remote\x12Y\n" +
-	"\x11agent_run_configs\x18\b \x03(\v2-.warp.multi_agent.v1.RunAgents.AgentRunConfigR\x0fagentRunConfigs\x12\x17\n" +
+	"\aharness\x18\x05 \x01(\v2\x1c.cute.multi_agent.v1.HarnessR\aharness\x12<\n" +
+	"\x05local\x18\x06 \x01(\v2$.cute.multi_agent.v1.RunAgents.LocalH\x00R\x05local\x12?\n" +
+	"\x06remote\x18\a \x01(\v2%.cute.multi_agent.v1.RunAgents.RemoteH\x00R\x06remote\x12Y\n" +
+	"\x11agent_run_configs\x18\b \x03(\v2-.cute.multi_agent.v1.RunAgents.AgentRunConfigR\x0fagentRunConfigs\x12\x17\n" +
 	"\aplan_id\x18\t \x01(\tR\x06planId\x1a\a\n" +
 	"\x05Local\x1a\x82\x01\n" +
 	"\x06Remote\x12%\n" +
@@ -37547,24 +37547,24 @@ const file_task_proto_rawDesc = "" +
 	"\x05title\x18\x03 \x01(\tB\x04\x80\xb5\x18\x01R\x05titleB\x10\n" +
 	"\x0eexecution_mode\"\xd4\a\n" +
 	"\x0fRunAgentsResult\x12K\n" +
-	"\blaunched\x18\x01 \x01(\v2-.warp.multi_agent.v1.RunAgentsResult.LaunchedH\x00R\blaunched\x12E\n" +
-	"\x06denied\x18\x02 \x01(\v2+.warp.multi_agent.v1.RunAgentsResult.DeniedH\x00R\x06denied\x12H\n" +
-	"\afailure\x18\x03 \x01(\v2,.warp.multi_agent.v1.RunAgentsResult.FailureH\x00R\afailure\x1a*\n" +
+	"\blaunched\x18\x01 \x01(\v2-.cute.multi_agent.v1.RunAgentsResult.LaunchedH\x00R\blaunched\x12E\n" +
+	"\x06denied\x18\x02 \x01(\v2+.cute.multi_agent.v1.RunAgentsResult.DeniedH\x00R\x06denied\x12H\n" +
+	"\afailure\x18\x03 \x01(\v2,.cute.multi_agent.v1.RunAgentsResult.FailureH\x00R\afailure\x1a*\n" +
 	"\rLaunchedAgent\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x1a)\n" +
 	"\vFailedAgent\x12\x1a\n" +
 	"\x05error\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\x05error\x1a\xd0\x01\n" +
 	"\fAgentOutcome\x12\x18\n" +
 	"\x04name\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\x04name\x12P\n" +
-	"\blaunched\x18\x02 \x01(\v22.warp.multi_agent.v1.RunAgentsResult.LaunchedAgentH\x00R\blaunched\x12J\n" +
-	"\x06failed\x18\x03 \x01(\v20.warp.multi_agent.v1.RunAgentsResult.FailedAgentH\x00R\x06failedB\b\n" +
+	"\blaunched\x18\x02 \x01(\v22.cute.multi_agent.v1.RunAgentsResult.LaunchedAgentH\x00R\blaunched\x12J\n" +
+	"\x06failed\x18\x03 \x01(\v20.cute.multi_agent.v1.RunAgentsResult.FailedAgentH\x00R\x06failedB\b\n" +
 	"\x06result\x1a\xe4\x02\n" +
 	"\bLaunched\x12*\n" +
 	"\x11resolved_model_id\x18\x01 \x01(\tR\x0fresolvedModelId\x12G\n" +
-	"\x10resolved_harness\x18\x02 \x01(\v2\x1c.warp.multi_agent.v1.HarnessR\x0fresolvedHarness\x12<\n" +
-	"\x05local\x18\x03 \x01(\v2$.warp.multi_agent.v1.RunAgents.LocalH\x00R\x05local\x12?\n" +
-	"\x06remote\x18\x04 \x01(\v2%.warp.multi_agent.v1.RunAgents.RemoteH\x00R\x06remote\x12I\n" +
-	"\x06agents\x18\x05 \x03(\v21.warp.multi_agent.v1.RunAgentsResult.AgentOutcomeR\x06agentsB\x19\n" +
+	"\x10resolved_harness\x18\x02 \x01(\v2\x1c.cute.multi_agent.v1.HarnessR\x0fresolvedHarness\x12<\n" +
+	"\x05local\x18\x03 \x01(\v2$.cute.multi_agent.v1.RunAgents.LocalH\x00R\x05local\x12?\n" +
+	"\x06remote\x18\x04 \x01(\v2%.cute.multi_agent.v1.RunAgents.RemoteH\x00R\x06remote\x12I\n" +
+	"\x06agents\x18\x05 \x03(\v21.cute.multi_agent.v1.RunAgentsResult.AgentOutcomeR\x06agentsB\x19\n" +
 	"\x17resolved_execution_mode\x1a \n" +
 	"\x06Denied\x12\x16\n" +
 	"\x06reason\x18\x01 \x01(\tR\x06reason\x1a%\n" +
@@ -37576,8 +37576,8 @@ const file_task_proto_rawDesc = "" +
 	"\asubject\x18\x02 \x01(\tB\x04\x80\xb5\x18\x01R\asubject\x12\x1e\n" +
 	"\amessage\x18\x03 \x01(\tB\x04\x80\xb5\x18\x01R\amessage\"\x97\x02\n" +
 	"\x18SendMessageToAgentResult\x12Q\n" +
-	"\asuccess\x18\x01 \x01(\v25.warp.multi_agent.v1.SendMessageToAgentResult.SuccessH\x00R\asuccess\x12K\n" +
-	"\x05error\x18\x02 \x01(\v23.warp.multi_agent.v1.SendMessageToAgentResult.ErrorH\x00R\x05error\x1a(\n" +
+	"\asuccess\x18\x01 \x01(\v25.cute.multi_agent.v1.SendMessageToAgentResult.SuccessH\x00R\asuccess\x12K\n" +
+	"\x05error\x18\x02 \x01(\v23.cute.multi_agent.v1.SendMessageToAgentResult.ErrorH\x00R\x05error\x1a(\n" +
 	"\aSuccess\x12\x1d\n" +
 	"\n" +
 	"message_id\x18\x01 \x01(\tR\tmessageId\x1a'\n" +
@@ -37585,11 +37585,11 @@ const file_task_proto_rawDesc = "" +
 	"\amessage\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\amessageB\b\n" +
 	"\x06result\"\x9b\x04\n" +
 	"\x0fAskUserQuestion\x12K\n" +
-	"\tquestions\x18\x01 \x03(\v2-.warp.multi_agent.v1.AskUserQuestion.QuestionR\tquestions\x1a\x1e\n" +
+	"\tquestions\x18\x01 \x03(\v2-.cute.multi_agent.v1.AskUserQuestion.QuestionR\tquestions\x1a\x1e\n" +
 	"\x06Option\x12\x14\n" +
 	"\x05label\x18\x01 \x01(\tR\x05label\x1a\xdf\x01\n" +
 	"\x0eMultipleChoice\x12E\n" +
-	"\aoptions\x18\x01 \x03(\v2+.warp.multi_agent.v1.AskUserQuestion.OptionR\aoptions\x128\n" +
+	"\aoptions\x18\x01 \x03(\v2+.cute.multi_agent.v1.AskUserQuestion.OptionR\aoptions\x128\n" +
 	"\x18recommended_option_index\x18\x02 \x01(\x05R\x16recommendedOptionIndex\x12%\n" +
 	"\x0eis_multiselect\x18\x03 \x01(\bR\risMultiselect\x12%\n" +
 	"\x0esupports_other\x18\x04 \x01(\bR\rsupportsOther\x1a\xb8\x01\n" +
@@ -37597,20 +37597,20 @@ const file_task_proto_rawDesc = "" +
 	"\vquestion_id\x18\x01 \x01(\tR\n" +
 	"questionId\x12\x1a\n" +
 	"\bquestion\x18\x02 \x01(\tR\bquestion\x12^\n" +
-	"\x0fmultiple_choice\x18\x03 \x01(\v23.warp.multi_agent.v1.AskUserQuestion.MultipleChoiceH\x00R\x0emultipleChoiceB\x0f\n" +
+	"\x0fmultiple_choice\x18\x03 \x01(\v23.cute.multi_agent.v1.AskUserQuestion.MultipleChoiceH\x00R\x0emultipleChoiceB\x0f\n" +
 	"\rquestion_type\"\x81\x05\n" +
 	"\x15AskUserQuestionResult\x12N\n" +
-	"\asuccess\x18\x01 \x01(\v22.warp.multi_agent.v1.AskUserQuestionResult.SuccessH\x00R\asuccess\x12H\n" +
-	"\x05error\x18\x02 \x01(\v20.warp.multi_agent.v1.AskUserQuestionResult.ErrorH\x00R\x05error\x1aZ\n" +
+	"\asuccess\x18\x01 \x01(\v22.cute.multi_agent.v1.AskUserQuestionResult.SuccessH\x00R\asuccess\x12H\n" +
+	"\x05error\x18\x02 \x01(\v20.cute.multi_agent.v1.AskUserQuestionResult.ErrorH\x00R\x05error\x1aZ\n" +
 	"\aSuccess\x12O\n" +
-	"\aanswers\x18\x01 \x03(\v25.warp.multi_agent.v1.AskUserQuestionResult.AnswerItemR\aanswers\x1a!\n" +
+	"\aanswers\x18\x01 \x03(\v25.cute.multi_agent.v1.AskUserQuestionResult.AnswerItemR\aanswers\x1a!\n" +
 	"\x05Error\x12\x18\n" +
 	"\amessage\x18\x01 \x01(\tR\amessage\x1a\xc4\x02\n" +
 	"\n" +
 	"AnswerItem\x12\x1f\n" +
 	"\vquestion_id\x18\x01 \x01(\tR\n" +
 	"questionId\x12u\n" +
-	"\x0fmultiple_choice\x18\x02 \x01(\v2J.warp.multi_agent.v1.AskUserQuestionResult.AnswerItem.MultipleChoiceAnswerH\x00R\x0emultipleChoice\x122\n" +
+	"\x0fmultiple_choice\x18\x02 \x01(\v2J.cute.multi_agent.v1.AskUserQuestionResult.AnswerItem.MultipleChoiceAnswerH\x00R\x0emultipleChoice\x122\n" +
 	"\askipped\x18\x03 \x01(\v2\x16.google.protobuf.EmptyH\x00R\askipped\x1a`\n" +
 	"\x14MultipleChoiceAnswer\x12)\n" +
 	"\x10selected_options\x18\x01 \x03(\tR\x0fselectedOptions\x12\x1d\n" +
@@ -37619,11 +37619,11 @@ const file_task_proto_rawDesc = "" +
 	"\x06answerB\b\n" +
 	"\x06result\"r\n" +
 	"\x12UploadFileArtifact\x12:\n" +
-	"\x04file\x18\x01 \x01(\v2&.warp.multi_agent.v1.FilePathReferenceR\x04file\x12 \n" +
+	"\x04file\x18\x01 \x01(\v2&.cute.multi_agent.v1.FilePathReferenceR\x04file\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\"\xd7\x02\n" +
 	"\x18UploadFileArtifactResult\x12Q\n" +
-	"\asuccess\x18\x01 \x01(\v25.warp.multi_agent.v1.UploadFileArtifactResult.SuccessH\x00R\asuccess\x12K\n" +
-	"\x05error\x18\x02 \x01(\v23.warp.multi_agent.v1.UploadFileArtifactResult.ErrorH\x00R\x05error\x1ah\n" +
+	"\asuccess\x18\x01 \x01(\v25.cute.multi_agent.v1.UploadFileArtifactResult.SuccessH\x00R\asuccess\x12K\n" +
+	"\x05error\x18\x02 \x01(\v23.cute.multi_agent.v1.UploadFileArtifactResult.ErrorH\x00R\x05error\x1ah\n" +
 	"\aSuccess\x12!\n" +
 	"\fartifact_uid\x18\x01 \x01(\tR\vartifactUid\x12\x1b\n" +
 	"\tmime_type\x18\x02 \x01(\tR\bmimeType\x12\x1d\n" +
@@ -37633,15 +37633,15 @@ const file_task_proto_rawDesc = "" +
 	"\amessage\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01R\amessageB\b\n" +
 	"\x06result\"\xf8\x05\n" +
 	"\x1bPassiveSuggestionResultType\x12a\n" +
-	"\x16executed_shell_command\x18\x01 \x01(\v2).warp.multi_agent.v1.ExecutedShellCommandH\x00R\x14executedShellCommand\x12\x83\x01\n" +
-	"\x18agent_response_completed\x18\x02 \x01(\v2G.warp.multi_agent.v1.PassiveSuggestionResultType.AgentResponseCompletedH\x00R\x16agentResponseCompleted\x12Q\n" +
-	"\x06prompt\x18\x03 \x01(\v27.warp.multi_agent.v1.PassiveSuggestionResultType.PromptH\x01R\x06prompt\x12X\n" +
-	"\tcode_diff\x18\x04 \x01(\v29.warp.multi_agent.v1.PassiveSuggestionResultType.CodeDiffH\x01R\bcodeDiff\x1a\x18\n" +
+	"\x16executed_shell_command\x18\x01 \x01(\v2).cute.multi_agent.v1.ExecutedShellCommandH\x00R\x14executedShellCommand\x12\x83\x01\n" +
+	"\x18agent_response_completed\x18\x02 \x01(\v2G.cute.multi_agent.v1.PassiveSuggestionResultType.AgentResponseCompletedH\x00R\x16agentResponseCompleted\x12Q\n" +
+	"\x06prompt\x18\x03 \x01(\v27.cute.multi_agent.v1.PassiveSuggestionResultType.PromptH\x01R\x06prompt\x12X\n" +
+	"\tcode_diff\x18\x04 \x01(\v29.cute.multi_agent.v1.PassiveSuggestionResultType.CodeDiffH\x01R\bcodeDiff\x1a\x18\n" +
 	"\x16AgentResponseCompleted\x1a \n" +
 	"\x06Prompt\x12\x16\n" +
 	"\x06prompt\x18\x01 \x01(\tR\x06prompt\x1a\xed\x01\n" +
 	"\bCodeDiff\x12T\n" +
-	"\x05diffs\x18\x01 \x03(\v2>.warp.multi_agent.v1.PassiveSuggestionResultType.CodeDiff.DiffR\x05diffs\x12\x18\n" +
+	"\x05diffs\x18\x01 \x03(\v2>.cute.multi_agent.v1.PassiveSuggestionResultType.CodeDiff.DiffR\x05diffs\x12\x18\n" +
 	"\asummary\x18\x02 \x01(\tR\asummary\x12\x1a\n" +
 	"\baccepted\x18\x03 \x01(\bR\baccepted\x1aU\n" +
 	"\x04Diff\x12\x1b\n" +
@@ -37715,660 +37715,660 @@ const file_task_proto_rawDesc = "" +
 	"\"RISK_CATEGORY_TRIVIAL_LOCAL_CHANGE\x10\x02\x12)\n" +
 	"%RISK_CATEGORY_NONTRIVIAL_LOCAL_CHANGE\x10\x03\x12!\n" +
 	"\x1dRISK_CATEGORY_EXTERNAL_CHANGE\x10\x04\x12\x17\n" +
-	"\x13RISK_CATEGORY_RISKY\x10\x05BMZCgithub.com/warpdotdev/warp-proto-apis/apis/multi_agent/v1/gen/go;v1\x92\x03\x05\xd2>\x02\x10\x03b\beditionsp\xe8\a"
+	"\x13RISK_CATEGORY_RISKY\x10\x05BMZCgithub.com/cute-dev/cute-proto-apis/apis/multi_agent/v1/gen/go;v1\x92\x03\x05\xd2>\x02\x10\x03b\beditionsp\xe8\a"
 
 var file_task_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
 var file_task_proto_msgTypes = make([]protoimpl.MessageInfo, 251)
 var file_task_proto_goTypes = []any{
-	(LifecycleEventType)(0), // 0: warp.multi_agent.v1.LifecycleEventType
-	(ToolType)(0),           // 1: warp.multi_agent.v1.ToolType
-	(AgentType)(0),          // 2: warp.multi_agent.v1.AgentType
-	(RiskCategory)(0),       // 3: warp.multi_agent.v1.RiskCategory
-	(Message_ToolCall_InsertReviewComments_CommentSide)(0),        // 4: warp.multi_agent.v1.Message.ToolCall.InsertReviewComments.CommentSide
-	(Message_ToolCall_UseComputer_Action_MouseButton)(0),          // 5: warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseButton
-	(Message_ToolCall_UseComputer_Action_MouseWheel_Direction)(0), // 6: warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseWheel.Direction
-	(RequestComputerUseResult_Approved_Platform)(0),               // 7: warp.multi_agent.v1.RequestComputerUseResult.Approved.Platform
-	(*Task)(nil),                                               // 8: warp.multi_agent.v1.Task
-	(*AgentEvent)(nil),                                         // 9: warp.multi_agent.v1.AgentEvent
-	(*ReviewComments)(nil),                                     // 10: warp.multi_agent.v1.ReviewComments
-	(*ReviewComment)(nil),                                      // 11: warp.multi_agent.v1.ReviewComment
-	(*Message)(nil),                                            // 12: warp.multi_agent.v1.Message
-	(*RunShellCommandResult)(nil),                              // 13: warp.multi_agent.v1.RunShellCommandResult
-	(*ReadFilesResult)(nil),                                    // 14: warp.multi_agent.v1.ReadFilesResult
-	(*SearchCodebaseResult)(nil),                               // 15: warp.multi_agent.v1.SearchCodebaseResult
-	(*ApplyFileDiffsResult)(nil),                               // 16: warp.multi_agent.v1.ApplyFileDiffsResult
-	(*SuggestCreatePlanResult)(nil),                            // 17: warp.multi_agent.v1.SuggestCreatePlanResult
-	(*SuggestPlanResult)(nil),                                  // 18: warp.multi_agent.v1.SuggestPlanResult
-	(*GrepResult)(nil),                                         // 19: warp.multi_agent.v1.GrepResult
-	(*FileGlobResult)(nil),                                     // 20: warp.multi_agent.v1.FileGlobResult
-	(*FileGlobV2Result)(nil),                                   // 21: warp.multi_agent.v1.FileGlobV2Result
-	(*MCPResourceContent)(nil),                                 // 22: warp.multi_agent.v1.MCPResourceContent
-	(*ReadMCPResourceResult)(nil),                              // 23: warp.multi_agent.v1.ReadMCPResourceResult
-	(*WriteToLongRunningShellCommandResult)(nil),               // 24: warp.multi_agent.v1.WriteToLongRunningShellCommandResult
-	(*TransferShellCommandControlToUserResult)(nil),            // 25: warp.multi_agent.v1.TransferShellCommandControlToUserResult
-	(*SuggestNewConversationResult)(nil),                       // 26: warp.multi_agent.v1.SuggestNewConversationResult
-	(*ShellCommandFinished)(nil),                               // 27: warp.multi_agent.v1.ShellCommandFinished
-	(*PermissionDenied)(nil),                                   // 28: warp.multi_agent.v1.PermissionDenied
-	(*CallMCPToolResult)(nil),                                  // 29: warp.multi_agent.v1.CallMCPToolResult
-	(*SuggestPromptResult)(nil),                                // 30: warp.multi_agent.v1.SuggestPromptResult
-	(*OpenCodeReviewResult)(nil),                               // 31: warp.multi_agent.v1.OpenCodeReviewResult
-	(*InitProjectResult)(nil),                                  // 32: warp.multi_agent.v1.InitProjectResult
-	(*ReadDocumentsResult)(nil),                                // 33: warp.multi_agent.v1.ReadDocumentsResult
-	(*EditDocumentsResult)(nil),                                // 34: warp.multi_agent.v1.EditDocumentsResult
-	(*CreateDocumentsResult)(nil),                              // 35: warp.multi_agent.v1.CreateDocumentsResult
-	(*ReadShellCommandOutputResult)(nil),                       // 36: warp.multi_agent.v1.ReadShellCommandOutputResult
-	(*InsertReviewCommentsResult)(nil),                         // 37: warp.multi_agent.v1.InsertReviewCommentsResult
-	(*Coordinates)(nil),                                        // 38: warp.multi_agent.v1.Coordinates
-	(*UseComputerResult)(nil),                                  // 39: warp.multi_agent.v1.UseComputerResult
-	(*ReadSkillResult)(nil),                                    // 40: warp.multi_agent.v1.ReadSkillResult
-	(*ScreenDimensions)(nil),                                   // 41: warp.multi_agent.v1.ScreenDimensions
-	(*RequestComputerUseResult)(nil),                           // 42: warp.multi_agent.v1.RequestComputerUseResult
-	(*FetchConversationResult)(nil),                            // 43: warp.multi_agent.v1.FetchConversationResult
-	(*ShellCommandError)(nil),                                  // 44: warp.multi_agent.v1.ShellCommandError
-	(*UserQueryMode)(nil),                                      // 45: warp.multi_agent.v1.UserQueryMode
-	(*StartAgent)(nil),                                         // 46: warp.multi_agent.v1.StartAgent
-	(*StartAgentResult)(nil),                                   // 47: warp.multi_agent.v1.StartAgentResult
-	(*StartAgentV2)(nil),                                       // 48: warp.multi_agent.v1.StartAgentV2
-	(*StartAgentV2Result)(nil),                                 // 49: warp.multi_agent.v1.StartAgentV2Result
-	(*RunAgents)(nil),                                          // 50: warp.multi_agent.v1.RunAgents
-	(*RunAgentsResult)(nil),                                    // 51: warp.multi_agent.v1.RunAgentsResult
-	(*SendMessageToAgent)(nil),                                 // 52: warp.multi_agent.v1.SendMessageToAgent
-	(*SendMessageToAgentResult)(nil),                           // 53: warp.multi_agent.v1.SendMessageToAgentResult
-	(*AskUserQuestion)(nil),                                    // 54: warp.multi_agent.v1.AskUserQuestion
-	(*AskUserQuestionResult)(nil),                              // 55: warp.multi_agent.v1.AskUserQuestionResult
-	(*UploadFileArtifact)(nil),                                 // 56: warp.multi_agent.v1.UploadFileArtifact
-	(*UploadFileArtifactResult)(nil),                           // 57: warp.multi_agent.v1.UploadFileArtifactResult
-	(*PassiveSuggestionResultType)(nil),                        // 58: warp.multi_agent.v1.PassiveSuggestionResultType
-	(*RawImage)(nil),                                           // 59: warp.multi_agent.v1.RawImage
-	(*Task_Dependencies)(nil),                                  // 60: warp.multi_agent.v1.Task.Dependencies
-	(*AgentEvent_LifecycleEvent)(nil),                          // 61: warp.multi_agent.v1.AgentEvent.LifecycleEvent
-	(*AgentEvent_LifecycleEvent_Errored)(nil),                  // 62: warp.multi_agent.v1.AgentEvent.LifecycleEvent.Errored
-	(*AgentEvent_LifecycleEvent_Blocked)(nil),                  // 63: warp.multi_agent.v1.AgentEvent.LifecycleEvent.Blocked
-	(*AgentEvent_LifecycleEvent_Failed)(nil),                   // 64: warp.multi_agent.v1.AgentEvent.LifecycleEvent.Failed
-	(*ReviewComment_CommentedFile)(nil),                        // 65: warp.multi_agent.v1.ReviewComment.CommentedFile
-	(*ReviewComment_CommentedDiffset)(nil),                     // 66: warp.multi_agent.v1.ReviewComment.CommentedDiffset
-	(*Message_PassiveSuggestionResult)(nil),                    // 67: warp.multi_agent.v1.Message.PassiveSuggestionResult
-	(*Message_MessagesReceivedFromAgents)(nil),                 // 68: warp.multi_agent.v1.Message.MessagesReceivedFromAgents
-	(*Message_EventsFromAgents)(nil),                           // 69: warp.multi_agent.v1.Message.EventsFromAgents
-	(*Message_UserQuery)(nil),                                  // 70: warp.multi_agent.v1.Message.UserQuery
-	(*Message_SystemQuery)(nil),                                // 71: warp.multi_agent.v1.Message.SystemQuery
-	(*Message_AutoCodeDiff)(nil),                               // 72: warp.multi_agent.v1.Message.AutoCodeDiff
-	(*Message_ResumeConversation)(nil),                         // 73: warp.multi_agent.v1.Message.ResumeConversation
-	(*Message_HandoffRehydration)(nil),                         // 74: warp.multi_agent.v1.Message.HandoffRehydration
-	(*Message_GeneratePassiveSuggestions)(nil),                 // 75: warp.multi_agent.v1.Message.GeneratePassiveSuggestions
-	(*Message_CreateNewProject)(nil),                           // 76: warp.multi_agent.v1.Message.CreateNewProject
-	(*Message_CloneRepository)(nil),                            // 77: warp.multi_agent.v1.Message.CloneRepository
-	(*Message_SummarizeConversation)(nil),                      // 78: warp.multi_agent.v1.Message.SummarizeConversation
-	(*Message_AgentOutput)(nil),                                // 79: warp.multi_agent.v1.Message.AgentOutput
-	(*Message_AgentReasoning)(nil),                             // 80: warp.multi_agent.v1.Message.AgentReasoning
-	(*Message_Summarization)(nil),                              // 81: warp.multi_agent.v1.Message.Summarization
-	(*Message_CodeReview)(nil),                                 // 82: warp.multi_agent.v1.Message.CodeReview
-	(*Message_FetchReviewComments)(nil),                        // 83: warp.multi_agent.v1.Message.FetchReviewComments
-	(*Message_ToolCall)(nil),                                   // 84: warp.multi_agent.v1.Message.ToolCall
-	(*Message_ToolCallResult)(nil),                             // 85: warp.multi_agent.v1.Message.ToolCallResult
-	(*Message_ServerEvent)(nil),                                // 86: warp.multi_agent.v1.Message.ServerEvent
-	(*Message_UpdateTodos)(nil),                                // 87: warp.multi_agent.v1.Message.UpdateTodos
-	(*Message_UpdateReviewComments)(nil),                       // 88: warp.multi_agent.v1.Message.UpdateReviewComments
-	(*Message_WebSearch)(nil),                                  // 89: warp.multi_agent.v1.Message.WebSearch
-	(*Message_WebFetch)(nil),                                   // 90: warp.multi_agent.v1.Message.WebFetch
-	(*Message_DebugOutput)(nil),                                // 91: warp.multi_agent.v1.Message.DebugOutput
-	(*Message_ArtifactEvent)(nil),                              // 92: warp.multi_agent.v1.Message.ArtifactEvent
-	(*Message_InvokeSkill)(nil),                                // 93: warp.multi_agent.v1.Message.InvokeSkill
-	(*Message_ModelUsed)(nil),                                  // 94: warp.multi_agent.v1.Message.ModelUsed
-	(*Message_MessagesReceivedFromAgents_ReceivedMessage)(nil), // 95: warp.multi_agent.v1.Message.MessagesReceivedFromAgents.ReceivedMessage
-	nil, // 96: warp.multi_agent.v1.Message.UserQuery.ReferencedAttachmentsEntry
-	(*Message_GeneratePassiveSuggestions_ShellCommandCompleted)(nil),  // 97: warp.multi_agent.v1.Message.GeneratePassiveSuggestions.ShellCommandCompleted
-	(*Message_GeneratePassiveSuggestions_AgentResponseCompleted)(nil), // 98: warp.multi_agent.v1.Message.GeneratePassiveSuggestions.AgentResponseCompleted
-	(*Message_Summarization_ConversationSummary)(nil),                 // 99: warp.multi_agent.v1.Message.Summarization.ConversationSummary
-	(*Message_Summarization_ToolCallResultSummary)(nil),               // 100: warp.multi_agent.v1.Message.Summarization.ToolCallResultSummary
-	(*Message_ToolCall_FetchConversation)(nil),                        // 101: warp.multi_agent.v1.Message.ToolCall.FetchConversation
-	(*Message_ToolCall_Server)(nil),                                   // 102: warp.multi_agent.v1.Message.ToolCall.Server
-	(*Message_ToolCall_RunShellCommand)(nil),                          // 103: warp.multi_agent.v1.Message.ToolCall.RunShellCommand
-	(*Message_ToolCall_WriteToLongRunningShellCommand)(nil),           // 104: warp.multi_agent.v1.Message.ToolCall.WriteToLongRunningShellCommand
-	(*Message_ToolCall_TransferShellCommandControlToUser)(nil),        // 105: warp.multi_agent.v1.Message.ToolCall.TransferShellCommandControlToUser
-	(*Message_ToolCall_SuggestNewConversation)(nil),                   // 106: warp.multi_agent.v1.Message.ToolCall.SuggestNewConversation
-	(*Message_ToolCall_ReadFiles)(nil),                                // 107: warp.multi_agent.v1.Message.ToolCall.ReadFiles
-	(*Message_ToolCall_SearchCodebase)(nil),                           // 108: warp.multi_agent.v1.Message.ToolCall.SearchCodebase
-	(*Message_ToolCall_ApplyFileDiffs)(nil),                           // 109: warp.multi_agent.v1.Message.ToolCall.ApplyFileDiffs
-	(*Message_ToolCall_SuggestPlan)(nil),                              // 110: warp.multi_agent.v1.Message.ToolCall.SuggestPlan
-	(*Message_ToolCall_SuggestCreatePlan)(nil),                        // 111: warp.multi_agent.v1.Message.ToolCall.SuggestCreatePlan
-	(*Message_ToolCall_Grep)(nil),                                     // 112: warp.multi_agent.v1.Message.ToolCall.Grep
-	(*Message_ToolCall_FileGlob)(nil),                                 // 113: warp.multi_agent.v1.Message.ToolCall.FileGlob
-	(*Message_ToolCall_FileGlobV2)(nil),                               // 114: warp.multi_agent.v1.Message.ToolCall.FileGlobV2
-	(*Message_ToolCall_ReadMCPResource)(nil),                          // 115: warp.multi_agent.v1.Message.ToolCall.ReadMCPResource
-	(*Message_ToolCall_CallMCPTool)(nil),                              // 116: warp.multi_agent.v1.Message.ToolCall.CallMCPTool
-	(*Message_ToolCall_SuggestPrompt)(nil),                            // 117: warp.multi_agent.v1.Message.ToolCall.SuggestPrompt
-	(*Message_ToolCall_OpenCodeReview)(nil),                           // 118: warp.multi_agent.v1.Message.ToolCall.OpenCodeReview
-	(*Message_ToolCall_InitProject)(nil),                              // 119: warp.multi_agent.v1.Message.ToolCall.InitProject
-	(*Message_ToolCall_Subagent)(nil),                                 // 120: warp.multi_agent.v1.Message.ToolCall.Subagent
-	(*Message_ToolCall_ReadDocuments)(nil),                            // 121: warp.multi_agent.v1.Message.ToolCall.ReadDocuments
-	(*Message_ToolCall_EditDocuments)(nil),                            // 122: warp.multi_agent.v1.Message.ToolCall.EditDocuments
-	(*Message_ToolCall_CreateDocuments)(nil),                          // 123: warp.multi_agent.v1.Message.ToolCall.CreateDocuments
-	(*Message_ToolCall_ReadShellCommandOutput)(nil),                   // 124: warp.multi_agent.v1.Message.ToolCall.ReadShellCommandOutput
-	(*Message_ToolCall_InsertReviewComments)(nil),                     // 125: warp.multi_agent.v1.Message.ToolCall.InsertReviewComments
-	(*Message_ToolCall_ReadSkill)(nil),                                // 126: warp.multi_agent.v1.Message.ToolCall.ReadSkill
-	(*Message_ToolCall_UseComputer)(nil),                              // 127: warp.multi_agent.v1.Message.ToolCall.UseComputer
-	(*Message_ToolCall_RequestComputerUse)(nil),                       // 128: warp.multi_agent.v1.Message.ToolCall.RequestComputerUse
-	(*Message_ToolCall_ScreenshotParams)(nil),                         // 129: warp.multi_agent.v1.Message.ToolCall.ScreenshotParams
-	(*Message_ToolCall_WriteToLongRunningShellCommand_Mode)(nil),      // 130: warp.multi_agent.v1.Message.ToolCall.WriteToLongRunningShellCommand.Mode
-	(*Message_ToolCall_ReadFiles_File)(nil),                           // 131: warp.multi_agent.v1.Message.ToolCall.ReadFiles.File
-	(*Message_ToolCall_ApplyFileDiffs_FileDiff)(nil),                  // 132: warp.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.FileDiff
-	(*Message_ToolCall_ApplyFileDiffs_V4AFileUpdate)(nil),             // 133: warp.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.V4AFileUpdate
-	(*Message_ToolCall_ApplyFileDiffs_NewFile)(nil),                   // 134: warp.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.NewFile
-	(*Message_ToolCall_ApplyFileDiffs_DeleteFile)(nil),                // 135: warp.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.DeleteFile
-	(*Message_ToolCall_ApplyFileDiffs_V4AFileUpdate_Hunk)(nil),        // 136: warp.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.V4AFileUpdate.Hunk
-	(*Message_ToolCall_SuggestPrompt_InlineQueryBanner)(nil),          // 137: warp.multi_agent.v1.Message.ToolCall.SuggestPrompt.InlineQueryBanner
-	(*Message_ToolCall_SuggestPrompt_PromptChip)(nil),                 // 138: warp.multi_agent.v1.Message.ToolCall.SuggestPrompt.PromptChip
-	(*Message_ToolCall_Subagent_CLISubagent)(nil),                     // 139: warp.multi_agent.v1.Message.ToolCall.Subagent.CLISubagent
-	(*Message_ToolCall_Subagent_ConversationSearchMetadata)(nil),      // 140: warp.multi_agent.v1.Message.ToolCall.Subagent.ConversationSearchMetadata
-	(*Message_ToolCall_ReadDocuments_Document)(nil),                   // 141: warp.multi_agent.v1.Message.ToolCall.ReadDocuments.Document
-	(*Message_ToolCall_EditDocuments_DocumentDiff)(nil),               // 142: warp.multi_agent.v1.Message.ToolCall.EditDocuments.DocumentDiff
-	(*Message_ToolCall_CreateDocuments_NewDocument)(nil),              // 143: warp.multi_agent.v1.Message.ToolCall.CreateDocuments.NewDocument
-	(*Message_ToolCall_InsertReviewComments_Comment)(nil),             // 144: warp.multi_agent.v1.Message.ToolCall.InsertReviewComments.Comment
-	(*Message_ToolCall_InsertReviewComments_CommentLocation)(nil),     // 145: warp.multi_agent.v1.Message.ToolCall.InsertReviewComments.CommentLocation
-	(*Message_ToolCall_InsertReviewComments_CommentLineRange)(nil),    // 146: warp.multi_agent.v1.Message.ToolCall.InsertReviewComments.CommentLineRange
-	(*Message_ToolCall_UseComputer_Action)(nil),                       // 147: warp.multi_agent.v1.Message.ToolCall.UseComputer.Action
-	(*Message_ToolCall_UseComputer_Action_MouseMove)(nil),             // 148: warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseMove
-	(*Message_ToolCall_UseComputer_Action_MouseDown)(nil),             // 149: warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseDown
-	(*Message_ToolCall_UseComputer_Action_MouseUp)(nil),               // 150: warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseUp
-	(*Message_ToolCall_UseComputer_Action_MouseWheel)(nil),            // 151: warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseWheel
-	(*Message_ToolCall_UseComputer_Action_Wait)(nil),                  // 152: warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.Wait
-	(*Message_ToolCall_UseComputer_Action_TypeText)(nil),              // 153: warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.TypeText
-	(*Message_ToolCall_UseComputer_Action_Key)(nil),                   // 154: warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.Key
-	(*Message_ToolCall_UseComputer_Action_KeyDown)(nil),               // 155: warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.KeyDown
-	(*Message_ToolCall_UseComputer_Action_KeyUp)(nil),                 // 156: warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.KeyUp
-	(*Message_ToolCall_ScreenshotParams_Region)(nil),                  // 157: warp.multi_agent.v1.Message.ToolCall.ScreenshotParams.Region
-	(*Message_ToolCallResult_ServerResult)(nil),                       // 158: warp.multi_agent.v1.Message.ToolCallResult.ServerResult
-	(*Message_ToolCallResult_SubagentResult)(nil),                     // 159: warp.multi_agent.v1.Message.ToolCallResult.SubagentResult
-	(*Message_UpdateReviewComments_AddressReviewComments)(nil),        // 160: warp.multi_agent.v1.Message.UpdateReviewComments.AddressReviewComments
-	(*Message_WebSearch_Status)(nil),                                  // 161: warp.multi_agent.v1.Message.WebSearch.Status
-	(*Message_WebSearch_Status_Searching)(nil),                        // 162: warp.multi_agent.v1.Message.WebSearch.Status.Searching
-	(*Message_WebSearch_Status_Success)(nil),                          // 163: warp.multi_agent.v1.Message.WebSearch.Status.Success
-	(*Message_WebSearch_Status_Success_SearchedPage)(nil),             // 164: warp.multi_agent.v1.Message.WebSearch.Status.Success.SearchedPage
-	(*Message_WebFetch_Status)(nil),                                   // 165: warp.multi_agent.v1.Message.WebFetch.Status
-	(*Message_WebFetch_Status_Fetching)(nil),                          // 166: warp.multi_agent.v1.Message.WebFetch.Status.Fetching
-	(*Message_WebFetch_Status_Success)(nil),                           // 167: warp.multi_agent.v1.Message.WebFetch.Status.Success
-	(*Message_WebFetch_Status_Success_FetchedPage)(nil),               // 168: warp.multi_agent.v1.Message.WebFetch.Status.Success.FetchedPage
-	(*Message_ArtifactEvent_PullRequestArtifact)(nil),                 // 169: warp.multi_agent.v1.Message.ArtifactEvent.PullRequestArtifact
-	(*Message_ArtifactEvent_ScreenshotArtifact)(nil),                  // 170: warp.multi_agent.v1.Message.ArtifactEvent.ScreenshotArtifact
-	(*Message_ArtifactEvent_FileArtifact)(nil),                        // 171: warp.multi_agent.v1.Message.ArtifactEvent.FileArtifact
-	(*Message_ArtifactEvent_PlanArtifact)(nil),                        // 172: warp.multi_agent.v1.Message.ArtifactEvent.PlanArtifact
-	(*Message_ArtifactEvent_ConversationArtifact)(nil),                // 173: warp.multi_agent.v1.Message.ArtifactEvent.ConversationArtifact
-	(*Message_ArtifactEvent_ArtifactCreated)(nil),                     // 174: warp.multi_agent.v1.Message.ArtifactEvent.ArtifactCreated
-	(*Message_ArtifactEvent_ForkArtifacts)(nil),                       // 175: warp.multi_agent.v1.Message.ArtifactEvent.ForkArtifacts
-	(*ReadFilesResult_TextFilesSuccess)(nil),                          // 176: warp.multi_agent.v1.ReadFilesResult.TextFilesSuccess
-	(*ReadFilesResult_AnyFilesSuccess)(nil),                           // 177: warp.multi_agent.v1.ReadFilesResult.AnyFilesSuccess
-	(*ReadFilesResult_Error)(nil),                                     // 178: warp.multi_agent.v1.ReadFilesResult.Error
-	(*SearchCodebaseResult_Success)(nil),                              // 179: warp.multi_agent.v1.SearchCodebaseResult.Success
-	(*SearchCodebaseResult_Error)(nil),                                // 180: warp.multi_agent.v1.SearchCodebaseResult.Error
-	(*ApplyFileDiffsResult_Success)(nil),                              // 181: warp.multi_agent.v1.ApplyFileDiffsResult.Success
-	(*ApplyFileDiffsResult_Error)(nil),                                // 182: warp.multi_agent.v1.ApplyFileDiffsResult.Error
-	(*ApplyFileDiffsResult_Success_UpdatedFileContent)(nil),           // 183: warp.multi_agent.v1.ApplyFileDiffsResult.Success.UpdatedFileContent
-	(*ApplyFileDiffsResult_Success_DeletedFile)(nil),                  // 184: warp.multi_agent.v1.ApplyFileDiffsResult.Success.DeletedFile
-	(*SuggestPlanResult_UserEditedPlan)(nil),                          // 185: warp.multi_agent.v1.SuggestPlanResult.UserEditedPlan
-	(*GrepResult_Success)(nil),                                        // 186: warp.multi_agent.v1.GrepResult.Success
-	(*GrepResult_Error)(nil),                                          // 187: warp.multi_agent.v1.GrepResult.Error
-	(*GrepResult_Success_GrepFileMatch)(nil),                          // 188: warp.multi_agent.v1.GrepResult.Success.GrepFileMatch
-	(*GrepResult_Success_GrepFileMatch_GrepLineMatch)(nil),            // 189: warp.multi_agent.v1.GrepResult.Success.GrepFileMatch.GrepLineMatch
-	(*FileGlobResult_Success)(nil),                                    // 190: warp.multi_agent.v1.FileGlobResult.Success
-	(*FileGlobResult_Error)(nil),                                      // 191: warp.multi_agent.v1.FileGlobResult.Error
-	(*FileGlobV2Result_Success)(nil),                                  // 192: warp.multi_agent.v1.FileGlobV2Result.Success
-	(*FileGlobV2Result_Error)(nil),                                    // 193: warp.multi_agent.v1.FileGlobV2Result.Error
-	(*FileGlobV2Result_Success_FileGlobMatch)(nil),                    // 194: warp.multi_agent.v1.FileGlobV2Result.Success.FileGlobMatch
-	(*MCPResourceContent_Text)(nil),                                   // 195: warp.multi_agent.v1.MCPResourceContent.Text
-	(*MCPResourceContent_Binary)(nil),                                 // 196: warp.multi_agent.v1.MCPResourceContent.Binary
-	(*ReadMCPResourceResult_Success)(nil),                             // 197: warp.multi_agent.v1.ReadMCPResourceResult.Success
-	(*ReadMCPResourceResult_Error)(nil),                               // 198: warp.multi_agent.v1.ReadMCPResourceResult.Error
-	(*SuggestNewConversationResult_Accepted)(nil),                     // 199: warp.multi_agent.v1.SuggestNewConversationResult.Accepted
-	(*SuggestNewConversationResult_Rejected)(nil),                     // 200: warp.multi_agent.v1.SuggestNewConversationResult.Rejected
-	(*CallMCPToolResult_Success)(nil),                                 // 201: warp.multi_agent.v1.CallMCPToolResult.Success
-	(*CallMCPToolResult_Error)(nil),                                   // 202: warp.multi_agent.v1.CallMCPToolResult.Error
-	(*CallMCPToolResult_Success_Result)(nil),                          // 203: warp.multi_agent.v1.CallMCPToolResult.Success.Result
-	(*CallMCPToolResult_Success_Result_Text)(nil),                     // 204: warp.multi_agent.v1.CallMCPToolResult.Success.Result.Text
-	(*CallMCPToolResult_Success_Result_Image)(nil),                    // 205: warp.multi_agent.v1.CallMCPToolResult.Success.Result.Image
-	(*ReadDocumentsResult_Success)(nil),                               // 206: warp.multi_agent.v1.ReadDocumentsResult.Success
-	(*ReadDocumentsResult_Error)(nil),                                 // 207: warp.multi_agent.v1.ReadDocumentsResult.Error
-	(*EditDocumentsResult_Success)(nil),                               // 208: warp.multi_agent.v1.EditDocumentsResult.Success
-	(*EditDocumentsResult_Error)(nil),                                 // 209: warp.multi_agent.v1.EditDocumentsResult.Error
-	(*CreateDocumentsResult_Success)(nil),                             // 210: warp.multi_agent.v1.CreateDocumentsResult.Success
-	(*CreateDocumentsResult_Error)(nil),                               // 211: warp.multi_agent.v1.CreateDocumentsResult.Error
-	(*InsertReviewCommentsResult_Success)(nil),                        // 212: warp.multi_agent.v1.InsertReviewCommentsResult.Success
-	(*InsertReviewCommentsResult_Error)(nil),                          // 213: warp.multi_agent.v1.InsertReviewCommentsResult.Error
-	(*UseComputerResult_Success)(nil),                                 // 214: warp.multi_agent.v1.UseComputerResult.Success
-	(*UseComputerResult_Error)(nil),                                   // 215: warp.multi_agent.v1.UseComputerResult.Error
-	(*ReadSkillResult_Success)(nil),                                   // 216: warp.multi_agent.v1.ReadSkillResult.Success
-	(*ReadSkillResult_Error)(nil),                                     // 217: warp.multi_agent.v1.ReadSkillResult.Error
-	(*RequestComputerUseResult_Approved)(nil),                         // 218: warp.multi_agent.v1.RequestComputerUseResult.Approved
-	(*RequestComputerUseResult_Rejected)(nil),                         // 219: warp.multi_agent.v1.RequestComputerUseResult.Rejected
-	(*RequestComputerUseResult_Error)(nil),                            // 220: warp.multi_agent.v1.RequestComputerUseResult.Error
-	(*FetchConversationResult_Success)(nil),                           // 221: warp.multi_agent.v1.FetchConversationResult.Success
-	(*FetchConversationResult_Error)(nil),                             // 222: warp.multi_agent.v1.FetchConversationResult.Error
-	(*StartAgent_LifecycleSubscription)(nil),                          // 223: warp.multi_agent.v1.StartAgent.LifecycleSubscription
-	(*StartAgent_ExecutionMode)(nil),                                  // 224: warp.multi_agent.v1.StartAgent.ExecutionMode
-	(*StartAgent_ExecutionMode_Remote)(nil),                           // 225: warp.multi_agent.v1.StartAgent.ExecutionMode.Remote
-	(*StartAgentResult_Success)(nil),                                  // 226: warp.multi_agent.v1.StartAgentResult.Success
-	(*StartAgentResult_Error)(nil),                                    // 227: warp.multi_agent.v1.StartAgentResult.Error
-	(*StartAgentV2_LifecycleSubscription)(nil),                        // 228: warp.multi_agent.v1.StartAgentV2.LifecycleSubscription
-	(*StartAgentV2_ExecutionMode)(nil),                                // 229: warp.multi_agent.v1.StartAgentV2.ExecutionMode
-	(*StartAgentV2_ExecutionMode_Harness)(nil),                        // 230: warp.multi_agent.v1.StartAgentV2.ExecutionMode.Harness
-	(*StartAgentV2_ExecutionMode_Local)(nil),                          // 231: warp.multi_agent.v1.StartAgentV2.ExecutionMode.Local
-	(*StartAgentV2_ExecutionMode_Remote)(nil),                         // 232: warp.multi_agent.v1.StartAgentV2.ExecutionMode.Remote
-	(*StartAgentV2Result_Success)(nil),                                // 233: warp.multi_agent.v1.StartAgentV2Result.Success
-	(*StartAgentV2Result_Error)(nil),                                  // 234: warp.multi_agent.v1.StartAgentV2Result.Error
-	(*RunAgents_Local)(nil),                                           // 235: warp.multi_agent.v1.RunAgents.Local
-	(*RunAgents_Remote)(nil),                                          // 236: warp.multi_agent.v1.RunAgents.Remote
-	(*RunAgents_AgentRunConfig)(nil),                                  // 237: warp.multi_agent.v1.RunAgents.AgentRunConfig
-	(*RunAgentsResult_LaunchedAgent)(nil),                             // 238: warp.multi_agent.v1.RunAgentsResult.LaunchedAgent
-	(*RunAgentsResult_FailedAgent)(nil),                               // 239: warp.multi_agent.v1.RunAgentsResult.FailedAgent
-	(*RunAgentsResult_AgentOutcome)(nil),                              // 240: warp.multi_agent.v1.RunAgentsResult.AgentOutcome
-	(*RunAgentsResult_Launched)(nil),                                  // 241: warp.multi_agent.v1.RunAgentsResult.Launched
-	(*RunAgentsResult_Denied)(nil),                                    // 242: warp.multi_agent.v1.RunAgentsResult.Denied
-	(*RunAgentsResult_Failure)(nil),                                   // 243: warp.multi_agent.v1.RunAgentsResult.Failure
-	(*SendMessageToAgentResult_Success)(nil),                          // 244: warp.multi_agent.v1.SendMessageToAgentResult.Success
-	(*SendMessageToAgentResult_Error)(nil),                            // 245: warp.multi_agent.v1.SendMessageToAgentResult.Error
-	(*AskUserQuestion_Option)(nil),                                    // 246: warp.multi_agent.v1.AskUserQuestion.Option
-	(*AskUserQuestion_MultipleChoice)(nil),                            // 247: warp.multi_agent.v1.AskUserQuestion.MultipleChoice
-	(*AskUserQuestion_Question)(nil),                                  // 248: warp.multi_agent.v1.AskUserQuestion.Question
-	(*AskUserQuestionResult_Success)(nil),                             // 249: warp.multi_agent.v1.AskUserQuestionResult.Success
-	(*AskUserQuestionResult_Error)(nil),                               // 250: warp.multi_agent.v1.AskUserQuestionResult.Error
-	(*AskUserQuestionResult_AnswerItem)(nil),                          // 251: warp.multi_agent.v1.AskUserQuestionResult.AnswerItem
-	(*AskUserQuestionResult_AnswerItem_MultipleChoiceAnswer)(nil),     // 252: warp.multi_agent.v1.AskUserQuestionResult.AnswerItem.MultipleChoiceAnswer
-	(*UploadFileArtifactResult_Success)(nil),                          // 253: warp.multi_agent.v1.UploadFileArtifactResult.Success
-	(*UploadFileArtifactResult_Error)(nil),                            // 254: warp.multi_agent.v1.UploadFileArtifactResult.Error
-	(*PassiveSuggestionResultType_AgentResponseCompleted)(nil),        // 255: warp.multi_agent.v1.PassiveSuggestionResultType.AgentResponseCompleted
-	(*PassiveSuggestionResultType_Prompt)(nil),                        // 256: warp.multi_agent.v1.PassiveSuggestionResultType.Prompt
-	(*PassiveSuggestionResultType_CodeDiff)(nil),                      // 257: warp.multi_agent.v1.PassiveSuggestionResultType.CodeDiff
-	(*PassiveSuggestionResultType_CodeDiff_Diff)(nil),                 // 258: warp.multi_agent.v1.PassiveSuggestionResultType.CodeDiff.Diff
+	(LifecycleEventType)(0), // 0: cute.multi_agent.v1.LifecycleEventType
+	(ToolType)(0),           // 1: cute.multi_agent.v1.ToolType
+	(AgentType)(0),          // 2: cute.multi_agent.v1.AgentType
+	(RiskCategory)(0),       // 3: cute.multi_agent.v1.RiskCategory
+	(Message_ToolCall_InsertReviewComments_CommentSide)(0),        // 4: cute.multi_agent.v1.Message.ToolCall.InsertReviewComments.CommentSide
+	(Message_ToolCall_UseComputer_Action_MouseButton)(0),          // 5: cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseButton
+	(Message_ToolCall_UseComputer_Action_MouseWheel_Direction)(0), // 6: cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseWheel.Direction
+	(RequestComputerUseResult_Approved_Platform)(0),               // 7: cute.multi_agent.v1.RequestComputerUseResult.Approved.Platform
+	(*Task)(nil),                                               // 8: cute.multi_agent.v1.Task
+	(*AgentEvent)(nil),                                         // 9: cute.multi_agent.v1.AgentEvent
+	(*ReviewComments)(nil),                                     // 10: cute.multi_agent.v1.ReviewComments
+	(*ReviewComment)(nil),                                      // 11: cute.multi_agent.v1.ReviewComment
+	(*Message)(nil),                                            // 12: cute.multi_agent.v1.Message
+	(*RunShellCommandResult)(nil),                              // 13: cute.multi_agent.v1.RunShellCommandResult
+	(*ReadFilesResult)(nil),                                    // 14: cute.multi_agent.v1.ReadFilesResult
+	(*SearchCodebaseResult)(nil),                               // 15: cute.multi_agent.v1.SearchCodebaseResult
+	(*ApplyFileDiffsResult)(nil),                               // 16: cute.multi_agent.v1.ApplyFileDiffsResult
+	(*SuggestCreatePlanResult)(nil),                            // 17: cute.multi_agent.v1.SuggestCreatePlanResult
+	(*SuggestPlanResult)(nil),                                  // 18: cute.multi_agent.v1.SuggestPlanResult
+	(*GrepResult)(nil),                                         // 19: cute.multi_agent.v1.GrepResult
+	(*FileGlobResult)(nil),                                     // 20: cute.multi_agent.v1.FileGlobResult
+	(*FileGlobV2Result)(nil),                                   // 21: cute.multi_agent.v1.FileGlobV2Result
+	(*MCPResourceContent)(nil),                                 // 22: cute.multi_agent.v1.MCPResourceContent
+	(*ReadMCPResourceResult)(nil),                              // 23: cute.multi_agent.v1.ReadMCPResourceResult
+	(*WriteToLongRunningShellCommandResult)(nil),               // 24: cute.multi_agent.v1.WriteToLongRunningShellCommandResult
+	(*TransferShellCommandControlToUserResult)(nil),            // 25: cute.multi_agent.v1.TransferShellCommandControlToUserResult
+	(*SuggestNewConversationResult)(nil),                       // 26: cute.multi_agent.v1.SuggestNewConversationResult
+	(*ShellCommandFinished)(nil),                               // 27: cute.multi_agent.v1.ShellCommandFinished
+	(*PermissionDenied)(nil),                                   // 28: cute.multi_agent.v1.PermissionDenied
+	(*CallMCPToolResult)(nil),                                  // 29: cute.multi_agent.v1.CallMCPToolResult
+	(*SuggestPromptResult)(nil),                                // 30: cute.multi_agent.v1.SuggestPromptResult
+	(*OpenCodeReviewResult)(nil),                               // 31: cute.multi_agent.v1.OpenCodeReviewResult
+	(*InitProjectResult)(nil),                                  // 32: cute.multi_agent.v1.InitProjectResult
+	(*ReadDocumentsResult)(nil),                                // 33: cute.multi_agent.v1.ReadDocumentsResult
+	(*EditDocumentsResult)(nil),                                // 34: cute.multi_agent.v1.EditDocumentsResult
+	(*CreateDocumentsResult)(nil),                              // 35: cute.multi_agent.v1.CreateDocumentsResult
+	(*ReadShellCommandOutputResult)(nil),                       // 36: cute.multi_agent.v1.ReadShellCommandOutputResult
+	(*InsertReviewCommentsResult)(nil),                         // 37: cute.multi_agent.v1.InsertReviewCommentsResult
+	(*Coordinates)(nil),                                        // 38: cute.multi_agent.v1.Coordinates
+	(*UseComputerResult)(nil),                                  // 39: cute.multi_agent.v1.UseComputerResult
+	(*ReadSkillResult)(nil),                                    // 40: cute.multi_agent.v1.ReadSkillResult
+	(*ScreenDimensions)(nil),                                   // 41: cute.multi_agent.v1.ScreenDimensions
+	(*RequestComputerUseResult)(nil),                           // 42: cute.multi_agent.v1.RequestComputerUseResult
+	(*FetchConversationResult)(nil),                            // 43: cute.multi_agent.v1.FetchConversationResult
+	(*ShellCommandError)(nil),                                  // 44: cute.multi_agent.v1.ShellCommandError
+	(*UserQueryMode)(nil),                                      // 45: cute.multi_agent.v1.UserQueryMode
+	(*StartAgent)(nil),                                         // 46: cute.multi_agent.v1.StartAgent
+	(*StartAgentResult)(nil),                                   // 47: cute.multi_agent.v1.StartAgentResult
+	(*StartAgentV2)(nil),                                       // 48: cute.multi_agent.v1.StartAgentV2
+	(*StartAgentV2Result)(nil),                                 // 49: cute.multi_agent.v1.StartAgentV2Result
+	(*RunAgents)(nil),                                          // 50: cute.multi_agent.v1.RunAgents
+	(*RunAgentsResult)(nil),                                    // 51: cute.multi_agent.v1.RunAgentsResult
+	(*SendMessageToAgent)(nil),                                 // 52: cute.multi_agent.v1.SendMessageToAgent
+	(*SendMessageToAgentResult)(nil),                           // 53: cute.multi_agent.v1.SendMessageToAgentResult
+	(*AskUserQuestion)(nil),                                    // 54: cute.multi_agent.v1.AskUserQuestion
+	(*AskUserQuestionResult)(nil),                              // 55: cute.multi_agent.v1.AskUserQuestionResult
+	(*UploadFileArtifact)(nil),                                 // 56: cute.multi_agent.v1.UploadFileArtifact
+	(*UploadFileArtifactResult)(nil),                           // 57: cute.multi_agent.v1.UploadFileArtifactResult
+	(*PassiveSuggestionResultType)(nil),                        // 58: cute.multi_agent.v1.PassiveSuggestionResultType
+	(*RawImage)(nil),                                           // 59: cute.multi_agent.v1.RawImage
+	(*Task_Dependencies)(nil),                                  // 60: cute.multi_agent.v1.Task.Dependencies
+	(*AgentEvent_LifecycleEvent)(nil),                          // 61: cute.multi_agent.v1.AgentEvent.LifecycleEvent
+	(*AgentEvent_LifecycleEvent_Errored)(nil),                  // 62: cute.multi_agent.v1.AgentEvent.LifecycleEvent.Errored
+	(*AgentEvent_LifecycleEvent_Blocked)(nil),                  // 63: cute.multi_agent.v1.AgentEvent.LifecycleEvent.Blocked
+	(*AgentEvent_LifecycleEvent_Failed)(nil),                   // 64: cute.multi_agent.v1.AgentEvent.LifecycleEvent.Failed
+	(*ReviewComment_CommentedFile)(nil),                        // 65: cute.multi_agent.v1.ReviewComment.CommentedFile
+	(*ReviewComment_CommentedDiffset)(nil),                     // 66: cute.multi_agent.v1.ReviewComment.CommentedDiffset
+	(*Message_PassiveSuggestionResult)(nil),                    // 67: cute.multi_agent.v1.Message.PassiveSuggestionResult
+	(*Message_MessagesReceivedFromAgents)(nil),                 // 68: cute.multi_agent.v1.Message.MessagesReceivedFromAgents
+	(*Message_EventsFromAgents)(nil),                           // 69: cute.multi_agent.v1.Message.EventsFromAgents
+	(*Message_UserQuery)(nil),                                  // 70: cute.multi_agent.v1.Message.UserQuery
+	(*Message_SystemQuery)(nil),                                // 71: cute.multi_agent.v1.Message.SystemQuery
+	(*Message_AutoCodeDiff)(nil),                               // 72: cute.multi_agent.v1.Message.AutoCodeDiff
+	(*Message_ResumeConversation)(nil),                         // 73: cute.multi_agent.v1.Message.ResumeConversation
+	(*Message_HandoffRehydration)(nil),                         // 74: cute.multi_agent.v1.Message.HandoffRehydration
+	(*Message_GeneratePassiveSuggestions)(nil),                 // 75: cute.multi_agent.v1.Message.GeneratePassiveSuggestions
+	(*Message_CreateNewProject)(nil),                           // 76: cute.multi_agent.v1.Message.CreateNewProject
+	(*Message_CloneRepository)(nil),                            // 77: cute.multi_agent.v1.Message.CloneRepository
+	(*Message_SummarizeConversation)(nil),                      // 78: cute.multi_agent.v1.Message.SummarizeConversation
+	(*Message_AgentOutput)(nil),                                // 79: cute.multi_agent.v1.Message.AgentOutput
+	(*Message_AgentReasoning)(nil),                             // 80: cute.multi_agent.v1.Message.AgentReasoning
+	(*Message_Summarization)(nil),                              // 81: cute.multi_agent.v1.Message.Summarization
+	(*Message_CodeReview)(nil),                                 // 82: cute.multi_agent.v1.Message.CodeReview
+	(*Message_FetchReviewComments)(nil),                        // 83: cute.multi_agent.v1.Message.FetchReviewComments
+	(*Message_ToolCall)(nil),                                   // 84: cute.multi_agent.v1.Message.ToolCall
+	(*Message_ToolCallResult)(nil),                             // 85: cute.multi_agent.v1.Message.ToolCallResult
+	(*Message_ServerEvent)(nil),                                // 86: cute.multi_agent.v1.Message.ServerEvent
+	(*Message_UpdateTodos)(nil),                                // 87: cute.multi_agent.v1.Message.UpdateTodos
+	(*Message_UpdateReviewComments)(nil),                       // 88: cute.multi_agent.v1.Message.UpdateReviewComments
+	(*Message_WebSearch)(nil),                                  // 89: cute.multi_agent.v1.Message.WebSearch
+	(*Message_WebFetch)(nil),                                   // 90: cute.multi_agent.v1.Message.WebFetch
+	(*Message_DebugOutput)(nil),                                // 91: cute.multi_agent.v1.Message.DebugOutput
+	(*Message_ArtifactEvent)(nil),                              // 92: cute.multi_agent.v1.Message.ArtifactEvent
+	(*Message_InvokeSkill)(nil),                                // 93: cute.multi_agent.v1.Message.InvokeSkill
+	(*Message_ModelUsed)(nil),                                  // 94: cute.multi_agent.v1.Message.ModelUsed
+	(*Message_MessagesReceivedFromAgents_ReceivedMessage)(nil), // 95: cute.multi_agent.v1.Message.MessagesReceivedFromAgents.ReceivedMessage
+	nil, // 96: cute.multi_agent.v1.Message.UserQuery.ReferencedAttachmentsEntry
+	(*Message_GeneratePassiveSuggestions_ShellCommandCompleted)(nil),  // 97: cute.multi_agent.v1.Message.GeneratePassiveSuggestions.ShellCommandCompleted
+	(*Message_GeneratePassiveSuggestions_AgentResponseCompleted)(nil), // 98: cute.multi_agent.v1.Message.GeneratePassiveSuggestions.AgentResponseCompleted
+	(*Message_Summarization_ConversationSummary)(nil),                 // 99: cute.multi_agent.v1.Message.Summarization.ConversationSummary
+	(*Message_Summarization_ToolCallResultSummary)(nil),               // 100: cute.multi_agent.v1.Message.Summarization.ToolCallResultSummary
+	(*Message_ToolCall_FetchConversation)(nil),                        // 101: cute.multi_agent.v1.Message.ToolCall.FetchConversation
+	(*Message_ToolCall_Server)(nil),                                   // 102: cute.multi_agent.v1.Message.ToolCall.Server
+	(*Message_ToolCall_RunShellCommand)(nil),                          // 103: cute.multi_agent.v1.Message.ToolCall.RunShellCommand
+	(*Message_ToolCall_WriteToLongRunningShellCommand)(nil),           // 104: cute.multi_agent.v1.Message.ToolCall.WriteToLongRunningShellCommand
+	(*Message_ToolCall_TransferShellCommandControlToUser)(nil),        // 105: cute.multi_agent.v1.Message.ToolCall.TransferShellCommandControlToUser
+	(*Message_ToolCall_SuggestNewConversation)(nil),                   // 106: cute.multi_agent.v1.Message.ToolCall.SuggestNewConversation
+	(*Message_ToolCall_ReadFiles)(nil),                                // 107: cute.multi_agent.v1.Message.ToolCall.ReadFiles
+	(*Message_ToolCall_SearchCodebase)(nil),                           // 108: cute.multi_agent.v1.Message.ToolCall.SearchCodebase
+	(*Message_ToolCall_ApplyFileDiffs)(nil),                           // 109: cute.multi_agent.v1.Message.ToolCall.ApplyFileDiffs
+	(*Message_ToolCall_SuggestPlan)(nil),                              // 110: cute.multi_agent.v1.Message.ToolCall.SuggestPlan
+	(*Message_ToolCall_SuggestCreatePlan)(nil),                        // 111: cute.multi_agent.v1.Message.ToolCall.SuggestCreatePlan
+	(*Message_ToolCall_Grep)(nil),                                     // 112: cute.multi_agent.v1.Message.ToolCall.Grep
+	(*Message_ToolCall_FileGlob)(nil),                                 // 113: cute.multi_agent.v1.Message.ToolCall.FileGlob
+	(*Message_ToolCall_FileGlobV2)(nil),                               // 114: cute.multi_agent.v1.Message.ToolCall.FileGlobV2
+	(*Message_ToolCall_ReadMCPResource)(nil),                          // 115: cute.multi_agent.v1.Message.ToolCall.ReadMCPResource
+	(*Message_ToolCall_CallMCPTool)(nil),                              // 116: cute.multi_agent.v1.Message.ToolCall.CallMCPTool
+	(*Message_ToolCall_SuggestPrompt)(nil),                            // 117: cute.multi_agent.v1.Message.ToolCall.SuggestPrompt
+	(*Message_ToolCall_OpenCodeReview)(nil),                           // 118: cute.multi_agent.v1.Message.ToolCall.OpenCodeReview
+	(*Message_ToolCall_InitProject)(nil),                              // 119: cute.multi_agent.v1.Message.ToolCall.InitProject
+	(*Message_ToolCall_Subagent)(nil),                                 // 120: cute.multi_agent.v1.Message.ToolCall.Subagent
+	(*Message_ToolCall_ReadDocuments)(nil),                            // 121: cute.multi_agent.v1.Message.ToolCall.ReadDocuments
+	(*Message_ToolCall_EditDocuments)(nil),                            // 122: cute.multi_agent.v1.Message.ToolCall.EditDocuments
+	(*Message_ToolCall_CreateDocuments)(nil),                          // 123: cute.multi_agent.v1.Message.ToolCall.CreateDocuments
+	(*Message_ToolCall_ReadShellCommandOutput)(nil),                   // 124: cute.multi_agent.v1.Message.ToolCall.ReadShellCommandOutput
+	(*Message_ToolCall_InsertReviewComments)(nil),                     // 125: cute.multi_agent.v1.Message.ToolCall.InsertReviewComments
+	(*Message_ToolCall_ReadSkill)(nil),                                // 126: cute.multi_agent.v1.Message.ToolCall.ReadSkill
+	(*Message_ToolCall_UseComputer)(nil),                              // 127: cute.multi_agent.v1.Message.ToolCall.UseComputer
+	(*Message_ToolCall_RequestComputerUse)(nil),                       // 128: cute.multi_agent.v1.Message.ToolCall.RequestComputerUse
+	(*Message_ToolCall_ScreenshotParams)(nil),                         // 129: cute.multi_agent.v1.Message.ToolCall.ScreenshotParams
+	(*Message_ToolCall_WriteToLongRunningShellCommand_Mode)(nil),      // 130: cute.multi_agent.v1.Message.ToolCall.WriteToLongRunningShellCommand.Mode
+	(*Message_ToolCall_ReadFiles_File)(nil),                           // 131: cute.multi_agent.v1.Message.ToolCall.ReadFiles.File
+	(*Message_ToolCall_ApplyFileDiffs_FileDiff)(nil),                  // 132: cute.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.FileDiff
+	(*Message_ToolCall_ApplyFileDiffs_V4AFileUpdate)(nil),             // 133: cute.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.V4AFileUpdate
+	(*Message_ToolCall_ApplyFileDiffs_NewFile)(nil),                   // 134: cute.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.NewFile
+	(*Message_ToolCall_ApplyFileDiffs_DeleteFile)(nil),                // 135: cute.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.DeleteFile
+	(*Message_ToolCall_ApplyFileDiffs_V4AFileUpdate_Hunk)(nil),        // 136: cute.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.V4AFileUpdate.Hunk
+	(*Message_ToolCall_SuggestPrompt_InlineQueryBanner)(nil),          // 137: cute.multi_agent.v1.Message.ToolCall.SuggestPrompt.InlineQueryBanner
+	(*Message_ToolCall_SuggestPrompt_PromptChip)(nil),                 // 138: cute.multi_agent.v1.Message.ToolCall.SuggestPrompt.PromptChip
+	(*Message_ToolCall_Subagent_CLISubagent)(nil),                     // 139: cute.multi_agent.v1.Message.ToolCall.Subagent.CLISubagent
+	(*Message_ToolCall_Subagent_ConversationSearchMetadata)(nil),      // 140: cute.multi_agent.v1.Message.ToolCall.Subagent.ConversationSearchMetadata
+	(*Message_ToolCall_ReadDocuments_Document)(nil),                   // 141: cute.multi_agent.v1.Message.ToolCall.ReadDocuments.Document
+	(*Message_ToolCall_EditDocuments_DocumentDiff)(nil),               // 142: cute.multi_agent.v1.Message.ToolCall.EditDocuments.DocumentDiff
+	(*Message_ToolCall_CreateDocuments_NewDocument)(nil),              // 143: cute.multi_agent.v1.Message.ToolCall.CreateDocuments.NewDocument
+	(*Message_ToolCall_InsertReviewComments_Comment)(nil),             // 144: cute.multi_agent.v1.Message.ToolCall.InsertReviewComments.Comment
+	(*Message_ToolCall_InsertReviewComments_CommentLocation)(nil),     // 145: cute.multi_agent.v1.Message.ToolCall.InsertReviewComments.CommentLocation
+	(*Message_ToolCall_InsertReviewComments_CommentLineRange)(nil),    // 146: cute.multi_agent.v1.Message.ToolCall.InsertReviewComments.CommentLineRange
+	(*Message_ToolCall_UseComputer_Action)(nil),                       // 147: cute.multi_agent.v1.Message.ToolCall.UseComputer.Action
+	(*Message_ToolCall_UseComputer_Action_MouseMove)(nil),             // 148: cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseMove
+	(*Message_ToolCall_UseComputer_Action_MouseDown)(nil),             // 149: cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseDown
+	(*Message_ToolCall_UseComputer_Action_MouseUp)(nil),               // 150: cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseUp
+	(*Message_ToolCall_UseComputer_Action_MouseWheel)(nil),            // 151: cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseWheel
+	(*Message_ToolCall_UseComputer_Action_Wait)(nil),                  // 152: cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.Wait
+	(*Message_ToolCall_UseComputer_Action_TypeText)(nil),              // 153: cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.TypeText
+	(*Message_ToolCall_UseComputer_Action_Key)(nil),                   // 154: cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.Key
+	(*Message_ToolCall_UseComputer_Action_KeyDown)(nil),               // 155: cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.KeyDown
+	(*Message_ToolCall_UseComputer_Action_KeyUp)(nil),                 // 156: cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.KeyUp
+	(*Message_ToolCall_ScreenshotParams_Region)(nil),                  // 157: cute.multi_agent.v1.Message.ToolCall.ScreenshotParams.Region
+	(*Message_ToolCallResult_ServerResult)(nil),                       // 158: cute.multi_agent.v1.Message.ToolCallResult.ServerResult
+	(*Message_ToolCallResult_SubagentResult)(nil),                     // 159: cute.multi_agent.v1.Message.ToolCallResult.SubagentResult
+	(*Message_UpdateReviewComments_AddressReviewComments)(nil),        // 160: cute.multi_agent.v1.Message.UpdateReviewComments.AddressReviewComments
+	(*Message_WebSearch_Status)(nil),                                  // 161: cute.multi_agent.v1.Message.WebSearch.Status
+	(*Message_WebSearch_Status_Searching)(nil),                        // 162: cute.multi_agent.v1.Message.WebSearch.Status.Searching
+	(*Message_WebSearch_Status_Success)(nil),                          // 163: cute.multi_agent.v1.Message.WebSearch.Status.Success
+	(*Message_WebSearch_Status_Success_SearchedPage)(nil),             // 164: cute.multi_agent.v1.Message.WebSearch.Status.Success.SearchedPage
+	(*Message_WebFetch_Status)(nil),                                   // 165: cute.multi_agent.v1.Message.WebFetch.Status
+	(*Message_WebFetch_Status_Fetching)(nil),                          // 166: cute.multi_agent.v1.Message.WebFetch.Status.Fetching
+	(*Message_WebFetch_Status_Success)(nil),                           // 167: cute.multi_agent.v1.Message.WebFetch.Status.Success
+	(*Message_WebFetch_Status_Success_FetchedPage)(nil),               // 168: cute.multi_agent.v1.Message.WebFetch.Status.Success.FetchedPage
+	(*Message_ArtifactEvent_PullRequestArtifact)(nil),                 // 169: cute.multi_agent.v1.Message.ArtifactEvent.PullRequestArtifact
+	(*Message_ArtifactEvent_ScreenshotArtifact)(nil),                  // 170: cute.multi_agent.v1.Message.ArtifactEvent.ScreenshotArtifact
+	(*Message_ArtifactEvent_FileArtifact)(nil),                        // 171: cute.multi_agent.v1.Message.ArtifactEvent.FileArtifact
+	(*Message_ArtifactEvent_PlanArtifact)(nil),                        // 172: cute.multi_agent.v1.Message.ArtifactEvent.PlanArtifact
+	(*Message_ArtifactEvent_ConversationArtifact)(nil),                // 173: cute.multi_agent.v1.Message.ArtifactEvent.ConversationArtifact
+	(*Message_ArtifactEvent_ArtifactCreated)(nil),                     // 174: cute.multi_agent.v1.Message.ArtifactEvent.ArtifactCreated
+	(*Message_ArtifactEvent_ForkArtifacts)(nil),                       // 175: cute.multi_agent.v1.Message.ArtifactEvent.ForkArtifacts
+	(*ReadFilesResult_TextFilesSuccess)(nil),                          // 176: cute.multi_agent.v1.ReadFilesResult.TextFilesSuccess
+	(*ReadFilesResult_AnyFilesSuccess)(nil),                           // 177: cute.multi_agent.v1.ReadFilesResult.AnyFilesSuccess
+	(*ReadFilesResult_Error)(nil),                                     // 178: cute.multi_agent.v1.ReadFilesResult.Error
+	(*SearchCodebaseResult_Success)(nil),                              // 179: cute.multi_agent.v1.SearchCodebaseResult.Success
+	(*SearchCodebaseResult_Error)(nil),                                // 180: cute.multi_agent.v1.SearchCodebaseResult.Error
+	(*ApplyFileDiffsResult_Success)(nil),                              // 181: cute.multi_agent.v1.ApplyFileDiffsResult.Success
+	(*ApplyFileDiffsResult_Error)(nil),                                // 182: cute.multi_agent.v1.ApplyFileDiffsResult.Error
+	(*ApplyFileDiffsResult_Success_UpdatedFileContent)(nil),           // 183: cute.multi_agent.v1.ApplyFileDiffsResult.Success.UpdatedFileContent
+	(*ApplyFileDiffsResult_Success_DeletedFile)(nil),                  // 184: cute.multi_agent.v1.ApplyFileDiffsResult.Success.DeletedFile
+	(*SuggestPlanResult_UserEditedPlan)(nil),                          // 185: cute.multi_agent.v1.SuggestPlanResult.UserEditedPlan
+	(*GrepResult_Success)(nil),                                        // 186: cute.multi_agent.v1.GrepResult.Success
+	(*GrepResult_Error)(nil),                                          // 187: cute.multi_agent.v1.GrepResult.Error
+	(*GrepResult_Success_GrepFileMatch)(nil),                          // 188: cute.multi_agent.v1.GrepResult.Success.GrepFileMatch
+	(*GrepResult_Success_GrepFileMatch_GrepLineMatch)(nil),            // 189: cute.multi_agent.v1.GrepResult.Success.GrepFileMatch.GrepLineMatch
+	(*FileGlobResult_Success)(nil),                                    // 190: cute.multi_agent.v1.FileGlobResult.Success
+	(*FileGlobResult_Error)(nil),                                      // 191: cute.multi_agent.v1.FileGlobResult.Error
+	(*FileGlobV2Result_Success)(nil),                                  // 192: cute.multi_agent.v1.FileGlobV2Result.Success
+	(*FileGlobV2Result_Error)(nil),                                    // 193: cute.multi_agent.v1.FileGlobV2Result.Error
+	(*FileGlobV2Result_Success_FileGlobMatch)(nil),                    // 194: cute.multi_agent.v1.FileGlobV2Result.Success.FileGlobMatch
+	(*MCPResourceContent_Text)(nil),                                   // 195: cute.multi_agent.v1.MCPResourceContent.Text
+	(*MCPResourceContent_Binary)(nil),                                 // 196: cute.multi_agent.v1.MCPResourceContent.Binary
+	(*ReadMCPResourceResult_Success)(nil),                             // 197: cute.multi_agent.v1.ReadMCPResourceResult.Success
+	(*ReadMCPResourceResult_Error)(nil),                               // 198: cute.multi_agent.v1.ReadMCPResourceResult.Error
+	(*SuggestNewConversationResult_Accepted)(nil),                     // 199: cute.multi_agent.v1.SuggestNewConversationResult.Accepted
+	(*SuggestNewConversationResult_Rejected)(nil),                     // 200: cute.multi_agent.v1.SuggestNewConversationResult.Rejected
+	(*CallMCPToolResult_Success)(nil),                                 // 201: cute.multi_agent.v1.CallMCPToolResult.Success
+	(*CallMCPToolResult_Error)(nil),                                   // 202: cute.multi_agent.v1.CallMCPToolResult.Error
+	(*CallMCPToolResult_Success_Result)(nil),                          // 203: cute.multi_agent.v1.CallMCPToolResult.Success.Result
+	(*CallMCPToolResult_Success_Result_Text)(nil),                     // 204: cute.multi_agent.v1.CallMCPToolResult.Success.Result.Text
+	(*CallMCPToolResult_Success_Result_Image)(nil),                    // 205: cute.multi_agent.v1.CallMCPToolResult.Success.Result.Image
+	(*ReadDocumentsResult_Success)(nil),                               // 206: cute.multi_agent.v1.ReadDocumentsResult.Success
+	(*ReadDocumentsResult_Error)(nil),                                 // 207: cute.multi_agent.v1.ReadDocumentsResult.Error
+	(*EditDocumentsResult_Success)(nil),                               // 208: cute.multi_agent.v1.EditDocumentsResult.Success
+	(*EditDocumentsResult_Error)(nil),                                 // 209: cute.multi_agent.v1.EditDocumentsResult.Error
+	(*CreateDocumentsResult_Success)(nil),                             // 210: cute.multi_agent.v1.CreateDocumentsResult.Success
+	(*CreateDocumentsResult_Error)(nil),                               // 211: cute.multi_agent.v1.CreateDocumentsResult.Error
+	(*InsertReviewCommentsResult_Success)(nil),                        // 212: cute.multi_agent.v1.InsertReviewCommentsResult.Success
+	(*InsertReviewCommentsResult_Error)(nil),                          // 213: cute.multi_agent.v1.InsertReviewCommentsResult.Error
+	(*UseComputerResult_Success)(nil),                                 // 214: cute.multi_agent.v1.UseComputerResult.Success
+	(*UseComputerResult_Error)(nil),                                   // 215: cute.multi_agent.v1.UseComputerResult.Error
+	(*ReadSkillResult_Success)(nil),                                   // 216: cute.multi_agent.v1.ReadSkillResult.Success
+	(*ReadSkillResult_Error)(nil),                                     // 217: cute.multi_agent.v1.ReadSkillResult.Error
+	(*RequestComputerUseResult_Approved)(nil),                         // 218: cute.multi_agent.v1.RequestComputerUseResult.Approved
+	(*RequestComputerUseResult_Rejected)(nil),                         // 219: cute.multi_agent.v1.RequestComputerUseResult.Rejected
+	(*RequestComputerUseResult_Error)(nil),                            // 220: cute.multi_agent.v1.RequestComputerUseResult.Error
+	(*FetchConversationResult_Success)(nil),                           // 221: cute.multi_agent.v1.FetchConversationResult.Success
+	(*FetchConversationResult_Error)(nil),                             // 222: cute.multi_agent.v1.FetchConversationResult.Error
+	(*StartAgent_LifecycleSubscription)(nil),                          // 223: cute.multi_agent.v1.StartAgent.LifecycleSubscription
+	(*StartAgent_ExecutionMode)(nil),                                  // 224: cute.multi_agent.v1.StartAgent.ExecutionMode
+	(*StartAgent_ExecutionMode_Remote)(nil),                           // 225: cute.multi_agent.v1.StartAgent.ExecutionMode.Remote
+	(*StartAgentResult_Success)(nil),                                  // 226: cute.multi_agent.v1.StartAgentResult.Success
+	(*StartAgentResult_Error)(nil),                                    // 227: cute.multi_agent.v1.StartAgentResult.Error
+	(*StartAgentV2_LifecycleSubscription)(nil),                        // 228: cute.multi_agent.v1.StartAgentV2.LifecycleSubscription
+	(*StartAgentV2_ExecutionMode)(nil),                                // 229: cute.multi_agent.v1.StartAgentV2.ExecutionMode
+	(*StartAgentV2_ExecutionMode_Harness)(nil),                        // 230: cute.multi_agent.v1.StartAgentV2.ExecutionMode.Harness
+	(*StartAgentV2_ExecutionMode_Local)(nil),                          // 231: cute.multi_agent.v1.StartAgentV2.ExecutionMode.Local
+	(*StartAgentV2_ExecutionMode_Remote)(nil),                         // 232: cute.multi_agent.v1.StartAgentV2.ExecutionMode.Remote
+	(*StartAgentV2Result_Success)(nil),                                // 233: cute.multi_agent.v1.StartAgentV2Result.Success
+	(*StartAgentV2Result_Error)(nil),                                  // 234: cute.multi_agent.v1.StartAgentV2Result.Error
+	(*RunAgents_Local)(nil),                                           // 235: cute.multi_agent.v1.RunAgents.Local
+	(*RunAgents_Remote)(nil),                                          // 236: cute.multi_agent.v1.RunAgents.Remote
+	(*RunAgents_AgentRunConfig)(nil),                                  // 237: cute.multi_agent.v1.RunAgents.AgentRunConfig
+	(*RunAgentsResult_LaunchedAgent)(nil),                             // 238: cute.multi_agent.v1.RunAgentsResult.LaunchedAgent
+	(*RunAgentsResult_FailedAgent)(nil),                               // 239: cute.multi_agent.v1.RunAgentsResult.FailedAgent
+	(*RunAgentsResult_AgentOutcome)(nil),                              // 240: cute.multi_agent.v1.RunAgentsResult.AgentOutcome
+	(*RunAgentsResult_Launched)(nil),                                  // 241: cute.multi_agent.v1.RunAgentsResult.Launched
+	(*RunAgentsResult_Denied)(nil),                                    // 242: cute.multi_agent.v1.RunAgentsResult.Denied
+	(*RunAgentsResult_Failure)(nil),                                   // 243: cute.multi_agent.v1.RunAgentsResult.Failure
+	(*SendMessageToAgentResult_Success)(nil),                          // 244: cute.multi_agent.v1.SendMessageToAgentResult.Success
+	(*SendMessageToAgentResult_Error)(nil),                            // 245: cute.multi_agent.v1.SendMessageToAgentResult.Error
+	(*AskUserQuestion_Option)(nil),                                    // 246: cute.multi_agent.v1.AskUserQuestion.Option
+	(*AskUserQuestion_MultipleChoice)(nil),                            // 247: cute.multi_agent.v1.AskUserQuestion.MultipleChoice
+	(*AskUserQuestion_Question)(nil),                                  // 248: cute.multi_agent.v1.AskUserQuestion.Question
+	(*AskUserQuestionResult_Success)(nil),                             // 249: cute.multi_agent.v1.AskUserQuestionResult.Success
+	(*AskUserQuestionResult_Error)(nil),                               // 250: cute.multi_agent.v1.AskUserQuestionResult.Error
+	(*AskUserQuestionResult_AnswerItem)(nil),                          // 251: cute.multi_agent.v1.AskUserQuestionResult.AnswerItem
+	(*AskUserQuestionResult_AnswerItem_MultipleChoiceAnswer)(nil),     // 252: cute.multi_agent.v1.AskUserQuestionResult.AnswerItem.MultipleChoiceAnswer
+	(*UploadFileArtifactResult_Success)(nil),                          // 253: cute.multi_agent.v1.UploadFileArtifactResult.Success
+	(*UploadFileArtifactResult_Error)(nil),                            // 254: cute.multi_agent.v1.UploadFileArtifactResult.Error
+	(*PassiveSuggestionResultType_AgentResponseCompleted)(nil),        // 255: cute.multi_agent.v1.PassiveSuggestionResultType.AgentResponseCompleted
+	(*PassiveSuggestionResultType_Prompt)(nil),                        // 256: cute.multi_agent.v1.PassiveSuggestionResultType.Prompt
+	(*PassiveSuggestionResultType_CodeDiff)(nil),                      // 257: cute.multi_agent.v1.PassiveSuggestionResultType.CodeDiff
+	(*PassiveSuggestionResultType_CodeDiff_Diff)(nil),                 // 258: cute.multi_agent.v1.PassiveSuggestionResultType.CodeDiff.Diff
 	(*timestamppb.Timestamp)(nil),                                     // 259: google.protobuf.Timestamp
-	(*DiffSet)(nil),                                                   // 260: warp.multi_agent.v1.DiffSet
-	(*DiffHunk)(nil),                                                  // 261: warp.multi_agent.v1.DiffHunk
-	(*Citation)(nil),                                                  // 262: warp.multi_agent.v1.Citation
-	(*OrchestrationConfigSnapshot)(nil),                               // 263: warp.multi_agent.v1.OrchestrationConfigSnapshot
-	(*LongRunningShellCommandSnapshot)(nil),                           // 264: warp.multi_agent.v1.LongRunningShellCommandSnapshot
+	(*DiffSet)(nil),                                                   // 260: cute.multi_agent.v1.DiffSet
+	(*DiffHunk)(nil),                                                  // 261: cute.multi_agent.v1.DiffHunk
+	(*Citation)(nil),                                                  // 262: cute.multi_agent.v1.Citation
+	(*OrchestrationConfigSnapshot)(nil),                               // 263: cute.multi_agent.v1.OrchestrationConfigSnapshot
+	(*LongRunningShellCommandSnapshot)(nil),                           // 264: cute.multi_agent.v1.LongRunningShellCommandSnapshot
 	(*emptypb.Empty)(nil),                                             // 265: google.protobuf.Empty
-	(*SkillRef)(nil),                                                  // 266: warp.multi_agent.v1.SkillRef
-	(*Harness)(nil),                                                   // 267: warp.multi_agent.v1.Harness
-	(*FilePathReference)(nil),                                         // 268: warp.multi_agent.v1.FilePathReference
-	(*ExecutedShellCommand)(nil),                                      // 269: warp.multi_agent.v1.ExecutedShellCommand
-	(*CurrentRef)(nil),                                                // 270: warp.multi_agent.v1.CurrentRef
-	(*BaseRef)(nil),                                                   // 271: warp.multi_agent.v1.BaseRef
-	(*InputContext)(nil),                                              // 272: warp.multi_agent.v1.InputContext
-	(*Attachment)(nil),                                                // 273: warp.multi_agent.v1.Attachment
+	(*SkillRef)(nil),                                                  // 266: cute.multi_agent.v1.SkillRef
+	(*Harness)(nil),                                                   // 267: cute.multi_agent.v1.Harness
+	(*FilePathReference)(nil),                                         // 268: cute.multi_agent.v1.FilePathReference
+	(*ExecutedShellCommand)(nil),                                      // 269: cute.multi_agent.v1.ExecutedShellCommand
+	(*CurrentRef)(nil),                                                // 270: cute.multi_agent.v1.CurrentRef
+	(*BaseRef)(nil),                                                   // 271: cute.multi_agent.v1.BaseRef
+	(*InputContext)(nil),                                              // 272: cute.multi_agent.v1.InputContext
+	(*Attachment)(nil),                                                // 273: cute.multi_agent.v1.Attachment
 	(*durationpb.Duration)(nil),                                       // 274: google.protobuf.Duration
-	(*CreateTodoList)(nil),                                            // 275: warp.multi_agent.v1.CreateTodoList
-	(*UpdatePendingTodos)(nil),                                        // 276: warp.multi_agent.v1.UpdatePendingTodos
-	(*MarkTodosCompleted)(nil),                                        // 277: warp.multi_agent.v1.MarkTodosCompleted
-	(*Skill)(nil),                                                     // 278: warp.multi_agent.v1.Skill
-	(*AnyFileContent)(nil),                                            // 279: warp.multi_agent.v1.AnyFileContent
+	(*CreateTodoList)(nil),                                            // 275: cute.multi_agent.v1.CreateTodoList
+	(*UpdatePendingTodos)(nil),                                        // 276: cute.multi_agent.v1.UpdatePendingTodos
+	(*MarkTodosCompleted)(nil),                                        // 277: cute.multi_agent.v1.MarkTodosCompleted
+	(*Skill)(nil),                                                     // 278: cute.multi_agent.v1.Skill
+	(*AnyFileContent)(nil),                                            // 279: cute.multi_agent.v1.AnyFileContent
 	(*structpb.Struct)(nil),                                           // 280: google.protobuf.Struct
-	(*FileContentLineRange)(nil),                                      // 281: warp.multi_agent.v1.FileContentLineRange
-	(*FileContent)(nil),                                               // 282: warp.multi_agent.v1.FileContent
-	(*DocumentContent)(nil),                                           // 283: warp.multi_agent.v1.DocumentContent
+	(*FileContentLineRange)(nil),                                      // 281: cute.multi_agent.v1.FileContentLineRange
+	(*FileContent)(nil),                                               // 282: cute.multi_agent.v1.FileContent
+	(*DocumentContent)(nil),                                           // 283: cute.multi_agent.v1.DocumentContent
 }
 var file_task_proto_depIdxs = []int32{
-	60,  // 0: warp.multi_agent.v1.Task.dependencies:type_name -> warp.multi_agent.v1.Task.Dependencies
-	12,  // 1: warp.multi_agent.v1.Task.messages:type_name -> warp.multi_agent.v1.Message
-	259, // 2: warp.multi_agent.v1.AgentEvent.occurred_at:type_name -> google.protobuf.Timestamp
-	61,  // 3: warp.multi_agent.v1.AgentEvent.lifecycle_event:type_name -> warp.multi_agent.v1.AgentEvent.LifecycleEvent
-	11,  // 4: warp.multi_agent.v1.ReviewComments.pending_comments:type_name -> warp.multi_agent.v1.ReviewComment
-	11,  // 5: warp.multi_agent.v1.ReviewComments.completed_comments:type_name -> warp.multi_agent.v1.ReviewComment
-	260, // 6: warp.multi_agent.v1.ReviewComments.diff_set:type_name -> warp.multi_agent.v1.DiffSet
-	261, // 7: warp.multi_agent.v1.ReviewComment.commented_line:type_name -> warp.multi_agent.v1.DiffHunk
-	65,  // 8: warp.multi_agent.v1.ReviewComment.commented_file:type_name -> warp.multi_agent.v1.ReviewComment.CommentedFile
-	66,  // 9: warp.multi_agent.v1.ReviewComment.commented_diffset:type_name -> warp.multi_agent.v1.ReviewComment.CommentedDiffset
-	259, // 10: warp.multi_agent.v1.Message.timestamp:type_name -> google.protobuf.Timestamp
-	262, // 11: warp.multi_agent.v1.Message.citations:type_name -> warp.multi_agent.v1.Citation
-	70,  // 12: warp.multi_agent.v1.Message.user_query:type_name -> warp.multi_agent.v1.Message.UserQuery
-	79,  // 13: warp.multi_agent.v1.Message.agent_output:type_name -> warp.multi_agent.v1.Message.AgentOutput
-	84,  // 14: warp.multi_agent.v1.Message.tool_call:type_name -> warp.multi_agent.v1.Message.ToolCall
-	85,  // 15: warp.multi_agent.v1.Message.tool_call_result:type_name -> warp.multi_agent.v1.Message.ToolCallResult
-	86,  // 16: warp.multi_agent.v1.Message.server_event:type_name -> warp.multi_agent.v1.Message.ServerEvent
-	71,  // 17: warp.multi_agent.v1.Message.system_query:type_name -> warp.multi_agent.v1.Message.SystemQuery
-	87,  // 18: warp.multi_agent.v1.Message.update_todos:type_name -> warp.multi_agent.v1.Message.UpdateTodos
-	80,  // 19: warp.multi_agent.v1.Message.agent_reasoning:type_name -> warp.multi_agent.v1.Message.AgentReasoning
-	81,  // 20: warp.multi_agent.v1.Message.summarization:type_name -> warp.multi_agent.v1.Message.Summarization
-	82,  // 21: warp.multi_agent.v1.Message.code_review:type_name -> warp.multi_agent.v1.Message.CodeReview
-	88,  // 22: warp.multi_agent.v1.Message.update_review_comments:type_name -> warp.multi_agent.v1.Message.UpdateReviewComments
-	89,  // 23: warp.multi_agent.v1.Message.web_search:type_name -> warp.multi_agent.v1.Message.WebSearch
-	90,  // 24: warp.multi_agent.v1.Message.web_fetch:type_name -> warp.multi_agent.v1.Message.WebFetch
-	91,  // 25: warp.multi_agent.v1.Message.debug_output:type_name -> warp.multi_agent.v1.Message.DebugOutput
-	92,  // 26: warp.multi_agent.v1.Message.artifact_event:type_name -> warp.multi_agent.v1.Message.ArtifactEvent
-	93,  // 27: warp.multi_agent.v1.Message.invoke_skill:type_name -> warp.multi_agent.v1.Message.InvokeSkill
-	68,  // 28: warp.multi_agent.v1.Message.messages_received_from_agents:type_name -> warp.multi_agent.v1.Message.MessagesReceivedFromAgents
-	94,  // 29: warp.multi_agent.v1.Message.model_used:type_name -> warp.multi_agent.v1.Message.ModelUsed
-	69,  // 30: warp.multi_agent.v1.Message.events_from_agents:type_name -> warp.multi_agent.v1.Message.EventsFromAgents
-	67,  // 31: warp.multi_agent.v1.Message.passive_suggestion_result:type_name -> warp.multi_agent.v1.Message.PassiveSuggestionResult
-	263, // 32: warp.multi_agent.v1.Message.orchestration_config_snapshot:type_name -> warp.multi_agent.v1.OrchestrationConfigSnapshot
-	264, // 33: warp.multi_agent.v1.RunShellCommandResult.long_running_command_snapshot:type_name -> warp.multi_agent.v1.LongRunningShellCommandSnapshot
-	27,  // 34: warp.multi_agent.v1.RunShellCommandResult.command_finished:type_name -> warp.multi_agent.v1.ShellCommandFinished
-	28,  // 35: warp.multi_agent.v1.RunShellCommandResult.permission_denied:type_name -> warp.multi_agent.v1.PermissionDenied
-	176, // 36: warp.multi_agent.v1.ReadFilesResult.text_files_success:type_name -> warp.multi_agent.v1.ReadFilesResult.TextFilesSuccess
-	177, // 37: warp.multi_agent.v1.ReadFilesResult.any_files_success:type_name -> warp.multi_agent.v1.ReadFilesResult.AnyFilesSuccess
-	178, // 38: warp.multi_agent.v1.ReadFilesResult.error:type_name -> warp.multi_agent.v1.ReadFilesResult.Error
-	179, // 39: warp.multi_agent.v1.SearchCodebaseResult.success:type_name -> warp.multi_agent.v1.SearchCodebaseResult.Success
-	180, // 40: warp.multi_agent.v1.SearchCodebaseResult.error:type_name -> warp.multi_agent.v1.SearchCodebaseResult.Error
-	181, // 41: warp.multi_agent.v1.ApplyFileDiffsResult.success:type_name -> warp.multi_agent.v1.ApplyFileDiffsResult.Success
-	182, // 42: warp.multi_agent.v1.ApplyFileDiffsResult.error:type_name -> warp.multi_agent.v1.ApplyFileDiffsResult.Error
-	265, // 43: warp.multi_agent.v1.SuggestPlanResult.accepted:type_name -> google.protobuf.Empty
-	185, // 44: warp.multi_agent.v1.SuggestPlanResult.user_edited_plan:type_name -> warp.multi_agent.v1.SuggestPlanResult.UserEditedPlan
-	186, // 45: warp.multi_agent.v1.GrepResult.success:type_name -> warp.multi_agent.v1.GrepResult.Success
-	187, // 46: warp.multi_agent.v1.GrepResult.error:type_name -> warp.multi_agent.v1.GrepResult.Error
-	190, // 47: warp.multi_agent.v1.FileGlobResult.success:type_name -> warp.multi_agent.v1.FileGlobResult.Success
-	191, // 48: warp.multi_agent.v1.FileGlobResult.error:type_name -> warp.multi_agent.v1.FileGlobResult.Error
-	192, // 49: warp.multi_agent.v1.FileGlobV2Result.success:type_name -> warp.multi_agent.v1.FileGlobV2Result.Success
-	193, // 50: warp.multi_agent.v1.FileGlobV2Result.error:type_name -> warp.multi_agent.v1.FileGlobV2Result.Error
-	195, // 51: warp.multi_agent.v1.MCPResourceContent.text:type_name -> warp.multi_agent.v1.MCPResourceContent.Text
-	196, // 52: warp.multi_agent.v1.MCPResourceContent.binary:type_name -> warp.multi_agent.v1.MCPResourceContent.Binary
-	197, // 53: warp.multi_agent.v1.ReadMCPResourceResult.success:type_name -> warp.multi_agent.v1.ReadMCPResourceResult.Success
-	198, // 54: warp.multi_agent.v1.ReadMCPResourceResult.error:type_name -> warp.multi_agent.v1.ReadMCPResourceResult.Error
-	264, // 55: warp.multi_agent.v1.WriteToLongRunningShellCommandResult.long_running_command_snapshot:type_name -> warp.multi_agent.v1.LongRunningShellCommandSnapshot
-	27,  // 56: warp.multi_agent.v1.WriteToLongRunningShellCommandResult.command_finished:type_name -> warp.multi_agent.v1.ShellCommandFinished
-	44,  // 57: warp.multi_agent.v1.WriteToLongRunningShellCommandResult.error:type_name -> warp.multi_agent.v1.ShellCommandError
-	264, // 58: warp.multi_agent.v1.TransferShellCommandControlToUserResult.long_running_command_snapshot:type_name -> warp.multi_agent.v1.LongRunningShellCommandSnapshot
-	27,  // 59: warp.multi_agent.v1.TransferShellCommandControlToUserResult.command_finished:type_name -> warp.multi_agent.v1.ShellCommandFinished
-	44,  // 60: warp.multi_agent.v1.TransferShellCommandControlToUserResult.error:type_name -> warp.multi_agent.v1.ShellCommandError
-	199, // 61: warp.multi_agent.v1.SuggestNewConversationResult.accepted:type_name -> warp.multi_agent.v1.SuggestNewConversationResult.Accepted
-	200, // 62: warp.multi_agent.v1.SuggestNewConversationResult.rejected:type_name -> warp.multi_agent.v1.SuggestNewConversationResult.Rejected
-	259, // 63: warp.multi_agent.v1.ShellCommandFinished.start_ts:type_name -> google.protobuf.Timestamp
-	259, // 64: warp.multi_agent.v1.ShellCommandFinished.finish_ts:type_name -> google.protobuf.Timestamp
-	265, // 65: warp.multi_agent.v1.PermissionDenied.denylisted_command:type_name -> google.protobuf.Empty
-	201, // 66: warp.multi_agent.v1.CallMCPToolResult.success:type_name -> warp.multi_agent.v1.CallMCPToolResult.Success
-	202, // 67: warp.multi_agent.v1.CallMCPToolResult.error:type_name -> warp.multi_agent.v1.CallMCPToolResult.Error
-	265, // 68: warp.multi_agent.v1.SuggestPromptResult.accepted:type_name -> google.protobuf.Empty
-	265, // 69: warp.multi_agent.v1.SuggestPromptResult.rejected:type_name -> google.protobuf.Empty
-	206, // 70: warp.multi_agent.v1.ReadDocumentsResult.success:type_name -> warp.multi_agent.v1.ReadDocumentsResult.Success
-	207, // 71: warp.multi_agent.v1.ReadDocumentsResult.error:type_name -> warp.multi_agent.v1.ReadDocumentsResult.Error
-	208, // 72: warp.multi_agent.v1.EditDocumentsResult.success:type_name -> warp.multi_agent.v1.EditDocumentsResult.Success
-	209, // 73: warp.multi_agent.v1.EditDocumentsResult.error:type_name -> warp.multi_agent.v1.EditDocumentsResult.Error
-	210, // 74: warp.multi_agent.v1.CreateDocumentsResult.success:type_name -> warp.multi_agent.v1.CreateDocumentsResult.Success
-	211, // 75: warp.multi_agent.v1.CreateDocumentsResult.error:type_name -> warp.multi_agent.v1.CreateDocumentsResult.Error
-	264, // 76: warp.multi_agent.v1.ReadShellCommandOutputResult.long_running_command_snapshot:type_name -> warp.multi_agent.v1.LongRunningShellCommandSnapshot
-	27,  // 77: warp.multi_agent.v1.ReadShellCommandOutputResult.command_finished:type_name -> warp.multi_agent.v1.ShellCommandFinished
-	44,  // 78: warp.multi_agent.v1.ReadShellCommandOutputResult.error:type_name -> warp.multi_agent.v1.ShellCommandError
-	212, // 79: warp.multi_agent.v1.InsertReviewCommentsResult.success:type_name -> warp.multi_agent.v1.InsertReviewCommentsResult.Success
-	213, // 80: warp.multi_agent.v1.InsertReviewCommentsResult.error:type_name -> warp.multi_agent.v1.InsertReviewCommentsResult.Error
-	214, // 81: warp.multi_agent.v1.UseComputerResult.success:type_name -> warp.multi_agent.v1.UseComputerResult.Success
-	215, // 82: warp.multi_agent.v1.UseComputerResult.error:type_name -> warp.multi_agent.v1.UseComputerResult.Error
-	216, // 83: warp.multi_agent.v1.ReadSkillResult.success:type_name -> warp.multi_agent.v1.ReadSkillResult.Success
-	217, // 84: warp.multi_agent.v1.ReadSkillResult.error:type_name -> warp.multi_agent.v1.ReadSkillResult.Error
-	218, // 85: warp.multi_agent.v1.RequestComputerUseResult.approved:type_name -> warp.multi_agent.v1.RequestComputerUseResult.Approved
-	219, // 86: warp.multi_agent.v1.RequestComputerUseResult.rejected:type_name -> warp.multi_agent.v1.RequestComputerUseResult.Rejected
-	220, // 87: warp.multi_agent.v1.RequestComputerUseResult.error:type_name -> warp.multi_agent.v1.RequestComputerUseResult.Error
-	221, // 88: warp.multi_agent.v1.FetchConversationResult.success:type_name -> warp.multi_agent.v1.FetchConversationResult.Success
-	222, // 89: warp.multi_agent.v1.FetchConversationResult.error:type_name -> warp.multi_agent.v1.FetchConversationResult.Error
-	265, // 90: warp.multi_agent.v1.ShellCommandError.command_not_found:type_name -> google.protobuf.Empty
-	265, // 91: warp.multi_agent.v1.UserQueryMode.plan:type_name -> google.protobuf.Empty
-	265, // 92: warp.multi_agent.v1.UserQueryMode.orchestrate:type_name -> google.protobuf.Empty
-	223, // 93: warp.multi_agent.v1.StartAgent.lifecycle_subscription:type_name -> warp.multi_agent.v1.StartAgent.LifecycleSubscription
-	224, // 94: warp.multi_agent.v1.StartAgent.execution_mode:type_name -> warp.multi_agent.v1.StartAgent.ExecutionMode
-	226, // 95: warp.multi_agent.v1.StartAgentResult.success:type_name -> warp.multi_agent.v1.StartAgentResult.Success
-	227, // 96: warp.multi_agent.v1.StartAgentResult.error:type_name -> warp.multi_agent.v1.StartAgentResult.Error
-	228, // 97: warp.multi_agent.v1.StartAgentV2.lifecycle_subscription:type_name -> warp.multi_agent.v1.StartAgentV2.LifecycleSubscription
-	229, // 98: warp.multi_agent.v1.StartAgentV2.execution_mode:type_name -> warp.multi_agent.v1.StartAgentV2.ExecutionMode
-	233, // 99: warp.multi_agent.v1.StartAgentV2Result.success:type_name -> warp.multi_agent.v1.StartAgentV2Result.Success
-	234, // 100: warp.multi_agent.v1.StartAgentV2Result.error:type_name -> warp.multi_agent.v1.StartAgentV2Result.Error
-	266, // 101: warp.multi_agent.v1.RunAgents.skills:type_name -> warp.multi_agent.v1.SkillRef
-	267, // 102: warp.multi_agent.v1.RunAgents.harness:type_name -> warp.multi_agent.v1.Harness
-	235, // 103: warp.multi_agent.v1.RunAgents.local:type_name -> warp.multi_agent.v1.RunAgents.Local
-	236, // 104: warp.multi_agent.v1.RunAgents.remote:type_name -> warp.multi_agent.v1.RunAgents.Remote
-	237, // 105: warp.multi_agent.v1.RunAgents.agent_run_configs:type_name -> warp.multi_agent.v1.RunAgents.AgentRunConfig
-	241, // 106: warp.multi_agent.v1.RunAgentsResult.launched:type_name -> warp.multi_agent.v1.RunAgentsResult.Launched
-	242, // 107: warp.multi_agent.v1.RunAgentsResult.denied:type_name -> warp.multi_agent.v1.RunAgentsResult.Denied
-	243, // 108: warp.multi_agent.v1.RunAgentsResult.failure:type_name -> warp.multi_agent.v1.RunAgentsResult.Failure
-	244, // 109: warp.multi_agent.v1.SendMessageToAgentResult.success:type_name -> warp.multi_agent.v1.SendMessageToAgentResult.Success
-	245, // 110: warp.multi_agent.v1.SendMessageToAgentResult.error:type_name -> warp.multi_agent.v1.SendMessageToAgentResult.Error
-	248, // 111: warp.multi_agent.v1.AskUserQuestion.questions:type_name -> warp.multi_agent.v1.AskUserQuestion.Question
-	249, // 112: warp.multi_agent.v1.AskUserQuestionResult.success:type_name -> warp.multi_agent.v1.AskUserQuestionResult.Success
-	250, // 113: warp.multi_agent.v1.AskUserQuestionResult.error:type_name -> warp.multi_agent.v1.AskUserQuestionResult.Error
-	268, // 114: warp.multi_agent.v1.UploadFileArtifact.file:type_name -> warp.multi_agent.v1.FilePathReference
-	253, // 115: warp.multi_agent.v1.UploadFileArtifactResult.success:type_name -> warp.multi_agent.v1.UploadFileArtifactResult.Success
-	254, // 116: warp.multi_agent.v1.UploadFileArtifactResult.error:type_name -> warp.multi_agent.v1.UploadFileArtifactResult.Error
-	269, // 117: warp.multi_agent.v1.PassiveSuggestionResultType.executed_shell_command:type_name -> warp.multi_agent.v1.ExecutedShellCommand
-	255, // 118: warp.multi_agent.v1.PassiveSuggestionResultType.agent_response_completed:type_name -> warp.multi_agent.v1.PassiveSuggestionResultType.AgentResponseCompleted
-	256, // 119: warp.multi_agent.v1.PassiveSuggestionResultType.prompt:type_name -> warp.multi_agent.v1.PassiveSuggestionResultType.Prompt
-	257, // 120: warp.multi_agent.v1.PassiveSuggestionResultType.code_diff:type_name -> warp.multi_agent.v1.PassiveSuggestionResultType.CodeDiff
-	62,  // 121: warp.multi_agent.v1.AgentEvent.LifecycleEvent.errored:type_name -> warp.multi_agent.v1.AgentEvent.LifecycleEvent.Errored
-	265, // 122: warp.multi_agent.v1.AgentEvent.LifecycleEvent.started:type_name -> google.protobuf.Empty
-	265, // 123: warp.multi_agent.v1.AgentEvent.LifecycleEvent.idle:type_name -> google.protobuf.Empty
-	265, // 124: warp.multi_agent.v1.AgentEvent.LifecycleEvent.restarted:type_name -> google.protobuf.Empty
-	265, // 125: warp.multi_agent.v1.AgentEvent.LifecycleEvent.cancelled:type_name -> google.protobuf.Empty
-	63,  // 126: warp.multi_agent.v1.AgentEvent.LifecycleEvent.blocked:type_name -> warp.multi_agent.v1.AgentEvent.LifecycleEvent.Blocked
-	265, // 127: warp.multi_agent.v1.AgentEvent.LifecycleEvent.in_progress:type_name -> google.protobuf.Empty
-	265, // 128: warp.multi_agent.v1.AgentEvent.LifecycleEvent.succeeded:type_name -> google.protobuf.Empty
-	64,  // 129: warp.multi_agent.v1.AgentEvent.LifecycleEvent.failed:type_name -> warp.multi_agent.v1.AgentEvent.LifecycleEvent.Failed
-	270, // 130: warp.multi_agent.v1.ReviewComment.CommentedFile.current:type_name -> warp.multi_agent.v1.CurrentRef
-	271, // 131: warp.multi_agent.v1.ReviewComment.CommentedFile.base:type_name -> warp.multi_agent.v1.BaseRef
-	270, // 132: warp.multi_agent.v1.ReviewComment.CommentedDiffset.current:type_name -> warp.multi_agent.v1.CurrentRef
-	271, // 133: warp.multi_agent.v1.ReviewComment.CommentedDiffset.base:type_name -> warp.multi_agent.v1.BaseRef
-	58,  // 134: warp.multi_agent.v1.Message.PassiveSuggestionResult.result:type_name -> warp.multi_agent.v1.PassiveSuggestionResultType
-	272, // 135: warp.multi_agent.v1.Message.PassiveSuggestionResult.context:type_name -> warp.multi_agent.v1.InputContext
-	95,  // 136: warp.multi_agent.v1.Message.MessagesReceivedFromAgents.messages:type_name -> warp.multi_agent.v1.Message.MessagesReceivedFromAgents.ReceivedMessage
-	9,   // 137: warp.multi_agent.v1.Message.EventsFromAgents.agent_events:type_name -> warp.multi_agent.v1.AgentEvent
-	272, // 138: warp.multi_agent.v1.Message.UserQuery.context:type_name -> warp.multi_agent.v1.InputContext
-	96,  // 139: warp.multi_agent.v1.Message.UserQuery.referenced_attachments:type_name -> warp.multi_agent.v1.Message.UserQuery.ReferencedAttachmentsEntry
-	45,  // 140: warp.multi_agent.v1.Message.UserQuery.mode:type_name -> warp.multi_agent.v1.UserQueryMode
-	2,   // 141: warp.multi_agent.v1.Message.UserQuery.intended_agent:type_name -> warp.multi_agent.v1.AgentType
-	72,  // 142: warp.multi_agent.v1.Message.SystemQuery.auto_code_diff:type_name -> warp.multi_agent.v1.Message.AutoCodeDiff
-	73,  // 143: warp.multi_agent.v1.Message.SystemQuery.resume_conversation:type_name -> warp.multi_agent.v1.Message.ResumeConversation
-	75,  // 144: warp.multi_agent.v1.Message.SystemQuery.generate_passive_suggestions:type_name -> warp.multi_agent.v1.Message.GeneratePassiveSuggestions
-	76,  // 145: warp.multi_agent.v1.Message.SystemQuery.create_new_project:type_name -> warp.multi_agent.v1.Message.CreateNewProject
-	77,  // 146: warp.multi_agent.v1.Message.SystemQuery.clone_repository:type_name -> warp.multi_agent.v1.Message.CloneRepository
-	78,  // 147: warp.multi_agent.v1.Message.SystemQuery.summarize_conversation:type_name -> warp.multi_agent.v1.Message.SummarizeConversation
-	83,  // 148: warp.multi_agent.v1.Message.SystemQuery.fetch_review_comments:type_name -> warp.multi_agent.v1.Message.FetchReviewComments
-	74,  // 149: warp.multi_agent.v1.Message.SystemQuery.handoff_rehydration:type_name -> warp.multi_agent.v1.Message.HandoffRehydration
-	272, // 150: warp.multi_agent.v1.Message.SystemQuery.context:type_name -> warp.multi_agent.v1.InputContext
-	273, // 151: warp.multi_agent.v1.Message.GeneratePassiveSuggestions.attachments:type_name -> warp.multi_agent.v1.Attachment
-	265, // 152: warp.multi_agent.v1.Message.GeneratePassiveSuggestions.files_changed:type_name -> google.protobuf.Empty
-	265, // 153: warp.multi_agent.v1.Message.GeneratePassiveSuggestions.command_run:type_name -> google.protobuf.Empty
-	97,  // 154: warp.multi_agent.v1.Message.GeneratePassiveSuggestions.shell_command_completed:type_name -> warp.multi_agent.v1.Message.GeneratePassiveSuggestions.ShellCommandCompleted
-	98,  // 155: warp.multi_agent.v1.Message.GeneratePassiveSuggestions.agent_response_completed:type_name -> warp.multi_agent.v1.Message.GeneratePassiveSuggestions.AgentResponseCompleted
-	274, // 156: warp.multi_agent.v1.Message.AgentReasoning.finished_duration:type_name -> google.protobuf.Duration
-	274, // 157: warp.multi_agent.v1.Message.Summarization.finished_duration:type_name -> google.protobuf.Duration
-	99,  // 158: warp.multi_agent.v1.Message.Summarization.conversation_summary:type_name -> warp.multi_agent.v1.Message.Summarization.ConversationSummary
-	100, // 159: warp.multi_agent.v1.Message.Summarization.tool_call_result_summary:type_name -> warp.multi_agent.v1.Message.Summarization.ToolCallResultSummary
-	10,  // 160: warp.multi_agent.v1.Message.CodeReview.comments:type_name -> warp.multi_agent.v1.ReviewComments
-	103, // 161: warp.multi_agent.v1.Message.ToolCall.run_shell_command:type_name -> warp.multi_agent.v1.Message.ToolCall.RunShellCommand
-	108, // 162: warp.multi_agent.v1.Message.ToolCall.search_codebase:type_name -> warp.multi_agent.v1.Message.ToolCall.SearchCodebase
-	102, // 163: warp.multi_agent.v1.Message.ToolCall.server:type_name -> warp.multi_agent.v1.Message.ToolCall.Server
-	107, // 164: warp.multi_agent.v1.Message.ToolCall.read_files:type_name -> warp.multi_agent.v1.Message.ToolCall.ReadFiles
-	109, // 165: warp.multi_agent.v1.Message.ToolCall.apply_file_diffs:type_name -> warp.multi_agent.v1.Message.ToolCall.ApplyFileDiffs
-	110, // 166: warp.multi_agent.v1.Message.ToolCall.suggest_plan:type_name -> warp.multi_agent.v1.Message.ToolCall.SuggestPlan
-	111, // 167: warp.multi_agent.v1.Message.ToolCall.suggest_create_plan:type_name -> warp.multi_agent.v1.Message.ToolCall.SuggestCreatePlan
-	112, // 168: warp.multi_agent.v1.Message.ToolCall.grep:type_name -> warp.multi_agent.v1.Message.ToolCall.Grep
-	113, // 169: warp.multi_agent.v1.Message.ToolCall.file_glob:type_name -> warp.multi_agent.v1.Message.ToolCall.FileGlob
-	115, // 170: warp.multi_agent.v1.Message.ToolCall.read_mcp_resource:type_name -> warp.multi_agent.v1.Message.ToolCall.ReadMCPResource
-	116, // 171: warp.multi_agent.v1.Message.ToolCall.call_mcp_tool:type_name -> warp.multi_agent.v1.Message.ToolCall.CallMCPTool
-	104, // 172: warp.multi_agent.v1.Message.ToolCall.write_to_long_running_shell_command:type_name -> warp.multi_agent.v1.Message.ToolCall.WriteToLongRunningShellCommand
-	106, // 173: warp.multi_agent.v1.Message.ToolCall.suggest_new_conversation:type_name -> warp.multi_agent.v1.Message.ToolCall.SuggestNewConversation
-	114, // 174: warp.multi_agent.v1.Message.ToolCall.file_glob_v2:type_name -> warp.multi_agent.v1.Message.ToolCall.FileGlobV2
-	117, // 175: warp.multi_agent.v1.Message.ToolCall.suggest_prompt:type_name -> warp.multi_agent.v1.Message.ToolCall.SuggestPrompt
-	118, // 176: warp.multi_agent.v1.Message.ToolCall.open_code_review:type_name -> warp.multi_agent.v1.Message.ToolCall.OpenCodeReview
-	119, // 177: warp.multi_agent.v1.Message.ToolCall.init_project:type_name -> warp.multi_agent.v1.Message.ToolCall.InitProject
-	120, // 178: warp.multi_agent.v1.Message.ToolCall.subagent:type_name -> warp.multi_agent.v1.Message.ToolCall.Subagent
-	121, // 179: warp.multi_agent.v1.Message.ToolCall.read_documents:type_name -> warp.multi_agent.v1.Message.ToolCall.ReadDocuments
-	122, // 180: warp.multi_agent.v1.Message.ToolCall.edit_documents:type_name -> warp.multi_agent.v1.Message.ToolCall.EditDocuments
-	123, // 181: warp.multi_agent.v1.Message.ToolCall.create_documents:type_name -> warp.multi_agent.v1.Message.ToolCall.CreateDocuments
-	124, // 182: warp.multi_agent.v1.Message.ToolCall.read_shell_command_output:type_name -> warp.multi_agent.v1.Message.ToolCall.ReadShellCommandOutput
-	127, // 183: warp.multi_agent.v1.Message.ToolCall.use_computer:type_name -> warp.multi_agent.v1.Message.ToolCall.UseComputer
-	125, // 184: warp.multi_agent.v1.Message.ToolCall.insert_review_comments:type_name -> warp.multi_agent.v1.Message.ToolCall.InsertReviewComments
-	126, // 185: warp.multi_agent.v1.Message.ToolCall.read_skill:type_name -> warp.multi_agent.v1.Message.ToolCall.ReadSkill
-	128, // 186: warp.multi_agent.v1.Message.ToolCall.request_computer_use:type_name -> warp.multi_agent.v1.Message.ToolCall.RequestComputerUse
-	101, // 187: warp.multi_agent.v1.Message.ToolCall.fetch_conversation:type_name -> warp.multi_agent.v1.Message.ToolCall.FetchConversation
-	46,  // 188: warp.multi_agent.v1.Message.ToolCall.start_agent:type_name -> warp.multi_agent.v1.StartAgent
-	52,  // 189: warp.multi_agent.v1.Message.ToolCall.send_message_to_agent:type_name -> warp.multi_agent.v1.SendMessageToAgent
-	105, // 190: warp.multi_agent.v1.Message.ToolCall.transfer_shell_command_control_to_user:type_name -> warp.multi_agent.v1.Message.ToolCall.TransferShellCommandControlToUser
-	54,  // 191: warp.multi_agent.v1.Message.ToolCall.ask_user_question:type_name -> warp.multi_agent.v1.AskUserQuestion
-	48,  // 192: warp.multi_agent.v1.Message.ToolCall.start_agent_v2:type_name -> warp.multi_agent.v1.StartAgentV2
-	56,  // 193: warp.multi_agent.v1.Message.ToolCall.upload_file_artifact:type_name -> warp.multi_agent.v1.UploadFileArtifact
-	50,  // 194: warp.multi_agent.v1.Message.ToolCall.run_agents:type_name -> warp.multi_agent.v1.RunAgents
-	272, // 195: warp.multi_agent.v1.Message.ToolCallResult.context:type_name -> warp.multi_agent.v1.InputContext
-	13,  // 196: warp.multi_agent.v1.Message.ToolCallResult.run_shell_command:type_name -> warp.multi_agent.v1.RunShellCommandResult
-	15,  // 197: warp.multi_agent.v1.Message.ToolCallResult.search_codebase:type_name -> warp.multi_agent.v1.SearchCodebaseResult
-	158, // 198: warp.multi_agent.v1.Message.ToolCallResult.server:type_name -> warp.multi_agent.v1.Message.ToolCallResult.ServerResult
-	14,  // 199: warp.multi_agent.v1.Message.ToolCallResult.read_files:type_name -> warp.multi_agent.v1.ReadFilesResult
-	16,  // 200: warp.multi_agent.v1.Message.ToolCallResult.apply_file_diffs:type_name -> warp.multi_agent.v1.ApplyFileDiffsResult
-	18,  // 201: warp.multi_agent.v1.Message.ToolCallResult.suggest_plan:type_name -> warp.multi_agent.v1.SuggestPlanResult
-	17,  // 202: warp.multi_agent.v1.Message.ToolCallResult.suggest_create_plan:type_name -> warp.multi_agent.v1.SuggestCreatePlanResult
-	19,  // 203: warp.multi_agent.v1.Message.ToolCallResult.grep:type_name -> warp.multi_agent.v1.GrepResult
-	20,  // 204: warp.multi_agent.v1.Message.ToolCallResult.file_glob:type_name -> warp.multi_agent.v1.FileGlobResult
-	265, // 205: warp.multi_agent.v1.Message.ToolCallResult.cancel:type_name -> google.protobuf.Empty
-	23,  // 206: warp.multi_agent.v1.Message.ToolCallResult.read_mcp_resource:type_name -> warp.multi_agent.v1.ReadMCPResourceResult
-	29,  // 207: warp.multi_agent.v1.Message.ToolCallResult.call_mcp_tool:type_name -> warp.multi_agent.v1.CallMCPToolResult
-	24,  // 208: warp.multi_agent.v1.Message.ToolCallResult.write_to_long_running_shell_command:type_name -> warp.multi_agent.v1.WriteToLongRunningShellCommandResult
-	26,  // 209: warp.multi_agent.v1.Message.ToolCallResult.suggest_new_conversation:type_name -> warp.multi_agent.v1.SuggestNewConversationResult
-	21,  // 210: warp.multi_agent.v1.Message.ToolCallResult.file_glob_v2:type_name -> warp.multi_agent.v1.FileGlobV2Result
-	30,  // 211: warp.multi_agent.v1.Message.ToolCallResult.suggest_prompt:type_name -> warp.multi_agent.v1.SuggestPromptResult
-	31,  // 212: warp.multi_agent.v1.Message.ToolCallResult.open_code_review:type_name -> warp.multi_agent.v1.OpenCodeReviewResult
-	32,  // 213: warp.multi_agent.v1.Message.ToolCallResult.init_project:type_name -> warp.multi_agent.v1.InitProjectResult
-	159, // 214: warp.multi_agent.v1.Message.ToolCallResult.subagent:type_name -> warp.multi_agent.v1.Message.ToolCallResult.SubagentResult
-	33,  // 215: warp.multi_agent.v1.Message.ToolCallResult.read_documents:type_name -> warp.multi_agent.v1.ReadDocumentsResult
-	34,  // 216: warp.multi_agent.v1.Message.ToolCallResult.edit_documents:type_name -> warp.multi_agent.v1.EditDocumentsResult
-	35,  // 217: warp.multi_agent.v1.Message.ToolCallResult.create_documents:type_name -> warp.multi_agent.v1.CreateDocumentsResult
-	36,  // 218: warp.multi_agent.v1.Message.ToolCallResult.read_shell_command_output:type_name -> warp.multi_agent.v1.ReadShellCommandOutputResult
-	39,  // 219: warp.multi_agent.v1.Message.ToolCallResult.use_computer:type_name -> warp.multi_agent.v1.UseComputerResult
-	37,  // 220: warp.multi_agent.v1.Message.ToolCallResult.insert_review_comments:type_name -> warp.multi_agent.v1.InsertReviewCommentsResult
-	40,  // 221: warp.multi_agent.v1.Message.ToolCallResult.read_skill:type_name -> warp.multi_agent.v1.ReadSkillResult
-	42,  // 222: warp.multi_agent.v1.Message.ToolCallResult.request_computer_use_result:type_name -> warp.multi_agent.v1.RequestComputerUseResult
-	43,  // 223: warp.multi_agent.v1.Message.ToolCallResult.fetch_conversation:type_name -> warp.multi_agent.v1.FetchConversationResult
-	47,  // 224: warp.multi_agent.v1.Message.ToolCallResult.start_agent:type_name -> warp.multi_agent.v1.StartAgentResult
-	53,  // 225: warp.multi_agent.v1.Message.ToolCallResult.send_message_to_agent:type_name -> warp.multi_agent.v1.SendMessageToAgentResult
-	25,  // 226: warp.multi_agent.v1.Message.ToolCallResult.transfer_shell_command_control_to_user:type_name -> warp.multi_agent.v1.TransferShellCommandControlToUserResult
-	55,  // 227: warp.multi_agent.v1.Message.ToolCallResult.ask_user_question:type_name -> warp.multi_agent.v1.AskUserQuestionResult
-	49,  // 228: warp.multi_agent.v1.Message.ToolCallResult.start_agent_v2:type_name -> warp.multi_agent.v1.StartAgentV2Result
-	57,  // 229: warp.multi_agent.v1.Message.ToolCallResult.upload_file_artifact:type_name -> warp.multi_agent.v1.UploadFileArtifactResult
-	51,  // 230: warp.multi_agent.v1.Message.ToolCallResult.run_agents_result:type_name -> warp.multi_agent.v1.RunAgentsResult
-	275, // 231: warp.multi_agent.v1.Message.UpdateTodos.create_todo_list:type_name -> warp.multi_agent.v1.CreateTodoList
-	276, // 232: warp.multi_agent.v1.Message.UpdateTodos.update_pending_todos:type_name -> warp.multi_agent.v1.UpdatePendingTodos
-	277, // 233: warp.multi_agent.v1.Message.UpdateTodos.mark_todos_completed:type_name -> warp.multi_agent.v1.MarkTodosCompleted
-	160, // 234: warp.multi_agent.v1.Message.UpdateReviewComments.address_review_comments:type_name -> warp.multi_agent.v1.Message.UpdateReviewComments.AddressReviewComments
-	161, // 235: warp.multi_agent.v1.Message.WebSearch.status:type_name -> warp.multi_agent.v1.Message.WebSearch.Status
-	165, // 236: warp.multi_agent.v1.Message.WebFetch.status:type_name -> warp.multi_agent.v1.Message.WebFetch.Status
-	174, // 237: warp.multi_agent.v1.Message.ArtifactEvent.created:type_name -> warp.multi_agent.v1.Message.ArtifactEvent.ArtifactCreated
-	175, // 238: warp.multi_agent.v1.Message.ArtifactEvent.fork_artifacts:type_name -> warp.multi_agent.v1.Message.ArtifactEvent.ForkArtifacts
-	278, // 239: warp.multi_agent.v1.Message.InvokeSkill.skill:type_name -> warp.multi_agent.v1.Skill
-	70,  // 240: warp.multi_agent.v1.Message.InvokeSkill.user_query:type_name -> warp.multi_agent.v1.Message.UserQuery
-	273, // 241: warp.multi_agent.v1.Message.UserQuery.ReferencedAttachmentsEntry.value:type_name -> warp.multi_agent.v1.Attachment
-	269, // 242: warp.multi_agent.v1.Message.GeneratePassiveSuggestions.ShellCommandCompleted.executed_shell_command:type_name -> warp.multi_agent.v1.ExecutedShellCommand
-	279, // 243: warp.multi_agent.v1.Message.GeneratePassiveSuggestions.ShellCommandCompleted.relevant_files:type_name -> warp.multi_agent.v1.AnyFileContent
-	262, // 244: warp.multi_agent.v1.Message.ToolCall.RunShellCommand.citations:type_name -> warp.multi_agent.v1.Citation
-	3,   // 245: warp.multi_agent.v1.Message.ToolCall.RunShellCommand.risk_category:type_name -> warp.multi_agent.v1.RiskCategory
-	130, // 246: warp.multi_agent.v1.Message.ToolCall.WriteToLongRunningShellCommand.mode:type_name -> warp.multi_agent.v1.Message.ToolCall.WriteToLongRunningShellCommand.Mode
-	131, // 247: warp.multi_agent.v1.Message.ToolCall.ReadFiles.files:type_name -> warp.multi_agent.v1.Message.ToolCall.ReadFiles.File
-	132, // 248: warp.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.diffs:type_name -> warp.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.FileDiff
-	134, // 249: warp.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.new_files:type_name -> warp.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.NewFile
-	135, // 250: warp.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.deleted_files:type_name -> warp.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.DeleteFile
-	133, // 251: warp.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.v4a_updates:type_name -> warp.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.V4AFileUpdate
-	8,   // 252: warp.multi_agent.v1.Message.ToolCall.SuggestPlan.proposed_tasks:type_name -> warp.multi_agent.v1.Task
-	280, // 253: warp.multi_agent.v1.Message.ToolCall.CallMCPTool.args:type_name -> google.protobuf.Struct
-	137, // 254: warp.multi_agent.v1.Message.ToolCall.SuggestPrompt.inline_query_banner:type_name -> warp.multi_agent.v1.Message.ToolCall.SuggestPrompt.InlineQueryBanner
-	138, // 255: warp.multi_agent.v1.Message.ToolCall.SuggestPrompt.prompt_chip:type_name -> warp.multi_agent.v1.Message.ToolCall.SuggestPrompt.PromptChip
-	139, // 256: warp.multi_agent.v1.Message.ToolCall.Subagent.cli:type_name -> warp.multi_agent.v1.Message.ToolCall.Subagent.CLISubagent
-	265, // 257: warp.multi_agent.v1.Message.ToolCall.Subagent.research:type_name -> google.protobuf.Empty
-	265, // 258: warp.multi_agent.v1.Message.ToolCall.Subagent.advice:type_name -> google.protobuf.Empty
-	265, // 259: warp.multi_agent.v1.Message.ToolCall.Subagent.computer_use:type_name -> google.protobuf.Empty
-	265, // 260: warp.multi_agent.v1.Message.ToolCall.Subagent.summarization:type_name -> google.protobuf.Empty
-	140, // 261: warp.multi_agent.v1.Message.ToolCall.Subagent.conversation_search:type_name -> warp.multi_agent.v1.Message.ToolCall.Subagent.ConversationSearchMetadata
-	265, // 262: warp.multi_agent.v1.Message.ToolCall.Subagent.warp_documentation_search:type_name -> google.protobuf.Empty
-	141, // 263: warp.multi_agent.v1.Message.ToolCall.ReadDocuments.documents:type_name -> warp.multi_agent.v1.Message.ToolCall.ReadDocuments.Document
-	142, // 264: warp.multi_agent.v1.Message.ToolCall.EditDocuments.diffs:type_name -> warp.multi_agent.v1.Message.ToolCall.EditDocuments.DocumentDiff
-	143, // 265: warp.multi_agent.v1.Message.ToolCall.CreateDocuments.new_documents:type_name -> warp.multi_agent.v1.Message.ToolCall.CreateDocuments.NewDocument
-	274, // 266: warp.multi_agent.v1.Message.ToolCall.ReadShellCommandOutput.duration:type_name -> google.protobuf.Duration
-	265, // 267: warp.multi_agent.v1.Message.ToolCall.ReadShellCommandOutput.on_completion:type_name -> google.protobuf.Empty
-	144, // 268: warp.multi_agent.v1.Message.ToolCall.InsertReviewComments.comments:type_name -> warp.multi_agent.v1.Message.ToolCall.InsertReviewComments.Comment
-	147, // 269: warp.multi_agent.v1.Message.ToolCall.UseComputer.actions:type_name -> warp.multi_agent.v1.Message.ToolCall.UseComputer.Action
-	129, // 270: warp.multi_agent.v1.Message.ToolCall.UseComputer.post_actions_screenshot_params:type_name -> warp.multi_agent.v1.Message.ToolCall.ScreenshotParams
-	129, // 271: warp.multi_agent.v1.Message.ToolCall.RequestComputerUse.screenshot_params:type_name -> warp.multi_agent.v1.Message.ToolCall.ScreenshotParams
-	157, // 272: warp.multi_agent.v1.Message.ToolCall.ScreenshotParams.region:type_name -> warp.multi_agent.v1.Message.ToolCall.ScreenshotParams.Region
-	265, // 273: warp.multi_agent.v1.Message.ToolCall.WriteToLongRunningShellCommand.Mode.raw:type_name -> google.protobuf.Empty
-	265, // 274: warp.multi_agent.v1.Message.ToolCall.WriteToLongRunningShellCommand.Mode.line:type_name -> google.protobuf.Empty
-	265, // 275: warp.multi_agent.v1.Message.ToolCall.WriteToLongRunningShellCommand.Mode.block:type_name -> google.protobuf.Empty
-	281, // 276: warp.multi_agent.v1.Message.ToolCall.ReadFiles.File.line_ranges:type_name -> warp.multi_agent.v1.FileContentLineRange
-	136, // 277: warp.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.V4AFileUpdate.hunks:type_name -> warp.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.V4AFileUpdate.Hunk
-	281, // 278: warp.multi_agent.v1.Message.ToolCall.ReadDocuments.Document.line_ranges:type_name -> warp.multi_agent.v1.FileContentLineRange
-	145, // 279: warp.multi_agent.v1.Message.ToolCall.InsertReviewComments.Comment.location:type_name -> warp.multi_agent.v1.Message.ToolCall.InsertReviewComments.CommentLocation
-	146, // 280: warp.multi_agent.v1.Message.ToolCall.InsertReviewComments.CommentLocation.line:type_name -> warp.multi_agent.v1.Message.ToolCall.InsertReviewComments.CommentLineRange
-	281, // 281: warp.multi_agent.v1.Message.ToolCall.InsertReviewComments.CommentLineRange.range:type_name -> warp.multi_agent.v1.FileContentLineRange
-	4,   // 282: warp.multi_agent.v1.Message.ToolCall.InsertReviewComments.CommentLineRange.side:type_name -> warp.multi_agent.v1.Message.ToolCall.InsertReviewComments.CommentSide
-	148, // 283: warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.mouse_move:type_name -> warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseMove
-	149, // 284: warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.mouse_down:type_name -> warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseDown
-	150, // 285: warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.mouse_up:type_name -> warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseUp
-	151, // 286: warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.mouse_wheel:type_name -> warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseWheel
-	152, // 287: warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.wait:type_name -> warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.Wait
-	153, // 288: warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.type_text:type_name -> warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.TypeText
-	155, // 289: warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.key_down:type_name -> warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.KeyDown
-	156, // 290: warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.key_up:type_name -> warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.KeyUp
-	38,  // 291: warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseMove.to:type_name -> warp.multi_agent.v1.Coordinates
-	5,   // 292: warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseDown.button:type_name -> warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseButton
-	38,  // 293: warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseDown.at:type_name -> warp.multi_agent.v1.Coordinates
-	5,   // 294: warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseUp.button:type_name -> warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseButton
-	38,  // 295: warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseWheel.at:type_name -> warp.multi_agent.v1.Coordinates
-	6,   // 296: warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseWheel.direction:type_name -> warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseWheel.Direction
-	274, // 297: warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.Wait.duration:type_name -> google.protobuf.Duration
-	154, // 298: warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.KeyDown.key:type_name -> warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.Key
-	154, // 299: warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.KeyUp.key:type_name -> warp.multi_agent.v1.Message.ToolCall.UseComputer.Action.Key
-	38,  // 300: warp.multi_agent.v1.Message.ToolCall.ScreenshotParams.Region.top_left:type_name -> warp.multi_agent.v1.Coordinates
-	38,  // 301: warp.multi_agent.v1.Message.ToolCall.ScreenshotParams.Region.bottom_right:type_name -> warp.multi_agent.v1.Coordinates
-	162, // 302: warp.multi_agent.v1.Message.WebSearch.Status.searching:type_name -> warp.multi_agent.v1.Message.WebSearch.Status.Searching
-	163, // 303: warp.multi_agent.v1.Message.WebSearch.Status.success:type_name -> warp.multi_agent.v1.Message.WebSearch.Status.Success
-	265, // 304: warp.multi_agent.v1.Message.WebSearch.Status.error:type_name -> google.protobuf.Empty
-	164, // 305: warp.multi_agent.v1.Message.WebSearch.Status.Success.pages:type_name -> warp.multi_agent.v1.Message.WebSearch.Status.Success.SearchedPage
-	166, // 306: warp.multi_agent.v1.Message.WebFetch.Status.fetching:type_name -> warp.multi_agent.v1.Message.WebFetch.Status.Fetching
-	167, // 307: warp.multi_agent.v1.Message.WebFetch.Status.success:type_name -> warp.multi_agent.v1.Message.WebFetch.Status.Success
-	265, // 308: warp.multi_agent.v1.Message.WebFetch.Status.error:type_name -> google.protobuf.Empty
-	168, // 309: warp.multi_agent.v1.Message.WebFetch.Status.Success.pages:type_name -> warp.multi_agent.v1.Message.WebFetch.Status.Success.FetchedPage
-	169, // 310: warp.multi_agent.v1.Message.ArtifactEvent.ConversationArtifact.pull_request:type_name -> warp.multi_agent.v1.Message.ArtifactEvent.PullRequestArtifact
-	170, // 311: warp.multi_agent.v1.Message.ArtifactEvent.ConversationArtifact.screenshot:type_name -> warp.multi_agent.v1.Message.ArtifactEvent.ScreenshotArtifact
-	172, // 312: warp.multi_agent.v1.Message.ArtifactEvent.ConversationArtifact.plan:type_name -> warp.multi_agent.v1.Message.ArtifactEvent.PlanArtifact
-	171, // 313: warp.multi_agent.v1.Message.ArtifactEvent.ConversationArtifact.file:type_name -> warp.multi_agent.v1.Message.ArtifactEvent.FileArtifact
-	169, // 314: warp.multi_agent.v1.Message.ArtifactEvent.ArtifactCreated.pull_request:type_name -> warp.multi_agent.v1.Message.ArtifactEvent.PullRequestArtifact
-	170, // 315: warp.multi_agent.v1.Message.ArtifactEvent.ArtifactCreated.screenshot:type_name -> warp.multi_agent.v1.Message.ArtifactEvent.ScreenshotArtifact
-	171, // 316: warp.multi_agent.v1.Message.ArtifactEvent.ArtifactCreated.file:type_name -> warp.multi_agent.v1.Message.ArtifactEvent.FileArtifact
-	173, // 317: warp.multi_agent.v1.Message.ArtifactEvent.ForkArtifacts.artifacts:type_name -> warp.multi_agent.v1.Message.ArtifactEvent.ConversationArtifact
-	282, // 318: warp.multi_agent.v1.ReadFilesResult.TextFilesSuccess.files:type_name -> warp.multi_agent.v1.FileContent
-	279, // 319: warp.multi_agent.v1.ReadFilesResult.AnyFilesSuccess.files:type_name -> warp.multi_agent.v1.AnyFileContent
-	282, // 320: warp.multi_agent.v1.SearchCodebaseResult.Success.files:type_name -> warp.multi_agent.v1.FileContent
-	282, // 321: warp.multi_agent.v1.ApplyFileDiffsResult.Success.updated_files:type_name -> warp.multi_agent.v1.FileContent
-	183, // 322: warp.multi_agent.v1.ApplyFileDiffsResult.Success.updated_files_v2:type_name -> warp.multi_agent.v1.ApplyFileDiffsResult.Success.UpdatedFileContent
-	184, // 323: warp.multi_agent.v1.ApplyFileDiffsResult.Success.deleted_files:type_name -> warp.multi_agent.v1.ApplyFileDiffsResult.Success.DeletedFile
-	282, // 324: warp.multi_agent.v1.ApplyFileDiffsResult.Success.UpdatedFileContent.file:type_name -> warp.multi_agent.v1.FileContent
-	188, // 325: warp.multi_agent.v1.GrepResult.Success.matched_files:type_name -> warp.multi_agent.v1.GrepResult.Success.GrepFileMatch
-	189, // 326: warp.multi_agent.v1.GrepResult.Success.GrepFileMatch.matched_lines:type_name -> warp.multi_agent.v1.GrepResult.Success.GrepFileMatch.GrepLineMatch
-	194, // 327: warp.multi_agent.v1.FileGlobV2Result.Success.matched_files:type_name -> warp.multi_agent.v1.FileGlobV2Result.Success.FileGlobMatch
-	22,  // 328: warp.multi_agent.v1.ReadMCPResourceResult.Success.contents:type_name -> warp.multi_agent.v1.MCPResourceContent
-	203, // 329: warp.multi_agent.v1.CallMCPToolResult.Success.results:type_name -> warp.multi_agent.v1.CallMCPToolResult.Success.Result
-	204, // 330: warp.multi_agent.v1.CallMCPToolResult.Success.Result.text:type_name -> warp.multi_agent.v1.CallMCPToolResult.Success.Result.Text
-	205, // 331: warp.multi_agent.v1.CallMCPToolResult.Success.Result.image:type_name -> warp.multi_agent.v1.CallMCPToolResult.Success.Result.Image
-	22,  // 332: warp.multi_agent.v1.CallMCPToolResult.Success.Result.resource:type_name -> warp.multi_agent.v1.MCPResourceContent
-	283, // 333: warp.multi_agent.v1.ReadDocumentsResult.Success.documents:type_name -> warp.multi_agent.v1.DocumentContent
-	283, // 334: warp.multi_agent.v1.EditDocumentsResult.Success.updated_documents:type_name -> warp.multi_agent.v1.DocumentContent
-	283, // 335: warp.multi_agent.v1.CreateDocumentsResult.Success.created_documents:type_name -> warp.multi_agent.v1.DocumentContent
-	59,  // 336: warp.multi_agent.v1.UseComputerResult.Success.screenshot:type_name -> warp.multi_agent.v1.RawImage
-	38,  // 337: warp.multi_agent.v1.UseComputerResult.Success.cursor_position:type_name -> warp.multi_agent.v1.Coordinates
-	282, // 338: warp.multi_agent.v1.ReadSkillResult.Success.content:type_name -> warp.multi_agent.v1.FileContent
-	41,  // 339: warp.multi_agent.v1.RequestComputerUseResult.Approved.screen_dimensions:type_name -> warp.multi_agent.v1.ScreenDimensions
-	59,  // 340: warp.multi_agent.v1.RequestComputerUseResult.Approved.initial_screenshot:type_name -> warp.multi_agent.v1.RawImage
-	7,   // 341: warp.multi_agent.v1.RequestComputerUseResult.Approved.platform:type_name -> warp.multi_agent.v1.RequestComputerUseResult.Approved.Platform
-	0,   // 342: warp.multi_agent.v1.StartAgent.LifecycleSubscription.event_types:type_name -> warp.multi_agent.v1.LifecycleEventType
-	265, // 343: warp.multi_agent.v1.StartAgent.ExecutionMode.local:type_name -> google.protobuf.Empty
-	225, // 344: warp.multi_agent.v1.StartAgent.ExecutionMode.remote:type_name -> warp.multi_agent.v1.StartAgent.ExecutionMode.Remote
-	0,   // 345: warp.multi_agent.v1.StartAgentV2.LifecycleSubscription.event_types:type_name -> warp.multi_agent.v1.LifecycleEventType
-	231, // 346: warp.multi_agent.v1.StartAgentV2.ExecutionMode.local:type_name -> warp.multi_agent.v1.StartAgentV2.ExecutionMode.Local
-	232, // 347: warp.multi_agent.v1.StartAgentV2.ExecutionMode.remote:type_name -> warp.multi_agent.v1.StartAgentV2.ExecutionMode.Remote
-	230, // 348: warp.multi_agent.v1.StartAgentV2.ExecutionMode.Local.harness:type_name -> warp.multi_agent.v1.StartAgentV2.ExecutionMode.Harness
-	266, // 349: warp.multi_agent.v1.StartAgentV2.ExecutionMode.Remote.skills:type_name -> warp.multi_agent.v1.SkillRef
-	230, // 350: warp.multi_agent.v1.StartAgentV2.ExecutionMode.Remote.harness:type_name -> warp.multi_agent.v1.StartAgentV2.ExecutionMode.Harness
-	238, // 351: warp.multi_agent.v1.RunAgentsResult.AgentOutcome.launched:type_name -> warp.multi_agent.v1.RunAgentsResult.LaunchedAgent
-	239, // 352: warp.multi_agent.v1.RunAgentsResult.AgentOutcome.failed:type_name -> warp.multi_agent.v1.RunAgentsResult.FailedAgent
-	267, // 353: warp.multi_agent.v1.RunAgentsResult.Launched.resolved_harness:type_name -> warp.multi_agent.v1.Harness
-	235, // 354: warp.multi_agent.v1.RunAgentsResult.Launched.local:type_name -> warp.multi_agent.v1.RunAgents.Local
-	236, // 355: warp.multi_agent.v1.RunAgentsResult.Launched.remote:type_name -> warp.multi_agent.v1.RunAgents.Remote
-	240, // 356: warp.multi_agent.v1.RunAgentsResult.Launched.agents:type_name -> warp.multi_agent.v1.RunAgentsResult.AgentOutcome
-	246, // 357: warp.multi_agent.v1.AskUserQuestion.MultipleChoice.options:type_name -> warp.multi_agent.v1.AskUserQuestion.Option
-	247, // 358: warp.multi_agent.v1.AskUserQuestion.Question.multiple_choice:type_name -> warp.multi_agent.v1.AskUserQuestion.MultipleChoice
-	251, // 359: warp.multi_agent.v1.AskUserQuestionResult.Success.answers:type_name -> warp.multi_agent.v1.AskUserQuestionResult.AnswerItem
-	252, // 360: warp.multi_agent.v1.AskUserQuestionResult.AnswerItem.multiple_choice:type_name -> warp.multi_agent.v1.AskUserQuestionResult.AnswerItem.MultipleChoiceAnswer
-	265, // 361: warp.multi_agent.v1.AskUserQuestionResult.AnswerItem.skipped:type_name -> google.protobuf.Empty
-	258, // 362: warp.multi_agent.v1.PassiveSuggestionResultType.CodeDiff.diffs:type_name -> warp.multi_agent.v1.PassiveSuggestionResultType.CodeDiff.Diff
+	60,  // 0: cute.multi_agent.v1.Task.dependencies:type_name -> cute.multi_agent.v1.Task.Dependencies
+	12,  // 1: cute.multi_agent.v1.Task.messages:type_name -> cute.multi_agent.v1.Message
+	259, // 2: cute.multi_agent.v1.AgentEvent.occurred_at:type_name -> google.protobuf.Timestamp
+	61,  // 3: cute.multi_agent.v1.AgentEvent.lifecycle_event:type_name -> cute.multi_agent.v1.AgentEvent.LifecycleEvent
+	11,  // 4: cute.multi_agent.v1.ReviewComments.pending_comments:type_name -> cute.multi_agent.v1.ReviewComment
+	11,  // 5: cute.multi_agent.v1.ReviewComments.completed_comments:type_name -> cute.multi_agent.v1.ReviewComment
+	260, // 6: cute.multi_agent.v1.ReviewComments.diff_set:type_name -> cute.multi_agent.v1.DiffSet
+	261, // 7: cute.multi_agent.v1.ReviewComment.commented_line:type_name -> cute.multi_agent.v1.DiffHunk
+	65,  // 8: cute.multi_agent.v1.ReviewComment.commented_file:type_name -> cute.multi_agent.v1.ReviewComment.CommentedFile
+	66,  // 9: cute.multi_agent.v1.ReviewComment.commented_diffset:type_name -> cute.multi_agent.v1.ReviewComment.CommentedDiffset
+	259, // 10: cute.multi_agent.v1.Message.timestamp:type_name -> google.protobuf.Timestamp
+	262, // 11: cute.multi_agent.v1.Message.citations:type_name -> cute.multi_agent.v1.Citation
+	70,  // 12: cute.multi_agent.v1.Message.user_query:type_name -> cute.multi_agent.v1.Message.UserQuery
+	79,  // 13: cute.multi_agent.v1.Message.agent_output:type_name -> cute.multi_agent.v1.Message.AgentOutput
+	84,  // 14: cute.multi_agent.v1.Message.tool_call:type_name -> cute.multi_agent.v1.Message.ToolCall
+	85,  // 15: cute.multi_agent.v1.Message.tool_call_result:type_name -> cute.multi_agent.v1.Message.ToolCallResult
+	86,  // 16: cute.multi_agent.v1.Message.server_event:type_name -> cute.multi_agent.v1.Message.ServerEvent
+	71,  // 17: cute.multi_agent.v1.Message.system_query:type_name -> cute.multi_agent.v1.Message.SystemQuery
+	87,  // 18: cute.multi_agent.v1.Message.update_todos:type_name -> cute.multi_agent.v1.Message.UpdateTodos
+	80,  // 19: cute.multi_agent.v1.Message.agent_reasoning:type_name -> cute.multi_agent.v1.Message.AgentReasoning
+	81,  // 20: cute.multi_agent.v1.Message.summarization:type_name -> cute.multi_agent.v1.Message.Summarization
+	82,  // 21: cute.multi_agent.v1.Message.code_review:type_name -> cute.multi_agent.v1.Message.CodeReview
+	88,  // 22: cute.multi_agent.v1.Message.update_review_comments:type_name -> cute.multi_agent.v1.Message.UpdateReviewComments
+	89,  // 23: cute.multi_agent.v1.Message.web_search:type_name -> cute.multi_agent.v1.Message.WebSearch
+	90,  // 24: cute.multi_agent.v1.Message.web_fetch:type_name -> cute.multi_agent.v1.Message.WebFetch
+	91,  // 25: cute.multi_agent.v1.Message.debug_output:type_name -> cute.multi_agent.v1.Message.DebugOutput
+	92,  // 26: cute.multi_agent.v1.Message.artifact_event:type_name -> cute.multi_agent.v1.Message.ArtifactEvent
+	93,  // 27: cute.multi_agent.v1.Message.invoke_skill:type_name -> cute.multi_agent.v1.Message.InvokeSkill
+	68,  // 28: cute.multi_agent.v1.Message.messages_received_from_agents:type_name -> cute.multi_agent.v1.Message.MessagesReceivedFromAgents
+	94,  // 29: cute.multi_agent.v1.Message.model_used:type_name -> cute.multi_agent.v1.Message.ModelUsed
+	69,  // 30: cute.multi_agent.v1.Message.events_from_agents:type_name -> cute.multi_agent.v1.Message.EventsFromAgents
+	67,  // 31: cute.multi_agent.v1.Message.passive_suggestion_result:type_name -> cute.multi_agent.v1.Message.PassiveSuggestionResult
+	263, // 32: cute.multi_agent.v1.Message.orchestration_config_snapshot:type_name -> cute.multi_agent.v1.OrchestrationConfigSnapshot
+	264, // 33: cute.multi_agent.v1.RunShellCommandResult.long_running_command_snapshot:type_name -> cute.multi_agent.v1.LongRunningShellCommandSnapshot
+	27,  // 34: cute.multi_agent.v1.RunShellCommandResult.command_finished:type_name -> cute.multi_agent.v1.ShellCommandFinished
+	28,  // 35: cute.multi_agent.v1.RunShellCommandResult.permission_denied:type_name -> cute.multi_agent.v1.PermissionDenied
+	176, // 36: cute.multi_agent.v1.ReadFilesResult.text_files_success:type_name -> cute.multi_agent.v1.ReadFilesResult.TextFilesSuccess
+	177, // 37: cute.multi_agent.v1.ReadFilesResult.any_files_success:type_name -> cute.multi_agent.v1.ReadFilesResult.AnyFilesSuccess
+	178, // 38: cute.multi_agent.v1.ReadFilesResult.error:type_name -> cute.multi_agent.v1.ReadFilesResult.Error
+	179, // 39: cute.multi_agent.v1.SearchCodebaseResult.success:type_name -> cute.multi_agent.v1.SearchCodebaseResult.Success
+	180, // 40: cute.multi_agent.v1.SearchCodebaseResult.error:type_name -> cute.multi_agent.v1.SearchCodebaseResult.Error
+	181, // 41: cute.multi_agent.v1.ApplyFileDiffsResult.success:type_name -> cute.multi_agent.v1.ApplyFileDiffsResult.Success
+	182, // 42: cute.multi_agent.v1.ApplyFileDiffsResult.error:type_name -> cute.multi_agent.v1.ApplyFileDiffsResult.Error
+	265, // 43: cute.multi_agent.v1.SuggestPlanResult.accepted:type_name -> google.protobuf.Empty
+	185, // 44: cute.multi_agent.v1.SuggestPlanResult.user_edited_plan:type_name -> cute.multi_agent.v1.SuggestPlanResult.UserEditedPlan
+	186, // 45: cute.multi_agent.v1.GrepResult.success:type_name -> cute.multi_agent.v1.GrepResult.Success
+	187, // 46: cute.multi_agent.v1.GrepResult.error:type_name -> cute.multi_agent.v1.GrepResult.Error
+	190, // 47: cute.multi_agent.v1.FileGlobResult.success:type_name -> cute.multi_agent.v1.FileGlobResult.Success
+	191, // 48: cute.multi_agent.v1.FileGlobResult.error:type_name -> cute.multi_agent.v1.FileGlobResult.Error
+	192, // 49: cute.multi_agent.v1.FileGlobV2Result.success:type_name -> cute.multi_agent.v1.FileGlobV2Result.Success
+	193, // 50: cute.multi_agent.v1.FileGlobV2Result.error:type_name -> cute.multi_agent.v1.FileGlobV2Result.Error
+	195, // 51: cute.multi_agent.v1.MCPResourceContent.text:type_name -> cute.multi_agent.v1.MCPResourceContent.Text
+	196, // 52: cute.multi_agent.v1.MCPResourceContent.binary:type_name -> cute.multi_agent.v1.MCPResourceContent.Binary
+	197, // 53: cute.multi_agent.v1.ReadMCPResourceResult.success:type_name -> cute.multi_agent.v1.ReadMCPResourceResult.Success
+	198, // 54: cute.multi_agent.v1.ReadMCPResourceResult.error:type_name -> cute.multi_agent.v1.ReadMCPResourceResult.Error
+	264, // 55: cute.multi_agent.v1.WriteToLongRunningShellCommandResult.long_running_command_snapshot:type_name -> cute.multi_agent.v1.LongRunningShellCommandSnapshot
+	27,  // 56: cute.multi_agent.v1.WriteToLongRunningShellCommandResult.command_finished:type_name -> cute.multi_agent.v1.ShellCommandFinished
+	44,  // 57: cute.multi_agent.v1.WriteToLongRunningShellCommandResult.error:type_name -> cute.multi_agent.v1.ShellCommandError
+	264, // 58: cute.multi_agent.v1.TransferShellCommandControlToUserResult.long_running_command_snapshot:type_name -> cute.multi_agent.v1.LongRunningShellCommandSnapshot
+	27,  // 59: cute.multi_agent.v1.TransferShellCommandControlToUserResult.command_finished:type_name -> cute.multi_agent.v1.ShellCommandFinished
+	44,  // 60: cute.multi_agent.v1.TransferShellCommandControlToUserResult.error:type_name -> cute.multi_agent.v1.ShellCommandError
+	199, // 61: cute.multi_agent.v1.SuggestNewConversationResult.accepted:type_name -> cute.multi_agent.v1.SuggestNewConversationResult.Accepted
+	200, // 62: cute.multi_agent.v1.SuggestNewConversationResult.rejected:type_name -> cute.multi_agent.v1.SuggestNewConversationResult.Rejected
+	259, // 63: cute.multi_agent.v1.ShellCommandFinished.start_ts:type_name -> google.protobuf.Timestamp
+	259, // 64: cute.multi_agent.v1.ShellCommandFinished.finish_ts:type_name -> google.protobuf.Timestamp
+	265, // 65: cute.multi_agent.v1.PermissionDenied.denylisted_command:type_name -> google.protobuf.Empty
+	201, // 66: cute.multi_agent.v1.CallMCPToolResult.success:type_name -> cute.multi_agent.v1.CallMCPToolResult.Success
+	202, // 67: cute.multi_agent.v1.CallMCPToolResult.error:type_name -> cute.multi_agent.v1.CallMCPToolResult.Error
+	265, // 68: cute.multi_agent.v1.SuggestPromptResult.accepted:type_name -> google.protobuf.Empty
+	265, // 69: cute.multi_agent.v1.SuggestPromptResult.rejected:type_name -> google.protobuf.Empty
+	206, // 70: cute.multi_agent.v1.ReadDocumentsResult.success:type_name -> cute.multi_agent.v1.ReadDocumentsResult.Success
+	207, // 71: cute.multi_agent.v1.ReadDocumentsResult.error:type_name -> cute.multi_agent.v1.ReadDocumentsResult.Error
+	208, // 72: cute.multi_agent.v1.EditDocumentsResult.success:type_name -> cute.multi_agent.v1.EditDocumentsResult.Success
+	209, // 73: cute.multi_agent.v1.EditDocumentsResult.error:type_name -> cute.multi_agent.v1.EditDocumentsResult.Error
+	210, // 74: cute.multi_agent.v1.CreateDocumentsResult.success:type_name -> cute.multi_agent.v1.CreateDocumentsResult.Success
+	211, // 75: cute.multi_agent.v1.CreateDocumentsResult.error:type_name -> cute.multi_agent.v1.CreateDocumentsResult.Error
+	264, // 76: cute.multi_agent.v1.ReadShellCommandOutputResult.long_running_command_snapshot:type_name -> cute.multi_agent.v1.LongRunningShellCommandSnapshot
+	27,  // 77: cute.multi_agent.v1.ReadShellCommandOutputResult.command_finished:type_name -> cute.multi_agent.v1.ShellCommandFinished
+	44,  // 78: cute.multi_agent.v1.ReadShellCommandOutputResult.error:type_name -> cute.multi_agent.v1.ShellCommandError
+	212, // 79: cute.multi_agent.v1.InsertReviewCommentsResult.success:type_name -> cute.multi_agent.v1.InsertReviewCommentsResult.Success
+	213, // 80: cute.multi_agent.v1.InsertReviewCommentsResult.error:type_name -> cute.multi_agent.v1.InsertReviewCommentsResult.Error
+	214, // 81: cute.multi_agent.v1.UseComputerResult.success:type_name -> cute.multi_agent.v1.UseComputerResult.Success
+	215, // 82: cute.multi_agent.v1.UseComputerResult.error:type_name -> cute.multi_agent.v1.UseComputerResult.Error
+	216, // 83: cute.multi_agent.v1.ReadSkillResult.success:type_name -> cute.multi_agent.v1.ReadSkillResult.Success
+	217, // 84: cute.multi_agent.v1.ReadSkillResult.error:type_name -> cute.multi_agent.v1.ReadSkillResult.Error
+	218, // 85: cute.multi_agent.v1.RequestComputerUseResult.approved:type_name -> cute.multi_agent.v1.RequestComputerUseResult.Approved
+	219, // 86: cute.multi_agent.v1.RequestComputerUseResult.rejected:type_name -> cute.multi_agent.v1.RequestComputerUseResult.Rejected
+	220, // 87: cute.multi_agent.v1.RequestComputerUseResult.error:type_name -> cute.multi_agent.v1.RequestComputerUseResult.Error
+	221, // 88: cute.multi_agent.v1.FetchConversationResult.success:type_name -> cute.multi_agent.v1.FetchConversationResult.Success
+	222, // 89: cute.multi_agent.v1.FetchConversationResult.error:type_name -> cute.multi_agent.v1.FetchConversationResult.Error
+	265, // 90: cute.multi_agent.v1.ShellCommandError.command_not_found:type_name -> google.protobuf.Empty
+	265, // 91: cute.multi_agent.v1.UserQueryMode.plan:type_name -> google.protobuf.Empty
+	265, // 92: cute.multi_agent.v1.UserQueryMode.orchestrate:type_name -> google.protobuf.Empty
+	223, // 93: cute.multi_agent.v1.StartAgent.lifecycle_subscription:type_name -> cute.multi_agent.v1.StartAgent.LifecycleSubscription
+	224, // 94: cute.multi_agent.v1.StartAgent.execution_mode:type_name -> cute.multi_agent.v1.StartAgent.ExecutionMode
+	226, // 95: cute.multi_agent.v1.StartAgentResult.success:type_name -> cute.multi_agent.v1.StartAgentResult.Success
+	227, // 96: cute.multi_agent.v1.StartAgentResult.error:type_name -> cute.multi_agent.v1.StartAgentResult.Error
+	228, // 97: cute.multi_agent.v1.StartAgentV2.lifecycle_subscription:type_name -> cute.multi_agent.v1.StartAgentV2.LifecycleSubscription
+	229, // 98: cute.multi_agent.v1.StartAgentV2.execution_mode:type_name -> cute.multi_agent.v1.StartAgentV2.ExecutionMode
+	233, // 99: cute.multi_agent.v1.StartAgentV2Result.success:type_name -> cute.multi_agent.v1.StartAgentV2Result.Success
+	234, // 100: cute.multi_agent.v1.StartAgentV2Result.error:type_name -> cute.multi_agent.v1.StartAgentV2Result.Error
+	266, // 101: cute.multi_agent.v1.RunAgents.skills:type_name -> cute.multi_agent.v1.SkillRef
+	267, // 102: cute.multi_agent.v1.RunAgents.harness:type_name -> cute.multi_agent.v1.Harness
+	235, // 103: cute.multi_agent.v1.RunAgents.local:type_name -> cute.multi_agent.v1.RunAgents.Local
+	236, // 104: cute.multi_agent.v1.RunAgents.remote:type_name -> cute.multi_agent.v1.RunAgents.Remote
+	237, // 105: cute.multi_agent.v1.RunAgents.agent_run_configs:type_name -> cute.multi_agent.v1.RunAgents.AgentRunConfig
+	241, // 106: cute.multi_agent.v1.RunAgentsResult.launched:type_name -> cute.multi_agent.v1.RunAgentsResult.Launched
+	242, // 107: cute.multi_agent.v1.RunAgentsResult.denied:type_name -> cute.multi_agent.v1.RunAgentsResult.Denied
+	243, // 108: cute.multi_agent.v1.RunAgentsResult.failure:type_name -> cute.multi_agent.v1.RunAgentsResult.Failure
+	244, // 109: cute.multi_agent.v1.SendMessageToAgentResult.success:type_name -> cute.multi_agent.v1.SendMessageToAgentResult.Success
+	245, // 110: cute.multi_agent.v1.SendMessageToAgentResult.error:type_name -> cute.multi_agent.v1.SendMessageToAgentResult.Error
+	248, // 111: cute.multi_agent.v1.AskUserQuestion.questions:type_name -> cute.multi_agent.v1.AskUserQuestion.Question
+	249, // 112: cute.multi_agent.v1.AskUserQuestionResult.success:type_name -> cute.multi_agent.v1.AskUserQuestionResult.Success
+	250, // 113: cute.multi_agent.v1.AskUserQuestionResult.error:type_name -> cute.multi_agent.v1.AskUserQuestionResult.Error
+	268, // 114: cute.multi_agent.v1.UploadFileArtifact.file:type_name -> cute.multi_agent.v1.FilePathReference
+	253, // 115: cute.multi_agent.v1.UploadFileArtifactResult.success:type_name -> cute.multi_agent.v1.UploadFileArtifactResult.Success
+	254, // 116: cute.multi_agent.v1.UploadFileArtifactResult.error:type_name -> cute.multi_agent.v1.UploadFileArtifactResult.Error
+	269, // 117: cute.multi_agent.v1.PassiveSuggestionResultType.executed_shell_command:type_name -> cute.multi_agent.v1.ExecutedShellCommand
+	255, // 118: cute.multi_agent.v1.PassiveSuggestionResultType.agent_response_completed:type_name -> cute.multi_agent.v1.PassiveSuggestionResultType.AgentResponseCompleted
+	256, // 119: cute.multi_agent.v1.PassiveSuggestionResultType.prompt:type_name -> cute.multi_agent.v1.PassiveSuggestionResultType.Prompt
+	257, // 120: cute.multi_agent.v1.PassiveSuggestionResultType.code_diff:type_name -> cute.multi_agent.v1.PassiveSuggestionResultType.CodeDiff
+	62,  // 121: cute.multi_agent.v1.AgentEvent.LifecycleEvent.errored:type_name -> cute.multi_agent.v1.AgentEvent.LifecycleEvent.Errored
+	265, // 122: cute.multi_agent.v1.AgentEvent.LifecycleEvent.started:type_name -> google.protobuf.Empty
+	265, // 123: cute.multi_agent.v1.AgentEvent.LifecycleEvent.idle:type_name -> google.protobuf.Empty
+	265, // 124: cute.multi_agent.v1.AgentEvent.LifecycleEvent.restarted:type_name -> google.protobuf.Empty
+	265, // 125: cute.multi_agent.v1.AgentEvent.LifecycleEvent.cancelled:type_name -> google.protobuf.Empty
+	63,  // 126: cute.multi_agent.v1.AgentEvent.LifecycleEvent.blocked:type_name -> cute.multi_agent.v1.AgentEvent.LifecycleEvent.Blocked
+	265, // 127: cute.multi_agent.v1.AgentEvent.LifecycleEvent.in_progress:type_name -> google.protobuf.Empty
+	265, // 128: cute.multi_agent.v1.AgentEvent.LifecycleEvent.succeeded:type_name -> google.protobuf.Empty
+	64,  // 129: cute.multi_agent.v1.AgentEvent.LifecycleEvent.failed:type_name -> cute.multi_agent.v1.AgentEvent.LifecycleEvent.Failed
+	270, // 130: cute.multi_agent.v1.ReviewComment.CommentedFile.current:type_name -> cute.multi_agent.v1.CurrentRef
+	271, // 131: cute.multi_agent.v1.ReviewComment.CommentedFile.base:type_name -> cute.multi_agent.v1.BaseRef
+	270, // 132: cute.multi_agent.v1.ReviewComment.CommentedDiffset.current:type_name -> cute.multi_agent.v1.CurrentRef
+	271, // 133: cute.multi_agent.v1.ReviewComment.CommentedDiffset.base:type_name -> cute.multi_agent.v1.BaseRef
+	58,  // 134: cute.multi_agent.v1.Message.PassiveSuggestionResult.result:type_name -> cute.multi_agent.v1.PassiveSuggestionResultType
+	272, // 135: cute.multi_agent.v1.Message.PassiveSuggestionResult.context:type_name -> cute.multi_agent.v1.InputContext
+	95,  // 136: cute.multi_agent.v1.Message.MessagesReceivedFromAgents.messages:type_name -> cute.multi_agent.v1.Message.MessagesReceivedFromAgents.ReceivedMessage
+	9,   // 137: cute.multi_agent.v1.Message.EventsFromAgents.agent_events:type_name -> cute.multi_agent.v1.AgentEvent
+	272, // 138: cute.multi_agent.v1.Message.UserQuery.context:type_name -> cute.multi_agent.v1.InputContext
+	96,  // 139: cute.multi_agent.v1.Message.UserQuery.referenced_attachments:type_name -> cute.multi_agent.v1.Message.UserQuery.ReferencedAttachmentsEntry
+	45,  // 140: cute.multi_agent.v1.Message.UserQuery.mode:type_name -> cute.multi_agent.v1.UserQueryMode
+	2,   // 141: cute.multi_agent.v1.Message.UserQuery.intended_agent:type_name -> cute.multi_agent.v1.AgentType
+	72,  // 142: cute.multi_agent.v1.Message.SystemQuery.auto_code_diff:type_name -> cute.multi_agent.v1.Message.AutoCodeDiff
+	73,  // 143: cute.multi_agent.v1.Message.SystemQuery.resume_conversation:type_name -> cute.multi_agent.v1.Message.ResumeConversation
+	75,  // 144: cute.multi_agent.v1.Message.SystemQuery.generate_passive_suggestions:type_name -> cute.multi_agent.v1.Message.GeneratePassiveSuggestions
+	76,  // 145: cute.multi_agent.v1.Message.SystemQuery.create_new_project:type_name -> cute.multi_agent.v1.Message.CreateNewProject
+	77,  // 146: cute.multi_agent.v1.Message.SystemQuery.clone_repository:type_name -> cute.multi_agent.v1.Message.CloneRepository
+	78,  // 147: cute.multi_agent.v1.Message.SystemQuery.summarize_conversation:type_name -> cute.multi_agent.v1.Message.SummarizeConversation
+	83,  // 148: cute.multi_agent.v1.Message.SystemQuery.fetch_review_comments:type_name -> cute.multi_agent.v1.Message.FetchReviewComments
+	74,  // 149: cute.multi_agent.v1.Message.SystemQuery.handoff_rehydration:type_name -> cute.multi_agent.v1.Message.HandoffRehydration
+	272, // 150: cute.multi_agent.v1.Message.SystemQuery.context:type_name -> cute.multi_agent.v1.InputContext
+	273, // 151: cute.multi_agent.v1.Message.GeneratePassiveSuggestions.attachments:type_name -> cute.multi_agent.v1.Attachment
+	265, // 152: cute.multi_agent.v1.Message.GeneratePassiveSuggestions.files_changed:type_name -> google.protobuf.Empty
+	265, // 153: cute.multi_agent.v1.Message.GeneratePassiveSuggestions.command_run:type_name -> google.protobuf.Empty
+	97,  // 154: cute.multi_agent.v1.Message.GeneratePassiveSuggestions.shell_command_completed:type_name -> cute.multi_agent.v1.Message.GeneratePassiveSuggestions.ShellCommandCompleted
+	98,  // 155: cute.multi_agent.v1.Message.GeneratePassiveSuggestions.agent_response_completed:type_name -> cute.multi_agent.v1.Message.GeneratePassiveSuggestions.AgentResponseCompleted
+	274, // 156: cute.multi_agent.v1.Message.AgentReasoning.finished_duration:type_name -> google.protobuf.Duration
+	274, // 157: cute.multi_agent.v1.Message.Summarization.finished_duration:type_name -> google.protobuf.Duration
+	99,  // 158: cute.multi_agent.v1.Message.Summarization.conversation_summary:type_name -> cute.multi_agent.v1.Message.Summarization.ConversationSummary
+	100, // 159: cute.multi_agent.v1.Message.Summarization.tool_call_result_summary:type_name -> cute.multi_agent.v1.Message.Summarization.ToolCallResultSummary
+	10,  // 160: cute.multi_agent.v1.Message.CodeReview.comments:type_name -> cute.multi_agent.v1.ReviewComments
+	103, // 161: cute.multi_agent.v1.Message.ToolCall.run_shell_command:type_name -> cute.multi_agent.v1.Message.ToolCall.RunShellCommand
+	108, // 162: cute.multi_agent.v1.Message.ToolCall.search_codebase:type_name -> cute.multi_agent.v1.Message.ToolCall.SearchCodebase
+	102, // 163: cute.multi_agent.v1.Message.ToolCall.server:type_name -> cute.multi_agent.v1.Message.ToolCall.Server
+	107, // 164: cute.multi_agent.v1.Message.ToolCall.read_files:type_name -> cute.multi_agent.v1.Message.ToolCall.ReadFiles
+	109, // 165: cute.multi_agent.v1.Message.ToolCall.apply_file_diffs:type_name -> cute.multi_agent.v1.Message.ToolCall.ApplyFileDiffs
+	110, // 166: cute.multi_agent.v1.Message.ToolCall.suggest_plan:type_name -> cute.multi_agent.v1.Message.ToolCall.SuggestPlan
+	111, // 167: cute.multi_agent.v1.Message.ToolCall.suggest_create_plan:type_name -> cute.multi_agent.v1.Message.ToolCall.SuggestCreatePlan
+	112, // 168: cute.multi_agent.v1.Message.ToolCall.grep:type_name -> cute.multi_agent.v1.Message.ToolCall.Grep
+	113, // 169: cute.multi_agent.v1.Message.ToolCall.file_glob:type_name -> cute.multi_agent.v1.Message.ToolCall.FileGlob
+	115, // 170: cute.multi_agent.v1.Message.ToolCall.read_mcp_resource:type_name -> cute.multi_agent.v1.Message.ToolCall.ReadMCPResource
+	116, // 171: cute.multi_agent.v1.Message.ToolCall.call_mcp_tool:type_name -> cute.multi_agent.v1.Message.ToolCall.CallMCPTool
+	104, // 172: cute.multi_agent.v1.Message.ToolCall.write_to_long_running_shell_command:type_name -> cute.multi_agent.v1.Message.ToolCall.WriteToLongRunningShellCommand
+	106, // 173: cute.multi_agent.v1.Message.ToolCall.suggest_new_conversation:type_name -> cute.multi_agent.v1.Message.ToolCall.SuggestNewConversation
+	114, // 174: cute.multi_agent.v1.Message.ToolCall.file_glob_v2:type_name -> cute.multi_agent.v1.Message.ToolCall.FileGlobV2
+	117, // 175: cute.multi_agent.v1.Message.ToolCall.suggest_prompt:type_name -> cute.multi_agent.v1.Message.ToolCall.SuggestPrompt
+	118, // 176: cute.multi_agent.v1.Message.ToolCall.open_code_review:type_name -> cute.multi_agent.v1.Message.ToolCall.OpenCodeReview
+	119, // 177: cute.multi_agent.v1.Message.ToolCall.init_project:type_name -> cute.multi_agent.v1.Message.ToolCall.InitProject
+	120, // 178: cute.multi_agent.v1.Message.ToolCall.subagent:type_name -> cute.multi_agent.v1.Message.ToolCall.Subagent
+	121, // 179: cute.multi_agent.v1.Message.ToolCall.read_documents:type_name -> cute.multi_agent.v1.Message.ToolCall.ReadDocuments
+	122, // 180: cute.multi_agent.v1.Message.ToolCall.edit_documents:type_name -> cute.multi_agent.v1.Message.ToolCall.EditDocuments
+	123, // 181: cute.multi_agent.v1.Message.ToolCall.create_documents:type_name -> cute.multi_agent.v1.Message.ToolCall.CreateDocuments
+	124, // 182: cute.multi_agent.v1.Message.ToolCall.read_shell_command_output:type_name -> cute.multi_agent.v1.Message.ToolCall.ReadShellCommandOutput
+	127, // 183: cute.multi_agent.v1.Message.ToolCall.use_computer:type_name -> cute.multi_agent.v1.Message.ToolCall.UseComputer
+	125, // 184: cute.multi_agent.v1.Message.ToolCall.insert_review_comments:type_name -> cute.multi_agent.v1.Message.ToolCall.InsertReviewComments
+	126, // 185: cute.multi_agent.v1.Message.ToolCall.read_skill:type_name -> cute.multi_agent.v1.Message.ToolCall.ReadSkill
+	128, // 186: cute.multi_agent.v1.Message.ToolCall.request_computer_use:type_name -> cute.multi_agent.v1.Message.ToolCall.RequestComputerUse
+	101, // 187: cute.multi_agent.v1.Message.ToolCall.fetch_conversation:type_name -> cute.multi_agent.v1.Message.ToolCall.FetchConversation
+	46,  // 188: cute.multi_agent.v1.Message.ToolCall.start_agent:type_name -> cute.multi_agent.v1.StartAgent
+	52,  // 189: cute.multi_agent.v1.Message.ToolCall.send_message_to_agent:type_name -> cute.multi_agent.v1.SendMessageToAgent
+	105, // 190: cute.multi_agent.v1.Message.ToolCall.transfer_shell_command_control_to_user:type_name -> cute.multi_agent.v1.Message.ToolCall.TransferShellCommandControlToUser
+	54,  // 191: cute.multi_agent.v1.Message.ToolCall.ask_user_question:type_name -> cute.multi_agent.v1.AskUserQuestion
+	48,  // 192: cute.multi_agent.v1.Message.ToolCall.start_agent_v2:type_name -> cute.multi_agent.v1.StartAgentV2
+	56,  // 193: cute.multi_agent.v1.Message.ToolCall.upload_file_artifact:type_name -> cute.multi_agent.v1.UploadFileArtifact
+	50,  // 194: cute.multi_agent.v1.Message.ToolCall.run_agents:type_name -> cute.multi_agent.v1.RunAgents
+	272, // 195: cute.multi_agent.v1.Message.ToolCallResult.context:type_name -> cute.multi_agent.v1.InputContext
+	13,  // 196: cute.multi_agent.v1.Message.ToolCallResult.run_shell_command:type_name -> cute.multi_agent.v1.RunShellCommandResult
+	15,  // 197: cute.multi_agent.v1.Message.ToolCallResult.search_codebase:type_name -> cute.multi_agent.v1.SearchCodebaseResult
+	158, // 198: cute.multi_agent.v1.Message.ToolCallResult.server:type_name -> cute.multi_agent.v1.Message.ToolCallResult.ServerResult
+	14,  // 199: cute.multi_agent.v1.Message.ToolCallResult.read_files:type_name -> cute.multi_agent.v1.ReadFilesResult
+	16,  // 200: cute.multi_agent.v1.Message.ToolCallResult.apply_file_diffs:type_name -> cute.multi_agent.v1.ApplyFileDiffsResult
+	18,  // 201: cute.multi_agent.v1.Message.ToolCallResult.suggest_plan:type_name -> cute.multi_agent.v1.SuggestPlanResult
+	17,  // 202: cute.multi_agent.v1.Message.ToolCallResult.suggest_create_plan:type_name -> cute.multi_agent.v1.SuggestCreatePlanResult
+	19,  // 203: cute.multi_agent.v1.Message.ToolCallResult.grep:type_name -> cute.multi_agent.v1.GrepResult
+	20,  // 204: cute.multi_agent.v1.Message.ToolCallResult.file_glob:type_name -> cute.multi_agent.v1.FileGlobResult
+	265, // 205: cute.multi_agent.v1.Message.ToolCallResult.cancel:type_name -> google.protobuf.Empty
+	23,  // 206: cute.multi_agent.v1.Message.ToolCallResult.read_mcp_resource:type_name -> cute.multi_agent.v1.ReadMCPResourceResult
+	29,  // 207: cute.multi_agent.v1.Message.ToolCallResult.call_mcp_tool:type_name -> cute.multi_agent.v1.CallMCPToolResult
+	24,  // 208: cute.multi_agent.v1.Message.ToolCallResult.write_to_long_running_shell_command:type_name -> cute.multi_agent.v1.WriteToLongRunningShellCommandResult
+	26,  // 209: cute.multi_agent.v1.Message.ToolCallResult.suggest_new_conversation:type_name -> cute.multi_agent.v1.SuggestNewConversationResult
+	21,  // 210: cute.multi_agent.v1.Message.ToolCallResult.file_glob_v2:type_name -> cute.multi_agent.v1.FileGlobV2Result
+	30,  // 211: cute.multi_agent.v1.Message.ToolCallResult.suggest_prompt:type_name -> cute.multi_agent.v1.SuggestPromptResult
+	31,  // 212: cute.multi_agent.v1.Message.ToolCallResult.open_code_review:type_name -> cute.multi_agent.v1.OpenCodeReviewResult
+	32,  // 213: cute.multi_agent.v1.Message.ToolCallResult.init_project:type_name -> cute.multi_agent.v1.InitProjectResult
+	159, // 214: cute.multi_agent.v1.Message.ToolCallResult.subagent:type_name -> cute.multi_agent.v1.Message.ToolCallResult.SubagentResult
+	33,  // 215: cute.multi_agent.v1.Message.ToolCallResult.read_documents:type_name -> cute.multi_agent.v1.ReadDocumentsResult
+	34,  // 216: cute.multi_agent.v1.Message.ToolCallResult.edit_documents:type_name -> cute.multi_agent.v1.EditDocumentsResult
+	35,  // 217: cute.multi_agent.v1.Message.ToolCallResult.create_documents:type_name -> cute.multi_agent.v1.CreateDocumentsResult
+	36,  // 218: cute.multi_agent.v1.Message.ToolCallResult.read_shell_command_output:type_name -> cute.multi_agent.v1.ReadShellCommandOutputResult
+	39,  // 219: cute.multi_agent.v1.Message.ToolCallResult.use_computer:type_name -> cute.multi_agent.v1.UseComputerResult
+	37,  // 220: cute.multi_agent.v1.Message.ToolCallResult.insert_review_comments:type_name -> cute.multi_agent.v1.InsertReviewCommentsResult
+	40,  // 221: cute.multi_agent.v1.Message.ToolCallResult.read_skill:type_name -> cute.multi_agent.v1.ReadSkillResult
+	42,  // 222: cute.multi_agent.v1.Message.ToolCallResult.request_computer_use_result:type_name -> cute.multi_agent.v1.RequestComputerUseResult
+	43,  // 223: cute.multi_agent.v1.Message.ToolCallResult.fetch_conversation:type_name -> cute.multi_agent.v1.FetchConversationResult
+	47,  // 224: cute.multi_agent.v1.Message.ToolCallResult.start_agent:type_name -> cute.multi_agent.v1.StartAgentResult
+	53,  // 225: cute.multi_agent.v1.Message.ToolCallResult.send_message_to_agent:type_name -> cute.multi_agent.v1.SendMessageToAgentResult
+	25,  // 226: cute.multi_agent.v1.Message.ToolCallResult.transfer_shell_command_control_to_user:type_name -> cute.multi_agent.v1.TransferShellCommandControlToUserResult
+	55,  // 227: cute.multi_agent.v1.Message.ToolCallResult.ask_user_question:type_name -> cute.multi_agent.v1.AskUserQuestionResult
+	49,  // 228: cute.multi_agent.v1.Message.ToolCallResult.start_agent_v2:type_name -> cute.multi_agent.v1.StartAgentV2Result
+	57,  // 229: cute.multi_agent.v1.Message.ToolCallResult.upload_file_artifact:type_name -> cute.multi_agent.v1.UploadFileArtifactResult
+	51,  // 230: cute.multi_agent.v1.Message.ToolCallResult.run_agents_result:type_name -> cute.multi_agent.v1.RunAgentsResult
+	275, // 231: cute.multi_agent.v1.Message.UpdateTodos.create_todo_list:type_name -> cute.multi_agent.v1.CreateTodoList
+	276, // 232: cute.multi_agent.v1.Message.UpdateTodos.update_pending_todos:type_name -> cute.multi_agent.v1.UpdatePendingTodos
+	277, // 233: cute.multi_agent.v1.Message.UpdateTodos.mark_todos_completed:type_name -> cute.multi_agent.v1.MarkTodosCompleted
+	160, // 234: cute.multi_agent.v1.Message.UpdateReviewComments.address_review_comments:type_name -> cute.multi_agent.v1.Message.UpdateReviewComments.AddressReviewComments
+	161, // 235: cute.multi_agent.v1.Message.WebSearch.status:type_name -> cute.multi_agent.v1.Message.WebSearch.Status
+	165, // 236: cute.multi_agent.v1.Message.WebFetch.status:type_name -> cute.multi_agent.v1.Message.WebFetch.Status
+	174, // 237: cute.multi_agent.v1.Message.ArtifactEvent.created:type_name -> cute.multi_agent.v1.Message.ArtifactEvent.ArtifactCreated
+	175, // 238: cute.multi_agent.v1.Message.ArtifactEvent.fork_artifacts:type_name -> cute.multi_agent.v1.Message.ArtifactEvent.ForkArtifacts
+	278, // 239: cute.multi_agent.v1.Message.InvokeSkill.skill:type_name -> cute.multi_agent.v1.Skill
+	70,  // 240: cute.multi_agent.v1.Message.InvokeSkill.user_query:type_name -> cute.multi_agent.v1.Message.UserQuery
+	273, // 241: cute.multi_agent.v1.Message.UserQuery.ReferencedAttachmentsEntry.value:type_name -> cute.multi_agent.v1.Attachment
+	269, // 242: cute.multi_agent.v1.Message.GeneratePassiveSuggestions.ShellCommandCompleted.executed_shell_command:type_name -> cute.multi_agent.v1.ExecutedShellCommand
+	279, // 243: cute.multi_agent.v1.Message.GeneratePassiveSuggestions.ShellCommandCompleted.relevant_files:type_name -> cute.multi_agent.v1.AnyFileContent
+	262, // 244: cute.multi_agent.v1.Message.ToolCall.RunShellCommand.citations:type_name -> cute.multi_agent.v1.Citation
+	3,   // 245: cute.multi_agent.v1.Message.ToolCall.RunShellCommand.risk_category:type_name -> cute.multi_agent.v1.RiskCategory
+	130, // 246: cute.multi_agent.v1.Message.ToolCall.WriteToLongRunningShellCommand.mode:type_name -> cute.multi_agent.v1.Message.ToolCall.WriteToLongRunningShellCommand.Mode
+	131, // 247: cute.multi_agent.v1.Message.ToolCall.ReadFiles.files:type_name -> cute.multi_agent.v1.Message.ToolCall.ReadFiles.File
+	132, // 248: cute.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.diffs:type_name -> cute.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.FileDiff
+	134, // 249: cute.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.new_files:type_name -> cute.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.NewFile
+	135, // 250: cute.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.deleted_files:type_name -> cute.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.DeleteFile
+	133, // 251: cute.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.v4a_updates:type_name -> cute.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.V4AFileUpdate
+	8,   // 252: cute.multi_agent.v1.Message.ToolCall.SuggestPlan.proposed_tasks:type_name -> cute.multi_agent.v1.Task
+	280, // 253: cute.multi_agent.v1.Message.ToolCall.CallMCPTool.args:type_name -> google.protobuf.Struct
+	137, // 254: cute.multi_agent.v1.Message.ToolCall.SuggestPrompt.inline_query_banner:type_name -> cute.multi_agent.v1.Message.ToolCall.SuggestPrompt.InlineQueryBanner
+	138, // 255: cute.multi_agent.v1.Message.ToolCall.SuggestPrompt.prompt_chip:type_name -> cute.multi_agent.v1.Message.ToolCall.SuggestPrompt.PromptChip
+	139, // 256: cute.multi_agent.v1.Message.ToolCall.Subagent.cli:type_name -> cute.multi_agent.v1.Message.ToolCall.Subagent.CLISubagent
+	265, // 257: cute.multi_agent.v1.Message.ToolCall.Subagent.research:type_name -> google.protobuf.Empty
+	265, // 258: cute.multi_agent.v1.Message.ToolCall.Subagent.advice:type_name -> google.protobuf.Empty
+	265, // 259: cute.multi_agent.v1.Message.ToolCall.Subagent.computer_use:type_name -> google.protobuf.Empty
+	265, // 260: cute.multi_agent.v1.Message.ToolCall.Subagent.summarization:type_name -> google.protobuf.Empty
+	140, // 261: cute.multi_agent.v1.Message.ToolCall.Subagent.conversation_search:type_name -> cute.multi_agent.v1.Message.ToolCall.Subagent.ConversationSearchMetadata
+	265, // 262: cute.multi_agent.v1.Message.ToolCall.Subagent.cute_documentation_search:type_name -> google.protobuf.Empty
+	141, // 263: cute.multi_agent.v1.Message.ToolCall.ReadDocuments.documents:type_name -> cute.multi_agent.v1.Message.ToolCall.ReadDocuments.Document
+	142, // 264: cute.multi_agent.v1.Message.ToolCall.EditDocuments.diffs:type_name -> cute.multi_agent.v1.Message.ToolCall.EditDocuments.DocumentDiff
+	143, // 265: cute.multi_agent.v1.Message.ToolCall.CreateDocuments.new_documents:type_name -> cute.multi_agent.v1.Message.ToolCall.CreateDocuments.NewDocument
+	274, // 266: cute.multi_agent.v1.Message.ToolCall.ReadShellCommandOutput.duration:type_name -> google.protobuf.Duration
+	265, // 267: cute.multi_agent.v1.Message.ToolCall.ReadShellCommandOutput.on_completion:type_name -> google.protobuf.Empty
+	144, // 268: cute.multi_agent.v1.Message.ToolCall.InsertReviewComments.comments:type_name -> cute.multi_agent.v1.Message.ToolCall.InsertReviewComments.Comment
+	147, // 269: cute.multi_agent.v1.Message.ToolCall.UseComputer.actions:type_name -> cute.multi_agent.v1.Message.ToolCall.UseComputer.Action
+	129, // 270: cute.multi_agent.v1.Message.ToolCall.UseComputer.post_actions_screenshot_params:type_name -> cute.multi_agent.v1.Message.ToolCall.ScreenshotParams
+	129, // 271: cute.multi_agent.v1.Message.ToolCall.RequestComputerUse.screenshot_params:type_name -> cute.multi_agent.v1.Message.ToolCall.ScreenshotParams
+	157, // 272: cute.multi_agent.v1.Message.ToolCall.ScreenshotParams.region:type_name -> cute.multi_agent.v1.Message.ToolCall.ScreenshotParams.Region
+	265, // 273: cute.multi_agent.v1.Message.ToolCall.WriteToLongRunningShellCommand.Mode.raw:type_name -> google.protobuf.Empty
+	265, // 274: cute.multi_agent.v1.Message.ToolCall.WriteToLongRunningShellCommand.Mode.line:type_name -> google.protobuf.Empty
+	265, // 275: cute.multi_agent.v1.Message.ToolCall.WriteToLongRunningShellCommand.Mode.block:type_name -> google.protobuf.Empty
+	281, // 276: cute.multi_agent.v1.Message.ToolCall.ReadFiles.File.line_ranges:type_name -> cute.multi_agent.v1.FileContentLineRange
+	136, // 277: cute.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.V4AFileUpdate.hunks:type_name -> cute.multi_agent.v1.Message.ToolCall.ApplyFileDiffs.V4AFileUpdate.Hunk
+	281, // 278: cute.multi_agent.v1.Message.ToolCall.ReadDocuments.Document.line_ranges:type_name -> cute.multi_agent.v1.FileContentLineRange
+	145, // 279: cute.multi_agent.v1.Message.ToolCall.InsertReviewComments.Comment.location:type_name -> cute.multi_agent.v1.Message.ToolCall.InsertReviewComments.CommentLocation
+	146, // 280: cute.multi_agent.v1.Message.ToolCall.InsertReviewComments.CommentLocation.line:type_name -> cute.multi_agent.v1.Message.ToolCall.InsertReviewComments.CommentLineRange
+	281, // 281: cute.multi_agent.v1.Message.ToolCall.InsertReviewComments.CommentLineRange.range:type_name -> cute.multi_agent.v1.FileContentLineRange
+	4,   // 282: cute.multi_agent.v1.Message.ToolCall.InsertReviewComments.CommentLineRange.side:type_name -> cute.multi_agent.v1.Message.ToolCall.InsertReviewComments.CommentSide
+	148, // 283: cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.mouse_move:type_name -> cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseMove
+	149, // 284: cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.mouse_down:type_name -> cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseDown
+	150, // 285: cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.mouse_up:type_name -> cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseUp
+	151, // 286: cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.mouse_wheel:type_name -> cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseWheel
+	152, // 287: cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.wait:type_name -> cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.Wait
+	153, // 288: cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.type_text:type_name -> cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.TypeText
+	155, // 289: cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.key_down:type_name -> cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.KeyDown
+	156, // 290: cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.key_up:type_name -> cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.KeyUp
+	38,  // 291: cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseMove.to:type_name -> cute.multi_agent.v1.Coordinates
+	5,   // 292: cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseDown.button:type_name -> cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseButton
+	38,  // 293: cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseDown.at:type_name -> cute.multi_agent.v1.Coordinates
+	5,   // 294: cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseUp.button:type_name -> cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseButton
+	38,  // 295: cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseWheel.at:type_name -> cute.multi_agent.v1.Coordinates
+	6,   // 296: cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseWheel.direction:type_name -> cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.MouseWheel.Direction
+	274, // 297: cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.Wait.duration:type_name -> google.protobuf.Duration
+	154, // 298: cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.KeyDown.key:type_name -> cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.Key
+	154, // 299: cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.KeyUp.key:type_name -> cute.multi_agent.v1.Message.ToolCall.UseComputer.Action.Key
+	38,  // 300: cute.multi_agent.v1.Message.ToolCall.ScreenshotParams.Region.top_left:type_name -> cute.multi_agent.v1.Coordinates
+	38,  // 301: cute.multi_agent.v1.Message.ToolCall.ScreenshotParams.Region.bottom_right:type_name -> cute.multi_agent.v1.Coordinates
+	162, // 302: cute.multi_agent.v1.Message.WebSearch.Status.searching:type_name -> cute.multi_agent.v1.Message.WebSearch.Status.Searching
+	163, // 303: cute.multi_agent.v1.Message.WebSearch.Status.success:type_name -> cute.multi_agent.v1.Message.WebSearch.Status.Success
+	265, // 304: cute.multi_agent.v1.Message.WebSearch.Status.error:type_name -> google.protobuf.Empty
+	164, // 305: cute.multi_agent.v1.Message.WebSearch.Status.Success.pages:type_name -> cute.multi_agent.v1.Message.WebSearch.Status.Success.SearchedPage
+	166, // 306: cute.multi_agent.v1.Message.WebFetch.Status.fetching:type_name -> cute.multi_agent.v1.Message.WebFetch.Status.Fetching
+	167, // 307: cute.multi_agent.v1.Message.WebFetch.Status.success:type_name -> cute.multi_agent.v1.Message.WebFetch.Status.Success
+	265, // 308: cute.multi_agent.v1.Message.WebFetch.Status.error:type_name -> google.protobuf.Empty
+	168, // 309: cute.multi_agent.v1.Message.WebFetch.Status.Success.pages:type_name -> cute.multi_agent.v1.Message.WebFetch.Status.Success.FetchedPage
+	169, // 310: cute.multi_agent.v1.Message.ArtifactEvent.ConversationArtifact.pull_request:type_name -> cute.multi_agent.v1.Message.ArtifactEvent.PullRequestArtifact
+	170, // 311: cute.multi_agent.v1.Message.ArtifactEvent.ConversationArtifact.screenshot:type_name -> cute.multi_agent.v1.Message.ArtifactEvent.ScreenshotArtifact
+	172, // 312: cute.multi_agent.v1.Message.ArtifactEvent.ConversationArtifact.plan:type_name -> cute.multi_agent.v1.Message.ArtifactEvent.PlanArtifact
+	171, // 313: cute.multi_agent.v1.Message.ArtifactEvent.ConversationArtifact.file:type_name -> cute.multi_agent.v1.Message.ArtifactEvent.FileArtifact
+	169, // 314: cute.multi_agent.v1.Message.ArtifactEvent.ArtifactCreated.pull_request:type_name -> cute.multi_agent.v1.Message.ArtifactEvent.PullRequestArtifact
+	170, // 315: cute.multi_agent.v1.Message.ArtifactEvent.ArtifactCreated.screenshot:type_name -> cute.multi_agent.v1.Message.ArtifactEvent.ScreenshotArtifact
+	171, // 316: cute.multi_agent.v1.Message.ArtifactEvent.ArtifactCreated.file:type_name -> cute.multi_agent.v1.Message.ArtifactEvent.FileArtifact
+	173, // 317: cute.multi_agent.v1.Message.ArtifactEvent.ForkArtifacts.artifacts:type_name -> cute.multi_agent.v1.Message.ArtifactEvent.ConversationArtifact
+	282, // 318: cute.multi_agent.v1.ReadFilesResult.TextFilesSuccess.files:type_name -> cute.multi_agent.v1.FileContent
+	279, // 319: cute.multi_agent.v1.ReadFilesResult.AnyFilesSuccess.files:type_name -> cute.multi_agent.v1.AnyFileContent
+	282, // 320: cute.multi_agent.v1.SearchCodebaseResult.Success.files:type_name -> cute.multi_agent.v1.FileContent
+	282, // 321: cute.multi_agent.v1.ApplyFileDiffsResult.Success.updated_files:type_name -> cute.multi_agent.v1.FileContent
+	183, // 322: cute.multi_agent.v1.ApplyFileDiffsResult.Success.updated_files_v2:type_name -> cute.multi_agent.v1.ApplyFileDiffsResult.Success.UpdatedFileContent
+	184, // 323: cute.multi_agent.v1.ApplyFileDiffsResult.Success.deleted_files:type_name -> cute.multi_agent.v1.ApplyFileDiffsResult.Success.DeletedFile
+	282, // 324: cute.multi_agent.v1.ApplyFileDiffsResult.Success.UpdatedFileContent.file:type_name -> cute.multi_agent.v1.FileContent
+	188, // 325: cute.multi_agent.v1.GrepResult.Success.matched_files:type_name -> cute.multi_agent.v1.GrepResult.Success.GrepFileMatch
+	189, // 326: cute.multi_agent.v1.GrepResult.Success.GrepFileMatch.matched_lines:type_name -> cute.multi_agent.v1.GrepResult.Success.GrepFileMatch.GrepLineMatch
+	194, // 327: cute.multi_agent.v1.FileGlobV2Result.Success.matched_files:type_name -> cute.multi_agent.v1.FileGlobV2Result.Success.FileGlobMatch
+	22,  // 328: cute.multi_agent.v1.ReadMCPResourceResult.Success.contents:type_name -> cute.multi_agent.v1.MCPResourceContent
+	203, // 329: cute.multi_agent.v1.CallMCPToolResult.Success.results:type_name -> cute.multi_agent.v1.CallMCPToolResult.Success.Result
+	204, // 330: cute.multi_agent.v1.CallMCPToolResult.Success.Result.text:type_name -> cute.multi_agent.v1.CallMCPToolResult.Success.Result.Text
+	205, // 331: cute.multi_agent.v1.CallMCPToolResult.Success.Result.image:type_name -> cute.multi_agent.v1.CallMCPToolResult.Success.Result.Image
+	22,  // 332: cute.multi_agent.v1.CallMCPToolResult.Success.Result.resource:type_name -> cute.multi_agent.v1.MCPResourceContent
+	283, // 333: cute.multi_agent.v1.ReadDocumentsResult.Success.documents:type_name -> cute.multi_agent.v1.DocumentContent
+	283, // 334: cute.multi_agent.v1.EditDocumentsResult.Success.updated_documents:type_name -> cute.multi_agent.v1.DocumentContent
+	283, // 335: cute.multi_agent.v1.CreateDocumentsResult.Success.created_documents:type_name -> cute.multi_agent.v1.DocumentContent
+	59,  // 336: cute.multi_agent.v1.UseComputerResult.Success.screenshot:type_name -> cute.multi_agent.v1.RawImage
+	38,  // 337: cute.multi_agent.v1.UseComputerResult.Success.cursor_position:type_name -> cute.multi_agent.v1.Coordinates
+	282, // 338: cute.multi_agent.v1.ReadSkillResult.Success.content:type_name -> cute.multi_agent.v1.FileContent
+	41,  // 339: cute.multi_agent.v1.RequestComputerUseResult.Approved.screen_dimensions:type_name -> cute.multi_agent.v1.ScreenDimensions
+	59,  // 340: cute.multi_agent.v1.RequestComputerUseResult.Approved.initial_screenshot:type_name -> cute.multi_agent.v1.RawImage
+	7,   // 341: cute.multi_agent.v1.RequestComputerUseResult.Approved.platform:type_name -> cute.multi_agent.v1.RequestComputerUseResult.Approved.Platform
+	0,   // 342: cute.multi_agent.v1.StartAgent.LifecycleSubscription.event_types:type_name -> cute.multi_agent.v1.LifecycleEventType
+	265, // 343: cute.multi_agent.v1.StartAgent.ExecutionMode.local:type_name -> google.protobuf.Empty
+	225, // 344: cute.multi_agent.v1.StartAgent.ExecutionMode.remote:type_name -> cute.multi_agent.v1.StartAgent.ExecutionMode.Remote
+	0,   // 345: cute.multi_agent.v1.StartAgentV2.LifecycleSubscription.event_types:type_name -> cute.multi_agent.v1.LifecycleEventType
+	231, // 346: cute.multi_agent.v1.StartAgentV2.ExecutionMode.local:type_name -> cute.multi_agent.v1.StartAgentV2.ExecutionMode.Local
+	232, // 347: cute.multi_agent.v1.StartAgentV2.ExecutionMode.remote:type_name -> cute.multi_agent.v1.StartAgentV2.ExecutionMode.Remote
+	230, // 348: cute.multi_agent.v1.StartAgentV2.ExecutionMode.Local.harness:type_name -> cute.multi_agent.v1.StartAgentV2.ExecutionMode.Harness
+	266, // 349: cute.multi_agent.v1.StartAgentV2.ExecutionMode.Remote.skills:type_name -> cute.multi_agent.v1.SkillRef
+	230, // 350: cute.multi_agent.v1.StartAgentV2.ExecutionMode.Remote.harness:type_name -> cute.multi_agent.v1.StartAgentV2.ExecutionMode.Harness
+	238, // 351: cute.multi_agent.v1.RunAgentsResult.AgentOutcome.launched:type_name -> cute.multi_agent.v1.RunAgentsResult.LaunchedAgent
+	239, // 352: cute.multi_agent.v1.RunAgentsResult.AgentOutcome.failed:type_name -> cute.multi_agent.v1.RunAgentsResult.FailedAgent
+	267, // 353: cute.multi_agent.v1.RunAgentsResult.Launched.resolved_harness:type_name -> cute.multi_agent.v1.Harness
+	235, // 354: cute.multi_agent.v1.RunAgentsResult.Launched.local:type_name -> cute.multi_agent.v1.RunAgents.Local
+	236, // 355: cute.multi_agent.v1.RunAgentsResult.Launched.remote:type_name -> cute.multi_agent.v1.RunAgents.Remote
+	240, // 356: cute.multi_agent.v1.RunAgentsResult.Launched.agents:type_name -> cute.multi_agent.v1.RunAgentsResult.AgentOutcome
+	246, // 357: cute.multi_agent.v1.AskUserQuestion.MultipleChoice.options:type_name -> cute.multi_agent.v1.AskUserQuestion.Option
+	247, // 358: cute.multi_agent.v1.AskUserQuestion.Question.multiple_choice:type_name -> cute.multi_agent.v1.AskUserQuestion.MultipleChoice
+	251, // 359: cute.multi_agent.v1.AskUserQuestionResult.Success.answers:type_name -> cute.multi_agent.v1.AskUserQuestionResult.AnswerItem
+	252, // 360: cute.multi_agent.v1.AskUserQuestionResult.AnswerItem.multiple_choice:type_name -> cute.multi_agent.v1.AskUserQuestionResult.AnswerItem.MultipleChoiceAnswer
+	265, // 361: cute.multi_agent.v1.AskUserQuestionResult.AnswerItem.skipped:type_name -> google.protobuf.Empty
+	258, // 362: cute.multi_agent.v1.PassiveSuggestionResultType.CodeDiff.diffs:type_name -> cute.multi_agent.v1.PassiveSuggestionResultType.CodeDiff.Diff
 	363, // [363:363] is the sub-list for method output_type
 	363, // [363:363] is the sub-list for method input_type
 	363, // [363:363] is the sub-list for extension type_name
@@ -38698,7 +38698,7 @@ func file_task_proto_init() {
 		(*message_ToolCall_Subagent_ComputerUse)(nil),
 		(*message_ToolCall_Subagent_Summarization)(nil),
 		(*message_ToolCall_Subagent_ConversationSearch)(nil),
-		(*message_ToolCall_Subagent_WarpDocumentationSearch)(nil),
+		(*message_ToolCall_Subagent_CuteDocumentationSearch)(nil),
 	}
 	file_task_proto_msgTypes[116].OneofWrappers = []any{
 		(*message_ToolCall_ReadShellCommandOutput_Duration)(nil),

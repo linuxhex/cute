@@ -25,11 +25,11 @@ const (
 type DocumentType int32
 
 const (
-	DocumentType_WARP_DRIVE_WORKFLOW DocumentType = 0
-	DocumentType_WARP_DRIVE_NOTEBOOK DocumentType = 1
-	DocumentType_WARP_DRIVE_ENV_VAR  DocumentType = 2
+	DocumentType_CUTE_DRIVE_WORKFLOW DocumentType = 0
+	DocumentType_CUTE_DRIVE_NOTEBOOK DocumentType = 1
+	DocumentType_CUTE_DRIVE_ENV_VAR  DocumentType = 2
 	DocumentType_RULE                DocumentType = 3
-	DocumentType_WARP_DOCUMENTATION  DocumentType = 4
+	DocumentType_CUTE_DOCUMENTATION  DocumentType = 4
 	DocumentType_WEB_PAGE            DocumentType = 5
 	DocumentType_UNKNOWN             DocumentType = 6
 )
@@ -37,20 +37,20 @@ const (
 // Enum value maps for DocumentType.
 var (
 	DocumentType_name = map[int32]string{
-		0: "WARP_DRIVE_WORKFLOW",
-		1: "WARP_DRIVE_NOTEBOOK",
-		2: "WARP_DRIVE_ENV_VAR",
+		0: "CUTE_DRIVE_WORKFLOW",
+		1: "CUTE_DRIVE_NOTEBOOK",
+		2: "CUTE_DRIVE_ENV_VAR",
 		3: "RULE",
-		4: "WARP_DOCUMENTATION",
+		4: "CUTE_DOCUMENTATION",
 		5: "WEB_PAGE",
 		6: "UNKNOWN",
 	}
 	DocumentType_value = map[string]int32{
-		"WARP_DRIVE_WORKFLOW": 0,
-		"WARP_DRIVE_NOTEBOOK": 1,
-		"WARP_DRIVE_ENV_VAR":  2,
+		"CUTE_DRIVE_WORKFLOW": 0,
+		"CUTE_DRIVE_NOTEBOOK": 1,
+		"CUTE_DRIVE_ENV_VAR":  2,
 		"RULE":                3,
-		"WARP_DOCUMENTATION":  4,
+		"CUTE_DOCUMENTATION":  4,
 		"WEB_PAGE":            5,
 		"UNKNOWN":             6,
 	}
@@ -84,7 +84,7 @@ func (x DocumentType) Number() protoreflect.EnumNumber {
 type Citation struct {
 	state                   protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_DocumentId   *string                `protobuf:"bytes,1,opt,name=document_id,json=documentId"`
-	xxx_hidden_DocumentType DocumentType           `protobuf:"varint,2,opt,name=document_type,json=documentType,enum=warp.multi_agent.v1.DocumentType"`
+	xxx_hidden_DocumentType DocumentType           `protobuf:"varint,2,opt,name=document_type,json=documentType,enum=cute.multi_agent.v1.DocumentType"`
 	XXX_raceDetectHookData  protoimpl.RaceDetectHookData
 	XXX_presence            [1]uint32
 	unknownFields           protoimpl.UnknownFields
@@ -132,7 +132,7 @@ func (x *Citation) GetDocumentType() DocumentType {
 			return x.xxx_hidden_DocumentType
 		}
 	}
-	return DocumentType_WARP_DRIVE_WORKFLOW
+	return DocumentType_CUTE_DRIVE_WORKFLOW
 }
 
 func (x *Citation) SetDocumentId(v string) {
@@ -166,7 +166,7 @@ func (x *Citation) ClearDocumentId() {
 
 func (x *Citation) ClearDocumentType() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
-	x.xxx_hidden_DocumentType = DocumentType_WARP_DRIVE_WORKFLOW
+	x.xxx_hidden_DocumentType = DocumentType_CUTE_DRIVE_WORKFLOW
 }
 
 type Citation_builder struct {
@@ -195,28 +195,28 @@ var File_citations_proto protoreflect.FileDescriptor
 
 const file_citations_proto_rawDesc = "" +
 	"\n" +
-	"\x0fcitations.proto\x12\x13warp.multi_agent.v1\x1a!google/protobuf/go_features.proto\"s\n" +
+	"\x0fcitations.proto\x12\x13cute.multi_agent.v1\x1a!google/protobuf/go_features.proto\"s\n" +
 	"\bCitation\x12\x1f\n" +
 	"\vdocument_id\x18\x01 \x01(\tR\n" +
 	"documentId\x12F\n" +
-	"\rdocument_type\x18\x02 \x01(\x0e2!.warp.multi_agent.v1.DocumentTypeR\fdocumentType*\x95\x01\n" +
+	"\rdocument_type\x18\x02 \x01(\x0e2!.cute.multi_agent.v1.DocumentTypeR\fdocumentType*\x95\x01\n" +
 	"\fDocumentType\x12\x17\n" +
-	"\x13WARP_DRIVE_WORKFLOW\x10\x00\x12\x17\n" +
-	"\x13WARP_DRIVE_NOTEBOOK\x10\x01\x12\x16\n" +
-	"\x12WARP_DRIVE_ENV_VAR\x10\x02\x12\b\n" +
+	"\x13CUTE_DRIVE_WORKFLOW\x10\x00\x12\x17\n" +
+	"\x13CUTE_DRIVE_NOTEBOOK\x10\x01\x12\x16\n" +
+	"\x12CUTE_DRIVE_ENV_VAR\x10\x02\x12\b\n" +
 	"\x04RULE\x10\x03\x12\x16\n" +
-	"\x12WARP_DOCUMENTATION\x10\x04\x12\f\n" +
+	"\x12CUTE_DOCUMENTATION\x10\x04\x12\f\n" +
 	"\bWEB_PAGE\x10\x05\x12\v\n" +
-	"\aUNKNOWN\x10\x06BMZCgithub.com/warpdotdev/warp-proto-apis/apis/multi_agent/v1/gen/go;v1\x92\x03\x05\xd2>\x02\x10\x03b\beditionsp\xe8\a"
+	"\aUNKNOWN\x10\x06BMZCgithub.com/cute-dev/cute-proto-apis/apis/multi_agent/v1/gen/go;v1\x92\x03\x05\xd2>\x02\x10\x03b\beditionsp\xe8\a"
 
 var file_citations_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_citations_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
 var file_citations_proto_goTypes = []any{
-	(DocumentType)(0), // 0: warp.multi_agent.v1.DocumentType
-	(*Citation)(nil),  // 1: warp.multi_agent.v1.Citation
+	(DocumentType)(0), // 0: cute.multi_agent.v1.DocumentType
+	(*Citation)(nil),  // 1: cute.multi_agent.v1.Citation
 }
 var file_citations_proto_depIdxs = []int32{
-	0, // 0: warp.multi_agent.v1.Citation.document_type:type_name -> warp.multi_agent.v1.DocumentType
+	0, // 0: cute.multi_agent.v1.Citation.document_type:type_name -> cute.multi_agent.v1.DocumentType
 	1, // [1:1] is the sub-list for method output_type
 	1, // [1:1] is the sub-list for method input_type
 	1, // [1:1] is the sub-list for extension type_name

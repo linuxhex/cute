@@ -3,7 +3,7 @@
 
 #import "hotkey.h"
 
-@implementation WarpHotKey
+@implementation CuteHotKey
 
 - (instancetype)initWithEventHotKey:(EventHotKeyRef)eventHotKey
                             keyCode:(NSUInteger)keyCode

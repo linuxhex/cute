@@ -3,7 +3,7 @@
 # Bundle Cute application for distribution.
 #
 # THIS SCRIPT ONLY SUPPORTS THE 'CUTE' APPLICATION.
-# No other channels (warp, warp-local, etc.) are supported.
+# No other channels (cute, cute-local, etc.) are supported.
 #
 
 set -e
@@ -112,10 +112,10 @@ done
 eval set -- "$PARAMS"
 
 # Cute channel configuration
-WARP_BIN="cute"
+CUTE_BIN="cute"
 BUNDLE_ID="dev.cute.Cute"
-WARP_APP_NAME="Cute"
-WARP_SCHEME_NAME="cute"
+CUTE_APP_NAME="Cute"
+CUTE_SCHEME_NAME="cute"
 FEATURES="release_bundle,extern_plist,gui"
 
 if [[ $DEBUG = true ]]; then
@@ -130,7 +130,7 @@ if [[ "$CARGO_PROFILE" == "dev" ]]; then
 fi
 
 OUT_DIR="target/$TARGET_PROFILE_DIR/bundle/osx"
-DOCK_TILE_PLUGIN_DIR="target/$TARGET_PROFILE_DIR/WarpDockTilePlugin.docktileplugin"
+DOCK_TILE_PLUGIN_DIR="target/$TARGET_PROFILE_DIR/CuteDockTilePlugin.docktileplugin"
 
 # Default to aarch64 (Apple Silicon) only
 DEFAULT_TARGET="$ARM_TARGET"
@@ -140,11 +140,11 @@ if [[ $UNIVERSAL_BINARY = true ]]; then
     rustup target add "$ADDITIONAL_TARGET"
 fi
 
-DMG_DIR="$BUNDLE_DIR/dmg/$WARP_BIN"
-DMG_NAME="$WARP_APP_NAME.dmg"
+DMG_DIR="$BUNDLE_DIR/dmg/$CUTE_BIN"
+DMG_NAME="$CUTE_APP_NAME.dmg"
 
 mkdir -p "$OUT_DIR"
-rm -R "$OUT_DIR/$WARP_APP_NAME.app" || echo "No old app to remove"
+rm -R "$OUT_DIR/$CUTE_APP_NAME.app" || echo "No old app to remove"
 rm -R "$OUT_DIR/$DMG_NAME" || echo "No old dmg to remove"
 
 ###########################
@@ -158,14 +158,14 @@ fi
 
 pushd app > /dev/null
 echo "Building and bundling $DEFAULT_TARGET for channel cute with profile $CARGO_PROFILE"
-cargo bundle --profile "$CARGO_PROFILE" --bin "$WARP_BIN" --target "$DEFAULT_TARGET" --features "$FEATURES"
+cargo bundle --profile "$CARGO_PROFILE" --bin "$CUTE_BIN" --target "$DEFAULT_TARGET" --features "$FEATURES"
 popd > /dev/null
 
 echo "Adding rpath to support mac frameworks"
-install_name_tool -add_rpath "@executable_path/../Frameworks" "$BUNDLE_DIR/$WARP_APP_NAME.app/Contents/MacOS/$WARP_BIN" 2>/dev/null || true
+install_name_tool -add_rpath "@executable_path/../Frameworks" "$BUNDLE_DIR/$CUTE_APP_NAME.app/Contents/MacOS/$CUTE_BIN" 2>/dev/null || true
 
-export WARP_SCHEME_NAME
-export WARP_PLIST_PATH="$BUNDLE_DIR/$WARP_APP_NAME.app/Contents/Info.plist"
+export CUTE_SCHEME_NAME
+export CUTE_PLIST_PATH="$BUNDLE_DIR/$CUTE_APP_NAME.app/Contents/Info.plist"
 ./script/update_plist
 
 plutil -insert NSServices -xml "
@@ -208,17 +208,17 @@ plutil -insert NSServices -xml "
       <string>public.plain-text</string>
     </array>
   </dict>
-</array>" "$BUNDLE_DIR"/$WARP_APP_NAME.app/Contents/Info.plist
+</array>" "$BUNDLE_DIR"/$CUTE_APP_NAME.app/Contents/Info.plist
 
-plutil -insert SUPPORTS_CHAT_GPT_WORK_WITH_APPS -bool true "$BUNDLE_DIR"/$WARP_APP_NAME.app/Contents/Info.plist
-plutil -insert LSBackgroundOnly -bool false "$BUNDLE_DIR"/$WARP_APP_NAME.app/Contents/Info.plist
-plutil -insert SMAuthorizedClients -xml "<array><string>$BUNDLE_ID</string></array>" "$BUNDLE_DIR"/$WARP_APP_NAME.app/Contents/Info.plist
+plutil -insert SUPPORTS_CHAT_GPT_WORK_WITH_APPS -bool true "$BUNDLE_DIR"/$CUTE_APP_NAME.app/Contents/Info.plist
+plutil -insert LSBackgroundOnly -bool false "$BUNDLE_DIR"/$CUTE_APP_NAME.app/Contents/Info.plist
+plutil -insert SMAuthorizedClients -xml "<array><string>$BUNDLE_ID</string></array>" "$BUNDLE_DIR"/$CUTE_APP_NAME.app/Contents/Info.plist
 
 if [[ $UNIVERSAL_BINARY = true ]]; then
     if [[ $BUILD_BINARY = true ]]; then
         echo "Building $ADDITIONAL_TARGET to include in universal binary"
         pushd app > /dev/null
-        cargo build --profile "$CARGO_PROFILE" --bin "$WARP_BIN" --target "$ADDITIONAL_TARGET" --features "$FEATURES"
+        cargo build --profile "$CARGO_PROFILE" --bin "$CUTE_BIN" --target "$ADDITIONAL_TARGET" --features "$FEATURES"
         popd > /dev/null
     else
         echo "Skipping build of $ADDITIONAL_TARGET due to --skip-build flag"
@@ -227,46 +227,46 @@ if [[ $UNIVERSAL_BINARY = true ]]; then
     tmp_bundle_dir=$(mktemp -d -t ci-XXXXXXXXXX)
 
     echo "Adding rpath to both binaries for universal executable"
-    install_name_tool -add_rpath "@executable_path/../Frameworks" "target/$INTEL_TARGET/$TARGET_PROFILE_DIR/$WARP_BIN" 2>/dev/null || true
-    install_name_tool -add_rpath "@executable_path/../Frameworks"  "target/$ARM_TARGET/$TARGET_PROFILE_DIR/$WARP_BIN" 2>/dev/null || true
+    install_name_tool -add_rpath "@executable_path/../Frameworks" "target/$INTEL_TARGET/$TARGET_PROFILE_DIR/$CUTE_BIN" 2>/dev/null || true
+    install_name_tool -add_rpath "@executable_path/../Frameworks"  "target/$ARM_TARGET/$TARGET_PROFILE_DIR/$CUTE_BIN" 2>/dev/null || true
 
     echo "Building universal binary using lipo."
-    lipo -create -output "$tmp_bundle_dir/$WARP_BIN" \
-        "target/$INTEL_TARGET/$TARGET_PROFILE_DIR/$WARP_BIN" \
-        "target/$ARM_TARGET/$TARGET_PROFILE_DIR/$WARP_BIN"
+    lipo -create -output "$tmp_bundle_dir/$CUTE_BIN" \
+        "target/$INTEL_TARGET/$TARGET_PROFILE_DIR/$CUTE_BIN" \
+        "target/$ARM_TARGET/$TARGET_PROFILE_DIR/$CUTE_BIN"
 
-    INTEL_DSYM_NAME=$(basename "$(realpath target/$INTEL_TARGET/$TARGET_PROFILE_DIR/$WARP_BIN.dSYM)" .dSYM)
-    INTEL_DSYM_PATH="target/$INTEL_TARGET/$TARGET_PROFILE_DIR/$WARP_BIN.dSYM/Contents/Resources/DWARF/$INTEL_DSYM_NAME"
-    ARM_DSYM_NAME=$(basename "$(realpath target/$ARM_TARGET/$TARGET_PROFILE_DIR/$WARP_BIN.dSYM)" .dSYM)
-    ARM_DSYM_PATH="target/$ARM_TARGET/$TARGET_PROFILE_DIR/$WARP_BIN.dSYM/Contents/Resources/DWARF/$ARM_DSYM_NAME"
+    INTEL_DSYM_NAME=$(basename "$(realpath target/$INTEL_TARGET/$TARGET_PROFILE_DIR/$CUTE_BIN.dSYM)" .dSYM)
+    INTEL_DSYM_PATH="target/$INTEL_TARGET/$TARGET_PROFILE_DIR/$CUTE_BIN.dSYM/Contents/Resources/DWARF/$INTEL_DSYM_NAME"
+    ARM_DSYM_NAME=$(basename "$(realpath target/$ARM_TARGET/$TARGET_PROFILE_DIR/$CUTE_BIN.dSYM)" .dSYM)
+    ARM_DSYM_PATH="target/$ARM_TARGET/$TARGET_PROFILE_DIR/$CUTE_BIN.dSYM/Contents/Resources/DWARF/$ARM_DSYM_NAME"
     if [[ -e "$INTEL_DSYM_PATH" && -e "$ARM_DSYM_PATH" ]]; then
-      echo "Building universal binary .dSYM using lipo and storing in $OUT_DIR/$WARP_BIN.dSYM"
-      lipo -create -output "$OUT_DIR/$WARP_BIN.dSYM" "${INTEL_DSYM_PATH}" "${ARM_DSYM_PATH}"
+      echo "Building universal binary .dSYM using lipo and storing in $OUT_DIR/$CUTE_BIN.dSYM"
+      lipo -create -output "$OUT_DIR/$CUTE_BIN.dSYM" "${INTEL_DSYM_PATH}" "${ARM_DSYM_PATH}"
     fi
 
     echo "Storing result in $BUNDLE_DIR, replacing $DEFAULT_TARGET binary with fat binary."
-    mv "$tmp_bundle_dir/$WARP_BIN" "$BUNDLE_DIR/$WARP_APP_NAME.app/Contents/MacOS"
-elif [[ -n "$TARGET_ARCH" && -e "target/$DEFAULT_TARGET/$TARGET_PROFILE_DIR/$WARP_BIN.dSYM" ]]; then
-  echo "Copying .dSYM into $OUT_DIR/$WARP_BIN.dSYM"
-  cp -HR "target/$DEFAULT_TARGET/$TARGET_PROFILE_DIR/$WARP_BIN.dSYM" "$OUT_DIR/"
+    mv "$tmp_bundle_dir/$CUTE_BIN" "$BUNDLE_DIR/$CUTE_APP_NAME.app/Contents/MacOS"
+elif [[ -n "$TARGET_ARCH" && -e "target/$DEFAULT_TARGET/$TARGET_PROFILE_DIR/$CUTE_BIN.dSYM" ]]; then
+  echo "Copying .dSYM into $OUT_DIR/$CUTE_BIN.dSYM"
+  cp -HR "target/$DEFAULT_TARGET/$TARGET_PROFILE_DIR/$CUTE_BIN.dSYM" "$OUT_DIR/"
 fi
 
 echo "Creating PlugIns directory and copying pre-built DockTilePlugin..."
-mkdir -p "$BUNDLE_DIR/$WARP_APP_NAME.app/Contents/PlugIns"
-cp -R "$DOCK_TILE_PLUGIN_DIR" "$BUNDLE_DIR/$WARP_APP_NAME.app/Contents/PlugIns/"
+mkdir -p "$BUNDLE_DIR/$CUTE_APP_NAME.app/Contents/PlugIns"
+cp -R "$DOCK_TILE_PLUGIN_DIR" "$BUNDLE_DIR/$CUTE_APP_NAME.app/Contents/PlugIns/"
 
 echo "Updating plist with dock tile plugin entries"
-plutil -insert NSDockTilePlugIn -string "WarpDockTilePlugin.docktileplugin" "$BUNDLE_DIR"/$WARP_APP_NAME.app/Contents/Info.plist
-plutil -insert MainAppBundleIdentifier -string "$BUNDLE_ID" "$BUNDLE_DIR"/$WARP_APP_NAME.app/Contents/PlugIns/WarpDockTilePlugin.docktileplugin/Contents/Info.plist
+plutil -insert NSDockTilePlugIn -string "CuteDockTilePlugin.docktileplugin" "$BUNDLE_DIR"/$CUTE_APP_NAME.app/Contents/Info.plist
+plutil -insert MainAppBundleIdentifier -string "$BUNDLE_ID" "$BUNDLE_DIR"/$CUTE_APP_NAME.app/Contents/PlugIns/CuteDockTilePlugin.docktileplugin/Contents/Info.plist
 
-BUNDLED_RESOURCES_DIR="$BUNDLE_DIR/$WARP_APP_NAME.app/Contents/Resources"
+BUNDLED_RESOURCES_DIR="$BUNDLE_DIR/$CUTE_APP_NAME.app/Contents/Resources"
 echo "Preparing bundled resources..."
 "$WORKSPACE_ROOT_DIR/script/prepare_bundled_resources" "$BUNDLED_RESOURCES_DIR" "cute" "$CARGO_PROFILE"
 
 REPO_ROOT="$WORKSPACE_ROOT_DIR"
 # shellcheck source=script/cute_icon.sh
 source "$WORKSPACE_ROOT_DIR/script/cute_icon.sh"
-apply_cute_app_icon "$BUNDLE_DIR/$WARP_APP_NAME.app"
+apply_cute_app_icon "$BUNDLE_DIR/$CUTE_APP_NAME.app"
 
 CLI_SCRIPT_PATH="$BUNDLED_RESOURCES_DIR/bin/cute"
 
@@ -281,7 +281,7 @@ EOF
 
 chmod +x "$CLI_SCRIPT_PATH"
 
-BINARY_PATH="target/$DEFAULT_TARGET/$TARGET_PROFILE_DIR/$WARP_BIN"
+BINARY_PATH="target/$DEFAULT_TARGET/$TARGET_PROFILE_DIR/$CUTE_BIN"
 DMG_PATH="$OUT_DIR/$DMG_NAME"
 
 ##############################
@@ -296,8 +296,8 @@ if [[ $SELFSIGN = true ]]; then
   else
     echo "Found Apple Development certificate"
   fi
-  echo "Self-signing $BUNDLE_DIR/$WARP_APP_NAME.app with ${SIGNING_CERT}..."
-  codesign --force --deep --options runtime --sign "$SIGNING_CERT" "$BUNDLE_DIR/$WARP_APP_NAME.app" --entitlements script/Debug-Entitlements.plist
+  echo "Self-signing $BUNDLE_DIR/$CUTE_APP_NAME.app with ${SIGNING_CERT}..."
+  codesign --force --deep --options runtime --sign "$SIGNING_CERT" "$BUNDLE_DIR/$CUTE_APP_NAME.app" --entitlements script/Debug-Entitlements.plist
 fi
 
 ########################
@@ -318,7 +318,7 @@ function create_cute_dmg() {
     --window-size 700 500
     --format UDZO
     --app-drop-link 550 250
-    --icon "$WARP_APP_NAME.app" 150 250
+    --icon "$CUTE_APP_NAME.app" 150 250
     --filesystem APFS
   )
 
@@ -344,7 +344,7 @@ create_cute_dmg "$BUNDLE_DIR"
 #######################################
 
 echo "Copying dmg and app to $OUT_DIR"
-cp -R "$BUNDLE_DIR/$WARP_APP_NAME.app" "$OUT_DIR"
+cp -R "$BUNDLE_DIR/$CUTE_APP_NAME.app" "$OUT_DIR"
 cp "$DMG_DIR/$DMG_NAME" "$OUT_DIR/$DMG_NAME"
 
 if [ "${GITHUB_ACTIONS}" == "true" ]; then

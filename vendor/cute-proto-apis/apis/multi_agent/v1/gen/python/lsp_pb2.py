@@ -25,7 +25,7 @@ _sym_db = _symbol_database.Default()
 from . import options_pb2 as options__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\tlsp.proto\x12\x13warp.multi_agent.v1\x1a\roptions.proto\"B\n\rLspDescriptor\x12\x1c\n\x0eworkspace_root\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01\x12\x13\n\x0bserver_name\x18\x02 \x01(\tb\x08\x65\x64itionsp\xe8\x07')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\tlsp.proto\x12\x13cute.multi_agent.v1\x1a\roptions.proto\"B\n\rLspDescriptor\x12\x1c\n\x0eworkspace_root\x18\x01 \x01(\tB\x04\x80\xb5\x18\x01\x12\x13\n\x0bserver_name\x18\x02 \x01(\tb\x08\x65\x64itionsp\xe8\x07')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)

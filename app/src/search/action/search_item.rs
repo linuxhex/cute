@@ -213,7 +213,7 @@ impl SearchItemIcon for BindingGroup {
             | Self::Terminal
             | Self::Notifications => appearance.theme().foreground().into_solid(),
             Self::CuteAi if !FeatureFlag::AgentMode.is_enabled() => {
-                ColorU::from_u32(colors::WARP_AI)
+                ColorU::from_u32(colors::CUTE_AI)
             }
             Self::CuteAi => appearance.theme().foreground().into_solid(),
             Self::Workflow => cute_drive_icon_color(appearance, DriveObjectType::Workflow).into(),

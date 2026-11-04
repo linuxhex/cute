@@ -154,7 +154,7 @@ impl ApplicationService {
 // invoking org.freedesktop.Application IPC methods.
 #[proxy(
     interface = "org.freedesktop.Application",
-    default_service = "dev.warp.CuteLocal",
+    default_service = "dev.cute.CuteLocal",
     default_path = "/dev/cute/CuteLocal",
     gen_blocking = false
 )]

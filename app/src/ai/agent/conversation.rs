@@ -98,17 +98,17 @@ fn footer_model_token_usage(
     // `ModelTokenUsage`; it is translated to an alias up front and only the
     // alias flows downstream (display + shared-session replay).
     let mut standard_usage: HashMap<String, ModelTokenUsage> = HashMap::new();
-    for (model_id, usage) in &usage_metadata.warp_token_usage {
+    for (model_id, usage) in &usage_metadata.cute_token_usage {
         let entry = standard_usage
             .entry(model_id.clone())
             .or_insert_with(|| ModelTokenUsage {
                 model_id: model_id.clone(),
                 ..Default::default()
             });
-        entry.warp_tokens += usage.total_tokens;
+        entry.cute_tokens += usage.total_tokens;
         for (category, tokens) in &usage.token_usage_by_category {
             *entry
-                .warp_token_usage_by_category
+                .cute_token_usage_by_category
                 .entry(category.clone())
                 .or_default() += *tokens;
         }

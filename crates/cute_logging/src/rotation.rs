@@ -13,7 +13,7 @@
 //! on). When the configured number of `.in_session.N` slots is full, the
 //! oldest is discarded — matching `rotate_log_files`'s overflow semantics.
 //!
-//! See warpdotdev/cute#10879.
+//! See cute-dev/cute#10879.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};

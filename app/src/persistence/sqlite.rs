@@ -2163,7 +2163,7 @@ fn upsert_folders(
                     let new_folder = NewFolder {
                         name: folder_name,
                         is_open: folder_is_open,
-                        is_warp_pack: folder_is_cute_pack,
+                        is_cute_pack: folder_is_cute_pack,
                     };
                     diesel::insert_into(schema::folders::dsl::folders)
                         .values(new_folder)
@@ -2179,7 +2179,7 @@ fn upsert_folders(
                         .set((
                             name.eq(update_name),
                             is_open.eq(update_is_open),
-                            is_warp_pack.eq(update_is_cute_pack),
+                            is_cute_pack.eq(update_is_cute_pack),
                         ))
                         .execute(conn)?;
                     Ok(())
@@ -2826,7 +2826,7 @@ fn rebuild_cloud_objects(
                 let model = CloudFolderModel {
                     name: f.name.clone(),
                     is_open: f.is_open,
-                    is_cute_pack: f.is_warp_pack,
+                    is_cute_pack: f.is_cute_pack,
                 };
                 Some(Box::new(CloudFolder::new(
                     sync_id,

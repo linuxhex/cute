@@ -409,7 +409,7 @@ impl OrchestrationConfigBlockView {
             // their default pre-selected. Mirrors the Oz webapp's
             // `HostSelector` initial-selection behavior.
             let default_host = oc::resolve_default_host_slug(ctx)
-                .unwrap_or_else(|| oc::ORCHESTRATION_WARP_WORKER_HOST.to_string());
+                .unwrap_or_else(|| oc::ORCHESTRATION_CUTE_WORKER_HOST.to_string());
             self.edit_state.set_worker_host(default_host);
             filled_defaults = true;
         }
@@ -432,7 +432,7 @@ impl OrchestrationConfigBlockView {
 
         let initial_host = match &self.edit_state.execution_mode {
             RunAgentsExecutionMode::Remote { worker_host, .. } => worker_host.as_str(),
-            RunAgentsExecutionMode::Local => oc::ORCHESTRATION_WARP_WORKER_HOST,
+            RunAgentsExecutionMode::Local => oc::ORCHESTRATION_CUTE_WORKER_HOST,
         };
         let host_handle = ctx.add_typed_action_view(HostPicker::new);
         // Paint the open menu in the overlay layer so it doesn't get covered

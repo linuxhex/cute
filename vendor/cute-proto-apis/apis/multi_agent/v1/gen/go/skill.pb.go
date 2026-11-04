@@ -604,10 +604,10 @@ func (x *SkillDescriptor_Provider) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-func (x *SkillDescriptor_Provider) GetWarp() *emptypb.Empty {
+func (x *SkillDescriptor_Provider) GetCute() *emptypb.Empty {
 	if x != nil {
-		if x, ok := x.xxx_hidden_Type.(*skillDescriptor_Provider_Warp); ok {
-			return x.Warp
+		if x, ok := x.xxx_hidden_Type.(*skillDescriptor_Provider_Cute); ok {
+			return x.Cute
 		}
 	}
 	return nil
@@ -694,12 +694,12 @@ func (x *SkillDescriptor_Provider) GetOpenCode() *emptypb.Empty {
 	return nil
 }
 
-func (x *SkillDescriptor_Provider) SetWarp(v *emptypb.Empty) {
+func (x *SkillDescriptor_Provider) SetCute(v *emptypb.Empty) {
 	if v == nil {
 		x.xxx_hidden_Type = nil
 		return
 	}
-	x.xxx_hidden_Type = &skillDescriptor_Provider_Warp{v}
+	x.xxx_hidden_Type = &skillDescriptor_Provider_Cute{v}
 }
 
 func (x *SkillDescriptor_Provider) SetAgents(v *emptypb.Empty) {
@@ -781,11 +781,11 @@ func (x *SkillDescriptor_Provider) HasType() bool {
 	return x.xxx_hidden_Type != nil
 }
 
-func (x *SkillDescriptor_Provider) HasWarp() bool {
+func (x *SkillDescriptor_Provider) HasCute() bool {
 	if x == nil {
 		return false
 	}
-	_, ok := x.xxx_hidden_Type.(*skillDescriptor_Provider_Warp)
+	_, ok := x.xxx_hidden_Type.(*skillDescriptor_Provider_Cute)
 	return ok
 }
 
@@ -865,8 +865,8 @@ func (x *SkillDescriptor_Provider) ClearType() {
 	x.xxx_hidden_Type = nil
 }
 
-func (x *SkillDescriptor_Provider) ClearWarp() {
-	if _, ok := x.xxx_hidden_Type.(*skillDescriptor_Provider_Warp); ok {
+func (x *SkillDescriptor_Provider) ClearCute() {
+	if _, ok := x.xxx_hidden_Type.(*skillDescriptor_Provider_Cute); ok {
 		x.xxx_hidden_Type = nil
 	}
 }
@@ -926,7 +926,7 @@ func (x *SkillDescriptor_Provider) ClearOpenCode() {
 }
 
 const SkillDescriptor_Provider_Type_not_set_case case_SkillDescriptor_Provider_Type = 0
-const SkillDescriptor_Provider_Warp_case case_SkillDescriptor_Provider_Type = 1
+const SkillDescriptor_Provider_Cute_case case_SkillDescriptor_Provider_Type = 1
 const SkillDescriptor_Provider_Agents_case case_SkillDescriptor_Provider_Type = 2
 const SkillDescriptor_Provider_Claude_case case_SkillDescriptor_Provider_Type = 3
 const SkillDescriptor_Provider_Codex_case case_SkillDescriptor_Provider_Type = 4
@@ -942,8 +942,8 @@ func (x *SkillDescriptor_Provider) WhichType() case_SkillDescriptor_Provider_Typ
 		return SkillDescriptor_Provider_Type_not_set_case
 	}
 	switch x.xxx_hidden_Type.(type) {
-	case *skillDescriptor_Provider_Warp:
-		return SkillDescriptor_Provider_Warp_case
+	case *skillDescriptor_Provider_Cute:
+		return SkillDescriptor_Provider_Cute_case
 	case *skillDescriptor_Provider_Agents:
 		return SkillDescriptor_Provider_Agents_case
 	case *skillDescriptor_Provider_Claude:
@@ -971,7 +971,7 @@ type SkillDescriptor_Provider_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	// Fields of oneof xxx_hidden_Type:
-	Warp     *emptypb.Empty
+	Cute     *emptypb.Empty
 	Agents   *emptypb.Empty
 	Claude   *emptypb.Empty
 	Codex    *emptypb.Empty
@@ -988,8 +988,8 @@ func (b0 SkillDescriptor_Provider_builder) Build() *SkillDescriptor_Provider {
 	m0 := &SkillDescriptor_Provider{}
 	b, x := &b0, m0
 	_, _ = b, x
-	if b.Warp != nil {
-		x.xxx_hidden_Type = &skillDescriptor_Provider_Warp{b.Warp}
+	if b.Cute != nil {
+		x.xxx_hidden_Type = &skillDescriptor_Provider_Cute{b.Cute}
 	}
 	if b.Agents != nil {
 		x.xxx_hidden_Type = &skillDescriptor_Provider_Agents{b.Agents}
@@ -1035,8 +1035,8 @@ type isSkillDescriptor_Provider_Type interface {
 	isSkillDescriptor_Provider_Type()
 }
 
-type skillDescriptor_Provider_Warp struct {
-	Warp *emptypb.Empty `protobuf:"bytes,1,opt,name=warp,oneof"`
+type skillDescriptor_Provider_Cute struct {
+	Cute *emptypb.Empty `protobuf:"bytes,1,opt,name=cute,oneof"`
 }
 
 type skillDescriptor_Provider_Agents struct {
@@ -1075,7 +1075,7 @@ type skillDescriptor_Provider_OpenCode struct {
 	OpenCode *emptypb.Empty `protobuf:"bytes,10,opt,name=open_code,json=openCode,oneof"`
 }
 
-func (*skillDescriptor_Provider_Warp) isSkillDescriptor_Provider_Type() {}
+func (*skillDescriptor_Provider_Cute) isSkillDescriptor_Provider_Type() {}
 
 func (*skillDescriptor_Provider_Agents) isSkillDescriptor_Provider_Type() {}
 
@@ -1314,16 +1314,16 @@ var File_skill_proto protoreflect.FileDescriptor
 
 const file_skill_proto_rawDesc = "" +
 	"\n" +
-	"\vskill.proto\x12\x13warp.multi_agent.v1\x1a!google/protobuf/go_features.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a\x12file_content.proto\"\xd9\a\n" +
+	"\vskill.proto\x12\x13cute.multi_agent.v1\x1a!google/protobuf/go_features.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a\x12file_content.proto\"\xd9\a\n" +
 	"\x0fSkillDescriptor\x12\x14\n" +
 	"\x04path\x18\x01 \x01(\tH\x00R\x04path\x12*\n" +
 	"\x10bundled_skill_id\x18\x04 \x01(\tH\x00R\x0ebundledSkillId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12I\n" +
-	"\bprovider\x18\x05 \x01(\v2-.warp.multi_agent.v1.SkillDescriptor.ProviderR\bprovider\x12@\n" +
-	"\x05scope\x18\x06 \x01(\v2*.warp.multi_agent.v1.SkillDescriptor.ScopeR\x05scope\x1a\x85\x04\n" +
+	"\bprovider\x18\x05 \x01(\v2-.cute.multi_agent.v1.SkillDescriptor.ProviderR\bprovider\x12@\n" +
+	"\x05scope\x18\x06 \x01(\v2*.cute.multi_agent.v1.SkillDescriptor.ScopeR\x05scope\x1a\x85\x04\n" +
 	"\bProvider\x12,\n" +
-	"\x04warp\x18\x01 \x01(\v2\x16.google.protobuf.EmptyH\x00R\x04warp\x120\n" +
+	"\x04cute\x18\x01 \x01(\v2\x16.google.protobuf.EmptyH\x00R\x04cute\x120\n" +
 	"\x06agents\x18\x02 \x01(\v2\x16.google.protobuf.EmptyH\x00R\x06agents\x120\n" +
 	"\x06claude\x18\x03 \x01(\v2\x16.google.protobuf.EmptyH\x00R\x06claude\x12.\n" +
 	"\x05codex\x18\x04 \x01(\v2\x16.google.protobuf.EmptyH\x00R\x05codex\x120\n" +
@@ -1347,38 +1347,38 @@ const file_skill_proto_rawDesc = "" +
 	"\x0fskill_reference\"\x89\x01\n" +
 	"\x05Skill\x12D\n" +
 	"\n" +
-	"descriptor\x18\x01 \x01(\v2$.warp.multi_agent.v1.SkillDescriptorR\n" +
+	"descriptor\x18\x01 \x01(\v2$.cute.multi_agent.v1.SkillDescriptorR\n" +
 	"descriptor\x12:\n" +
-	"\acontent\x18\x02 \x01(\v2 .warp.multi_agent.v1.FileContentR\acontentBMZCgithub.com/warpdotdev/warp-proto-apis/apis/multi_agent/v1/gen/go;v1\x92\x03\x05\xd2>\x02\x10\x03b\beditionsp\xe8\a"
+	"\acontent\x18\x02 \x01(\v2 .cute.multi_agent.v1.FileContentR\acontentBMZCgithub.com/cute-dev/cute-proto-apis/apis/multi_agent/v1/gen/go;v1\x92\x03\x05\xd2>\x02\x10\x03b\beditionsp\xe8\a"
 
 var file_skill_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_skill_proto_goTypes = []any{
-	(*SkillDescriptor)(nil),          // 0: warp.multi_agent.v1.SkillDescriptor
-	(*SkillRef)(nil),                 // 1: warp.multi_agent.v1.SkillRef
-	(*Skill)(nil),                    // 2: warp.multi_agent.v1.Skill
-	(*SkillDescriptor_Provider)(nil), // 3: warp.multi_agent.v1.SkillDescriptor.Provider
-	(*SkillDescriptor_Scope)(nil),    // 4: warp.multi_agent.v1.SkillDescriptor.Scope
-	(*FileContent)(nil),              // 5: warp.multi_agent.v1.FileContent
+	(*SkillDescriptor)(nil),          // 0: cute.multi_agent.v1.SkillDescriptor
+	(*SkillRef)(nil),                 // 1: cute.multi_agent.v1.SkillRef
+	(*Skill)(nil),                    // 2: cute.multi_agent.v1.Skill
+	(*SkillDescriptor_Provider)(nil), // 3: cute.multi_agent.v1.SkillDescriptor.Provider
+	(*SkillDescriptor_Scope)(nil),    // 4: cute.multi_agent.v1.SkillDescriptor.Scope
+	(*FileContent)(nil),              // 5: cute.multi_agent.v1.FileContent
 	(*emptypb.Empty)(nil),            // 6: google.protobuf.Empty
 }
 var file_skill_proto_depIdxs = []int32{
-	3,  // 0: warp.multi_agent.v1.SkillDescriptor.provider:type_name -> warp.multi_agent.v1.SkillDescriptor.Provider
-	4,  // 1: warp.multi_agent.v1.SkillDescriptor.scope:type_name -> warp.multi_agent.v1.SkillDescriptor.Scope
-	0,  // 2: warp.multi_agent.v1.Skill.descriptor:type_name -> warp.multi_agent.v1.SkillDescriptor
-	5,  // 3: warp.multi_agent.v1.Skill.content:type_name -> warp.multi_agent.v1.FileContent
-	6,  // 4: warp.multi_agent.v1.SkillDescriptor.Provider.warp:type_name -> google.protobuf.Empty
-	6,  // 5: warp.multi_agent.v1.SkillDescriptor.Provider.agents:type_name -> google.protobuf.Empty
-	6,  // 6: warp.multi_agent.v1.SkillDescriptor.Provider.claude:type_name -> google.protobuf.Empty
-	6,  // 7: warp.multi_agent.v1.SkillDescriptor.Provider.codex:type_name -> google.protobuf.Empty
-	6,  // 8: warp.multi_agent.v1.SkillDescriptor.Provider.cursor:type_name -> google.protobuf.Empty
-	6,  // 9: warp.multi_agent.v1.SkillDescriptor.Provider.gemini:type_name -> google.protobuf.Empty
-	6,  // 10: warp.multi_agent.v1.SkillDescriptor.Provider.copilot:type_name -> google.protobuf.Empty
-	6,  // 11: warp.multi_agent.v1.SkillDescriptor.Provider.droid:type_name -> google.protobuf.Empty
-	6,  // 12: warp.multi_agent.v1.SkillDescriptor.Provider.github:type_name -> google.protobuf.Empty
-	6,  // 13: warp.multi_agent.v1.SkillDescriptor.Provider.open_code:type_name -> google.protobuf.Empty
-	6,  // 14: warp.multi_agent.v1.SkillDescriptor.Scope.home:type_name -> google.protobuf.Empty
-	6,  // 15: warp.multi_agent.v1.SkillDescriptor.Scope.project:type_name -> google.protobuf.Empty
-	6,  // 16: warp.multi_agent.v1.SkillDescriptor.Scope.bundled:type_name -> google.protobuf.Empty
+	3,  // 0: cute.multi_agent.v1.SkillDescriptor.provider:type_name -> cute.multi_agent.v1.SkillDescriptor.Provider
+	4,  // 1: cute.multi_agent.v1.SkillDescriptor.scope:type_name -> cute.multi_agent.v1.SkillDescriptor.Scope
+	0,  // 2: cute.multi_agent.v1.Skill.descriptor:type_name -> cute.multi_agent.v1.SkillDescriptor
+	5,  // 3: cute.multi_agent.v1.Skill.content:type_name -> cute.multi_agent.v1.FileContent
+	6,  // 4: cute.multi_agent.v1.SkillDescriptor.Provider.cute:type_name -> google.protobuf.Empty
+	6,  // 5: cute.multi_agent.v1.SkillDescriptor.Provider.agents:type_name -> google.protobuf.Empty
+	6,  // 6: cute.multi_agent.v1.SkillDescriptor.Provider.claude:type_name -> google.protobuf.Empty
+	6,  // 7: cute.multi_agent.v1.SkillDescriptor.Provider.codex:type_name -> google.protobuf.Empty
+	6,  // 8: cute.multi_agent.v1.SkillDescriptor.Provider.cursor:type_name -> google.protobuf.Empty
+	6,  // 9: cute.multi_agent.v1.SkillDescriptor.Provider.gemini:type_name -> google.protobuf.Empty
+	6,  // 10: cute.multi_agent.v1.SkillDescriptor.Provider.copilot:type_name -> google.protobuf.Empty
+	6,  // 11: cute.multi_agent.v1.SkillDescriptor.Provider.droid:type_name -> google.protobuf.Empty
+	6,  // 12: cute.multi_agent.v1.SkillDescriptor.Provider.github:type_name -> google.protobuf.Empty
+	6,  // 13: cute.multi_agent.v1.SkillDescriptor.Provider.open_code:type_name -> google.protobuf.Empty
+	6,  // 14: cute.multi_agent.v1.SkillDescriptor.Scope.home:type_name -> google.protobuf.Empty
+	6,  // 15: cute.multi_agent.v1.SkillDescriptor.Scope.project:type_name -> google.protobuf.Empty
+	6,  // 16: cute.multi_agent.v1.SkillDescriptor.Scope.bundled:type_name -> google.protobuf.Empty
 	17, // [17:17] is the sub-list for method output_type
 	17, // [17:17] is the sub-list for method input_type
 	17, // [17:17] is the sub-list for extension type_name
@@ -1401,7 +1401,7 @@ func file_skill_proto_init() {
 		(*skillRef_BundledSkillId)(nil),
 	}
 	file_skill_proto_msgTypes[3].OneofWrappers = []any{
-		(*skillDescriptor_Provider_Warp)(nil),
+		(*skillDescriptor_Provider_Cute)(nil),
 		(*skillDescriptor_Provider_Agents)(nil),
 		(*skillDescriptor_Provider_Claude)(nil),
 		(*skillDescriptor_Provider_Codex)(nil),

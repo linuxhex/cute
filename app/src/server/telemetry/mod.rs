@@ -357,7 +357,7 @@ pub enum TelemetryEvent {
     // Show subshell banner
     ShowSubshellBanner,
     // SSH tmux cuteify banner
-    SshTmuxWarpifyBannerDisplayed,
+    SshTmuxCuteifyBannerDisplayed,
     // Baseline command latency
     BaselineCommandLatency(BlockLatencyInfo),
     // Session abandoned before bootstrap
@@ -387,7 +387,7 @@ impl cute_core::telemetry::TelemetryEvent for TelemetryEvent {
             TelemetryEvent::PaletteSearchExited { .. } => "PaletteSearchExited",
             TelemetryEvent::ToggleRestoreSession(_) => "ToggleRestoreSession",
             TelemetryEvent::ShowSubshellBanner => "ShowSubshellBanner",
-            TelemetryEvent::SshTmuxWarpifyBannerDisplayed => "SshTmuxCuteifyBannerDisplayed",
+            TelemetryEvent::SshTmuxCuteifyBannerDisplayed => "SshTmuxCuteifyBannerDisplayed",
             TelemetryEvent::BaselineCommandLatency(_) => "BaselineCommandLatency",
             TelemetryEvent::SessionAbandonedBeforeBootstrap { .. } => "SessionAbandonedBeforeBootstrap",
             TelemetryEvent::AutoupdateRelaunchAttempt { .. } => "AutoupdateRelaunchAttempt",
@@ -403,7 +403,7 @@ impl cute_core::telemetry::TelemetryEvent for TelemetryEvent {
             TelemetryEvent::PaletteSearchExited { .. } => "Palette search exited",
             TelemetryEvent::ToggleRestoreSession(_) => "Toggle restore session",
             TelemetryEvent::ShowSubshellBanner => "Show subshell banner",
-            TelemetryEvent::SshTmuxWarpifyBannerDisplayed => "SSH tmux cuteify banner displayed",
+            TelemetryEvent::SshTmuxCuteifyBannerDisplayed => "SSH tmux cuteify banner displayed",
             TelemetryEvent::BaselineCommandLatency(_) => "Baseline command latency",
             TelemetryEvent::SessionAbandonedBeforeBootstrap { .. } => "Session abandoned before bootstrap",
             TelemetryEvent::AutoupdateRelaunchAttempt { .. } => "Autoupdate relaunch attempt",
@@ -437,7 +437,7 @@ impl cute_core::telemetry::TelemetryEventDesc for TelemetryEventDiscriminants {
             TelemetryEventDiscriminants::PaletteSearchExited => "PaletteSearchExited",
             TelemetryEventDiscriminants::ToggleRestoreSession => "ToggleRestoreSession",
             TelemetryEventDiscriminants::ShowSubshellBanner => "ShowSubshellBanner",
-            TelemetryEventDiscriminants::SshTmuxWarpifyBannerDisplayed => "SshTmuxCuteifyBannerDisplayed",
+            TelemetryEventDiscriminants::SshTmuxCuteifyBannerDisplayed => "SshTmuxCuteifyBannerDisplayed",
             TelemetryEventDiscriminants::BaselineCommandLatency => "BaselineCommandLatency",
             TelemetryEventDiscriminants::SessionAbandonedBeforeBootstrap => "SessionAbandonedBeforeBootstrap",
             TelemetryEventDiscriminants::AutoupdateRelaunchAttempt => "AutoupdateRelaunchAttempt",
@@ -453,7 +453,7 @@ impl cute_core::telemetry::TelemetryEventDesc for TelemetryEventDiscriminants {
             TelemetryEventDiscriminants::PaletteSearchExited => "Palette search exited",
             TelemetryEventDiscriminants::ToggleRestoreSession => "Toggle restore session",
             TelemetryEventDiscriminants::ShowSubshellBanner => "Show subshell banner",
-            TelemetryEventDiscriminants::SshTmuxWarpifyBannerDisplayed => "SSH tmux cuteify banner displayed",
+            TelemetryEventDiscriminants::SshTmuxCuteifyBannerDisplayed => "SSH tmux cuteify banner displayed",
             TelemetryEventDiscriminants::BaselineCommandLatency => "Baseline command latency",
             TelemetryEventDiscriminants::SessionAbandonedBeforeBootstrap => "Session abandoned before bootstrap",
             TelemetryEventDiscriminants::AutoupdateRelaunchAttempt => "Autoupdate relaunch attempt",

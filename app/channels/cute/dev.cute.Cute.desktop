@@ -8,11 +8,11 @@ Name=Cute
 GenericName=TerminalEmulator
 
 Exec=cute-terminal %U
-StartupWMClass=dev.warp.Cute
+StartupWMClass=dev.cute.Cute
 
 Keywords=shell;prompt;command;commandline;cmd;
 
-Icon=dev.warp.Cute
+Icon=dev.cute.Cute
 
 Categories=System;TerminalEmulator;
 

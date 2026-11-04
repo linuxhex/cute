@@ -1,6 +1,6 @@
 brew install tmux
 
 if test $status -eq 0
-    tmux -Lwarp -CC
+    tmux -Lcute -CC
     exit
 end

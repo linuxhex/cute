@@ -33,7 +33,7 @@ workarounds = [
     "rustls",
 ]
 
-# Previously these were Warp's own private crates sourced via git from the
+# Previously these were Cute's own private crates sourced via git from the
 # warpdotdev organization. They have now been vendored locally under vendor/
 # and each has its own workspace root with an explicit license field.
 # cargo-about will include them automatically in license attribution.
@@ -42,4 +42,4 @@ workarounds = [
 #   - command-corrections (AGPL-3.0-only)
 #   - cute-command-signatures / cute-completion-metadata (local path deps in crates/)
 #   - cute-workflows / cute-workflows-types (Apache-2.0, vendor/workflows/)
-#   - cute_multi_agent_api (AGPL-3.0-only, vendor/warp-proto-apis/)
+#   - cute_multi_agent_api (AGPL-3.0-only, vendor/cute-proto-apis/)

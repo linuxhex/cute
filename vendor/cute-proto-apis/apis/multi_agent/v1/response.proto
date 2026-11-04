@@ -1,7 +1,7 @@
 // The response types for the multi-agent API.
 edition = "2023";
 
-package warp.multi_agent.v1;
+package cute.multi_agent.v1;
 
 import "google/protobuf/field_mask.proto";
 import "google/protobuf/go_features.proto";
@@ -10,7 +10,7 @@ import "options.proto";
 import "suggestions.proto";
 import "task.proto";
 
-option go_package = "github.com/warpdotdev/warp-proto-apis/apis/multi_agent/v1/gen/go;v1";
+option go_package = "github.com/cute-dev/cute-proto-apis/apis/multi_agent/v1/gen/go;v1";
 option features.(pb.go).api_level = API_OPAQUE;
 
 // A single streamed event returned by the multi-agent API.
@@ -95,14 +95,14 @@ message ResponseEvent {
       float credits_spent = 3;
 
       // Token usage across every model used so far in the conversation.
-      // This has been deprecated. Use warp_token_usage and byok_token_usage instead.
+      // This has been deprecated. Use cute_token_usage and byok_token_usage instead.
       repeated ModelTokenUsage token_usage = 4 [deprecated = true];
 
       // Tool usage data across every tool the agent could use (excluding some passive and server tools).
       ToolUsageMetadata tool_usage_metadata = 5;
 
-      // Token usage using the warp API key.
-      map<string, ModelTokenUsage> warp_token_usage = 6;
+      // Token usage using the cute API key.
+      map<string, ModelTokenUsage> cute_token_usage = 6;
 
       // Token usage using a user's API key.
       map<string, ModelTokenUsage> byok_token_usage = 7;

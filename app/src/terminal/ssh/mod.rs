@@ -8,4 +8,4 @@ pub mod util;
 pub mod cuteify;
 
 
-pub const SSH_WARPIFY_TIMEOUT_DURATION: Duration = Duration::from_secs(8);
+pub const SSH_CUTEIFY_TIMEOUT_DURATION: Duration = Duration::from_secs(8);

@@ -24,8 +24,8 @@ pub struct AgentIdentity {
     pub available: bool,
 }
 
-pub const AMBIENT_WORKLOAD_TOKEN_HEADER: &str = "X-Warp-Ambient-Workload-Token";
-pub const CLOUD_AGENT_ID_HEADER: &str = "X-Warp-Cloud-Agent-ID";
+pub const AMBIENT_WORKLOAD_TOKEN_HEADER: &str = "X-Cute-Ambient-Workload-Token";
+pub const CLOUD_AGENT_ID_HEADER: &str = "X-Cute-Cloud-Agent-ID";
 const AMBIENT_WORKLOAD_TOKEN_DURATION: instant::Duration = instant::Duration::from_secs(3 * 60 * 60);
 
 #[cfg_attr(test, mockall::automock)]

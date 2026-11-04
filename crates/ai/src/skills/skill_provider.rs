@@ -30,7 +30,7 @@ use cute_util::standardized_path::StandardizedPath;
     VariantNames,
 )]
 pub enum SkillProvider {
-    Warp,
+    Cute,
     Agents,
     Claude,
     Codex,
@@ -83,7 +83,7 @@ impl SkillProvider {
             SkillProvider::Gemini => Icon::GeminiLogo,
             SkillProvider::Droid => Icon::DroidLogo,
             SkillProvider::OpenCode => Icon::OpenCodeLogo,
-            SkillProvider::Warp
+            SkillProvider::Cute
             | SkillProvider::Agents
             | SkillProvider::Cursor
             | SkillProvider::Copilot
@@ -110,7 +110,7 @@ pub static SKILL_PROVIDER_DEFINITIONS: LazyLock<Vec<SkillProviderDefinition>> =
                 skills_path: PathBuf::from(".agents").join("skills"),
             },
             SkillProviderDefinition {
-                provider: SkillProvider::Warp,
+                provider: SkillProvider::Cute,
                 skills_path: PathBuf::from(".cute").join("skills"),
             },
             SkillProviderDefinition {
@@ -159,7 +159,7 @@ pub fn provider_rank(provider: SkillProvider) -> usize {
 }
 
 pub fn home_skills_path(provider: SkillProvider) -> Option<PathBuf> {
-    if provider == SkillProvider::Warp {
+    if provider == SkillProvider::Cute {
         return cute_core::paths::cute_home_skills_dir();
     }
     let definition = SKILL_PROVIDER_DEFINITIONS
@@ -230,7 +230,7 @@ mod tests {
     #[test]
     fn cute_home_skills_path_uses_cute_home_path() {
         assert_eq!(
-            home_skills_path(SkillProvider::Warp),
+            home_skills_path(SkillProvider::Cute),
             cute_core::paths::cute_home_skills_dir()
         );
     }
@@ -245,7 +245,7 @@ mod tests {
 
         assert_eq!(
             get_provider_for_path(&LocalOrRemotePath::Local(path.clone())),
-            Some(SkillProvider::Warp)
+            Some(SkillProvider::Cute)
         );
         assert_eq!(get_scope_for_path(&path), SkillScope::Home);
     }

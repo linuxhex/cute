@@ -1732,7 +1732,7 @@ type ResponseEvent_StreamFinished_ConversationUsageMetadata struct {
 	xxx_hidden_CreditsSpent             float32                                                  `protobuf:"fixed32,3,opt,name=credits_spent,json=creditsSpent"`
 	xxx_hidden_TokenUsage               *[]*ResponseEvent_StreamFinished_ModelTokenUsage         `protobuf:"bytes,4,rep,name=token_usage,json=tokenUsage"`
 	xxx_hidden_ToolUsageMetadata        *ResponseEvent_StreamFinished_ToolUsageMetadata          `protobuf:"bytes,5,opt,name=tool_usage_metadata,json=toolUsageMetadata"`
-	xxx_hidden_WarpTokenUsage           map[string]*ResponseEvent_StreamFinished_ModelTokenUsage `protobuf:"bytes,6,rep,name=warp_token_usage,json=warpTokenUsage" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	xxx_hidden_CuteTokenUsage           map[string]*ResponseEvent_StreamFinished_ModelTokenUsage `protobuf:"bytes,6,rep,name=cute_token_usage,json=cuteTokenUsage" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	xxx_hidden_ByokTokenUsage           map[string]*ResponseEvent_StreamFinished_ModelTokenUsage `protobuf:"bytes,7,rep,name=byok_token_usage,json=byokTokenUsage" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	xxx_hidden_PlatformCreditsSpent     float32                                                  `protobuf:"fixed32,8,opt,name=platform_credits_spent,json=platformCreditsSpent"`
 	xxx_hidden_CustomEndpointTokenUsage map[string]*ResponseEvent_StreamFinished_ModelTokenUsage `protobuf:"bytes,9,rep,name=custom_endpoint_token_usage,json=customEndpointTokenUsage" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
@@ -1805,9 +1805,9 @@ func (x *ResponseEvent_StreamFinished_ConversationUsageMetadata) GetToolUsageMet
 	return nil
 }
 
-func (x *ResponseEvent_StreamFinished_ConversationUsageMetadata) GetWarpTokenUsage() map[string]*ResponseEvent_StreamFinished_ModelTokenUsage {
+func (x *ResponseEvent_StreamFinished_ConversationUsageMetadata) GetCuteTokenUsage() map[string]*ResponseEvent_StreamFinished_ModelTokenUsage {
 	if x != nil {
-		return x.xxx_hidden_WarpTokenUsage
+		return x.xxx_hidden_CuteTokenUsage
 	}
 	return nil
 }
@@ -1857,8 +1857,8 @@ func (x *ResponseEvent_StreamFinished_ConversationUsageMetadata) SetToolUsageMet
 	x.xxx_hidden_ToolUsageMetadata = v
 }
 
-func (x *ResponseEvent_StreamFinished_ConversationUsageMetadata) SetWarpTokenUsage(v map[string]*ResponseEvent_StreamFinished_ModelTokenUsage) {
-	x.xxx_hidden_WarpTokenUsage = v
+func (x *ResponseEvent_StreamFinished_ConversationUsageMetadata) SetCuteTokenUsage(v map[string]*ResponseEvent_StreamFinished_ModelTokenUsage) {
+	x.xxx_hidden_CuteTokenUsage = v
 }
 
 func (x *ResponseEvent_StreamFinished_ConversationUsageMetadata) SetByokTokenUsage(v map[string]*ResponseEvent_StreamFinished_ModelTokenUsage) {
@@ -1943,14 +1943,14 @@ type ResponseEvent_StreamFinished_ConversationUsageMetadata_builder struct {
 	// The total number of inference credits spent so far in the conversation.
 	CreditsSpent *float32
 	// Token usage across every model used so far in the conversation.
-	// This has been deprecated. Use warp_token_usage and byok_token_usage instead.
+	// This has been deprecated. Use cute_token_usage and byok_token_usage instead.
 	//
 	// Deprecated: Marked as deprecated in response.proto.
 	TokenUsage []*ResponseEvent_StreamFinished_ModelTokenUsage
 	// Tool usage data across every tool the agent could use (excluding some passive and server tools).
 	ToolUsageMetadata *ResponseEvent_StreamFinished_ToolUsageMetadata
-	// Token usage using the warp API key.
-	WarpTokenUsage map[string]*ResponseEvent_StreamFinished_ModelTokenUsage
+	// Token usage using the cute API key.
+	CuteTokenUsage map[string]*ResponseEvent_StreamFinished_ModelTokenUsage
 	// Token usage using a user's API key.
 	ByokTokenUsage map[string]*ResponseEvent_StreamFinished_ModelTokenUsage
 	// The total number of platform credits spent so far in the conversation.
@@ -1978,7 +1978,7 @@ func (b0 ResponseEvent_StreamFinished_ConversationUsageMetadata_builder) Build()
 	}
 	x.xxx_hidden_TokenUsage = &b.TokenUsage
 	x.xxx_hidden_ToolUsageMetadata = b.ToolUsageMetadata
-	x.xxx_hidden_WarpTokenUsage = b.WarpTokenUsage
+	x.xxx_hidden_CuteTokenUsage = b.CuteTokenUsage
 	x.xxx_hidden_ByokTokenUsage = b.ByokTokenUsage
 	if b.PlatformCreditsSpent != nil {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 9)
@@ -3452,7 +3452,7 @@ func (b0 ResponseEvent_StreamFinished_LLMUnavailable_builder) Build() *ResponseE
 
 type ResponseEvent_StreamFinished_InvalidApiKey struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Provider    LLMProvider            `protobuf:"varint,1,opt,name=provider,enum=warp.multi_agent.v1.LLMProvider"`
+	xxx_hidden_Provider    LLMProvider            `protobuf:"varint,1,opt,name=provider,enum=cute.multi_agent.v1.LLMProvider"`
 	xxx_hidden_ModelName   *string                `protobuf:"bytes,2,opt,name=model_name,json=modelName"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
@@ -4840,12 +4840,12 @@ var File_response_proto protoreflect.FileDescriptor
 
 const file_response_proto_rawDesc = "" +
 	"\n" +
-	"\x0eresponse.proto\x12\x13warp.multi_agent.v1\x1a google/protobuf/field_mask.proto\x1a!google/protobuf/go_features.proto\x1a\roptions.proto\x1a\x11suggestions.proto\x1a\n" +
+	"\x0eresponse.proto\x12\x13cute.multi_agent.v1\x1a google/protobuf/field_mask.proto\x1a!google/protobuf/go_features.proto\x1a\roptions.proto\x1a\x11suggestions.proto\x1a\n" +
 	"task.proto\"\xb0,\n" +
 	"\rResponseEvent\x12C\n" +
-	"\x04init\x18\x01 \x01(\v2-.warp.multi_agent.v1.ResponseEvent.StreamInitH\x00R\x04init\x12Y\n" +
-	"\x0eclient_actions\x18\x02 \x01(\v20.warp.multi_agent.v1.ResponseEvent.ClientActionsH\x00R\rclientActions\x12O\n" +
-	"\bfinished\x18\x03 \x01(\v21.warp.multi_agent.v1.ResponseEvent.StreamFinishedH\x00R\bfinished\x1ak\n" +
+	"\x04init\x18\x01 \x01(\v2-.cute.multi_agent.v1.ResponseEvent.StreamInitH\x00R\x04init\x12Y\n" +
+	"\x0eclient_actions\x18\x02 \x01(\v20.cute.multi_agent.v1.ResponseEvent.ClientActionsH\x00R\rclientActions\x12O\n" +
+	"\bfinished\x18\x03 \x01(\v21.cute.multi_agent.v1.ResponseEvent.StreamFinishedH\x00R\bfinished\x1ak\n" +
 	"\n" +
 	"StreamInit\x12'\n" +
 	"\x0fconversation_id\x18\x01 \x01(\tR\x0econversationId\x12\x1d\n" +
@@ -4853,23 +4853,23 @@ const file_response_proto_rawDesc = "" +
 	"request_id\x18\x02 \x01(\tR\trequestId\x12\x15\n" +
 	"\x06run_id\x18\x03 \x01(\tR\x05runId\x1aL\n" +
 	"\rClientActions\x12;\n" +
-	"\aactions\x18\x01 \x03(\v2!.warp.multi_agent.v1.ClientActionR\aactions\x1a\xea(\n" +
+	"\aactions\x18\x01 \x03(\v2!.cute.multi_agent.v1.ClientActionR\aactions\x1a\xea(\n" +
 	"\x0eStreamFinished\x12O\n" +
-	"\x05other\x18\x01 \x01(\v27.warp.multi_agent.v1.ResponseEvent.StreamFinished.OtherH\x00R\x05other\x12L\n" +
-	"\x04done\x18\x02 \x01(\v26.warp.multi_agent.v1.ResponseEvent.StreamFinished.DoneH\x00R\x04done\x12p\n" +
-	"\x0fmax_token_limit\x18\x03 \x01(\v2F.warp.multi_agent.v1.ResponseEvent.StreamFinished.ReachedMaxTokenLimitH\x00R\rmaxTokenLimit\x12_\n" +
-	"\vquota_limit\x18\x04 \x01(\v2<.warp.multi_agent.v1.ResponseEvent.StreamFinished.QuotaLimitH\x00R\n" +
+	"\x05other\x18\x01 \x01(\v27.cute.multi_agent.v1.ResponseEvent.StreamFinished.OtherH\x00R\x05other\x12L\n" +
+	"\x04done\x18\x02 \x01(\v26.cute.multi_agent.v1.ResponseEvent.StreamFinished.DoneH\x00R\x04done\x12p\n" +
+	"\x0fmax_token_limit\x18\x03 \x01(\v2F.cute.multi_agent.v1.ResponseEvent.StreamFinished.ReachedMaxTokenLimitH\x00R\rmaxTokenLimit\x12_\n" +
+	"\vquota_limit\x18\x04 \x01(\v2<.cute.multi_agent.v1.ResponseEvent.StreamFinished.QuotaLimitH\x00R\n" +
 	"quotaLimit\x12\x81\x01\n" +
-	"\x17context_window_exceeded\x18\x05 \x01(\v2G.warp.multi_agent.v1.ResponseEvent.StreamFinished.ContextWindowExceededH\x00R\x15contextWindowExceeded\x12k\n" +
-	"\x0fllm_unavailable\x18\x06 \x01(\v2@.warp.multi_agent.v1.ResponseEvent.StreamFinished.LLMUnavailableH\x00R\x0ellmUnavailable\x12h\n" +
-	"\x0einternal_error\x18\a \x01(\v2?.warp.multi_agent.v1.ResponseEvent.StreamFinished.InternalErrorH\x00R\rinternalError\x12i\n" +
-	"\x0finvalid_api_key\x18\f \x01(\v2?.warp.multi_agent.v1.ResponseEvent.StreamFinished.InvalidApiKeyH\x00R\rinvalidApiKey\x12c\n" +
-	"\vtoken_usage\x18\b \x03(\v2<.warp.multi_agent.v1.ResponseEvent.StreamFinished.TokenUsageB\x04\x88\xb5\x18\x01R\n" +
+	"\x17context_window_exceeded\x18\x05 \x01(\v2G.cute.multi_agent.v1.ResponseEvent.StreamFinished.ContextWindowExceededH\x00R\x15contextWindowExceeded\x12k\n" +
+	"\x0fllm_unavailable\x18\x06 \x01(\v2@.cute.multi_agent.v1.ResponseEvent.StreamFinished.LLMUnavailableH\x00R\x0ellmUnavailable\x12h\n" +
+	"\x0einternal_error\x18\a \x01(\v2?.cute.multi_agent.v1.ResponseEvent.StreamFinished.InternalErrorH\x00R\rinternalError\x12i\n" +
+	"\x0finvalid_api_key\x18\f \x01(\v2?.cute.multi_agent.v1.ResponseEvent.StreamFinished.InvalidApiKeyH\x00R\rinvalidApiKey\x12c\n" +
+	"\vtoken_usage\x18\b \x03(\v2<.cute.multi_agent.v1.ResponseEvent.StreamFinished.TokenUsageB\x04\x88\xb5\x18\x01R\n" +
 	"tokenUsage\x12=\n" +
 	"\x1bshould_refresh_model_config\x18\t \x01(\bR\x18shouldRefreshModelConfig\x12`\n" +
 	"\frequest_cost\x18\n" +
-	" \x01(\v2=.warp.multi_agent.v1.ResponseEvent.StreamFinished.RequestCostR\vrequestCost\x12\x8b\x01\n" +
-	"\x1bconversation_usage_metadata\x18\v \x01(\v2K.warp.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadataR\x19conversationUsageMetadata\x1a\x87\n" +
+	" \x01(\v2=.cute.multi_agent.v1.ResponseEvent.StreamFinished.RequestCostR\vrequestCost\x12\x8b\x01\n" +
+	"\x1bconversation_usage_metadata\x18\v \x01(\v2K.cute.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadataR\x19conversationUsageMetadata\x1a\x87\n" +
 	"\n" +
 	"\x19ConversationUsageMetadata\x120\n" +
 	"\x14context_window_usage\x18\x01 \x01(\x02R\x12contextWindowUsage\x12\x1e\n" +
@@ -4877,45 +4877,45 @@ const file_response_proto_rawDesc = "" +
 	"summarized\x18\x02 \x01(\bR\n" +
 	"summarized\x12#\n" +
 	"\rcredits_spent\x18\x03 \x01(\x02R\fcreditsSpent\x12f\n" +
-	"\vtoken_usage\x18\x04 \x03(\v2A.warp.multi_agent.v1.ResponseEvent.StreamFinished.ModelTokenUsageB\x02\x18\x01R\n" +
+	"\vtoken_usage\x18\x04 \x03(\v2A.cute.multi_agent.v1.ResponseEvent.StreamFinished.ModelTokenUsageB\x02\x18\x01R\n" +
 	"tokenUsage\x12s\n" +
-	"\x13tool_usage_metadata\x18\x05 \x01(\v2C.warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolUsageMetadataR\x11toolUsageMetadata\x12\x89\x01\n" +
-	"\x10warp_token_usage\x18\x06 \x03(\v2_.warp.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.WarpTokenUsageEntryR\x0ewarpTokenUsage\x12\x89\x01\n" +
-	"\x10byok_token_usage\x18\a \x03(\v2_.warp.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.ByokTokenUsageEntryR\x0ebyokTokenUsage\x124\n" +
+	"\x13tool_usage_metadata\x18\x05 \x01(\v2C.cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolUsageMetadataR\x11toolUsageMetadata\x12\x89\x01\n" +
+	"\x10cute_token_usage\x18\x06 \x03(\v2_.cute.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.CuteTokenUsageEntryR\x0ecuteTokenUsage\x12\x89\x01\n" +
+	"\x10byok_token_usage\x18\a \x03(\v2_.cute.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.ByokTokenUsageEntryR\x0ebyokTokenUsage\x124\n" +
 	"\x16platform_credits_spent\x18\b \x01(\x02R\x14platformCreditsSpent\x12\xa8\x01\n" +
-	"\x1bcustom_endpoint_token_usage\x18\t \x03(\v2i.warp.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.CustomEndpointTokenUsageEntryR\x18customEndpointTokenUsage\x1a\x84\x01\n" +
-	"\x13WarpTokenUsageEntry\x12\x10\n" +
+	"\x1bcustom_endpoint_token_usage\x18\t \x03(\v2i.cute.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.CustomEndpointTokenUsageEntryR\x18customEndpointTokenUsage\x1a\x84\x01\n" +
+	"\x13CuteTokenUsageEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12W\n" +
-	"\x05value\x18\x02 \x01(\v2A.warp.multi_agent.v1.ResponseEvent.StreamFinished.ModelTokenUsageR\x05value:\x028\x01\x1a\x84\x01\n" +
+	"\x05value\x18\x02 \x01(\v2A.cute.multi_agent.v1.ResponseEvent.StreamFinished.ModelTokenUsageR\x05value:\x028\x01\x1a\x84\x01\n" +
 	"\x13ByokTokenUsageEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12W\n" +
-	"\x05value\x18\x02 \x01(\v2A.warp.multi_agent.v1.ResponseEvent.StreamFinished.ModelTokenUsageR\x05value:\x028\x01\x1a\x8e\x01\n" +
+	"\x05value\x18\x02 \x01(\v2A.cute.multi_agent.v1.ResponseEvent.StreamFinished.ModelTokenUsageR\x05value:\x028\x01\x1a\x8e\x01\n" +
 	"\x1dCustomEndpointTokenUsageEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12W\n" +
-	"\x05value\x18\x02 \x01(\v2A.warp.multi_agent.v1.ResponseEvent.StreamFinished.ModelTokenUsageR\x05value:\x028\x01\x1a\xb1\x02\n" +
+	"\x05value\x18\x02 \x01(\v2A.cute.multi_agent.v1.ResponseEvent.StreamFinished.ModelTokenUsageR\x05value:\x028\x01\x1a\xb1\x02\n" +
 	"\x0fModelTokenUsage\x12\x1d\n" +
 	"\bmodel_id\x18\x01 \x01(\tB\x02\x18\x01R\amodelId\x12!\n" +
 	"\ftotal_tokens\x18\x02 \x01(\rR\vtotalTokens\x12\x92\x01\n" +
-	"\x17token_usage_by_category\x18\x03 \x03(\v2[.warp.multi_agent.v1.ResponseEvent.StreamFinished.ModelTokenUsage.TokenUsageByCategoryEntryR\x14tokenUsageByCategory\x1aG\n" +
+	"\x17token_usage_by_category\x18\x03 \x03(\v2[.cute.multi_agent.v1.ResponseEvent.StreamFinished.ModelTokenUsage.TokenUsageByCategoryEntryR\x14tokenUsageByCategory\x1aG\n" +
 	"\x19TokenUsageByCategoryEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\rR\x05value:\x028\x01\x1a\x88\f\n" +
 	"\x11ToolUsageMetadata\x12m\n" +
-	"\x11run_command_stats\x18\x01 \x01(\v2A.warp.multi_agent.v1.ResponseEvent.StreamFinished.RunCommandStatsR\x0frunCommandStats\x12i\n" +
-	"\x10read_files_stats\x18\x02 \x01(\v2?.warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStatsR\x0ereadFilesStats\x12s\n" +
-	"\x15search_codebase_stats\x18\x03 \x01(\v2?.warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStatsR\x13searchCodebaseStats\x12^\n" +
+	"\x11run_command_stats\x18\x01 \x01(\v2A.cute.multi_agent.v1.ResponseEvent.StreamFinished.RunCommandStatsR\x0frunCommandStats\x12i\n" +
+	"\x10read_files_stats\x18\x02 \x01(\v2?.cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStatsR\x0ereadFilesStats\x12s\n" +
+	"\x15search_codebase_stats\x18\x03 \x01(\v2?.cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStatsR\x13searchCodebaseStats\x12^\n" +
 	"\n" +
-	"grep_stats\x18\x04 \x01(\v2?.warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStatsR\tgrepStats\x12g\n" +
-	"\x0ffile_glob_stats\x18\x05 \x01(\v2?.warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStatsR\rfileGlobStats\x12w\n" +
-	"\x15apply_file_diff_stats\x18\x06 \x01(\v2D.warp.multi_agent.v1.ResponseEvent.StreamFinished.ApplyFileDiffStatsR\x12applyFileDiffStats\x12\x97\x01\n" +
-	")write_to_long_running_shell_command_stats\x18\a \x01(\v2?.warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStatsR#writeToLongRunningShellCommandStats\x12v\n" +
-	"\x17read_mcp_resource_stats\x18\b \x01(\v2?.warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStatsR\x14readMcpResourceStats\x12n\n" +
-	"\x13call_mcp_tool_stats\x18\t \x01(\v2?.warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStatsR\x10callMcpToolStats\x12m\n" +
+	"grep_stats\x18\x04 \x01(\v2?.cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStatsR\tgrepStats\x12g\n" +
+	"\x0ffile_glob_stats\x18\x05 \x01(\v2?.cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStatsR\rfileGlobStats\x12w\n" +
+	"\x15apply_file_diff_stats\x18\x06 \x01(\v2D.cute.multi_agent.v1.ResponseEvent.StreamFinished.ApplyFileDiffStatsR\x12applyFileDiffStats\x12\x97\x01\n" +
+	")write_to_long_running_shell_command_stats\x18\a \x01(\v2?.cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStatsR#writeToLongRunningShellCommandStats\x12v\n" +
+	"\x17read_mcp_resource_stats\x18\b \x01(\v2?.cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStatsR\x14readMcpResourceStats\x12n\n" +
+	"\x13call_mcp_tool_stats\x18\t \x01(\v2?.cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStatsR\x10callMcpToolStats\x12m\n" +
 	"\x12suggest_plan_stats\x18\n" +
-	" \x01(\v2?.warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStatsR\x10suggestPlanStats\x12z\n" +
-	"\x19suggest_create_plan_stats\x18\v \x01(\v2?.warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStatsR\x16suggestCreatePlanStats\x12\x85\x01\n" +
-	"\x1fread_shell_command_output_stats\x18\f \x01(\v2?.warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStatsR\x1breadShellCommandOutputStats\x12m\n" +
-	"\x12use_computer_stats\x18\r \x01(\v2?.warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStatsR\x10useComputerStats\x1a%\n" +
+	" \x01(\v2?.cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStatsR\x10suggestPlanStats\x12z\n" +
+	"\x19suggest_create_plan_stats\x18\v \x01(\v2?.cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStatsR\x16suggestCreatePlanStats\x12\x85\x01\n" +
+	"\x1fread_shell_command_output_stats\x18\f \x01(\v2?.cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStatsR\x1breadShellCommandOutputStats\x12m\n" +
+	"\x12use_computer_stats\x18\r \x01(\v2?.cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStatsR\x10useComputerStats\x1a%\n" +
 	"\rToolCallStats\x12\x14\n" +
 	"\x05count\x18\x01 \x01(\x05R\x05count\x1a\x95\x01\n" +
 	"\x12ApplyFileDiffStats\x12\x14\n" +
@@ -4947,7 +4947,7 @@ const file_response_proto_rawDesc = "" +
 	"\x15ContextWindowExceeded\x1a\x10\n" +
 	"\x0eLLMUnavailable\x1al\n" +
 	"\rInvalidApiKey\x12<\n" +
-	"\bprovider\x18\x01 \x01(\x0e2 .warp.multi_agent.v1.LLMProviderR\bprovider\x12\x1d\n" +
+	"\bprovider\x18\x01 \x01(\x0e2 .cute.multi_agent.v1.LLMProviderR\bprovider\x12\x1d\n" +
 	"\n" +
 	"model_name\x18\x02 \x01(\tR\tmodelName\x1a)\n" +
 	"\rInternalError\x12\x18\n" +
@@ -4955,24 +4955,24 @@ const file_response_proto_rawDesc = "" +
 	"\x06reasonB\x06\n" +
 	"\x04type\"\x9d\x14\n" +
 	"\fClientAction\x12O\n" +
-	"\vcreate_task\x18\x01 \x01(\v2,.warp.multi_agent.v1.ClientAction.CreateTaskH\x00R\n" +
+	"\vcreate_task\x18\x01 \x01(\v2,.cute.multi_agent.v1.ClientAction.CreateTaskH\x00R\n" +
 	"createTask\x12f\n" +
-	"\x14add_messages_to_task\x18\x03 \x01(\v23.warp.multi_agent.v1.ClientAction.AddMessagesToTaskH\x00R\x11addMessagesToTask\x12e\n" +
-	"\x13update_task_message\x18\x04 \x01(\v23.warp.multi_agent.v1.ClientAction.UpdateTaskMessageH\x00R\x11updateTaskMessage\x12u\n" +
-	"\x19append_to_message_content\x18\x05 \x01(\v28.warp.multi_agent.v1.ClientAction.AppendToMessageContentH\x00R\x16appendToMessageContent\x12M\n" +
-	"\x10show_suggestions\x18\x06 \x01(\v2 .warp.multi_agent.v1.SuggestionsH\x00R\x0fshowSuggestions\x12e\n" +
-	"\x13update_task_summary\x18\a \x01(\v23.warp.multi_agent.v1.ClientAction.UpdateTaskSummaryH\x00R\x11updateTaskSummary\x12q\n" +
-	"\x17update_task_description\x18\b \x01(\v27.warp.multi_agent.v1.ClientAction.UpdateTaskDescriptionH\x00R\x15updateTaskDescription\x12a\n" +
-	"\x11begin_transaction\x18\t \x01(\v22.warp.multi_agent.v1.ClientAction.BeginTransactionH\x00R\x10beginTransaction\x12d\n" +
+	"\x14add_messages_to_task\x18\x03 \x01(\v23.cute.multi_agent.v1.ClientAction.AddMessagesToTaskH\x00R\x11addMessagesToTask\x12e\n" +
+	"\x13update_task_message\x18\x04 \x01(\v23.cute.multi_agent.v1.ClientAction.UpdateTaskMessageH\x00R\x11updateTaskMessage\x12u\n" +
+	"\x19append_to_message_content\x18\x05 \x01(\v28.cute.multi_agent.v1.ClientAction.AppendToMessageContentH\x00R\x16appendToMessageContent\x12M\n" +
+	"\x10show_suggestions\x18\x06 \x01(\v2 .cute.multi_agent.v1.SuggestionsH\x00R\x0fshowSuggestions\x12e\n" +
+	"\x13update_task_summary\x18\a \x01(\v23.cute.multi_agent.v1.ClientAction.UpdateTaskSummaryH\x00R\x11updateTaskSummary\x12q\n" +
+	"\x17update_task_description\x18\b \x01(\v27.cute.multi_agent.v1.ClientAction.UpdateTaskDescriptionH\x00R\x15updateTaskDescription\x12a\n" +
+	"\x11begin_transaction\x18\t \x01(\v22.cute.multi_agent.v1.ClientAction.BeginTransactionH\x00R\x10beginTransaction\x12d\n" +
 	"\x12commit_transaction\x18\n" +
-	" \x01(\v23.warp.multi_agent.v1.ClientAction.CommitTransactionH\x00R\x11commitTransaction\x12j\n" +
-	"\x14rollback_transaction\x18\v \x01(\v25.warp.multi_agent.v1.ClientAction.RollbackTransactionH\x00R\x13rollbackTransaction\x12n\n" +
-	"\x16start_new_conversation\x18\f \x01(\v26.warp.multi_agent.v1.ClientAction.StartNewConversationH\x00R\x14startNewConversation\x12o\n" +
-	"\x17update_task_server_data\x18\r \x01(\v26.warp.multi_agent.v1.ClientAction.UpdateTaskServerDataH\x00R\x14updateTaskServerData\x12s\n" +
-	"\x19move_messages_to_new_task\x18\x0e \x01(\v27.warp.multi_agent.v1.ClientAction.MoveMessagesToNewTaskH\x00R\x15moveMessagesToNewTask\x1a;\n" +
+	" \x01(\v23.cute.multi_agent.v1.ClientAction.CommitTransactionH\x00R\x11commitTransaction\x12j\n" +
+	"\x14rollback_transaction\x18\v \x01(\v25.cute.multi_agent.v1.ClientAction.RollbackTransactionH\x00R\x13rollbackTransaction\x12n\n" +
+	"\x16start_new_conversation\x18\f \x01(\v26.cute.multi_agent.v1.ClientAction.StartNewConversationH\x00R\x14startNewConversation\x12o\n" +
+	"\x17update_task_server_data\x18\r \x01(\v26.cute.multi_agent.v1.ClientAction.UpdateTaskServerDataH\x00R\x14updateTaskServerData\x12s\n" +
+	"\x19move_messages_to_new_task\x18\x0e \x01(\v27.cute.multi_agent.v1.ClientAction.MoveMessagesToNewTaskH\x00R\x15moveMessagesToNewTask\x1a;\n" +
 	"\n" +
 	"CreateTask\x12-\n" +
-	"\x04task\x18\x01 \x01(\v2\x19.warp.multi_agent.v1.TaskR\x04task\x1aP\n" +
+	"\x04task\x18\x01 \x01(\v2\x19.cute.multi_agent.v1.TaskR\x04task\x1aP\n" +
 	"\x14UpdateTaskServerData\x12\x17\n" +
 	"\atask_id\x18\x01 \x01(\tR\x06taskId\x12\x1f\n" +
 	"\vserver_data\x18\x02 \x01(\tR\n" +
@@ -4982,14 +4982,14 @@ const file_response_proto_rawDesc = "" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x1af\n" +
 	"\x11AddMessagesToTask\x12\x17\n" +
 	"\atask_id\x18\x01 \x01(\tR\x06taskId\x128\n" +
-	"\bmessages\x18\x02 \x03(\v2\x1c.warp.multi_agent.v1.MessageR\bmessages\x1a\x94\x01\n" +
+	"\bmessages\x18\x02 \x03(\v2\x1c.cute.multi_agent.v1.MessageR\bmessages\x1a\x94\x01\n" +
 	"\x11UpdateTaskMessage\x12\x17\n" +
 	"\atask_id\x18\x03 \x01(\tR\x06taskId\x126\n" +
-	"\amessage\x18\x01 \x01(\v2\x1c.warp.multi_agent.v1.MessageR\amessage\x12.\n" +
+	"\amessage\x18\x01 \x01(\v2\x1c.cute.multi_agent.v1.MessageR\amessage\x12.\n" +
 	"\x04mask\x18\x02 \x01(\v2\x1a.google.protobuf.FieldMaskR\x04mask\x1a\x99\x01\n" +
 	"\x16AppendToMessageContent\x12\x17\n" +
 	"\atask_id\x18\x03 \x01(\tR\x06taskId\x126\n" +
-	"\amessage\x18\x01 \x01(\v2\x1c.warp.multi_agent.v1.MessageR\amessage\x12.\n" +
+	"\amessage\x18\x01 \x01(\v2\x1c.cute.multi_agent.v1.MessageR\amessage\x12.\n" +
 	"\x04mask\x18\x02 \x01(\v2\x1a.google.protobuf.FieldMaskR\x04mask\x1aF\n" +
 	"\x11UpdateTaskSummary\x12\x17\n" +
 	"\atask_id\x18\x01 \x01(\tR\x06taskId\x12\x18\n" +
@@ -5001,11 +5001,11 @@ const file_response_proto_rawDesc = "" +
 	"\x15start_from_message_id\x18\x01 \x01(\tR\x12startFromMessageId\x1a\xcc\x02\n" +
 	"\x15MoveMessagesToNewTask\x12$\n" +
 	"\x0esource_task_id\x18\x01 \x01(\tR\fsourceTaskId\x124\n" +
-	"\bnew_task\x18\x02 \x01(\v2\x19.warp.multi_agent.v1.TaskR\anewTask\x12(\n" +
+	"\bnew_task\x18\x02 \x01(\v2\x19.cute.multi_agent.v1.TaskR\anewTask\x12(\n" +
 	"\x10first_message_id\x18\x03 \x01(\tR\x0efirstMessageId\x12&\n" +
 	"\x0flast_message_id\x18\x04 \x01(\tR\rlastMessageId\x124\n" +
 	"\x16expected_message_count\x18\x05 \x01(\rR\x14expectedMessageCount\x12O\n" +
-	"\x14replacement_messages\x18\x06 \x03(\v2\x1c.warp.multi_agent.v1.MessageR\x13replacementMessagesB\b\n" +
+	"\x14replacement_messages\x18\x06 \x03(\v2\x1c.cute.multi_agent.v1.MessageR\x13replacementMessagesB\b\n" +
 	"\x06actionJ\x04\b\x02\x10\x03R\x12update_task_status*\xc6\x01\n" +
 	"\vLLMProvider\x12\x18\n" +
 	"\x14LLM_PROVIDER_UNKNOWN\x10\x00\x12\x1a\n" +
@@ -5014,114 +5014,114 @@ const file_response_proto_rawDesc = "" +
 	"\x13LLM_PROVIDER_GOOGLE\x10\x03\x12\x14\n" +
 	"\x10LLM_PROVIDER_XAI\x10\x04\x12\x1b\n" +
 	"\x17LLM_PROVIDER_OPENROUTER\x10\x05\x12\x1c\n" +
-	"\x18LLM_PROVIDER_AWS_BEDROCK\x10\x06BMZCgithub.com/warpdotdev/warp-proto-apis/apis/multi_agent/v1/gen/go;v1\x92\x03\x05\xd2>\x02\x10\x03b\beditionsp\xe8\a"
+	"\x18LLM_PROVIDER_AWS_BEDROCK\x10\x06BMZCgithub.com/cute-dev/cute-proto-apis/apis/multi_agent/v1/gen/go;v1\x92\x03\x05\xd2>\x02\x10\x03b\beditionsp\xe8\a"
 
 var file_response_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_response_proto_msgTypes = make([]protoimpl.MessageInfo, 37)
 var file_response_proto_goTypes = []any{
-	(LLMProvider)(0),                                               // 0: warp.multi_agent.v1.LLMProvider
-	(*ResponseEvent)(nil),                                          // 1: warp.multi_agent.v1.ResponseEvent
-	(*ClientAction)(nil),                                           // 2: warp.multi_agent.v1.ClientAction
-	(*ResponseEvent_StreamInit)(nil),                               // 3: warp.multi_agent.v1.ResponseEvent.StreamInit
-	(*ResponseEvent_ClientActions)(nil),                            // 4: warp.multi_agent.v1.ResponseEvent.ClientActions
-	(*ResponseEvent_StreamFinished)(nil),                           // 5: warp.multi_agent.v1.ResponseEvent.StreamFinished
-	(*ResponseEvent_StreamFinished_ConversationUsageMetadata)(nil), // 6: warp.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata
-	(*ResponseEvent_StreamFinished_ModelTokenUsage)(nil),           // 7: warp.multi_agent.v1.ResponseEvent.StreamFinished.ModelTokenUsage
-	(*ResponseEvent_StreamFinished_ToolUsageMetadata)(nil),         // 8: warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolUsageMetadata
-	(*ResponseEvent_StreamFinished_ToolCallStats)(nil),             // 9: warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStats
-	(*ResponseEvent_StreamFinished_ApplyFileDiffStats)(nil),        // 10: warp.multi_agent.v1.ResponseEvent.StreamFinished.ApplyFileDiffStats
-	(*ResponseEvent_StreamFinished_RunCommandStats)(nil),           // 11: warp.multi_agent.v1.ResponseEvent.StreamFinished.RunCommandStats
-	(*ResponseEvent_StreamFinished_RequestCost)(nil),               // 12: warp.multi_agent.v1.ResponseEvent.StreamFinished.RequestCost
-	(*ResponseEvent_StreamFinished_TokenUsage)(nil),                // 13: warp.multi_agent.v1.ResponseEvent.StreamFinished.TokenUsage
-	(*ResponseEvent_StreamFinished_Other)(nil),                     // 14: warp.multi_agent.v1.ResponseEvent.StreamFinished.Other
-	(*ResponseEvent_StreamFinished_Done)(nil),                      // 15: warp.multi_agent.v1.ResponseEvent.StreamFinished.Done
-	(*ResponseEvent_StreamFinished_ReachedMaxTokenLimit)(nil),      // 16: warp.multi_agent.v1.ResponseEvent.StreamFinished.ReachedMaxTokenLimit
-	(*ResponseEvent_StreamFinished_QuotaLimit)(nil),                // 17: warp.multi_agent.v1.ResponseEvent.StreamFinished.QuotaLimit
-	(*ResponseEvent_StreamFinished_ContextWindowExceeded)(nil),     // 18: warp.multi_agent.v1.ResponseEvent.StreamFinished.ContextWindowExceeded
-	(*ResponseEvent_StreamFinished_LLMUnavailable)(nil),            // 19: warp.multi_agent.v1.ResponseEvent.StreamFinished.LLMUnavailable
-	(*ResponseEvent_StreamFinished_InvalidApiKey)(nil),             // 20: warp.multi_agent.v1.ResponseEvent.StreamFinished.InvalidApiKey
-	(*ResponseEvent_StreamFinished_InternalError)(nil),             // 21: warp.multi_agent.v1.ResponseEvent.StreamFinished.InternalError
-	nil,                             // 22: warp.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.WarpTokenUsageEntry
-	nil,                             // 23: warp.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.ByokTokenUsageEntry
-	nil,                             // 24: warp.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.CustomEndpointTokenUsageEntry
-	nil,                             // 25: warp.multi_agent.v1.ResponseEvent.StreamFinished.ModelTokenUsage.TokenUsageByCategoryEntry
-	(*ClientAction_CreateTask)(nil), // 26: warp.multi_agent.v1.ClientAction.CreateTask
-	(*ClientAction_UpdateTaskServerData)(nil),   // 27: warp.multi_agent.v1.ClientAction.UpdateTaskServerData
-	(*ClientAction_UpdateTaskDescription)(nil),  // 28: warp.multi_agent.v1.ClientAction.UpdateTaskDescription
-	(*ClientAction_AddMessagesToTask)(nil),      // 29: warp.multi_agent.v1.ClientAction.AddMessagesToTask
-	(*ClientAction_UpdateTaskMessage)(nil),      // 30: warp.multi_agent.v1.ClientAction.UpdateTaskMessage
-	(*ClientAction_AppendToMessageContent)(nil), // 31: warp.multi_agent.v1.ClientAction.AppendToMessageContent
-	(*ClientAction_UpdateTaskSummary)(nil),      // 32: warp.multi_agent.v1.ClientAction.UpdateTaskSummary
-	(*ClientAction_BeginTransaction)(nil),       // 33: warp.multi_agent.v1.ClientAction.BeginTransaction
-	(*ClientAction_CommitTransaction)(nil),      // 34: warp.multi_agent.v1.ClientAction.CommitTransaction
-	(*ClientAction_RollbackTransaction)(nil),    // 35: warp.multi_agent.v1.ClientAction.RollbackTransaction
-	(*ClientAction_StartNewConversation)(nil),   // 36: warp.multi_agent.v1.ClientAction.StartNewConversation
-	(*ClientAction_MoveMessagesToNewTask)(nil),  // 37: warp.multi_agent.v1.ClientAction.MoveMessagesToNewTask
-	(*Suggestions)(nil),                         // 38: warp.multi_agent.v1.Suggestions
-	(*Task)(nil),                                // 39: warp.multi_agent.v1.Task
-	(*Message)(nil),                             // 40: warp.multi_agent.v1.Message
+	(LLMProvider)(0),                                               // 0: cute.multi_agent.v1.LLMProvider
+	(*ResponseEvent)(nil),                                          // 1: cute.multi_agent.v1.ResponseEvent
+	(*ClientAction)(nil),                                           // 2: cute.multi_agent.v1.ClientAction
+	(*ResponseEvent_StreamInit)(nil),                               // 3: cute.multi_agent.v1.ResponseEvent.StreamInit
+	(*ResponseEvent_ClientActions)(nil),                            // 4: cute.multi_agent.v1.ResponseEvent.ClientActions
+	(*ResponseEvent_StreamFinished)(nil),                           // 5: cute.multi_agent.v1.ResponseEvent.StreamFinished
+	(*ResponseEvent_StreamFinished_ConversationUsageMetadata)(nil), // 6: cute.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata
+	(*ResponseEvent_StreamFinished_ModelTokenUsage)(nil),           // 7: cute.multi_agent.v1.ResponseEvent.StreamFinished.ModelTokenUsage
+	(*ResponseEvent_StreamFinished_ToolUsageMetadata)(nil),         // 8: cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolUsageMetadata
+	(*ResponseEvent_StreamFinished_ToolCallStats)(nil),             // 9: cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStats
+	(*ResponseEvent_StreamFinished_ApplyFileDiffStats)(nil),        // 10: cute.multi_agent.v1.ResponseEvent.StreamFinished.ApplyFileDiffStats
+	(*ResponseEvent_StreamFinished_RunCommandStats)(nil),           // 11: cute.multi_agent.v1.ResponseEvent.StreamFinished.RunCommandStats
+	(*ResponseEvent_StreamFinished_RequestCost)(nil),               // 12: cute.multi_agent.v1.ResponseEvent.StreamFinished.RequestCost
+	(*ResponseEvent_StreamFinished_TokenUsage)(nil),                // 13: cute.multi_agent.v1.ResponseEvent.StreamFinished.TokenUsage
+	(*ResponseEvent_StreamFinished_Other)(nil),                     // 14: cute.multi_agent.v1.ResponseEvent.StreamFinished.Other
+	(*ResponseEvent_StreamFinished_Done)(nil),                      // 15: cute.multi_agent.v1.ResponseEvent.StreamFinished.Done
+	(*ResponseEvent_StreamFinished_ReachedMaxTokenLimit)(nil),      // 16: cute.multi_agent.v1.ResponseEvent.StreamFinished.ReachedMaxTokenLimit
+	(*ResponseEvent_StreamFinished_QuotaLimit)(nil),                // 17: cute.multi_agent.v1.ResponseEvent.StreamFinished.QuotaLimit
+	(*ResponseEvent_StreamFinished_ContextWindowExceeded)(nil),     // 18: cute.multi_agent.v1.ResponseEvent.StreamFinished.ContextWindowExceeded
+	(*ResponseEvent_StreamFinished_LLMUnavailable)(nil),            // 19: cute.multi_agent.v1.ResponseEvent.StreamFinished.LLMUnavailable
+	(*ResponseEvent_StreamFinished_InvalidApiKey)(nil),             // 20: cute.multi_agent.v1.ResponseEvent.StreamFinished.InvalidApiKey
+	(*ResponseEvent_StreamFinished_InternalError)(nil),             // 21: cute.multi_agent.v1.ResponseEvent.StreamFinished.InternalError
+	nil,                             // 22: cute.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.CuteTokenUsageEntry
+	nil,                             // 23: cute.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.ByokTokenUsageEntry
+	nil,                             // 24: cute.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.CustomEndpointTokenUsageEntry
+	nil,                             // 25: cute.multi_agent.v1.ResponseEvent.StreamFinished.ModelTokenUsage.TokenUsageByCategoryEntry
+	(*ClientAction_CreateTask)(nil), // 26: cute.multi_agent.v1.ClientAction.CreateTask
+	(*ClientAction_UpdateTaskServerData)(nil),   // 27: cute.multi_agent.v1.ClientAction.UpdateTaskServerData
+	(*ClientAction_UpdateTaskDescription)(nil),  // 28: cute.multi_agent.v1.ClientAction.UpdateTaskDescription
+	(*ClientAction_AddMessagesToTask)(nil),      // 29: cute.multi_agent.v1.ClientAction.AddMessagesToTask
+	(*ClientAction_UpdateTaskMessage)(nil),      // 30: cute.multi_agent.v1.ClientAction.UpdateTaskMessage
+	(*ClientAction_AppendToMessageContent)(nil), // 31: cute.multi_agent.v1.ClientAction.AppendToMessageContent
+	(*ClientAction_UpdateTaskSummary)(nil),      // 32: cute.multi_agent.v1.ClientAction.UpdateTaskSummary
+	(*ClientAction_BeginTransaction)(nil),       // 33: cute.multi_agent.v1.ClientAction.BeginTransaction
+	(*ClientAction_CommitTransaction)(nil),      // 34: cute.multi_agent.v1.ClientAction.CommitTransaction
+	(*ClientAction_RollbackTransaction)(nil),    // 35: cute.multi_agent.v1.ClientAction.RollbackTransaction
+	(*ClientAction_StartNewConversation)(nil),   // 36: cute.multi_agent.v1.ClientAction.StartNewConversation
+	(*ClientAction_MoveMessagesToNewTask)(nil),  // 37: cute.multi_agent.v1.ClientAction.MoveMessagesToNewTask
+	(*Suggestions)(nil),                         // 38: cute.multi_agent.v1.Suggestions
+	(*Task)(nil),                                // 39: cute.multi_agent.v1.Task
+	(*Message)(nil),                             // 40: cute.multi_agent.v1.Message
 	(*fieldmaskpb.FieldMask)(nil),               // 41: google.protobuf.FieldMask
 }
 var file_response_proto_depIdxs = []int32{
-	3,  // 0: warp.multi_agent.v1.ResponseEvent.init:type_name -> warp.multi_agent.v1.ResponseEvent.StreamInit
-	4,  // 1: warp.multi_agent.v1.ResponseEvent.client_actions:type_name -> warp.multi_agent.v1.ResponseEvent.ClientActions
-	5,  // 2: warp.multi_agent.v1.ResponseEvent.finished:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished
-	26, // 3: warp.multi_agent.v1.ClientAction.create_task:type_name -> warp.multi_agent.v1.ClientAction.CreateTask
-	29, // 4: warp.multi_agent.v1.ClientAction.add_messages_to_task:type_name -> warp.multi_agent.v1.ClientAction.AddMessagesToTask
-	30, // 5: warp.multi_agent.v1.ClientAction.update_task_message:type_name -> warp.multi_agent.v1.ClientAction.UpdateTaskMessage
-	31, // 6: warp.multi_agent.v1.ClientAction.append_to_message_content:type_name -> warp.multi_agent.v1.ClientAction.AppendToMessageContent
-	38, // 7: warp.multi_agent.v1.ClientAction.show_suggestions:type_name -> warp.multi_agent.v1.Suggestions
-	32, // 8: warp.multi_agent.v1.ClientAction.update_task_summary:type_name -> warp.multi_agent.v1.ClientAction.UpdateTaskSummary
-	28, // 9: warp.multi_agent.v1.ClientAction.update_task_description:type_name -> warp.multi_agent.v1.ClientAction.UpdateTaskDescription
-	33, // 10: warp.multi_agent.v1.ClientAction.begin_transaction:type_name -> warp.multi_agent.v1.ClientAction.BeginTransaction
-	34, // 11: warp.multi_agent.v1.ClientAction.commit_transaction:type_name -> warp.multi_agent.v1.ClientAction.CommitTransaction
-	35, // 12: warp.multi_agent.v1.ClientAction.rollback_transaction:type_name -> warp.multi_agent.v1.ClientAction.RollbackTransaction
-	36, // 13: warp.multi_agent.v1.ClientAction.start_new_conversation:type_name -> warp.multi_agent.v1.ClientAction.StartNewConversation
-	27, // 14: warp.multi_agent.v1.ClientAction.update_task_server_data:type_name -> warp.multi_agent.v1.ClientAction.UpdateTaskServerData
-	37, // 15: warp.multi_agent.v1.ClientAction.move_messages_to_new_task:type_name -> warp.multi_agent.v1.ClientAction.MoveMessagesToNewTask
-	2,  // 16: warp.multi_agent.v1.ResponseEvent.ClientActions.actions:type_name -> warp.multi_agent.v1.ClientAction
-	14, // 17: warp.multi_agent.v1.ResponseEvent.StreamFinished.other:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.Other
-	15, // 18: warp.multi_agent.v1.ResponseEvent.StreamFinished.done:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.Done
-	16, // 19: warp.multi_agent.v1.ResponseEvent.StreamFinished.max_token_limit:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.ReachedMaxTokenLimit
-	17, // 20: warp.multi_agent.v1.ResponseEvent.StreamFinished.quota_limit:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.QuotaLimit
-	18, // 21: warp.multi_agent.v1.ResponseEvent.StreamFinished.context_window_exceeded:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.ContextWindowExceeded
-	19, // 22: warp.multi_agent.v1.ResponseEvent.StreamFinished.llm_unavailable:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.LLMUnavailable
-	21, // 23: warp.multi_agent.v1.ResponseEvent.StreamFinished.internal_error:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.InternalError
-	20, // 24: warp.multi_agent.v1.ResponseEvent.StreamFinished.invalid_api_key:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.InvalidApiKey
-	13, // 25: warp.multi_agent.v1.ResponseEvent.StreamFinished.token_usage:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.TokenUsage
-	12, // 26: warp.multi_agent.v1.ResponseEvent.StreamFinished.request_cost:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.RequestCost
-	6,  // 27: warp.multi_agent.v1.ResponseEvent.StreamFinished.conversation_usage_metadata:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata
-	7,  // 28: warp.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.token_usage:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.ModelTokenUsage
-	8,  // 29: warp.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.tool_usage_metadata:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolUsageMetadata
-	22, // 30: warp.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.warp_token_usage:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.WarpTokenUsageEntry
-	23, // 31: warp.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.byok_token_usage:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.ByokTokenUsageEntry
-	24, // 32: warp.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.custom_endpoint_token_usage:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.CustomEndpointTokenUsageEntry
-	25, // 33: warp.multi_agent.v1.ResponseEvent.StreamFinished.ModelTokenUsage.token_usage_by_category:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.ModelTokenUsage.TokenUsageByCategoryEntry
-	11, // 34: warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolUsageMetadata.run_command_stats:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.RunCommandStats
-	9,  // 35: warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolUsageMetadata.read_files_stats:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStats
-	9,  // 36: warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolUsageMetadata.search_codebase_stats:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStats
-	9,  // 37: warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolUsageMetadata.grep_stats:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStats
-	9,  // 38: warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolUsageMetadata.file_glob_stats:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStats
-	10, // 39: warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolUsageMetadata.apply_file_diff_stats:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.ApplyFileDiffStats
-	9,  // 40: warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolUsageMetadata.write_to_long_running_shell_command_stats:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStats
-	9,  // 41: warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolUsageMetadata.read_mcp_resource_stats:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStats
-	9,  // 42: warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolUsageMetadata.call_mcp_tool_stats:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStats
-	9,  // 43: warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolUsageMetadata.suggest_plan_stats:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStats
-	9,  // 44: warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolUsageMetadata.suggest_create_plan_stats:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStats
-	9,  // 45: warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolUsageMetadata.read_shell_command_output_stats:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStats
-	9,  // 46: warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolUsageMetadata.use_computer_stats:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStats
-	0,  // 47: warp.multi_agent.v1.ResponseEvent.StreamFinished.InvalidApiKey.provider:type_name -> warp.multi_agent.v1.LLMProvider
-	7,  // 48: warp.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.WarpTokenUsageEntry.value:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.ModelTokenUsage
-	7,  // 49: warp.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.ByokTokenUsageEntry.value:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.ModelTokenUsage
-	7,  // 50: warp.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.CustomEndpointTokenUsageEntry.value:type_name -> warp.multi_agent.v1.ResponseEvent.StreamFinished.ModelTokenUsage
-	39, // 51: warp.multi_agent.v1.ClientAction.CreateTask.task:type_name -> warp.multi_agent.v1.Task
-	40, // 52: warp.multi_agent.v1.ClientAction.AddMessagesToTask.messages:type_name -> warp.multi_agent.v1.Message
-	40, // 53: warp.multi_agent.v1.ClientAction.UpdateTaskMessage.message:type_name -> warp.multi_agent.v1.Message
-	41, // 54: warp.multi_agent.v1.ClientAction.UpdateTaskMessage.mask:type_name -> google.protobuf.FieldMask
-	40, // 55: warp.multi_agent.v1.ClientAction.AppendToMessageContent.message:type_name -> warp.multi_agent.v1.Message
-	41, // 56: warp.multi_agent.v1.ClientAction.AppendToMessageContent.mask:type_name -> google.protobuf.FieldMask
-	39, // 57: warp.multi_agent.v1.ClientAction.MoveMessagesToNewTask.new_task:type_name -> warp.multi_agent.v1.Task
-	40, // 58: warp.multi_agent.v1.ClientAction.MoveMessagesToNewTask.replacement_messages:type_name -> warp.multi_agent.v1.Message
+	3,  // 0: cute.multi_agent.v1.ResponseEvent.init:type_name -> cute.multi_agent.v1.ResponseEvent.StreamInit
+	4,  // 1: cute.multi_agent.v1.ResponseEvent.client_actions:type_name -> cute.multi_agent.v1.ResponseEvent.ClientActions
+	5,  // 2: cute.multi_agent.v1.ResponseEvent.finished:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished
+	26, // 3: cute.multi_agent.v1.ClientAction.create_task:type_name -> cute.multi_agent.v1.ClientAction.CreateTask
+	29, // 4: cute.multi_agent.v1.ClientAction.add_messages_to_task:type_name -> cute.multi_agent.v1.ClientAction.AddMessagesToTask
+	30, // 5: cute.multi_agent.v1.ClientAction.update_task_message:type_name -> cute.multi_agent.v1.ClientAction.UpdateTaskMessage
+	31, // 6: cute.multi_agent.v1.ClientAction.append_to_message_content:type_name -> cute.multi_agent.v1.ClientAction.AppendToMessageContent
+	38, // 7: cute.multi_agent.v1.ClientAction.show_suggestions:type_name -> cute.multi_agent.v1.Suggestions
+	32, // 8: cute.multi_agent.v1.ClientAction.update_task_summary:type_name -> cute.multi_agent.v1.ClientAction.UpdateTaskSummary
+	28, // 9: cute.multi_agent.v1.ClientAction.update_task_description:type_name -> cute.multi_agent.v1.ClientAction.UpdateTaskDescription
+	33, // 10: cute.multi_agent.v1.ClientAction.begin_transaction:type_name -> cute.multi_agent.v1.ClientAction.BeginTransaction
+	34, // 11: cute.multi_agent.v1.ClientAction.commit_transaction:type_name -> cute.multi_agent.v1.ClientAction.CommitTransaction
+	35, // 12: cute.multi_agent.v1.ClientAction.rollback_transaction:type_name -> cute.multi_agent.v1.ClientAction.RollbackTransaction
+	36, // 13: cute.multi_agent.v1.ClientAction.start_new_conversation:type_name -> cute.multi_agent.v1.ClientAction.StartNewConversation
+	27, // 14: cute.multi_agent.v1.ClientAction.update_task_server_data:type_name -> cute.multi_agent.v1.ClientAction.UpdateTaskServerData
+	37, // 15: cute.multi_agent.v1.ClientAction.move_messages_to_new_task:type_name -> cute.multi_agent.v1.ClientAction.MoveMessagesToNewTask
+	2,  // 16: cute.multi_agent.v1.ResponseEvent.ClientActions.actions:type_name -> cute.multi_agent.v1.ClientAction
+	14, // 17: cute.multi_agent.v1.ResponseEvent.StreamFinished.other:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.Other
+	15, // 18: cute.multi_agent.v1.ResponseEvent.StreamFinished.done:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.Done
+	16, // 19: cute.multi_agent.v1.ResponseEvent.StreamFinished.max_token_limit:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.ReachedMaxTokenLimit
+	17, // 20: cute.multi_agent.v1.ResponseEvent.StreamFinished.quota_limit:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.QuotaLimit
+	18, // 21: cute.multi_agent.v1.ResponseEvent.StreamFinished.context_window_exceeded:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.ContextWindowExceeded
+	19, // 22: cute.multi_agent.v1.ResponseEvent.StreamFinished.llm_unavailable:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.LLMUnavailable
+	21, // 23: cute.multi_agent.v1.ResponseEvent.StreamFinished.internal_error:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.InternalError
+	20, // 24: cute.multi_agent.v1.ResponseEvent.StreamFinished.invalid_api_key:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.InvalidApiKey
+	13, // 25: cute.multi_agent.v1.ResponseEvent.StreamFinished.token_usage:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.TokenUsage
+	12, // 26: cute.multi_agent.v1.ResponseEvent.StreamFinished.request_cost:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.RequestCost
+	6,  // 27: cute.multi_agent.v1.ResponseEvent.StreamFinished.conversation_usage_metadata:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata
+	7,  // 28: cute.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.token_usage:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.ModelTokenUsage
+	8,  // 29: cute.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.tool_usage_metadata:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolUsageMetadata
+	22, // 30: cute.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.cute_token_usage:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.CuteTokenUsageEntry
+	23, // 31: cute.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.byok_token_usage:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.ByokTokenUsageEntry
+	24, // 32: cute.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.custom_endpoint_token_usage:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.CustomEndpointTokenUsageEntry
+	25, // 33: cute.multi_agent.v1.ResponseEvent.StreamFinished.ModelTokenUsage.token_usage_by_category:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.ModelTokenUsage.TokenUsageByCategoryEntry
+	11, // 34: cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolUsageMetadata.run_command_stats:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.RunCommandStats
+	9,  // 35: cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolUsageMetadata.read_files_stats:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStats
+	9,  // 36: cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolUsageMetadata.search_codebase_stats:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStats
+	9,  // 37: cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolUsageMetadata.grep_stats:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStats
+	9,  // 38: cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolUsageMetadata.file_glob_stats:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStats
+	10, // 39: cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolUsageMetadata.apply_file_diff_stats:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.ApplyFileDiffStats
+	9,  // 40: cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolUsageMetadata.write_to_long_running_shell_command_stats:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStats
+	9,  // 41: cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolUsageMetadata.read_mcp_resource_stats:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStats
+	9,  // 42: cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolUsageMetadata.call_mcp_tool_stats:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStats
+	9,  // 43: cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolUsageMetadata.suggest_plan_stats:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStats
+	9,  // 44: cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolUsageMetadata.suggest_create_plan_stats:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStats
+	9,  // 45: cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolUsageMetadata.read_shell_command_output_stats:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStats
+	9,  // 46: cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolUsageMetadata.use_computer_stats:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.ToolCallStats
+	0,  // 47: cute.multi_agent.v1.ResponseEvent.StreamFinished.InvalidApiKey.provider:type_name -> cute.multi_agent.v1.LLMProvider
+	7,  // 48: cute.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.CuteTokenUsageEntry.value:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.ModelTokenUsage
+	7,  // 49: cute.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.ByokTokenUsageEntry.value:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.ModelTokenUsage
+	7,  // 50: cute.multi_agent.v1.ResponseEvent.StreamFinished.ConversationUsageMetadata.CustomEndpointTokenUsageEntry.value:type_name -> cute.multi_agent.v1.ResponseEvent.StreamFinished.ModelTokenUsage
+	39, // 51: cute.multi_agent.v1.ClientAction.CreateTask.task:type_name -> cute.multi_agent.v1.Task
+	40, // 52: cute.multi_agent.v1.ClientAction.AddMessagesToTask.messages:type_name -> cute.multi_agent.v1.Message
+	40, // 53: cute.multi_agent.v1.ClientAction.UpdateTaskMessage.message:type_name -> cute.multi_agent.v1.Message
+	41, // 54: cute.multi_agent.v1.ClientAction.UpdateTaskMessage.mask:type_name -> google.protobuf.FieldMask
+	40, // 55: cute.multi_agent.v1.ClientAction.AppendToMessageContent.message:type_name -> cute.multi_agent.v1.Message
+	41, // 56: cute.multi_agent.v1.ClientAction.AppendToMessageContent.mask:type_name -> google.protobuf.FieldMask
+	39, // 57: cute.multi_agent.v1.ClientAction.MoveMessagesToNewTask.new_task:type_name -> cute.multi_agent.v1.Task
+	40, // 58: cute.multi_agent.v1.ClientAction.MoveMessagesToNewTask.replacement_messages:type_name -> cute.multi_agent.v1.Message
 	59, // [59:59] is the sub-list for method output_type
 	59, // [59:59] is the sub-list for method input_type
 	59, // [59:59] is the sub-list for extension type_name

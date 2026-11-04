@@ -2,16 +2,16 @@ use crate::error::UserFacingError;
 use crate::schema;
 
 #[derive(cynic::QueryVariables, Debug)]
-pub struct ListWarpDevImagesVariables {}
+pub struct ListCuteDevImagesVariables {}
 
 #[derive(cynic::QueryFragment, Debug)]
-#[cynic(graphql_type = "RootQuery", variables = "ListWarpDevImagesVariables")]
-pub struct ListWarpDevImages {
-    pub list_warp_dev_images: ListWarpDevImagesResult,
+#[cynic(graphql_type = "RootQuery", variables = "ListCuteDevImagesVariables")]
+pub struct ListCuteDevImages {
+    pub list_cute_dev_images: ListCuteDevImagesResult,
 }
 
 #[derive(cynic::QueryFragment, Debug, Clone)]
-pub struct ListWarpDevImagesOutput {
+pub struct ListCuteDevImagesOutput {
     pub images: Vec<ImageTag>,
 }
 
@@ -23,13 +23,13 @@ pub struct ImageTag {
 }
 
 #[derive(cynic::InlineFragments, Debug)]
-pub enum ListWarpDevImagesResult {
-    ListWarpDevImagesOutput(ListWarpDevImagesOutput),
+pub enum ListCuteDevImagesResult {
+    ListCuteDevImagesOutput(ListCuteDevImagesOutput),
     UserFacingError(UserFacingError),
     #[cynic(fallback)]
     Unknown,
 }
 
 crate::client::define_operation! {
-    ListWarpDevImages(ListWarpDevImagesVariables) -> ListWarpDevImages;
+    ListCuteDevImages(ListCuteDevImagesVariables) -> ListCuteDevImages;
 }

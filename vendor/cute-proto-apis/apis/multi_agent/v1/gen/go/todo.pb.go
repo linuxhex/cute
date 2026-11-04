@@ -353,28 +353,28 @@ var File_todo_proto protoreflect.FileDescriptor
 const file_todo_proto_rawDesc = "" +
 	"\n" +
 	"\n" +
-	"todo.proto\x12\x13warp.multi_agent.v1\x1a!google/protobuf/go_features.proto\"R\n" +
+	"todo.proto\x12\x13cute.multi_agent.v1\x1a!google/protobuf/go_features.proto\"R\n" +
 	"\bTodoItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\"T\n" +
 	"\x0eCreateTodoList\x12B\n" +
-	"\rinitial_todos\x18\x01 \x03(\v2\x1d.warp.multi_agent.v1.TodoItemR\finitialTodos\"g\n" +
+	"\rinitial_todos\x18\x01 \x03(\v2\x1d.cute.multi_agent.v1.TodoItemR\finitialTodos\"g\n" +
 	"\x12UpdatePendingTodos\x12Q\n" +
-	"\x15updated_pending_todos\x18\x01 \x03(\v2\x1d.warp.multi_agent.v1.TodoItemR\x13updatedPendingTodos\"/\n" +
+	"\x15updated_pending_todos\x18\x01 \x03(\v2\x1d.cute.multi_agent.v1.TodoItemR\x13updatedPendingTodos\"/\n" +
 	"\x12MarkTodosCompleted\x12\x19\n" +
-	"\btodo_ids\x18\x01 \x03(\tR\atodoIdsBMZCgithub.com/warpdotdev/warp-proto-apis/apis/multi_agent/v1/gen/go;v1\x92\x03\x05\xd2>\x02\x10\x03b\beditionsp\xe8\a"
+	"\btodo_ids\x18\x01 \x03(\tR\atodoIdsBMZCgithub.com/cute-dev/cute-proto-apis/apis/multi_agent/v1/gen/go;v1\x92\x03\x05\xd2>\x02\x10\x03b\beditionsp\xe8\a"
 
 var file_todo_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_todo_proto_goTypes = []any{
-	(*TodoItem)(nil),           // 0: warp.multi_agent.v1.TodoItem
-	(*CreateTodoList)(nil),     // 1: warp.multi_agent.v1.CreateTodoList
-	(*UpdatePendingTodos)(nil), // 2: warp.multi_agent.v1.UpdatePendingTodos
-	(*MarkTodosCompleted)(nil), // 3: warp.multi_agent.v1.MarkTodosCompleted
+	(*TodoItem)(nil),           // 0: cute.multi_agent.v1.TodoItem
+	(*CreateTodoList)(nil),     // 1: cute.multi_agent.v1.CreateTodoList
+	(*UpdatePendingTodos)(nil), // 2: cute.multi_agent.v1.UpdatePendingTodos
+	(*MarkTodosCompleted)(nil), // 3: cute.multi_agent.v1.MarkTodosCompleted
 }
 var file_todo_proto_depIdxs = []int32{
-	0, // 0: warp.multi_agent.v1.CreateTodoList.initial_todos:type_name -> warp.multi_agent.v1.TodoItem
-	0, // 1: warp.multi_agent.v1.UpdatePendingTodos.updated_pending_todos:type_name -> warp.multi_agent.v1.TodoItem
+	0, // 0: cute.multi_agent.v1.CreateTodoList.initial_todos:type_name -> cute.multi_agent.v1.TodoItem
+	0, // 1: cute.multi_agent.v1.UpdatePendingTodos.updated_pending_todos:type_name -> cute.multi_agent.v1.TodoItem
 	2, // [2:2] is the sub-list for method output_type
 	2, // [2:2] is the sub-list for method input_type
 	2, // [2:2] is the sub-list for extension type_name

@@ -39,7 +39,7 @@ use crate::editor::{
 use crate::input_suggestions::{Event as InputSuggestionsEvent, InputSuggestions};
 use crate::server::server_api::ai::AIClient;
 use crate::server::server_api::ServerApi;
-use crate::terminal::resizable_data::{ModalType, ResizableData, DEFAULT_WARP_AI_WIDTH};
+use crate::terminal::resizable_data::{ModalType, ResizableData, DEFAULT_CUTE_AI_WIDTH};
 use crate::ui_components::blended_colors;
 use crate::ui_components::buttons::icon_button;
 use crate::util::bindings::{cmd_or_ctrl_shift, CustomAction};
@@ -228,7 +228,7 @@ impl AIAssistantPanelView {
             Some(handle) => handle,
             None => {
                 log::error!("Couldn't retrieve cute ai resizable state handle.");
-                resizable_state_handle(DEFAULT_WARP_AI_WIDTH)
+                resizable_state_handle(DEFAULT_CUTE_AI_WIDTH)
             }
         };
 

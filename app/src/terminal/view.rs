@@ -189,7 +189,7 @@ use super::ssh::cuteify::{
     begin_cuteify_ssh_session_command, cuteify_ssh_session_command, SshCuteifyBlock,
     SshCuteifyBlockEvent,
 };
-use super::ssh::SSH_WARPIFY_TIMEOUT_DURATION;
+use super::ssh::SSH_CUTEIFY_TIMEOUT_DURATION;
 use super::cuteify::success_block::{CuteifySuccessBlock, CuteifySuccessBlockEvent};
 use super::cuteify::trigger_state::{SshBlockState, CuteifyState};
 use super::cuteify::CuteificationSource;
@@ -576,7 +576,7 @@ pub const WAKEUP_ADAPTIVE_HIGH_RATE_THRESHOLD: f64 = 40.0;
 
 pub const EXECUTE_PENDING_COMMAND_DELAY: Duration = Duration::from_millis(100);
 
-pub const WARP_PROMPT_HEIGHT_LINES: f32 = 0.9;
+pub const CUTE_PROMPT_HEIGHT_LINES: f32 = 0.9;
 
 const SCROLLBAR_WIDTH: ScrollbarWidth = ScrollbarWidth::Auto;
 
@@ -636,7 +636,7 @@ pub const ALIAS_EXPANSION_BANNER_SEEN_KEY: &str = "AliasExpansionBannerSeen";
 /// Delay between receiving preexec hook for a command we want to auto-cuteify
 /// and triggering the cuteification (subshell bootstrapping).
 /// Reached this number after experimenting with different values to find a reliable delay.
-const AUTO_WARPIFY_DELAY: u64 = 1000;
+const AUTO_CUTEIFY_DELAY: u64 = 1000;
 
 /// Binding names to be customized if the user indicates they prefer
 /// Emacs-style keybindings instead of IDE-style keybindings.
@@ -649,7 +649,7 @@ const DEFAULT_AI_BLOCK_HEIGHT: f32 = 96.;
 
 pub const DEFAULT_ASK_AI_AUTOSUGGESTION_TEXT: &str = "What happened here?";
 
-const WARP_MD_PATH: &str = "WARP.md";
+const CUTE_MD_PATH: &str = "CUTE.md";
 
 pub const LONG_RUNNING_AGENT_REQUESTED_COMMAND_CONTEXT_KEY: &str = "LongRunningRequestedCommand";
 pub const LONG_RUNNING_AGENT_REQUESTED_COMMAND_USER_TOOK_OVER_CONTEXT_KEY: &str =
@@ -10523,7 +10523,7 @@ impl TerminalView {
                         // If there is a subshell we're waiting to bootstrap until we receive
                         // the preexec hook, now we can bootstrap it.
                         let auto_cuteify_abort_handle = ctx.spawn_abortable(
-                            Timer::after(Duration::from_millis(AUTO_WARPIFY_DELAY)),
+                            Timer::after(Duration::from_millis(AUTO_CUTEIFY_DELAY)),
                             move |me, _, ctx| {
                                 me.trigger_subshell_bootstrap(Some(shell_type), false, ctx);
                             },
@@ -11180,7 +11180,7 @@ impl TerminalView {
             ModelEvent::DetectedEndOfSshLogin(check_type) => {
                 self.handle_detected_end_of_ssh_login(check_type, ctx);
             }
-            ModelEvent::RemoteWarpificationIsUnavailable(reason) => {
+            ModelEvent::RemoteCuteificationIsUnavailable(reason) => {
                 self.handle_remote_cuteification_is_unavailable(reason.clone(), ctx);
             }
             ModelEvent::SshTmuxInstaller(tmux_installation) => {
@@ -20559,7 +20559,7 @@ impl TerminalView {
         let prompt = Text::new_inline(
             Self::block_prompt(model, sessions, index),
             appearance.monospace_font_family(),
-            appearance.monospace_font_size() * WARP_PROMPT_HEIGHT_LINES,
+            appearance.monospace_font_size() * CUTE_PROMPT_HEIGHT_LINES,
         )
         .with_style(Properties::default().weight(appearance.monospace_font_weight()))
         .with_color(terminal_theme_prompt)
@@ -20572,7 +20572,7 @@ impl TerminalView {
             let duration = Text::new_inline(
                 duration_string,
                 appearance.monospace_font_family(),
-                appearance.monospace_font_size() * WARP_PROMPT_HEIGHT_LINES,
+                appearance.monospace_font_size() * CUTE_PROMPT_HEIGHT_LINES,
             )
             .with_style(Properties::default().weight(appearance.monospace_font_weight()))
             .with_color(terminal_theme_prompt)
@@ -22595,7 +22595,7 @@ impl TerminalView {
 
     fn cuteify_ssh_session(&mut self, ctx: &mut ViewContext<Self>) {
         self.cuteify_state.set_shell_detection_in_progress();
-        self.begin_ssh_cuteify_timeout(SSH_WARPIFY_TIMEOUT_DURATION, ctx);
+        self.begin_ssh_cuteify_timeout(SSH_CUTEIFY_TIMEOUT_DURATION, ctx);
         self.clear_line_editor_and_write_to_pty(
             convert_script_to_one_line(&begin_cuteify_ssh_session_command(ctx)).into_bytes(),
             ctx,
@@ -23535,7 +23535,7 @@ impl TypedActionView for TerminalView {
                     "SSH Session",
                     "SSH session",
                     cuteify_keybinding,
-                    TelemetryEvent::SshTmuxWarpifyBannerDisplayed,
+                    TelemetryEvent::SshTmuxCuteifyBannerDisplayed,
                     ctx,
                 );
             }
@@ -24056,7 +24056,7 @@ impl TypedActionView for TerminalView {
             OpenProjectRulesPane => {
                 if let Some(current_dir) = self.pwd() {
                     let mut cute_md_path = PathBuf::from(&current_dir);
-                    cute_md_path.push(WARP_MD_PATH);
+                    cute_md_path.push(CUTE_MD_PATH);
                     #[cfg(feature = "local_fs")]
                     ctx.emit(Event::OpenCodeInCute {
                         source: CodeSource::ProjectRules {

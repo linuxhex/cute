@@ -58,8 +58,8 @@ const DEFAULT_HOST_ENV_VAR: &str = "CUTE_CLOUD_MODE_DEFAULT_HOST";
 
 // ── Shared constants ────────────────────────────────────────────────
 
-// Cute: 已注释，清理云端功能 - ORCHESTRATION_WARP_WORKER_HOST 替换为空字符串
-pub const ORCHESTRATION_WARP_WORKER_HOST: &str = "";
+// Cute: 已注释，清理云端功能 - ORCHESTRATION_CUTE_WORKER_HOST 替换为空字符串
+pub const ORCHESTRATION_CUTE_WORKER_HOST: &str = "";
 pub const ORCHESTRATION_ENV_NONE_LABEL: &str = "Empty environment";
 
 pub const ORCHESTRATION_PICKER_HEIGHT: f32 = 36.;
@@ -210,7 +210,7 @@ impl OrchestrationEditState {
             if !self.execution_mode.is_remote() {
                 self.execution_mode = RunAgentsExecutionMode::Remote {
                     environment_id: String::new(),
-                    worker_host: ORCHESTRATION_WARP_WORKER_HOST.to_string(),
+                    worker_host: ORCHESTRATION_CUTE_WORKER_HOST.to_string(),
                     computer_use_enabled: false,
                 };
             }
@@ -905,12 +905,12 @@ pub fn populate_host_picker<V: View>(
     let default_host = resolve_default_host_slug(ctx);
     let recent_host = resolve_recent_host_slug(ctx);
     let initial = if initial_host.trim().is_empty() {
-        ORCHESTRATION_WARP_WORKER_HOST.to_string()
+        ORCHESTRATION_CUTE_WORKER_HOST.to_string()
     } else {
         initial_host.to_string()
     };
     let mut connected_hosts: Vec<String> = Vec::new();
-    if !initial.eq_ignore_ascii_case(ORCHESTRATION_WARP_WORKER_HOST)
+    if !initial.eq_ignore_ascii_case(ORCHESTRATION_CUTE_WORKER_HOST)
         && default_host.as_deref() != Some(initial.as_str())
     {
         connected_hosts.push(initial.clone());
@@ -924,7 +924,7 @@ pub fn populate_host_picker<V: View>(
 }
 
 /// Resolves the workspace-configured default host slug, honoring the
-/// `WARP_CLOUD_MODE_DEFAULT_HOST` env var override for developer
+/// `CUTE_CLOUD_MODE_DEFAULT_HOST` env var override for developer
 /// testing. Mirrors the single-agent ambient flow.
 pub fn resolve_default_host_slug(ctx: &AppContext) -> Option<String> {
     if let Ok(slug) = std::env::var(DEFAULT_HOST_ENV_VAR) {
@@ -955,7 +955,7 @@ pub fn persist_host_selection<V: View>(_worker_host: &str, _ctx: &mut ViewContex
     // Cute: 已注释，清理云端 host 保存逻辑
     // 本地 Agent 不需要保存云端 host 选择
     // let trimmed = worker_host.trim();
-    // if trimmed.is_empty() || trimmed.eq_ignore_ascii_case(ORCHESTRATION_WARP_WORKER_HOST) {
+    // if trimmed.is_empty() || trimmed.eq_ignore_ascii_case(ORCHESTRATION_CUTE_WORKER_HOST) {
     //     return;
     // }
     // let value = trimmed.to_string();
@@ -1380,7 +1380,7 @@ pub fn apply_execution_mode_change<A: OrchestrationControlAction, V: View>(
     if let Some(handle) = &handles.host_picker {
         let initial_host = match &state.execution_mode {
             RunAgentsExecutionMode::Remote { worker_host, .. } => worker_host.as_str(),
-            RunAgentsExecutionMode::Local => ORCHESTRATION_WARP_WORKER_HOST,
+            RunAgentsExecutionMode::Local => ORCHESTRATION_CUTE_WORKER_HOST,
         };
         populate_host_picker(handle, initial_host, ctx);
     }
@@ -1454,7 +1454,7 @@ pub fn repopulate_all_pickers<A: OrchestrationControlAction, V: View>(
     if let Some(handle) = &handles.host_picker {
         let initial_host = match &state.execution_mode {
             RunAgentsExecutionMode::Remote { worker_host, .. } => worker_host.as_str(),
-            RunAgentsExecutionMode::Local => ORCHESTRATION_WARP_WORKER_HOST,
+            RunAgentsExecutionMode::Local => ORCHESTRATION_CUTE_WORKER_HOST,
         };
         populate_host_picker(handle, initial_host, ctx);
     }
@@ -1535,7 +1535,7 @@ pub fn sync_picker_selections<A: OrchestrationControlAction, V: View>(
     if let Some(host_picker) = handles.host_picker.clone() {
         let worker_host = match &state.execution_mode {
             RunAgentsExecutionMode::Remote { worker_host, .. } => worker_host.clone(),
-            RunAgentsExecutionMode::Local => ORCHESTRATION_WARP_WORKER_HOST.to_string(),
+            RunAgentsExecutionMode::Local => ORCHESTRATION_CUTE_WORKER_HOST.to_string(),
         };
         host_picker.update(ctx, |picker, picker_ctx| {
             picker.set_selected(&worker_host, picker_ctx);
@@ -2013,7 +2013,7 @@ pub fn empty_env_recommendation_message(
     if !environment_id.trim().is_empty() {
         return None;
     }
-    if !worker_host.eq_ignore_ascii_case(ORCHESTRATION_WARP_WORKER_HOST) {
+    if !worker_host.eq_ignore_ascii_case(ORCHESTRATION_CUTE_WORKER_HOST) {
         return None;
     }
     let env_count = CloudAmbientAgentEnvironment::get_all(app).len();

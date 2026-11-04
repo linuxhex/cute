@@ -85,7 +85,7 @@ pub enum Event {
     },
     /// See comment above [crate::terminal::ModelEvent::DetectedEndOfSshLogin].
     DetectedEndOfSshLogin(SshLoginStatus),
-    RemoteWarpificationIsUnavailable(CuteificationUnavailableReason),
+    RemoteCuteificationIsUnavailable(CuteificationUnavailableReason),
     SshTmuxInstaller(TmuxInstallationState),
     TmuxInstallFailed {
         line: String,
@@ -479,7 +479,7 @@ impl Debug for Event {
             Event::DetectedEndOfSshLogin(check_type) => {
                 write!(f, "DetectedEndOfSshLogin: {check_type:?}")
             }
-            Event::RemoteWarpificationIsUnavailable(_) => {
+            Event::RemoteCuteificationIsUnavailable(_) => {
                 write!(f, "RemoteCuteificationIsUnavailable")
             }
             Event::SshTmuxInstaller(installer) => {

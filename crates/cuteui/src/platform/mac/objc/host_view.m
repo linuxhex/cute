@@ -17,7 +17,7 @@ id cute_get_accessibility_contents(CuteHostView *);
 void cute_marked_text_updated(CuteHostView *, NSString *, NSRange);
 void cute_marked_text_cleared(CuteHostView *);
 
-@implementation NSPasteboard (Warp)
+@implementation NSPasteboard (Cute)
 
 - (NSArray *)getFilePaths {
     NSMutableArray *paths = [NSMutableArray array];
@@ -210,7 +210,7 @@ void cute_marked_text_cleared(CuteHostView *);
 
 - (BOOL)acceptsFirstMouse:(NSEvent *)event {
     // We want to receive mouseDown events even if the window is not key
-    // and we explicity fire the event here so that Warp can handle it.
+    // and we explicity fire the event here so that Cute can handle it.
     if (self.readyForCute) cute_handle_first_mouse_event(self, event);
 
     // We return NO though so that the event is not fired twice (returning YES
@@ -222,7 +222,7 @@ void cute_marked_text_cleared(CuteHostView *);
     if (self.readyForCute) {
         BOOL eventHandled = cute_handle_view_event(self, event, NO);
         if (self->titlebarDragEnabled && !eventHandled && [self mouseInTitleBar:event]) {
-            // If Warp doesn't do anything with the event, indicated by returning `false`, and
+            // If Cute doesn't do anything with the event, indicated by returning `false`, and
             // if the drag starts in the titlebar, begin dragging the window
             [self.window performWindowDragWithEvent:event];
         }

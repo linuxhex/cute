@@ -454,7 +454,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
                     AISettingsPageAction::ToggleCuteDriveContext,
                 )),
                 &(context.clone() & id!(flags::IS_ANY_AI_ENABLED)),
-                flags::WARP_DRIVE_CONTEXT_FLAG,
+                flags::CUTE_DRIVE_CONTEXT_FLAG,
             )
             .with_group(bindings::BindingGroup::CuteAi)
             .with_enabled(|| FeatureFlag::AIRules.is_enabled()),

@@ -126,7 +126,7 @@ impl Font {
         Font::from_core_text_font(core_text_font)
     }
 
-    /// This is an edit made by Warp team. We should avoid using the provided font loading functions
+    /// This is an edit made by Cute team. We should avoid using the provided font loading functions
     /// in font-kit as they are extremely memory inefficient. This function instead creates a font
     /// object with an existing CTFont to allow an interface to all the font-kit functions without
     /// loading it into the memory.
@@ -245,7 +245,7 @@ impl Font {
     }
 
     /// Returns whether the given font family is an emoji font
-    /// Added by the Warp team for emoji support
+    /// Added by the Cute team for emoji support
     pub fn is_emoji(&self) -> bool {
         // Logic matches iterm's https://github.com/gnachman/iTerm2/blob/c52136b7c0bae545436be8d1441449f19e21faa1/sources/Metal/Support/iTermCharacterSource.m#L639
         self.family_name() == "AppleColorEmoji" || self.family_name() == "Apple Color Emoji"

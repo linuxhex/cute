@@ -616,7 +616,7 @@ impl InlineItem {
             override_icon
         } else {
             match skill.provider {
-                SkillProvider::Warp => CuteIcon::Cute,
+                SkillProvider::Cute => CuteIcon::Cute,
                 SkillProvider::Claude => CuteIcon::ClaudeLogo,
                 SkillProvider::Codex => CuteIcon::OpenAILogo,
                 SkillProvider::Gemini => CuteIcon::GeminiLogo,

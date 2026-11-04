@@ -26,7 +26,7 @@ from . import options_pb2 as options__pb2
 from . import file_content_pb2 as file__content__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x16\x64ocument_content.proto\x12\x13warp.multi_agent.v1\x1a\roptions.proto\x1a\x12\x66ile_content.proto\"|\n\x0f\x44ocumentContent\x12\x13\n\x0b\x64ocument_id\x18\x01 \x01(\t\x12\x15\n\x07\x63ontent\x18\x02 \x01(\tB\x04\x80\xb5\x18\x01\x12=\n\nline_range\x18\x03 \x01(\x0b\x32).warp.multi_agent.v1.FileContentLineRangeb\x08\x65\x64itionsp\xe8\x07')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x16\x64ocument_content.proto\x12\x13cute.multi_agent.v1\x1a\roptions.proto\x1a\x12\x66ile_content.proto\"|\n\x0f\x44ocumentContent\x12\x13\n\x0b\x64ocument_id\x18\x01 \x01(\t\x12\x15\n\x07\x63ontent\x18\x02 \x01(\tB\x04\x80\xb5\x18\x01\x12=\n\nline_range\x18\x03 \x01(\x0b\x32).cute.multi_agent.v1.FileContentLineRangeb\x08\x65\x64itionsp\xe8\x07')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)

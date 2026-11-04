@@ -113,19 +113,19 @@ var File_conversation_data_proto protoreflect.FileDescriptor
 
 const file_conversation_data_proto_rawDesc = "" +
 	"\n" +
-	"\x17conversation_data.proto\x12\x13warp.multi_agent.v1\x1a!google/protobuf/go_features.proto\x1a\n" +
+	"\x17conversation_data.proto\x12\x13cute.multi_agent.v1\x1a!google/protobuf/go_features.proto\x1a\n" +
 	"task.proto\"w\n" +
 	"\x10ConversationData\x12/\n" +
-	"\x05tasks\x18\x01 \x03(\v2\x19.warp.multi_agent.v1.TaskR\x05tasks\x122\n" +
-	"\x13ordered_message_ids\x18\x02 \x03(\tB\x02\x18\x01R\x11orderedMessageIdsBMZCgithub.com/warpdotdev/warp-proto-apis/apis/multi_agent/v1/gen/go;v1\x92\x03\x05\xd2>\x02\x10\x03b\beditionsp\xe8\a"
+	"\x05tasks\x18\x01 \x03(\v2\x19.cute.multi_agent.v1.TaskR\x05tasks\x122\n" +
+	"\x13ordered_message_ids\x18\x02 \x03(\tB\x02\x18\x01R\x11orderedMessageIdsBMZCgithub.com/cute-dev/cute-proto-apis/apis/multi_agent/v1/gen/go;v1\x92\x03\x05\xd2>\x02\x10\x03b\beditionsp\xe8\a"
 
 var file_conversation_data_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
 var file_conversation_data_proto_goTypes = []any{
-	(*ConversationData)(nil), // 0: warp.multi_agent.v1.ConversationData
-	(*Task)(nil),             // 1: warp.multi_agent.v1.Task
+	(*ConversationData)(nil), // 0: cute.multi_agent.v1.ConversationData
+	(*Task)(nil),             // 1: cute.multi_agent.v1.Task
 }
 var file_conversation_data_proto_depIdxs = []int32{
-	1, // 0: warp.multi_agent.v1.ConversationData.tasks:type_name -> warp.multi_agent.v1.Task
+	1, // 0: cute.multi_agent.v1.ConversationData.tasks:type_name -> cute.multi_agent.v1.Task
 	1, // [1:1] is the sub-list for method output_type
 	1, // [1:1] is the sub-list for method input_type
 	1, // [1:1] is the sub-list for extension type_name

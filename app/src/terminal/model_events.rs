@@ -214,8 +214,8 @@ impl ModelEventDispatcher {
             Event::DetectedEndOfSshLogin(check_type) => {
                 ModelEvent::DetectedEndOfSshLogin(check_type)
             }
-            Event::RemoteWarpificationIsUnavailable(reason) => {
-                ModelEvent::RemoteWarpificationIsUnavailable(reason)
+            Event::RemoteCuteificationIsUnavailable(reason) => {
+                ModelEvent::RemoteCuteificationIsUnavailable(reason)
             }
             Event::SshTmuxInstaller(tmux_installation) => {
                 ModelEvent::SshTmuxInstaller(tmux_installation)
@@ -356,7 +356,7 @@ pub enum ModelEvent {
     /// A line such as "Last login: Wed Oct 30" for example indicates login is complete. This is
     /// useful for detecting when an ssh session becomes ready for cuteification.
     DetectedEndOfSshLogin(SshLoginStatus),
-    RemoteWarpificationIsUnavailable(CuteificationUnavailableReason),
+    RemoteCuteificationIsUnavailable(CuteificationUnavailableReason),
     SshTmuxInstaller(TmuxInstallationState),
     TmuxInstallFailed {
         line: String,

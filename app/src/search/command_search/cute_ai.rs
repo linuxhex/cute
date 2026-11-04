@@ -29,8 +29,8 @@ use crate::ui_components::icons::Icon as UIIcon;
 use crate::util::color::{ContrastingColor, MinimumAllowedContrast};
 use crate::workflows::{AIWorkflowOrigin, WorkflowSource, WorkflowType};
 
-const OPEN_WARP_AI_ITEM_BODY_TEXT: &str = "Ask Cute AI for command suggestions";
-const TRANSLATE_WITH_WARP_AI_ITEM_BODY_TEXT: &str = "Translate into shell command using Cute AI";
+const OPEN_CUTE_AI_ITEM_BODY_TEXT: &str = "Ask Cute AI for command suggestions";
+const TRANSLATE_WITH_CUTE_AI_ITEM_BODY_TEXT: &str = "Translate into shell command using Cute AI";
 
 #[derive(Clone, Debug)]
 pub enum CuteAISearchItem {
@@ -44,8 +44,8 @@ pub enum CuteAISearchItem {
 impl CuteAISearchItem {
     fn item_body_text(&self) -> &'static str {
         match self {
-            CuteAISearchItem::Translate => TRANSLATE_WITH_WARP_AI_ITEM_BODY_TEXT,
-            CuteAISearchItem::Open => OPEN_WARP_AI_ITEM_BODY_TEXT,
+            CuteAISearchItem::Translate => TRANSLATE_WITH_CUTE_AI_ITEM_BODY_TEXT,
+            CuteAISearchItem::Open => OPEN_CUTE_AI_ITEM_BODY_TEXT,
         }
     }
 }
