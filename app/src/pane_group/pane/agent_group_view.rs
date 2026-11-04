@@ -276,6 +276,11 @@ impl AgentGroupView {
         self.pane_configuration.clone()
     }
 
+    /// 群名。它是群 JSON 存档的文件名键，快照/恢复都靠它定位同一个群。
+    pub fn group_name(&self) -> &str {
+        &self.group_name
+    }
+
     /// 处理编辑器事件（输入 @ 补全 / Enter 发送 / 上下键选候选）。
     fn handle_editor_event(&mut self, event: &EditorEvent, ctx: &mut ViewContext<Self>) {
         match event {

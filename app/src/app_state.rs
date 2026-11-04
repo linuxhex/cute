@@ -294,12 +294,16 @@ pub enum CodeReviewPaneSnapshot {
     },
 }
 
-/// Snapshot for an Agent Group chat pane. The group's members, messages, and
-/// shared worktree are persisted in the SQLite `agent_group_panes` table keyed by
-/// `pane_node_id`; this snapshot only carries the identity needed to re-open it.
+/// Snapshot for an Agent Group chat pane.
+///
+/// 成员、消息、worktree 存在群自己的 JSON 存档里（以 `group_name` 命名文件），
+/// SQLite 的 `agent_group_panes` 表只负责记住"这个 pane 属于哪个群"。
+/// 此前 `pane_node_id` 恒为空占位、不落盘群名，恢复时所有群都会变成
+/// `Group #0` 并互相覆盖存档——所以这里必须带上 `group_name`。
 #[derive(Clone, Debug, PartialEq)]
 pub struct AgentGroupPaneSnapshot {
     pub pane_node_id: i32,
+    pub group_name: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

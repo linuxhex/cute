@@ -69,6 +69,13 @@ diesel::table! {
 }
 
 diesel::table! {
+    agent_group_panes (id) {
+        id -> Integer,
+        group_name -> Text,
+    }
+}
+
+diesel::table! {
     app (id) {
         id -> Nullable<Integer>,
         active_window_id -> Nullable<Integer>,

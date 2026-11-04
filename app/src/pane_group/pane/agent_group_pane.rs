@@ -52,12 +52,10 @@ impl AgentGroupPane {
         snapshot: &AgentGroupPaneSnapshot,
         ctx: &mut ViewContext<PaneGroup>,
     ) -> Result<Self, anyhow::Error> {
-        // TODO(agent-group): 从 DB 恢复群状态（成员、消息、worktree）
-        // 现在用占位名称
-        Ok(Self::new(
-            format!("Group #{}", snapshot.pane_node_id),
-            ctx,
-        ))
+        // 群成员/消息由群自己的 JSON 存档恢复（`AgentGroupModel::new` 按群名读取）。
+        // 之前这里用 "Group #<pane_node_id>" 占位，而 pane_node_id 恒为 0，
+        // 导致所有群恢复成同一个名字、共用同一份存档。
+        Ok(Self::new(snapshot.group_name.clone(), ctx))
     }
 }
 
@@ -92,10 +90,14 @@ impl PaneContent for AgentGroupPane {
         ctx.unsubscribe_to_view(&child);
     }
 
-    fn snapshot(&self, _ctx: &AppContext) -> LeafContents {
-        // TODO(agent-group): 保存群状态到 DB
+    fn snapshot(&self, ctx: &AppContext) -> LeafContents {
+        // 记住这个 pane 属于哪个群。群名是打开其 JSON 存档的唯一键，
+        // 丢掉它等于把整个群的成员和消息一起丢掉。
+        let group_name = self.view.as_ref(ctx).child(ctx).as_ref(ctx).group_name().to_string();
         LeafContents::AgentGroup(AgentGroupPaneSnapshot {
-            pane_node_id: 0, // placeholder
+            // 真实节点 id 由持久化层在写入时补齐，这里保留字段以兼容既有结构。
+            pane_node_id: 0,
+            group_name,
         })
     }
 

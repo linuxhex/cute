@@ -9,7 +9,8 @@ use cute_multi_agent_api::response_event::stream_finished;
 use cute_multi_agent_api::{self as api};
 
 use super::schema::{
-    active_mcp_servers, agent_conversations, agent_tasks, ai_document_panes, ai_memory_panes,
+    active_mcp_servers, agent_conversations, agent_group_panes, agent_tasks, ai_document_panes,
+    ai_memory_panes,
     ambient_agent_panes, app, blocks, cloud_objects_refreshes, code_pane_tabs, code_panes,
     code_review_panes, commands, current_user_information, env_var_collection_panes, folders,
     generic_string_objects, ignored_suggestions, mcp_environment_variables,
@@ -676,6 +677,21 @@ pub struct NewAmbientAgentPane {
     pub id: i32,
     pub uuid: Vec<u8>,
     pub task_id: Option<String>,
+}
+
+#[derive(Insertable)]
+#[diesel(table_name = agent_group_panes)]
+pub struct NewAgentGroupPane {
+    pub id: i32,
+    pub group_name: String,
+}
+
+#[derive(Identifiable, Queryable, Selectable)]
+#[diesel(table_name = agent_group_panes)]
+#[diesel(primary_key(id))]
+pub struct AgentGroupPane {
+    pub id: i32,
+    pub group_name: String,
 }
 
 #[derive(Insertable)]
