@@ -16,6 +16,12 @@
 - 最后 5 处适配：macOS 光标移动改用 `CGDisplayMoveCursorToPoint`；X11 该未使用功能改为返回 `NotSupported`；删除 core-graphics 中相关绑定；移除 tokenizer 词表两条英文词；删除可再生的 yarn.lock
 - 验证：`cargo check --workspace` 通过；`cargo build --release --bin cute` 通过；启动冒烟测试进程存活
 
+## 2026-11-04 P0 代码健康治理（3）终端块滚动保留 + 查询索引
+
+- 索引：新增迁移 `2026-11-04-100000_add_session_restore_indexes`，为 `blocks(pane_leaf_uuid)`、`tabs(window_id)`、`pane_nodes(tab_id)` 建索引。实测 `EXPLAIN QUERY PLAN` 从 `SCAN` 变为 `SEARCH ... USING INDEX`；50 万行合成数据上单次查询 19ms → 1ms
+- 滚动保留：启动时（迁移之后、writer 线程启动之前）删除 `completed_ts` 早于 30 天的终端块，`freelist_count` 超过 2048 页时执行一次 `VACUUM` 回收磁盘。`completed_ts` 为空的块不参与清理，避免误删当前会话
+- 实测：真实库 84MB（743 块，99% 为 30 天前数据）→ 删除 669 块后 VACUUM，库文件 1.6MB，剩余 74 块；启动日志 `Pruned stale terminal blocks` / `Reclaimed SQLite disk space` 正常输出，会话恢复不受影响
+
 ## 2026-11-04 P0 代码健康治理（1）会话读取加事务
 
 - `app/src/persistence/sqlite.rs`：`read_sqlite_data` 用单个 `conn.transaction` 包住整段快照读取（原逻辑抽为 `read_sqlite_data_inner`）。此前跨 windows/tabs/pane_nodes/pane_leaves/panels 的多表查询之间无一致性保证，中途失败会留下"半截"恢复数据并当作有效状态使用；现在要么读到完整快照，要么整体回退

@@ -362,7 +362,67 @@ fn setup_database(database_path: &Path) -> Result<SqliteConnection> {
     conn.run_pending_migrations(persistence::MIGRATIONS)
         .map_err(|e| anyhow!(e))
         .context("Failed to perform migrations")?;
+
+    // 迁移完成后再做数据滚动清理，避免旧库里缺少新列时误删。
+    prune_stale_blocks(&mut conn)?;
     Ok(conn)
+}
+
+/// 终端块只增不减：实测单库 743 块占 55MB，其中 99% 是 30 天前的历史输出。
+/// 会话恢复只关心"最近在用的"历史，因此启动时滚动保留最近 [`BLOCK_RETENTION_DAYS`] 天。
+/// 没有 `completed_ts` 的行（进行中/异常中断的块）不参与清理，避免误删当前会话数据。
+const BLOCK_RETENTION_DAYS: i64 = 30;
+
+/// 删除后只有空闲页超过这个数量才做一次 `VACUUM` 回收磁盘，避免每次启动都全库重写。
+/// SQLite 默认页大小 4096 字节，2048 页约 8MB。
+const VACUUM_THRESHOLD_PAGES: i64 = 2048;
+
+/// `PRAGMA freelist_count` 返回的列名就是 `freelist_count`，`QueryableByName` 按列名取值。
+#[derive(QueryableByName)]
+struct FreelistCountRow {
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    freelist_count: i64,
+}
+
+fn prune_stale_blocks(conn: &mut SqliteConnection) -> Result<()> {
+    let deleted = diesel::sql_query(
+        "DELETE FROM blocks WHERE completed_ts IS NOT NULL AND completed_ts < datetime('now', ?)",
+    )
+    .bind::<diesel::sql_types::Text, _>(format!("-{BLOCK_RETENTION_DAYS} days"))
+    .execute(conn)
+    .map_err(|e| anyhow!(e))
+    .context("Failed to prune stale blocks")?;
+
+    // 空闲页检查与删除解耦：上一次启动可能删了行却没来得及回收（例如中途被杀），
+    // 只要空闲页仍然超标，本次启动就该补做一次回收。
+    // 读不到空闲页数时不阻塞启动，但必须留下日志：静默吞掉会让"清理了却没回收"变得无从察觉。
+    let freed_pages = match diesel::sql_query("PRAGMA freelist_count").get_result::<FreelistCountRow>(conn)
+    {
+        Ok(row) => row.freelist_count,
+        Err(err) => {
+            log::warn!("Failed to read SQLite freelist count: {err:?}");
+            0
+        }
+    };
+
+    if deleted > 0 {
+        safe_info!(
+            safe: ("Pruned stale terminal blocks"),
+            full: (
+                "Pruned {deleted} terminal blocks older than {BLOCK_RETENTION_DAYS} days; {freed_pages} pages free"
+            )
+        );
+    }
+
+    if freed_pages >= VACUUM_THRESHOLD_PAGES {
+        // VACUUM 不能在事务内执行；此时 SQLite writer 线程尚未启动，不存在并发写。
+        conn.batch_execute("VACUUM")
+            .map_err(|e| anyhow!(e))
+            .context("Failed to reclaim space after pruning blocks")?;
+        log::info!("Reclaimed SQLite disk space after pruning old blocks");
+    }
+
+    Ok(())
 }
 
 #[derive(QueryableByName)]
