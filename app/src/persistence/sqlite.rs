@@ -1626,45 +1626,52 @@ fn upsert_workspace_language_server(
     use schema::workspace_metadata::dsl::*;
     let path_string = workspace_path.to_string_lossy().to_string();
 
-    // Try to find existing workspace
-    let metadata = workspace_metadata
-        .filter(repo_path.eq(&path_string))
-        .first::<WorkspaceMetadataModel>(conn)
-        .optional()?
-        .ok_or(anyhow::anyhow!("Can't find workspace for path"))?;
+    // 多步操作（先查 workspace_metadata，再查/改 workspace_language_server），需要事务保证一致性
+    conn.transaction::<(), anyhow::Error, _>(|conn| {
+        // Try to find existing workspace
+        let metadata = workspace_metadata
+            .filter(repo_path.eq(&path_string))
+            .first::<WorkspaceMetadataModel>(conn)
+            .optional()
+            .map_err(|e| anyhow::anyhow!(e))?
+            .ok_or(anyhow::anyhow!("Can't find workspace for path"))?;
 
-    let ws_id = metadata.id;
-    let server_name = serde_json::to_string(&server_type)?;
+        let ws_id = metadata.id;
+        let server_name = serde_json::to_string(&server_type)?;
 
-    // Now upsert the language server setting
-    // Check if record already exists
-    let existing = workspace_language_server
-        .filter(workspace_id.eq(ws_id))
-        .filter(language_server_name.eq(server_name.clone()))
-        .first::<model::WorkspaceLanguageServer>(conn)
-        .optional()?;
+        // Now upsert the language server setting
+        // Check if record already exists
+        let existing = workspace_language_server
+            .filter(workspace_id.eq(ws_id))
+            .filter(language_server_name.eq(server_name.clone()))
+            .first::<model::WorkspaceLanguageServer>(conn)
+            .optional()
+            .map_err(|e| anyhow::anyhow!(e))?;
 
-    let enablement_str = serde_json::to_string(&enablement)?;
+        let enablement_str = serde_json::to_string(&enablement)?;
 
-    if let Some(existing_record) = existing {
-        // Update existing record
-        diesel::update(workspace_language_server.find(existing_record.id))
-            .set(enabled.eq(enablement_str))
-            .execute(conn)?;
-    } else {
-        // Insert new record
-        let new_language_server = model::NewWorkspaceLanguageServer {
-            workspace_id: ws_id,
-            language_server_name: server_name,
-            enabled: enablement_str.to_string(),
-        };
+        if let Some(existing_record) = existing {
+            // Update existing record
+            diesel::update(workspace_language_server.find(existing_record.id))
+                .set(enabled.eq(enablement_str))
+                .execute(conn)
+                .map_err(|e| anyhow::anyhow!(e))?;
+        } else {
+            // Insert new record
+            let new_language_server = model::NewWorkspaceLanguageServer {
+                workspace_id: ws_id,
+                language_server_name: server_name,
+                enabled: enablement_str.to_string(),
+            };
 
-        diesel::insert_into(workspace_language_server)
-            .values(&new_language_server)
-            .execute(conn)?;
-    }
+            diesel::insert_into(workspace_language_server)
+                .values(&new_language_server)
+                .execute(conn)
+                .map_err(|e| anyhow::anyhow!(e))?;
+        }
 
-    Ok(())
+        Ok(())
+    })
 }
 
 fn delete_codebase_index_metadata(conn: &mut SqliteConnection, index_path: &Path) -> Result<()> {
@@ -2060,143 +2067,146 @@ fn upsert_cloud_object(
     };
     use super::model::{NewObjectMetadata, NewObjectPermissions};
 
-    let (subject_type_value, subject_id_value, subject_uid_value) =
-        match cloud_object_permissions.owner {
-            Owner::User { user_uid } => ("USER", Some(user_uid.to_string()), user_uid.to_string()),
-            Owner::Team { team_uid } => ("TEAM", None, team_uid.to_string()),
-        };
-    let permissions_ts = cloud_object_permissions
-        .permissions_last_updated_ts
-        .map(|ts| ts.timestamp_micros());
+    // 跨两张表（object_metadata + object_permissions）的多步操作，需要事务保证一致性
+    conn.transaction::<(), Error, _>(|conn| {
+        let (subject_type_value, subject_id_value, subject_uid_value) =
+            match cloud_object_permissions.owner {
+                Owner::User { user_uid } => ("USER", Some(user_uid.to_string()), user_uid.to_string()),
+                Owner::Team { team_uid } => ("TEAM", None, team_uid.to_string()),
+            };
+        let permissions_ts = cloud_object_permissions
+            .permissions_last_updated_ts
+            .map(|ts| ts.timestamp_micros());
 
-    let revision = cloud_object_metadata
-        .revision
-        .as_ref()
-        .map(|r| r.timestamp_micros());
-    let has_pending_content_changes = cloud_object_metadata.has_pending_content_changes();
+        let revision = cloud_object_metadata
+            .revision
+            .as_ref()
+            .map(|r| r.timestamp_micros());
+        let has_pending_content_changes = cloud_object_metadata.has_pending_content_changes();
 
-    let hashed_sync_id = sync_id.sqlite_uid_hash(cloud_object_type.into());
-    let metadata_filter = object_metadata
-        .filter(client_id.eq(Some(hashed_sync_id.as_str())))
-        .or_filter(server_id.eq(Some(hashed_sync_id.as_str())));
-    let metadata: Option<ObjectMetadata> = metadata_filter.first(conn).ok();
+        let hashed_sync_id = sync_id.sqlite_uid_hash(cloud_object_type.into());
+        let metadata_filter = object_metadata
+            .filter(client_id.eq(Some(hashed_sync_id.as_str())))
+            .or_filter(server_id.eq(Some(hashed_sync_id.as_str())));
+        let metadata: Option<ObjectMetadata> = metadata_filter.first(conn).ok();
 
-    match metadata {
-        Some(metadata) => {
-            update_object_fn(conn, metadata.shareable_object_id)?;
+        match metadata {
+            Some(metadata) => {
+                update_object_fn(conn, metadata.shareable_object_id)?;
 
-            let metadata_last_updated_at = cloud_object_metadata
-                .metadata_last_updated_ts
-                .map(|ts| ts.timestamp_micros());
-            let trashed_timestamp = cloud_object_metadata
-                .trashed_ts
-                .map(|ts| ts.timestamp_micros());
-            let folder_id_str = cloud_object_metadata
-                .folder_id
-                .map(|folder_sync_id| folder_sync_id.sqlite_uid_hash(ObjectIdType::Folder));
+                let metadata_last_updated_at = cloud_object_metadata
+                    .metadata_last_updated_ts
+                    .map(|ts| ts.timestamp_micros());
+                let trashed_timestamp = cloud_object_metadata
+                    .trashed_ts
+                    .map(|ts| ts.timestamp_micros());
+                let folder_id_str = cloud_object_metadata
+                    .folder_id
+                    .map(|folder_sync_id| folder_sync_id.sqlite_uid_hash(ObjectIdType::Folder));
 
-            diesel::update(metadata_filter)
-                .set((
-                    revision_ts.eq(revision),
-                    is_pending.eq(has_pending_content_changes),
-                    last_editor_uid.eq(cloud_object_metadata.last_editor_uid.clone()),
-                ))
-                .execute(conn)?;
-
-            if !cloud_object_metadata
-                .pending_changes_statuses
-                .has_pending_metadata_change
-            {
                 diesel::update(metadata_filter)
                     .set((
-                        metadata_last_updated_ts.eq(metadata_last_updated_at),
-                        trashed_ts.eq(trashed_timestamp),
-                        folder_id.eq(folder_id_str),
-                        current_editor.eq(cloud_object_metadata.current_editor_uid.clone()),
+                        revision_ts.eq(revision),
+                        is_pending.eq(has_pending_content_changes),
+                        last_editor_uid.eq(cloud_object_metadata.last_editor_uid.clone()),
                     ))
                     .execute(conn)?;
-            }
 
-            if !cloud_object_metadata
-                .pending_changes_statuses
-                .has_pending_permissions_change
-            {
-                let permissions_filter =
-                    object_permissions.filter(object_metadata_id.eq(metadata.id));
-                diesel::update(permissions_filter)
-                    .set((
-                        subject_type.eq(subject_type_value),
-                        subject_id.eq(subject_id_value),
-                        subject_uid.eq(subject_uid_value),
-                        permissions_last_updated_at.eq(permissions_ts),
-                        object_guests.eq(None::<Vec<u8>>),
-                        anyone_with_link_access_level.eq(None::<String>),
-                        anyone_with_link_source.eq(None::<Vec<u8>>),
-                    ))
+                if !cloud_object_metadata
+                    .pending_changes_statuses
+                    .has_pending_metadata_change
+                {
+                    diesel::update(metadata_filter)
+                        .set((
+                            metadata_last_updated_ts.eq(metadata_last_updated_at),
+                            trashed_ts.eq(trashed_timestamp),
+                            folder_id.eq(folder_id_str),
+                            current_editor.eq(cloud_object_metadata.current_editor_uid.clone()),
+                        ))
+                        .execute(conn)?;
+                }
+
+                if !cloud_object_metadata
+                    .pending_changes_statuses
+                    .has_pending_permissions_change
+                {
+                    let permissions_filter =
+                        object_permissions.filter(object_metadata_id.eq(metadata.id));
+                    diesel::update(permissions_filter)
+                        .set((
+                            subject_type.eq(subject_type_value),
+                            subject_id.eq(subject_id_value),
+                            subject_uid.eq(subject_uid_value),
+                            permissions_last_updated_at.eq(permissions_ts),
+                            object_guests.eq(None::<Vec<u8>>),
+                            anyone_with_link_access_level.eq(None::<String>),
+                            anyone_with_link_source.eq(None::<Vec<u8>>),
+                        ))
+                        .execute(conn)?;
+                }
+            }
+            None => {
+                let object_id = create_object_fn(conn)?;
+
+                let mut new_object_metadata = NewObjectMetadata {
+                    object_type: cloud_object_type.sqlite_object_type_as_str().to_string(),
+                    revision_ts: revision,
+                    shareable_object_id: object_id,
+                    is_pending: has_pending_content_changes,
+                    retry_count: 0,
+                    author_id: None,
+                    client_id: None,
+                    server_id: None,
+                    metadata_last_updated_ts: cloud_object_metadata
+                        .metadata_last_updated_ts
+                        .map(|ts| ts.timestamp_micros()),
+                    trashed_ts: cloud_object_metadata
+                        .trashed_ts
+                        .map(|ts| ts.timestamp_micros()),
+                    folder_id: cloud_object_metadata
+                        .folder_id
+                        .map(|sync_id| sync_id.sqlite_uid_hash(ObjectIdType::Folder)),
+                    is_welcome_object: cloud_object_metadata.is_welcome_object,
+                    creator_uid: cloud_object_metadata.creator_uid.clone(),
+                    last_editor_uid: cloud_object_metadata.last_editor_uid.clone(),
+                    current_editor: cloud_object_metadata.current_editor_uid.clone(),
+                };
+
+                match sync_id {
+                    SyncId::ClientId(_) => {
+                        new_object_metadata.client_id = Some(hashed_sync_id.clone());
+                    }
+                    SyncId::ServerId(_) => {
+                        new_object_metadata.server_id = Some(hashed_sync_id.clone());
+                    }
+                }
+                diesel::insert_into(object_metadata)
+                    .values(new_object_metadata)
+                    .execute(conn)?;
+
+                let metadata_id: i32 = object_metadata
+                    .select(schema::object_metadata::dsl::id)
+                    .order(schema::object_metadata::dsl::id.desc())
+                    .first(conn)?;
+
+                let new_object_permissions = NewObjectPermissions {
+                    object_metadata_id: metadata_id,
+                    subject_type: subject_type_value.to_owned(),
+                    subject_id: subject_id_value,
+                    subject_uid: subject_uid_value,
+                    permissions_last_updated_at: permissions_ts,
+                    object_guests: None,
+                    anyone_with_link_access_level: None,
+                    anyone_with_link_source: None,
+                };
+                diesel::insert_into(object_permissions)
+                    .values(new_object_permissions)
                     .execute(conn)?;
             }
         }
-        None => {
-            let object_id = create_object_fn(conn)?;
 
-            let mut new_object_metadata = NewObjectMetadata {
-                object_type: cloud_object_type.sqlite_object_type_as_str().to_string(),
-                revision_ts: revision,
-                shareable_object_id: object_id,
-                is_pending: has_pending_content_changes,
-                retry_count: 0,
-                author_id: None,
-                client_id: None,
-                server_id: None,
-                metadata_last_updated_ts: cloud_object_metadata
-                    .metadata_last_updated_ts
-                    .map(|ts| ts.timestamp_micros()),
-                trashed_ts: cloud_object_metadata
-                    .trashed_ts
-                    .map(|ts| ts.timestamp_micros()),
-                folder_id: cloud_object_metadata
-                    .folder_id
-                    .map(|sync_id| sync_id.sqlite_uid_hash(ObjectIdType::Folder)),
-                is_welcome_object: cloud_object_metadata.is_welcome_object,
-                creator_uid: cloud_object_metadata.creator_uid.clone(),
-                last_editor_uid: cloud_object_metadata.last_editor_uid.clone(),
-                current_editor: cloud_object_metadata.current_editor_uid.clone(),
-            };
-
-            match sync_id {
-                SyncId::ClientId(_) => {
-                    new_object_metadata.client_id = Some(hashed_sync_id.clone());
-                }
-                SyncId::ServerId(_) => {
-                    new_object_metadata.server_id = Some(hashed_sync_id.clone());
-                }
-            }
-            diesel::insert_into(object_metadata)
-                .values(new_object_metadata)
-                .execute(conn)?;
-
-            let metadata_id: i32 = object_metadata
-                .select(schema::object_metadata::dsl::id)
-                .order(schema::object_metadata::dsl::id.desc())
-                .first(conn)?;
-
-            let new_object_permissions = NewObjectPermissions {
-                object_metadata_id: metadata_id,
-                subject_type: subject_type_value.to_owned(),
-                subject_id: subject_id_value,
-                subject_uid: subject_uid_value,
-                permissions_last_updated_at: permissions_ts,
-                object_guests: None,
-                anyone_with_link_access_level: None,
-                anyone_with_link_source: None,
-            };
-            diesel::insert_into(object_permissions)
-                .values(new_object_permissions)
-                .execute(conn)?;
-        }
-    }
-
-    Ok(())
+        Ok(())
+    })
 }
 
 fn upsert_generic_string_objects(
