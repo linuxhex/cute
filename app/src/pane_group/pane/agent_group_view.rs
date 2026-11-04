@@ -353,6 +353,10 @@ impl AgentGroupView {
     fn refresh_mention_query(&mut self, ctx: &mut ViewContext<Self>) {
         let text = self.input_editor.as_ref(ctx).buffer_text(ctx);
         let query = trailing_mention_query(&text);
+        // 每敲一个字符都会走到这里；只有补全状态真的变了才触发整树重渲染，
+        // 否则普通打字（不含 @）也会无谓地重建整条消息列表。
+        let before_query = self.mention_query.clone();
+        let before_candidates = self.mention_candidates.clone();
         match query {
             Some(q) => {
                 let candidates = self.model.as_ref(ctx).mention_candidates(&q);
@@ -373,7 +377,9 @@ impl AgentGroupView {
                 self.mention_candidates.clear();
             }
         }
-        ctx.notify();
+        if self.mention_query != before_query || self.mention_candidates != before_candidates {
+            ctx.notify();
+        }
     }
 
     /// 选中第 idx 个候选：把输入框末尾的 `@前缀` 替换成 `@名字 `，并关闭补全。
@@ -1104,7 +1110,12 @@ impl AgentGroupView {
     }
 
     /// 渲染单条消息：头像 + (名字 + 气泡) 的行布局。    /// 渲染单条消息：头像 + (名字 + 气泡) 的行布局。
-    fn render_message(&self, msg: &cute_agent_group::GroupMessage, app: &AppContext) -> Box<dyn Element> {
+    fn render_message(
+        &self,
+        msg: &cute_agent_group::GroupMessage,
+        app: &AppContext,
+        aliases: &[String],
+    ) -> Box<dyn Element> {
         let theme = Appearance::as_ref(app).theme();
         let group = &self.model.as_ref(app).group;
 
@@ -1178,7 +1189,7 @@ impl AgentGroupView {
 
         // 气泡内容：解析 @ 提及，渲染成高亮标签（像钉钉那样）；
         // 带截图时在文字下方放缩略图（点不开大图，P1 再接 Lightbox）。
-        let text_content = self.render_message_content(&msg.content, bubble_fg.into_solid(), app);
+        let text_content = self.render_message_content(&msg.content, bubble_fg.into_solid(), app, aliases);
         let bubble_content: Box<dyn cuteui::Element> = if msg.image_paths.is_empty() {
             text_content
         } else {
@@ -1266,10 +1277,10 @@ impl AgentGroupView {
         content: &str,
         fg: cuteui::color::ColorU,
         app: &AppContext,
+        aliases: &[String],
     ) -> Box<dyn Element> {
         let appearance = Appearance::as_ref(app);
         let cleaned = strip_markdown(content);
-        let aliases = self.model.as_ref(app).mention_aliases();
 
         // 扫描文本：遇到 @ 且后面（允许最多 4 个 emoji/空格装饰）紧跟已知成员名/中文标题，
         // 或括号里写了真名（`@⚙️ 后端工程师 (backend)`），就切成高亮片段。
@@ -1834,8 +1845,11 @@ impl View for AgentGroupView {
         // Direct 消息用弱化样式（「🤫 对 X 说」+ 深色气泡）展示，既不打断主线，
         // 又能让用户看到 agent 之间的协作过程——此前它们只写进 direct_conversations、
         // 从不参与渲染，界面表现就是"agent 在干活但没有反应"。
+        // 别名表每帧只算一次：它要遍历成员、拼中文标题并排序，
+        // 逐条消息重复计算是长会话渲染的主要常数开销之一。
+        let mention_aliases = self.model.as_ref(app).mention_aliases();
         for msg in group.timeline_messages(TIMELINE_MESSAGE_LIMIT) {
-            messages_column.add_child(self.render_message(msg, app));
+            messages_column.add_child(self.render_message(msg, app, &mention_aliases));
         }
 
         // 选区链：SelectableArea 的 child 必须实现 SelectableElement。
