@@ -1158,7 +1158,8 @@ impl WindowDelegate {
             x: logical_cursor_position.x + window_position.x,
             y: logical_cursor_position.y + window_position.y,
         };
-        CGDisplay::warp_mouse_cursor_position(point)
+        CGDisplay::main()
+            .move_cursor_to_point(point)
             .map_err(|e| ExternalError::Os(os_error!(OsError::CGError(e))))?;
         CGDisplay::associate_mouse_and_mouse_cursor_position(true)
             .map_err(|e| ExternalError::Os(os_error!(OsError::CGError(e))))?;

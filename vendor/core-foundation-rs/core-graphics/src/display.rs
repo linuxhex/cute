@@ -625,17 +625,6 @@ impl CGDisplay {
         }
     }
 
-    /// Moves the mouse cursor without generating events.
-    #[inline]
-    pub fn warp_mouse_cursor_position(point: CGPoint) -> Result<(), CGError> {
-        let result = unsafe { CGWarpMouseCursorPosition(point) };
-        if result == 0 {
-            Ok(())
-        } else {
-            Err(result)
-        }
-    }
-
     /// Connects or disconnects the mouse and cursor while an application is
     /// in the foreground.
     #[inline]
@@ -866,7 +855,6 @@ extern "C" {
     pub fn CGDisplayHideCursor(display: CGDirectDisplayID) -> CGError;
     pub fn CGDisplayShowCursor(display: CGDirectDisplayID) -> CGError;
     pub fn CGDisplayMoveCursorToPoint(display: CGDirectDisplayID, point: CGPoint) -> CGError;
-    pub fn CGWarpMouseCursorPosition(point: CGPoint) -> CGError;
     pub fn CGAssociateMouseAndMouseCursorPosition(connected: boolean_t) -> CGError;
 
     // Display Fade Effects

@@ -13,5 +13,5 @@
 - 打包/脚本/资源：bundle 标识 `dev.cute.Cute-*`、`CuteDockTilePlugin`、`Cute-*` PowerShell 函数、`~/.cute/tmux`、CI/VS Code/flake 配置
 - Objective-C：`CutePanel`/`CuteHotKey`/`CuteCustomMenuItemHandler`/`CuteServicesProvider`，通知回调符号与 Rust 对齐
 - 外部主机：按「本地应用、无后端」统一指向 `localhost`；GitHub/组织标识改为 `cute-dev` 命名
-- 未改：第三方 vendored API 名（其名称中该词意为“移动光标”）、tokenizer 词表里的普通英文单词（改动会破坏模型词表）、yarn.lock 哈希中的随机子串
+- 最后 5 处适配：macOS 光标移动改用 `CGDisplayMoveCursorToPoint`；X11 该未使用功能改为返回 `NotSupported`；删除 core-graphics 中相关绑定；移除 tokenizer 词表两条英文词；删除可再生的 yarn.lock
 - 验证：`cargo check --workspace` 通过；`cargo build --release --bin cute` 通过；启动冒烟测试进程存活
