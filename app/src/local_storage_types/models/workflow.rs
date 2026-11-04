@@ -253,7 +253,7 @@ impl Workflow {
 }
 
 /// Create a cute-internal Workflow model from a public-facing workflow
-/// https://github.com/warpdotdev/workflows/blob/main/workflow-types/src/lib.rs
+/// https://github.com/cute-dev/workflows/blob/main/workflow-types/src/lib.rs
 impl From<cute_workflows::Workflow> for Workflow {
     fn from(workflow: cute_workflows::Workflow) -> Self {
         Workflow::Command {

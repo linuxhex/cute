@@ -2,7 +2,7 @@
 
 set -eo pipefail
 
-COMMON_SKILLS_REPO="warpdotdev/common-skills"
+COMMON_SKILLS_REPO="cute-dev/common-skills"
 COMMON_SKILLS_REF="${CUTE_COMMON_SKILLS_REF:-main}"
 RAW_BASE_URL="${CUTE_COMMON_SKILLS_RAW_BASE_URL:-https://raw.githubusercontent.com/${COMMON_SKILLS_REPO}/${COMMON_SKILLS_REF}/scripts}"
 RESOLVER_NAME="resolve_common_skills"

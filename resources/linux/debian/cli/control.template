@@ -5,7 +5,7 @@ Depends: zlib1g
 Priority: optional
 Architecture: @@ARCH@@
 Maintainer: Cute Linux Maintainers <linux-maintainers@cute.dev>
-Homepage: https://warp.dev/
+Homepage: https://localhost/
 Replaces: cute-cli@@CHANNEL_SUFFIX@@ (<< @@VERSION@@), oz (= 0.2026.02.09.06.06.stable.00), oz (= 0.2026.02.09.06.06.stable.02), oz (= 0.2026.02.10.11.37.stable.00), oz (= 0.2026.02.10.11.37.stable.01), oz (= 0.2026.02.11.08.23.stable.00)
 Conflicts: cute-cli@@CHANNEL_SUFFIX@@ (<< @@VERSION@@), oz (= 0.2026.02.09.06.06.stable.00), oz (= 0.2026.02.09.06.06.stable.02), oz (= 0.2026.02.10.11.37.stable.00), oz (= 0.2026.02.10.11.37.stable.01), oz (= 0.2026.02.11.08.23.stable.00)
 Description: The orchestration platform for cloud agents

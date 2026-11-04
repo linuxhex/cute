@@ -132,7 +132,7 @@ jobs:
         uses: getsentry/action-release@5657c9e888b4e2cc85f4d29143ea4131fde4a73a # v3.6.0
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_RELEASE_TOKEN }}
-          SENTRY_ORG: warpdotdev
+          SENTRY_ORG: cute-dev
           SENTRY_PROJECT: ${{ steps.get-config.outputs.sentry_project }}
         with:
           environment: ${{ steps.get-config.outputs.sentry_environment }}
@@ -242,7 +242,7 @@ jobs:
         uses: matbour/setup-sentry-cli@3e938c54b3018bdd019973689ef984e033b0454b # v2.0.0
         with:
           token: ${{ secrets.SENTRY_RELEASE_TOKEN }}
-          organization: warpdotdev
+          organization: cute-dev
           project: ${{ steps.get-config.outputs.sentry_project }}
 
       - name: Upload debug symbols from frameworks to Sentry
@@ -347,7 +347,7 @@ jobs:
         uses: matbour/setup-sentry-cli@3e938c54b3018bdd019973689ef984e033b0454b # v2.0.0
         with:
           token: ${{ secrets.SENTRY_RELEASE_TOKEN }}
-          organization: warpdotdev
+          organization: cute-dev
           project: ${{ steps.get-config.outputs.sentry_project }}
 
       - name: Upload debugging symbols to Sentry
@@ -524,7 +524,7 @@ jobs:
         uses: matbour/setup-sentry-cli@3e938c54b3018bdd019973689ef984e033b0454b # v2.0.0
         with:
           token: ${{ secrets.SENTRY_RELEASE_TOKEN }}
-          organization: warpdotdev
+          organization: cute-dev
           project: ${{ steps.get-config.outputs.sentry_project }}
 
       - name: Upload debugging symbols to Sentry
@@ -651,7 +651,7 @@ jobs:
         uses: matbour/setup-sentry-cli@3e938c54b3018bdd019973689ef984e033b0454b # v2.0.0
         with:
           token: ${{ secrets.SENTRY_RELEASE_TOKEN }}
-          organization: warpdotdev
+          organization: cute-dev
           project: ${{ steps.get-config.outputs.sentry_project }}
 
       - name: Upload debugging symbols to Sentry
@@ -807,7 +807,7 @@ jobs:
         uses: matbour/setup-sentry-cli@3e938c54b3018bdd019973689ef984e033b0454b # v2.0.0
         with:
           token: ${{ secrets.SENTRY_RELEASE_TOKEN }}
-          organization: warpdotdev
+          organization: cute-dev
           project: ${{ steps.get-config.outputs.sentry_project }}
 
       - name: Upload debugging symbols to Sentry
@@ -1074,7 +1074,7 @@ jobs:
         uses: matbour/setup-sentry-cli@3e938c54b3018bdd019973689ef984e033b0454b # v2.0.0
         with:
           token: ${{ secrets.SENTRY_RELEASE_TOKEN }}
-          organization: warpdotdev
+          organization: cute-dev
           project: ${{ steps.get-config.outputs.sentry_project }}
 
       # Install gcc 10, as gcc 9.5 has a bug with memcmp that is incompatible
@@ -1350,7 +1350,7 @@ jobs:
         uses: matbour/setup-sentry-cli@3e938c54b3018bdd019973689ef984e033b0454b # v2.0.0
         with:
           token: ${{ secrets.SENTRY_RELEASE_TOKEN }}
-          organization: warpdotdev
+          organization: cute-dev
           project: ${{ steps.get-config.outputs.sentry_project }}
 
       - name: Upload debugging symbols to Sentry
@@ -1432,8 +1432,8 @@ jobs:
             runner: windows-latest-large
     env:
       TRUSTED_SIGNING_ENDPOINT: https://eus.codesigning.azure.net/
-      TRUSTED_SIGNING_ACCOUNT: warpdotdev
-      TRUSTED_SIGNING_CERT_PROFILE: warpterminal
+      TRUSTED_SIGNING_ACCOUNT: cute-dev
+      TRUSTED_SIGNING_CERT_PROFILE: cuteterminal
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
 
@@ -1490,7 +1490,7 @@ jobs:
       # We locate them so ISCC can call signtool during compilation to sign the inner setup engine
       # (the file extracted to %TEMP% at runtime). This prevents Defender ASR rule D4F940AB from
       # blocking the installer in enterprise environments. See this issue:
-      # https://github.com/warpdotdev/Warp/issues/8794
+      # https://github.com/cute-dev/Cute/issues/8794
       - name: Build sign-tool command for Inno Setup
         id: setup_signing
         shell: pwsh
@@ -1528,7 +1528,7 @@ jobs:
         uses: matbour/setup-sentry-cli@3e938c54b3018bdd019973689ef984e033b0454b # v2.0.0
         with:
           token: ${{ secrets.SENTRY_RELEASE_TOKEN }}
-          organization: warpdotdev
+          organization: cute-dev
           project: ${{ steps.get-config.outputs.sentry_project }}
 
       - name: Upload binary to Sentry
@@ -1676,7 +1676,7 @@ jobs:
       # daily dev cuts and preview RCs.
       - name: Generate changelog via Oz (stable only)
         if: inputs.channel == 'stable'
-        uses: warpdotdev/oz-agent-action@ce1621abf6a8ed8afdd4e4cc994545ede8fe1c6f # main
+        uses: cute-dev/oz-agent-action@ce1621abf6a8ed8afdd4e4cc994545ede8fe1c6f # main
         with:
           prompt: |
             Generate a changelog draft for the ${{ inputs.channel }} channel, release tag ${{ needs.prepare_release.outputs.release_tag }}.
@@ -1720,7 +1720,7 @@ jobs:
       - name: Generate changelog via legacy action (non-stable only)
         if: inputs.channel != 'stable'
         id: legacy_changelog
-        uses: warpdotdev/generate-changelog@70f534c1e030dafb45046ae57e4aa4d43a2f5c84 # main
+        uses: cute-dev/generate-changelog@70f534c1e030dafb45046ae57e4aa4d43a2f5c84 # main
         with:
           channel: ${{ inputs.channel }}
           github_auth_token: ${{ steps.github_app_auth.outputs.token }}

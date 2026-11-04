@@ -43,7 +43,7 @@ use crate::terminal::view::TerminalAction;
 use crate::terminal::{self, prompt, TerminalModel};
 use crate::util::time_format::format_approx_duration_from_now_utc;
 
-const CLOUD_AGENT_DOCS_URL: &str = "https://docs.warp.dev/agent-platform/cloud-agents/overview";
+const CLOUD_AGENT_DOCS_URL: &str = "https://localhost/agent-platform/cloud-agents/overview";
 
 const MAX_RECENT_CONVERSATION_COUNT: usize = 3;
 

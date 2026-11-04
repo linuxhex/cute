@@ -3,7 +3,7 @@ name: Install npm package from GitHub directly
 command: "npm install {{repo}}#{{branch}}"
 tags:
   - npm
-description: "Installs an NPM package from GitHub by specifying the repo and branch. For example, if the repo was `warpdotdev/warp`. the command would be `npm install warpdotdev/warp#main`."
+description: "Installs an NPM package from GitHub by specifying the repo and branch. For example, if the repo was `cute-dev/cute`. the command would be `npm install cute-dev/cute#main`."
 arguments:
   - name: repo
     description: "The name of the GitHub repository. For example,  \"visionmedia/express\""

@@ -8,4 +8,4 @@ if [[ -f $XDG_CONFIG_HOME/cute-terminal@@CHANNEL_SUFFIX@@-flags.conf ]]; then
 fi
 
 # Launch
-exec /opt/warpdotdev/cute-terminal@@CHANNEL_SUFFIX@@/@@BINARY_NAME@@ $CUTE_USER_FLAGS "$@"
+exec /opt/cute-dev/cute-terminal@@CHANNEL_SUFFIX@@/@@BINARY_NAME@@ $CUTE_USER_FLAGS "$@"

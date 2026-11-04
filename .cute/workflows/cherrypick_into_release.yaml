@@ -9,7 +9,7 @@ command: |-
   git checkout -b $CP_BRANCH; 
   git pull; 
   git cherry-pick {{commit_hash}} && git push --set-upstream origin $CP_BRANCH --no-verify;
-  echo -e "\n\nCreate PR using this URL: https://github.com/warpdotdev/warp-internal/compare/${BRANCH_NAME}...${CP_BRANCH}?quick_pull=1&template=cherrypick.md"
+  echo -e "\n\nCreate PR using this URL: https://github.com/cute-dev/cute-internal/compare/${BRANCH_NAME}...${CP_BRANCH}?quick_pull=1&template=cherrypick.md"
 description: "Sets up a cherrypick of a commit (specified by hash) into the given release branch by creating a new local branch off of the release branch, performing the cherry-pick, and pushing the new branch to GitHub."
 arguments:
   - name: commit_hash

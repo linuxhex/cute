@@ -9,6 +9,6 @@ If you believe you've found a security vulnerability, please follow responsible 
 Instead, please report it through one of the following channels:
 
 - **Email:** [security@cute.dev](mailto:security@cute.dev)
-- **GitHub Security Advisory:** [Open a private advisory](https://github.com/warpdotdev/Warp/security/advisories/new)
+- **GitHub Security Advisory:** [Open a private advisory](https://github.com/cute-dev/Cute/security/advisories/new)
 
 We will acknowledge your report promptly and work with you to understand and resolve the issue as quickly as possible.

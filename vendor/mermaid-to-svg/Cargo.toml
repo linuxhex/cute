@@ -2,7 +2,7 @@
 name = "mermaid_to_svg"
 version = "0.1.0"
 edition = "2021"
-authors = ["Warp Team <dev@warp.dev>"]
+authors = ["Cute Team <dev@localhost>"]
 description = "Convert Mermaid diagram syntax to SVG"
 license = "MIT"
 

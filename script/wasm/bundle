@@ -21,7 +21,7 @@ CARGO_TARGET_DIR="$WORKSPACE_ROOT_DIR/target/wasm32-unknown-unknown"
 # By default we build dev bundles.
 RELEASE_CHANNEL="dev"
 # TODO: We should enable crash_reporting and before enabling for trusted testers.
-# https://linear.app/warpdotdev/issue/PLAT-428/crash-reporting-on-web
+# https://linear.app/cute-dev/issue/PLAT-428/crash-reporting-on-web
 FEATURES="release_bundle,gui"
 DEBUG=false
 

@@ -57,7 +57,7 @@ pub fn is_agent_supported(agent: &CLIAgent) -> bool {
 fn create_handler(agent: &CLIAgent) -> Option<Box<dyn CLIAgentSessionHandler>> {
     match agent {
         // Auggie and Pi are supported via community-maintained plugins
-        // (https://github.com/augmentmoogi/auggie-warp,
+        // (https://github.com/augmentmoogi/auggie-cute,
         // https://github.com/badlogic/pi-mono), which emit the same
         // structured OSC 777 events as the first-party Claude/OpenCode/Gemini
         // plugins. We don't ship install flows for them — we just listen.

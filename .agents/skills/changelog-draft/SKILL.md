@@ -52,7 +52,7 @@ The script outputs JSON to stdout with this structure:
   "prs": [
     {
       "number": 1234,
-      "url": "https://github.com/warpdotdev/warp/pull/1234",
+      "url": "https://github.com/cute-dev/cute/pull/1234",
       "title": "...",
       "author": "username",
       "body": "...",
@@ -66,7 +66,7 @@ The script outputs JSON to stdout with this structure:
       "source_repo": "cutedotdev/cute",
       "internal_pr": {
         "number": 25712,
-        "url": "https://github.com/warpdotdev/warp-internal/pull/25712",
+        "url": "https://github.com/cute-dev/cute-internal/pull/25712",
         "author": "cute-repo-sync[bot]",
         "title": "...",
         "repo": "cutedotdev/cute-internal"
@@ -136,7 +136,7 @@ Output JSON (only external reporters are included):
       "title": "Crash when opening large file",
       "reporter": "community-user",
       "reporter_url": "https://github.com/community-user",
-      "url": "https://github.com/warpdotdev/warp/issues/5678"
+      "url": "https://github.com/cute-dev/cute/issues/5678"
     }
   ]
 }
@@ -202,24 +202,24 @@ Write two files to `output_dir`:
 **Generated:** 2026-05-06T15:00:00Z
 
 ## New Features
-- Added dark mode ([#1234](https://github.com/warpdotdev/warp/pull/1234)) — [@external-contributor](https://github.com/external-contributor) ✨
+- Added dark mode ([#1234](https://github.com/cute-dev/cute/pull/1234)) — [@external-contributor](https://github.com/external-contributor) ✨
 
 ## Improvements
-- Faster tab switching ([#1235](https://github.com/warpdotdev/warp/pull/1235))
+- Faster tab switching ([#1235](https://github.com/cute-dev/cute/pull/1235))
 
 ## Bug Fixes
-- Fixed crash on startup ([#1236](https://github.com/warpdotdev/warp/pull/1236))
+- Fixed crash on startup ([#1236](https://github.com/cute-dev/cute/pull/1236))
 
 ## Oz Updates
-- Improved agent memory ([#1237](https://github.com/warpdotdev/warp/pull/1237))
+- Improved agent memory ([#1237](https://github.com/cute-dev/cute/pull/1237))
 
 ## Community
 ### Contributors
-- [@contributor1](https://github.com/contributor1) — [#1234](https://github.com/warpdotdev/warp/pull/1234)  ✨
+- [@contributor1](https://github.com/contributor1) — [#1234](https://github.com/cute-dev/cute/pull/1234)  ✨
 
 ### Issue Reporters
 Thanks to the community members who reported issues fixed in this release:
-- [@reporter1](https://github.com/reporter1) — [#5678](https://github.com/warpdotdev/warp/issues/5678) "Crash when opening large file"
+- [@reporter1](https://github.com/reporter1) — [#5678](https://github.com/cute-dev/cute/issues/5678) "Crash when opening large file"
 ```
 
 The markdown draft must **not** include "Needs Review" or "Skipped PRs" sections — those are internal details that belong only in the JSON audit artifact.
@@ -234,7 +234,7 @@ The markdown draft must **not** include "Needs Review" or "Skipped PRs" sections
   "entries": [
     {
       "pr_number": 1234,
-      "url": "https://github.com/warpdotdev/warp/pull/1234",
+      "url": "https://github.com/cute-dev/cute/pull/1234",
       "category": "NEW-FEATURE",
       "text": "Added dark mode",
       "source": "explicit",

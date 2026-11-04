@@ -80,7 +80,7 @@ Find open security issues:
 # Useful fields per issue:
 #   - Issue ID/number (e.g., CLD-2726)
 #   - Title (usually contains CVE ID, e.g., "cute-server-GHSA-8r9q-7v3j-jr4g")
-#   - URL (e.g., https://linear.app/warpdotdev/issue/CLD-2726/...)
+#   - URL (e.g., https://linear.app/cute-dev/issue/CLD-2726/...)
 #   - Status (Backlog, Todo, In Progress, Done, Cancelled)
 #   - Description (contains CVE details and affected package info)
 ```

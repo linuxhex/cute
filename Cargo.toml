@@ -3,7 +3,7 @@ members = [
   "crates/*",
   "app",
 ]
-# vendor/ 下是本地 vendored 的第三方 crate（原 warpdotdev git 源），
+# vendor/ 下是本地 vendored 的第三方 crate（原 cute-dev git 源），
 # 它们是独立 workspace 或外部 path 依赖，不纳入本项目 workspace 成员。
 exclude = ["vendor"]
 resolver = "2"

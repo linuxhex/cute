@@ -2,9 +2,9 @@
 
 ## Testing
 
-To manually test against your local Warp instance, navigate to [`warp/Cargo.toml`](https://github.com/warpdotdev/warp/blob/master/Cargo.toml) and change the `command-corrections` dependency from:
+To manually test against your local Cute instance, navigate to [`cute/Cargo.toml`](https://github.com/cute-dev/cute/blob/master/Cargo.toml) and change the `command-corrections` dependency from:
 
-`command-corrections = { git = "https://github.com/warpdotdev/command-corrections.git", rev = "<some git sha>" }`
+`command-corrections = { git = "https://github.com/cute-dev/command-corrections.git", rev = "<some git sha>" }`
 
 to:
 
@@ -14,7 +14,7 @@ to:
 
 ## Publishing
 
-Once you've merged your PR here, you'll need to go to [`warp/Cargo.toml`](https://github.com/warpdotdev/warp/blob/master/Cargo.toml) and make a PR to update the SHA for the `command-corrections` dependency. `git checkout main && git rev-parse HEAD | pbcopy` will put the SHA on your clipboard.
+Once you've merged your PR here, you'll need to go to [`cute/Cargo.toml`](https://github.com/cute-dev/cute/blob/master/Cargo.toml) and make a PR to update the SHA for the `command-corrections` dependency. `git checkout main && git rev-parse HEAD | pbcopy` will put the SHA on your clipboard.
 
 ## Guidance for cross-platform command corrections
 
@@ -66,4 +66,4 @@ ls src
 
 This project is licensed under the MIT License. See the [LICENSE](LICENSE.md) file for details.  Many of the corrections were adapted from the [thefuck](https://github.com/nvbn/thefuck) project, which is also licensed under the MIT License.
 
-Warp requires contributors to sign a contributor license agreement (CLA) before their contributions can be merged. You can read and sign our CLA at https://cla.warp.dev.
+Cute requires contributors to sign a contributor license agreement (CLA) before their contributions can be merged. You can read and sign our CLA at https://cla.localhost.

@@ -5,6 +5,6 @@ members = [
 ]
 
 [workspace.package]
-authors = ["Warp Team <dev@warp.dev>"]
+authors = ["Cute Team <dev@localhost>"]
 license = "Apache-2.0"
 publish = false

@@ -1,26 +1,26 @@
 blank_issues_enabled: false
 contact_links:
   - name: Cute GitHub Search
-    url: https://github.com/warpdotdev/warp/issues?q=is%3Aissue+is%3Aopen+a+sort%3Areactions-%2B1-desc
+    url: https://github.com/cute-dev/cute/issues?q=is%3Aissue+is%3Aopen+a+sort%3Areactions-%2B1-desc
     about: Search Cute's open bugs and enhancements.
   - name: Cute Documentation
-    url: https://docs.warp.dev/support-and-billing/known-issues?q=
+    url: https://localhost/support-and-billing/known-issues?q=
     about: Documentation for features, known issues, troubleshooting, keyboard shortcuts, telemetry table, and more!
   - name: Cute Changelog
-    url: https://docs.warp.dev/changelog
+    url: https://localhost/changelog
     about: See our changelog to learn about new features, improvements, bug fixes, and Oz updates.
   - name: Contact Us
-    url: https://docs.warp.dev/support-and-community/troubleshooting-and-support/sending-us-feedback
+    url: https://localhost/support-and-community/troubleshooting-and-support/sending-us-feedback
     about: Submit feedback and contact the Cute support team for things like Billing, Enterprise, and other issues.
   - name: Cute Preview Slack Community
-    url: https://go.warp.dev/join-preview
+    url: https://localhost/join-preview
     about: Discuss give feedback on the new features with other Cute Preview users.
   - name: Cute Discord Community
-    url: https://discord.com/invite/warpdotdev
+    url: https://discord.com/invite/cute-dev
     about: Discuss what you want to see in a Modern ADE with a community of other Cute users.
   - name: Cute Homepage
-    url: https://www.warp.dev/
+    url: https://localhost/
     about: Homepage for all things Cute.
   - name: Cute Licenses
-    url: https://docs.warp.dev/support-and-community/privacy-security-and-licensing/open-source-licenses
+    url: https://localhost/support-and-community/privacy-security-and-licensing/open-source-licenses
     about: See the open source projects Cute depends on and their licenses.

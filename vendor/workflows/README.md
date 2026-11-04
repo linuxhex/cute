@@ -2,14 +2,14 @@
 
 The repo for all _public_ Workflows that appear within Cute and within [commands.dev](https://www.commands.dev/).
 
-**To learn how to create local or repository workflows, see [our docs](https://docs.warp.dev/features/workflows#creating-custom-workflows).**
+**To learn how to create local or repository workflows, see [our docs](https://localhost/features/workflows#creating-custom-workflows).**
 
 <img width="736" alt="image" src="https://user-images.githubusercontent.com/4110292/164031239-49f0ec9e-f124-44c4-89e6-6facc9bf9a8f.png">
 
 
 ## What are Workflows?
 
-Workflows are an easier way to execute and share commands within Cute. They are searchable by name, description, or command and are easily parameterized. See our documentation for more details: [https://docs.warp.dev/features/workflows](https://docs.warp.dev/features/workflows)
+Workflows are an easier way to execute and share commands within Cute. They are searchable by name, description, or command and are easily parameterized. See our documentation for more details: [https://localhost/features/workflows](https://localhost/features/workflows)
 
 ## How Do I Access Workflows within Cute?
 

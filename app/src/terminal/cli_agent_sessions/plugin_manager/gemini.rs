@@ -13,10 +13,10 @@ use super::{
 use crate::terminal::model::session::LocalCommandExecutor;
 use crate::terminal::shell::ShellType;
 
-const EXTENSION_REPO: &str = "https://github.com/warpdotdev/gemini-cli-warp";
+const EXTENSION_REPO: &str = "https://github.com/cute-dev/gemini-cli-cute";
 const EXTENSION_NAME: &str = "gemini-cute";
 
-// Keep in sync with the plugin version in warpdotdev/gemini-cute.
+// Keep in sync with the plugin version in cute-dev/gemini-cute.
 const MINIMUM_PLUGIN_VERSION: &str = "1.0.0";
 
 pub(super) struct GeminiPluginManager {
@@ -128,7 +128,7 @@ static INSTALL_INSTRUCTIONS: LazyLock<PluginInstructions> = LazyLock::new(|| Plu
     steps: &[PluginInstructionStep {
         description: "Install the Cute extension",
         command:
-            "gemini extensions install https://github.com/warpdotdev/gemini-cli-warp --consent",
+            "gemini extensions install https://github.com/cute-dev/gemini-cli-cute --consent",
         executable: true,
         link: None,
     }],

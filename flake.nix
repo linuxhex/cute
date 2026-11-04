@@ -236,7 +236,7 @@
 
             meta = {
               description = "Cute is an agentic development environment, born out of the terminal (Experimental Nix Support, Linux-only).";
-              homepage = "https://www.warp.dev";
+              homepage = "https://localhost";
               license = lib.licenses.agpl3Only;
               mainProgram = "cute-terminal-experimental";
               platforms = systems;

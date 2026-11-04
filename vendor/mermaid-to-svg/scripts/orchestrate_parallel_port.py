@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Orchestrator for parallel Mermaid diagram type porting using Warp ambient agents.
+Orchestrator for parallel Mermaid diagram type porting using Cute ambient agents.
 
 Usage:
     python scripts/orchestrate_parallel_port.py <diagram_type1> [diagram_type2 ...]
@@ -109,7 +109,7 @@ class Orchestrator:
 Your assigned diagram type: {task.diagram_type}
 
 First, navigate to the project:
-1. cd /workspace/warp-internal
+1. cd /workspace/cute-internal
 2. git fetch origin
 3. git checkout zach/mermaid-port
 4. git pull origin zach/mermaid-port
@@ -121,7 +121,7 @@ Then read and follow the complete instructions in .claude/skills/ambient-agent-d
         
         try:
             cmd = [
-                "warp-dev", "agent", "run-ambient",
+                "cute-dev", "agent", "run-ambient",
                 "--prompt", prompt,
                 "--environment", self.environment_id,
                 "--name", f"mermaid-port-{task.diagram_type}",
@@ -208,13 +208,13 @@ Then read and follow the complete instructions in .claude/skills/ambient-agent-d
             return "unknown"
         
         try:
-            # Get API key from environment or use warp-dev CLI
-            api_key = os.environ.get("WARP_API_KEY")
+            # Get API key from environment or use cute-dev CLI
+            api_key = os.environ.get("CUTE_API_KEY")
             
             # Use curl to query the API
             cmd = [
                 "curl", "-s", "-X", "GET",
-                f"https://staging.warp.dev/api/v1/agent/tasks/{task.task_id}",
+                f"https://localhost/api/v1/agent/tasks/{task.task_id}",
             ]
             
             if api_key:
@@ -341,7 +341,7 @@ def main():
     parser.add_argument(
         "--environment",
         default="SVhg783GBFQHk1OfdPfFU9",
-        help="Warp Dev environment ID",
+        help="Cute Dev environment ID",
     )
     parser.add_argument(
         "--resume",

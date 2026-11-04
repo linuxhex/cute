@@ -30,9 +30,9 @@ use crate::view_components::action_button::{ActionButton, SecondaryTheme};
 use crate::workflows::workflow::{Argument, ArgumentType, Workflow};
 use crate::workflows::WorkflowType;
 
-const DOCS_URL: &str = "https://docs.warp.dev/agent-platform/cloud-agents/overview";
+const DOCS_URL: &str = "https://localhost/agent-platform/cloud-agents/overview";
 const ENV_DOCS_URL: &str =
-    "https://docs.warp.dev/reference/cli/integration-setup#creating-an-environment";
+    "https://localhost/reference/cli/integration-setup#creating-an-environment";
 
 const CONTENT_MAX_WIDTH: f32 = 720.;
 

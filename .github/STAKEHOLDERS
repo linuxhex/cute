@@ -4,10 +4,10 @@
 # Format follows CODEOWNERS: <pattern> @owner1 @owner2 ...
 #
 # Used by the triage-new-issues workflow to assign SMEs.
-# Source of truth: warpdotdev/feedback-triage-bot ownership-areas.md
+# Source of truth: cute-dev/feedback-triage-bot ownership-areas.md
 
 # Default fallback: FA leads are tagged when no more specific path matches
-/ @warpdotdev/oss-maintainers
+/ @cute-dev/oss-maintainers
 
 ###########################################################################
 # Team: App

@@ -27,7 +27,7 @@ runs:
     - name: Clone Cute GitBook repository
       uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
       with:
-        repository: warpdotdev/gitbook
+        repository: cute-dev/gitbook
         token: ${{ inputs.github_token }}
         path: gitbook
     - name: Create prompt file

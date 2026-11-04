@@ -864,7 +864,7 @@ void open_file_path_in_explorer(NSString *pathString) {
     NSURL *url = [[NSURL fileURLWithPath:path] standardizedURL];
 
     // Dispatch this asynchronously on the main thread to avoid double-borrow
-    // errors; see https://warpdotdev.sentry.io/issues/4264975772.
+    // errors; see https://localhost/issues/4264975772.
     dispatch_async(dispatch_get_main_queue(), ^{
       [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[ url ]];
     });

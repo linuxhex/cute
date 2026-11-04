@@ -23,11 +23,11 @@ function Show-Usage {
     Write-Output '      Skip installing common agent skills.'
     Write-Output '  CUTE_COMMON_SKILLS_INSTALL_TARGET=project|global'
     Write-Output '      Choose the install target when -CommonSkillsTarget is omitted.'
-    Write-Output '      Target prompting and duplicate checks are delegated to warpdotdev/common-skills/scripts/install_common_skills.'
+    Write-Output '      Target prompting and duplicate checks are delegated to cute-dev/common-skills/scripts/install_common_skills.'
     Write-Output '  CUTE_COMMON_SKILLS_SCRIPTS_DIR=/path/to/common-skills/scripts'
     Write-Output '      Override where common-skills management scripts are loaded from.'
     Write-Output '  CUTE_COMMON_SKILLS_REF=<git-ref>'
-    Write-Output '      Override the remote warpdotdev/common-skills ref used when fetching scripts.'
+    Write-Output '      Override the remote cute-dev/common-skills ref used when fetching scripts.'
 }
 
 function ConvertTo-CommonSkillsTarget {
@@ -101,7 +101,7 @@ function Resolve-CommonSkillsScript {
     $rawBaseUrl = if ($env:CUTE_COMMON_SKILLS_RAW_BASE_URL) {
         $env:CUTE_COMMON_SKILLS_RAW_BASE_URL.TrimEnd('/')
     } else {
-        "https://raw.githubusercontent.com/warpdotdev/common-skills/$commonSkillsRef/scripts"
+        "https://raw.githubusercontent.com/cute-dev/common-skills/$commonSkillsRef/scripts"
     }
     $rawUrl = "$rawBaseUrl/$ScriptName"
     $scriptPath = Join-Path $env:TEMP "cute-$ScriptName"

@@ -16,7 +16,7 @@ Use the Oz REST API and CLI to:
 
 The Oz CLI is installed as `{{cute_cli_binary_name}}`. To get help output, use `{{cute_cli_binary_name}} help` or `{{cute_cli_binary_name}} help <subcommand>`.
 Prefer `--output-format text` to review the response, or `--output-format json` to parse fields with `jq`.
-You can find more information at https://docs.warp.dev/reference/cli.
+You can find more information at https://localhost/reference/cli.
 
 The most important commands are:
 * `{{cute_cli_binary_name}} agent run-cloud`: Spawn a new cloud agent. You can configure the prompt, model, environment, and other settings.
@@ -69,23 +69,23 @@ Oz has a REST API for starting and inspecting cloud agents.
 
 All API requests require authentication using an API key. The user can generate API keys in their Cute settings, on the `Platform` page (accessible via `{{cute_url_scheme}}://settings/platform`).
 
-You can find the full OpenAPI specification here: https://docs.warp.dev/reference/api-and-sdk
+You can find the full OpenAPI specification here: https://localhost/reference/api-and-sdk
 
 ### TypeScript / JavaScript SDK
 
 The TypeScript SDK is available via NPM. It is fully async, and works with Node, Bun, and Deno.
 
 * Package link: https://www.npmjs.com/package/oz-agent-sdk
-* Source Code: https://github.com/warpdotdev/oz-sdk-typescript
-* API reference: https://raw.githubusercontent.com/warpdotdev/oz-sdk-typescript/HEAD/api.md
+* Source Code: https://github.com/cute-dev/oz-sdk-typescript
+* API reference: https://raw.githubusercontent.com/cute-dev/oz-sdk-typescript/HEAD/api.md
 
 ### Python SDK
 
 The Python SDK is available from PyPi. It can be used synchronously or asynchronously.
 
 * Package link: https://pypi.org/project/oz-agent-sdk/
-* Source Code: https://github.com/warpdotdev/oz-sdk-python
-* API reference: https://raw.githubusercontent.com/warpdotdev/oz-sdk-python/refs/heads/main/api.md
+* Source Code: https://github.com/cute-dev/oz-sdk-python
+* API reference: https://raw.githubusercontent.com/cute-dev/oz-sdk-python/refs/heads/main/api.md
 
 ### API Examples
 
@@ -195,7 +195,7 @@ For detailed per-CLI documentation (installation, authentication, non-interactiv
 
 When you are an interactive agent launching a cloud agent to use a third-party CLI:
 
-1. **Environment Selection**: First, ask the user which environment to use. Present the public `-agents` image options from [cutedotdev/oz-dev-environments](https://github.com/warpdotdev/oz-dev-environments):
+1. **Environment Selection**: First, ask the user which environment to use. Present the public `-agents` image options from [cutedotdev/oz-dev-environments](https://github.com/cute-dev/oz-dev-environments):
    - `cutedotdev/dev-base:latest-agents`
    - `cutedotdev/dev-go:1.23-agents`
    - `cutedotdev/dev-rust:1.83-agents`

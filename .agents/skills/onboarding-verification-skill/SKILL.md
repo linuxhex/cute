@@ -87,15 +87,15 @@ Install requirements:
 - Prefer native packages over AppImage because they install dependencies and register the app normally.
 
 Stable Linux package mapping:
-- Debian/Ubuntu with amd64 or x86_64: https://app.warp.dev/download?package=deb
-- Debian/Ubuntu with arm64 or aarch64: https://app.warp.dev/download?package=deb_arm64
-- Fedora/RHEL/CentOS/openSUSE with amd64 or x86_64: https://app.warp.dev/download?package=rpm
-- Fedora/RHEL/CentOS/openSUSE with arm64 or aarch64: https://app.warp.dev/download?package=rpm_arm64
-- Arch with amd64 or x86_64: https://app.warp.dev/download?package=pacman
-- Arch with arm64 or aarch64: https://app.warp.dev/download?package=pacman_arm64
+- Debian/Ubuntu with amd64 or x86_64: https://localhost/download?package=deb
+- Debian/Ubuntu with arm64 or aarch64: https://localhost/download?package=deb_arm64
+- Fedora/RHEL/CentOS/openSUSE with amd64 or x86_64: https://localhost/download?package=rpm
+- Fedora/RHEL/CentOS/openSUSE with arm64 or aarch64: https://localhost/download?package=rpm_arm64
+- Arch with amd64 or x86_64: https://localhost/download?package=pacman
+- Arch with arm64 or aarch64: https://localhost/download?package=pacman_arm64
 - If no native package path is available, use the AppImage fallback:
-  - amd64 or x86_64: https://app.warp.dev/download?package=appimage
-  - arm64 or aarch64: https://app.warp.dev/download?package=appimage_arm64
+  - amd64 or x86_64: https://localhost/download?package=appimage
+  - arm64 or aarch64: https://localhost/download?package=appimage_arm64
 
 Before launch:
 - Create a flow-specific artifact directory such as `~/cute-onboarding-logged-out` or `~/cute-onboarding-logged-in`.

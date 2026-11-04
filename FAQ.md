@@ -10,7 +10,7 @@ Start with a GitHub issue. Bug reports can go straight to a code PR once they ar
 
 ### How do I file a good bug report or feature request?
 
-Use the [issue templates](https://github.com/warpdotdev/warp/issues/new/choose). For bugs, include reproduction steps, expected vs. actual behavior, your Cute version (`Settings → About`), and OS. For features, describe the user-facing problem before proposing an implementation.
+Use the [issue templates](https://github.com/cute-dev/cute/issues/new/choose). For bugs, include reproduction steps, expected vs. actual behavior, your Cute version (`Settings → About`), and OS. For features, describe the user-facing problem before proposing an implementation.
 
 If you're already running Cute, the `/feedback` command files an issue with logs and environment details attached automatically.
 
@@ -66,7 +66,7 @@ Not today. Cute's built-in agent harness runs server-side and isn't open in this
 
 That said, we plan to support [ACP (agent client protocol)](https://agentclientprotocol.com/) in Cute, so you could connect other models or subscriptions directly and get a native Cute experience for your coding agent of choice.
 
-[This is tracked on our roadmap](https://github.com/warpdotdev/warp/issues/9233), and we will update the community as we explore this.
+[This is tracked on our roadmap](https://github.com/cute-dev/cute/issues/9233), and we will update the community as we explore this.
 
 ### How can I get Oz to implement an issue for me?
 
@@ -134,11 +134,11 @@ Yes — that's what AGPL is for. The license prevents fully-proprietary relaunch
 
 ### Where do I get help?
 
-- The [Cute docs](https://docs.warp.dev/) for using the product.
-- [GitHub Issues](https://github.com/warpdotdev/warp/issues) for bug reports and feature requests.
-- The [Slack community](https://go.warp.dev/join-preview) for general questions and discussion — contributors chat with each other and the Cute team in [`#oss-contributors`](https://warpcommunity.slack.com/archives/C0B0LM8N4DB).
+- The [Cute docs](https://localhost/) for using the product.
+- [GitHub Issues](https://github.com/cute-dev/cute/issues) for bug reports and feature requests.
+- The [Slack community](https://localhost/join-preview) for general questions and discussion — contributors chat with each other and the Cute team in [`#oss-contributors`](https://localhost/archives/C0B0LM8N4DB).
 - Mention **@oss-maintainers** on an issue or PR to escalate to the team.
 
 ### How do I report a security vulnerability?
 
-Please don't open a public GitHub issue. See [SECURITY.md](SECURITY.md) — report via [security@cute.dev](mailto:security@cute.dev) or open a private [GitHub Security Advisory](https://github.com/warpdotdev/Warp/security/advisories/new).
+Please don't open a public GitHub issue. See [SECURITY.md](SECURITY.md) — report via [security@cute.dev](mailto:security@cute.dev) or open a private [GitHub Security Advisory](https://github.com/cute-dev/Cute/security/advisories/new).

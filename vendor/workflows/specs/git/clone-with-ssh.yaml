@@ -26,7 +26,7 @@ arguments:
   - name: userEmail
     description: The Email of the User to be configured for the git repository
     default_value: johndoe@example.com
-source_url: "https://github.com/charlieVader/warp-workflows/blob/master/git/clone-with-ssh.yaml"
+source_url: "https://github.com/charlieVader/cute-workflows/blob/master/git/clone-with-ssh.yaml"
 author: charlieVader
 author_url: "https://github.com/charlieVader"
 shells: []

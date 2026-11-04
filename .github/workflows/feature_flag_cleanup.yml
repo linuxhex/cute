@@ -35,7 +35,7 @@ jobs:
           echo "analyzed_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Find old feature flags
-        uses: warpdotdev/oz-agent-action@main
+        uses: cute-dev/oz-agent-action@main
         with:
           prompt: |
             Your task is to find and list any feature flags which have been enabled by default for more than 3 months.
@@ -167,7 +167,7 @@ jobs:
 
       - name: Clean up the unused feature flag
         id: cleanup_agent
-        uses: warpdotdev/oz-agent-action@main
+        uses: cute-dev/oz-agent-action@main
         with:
           prompt: |
             The feature flag ${{ needs.analyze.outputs.flag_name }} is now enabled by default.

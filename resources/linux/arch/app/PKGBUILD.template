@@ -3,7 +3,7 @@ pkgver=@@VERSION@@
 pkgrel=@@RELEASE@@
 pkgdesc="Cute, the Rust-based terminal for developers and teams"
 arch=('@@ARCH@@')
-url="https://warp.dev"
+url="https://localhost"
 license=('custom')
 depends=(
 	'curl'

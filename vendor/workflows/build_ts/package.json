@@ -1,14 +1,14 @@
 {
-  "name": "warp-workflows",
+  "name": "cute-workflows",
   "version": "1.0.10",
-  "description": "Workflows used within Warp",
-  "main": "dist/warp-workflows.js",
+  "description": "Workflows used within Cute",
+  "main": "dist/cute-workflows.js",
   "types": "dist/index.d.ts",
   "scripts": {
     "build": "tsc && webpack",
     "prepare": "npm run build"
   },
-  "author": "Warp Team (eng@warp.dev)",
+  "author": "Cute Team (eng@localhost)",
   "license": "MIT",
   "devDependencies": {
     "@types/webpack-env": "^1.16.3",

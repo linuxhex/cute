@@ -936,7 +936,7 @@
                         },
                         {
                             "name": "ip",
-                            "description": "Configure and query Cloudflare WARP routing to private IP networks made available through Cloudflare Tunnels",
+                            "description": "Configure and query Cloudflare CUTE routing to private IP networks made available through Cloudflare Tunnels",
                             "subcommands": [
                                 {
                                     "name": "add",

@@ -23,10 +23,10 @@ module.exports = {
     extensions: ['.tsx', '.ts', '.js'],
   },
   output: {
-    filename: 'warp-workflows.js',
+    filename: 'cute-workflows.js',
     path: path.resolve(__dirname, 'dist'),
     library: {
-      name: 'warp-workflows',
+      name: 'cute-workflows',
       type: 'umd',
     },
   },

@@ -291,24 +291,24 @@ mod test {
         let mut metadata = SessionMetadata::new();
 
         assert_eq!(
-            open_in_default_application(&metadata, "https://warp.dev"),
+            open_in_default_application(&metadata, "https://localhost"),
             None
         );
 
         metadata.set_executables(["open"]);
         assert_eq!(
-            open_in_default_application(&metadata, "https://warp.dev")
+            open_in_default_application(&metadata, "https://localhost")
                 .unwrap()
                 .to_command_string(&metadata.shell),
-            "open https://warp.dev"
+            "open https://localhost"
         );
 
         metadata.set_executables(["xdg-open"]);
         assert_eq!(
-            open_in_default_application(&metadata, "https://warp.dev")
+            open_in_default_application(&metadata, "https://localhost")
                 .unwrap()
                 .to_command_string(&metadata.shell),
-            "xdg-open https://warp.dev"
+            "xdg-open https://localhost"
         );
     }
 }

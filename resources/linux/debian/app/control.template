@@ -6,7 +6,7 @@ Recommends: libgl1-mesa-dri, yaru-icon-theme | adwaita-icon-theme-full
 Priority: optional
 Architecture: @@ARCH@@
 Maintainer: Cute Linux Maintainers <linux-maintainers@cute.dev>
-Homepage: https://warp.dev/
+Homepage: https://localhost/
 Description: Cute, the Rust-based terminal for developers and teams
  Cute is a modern, Rust-based terminal with AI built in so teams can
  build great software, faster. Bringing collaboration to the command line,

@@ -34,7 +34,7 @@ workarounds = [
 ]
 
 # Previously these were Cute's own private crates sourced via git from the
-# warpdotdev organization. They have now been vendored locally under vendor/
+# cute-dev organization. They have now been vendored locally under vendor/
 # and each has its own workspace root with an explicit license field.
 # cargo-about will include them automatically in license attribution.
 #

@@ -80,7 +80,7 @@ jobs:
         id: wasm_runner_type
         run: |
           # Use a larger (16 core, 64GB ram) runner on Linux to speed up execution time.
-          # https://github.com/warpdotdev/warp-internal/settings/actions/runners
+          # https://github.com/cute-dev/cute-internal/settings/actions/runners
           RUNNER_TYPE='["ubuntu-latest-large"]'
           echo "value=$RUNNER_TYPE" >> $GITHUB_OUTPUT
 
@@ -113,7 +113,7 @@ jobs:
           - os: "linux"
             name: "Linux"
             # Use a larger (16 core, 64GB ram) runner on Linux to speed up execution time.
-            # https://github.com/warpdotdev/warp-internal/settings/actions/runners
+            # https://github.com/cute-dev/cute-internal/settings/actions/runners
             runner: ubuntu-latest-large
             # We don't (yet) have any self-hosted Linux runners.
             is_self_hosted: false
@@ -593,7 +593,7 @@ jobs:
           - os: "linux"
             name: "Linux"
             # Use a larger (16 core, 64GB ram) runner on Linux to speed up execution time.
-            # https://github.com/warpdotdev/warp-internal/settings/actions/runners
+            # https://github.com/cute-dev/cute-internal/settings/actions/runners
             runner: ubuntu-latest-large
             # We don't (yet) have any self-hosted Linux runners.
             is_self_hosted: false
@@ -695,7 +695,7 @@ jobs:
         shell: pwsh
 
       - name: Validate repo-sync markers
-        uses: warpdotdev/repo-sync/actions/validate-markers@main
+        uses: cute-dev/repo-sync/actions/validate-markers@main
 
       - name: Check for incorrectly named test files
         run: |
@@ -756,7 +756,7 @@ jobs:
           - os: "linux"
             name: "Linux"
             # Use a larger (16 core, 64GB ram) runner on Linux to speed up execution time.
-            # https://github.com/warpdotdev/warp-internal/settings/actions/runners
+            # https://github.com/cute-dev/cute-internal/settings/actions/runners
             runner: ubuntu-latest-large
             # We don't (yet) have any self-hosted Linux runners.
             is_self_hosted: false
