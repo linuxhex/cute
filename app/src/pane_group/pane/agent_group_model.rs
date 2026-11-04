@@ -9,6 +9,8 @@ use cute_agent_group::{
 };
 use cute_agent_group::{next_instance_name, MAX_GROUP_MEMBERS, MAX_ROLE_REPLICAS};
 use cuteui::Entity;
+use std::sync::OnceLock;
+use std::thread;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// 同时允许在飞的 claude CLI 上限。超出应排队，禁止一次扇出打满本机。
@@ -100,6 +102,10 @@ pub const AGENT_GROUP_DEFAULT_BYPASS_PERMISSIONS: bool = true;
 
 /// 本地 JSON 存档最多保留的消息条数，防止长会话无界膨胀。
 pub const AGENT_GROUP_MAX_PERSISTED_MESSAGES: usize = 200;
+
+/// 落盘时每条私聊会话最多保留的条数。
+/// 私聊表此前完全没有截断，长会话下整表 clone + pretty 序列化会随消息量线性变慢。
+pub const AGENT_GROUP_MAX_PERSISTED_DIRECT_PER_CONVERSATION: usize = 50;
 
 /// 解析 agent 应使用的 workspace 根目录。
 ///
@@ -205,6 +211,14 @@ fn save_group_state(group: &AgentGroup) {
         persisted.messages = persisted.messages.into_iter().skip(skip).collect();
     }
 
+    // 私聊会话同样只保留最近 N 条：此前无截断，是存档体积与写盘耗时的隐性增长源。
+    for msgs in persisted.direct_conversations.values_mut() {
+        if msgs.len() > AGENT_GROUP_MAX_PERSISTED_DIRECT_PER_CONVERSATION {
+            let skip = msgs.len() - AGENT_GROUP_MAX_PERSISTED_DIRECT_PER_CONVERSATION;
+            msgs.drain(0..skip);
+        }
+    }
+
     let json = match serde_json::to_string_pretty(&persisted) {
         Ok(json) => json,
         Err(err) => {
@@ -217,7 +231,11 @@ fn save_group_state(group: &AgentGroup) {
         }
     };
 
-    let tmp_path = path.with_extension("json.tmp");
+    // 临时文件名必须唯一：后台写盘与 Drop 时的同步落盘可能并发，共用同一个 tmp 路径
+    // 会让两个写者交错写坏文件，再 rename 成一份垃圾 JSON。
+    static TMP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let seq = TMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let tmp_path = path.with_extension(format!("json.{seq}.tmp"));
     if let Err(err) = std::fs::write(&tmp_path, json) {
         log::error!(
             target: "agent_group",
@@ -236,6 +254,40 @@ fn save_group_state(group: &AgentGroup) {
             path.display()
         );
         let _ = std::fs::remove_file(&tmp_path);
+    }
+}
+
+/// 后台保存通道：UI 线程只投递快照，序列化 + 原子写盘都在独立线程完成。
+///
+/// 此前 `save()` 直接在 `update_model` 闭包里同步写盘（整群 clone + pretty JSON + fs），
+/// 每发一条消息、每个 @ 目标都要卡一次 UI。改到后台后，写作线程会把突发快照合并成
+/// 一次落盘（磁盘慢时只写最新的那份），UI 不再等 I/O。
+static SAVE_TX: OnceLock<std::sync::mpsc::SyncSender<AgentGroup>> = OnceLock::new();
+
+fn save_group_state_async(group: &AgentGroup) {
+    let tx = SAVE_TX.get_or_init(|| {
+        // 容量 8：足够吸收一次扇出产生的突发，又不会让内存里堆满待写快照。
+        let (tx, rx) = std::sync::mpsc::sync_channel::<AgentGroup>(8);
+        let spawn_result = thread::Builder::new()
+            .name("AgentGroupSave".into())
+            .spawn(move || {
+                while let Ok(mut latest) = rx.recv() {
+                    // 合并突发：只落最新的快照，中间态无需写盘。
+                    while let Ok(newer) = rx.try_recv() {
+                        latest = newer;
+                    }
+                    save_group_state(&latest);
+                }
+            });
+        if let Err(err) = spawn_result {
+            log::error!(target: "agent_group", "agent_group_save_thread_spawn_failed err={err}");
+        }
+        tx
+    });
+
+    // 通道满 = 写盘严重滞后：丢弃本次快照并告警，绝不阻塞 UI 线程。
+    if let Err(err) = tx.try_send(group.clone()) {
+        log::warn!(target: "agent_group", "agent_group_save_dropped err={err}");
     }
 }
 
@@ -368,6 +420,14 @@ pub struct AgentGroupModel {
 /// 扩编连点去重的冷却窗口。双击间隔通常 <300ms，取 800ms：足够挡住连点，
 /// 又不至于让「关掉菜单再开」的正常节奏被误伤。
 const SPAWN_DEBOUNCE_MS: u64 = 800;
+
+impl Drop for AgentGroupModel {
+    fn drop(&mut self) {
+        // `save()` 现在是异步投递；模型销毁（关页签 / 退出应用）时补一次同步落盘，
+        // 避免后台线程还没轮到就把最后一批消息丢了。
+        save_group_state(&self.group);
+    }
+}
 
 impl AgentGroupModel {
     /// 同时允许在飞的 claude CLI 上限（view 用它初始化 Semaphore）。
@@ -689,7 +749,7 @@ impl AgentGroupModel {
     /// 把群聊状态（成员 + 消息流）写入本地 JSON 存档。
     /// 每次消息变更后调用，保证关掉页签/重启后聊天记录还在。
     pub fn save(&self) {
-        save_group_state(&self.group);
+        save_group_state_async(&self.group);
     }
 
     /// 用户发送消息。返回 true 表示确实发送了（非空）。
