@@ -487,10 +487,10 @@ opt-level = "s"
 # CoreText font-descriptor NSArray on every call. The fix is not yet in any
 # crates.io release; the latest published `core-text` (21.1.0) was cut from
 # a commit that predates the merge.
-core-foundation = { git = "https://github.com/servo/core-foundation-rs", rev = "6f844cf1a1a18e25b70fcdf1bcdc458555bd2eff" }
-core-foundation-sys = { git = "https://github.com/servo/core-foundation-rs", rev = "6f844cf1a1a18e25b70fcdf1bcdc458555bd2eff" }
-core-graphics = { git = "https://github.com/servo/core-foundation-rs", rev = "6f844cf1a1a18e25b70fcdf1bcdc458555bd2eff" }
-core-text = { git = "https://github.com/servo/core-foundation-rs", rev = "6f844cf1a1a18e25b70fcdf1bcdc458555bd2eff" }
+core-foundation = { path = "vendor/core-foundation-rs/core-foundation" }
+core-foundation-sys = { path = "vendor/core-foundation-rs/core-foundation-sys" }
+core-graphics = { path = "vendor/core-foundation-rs/core-graphics" }
+core-text = { path = "vendor/core-foundation-rs/core-text" }
 objc = { path = "vendor/rust-objc" }
 
 tink-core = { path = "vendor/tink-rust/core" }

@@ -1,0 +1,76 @@
+name: Rust
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: ["**"]
+  merge_group:
+    types: [checks_requested]
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: "-D warnings"
+
+jobs:
+  rustfmt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: stable
+          components: rustfmt
+      - run: cargo fmt --check
+  semver:
+    runs-on: macos-14
+    steps:
+    - uses: actions/checkout@v4
+    - name: Check semver
+      # Allow failure until we update all the package versions.
+      continue-on-error: true
+      uses: obi1kenobi/cargo-semver-checks-action@v2
+  build:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [macos-14, macos-15, macos-15-intel]
+        toolchain: [stable]
+        include:
+          - os: macos-14
+            toolchain: "1.68.0"
+    steps:
+    - uses: actions/checkout@v4
+    - name: Install toolchain
+      uses: dtolnay/rust-toolchain@master
+      with:
+        toolchain: ${{ matrix.toolchain }}
+    - name: Build
+      run: cargo build --verbose
+    - name: Run tests
+      run: cargo test --verbose
+    - name: Run clippy
+      if: matrix.os == 'macos-14' && matrix.toolchain == 'stable'
+      run: cargo clippy --all-targets --workspace
+  typos:
+    # If this fails, consider changing your text or adding something to .typos.toml
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: check typos
+        uses: crate-ci/typos@v1.29.4
+  build_result:
+    name: Result
+    runs-on: ubuntu-latest
+    if: always()
+    needs:
+      - "build"
+      - "semver"
+      - "typos"
+    steps:
+      - name: Success
+        run: exit 0
+        if: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+      - name: Failure
+        run: exit 1
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
