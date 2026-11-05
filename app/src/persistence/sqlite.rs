@@ -1398,8 +1398,7 @@ fn save_pane_state(
                 }
             }
         }
-        LeafContents::EnvironmentManagement(_)
-        => {
+        LeafContents::EnvironmentManagement(_) => {
             // Unreachable: filtered by `is_persisted` in `save_app_state`.
         }
         LeafContents::Settings(settings_pane_snapshot) => {
