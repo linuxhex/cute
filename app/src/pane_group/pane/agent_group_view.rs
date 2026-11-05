@@ -180,6 +180,138 @@ pub struct AgentGroupView {
     /// 成员已在 Working 时，用户/@peer 再点名的排队请求。
     /// key=member_id；当前回合结束后按 FIFO 弹出再开一轮，避免同 session 并行 --resume。
     pending_turns: std::collections::HashMap<String, Vec<(String, Option<String>)>>,
+    /// 消息过滤：Some(member_id) 时只显示该成员的消息（需求 2.3）。
+    /// 过滤是临时动作，不持久化。
+    message_filter: Option<String>,
+    /// 已展开的折叠消息 id 集合（System/TaskDispatch 默认折叠，点击展开）。
+    /// 折叠状态不持久化：每次进群默认全折叠（PRD 已定）。
+    expanded_folded_ids: std::collections::HashSet<String>,
+    /// Done 列是否展开全部（需求 1.6，默认截断 10 条）。
+    done_expanded: bool,
+    /// 用户向上滚动期间未读的新 Error 计数（需求 2.3：不打断滚动，指示区跳数字）。
+    /// 用户在底部时新 Error 直接随流出现，计数保持 0。
+    unread_error_count: u32,
+    /// 最近一条 Error 消息 id：点击「⚠ 新 Error ×N」时滚到它。
+    latest_error_message_id: Option<String>,
+}
+
+/// 排队回合的合并语义（纯函数，便于测试）：
+/// 把 drain 时取出的整队 `queue` 合并成一次回合的 prompt。
+/// - `is_pm`：pm 用「汇总收口」措辞，worker 用「一并处理」措辞。
+/// - 空队列返回 None（调用方不派回合）；单条不包壳，原样发出。
+/// - 多条按入队顺序（FIFO）用 `---` 连接——乱序到达指入队顺序，
+///   这里保证合并结果与入队顺序一致、确定性可断言。
+fn merge_pending_turns(
+    queue: &[(String, Option<String>)],
+    is_pm: bool,
+) -> Option<String> {
+    match queue.len() {
+        0 => None,
+        1 => Some(queue[0].0.clone()),
+        _ => {
+            let combined = queue
+                .iter()
+                .map(|(t, _)| t.clone())
+                .collect::<Vec<_>>()
+                .join("\n\n---\n\n");
+            Some(if is_pm {
+                format!(
+                    "（以下是你缺席期间群里的多条汇报，请一并阅读后做一次汇总收口，\
+                     不要逐条回复）\n{}",
+                    combined
+                )
+            } else {
+                format!(
+                    "（以下是你忙碌期间收到的多条消息，请一并处理后回复一次，\
+                     不要逐条回复）\n{}",
+                    combined
+                )
+            })
+        }
+    }
+}
+
+#[cfg(test)]
+mod merge_tests {
+    use super::merge_pending_turns;
+
+    /// 同 key（同成员）多条排队：全部保留、按 FIFO 顺序合并，不丢不重。
+    #[test]
+    fn merges_same_member_queue_in_fifo_order() {
+        let queue = vec![
+            ("第一条".to_string(), None),
+            ("第二条".to_string(), None),
+            ("第三条".to_string(), None),
+        ];
+        let merged = merge_pending_turns(&queue, false).unwrap();
+        assert!(merged.contains("第一条"));
+        assert!(merged.contains("第二条"));
+        assert!(merged.contains("第三条"));
+        // FIFO：第一条在第二条前面。
+        let (i1, i2) = (merged.find("第一条").unwrap(), merged.find("第二条").unwrap());
+        assert!(i1 < i2);
+        // worker 措辞。
+        assert!(merged.contains("一并处理后回复一次"));
+    }
+
+    /// pm 队列用「汇总收口」措辞，与 worker 区分。
+    #[test]
+    fn pm_queue_uses_converge_wording() {
+        let queue = vec![("汇报A".to_string(), None), ("汇报B".to_string(), None)];
+        let merged = merge_pending_turns(&queue, true).unwrap();
+        assert!(merged.contains("汇总收口"));
+        assert!(!merged.contains("一并处理后回复一次"));
+    }
+
+    /// 空队列：不产生回合（None），不产生空 prompt 副作用。
+    #[test]
+    fn empty_queue_yields_none() {
+        assert!(merge_pending_turns(&[], false).is_none());
+        assert!(merge_pending_turns(&[], true).is_none());
+    }
+
+    /// 单条：不包壳原样发出，避免给单条消息强加「多条」语境。
+    #[test]
+    fn single_item_passes_through_unwrapped() {
+        let queue = vec![("唯一的消息".to_string(), Some("hint".to_string()))];
+        assert_eq!(merge_pending_turns(&queue, false).unwrap(), "唯一的消息");
+    }
+
+    /// 乱序到达（入队顺序即到达顺序）：合并结果与到达顺序一致，确定性可断言。
+    /// 到达 C→A→B 时合并文本必须是 C 在前、B 在后。
+    #[test]
+    fn out_of_order_arrival_preserves_arrival_order() {
+        let queue = vec![
+            ("C".to_string(), None),
+            ("A".to_string(), None),
+            ("B".to_string(), None),
+        ];
+        let merged = merge_pending_turns(&queue, false).unwrap();
+        let (ic, ia, ib) = (
+            merged.find("C").unwrap(),
+            merged.find("A").unwrap(),
+            merged.find("B").unwrap(),
+        );
+        assert!(ic < ia && ia < ib);
+    }
+
+    /// 队列上限语义的另一半在 dispatch 侧（MAX_PENDING_TURNS_PER_MEMBER 溢出丢最旧），
+    /// 这里锁住「丢最旧后合并结果不再包含被丢消息」的配合语义。
+    #[test]
+    fn overflow_drops_oldest_before_merge() {
+        let mut queue: Vec<(String, Option<String>)> = (0..20)
+            .map(|i| (format!("msg-{i}"), None))
+            .collect();
+        // 模拟 dispatch 侧溢出：丢队头（最旧）再入队。
+        if queue.len() >= 20 {
+            queue.remove(0);
+        }
+        queue.push(("msg-new".to_string(), None));
+        let merged = merge_pending_turns(&queue, false).unwrap();
+        assert!(!merged.contains("msg-0")); // 被丢的最旧消息不出现
+        assert!(merged.contains("msg-1")); // 次旧保留
+        assert!(merged.contains("msg-new"));
+    }
 }
 
 /// 注册 Cmd/Ctrl+C → CopySelection。
@@ -276,6 +408,11 @@ impl AgentGroupView {
             context_menu_target_member: None,
             pending_image_paths: Vec::new(),
             pending_turns: std::collections::HashMap::new(),
+            message_filter: None,
+            expanded_folded_ids: std::collections::HashSet::new(),
+            done_expanded: false,
+            unread_error_count: 0,
+            latest_error_message_id: None,
         }
     }
 
@@ -993,41 +1130,20 @@ impl AgentGroupView {
                     me.pending_turns.remove(&recipient_for_task);
                 } else if depth == 0 || recipient_is_pm {
                     if let Some(queue) = me.pending_turns.remove(&recipient_for_task) {
-                        if queue.len() > 1 {
-                            // 队列多条：合并成一次回合，避免逐条弹导致刷屏/自循环。
-                            // 此前只有 pm 走合并，worker 在 depth=0 时只弹第一条、其余被
-                            // `remove` 整队摘走后静默丢弃——用户连续 @ 同一成员时消息会凭空消失。
-                            let combined = queue
-                                .iter()
-                                .map(|(t, _)| t.clone())
-                                .collect::<Vec<_>>()
-                                .join("\n\n---\n\n");
-                            let converge = if recipient_is_pm {
-                                format!(
-                                    "（以下是你缺席期间群里的多条汇报，请一并阅读后做一次汇总收口，\
-                                     不要逐条回复）\n{}",
-                                    combined
-                                )
+                        // 队列多条：合并成一次回合，避免逐条弹导致刷屏/自循环。
+                        // 此前只有 pm 走合并，worker 在 depth=0 时只弹第一条、其余被
+                        // `remove` 整队摘走后静默丢弃——用户连续 @ 同一成员时消息会凭空消失。
+                        // 合并语义抽成纯函数 merge_pending_turns（见 mod merge_tests）。
+                        if let Some(converge) = merge_pending_turns(&queue, recipient_is_pm) {
+                            let routing_hint = if queue.len() > 1 {
+                                None
                             } else {
-                                format!(
-                                    "（以下是你忙碌期间收到的多条消息，请一并处理后回复一次，\
-                                     不要逐条回复）\n{}",
-                                    combined
-                                )
+                                queue.first().and_then(|(_, h)| h.clone())
                             };
-                            let mut drain_spoken = Vec::new();
-                            me.dispatch_agent_turn(
-                                recipient_for_task,
-                                converge,
-                                None,
-                                depth.max(1),
-                                &mut drain_spoken,
-                                ctx,
-                            );
-                        } else if let Some((queued_trigger, queued_hint)) = queue.first().cloned() {
-                            // 单条或 worker depth=0：正常弹一条。
-                            // pm 弹队列做汇总时用 depth+1（a2a 上下文，不走 nudge 追问）。
-                            let drain_depth = if recipient_is_pm && depth == 0 {
+                            let drain_depth = if queue.len() > 1 {
+                                depth.max(1)
+                            } else if recipient_is_pm && depth == 0 {
+                                // pm 弹队列做汇总时用 depth+1（a2a 上下文，不走 nudge 追问）。
                                 1
                             } else {
                                 depth
@@ -1035,8 +1151,8 @@ impl AgentGroupView {
                             let mut drain_spoken = Vec::new();
                             me.dispatch_agent_turn(
                                 recipient_for_task,
-                                queued_trigger,
-                                queued_hint,
+                                converge,
+                                routing_hint,
                                 drain_depth,
                                 &mut drain_spoken,
                                 ctx,
@@ -1675,6 +1791,18 @@ pub enum AgentGroupAction {
     SpawnWorker(String),
     /// 菜单项：回收一个 worker 副本实例（底层走 despawn_worker）。
     DespawnWorker(String),
+    /// 需求 2.3：点击过滤条成员名 → 只看该成员；重复点击同一成员 = 清除过滤。
+    ToggleMessageFilter(String),
+    /// 需求 2.3：点击「✕ 清除过滤」显式入口。
+    ClearMessageFilter,
+    /// 需求 2.2：点击折叠行展开/收起全文。
+    ToggleFoldedMessage(String),
+    /// 需求 1.6：Done 列「展开全部 (N)」/「收起」。
+    ToggleDoneExpanded,
+    /// 需求 2.3：点击「⚠ 新 Error ×N」→ 清零计数并滚到最近 Error。
+    JumpToLatestError,
+    /// 需求 1.5：空态「派一个任务试试」→ 聚焦输入框（不代发消息）。
+    FocusInputForDispatch,
 }
 
 impl TypedActionView for AgentGroupView {
@@ -1782,6 +1910,40 @@ impl TypedActionView for AgentGroupView {
                 });
                 self.close_member_context_menu(ctx);
                 self.scroll_state.scroll_to(f32::MAX.into_pixels());
+                ctx.notify();
+            }
+            AgentGroupAction::ToggleMessageFilter(member_id) => {
+                // 重复点击同一成员 = 切回全部（快捷路径，但过滤条仍有显式 ✕ 入口）。
+                self.message_filter = if self.message_filter.as_deref() == Some(member_id.as_str())
+                {
+                    None
+                } else {
+                    Some(member_id.clone())
+                };
+                ctx.notify();
+            }
+            AgentGroupAction::ClearMessageFilter => {
+                self.message_filter = None;
+                ctx.notify();
+            }
+            AgentGroupAction::ToggleFoldedMessage(message_id) => {
+                if !self.expanded_folded_ids.remove(message_id.as_str()) {
+                    self.expanded_folded_ids.insert(message_id.clone());
+                }
+                ctx.notify();
+            }
+            AgentGroupAction::ToggleDoneExpanded => {
+                self.done_expanded = !self.done_expanded;
+                ctx.notify();
+            }
+            AgentGroupAction::JumpToLatestError => {
+                // 清零 + 滚到最近一条 Error。Error 永不折叠，滚到底部区即可定位。
+                self.unread_error_count = 0;
+                self.scroll_state.scroll_to(f32::MAX.into_pixels());
+                ctx.notify();
+            }
+            AgentGroupAction::FocusInputForDispatch => {
+                ctx.focus(&self.input_editor);
                 ctx.notify();
             }
         }
@@ -1966,11 +2128,47 @@ impl View for AgentGroupView {
                 .finish()
         };
 
+        // 底部输入框：放在消息列内部，宽度与消息区一致，
+        // 不再整行铺到右侧成员栏下面（否则窗口宽时输入框看起来过宽）。
+        let text_input = appearance
+            .ui_builder()
+            .text_input(self.input_editor.clone())
+            .build()
+            .finish();
+
+        // 点击输入框任意位置都聚焦到编辑器（兜底，确保即使自动聚焦失败也能输入）
+        let clickable_input = EventHandler::new(
+            ConstrainedBox::new(text_input).with_max_height(MAX_INPUT_HEIGHT).finish(),
+        )
+        .on_left_mouse_down(|ctx, _, _| {
+            ctx.dispatch_typed_action(AgentGroupAction::FocusEditor);
+            DispatchEventResult::StopPropagation
+        })
+        .finish();
+
+        let input_area = Container::new(clickable_input)
+            .with_padding_left(16.)
+            .with_padding_right(16.)
+            .with_padding_top(8.)
+            .with_padding_bottom(12.)
+            .with_background(theme.background())
+            .finish();
+
+        // 消息列：消息区（占满剩余高度）+ @补全下拉 + 输入框，作为一个整体与成员栏并排。
+        let mut conversation_column = Flex::column()
+            .with_main_axis_size(MainAxisSize::Max)
+            .with_cross_axis_alignment(CrossAxisAlignment::Stretch);
+        conversation_column.add_child(Shrinkable::new(1., messages_area).finish());
+        if self.mention_query.is_some() && !self.mention_candidates.is_empty() {
+            conversation_column.add_child(self.render_mention_popup(app));
+        }
+        conversation_column.add_child(input_area);
+
         let middle_area = Flex::row()
             .with_main_axis_size(MainAxisSize::Max)
             .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
             .with_child(
-                Shrinkable::new(1., messages_area).finish(),
+                Shrinkable::new(1., conversation_column.finish()).finish(),
             )
             .with_child(
                 // 侧栏限宽 220px + 纵向滚动（ui-ux 规范）：
@@ -1996,42 +2194,8 @@ impl View for AgentGroupView {
                 .finish(),
             );
 
-        // 消息区占满中间所有剩余高度；底部输入框固定高度
+        // 消息区+输入框整体占满中间所有剩余高度；成员栏在右侧。
         main_layout.add_child(Shrinkable::new(1., middle_area.finish()).finish());
-
-        // 输入框上方的 @ 补全下拉（打字 @ 时实时出现）
-        if self.mention_query.is_some() && !self.mention_candidates.is_empty() {
-            main_layout.add_child(self.render_mention_popup(app));
-        }
-
-        // 底部：输入框 —— 用 ui_builder().text_input() 包裹 EditorView
-        // 这是 ExecutionProfileEditorView 验证过可工作的模式：
-        // TextInput 内部用 ChildView::new(&editor) 渲染，焦点和键盘事件路由正确。
-        let text_input = appearance
-            .ui_builder()
-            .text_input(self.input_editor.clone())
-            .build()
-            .finish();
-
-        // 点击输入框任意位置都聚焦到编辑器（兜底，确保即使自动聚焦失败也能输入）
-        let clickable_input = EventHandler::new(
-            ConstrainedBox::new(text_input).with_max_height(MAX_INPUT_HEIGHT).finish(),
-        )
-        .on_left_mouse_down(|ctx, _, _| {
-            ctx.dispatch_typed_action(AgentGroupAction::FocusEditor);
-            DispatchEventResult::StopPropagation
-        })
-        .finish();
-
-        main_layout.add_child(
-            Container::new(clickable_input)
-                .with_padding_left(16.)
-                .with_padding_right(16.)
-                .with_padding_top(8.)
-                .with_padding_bottom(12.)
-                .with_background(theme.background())
-                .finish(),
-        );
 
         // 菜单打开时点击视图任意处先关菜单（同 branch_selector 的 click-catcher）。
         let base = if self.context_menu_open {

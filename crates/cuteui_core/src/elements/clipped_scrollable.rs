@@ -40,6 +40,11 @@ pub struct ClippedScrollData {
     scroll_start_px: Pixels,
     pub(super) scroll_to_position: Option<ScrollTarget>,
     selection_scroll_anchor: Option<ClippedSelectionScrollAnchor>,
+    /// 上一帧的内容总高（after_layout 回写）。供消费方判断「是否贴底」：
+    /// scroll_start + visible >= total - threshold。
+    pub(super) last_total_px: Pixels,
+    /// 上一帧可视高。
+    pub(super) last_visible_px: Pixels,
 }
 
 #[derive(Clone, Copy)]
@@ -79,6 +84,14 @@ impl ClippedScrollStateHandle {
 
     pub fn scroll_by(&self, delta: Pixels) {
         self.scroll_to(self.scroll_start() + delta);
+    }
+
+    /// 是否贴底（含 `threshold_px` 容差）。依赖 after_layout 回写的上一帧尺寸，
+    /// 首帧（total=0）视为贴底——消费方常以「贴底才自动跟随新内容」为语义。
+    pub fn is_scrolled_to_bottom(&self, threshold_px: f32) -> bool {
+        let data = self.clipped_scroll_data.lock();
+        let max = (data.last_total_px - data.last_visible_px).max(Pixels::zero());
+        data.scroll_start_px + Pixels::new(threshold_px) >= max
     }
 
     /// Records `selection` as the current selection scroll anchor (if not already recorded) and
@@ -422,6 +435,12 @@ impl Element for ClippedScrollable {
             let scroll_top = scroll_data.scroll_start;
             if scroll_top > max_scroll_top {
                 self.state.scroll_to(max_scroll_top);
+            }
+            // 回写本帧尺寸，供 is_scrolled_to_bottom 判定（阈值容差在消费方）。
+            {
+                let mut data = self.state.clipped_scroll_data.lock();
+                data.last_total_px = scroll_data.total_size;
+                data.last_visible_px = scroll_data.visible_px;
             }
         }
     }

@@ -14,7 +14,8 @@ pub mod signals;
 
 pub use ghost::{ghost_target_check, ghost_target_check_full, GhostVerdict};
 pub use handoff::{
-    truncate_chars, ArtifactKind, HandoffIncomplete, HandoffSpec, TaskArtifact, TaskBoardRow,
+    blocker_summary_of, truncate_chars, ArtifactKind, HandoffIncomplete, HandoffSpec, TaskArtifact,
+    TaskBoardRow, BLOCKER_SUMMARY_MAX_CHARS, TERMINAL_ROWS_LIMIT,
 };
 pub use cli_backend::{backend_for, ClaudeBackend, CliBackend, CodexBackend, SessionSpec, TraeBackend};
 
@@ -1056,7 +1057,14 @@ impl AgentGroup {
     }
 
     /// 缺产物时 upsert「交接物缺失」阻塞 + 系统消息（同源 source_message_id）。
-    /// US-1 看板投影：Pending|InProgress 全量 + 本会话最近终态 ≤5（按 updated_at）。
+    /// US-1 看板投影：Pending|InProgress 全量 + 本会话最近终态 ≤10（按 updated_at）。
+    ///
+    /// P0 三件套扩展（契约 §2.3 / PRD 需求 1 G1-G3）：
+    /// - `worker_blocked`：执行成员是否 `AgentStatus::Blocked`（事实投影；Blocked 列
+    ///   的派生映射归 model/UI 层，不改 TaskStatus 状态机）。
+    /// - `terminal_total`：终态任务总数（不受 truncate(10) 影响），供「展开全部 (N)」。
+    /// - `blocker_summary`：worker_blocked 时取该成员最近一条 Blocked/Error 语义
+    ///   消息截 80 字（crate 内拼好，UI 不回查）；无 → None。
     pub fn task_board_rows(&self, _now_ms: u64) -> Vec<TaskBoardRow> {
         let mut active: Vec<&AgentTask> = self
             .active_tasks
@@ -1071,20 +1079,31 @@ impl AgentGroup {
             .filter(|t| t.status.is_terminal())
             .collect();
         terminal.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
-        terminal.truncate(5);
+        // G2：5 → 10（PRD 需求 1：Done 列默认最近 10 条，可展开看全部）。
+        let terminal_total = terminal.len();
+        terminal.truncate(TERMINAL_ROWS_LIMIT);
 
         active
             .into_iter()
             .chain(terminal)
             .map(|t| {
-                let worker_name = self
-                    .members
-                    .get(&t.worker_id)
+                let worker = self.members.get(&t.worker_id);
+                let worker_name = worker
                     .map(|m| m.name.clone())
                     .unwrap_or_else(|| t.worker_id.clone());
+                let worker_blocked = worker
+                    .is_some_and(|m| m.status == AgentStatus::Blocked);
                 let missing = t.handoff_enforced
                     && t.handoff.artifact_refs.is_empty()
                     && matches!(t.status, TaskStatus::Pending | TaskStatus::InProgress);
+                // G3：仅 Blocked 成员的行带卡点摘要（Blocked 只挂任务不挂成员，
+                // 成员 Blocked 但无 InProgress 任务不产生行，自然不产生摘要）。
+                let blocker_summary = if worker_blocked {
+                    self.latest_blocker_message(&t.worker_id)
+                        .and_then(|m| blocker_summary_of(&m.content))
+                } else {
+                    None
+                };
                 TaskBoardRow {
                     task_id: t.id.clone(),
                     worker_id: t.worker_id.clone(),
@@ -1095,9 +1114,41 @@ impl AgentGroup {
                     dispatch_message_id: t.dispatch_message_id.clone(),
                     artifact_count: t.handoff.artifact_refs.len(),
                     missing_artifacts: missing,
+                    worker_blocked,
+                    terminal_total,
+                    blocker_summary,
                 }
             })
             .collect()
+    }
+
+    /// G3：某成员最近一条「Blocked/Error 语义」消息（时间线倒序找）。
+    /// 语义 = `MessageType::Error`，或内容含「阻塞/卡点/Blocked」的 System 消息。
+    /// 找不到 → None（不显示空摘要行）。
+    fn latest_blocker_message(&self, worker_id: &str) -> Option<&GroupMessage> {
+        self.messages
+            .iter()
+            .rev()
+            .filter(|m| m.sender == MessageSender::Agent(worker_id.to_string()))
+            .find(|m| {
+                m.message_type == MessageType::Error
+                    || (m.message_type == MessageType::System && {
+                        let c = m.content.as_str();
+                        c.contains("阻塞") || c.contains("卡点") || c.contains("Blocked")
+                    })
+            })
+            .or_else(|| {
+                // 成员自己没发过，再看系统侧关于该成员的 Error 消息（如 kill 失败回执）。
+                self.messages
+                    .iter()
+                    .rev()
+                    .filter(|m| m.message_type == MessageType::Error)
+                    .find(|m| m.content.contains(worker_id) || {
+                        self.members
+                            .get(worker_id)
+                            .is_some_and(|w| m.content.contains(&w.name))
+                    })
+            })
     }
 
     /// US-3：未关闭阻塞投影。
@@ -1484,6 +1535,10 @@ fn is_broadcast_alias(name: &str) -> bool {
     let lower = name.to_lowercase();
     lower == "all" || name == "所有人" || name == "全员"
 }
+
+#[cfg(test)]
+#[path = "board_tests.rs"]
+mod board_tests;
 
 #[cfg(test)]
 mod tests {

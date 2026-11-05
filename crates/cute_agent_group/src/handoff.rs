@@ -73,6 +73,21 @@ pub struct TaskBoardRow {
     pub artifact_count: usize,
     /// 缺产物：enforced 且 artifacts 空且仍非终态 Completed。
     pub missing_artifacts: bool,
+    /// G1（PRD 需求 1）：执行成员当前是否处于 `AgentStatus::Blocked`。
+    /// 只投影事实，看板「Blocked 列」的派生映射（InProgress + worker_blocked → Blocked 列）
+    /// 归 model/UI 层（契约 §2.3：TaskStatus 无 Blocked 态，不改状态机）。
+    /// 旧存档无此字段 → false。
+    #[serde(default)]
+    pub worker_blocked: bool,
+    /// G2：本会话终态任务总数（不受 truncate(10) 截断影响），供「展开全部 (N)」显示。
+    /// 旧存档无此字段 → 0。
+    #[serde(default)]
+    pub terminal_total: usize,
+    /// G3：卡点摘要 = 该成员最近一条 Blocked/Error 语义消息截断到 80 字符；
+    /// 无此类消息 → None。由 crate 拼好（消息存储在 crate 内），UI 不做消息回查。
+    /// 仅 worker_blocked=true 的行有值；旧存档无此字段 → None。
+    #[serde(default)]
+    pub blocker_summary: Option<String>,
 }
 
 /// 截断描述到至多 `max_chars` 个 Unicode 标量（UI 字宽近似）。
@@ -85,6 +100,22 @@ pub fn truncate_chars(s: &str, max_chars: usize) -> String {
     out.push('…');
     out
 }
+
+/// G3：卡点摘要截断到恰好 80 个 Unicode 标量（含结尾省略号）。
+/// 短于 80 字原样返回；空串返回 None（不显示空行）。
+pub fn blocker_summary_of(content: &str) -> Option<String> {
+    let trimmed = content.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    Some(truncate_chars(trimmed, BLOCKER_SUMMARY_MAX_CHARS))
+}
+
+/// G3：卡点摘要上限（PRD 需求 1：截断到 80 字符）。
+pub const BLOCKER_SUMMARY_MAX_CHARS: usize = 80;
+
+/// G2：终态任务看板默认保留条数（PRD 需求 1：Done 列默认最近 10 条，可展开）。
+pub const TERMINAL_ROWS_LIMIT: usize = 10;
 
 #[cfg(test)]
 mod tests {

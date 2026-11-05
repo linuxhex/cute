@@ -415,6 +415,22 @@ pub struct AgentGroupModel {
     /// 直接静默 `None`（不走 SpawnError），防止双击「新建副本」一次 spawn 出 qa-2 和 qa-3。
     /// 只在成功时刷新——失败不占冷却，用户改完条件能立即重试。
     last_spawn_ms: u64,
+    /// PRD 需求 3：每成员最近一次输出时间戳（ms）。`push_agent_reply` / `push_system_error`
+    /// 等真实输出到达时刷新。**刻意放在 group 之外**——`AgentGroup` 会被 JSON 序列化持久化，
+    /// 心跳是进程内运行时事实，重启后必须从恢复时刻起算（T3-5：不显示穿越数值），
+    /// 不持久化即天然满足。判定（超阈值告警）归 UI，不改 `AgentStatus`（契约 §2.1）。
+    last_output_at: std::collections::HashMap<String, u64>,
+}
+
+/// PRD 需求 3：无输出告警阈值（默认 120s，可由 `AGENT_GROUP_STALL_SECS` 调）。
+/// 仅对 Working/Spawning 成员生效；`now - last_output_at >= 阈值` 触发（含边界，D4 口径）。
+pub fn agent_group_stall_threshold_ms() -> u64 {
+    std::env::var("AGENT_GROUP_STALL_SECS")
+        .ok()
+        .and_then(|v| v.parse::<u64>().ok())
+        .filter(|&s| s > 0)
+        .unwrap_or(120)
+        .saturating_mul(1000)
 }
 
 /// 扩编连点去重的冷却窗口。双击间隔通常 <300ms，取 800ms：足够挡住连点，
@@ -641,6 +657,25 @@ impl AgentGroupModel {
     pub fn task_board_rows(&self) -> Vec<TaskBoardRow> {
         self.group.task_board_rows(now_ms())
     }
+
+    /// PRD 需求 1 G1：看板列派生映射（契约 §2.3：映射归 model 层，不进 crate）。
+    /// Pending → Pending 列；InProgress + 成员 Blocked → Blocked 列；其余 InProgress → In Progress 列；
+    /// 终态（Completed/Failed/Cancelled）→ Done 列。
+    /// Blocked 只挂任务不挂成员：成员 Blocked 但无 InProgress 任务 → 不产生 Blocked 卡片（T1-4 边界）。
+    pub fn board_column_of(row: &TaskBoardRow) -> &'static str {
+        match row.status.as_str() {
+            "Pending" => "Pending",
+            "InProgress" => {
+                if row.worker_blocked {
+                    "Blocked"
+                } else {
+                    "InProgress"
+                }
+            }
+            // TaskStatus 无 Blocked 态（契约 §2.3），终态一律归 Done 列（T1-5）。
+            _ => "Done",
+        }
+    }
 }
 
 /// 每个角色优先使用的 cwork 技能（提示词里明确告知，让 agent 真去调用而不是空谈）。
@@ -701,6 +736,7 @@ impl AgentGroupModel {
                 session_ids: std::collections::HashMap::new(),
                 pending_images: Vec::new(),
                 last_spawn_ms: 0,
+                last_output_at: std::collections::HashMap::new(),
             };
         }
 
@@ -745,6 +781,7 @@ impl AgentGroupModel {
             session_ids: std::collections::HashMap::new(),
             pending_images: Vec::new(),
             last_spawn_ms: 0,
+                last_output_at: std::collections::HashMap::new(),
         }
     }
 
@@ -813,8 +850,40 @@ impl AgentGroupModel {
             "agent_group_push_reply member_id={member_id} content_head={}",
             content.chars().take(40).collect::<String>()
         );
+        // 需求 3 心跳：真实输出到达即刷新（先刷再入列，保证入列成功也带最新心跳）。
+        self.touch_member_output(member_id);
         let msg = GroupMessage::agent_message(member_id.to_string(), content, "all".to_string(), now_ms(), MessageChannel::Broadcast);
         self.group.push_message(msg.clone());
+    }
+
+    /// 需求 3：刷新成员心跳（每次读到该成员输出时调用）。
+    /// 不改 `AgentStatus`——心跳只上报事实，状态判定归 model/UI（契约 §2.1）。
+    pub fn touch_member_output(&mut self, member_id: &str) {
+        self.last_output_at
+            .insert(member_id.to_string(), now_ms());
+    }
+
+    /// 需求 3：成员距最近一次输出的毫秒数。无记录（如重启后未发言）→ None，
+    /// UI 不显示「活跃 Ns 前」也不显示无输出告警（时长从恢复时刻起算，T3-5）。
+    pub fn ms_since_last_output(&self, member_id: &str) -> Option<u64> {
+        self.last_output_at
+            .get(member_id)
+            .map(|&ts| now_ms().saturating_sub(ts))
+    }
+
+    /// 需求 3：是否显示「⚠️ 已 X 分钟无输出」。
+    /// 仅 Working/Spawning 生效（T3-3：Waiting/Done/Blocked/Retiring 不告警）；
+    /// `elapsed >= 阈值` 触发（含边界，D4 口径）；无心跳记录 → false（不误报）。
+    /// 纯 UI 判定，不改 `AgentStatus`（T3-2 红线：状态机不被污染）。
+    pub fn member_stalled(&self, member_id: &str) -> bool {
+        let Some(member) = self.group.members.get(member_id) else {
+            return false;
+        };
+        if !matches!(member.status, AgentStatus::Working | AgentStatus::Spawning) {
+            return false;
+        }
+        self.ms_since_last_output(member_id)
+            .is_some_and(|elapsed| elapsed >= agent_group_stall_threshold_ms())
     }
 
     /// 「停止本轮」：把所有 Working/Spawning 成员重置为 Waiting，活跃任务标 Cancelled，
