@@ -278,6 +278,10 @@ pub struct AIConversation {
     /// Fallback title used when no task description or initial query exists.
     fallback_display_title: Option<String>,
 
+    /// 归档时 AI 总结生成并锁定的标题。存在时 `title()` 直接返回它，
+    /// 重开/续聊不再重新派生，保证历史会话名稳定。None 时按原优先级派生。
+    locked_title: Option<String>,
+
     /// Artifacts created during this conversation (plans, PRs, etc.).
     artifacts: Vec<Artifact>,
 
@@ -364,6 +368,7 @@ impl AIConversation {
             total_request_cost: RequestCost::new(0.),
             total_token_usage_by_model: Default::default(),
             fallback_display_title: None,
+            locked_title: None,
             artifacts: Vec::new(),
             parent_agent_id: None,
             agent_name: None,
@@ -509,6 +514,7 @@ impl AIConversation {
             autoexecute_override,
             last_event_sequence,
             pinned,
+            locked_title,
         ) = if let Some(data) = conversation_data {
             let server_conversation_token = data
                 .server_conversation_token
@@ -556,6 +562,7 @@ impl AIConversation {
                 autoexecute_override,
                 data.last_event_sequence,
                 data.pinned,
+                data.locked_title,
             )
         } else {
             (
@@ -573,6 +580,7 @@ impl AIConversation {
                 AIConversationAutoexecuteMode::default(),
                 None,
                 false,
+                None,
             )
         };
 
@@ -603,6 +611,7 @@ impl AIConversation {
             total_token_usage_by_model: Default::default(),
             optimistic_cli_subagent_subtask_id: None,
             fallback_display_title: None,
+            locked_title,
             artifacts,
             parent_agent_id,
             agent_name,
@@ -1423,11 +1432,13 @@ impl AIConversation {
         self.task_store.latest_skills()
     }
 
-    /// Get the auto-generated title of the given conversation
-    /// (falling back to the first query if the title is empty).
     /// Get the title of the given conversation.
-    /// Priority: auto-generated task description > initial query > fallback_display_title.
+    /// Priority: locked_title > auto-generated task description > initial query > fallback_display_title.
+    /// `locked_title` 在归档时由 AI 总结写入后不再改变，保证历史会话名稳定。
     pub fn title(&self) -> Option<String> {
+        if let Some(locked) = self.locked_title.as_ref().filter(|t| !t.is_empty()) {
+            return Some(locked.clone());
+        }
         self.task_store
             .root_task()
             .and_then(|task| {
@@ -1443,6 +1454,27 @@ impl AIConversation {
     /// Set a fallback title used when no task description or initial query exists.
     pub fn set_fallback_display_title(&mut self, title: String) {
         self.fallback_display_title = Some(title);
+    }
+
+    /// 归档时写入 AI 总结标题并锁定。已有锁定标题时不覆盖，保证历史会话名稳定。
+    pub fn set_locked_title(&mut self, title: String) {
+        if self.locked_title.is_some() {
+            return;
+        }
+        let trimmed = title.trim();
+        if trimmed.is_empty() {
+            return;
+        }
+        // 标题控制在 12 字内，避免页签/历史列表过长。
+        let chars: String = trimmed.chars().take(12).collect();
+        self.locked_title = Some(chars);
+    }
+
+    /// 是否已有锁定标题（归档总结完成后为 true）。
+    pub fn has_locked_title(&self) -> bool {
+        self.locked_title
+            .as_ref()
+            .is_some_and(|t| !t.is_empty())
     }
 
     /// Returns the last time this conversation was modified (i.e., when the latest exchange was started).
@@ -3173,6 +3205,7 @@ impl AIConversation {
                 autoexecute_override: Some(self.autoexecute_override.into()),
                 last_event_sequence: self.last_event_sequence,
                 pinned: self.pinned,
+                locked_title: self.locked_title.clone(),
             },
         };
         ctx.spawn(

@@ -20,7 +20,7 @@ use std::fmt::Write;
 use std::path::{Path, PathBuf};
 #[cfg(target_os = "macos")]
 use std::process;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
 #[cfg(target_os = "macos")]
@@ -170,7 +170,6 @@ use crate::ai::persisted_workspace::PersistedWorkspace;
 use crate::ai::conversation_utils;
 use crate::ai_assistant::execution_context::CuteAiExecutionContext;
 use crate::ai_assistant::panel::{AIAssistantPanelEvent, AIAssistantPanelView};
-use crate::workbench_panel::WorkbenchPanelView;
 use crate::ai_assistant::{AskAIType, AI_ASSISTANT_FEATURE_NAME, AI_ASSISTANT_LOGO_COLOR};
 use crate::app_state::{
     LeafContents, LeafSnapshot, LeftPanelDisplayedTab, LeftPanelSnapshot, NotebookPaneSnapshot,
@@ -545,6 +544,8 @@ static EMPTY_BLOCK_LISTS: std::sync::LazyLock<Arc<HashMap<PaneUuid, Vec<Serializ
 
 lazy_static! {
     static ref OPENING_CUTE_DRIVE_ON_START_UP: AtomicBool = AtomicBool::new(false);
+    /// 每个 Cute 进程启动只自动拉起一次 cwork-note，避免多窗口恢复时重复开终端。
+    static ref CWORK_NOTE_AUTO_LAUNCHED: AtomicBool = AtomicBool::new(false);
     static ref PANEL_CORNER_RADIUS: CornerRadius = CornerRadius::with_all(Radius::Pixels(8.));
     static ref PANEL_HEADER_CORNER_RADIUS: CornerRadius =
         CornerRadius::with_top(Radius::Pixels(8.));
@@ -830,7 +831,6 @@ pub struct Workspace {
     settings_file_error: Option<crate::settings::SettingsFileError>,
     settings_error_banner_dismissed: bool,
     ai_assistant_panel: ViewHandle<AIAssistantPanelView>,
-    workbench_panel: ViewHandle<WorkbenchPanelView>,
     should_show_ai_assistant_warm_welcome: bool,
     ai_assistant_close_warm_welcome_mouse_state_handle: MouseStateHandle,
     workflow_modal: ViewHandle<WorkflowModal>,
@@ -2736,9 +2736,6 @@ impl Workspace {
         let ai_assistant_panel =
             Self::build_ai_assistant_panel_view(ctx, server_api.clone(), ai_client.clone());
 
-        let workbench_panel =
-            ctx.add_view(|ctx| WorkbenchPanelView::new(ctx));
-
         ctx.observe(&tips_completed, Workspace::on_tips_model_changed);
 
         ctx.subscribe_to_model(
@@ -2954,7 +2951,6 @@ impl Workspace {
             settings_file_error,
             settings_error_banner_dismissed: false,
             ai_assistant_panel,
-            workbench_panel,
             should_show_ai_assistant_warm_welcome,
             ai_assistant_close_warm_welcome_mouse_state_handle: Default::default(),
             suggested_agent_mode_workflow_modal,
@@ -3035,11 +3031,16 @@ impl Workspace {
         // any) read from `GlobalResourceHandles`. Subsequent updates are
         // pushed by `subscribe_to_settings_errors` and `dismiss_workspace_banner`.
         ws.sync_settings_error_state_into_settings_pane(ctx);
+        // 今日简报只在 Empty / 恢复失败兜底路径里打开；
+        // Restored 会话禁止再叠一个简报终端，否则会 abort 正在 bootstrap 的旧 tab。
 
         let weak_handle = ctx.handle();
         WorkspaceRegistry::handle(ctx).update(ctx, |registry, _| {
             registry.register(window_id, weak_handle);
         });
+
+        // 终端常开时，每天早上 9:00 自动重跑一次 cwork-note 简报。
+        ws.spawn_daily_cwork_note_schedule(ctx);
 
         ws
     }
@@ -3465,19 +3466,21 @@ impl Workspace {
                     });
                     if any_empty_tab {
                         log::warn!(
-                            "Restored workspace has empty tabs after skipping cloud panes; resetting to a fresh session tab"
+                            "Restored workspace has empty tabs after skipping cloud panes; resetting to cwork-note"
                         );
                         self.tabs.clear();
                         self.tab_mru_order.clear();
                         self.active_tab_index = 0;
-                        self.add_new_session_tab_with_default_mode(
-                            NewSessionSource::Window,
-                            None,
-                            None,
-                            None,
-                            false,
-                            ctx,
-                        );
+                        if !self.open_cwork_note_tab(ctx) {
+                            self.add_new_session_tab_with_default_mode(
+                                NewSessionSource::Window,
+                                None,
+                                None,
+                                None,
+                                false,
+                                ctx,
+                            );
+                        }
                     }
                 }
 
@@ -3486,16 +3489,17 @@ impl Workspace {
                         self.trigger_get_started_onboarding(ctx);
                         return;
                     }
-                    // If we still haven't created any tabs after attempting to restore, create a new tab
-                    // with sensible defaults.
-                    self.add_new_session_tab_with_default_mode(
-                        NewSessionSource::Window,
-                        None,  /* previous_active_window */
-                        None,  /* chosen_shell */
-                        None,  /* ai_conversation */
-                        false, /* hide_homepage */
-                        ctx,
-                    );
+                    // 恢复失败时只开今日简报，避免再叠普通终端。
+                    if !self.open_cwork_note_tab(ctx) {
+                        self.add_new_session_tab_with_default_mode(
+                            NewSessionSource::Window,
+                            None,  /* previous_active_window */
+                            None,  /* chosen_shell */
+                            None,  /* ai_conversation */
+                            false, /* hide_homepage */
+                            ctx,
+                        );
+                    }
                 } else if self.left_panel_visibility_across_tabs_enabled(ctx) {
                     self.left_panel_open = restored_left_panel_open;
                 }
@@ -3741,37 +3745,20 @@ impl Workspace {
         shell: Option<AvailableShell>,
         ctx: &mut ViewContext<Self>,
     ) {
-        let show_cute_home = false;
-        let open_cute_drive = if !show_cute_home {
-            if self.should_trigger_get_started_onboarding(ctx) {
-                self.trigger_get_started_onboarding(ctx);
-            } else if FeatureFlag::WelcomeTab.is_enabled() {
-                self.add_welcome_tab(ctx);
-            } else {
-                self.add_new_session_tab_with_default_mode(
-                    NewSessionSource::Window,
-                    previous_active_window,
-                    shell,
-                    None,  /* ai_conversation */
-                    false, /* hide_homepage */
-                    ctx,
-                );
-                self.check_and_trigger_onboarding(ctx);
-            }
-            false
-        } else {
-            let home_pane = super::home::create_home_pane(ctx);
-            #[allow(unused_assignments, unused_variables)]
-            let _placeholder_pane = Some(home_pane.as_pane().id());
-            self.add_tab_from_existing_pane(home_pane, 0, ctx);
-
-            // If we can't start a terminal session to run the onboarding flow, show the Cute Home
-            // placeholder along with Cute Drive.
-            true
-        };
-        let _initial_tab = self.active_tab_pane_group().clone();
-
-        if open_cute_drive && false {
+        // 默认只开今日简报（cwork-note），不再开 Home / Welcome / 空白终端。
+        if self.should_trigger_get_started_onboarding(ctx) {
+            self.trigger_get_started_onboarding(ctx);
+        } else if !self.open_cwork_note_tab(ctx) {
+            // AI 未启用等导致简报开不了时，回退到普通终端，保证窗口可用。
+            self.add_new_session_tab_with_default_mode(
+                NewSessionSource::Window,
+                previous_active_window,
+                shell,
+                None,  /* ai_conversation */
+                false, /* hide_homepage */
+                ctx,
+            );
+            self.check_and_trigger_onboarding(ctx);
         }
     }
 
@@ -10044,6 +10031,105 @@ impl Workspace {
                 });
             }
         });
+    }
+
+    /// 每天早上 9:00（本地）自动重跑一次 cwork-note 简报。
+    /// 仅当终端仍开着、Cute 进程未退出时生效；进程重启后从启动钩子重新起。
+    /// 用进程级标记避免多窗口重复调度。
+    fn spawn_daily_cwork_note_schedule(&self, ctx: &mut ViewContext<Self>) {
+        static SCHEDULED: AtomicBool = AtomicBool::new(false);
+        if SCHEDULED.swap(true, AtomicOrdering::SeqCst) {
+            return;
+        }
+        Self::schedule_next_cwork_note(ctx);
+    }
+
+    /// 算到下一个本地 09:00 的秒数，await 到点后在回调里开简报，并递归调度下一天。
+    fn schedule_next_cwork_note(ctx: &mut ViewContext<Self>) {
+        let now = chrono::Local::now();
+        let today_target = now
+            .date_naive()
+            .and_hms_opt(9, 0, 0)
+            .unwrap();
+        let today_target = chrono::Local
+            .from_local_datetime(&today_target)
+            .single()
+            .unwrap_or(now);
+        let next = if now < today_target {
+            today_target
+        } else {
+            today_target + chrono::Duration::days(1)
+        };
+        let secs = (next - now).num_seconds().max(1) as u64;
+        ctx.spawn(
+            async move {
+                async_io::Timer::after(std::time::Duration::from_secs(secs)).await;
+            },
+            |me, _, ctx| {
+                // 到点开简报（绕过一次性标记，允许每日重跑）
+                me.open_cwork_note_tab_force(ctx);
+                // 调度下一天
+                Self::schedule_next_cwork_note(ctx);
+            },
+        );
+    }
+
+    /// 打开「今日简报」页签并 pending 执行 claude + cwork-note。
+    /// 成功返回 true；AI 未启用或拖拽预览等则 false。
+    fn open_cwork_note_tab(&mut self, ctx: &mut ViewContext<Self>) -> bool {
+        self.open_cwork_note_tab_inner(ctx, false)
+    }
+
+    /// 9 点定时重跑用：绕过进程级一次性标记，允许同日再开一个简报页签。
+    fn open_cwork_note_tab_force(&mut self, ctx: &mut ViewContext<Self>) -> bool {
+        self.open_cwork_note_tab_inner(ctx, true)
+    }
+
+    fn open_cwork_note_tab_inner(&mut self, ctx: &mut ViewContext<Self>, force: bool) -> bool {
+        if self.is_tab_drag_preview() {
+            return false;
+        }
+        if !AISettings::as_ref(ctx).is_any_ai_enabled(ctx) {
+            return false;
+        }
+        if !force && CWORK_NOTE_AUTO_LAUNCHED.swap(true, AtomicOrdering::SeqCst) {
+            return false;
+        }
+        // 标记已开过，避免后续 configure_empty 再叠一个简报页签。
+        CWORK_NOTE_AUTO_LAUNCHED.store(true, AtomicOrdering::SeqCst);
+
+        let notes_dir = dirs::home_dir().map(|h| h.join("Documents/Notes"));
+        let options = NewTerminalOptions {
+            initial_directory: notes_dir.filter(|p| p.is_dir()),
+            hide_homepage: true,
+            ..Default::default()
+        };
+
+        self.add_tab_with_pane_layout(
+            PanesLayout::SingleTerminal(Box::new(options)),
+            EMPTY_BLOCK_LISTS.clone(),
+            Some("今日简报".to_string()),
+            ctx,
+        );
+
+        // 直接启动 claude 交互模式，不套 bash 包装（用户要求终端先看到 claude）。
+        // prompt 只写技能名，完整步骤由技能自己的 SKILL.md 承载（「技能自带 prompt，不要在这边写」）。
+        let launch_cmd = format!(
+            "{} {}",
+            crate::terminal::CLIAgent::Claude.command_prefix(),
+            shell_words::quote("执行技能 cwork-note")
+        );
+
+        self.active_tab_pane_group().update(ctx, |pane_group, ctx| {
+            if let Some(terminal_view) = pane_group.active_session_view(ctx) {
+                terminal_view.update(ctx, |view, ctx| {
+                    view.set_pending_command_queue(vec![launch_cmd], ctx);
+                });
+            } else {
+                log::warn!("cwork-note auto-launch: no active terminal view after creating tab");
+            }
+        });
+        true
     }
 
     pub fn add_tab_with_pane_layout(
@@ -17311,76 +17397,6 @@ impl Workspace {
         .finish()
     }
 
-    /// Renders the Notes ("N") toolbar button — opens a knowledge-base conversation
-    /// (notes / todos backed by the Obsidian MCP server). Styled identically to the
-    /// Agent Group "T" button and placed to its right by default.
-    fn render_agent_note_button(
-        &self,
-        appearance: &Appearance,
-        ctx: &AppContext,
-    ) -> Box<dyn Element> {
-        let theme = appearance.theme();
-        let font_color = theme.sub_text_color(theme.background());
-
-        let label = Text::new_inline("N", appearance.ui_font_family(), 14.)
-            .with_color(font_color.into_solid())
-            .with_style(Properties::default().weight(Weight::Semibold))
-            .finish();
-
-        let default_styles = UiComponentStyles {
-            font_color: Some(font_color.into()),
-            font_size: Some(14.),
-            font_weight: Some(Weight::Semibold),
-            font_family_id: Some(appearance.ui_font_family()),
-            height: Some(24.),
-            border_radius: Some(CornerRadius::with_all(Radius::Pixels(4.))),
-            border_width: Some(0.),
-            padding: Some(Coords {
-                top: 0.,
-                bottom: 0.,
-                left: 4.,
-                right: 4.,
-            }),
-            ..Default::default()
-        };
-
-        let hover_styles = UiComponentStyles {
-            background: Some(theme.surface_2().into()),
-            ..default_styles
-        };
-
-        let clicked_styles = UiComponentStyles {
-            background: Some(theme.background().into()),
-            ..default_styles
-        };
-
-        let button = Button::new(
-            self.mouse_states.agent_note_button.clone(),
-            default_styles,
-            Some(hover_styles),
-            Some(clicked_styles),
-            None,
-        )
-        .with_custom_label(label);
-
-        let hoverable = button
-            .with_tooltip(self.render_tab_bar_icon_button_tooltip(
-                appearance,
-                "工作台".to_string(),
-                keybinding_name_to_display_string("workspace:toggle_agent_note", ctx),
-            ))
-            .build()
-            .on_click(move |ctx, _, _| {
-                ctx.dispatch_typed_action(WorkspaceAction::ToggleAgentNote);
-            });
-
-        SavePosition::new(
-            Container::new(Align::new(hoverable.finish()).finish()).finish(),
-            "workspace:agent_note_button",
-        )
-        .finish()
-    }
-
     /// Renders an invisible rect for detecting hovers over the tab bar.
     fn render_tab_bar_hover_area(&self) -> Box<dyn Element> {
         self.render_tab_bar_hoverable(
@@ -17842,7 +17858,6 @@ impl Workspace {
                 self.render_agent_management_view_button(appearance, ctx)
             }
             HeaderToolbarItemKind::AgentGroup => self.render_agent_group_button(appearance, ctx),
-            HeaderToolbarItemKind::AgentNote => self.render_agent_note_button(appearance, ctx),
             HeaderToolbarItemKind::CodeReview => self.render_right_panel_button(appearance, ctx),
             HeaderToolbarItemKind::NotificationsMailbox => {
                 self.render_notifications_mailbox_button(appearance, ctx)
@@ -19171,12 +19186,6 @@ impl Workspace {
                     ChildView::new(&self.ai_assistant_panel).finish(),
                     &PanelPosition::Right,
                 ))
-            } else if self.current_workspace_state.is_workbench_panel_open {
-                Some(self.render_panel(
-                    app,
-                    ChildView::new(&self.workbench_panel).finish(),
-                    &PanelPosition::Right,
-                ))
             } else {
                 log::warn!(
                     "is_right_panel_open() returned true, but neither the resource center nor AI \
@@ -19253,8 +19262,7 @@ impl Workspace {
             }
             HeaderToolbarItemKind::AgentManagement
             | HeaderToolbarItemKind::NotificationsMailbox
-            | HeaderToolbarItemKind::AgentGroup
-            | HeaderToolbarItemKind::AgentNote => None,
+            | HeaderToolbarItemKind::AgentGroup => None,
         }
     }
 
@@ -20728,41 +20736,9 @@ impl TypedActionView for Workspace {
                     ctx.notify();
                 }
             }
-            ToggleAgentNote => {
-                // N 入口：切换右侧工作台面板的显示/隐藏。
-                if AISettings::as_ref(ctx).is_any_ai_enabled(ctx) {
-                    let is_open = !self.current_workspace_state.is_workbench_panel_open;
-                    self.current_workspace_state.is_workbench_panel_open = is_open;
-                    if is_open {
-                        // 打开工作台时关闭 AI 助手面板（同侧互斥）
-                        self.current_workspace_state.is_ai_assistant_panel_open = false;
-                        let pane_group = self.active_tab_pane_group().clone();
-                        pane_group.update(ctx, |pane_group, ctx| {
-                            pane_group.right_panel_open = true;
-                            ctx.notify();
-                        });
-                    } else {
-                        let pane_group = self.active_tab_pane_group().clone();
-                        pane_group.update(ctx, |pane_group, ctx| {
-                            if !self.current_workspace_state.is_ai_assistant_panel_open {
-                                pane_group.right_panel_open = false;
-                                ctx.notify();
-                            }
-                        });
-                    }
-                    ctx.notify();
-                }
-            }
-            ToggleWorkbenchPanel => {
-                // 关闭按钮触发的关闭
-                self.current_workspace_state.is_workbench_panel_open = false;
-                let pane_group = self.active_tab_pane_group().clone();
-                pane_group.update(ctx, |pane_group, ctx| {
-                    if !self.current_workspace_state.is_ai_assistant_panel_open {
-                        pane_group.right_panel_open = false;
-                        ctx.notify();
-                    }
-                });
+            OpenCworkNote => {
+                // 9:00 定时重跑今日简报。
+                self.open_cwork_note_tab_force(ctx);
                 ctx.notify();
             }
             ViewAgentRunsForEnvironment { environment_id } => {

@@ -17,11 +17,21 @@ use cute_agent_group::{AgentRole, AgentStatus, MessageChannel, MessageSender};
 
 /// 群时间线最多渲染最近多少条（组播 + 私聊合并后）。
 /// 列表没有虚拟滚动，全量渲染会随会话变长线性变卡；配合「滚动保留最新」的产品取向，
-/// 只渲染最近一段，历史仍完整落盘。
-const TIMELINE_MESSAGE_LIMIT: usize = 300;
+/// 只渲染最近一段，历史仍完整落盘。120 ≈ 一屏多页可读窗口，比 300 少约 60% 节点。
+const TIMELINE_MESSAGE_LIMIT: usize = 120;
 
 /// 单个成员忙碌时最多排队多少条待处理消息；超出后丢弃最旧的一条。
 const MAX_PENDING_TURNS_PER_MEMBER: usize = 20;
+
+/// 单条消息渲染所需的成员展示信息，每帧预算一次，避免逐条消息查 model。
+struct MemberRenderInfo {
+    name: String,
+    title: String,
+    is_coordinator: bool,
+    role_base: String,
+    initial: char,
+}
+
 use cute_core::ui::appearance::Appearance;
 use cuteui::elements::{
     ClippedScrollStateHandle, ClippedScrollable, ConstrainedBox, Container, CornerRadius,
@@ -42,7 +52,7 @@ use cuteui::{
 use cuteui::keymap::FixedBinding;
 use crate::util::bindings::CustomAction;
 use std::borrow::Cow;
-use std::time::{Duration, Instant};
+use std::collections::HashMap;
 
 use crate::editor::{
     EditorView, Event as EditorEvent, PlainTextEditorViewAction, PropagateAndNoOpNavigationKeys,
@@ -569,7 +579,7 @@ impl AgentGroupView {
         &mut self,
         recipient: String,
         trigger: String,
-        _routing_hint: Option<String>,
+        routing_hint: Option<String>,
         depth: usize,
         _spoken: &mut Vec<String>,
         ctx: &mut ViewContext<Self>,
@@ -595,7 +605,7 @@ impl AgentGroupView {
                     dropped.0.chars().take(40).collect::<String>()
                 );
             }
-            queue.push((trigger, None));
+            queue.push((trigger, routing_hint));
             log::info!(
                 target: "agent_group",
                 "agent_group_turn_queued member={recipient} depth={depth} queue_len={}",
@@ -637,7 +647,7 @@ impl AgentGroupView {
                 .unwrap_or_else(|| "claude".to_string());
             let bypass = model.bypass_permissions() && !is_coordinator;
             (
-                model.build_agent_prompt_with_routing(&recipient, &trigger, None),
+                model.build_agent_prompt_with_routing(&recipient, &trigger, routing_hint.as_deref()),
                 model.workspace_dir().to_path_buf(),
                 bypass,
                 ht,
@@ -938,20 +948,22 @@ impl AgentGroupView {
                                 .find_member_by_id(&recipient_for_task)
                                 .map(|m| m.name.clone())
                                 .unwrap_or_else(|| recipient_for_task.clone());
-                            let a2a_trigger = if target_is_pm {
-                                reply_text.clone()
+                            // 内部路由提示走 routing_hint，只进目标的 prompt，
+                            // 不拼进 trigger——trigger 会被当作任务描述推进群聊/私聊时间线，
+                            // 拼进去会让用户看到「（这是群里 pm 发给你的私聊消息…）」这种内部话术。
+                            let a2a_hint = if target_is_pm {
+                                None
                             } else {
-                                format!(
-                                    "（这是群里 {sender} 发给你的私聊消息，请你据此回应或执行）\n{}",
-                                    reply_text,
+                                Some(format!(
+                                    "这是群里 {sender} 发给你的私聊消息，请你据此回应或执行",
                                     sender = sender_name,
-                                )
+                                ))
                             };
                             let mut next_spoken = Vec::new();
                             me.dispatch_agent_turn(
                                 target_id.clone(),
-                                a2a_trigger,
-                                None,
+                                reply_text.clone(),
+                                a2a_hint,
                                 depth + 1,
                                 &mut next_spoken,
                                 ctx,
@@ -1128,31 +1140,25 @@ impl AgentGroupView {
         msg: &cute_agent_group::GroupMessage,
         app: &AppContext,
         aliases: &[String],
+        member_info: &HashMap<String, MemberRenderInfo>,
     ) -> Box<dyn Element> {
         let theme = Appearance::as_ref(app).theme();
         let group = &self.model.as_ref(app).group;
 
-        let (is_user, is_coordinator, initial, name_label, msg_member_id, role_base) = match &msg.sender {
-            MessageSender::User => (true, false, 'U', "You".to_string(), String::new(), "user".to_string()),
+        let (is_user, is_coordinator, initial, name_label, role_base) = match &msg.sender {
+            MessageSender::User => (true, false, 'U', "You".to_string(), "user".to_string()),
             MessageSender::Agent(id) => {
-                let member = group.find_member_by_id(id);
-                let name = member.map(|m| m.name.clone()).unwrap_or_else(|| id.clone());
-                let is_coordinator = member
-                    .map(|m| matches!(m.role, AgentRole::Coordinator))
-                    .unwrap_or(false);
-                let initial = name.chars().next().unwrap_or('A');
-                // 名字行显示：name · 角色标题。harness 段已砍——8 个成员全是 claude，写出来是纯噪音，且和侧栏砍 harness 的方向一致。
-                let title = self.model.as_ref(app).member_title(id);
-                let label = format!("{name} · {title}");
-                // 头像色按 role_base：副本 qa-2 与基底 qa 同色家族（ui-ux 第 1 条）。
-                let base = if is_coordinator {
-                    "coordinator".to_string()
-                } else {
-                    cute_agent_group::role_base_of(&name).to_string()
-                };
-                (false, is_coordinator, initial, label, id.clone(), base)
+                // 用预建表，O(1) 查询，避免每条消息都 find_member_by_id + member_title。
+                let info = member_info.get(id);
+                let name = info.map(|i| i.name.clone()).unwrap_or_else(|| id.clone());
+                let is_coordinator = info.map(|i| i.is_coordinator).unwrap_or(false);
+                let initial = info.map(|i| i.initial).unwrap_or('A');
+                let title = info.map(|i| i.title.clone()).unwrap_or_default();
+                let label = if title.is_empty() { name.clone() } else { format!("{name} · {title}") };
+                let base = info.map(|i| i.role_base.clone()).unwrap_or_else(|| "agent".to_string());
+                (false, is_coordinator, initial, label, base)
             }
-            MessageSender::System => (false, false, 'S', "System".to_string(), String::new(), "system".to_string()),
+            MessageSender::System => (false, false, 'S', "System".to_string(), "system".to_string()),
         };
 
         let avatar = Self::render_avatar(initial, &role_base, is_user, is_coordinator, app);
@@ -1160,9 +1166,9 @@ impl AgentGroupView {
         // Direct（私聊）消息：名字行加「🤫 对 X 说」标识，气泡用略深背景区分。
         let is_whisper = msg.channel == cute_agent_group::MessageChannel::Direct;
         let whisper_target_name = if is_whisper {
-            group
-                .find_member_by_id(&msg.recipient_id)
-                .map(|m| m.name.clone())
+            member_info
+                .get(&msg.recipient_id)
+                .map(|i| i.name.clone())
                 .unwrap_or_else(|| msg.recipient_id.clone())
         } else {
             String::new()
@@ -1257,7 +1263,6 @@ impl AgentGroupView {
     fn render_image_thumbnail(path: &str, app: &AppContext) -> Box<dyn cuteui::Element> {
         use cuteui::assets::asset_cache::AssetSource;
         use cuteui::image_cache::CacheOption;
-        use cuteui::image_cache;
         let appearance = Appearance::as_ref(app);
         let placeholder = cuteui::elements::Text::new(
             Cow::Borrowed("🖼️"),
@@ -1858,11 +1863,36 @@ impl View for AgentGroupView {
         // Direct 消息用弱化样式（「🤫 对 X 说」+ 深色气泡）展示，既不打断主线，
         // 又能让用户看到 agent 之间的协作过程——此前它们只写进 direct_conversations、
         // 从不参与渲染，界面表现就是"agent 在干活但没有反应"。
-        // 别名表每帧只算一次：它要遍历成员、拼中文标题并排序，
-        // 逐条消息重复计算是长会话渲染的主要常数开销之一。
-        let mention_aliases = self.model.as_ref(app).mention_aliases();
+        // 别名表 + 成员信息表每帧只算一次：逐条消息重复 find_member / member_title
+        // 是长会话渲染的主要常数开销之一。
+        let model = self.model.as_ref(app);
+        let mention_aliases = model.mention_aliases();
+        let member_info: HashMap<String, MemberRenderInfo> = group
+            .members
+            .values()
+            .map(|m| {
+                let title = model.member_title(&m.member_id);
+                let is_coordinator = matches!(m.role, AgentRole::Coordinator);
+                let base = if is_coordinator {
+                    "coordinator".to_string()
+                } else {
+                    cute_agent_group::role_base_of(&m.name).to_string()
+                };
+                let initial = m.name.chars().next().unwrap_or('A');
+                (
+                    m.member_id.clone(),
+                    MemberRenderInfo {
+                        name: m.name.clone(),
+                        title,
+                        is_coordinator,
+                        role_base: base,
+                        initial,
+                    },
+                )
+            })
+            .collect();
         for msg in group.timeline_messages(TIMELINE_MESSAGE_LIMIT) {
-            messages_column.add_child(self.render_message(msg, app, &mention_aliases));
+            messages_column.add_child(self.render_message(msg, app, &mention_aliases, &member_info));
         }
 
         // 选区链：SelectableArea 的 child 必须实现 SelectableElement。

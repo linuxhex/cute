@@ -10,7 +10,6 @@
 ///   cwd 仅作补充，不强依赖全文解析
 use std::collections::HashMap;
 use std::fs;
-use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
@@ -81,14 +80,6 @@ impl ExternalAgentCache {
             guard.contains_key(dir)
         );
         result
-    }
-
-    pub fn is_scanned(&self) -> bool {
-        let guard = match self.last_scan_complete.lock() {
-            Ok(g) => g,
-            Err(e) => e.into_inner(),
-        };
-        guard.is_some()
     }
 }
 

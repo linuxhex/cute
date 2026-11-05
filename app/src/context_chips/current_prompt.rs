@@ -689,7 +689,8 @@ impl CurrentPrompt {
         match generator {
             PromptGenerator::ShellCommand(cmd) => {
                 let Some(exec_ctx) = self.prepare_shell_command_context(cmd, ctx) else {
-                    log::warn!("Generator for {chip_kind:?}: could not prepare execution context");
+                    // 非 git / 无 k8s 等上下文缺失是常态，降级为 debug，避免每帧刷 warn。
+                    log::debug!("Generator for {chip_kind:?}: could not prepare execution context (context unavailable)");
                     self.update_chip_value(chip_kind, None);
                     self.update_on_click_value(chip_kind, None);
                     self.set_chip_update_status(chip_kind, ChipUpdateStatus::Error);
@@ -698,7 +699,7 @@ impl CurrentPrompt {
 
                 let chip_kind = chip_kind.clone();
                 let Some(state) = self.states.get_mut(&chip_kind) else {
-                    log::warn!("Tried to run generator for {chip_kind:?}, but state was missing");
+                    log::debug!("Tried to run generator for {chip_kind:?}, but state was missing");
                     return;
                 };
 

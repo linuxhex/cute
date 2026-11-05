@@ -7,6 +7,7 @@ use std::time::Instant;
 use ai::skills::SkillPathOrigin;
 use anyhow::anyhow;
 use chrono::{DateTime, Local, NaiveDateTime};
+use command::r#async::Command as AsyncCommand;
 #[cfg(feature = "local_fs")]
 use diesel::SqliteConnection;
 use itertools::Itertools as _;
@@ -1353,6 +1354,8 @@ impl BlocklistAIHistoryModel {
             autoexecute_override: Some(source_conversation.autoexecute_override().into()),
             last_event_sequence: None,
             pinned: false,
+            // fork 是新会话，不继承源会话的锁定标题
+            locked_title: None,
         };
         let forked_conversation_id = AIConversationId::new();
         if let Err(e) = sqlite_sender.send(ModelEvent::UpdateMultiAgentConversation {
@@ -1512,6 +1515,8 @@ impl BlocklistAIHistoryModel {
             autoexecute_override: Some(conversation.autoexecute_override().into()),
             last_event_sequence: None,
             pinned: false,
+            // fork 是新会话，不继承源会话的锁定标题
+            locked_title: None,
         };
 
         let forked_conversation_id = AIConversationId::new();
@@ -2403,7 +2408,14 @@ impl BlocklistAIHistoryModel {
     /// Mark conversations as historical
     /// Historical conversations consist of non-live conversations that were read from the disk or server on startup,
     /// and conversations (recorded here) that were live this session but have now been cleared.
-    pub fn mark_conversations_historical_for_terminal_view(&mut self, terminal_view_id: EntityId) {
+    ///
+    /// 关页签归档时：对尚未锁定标题的会话，后台用 `claude -p` 总结 ≤12 字标题并锁定持久化；
+    /// 失败则 fail-open，不阻塞关闭，标题保持原派生逻辑。
+    pub fn mark_conversations_historical_for_terminal_view(
+        &mut self,
+        terminal_view_id: EntityId,
+        ctx: &mut ModelContext<Self>,
+    ) {
         if self.is_terminal_view_conversation_transcript_viewer(terminal_view_id) {
             // We don't mark conversation transcript viewer conversations as historical,
             // as they are stored separately and should not be persisted/displayed as regular user conversations.
@@ -2429,6 +2441,31 @@ impl BlocklistAIHistoryModel {
             })
             .collect();
 
+        // 收集需要 AI 总结锁定标题的会话快照（id + 摘要素材），异步 fail-open。
+        let pending_title_summaries: Vec<(AIConversationId, String)> = conversations_to_mark_historical
+            .iter()
+            .filter_map(|metadata| {
+                let conversation = self.conversations_by_id.get(&metadata.id)?;
+                if conversation.has_locked_title() {
+                    return None;
+                }
+                let source = conversation
+                    .title()
+                    .filter(|t| !t.trim().is_empty())
+                    .or_else(|| {
+                        let q = metadata.initial_query.trim();
+                        (!q.is_empty()).then(|| q.to_string())
+                    })
+                    .unwrap_or_default();
+                if source.trim().is_empty() {
+                    return None;
+                }
+                // 控制送入 CLI 的素材长度，避免超长 prompt。
+                let clipped: String = source.chars().take(200).collect();
+                Some((metadata.id, clipped))
+            })
+            .collect();
+
         for metadata in conversations_to_mark_historical {
             if let Some(token) = &metadata.server_conversation_token {
                 self.server_token_to_conversation_id
@@ -2436,6 +2473,36 @@ impl BlocklistAIHistoryModel {
             }
             self.all_conversations_metadata
                 .insert(metadata.id, metadata);
+        }
+
+        for (conversation_id, source_text) in pending_title_summaries {
+            ctx.spawn(
+                async move { summarize_conversation_title_via_claude(&source_text).await },
+                move |model, result, ctx| {
+                    match result {
+                        Ok(Some(title)) => {
+                            if let Some(conversation) =
+                                model.conversations_by_id.get_mut(&conversation_id)
+                            {
+                                conversation.set_locked_title(title.clone());
+                                conversation.write_updated_conversation_state(ctx);
+                            }
+                            if let Some(metadata) =
+                                model.all_conversations_metadata.get_mut(&conversation_id)
+                            {
+                                metadata.title = title;
+                            }
+                        }
+                        Ok(None) => {}
+                        Err(e) => {
+                            // fail-open：总结失败不阻塞、不锁定
+                            log::debug!(
+                                "archive title summarize failed for {conversation_id}: {e:#}"
+                            );
+                        }
+                    }
+                },
+            );
         }
     }
 
@@ -2474,6 +2541,40 @@ impl BlocklistAIHistoryModel {
         Ok(conversation)
     }
 
+}
+
+/// 用本地 `claude -p` 把会话素材压成 ≤12 字中文标题。失败返回 Ok(None)/Err，调用方 fail-open。
+async fn summarize_conversation_title_via_claude(
+    source_text: &str,
+) -> anyhow::Result<Option<String>> {
+    let prompt = format!(
+        "用不超过12个汉字总结下面这段会话主题，只输出标题本身，不要引号、不要标点、不要解释：\n{source_text}"
+    );
+    let output = AsyncCommand::new("claude")
+        .arg("-p")
+        .arg(&prompt)
+        .arg("--output-format")
+        .arg("text")
+        .output()
+        .await?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        anyhow::bail!("claude -p exited {}: {stderr}", output.status);
+    }
+    let raw = String::from_utf8_lossy(&output.stdout);
+    let title: String = raw
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .unwrap_or("")
+        .chars()
+        .take(12)
+        .collect();
+    if title.is_empty() {
+        Ok(None)
+    } else {
+        Ok(Some(title))
+    }
 }
 
 /// Returns the key to use in `agent_id_to_conversation_id` for the given

@@ -219,7 +219,7 @@ fn save_group_state(group: &AgentGroup) {
         }
     }
 
-    let json = match serde_json::to_string_pretty(&persisted) {
+    let json = match serde_json::to_string(&persisted) {
         Ok(json) => json,
         Err(err) => {
             log::error!(
@@ -711,9 +711,11 @@ impl AgentGroupModel {
             group.add_worker(name.to_string(), "claude".to_string(), now);
         }
 
-        // 系统消息提示固定团队已就位。
+        // 系统消息提示固定团队已就位，并给出默认协作节奏（像成熟研发团队那样跑）。
         group.push_message(GroupMessage::system_message(
-            "🏗️ 已就位开发团队：项目经理(pm，管进度派活) + 产品经理(设计产品) + 架构师 + UI/UX + 前端 + 后端 + 运维 + 测试。"
+            "🏗️ 已就位开发团队：项目经理(pm，管进度派活) + 产品经理(设计产品) + 架构师 + UI/UX + 前端 + 后端 + 运维 + 测试。\n\
+             默认节奏：pm 拆解目标 → 定验收标准 → 并行派活 → 执行者交付（带完成定义）→ qa 验收 → 回用户。\
+             直接说你要做什么，或 @ 具体角色。"
                 .to_string(),
             now,
         ));
@@ -815,15 +817,6 @@ impl AgentGroupModel {
         self.group.push_message(msg.clone());
     }
 
-    /// 系统提示（排队通知、阻塞说明等）——进群聊时间线，sender=System。
-    pub fn push_system_notice(&mut self, content: String) {
-        if content.trim().is_empty() {
-            return;
-        }
-        let msg = GroupMessage::system_message(content, now_ms());
-        self.group.push_message(msg.clone());
-    }
-
     /// 「停止本轮」：把所有 Working/Spawning 成员重置为 Waiting，活跃任务标 Cancelled，
     /// 并在群里推一条系统消息。
     ///
@@ -874,31 +867,18 @@ impl AgentGroupModel {
             .map(|m| m.name.clone())
             .unwrap_or_else(|| recipient_id.to_string());
 
-        // 极简角色定义：pm 管进度派活，worker 按角色干活。不堆约束，让 agent 自然对话。
+        // 角色定义 + 团队协作协议。协议只保留能改变行为的关键几条，
+        // 不堆废话——提示词体积直接影响每回合冷启动耗时。
         let role_duty = member
             .map(|m| match m.role {
                 AgentRole::Coordinator => {
-                    "pm（项目经理）：你是这个研发团队的负责人，为最终交付结果负责。\
-                     你像真实研发团队的 lead 一样编排协作，不是随便 @ 个人就完事。\n\
-                     【接需求】收到用户诉求后，先想清楚：这是什么需求？拆成几块？谁合适？\
-                     模糊的要先追问用户澄清，不要瞎猜着派活。\n\
-                     【决策原则——你能拍板的自己拍，别老问用户】\n\
-                     - 技术方向、分工、优先级、执行顺序——这些是你的职责，自己定，不要踢给用户。\n\
-                     - 只有涉及业务取舍（要不要做某功能、需求范围变更、影响用户核心利益）才问用户。\n\
-                     - 用户给你的是目标，怎么达成是你要拍的。不要回「等你定方向」——方向你自己定。\n\
-                     【派活原则——直达，少中转】\n\
-                     - 能直接 @ 最终执行者的，直接派，不要经中间人转发。\n\
-                       例：改个后端接口 → 直接 @backend，不要 @architect 评审再转 backend。\n\
-                       例：纯前端样式 → 直接 @frontend，不要 @ui-ux 设计再转 frontend。\n\
-                     - 只有真正需要架构决策（技术选型/模块划分/契约定义）时才 @architect，\
-                       架构师出方案后 pm 直接把方案转给执行者，不让架构师自己再派活。\n\
-                     - 一次可以 @ 多人并行（如 @backend @frontend 同时干各自的部分）。\n\
-                     - pm 不要当传声筒：worker 干完自己会在群里回用户，pm 不需要复读 worker 的结论。\n\
-                     【跟进收口】成员 @ 你汇报结果时，认真看内容，思考后给用户清晰收口——\
-                     该拍板拍板，没拿全的如实标注，不糊弄。需要补的继续派活。\n\\
-                     【纪律】你不参与技术讨论，不评论方案好坏，不和 worker 闲聊扯皮。\
-                     禁止自己看代码/跑命令/做技术分析。你不许调用任何工具。\
-                     每次回复必须 @ 成员派活，或说「我来协调」。不要自己干。"
+                    "pm：研发负责人，为交付结果负责。模糊诉求先追问用户澄清再派活；\
+                     开工前用一句话复述目标与验收标准，让群里对齐；\
+                     派活带三件套：目标、验收标准、依赖/边界；派给最合适的执行者，\
+                     改后端直达 @backend，需架构决策才 @architect，方案出来转给执行者；\
+                     能并行的任务并行 @ 多人；涉及代码改动，交付前让 @qa 出结论；\
+                     有人卡住时当场决策或改派，不沉默；worker 干完自己回用户，你不复读；\
+                     不参与技术讨论、不跑命令、不调工具，每次回复要么 @ 人派活要么说「我来协调」。"
                         .to_string()
                 }
                 AgentRole::Worker => {
@@ -908,13 +888,13 @@ impl AgentGroupModel {
                         .find(|(n, _, _, _, _)| *n == base)
                         .map(|(_, title, duty, persona, skills)| {
                             format!(
-                                "{title}：{duty}\n性格：{persona}\n你的技能与方法论：\n{skills}\n\
-                                 协作规范：\n\
-                                 1. 接到 pm 派活直接干活，干完把结论直接说给用户（不 @ 谁就是群聊公开回复，用户能直接看到）。\n\
-                                 2. 需要别人配合才 @ 对应的人，能自己搞定的别 @ 人——少中转、少接力。\n\
-                                 3. 不要事事 @pm 汇报——你是对用户负责的，不是对 pm 汇报的。\
-                                 只有需要 pm 拍板/协调资源时才 @pm。\n\
-                                 4. 别踢皮球：属于你的活认下来干，干不了直说卡在哪，别 @ 给别人甩锅。"
+                                "{title}：{duty}\n性格：{persona}\n技能方法：{skills}\n\
+                                 协作：接到派活直接干，干完直接说给用户（不 @ 即群聊公开）；\
+                                 交付带完成定义——说清做了什么、怎么验证，不只说「已完成」；\
+                                 交接要具体：@某人 + 要什么 + 期望产物；能独立的活分头做，不串行干等；\
+                                 有分歧给 A/B 方案和推荐，由 pm 或用户拍板，不复读别人已给的结论；\
+                                 只报结果与卡点，不报流水账；能自己搞定别 @ 人，需要 pm 拍板才 @pm；\
+                                 属于自己的活认下来，干不了直说卡点，别甩锅。"
                             )
                         })
                         .unwrap_or_else(|| format!("执行者：{}", m.name))

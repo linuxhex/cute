@@ -12917,6 +12917,9 @@ impl TerminalView {
         block: UserBlockCompleted,
         session: Option<Arc<Session>>,
         history_commands: Vec<HistoryEntry>,
+        // 当前页签所在 git 仓库根（canonicalized），None 表示非 git 目录。
+        // 用于跳过非 git 目录的分支探测，避免每条命令都无谓触发一次 pty git 调用。
+        repo_path: Option<std::path::PathBuf>,
     ) -> Vec<Correction> {
         // Create the command
         let (input, output, exit_code, working_dir) = (
@@ -12954,7 +12957,9 @@ impl TerminalView {
             session_metadata.set_functions(session.function_names());
             session_metadata.set_builtins(session.builtin_names());
             session_metadata.set_platform_type(session.host_info().platform_type());
-            if let Some(working_dir) = working_dir {
+            // 非 git 目录跳过分支探测：原行为是无论如何都调 git，非 git 目录必报 warn。
+            // 守卫：repo_path 为 None 时直接跳过，省一次 pty 调用 + 去噪。
+            if let (Some(working_dir), Some(_repo)) = (working_dir, repo_path.as_ref()) {
                 git_branches = Some(
                     session
                         .git_branches_for_command_corrections(working_dir)
@@ -13572,8 +13577,20 @@ impl TerminalView {
                 .cloned()
                 .collect();
 
+            // 把 repo 根随调用一起传入：fetch_command_corrections 是无 self 的异步函数，
+            // 这里在调用点从 terminal view 取，避免它访问 self。
+            let repo_path = self
+                .current_repo_path
+                .as_ref()
+                .and_then(LocalOrRemotePath::to_local_path)
+                .and_then(|p| p.canonicalize().ok());
             let _ = ctx.spawn(
-                Self::fetch_command_corrections(block_completed.clone(), session, history_entries),
+                Self::fetch_command_corrections(
+                    block_completed.clone(),
+                    session,
+                    history_entries,
+                    repo_path,
+                ),
                 Self::after_command_correction_generation,
             );
         }
@@ -13933,9 +13950,18 @@ impl TerminalView {
         };
 
         if !self.is_login_shell_bootstrapped {
-            log::warn!("Showing bootstrap slow toast");
-            self.is_slow_bootstrap_banner_open = true;
-            ctx.notify();
+            // 窗口被遮挡 / 后台时 bootstrap 计时器仍会触发，但此时弹 toast 是误报：
+            // 用户根本看不到终端输出，3s 阈值对后台窗口不成立。只在窗口前台活跃时提示；
+            // 后台触发仅记日志，等窗口回到前台时若仍未 bootstrap 再由后续逻辑提示。
+            if self.is_focused_and_active {
+                log::warn!("Showing bootstrap slow toast");
+                self.is_slow_bootstrap_banner_open = true;
+                ctx.notify();
+            } else {
+                log::debug!(
+                    "Bootstrap slow but window not focused/active, deferring toast"
+                );
+            }
         }
 
         ctx.emit(Event::SlowBootstrap);

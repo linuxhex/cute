@@ -939,6 +939,7 @@ impl TerminalView {
             autoexecute_override: None,
             last_event_sequence: None,
             pinned: false,
+            locked_title: None,
         };
 
         // We already early-return for empty `tasks` above, so the strict

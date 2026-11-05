@@ -21,12 +21,10 @@ use std::collections::HashMap;
 use std::process::Stdio;
 use std::sync::Arc;
 
-use cute_agent_group::{AgentGroup, AgentStatus, GroupMessage, MessageChannel, MessageSender};
+use cute_agent_group::{GroupMessage, MessageChannel, MessageSender};
 use tokio::process::{Child, Command};
 use tokio::sync::Mutex;
 use tokio::io::{AsyncBufReadExt, BufReader};
-
-use crate::ai::agent_sdk::harness_support;
 
 /// Agent 进程句柄。
 struct AgentProcess {

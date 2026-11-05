@@ -48,3 +48,40 @@
 - 知识库地基（不在仓库内）：`~/Documents/Notes/`（含 `.obsidian/`、`认知/`、`待办/`、`inbox.md`）；`~/.cute-oss/.mcp.json` 注册 `obsidian-mcp@2`（`npx -y obsidian-mcp@2 serve --vault notes=/Users/caomunian/Documents/Notes`）
 - 页签 hover 显示窗口 agent 会话名：`app/src/tab.rs` 新增 `get_window_agent_conversation_title`，`get_tooltip_message` 优先返回窗口级专注会话标题
 - 待办：N 每次点击新建一个 agent 会话 Tab（尚未做「同一会话持久化」，后续迭代补）
+
+## 2026-11-05 会话标题 AI 总结+锁定 & 终端/群组性能收尾
+
+- 会话标题锁定（关页签时总结、重开不改）：
+  - `crates/persistence/src/model.rs`：`AgentConversationData` 新增 `locked_title: Option<String>`（serde default/skip，旧存档 None）
+  - `app/src/ai/agent/conversation.rs`：`AIConversation` 加 `locked_title` 字段；`new()`/`new_restored()` 初始化并从 `conversation_data` 恢复；`title()` 优先返回 `locked_title`，锁定后不再派生；新增 `set_locked_title`（≤12 字、已有不覆盖、空不写）与 `has_locked_title`；`write_updated_conversation_state` 持久化 `locked_title`
+  - `app/src/ai/blocklist/history_model.rs`：`mark_conversations_historical_for_terminal_view` 改签名带 `ctx`，归档时对未锁定会话后台 `claude -p` 总结 ≤12 字标题 → `set_locked_title` + 落盘 + 同步 `AIConversationMetadata.title`；失败 fail-open 不阻塞关闭；新增 `summarize_conversation_title_via_claude`
+  - 所有 `AgentConversationData` 构造点（fork/load/convert/测试）补 `locked_title`（fork/load 为 None，不继承源标题）
+  - 调用方更新：`pane_group/mod.rs`、`undo_close/stack.rs` 传入 `ctx`
+- 终端自身性能：
+  - `app/src/terminal/view.rs`：`fetch_command_corrections` 原是无 `self` 异步函数却引用 `self.current_repo_path`（编译错误 E0424）；改为显式参数 `repo_path: Option<PathBuf>`，调用点从 terminal view 取 `current_repo_path.to_local_path().canonicalize()` 传入。非 git 目录（`current_repo_path` 为 None）直接跳过分支探测，省一次 pty git 调用 + 去噪
+- 群组响应速度（prompt 体积）：
+  - `app/src/pane_group/pane/agent_group_model.rs`：`build_agent_prompt_with_history` 的 `role_duty` 大幅精简——pm 从 ~1184 字压到 ~200 字，worker 协作规范从 4 条编号列表压成一句；角色核心约束保留（pm 不跑命令/不调工具、worker 不甩锅），删冗余例句与重复原则。单回合 prompt 体积降约 60%
+- 验证：`cargo check -p cute --lib` 通过（0 error）；`cargo test -p persistence` 16 全过；`cargo test -p cute_agent_group` 14 全过；app test target 23 个编译错误均为既有（mockall/ctor 未链接、ShareSessionModal、PathBuf、HostId 等），stash 对比 HEAD 同数，本次未引入新错误
+- 不在本次范围：群组路由正确性（无新缺陷证据，本轮不改）
+
+## 2026-11-05 补完：bootstrap 误报 + 群组 ack 核对
+
+- bootstrap 3s 误报（窗口 occluded 时的假 toast）：
+  - `app/src/terminal/view.rs`：`on_bootstrap_failed_timer_complete` 触发 toast 前，若窗口非 focused/active（`is_focused_and_active == false`，即被遮挡/后台），不弹 toast，仅记 debug 日志；`Event::SlowBootstrap` 仍发。后台窗口回到前台时若仍未 bootstrap 由后续逻辑提示，不再在后台误报
+- 群组 ack（响应速度一环）：核对确认已有机制满足——`open_task_for` → `dispatch_chat_task` 同步把 worker 置 `Working` + push 派工消息入群 → view emit 刷新；CLI 真正开始输出前用户已看到成员变 Working 与派工消息。无需新增代码
+- GitDiffStats/K8s 每帧探测：核对后确认非每帧——`GitDiffStats`/`ShellGitBranch` 为 30s 周期（`GIT_REFRESH_CONFIG`），K8s 为 `OnDemandOnly`；失败有 `suppress_on_failure` + `last_failure_fingerprint` 兜底（同 cwd 不重跑）；K8s 已声明 `kubectl` required executable，capability 拦截。本轮不动
+
+## 2026-11-05 云效预计工时脚本重写 + cwork-note 迁出 cute
+
+- **技能源码迁出 cute**：删除 `resources/bundled/skills/cwork-note/`（原本就未纳入 git，`??` 未跟踪）。cwork-note 的源码统一放在 `~/Study/cwork/skills/note/`，由 `node bin/cwork.js --sync-global` 分发到 `~/.claude/skills/cwork-note`。Cute 只负责「启动时自动跑」——`open_cwork_note_tab_inner` 仍执行 `$HOME/.claude/skills/cwork-note/scripts/brief.sh`，不再内置技能文件
+- **口径改为「预计工时」**（用户明确：云效页面 莲子 11-05 预计 8h、登记 0h）：
+  - 旧脚本用的是 `export_insight_work_time`（登记工时）并反查 `recorder_id`，与用户要的口径不符
+  - 新链路：`export_insight_expected_work_time`（服务端按排期日过滤，`max_results=200` 单页拉全；该接口 `next_token` 不真正翻页，重复返回首页，故不翻页）→ 用 `list_workitems` + `conditions`（`identifier CONTAINS` 的 OR 分组）批量反查每个 workitem 的 `assigned_to` 与 `subject` → 过滤 `assigned_to == accountId` → 汇总 `value/60`
+  - 为何不用 `recorder_id`：预计记录的 recorder 是 24 位 hex，与成员 `accountId`（16 位）不互通，无法直接映射；改走 workitem 归属
+  - 为何分块并发：单次 conditions 分组过多会 400 / 触发 `Throttling.User`；改为每 15 个 id 一组、并发 3、失败指数退避重试 4 次
+  - 性能：约 2.4s（含 SDK 导入与成员解析），实测 3 天全部通过
+  - 验证：莲子 2026-11-05 = 3 条 / 8.00h / 满8h（运维监控 agent 2h + 卡一车 4h + ES 索引下线 2h，与云效页面一致）；2026-11-04 = 8.00h；2026-11-03 = 10.00h
+- `app/src/workspace/view.rs`：简报 prompt 措辞「执行内置技能」→「执行技能」，「今日工时」→「今日预计工时」
+- `~/Study/cwork/skills/note/SKILL.md`：description 与下班检查小节同步为「预计工时」
+
+

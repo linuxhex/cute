@@ -101,6 +101,16 @@ impl SkillManager {
             ctx.spawn(Self::load_figma_skills(), |me, figma_skills, _| {
                 me.bundled_skills.extend(figma_skills);
             });
+            // Claude CLI 只认磁盘上的 ~/.claude/skills；启动时把内置技能同步过去，
+            // 这样终端里直接跑 `claude` / `/cwork-note` 也能用到。
+            ctx.spawn(
+                async { sync_bundled_skills_to_claude_home().await },
+                |_, count, _| {
+                    if count > 0 {
+                        log::info!("Synced {count} bundled skill(s) to ~/.claude/skills");
+                    }
+                },
+            );
         }
 
         Self {
@@ -639,6 +649,99 @@ fn activation_for_bundled_skill(skill_id: &str, resources_dir: &Path) -> Bundled
         }
         _ => BundledSkillActivation::Always,
     }
+}
+
+/// Copy Cute bundled skills into `~/.claude/skills` so the Claude CLI can
+/// discover them natively (Claude does not load Cute's in-memory SkillManager).
+///
+/// Behavior:
+/// - Syncs every directory under `resources/bundled/skills/`
+/// - Overwrites same-named destinations (Cute is source of truth for bundled ids)
+/// - Never deletes user-created skills that aren't in the bundled set
+async fn sync_bundled_skills_to_claude_home() -> usize {
+    use std::fs;
+
+    let Some(resources_dir) = cute_core::paths::bundled_resources_dir() else {
+        return 0;
+    };
+    let src_root = resources_dir.join("bundled").join("skills");
+    if !src_root.is_dir() {
+        return 0;
+    }
+
+    let Some(home) = dirs::home_dir() else {
+        return 0;
+    };
+    // Respect CLAUDE_CONFIG_DIR when set, matching Claude Code's own layout.
+    let claude_home = std::env::var_os("CLAUDE_CONFIG_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home.join(".claude"));
+    let dest_root = claude_home.join("skills");
+
+    if let Err(err) = fs::create_dir_all(&dest_root) {
+        log::warn!(
+            "Failed to create {}: {err}",
+            dest_root.display()
+        );
+        return 0;
+    }
+
+    let entries = match fs::read_dir(&src_root) {
+        Ok(entries) => entries,
+        Err(err) => {
+            log::warn!(
+                "Failed to read bundled skills dir {}: {err}",
+                src_root.display()
+            );
+            return 0;
+        }
+    };
+
+    let mut synced = 0usize;
+    for entry in entries.flatten() {
+        let src_path = entry.path();
+        if !src_path.is_dir() {
+            continue;
+        }
+        // Only sync directories that look like skills (have SKILL.md).
+        if !src_path.join("SKILL.md").is_file() {
+            continue;
+        }
+        let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
+            continue;
+        };
+        let dest_path = dest_root.join(&name);
+        if let Err(err) = copy_dir_recursive(&src_path, &dest_path) {
+            log::warn!(
+                "Failed to sync bundled skill {name} to {}: {err}",
+                dest_path.display()
+            );
+            continue;
+        }
+        synced += 1;
+    }
+
+    synced
+}
+
+fn copy_dir_recursive(src: &Path, dst: &Path) -> std::io::Result<()> {
+    use std::fs;
+
+    fs::create_dir_all(dst)?;
+    for entry in fs::read_dir(src)? {
+        let entry = entry?;
+        let src_path = entry.path();
+        let dst_path = dst.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_dir_recursive(&src_path, &dst_path)?;
+        } else {
+            if let Some(parent) = dst_path.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            fs::copy(&src_path, &dst_path)?;
+        }
+    }
+    Ok(())
 }
 
 fn is_home_directory(path: &LocalOrRemotePath) -> bool {

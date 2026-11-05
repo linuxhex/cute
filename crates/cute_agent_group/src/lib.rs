@@ -759,15 +759,32 @@ impl AgentGroup {
     /// 与组播消息区分。`seq` 由同一个 `next_seq` 分配，合并后即为全局时间序；
     /// 旧存档的 `seq` 可能为 0，用时间戳兜底排序。
     pub fn timeline_messages(&self, limit: usize) -> Vec<&GroupMessage> {
+        // 热路径：每帧 render 都会调用。消息按 seq 追加，Broadcast 本身已有序；
+        // 有 Direct 时才需要合并。超过 limit 时用 select_nth（O(n)）取末窗，
+        // 只对窗口做排序，避免每次全量 O(n log n)。
+        if limit == 0 {
+            return Vec::new();
+        }
+        let direct_count: usize = self.direct_conversations.values().map(|v| v.len()).sum();
+        if direct_count == 0 {
+            let n = self.messages.len();
+            if n <= limit {
+                return self.messages.iter().collect();
+            }
+            return self.messages[n - limit..].iter().collect();
+        }
+
         let mut all: Vec<&GroupMessage> = self
             .messages
             .iter()
             .chain(self.direct_conversations.values().flat_map(|msgs| msgs.iter()))
             .collect();
-        all.sort_by_key(|m| (m.seq, m.timestamp_ms));
         if all.len() > limit {
-            all = all.split_off(all.len() - limit);
+            let split_at = all.len() - limit;
+            all.select_nth_unstable_by_key(split_at, |m| (m.seq, m.timestamp_ms));
+            all = all.split_off(split_at);
         }
+        all.sort_by_key(|m| (m.seq, m.timestamp_ms));
         all
     }
 
@@ -786,27 +803,25 @@ impl AgentGroup {
     ///
     /// 包含该 agent 发出的和发给该 agent 的消息。
     pub fn direct_context_for(&self, member_id: &str, limit: usize) -> Vec<&GroupMessage> {
+        if limit == 0 {
+            return Vec::new();
+        }
         let mut all: Vec<&GroupMessage> = self
             .direct_conversations
             .values()
             .flat_map(|msgs| msgs.iter())
             .filter(|m| match &m.sender {
-                MessageSender::Agent(id) => id == member_id,
-                _ => false,
+                MessageSender::Agent(id) => id == member_id || m.recipient_id == member_id,
+                _ => m.recipient_id == member_id,
             })
             .collect();
-        // 也包含发给该 agent 的
-        let mut received: Vec<&GroupMessage> = self
-            .direct_conversations
-            .values()
-            .flat_map(|msgs| msgs.iter())
-            .filter(|m| m.recipient_id == member_id)
-            .collect();
-        all.append(&mut received);
-        all.sort_by_key(|m| m.timestamp_ms);
+        // 旧实现扫两遍（发出的 + 收到的），这里合并成一次过滤。
         if all.len() > limit {
-            all = all.split_off(all.len() - limit);
+            let split_at = all.len() - limit;
+            all.select_nth_unstable_by_key(split_at, |m| m.timestamp_ms);
+            all = all.split_off(split_at);
         }
+        all.sort_by_key(|m| m.timestamp_ms);
         all
     }
 
