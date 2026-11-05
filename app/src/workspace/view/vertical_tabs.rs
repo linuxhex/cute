@@ -26,6 +26,7 @@ use cuteui::elements::{
     ResizableStateHandle, SavePosition, ScrollTarget, ScrollToPositionMode, ScrollbarWidth,
     Shrinkable, Stack, Text,
 };
+use cuteui::elements::marquee_text::{MarqueeTextElement, MarqueeTextStateHandle};
 use cuteui::fonts::{Properties, Weight};
 use cuteui::platform::Cursor;
 use cuteui::prelude::Align;
@@ -63,7 +64,9 @@ use crate::terminal::{CLIAgent, TerminalView};
 use crate::themes::theme::Fill as ThemeFill;
 use crate::ui_components::agent_icon::terminal_view_agent_icon_variant;
 use crate::ui_components::buttons::combo_inner_button;
-use crate::ui_components::icon_with_status::{render_icon_with_status, IconWithStatusVariant};
+use crate::ui_components::icon_with_status::{
+    render_icon_with_status, render_icon_with_status_dimmed, IconWithStatusVariant,
+};
 use crate::ui_components::icons::Icon as UiIcon;
 use crate::util::bindings::keybinding_name_to_display_string;
 use crate::util::color::Opacity;
@@ -254,12 +257,14 @@ fn render_pane_icon_with_status(
     variant: IconWithStatusVariant,
     theme: &CuteTheme,
 ) -> Box<dyn Element> {
-    render_icon_with_status(
+    render_icon_with_status_dimmed(
         variant,
         VERTICAL_TABS_ICON_SIZE,
         0.,
         theme,
         theme.background(),
+        // Cute: 页签图标降噪——空闲态去色，仅活动态（运行中/出错/被阻塞）点亮品牌色。
+        true,
     )
 }
 
@@ -326,6 +331,7 @@ fn render_pane_row_element(
         is_active_tab,
         mouse_state,
         title_mouse_state: _,
+        marquee_state: _,
         title: _,
         subtitle: _,
         custom_vertical_tabs_title: _,
@@ -573,6 +579,8 @@ pub(super) struct VerticalTabsPanelState {
     tab_group_mouse_states: RefCell<HashMap<TabGroupId, TabGroupMouseStates>>,
     pane_row_mouse_states: RefCell<HashMap<PaneId, MouseStateHandle>>,
     pane_title_mouse_states: RefCell<HashMap<PaneId, MouseStateHandle>>,
+    /// Marquee (hover-to-scroll) text state per pane title. Keyed by `PaneId`.
+    pane_marquee_states: RefCell<HashMap<PaneId, MarqueeTextStateHandle>>,
     pane_badge_mouse_states: RefCell<HashMap<PaneId, PaneRowBadgeMouseStates>>,
     detail_pane_badge_mouse_states: RefCell<HashMap<PaneId, PaneRowBadgeMouseStates>>,
     detail_scroll_state: ClippedScrollStateHandle,
@@ -610,6 +618,7 @@ impl Default for VerticalTabsPanelState {
             tab_group_mouse_states: RefCell::default(),
             pane_row_mouse_states: RefCell::default(),
             pane_title_mouse_states: RefCell::default(),
+            pane_marquee_states: RefCell::default(),
             pane_badge_mouse_states: RefCell::default(),
             detail_pane_badge_mouse_states: RefCell::default(),
             detail_scroll_state: ClippedScrollStateHandle::default(),
@@ -693,6 +702,7 @@ struct PaneProps<'a> {
     is_active_tab: bool,
     mouse_state: MouseStateHandle,
     title_mouse_state: Option<MouseStateHandle>,
+    marquee_state: Option<MarqueeTextStateHandle>,
     title: String,
     subtitle: String,
     custom_vertical_tabs_title: Option<String>,
@@ -715,6 +725,7 @@ struct PaneProps<'a> {
 struct PaneRowState {
     mouse_state: MouseStateHandle,
     title_mouse_state: Option<MouseStateHandle>,
+    marquee_state: Option<MarqueeTextStateHandle>,
     pane_color: Option<ThemeFill>,
     badge_mouse_states: PaneRowBadgeMouseStates,
 }
@@ -1092,6 +1103,7 @@ impl VerticalTabsPanelState {
                                 PaneRowState {
                                     mouse_state: ms,
                                     title_mouse_state: None,
+                                    marquee_state: None,
                                     pane_color: None,
                                     badge_mouse_states: PaneRowBadgeMouseStates::default(),
                                 },
@@ -1657,6 +1669,7 @@ fn render_groups(
                                     PaneRowState {
                                         mouse_state: ms,
                                         title_mouse_state: None,
+                                        marquee_state: None,
                                         pane_color: None,
                                         badge_mouse_states: PaneRowBadgeMouseStates::default(),
                                     },
@@ -1684,6 +1697,7 @@ fn render_groups(
                                 PaneRowState {
                                     mouse_state,
                                     title_mouse_state: None,
+                                    marquee_state: None,
                                     pane_color: None,
                                     badge_mouse_states: PaneRowBadgeMouseStates::default(),
                                 },
@@ -1817,6 +1831,10 @@ fn render_groups(
         .borrow_mut()
         .retain(|id, _| all_pane_ids.contains(id));
     state
+        .pane_marquee_states
+        .borrow_mut()
+        .retain(|id, _| all_pane_ids.contains(id));
+    state
         .detail_pane_badge_mouse_states
         .borrow_mut()
         .retain(|id, _| all_pane_ids.contains(id));
@@ -1928,6 +1946,18 @@ fn render_tab_group_internal(
             (*pane_id, ms)
         })
         .collect();
+    let marquee_mouse_states: HashMap<PaneId, MarqueeTextStateHandle> = pane_ids_to_render
+        .iter()
+        .map(|pane_id| {
+            let ms = state
+                .pane_marquee_states
+                .borrow_mut()
+                .entry(*pane_id)
+                .or_default()
+                .clone();
+            (*pane_id, ms)
+        })
+        .collect();
     let is_active = tab_index == workspace.active_tab_index
         && !workspace
             .current_workspace_state
@@ -1986,6 +2016,7 @@ fn render_tab_group_internal(
                     PaneRowState {
                         mouse_state: row_mouse_state.clone(),
                         title_mouse_state: None,
+                        marquee_state: None,
                         pane_color,
                         badge_mouse_states,
                     },
@@ -2039,6 +2070,7 @@ fn render_tab_group_internal(
                     PaneRowState {
                         mouse_state: row_mouse_state.clone(),
                         title_mouse_state: title_mouse_states.get(pane_id).cloned(),
+                        marquee_state: marquee_mouse_states.get(pane_id).cloned(),
                         pane_color,
                         badge_mouse_states,
                     },
@@ -2897,10 +2929,13 @@ fn render_pane_row(props: PaneProps<'_>, app: &AppContext) -> Box<dyn Element> {
                 render_pane_title_slot(
                     &props,
                     || {
-                        Text::new_inline(props.displayed_title().to_string(), font_family, 12.)
-                            .with_clip(ClipConfig::ellipsis())
-                            .with_color(theme.main_text_color(theme.background()).into())
-                            .finish()
+                        render_marquee_title(
+                            props.displayed_title(),
+                            12.,
+                            theme.main_text_color(theme.background()),
+                            props.marquee_state.as_ref(),
+                            appearance,
+                        )
                     },
                     12.,
                     theme.main_text_color(theme.background()),
@@ -3287,6 +3322,7 @@ impl<'a> PaneProps<'a> {
             is_active_tab,
             mouse_state: pane_row_state.mouse_state,
             title_mouse_state: pane_row_state.title_mouse_state,
+            marquee_state: pane_row_state.marquee_state,
             title: display_title,
             subtitle: display_subtitle,
             custom_vertical_tabs_title: include_custom_vertical_tabs_title
@@ -3749,6 +3785,7 @@ fn render_terminal_row_content(
                         appearance,
                         main_text_color,
                         app,
+                        props.marquee_state.as_ref(),
                     )
                 },
                 12.,
@@ -3782,7 +3819,13 @@ fn render_terminal_row_content(
                 appearance,
                 app,
             ),
-            render_terminal_primary_line_for_view(terminal_view, appearance, sub_text_color, app),
+            render_terminal_primary_line_for_view(
+                terminal_view,
+                appearance,
+                sub_text_color,
+                app,
+                None,
+            ),
             MetadataLeftContent::GitBranch(git_branch),
         ),
         VerticalTabsPrimaryInfo::Branch => {
@@ -3814,6 +3857,7 @@ fn render_terminal_row_content(
                     appearance,
                     sub_text_color,
                     app,
+                    None,
                 ),
                 MetadataLeftContent::WorkingDirectory(working_directory),
             )
@@ -3933,6 +3977,32 @@ fn render_text_line(
         .finish()
 }
 
+/// Renders a pane title that marquee-scrolls on hover when it overflows.
+/// Falls back to a statically clipped `Text` when no marquee state is
+/// available (e.g. search results, summary mode).
+fn render_marquee_title(
+    text: &str,
+    font_size: f32,
+    text_color: CuteThemeFill,
+    marquee_state: Option<&MarqueeTextStateHandle>,
+    appearance: &Appearance,
+) -> Box<dyn Element> {
+    match marquee_state {
+        Some(state) => Box::new(MarqueeTextElement::new(
+            text.to_string(),
+            appearance.ui_font_family(),
+            font_size,
+            text_color.into(),
+            MouseStateHandle::default(),
+            state.clone(),
+        )),
+        None => Text::new_inline(text.to_string(), appearance.ui_font_family(), font_size)
+            .with_clip(ClipConfig::ellipsis())
+            .with_color(text_color.into())
+            .finish(),
+    }
+}
+
 fn render_inline_tab_rename_editor(
     rename_editor: &ViewHandle<EditorView>,
     appearance: &Appearance,
@@ -3979,10 +4049,13 @@ fn render_title_override(
         .as_ref()
         .or(props.display_title_override.as_ref())
         .map(|title| {
-            Text::new_inline(title.clone(), appearance.ui_font_family(), font_size)
-                .with_clip(clip)
-                .with_color(text_color.into())
-                .finish()
+            render_marquee_title(
+                title,
+                font_size,
+                text_color,
+                props.marquee_state.as_ref(),
+                appearance,
+            )
         })
 }
 
@@ -4541,6 +4614,7 @@ fn render_terminal_primary_line_for_view(
     appearance: &Appearance,
     text_color: CuteThemeFill,
     app: &AppContext,
+    marquee_state: Option<&MarqueeTextStateHandle>,
 ) -> Box<dyn Element> {
     let title_text = terminal_view.terminal_title_from_shell();
     let working_directory = resolved_terminal_working_directory(terminal_view, app)
@@ -4562,6 +4636,7 @@ fn render_terminal_primary_line_for_view(
         terminal_view,
         appearance,
         text_color,
+        marquee_state,
     )
 }
 
@@ -4574,6 +4649,7 @@ fn render_terminal_primary_line(
     terminal_view: &TerminalView,
     appearance: &Appearance,
     text_color: CuteThemeFill,
+    marquee_state: Option<&MarqueeTextStateHandle>,
 ) -> Box<dyn Element> {
     let theme = appearance.theme();
 
@@ -4603,10 +4679,7 @@ fn render_terminal_primary_line(
     };
     match primary_line {
         TerminalPrimaryLineData::StatusText { text, .. } => {
-            Text::new_inline(text, appearance.ui_font_family(), 12.)
-                .with_clip(ClipConfig::ellipsis())
-                .with_color(text_color.into())
-                .finish()
+            render_marquee_title(&text, 12., text_color, marquee_state, appearance)
         }
         TerminalPrimaryLineData::Text { text, font } => {
             let font_family = match font {
@@ -6031,6 +6104,7 @@ fn detail_pane_props<'a>(
         PaneRowState {
             mouse_state: MouseStateHandle::default(),
             title_mouse_state: None,
+            marquee_state: None,
             pane_color: None,
             badge_mouse_states,
         },
@@ -6541,6 +6615,7 @@ fn render_compact_pane_row(props: PaneProps<'_>, app: &AppContext) -> Box<dyn El
                         appearance,
                         main_text_color,
                         app,
+                        props.marquee_state.as_ref(),
                     ),
                     VerticalTabsPrimaryInfo::WorkingDirectory => {
                         Text::new_inline(working_directory_text.clone(), font_family, 12.)

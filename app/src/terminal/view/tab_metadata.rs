@@ -1,7 +1,10 @@
-use cuteui::AppContext;
+use std::path::PathBuf;
+
+use cuteui::{AppContext, SingletonEntity};
 
 use crate::context_chips::display_chip::GitLineChanges;
 use crate::context_chips::{git_line_changes_from_chips, ContextChipKind};
+use crate::terminal::cli_agent_sessions::CLIAgentSessionsModel;
 use crate::terminal::TerminalView;
 
 impl TerminalView {
@@ -16,6 +19,69 @@ impl TerminalView {
             }
         }
         // 锁已释放，可以安全调用 terminal_title_from_shell
+
+        // Cute: agent 会话页签优先显示会话名（与 vertical_tabs 的
+        // preferred_agent_tab_titles 对齐），没有会话名才退回目录名。
+        // 优先级：cute 内置会话标题 → CLI agent 会话上下文（插件事件上报的
+        // query/summary）→ 按 session_id 从外部扫描缓存反查（覆盖 `claude -r`
+        // 恢复后 agent 空闲、插件事件尚未上报的场景）。
+        if let Some(conversation_title) = self
+            .selected_conversation_display_title(ctx)
+            .filter(|t| !t.trim().is_empty())
+        {
+            return conversation_title;
+        }
+
+        if let Some(cli_session) = CLIAgentSessionsModel::as_ref(ctx).session(self.id()) {
+            if let Some(title) = cli_session
+                .session_context
+                .display_title()
+                .filter(|t: &String| !t.trim().is_empty())
+            {
+                return title;
+            }
+            if let Some(session_id) = cli_session
+                .session_context
+                .session_id
+                .as_deref()
+                .filter(|id: &&str| !id.trim().is_empty())
+            {
+                if let Some(title) = crate::ai::blocklist::external_agent_scanner::global_cache()
+                    .session_title_by_id(session_id)
+                {
+                    return title;
+                }
+            }
+
+            // 裸 `claude` 新会话：无 session_id 可反查。触发外部会话扫描刷新，
+            // 用「该终端工作目录下、晚于会话启动时刻更新的会话」匹配当前
+            // 正在跑的会话——第一次对话落盘后（JSONL 更新）才存在这样的
+            // 会话，因此刚启动还没对话时不会误匹配到上一次的旧会话。
+            let cache = crate::ai::blocklist::external_agent_scanner::global_cache();
+            cache.ensure_scan_started();
+            let cwd = self
+                .pwd()
+                .map(PathBuf::from)
+                .or_else(|| cli_session.session_context.cwd.clone().map(PathBuf::from));
+            if let Some(cwd) = cwd {
+                if let Some(latest) = cache.latest_session_in_directory_since(
+                    &cwd,
+                    Some(cli_session.agent.command_prefix()),
+                    Some(cli_session.detected_at),
+                ) {
+                    if !latest.title.trim().is_empty() {
+                        return latest.title;
+                    }
+                }
+            }
+        } else {
+        }
+
+        // 兜底：插件未上报 session_id 时（claude 未装 cute 插件），从终端
+        // 命令块里解析 `<agent> -r <session_id>` 恢复命令，反查会话标题。
+        if let Some(title) = self.title_from_agent_launch_command() {
+            return title;
+        }
 
         // 如果没有自定义标题，使用原有的逻辑（工作目录名或 shell 标题）
         if let Some(wd) = self.display_working_directory(ctx).filter(|wd| !wd.trim().is_empty()) {
@@ -147,5 +213,86 @@ impl TerminalView {
                     || line_changes.lines_added > 0
                     || line_changes.lines_removed > 0
             })
+    }
+}
+
+impl TerminalView {
+    /// 从终端最近的命令块里解析 agent 启动命令，提取会话标题。
+    /// 两种形态：
+    /// 1. `<agent> -r <session_id>` → 用 session_id 从外部扫描缓存反查标题
+    /// 2. `<agent> '<初始 prompt>'` → 用初始 prompt 当标题（新会话、插件
+    ///    未上报时的唯一线索，与历史列表“首条用户消息”的标题规则一致）
+    fn title_from_agent_launch_command(&self) -> Option<String> {
+        let model = self.model.lock();
+        let recent_commands: Vec<String> = model
+            .block_list()
+            .blocks()
+            .iter()
+            .rev()
+            .take(5)
+            .map(|b| b.command_to_string())
+            .collect();
+        // 注意：不过滤未 finished 的块——agent 会话通常正在运行中，其启动
+        // 命令块恰恰是未结束状态，过滤掉就永远解析不到。
+        let launch_command = model.block_list().blocks().iter().rev().find_map(|block| {
+            if block.is_background() || block.is_static() {
+                return None;
+            }
+            let cmd = block.command_to_string();
+            let tokens: Vec<&str> = cmd.split_whitespace().collect();
+            if tokens.is_empty() {
+                return None;
+            }
+            let known_agent =
+                ["claude", "qoder", "gemini", "codex", "amp", "opencode"].contains(&tokens[0]);
+            if !known_agent {
+                return None;
+            }
+            // 形态 1：`<agent> -r <session_id>`（允许 --resume 长参数）
+            if tokens.len() >= 3 {
+                let is_resume = tokens[1] == "-r" || tokens[1] == "--resume";
+                let looks_like_id = tokens[2]
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '-');
+                if is_resume && looks_like_id {
+                    return Some(LaunchCommand::Resume(tokens[2].to_string()));
+                }
+            }
+            // 形态 2：`<agent> '<初始 prompt>'` —— 新会话、插件未上报时的
+            // 唯一线索，与历史列表“首条用户消息”的标题规则一致。
+            extract_quoted_prompt(&cmd)
+                .filter(|p| !p.trim().is_empty())
+                .map(LaunchCommand::Prompt)
+        });
+        drop(model);
+        let title = match launch_command? {
+            LaunchCommand::Resume(session_id) => crate::ai::blocklist::external_agent_scanner::global_cache()
+                .session_title_by_id(&session_id),
+            LaunchCommand::Prompt(prompt) => Some(prompt),
+        };
+        title
+    }
+}
+
+/// 从终端命令块里解析出的 agent 启动命令形态。
+#[derive(Debug)]
+enum LaunchCommand {
+    /// `<agent> -r <session_id>`：用 session_id 反查会话标题。
+    Resume(String),
+    /// `<agent> '<初始 prompt>'`：直接用初始 prompt 当标题。
+    Prompt(String),
+}
+
+/// 从命令行字符串里提取第一个引号（单/双引号）包裹的内容，作为 agent 的初始 prompt。
+fn extract_quoted_prompt(cmd: &str) -> Option<String> {
+    let quote = cmd.chars().find(|c| *c == '\'' || *c == '"')?;
+    let rest = &cmd[cmd.find(quote)? + 1..];
+    let end = rest.find(quote)?;
+    let prompt = &rest[..end];
+    let prompt = prompt.trim();
+    if prompt.is_empty() {
+        None
+    } else {
+        Some(prompt.to_string())
     }
 }

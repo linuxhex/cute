@@ -150,6 +150,19 @@ pub(crate) enum IconWithStatusVariant {
     },
 }
 
+/// Whether a conversation status counts as "active" — the states where the agent
+/// needs attention (running, errored, blocked). Idle states (done, cancelled, no
+/// status) don't light up the icon.
+pub(crate) fn status_is_active(status: Option<&ConversationStatus>) -> bool {
+    match status {
+        None => false,
+        Some(ConversationStatus::InProgress)
+        | Some(ConversationStatus::Error)
+        | Some(ConversationStatus::Blocked { .. }) => true,
+        Some(ConversationStatus::Success) | Some(ConversationStatus::Cancelled) => false,
+    }
+}
+
 /// Renders an icon-with-status component sized entirely from a single `total_size`. All
 /// sub-components (brand circle, status badge, cloud lobe) are derived proportionally,
 /// so callers only need to pick the size they want.
@@ -168,6 +181,68 @@ pub(crate) fn render_icon_with_status(
     theme: &CuteTheme,
     status_container_background: CuteThemeFill,
 ) -> Box<dyn Element> {
+    render_icon_with_status_dimmed(
+        variant,
+        total_size,
+        overlay_extra_overhang_ratio,
+        theme,
+        status_container_background,
+        false,
+    )
+}
+
+/// Like [`render_icon_with_status`], but when `dim_when_idle` is set, agent icons
+/// render without their brand color while the agent is idle (no status, done, or
+/// cancelled). Only active states (in-progress, error, blocked) light up. This is
+/// the vertical-tabs treatment: color becomes a status signal, not a constant
+/// decoration.
+pub(crate) fn render_icon_with_status_dimmed(
+    variant: IconWithStatusVariant,
+    total_size: f32,
+    overlay_extra_overhang_ratio: f32,
+    theme: &CuteTheme,
+    status_container_background: CuteThemeFill,
+    dim_when_idle: bool,
+) -> Box<dyn Element> {
+    let variant = if dim_when_idle {
+        match &variant {
+            IconWithStatusVariant::OzAgent { status, is_ambient } => {
+                if !status_is_active(status.as_ref()) {
+                    IconWithStatusVariant::Neutral {
+                        icon: if *is_ambient {
+                            CuteIcon::OzCloud
+                        } else {
+                            CuteIcon::Oz
+                        },
+                        // 空闲态不用品牌色，但用 main_text 保证图标清晰可辨
+                        icon_color: theme.main_text_color(theme.background()),
+                    }
+                } else {
+                    variant
+                }
+            }
+            IconWithStatusVariant::CLIAgent {
+                agent,
+                status,
+                is_ambient,
+            } => {
+                if !status_is_active(status.as_ref()) {
+                    IconWithStatusVariant::Neutral {
+                        icon: agent.icon().unwrap_or(CuteIcon::Terminal),
+                        // 空闲态不用品牌色，但用 main_text 保证图标清晰可辨
+                        icon_color: theme.main_text_color(theme.background()),
+                    }
+                } else {
+                    let _ = is_ambient;
+                    variant
+                }
+            }
+            _ => variant,
+        }
+    } else {
+        variant
+    };
+
     render_icon_with_status_with_animation(
         variant,
         total_size,
@@ -547,4 +622,21 @@ fn render_with_optional_status_badge(
         .with_width(total_size)
         .with_height(total_size)
         .finish()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn status_is_active_only_for_attention_states() {
+        assert!(!status_is_active(None));
+        assert!(!status_is_active(Some(&ConversationStatus::Success)));
+        assert!(!status_is_active(Some(&ConversationStatus::Cancelled)));
+        assert!(status_is_active(Some(&ConversationStatus::InProgress)));
+        assert!(status_is_active(Some(&ConversationStatus::Error)));
+        assert!(status_is_active(Some(&ConversationStatus::Blocked {
+            blocked_action: "rm".to_string()
+        })));
+    }
 }

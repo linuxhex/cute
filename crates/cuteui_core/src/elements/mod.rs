@@ -26,6 +26,7 @@ pub mod resizable;
 mod scrollable;
 mod selectable_area;
 pub mod shared_scrollbar;
+pub mod marquee_text;
 pub mod shimmering_text;
 mod size_constraint_switch;
 mod stack;

@@ -114,6 +114,12 @@ impl MouseState {
         self.is_mouse_over_element
     }
 
+    /// Sets whether the mouse is currently over the element. Used by elements
+    /// that track their own hover state (e.g. `MarqueeTextElement`).
+    pub fn set_mouse_over_element(&mut self, is_over: bool) {
+        self.is_mouse_over_element = is_over;
+    }
+
     pub fn reset_hover_state(&mut self) {
         self.is_hovered = false;
     }

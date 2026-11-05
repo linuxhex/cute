@@ -147,6 +147,10 @@ pub struct CLIAgentSession {
     /// Used to detect if the agent is actively producing output (working) vs idle.
     /// None means no baseline has been established yet.
     pub last_output_height: RefCell<Option<f64>>,
+    /// 会话被检测到（创建/识别）的时刻。用于页签标题的外部会话匹配：
+    /// 只有 last_modified 晚于该时刻的 JSONL 才属于本会话——裸启动的新会话
+    /// 第一次对话落盘后才会出现这样的文件，避免误匹配到启动前的旧会话。
+    pub detected_at: std::time::SystemTime,
 }
 
 impl CLIAgentSession {
@@ -385,6 +389,7 @@ impl CLIAgentSessionsModel {
             CLIAgentSession {
                 agent,
                 status: CLIAgentSessionStatus::InProgress,
+                detected_at: std::time::SystemTime::now(),
                 session_context: CLIAgentSessionContext {
                     cwd,
                     project,

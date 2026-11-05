@@ -17,6 +17,7 @@ use cuteui::elements::{
     PositionedElementOffsetBounds, Radius, Rect, SavePosition, Shrinkable, SizeConstraintCondition,
     SizeConstraintSwitch, Stack, Text,
 };
+use cuteui::elements::marquee_text::{MarqueeTextElement, MarqueeTextStateHandle};
 use cuteui::event::DispatchedEvent;
 use cuteui::fonts::Weight;
 use cuteui::text_layout::ClipConfig;
@@ -46,7 +47,7 @@ use crate::themes::theme::{AnsiColorIdentifier, Fill as ThemeFill, VerticalGradi
 use crate::ui_components::agent_icon::terminal_view_agent_icon_variant;
 use crate::ui_components::buttons::icon_button;
 use crate::ui_components::color_dot::{render_color_dot, TAB_COLOR_OPTIONS};
-use crate::ui_components::icon_with_status::render_icon_with_status;
+use crate::ui_components::icon_with_status::render_icon_with_status_dimmed;
 use crate::ui_components::icons::{Icon, ICON_DIMENSIONS};
 use crate::util::color::{coloru_with_opacity, Opacity};
 use crate::util::truncation::truncate_from_end;
@@ -291,6 +292,8 @@ pub struct TabData {
     /// Color chosen manually by the user (e.g. right-click menu).
     pub selected_color: SelectedTabColor,
     pub indicator_hover_state: MouseStateHandle,
+    /// Cute: 页签标题跑马灯状态（hover 时滚动展示全文）。
+    pub marquee_state: MarqueeTextStateHandle,
     // Used by a later drag-tab branch to distinguish tabs that have moved into detached windows.
     pub detached: bool,
     /// Tab group this tab belongs to, if any
@@ -311,6 +314,7 @@ impl TabData {
             default_directory_color: None,
             selected_color: SelectedTabColor::Unset,
             indicator_hover_state: Default::default(),
+            marquee_state: MarqueeTextStateHandle::new(),
             detached: false,
             group_id: None,
         }
@@ -1230,22 +1234,32 @@ impl<'a> TabComponent<'a> {
             )
             .finish()
         } else {
-            Text::new_inline(
-                self.title.clone(),
-                self.styles
-                    .default
-                    .font_family_id
-                    .expect("Font family defined"),
-                self.styles.default.font_size.expect("Font size defined"),
-            )
-            .with_clip(if self.should_clip_text_start() {
-                ClipConfig::start()
+            // Cute: 标题超宽时 hover 触发跑马灯滚动展示全文，不 hover 保持截断。
+            let font_family = self
+                .styles
+                .default
+                .font_family_id
+                .expect("Font family defined");
+            let font_size = self.styles.default.font_size.expect("Font size defined");
+            if self.should_clip_text_start() {
+                // 前缀截断（如目录路径）语义与跑马灯不匹配，保持原样
+                Text::new_inline(self.title.clone(), font_family, font_size)
+                    .with_clip(ClipConfig::start())
+                    .with_style(font_style)
+                    .with_color(font_color)
+                    .finish()
             } else {
-                ClipConfig::end()
-            })
-            .with_style(font_style)
-            .with_color(font_color)
-            .finish()
+                let marquee = MarqueeTextElement::new(
+                    self.title.clone(),
+                    font_family,
+                    font_size,
+                    font_color,
+                    self.tab.tab_mouse_state.clone(),
+                    self.tab.marquee_state.clone(),
+                )
+                .with_properties(font_style);
+                Box::new(marquee)
+            }
         }
     }
 
@@ -1460,14 +1474,15 @@ impl<'a> TabComponent<'a> {
                         let status_container_background =
                             ThemeFill::Solid(theme.surface_3().into_solid());
 
-                        // Cute: Use render_icon_with_status (no animation phase) to avoid
-                        // wrapping full-color icons (Claude/Qoder/Trae) in a circle background
-                        let agent_icon = render_icon_with_status(
+                        // Cute: 页签图标降噪——空闲态（无状态/已完成/已取消）去色，
+                        // 仅活动态（运行中/出错/被阻塞）点亮品牌色。
+                        let agent_icon = render_icon_with_status_dimmed(
                             variant,
                             total_size,
                             overlay_extra_overhang_ratio,
                             theme,
                             status_container_background,
+                            true,
                         );
 
                         // Cute: Only show rolling dots on inactive tabs;

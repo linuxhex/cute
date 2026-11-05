@@ -32,6 +32,10 @@ pub struct ExternalAgentSession {
     pub last_modified: SystemTime,
 }
 
+/// 所有已知的外部 agent。会话 JSONL 存放在 ~/.<name>/projects/<编码目录>/ 下。
+/// 添加新 agent 只需在此追加（目录布局相同的 agent）。
+const KNOWN_AGENT_NAMES: &[&str] = &["claude", "qoder", "gemini", "codex", "amp", "opencode"];
+
 /// 已知的外部 agent 数据源
 struct AgentSource {
     name: &'static str,
@@ -80,6 +84,64 @@ impl ExternalAgentCache {
             guard.contains_key(dir)
         );
         result
+    }
+
+    /// 查询指定目录下最新的外部 agent 会话（按 last_modified 降序取第一个）。
+    /// 用于页签标题：裸 `claude` 启动的新会话没有 session_id 可反查，
+    /// 用「该目录下最近更新的会话」近似匹配当前终端正在跑的会话。
+    /// `agent_type` 可选过滤（如只看 claude 的会话）。
+    pub fn latest_session_in_directory(
+        &self,
+        dir: &Path,
+        agent_type: Option<&str>,
+    ) -> Option<ExternalAgentSession> {
+        self.latest_session_in_directory_since(dir, agent_type, None)
+    }
+
+    /// 同 [`Self::latest_session_in_directory`]，但只考虑 `last_modified`
+    /// 晚于 `since` 的会话。用于裸启动的新 agent 会话：会话被检测到之后
+    /// 第一次对话落盘产生的 JSONL 才属于当前会话，之前的旧会话全部排除。
+    pub fn latest_session_in_directory_since(
+        &self,
+        dir: &Path,
+        agent_type: Option<&str>,
+        since: Option<std::time::SystemTime>,
+    ) -> Option<ExternalAgentSession> {
+        let mut guard = match self.by_dir.lock() {
+            Ok(g) => g,
+            Err(e) => e.into_inner(),
+        };
+        guard
+            .get(dir)
+            .cloned()
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|session| {
+                agent_type
+                    .map(|t| session.agent_type == t)
+                    .unwrap_or(true)
+            })
+            .filter(|session| match since {
+                Some(since) => session.last_modified > since,
+                None => true,
+            })
+            .max_by_key(|session| session.last_modified)
+    }
+
+    /// 按会话 ID 查询外部 agent 会话标题（跨所有目录）。
+    /// 用于页签标题：`claude -r <session_id>` 恢复的会话在 CLI 空闲时
+    /// 拿不到插件事件，从扫描缓存反查会话名。
+    pub fn session_title_by_id(&self, session_id: &str) -> Option<String> {
+        let mut guard = match self.by_dir.lock() {
+            Ok(g) => g,
+            Err(e) => e.into_inner(),
+        };
+        guard
+            .values()
+            .flatten()
+            .find(|session| session.session_id == session_id)
+            .map(|session| session.title.clone())
+            .filter(|title| !title.trim().is_empty())
     }
 }
 
@@ -179,7 +241,7 @@ fn start_file_watcher(cache: Arc<Mutex<HashMap<PathBuf, Vec<ExternalAgentSession
         .spawn(move || {
             let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"));
             let mut watch_roots = Vec::new();
-            for agent_name in &["claude", "qoder"] {
+            for agent_name in KNOWN_AGENT_NAMES {
                 let projects_dir = home.join(format!(".{}/projects", agent_name));
                 if projects_dir.is_dir() {
                     watch_roots.push(projects_dir);
@@ -258,8 +320,8 @@ impl ExternalAgentScanner {
         let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"));
         let mut sources = Vec::new();
 
-        // 添加新的 agent 只需在这里加一行
-        for agent_name in &["claude", "qoder"] {
+        // 添加新的 agent 只需在 KNOWN_AGENT_NAMES 加一项
+        for agent_name in KNOWN_AGENT_NAMES {
             let projects_dir = home.join(format!(".{}/projects", agent_name));
             if projects_dir.is_dir() {
                 sources.push(AgentSource {

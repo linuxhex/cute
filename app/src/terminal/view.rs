@@ -10597,6 +10597,7 @@ impl TerminalView {
                                                     CLIAgentSession {
                                                         agent,
                                                         status: CLIAgentSessionStatus::InProgress,
+                                                        detected_at: std::time::SystemTime::now(),
                                                         session_context:
                                                             CLIAgentSessionContext::default(),
                                                         input_state: CLIAgentInputState::Closed,
