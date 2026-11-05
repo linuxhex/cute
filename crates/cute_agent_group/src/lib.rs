@@ -775,10 +775,18 @@ impl AgentGroup {
             return self.messages[n - limit..].iter().collect();
         }
 
+        // TaskDispatch 类型的私聊消息是内部任务记录（dispatch_task 自动复述
+        // 派工内容），pm 的原话已作为 Broadcast 进了时间线——再合并渲染就是
+        // 同一句话显示两遍。真人团队模式下派工记录不进聊天流。
         let mut all: Vec<&GroupMessage> = self
             .messages
             .iter()
-            .chain(self.direct_conversations.values().flat_map(|msgs| msgs.iter()))
+            .chain(
+                self.direct_conversations
+                    .values()
+                    .flat_map(|msgs| msgs.iter())
+                    .filter(|m| m.message_type != MessageType::TaskDispatch),
+            )
             .collect();
         if all.len() > limit {
             let split_at = all.len() - limit;

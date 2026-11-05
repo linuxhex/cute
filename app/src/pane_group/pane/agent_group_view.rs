@@ -828,32 +828,8 @@ impl AgentGroupView {
         // 这不是业务补丁，是对框架回调语义的适配。
         let reply_handled = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
 
-        // 3s ack（仅 depth==0 用户回合）：CLI 没在 3s 内返回，先回一句「收到，正在看」。
-        // agent 间 Whiper 接力回合（depth>0）静默干活，不在群里刷「收到」。
-        let ack_sent = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let ack_member_id = recipient.clone();
-        let ack_model = self.model.clone();
-        let ack_sent_for_timer = ack_sent.clone();
-        if depth == 0 {
-            ctx.spawn(
-                async move {
-                    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
-                    ack_sent_for_timer
-                        .compare_exchange(false, true, std::sync::atomic::Ordering::SeqCst, std::sync::atomic::Ordering::SeqCst)
-                        .is_ok()
-                },
-                move |me, ack_due, ctx| {
-                    if !ack_due {
-                        return;
-                    }
-                    ctx.update_model(&ack_model, |m, _| {
-                        m.push_agent_reply(&ack_member_id, "收到，正在看，稍后回复。".to_string());
-                    });
-                    me.scroll_state.scroll_to(f32::MAX.into_pixels());
-                    ctx.notify();
-                },
-            );
-        }
+        // 3s ack 已移除：用户要结果不要过程播报；且多轮触发时它会反复插
+        // 「收到，正在看，稍后回复」（存档里同一句话出现 13 次），刷屏根因。
 
         ctx.spawn(
             async move {
@@ -879,12 +855,6 @@ impl AgentGroupView {
                 outcome
             },
             move |me, outcome, ctx| {
-                // 真回复到了：挡掉 3s ack 定时器。
-                let _ = ack_sent.compare_exchange(
-                    false, true,
-                    std::sync::atomic::Ordering::SeqCst,
-                    std::sync::atomic::Ordering::SeqCst,
-                );
                 // 回调幂等闸：CAS false→true，只有第一遍回调能进路由，防框架重放导致重复 push。
                 let first_fire = reply_handled.compare_exchange(
                     false, true,
@@ -945,6 +915,34 @@ impl AgentGroupView {
                 if reply_text.trim().is_empty() {
                     // 空回复不路由，直接 drain 排队。
                 } else {
+                    // SPAWN 扩编协议（仅 pm）：回复里单独一行「SPAWN:<role>」时自动加人。
+                    // pm 的 prompt 已授权它在人手不够时扩编；这里把协议接线到
+                    // spawn_worker_with_feedback（成功/失败都会在群里推系统消息）。
+                    let is_pm_sender = me
+                        .model
+                        .as_ref(ctx)
+                        .group
+                        .find_member_by_id(&recipient_for_task)
+                        .is_some_and(|m| matches!(m.role, cute_agent_group::AgentRole::Coordinator));
+                    if is_pm_sender {
+                        for line in reply_text.lines() {
+                            let line = line.trim();
+                            if let Some(role) = line.strip_prefix("SPAWN:") {
+                                let role = role.trim();
+                                if !role.is_empty() {
+                                    log::info!(
+                                        target: "agent_group_scale",
+                                        "agent_group_spawn_from_pm role={role}"
+                                    );
+                                    ctx.update_model(&me.model, |m, _| {
+                                        m.spawn_worker_with_feedback(role);
+                                        m.save();
+                                    });
+                                }
+                            }
+                        }
+                    }
+
                     let mentions = cute_agent_group::parse_mentions(&reply_text);
                     let model = me.model.as_ref(ctx);
                     // 一次性解析（去重、排除自指）：
@@ -971,40 +969,13 @@ impl AgentGroupView {
                             m.push_agent_reply(&recipient_for_task, reply_text.clone());
                             m.save();
                         });
-                        // pm 兜底：pm 回复没派活 → 再追问一轮，强制它 @ 人派活或认领。
-                        // 中央调度兜底机制。
-                        // 只在 pm 响应用户（depth=0）时追问——pm 汇总 worker 报告（depth>0）
-                        // 时不应被追问，那是正当的收尾结论。
-                        let is_pm = me
-                            .model
-                            .as_ref(ctx)
-                            .group
-                            .find_member_by_id(&recipient_for_task)
-                            .map(|m| matches!(m.role, cute_agent_group::AgentRole::Coordinator))
-                            .unwrap_or(false);
-                        let pm_id = me.model.as_ref(ctx).coordinator_id();
-                        if is_pm && depth == 0 && recipient_for_task == pm_id {
-                            let nudge = format!(
-                                "你刚才的回复没有 @ 任何人。作为 pm 你必须派活。\n\
-                                 现在 @ 某个成员派活（如 @architect、@backend、@frontend、@qa、@devops），\n\
-                                 或明确说「我来协调，不派活」。\n\
-                                 你的上一条回复：{}",
-                                reply_text.chars().take(120).collect::<String>()
-                            );
-                            let mut nudge_spoken = Vec::new();
-                            me.dispatch_agent_turn(
-                                recipient_for_task.clone(),
-                                nudge,
-                                None,
-                                depth + 1,
-                                &mut nudge_spoken,
-                                ctx,
-                            );
-                        }
-                        // 非 pm 的无 @ 回复（worker 汇报）：不接力，自然结束。
+                        // pm 无 @ 的回复视为给用户的结论，不追问——nudge 追问会让 pm
+                        // 复读自己的上一条回复（用户看到两条一样的消息），且 pm 的
+                        // prompt 已写明「要么 @ 人派活要么说我来协调」，无需强制。
                     } else {
-                        // @ 了成员 → 逐个 Whisper 触发 a2a 回合，私聊只进私聊库。
-                        // pm 一次 @ 多人时，每人都收到私聊并开始干活。
+                        // @ 了成员 → 真人团队模式：消息照常进群聊时间线（工作对话
+                        // 公开在群里说），路由上仍定向触发被 @ 的人干活。
+                        // pm 一次 @ 多人时，每人都被触发并开始干活。
                         //
                         // 收敛策略：pm 是收敛中枢，不是硬 cap。
                         // - worker 纯汇报（只 @pm）→ 放行触发 pm，pm 思考后汇总给用户或继续派活。
@@ -1020,22 +991,12 @@ impl AgentGroupView {
                             .filter(|t| **t != pm_id)
                             .collect();
                         let is_pure_report = non_pm_targets.is_empty(); // 只 @pm，纯汇报
+                        // 消息进群聊时间线（公开说，只推一次），再逐个触发被 @ 的人。
+                        ctx.update_model(&me.model, |m, _| {
+                            m.push_agent_reply(&recipient_for_task, reply_text.clone());
+                            m.save();
+                        });
                         for target_id in &targets {
-                            let now_ms = std::time::SystemTime::now()
-                                .duration_since(std::time::UNIX_EPOCH)
-                                .unwrap_or_default()
-                                .as_millis() as u64;
-                            ctx.update_model(&me.model, |m, _| {
-                                let msg = cute_agent_group::GroupMessage::agent_message(
-                                    recipient_for_task.clone(),
-                                    reply_text.clone(),
-                                    target_id.clone(),
-                                    now_ms,
-                                    MessageChannel::Direct,
-                                );
-                                m.group.push_direct_message(msg);
-                                m.save();
-                            });
                             let target_is_pm = target_id == &pm_id;
                             // pm 触发规则：
                             // 纯汇报（只 @pm）→ 放行，pm 思考汇总。
@@ -2055,13 +2016,6 @@ impl View for AgentGroupView {
             })
             .collect();
         for msg in group.timeline_messages(TIMELINE_MESSAGE_LIMIT) {
-            // 群内 agent 之间的 Direct（私聊/协调）消息不展示到聊天流，
-            // 只保留 User 发起的 Direct 消息（用户 @某人 定向发送）。
-            if msg.channel == cute_agent_group::MessageChannel::Direct
-                && msg.sender != MessageSender::User
-            {
-                continue;
-            }
             messages_column.add_child(self.render_message(msg, app, &mention_aliases, &member_info));
         }
 
