@@ -135,7 +135,8 @@ const NAME_FONT_SIZE: f32 = 12.;
 /// 头像直径（像素）。
 const AVATAR_SIZE: f32 = 28.;
 /// 输入框最大高度（像素），超出后内部滚动。
-const MAX_INPUT_HEIGHT: f32 = 120.;
+/// 60px ≈ 3 行文本，够用又不抢消息区空间（之前 120px 会超过成员侧栏高度）。
+const MAX_INPUT_HEIGHT: f32 = 60.;
 
 /// Agent Group Chat 视图
 pub struct AgentGroupView {
@@ -1892,6 +1893,13 @@ impl View for AgentGroupView {
             })
             .collect();
         for msg in group.timeline_messages(TIMELINE_MESSAGE_LIMIT) {
+            // 群内 agent 之间的 Direct（私聊/协调）消息不展示到聊天流，
+            // 只保留 User 发起的 Direct 消息（用户 @某人 定向发送）。
+            if msg.channel == cute_agent_group::MessageChannel::Direct
+                && msg.sender != MessageSender::User
+            {
+                continue;
+            }
             messages_column.add_child(self.render_message(msg, app, &mention_aliases, &member_info));
         }
 
