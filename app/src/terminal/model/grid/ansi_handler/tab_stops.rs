@@ -43,13 +43,30 @@ impl TabStops {
 impl Index<usize> for TabStops {
     type Output = bool;
 
+    /// 越界容错：终端 resize 变窄后，grid 的列数可能大于 tabs 的容量
+    /// （tabs 按创建时列数分配，resize 只扩不缩），此时按默认 tabstop
+    /// 间隔计算而不是 panic——主线程 panic 会导致整个应用 abort。
     fn index(&self, index: usize) -> &bool {
-        &self.tabs[index]
+        if index < self.tabs.len() {
+            &self.tabs[index]
+        } else {
+            static NOT_TABSTOP: bool = false;
+            static TABSTOP: bool = true;
+            if index.is_multiple_of(INITIAL_TABSTOPS) {
+                &TABSTOP
+            } else {
+                &NOT_TABSTOP
+            }
+        }
     }
 }
 
 impl IndexMut<usize> for TabStops {
+    /// 越界容错：写越界时先扩容再写，避免 panic（见 [`Index`] 的说明）。
     fn index_mut(&mut self, index: usize) -> &mut bool {
-        self.tabs.index_mut(index)
+        if index >= self.tabs.len() {
+            self.resize(index + 1);
+        }
+        &mut self.tabs[index]
     }
 }

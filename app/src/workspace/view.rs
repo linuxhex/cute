@@ -5662,27 +5662,13 @@ impl Workspace {
     ) -> Vec<MenuItem<WorkspaceAction>> {
         let mut menu_items = vec![];
 
-        // Cute: Collect currently open directories to filter from history
-        let open_directories: std::collections::HashSet<std::path::PathBuf> = self
-            .tabs
-            .iter()
-            .filter_map(|tab| {
-                tab.pane_group
-                    .as_ref(ctx)
-                    .focused_session_view(ctx)
-                    .and_then(|view| {
-                        let pwd = view.as_ref(ctx).pwd()?;
-                        Some(std::path::PathBuf::from(&pwd))
-                    })
-            })
-            .collect();
-
-        // Cute: Show recent workspaces from history (exclude currently open ones)
+        // Cute: Show recent workspaces from history.
+        // 不排除当前已打开的目录：用户希望已打开（有会话）的目录也出现在
+        // 历史下拉里，方便直接跳转/查看其会话。
         // 上限 20：历史按最近使用排序，新打开的目录自然把最旧的挤出列表
-        let history_model = BlocklistAIHistoryModel::as_ref(ctx);
+        let _ = BlocklistAIHistoryModel::as_ref(ctx);
         let workspaces: Vec<_> = PersistedWorkspace::as_ref(ctx)
             .workspaces()
-            .filter(|workspace| !open_directories.contains(&workspace.path))
             .take(20)
             .collect();
 

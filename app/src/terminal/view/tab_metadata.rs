@@ -84,7 +84,10 @@ impl TerminalView {
         }
 
         // 如果没有自定义标题，使用原有的逻辑（工作目录名或 shell 标题）
-        if let Some(wd) = self.display_working_directory(ctx).filter(|wd| !wd.trim().is_empty()) {
+        if let Some(wd) = self
+            .display_working_directory(ctx)
+            .filter(|wd| !wd.trim().is_empty())
+        {
             if let Some(name) = std::path::Path::new(&wd)
                 .file_name()
                 .and_then(|name| name.to_str())
@@ -224,50 +227,53 @@ impl TerminalView {
     ///    未上报时的唯一线索，与历史列表“首条用户消息”的标题规则一致）
     fn title_from_agent_launch_command(&self) -> Option<String> {
         let model = self.model.lock();
-        let recent_commands: Vec<String> = model
+        // 性能：command_to_string 会遍历 grid 单元格，是重操作。本方法在
+        // 每次渲染（preferred_tab_title）时调用，全量遍历 blocks 会放大
+        // 开销——只看最近 10 个块，agent 启动命令一定在其中。
+        // 注意：不过滤未 finished 的块——agent 会话通常正在运行中，其启动
+        // 命令块恰恰是未结束状态，过滤掉就永远解析不到。
+        let launch_command = model
             .block_list()
             .blocks()
             .iter()
             .rev()
-            .take(5)
-            .map(|b| b.command_to_string())
-            .collect();
-        // 注意：不过滤未 finished 的块——agent 会话通常正在运行中，其启动
-        // 命令块恰恰是未结束状态，过滤掉就永远解析不到。
-        let launch_command = model.block_list().blocks().iter().rev().find_map(|block| {
-            if block.is_background() || block.is_static() {
-                return None;
-            }
-            let cmd = block.command_to_string();
-            let tokens: Vec<&str> = cmd.split_whitespace().collect();
-            if tokens.is_empty() {
-                return None;
-            }
-            let known_agent =
-                ["claude", "qoder", "gemini", "codex", "amp", "opencode"].contains(&tokens[0]);
-            if !known_agent {
-                return None;
-            }
-            // 形态 1：`<agent> -r <session_id>`（允许 --resume 长参数）
-            if tokens.len() >= 3 {
-                let is_resume = tokens[1] == "-r" || tokens[1] == "--resume";
-                let looks_like_id = tokens[2]
-                    .chars()
-                    .all(|c| c.is_ascii_alphanumeric() || c == '-');
-                if is_resume && looks_like_id {
-                    return Some(LaunchCommand::Resume(tokens[2].to_string()));
+            .take(10)
+            .find_map(|block| {
+                if block.is_background() || block.is_static() {
+                    return None;
                 }
-            }
-            // 形态 2：`<agent> '<初始 prompt>'` —— 新会话、插件未上报时的
-            // 唯一线索，与历史列表“首条用户消息”的标题规则一致。
-            extract_quoted_prompt(&cmd)
-                .filter(|p| !p.trim().is_empty())
-                .map(LaunchCommand::Prompt)
-        });
+                let cmd = block.command_to_string();
+                let tokens: Vec<&str> = cmd.split_whitespace().collect();
+                if tokens.is_empty() {
+                    return None;
+                }
+                let known_agent =
+                    ["claude", "qoder", "gemini", "codex", "amp", "opencode"].contains(&tokens[0]);
+                if !known_agent {
+                    return None;
+                }
+                // 形态 1：`<agent> -r <session_id>`（允许 --resume 长参数）
+                if tokens.len() >= 3 {
+                    let is_resume = tokens[1] == "-r" || tokens[1] == "--resume";
+                    let looks_like_id = tokens[2]
+                        .chars()
+                        .all(|c| c.is_ascii_alphanumeric() || c == '-');
+                    if is_resume && looks_like_id {
+                        return Some(LaunchCommand::Resume(tokens[2].to_string()));
+                    }
+                }
+                // 形态 2：`<agent> '<初始 prompt>'` —— 新会话、插件未上报时的
+                // 唯一线索，与历史列表“首条用户消息”的标题规则一致。
+                extract_quoted_prompt(&cmd)
+                    .filter(|p| !p.trim().is_empty())
+                    .map(LaunchCommand::Prompt)
+            });
         drop(model);
         let title = match launch_command? {
-            LaunchCommand::Resume(session_id) => crate::ai::blocklist::external_agent_scanner::global_cache()
-                .session_title_by_id(&session_id),
+            LaunchCommand::Resume(session_id) => {
+                crate::ai::blocklist::external_agent_scanner::global_cache()
+                    .session_title_by_id(&session_id)
+            }
             LaunchCommand::Prompt(prompt) => Some(prompt),
         };
         title

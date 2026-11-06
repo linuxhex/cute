@@ -26,6 +26,14 @@ pub struct ExternalAgentSession {
     pub agent_type: String,
     /// 会话标题（第一条用户消息的前 N 个字符，或文件名）
     pub title: String,
+    /// 标题取自「文件尾部最新一条用户消息」而非首条消息。
+    /// 这种标题是长对话原文截断，适合再交给 AI 总结成短标题。
+    pub title_needs_summary: bool,
+    /// 标题仍是 fallback（session_id）时的重捞计数。会话刚落盘时可能
+    /// 还没有真实用户消息，等一会（用户发起新对话落盘后）再重读尾部。
+    pub title_retry_count: usize,
+    /// 会话 JSONL 文件路径：标题重捞时按路径重读文件。
+    pub jsonl_path: PathBuf,
     /// 会话使用过的所有工作目录（去重）
     pub directories: Vec<PathBuf>,
     /// 会话最后修改时间
@@ -55,6 +63,13 @@ pub struct ExternalAgentCache {
 /// 增量刷新间隔：距上次扫描超过此时长，菜单打开时触发重新扫描。
 /// 30 秒——会话结束后重新打开菜单即可看到新会话。
 const RESCAN_INTERVAL: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// 「捞不到标题」的延迟重捞间隔：会话刚落盘时可能还没有真实用户消息
+/// （首条是斜杠命令/系统注入消息，尾部也还没有新对话），先以 fallback
+/// 标题入缓存，之后每隔这段时间重读一次文件尾部，直到捞到为止。
+const TITLE_RETRY_INTERVAL: std::time::Duration = std::time::Duration::from_secs(30);
+/// 每个会话最多重捞次数（约 30s × 10 = 5 分钟内的新会话都会持续跟进）。
+const TITLE_RETRY_MAX: usize = 10;
 
 impl ExternalAgentCache {
     pub fn new() -> Self {
@@ -90,6 +105,7 @@ impl ExternalAgentCache {
     /// 用于页签标题：裸 `claude` 启动的新会话没有 session_id 可反查，
     /// 用「该目录下最近更新的会话」近似匹配当前终端正在跑的会话。
     /// `agent_type` 可选过滤（如只看 claude 的会话）。
+    #[allow(dead_code)]
     pub fn latest_session_in_directory(
         &self,
         dir: &Path,
@@ -211,6 +227,52 @@ impl ExternalAgentCache {
                 }
                 Err(e) => *e.into_inner() = result,
             }
+            // 对「标题取自尾部最新用户消息」的会话做 AI 总结，把长对话
+            // 原文截断压成 ≤12 字标题（fail-open，失败保留原文截断）。
+            let pending: Vec<(String, String, String)> = match cache.lock() {
+                Ok(g) => g
+                    .values()
+                    .flatten()
+                    .filter(|s| s.title_needs_summary)
+                    .map(|s| {
+                        (
+                            s.session_id.clone(),
+                            s.agent_type.clone(),
+                            s.title.clone(),
+                        )
+                    })
+                    .collect(),
+                Err(e) => e
+                    .into_inner()
+                    .values()
+                    .flatten()
+                    .filter(|s| s.title_needs_summary)
+                    .map(|s| {
+                        (
+                            s.session_id.clone(),
+                            s.agent_type.clone(),
+                            s.title.clone(),
+                        )
+                    })
+                    .collect(),
+            };
+            // 按 (session_id, agent_type) 去重（同一会话出现在多个目录）
+            let mut seen = std::collections::HashSet::new();
+            let pending: Vec<_> = pending
+                .into_iter()
+                .filter(|(id, agent, _)| seen.insert((id.clone(), agent.clone())))
+                .collect();
+            if !pending.is_empty() {
+                log::info!(
+                    "[external_agent] {} 个会话标题待 AI 总结",
+                    pending.len()
+                );
+                summarize_pending_titles(&cache, pending);
+            }
+            // 标题仍是 fallback 的会话（刚落盘、还没有真实用户消息），
+            // 起一个延迟重捞线程：每 TITLE_RETRY_INTERVAL 重读文件尾部，
+            // 捞到用户消息后更新标题并交给 AI 总结。
+            spawn_title_retry_thread(cache.clone());
             // 标记扫描完成时间，释放 scanning 标记
             let now = SystemTime::now();
             match last_complete.lock() {
@@ -304,6 +366,57 @@ fn start_file_watcher(cache: Arc<Mutex<HashMap<PathBuf, Vec<ExternalAgentSession
                     });
                     sessions.push(session.clone());
                     sessions.sort_by(|a, b| b.last_modified.cmp(&a.last_modified));
+                }
+                drop(guard);
+                // 新会话标题取自尾部原文截断时，AI 总结成短标题（fail-open）
+                if session.title_needs_summary {
+                    summarize_pending_titles(
+                        &cache,
+                        vec![(
+                            session.session_id.clone(),
+                            session.agent_type.clone(),
+                            session.title.clone(),
+                        )],
+                    );
+                }
+                // 标题仍是 fallback 的会话：文件刚有新写入（用户发起了新
+                // 对话），立即重读尾部捞标题——这是「等一会再捞」的最快
+                // 路径，不用等重捞线程的下一个周期。
+                if session.title_retry_count > 0 {
+                    if let Some(text) = latest_user_message_in_tail(&session.jsonl_path) {
+                        let title = truncate_title(&text, 60);
+                        let summarized = summarize_title_via_claude(
+                            &text.chars().take(200).collect::<String>(),
+                        )
+                        .unwrap_or_else(|e| {
+                            log::debug!("[external_agent] watcher 标题 AI 总结失败: {e:#}");
+                            title.clone()
+                        });
+                        let final_title = if summarized.is_empty() {
+                            title
+                        } else {
+                            summarized
+                        };
+                        let mut guard = match cache.lock() {
+                            Ok(g) => g,
+                            Err(e) => e.into_inner(),
+                        };
+                        for dir_sessions in guard.values_mut() {
+                            for s in dir_sessions.iter_mut() {
+                                if s.session_id == session.session_id
+                                    && s.agent_type == session.agent_type
+                                {
+                                    s.title = final_title.clone();
+                                    s.title_needs_summary = false;
+                                    s.title_retry_count = 0;
+                                }
+                            }
+                        }
+                        log::info!(
+                            "[external_agent] watcher 标题重捞成功: {} → {}",
+                            session.session_id, final_title
+                        );
+                    }
                 }
             }
             log::info!("[external_agent] 文件监听线程退出");
@@ -407,11 +520,26 @@ impl ExternalAgentScanner {
                     .unwrap_or(SystemTime::UNIX_EPOCH);
 
                 let (title, directories) = parse_jsonl_session_head(&jsonl_path, &decoded_dir);
+                // head 里找不到用户消息（首条是斜杠命令/系统注入消息等）时，
+                // 读文件尾部找最新一条用户消息做标题，避免退化成 session_id。
+                // 尾部也捞不到（会话刚落盘、还没真实对话）→ 标记待重捞。
+                let (title, title_needs_summary, title_retry_count) =
+                    if title_is_fallback(&title, &session_id) {
+                        match latest_user_message_in_tail(&jsonl_path) {
+                            Some(text) => (truncate_title(&text, 60), true, 0),
+                            None => (title, false, 1),
+                        }
+                    } else {
+                        (title, false, 0)
+                    };
 
                 sessions.push(ExternalAgentSession {
                     session_id,
                     agent_type: source.name.to_string(),
                     title,
+                    title_needs_summary,
+                    title_retry_count,
+                    jsonl_path: jsonl_path.clone(),
                     directories,
                     last_modified,
                 });
@@ -464,11 +592,23 @@ impl ExternalAgentScanner {
             .unwrap_or(SystemTime::UNIX_EPOCH);
 
         let (title, directories) = parse_jsonl_session_head(file_path, &decoded_dir);
+        let (title, title_needs_summary, title_retry_count) =
+            if title_is_fallback(&title, &session_id) {
+                match latest_user_message_in_tail(file_path) {
+                    Some(text) => (truncate_title(&text, 60), true, 0),
+                    None => (title, false, 1),
+                }
+            } else {
+                (title, false, 0)
+            };
 
         Some(ExternalAgentSession {
             session_id,
             agent_type,
             title,
+            title_needs_summary,
+            title_retry_count,
+            jsonl_path: file_path.to_path_buf(),
             directories,
             last_modified,
         })
@@ -613,6 +753,219 @@ fn fallback_title(path: &Path) -> String {
         .and_then(|s| s.to_str())
         .unwrap_or("Unknown")
         .to_string()
+}
+
+/// 判断标题是否是 fallback（= session_id 文件名）：head 8KB 内没找到
+/// 可用的用户消息时，标题会退化成 session_id，此时应尝试尾部兜底。
+fn title_is_fallback(title: &str, session_id: &str) -> bool {
+    title == session_id || title == "Unknown"
+}
+
+/// 读取文件**尾部 64KB**，找最新一条（最后一条）真实用户消息文本。
+/// 用于 head 8KB 内没有用户消息的会话（首条是斜杠命令/系统注入消息）：
+/// 此时用最新一条用户消息做标题，比 session_id 有意义得多。
+fn latest_user_message_in_tail(path: &Path) -> Option<String> {
+    use std::io::{Read, Seek, SeekFrom};
+
+    let mut file = fs::File::open(path).ok()?;
+    let len = file.metadata().ok()?.len();
+    const TAIL: u64 = 64 * 1024;
+    let start = len.saturating_sub(TAIL);
+    file.seek(SeekFrom::Start(start)).ok()?;
+
+    let mut buf = Vec::new();
+    if file.read_to_end(&mut buf).is_err() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&buf);
+
+    // 从尾部往前找第一条可解析、且 content 是真实用户文本的 user 行。
+    // 注意尾部可能从一行中间开始，跳过第一行残缺数据。
+    let lines: Vec<&str> = text.lines().collect();
+    let start_idx = if start > 0 && !lines.is_empty() {
+        1
+    } else {
+        0
+    };
+    for line in lines[start_idx..].iter().rev() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let Ok(parsed) = serde_json::from_str::<JsonlLine>(line) else {
+            continue;
+        };
+        if parsed.line_type.as_deref() != Some("user") {
+            continue;
+        }
+        if let Some(ref msg) = parsed.message {
+            if let Some(ref content) = msg.content {
+                let text = extract_text(content);
+                if !text.is_empty() {
+                    return Some(text);
+                }
+            }
+        }
+    }
+    None
+}
+
+/// 对 `title_needs_summary` 的会话做 AI 总结：把「最新一条用户消息原文」
+/// 压成 ≤12 字标题后写回缓存。用 `claude -p`（与 history_model 的归档
+/// 标题总结同款），fail-open——总结失败保留原文截断标题。
+/// 在扫描线程里逐个串行调用，避免并发起一堆 claude 进程。
+fn summarize_pending_titles(
+    cache: &Arc<Mutex<HashMap<PathBuf, Vec<ExternalAgentSession>>>>,
+    sessions: Vec<(String, String, String)>, // (session_id, agent_type, source_text)
+) {
+    for (session_id, agent_type, source_text) in sessions {
+        let clipped: String = source_text.chars().take(200).collect();
+        let Ok(title) = summarize_title_via_claude(&clipped) else {
+            continue;
+        };
+        if title.is_empty() {
+            continue;
+        }
+        let mut guard = match cache.lock() {
+            Ok(g) => g,
+            Err(e) => e.into_inner(),
+        };
+        for dir_sessions in guard.values_mut() {
+            for session in dir_sessions.iter_mut() {
+                if session.session_id == session_id && session.agent_type == agent_type {
+                    session.title = title.clone();
+                    session.title_needs_summary = false;
+                }
+            }
+        }
+    }
+}
+
+/// 标题重捞线程：对「标题仍是 fallback」的会话，每隔 TITLE_RETRY_INTERVAL
+/// 重读一次 JSONL 尾部找最新用户消息。捞到后更新标题并触发 AI 总结；
+/// 超过 TITLE_RETRY_MAX 次仍捞不到则放弃（fail-open，保留 fallback 标题）。
+/// 用 OnceLock 保证全进程只有一个重捞线程在跑。
+fn spawn_title_retry_thread(cache: Arc<Mutex<HashMap<PathBuf, Vec<ExternalAgentSession>>>>) {
+    static STARTED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+    if STARTED.set(()).is_err() {
+        return; // 已经在跑
+    }
+
+    std::thread::Builder::new()
+        .name("external-agent-title-retry".into())
+        .spawn(move || loop {
+            std::thread::sleep(TITLE_RETRY_INTERVAL);
+            // 收集本轮需要重捞的会话（id + agent + 路径 + 已重试次数）
+            let mut to_retry: Vec<(String, String, PathBuf, usize)> = Vec::new();
+            {
+                let guard = match cache.lock() {
+                    Ok(g) => g,
+                    Err(e) => e.into_inner(),
+                };
+                let mut seen = std::collections::HashSet::new();
+                for session in guard.values().flatten() {
+                    if session.title_retry_count == 0
+                        || session.title_retry_count >= TITLE_RETRY_MAX
+                    {
+                        continue;
+                    }
+                    if !seen.insert((session.session_id.clone(), session.agent_type.clone())) {
+                        continue;
+                    }
+                    to_retry.push((
+                        session.session_id.clone(),
+                        session.agent_type.clone(),
+                        session.jsonl_path.clone(),
+                        session.title_retry_count,
+                    ));
+                }
+            }
+            if to_retry.is_empty() {
+                continue;
+            }
+            let scanner = ExternalAgentScanner::new();
+            for (session_id, agent_type, path, retry_count) in to_retry {
+                let Some(text) = latest_user_message_in_tail(&path) else {
+                    // 还是捞不到：计数 +1，下一轮再试（直到上限）
+                    let mut guard = match cache.lock() {
+                        Ok(g) => g,
+                        Err(e) => e.into_inner(),
+                    };
+                    for dir_sessions in guard.values_mut() {
+                        for session in dir_sessions.iter_mut() {
+                            if session.session_id == session_id
+                                && session.agent_type == agent_type
+                            {
+                                session.title_retry_count = retry_count + 1;
+                            }
+                        }
+                    }
+                    continue;
+                };
+                // 捞到了：更新标题，交给 AI 总结
+                let title = truncate_title(&text, 60);
+                let summarized = summarize_title_via_claude(&{
+                    let clipped: String = text.chars().take(200).collect();
+                    clipped
+                })
+                .unwrap_or_else(|e| {
+                    log::debug!("[external_agent] 标题重捞后 AI 总结失败: {e:#}");
+                    title.clone()
+                });
+                let final_title = if summarized.is_empty() {
+                    title
+                } else {
+                    summarized
+                };
+                let mut guard = match cache.lock() {
+                    Ok(g) => g,
+                    Err(e) => e.into_inner(),
+                };
+                for dir_sessions in guard.values_mut() {
+                    for session in dir_sessions.iter_mut() {
+                        if session.session_id == session_id
+                            && session.agent_type == agent_type
+                        {
+                            session.title = final_title.clone();
+                            session.title_needs_summary = false;
+                            session.title_retry_count = 0;
+                        }
+                    }
+                }
+                log::info!(
+                    "[external_agent] 标题重捞成功: {session_id} → {final_title}"
+                );
+                let _ = scanner; // scanner 保留备用（未来增量 parse_file 重捞可用）
+            }
+        })
+        .ok();
+}
+
+/// 用本地 `claude -p` 把素材压成 ≤12 字中文标题。失败返回 Err，调用方 fail-open。
+fn summarize_title_via_claude(source_text: &str) -> anyhow::Result<String> {
+    let prompt = format!(
+        "用不超过12个汉字总结下面这段会话主题，只输出标题本身，不要引号、不要标点、不要解释：\n{source_text}"
+    );
+    let output = std::process::Command::new("claude")
+        .arg("-p")
+        .arg(&prompt)
+        .arg("--output-format")
+        .arg("text")
+        .output()?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        anyhow::bail!("claude -p exited {}: {stderr}", output.status);
+    }
+    let raw = String::from_utf8_lossy(&output.stdout);
+    let title: String = raw
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .unwrap_or("")
+        .chars()
+        .take(12)
+        .collect();
+    Ok(title)
 }
 
 #[cfg(test)]
