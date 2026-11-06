@@ -1,10 +1,6 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use itertools::Itertools;
-use markdown_parser::{
-    FormattedText, FormattedTextFragment, FormattedTextHeader, FormattedTextLine,
-};
 use cute_core::command::ExitCode;
 use cute_core::ui::appearance::Appearance;
 use cute_core::ui::color::blend::Blend as _;
@@ -15,6 +11,10 @@ use cuteui::elements::{
 use cuteui::ui_components::button::ButtonVariant;
 use cuteui::ui_components::components::UiComponent as _;
 use cuteui::{Element, Entity, SingletonEntity, TypedActionView, View, ViewContext};
+use itertools::Itertools;
+use markdown_parser::{
+    FormattedText, FormattedTextFragment, FormattedTextHeader, FormattedTextLine,
+};
 
 use crate::terminal::ssh::util::InteractiveSshCommand;
 use crate::ui_components::buttons::icon_button;

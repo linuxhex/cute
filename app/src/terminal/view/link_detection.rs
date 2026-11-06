@@ -1,8 +1,8 @@
 use std::ops::Deref;
 
-use serde::{Serialize, Serializer};
 use cuteui::platform::Cursor;
 use cuteui::ViewContext;
+use serde::{Serialize, Serializer};
 
 use crate::terminal::model::grid::grid_handler::Link;
 use crate::terminal::model::index::Point;

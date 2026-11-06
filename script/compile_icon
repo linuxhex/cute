@@ -43,16 +43,37 @@ echo "Compiling .icon bundle for $CHANNEL channel"
 BUNDLED_RESOURCES_DIR="$APP_BUNDLE_PATH/Contents/Resources"
 PARTIAL_INFO_PLIST="$(dirname "$APP_BUNDLE_PATH")/partial-icon-info.plist"
 
-# Compile the .icon bundle using actool
-xcrun actool \
+# actool 要求输出目录已存在，否则报
+# "The output directory ... does not exist" 并静默产出空结果。
+mkdir -p "$BUNDLED_RESOURCES_DIR"
+
+# Compile the .icon bundle using actool.
+# actool 失败时可能仍以 exit 0 结束（错误只打印在 plist 结果里），
+# 因此除了退出码还要校验产物文件确实生成。
+ACTOOL_OUTPUT="$(xcrun actool \
   --compile "$BUNDLED_RESOURCES_DIR" \
   --platform macosx \
   --minimum-deployment-target 10.14 \
   --app-icon AppIcon \
   --output-partial-info-plist "$PARTIAL_INFO_PLIST" \
-  "$ICON_BUNDLE_PATH"
+  "$ICON_BUNDLE_PATH" 2>&1)" || {
+    echo "error: actool failed to compile $ICON_BUNDLE_PATH:" >&2
+    echo "$ACTOOL_OUTPUT" >&2
+    exit 1
+}
 
-# Earlier XCode versions won't build the correct asset format for adaptive icons
+# 产物硬校验：Assets.car 是 macOS 自适应图标（tinting）的必需产物；
+# AppIcon.icns 是旧式图标回退。两者都没有 = 图标编译实际失败，
+# 必须硬失败而不是让 app 带着错误图标（Cute.icns）静默发布。
+if [[ ! -f "$BUNDLED_RESOURCES_DIR/Assets.car" && ! -f "$BUNDLED_RESOURCES_DIR/AppIcon.icns" ]]; then
+    echo "error: actool produced neither Assets.car nor AppIcon.icns in $BUNDLED_RESOURCES_DIR" >&2
+    echo "actool output:" >&2
+    echo "$ACTOOL_OUTPUT" >&2
+    XCODE_VERSION=$(xcodebuild -version 2>/dev/null | head -1 || echo "unknown")
+    echo "(Xcode version: $XCODE_VERSION; .icon bundles require Xcode 26+)" >&2
+    exit 1
+fi
+
 if [[ ! -f "$BUNDLED_RESOURCES_DIR/Assets.car" ]]; then
     XCODE_VERSION=$(xcodebuild -version 2>/dev/null | head -1 || echo "unknown")
     echo "Warning: actool did not produce Assets.car which is required for the latest App icon format." >&2
@@ -63,6 +84,18 @@ fi
 plutil -replace CFBundleIconFile -string "AppIcon" "$APP_BUNDLE_PATH/Contents/Info.plist"
 plutil -insert CFBundleIconName -string "AppIcon" "$APP_BUNDLE_PATH/Contents/Info.plist" 2>/dev/null || \
   plutil -replace CFBundleIconName -string "AppIcon" "$APP_BUNDLE_PATH/Contents/Info.plist"
+
+# 最终一致性校验：Info.plist 必须已指向 AppIcon。plutil 在 plist 缺失或
+# 格式损坏时可能静默失败，这里读回实际值确认，防止带着旧图标发布。
+INFO_PLIST="$APP_BUNDLE_PATH/Contents/Info.plist"
+ACTUAL_ICON_FILE=$(plutil -extract CFBundleIconFile raw "$INFO_PLIST" 2>/dev/null || echo "")
+ACTUAL_ICON_NAME=$(plutil -extract CFBundleIconName raw "$INFO_PLIST" 2>/dev/null || echo "")
+if [[ "$ACTUAL_ICON_FILE" != "AppIcon" || "$ACTUAL_ICON_NAME" != "AppIcon" ]]; then
+    echo "error: Info.plist icon verification failed:" >&2
+    echo "  CFBundleIconFile = '$ACTUAL_ICON_FILE' (expected 'AppIcon')" >&2
+    echo "  CFBundleIconName = '$ACTUAL_ICON_NAME' (expected 'AppIcon')" >&2
+    exit 1
+fi
 
 # Get the app name from the bundle
 APP_NAME=$(basename "$APP_BUNDLE_PATH" .app)

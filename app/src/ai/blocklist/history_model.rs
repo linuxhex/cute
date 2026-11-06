@@ -2442,6 +2442,9 @@ impl BlocklistAIHistoryModel {
             .collect();
 
         // 收集需要 AI 总结锁定标题的会话快照（id + 摘要素材），异步 fail-open。
+        // 「历史会话名不再改」：已有标题的会话（title() 非空——含锁定标题和
+        // 已有派生标题）跳过总结，保持原名；只对「还没有名字」的会话
+        // （仅 initial_query 可用）生成 AI 总结标题。
         let pending_title_summaries: Vec<(AIConversationId, String)> = conversations_to_mark_historical
             .iter()
             .filter_map(|metadata| {
@@ -2449,15 +2452,12 @@ impl BlocklistAIHistoryModel {
                 if conversation.has_locked_title() {
                     return None;
                 }
-                let source = conversation
-                    .title()
-                    .filter(|t| !t.trim().is_empty())
-                    .or_else(|| {
-                        let q = metadata.initial_query.trim();
-                        (!q.is_empty()).then(|| q.to_string())
-                    })
-                    .unwrap_or_default();
-                if source.trim().is_empty() {
+                // 已有标题的会话不再改名
+                if conversation.title().is_some_and(|t| !t.trim().is_empty()) {
+                    return None;
+                }
+                let source = metadata.initial_query.trim();
+                if source.is_empty() {
                     return None;
                 }
                 // 控制送入 CLI 的素材长度，避免超长 prompt。

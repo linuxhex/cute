@@ -4,12 +4,12 @@ use std::path::PathBuf;
 
 use ai::skills::SkillReference;
 use command_corrections::Correction;
-use pathfinder_geometry::vector::Vector2F;
 use cute_util::user_input::UserInput;
 use cuteui::elements::HyperlinkUrl;
 use cuteui::event::ModifiersState;
 use cuteui::units::Lines;
 use cuteui::EntityId;
+use pathfinder_geometry::vector::Vector2F;
 
 use super::inline_banner::{
     AnonymousUserLoginBannerAction, OpenInCuteBannerAction, VimModeBannerAction,
@@ -45,12 +45,8 @@ use crate::workflows::workflow::Workflow;
 /// Version of the agent onboarding flow (non-legacy).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AgentOnboardingVersion {
-    UniversalInput {
-        has_project: bool,
-    },
-    AgentModality {
-        has_project: bool,
-    },
+    UniversalInput { has_project: bool },
+    AgentModality { has_project: bool },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

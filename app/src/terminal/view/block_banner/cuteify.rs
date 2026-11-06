@@ -1,4 +1,3 @@
-use pathfinder_color::ColorU;
 use cuteui::elements::{
     Align, ConstrainedBox, Container, CrossAxisAlignment, Flex, HighlightedHyperlink,
     MouseStateHandle, ParentElement, Shrinkable,
@@ -8,6 +7,7 @@ use cuteui::keymap::Keystroke;
 use cuteui::ui_components::button::ButtonVariant;
 use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use cuteui::{AppContext, Element};
+use pathfinder_color::ColorU;
 
 use super::{render_block_banner, BLOCK_BANNER_DESCRIPTION_MAX_HEIGHT};
 use crate::appearance::Appearance;

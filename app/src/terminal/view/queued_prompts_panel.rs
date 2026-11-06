@@ -8,8 +8,6 @@
 //! [`QueuedPromptsPanelEvent::EditEnded`], which the host uses to update the input editor.
 use std::collections::HashMap;
 
-use pathfinder_color::ColorU;
-use pathfinder_geometry::rect::RectF;
 use cute_core::features::FeatureFlag;
 use cuteui::elements::new_scrollable::{NewScrollable, ScrollableAppearance, SingleAxisConfig};
 use cuteui::elements::{
@@ -24,6 +22,8 @@ use cuteui::{
     AppContext, BlurContext, Element, Entity, EntityId, FocusContext, ModelHandle, SingletonEntity,
     TypedActionView, View, ViewContext, ViewHandle,
 };
+use pathfinder_color::ColorU;
+use pathfinder_geometry::rect::RectF;
 
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::blocklist::{
@@ -350,8 +350,7 @@ impl QueuedPromptsPanelView {
             model.commit_edit(conv_id, new_text, ctx);
         });
         if let Some(_origin) = origin {
-            if !was_empty {
-            }
+            if !was_empty {}
         }
         ctx.emit(QueuedPromptsPanelEvent::EditEnded);
     }
@@ -469,8 +468,7 @@ impl TypedActionView for QueuedPromptsPanelView {
                 if let (Some(from_index), Some(to_index), Some(_origin)) =
                     (from_index, to_index, origin)
                 {
-                    if from_index != to_index {
-                    }
+                    if from_index != to_index {}
                 }
                 ctx.notify();
             }

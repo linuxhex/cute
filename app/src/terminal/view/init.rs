@@ -5,10 +5,7 @@ use cuteui::platform::OperatingSystem;
 use cuteui::units::IntoLines;
 use cuteui::AppContext;
 
-use super::{
-    AskAISource, ContextMenuAction, OnboardingVersion,
-    TerminalAction,
-};
+use super::{AskAISource, ContextMenuAction, OnboardingVersion, TerminalAction};
 use crate::ai::predict::prompt_suggestions::ACCEPT_PROMPT_SUGGESTION_KEYBINDING;
 use crate::channel::{Channel, ChannelState};
 use crate::features::FeatureFlag;
@@ -21,7 +18,6 @@ use crate::terminal::model::escape_sequences::{self, EscCodes};
 use crate::terminal::model::selection::SelectionDirection;
 // 已注释：清理 shared_session 共享会话功能，使用 stub 类型
 // use crate::terminal::shared_session::{SharedSessionActionSource, SharedSessionStatus};
-use crate::SharedSessionStatus;
 use crate::terminal::ssh::error::{SshErrorBlockAction, SSH_ERROR_BLOCK_VISIBLE_KEY};
 use crate::terminal::view::passive_suggestions::PromptSuggestionResolution;
 use crate::terminal::view::{
@@ -31,6 +27,7 @@ use crate::terminal::view::{
 use crate::terminal::TerminalView;
 use crate::util::bindings;
 use crate::util::bindings::{cmd_or_ctrl_shift, is_binding_pty_compliant, CustomAction};
+use crate::SharedSessionStatus;
 
 pub const TOGGLE_BLOCK_FILTER_KEYBINDING: &str =
     "terminal:toggle_block_filter_on_selected_or_last_block";
@@ -839,16 +836,14 @@ pub fn init(app: &mut AppContext) {
         .with_context_predicate(id!("Terminal"))]);
     }
 
-    app.register_editable_bindings([
-        EditableBinding::new(
-            "terminal:onboarding_flow",
-            "Setup Guide",
-            TerminalAction::OnboardingFlow(OnboardingVersion::Legacy),
-        )
-        .with_context_predicate(
-            id!("Terminal") & id!(SharedSessionStatus::NotShared.as_keymap_context()),
-        ),
-    ]);
+    app.register_editable_bindings([EditableBinding::new(
+        "terminal:onboarding_flow",
+        "Setup Guide",
+        TerminalAction::OnboardingFlow(OnboardingVersion::Legacy),
+    )
+    .with_context_predicate(
+        id!("Terminal") & id!(SharedSessionStatus::NotShared.as_keymap_context()),
+    )]);
 
     app.register_editable_bindings([EditableBinding::new(
         "workspace:open_settings_import_page",
@@ -856,8 +851,6 @@ pub fn init(app: &mut AppContext) {
         TerminalAction::ImportSettings,
     )
     .with_context_predicate(id!("Terminal") & id!(flags::HAS_SETTINGS_TO_IMPORT_FLAG))]);
-
-
 
     app.register_editable_bindings([EditableBinding::new(
         TOGGLE_BLOCK_FILTER_KEYBINDING,
@@ -987,11 +980,7 @@ pub fn init(app: &mut AppContext) {
             TerminalAction::EnterCloudAgentView,
             id!("Terminal") & id!(flags::IS_ANY_AI_ENABLED),
         )
-        .with_enabled(|| {
-            FeatureFlag::AgentView.is_enabled()
-                && false
-                && false
-        })
+        .with_enabled(|| FeatureFlag::AgentView.is_enabled() && false && false)
         .with_group(bindings::BindingGroup::CuteAi.as_str())]);
         if cfg!(target_os = "macos") {
             // On MacOS, if the user has the 'Option as meta' setting enabled, the cmd-alt-enter

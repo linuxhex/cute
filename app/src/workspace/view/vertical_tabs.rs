@@ -3619,8 +3619,17 @@ fn terminal_agent_text(terminal_view: &TerminalView, app: &AppContext) -> Termin
         ..Default::default()
     };
 
-    if cli_agent_session.is_some() && !is_plugin_backed {
-        return agent_text;
+    if let Some(session) = cli_agent_session {
+        if is_plugin_backed {
+            agent_text.cli_agent_title = session.session_context.title_like_text();
+            agent_text.cli_agent_latest_user_prompt = session.session_context.latest_user_prompt();
+        } else {
+            // 裸启动（无插件事件）的 CLI agent 会话：没有 query/summary 可用，
+            // 走 preferred_tab_title 同款兜底链（session_id 反查外部扫描缓存
+            // → 目录下最新会话匹配），否则侧栏标题永远停留在目录名。
+            // 「只改一次」：第一次拿到会话名后锁定，不随后续对话轮次漂移。
+            agent_text.cli_agent_title = Some(terminal_view.preferred_tab_title(app));
+        }
     }
 
     agent_text.conversation_display_title = terminal_view.selected_conversation_display_title(app);
@@ -3628,11 +3637,6 @@ fn terminal_agent_text(terminal_view: &TerminalView, app: &AppContext) -> Termin
         terminal_view.selected_conversation_latest_user_prompt_for_tab_name(app);
     agent_text.is_oz_agent =
         agent_text.conversation_display_title.is_some() || agent_text.is_oz_agent;
-
-    if let Some(session) = cli_agent_session {
-        agent_text.cli_agent_title = session.session_context.title_like_text();
-        agent_text.cli_agent_latest_user_prompt = session.session_context.latest_user_prompt();
-    }
 
     agent_text
 }

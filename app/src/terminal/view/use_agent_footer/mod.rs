@@ -28,15 +28,14 @@ pub enum SharedSessionScrollbackType {
 use crate::util::image::{infer_mime_type, MAX_IMAGE_SIZE_BYTES_FOR_CLI_AGENT, MIME_SNIFF_BYTES};
 mod cuteify_footer;
 
+use std::io::Cursor;
 use std::path::Path;
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
-use std::io::Cursor;
 
 use anyhow::anyhow;
-use parking_lot::FairMutex;
-use pathfinder_color::ColorU;
 use cute_core::features::FeatureFlag;
+use cute_core::report_error;
 use cute_core::settings::Setting;
 use cute_core::ui::appearance::Appearance;
 use cute_core::ui::color::contrast::{
@@ -44,7 +43,6 @@ use cute_core::ui::color::contrast::{
 };
 use cute_core::ui::theme::color::internal_colors;
 use cute_core::ui::theme::Fill as ThemeFill;
-use cute_core::report_error;
 use cute_terminal::model::escape_sequences::{BRACKETED_PASTE_END, BRACKETED_PASTE_START};
 use cuteify_footer::{CuteifyFooterView, CuteifyFooterViewEvent};
 use cuteui::elements::{
@@ -56,6 +54,8 @@ use cuteui::{
     AppContext, Element, Entity, EntityId, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle,
 };
+use parking_lot::FairMutex;
+use pathfinder_color::ColorU;
 
 use super::{RichContentInsertionPosition, TerminalAction, TerminalView};
 use crate::ai::blocklist::agent_view::agent_view_bg_fill;
@@ -410,10 +410,11 @@ impl TerminalView {
             return Some((agent, None));
         }
 
-        let matched = CompiledCommandsForCodingAgentToolbar::matched_agent(ctx, &command).map(|agent| {
-            let prefix = command.split_whitespace().next().map(str::to_owned);
-            (agent, prefix)
-        });
+        let matched =
+            CompiledCommandsForCodingAgentToolbar::matched_agent(ctx, &command).map(|agent| {
+                let prefix = command.split_whitespace().next().map(str::to_owned);
+                (agent, prefix)
+            });
         matched
     }
 
@@ -588,8 +589,7 @@ impl TerminalView {
         let cli_agent_type: Option<CLIAgentType> = CLIAgentSessionsModel::as_ref(ctx)
             .session(self.view_id)
             .map(|s| s.agent.into());
-        if let Some(_cli_agent) = cli_agent_type {
-        }
+        if let Some(_cli_agent) = cli_agent_type {}
 
         self.redetermine_terminal_focus(ctx);
         ctx.notify();
@@ -639,8 +639,7 @@ impl TerminalView {
         let cli_agent: Option<CLIAgentType> = CLIAgentSessionsModel::as_ref(ctx)
             .session(self.view_id)
             .map(|s| s.agent.into());
-        if let Some(_cli_agent) = cli_agent {
-        }
+        if let Some(_cli_agent) = cli_agent {}
 
         // Clear any saved draft so submitted text isn't restored on the next open.
         let view_id = self.view_id;
@@ -1016,7 +1015,6 @@ impl TerminalView {
             );
         });
 
-
         // Input mode switch, buffer clear, draft restoration, and hint text
         // are handled reactively by Input's subscription to InputSessionChanged.
         self.redetermine_terminal_focus(ctx);
@@ -1259,7 +1257,6 @@ impl UseAgentToolbar {
     pub(in crate::terminal) fn cuteify_mode(&self, app: &AppContext) -> Option<CuteificationMode> {
         self.cuteify_footer_view.as_ref(app).mode().cloned()
     }
-
 }
 
 /// Events emitted by UseAgentToolbar.
@@ -1496,4 +1493,3 @@ impl ActionButtonTheme for AgentFooterButtonTheme {
         color
     }
 }
-

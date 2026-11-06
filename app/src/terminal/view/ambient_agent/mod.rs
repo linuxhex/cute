@@ -161,7 +161,9 @@ pub enum HarnessSelectorAction {
 
 impl HarnessSelector {
     pub fn new(
-        _menu_positioning_provider: std::sync::Arc<dyn crate::terminal::input::MenuPositioningProvider>,
+        _menu_positioning_provider: std::sync::Arc<
+            dyn crate::terminal::input::MenuPositioningProvider,
+        >,
         _view_model: cuteui::ModelHandle<model::AmbientAgentViewModel>,
         _ctx: &mut cuteui::ViewContext<Self>,
     ) -> Self {
@@ -303,7 +305,9 @@ impl crate::ai::agent_tips::AITip for CloudModeTip {
 
 /// Stub function for rendering loading footer.
 /// Placeholder for not-yet-integrated loading footer rendering.
-pub fn render_loading_footer(_appearance: &crate::appearance::Appearance) -> Box<dyn cuteui::Element> {
+pub fn render_loading_footer(
+    _appearance: &crate::appearance::Appearance,
+) -> Box<dyn cuteui::Element> {
     cuteui::elements::Empty::new().finish()
 }
 

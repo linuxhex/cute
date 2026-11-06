@@ -1,13 +1,13 @@
 use cuteui::{AppContext, Entity, EntityId, ModelContext};
 use std::sync::Arc;
 
+use super::PendingHandoff;
 use crate::ai::agent::conversation::AIConversationId;
-use crate::server::server_api::ai::AttachmentInput;
 use crate::server::ids::SyncId;
+use crate::server::server_api::ai::AttachmentInput;
 use crate::terminal::cli_agent::CLIAgent;
 use cute_cli::agent::Harness;
 use cute_core::features::FeatureFlag;
-use super::PendingHandoff;
 
 /// Status of the ambient agent run.
 #[derive(Debug, Clone)]
@@ -191,7 +191,11 @@ impl AmbientAgentViewModel {
     }
 
     /// Set the environment ID for this run.
-    pub fn set_environment_id(&mut self, environment_id: Option<SyncId>, _ctx: &mut ModelContext<Self>) {
+    pub fn set_environment_id(
+        &mut self,
+        environment_id: Option<SyncId>,
+        _ctx: &mut ModelContext<Self>,
+    ) {
         self.environment_id = environment_id;
     }
 
@@ -297,7 +301,6 @@ impl AmbientAgentViewModel {
         // Stub implementation - no-op for local version
     }
 }
-
 
 /// Events emitted by the ambient agent view model.
 #[derive(Debug, Clone)]

@@ -3,9 +3,7 @@ use std::sync::mpsc::SyncSender;
 
 use super::TerminalView;
 #[cfg(not(target_family = "wasm"))]
-use crate::ai::agent_sdk::driver::{
-    environment::prepare_environment, terminal::TerminalDriver,
-};
+use crate::ai::agent_sdk::driver::{environment::prepare_environment, terminal::TerminalDriver};
 #[cfg(not(target_family = "wasm"))]
 use crate::ai::agent_sdk::setup_observability::SetupClientEventReporter;
 #[cfg(not(target_family = "wasm"))]

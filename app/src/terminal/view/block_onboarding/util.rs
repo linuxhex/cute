@@ -1,4 +1,3 @@
-use pathfinder_color::ColorU;
 use cute_core::ui::theme::Fill;
 use cuteui::elements::{
     ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Flex, MouseStateHandle,
@@ -10,6 +9,7 @@ use cuteui::ui_components::button::ButtonVariant;
 use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use cuteui::ui_components::text_input::TextInput;
 use cuteui::{Action, AppContext, Element, SingletonEntity, ViewHandle};
+use pathfinder_color::ColorU;
 
 use crate::appearance::Appearance;
 use crate::editor::EditorView;

@@ -4,14 +4,14 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use chrono::{DateTime, Local};
-use itertools::Itertools;
-use prost::Message;
-use vec1::Vec1;
 use cute_core::channel::ChannelState;
 use cute_core::features::FeatureFlag;
 use cute_multi_agent_api as api;
 use cuteui::units::IntoPixels;
 use cuteui::{EntityId, ModelHandle, SingletonEntity, ViewContext};
+use itertools::Itertools;
+use prost::Message;
+use vec1::Vec1;
 
 use super::blocklist_filter::exchanges_for_blocklist;
 use super::DEFAULT_AI_BLOCK_HEIGHT;
@@ -1252,4 +1252,3 @@ fn find_block_indices_for_exchange_timestamps(
 
     result
 }
-

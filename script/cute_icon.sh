@@ -44,6 +44,9 @@ verify_cute_icon_assets() {
 }
 
 # 将 Cute 官方图标写入 .app bundle（macOS）。
+# 编译后做产物级验收：app 里必须存在新图标产物且 Info.plist 指向它，
+# 否则返回失败——调用方（bundle/run 脚本）在 set -e 下会中止打包，
+# 杜绝「带着错误图标静默发布」。
 apply_cute_app_icon() {
     local app_bundle_path="$1"
     if [[ -z "$app_bundle_path" ]]; then
@@ -52,7 +55,22 @@ apply_cute_app_icon() {
     fi
 
     verify_cute_icon_assets || return 1
-    "${REPO_ROOT}/script/compile_icon" "$CUTE_ICON_CHANNEL" "$app_bundle_path"
+    "${REPO_ROOT}/script/compile_icon" "$CUTE_ICON_CHANNEL" "$app_bundle_path" || return 1
+
+    # 产物验收：Assets.car（自适应图标）或 AppIcon.icns（旧式回退）至少
+    # 存在一个，且 Info.plist 已指向 AppIcon。
+    local resources_dir="$app_bundle_path/Contents/Resources"
+    local info_plist="$app_bundle_path/Contents/Info.plist"
+    if [[ ! -f "$resources_dir/Assets.car" && ! -f "$resources_dir/AppIcon.icns" ]]; then
+        echo "error: apply_cute_app_icon: no icon artifact (Assets.car/AppIcon.icns) in $resources_dir" >&2
+        return 1
+    fi
+    local icon_file
+    icon_file=$(plutil -extract CFBundleIconFile raw "$info_plist" 2>/dev/null || echo "")
+    if [[ "$icon_file" != "AppIcon" ]]; then
+        echo "error: apply_cute_app_icon: Info.plist still references '$icon_file' instead of AppIcon" >&2
+        return 1
+    fi
 }
 
 # Linux / Windows 打包使用的 PNG/ICO 目录（单层白边版本）。

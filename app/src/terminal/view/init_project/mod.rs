@@ -4,10 +4,6 @@ pub mod model;
 use std::path::{Path, PathBuf};
 
 use ai::index::full_source_code_embedding::manager::CodebaseIndexManager;
-use lsp::supported_servers::LSPServerType;
-use lsp_server_selector::{create_lsp_server_selector, LSPServerInfo};
-pub use model::{InitProjectModel, InitProjectModelEvent, InitStepKind};
-use model::{InitStepData, InitStepStatus};
 use cute_core::ui::theme::Fill;
 use cuteui::elements::{
     Border, ChildView, Container, CrossAxisAlignment, Empty, Flex, MouseStateHandle, ParentElement,
@@ -19,6 +15,10 @@ use cuteui::{
     AppContext, Element, Entity, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle,
 };
+use lsp::supported_servers::LSPServerType;
+use lsp_server_selector::{create_lsp_server_selector, LSPServerInfo};
+pub use model::{InitProjectModel, InitProjectModelEvent, InitStepKind};
+use model::{InitStepData, InitStepStatus};
 
 use crate::ai::agent::icons::{in_progress_icon, yellow_stop_icon};
 use crate::ai::blocklist::block::keyboard_navigable_buttons::{
@@ -970,7 +970,6 @@ impl InitStepBlock {
             },
             move |_me, result, ctx| match result {
                 Ok(()) => {
-
                     PersistedWorkspace::handle(ctx).update(ctx, |workspace, _| {
                         workspace.enable_lsp_server_for_path(&repo_root, server_type);
                     });
@@ -991,7 +990,6 @@ impl InitStepBlock {
                     });
                 }
                 Err(e) => {
-
                     ToastStack::handle(ctx).update(ctx, |toast_stack, ctx| {
                         toast_stack.add_ephemeral_toast(
                             DismissibleToast::error(format!(
@@ -1075,8 +1073,7 @@ impl TypedActionView for InitStepBlock {
                 }
 
                 // Send telemetry for each enabled server
-                for _server_type in enabled_servers.iter().chain(servers_to_install.iter()) {
-                }
+                for _server_type in enabled_servers.iter().chain(servers_to_install.iter()) {}
 
                 // Spawn installation tasks for uninstalled servers
                 let model = self.model.clone();

@@ -1,9 +1,9 @@
-use uuid::Uuid;
 use cuteui::r#async::SpawnedFutureHandle;
 use cuteui::{
     AppContext, ClosedWindowData, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity,
     ViewHandle, WeakViewHandle, WindowId,
 };
+use uuid::Uuid;
 
 use super::settings::UndoCloseSettingsChangedEvent;
 use super::UndoCloseSettings;
@@ -127,7 +127,8 @@ impl ClosedItem {
 
             for terminal_view_id in terminal_view_ids {
                 history_model.update(ctx, |history_model, ctx| {
-                    history_model.mark_conversations_historical_for_terminal_view(terminal_view_id, ctx);
+                    history_model
+                        .mark_conversations_historical_for_terminal_view(terminal_view_id, ctx);
                 });
             }
         }
@@ -249,7 +250,6 @@ impl UndoCloseStack {
 
         match closed_item {
             ClosedItem::Window(data) => {
-
                 let window_id = data.window_id;
                 ctx.reopen_closed_window(*data);
 
@@ -289,7 +289,6 @@ impl UndoCloseStack {
                     });
 
                     if restored {
-
                         // Focus the window first
                         ctx.windows().show_window_and_focus_app(window_id);
 
@@ -332,6 +331,15 @@ impl UndoCloseStack {
 
     /// Pushes a new item onto the stack.
     fn push_item(&mut self, closed_item: ClosedItem, ctx: &mut ModelContext<Self>) {
+        // 关闭即归档：会话内容已实时持久化到 SQLite（每次 exchange 完成
+        // 都会 write_updated_conversation_state），归档只是把它加进历史
+        // 索引（不动 live 列表，不影响 undo 恢复）。因此关闭页签/页时
+        // 立即归档其中有真实对话的会话，不再等 60s 宽限期——否则宽限期
+        // 内退出应用，会话就「消失」在历史列表里。
+        // 只归档「有过真实对话」的会话；空会话/纯 passive 会话跳过，
+        // 保持原行为（宽限期后由 discard 决定去留）。
+        self.archive_meaningful_conversations_on_close(&closed_item, ctx);
+
         let settings = UndoCloseSettings::as_ref(ctx);
         if !*settings.enabled {
             closed_item.discard(ctx);
@@ -364,6 +372,63 @@ impl UndoCloseStack {
             closed_item,
             expiry_data: ExpiryData { id, task_handle },
         })
+    }
+
+    /// 关闭页签/页时立即归档「有过真实对话」的会话到历史索引。
+    ///
+    /// 归档（mark_conversations_historical_for_terminal_view）只把元数据
+    /// 加进历史索引，不修改 live 会话状态——undo 重开后一切照旧。
+    /// 空会话（无 exchange）跳过：它们没有可归档的内容，等宽限期后
+    /// discard 时按原逻辑处理。
+    fn archive_meaningful_conversations_on_close(
+        &self,
+        closed_item: &ClosedItem,
+        ctx: &mut ModelContext<Self>,
+    ) {
+        let pane_groups: Vec<ViewHandle<PaneGroup>> = match closed_item {
+            ClosedItem::Window(data) => {
+                let window_id = data.window_id;
+                window_workspace(window_id, ctx)
+                    .map(|workspace| {
+                        workspace.read(ctx, |workspace, _| workspace.tab_views().cloned().collect())
+                    })
+                    .unwrap_or_default()
+            }
+            ClosedItem::Tab { data, .. } => vec![data.pane_group.clone()],
+            ClosedItem::Pane { data } => data
+                .pane_group
+                .upgrade(ctx)
+                .map(|pane_group| vec![pane_group])
+                .unwrap_or_default(),
+        };
+
+        let history_model = BlocklistAIHistoryModel::handle(ctx);
+        for pane_group in pane_groups {
+            let terminal_view_ids: Vec<EntityId> = pane_group.read(ctx, |pg, ctx| {
+                pg.terminal_pane_ids()
+                    .filter_map(|pane_id| {
+                        pg.terminal_view_from_pane_id(pane_id, ctx)
+                            .map(|terminal_view| terminal_view.id())
+                    })
+                    .collect()
+            });
+            for terminal_view_id in terminal_view_ids {
+                // 只在有真实对话内容时归档
+                let has_meaningful = history_model.read(ctx, |model, _| {
+                    model
+                        .all_live_conversations_for_terminal_view(terminal_view_id)
+                        .any(|conversation| {
+                            !conversation.is_empty() && !conversation.is_entirely_passive()
+                        })
+                });
+                if !has_meaningful {
+                    continue;
+                }
+                history_model.update(ctx, |model, ctx| {
+                    model.mark_conversations_historical_for_terminal_view(terminal_view_id, ctx);
+                });
+            }
+        }
     }
 }
 

@@ -19,7 +19,10 @@ ARM_ARCH="aarch64"
 ARM_TARGET="$ARM_ARCH-apple-darwin"
 DEFAULT_ARCH="$(rustc --print cfg | grep target_arch)"
 
-# Function to clean up temporary DMG files
+# Function to clean up temporary DMG files.
+# 注意：本函数在「打包前」也会被调用来清理旧产物，因此绝不能删除
+# DMG_DIR / BUNDLE_DIR 目录本身（打包流程随后要往里写）——只清文件
+# 和已挂载的卷。目录级清理只在 EXIT trap（打包已结束）时执行。
 cleanup_dmg_files() {
     local target_dir="$1"
     if [ -d "$target_dir" ]; then
@@ -33,7 +36,16 @@ cleanup_dmg_files() {
     done
 }
 
-trap 'cleanup_dmg_files "$DMG_DIR"' EXIT
+# 打包全部结束后的目录级清理（只在 EXIT trap 调用）：
+# 删掉中间 app bundle 与空的中间目录。产物已复制到 OUT_DIR，安全。
+cleanup_bundle_dirs() {
+    if [ -n "${BUNDLE_DIR:-}" ] && [ -d "$BUNDLE_DIR" ]; then
+        rm -Rf "$BUNDLE_DIR/$CUTE_APP_NAME.app" 2>/dev/null || true
+        rmdir "$BUNDLE_DIR/dmg/$CUTE_BIN" "$BUNDLE_DIR/dmg" "$BUNDLE_DIR" 2>/dev/null || true
+    fi
+}
+
+trap 'cleanup_dmg_files "$DMG_DIR"; cleanup_bundle_dirs' EXIT
 
 function relpath() {
   python -c "import os,sys;print(os.path.relpath(*(sys.argv[1:])))" "$@";
@@ -129,7 +141,10 @@ if [[ "$CARGO_PROFILE" == "dev" ]]; then
   TARGET_PROFILE_DIR="debug"
 fi
 
-OUT_DIR="target/$TARGET_PROFILE_DIR/bundle/osx"
+# 产物唯一输出位置：target/<profile>/（release 构建即 target/release/）。
+# DMG 与 .app 只落在这里；构建中间产物在 BUNDLE_DIR，由脚本 EXIT trap 清理。
+# 不要再新增其他输出位置。
+OUT_DIR="target/$TARGET_PROFILE_DIR"
 DOCK_TILE_PLUGIN_DIR="target/$TARGET_PROFILE_DIR/CuteDockTilePlugin.docktileplugin"
 
 # Default to aarch64 (Apple Silicon) only
@@ -145,7 +160,12 @@ DMG_NAME="$CUTE_APP_NAME.dmg"
 
 mkdir -p "$OUT_DIR"
 rm -R "$OUT_DIR/$CUTE_APP_NAME.app" || echo "No old app to remove"
-rm -R "$OUT_DIR/$DMG_NAME" || echo "No old dmg to remove"
+rm -f "$OUT_DIR/$DMG_NAME" || echo "No old dmg to remove"
+# 清理历史散落的产物位置（旧版脚本曾输出到 bundle/osx 子目录）
+rm -Rf "target/$TARGET_PROFILE_DIR/bundle/osx/$CUTE_APP_NAME.app" 2>/dev/null || true
+rm -Rf "target/$TARGET_PROFILE_DIR/bundle/osx/$DMG_NAME" 2>/dev/null || true
+# 清理仓库根目录残留的 create-dmg 中间产物（rw.*.Cute.dmg）
+rm -f "$WORKSPACE_ROOT_DIR"/rw.*.Cute.dmg 2>/dev/null || true
 
 ###########################
 ## Step 1: Build the app ##
@@ -328,7 +348,15 @@ function create_cute_dmg() {
 
   args+=("$DMG_DIR/$DMG_NAME" "$source_folder")
 
-  create-dmg "${args[@]}"
+  # Finder 美化（图标摆放 AppleScript）依赖「自动化-Finder」权限，本机
+  # 未授权时会失败（execution error -10006）。降级重试：跳过美化重打，
+  # DMG 内容完全一致，只是不摆放图标位置——不因权限问题卡死打包。
+  if ! create-dmg "${args[@]}"; then
+    echo "Warning: create-dmg failed (likely Finder automation permission); retrying without Finder prettifying." >&2
+    rm -f "$DMG_DIR/$DMG_NAME"
+    args+=(--skip-jenkins)
+    create-dmg "${args[@]}"
+  fi
 }
 
 echo "Creating $DMG_DIR"

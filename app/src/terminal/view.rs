@@ -57,6 +57,10 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::Duration;
 
+use crate::session_ids::{
+    AgentAttachment, LongRunningCommandAgentInteractionState,
+    ServerConversationToken as SessionSharingServerConversationToken,
+};
 use action::RememberForCuteification;
 pub use action::{AgentOnboardingVersion, OnboardingVersion, TerminalAction};
 use ai::index::full_source_code_embedding::manager::{BuildSource, CodebaseIndexManager};
@@ -72,43 +76,6 @@ use chrono::{Local, NaiveDateTime};
 use command_corrections::rules::generic::history::History as CommandCorrectionsHistoryRule;
 use command_corrections::rules::{Rule, RuleId as CommandCorrectionsRuleId};
 use command_corrections::{correct_command, Command, Correction, HistoryItem, SessionMetadata};
-use enclose::enclose;
-pub use init::{
-    init, CANCEL_COMMAND_KEYBINDING, TOGGLE_AUTOEXECUTE_MODE_KEYBINDING,
-    TOGGLE_HIDE_CLI_RESPONSES_KEYBINDING, TOGGLE_QUEUE_NEXT_PROMPT_KEYBINDING,
-};
-use init::{INPUT_BOX_VISIBLE_KEY, TOGGLE_BLOCK_FILTER_KEYBINDING};
-use inline_banner::{
-    render_alias_expansion_banner, render_inline_notifications_discovery_banner,
-    render_inline_notifications_error_banner, render_inline_ssh_wrapper_banner,
-    render_open_in_cute_banner, render_shell_process_terminated_banner, render_vim_mode_banner,
-    AliasExpansionBanner, AliasExpansionBannerAction, AnonymousUserAISignUpBannerState,
-    AnonymousUserLoginBannerAction,
-    OpenInCuteBannerState, SSHBannerAction, SSHBannerState, VimModeBannerAction,
-};
-pub use inline_banner::{NotificationsDiscoveryBannerAction, NotificationsErrorBannerAction};
-use instant::Instant;
-use itertools::Itertools;
-use lazy_static::lazy_static;
-use markdown_parser::FormattedTextFragment;
-use parking_lot::FairMutex;
-use pathfinder_color::ColorU;
-use regex::Regex;
-#[cfg(not(target_family = "wasm"))]
-use repo_metadata::repositories::DetectedRepositories;
-use repo_metadata::repositories::RepoDetectionSource;
-use serde::Serialize;
-use serde_json::json;
-use crate::session_ids::{
-    AgentAttachment, LongRunningCommandAgentInteractionState,
-    ServerConversationToken as SessionSharingServerConversationToken,
-};
-use settings::{Setting, ToggleableSetting};
-use ssh_file_upload::{FileUpload, FileUploadEvent};
-use sum_tree::SeekBias;
-use use_agent_footer::UseAgentToolbar;
-use uuid::Uuid;
-use vec1::vec1;
 use cute_core::channel::ChannelState;
 use cute_core::command::ExitCode;
 use cute_core::context_flag::ContextFlag;
@@ -131,8 +98,8 @@ use cuteui::elements::shimmering_text::ShimmeringTextStateHandle;
 use cuteui::elements::{
     get_rich_content_position_id, Align, Border, ChildAnchor, ChildView, Clipped,
     ClippedScrollStateHandle, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment,
-    DispatchEventResult, DropTarget, DropTargetData, Empty, EventHandler, Fill, Flex,
-    Hoverable, Icon, LiveElement, MouseStateHandle, NewScrollable, OffsetPositioning, ParentAnchor,
+    DispatchEventResult, DropTarget, DropTargetData, Empty, EventHandler, Fill, Flex, Hoverable,
+    Icon, LiveElement, MouseStateHandle, NewScrollable, OffsetPositioning, ParentAnchor,
     ParentElement, ParentOffsetBounds, PositionedElementAnchor, PositionedElementOffsetBounds,
     Radius, Rect, SavePosition, ScrollStateHandle, Scrollable, ScrollableElement, ScrollbarWidth,
     Shrinkable, Stack, Text,
@@ -156,14 +123,50 @@ use cuteui::{
     ModelHandle, SingletonEntity, Tracked, TypedActionView, View, ViewAsRef, ViewContext,
     ViewHandle, WeakModelHandle, WeakViewHandle, WindowId,
 };
+use enclose::enclose;
+pub use init::{
+    init, CANCEL_COMMAND_KEYBINDING, TOGGLE_AUTOEXECUTE_MODE_KEYBINDING,
+    TOGGLE_HIDE_CLI_RESPONSES_KEYBINDING, TOGGLE_QUEUE_NEXT_PROMPT_KEYBINDING,
+};
+use init::{INPUT_BOX_VISIBLE_KEY, TOGGLE_BLOCK_FILTER_KEYBINDING};
+use inline_banner::{
+    render_alias_expansion_banner, render_inline_notifications_discovery_banner,
+    render_inline_notifications_error_banner, render_inline_ssh_wrapper_banner,
+    render_open_in_cute_banner, render_shell_process_terminated_banner, render_vim_mode_banner,
+    AliasExpansionBanner, AliasExpansionBannerAction, AnonymousUserAISignUpBannerState,
+    AnonymousUserLoginBannerAction, OpenInCuteBannerState, SSHBannerAction, SSHBannerState,
+    VimModeBannerAction,
+};
+pub use inline_banner::{NotificationsDiscoveryBannerAction, NotificationsErrorBannerAction};
+use instant::Instant;
+use itertools::Itertools;
+use lazy_static::lazy_static;
+use markdown_parser::FormattedTextFragment;
+use parking_lot::FairMutex;
+use pathfinder_color::ColorU;
+use regex::Regex;
+#[cfg(not(target_family = "wasm"))]
+use repo_metadata::repositories::DetectedRepositories;
+use repo_metadata::repositories::RepoDetectionSource;
+use serde::Serialize;
+use serde_json::json;
+use settings::{Setting, ToggleableSetting};
+use ssh_file_upload::{FileUpload, FileUploadEvent};
+use sum_tree::SeekBias;
+use use_agent_footer::UseAgentToolbar;
+use uuid::Uuid;
+use vec1::vec1;
 
 use self::link_detection::HighlightedLinkOption;
 pub use self::link_detection::{GridHighlightedLink, RichContentLink, RichContentLinkTooltipInfo};
 use super::available_shells::AvailableShell;
 use super::block_list_viewport::FindMatchScrollLocation;
+use super::cuteify::success_block::{CuteifySuccessBlock, CuteifySuccessBlockEvent};
+use super::cuteify::trigger_state::{CuteifyState, SshBlockState};
+use super::cuteify::CuteificationSource;
 use super::event::SshLoginStatus;
 use super::find::FindOptions;
-use super::model::ansi::{SystemDetails, CuteificationUnavailableReason};
+use super::model::ansi::{CuteificationUnavailableReason, SystemDetails};
 use super::model::block::{
     BlockSection, BlocklistEnvVarMetadata, LONG_RUNNING_COMMAND_DURATION_MS,
 };
@@ -174,6 +177,10 @@ use super::model::secrets::RichContentSecretTooltipInfo;
 use super::model::selection::ExpandedSelectionRange;
 use super::model::session::SessionBootstrappedEvent;
 use super::settings::AltScreenPaddingMode;
+use super::ssh::cuteify::{
+    begin_cuteify_ssh_session_command, cuteify_ssh_session_command, SshCuteifyBlock,
+    SshCuteifyBlockEvent,
+};
 use super::ssh::error::{SshErrorBlock, SshErrorBlockEvent, SSH_ERROR_BLOCK_VISIBLE_KEY};
 use super::ssh::install_tmux::{
     install_root_tmux_script, install_tmux_script, SshInstallTmuxBlock, SshInstallTmuxBlockEvent,
@@ -185,20 +192,12 @@ use super::ssh::util::{
     convert_script_to_one_line, parse_interactive_ssh_command, InteractiveSshCommand,
     SshCuteifyCommand,
 };
-use super::ssh::cuteify::{
-    begin_cuteify_ssh_session_command, cuteify_ssh_session_command, SshCuteifyBlock,
-    SshCuteifyBlockEvent,
-};
 use super::ssh::SSH_CUTEIFY_TIMEOUT_DURATION;
-use super::cuteify::success_block::{CuteifySuccessBlock, CuteifySuccessBlockEvent};
-use super::cuteify::trigger_state::{SshBlockState, CuteifyState};
-use super::cuteify::CuteificationSource;
 use super::{cli_agent, CLIAgent, GridType, HistoryEvent};
 use crate::ai::agent::api::ServerConversationToken;
 use crate::ai::agent::conversation::{AIConversation, AIConversationId, ConversationStatus};
 use crate::ai::agent::redaction::redact_secrets;
 use crate::ai::agent::todos::popup::{AgentTodosPopupEvent, AgentTodosPopupView};
-use crate::UserWorkspaces;
 #[cfg(any(test, feature = "integration_tests"))]
 use crate::ai::agent::UserQueryMode;
 use crate::ai::agent::{
@@ -277,8 +276,6 @@ use crate::banner::{
     Banner, BannerAction, BannerEvent, BannerState, BannerTextButton, BannerTextContent,
     DismissalType,
 };
-use crate::local_storage_types::model::persistence::CloudModel;
-use crate::local_storage_types::{CloudObject, GenericStringObjectFormat, JsonObjectType};
 #[cfg(feature = "local_fs")]
 use crate::code::editor_management::CodeSource;
 use crate::code_review::comments::{
@@ -304,14 +301,16 @@ use crate::context_chips::prompt::Prompt;
 use crate::context_chips::prompt::PromptSelection;
 use crate::context_chips::prompt_type::PromptType;
 use crate::context_chips::ContextChipKind;
-use crate::local_storage_types::sharing::ShareableObject;
-use crate::local_storage_types::CloudObjectTypeAndId;
 use crate::editor::{AutosuggestionType, CrdtOperation, EditorAction};
 use crate::env_vars::env_var_collection_block::{
     EnvVarCollectionBlock, EnvVarCollectionBlockEvent,
 };
 use crate::env_vars::{CloudEnvVarCollection, EnvVar, EnvVarExt};
 use crate::features::FeatureFlag;
+use crate::local_storage_types::model::persistence::CloudModel;
+use crate::local_storage_types::sharing::ShareableObject;
+use crate::local_storage_types::CloudObjectTypeAndId;
+use crate::local_storage_types::{CloudObject, GenericStringObjectFormat, JsonObjectType};
 use crate::menu::{Event as MenuEvent, Menu, MenuItem, MenuItemFields};
 use crate::pane_group::focus_state::PaneFocusHandle;
 use crate::pane_group::{
@@ -320,24 +319,22 @@ use crate::pane_group::{
 };
 use crate::persistence::{self, FinishedCommandMetadata};
 use crate::projects::ProjectManagementModel;
+use crate::search::slash_command_menu::static_commands::commands;
 use crate::welcome_tips::{
     mark_feature_used_and_write_to_user_defaults, Tip, TipHint, TipsCompleted,
 };
-use crate::search::slash_command_menu::static_commands::commands;
+use crate::UserWorkspaces;
 // use crate::server::cloud_objects::update_manager::UpdateManager;
+use crate::pane_group::pane::SharingDialogSource;
 use crate::server::ids::{ObjectUid, SyncId};
 use crate::server::server_api::ServerApi;
 use crate::server::telemetry::{
-    self, AgentModeRewindEntrypoint,
-    AnonymousUserSignupEntrypoint, BlockLatencyInfo,
-    InteractionSource, LinkOpenMethod,
-    NotificationAgentVariant, PaletteSource, PromptSuggestionViewType,
-    SaveAsWorkflowModalSource,
-    TelemetryEvent, ToggleBlockFilterSource, WorkflowTelemetryMetadata,
+    self, AgentModeRewindEntrypoint, AnonymousUserSignupEntrypoint, BlockLatencyInfo,
+    InteractionSource, LinkOpenMethod, NotificationAgentVariant, PaletteSource,
+    PromptSuggestionViewType, SaveAsWorkflowModalSource, TelemetryEvent, ToggleBlockFilterSource,
+    WorkflowTelemetryMetadata,
 };
-use crate::pane_group::pane::SharingDialogSource;
 // Session navigation types are now exported from crate root
-use crate::{CommandContext, SessionNavigationPromptElements};
 use crate::settings::ai::FocusedTerminalInfo;
 #[cfg(feature = "local_fs")]
 use crate::settings::import::model::ImportedConfigModel;
@@ -386,9 +383,11 @@ use crate::terminal::cli_agent_sessions::{
 };
 use crate::terminal::color::List;
 use crate::terminal::command_corrections_denylist::COMMAND_CORRECTIONS_PREFERRED_DENYLIST;
+use crate::terminal::cuteify::render::render_subshell_separator;
+use crate::terminal::cuteify::settings::CuteifySettings;
+use crate::terminal::cuteify::SubshellSource;
 use crate::terminal::event::{
-    AfterBlockCompletedEvent, BlockLatencyData, BlockType, TerminalMode,
-    UserBlockCompleted,
+    AfterBlockCompletedEvent, BlockLatencyData, BlockType, TerminalMode, UserBlockCompleted,
 };
 use crate::terminal::find::{BlockGridMatch, BlockListMatch, TerminalFindModel};
 use crate::terminal::general_settings::GeneralSettings;
@@ -458,9 +457,6 @@ pub use crate::terminal::view::rich_content::{
 use crate::terminal::view::ssh_file_upload::FileUploadId;
 use crate::terminal::view::telemetry::PromptSuggestionFallbackReason;
 use crate::terminal::view::zero_state_block::TerminalViewZeroStateBlock;
-use crate::terminal::cuteify::render::render_subshell_separator;
-use crate::terminal::cuteify::settings::CuteifySettings;
-use crate::terminal::cuteify::SubshellSource;
 use crate::terminal::waterfall_gap_element::WaterfallGapElement;
 use crate::terminal::{
     block_list_element::BlockHoverAction,
@@ -501,7 +497,11 @@ use crate::workspace::{
     CommandSearchOptions, ForkAIConversationParams, ForkFromExchange,
     ForkedConversationDestination, OneTimeModalModel, ToastStack, WorkspaceAction,
 };
-use crate::{report_if_error, safe_error, safe_warn, AIAgentActionResultType, AIRequestUsageModel, ActiveSession as WindowActiveSession};
+use crate::{
+    report_if_error, safe_error, safe_warn, AIAgentActionResultType, AIRequestUsageModel,
+    ActiveSession as WindowActiveSession,
+};
+use crate::{CommandContext, SessionNavigationPromptElements};
 
 lazy_static! {
     // A set of commands that perform minimal work that we use as a baseline to measure the latency of blocks.
@@ -599,16 +599,13 @@ const BOOTSTRAP_FAILED_DURATION: Duration = Duration::from_secs(3);
 /// a user needing to type in one or many secret manager passwords
 /// during the bootstrap period.
 const ENV_VAR_BOOTSTRAP_FAILED_DURATION: Duration = Duration::from_secs(60);
-const KNOWN_ISSUES_URL: &str =
-    "https://github.com/linuxhex/cute/issues";
+const KNOWN_ISSUES_URL: &str = "https://github.com/linuxhex/cute/issues";
 
 /// Link to supported custom prompts.
-const PROMPT_COMPATIBILITY_URL: &str =
-    "https://github.com/linuxhex/cute/docs/prompt-compatibility";
+const PROMPT_COMPATIBILITY_URL: &str = "https://github.com/linuxhex/cute/docs/prompt-compatibility";
 
 /// Link to troubleshooting steps for ControlMaster errors.
-const CONTROLMASTER_ISSUES_URL: &str =
-    "https://github.com/linuxhex/cute/docs/ssh-troubleshooting";
+const CONTROLMASTER_ISSUES_URL: &str = "https://github.com/linuxhex/cute/docs/ssh-troubleshooting";
 
 /// Link to instructions on how to update p10k.
 const P10K_UPDATE_INSTRUCTIONS_URL: &str =
@@ -623,8 +620,7 @@ const MIN_DELTA_FOR_TEXT_SELECTION: f32 = 0.5;
 
 /// Notifications-specific info
 /// TODO (suraj): add documentation for notifications in gitbook
-const NOTIFICATIONS_LEARN_MORE_URL: &str =
-    "https://github.com/linuxhex/cute/docs/notifications";
+const NOTIFICATIONS_LEARN_MORE_URL: &str = "https://github.com/linuxhex/cute/docs/notifications";
 pub const NOTIFICATIONS_TROUBLESHOOT_URL: &str =
     "https://github.com/linuxhex/cute/docs/notifications#troubleshooting";
 
@@ -2144,8 +2140,7 @@ enum SecretTooltip {
 }
 
 pub fn is_prompt_suggestions_enabled(app: &AppContext) -> bool {
-    AISettings::as_ref(app).is_prompt_suggestions_enabled(app)
-        && true // UserWorkspaces::as_ref(app).is_prompt_suggestions_toggleable()
+    AISettings::as_ref(app).is_prompt_suggestions_enabled(app) && true // UserWorkspaces::as_ref(app).is_prompt_suggestions_toggleable()
 }
 
 type TerminalViewCallback = Box<dyn FnOnce(&mut TerminalView, &mut ViewContext<TerminalView>)>;
@@ -2173,6 +2168,12 @@ impl DropTargetData for TerminalDropTargetData {
 pub struct TerminalView {
     pub model: Arc<FairMutex<TerminalModel>>,
     view_handle: WeakViewHandle<Self>,
+
+    /// 页签标题锁定：agent 会话第一次解析出真实会话名后锁定（只改一次），
+    /// 后续对话轮次/同目录新会话都不再改变标题。目录名、session_id 形态
+    /// 的标题不算有效会话名，不锁定——保证「等一会再捞」仍能升级。
+    /// 用 RefCell 因为标题解析发生在渲染路径的 &self 方法里。
+    pub(crate) locked_agent_tab_title: std::cell::RefCell<Option<String>>,
 
     /// The session's size data. This is wrapped in a [`Tracked`] to
     /// guarantee that the [`TerminalView`] is redrawn whenever the
@@ -3859,6 +3860,7 @@ impl TerminalView {
             input,
             inline_menu_positioner,
             view_handle: ctx.handle(),
+            locked_agent_tab_title: Default::default(),
             size_info: size_info.into(),
             snackbar_header_state: Default::default(),
             colors,
@@ -4016,7 +4018,6 @@ impl TerminalView {
         if let Some(restoration) = conversation_restoration {
             terminal_view.restore_conversations_on_view_creation(restoration, ctx);
         }
-
 
         terminal_view
     }
@@ -4385,7 +4386,9 @@ impl TerminalView {
         let repo_path = self.current_local_repo_path().map(|p| p.to_path_buf());
         log::info!(
             "update_git_status_subscription should_subscribe={} has_subscription={} repo_path={:?}",
-            should_subscribe, self.git_repo_status.is_some(), repo_path
+            should_subscribe,
+            self.git_repo_status.is_some(),
+            repo_path
         );
         if should_subscribe {
             // Subscribe if we have a repo path but no active subscription.
@@ -4441,8 +4444,7 @@ impl TerminalView {
         // ) {
         //     ctx.emit(Event::FreeTierLimitCheckTriggered);
         // }
-        if let BlocklistAIControllerEvent::SentRequest { model_id: _, .. } = event {
-        }
+        if let BlocklistAIControllerEvent::SentRequest { model_id: _, .. } = event {}
         if let BlocklistAIControllerEvent::FinishedReceivingOutput {
             conversation_id, ..
         } = event
@@ -4644,7 +4646,11 @@ impl TerminalView {
         // Stub implementation - no-op for local version
     }
 
-    fn render_ambient_agent_progress(&self, _appearance: &crate::appearance::Appearance, _app: &AppContext) -> Box<dyn Element> {
+    fn render_ambient_agent_progress(
+        &self,
+        _appearance: &crate::appearance::Appearance,
+        _app: &AppContext,
+    ) -> Box<dyn Element> {
         // Stub implementation - return empty element
         cuteui::elements::Empty::new().finish()
     }
@@ -4674,8 +4680,7 @@ impl TerminalView {
                 prompt_suggestion_id: _,
                 code_exchange_id: _,
                 block_id: _,
-            } => {
-            }
+            } => {}
             LegacyPassiveSuggestionsEvent::PassiveCodeDiffFailed { reason } => {
                 self.try_clear_prompt_suggestions_banner_code_state(*reason, ctx);
             }
@@ -5186,6 +5191,11 @@ impl TerminalView {
 
                 self.update_context_blocks_and_exchanges(ctx);
 
+                // 首条用户消息落进会话后刷新页签标题：会话此刻才有了
+                // 可显示的名称（initial_query），不刷新的话标题会一直
+                // 停留在目录名。
+                self.update_pane_configuration(ctx);
+
                 ctx.notify();
             }
             BlocklistAIHistoryEvent::ReassignedExchange {
@@ -5252,10 +5262,16 @@ impl TerminalView {
                 // If a new conversation has been started, update context block and
                 // AI exchange IDs in the `ai_render_context` for the active and inactive
                 // conversations.
-                let mut ai_render_context = self.ai_render_context.borrow_mut();
-                ai_render_context.selected_conversation_id = Some(*new_conversation_id);
+                {
+                    let mut ai_render_context = self.ai_render_context.borrow_mut();
+                    ai_render_context.selected_conversation_id = Some(*new_conversation_id);
+                    ai_render_context.exchange_ids = Some(HashSet::new());
+                }
 
-                ai_render_context.exchange_ids = Some(HashSet::new());
+                // 新会话创建后刷新页签标题（标题优先取会话名，见
+                // preferred_tab_title）。不刷新的话标题会停留在目录名，
+                // 直到下一个触发标题更新的事件到来。
+                self.update_pane_configuration(ctx);
             }
             BlocklistAIHistoryEvent::UpdatedStreamingExchange {
                 exchange_id,
@@ -5337,27 +5353,26 @@ impl TerminalView {
                 // conversation completes.
                 // We only insert the tombstone once per session (when the conversation finishes).
                 // Skip during historical replay to avoid premature tombstone insertion.
-                let _should_insert_tombstone = if self.conversation_ended_tombstone_view_id.is_none()
-                    && !self.model.lock().is_receiving_agent_conversation_replay()
-                {
-                    #[cfg(target_family = "wasm")]
+                let _should_insert_tombstone =
+                    if self.conversation_ended_tombstone_view_id.is_none()
+                        && !self.model.lock().is_receiving_agent_conversation_replay()
                     {
-                        let model = self.model.lock();
-                        // On WASM, keep transcript viewers on the conversation-driven path.
-                        // Shared ambient sessions under CloudModeSetupV2 are handled via
-                        // AgentConversationsModel task liveness updates instead.
-                        model.is_conversation_transcript_viewer()
-                    }
-                    #[cfg(not(target_family = "wasm"))]
-                    {
-                        // Show tombstone for shared ambient agent sessions
-                        self.model.lock().is_shared_ambient_agent_session()
-                    }
-                } else {
-                    false
-                };
-
-
+                        #[cfg(target_family = "wasm")]
+                        {
+                            let model = self.model.lock();
+                            // On WASM, keep transcript viewers on the conversation-driven path.
+                            // Shared ambient sessions under CloudModeSetupV2 are handled via
+                            // AgentConversationsModel task liveness updates instead.
+                            model.is_conversation_transcript_viewer()
+                        }
+                        #[cfg(not(target_family = "wasm"))]
+                        {
+                            // Show tombstone for shared ambient agent sessions
+                            self.model.lock().is_shared_ambient_agent_session()
+                        }
+                    } else {
+                        false
+                    };
             }
             BlocklistAIHistoryEvent::ClearedConversationsInTerminalView {
                 active_conversation_id,
@@ -6318,10 +6333,19 @@ impl TerminalView {
                     WorkflowTelemetryMetadata {
                         workflow_source: Some(format!("{:?}", workflow.space(ctx))),
                         workflow_categories: workflow_data.tags().map(|t| t.clone()),
-                        workflow_selection_source: Some(format!("{:?}", WorkflowSelectionSource::AgentMode)),
+                        workflow_selection_source: Some(format!(
+                            "{:?}",
+                            WorkflowSelectionSource::AgentMode
+                        )),
                         workflow_id: workflow.sync_id().into_server().map(|id| id.to_string()),
                         workflow_space: Some(format!("{:?}", workflow.space(ctx))),
-                        enum_ids: Some(workflow_data.get_server_enum_ids().iter().map(|id| id.to_string()).collect()),
+                        enum_ids: Some(
+                            workflow_data
+                                .get_server_enum_ids()
+                                .iter()
+                                .map(|id| id.to_string())
+                                .collect(),
+                        ),
                     }
                 });
 
@@ -6373,8 +6397,7 @@ impl TerminalView {
                     },
                 );
 
-                if let Some(_metadata) = workflow_telem_metadata {
-                }
+                if let Some(_metadata) = workflow_telem_metadata {}
                 ctx.notify();
             }
             ShellCommandExecutorEvent::WriteToPty { input, mode } => {
@@ -6915,7 +6938,6 @@ impl TerminalView {
         if self.active_env_var_collection_block(app).is_some() {
             return false;
         }
-
 
         let active_ai_block = self.active_ai_block(app);
         if active_ai_block.is_some_and(|ai_block| {
@@ -7604,8 +7626,7 @@ impl TerminalView {
         // Make sure we don't write any text to the pty until we've echoed out
         // the bootstrap script, otherwise the user could accidentally interfere
         // with bootstrap script execution.
-        self
-            .sessions
+        self.sessions
             .as_ref(ctx)
             .has_pending_or_bootstrapped_session()
     }
@@ -8091,7 +8112,6 @@ impl TerminalView {
             };
 
             ctx.notify();
-
         }
     }
 
@@ -8148,7 +8168,6 @@ impl TerminalView {
         } else {
             self.start_bootstrap_timer(BOOTSTRAP_FAILED_DURATION, ctx);
         }
-
     }
 
     /// Util method to update the ssh block, with a lock
@@ -8404,7 +8423,6 @@ impl TerminalView {
 
         ctx.focus(&ssh_install_tmux_block_handle);
 
-
         self.cuteify_state.set_block_id(hidden_ssh_block_id);
         self.cuteify_state
             .set_ssh_block_state(SshBlockState::InstallTmux {
@@ -8449,7 +8467,6 @@ impl TerminalView {
             },
             ctx,
         );
-
 
         self.cuteify_state
             .set_ssh_block_state(SshBlockState::Error {
@@ -8720,7 +8737,6 @@ impl TerminalView {
         );
         ctx.emit_a11y_content(a11y_content);
 
-
         ctx.notify();
     }
 
@@ -8730,7 +8746,6 @@ impl TerminalView {
                 input.replace_buffer_content(most_recent_command_correction.command.as_str(), ctx);
                 ctx.notify()
             });
-
         }
     }
 
@@ -8859,7 +8874,6 @@ impl TerminalView {
         );
         ctx.emit_a11y_content(a11y_content);
 
-
         ctx.notify();
     }
 
@@ -8868,7 +8882,6 @@ impl TerminalView {
             input.replace_buffer_content(correction.command.as_str(), ctx);
             ctx.notify()
         });
-
     }
 
     /// Returns the view type for prompt suggestion telemetry based on whether agent view is active.
@@ -9084,7 +9097,6 @@ impl TerminalView {
             },
         };
 
-
         self.model
             .lock()
             .block_list_mut()
@@ -9109,7 +9121,6 @@ impl TerminalView {
             .block_list_mut()
             .append_inline_banner(InlineBannerItem::new(banner_id, InlineBannerType::VimMode));
 
-
         ctx.notify();
     }
 
@@ -9125,8 +9136,7 @@ impl TerminalView {
 
     fn enable_vim_keybindings(&mut self, ctx: &mut ViewContext<Self>) {
         AppEditorSettings::handle(ctx).update(ctx, |editor_settings, ctx| {
-            if editor_settings.vim_mode.set_value(true, ctx).is_ok() {
-            }
+            if editor_settings.vim_mode.set_value(true, ctx).is_ok() {}
         });
     }
 
@@ -9406,7 +9416,6 @@ impl TerminalView {
         }
     }
 
-
     /// Inserts a banner notifying the user that the shell process has terminated.
     fn insert_shell_process_terminated_banner(
         &mut self,
@@ -9452,7 +9461,6 @@ impl TerminalView {
             if let Some(_termination_reason) = termination_reason {
                 let (_shell_path, _shell_type) = self.get_shell_starter_local(ctx).unzip();
                 let _long_os_version = crate::system::long_os_version(ctx);
-
             };
 
             let banner = ctx.add_typed_action_view(|ctx| {
@@ -9724,7 +9732,9 @@ impl TerminalView {
             return false;
         };
 
-        if true /*UserWorkspaces::as_ref(app).is_ai_allowed_in_remote_sessions()*/ {
+        if true
+        /*UserWorkspaces::as_ref(app).is_ai_allowed_in_remote_sessions()*/
+        {
             // We don't check any regexes if the user is allowed to run AI in remote sessions.
             return false;
         }
@@ -9976,7 +9986,8 @@ impl TerminalView {
 
         // Capture the previous cwd before consuming active_block_metadata,
         // so we can register the workspace even on the first precmd.
-        let prev_cwd = self.active_block_metadata
+        let prev_cwd = self
+            .active_block_metadata
             .as_ref()
             .and_then(|m| m.current_working_directory().map(|s| s.to_string()));
 
@@ -10194,10 +10205,12 @@ impl TerminalView {
                 let cwd_changed = prev_cwd.as_ref().map_or(true, |prev| prev != cwd);
                 if cwd_changed {
                     let cwd_path = std::path::PathBuf::from(cwd);
-                    crate::ai::persisted_workspace::PersistedWorkspace::handle(ctx)
-                        .update(ctx, |pw, _ctx| {
+                    crate::ai::persisted_workspace::PersistedWorkspace::handle(ctx).update(
+                        ctx,
+                        |pw, _ctx| {
                             pw.ensure_workspace_for_path(&cwd_path);
-                        });
+                        },
+                    );
                 }
             }
         }
@@ -10231,8 +10244,7 @@ impl TerminalView {
             ModelEvent::Title(title) => {
                 let normalized_title = {
                     let trimmed = title.trim();
-                    let is_generic_shell_title =
-                        matches!(trimmed, "zsh" | "bash" | "fish" | "sh");
+                    let is_generic_shell_title = matches!(trimmed, "zsh" | "bash" | "fish" | "sh");
                     if is_generic_shell_title {
                         self.display_working_directory(ctx)
                             .and_then(|wd| {
@@ -10708,8 +10720,7 @@ impl TerminalView {
 
                         // On dogfood only, we're interested in the block commands, durations,
                         // and exit codes to trial Cute Analytics.
-                        if ChannelState::channel().is_dogfood() {
-                        }
+                        if ChannelState::channel().is_dogfood() {}
                     }
                 }
                 let active_session_id = self.active_block_session_id();
@@ -11378,13 +11389,6 @@ impl TerminalView {
             ModelEvent::SaveAIDocumentContent => {}
         }
     }
-
-
-
-
-
-
-
 
     /// Handles an OSC 777 event with the `cute://cli-agent` sentinel title.
     /// On `session_start`, creates a `CLIAgentSessionListener` that subscribes
@@ -12118,7 +12122,6 @@ impl TerminalView {
                         ctx,
                     )
                 });
-
             }
         }
     }
@@ -12851,11 +12854,13 @@ impl TerminalView {
         &mut self,
         _forked_conversation_id: Option<crate::server::ids::SyncId>,
         _ctx: &mut ViewContext<Self>,
-    ) -> Option<(ViewHandle<Self>, ModelHandle<crate::terminal::view::ambient_agent::AmbientAgentViewModel>)> {
+    ) -> Option<(
+        ViewHandle<Self>,
+        ModelHandle<crate::terminal::view::ambient_agent::AmbientAgentViewModel>,
+    )> {
         // Stub implementation - cloud mode not available
         None
     }
-
 
     // Redundantly issues resize changes to increase the chances that the alt-screen program
     // gets the latest winsize when it has a resize handler setup.
@@ -13040,7 +13045,6 @@ impl TerminalView {
             self.most_recent_command_correction = Some(correction);
 
             ctx.notify();
-
         }
     }
 
@@ -13286,7 +13290,6 @@ impl TerminalView {
             input.set_prompt_suggestions_banner_state(Some(banner_state), ctx);
             input.notify_and_notify_children(ctx);
         });
-
 
         ctx.notify();
     }
@@ -13959,9 +13962,7 @@ impl TerminalView {
                 self.is_slow_bootstrap_banner_open = true;
                 ctx.notify();
             } else {
-                log::debug!(
-                    "Bootstrap slow but window not focused/active, deferring toast"
-                );
+                log::debug!("Bootstrap slow but window not focused/active, deferring toast");
             }
         }
 
@@ -13998,11 +13999,7 @@ impl TerminalView {
     }
 
     /// 调用方已持有 `TerminalModel` 锁时使用，避免二次加锁死锁。
-    fn is_ambient_agent_session_with_model(
-        &self,
-        model: &TerminalModel,
-        ctx: &AppContext,
-    ) -> bool {
+    fn is_ambient_agent_session_with_model(&self, model: &TerminalModel, ctx: &AppContext) -> bool {
         model.is_shared_ambient_agent_session()
             || self
                 .ambient_agent_view_model
@@ -15329,7 +15326,6 @@ impl TerminalView {
             items,
             ctx,
         );
-
     }
 
     fn open_workflow_modal(&mut self, ctx: &mut ViewContext<Self>) {
@@ -15371,8 +15367,7 @@ impl TerminalView {
                 });
         }
         self.focus_block_filter_editor(ctx);
-        if matches!(opened_from_click, OpenedFromClick::Yes) {
-        }
+        if matches!(opened_from_click, OpenedFromClick::Yes) {}
     }
 
     fn close_block_filter_editor(&mut self, ctx: &mut ViewContext<Self>) {
@@ -15398,7 +15393,6 @@ impl TerminalView {
                 block.command_to_string(),
             ))
         }
-
     }
 
     fn open_workflow_modal_from_ai_generated_workflow(
@@ -15407,7 +15401,6 @@ impl TerminalView {
         ctx: &mut ViewContext<Self>,
     ) {
         ctx.emit(Event::OpenWorkflowModalWithTemporary(Box::new(workflow)));
-
     }
 
     pub fn open_workflow_modal_with_existing(
@@ -16307,7 +16300,6 @@ impl TerminalView {
     pub fn toggle_snackbar_in_active_pane(&mut self, ctx: &mut ViewContext<Self>) {
         self.show_snackbar = !self.show_snackbar;
 
-
         ctx.notify()
     }
 
@@ -16865,7 +16857,6 @@ impl TerminalView {
         ctx: &mut ViewContext<Self>,
     ) {
         ctx.emit(Event::OpenWorkflowModalWithCommand(command));
-
     }
 
     fn copy_prompt(
@@ -17316,7 +17307,6 @@ impl TerminalView {
             ctx,
         );
 
-
         self.tips_completed.update(ctx, |tips, ctx| {
             mark_feature_used_and_write_to_user_defaults(
                 Tip::Hint(TipHint::BlockSelect),
@@ -17371,7 +17361,6 @@ impl TerminalView {
 
             self.scroll_to_if_not_visible(new_block_index, ctx);
             ctx.notify();
-
 
             self.tips_completed.update(ctx, |tips, ctx| {
                 mark_feature_used_and_write_to_user_defaults(
@@ -18523,7 +18512,6 @@ impl TerminalView {
             }
         };
 
-
         ctx.notify();
     }
 
@@ -18653,13 +18641,11 @@ impl TerminalView {
             InputEvent::ClearSelectedBlock => self.clear_selected_blocks(ctx),
             InputEvent::SelectRecentBlocks { count } => {
                 let is_first_selection = self.selected_blocks.is_empty();
-                if is_first_selection && self.ai_input_model.as_ref(ctx).is_ai_input_enabled() {
-                }
+                if is_first_selection && self.ai_input_model.as_ref(ctx).is_ai_input_enabled() {}
                 self.select_most_recent_blocks(*count, ctx)
             }
             InputEvent::Copy => self.copy(ctx),
-            InputEvent::UnhandledModifierKeyOnEditor(_keystroke) => {
-            }
+            InputEvent::UnhandledModifierKeyOnEditor(_keystroke) => {}
             InputEvent::ClearSelectionsWhenShellMode => self.clear_selections_when_shell_mode(ctx),
             InputEvent::AutosuggestionAccepted => {
                 // TODO(suraj): maybe pass down the autosuggestion type and send
@@ -18668,8 +18654,7 @@ impl TerminalView {
                     self.most_recent_command_correction.as_ref()
                 {
                     let buffer_text = self.input.as_ref(ctx).buffer_text(ctx);
-                    if buffer_text == most_recent_command_correction.command {
-                    }
+                    if buffer_text == most_recent_command_correction.command {}
                 }
                 // When an AI query autosuggestion is accepted, there might be attached context
                 // blocks we need to render the border for.
@@ -19182,8 +19167,7 @@ impl TerminalView {
             || previous_filter
                 .is_some_and(|previous_filter| !previous_filter.is_active_and_nonempty()))
             && block_filter_query.is_active_and_nonempty()
-        {
-        }
+        {}
         drop(model);
 
         self.update_block_filter_for_block(
@@ -19703,7 +19687,6 @@ impl TerminalView {
     fn jump_to_bookmark(&mut self, index: BlockIndex, ctx: &mut ViewContext<Self>) {
         self.reset_selection_to_single_block(index, ctx);
         self.jump_to_previous_command(index, ctx);
-
 
         ctx.notify();
     }
@@ -20795,7 +20778,6 @@ impl TerminalView {
             inline_banners.insert(banner_state.id, banner_state.render(appearance));
         }
 
-
         inline_banners
     }
 
@@ -20848,7 +20830,6 @@ impl TerminalView {
         if self.should_hide_cli_agent_cursor_cell(app) {
             alt_screen_element = alt_screen_element.with_hide_cursor_cell();
         }
-
 
         let required_terminal_height = self.size_info.cell_height_px.as_f32() * (rows as f32)
             + 2. * self.size_info.padding_y_px().as_f32();
@@ -21578,8 +21559,7 @@ impl TerminalView {
                 }
             }
             AskAI(ask_source) => {
-                if FeatureFlag::AgentMode.is_enabled() {
-                }
+                if FeatureFlag::AgentMode.is_enabled() {}
 
                 self.ask_ai(ask_source, ctx);
             }
@@ -21672,7 +21652,9 @@ impl TerminalView {
                 ));
             }
             CopyConversationShareLink { conversation_id } => {
-                if let Some(link) = ShareableObject::AIConversation(conversation_id.to_string()).link(ctx) {
+                if let Some(link) =
+                    ShareableObject::AIConversation(conversation_id.to_string()).link(ctx)
+                {
                     ctx.clipboard().write(ClipboardContent::plain_text(link));
                 }
             }
@@ -21879,7 +21861,6 @@ impl TerminalView {
         self.ai_controller.update(ctx, |controller, ctx| {
             controller.clear_finished_action_results(conversation_id, ctx);
         });
-
     }
 
     fn handle_input_context_menu_action(
@@ -21950,7 +21931,6 @@ impl TerminalView {
                 });
             }
         }
-
     }
 
     fn close_notification_error_banner(&mut self, ctx: &mut ViewContext<Self>) {
@@ -22055,7 +22035,6 @@ impl TerminalView {
                 ctx.notify();
             }
         }
-
     }
 
     fn ssh_banner_action(&self, action: SSHBannerAction, ctx: &mut ViewContext<Self>) {
@@ -22146,7 +22125,6 @@ impl TerminalView {
                 is_active: !block_filter_query.is_active,
                 ..block_filter_query
             };
-
 
             self.update_block_filter_for_block(
                 selected_or_last_block_index,
@@ -22759,7 +22737,6 @@ impl TerminalView {
                         self.add_ssh_cuteify_prompt(command, host.to_owned(), ctx)
                     }
                 }
-
             }
         }
     }
@@ -22810,7 +22787,6 @@ impl TerminalView {
             footer.set_cuteify_mode(mode, ctx);
         });
         self.maybe_show_use_agent_footer_in_blocklist(ctx);
-
     }
 
     fn show_initialization_block(&mut self) {
@@ -23377,8 +23353,7 @@ impl TypedActionView for TerminalView {
                     }
                 }
 
-                if is_first_selection && self.ai_input_model.as_ref(ctx).is_ai_input_enabled() {
-                }
+                if is_first_selection && self.ai_input_model.as_ref(ctx).is_ai_input_enabled() {}
             }
             SelectNextBlock => {
                 match input_mode {
@@ -23499,7 +23474,6 @@ impl TypedActionView for TerminalView {
                 self.open_rich_content_link(link, ctx);
             }
             ShowInFileExplorer(path) => {
-
                 ctx.open_file_path_in_explorer(path);
             }
             OpenFileInCute(path) => {
@@ -23533,8 +23507,7 @@ impl TypedActionView for TerminalView {
             }
             OpenBlockListContextMenu => self.open_block_list_context_menu_via_keybinding(ctx),
             AskAIAssistant { block_index } => {
-                if FeatureFlag::AgentMode.is_enabled() {
-                }
+                if FeatureFlag::AgentMode.is_enabled() {}
 
                 self.ask_ai(&AskAISource::Block(*block_index), ctx)
             }
@@ -24394,8 +24367,7 @@ impl View for TerminalView {
 
                 column.add_child(Shrinkable::new(1., output_area).finish());
 
-                if model.is_alt_screen_active()
-                    && self.should_render_use_agent_footer(&model, app)
+                if model.is_alt_screen_active() && self.should_render_use_agent_footer(&model, app)
                 {
                     column.add_child(ChildView::new(&self.use_agent_footer).finish());
                 }
@@ -24429,8 +24401,6 @@ impl View for TerminalView {
         }) {
             stack.add_child(self.render_ambient_agent_progress(appearance, app));
         }
-
-
 
         match &self.context_menu_state.map(|c| c.menu_type) {
             Some(ContextMenuType::BlockList { menu_source }) => match menu_source {
@@ -25003,8 +24973,7 @@ impl View for TerminalView {
             })
     }
 
-    fn self_or_child_interacted_with(&self, _ctx: &mut ViewContext<Self>) {
-    }
+    fn self_or_child_interacted_with(&self, _ctx: &mut ViewContext<Self>) {}
 
     fn accessibility_data(&self, ctx: &mut ViewContext<Self>) -> Option<AccessibilityData> {
         const PER_BLOCK_LINE_LIMIT: usize = 5000;
@@ -25366,4 +25335,3 @@ fn is_rich_input_chip_in_cli_toolbar(app: &AppContext) -> bool {
         .chain(sel.right_items().iter())
         .any(|item| matches!(item, AgentToolbarItemKind::RichInput))
 }
-

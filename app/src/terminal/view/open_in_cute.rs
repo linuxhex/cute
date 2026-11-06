@@ -2,9 +2,6 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use itertools::Itertools;
-use lazy_static::lazy_static;
-use settings::Setting as _;
 use cute_completer::completer::TopLevelCommandCaseSensitivity;
 use cute_completer::parsers::classify_command;
 use cute_completer::parsers::hir::{Command, Expression};
@@ -13,6 +10,9 @@ use cute_completer::signatures::CommandRegistry;
 use cute_util::path::EscapeChar;
 use cuteui::accessibility::{AccessibilityContent, ActionAccessibilityContent, CuteA11yRole};
 use cuteui::{SingletonEntity, ViewContext};
+use itertools::Itertools;
+use lazy_static::lazy_static;
+use settings::Setting as _;
 
 use super::{Event, InlineBannerItem, InlineBannerType, TerminalView};
 #[cfg(feature = "local_fs")]
@@ -24,9 +24,7 @@ use crate::terminal::model::session::Session;
 use crate::terminal::view::inline_banner::{OpenInCuteBannerAction, OpenInCuteBannerState};
 use crate::util::openable_file_type::{is_file_openable_in_cute, OpenableFileType};
 
-
-const LEARN_MORE_MARKDOWN_URL: &str =
-    "https://localhost/terminal/more-features/markdown-viewer";
+const LEARN_MORE_MARKDOWN_URL: &str = "https://localhost/terminal/more-features/markdown-viewer";
 const LEARN_MORE_CODE_URL: &str = "https://localhost/code/overview#built-in-code-editor";
 
 /// A path to a file that can be opened in Cute, along with its type.

@@ -20,6 +20,18 @@ impl TerminalView {
         }
         // 锁已释放，可以安全调用 terminal_title_from_shell
 
+        // 「只改一次」：agent 会话第一次解析出真实会话名后锁定，后续
+        // 对话轮次/同目录新会话都不再改变标题。锁定的标题跳过全部
+        // 兜底链直接返回。
+        if let Some(locked) = self
+            .locked_agent_tab_title
+            .borrow()
+            .as_ref()
+            .filter(|t| !t.trim().is_empty())
+        {
+            return locked.clone();
+        }
+
         // Cute: agent 会话页签优先显示会话名（与 vertical_tabs 的
         // preferred_agent_tab_titles 对齐），没有会话名才退回目录名。
         // 优先级：cute 内置会话标题 → CLI agent 会话上下文（插件事件上报的
@@ -29,6 +41,7 @@ impl TerminalView {
             .selected_conversation_display_title(ctx)
             .filter(|t| !t.trim().is_empty())
         {
+            self.lock_agent_tab_title(&conversation_title);
             return conversation_title;
         }
 
@@ -38,6 +51,7 @@ impl TerminalView {
                 .display_title()
                 .filter(|t: &String| !t.trim().is_empty())
             {
+                self.lock_agent_tab_title(&title);
                 return title;
             }
             if let Some(session_id) = cli_session
@@ -46,9 +60,11 @@ impl TerminalView {
                 .as_deref()
                 .filter(|id: &&str| !id.trim().is_empty())
             {
-                if let Some(title) = crate::ai::blocklist::external_agent_scanner::global_cache()
-                    .session_title_by_id(session_id)
-                {
+                let cache = crate::ai::blocklist::external_agent_scanner::global_cache();
+                if let Some(title) = cache.session_title_by_id(session_id) {
+                    // 标题是原文截断时触发 AI 总结升级（异步，下次渲染生效）
+                    cache.request_title_summary(session_id);
+                    self.lock_agent_tab_title(&title);
                     return title;
                 }
             }
@@ -70,16 +86,19 @@ impl TerminalView {
                     Some(cli_session.detected_at),
                 ) {
                     if !latest.title.trim().is_empty() {
+                        // 标题是原文截断时触发 AI 总结升级（异步，下次渲染生效）
+                        cache.request_title_summary(&latest.session_id);
+                        self.lock_agent_tab_title(&latest.title);
                         return latest.title;
                     }
                 }
             }
-        } else {
         }
 
         // 兜底：插件未上报 session_id 时（claude 未装 cute 插件），从终端
         // 命令块里解析 `<agent> -r <session_id>` 恢复命令，反查会话标题。
         if let Some(title) = self.title_from_agent_launch_command() {
+            self.lock_agent_tab_title(&title);
             return title;
         }
 
@@ -98,6 +117,34 @@ impl TerminalView {
             return wd;
         }
         self.terminal_title_from_shell()
+    }
+
+    /// 锁定 agent 页签标题（只改一次）。
+    /// 仅当标题是「有效会话名」时锁定：非空、非 uuid/session_id 形态、
+    /// 非纯目录名。目录名和 session_id 是兜底值，不算会话名——不锁定，
+    /// 这样「等一会再捞」仍能把标题升级成真实会话名。
+    pub(crate) fn lock_agent_tab_title(&self, title: &str) {
+        let title = title.trim();
+        if title.is_empty() || !Self::is_meaningful_agent_tab_title(title) {
+            return;
+        }
+        let mut locked = self.locked_agent_tab_title.borrow_mut();
+        if locked.is_none() {
+            *locked = Some(title.to_string());
+        }
+    }
+
+    /// 判断标题是否是「有效会话名」（而非 session_id 等兜底值）。
+    /// 调用点已按来源区分：只有会话名来源（conversation title、插件
+    /// query、扫描缓存标题、启动 prompt）才会调 lock_agent_tab_title，
+    /// 目录名/shell 标题等兜底来源根本不走这里。这里只排除 session_id
+    /// 形态——扫描缓存对「捞不到用户消息」的会话会以 session_id 做
+    /// fallback 标题，那种不能锁（锁了「等一会再捞」就失效了）。
+    fn is_meaningful_agent_tab_title(title: &str) -> bool {
+        // session_id / uuid 形态：纯 [0-9a-f-]，长度 ≥ 20（uuid 是 36）
+        let is_id_like =
+            title.len() >= 20 && title.chars().all(|c| c.is_ascii_hexdigit() || c == '-');
+        !is_id_like
     }
 
     fn prompt_chip_value(&self, chip_kind: &ContextChipKind, ctx: &AppContext) -> Option<String> {

@@ -23,9 +23,6 @@ pub use open_in_cute::*;
 pub use passive_code_diff::*;
 use pathfinder_color::ColorU;
 
-pub use shell_process_terminated::*;
-pub use ssh::*;
-pub use vim_mode::*;
 use cuteui::elements::{
     Align, Clipped, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Flex, Icon,
     MainAxisAlignment, MainAxisSize, MouseStateHandle, ParentElement, Radius, SavePosition,
@@ -35,6 +32,9 @@ use cuteui::fonts::{FamilyId, Properties, Weight};
 use cuteui::ui_components::button::ButtonVariant;
 use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use cuteui::Element;
+pub use shell_process_terminated::*;
+pub use ssh::*;
+pub use vim_mode::*;
 
 pub use self::prompt_suggestions::*;
 use crate::appearance::Appearance;

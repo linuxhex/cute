@@ -1,7 +1,7 @@
-use serde::Serialize;
 use cuteui::elements::MouseStateHandle;
 use cuteui::notification::NotificationSendError;
 use cuteui::Element;
+use serde::Serialize;
 
 use super::{
     render_inline_block_list_banner, InlineBannerButtonState, InlineBannerCloseButton,

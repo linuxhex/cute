@@ -35,4 +35,3 @@ pub(super) fn exchanges_for_blocklist(conversation: &AIConversation) -> Vec<&AIA
         .filter(|exchange| !conversation.is_exchange_hidden(exchange.id))
         .collect()
 }
-

@@ -1,11 +1,11 @@
 use std::sync::Arc;
 
-use parking_lot::FairMutex;
 use cuteui::elements::{
     ChildView, Container, CrossAxisAlignment, Expanded, Flex, MainAxisSize, ParentElement,
 };
 use cuteui::prelude::Empty;
 use cuteui::{AppContext, Element, Entity, TypedActionView, View, ViewContext, ViewHandle};
+use parking_lot::FairMutex;
 
 use super::{AgentFooterButtonTheme, USE_AGENT_KEYSTROKE};
 use crate::terminal::view::block_banner::CuteificationMode;

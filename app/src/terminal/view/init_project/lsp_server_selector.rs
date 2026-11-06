@@ -1,6 +1,5 @@
 use std::path::PathBuf;
 
-use lsp::supported_servers::LSPServerType;
 use cuteui::elements::{
     Border, ChildView, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Expanded, Flex,
     MainAxisAlignment, MainAxisSize, MouseStateHandle, ParentElement, Radius, Shrinkable,
@@ -11,6 +10,7 @@ use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use cuteui::ui_components::keyboard_shortcut::KeyboardShortcut;
 use cuteui::ui_components::text::Span;
 use cuteui::{AppContext, Element, SingletonEntity, TypedActionView, ViewContext, ViewHandle};
+use lsp::supported_servers::LSPServerType;
 
 use super::{InitProjectBlockAction, InitStepBlock};
 use crate::ai::agent::icons::yellow_stop_icon;

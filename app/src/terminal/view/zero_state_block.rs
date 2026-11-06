@@ -1,4 +1,3 @@
-use settings::Setting;
 use cute_core::report_if_error;
 use cuteui::elements::{
     ChildAnchor, Container, CrossAxisAlignment, Flex, MainAxisSize, OffsetPositioning,
@@ -13,6 +12,7 @@ use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
 use cuteui::{
     AppContext, Element, Entity, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
 };
+use settings::Setting;
 
 use crate::ai::blocklist::agent_view::{
     AgentViewController, AgentViewControllerEvent, ENTER_AGENT_VIEW_NEW_CONVERSATION_KEYSTROKE,

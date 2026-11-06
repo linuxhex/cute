@@ -132,11 +132,7 @@ impl ExternalAgentCache {
             .cloned()
             .unwrap_or_default()
             .into_iter()
-            .filter(|session| {
-                agent_type
-                    .map(|t| session.agent_type == t)
-                    .unwrap_or(true)
-            })
+            .filter(|session| agent_type.map(|t| session.agent_type == t).unwrap_or(true))
             .filter(|session| match since {
                 Some(since) => session.last_modified > since,
                 None => true,
@@ -148,7 +144,7 @@ impl ExternalAgentCache {
     /// 用于页签标题：`claude -r <session_id>` 恢复的会话在 CLI 空闲时
     /// 拿不到插件事件，从扫描缓存反查会话名。
     pub fn session_title_by_id(&self, session_id: &str) -> Option<String> {
-        let mut guard = match self.by_dir.lock() {
+        let guard = match self.by_dir.lock() {
             Ok(g) => g,
             Err(e) => e.into_inner(),
         };
@@ -158,6 +154,49 @@ impl ExternalAgentCache {
             .find(|session| session.session_id == session_id)
             .map(|session| session.title.clone())
             .filter(|title| !title.trim().is_empty())
+    }
+
+    /// 触发指定会话的标题 AI 总结升级（异步、幂等、fail-open）。
+    /// 页签标题解析发现该会话标题是「用户消息原文截断」
+    /// （title_needs_summary）时调用：后台用 `claude -p` 把原文压成
+    /// ≤12 字标题回写缓存，下次渲染自然拿到短标题。已在总结中或
+    /// 已总结过的会话直接跳过。
+    pub fn request_title_summary(&self, session_id: &str) {
+        // 收集与标记在一次加锁内完成，避免渲染路径高帧率下两帧并发
+        // 调用各自收集到一份 pending（竞态导致重复总结）。
+        let pending: Vec<(String, String, String)> = {
+            let mut guard = match self.by_dir.lock() {
+                Ok(g) => g,
+                Err(e) => e.into_inner(),
+            };
+            let mut pending: Vec<(String, String, String)> = guard
+                .values()
+                .flatten()
+                .filter(|s| s.session_id == session_id && s.title_needs_summary)
+                .map(|s| (s.session_id.clone(), s.agent_type.clone(), s.title.clone()))
+                .collect();
+            // 按 (session_id, agent_type) 去重（同一会话出现在多个目录）
+            let mut seen = std::collections::HashSet::new();
+            pending.retain(|(id, agent, _)| seen.insert((id.clone(), agent.clone())));
+            if !pending.is_empty() {
+                // 标记为「不再需要总结」，后续帧直接跳过
+                for dir_sessions in guard.values_mut() {
+                    for session in dir_sessions.iter_mut() {
+                        if session.session_id == session_id {
+                            session.title_needs_summary = false;
+                        }
+                    }
+                }
+            }
+            pending
+        };
+        if pending.is_empty() {
+            return;
+        }
+        let cache = self.by_dir.clone();
+        std::thread::spawn(move || {
+            summarize_pending_titles(&cache, pending);
+        });
     }
 }
 
@@ -213,14 +252,54 @@ impl ExternalAgentCache {
             let scanner = ExternalAgentScanner::new();
             let result = scanner.scan_all();
             let total = result.values().map(|v| v.len()).sum::<usize>();
-            log::info!("[external_agent] 扫描完成，目录数={} 总会话数={}", result.len(), total);
-            // 容错写回：锁毒化也能更新缓存
+            log::info!(
+                "[external_agent] 扫描完成，目录数={} 总会话数={}",
+                result.len(),
+                total
+            );
+            // 容错写回：锁毒化也能更新缓存。
+            // 防泄漏：全量重扫每 30s 一次，scan_all 会把已总结标题的会话
+            // 重新解析回「待总结」状态（title_needs_summary=true），若直接
+            // 整体覆盖缓存，已总结的会话每轮重扫都会再触发一次 claude -p
+            // 总结，进程堆积拖垮系统。写回前先收集旧缓存里已总结完成的
+            // (session_id, agent_type) → title，合并保留。
+            let summarized: std::collections::HashMap<(String, String), String> = {
+                let guard = match cache.lock() {
+                    Ok(g) => g,
+                    Err(e) => e.into_inner(),
+                };
+                guard
+                    .values()
+                    .flatten()
+                    .filter(|s| !s.title_needs_summary && s.title_retry_count == 0)
+                    .map(|s| {
+                        (
+                            (s.session_id.clone(), s.agent_type.clone()),
+                            s.title.clone(),
+                        )
+                    })
+                    .collect()
+            };
+            let mut result = result;
+            for sessions in result.values_mut() {
+                for session in sessions.iter_mut() {
+                    if let Some(title) =
+                        summarized.get(&(session.session_id.clone(), session.agent_type.clone()))
+                    {
+                        session.title = title.clone();
+                        session.title_needs_summary = false;
+                        session.title_retry_count = 0;
+                    }
+                }
+            }
             match cache.lock() {
                 Ok(mut g) => {
                     log::info!(
                         "[external_agent] 写回缓存，key 数={}，含 code-projects={}，前5个 key={:?}",
                         result.len(),
-                        result.keys().any(|k| k.to_string_lossy().contains("code-projects")),
+                        result
+                            .keys()
+                            .any(|k| k.to_string_lossy().contains("code-projects")),
                         result.keys().take(5).collect::<Vec<_>>()
                     );
                     *g = result;
@@ -234,26 +313,14 @@ impl ExternalAgentCache {
                     .values()
                     .flatten()
                     .filter(|s| s.title_needs_summary)
-                    .map(|s| {
-                        (
-                            s.session_id.clone(),
-                            s.agent_type.clone(),
-                            s.title.clone(),
-                        )
-                    })
+                    .map(|s| (s.session_id.clone(), s.agent_type.clone(), s.title.clone()))
                     .collect(),
                 Err(e) => e
                     .into_inner()
                     .values()
                     .flatten()
                     .filter(|s| s.title_needs_summary)
-                    .map(|s| {
-                        (
-                            s.session_id.clone(),
-                            s.agent_type.clone(),
-                            s.title.clone(),
-                        )
-                    })
+                    .map(|s| (s.session_id.clone(), s.agent_type.clone(), s.title.clone()))
                     .collect(),
             };
             // 按 (session_id, agent_type) 去重（同一会话出现在多个目录）
@@ -263,10 +330,7 @@ impl ExternalAgentCache {
                 .filter(|(id, agent, _)| seen.insert((id.clone(), agent.clone())))
                 .collect();
             if !pending.is_empty() {
-                log::info!(
-                    "[external_agent] {} 个会话标题待 AI 总结",
-                    pending.len()
-                );
+                log::info!("[external_agent] {} 个会话标题待 AI 总结", pending.len());
                 summarize_pending_titles(&cache, pending);
             }
             // 标题仍是 fallback 的会话（刚落盘、还没有真实用户消息），
@@ -357,6 +421,24 @@ fn start_file_watcher(cache: Arc<Mutex<HashMap<PathBuf, Vec<ExternalAgentSession
                     Ok(g) => g,
                     Err(e) => e.into_inner(),
                 };
+                // 防泄漏：文件监听对活跃会话每次写入都会重新解析。若
+                // 缓存里该会话已总结过标题（title_needs_summary=false 且
+                // retry=0 且已有非 fallback 标题），保留已总结状态，
+                // 否则活跃会话每写一行 JSONL 就触发一次 claude -p 总结，
+                // 进程堆积会拖垮系统（表现为运行一段时间后卡死）。
+                let existing_state = guard.values().flatten().find_map(|s| {
+                    if s.session_id == session.session_id && s.agent_type == session.agent_type {
+                        Some((s.title_needs_summary, s.title_retry_count))
+                    } else {
+                        None
+                    }
+                });
+                let mut session = session;
+                if let Some((false, 0)) = existing_state {
+                    // 已总结完成：不再标记需要总结
+                    session.title_needs_summary = false;
+                    session.title_retry_count = 0;
+                }
                 for dir in &session.directories {
                     let sessions = guard.entry(dir.clone()).or_default();
                     // 删掉同 id+agent 的旧条目，再插入新条目
@@ -382,40 +464,62 @@ fn start_file_watcher(cache: Arc<Mutex<HashMap<PathBuf, Vec<ExternalAgentSession
                 // 标题仍是 fallback 的会话：文件刚有新写入（用户发起了新
                 // 对话），立即重读尾部捞标题——这是「等一会再捞」的最快
                 // 路径，不用等重捞线程的下一个周期。
+                // AI 总结放子线程跑：claude -p 可能要几秒到几十秒，同步
+                // 跑会阻塞 watcher 线程，导致后续 JSONL 事件堆积。
                 if session.title_retry_count > 0 {
                     if let Some(text) = latest_user_message_in_tail(&session.jsonl_path) {
                         let title = truncate_title(&text, 60);
-                        let summarized = summarize_title_via_claude(
-                            &text.chars().take(200).collect::<String>(),
-                        )
-                        .unwrap_or_else(|e| {
-                            log::debug!("[external_agent] watcher 标题 AI 总结失败: {e:#}");
-                            title.clone()
-                        });
-                        let final_title = if summarized.is_empty() {
-                            title
-                        } else {
-                            summarized
-                        };
-                        let mut guard = match cache.lock() {
-                            Ok(g) => g,
-                            Err(e) => e.into_inner(),
-                        };
-                        for dir_sessions in guard.values_mut() {
-                            for s in dir_sessions.iter_mut() {
-                                if s.session_id == session.session_id
-                                    && s.agent_type == session.agent_type
-                                {
-                                    s.title = final_title.clone();
-                                    s.title_needs_summary = false;
-                                    s.title_retry_count = 0;
+                        let session_id = session.session_id.clone();
+                        let agent_type = session.agent_type.clone();
+                        let cache_clone = cache.clone();
+                        // 先标记 retry=0 防止后续写入重复触发
+                        {
+                            let mut guard = match cache.lock() {
+                                Ok(g) => g,
+                                Err(e) => e.into_inner(),
+                            };
+                            for dir_sessions in guard.values_mut() {
+                                for s in dir_sessions.iter_mut() {
+                                    if s.session_id == session.session_id
+                                        && s.agent_type == session.agent_type
+                                    {
+                                        s.title = title.clone();
+                                        s.title_retry_count = 0;
+                                    }
                                 }
                             }
                         }
-                        log::info!(
-                            "[external_agent] watcher 标题重捞成功: {} → {}",
-                            session.session_id, final_title
-                        );
+                        std::thread::spawn(move || {
+                            let summarized = summarize_title_via_claude(
+                                &text.chars().take(200).collect::<String>(),
+                            )
+                            .unwrap_or_else(|e| {
+                                log::debug!("[external_agent] watcher 标题 AI 总结失败: {e:#}");
+                                title.clone()
+                            });
+                            let final_title = if summarized.is_empty() {
+                                title
+                            } else {
+                                summarized
+                            };
+                            let mut guard = match cache_clone.lock() {
+                                Ok(g) => g,
+                                Err(e) => e.into_inner(),
+                            };
+                            for dir_sessions in guard.values_mut() {
+                                for s in dir_sessions.iter_mut() {
+                                    if s.session_id == session_id
+                                        && s.agent_type == agent_type
+                                    {
+                                        s.title = final_title.clone();
+                                        s.title_needs_summary = false;
+                                    }
+                                }
+                            }
+                            log::info!(
+                                "[external_agent] watcher 标题重捞成功: {session_id} → {final_title}"
+                            );
+                        });
                     }
                 }
             }
@@ -456,7 +560,9 @@ impl ExternalAgentScanner {
             for session in self.scan_source(source) {
                 log::info!(
                     "[external_agent] scan_all session: id={} agent={} dirs={:?}",
-                    session.session_id, session.agent_type, session.directories
+                    session.session_id,
+                    session.agent_type,
+                    session.directories
                 );
                 for dir in &session.directories {
                     by_dir.entry(dir.clone()).or_default().push(session.clone());
@@ -782,11 +888,7 @@ fn latest_user_message_in_tail(path: &Path) -> Option<String> {
     // 从尾部往前找第一条可解析、且 content 是真实用户文本的 user 行。
     // 注意尾部可能从一行中间开始，跳过第一行残缺数据。
     let lines: Vec<&str> = text.lines().collect();
-    let start_idx = if start > 0 && !lines.is_empty() {
-        1
-    } else {
-        0
-    };
+    let start_idx = if start > 0 && !lines.is_empty() { 1 } else { 0 };
     for line in lines[start_idx..].iter().rev() {
         let line = line.trim();
         if line.is_empty() {
@@ -893,8 +995,7 @@ fn spawn_title_retry_thread(cache: Arc<Mutex<HashMap<PathBuf, Vec<ExternalAgentS
                     };
                     for dir_sessions in guard.values_mut() {
                         for session in dir_sessions.iter_mut() {
-                            if session.session_id == session_id
-                                && session.agent_type == agent_type
+                            if session.session_id == session_id && session.agent_type == agent_type
                             {
                                 session.title_retry_count = retry_count + 1;
                             }
@@ -902,39 +1003,46 @@ fn spawn_title_retry_thread(cache: Arc<Mutex<HashMap<PathBuf, Vec<ExternalAgentS
                     }
                     continue;
                 };
-                // 捞到了：更新标题，交给 AI 总结
+                // 捞到了：先写原文截断标题（立刻可用），再 AI 总结升级。
+                // 标记 retry=0 防止 watcher/重捞重复触发；总结完成后再覆盖。
                 let title = truncate_title(&text, 60);
-                let summarized = summarize_title_via_claude(&{
-                    let clipped: String = text.chars().take(200).collect();
-                    clipped
-                })
-                .unwrap_or_else(|e| {
-                    log::debug!("[external_agent] 标题重捞后 AI 总结失败: {e:#}");
-                    title.clone()
-                });
-                let final_title = if summarized.is_empty() {
-                    title
-                } else {
-                    summarized
-                };
-                let mut guard = match cache.lock() {
-                    Ok(g) => g,
-                    Err(e) => e.into_inner(),
-                };
-                for dir_sessions in guard.values_mut() {
-                    for session in dir_sessions.iter_mut() {
-                        if session.session_id == session_id
-                            && session.agent_type == agent_type
-                        {
-                            session.title = final_title.clone();
-                            session.title_needs_summary = false;
-                            session.title_retry_count = 0;
+                {
+                    let mut guard = match cache.lock() {
+                        Ok(g) => g,
+                        Err(e) => e.into_inner(),
+                    };
+                    for dir_sessions in guard.values_mut() {
+                        for session in dir_sessions.iter_mut() {
+                            if session.session_id == session_id && session.agent_type == agent_type
+                            {
+                                session.title = title.clone();
+                                session.title_retry_count = 0;
+                            }
                         }
                     }
                 }
-                log::info!(
-                    "[external_agent] 标题重捞成功: {session_id} → {final_title}"
-                );
+                log::info!("[external_agent] 标题重捞成功: {session_id} → {title}");
+                let summarized =
+                    summarize_title_via_claude(&text.chars().take(200).collect::<String>())
+                        .unwrap_or_else(|e| {
+                            log::debug!("[external_agent] 标题重捞后 AI 总结失败: {e:#}");
+                            title.clone()
+                        });
+                if !summarized.is_empty() && summarized != title {
+                    let mut guard = match cache.lock() {
+                        Ok(g) => g,
+                        Err(e) => e.into_inner(),
+                    };
+                    for dir_sessions in guard.values_mut() {
+                        for session in dir_sessions.iter_mut() {
+                            if session.session_id == session_id && session.agent_type == agent_type
+                            {
+                                session.title = summarized.clone();
+                                session.title_needs_summary = false;
+                            }
+                        }
+                    }
+                }
                 let _ = scanner; // scanner 保留备用（未来增量 parse_file 重捞可用）
             }
         })
