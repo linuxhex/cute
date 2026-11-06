@@ -377,6 +377,23 @@ tempfile.workspace = true
 walkdir = "2.3.2"
 cute_util.workspace = true
 
+# 测试专用依赖：mockall（server_api mock）与 ctor（单测日志初始化）。
+# 之前只声明在 workspace.dependencies 而 app 未引用，导致 `cargo test`
+# 整个测试 profile 编译失败（存量问题）。
+[dev-dependencies]
+mockall.workspace = true
+ctor = "0.2.9"
+# test-util 提供 http_client::Client::new_for_test（server_api 测试构造器用）
+# 与 cute_core/cute_features 的 test-util（feature flag overrides 传播到
+# PTY reader 线程，event_loop.rs 测试路径用）
+http_client = { workspace = true, features = ["test-util"] }
+cute_core = { workspace = true, features = ["test-util"] }
+cuteui = { workspace = true, features = ["test-util"] }
+# test-util 提供 ServerId 的 From<i64>（notebook/workflow 测试构造器用）
+cute_server_client = { workspace = true, features = ["test-util"] }
+# test-util 提供 FlatStorage::set_max_rows（grid_handler 测试用）
+cute_terminal = { workspace = true, features = ["test-util"] }
+
 [target.'cfg(windows)'.build-dependencies]
 embed-resource = "3.0"
 

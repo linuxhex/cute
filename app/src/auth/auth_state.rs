@@ -86,6 +86,13 @@ impl AuthState {
         *self.credentials.write() = credentials;
     }
 
+    /// 测试专用：注入凭证（如 `Credentials::Bearer`），替代已删除的
+    /// `set_remote_server_bearer_token`。
+    #[cfg(test)]
+    pub fn set_credentials_for_test(&self, credentials: Option<Credentials>) {
+        self.set_credentials(credentials);
+    }
+
     // Cute: 本地版本始终处于已登录状态
     pub fn is_logged_in(&self) -> bool {
         true

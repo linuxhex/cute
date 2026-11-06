@@ -166,14 +166,19 @@ fn now_ms() -> u64 {
 
 /// 群聊存档路径：`<app data dir>/agent_groups/<sanitized-name>.json`。
 /// 用群名做文件名，同名群（如默认的 Agent Group）重启后可原样恢复。
+/// 测试可用 `CUTE_AGENT_GROUP_STATE_DIR` 指到隔离目录，避免读到本机
+/// 真实存档（历史扩编成员会让「全新团队 8 人」断言失败）。
 fn group_state_path(group_name: &str) -> std::path::PathBuf {
     let safe: String = group_name
         .chars()
         .map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
         .collect();
-    cute_core::paths::data_dir()
-        .join("agent_groups")
-        .join(format!("{safe}.json"))
+    let base = std::env::var("CUTE_AGENT_GROUP_STATE_DIR")
+        .ok()
+        .filter(|d| !d.is_empty())
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| cute_core::paths::data_dir().join("agent_groups"));
+    base.join(format!("{safe}.json"))
 }
 
 /// 从本地 JSON 存档恢复群状态；不存在或解析失败时返回 None（走新建流程）。
@@ -801,6 +806,8 @@ impl AgentGroupModel {
         let recipient = self.selected_recipient.clone();
 
         // 解析 @worker 提及：支持英文成员名（@frontend）和中文角色标题（@前端 / @产品经理）。
+        // 无 @ 时把默认 recipient（如 "pm" 别名）也解析成 member_id，
+        // 保证 last_recipient 恒为可路由的成员 ID（view 层按 ID 派工）。
         let mentions = cute_agent_group::parse_mentions(&content);
         let resolved_recipient = if !mentions.is_empty() {
             mentions
@@ -808,7 +815,7 @@ impl AgentGroupModel {
                 .and_then(|name| self.resolve_recipient(name))
                 .unwrap_or_else(|| recipient.clone())
         } else {
-            recipient.clone()
+            self.resolve_recipient(&recipient).unwrap_or(recipient)
         };
 
         let images = std::mem::take(&mut self.pending_images);
@@ -1543,11 +1550,10 @@ impl AgentGroupModel {
         let member_id = member.member_id.clone();
         let member_status = member.status;
         let instance_name = member.name.clone();
-        // 3) Working → 直接拒绝（§11.5 表第②条）。
-        if member_status == AgentStatus::Working {
-            return Err(DespawnError::Busy);
-        }
-        // 4) 在途 dispatch 引用：active_tasks 里 worker_id 命中该 member_id 且未终态 → 拒绝。
+        // 3) 在途 dispatch 引用优先判定：active_tasks 里 worker_id 命中该
+        //    member_id 且未终态 → 拒绝。必须先于 Working 判定——dispatch_task
+        //    会同时置 Working + 建 task，若先判 Working 会把「在途派工」误报
+        //    成 Busy，调用方无法区分「等任务收尾」和「聊天回合进行中」。
         let inflight = self.group.active_tasks.iter().any(|t| {
             t.worker_id == member_id
                 && !matches!(
@@ -1559,6 +1565,10 @@ impl AgentGroupModel {
         });
         if inflight {
             return Err(DespawnError::InflightDispatch);
+        }
+        // 4) Working（无在途 task，如聊天回合进行中）→ 直接拒绝（§11.5 表第②条）。
+        if member_status == AgentStatus::Working {
+            return Err(DespawnError::Busy);
         }
         // 5) 落刀：摘成员 + 清 session 槽（§11.5：防止残留 session 复活幽灵实例）。
         //    remove_worker 返回 Err 仅在 member_id 是协调者或不存在时——前面已查过，忽略是安全的。
@@ -1704,13 +1714,28 @@ impl Entity for AgentGroupModel {
 mod tests {
     use super::*;
 
+    /// 单测统一走隔离存档目录：`AgentGroupModel::new` 会读群存档恢复历史
+    /// 成员（SPAWN 扩编的 -2/-3 实例），读本机真实存档会让「全新团队」
+    /// 断言失败。每个测试一个独立子目录，避免用例间互相污染。
+    fn isolated_state_dir(test_name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "cute-agent-group-tests-{}/{test_name}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::env::set_var("CUTE_AGENT_GROUP_STATE_DIR", &dir);
+        dir
+    }
+
     #[test]
     fn new_group_has_full_team() {
+        isolated_state_dir("new_group_has_full_team");
         let m = AgentGroupModel::new("dev-team".into());
         // 1 协调者 + 7 worker（产品/架构/UIUX/前端/后端/运维/测试）
         assert_eq!(m.group.members.len(), 8);
         assert_eq!(m.group.workers().count(), 7);
-        assert!(m.group.find_member_by_name("coordinator").is_some());
+        // 协调者固定名是 "pm"（历史存档归一化会把旧名 coordinator 改成 pm）
+        assert!(m.group.find_member_by_name("pm").is_some());
         for (name, _, _, _, _) in TEAM_WORKERS {
             assert!(
                 m.group.find_member_by_name(name).is_some(),
@@ -1721,9 +1746,11 @@ mod tests {
 
     #[test]
     fn member_title_maps_roles() {
+        isolated_state_dir("member_title_maps_roles");
         let m = AgentGroupModel::new("dev-team".into());
         let coordinator = m.group.coordinator().unwrap().member_id.clone();
-        assert_eq!(m.member_title(&coordinator), "协调者");
+        // 协调者（pm）定位为「项目经理」——用户唯一接口，负责拆解分派
+        assert_eq!(m.member_title(&coordinator), "项目经理");
         let frontend = m.group.find_member_by_name("frontend").unwrap().member_id.clone();
         assert_eq!(m.member_title(&frontend), "前端工程师");
         let pm = m.group.find_member_by_name("product-manager").unwrap().member_id.clone();
@@ -1732,6 +1759,7 @@ mod tests {
 
     #[test]
     fn prompt_includes_role_and_message() {
+        isolated_state_dir("prompt_includes_role_and_message");
         let m = AgentGroupModel::new("dev-team".into());
         let backend = m.group.find_member_by_name("backend").unwrap().member_id.clone();
         let prompt = m.build_agent_prompt(&backend, "实现一个登录接口");
@@ -1746,6 +1774,7 @@ mod tests {
     /// 不再堆叠硬约束（让 agent 自然对话自己协作）。
     #[test]
     fn coordinator_prompt_is_minimal() {
+        isolated_state_dir("coordinator_prompt_is_minimal");
         let m = AgentGroupModel::new("dev-team".into());
         let coordinator = m.group.coordinator().unwrap().member_id.clone();
         let prompt = m.build_agent_prompt(&coordinator, "做个登录页并测一下");
@@ -1759,6 +1788,7 @@ mod tests {
 
     #[test]
     fn mention_routes_to_named_worker() {
+        isolated_state_dir("mention_routes_to_named_worker");
         let mut m = AgentGroupModel::new("dev-team".into());
         m.input_buffer = "@frontend 帮我写个按钮".to_string();
         assert!(m.send_user_message());
@@ -1776,6 +1806,7 @@ mod tests {
     /// TC-01：无 @ 提及时，消息只发给协调者，不扇出。
     #[test]
     fn no_mention_routes_to_coordinator_only() {
+        isolated_state_dir("no_mention_routes_to_coordinator_only");
         let mut m = AgentGroupModel::new("dev-team".into());
         m.input_buffer = "大家帮我看看这个登录需求".to_string();
         assert!(m.send_user_message());
@@ -1790,6 +1821,7 @@ mod tests {
     /// 让 view 层走「显式扇出」分支，而不是误把 @all 当成某个 worker 单聊。
     #[test]
     fn resolve_recipient_all_returns_none() {
+        isolated_state_dir("resolve_recipient_all_returns_none");
         let m = AgentGroupModel::new("dev-team".into());
         assert!(
             m.resolve_recipient("all").is_none(),
@@ -1801,6 +1833,7 @@ mod tests {
     /// 不能静默回退协调者。覆盖 `@前端工程师帮我改` → 前端。
     #[test]
     fn resolve_recipient_long_token_prefix_match() {
+        isolated_state_dir("resolve_recipient_long_token_prefix_match");
         let m = AgentGroupModel::new("dev-team".into());
         let frontend = m
             .group
@@ -1820,6 +1853,7 @@ mod tests {
     /// TC-03（ADR §6.4-1）：@all 仍走广播，resolve_recipient 对广播别名返回 None。
     #[test]
     fn resolve_recipient_broadcast_returns_none() {
+        isolated_state_dir("resolve_recipient_broadcast_returns_none");
         let m = AgentGroupModel::new("dev-team".into());
         assert!(m.resolve_recipient("all").is_none());
         assert!(m.resolve_recipient("所有人").is_none());
@@ -1830,6 +1864,7 @@ mod tests {
     /// 真正的扇出由 view 层根据 parse_mentions 含 "all" 自行处理。
     #[test]
     fn at_all_falls_back_to_coordinator_in_model() {
+        isolated_state_dir("at_all_falls_back_to_coordinator_in_model");
         let mut m = AgentGroupModel::new("dev-team".into());
         m.input_buffer = "@all 每个人汇报进度".to_string();
         assert!(m.send_user_message());
@@ -1844,6 +1879,7 @@ mod tests {
 
     #[test]
     fn replica_title_and_skills_fall_back_to_role_base() {
+        isolated_state_dir("replica_title_and_skills_fall_back_to_role_base");
         let mut m = AgentGroupModel::new("dev-team".into());
         // 手动加副本验证回落（spawn 入口另测）。
         m.add_worker("qa-2".into(), "claude".into());
@@ -1878,6 +1914,7 @@ mod tests {
     /// CP-SCALE-1/2：SPAWN 生成下一编号，基底占原名，副本从 -2 起递增。
     #[test]
     fn spawn_generates_next_instance_name() {
+        isolated_state_dir("spawn_generates_next_instance_name");
         let mut m = AgentGroupModel::new("dev-team".into());
         assert_eq!(m.spawn_worker("qa").unwrap(), "qa-2");
         assert_eq!(m.spawn_worker("qa").unwrap(), "qa-3");
@@ -1887,6 +1924,7 @@ mod tests {
     /// （返回 None、不上时间线），原语 spawn_worker 不受影响（SPAWN: 消息路径合法连续扩编）。
     #[test]
     fn spawn_with_feedback_debounces_double_click() {
+        isolated_state_dir("spawn_with_feedback_debounces_double_click");
         let mut m = AgentGroupModel::new("dev-team".into());
         assert_eq!(m.spawn_worker_with_feedback("qa"), Some("qa-2".into()));
         // 冷却窗内第二次：静默 None，不产生新成员、不推 [阻塞] 消息。
@@ -1905,6 +1943,7 @@ mod tests {
     /// CP-SCALE-3/6a：同 role 触顶（≤3 含原名）→ Err，文案拆 role。
     #[test]
     fn spawn_role_cap_returns_role_blocked_message() {
+        isolated_state_dir("spawn_role_cap_returns_role_blocked_message");
         let mut m = AgentGroupModel::new("dev-team".into());
         m.spawn_worker("qa").unwrap();
         m.spawn_worker("qa").unwrap();
@@ -1919,6 +1958,7 @@ mod tests {
     /// CP-SCALE-6b：群总成员触顶（≤16 含 coordinator）→ Err，文案拆 group。
     #[test]
     fn spawn_group_cap_returns_group_blocked_message() {
+        isolated_state_dir("spawn_group_cap_returns_group_blocked_message");
         let mut m = AgentGroupModel::new("dev-team".into());
         // 已有 8 成员（1 协调者 + 7 worker）。每个 role 最多 3，7 role × 拉满到 3 = 21，
         // 但群硬顶 16 会先撞。逐 role 各拉 2 个副本（基底已在），到群满即停。
@@ -1944,6 +1984,7 @@ mod tests {
     /// CP-SCALE-7：扩编不触碰 max_inflight（两套闸门独立）。
     #[test]
     fn spawn_does_not_modify_max_inflight() {
+        isolated_state_dir("spawn_does_not_modify_max_inflight");
         let mut m = AgentGroupModel::new("dev-team".into());
         let before = m.max_inflight();
         m.spawn_worker("qa").unwrap();
@@ -1958,6 +1999,7 @@ mod tests {
     /// 闲置选择仍返回 None 供协调者看容量。绝不因查询自动 SPAWN。
     #[test]
     fn resolve_recipient_all_busy_still_reaches_no_autospawn() {
+        isolated_state_dir("resolve_recipient_all_busy_still_reaches_no_autospawn");
         let mut m = AgentGroupModel::new("dev-team".into());
         let qa_id = m.group.find_member_by_name("qa").unwrap().member_id.clone();
         // 把 qa 标 Working，无其他副本 → @qa 全忙。
@@ -1978,6 +2020,7 @@ mod tests {
     /// CP-SCALE-13：@测试工程师 与 @qa 同一套闲置策略，命中闲置副本。
     #[test]
     fn chinese_title_routes_to_idle_replica_same_as_base() {
+        isolated_state_dir("chinese_title_routes_to_idle_replica_same_as_base");
         let mut m = AgentGroupModel::new("dev-team".into());
         let qa_id = m.group.find_member_by_name("qa").unwrap().member_id.clone();
         m.spawn_worker("qa").unwrap(); // qa-2
@@ -1993,6 +2036,7 @@ mod tests {
     /// CP-SCALE-8：DESPAWN 后精确 @qa-2 失败（幽灵派工，回落由调用方处理）。
     #[test]
     fn despawn_then_precise_mention_returns_none() {
+        isolated_state_dir("despawn_then_precise_mention_returns_none");
         let mut m = AgentGroupModel::new("dev-team".into());
         m.spawn_worker("qa").unwrap();
         let name = m.despawn_worker("qa-2").unwrap();
@@ -2008,6 +2052,7 @@ mod tests {
     /// CP-SCALE-8：Working 中 DESPAWN 被拒。
     #[test]
     fn despawn_busy_worker_rejected() {
+        isolated_state_dir("despawn_busy_worker_rejected");
         let mut m = AgentGroupModel::new("dev-team".into());
         m.spawn_worker("qa").unwrap();
         let qa2_id = m.group.find_member_by_name("qa-2").unwrap().member_id.clone();
@@ -2021,6 +2066,7 @@ mod tests {
     /// CP-SCALE-8：有在途 dispatch 引用时 DESPAWN 被拒。
     #[test]
     fn despawn_inflight_dispatch_rejected() {
+        isolated_state_dir("despawn_inflight_dispatch_rejected");
         let mut m = AgentGroupModel::new("dev-team".into());
         m.spawn_worker("qa").unwrap();
         let qa2_id = m.group.find_member_by_name("qa-2").unwrap().member_id.clone();
@@ -2035,6 +2081,7 @@ mod tests {
     /// （model 单线程，用连续两次调用模拟并发到达顺序。）
     #[test]
     fn concurrent_double_spawn_no_collision() {
+        isolated_state_dir("concurrent_double_spawn_no_collision");
         let mut m = AgentGroupModel::new("dev-team".into());
         let first = m.spawn_worker("qa").unwrap();
         let second = m.spawn_worker("qa").unwrap();
@@ -2055,6 +2102,7 @@ mod tests {
     /// CP-SCALE-11：spawn 后新 member_id 独立 session 槽，不复用基底。
     #[test]
     fn spawn_creates_isolated_session_slot() {
+        isolated_state_dir("spawn_creates_isolated_session_slot");
         let mut m = AgentGroupModel::new("dev-team".into());
         let qa_id = m.group.find_member_by_name("qa").unwrap().member_id.clone();
         m.record_session_id(&qa_id, "uuid-qa".into());
@@ -2073,6 +2121,7 @@ mod tests {
     /// CP-SCALE-12：product-manager 连字符不被切错——base 回落正确。
     #[test]
     fn spawn_product_manager_keeps_base_with_hyphen() {
+        isolated_state_dir("spawn_product_manager_keeps_base_with_hyphen");
         let mut m = AgentGroupModel::new("dev-team".into());
         let name = m.spawn_worker("product-manager").unwrap();
         assert_eq!(name, "product-manager-2");
@@ -2091,12 +2140,14 @@ mod tests {
     /// OPS-01：未设置 env → 默认超时（常量），生产保护不被悄悄改掉。
     #[test]
     fn cli_timeout_default_is_const() {
+        isolated_state_dir("cli_timeout_default_is_const");
         assert_eq!(parse_cli_timeout_secs(None), AGENT_GROUP_CLI_TIMEOUT_SECS);
     }
 
     /// OPS-02：显式 0 才禁用超时；空串/空白/负号/非数字一律回落默认，不能变成 0。
     #[test]
     fn cli_timeout_zero_disables_but_garbage_falls_back() {
+        isolated_state_dir("cli_timeout_zero_disables_but_garbage_falls_back");
         assert_eq!(parse_cli_timeout_secs(Some("0")), 0);
         assert_eq!(parse_cli_timeout_secs(Some("  0  ")), 0);
         for bad in ["", "  ", "-1", "abc", "600s", "0.5"] {
@@ -2111,6 +2162,7 @@ mod tests {
     /// OPS-03：正常覆盖值原样生效，超上限按 86400 clamp，防止把超时保护配成天文数字。
     #[test]
     fn cli_timeout_override_and_clamp() {
+        isolated_state_dir("cli_timeout_override_and_clamp");
         assert_eq!(parse_cli_timeout_secs(Some("30")), 30);
         assert_eq!(parse_cli_timeout_secs(Some("1800")), 1800);
         assert_eq!(
@@ -2124,6 +2176,7 @@ mod tests {
     /// CP-SCALE-1/2：SPAWN 生成递增实例名，基底占原名，副本从 -2 起。
     #[test]
     fn cp_scale_1_2_spawn_produces_incremental_names() {
+        isolated_state_dir("cp_scale_1_2_spawn_produces_incremental_names");
         let mut m = AgentGroupModel::new("dev-team".into());
         assert_eq!(m.spawn_worker("qa").unwrap(), "qa-2");
         assert_eq!(m.spawn_worker("qa").unwrap(), "qa-3");
@@ -2136,6 +2189,7 @@ mod tests {
     /// CP-SCALE-3：第 4 个实例触顶（基底 + 2 副本 = MAX_ROLE_REPLICAS=3）。
     #[test]
     fn cp_scale_3_role_cap_reached_blocks_fourth() {
+        isolated_state_dir("cp_scale_3_role_cap_reached_blocks_fourth");
         let mut m = AgentGroupModel::new("dev-team".into());
         m.spawn_worker("qa").unwrap();
         m.spawn_worker("qa").unwrap();
@@ -2148,6 +2202,7 @@ mod tests {
     /// CP-SCALE-6：role 触顶 vs group 触顶文案必须分开，禁止混成一句。
     #[test]
     fn cp_scale_6_role_and_group_cap_messages_are_distinct() {
+        isolated_state_dir("cp_scale_6_role_and_group_cap_messages_are_distinct");
         let role_msg = SpawnError::RoleCapReached.blocked_message("qa");
         let group_msg = SpawnError::GroupCapReached.blocked_message("qa");
         assert!(role_msg.contains("role=qa"), "role 触顶文案须含 role=<base>");
@@ -2160,6 +2215,7 @@ mod tests {
     /// 第二发必须拿到下一号，不得静默覆盖已有实例。
     #[test]
     fn cp_scale_9_consecutive_spawns_never_collide() {
+        isolated_state_dir("cp_scale_9_consecutive_spawns_never_collide");
         let mut m = AgentGroupModel::new("dev-team".into());
         let first = m.spawn_worker("backend").unwrap();
         let second = m.spawn_worker("backend").unwrap();
@@ -2172,6 +2228,7 @@ mod tests {
     /// `@qa` 与 `@测试工程师` 都命中 qa-2（非 Working 的最小编号）。
     #[test]
     fn cp_scale_4_13_idle_routing_picks_non_working_min_index() {
+        isolated_state_dir("cp_scale_4_13_idle_routing_picks_non_working_min_index");
         let mut m = AgentGroupModel::new("dev-team".into());
         m.spawn_worker("qa").unwrap(); // qa-2
         let qa_id = m.group.find_member_by_name("qa").unwrap().member_id.clone();
@@ -2193,6 +2250,7 @@ mod tests {
     /// 但用户主动 @ 走 `resolve_recipient`——必须必达，回落到编号最小的忙实例，绝不自动 SPAWN。
     #[test]
     fn cp_scale_4_all_busy_idle_none_but_user_mention_still_reaches() {
+        isolated_state_dir("cp_scale_4_all_busy_idle_none_but_user_mention_still_reaches");
         let mut m = AgentGroupModel::new("dev-team".into());
         m.spawn_worker("qa").unwrap();
         let qa_id = m.group.find_member_by_name("qa").unwrap().member_id.clone();
@@ -2215,6 +2273,7 @@ mod tests {
     /// CP-SCALE-8：DESPAWN 遇 Working 拒绝、遇在途 dispatch 拒绝；空闲才摘除。
     #[test]
     fn cp_scale_8_despawn_rejects_busy_and_inflight() {
+        isolated_state_dir("cp_scale_8_despawn_rejects_busy_and_inflight");
         let mut m = AgentGroupModel::new("dev-team".into());
         m.spawn_worker("qa").unwrap();
         let qa2_id = m.group.find_member_by_name("qa-2").unwrap().member_id.clone();
@@ -2231,6 +2290,7 @@ mod tests {
     /// CP-SCALE-8：DESPAWN 摘除后精确 @ 失败回落（resolve_recipient 对已删实例名返回 None）。
     #[test]
     fn cp_scale_8_despawned_instance_not_resolvable() {
+        isolated_state_dir("cp_scale_8_despawned_instance_not_resolvable");
         let mut m = AgentGroupModel::new("dev-team".into());
         m.spawn_worker("qa").unwrap();
         m.despawn_worker("qa-2").unwrap();
@@ -2241,6 +2301,7 @@ mod tests {
     /// qa-2 的 session key ≠ qa，resume 互不污染。
     #[test]
     fn cp_scale_11_15_session_isolated_by_member_id() {
+        isolated_state_dir("cp_scale_11_15_session_isolated_by_member_id");
         let mut m = AgentGroupModel::new("dev-team".into());
         let qa_id = m.group.find_member_by_name("qa").unwrap().member_id.clone();
         m.record_session_id(&qa_id, "qa-uuid-111".to_string());
@@ -2258,6 +2319,7 @@ mod tests {
     /// CP-SCALE-11：DESPAWN 后 session 槽一并清除，避免死键膨胀。
     #[test]
     fn cp_scale_11_despawn_clears_session_slot() {
+        isolated_state_dir("cp_scale_11_despawn_clears_session_slot");
         let mut m = AgentGroupModel::new("dev-team".into());
         m.spawn_worker("qa").unwrap();
         let qa2_id = m.group.find_member_by_name("qa-2").unwrap().member_id.clone();
@@ -2270,6 +2332,7 @@ mod tests {
     /// SPAWN 生成 `product-manager-2`，persona/title/skills 与基底同源。
     #[test]
     fn cp_scale_12_product_manager_hyphen_preserved() {
+        isolated_state_dir("cp_scale_12_product_manager_hyphen_preserved");
         assert_eq!(role_base_of("product-manager"), "product-manager");
         assert_eq!(role_base_of("product-manager-2"), "product-manager");
         let mut m = AgentGroupModel::new("dev-team".into());
@@ -2282,6 +2345,7 @@ mod tests {
     /// CP-SCALE-7：扩编不得修改 max_inflight（成员上限 ≠ 在飞上限，两套闸门独立）。
     #[test]
     fn cp_scale_7_spawn_does_not_touch_max_inflight() {
+        isolated_state_dir("cp_scale_7_spawn_does_not_touch_max_inflight");
         let mut m = AgentGroupModel::new("dev-team".into());
         let before = m.max_inflight();
         m.spawn_worker("qa").unwrap();
@@ -2292,6 +2356,7 @@ mod tests {
     /// CP-SCALE-10：禁止克隆 coordinator；未知角色拒绝 SPAWN。
     #[test]
     fn cp_scale_10_spawn_rejects_coordinator_and_unknown_role() {
+        isolated_state_dir("cp_scale_10_spawn_rejects_coordinator_and_unknown_role");
         let mut m = AgentGroupModel::new("dev-team".into());
         assert_eq!(m.spawn_worker("coordinator").unwrap_err(), SpawnError::UnknownRole);
         assert_eq!(m.spawn_worker("nonsense").unwrap_err(), SpawnError::UnknownRole);
@@ -2301,13 +2366,16 @@ mod tests {
     /// DESPAWN 协调者拒绝（§11.8：不克隆 coordinator，同理不回收）。
     #[test]
     fn despawn_rejects_coordinator() {
+        isolated_state_dir("despawn_rejects_coordinator");
         let mut m = AgentGroupModel::new("dev-team".into());
-        assert_eq!(m.despawn_worker("coordinator").unwrap_err(), DespawnError::CannotDespawnCoordinator);
+        // 协调者固定名 "pm"（"coordinator" 是历史名，按名查会 NotFound）
+        assert_eq!(m.despawn_worker("pm").unwrap_err(), DespawnError::CannotDespawnCoordinator);
     }
 
     /// DESPAWN 不存在的实例 → NotFound（幽灵回收）。
     #[test]
     fn despawn_unknown_instance_not_found() {
+        isolated_state_dir("despawn_unknown_instance_not_found");
         let mut m = AgentGroupModel::new("dev-team".into());
         assert_eq!(m.despawn_worker("qa-9").unwrap_err(), DespawnError::NotFound);
     }
@@ -2316,6 +2384,7 @@ mod tests {
 
     #[test]
     fn instance_index_parses_numeric_suffix() {
+        isolated_state_dir("instance_index_parses_numeric_suffix");
         assert_eq!(AgentGroupModel::instance_index_of("qa"), 1);
         assert_eq!(AgentGroupModel::instance_index_of("qa-2"), 2);
         assert_eq!(AgentGroupModel::instance_index_of("qa-3"), 3);
@@ -2327,6 +2396,7 @@ mod tests {
 
     #[test]
     fn is_base_instance_only_for_unsuffixed_base() {
+        isolated_state_dir("is_base_instance_only_for_unsuffixed_base");
         assert!(AgentGroupModel::is_base_instance("qa"));
         assert!(AgentGroupModel::is_base_instance("product-manager"));
         assert!(!AgentGroupModel::is_base_instance("qa-2"));
@@ -2336,13 +2406,14 @@ mod tests {
     /// roster_items：协调者置顶，同 base 副本紧随基底按编号升序，DESPAWN 掉的不出现。
     #[test]
     fn roster_items_orders_by_base_then_index() {
+        isolated_state_dir("roster_items_orders_by_base_then_index");
         let mut m = AgentGroupModel::new("dev-team".into());
         // 先 SPAWN 出 qa-3，再 SPAWN qa-2，验证排序不依赖插入顺序。
         m.spawn_worker("qa").unwrap(); // qa-2
         m.spawn_worker("qa").unwrap(); // qa-3
         let items = m.roster_items();
-        // 协调者置顶。
-        assert_eq!(items[0].role_base, "coordinator");
+        // 协调者置顶（role_base 固定 "pm"）。
+        assert_eq!(items[0].role_base, "pm");
         // 找到 qa 家族段，验证 qa → qa-2 → qa-3 顺序。
         let qa_family: Vec<&str> = items
             .iter()
@@ -2366,6 +2437,7 @@ mod tests {
     /// roster_items busy 派生：Working/Spawning=true，Waiting=false。
     #[test]
     fn roster_items_busy_derived_from_status() {
+        isolated_state_dir("roster_items_busy_derived_from_status");
         let mut m = AgentGroupModel::new("dev-team".into());
         let qa_id = m.group.find_member_by_name("qa").unwrap().member_id.clone();
         m.set_member_status(&qa_id, AgentStatus::Working);
@@ -2379,6 +2451,7 @@ mod tests {
     /// B2：override 收口可空产物 Completed。
     #[test]
     fn close_task_with_handoff_override_completes() {
+        isolated_state_dir("close_task_with_handoff_override_completes");
         let mut m = AgentGroupModel::new("dev-team".into());
         let backend_id = m.group.find_member_by_name("backend").unwrap().member_id.clone();
         let task_id = m
@@ -2420,6 +2493,7 @@ mod tests {
     /// 若沿用 handoff 严格门禁，任务会被永久钉在 InProgress，成员也永远无法回收。
     #[test]
     fn chat_turn_task_completes_without_artifacts() {
+        isolated_state_dir("chat_turn_task_completes_without_artifacts");
         let mut m = AgentGroupModel::new("dev-team".into());
         let backend_id = m.group.find_member_by_name("backend").unwrap().member_id.clone();
         let task_id = m

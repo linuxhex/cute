@@ -14,7 +14,7 @@ use cute_core::errors::AnyhowErrorExt as _;
 //     oauth2::EndpointNotSet,    // HasRevocationUrl
 //     oauth2::EndpointSet,       // HasTokenUrl
 // >;
-use crate::auth::credentials::AuthToken;
+use crate::auth::credentials::{AuthToken, Credentials};
 
 #[derive(Clone, Debug, serde::Deserialize)]
 #[allow(dead_code)]
@@ -41,8 +41,21 @@ pub trait AuthClient: 'static + Send + Sync {
 }
 
 impl ServerApi {
+    /// 从 AuthState 凭证取访问 token。无凭证 → "missing authentication
+    /// credentials"（server_api 测试钉死的错误契约）。
     pub(super) async fn access_token(&self) -> Result<AuthToken> {
-        bail!("skip_login enabled; failing all authenticated requests");
+        let Some(credentials) = self.auth_state.credentials() else {
+            bail!("missing authentication credentials");
+        };
+
+        match credentials {
+            Credentials::ApiKey { key, .. } => Ok(AuthToken::ApiKey(key)),
+            Credentials::Bearer(token) => Ok(AuthToken::Bearer(token)),
+            // 测试凭证放行为 NoAuth（server_api 单测用 Test 凭证走通请求链路）；
+            // SessionCookie 本地版无会话登录链路，视为缺凭证
+            Credentials::Test => Ok(AuthToken::NoAuth),
+            Credentials::SessionCookie => bail!("missing authentication credentials"),
+        }
     }
 }
 

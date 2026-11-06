@@ -3935,5 +3935,3 @@ impl ToTotalIndex for BlockIndex {
     }
 }
 
-#[cfg(test)]
-pub use self::tests::insert_block;

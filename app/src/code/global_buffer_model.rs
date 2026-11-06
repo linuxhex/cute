@@ -10,6 +10,8 @@ use lsp::{LspManagerModel, LspServerLogLevel, LspServerModel};
 use string_offset::{ByteOffset, CharOffset};
 use vec1::vec1;
 use cute_core::features::FeatureFlag;
+#[cfg(test)]
+use cute_util::host_id::HostId;
 use cute_editor::content::buffer::{Buffer, ToBufferCharOffset};
 use cute_editor::content::diff::{text_diff, TextDiff};
 use cute_editor::content::edit::PreciseDelta;
@@ -1543,7 +1545,6 @@ impl GlobalBufferModel {
                 source: BufferSource::Remote {
                     remote_path,
                     sync_clock: Some(SyncClock::from_wire(server_version, 0)),
-                    pending_batch: None,
                 },
             },
         );

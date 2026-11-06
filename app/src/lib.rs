@@ -1817,6 +1817,7 @@ fn launch(ctx: &mut cuteui::AppContext, app_state: Option<AppState>, launch_mode
         timer.mark_interval_end("APP_LAUNCHED");
     });
 
+    #[cfg(not(test))]
     keyboard::load_custom_keybindings(ctx);
 
     IntervalTimer::handle(ctx).update(ctx, |timer, _ctx| {

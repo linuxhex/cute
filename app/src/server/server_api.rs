@@ -21,6 +21,8 @@ use cuteui::{Entity, ModelContext, SingletonEntity};
 use super::graphql::GraphQLError;
 use crate::ai::ambient_agent_types::AmbientAgentTaskId;
 use crate::auth::auth_state::AuthState;
+#[cfg(test)]
+use crate::auth::credentials::Credentials;
 use crate::server::graphql::default_request_options;
 use crate::ChannelState;
 
@@ -348,8 +350,10 @@ impl ServerApi {
         event_sender: async_channel::Sender<ServerApiEvent>,
     ) -> Self {
         let auth_state = Arc::new(AuthState::new_logged_out_for_test());
+        // 原来的 set_remote_server_bearer_token 已随死代码清理删除；
+        // 用 Credentials::Bearer 等价注入 bearer token
         if let Some(bearer_token) = bearer_token {
-            auth_state.set_remote_server_bearer_token(bearer_token);
+            auth_state.set_credentials_for_test(Some(Credentials::Bearer(bearer_token)));
         }
         Self::new_with_parts(
             Arc::new(http_client::Client::new_for_test()),

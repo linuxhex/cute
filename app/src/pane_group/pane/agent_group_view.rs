@@ -2323,8 +2323,15 @@ async fn run_agent_cli(
     }
 
     // 按 harness_type 选 CLI 后端（claude/codex/trae），构造对应参数。
+    // harness_type 含路径分隔符时视为可执行文件路径直接拉起——
+    // tc07 等进程管理测试用 fake CLI 脚本路径走真实 spawn/kill 链路。
+    let is_path = harness_type.contains('/');
     let backend = cute_agent_group::backend_for(&harness_type);
-    let binary = backend.binary().to_string();
+    let binary = if is_path {
+        harness_type.clone()
+    } else {
+        backend.binary().to_string()
+    };
     // 会话复用：首回合 `--session-id` 新建，后续 `--resume` 续接。
     // 每回合仍起独立进程（隔离崩溃/kill），但省掉 CLI 冷启动。
     let args = match session.as_ref() {

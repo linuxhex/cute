@@ -2649,20 +2649,6 @@ impl UpdateEnvironmentForm {
         }
     }
 
-    #[cfg(test)]
-    pub(crate) fn build_auth_url_with_next(
-        base_auth_url: &str,
-        target: GithubAuthRedirectTarget,
-        scheme: &str,
-    ) -> String {
-        github_auth_url::build_auth_url_with_next(
-            base_auth_url,
-            target,
-            scheme,
-            AuthSource::Settings,
-        )
-    }
-
     /// Parses a Docker image reference and returns the Docker Hub URL if it looks like a Docker Hub image.
     ///
     /// Recognizes:
