@@ -10,8 +10,10 @@ use crate::rendering;
 use crate::rendering::atlas::{self, AllocatedRegion, TextureId};
 use crate::scene::GlyphKey;
 
-const ATLAS_SIZE: usize = 1024;
-const MAX_GLYPH_CACHE_SIZE: usize = 8192;
+// Cute: 扩大字形缓存以减少 atlas 重建/清空次数——缓存满时全量清空并重建
+// 纹理，会造成可感知的渲染卡顿。8 核 24GB+ 机器上用内存换流畅度。
+const ATLAS_SIZE: usize = 2048;
+const MAX_GLYPH_CACHE_SIZE: usize = 32768;
 
 /// Callback to create a texture at a given size.
 type CreateTextureCallback<'a, T> = dyn Fn(usize) -> T + 'a;

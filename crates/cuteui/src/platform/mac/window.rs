@@ -81,6 +81,7 @@ impl platform::WindowManager for WindowManager {
         options: WindowOptions,
         callbacks: WindowCallbacks,
     ) -> Result<()> {
+        start_render_watchdog();
         let executor = Rc::new(executor::Foreground::platform(Arc::new(DispatchDelegate))?);
         let window = Rc::new(Window::open(
             options,
@@ -1321,10 +1322,51 @@ extern "C-unwind" fn cute_view_set_frame_size(this: &Object, size: NSSize, async
     }
 }
 
+/// Timestamp of the last successfully rendered frame, used by the render
+/// watchdog thread to detect a frozen render loop.
+static LAST_FRAME_RENDERED: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+
+/// Spawns a background thread that logs a warning (with a full thread dump
+/// hint) when no frame has been rendered for a while. This is cheap (one
+/// sleeping thread) and invaluable for diagnosing "the app froze but the
+/// process is healthy" reports: it tells us whether the render loop stopped
+/// being scheduled entirely, or is running but failing every frame.
+fn start_render_watchdog() {
+    std::thread::Builder::new()
+        .name("render-watchdog".into())
+        .spawn(|| loop {
+            std::thread::sleep(Duration::from_secs(10));
+            let last = LAST_FRAME_RENDERED.load(std::sync::atomic::Ordering::Relaxed);
+            if last == 0 {
+                // No frame rendered yet; nothing to compare against.
+                continue;
+            }
+            let now_secs = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs() as i64)
+                .unwrap_or(0);
+            let stalled_for = now_secs.saturating_sub(last);
+            if stalled_for >= 30 {
+                log::warn!(
+                    "Render watchdog: no frame rendered for {stalled_for}s. \
+                     If the app appears frozen, capture a sample with `sample <pid> 5` \
+                     to identify which thread is stuck."
+                );
+                // Avoid log spam: only report once per stall by refreshing the
+                // baseline after reporting.
+                LAST_FRAME_RENDERED.store(now_secs, std::sync::atomic::Ordering::Relaxed);
+            }
+        })
+        .ok();
+}
+
 #[no_mangle]
 extern "C-unwind" fn cute_update_layer(this: &Object) {
     if !app::callback_dispatcher().can_borrow_mut() {
-        #[cfg(debug_assertions)]
+        // Always log in release too: this is the prime suspect for "app froze
+        // but process is healthy" reports — if some background task holds the
+        // app's mutable borrow for a long time, every frame is silently
+        // dropped here and the UI freezes without any other trace.
         log::warn!(
             "Tried to update window's backing CAMetalDrawable but app was already mutably borrowed!\nStack trace:\n{:#}",
             std::backtrace::Backtrace::force_capture()
@@ -1376,6 +1418,12 @@ extern "C-unwind" fn cute_update_layer(this: &Object) {
         app::callback_dispatcher().with_mutable_app_context(|ctx| {
             renderer.render(&scene, window.as_ref(), ctx.font_cache());
         });
+
+        let now_secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0);
+        LAST_FRAME_RENDERED.store(now_secs, std::sync::atomic::Ordering::Relaxed);
 
         app::callback_dispatcher()
             .for_window(&Window(window.clone()))

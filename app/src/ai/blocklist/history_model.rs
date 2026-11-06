@@ -2544,19 +2544,30 @@ impl BlocklistAIHistoryModel {
 }
 
 /// 用本地 `claude -p` 把会话素材压成 ≤12 字中文标题。失败返回 Ok(None)/Err，调用方 fail-open。
+/// 带超时保护：LLM 卡死时杀掉子进程 fail-open，避免 tokio worker 被永久占用。
 async fn summarize_conversation_title_via_claude(
     source_text: &str,
 ) -> anyhow::Result<Option<String>> {
     let prompt = format!(
         "用不超过12个汉字总结下面这段会话主题，只输出标题本身，不要引号、不要标点、不要解释：\n{source_text}"
     );
-    let output = AsyncCommand::new("claude")
-        .arg("-p")
-        .arg(&prompt)
-        .arg("--output-format")
-        .arg("text")
-        .output()
-        .await?;
+    let output = match tokio::time::timeout(
+        std::time::Duration::from_secs(30),
+        AsyncCommand::new("claude")
+            .arg("-p")
+            .arg(&prompt)
+            .arg("--output-format")
+            .arg("text")
+            .kill_on_drop(true)
+            .output(),
+    )
+    .await
+    {
+        Ok(Ok(output)) => output,
+        Ok(Err(e)) => anyhow::bail!("spawning claude -p: {e}"),
+        // 超时：kill_on_drop 在 output() future 被 drop 时杀掉子进程
+        Err(_) => anyhow::bail!("claude -p timed out after 30s"),
+    };
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         anyhow::bail!("claude -p exited {}: {stderr}", output.status);

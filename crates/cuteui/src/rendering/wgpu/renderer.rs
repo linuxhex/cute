@@ -25,6 +25,10 @@ pub struct Renderer {
     rect_pipeline: rect::Pipeline,
     glyph_pipeline: glyph::Pipeline,
     image_pipeline: image::Pipeline,
+    /// Number of consecutive frames that failed because the window was
+    /// reported as occluded. Used by platform integrations to detect a stuck
+    /// occlusion state and force a surface reconfiguration to recover.
+    pub(crate) consecutive_occluded_frames: usize,
 }
 
 impl Renderer {
@@ -58,6 +62,7 @@ impl Renderer {
             rect_pipeline,
             glyph_pipeline,
             image_pipeline,
+            consecutive_occluded_frames: 0,
         }
     }
 

@@ -71,6 +71,45 @@ const TITLE_RETRY_INTERVAL: std::time::Duration = std::time::Duration::from_secs
 /// 每个会话最多重捞次数（约 30s × 10 = 5 分钟内的新会话都会持续跟进）。
 const TITLE_RETRY_MAX: usize = 10;
 
+/// `claude -p` 标题总结的超时。超时杀进程 fail-open（保留原文截断标题），
+/// 防止 LLM 卡死时调用线程被永久阻塞、进程堆积。
+const CLAUDE_SUMMARY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// 全进程并发的 `claude -p` 标题总结上限。watcher 每次会话写入都会 spawn
+/// 总结线程，没有闸的话高频写入 + LLM 卡顿时会进程堆积拖垮系统。
+const MAX_CONCURRENT_CLAUDE_SUMMARIES: usize = 2;
+
+/// 全局并发闸：同时最多 MAX_CONCURRENT_CLAUDE_SUMMARIES 个 claude 总结进程。
+/// 用计数信号量实现（acquire 不阻塞，拿不到就跳过本轮，fail-open）。
+static CLAUDE_SUMMARY_SEMAPHORE: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
+
+/// 非阻塞信号量 permit：drop 时自动释放。
+struct ClaudeSummaryPermit;
+
+impl ClaudeSummaryPermit {
+    fn acquire() -> Option<Self> {
+        let current = CLAUDE_SUMMARY_SEMAPHORE.load(std::sync::atomic::Ordering::Relaxed);
+        (current < MAX_CONCURRENT_CLAUDE_SUMMARIES)
+            .then(|| {
+                CLAUDE_SUMMARY_SEMAPHORE.compare_exchange(
+                    current,
+                    current + 1,
+                    std::sync::atomic::Ordering::AcqRel,
+                    std::sync::atomic::Ordering::Relaxed,
+                )
+            })
+            .and_then(|r| r.ok())
+            .map(|_| ClaudeSummaryPermit)
+    }
+}
+
+impl Drop for ClaudeSummaryPermit {
+    fn drop(&mut self) {
+        CLAUDE_SUMMARY_SEMAPHORE.fetch_sub(1, std::sync::atomic::Ordering::AcqRel);
+    }
+}
+
 impl ExternalAgentCache {
     pub fn new() -> Self {
         Self {
@@ -85,10 +124,13 @@ impl ExternalAgentCache {
     /// 容错处理：若后台扫描线程 panic 导致锁毒化，这里取毒锁时拿回内部数据
     /// （最后一次写回的缓存），而不是让 UI 线程跟着 panic。
     pub fn sessions_for_directory(&self, dir: &Path) -> Vec<ExternalAgentSession> {
-        let mut guard = match self.by_dir.lock() {
+        let mut guard = match self.by_dir.try_lock() {
             Ok(g) => g,
+            // 锁被后台线程（watcher/扫描/总结写回）短暂持有时直接返回空：
+            // 本方法在渲染路径调用，阻塞等锁会卡 UI——下一帧会重试。
+            Err(std::sync::TryLockError::WouldBlock) => return Vec::new(),
             // 锁毒化（后台线程 panic），取回内部数据
-            Err(e) => e.into_inner(),
+            Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner(),
         };
         let result = guard.get(dir).cloned().unwrap_or_default();
         log::info!(
@@ -123,9 +165,11 @@ impl ExternalAgentCache {
         agent_type: Option<&str>,
         since: Option<std::time::SystemTime>,
     ) -> Option<ExternalAgentSession> {
-        let mut guard = match self.by_dir.lock() {
+        let mut guard = match self.by_dir.try_lock() {
             Ok(g) => g,
-            Err(e) => e.into_inner(),
+            // 渲染路径调用：锁被后台线程持有时跳过本帧，避免阻塞 UI。
+            Err(std::sync::TryLockError::WouldBlock) => return None,
+            Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner(),
         };
         guard
             .get(dir)
@@ -144,9 +188,11 @@ impl ExternalAgentCache {
     /// 用于页签标题：`claude -r <session_id>` 恢复的会话在 CLI 空闲时
     /// 拿不到插件事件，从扫描缓存反查会话名。
     pub fn session_title_by_id(&self, session_id: &str) -> Option<String> {
-        let guard = match self.by_dir.lock() {
+        let guard = match self.by_dir.try_lock() {
             Ok(g) => g,
-            Err(e) => e.into_inner(),
+            // 渲染路径调用：锁被后台线程持有时跳过本帧，避免阻塞 UI。
+            Err(std::sync::TryLockError::WouldBlock) => return None,
+            Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner(),
         };
         guard
             .values()
@@ -164,10 +210,13 @@ impl ExternalAgentCache {
     pub fn request_title_summary(&self, session_id: &str) {
         // 收集与标记在一次加锁内完成，避免渲染路径高帧率下两帧并发
         // 调用各自收集到一份 pending（竞态导致重复总结）。
+        // try_lock：本方法在渲染路径调用，锁被后台线程持有时直接跳过
+        // （下一帧重试），阻塞等锁会卡 UI。
         let pending: Vec<(String, String, String)> = {
-            let mut guard = match self.by_dir.lock() {
+            let mut guard = match self.by_dir.try_lock() {
                 Ok(g) => g,
-                Err(e) => e.into_inner(),
+                Err(std::sync::TryLockError::WouldBlock) => return,
+                Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner(),
             };
             let mut pending: Vec<(String, String, String)> = guard
                 .values()
@@ -450,16 +499,20 @@ fn start_file_watcher(cache: Arc<Mutex<HashMap<PathBuf, Vec<ExternalAgentSession
                     sessions.sort_by(|a, b| b.last_modified.cmp(&a.last_modified));
                 }
                 drop(guard);
-                // 新会话标题取自尾部原文截断时，AI 总结成短标题（fail-open）
+                // 新会话标题取自尾部原文截断时，AI 总结成短标题（fail-open）。
+                // 放子线程跑：summarize_pending_titles 里 claude -p 最长 30s，
+                // 同步跑会阻塞 watcher 事件循环，导致 JSONL 事件堆积。
+                // 并发闸（ClaudeSummaryPermit）保证不会进程堆积。
                 if session.title_needs_summary {
-                    summarize_pending_titles(
-                        &cache,
-                        vec![(
-                            session.session_id.clone(),
-                            session.agent_type.clone(),
-                            session.title.clone(),
-                        )],
-                    );
+                    let cache_clone = cache.clone();
+                    let pending = vec![(
+                        session.session_id.clone(),
+                        session.agent_type.clone(),
+                        session.title.clone(),
+                    )];
+                    std::thread::spawn(move || {
+                        summarize_pending_titles(&cache_clone, pending);
+                    });
                 }
                 // 标题仍是 fallback 的会话：文件刚有新写入（用户发起了新
                 // 对话），立即重读尾部捞标题——这是「等一会再捞」的最快
@@ -552,21 +605,43 @@ impl ExternalAgentScanner {
     }
 
     /// 扫描所有已知 agent 的会话，返回按目录分组的会话列表
-    /// 在子线程调用，可安全读取全部文件
+    /// 在子线程调用，可安全读取全部文件。
+    /// 按 source 并行扫描（每个 agent 一个线程）——会话文件多时全量
+    /// 重扫可能要数秒，串行会拉长「新会话出现在标题里」的延迟。
     pub fn scan_all(&self) -> HashMap<PathBuf, Vec<ExternalAgentSession>> {
-        let mut by_dir: HashMap<PathBuf, Vec<ExternalAgentSession>> = HashMap::new();
+        let per_source: Vec<HashMap<PathBuf, Vec<ExternalAgentSession>>> = std::thread::scope(
+            |scope| {
+                self.sources
+                    .iter()
+                    .map(|source| {
+                        scope.spawn(move || {
+                            let mut by_dir: HashMap<PathBuf, Vec<ExternalAgentSession>> =
+                                HashMap::new();
+                            for session in self.scan_source(source) {
+                                log::info!(
+                                    "[external_agent] scan_all session: id={} agent={} dirs={:?}",
+                                    session.session_id,
+                                    session.agent_type,
+                                    session.directories
+                                );
+                                for dir in &session.directories {
+                                    by_dir.entry(dir.clone()).or_default().push(session.clone());
+                                }
+                            }
+                            by_dir
+                        })
+                    })
+                    .collect::<Vec<_>>()
+                    .into_iter()
+                    .map(|handle| handle.join().unwrap_or_default())
+                    .collect()
+            },
+        );
 
-        for source in &self.sources {
-            for session in self.scan_source(source) {
-                log::info!(
-                    "[external_agent] scan_all session: id={} agent={} dirs={:?}",
-                    session.session_id,
-                    session.agent_type,
-                    session.directories
-                );
-                for dir in &session.directories {
-                    by_dir.entry(dir.clone()).or_default().push(session.clone());
-                }
+        let mut by_dir: HashMap<PathBuf, Vec<ExternalAgentSession>> = HashMap::new();
+        for source_map in per_source {
+            for (dir, sessions) in source_map {
+                by_dir.entry(dir).or_default().extend(sessions);
             }
         }
 
@@ -1054,17 +1129,55 @@ fn summarize_title_via_claude(source_text: &str) -> anyhow::Result<String> {
     let prompt = format!(
         "用不超过12个汉字总结下面这段会话主题，只输出标题本身，不要引号、不要标点、不要解释：\n{source_text}"
     );
-    let output = std::process::Command::new("claude")
+    // 并发闸：全进程同时最多 MAX_CONCURRENT_CLAUDE_SUMMARIES 个 claude 总结
+    // 进程。活跃会话高频写 JSONL 时 watcher 会为每次写入 spawn 一个总结线程，
+    // 没有闸的话 LLM 一卡就会进程堆积拖垮系统（历史上发生过）。
+    // 拿不到 permit 直接跳过（fail-open，保留原文截断标题）。
+    let Some(_permit) = ClaudeSummaryPermit::acquire() else {
+        anyhow::bail!("too many concurrent claude summary processes; skipping");
+    };
+    let mut child = std::process::Command::new("claude")
         .arg("-p")
         .arg(&prompt)
         .arg("--output-format")
         .arg("text")
-        .output()?;
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        anyhow::bail!("claude -p exited {}: {stderr}", output.status);
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()?;
+    // 超时保护：claude -p 卡死（网络问题、LLM 无响应）时杀掉进程 fail-open，
+    // 否则调用线程会被永久阻塞，进而堆积。用 try_wait 轮询实现。
+    let deadline = std::time::Instant::now() + CLAUDE_SUMMARY_TIMEOUT;
+    let status = loop {
+        match child.try_wait()? {
+            Some(status) => break status,
+            None => {
+                if std::time::Instant::now() >= deadline {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    anyhow::bail!(
+                        "claude -p timed out after {:?}",
+                        CLAUDE_SUMMARY_TIMEOUT
+                    );
+                }
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+        }
+    };
+    if !status.success() {
+        use std::io::Read;
+        let mut stderr = String::new();
+        if let Some(mut err) = child.stderr.take() {
+            let _ = err.read_to_string(&mut stderr);
+        }
+        anyhow::bail!("claude -p exited {}: {stderr}", status);
     }
-    let raw = String::from_utf8_lossy(&output.stdout);
+    use std::io::Read;
+    let mut stdout = String::new();
+    if let Some(mut out) = child.stdout.take() {
+        out.read_to_string(&mut stdout)?;
+    }
+    let raw = stdout;
     let title: String = raw
         .lines()
         .map(str::trim)
