@@ -1,8 +1,5 @@
 use std::borrow::Cow;
 
-use indexmap::IndexMap;
-use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::vec2f;
 use cute_core::features::FeatureFlag;
 use cute_core::ui::color::blend::Blend;
 use cute_core::ui::theme::color::internal_colors::{
@@ -31,6 +28,9 @@ use cuteui::{
     AppContext, Entity, EntityId, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle, WeakViewHandle,
 };
+use indexmap::IndexMap;
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::vec2f;
 
 use crate::ai::AIRequestUsageModel;
 use crate::appearance::Appearance;
@@ -43,8 +43,8 @@ use crate::code_review::comments::{
     AttachedReviewComment, AttachedReviewCommentTarget, CommentId, CommentOrigin,
     ReviewCommentBatch, ReviewCommentBatchEvent,
 };
-use crate::menu::{Event, Menu, MenuItem, MenuItemFields};
 use crate::local_storage_types::{EditorViewEvent, RichTextEditorView};
+use crate::menu::{Event, Menu, MenuItem, MenuItemFields};
 use crate::settings::AISettings;
 use crate::ui_components::icons::Icon;
 use crate::view_components::action_button::{

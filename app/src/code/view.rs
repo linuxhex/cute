@@ -1,10 +1,6 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use lsp::LspManagerModel;
-use pathfinder_color::ColorU;
-use pathfinder_geometry::rect::RectF;
-use pathfinder_geometry::vector::vec2f;
 use cute_core::channel::{Channel, ChannelState};
 use cute_core::features::FeatureFlag;
 use cute_core::ui::appearance::Appearance;
@@ -30,6 +26,10 @@ use cuteui::{
     id, AppContext, Element, Entity, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle, WindowId,
 };
+use lsp::LspManagerModel;
+use pathfinder_color::ColorU;
+use pathfinder_geometry::rect::RectF;
+use pathfinder_geometry::vector::vec2f;
 
 use super::buffer_location::LocalOrRemotePath;
 use super::diff_viewer::DiffViewer;
@@ -44,8 +44,8 @@ use crate::code::local_code_editor::ShowFindReferencesCard;
 use crate::code::{EditorTabBarDropTargetData, ImmediateSaveError, SaveOutcome, SaveStatus};
 use crate::editor::InteractionState;
 use crate::input::Vector2F;
-use crate::menu::{MenuItem, MenuItemFields};
 use crate::local_storage_types::{is_markdown_file, MarkdownDisplayMode};
+use crate::menu::{MenuItem, MenuItemFields};
 use crate::pane_group::focus_state::PaneFocusHandle;
 use crate::pane_group::pane::view::header::components::{
     render_pane_header_buttons, render_pane_header_title_text, render_three_column_header,
@@ -2140,9 +2140,7 @@ impl CodeView {
                 Default::default(),
             )
             .finish(),
-            Err(_) => {
-                ChildView::new(&tab.editor_view).finish()
-            }
+            Err(_) => ChildView::new(&tab.editor_view).finish(),
         }
     }
 }
@@ -2160,11 +2158,13 @@ impl View for CodeView {
         let tab = self.tab_at(self.active_tab_index);
         let body = if let Some(tab) = tab {
             #[cfg(feature = "local_fs")]
-            let is_rendered_markdown = matches!(self.markdown_display_mode, MarkdownDisplayMode::Rendered)
-                && tab.location
-                    .as_ref()
-                    .map(|loc| is_markdown_file(std::path::Path::new(&loc.display_path())))
-                    .unwrap_or(false);
+            let is_rendered_markdown =
+                matches!(self.markdown_display_mode, MarkdownDisplayMode::Rendered)
+                    && tab
+                        .location
+                        .as_ref()
+                        .map(|loc| is_markdown_file(std::path::Path::new(&loc.display_path())))
+                        .unwrap_or(false);
 
             match self.source {
                 CodeSource::AIAction { .. } => Flex::column()
@@ -2174,9 +2174,7 @@ impl View for CodeView {
                     )
                     .finish(),
                 #[cfg(feature = "local_fs")]
-                _ if is_rendered_markdown => {
-                    self.render_markdown_preview(tab, app)
-                }
+                _ if is_rendered_markdown => self.render_markdown_preview(tab, app),
                 _ => ChildView::new(&tab.editor_view).finish(),
             }
         } else {

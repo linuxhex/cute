@@ -1,12 +1,11 @@
 use comfy_table::Cell;
-use serde::Serialize;
 use cute_cli::mcp::MCPCommand;
 use cute_cli::GlobalOptions;
 use cuteui::{AppContext, ModelContext, SingletonEntity};
+use serde::Serialize;
 
 use crate::ai::agent_sdk::output::{self, TableFormat};
 use crate::ai::mcp::TemplatableMCPServerManager;
-
 
 /// Handle MCP-related CLI commands.
 pub fn run(

@@ -1,12 +1,12 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use instant::Instant;
-use parking_lot::FairMutex;
 use cute_core::ui::appearance::Appearance;
 use cuteui::keymap::Keystroke;
 use cuteui::r#async::SpawnedFutureHandle;
 use cuteui::{AppContext, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
+use instant::Instant;
+use parking_lot::FairMutex;
 
 use super::{DismissalStrategy, EphemeralMessage, EphemeralMessageModel};
 use crate::ai::agent::conversation::AIConversationId;

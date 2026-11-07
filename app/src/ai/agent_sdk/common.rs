@@ -4,18 +4,18 @@ use std::fmt;
 use std::future::Future;
 use std::sync::Arc;
 
-use inquire::{InquireError, Select};
 use cute_cli::agent::Harness;
 use cute_cli::environment::{EnvironmentCreateArgs, EnvironmentUpdateArgs};
 use cuteui::{AppContext, GetSingletonModelHandle, SingletonEntity as _, UpdateModel};
+use inquire::{InquireError, Select};
 
 use crate::ai::agent::conversation::ServerAIConversationMetadata;
 use crate::ai::agent_sdk::driver::AgentDriverError;
 use crate::ai::ambient_agent_types::AmbientAgentTaskId;
 use crate::ai::cloud_environments::CloudAmbientAgentEnvironment;
-use crate::local_storage_types::{CloudObject as _, CloudObjectLookup as _};
 use crate::ai::llms::{LLMId, LLMPreferences};
 use crate::local_storage_types::Owner;
+use crate::local_storage_types::{CloudObject as _, CloudObjectLookup as _};
 // use crate::server::cloud_objects::update_manager::UpdateManager;
 use crate::server::ids::{ServerId, SyncId};
 use crate::server::server_api::ai::AIClient;
@@ -83,7 +83,9 @@ pub fn resolve_owner(team_flag: bool, user_flag: bool, _ctx: &AppContext) -> any
     // }
     // 改为：team_flag 不支持，返回错误
     if team_flag {
-        return Err(anyhow::anyhow!("Team objects not supported in local version"));
+        return Err(anyhow::anyhow!(
+            "Team objects not supported in local version"
+        ));
     }
 
     if user_flag {
@@ -93,7 +95,9 @@ pub fn resolve_owner(team_flag: bool, user_flag: bool, _ctx: &AppContext) -> any
         //     .ok_or_else(|| anyhow::anyhow!("User should be logged in"))?;
         // return Ok(Owner::User { user_uid: user_id });
         // Simplified: return default user owner for local mode
-        return Ok(Owner::User { user_uid: cute_server_client::UserUid::new(&uuid::Uuid::new_v4().to_string()) });
+        return Ok(Owner::User {
+            user_uid: cute_server_client::UserUid::new(&uuid::Uuid::new_v4().to_string()),
+        });
     }
 
     // 删除：UserWorkspaces team_uid 获取已禁用，云端功能已移除
@@ -108,7 +112,9 @@ pub fn resolve_owner(team_flag: bool, user_flag: bool, _ctx: &AppContext) -> any
     //     .user_id()
     //     .ok_or_else(|| anyhow::anyhow!("User should be logged in"))?;
     // Ok(Owner::User { user_uid: user_id })
-    Ok(Owner::User { user_uid: cute_server_client::UserUid::new(&uuid::Uuid::new_v4().to_string()) })
+    Ok(Owner::User {
+        user_uid: cute_server_client::UserUid::new(&uuid::Uuid::new_v4().to_string()),
+    })
 }
 
 /// Refresh workspace metadata before executing an operation.

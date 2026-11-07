@@ -3,11 +3,11 @@ use std::os::unix::prelude::*;
 use std::process::Child;
 use std::sync::Arc;
 
+use cute_cli::TerminalServerArgs;
 use itertools::Itertools;
 use mio::Interest;
 use parking_lot::Mutex;
 use signal_hook_mio::v1_0::Signals;
-use cute_cli::TerminalServerArgs;
 
 use super::{api, logging, protocol, RECV_SOCKET_FILENO, SEND_SOCKET_FILENO};
 use crate::terminal::local_tty::server::protocol::NonblockingSocketFd;

@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use ai::LLMId;
+use cute_core::{channel::ChannelState, features::FeatureFlag};
 use cute_server_client::{
     cloud_object::{GenericCloudObject, GenericServerObject, GenericStringModel, JsonObjectType},
     ids::GenericStringObjectId,
@@ -8,7 +9,6 @@ use cute_server_client::{
 use lazy_static::lazy_static;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
-use cute_core::{channel::ChannelState, features::FeatureFlag};
 
 use super::{JsonModel, JsonSerializer};
 
@@ -122,11 +122,19 @@ impl ComputerUsePermission {
 impl From<crate::local_storage_types::WriteToPtyAutonomyValue> for WriteToPtyPermission {
     fn from(value: crate::local_storage_types::WriteToPtyAutonomyValue) -> Self {
         match value {
-            crate::local_storage_types::WriteToPtyAutonomyValue::AlwaysAllow => WriteToPtyPermission::AlwaysAllow,
-            crate::local_storage_types::WriteToPtyAutonomyValue::AlwaysAsk => WriteToPtyPermission::AlwaysAsk,
-            crate::local_storage_types::WriteToPtyAutonomyValue::AskOnFirstWrite => WriteToPtyPermission::AskOnFirstWrite,
-            crate::local_storage_types::WriteToPtyAutonomyValue::RespectUserSetting |
-            crate::local_storage_types::WriteToPtyAutonomyValue::Other(_) => WriteToPtyPermission::Unknown,
+            crate::local_storage_types::WriteToPtyAutonomyValue::AlwaysAllow => {
+                WriteToPtyPermission::AlwaysAllow
+            }
+            crate::local_storage_types::WriteToPtyAutonomyValue::AlwaysAsk => {
+                WriteToPtyPermission::AlwaysAsk
+            }
+            crate::local_storage_types::WriteToPtyAutonomyValue::AskOnFirstWrite => {
+                WriteToPtyPermission::AskOnFirstWrite
+            }
+            crate::local_storage_types::WriteToPtyAutonomyValue::RespectUserSetting
+            | crate::local_storage_types::WriteToPtyAutonomyValue::Other(_) => {
+                WriteToPtyPermission::Unknown
+            }
         }
     }
 }
@@ -134,11 +142,19 @@ impl From<crate::local_storage_types::WriteToPtyAutonomyValue> for WriteToPtyPer
 impl From<crate::local_storage_types::ComputerUseAutonomyValue> for ComputerUsePermission {
     fn from(value: crate::local_storage_types::ComputerUseAutonomyValue) -> Self {
         match value {
-            crate::local_storage_types::ComputerUseAutonomyValue::Never => ComputerUsePermission::Never,
-            crate::local_storage_types::ComputerUseAutonomyValue::AlwaysAsk => ComputerUsePermission::AlwaysAsk,
-            crate::local_storage_types::ComputerUseAutonomyValue::AlwaysAllow => ComputerUsePermission::AlwaysAllow,
-            crate::local_storage_types::ComputerUseAutonomyValue::RespectUserSetting |
-            crate::local_storage_types::ComputerUseAutonomyValue::Other(_) => ComputerUsePermission::Unknown,
+            crate::local_storage_types::ComputerUseAutonomyValue::Never => {
+                ComputerUsePermission::Never
+            }
+            crate::local_storage_types::ComputerUseAutonomyValue::AlwaysAsk => {
+                ComputerUsePermission::AlwaysAsk
+            }
+            crate::local_storage_types::ComputerUseAutonomyValue::AlwaysAllow => {
+                ComputerUsePermission::AlwaysAllow
+            }
+            crate::local_storage_types::ComputerUseAutonomyValue::RespectUserSetting
+            | crate::local_storage_types::ComputerUseAutonomyValue::Other(_) => {
+                ComputerUsePermission::Unknown
+            }
         }
     }
 }

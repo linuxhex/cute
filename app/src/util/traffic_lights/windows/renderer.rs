@@ -2,8 +2,7 @@
 
 use std::sync::Arc;
 
-use pathfinder_color::ColorU;
-use cute_core::ui::theme::{Fill, CuteTheme};
+use cute_core::ui::theme::{CuteTheme, Fill};
 use cuteui::elements::{
     Align, ConstrainedBox, Container, CrossAxisAlignment, Flex, Hoverable, MainAxisAlignment,
     MainAxisSize, MouseStateHandle, ParentElement, Text,
@@ -11,6 +10,7 @@ use cuteui::elements::{
 use cuteui::fonts::FamilyId;
 use cuteui::platform::FullscreenState;
 use cuteui::{AppContext, Element, SingletonEntity};
+use pathfinder_color::ColorU;
 
 use crate::util::traffic_lights::windows::RendererState;
 use crate::util::traffic_lights::windows_only::WINDOWS_BRIGHT_RED;

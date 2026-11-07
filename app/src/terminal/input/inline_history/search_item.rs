@@ -1,6 +1,4 @@
 use chrono::{DateTime, Local};
-use fuzzy_match::FuzzyMatchResult;
-use ordered_float::OrderedFloat;
 use cute_core::ui::color::coloru_with_opacity;
 use cute_core::ui::theme::Fill;
 use cute_core::ui::Icon;
@@ -10,6 +8,8 @@ use cuteui::prelude::{Align, CrossAxisAlignment, Flex, MainAxisAlignment, MainAx
 use cuteui::scene::{CornerRadius, Radius};
 use cuteui::text_layout::ClipConfig;
 use cuteui::{AppContext, Element, SingletonEntity};
+use fuzzy_match::FuzzyMatchResult;
+use ordered_float::OrderedFloat;
 
 use crate::ai::agent::conversation::{AIConversationId, ConversationStatus};
 use crate::ai::conversation_status_ui::{render_status_element, STATUS_ELEMENT_PADDING};

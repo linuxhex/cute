@@ -21,6 +21,9 @@ use std::{io, str};
 
 use ansi_c_decoder::*;
 use byte_unit::{Byte, Unit as ByteUnit};
+pub use cute_terminal::model::ansi::control_sequence_parameters::*;
+use cute_terminal::model::{KeyboardModes, KeyboardModesApplyBehavior};
+use cuteui::color::ColorU;
 pub use dcs_hooks::*;
 pub use handler::*;
 use hex;
@@ -29,9 +32,6 @@ use itertools::Itertools;
 use lazy_static::lazy_static;
 use log::debug;
 use vte::{Params, Parser as VteParser, Perform as VtePerform};
-pub use cute_terminal::model::ansi::control_sequence_parameters::*;
-use cute_terminal::model::{KeyboardModes, KeyboardModesApplyBehavior};
-use cuteui::color::ColorU;
 
 use super::kitty::parse_kitty_chunk;
 use super::terminal_model::TmuxInstallationState;

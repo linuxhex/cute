@@ -1,0 +1,79 @@
+# Cute Bot Configuration Example
+# Copy this file to bot-config.yaml and fill in your values
+
+telegram:
+  # Bot token from @BotFather (required)
+  token: "YOUR_TELEGRAM_BOT_TOKEN_HERE"
+
+  # Allowed group IDs (optional, empty means all groups)
+  # Get group ID by adding @RawDataBot to your group
+  allowed_groups:
+    # - "-1001234567890"
+    # - "-1009876543210"
+
+  # Admin user IDs (optional)
+  admin_users:
+    # - "123456789"
+    # - "987654321"
+
+  # Enable/disable the bot (default: false)
+  enabled: false
+
+  # Polling interval in seconds (default: 1)
+  polling_interval: 1
+
+# Agent configuration
+agents:
+  # Default agent for general queries
+  default:
+    model: "gpt-4"
+    temperature: 0.7
+
+  # Code generation agent
+  coder:
+    model: "gpt-4-turbo"
+    temperature: 0.5
+    system_prompt: "You are an expert programmer. Help with code generation, debugging, and best practices."
+
+  # Security reviewer agent
+  reviewer:
+    model: "gpt-4"
+    temperature: 0.3
+    system_prompt: "You are a security expert. Review code for vulnerabilities and suggest fixes."
+
+  # Terminal command agent
+  terminal:
+    model: "gpt-4"
+    temperature: 0.2
+    system_prompt: "You are a terminal expert. Help execute commands safely and explain their effects."
+
+  # Research agent
+  research:
+    model: "gpt-4"
+    temperature: 0.8
+    system_prompt: "You are a research assistant. Find and summarize information from various sources."
+
+# Group chat settings
+group_settings:
+  # Only respond when mentioned (default: true)
+  require_mention: true
+
+  # Mention keywords to trigger response
+  mention_keywords:
+    - "@cute"
+    - "@Cute"
+    - "@bot"
+
+  # Maximum message length to process (default: 2000)
+  max_message_length: 2000
+
+  # Cooldown between responses in seconds (default: 5)
+  response_cooldown: 5
+
+# Logging
+logging:
+  # Log level: debug, info, warn, error
+  level: "info"
+
+  # Log file path
+  log_file: "~/Library/Logs/cute-bot.log"

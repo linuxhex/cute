@@ -1,23 +1,21 @@
+#[cfg(not(target_family = "wasm"))]
+use cuteui::SingletonEntity;
+use cuteui::{Entity, EntityId, ModelContext, ModelHandle};
 use futures::future::BoxFuture;
 use futures::FutureExt;
 #[cfg(not(target_family = "wasm"))]
 use itertools::Itertools;
-#[cfg(not(target_family = "wasm"))]
-use cuteui::SingletonEntity;
-use cuteui::{Entity, EntityId, ModelContext, ModelHandle};
 
 #[cfg(not(target_family = "wasm"))]
 use super::get_server_output_id;
 use super::{ActionExecution, AnyActionExecution, ExecuteActionInput, PreprocessActionInput};
-use crate::terminal::model::session::active_session::ActiveSession;
 #[cfg(not(target_family = "wasm"))]
-use crate::{
-    ai::{
-        agent::{AIAgentAction, AIAgentActionResultType, CallMCPToolResult},
-        blocklist::{action_model::AIAgentActionType, BlocklistAIPermissions},
-        mcp::TemplatableMCPServerManager,
-    },
+use crate::ai::{
+    agent::{AIAgentAction, AIAgentActionResultType, CallMCPToolResult},
+    blocklist::{action_model::AIAgentActionType, BlocklistAIPermissions},
+    mcp::TemplatableMCPServerManager,
 };
+use crate::terminal::model::session::active_session::ActiveSession;
 
 pub struct CallMCPToolExecutor {
     _active_session: ModelHandle<ActiveSession>,

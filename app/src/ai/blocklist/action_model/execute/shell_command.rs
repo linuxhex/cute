@@ -4,17 +4,17 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use chrono::{DateTime, Local};
+use cute_core::command::ExitCode;
+use cute_core::execution_mode::AppExecutionMode;
+use cute_util::path::ShellFamily;
+use cuteui::r#async::{Spawnable, Timer};
+use cuteui::{Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
 use futures::channel::oneshot;
 use futures::future::BoxFuture;
 use futures::{select, FutureExt};
 use futures_lite::pin;
 use itertools::Itertools;
 use parking_lot::FairMutex;
-use cute_core::command::ExitCode;
-use cute_core::execution_mode::AppExecutionMode;
-use cute_util::path::ShellFamily;
-use cuteui::r#async::{Spawnable, Timer};
-use cuteui::{Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
 
 use super::{ActionExecution, AnyActionExecution, ExecuteActionInput, PreprocessActionInput};
 use crate::ai::agent::{
@@ -160,8 +160,7 @@ impl ShellCommandExecutor {
                         _ => false,
                     };
 
-                    if should_autoexecute {
-                    }
+                    if should_autoexecute {}
 
                     should_autoexecute
                 }
@@ -905,4 +904,3 @@ enum ActionResult {
     Cancelled,
     BlockNotFound,
 }
-

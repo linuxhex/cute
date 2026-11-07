@@ -1,9 +1,9 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
+use cuteui::{AppContext, Entity, SingletonEntity};
 use parking_lot::RwLock;
 use uuid::Uuid;
-use cuteui::{AppContext, Entity, SingletonEntity};
 
 use super::anonymous_id::get_or_create_anonymous_id;
 use super::credentials::Credentials;
@@ -150,14 +150,11 @@ impl AuthState {
     }
 
     pub fn is_user_web_anonymous_user(&self) -> Option<bool> {
-        self.user
-            .read()
-            .as_ref()
-            .map(|user| {
-                user.anonymous_user_type
-                    .map(|t| t == super::user::AnonymousUserType::WebClientAnonymousUser)
-                    .unwrap_or(false)
-            })
+        self.user.read().as_ref().map(|user| {
+            user.anonymous_user_type
+                .map(|t| t == super::user::AnonymousUserType::WebClientAnonymousUser)
+                .unwrap_or(false)
+        })
     }
 
     pub fn is_anonymous_user_feature_gated(&self) -> Option<bool> {
@@ -173,8 +170,6 @@ impl AuthState {
             .as_ref()
             .and_then(|user| user.metadata.photo_url.clone())
     }
-
-
 
     pub fn personal_object_limits(&self) -> Option<crate::auth::user::PersonalObjectLimits> {
         self.user
@@ -227,7 +222,10 @@ impl AuthState {
     }
 
     pub fn is_service_account(&self) -> bool {
-        matches!(self.principal_type(), Some(crate::auth::user::PrincipalType::ServiceAccount))
+        matches!(
+            self.principal_type(),
+            Some(crate::auth::user::PrincipalType::ServiceAccount)
+        )
     }
 
     pub fn global_skills(&self) -> Vec<String> {

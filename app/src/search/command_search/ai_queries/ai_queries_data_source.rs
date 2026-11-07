@@ -1,5 +1,5 @@
-use itertools::Itertools;
 use cuteui::{AppContext, SingletonEntity};
+use itertools::Itertools;
 
 use super::AIQuerySearchResultItem;
 use crate::ai::blocklist::BlocklistAIHistoryModel;

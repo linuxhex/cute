@@ -2,7 +2,6 @@
 //!
 //! Queries are not rendered in blocks corresponding to requested command or requested action responses.
 
-use pathfinder_color::ColorU;
 use cute_core::features::FeatureFlag;
 use cute_core::ui::theme::color::internal_colors;
 use cuteui::elements::{
@@ -13,6 +12,7 @@ use cuteui::fonts::{Properties, Style, Weight};
 use cuteui::ui_components::chip::Chip;
 use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use cuteui::{AppContext, Element, SingletonEntity};
+use pathfinder_color::ColorU;
 
 use super::common::{render_query_text, render_user_avatar, FindContext};
 use crate::ai::blocklist::block::view_impl::common::UserQueryProps;

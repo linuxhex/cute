@@ -30,9 +30,6 @@ impl TerminalView {
 
         // Cute: agent 会话页签优先显示会话名（与 vertical_tabs 的
         // preferred_agent_tab_titles 对齐），没有会话名才退回目录名。
-        // 优先级：cute 内置会话标题 → CLI agent 会话上下文（插件事件上报的
-        // query/summary）→ 按 session_id 从外部扫描缓存反查（覆盖 `claude -r`
-        // 恢复后 agent 空闲、插件事件尚未上报的场景）。
         if let Some(conversation_title) = self
             .selected_conversation_display_title(ctx)
             .filter(|t| !t.trim().is_empty())
@@ -56,18 +53,12 @@ impl TerminalView {
             {
                 let cache = crate::ai::blocklist::external_agent_scanner::global_cache();
                 if let Some(title) = cache.session_title_by_id(session_id) {
-                    // 标题是原文截断时触发 AI 总结升级（异步，下次渲染生效）
-                    cache.request_title_summary(session_id);
                     return title;
                 }
             }
 
-            // 裸 `claude` 新会话：无 session_id 可反查。触发外部会话扫描刷新，
-            // 用「该终端工作目录下、晚于会话启动时刻更新的会话」匹配当前
-            // 正在跑的会话——第一次对话落盘后（JSONL 更新）才存在这样的
-            // 会话，因此刚启动还没对话时不会误匹配到上一次的旧会话。
+            // 裸 `claude` 新会话：从缓存中查找匹配的会话
             let cache = crate::ai::blocklist::external_agent_scanner::global_cache();
-            cache.ensure_scan_started();
             let cwd = self
                 .pwd()
                 .map(PathBuf::from)
@@ -79,8 +70,6 @@ impl TerminalView {
                     Some(cli_session.detected_at),
                 ) {
                     if !latest.title.trim().is_empty() {
-                        // 标题是原文截断时触发 AI 总结升级（异步，下次渲染生效）
-                        cache.request_title_summary(&latest.session_id);
                         return latest.title;
                     }
                 }

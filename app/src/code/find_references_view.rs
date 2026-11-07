@@ -6,9 +6,6 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use lsp::ReferenceLocation;
-use pathfinder_geometry::vector::Vector2F;
-use string_offset::CharOffset;
 use cute_core::ui::appearance::Appearance;
 use cute_core::ui::icons::Icon as CuteIcon;
 use cute_core::ui::theme::color::internal_colors;
@@ -28,6 +25,9 @@ use cuteui::ui_components::components::UiComponent;
 use cuteui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
+use lsp::ReferenceLocation;
+use pathfinder_geometry::vector::Vector2F;
+use string_offset::CharOffset;
 
 use super::editor::view::{CodeEditorRenderOptions, CodeEditorView};
 use super::global_buffer_model::GlobalBufferModel;

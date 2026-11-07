@@ -1,6 +1,6 @@
-use itertools::Itertools;
 use cute_core::features::FeatureFlag;
 use cuteui::{Entity, ModelHandle, SingletonEntity};
+use itertools::Itertools;
 
 use crate::ai::skills::SkillManager;
 use crate::local_storage_types::model::persistence::CloudModel;
@@ -94,9 +94,7 @@ impl SyncDataSource for ZeroStateDataSource {
             }
         }
 
-        if FeatureFlag::ListSkills.is_enabled()
-            && AISettings::as_ref(app).is_any_ai_enabled(app)
-        {
+        if FeatureFlag::ListSkills.is_enabled() && AISettings::as_ref(app).is_any_ai_enabled(app) {
             let slash_command_data_source = self.slash_command_data_source.as_ref(app);
             let cli_agent_providers = slash_command_data_source.active_cli_agent_providers(app);
             let cwd = slash_command_data_source

@@ -1,7 +1,5 @@
 use std::collections::HashMap;
 
-use serde::Serialize;
-use string_offset::CharCounter;
 use cute_completer::signatures::CommandRegistry;
 use cute_completer::util::parse_current_commands_and_tokens;
 use cute_completer::ParsedTokensSnapshot;
@@ -19,6 +17,8 @@ use cuteui::prelude::ChildView;
 use cuteui::text_layout::TextStyle;
 use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
 use cuteui::{AppContext, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle};
+use serde::Serialize;
+use string_offset::CharCounter;
 
 use crate::ai::agent_management::telemetry::SetupGuideStep;
 use crate::ai::blocklist::code_block::{
@@ -639,7 +639,10 @@ impl TypedActionView for CloudSetupGuideView {
                 ctx.clipboard()
                     .write(ClipboardContent::plain_text(code.clone()));
             }
-            CloudSetupGuideAction::RunWorkflow { workflow, step: _step } => {
+            CloudSetupGuideAction::RunWorkflow {
+                workflow,
+                step: _step,
+            } => {
                 ctx.emit(CloudSetupGuideEvent::OpenNewTabAndInsertWorkflow(
                     (**workflow).clone(),
                 ));

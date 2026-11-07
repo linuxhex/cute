@@ -1,13 +1,13 @@
 use std::sync::Arc;
 
-pub use lightbox::LightboxImage;
-use pathfinder_geometry::vector::Vector2F;
-use ui_components::{lightbox, Component as _};
 use cuteui::assets::asset_cache::{AssetCache, AssetSource, AssetState};
 use cuteui::image_cache::ImageType;
 use cuteui::keymap::{FixedBinding, Keystroke};
 use cuteui::prelude::*;
 use cuteui::{AppContext, BlurContext, Element, Entity, SingletonEntity, View, ViewContext};
+pub use lightbox::LightboxImage;
+use pathfinder_geometry::vector::Vector2F;
+use ui_components::{lightbox, Component as _};
 
 use crate::appearance::Appearance;
 

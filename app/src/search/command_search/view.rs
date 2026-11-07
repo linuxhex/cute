@@ -4,18 +4,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_channel::Sender;
-use itertools::Itertools;
-use lazy_static::lazy_static;
-use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::Vector2F;
 use cute_core::features::FeatureFlag;
 use cuteui::accessibility::{AccessibilityContent, CuteA11yRole};
 use cuteui::elements::{
     resizable_state_handle, Align, AnchorPair, Border, ConstrainedBox, Container, CornerRadius,
-    CrossAxisAlignment, Dismiss, Fill, Flex, OffsetPositioning, OffsetType,
-    ParentElement, ParentOffsetBounds, PositionedElementOffsetBounds, PositioningAxis, Radius,
-    Resizable, ResizableStateHandle, SavePosition, ScrollStateHandle, Scrollable,
-    ScrollableElement, Shrinkable, Stack, UniformList, UniformListState, XAxisAnchor, YAxisAnchor,
+    CrossAxisAlignment, Dismiss, Fill, Flex, OffsetPositioning, OffsetType, ParentElement,
+    ParentOffsetBounds, PositionedElementOffsetBounds, PositioningAxis, Radius, Resizable,
+    ResizableStateHandle, SavePosition, ScrollStateHandle, Scrollable, ScrollableElement,
+    Shrinkable, Stack, UniformList, UniformListState, XAxisAnchor, YAxisAnchor,
 };
 use cuteui::presenter::ChildView;
 use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
@@ -23,11 +19,15 @@ use cuteui::{
     AppContext, Element, Entity, FocusContext, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle, WeakViewHandle,
 };
+use itertools::Itertools;
+use lazy_static::lazy_static;
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::Vector2F;
 
 use super::ai_queries::AIQueriesDataSource;
+use super::cute_ai::CuteAIDataSource;
 use super::env_var_collections::EnvVarCollectionDataSource;
 use super::history::history_data_source_for_session;
-use super::cute_ai::CuteAIDataSource;
 use super::workflows::WorkflowsDataSource;
 use super::zero_state::{CommandSearchZeroStateEvent, CommandSearchZeroStateView};
 use crate::ai_assistant::execution_context::CuteAiExecutionContext;
@@ -237,7 +237,8 @@ impl CommandSearchView {
                 );
             }
 
-            if false {  // CuteDriveSettings::is_cute_drive_enabled disabled
+            if false {
+                // CuteDriveSettings::is_cute_drive_enabled disabled
                 mixer.add_sync_source(
                     WorkflowsDataSource::new(session_context.as_ref(), ctx),
                     HashSet::from([QueryFilter::Workflows]),
@@ -400,8 +401,7 @@ impl CommandSearchView {
                 self.state.list_state.scroll_to(*index);
                 ctx.notify();
             }
-            SearchBarEvent::QueryFilterChanged { new_filter: _ } => {
-            }
+            SearchBarEvent::QueryFilterChanged { new_filter: _ } => {}
             SearchBarEvent::SelectionUpdateInZeroState { .. } => {}
             SearchBarEvent::EnterInZeroState { .. } => {}
         }
@@ -467,7 +467,6 @@ impl CommandSearchView {
                 Some(renderers) => renderers.len() - result_index - 1,
                 None => result_index,
             };
-
         }
 
         let query = self.search_bar.as_ref(ctx).query(ctx);
@@ -556,7 +555,6 @@ impl CommandSearchView {
         .with_padding_top(4.)
         .finish()
     }
-
 
     /// Renders the results pane.
     fn render_results(&self, appearance: &Appearance, app: &AppContext) -> Box<dyn Element> {
@@ -925,9 +923,9 @@ impl CommandSearchView {
 }
 
 pub mod styles {
+    use cuteui::elements::{Border, DropShadow, ScrollbarWidth};
     use lazy_static::lazy_static;
     use pathfinder_color::ColorU;
-    use cuteui::elements::{Border, DropShadow, ScrollbarWidth};
 
     use crate::appearance::Appearance;
     use crate::themes::theme::Fill;
@@ -965,4 +963,3 @@ pub mod styles {
         appearance.line_height_ratio() * appearance.monospace_font_size() * 1.5
     }
 }
-

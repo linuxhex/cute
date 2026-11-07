@@ -19,8 +19,8 @@ use cuteui::{
 };
 
 use crate::ai::blocklist::inline_action::orchestration_controls::{
-    self as oc, ORCHESTRATION_PICKER_BORDER_WIDTH, ORCHESTRATION_PICKER_FONT_SIZE,
-    ORCHESTRATION_PICKER_HEIGHT, ORCHESTRATION_PICKER_RADIUS, ORCHESTRATION_CUTE_WORKER_HOST,
+    self as oc, ORCHESTRATION_CUTE_WORKER_HOST, ORCHESTRATION_PICKER_BORDER_WIDTH,
+    ORCHESTRATION_PICKER_FONT_SIZE, ORCHESTRATION_PICKER_HEIGHT, ORCHESTRATION_PICKER_RADIUS,
 };
 use crate::appearance::Appearance;
 use crate::editor::{
@@ -554,4 +554,3 @@ impl View for HostPicker {
         }
     }
 }
-

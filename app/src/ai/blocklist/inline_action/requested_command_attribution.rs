@@ -1,13 +1,13 @@
 //! Module to attribute AI-generated requested commands
 //! to known documents (e.g. Cute Drive objects).
 
-use markdown_parser::{parse_markdown, FormattedTextLine};
 use cuteui::{AppContext, SingletonEntity};
+use markdown_parser::{parse_markdown, FormattedTextLine};
 
 use crate::ai::agent::AIAgentCitation;
+use crate::env_vars::{EnvVarCollectionExt, EnvVarExt};
 use crate::local_storage_types::model::persistence::CloudModel;
 use crate::local_storage_types::models::env_vars::{EnvVarCollection, EnvVarValue};
-use crate::env_vars::{EnvVarCollectionExt, EnvVarExt};
 use crate::local_storage_types::models::notebook::CloudNotebookModel;
 use crate::terminal::shell::ShellType;
 use crate::workflows::command_parser::command_matches_workflow;
@@ -105,4 +105,3 @@ fn is_command_copied_from_env_var_collection(
 
     false
 }
-

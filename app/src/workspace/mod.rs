@@ -23,13 +23,18 @@ pub mod util;
 pub mod view;
 
 pub use action::{
-    CommandSearchOptions, InitContent, RestoreConversationLayout,
-    TabContextMenuAnchor, VerticalTabsPaneContextMenuTarget, WorkspaceAction,
+    CommandSearchOptions, InitContent, RestoreConversationLayout, TabContextMenuAnchor,
+    VerticalTabsPaneContextMenuTarget, WorkspaceAction,
 };
 pub use active_session::ActiveSession;
 pub use branch_selector::{
     BranchInfo, BranchSelectorState, ChangedFile, CommitInfo, FileDiff, FileStatus,
 };
+use cute_core::context_flag::ContextFlag;
+use cuteui::accessibility::AccessibilityVerbosity;
+use cuteui::elements::DropTargetData;
+use cuteui::keymap::{BindingDescription, EditableBinding, FixedBinding};
+use cuteui::AppContext;
 pub use global_actions::{
     ForkAIConversationParams, ForkFromExchange, ForkedConversationDestination,
 };
@@ -39,11 +44,6 @@ pub use view::{
     Workspace, NEW_SESSION_MENU_BUTTON_POSITION_ID, NEW_TAB_BUTTON_POSITION_ID,
     PANEL_HEADER_HEIGHT, TAB_BAR_HEIGHT, TOTAL_TAB_BAR_HEIGHT, WORKSPACE_PADDING,
 };
-use cute_core::context_flag::ContextFlag;
-use cuteui::accessibility::AccessibilityVerbosity;
-use cuteui::elements::DropTargetData;
-use cuteui::keymap::{BindingDescription, EditableBinding, FixedBinding};
-use cuteui::AppContext;
 
 use crate::channel::{Channel, ChannelState};
 use crate::features::FeatureFlag;
@@ -944,17 +944,15 @@ pub fn init(app: &mut AppContext) {
         .with_context_predicate(id!("Workspace"))]);
     }
 
-    app.register_editable_bindings([
-        EditableBinding::new(
-            "workspace:open_repository",
-            BindingDescription::new("Open repository")
-                .with_custom_description(bindings::MAC_MENUS_CONTEXT, "Open Repository"),
-            WorkspaceAction::OpenRepository { path: None },
-        )
-        .with_context_predicate(id!("Workspace"))
-        .with_custom_action(CustomAction::OpenRepository)
-        .with_group(bindings::BindingGroup::Folders.as_str()),
-    ]);
+    app.register_editable_bindings([EditableBinding::new(
+        "workspace:open_repository",
+        BindingDescription::new("Open repository")
+            .with_custom_description(bindings::MAC_MENUS_CONTEXT, "Open Repository"),
+        WorkspaceAction::OpenRepository { path: None },
+    )
+    .with_context_predicate(id!("Workspace"))
+    .with_custom_action(CustomAction::OpenRepository)
+    .with_group(bindings::BindingGroup::Folders.as_str())]);
 
     // Simplified: removed workspace:open_mcp_servers binding
 

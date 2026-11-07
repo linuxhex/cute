@@ -5,9 +5,6 @@ use std::{cmp, vec};
 
 use async_channel::Sender;
 use chrono::{DateTime, Local};
-use fuzzy_match::match_indices;
-use itertools::Itertools;
-use pathfinder_geometry::vector::vec2f;
 use cute_command_signatures::IconType;
 use cute_completer::completer::{
     MatchType, PathSeparators, Suggestion, SuggestionResults, SuggestionType,
@@ -29,6 +26,9 @@ use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use cuteui::{
     AppContext, Entity, SingletonEntity, TypedActionView, View, ViewContext, WeakViewHandle,
 };
+use fuzzy_match::match_indices;
+use itertools::Itertools;
+use pathfinder_geometry::vector::vec2f;
 
 use crate::ai::blocklist::{render_ai_agent_mode_icon, AIQueryHistory, AIQueryHistoryOutputStatus};
 use crate::appearance::Appearance;
@@ -1242,4 +1242,3 @@ impl From<&AIQueryHistory> for AIQueryHistoryEntryDetails {
         }
     }
 }
-

@@ -1,4 +1,3 @@
-use pathfinder_geometry::vector::vec2f;
 use cute_core::ui::external_product_icon::ExternalProductIcon;
 use cute_core::ui::icons::Icon;
 use cuteui::elements::{
@@ -6,6 +5,7 @@ use cuteui::elements::{
     OffsetPositioning, ParentAnchor, ParentElement, ParentOffsetBounds, Stack, Text,
 };
 use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
+use pathfinder_geometry::vector::vec2f;
 
 use super::red_notification_dot::RedNotificationDot;
 

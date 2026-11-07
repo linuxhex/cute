@@ -1,7 +1,7 @@
-use pathfinder_geometry::vector::vec2f;
 use cuteui::elements::{Hoverable, MainAxisAlignment, MainAxisSize, MouseStateHandle};
 use cuteui::ui_components::button::{ButtonVariant, TextAndIcon, TextAndIconAlignment};
 use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use pathfinder_geometry::vector::vec2f;
 
 use super::settings_page::{MatchData, NAV_ITEM_LEFT_MARGIN};
 use super::SettingsSection;

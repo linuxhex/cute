@@ -1,10 +1,10 @@
 use std::fmt::{Display, Formatter};
 
+use cuteui::ModelContext;
 use enum_iterator::{all, Sequence};
 use serde::{Deserialize, Serialize};
 use settings::macros::define_settings_group;
 use settings::{RespectUserSyncSetting, Setting as _, SupportedPlatforms, SyncToCloud};
-use cuteui::ModelContext;
 
 #[derive(
     Clone,

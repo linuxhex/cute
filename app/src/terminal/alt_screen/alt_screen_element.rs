@@ -1,10 +1,6 @@
 use std::ops::{Deref as _, Range};
 use std::sync::Arc;
 
-use num_traits::Float as _;
-use parking_lot::FairMutex;
-use pathfinder_geometry::vector::vec2f;
-use vec1::Vec1;
 use cute_core::features::FeatureFlag;
 use cute_util::user_input::UserInput;
 use cuteui::elements::new_scrollable::{NewScrollableElement, ScrollableAxis};
@@ -21,6 +17,10 @@ use cuteui::{
     Element, EntityId, Event, EventContext, LayoutContext, ModelHandle, PaintContext,
     SizeConstraint,
 };
+use num_traits::Float as _;
+use parking_lot::FairMutex;
+use pathfinder_geometry::vector::vec2f;
+use vec1::Vec1;
 
 use super::{should_intercept_mouse, should_intercept_scroll};
 use crate::appearance::Appearance;

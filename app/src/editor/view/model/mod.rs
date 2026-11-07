@@ -14,6 +14,12 @@ pub use buffer::{
     ToPoint,
 };
 use buffer::{Buffer, Text};
+use cuteui::accessibility::{AccessibilityContent, CuteA11yRole};
+use cuteui::text::point::Point;
+use cuteui::text::word_boundaries::WordBoundariesPolicy;
+use cuteui::text::TextBuffer;
+use cuteui::text_layout::TextStyle;
+use cuteui::{AppContext, Entity, ModelAsRef, ModelContext, ModelHandle, SingletonEntity};
 pub use display_map::{Bias, DisplayMap, DisplayPoint, MovementResult, ToDisplayPoint};
 use itertools::FoldWhile::{Continue, Done};
 use itertools::Itertools;
@@ -35,12 +41,6 @@ use vim::{
     vim_a_quote, vim_a_word, vim_find_char_on_line, vim_find_matching_bracket, vim_inner_block,
     vim_inner_paragraph, vim_inner_quote, vim_inner_word, vim_word_iterator_from_offset,
 };
-use cuteui::accessibility::{AccessibilityContent, CuteA11yRole};
-use cuteui::text::point::Point;
-use cuteui::text::word_boundaries::WordBoundariesPolicy;
-use cuteui::text::TextBuffer;
-use cuteui::text_layout::TextStyle;
-use cuteui::{AppContext, Entity, ModelAsRef, ModelContext, ModelHandle, SingletonEntity};
 
 use self::buffer::Peer;
 use super::{movement, PlainTextEditorViewAction, SelectionInsertion, ValidInputType};
@@ -113,7 +113,9 @@ impl From<&crate::session_ids::Role> for InteractionState {
     fn from(role: &crate::session_ids::Role) -> Self {
         match role {
             crate::session_ids::Role::Reader => InteractionState::Selectable,
-            crate::session_ids::Role::Executor | crate::session_ids::Role::Full => InteractionState::Editable,
+            crate::session_ids::Role::Executor | crate::session_ids::Role::Full => {
+                InteractionState::Editable
+            }
         }
     }
 }
@@ -3210,4 +3212,3 @@ impl EditorModel {
             ..end.to_buffer_point(map, Bias::Left, app)?)
     }
 }
-

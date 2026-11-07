@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
-use fuzzy_match::FuzzyMatchResult;
 use cuteui::{AppContext, SingletonEntity};
+use fuzzy_match::FuzzyMatchResult;
 
 use super::search_item::CommandSearchItem;
 use crate::search::ai_context_menu::mixer::AIContextMenuSearchableAction;

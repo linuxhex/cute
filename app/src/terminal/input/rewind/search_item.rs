@@ -1,8 +1,6 @@
 //! SearchItem implementation for rewind menu items.
 //! Renders two lines: query text and code changes summary.
 
-use fuzzy_match::FuzzyMatchResult;
-use ordered_float::OrderedFloat;
 use cute_core::ui::color::coloru_with_opacity;
 use cute_core::ui::theme::Fill;
 use cute_core::ui::Icon;
@@ -13,6 +11,8 @@ use cuteui::fonts::{Properties, Weight};
 use cuteui::scene::{CornerRadius, Radius};
 use cuteui::text_layout::ClipConfig;
 use cuteui::{AppContext, Element, SingletonEntity};
+use fuzzy_match::FuzzyMatchResult;
+use ordered_float::OrderedFloat;
 
 use crate::ai::agent::AIAgentExchangeId;
 use crate::appearance::Appearance;

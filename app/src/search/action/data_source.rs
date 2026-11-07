@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use fuzzy_match::{match_indices_case_insensitive, FuzzyMatchResult};
 use cuteui::keymap::{BindingId, DescriptionContext};
 use cuteui::{AppContext, Entity, ModelContext, ModelHandle};
+use fuzzy_match::{match_indices_case_insensitive, FuzzyMatchResult};
 
 use crate::search::action::search_item::MatchedBinding;
 use crate::search::binding_source::BindingSource;
@@ -183,8 +183,8 @@ mod full_text_searcher {
     use std::collections::HashMap;
     use std::sync::Arc;
 
-    use fuzzy_match::FuzzyMatchResult;
     use cuteui::keymap::{BindingId, DescriptionContext};
+    use fuzzy_match::FuzzyMatchResult;
 
     use crate::search::action::data_source::{is_excluded_binding, ActionSearcher, SearcherAction};
     use crate::search::action::search_item::MatchedBinding;

@@ -1,8 +1,8 @@
-use anyhow::{Result, anyhow};
+use anyhow::{anyhow, Result};
 use cute_server_client::{
     cloud_object::{
-        GenericCloudObject, GenericServerObject, GenericStringModel,
-        GenericStringObjectFormat, GenericStringObjectUniqueKey, JsonObjectType,
+        GenericCloudObject, GenericServerObject, GenericStringModel, GenericStringObjectFormat,
+        GenericStringObjectUniqueKey, JsonObjectType,
     },
     ids::GenericStringObjectId,
 };

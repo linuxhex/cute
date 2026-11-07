@@ -1,10 +1,10 @@
 use std::cmp::Ordering;
 
-use typed_path::TypedPathBuf;
 use cute_completer::completer::{EngineDirEntry, EngineFileType, PathCompletionContext};
 use cute_util::file_type::is_binary_file;
 use cuteui::r#async::SpawnedFutureHandle;
 use cuteui::{AppContext, Entity, ModelContext};
+use typed_path::TypedPathBuf;
 
 use super::display_menu::GenericMenuItem;
 use crate::completer::SessionContext;
@@ -219,4 +219,3 @@ fn engine_entry_to_menu_item(entry: &EngineDirEntry) -> DirectoryItem {
         },
     }
 }
-

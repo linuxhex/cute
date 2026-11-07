@@ -2,9 +2,6 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 
-use instant::Instant;
-use parking_lot::FairMutex;
-use pathfinder_color::ColorU;
 use cute_core::features::FeatureFlag;
 use cute_core::ui::appearance::Appearance;
 use cute_core::ui::theme::Fill;
@@ -18,13 +15,17 @@ use cuteui::{
     AppContext, Element, Entity, EntityId, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle,
 };
+use instant::Instant;
+use parking_lot::FairMutex;
+use pathfinder_color::ColorU;
 
 use super::cli_controller::{CLISubagentController, CLISubagentEvent, UserTakeOverReason};
 use super::model::{AIBlockModel, AIBlockModelImpl, AIBlockOutputStatus};
 use super::view_impl::common::{
-    render_switch_control_to_user_button, render_cuteing_indicator, render_cuteing_indicator_base,
-    AutoExecuteButtonProps, ButtonProps, ForceRefreshButtonProps, MaybeShimmeringText,
-    CuteingIndicatorProps, CuteingProps, LOAD_OUTPUT_MESSAGE, WAITING_FOR_USER_INPUT_MESSAGE,
+    render_cuteing_indicator, render_cuteing_indicator_base, render_switch_control_to_user_button,
+    AutoExecuteButtonProps, ButtonProps, CuteingIndicatorProps, CuteingProps,
+    ForceRefreshButtonProps, MaybeShimmeringText, LOAD_OUTPUT_MESSAGE,
+    WAITING_FOR_USER_INPUT_MESSAGE,
 };
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent::{
@@ -51,16 +52,14 @@ use crate::ai::llms::LLMPreferences;
 use crate::ai::AgentTip;
 use crate::settings::{InputModeSettings, InputSettings};
 use crate::settings_view::keybindings::KeybindingChangedNotifier;
+use crate::terminal::cuteify::render::LEFT_STRIPE_WIDTH;
 use crate::terminal::input::buffer_model::{InputBufferModel, InputBufferUpdateEvent};
 use crate::terminal::input::slash_command_model::SlashCommandModel;
 use crate::terminal::input::suggestions_mode_model::InputSuggestionsModeModel;
 use crate::terminal::input::SET_INPUT_MODE_TERMINAL_ACTION_NAME;
 use crate::terminal::model::block::LONG_RUNNING_COMMAND_DURATION_MS;
 use crate::terminal::model_events::{ModelEvent, ModelEventDispatcher};
-use crate::terminal::view::ambient_agent::{
-    AmbientAgentViewModel, AmbientAgentViewModelEvent,
-};
-use crate::terminal::cuteify::render::LEFT_STRIPE_WIDTH;
+use crate::terminal::view::ambient_agent::{AmbientAgentViewModel, AmbientAgentViewModelEvent};
 use crate::terminal::{
     TerminalModel, CANCEL_COMMAND_KEYBINDING, TOGGLE_AUTOEXECUTE_MODE_KEYBINDING,
     TOGGLE_HIDE_CLI_RESPONSES_KEYBINDING, TOGGLE_QUEUE_NEXT_PROMPT_KEYBINDING,
@@ -716,8 +715,7 @@ impl BlocklistAIStatusBar {
             // Get the current tip from the model
             self.current_tip = tip_model.as_ref(ctx).current_tip().cloned();
 
-            if let Some(_tip) = self.current_tip.as_ref() {
-            }
+            if let Some(_tip) = self.current_tip.as_ref() {}
         } else {
             self.current_tip = None;
         }
@@ -896,8 +894,8 @@ fn latest_model_used_before_exchange<V: View>(
 }
 
 fn render_agent_tip(tip: &AgentTip, app: &AppContext) -> Box<dyn Element> {
-    use markdown_parser::{FormattedTextFragment, FormattedTextLine};
     use cuteui::text_layout::ClipConfig;
+    use markdown_parser::{FormattedTextFragment, FormattedTextLine};
 
     use crate::ai::agent_tips::AITip;
 
@@ -1090,8 +1088,7 @@ impl View for BlocklistAIStatusBar {
                 // replaces the legacy child-agent status card rows; when
                 // it's enabled, render only the message bar here.
                 let mut column = Flex::column();
-                column =
-                    column.with_child(ChildView::new(&self.child_agent_status_card).finish());
+                column = column.with_child(ChildView::new(&self.child_agent_status_card).finish());
                 column = column.with_child(ChildView::new(&self.agent_message_bar).finish());
                 return column.finish();
             } else {

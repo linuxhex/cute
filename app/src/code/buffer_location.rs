@@ -50,4 +50,3 @@ impl SyncClock {
         self.server_version
     }
 }
-

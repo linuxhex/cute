@@ -5,9 +5,6 @@ use std::collections::{HashMap, HashSet};
 use std::fmt::Debug;
 use std::ops::Range;
 
-use lazy_static::lazy_static;
-use rangemap::RangeSet;
-use string_offset::CharOffset;
 use cute_editor::content::version::BufferVersion;
 use cute_editor::editor::{EmbeddedItemModel, RunnableCommandModel, TextDecoration};
 use cute_editor::model::{CoreEditorModel, PlainTextEditorModel};
@@ -21,6 +18,9 @@ use cuteui::event::ModifiersState;
 use cuteui::keymap::{EditableBinding, FixedBinding, Keystroke, PerPlatformKeystroke};
 use cuteui::units::Pixels;
 use cuteui::{AppContext, TypedActionView, ViewContext, WeakViewHandle};
+use lazy_static::lazy_static;
+use rangemap::RangeSet;
+use string_offset::CharOffset;
 
 use crate::cmd_or_ctrl_shift;
 use crate::code::editor::line::EditorLineLocation;

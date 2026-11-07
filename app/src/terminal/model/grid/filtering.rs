@@ -1077,4 +1077,3 @@ fn trim_context_lines(
         }
     }
 }
-

@@ -2,13 +2,13 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use anyhow::Result;
-use serde::{Deserialize, Serialize};
 use cute_completer::parsers::simple::decompose_command;
 use cute_core::features::FeatureFlag;
 use cute_core::settings::Setting;
 use cute_core::user_preferences::GetUserPreferences;
 use cute_util::path::EscapeChar;
 use cuteui::{AppContext, Entity, EntityId, ModelContext, SingletonEntity};
+use serde::{Deserialize, Serialize};
 
 use super::BlocklistAIHistoryModel;
 use crate::ai::agent::conversation::AIConversationId;
@@ -1116,4 +1116,3 @@ impl SingletonEntity for BlocklistAIPermissions {}
 pub fn is_agent_mode_autonomy_allowed(ctx: &AppContext) -> bool {
     crate::UserWorkspaces::as_ref(ctx).is_ai_autonomy_allowed()
 }
-

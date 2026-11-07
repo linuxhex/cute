@@ -2,9 +2,9 @@
 // ContainingObject is retained for UI breadcrumb display but no longer
 // converts to CuteDriveItemId
 
-use cuteui::AppContext;
 use crate::local_storage_types::CloudObject;
 use crate::ui_components::breadcrumb::Breadcrumb;
+use cuteui::AppContext;
 
 /// Encapsulates an object that can contain other objects, and keeps
 /// information necessary to show breadcrumbs.

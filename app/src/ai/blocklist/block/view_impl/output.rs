@@ -9,17 +9,9 @@ use std::path::{Component, Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use ai::agent::action::{
-    RequestComputerUseRequest, UploadArtifactRequest, UseComputerRequest,
-};
+use ai::agent::action::{RequestComputerUseRequest, UploadArtifactRequest, UseComputerRequest};
 use ai::agent::file_locations::group_file_contexts_for_display;
 use ai::skills::SkillReference;
-use indexmap::IndexMap;
-use itertools::Itertools;
-use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
-use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::vec2f;
-use ui_components::{button, Component as _, Options as _};
 use cute_core::channel::ChannelState;
 use cute_core::ui::theme::color::internal_colors;
 use cute_util::local_or_remote_path::LocalOrRemotePath;
@@ -39,6 +31,12 @@ use cuteui::ui_components::radio_buttons::{RadioButtonItem, RadioButtonLayout};
 use cuteui::{
     Action, AppContext, Element, EntityId, ModelHandle, SingletonEntity, View, ViewHandle,
 };
+use indexmap::IndexMap;
+use itertools::Itertools;
+use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::vec2f;
+use ui_components::{button, Component as _, Options as _};
 
 use super::common::{
     format_elapsed_seconds, render_debug_footer, render_failed_output, render_informational_footer,
@@ -101,16 +99,13 @@ use crate::ai::blocklist::usage::rollup::compute_orchestration_rollup;
 use crate::ai::blocklist::view_util::format_credits;
 use crate::ai::blocklist::{AIBlockResponseRating, BlocklistAIActionModel, SuggestionChipView};
 use crate::ai::paths::shell_native_absolute_path;
-use crate::ai::skills::{
-    skill_path_from_file_path, SkillManager,
-};
+use crate::ai::skills::{skill_path_from_file_path, SkillManager};
 use crate::appearance::Appearance;
 use crate::code::diff_viewer::DisplayMode;
 use crate::code::editor_management::CodeSource;
 use crate::settings_view::SettingsSection;
 // 已注释：清理 shared_session 共享会话功能，使用 stub 类型
 // use crate::terminal::shared_session::SharedSessionStatus;
-use crate::SharedSessionStatus;
 use crate::terminal::ShellLaunchData;
 use crate::ui_components::blended_colors;
 use crate::ui_components::buttons::icon_button;
@@ -122,6 +117,7 @@ use crate::view_components::compactible_action_button::{
     CompactibleActionButton, RenderCompactibleActionButton, SMALL_SIZE_SWITCH_THRESHOLD,
 };
 use crate::workspace::WorkspaceAction;
+use crate::SharedSessionStatus;
 use crate::{AIAgentTodoList, FeatureFlag};
 
 const BLOCKED_ACTION_MESSAGE_FOR_UPLOADING_ARTIFACT: &str = "Grant access to upload this artifact?";
@@ -1638,7 +1634,6 @@ fn render_read_skill(
     let mut renderable_action = RenderableAction::new_with_formatted_text(formatted_text, app);
     renderable_action =
         renderable_action.with_icon(action_icon(id, props.action_model, props.model, app).finish());
-
 
     // Removed: 'open skill' button for known, non-bundled skills (cloud feature)
 
@@ -3712,4 +3707,3 @@ fn format_conversation_search_phase(phase: &ConversationSearchPhase) -> String {
         }
     }
 }
-

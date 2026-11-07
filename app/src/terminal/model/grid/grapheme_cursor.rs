@@ -275,4 +275,3 @@ impl GraphemeCursorItem<'_> {
         self.point
     }
 }
-

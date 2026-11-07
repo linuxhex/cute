@@ -1,19 +1,19 @@
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
-use instant::Instant;
-use serde::{Deserialize, Serialize};
 use cute_core::user_preferences::GetUserPreferences as _;
 pub use cute_graphql::billing::BonusGrantType;
 use cute_graphql::scalars::time::ServerTimestamp;
 use cuteui::{AppContext, Entity, ModelContext, SingletonEntity};
+use instant::Instant;
+use serde::{Deserialize, Serialize};
 
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent::AIAgentExchangeId;
 // use crate::auth::AuthStateProvider;
 use crate::server::server_api::ai::AIClient;
-use crate::WorkspaceUid;
 use crate::BlocklistAIHistoryModel;
+use crate::WorkspaceUid;
 
 /// Threshold of ambient-only credits at which we surface upgrade/CTA UI.
 pub const AMBIENT_AGENT_TRIAL_CREDIT_THRESHOLD: i32 = 20;
@@ -380,8 +380,6 @@ impl AIRequestUsageModel {
             )
         }
     }
-
 }
 
 impl SingletonEntity for AIRequestUsageModel {}
-

@@ -3,7 +3,7 @@
 #![cfg_attr(feature = "release_bundle", windows_subsystem = "windows")]
 
 use anyhow::Result;
-use cute_core::channel::{Channel, ChannelConfig, ChannelState, OzConfig, CuteServerConfig};
+use cute_core::channel::{Channel, ChannelConfig, ChannelState, CuteServerConfig, OzConfig};
 use cute_core::AppId;
 
 // Simple wrapper around cute::run() for Cute OSS builds.

@@ -1,5 +1,3 @@
-use pathfinder_color::ColorU;
-use serde::Serialize;
 pub use cuteui::accessibility::{AccessibilityContent, CuteA11yRole};
 use cuteui::elements::{
     Align, Border, ChildAnchor, Clipped, ConstrainedBox, Container, CornerRadius,
@@ -16,6 +14,8 @@ use cuteui::{
     Entity, FocusContext, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle,
 };
+use pathfinder_color::ColorU;
+use serde::Serialize;
 
 use crate::appearance::Appearance;
 use crate::editor::{

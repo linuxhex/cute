@@ -4,7 +4,7 @@ use anyhow::Result;
 use cute_server_client::cloud_object::{
     GenericStringObjectFormat, JsonObjectType, SerializedModel, Serializer,
 };
-use serde::{Serialize, de::DeserializeOwned};
+use serde::{de::DeserializeOwned, Serialize};
 
 /// A JSON-backed cloud object payload.
 pub trait JsonModel: Clone + Debug + Send + Sync + Serialize + DeserializeOwned + 'static {

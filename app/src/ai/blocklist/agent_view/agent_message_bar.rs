@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use parking_lot::FairMutex;
 use cute_core::features::FeatureFlag;
 use cute_core::ui::appearance::Appearance;
 use cuteui::assets::asset_cache::AssetSource;
@@ -8,6 +7,7 @@ use cuteui::elements::{Container, Element, Empty, MouseStateHandle};
 use cuteui::keymap::Keystroke;
 use cuteui::platform::OperatingSystem;
 use cuteui::{AppContext, Entity, ModelHandle, SingletonEntity, View, ViewContext};
+use parking_lot::FairMutex;
 
 use super::{AgentViewState, EphemeralMessageModel, EphemeralMessageModelEvent};
 use crate::ai::agent::conversation::AIConversation;
@@ -26,9 +26,7 @@ use crate::ai::blocklist::{
 use crate::ai::document::ai_document_model::{AIDocumentModel, AIDocumentModelEvent};
 use crate::ai::mcp::templatable_manager::{FigmaMcpStatus, TemplatableMCPServerManagerEvent};
 use crate::ai::mcp::TemplatableMCPServerManager;
-use crate::ai::request_usage_model::{
-    AIRequestUsageModel, AMBIENT_AGENT_TRIAL_CREDIT_THRESHOLD,
-};
+use crate::ai::request_usage_model::{AIRequestUsageModel, AMBIENT_AGENT_TRIAL_CREDIT_THRESHOLD};
 use crate::search::slash_command_menu::static_commands::commands;
 use crate::terminal::input::buffer_model::{InputBufferModel, InputBufferUpdateEvent};
 use crate::terminal::input::message_bar::attached_context::{
@@ -583,8 +581,7 @@ impl MessageProvider<AgentMessageArgs<'_>> for ZeroStateMessageProducer {
 
         // Code review
         #[cfg(not(target_family = "wasm"))]
-        if *TabSettings::as_ref(app).show_code_review_button
-        {
+        if *TabSettings::as_ref(app).show_code_review_button {
             let code_review_keystroke = if OperatingSystem::get().is_mac() {
                 Keystroke::parse("cmd-shift-+").expect("keystroke should parse")
             } else {

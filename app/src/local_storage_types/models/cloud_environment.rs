@@ -1,7 +1,10 @@
 use std::fmt;
 
 use cute_server_client::{
-    cloud_object::{GenericCloudObject, GenericServerObject, GenericStringModel, GenericStringObjectFormat, JsonObjectType},
+    cloud_object::{
+        GenericCloudObject, GenericServerObject, GenericStringModel, GenericStringObjectFormat,
+        JsonObjectType,
+    },
     ids::GenericStringObjectId,
 };
 use serde::{Deserialize, Serialize};
@@ -133,7 +136,8 @@ impl JsonModel for AmbientAgentEnvironment {
 }
 
 impl StringModel for AmbientAgentEnvironment {
-    type CloudObjectType = GenericCloudObject<GenericStringObjectId, GenericStringModel<Self, JsonSerializer>>;
+    type CloudObjectType =
+        GenericCloudObject<GenericStringObjectId, GenericStringModel<Self, JsonSerializer>>;
 
     fn model_type_name(&self) -> &'static str {
         "Ambient Agent Environment"

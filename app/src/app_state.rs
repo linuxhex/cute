@@ -2,10 +2,10 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use pathfinder_geometry::rect::RectF;
-use serde::{Deserialize, Serialize};
 use cuteui::platform::FullscreenState;
 use cuteui::{AppContext, SingletonEntity as _};
+use pathfinder_geometry::rect::RectF;
+use serde::{Deserialize, Serialize};
 
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent_conversations_model::AgentManagementFilters;
@@ -391,4 +391,3 @@ pub fn get_app_state(app: &AppContext) -> AppState {
         running_mcp_servers: Vec::new(),
     }
 }
-

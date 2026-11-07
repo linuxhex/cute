@@ -1,9 +1,8 @@
-
 pub use crate::local_storage_types::models::{CloudWorkflow, CloudWorkflowModel, WorkflowId};
-pub use manager::WorkflowOpenSource;
-use serde::{Deserialize, Serialize};
 use cute_core::context_flag::ContextFlag;
 use cuteui::{AppContext, SingletonEntity};
+pub use manager::WorkflowOpenSource;
+use serde::{Deserialize, Serialize};
 
 pub mod categories;
 use workflow::Workflow;
@@ -23,12 +22,10 @@ pub use categories::{CategoriesView, CategoriesViewEvent, WorkflowsViewAction};
 
 use crate::appearance::Appearance;
 use crate::local_storage_types::model::view::CloudViewModel;
-use crate::local_storage_types::{
-    CloudModelType, CloudObjectUpsertParams, ObjectType,
-};
+use crate::local_storage_types::{CloudModelType, CloudObjectUpsertParams, ObjectType};
 // use crate::local_storage_types::items::workflow::CuteDriveWorkflow;
-use crate::local_storage_types::CuteDriveItem;
 use crate::local_storage_types::CloudObjectTypeAndId;
+use crate::local_storage_types::CuteDriveItem;
 use crate::local_storage_types::{NotebookId, NotebookLocation};
 use crate::persistence::ModelEvent;
 use crate::server::ids::{ServerId, SyncId};

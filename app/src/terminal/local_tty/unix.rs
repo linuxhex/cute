@@ -13,6 +13,9 @@ use std::{io, ptr};
 
 use anyhow::{Context as _, Error, Result};
 use command::blocking::Command;
+use cute_core::channel::ChannelState;
+use cute_core::features::FeatureFlag;
+use cuteui::{AppContext, SingletonEntity};
 use itertools::Itertools;
 use libc::{self, c_int, winsize, TIOCSCTTY};
 use mio::unix::SourceFd;
@@ -21,9 +24,6 @@ use nix::pty::openpty;
 use nix::sys::termios::{self, InputFlags, SetArg};
 use serde::{Deserialize, Serialize};
 use signal_hook_mio::v1_0::Signals;
-use cute_core::channel::ChannelState;
-use cute_core::features::FeatureFlag;
-use cuteui::{AppContext, SingletonEntity};
 
 use super::event_loop::{PTY_TOKEN, SIGNALS_TOKEN};
 use super::spawner::{PtyHandle, PtySpawnInfo, PtySpawner};

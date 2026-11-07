@@ -1,11 +1,11 @@
 use std::collections::HashSet;
 
-use pathfinder_geometry::rect::RectF;
 use cuteui::elements::DraggableState;
 use cuteui::geometry::vector::{vec2f, Vector2F};
 use cuteui::platform::TerminationMode;
 use cuteui::windowing::WindowManager;
 use cuteui::{AppContext, Entity, ModelContext, SingletonEntity, WindowId};
+use pathfinder_geometry::rect::RectF;
 
 /// Singleton model that owns all cross-window tab drag state.
 ///

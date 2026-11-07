@@ -1,6 +1,6 @@
-use fuzzy_match::FuzzyMatchResult;
 use cute_util::local_or_remote_path::LocalOrRemotePath;
 use cuteui::{AppContext, Entity, SingletonEntity};
+use fuzzy_match::FuzzyMatchResult;
 
 use super::search_item::SkillSearchItem;
 use crate::ai::skills::SkillManager;

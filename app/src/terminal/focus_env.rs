@@ -26,4 +26,3 @@ pub(crate) fn add_session_focus_env_vars(
         OsString::from(session_focus_url(&session_uuid_hex)),
     );
 }
-

@@ -2,8 +2,6 @@ use std::collections::HashSet;
 use std::ops::Deref;
 use std::sync::Arc;
 
-use itertools::Itertools;
-use lazy_static::lazy_static;
 use cute_util::path::LineAndColumnArg;
 use cuteui::elements::{
     Align, Border, ChildView, Clipped, ClippedScrollStateHandle, ClippedScrollable, ConstrainedBox,
@@ -18,6 +16,8 @@ use cuteui::{
     AppContext, Element, Entity, EntityId, FocusContext, ModelHandle, SingletonEntity,
     TypedActionView, ViewContext, ViewHandle, WindowId,
 };
+use itertools::Itertools;
+use lazy_static::lazy_static;
 
 use super::super::palette_styles as styles;
 use super::CommandPaletteMixer;
@@ -40,12 +40,12 @@ use crate::search::QueryFilter;
 use crate::server::ids::SyncId;
 use crate::server::telemetry::{LaunchConfigUiLocation, TelemetryEvent};
 // Session navigation types are now exported from crate root
-use crate::SessionSource;
 use crate::settings::CtrlTabBehavior;
 use crate::terminal::keys_settings::KeysSettings;
 use crate::themes::theme::CuteTheme;
 use crate::view_components::DismissibleToast;
 use crate::workspace::{active_terminal_in_window, ForkedConversationDestination, WorkspaceAction};
+use crate::SessionSource;
 use crate::ToastStack;
 
 lazy_static! {
@@ -396,12 +396,12 @@ impl View {
     // 已注释：清理 shared_session 共享会话功能
     pub fn set_is_shared_session_viewer(&mut self, _is_viewer: bool, ctx: &mut ViewContext<Self>) {
         // self.is_shared_session_viewer = is_viewer;
-        self.is_shared_session_viewer = false;  // 默认设置为 false
+        self.is_shared_session_viewer = false; // 默认设置为 false
 
         let mixer = self.search_bar.as_ref(ctx).mixer().clone();
         self.data_source_store.update(ctx, |store, ctx| {
             // store.reset_search_mixer(mixer.clone(), self.is_shared_session_viewer, ctx);
-            store.reset_search_mixer(mixer.clone(), false, ctx);  // 默认传递 false
+            store.reset_search_mixer(mixer.clone(), false, ctx); // 默认传递 false
             ctx.notify();
         });
     }
@@ -609,7 +609,6 @@ impl View {
             }
         };
 
-
         self.state.clipped_scroll_state = Default::default();
         self.reset(ctx);
 
@@ -794,7 +793,6 @@ impl View {
                         &pane_view_locator,
                     );
                 }
-
             }
             CommandPaletteItemAction::NavigateToTab {
                 pane_group_id,
@@ -999,7 +997,6 @@ impl View {
         action: &dyn cuteui::Action,
         ctx: &mut ViewContext<Self>,
     ) {
-
         let (window_id, view_id) = match self.binding_source.as_ref(ctx) {
             BindingSource::View {
                 window_id, view_id, ..

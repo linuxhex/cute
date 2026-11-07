@@ -571,4 +571,3 @@ fn parse_org_from_git_url(url: &str) -> Option<String> {
 
     None
 }
-

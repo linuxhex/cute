@@ -30,7 +30,6 @@ mod ssh;
 mod theme;
 mod vim_banner;
 
-
 pub use accessibility::*;
 pub use ai::*;
 pub use alias_expansion::*;
@@ -38,6 +37,7 @@ pub use block_visibility::*;
 // pub use changelog::*; // removed: changelog module deleted
 pub use cloud_preferences::*;
 pub use code::*;
+use cute_core::user_preferences::GetUserPreferences as _;
 pub use debug::*;
 pub use editor::*;
 pub use emacs_bindings::*;
@@ -57,7 +57,6 @@ pub use select::*;
 pub use ssh::*;
 pub use theme::*;
 pub use vim_banner::*;
-use cute_core::user_preferences::GetUserPreferences as _;
 
 /// Describes errors encountered when loading settings from `settings.toml`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -112,20 +111,20 @@ use std::collections::HashMap;
 use std::ops::Mul;
 use std::path::PathBuf;
 
+use cute_core::features::FeatureFlag;
+use cuteui::elements::DEFAULT_UI_LINE_HEIGHT_RATIO;
+use cuteui::keymap::Keystroke;
+use cuteui::{AppContext, DisplayIdx, SingletonEntity};
 use lazy_static::lazy_static;
 use pathfinder_geometry::rect::RectF;
 use pathfinder_geometry::vector::Vector2F;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use settings::Setting as _;
-use cute_core::features::FeatureFlag;
-use cuteui::elements::DEFAULT_UI_LINE_HEIGHT_RATIO;
-use cuteui::keymap::Keystroke;
-use cuteui::{AppContext, DisplayIdx, SingletonEntity};
 
 use crate::root_view::QuakeModePinPosition;
 use crate::terminal::{BlockListSettings, BlockPadding};
-use crate::themes::theme::{ThemeKind, CuteTheme};
+use crate::themes::theme::{CuteTheme, ThemeKind};
 use crate::user_config::CuteConfig;
 
 // The following are user preferences keys.
@@ -590,5 +589,5 @@ pub fn user_preferences_toml_file_path() -> PathBuf {
 
 // Re-export types from local_storage_types for settings compatibility
 pub use crate::local_storage_types::AdminEnablementSetting;
-pub use crate::local_storage_types::UgcCollectionEnablementSetting;
 pub use crate::local_storage_types::AiAutonomySettings;
+pub use crate::local_storage_types::UgcCollectionEnablementSetting;

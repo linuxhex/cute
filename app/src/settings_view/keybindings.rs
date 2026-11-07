@@ -1,6 +1,5 @@
 use std::collections::HashMap;
 
-use itertools::Itertools;
 use cute_core::ui::theme::color::internal_colors;
 use cuteui::elements::{
     Align, Border, ClippedScrollStateHandle, ClippedScrollable, ConstrainedBox, Container,
@@ -16,10 +15,11 @@ use cuteui::units::Pixels;
 use cuteui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
+use itertools::Itertools;
 
 use super::settings_page::{
-    render_sub_header, MatchData, PageType, SettingsPageMeta,
-    SettingsPageViewHandle, SettingsWidget,
+    render_sub_header, MatchData, PageType, SettingsPageMeta, SettingsPageViewHandle,
+    SettingsWidget,
 };
 use super::SettingsSection;
 use crate::appearance::Appearance;
@@ -29,11 +29,11 @@ use crate::editor::{
 };
 use crate::keyboard::{write_custom_keybinding, UserDefinedKeybinding};
 use crate::search_bar::SearchBar;
+use crate::themes;
 use crate::util::bindings::{
     filter_bindings_including_keystroke, reset_keybinding_to_default, set_custom_keybinding,
     CommandBinding,
 };
-use crate::themes;
 
 const FONT_DELTA: f32 = 2.;
 const CANCEL_SAVE_BUTTONS_SPACING: f32 = 4.0;
@@ -619,7 +619,6 @@ impl KeybindingsView {
             );
             row.binding.trigger = default_trigger;
 
-
             self.modifying_row = None;
             row.editor_open = false;
             ctx.enable_key_bindings_dispatching();
@@ -938,8 +937,7 @@ fn trigger_keybinding_notifier(
 }
 
 #[derive(Default)]
-struct KeybindingsWidget {
-}
+struct KeybindingsWidget {}
 
 impl KeybindingsWidget {
     fn render_description(

@@ -1,10 +1,10 @@
 //! General-purpose administrative commands in the Cute CLI.
 
 use anyhow::{Context, Result};
-use serde::Serialize;
 use cute_cli::agent::OutputFormat;
 use cuteui::platform::TerminationMode;
 use cuteui::{AppContext, SingletonEntity};
+use serde::Serialize;
 
 use crate::auth::auth_manager::{AuthManager, AuthManagerEvent};
 use crate::auth::user::PrincipalType;
@@ -74,9 +74,7 @@ pub fn login(ctx: &mut AppContext) -> Result<()> {
                 user_code,
                 verification_uri,
             } => {
-                println!(
-                    "To log in, visit {verification_uri} and enter this code: {user_code}"
-                );
+                println!("To log in, visit {verification_uri} and enter this code: {user_code}");
             }
             _ => {}
         },

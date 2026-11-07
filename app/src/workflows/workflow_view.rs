@@ -1,13 +1,20 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use super::command_parser::WorkflowCommandDisplayData;
+use super::{CloudWorkflowModel, WorkflowSource, WorkflowType, WorkflowViewMode};
+use crate::ai::blocklist::secret_redaction::find_secrets_in_text;
+use crate::ai::AIRequestUsageModel;
+use crate::appearance::Appearance;
+use crate::auth::auth_state::AuthState;
+use crate::auth::{AuthStateProvider, UserUid};
+use crate::local_storage_types::breadcrumbs::ContainingObject;
+use crate::local_storage_types::cloud_object_styling::cute_drive_icon_color;
+use crate::local_storage_types::drive_helpers::has_feature_gated_anonymous_user_reached_workflow_limit;
+use crate::local_storage_types::model::persistence::{CloudModel, CloudModelEvent};
+use crate::local_storage_types::model::view::CloudViewModel;
+use crate::local_storage_types::{CloudObject, Owner, Revision, Space};
 use argument_editor::{ArgumentEditorRow, DEFAULT_ARGUMENT_PREFIX};
-use env_var_selector::{EnvVarSelector, EnvVarSelectorEvent};
-use itertools::Itertools;
-use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::vec2f;
-use string_offset::CharOffset;
-use url::Url;
 use cute_core::context_flag::ContextFlag;
 use cute_core::settings::Setting;
 use cute_core::ui::theme::AnsiColorIdentifier;
@@ -15,9 +22,9 @@ use cute_editor::editor::NavigationKey;
 use cuteui::clipboard::ClipboardContent;
 use cuteui::elements::{
     Align, Border, ChildAnchor, ChildView, Clipped, ClippedScrollStateHandle, ClippedScrollable,
-    ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Empty, Flex,
-    MainAxisAlignment, MainAxisSize, MouseStateHandle, OffsetPositioning, ParentAnchor,
-    ParentElement, ParentOffsetBounds, Radius, Rect, ScrollbarWidth, Shrinkable, Stack,
+    ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Empty, Flex, MainAxisAlignment,
+    MainAxisSize, MouseStateHandle, OffsetPositioning, ParentAnchor, ParentElement,
+    ParentOffsetBounds, Radius, Rect, ScrollbarWidth, Shrinkable, Stack,
 };
 use cuteui::fonts::{FamilyId, Weight};
 use cuteui::keymap::EditableBinding;
@@ -29,22 +36,19 @@ use cuteui::{
     AppContext, Element, Entity, FocusContext, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle, WindowId,
 };
-use super::command_parser::WorkflowCommandDisplayData;
-use super::{CloudWorkflowModel, WorkflowSource, WorkflowType, WorkflowViewMode};
-use crate::ai::blocklist::secret_redaction::find_secrets_in_text;
-use crate::ai::AIRequestUsageModel;
-use crate::appearance::Appearance;
-use crate::auth::auth_state::AuthState;
-use crate::auth::{AuthStateProvider, UserUid};
-use crate::local_storage_types::breadcrumbs::ContainingObject;
-use crate::local_storage_types::model::persistence::{CloudModel, CloudModelEvent};
-use crate::local_storage_types::model::view::CloudViewModel;
-use crate::local_storage_types::{CloudObject, Owner, Revision, Space};
-use crate::local_storage_types::cloud_object_styling::cute_drive_icon_color;
-use crate::local_storage_types::drive_helpers::has_feature_gated_anonymous_user_reached_workflow_limit;
+use env_var_selector::{EnvVarSelector, EnvVarSelectorEvent};
+use itertools::Itertools;
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::vec2f;
+use string_offset::CharOffset;
+use url::Url;
 
+use crate::editor::{
+    EditorOptions, EditorView, EnterAction, EnterSettings, Event as EditorEvent, InteractionState,
+    PlainTextEditorViewAction as EditorAction, PropagateAndNoOpNavigationKeys,
+    SingleLineEditorOptions, TextOptions, TextStyleOperation,
+};
 use crate::local_storage_types::sharing::{ContentEditability, ShareableObject};
-use cute_server_client::drive::sharing::SharingAccessLevel;
 use crate::local_storage_types::workflows::ai_assist::GeneratedCommandMetadataError;
 use crate::local_storage_types::workflows::arguments::ArgumentsState;
 use crate::local_storage_types::workflows::enum_creation_dialog::{
@@ -53,18 +57,18 @@ use crate::local_storage_types::workflows::enum_creation_dialog::{
 use crate::local_storage_types::workflows::workflow_arg_selector::{
     WorkflowArgSelector, WorkflowArgSelectorEvent,
 };
-use crate::local_storage_types::workflows::workflow_arg_type_helpers::{self, ArgumentEditorRowIndex};
-use crate::local_storage_types::{CloudObjectTypeAndId, DriveObjectType, OpenCuteDriveObjectSettings};
-use crate::editor::{
-    EditorOptions, EditorView, EnterAction, EnterSettings, Event as EditorEvent, InteractionState,
-    PlainTextEditorViewAction as EditorAction, PropagateAndNoOpNavigationKeys,
-    SingleLineEditorOptions, TextOptions, TextStyleOperation,
+use crate::local_storage_types::workflows::workflow_arg_type_helpers::{
+    self, ArgumentEditorRowIndex,
+};
+use crate::local_storage_types::{
+    CloudObjectTypeAndId, DriveObjectType, OpenCuteDriveObjectSettings,
 };
 use crate::menu::{MenuItem, MenuItemFields};
 use crate::network::NetworkStatus;
 use crate::pane_group::focus_state::PaneFocusHandle;
 use crate::pane_group::pane::view;
 use crate::pane_group::{BackingView, PaneConfiguration, PaneEvent};
+use cute_server_client::drive::sharing::SharingAccessLevel;
 
 use crate::server::ids::{ClientId, ServerId, SyncId};
 use crate::server::server_api::ai::AIClient;
@@ -488,8 +492,6 @@ impl WorkflowView {
         ctx.subscribe_to_model(&CloudModel::handle(ctx), move |workflow, _, event, ctx| {
             workflow.handle_cloud_model_event(event, ctx)
         });
-
-
     }
 
     fn handle_cloud_model_event(&mut self, event: &CloudModelEvent, ctx: &mut ViewContext<Self>) {
@@ -508,8 +510,6 @@ impl WorkflowView {
             _ => (),
         }
     }
-
-
 
     fn should_show_unsaved_changes_dialog(&self, app: &AppContext) -> bool {
         self.is_dirty(app)
@@ -598,7 +598,11 @@ impl WorkflowView {
                 pane_config.set_title(workflow_name, ctx);
                 if let Some(server_id) = workflow.id.into_server() {
                     pane_config.set_shareable_object(
-                        Some(ShareableObject::CuteDriveObject(CloudObjectTypeAndId::Workflow(crate::server::ids::SyncId::ServerId(server_id)))),
+                        Some(ShareableObject::CuteDriveObject(
+                            CloudObjectTypeAndId::Workflow(crate::server::ids::SyncId::ServerId(
+                                server_id,
+                            )),
+                        )),
                         ctx,
                     );
                 }
@@ -1420,9 +1424,7 @@ impl WorkflowView {
                 }
                 if let Some(text_editor) = arg.arg_type_editor.as_ref(app).text_editor() {
                     let text_editor: &cuteui::ViewHandle<crate::editor::EditorView> = text_editor;
-                    if !find_secrets_in_text(&text_editor.as_ref(app).buffer_text(app))
-                        .is_empty()
-                    {
+                    if !find_secrets_in_text(&text_editor.as_ref(app).buffer_text(app)).is_empty() {
                         return true;
                     }
                 }
@@ -2266,7 +2268,6 @@ impl WorkflowView {
                             environment_variables: None,
                         };
 
-
                         pane.populate_missing_field_with_suggestion(workflow, ctx);
                         ctx.notify();
                     }
@@ -2279,12 +2280,8 @@ impl WorkflowView {
                                 ctx,
                             );
                         } else {
-                            pane.display_error_toast(
-                                message.clone(),
-                                ctx,
-                            );
+                            pane.display_error_toast(message.clone(), ctx);
                         }
-
 
                         pane.ai_metadata_assist_state = AiAssistState::PreRequest;
                         pane.enable_editors(ctx);
@@ -2294,7 +2291,7 @@ impl WorkflowView {
                 AIRequestUsageModel::handle(ctx).update(ctx, |request_usage_model, ctx| {
                     request_usage_model.refresh_request_usage_async(ctx);
                 });
-            }
+            },
         );
 
         self.ai_metadata_assist_state = AiAssistState::RequestInFlight;
@@ -2562,9 +2559,7 @@ impl View for WorkflowView {
             .finish(),
         );
 
-        let editability = {
-            ContentEditability::Editable
-        };
+        let editability = { ContentEditability::Editable };
         let mode_toggleable = match (ContextFlag::RunWorkflow.is_enabled(), editability.clone()) {
             // If logging in would allow editing, show the toggle for discoverability.
             (_, ContentEditability::RequiresLogin) => true,
@@ -2806,9 +2801,7 @@ impl BackingView for WorkflowView {
 
         // Add "Trash" to menu
         let access_level = self.access_level(ctx);
-        if self.is_online(ctx)
-            && (!false || access_level.can_trash())
-        {
+        if self.is_online(ctx) && (!false || access_level.can_trash()) {
             menu_items.push(
                 MenuItemFields::new("Trash")
                     .with_on_select_action(WorkflowAction::Trash)

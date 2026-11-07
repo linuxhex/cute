@@ -1,12 +1,13 @@
 // Stub for notebook pane (cloud functionality removed)
-use cuteui::{AppContext, ModelHandle, ViewContext, ViewHandle};
 use super::view::PaneView;
 use super::{
-    DetachType, PaneConfiguration, PaneContent, PaneGroup, PaneId, ShareableLink, ShareableLinkError,
+    DetachType, PaneConfiguration, PaneContent, PaneGroup, PaneId, ShareableLink,
+    ShareableLinkError,
 };
-use crate::pane_group::focus_state::PaneFocusHandle;
-use crate::local_storage_types::NotebookView;
 use crate::app_state::LeafContents;
+use crate::local_storage_types::NotebookView;
+use crate::pane_group::focus_state::PaneFocusHandle;
+use cuteui::{AppContext, ModelHandle, ViewContext, ViewHandle};
 
 pub struct NotebookPane {
     view: ViewHandle<PaneView<NotebookView>>,
@@ -32,7 +33,9 @@ impl NotebookPane {
         _ctx: &mut ViewContext<PaneGroup>,
     ) -> Result<Self, anyhow::Error> {
         // Stub - cloud notebook restore is not available
-        Err(anyhow::anyhow!("Notebook restore not available in local mode"))
+        Err(anyhow::anyhow!(
+            "Notebook restore not available in local mode"
+        ))
     }
 
     pub fn notebook_view(&self, ctx: &AppContext) -> ViewHandle<NotebookView> {
@@ -55,14 +58,21 @@ impl PaneContent for NotebookPane {
             .update(ctx, |view, ctx| view.set_focus_handle(focus_handle, ctx));
     }
 
-    fn detach(&self, _group: &PaneGroup, _detach_type: DetachType, _ctx: &mut ViewContext<PaneGroup>) {
+    fn detach(
+        &self,
+        _group: &PaneGroup,
+        _detach_type: DetachType,
+        _ctx: &mut ViewContext<PaneGroup>,
+    ) {
         // Stub implementation
     }
 
     fn snapshot(&self, _app: &AppContext) -> LeafContents {
         // Stub: return a placeholder notebook snapshot
         LeafContents::Notebook(crate::app_state::NotebookPaneSnapshot::CloudNotebook {
-            notebook_id: Some(crate::server::ids::SyncId::ClientId(crate::server::ids::ClientId::new())),
+            notebook_id: Some(crate::server::ids::SyncId::ClientId(
+                crate::server::ids::ClientId::new(),
+            )),
             settings: Some(crate::local_storage_types::OpenCuteDriveObjectSettings::default()),
         })
     }

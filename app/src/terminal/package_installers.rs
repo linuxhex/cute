@@ -1,8 +1,8 @@
 //! Utilities to check whether a command at the cursor position is likely a package installer command.
 
-use string_offset::ByteOffset;
 use cute_completer::parsers::simple::command_at_cursor_position;
 use cute_util::path::ShellFamily;
+use string_offset::ByteOffset;
 
 use crate::completer::SessionContext;
 use crate::terminal::alias::is_expandable_alias;
@@ -80,4 +80,3 @@ fn is_at_context_package_installer_prefix(buffer_text: &str) -> bool {
 
     PREFIXES.iter().any(|p| s.starts_with(p))
 }
-

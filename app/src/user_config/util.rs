@@ -11,7 +11,7 @@ use walkdir::{DirEntry, WalkDir};
 
 use crate::launch_configs::launch_config::LaunchConfig;
 use crate::tab_configs::{TabConfig, TabConfigError};
-use crate::themes::theme::{ThemeKind, CuteTheme, CuteThemeConfig};
+use crate::themes::theme::{CuteTheme, CuteThemeConfig, ThemeKind};
 use crate::workflows::workflow::Workflow;
 
 const CONFIG_FILE_SUFFIXES: &[&str] = &[".yaml", ".yml"];
@@ -222,4 +222,3 @@ pub(super) fn has_name(file_name: &str) -> bool {
         .iter()
         .all(|&suffix| file_name != suffix && !file_name.is_empty())
 }
-

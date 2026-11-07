@@ -8,11 +8,11 @@
 use std::ops::RangeInclusive;
 use std::sync::Arc;
 
+use cute_terminal::model::grid::Dimensions;
+use cuteui::{Entity, ModelContext};
 use futures_lite::future::yield_now;
 use instant::Instant;
 use parking_lot::FairMutex;
-use cute_terminal::model::grid::Dimensions;
-use cuteui::{Entity, ModelContext};
 
 use super::work_queue::{FindWorkItem, FindWorkQueue};
 use super::{AbsoluteMatch, AsyncFindConfig, FindTaskMessage};

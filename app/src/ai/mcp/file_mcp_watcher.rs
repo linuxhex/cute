@@ -5,6 +5,8 @@ use std::pin::Pin;
 use std::sync::LazyLock;
 
 use async_channel::Sender;
+use cute_core::safe_warn;
+use cuteui::{Entity, ModelContext, ModelHandle, SingletonEntity};
 use futures::Future;
 use regex::Regex;
 use repo_metadata::repositories::{
@@ -13,8 +15,6 @@ use repo_metadata::repositories::{
 use repo_metadata::repository::{Repository, RepositorySubscriber, SubscriberId};
 use repo_metadata::watcher::{DirectoryWatcher, RepositoryUpdate};
 use strum::IntoEnumIterator;
-use cute_core::safe_warn;
-use cuteui::{Entity, ModelContext, ModelHandle, SingletonEntity};
 use watcher::HomeDirectoryWatcherEvent;
 
 use crate::ai::mcp::parsing::normalize_codex_toml_to_json;
@@ -740,4 +740,3 @@ impl Entity for FileMCPWatcher {
 }
 
 impl SingletonEntity for FileMCPWatcher {}
-

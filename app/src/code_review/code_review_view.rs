@@ -6,16 +6,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ai::project_context::model::ProjectContextModel;
-use indexmap::IndexMap;
-use itertools::Itertools;
-#[cfg(feature = "local_fs")]
-use num_traits::SaturatingSub;
-use pathfinder_geometry::rect::RectF;
-use pathfinder_geometry::vector::{vec2f, Vector2F};
-use rand::distributions::Alphanumeric;
-use rand::Rng;
-use string_offset::CharOffset;
-use vec1::Vec1;
 use cute_core::channel::{Channel, ChannelState};
 use cute_core::features::FeatureFlag;
 use cute_core::ui::theme::color::internal_colors;
@@ -54,6 +44,16 @@ use cuteui::{
     AppContext, Entity, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle, WeakViewHandle, WindowId,
 };
+use indexmap::IndexMap;
+use itertools::Itertools;
+#[cfg(feature = "local_fs")]
+use num_traits::SaturatingSub;
+use pathfinder_geometry::rect::RectF;
+use pathfinder_geometry::vector::{vec2f, Vector2F};
+use rand::distributions::Alphanumeric;
+use rand::Rng;
+use string_offset::CharOffset;
+use vec1::Vec1;
 
 use super::code_review_header::CodeReviewHeader;
 use super::comment_list_view::{CommentListDebugState, CommentListEvent, CommentListView};
@@ -106,9 +106,7 @@ use crate::code_review::git_status_update::{
 use crate::code_review::hidden_lines::calculate_hidden_lines;
 #[cfg(feature = "local_fs")]
 use crate::code_review::telemetry_event::DiffSetContextScope;
-use crate::code_review::telemetry_event::{
-    CodeReviewContextDestination, PaneStateChange,
-};
+use crate::code_review::telemetry_event::{CodeReviewContextDestination, PaneStateChange};
 use crate::code_review::DiffSetScope;
 use crate::coding_panel_enablement_state::CodingPanelEnablementState;
 use crate::editor::InteractionState;
@@ -1550,7 +1548,6 @@ impl CodeReviewView {
             return;
         }
 
-
         self.diff_state_model.update(ctx, |model, ctx| {
             model.set_diff_mode(mode, false, true, ctx);
         });
@@ -2228,7 +2225,6 @@ impl CodeReviewView {
             model.clear_results();
         });
 
-
         // Clear finder match decorations
         #[cfg(not(target_family = "wasm"))]
         if let CodeReviewViewState::Loaded(state) = self.state() {
@@ -2492,7 +2488,6 @@ impl CodeReviewView {
             });
         }
 
-
         if self.all_editors_loaded() {
             let diff_mode = self.diff_state_model.as_ref(ctx).diff_mode(ctx);
             self.reposition_comments_in_file(&diff_mode, ctx);
@@ -2726,7 +2721,6 @@ impl CodeReviewView {
             model.update(ctx, |batch, ctx| {
                 batch.delete_comment(id, ctx);
             });
-
         }
     }
 
@@ -3095,8 +3089,7 @@ impl CodeReviewView {
         ctx: &mut ViewContext<Self>,
     ) {
         match event {
-            LocalCodeEditorEvent::FileSaved => {
-            }
+            LocalCodeEditorEvent::FileSaved => {}
             LocalCodeEditorEvent::FailedToSave { .. } => {}
             LocalCodeEditorEvent::DelayedRenderingFlushed
             | LocalCodeEditorEvent::FailedToLoad { .. } => {
@@ -3510,8 +3503,7 @@ impl CodeReviewView {
             fallback_count,
         } = Self::relocate_comments(comments, state, &repo_path, ctx);
 
-        if fallback_count > 0 {
-        }
+        if fallback_count > 0 {}
 
         if !newly_imported_ids.is_empty() {
             let (_active_count, _outdated_count) = relocated_comments
@@ -4142,7 +4134,6 @@ impl CodeReviewView {
                 destination: _destination,
             } => {
                 log::info!("Successfully submitted review comments to terminal");
-
 
                 self.clear_review_comments(ctx);
                 ToastStack::handle(ctx).update(ctx, |stack, ctx| {
@@ -5513,8 +5504,7 @@ impl CodeReviewView {
             CodeEditorEvent::Focused => {
                 ctx.emit(CodeReviewViewEvent::Pane(PaneEvent::FocusSelf));
             }
-            CodeEditorEvent::CommentEditorOpened => {
-            }
+            CodeEditorEvent::CommentEditorOpened => {}
             CodeEditorEvent::ContentChanged { origin, .. } => {
                 if origin.from_user() {
                     if let Some((view_handle, content_version)) = self.last_revert.take() {
@@ -5730,7 +5720,6 @@ impl CodeReviewView {
                         input.ensure_agent_mode_for_ai_features(true, None, ctx);
                     });
                 });
-
 
                 // Register the DiffSet attachment in the terminal view's AI context model.
                 let current = self.get_current_head(ctx);
@@ -6711,7 +6700,6 @@ impl CodeReviewView {
             None,
         );
 
-
         ctx.emit(CodeReviewViewEvent::OpenFileWithTarget {
             path: full_path,
             target,
@@ -7078,7 +7066,6 @@ impl TypedActionView for CodeReviewView {
                 } else {
                     PaneStateChange::Maximized
                 };
-
 
                 ctx.emit(CodeReviewViewEvent::Pane(PaneEvent::ToggleMaximized));
             }
@@ -7462,4 +7449,3 @@ mod code_review_view_integration;
 
 #[cfg(feature = "integration_tests")]
 pub use code_review_view_integration::CodeReviewVisibleAnchorForTest;
-

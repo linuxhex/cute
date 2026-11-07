@@ -32,25 +32,25 @@ struct MemberRenderInfo {
     initial: char,
 }
 
+use crate::util::bindings::CustomAction;
 use cute_core::ui::appearance::Appearance;
+use cuteui::clipboard::ClipboardContent;
 use cuteui::elements::{
-    ClippedScrollStateHandle, ClippedScrollable, ConstrainedBox, Container, CornerRadius,
-    CrossAxisAlignment, DispatchEventResult, Empty, EventHandler, Fill, Flex, FormattedTextElement,
-    Border, ChildAnchor, MainAxisAlignment, MainAxisSize, OffsetPositioning, Padding, ParentAnchor,
-    ParentElement,
-    ParentOffsetBounds, Radius, SavePosition, ScrollbarWidth, Shrinkable, Stack, Text,
+    Border, ChildAnchor, ClippedScrollStateHandle, ClippedScrollable, ConstrainedBox, Container,
+    CornerRadius, CrossAxisAlignment, DispatchEventResult, Empty, EventHandler, Fill, Flex,
+    FormattedTextElement, MainAxisAlignment, MainAxisSize, OffsetPositioning, Padding,
+    ParentAnchor, ParentElement, ParentOffsetBounds, Radius, SavePosition, ScrollbarWidth,
+    Shrinkable, Stack, Text,
 };
 use cuteui::fonts::FamilyId;
+use cuteui::keymap::FixedBinding;
 use cuteui::ui_components::components::UiComponent;
 use cuteui::units::IntoPixels;
-use cuteui::clipboard::ClipboardContent;
-use pathfinder_geometry::vector::vec2f;
 use cuteui::{
     AppContext, Element, Entity, FocusContext, ModelHandle, SingletonEntity as _, TypedActionView,
     UpdateModel, UpdateView, View, ViewContext, ViewHandle,
 };
-use cuteui::keymap::FixedBinding;
-use crate::util::bindings::CustomAction;
+use pathfinder_geometry::vector::vec2f;
 use std::borrow::Cow;
 use std::collections::HashMap;
 
@@ -59,11 +59,11 @@ use crate::editor::{
     SingleLineEditorOptions, TextOptions,
 };
 use crate::menu::{Menu, MenuItem, MenuItemFields};
-use cute_editor::editor::NavigationKey;
 use crate::pane_group::focus_state::PaneFocusHandle;
 use crate::pane_group::pane::agent_group_model::AgentGroupModel;
 use crate::pane_group::pane::view;
 use crate::pane_group::{BackingView, PaneConfiguration, PaneEvent};
+use cute_editor::editor::NavigationKey;
 
 /// 根据回复里的 @ 目标判定消息通道（V3 a2a 路由）+ 返回去重后的目标列表。
 ///
@@ -201,10 +201,7 @@ pub struct AgentGroupView {
 /// - 空队列返回 None（调用方不派回合）；单条不包壳，原样发出。
 /// - 多条按入队顺序（FIFO）用 `---` 连接——乱序到达指入队顺序，
 ///   这里保证合并结果与入队顺序一致、确定性可断言。
-fn merge_pending_turns(
-    queue: &[(String, Option<String>)],
-    is_pm: bool,
-) -> Option<String> {
+fn merge_pending_turns(queue: &[(String, Option<String>)], is_pm: bool) -> Option<String> {
     match queue.len() {
         0 => None,
         1 => Some(queue[0].0.clone()),
@@ -248,7 +245,10 @@ mod merge_tests {
         assert!(merged.contains("第二条"));
         assert!(merged.contains("第三条"));
         // FIFO：第一条在第二条前面。
-        let (i1, i2) = (merged.find("第一条").unwrap(), merged.find("第二条").unwrap());
+        let (i1, i2) = (
+            merged.find("第一条").unwrap(),
+            merged.find("第二条").unwrap(),
+        );
         assert!(i1 < i2);
         // worker 措辞。
         assert!(merged.contains("一并处理后回复一次"));
@@ -299,9 +299,8 @@ mod merge_tests {
     /// 这里锁住「丢最旧后合并结果不再包含被丢消息」的配合语义。
     #[test]
     fn overflow_drops_oldest_before_merge() {
-        let mut queue: Vec<(String, Option<String>)> = (0..20)
-            .map(|i| (format!("msg-{i}"), None))
-            .collect();
+        let mut queue: Vec<(String, Option<String>)> =
+            (0..20).map(|i| (format!("msg-{i}"), None)).collect();
         // 模拟 dispatch 侧溢出：丢队头（最旧）再入队。
         if queue.len() >= 20 {
             queue.remove(0);
@@ -755,8 +754,7 @@ impl AgentGroupView {
 
         // 建任务记录（任务板可见 Pending/Working/Done），同时准备会话 id。
         let (task_id, session) = ctx.update_model(&self.model, |m, _| {
-            let task_id =
-                m.open_task_for(&recipient, trigger.chars().take(80).collect::<String>());
+            let task_id = m.open_task_for(&recipient, trigger.chars().take(80).collect::<String>());
             // 会话复用：首回合生成并记录 id（`--session-id`），后续回合续接（`--resume`）。
             // 不这么做的话每个回合都是全新 CLI 冷启动，首响要等 7~13s。
             let session = match m.session_id_for(&recipient).map(str::to_string) {
@@ -785,7 +783,11 @@ impl AgentGroupView {
                 .unwrap_or_else(|| "claude".to_string());
             let bypass = model.bypass_permissions() && !is_coordinator;
             (
-                model.build_agent_prompt_with_routing(&recipient, &trigger, routing_hint.as_deref()),
+                model.build_agent_prompt_with_routing(
+                    &recipient,
+                    &trigger,
+                    routing_hint.as_deref(),
+                ),
                 model.workspace_dir().to_path_buf(),
                 bypass,
                 ht,
@@ -1162,7 +1164,10 @@ impl AgentGroupView {
         // 副本（qa-2）与基底（qa）同色家族——按 role_base 查，不按 member_id（uuid）match，
         // 否则所有 worker 都掉灰 0x606060（既有 bug，扩编前就是错的）。
         let (bg, with_border) = if is_user {
-            (cuteui::color::ColorU::new(0x64, 0x74, 0x8B, 255).into(), false)
+            (
+                cuteui::color::ColorU::new(0x64, 0x74, 0x8B, 255).into(),
+                false,
+            )
         } else if is_coordinator {
             (theme.surface_3(), true)
         } else {
@@ -1232,11 +1237,23 @@ impl AgentGroupView {
                 let is_coordinator = info.map(|i| i.is_coordinator).unwrap_or(false);
                 let initial = info.map(|i| i.initial).unwrap_or('A');
                 let title = info.map(|i| i.title.clone()).unwrap_or_default();
-                let label = if title.is_empty() { name.clone() } else { format!("{name} · {title}") };
-                let base = info.map(|i| i.role_base.clone()).unwrap_or_else(|| "agent".to_string());
+                let label = if title.is_empty() {
+                    name.clone()
+                } else {
+                    format!("{name} · {title}")
+                };
+                let base = info
+                    .map(|i| i.role_base.clone())
+                    .unwrap_or_else(|| "agent".to_string());
                 (false, is_coordinator, initial, label, base)
             }
-            MessageSender::System => (false, false, 'S', "System".to_string(), "system".to_string()),
+            MessageSender::System => (
+                false,
+                false,
+                'S',
+                "System".to_string(),
+                "system".to_string(),
+            ),
         };
 
         let avatar = Self::render_avatar(initial, &role_base, is_user, is_coordinator, app);
@@ -1286,7 +1303,8 @@ impl AgentGroupView {
 
         // 气泡内容：解析 @ 提及，渲染成高亮标签（像钉钉那样）；
         // 带截图时在文字下方放缩略图（点不开大图，P1 再接 Lightbox）。
-        let text_content = self.render_message_content(&msg.content, bubble_fg.into_solid(), app, aliases);
+        let text_content =
+            self.render_message_content(&msg.content, bubble_fg.into_solid(), app, aliases);
         let bubble_content: Box<dyn cuteui::Element> = if msg.image_paths.is_empty() {
             text_content
         } else {
@@ -1306,11 +1324,7 @@ impl AgentGroupView {
             .with_corner_radius(CornerRadius::with_all(Radius::Pixels(10.)))
             .finish();
 
-        content.add_child(
-            Container::new(bubble)
-                .with_margin_top(4.)
-                .finish(),
-        );
+        content.add_child(Container::new(bubble).with_margin_top(4.).finish());
 
         // 消息行：直接作为 messages_column（Stretch，宽度受限）的子元素，
         // 自身有有限宽度，才能安全使用 Shrinkable 让气泡文字自动换行。
@@ -1325,11 +1339,7 @@ impl AgentGroupView {
             .with_main_axis_size(MainAxisSize::Max)
             .with_main_axis_alignment(alignment)
             .with_cross_axis_alignment(CrossAxisAlignment::Start)
-            .with_child(
-                Container::new(avatar)
-                    .with_margin_right(10.)
-                    .finish(),
-            )
+            .with_child(Container::new(avatar).with_margin_right(10.).finish())
             .with_child(Shrinkable::new(1., content.finish()).finish());
 
         Container::new(row.finish())
@@ -1403,16 +1413,18 @@ impl AgentGroupView {
                 }
                 // 情形 A：装饰后直接是别名（@⚙️ 后端工程师 → 后端工程师）。
                 let rest: String = chars[j..].iter().take(64).collect();
-                let matched = aliases.iter().find(|alias| rest.starts_with(alias.as_str()));
+                let matched = aliases
+                    .iter()
+                    .find(|alias| rest.starts_with(alias.as_str()));
                 if let Some(alias) = matched {
                     if !buf.is_empty() {
                         fragments.push(markdown_parser::FormattedTextFragment::plain_text(
                             std::mem::take(&mut buf),
                         ));
                     }
-                    fragments.push(markdown_parser::FormattedTextFragment::inline_code(format!(
-                        "@{deco}{alias}"
-                    )));
+                    fragments.push(markdown_parser::FormattedTextFragment::inline_code(
+                        format!("@{deco}{alias}"),
+                    ));
                     i = j + alias.chars().count();
                     continue;
                 }
@@ -1425,10 +1437,7 @@ impl AgentGroupView {
                         inner.push(chars[k]);
                         k += 1;
                     }
-                    let inner_alias = aliases
-                        .iter()
-                        .find(|a| a.as_str() == inner.trim())
-                        .cloned();
+                    let inner_alias = aliases.iter().find(|a| a.as_str() == inner.trim()).cloned();
                     if let Some(alias) = inner_alias {
                         if !buf.is_empty() {
                             fragments.push(markdown_parser::FormattedTextFragment::plain_text(
@@ -1451,9 +1460,10 @@ impl AgentGroupView {
             fragments.push(markdown_parser::FormattedTextFragment::plain_text(buf));
         }
 
-        let formatted = markdown_parser::FormattedText::new([markdown_parser::FormattedTextLine::Line(
-            fragments,
-        )]);
+        let formatted =
+            markdown_parser::FormattedText::new([markdown_parser::FormattedTextLine::Line(
+                fragments,
+            )]);
         FormattedTextElement::new(
             formatted,
             BODY_FONT_SIZE,
@@ -1466,7 +1476,10 @@ impl AgentGroupView {
         // 必须显式 set_selectable(true)：FormattedTextElement 默认不可选，
         // 否则外面包了 SelectableArea 也选不中聊天内容（Text 默认可选，无此问题）。
         .set_selectable(true)
-        .with_inline_code_properties(Some(cuteui::color::ColorU::new(0x1D, 0x6F, 0xEB, 255)), None)
+        .with_inline_code_properties(
+            Some(cuteui::color::ColorU::new(0x1D, 0x6F, 0xEB, 255)),
+            None,
+        )
         .finish()
     }
 
@@ -1603,9 +1616,8 @@ impl AgentGroupView {
                 .with_child(info_column);
             // Waiting 不画状态点：8 人 Waiting 整列静态，不堆灰点噪音（ui-ux 黄牌④）。
             if !matches!(item.status, AgentStatus::Waiting) {
-                member_row = member_row.with_child(
-                    Container::new(status_dot).with_margin_left(6.).finish(),
-                );
+                member_row =
+                    member_row.with_child(Container::new(status_dot).with_margin_left(6.).finish());
             }
             let member_row = member_row.finish();
 
@@ -1654,7 +1666,11 @@ impl AgentGroupView {
     }
 
     /// 处理成员右键菜单 Menu 系统的事件（同 branch_selector 的 without_item_action_dispatch 模式）。
-    fn handle_member_menu_event(&mut self, event: &crate::menu::Event, ctx: &mut ViewContext<Self>) {
+    fn handle_member_menu_event(
+        &mut self,
+        event: &crate::menu::Event,
+        ctx: &mut ViewContext<Self>,
+    ) {
         use crate::menu::Event;
         match event {
             Event::Close { via_select_item: _ } => {
@@ -1785,14 +1801,13 @@ impl TypedActionView for AgentGroupView {
                     .store(true, std::sync::atomic::Ordering::SeqCst);
                 // 停止本轮时一并清掉积压排队，避免 Stop 后幽灵回合一个个弹出来。
                 self.pending_turns.clear();
-                let any_working = {
-                    let model = self.model.as_ref(ctx);
-                    model
-                        .group
-                        .members
-                        .values()
-                        .any(|m| matches!(m.status, AgentStatus::Working | AgentStatus::Spawning))
-                };
+                let any_working =
+                    {
+                        let model = self.model.as_ref(ctx);
+                        model.group.members.values().any(|m| {
+                            matches!(m.status, AgentStatus::Working | AgentStatus::Spawning)
+                        })
+                    };
                 if !any_working {
                     // 没人在工作就不重复推系统消息，避免刷屏。
                     ctx.notify();
@@ -1836,7 +1851,10 @@ impl TypedActionView for AgentGroupView {
                     log::info!(target: "agent_group", "agent_group_selection_copied");
                 }
             }
-            AgentGroupAction::OpenMemberContextMenu { member_id, position } => {
+            AgentGroupAction::OpenMemberContextMenu {
+                member_id,
+                position,
+            } => {
                 self.context_menu_target_member = Some(member_id.clone());
                 self.context_menu_position = *position;
                 // 出口收窄：无可用菜单项（如右键协调者）就不弹，而不是弹空菜单。
@@ -1953,15 +1971,16 @@ impl View for AgentGroupView {
 
         // 顶栏状态条：左显「工作中 N · 等待 M · 失败 K」。
         // 无活跃任务时只显示「等待中」，不塞空看板。
-        let (n_working, n_waiting, n_failed) = group.members.values().fold(
-            (0u32, 0u32, 0u32),
-            |(w, a, f), m| match m.status {
-                AgentStatus::Working | AgentStatus::Spawning => (w + 1, a, f),
-                AgentStatus::Waiting => (w, a + 1, f),
-                AgentStatus::Failed => (w, a, f + 1),
-                _ => (w, a, f),
-            },
-        );
+        let (n_working, n_waiting, n_failed) =
+            group
+                .members
+                .values()
+                .fold((0u32, 0u32, 0u32), |(w, a, f), m| match m.status {
+                    AgentStatus::Working | AgentStatus::Spawning => (w + 1, a, f),
+                    AgentStatus::Waiting => (w, a + 1, f),
+                    AgentStatus::Failed => (w, a, f + 1),
+                    _ => (w, a, f),
+                });
         let status_text = if n_working == 0 && n_failed == 0 {
             "等待中".to_string()
         } else {
@@ -2016,7 +2035,12 @@ impl View for AgentGroupView {
             })
             .collect();
         for msg in group.timeline_messages(TIMELINE_MESSAGE_LIMIT) {
-            messages_column.add_child(self.render_message(msg, app, &mention_aliases, &member_info));
+            messages_column.add_child(self.render_message(
+                msg,
+                app,
+                &mention_aliases,
+                &member_info,
+            ));
         }
 
         // 选区链：SelectableArea 的 child 必须实现 SelectableElement。
@@ -2092,7 +2116,9 @@ impl View for AgentGroupView {
 
         // 点击输入框任意位置都聚焦到编辑器（兜底，确保即使自动聚焦失败也能输入）
         let clickable_input = EventHandler::new(
-            ConstrainedBox::new(text_input).with_max_height(MAX_INPUT_HEIGHT).finish(),
+            ConstrainedBox::new(text_input)
+                .with_max_height(MAX_INPUT_HEIGHT)
+                .finish(),
         )
         .on_left_mouse_down(|ctx, _, _| {
             ctx.dispatch_typed_action(AgentGroupAction::FocusEditor);
@@ -2121,9 +2147,7 @@ impl View for AgentGroupView {
         let middle_area = Flex::row()
             .with_main_axis_size(MainAxisSize::Max)
             .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
-            .with_child(
-                Shrinkable::new(1., conversation_column.finish()).finish(),
-            )
+            .with_child(Shrinkable::new(1., conversation_column.finish()).finish())
             .with_child(
                 // 侧栏限宽 220px + 纵向滚动（ui-ux 规范）：
                 // 成员多或窗口矮时底部成员不再被裁掉且滚得到。
@@ -2355,6 +2379,12 @@ async fn run_agent_cli(
     for arg in &args {
         cmd.arg(arg);
     }
+    // OpenBot 没有独立二进制，通过 Claude Code SDK 代理启动：注入 SDK 标识，
+    // 让 claude 以 OpenBot 客户端身份拉起 agent 进程（与当前运行时一致）。
+    if harness_type == "openbot" {
+        cmd.env("CLAUDE_AGENT_SDK_CLIENT_APP", "openbot/0.1.0");
+        cmd.env("CLAUDE_CODE_ENTRYPOINT", "openbot");
+    }
     cmd.current_dir(&workspace_dir)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -2455,10 +2485,7 @@ async fn run_agent_cli(
                     let kept: String = err.chars().take(200).collect();
                     let kept_bytes = kept.as_bytes().len();
                     let truncated = stderr_bytes.saturating_sub(kept_bytes);
-                    (
-                        Some(format!("⚠️ agent 执行失败：{kept}")),
-                        truncated,
-                    )
+                    (Some(format!("⚠️ agent 执行失败：{kept}")), truncated)
                 }
             };
             // 结构化 exit 事件（devops/qa 契约，字段名锁死）：
@@ -2509,9 +2536,7 @@ async fn run_agent_cli(
                 pgid.map(|p| p as i64).unwrap_or(-1),
             );
             AgentRunOutcome {
-                text: Some(format!(
-                    "⚠️ agent 响应超时（{timeout_secs}s），已强制终止"
-                )),
+                text: Some(format!("⚠️ agent 响应超时（{timeout_secs}s），已强制终止")),
                 exit_code: None,
                 timed_out: true,
                 cancelled: false,
@@ -2588,9 +2613,17 @@ mod tc07_cancel_real_process {
         // 忽略 SIGTERM（只接受 SIGKILL），且派生一个长期孙进程，
         // 模拟 claude 子命令；孙进程用同一 marker，便于 ps 复核。
         writeln!(f, "#!/bin/sh").unwrap();
-        writeln!(f, "# 忽略 SIGTERM，仅 SIGKILL 能终止；模拟 claude 派生子命令").unwrap();
+        writeln!(
+            f,
+            "# 忽略 SIGTERM，仅 SIGKILL 能终止；模拟 claude 派生子命令"
+        )
+        .unwrap();
         writeln!(f, "trap '' TERM").unwrap();
-        writeln!(f, "(\n  while true; do\n    echo child {marker}\n    sleep 0.2\n  done\n) &").unwrap();
+        writeln!(
+            f,
+            "(\n  while true; do\n    echo child {marker}\n    sleep 0.2\n  done\n) &"
+        )
+        .unwrap();
         writeln!(f, "while true; do sleep 0.2; done").unwrap();
         drop(f);
         std::fs::set_permissions(&script, std::os::unix::fs::PermissionsExt::from_mode(0o755))
@@ -2637,8 +2670,8 @@ mod tc07_cancel_real_process {
             }
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
-        let (pid, pgid, _, cmdline) = found
-            .unwrap_or_else(|| panic!("10s 内未观察到 fake CLI 子进程，marker={marker}"));
+        let (pid, pgid, _, cmdline) =
+            found.unwrap_or_else(|| panic!("10s 内未观察到 fake CLI 子进程，marker={marker}"));
         eprintln!("[TC-07] 拉起成功 pid={pid} pgid={pgid} cmd={cmdline}");
         assert_eq!(
             pgid, pid,
@@ -2654,7 +2687,10 @@ mod tc07_cancel_real_process {
             .expect("runner 任务不应 panic");
         assert!(outcome.cancelled, "Stop 后 outcome 必须是 cancelled");
         assert!(!outcome.timed_out, "取消路径不应标记 timed_out");
-        assert!(outcome.exit_code.is_none(), "被 kill 的进程不应有 exit_code");
+        assert!(
+            outcome.exit_code.is_none(),
+            "被 kill 的进程不应有 exit_code"
+        );
 
         // ps 复核：本进程组（含 fake CLI 派生的孙进程）不得有残留。
         let deadline = Instant::now() + Duration::from_secs(10);

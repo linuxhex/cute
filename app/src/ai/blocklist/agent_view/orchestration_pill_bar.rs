@@ -7,23 +7,20 @@ use std::collections::hash_map::DefaultHasher;
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 
-use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::vec2f;
 use cute_cli::agent::Harness;
 use cute_core::ui::appearance::Appearance;
 use cute_core::ui::color::blend::Blend;
 use cute_core::ui::color::coloru_with_opacity;
 use cute_core::ui::color::contrast::relative_luminance;
 use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::{Fill, CuteTheme};
+use cute_core::ui::theme::{CuteTheme, Fill};
 use cuteui::elements::new_scrollable::{NewScrollable, ScrollableAppearance, SingleAxisConfig};
 use cuteui::elements::{
-    Align, AnchorPair, ChildAnchor, ChildView, ConstrainedBox, Container,
-    CornerRadius, CrossAxisAlignment, Element, Empty, Fill as ElementFill, Flex, Hoverable,
-    MainAxisAlignment, MainAxisSize, MouseStateHandle, OffsetPositioning, OffsetType, ParentAnchor,
-    ParentElement, ParentOffsetBounds, PositionedElementOffsetBounds, PositioningAxis, Radius,
-    SavePosition, ScrollbarWidth, Stack, Text, XAxisAnchor, YAxisAnchor,
-    DEFAULT_UI_LINE_HEIGHT_RATIO,
+    Align, AnchorPair, ChildAnchor, ChildView, ConstrainedBox, Container, CornerRadius,
+    CrossAxisAlignment, Element, Empty, Fill as ElementFill, Flex, Hoverable, MainAxisAlignment,
+    MainAxisSize, MouseStateHandle, OffsetPositioning, OffsetType, ParentAnchor, ParentElement,
+    ParentOffsetBounds, PositionedElementOffsetBounds, PositioningAxis, Radius, SavePosition,
+    ScrollbarWidth, Stack, Text, XAxisAnchor, YAxisAnchor, DEFAULT_UI_LINE_HEIGHT_RATIO,
 };
 use cuteui::fonts::{Properties, Weight};
 use cuteui::platform::{Cursor, LineStyle};
@@ -34,6 +31,8 @@ use cuteui::{
     AppContext, Entity, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle,
 };
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::vec2f;
 
 use crate::ai::agent::conversation::{
     AIConversation, AIConversationId, ConversationStatus, StatusColorStyle,
@@ -52,9 +51,7 @@ use crate::ai::blocklist::agent_view::{
 use crate::ai::blocklist::orchestration_topology::{
     aggregated_orchestrator_status, descendant_conversation_ids_in_spawn_order,
 };
-use crate::ai::blocklist::telemetry::{
-    PillBarActionKind, PillBarPillKind, PillSwitchOutcome,
-};
+use crate::ai::blocklist::telemetry::{PillBarActionKind, PillBarPillKind, PillSwitchOutcome};
 use crate::ai::blocklist::{BlocklistAIHistoryEvent, BlocklistAIHistoryModel};
 use crate::ai::harness_display;
 use crate::menu::{Event as MenuEvent, Menu, MenuItem, MenuItemFields};
@@ -1472,7 +1469,9 @@ fn render_hover_card(
     // Harness chip: prefer the spawn-time `orchestration_harness_type`
     // so child agents report their harness immediately; fall back to
     // Oz so the chip slot stays populated.
-    let harness = conversation.orchestration_harness().unwrap_or(Harness::Claude);
+    let harness = conversation
+        .orchestration_harness()
+        .unwrap_or(Harness::Claude);
     let harness_icon = harness_display::icon_for(harness);
     let harness_label = harness_display::display_name(harness).to_string();
     let harness_color = harness_display::brand_color(harness).unwrap_or(sub_text);
@@ -2212,4 +2211,3 @@ fn render_avatar_disc(
         .with_child(glyph_centered)
         .finish()
 }
-

@@ -1,5 +1,3 @@
-use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::vec2f;
 use cute_core::ui::theme::color::internal_colors;
 use cuteui::elements::{
     Border, ChildAnchor, ConstrainedBox, Container, CornerRadius, Expanded, Flex, Hoverable,
@@ -10,6 +8,8 @@ use cuteui::prelude::{Align, CrossAxisAlignment};
 use cuteui::text_layout::ClipConfig;
 use cuteui::ui_components::components::UiComponent;
 use cuteui::{AppContext, Element, SingletonEntity as _};
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::vec2f;
 
 use crate::ai::llms::LLMSpec;
 use crate::appearance::Appearance;

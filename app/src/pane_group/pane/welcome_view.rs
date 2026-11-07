@@ -2,7 +2,6 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use itertools::Itertools as _;
 use cute_core::context_flag::ContextFlag;
 use cute_core::ui::appearance::Appearance;
 use cuteui::elements::{
@@ -14,6 +13,7 @@ use cuteui::{
     AppContext, Element, Entity, ModelHandle, SingletonEntity as _, TypedActionView, View,
     ViewContext, ViewHandle, WindowId,
 };
+use itertools::Itertools as _;
 
 use crate::code_review::diff_state::GitDeltaPreference;
 use crate::code_review::telemetry_event::CodeReviewPaneEntrypoint;

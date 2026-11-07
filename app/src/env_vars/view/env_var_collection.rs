@@ -1,4 +1,3 @@
-use pathfinder_geometry::vector::{vec2f, Vector2F};
 use cuteui::clipboard::ClipboardContent;
 use cuteui::elements::{
     Align, AnchorPair, ChildAnchor, Clipped, ClippedScrollStateHandle, ClippedScrollable,
@@ -15,24 +14,24 @@ use cuteui::{
     id, AppContext, BlurContext, Element, Entity, FocusContext, ModelAsRef, ModelHandle,
     SingletonEntity, TypedActionView, View, ViewContext, ViewHandle, WindowId,
 };
+use pathfinder_geometry::vector::{vec2f, Vector2F};
 
 use super::command_dialog::EnvVarCommandDialog;
 use super::menus::Menus;
 use crate::ai::blocklist::block::secret_redaction::find_secrets_in_text_with_levels;
-use crate::local_storage_types::breadcrumbs::ContainingObject;
-use crate::local_storage_types::model::persistence::{CloudModel, CloudModelEvent};
-use crate::local_storage_types::Owner;
-use crate::local_storage_types::sharing::{ContentEditability, ShareableObject};
 use crate::editor::EditorView;
 use crate::env_vars::active_env_var_collection_data::{
     ActiveEnvVarCollection, ActiveEnvVarCollectionData, ActiveEnvVarCollectionDataEvent,
     SavingStatus, TrashStatus,
 };
 use crate::env_vars::{
-    CloudEnvVarCollection, EnvVar, EnvVarCollection,
-    EnvVarCollectionType, EnvVarValue,
+    CloudEnvVarCollection, EnvVar, EnvVarCollection, EnvVarCollectionType, EnvVarValue,
 };
 use crate::external_secrets::SecretManager;
+use crate::local_storage_types::breadcrumbs::ContainingObject;
+use crate::local_storage_types::model::persistence::{CloudModel, CloudModelEvent};
+use crate::local_storage_types::sharing::{ContentEditability, ShareableObject};
+use crate::local_storage_types::Owner;
 use crate::menu::MenuItem;
 use crate::network::{NetworkStatus, NetworkStatusEvent};
 use crate::pane_group::focus_state::PaneFocusHandle;
@@ -619,7 +618,10 @@ impl EnvVarCollectionView {
         ToastStack::handle(ctx).update(ctx, |toast_stack, ctx| {
             toast_stack.add_ephemeral_toast_by_type(ToastType::CloudObjectNotFound, window_id, ctx);
         });
-        log::warn!("无法加载环境变量集合 {:?} - 云端同步功能已禁用", env_var_collection_id);
+        log::warn!(
+            "无法加载环境变量集合 {:?} - 云端同步功能已禁用",
+            env_var_collection_id
+        );
     }
 
     pub fn load(&mut self, env_var_collection: CloudEnvVarCollection, ctx: &mut ViewContext<Self>) {
@@ -1310,9 +1312,11 @@ impl View for EnvVarCollectionView {
                     .finish(),
             )
             .with_child(
-                Container::new(self.render_variables_section_header(editability.clone(), appearance))
-                    .with_margin_bottom(SECTION_SPACING)
-                    .finish(),
+                Container::new(
+                    self.render_variables_section_header(editability.clone(), appearance),
+                )
+                .with_margin_bottom(SECTION_SPACING)
+                .finish(),
             )
             .with_child(
                 Flex::column()

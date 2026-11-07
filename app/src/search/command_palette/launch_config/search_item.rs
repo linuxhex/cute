@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
+use cuteui::{AppContext, Element, SingletonEntity};
 use fuzzy_match::FuzzyMatchResult;
 use ordered_float::OrderedFloat;
-use cuteui::{AppContext, Element, SingletonEntity};
 
 use crate::appearance::Appearance;
 use crate::launch_configs::launch_config::LaunchConfig;

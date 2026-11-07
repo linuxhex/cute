@@ -5,7 +5,6 @@ use std::io::Write as _;
 
 use anyhow::anyhow;
 use comfy_table::Cell;
-use serde::Serialize;
 use cute_cli::agent::{
     AgentCreateArgs, AgentDeleteArgs, AgentGetArgs, AgentListArgs, AgentSortByArg, AgentUpdateArgs,
     OutputFormat,
@@ -14,6 +13,7 @@ use cute_cli::json_filter::JsonOutput;
 use cute_cli::SortOrderArg;
 use cuteui::platform::TerminationMode;
 use cuteui::{AppContext, ModelContext, SingletonEntity};
+use serde::Serialize;
 
 use super::output::TableFormat;
 use crate::server::server_api::ai::{
@@ -509,4 +509,3 @@ impl cuteui::Entity for AgentManagementRunner {
 }
 
 impl SingletonEntity for AgentManagementRunner {}
-

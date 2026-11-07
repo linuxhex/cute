@@ -4,8 +4,6 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use chrono::Utc;
-use itertools::Itertools as _;
-use pathfinder_geometry::vector::vec2f;
 use cute_core::context_flag::ContextFlag;
 use cute_core::features::FeatureFlag;
 use cuteui::elements::{
@@ -21,6 +19,8 @@ use cuteui::{
     AppContext, Element, Entity, FocusContext, ModelHandle, SingletonEntity, TypedActionView,
     ViewContext, ViewHandle,
 };
+use itertools::Itertools as _;
+use pathfinder_geometry::vector::vec2f;
 
 use super::super::palette_styles as styles;
 use crate::appearance::Appearance;
@@ -61,7 +61,6 @@ const PALETTE_LIST_SAVE_POSITION_ID: &str = "welcome_palette:list";
 const MAX_SEARCH_RESULTS: usize = 250;
 
 const MAX_PROJECTS_IN_ZERO_STATE: usize = 4;
-
 
 #[derive(Debug)]
 pub enum Action {
@@ -561,7 +560,6 @@ impl WelcomePalette {
             }
         };
 
-
         self.state_handles.clipped_scroll_state = Default::default();
         self.reset(ctx);
 
@@ -806,7 +804,6 @@ impl WelcomePalette {
         action: &dyn cuteui::Action,
         ctx: &mut ViewContext<Self>,
     ) {
-
         let (window_id, view_id) = match self.binding_source.as_ref(ctx) {
             BindingSource::View {
                 window_id, view_id, ..

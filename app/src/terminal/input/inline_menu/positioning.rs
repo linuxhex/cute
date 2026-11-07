@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 
-use settings::Setting as _;
 use cute_core::features::FeatureFlag;
 use cuteui::units::{IntoPixels, Pixels};
 use cuteui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity, WindowId};
+use settings::Setting as _;
 
 use super::styles::{HEADER_BORDER, HEADER_ROW_HEIGHT};
 use crate::ai::blocklist::agent_view::AgentViewController;

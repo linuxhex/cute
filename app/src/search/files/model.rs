@@ -3,11 +3,11 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use cuteui::{AppContext, Entity, ModelContext, SingletonEntity};
 use fuzzy_match::{
     contains_wildcards, match_indices_case_insensitive, match_wildcard_pattern_case_insensitive,
     FuzzyMatchResult,
 };
-use cuteui::{AppContext, Entity, ModelContext, SingletonEntity};
 
 cfg_if::cfg_if! {
     if #[cfg(feature = "local_fs")] {
@@ -604,4 +604,3 @@ impl SingletonEntity for FileSearchModel {}
 impl Entity for FileSearchModel {
     type Event = ();
 }
-

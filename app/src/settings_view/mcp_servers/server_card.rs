@@ -1,5 +1,3 @@
-use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
-use pathfinder_color::ColorU;
 use cute_core::features::FeatureFlag;
 use cute_core::ui::external_product_icon::ExternalProductIcon;
 use cute_core::ui::icons::{Icon, ICON_DIMENSIONS};
@@ -18,6 +16,8 @@ use cuteui::ui_components::chip::Chip;
 use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use cuteui::ui_components::switch::SwitchStateHandle;
 use cuteui::{AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext};
+use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
+use pathfinder_color::ColorU;
 
 use crate::ai::mcp::templatable::CloudTemplatableMCPServer;
 use crate::ai::mcp::{MCPServerState, TemplatableMCPServerManager};

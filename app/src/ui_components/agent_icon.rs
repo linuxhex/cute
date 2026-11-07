@@ -196,4 +196,3 @@ pub(crate) fn agent_icon_variant_for_run(
         },
     }
 }
-

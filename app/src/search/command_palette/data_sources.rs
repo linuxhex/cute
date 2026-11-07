@@ -8,10 +8,10 @@ use cuteui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity};
 
 use crate::search::action::CommandBindingDataSource;
 use crate::search::binding_source::BindingSource;
-use crate::search::command_palette::mixer::{CommandPaletteItemAction, ItemSummary};
 use crate::search::command_palette::mixer::CommandPaletteMixer;
-use crate::search::command_palette::{launch_config, navigation, tabs};
+use crate::search::command_palette::mixer::{CommandPaletteItemAction, ItemSummary};
 use crate::search::command_palette::new_session::NewSessionDataSource;
+use crate::search::command_palette::{launch_config, navigation, tabs};
 use crate::search::data_source::QueryResult;
 use crate::search::files::model::FileSearchModel;
 use crate::search::mixer::AddAsyncSourceOptions;
@@ -222,20 +222,14 @@ impl DataSourceStore {
                 };
                 Some(QueryResult::from(search_item))
             }
-            ItemSummary::Project { path: _ } => {
-                None
-            }
-            ItemSummary::Conversation { .. } | ItemSummary::NewConversation | ItemSummary::ForkConversation => {
-                None
-            }
+            ItemSummary::Project { path: _ } => None,
+            ItemSummary::Conversation { .. }
+            | ItemSummary::NewConversation
+            | ItemSummary::ForkConversation => None,
 
-            ItemSummary::NoOp => {
-                None
-            }
+            ItemSummary::NoOp => None,
 
-            ItemSummary::Tab { .. } => {
-                None
-            }
+            ItemSummary::Tab { .. } => None,
         }
     }
 

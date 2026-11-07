@@ -26,7 +26,13 @@ impl AgentGroupPane {
         let pane_configuration = agent_group_view.as_ref(ctx).pane_configuration();
         let pane_view = ctx.add_typed_action_view(|ctx| {
             let pane_id = PaneId::from_agent_group_pane_ctx(ctx);
-            PaneView::new(pane_id, agent_group_view, (), pane_configuration.clone(), ctx)
+            PaneView::new(
+                pane_id,
+                agent_group_view,
+                (),
+                pane_configuration.clone(),
+                ctx,
+            )
         });
         Self {
             view: pane_view,
@@ -40,7 +46,13 @@ impl AgentGroupPane {
         let pane_configuration = agent_group_view.as_ref(ctx).pane_configuration();
         let pane_view = ctx.add_typed_action_view(|ctx| {
             let pane_id = PaneId::from_agent_group_pane_ctx(ctx);
-            PaneView::new(pane_id, agent_group_view, (), pane_configuration.clone(), ctx)
+            PaneView::new(
+                pane_id,
+                agent_group_view,
+                (),
+                pane_configuration.clone(),
+                ctx,
+            )
         });
         Self {
             view: pane_view,
@@ -93,7 +105,13 @@ impl PaneContent for AgentGroupPane {
     fn snapshot(&self, ctx: &AppContext) -> LeafContents {
         // 记住这个 pane 属于哪个群。群名是打开其 JSON 存档的唯一键，
         // 丢掉它等于把整个群的成员和消息一起丢掉。
-        let group_name = self.view.as_ref(ctx).child(ctx).as_ref(ctx).group_name().to_string();
+        let group_name = self
+            .view
+            .as_ref(ctx)
+            .child(ctx)
+            .as_ref(ctx)
+            .group_name()
+            .to_string();
         LeafContents::AgentGroup(AgentGroupPaneSnapshot {
             // 真实节点 id 由持久化层在写入时补齐，这里保留字段以兼容既有结构。
             pane_node_id: 0,

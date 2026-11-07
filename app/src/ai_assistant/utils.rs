@@ -1,6 +1,3 @@
-/// Common functionality used across different AI Assistant components.
-use markdown_parser::{parse_markdown, CodeBlockText, FormattedText, FormattedTextLine};
-use pathfinder_color::ColorU;
 use cuteui::elements::{
     ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Flex, HighlightedHyperlink, Icon,
     MainAxisAlignment, MainAxisSize, MouseStateHandle, ParentElement, Radius, Text,
@@ -9,6 +6,9 @@ use cuteui::platform::Cursor;
 use cuteui::ui_components::button::ButtonVariant;
 use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use cuteui::{AppContext, Element, ModelHandle};
+/// Common functionality used across different AI Assistant components.
+use markdown_parser::{parse_markdown, CodeBlockText, FormattedText, FormattedTextLine};
+use pathfinder_color::ColorU;
 
 use super::panel::AIAssistantAction;
 use super::requests::Requests;
@@ -471,4 +471,3 @@ fn translate_formatted_text_into_markdown_segments(
 
     markdown_segments
 }
-

@@ -6,15 +6,10 @@ use std::io;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::thread;
 use std::time::Duration;
 
 use ai::skills::ParsedSkill;
 use anyhow::{anyhow, Context as _};
-use futures::channel::oneshot;
-use futures::FutureExt as _;
-use oneshot::Canceled;
-use uuid::Uuid;
 use cute_cli::agent::{Harness, OutputFormat};
 use cute_cli::mcp::MCPSpec;
 use cute_cli::share::ShareRequest;
@@ -24,12 +19,13 @@ use cute_graphql::ai::AgentTaskState;
 use cute_managed_secrets::ManagedSecretValue;
 use cuteui::r#async::{FutureExt, TimeoutError};
 use cuteui::{AppContext, Entity, ModelContext, ModelHandle, ModelSpawner, SingletonEntity};
+use futures::channel::oneshot;
+use futures::FutureExt as _;
+use oneshot::Canceled;
+use uuid::Uuid;
 
 use crate::ai::agent::conversation::AIConversationId;
-use crate::ai::agent::{
-    CancellationReason,
-    RenderableAIError,
-};
+use crate::ai::agent::{CancellationReason, RenderableAIError};
 use crate::ai::agent_sdk::driver::harness::{
     harness_model_env_vars, task_env_vars, HarnessCleanupDisposition, HarnessKind, HarnessRunner,
     ResumePayload, SavePoint, ThirdPartyHarness, ThirdPartyHarnessTelemetryEvent,
@@ -45,7 +41,6 @@ use crate::ai::blocklist::BlocklistAIHistoryModel;
 use crate::ai::cloud_environments::{
     AmbientAgentEnvironment, CloudAmbientAgentEnvironment, GithubRepo,
 };
-use crate::local_storage_types::{CloudObject, CloudObjectLookup};
 use crate::ai::llms::LLMId;
 use crate::ai::mcp::parsing::{normalize_mcp_json, resolve_json, ParsedTemplatableMCPServerResult};
 use crate::ai::mcp::{
@@ -53,6 +48,7 @@ use crate::ai::mcp::{
 };
 use crate::ai::skills::resolve_skill_repos;
 use crate::auth::AuthStateProvider;
+use crate::local_storage_types::{CloudObject, CloudObjectLookup};
 use crate::server::server_api::ai::AIClient;
 use crate::server::server_api::harness_support::{
     HarnessSupportClient, ResolvePromptAttachedSkill, ResolvePromptRequest,
@@ -139,30 +135,42 @@ impl<T: Send + 'static> IdleTimeoutSender<T> {
     }
 
     /// End the run after `timeout` by sending `value`, unless cancelled before then.
-    fn end_run_after(&self, timeout: Duration, value: T) {
+    ///
+    /// 定时任务跑在 background executor（tokio 线程池）上：此前每次排定时器
+    /// 都裸起一个 OS 线程睡满整个 idle 超时（可达数分钟），多 agent 会话
+    /// 反复触发时线程持续堆积。async Timer 由 executor 调度，零新增线程。
+    fn end_run_after(
+        &self,
+        executor: &cuteui::r#async::executor::Background,
+        timeout: Duration,
+        value: T,
+    ) {
         // Increment the generation counter to invalidate any existing timers,
         // then capture the new generation for our timer to check against.
         let current_gen = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
         let tx_cell = Arc::clone(&self.tx_cell);
         let generation = Arc::clone(&self.generation);
 
-        // Spawn a background thread that will complete the oneshot after the idle timeout,
-        // unless a follow-up query resets the timer (by bumping the generation counter).
-        thread::spawn(move || {
-            thread::sleep(timeout);
+        // Spawn a background task that will complete the oneshot after the idle
+        // timeout, unless a follow-up query resets the timer (by bumping the
+        // generation counter).
+        executor
+            .spawn(async move {
+                cuteui::r#async::Timer::after(timeout).await;
 
-            // Check if our timer generation is still current. If not, a follow-up
-            // query or other activity has "cancelled" this timer by bumping the generation.
-            if generation.load(Ordering::SeqCst) != current_gen {
-                return;
-            }
-            if let Ok(mut guard) = tx_cell.lock() {
-                if let Some(sender) = guard.take() {
-                    // Send the value after the idle timeout expires.
-                    let _ = sender.send(value);
+                // Check if our timer generation is still current. If not, a follow-up
+                // query or other activity has "cancelled" this timer by bumping the generation.
+                if generation.load(Ordering::SeqCst) != current_gen {
+                    return;
                 }
-            }
-        });
+                if let Ok(mut guard) = tx_cell.lock() {
+                    if let Some(sender) = guard.take() {
+                        // Send the value after the idle timeout expires.
+                        let _ = sender.send(value);
+                    }
+                }
+            })
+            .detach();
     }
 
     /// Cancel any pending idle timers.
@@ -242,7 +250,6 @@ pub struct AgentDriver {
 
     // The conversation ID to continue (if provided) - used only during construction.
     // Stored temporarily via conversation_restoration in TerminalDriverOptions.
-
     /// If set, a third-party-harness conversation to resume. Consumed when
     /// preparing the harness runner and cleared afterward.
     resume_payload: Option<ResumePayload>,
@@ -811,9 +818,7 @@ impl AgentDriver {
         foreground: &ModelSpawner<Self>,
     ) -> Result<GlobalSkillResolution, AgentDriverError> {
         if !FeatureFlag::OzPlatformSkills.is_enabled() {
-            return Ok(GlobalSkillResolution {
-                repos: Vec::new(),
-            });
+            return Ok(GlobalSkillResolution { repos: Vec::new() });
         }
 
         let raw_global_specs = foreground
@@ -1507,7 +1512,7 @@ impl AgentDriver {
                                     "Ambient agent CLI lifecycle: event=idle_timeout_scheduled task_id={:?} terminal_view_id={terminal_view_id:?} timeout={idle_timeout:?}",
                                     me.task_id
                                 );
-                                harness_exit.end_run_after(idle_timeout, ());
+                                harness_exit.end_run_after(&ctx.background_executor(), idle_timeout, ());
                             } else {
                                 log::info!(
                                     "Ambient agent CLI lifecycle: event=run_completion_immediate task_id={:?} terminal_view_id={terminal_view_id:?}",
@@ -1600,10 +1605,7 @@ impl AgentDriver {
 
     /// Perform cleanup after the agent has finished running.
     async fn cleanup(spawner: ModelSpawner<Self>) {
-        let Ok(task_id) = spawner
-            .spawn(|me, _| me.task_id.clone())
-            .await
-        else {
+        let Ok(task_id) = spawner.spawn(|me, _| me.task_id.clone()).await else {
             log::error!("Unable to retrieve task_id for cleanup");
             return;
         };
@@ -1781,4 +1783,3 @@ fn write_session_joined(join_url: &str, output_format: OutputFormat) {
     })
     .context("Failed to write shared session event"));
 }
-

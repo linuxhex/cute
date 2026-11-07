@@ -1,9 +1,9 @@
 use std::iter::Peekable;
 
-use itertools::Either;
 use cuteui::text::word_boundaries::WordBoundariesApproach;
 use cuteui::text::words::is_subword_boundary_char;
 use cuteui::text::TextBuffer;
+use itertools::Either;
 
 use super::{CharOffset, Point};
 
@@ -302,4 +302,3 @@ impl CharWindow {
         self.window.get(2).unwrap_or(&None).to_owned()
     }
 }
-

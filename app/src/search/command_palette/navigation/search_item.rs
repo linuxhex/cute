@@ -1,6 +1,6 @@
-use ordered_float::OrderedFloat;
 use cuteui::elements::Container;
 use cuteui::{AppContext, Element, SingletonEntity};
+use ordered_float::OrderedFloat;
 
 use crate::appearance::Appearance;
 use crate::pane_group::PaneId;
@@ -11,8 +11,8 @@ use crate::search::command_palette::render_util::render_search_item_icon;
 use crate::search::item::IconLocation;
 use crate::search::result_renderer::ItemHighlightState;
 // Session navigation types are now exported from crate root
-use crate::SessionNavigationData;
 use crate::ui_components::icons::Icon;
+use crate::SessionNavigationData;
 
 /// Search item to render a session within the command palette.
 pub struct SearchItem {

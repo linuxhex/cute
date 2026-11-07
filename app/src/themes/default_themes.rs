@@ -1,12 +1,12 @@
 use asset_macro::bundled_or_fetched_asset;
-use pathfinder_color::ColorU;
 use cute_core::ui::color::blend::Blend;
 use cute_core::ui::color::{coloru_with_opacity, OPAQUE};
 use cute_core::ui::theme::color::CustomDetails;
 use cute_core::ui::theme::{
-    AnsiColor, AnsiColors, Details, Fill, HorizontalGradient, Image, TerminalColors,
-    VerticalGradient, CuteTheme,
+    AnsiColor, AnsiColors, CuteTheme, Details, Fill, HorizontalGradient, Image, TerminalColors,
+    VerticalGradient,
 };
+use pathfinder_color::ColorU;
 
 const DARK_MODE_NORMAL_COLORS: AnsiColors = AnsiColors::new(
     AnsiColor::from_u32(0x616161FF),

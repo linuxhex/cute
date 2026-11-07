@@ -1,6 +1,6 @@
+use cute_core::telemetry::{EnablementState, TelemetryEvent, TelemetryEventDesc};
 use serde_json::{json, Value};
 use strum_macros::{EnumDiscriminants, EnumIter};
-use cute_core::telemetry::{EnablementState, TelemetryEvent, TelemetryEventDesc};
 
 use crate::features::FeatureFlag;
 
@@ -466,9 +466,7 @@ impl TelemetryEventDesc for CliTelemetryEventDiscriminants {
 
     fn enablement_state(&self) -> EnablementState {
         match self {
-            Self::FederateIssueToken | Self::FederateIssueGcpToken => {
-                EnablementState::Disabled
-            }
+            Self::FederateIssueToken | Self::FederateIssueGcpToken => EnablementState::Disabled,
             Self::HarnessSupportPing
             | Self::HarnessSupportReportArtifact
             | Self::HarnessSupportNotifyUser
@@ -476,14 +474,14 @@ impl TelemetryEventDesc for CliTelemetryEventDiscriminants {
             Self::ArtifactUpload | Self::ArtifactGet | Self::ArtifactDownload => {
                 EnablementState::Flag(FeatureFlag::ArtifactCommand)
             }
-            Self::ApiKeyList | Self::ApiKeyCreate | Self::ApiKeyExpire => {
-                EnablementState::Disabled
-            }
+            Self::ApiKeyList | Self::ApiKeyCreate | Self::ApiKeyExpire => EnablementState::Disabled,
             Self::RunMessageWatch
             | Self::RunMessageSend
             | Self::RunMessageList
             | Self::RunMessageRead
-            | Self::RunMessageMarkDelivered => EnablementState::ChannelSpecific { channels: vec![] },
+            | Self::RunMessageMarkDelivered => {
+                EnablementState::ChannelSpecific { channels: vec![] }
+            }
             _ => EnablementState::Always,
         }
     }

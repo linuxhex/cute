@@ -6,18 +6,18 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use futures::stream::AbortHandle;
-use itertools::Itertools;
-use pathfinder_color::ColorU;
-use rangemap::RangeMap;
-use similar::{ChangeTag, DiffOp, TextDiff};
-use string_offset::CharOffset;
 use cute_core::ui::theme::{AnsiColorIdentifier, Fill};
 use cute_editor::content::edit::TemporaryBlock;
 use cute_editor::content::version::BufferVersion;
 use cute_editor::multiline::{AnyMultilineString, MultilineStr, MultilineString, LF};
 use cute_editor::render::model::{Decoration, LineCount, LineDecoration};
 use cuteui::{Entity, ModelContext};
+use futures::stream::AbortHandle;
+use itertools::Itertools;
+use pathfinder_color::ColorU;
+use rangemap::RangeMap;
+use similar::{ChangeTag, DiffOp, TextDiff};
+use string_offset::CharOffset;
 
 use super::super::DiffResult;
 use crate::appearance::Appearance;
@@ -814,4 +814,3 @@ fn record_inline_diff_as_changes(
 impl Entity for DiffModel {
     type Event = DiffModelEvent;
 }
-

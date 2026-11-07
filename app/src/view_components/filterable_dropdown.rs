@@ -1,4 +1,3 @@
-use std::marker::PhantomData;
 use cute_editor::editor::NavigationKey;
 use cuteui::elements::{
     Align, Border, ChildAnchor, ChildView, Clipped, ConstrainedBox, Container, CornerRadius,
@@ -14,6 +13,7 @@ use cuteui::{
     AppContext, BlurContext, Entity, FocusContext, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle, WeakViewHandle,
 };
+use std::marker::PhantomData;
 
 use super::dropdown::{
     DropdownAction, DropdownItem, DropdownItemAction, MenuHeaderTextFormatter, DROPDOWN_PADDING,

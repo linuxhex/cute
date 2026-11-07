@@ -1,6 +1,7 @@
 // Suppress warnings about rustdoc style.
 #![allow(clippy::doc_lazy_continuation)]
 
+mod adaptive_throttle;
 mod ai;
 mod alloc;
 #[cfg(target_os = "macos")]
@@ -9,6 +10,8 @@ mod app_services;
 mod app_state;
 mod auth;
 mod banner;
+#[cfg(feature = "openbot")]
+pub mod bot;
 mod chip_configurator;
 mod code;
 mod code_review;
@@ -19,10 +22,10 @@ mod completer;
 mod context_chips;
 #[cfg(enable_crash_recovery)]
 mod crash_recovery;
+mod cute_managed_paths_watcher;
 mod debug_dump;
 mod default_terminal;
 mod download_method;
-mod local_storage_types;
 #[cfg(windows)]
 mod dynamic_libraries;
 mod env_vars;
@@ -34,6 +37,7 @@ mod gpu_state;
 mod input_classifier;
 mod interval_timer;
 mod linear;
+mod local_storage_types;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 mod login_item;
 mod menu;
@@ -59,7 +63,6 @@ mod suggestions;
 mod system;
 mod tab;
 mod throttle;
-mod adaptive_throttle;
 mod tracing;
 mod ui_components;
 mod undo_close;
@@ -68,7 +71,6 @@ mod user_config;
 pub mod util;
 mod view_components;
 mod vim_registers;
-mod cute_managed_paths_watcher;
 mod window_settings;
 
 // PLEASE DO NOT ADD MORE PUBLIC MODULES!
@@ -86,15 +88,15 @@ pub mod input_suggestions;
 pub mod keyboard;
 pub mod launch_configs;
 pub mod pane_group;
-mod welcome_tips;
-mod session_ids;
 pub mod root_view;
 pub mod search;
+mod session_ids;
 pub mod settings;
 pub mod settings_view;
 pub mod tab_configs;
 pub mod terminal;
 pub mod themes;
+mod welcome_tips;
 use ::ai::index::full_source_code_embedding::manager::{
     CodebaseIndexManager, CodebaseIndexManagerConfig,
 };
@@ -114,6 +116,8 @@ use auth::auth_state::{AuthState, AuthStateProvider};
 use code::editor_management::CodeManager;
 use code::opened_files::OpenedFilesModel;
 use code_review::GlobalCodeReviewModel;
+use cute_cli::agent::AgentCommand;
+use cute_cli::{CliCommand, GlobalOptions};
 use quit_warning::UnsavedStateSummary;
 #[cfg(feature = "local_fs")]
 use repo_metadata::{
@@ -128,8 +132,6 @@ use terminal::keys_settings::KeysSettings;
 #[cfg(all(not(target_family = "wasm"), feature = "local_tty"))]
 use terminal::local_shell::LocalShellState;
 pub use util::bindings::cmd_or_ctrl_shift;
-use cute_cli::agent::AgentCommand;
-use cute_cli::{CliCommand, GlobalOptions};
 #[cfg(feature = "local_fs")]
 use watcher::HomeDirectoryWatcher;
 
@@ -151,6 +153,8 @@ use anyhow::Context;
 use anyhow::{anyhow, Result};
 use appearance::{Appearance, AppearanceManager};
 use channel::ChannelState;
+pub use cute_core::errors::{report_error, report_if_error};
+use cute_core::execution_mode::{AppExecutionMode, ExecutionMode};
 use interval_timer::IntervalTimer;
 use itertools::Itertools;
 use server::server_api::ServerApiProvider;
@@ -158,8 +162,6 @@ use settings::{ExtraMetaKeys, PrivacySettings};
 use terminal::input;
 use terminal::session_settings::SessionSettings;
 use url::Url;
-pub use cute_core::errors::{report_error, report_if_error};
-use cute_core::execution_mode::{AppExecutionMode, ExecutionMode};
 // Re-export the debounce function to simplify imports.
 pub use cute_core::r#async::debounce;
 use cute_core::user_preferences::GetUserPreferences as _;
@@ -168,10 +170,10 @@ pub use cute_core::{safe_debug, safe_error, safe_info, safe_warn};
 #[cfg(feature = "local_fs")]
 use cute_files::FileModel;
 use cute_logging::LogDestination;
-use cuteui::TestDriver;
 use cuteui::platform::app::ApproveTerminateResult;
 use cuteui::platform::TerminationMode;
 use cuteui::windowing::state::ApplicationStage;
+use cuteui::TestDriver;
 use cuteui::{App, AppContext, Event, SingletonEntity, WindowId};
 use window_settings::WindowSettings;
 use workflows::manager::WorkflowManager;
@@ -190,9 +192,6 @@ use crate::ai::restored_conversations::RestoredAgentConversations;
 use crate::ai::skills::SkillManager;
 use crate::ai::AIRequestUsageModel;
 use crate::app_state::AppState;
-use crate::local_storage_types::model::actions::ObjectActions;
-use crate::local_storage_types::model::persistence::CloudModel;
-use crate::local_storage_types::model::view::CloudViewModel;
 use crate::code::global_buffer_model::GlobalBufferModel;
 #[cfg(feature = "local_fs")]
 use crate::code::language_server_shutdown_manager::LanguageServerShutdownManager;
@@ -200,51 +199,56 @@ use crate::context_chips::prompt::Prompt;
 use crate::default_terminal::DefaultTerminal;
 use crate::env_vars::manager::EnvVarCollectionManager;
 pub use crate::global_resource_handles::{GlobalResourceHandles, GlobalResourceHandlesProvider};
-pub use crate::local_storage_types::CloudObjectTypeAndId;
-pub use crate::local_storage_types::CuteDriveItem;
+use crate::local_storage_types::model::actions::ObjectActions;
+use crate::local_storage_types::model::persistence::CloudModel;
+use crate::local_storage_types::model::view::CloudViewModel;
 pub use crate::local_storage_types::models::CloudFolder;
 pub use crate::local_storage_types::models::CloudFolderModel;
+pub use crate::local_storage_types::CloudObjectTypeAndId;
 pub use crate::local_storage_types::ContentEditability;
+pub use crate::local_storage_types::CuteDriveItem;
 pub use crate::local_storage_types::DriveIndexVariant;
-pub use crate::local_storage_types::UserWorkspaces;
-pub use crate::local_storage_types::UserWorkspacesEvent;
-pub use crate::local_storage_types::SharedSessionStatus;
 pub use crate::local_storage_types::IsSharedSessionCreator;
 pub use crate::local_storage_types::SharedSessionSource;
+pub use crate::local_storage_types::SharedSessionStatus;
+pub use crate::local_storage_types::UserWorkspaces;
+pub use crate::local_storage_types::UserWorkspacesEvent;
 // Cute: session-sharing-protocol已删除，SessionSourceType类型已在local_storage_types中定义
-pub use crate::local_storage_types::SessionSourceType;
-pub use crate::local_storage_types::UserProfiles;
-pub use crate::local_storage_types::UserProfile;
-pub use crate::local_storage_types::ObjectIdType;
-pub use crate::local_storage_types::WorkspaceUid;
-pub use crate::settings::AdminEnablementSetting;
-pub use crate::local_storage_types::WorkspaceMetadata;
-pub use crate::local_storage_types::TeamMember;
-pub use crate::local_storage_types::OpenCuteDriveObjectSettings;
 pub use crate::local_storage_types::GenericStringObjectId;
-pub use crate::local_storage_types::GENERIC_STRING_OBJECT_PREFIX;
 pub use crate::local_storage_types::NotebookId;
+pub use crate::local_storage_types::ObjectIdType;
+pub use crate::local_storage_types::OpenCuteDriveObjectSettings;
+pub use crate::local_storage_types::SessionSourceType;
+pub use crate::local_storage_types::TeamMember;
+pub use crate::local_storage_types::UserProfile;
+pub use crate::local_storage_types::UserProfiles;
+pub use crate::local_storage_types::WorkspaceMetadata;
+pub use crate::local_storage_types::WorkspaceUid;
+pub use crate::local_storage_types::GENERIC_STRING_OBJECT_PREFIX;
+pub use crate::settings::AdminEnablementSetting;
 
 // Session navigation types (moved from session_management module)
-pub use crate::local_storage_types::{
-    SessionNavigationData, TabNavigationData, RunningSessionSummary, SessionSource, CommandContext,
-    CuteDriveItemId, SessionNavigationPromptElements, PromptGrid, PromptChipSnapshot,
+pub use crate::local_storage_types::model::actions::{
+    ObjectAction, ObjectActionHistory, ObjectActionSubtype, ObjectActionType,
 };
-pub use crate::local_storage_types::models::CloudWorkflow;
 pub use crate::local_storage_types::models::CloudNotebook;
-pub use cute_server_client::cloud_object::Owner;
+pub use crate::local_storage_types::models::CloudWorkflow;
+pub use crate::local_storage_types::{
+    CommandContext, CuteDriveItemId, PromptChipSnapshot, PromptGrid, RunningSessionSummary,
+    SessionNavigationData, SessionNavigationPromptElements, SessionSource, TabNavigationData,
+};
 pub use cute_server_client::cloud_object::CloudObjectSyncStatus;
-pub use crate::local_storage_types::model::actions::{ObjectActionType, ObjectActionSubtype, ObjectAction, ObjectActionHistory};
+pub use cute_server_client::cloud_object::Owner;
 
-pub use crate::local_storage_types::UpdateManager;
-pub use crate::local_storage_types::CloudObjectMetadata;
-pub use crate::local_storage_types::CloudObjectStatuses;
-pub use crate::local_storage_types::CloudObjectPermissions;
-pub use crate::local_storage_types::UserProfileWithUID;
 use crate::gpu_state::GPUState;
-use crate::network::NetworkStatus;
 use crate::local_storage_types::keys::NotebookKeybindings;
+pub use crate::local_storage_types::CloudObjectMetadata;
+pub use crate::local_storage_types::CloudObjectPermissions;
+pub use crate::local_storage_types::CloudObjectStatuses;
 use crate::local_storage_types::NotebookManager;
+pub use crate::local_storage_types::UpdateManager;
+pub use crate::local_storage_types::UserProfileWithUID;
+use crate::network::NetworkStatus;
 use crate::notification::NotificationContext;
 use crate::persistence::model::AgentConversationData;
 use crate::persistence::PersistenceWriter;
@@ -263,12 +267,12 @@ use crate::terminal::cli_agent_sessions::CLIAgentSessionsModel;
 use crate::terminal::keys::TerminalKeybindings;
 use crate::terminal::resizable_data::ResizableData;
 
+use crate::cute_managed_paths_watcher::{ensure_cute_watch_roots_exist, CuteManagedPathsWatcher};
 use crate::terminal::{AudibleBell, CustomSecretRegexUpdater, History};
 use crate::undo_close::UndoCloseStack;
 use crate::user_config::CuteConfig;
 use crate::util::bindings::is_binding_cross_platform;
 use crate::vim_registers::VimRegisters;
-use crate::cute_managed_paths_watcher::{ensure_cute_watch_roots_exist, CuteManagedPathsWatcher};
 use crate::workflows::local_workflows::LocalWorkflows;
 use crate::workspace::{
     ActiveSession, OneTimeModalModel, PaneViewLocator, ToastStack, WorkspaceAction,
@@ -398,7 +402,9 @@ impl LaunchMode {
     /// Whether profiling and tracing should be initialized.
     pub(crate) fn needs_profiling(&self) -> bool {
         match self {
-            LaunchMode::App { .. } | LaunchMode::CommandLine { .. } | LaunchMode::Test { .. } => true,
+            LaunchMode::App { .. } | LaunchMode::CommandLine { .. } | LaunchMode::Test { .. } => {
+                true
+            }
         }
     }
 
@@ -609,6 +615,30 @@ fn run_internal(mut launch_mode: LaunchMode) -> Result<()> {
     }
 
     timer.mark_interval_end("LOG_FILE_SETUP_COMPLETE");
+
+    // Install panic hook to log panic details before abort
+    std::panic::set_hook(Box::new(|info| {
+        let location = info.location()
+            .map(|loc| format!("{}:{}:{}", loc.file(), loc.line(), loc.column()))
+            .unwrap_or_else(|| "unknown location".to_string());
+        
+        let message = if let Some(s) = info.payload().downcast_ref::<&str>() {
+            s.to_string()
+        } else if let Some(s) = info.payload().downcast_ref::<String>() {
+            s.clone()
+        } else {
+            "Unknown panic".to_string()
+        };
+        
+        eprintln!("\n=== PANIC DETECTED ===");
+        eprintln!("Location: {}", location);
+        eprintln!("Message: {}", message);
+        eprintln!("Backtrace:\n{:?}", std::backtrace::Backtrace::force_capture());
+        eprintln!("===================\n");
+        
+        // Also log to our log file if logging is initialized
+        log::error!("PANIC at {}: {}", location, message);
+    }));
 
     #[cfg(windows)]
     platform::windows::check_redirection_guard();
@@ -1030,7 +1060,10 @@ pub(crate) fn initialize_app(
 
     // Register CloudModel as singleton (stub implementation for local version)
     ctx.add_singleton_model(move |ctx| {
-        let model_event_sender = GlobalResourceHandlesProvider::as_ref(ctx).get().model_event_sender.clone();
+        let model_event_sender = GlobalResourceHandlesProvider::as_ref(ctx)
+            .get()
+            .model_event_sender
+            .clone();
         CloudModel::new(model_event_sender, persisted_cloud_objects, None)
     });
 
@@ -1042,7 +1075,6 @@ pub(crate) fn initialize_app(
         let manager = ::ai::api_keys::ApiKeyManager::new(ctx);
         manager
     });
-
 
     // Crash reporting has been removed; skip initialization.
     let _is_crash_reporting_enabled = false;
@@ -1149,7 +1181,6 @@ pub(crate) fn initialize_app(
                         settings.refresh_preferred_graphics_backend_dropdown(ctx);
                     })
             }
-
         });
 
         #[cfg(enable_crash_recovery)]
@@ -1389,7 +1420,6 @@ pub(crate) fn initialize_app(
     // AgentConversationsModel subscribes to UpdateManager for RTC task updates.
     ctx.add_singleton_model(AgentConversationsModel::new);
 
-
     ctx.add_singleton_model(|ctx| NotebookManager::new(ctx));
     ctx.add_singleton_model(|_| CodeManager::default());
     ctx.add_singleton_model(|_| OpenedFilesModel::new());
@@ -1465,8 +1495,7 @@ pub(crate) fn initialize_app(
     ctx.add_singleton_model(DefaultTerminal::new);
 
     ctx.add_singleton_model(|ctx| {
-        let should_restore_indices = launch_mode.supports_indexing()
-            && false; // UserWorkspaces::as_ref(ctx).is_codebase_context_enabled(ctx);
+        let should_restore_indices = launch_mode.supports_indexing() && false; // UserWorkspaces::as_ref(ctx).is_codebase_context_enabled(ctx);
         let indices_to_restore = if should_restore_indices {
             persisted_workspaces.clone()
         } else {
@@ -1518,7 +1547,52 @@ pub(crate) fn initialize_app(
         http_server::HttpServer::new(routers, ctx)
     });
 
+    // Start Telegram bot if token is configured
+    start_telegram_bot_if_configured(ctx);
+
     app_state
+}
+
+/// Start Telegram bot if token is configured in settings
+#[cfg(feature = "openbot")]
+fn start_telegram_bot_if_configured(ctx: &mut cuteui::AppContext) {
+    use crate::bot::{BotConfig, BotPlatform, TelegramBot};
+    
+    let token = std::env::var("TELEGRAM_BOT_TOKEN")
+        .ok()
+        .filter(|t| !t.trim().is_empty());
+    
+    if let Some(token) = token {
+        log::info!("Starting Telegram bot with configured token...");
+        
+        let config = BotConfig {
+            platform: BotPlatform::Telegram,
+            token,
+            allowed_groups: vec![],
+            admin_users: vec![],
+            enabled: true,
+            polling_interval: 1,
+        };
+        
+        let mut bot = TelegramBot::new(config);
+        
+        ctx.background_executor()
+            .spawn(async move {
+                if let Err(e) = bot.start().await {
+                    log::error!("Failed to start Telegram bot: {e:#}");
+                }
+            })
+            .detach();
+        
+        log::info!("Telegram bot startup initiated");
+    } else {
+        log::debug!("Telegram bot not started - set TELEGRAM_BOT_TOKEN environment variable");
+    }
+}
+
+#[cfg(not(feature = "openbot"))]
+fn start_telegram_bot_if_configured(_ctx: &mut cuteui::AppContext) {
+    log::debug!("OpenBot feature disabled - enable with --features openbot");
 }
 
 pub(crate) fn app_callbacks(is_integration_test: bool) -> cuteui::platform::AppCallbacks {
@@ -1646,7 +1720,6 @@ pub(crate) fn app_callbacks(is_integration_test: bool) -> cuteui::platform::AppC
 
             let summary = UnsavedStateSummary::for_window(window_id, ctx);
 
-
             // Don't show dialog on integration test. Machine can't press buttons.
             if !is_integration_test && summary.should_display_warning(ctx) {
                 let shown = summary
@@ -1672,7 +1745,6 @@ pub(crate) fn app_callbacks(is_integration_test: bool) -> cuteui::platform::AppC
             }
         })),
         on_should_terminate_app: Some(Box::new(move |ctx| {
-
             let summary = UnsavedStateSummary::for_app(ctx);
             // Don't show dialog on integration test. Machine can't press buttons.
             if !is_integration_test && summary.should_display_warning(ctx) {
@@ -1789,8 +1861,6 @@ pub(crate) fn app_callbacks(is_integration_test: bool) -> cuteui::platform::AppC
         ..Default::default()
     }
 }
-
-
 
 fn on_close_app_cancelled(_open_navigation_palette: bool, _ctx: &mut AppContext) {
     // RunningSessionSummary disabled

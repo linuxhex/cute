@@ -3,12 +3,12 @@ use std::path::Path;
 use std::path::PathBuf;
 
 use anyhow::anyhow;
-use ui_components::lightbox::{LightboxImage, LightboxImageSource};
 use cute_core::report_error;
 use cute_multi_agent_api as api;
 #[cfg(feature = "local_fs")]
 use cuteui::platform::SaveFilePickerConfiguration;
 use cuteui::SingletonEntity;
+use ui_components::lightbox::{LightboxImage, LightboxImageSource};
 
 use crate::local_storage_types::NotebookId;
 use crate::server::server_api::ai::ArtifactDownloadResponse;
@@ -591,4 +591,3 @@ pub fn sanitized_basename(path_or_filename: &str) -> Option<String> {
     }
     Some(file_name.to_string())
 }
-

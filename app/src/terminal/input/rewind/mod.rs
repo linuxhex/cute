@@ -5,9 +5,9 @@ mod data_source;
 mod search_item;
 mod view;
 
+use cuteui::keymap::Keystroke;
 pub use data_source::SelectRewindPoint;
 pub use view::{RewindMenuEvent, RewindMenuView};
-use cuteui::keymap::Keystroke;
 
 use crate::terminal::input::inline_menu::{
     default_navigation_message_items, InlineMenuAction, InlineMenuMessageArgs, InlineMenuType,

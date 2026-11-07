@@ -1,7 +1,7 @@
 use ai::agent::action_result::{AskUserQuestionAnswerItem, AskUserQuestionResult};
+use cuteui::{Entity, EntityId, ModelContext, SingletonEntity};
 use futures::future::BoxFuture;
 use futures::FutureExt;
-use cuteui::{Entity, EntityId, ModelContext, SingletonEntity};
 
 use super::{ActionExecution, AnyActionExecution, ExecuteActionInput, PreprocessActionInput};
 use crate::ai::agent::{AIAgentActionResultType, AIAgentActionType};
@@ -114,4 +114,3 @@ impl Default for AskUserQuestionExecutor {
 impl Entity for AskUserQuestionExecutor {
     type Event = ();
 }
-

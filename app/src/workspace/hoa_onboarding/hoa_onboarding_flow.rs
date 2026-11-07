@@ -1,10 +1,5 @@
 use std::path::PathBuf;
 
-use markdown_parser::{
-    FormattedText, FormattedTextFragment, FormattedTextLine, FormattedTextStyles, Hyperlink,
-};
-use pathfinder_color::ColorU;
-use settings::Setting;
 use cute_core::ui::theme::phenomenon::PhenomenonStyle;
 use cute_core::ui::theme::Fill;
 use cuteui::elements::{
@@ -22,6 +17,11 @@ use cuteui::{
     AppContext, Element, Entity, EventContext, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle,
 };
+use markdown_parser::{
+    FormattedText, FormattedTextFragment, FormattedTextLine, FormattedTextStyles, Hyperlink,
+};
+use pathfinder_color::ColorU;
+use settings::Setting;
 
 use super::{tab_config_step, welcome_banner};
 use crate::appearance::Appearance;

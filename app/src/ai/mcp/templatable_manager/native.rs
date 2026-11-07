@@ -5,6 +5,12 @@ use std::sync::Arc;
 
 use async_compat::CompatExt as _;
 use cfg_if::cfg_if;
+use cute_core::execution_mode::AppExecutionMode;
+use cute_core::features::FeatureFlag;
+use cute_core::safe_error;
+use cute_core::settings::Setting as _;
+use cuteui::windowing::WindowManager;
+use cuteui::{AppContext, ModelContext, SingletonEntity};
 use futures::FutureExt as _;
 use parking_lot::Mutex;
 use rmcp::transport::ConfigureCommandExt as _;
@@ -13,12 +19,6 @@ use simple_logger::manager::LogManager;
 use simple_logger::SimpleLogger;
 use tokio::io::AsyncBufReadExt as _;
 use uuid::Uuid;
-use cute_core::execution_mode::AppExecutionMode;
-use cute_core::features::FeatureFlag;
-use cute_core::safe_error;
-use cute_core::settings::Setting as _;
-use cuteui::windowing::WindowManager;
-use cuteui::{AppContext, ModelContext, SingletonEntity};
 
 use super::oauth::{self, AuthContext, FileBasedPersistedCredentialsMap, PersistedCredentialsMap};
 use super::utils::{query_resources_for, query_tools_for};
@@ -42,18 +42,18 @@ use crate::ai::mcp::{
     TemplatableMCPServer, TemplatableMCPServerInstallation, TransportType,
 };
 use crate::auth::AuthStateProvider;
-use crate::UserWorkspaces;
 use crate::local_storage_types::model::persistence::{CloudModel, CloudModelEvent};
-use crate::local_storage_types::{
-    CloudObject, CloudObjectLookup as _, CloudObjectMetadataExt,
-    CloudObjectUuidLookup as _, GenericStringObjectFormat, JsonObjectType, Space,
-};
 use crate::local_storage_types::CloudObjectTypeAndId;
+use crate::local_storage_types::InitiatedBy;
+use crate::local_storage_types::{
+    CloudObject, CloudObjectLookup as _, CloudObjectMetadataExt, CloudObjectUuidLookup as _,
+    GenericStringObjectFormat, JsonObjectType, Space,
+};
 use crate::persistence::{
     database_file_path_for_scope, establish_ro_connection, ModelEvent, PersistenceScope,
 };
-use crate::local_storage_types::InitiatedBy;
 use crate::server::ids::{ServerId, SyncId};
+use crate::UserWorkspaces;
 // use crate::server::cloud_objects::UpdateManager; // Removed: cloud sync feature
 use crate::settings::AISettings;
 use crate::view_components::DismissibleToast;
@@ -64,7 +64,10 @@ use crate::GlobalResourceHandlesProvider;
 fn is_templatable_mcp_server_type(type_and_id: &CloudObjectTypeAndId) -> bool {
     match type_and_id {
         CloudObjectTypeAndId::GenericStringObject { object_type, .. } => {
-            matches!(object_type, GenericStringObjectFormat::Json(JsonObjectType::TemplatableMCPServer))
+            matches!(
+                object_type,
+                GenericStringObjectFormat::Json(JsonObjectType::TemplatableMCPServer)
+            )
         }
         _ => false,
     }
@@ -408,7 +411,10 @@ impl TemplatableMCPServerManager {
         _ctx: &mut ModelContext<Self>,
     ) {
         // Cloud sync disabled - MCP servers stored locally only
-        log::info!("Creating templatable MCP server locally (cloud sync disabled): {}", templatable_mcp_server.name);
+        log::info!(
+            "Creating templatable MCP server locally (cloud sync disabled): {}",
+            templatable_mcp_server.name
+        );
     }
 
     pub fn get_all_templatable_mcp_servers(&self) -> Vec<&TemplatableMCPServer> {
@@ -426,7 +432,10 @@ impl TemplatableMCPServerManager {
         _ctx: &mut ModelContext<Self>,
     ) {
         // Cloud sync disabled - MCP servers stored locally only
-        log::info!("Updating templatable MCP server locally (cloud sync disabled): {}", template_server.name);
+        log::info!(
+            "Updating templatable MCP server locally (cloud sync disabled): {}",
+            template_server.name
+        );
     }
 
     /// Deletes a templatable MCP server and its installations.
@@ -441,7 +450,10 @@ impl TemplatableMCPServerManager {
         }
 
         // Cloud sync disabled - no UpdateManager call for cloud deletion
-        log::info!("Deleting templatable MCP server locally (cloud sync disabled): {}", uuid);
+        log::info!(
+            "Deleting templatable MCP server locally (cloud sync disabled): {}",
+            uuid
+        );
     }
 
     /// Deletes a legacy MCP server.
@@ -453,7 +465,10 @@ impl TemplatableMCPServerManager {
         _ctx: &mut ModelContext<Self>,
     ) {
         // Cloud sync disabled - no cloud object deletion
-        log::info!("Deleting legacy MCP server locally (cloud sync disabled): {}", sync_id);
+        log::info!(
+            "Deleting legacy MCP server locally (cloud sync disabled): {}",
+            sync_id
+        );
     }
 
     /// Get all runnable MCP servers (templatable installations).
@@ -1306,8 +1321,7 @@ impl TemplatableMCPServerManager {
                 ctx,
             );
             match result {
-                Ok(_result) => {
-                }
+                Ok(_result) => {}
                 Err(e) => log::error!("{e}"),
             }
         }
@@ -1321,7 +1335,10 @@ impl TemplatableMCPServerManager {
         _ctx: &mut ModelContext<Self>,
     ) {
         // Cloud sync disabled - sharing not supported in local-only mode
-        log::info!("Sharing templatable MCP server disabled (cloud sync disabled): {}", template_uuid);
+        log::info!(
+            "Sharing templatable MCP server disabled (cloud sync disabled): {}",
+            template_uuid
+        );
     }
 
     pub fn share_templatable_mcp_server_installation(
@@ -1343,7 +1360,10 @@ impl TemplatableMCPServerManager {
         _ctx: &mut ModelContext<Self>,
     ) {
         // Cloud sync disabled - unsharing not supported in local-only mode
-        log::info!("Unsharing templatable MCP server disabled (cloud sync disabled): {}", template_uuid);
+        log::info!(
+            "Unsharing templatable MCP server disabled (cloud sync disabled): {}",
+            template_uuid
+        );
     }
 
     pub fn unshare_templatable_mcp_server_installation(

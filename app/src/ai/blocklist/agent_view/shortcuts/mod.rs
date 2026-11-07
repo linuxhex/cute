@@ -2,8 +2,6 @@ mod model;
 
 use std::borrow::Cow;
 
-pub use model::*;
-use pathfinder_color::ColorU;
 use cute_core::features::FeatureFlag;
 use cute_core::ui::appearance::Appearance;
 use cuteui::elements::{
@@ -12,6 +10,8 @@ use cuteui::elements::{
 use cuteui::keymap::Keystroke;
 use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use cuteui::{AppContext, Element, SingletonEntity};
+pub use model::*;
+use pathfinder_color::ColorU;
 
 use crate::ai::blocklist::agent_view::{
     ENTER_AGENT_VIEW_NEW_CONVERSATION_KEYSTROKE, ENTER_CLOUD_AGENT_VIEW_NEW_CONVERSATION_KEYSTROKE,

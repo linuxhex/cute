@@ -1,8 +1,8 @@
-use futures::future::BoxFuture;
-use futures::FutureExt;
 #[cfg(not(target_family = "wasm"))]
 use cuteui::SingletonEntity;
 use cuteui::{Entity, EntityId, ModelContext, ModelHandle};
+use futures::future::BoxFuture;
+use futures::FutureExt;
 
 use super::{ActionExecution, AnyActionExecution, ExecuteActionInput, PreprocessActionInput};
 #[cfg(not(target_family = "wasm"))]

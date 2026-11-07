@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
-use itertools::Itertools;
 use cuteui::{AppContext, ModelContext, ModelHandle, SingletonEntity};
+use itertools::Itertools;
 
 use super::response_stream::{ResponseStream, ResponseStreamId};
 use super::BlocklistAIController;

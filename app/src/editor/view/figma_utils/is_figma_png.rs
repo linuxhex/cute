@@ -36,4 +36,3 @@ pub fn is_figma_png(bytes: &[u8]) -> bool {
     }
     false
 }
-

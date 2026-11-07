@@ -7,6 +7,8 @@ use std::path::PathBuf;
 
 use ai::diff_validation::AIRequestedCodeDiff;
 use apply_diff_model::ApplyDiffModel;
+use cute_util::file::FileSaveError;
+use cuteui::{Entity, EntityId, ModelContext, ModelHandle, SingletonEntity as _, ViewHandle};
 use diff_application::DiffApplicationError;
 pub(crate) use diff_application::{apply_edits, FileReadResult};
 use futures::channel::oneshot;
@@ -15,8 +17,6 @@ use futures::FutureExt;
 use itertools::Itertools;
 pub use telemetry::RequestFileEditsFormatKind;
 use vec1::{vec1, Vec1};
-use cute_util::file::FileSaveError;
-use cuteui::{Entity, EntityId, ModelContext, ModelHandle, SingletonEntity as _, ViewHandle};
 
 use super::{ActionExecution, AnyActionExecution, ExecuteActionInput, PreprocessActionInput};
 use crate::ai::agent::conversation::AIConversationId;
@@ -275,7 +275,6 @@ impl RequestFileEditsExecutor {
 
         let passive_diff = BlocklistAIHistoryModel::as_ref(ctx)
             .is_entirely_passive_conversation(&input.conversation_id);
-
 
         let (tx, rx) = oneshot::channel();
         let files = file_edits.clone();

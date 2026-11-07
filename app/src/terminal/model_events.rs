@@ -1,12 +1,12 @@
 use std::sync::Arc;
 
 use async_channel::Receiver;
-use instant::Instant;
 use cuteui::{Entity, ModelContext, ModelHandle};
+use instant::Instant;
 
 use super::event::{BootstrappedEvent, SshLoginStatus};
 use super::model::ansi;
-use super::model::ansi::{FinishUpdateValue, CuteificationUnavailableReason};
+use super::model::ansi::{CuteificationUnavailableReason, FinishUpdateValue};
 use super::model::block::BlockId;
 use super::model::completions::ShellCompletion;
 use super::model::session::{SessionId, SessionInfo};
@@ -164,7 +164,8 @@ impl ModelEventDispatcher {
                             .duration_since(control_mode.start_time)
                             .as_millis()
                             // Clip large durations to u64::MAX
-                            .min(u64::MAX as u128) as u64;
+                            .min(u64::MAX as u128)
+                            as u64;
                     }
                 }
                 ModelEvent::Handler(AnsiHandlerEvent::TmuxControlModeReady { primary_pane })

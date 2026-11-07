@@ -72,7 +72,6 @@ impl MarkdownToggleView {
 
         Self { segmented_control }
     }
-
 }
 
 impl View for MarkdownToggleView {

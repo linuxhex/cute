@@ -10,7 +10,6 @@ use crate::view_components::action_button::{
     ActionButton, KeystrokeSource, NakedTheme, PrimaryTheme,
 };
 use chrono::{Local, TimeZone};
-use uuid::Uuid;
 use cute_core::ui::external_product_icon::ExternalProductIcon;
 use cute_core::ui::icons::Icon;
 use cute_core::ui::theme::color::internal_colors;
@@ -27,6 +26,7 @@ use cuteui::{
     platform::Cursor,
     AppContext, Element, Entity, TypedActionView, View, ViewContext, ViewHandle,
 };
+use uuid::Uuid;
 
 pub enum UpdateModalBodyEvent {
     Cancel,

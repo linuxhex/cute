@@ -2,8 +2,8 @@ use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::SyncSender;
 
 use chrono::{DateTime, Utc};
-use itertools::Itertools;
 use cuteui::{AppContext, Entity, ModelContext, SingletonEntity};
+use itertools::Itertools;
 
 use crate::server::ids::HashableId;
 use crate::server::ids::ToServerId;
@@ -11,14 +11,15 @@ use crate::server::ids::ToServerId;
 use super::generic_string_model::GenericStringObjectId;
 use crate::ai::execution_profiles::CloudAIExecutionProfile;
 use crate::local_storage_types::{
-    CloudModelType, CloudObject, CloudObjectLocation, GenericCloudObject,
-    ObjectIdType, ObjectType, Owner,
-    Space,
+    CloudModelType, CloudObject, CloudObjectLocation, GenericCloudObject, ObjectIdType, ObjectType,
+    Owner, Space,
 };
 //  // Removed: CuteDrive functionality
 // Import cloud stub types for removed CuteDrive functionality
-use crate::{CloudObjectTypeAndId, CloudFolder, CloudFolderModel, CloudNotebook, DriveIndexVariant};
 use crate::env_vars::{CloudEnvVarCollection, CloudEnvVarCollectionModel, EnvVarCollection};
+use crate::{
+    CloudFolder, CloudFolderModel, CloudNotebook, CloudObjectTypeAndId, DriveIndexVariant,
+};
 // use crate::local_storage_types::CloudNotebook; // Removed: cloud notebook functionality
 use crate::persistence::ModelEvent;
 use crate::server::ids::{ObjectUid, SyncId};
@@ -158,7 +159,9 @@ impl CloudModel {
     }
 
     pub fn object_link(&self, uid: &ObjectUid) -> Option<String> {
-        self.objects_by_id.get(uid).and_then(|object| object.object_link())
+        self.objects_by_id
+            .get(uid)
+            .and_then(|object| object.object_link())
     }
 
     pub fn get_by_uid(&self, uid: &ObjectUid) -> Option<&dyn CloudObject> {
@@ -237,10 +240,7 @@ impl CloudModel {
         ctx: &mut ModelContext<Self>,
     ) {
         if let Some(object) = self.objects_by_id.remove(&uid) {
-            accumulator.push((
-                object.sync_id(),
-                object.object_type().into(),
-            ));
+            accumulator.push((object.sync_id(), object.object_type().into()));
             ctx.emit(CloudModelEvent::ObjectDeleted {
                 type_and_id: object.cloud_object_type_and_id(),
                 folder_id: object.metadata().folder_id,
@@ -415,7 +415,8 @@ impl CloudModel {
             );
 
             let upsert_event = new_folder.upsert_event();
-            self.objects_by_id.insert(folder_id.uid(), Box::new(new_folder));
+            self.objects_by_id
+                .insert(folder_id.uid(), Box::new(new_folder));
 
             if let Some(model_event_sender) = &self.model_event_sender {
                 if let Err(e) = model_event_sender.send(upsert_event) {
@@ -468,8 +469,7 @@ impl CloudModel {
 
         match index_variant {
             DriveIndexVariant::Personal | DriveIndexVariant::Team | DriveIndexVariant::Shared => {
-                self
-                    .active_cloud_objects_in_location_without_descendents(location, app)
+                self.active_cloud_objects_in_location_without_descendents(location, app)
                     .for_each(|object| {
                         let folder: Option<&CloudFolder> = object.into();
                         if let Some(folder) = folder {
@@ -534,7 +534,12 @@ impl CloudModel {
                 self.force_expand_object_and_ancestors(sync_id, ctx)
             }
             CloudObjectTypeAndId::GenericStringObject { object_type, id } => {
-                if matches!(object_type, cute_server_client::cloud_object::GenericStringObjectFormat::Json(cute_server_client::cloud_object::JsonObjectType::EnvVarCollection)) {
+                if matches!(
+                    object_type,
+                    cute_server_client::cloud_object::GenericStringObjectFormat::Json(
+                        cute_server_client::cloud_object::JsonObjectType::EnvVarCollection
+                    )
+                ) {
                     self.force_expand_object_and_ancestors(id, ctx)
                 } else {
                     log::error!("Attempted to force expand an unsupported GenericStringObject type")
@@ -1082,5 +1087,3 @@ impl Entity for CloudModel {
 }
 
 impl SingletonEntity for CloudModel {}
-
-

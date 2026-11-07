@@ -7,15 +7,15 @@ use std::time::Duration;
 use ai::index::full_source_code_embedding::manager::{
     CodebaseIndexManager, CodebaseIndexManagerEvent,
 };
-use futures::channel::oneshot;
-use futures::future::join_all;
-use repo_metadata::repositories::{DetectedRepositories, RepoDetectionSource};
 use cute_cli::agent::Harness;
 use cute_completer::completer::CommandExitStatus;
 use cute_core::command::ExitCode;
 use cute_core::{safe_info, safe_warn};
 use cuteui::r#async::FutureExt;
 use cuteui::{ModelContext, ModelSpawner, SingletonEntity};
+use futures::channel::oneshot;
+use futures::future::join_all;
+use repo_metadata::repositories::{DetectedRepositories, RepoDetectionSource};
 
 use super::terminal::TerminalDriver;
 use super::AgentDriverError;
@@ -611,4 +611,3 @@ async fn terminal_directory_exists(
         })?;
     Ok(output.status == CommandExitStatus::Success)
 }
-

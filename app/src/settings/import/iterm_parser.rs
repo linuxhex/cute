@@ -2,15 +2,15 @@ use std::path::PathBuf;
 
 use async_trait::async_trait;
 use bitflags::bitflags;
-use itertools::Itertools;
-use palette::Srgba;
-use pathfinder_color::ColorU;
-use plist::{Dictionary, Value};
-use cute_core::ui::theme::{AnsiColors, TerminalColors, CuteTheme};
+use cute_core::ui::theme::{AnsiColors, CuteTheme, TerminalColors};
 use cuteui::fonts::FontInfo;
 use cuteui::keymap::Keystroke;
 use cuteui::platform::mac::utils::unicode_char_to_key;
 use cuteui::DisplayIdx;
+use itertools::Itertools;
+use palette::Srgba;
+use pathfinder_color::ColorU;
+use plist::{Dictionary, Value};
 
 use super::config::{
     calculate_accent_color, Config, ConfigError, GlobalHotkey, ImportableSetting, ImportedFont,

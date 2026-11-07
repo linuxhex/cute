@@ -9,8 +9,8 @@ use std::collections::VecDeque;
 use std::ops::RangeInclusive;
 use std::sync::{Arc, Mutex};
 
-use event_listener::Event;
 use cuteui::EntityId;
+use event_listener::Event;
 
 use super::BlockInfo;
 use crate::terminal::block_list_element::GridType;

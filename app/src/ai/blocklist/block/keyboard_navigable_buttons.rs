@@ -1,7 +1,5 @@
 use cute_core::ui::appearance::Appearance;
-use cuteui::elements::{
-    Container, CrossAxisAlignment, Flex, MouseStateHandle, ParentElement,
-};
+use cuteui::elements::{Container, CrossAxisAlignment, Flex, MouseStateHandle, ParentElement};
 use cuteui::keymap::FixedBinding;
 use cuteui::ui_components::button::{Button, ButtonVariant};
 use cuteui::ui_components::components::{UiComponent, UiComponentStyles};

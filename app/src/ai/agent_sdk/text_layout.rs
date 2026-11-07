@@ -71,4 +71,3 @@ pub fn render_labeled_wrapped_field(label: &str, text: &str, width: usize) -> St
     }
     out
 }
-

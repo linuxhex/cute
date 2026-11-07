@@ -2,7 +2,6 @@ use std::collections::HashMap;
 use std::default::Default;
 use std::sync::Arc;
 
-use pathfinder_geometry::vector::vec2f;
 use cute_core::ui::appearance::Appearance;
 use cuteui::elements::{
     ChildAnchor, Empty, OffsetPositioning, PositionedElementAnchor, PositionedElementOffsetBounds,
@@ -14,6 +13,7 @@ use cuteui::ui_components::components::{Coords, UiComponentStyles};
 use cuteui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
+use pathfinder_geometry::vector::vec2f;
 
 use crate::ai::agent::SuggestedAgentModeWorkflow;
 use crate::modal::{Modal, ModalEvent};
@@ -179,8 +179,10 @@ impl SuggestedAgentModeWorkflowModal {
                 self.close(ctx);
             }
             WorkflowViewEvent::CreatedWorkflow(created_workflow_id) => {
-                if let Some(SuggestedAgentModeWorkflowAndId { sync_id, workflow: _workflow }) =
-                    &self.workflow_and_id
+                if let Some(SuggestedAgentModeWorkflowAndId {
+                    sync_id,
+                    workflow: _workflow,
+                }) = &self.workflow_and_id
                 {
                     if sync_id == created_workflow_id {
                         ctx.emit(SuggestedAgentModeWorkflowModalEvent::WorkflowCreated);

@@ -10,9 +10,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::{anyhow, Result};
-use instant::Instant;
 #[cfg(feature = "local_fs")]
 use cute_util::standardized_path::StandardizedPath;
+use instant::Instant;
 
 cfg_if::cfg_if! {
     if #[cfg(feature = "local_fs")] {

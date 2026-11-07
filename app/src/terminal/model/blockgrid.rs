@@ -4,9 +4,9 @@ use std::num::NonZeroUsize;
 use std::ops::{Range, RangeInclusive};
 use std::sync::{Arc, OnceLock};
 
+use cute_terminal::model::{KeyboardModes, KeyboardModesApplyBehavior};
 use instant::Instant;
 use pathfinder_color::ColorU;
-use cute_terminal::model::{KeyboardModes, KeyboardModesApplyBehavior};
 
 use super::find::RegexDFAs;
 use super::grid::RespectDisplayedOutput;
@@ -995,4 +995,3 @@ impl ansi::Handler for BlockGrid {
         self.ansi_handler().query_keyboard_enhancement_flags(writer);
     }
 }
-

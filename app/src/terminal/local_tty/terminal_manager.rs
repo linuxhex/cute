@@ -1,8 +1,8 @@
 use std::any::Any;
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::path::PathBuf;
-use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::mpsc::{SendError, SyncSender};
 use std::sync::Arc;
@@ -10,11 +10,11 @@ use std::thread::JoinHandle;
 
 use anyhow::Context as _;
 use async_broadcast::InactiveReceiver;
+use cuteui::r#async::executor::Background;
+use cuteui::{AppContext, ModelContext, ModelHandle, SingletonEntity, ViewHandle, WindowId};
 use parking_lot::{FairMutex, Mutex};
 use pathfinder_geometry::vector::Vector2F;
 use settings::Setting as _;
-use cuteui::r#async::executor::Background;
-use cuteui::{AppContext, ModelContext, ModelHandle, SingletonEntity, ViewHandle, WindowId};
 #[cfg(unix)]
 use {
     super::terminal_attributes::TerminalAttributesPoller,
@@ -38,6 +38,7 @@ use crate::pane_group::TerminalViewResources;
 use crate::persistence::ModelEvent;
 use crate::settings::{DebugSettings, PrivacySettings, SshSettings};
 use crate::terminal::available_shells::{AvailableShell, AvailableShells};
+use crate::terminal::cuteify::settings::CuteifySettings;
 use crate::terminal::event_listener::ChannelEventListener;
 use crate::terminal::local_tty::{Pty, PtyOptions};
 use crate::terminal::model::session::Sessions;
@@ -46,7 +47,6 @@ use crate::terminal::model_events::ModelEventDispatcher;
 use crate::terminal::session_settings::SessionSettings;
 use crate::terminal::shell::ShellName;
 use crate::terminal::view::{ConversationRestorationInNewPaneType, Event as TerminalViewEvent};
-use crate::terminal::cuteify::settings::CuteifySettings;
 use crate::terminal::writeable_pty::pty_controller::{EventLoopSendError, EventLoopSender};
 use crate::terminal::writeable_pty::terminal_manager_util::{
     init_pty_controller_model, wire_up_pty_controller_with_view,
@@ -97,8 +97,6 @@ pub struct TerminalManager {
     /// Note that we need to hold onto the inactive receiver so that the channel isn't closed prematurely.
     #[allow(dead_code)]
     inactive_pty_reads_rx: InactiveReceiver<Arc<Vec<u8>>>,
-
-
 }
 
 impl Drop for TerminalManager {
@@ -316,7 +314,6 @@ impl TerminalManager {
             model_event_sender,
             ctx,
         );
-
 
         let agent_view_controller = view.as_ref(ctx).agent_view_controller().clone();
         let active_session = view.as_ref(ctx).active_session().clone();
@@ -799,9 +796,6 @@ impl TerminalManager {
             },
         );
     }
-
-
-
 }
 
 /// Determine whether to show password notifications based on the user's settings.
@@ -855,8 +849,7 @@ fn get_shell_starter_internal(
             unsupported_shell,
             starter,
         } => {
-            if let Some(_unsupported_shell) = unsupported_shell {
-            }
+            if let Some(_unsupported_shell) = unsupported_shell {}
 
             ShellStarter::Direct(starter)
         }

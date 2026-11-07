@@ -3,9 +3,9 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use ai::skills::SkillReference;
-use serde::{Deserialize, Serialize};
 use cute_util::path::LineAndColumnArg;
 use cuteui::{AppContext, Entity, EntityId, ModelContext, SingletonEntity, ViewHandle, WindowId};
+use serde::{Deserialize, Serialize};
 
 use super::buffer_location::LocalOrRemotePath;
 use super::view::CodeView;

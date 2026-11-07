@@ -12,14 +12,6 @@ use anyhow::Result;
 use async_channel::Sender;
 #[cfg(feature = "local_tty")]
 pub use command_executor::*;
-use futures::future::{BoxFuture, Shared};
-use futures::FutureExt;
-use instant::Instant;
-use once_cell::sync::OnceCell;
-use parking_lot::{Mutex, RwLock};
-use smol_str::SmolStr;
-use typed_path::{TypedPath, TypedPathBuf, WindowsPath};
-use version_compare::Version;
 use cute_completer::completer::{
     CommandExitStatus, CommandOutput, PathSeparators, TopLevelCommandCaseSensitivity,
 };
@@ -29,13 +21,21 @@ use cute_util::path::{
 };
 use cuteui::platform::OperatingSystem;
 use cuteui::{Entity, ModelContext, SingletonEntity};
+use futures::future::{BoxFuture, Shared};
+use futures::FutureExt;
+use instant::Instant;
+use once_cell::sync::OnceCell;
+use parking_lot::{Mutex, RwLock};
+use smol_str::SmolStr;
+use typed_path::{TypedPath, TypedPathBuf, WindowsPath};
+use version_compare::Version;
 
 use super::ansi::{BootstrappedValue, InitShellValue, SSHValue};
 use super::terminal_model::{HistoryEntry, SubshellInitializationInfo};
+use crate::terminal::cuteify::SubshellSource;
 #[cfg(feature = "local_tty")]
 use crate::terminal::event::{ExecutedExecutorCommandEvent, RemoteServerSetupState};
 use crate::terminal::shell::{Shell, ShellType};
-use crate::terminal::cuteify::SubshellSource;
 use crate::terminal::{History, ShellHost, ShellLaunchData};
 
 #[derive(thiserror::Error, Debug)]
@@ -306,7 +306,6 @@ impl Sessions {
             .clone()
             .map(|info| info.was_triggered_by_rc_file_snippet)
             .unwrap_or(false);
-
 
         History::handle(ctx).update(ctx, |history, ctx| {
             let session_id = session.id();
@@ -1684,4 +1683,3 @@ pub mod testing {
             .collect()
     }
 }
-

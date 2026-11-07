@@ -7,6 +7,9 @@
 
 use std::sync::Arc;
 
+use cute_completer::completer::CompletionContext;
+use cute_core::features::FeatureFlag;
+use cuteui::{AppContext, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
 use futures::stream::AbortHandle;
 use input_classifier::util::{is_agent_follow_up_input, is_one_off_natural_language_word};
 pub use input_classifier::{InputClassifierDecisionSource, InputType};
@@ -14,9 +17,6 @@ use instant::Instant;
 use parking_lot::FairMutex;
 use serde::{Deserialize, Serialize};
 use settings::Setting as _;
-use cute_completer::completer::CompletionContext;
-use cute_core::features::FeatureFlag;
-use cuteui::{AppContext, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
 
 /// The source of the final input type decision applied to the user input.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -513,8 +513,7 @@ impl BlocklistAIInputModel {
             self.last_ai_autodetection_ts = None;
         }
 
-        if new_config.input_type.is_ai() {
-        }
+        if new_config.input_type.is_ai() {}
 
         self.input_config = new_config;
         self.last_ai_autodetection_source = decision_source;

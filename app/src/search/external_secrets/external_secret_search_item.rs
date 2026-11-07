@@ -1,7 +1,7 @@
-use ordered_float::OrderedFloat;
 use cuteui::elements::{ConstrainedBox, Container, Highlight, Text};
 use cuteui::fonts::{Properties, Weight};
 use cuteui::{AppContext, Element, SingletonEntity};
+use ordered_float::OrderedFloat;
 
 use super::external_secret_fuzzy_match::FuzzyMatchExternalSecretResult;
 use super::searcher::ExternalSecretSearchItemAction;

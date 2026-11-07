@@ -1,12 +1,12 @@
 mod helper;
 mod model_impl;
 
-use chrono::TimeDelta;
-pub use helper::AIBlockModelHelper;
-pub use model_impl::*;
 use crate::session_ids::ParticipantId;
+use chrono::TimeDelta;
 use cute_core::features::FeatureFlag;
 use cuteui::{AppContext, ViewContext};
+pub use helper::AIBlockModelHelper;
+pub use model_impl::*;
 
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent::{

@@ -3,10 +3,10 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 
 use async_channel::{Receiver, Sender};
-use parking_lot::FairMutex;
-use thiserror::Error;
 use cuteui::r#async::block_on;
 use cuteui::{Entity, ModelContext, ModelHandle, SingletonEntity};
+use parking_lot::FairMutex;
+use thiserror::Error;
 
 use super::Message;
 use crate::ai::agent::AIAgentPtyWriteMode;

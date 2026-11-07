@@ -5,17 +5,13 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use languages::language_by_local_filename;
-use pathfinder_color::ColorU;
-use pathfinder_geometry::rect::RectF;
-use pathfinder_geometry::vector::{vec2f, Vector2F};
-use settings::Setting as _;
 use cute_core::context_flag::ContextFlag;
 use cute_core::ui::color::blend::Blend;
 use cute_core::ui::color::coloru_with_opacity;
 use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::{AnsiColorIdentifier, Fill as CuteThemeFill, CuteTheme};
+use cute_core::ui::theme::{AnsiColorIdentifier, CuteTheme, Fill as CuteThemeFill};
 use cute_core::ui::Icon as CuteIcon;
+use cuteui::elements::marquee_text::{MarqueeTextElement, MarqueeTextStateHandle};
 use cuteui::elements::{
     resizable_state_handle, Border, ChildAnchor, Clipped, ClippedScrollStateHandle,
     ClippedScrollable, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment,
@@ -26,7 +22,6 @@ use cuteui::elements::{
     ResizableStateHandle, SavePosition, ScrollTarget, ScrollToPositionMode, ScrollbarWidth,
     Shrinkable, Stack, Text,
 };
-use cuteui::elements::marquee_text::{MarqueeTextElement, MarqueeTextStateHandle};
 use cuteui::fonts::{Properties, Weight};
 use cuteui::platform::Cursor;
 use cuteui::prelude::Align;
@@ -34,22 +29,27 @@ use cuteui::text_layout::ClipConfig;
 use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
 use cuteui::ui_components::text_input::TextInput;
 use cuteui::{AppContext, EntityId, SingletonEntity, ViewHandle, WindowId};
+use languages::language_by_local_filename;
+use pathfinder_color::ColorU;
+use pathfinder_geometry::rect::RectF;
+use pathfinder_geometry::vector::{vec2f, Vector2F};
+use settings::Setting as _;
 
 use crate::ai::agent::conversation::{ConversationStatus, StatusColorStyle};
 use crate::ai::agent_management::AgentNotificationsModel;
 use crate::ai::cloud_environments::CloudAmbientAgentEnvironment;
 use crate::ai::conversation_status_ui::render_status_element;
 use crate::appearance::Appearance;
-use crate::local_storage_types::model::generic_string_model::StringModel;
-use crate::local_storage_types::CloudObjectLookup as _;
 use crate::code::editor::{add_color, remove_color};
 use crate::code::icon_from_file_path;
 use crate::context_chips::display_chip::GitLineChanges;
 use crate::context_chips::github_pr_display_text_from_url;
+use crate::local_storage_types::model::generic_string_model::StringModel;
+use crate::local_storage_types::CloudObjectLookup as _;
 // use crate::local_storage_types::cloud_object_styling::cute_drive_icon_color;
+use crate::editor::EditorView;
 use crate::local_storage_types::cloud_object_styling::cute_drive_icon_color;
 use crate::local_storage_types::DriveObjectType;
-use crate::editor::EditorView;
 use crate::pane_group::pane::IPaneType;
 use crate::pane_group::{
     CodePane, NotebookPane, PaneGroup, PaneId, TabBarHoverIndex, TerminalPane, WorkflowPane,
@@ -2889,6 +2889,46 @@ fn render_title_indicator(theme: &CuteTheme) -> Box<dyn Element> {
     .finish()
 }
 
+/// Renders a session status indicator icon for CLI agent sessions.
+/// Returns None if there's no active session or the session has ended successfully.
+fn render_session_status_indicator(
+    terminal_view: &TerminalView,
+    app: &AppContext,
+) -> Option<Box<dyn Element>> {
+    let cli_agent_session = CLIAgentSessionsModel::as_ref(app).session(terminal_view.id());
+    let session = cli_agent_session
+        .filter(|s| s.listener.is_some())
+        .filter(|s| !matches!(s.agent, CLIAgent::Unknown))
+        .filter(|s| agent_supports_rich_status(&s.agent))?;
+
+    let conversation_status = session.status.to_conversation_status();
+    
+    // Only show indicator for meaningful states
+    match conversation_status {
+        crate::ai::agent::conversation::ConversationStatus::InProgress => {
+            // Running - show animated indicator
+            Some(render_status_element(
+                &conversation_status,
+                BADGE_ICON_SIZE,
+                Appearance::as_ref(app),
+            ))
+        }
+        crate::ai::agent::conversation::ConversationStatus::Blocked { .. } => {
+            // Waiting for authorization - show yellow stop icon
+            Some(render_status_element(
+                &conversation_status,
+                BADGE_ICON_SIZE,
+                Appearance::as_ref(app),
+            ))
+        }
+        crate::ai::agent::conversation::ConversationStatus::Success => {
+            // Ended successfully - don't show indicator (clean state)
+            None
+        }
+        _ => None,
+    }
+}
+
 fn render_pane_row(props: PaneProps<'_>, app: &AppContext) -> Box<dyn Element> {
     let effective_subtitle = props.subtitle.clone();
     let appearance = Appearance::as_ref(app);
@@ -3743,7 +3783,9 @@ fn cloud_agent_working_directory_and_env(
         .and_then(|id| CloudAmbientAgentEnvironment::get_by_id(id, app))
         .map(|env| env.model().string_model.display_name());
 
-    let setup_status: Option<String> = model_ref.agent_progress().map(|_| "Setting up...".to_string());
+    let setup_status: Option<String> = model_ref
+        .agent_progress()
+        .map(|_| "Setting up...".to_string());
 
     match (env_name, setup_status, working_directory) {
         (Some(env), Some(status), _) => Some(format!("{env} · {status}")),
@@ -3868,17 +3910,35 @@ fn render_terminal_row_content(
         }
     };
 
-    let first_line_element = if has_unread_activity(&props.typed, app) {
+    // Check for session status indicator (CLI agent sessions)
+    let session_status_indicator = render_session_status_indicator(terminal_view, app);
+    
+    let first_line_element = if has_unread_activity(&props.typed, app) || session_status_indicator.is_some() {
+        let mut right_side_items = Flex::row()
+            .with_main_axis_size(MainAxisSize::Min)
+            .with_cross_axis_alignment(CrossAxisAlignment::Center)
+            .with_spacing(4.);
+        
+        // Add session status indicator first (if present)
+        if let Some(status_indicator) = session_status_indicator {
+            right_side_items.add_child(status_indicator);
+        }
+        
+        // Add unread activity indicator (if present)
+        if has_unread_activity(&props.typed, app) {
+            right_side_items.add_child(
+                Container::new(render_title_indicator(theme))
+                    .with_margin_left(4.)
+                    .finish(),
+            );
+        }
+        
         Flex::row()
             .with_main_axis_size(MainAxisSize::Max)
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
             .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
             .with_child(Shrinkable::new(1., first_line).finish())
-            .with_child(
-                Container::new(render_title_indicator(theme))
-                    .with_margin_left(4.)
-                    .finish(),
-            )
+            .with_child(right_side_items.finish())
             .finish()
     } else {
         first_line
@@ -6581,7 +6641,17 @@ fn render_compact_pane_row(props: PaneProps<'_>, app: &AppContext) -> Box<dyn El
     let main_text_color = theme.main_text_color(theme.background());
     let sub_text_color = theme.sub_text_color(theme.background());
     let font_family = appearance.ui_font_family();
-    let has_indicator = props.typed.badge(app).is_some() || has_unread_activity(&props.typed, app);
+    
+    // Check for session status indicator (CLI agent sessions)
+    let session_status_indicator = if let TypedPane::Terminal(terminal_pane) = &props.typed {
+        render_session_status_indicator(terminal_pane.terminal_view(app).as_ref(app), app)
+    } else {
+        None
+    };
+    
+    let has_indicator = props.typed.badge(app).is_some() 
+        || has_unread_activity(&props.typed, app) 
+        || session_status_indicator.is_some();
 
     let icon = render_pane_icon_with_status(
         resolve_icon_with_status_variant(&props.typed, &props.title, appearance, app),
@@ -6727,18 +6797,33 @@ fn render_compact_pane_row(props: PaneProps<'_>, app: &AppContext) -> Box<dyn El
             (title, subtitle)
         };
 
-    // Title row with optional indicator
+    // Title row with optional indicators (session status + unread activity)
     let title_row = if has_indicator {
+        let mut right_side_items = Flex::row()
+            .with_main_axis_size(MainAxisSize::Min)
+            .with_cross_axis_alignment(CrossAxisAlignment::Center)
+            .with_spacing(4.);
+        
+        // Add session status indicator first (if present)
+        if let Some(status_indicator) = session_status_indicator {
+            right_side_items.add_child(status_indicator);
+        }
+        
+        // Add unread activity indicator (if present)
+        if props.typed.badge(app).is_some() || has_unread_activity(&props.typed, app) {
+            right_side_items.add_child(
+                Container::new(render_title_indicator(theme))
+                    .with_margin_left(4.)
+                    .finish(),
+            );
+        }
+        
         Flex::row()
             .with_main_axis_size(MainAxisSize::Max)
             .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
             .with_child(Shrinkable::new(1., title_element).finish())
-            .with_child(
-                Container::new(render_title_indicator(theme))
-                    .with_margin_left(4.)
-                    .finish(),
-            )
+            .with_child(right_side_items.finish())
             .finish()
     } else {
         title_element
@@ -6782,4 +6867,3 @@ impl Workspace {
         render_vertical_tabs_panel(&self.vertical_tabs_panel, self, side, app)
     }
 }
-

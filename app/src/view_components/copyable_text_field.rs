@@ -3,7 +3,6 @@
 
 use std::time::Duration;
 
-use instant::Instant;
 use cuteui::color::ColorU;
 use cuteui::elements::{
     ConstrainedBox, Container, CrossAxisAlignment, Element, Expanded, Flex, MouseStateHandle,
@@ -12,6 +11,7 @@ use cuteui::elements::{
 use cuteui::text_layout::ClipConfig;
 use cuteui::ui_components::components::UiComponent;
 use cuteui::{AppContext, SingletonEntity};
+use instant::Instant;
 
 use crate::appearance::Appearance;
 use crate::ui_components::icons::Icon;

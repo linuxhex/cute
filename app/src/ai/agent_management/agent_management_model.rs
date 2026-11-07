@@ -434,8 +434,7 @@ impl AgentNotificationsModel {
             artifacts,
             branch,
         );
-        if show_agent_notifications {
-        }
+        if show_agent_notifications {}
 
         let id = item.id;
         self.notifications.push(item);
@@ -564,4 +563,3 @@ fn active_focused_terminal_id(app: &AppContext) -> Option<EntityId> {
     let workspace = workspace.as_ref(app);
     workspace.active_terminal_id(app)
 }
-

@@ -119,4 +119,3 @@ pub(crate) fn migrate_config_dir_via_symlinks(old_dir: &Path, new_dir: &Path) {
         new_dir.display()
     );
 }
-

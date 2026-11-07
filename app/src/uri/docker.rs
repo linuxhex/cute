@@ -2,10 +2,10 @@ use std::collections::HashMap;
 use std::fmt::Display;
 
 use anyhow::{anyhow, Result};
-use regex::Regex;
-use url::Url;
 use cute_util::path::{is_posix_portable_pathname, ShellFamily};
 use cuteui::AppContext;
+use regex::Regex;
+use url::Url;
 
 use crate::root_view::SubshellCommandArg;
 use crate::terminal::shell::ShellType;
@@ -106,7 +106,5 @@ pub fn open_docker_container(url: &Url, ctx: &mut AppContext) -> Result<()> {
         },
     );
 
-
     Ok(())
 }
-

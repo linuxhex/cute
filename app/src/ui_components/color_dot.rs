@@ -1,7 +1,3 @@
-use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::vec2f;
-use ui_components::tooltip::{Params as TooltipParams, Tooltip as TooltipComponent};
-use ui_components::{Component as _, Options as ComponentOptions};
 use cute_core::ui::theme::{AnsiColorIdentifier, Fill as ThemeFill};
 use cuteui::elements::{
     Border, ChildAnchor, ConstrainedBox, Container, CornerRadius, Element, Hoverable,
@@ -9,6 +5,10 @@ use cuteui::elements::{
     Stack,
 };
 use cuteui::platform::Cursor;
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::vec2f;
+use ui_components::tooltip::{Params as TooltipParams, Tooltip as TooltipComponent};
+use ui_components::{Component as _, Options as ComponentOptions};
 
 use crate::appearance::Appearance;
 use crate::ui_components::icons::Icon;

@@ -1,12 +1,12 @@
-use cute_server_client::{
-    cloud_object::{GenericCloudObject, GenericServerObject, ObjectType, ServerObjectModel},
-    ids::FolderId,
-};
+use crate::appearance::Appearance;
 use crate::local_storage_types::{CloudModelType, CloudObjectUpsertParams};
 use crate::persistence::ModelEvent;
 use crate::server::ids::SyncId;
 use crate::{CloudObjectTypeAndId, CuteDriveItem};
-use crate::appearance::Appearance;
+use cute_server_client::{
+    cloud_object::{GenericCloudObject, GenericServerObject, ObjectType, ServerObjectModel},
+    ids::FolderId,
+};
 
 /// The model for a `CloudFolder`.
 #[derive(Clone, Debug, PartialEq)]

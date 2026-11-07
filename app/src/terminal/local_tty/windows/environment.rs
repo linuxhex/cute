@@ -2,9 +2,9 @@ use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 
-use itertools::Itertools;
 use cute_core::channel::ChannelState;
 use cute_core::features::FeatureFlag;
+use itertools::Itertools;
 use windows::core::{HSTRING, PCWSTR};
 use windows::Win32::System::Environment::ExpandEnvironmentStringsW;
 use winreg::enums::{RegType, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};

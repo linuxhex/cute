@@ -2,7 +2,10 @@ use std::collections::HashMap;
 
 use chrono::Utc;
 use cute_server_client::{
-    cloud_object::{GenericCloudObject, GenericServerObject, GenericStringModel, GenericStringObjectFormat, JsonObjectType},
+    cloud_object::{
+        GenericCloudObject, GenericServerObject, GenericStringModel, GenericStringObjectFormat,
+        JsonObjectType,
+    },
     ids::GenericStringObjectId,
 };
 use handlebars::get_arguments;
@@ -299,7 +302,8 @@ impl JsonModel for TemplatableMCPServer {
 }
 
 impl StringModel for TemplatableMCPServer {
-    type CloudObjectType = GenericCloudObject<GenericStringObjectId, GenericStringModel<Self, JsonSerializer>>;
+    type CloudObjectType =
+        GenericCloudObject<GenericStringObjectId, GenericStringModel<Self, JsonSerializer>>;
 
     fn model_type_name(&self) -> &'static str {
         "MCP Server"

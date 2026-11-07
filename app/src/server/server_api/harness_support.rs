@@ -3,16 +3,16 @@
 
 use std::collections::HashMap;
 
-use anyhow::Result;
-use async_trait::async_trait;
-#[cfg(test)]
-use mockall::automock;
 #[cfg(feature = "local_fs")]
 pub use super::presigned_upload::FileUploadBody;
 pub use super::presigned_upload::UploadBody;
 use super::ServerApi;
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::artifacts::Artifact;
+use anyhow::Result;
+use async_trait::async_trait;
+#[cfg(test)]
+use mockall::automock;
 
 /// A presigned upload target returned by the server.
 #[serde_with::serde_as]
@@ -147,7 +147,10 @@ impl HarnessSupportClient for ServerApi {
         })
     }
 
-    async fn resolve_prompt(&self, _request: ResolvePromptRequest) -> Result<ResolvedHarnessPrompt> {
+    async fn resolve_prompt(
+        &self,
+        _request: ResolvePromptRequest,
+    ) -> Result<ResolvedHarnessPrompt> {
         Ok(ResolvedHarnessPrompt {
             prompt: String::new(),
             system_prompt: None,

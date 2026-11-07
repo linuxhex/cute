@@ -4,8 +4,8 @@ use cuteui::{Entity, ModelHandle, SingletonEntity};
 
 use crate::banner::BannerState;
 use crate::persistence::ModelEvent;
-use crate::welcome_tips::TipsCompleted;
 use crate::settings::SettingsFileError;
+use crate::welcome_tips::TipsCompleted;
 
 /// Interfaces that allow us to interact with global resources owned by the main
 /// thread that exist throughout the app including Model handles, channel senders,

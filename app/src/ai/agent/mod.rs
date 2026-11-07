@@ -19,6 +19,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 // Re-export types that were moved to the ai crate.
+use crate::session_ids::ParticipantId;
 pub use ai::agent::action::*;
 pub use ai::agent::action_result::*;
 use ai::agent::orchestration_config::{OrchestrationConfig, OrchestrationConfigStatus};
@@ -26,17 +27,16 @@ pub use ai::agent::{AIAgentCitation, FileLocations};
 use ai::skills::ParsedSkill;
 use chrono::{DateTime, Local, TimeDelta};
 use comment::ReviewComment;
+use cute_core::features::FeatureFlag;
+use cute_editor::render::model::LineCount;
+use cute_multi_agent_api::{diff_hunk as diff_hunk_api, AgentEvent, AgentType};
 use derivative::Derivative;
 use markdown_parser::{parse_markdown, FormattedTable, FormattedText, FormattedTextInline};
 use parking_lot::RwLock;
 use serde::{Deserialize, Serialize};
-use crate::session_ids::ParticipantId;
 use task::TaskId;
 pub use telemetry::AIIdentifiers;
 use uuid::Uuid;
-use cute_core::features::FeatureFlag;
-use cute_editor::render::model::LineCount;
-use cute_multi_agent_api::{diff_hunk as diff_hunk_api, AgentEvent, AgentType};
 
 pub use self::api::{MaybeAIAgentOutputMessage, MessageToAIAgentOutputMessageError};
 use super::llms::LLMId;
@@ -3110,4 +3110,3 @@ impl Suggestions {
         self.agent_mode_workflows.extend(new_workflows);
     }
 }
-

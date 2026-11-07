@@ -57,4 +57,3 @@ static EMPTY_INSTRUCTIONS: LazyLock<PluginInstructions> = LazyLock::new(|| Plugi
     steps: &[],
     post_install_notes: &[],
 });
-

@@ -1,12 +1,12 @@
 use std::fmt::Debug;
 use std::path::PathBuf;
 
-use fuzzy_match::FuzzyMatchResult;
-use ordered_float::OrderedFloat;
 use cute_util::path::LineAndColumnArg;
 use cuteui::elements::{Align, ConstrainedBox, Container, Flex, Icon, ParentElement, Text};
 use cuteui::fonts::{Properties, Weight};
 use cuteui::{AppContext, Element, SingletonEntity};
+use fuzzy_match::FuzzyMatchResult;
+use ordered_float::OrderedFloat;
 
 use crate::appearance::Appearance;
 use crate::search::command_palette::mixer::CommandPaletteItemAction;

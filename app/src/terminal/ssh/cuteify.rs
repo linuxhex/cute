@@ -1,5 +1,4 @@
 use asset_macro::bundled_asset;
-use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
 use cute_core::ui::theme::CuteTheme;
 use cuteui::assets::asset_cache::{AssetCache, AssetState};
 use cuteui::elements::{
@@ -8,12 +7,13 @@ use cuteui::elements::{
 };
 use cuteui::keymap::FixedBinding;
 use cuteui::{AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext};
+use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
 
 use crate::ai::blocklist::inline_action::requested_action::RenderableAction;
 use crate::appearance::Appearance;
-use crate::terminal::shell::ShellType;
 use crate::terminal::cuteify;
 use crate::terminal::cuteify::render::SSH_DOCS_URL;
+use crate::terminal::shell::ShellType;
 use crate::ui_components::icons::Icon as UiIcon;
 use cute_core::session_id::SessionId;
 
@@ -96,7 +96,6 @@ pub fn cuteify_description(
         })
         .finish()
 }
-
 
 impl View for SshCuteifyBlock {
     fn ui_name() -> &'static str {
@@ -188,5 +187,3 @@ pub fn cuteify_ssh_session_command(
         _ => panic!("ssh cuteify script should be available as a string"),
     }
 }
-
-

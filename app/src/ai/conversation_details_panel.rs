@@ -5,11 +5,11 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use chrono::{DateTime, Duration, Local};
+use cute_cli::agent::Harness;
+use cute_cli::skill::SkillSpec;
 use instant::Instant;
 use parking_lot::RwLock;
 use pathfinder_color::ColorU;
-use cute_cli::agent::Harness;
-use cute_cli::skill::SkillSpec;
 
 use cute_core::ui::color::coloru_with_opacity;
 use cuteui::clipboard::ClipboardContent;
@@ -48,7 +48,6 @@ use crate::ai::harness_availability::HarnessAvailabilityModel;
 use crate::ai::harness_display;
 use crate::appearance::Appearance;
 use crate::auth::UserUid;
-use crate::UserProfiles;
 use crate::local_storage_types::CloudObjectLookup as _;
 use crate::local_storage_types::NotebookId;
 use crate::server::ids::{ServerId, SyncId};
@@ -69,6 +68,7 @@ use crate::view_components::copyable_text_field::{
 };
 use crate::view_components::DismissibleToast;
 use crate::workspace::{ForkedConversationDestination, ToastStack, WorkspaceAction};
+use crate::UserProfiles;
 
 const FIELD_SPACING: f32 = 16.0;
 const HEADER_SPACING: f32 = 12.0;
@@ -174,7 +174,6 @@ impl PrincipalInfo {
             is_service_account: false,
         }
     }
-
 }
 
 impl From<&TaskPrincipalInfo> for PrincipalInfo {
@@ -267,7 +266,12 @@ impl ConversationDetailsData {
                 } else {
                     // Fallback to first character of UID
                     creator = Some(PrincipalInfo::new(
-                        creator_uid_str.chars().next().unwrap_or('?').to_uppercase().to_string(),
+                        creator_uid_str
+                            .chars()
+                            .next()
+                            .unwrap_or('?')
+                            .to_uppercase()
+                            .to_string(),
                         None,
                     ));
                 }
@@ -461,7 +465,9 @@ impl ConversationDetailsData {
                 executor,
                 created_at,
                 credits: credits.map(|c| c as f32),
-                run_time: task.and_then(AmbientAgentTask::run_time).and_then(|d| Duration::from_std(d).ok()),
+                run_time: task
+                    .and_then(AmbientAgentTask::run_time)
+                    .and_then(|d| Duration::from_std(d).ok()),
                 artifacts: entry.display.artifacts.clone(),
                 open_action,
                 source_prompt,
@@ -530,7 +536,6 @@ impl ConversationDetailsData {
             fetch_error,
         }
     }
-
 }
 
 /// Events emitted by the ConversationDetailsPanel.
@@ -807,13 +812,11 @@ impl ConversationDetailsPanel {
                     PanelMode::Conversation {
                         ai_conversation_id: Some(_conversation_id),
                         ..
-                    } => {
-                    }
+                    } => {}
                     PanelMode::Task {
                         task_id: Some(_task_id),
                         ..
-                    } => {
-                    }
+                    } => {}
                     _ => {}
                 }
 
@@ -822,11 +825,9 @@ impl ConversationDetailsPanel {
                 }
             }
             AgentDetailsButtonEvent::CancelTask { task_id } => {
-
                 cancel_task_with_toast(*task_id, ctx);
             }
             AgentDetailsButtonEvent::ForkConversation { conversation_id } => {
-
                 ctx.dispatch_typed_action(&WorkspaceAction::ForkAIConversation {
                     conversation_id: *conversation_id,
                     fork_from_exchange: None,
@@ -845,13 +846,11 @@ impl ConversationDetailsPanel {
                     PanelMode::Conversation {
                         ai_conversation_id: Some(_conversation_id),
                         ..
-                    } => {
-                    }
+                    } => {}
                     PanelMode::Task {
                         task_id: Some(_task_id),
                         ..
-                    } => {
-                    }
+                    } => {}
                     _ => {}
                 }
 

@@ -1,11 +1,11 @@
 use std::fmt::Display;
 
+use cute_core::features::FeatureFlag;
+use cuteui::{AppContext, Entity, ModelContext, SingletonEntity};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use settings::macros::{define_settings_group, maybe_define_setting, register_settings_events};
 use settings::{RespectUserSyncSetting, Setting, SupportedPlatforms, SyncToCloud};
-use cute_core::features::FeatureFlag;
-use cuteui::{AppContext, Entity, ModelContext, SingletonEntity};
 
 use crate::ai::blocklist::telemetry_banner::should_collect_ai_ugc_telemetry;
 // use crate::local_storage_types::model::persistence::CloudModel;
@@ -168,7 +168,6 @@ impl PrivacySettingsSnapshot {
     pub fn should_collect_ai_ugc_telemetry(&self) -> bool {
         self.should_collect_ai_ugc_telemetry
     }
-
 }
 
 impl PrivacySettings {
@@ -193,7 +192,6 @@ impl PrivacySettings {
     /// settings are fetched later via `fetch_or_update_settings`, which is called from
     /// `on_user_fetched` after the user's auth state is established.
     fn new(ctx: &mut ModelContext<Self>) -> Self {
-
         // Initialize from `CuteDrivePrivacySettings`, which is the source of truth for these
         // booleans.
         let cute_drive_privacy = CuteDrivePrivacySettings::as_ref(ctx);
@@ -479,8 +477,6 @@ impl PrivacySettings {
             }
         }
     }
-
-
 
     /// Simplified: local version does not sync with cute drive prefs.
     /// We wait until cute drive prefs have loaded and then either

@@ -3,12 +3,12 @@ use std::sync::{Arc, OnceLock};
 
 use ai::api_keys::{ApiKeyManager, ApiKeyManagerEvent, CustomEndpoint, CustomEndpointModel};
 pub use ai::LLMId;
-use parking_lot::FairMutex;
-use serde::{de, Deserialize, Serialize};
 use cute_core::features::FeatureFlag;
 use cute_core::ui::icons::Icon;
 use cute_core::user_preferences::GetUserPreferences;
 use cuteui::{AppContext, Entity, EntityId, ModelContext, SingletonEntity};
+use parking_lot::FairMutex;
+use serde::{de, Deserialize, Serialize};
 
 use super::execution_profiles::profiles::AIExecutionProfilesModel;
 use crate::auth::auth_manager::{AuthManager, AuthManagerEvent};
@@ -21,13 +21,13 @@ use crate::UserWorkspaces;
 /// Returns `true` if BYO API key is enabled and a key exists for the provider.
 pub fn is_using_api_key_for_provider(provider: &LLMProvider, _app: &AppContext) -> bool {
     let api_keys = false; // UserWorkspaces::as_ref(app)
-        // .is_byo_api_key_enabled(app)
-        // .then(|| ApiKeyManager::as_ref(app).keys().clone());
+                          // .is_byo_api_key_enabled(app)
+                          // .then(|| ApiKeyManager::as_ref(app).keys().clone());
 
     match provider {
         LLMProvider::OpenAI => api_keys, // api_keys.is_some_and(|keys| keys.openai.is_some()),
         LLMProvider::Anthropic => api_keys, // api_keys.is_some_and(|keys| keys.anthropic.is_some()),
-        LLMProvider::Google => api_keys, // api_keys.is_some_and(|keys| keys.google.is_some()),
+        LLMProvider::Google => api_keys,    // api_keys.is_some_and(|keys| keys.google.is_some()),
         _ => false,
     }
 }
@@ -327,7 +327,11 @@ pub struct AvailableLLMs {
 
 impl AvailableLLMs {
     fn build_index(choices: &[LLMInfo]) -> std::collections::HashMap<LLMId, usize> {
-        choices.iter().enumerate().map(|(i, info)| (info.id.clone(), i)).collect()
+        choices
+            .iter()
+            .enumerate()
+            .map(|(i, info)| (info.id.clone(), i))
+            .collect()
     }
 
     /// Constructs an `AvailableLLMs` instance from the given default ID and choices.
@@ -1272,4 +1276,3 @@ fn get_cached_models(app: &mut AppContext) -> Option<ModelsByFeature> {
         }
     }
 }
-

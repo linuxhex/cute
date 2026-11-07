@@ -19,25 +19,20 @@ impl AuthManager {
     ) -> Self {
         let auth_state = AuthStateProvider::as_ref(ctx).get().clone();
 
-        Self {
-            auth_state,
-        }
+        Self { auth_state }
     }
 
     #[cfg(test)]
     pub fn new_for_test(ctx: &mut ModelContext<Self>) -> Self {
         let auth_state = AuthStateProvider::as_ref(ctx).get().clone();
 
-        Self {
-            auth_state,
-        }
+        Self { auth_state }
     }
 
     pub fn set_needs_reauth(&self, needs_reauth: bool, _ctx: &mut ModelContext<Self>) {
         let became_true = self.auth_state.set_needs_reauth(needs_reauth);
 
-        if became_true {
-        }
+        if became_true {}
     }
 
     pub fn set_user_onboarded(&self, _ctx: &mut ModelContext<Self>) {
@@ -46,7 +41,12 @@ impl AuthManager {
 
     // Cute: 本地版始终已登录，log_out 方法已删除。
 
-    pub fn initiate_anonymous_user_linking(&mut self, _entrypoint: crate::server::telemetry::AnonymousUserSignupEntrypoint, _ctx: &mut ModelContext<Self>) {}
+    pub fn initiate_anonymous_user_linking(
+        &mut self,
+        _entrypoint: crate::server::telemetry::AnonymousUserSignupEntrypoint,
+        _ctx: &mut ModelContext<Self>,
+    ) {
+    }
 
     pub fn sign_up_url(&self) -> String {
         String::new()

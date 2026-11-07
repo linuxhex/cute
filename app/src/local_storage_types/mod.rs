@@ -8,34 +8,46 @@ use std::collections::HashSet;
 use std::fmt::Debug;
 use std::sync::Arc;
 
-use chrono::{Duration, Utc};
-use derivative::Derivative;
-use lazy_static::lazy_static;
-use regex::Regex;
-use serde::{Deserialize, Serialize};
-use url::Url;
-use cute_core::channel::Channel;
-use cuteui::{AppContext, View, ViewContext, ModelHandle, Entity, SingletonEntity, ViewHandle, WeakViewHandle, ModelContext};
-use crate::pane_group::{BackingView, PaneEvent, focus_state::PaneFocusHandle, pane::view::{HeaderContent, HeaderRenderContext}};
-use crate::editor::InteractionState;
 use crate::ai::document::ai_document_model::AIDocumentId;
-use cute_editor::selection::TextUnit;
-use cuteui::text::word_boundaries::WordBoundariesPolicy;
+use crate::editor::InteractionState;
+use crate::pane_group::{
+    focus_state::PaneFocusHandle,
+    pane::view::{HeaderContent, HeaderRenderContext},
+    BackingView, PaneEvent,
+};
 use crate::search::ai_context_menu::mixer::AIContextMenuSearchableAction;
 use crate::search::data_source::{Query, QueryResult};
 use crate::search::mixer::{AsyncDataSource, DataSourceRunErrorWrapper, SyncDataSource};
-use futures_util::future::BoxFuture;
-use cute_editor::content::buffer::{Buffer, BufferEditAction, EditOrigin as CuteEditOrigin, InitialBufferState};
+use chrono::{Duration, Utc};
+use cute_core::channel::Channel;
+use cute_editor::content::buffer::{
+    Buffer, BufferEditAction, EditOrigin as CuteEditOrigin, InitialBufferState,
+};
 use cute_editor::content::selection_model::BufferSelectionModel;
 use cute_editor::content::text::{BufferBlockStyle, IndentBehavior, IndentUnit};
-use cute_editor::model::{CoreEditorModel, PlainTextEditorModel};
-use cute_editor::render::model::RenderState;
-use cute_editor::render::element::{DisplayOptions, DisplayStateHandle, DisplayState, RichTextElement, RichTextAction, VerticalExpansionBehavior};
 use cute_editor::editor::EditorView as CuteEditorView;
+use cute_editor::model::{CoreEditorModel, PlainTextEditorModel};
+use cute_editor::render::element::{
+    DisplayOptions, DisplayState, DisplayStateHandle, RichTextAction, RichTextElement,
+    VerticalExpansionBehavior,
+};
+use cute_editor::render::model::RenderState;
 use cute_editor::selection::SelectionModel;
-use string_offset::CharOffset;
+use cute_editor::selection::TextUnit;
 use cuteui::elements::Axis;
+use cuteui::text::word_boundaries::WordBoundariesPolicy;
 use cuteui::units::Pixels;
+use cuteui::{
+    AppContext, Entity, ModelContext, ModelHandle, SingletonEntity, View, ViewContext, ViewHandle,
+    WeakViewHandle,
+};
+use derivative::Derivative;
+use futures_util::future::BoxFuture;
+use lazy_static::lazy_static;
+use regex::Regex;
+use serde::{Deserialize, Serialize};
+use string_offset::CharOffset;
+use url::Url;
 
 // ===== Cloud Object Submodules (moved from cloud_object) =====
 
@@ -58,36 +70,28 @@ pub mod items {
     }
 
     /// Re-export mcp_server submodule
-    pub mod mcp_server {
-        
-    }
+    pub mod mcp_server {}
 
     /// Re-export workflow submodule
-    pub mod workflow {
-        
-    }
+    pub mod workflow {}
 
     /// Re-export env_var_collection submodule
-    pub mod env_var_collection {
-        
-    }
+    pub mod env_var_collection {}
 }
 
 /// Re-export sharing module (was crate::drive::sharing)
 pub mod sharing {
-    pub use crate::local_storage_types::{ShareableObject, SharingAccessLevel, ContentEditability};
+    pub use crate::local_storage_types::{ContentEditability, ShareableObject, SharingAccessLevel};
 }
 
 /// Re-export export module (was crate::drive::export)
 pub mod export {
-    pub use crate::local_storage_types::{ExportManager, safe_filename};
+    pub use crate::local_storage_types::{safe_filename, ExportManager};
 }
 
 /// Re-export folders module (was crate::drive::folders)
 pub mod folders {
     pub use crate::local_storage_types::models::CloudFolder;
-    
-    
 }
 
 /// Re-export settings module (was crate::drive::settings)
@@ -97,7 +101,6 @@ pub mod settings {
 
 /// Re-export workflows module (was crate::drive::workflows)
 pub mod workflows {
-    
 
     /// Re-export arguments submodule
     pub mod arguments {
@@ -111,17 +114,23 @@ pub mod workflows {
 
     /// Re-export ai_assist submodule
     pub mod ai_assist {
-        pub use crate::local_storage_types::{GeneratedCommandMetadata, GeneratedCommandMetadataError};
+        pub use crate::local_storage_types::{
+            GeneratedCommandMetadata, GeneratedCommandMetadataError,
+        };
     }
 
     /// Re-export enum_creation_dialog submodule
     pub mod enum_creation_dialog {
-        pub use crate::local_storage_types::{EnumCreationDialog, EnumCreationDialogEvent, WorkflowEnumData};
+        pub use crate::local_storage_types::{
+            EnumCreationDialog, EnumCreationDialogEvent, WorkflowEnumData,
+        };
     }
 
     /// Re-export workflow_arg_selector submodule
     pub mod workflow_arg_selector {
-        pub use crate::local_storage_types::{WorkflowArgSelector, WorkflowArgSelectorEvent, WorkflowArgSelectorStyles};
+        pub use crate::local_storage_types::{
+            WorkflowArgSelector, WorkflowArgSelectorEvent, WorkflowArgSelectorStyles,
+        };
     }
 
     /// Re-export workflow_arg_type_helpers submodule
@@ -136,12 +145,15 @@ pub mod cloud_object_styling {
 
 /// Re-export drive_helpers module
 pub mod drive_helpers {
-    pub use crate::local_storage_types::{has_feature_gated_anonymous_user_reached_env_var_limit, has_feature_gated_anonymous_user_reached_workflow_limit};
+    pub use crate::local_storage_types::{
+        has_feature_gated_anonymous_user_reached_env_var_limit,
+        has_feature_gated_anonymous_user_reached_workflow_limit,
+    };
 }
 
 /// Re-export panel module
 pub mod panel {
-    pub use crate::local_storage_types::{MIN_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH_RATIO};
+    pub use crate::local_storage_types::{MAX_SIDEBAR_WIDTH_RATIO, MIN_SIDEBAR_WIDTH};
 }
 
 /// Re-export import module
@@ -155,7 +167,6 @@ pub mod import {
 /// Re-export keys module (was crate::drive::keys / crate::notebooks::keys)
 pub mod keys {
     use cuteui::{Entity, ModelContext, SingletonEntity};
-    
 
     /// Stub for notebook keybindings cache
     pub struct NotebookKeybindings {}
@@ -174,7 +185,9 @@ pub mod keys {
 }
 
 // Re-export from submodules (from cloud_object/mod.rs)
-pub use self::model::generic_string_model::{GenericStringObjectId, GenericStringModel, Serializer, StringModel};
+pub use self::model::generic_string_model::{
+    GenericStringModel, GenericStringObjectId, Serializer, StringModel,
+};
 pub use self::model::persistence::CloudModel;
 pub use crate::server::ids::HashedSqliteId;
 pub use cute_server_client::cloud_object::*;
@@ -242,7 +255,9 @@ pub struct SharedSessionSource {
 impl SharedSessionSource {
     pub fn ambient_agent(task_id: Option<String>) -> Self {
         Self {
-            source_type: SessionSourceType::AmbientAgent { task_id: task_id.clone() },
+            source_type: SessionSourceType::AmbientAgent {
+                task_id: task_id.clone(),
+            },
             source_task_id: task_id,
         }
     }
@@ -267,8 +282,8 @@ pub use crate::workflows::{CloudWorkflow, WorkflowSource};
 // Re-export EditorLayout from util::openable_file_type
 
 // Import CloudObjectId from cute_server_client
-pub use cute_server_client::persistence::CloudObjectId;
 pub use cute_server_client::ids::SyncId;
+pub use cute_server_client::persistence::CloudObjectId;
 
 // ===== Drive Types =====
 
@@ -285,17 +300,14 @@ pub enum CuteDriveItemId {
 
 /// Re-export Owner from cute_server_client (already exported via pub use cute_server_client::cloud_object::*)
 
-
 /// Minimal stub for DriveObjectType
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum DriveObjectType {
     Workflow,
-    Notebook {
-        is_ai_document: bool,
-    },
+    Notebook { is_ai_document: bool },
     EnvVarCollection,
     AIFactCollection,
-    AIFact,  // Added for compatibility
+    AIFact, // Added for compatibility
     MCPServerCollection,
     Folder,
     File,
@@ -371,13 +383,18 @@ impl<T: Clone + Default> StubSettingsValue<T> {
         &self.value
     }
 
-    pub fn set_value(&mut self, new_value: T, _ctx: &cuteui::AppContext) -> Result<(), anyhow::Error> {
+    pub fn set_value(
+        &mut self,
+        new_value: T,
+        _ctx: &cuteui::AppContext,
+    ) -> Result<(), anyhow::Error> {
         self.value = new_value;
         Ok(())
     }
 
     pub fn toggle_and_save_value(&mut self, _ctx: &cuteui::AppContext) -> Result<(), anyhow::Error>
-    where T: std::ops::Not<Output = T>
+    where
+        T: std::ops::Not<Output = T>,
     {
         self.value = !self.value.clone();
         Ok(())
@@ -431,7 +448,6 @@ impl CuteDriveSettings {
 }
 
 /// Import CloudObjectTypeAndId from cute_server_client (already exported via pub use cute_server_client::cloud_object::*)
-
 
 // ===== Notebook Types =====
 
@@ -496,15 +512,25 @@ impl CoreEditorModel for NotebooksEditorModel {
 impl PlainTextEditorModel for NotebooksEditorModel {}
 
 impl NotebooksEditorModel {
-    pub fn new(styles: cute_editor::render::model::RichTextStyles, _window_id: cuteui::WindowId, ctx: &mut ModelContext<Self>) -> Self {
+    pub fn new(
+        styles: cute_editor::render::model::RichTextStyles,
+        _window_id: cuteui::WindowId,
+        ctx: &mut ModelContext<Self>,
+    ) -> Self {
         Self::new_internal(styles, ctx)
     }
 
-    pub fn new_unbound(styles: cute_editor::render::model::RichTextStyles, ctx: &mut ModelContext<Self>) -> Self {
+    pub fn new_unbound(
+        styles: cute_editor::render::model::RichTextStyles,
+        ctx: &mut ModelContext<Self>,
+    ) -> Self {
         Self::new_internal(styles, ctx)
     }
 
-    fn new_internal(styles: cute_editor::render::model::RichTextStyles, ctx: &mut ModelContext<Self>) -> Self {
+    fn new_internal(
+        styles: cute_editor::render::model::RichTextStyles,
+        ctx: &mut ModelContext<Self>,
+    ) -> Self {
         let content = ctx.add_model(|_| {
             Buffer::new(Box::new(|block_style, _| match block_style {
                 BufferBlockStyle::PlainText => IndentBehavior::TabIndent(IndentUnit::Space(4)),
@@ -515,11 +541,10 @@ impl NotebooksEditorModel {
             me.handle_content_model_event(event, ctx);
         });
 
-        let buffer_selection_model = ctx.add_model(|_ctx| BufferSelectionModel::new(content.clone()));
+        let buffer_selection_model =
+            ctx.add_model(|_ctx| BufferSelectionModel::new(content.clone()));
 
-        let render_state = ctx.add_model(|ctx| {
-            RenderState::new(styles, false, None, ctx)
-        });
+        let render_state = ctx.add_model(|ctx| RenderState::new(styles, false, None, ctx));
         ctx.subscribe_to_model(&render_state, |me, event, ctx| {
             me.handle_render_state_model_event(event, ctx);
         });
@@ -551,7 +576,11 @@ impl NotebooksEditorModel {
     ) {
         use cute_editor::content::buffer::BufferEvent;
         match event {
-            BufferEvent::ContentChanged { delta, buffer_version, .. } => {
+            BufferEvent::ContentChanged {
+                delta,
+                buffer_version,
+                ..
+            } => {
                 self.render_state.update(ctx, |render_state, _ctx| {
                     render_state.add_pending_edit(delta.clone(), *buffer_version);
                 });
@@ -570,7 +599,11 @@ impl NotebooksEditorModel {
         // No-op for now
     }
 
-    pub fn set_default_mermaid_display_mode(&mut self, _mode: MarkdownDisplayMode, _ctx: &cuteui::AppContext) {
+    pub fn set_default_mermaid_display_mode(
+        &mut self,
+        _mode: MarkdownDisplayMode,
+        _ctx: &cuteui::AppContext,
+    ) {
         // No-op for now
     }
 
@@ -578,7 +611,11 @@ impl NotebooksEditorModel {
         // No-op for now
     }
 
-    pub fn set_file_link_resolution_context(&mut self, ctx: Option<FileLinkResolutionContext>, _app: &cuteui::AppContext) {
+    pub fn set_file_link_resolution_context(
+        &mut self,
+        ctx: Option<FileLinkResolutionContext>,
+        _app: &cuteui::AppContext,
+    ) {
         self.file_link_resolution_context = ctx;
     }
 
@@ -588,7 +625,11 @@ impl NotebooksEditorModel {
 
     pub fn selected_text(&self, ctx: &cuteui::AppContext) -> Option<String> {
         let buffer = self.content.as_ref(ctx);
-        Some(buffer.selected_text_as_plain_text(self.buffer_selection_model.clone(), ctx).into_string())
+        Some(
+            buffer
+                .selected_text_as_plain_text(self.buffer_selection_model.clone(), ctx)
+                .into_string(),
+        )
     }
 
     pub fn is_empty(&self, ctx: &cuteui::AppContext) -> bool {
@@ -614,42 +655,62 @@ impl NotebooksEditorModel {
     }
 
     pub fn update_to_new_markdown(&mut self, markdown: &str, ctx: &mut ModelContext<Self>) {
-        CoreEditorModel::update_content(self, |mut wrapper, ctx| {
-            wrapper.buffer().reset_undo_stack();
-            wrapper.apply_edit(
-                BufferEditAction::ReplaceWith(InitialBufferState::markdown(markdown)),
-                CuteEditOrigin::SystemEdit,
-                self.buffer_selection_model.clone(),
-                ctx,
-            );
-        }, ctx);
+        CoreEditorModel::update_content(
+            self,
+            |mut wrapper, ctx| {
+                wrapper.buffer().reset_undo_stack();
+                wrapper.apply_edit(
+                    BufferEditAction::ReplaceWith(InitialBufferState::markdown(markdown)),
+                    CuteEditOrigin::SystemEdit,
+                    self.buffer_selection_model.clone(),
+                    ctx,
+                );
+            },
+            ctx,
+        );
         self.validate(ctx);
     }
 
     pub fn reset_with_markdown(&mut self, markdown: &str, ctx: &mut ModelContext<Self>) {
-        CoreEditorModel::update_content(self, |mut wrapper, ctx| {
-            wrapper.buffer().reset_undo_stack();
-            wrapper.apply_edit(
-                BufferEditAction::ReplaceWith(InitialBufferState::markdown(markdown)),
-                CuteEditOrigin::SystemEdit,
-                self.buffer_selection_model.clone(),
-                ctx,
-            );
-        }, ctx);
+        CoreEditorModel::update_content(
+            self,
+            |mut wrapper, ctx| {
+                wrapper.buffer().reset_undo_stack();
+                wrapper.apply_edit(
+                    BufferEditAction::ReplaceWith(InitialBufferState::markdown(markdown)),
+                    CuteEditOrigin::SystemEdit,
+                    self.buffer_selection_model.clone(),
+                    ctx,
+                );
+            },
+            ctx,
+        );
         self.validate(ctx);
     }
 
-    pub fn apply_diffs(&mut self, _diffs: Vec<ai::diff_validation::DiffDelta>, _ctx: &cuteui::AppContext) {
+    pub fn apply_diffs(
+        &mut self,
+        _diffs: Vec<ai::diff_validation::DiffDelta>,
+        _ctx: &cuteui::AppContext,
+    ) {
         // Stub implementation
     }
 
     /// Read operation
-    pub fn read<R>(&self, ctx: &cuteui::AppContext, f: impl FnOnce(&Self, &cuteui::AppContext) -> R) -> R {
+    pub fn read<R>(
+        &self,
+        ctx: &cuteui::AppContext,
+        f: impl FnOnce(&Self, &cuteui::AppContext) -> R,
+    ) -> R {
         f(self, ctx)
     }
 
     /// Update operation (ModelHandle compatible)
-    pub fn update(&self, _ctx: &cuteui::AppContext, _f: impl FnOnce(&mut Self, &cuteui::AppContext)) {
+    pub fn update(
+        &self,
+        _ctx: &cuteui::AppContext,
+        _f: impl FnOnce(&mut Self, &cuteui::AppContext),
+    ) {
         // This is called via ModelHandle::update which provides ModelContext, so this
         // method shouldn't normally be used. Kept for compatibility.
     }
@@ -699,31 +760,68 @@ impl RichTextAction<RichTextEditorView> for RichTextEditorViewAction {
         })
     }
 
-    fn user_typed(_chars: String, _parent_view: &WeakViewHandle<RichTextEditorView>, _ctx: &AppContext) -> Option<Self> {
+    fn user_typed(
+        _chars: String,
+        _parent_view: &WeakViewHandle<RichTextEditorView>,
+        _ctx: &AppContext,
+    ) -> Option<Self> {
         None
     }
 
-    fn vim_user_typed(_chars: String, _parent_view: &WeakViewHandle<RichTextEditorView>, _ctx: &AppContext) -> Option<Self> {
+    fn vim_user_typed(
+        _chars: String,
+        _parent_view: &WeakViewHandle<RichTextEditorView>,
+        _ctx: &AppContext,
+    ) -> Option<Self> {
         None
     }
 
-    fn left_mouse_down(_location: cute_editor::render::model::Location, _modifiers: cuteui::event::ModifiersState, _click_count: u32, _is_first_mouse: bool, _parent_view: &WeakViewHandle<RichTextEditorView>, _ctx: &AppContext) -> Option<Self> {
+    fn left_mouse_down(
+        _location: cute_editor::render::model::Location,
+        _modifiers: cuteui::event::ModifiersState,
+        _click_count: u32,
+        _is_first_mouse: bool,
+        _parent_view: &WeakViewHandle<RichTextEditorView>,
+        _ctx: &AppContext,
+    ) -> Option<Self> {
         None
     }
 
-    fn left_mouse_dragged(_location: cute_editor::render::model::Location, _cmd: bool, _shift: bool, _parent_view: &WeakViewHandle<RichTextEditorView>, _ctx: &AppContext) -> Option<Self> {
+    fn left_mouse_dragged(
+        _location: cute_editor::render::model::Location,
+        _cmd: bool,
+        _shift: bool,
+        _parent_view: &WeakViewHandle<RichTextEditorView>,
+        _ctx: &AppContext,
+    ) -> Option<Self> {
         None
     }
 
-    fn left_mouse_up(_location: cute_editor::render::model::Location, _cmd: bool, _shift: bool, _parent_view: &WeakViewHandle<RichTextEditorView>, _ctx: &AppContext) -> Vec<Self> {
+    fn left_mouse_up(
+        _location: cute_editor::render::model::Location,
+        _cmd: bool,
+        _shift: bool,
+        _parent_view: &WeakViewHandle<RichTextEditorView>,
+        _ctx: &AppContext,
+    ) -> Vec<Self> {
         vec![]
     }
 
-    fn mouse_hovered(_location: Option<cute_editor::render::model::Location>, _parent_view: &WeakViewHandle<RichTextEditorView>, _cmd: bool, _is_covered: bool, _ctx: &AppContext) -> Option<Self> {
+    fn mouse_hovered(
+        _location: Option<cute_editor::render::model::Location>,
+        _parent_view: &WeakViewHandle<RichTextEditorView>,
+        _cmd: bool,
+        _is_covered: bool,
+        _ctx: &AppContext,
+    ) -> Option<Self> {
         None
     }
 
-    fn task_list_clicked(_block_start: CharOffset, _parent_view: &WeakViewHandle<RichTextEditorView>, _ctx: &AppContext) -> Option<Self> {
+    fn task_list_clicked(
+        _block_start: CharOffset,
+        _parent_view: &WeakViewHandle<RichTextEditorView>,
+        _ctx: &AppContext,
+    ) -> Option<Self> {
         None
     }
 
@@ -735,11 +833,19 @@ impl RichTextAction<RichTextEditorView> for RichTextEditorViewAction {
 impl CuteEditorView for RichTextEditorView {
     type RichTextAction = RichTextEditorViewAction;
 
-    fn runnable_command_at<'a>(&self, _block_offset: CharOffset, _ctx: &'a AppContext) -> Option<&'a dyn cute_editor::editor::RunnableCommandModel> {
+    fn runnable_command_at<'a>(
+        &self,
+        _block_offset: CharOffset,
+        _ctx: &'a AppContext,
+    ) -> Option<&'a dyn cute_editor::editor::RunnableCommandModel> {
         None
     }
 
-    fn embedded_item_at<'a>(&self, _block_offset: CharOffset, _ctx: &'a AppContext) -> Option<&'a dyn cute_editor::editor::EmbeddedItemModel> {
+    fn embedded_item_at<'a>(
+        &self,
+        _block_offset: CharOffset,
+        _ctx: &'a AppContext,
+    ) -> Option<&'a dyn cute_editor::editor::EmbeddedItemModel> {
         None
     }
 }
@@ -812,7 +918,11 @@ impl RichTextEditorView {
     ) -> Self {
         let self_handle = ctx.handle();
         let display_state = Arc::new(DisplayState::default());
-        Self { model, self_handle, display_state }
+        Self {
+            model,
+            self_handle,
+            display_state,
+        }
     }
 
     pub fn model(&self) -> ModelHandle<NotebooksEditorModel> {
@@ -824,8 +934,6 @@ impl RichTextEditorView {
             m.set_interaction_state(state, inner_ctx);
         });
     }
-
-
 
     pub fn markdown_unescaped(&self, ctx: &cuteui::AppContext) -> String {
         self.model.as_ref(ctx).markdown_unescaped(ctx)
@@ -873,7 +981,6 @@ pub enum NotebookLocation {
 /// Minimal stub for PaneLocator - actually use PaneViewLocator from workspace
 pub use crate::workspace::PaneViewLocator as PaneLocator;
 
-
 /// Minimal stub for FileLinkResolutionContext
 #[derive(Clone, Debug, Default)]
 pub struct FileLinkResolutionContext {
@@ -903,7 +1010,11 @@ impl NotebookManager {
         <Self as SingletonEntity>::handle(_ctx)
     }
 
-    pub fn open_notebook(&mut self, _source: &NotebookSource, _ctx: &mut ViewContext<Self>) -> Option<ViewHandle<NotebookView>> {
+    pub fn open_notebook(
+        &mut self,
+        _source: &NotebookSource,
+        _ctx: &mut ViewContext<Self>,
+    ) -> Option<ViewHandle<NotebookView>> {
         None
     }
 
@@ -1021,11 +1132,14 @@ pub struct InlineCodeStyle {
     pub font_color: pathfinder_color::ColorU,
 }
 
-pub fn rich_text_styles(appearance: &cute_core::ui::appearance::Appearance, _font_settings: &crate::settings::FontSettings) -> cute_editor::render::model::RichTextStyles {
-    use cute_editor::render::model::*;
-    use cuteui::elements::{Fill, Border};
-    use cuteui::units::{Lines, Pixels};
+pub fn rich_text_styles(
+    appearance: &cute_core::ui::appearance::Appearance,
+    _font_settings: &crate::settings::FontSettings,
+) -> cute_editor::render::model::RichTextStyles {
     use cute_core::ui::theme::color::internal_colors;
+    use cute_editor::render::model::*;
+    use cuteui::elements::{Border, Fill};
+    use cuteui::units::{Lines, Pixels};
     let theme = appearance.theme();
     let bg_fill = theme.background();
     let text_color: pathfinder_color::ColorU = theme.main_text_color(bg_fill).into_solid();
@@ -1130,7 +1244,9 @@ pub struct TableAppearance {
     pub alternate_row_background: Option<pathfinder_color::ColorU>,
 }
 
-pub fn markdown_table_appearance(_appearance: &cute_core::ui::appearance::Appearance) -> TableAppearance {
+pub fn markdown_table_appearance(
+    _appearance: &cute_core::ui::appearance::Appearance,
+) -> TableAppearance {
     TableAppearance::default()
 }
 
@@ -1172,7 +1288,10 @@ impl CuteDriveItem for CuteDriveWorkflow {
         None
     }
 
-    fn icon_color(&self, _appearance: &cute_core::ui::appearance::Appearance) -> Option<pathfinder_color::ColorU> {
+    fn icon_color(
+        &self,
+        _appearance: &cute_core::ui::appearance::Appearance,
+    ) -> Option<pathfinder_color::ColorU> {
         None
     }
 }
@@ -1217,7 +1336,10 @@ impl CuteDriveItem for CuteDriveAIFact {
         None
     }
 
-    fn icon_color(&self, _appearance: &cute_core::ui::appearance::Appearance) -> Option<pathfinder_color::ColorU> {
+    fn icon_color(
+        &self,
+        _appearance: &cute_core::ui::appearance::Appearance,
+    ) -> Option<pathfinder_color::ColorU> {
         None
     }
 }
@@ -1245,7 +1367,10 @@ impl CuteDriveItem for CuteDriveMCPServer {
         None
     }
 
-    fn icon_color(&self, _appearance: &cute_core::ui::appearance::Appearance) -> Option<pathfinder_color::ColorU> {
+    fn icon_color(
+        &self,
+        _appearance: &cute_core::ui::appearance::Appearance,
+    ) -> Option<pathfinder_color::ColorU> {
         None
     }
 }
@@ -1263,7 +1388,10 @@ impl CuteDriveItem for CuteDriveEnvVarCollection {
         None
     }
 
-    fn icon_color(&self, _appearance: &cute_core::ui::appearance::Appearance) -> Option<pathfinder_color::ColorU> {
+    fn icon_color(
+        &self,
+        _appearance: &cute_core::ui::appearance::Appearance,
+    ) -> Option<pathfinder_color::ColorU> {
         None
     }
 }
@@ -1368,7 +1496,8 @@ impl FileNotebookView {
     }
 
     pub fn new(ctx: &mut cuteui::ViewContext<Self>) -> Self {
-        let pane_configuration = ctx.add_model(|_ctx| crate::pane_group::pane::PaneConfiguration::new("Notebook"));
+        let pane_configuration =
+            ctx.add_model(|_ctx| crate::pane_group::pane::PaneConfiguration::new("Notebook"));
         Self { pane_configuration }
     }
 
@@ -1376,23 +1505,36 @@ impl FileNotebookView {
         self.pane_configuration.clone()
     }
 
-    pub fn set_code_source(&mut self, _source: Option<crate::code::editor_management::CodeSource>, _ctx: &mut cuteui::ViewContext<Self>) {
+    pub fn set_code_source(
+        &mut self,
+        _source: Option<crate::code::editor_management::CodeSource>,
+        _ctx: &mut cuteui::ViewContext<Self>,
+    ) {
         // Stub implementation
     }
 
-    pub fn open(&mut self, _path: cute_util::local_or_remote_path::LocalOrRemotePath, _target_session: Option<std::sync::Arc<crate::terminal::model::session::Session>>, _ctx: &mut cuteui::ViewContext<Self>) {
+    pub fn open(
+        &mut self,
+        _path: cute_util::local_or_remote_path::LocalOrRemotePath,
+        _target_session: Option<std::sync::Arc<crate::terminal::model::session::Session>>,
+        _ctx: &mut cuteui::ViewContext<Self>,
+    ) {
         // Stub implementation
     }
 
-    pub fn open_static(&mut self, _title: &str, _content: &str, _ctx: &mut cuteui::ViewContext<Self>) {
+    pub fn open_static(
+        &mut self,
+        _title: &str,
+        _content: &str,
+        _ctx: &mut cuteui::ViewContext<Self>,
+    ) {
         // Stub implementation
     }
 
     pub fn links(&self) -> &crate::local_storage_types::NotebookLinks {
         // Stub implementation - returns a reference to a static instance
-        static LINKS: crate::local_storage_types::NotebookLinks = crate::local_storage_types::NotebookLinks {
-            cells: Vec::new(),
-        };
+        static LINKS: crate::local_storage_types::NotebookLinks =
+            crate::local_storage_types::NotebookLinks { cells: Vec::new() };
         &LINKS
     }
 
@@ -1427,7 +1569,10 @@ pub mod workflow_arg_type_helpers {
 
     pub fn create_enum(
         _enum_data: EnumData,
-        _all_workflow_enums: &mut std::collections::HashMap<crate::server::ids::SyncId, WorkflowEnumData>,
+        _all_workflow_enums: &mut std::collections::HashMap<
+            crate::server::ids::SyncId,
+            WorkflowEnumData,
+        >,
         _arguments_rows: &[ArgumentEditorRow],
         _pending_argument_editor_row: &mut Option<ArgumentEditorRowIndex>,
         _ctx: &cuteui::AppContext,
@@ -1438,7 +1583,10 @@ pub mod workflow_arg_type_helpers {
     pub fn edit_enum(
         _enum_data: &EnumData,
         _did_visibility_change: bool,
-        _all_workflow_enums: &mut std::collections::HashMap<crate::server::ids::SyncId, WorkflowEnumData>,
+        _all_workflow_enums: &mut std::collections::HashMap<
+            crate::server::ids::SyncId,
+            WorkflowEnumData,
+        >,
         _arguments_rows: &[ArgumentEditorRow],
         _pending_argument_editor_row: &mut Option<ArgumentEditorRowIndex>,
         _ctx: &cuteui::AppContext,
@@ -1448,7 +1596,10 @@ pub mod workflow_arg_type_helpers {
 
     pub fn load_enum(
         _id: usize,
-        _all_workflow_enums: &std::collections::HashMap<crate::server::ids::SyncId, WorkflowEnumData>,
+        _all_workflow_enums: &std::collections::HashMap<
+            crate::server::ids::SyncId,
+            WorkflowEnumData,
+        >,
         _enum_creation_dialog: &cuteui::ViewHandle<EnumCreationDialog>,
         _ctx: &cuteui::AppContext,
     ) -> bool {
@@ -1465,16 +1616,27 @@ pub mod workflow_arg_type_helpers {
         None
     }
 
-    pub fn save_enum(_enum_data: &WorkflowEnumData, _owner: Option<cute_server_client::cloud_object::Owner>, _ctx: &cuteui::AppContext) {}
+    pub fn save_enum(
+        _enum_data: &WorkflowEnumData,
+        _owner: Option<cute_server_client::cloud_object::Owner>,
+        _ctx: &cuteui::AppContext,
+    ) {
+    }
 
-    pub fn load_workflow_enums_with_owner(_owner: cute_server_client::cloud_object::Owner, _ctx: &cuteui::AppContext) -> std::collections::HashMap<crate::server::ids::SyncId, WorkflowEnumData> {
+    pub fn load_workflow_enums_with_owner(
+        _owner: cute_server_client::cloud_object::Owner,
+        _ctx: &cuteui::AppContext,
+    ) -> std::collections::HashMap<crate::server::ids::SyncId, WorkflowEnumData> {
         std::collections::HashMap::new()
     }
 
     pub fn load_argument_into_selector(
         _selector: &mut WorkflowArgSelector,
         _argument: &Argument,
-        _all_workflow_enums: &mut std::collections::HashMap<crate::server::ids::SyncId, WorkflowEnumData>,
+        _all_workflow_enums: &mut std::collections::HashMap<
+            crate::server::ids::SyncId,
+            WorkflowEnumData,
+        >,
         _ctx: &cuteui::AppContext,
     ) {
         // Stub implementation
@@ -1486,7 +1648,10 @@ pub trait CuteDriveItem: std::fmt::Debug + Send + Sync {
     fn id(&self) -> CuteDriveItemId;
     fn display_name(&self) -> Option<String>;
     fn icon(&self) -> Option<cute_core::ui::Icon>;
-    fn icon_color(&self, _appearance: &cute_core::ui::appearance::Appearance) -> Option<pathfinder_color::ColorU>;
+    fn icon_color(
+        &self,
+        _appearance: &cute_core::ui::appearance::Appearance,
+    ) -> Option<pathfinder_color::ColorU>;
     fn sync_status_icon(
         &self,
         _is_dequeueing: bool,
@@ -1508,7 +1673,10 @@ pub enum RichTextEditorModelEvent {
 }
 
 /// Stub functions for cute drive icon colors
-pub fn cute_drive_icon_color(_appearance: &cute_core::ui::appearance::Appearance, _object_type: DriveObjectType) -> pathfinder_color::ColorU {
+pub fn cute_drive_icon_color(
+    _appearance: &cute_core::ui::appearance::Appearance,
+    _object_type: DriveObjectType,
+) -> pathfinder_color::ColorU {
     pathfinder_color::ColorU::new(128, 128, 128, 255)
 }
 
@@ -1644,15 +1812,27 @@ impl cuteui::Entity for DrivePanel {
 }
 
 impl DrivePanel {
-    pub fn reset_focused_index_in_cute_drive(&mut self, _should_scroll: bool, _ctx: &mut ViewContext<Self>) {
+    pub fn reset_focused_index_in_cute_drive(
+        &mut self,
+        _should_scroll: bool,
+        _ctx: &mut ViewContext<Self>,
+    ) {
         // Stub implementation
     }
 
-    pub fn scroll_item_into_view(&mut self, _item_id: CuteDriveItemId, _ctx: &mut ViewContext<Self>) {
+    pub fn scroll_item_into_view(
+        &mut self,
+        _item_id: CuteDriveItemId,
+        _ctx: &mut ViewContext<Self>,
+    ) {
         // Stub implementation
     }
 
-    pub fn expand_section_for_drive_item_id(&mut self, _item_id: &CuteDriveItemId, _ctx: &mut ViewContext<Self>) {
+    pub fn expand_section_for_drive_item_id(
+        &mut self,
+        _item_id: &CuteDriveItemId,
+        _ctx: &mut ViewContext<Self>,
+    ) {
         // Stub implementation
     }
 
@@ -1668,11 +1848,19 @@ impl DrivePanel {
         // Stub implementation
     }
 
-    pub fn open_object_sharing_settings(&mut self, _object_id: &CloudObjectTypeAndId, _ctx: &mut ViewContext<Self>) {
+    pub fn open_object_sharing_settings(
+        &mut self,
+        _object_id: &CloudObjectTypeAndId,
+        _ctx: &mut ViewContext<Self>,
+    ) {
         // Stub implementation
     }
 
-    pub fn move_object_to_team_owner(&mut self, _cloud_object_type_and_id: CloudObjectTypeAndId, _ctx: &mut ViewContext<Self>) {
+    pub fn move_object_to_team_owner(
+        &mut self,
+        _cloud_object_type_and_id: CloudObjectTypeAndId,
+        _ctx: &mut ViewContext<Self>,
+    ) {
         // Stub implementation
     }
 
@@ -1680,7 +1868,11 @@ impl DrivePanel {
         // Stub implementation
     }
 
-    pub fn set_selected_object(&mut self, _id: Option<CuteDriveItemId>, _ctx: &mut ViewContext<Self>) {
+    pub fn set_selected_object(
+        &mut self,
+        _id: Option<CuteDriveItemId>,
+        _ctx: &mut ViewContext<Self>,
+    ) {
         // Stub implementation
     }
 
@@ -1694,7 +1886,11 @@ impl DrivePanel {
         // Stub implementation
     }
 
-    pub fn undo_trash(&mut self, _cloud_object_type_and_id: CloudObjectTypeAndId, _ctx: &mut ViewContext<Self>) {
+    pub fn undo_trash(
+        &mut self,
+        _cloud_object_type_and_id: CloudObjectTypeAndId,
+        _ctx: &mut ViewContext<Self>,
+    ) {
         // Stub implementation
     }
 
@@ -1711,15 +1907,14 @@ impl DrivePanel {
 }
 
 /// Minimal stub for SharingAccessLevel
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-#[derive(Default)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub enum SharingAccessLevel {
     #[default]
     Viewer,
     Owner,
     Editor,
-    Edit,  // Added for compatibility
-    View,  // Added for compatibility
+    Edit, // Added for compatibility
+    View, // Added for compatibility
     Full,
 }
 
@@ -1824,19 +2019,35 @@ impl cuteui::TypedActionView for AliasBar {
 
 /// Implement methods for AliasBar
 impl AliasBar {
-    pub fn new(_workflow_id: crate::server::ids::SyncId, _ctx: &mut cuteui::ViewContext<Self>) -> Self {
+    pub fn new(
+        _workflow_id: crate::server::ids::SyncId,
+        _ctx: &mut cuteui::ViewContext<Self>,
+    ) -> Self {
         Self {}
     }
 
-    pub fn set_workflow_id(&mut self, _id: crate::server::ids::SyncId, _ctx: &mut cuteui::ViewContext<Self>) {
+    pub fn set_workflow_id(
+        &mut self,
+        _id: crate::server::ids::SyncId,
+        _ctx: &mut cuteui::ViewContext<Self>,
+    ) {
         // Stub implementation
     }
 
-    pub fn set_current_argument_value(&mut self, _name: &str, _value: String, _ctx: &mut cuteui::ViewContext<Self>) {
+    pub fn set_current_argument_value(
+        &mut self,
+        _name: &str,
+        _value: String,
+        _ctx: &mut cuteui::ViewContext<Self>,
+    ) {
         // Stub implementation
     }
 
-    pub fn set_current_env_vars(&mut self, _id: Option<crate::server::ids::SyncId>, _ctx: &mut cuteui::ViewContext<Self>) {
+    pub fn set_current_env_vars(
+        &mut self,
+        _id: Option<crate::server::ids::SyncId>,
+        _ctx: &mut cuteui::ViewContext<Self>,
+    ) {
         // Stub implementation
     }
 
@@ -1874,7 +2085,10 @@ impl cuteui::Entity for SyntaxHighlightable {
 
 /// Implement methods for SyntaxHighlightable
 impl SyntaxHighlightable {
-    pub fn new(_editor: ViewHandle<crate::editor::EditorView>, _ctx: &mut cuteui::ModelContext<Self>) -> Self {
+    pub fn new(
+        _editor: ViewHandle<crate::editor::EditorView>,
+        _ctx: &mut cuteui::ModelContext<Self>,
+    ) -> Self {
         Self {}
     }
 
@@ -1919,7 +2133,11 @@ impl WorkflowArgSelector {
         Self {}
     }
 
-    pub fn set_workflow_enums(&mut self, _enums: &std::collections::HashMap<crate::server::ids::SyncId, WorkflowEnumData>, _ctx: &mut ViewContext<Self>) {
+    pub fn set_workflow_enums(
+        &mut self,
+        _enums: &std::collections::HashMap<crate::server::ids::SyncId, WorkflowEnumData>,
+        _ctx: &mut ViewContext<Self>,
+    ) {
         // Stub implementation
     }
 
@@ -2158,7 +2376,12 @@ impl ImportModal {
         // Stub implementation
     }
 
-    pub fn open_with_target(&mut self, _owner: Owner, _initial_folder_id: Option<SyncId>, _ctx: &mut ViewContext<Self>) {
+    pub fn open_with_target(
+        &mut self,
+        _owner: Owner,
+        _initial_folder_id: Option<SyncId>,
+        _ctx: &mut ViewContext<Self>,
+    ) {
         // Stub implementation
     }
 }
@@ -2189,7 +2412,12 @@ impl ExportManager {
         <Self as SingletonEntity>::handle(_ctx)
     }
 
-    pub fn export(&mut self, _window_id: cuteui::WindowId, _exportable_objects: &Vec<CloudObjectTypeAndId>, _ctx: &mut cuteui::ModelContext<Self>) {
+    pub fn export(
+        &mut self,
+        _window_id: cuteui::WindowId,
+        _exportable_objects: &Vec<CloudObjectTypeAndId>,
+        _ctx: &mut cuteui::ModelContext<Self>,
+    ) {
         // Stub implementation
     }
 }
@@ -2238,7 +2466,12 @@ impl EnumCreationDialog {
         Self {}
     }
 
-    pub fn initialize(&mut self, _is_new: bool, _enum_data: Option<EnumData>, _ctx: &mut ViewContext<Self>) {
+    pub fn initialize(
+        &mut self,
+        _is_new: bool,
+        _enum_data: Option<EnumData>,
+        _ctx: &mut ViewContext<Self>,
+    ) {
         // Stub implementation
     }
 }
@@ -2309,7 +2542,10 @@ impl View for WorkflowModal {
 }
 
 impl WorkflowModal {
-    pub fn new(_ai_client: std::sync::Arc<dyn crate::server::server_api::ai::AIClient>, _ctx: &mut ViewContext<Self>) -> Self {
+    pub fn new(
+        _ai_client: std::sync::Arc<dyn crate::server::server_api::ai::AIClient>,
+        _ctx: &mut ViewContext<Self>,
+    ) -> Self {
         Self {}
     }
 
@@ -2317,11 +2553,20 @@ impl WorkflowModal {
         false // Stub implementation - always returns false
     }
 
-    pub fn open_with_new(&mut self, _owner: Owner, _initial_folder_id: Option<crate::server::ids::SyncId>, _ctx: &mut ViewContext<Self>) {
+    pub fn open_with_new(
+        &mut self,
+        _owner: Owner,
+        _initial_folder_id: Option<crate::server::ids::SyncId>,
+        _ctx: &mut ViewContext<Self>,
+    ) {
         // Stub implementation
     }
 
-    pub fn open_with_cloud_workflow(&mut self, _workflow_id: CloudObjectId, _ctx: &mut ViewContext<Self>) {
+    pub fn open_with_cloud_workflow(
+        &mut self,
+        _workflow_id: CloudObjectId,
+        _ctx: &mut ViewContext<Self>,
+    ) {
         // Stub implementation
     }
 }
@@ -2432,9 +2677,15 @@ impl Entity for SessionSource {
 pub enum SessionSourceType {
     #[default]
     User,
-    AmbientAgent { task_id: Option<String> },
-    CommandPalette { command_id: String },
-    Workflow { workflow_id: String },
+    AmbientAgent {
+        task_id: Option<String>,
+    },
+    CommandPalette {
+        command_id: String,
+    },
+    Workflow {
+        workflow_id: String,
+    },
 }
 
 impl SessionSourceType {
@@ -2473,7 +2724,8 @@ pub struct RichTextEditorConfig {
     pub enable_auto_save: bool,
     pub gutter_width: Option<f32>,
     pub embedded_objects_enabled: bool,
-    pub vertical_expansion_behavior: Option<cute_editor::render::element::VerticalExpansionBehavior>,
+    pub vertical_expansion_behavior:
+        Option<cute_editor::render::element::VerticalExpansionBehavior>,
     pub max_width: Option<f32>,
     pub can_execute_shell_commands: bool,
     pub disable_block_insertion_menu: bool,
@@ -2557,17 +2809,11 @@ pub struct WorkspaceMetadata {
 
 impl WorkspaceMetadata {
     pub fn new(uid: WorkspaceUid, name: String) -> Self {
-        Self {
-            uid,
-            name,
-        }
+        Self { uid, name }
     }
 
     pub fn from_local_cache(uid: WorkspaceUid, name: String) -> Self {
-        Self {
-            uid,
-            name,
-        }
+        Self { uid, name }
     }
 
     pub fn are_overages_toggleable(&self) -> bool {
@@ -2807,7 +3053,10 @@ pub trait CloudObject: Debug {
 
     fn display_name(&self) -> String;
 
-    fn versions(&self, _app: &AppContext) -> Option<cute_graphql::queries::get_updated_cloud_objects::UpdatedObjectInput> {
+    fn versions(
+        &self,
+        _app: &AppContext,
+    ) -> Option<cute_graphql::queries::get_updated_cloud_objects::UpdatedObjectInput> {
         None
     }
 
@@ -2928,11 +3177,18 @@ pub trait CloudObject: Debug {
 
     fn increment_in_flight_request_count(&mut self) {}
 
-    fn decrement_in_flight_request_count(&mut self, _status_if_no_reqs: CloudObjectSyncStatus) -> bool {
+    fn decrement_in_flight_request_count(
+        &mut self,
+        _status_if_no_reqs: CloudObjectSyncStatus,
+    ) -> bool {
         true
     }
 
-    fn set_pending_content_changes_status(&mut self, _pending_content_changes_status: CloudObjectSyncStatus) {}
+    fn set_pending_content_changes_status(
+        &mut self,
+        _pending_content_changes_status: CloudObjectSyncStatus,
+    ) {
+    }
 
     fn can_export(&self) -> bool {
         false
@@ -3054,7 +3310,10 @@ pub trait CloudModelType: Debug + Clone + Send + Sync {
 pub trait CloudObjectLookup: Sized + Clone {
     fn get_all(app: &AppContext) -> Vec<Self>;
 
-    fn get_by_id<'a>(sync_id: &'a crate::server::ids::SyncId, app: &'a AppContext) -> Option<&'a Self>;
+    fn get_by_id<'a>(
+        sync_id: &'a crate::server::ids::SyncId,
+        app: &'a AppContext,
+    ) -> Option<&'a Self>;
 }
 
 impl<K, M> CloudObjectLookup for GenericCloudObject<K, M>
@@ -3069,7 +3328,10 @@ where
             .collect()
     }
 
-    fn get_by_id<'a>(sync_id: &'a crate::server::ids::SyncId, app: &'a AppContext) -> Option<&'a Self> {
+    fn get_by_id<'a>(
+        sync_id: &'a crate::server::ids::SyncId,
+        app: &'a AppContext,
+    ) -> Option<&'a Self> {
         CloudModel::as_ref(app).get_object_of_type::<K, M>(sync_id)
     }
 }
@@ -3249,19 +3511,24 @@ where
         self.model().display_name()
     }
 
-    fn versions(&self, app: &AppContext) -> Option<cute_graphql::queries::get_updated_cloud_objects::UpdatedObjectInput> {
+    fn versions(
+        &self,
+        app: &AppContext,
+    ) -> Option<cute_graphql::queries::get_updated_cloud_objects::UpdatedObjectInput> {
         match (self.id, self.metadata.revision.as_ref()) {
             (crate::server::ids::SyncId::ServerId(id), Some(revision)) => {
                 let actions_ts = ObjectActions::as_ref(app)
                     .get_latest_processed_at_ts(&self.id.uid())
                     .map(|t| t.into());
-                Some(cute_graphql::queries::get_updated_cloud_objects::UpdatedObjectInput {
-                    uid: id.into(),
-                    revision_ts: revision.timestamp(),
-                    metadata_ts: self.metadata.metadata_last_updated_ts,
-                    permissions_ts: self.permissions.permissions_last_updated_ts,
-                    actions_ts,
-                })
+                Some(
+                    cute_graphql::queries::get_updated_cloud_objects::UpdatedObjectInput {
+                        uid: id.into(),
+                        revision_ts: revision.timestamp(),
+                        metadata_ts: self.metadata.metadata_last_updated_ts,
+                        permissions_ts: self.permissions.permissions_last_updated_ts,
+                        actions_ts,
+                    },
+                )
             }
             _ => None,
         }
@@ -3359,10 +3626,9 @@ impl CloudObjectMetadataExt for CloudObjectMetadata {
     fn semantic_editing_history(&self, app: &AppContext) -> Option<String> {
         let user_profiles = UserProfiles::as_ref(app);
 
-        let editor_string = self
-            .last_editor_uid
-            .as_ref()
-            .and_then(|uid| user_profiles.displayable_identifier_for_uid(crate::auth::UserUid::new(uid)));
+        let editor_string = self.last_editor_uid.as_ref().and_then(|uid| {
+            user_profiles.displayable_identifier_for_uid(crate::auth::UserUid::new(uid))
+        });
 
         let time_ago_string = self
             .revision
@@ -3382,9 +3648,9 @@ impl CloudObjectMetadataExt for CloudObjectMetadata {
 
     fn semantic_creator(&self, app: &AppContext) -> Option<String> {
         let user_profiles = UserProfiles::as_ref(app);
-        self.creator_uid
-            .as_ref()
-            .and_then(|uid| user_profiles.displayable_identifier_for_uid(crate::auth::UserUid::new(uid)))
+        self.creator_uid.as_ref().and_then(|uid| {
+            user_profiles.displayable_identifier_for_uid(crate::auth::UserUid::new(uid))
+        })
     }
 
     fn semantic_permadeletion_countdown(&self, app: &AppContext) -> Option<String> {
@@ -3430,7 +3696,9 @@ fn get_top_folder_trashed_ts(
 pub enum Space {
     #[default]
     Personal,
-    Team { team_uid: ServerId },
+    Team {
+        team_uid: ServerId,
+    },
     Shared,
 }
 
@@ -3577,7 +3845,11 @@ impl SharedSessionStatus {
 
     /// Returns false in stub - cloud sharing is disabled
     pub fn is_view_pending(&self) -> bool {
-        matches!(self, SharedSessionStatus::SharePending | SharedSessionStatus::SharePendingPreBootstrap { source: _ })
+        matches!(
+            self,
+            SharedSessionStatus::SharePending
+                | SharedSessionStatus::SharePendingPreBootstrap { source: _ }
+        )
     }
 
     /// Returns false in stub - cloud sharing is disabled
@@ -3601,7 +3873,8 @@ impl cuteui::SingletonEntity for CloudAgentSettings {}
 
 impl CloudAgentSettings {
     pub fn as_ref(_ctx: &AppContext) -> &Self {
-        static INSTANCE: std::sync::LazyLock<CloudAgentSettings> = std::sync::LazyLock::new(CloudAgentSettings::default);
+        static INSTANCE: std::sync::LazyLock<CloudAgentSettings> =
+            std::sync::LazyLock::new(CloudAgentSettings::default);
         &INSTANCE
     }
 
@@ -3618,14 +3891,22 @@ pub struct UpdateManager {
 
 impl UpdateManager {
     pub fn new() -> Self {
-        Self { initial_load_complete: false }
+        Self {
+            initial_load_complete: false,
+        }
     }
 
     pub fn initial_load_complete(&self) -> bool {
         self.initial_load_complete
     }
 
-    pub fn create_ai_fact(&mut self, _ai_fact: crate::local_storage_types::models::ai_fact::AIFact, _client_id: crate::server::ids::ClientId, _owner: crate::local_storage_types::Owner, _ctx: &mut cuteui::ModelContext<Self>) {
+    pub fn create_ai_fact(
+        &mut self,
+        _ai_fact: crate::local_storage_types::models::ai_fact::AIFact,
+        _client_id: crate::server::ids::ClientId,
+        _owner: crate::local_storage_types::Owner,
+        _ctx: &mut cuteui::ModelContext<Self>,
+    ) {
         // Stub - no-op
     }
 }
@@ -3644,7 +3925,8 @@ impl cuteui::SingletonEntity for UpdateManager {}
 
 impl UpdateManager {
     pub fn as_ref(_ctx: &AppContext) -> &Self {
-        static INSTANCE: std::sync::LazyLock<UpdateManager> = std::sync::LazyLock::new(UpdateManager::default);
+        static INSTANCE: std::sync::LazyLock<UpdateManager> =
+            std::sync::LazyLock::new(UpdateManager::default);
         &INSTANCE
     }
 
@@ -3697,7 +3979,8 @@ impl<T: Clone + std::fmt::Debug> Dropdown<T> {
     }
 
     pub fn selected(&self) -> Option<&T> {
-        self.selected_index.and_then(|idx| self.items.get(idx).map(|item| &item.value))
+        self.selected_index
+            .and_then(|idx| self.items.get(idx).map(|item| &item.value))
     }
 }
 
@@ -3881,7 +4164,9 @@ impl UserWorkspaces {
     }
 
     /// Returns cloud conversation storage enablement setting.
-    pub fn get_cloud_conversation_storage_enablement_setting(&self) -> crate::settings::AdminEnablementSetting {
+    pub fn get_cloud_conversation_storage_enablement_setting(
+        &self,
+    ) -> crate::settings::AdminEnablementSetting {
         // Cloud feature disabled in local version
         crate::settings::AdminEnablementSetting::Disabled
     }
@@ -3925,7 +4210,6 @@ impl UserWorkspaces {
         false
     }
 
-
     /// Returns upgrade link.
     pub fn upgrade_link(&self) -> Option<String> {
         None
@@ -3948,7 +4232,6 @@ impl UserWorkspaces {
     pub fn ai_autonomy_settings(&self) -> crate::settings::AiAutonomySettings {
         crate::settings::AiAutonomySettings::default()
     }
-
 
     /// Returns whether next command is enabled.
     pub fn is_next_command_enabled(&self) -> bool {
@@ -3985,8 +4268,12 @@ impl From<cute_server_client::cloud_object::ObjectType> for ObjectIdType {
             cute_server_client::cloud_object::ObjectType::Notebook => ObjectIdType::Notebook,
             cute_server_client::cloud_object::ObjectType::Workflow => ObjectIdType::Workflow,
             cute_server_client::cloud_object::ObjectType::Folder => ObjectIdType::Folder,
-            cute_server_client::cloud_object::ObjectType::EnvVarCollection => ObjectIdType::EnvVarCollection,
-            cute_server_client::cloud_object::ObjectType::GenericStringObject(_) => ObjectIdType::Command, // Default mapping
+            cute_server_client::cloud_object::ObjectType::EnvVarCollection => {
+                ObjectIdType::EnvVarCollection
+            }
+            cute_server_client::cloud_object::ObjectType::GenericStringObject(_) => {
+                ObjectIdType::Command
+            } // Default mapping
         }
     }
 }
@@ -4166,17 +4453,11 @@ pub enum CommandContext {
         mins_since_completion: Option<u64>,
     },
     /// A currently running command
-    RunningCommand {
-        running_command: String,
-    },
+    RunningCommand { running_command: String },
     /// An AI block that was last run
-    LastRunAIBlock {
-        prompt: String,
-    },
+    LastRunAIBlock { prompt: String },
     /// A currently running AI block
-    RunningAIBlock {
-        prompt: String,
-    },
+    RunningAIBlock { prompt: String },
     /// No command context
     None,
 }
@@ -4191,7 +4472,9 @@ impl CommandContext {
     /// Returns a description for accessibility
     pub fn a11y_description(&self) -> Option<String> {
         match self {
-            CommandContext::LastRunCommand { last_run_command, .. } => {
+            CommandContext::LastRunCommand {
+                last_run_command, ..
+            } => {
                 if last_run_command.is_empty() {
                     None
                 } else {

@@ -3,17 +3,17 @@ use std::rc::Rc;
 
 use anyhow::anyhow;
 use chrono::{DateTime, Local, TimeDelta};
-use futures::channel::oneshot;
-use uuid::Uuid;
 use cute_multi_agent_api::response_event;
 use cuteui::{Entity, ModelContext, SingletonEntity};
+use futures::channel::oneshot;
+use uuid::Uuid;
 
 use crate::ai::agent::api::{self, generate_multi_agent_output, ConvertToAPITypeError};
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent::{AIIdentifiers, CancellationReason};
 use crate::network::NetworkStatus;
-use crate::server::server_api::ServerApiProvider;
 use crate::report_error;
+use crate::server::server_api::ServerApiProvider;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ResponseStreamId(String);

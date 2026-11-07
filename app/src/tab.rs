@@ -1,14 +1,11 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::vec2f;
-use serde::{Deserialize, Serialize};
-use settings::Setting as _;
 use cute_core::context_flag::ContextFlag;
 use cute_core::ui::builder::UiBuilder;
 use cute_core::ui::theme::color::internal_colors;
 use cute_core::ui::theme::AnsiColors;
+use cuteui::elements::marquee_text::{MarqueeTextElement, MarqueeTextStateHandle};
 use cuteui::elements::{
     Align, Border, ChildAnchor, Clipped, ConstrainedBox, Container, CornerRadius,
     CrossAxisAlignment, DragAxis, Draggable, DraggableState, DropTarget, Element, Empty, Fill,
@@ -17,7 +14,6 @@ use cuteui::elements::{
     PositionedElementOffsetBounds, Radius, Rect, SavePosition, Shrinkable, SizeConstraintCondition,
     SizeConstraintSwitch, Stack, Text,
 };
-use cuteui::elements::marquee_text::{MarqueeTextElement, MarqueeTextStateHandle};
 use cuteui::event::DispatchedEvent;
 use cuteui::fonts::Weight;
 use cuteui::text_layout::ClipConfig;
@@ -27,7 +23,11 @@ use cuteui::{
     AfterLayoutContext, AppContext, EventContext, LayoutContext, PaintContext, SingletonEntity,
     SizeConstraint, ViewHandle,
 };
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::vec2f;
 use pathfinder_geometry::vector::Vector2F;
+use serde::{Deserialize, Serialize};
+use settings::Setting as _;
 
 use crate::ai::agent::conversation::ConversationStatus;
 use crate::ai::conversation_status_ui::render_status_element;
@@ -41,8 +41,10 @@ use crate::menu::{MenuAction, MenuItem, MenuItemFields};
 use crate::pane_group::{PaneGroup, PaneId};
 use crate::shell_indicator::ShellIndicatorType;
 
-use crate::terminal::view::TerminalViewState;
+use crate::ai::active_agent_views_model::ActiveAgentViewsModel;
+use crate::ai::agent_conversations_model::AgentConversationsModel;
 use crate::terminal::cli_agent_sessions::{CLIAgentSessionStatus, CLIAgentSessionsModel};
+use crate::terminal::view::TerminalViewState;
 use crate::themes::theme::{AnsiColorIdentifier, Fill as ThemeFill, VerticalGradient};
 use crate::ui_components::agent_icon::terminal_view_agent_icon_variant;
 use crate::ui_components::buttons::icon_button;
@@ -62,8 +64,6 @@ use crate::workspace::{
     TAB_BAR_HEIGHT,
 };
 use crate::BlocklistAIHistoryModel;
-use crate::ai::active_agent_views_model::ActiveAgentViewsModel;
-use crate::ai::agent_conversations_model::AgentConversationsModel;
 
 pub const TAB_BAR_BORDER_HEIGHT: f32 = 1.0;
 
@@ -97,15 +97,18 @@ const MAX_TOOLTIP_LENGTH: usize = 80;
 
 const TAB_INDICATOR_SYNCED_COLOR: u32 = 0x4A93FFFF;
 
-// Cute: Activity indicator constants
-const REPAINT_INTERVAL_MS: u64 = 50;
-const ROLLING_DOT_COUNT: usize = 8;  // More dots for smoother circle
-const ROLLING_DOT_RADIUS: f32 = 0.5;  // Very small dots: 1px diameter
-const ROLLING_CIRCLE_RADIUS: f32 = 3.5;  // Circle arrangement radius
-const ROLLING_DOT_CYCLE_MS: f32 = 1000.0;  // Slower rotation for smoother effect
+// Cute: Activity indicator constants.
+// 注意：每次 repaint_after 都触发整窗 layout+paint（cuteui 无局部重绘），
+// 多 agent 页签时 N 个动画 × 20fps 全量重排会卡死 UI（实测采样主线程
+// 100% 耗在 build_scene 递归）。非活跃页签的装饰性动画用 200ms 降频。
+const REPAINT_INTERVAL_MS: u64 = 200;
+const ROLLING_DOT_COUNT: usize = 8; // More dots for smoother circle
+const ROLLING_DOT_RADIUS: f32 = 0.5; // Very small dots: 1px diameter
+const ROLLING_CIRCLE_RADIUS: f32 = 3.5; // Circle arrangement radius
+const ROLLING_DOT_CYCLE_MS: f32 = 1000.0; // Slower rotation for smoother effect
 
 fn rolling_dots_size() -> f32 {
-    ROLLING_CIRCLE_RADIUS * 2.0 + ROLLING_DOT_RADIUS * 2.0  // Total: 8px
+    ROLLING_CIRCLE_RADIUS * 2.0 + ROLLING_DOT_RADIUS * 2.0 // Total: 8px
 }
 
 /// Cute: Multiple small dots that roll/cycle to indicate agent activity on inactive tabs.
@@ -163,27 +166,30 @@ impl Element for RollingDotsElement {
         // Arrange dots in a circle with gradient trail
         for i in 0..ROLLING_DOT_COUNT {
             // Calculate angle for this dot (evenly spaced around the circle)
-            let angle = (i as f32 / ROLLING_DOT_COUNT as f32) * 2.0 * std::f32::consts::PI - std::f32::consts::FRAC_PI_2;
-            
+            let angle = (i as f32 / ROLLING_DOT_COUNT as f32) * 2.0 * std::f32::consts::PI
+                - std::f32::consts::FRAC_PI_2;
+
             // Calculate position on the circle
             let x = center_x + ROLLING_CIRCLE_RADIUS * angle.cos() - ROLLING_DOT_RADIUS;
             let y = center_y + ROLLING_CIRCLE_RADIUS * angle.sin() - ROLLING_DOT_RADIUS;
 
             // Calculate distance from active position for gradient fade
-            let dist = (i as f32 - active_pos).abs().min(ROLLING_DOT_COUNT as f32 - (i as f32 - active_pos).abs());
-            
+            let dist = (i as f32 - active_pos)
+                .abs()
+                .min(ROLLING_DOT_COUNT as f32 - (i as f32 - active_pos).abs());
+
             // Gradient opacity: head is bright, trail fades out
             let opacity = if self.is_active {
                 match dist as usize {
-                    0 => 1.0,    // Head: full brightness
-                    1 => 0.8,    // Trail 1
-                    2 => 0.6,    // Trail 2
-                    3 => 0.4,    // Trail 3
-                    4 => 0.2,    // Trail 4
-                    _ => 0.1,    // Rest: very dim
+                    0 => 1.0, // Head: full brightness
+                    1 => 0.8, // Trail 1
+                    2 => 0.6, // Trail 2
+                    3 => 0.4, // Trail 3
+                    4 => 0.2, // Trail 4
+                    _ => 0.1, // Rest: very dim
                 }
             } else {
-                0.3  // Idle: all dots dim
+                0.3 // Idle: all dots dim
             };
             let alpha = (opacity * 255.0) as u8;
 
@@ -1118,15 +1124,14 @@ impl<'a> TabComponent<'a> {
     /// This is used to show the window-level agent session name in tab tooltips.
     fn get_window_agent_conversation_title(tab: &TabData, ctx: &AppContext) -> Option<String> {
         let window_id = tab.pane_group.window_id(ctx);
-        let focused_conversation = ActiveAgentViewsModel::as_ref(ctx)
-            .get_focused_conversation(window_id)?;
+        let focused_conversation =
+            ActiveAgentViewsModel::as_ref(ctx).get_focused_conversation(window_id)?;
 
         // Convert ConversationOrTaskId to AgentConversationEntryId
         let entry_id = focused_conversation.into();
 
         // Get the entry and extract the title
-        let entry = AgentConversationsModel::as_ref(ctx)
-            .get_entry_by_id(&entry_id, ctx)?;
+        let entry = AgentConversationsModel::as_ref(ctx).get_entry_by_id(&entry_id, ctx)?;
 
         let title = entry.display.title.trim().to_owned();
         if title.is_empty() {
@@ -1498,9 +1503,11 @@ impl<'a> TabComponent<'a> {
                                 .with_spacing(4.0);
                             row.add_child(rolling_dots);
                             row.add_child(agent_icon);
-                            Some(ConstrainedBox::new(row.finish())
-                                .with_max_height(TAB_INDICATOR_HEIGHT)
-                                .finish())
+                            Some(
+                                ConstrainedBox::new(row.finish())
+                                    .with_max_height(TAB_INDICATOR_HEIGHT)
+                                    .finish(),
+                            )
                         }
                     } else {
                         None
@@ -1515,11 +1522,12 @@ impl<'a> TabComponent<'a> {
             // Cute: Ensure indicator doesn't get compressed
             // Add size constraints to prevent infinite width crash
             // For AgentActive on inactive tabs, we need extra width for bouncing dots
-            let max_width = if matches!(self.indicator, Indicator::AgentActive) && !self.is_active_tab() {
-                TAB_INDICATOR_HEIGHT + 26.0 // icon + bouncing dots + margins
-            } else {
-                TAB_INDICATOR_HEIGHT + 8.0 // icon + margin
-            };
+            let max_width =
+                if matches!(self.indicator, Indicator::AgentActive) && !self.is_active_tab() {
+                    TAB_INDICATOR_HEIGHT + 26.0 // icon + bouncing dots + margins
+                } else {
+                    TAB_INDICATOR_HEIGHT + 8.0 // icon + margin
+                };
             ConstrainedBox::new(Container::new(icon).with_margin_right(4.).finish())
                 .with_max_width(max_width)
                 .with_max_height(TAB_INDICATOR_HEIGHT + 4.0)
@@ -1577,11 +1585,13 @@ impl<'a> TabComponent<'a> {
                 let unified: ColorU = theme.terminal_colors().normal.yellow.into();
                 let base_opacity = if is_hovered { 40 } else { 20 };
                 let base_color = if is_hovered {
-                    self.styles.background.map(|custom_background| match custom_background {
-                        ThemeFill::Solid(color) => color,
-                        ThemeFill::VerticalGradient(gradient) => gradient.get_most_opaque(),
-                        ThemeFill::HorizontalGradient(gradient) => gradient.get_most_opaque(),
-                    })
+                    self.styles
+                        .background
+                        .map(|custom_background| match custom_background {
+                            ThemeFill::Solid(color) => color,
+                            ThemeFill::VerticalGradient(gradient) => gradient.get_most_opaque(),
+                            ThemeFill::HorizontalGradient(gradient) => gradient.get_most_opaque(),
+                        })
                 } else {
                     None
                 };
@@ -1670,22 +1680,22 @@ impl<'a> TabComponent<'a> {
         };
 
         // Arc 风格：X 按钮垂直居中，靠近 tab 右边缘
-        let (parent_anchor, child_anchor, horizontal_inset) =
-            if FeatureFlag::TabCloseButtonOnLeft.is_enabled()
-                && matches!(self.close_button_position, TabCloseButtonPosition::Left)
-            {
-                (
-                    ParentAnchor::MiddleLeft,
-                    ChildAnchor::MiddleLeft,
-                    TAB_CLOSE_BUTTON_HORIZONTAL_INSET + 2.0,
-                )
-            } else {
-                (
-                    ParentAnchor::MiddleRight,
-                    ChildAnchor::MiddleRight,
-                    -(TAB_CLOSE_BUTTON_HORIZONTAL_INSET + 2.0),
-                )
-            };
+        let (parent_anchor, child_anchor, horizontal_inset) = if FeatureFlag::TabCloseButtonOnLeft
+            .is_enabled()
+            && matches!(self.close_button_position, TabCloseButtonPosition::Left)
+        {
+            (
+                ParentAnchor::MiddleLeft,
+                ChildAnchor::MiddleLeft,
+                TAB_CLOSE_BUTTON_HORIZONTAL_INSET + 2.0,
+            )
+        } else {
+            (
+                ParentAnchor::MiddleRight,
+                ChildAnchor::MiddleRight,
+                -(TAB_CLOSE_BUTTON_HORIZONTAL_INSET + 2.0),
+            )
+        };
 
         let build_close_button_overlay = |is_hovered: bool| {
             Container::new(
@@ -1742,10 +1752,7 @@ impl<'a> TabComponent<'a> {
             .with_corner_radius(CornerRadius::with_all(Radius::Pixels(7.0)));
         // 活跃 tab 有微妙边框增强浮起感，非活跃 tab 无边框
         if is_active {
-            tab = tab.with_border(
-                Border::all(1.)
-                    .with_border_fill(border_fill),
-            );
+            tab = tab.with_border(Border::all(1.).with_border_fill(border_fill));
         }
 
         // If the tab is being dragged, add an opaque background behind it

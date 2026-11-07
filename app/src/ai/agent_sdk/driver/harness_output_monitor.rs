@@ -5,8 +5,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use regex::escape;
 use cuteui::ModelSpawner;
+use regex::escape;
 
 use super::terminal::BlockOutputMatch;
 use super::AgentDriver;
@@ -211,4 +211,3 @@ fn cap_excerpt(excerpt: &str) -> String {
     out.push('…');
     out
 }
-

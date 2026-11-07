@@ -55,8 +55,8 @@ pub(crate) fn run() -> anyhow::Result<()> {
     {
         use std::ops::Deref as _;
 
-        use settings::Setting as _;
         use cuteui::rendering::GPUPowerPreference;
+        use settings::Setting as _;
 
         use crate::settings::{
             init_private_user_preferences, PreferLowPowerGPU, PreferredGraphicsBackend,

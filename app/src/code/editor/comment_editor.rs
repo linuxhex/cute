@@ -1,7 +1,5 @@
 use std::cell::RefCell;
 
-use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::Vector2F;
 use cute_core::ui::appearance::Appearance;
 use cute_core::ui::theme::Fill;
 use cute_editor::render::element::VerticalExpansionBehavior;
@@ -16,13 +14,15 @@ use cuteui::{
     AppContext, Element, Entity, FocusContext, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle,
 };
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::Vector2F;
 
 use crate::code::editor::comments::{EditorCommentsModel, PendingCommentEvent};
 use crate::code::editor::line::EditorLineLocation;
 use crate::code_review::comments::{CommentId, CommentOrigin};
 use crate::editor::InteractionState;
-use crate::local_storage_types::NotebooksEditorModel;
 use crate::local_storage_types::rich_text_styles;
+use crate::local_storage_types::NotebooksEditorModel;
 use crate::local_storage_types::{EditorViewEvent, RichTextEditorConfig, RichTextEditorView};
 use crate::local_storage_types::{NotebookLinks, SessionSource};
 use crate::settings::FontSettings;
@@ -559,4 +559,3 @@ where
 
     editor
 }
-

@@ -11,11 +11,11 @@ use super::persistence::{CloudModel, CloudModelEvent};
 use crate::auth::{AuthStateProvider, UserUid};
 use crate::local_storage_types::{CloudObject, CloudObjectLocation, Space};
 // Import cloud stub types for removed functionality
-use crate::{CloudFolder, ContentEditability};
-use cute_server_client::drive::sharing::SharingAccessLevel;
 use crate::safe_info;
 use crate::server::ids::{ObjectUid, SyncId};
 use crate::UserProfiles;
+use crate::{CloudFolder, ContentEditability};
+use cute_server_client::drive::sharing::SharingAccessLevel;
 
 pub const EDITOR_TIMEOUT_DURATION_MINUTES: i64 = 15;
 
@@ -342,8 +342,9 @@ impl CloudViewModel {
                     }
                 }
             }
-            CloudModelEvent::ObjectForceExpanded { .. }
-            | CloudModelEvent::InitialLoadCompleted => (),
+            CloudModelEvent::ObjectForceExpanded { .. } | CloudModelEvent::InitialLoadCompleted => {
+                ()
+            }
         }
     }
 

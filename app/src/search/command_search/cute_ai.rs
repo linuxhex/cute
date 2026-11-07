@@ -2,12 +2,12 @@ use std::any::Any;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use itertools::Itertools;
-use ordered_float::OrderedFloat;
-use serde_json::json;
 use cute_core::ui::builder;
 use cuteui::elements::{ConstrainedBox, Container, Text};
 use cuteui::{AppContext, Element, SingletonEntity};
+use itertools::Itertools;
+use ordered_float::OrderedFloat;
+use serde_json::json;
 
 use super::workflows::{WorkflowIdentity, WorkflowSearchItem};
 use crate::ai::AIRequestUsageModel;

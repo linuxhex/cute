@@ -207,4 +207,3 @@ pub fn create_generate_ai_input_suggestions_request(
         previous_result,
     }
 }
-

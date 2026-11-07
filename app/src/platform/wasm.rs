@@ -1,6 +1,6 @@
+pub use cute_web_event_bus::{emit_event, CuteEvent};
 use js_sys::ReferenceError;
 use thiserror::Error;
-pub use cute_web_event_bus::{emit_event, CuteEvent};
 use wasm_bindgen::{JsCast, JsValue};
 
 /// This function should be called early in application initialization to ensure that

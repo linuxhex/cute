@@ -9,10 +9,10 @@
 //! - **Remote**: calls [`apply_edits`] with a [`RemoteServerClient`]-backed closure.
 
 use ai::diff_validation::AIRequestedCodeDiff;
-use futures::FutureExt;
-use vec1::Vec1;
 use cuteui::r#async::BoxFuture;
 use cuteui::{Entity, ModelContext, ModelHandle, SingletonEntity as _};
+use futures::FutureExt;
+use vec1::Vec1;
 
 use super::diff_application::{apply_edits, DiffApplicationError, FileReadResult};
 use crate::ai::agent::{AIIdentifiers, FileEdit};
@@ -82,4 +82,3 @@ impl ApplyDiffModel {
         }
     }
 }
-

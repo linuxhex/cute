@@ -3,9 +3,9 @@
 use std::collections::HashSet;
 
 use ai::agent::action_result::RequestFileEditsResult;
+use cuteui::{AppContext, Entity, SingletonEntity};
 use itertools::Itertools;
 use ordered_float::OrderedFloat;
-use cuteui::{AppContext, Entity, SingletonEntity};
 
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent::{AIAgentActionResultType, AIAgentExchangeId, AIAgentInput};

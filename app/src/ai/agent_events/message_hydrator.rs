@@ -3,13 +3,13 @@ use std::time::Duration;
 
 use anyhow::{anyhow, Context, Result};
 #[cfg(not(target_family = "wasm"))]
+use cuteui::r#async::Timer;
+#[cfg(not(target_family = "wasm"))]
 use futures::future::Either;
 #[cfg(not(target_family = "wasm"))]
 use instant::Instant;
 #[cfg(not(target_family = "wasm"))]
 use reqwest::Error as ReqwestError;
-#[cfg(not(target_family = "wasm"))]
-use cuteui::r#async::Timer;
 
 use crate::ai::agent::ReceivedMessageInput;
 use crate::ai::ambient_agent_types::AmbientAgentTaskId;
@@ -213,11 +213,7 @@ impl MessageHydrator {
 
         ids.into_iter()
             .zip(results)
-            .filter_map(|(id, result)| {
-                result
-                    .err()
-                    .map(|err| (id.to_string(), err))
-            })
+            .filter_map(|(id, result)| result.err().map(|err| (id.to_string(), err)))
             .collect()
     }
 }

@@ -15,9 +15,9 @@ use cuteui::{AppContext, Element, Entity, SingletonEntity, TypedActionView, View
 
 use crate::appearance::Appearance;
 use crate::settings::{active_theme_kind, ThemeSettings};
-use crate::themes::theme::{ThemeKind, CuteTheme};
-use crate::user_config::util::from_yaml;
+use crate::themes::theme::{CuteTheme, ThemeKind};
 use crate::user_config;
+use crate::user_config::util::from_yaml;
 
 const BUTTON_PADDING: f32 = 12.;
 const BUTTON_FONT_SIZE: f32 = 14.;

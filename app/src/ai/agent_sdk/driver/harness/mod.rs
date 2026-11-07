@@ -7,14 +7,12 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use async_trait::async_trait;
-use tempfile::NamedTempFile;
 use cute_cli::agent::Harness;
-use cute_cli::{
-    OZ_CLI_ENV, OZ_HARNESS_ENV, OZ_PARENT_RUN_ID_ENV, OZ_RUN_ID_ENV,
-};
+use cute_cli::{OZ_CLI_ENV, OZ_HARNESS_ENV, OZ_PARENT_RUN_ID_ENV, OZ_RUN_ID_ENV};
 use cute_core::channel::ChannelState;
 use cute_managed_secrets::ManagedSecretValue;
 use cuteui::{ModelHandle, ModelSpawner, SingletonEntity};
+use tempfile::NamedTempFile;
 
 use super::terminal::{CommandHandle, TerminalDriver};
 use super::{
@@ -245,6 +243,8 @@ pub(crate) fn harness_kind(harness: Harness) -> Result<HarnessKind, AgentDriverE
         Harness::Qoder => Ok(HarnessKind::ThirdParty(Box::new(QoderHarness))),
         Harness::Cursor => Ok(HarnessKind::ThirdParty(Box::new(CursorHarness))),
         Harness::Unknown => Err(AgentDriverError::InvalidRuntimeState),
+        // OpenBot 复用 Claude harness，但通过环境变量标记来源
+        Harness::OpenBot => Ok(HarnessKind::ThirdParty(Box::new(ClaudeHarness))),
     }
 }
 
@@ -417,7 +417,7 @@ pub(crate) fn harness_model_env_vars(
     };
 
     match selected_harness {
-        Harness::Claude => {
+        Harness::Claude | Harness::OpenBot => {
             env_vars.insert(OsString::from("ANTHROPIC_MODEL"), OsString::from(model_id));
         }
         Harness::Qoder | Harness::Codex | Harness::Cursor | Harness::Unknown => {}
@@ -600,4 +600,3 @@ pub(super) async fn upload_current_block_snapshot(
         }
     }
 }
-

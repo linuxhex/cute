@@ -395,7 +395,8 @@ impl ActiveAgentViewsModel {
             }
         }
         let existing = self.ambient_sessions.insert(terminal_view_id, task_id);
-        self.ambient_task_to_terminal.insert(task_id, terminal_view_id);
+        self.ambient_task_to_terminal
+            .insert(task_id, terminal_view_id);
         if existing != Some(task_id) {
             self.last_opened_times
                 .insert(ConversationOrTaskId::TaskId(task_id), Utc::now());
@@ -609,4 +610,3 @@ impl ActiveAgentViewsModel {
         ids
     }
 }
-

@@ -11,14 +11,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use chrono::{DateTime, Duration, FixedOffset, Local};
-use enum_iterator::all;
-use hex;
-use instant::Instant;
-pub use interaction_mode::*;
-use lazy_static::lazy_static;
-use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::Vector2F;
-pub use serialized_block::*;
 use cute_core::command::ExitCode;
 use cute_core::features::FeatureFlag;
 use cute_terminal::model::grid::Dimensions as _;
@@ -27,6 +19,14 @@ use cute_util::path::user_friendly_path;
 use cuteui::r#async::executor::Background;
 use cuteui::record_trace_event;
 use cuteui::units::{IntoLines, Lines};
+use enum_iterator::all;
+use hex;
+use instant::Instant;
+pub use interaction_mode::*;
+use lazy_static::lazy_static;
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::Vector2F;
+pub use serialized_block::*;
 
 use super::bootstrap::BootstrapStage;
 use super::find::RegexDFAs;
@@ -3384,4 +3384,3 @@ impl ansi::Handler for Block {
         delegate!(self.query_keyboard_enhancement_flags(writer));
     }
 }
-

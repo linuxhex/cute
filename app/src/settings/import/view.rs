@@ -1,4 +1,3 @@
-use itertools::Itertools;
 use cute_core::settings::Setting;
 use cute_core::ui::appearance::Appearance;
 use cuteui::elements::{
@@ -13,6 +12,7 @@ use cuteui::ui_components::radio_buttons::{self, RadioButtonItem, RadioButtonSta
 use cuteui::{
     Element, Entity, ModelContext, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
 };
+use itertools::Itertools;
 
 use super::config::{QuakeModeWindow, ThemeType};
 use crate::settings::import::config::{Config, ParsedTerminalSetting, SettingType};
@@ -28,9 +28,7 @@ use crate::themes::theme::{CustomTheme, SelectedSystemThemes, ThemeKind};
 use crate::ui_components::blended_colors;
 use crate::user_config::{self, CuteConfig};
 use crate::window_settings::WindowSettings;
-use crate::{
-    report_if_error, GlobalResourceHandlesProvider,
-};
+use crate::{report_if_error, GlobalResourceHandlesProvider};
 
 // UI does not scale, so we set a fixed size for all text.
 const FONT_SIZE: f32 = 14.;
@@ -881,7 +879,6 @@ impl SettingsImportView {
                 })
                 .collect_vec()
         });
-
     }
 }
 
@@ -1089,8 +1086,7 @@ impl TypedActionView for SettingsImportView {
                 // Set the current config to expand.
                 self.configs[*idx].expanded = true;
                 // Only send the telemetry event if the new selected item is different.
-                if old_selected_idx.is_none_or(|old_idx| old_idx != *idx) {
-                }
+                if old_selected_idx.is_none_or(|old_idx| old_idx != *idx) {}
                 // The radio button state already updates, since each element is a child of a RadioButtonItem.
                 ctx.notify();
             }

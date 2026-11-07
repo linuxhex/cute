@@ -1,8 +1,8 @@
 pub use crate::local_storage_types::models::{
     CloudEnvVarCollection, CloudEnvVarCollectionModel, EnvVar, EnvVarCollection, EnvVarValue,
 };
-use itertools::Itertools;
 use cute_util::path::ShellFamily;
+use itertools::Itertools;
 
 pub mod active_env_var_collection_data;
 pub mod env_var_collection_block;

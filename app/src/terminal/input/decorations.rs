@@ -4,13 +4,13 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use settings::Setting as _;
-use string_offset::{ByteOffset, CharOffset};
 pub use cute_completer::completer::SuggestionTypeName;
 pub use cute_completer::util::parse_current_commands_and_tokens;
 pub use cute_completer::{ParsedTokenData, ParsedTokensSnapshot};
 use cute_core::features::FeatureFlag;
 use cuteui::{AppContext, SingletonEntity, ViewContext};
+use settings::Setting as _;
+use string_offset::{ByteOffset, CharOffset};
 
 use super::Input;
 use crate::appearance::Appearance;
@@ -379,4 +379,3 @@ impl Input {
         }
     }
 }
-

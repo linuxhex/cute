@@ -2,11 +2,11 @@ use std::{collections::HashMap, sync::Arc};
 
 use ai::index::full_source_code_embedding::manager::CodebaseIndexManager;
 use chrono::Local;
-use lazy_static::lazy_static;
-use regex::Regex;
 use cute_core::features::FeatureFlag;
 use cute_graphql::generic_string_object::GenericStringObjectFormat as GraphQLFormat;
 use cuteui::{AppContext, SingletonEntity};
+use lazy_static::lazy_static;
+use regex::Regex;
 
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent::{
@@ -17,7 +17,9 @@ use crate::ai::blocklist::{BlocklistAIContextModel, SessionContext};
 use crate::ai::document::ai_document_model::{AIDocumentId, AIDocumentModel};
 use crate::ai::facts::CloudAIFactModel;
 use crate::ai::skills::list_skills_if_changed;
-use crate::local_storage_types::model::generic_string_model::{CloudStringObject, GenericStringObjectId};
+use crate::local_storage_types::model::generic_string_model::{
+    CloudStringObject, GenericStringObjectId,
+};
 use crate::local_storage_types::model::persistence::CloudModel;
 use crate::local_storage_types::{
     GenericCloudObject, GenericStringObjectFormat, JsonObjectType, ObjectType,

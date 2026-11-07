@@ -1,11 +1,11 @@
 use std::collections::HashMap;
 use std::ops::{Neg, RangeInclusive};
 
-use pathfinder_color::ColorU;
 use cuteui::fonts::{FamilyId, Properties, Weight};
 use cuteui::geometry::rect::RectF;
 use cuteui::geometry::vector::{vec2f, Vector2F};
 use cuteui::{AppContext, Element, EntityId, PaintContext};
+use pathfinder_color::ColorU;
 
 use super::model::ansi::{CursorShape, CursorStyle};
 use super::model::grid::RespectDisplayedOutput;

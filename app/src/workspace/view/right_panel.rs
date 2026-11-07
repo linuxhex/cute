@@ -1,9 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use dunce::canonicalize;
-use itertools::Itertools;
-use pathfinder_color::ColorU;
 use cute_core::features::FeatureFlag;
 use cute_core::ui::Icon;
 use cute_util::path::LineAndColumnArg;
@@ -21,6 +18,9 @@ use cuteui::{
     AppContext, Entity, EntityId, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle, WeakViewHandle,
 };
+use dunce::canonicalize;
+use itertools::Itertools;
+use pathfinder_color::ColorU;
 
 use crate::ai::agent::AgentReviewCommentBatch;
 use crate::appearance::{Appearance, AppearanceEvent};

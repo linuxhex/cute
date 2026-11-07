@@ -74,8 +74,7 @@ pub fn build_managed_secret_value(
                 base_url,
             ))
         }
-        ManagedSecretType::RawValue
-        | ManagedSecretType::Dotenvx => Err(anyhow!(
+        ManagedSecretType::RawValue | ManagedSecretType::Dotenvx => Err(anyhow!(
             "Auth secret type {:?} is not supported via the harness FTUX flow",
             info.secret_type
         )),
@@ -102,16 +101,14 @@ static CODEX_AUTH_SECRET_TYPES: [AuthSecretTypeInfo; 1] = [AuthSecretTypeInfo {
     ],
 }];
 
-static CLAUDE_AUTH_SECRET_TYPES: [AuthSecretTypeInfo; 1] = [
-    AuthSecretTypeInfo {
-        display_name: "Anthropic API Key",
-        secret_type: ManagedSecretType::AnthropicApiKey,
-        learn_more_url: CLAUDE_LEARN_MORE_URL,
-        fields: &[AuthSecretTypeField {
-            label: "ANTHROPIC_API_KEY",
-            placeholder: Some("sk-ant-..."),
-            optional: false,
-            sensitive: true,
-        }],
-    },
-];
+static CLAUDE_AUTH_SECRET_TYPES: [AuthSecretTypeInfo; 1] = [AuthSecretTypeInfo {
+    display_name: "Anthropic API Key",
+    secret_type: ManagedSecretType::AnthropicApiKey,
+    learn_more_url: CLAUDE_LEARN_MORE_URL,
+    fields: &[AuthSecretTypeField {
+        label: "ANTHROPIC_API_KEY",
+        placeholder: Some("sk-ant-..."),
+        optional: false,
+        sensitive: true,
+    }],
+}];

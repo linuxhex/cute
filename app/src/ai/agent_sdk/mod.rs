@@ -7,13 +7,8 @@ use std::path::Path;
 use std::pin::Pin;
 use std::sync::Arc;
 
-
 use crate::local_storage_types::{CloudModel, CloudObjectLookup};
 use anyhow::Context;
-pub(crate) use driver::harness::{task_env_vars, validate_cli_installed};
-pub use driver::AgentDriver;
-use driver::AgentDriverError;
-use telemetry::CliTelemetryEvent;
 use cute_cli::agent::{
     AgentCommand, AgentProfileCommand, Harness, OutputFormat, Prompt, RunAgentArgs,
 };
@@ -39,6 +34,10 @@ use cute_logging::log_file_path;
 use cute_managed_secrets::ManagedSecretManager;
 use cuteui::platform::TerminationMode;
 use cuteui::{AppContext, ModelSpawner, SingletonEntity};
+pub(crate) use driver::harness::{task_env_vars, validate_cli_installed};
+pub use driver::AgentDriver;
+use driver::AgentDriverError;
+use telemetry::CliTelemetryEvent;
 
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent_sdk::driver::harness::{harness_kind, HarnessKind};
@@ -64,6 +63,8 @@ use crate::workflows::workflow::Workflow;
 
 mod admin;
 mod agent_config;
+#[cfg(not(target_family = "wasm"))]
+pub mod agent_group_harness;
 mod agent_management;
 mod ambient;
 mod artifact;
@@ -72,8 +73,6 @@ mod common;
 mod config_file;
 pub(crate) mod driver;
 mod harness_support;
-#[cfg(not(target_family = "wasm"))]
-pub mod agent_group_harness;
 #[cfg(not(target_family = "wasm"))]
 mod integration;
 mod mcp;
@@ -156,7 +155,9 @@ fn dispatch_command(
         //     schedule::run(ctx, global_options, schedule_cmd)
         // }
         CliCommand::Schedule(_) => {
-            return Err(anyhow::anyhow!("Scheduled agents are disabled in this version"));
+            return Err(anyhow::anyhow!(
+                "Scheduled agents are disabled in this version"
+            ));
         }
         CliCommand::Secret(secret_cmd) => {
             if !FeatureFlag::CuteManagedSecrets.is_enabled() {
@@ -165,7 +166,9 @@ fn dispatch_command(
             secret::run(ctx, global_options, secret_cmd)
         }
         CliCommand::Federate(_) => {
-            return Err(anyhow::anyhow!("Identity federation is disabled in this version"));
+            return Err(anyhow::anyhow!(
+                "Identity federation is disabled in this version"
+            ));
         }
         CliCommand::HarnessSupport(args) => {
             if !FeatureFlag::AgentHarness.is_enabled() {
@@ -184,7 +187,9 @@ fn dispatch_command(
             // if !FeatureFlag::APIKeyManagement.is_enabled() {
             //     return Err(anyhow::anyhow!("invalid value 'api-key'"));
             // }
-            return Err(anyhow::anyhow!("invalid value 'api-key' - feature disabled"));
+            return Err(anyhow::anyhow!(
+                "invalid value 'api-key' - feature disabled"
+            ));
             // api_key::run(ctx, global_options, api_key_cmd)
         }
     }
@@ -547,16 +552,12 @@ fn run_task(
                 ambient::get_ambient_agent_task_status(ctx, global_options, args)
             }
         }
-        TaskCommand::Conversation(_conv_cmd) => {
-            Err(anyhow::anyhow!(
-                "The 'conversation' subcommand is not available in this build"
-            ))
-        }
-        TaskCommand::Message(_message_cmd) => {
-            Err(anyhow::anyhow!(
-                "The 'message' subcommand is not available in this build"
-            ))
-        }
+        TaskCommand::Conversation(_conv_cmd) => Err(anyhow::anyhow!(
+            "The 'conversation' subcommand is not available in this build"
+        )),
+        TaskCommand::Message(_message_cmd) => Err(anyhow::anyhow!(
+            "The 'message' subcommand is not available in this build"
+        )),
     }
 }
 
@@ -1021,17 +1022,17 @@ impl AgentDriverRunner {
             // if !FeatureFlag::OzHandoff.is_enabled() {
             //     return Ok(None);
             // }
-            return Ok::<_, anyhow::Error>(None);  // OzHandoff disabled
-            // let Some(task_id_parsed) = parsed_task_id else {
-            //     return Ok(None);
-            // };
-            // driver::attachments::fetch_and_download_handoff_snapshot_attachments(
-            //     handoff_snapshot_ai_client,
-            //     handoff_snapshot_server_api.http_client(),
-            //     task_id_parsed,
-            //     handoff_snapshot_download_dir,
-            // )
-            // .await
+            return Ok::<_, anyhow::Error>(None); // OzHandoff disabled
+                                                 // let Some(task_id_parsed) = parsed_task_id else {
+                                                 //     return Ok(None);
+                                                 // };
+                                                 // driver::attachments::fetch_and_download_handoff_snapshot_attachments(
+                                                 //     handoff_snapshot_ai_client,
+                                                 //     handoff_snapshot_server_api.http_client(),
+                                                 //     task_id_parsed,
+                                                 //     handoff_snapshot_download_dir,
+                                                 // )
+                                                 // .await
         };
 
         // Fetch a fresh GitHub token from the server so the driver can configure git
@@ -1264,7 +1265,6 @@ impl AgentDriverRunner {
             })
             .await??;
 
-
         driver_options.environment = Some(environment);
         Ok(())
     }
@@ -1450,6 +1450,7 @@ fn resolve_orchestration_harness_label() -> &'static str {
         Some(Harness::Qoder) => "qoder",
         Some(Harness::Codex) => "codex",
         Some(Harness::Cursor) => "cursor",
+        Some(Harness::OpenBot) => "openbot",
         Some(Harness::Unknown) | None => "unknown",
     }
 }
@@ -1578,4 +1579,3 @@ fn command_to_telemetry_event(command: &CliCommand) -> CliTelemetryEvent {
         },
     }
 }
-

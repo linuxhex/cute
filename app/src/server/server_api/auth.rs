@@ -26,7 +26,8 @@ pub struct AgentIdentity {
 
 pub const AMBIENT_WORKLOAD_TOKEN_HEADER: &str = "X-Cute-Ambient-Workload-Token";
 pub const CLOUD_AGENT_ID_HEADER: &str = "X-Cute-Cloud-Agent-ID";
-const AMBIENT_WORKLOAD_TOKEN_DURATION: instant::Duration = instant::Duration::from_secs(3 * 60 * 60);
+const AMBIENT_WORKLOAD_TOKEN_DURATION: instant::Duration =
+    instant::Duration::from_secs(3 * 60 * 60);
 
 #[cfg_attr(test, mockall::automock)]
 #[cfg_attr(not(target_family = "wasm"), async_trait)]
@@ -34,7 +35,8 @@ const AMBIENT_WORKLOAD_TOKEN_DURATION: instant::Duration = instant::Duration::fr
 pub trait AuthClient: 'static + Send + Sync {
     async fn get_or_refresh_access_token(&self) -> Result<AuthToken>;
     #[allow(dead_code)]
-    async fn list_api_keys(&self) -> Result<Vec<cute_graphql::queries::api_keys::ApiKeyProperties>>;
+    async fn list_api_keys(&self)
+        -> Result<Vec<cute_graphql::queries::api_keys::ApiKeyProperties>>;
     #[allow(dead_code)]
     async fn list_agent_identities(&self) -> Result<Vec<AgentIdentity>>;
     async fn get_or_create_ambient_workload_token(&self) -> Result<Option<String>>;
@@ -66,7 +68,9 @@ impl AuthClient for ServerApi {
         self.access_token().await
     }
 
-    async fn list_api_keys(&self) -> Result<Vec<cute_graphql::queries::api_keys::ApiKeyProperties>> {
+    async fn list_api_keys(
+        &self,
+    ) -> Result<Vec<cute_graphql::queries::api_keys::ApiKeyProperties>> {
         Ok(vec![])
     }
 

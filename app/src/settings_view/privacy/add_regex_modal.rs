@@ -1,4 +1,3 @@
-use regex::Regex;
 use cute_editor::editor::NavigationKey;
 use cuteui::elements::{
     ChildView, Container, CrossAxisAlignment, Empty, Expanded, Flex, MainAxisSize,
@@ -9,6 +8,7 @@ use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use cuteui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
+use regex::Regex;
 
 use crate::appearance::Appearance;
 use crate::editor::{

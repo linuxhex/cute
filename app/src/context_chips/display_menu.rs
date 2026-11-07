@@ -3,9 +3,6 @@ use std::collections::HashMap;
 use std::fmt::Debug;
 use std::sync::Arc;
 
-use fuzzy_match::{match_indices_case_insensitive, FuzzyMatchResult};
-use instant::Instant;
-use pathfinder_geometry::vector::vec2f;
 use cute_core::ui::appearance::Appearance;
 use cute_core::ui::builder::MIN_FONT_SIZE;
 use cute_core::ui::theme::color::internal_colors;
@@ -32,13 +29,16 @@ use cuteui::{
     AppContext, Element, Entity, FocusContext, SingletonEntity as _, TypedActionView, View,
     ViewContext, ViewHandle, WindowId,
 };
+use fuzzy_match::{match_indices_case_insensitive, FuzzyMatchResult};
+use instant::Instant;
+use pathfinder_geometry::vector::vec2f;
 
 use crate::ai::cloud_environments::CloudAmbientAgentEnvironment;
-use crate::local_storage_types::model::generic_string_model::StringModel;
-use crate::local_storage_types::CloudObjectLookup as _;
 use crate::editor::{
     EditorOptions, EditorView, Event as EditorEvent, PropagateAndNoOpNavigationKeys, TextOptions,
 };
+use crate::local_storage_types::model::generic_string_model::StringModel;
+use crate::local_storage_types::CloudObjectLookup as _;
 use crate::server::ids::{ClientId, HashableId, ServerId, SyncId};
 use crate::ui_components::icons::Icon;
 use crate::view_components::copyable_text_field::{

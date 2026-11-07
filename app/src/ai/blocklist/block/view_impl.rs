@@ -31,8 +31,6 @@ mod todos;
 use std::collections::{HashMap, HashSet};
 
 use common::get_highlight_ranges_for_find_matches;
-use itertools::Itertools;
-use settings::Setting as _;
 use cute_core::features::FeatureFlag;
 use cute_core::semantic_selection::SemanticSelection;
 use cute_core::ui::color::contrast::{
@@ -50,6 +48,8 @@ use cuteui::platform::Cursor;
 use cuteui::text_layout::TextStyle;
 use cuteui::ui_components::components::UiComponent;
 use cuteui::{AppContext, Element, SingletonEntity, View, ViewContext};
+use itertools::Itertools;
+use settings::Setting as _;
 
 use super::secret_redaction::SecretRedactionState;
 use super::{

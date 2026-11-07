@@ -9,6 +9,8 @@ use std::{fs, thread};
 use ai::project_context::model::ProjectRulePath;
 use anyhow::{anyhow, bail, Context, Result};
 use chrono::{DateTime, Utc};
+use cute_graphql::scalars::time::ServerTimestamp;
+use cuteui::platform::FullscreenState;
 use diesel::connection::{DefaultLoadingMode, SimpleConnection};
 use diesel::result::Error;
 use diesel::sqlite::SqliteConnection;
@@ -23,14 +25,12 @@ use lsp::supported_servers::LSPServerType;
 use num_traits::FromPrimitive;
 use pathfinder_geometry::rect::RectF;
 use pathfinder_geometry::vector::Vector2F;
-use persistence::model::{AMBIENT_AGENT_PANE_KIND, AGENT_GROUP_PANE_KIND};
+use persistence::model::{AGENT_GROUP_PANE_KIND, AMBIENT_AGENT_PANE_KIND};
 use uuid::Uuid;
-use cute_graphql::scalars::time::ServerTimestamp;
-use cuteui::platform::FullscreenState;
 
-use crate::{WorkspaceMetadata, WorkspaceUid};
 use crate::persistence::{RevisionAndLastEditor, ServerCreationInfo};
-use crate::{CloudWorkflow, CloudNotebook, CloudFolder};
+use crate::{CloudFolder, CloudNotebook, CloudWorkflow};
+use crate::{WorkspaceMetadata, WorkspaceUid};
 use cuteui::windowing::{MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH};
 use cuteui::{AppContext, SingletonEntity};
 
@@ -41,21 +41,12 @@ use super::block_list::{
 };
 use super::model::{
     self, ActiveMCPServer, CurrentUserInformation, MCPEnvironmentVariables, NewActiveMCPServer,
-    NewApp, NewCommand, NewFolder, NewNotebook, NewTab,
-    NewWindow, NewWorkflow, NewWorkspaceMetadata, ObjectMetadata, Project, Tab, Window, WorkspaceMetadata as WorkspaceMetadataModel,
-    AI_DOCUMENT_PANE_KIND, AI_FACT_PANE_KIND, CODE_PANE_KIND, ENV_VAR_COLLECTION_PANE_KIND,
-    EXECUTION_PROFILE_EDITOR_PANE_KIND, MCP_SERVER_PANE_KIND, NOTEBOOK_PANE_KIND,
-    SETTINGS_PANE_KIND, TERMINAL_PANE_KIND, WELCOME_PANE_KIND, WORKFLOW_PANE_KIND,
-};
-use cute_server_client::cloud_object::{
-    CloudObjectMetadata, CloudObjectPermissions,
-    JsonObjectType, ObjectIdType, ObjectType,
-};
-use crate::local_storage_types::CloudObject;
-use crate::local_storage_types::model::generic_string_model::CloudStringObject;
-use crate::local_storage_types::models::ai_fact::{CloudAIFact, CloudAIFactModel};
-use crate::local_storage_types::models::env_vars::{
-    CloudEnvVarCollection, CloudEnvVarCollectionModel,
+    NewApp, NewCommand, NewFolder, NewNotebook, NewTab, NewWindow, NewWorkflow,
+    NewWorkspaceMetadata, ObjectMetadata, Project, Tab, Window,
+    WorkspaceMetadata as WorkspaceMetadataModel, AI_DOCUMENT_PANE_KIND, AI_FACT_PANE_KIND,
+    CODE_PANE_KIND, ENV_VAR_COLLECTION_PANE_KIND, EXECUTION_PROFILE_EDITOR_PANE_KIND,
+    MCP_SERVER_PANE_KIND, NOTEBOOK_PANE_KIND, SETTINGS_PANE_KIND, TERMINAL_PANE_KIND,
+    WELCOME_PANE_KIND, WORKFLOW_PANE_KIND,
 };
 use super::{
     schema, BlockCompleted, FinishedCommandMetadata, ModelEvent, PersistedData, PersistenceScope,
@@ -64,10 +55,8 @@ use super::{
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::ambient_agent_types::AmbientAgentTaskId;
 use crate::ai::document::ai_document_model::AIDocumentId;
-use crate::ai::mcp::{
-    TemplatableMCPServer, TemplatableMCPServerInstallation,
-};
 use crate::ai::mcp::templatable_installation::VariableValue;
+use crate::ai::mcp::{TemplatableMCPServer, TemplatableMCPServerInstallation};
 use crate::ai::persisted_workspace::EnablementState;
 use crate::app_state::{
     AIFactPaneSnapshot, AmbientAgentPaneSnapshot, AppState, BranchSnapshot, CodePaneSnapShot,
@@ -80,27 +69,35 @@ use crate::auth::auth_manager::PersistedCurrentUserInformation;
 use crate::auth::auth_state::AuthStateProvider;
 use crate::auth::UserUid;
 use crate::code::editor_management::CodeSource;
+use crate::local_storage_types::model::generic_string_model::CloudStringObject;
+use crate::local_storage_types::models::ai_fact::{CloudAIFact, CloudAIFactModel};
+use crate::local_storage_types::models::env_vars::{
+    CloudEnvVarCollection, CloudEnvVarCollectionModel,
+};
+use crate::local_storage_types::CloudObject;
 use crate::persistence::agent::read_agent_conversations;
 use crate::persistence::block_list::{get_all_restored_blocks, read_ai_queries};
 use crate::persistence::model::{
-    NewCloudObjectsRefresh, NewGenericStringObject, NewPersistedObjectAction,
-    ProjectRules, CODE_REVIEW_PANE_KIND, GET_STARTED_PANE_KIND,
+    NewCloudObjectsRefresh, NewGenericStringObject, NewPersistedObjectAction, ProjectRules,
+    CODE_REVIEW_PANE_KIND, GET_STARTED_PANE_KIND,
 };
 use crate::server::ids::{ClientId, HashableId, SyncId, ToServerId};
-use crate::workflows::WorkflowId;
 use crate::settings_view::SettingsSection;
 use crate::suggestions::ignored_suggestions_model::SuggestionType;
 use crate::tab::SelectedTabColor;
 use crate::terminal::history::PersistedCommand;
 use crate::terminal::ShellLaunchData;
 use crate::themes::theme::AnsiColorIdentifier;
+use crate::workflows::WorkflowId;
 use crate::{report_error, safe_info, safe_warn};
-
-use crate::local_storage_types::{
-    NotebookId, OpenCuteDriveObjectSettings, GenericStringObjectId,
-    TeamMetadata, Owner,
+use cute_server_client::cloud_object::{
+    CloudObjectMetadata, CloudObjectPermissions, JsonObjectType, ObjectIdType, ObjectType,
 };
+
 use crate::local_storage_types::model::actions::{ObjectAction, ObjectActionSubtype};
+use crate::local_storage_types::{
+    GenericStringObjectId, NotebookId, OpenCuteDriveObjectSettings, Owner, TeamMetadata,
+};
 
 diesel::define_sql_function! {
     fn json_extract(target: diesel::sql_types::Text, path: diesel::sql_types::Text) -> diesel::sql_types::Text;
@@ -396,14 +393,14 @@ fn prune_stale_blocks(conn: &mut SqliteConnection) -> Result<()> {
     // 空闲页检查与删除解耦：上一次启动可能删了行却没来得及回收（例如中途被杀），
     // 只要空闲页仍然超标，本次启动就该补做一次回收。
     // 读不到空闲页数时不阻塞启动，但必须留下日志：静默吞掉会让"清理了却没回收"变得无从察觉。
-    let freed_pages = match diesel::sql_query("PRAGMA freelist_count").get_result::<FreelistCountRow>(conn)
-    {
-        Ok(row) => row.freelist_count,
-        Err(err) => {
-            log::warn!("Failed to read SQLite freelist count: {err:?}");
-            0
-        }
-    };
+    let freed_pages =
+        match diesel::sql_query("PRAGMA freelist_count").get_result::<FreelistCountRow>(conn) {
+            Ok(row) => row.freelist_count,
+            Err(err) => {
+                log::warn!("Failed to read SQLite freelist count: {err:?}");
+                0
+            }
+        };
 
     if deleted > 0 {
         safe_info!(
@@ -507,9 +504,11 @@ mod legacy_column_tests {
         )
         .execute(&mut conn)
         .unwrap();
-        diesel::sql_query("CREATE TABLE windows (id INTEGER PRIMARY KEY, legacy_brand_ai_width FLOAT)")
-            .execute(&mut conn)
-            .unwrap();
+        diesel::sql_query(
+            "CREATE TABLE windows (id INTEGER PRIMARY KEY, legacy_brand_ai_width FLOAT)",
+        )
+        .execute(&mut conn)
+        .unwrap();
         diesel::sql_query("INSERT INTO windows (id, legacy_brand_ai_width) VALUES (1, 320.0)")
             .execute(&mut conn)
             .unwrap();
@@ -780,8 +779,12 @@ fn handle_model_event(event: ModelEvent, connection: &mut SqliteConnection) -> a
         ModelEvent::UpdateObjectAfterServerCreation {
             client_id,
             server_creation_info,
-        } => update_object_after_server_creation(connection, client_id.to_hash(), server_creation_info)
-            .context("error executing object creation succeeded callback"),
+        } => update_object_after_server_creation(
+            connection,
+            client_id.to_hash(),
+            server_creation_info,
+        )
+        .context("error executing object creation succeeded callback"),
         ModelEvent::UpsertCodebaseIndexMetadata { index_metadata } => {
             save_codebase_index_metadata(connection, *index_metadata)
                 .context("error upserting codebase index metadata")
@@ -1321,10 +1324,8 @@ fn save_pane_state(
                 NotebookPaneSnapshot::CloudNotebook { .. } => {
                     // Cloud notebooks disabled, skip processing
                     return Ok(()); // Skip this pane entirely
-                },
-                NotebookPaneSnapshot::LocalFileNotebook { path } => {
-                    Some(encode_path(path.clone()))
                 }
+                NotebookPaneSnapshot::LocalFileNotebook { path } => Some(encode_path(path.clone())),
             };
 
             let notebook = model::NewNotebookPane {
@@ -1964,7 +1965,6 @@ fn remove_ignored_suggestion(
     Ok(())
 }
 
-
 /// Mark a shareable object as no longer having pending changes.
 fn mark_object_as_synced(
     conn: &mut SqliteConnection,
@@ -2044,8 +2044,7 @@ fn update_object_after_server_creation(
 type CloudObjectId = i32;
 
 /// When upserting a cloud object, this callback creates the type-specific row and returns its id.
-type CreateCloudObjectFn =
-    Box<dyn FnOnce(&mut SqliteConnection) -> Result<CloudObjectId, Error>>;
+type CreateCloudObjectFn = Box<dyn FnOnce(&mut SqliteConnection) -> Result<CloudObjectId, Error>>;
 
 /// When upserting a cloud object, this callback updates the type-specific row for the given id.
 type UpdateCloudObjectFn =
@@ -2063,6 +2062,7 @@ fn upsert_cloud_object(
     create_object_fn: CreateCloudObjectFn,
     update_object_fn: UpdateCloudObjectFn,
 ) -> Result<(), Error> {
+    use super::model::{NewObjectMetadata, NewObjectPermissions};
     use schema::object_metadata::dsl::{
         client_id, current_editor, folder_id, is_pending, last_editor_uid,
         metadata_last_updated_ts, object_metadata, revision_ts, server_id, trashed_ts,
@@ -2071,13 +2071,14 @@ fn upsert_cloud_object(
         anyone_with_link_access_level, anyone_with_link_source, object_guests, object_metadata_id,
         object_permissions, permissions_last_updated_at, subject_id, subject_type, subject_uid,
     };
-    use super::model::{NewObjectMetadata, NewObjectPermissions};
 
     // 跨两张表（object_metadata + object_permissions）的多步操作，需要事务保证一致性
     conn.transaction::<(), Error, _>(|conn| {
         let (subject_type_value, subject_id_value, subject_uid_value) =
             match cloud_object_permissions.owner {
-                Owner::User { user_uid } => ("USER", Some(user_uid.to_string()), user_uid.to_string()),
+                Owner::User { user_uid } => {
+                    ("USER", Some(user_uid.to_string()), user_uid.to_string())
+                }
                 Owner::Team { team_uid } => ("TEAM", None, team_uid.to_string()),
             };
         let permissions_ts = cloud_object_permissions
@@ -2239,9 +2240,11 @@ fn upsert_generic_string_objects(
                     let new_object = NewGenericStringObject {
                         data: serialized_data.as_ref(),
                     };
-                    diesel::insert_into(schema::generic_string_objects::dsl::generic_string_objects)
-                        .values(new_object)
-                        .execute(conn)?;
+                    diesel::insert_into(
+                        schema::generic_string_objects::dsl::generic_string_objects,
+                    )
+                    .values(new_object)
+                    .execute(conn)?;
                     let object_id: i32 =
                         schema::generic_string_objects::dsl::generic_string_objects
                             .select(schema::generic_string_objects::columns::id)
@@ -2296,9 +2299,11 @@ fn upsert_workflows(
                         Ok(workflow_id)
                     }),
                     Box::new(move |conn, workflow_id| {
-                        diesel::update(workflows.filter(schema::workflows::dsl::id.eq(workflow_id)))
-                            .set((data.eq(serialized_workflow_clone),))
-                            .execute(conn)?;
+                        diesel::update(
+                            workflows.filter(schema::workflows::dsl::id.eq(workflow_id)),
+                        )
+                        .set((data.eq(serialized_workflow_clone),))
+                        .execute(conn)?;
                         Ok(())
                     }),
                 )?
@@ -2921,8 +2926,7 @@ fn read_sqlite_data_inner(
         .collect();
 
     let object_metadata: Vec<model::ObjectMetadata> =
-        schema::object_metadata::dsl::object_metadata
-            .load::<model::ObjectMetadata>(conn)?;
+        schema::object_metadata::dsl::object_metadata.load::<model::ObjectMetadata>(conn)?;
     let _object_permissions: Vec<model::ObjectPermissions> =
         schema::object_permissions::dsl::object_permissions
             .load::<model::ObjectPermissions>(conn)?;
@@ -2948,12 +2952,16 @@ fn read_sqlite_data_inner(
         .map(PersistedCommand::from)
         .collect();
 
-    let _user_profiles: Vec<crate::local_storage_types::UserProfile> = schema::user_profiles::dsl::user_profiles
-        .load_iter::<model::UserProfile, DefaultLoadingMode>(conn)?
-        .filter_map(|user_profile| user_profile.ok())
-        // .map(user_profile_from_persistence)
-        .map(|p| crate::local_storage_types::UserProfile { email: p.email, photo_url: p.photo_url })
-        .collect();
+    let _user_profiles: Vec<crate::local_storage_types::UserProfile> =
+        schema::user_profiles::dsl::user_profiles
+            .load_iter::<model::UserProfile, DefaultLoadingMode>(conn)?
+            .filter_map(|user_profile| user_profile.ok())
+            // .map(user_profile_from_persistence)
+            .map(|p| crate::local_storage_types::UserProfile {
+                email: p.email,
+                photo_url: p.photo_url,
+            })
+            .collect();
 
     let restored_blocks = get_all_restored_blocks(conn)?;
 
@@ -3096,8 +3104,7 @@ fn rebuild_cloud_objects(
                     model,
                     default_metadata.clone(),
                     default_permissions.clone(),
-                ))
-                    as Box<dyn CloudObject>)
+                )) as Box<dyn CloudObject>)
             } else if ot == "NOTEBOOK" {
                 let n = notebooks.get(&sid)?;
                 let sync_id = id_from_metadata::<NotebookId>(row)?;
@@ -3115,8 +3122,7 @@ fn rebuild_cloud_objects(
                     model,
                     default_metadata.clone(),
                     default_permissions.clone(),
-                ))
-                    as Box<dyn CloudObject>)
+                )) as Box<dyn CloudObject>)
             } else if ot == "WORKFLOW" {
                 let w = workflows.get(&sid)?;
                 let sync_id = id_from_metadata::<WorkflowId>(row)?;
@@ -3127,8 +3133,7 @@ fn rebuild_cloud_objects(
                     model,
                     default_metadata.clone(),
                     default_permissions.clone(),
-                ))
-                    as Box<dyn CloudObject>)
+                )) as Box<dyn CloudObject>)
             } else if ot.starts_with("GENERIC_STRING_") {
                 let g = generic_objects.get(&sid)?;
                 let sync_id = id_from_metadata::<GenericStringObjectId>(row)?;
@@ -3142,8 +3147,7 @@ fn rebuild_cloud_objects(
                             model,
                             default_metadata.clone(),
                             default_permissions.clone(),
-                        ))
-                            as Box<dyn CloudObject>)
+                        )) as Box<dyn CloudObject>)
                     }
                     JsonObjectType::AIFact => {
                         let model = CloudAIFactModel::deserialize_owned(&g.data).ok()?;
@@ -3152,8 +3156,7 @@ fn rebuild_cloud_objects(
                             model,
                             default_metadata.clone(),
                             default_permissions.clone(),
-                        ))
-                            as Box<dyn CloudObject>)
+                        )) as Box<dyn CloudObject>)
                     }
                     _ => None,
                 }
@@ -3241,11 +3244,7 @@ fn update_finished_command(
     })
 }
 
-
-fn record_time_of_next_refresh(
-    conn: &mut SqliteConnection,
-    timestamp: i64,
-) -> Result<(), Error> {
+fn record_time_of_next_refresh(conn: &mut SqliteConnection, timestamp: i64) -> Result<(), Error> {
     use schema::cloud_objects_refreshes::dsl::*;
     let refresh = NewCloudObjectsRefresh {
         time_of_next_refresh: chrono::DateTime::from_timestamp_millis(timestamp)
@@ -3391,4 +3390,3 @@ fn sync_object_actions(
         Ok(())
     })
 }
-

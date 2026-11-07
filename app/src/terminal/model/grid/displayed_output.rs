@@ -567,4 +567,3 @@ impl DisplayedOutput {
         self.row_translation_map.inner.clear();
     }
 }
-

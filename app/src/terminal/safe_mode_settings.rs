@@ -1,6 +1,6 @@
+use cuteui::{AppContext, SingletonEntity};
 use settings::macros::define_settings_group;
 use settings::{RespectUserSyncSetting, Setting, SupportedPlatforms, SyncToCloud};
-use cuteui::{AppContext, SingletonEntity};
 
 use crate::terminal::model::ObfuscateSecrets;
 use crate::UserWorkspaces;

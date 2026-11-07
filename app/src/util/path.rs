@@ -6,13 +6,12 @@ use std::{
     path::{self, Path, PathBuf},
 };
 
+use cute_util::local_or_remote_path::LocalOrRemotePath;
+use cuteui::AppContext;
 #[cfg(not(target_family = "wasm"))]
 use is_executable::IsExecutable as _;
 #[cfg(not(target_family = "wasm"))]
 use itertools::Itertools as _;
-use cute_util::local_or_remote_path::LocalOrRemotePath;
-use cuteui::AppContext;
-
 
 /// Fallback label used when a `RemotePath`'s host is not currently tracked.
 /// Matches the fallback in `terminal::writeable_pty::remote_server_controller::connection_label_from_user_and_host`.
@@ -133,4 +132,3 @@ fn windows_path_extensions() -> impl Iterator<Item = String> {
         .collect::<Vec<_>>()
         .into_iter()
 }
-

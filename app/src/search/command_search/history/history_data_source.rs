@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
-use futures_lite::future::yield_now;
 use cuteui::{AppContext, SingletonEntity};
+use futures_lite::future::yield_now;
 
 use super::HistorySearchItem;
 use crate::search::async_snapshot_data_source::AsyncSnapshotDataSource;

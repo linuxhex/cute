@@ -56,4 +56,3 @@ impl Entity for SelectedItems {
 }
 
 impl SingletonEntity for SelectedItems {}
-

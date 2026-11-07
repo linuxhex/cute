@@ -1,4 +1,3 @@
-use pathfinder_geometry::vector::{vec2f, Vector2F};
 use cuteui::elements::{
     ChildAnchor, ChildView, MouseStateHandle, OffsetPositioning, ParentAnchor, ParentElement,
     ParentOffsetBounds, Stack,
@@ -6,6 +5,7 @@ use cuteui::elements::{
 use cuteui::platform::Cursor;
 use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
 use cuteui::{AppContext, Element, EventContext, View, ViewHandle};
+use pathfinder_geometry::vector::{vec2f, Vector2F};
 
 use super::buttons::{highlight, icon_button};
 use super::icons::Icon;

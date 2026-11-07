@@ -1,5 +1,3 @@
-use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::Vector2F;
 use cuteui::elements::{
     Align, ConstrainedBox, Container, CrossAxisAlignment, Empty, Flex, MainAxisAlignment,
     MainAxisSize, ParentElement, Rect, Shrinkable, Stack,
@@ -8,10 +6,12 @@ use cuteui::fonts::Weight;
 use cuteui::ui_components::button::{ButtonVariant, TextAndIcon, TextAndIconAlignment};
 use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
 use cuteui::{Element, ViewContext};
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::Vector2F;
 
-use crate::local_storage_types::sharing::{ContentEditability, SharingAccessLevel};
 use crate::env_vars::active_env_var_collection_data::TrashStatus;
 use crate::env_vars::view::env_var_collection::{EnvVarCollectionAction, EnvVarCollectionView};
+use crate::local_storage_types::sharing::{ContentEditability, SharingAccessLevel};
 use crate::ui_components::breadcrumb::BreadcrumbState;
 use crate::ui_components::buttons::icon_button;
 use crate::ui_components::icons::Icon;

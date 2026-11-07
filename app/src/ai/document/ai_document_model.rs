@@ -10,12 +10,12 @@ use ai::diff_validation::DiffDelta;
 // TODO(vorporeal): Remove this re-export at some point.
 pub use ai::document::{AIDocumentId, AIDocumentVersion};
 use chrono::{DateTime, Local, Utc};
-use itertools::Itertools;
-use uuid::Uuid;
 use cute_editor::model::RichTextEditorModel;
 use cute_editor::render::model::RichTextStyles;
 use cuteui::color::ColorU;
 use cuteui::{AppContext, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity, WindowId};
+use itertools::Itertools;
+use uuid::Uuid;
 use {anyhow, cute_multi_agent_api as maa_api};
 
 use crate::ai::agent::conversation::AIConversationId;
@@ -23,18 +23,20 @@ use crate::ai::agent::AIAgentActionId;
 use crate::ai::ai_document_view::DEFAULT_PLANNING_DOCUMENT_TITLE;
 use crate::ai::blocklist::{BlocklistAIHistoryEvent, BlocklistAIHistoryModel};
 use crate::ai::execution_profiles::profiles::AIExecutionProfilesModel;
-use crate::UserWorkspaces;
 use crate::appearance::Appearance;
 use crate::auth::auth_state::AuthStateProvider;
-use crate::local_storage_types::{CloudObject, CloudObjectEventEntrypoint, Owner, Revision};
+use crate::global_resource_handles::GlobalResourceHandlesProvider;
 use crate::local_storage_types::model::persistence::CloudModel;
 use crate::local_storage_types::models::notebook::CloudNotebookModel;
-use crate::global_resource_handles::GlobalResourceHandlesProvider;
-use crate::local_storage_types::{FileLinkResolutionContext, NotebooksEditorModel, RichTextEditorModelEvent};
-use crate::local_storage_types::MarkdownDisplayMode;
 use crate::local_storage_types::rich_text_styles;
+use crate::local_storage_types::MarkdownDisplayMode;
 use crate::local_storage_types::NotebookId;
+use crate::local_storage_types::{CloudObject, CloudObjectEventEntrypoint, Owner, Revision};
+use crate::local_storage_types::{
+    FileLinkResolutionContext, NotebooksEditorModel, RichTextEditorModelEvent,
+};
 use crate::persistence::ModelEvent;
+use crate::UserWorkspaces;
 // DELETED: 云端功能 UpdateManager 相关导入已移除
 // use crate::server::cloud_objects::update_manager::{
 //     ObjectOperation, OperationSuccessType, UpdateManager, UpdateManagerEvent,
@@ -256,7 +258,6 @@ impl AIDocumentModel {
         log::info!("AI Document saved locally (cloud sync disabled): {}", id);
         true
     }
-
 
     pub fn get_document_save_status(&self, id: &AIDocumentId) -> AIDocumentSaveStatus {
         let sync_id = self.documents.get(id).and_then(|doc| doc.sync_id);
@@ -628,7 +629,6 @@ impl AIDocumentModel {
         let notebook = CloudModel::as_ref(ctx).get_notebook(&sync_id)?;
         notebook.object_link()
     }
-
 
     /// Get the raw markdown content of a document by id.
     pub fn get_document_content(
@@ -1037,7 +1037,10 @@ impl AIDocumentModel {
         if let Some(document) = self.documents.get_mut(&id) {
             document.sync_id = Some(SyncId::ClientId(ClientId::new()));
         }
-        log::info!("AI Document '{}' created locally (cloud sync disabled)", title);
+        log::info!(
+            "AI Document '{}' created locally (cloud sync disabled)",
+            title
+        );
     }
 
     // ── Orchestration config: history event → hydration ──────────
@@ -1256,4 +1259,3 @@ impl Entity for AIDocumentModel {
 }
 
 impl SingletonEntity for AIDocumentModel {}
-

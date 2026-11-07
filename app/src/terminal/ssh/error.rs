@@ -1,4 +1,3 @@
-use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
 use cute_core::channel::ChannelState;
 use cute_core::ui::theme::CuteTheme;
 use cuteui::elements::{
@@ -13,12 +12,13 @@ use cuteui::{
     AppContext, BlurContext, Element, Entity, FocusContext, SingletonEntity, TypedActionView, View,
     ViewContext,
 };
+use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
 
 use crate::appearance::Appearance;
-use crate::terminal::model::ansi::CuteificationUnavailableReason;
 use crate::terminal::cuteify;
 use crate::terminal::cuteify::render::{apply_spacing_styles, build_description_row};
 use crate::terminal::cuteify::settings::CuteifySettings;
+use crate::terminal::model::ansi::CuteificationUnavailableReason;
 use crate::ui_components::icons::Icon as UiIcon;
 use cute_core::session_id::SessionId;
 

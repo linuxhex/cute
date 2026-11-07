@@ -12,9 +12,6 @@
 use std::borrow::Cow;
 use std::rc::Rc;
 
-use lazy_static::lazy_static;
-use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
-use pathfinder_color::ColorU;
 use cute_core::ui::appearance::Appearance;
 use cute_core::ui::theme::color::internal_colors::neutral_2;
 use cuteui::elements::{
@@ -27,6 +24,9 @@ use cuteui::keymap::Keystroke;
 use cuteui::platform::Cursor;
 use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
 use cuteui::{AppContext, Element, EventContext, SingletonEntity};
+use lazy_static::lazy_static;
+use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
+use pathfinder_color::ColorU;
 
 use super::inline_action_header::HeaderConfig;
 use crate::ai::blocklist::block::view_impl::WithContentItemSpacing;

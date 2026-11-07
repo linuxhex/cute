@@ -1,16 +1,16 @@
 //! Commands to interact with ambient agents on Cute's platform.
-use futures::StreamExt;
 use cute_cli::agent::{Harness, OutputFormat, Prompt, RunCloudArgs};
 use cute_cli::json_filter::JsonOutput;
 use cute_cli::task::{
-    ArtifactTypeArg, ExecutionLocationArg, ListTasksArgs, RunSortByArg,
-    RunSourceArg, RunStateArg, TaskGetArgs,
+    ArtifactTypeArg, ExecutionLocationArg, ListTasksArgs, RunSortByArg, RunSourceArg, RunStateArg,
+    TaskGetArgs,
 };
 use cute_cli::{GlobalOptions, SortOrderArg};
 use cute_core::features::FeatureFlag;
 use cuteui::platform::TerminationMode;
 use cuteui::r#async::Spawnable;
 use cuteui::{AppContext, ModelContext, SingletonEntity};
+use futures::StreamExt;
 
 use super::common::{EnvironmentChoice, ResolveConfigurationError};
 use crate::ai::agent::{extract_user_query_mode, UserQueryMode};
@@ -21,15 +21,15 @@ use crate::ai::ambient_agent_types::spawn::{
     spawn_task, AmbientAgentEvent, SessionJoinInfo, TASK_STATUS_POLLING_DURATION,
 };
 use crate::ai::ambient_agent_types::task::HarnessConfig;
+use crate::ai::ambient_agent_types::task::TaskAttachment;
 use crate::ai::ambient_agent_types::{
     AgentConfigSnapshot, AmbientAgentTask, AmbientAgentTaskState,
 };
-use crate::ai::ambient_agent_types::task::TaskAttachment;
 use crate::local_storage_types::model::persistence::CloudModel;
 use crate::server::ids::{ServerId, SyncId};
 use crate::server::server_api::ai::{
-    AgentSource, ArtifactType, ExecutionLocation,
-    RunSortBy, RunSortOrder, SpawnAgentRequest, TaskListFilter,
+    AgentSource, ArtifactType, ExecutionLocation, RunSortBy, RunSortOrder, SpawnAgentRequest,
+    TaskListFilter,
 };
 use crate::util::time_format::format_approx_duration_from_now_utc;
 use crate::ServerApiProvider;
@@ -695,4 +695,3 @@ impl cuteui::Entity for AmbientAgentRunner {
 }
 
 impl SingletonEntity for AmbientAgentRunner {}
-

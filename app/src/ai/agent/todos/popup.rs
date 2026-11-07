@@ -1,4 +1,3 @@
-use pathfinder_color::ColorU;
 use cute_core::ui::appearance::Appearance;
 use cute_core::ui::theme::Fill;
 use cuteui::elements::{
@@ -12,6 +11,7 @@ use cuteui::{
     AppContext, Element, Entity, EntityId, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext,
 };
+use pathfinder_color::ColorU;
 
 use crate::ai::agent::icons::{in_progress_icon, pending_icon, succeeded_icon};
 use crate::ai::agent::todos::AIAgentTodoList;

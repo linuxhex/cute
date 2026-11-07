@@ -5,16 +5,16 @@ use std::sync::Arc;
 
 use anyhow::Result;
 use async_trait::async_trait;
-use parking_lot::Mutex;
 use cute_cli::agent::Harness;
 use cute_managed_secrets::ManagedSecretValue;
 use cuteui::{ModelHandle, ModelSpawner};
+use parking_lot::Mutex;
 
 use super::super::terminal::{CommandHandle, TerminalDriver};
 use super::super::{AgentDriver, AgentDriverError};
 use super::{
-    HarnessCleanupDisposition, HarnessRunner, JSONMCPServer, ResumePayload,
-    SavePoint, ThirdPartyHarness,
+    HarnessCleanupDisposition, HarnessRunner, JSONMCPServer, ResumePayload, SavePoint,
+    ThirdPartyHarness,
 };
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent_sdk::setup_observability::{SetupClientEventReporter, SetupStep};

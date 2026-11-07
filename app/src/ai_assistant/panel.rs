@@ -2,7 +2,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::Local;
-use pathfinder_geometry::vector::{vec2f, Vector2F};
 use cute_editor::editor::NavigationKey;
 use cuteui::clipboard::ClipboardContent;
 use cuteui::elements::{
@@ -23,6 +22,7 @@ use cuteui::{
     AppContext, Entity, FocusContext, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle,
 };
+use pathfinder_geometry::vector::{vec2f, Vector2F};
 
 use super::execution_context::CuteAiExecutionContext;
 use super::requests::{Event as RequestsEvent, RequestStatus, Requests};
@@ -412,7 +412,6 @@ impl AIAssistantPanelView {
             // Not supported by the AI Assistant. Only supported by blocklist AI.
             AskAIType::FromBlocks { .. } => (),
         }
-
     }
 
     fn is_prompt_too_long(&self, prompt: &str) -> bool {

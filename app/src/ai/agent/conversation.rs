@@ -5,10 +5,6 @@ use ai::agent::orchestration_config::{OrchestrationConfig, OrchestrationConfigSt
 use ai::document::AIDocumentId;
 use ai::skills::SkillPathOrigin;
 use chrono::{DateTime, Local, TimeZone};
-use itertools::Itertools as _;
-use serde::{Deserialize, Serialize};
-use uuid::Uuid;
-use vec1::{Size0Error, Vec1};
 use cute_cli::agent::Harness;
 use cute_core::command::ExitCode;
 use cute_core::execution_mode::AppExecutionMode;
@@ -21,6 +17,10 @@ use cute_multi_agent_api::response_event::stream_finished::TokenUsage;
 use cute_multi_agent_api::{self as api};
 use cuteui::color::ColorU;
 use cuteui::{AppContext, EntityId, ModelContext, SingletonEntity};
+use itertools::Itertools as _;
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+use vec1::{Size0Error, Vec1};
 
 use super::api::ServerConversationToken;
 use super::task::helper::*;
@@ -1472,9 +1472,7 @@ impl AIConversation {
 
     /// 是否已有锁定标题（归档总结完成后为 true）。
     pub fn has_locked_title(&self) -> bool {
-        self.locked_title
-            .as_ref()
-            .is_some_and(|t| !t.is_empty())
+        self.locked_title.as_ref().is_some_and(|t| !t.is_empty())
     }
 
     /// Returns the last time this conversation was modified (i.e., when the latest exchange was started).
@@ -4244,4 +4242,3 @@ impl ConversationStatus {
         matches!(self, ConversationStatus::Error)
     }
 }
-

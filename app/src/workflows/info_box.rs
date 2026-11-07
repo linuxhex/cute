@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use string_offset::CharOffset;
 use cute_core::features::FeatureFlag;
 use cute_core::settings::Setting;
 use cuteui::color::ColorU;
@@ -22,6 +21,7 @@ use cuteui::{
     AppContext, Element, Entity, EventContext, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle,
 };
+use string_offset::CharOffset;
 
 use super::command_parser::{
     compute_workflow_display_data, WorkflowArgumentIndex, WorkflowDisplayData,
@@ -600,7 +600,7 @@ impl WorkflowsMoreInfoView {
                         .on_click(|_ctx, _, _| {
                             // Create envvars in personal drive for max extensibility (can be moved
                             // REMOVED: CreatePersonalEnvVarCollection - cloud feature disabled
-                        // ctx.dispatch_typed_action(WorkspaceAction::CreatePersonalEnvVarCollection)
+                            // ctx.dispatch_typed_action(WorkspaceAction::CreatePersonalEnvVarCollection)
                         })
                         .finish(),
                 )

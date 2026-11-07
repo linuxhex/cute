@@ -1,14 +1,14 @@
 use cute_core::settings::Setting;
 use cuteui::elements::{
-    Border, Container, DropTarget, Element, Flex, Hoverable,
-    MainAxisSize, ParentElement, SavePosition, Stack,
+    Border, Container, DropTarget, Element, Flex, Hoverable, MainAxisSize, ParentElement,
+    SavePosition, Stack,
 };
 use cuteui::presenter::ChildView;
 use cuteui::{AppContext, SingletonEntity as _};
 
 use super::common::{
-    add_command_xray_overlay, add_input_suggestions_overlays,
-    add_workflow_info_overlay, wrap_input_with_terminal_padding_and_focus_handler,
+    add_command_xray_overlay, add_input_suggestions_overlays, add_workflow_info_overlay,
+    wrap_input_with_terminal_padding_and_focus_handler,
 };
 use super::{Input, InputAction, InputDropTargetData};
 use crate::ai::blocklist::agent_view::shortcuts::{
@@ -30,7 +30,6 @@ impl Input {
     ///
     /// Only used when `FeatureFlag::AgentView` is enabled.
     pub(super) fn render_agent_input(&self, app: &AppContext) -> Box<dyn Element> {
-
         let appearance = Appearance::as_ref(app);
         let menu_positioning = self.menu_positioning(app);
 
@@ -277,12 +276,11 @@ impl Input {
 
         SavePosition::new(outer_stack.finish(), &self.save_position_id()).finish()
     }
-
 }
 
 pub mod styles {
-    use pathfinder_color::ColorU;
     use cute_core::ui::theme::CuteTheme;
+    use pathfinder_color::ColorU;
 
     use crate::ui_components::blended_colors;
 

@@ -3,15 +3,15 @@ use std::io;
 use std::ops::{Range, RangeInclusive};
 use std::sync::Arc;
 
+use cute_core::semantic_selection::SemanticSelection;
+use cute_terminal::model::{KeyboardModes, KeyboardModesApplyBehavior};
+use cuteui::text::SelectionType;
+use cuteui::units::Lines;
 use itertools::Itertools;
 use num_traits::Float as _;
 use parking_lot::Mutex;
 use pathfinder_color::ColorU;
 use vec1::Vec1;
-use cute_core::semantic_selection::SemanticSelection;
-use cute_terminal::model::{KeyboardModes, KeyboardModesApplyBehavior};
-use cuteui::text::SelectionType;
-use cuteui::units::Lines;
 
 use super::find::RegexDFAs;
 use super::grid::RespectDisplayedOutput;
@@ -686,4 +686,3 @@ impl Dimensions for AltScreen {
         self.grid_handler.columns()
     }
 }
-

@@ -7,15 +7,15 @@ use std::ops::Deref;
 
 use ai::skills::SkillPathOrigin;
 use chrono::DateTime;
+use cute_multi_agent_api::message::tool_call::subagent::Metadata;
+use cute_multi_agent_api::message::Message;
+use cute_multi_agent_api::{self as api};
 use field_mask::{FieldMaskError, FieldMaskOperation};
 use helper::{MessageExt, SubagentExt, ToolCallExt};
 use itertools::Itertools;
 use prost_types::FieldMask;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
-use cute_multi_agent_api::message::tool_call::subagent::Metadata;
-use cute_multi_agent_api::message::Message;
-use cute_multi_agent_api::{self as api};
 
 use super::api::convert_conversation::convert_tool_call_result_to_input;
 use super::api::{
@@ -1050,4 +1050,3 @@ impl AIAgentExchange {
         }
     }
 }
-

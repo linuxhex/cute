@@ -13,7 +13,6 @@ use crate::view_components::action_button::{
     ActionButton, KeystrokeSource, NakedTheme, PrimaryTheme,
 };
 use crate::view_components::dropdown::{Dropdown, DropdownItem};
-use markdown_parser::parse_markdown;
 use cuteui::elements::Shrinkable;
 use cuteui::fonts::{Properties, Weight};
 use cuteui::keymap::Keystroke;
@@ -28,6 +27,7 @@ use cuteui::{
     AppContext, Element, Entity, FocusContext, TypedActionView, View, ViewHandle,
 };
 use cuteui::{SingletonEntity, ViewContext};
+use markdown_parser::parse_markdown;
 
 use crate::ai::mcp::{TemplatableMCPServer, TemplatableMCPServerManager, TemplateVariable};
 

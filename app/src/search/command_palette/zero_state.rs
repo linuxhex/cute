@@ -1,7 +1,6 @@
 mod items;
 use std::collections::HashMap;
 
-pub use items::Items;
 use cute_core::context_flag::ContextFlag;
 use cute_core::features::FeatureFlag;
 use cuteui::elements::{Container, Flex, MouseStateHandle, ParentElement, Shrinkable, Wrap};
@@ -9,6 +8,7 @@ use cuteui::{
     AppContext, Element, Entity, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     WindowId,
 };
+pub use items::Items;
 
 use crate::appearance::Appearance;
 use crate::search::command_palette::FilterChipRenderer;

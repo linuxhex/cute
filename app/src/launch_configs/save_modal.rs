@@ -1,8 +1,3 @@
-use markdown_parser::{
-    FormattedText, FormattedTextFragment, FormattedTextInline, FormattedTextLine,
-};
-use pathfinder_geometry::vector::vec2f;
-use serde::{Deserialize, Serialize};
 use cute_core::paths::home_relative_path;
 use cute_core::ui::theme::Fill;
 use cuteui::accessibility::{AccessibilityContent, CuteA11yRole};
@@ -18,6 +13,11 @@ use cuteui::{
     AppContext, Entity, FocusContext, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle,
 };
+use markdown_parser::{
+    FormattedText, FormattedTextFragment, FormattedTextInline, FormattedTextLine,
+};
+use pathfinder_geometry::vector::vec2f;
+use serde::{Deserialize, Serialize};
 
 use crate::app_state::{get_app_state, AppState};
 use crate::appearance::Appearance;

@@ -16,8 +16,6 @@ pub mod auth_secret_types;
 pub(crate) mod block_context;
 pub(crate) mod blocklist;
 pub(crate) mod cloud_environments;
-pub(crate) mod execution_profiles;
-pub(crate) mod facts;
 #[cfg(any(feature = "local_fs", not(target_family = "wasm")))]
 pub(crate) mod codebase_auto_indexing;
 pub mod control_code_parser;
@@ -26,6 +24,8 @@ pub(crate) mod conversation_navigation;
 pub(crate) mod conversation_status_ui;
 pub(crate) mod conversation_utils;
 pub(crate) mod document;
+pub(crate) mod execution_profiles;
+pub(crate) mod facts;
 pub(crate) mod get_relevant_files;
 pub mod harness_availability;
 pub(crate) mod harness_display;
@@ -37,8 +37,8 @@ pub mod request_usage_model;
 pub(crate) mod restored_conversations;
 pub(crate) mod skills;
 pub use agent_tips::*;
-pub use request_usage_model::*;
 use cuteui::AppContext;
+pub use request_usage_model::*;
 #[cfg(not(target_family = "wasm"))]
 pub mod agent_sdk;
 pub(crate) mod generate_code_review_content;

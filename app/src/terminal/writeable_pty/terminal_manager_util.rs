@@ -2,8 +2,8 @@ use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
 
 use async_channel::Receiver;
-use parking_lot::FairMutex;
 use cuteui::{AppContext, ModelHandle, ViewHandle};
+use parking_lot::FairMutex;
 
 use crate::persistence::ModelEvent;
 use crate::terminal::line_editor_status::LineEditorStatus;
@@ -114,7 +114,6 @@ pub fn wire_up_pty_controller_with_view<T: EventLoopSender>(
     });
 }
 
-
 /// Creates a PtyController to broker writes to the PTY and registers it as a model.
 pub fn init_pty_controller_model<Sender: EventLoopSender>(
     event_loop_tx: Sender,
@@ -139,4 +138,3 @@ pub fn init_pty_controller_model<Sender: EventLoopSender>(
         )
     })
 }
-

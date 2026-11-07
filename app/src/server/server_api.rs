@@ -11,12 +11,12 @@ use std::time::Duration;
 use ai::AIClient;
 use anyhow::{anyhow, Context, Result};
 use auth::{AuthClient, AMBIENT_WORKLOAD_TOKEN_HEADER, CLOUD_AGENT_ID_HEADER};
-use parking_lot::{Mutex, RwLock};
-use reqwest::StatusCode;
-use serde::{Deserialize, Serialize};
 use cute_core::errors::{register_error, AnyhowErrorExt, ErrorExt};
 use cuteui::r#async::BoxFuture;
 use cuteui::{Entity, ModelContext, SingletonEntity};
+use parking_lot::{Mutex, RwLock};
+use reqwest::StatusCode;
+use serde::{Deserialize, Serialize};
 
 use super::graphql::GraphQLError;
 use crate::ai::ambient_agent_types::AmbientAgentTaskId;
@@ -302,12 +302,7 @@ impl ServerApi {
         agent_source: Option<ai::AgentSource>,
     ) -> Self {
         let client = http_client::Client::new();
-        Self::new_with_parts(
-            Arc::new(client),
-            auth_state,
-            event_sender,
-            agent_source,
-        )
+        Self::new_with_parts(Arc::new(client), auth_state, event_sender, agent_source)
     }
 
     fn new_with_parts(
@@ -714,8 +709,7 @@ impl ServerApiProvider {
     ) -> Self {
         let (event_sender, event_receiver) = async_channel::bounded(10);
 
-        let server_api =
-            ServerApi::new(auth_state.clone(), event_sender, agent_source);
+        let server_api = ServerApi::new(auth_state.clone(), event_sender, agent_source);
 
         ctx.spawn_stream_local(
             event_receiver,
@@ -724,7 +718,9 @@ impl ServerApiProvider {
                     ServerApiEvent::UserAccountDisabled => {
                         // Cute: 本地版始终已登录，不再执行登出操作。
                         // 原代码: ctx.dispatch_global_action("app:log_out", ());
-                        log::warn!("UserAccountDisabled event received but ignored in local-only mode");
+                        log::warn!(
+                            "UserAccountDisabled event received but ignored in local-only mode"
+                        );
                     }
                     // Re-emit the event for subscribers.
                     // TODO: we probably want a different type for the event emitted to subscribers

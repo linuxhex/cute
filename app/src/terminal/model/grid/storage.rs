@@ -441,4 +441,3 @@ impl IndexMut<VisibleRow> for Storage {
         &mut self[grid_index]
     }
 }
-

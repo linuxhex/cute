@@ -1,11 +1,11 @@
 use std::collections::{HashMap, HashSet};
 
 use anyhow::Error;
-use serde::{Deserialize, Serialize};
-use settings_value::SettingsValue;
 use cute_core::define_settings_group;
 use cute_core::settings::{RespectUserSyncSetting, Setting, SupportedPlatforms, SyncToCloud};
 use cuteui::{AppContext, ModelContext, SingletonEntity};
+use serde::{Deserialize, Serialize};
+use settings_value::SettingsValue;
 
 use crate::local_storage_types::model::persistence::{CloudModel, CloudModelEvent};
 use crate::local_storage_types::CloudObject as _;
@@ -143,4 +143,3 @@ impl WorkflowAliases {
         self.aliases.set_value(aliases, ctx)
     }
 }
-

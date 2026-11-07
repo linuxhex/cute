@@ -2,8 +2,6 @@ use std::fmt::Debug;
 use std::path::PathBuf;
 
 use ai::project_context::model::{ProjectContextModel, ProjectContextModelEvent};
-use markdown_parser::weight::CustomWeight;
-use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
 use cute_core::ui::appearance::{Appearance, AppearanceEvent};
 use cute_core::ui::theme::color::internal_colors;
 use cuteui::elements::{
@@ -18,18 +16,18 @@ use cuteui::{
     AppContext, Element, Entity, FocusContext, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle,
 };
+use markdown_parser::weight::CustomWeight;
+use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
 
 use super::{is_edit_allowed, is_syncing, style, AIFact, CloudAIFact, CloudAIFactModel};
 use crate::ai::facts::AIMemory;
-use crate::local_storage_types::model::generic_string_model::GenericStringObjectId;
-use crate::local_storage_types::model::persistence::{CloudModel, CloudModelEvent};
-use crate::local_storage_types::{
-    CloudObject, Owner, Revision,
-};
 use crate::editor::{
     EditorView, Event as EditorEvent, PropagateAndNoOpNavigationKeys, SingleLineEditorOptions,
     TextOptions,
 };
+use crate::local_storage_types::model::generic_string_model::GenericStringObjectId;
+use crate::local_storage_types::model::persistence::{CloudModel, CloudModelEvent};
+use crate::local_storage_types::{CloudObject, Owner, Revision};
 use crate::network::NetworkStatus;
 use crate::search_bar::SearchBar;
 // DELETED: 云端功能 UpdateManager 相关导入已移除

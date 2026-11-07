@@ -1,6 +1,6 @@
 use ai::agent::action_result::{AnyFileContent, FileContext};
-use futures::future::{BoxFuture, FutureExt};
 use cuteui::{Entity, ModelContext, SingletonEntity};
+use futures::future::{BoxFuture, FutureExt};
 
 use super::{ActionExecution, AnyActionExecution, ExecuteActionInput, PreprocessActionInput};
 use crate::ai::agent::{AIAgentActionType, ReadSkillRequest, ReadSkillResult};
@@ -43,11 +43,9 @@ impl ReadSkillExecutor {
                 );
                 ActionExecution::Sync(ReadSkillResult::Success { content }.into())
             }
-            None => {
-                ActionExecution::Sync(
-                    ReadSkillResult::Error(format!("Skill not found: {:?}", skill_ref)).into(),
-                )
-            }
+            None => ActionExecution::Sync(
+                ReadSkillResult::Error(format!("Skill not found: {:?}", skill_ref)).into(),
+            ),
         }
     }
 
@@ -63,4 +61,3 @@ impl ReadSkillExecutor {
 impl Entity for ReadSkillExecutor {
     type Event = ();
 }
-

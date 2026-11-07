@@ -1,12 +1,6 @@
 pub mod header;
 pub mod header_content;
 
-use header::PaneHeader;
-pub use header::PaneHeaderAction;
-pub use header::PaneHeaderAction::CustomAction as PaneHeaderCustomAction;
-pub use header_content::{
-    HeaderContent, HeaderRenderContext, StandardHeader, StandardHeaderOptions,
-};
 use cuteui::elements::{
     Border, Container, DropTarget, DropTargetData, Flex, MainAxisSize, ParentElement, SavePosition,
     Shrinkable,
@@ -15,6 +9,12 @@ use cuteui::presenter::ChildView;
 use cuteui::{
     AppContext, Element, Entity, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle,
+};
+use header::PaneHeader;
+pub use header::PaneHeaderAction;
+pub use header::PaneHeaderAction::CustomAction as PaneHeaderCustomAction;
+pub use header_content::{
+    HeaderContent, HeaderRenderContext, StandardHeader, StandardHeaderOptions,
 };
 
 use super::{
@@ -49,8 +49,7 @@ pub enum PaneViewEvent {
 }
 
 #[derive(Debug, Clone)]
-pub enum PaneAction {
-}
+pub enum PaneAction {}
 
 impl<P: BackingView> Entity for PaneView<P> {
     type Event = PaneViewEvent;

@@ -266,5 +266,3 @@ impl PlainTextEditorViewAction {
         )
     }
 }
-
-

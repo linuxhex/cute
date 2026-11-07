@@ -1,5 +1,3 @@
-use pathfinder_color::ColorU;
-use settings::Setting as _;
 use cute_editor::editor::NavigationKey;
 use cuteui::accessibility::{AccessibilityContent, CuteA11yRole};
 use cuteui::elements::{
@@ -19,6 +17,8 @@ use cuteui::{
     AppContext, Entity, FocusContext, ModelHandle, SingletonEntity, Tracked, TypedActionView,
     UpdateModel, View, ViewContext, ViewHandle,
 };
+use pathfinder_color::ColorU;
+use settings::Setting as _;
 
 use super::theme;
 use crate::appearance::{Appearance, AppearanceManager};
@@ -26,21 +26,21 @@ use crate::editor::{
     EditorView, Event as EditorEvent, PropagateAndNoOpNavigationKeys, SingleLineEditorOptions,
     TextOptions,
 };
-use crate::welcome_tips::{
-    mark_feature_used_and_write_to_user_defaults, Tip, TipAction, TipsCompleted,
-};
+use crate::report_if_error;
 use crate::settings::{respect_system_theme, ThemeSettings};
 use crate::themes::theme::{
-    RespectSystemTheme, SelectedSystemThemes, ThemeKind, CuteTheme, CuteThemeConfig,
+    CuteTheme, CuteThemeConfig, RespectSystemTheme, SelectedSystemThemes, ThemeKind,
 };
 use crate::ui_components::buttons::{close_button, icon_button};
 use crate::ui_components::icons;
 use crate::ui_components::window_focus_dimming::WindowFocusDimming;
 use crate::user_config::{load_theme_configs, themes_dir, CuteConfig, CuteConfigUpdateEvent};
 use crate::util::traffic_lights::{traffic_light_data, TrafficLightData, TrafficLightSide};
+use crate::welcome_tips::{
+    mark_feature_used_and_write_to_user_defaults, Tip, TipAction, TipsCompleted,
+};
 use crate::window_settings::WindowSettings;
 use crate::workspace::PANEL_HEADER_HEIGHT;
-use crate::report_if_error;
 
 // All units in px
 const THEME_CHOOSER_TITLE: &str = "Themes";
@@ -181,10 +181,7 @@ fn theme_chooser_items(theme_config: &CuteThemeConfig) -> Vec<ThemeChooserItem> 
 }
 
 impl ThemeChooser {
-    pub fn new(
-        ctx: &mut ViewContext<Self>,
-        tips_completed: ModelHandle<TipsCompleted>,
-    ) -> Self {
+    pub fn new(ctx: &mut ViewContext<Self>, tips_completed: ModelHandle<TipsCompleted>) -> Self {
         let search_editor = {
             ctx.add_typed_action_view(|ctx| {
                 let appearance = Appearance::as_ref(ctx);

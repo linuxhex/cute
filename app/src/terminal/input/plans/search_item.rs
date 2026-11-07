@@ -1,8 +1,6 @@
 //! SearchItem implementation for plan menu items.
 
 use ai::document::AIDocumentId;
-use fuzzy_match::FuzzyMatchResult;
-use ordered_float::OrderedFloat;
 use cute_core::ui::theme::Fill;
 use cute_core::ui::Icon;
 use cuteui::elements::{ConstrainedBox, Container, Highlight, ParentElement, Shrinkable, Text};
@@ -10,6 +8,8 @@ use cuteui::fonts::{Properties, Weight};
 use cuteui::prelude::{Align, CrossAxisAlignment, Flex, MainAxisAlignment, MainAxisSize};
 use cuteui::text_layout::ClipConfig;
 use cuteui::{AppContext, Element, SingletonEntity};
+use fuzzy_match::FuzzyMatchResult;
+use ordered_float::OrderedFloat;
 
 use crate::ai::document::ai_document_model::{AIDocument, AIDocumentVersion};
 use crate::appearance::Appearance;

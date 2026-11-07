@@ -15,13 +15,13 @@ use cuteui::{
 
 use super::{is_delete_allowed, style, AIFact, CloudAIFact, CloudAIFactModel};
 use crate::ai::facts::AIMemory;
-use crate::local_storage_types::model::generic_string_model::GenericStringObjectId;
-use crate::local_storage_types::model::persistence::CloudModel;
-use crate::local_storage_types::{CloudObject, Revision};
 use crate::editor::{
     EditorOptions, EditorView, EnterAction, EnterSettings, Event as EditorEvent,
     PropagateAndNoOpNavigationKeys, SingleLineEditorOptions, TextOptions,
 };
+use crate::local_storage_types::model::generic_string_model::GenericStringObjectId;
+use crate::local_storage_types::model::persistence::CloudModel;
+use crate::local_storage_types::{CloudObject, Revision};
 use crate::network::NetworkStatus;
 use crate::server::ids::SyncId;
 use crate::ui_components::buttons::icon_button;

@@ -7,18 +7,7 @@ use std::rc::Rc;
 use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
 
-use itertools::Itertools;
-use lazy_static::lazy_static;
-use markdown_parser::FormattedTextFragment;
-use parking_lot::FairMutex;
-use pathfinder_geometry::rect::RectF;
-use pathfinder_geometry::vector::{vec2f, Vector2F};
-use serde::{Deserialize, Serialize};
 use crate::session_ids::SessionId;
-use settings::Setting as _;
-use tree::DEFAULT_FLEX_VALUE;
-use typed_path::TypedPath;
-use uuid::Uuid;
 use cute_cli::agent::Harness;
 use cute_core::command::ExitCode;
 use cute_core::context_flag::ContextFlag;
@@ -28,8 +17,8 @@ use cute_util::path::convert_wsl_to_windows_host_path;
 use cute_util::path::LineAndColumnArg;
 use cute_util::remote_path::RemotePath;
 use cuteui::elements::{
-    ChildView, CrossAxisAlignment, DispatchEventResult, Element, EventHandler, Flex,
-    MainAxisSize, ParentElement, Shrinkable, Stack,
+    ChildView, CrossAxisAlignment, DispatchEventResult, Element, EventHandler, Flex, MainAxisSize,
+    ParentElement, Shrinkable, Stack,
 };
 use cuteui::keymap::{Context, EditableBinding, FixedBinding};
 use cuteui::notification::NotificationSendError;
@@ -38,6 +27,17 @@ use cuteui::{
     AppContext, Entity, EntityId, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle, WeakViewHandle, WindowId,
 };
+use itertools::Itertools;
+use lazy_static::lazy_static;
+use markdown_parser::FormattedTextFragment;
+use parking_lot::FairMutex;
+use pathfinder_geometry::rect::RectF;
+use pathfinder_geometry::vector::{vec2f, Vector2F};
+use serde::{Deserialize, Serialize};
+use settings::Setting as _;
+use tree::DEFAULT_FLEX_VALUE;
+use typed_path::TypedPath;
+use uuid::Uuid;
 
 use crate::ai::active_agent_views_model::ActiveAgentViewsModel;
 use crate::ai::agent::api::ServerConversationToken;
@@ -64,14 +64,13 @@ use crate::ai_assistant::AskAIType;
 #[cfg(feature = "local_fs")]
 use crate::app_state::CodePaneSnapShot;
 use crate::app_state::{
-    self, AIFactPaneSnapshot, BranchSnapshot, EnvVarCollectionPaneSnapshot,
-    LeafContents, LeafSnapshot, NotebookPaneSnapshot, PaneNodeSnapshot, PaneUuid, SettingsPaneSnapshot,
+    self, AIFactPaneSnapshot, BranchSnapshot, EnvVarCollectionPaneSnapshot, LeafContents,
+    LeafSnapshot, NotebookPaneSnapshot, PaneNodeSnapshot, PaneUuid, SettingsPaneSnapshot,
     TerminalPaneSnapshot, WorkflowPaneSnapshot,
 };
 use crate::appearance::Appearance;
 use crate::banner::{Banner, BannerEvent, BannerState, BannerTextContent, DismissalType};
 use crate::channel::{Channel, ChannelState};
-use crate::local_storage_types::Space;
 use crate::code::active_file::ActiveFileModel;
 use crate::code::buffer_location::LocalOrRemotePath;
 #[cfg(feature = "local_fs")]
@@ -79,18 +78,18 @@ use crate::code::editor_management::CodeSource;
 use crate::code::view::{CodeView, CodeViewAction};
 use crate::code_review::comments::{AttachedReviewComment, PendingImportedReviewComment};
 use crate::code_review::diff_state::DiffMode;
+use crate::local_storage_types::Space;
 // Cute Drive imports enabled for local version
 
-use crate::local_storage_types::OpenCuteDriveObjectArgs;
-use crate::CloudObjectTypeAndId;
 use crate::env_vars::EnvVarCollectionType;
 use crate::features::FeatureFlag;
 use crate::launch_configs::launch_config::{self, PaneMode, PaneTemplateType};
 use crate::local_storage_types::FileNotebookView;
+use crate::local_storage_types::OpenCuteDriveObjectArgs;
 use crate::palette::PaletteMode;
 use crate::pane_group::focus_state::PaneGroupFocusEvent;
-use crate::pane_group::pane::get_started_pane::GetStartedPane;
 use crate::pane_group::pane::agent_group_pane::AgentGroupPane;
+use crate::pane_group::pane::get_started_pane::GetStartedPane;
 #[cfg(not(target_family = "wasm"))]
 use crate::pane_group::pane::terminal_pane::{
     host_terminal_shared_session_source_type, inherit_share_for_local_child,
@@ -99,16 +98,14 @@ use crate::pane_group::pane::welcome_pane::WelcomePane;
 use crate::pane_group::pane::ActionOrigin;
 use crate::persistence::ModelEvent;
 use crate::quit_warning::UnsavedStateSummary;
+use crate::server::ids::{ObjectUid, SyncId};
+use crate::server::server_api::ServerApi;
+use crate::server::telemetry::{AnonymousUserSignupEntrypoint, PaletteSource};
 use crate::welcome_tips::{
     mark_feature_used_and_write_to_user_defaults, Tip, TipAction, TipsCompleted,
 };
-use crate::server::ids::{ObjectUid, SyncId};
-use crate::server::server_api::ServerApi;
-use crate::server::telemetry::{
-    AnonymousUserSignupEntrypoint, PaletteSource,
-};
+use crate::CloudObjectTypeAndId;
 // Session navigation types are now exported from crate root
-use crate::SessionNavigationData;
 use crate::settings::{AISettings, DefaultSessionMode, PaneSettings};
 use crate::settings_view::mcp_servers_page::MCPServersSettingsPage;
 use crate::settings_view::SettingsSection;
@@ -135,10 +132,9 @@ use crate::terminal::view::{
     LeftPanelTargetView, SyncEvent, TerminalViewState,
 };
 use crate::terminal::{
-    MockTerminalManager, ShellLaunchData, ShellLaunchState,
-    TerminalManager, TerminalModel, TerminalView,
+    MockTerminalManager, ShellLaunchData, ShellLaunchState, TerminalManager, TerminalModel,
+    TerminalView,
 };
-use crate::IsSharedSessionCreator;
 use crate::undo_close::{UndoCloseStack, UndoCloseStackEvent};
 #[cfg(target_family = "wasm")]
 use crate::uri::browser_url_handler::update_browser_url;
@@ -151,6 +147,8 @@ use crate::workflows::{WorkflowSelectionSource, WorkflowSource, WorkflowType};
 use crate::workspace::{
     self, CommandSearchOptions, PaneViewLocator, TabBarLocation, WorkspaceAction,
 };
+use crate::IsSharedSessionCreator;
+use crate::SessionNavigationData;
 use crate::{cmd_or_ctrl_shift, report_if_error};
 
 mod child_agent;
@@ -160,7 +158,6 @@ pub mod tree;
 pub mod working_directories;
 use child_agent::{apply_hidden_child_agent_task_context, HiddenChildAgentTaskContext};
 use focus_state::PaneGroupFocusState;
-
 
 pub use pane::ai_document_pane::AIDocumentPane;
 pub use pane::ai_fact_pane::AIFactPane;
@@ -247,8 +244,7 @@ fn resolve_tab_config_shell(name: &str, ctx: &AppContext) -> Option<AvailableShe
 
     AvailableShell::try_from(name).ok()
 }
-const CUTE_SHELL_COMPATIBILITY_DOCS: &str =
-    "https://localhost/getting-started/supported-shells";
+const CUTE_SHELL_COMPATIBILITY_DOCS: &str = "https://localhost/getting-started/supported-shells";
 // Default minimum width for a newly created Agent Mode pane so that it is legible. Called "default"
 // because this value may be too large for small windows. In that case, we fall back to 50% of the
 // window width.
@@ -787,7 +783,6 @@ pub enum Event {
     ViewFileHistory {
         file_path: String,
     },
-
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -869,9 +864,7 @@ pub enum PanesLayout {
     Snapshot(Box<PaneNodeSnapshot>),
     Template(PaneTemplateType),
     AmbientAgent,
-    AgentGroup {
-        group_name: String,
-    },
+    AgentGroup { group_name: String },
 }
 
 impl Default for PanesLayout {
@@ -905,7 +898,6 @@ pub struct PaneGroup {
     dragged_border: Option<DraggedBorder>,
     user_default_shell_changed_banner: ViewHandle<Banner<PaneGroupAction>>,
 
-    
     /// Model that tracks the currently active file.
     active_file_model: ModelHandle<ActiveFileModel>,
     /// If there is an open summarization cancel dialog, the terminal pane ID where summarization is active.
@@ -1589,8 +1581,7 @@ impl PaneGroup {
         deferred_panes: &mut Vec<(PaneId, LeafSnapshot)>,
         pending_ambient_restorations: &mut Vec<(AmbientAgentTaskId, PaneId)>,
     ) -> anyhow::Result<(PaneData, InitialFocus)> {
-        if Self::should_skip_cloud_pane_restoration(&leaf.contents)
-        {
+        if Self::should_skip_cloud_pane_restoration(&leaf.contents) {
             return Err(anyhow::anyhow!(
                 "Skipping cloud-only pane restoration in local mode"
             ));
@@ -1776,7 +1767,9 @@ impl PaneGroup {
                     Ok((PaneData::new(pane_id), focus))
                 } else {
                     // Cloud notebook without local path - skip this pane
-                    Err(anyhow::anyhow!("Skipping cloud notebook pane (not available in local mode)"))
+                    Err(anyhow::anyhow!(
+                        "Skipping cloud notebook pane (not available in local mode)"
+                    ))
                 }
             }
             LeafContents::File(file_snapshot) => {
@@ -2593,8 +2586,6 @@ impl PaneGroup {
         most_recent_state
     }
 
-    
-
     fn new_internal(
         tips_completed: ModelHandle<TipsCompleted>,
         user_default_shell_unsupported_banner_model_handle: ModelHandle<BannerState>,
@@ -2645,8 +2636,6 @@ impl PaneGroup {
         ctx.subscribe_to_model(&focus_state, |me, _, event, ctx| {
             me.handle_focus_state_event(event, ctx);
         });
-
-
 
         ctx.subscribe_to_model(&PaneSettings::handle(ctx), |_, _, _, ctx| {
             ctx.notify();
@@ -3492,18 +3481,16 @@ impl PaneGroup {
                     pane_history,
                     ctx,
                 ),
-                PanesLayout::AmbientAgent => {
-                    Self::initial_single_terminal_pane(
-                        NewTerminalOptions::default(),
-                        resources,
-                        unsupported_banner_model_handle,
-                        view_bounds,
-                        model_event_sender_clone,
-                        pane_contents,
-                        pane_history,
-                        ctx,
-                    )
-                }
+                PanesLayout::AmbientAgent => Self::initial_single_terminal_pane(
+                    NewTerminalOptions::default(),
+                    resources,
+                    unsupported_banner_model_handle,
+                    view_bounds,
+                    model_event_sender_clone,
+                    pane_contents,
+                    pane_history,
+                    ctx,
+                ),
                 PanesLayout::AgentGroup { group_name } => {
                     let agent_group_pane = crate::pane_group::pane::agent_group_pane::AgentGroupPane::new_with_greeting(
                         group_name,
@@ -3828,8 +3815,6 @@ impl PaneGroup {
                 active_views.register_ambient_session(terminal_view.id(), task_id, ctx);
             });
         }
-
-        
 
         ctx.notify();
     }
@@ -4447,7 +4432,8 @@ impl PaneGroup {
 
             // Preserve conversations from terminal views before cleaning up the pane
             BlocklistAIHistoryModel::handle(ctx).update(ctx, |history_model, ctx| {
-                history_model.mark_conversations_historical_for_terminal_view(terminal_view_id, ctx);
+                history_model
+                    .mark_conversations_historical_for_terminal_view(terminal_view_id, ctx);
             });
         }
 
@@ -6726,7 +6712,6 @@ impl PaneGroup {
             log::warn!("Tried to attach execution session to pane without terminal manager");
             return false;
         };
-
 
         true
     }

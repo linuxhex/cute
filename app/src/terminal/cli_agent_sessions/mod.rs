@@ -6,8 +6,8 @@ pub(crate) mod plugin_manager;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
-use event::{CLIAgentEvent, CLIAgentEventType};
 use cuteui::{Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
+use event::{CLIAgentEvent, CLIAgentEventType};
 
 use self::listener::CLIAgentSessionListener;
 use super::CLIAgent;
@@ -575,7 +575,7 @@ impl CLIAgentSession {
     /// (agent is working), false if unchanged (agent is idle). Updates the stored height.
     pub fn check_and_update_output_height(&self, current_height: f64) -> bool {
         let mut last_height_opt = self.last_output_height.borrow_mut();
-        
+
         let is_working = match *last_height_opt {
             Some(last_height) => {
                 // If height changed significantly, agent is actively working
@@ -591,4 +591,3 @@ impl CLIAgentSession {
         is_working
     }
 }
-

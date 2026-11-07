@@ -8,11 +8,11 @@
 //! The [`PaneContent`] interface requires implementers to maintain a [`PaneId`] for their pane.
 //! The [`PaneId`] must be created via a [`PaneView<BackingView>`]. The [`PaneId`] is consequently
 //! used to render a [`PaneView`] which internally renders the pane, including the [`BackingView`].
-pub(super) mod ai_document_pane;
-pub(super) mod ai_fact_pane;
+pub(crate) mod agent_group_model;
 pub(crate) mod agent_group_pane;
 pub(crate) mod agent_group_view;
-pub(crate) mod agent_group_model;
+pub(super) mod ai_document_pane;
+pub(super) mod ai_fact_pane;
 pub(crate) mod branch_selector_pane;
 pub(crate) mod branch_selector_view;
 pub(super) mod code_diff_pane;
@@ -37,8 +37,7 @@ pub mod workflow_pane;
 use std::any::Any;
 use std::fmt::Display;
 
-use serde::{Deserialize, Serialize};
-use url::Url;
+use agent_group_view::AgentGroupView;
 use cute_util::remote_path::RemotePath;
 use cuteui::elements::{DispatchEventResult, EventHandler, MouseInBehavior};
 use cuteui::presenter::ChildView;
@@ -46,8 +45,9 @@ use cuteui::{
     Action, AppContext, Element, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity,
     View, ViewContext, ViewHandle, WeakModelHandle,
 };
+use serde::{Deserialize, Serialize};
+use url::Url;
 use welcome_view::WelcomeView;
-use agent_group_view::AgentGroupView;
 
 pub use self::view::{PaneHeaderAction, PaneHeaderCustomAction, PaneView, PaneViewEvent};
 use super::{ActivationReason, LeafContents, PaneGroup, PaneGroupAction};
@@ -58,11 +58,11 @@ use crate::ai::facts::AIFactView;
 #[cfg(feature = "local_fs")]
 use crate::code::buffer_location::LocalOrRemotePath;
 use crate::code::view::CodeView;
-use crate::local_storage_types::sharing::ShareableObject;
 use crate::env_vars::view::env_var_collection::EnvVarCollectionView;
-use crate::menu::MenuItem;
+use crate::local_storage_types::sharing::ShareableObject;
 use crate::local_storage_types::FileNotebookView;
 use crate::local_storage_types::NotebookView;
+use crate::menu::MenuItem;
 use crate::pane_group::focus_state::PaneFocusHandle;
 use crate::pane_group::pane::get_started_view::GetStartedView;
 use crate::settings::PaneSettings;
@@ -394,9 +394,7 @@ impl PaneId {
         Self::new(IPaneType::BranchSelector, branch_selector_pane_view)
     }
 
-    pub fn from_agent_group_pane_ctx(
-        ctx: &ViewContext<PaneView<AgentGroupView>>,
-    ) -> Self {
+    pub fn from_agent_group_pane_ctx(ctx: &ViewContext<PaneView<AgentGroupView>>) -> Self {
         Self::new_from_ctx(IPaneType::AgentGroup, ctx)
     }
 

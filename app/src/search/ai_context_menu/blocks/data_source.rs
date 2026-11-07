@@ -1,6 +1,6 @@
+use cuteui::{AppContext, Entity, SingletonEntity};
 use fuzzy_match::FuzzyMatchResult;
 use itertools::Itertools;
-use cuteui::{AppContext, Entity, SingletonEntity};
 
 use super::search_item::BlockSearchItem;
 use crate::search::ai_context_menu::mixer::AIContextMenuSearchableAction;
@@ -261,4 +261,3 @@ impl SyncDataSource for BlockDataSource {
 impl Entity for BlockDataSource {
     type Event = ();
 }
-

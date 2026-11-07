@@ -1,7 +1,6 @@
 #![cfg_attr(target_family = "wasm", allow(dead_code, unused_imports))]
 // Adding this file level gate as some of the code around editability is not used in WASM yet.
 
-use pathfinder_color::ColorU;
 use cute_editor::editor::NavigationKey;
 use cute_editor::search::{SearchEvent, Searcher};
 pub use cuteui::accessibility::{AccessibilityContent, CuteA11yRole};
@@ -21,6 +20,7 @@ use cuteui::{
     Entity, FocusContext, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle,
 };
+use pathfinder_color::ColorU;
 
 use crate::appearance::Appearance;
 use crate::editor::{

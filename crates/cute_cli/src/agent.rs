@@ -136,6 +136,11 @@ pub enum Harness {
     /// Delegate to the `qoder` CLI.
     #[value(name = "qoder", alias = "opencode", alias = "open-code")]
     Qoder,
+    /// Delegate to OpenBot (agent platform). OpenBot agents are launched through
+    /// the Claude Code SDK with `CLAUDE_AGENT_SDK_CLIENT_APP=openbot`, so this
+    /// harness reuses the `claude` binary but tags runs as OpenBot-sourced.
+    #[value(name = "openbot", alias = "open-bot")]
+    OpenBot,
     /// Delegate to the `codex` CLI.
     #[value(name = "codex")]
     Codex,
@@ -159,7 +164,13 @@ impl Harness {
 
     pub fn parse_local_child_harness(value: &str) -> Option<Self> {
         match Self::parse_orchestration_harness(value) {
-            Some(harness @ (Self::Claude | Self::Qoder | Self::Codex | Self::Cursor)) => Some(harness),
+            Some(
+                harness @ (Self::Claude
+                | Self::Qoder
+                | Self::OpenBot
+                | Self::Codex
+                | Self::Cursor),
+            ) => Some(harness),
             Some(Self::Unknown) | None => None,
         }
     }
@@ -168,6 +179,7 @@ impl Harness {
         match self {
             Self::Claude => "Claude Code",
             Self::Qoder => "Qoder",
+            Self::OpenBot => "OpenBot",
             Self::Codex => "Codex",
             Self::Cursor => "Cursor",
             Self::Unknown => "Unknown",
@@ -185,6 +197,7 @@ impl Harness {
         match name {
             "claude" => Some(Harness::Claude),
             "qoder" | "opencode" => Some(Harness::Qoder),
+            "openbot" => Some(Harness::OpenBot),
             "codex" => Some(Harness::Codex),
             "cursor" => Some(Harness::Cursor),
             "unknown" => Some(Harness::Unknown),
@@ -201,6 +214,7 @@ impl Harness {
         match self {
             Harness::Claude => "claude",
             Harness::Qoder => "qoder",
+            Harness::OpenBot => "openbot",
             Harness::Codex => "codex",
             Harness::Cursor => "cursor",
             Harness::Unknown => "unknown",

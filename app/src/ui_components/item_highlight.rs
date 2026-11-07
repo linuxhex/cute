@@ -1,8 +1,8 @@
-use pathfinder_color::ColorU;
 use cute_core::ui::theme::color::internal_colors;
 use cute_core::ui::theme::Fill;
 use cuteui::elements::{CornerRadius, MouseState, Radius};
 use cuteui::Element;
+use pathfinder_color::ColorU;
 
 use crate::appearance::Appearance;
 use crate::ui_components::blended_colors;

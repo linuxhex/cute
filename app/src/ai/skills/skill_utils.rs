@@ -8,14 +8,14 @@ use std::path::{Path, PathBuf};
 use ai::skills::{
     home_skills_path, provider_rank, ParsedSkill, SkillProvider, SKILL_PROVIDER_DEFINITIONS,
 };
-use lazy_static::lazy_static;
-use siphasher::sip::SipHasher;
 use cute_core::ui::appearance::Appearance;
 use cute_core::ui::theme::color::internal_colors;
 use cute_core::ui::Icon;
 use cute_util::local_or_remote_path::LocalOrRemotePath;
 use cuteui::prelude::MouseStateHandle;
 use cuteui::{AppContext, Element, EventContext, SingletonEntity};
+use lazy_static::lazy_static;
+use siphasher::sip::SipHasher;
 
 use super::{SkillDescriptor, SkillManager};
 use crate::ai::agent::conversation::AIConversationId;
@@ -213,4 +213,3 @@ pub fn skill_path_from_file_path(file_path: &Path) -> Option<PathBuf> {
     }
     None
 }
-

@@ -3,13 +3,13 @@ use std::fmt::Debug;
 use std::mem;
 use std::ops::RangeInclusive;
 
-use sum_tree::SeekBias;
-use vec1::{vec1, Vec1};
 use cute_core::semantic_selection::SemanticSelection;
 use cute_terminal::model::grid::CellType;
 use cuteui::text::{IsRect, SelectionType};
 use cuteui::units::{IntoLines as _, Lines};
 use cuteui::{AppContext, EntityId, ViewAsRef as _};
+use sum_tree::SeekBias;
+use vec1::{vec1, Vec1};
 
 use super::{
     BlockHeight, BlockHeightItem, BlockHeightSummary, BlockList, BlockListPoint, RichContentItem,
@@ -17,12 +17,12 @@ use super::{
 use crate::ai::blocklist::block::PendingUserQueryBlock;
 use crate::ai::blocklist::AIBlock;
 use crate::env_vars::env_var_collection_block::EnvVarCollectionBlock;
+use crate::terminal::cuteify::success_block::CuteifySuccessBlock;
 use crate::terminal::event::Event as TerminalEvent;
 use crate::terminal::model::block::BlockSection;
 use crate::terminal::model::index::{Direction, Point, Side};
 use crate::terminal::model::selection::{ExpandedSelectionRange, Selection, SelectionDirection};
 use crate::terminal::model::terminal_model::{BlockIndex, WithinBlock};
-use crate::terminal::cuteify::success_block::CuteifySuccessBlock;
 use crate::terminal::GridType;
 
 /// A selection that can span multiple blocks (and thus grids). Here row is the number of lines from
@@ -1548,4 +1548,3 @@ fn read_selected_text_from_pending_user_query_block(
     let pending_user_query_block_view = app.view(&pending_user_query_block);
     pending_user_query_block_view.selected_text(app)
 }
-

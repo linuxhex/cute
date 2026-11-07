@@ -4,22 +4,22 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use bimap::BiMap;
-use futures_util::stream::AbortHandle;
-use lsp::types::TextDocumentContentChangeEvent;
-use lsp::{LspManagerModel, LspServerLogLevel, LspServerModel};
-use string_offset::{ByteOffset, CharOffset};
-use vec1::vec1;
 use cute_core::features::FeatureFlag;
-#[cfg(test)]
-use cute_util::host_id::HostId;
 use cute_editor::content::buffer::{Buffer, ToBufferCharOffset};
 use cute_editor::content::diff::{text_diff, TextDiff};
 use cute_editor::content::edit::PreciseDelta;
 use cute_editor::content::version::BufferVersion;
 use cute_util::content_version::ContentVersion;
 use cute_util::file::{FileId, FileLoadError, FileSaveError};
+#[cfg(test)]
+use cute_util::host_id::HostId;
 use cute_util::remote_path::RemotePath;
 use cuteui::{Entity, ModelContext, ModelHandle, SingletonEntity, WeakModelHandle};
+use futures_util::stream::AbortHandle;
+use lsp::types::TextDocumentContentChangeEvent;
+use lsp::{LspManagerModel, LspServerLogLevel, LspServerModel};
+use string_offset::{ByteOffset, CharOffset};
+use vec1::vec1;
 
 use super::buffer_location::{LocalOrRemotePath, SyncClock};
 
@@ -1562,4 +1562,3 @@ impl GlobalBufferModel {
         }
     }
 }
-

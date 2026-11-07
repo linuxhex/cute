@@ -1,8 +1,8 @@
-use pathfinder_geometry::vector::{vec2f, Vector2F};
 use cuteui::elements::{ScrollData, ScrollableElement, ZIndex};
 use cuteui::event::ModifiersState;
 use cuteui::units::{IntoLines, IntoPixels, Pixels};
 use cuteui::{AppContext, Element, EventContext, ModelHandle, SizeConstraint};
+use pathfinder_geometry::vector::{vec2f, Vector2F};
 
 use super::block_list_element::BlockListMenuSource;
 use super::view::TerminalAction;

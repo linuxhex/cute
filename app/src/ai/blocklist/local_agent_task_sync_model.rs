@@ -422,4 +422,3 @@ fn map_cli_session_status(
         ),
     }
 }
-

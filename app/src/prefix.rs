@@ -25,4 +25,3 @@ pub fn longest_common_prefix<'a>(strings: impl IntoIterator<Item = &'a str>) -> 
         Some(&first[0..len])
     }
 }
-

@@ -1,5 +1,5 @@
-use fuzzy_match::FuzzyMatchResult;
 use cuteui::{AppContext, Entity, SingletonEntity};
+use fuzzy_match::FuzzyMatchResult;
 
 use super::search_item::RuleSearchItem;
 use crate::ai::facts::{AIFact, CloudAIFactModel};
@@ -104,4 +104,3 @@ impl SyncDataSource for RulesDataSource {
 impl Entity for RulesDataSource {
     type Event = ();
 }
-

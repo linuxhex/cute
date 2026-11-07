@@ -1,6 +1,3 @@
-use pathfinder_geometry::vector::vec2f;
-use serde::Serialize;
-use settings::Setting as _;
 use cute_core::ui::theme::Fill;
 use cuteui::elements::{
     Align, Border, ChildAnchor, ChildView, Clipped, ConstrainedBox, Container, CornerRadius,
@@ -14,6 +11,9 @@ use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use cuteui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
+use pathfinder_geometry::vector::vec2f;
+use serde::Serialize;
+use settings::Setting as _;
 
 use crate::chip_configurator::{ChipConfigurator, ChipConfiguratorAction, ChipConfiguratorLayout};
 use crate::context_chips::prompt::{Prompt, PromptConfiguration, PromptSelection};
@@ -22,7 +22,7 @@ use crate::context_chips::{
     available_chips, ChipAvailability, ChipRuntimeCapabilities, ContextChipKind,
 };
 use crate::server::telemetry::PromptChoice;
-use crate::settings::{FontSettings, CutePromptSeparator};
+use crate::settings::{CutePromptSeparator, FontSettings};
 use crate::terminal::blockgrid_element::BlockGridElement;
 use crate::terminal::model::blockgrid::BlockGrid;
 use crate::terminal::model::ObfuscateSecrets;
@@ -326,8 +326,7 @@ impl EditorModal {
                     let session_settings = SessionSettings::as_ref(ctx);
                     let current_same_line_prompt_enabled =
                         session_settings.saved_prompt.same_line_prompt_enabled();
-                    if self.same_line_prompt_enabled != current_same_line_prompt_enabled {
-                    }
+                    if self.same_line_prompt_enabled != current_same_line_prompt_enabled {}
 
                     // Updating the `Prompt` handles turning off PS1.
                     Prompt::handle(ctx).update(ctx, |prompt, ctx| {

@@ -2,15 +2,15 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use pathfinder_color::ColorU;
-use serde::Serialize;
-use strum_macros::EnumIter;
-use thiserror::Error;
 use cute_core::ui::color::hex_color::HexColorError as UiHexColorError;
 use cute_core::ui::theme::{AnsiColors, CuteTheme};
 use cuteui::fonts::FontInfo;
 use cuteui::keymap::Keystroke;
 use cuteui::DisplayIdx;
+use pathfinder_color::ColorU;
+use serde::Serialize;
+use strum_macros::EnumIter;
+use thiserror::Error;
 
 use super::alacritty_parser::AlacrittyConfig;
 #[cfg(target_os = "macos")]

@@ -1,6 +1,5 @@
 #![allow(dead_code)]
 
-use pathfinder_geometry::vector::vec2f;
 use cute_core::ui::appearance::Appearance;
 use cute_editor::editor::NavigationKey;
 use cuteui::elements::{
@@ -15,20 +14,21 @@ use cuteui::{
     AppContext, Element, Entity, FocusContext, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle,
 };
+use pathfinder_geometry::vector::vec2f;
 
 use crate::ai::agent::SuggestedRule;
-use crate::local_storage_types::model::generic_string_model::GenericStringObjectId;
-use crate::local_storage_types::model::persistence::{CloudModel, CloudModelEvent};
-use crate::local_storage_types::models::ai_fact::{AIFact, AIMemory, CloudAIFactModel};
-use crate::local_storage_types::Owner;
-use crate::local_storage_types::CloudObjectTypeAndId;
 use crate::editor::{
     EditorOptions, EditorView, EnterAction, EnterSettings, Event as EditorEvent, InteractionState,
     PropagateAndNoOpNavigationKeys, SingleLineEditorOptions, TextOptions,
 };
+use crate::local_storage_types::model::generic_string_model::GenericStringObjectId;
+use crate::local_storage_types::model::persistence::{CloudModel, CloudModelEvent};
+use crate::local_storage_types::models::ai_fact::{AIFact, AIMemory, CloudAIFactModel};
+use crate::local_storage_types::CloudObjectTypeAndId;
+use crate::local_storage_types::Owner;
+use crate::local_storage_types::UpdateManager; // Import from local_storage_types
 use crate::modal::{Modal, ModalEvent};
 use crate::network::NetworkStatus;
-use crate::local_storage_types::UpdateManager; // Import from local_storage_types
 use crate::server::ids::SyncId;
 use crate::ui_components::blended_colors;
 use crate::view_components::action_button::{ActionButton, PrimaryTheme};
@@ -360,8 +360,7 @@ impl SuggestedRuleView {
             }
             EditorEvent::Edited(_) => {
                 // todo this seems noisy?
-                if let Some(SuggestedRuleAndId { rule: _rule, .. }) = &self.rule_and_id {
-                }
+                if let Some(SuggestedRuleAndId { rule: _rule, .. }) = &self.rule_and_id {}
             }
             EditorEvent::Navigate(NavigationKey::Tab)
             | EditorEvent::Navigate(NavigationKey::ShiftTab) => {

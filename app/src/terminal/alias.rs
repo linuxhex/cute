@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
-use smol_str::SmolStr;
 use cute_completer::parsers::simple::all_parsed_commands;
+use smol_str::SmolStr;
 
 use crate::terminal::model::session::Session;
 
@@ -47,4 +47,3 @@ fn check_for_alias(source: &str, session: Arc<Session>) -> Option<AliasedCommand
 pub async fn check_for_alias_async(source: &str, session: Arc<Session>) -> Option<AliasedCommand> {
     check_for_alias(source, session)
 }
-

@@ -1,7 +1,3 @@
-use markdown_parser::markdown_parser::RUNNABLE_BLOCK_MARKDOWN_LANG;
-use markdown_parser::CodeBlockText;
-use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::vec2f;
 use cute_core::ui::builder::AnimatedButtonOptions;
 use cuteui::clipboard::ClipboardContent;
 use cuteui::elements::{
@@ -19,6 +15,10 @@ use cuteui::{
     AppContext, BlurContext, Element, Entity, FocusContext, ModelHandle, SingletonEntity,
     TypedActionView, View, ViewContext, WeakViewHandle,
 };
+use markdown_parser::markdown_parser::RUNNABLE_BLOCK_MARKDOWN_LANG;
+use markdown_parser::CodeBlockText;
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::vec2f;
 
 use super::panel::{HEADER_HEIGHT, HEXAGON_ALERT_SVG_PATH};
 use super::requests::{RequestStatus, Requests};
@@ -191,7 +191,6 @@ impl Transcript {
         if let Some(code) = self.code_for_index(code_block_index, ctx) {
             ctx.clipboard().write(ClipboardContent::plain_text(code));
         }
-
     }
 
     fn paste_in_terminal_input(
@@ -210,7 +209,6 @@ impl Transcript {
         if let Some(code) = self.code_for_index(code_block_index, ctx) {
             ctx.emit(TranscriptEvent::OpenWorkflowModalWithCommand(code));
         }
-
     }
 
     fn handle_keydown(&mut self, keystroke: &Keystroke, ctx: &mut ViewContext<Self>) {
@@ -938,4 +936,3 @@ impl View for Transcript {
         }
     }
 }
-

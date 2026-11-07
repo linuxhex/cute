@@ -1,6 +1,6 @@
-use settings::Setting as _;
 use cute_core::features::FeatureFlag;
 use cuteui::{Entity, ModelContext, SingletonEntity, WindowId};
+use settings::Setting as _;
 
 use super::hoa_onboarding;
 use crate::auth::auth_manager::AuthManagerEvent;
@@ -44,7 +44,9 @@ impl OneTimeModalModel {
         // Cute OMJF-11111: 本地模式启动时标记云弹窗已处理，避免后续误触发
         {
             AISettings::handle(ctx).update(ctx, |settings, ctx| {
-                let _ = settings.did_check_to_trigger_oz_launch_modal.set_value(true, ctx);
+                let _ = settings
+                    .did_check_to_trigger_oz_launch_modal
+                    .set_value(true, ctx);
                 let _ = settings
                     .did_check_to_trigger_orchestration_launch_modal
                     .set_value(true, ctx);
@@ -79,8 +81,7 @@ impl OneTimeModalModel {
 
     /// Returns true if any one-time modal is currently open.
     pub fn is_any_modal_open(&self) -> bool {
-        (self.is_build_plan_migration_modal_open
-            || self.is_hoa_onboarding_open)
+        (self.is_build_plan_migration_modal_open || self.is_hoa_onboarding_open)
             && self.target_window_id.is_some()
     }
 

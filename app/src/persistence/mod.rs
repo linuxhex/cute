@@ -25,6 +25,10 @@ use std::thread::JoinHandle;
 use ai::project_context::model::ProjectRulePath;
 use ai::workspace::WorkspaceMetadata as CodeWorkspaceMetadata;
 use chrono::{DateTime, Local};
+use cute_core::command::ExitCode;
+use cute_graphql::scalars::time::ServerTimestamp;
+use cute_multi_agent_api as api;
+use cuteui::{AppContext, Entity, SingletonEntity};
 use instant::Instant;
 use lsp::supported_servers::LSPServerType;
 #[cfg(any(feature = "local_fs", feature = "integration_tests"))]
@@ -32,36 +36,34 @@ pub use sqlite::database_file_path_for_scope;
 #[cfg(any(feature = "local_fs", feature = "integration_tests"))]
 pub use sqlite::establish_ro_connection;
 use uuid::Uuid;
-use cute_core::command::ExitCode;
-use cute_graphql::scalars::time::ServerTimestamp;
-use cute_multi_agent_api as api;
-use cuteui::{AppContext, Entity, SingletonEntity};
 
 use self::model::{AgentConversation, AgentConversationData, Project};
 use crate::ai::blocklist::PersistedAIInput;
+use crate::ai::document::ai_document_model::AIDocumentId;
 use crate::ai::mcp::TemplatableMCPServerInstallation;
 use crate::ai::persisted_workspace::EnablementState;
 use crate::app_state::AppState;
 use crate::auth::auth_manager::PersistedCurrentUserInformation;
+use crate::local_storage_types::folders::CloudFolder;
+use crate::local_storage_types::model::actions::ObjectAction;
+use crate::local_storage_types::model::generic_string_model::CloudStringObject;
+use crate::local_storage_types::models::CloudNotebook;
+use crate::local_storage_types::{HashedSqliteId, RevisionAndLastEditor, ServerCreationInfo};
+use crate::persistence::model::ObjectMetadata;
+use crate::server::ids::ClientId;
 use crate::server::ids::SyncId;
 use crate::suggestions::ignored_suggestions_model::SuggestionType;
 use crate::terminal::history::PersistedCommand;
 use crate::terminal::model::block::{SerializedAgentViewVisibility, SerializedBlock};
 use crate::terminal::model::session::SessionId;
 use crate::workflows::CloudWorkflow;
-use crate::local_storage_types::model::generic_string_model::CloudStringObject;
-use crate::local_storage_types::model::actions::ObjectAction;
-use crate::local_storage_types::{HashedSqliteId, RevisionAndLastEditor, ServerCreationInfo};
-use crate::persistence::model::ObjectMetadata;
-use crate::server::ids::ClientId;
-use crate::local_storage_types::models::CloudNotebook;
-use crate::local_storage_types::folders::CloudFolder;
-use crate::ai::document::ai_document_model::AIDocumentId;
 
 pub enum PersistenceScope {
     App,
     #[allow(dead_code)]
-    RemoteServerDaemon { identity_key: String },
+    RemoteServerDaemon {
+        identity_key: String,
+    },
 }
 
 /// Initializes the persistence "subsystem".

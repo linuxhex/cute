@@ -9,20 +9,19 @@ mod utils;
 #[cfg(target_family = "wasm")]
 mod wasm;
 
-
 use std::collections::{HashMap, HashSet};
 #[cfg(not(target_family = "wasm"))]
 use std::sync::Arc;
 
+#[cfg(not(target_family = "wasm"))]
+use cuteui::ModelSpawner;
+use cuteui::{Entity, SingletonEntity};
 #[cfg(not(target_family = "wasm"))]
 use diesel::SqliteConnection;
 use futures_util::stream::AbortHandle;
 #[cfg(not(target_family = "wasm"))]
 use parking_lot::Mutex;
 use uuid::Uuid;
-#[cfg(not(target_family = "wasm"))]
-use cuteui::ModelSpawner;
-use cuteui::{Entity, SingletonEntity};
 
 #[cfg(not(target_family = "wasm"))]
 use crate::ai::mcp::templatable::CloudTemplatableMCPServer;

@@ -2,8 +2,6 @@ use std::borrow::Cow;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::{vec2f, Vector2F};
 use cute_core::features::FeatureFlag;
 use cute_core::ui::theme::color::internal_colors;
 use cute_core::ui::theme::Fill;
@@ -20,6 +18,8 @@ use cuteui::{
     AppContext, Element, Entity, EntityId, Gradient, ModelHandle, SingletonEntity, TypedActionView,
     View, ViewContext, ViewHandle,
 };
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::{vec2f, Vector2F};
 
 use super::directory_fetcher::{
     DirectoryFetcher, DirectoryFetcherEvent, DirectoryItem, DirectoryType,
@@ -1450,9 +1450,7 @@ impl DisplayChip {
             .as_ref()
             .map(|ctx| match ctx.session.session_type() {
                 SessionType::Local => true,
-                SessionType::CuteifiedRemote { host_id: Some(_) } => {
-                    false
-                }
+                SessionType::CuteifiedRemote { host_id: Some(_) } => false,
                 SessionType::CuteifiedRemote { host_id: None } => false,
             })
             .unwrap_or(false);
@@ -1917,7 +1915,6 @@ impl TypedActionView for DisplayChip {
                         if is_menu_open {
                             let _is_udi_enabled = InputSettings::as_ref(ctx)
                                 .is_universal_developer_input_enabled(ctx);
-
                         }
                         ctx.notify();
                     }
@@ -1944,7 +1941,6 @@ impl TypedActionView for DisplayChip {
                         if is_menu_open {
                             let _is_udi_enabled = InputSettings::as_ref(ctx)
                                 .is_universal_developer_input_enabled(ctx);
-
                         }
                         ctx.notify();
                     }
@@ -2203,4 +2199,3 @@ pub fn udi_icon_size(appearance: &Appearance, app: &AppContext) -> f32 {
         DEFAULT_UI_LINE_HEIGHT_RATIO / 1.4,
     )
 }
-

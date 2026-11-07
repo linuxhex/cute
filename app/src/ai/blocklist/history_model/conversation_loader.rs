@@ -5,10 +5,10 @@ use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::sync::Arc;
 
+use cuteui::{AppContext, SingletonEntity};
 use futures::FutureExt;
 use itertools::Itertools as _;
 use persistence::model::AgentConversationRecord;
-use cuteui::{AppContext, SingletonEntity};
 
 use super::{
     agent_id_key_from_persisted_data, AIConversationMetadata, BlocklistAIHistoryModel,

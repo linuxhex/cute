@@ -1,13 +1,13 @@
+use crate::appearance::Appearance;
+use crate::local_storage_types::{CloudModelType, CloudObjectUpsertParams};
+use crate::persistence::ModelEvent;
+use crate::{CloudObjectTypeAndId, CuteDriveItem};
 use ai::document::AIDocumentId;
 use cute_server_client::{
     cloud_object::{GenericCloudObject, GenericServerObject, ObjectType, ServerObjectModel},
     ids::{ServerId, SyncId},
 };
 use serde::{Deserialize, Serialize};
-use crate::local_storage_types::{CloudModelType, CloudObjectUpsertParams};
-use crate::persistence::ModelEvent;
-use crate::{CloudObjectTypeAndId, CuteDriveItem};
-use crate::appearance::Appearance;
 
 /// Serialized representation of a notebook for sync queue
 /// The AIDocumentID and ConversationID are stored here to avoid polluting the

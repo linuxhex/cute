@@ -2,7 +2,6 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use pathfinder_geometry::vector::vec2f;
 use cute_core::ui::icons;
 use cute_core::ui::icons::ICON_DIMENSIONS;
 use cute_core::ui::theme::Fill as ThemeFill;
@@ -20,6 +19,7 @@ use cuteui::{
     id, AppContext, Element, Entity, EntityId, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle,
 };
+use pathfinder_geometry::vector::vec2f;
 
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::blocklist::agent_view::AgentViewEntryOrigin;
@@ -29,14 +29,14 @@ use crate::ai::document::ai_document_model::{
 };
 use crate::ai::document::orchestration_config_block::OrchestrationConfigBlockView;
 use crate::appearance::Appearance;
+use crate::editor::InteractionState;
+use crate::local_storage_types::rich_text_styles;
 use crate::local_storage_types::sharing::ShareableObject;
 use crate::local_storage_types::CloudObjectTypeAndId;
-use crate::editor::InteractionState;
-use crate::menu::{Menu, MenuItem, MenuItemFields};
 use crate::local_storage_types::NotebooksEditorModel;
-use crate::local_storage_types::rich_text_styles;
 use crate::local_storage_types::{EditorViewEvent, RichTextEditorConfig, RichTextEditorView};
 use crate::local_storage_types::{NotebookLinks, SessionSource};
+use crate::menu::{Menu, MenuItem, MenuItemFields};
 use crate::pane_group::focus_state::PaneFocusHandle;
 use crate::pane_group::pane::view;
 use crate::pane_group::pane::view::header::components::{
@@ -486,10 +486,7 @@ impl AIDocumentView {
     }
 
     pub fn selected_text(&self, ctx: &AppContext) -> Option<String> {
-        let selected_text = self
-            .editor
-            .as_ref(ctx)
-            .selected_text(ctx);
+        let selected_text = self.editor.as_ref(ctx).selected_text(ctx);
         match &selected_text {
             Some(text) if !text.is_empty() => selected_text,
             _ => None,
@@ -594,7 +591,14 @@ impl AIDocumentView {
             .and_then(|sync_id| sync_id.into_server());
 
         self.pane_configuration.update(ctx, |pc, ctx| {
-            pc.set_shareable_object(server_id.map(|id| ShareableObject::CuteDriveObject(CloudObjectTypeAndId::Notebook(crate::server::ids::SyncId::ServerId(id)))), ctx);
+            pc.set_shareable_object(
+                server_id.map(|id| {
+                    ShareableObject::CuteDriveObject(CloudObjectTypeAndId::Notebook(
+                        crate::server::ids::SyncId::ServerId(id),
+                    ))
+                }),
+                ctx,
+            );
             pc.refresh_pane_header_overflow_menu_items(ctx);
         });
         ctx.notify();

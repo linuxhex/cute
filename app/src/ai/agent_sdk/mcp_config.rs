@@ -1,6 +1,6 @@
 use anyhow::Context as _;
-use serde_json::{Map, Value};
 use cute_cli::mcp::MCPSpec;
+use serde_json::{Map, Value};
 
 use crate::ai::mcp::TemplatableMCPServer;
 
@@ -207,4 +207,3 @@ fn validate_string_map_field(
 
     Ok(())
 }
-

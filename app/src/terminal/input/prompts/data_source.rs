@@ -1,10 +1,10 @@
-use fuzzy_match::FuzzyMatchResult;
-use ordered_float::OrderedFloat;
 use cute_core::ui::icons::Icon;
 use cuteui::elements::{ConstrainedBox, Container, Highlight, Text};
 use cuteui::fonts::{Properties, Weight};
 use cuteui::text_layout::ClipConfig;
 use cuteui::{AppContext, Element, Entity, SingletonEntity};
+use fuzzy_match::FuzzyMatchResult;
+use ordered_float::OrderedFloat;
 
 use crate::appearance::Appearance;
 use crate::local_storage_types::model::persistence::CloudModel;

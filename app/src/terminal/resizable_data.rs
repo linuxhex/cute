@@ -77,7 +77,7 @@ impl ModalSizes {
             ModalType::SettingsPanelWidth => self.settings_panel_width.clone(),
             ModalType::LeftPanelWidth => self.left_panel_width.clone(),
             ModalType::RightPanelWidth => self.right_panel_width.clone(),
-            ModalType::CuteDriveIndexWidth => resizable_state_handle(0.0),  // CuteDriveIndexWidth disabled
+            ModalType::CuteDriveIndexWidth => resizable_state_handle(0.0), // CuteDriveIndexWidth disabled
         }
     }
 }

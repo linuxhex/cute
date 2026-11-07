@@ -1,7 +1,5 @@
 //! This module contains the code for the editable accept autosuggestion keybinding
 //! shown inline in the input.
-use lazy_static::lazy_static;
-use pathfinder_geometry::vector::vec2f;
 use cute_core::ui::theme::Fill;
 use cuteui::elements::{
     Border, ChildAnchor, ChildView, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment,
@@ -13,6 +11,8 @@ use cuteui::platform::Cursor;
 use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
 use cuteui::ui_components::keyboard_shortcut::KeyboardShortcut;
 use cuteui::{AppContext, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle};
+use lazy_static::lazy_static;
+use pathfinder_geometry::vector::vec2f;
 
 use super::EditorElement;
 use crate::appearance::Appearance;

@@ -13,10 +13,10 @@
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
+use cuteui::{AppContext, SingletonEntity as _};
 use futures::future::BoxFuture;
 use futures::FutureExt as _;
 use serde::{Deserialize, Serialize};
-use cuteui::{AppContext, SingletonEntity as _};
 
 use super::shell::DirectShellStarter;
 #[cfg(feature = "local_tty")]

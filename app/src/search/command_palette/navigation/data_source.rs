@@ -9,8 +9,8 @@ use crate::search::data_source::{DataSourceSearchError, Query, QueryResult};
 use crate::search::mixer::DataSourceRunErrorWrapper;
 use crate::search::SyncDataSource;
 // Session navigation types are now exported from crate root
-use crate::{SessionNavigationData, SessionSource};
 use crate::workspace::PaneViewLocator;
+use crate::{SessionNavigationData, SessionSource};
 
 /// Data source that produces possible running sessions a user could navigate to.
 pub struct DataSource {

@@ -2,10 +2,10 @@
 
 use std::collections::HashMap;
 
-use futures::future::BoxFuture;
-use futures::FutureExt;
 use cute_cli::agent::Harness;
 use cuteui::{Entity, ModelContext, SingletonEntity};
+use futures::future::BoxFuture;
+use futures::FutureExt;
 
 use super::{ActionExecution, AnyActionExecution, ExecuteActionInput, PreprocessActionInput};
 use crate::ai::agent::conversation::{AIConversationId, ConversationStatus};
@@ -557,4 +557,3 @@ impl Entity for StartAgentExecutor {
 pub enum StartAgentExecutorEvent {
     CreateAgent(StartAgentRequest),
 }
-

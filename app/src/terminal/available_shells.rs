@@ -7,10 +7,10 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 #[cfg(feature = "local_tty")]
-use settings::Setting as _;
-#[cfg(feature = "local_tty")]
 use cuteui::{AppContext, ModelContext};
 use cuteui::{Entity, SingletonEntity};
+#[cfg(feature = "local_tty")]
+use settings::Setting as _;
 
 use super::session_settings::{NewSessionShell, StartupShell};
 use super::shell::ShellType;
@@ -985,4 +985,3 @@ pub fn register(app: &mut impl cuteui::AddSingletonModel) {
     app.add_singleton_model(super::wsl::WslInfo::new);
     app.add_singleton_model(AvailableShells::new);
 }
-

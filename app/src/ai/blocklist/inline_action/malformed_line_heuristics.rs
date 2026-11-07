@@ -189,4 +189,3 @@ fn range_intersects_or_contains_point(
 
     changed.start < terminal.end && terminal.start < changed.end
 }
-

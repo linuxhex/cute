@@ -1,10 +1,10 @@
 use std::sync::{Arc, Mutex};
 
 use async_broadcast::Receiver;
+use cuteui::r#async::executor::Background;
 use futures_lite::StreamExt;
 use instant::{Duration, Instant};
 use parking_lot::FairMutex;
-use cuteui::r#async::executor::Background;
 
 use crate::auth::auth_state::AuthState;
 use crate::terminal::TerminalModel;
@@ -74,8 +74,7 @@ pub fn record_pty_throughput(
                 if Instant::now().duration_since(*last_emitted_event_time)
                     >= PTY_THROUGHPUT_METRIC_INTERVAL
                 {
-                    if *max_throughput > 0 {
-                    }
+                    if *max_throughput > 0 {}
                     *max_throughput = 0;
                     *last_emitted_event_time = Instant::now();
                 }

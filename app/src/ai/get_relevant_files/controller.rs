@@ -8,16 +8,16 @@ use ai::index::full_source_code_embedding::manager::{
 use ai::index::full_source_code_embedding::RetrievalID;
 use ai::index::locations::CodeContextLocation;
 use anyhow::anyhow;
-use futures_util::stream::AbortHandle;
-use instant::Instant;
 use cute_core::features::FeatureFlag;
 use cuteui::{AppContext, Entity, ModelContext, SingletonEntity};
+use futures_util::stream::AbortHandle;
+use instant::Instant;
 
 use crate::ai::agent::{AIAgentActionId, SearchCodebaseResult};
 use crate::ai::blocklist::SessionContext;
 use crate::ai::outline::{OutlineStatus, RepoOutlines};
-use crate::server::server_api::ServerApiProvider;
 use crate::report_error;
+use crate::server::server_api::ServerApiProvider;
 #[cfg_attr(not(target_family = "wasm"), path = "remote_search/native.rs")]
 #[cfg_attr(target_family = "wasm", path = "remote_search/wasm.rs")]
 mod remote_search;

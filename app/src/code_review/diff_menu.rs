@@ -2,7 +2,6 @@
 //! a filtered list of label-only rows with a left check slot.
 use std::cmp;
 
-use fuzzy_match::{match_indices_case_insensitive, FuzzyMatchResult};
 use cute_core::ui::theme::Fill;
 use cute_editor::editor::NavigationKey;
 use cuteui::color::ColorU;
@@ -19,6 +18,7 @@ use cuteui::{
     id, AppContext, Entity, FocusContext, SingletonEntity as _, TypedActionView, View, ViewContext,
     ViewHandle,
 };
+use fuzzy_match::{match_indices_case_insensitive, FuzzyMatchResult};
 
 use crate::appearance::Appearance;
 use crate::code_review::diff_selector::DiffTarget;

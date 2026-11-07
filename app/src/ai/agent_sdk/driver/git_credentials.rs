@@ -318,4 +318,3 @@ pub(crate) async fn refresh_loop(task_id: String, ai_client: Arc<dyn AIClient>) 
         }
     }
 }
-

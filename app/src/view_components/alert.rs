@@ -1,4 +1,3 @@
-use pathfinder_color::ColorU;
 use cute_core::ui::theme::color::internal_colors;
 use cuteui::elements::{
     Border, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Flex, Icon, MainAxisSize,
@@ -6,6 +5,7 @@ use cuteui::elements::{
 };
 use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
 use cuteui::Element;
+use pathfinder_color::ColorU;
 
 use crate::appearance::Appearance;
 use crate::themes::theme::Fill;

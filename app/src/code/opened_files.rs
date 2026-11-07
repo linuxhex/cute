@@ -3,9 +3,9 @@
 
 use std::collections::HashMap;
 
-use instant::Instant;
 use cute_util::local_or_remote_path::LocalOrRemotePath;
 use cuteui::{Entity, ModelContext, SingletonEntity};
+use instant::Instant;
 
 /// Tracks opened files within a single repository.
 /// Keys are repo-relative file paths (e.g. `src/main.rs`).

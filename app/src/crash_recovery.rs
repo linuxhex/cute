@@ -3,12 +3,12 @@ use std::collections::HashMap;
 
 use ::settings::Setting as _;
 use cfg_if::cfg_if;
-use lazy_static::lazy_static;
-use parking_lot::RwLock;
 use cute_cli::RecoveryMechanism;
 use cute_core::channel::{Channel, ChannelState};
 use cuteui::{Entity, ModelContext, SingletonEntity, WindowId};
 use cuteui_extras::user_preferences::UserPreferences;
+use lazy_static::lazy_static;
+use parking_lot::RwLock;
 
 use crate::{report_if_error, settings};
 

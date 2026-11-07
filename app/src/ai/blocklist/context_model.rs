@@ -7,11 +7,11 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use ai::project_context::model::ProjectContextModel;
-use parking_lot::FairMutex;
 use cute_core::features::FeatureFlag;
 use cuteui::{
     AppContext, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity, WeakModelHandle,
 };
+use parking_lot::FairMutex;
 
 use super::agent_view::{AgentViewController, AgentViewEntryOrigin, EnterAgentViewError};
 use super::block::DirectoryContext;
@@ -407,9 +407,8 @@ impl BlocklistAIContextModel {
             //         RepoOutlines::as_ref(app).is_directory_indexed(Path::new(&pwd))
             //     })
             // 改为只检查本地目录索引状态
-            pwd.as_ref().is_some_and(|pwd| {
-                RepoOutlines::as_ref(app).is_directory_indexed(Path::new(&pwd))
-            })
+            pwd.as_ref()
+                .is_some_and(|pwd| RepoOutlines::as_ref(app).is_directory_indexed(Path::new(&pwd)))
         };
 
         let project_rules = if let Some(pwd) = pwd.clone().and_then(|path| {
@@ -1061,4 +1060,3 @@ pub enum BlocklistAIContextEvent {
 impl Entity for BlocklistAIContextModel {
     type Event = BlocklistAIContextEvent;
 }
-

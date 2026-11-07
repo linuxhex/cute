@@ -1,4 +1,3 @@
-use pathfinder_geometry::vector::vec2f;
 use cute_core::ui::color::coloru_with_opacity;
 use cute_core::ui::theme::Fill;
 use cuteui::elements::{
@@ -14,6 +13,7 @@ use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use cuteui::{
     AppContext, Element, Entity, EntityId, SingletonEntity, TypedActionView, View, ViewContext,
 };
+use pathfinder_geometry::vector::vec2f;
 
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent::AIAgentExchangeId;

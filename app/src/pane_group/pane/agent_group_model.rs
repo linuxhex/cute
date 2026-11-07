@@ -3,11 +3,11 @@
 // 持有群聊的全部可变状态：消息流、成员、输入框内容。
 // 作为 cuteui `Entity` 挂载到 AgentGroupView，render 时读取它。
 
+use cute_agent_group::{next_instance_name, MAX_GROUP_MEMBERS, MAX_ROLE_REPLICAS};
 use cute_agent_group::{
     role_base_of, AgentGroup, AgentRole, AgentStatus, GroupMessage, MessageChannel, MessageSender,
     MessageType, TaskArtifact, TaskBoardRow,
 };
-use cute_agent_group::{next_instance_name, MAX_GROUP_MEMBERS, MAX_ROLE_REPLICAS};
 use cuteui::Entity;
 use std::sync::OnceLock;
 use std::thread;
@@ -171,7 +171,13 @@ fn now_ms() -> u64 {
 fn group_state_path(group_name: &str) -> std::path::PathBuf {
     let safe: String = group_name
         .chars()
-        .map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .map(|c| {
+            if c.is_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect();
     let base = std::env::var("CUTE_AGENT_GROUP_STATE_DIR")
         .ok()
@@ -515,8 +521,7 @@ impl AgentGroupModel {
         if session_id.is_empty() {
             return;
         }
-        self.session_ids
-            .insert(member_id.to_string(), session_id);
+        self.session_ids.insert(member_id.to_string(), session_id);
     }
 
     /// 清掉某成员的 session 槽。失败/取消后必须清——坏会话 `--resume` 会让该成员再也拉不起来。
@@ -561,7 +566,9 @@ impl AgentGroupModel {
             self.set_member_status(member_id, AgentStatus::Working);
             return None;
         }
-        let task_id = self.group.dispatch_task(member_id.to_string(), description, now);
+        let task_id = self
+            .group
+            .dispatch_task(member_id.to_string(), description, now);
         if !acceptance.is_empty() {
             self.group.set_task_acceptance(&task_id, acceptance, now);
         }
@@ -639,8 +646,9 @@ impl AgentGroupModel {
             match status {
                 cute_agent_group::TaskStatus::Completed if completed_ok => AgentStatus::Done,
                 cute_agent_group::TaskStatus::Completed => AgentStatus::Waiting,
-                cute_agent_group::TaskStatus::Failed
-                | cute_agent_group::TaskStatus::Cancelled => AgentStatus::Waiting,
+                cute_agent_group::TaskStatus::Failed | cute_agent_group::TaskStatus::Cancelled => {
+                    AgentStatus::Waiting
+                }
                 _ => AgentStatus::Waiting,
             }
         };
@@ -786,7 +794,7 @@ impl AgentGroupModel {
             session_ids: std::collections::HashMap::new(),
             pending_images: Vec::new(),
             last_spawn_ms: 0,
-                last_output_at: std::collections::HashMap::new(),
+            last_output_at: std::collections::HashMap::new(),
         }
     }
 
@@ -859,15 +867,20 @@ impl AgentGroupModel {
         );
         // 需求 3 心跳：真实输出到达即刷新（先刷再入列，保证入列成功也带最新心跳）。
         self.touch_member_output(member_id);
-        let msg = GroupMessage::agent_message(member_id.to_string(), content, "all".to_string(), now_ms(), MessageChannel::Broadcast);
+        let msg = GroupMessage::agent_message(
+            member_id.to_string(),
+            content,
+            "all".to_string(),
+            now_ms(),
+            MessageChannel::Broadcast,
+        );
         self.group.push_message(msg.clone());
     }
 
     /// 需求 3：刷新成员心跳（每次读到该成员输出时调用）。
     /// 不改 `AgentStatus`——心跳只上报事实，状态判定归 model/UI（契约 §2.1）。
     pub fn touch_member_output(&mut self, member_id: &str) {
-        self.last_output_at
-            .insert(member_id.to_string(), now_ms());
+        self.last_output_at.insert(member_id.to_string(), now_ms());
     }
 
     /// 需求 3：成员距最近一次输出的毫秒数。无记录（如重启后未发言）→ None，
@@ -929,7 +942,6 @@ impl AgentGroupModel {
         // 作为最低定位语义，不灌全群历史——灌了会把 claude -p 拖到卡死。
         self.build_agent_prompt_with_history(recipient_id, user_message, routing_hint)
     }
-
 
     /// 构造提示词，附带该 agent 自己在群里的最近 3 条对话作为上下文。
     pub fn build_agent_prompt_with_history(
@@ -1008,7 +1020,11 @@ impl AgentGroupModel {
              以 {name} 的身份回复。需要找别人就 @他，有结论就直接说。",
             role_duty = role_duty,
             members = members,
-            context = if context.is_empty() { "（无）".to_string() } else { context },
+            context = if context.is_empty() {
+                "（无）".to_string()
+            } else {
+                context
+            },
             user_message = user_message,
             routing_section = routing_section,
             name = name,
@@ -1019,9 +1035,7 @@ impl AgentGroupModel {
     /// 协调者→pm 职责；worker→TEAM_WORKERS 里职责第一句。
     fn duty_brief(m: &cute_agent_group::GroupMember) -> String {
         match m.role {
-            AgentRole::Coordinator => {
-                "pm：管进度派活、汇总反馈".to_string()
-            }
+            AgentRole::Coordinator => "pm：管进度派活、汇总反馈".to_string(),
             AgentRole::Worker => {
                 let base = role_base_of(&m.name);
                 TEAM_WORKERS
@@ -1085,7 +1099,6 @@ impl AgentGroupModel {
 
         lines.join("\n")
     }
-
 
     pub fn coordinator_id(&self) -> String {
         self.group.coordinator_id.clone()
@@ -1157,7 +1170,8 @@ impl AgentGroupModel {
             .members
             .values()
             .filter(|m| {
-                m.role == AgentRole::Worker && !known.contains(&role_base_of(&m.name).to_string().as_str())
+                m.role == AgentRole::Worker
+                    && !known.contains(&role_base_of(&m.name).to_string().as_str())
             })
             .collect();
         unknown.sort_by_key(|m| Self::instance_index_of(&m.name));
@@ -1184,9 +1198,7 @@ impl AgentGroupModel {
         }
 
         // 0) pm 别名优先（避免被「同 base 闲置」误吞）。
-        if mention == "pm"
-            || mention == "协调者"
-            || mention.eq_ignore_ascii_case("coordinator")
+        if mention == "pm" || mention == "协调者" || mention.eq_ignore_ascii_case("coordinator")
         {
             return Some(self.group.coordinator_id.clone());
         }
@@ -1339,7 +1351,11 @@ impl AgentGroupModel {
                 continue;
             }
             // 忙碌态直接进展示文案：@ 全忙成员前先看到「忙碌」，省一次空转等待。
-            let busy_tag = if item.busy { " · 忙碌" } else { " · 闲置" };
+            let busy_tag = if item.busy {
+                " · 忙碌"
+            } else {
+                " · 闲置"
+            };
             out.push((
                 item.title.clone(),
                 format!("{} ({}){}", item.title, item.name, busy_tag),
@@ -1350,8 +1366,12 @@ impl AgentGroupModel {
 
     /// 所有可被 @ 的名字/标题（消息里高亮 @ 标签用），按长度降序便于最长匹配。
     pub fn mention_aliases(&self) -> Vec<String> {
-        let mut aliases: Vec<String> =
-            self.group.members.values().map(|m| m.name.clone()).collect();
+        let mut aliases: Vec<String> = self
+            .group
+            .members
+            .values()
+            .map(|m| m.name.clone())
+            .collect();
         for (_name, title, _, _, _) in TEAM_WORKERS {
             if !aliases.iter().any(|a| a == title) {
                 aliases.push(title.to_string());
@@ -1421,8 +1441,11 @@ impl AgentGroupModel {
 
     fn spawn_worker_inner(&mut self, role_base: &str) -> Result<String, SpawnError> {
         // 1) base ∈ TEAM_WORKERS（不可发明新角色，§11.2）。
-        let is_known_base = TEAM_WORKERS.iter().any(|(name, _, _, _, _)| *name == role_base);
-        if !is_known_base || role_base == "pm" || role_base == "coordinator" || role_base.is_empty() {
+        let is_known_base = TEAM_WORKERS
+            .iter()
+            .any(|(name, _, _, _, _)| *name == role_base);
+        if !is_known_base || role_base == "pm" || role_base == "coordinator" || role_base.is_empty()
+        {
             return Err(SpawnError::UnknownRole);
         }
         // 2) 群总成员硬顶（§11.6）。
@@ -1444,7 +1467,9 @@ impl AgentGroupModel {
             return Err(SpawnError::NameCollision);
         }
         // 5) 插入：复用已有 add_worker，harness 统一 claude。
-        let id = self.group.add_worker(new_name.clone(), "claude".to_string(), now_ms());
+        let id = self
+            .group
+            .add_worker(new_name.clone(), "claude".to_string(), now_ms());
         // 6) 立刻按新 member_id 建空 session 槽（§11.5 并发约束 2：禁止复用基底 resume）。
         //    不预填 uuid——首次回合 session_id_for 返回 None，调用方用 --session-id 新建。
         self.session_ids.entry(id).or_insert_with(|| String::new());
@@ -1695,9 +1720,7 @@ impl DespawnError {
     pub fn blocked_message(self, instance: &str) -> String {
         match self {
             DespawnError::NotFound => format!("[阻塞] 回收失败:实例不存在 instance={instance}"),
-            DespawnError::CannotDespawnCoordinator => {
-                "[阻塞] 回收失败:协调者不可回收".to_string()
-            }
+            DespawnError::CannotDespawnCoordinator => "[阻塞] 回收失败:协调者不可回收".to_string(),
             DespawnError::Busy => format!("[阻塞] 回收失败:实例工作中 instance={instance}"),
             DespawnError::InflightDispatch => {
                 format!("[阻塞] 回收失败:实例有在途任务 instance={instance}")
@@ -1751,9 +1774,19 @@ mod tests {
         let coordinator = m.group.coordinator().unwrap().member_id.clone();
         // 协调者（pm）定位为「项目经理」——用户唯一接口，负责拆解分派
         assert_eq!(m.member_title(&coordinator), "项目经理");
-        let frontend = m.group.find_member_by_name("frontend").unwrap().member_id.clone();
+        let frontend = m
+            .group
+            .find_member_by_name("frontend")
+            .unwrap()
+            .member_id
+            .clone();
         assert_eq!(m.member_title(&frontend), "前端工程师");
-        let pm = m.group.find_member_by_name("product-manager").unwrap().member_id.clone();
+        let pm = m
+            .group
+            .find_member_by_name("product-manager")
+            .unwrap()
+            .member_id
+            .clone();
         assert_eq!(m.member_title(&pm), "产品经理");
     }
 
@@ -1761,13 +1794,24 @@ mod tests {
     fn prompt_includes_role_and_message() {
         isolated_state_dir("prompt_includes_role_and_message");
         let m = AgentGroupModel::new("dev-team".into());
-        let backend = m.group.find_member_by_name("backend").unwrap().member_id.clone();
+        let backend = m
+            .group
+            .find_member_by_name("backend")
+            .unwrap()
+            .member_id
+            .clone();
         let prompt = m.build_agent_prompt(&backend, "实现一个登录接口");
         // 极简提示词契约：含角色标题、群成员列表、用户最新消息、以该成员身份回复的收尾。
         assert!(prompt.contains("后端工程师"), "提示词应包含角色标题");
-        assert!(prompt.contains("实现一个登录接口"), "提示词应包含用户最新消息");
+        assert!(
+            prompt.contains("实现一个登录接口"),
+            "提示词应包含用户最新消息"
+        );
         assert!(prompt.contains("群成员"), "提示词应列出群成员");
-        assert!(prompt.contains("以 backend 的身份回复"), "提示词应以该成员身份收尾");
+        assert!(
+            prompt.contains("以 backend 的身份回复"),
+            "提示词应以该成员身份收尾"
+        );
     }
 
     /// 协调者提示词：极简契约——含 pm 角色定位、群成员、用户消息，
@@ -1792,7 +1836,12 @@ mod tests {
         let mut m = AgentGroupModel::new("dev-team".into());
         m.input_buffer = "@frontend 帮我写个按钮".to_string();
         assert!(m.send_user_message());
-        let frontend = m.group.find_member_by_name("frontend").unwrap().member_id.clone();
+        let frontend = m
+            .group
+            .find_member_by_name("frontend")
+            .unwrap()
+            .member_id
+            .clone();
         assert_eq!(m.last_recipient, frontend);
     }
 
@@ -1883,7 +1932,12 @@ mod tests {
         let mut m = AgentGroupModel::new("dev-team".into());
         // 手动加副本验证回落（spawn 入口另测）。
         m.add_worker("qa-2".into(), "claude".into());
-        let qa2_id = m.group.find_member_by_name("qa-2").unwrap().member_id.clone();
+        let qa2_id = m
+            .group
+            .find_member_by_name("qa-2")
+            .unwrap()
+            .member_id
+            .clone();
         assert_eq!(m.member_title(&qa2_id), "测试工程师");
         assert_eq!(skills_for_name("qa-2"), skills_for_name("qa"));
         assert!(!skills_for_name("qa-2").is_empty(), "副本不得零技能");
@@ -1951,7 +2005,10 @@ mod tests {
         let err = m.spawn_worker("qa").unwrap_err();
         assert_eq!(err, SpawnError::RoleCapReached);
         let msg = err.blocked_message("qa");
-        assert!(msg.contains("扩编触顶:role=qa"), "触顶文案必须拆 role：{msg}");
+        assert!(
+            msg.contains("扩编触顶:role=qa"),
+            "触顶文案必须拆 role：{msg}"
+        );
         assert!(!msg.contains("group"), "role 触顶不得混 group 文案");
     }
 
@@ -1962,7 +2019,15 @@ mod tests {
         let mut m = AgentGroupModel::new("dev-team".into());
         // 已有 8 成员（1 协调者 + 7 worker）。每个 role 最多 3，7 role × 拉满到 3 = 21，
         // 但群硬顶 16 会先撞。逐 role 各拉 2 个副本（基底已在），到群满即停。
-        let bases = ["product-manager", "architect", "ui-ux", "frontend", "backend", "devops", "qa"];
+        let bases = [
+            "product-manager",
+            "architect",
+            "ui-ux",
+            "frontend",
+            "backend",
+            "devops",
+            "qa",
+        ];
         for base in bases {
             // 每 base 拉到上限 3（基底 + 2 副本），群成员 = 8 + 14 = 22 > 16，中途必触顶。
             let _ = m.spawn_worker(base);
@@ -1978,7 +2043,10 @@ mod tests {
         let err = m.spawn_worker("qa").unwrap_err();
         assert_eq!(err, SpawnError::GroupCapReached);
         let msg = err.blocked_message("qa");
-        assert!(msg.contains("扩编触顶:group"), "触顶文案必须拆 group：{msg}");
+        assert!(
+            msg.contains("扩编触顶:group"),
+            "触顶文案必须拆 group：{msg}"
+        );
     }
 
     /// CP-SCALE-7：扩编不触碰 max_inflight（两套闸门独立）。
@@ -2024,7 +2092,12 @@ mod tests {
         let mut m = AgentGroupModel::new("dev-team".into());
         let qa_id = m.group.find_member_by_name("qa").unwrap().member_id.clone();
         m.spawn_worker("qa").unwrap(); // qa-2
-        let qa2_id = m.group.find_member_by_name("qa-2").unwrap().member_id.clone();
+        let qa2_id = m
+            .group
+            .find_member_by_name("qa-2")
+            .unwrap()
+            .member_id
+            .clone();
         // qa 忙、qa-2 闲置 → @测试工程师 应命中 qa-2，与 @qa 同结果。
         m.set_member_status(&qa_id, AgentStatus::Working);
         let by_base = m.resolve_recipient("qa").unwrap();
@@ -2055,7 +2128,12 @@ mod tests {
         isolated_state_dir("despawn_busy_worker_rejected");
         let mut m = AgentGroupModel::new("dev-team".into());
         m.spawn_worker("qa").unwrap();
-        let qa2_id = m.group.find_member_by_name("qa-2").unwrap().member_id.clone();
+        let qa2_id = m
+            .group
+            .find_member_by_name("qa-2")
+            .unwrap()
+            .member_id
+            .clone();
         m.set_member_status(&qa2_id, AgentStatus::Working);
         let err = m.despawn_worker("qa-2").unwrap_err();
         assert_eq!(err, DespawnError::Busy);
@@ -2069,7 +2147,12 @@ mod tests {
         isolated_state_dir("despawn_inflight_dispatch_rejected");
         let mut m = AgentGroupModel::new("dev-team".into());
         m.spawn_worker("qa").unwrap();
-        let qa2_id = m.group.find_member_by_name("qa-2").unwrap().member_id.clone();
+        let qa2_id = m
+            .group
+            .find_member_by_name("qa-2")
+            .unwrap()
+            .member_id
+            .clone();
         // 建一个指向 qa-2 的未完成任务。
         m.group
             .dispatch_task(qa2_id.clone(), "跑回归".into(), now_ms());
@@ -2107,7 +2190,12 @@ mod tests {
         let qa_id = m.group.find_member_by_name("qa").unwrap().member_id.clone();
         m.record_session_id(&qa_id, "uuid-qa".into());
         m.spawn_worker("qa").unwrap();
-        let qa2_id = m.group.find_member_by_name("qa-2").unwrap().member_id.clone();
+        let qa2_id = m
+            .group
+            .find_member_by_name("qa-2")
+            .unwrap()
+            .member_id
+            .clone();
         // qa-2 还没 record → None；qa 的 session 不被覆盖。
         assert!(m.session_id_for(&qa2_id).is_none(), "新副本初始无 session");
         assert_eq!(m.session_id_for(&qa_id), Some("uuid-qa"));
@@ -2194,9 +2282,16 @@ mod tests {
         m.spawn_worker("qa").unwrap();
         m.spawn_worker("qa").unwrap();
         // 第三次触顶：基底 qa + qa-2 + qa-3 已满 3。
-        assert_eq!(m.spawn_worker("qa").unwrap_err(), SpawnError::RoleCapReached);
+        assert_eq!(
+            m.spawn_worker("qa").unwrap_err(),
+            SpawnError::RoleCapReached
+        );
         // 文案是 role 触顶，不是 group 触顶（CP-SCALE-6 拆两套）。
-        assert!(m.spawn_worker("qa").unwrap_err().blocked_message("qa").contains("role=qa"));
+        assert!(m
+            .spawn_worker("qa")
+            .unwrap_err()
+            .blocked_message("qa")
+            .contains("role=qa"));
     }
 
     /// CP-SCALE-6：role 触顶 vs group 触顶文案必须分开，禁止混成一句。
@@ -2205,10 +2300,16 @@ mod tests {
         isolated_state_dir("cp_scale_6_role_and_group_cap_messages_are_distinct");
         let role_msg = SpawnError::RoleCapReached.blocked_message("qa");
         let group_msg = SpawnError::GroupCapReached.blocked_message("qa");
-        assert!(role_msg.contains("role=qa"), "role 触顶文案须含 role=<base>");
+        assert!(
+            role_msg.contains("role=qa"),
+            "role 触顶文案须含 role=<base>"
+        );
         assert!(!role_msg.contains("group"), "role 触顶文案不得混入 group");
         assert!(group_msg.contains("group"), "group 触顶文案须含 group");
-        assert!(!group_msg.contains("role=qa"), "group 触顶文案不得混入 role=<base>");
+        assert!(
+            !group_msg.contains("role=qa"),
+            "group 触顶文案不得混入 role=<base>"
+        );
     }
 
     /// CP-SCALE-9：连续两轮 SPAWN 不撞名（model 写路径串行即临界区）。
@@ -2232,10 +2333,19 @@ mod tests {
         let mut m = AgentGroupModel::new("dev-team".into());
         m.spawn_worker("qa").unwrap(); // qa-2
         let qa_id = m.group.find_member_by_name("qa").unwrap().member_id.clone();
-        let qa2_id = m.group.find_member_by_name("qa-2").unwrap().member_id.clone();
+        let qa2_id = m
+            .group
+            .find_member_by_name("qa-2")
+            .unwrap()
+            .member_id
+            .clone();
         // 基底 qa 标 Working，闲置路由应跳到 qa-2。
         m.set_member_status(&qa_id, AgentStatus::Working);
-        assert_eq!(m.resolve_recipient("qa"), Some(qa2_id.clone()), "@qa 应命中闲置的 qa-2");
+        assert_eq!(
+            m.resolve_recipient("qa"),
+            Some(qa2_id.clone()),
+            "@qa 应命中闲置的 qa-2"
+        );
         assert_eq!(
             m.resolve_recipient("测试工程师"),
             Some(qa2_id.clone()),
@@ -2243,7 +2353,11 @@ mod tests {
         );
         // 两个都闲时选最小编号（基底 qa）。
         m.set_member_status(&qa_id, AgentStatus::Waiting);
-        assert_eq!(m.resolve_recipient("qa"), Some(qa_id), "全闲时选最小编号（基底）");
+        assert_eq!(
+            m.resolve_recipient("qa"),
+            Some(qa_id),
+            "全闲时选最小编号（基底）"
+        );
     }
 
     /// CP-SCALE-4：全忙时 `select_idle_for_base` 返回 None（协调者看容量用，据此回 `[阻塞] 容量不足`）；
@@ -2254,7 +2368,12 @@ mod tests {
         let mut m = AgentGroupModel::new("dev-team".into());
         m.spawn_worker("qa").unwrap();
         let qa_id = m.group.find_member_by_name("qa").unwrap().member_id.clone();
-        let qa2_id = m.group.find_member_by_name("qa-2").unwrap().member_id.clone();
+        let qa2_id = m
+            .group
+            .find_member_by_name("qa-2")
+            .unwrap()
+            .member_id
+            .clone();
         m.set_member_status(&qa_id, AgentStatus::Working);
         m.set_member_status(&qa2_id, AgentStatus::Working);
         assert!(
@@ -2267,7 +2386,13 @@ mod tests {
             "用户 @qa 全忙时仍必达编号最小实例，禁止回落协调者"
         );
         // 关键：全忙不得偷偷 SPAWN 出新成员。
-        assert_eq!(m.group.workers().filter(|w| role_base_of(&w.name) == "qa").count(), 2);
+        assert_eq!(
+            m.group
+                .workers()
+                .filter(|w| role_base_of(&w.name) == "qa")
+                .count(),
+            2
+        );
     }
 
     /// CP-SCALE-8：DESPAWN 遇 Working 拒绝、遇在途 dispatch 拒绝；空闲才摘除。
@@ -2276,7 +2401,12 @@ mod tests {
         isolated_state_dir("cp_scale_8_despawn_rejects_busy_and_inflight");
         let mut m = AgentGroupModel::new("dev-team".into());
         m.spawn_worker("qa").unwrap();
-        let qa2_id = m.group.find_member_by_name("qa-2").unwrap().member_id.clone();
+        let qa2_id = m
+            .group
+            .find_member_by_name("qa-2")
+            .unwrap()
+            .member_id
+            .clone();
         // Working → 拒。
         m.set_member_status(&qa2_id, AgentStatus::Working);
         assert_eq!(m.despawn_worker("qa-2").unwrap_err(), DespawnError::Busy);
@@ -2284,7 +2414,10 @@ mod tests {
         m.set_member_status(&qa2_id, AgentStatus::Waiting);
         let removed = m.despawn_worker("qa-2").unwrap();
         assert_eq!(removed, "qa-2");
-        assert!(m.group.find_member_by_name("qa-2").is_none(), "DESPAWN 后成员必须摘除");
+        assert!(
+            m.group.find_member_by_name("qa-2").is_none(),
+            "DESPAWN 后成员必须摘除"
+        );
     }
 
     /// CP-SCALE-8：DESPAWN 摘除后精确 @ 失败回落（resolve_recipient 对已删实例名返回 None）。
@@ -2294,7 +2427,10 @@ mod tests {
         let mut m = AgentGroupModel::new("dev-team".into());
         m.spawn_worker("qa").unwrap();
         m.despawn_worker("qa-2").unwrap();
-        assert!(m.resolve_recipient("qa-2").is_none(), "幽灵派工：qa-2 已 DESPAWN，禁止静默命中别实例");
+        assert!(
+            m.resolve_recipient("qa-2").is_none(),
+            "幽灵派工：qa-2 已 DESPAWN，禁止静默命中别实例"
+        );
     }
 
     /// CP-SCALE-11/15：spawn 后 session 槽按 member_id 隔离，
@@ -2306,14 +2442,29 @@ mod tests {
         let qa_id = m.group.find_member_by_name("qa").unwrap().member_id.clone();
         m.record_session_id(&qa_id, "qa-uuid-111".to_string());
         m.spawn_worker("qa").unwrap();
-        let qa2_id = m.group.find_member_by_name("qa-2").unwrap().member_id.clone();
+        let qa2_id = m
+            .group
+            .find_member_by_name("qa-2")
+            .unwrap()
+            .member_id
+            .clone();
         assert_ne!(qa_id, qa2_id, "副本必须有独立 member_id");
         // qa-2 槽为空（spawn 只建空槽），不会拿到 qa 的 uuid。
-        assert!(m.session_id_for(&qa2_id).is_none() || m.session_id_for(&qa2_id).unwrap().is_empty());
-        assert_eq!(m.session_id_for(&qa_id), Some("qa-uuid-111"), "qa 的 session 不被副本污染");
+        assert!(
+            m.session_id_for(&qa2_id).is_none() || m.session_id_for(&qa2_id).unwrap().is_empty()
+        );
+        assert_eq!(
+            m.session_id_for(&qa_id),
+            Some("qa-uuid-111"),
+            "qa 的 session 不被副本污染"
+        );
         m.record_session_id(&qa2_id, "qa2-uuid-222".to_string());
         assert_eq!(m.session_id_for(&qa2_id), Some("qa2-uuid-222"));
-        assert_eq!(m.session_id_for(&qa_id), Some("qa-uuid-111"), "两次 record 互不覆盖");
+        assert_eq!(
+            m.session_id_for(&qa_id),
+            Some("qa-uuid-111"),
+            "两次 record 互不覆盖"
+        );
     }
 
     /// CP-SCALE-11：DESPAWN 后 session 槽一并清除，避免死键膨胀。
@@ -2322,10 +2473,18 @@ mod tests {
         isolated_state_dir("cp_scale_11_despawn_clears_session_slot");
         let mut m = AgentGroupModel::new("dev-team".into());
         m.spawn_worker("qa").unwrap();
-        let qa2_id = m.group.find_member_by_name("qa-2").unwrap().member_id.clone();
+        let qa2_id = m
+            .group
+            .find_member_by_name("qa-2")
+            .unwrap()
+            .member_id
+            .clone();
         m.record_session_id(&qa2_id, "qa2-uuid".to_string());
         m.despawn_worker("qa-2").unwrap();
-        assert!(m.session_id_for(&qa2_id).is_none(), "DESPAWN 后 session 槽必须清除");
+        assert!(
+            m.session_id_for(&qa2_id).is_none(),
+            "DESPAWN 后 session 槽必须清除"
+        );
     }
 
     /// CP-SCALE-12：`product-manager` 有连字符，role_base_of 不得切成 `product`；
@@ -2336,10 +2495,22 @@ mod tests {
         assert_eq!(role_base_of("product-manager"), "product-manager");
         assert_eq!(role_base_of("product-manager-2"), "product-manager");
         let mut m = AgentGroupModel::new("dev-team".into());
-        assert_eq!(m.spawn_worker("product-manager").unwrap(), "product-manager-2");
+        assert_eq!(
+            m.spawn_worker("product-manager").unwrap(),
+            "product-manager-2"
+        );
         // 副本 title 与基底同源（按 base 回落，不是空壳）。
-        let pm2_id = m.group.find_member_by_name("product-manager-2").unwrap().member_id.clone();
-        assert_eq!(m.member_title(&pm2_id), "产品经理", "副本 title 必须按 base 回落，不得退化成英文实例名");
+        let pm2_id = m
+            .group
+            .find_member_by_name("product-manager-2")
+            .unwrap()
+            .member_id
+            .clone();
+        assert_eq!(
+            m.member_title(&pm2_id),
+            "产品经理",
+            "副本 title 必须按 base 回落，不得退化成英文实例名"
+        );
     }
 
     /// CP-SCALE-7：扩编不得修改 max_inflight（成员上限 ≠ 在飞上限，两套闸门独立）。
@@ -2358,8 +2529,14 @@ mod tests {
     fn cp_scale_10_spawn_rejects_coordinator_and_unknown_role() {
         isolated_state_dir("cp_scale_10_spawn_rejects_coordinator_and_unknown_role");
         let mut m = AgentGroupModel::new("dev-team".into());
-        assert_eq!(m.spawn_worker("coordinator").unwrap_err(), SpawnError::UnknownRole);
-        assert_eq!(m.spawn_worker("nonsense").unwrap_err(), SpawnError::UnknownRole);
+        assert_eq!(
+            m.spawn_worker("coordinator").unwrap_err(),
+            SpawnError::UnknownRole
+        );
+        assert_eq!(
+            m.spawn_worker("nonsense").unwrap_err(),
+            SpawnError::UnknownRole
+        );
         assert_eq!(m.spawn_worker("").unwrap_err(), SpawnError::UnknownRole);
     }
 
@@ -2369,7 +2546,10 @@ mod tests {
         isolated_state_dir("despawn_rejects_coordinator");
         let mut m = AgentGroupModel::new("dev-team".into());
         // 协调者固定名 "pm"（"coordinator" 是历史名，按名查会 NotFound）
-        assert_eq!(m.despawn_worker("pm").unwrap_err(), DespawnError::CannotDespawnCoordinator);
+        assert_eq!(
+            m.despawn_worker("pm").unwrap_err(),
+            DespawnError::CannotDespawnCoordinator
+        );
     }
 
     /// DESPAWN 不存在的实例 → NotFound（幽灵回收）。
@@ -2377,7 +2557,10 @@ mod tests {
     fn despawn_unknown_instance_not_found() {
         isolated_state_dir("despawn_unknown_instance_not_found");
         let mut m = AgentGroupModel::new("dev-team".into());
-        assert_eq!(m.despawn_worker("qa-9").unwrap_err(), DespawnError::NotFound);
+        assert_eq!(
+            m.despawn_worker("qa-9").unwrap_err(),
+            DespawnError::NotFound
+        );
     }
 
     // ===== §11.11 MemberRosterItem / instance_index（frontend 字段契约） =====
@@ -2420,7 +2603,11 @@ mod tests {
             .filter(|i| i.role_base == "qa")
             .map(|i| i.name.as_str())
             .collect();
-        assert_eq!(qa_family, vec!["qa", "qa-2", "qa-3"], "同 base 内必须按 instance_index 升序");
+        assert_eq!(
+            qa_family,
+            vec!["qa", "qa-2", "qa-3"],
+            "同 base 内必须按 instance_index 升序"
+        );
         // 副本 is_base=false，基底 is_base=true。
         let qa_base = items.iter().find(|i| i.name == "qa").unwrap();
         assert!(qa_base.is_base);
@@ -2431,7 +2618,10 @@ mod tests {
         // DESPAWN 掉的不出现。
         m.despawn_worker("qa-3").unwrap();
         let after = m.roster_items();
-        assert!(after.iter().all(|i| i.name != "qa-3"), "DESPAWN 后 roster 不应再出现该实例");
+        assert!(
+            after.iter().all(|i| i.name != "qa-3"),
+            "DESPAWN 后 roster 不应再出现该实例"
+        );
     }
 
     /// roster_items busy 派生：Working/Spawning=true，Waiting=false。
@@ -2453,7 +2643,12 @@ mod tests {
     fn close_task_with_handoff_override_completes() {
         isolated_state_dir("close_task_with_handoff_override_completes");
         let mut m = AgentGroupModel::new("dev-team".into());
-        let backend_id = m.group.find_member_by_name("backend").unwrap().member_id.clone();
+        let backend_id = m
+            .group
+            .find_member_by_name("backend")
+            .unwrap()
+            .member_id
+            .clone();
         let task_id = m
             .open_task_for_with_acceptance(
                 &backend_id,
@@ -2495,7 +2690,12 @@ mod tests {
     fn chat_turn_task_completes_without_artifacts() {
         isolated_state_dir("chat_turn_task_completes_without_artifacts");
         let mut m = AgentGroupModel::new("dev-team".into());
-        let backend_id = m.group.find_member_by_name("backend").unwrap().member_id.clone();
+        let backend_id = m
+            .group
+            .find_member_by_name("backend")
+            .unwrap()
+            .member_id
+            .clone();
         let task_id = m
             .open_task_for(&backend_id, "看一下登录模块".into())
             .expect("聊天回合应建任务");
@@ -2520,7 +2720,10 @@ mod tests {
             cute_agent_group::TaskStatus::Completed,
             "聊天回合不应被交接物门禁拦住"
         );
-        assert!(!m.group.has_inflight_dispatch(&backend_id), "不应残留在途任务");
+        assert!(
+            !m.group.has_inflight_dispatch(&backend_id),
+            "不应残留在途任务"
+        );
         assert!(
             m.despawn_worker("backend").is_ok(),
             "任务收口后成员应可回收"

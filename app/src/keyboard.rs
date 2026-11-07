@@ -2,13 +2,13 @@
 use std::env::var_os;
 
 use anyhow::Context;
-use itertools::Itertools;
-use serde::{Deserialize, Serialize};
-use vec1::{vec1, Vec1};
 use cuteui::keymap::Keystroke;
 #[cfg(not(test))]
 use cuteui::keymap::Trigger;
 use cuteui::AppContext;
+use itertools::Itertools;
+use serde::{Deserialize, Serialize};
+use vec1::{vec1, Vec1};
 
 /// Environment variable to disable saving keybindings to file (used in integration tests)
 pub const DISABLE_SAVE_ENV_VAR: &str = "CUTE_TEST_DISABLE_KEYBINDING_SAVE";
@@ -210,4 +210,3 @@ impl TryFrom<PersistedTrigger> for UserDefinedKeybinding {
         Ok(UserDefinedKeybinding::Keystrokes(parsed_keystrokes))
     }
 }
-

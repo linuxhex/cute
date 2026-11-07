@@ -10,11 +10,11 @@ use std::str::FromStr;
 
 use anyhow::{anyhow, ensure, Result};
 
-use url::Url;
 use cute_util::path::LineAndColumnArg;
 use cuteui::notification::UserNotification;
 use cuteui::platform::TerminationMode;
 use cuteui::{AppContext, EntityId, SingletonEntity as _, TypedActionView, ViewHandle, WindowId};
+use url::Url;
 
 use self::docker::open_docker_container;
 use crate::ai::active_agent_views_model::{ActiveAgentViewsModel, ConversationOrTaskId};
@@ -38,8 +38,7 @@ use crate::util::openable_file_type::{
 use crate::view_components::DismissibleToast;
 use crate::workspace::util::PaneViewLocator;
 use crate::workspace::{
-    active_terminal_in_window, ToastStack, Workspace, WorkspaceAction,
-    WorkspaceRegistry,
+    active_terminal_in_window, ToastStack, Workspace, WorkspaceAction, WorkspaceRegistry,
 };
 use crate::{quake_mode_window_id, quake_mode_window_is_open, safe_info, ChannelState, OpenPath};
 
@@ -1117,7 +1116,6 @@ fn open_file(window_id: Option<WindowId>, path: PathBuf, ctx: &mut AppContext) {
                 }
             }
         }
-
     }
 }
 
@@ -1184,7 +1182,6 @@ fn execute_file(window_id: WindowId, path_str: &str, ctx: &mut AppContext) {
             input.set_pending_command(&path_str, i_ctx);
         })
     });
-
 }
 
 fn find_workspace_for_terminal_view(
@@ -1400,4 +1397,3 @@ fn decode_uuid_hex(hex: &str) -> Option<Vec<u8>> {
         })
         .collect()
 }
-

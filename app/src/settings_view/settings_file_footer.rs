@@ -7,7 +7,6 @@
 //!   `Workspace::render_settings_error_banner`) when the settings file has an
 //!   error *and* the user has dismissed the workspace banner.
 //! * Otherwise, a plain bordered "Open settings file" button.
-use pathfinder_color::ColorU;
 use cute_core::ui::color::coloru_with_opacity;
 use cute_core::ui::theme::Fill;
 use cuteui::elements::{
@@ -18,6 +17,7 @@ use cuteui::elements::{
 };
 use cuteui::fonts::{FamilyId, Properties, Weight};
 use cuteui::platform::Cursor;
+use pathfinder_color::ColorU;
 
 use crate::appearance::Appearance;
 use crate::settings::SettingsFileError;
@@ -370,4 +370,3 @@ fn render_alert_action_button(
     .on_click(move |ctx, _, _| ctx.dispatch_typed_action(action.clone()))
     .finish()
 }
-

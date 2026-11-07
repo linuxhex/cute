@@ -1,6 +1,5 @@
 use std::path::PathBuf;
 
-use uuid::Uuid;
 use cute_core::features::FeatureFlag;
 use cuteui::elements::{
     ConstrainedBox, Container, CrossAxisAlignment, Flex, MainAxisAlignment, MainAxisSize,
@@ -10,6 +9,7 @@ use cuteui::fonts::{Properties, Weight};
 use cuteui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
+use uuid::Uuid;
 
 use crate::ai::blocklist::BlocklistAIPermissions;
 use crate::ai::execution_profiles::profiles::{
@@ -368,7 +368,6 @@ impl View for ExecutionProfileView {
                                 ),
                             ));
                         }
-
 
                         permissions_column.finish()
                     })

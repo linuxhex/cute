@@ -6,9 +6,6 @@ use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::ops::{Range, RangeInclusive};
 
-use lazy_static::lazy_static;
-use num_traits::Float as _;
-use unicode_width::UnicodeWidthChar;
 use cute_core::features::FeatureFlag;
 use cuteui::assets::asset_cache::{AssetCache, AssetSource, AssetState};
 use cuteui::color::ColorU;
@@ -21,6 +18,9 @@ use cuteui::platform::LineStyle;
 use cuteui::text_layout::{Line, StyleAndFont, TextStyle, DEFAULT_TOP_BOTTOM_RATIO};
 use cuteui::units::{IntoLines as _, Lines, Pixels};
 use cuteui::{AppContext, Element, EntityId, PaintContext, Scene, SingletonEntity};
+use lazy_static::lazy_static;
+use num_traits::Float as _;
+use unicode_width::UnicodeWidthChar;
 
 pub use self::cell_glyph_cache::CellGlyphCache;
 use self::cell_type::{CellType, IsFocused, Secret};
@@ -2808,4 +2808,3 @@ fn render_dotted_line(
                 .with_border_color(*dotted_line_color),
         );
 }
-

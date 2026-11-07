@@ -1,8 +1,6 @@
 #[cfg(not(target_family = "wasm"))]
 use std::collections::HashMap;
 
-use instant::{Duration, Instant};
-use log::debug;
 use cute_editor::editor::NavigationKey;
 use cuteui::elements::{
     Border, ChildAnchor, ChildView, Clipped, ClippedScrollStateHandle, ClippedScrollable,
@@ -22,13 +20,14 @@ use cuteui::{
     AppContext, Entity, FocusContext, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle,
 };
+use instant::{Duration, Instant};
+use log::debug;
 
 use super::editor_text_colors;
 use super::settings_page::{render_input_list, InputListItem};
 use crate::ai::ambient_agent_types::github_auth_notifier::{GitHubAuthEvent, GitHubAuthNotifier};
 use crate::ai::ambient_agent_types::github_auth_url::{self, AuthSource, GithubAuthRedirectTarget};
 use crate::ai::cloud_environments::{AmbientAgentEnvironment, GithubRepo};
-use crate::UserWorkspaces;
 use crate::appearance::Appearance;
 use crate::editor::{
     EditorOptions, EditorView, PropagateAndNoOpNavigationKeys, SingleLineEditorOptions, TextOptions,
@@ -44,6 +43,7 @@ use crate::view_components::{
     render_warning_box, SubmittableTextInput, SubmittableTextInputEvent, WarningBoxButtonConfig,
     WarningBoxConfig,
 };
+use crate::UserWorkspaces;
 
 const SUBMIT_BUTTON_FOCUSED: &str = "SubmitButtonFocused";
 
@@ -1362,7 +1362,6 @@ impl UpdateEnvironmentForm {
             needs_custom_image,
             reason,
         };
-
     }
 
     #[cfg(not(target_family = "wasm"))]
@@ -3182,7 +3181,6 @@ impl TypedActionView for UpdateEnvironmentForm {
                 self.suggest_image(ctx);
             }
             UpdateEnvironmentFormAction::LaunchAgentForSelectedRepos => {
-
                 let repos = self.selected_repos_as_remote_repo_args();
                 if repos.is_empty() {
                     return;
@@ -3321,4 +3319,3 @@ impl View for UpdateEnvironmentForm {
         }
     }
 }
-

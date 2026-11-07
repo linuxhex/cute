@@ -10,20 +10,20 @@ mod slash_command;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use crate::session_ids::ParticipantId;
 use ai::skills::SkillPathOrigin;
 use anyhow::anyhow;
 use chrono::{DateTime, Local};
 use input_context::{input_context_for_request, parse_context_attachments};
 use itertools::Itertools;
-use crate::session_ids::ParticipantId;
 use parking_lot::FairMutex;
 use pending_response_streams::PendingResponseStreams;
 
-pub use slash_command::*;
 use cute_core::assertions::safe_assert;
 use cute_multi_agent_api::{message, Task, ToolType};
 use cuteui::r#async::SpawnedFutureHandle;
 use cuteui::{AppContext, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
+pub use slash_command::*;
 
 use self::response_stream::{ResponseStream, ResponseStreamEvent};
 use super::action_model::{BlocklistAIActionEvent, BlocklistAIActionModel};
@@ -49,11 +49,11 @@ use crate::ai::document::ai_document_model::{
 };
 use crate::ai::llms::{LLMId, LLMPreferences};
 use crate::ai::AIRequestUsageModel;
-use crate::local_storage_types::model::persistence::CloudModel;
 use crate::features::FeatureFlag;
 use crate::global_resource_handles::GlobalResourceHandlesProvider;
-use crate::network::NetworkStatus;
+use crate::local_storage_types::model::persistence::CloudModel;
 use crate::local_storage_types::FileLinkResolutionContext;
+use crate::network::NetworkStatus;
 use crate::persistence::ModelEvent;
 use crate::terminal::model::block::{
     formatted_terminal_contents_for_input, BlockId, CURSOR_MARKER,
@@ -161,10 +161,7 @@ pub enum BlocklistAIControllerEvent {
     },
 
     /// Emitted when the export-to-file slash command is executed.
-    ExportConversationToFile {
-        filename: Option<String>,
-    },
-
+    ExportConversationToFile { filename: Option<String> },
     // Removed: FreeTierLimitCheckTriggered - local version has no quota limits
 }
 
@@ -193,12 +190,8 @@ impl RequestInput {
         terminal_view_id: EntityId,
         app: &AppContext,
     ) -> Self {
-        let mut me = Self::new_with_common_fields(
-            conversation_id,
-            active_session,
-            terminal_view_id,
-            app,
-        );
+        let mut me =
+            Self::new_with_common_fields(conversation_id, active_session, terminal_view_id, app);
         me.input_messages.insert(task_id, inputs);
         me
     }
@@ -211,12 +204,8 @@ impl RequestInput {
         terminal_view_id: EntityId,
         app: &AppContext,
     ) -> Self {
-        let mut me = Self::new_with_common_fields(
-            conversation_id,
-            active_session,
-            terminal_view_id,
-            app,
-        );
+        let mut me =
+            Self::new_with_common_fields(conversation_id, active_session, terminal_view_id, app);
         for result in action_results.into_iter() {
             me.input_messages
                 .entry(result.task_id.clone())
@@ -609,8 +598,7 @@ impl BlocklistAIController {
         let (query, user_query_mode) = extract_user_query_mode(query);
 
         // Attribute /orchestrate queries to the slash-command entry surface.
-        if matches!(user_query_mode, UserQueryMode::Orchestrate) {
-        }
+        if matches!(user_query_mode, UserQueryMode::Orchestrate) {}
 
         let should_prepend_finished_action_results = matches!(
             input_query.input_query,
@@ -2587,7 +2575,10 @@ impl BlocklistAIController {
         _ctx: &mut ModelContext<Self>,
     ) {
         // TODO: Implement cancel action handling
-        log::info!("handle_shared_session_cancel_action called for token: {}", server_conversation_token);
+        log::info!(
+            "handle_shared_session_cancel_action called for token: {}",
+            server_conversation_token
+        );
     }
 }
 
@@ -2714,4 +2705,3 @@ fn get_running_command(terminal_model: &TerminalModel) -> Option<RunningCommand>
         is_alt_screen_active,
     })
 }
-

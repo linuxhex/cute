@@ -8,17 +8,17 @@ mod imp;
 use std::path::Path;
 use std::path::PathBuf;
 
+use cute_core::ui::theme::CuteTheme;
+use cuteui::{Entity, ModelContext, SingletonEntity};
 pub(crate) use imp::load_tab_configs;
 #[cfg(feature = "local_fs")]
 pub use imp::load_workflows;
 pub use imp::{load_launch_configs, load_theme_configs};
 use lazy_static::lazy_static;
-use cute_core::ui::theme::CuteTheme;
-use cuteui::{Entity, ModelContext, SingletonEntity};
 
 use crate::launch_configs::launch_config::LaunchConfig;
 use crate::tab_configs::{TabConfig, TabConfigError};
-use crate::themes::theme::{ThemeKind, CuteThemeConfig};
+use crate::themes::theme::{CuteThemeConfig, ThemeKind};
 use crate::workflows::workflow::Workflow;
 
 lazy_static! {
@@ -395,4 +395,3 @@ impl Entity for CuteConfig {
 }
 
 impl SingletonEntity for CuteConfig {}
-

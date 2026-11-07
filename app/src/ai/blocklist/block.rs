@@ -27,19 +27,6 @@ use ai::agent::action::{AskUserQuestionItem, InsertReviewComment, RunAgentsReque
 use base64::Engine as _;
 use chrono::Duration;
 use cli_controller::{CLISubagentController, CLISubagentEvent};
-use find::FindState;
-use indexmap::IndexMap;
-use itertools::Itertools;
-use model::AIBlockOutputStatus;
-use parking_lot::{FairMutex, Mutex, RwLock};
-use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::vec2f;
-pub use pending_user_query_block::{PendingUserQueryBlock, PendingUserQueryBlockEvent};
-#[cfg(not(target_family = "wasm"))]
-use repo_metadata::repositories::DetectedRepositories;
-use secret_redaction::*;
-use serde::Serialize;
-use settings::Setting as _;
 use cute_core::features::FeatureFlag;
 use cute_core::ui::theme::color::internal_colors;
 use cute_core::ui::theme::Fill;
@@ -66,6 +53,19 @@ use cuteui::{
     AppContext, Entity, EntityId, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle, WeakViewHandle, WindowId,
 };
+use find::FindState;
+use indexmap::IndexMap;
+use itertools::Itertools;
+use model::AIBlockOutputStatus;
+use parking_lot::{FairMutex, Mutex, RwLock};
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::vec2f;
+pub use pending_user_query_block::{PendingUserQueryBlock, PendingUserQueryBlockEvent};
+#[cfg(not(target_family = "wasm"))]
+use repo_metadata::repositories::DetectedRepositories;
+use secret_redaction::*;
+use serde::Serialize;
+use settings::Setting as _;
 
 #[cfg(feature = "agent_mode_debug")]
 use self::code_diff_view::FileDiff;
@@ -94,10 +94,9 @@ use crate::ai::agent::{
     AIAgentCitation, AIAgentContext, AIAgentInput, AIAgentOutput, AIAgentOutputMessage,
     AIAgentOutputMessageType, AIAgentTextSection, AIIdentifiers, CancellationReason,
     CreateDocumentsRequest, CreateDocumentsResult, DocumentToCreate, EditDocumentsResult,
-    MessageId, PassiveSuggestionTrigger, ProgrammingLanguage,
-    RequestCommandOutputResult, RequestFileEditsResult, SearchCodebaseResult, ServerOutputId,
-    SubagentCall, SubagentType, SuggestedLoggingId,
-    SummarizationType, TodoOperation,
+    MessageId, PassiveSuggestionTrigger, ProgrammingLanguage, RequestCommandOutputResult,
+    RequestFileEditsResult, SearchCodebaseResult, ServerOutputId, SubagentCall, SubagentType,
+    SuggestedLoggingId, SummarizationType, TodoOperation,
 };
 use crate::ai::agent_conversations_model::{AgentConversationsModel, AgentConversationsModelEvent};
 use crate::ai::ai_document_view::DEFAULT_PLANNING_DOCUMENT_TITLE;
@@ -142,8 +141,6 @@ use crate::ai::get_relevant_files::controller::{
 use crate::ai::skills::SkillOpenOrigin;
 use crate::ai::{AIRequestUsageModel, AIRequestUsageModelEvent};
 use crate::auth::AuthStateProvider;
-use crate::local_storage_types::model::generic_string_model::GenericStringObjectId;
-use crate::local_storage_types::model::persistence::CloudModel;
 use crate::code::editor::comment_editor::create_readonly_comment_markdown_editor;
 use crate::code::editor::view::{CodeEditorEvent, CodeEditorRenderOptions, CodeEditorView};
 use crate::code::editor_management::CodeSource;
@@ -154,6 +151,8 @@ use crate::code_review::comments::{
 };
 use crate::code_review::telemetry_event::CodeReviewPaneEntrypoint;
 use crate::editor::InteractionState;
+use crate::local_storage_types::model::generic_string_model::GenericStringObjectId;
+use crate::local_storage_types::model::persistence::CloudModel;
 use crate::local_storage_types::FileLinkResolutionContext;
 use crate::local_storage_types::{EditorViewEvent, RichTextEditorView};
 use crate::server::ids::SyncId;
@@ -187,7 +186,10 @@ use crate::view_components::compactible_action_button::CompactibleActionButton;
 use crate::view_components::find::FindEvent;
 use crate::view_components::DismissibleToast;
 use crate::workspace::{ForkAIConversationParams, ForkedConversationDestination, WorkspaceAction};
-use crate::{report_error, report_if_error, AIAgentTodoList, Appearance, FileEdit, LLMPreferences, ToastStack};
+use crate::{
+    report_error, report_if_error, AIAgentTodoList, Appearance, FileEdit, LLMPreferences,
+    ToastStack,
+};
 
 /// The default display name used for the user if they have no associated display name.
 const DEFAULT_USER_DISPLAY_NAME: &str = "User";
@@ -270,7 +272,6 @@ pub enum AIBlockResponseRating {
     Positive,
     Negative,
 }
-
 
 #[derive(Clone)]
 struct ActionButtons {
@@ -1549,43 +1550,48 @@ impl AIBlock {
 
             self.link_detection_handle = Some(ctx.spawn(
                 async move {
-                    tokio::task::spawn_blocking(move || {
-                        let all_links = detect_all_links(
-                            &texts,
-                            hyperlinks,
-                            cwd.as_ref(),
-                            shell_data.as_ref(),
-                        );
-
-                        // Resolve code block paths for the render cache.
-                        let mut resolved_paths: HashMap<PathBuf, Option<PathBuf>> =
-                            HashMap::new();
-                        if let Some(home_dir) = dirs::home_dir() {
-                            for path in &code_block_paths {
-                                let resolved = crate::ai::blocklist::block::view_impl::common::resolve_absolute_file_path(
-                                    path.clone(),
-                                    cwd.as_ref(),
-                                    shell_data.as_ref(),
-                                    home_dir.clone(),
-                                );
-                                resolved_paths.insert(path.clone(), resolved);
-                            }
-                        }
-
-                        let mut resolved_image_sources = HashMap::new();
-                        for source in image_sources {
-                            resolved_image_sources.insert(
-                                source.clone(),
-                                Some(resolve_asset_source_relative_to_directory(
-                                    &source,
-                                    cwd.as_deref().map(Path::new),
-                                )),
+                    let (tx, rx) = tokio::sync::oneshot::channel();
+                    std::thread::Builder::new()
+                        .name("link-detect".into())
+                        .spawn(move || {
+                            let all_links = detect_all_links(
+                                &texts,
+                                hyperlinks,
+                                cwd.as_ref(),
+                                shell_data.as_ref(),
                             );
-                        }
 
-                        (all_links, resolved_paths, resolved_image_sources)
-                    })
-                    .await
+                            // Resolve code block paths for the render cache.
+                            let mut resolved_paths: HashMap<PathBuf, Option<PathBuf>> =
+                                HashMap::new();
+                            if let Some(home_dir) = dirs::home_dir() {
+                                for path in &code_block_paths {
+                                    let resolved = crate::ai::blocklist::block::view_impl::common::resolve_absolute_file_path(
+                                        path.clone(),
+                                        cwd.as_ref(),
+                                        shell_data.as_ref(),
+                                        home_dir.clone(),
+                                    );
+                                    resolved_paths.insert(path.clone(), resolved);
+                                }
+                            }
+
+                            let mut resolved_image_sources = HashMap::new();
+                            for source in image_sources {
+                                resolved_image_sources.insert(
+                                    source.clone(),
+                                    Some(resolve_asset_source_relative_to_directory(
+                                        &source,
+                                        cwd.as_deref().map(Path::new),
+                                    )),
+                                );
+                            }
+
+                            let result = (all_links, resolved_paths, resolved_image_sources);
+                            let _ = tx.send(result);
+                        })
+                        .ok();
+                    rx.await
                 },
                 |me, result, ctx| {
                     if let Ok((all_links, resolved_paths, resolved_image_sources)) = result {
@@ -2516,8 +2522,7 @@ impl AIBlock {
             .iter()
             .filter_map(|citation| citation.for_telemetry(()))
             .collect_vec();
-        if !surfaced_citations.is_empty() {
-        }
+        if !surfaced_citations.is_empty() {}
 
         // This is used to trigger the theme chooser opening when the theme chooser onboarding block is active.
         if let Some(text_message) = output.text_from_agent_output().last() {
@@ -2766,8 +2771,7 @@ impl AIBlock {
 
         // Only show the speedbump once, update the setting afterwards.
         // 删除：UserWorkspaces 检查已禁用，云端功能已移除
-        let should_show_code_suggestion_speedbump =
-            self.model.request_type(ctx).is_passive_code_diff()
+        let should_show_code_suggestion_speedbump = self.model.request_type(ctx).is_passive_code_diff()
                 // && UserWorkspaces::as_ref(ctx).is_code_suggestions_toggleable()
                 && AISettings::as_ref(ctx).show_code_suggestion_speedbump(ctx);
         if should_show_code_suggestion_speedbump {
@@ -4090,8 +4094,7 @@ impl AIBlock {
         let flattened = attach_pending_imported_comments(pending, &repo_location);
         let _thread_count = flattened.len();
 
-        if !self.model.is_restored() {
-        }
+        if !self.model.is_restored() {}
 
         let cards: Vec<CommentViewCard> = flattened
             .into_iter()
@@ -5662,8 +5665,7 @@ impl TypedActionView for AIBlock {
                     .status(ctx)
                     .output_to_render()
                     .and_then(|output| output.get().server_output_id.clone());
-                if let Some(_citation) = citation.for_telemetry(()) {
-                }
+                if let Some(_citation) = citation.for_telemetry(()) {}
             }
             AIBlockAction::OpenAIFactCollection => {
                 ctx.emit(AIBlockEvent::OpenAIFactCollection { sync_id: None });
@@ -5730,12 +5732,11 @@ impl TypedActionView for AIBlock {
                 {
                     *checked = !*checked;
                     BlocklistAIPermissions::handle(ctx).update(ctx, |model, ctx| {
-                                match model.set_should_autoexecute_readonly_commands(*checked, ctx) {
-                                    Ok(_) => {
-                                    }
-                                    Err(e) => report_error!(e),
-                                }
-                            });
+                        match model.set_should_autoexecute_readonly_commands(*checked, ctx) {
+                            Ok(_) => {}
+                            Err(e) => report_error!(e),
+                        }
+                    });
                 }
             }
             AIBlockAction::ToggleAutoreadFilesSpeedbumpCheckbox => {
@@ -5750,8 +5751,7 @@ impl TypedActionView for AIBlock {
                     };
                     BlocklistAIPermissions::handle(ctx).update(ctx, |model, ctx| {
                         match model.set_coding_permissions(permission, ctx) {
-                            Ok(_) => {
-                            }
+                            Ok(_) => {}
                             Err(e) => report_error!(e),
                         }
                     });
@@ -5771,8 +5771,7 @@ impl TypedActionView for AIBlock {
                     };
                     BlocklistAIPermissions::handle(ctx).update(ctx, |model, ctx| {
                         match model.set_coding_permissions(permission, ctx) {
-                            Ok(_) => {
-                            }
+                            Ok(_) => {}
                             Err(e) => report_error!(e),
                         }
                     });
@@ -5843,7 +5842,6 @@ impl TypedActionView for AIBlock {
                         DismissibleToast::default(String::from("Thank you for the feedback!"));
                     toast_stack.add_ephemeral_toast(toast, window_id, ctx);
                 });
-
             }
             AIBlockAction::ClearOtherSelections {
                 source_view_id,
