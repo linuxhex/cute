@@ -33,19 +33,7 @@ use chrono::TimeZone;
 #[cfg(target_os = "macos")]
 use command::blocking::Command;
 
-use itertools::Itertools;
-use lazy_static::lazy_static;
-use parking_lot::FairMutex;
-use pathfinder_color::ColorU;
-use pathfinder_geometry::rect::RectF;
-#[cfg(feature = "local_fs")]
-use repo_metadata::repositories::DetectedRepositories;
-#[cfg(feature = "local_fs")]
-use repo_metadata::RemoteRepositoryIdentifier;
-use serde_json;
 use crate::session_ids::SessionId as SharedSessionId;
-#[cfg(target_family = "wasm")]
-use url::Url;
 use cute_cli::agent::Harness;
 use cute_core::context_flag::ContextFlag;
 use cute_core::execution_mode::AppExecutionMode;
@@ -59,6 +47,18 @@ use cute_core::ui::Icon;
 use cute_core::user_preferences::GetUserPreferences as _;
 use cute_editor::editor::NavigationKey;
 use cute_util::path::{user_friendly_path, LineAndColumnArg};
+use itertools::Itertools;
+use lazy_static::lazy_static;
+use parking_lot::FairMutex;
+use pathfinder_color::ColorU;
+use pathfinder_geometry::rect::RectF;
+#[cfg(feature = "local_fs")]
+use repo_metadata::repositories::DetectedRepositories;
+#[cfg(feature = "local_fs")]
+use repo_metadata::RemoteRepositoryIdentifier;
+use serde_json;
+#[cfg(target_family = "wasm")]
+use url::Url;
 
 use cuteui::accessibility::{
     AccessibilityContent, AccessibilityVerbosity, ActionAccessibilityContent, CuteA11yRole,
@@ -121,8 +121,8 @@ use super::tab_settings::{
     VerticalTabsDisplayGranularity, WorkspaceDecorationVisibility,
 };
 use super::util::{
-    PaneViewLocator, TabMovement, TerminalSessionFallbackBehavior,
-    WorkspaceMouseStates, WorkspaceState,
+    PaneViewLocator, TabMovement, TerminalSessionFallbackBehavior, WorkspaceMouseStates,
+    WorkspaceState,
 };
 use super::{util, ActiveSession, TabBarDropTargetData, TabBarLocation, WorkspaceRegistry};
 use crate::ai::active_agent_views_model::ActiveAgentViewsModel;
@@ -160,6 +160,7 @@ use crate::ai::blocklist::{
 };
 #[cfg(target_family = "wasm")]
 use crate::ai::conversation_details_panel::ConversationDetailsPanel;
+use crate::ai::conversation_utils;
 use crate::ai::document::ai_document_model::{AIDocumentId, AIDocumentModel};
 use crate::ai::execution_profiles::editor::ExecutionProfileEditorManager;
 use crate::ai::execution_profiles::profiles::{AIExecutionProfilesModel, ClientProfileId};
@@ -167,7 +168,6 @@ use crate::ai::facts::view::AIFactPage;
 use crate::ai::facts::{AIFactManager, AIFactView, AIFactViewEvent};
 use crate::ai::llms::LLMPreferences;
 use crate::ai::persisted_workspace::PersistedWorkspace;
-use crate::ai::conversation_utils;
 use crate::ai_assistant::execution_context::CuteAiExecutionContext;
 use crate::ai_assistant::panel::{AIAssistantPanelEvent, AIAssistantPanelView};
 use crate::ai_assistant::{AskAIType, AI_ASSISTANT_FEATURE_NAME, AI_ASSISTANT_LOGO_COLOR};
@@ -182,11 +182,6 @@ use crate::auth::auth_state::AuthState;
 use crate::auth::AuthStateProvider;
 use crate::banner::BannerState;
 use crate::channel::{Channel, ChannelState};
-use crate::local_storage_types::model::persistence::CloudModel;
-use crate::local_storage_types::{
-    CloudObject, GenericStringObjectFormat, JsonObjectType, ObjectType, Owner, Space,
-};
-use crate::local_storage_types::models::workflow::WorkflowId;
 use crate::code::buffer_location::LocalOrRemotePath;
 use crate::code::editor::{add_color, remove_color};
 #[cfg(feature = "local_fs")]
@@ -198,14 +193,6 @@ use crate::code_review::GlobalCodeReviewModel;
 use crate::coding_panel_enablement_state::CodingPanelEnablementState;
 use crate::context_chips::ChipRuntimeCapabilities;
 use crate::default_terminal::DefaultTerminal;
-use crate::local_storage_types::export::ExportManager;
-use crate::local_storage_types::import::modal::{ImportModal, ImportModalEvent};
-use crate::local_storage_types::items::CuteDriveItemId;
-use crate::local_storage_types::workflows::arguments::ArgumentsState;
-use crate::local_storage_types::workflows::modal::{WorkflowModal, WorkflowModalEvent};
-use crate::local_storage_types::{
-    CloudObjectTypeAndId, DrivePanel, DrivePanelEvent, OpenCuteDriveObjectSettings,
-};
 use crate::editor::{
     EditorView, Event as EditorEvent, PropagateAndNoOpNavigationKeys, SingleLineEditorOptions,
     TextOptions,
@@ -214,20 +201,33 @@ use crate::env_vars::manager::{EnvVarCollectionManager, EnvVarCollectionSource};
 use crate::env_vars::CloudEnvVarCollection;
 use crate::launch_configs::launch_config::WindowTemplate;
 use crate::launch_configs::save_modal::{LaunchConfigModalEvent, LaunchConfigSaveModal};
+use crate::local_storage_types::export::ExportManager;
+use crate::local_storage_types::import::modal::{ImportModal, ImportModalEvent};
+use crate::local_storage_types::items::CuteDriveItemId;
+use crate::local_storage_types::model::persistence::CloudModel;
+use crate::local_storage_types::models::workflow::WorkflowId;
+use crate::local_storage_types::workflows::arguments::ArgumentsState;
+use crate::local_storage_types::workflows::modal::{WorkflowModal, WorkflowModalEvent};
+use crate::local_storage_types::{
+    CloudObject, GenericStringObjectFormat, JsonObjectType, ObjectType, Owner, Space,
+};
+use crate::local_storage_types::{
+    CloudObjectTypeAndId, DrivePanel, DrivePanelEvent, OpenCuteDriveObjectSettings,
+};
+use crate::local_storage_types::{NotebookManager, NotebookSource};
 use crate::menu::{Event as MenuEvent, Menu, MenuItem, MenuItemFields, MenuSelectionSource};
 use crate::modal::{Modal, ModalEvent, ModalViewState};
 use crate::network::{NetworkStatus, NetworkStatusEvent};
-use crate::local_storage_types::{NotebookManager, NotebookSource};
 use crate::notification::NotificationContext;
 use crate::palette::PaletteMode;
 use crate::pane_group::pane::ActionOrigin;
+use crate::pane_group::pane::SharingDialogSource;
 #[cfg(feature = "local_fs")]
 use crate::pane_group::FilePane;
 use crate::pane_group::{
     self, AIFactPane, AnyPaneContent, ChildAgentOrigin, CodeDiffPane, CodePane, CodeReviewPanelArg,
-    Direction as PaneGroupDirection, Direction,
-    ExecutionProfileEditorPane, NewTerminalOptions, PaneGroup, PaneId, PanesLayout,
-    TabBarHoverIndex, TerminalPaneId,
+    Direction as PaneGroupDirection, Direction, ExecutionProfileEditorPane, NewTerminalOptions,
+    PaneGroup, PaneId, PanesLayout, TabBarHoverIndex, TerminalPaneId,
 };
 use crate::persistence::ModelEvent;
 use crate::projects::ProjectManagementModel;
@@ -236,10 +236,6 @@ use crate::prompt::editor_modal::{
     OpenSource as PromptEditorOpenSource,
 };
 use crate::quit_warning::UnsavedStateSummary;
-use crate::welcome_tips::{
-    mark_feature_used_and_write_to_user_defaults, Tip,
-    TipAction, TipsCompleted,
-};
 use crate::root_view::{NewWorkspaceSource, OpenLaunchConfigArg};
 use crate::search::command_palette::view::{
     Event as CommandPaletteEvent, NavigationMode, View as CommandPalette,
@@ -256,19 +252,20 @@ use crate::server::server_api::ai::AIClient;
 use crate::server::server_api::auth::AuthClient;
 use crate::server::server_api::{ServerApi, ServerApiEvent, ServerApiProvider};
 use crate::server::telemetry::{
-    AddTabWithShellSource, AnonymousUserSignupEntrypoint,
-    LaunchConfigUiLocation, PaletteSource,
+    AddTabWithShellSource, AnonymousUserSignupEntrypoint, LaunchConfigUiLocation, PaletteSource,
 };
-use crate::pane_group::pane::SharingDialogSource;
 use crate::settings::{
     active_theme_kind, respect_system_theme, AISettings, AISettingsChangedEvent,
     AccessibilitySettings, AliasExpansionSettings, AppEditorSettings, BlockVisibilitySettings,
-    CodeSettings, CodeSettingsChangedEvent, CtrlTabBehavior, CursorBlink,
-    DebugSettings, DefaultSessionMode, FontSettings, GPUSettings, InputModeSettings, InputSettings,
+    CodeSettings, CodeSettingsChangedEvent, CtrlTabBehavior, CursorBlink, DebugSettings,
+    DefaultSessionMode, FontSettings, GPUSettings, InputModeSettings, InputSettings,
     MonospaceFontSize, PaneSettings, PrivacySettings, SelectionSettings, SshSettings,
     ThemeSettings,
 };
 use crate::settings_view::environments_page::EnvironmentsPage;
+use crate::welcome_tips::{
+    mark_feature_used_and_write_to_user_defaults, Tip, TipAction, TipsCompleted,
+};
 // Removed: handoff_environment_creation_modal - not needed in local version
 use crate::settings_view::keybindings::{KeybindingChangedEvent, KeybindingChangedNotifier};
 use crate::settings_view::mcp_servers_page::MCPServersSettingsPage;
@@ -319,6 +316,7 @@ use crate::terminal::session_settings::{
 };
 use crate::terminal::settings::{SpacingMode, TerminalSettings};
 // use crate::terminal::shared_session::SharedSessionActionSource; // Removed: session sharing feature
+use crate::terminal::cuteify::settings::CuteifySettings;
 use crate::terminal::shell::ShellType;
 use crate::terminal::view::ambient_agent::AuthSecretFtuxView;
 #[cfg(feature = "local_tty")]
@@ -329,11 +327,9 @@ use crate::terminal::view::load_ai_conversation::{
 };
 use crate::terminal::view::ssh_file_upload::FileUploadId;
 use crate::terminal::view::{
-    ConversationRestorationInNewPaneType, LeftPanelTargetView,
-    OnboardingVersion, SyncEvent, SyncInputType, TerminalAction,
-    NOTIFICATIONS_TROUBLESHOOT_URL,
+    ConversationRestorationInNewPaneType, LeftPanelTargetView, OnboardingVersion, SyncEvent,
+    SyncInputType, TerminalAction, NOTIFICATIONS_TROUBLESHOOT_URL,
 };
-use crate::terminal::cuteify::settings::CuteifySettings;
 use crate::terminal::{self, BlockListSettings, SizeInfo, TerminalModel, TerminalView};
 use crate::themes::theme::{AnsiColorIdentifier, RespectSystemTheme, ThemeKind};
 use crate::themes::theme_chooser::{ThemeChooser, ThemeChooserEvent, ThemeChooserMode};
@@ -352,9 +348,7 @@ use crate::user_config::{
     tab_configs_dir,
 };
 use crate::user_config::{CuteConfig, CuteConfigUpdateEvent};
-use crate::util::bindings::{
-    keybinding_name_to_display_string, keybinding_name_to_keystroke,
-};
+use crate::util::bindings::{keybinding_name_to_display_string, keybinding_name_to_keystroke};
 #[cfg(feature = "local_fs")]
 use crate::util::file::external_editor::settings::OpenConversationPreference;
 #[cfg(feature = "local_fs")]
@@ -407,7 +401,10 @@ use crate::workspace::view::left_panel::{
 };
 use crate::workspace::view::right_panel::{RightPanelEvent, RightPanelView};
 use crate::workspace::{ForkFromExchange, ForkedConversationDestination};
-use crate::{report_if_error, settings, AgentNotificationsModel, BlocklistAIHistoryModel, GlobalResourceHandles};
+use crate::{
+    report_if_error, settings, AgentNotificationsModel, BlocklistAIHistoryModel,
+    GlobalResourceHandles,
+};
 
 /// The padding that should be applied to the workspace as a whole.
 pub const WORKSPACE_PADDING: f32 = 1.0;
@@ -469,9 +466,7 @@ pub(crate) const VERTICAL_TABS_PANEL_POSITION_ID: &str = "workspace_view:vertica
 /// The main content area in a workspace. This is directly below the tab bar.
 const TAB_CONTENT_POSITION_ID: &str = "workspace_view:tab_content";
 
-
 const AI_ASSISTANT_BUTTON_ID: &str = "workspace_view:ai_assistant_button";
-
 
 const ASK_AI_ASSISTANT_KEYBINDING_NAME: &str = "workspace:toggle_ai_assistant";
 
@@ -514,7 +509,6 @@ pub(crate) const LEFT_PANEL_PROJECT_EXPLORER_BINDING_NAME: &str =
     "workspace:left_panel_project_explorer";
 pub(crate) const LEFT_PANEL_GLOBAL_SEARCH_BINDING_NAME: &str = "workspace:left_panel_global_search";
 
-
 const KEYBINDINGS_TO_CACHE: [&str; 3] = [
     ASK_AI_ASSISTANT_KEYBINDING_NAME,
     SHOW_SETTINGS_KEYBINDING_NAME,
@@ -539,8 +533,9 @@ const MAX_WINDOW_TITLE_LENGTH: usize = 80;
 pub const DEFAULT_USER_DISPLAY_NAME: &str = "User";
 
 /// A static empty block lists HashMap to avoid repeated allocations.
-static EMPTY_BLOCK_LISTS: std::sync::LazyLock<Arc<HashMap<PaneUuid, Vec<SerializedBlockListItem>>>> =
-    std::sync::LazyLock::new(|| Arc::new(HashMap::new()));
+static EMPTY_BLOCK_LISTS: std::sync::LazyLock<
+    Arc<HashMap<PaneUuid, Vec<SerializedBlockListItem>>>,
+> = std::sync::LazyLock::new(|| Arc::new(HashMap::new()));
 
 lazy_static! {
     static ref OPENING_CUTE_DRIVE_ON_START_UP: AtomicBool = AtomicBool::new(false);
@@ -655,7 +650,9 @@ type WorkspaceMenuHandles = (
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum NewSessionSidecarSelection {
-    OpenWorktreeRepo { repo_path: String },
+    OpenWorktreeRepo {
+        repo_path: String,
+    },
     /// 打开 cute 自己管理的会话
     OpenCuteConversation {
         conversation_id: crate::ai::agent::conversation::AIConversationId,
@@ -858,7 +855,6 @@ pub struct Workspace {
     native_modal: ViewHandle<NativeModal>,
     shown_staging_banner_count: u32,
 
-
     #[cfg(target_family = "wasm")]
     open_in_cute_button: ViewHandle<ActionButton>,
     #[cfg(target_family = "wasm")]
@@ -971,14 +967,14 @@ impl Workspace {
         repo_path: &std::path::Path,
         ctx: &mut ViewContext<Self>,
     ) -> Vec<crate::workspace::branch_selector::BranchInfo> {
-        use crate::workspace::branch_selector::BranchInfo;
         use crate::terminal::local_shell::LocalShellState;
+        use crate::workspace::branch_selector::BranchInfo;
 
         let mut branches = Vec::with_capacity(50);
 
         // Get cached interactive PATH from shell (for GUI-launched apps)
-        let path_env = LocalShellState::handle(ctx)
-            .read(ctx, |shell, _| shell.get_cached_interactive_path());
+        let path_env =
+            LocalShellState::handle(ctx).read(ctx, |shell, _| shell.get_cached_interactive_path());
 
         // Get current branch (1 command)
         let current_branch = crate::util::git::detect_current_branch_sync(repo_path);
@@ -1075,7 +1071,7 @@ impl Workspace {
                 let parts: Vec<&str> = line.split('\t').collect();
                 if parts.len() >= 6 {
                     let full_ref_name = parts[0];  // refs/remotes/origin/branch
-                    
+
                     // Parse refs/remotes/remote_name/branch_name
                     if !full_ref_name.starts_with("refs/remotes/") {
                         continue;
@@ -1167,7 +1163,11 @@ impl Workspace {
         branch_name: &str,
         limit: usize,
         path_env: Option<&str>,
-    ) -> (Vec<crate::workspace::branch_selector::CommitInfo>, Vec<String>, Vec<usize>) {
+    ) -> (
+        Vec<crate::workspace::branch_selector::CommitInfo>,
+        Vec<String>,
+        Vec<usize>,
+    ) {
         use crate::workspace::branch_selector::CommitInfo;
 
         // 使用 --graph 参数获取分支图形信息
@@ -1227,9 +1227,7 @@ impl Workspace {
                     // 解析图形部分和提交信息部分
                     // 图形字符：*、|、\、/、空格、`、'、. 等
                     // 找到第一个非图形字符的位置
-                    let graph_end = line
-                        .find(|c: char| !is_graph_char(c))
-                        .unwrap_or(line.len());
+                    let graph_end = line.find(|c: char| !is_graph_char(c)).unwrap_or(line.len());
 
                     let graph_line = line[..graph_end].to_string();
 
@@ -1253,21 +1251,25 @@ impl Workspace {
                         if let Some(timestamp) = parts[4].parse::<i64>().ok() {
                             if let Some(ts) = chrono::DateTime::from_timestamp(timestamp, 0) {
                                 // 合并提交有多个父提交（%P 用空格分隔）
-                                let parent_hashes: Vec<&str> = parts[5].split_whitespace().collect();
+                                let parent_hashes: Vec<&str> =
+                                    parts[5].split_whitespace().collect();
                                 let is_merge = parent_hashes.len() > 1;
                                 // 解析 %d 装饰引用：形如 " (HEAD -> main, origin/main, tag: v1.0)"
-                                let refs: Vec<String> = parts.get(6).map(|d| {
-                                    let d = d.trim();
-                                    let inner = d
-                                        .strip_prefix('(')
-                                        .and_then(|s| s.strip_suffix(')'))
-                                        .unwrap_or(d);
-                                    inner
-                                        .split(',')
-                                        .map(|s| s.trim().to_string())
-                                        .filter(|s| !s.is_empty())
-                                        .collect()
-                                }).unwrap_or_default();
+                                let refs: Vec<String> = parts
+                                    .get(6)
+                                    .map(|d| {
+                                        let d = d.trim();
+                                        let inner = d
+                                            .strip_prefix('(')
+                                            .and_then(|s| s.strip_suffix(')'))
+                                            .unwrap_or(d);
+                                        inner
+                                            .split(',')
+                                            .map(|s| s.trim().to_string())
+                                            .filter(|s| !s.is_empty())
+                                            .collect()
+                                    })
+                                    .unwrap_or_default();
                                 let is_head = refs.iter().any(|r| r.contains("HEAD"));
                                 commits.push(CommitInfo {
                                     hash: parts[0].to_string(),
@@ -1290,7 +1292,6 @@ impl Workspace {
 
         (commits, graph_lines, commit_row_indices)
     }
-
 
     fn close_new_session_dropdown_menu(&mut self, ctx: &mut ViewContext<Self>) {
         self.show_new_session_dropdown_menu = None;
@@ -1683,9 +1684,8 @@ impl Workspace {
         tips_completed: ModelHandle<TipsCompleted>,
         ctx: &mut ViewContext<Self>,
     ) -> (ViewHandle<SettingsView>, ViewHandle<ThemeChooser>) {
-        let theme_chooser_view = ctx.add_typed_action_view(|ctx| {
-            ThemeChooser::new(ctx, tips_completed)
-        });
+        let theme_chooser_view =
+            ctx.add_typed_action_view(|ctx| ThemeChooser::new(ctx, tips_completed));
 
         ctx.subscribe_to_view(&theme_chooser_view, |me, _, event, ctx| {
             me.handle_theme_chooser_event(event, ctx);
@@ -1708,8 +1708,7 @@ impl Workspace {
         ai_client: Arc<dyn AIClient>,
         ctx: &mut ViewContext<Self>,
     ) -> ViewHandle<WorkflowModal> {
-        let workflow_modal =
-            ctx.add_view(|ctx| WorkflowModal::new(ai_client.clone(), ctx));
+        let workflow_modal = ctx.add_view(|ctx| WorkflowModal::new(ai_client.clone(), ctx));
 
         ctx.subscribe_to_view(&workflow_modal, |me, _, event, ctx| {
             me.handle_workflow_modal_event(event, ctx);
@@ -2091,18 +2090,15 @@ impl Workspace {
                 };
                 self.handle_session_config_completed(selection, ctx);
 
-
                 // Show the chip only when no params modal followed.
                 if !self.current_workspace_state.is_tab_config_params_modal_open {
                     self.promote_session_config_tab_config_chip(ctx);
                 }
             }
             SessionConfigModalEvent::Dismissed => {
-
                 // No tab config was created, so don't show the chip.
                 self.pending_session_config_tab_config_chip = false;
                 self.close_session_config_modal(ctx);
-
             }
         }
     }
@@ -2284,7 +2280,6 @@ impl Workspace {
             && !self.current_workspace_state.is_session_config_modal_open
             && !self.current_workspace_state.is_tab_config_params_modal_open
     }
-
 
     fn dismiss_session_config_tab_config_chip(&mut self, ctx: &mut ViewContext<Self>) {
         self.pending_session_config_tab_config_chip = false;
@@ -2986,7 +2981,6 @@ impl Workspace {
             working_directories_model,
             shown_staging_banner_count: 0,
 
-
             #[cfg(target_family = "wasm")]
             open_in_cute_button,
             #[cfg(target_family = "wasm")]
@@ -3462,7 +3456,8 @@ impl Workspace {
                 // 本地模式跳过云 pane 后，若 tab 无有效 pane 则补一个终端 tab
                 {
                     let any_empty_tab = self.tabs.iter().any(|tab| {
-                        tab.pane_group.read(ctx, |pane_group, _| pane_group.pane_count() == 0)
+                        tab.pane_group
+                            .read(ctx, |pane_group, _| pane_group.pane_count() == 0)
                     });
                     if any_empty_tab {
                         log::warn!(
@@ -3932,14 +3927,22 @@ impl Workspace {
             return;
         }
         self.set_active_tab_index(index, ctx);
-
     }
 
     fn stop_sharing_session(&mut self, _terminal_view_id: EntityId, _ctx: &mut ViewContext<Self>) {}
 
-    fn copy_shared_session_link_from_tab(&mut self, _tab_index: usize, _ctx: &mut ViewContext<Self>) {}
+    fn copy_shared_session_link_from_tab(
+        &mut self,
+        _tab_index: usize,
+        _ctx: &mut ViewContext<Self>,
+    ) {
+    }
 
-    fn copy_shared_session_link(&mut self, _session_id: &SharedSessionId, _ctx: &mut ViewContext<Self>) {
+    fn copy_shared_session_link(
+        &mut self,
+        _session_id: &SharedSessionId,
+        _ctx: &mut ViewContext<Self>,
+    ) {
         // Shared session link copying has been removed
     }
 
@@ -4144,10 +4147,7 @@ impl Workspace {
         // });
     }
 
-    pub fn has_cute_drive_initialized_sections(
-        &self,
-        app: &AppContext,
-    ) -> bool {
+    pub fn has_cute_drive_initialized_sections(&self, app: &AppContext) -> bool {
         let _ = app;
         false
         // self.left_panel_view
@@ -4414,13 +4414,11 @@ impl Workspace {
             }
         }
         // Starts from a left panel: theme chooser (Cute Drive disabled)
-        else if self.theme_chooser_view.is_self_or_child_focused(ctx)
-        {
+        else if self.theme_chooser_view.is_self_or_child_focused(ctx) {
             self.focus_active_tab(ctx);
         }
         // Starts from a right panel: AI panel, resource center (keyboard shortcuts page only)
-        else if self.ai_assistant_panel.is_self_or_child_focused(ctx)
-        {
+        else if self.ai_assistant_panel.is_self_or_child_focused(ctx) {
             if self.current_workspace_state.is_left_panel_open() {
                 // if self.current_workspace_state.is_cute_drive_open {
                 //     self.reset_focused_index_in_cute_drive(true, ctx);
@@ -4756,7 +4754,8 @@ impl Workspace {
     /// Cute: Tab renaming is enabled - users can customize tab names
     pub fn rename_tab(&mut self, index: usize, ctx: &mut ViewContext<Self>) {
         // 获取当前页签的标题作为编辑的初始文本
-        let title = if let Some(pane_group) = self.tabs.get(index).map(|tab| tab.pane_group.clone()) {
+        let title = if let Some(pane_group) = self.tabs.get(index).map(|tab| tab.pane_group.clone())
+        {
             pane_group.as_ref(ctx).display_title(ctx)
         } else {
             String::new()
@@ -5877,7 +5876,7 @@ impl Workspace {
         let dir = tab_configs_dir();
         const TEMPLATE: &str =
             include_str!("../../resources/tab_configs/new_tab_config_template.toml");
-        
+
         ctx.spawn(
             async move {
                 tokio::task::spawn_blocking(move || {
@@ -6235,7 +6234,6 @@ impl Workspace {
         );
     }
 
-
     fn dispatch_onboarding(&self, action: TerminalAction, ctx: &mut ViewContext<Self>) {
         if let Some(pane_group_handle) = self.get_pane_group_view(self.active_tab_index) {
             pane_group_handle.update(ctx, |pane_group, ctx| {
@@ -6283,7 +6281,11 @@ impl Workspace {
 
     /// Opens the Cute Drive object identified by `uid` in a new pane
     /// if it has a pane representation.
-    fn open_cute_drive_object_in_new_pane(&mut self, _uid: &ObjectUid, _ctx: &mut ViewContext<Self>) {
+    fn open_cute_drive_object_in_new_pane(
+        &mut self,
+        _uid: &ObjectUid,
+        _ctx: &mut ViewContext<Self>,
+    ) {
         // Cute: 本地模式不支持云对象打开
     }
 
@@ -6365,12 +6367,9 @@ impl Workspace {
             }
             CloudObjectTypeAndId::Folder(_) => None,
             CloudObjectTypeAndId::EnvVarCollection(id) => {
-                EnvVarCollectionManager::handle(ctx).update(
-                    ctx,
-                    |evc_manager, ctx| {
-                        evc_manager.create_pane(&EnvVarCollectionSource::Existing(id), window_id, ctx)
-                    },
-                );
+                EnvVarCollectionManager::handle(ctx).update(ctx, |evc_manager, ctx| {
+                    evc_manager.create_pane(&EnvVarCollectionSource::Existing(id), window_id, ctx)
+                });
                 None
             }
             CloudObjectTypeAndId::GenericStringObject { .. } => None,
@@ -6575,7 +6574,6 @@ impl Workspace {
         additional_paths: &[PathBuf],
         ctx: &mut ViewContext<Self>,
     ) {
-
         let grouping_on = FeatureFlag::TabbedEditorView.is_enabled()
             && *EditorSettings::as_ref(ctx)
                 .prefer_tabbed_editor_view
@@ -7213,17 +7211,19 @@ impl Workspace {
 
         // Use sync git commands to get branch name and commits directly,
         // since DiffStateModel's metadata is populated asynchronously.
-        let branch_name = crate::util::git::detect_current_branch_sync(&local_repo_path)
-            .unwrap_or_default();
+        let branch_name =
+            crate::util::git::detect_current_branch_sync(&local_repo_path).unwrap_or_default();
 
         let dialog = match kind {
             GitDialogKind::Commit => {
                 // Check if on main branch and if upstream exists
                 let main_branch = crate::util::git::detect_main_branch_sync(&local_repo_path);
-                let is_on_main = main_branch
-                    .as_ref()
-                    .is_some_and(|main| branch_name == *main || branch_name == main.strip_prefix("origin/").unwrap_or(main));
-                let has_upstream = crate::util::git::get_upstream_ref_sync(&local_repo_path).is_some();
+                let is_on_main = main_branch.as_ref().is_some_and(|main| {
+                    branch_name == *main
+                        || branch_name == main.strip_prefix("origin/").unwrap_or(main)
+                });
+                let has_upstream =
+                    crate::util::git::get_upstream_ref_sync(&local_repo_path).is_some();
                 ctx.add_typed_action_view(|ctx| {
                     crate::code_review::git_dialog::GitDialog::new_for_commit(
                         local_repo_path,
@@ -7264,16 +7264,14 @@ impl Workspace {
             }
         };
 
-        ctx.subscribe_to_view(&dialog, move |me, _, event, ctx| {
-            match event {
-                crate::code_review::git_dialog::GitDialogEvent::Completed => {
-                    me.global_git_dialog = None;
-                    ctx.notify();
-                }
-                crate::code_review::git_dialog::GitDialogEvent::Cancelled => {
-                    me.global_git_dialog = None;
-                    ctx.notify();
-                }
+        ctx.subscribe_to_view(&dialog, move |me, _, event, ctx| match event {
+            crate::code_review::git_dialog::GitDialogEvent::Completed => {
+                me.global_git_dialog = None;
+                ctx.notify();
+            }
+            crate::code_review::git_dialog::GitDialogEvent::Cancelled => {
+                me.global_git_dialog = None;
+                ctx.notify();
             }
         });
 
@@ -7315,11 +7313,7 @@ impl Workspace {
             terminal_view: panel_context.terminal_view.clone(),
         };
 
-        self.open_right_panel(
-            &context,
-            &pane_group,
-            ctx,
-        );
+        self.open_right_panel(&context, &pane_group, ctx);
 
         let active_conversation_id = panel_context
             .terminal_view
@@ -7557,7 +7551,10 @@ impl Workspace {
         selection: NewSessionSidecarSelection,
         ctx: &mut ViewContext<Self>,
     ) {
-        log::debug!("[sidecar] execute_new_session_sidecar_selection 进入，selection={:?}", selection);
+        log::debug!(
+            "[sidecar] execute_new_session_sidecar_selection 进入，selection={:?}",
+            selection
+        );
         match selection {
             NewSessionSidecarSelection::OpenWorktreeRepo { repo_path } => {
                 self.open_worktree_in_repo(repo_path, ctx);
@@ -7872,7 +7869,7 @@ impl Workspace {
         //（cute 会话来自 history_model，外部 agent 会话来自全局缓存扫描）
         let history_model = BlocklistAIHistoryModel::as_ref(ctx);
         let cache = crate::ai::blocklist::external_agent_scanner::global_cache();
-        cache.ensure_scan_started();
+        cache.ensure_scan_started(ctx.background_executor().clone());
 
         /// 统一的会话条目，便于混合排序
         struct DirSession {
@@ -7904,7 +7901,9 @@ impl Workspace {
             let display_title = format!("[cute] {}", title);
             let timestamp = chrono::Local.from_utc_datetime(&metadata.last_modified_at);
             let sort_time = SystemTime::UNIX_EPOCH
-                + std::time::Duration::from_secs(metadata.last_modified_at.timestamp().max(0) as u64);
+                + std::time::Duration::from_secs(
+                    metadata.last_modified_at.timestamp().max(0) as u64
+                );
             all_sessions.push(DirSession {
                 title: display_title,
                 timestamp,
@@ -7917,11 +7916,13 @@ impl Workspace {
 
         // 2. 外部 agent（claude、qoder 等）的会话
         let external_sessions = cache.sessions_for_directory(directory);
-        log::info!(
+        log::debug!(
             "[sidecar] 目录 {:?} 外部会话数={}，最新: {:?}",
             directory,
             external_sessions.len(),
-            external_sessions.first().map(|s| (&s.session_id, &s.title, s.last_modified))
+            external_sessions
+                .first()
+                .map(|s| (&s.session_id, &s.title, s.last_modified))
         );
         for session in external_sessions.iter() {
             let mut title = session.title.clone();
@@ -8118,19 +8119,15 @@ impl Workspace {
             })
         });
         // 目录项通过 action 识别（label 是可变目录名）
-        let hovered_directory =
-            self.new_session_dropdown_menu
-                .read(ctx, |menu, _| {
-                    menu.items().get(hovered_index).and_then(|item| match item {
-                        MenuItem::Item(fields) => match fields.on_select_action() {
-                            Some(WorkspaceAction::OpenDirectoryInNewTab { path }) => {
-                                Some(path.clone())
-                            }
-                            _ => None,
-                        },
-                        _ => None,
-                    })
-                });
+        let hovered_directory = self.new_session_dropdown_menu.read(ctx, |menu, _| {
+            menu.items().get(hovered_index).and_then(|item| match item {
+                MenuItem::Item(fields) => match fields.on_select_action() {
+                    Some(WorkspaceAction::OpenDirectoryInNewTab { path }) => Some(path.clone()),
+                    _ => None,
+                },
+                _ => None,
+            })
+        });
 
         // Separator or non-labeled item — hide sidecar.
         let Some(label) = hovered_label else {
@@ -8260,7 +8257,6 @@ impl Workspace {
         self.pending_session_config_replacement = None;
         self.pending_session_config_tab_config_chip = false;
         self.close_tab_config_params_modal(ctx);
-
     }
 
     fn handle_tab_config_params_modal_body_event(
@@ -8279,11 +8275,9 @@ impl Workspace {
                     worktree_name.as_deref(),
                     ctx,
                 );
-                if should_track_existing_config_open {
-                }
+                if should_track_existing_config_open {}
                 self.close_tab_config_params_modal(ctx);
                 self.complete_pending_session_config_replacement(ctx);
-
 
                 // Params modal is now closed; show the chip if it was pending.
                 self.promote_session_config_tab_config_chip(ctx);
@@ -8484,7 +8478,7 @@ impl Workspace {
         let filename_hint_clone = filename_hint.clone();
         let toml_content_clone = toml_content.clone();
         let worktree_branch_name_owned = worktree_branch_name.map(|s| s.to_string());
-        
+
         ctx.spawn(
             async move {
                 tokio::task::spawn_blocking(move || {
@@ -8519,7 +8513,8 @@ impl Workspace {
                         if let Some(name) = worktree_branch_name_owned {
                             // First open with manual name — bypass the params modal.
                             let mut param_values = HashMap::new();
-                            param_values.insert("worktree_branch_name".to_string(), name.to_string());
+                            param_values
+                                .insert("worktree_branch_name".to_string(), name.to_string());
                             me.open_tab_config_with_params(tab_config, param_values, None, ctx);
                         } else {
                             // Autogenerate — open with the name we just generated.
@@ -8580,7 +8575,7 @@ impl Workspace {
         log::info!("open_worktree_in_repo requested: repo_path={repo_path:?}");
         let config_path = ensure_default_worktree_config();
         log::info!("Reading default worktree config from {config_path:?}");
-        
+
         let branches = crate::util::git::list_local_branches_sync(Path::new(&repo_path));
         let branch_refs: HashSet<&str> = branches.iter().map(|s| s.as_str()).collect();
         let branch_name = cute_util::worktree_names::generate_worktree_branch_name(&branch_refs);
@@ -8603,7 +8598,7 @@ impl Workspace {
 
         let repo_path_clone = repo_path.clone();
         let repo_display_name_clone = repo_display_name.clone();
-        
+
         ctx.spawn(
             async move {
                 tokio::task::spawn_blocking(move || {
@@ -8708,7 +8703,10 @@ impl Workspace {
             }
             WorkflowModalEvent::UpdatedWorkflow(workflow_id) => {
                 // If saved workflow id matches the one that is currently displayed, then refresh workflow info box + input
-                self.maybe_refresh_workflow_info_box_and_input(&SyncId::from(WorkflowId::from(workflow_id.clone())), ctx);
+                self.maybe_refresh_workflow_info_box_and_input(
+                    &SyncId::from(WorkflowId::from(workflow_id.clone())),
+                    ctx,
+                );
             }
             // Simplified: local version has no upgrade
             WorkflowModalEvent::AiAssistUpgradeError(_team_uid, _user_id) => {}
@@ -8974,7 +8972,9 @@ impl Workspace {
         ctx: &mut ViewContext<Self>,
     ) {
         match event {
-            AuthManagerEvent::AttemptedLoginGatedFeature { auth_view_variant: _ } => {
+            AuthManagerEvent::AttemptedLoginGatedFeature {
+                auth_view_variant: _,
+            } => {
                 // Cute: 本地版始终已登录，忽略登录门控事件
             }
             AuthManagerEvent::LoginOverrideDetected(_interrupted_auth_payload) => {
@@ -9591,7 +9591,6 @@ impl Workspace {
                     })
                     .build();
 
-
                 if cfg!(all(not(target_family = "wasm"), target_os = "macos")) {
                     AppContext::show_native_platform_modal(ctx, dialog);
                     return false;
@@ -9664,8 +9663,7 @@ impl Workspace {
         );
 
         // Telemetry whenever tabs actually closed, not when confirmation dialog comes up.
-        if tabs_closed {
-        }
+        if tabs_closed {}
     }
 
     /// Opens a confirmation dialog if necessary, or closes immediately if not.
@@ -9695,8 +9693,7 @@ impl Workspace {
         // Telemetry whenever tabs actually closed, not when confirmation dialog comes up.
         if tabs_closed {
             match direction {
-                TabMovement::Right if self.active_tab_index > index => {
-                }
+                TabMovement::Right if self.active_tab_index > index => {}
                 _ => (),
             }
         }
@@ -9878,7 +9875,6 @@ impl Workspace {
             return;
         }
 
-
         self.add_tab_with_pane_layout(
             PanesLayout::AmbientAgent,
             EMPTY_BLOCK_LISTS.clone(),
@@ -10033,10 +10029,7 @@ impl Workspace {
     /// 算到下一个本地 09:00 的秒数，await 到点后在回调里开简报，并递归调度下一天。
     fn schedule_next_cwork_note(ctx: &mut ViewContext<Self>) {
         let now = chrono::Local::now();
-        let today_target = now
-            .date_naive()
-            .and_hms_opt(9, 0, 0)
-            .unwrap();
+        let today_target = now.date_naive().and_hms_opt(9, 0, 0).unwrap();
         let today_target = chrono::Local
             .from_local_datetime(&today_target)
             .single()
@@ -10157,7 +10150,8 @@ impl Workspace {
                 self.model_event_sender.clone(),
                 ctx,
             );
-            if let Some(title) = custom_tab_title.filter(|title| !is_generic_shell_tab_title(title)) {
+            if let Some(title) = custom_tab_title.filter(|title| !is_generic_shell_tab_title(title))
+            {
                 pane_group.set_title(&title, ctx);
             }
             pane_group
@@ -11517,7 +11511,6 @@ impl Workspace {
                     }
                 }
             });
-
         }
     }
 
@@ -11810,7 +11803,6 @@ impl Workspace {
         }
 
         ctx.focus(&self.palette);
-
 
         ctx.notify();
     }
@@ -12108,7 +12100,6 @@ impl Workspace {
             }
             SettingsViewEvent::OpenMCPServerCollection => {
                 self.show_settings_with_section(Some(SettingsSection::MCPServers), ctx);
-
             }
             SettingsViewEvent::OpenExecutionProfileEditor(profile_id) => {
                 self.open_execution_profile_editor_pane(None, *profile_id, ctx);
@@ -12205,8 +12196,8 @@ impl Workspace {
         let branch_selector_view = pane.branch_selector_view(ctx);
 
         // Get cached interactive PATH for git commands
-        let path_env = LocalShellState::handle(ctx)
-            .read(ctx, |shell, _| shell.get_cached_interactive_path());
+        let path_env =
+            LocalShellState::handle(ctx).read(ctx, |shell, _| shell.get_cached_interactive_path());
 
         // 先创建 pane,不阻塞 UI
         let _new_pane_id = self.active_tab_pane_group().update(ctx, |pane_group, ctx| {
@@ -12259,15 +12250,17 @@ impl Workspace {
                     if let Some(branch) = view.state.branches.get(branch_idx) {
                         if branch.recent_commits.is_empty() {
                             if let Some(repo_path) = &view.state.repo_path {
-                                let (recent_commits, graph_lines, commit_row_indices) = Self::get_branch_recent_commits_sync(
-                                    repo_path,
-                                    &branch.full_name,
-                                    500, // --graph含纯图形行，需要较大limit
-                                    path_for_closure.as_deref(),
-                                );
+                                let (recent_commits, graph_lines, commit_row_indices) =
+                                    Self::get_branch_recent_commits_sync(
+                                        repo_path,
+                                        &branch.full_name,
+                                        500, // --graph含纯图形行，需要较大limit
+                                        path_for_closure.as_deref(),
+                                    );
                                 view.state.branches[branch_idx].recent_commits = recent_commits;
                                 view.state.branches[branch_idx].graph_lines = graph_lines;
-                                view.state.branches[branch_idx].commit_row_indices = commit_row_indices;
+                                view.state.branches[branch_idx].commit_row_indices =
+                                    commit_row_indices;
                             }
                         }
                     }
@@ -12278,7 +12271,8 @@ impl Workspace {
 
                 // 当前分支：显示工作区改动，而不是最新提交的改动
                 if let Some(repo_path) = &view.state.repo_path {
-                    let changed_files = Self::get_working_directory_changes(repo_path, path_for_closure.as_deref());
+                    let changed_files =
+                        Self::get_working_directory_changes(repo_path, path_for_closure.as_deref());
                     view.set_changed_files(changed_files, ctx);
                 }
             });
@@ -12296,8 +12290,8 @@ impl Workspace {
         use crate::terminal::local_shell::LocalShellState;
 
         // Get cached interactive PATH for git commands
-        let path_env = LocalShellState::handle(ctx)
-            .read(ctx, |shell, _| shell.get_cached_interactive_path());
+        let path_env =
+            LocalShellState::handle(ctx).read(ctx, |shell, _| shell.get_cached_interactive_path());
 
         let pane_group = self.active_tab_pane_group();
 
@@ -12314,15 +12308,17 @@ impl Workspace {
                             // 延迟加载：如果 recent_commits 为空，现在加载
                             if branch.recent_commits.is_empty() {
                                 if let Some(repo_path) = &view.state.repo_path {
-                                    let (recent_commits, graph_lines, commit_row_indices) = Self::get_branch_recent_commits_sync(
-                                        repo_path,
-                                        &branch.full_name,
-                                        if branch.is_remote { 200 } else { 500 }, // --graph含纯图形行，需要较大limit
-                                        path_env.as_deref(),
-                                    );
+                                    let (recent_commits, graph_lines, commit_row_indices) =
+                                        Self::get_branch_recent_commits_sync(
+                                            repo_path,
+                                            &branch.full_name,
+                                            if branch.is_remote { 200 } else { 500 }, // --graph含纯图形行，需要较大limit
+                                            path_env.as_deref(),
+                                        );
                                     view.state.branches[index].recent_commits = recent_commits;
                                     view.state.branches[index].graph_lines = graph_lines;
-                                    view.state.branches[index].commit_row_indices = commit_row_indices;
+                                    view.state.branches[index].commit_row_indices =
+                                        commit_row_indices;
                                 }
                             }
 
@@ -12340,8 +12336,10 @@ impl Workspace {
                                         view.set_changed_files(changed_files, ctx);
                                     } else {
                                         // 当前分支：显示工作区改动（与 HEAD 的差异）
-                                        let changed_files =
-                                            Self::get_working_directory_changes(repo_path, path_env.as_deref());
+                                        let changed_files = Self::get_working_directory_changes(
+                                            repo_path,
+                                            path_env.as_deref(),
+                                        );
                                         view.set_changed_files(changed_files, ctx);
                                     }
                                 }
@@ -12416,8 +12414,8 @@ impl Workspace {
         use crate::terminal::local_shell::LocalShellState;
 
         // Get cached interactive PATH for git commands
-        let path_env = LocalShellState::handle(ctx)
-            .read(ctx, |shell, _| shell.get_cached_interactive_path());
+        let path_env =
+            LocalShellState::handle(ctx).read(ctx, |shell, _| shell.get_cached_interactive_path());
 
         let pane_group = self.active_tab_pane_group();
 
@@ -12440,8 +12438,11 @@ impl Workspace {
 
                         if let (Some(repo_path), Some(commit_hash)) = (repo_path, commit_hash) {
                             // Get changed files for this commit
-                            let changed_files =
-                                Self::get_changed_files_for_commit(&repo_path, &commit_hash, path_env.as_deref());
+                            let changed_files = Self::get_changed_files_for_commit(
+                                &repo_path,
+                                &commit_hash,
+                                path_env.as_deref(),
+                            );
                             view.set_changed_files(changed_files, ctx);
                             log::info!(
                                 "Loaded {} changed files for commit {}",
@@ -12465,10 +12466,13 @@ impl Workspace {
         use crate::terminal::local_shell::LocalShellState;
 
         // 从 shell 获取缓存的交互式 PATH，确保从 GUI 启动时也能找到 git
-        let path_env = LocalShellState::handle(ctx)
-            .read(ctx, |shell, _| shell.get_cached_interactive_path());
+        let path_env =
+            LocalShellState::handle(ctx).read(ctx, |shell, _| shell.get_cached_interactive_path());
 
-        log::debug!("[OPEN_DIFF] handle_open_diff_for_file called, pane_id={:?}", pane_id);
+        log::debug!(
+            "[OPEN_DIFF] handle_open_diff_for_file called, pane_id={:?}",
+            pane_id
+        );
 
         let pane_group = self.active_tab_pane_group();
 
@@ -12487,7 +12491,7 @@ impl Workspace {
                                 log::debug!("[OPEN_DIFF] File path: {}, status: {:?}", file.path, file.status);
                                 if let Some(repo_path) = &view.state.repo_path {
                                     log::debug!("[OPEN_DIFF] Repo path: {:?}", repo_path);
-                                    
+
                                     let diff = if let Some(commit_idx) =
                                         view.state.selected_commit_index
                                     {
@@ -12603,8 +12607,8 @@ impl Workspace {
         use crate::terminal::local_shell::LocalShellState;
 
         // Get cached interactive PATH for git commands
-        let path_env = LocalShellState::handle(ctx)
-            .read(ctx, |shell, _| shell.get_cached_interactive_path());
+        let path_env =
+            LocalShellState::handle(ctx).read(ctx, |shell, _| shell.get_cached_interactive_path());
 
         // Get the active terminal's working directory
         if let Some(terminal_view) = self.active_session_view(ctx) {
@@ -12715,7 +12719,7 @@ impl Workspace {
                     Some(&repo_path),
                     std::time::Duration::from_secs(5),
                 );
-                
+
                 let current_branch = current_branch_output
                     .and_then(|output| {
                         if output.status.success() {
@@ -12751,7 +12755,11 @@ impl Workspace {
                             );
                         });
                     } else {
-                        log::warn!("Failed to merge branch {} into {}", branch_name, current_branch);
+                        log::warn!(
+                            "Failed to merge branch {} into {}",
+                            branch_name,
+                            current_branch
+                        );
                         let error_msg = String::from_utf8_lossy(&output.stderr).to_string();
                         ToastStack::handle(ctx).update(ctx, |toast_stack, ctx| {
                             toast_stack.add_ephemeral_toast(
@@ -12990,12 +12998,7 @@ impl Workspace {
         // 只用 --name-status 获取变更文件列表，避免 --numstat 导致每个文件重复出现两次
         let output = crate::util::git::run_command_sync_with_timeout(
             "git",
-            &[
-                "show",
-                "--name-status",
-                "--format=",
-                commit_hash,
-            ],
+            &["show", "--name-status", "--format=", commit_hash],
             Some(repo_path),
             std::time::Duration::from_secs(10),
         );
@@ -13460,13 +13463,24 @@ impl Workspace {
     ) -> Option<crate::workspace::branch_selector::FileDiff> {
         use crate::workspace::branch_selector::{DiffHunk, DiffLine, DiffLineType, FileDiff};
 
-        log::debug!("[DIFF] get_file_diff_for_commit: repo_path={:?}, commit_hash={}, file_path={}",
-            repo_path, commit_hash, file_path);
+        log::debug!(
+            "[DIFF] get_file_diff_for_commit: repo_path={:?}, commit_hash={}, file_path={}",
+            repo_path,
+            commit_hash,
+            file_path
+        );
 
         // Check if file is an image
         let path = std::path::Path::new(file_path);
-        let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
-        let is_image = matches!(extension.as_str(), "png" | "jpg" | "jpeg" | "gif" | "bmp" | "webp" | "ico" | "svg");
+        let extension = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("")
+            .to_lowercase();
+        let is_image = matches!(
+            extension.as_str(),
+            "png" | "jpg" | "jpeg" | "gif" | "bmp" | "webp" | "ico" | "svg"
+        );
 
         if is_image {
             // 对于工作区图片，直接使用本地文件路径
@@ -13604,8 +13618,11 @@ impl Workspace {
                     });
                 }
             } else {
-                log::warn!("[DIFF] diff-tree failed with status: {:?}, stderr: {}",
-                    out.status, String::from_utf8_lossy(&out.stderr));
+                log::warn!(
+                    "[DIFF] diff-tree failed with status: {:?}, stderr: {}",
+                    out.status,
+                    String::from_utf8_lossy(&out.stderr)
+                );
             }
         } else {
             log::warn!("[DIFF] Failed to execute diff-tree command");
@@ -13688,7 +13705,10 @@ impl Workspace {
                 let diff_text = String::from_utf8_lossy(&out.stdout);
                 return Self::parse_diff_text(file_path, &diff_text);
             } else {
-                log::warn!("[DIFF] Branch diff failed: {}", String::from_utf8_lossy(&out.stderr));
+                log::warn!(
+                    "[DIFF] Branch diff failed: {}",
+                    String::from_utf8_lossy(&out.stderr)
+                );
             }
         }
 
@@ -13705,8 +13725,15 @@ impl Workspace {
 
         // Check if file is an image
         let path = std::path::Path::new(file_path);
-        let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
-        let is_image = matches!(extension.as_str(), "png" | "jpg" | "jpeg" | "gif" | "bmp" | "webp" | "ico" | "svg");
+        let extension = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("")
+            .to_lowercase();
+        let is_image = matches!(
+            extension.as_str(),
+            "png" | "jpg" | "jpeg" | "gif" | "bmp" | "webp" | "ico" | "svg"
+        );
 
         if is_image {
             // 对于工作区图片，直接使用本地文件路径
@@ -13734,12 +13761,19 @@ impl Workspace {
         if let Some(out) = output {
             if out.status.success() {
                 let diff_text = String::from_utf8_lossy(&out.stdout);
-                log::debug!("[DIFF] Working dir diff for '{}': output length={}", file_path, diff_text.len());
+                log::debug!(
+                    "[DIFF] Working dir diff for '{}': output length={}",
+                    file_path,
+                    diff_text.len()
+                );
                 if !diff_text.is_empty() {
                     return Self::parse_diff_text(file_path, &diff_text);
                 }
             } else {
-                log::warn!("[DIFF] Working dir diff failed: {}", String::from_utf8_lossy(&out.stderr));
+                log::warn!(
+                    "[DIFF] Working dir diff failed: {}",
+                    String::from_utf8_lossy(&out.stderr)
+                );
             }
         } else {
             log::warn!("[DIFF] Failed to execute git diff HEAD for: {}", file_path);
@@ -13811,7 +13845,10 @@ impl Workspace {
                 .and_then(|r| r.ok())
         });
         if let Some(content) = content {
-            log::debug!("[DIFF] Fallback: reading file content directly for: {}", file_path);
+            log::debug!(
+                "[DIFF] Fallback: reading file content directly for: {}",
+                file_path
+            );
             return Some(FileDiff {
                 file_path: file_path.to_string(),
                 old_content: None,
@@ -13982,8 +14019,8 @@ impl Workspace {
                 // ctx.notify();
             }
             pane_group::Event::Escape => {
-            if self.current_workspace_state.is_resource_center_open {
-                self.current_workspace_state.is_resource_center_open = false;
+                if self.current_workspace_state.is_resource_center_open {
+                    self.current_workspace_state.is_resource_center_open = false;
                     ctx.notify()
                 }
             }
@@ -14938,8 +14975,7 @@ impl Workspace {
                     ctx,
                 );
             }
-            pane_group::Event::OpenAddPromptPane { initial_content: _ } => {
-            }
+            pane_group::Event::OpenAddPromptPane { initial_content: _ } => {}
             pane_group::Event::OpenFilesPalette { source } => {
                 self.open_palette_action(PaletteMode::Files, *source, None, ctx);
             }
@@ -15214,8 +15250,7 @@ impl Workspace {
                     input_handle.read(ctx, |input, ctx| input.menu_positioning(ctx))
                 });
 
-            if !self.current_workspace_state.is_command_search_open {
-            }
+            if !self.current_workspace_state.is_command_search_open {}
 
             // Make sure we close any already-open input suggestions panel.
             if let Some(input_handle) = &active_input_handle {
@@ -15813,7 +15848,10 @@ impl Workspace {
                                     });
                                     return;
                                 };
-                                (WorkflowType::Cloud(Box::new(cloud_workflow)), source.clone())
+                                (
+                                    WorkflowType::Cloud(Box::new(cloud_workflow)),
+                                    source.clone(),
+                                )
                             }
                             AcceptedWorkflow::Local {
                                 workflow, source, ..
@@ -15951,8 +15989,7 @@ impl Workspace {
                 self.open_command_palette(ctx);
             } else if self.current_workspace_state.is_theme_chooser_open {
                 self.focus_theme_chooser(ctx);
-            }
-            else if self.current_workspace_state.is_ai_assistant_panel_open {
+            } else if self.current_workspace_state.is_ai_assistant_panel_open {
                 ctx.focus(&self.ai_assistant_panel);
             } else if self
                 .current_workspace_state
@@ -16586,7 +16623,6 @@ impl Workspace {
         args: &crate::linear::LinearIssueWork,
         ctx: &mut ViewContext<Self>,
     ) {
-
         self.add_new_session_tab_internal_with_default_session_mode_behavior(
             NewSessionSource::Tab,
             Some(ctx.window_id()),
@@ -16702,7 +16738,6 @@ impl Workspace {
         self.close_all_overlays(ctx);
         self.current_workspace_state.is_prompt_editor_open = true;
         ctx.focus(&self.prompt_editor_modal);
-
     }
 
     fn open_agent_toolbar_editor(
@@ -17534,7 +17569,9 @@ impl Workspace {
                 .finish()
             })
             .on_click(|ctx, _, _| {
-                ctx.dispatch_typed_action(WorkspaceAction::OpenLink("https://localhost".to_owned()));
+                ctx.dispatch_typed_action(WorkspaceAction::OpenLink(
+                    "https://localhost".to_owned(),
+                ));
             })
             .with_cursor(Cursor::PointingHand)
             .finish();
@@ -17776,11 +17813,9 @@ impl Workspace {
             // Show "…N" button when some tabs don't fit.
             if hidden_count > 0 {
                 tab_bar.add_child(
-                    Container::new(
-                        self.render_tab_overflow_button(hidden_count, appearance),
-                    )
-                    .with_margin_left(4.)
-                    .finish(),
+                    Container::new(self.render_tab_overflow_button(hidden_count, appearance))
+                        .with_margin_left(4.)
+                        .finish(),
                 );
             }
 
@@ -18043,8 +18078,7 @@ impl Workspace {
 
         // Cheap early out before touching the toolbar config: if every tab fits
         // even with zero space reserved for side buttons, none can overflow.
-        let width_without_side_buttons =
-            bar_bounds.width() - left_padding - TAB_BAR_PADDING_RIGHT;
+        let width_without_side_buttons = bar_bounds.width() - left_padding - TAB_BAR_PADDING_RIGHT;
         if tab_count as f32 * MAX_TAB_WIDTH <= width_without_side_buttons - MAX_SIDE_BUTTONS_WIDTH {
             return (tab_count, tab_count);
         }
@@ -18109,14 +18143,10 @@ impl Workspace {
             )
             .with_child(
                 Container::new(
-                    Text::new_inline(
-                        hidden_count.to_string(),
-                        appearance.ui_font_family(),
-                        11.,
-                    )
-                    .with_color(font_color)
-                    .with_style(Properties::default().weight(Weight::Semibold))
-                    .finish(),
+                    Text::new_inline(hidden_count.to_string(), appearance.ui_font_family(), 11.)
+                        .with_color(font_color)
+                        .with_style(Properties::default().weight(Weight::Semibold))
+                        .finish(),
                 )
                 .with_margin_left(3.)
                 .finish(),
@@ -18240,8 +18270,7 @@ impl Workspace {
         )
         .with_border(tab_bar_border);
         // Arc 风格：tab bar 始终使用背景色，让 tab 卡片有层次感
-        tab_bar_container = tab_bar_container
-            .with_background(appearance.theme().background());
+        tab_bar_container = tab_bar_container.with_background(appearance.theme().background());
         let tab_bar_element = tab_bar_container.finish();
 
         let dimming_color = appearance.theme().background().into();
@@ -18658,7 +18687,6 @@ impl Workspace {
             .with_max_width(240.0)
             .finish()
     }
-
 
     // Allow let and return because of the conditional linux compilation (otherwise we get a clippy
     // warning on mac)
@@ -19942,7 +19970,10 @@ impl Workspace {
         _ctx: &mut ViewContext<Self>,
     ) {
         // Cloud sign-up disabled in local version
-        log::info!("User signup flow skipped in local version for entrypoint: {:?}", entrypoint);
+        log::info!(
+            "User signup flow skipped in local version for entrypoint: {:?}",
+            entrypoint
+        );
     }
 
     fn redirect_to_sign_in(&mut self) {
@@ -20155,7 +20186,12 @@ impl TypedActionView for Workspace {
                 session_id,
                 agent_type,
                 directory,
-            } => self.open_external_agent_session(session_id.clone(), agent_type.clone(), directory.clone(), ctx),
+            } => self.open_external_agent_session(
+                session_id.clone(),
+                agent_type.clone(),
+                directory.clone(),
+                ctx,
+            ),
             AddDefaultTab => {
                 let effective_mode = AISettings::as_ref(ctx).default_session_mode(ctx);
                 match effective_mode {
@@ -20517,8 +20553,7 @@ impl TypedActionView for Workspace {
                         left_panel.focus_active_view_on_entry(ctx);
                     });
 
-                    if file_tree_active {
-                    }
+                    if file_tree_active {}
                 }
             }
             ToggleRightPanel => {
@@ -20554,11 +20589,7 @@ impl TypedActionView for Workspace {
                                 diff_state_model,
                                 terminal_view,
                             };
-                            self.open_right_panel(
-                                &context,
-                                &pane_group_handle,
-                                ctx,
-                            );
+                            self.open_right_panel(&context, &pane_group_handle, ctx);
                         }
                     }
                 }
@@ -20689,7 +20720,6 @@ impl TypedActionView for Workspace {
                     let is_open = !self.current_workspace_state.is_agent_management_view_open;
                     self.set_is_agent_management_view_open(is_open, ctx);
 
-
                     if is_open {
                         ctx.focus(&self.agent_management_view);
                     } else {
@@ -20700,8 +20730,7 @@ impl TypedActionView for Workspace {
                 }
             }
             ToggleAgentGroup => {
-                if AISettings::as_ref(ctx).is_any_ai_enabled(ctx)
-                {
+                if AISettings::as_ref(ctx).is_any_ai_enabled(ctx) {
                     let is_open = !self.current_workspace_state.is_agent_group_open;
                     self.current_workspace_state.is_agent_group_open = is_open;
 
@@ -20760,14 +20789,12 @@ impl TypedActionView for Workspace {
                 entrypoint: _,
                 zero_state_prompt_suggestion_type,
             } => {
-
                 self.add_terminal_tab_in_ai_mode(*zero_state_prompt_suggestion_type, ctx);
             }
             NewPaneInAgentMode {
                 entrypoint: _,
                 zero_state_prompt_suggestion_type,
             } => {
-
                 self.add_terminal_pane_in_ai_mode(*zero_state_prompt_suggestion_type, ctx);
             }
             ToggleAIAssistant => {
@@ -20776,8 +20803,7 @@ impl TypedActionView for Workspace {
             ClickedAIAssistantIcon => {
                 if !FeatureFlag::AgentMode.is_enabled() {
                     self.toggle_ai_assistant_panel(ctx);
-                    if self.current_workspace_state.is_ai_assistant_panel_open {
-                    }
+                    if self.current_workspace_state.is_ai_assistant_panel_open {}
                 }
             }
             ShowAIAssistantWarmWelcome => {
@@ -20874,7 +20900,6 @@ impl TypedActionView for Workspace {
                     view.add_ephemeral_toast(new_toast, ctx);
                 });
 
-
                 self.process_updated_sync_state(ctx);
             }
             ToggleSyncTerminalInputsInTab => {
@@ -20902,7 +20927,6 @@ impl TypedActionView for Workspace {
                     let new_toast = DismissibleToast::default(message);
                     view.add_ephemeral_toast(new_toast, ctx);
                 });
-
 
                 self.process_updated_sync_state(ctx);
             }
@@ -21090,7 +21114,6 @@ impl TypedActionView for Workspace {
             }
             OpenMCPServerCollection => {
                 self.show_settings_with_section(Some(SettingsSection::MCPServers), ctx);
-
             }
             OpenEnvironmentManagementPane => {
                 self.open_environment_management_pane(None, EnvironmentsPage::Create, ctx);
@@ -22317,11 +22340,8 @@ impl View for Workspace {
                     )
                     .finish();
 
-                    let render_left = self.should_render_sidecar_left(
-                        &anchor_id,
-                        NEW_SESSION_SIDECAR_WIDTH,
-                        app,
-                    );
+                    let render_left =
+                        self.should_render_sidecar_left(&anchor_id, NEW_SESSION_SIDECAR_WIDTH, app);
                     let (offset, parent_anchor, child_anchor) = if render_left {
                         (
                             vec2f(-4., 0.),
@@ -22462,7 +22482,6 @@ impl View for Workspace {
                 );
             }
         }
-
 
         if self.current_workspace_state.is_palette_open {
             stack.add_overlay_child(ChildView::new(&self.palette).finish());
@@ -22937,8 +22956,6 @@ impl View for Workspace {
                 );
             }
         }
-
-
 
         // Add workspace-wide UI event handling.
         let stack = if FeatureFlag::VerticalTabs.is_enabled()
@@ -23807,7 +23824,7 @@ fn render_cross_window_ghost_chip(
     app: &AppContext,
 ) -> Box<dyn Element> {
     use cuteui::elements::DropShadow;
-// use crate::local_storage_types::SharedSessionActionSource; // Cute: 模块不存在
+    // use crate::local_storage_types::SharedSessionActionSource; // Cute: 模块不存在
 
     let theme = appearance.theme();
 
@@ -23975,4 +23992,3 @@ mod tab_overflow_tests {
         }
     }
 }
-

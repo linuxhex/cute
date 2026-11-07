@@ -10,6 +10,12 @@ use ai::project_context::model::{ProjectContextModel, ProjectContextModelEvent};
 use ai::workspace::{WorkspaceMetadata, WorkspaceMetadataEvent};
 use anyhow::Context;
 use chrono::Utc;
+#[cfg(feature = "local_fs")]
+use cute_core::channel::ChannelState;
+use cute_core::features::FeatureFlag;
+#[cfg(feature = "local_fs")]
+use cuteui::windowing::WindowManager;
+use cuteui::{AppContext, Entity, ModelContext, SingletonEntity};
 use itertools::Itertools;
 use lsp::supported_servers::LSPServerType;
 use lsp::LanguageId;
@@ -20,25 +26,19 @@ use lsp::{LspManagerModel, LspServerConfig};
 #[cfg(feature = "local_fs")]
 use repo_metadata::repositories::{DetectedRepositories, DetectedRepositoriesEvent};
 use serde::{Deserialize, Serialize};
-#[cfg(feature = "local_fs")]
-use cute_core::channel::ChannelState;
-use cute_core::features::FeatureFlag;
-#[cfg(feature = "local_fs")]
-use cuteui::windowing::WindowManager;
-use cuteui::{AppContext, Entity, ModelContext, SingletonEntity};
 
 use crate::ai::blocklist::{BlocklistAIHistoryEvent, BlocklistAIHistoryModel};
 use crate::ai::AIRequestUsageModel;
 #[cfg(feature = "local_fs")]
 use crate::code::language_server_shutdown_manager::LanguageServerShutdownManager;
 use crate::persistence::ModelEvent;
+use crate::report_if_error;
 #[cfg(feature = "local_fs")]
 use crate::server::server_api::ServerApiProvider;
 use crate::settings::CodeSettings;
 #[cfg(feature = "local_fs")]
 use crate::terminal::local_shell::LocalShellState;
 use crate::terminal::TerminalView;
-use crate::report_if_error;
 #[cfg(feature = "local_fs")]
 use crate::{view_components::DismissibleToast, workspace::ToastStack};
 
@@ -657,9 +657,13 @@ impl PersistedWorkspace {
     }
 
     pub fn workspaces<'a>(&'a self) -> impl Iterator<Item = WorkspaceMetadata> + use<'a> {
-        log::info!("PersistedWorkspace::workspaces() called, total entries={}, persisted={}",
+        log::debug!(
+            "PersistedWorkspace::workspaces() called, total entries={}, persisted={}",
             self.workspaces.len(),
-            self.workspaces.values().filter(|w| w.is_persisted()).count()
+            self.workspaces
+                .values()
+                .filter(|w| w.is_persisted())
+                .count()
         );
         self.workspaces
             .values()
@@ -680,7 +684,7 @@ impl PersistedWorkspace {
     /// Cute: Ensure a workspace exists for the given directory path.
     /// This is called when closing tabs to save the working directory to history.
     pub fn ensure_workspace_for_path(&mut self, directory: &PathBuf) {
-        log::info!("ensure_workspace_for_path called for {:?}", directory);
+        log::debug!("ensure_workspace_for_path called for {:?}", directory);
         if self.workspaces.contains_key(directory) {
             // Already exists, just update navigation timestamp
             if let Some(workspace) = self.workspaces.get_mut(directory) {
@@ -771,7 +775,8 @@ impl PersistedWorkspace {
         terminal_view_id: cuteui::EntityId,
         ctx: &mut ModelContext<Self>,
     ) {
-        if true // !UserWorkspaces::as_ref(ctx).is_codebase_context_enabled(ctx)
+        if true
+        // !UserWorkspaces::as_ref(ctx).is_codebase_context_enabled(ctx)
         {
             return;
         }

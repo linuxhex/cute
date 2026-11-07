@@ -10,8 +10,16 @@ use crate::terminal::TerminalView;
 impl TerminalView {
     pub fn preferred_tab_title(&self, ctx: &AppContext) -> String {
         // 优先使用用户设置的自定义标题
+        // 渲染路径非阻塞：拿不到锁就跳过本帧，下一帧重试，避免卡 UI
         {
-            let model = self.model.lock();
+            let model = match self.model.try_lock() {
+                Some(guard) => guard,
+                None => {
+                    // 锁被后台线程持有（如处理命令输出），跳过自定义标题检查
+                    // 直接走后续兜底链，下一帧会重试
+                    return self.terminal_title_from_shell_fallback();
+                }
+            };
             if let Some(custom_title) = model.custom_title() {
                 if !custom_title.trim().is_empty() {
                     return custom_title;
@@ -63,7 +71,7 @@ impl TerminalView {
                 let cache = crate::ai::blocklist::external_agent_scanner::global_cache();
                 if let Some(title) = cache.session_title_by_id(session_id) {
                     // 标题是原文截断时触发 AI 总结升级（异步，下次渲染生效）
-                    cache.request_title_summary(session_id);
+                    cache.request_title_summary(ctx.background_executor().clone(), session_id);
                     self.lock_agent_tab_title(&title);
                     return title;
                 }
@@ -74,7 +82,7 @@ impl TerminalView {
             // 正在跑的会话——第一次对话落盘后（JSONL 更新）才存在这样的
             // 会话，因此刚启动还没对话时不会误匹配到上一次的旧会话。
             let cache = crate::ai::blocklist::external_agent_scanner::global_cache();
-            cache.ensure_scan_started();
+            cache.ensure_scan_started(ctx.background_executor().clone());
             let cwd = self
                 .pwd()
                 .map(PathBuf::from)
@@ -87,7 +95,10 @@ impl TerminalView {
                 ) {
                     if !latest.title.trim().is_empty() {
                         // 标题是原文截断时触发 AI 总结升级（异步，下次渲染生效）
-                        cache.request_title_summary(&latest.session_id);
+                        cache.request_title_summary(
+                            ctx.background_executor().clone(),
+                            &latest.session_id,
+                        );
                         self.lock_agent_tab_title(&latest.title);
                         return latest.title;
                     }
@@ -167,14 +178,29 @@ impl TerminalView {
     }
 
     pub fn terminal_title_from_shell(&self) -> String {
-        let model = self.model.lock();
+        // 渲染路径非阻塞：拿不到锁就用兜底值，避免卡 UI
+        let model = match self.model.try_lock() {
+            Some(guard) => guard,
+            None => {
+                // 锁被后台线程持有，返回 pwd 目录名作为临时标题
+                return self.pwd()
+                    .and_then(|pwd| {
+                        std::path::Path::new(&pwd)
+                            .file_name()
+                            .and_then(|name| name.to_str())
+                            .map(|s| s.to_string())
+                            .filter(|name| !name.trim().is_empty())
+                    })
+                    .unwrap_or_else(|| "Terminal".to_string());
+            }
+        };
         let fallback_title = model.shell_launch_state().display_name().to_owned();
         let shell_title = model
             .terminal_title()
             .filter(|title| !title.trim().is_empty())
             .unwrap_or(fallback_title);
         // 当 shell 未上报动态标题时，优先用当前工作目录名做页签标题，
-        // 避免回退到“zsh/bash”等通用 shell 名称导致所有页签同名。
+        // 避免回退到"zsh/bash"等通用 shell 名称导致所有页签同名。
         if let Some(pwd) = self.pwd().filter(|pwd| !pwd.trim().is_empty()) {
             let dir_name = std::path::Path::new(&pwd)
                 .file_name()
@@ -187,6 +213,20 @@ impl TerminalView {
             }
         }
         shell_title
+    }
+
+    /// terminal_title_from_shell 的纯兜底版本（不碰 model 锁）
+    /// 用于渲染路径拿不到锁时的快速降级
+    fn terminal_title_from_shell_fallback(&self) -> String {
+        self.pwd()
+            .and_then(|pwd| {
+                std::path::Path::new(&pwd)
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .map(|s| s.to_string())
+                    .filter(|name| !name.trim().is_empty())
+            })
+            .unwrap_or_else(|| "Terminal".to_string())
     }
 
     #[cfg_attr(not(feature = "local_fs"), allow(clippy::unnecessary_lazy_evaluations))]
@@ -207,7 +247,11 @@ impl TerminalView {
     }
 
     pub fn last_completed_command_text(&self) -> Option<String> {
-        let model = self.model.lock();
+        // 渲染路径非阻塞：拿不到锁就返回 None，下一帧重试
+        let model = match self.model.try_lock() {
+            Some(guard) => guard,
+            None => return None,
+        };
         model.block_list().blocks().iter().rev().find_map(|block| {
             if block.finished()
                 && !block.is_background()
@@ -271,9 +315,14 @@ impl TerminalView {
     /// 两种形态：
     /// 1. `<agent> -r <session_id>` → 用 session_id 从外部扫描缓存反查标题
     /// 2. `<agent> '<初始 prompt>'` → 用初始 prompt 当标题（新会话、插件
-    ///    未上报时的唯一线索，与历史列表“首条用户消息”的标题规则一致）
+    ///    未上报时的唯一线索，与历史列表"首条用户消息"的标题规则一致）
     fn title_from_agent_launch_command(&self) -> Option<String> {
-        let model = self.model.lock();
+        // 渲染路径非阻塞：拿不到锁就返回 None，下一帧重试
+        // 避免在高频调用的标题解析路径上阻塞 UI
+        let model = match self.model.try_lock() {
+            Some(guard) => guard,
+            None => return None,
+        };
         // 性能：command_to_string 会遍历 grid 单元格，是重操作。本方法在
         // 每次渲染（preferred_tab_title）时调用，全量遍历 blocks 会放大
         // 开销——只看最近 10 个块，agent 启动命令一定在其中。
@@ -310,7 +359,7 @@ impl TerminalView {
                     }
                 }
                 // 形态 2：`<agent> '<初始 prompt>'` —— 新会话、插件未上报时的
-                // 唯一线索，与历史列表“首条用户消息”的标题规则一致。
+                // 唯一线索，与历史列表"首条用户消息"的标题规则一致。
                 extract_quoted_prompt(&cmd)
                     .filter(|p| !p.trim().is_empty())
                     .map(LaunchCommand::Prompt)
