@@ -635,7 +635,7 @@ impl AgentGroupView {
         });
 
         // 用户消息落盘，保证关掉页签后聊天记录还在。
-        ctx.update_model(&self.model, |m, _| m.save());
+        ctx.update_model(&self.model, |m, _| m.save_debounced());
 
         // 2. 清空输入框并收起 @ 补全，滚动到底部
         self.mention_query = None;
@@ -896,7 +896,7 @@ impl AgentGroupView {
                         &[],
                         false,
                     );
-                    m.save();
+                    m.save_debounced();
                 });
                 me.scroll_state.scroll_to(f32::MAX.into_pixels());
 
@@ -938,7 +938,7 @@ impl AgentGroupView {
                                     );
                                     ctx.update_model(&me.model, |m, _| {
                                         m.spawn_worker_with_feedback(role);
-                                        m.save();
+                                        m.save_debounced();
                                     });
                                 }
                             }
@@ -969,7 +969,7 @@ impl AgentGroupView {
                         // Broadcast：进群聊时间线（纯结论/汇报/回复用户）。
                         ctx.update_model(&me.model, |m, _| {
                             m.push_agent_reply(&recipient_for_task, reply_text.clone());
-                            m.save();
+                            m.save_debounced();
                         });
                         // pm 无 @ 的回复视为给用户的结论，不追问——nudge 追问会让 pm
                         // 复读自己的上一条回复（用户看到两条一样的消息），且 pm 的
@@ -996,7 +996,7 @@ impl AgentGroupView {
                         // 消息进群聊时间线（公开说，只推一次），再逐个触发被 @ 的人。
                         ctx.update_model(&me.model, |m, _| {
                             m.push_agent_reply(&recipient_for_task, reply_text.clone());
-                            m.save();
+                            m.save_debounced();
                         });
                         for target_id in &targets {
                             let target_is_pm = target_id == &pm_id;
@@ -1814,7 +1814,7 @@ impl TypedActionView for AgentGroupView {
                     return;
                 }
                 ctx.update_model(&self.model, |m, _| m.stop_current_round());
-                ctx.update_model(&self.model, |m, _| m.save());
+                ctx.update_model(&self.model, |m, _| m.save_debounced());
                 self.scroll_state.scroll_to(f32::MAX.into_pixels());
                 ctx.notify();
             }

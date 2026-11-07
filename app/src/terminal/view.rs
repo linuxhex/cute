@@ -2168,12 +2168,6 @@ pub struct TerminalView {
     pub model: Arc<FairMutex<TerminalModel>>,
     view_handle: WeakViewHandle<Self>,
 
-    /// 页签标题锁定：agent 会话第一次解析出真实会话名后锁定（只改一次），
-    /// 后续对话轮次/同目录新会话都不再改变标题。目录名、session_id 形态
-    /// 的标题不算有效会话名，不锁定——保证「等一会再捞」仍能升级。
-    /// 用 RefCell 因为标题解析发生在渲染路径的 &self 方法里。
-    pub(crate) locked_agent_tab_title: std::cell::RefCell<Option<String>>,
-
     /// The session's size data. This is wrapped in a [`Tracked`] to
     /// guarantee that the [`TerminalView`] is redrawn whenever the
     /// size info changes.
@@ -3859,7 +3853,6 @@ impl TerminalView {
             input,
             inline_menu_positioner,
             view_handle: ctx.handle(),
-            locked_agent_tab_title: Default::default(),
             size_info: size_info.into(),
             snackbar_header_state: Default::default(),
             colors,

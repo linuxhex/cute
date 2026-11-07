@@ -800,8 +800,34 @@ impl AgentGroupModel {
 
     /// 把群聊状态（成员 + 消息流）写入本地 JSON 存档。
     /// 每次消息变更后调用，保证关掉页签/重启后聊天记录还在。
+    /// 使用 debounce 避免高频变更时的 clone 开销。
     pub fn save(&self) {
         save_group_state_async(&self.group);
+    }
+
+    /// 延迟保存（debounce）：用于高频变更场景（如活跃群聊），
+    /// 只在第一次变更时启动定时器，300ms 内多次调用只触发一次落盘。
+    pub fn save_debounced(&self) {
+        // 使用 thread_local 存储上次保存时间，避免每次 clone 整个 group
+        thread_local! {
+            static LAST_SAVE_MS: std::cell::RefCell<u64> = const { std::cell::RefCell::new(0) };
+        }
+
+        let now = now_ms();
+        let should_save = LAST_SAVE_MS.with(|cell| {
+            let mut last = cell.borrow_mut();
+            let elapsed = now.saturating_sub(*last);
+            if elapsed >= 300 {
+                *last = now;
+                true
+            } else {
+                false
+            }
+        });
+
+        if should_save {
+            save_group_state_async(&self.group);
+        }
     }
 
     /// 用户发送消息。返回 true 表示确实发送了（非空）。

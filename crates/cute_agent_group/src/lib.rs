@@ -698,7 +698,23 @@ impl AgentGroup {
                 && msg.timestamp_ms.saturating_sub(last.timestamp_ms) < 5_000;
             if dup {
                 // 抓真凶：第 2 条起打调用栈，定位是哪个上层路径在短时内连调 push_message。
-                // （backtrace 开销只在命中去重时产生，不影响正常热路径。）
+                // （backtrace 开销只在命中去重时产生，且采样以降低热路径开销。）
+                thread_local! {
+                    static DUP_COUNT: std::cell::RefCell<u32> = const { std::cell::RefCell::new(0) };
+                }
+                let should_capture = DUP_COUNT.with(|cell| {
+                    let mut count = cell.borrow_mut();
+                    *count = count.saturating_add(1);
+                    // 每 10 次重复消息只捕获 1 次 backtrace
+                    *count % 10 == 0
+                });
+
+                let bt = if should_capture {
+                    format!("{}", std::backtrace::Backtrace::force_capture())
+                } else {
+                    "<sampled: skipped to reduce overhead>".to_string()
+                };
+
                 log::warn!(
                     target: "agent_group",
                     "push_message_dedup sender={:?} seq_hint={} ts={} delta_ms={} content_head={} bt={}",
@@ -707,7 +723,7 @@ impl AgentGroup {
                     msg.timestamp_ms,
                     msg.timestamp_ms.saturating_sub(last.timestamp_ms),
                     msg.content.chars().take(30).collect::<String>(),
-                    std::backtrace::Backtrace::force_capture()
+                    bt
                 );
                 return;
             }
