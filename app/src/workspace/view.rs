@@ -7869,7 +7869,7 @@ impl Workspace {
         //（cute 会话来自 history_model，外部 agent 会话来自全局缓存扫描）
         let history_model = BlocklistAIHistoryModel::as_ref(ctx);
         let cache = crate::ai::blocklist::external_agent_scanner::global_cache();
-        cache.ensure_scan_started(ctx.background_executor().clone());
+        cache.ensure_scan_started();
 
         /// 统一的会话条目，便于混合排序
         struct DirSession {

@@ -28,18 +28,6 @@ impl TerminalView {
         }
         // 锁已释放，可以安全调用 terminal_title_from_shell
 
-        // 「只改一次」：agent 会话第一次解析出真实会话名后锁定，后续
-        // 对话轮次/同目录新会话都不再改变标题。锁定的标题跳过全部
-        // 兜底链直接返回。
-        if let Some(locked) = self
-            .locked_agent_tab_title
-            .borrow()
-            .as_ref()
-            .filter(|t| !t.trim().is_empty())
-        {
-            return locked.clone();
-        }
-
         // Cute: agent 会话页签优先显示会话名（与 vertical_tabs 的
         // preferred_agent_tab_titles 对齐），没有会话名才退回目录名。
         // 优先级：cute 内置会话标题 → CLI agent 会话上下文（插件事件上报的
@@ -49,7 +37,6 @@ impl TerminalView {
             .selected_conversation_display_title(ctx)
             .filter(|t| !t.trim().is_empty())
         {
-            self.lock_agent_tab_title(&conversation_title);
             return conversation_title;
         }
 
@@ -59,7 +46,6 @@ impl TerminalView {
                 .display_title()
                 .filter(|t: &String| !t.trim().is_empty())
             {
-                self.lock_agent_tab_title(&title);
                 return title;
             }
             if let Some(session_id) = cli_session
@@ -71,8 +57,7 @@ impl TerminalView {
                 let cache = crate::ai::blocklist::external_agent_scanner::global_cache();
                 if let Some(title) = cache.session_title_by_id(session_id) {
                     // 标题是原文截断时触发 AI 总结升级（异步，下次渲染生效）
-                    cache.request_title_summary(ctx.background_executor().clone(), session_id);
-                    self.lock_agent_tab_title(&title);
+                    cache.request_title_summary(session_id);
                     return title;
                 }
             }
@@ -82,7 +67,7 @@ impl TerminalView {
             // 正在跑的会话——第一次对话落盘后（JSONL 更新）才存在这样的
             // 会话，因此刚启动还没对话时不会误匹配到上一次的旧会话。
             let cache = crate::ai::blocklist::external_agent_scanner::global_cache();
-            cache.ensure_scan_started(ctx.background_executor().clone());
+            cache.ensure_scan_started();
             let cwd = self
                 .pwd()
                 .map(PathBuf::from)
@@ -95,11 +80,7 @@ impl TerminalView {
                 ) {
                     if !latest.title.trim().is_empty() {
                         // 标题是原文截断时触发 AI 总结升级（异步，下次渲染生效）
-                        cache.request_title_summary(
-                            ctx.background_executor().clone(),
-                            &latest.session_id,
-                        );
-                        self.lock_agent_tab_title(&latest.title);
+                        cache.request_title_summary(&latest.session_id);
                         return latest.title;
                     }
                 }
@@ -109,7 +90,6 @@ impl TerminalView {
         // 兜底：插件未上报 session_id 时（claude 未装 cute 插件），从终端
         // 命令块里解析 `<agent> -r <session_id>` 恢复命令，反查会话标题。
         if let Some(title) = self.title_from_agent_launch_command() {
-            self.lock_agent_tab_title(&title);
             return title;
         }
 
