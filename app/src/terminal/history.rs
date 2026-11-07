@@ -2,10 +2,10 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use chrono::{DateTime, Local, TimeZone as _};
-use futures::Future;
-use serde::{Deserialize, Serialize};
 use cute_core::command::ExitCode;
 use cuteui::{AppContext, Entity, ModelContext, SingletonEntity};
+use futures::Future;
+use serde::{Deserialize, Serialize};
 
 use super::model::block::{AgentInteractionMetadata, Block, SerializedAIMetadata, SerializedBlock};
 use super::shell::ShellType;
@@ -21,6 +21,11 @@ use crate::workflows::{WorkflowId, WorkflowSource, WorkflowType};
 
 mod up_arrow;
 pub use up_arrow::UpArrowHistoryConfig;
+
+/// 每个 ShellHost 的历史命令上限，避免无限积累导致内存泄漏和性能下降
+const MAX_HISTORY_ENTRIES_PER_HOST: usize = 10_000;
+/// 会话 skip indices 上限，避免过期会话索引积累
+const MAX_SESSION_SKIP_INDICES: usize = 1_000;
 
 /// Data model for a history command persisted to sqlite, used as an intermediate representation
 /// between the sqlite schema (sqlite::model::Command) and the [`History`] model.
@@ -758,13 +763,13 @@ impl History {
     /// the given commands once the read is complete. Otherwise, synchronously appends the given
     /// commands.
     pub fn append_commands(&mut self, session_id: SessionId, commands: Vec<HistoryEntry>) {
-        let Some(shell_host) = self.session_id_to_shell_host.get(&session_id) else {
+        let Some(shell_host) = self.session_id_to_shell_host.get(&session_id).cloned() else {
             log::warn!("ShellHost should be populated in the map for all bootstrapped sessions.");
             return;
         };
         match self
             .read_history_file_state
-            .get_mut(shell_host)
+            .get_mut(&shell_host)
             .expect("ReadHistoryFileState should exist for session.")
         {
             ReadHistoryFileState::InProgress {
@@ -787,14 +792,14 @@ impl History {
                     }
                 }
 
-                let Some(history_file_commands) = self.history_file_commands.get(shell_host) else {
+                let Some(history_file_commands) = self.history_file_commands.get(&shell_host) else {
                     log::warn!(
                         "history_file_commands should be set if ReadHistoryFileState is Done."
                     );
                     return;
                 };
 
-                let Some(session_commands) = self.session_commands.get_mut(shell_host) else {
+                let Some(session_commands) = self.session_commands.get_mut(&shell_host) else {
                     log::warn!("session_commands should be set if ReadHistoryFileState is Done.");
                     return;
                 };
@@ -822,6 +827,46 @@ impl History {
                     let entry = skip_indices.entry(session_id).or_default();
                     entry.insert(last_index + idx + 1);
                 }
+                
+                // 清理过期数据：限制 session_commands 和 skip_indices 的数量
+                self.cleanup_old_history(&shell_host, session_id);
+            }
+        }
+    }
+    
+    /// 清理过期的历史命令，避免无限积累
+    fn cleanup_old_history(&mut self, shell_host: &ShellHost, _current_session_id: SessionId) {
+        // 1. 限制 session_commands 数量
+        if let Some(session_cmds) = self.session_commands.get_mut(shell_host) {
+            if session_cmds.len() > MAX_HISTORY_ENTRIES_PER_HOST {
+                let to_remove = session_cmds.len() - MAX_HISTORY_ENTRIES_PER_HOST;
+                session_cmds.drain(0..to_remove);
+                log::debug!(
+                    "[history] 清理 {} 条过期命令，剩余 {}",
+                    to_remove,
+                    session_cmds.len()
+                );
+                // 同时调整所有会话的 skip_indices
+                for (_, indices) in self.session_skip_indices.iter_mut() {
+                    *indices = indices.iter().filter(|&&idx| idx >= to_remove)
+                        .map(|&idx| idx - to_remove)
+                        .collect();
+                }
+            }
+        }
+        
+        // 2. 清理过期会话的 skip_indices
+        if self.session_skip_indices.len() > MAX_SESSION_SKIP_INDICES {
+            let active_sessions: HashSet<_> = self.session_id_to_shell_host.keys().collect();
+            let before = self.session_skip_indices.len();
+            self.session_skip_indices.retain(|sid, _| active_sessions.contains(sid));
+            let after = self.session_skip_indices.len();
+            if before != after {
+                log::debug!(
+                    "[history] 清理 {} 个过期会话索引，剩余 {}",
+                    before - after,
+                    after
+                );
             }
         }
     }
@@ -957,4 +1002,3 @@ impl History {
         }
     }
 }
-

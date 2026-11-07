@@ -151,14 +151,7 @@ impl ExternalAgentCache {
             Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner(),
         };
         let result = guard.get(dir).cloned().unwrap_or_default();
-        // 渲染路径每帧调用，降为 debug 避免 INFO 日志刷屏
-        log::debug!(
-            "[external_agent] 查询 {:?} → 命中 {} 条 (缓存 key 数={}, 该 key 精确匹配={})",
-            dir,
-            result.len(),
-            guard.len(),
-            guard.contains_key(dir)
-        );
+        // 渲染路径每帧调用，移除日志避免开销
         result
     }
 
@@ -262,7 +255,15 @@ impl ExternalAgentCache {
     /// （title_needs_summary）时调用：后台用 `claude -p` 把原文压成
     /// ≤12 字标题回写缓存，下次渲染自然拿到短标题。已在总结中或
     /// 已总结过的会话直接跳过。
-    pub fn request_title_summary(&self, session_id: &str) {
+    ///
+    /// 总结任务跑在 background executor（线程池）上——此前每次都裸起
+    /// OS 线程，多页签多会话时线程堆积。executor 由调用方传入（渲染
+    /// 路径拿得到 AppContext）。
+    pub fn request_title_summary(
+        &self,
+        executor: std::sync::Arc<cuteui::r#async::executor::Background>,
+        session_id: &str,
+    ) {
         // 收集与标记在一次加锁内完成，避免渲染路径高帧率下两帧并发
         // 调用各自收集到一份 pending（竞态导致重复总结）。
         // try_lock：本方法在渲染路径调用，锁被后台线程持有时直接跳过
@@ -298,9 +299,17 @@ impl ExternalAgentCache {
             return;
         }
         let cache = self.by_dir.clone();
-        std::thread::spawn(move || {
-            summarize_pending_titles(&cache, pending);
-        });
+        executor
+            .spawn(async move {
+                // claude -p 是阻塞子进程调用，放 spawn_blocking 池
+                let cache = cache.clone();
+                tokio::task::spawn_blocking(move || {
+                    summarize_pending_titles(&cache, pending);
+                })
+                .await
+                .ok();
+            })
+            .detach();
     }
 }
 
@@ -318,7 +327,13 @@ impl ExternalAgentCache {
     /// 若从未扫描过，立即启动一次后台全量扫描；之后不再周期重扫——
     /// 新会话/新写入完全由文件监听（start_file_watcher）增量更新。
     /// 旧实现每 30s 全量重扫所有历史会话文件，多 agent 时 IO 风暴卡死 UI。
-    pub fn ensure_scan_started(&self) {
+    ///
+    /// 扫描任务跑在 background executor（线程池）上，executor 由调用方
+    /// 传入（调用点都在渲染/事件路径，拿得到 AppContext）。
+    pub fn ensure_scan_started(
+        &self,
+        executor: std::sync::Arc<cuteui::r#async::executor::Background>,
+    ) {
         let last_complete = match self.last_scan_complete.lock() {
             Ok(g) => g,
             Err(e) => e.into_inner(),
@@ -339,117 +354,147 @@ impl ExternalAgentCache {
         *scanning = true;
         drop(last_complete);
         drop(scanning);
-        self.scan_in_background_inner();
+        self.scan_in_background_inner(executor);
     }
 
-    fn scan_in_background_inner(&self) {
+    fn scan_in_background_inner(
+        &self,
+        executor: std::sync::Arc<cuteui::r#async::executor::Background>,
+    ) {
         let cache = self.by_dir.clone();
         let last_complete = self.last_scan_complete.clone();
         let scanning = self.scanning.clone();
-        std::thread::spawn(move || {
-            log::info!("[external_agent] 后台扫描线程启动");
-            let scanner = ExternalAgentScanner::new();
-            let result = scanner.scan_all();
-            let total = result.values().map(|v| v.len()).sum::<usize>();
-            log::info!(
-                "[external_agent] 扫描完成，目录数={} 总会话数={}",
-                result.len(),
-                total
-            );
-            // 容错写回：锁毒化也能更新缓存。
-            // 防泄漏：全量重扫每 30s 一次，scan_all 会把已总结标题的会话
-            // 重新解析回「待总结」状态（title_needs_summary=true），若直接
-            // 整体覆盖缓存，已总结的会话每轮重扫都会再触发一次 claude -p
-            // 总结，进程堆积拖垮系统。写回前先收集旧缓存里已总结完成的
-            // (session_id, agent_type) → title，合并保留。
-            let summarized: std::collections::HashMap<(String, String), String> = {
-                let guard = match cache.lock() {
-                    Ok(g) => g,
-                    Err(e) => e.into_inner(),
-                };
-                guard
-                    .values()
-                    .flatten()
-                    .filter(|s| !s.title_needs_summary && s.title_retry_count == 0)
-                    .map(|s| {
-                        (
-                            (s.session_id.clone(), s.agent_type.clone()),
-                            s.title.clone(),
-                        )
-                    })
-                    .collect()
-            };
-            let mut result = result;
-            for sessions in result.values_mut() {
-                for session in sessions.iter_mut() {
-                    if let Some(title) =
-                        summarized.get(&(session.session_id.clone(), session.agent_type.clone()))
-                    {
-                        session.title = title.clone();
-                        session.title_needs_summary = false;
-                        session.title_retry_count = 0;
-                    }
-                }
-            }
-            match cache.lock() {
-                Ok(mut g) => {
-                    log::info!("[external_agent] 写回缓存，key 数={}", result.len());
-                    *g = result;
-                }
-                Err(e) => *e.into_inner() = result,
-            }
-            // 重建 session_id → 标题 二级索引（渲染路径 O(1) 反查用）
-            global_cache().rebuild_title_index();
-            // 对「标题取自尾部最新用户消息」的会话做 AI 总结，把长对话
-            // 原文截断压成 ≤12 字标题（fail-open，失败保留原文截断）。
-            let pending: Vec<(String, String, String)> = match cache.lock() {
-                Ok(g) => g
-                    .values()
-                    .flatten()
-                    .filter(|s| s.title_needs_summary)
-                    .map(|s| (s.session_id.clone(), s.agent_type.clone(), s.title.clone()))
-                    .collect(),
-                Err(e) => e
-                    .into_inner()
-                    .values()
-                    .flatten()
-                    .filter(|s| s.title_needs_summary)
-                    .map(|s| (s.session_id.clone(), s.agent_type.clone(), s.title.clone()))
-                    .collect(),
-            };
-            // 按 (session_id, agent_type) 去重（同一会话出现在多个目录）
-            let mut seen = std::collections::HashSet::new();
-            let pending: Vec<_> = pending
-                .into_iter()
-                .filter(|(id, agent, _)| seen.insert((id.clone(), agent.clone())))
-                .collect();
-            if !pending.is_empty() {
-                log::info!("[external_agent] {} 个会话标题待 AI 总结", pending.len());
-                summarize_pending_titles(&cache, pending);
-            }
-            // 标题仍是 fallback 的会话（刚落盘、还没有真实用户消息）不再起
-            // 轮询线程重捞——事件驱动：该会话下一次 JSONL 写入事件会触发
-            // watcher 的 retry>0 分支立即重读尾部（见 start_file_watcher）。
-            // 标记扫描完成时间，释放 scanning 标记
-            let now = SystemTime::now();
-            match last_complete.lock() {
-                Ok(mut g) => *g = Some(now),
-                Err(e) => *e.into_inner() = Some(now),
-            }
-            match scanning.lock() {
-                Ok(mut g) => *g = false,
-                Err(e) => *e.into_inner() = false,
-            }
-            // 扫描完成后启动文件监听（只启一次），新会话写入即时增量更新
-            start_file_watcher(cache);
-        });
+        // 扫描是阻塞 IO（read_dir + 文件 head/tail），放 spawn_blocking 池。
+        // 一次扫描只占一个池线程；scan_all 内部的 per-source 并行仍用
+        // std::thread::scope（短生命周期、随扫描结束回收，不堆积）。
+        let outer_executor = executor.clone();
+        executor
+            .spawn(async move {
+                let cache = cache.clone();
+                let last_complete = last_complete.clone();
+                let scanning = scanning.clone();
+                let executor = outer_executor.clone();
+                tokio::task::spawn_blocking(move || {
+                    scan_and_write_back(cache, last_complete, scanning, executor);
+                })
+                .await
+                .ok();
+            })
+            .detach();
     }
+}
+
+/// 一次全量扫描的完整流程（原 scan_in_background_inner 线程体）。
+/// 在 background executor 的 spawn_blocking 线程上执行。
+fn scan_and_write_back(
+    cache: Arc<Mutex<HashMap<PathBuf, Vec<ExternalAgentSession>>>>,
+    last_complete: Arc<Mutex<Option<SystemTime>>>,
+    scanning: Arc<Mutex<bool>>,
+    executor: std::sync::Arc<cuteui::r#async::executor::Background>,
+) {
+    log::debug!("[external_agent] 后台扫描线程启动");
+    let scanner = ExternalAgentScanner::new();
+    let result = scanner.scan_all();
+    let total = result.values().map(|v| v.len()).sum::<usize>();
+    log::info!(
+        "[external_agent] 扫描完成: {} 目录, {} 会话",
+        result.len(),
+        total
+    );
+    // 容错写回：锁毒化也能更新缓存。
+    // 防泄漏：全量重扫每 30s 一次，scan_all 会把已总结标题的会话
+    // 重新解析回「待总结」状态（title_needs_summary=true），若直接
+    // 整体覆盖缓存，已总结的会话每轮重扫都会再触发一次 claude -p
+    // 总结，进程堆积拖垮系统。写回前先收集旧缓存里已总结完成的
+    // (session_id, agent_type) → title，合并保留。
+    let summarized: std::collections::HashMap<(String, String), String> = {
+        let guard = match cache.lock() {
+            Ok(g) => g,
+            Err(e) => e.into_inner(),
+        };
+        guard
+            .values()
+            .flatten()
+            .filter(|s| !s.title_needs_summary && s.title_retry_count == 0)
+            .map(|s| {
+                (
+                    (s.session_id.clone(), s.agent_type.clone()),
+                    s.title.clone(),
+                )
+            })
+            .collect()
+    };
+    let mut result = result;
+    for sessions in result.values_mut() {
+        for session in sessions.iter_mut() {
+            if let Some(title) =
+                summarized.get(&(session.session_id.clone(), session.agent_type.clone()))
+            {
+                session.title = title.clone();
+                session.title_needs_summary = false;
+                session.title_retry_count = 0;
+            }
+        }
+    }
+    match cache.lock() {
+        Ok(mut g) => {
+            *g = result;
+        }
+        Err(e) => *e.into_inner() = result,
+    }
+    // 重建 session_id → 标题 二级索引（渲染路径 O(1) 反查用）
+    global_cache().rebuild_title_index();
+    // 对「标题取自尾部最新用户消息」的会话做 AI 总结，把长对话
+    // 原文截断压成 ≤12 字标题（fail-open，失败保留原文截断）。
+    let pending: Vec<(String, String, String)> = match cache.lock() {
+        Ok(g) => g
+            .values()
+            .flatten()
+            .filter(|s| s.title_needs_summary)
+            .map(|s| (s.session_id.clone(), s.agent_type.clone(), s.title.clone()))
+            .collect(),
+        Err(e) => e
+            .into_inner()
+            .values()
+            .flatten()
+            .filter(|s| s.title_needs_summary)
+            .map(|s| (s.session_id.clone(), s.agent_type.clone(), s.title.clone()))
+            .collect(),
+    };
+    // 按 (session_id, agent_type) 去重（同一会话出现在多个目录）
+    let mut seen = std::collections::HashSet::new();
+    let pending: Vec<_> = pending
+        .into_iter()
+        .filter(|(id, agent, _)| seen.insert((id.clone(), agent.clone())))
+        .collect();
+    if !pending.is_empty() {
+        log::debug!("[external_agent] {} 个会话标题待 AI 总结", pending.len());
+        summarize_pending_titles(&cache, pending);
+    }
+    // 标题仍是 fallback 的会话（刚落盘、还没有真实用户消息）不再起
+    // 轮询线程重捞——事件驱动：该会话下一次 JSONL 写入事件会触发
+    // watcher 的 retry>0 分支立即重读尾部（见 start_file_watcher）。
+    // 标记扫描完成时间，释放 scanning 标记
+    let now = SystemTime::now();
+    match last_complete.lock() {
+        Ok(mut g) => *g = Some(now),
+        Err(e) => *e.into_inner() = Some(now),
+    }
+    match scanning.lock() {
+        Ok(mut g) => *g = false,
+        Err(e) => *e.into_inner() = false,
+    }
+    // 扫描完成后启动文件监听（只启一次），新会话写入即时增量更新
+    start_file_watcher(cache, executor);
 }
 
 /// 启动文件监听线程，监听所有 agent 的 projects 目录。
 /// 收到 JSONL 变化事件后只解析那一个文件，增量更新缓存。
 /// 用 std::sync::OnceLock 保证只启动一次。
-fn start_file_watcher(cache: Arc<Mutex<HashMap<PathBuf, Vec<ExternalAgentSession>>>>) {
+fn start_file_watcher(
+    cache: Arc<Mutex<HashMap<PathBuf, Vec<ExternalAgentSession>>>>,
+    executor: std::sync::Arc<cuteui::r#async::executor::Background>,
+) {
     static STARTED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
     if STARTED.set(()).is_err() {
         return; // 已经启动过
@@ -590,9 +635,16 @@ fn start_file_watcher(cache: Arc<Mutex<HashMap<PathBuf, Vec<ExternalAgentSession
                             session.agent_type.clone(),
                             session.title.clone(),
                         )];
-                        std::thread::spawn(move || {
-                            summarize_pending_titles(&cache_clone, pending);
-                        });
+                        // 跑在 background executor 的 spawn_blocking 池上：
+                        // claude -p 是阻塞子进程调用，此前每次裸起 OS 线程，
+                        // 高频写入时线程堆积。
+                        executor.spawn(async move {
+                            tokio::task::spawn_blocking(move || {
+                                summarize_pending_titles(&cache_clone, pending);
+                            })
+                            .await
+                            .ok();
+                        }).detach();
                     }
                     // 标题仍是 fallback 的会话：文件刚有新写入（用户发起了新
                     // 对话），立即重读尾部捞标题——事件驱动的重捞路径（旧的
@@ -625,41 +677,46 @@ fn start_file_watcher(cache: Arc<Mutex<HashMap<PathBuf, Vec<ExternalAgentSession
                                 global_cache()
                                     .update_title_index_entry(&session.session_id, &title);
                             }
-                            std::thread::spawn(move || {
-                                let summarized = summarize_title_via_claude(
-                                    &text.chars().take(200).collect::<String>(),
-                                )
-                                .unwrap_or_else(|e| {
-                                    log::debug!(
-                                        "[external_agent] watcher 标题 AI 总结失败: {e:#}"
-                                    );
-                                    title.clone()
-                                });
-                                let final_title = if summarized.is_empty() {
-                                    title
-                                } else {
-                                    summarized
-                                };
-                                let mut guard = match cache_clone.lock() {
-                                    Ok(g) => g,
-                                    Err(e) => e.into_inner(),
-                                };
-                                for dir_sessions in guard.values_mut() {
-                                    for s in dir_sessions.iter_mut() {
-                                        if s.session_id == session_id
-                                            && s.agent_type == agent_type
-                                        {
-                                            s.title = final_title.clone();
-                                            s.title_needs_summary = false;
+                            // 同上：跑 spawn_blocking 池，不裸起线程
+                            executor.spawn(async move {
+                                tokio::task::spawn_blocking(move || {
+                                    let summarized = summarize_title_via_claude(
+                                        &text.chars().take(200).collect::<String>(),
+                                    )
+                                    .unwrap_or_else(|e| {
+                                        log::debug!(
+                                            "[external_agent] watcher 标题 AI 总结失败: {e:#}"
+                                        );
+                                        title.clone()
+                                    });
+                                    let final_title = if summarized.is_empty() {
+                                        title
+                                    } else {
+                                        summarized
+                                    };
+                                    let mut guard = match cache_clone.lock() {
+                                        Ok(g) => g,
+                                        Err(e) => e.into_inner(),
+                                    };
+                                    for dir_sessions in guard.values_mut() {
+                                        for s in dir_sessions.iter_mut() {
+                                            if s.session_id == session_id
+                                                && s.agent_type == agent_type
+                                            {
+                                                s.title = final_title.clone();
+                                                s.title_needs_summary = false;
+                                            }
                                         }
                                     }
-                                }
-                                global_cache()
-                                    .update_title_index_entry(&session_id, &final_title);
-                                log::debug!(
-                                    "[external_agent] watcher 标题重捞成功: {session_id} → {final_title}"
-                                );
-                            });
+                                    global_cache()
+                                        .update_title_index_entry(&session_id, &final_title);
+                                    log::debug!(
+                                        "[external_agent] watcher 标题重捞成功: {session_id} → {final_title}"
+                                    );
+                                })
+                                .await
+                                .ok();
+                            }).detach();
                         }
                     }
                 }
@@ -930,7 +987,36 @@ impl ExternalAgentScanner {
                 .into_inner()
                 .insert(file_path.to_path_buf(), (last_modified, session.clone())),
         };
+        
+        // 定期清理过期缓存条目（文件不存在或超过24小时未访问）
+        cleanup_parse_cache();
+        
         Some(session)
+    }
+}
+
+/// 清理过期的 parse_cache 条目，避免内存泄漏
+fn cleanup_parse_cache() {
+    use std::time::Duration;
+    
+    let mut cache = match parse_cache().lock() {
+        Ok(g) => g,
+        Err(e) => e.into_inner(),
+    };
+    
+    let now = SystemTime::now();
+    let before = cache.len();
+    cache.retain(|path, (mtime, _)| {
+        // 文件不存在或修改时间超过24小时则删除
+        path.exists() && mtime.elapsed().unwrap_or(Duration::MAX) < Duration::from_secs(86400)
+    });
+    let after = cache.len();
+    if before != after {
+        log::debug!(
+            "[external_agent] 清理 {} 个过期缓存条目，剩余 {}",
+            before - after,
+            after
+        );
     }
 }
 
@@ -1300,7 +1386,8 @@ mod tests {
             let path = root
                 .join("claude/projects/-Users-test-project")
                 .join(format!("{id}.jsonl"));
-            let time = std::time::SystemTime::now() - std::time::Duration::from_secs(10000 - i as u64);
+            let time =
+                std::time::SystemTime::now() - std::time::Duration::from_secs(10000 - i as u64);
             let f = std::fs::File::options().append(true).open(&path).unwrap();
             f.set_modified(time).unwrap();
         }
@@ -1315,7 +1402,10 @@ mod tests {
         );
         // 最新的在前 100 个里，最旧的 5 个被滚动挤掉
         let ids: Vec<&str> = sessions.iter().map(|s| s.session_id.as_str()).collect();
-        assert!(!ids.contains(&"session-0000".to_string().as_str()) || MAX_SESSIONS_PER_PROJECT_DIR >= 105);
+        assert!(
+            !ids.contains(&"session-0000".to_string().as_str())
+                || MAX_SESSIONS_PER_PROJECT_DIR >= 105
+        );
         assert!(ids.contains(&"session-0104"));
 
         let _ = std::fs::remove_dir_all(&root);
@@ -1348,8 +1438,11 @@ mod tests {
         // 篡改解析缓存标题（模拟「未重读文件」的观测点）
         {
             let mut cache = parse_cache().lock().unwrap();
-            let (path, (mtime, mut session)) =
-                cache.iter().next().map(|(k, v)| (k.clone(), v.clone())).unwrap();
+            let (path, (mtime, mut session)) = cache
+                .iter()
+                .next()
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .unwrap();
             session.title = "TAMPERED".to_string();
             cache.insert(path, (mtime, session));
         }
@@ -1373,7 +1466,10 @@ mod tests {
         assert!(cache.session_title_by_id("no-such-id").is_none());
 
         cache.update_title_index_entry("sess-1", "修复登录bug");
-        assert_eq!(cache.session_title_by_id("sess-1").as_deref(), Some("修复登录bug"));
+        assert_eq!(
+            cache.session_title_by_id("sess-1").as_deref(),
+            Some("修复登录bug")
+        );
 
         // 空标题：移除索引项（fallback 标题不应被索引命中）
         cache.update_title_index_entry("sess-1", "  ");
