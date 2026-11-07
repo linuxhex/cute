@@ -41,6 +41,7 @@ impl TerminalView {
         }
 
         if let Some(cli_session) = CLIAgentSessionsModel::as_ref(ctx).session(self.id()) {
+            // 优先使用插件事件上报的实时标题（query/summary）
             if let Some(title) = cli_session
                 .session_context
                 .display_title()

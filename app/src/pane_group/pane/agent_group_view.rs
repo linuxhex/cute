@@ -1567,12 +1567,17 @@ impl AgentGroupView {
             .finish();
 
             // 角色标题（协调者 / 产品经理 / 前端工程师 ...）+ 非 Waiting 状态文字。
-            // 不再拼 harness 段：8 个成员全是 claude，写出来是纯噪音，且 220px 限宽下放不下。
+            // 当 harness 不是默认 claude 时，追加 harness 标识（如 OpenBot / Codex）。
             let title = item.title.clone();
-            let subtitle = if status_label.is_empty() {
-                title
+            let harness_suffix = if item.harness_type != "claude" && !item.harness_type.is_empty() {
+                format!(" [{}]", item.harness_type)
             } else {
-                format!("{title} · {status_label}")
+                String::new()
+            };
+            let subtitle = if status_label.is_empty() {
+                format!("{title}{harness_suffix}")
+            } else {
+                format!("{title}{harness_suffix} · {status_label}")
             };
             // 状态行配色：Working→accent，Done→绿，Blocked→黄，Failed→红，其余弱化。
             let subtitle_color: cute_core::ui::theme::Fill = match item.status {

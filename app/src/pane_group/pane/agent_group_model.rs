@@ -1443,8 +1443,11 @@ impl AgentGroupModel {
         if self.group.find_member_by_name(&new_name).is_some() {
             return Err(SpawnError::NameCollision);
         }
-        // 5) 插入：复用已有 add_worker，harness 统一 claude。
-        let id = self.group.add_worker(new_name.clone(), "claude".to_string(), now_ms());
+        // 5) 插入：复用已有 add_worker，harness 使用群的默认 harness（支持 openbot 等多 harness 协作）。
+        let default_harness = self.group.default_harness.clone();
+        let id = self
+            .group
+            .add_worker(new_name.clone(), default_harness, now_ms());
         // 6) 立刻按新 member_id 建空 session 槽（§11.5 并发约束 2：禁止复用基底 resume）。
         //    不预填 uuid——首次回合 session_id_for 返回 None，调用方用 --session-id 新建。
         self.session_ids.entry(id).or_insert_with(|| String::new());
@@ -1598,6 +1601,8 @@ pub struct MemberRosterItem {
     pub busy: bool,
     /// `instance_index==1 && role_base==name`。门禁签发 UI 只标基底（放行权独占，§11.4）。
     pub is_base: bool,
+    /// harness 类型（"claude" / "openbot" / "codex" 等）。
+    pub harness_type: String,
 }
 
 impl MemberRosterItem {
@@ -1623,6 +1628,7 @@ impl MemberRosterItem {
             status: m.status,
             busy,
             is_base,
+            harness_type: m.harness_type.clone(),
         }
     }
 }

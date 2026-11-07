@@ -92,7 +92,10 @@ fn is_symbol_candidate(tok: &str) -> bool {
         return false;
     }
     let mut chars = tok.chars();
-    let first = chars.next().unwrap();
+    let first = match chars.next() {
+        Some(c) => c,
+        None => return false, // 防御性检查：理论上不会到达（len >= 3）
+    };
     if !(first.is_ascii_alphabetic() || first == '_') {
         return false;
     }

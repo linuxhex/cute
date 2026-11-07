@@ -403,6 +403,11 @@ fn default_next_seq() -> u64 {
     1
 }
 
+/// 旧存档缺 `AgentGroup.default_harness` 时的 serde 默认：回落 "claude"。
+fn default_harness() -> String {
+    "claude".to_string()
+}
+
 /// 一个 Agent 群：一个协调者 + 动态 worker 集合。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AgentGroup {
@@ -437,6 +442,10 @@ pub struct AgentGroup {
     /// 默认使用的 cwork 技能列表（如 ["cwork-do", "cwork-implement"]）。
     /// 所有成员在群内工作时默认使用这些技能。
     pub default_skills: Vec<String>,
+    /// 默认 harness 类型（如 "claude" / "openbot"）。
+    /// 扩编 worker 时若未指定 harness，则使用此默认值。
+    #[serde(default = "default_harness")]
+    pub default_harness: String,
     /// 活跃任务列表。
     pub active_tasks: Vec<AgentTask>,
     /// 上下文预算；旧存档缺字段 → serde default。
@@ -546,6 +555,9 @@ impl AgentGroup {
         shared_worktree_id: Option<String>,
         now_ms: u64,
     ) -> Self {
+        // 默认 harness 与协调者一致（群内成员未指定时沿用）
+        let default_harness = coordinator_harness.clone();
+        
         let mut members = HashMap::new();
         let coordinator = GroupMember::new(
             "pm".to_string(),
@@ -576,6 +588,7 @@ impl AgentGroup {
             next_seq: 1,
             revision: 0,
             default_skills,
+            default_harness,
             active_tasks: Vec::new(),
             context_budget: ContextBudget::default(),
             created_at: now_ms,
