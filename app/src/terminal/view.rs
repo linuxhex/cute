@@ -54,7 +54,6 @@ use std::rc::Rc;
 use std::str::FromStr;
 use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
-use std::thread::JoinHandle;
 use std::time::Duration;
 
 use crate::session_ids::{
@@ -2322,7 +2321,7 @@ pub struct TerminalView {
     bookmarked_blocks: HashMap<BlockIndex, MouseStateHandle>,
 
     #[cfg_attr(not(feature = "local_fs"), allow(dead_code))]
-    file_link_scanning_join_handle: Option<JoinHandle<()>>,
+    file_link_scanning_abort_handle: Option<futures::stream::AbortHandle>,
 
     last_focus_ts: Option<NaiveDateTime>,
     tips_completed: ModelHandle<TipsCompleted>,
@@ -3913,7 +3912,7 @@ impl TerminalView {
             background_executor: ctx.background_executor().clone(),
             inline_banners_state: Default::default(),
             bookmarked_blocks: Default::default(),
-            file_link_scanning_join_handle: None,
+            file_link_scanning_abort_handle: None,
             last_focus_ts: None,
             tips_completed: resources.tips_completed.clone(),
             privacy_settings_snapshot: privacy_settings_handle.as_ref(ctx).get_snapshot(ctx),
@@ -5786,6 +5785,19 @@ impl TerminalView {
         drop(model);
 
         if inserted {
+            // 防止 rich_content_views 无限增长，设置上限
+            const MAX_RICH_CONTENT_VIEWS: usize = 200;
+            if self.rich_content_views.len() >= MAX_RICH_CONTENT_VIEWS {
+                // 移除最旧的 20 个，保留最近的
+                let to_remove = self.rich_content_views.len() - MAX_RICH_CONTENT_VIEWS + 20;
+                self.rich_content_views.drain(0..to_remove.min(self.rich_content_views.len()));
+                log::debug!(
+                    "[rich_content] 清理 {} 个过期视图，剩余 {}",
+                    to_remove,
+                    self.rich_content_views.len()
+                );
+            }
+            
             self.rich_content_views.push(
                 RichContent::new(usage_view, agent_view_conversation_id)
                     .with_metadata(RichContentMetadata::UsageFooter),
@@ -20933,7 +20945,9 @@ impl TerminalView {
 
         let inline_banners = self.render_inline_banners(appearance, app, model);
 
-        let mut subshell_separators = HashMap::new();
+        // 预分配 HashMap 容量，避免多次重新分配
+        let subshell_count = self.cuteify_state.get_subshell_separators().len();
+        let mut subshell_separators = HashMap::with_capacity(subshell_count);
 
         for (id, command) in self.cuteify_state.get_subshell_separators() {
             subshell_separators.insert(*id, render_subshell_separator(command.clone(), appearance));
