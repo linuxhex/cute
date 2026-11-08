@@ -15,6 +15,9 @@ mod wasm_view;
 // Agent 侧边栏 - 类似 OpenBot 的频道列表
 pub mod agent_sidebar;
 
+// Icon Rail - OpenBot 风格的最左侧图标栏
+pub mod icon_rail;
+
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 #[cfg(feature = "local_fs")]
@@ -920,6 +923,8 @@ pub struct Workspace {
     /// Agent 侧边栏 - 类似 OpenBot 的频道列表
     agent_sidebar_open: bool,
     agent_sidebar_view: ViewHandle<crate::workspace::view::agent_sidebar::AgentSidebarView>,
+    /// Icon Rail - OpenBot 风格的最左侧图标栏
+    icon_rail_view: ViewHandle<crate::workspace::view::icon_rail::IconRailView>,
     /// orchestration cards' "New API key…" flow. Cloud mode renders the
     /// FTUX view inline and does not use this.
     create_auth_secret_modal: Option<ViewHandle<Modal<AuthSecretFtuxView>>>,
@@ -2689,6 +2694,11 @@ impl Workspace {
             },
         );
 
+        // Icon Rail - OpenBot 风格的最左侧图标栏
+        let icon_rail_view = ctx.add_typed_action_view(|_ctx| {
+            crate::workspace::view::icon_rail::IconRailView::new()
+        });
+
         let right_panel_view = ctx.add_typed_action_view(|ctx| {
             RightPanelView::new(working_directories_model.clone(), ctx)
         });
@@ -3006,6 +3016,7 @@ impl Workspace {
             shown_staging_banner_count: 0,
             agent_sidebar_open: false,
             agent_sidebar_view,
+            icon_rail_view,
 
             #[cfg(target_family = "wasm")]
             open_in_cute_button,
@@ -19157,6 +19168,13 @@ impl Workspace {
                 );
             }
         }
+
+        // Icon Rail - OpenBot 风格的最左侧图标栏（始终显示）
+        if prev_panel_added {
+            panels_view.add_child(Self::render_panel_separator(app));
+        }
+        panels_view.add_child(ChildView::new(&self.icon_rail_view).finish());
+        prev_panel_added = true;
 
         // Agent 侧边栏 - 类似 OpenBot 的频道列表
         if self.agent_sidebar_open {
