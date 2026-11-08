@@ -362,6 +362,10 @@ pub enum RightPanelEvent {
     },
 }
 
+use crate::workspace::view::agent_sidebar::{AgentSidebarView, AgentSidebarAction};
+// use crate::workspace::view::conversation_settings::{ConversationSettingsView, ConversationSettingsAction};
+use crate::ai::agent_conversations_model::AgentConversationsModel;
+
 pub struct RightPanelView {
     resizable_state_handle: ResizableStateHandle,
     close_button_mouse_state: MouseStateHandle,
@@ -377,6 +381,8 @@ pub struct RightPanelView {
     code_review_session_env: Option<CodeReviewSessionEnv>,
     is_agent_management_view_open: bool,
     panel_position: super::PanelPosition,
+    // Agent sidebar view (work group list - OpenBot style channel list)
+    agent_sidebar_view: ViewHandle<AgentSidebarView>,
 }
 
 impl RightPanelView {
@@ -458,6 +464,28 @@ impl RightPanelView {
                 .on_click(|ctx| ctx.dispatch_typed_action(RightPanelAction::OpenRepository))
         });
 
+        // Create AgentSidebarView for the work group list (OpenBot-style channel list)
+        let agent_sidebar_view = ctx.add_typed_action_view(|ctx| {
+            let mut view = AgentSidebarView::new();
+            view.load_agents(ctx);
+            view
+        });
+
+        // Subscribe to AgentSidebarView events
+        ctx.subscribe_to_view(&agent_sidebar_view, |me, _, event, ctx| {
+            me.handle_agent_sidebar_event(event, ctx);
+        });
+
+        // Subscribe to AgentConversationsModel to refresh the agent list when conversations change
+        ctx.subscribe_to_model(
+            &AgentConversationsModel::handle(ctx),
+            |me, _, _event, ctx| {
+                me.agent_sidebar_view.update(ctx, |view, ctx| {
+                    view.load_agents(ctx);
+                });
+            },
+        );
+
         Self {
             resizable_state_handle,
             close_button_mouse_state: Default::default(),
@@ -472,6 +500,7 @@ impl RightPanelView {
             code_review_session_env: None,
             is_agent_management_view_open: false,
             panel_position: super::PanelPosition::Right,
+            agent_sidebar_view,
         }
     }
 
@@ -587,6 +616,40 @@ impl RightPanelView {
                 ctx.notify();
             }
             _ => {}
+        }
+    }
+
+    /// Handle events from the AgentSidebarView (work group list)
+    fn handle_agent_sidebar_event(
+        &mut self,
+        event: &AgentSidebarAction,
+        ctx: &mut ViewContext<Self>,
+    ) {
+        match event {
+            AgentSidebarAction::SelectAgent { entry_id } => {
+                log::info!("Right panel: selected agent group {:?}", entry_id);
+                // Open the corresponding agent group view
+                ctx.dispatch_global_action(
+                    "root_view:workspace_action",
+                    crate::workspace::WorkspaceAction::AddAgentTab,
+                );
+            }
+            AgentSidebarAction::NewConversation => {
+                log::info!("Right panel: create agent group requested");
+                ctx.dispatch_global_action(
+                    "root_view:workspace_action",
+                    crate::workspace::WorkspaceAction::NewTabInAgentMode {
+                        entrypoint: crate::server::telemetry::AgentModeEntrypoint::AGENT_MANAGEMENT_VIEW,
+                        zero_state_prompt_suggestion_type: None,
+                    },
+                );
+            }
+            AgentSidebarAction::SearchQueryChanged(query) => {
+                log::info!("Right panel: agent group search query changed to {:?}", query);
+                self.agent_sidebar_view.update(ctx, |view, ctx| {
+                    view.search_query = query.clone();
+                });
+            }
         }
     }
 
@@ -811,88 +874,13 @@ impl RightPanelView {
     }
 
     fn render_panel_content(&self, app: &AppContext) -> Box<dyn Element> {
+        // 显示工作群列表（AgentSidebarView）
         let appearance = Appearance::as_ref(app);
-        let close_button = self.close_button(appearance, app);
+        let theme = appearance.theme();
 
-        let Some(state) = &self.code_review_state else {
-            let simple_header = self.render_simple_header(close_button);
-            return Flex::column()
-                .with_child(simple_header)
-                .with_child(
-                    Shrinkable::new(1.0, CodeReviewView::render_loading_state(appearance)).finish(),
-                )
-                .finish();
-        };
-
-        let selected_repo_path = state.selected_repo_path.as_ref().filter(|repo_path| {
-            if repo_path.is_remote() {
-                false
-            } else {
-                state.available_repos.contains(repo_path)
-            }
-        });
-
-        let Some(selected_repo_path) = selected_repo_path else {
-            let simple_header = self.render_simple_header(close_button);
-
-            #[cfg(feature = "local_fs")]
-            let no_repo_body = {
-                let open_repo_button =
-                    || Some(ChildView::new(&self.open_repository_button).finish());
-                if let Some(env) = &self.code_review_session_env {
-                    if env.is_remote {
-                        // No "Open repository" CTA when the session is remote — the
-                        // button navigates to a local folder, which is not meaningful
-                        // in a remote session.
-                        CodeReviewView::render_remote_state(appearance, None)
-                    } else if env.is_wsl {
-                        CodeReviewView::render_wsl_state(appearance, open_repo_button())
-                    } else {
-                        CodeReviewView::render_not_repo_state(appearance, open_repo_button())
-                    }
-                } else {
-                    CodeReviewView::render_not_repo_state(appearance, open_repo_button())
-                }
-            };
-
-            #[cfg(not(feature = "local_fs"))]
-            let no_repo_body = CodeReviewView::render_not_repo_state(appearance, None);
-
-            return Flex::column()
-                .with_child(simple_header)
-                .with_child(Shrinkable::new(1.0, no_repo_body).finish())
-                .finish();
-        };
-
-        let current_code_review_view = self.active_pane_group.as_ref().and_then(|pane_group| {
-            let pane_group_id = pane_group.id();
-            self.working_directories_model
-                .as_ref(app)
-                .get_code_review_view(pane_group_id, selected_repo_path)
-        });
-
-        if let Some(code_review_view) = current_code_review_view {
-            let header = if FeatureFlag::GitOperationsInCodeReview.is_enabled() {
-                self.render_header(&code_review_view, appearance, app)
-            } else {
-                self.render_header_legacy(appearance, app)
-            };
-            let code_review_content =
-                Shrinkable::new(1.0, ChildView::new(&code_review_view).finish()).finish();
-
-            Flex::column()
-                .with_child(header)
-                .with_child(code_review_content)
-                .finish()
-        } else {
-            let simple_header = self.render_simple_header(close_button);
-            Flex::column()
-                .with_child(simple_header)
-                .with_child(
-                    Shrinkable::new(1.0, CodeReviewView::render_loading_state(appearance)).finish(),
-                )
-                .finish()
-        }
+        Container::new(ChildView::new(&self.agent_sidebar_view).finish())
+            .with_background(theme.surface_1())
+            .finish()
     }
 
     #[cfg_attr(not(feature = "local_fs"), allow(dead_code))]

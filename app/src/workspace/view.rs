@@ -15,6 +15,9 @@ mod wasm_view;
 // Agent 侧边栏 - 类似 OpenBot 的频道列表（整合进现有 left_panel）
 pub mod agent_sidebar;
 
+// 会话设置面板 - 右侧边，显示当前会话的配置选项
+// pub mod conversation_settings; // 暂时注释，使用 agent_sidebar 代替
+
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 #[cfg(feature = "local_fs")]
@@ -17232,56 +17235,15 @@ impl Workspace {
             theme.sub_text_color(theme.background())
         };
 
-        // Build the button content: Diff icon + optional diff stats
-        let icon = ConstrainedBox::new(icons::Icon::Diff.to_cuteui_icon(font_color).finish())
+        // Build the button content: Settings icon (会话设置)
+        let icon = ConstrainedBox::new(icons::Icon::Settings.to_cuteui_icon(font_color).finish())
             .with_width(16.)
             .with_height(16.)
             .finish();
 
-        let show_diff_stats = *TabSettings::as_ref(ctx).show_code_review_diff_stats;
+        let label = icon;
 
-        let line_changes = if show_diff_stats {
-            self.active_tab_pane_group()
-                .as_ref(ctx)
-                .active_session_view(ctx)
-                .and_then(|tv| tv.as_ref(ctx).current_diff_line_changes(ctx))
-                .filter(|lc| {
-                    // Only show the stat badge when there are actual line-level changes
-                    // (files_changed alone, e.g. mode-only changes, is not surfaced here).
-                    lc.lines_added > 0 || lc.lines_removed > 0
-                })
-        } else {
-            None
-        };
-
-        let has_stats = line_changes.is_some();
-
-        let mut row = Flex::row().with_cross_axis_alignment(CrossAxisAlignment::Center);
-        row.add_child(icon);
-
-        if let Some(lc) = line_changes {
-            let stat = |value: u32, prefix: &str, color: ColorU| -> Box<dyn Element> {
-                Container::new(
-                    Text::new_inline(format!("{prefix}{value}"), appearance.ui_font_family(), 12.)
-                        .with_color(color)
-                        .with_style(Properties::default().weight(Weight::Semibold))
-                        .finish(),
-                )
-                .with_margin_left(4.)
-                .finish()
-            };
-            row.add_child(stat(lc.lines_added, "+", add_color(appearance)));
-            row.add_child(stat(lc.lines_removed, "-", remove_color(appearance)));
-        }
-
-        let label = row.finish();
-
-        // The diff icon SVG has intrinsic horizontal whitespace in its 14px viewBox: its visible
-        // paths start around x=3 and end around x=11. When stats are shown, equal container padding
-        // makes the gap between the button edge and the visible icon look wider than the gap after
-        // the text. Locally compensate for that artwork padding without changing the shared icon.
-        let (header_padding_left, header_padding_right) =
-            if has_stats { (5., 8.) } else { (4., 4.) };
+        let (header_padding_left, header_padding_right) = (4., 4.);
         let default_styles = UiComponentStyles {
             font_color: Some(font_color.into()),
             font_size: Some(12.),
@@ -17331,7 +17293,7 @@ impl Workspace {
             button
                 .with_tooltip(self.render_tab_bar_icon_button_tooltip(
                     appearance,
-                    "Code review panel".to_string(),
+                    "会话设置".to_string(),
                     keybinding_name_to_display_string("workspace:toggle_right_panel", ctx),
                 ))
                 .build()
