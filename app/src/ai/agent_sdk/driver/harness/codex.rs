@@ -6,14 +6,14 @@ use std::sync::{Arc, OnceLock};
 
 use anyhow::{Context, Result};
 use async_trait::async_trait;
+use cute_cli::agent::Harness;
+use cute_managed_secrets::ManagedSecretValue;
+use cuteui::{ModelHandle, ModelSpawner, SingletonEntity};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use tempfile::NamedTempFile;
 use uuid::Uuid;
-use cute_cli::agent::Harness;
-use cute_managed_secrets::ManagedSecretValue;
-use cuteui::{ModelHandle, ModelSpawner, SingletonEntity};
 
 use super::super::terminal::{CommandHandle, TerminalDriver};
 use super::super::{AgentDriver, AgentDriverError};
@@ -920,4 +920,3 @@ fn write_codex_mcp_servers(
         }
     }
 }
-

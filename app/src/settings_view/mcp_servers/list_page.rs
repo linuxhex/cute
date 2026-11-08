@@ -2,10 +2,6 @@ use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
-use settings::ToggleableSetting as _;
-use strum::IntoEnumIterator;
-use uuid::Uuid;
 use cute_core::features::FeatureFlag;
 use cute_core::ui::appearance::AppearanceEvent;
 use cute_core::ui::theme::color::internal_colors;
@@ -20,6 +16,10 @@ use cuteui::ui_components::switch::SwitchStateHandle;
 use cuteui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
+use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
+use settings::ToggleableSetting as _;
+use strum::IntoEnumIterator;
+use uuid::Uuid;
 
 use crate::ai::mcp::gallery::MCPGalleryManagerEvent;
 use crate::ai::mcp::templatable::{GalleryData, TemplatableMCPServer};
@@ -39,11 +39,11 @@ use crate::ai::mcp::{
     TemplatableMCPServerInstallation,
 };
 use crate::appearance::Appearance;
-use crate::local_storage_types::model::persistence::{CloudModel, CloudModelEvent};
-use crate::local_storage_types::CloudObjectTypeAndId;
 use crate::editor::{
     EditorView, PropagateAndNoOpNavigationKeys, SingleLineEditorOptions, TextOptions,
 };
+use crate::local_storage_types::model::persistence::{CloudModel, CloudModelEvent};
+use crate::local_storage_types::CloudObjectTypeAndId;
 use crate::modal::{Modal, ModalEvent, ModalViewState};
 use crate::pane_group::Direction;
 use crate::search_bar::SearchBar;
@@ -266,7 +266,13 @@ impl MCPServersListPageView {
             | CloudModelEvent::ObjectDeleted {
                 type_and_id: CloudObjectTypeAndId::GenericStringObject { object_type, .. },
                 folder_id: _,
-            } if matches!(object_type, cute_server_client::cloud_object::GenericStringObjectFormat::Json(cute_server_client::cloud_object::JsonObjectType::MCPServer)) => {
+            } if matches!(
+                object_type,
+                cute_server_client::cloud_object::GenericStringObjectFormat::Json(
+                    cute_server_client::cloud_object::JsonObjectType::MCPServer
+                )
+            ) =>
+            {
                 me.refresh_server_cards(ctx);
             }
             _ => {}

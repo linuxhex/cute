@@ -1,6 +1,5 @@
 use std::collections::HashMap;
 
-use lazy_static::lazy_static;
 use cute_core::features::FeatureFlag;
 use cute_core::ui::theme::color::internal_colors;
 use cuteui::elements::{
@@ -8,6 +7,7 @@ use cuteui::elements::{
 };
 use cuteui::platform::Cursor;
 use cuteui::{AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext};
+use lazy_static::lazy_static;
 
 use crate::appearance::Appearance;
 // Cute: CuteDriveSettings/CuteDriveSettings import removed

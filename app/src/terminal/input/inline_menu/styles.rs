@@ -5,7 +5,7 @@
 //! visual design matching the Figma specifications.
 use cute_core::ui::appearance::Appearance;
 use cute_core::ui::color::blend::Blend;
-use cute_core::ui::theme::{Fill, CuteTheme};
+use cute_core::ui::theme::{CuteTheme, Fill};
 use cuteui::color::ColorU;
 use cuteui::{AppContext, SingletonEntity};
 

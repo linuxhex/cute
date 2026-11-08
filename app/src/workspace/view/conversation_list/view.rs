@@ -2,7 +2,6 @@ use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::sync::{Arc, Mutex};
 
-use pathfinder_geometry::vector::Vector2F;
 use cute_core::features::FeatureFlag;
 use cute_core::ui::Icon;
 use cute_editor::editor::NavigationKey;
@@ -22,6 +21,7 @@ use cuteui::{
     AppContext, BlurContext, Entity, EntityId, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle, WindowId,
 };
+use pathfinder_geometry::vector::Vector2F;
 
 use super::view_model::{ConversationEntry, ConversationListViewModel};
 use crate::ai::active_agent_views_model::{ActiveAgentViewsModel, ConversationOrTaskId};
@@ -536,10 +536,8 @@ impl ConversationListView {
 
     fn send_open_telemetry(id: &AgentConversationEntryId, _ctx: &mut ViewContext<Self>) {
         match id {
-            AgentConversationEntryId::Conversation(_conversation_id) => {
-            }
-            AgentConversationEntryId::AmbientRun(_task_id) => {
-            }
+            AgentConversationEntryId::Conversation(_conversation_id) => {}
+            AgentConversationEntryId::AmbientRun(_task_id) => {}
         }
     }
 

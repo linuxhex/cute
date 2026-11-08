@@ -1,9 +1,9 @@
-use fuzzy_match::FuzzyMatchResult;
-use ordered_float::OrderedFloat;
 use cuteui::elements::{
     ConstrainedBox, Container, CrossAxisAlignment, Flex, Icon, ParentElement, Text,
 };
 use cuteui::{AppContext, Element, SingletonEntity};
+use fuzzy_match::FuzzyMatchResult;
+use ordered_float::OrderedFloat;
 
 use crate::appearance::Appearance;
 use crate::code_review::diff_state::DiffMode;
@@ -115,4 +115,3 @@ impl SearchItem for DiffSetSearchItem {
         format!("{} - {}", self.name(), self.description())
     }
 }
-

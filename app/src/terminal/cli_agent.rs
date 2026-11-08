@@ -7,23 +7,23 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 
 use ai::skills::SkillProvider;
-use enum_iterator::Sequence;
-use markdown_parser::parse_markdown;
-use pathfinder_color::ColorU;
-use serde::{Deserialize, Serialize};
-use smol_str::SmolStr;
 use cute_cli::agent::Harness;
 use cute_completer::parsers::simple::top_level_command;
 use cute_editor::content::buffer::Buffer;
 use cute_editor::content::markdown::MarkdownStyle;
 use cute_util::path::EscapeChar;
 use cuteui::AppContext;
+use enum_iterator::Sequence;
+use markdown_parser::parse_markdown;
+use pathfinder_color::ColorU;
+use serde::{Deserialize, Serialize};
+use smol_str::SmolStr;
 
 use crate::ai::agent::{AgentReviewCommentBatch, DiffSetHunk};
 use crate::ai::blocklist::CLAUDE_ORANGE;
-use crate::local_storage_types::UserWorkspaces;
 use crate::code::editor::line::EditorLineLocation;
 use crate::code_review::comments::AttachedReviewCommentTarget;
+use crate::local_storage_types::UserWorkspaces;
 use crate::server::telemetry::CLIAgentType;
 use crate::ui_components::icons::Icon;
 
@@ -209,6 +209,8 @@ impl CLIAgent {
             Harness::Codex => Some(CLIAgent::Codex),
             Harness::Cursor => Some(CLIAgent::CursorCli),
             Harness::Unknown => Some(CLIAgent::Unknown),
+            // OpenBot 复用 claude binary，但标记为 OpenBot 来源
+            Harness::OpenBot => Some(CLIAgent::Claude),
         }
     }
 
@@ -602,4 +604,3 @@ impl From<CLIAgent> for CLIAgentType {
         }
     }
 }
-

@@ -4,7 +4,6 @@ use std::time::Duration;
 
 use ai::agent::action::{AskUserQuestionItem, AskUserQuestionOption, AskUserQuestionType};
 use ai::agent::action_result::{AskUserQuestionAnswerItem, AskUserQuestionResult};
-use itertools::Itertools;
 use cute_core::ui::theme::color::internal_colors;
 use cute_core::ui::theme::CuteTheme;
 use cuteui::elements::new_scrollable::SingleAxisConfig;
@@ -21,6 +20,7 @@ use cuteui::{
     AppContext, Element, Entity, EntityId, FocusContext, ModelHandle, SingletonEntity,
     TypedActionView, View, ViewContext, ViewHandle,
 };
+use itertools::Itertools;
 
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent::icons::yellow_stop_icon;
@@ -1841,4 +1841,3 @@ pub(crate) fn render_text_with_markdown_support(
             .finish()
     }
 }
-

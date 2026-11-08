@@ -4,11 +4,11 @@ use std::ops::{Bound, Index, Range, RangeBounds};
 use std::rc::Rc;
 
 use arrayvec::ArrayVec;
+use cuteui::text::point::Point;
+use cuteui::text_layout::TextStyle;
 use num_traits::SaturatingSub;
 use string_offset::{ByteOffset, CharOffset};
 use sum_tree::{self, SeekBias, SumTree};
-use cuteui::text::point::Point;
-use cuteui::text_layout::TextStyle;
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 enum Run {

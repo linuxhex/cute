@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use cuteui::{Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
 use instant::Instant;
 use parking_lot::FairMutex;
 use serde::{Deserialize, Serialize};
-use cuteui::{Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
 
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent::task::TaskId;
@@ -347,7 +347,6 @@ impl CLISubagentController {
             requested_command_action_id: action_id,
             agent_has_control,
         });
-
     }
 
     pub fn handoff_active_command_control_to_agent(&self, ctx: &mut ModelContext<Self>) {
@@ -426,7 +425,6 @@ impl CLISubagentController {
         if was_transfer_from_agent {
             ctx.emit(CLISubagentEvent::ControlHandedBackAfterTransfer);
         }
-
     }
 
     pub fn toggle_hide_responses(&self, ctx: &mut ModelContext<Self>) {
@@ -440,8 +438,7 @@ impl CLISubagentController {
 
             ctx.emit(CLISubagentEvent::ToggledHideResponses);
 
-            if let Some(_conversation_id) = conversation_id {
-            }
+            if let Some(_conversation_id) = conversation_id {}
         }
     }
 

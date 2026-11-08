@@ -7,11 +7,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Result;
-use instant::Instant;
-use parking_lot::Mutex;
-use pathfinder_geometry::vector::Vector2F;
-use rayon::prelude::*;
-use string_offset::ByteOffset;
 use cute_completer::completer::Description;
 use cuteui::fonts::{Cache as FontCache, FamilyId, Properties};
 use cuteui::platform::LineStyle;
@@ -21,6 +16,11 @@ use cuteui::text_layout::{
     StyleAndFont, TextAlignment, TextStyle, DEFAULT_TOP_BOTTOM_RATIO,
 };
 use cuteui::{AppContext, EntityId, ModelHandle};
+use instant::Instant;
+use parking_lot::Mutex;
+use pathfinder_geometry::vector::Vector2F;
+use rayon::prelude::*;
+use string_offset::ByteOffset;
 
 use super::model::EditorModel;
 use super::{

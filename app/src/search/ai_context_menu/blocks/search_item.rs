@@ -1,12 +1,12 @@
 use chrono::{DateTime, Local};
-use fuzzy_match::FuzzyMatchResult;
-use ordered_float::OrderedFloat;
 use cute_core::command::ExitCode;
 use cuteui::elements::{
     ConstrainedBox, Container, CrossAxisAlignment, Flex, Highlight, Icon, ParentElement, Text,
 };
 use cuteui::fonts::{Properties, Weight};
 use cuteui::{AppContext, Element, SingletonEntity};
+use fuzzy_match::FuzzyMatchResult;
+use ordered_float::OrderedFloat;
 
 use crate::appearance::Appearance;
 use crate::search::ai_context_menu::mixer::AIContextMenuSearchableAction;

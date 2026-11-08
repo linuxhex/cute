@@ -63,5 +63,3 @@ impl DeferredOperations {
         self.replica_ids.contains(replica_id)
     }
 }
-
-

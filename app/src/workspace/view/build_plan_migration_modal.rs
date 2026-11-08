@@ -2,17 +2,17 @@
 //!
 //! Note: Cloud-specific logic has been removed. Simplified stub.
 
-use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::vec2f;
 use cute_core::ui::appearance::Appearance;
 use cute_core::ui::theme::Fill;
 use cuteui::elements::{
-    Align, ChildAnchor, ConstrainedBox, Container, CornerRadius, Flex,
-    MainAxisSize, MouseStateHandle, OffsetPositioning, ParentAnchor,
-    ParentElement, ParentOffsetBounds, Radius, Stack,
+    Align, ChildAnchor, ConstrainedBox, Container, CornerRadius, Flex, MainAxisSize,
+    MouseStateHandle, OffsetPositioning, ParentAnchor, ParentElement, ParentOffsetBounds, Radius,
+    Stack,
 };
 use cuteui::ui_components::components::UiComponent;
 use cuteui::{AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext};
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::vec2f;
 
 use crate::ui_components::blended_colors;
 
@@ -77,7 +77,10 @@ impl BuildPlanMigrationModal {
                         appearance.ui_font_family(),
                         14.,
                     )
-                    .with_color(blended_colors::text_sub(theme, blended_colors::neutral_2(theme)))
+                    .with_color(blended_colors::text_sub(
+                        theme,
+                        blended_colors::neutral_2(theme),
+                    ))
                     .finish(),
                 )
                 .with_margin_top(12.)

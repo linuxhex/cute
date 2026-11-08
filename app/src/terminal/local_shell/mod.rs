@@ -5,9 +5,9 @@ use std::process::Stdio;
 use anyhow::{anyhow, Result};
 #[cfg(feature = "local_tty")]
 use command::r#async::Command;
+use cuteui::{Entity, ModelContext, SingletonEntity};
 #[cfg(feature = "local_tty")]
 use futures::future::{BoxFuture, FutureExt};
-use cuteui::{Entity, ModelContext, SingletonEntity};
 
 use super::local_tty::shell::ShellStarter;
 #[cfg(feature = "local_tty")]

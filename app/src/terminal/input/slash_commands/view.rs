@@ -1,9 +1,9 @@
 use std::collections::HashSet;
 
 use ai::skills::SkillReference;
-use lazy_static::lazy_static;
 use cuteui::elements::ChildView;
 use cuteui::{AppContext, Element, Entity, ModelHandle, View, ViewContext, ViewHandle};
+use lazy_static::lazy_static;
 
 use crate::ai::blocklist::agent_view::AgentViewController;
 use crate::search::data_source::{Query, QueryFilter};
@@ -98,8 +98,7 @@ impl InlineSlashCommandView {
                 });
             },
         );
-        let zero_state_source =
-            ctx.add_model(|_| ZeroStateDataSource::new(&slash_commands_source));
+        let zero_state_source = ctx.add_model(|_| ZeroStateDataSource::new(&slash_commands_source));
         let saved_prompts_source = super::saved_prompts_data_source();
 
         let mixer = ctx.add_model(|ctx| {

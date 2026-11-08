@@ -1,10 +1,10 @@
 use std::marker::PhantomData;
 
+use crate::session_ids::ParticipantId;
 use anyhow::{anyhow, Result};
 use chrono::{Local, TimeDelta};
-use history_model::{BlocklistAIHistoryEvent, BlocklistAIHistoryModel};
-use crate::session_ids::ParticipantId;
 use cuteui::{AppContext, SingletonEntity, View, ViewContext};
+use history_model::{BlocklistAIHistoryEvent, BlocklistAIHistoryModel};
 
 use super::{AIBlockModel, AIBlockOutputStatus, OutputStatusUpdateCallback};
 use crate::ai::agent::conversation::AIConversationId;

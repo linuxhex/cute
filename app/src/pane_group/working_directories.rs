@@ -7,14 +7,14 @@ use std::path::Path;
 use std::path::PathBuf;
 
 #[cfg(feature = "local_fs")]
-use indexmap::IndexSet;
-#[cfg(feature = "local_fs")]
-use repo_metadata::repositories::DetectedRepositories;
-#[cfg(feature = "local_fs")]
 use cute_util::remote_path::RemotePath;
 #[cfg(feature = "local_fs")]
 use cuteui::{AppContext, SingletonEntity as _};
 use cuteui::{Entity, EntityId, ModelContext, ModelHandle, ViewHandle};
+#[cfg(feature = "local_fs")]
+use indexmap::IndexSet;
+#[cfg(feature = "local_fs")]
+use repo_metadata::repositories::DetectedRepositories;
 
 use crate::code::buffer_location::LocalOrRemotePath;
 #[cfg(feature = "local_fs")]
@@ -1122,4 +1122,3 @@ fn normalize_cwd(raw_cwd: &str) -> Option<PathBuf> {
     // which would cause path comparison mismatches with CanonicalizedPath.
     dunce::canonicalize(&path).ok()
 }
-

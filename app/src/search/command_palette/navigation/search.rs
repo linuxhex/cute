@@ -1,8 +1,8 @@
 use std::ops::Range;
 
+use cuteui::{AppContext, ModelHandle};
 use fuzzy_match::match_indices_case_insensitive;
 use itertools::Itertools;
-use cuteui::{AppContext, ModelHandle};
 
 use crate::pane_group::PaneId;
 use crate::search::command_palette::navigation::render::CommandRenderInfo;
@@ -222,7 +222,7 @@ impl SessionSearcher for FuzzySessionSearcher {
         let active_session_id = match self.session_source_handle.as_ref(app) {
             SessionSource::None => None,
             SessionSource::Set { active_pane_id, .. } => Some(*active_pane_id),
-            SessionSource::Active(_) => None,  // Active variant disabled
+            SessionSource::Active(_) => None, // Active variant disabled
             SessionSource::Inactive => None,  // Inactive variant disabled
         };
 
@@ -239,7 +239,7 @@ impl SessionSearcher for FuzzySessionSearcher {
         match self.session_source_handle.as_ref(app) {
             SessionSource::None => None,
             SessionSource::Set { active_pane_id, .. } => Some(*active_pane_id),
-            SessionSource::Active(_) => None,  // Active variant disabled
+            SessionSource::Active(_) => None, // Active variant disabled
             SessionSource::Inactive => None,  // Inactive variant disabled
         }
     }
@@ -251,9 +251,9 @@ pub use full_text_searcher::FullTextSessionSearcher;
 mod full_text_searcher {
     use std::collections::HashMap;
 
-    use itertools::Itertools;
     use cute_search_core::define_search_schema;
     use cuteui::{AppContext, ModelHandle};
+    use itertools::Itertools;
 
     use crate::pane_group::PaneId;
     use crate::search::command_palette::navigation::search::{
@@ -307,7 +307,7 @@ mod full_text_searcher {
             let active_session_id = match self.session_source_handle.as_ref(app) {
                 SessionSource::None => None,
                 SessionSource::Set { active_pane_id, .. } => Some(*active_pane_id),
-                SessionSource::Active(_) => None,  // Active variant disabled
+                SessionSource::Active(_) => None, // Active variant disabled
                 SessionSource::Inactive => None,  // Inactive variant disabled
             };
 
@@ -354,7 +354,7 @@ mod full_text_searcher {
             match self.session_source_handle.as_ref(app) {
                 SessionSource::None => None,
                 SessionSource::Set { active_pane_id, .. } => Some(*active_pane_id),
-                SessionSource::Active(_) => None,  // Active variant disabled
+                SessionSource::Active(_) => None, // Active variant disabled
                 SessionSource::Inactive => None,  // Inactive variant disabled
             }
         }
@@ -388,4 +388,3 @@ mod full_text_searcher {
     #[derive(Copy, Clone, Debug, Hash, PartialEq, Eq, PartialOrd, Ord)]
     struct SessionSearchId(usize);
 }
-

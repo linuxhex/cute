@@ -127,8 +127,7 @@ static INSTALL_INSTRUCTIONS: LazyLock<PluginInstructions> = LazyLock::new(|| Plu
     subtitle: "Run the following command, then restart Gemini CLI.",
     steps: &[PluginInstructionStep {
         description: "Install the Cute extension",
-        command:
-            "gemini extensions install https://github.com/cute-dev/gemini-cli-cute --consent",
+        command: "gemini extensions install https://github.com/cute-dev/gemini-cli-cute --consent",
         executable: true,
         link: None,
     }],
@@ -178,4 +177,3 @@ fn gemini_extensions_dir() -> io::Result<PathBuf> {
             )
         })
 }
-

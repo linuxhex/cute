@@ -7,9 +7,8 @@ use cuteui::presenter::ChildView;
 use cuteui::{AppContext, SingletonEntity};
 
 use super::common::{
-    add_command_xray_overlay, add_input_suggestions_overlays,
-    add_workflow_info_overlay, should_show_terminal_input_message_bar,
-    wrap_input_with_terminal_padding_and_focus_handler,
+    add_command_xray_overlay, add_input_suggestions_overlays, add_workflow_info_overlay,
+    should_show_terminal_input_message_bar, wrap_input_with_terminal_padding_and_focus_handler,
 };
 use super::{Input, InputAction, InputDropTargetData};
 use crate::appearance::Appearance;
@@ -289,8 +288,8 @@ impl Input {
 }
 
 pub mod styles {
-    use pathfinder_color::ColorU;
     use cute_core::ui::theme::CuteTheme;
+    use pathfinder_color::ColorU;
 
     pub fn default_border_color(theme: &CuteTheme) -> ColorU {
         theme.outline().into()

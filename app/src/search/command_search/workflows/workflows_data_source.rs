@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
-use itertools::Itertools;
 use cuteui::{AppContext, SingletonEntity};
+use itertools::Itertools;
 
 use super::{WorkflowIdentity, WorkflowSearchItem};
 use crate::completer::SessionContext;

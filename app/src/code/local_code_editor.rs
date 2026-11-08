@@ -10,23 +10,6 @@ use std::{
 };
 
 use ai::diff_validation::DiffType;
-use futures::stream::AbortHandle;
-use lsp::types::FileLocation;
-use lsp::{
-    LanguageId, LanguageServerId, LspEvent, LspManagerModel, LspManagerModelEvent, LspServerModel,
-    ReferenceLocation,
-};
-use lsp_types::FormattingOptions;
-use markdown_parser::FormattedText;
-use num_traits::SaturatingSub;
-use pathfinder_color::ColorU;
-use pathfinder_geometry::rect::RectF;
-use pathfinder_geometry::vector::Vector2F;
-#[cfg(feature = "local_fs")]
-use repo_metadata::repositories::DetectedRepositories;
-use string_offset::CharOffset;
-use vec1::Vec1;
-use vim::vim::{MotionType, VimMode};
 use cute_core::features::FeatureFlag;
 use cute_core::r#async::debounce;
 use cute_core::ui::appearance::Appearance;
@@ -56,7 +39,23 @@ use cuteui::{
     AppContext, Element, Entity, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle, WindowId,
 };
-
+use futures::stream::AbortHandle;
+use lsp::types::FileLocation;
+use lsp::{
+    LanguageId, LanguageServerId, LspEvent, LspManagerModel, LspManagerModelEvent, LspServerModel,
+    ReferenceLocation,
+};
+use lsp_types::FormattingOptions;
+use markdown_parser::FormattedText;
+use num_traits::SaturatingSub;
+use pathfinder_color::ColorU;
+use pathfinder_geometry::rect::RectF;
+use pathfinder_geometry::vector::Vector2F;
+#[cfg(feature = "local_fs")]
+use repo_metadata::repositories::DetectedRepositories;
+use string_offset::CharOffset;
+use vec1::Vec1;
+use vim::vim::{MotionType, VimMode};
 
 use crate::ai::persisted_workspace::{PersistedWorkspace, PersistedWorkspaceEvent};
 use crate::code::buffer_location::LocalOrRemotePath as BufferFileLocation;
@@ -79,7 +78,6 @@ const DROP_SHADOW_COLOR: ColorU = ColorU {
 };
 
 const HOVER_DEBOUNCE_PERIOD: Duration = Duration::from_millis(500);
-
 
 use super::diff_viewer::DiffViewer;
 use super::editor::scroll::{ScrollPosition, ScrollTrigger};
@@ -732,8 +730,7 @@ impl LocalCodeEditorView {
         request_offset: CharOffset,
         ctx: &mut ViewContext<Self>,
     ) {
-        if let Some(_server) = &self.lsp_server {
-        }
+        if let Some(_server) = &self.lsp_server {}
 
         // Get workspace root for relative path display from the LSP server
         let workspace_root = self
@@ -1984,8 +1981,7 @@ impl LocalCodeEditorView {
             move |_me, result, ctx| {
                 let _had_result = matches!(&result, Ok(locations) if !locations.is_empty());
 
-                if let Some(_server_type) = server_type_name {
-                }
+                if let Some(_server_type) = server_type_name {}
 
                 match result {
                     Ok(locations) => {

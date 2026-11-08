@@ -16,6 +16,8 @@ use std::sync::Arc;
 use anyhow::Result;
 use async_channel::{Receiver, Sender};
 use async_trait::async_trait;
+use cute_completer::completer::CommandOutput;
+use cuteui::ModelContext;
 pub use in_band_command_executor::{
     is_in_band_command, InBandCommand, InBandCommandCancelledEvent, InBandCommandExecutor,
     InBandCommandOutputReceiver,
@@ -23,8 +25,6 @@ pub use in_band_command_executor::{
 #[cfg(feature = "local_tty")]
 pub use local_command_executor::LocalCommandExecutor;
 pub use noop_command_executor::NoOpCommandExecutor;
-use cute_completer::completer::CommandOutput;
-use cuteui::ModelContext;
 
 use super::SessionInfo;
 use crate::terminal::event::ExecutedExecutorCommandEvent;
@@ -46,15 +46,9 @@ pub enum ExecutorCommandEvent {
 
 pub fn shell_escape_single_quotes(command: &str, shell_type: ShellType) -> String {
     match shell_type {
-        ShellType::Fish => {
-            command.replace('\'', r"\'")
-        }
-        ShellType::PowerShell => {
-            command.replace('\'', "''")
-        }
-        _ => {
-            command.replace('\'', r#"'"'"'"#)
-        }
+        ShellType::Fish => command.replace('\'', r"\'"),
+        ShellType::PowerShell => command.replace('\'', "''"),
+        _ => command.replace('\'', r#"'"'"'"#),
     }
 }
 
@@ -166,10 +160,10 @@ fn new_command_executor_for_local_tty_session(
     parent_session_info: Option<&SessionInfo>,
     ctx: &mut ModelContext<Sessions>,
 ) -> Arc<dyn CommandExecutor> {
+    use cuteui::SingletonEntity as _;
     use msys2_command_executor::MSYS2CommandExecutor;
     use settings::Setting as _;
     use tmux_executor::TmuxCommandExecutor;
-    use cuteui::SingletonEntity as _;
     use wsl_command_executor::WslCommandExecutor;
 
     use super::IsLegacySSHSession;

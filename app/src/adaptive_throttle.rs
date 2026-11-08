@@ -2,10 +2,10 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 use std::{pin, task};
 
+use cuteui::r#async::Timer;
 use futures_lite::{ready, Stream};
 use pin::Pin;
 use task::{Context, Poll};
-use cuteui::r#async::Timer;
 
 /// Adaptive throttle that adjusts its period based on input stream rate.
 /// When the input rate is high, it increases the throttle period to reduce load.

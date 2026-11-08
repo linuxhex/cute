@@ -1,10 +1,10 @@
 //! Provider command for linking third-party services.
 use comfy_table::Cell;
-use serde::Serialize;
 use cute_cli::provider::{ProviderCommand, ProviderType};
 use cute_cli::GlobalOptions;
 use cuteui::platform::TerminationMode;
 use cuteui::{AppContext, ModelContext, SingletonEntity};
+use serde::Serialize;
 
 use crate::ai::agent_sdk::output::{self, TableFormat};
 

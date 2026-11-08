@@ -459,4 +459,3 @@ impl Default for TmuxControlModeParser {
 fn report_parse_error(handler: &mut impl TmuxControlModeHandler, message: &'static str, byte: u8) {
     handler.tmux_control_mode_message(TmuxMessage::ParseError { message, byte })
 }
-

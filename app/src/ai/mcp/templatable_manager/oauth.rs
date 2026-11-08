@@ -1,11 +1,11 @@
 use std::collections::HashMap;
 
+use cuteui_extras::secure_storage::AppContextExt as _;
 use rmcp::transport::auth::StoredCredentials;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use url::Url;
 use uuid::Uuid;
-use cuteui_extras::secure_storage::AppContextExt as _;
 
 use super::TemplatableMCPServerManager;
 
@@ -43,10 +43,12 @@ impl TemplatableMCPServerManager {
     // pub fn handle_oauth_callback(&mut self, url: &Url) -> anyhow::Result<()> {
     //     ... (详细实现被注释掉)
     // }
-    
+
     // 本地版本的简化实现：不支持 OAuth 回调处理
     pub fn handle_oauth_callback(&mut self, _url: &Url) -> anyhow::Result<()> {
-        Err(anyhow::anyhow!("OAuth callback handling is not supported in local version"))
+        Err(anyhow::anyhow!(
+            "OAuth callback handling is not supported in local version"
+        ))
     }
 
     pub fn delete_credentials_from_secure_storage(
@@ -104,4 +106,3 @@ pub(crate) fn write_to_secure_storage<T: Serialize>(
         }
     }
 }
-

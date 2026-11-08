@@ -1,7 +1,6 @@
 use std::borrow::Cow;
 use std::rc::Rc;
 
-use pathfinder_color::ColorU;
 use cute_core::ui::appearance::Appearance;
 use cute_core::ui::theme::color::internal_colors;
 use cuteui::elements::{
@@ -13,6 +12,7 @@ use cuteui::elements::{
 use cuteui::fonts::FamilyId;
 use cuteui::platform::Cursor;
 use cuteui::{AppContext, Element, EventContext, SingletonEntity};
+use pathfinder_color::ColorU;
 
 use crate::ai::blocklist::inline_action::inline_action_icons::icon_size;
 use crate::ui_components::blended_colors;

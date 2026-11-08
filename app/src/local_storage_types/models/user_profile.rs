@@ -1,4 +1,4 @@
-use cute_server_client::{UserUid, ids::ServerId};
+use cute_server_client::{ids::ServerId, UserUid};
 // Cute: session-sharing-protocol已删除，使用cute_server_client中定义的stub类型
 use cute_server_client::drive::sharing::ProfileData;
 

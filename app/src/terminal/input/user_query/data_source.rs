@@ -1,8 +1,8 @@
 //! Data source for the user query menu.
 
+use cuteui::{AppContext, Entity, SingletonEntity};
 use itertools::Itertools;
 use ordered_float::OrderedFloat;
-use cuteui::{AppContext, Entity, SingletonEntity};
 
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent::AIAgentExchangeId;

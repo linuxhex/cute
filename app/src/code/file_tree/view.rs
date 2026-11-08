@@ -3,17 +3,6 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use editing::sort_entries_for_file_tree;
-use itertools::Itertools;
-use pathfinder_geometry::rect::RectF;
-use pathfinder_geometry::vector::Vector2F;
-use render::RenderState;
-use repo_metadata::file_tree_store::{
-    FileTreeDirectoryEntryState, FileTreeEntryState, FileTreeFileMetadata,
-};
-use repo_metadata::local_model::IndexedRepoState;
-use repo_metadata::repositories::DetectedRepositories;
-use repo_metadata::{FileTreeEntry, RepoMetadataModel};
 use cute_core::ui::theme::color::internal_colors;
 use cute_core::ui::theme::Fill;
 use cute_core::HostId;
@@ -36,6 +25,17 @@ use cuteui::{
     id, AppContext, BlurContext, Element, Entity, EventContext, ModelHandle, SingletonEntity as _,
     TypedActionView, View, ViewContext, ViewHandle, WeakViewHandle,
 };
+use editing::sort_entries_for_file_tree;
+use itertools::Itertools;
+use pathfinder_geometry::rect::RectF;
+use pathfinder_geometry::vector::Vector2F;
+use render::RenderState;
+use repo_metadata::file_tree_store::{
+    FileTreeDirectoryEntryState, FileTreeEntryState, FileTreeFileMetadata,
+};
+use repo_metadata::local_model::IndexedRepoState;
+use repo_metadata::repositories::DetectedRepositories;
+use repo_metadata::{FileTreeEntry, RepoMetadataModel};
 
 use crate::appearance::Appearance;
 use crate::code::active_file::{ActiveFileEvent, ActiveFileModel};
@@ -2122,10 +2122,10 @@ impl FileTreeView {
                         id: id_for_drop.clone(),
                         terminal_view: terminal_drop_data.terminal_view.clone(),
                     });
-                } else if let Some(directory_drop_data) = data
-                    .as_ref()
-                    .and_then(|data| data.as_any().downcast_ref::<FileTreeDirectoryDropTargetData>())
-                {
+                } else if let Some(directory_drop_data) = data.as_ref().and_then(|data| {
+                    data.as_any()
+                        .downcast_ref::<FileTreeDirectoryDropTargetData>()
+                }) {
                     ctx.dispatch_typed_action(FileTreeAction::ItemDroppedOnDirectory {
                         source_id: directory_drop_data.id.clone(),
                         target_id: id_for_drop.clone(),
@@ -2149,7 +2149,9 @@ impl FileTreeView {
                 SavePosition::new(
                     DropTarget::new(
                         draggable,
-                        FileTreeDirectoryDropTargetData { id: id_for_drop_target },
+                        FileTreeDirectoryDropTargetData {
+                            id: id_for_drop_target,
+                        },
                     )
                     .finish(),
                     item_position_id.as_str(),
@@ -2299,7 +2301,6 @@ impl FileTreeView {
                 editor_layout,
             )
         };
-
 
         ctx.emit(FileTreeEvent::OpenFile {
             path: LocalOrRemotePath::Local(path.to_path_buf()),
@@ -2724,7 +2725,11 @@ impl FileTreeView {
         };
 
         // Verify target is a directory
-        let FileTreeItem::DirectoryHeader { directory: target_dir, .. } = target_item else {
+        let FileTreeItem::DirectoryHeader {
+            directory: target_dir,
+            ..
+        } = target_item
+        else {
             log::warn!("Move target is not a directory");
             return;
         };
@@ -2739,7 +2744,9 @@ impl FileTreeView {
         }
 
         // Build the new path
-        let source_name = source_path.file_name().expect("source should have a file name");
+        let source_name = source_path
+            .file_name()
+            .expect("source should have a file name");
         let new_path = target_dir_path.join(source_name);
 
         // Perform the move
@@ -2759,11 +2766,7 @@ impl FileTreeView {
                 return;
             }
 
-            log::info!(
-                "Moved {} to {}",
-                source_path.display(),
-                new_path.display()
-            );
+            log::info!("Moved {} to {}", source_path.display(), new_path.display());
 
             // Rebuild the file tree to reflect the change
             self.update_directory_contents(&self.displayed_directories.clone(), false, ctx);
@@ -2789,7 +2792,11 @@ impl FileTreeView {
         };
 
         // Verify target is a directory
-        let FileTreeItem::DirectoryHeader { directory: target_dir, .. } = target_item else {
+        let FileTreeItem::DirectoryHeader {
+            directory: target_dir,
+            ..
+        } = target_item
+        else {
             log::warn!("Drop target is not a directory");
             return;
         };
@@ -2820,7 +2827,10 @@ impl FileTreeView {
 
                 // Skip if source and destination are the same
                 if source_path == dest_path {
-                    log::info!("Source and destination are the same, skipping: {}", source_path_str);
+                    log::info!(
+                        "Source and destination are the same, skipping: {}",
+                        source_path_str
+                    );
                     continue;
                 }
 

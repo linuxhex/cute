@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use ai::index::build_outline;
 use async_channel::Sender;
+use cuteui::{Entity, ModelContext, ModelHandle, SingletonEntity};
 use futures::stream::AbortHandle;
 use instant::Instant;
 use repo_metadata::repositories::{DetectedRepositories, DetectedRepositoriesEvent};
@@ -12,7 +13,6 @@ use repo_metadata::repository::{
 };
 use repo_metadata::{CanonicalizedPath, DirectoryWatcher, Repository, RepositoryUpdate};
 use settings::Setting as _;
-use cuteui::{Entity, ModelContext, ModelHandle, SingletonEntity};
 
 use super::OutlineStatus;
 use crate::ai::persisted_workspace::all_working_directories;
@@ -20,8 +20,8 @@ use crate::settings::{
     AISettings, AISettingsChangedEvent, CodeSettings, CodeSettingsChangedEvent, InputSettings,
     InputSettingsChangedEvent,
 };
-use crate::{safe_info, safe_warn};
 use crate::UserWorkspaces;
+use crate::{safe_info, safe_warn};
 
 /// State for a repository outline, containing both the repository handle and the outline status.
 #[derive(Debug)]
@@ -229,7 +229,6 @@ impl RepoOutlines {
                     if me.should_build_outlines(ctx) {
                         match res {
                             Ok((canonicalized_path, outline, _parse_duration)) => {
-
                                 safe_info!(
                                     safe: ("Successfully constructed symbols outline for repo."),
                                     full: (

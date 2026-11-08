@@ -2,13 +2,13 @@ pub mod new_session_shell;
 pub mod startup_shell;
 pub mod working_directory_config;
 
+use cute_core::settings::macros::define_settings_group;
+use cute_core::settings::{RespectUserSyncSetting, SupportedPlatforms, SyncToCloud};
 use instant::Duration;
 use lazy_static::lazy_static;
 pub use new_session_shell::*;
 use serde::{Deserialize, Serialize};
 pub use startup_shell::*;
-use cute_core::settings::macros::define_settings_group;
-use cute_core::settings::{RespectUserSyncSetting, SupportedPlatforms, SyncToCloud};
 pub use working_directory_config::*;
 
 use crate::ai::blocklist::agent_view::toolbar_item::AgentToolbarItemKind;

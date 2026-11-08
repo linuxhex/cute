@@ -6,10 +6,6 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use enum_iterator::Sequence;
-use parking_lot::FairMutex;
-use pathfinder_color::ColorU;
-use vec1::Vec1;
 use cute_core::semantic_selection::SemanticSelection;
 use cute_core::ui::builder::UiBuilder;
 use cute_core::ui::theme::AnsiColorIdentifier;
@@ -34,9 +30,14 @@ use cuteui::{
     AfterLayoutContext, AppContext, ClipBounds, Element, EntityId, Event, EventContext,
     LayoutContext, ModelHandle, PaintContext, SingletonEntity as _, SizeConstraint,
 };
+use enum_iterator::Sequence;
+use parking_lot::FairMutex;
+use pathfinder_color::ColorU;
+use vec1::Vec1;
 
 use super::block_list_viewport::{ClampingMode, InputMode, ScrollPosition, ViewportState};
 use super::blockgrid_renderer::GridRenderParams;
+use super::cuteify::render::{draw_flag_pole, render_subshell_flag};
 use super::find::{BlockFindRenderData, TerminalFindModel};
 use super::grid_renderer::CellGlyphCache;
 use super::meta_shortcuts::handle_keystroke_despite_composing;
@@ -49,10 +50,9 @@ use super::model::session::SessionId;
 use super::model::terminal_model::{SelectedBlocks, WithinBlock, WithinModel};
 use super::model::SecretHandle;
 use super::view::{
-    BlocklistAIRenderContext, InlineBannerId, RichContentMetadata, SeparatorId,
-    TerminalEditor, TerminalViewRenderContext, BLOCK_BANNER_HEIGHT,
+    BlocklistAIRenderContext, InlineBannerId, RichContentMetadata, SeparatorId, TerminalEditor,
+    TerminalViewRenderContext, BLOCK_BANNER_HEIGHT,
 };
-use super::cuteify::render::{draw_flag_pole, render_subshell_flag};
 use super::{heights_approx_eq, TerminalModel, HEIGHT_FUDGE_FACTOR_LINES};
 use crate::ai::blocklist::agent_view::{agent_view_bg_fill, AgentViewState};
 use crate::ai::blocklist::{ai_brand_color, ATTACH_AS_AGENT_MODE_CONTEXT_TEXT};
@@ -60,12 +60,11 @@ use crate::ai_assistant::{AI_ASSISTANT_SVG_PATH, ASK_AI_ASSISTANT_TEXT};
 use crate::appearance::Appearance;
 use crate::features::FeatureFlag;
 use crate::pane_group::SplitPaneState;
-use crate::settings::{
-    AISettings, DebugSettings, EnforceMinimumContrast, TerminalSpacing,
-};
+use crate::settings::{AISettings, DebugSettings, EnforceMinimumContrast, TerminalSpacing};
 use crate::terminal::alt_screen::{should_intercept_mouse, should_intercept_scroll};
 use crate::terminal::block_list_viewport::AutoscrollBehavior;
 use crate::terminal::blockgrid_renderer::BlockGridParams;
+use crate::terminal::cuteify::SubshellSource;
 use crate::terminal::input::inline_menu::InlineMenuPositioner;
 use crate::terminal::model::block::{Block, BlockSection};
 use crate::terminal::model::blocks::{
@@ -79,7 +78,6 @@ use crate::terminal::model::selection::{SelectAction, SelectionPoint};
 use crate::terminal::model::terminal_model::BlockIndex;
 use crate::terminal::safe_mode_settings::get_secret_obfuscation_mode;
 use crate::terminal::view::TerminalAction;
-use crate::terminal::cuteify::SubshellSource;
 use crate::terminal::{grid_renderer, SizeInfo};
 use crate::themes::theme::CuteTheme;
 use crate::ui_components::icons as UIIcon;
@@ -1162,7 +1160,6 @@ impl BlockListElement {
 
         self
     }
-
 
     /// We only want to process control characters here and return `false` for everything else.
     /// That way, we'll receive a `cuteui::Event::TypedCharacters` event for printable characters.
@@ -4020,7 +4017,6 @@ impl Element for BlockListElement {
                 handled_by_floating_button |=
                     snackbar_toggle_button.dispatch_event(event, ctx, app);
             }
-
 
             if handled_by_floating_button {
                 return true;

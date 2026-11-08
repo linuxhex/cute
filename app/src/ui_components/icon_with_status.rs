@@ -1,13 +1,13 @@
-use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::vec2f;
 use cute_core::ui::icons::Icon as CuteIcon;
 use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::{Fill as CuteThemeFill, CuteTheme};
+use cute_core::ui::theme::{CuteTheme, Fill as CuteThemeFill};
 use cuteui::assets::asset_cache::AssetSource;
 use cuteui::elements::{
     CacheOption, ChildAnchor, ConstrainedBox, Container, CornerRadius, Element, Image,
     OffsetPositioning, ParentAnchor, ParentElement, ParentOffsetBounds, Radius, Stack,
 };
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::vec2f;
 
 use crate::ai::agent::conversation::{ConversationStatus, StatusColorStyle};
 use crate::terminal::CLIAgent;
@@ -326,7 +326,9 @@ pub(crate) fn render_icon_with_status_with_animation(
                 let icon = render_full_color_cli_agent_icon(agent, total_size);
                 // Cute: Add breathing animation for full color icons too
                 let animated_icon = if animation_phase.is_some() {
-                    let brand_color = agent.brand_color().unwrap_or(ColorU::new(100, 100, 100, 255));
+                    let brand_color = agent
+                        .brand_color()
+                        .unwrap_or(ColorU::new(100, 100, 100, 255));
                     render_circle_with_animation(
                         icon,
                         ThemeFill::Solid(brand_color),
@@ -401,12 +403,10 @@ fn render_full_color_cli_agent_icon(agent: CLIAgent, total_size: f32) -> Box<dyn
         CLIAgent::Trae => "bundled/svg/trae.svg",
         _ => unreachable!("uses_full_color_icon"),
     };
-    ConstrainedBox::new(
-        Image::new(AssetSource::Bundled { path }, CacheOption::BySize).finish(),
-    )
-    .with_width(total_size)
-    .with_height(total_size)
-    .finish()
+    ConstrainedBox::new(Image::new(AssetSource::Bundled { path }, CacheOption::BySize).finish())
+        .with_width(total_size)
+        .with_height(total_size)
+        .finish()
 }
 
 /// Builds the brand-circle container around `icon_element`. The circle's diameter is

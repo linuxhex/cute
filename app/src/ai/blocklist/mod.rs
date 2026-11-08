@@ -13,8 +13,8 @@ pub(crate) mod orchestration_topology;
 mod passive_suggestions;
 pub(crate) mod queued_query;
 pub(super) use controller::RequestInput;
-pub mod history_model;
 pub mod external_agent_scanner;
+pub mod history_model;
 pub use external_agent_scanner::{ExternalAgentCache, ExternalAgentScanner, ExternalAgentSession};
 pub mod inline_action;
 mod input_model;
@@ -35,9 +35,8 @@ pub(super) mod view_util;
 #[cfg_attr(target_family = "wasm", allow(unused_imports))]
 pub(crate) use action_model::{
     apply_edits, read_local_file_context, BlocklistAIActionEvent, BlocklistAIActionModel,
-    FileReadResult, RequestFileEditsFormatKind, ShellCommandExecutor,
-    ShellCommandExecutorEvent, StartAgentExecutor, StartAgentExecutorEvent, StartAgentRequest,
-    StartAgentRequestId,
+    FileReadResult, RequestFileEditsFormatKind, ShellCommandExecutor, ShellCommandExecutorEvent,
+    StartAgentExecutor, StartAgentExecutorEvent, StartAgentRequest, StartAgentRequestId,
 };
 #[cfg(any(test, feature = "integration_tests"))]
 pub(crate) use block::model::testing::FakeAIBlockModel;

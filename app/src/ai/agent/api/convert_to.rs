@@ -5,8 +5,8 @@ use chrono::{DateTime, Local};
 use cute_multi_agent_api as api;
 
 use crate::ai::agent::{
-    AIAgentActionResult, AIAgentActionResultType, AIAgentAttachment,
-    DriveObjectPayload, MCPContext, PassiveSuggestionTrigger, StaticQueryType, Suggestions, UserQueryMode,
+    AIAgentActionResult, AIAgentActionResultType, AIAgentAttachment, DriveObjectPayload,
+    MCPContext, PassiveSuggestionTrigger, StaticQueryType, Suggestions, UserQueryMode,
 };
 use crate::ai::block_context::BlockContext;
 
@@ -53,8 +53,6 @@ impl TryFrom<StaticQueryType> for api::request::input::query_with_canned_respons
         }
     }
 }
-
-
 
 impl From<PassiveSuggestionTrigger> for api::request::input::generate_passive_suggestions::Trigger {
     fn from(value: PassiveSuggestionTrigger) -> Self {
@@ -315,8 +313,6 @@ impl TryFrom<AIAgentActionResult> for api::request::input::user_inputs::user_inp
         )
     }
 }
-
-
 
 impl From<Suggestions> for api::Suggestions {
     fn from(value: Suggestions) -> Self {

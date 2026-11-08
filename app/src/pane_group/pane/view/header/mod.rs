@@ -1,8 +1,5 @@
 use std::fmt::Debug;
 
-use pathfinder_geometry::rect::RectF;
-use pathfinder_geometry::vector::{vec2f, Vector2F};
-use sharing::SharedPaneContent;
 use cute_core::features::FeatureFlag;
 use cute_core::settings::Setting;
 use cuteui::elements::{
@@ -17,6 +14,9 @@ use cuteui::{
     AppContext, Element, Entity, EntityId, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle,
 };
+use pathfinder_geometry::rect::RectF;
+use pathfinder_geometry::vector::{vec2f, Vector2F};
+use sharing::SharedPaneContent;
 
 use super::header_content::{HeaderContent, HeaderRenderContext, StandardHeaderOptions};
 use super::PaneDropTargetData;
@@ -849,8 +849,7 @@ impl<P: BackingView> TypedActionView for PaneHeader<P> {
                 ctx.emit(Event::PaneHeaderOverflowMenuToggled(true));
                 ctx.notify();
             }
-            PaneHeaderAction::PaneHeaderDragStarted => {
-            }
+            PaneHeaderAction::PaneHeaderDragStarted => {}
             PaneHeaderAction::PaneHeaderDragged {
                 origin,
                 drag_location,
@@ -902,20 +901,16 @@ impl<P: BackingView> TypedActionView for PaneHeader<P> {
             PaneHeaderAction::PaneHeaderDropped {
                 origin,
                 drop_location,
-            } => {
-                match drop_location {
-                    PaneDragDropLocation::TabBar(_) => {
-                        self.is_visible_in_pane_group = true;
-                        ctx.emit(Event::DroppedOnTabBar { origin: *origin })
-                    }
-                    PaneDragDropLocation::PaneGroup(_) => {
-                        ctx.emit(Event::PaneDroppedWithinPaneGroup)
-                    }
-                    PaneDragDropLocation::Other => {
-                        ctx.emit(Event::PaneDroppedOutsideofTabBarOrPaneGroup)
-                    }
+            } => match drop_location {
+                PaneDragDropLocation::TabBar(_) => {
+                    self.is_visible_in_pane_group = true;
+                    ctx.emit(Event::DroppedOnTabBar { origin: *origin })
                 }
-            }
+                PaneDragDropLocation::PaneGroup(_) => ctx.emit(Event::PaneDroppedWithinPaneGroup),
+                PaneDragDropLocation::Other => {
+                    ctx.emit(Event::PaneDroppedOutsideofTabBarOrPaneGroup)
+                }
+            },
             PaneHeaderAction::PaneHeaderClicked => ctx.emit(Event::PaneHeaderClicked),
         }
     }

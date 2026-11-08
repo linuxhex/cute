@@ -2,9 +2,9 @@
 
 use std::collections::{HashMap, HashSet};
 
-use uuid::Uuid;
 use cute_multi_agent_api as api;
 use cuteui::{Entity, ModelContext, SingletonEntity};
+use uuid::Uuid;
 
 use super::history_model::{
     BlocklistAIHistoryEvent, BlocklistAIHistoryModel, ConversationStatusUpdate,
@@ -1316,4 +1316,3 @@ impl Entity for OrchestrationEventService {
 }
 
 impl SingletonEntity for OrchestrationEventService {}
-

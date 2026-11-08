@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use itertools::Itertools;
 use cute_core::ui::Icon;
 use cuteui::elements::{
     ConstrainedBox, Container, CrossAxisAlignment, Flex, ParentElement, SavePosition, Shrinkable,
@@ -8,10 +7,10 @@ use cuteui::elements::{
 };
 use cuteui::fonts::{Properties, Style};
 use cuteui::{Action, AppContext, Element, SingletonEntity as _};
+use itertools::Itertools;
 
 use crate::ai::llms::{
-    is_using_api_key_for_provider, DisableReason, LLMId,
-    LLMInfo, LLMPreferences,
+    is_using_api_key_for_provider, DisableReason, LLMId, LLMInfo, LLMPreferences,
 };
 use crate::menu::{MenuItem, MenuItemFields, MenuTooltipPosition};
 

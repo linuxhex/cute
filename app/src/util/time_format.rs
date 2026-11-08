@@ -148,4 +148,3 @@ pub fn format_elapsed_since(created_at: instant::Instant) -> String {
         }
     }
 }
-

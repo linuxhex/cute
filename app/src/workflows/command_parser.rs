@@ -529,4 +529,3 @@ pub fn command_matches_workflow(command: &str, workflow: &Workflow) -> bool {
     parse_argument_values_from_command(command, workflow_command.as_str(), &workflow_arguments)
         .is_some()
 }
-

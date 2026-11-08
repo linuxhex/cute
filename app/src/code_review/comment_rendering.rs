@@ -6,7 +6,6 @@
 use std::rc::Rc;
 
 use chrono::{Duration, Local};
-use pathfinder_color::ColorU;
 use cute_core::ui::theme::color::internal_colors::{neutral_1, neutral_2, text_sub};
 use cute_core::ui::theme::Fill;
 use cute_editor::content::buffer::InitialBufferState;
@@ -21,6 +20,7 @@ use cuteui::platform::Cursor;
 use cuteui::text_layout::ClipConfig;
 use cuteui::units::Pixels;
 use cuteui::{AppContext, Element, EventContext, SingletonEntity, View, ViewContext, ViewHandle};
+use pathfinder_color::ColorU;
 
 use crate::appearance::Appearance;
 use crate::code::buffer_location::LocalOrRemotePath;

@@ -1,6 +1,5 @@
 mod header_revamp;
 
-use pathfinder_geometry::vector::vec2f;
 use cute_core::features::FeatureFlag;
 use cuteui::elements::{
     Align, ChildAnchor, ChildView, Clipped, ConstrainedBox, Container, CrossAxisAlignment, Flex,
@@ -13,6 +12,7 @@ use cuteui::platform::Cursor;
 use cuteui::ui_components::button::{ButtonVariant, TextAndIcon, TextAndIconAlignment};
 use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use cuteui::{AppContext, Element, ModelHandle, ViewHandle};
+use pathfinder_geometry::vector::vec2f;
 
 use crate::appearance::Appearance;
 use crate::code_review::code_review_view::{

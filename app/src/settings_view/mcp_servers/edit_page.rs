@@ -1,8 +1,6 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use pathfinder_geometry::vector::vec2f;
-use uuid::Uuid;
 use cute_core::ui::appearance::Appearance;
 use cute_core::ui::theme::color::internal_colors;
 use cute_editor::content::buffer::InitialBufferState;
@@ -17,6 +15,8 @@ use cuteui::ui_components::components::UiComponent;
 use cuteui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
+use pathfinder_geometry::vector::vec2f;
+use uuid::Uuid;
 
 use crate::ai::blocklist::secret_redaction::find_secrets_in_text;
 use crate::ai::mcp::parsing::{prettify_json, resolve_json, ParsedTemplatableMCPServerResult};
@@ -26,10 +26,10 @@ use crate::ai::mcp::{
     TransportType,
 };
 use crate::banner::{Banner, BannerTextContent};
-use crate::local_storage_types::{CloudObject, Space};
 use crate::code::editor::view::{CodeEditorRenderOptions, CodeEditorView};
-use crate::persistence::ModelEvent;
 use crate::local_storage_types::InitiatedBy;
+use crate::local_storage_types::{CloudObject, Space};
+use crate::persistence::ModelEvent;
 use crate::settings_view::mcp_servers::destructive_mcp_confirmation_dialog::{
     DestructiveMCPConfirmationDialog, DestructiveMCPConfirmationDialogEvent,
     DestructiveMCPConfirmationDialogVariant,

@@ -1,5 +1,3 @@
-use fuzzy_match::FuzzyMatchResult;
-use ordered_float::OrderedFloat;
 use cute_core::ui::theme::Fill;
 use cute_core::ui::Icon;
 use cuteui::elements::{ConstrainedBox, Container, Flex, Highlight, ParentElement as _, Text};
@@ -7,6 +5,8 @@ use cuteui::fonts::{Properties, Style, Weight};
 use cuteui::prelude::CrossAxisAlignment;
 use cuteui::text_layout::ClipConfig;
 use cuteui::{AppContext, Element, SingletonEntity as _};
+use fuzzy_match::FuzzyMatchResult;
+use ordered_float::OrderedFloat;
 
 use crate::ai::execution_profiles::profiles::ClientProfileId;
 use crate::appearance::Appearance;

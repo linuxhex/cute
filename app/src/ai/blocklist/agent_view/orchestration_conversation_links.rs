@@ -1,5 +1,3 @@
-use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::Vector2F;
 use cute_core::ui::appearance::Appearance;
 use cute_core::ui::theme::Fill;
 use cuteui::elements::{
@@ -11,6 +9,8 @@ use cuteui::fonts::Weight::Bold;
 use cuteui::platform::Cursor;
 use cuteui::text_layout::ClipConfig;
 use cuteui::{AppContext, Element, EntityId, EventContext, SingletonEntity};
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::Vector2F;
 
 use crate::ai::agent::api::ServerConversationToken;
 use crate::ai::agent::conversation::{AIConversation, AIConversationId};

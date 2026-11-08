@@ -4,11 +4,11 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use futures::future::BoxFuture;
-use futures::FutureExt;
 use cute_util::standardized_path::StandardizedPath;
 use cuteui::r#async::FutureExt as AsyncFutureExt;
 use cuteui::{AppContext, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
+use futures::future::BoxFuture;
+use futures::FutureExt;
 
 use super::{
     get_server_output_id, is_file_path, is_git_repository, ActionExecution, AnyActionExecution,
@@ -280,8 +280,7 @@ impl GrepExecutor {
                                 ctx,
                             );
                         }
-                        GrepResult::Success { .. } => {
-                        }
+                        GrepResult::Success { .. } => {}
                         _ => {}
                     }
                     AIAgentActionResultType::Grep(grep_result)
@@ -668,4 +667,3 @@ fn parse_grep_output(
 impl Entity for GrepExecutor {
     type Event = ();
 }
-

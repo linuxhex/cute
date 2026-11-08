@@ -1,13 +1,9 @@
-use fuzzy_match::{match_indices_case_insensitive, FuzzyMatchResult};
-use itertools::Itertools;
-use ordered_float::OrderedFloat;
 use cute_core::ui::appearance::Appearance;
 use cute_core::ui::icons::Icon;
 use cute_core::ui::theme::color::internal_colors;
 use cute_core::ui::theme::Fill;
 use cuteui::elements::{
-    ConstrainedBox, Container, CornerRadius, Highlight,
-    MouseStateHandle, Radius, Text,
+    ConstrainedBox, Container, CornerRadius, Highlight, MouseStateHandle, Radius, Text,
 };
 use cuteui::fonts::{Properties, Style, Weight};
 use cuteui::keymap::Keystroke;
@@ -16,16 +12,18 @@ use cuteui::text_layout::ClipConfig;
 use cuteui::ui_components::button::ButtonVariant;
 use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use cuteui::{AppContext, Element, Entity, EntityId, SingletonEntity as _};
+use fuzzy_match::{match_indices_case_insensitive, FuzzyMatchResult};
+use itertools::Itertools;
+use ordered_float::OrderedFloat;
 
 use super::model_spec_scores::{
-    render_model_spec_header, render_model_spec_scores, CostRow,
-    ModelSpecScoresLayout, MODEL_SPECS_DESCRIPTION, MODEL_SPECS_TITLE, REASONING_LEVEL_DESCRIPTION,
-    REASONING_LEVEL_TITLE,
+    render_model_spec_header, render_model_spec_scores, CostRow, ModelSpecScoresLayout,
+    MODEL_SPECS_DESCRIPTION, MODEL_SPECS_TITLE, REASONING_LEVEL_DESCRIPTION, REASONING_LEVEL_TITLE,
 };
 use crate::ai::execution_profiles::model_menu_items::is_auto;
 use crate::ai::llms::{
-    is_using_api_key_for_provider, DisableReason, LLMId,
-    LLMInfo, LLMPreferences, LLMProvider, LLMSpec,
+    is_using_api_key_for_provider, DisableReason, LLMId, LLMInfo, LLMPreferences, LLMProvider,
+    LLMSpec,
 };
 use crate::features::FeatureFlag;
 use crate::search::data_source::{Query, QueryFilter, QueryResult};

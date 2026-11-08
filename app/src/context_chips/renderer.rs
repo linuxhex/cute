@@ -1,7 +1,5 @@
 //! The renderer for a single context chip.
 
-use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::vec2f;
 use cute_core::ui::theme::Fill;
 use cuteui::elements::{
     ConstrainedBox, Container, CrossAxisAlignment, DraggableState, Flex, Hoverable,
@@ -11,6 +9,8 @@ use cuteui::fonts::{Properties, Weight};
 use cuteui::platform::Cursor;
 use cuteui::ui_components::components::UiComponent;
 use cuteui::{Action, Element};
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::vec2f;
 
 use super::context_chip::ContextChip;
 use super::display_chip::{chip_container, udi_font_size};
@@ -241,4 +241,3 @@ impl Renderer {
         self.render_internal(drag_state, remove_button, appearance)
     }
 }
-

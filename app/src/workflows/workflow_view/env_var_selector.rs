@@ -1,9 +1,9 @@
-use itertools::Itertools as _;
 use cuteui::elements::ChildView;
 use cuteui::{
     Element as _, Entity, SingletonEntity as _, TypedActionView, View, ViewAsRef, ViewContext,
     ViewHandle,
 };
+use itertools::Itertools as _;
 
 use crate::local_storage_types::model::persistence::{CloudModel, CloudModelEvent};
 use crate::local_storage_types::CloudObject as _;

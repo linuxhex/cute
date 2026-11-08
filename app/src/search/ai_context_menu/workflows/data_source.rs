@@ -1,5 +1,5 @@
-use fuzzy_match::FuzzyMatchResult;
 use cuteui::{AppContext, SingletonEntity};
+use fuzzy_match::FuzzyMatchResult;
 
 use super::search_item::WorkflowSearchItem;
 use crate::local_storage_types::model::persistence::CloudModel;

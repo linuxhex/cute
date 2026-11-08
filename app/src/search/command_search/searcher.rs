@@ -66,4 +66,3 @@ pub enum CommandSearchItemAction {
     /// The user accepted the search item to translate the query to a command using Cute AI.
     TranslateUsingCuteAI,
 }
-

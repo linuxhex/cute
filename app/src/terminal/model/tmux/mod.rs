@@ -62,4 +62,3 @@ pub fn parse_generator_output(input: &[u8]) -> Option<ExecutedExecutorCommandEve
         })
     })
 }
-

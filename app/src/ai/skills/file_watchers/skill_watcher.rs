@@ -7,12 +7,12 @@ use ai::skills::{
     ParsedSkill, SkillProvider, SkillScope, SKILL_PROVIDER_DEFINITIONS,
 };
 use async_channel::Sender;
+use cute_util::local_or_remote_path::LocalOrRemotePath;
+use cuteui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity};
 use futures::future::BoxFuture;
 use repo_metadata::repositories::DetectedRepositories;
 use repo_metadata::repository::{Repository, SubscriberId};
 use repo_metadata::{DirectoryWatcher, RepoMetadataModel, RepositoryIdentifier, RepositoryUpdate};
-use cute_util::local_or_remote_path::LocalOrRemotePath;
-use cuteui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity};
 use watcher::{BulkFilesystemWatcherEvent, HomeDirectoryWatcher, HomeDirectoryWatcherEvent};
 
 use super::subscribers::{
@@ -1091,4 +1091,3 @@ fn parse_project_skill_contents(
 impl Entity for SkillWatcher {
     type Event = SkillWatcherEvent;
 }
-

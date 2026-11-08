@@ -1,11 +1,11 @@
 use ai::api_keys::ApiKeyManager;
-use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
 use cute_core::ui::appearance::Appearance;
 use cuteui::elements::{
     ConstrainedBox, Container, CrossAxisAlignment, Flex, FormattedTextElement,
     HighlightedHyperlink, HyperlinkLens, MainAxisAlignment, MainAxisSize, ParentElement,
 };
 use cuteui::{AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext};
+use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
 
 use crate::ai::blocklist::error_color;
 use crate::ai::AIRequestUsageModel;

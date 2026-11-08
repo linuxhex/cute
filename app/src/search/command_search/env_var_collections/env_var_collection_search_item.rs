@@ -1,5 +1,3 @@
-use itertools::Itertools;
-use ordered_float::OrderedFloat;
 use cuteui::elements::{
     ConstrainedBox, Container, CrossAxisAlignment, Flex, Highlight, Icon, MainAxisAlignment,
     MainAxisSize, ParentElement, Text,
@@ -7,6 +5,8 @@ use cuteui::elements::{
 use cuteui::fonts::{Properties, Weight};
 use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
 use cuteui::{AppContext, Element, SingletonEntity};
+use itertools::Itertools;
+use ordered_float::OrderedFloat;
 
 use crate::appearance::Appearance;
 use crate::env_vars::CloudEnvVarCollection;

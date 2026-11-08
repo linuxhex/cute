@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 
-use futures_util::FutureExt as _;
-use itertools::Itertools as _;
 use cuteui::r#async::executor::BackgroundTask;
 use cuteui::{AppContext, SingletonEntity};
+use futures_util::FutureExt as _;
+use itertools::Itertools as _;
 use zbus::{interface, proxy, zvariant};
 
 use crate::channel::ChannelState;

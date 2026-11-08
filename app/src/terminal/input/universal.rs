@@ -1,14 +1,13 @@
-use settings::Setting;
 use cuteui::elements::{
     Border, ChildView, Container, CornerRadius, DropTarget, Element, Flex, Hoverable,
     ParentElement, Radius, SavePosition, Stack,
 };
 use cuteui::{AppContext, SingletonEntity};
+use settings::Setting;
 
 use super::common::{
     add_command_xray_overlay, add_input_suggestions_overlays, add_vim_status_to_stack,
-    add_workflow_info_overlay,
-    wrap_input_with_terminal_padding_and_focus_handler,
+    add_workflow_info_overlay, wrap_input_with_terminal_padding_and_focus_handler,
 };
 use super::Input;
 use crate::ai::blocklist::InputType;

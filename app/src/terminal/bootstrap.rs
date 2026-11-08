@@ -1,14 +1,14 @@
 use std::borrow::Cow;
 
+use cuteui::{AppContext, AssetProvider, SingletonEntity};
 use itertools::Itertools;
 use lazy_static::lazy_static;
 use memo_map::MemoMap;
-use cuteui::{AppContext, AssetProvider, SingletonEntity};
 
 #[cfg(feature = "local_fs")]
 use super::{
-    model::session::{BootstrapSessionType, SessionInfo},
     cuteify::settings::{PIPENV_SUBSHELL_COMMAND_REGEX, POETRY_SUBSHELL_COMMAND_REGEX},
+    model::session::{BootstrapSessionType, SessionInfo},
 };
 use crate::env_vars::{EnvVar, EnvVarExt};
 use crate::terminal::session_settings::SessionSettings;
@@ -337,4 +337,3 @@ fn load_script(file_path: &str, assets: &dyn AssetProvider) -> String {
         .filter(|line| !line.trim_start().starts_with('#') && !line.trim().is_empty())
         .join(";")
 }
-

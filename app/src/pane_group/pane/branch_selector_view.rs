@@ -4,23 +4,22 @@ use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::vec2f;
 use cute_core::ui::appearance::Appearance;
 use cuteui::elements::{
     Border, ChildAnchor, ChildView, ClippedScrollable, ConstrainedBox, Container, CornerRadius,
     CrossAxisAlignment, DispatchEventResult, Empty, EventHandler, Fill, Flex, Hoverable,
-    MainAxisSize, MainAxisAlignment, MouseStateHandle, OffsetPositioning, ParentAnchor,
-    ParentElement, ParentOffsetBounds, Padding, Radius, Rect, SavePosition, Scrollable,
-    ScrollableElement, ScrollbarWidth, Shrinkable, Stack, Text, UniformList,
+    MainAxisAlignment, MainAxisSize, MouseStateHandle, OffsetPositioning, Padding, ParentAnchor,
+    ParentElement, ParentOffsetBounds, Radius, Rect, SavePosition, Scrollable, ScrollableElement,
+    ScrollbarWidth, Shrinkable, Stack, Text, UniformList,
 };
 use cuteui::fonts::{FamilyId, Properties, Weight};
 use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
 use cuteui::{
-    AppContext, Element, Entity, EventContext, ModelHandle,
-    SingletonEntity as _, TypedActionView,
+    AppContext, Element, Entity, EventContext, ModelHandle, SingletonEntity as _, TypedActionView,
     UpdateView, View, ViewContext, ViewHandle,
 };
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::vec2f;
 
 use crate::menu::{Menu, MenuItem, MenuItemFields};
 use crate::pane_group::focus_state::PaneFocusHandle;
@@ -39,11 +38,11 @@ type ElementFill = Fill;
 fn graph_color_for_lane(lane: usize) -> ColorU {
     let colors = [
         ColorU::new(0, 186, 255, 255),   // Blue
-        ColorU::new(255, 123, 114, 255),  // Red/Coral
-        ColorU::new(57, 211, 83, 255),    // Green
-        ColorU::new(255, 189, 64, 255),   // Orange
-        ColorU::new(187, 134, 252, 255),  // Purple
-        ColorU::new(0, 217, 191, 255),    // Teal
+        ColorU::new(255, 123, 114, 255), // Red/Coral
+        ColorU::new(57, 211, 83, 255),   // Green
+        ColorU::new(255, 189, 64, 255),  // Orange
+        ColorU::new(187, 134, 252, 255), // Purple
+        ColorU::new(0, 217, 191, 255),   // Teal
     ];
     colors[lane % colors.len()]
 }
@@ -86,7 +85,11 @@ fn parse_graph_line(graph: &str) -> Vec<GraphSegment> {
     let mut ci = 0;
     while ci < chars.len() {
         let c1 = if ci < chars.len() { chars[ci] } else { ' ' };
-        let c2 = if ci + 1 < chars.len() { chars[ci + 1] } else { ' ' };
+        let c2 = if ci + 1 < chars.len() {
+            chars[ci + 1]
+        } else {
+            ' '
+        };
 
         match c1 {
             '*' => {
@@ -158,16 +161,26 @@ fn compute_all_segments(branch: &BranchInfo) -> Vec<Vec<GraphSegment>> {
     let mut all_segments: Vec<Vec<GraphSegment>> = Vec::new();
 
     for (commit_idx, _commit) in branch.recent_commits.iter().enumerate() {
-        let graph_row_idx = branch.commit_row_indices.get(commit_idx).copied().unwrap_or(commit_idx);
+        let graph_row_idx = branch
+            .commit_row_indices
+            .get(commit_idx)
+            .copied()
+            .unwrap_or(commit_idx);
 
-        let graph_line = branch.graph_lines.get(graph_row_idx)
+        let graph_line = branch
+            .graph_lines
+            .get(graph_row_idx)
             .map(|g| g.as_str())
             .unwrap_or("");
         let mut segments = parse_graph_line(graph_line);
 
         // Absorb pure-graph rows between this commit and the next
         let next_graph_row_idx = if commit_idx + 1 < branch.recent_commits.len() {
-            branch.commit_row_indices.get(commit_idx + 1).copied().unwrap_or(graph_row_idx + 1)
+            branch
+                .commit_row_indices
+                .get(commit_idx + 1)
+                .copied()
+                .unwrap_or(graph_row_idx + 1)
         } else {
             branch.graph_lines.len()
         };
@@ -179,8 +192,12 @@ fn compute_all_segments(branch: &BranchInfo) -> Vec<Vec<GraphSegment>> {
             if let Some(between_line) = branch.graph_lines.get(between_idx) {
                 for seg in parse_graph_line(between_line) {
                     let key = seg_key(&seg);
-                    if matches!(seg, GraphSegment::Vertical { .. } | GraphSegment::DiagonalRight { .. } | GraphSegment::DiagonalLeft { .. })
-                        && seen_keys.insert(key)
+                    if matches!(
+                        seg,
+                        GraphSegment::Vertical { .. }
+                            | GraphSegment::DiagonalRight { .. }
+                            | GraphSegment::DiagonalLeft { .. }
+                    ) && seen_keys.insert(key)
                     {
                         segments.push(seg);
                     }
@@ -238,9 +255,7 @@ fn build_row_graph_stack(
                 let x = lane_x(*lane, lane_spacing);
                 let color = graph_color_for_lane(*lane);
 
-                let line_rect = Rect::new()
-                    .with_background(Fill::Solid(color))
-                    .finish();
+                let line_rect = Rect::new().with_background(Fill::Solid(color)).finish();
                 let constrained_line = ConstrainedBox::new(line_rect)
                     .with_min_width(lw)
                     .with_max_width(lw)
@@ -260,12 +275,14 @@ fn build_row_graph_stack(
             GraphSegment::Commit { lane } => {
                 let x = lane_x(*lane, lane_spacing);
                 let color = graph_color_for_lane(*lane);
-                let dot_size = if is_merge { merge_dot_size } else { normal_dot_size };
+                let dot_size = if is_merge {
+                    merge_dot_size
+                } else {
+                    normal_dot_size
+                };
 
                 // Vertical line through commit
-                let line_rect = Rect::new()
-                    .with_background(Fill::Solid(color))
-                    .finish();
+                let line_rect = Rect::new().with_background(Fill::Solid(color)).finish();
                 let constrained_line = ConstrainedBox::new(line_rect)
                     .with_min_width(lw)
                     .with_max_width(lw)
@@ -345,9 +362,7 @@ fn build_row_graph_stack(
 
                     let sh = (ey - sy).max(0.5);
 
-                    let seg_rect = Rect::new()
-                        .with_background(Fill::Solid(color))
-                        .finish();
+                    let seg_rect = Rect::new().with_background(Fill::Solid(color)).finish();
                     let constrained_seg = ConstrainedBox::new(seg_rect)
                         .with_min_width(lw)
                         .with_max_width(lw)
@@ -383,9 +398,7 @@ fn build_row_graph_stack(
 
                     let sh = (ey - sy).max(0.5);
 
-                    let seg_rect = Rect::new()
-                        .with_background(Fill::Solid(color))
-                        .finish();
+                    let seg_rect = Rect::new().with_background(Fill::Solid(color)).finish();
                     let constrained_seg = ConstrainedBox::new(seg_rect)
                         .with_min_width(lw)
                         .with_max_width(lw)
@@ -408,9 +421,7 @@ fn build_row_graph_stack(
                 let x2 = lane_x(*lane + 1, lane_spacing);
                 let color = graph_color_for_lane(*lane);
 
-                let h_rect = Rect::new()
-                    .with_background(Fill::Solid(color))
-                    .finish();
+                let h_rect = Rect::new().with_background(Fill::Solid(color)).finish();
                 let constrained_h = ConstrainedBox::new(h_rect)
                     .with_min_width(x2 - x1 + lw)
                     .with_max_width(x2 - x1 + lw)
@@ -579,9 +590,13 @@ fn render_commit_row(
         .with_cross_axis_alignment(CrossAxisAlignment::Center)
         .with_spacing(6.0);
     row1.add_child(
-        Text::new(truncate_msg(&commit.message, 48), font_family, font_size * 0.9)
-            .with_color(theme.foreground().into_solid())
-            .finish(),
+        Text::new(
+            truncate_msg(&commit.message, 48),
+            font_family,
+            font_size * 0.9,
+        )
+        .with_color(theme.foreground().into_solid())
+        .finish(),
     );
     for r in commit.refs.iter().take(3) {
         row1.add_child(render_ref_badge(r, theme, font_family, font_size));
@@ -665,12 +680,13 @@ fn render_commit_row(
             DispatchEventResult::StopPropagation
         })
         .on_right_mouse_down(move |event: &mut EventContext, _, pos| {
-            let offset =
-                if let Some(parent_bounds) = event.element_position_by_id(&position_id_for_closure) {
-                    pos - parent_bounds.origin()
-                } else {
-                    pos
-                };
+            let offset = if let Some(parent_bounds) =
+                event.element_position_by_id(&position_id_for_closure)
+            {
+                pos - parent_bounds.origin()
+            } else {
+                pos
+            };
             event.dispatch_typed_action(BranchSelectorAction::OpenCommitContextMenu {
                 commit_index: idx,
                 position: offset,
@@ -685,8 +701,6 @@ fn render_commit_row(
         .with_max_height(row_height)
         .finish()
 }
-
-
 
 #[derive(Debug, Clone)]
 pub enum BranchSelectorViewEvent {
@@ -1004,8 +1018,7 @@ impl BranchSelectorView {
         let font_family = appearance.ui_font_family();
         let font_size = appearance.ui_font_size();
 
-        let mut content = Flex::column()
-            .with_main_axis_size(MainAxisSize::Max);
+        let mut content = Flex::column().with_main_axis_size(MainAxisSize::Max);
 
         // 头部：标题 + 当前分支
         let mut header_row = Flex::row()
@@ -1087,8 +1100,7 @@ impl BranchSelectorView {
         );
 
         // 主体：三栏布局 - 设置最小宽度确保三栏都能显示
-        let mut body = Flex::row()
-            .with_cross_axis_alignment(CrossAxisAlignment::Stretch);
+        let mut body = Flex::row().with_cross_axis_alignment(CrossAxisAlignment::Stretch);
 
         // 左栏：分支列表 (最小200px)
         let left_column = self.render_branch_list(theme, font_family, font_size, &self.position_id);
@@ -1333,23 +1345,17 @@ impl BranchSelectorView {
                         Flex::column()
                             .with_spacing(8.0)
                             .with_child(
-                                Text::new(
-                                    "📷 图片文件".to_string(),
-                                    font_family,
-                                    font_size * 1.1,
-                                )
-                                .with_color(theme.foreground().into_solid())
-                                .with_style(Properties::default().weight(Weight::Bold))
-                                .finish(),
+                                Text::new("📷 图片文件".to_string(), font_family, font_size * 1.1)
+                                    .with_color(theme.foreground().into_solid())
+                                    .with_style(Properties::default().weight(Weight::Bold))
+                                    .finish(),
                             )
                             .with_child(
-                                Text::new(
-                                    image_path.clone(),
-                                    font_family,
-                                    font_size * 0.9,
-                                )
-                                .with_color(theme.sub_text_color(theme.surface_1()).into_solid())
-                                .finish(),
+                                Text::new(image_path.clone(), font_family, font_size * 0.9)
+                                    .with_color(
+                                        theme.sub_text_color(theme.surface_1()).into_solid(),
+                                    )
+                                    .finish(),
                             )
                             .finish(),
                     )
@@ -2320,7 +2326,12 @@ impl BranchSelectorView {
                             let appearance = Appearance::as_ref(app);
                             range
                                 .map(|idx| {
-                                    render_commit_row(&snapshot, idx, appearance, &position_id_owned)
+                                    render_commit_row(
+                                        &snapshot,
+                                        idx,
+                                        appearance,
+                                        &position_id_owned,
+                                    )
                                 })
                                 .collect::<Vec<_>>()
                                 .into_iter()
@@ -2342,9 +2353,7 @@ impl BranchSelectorView {
                     middle_column.add_child(
                         Shrinkable::new(
                             1.0,
-                            Container::new(scrollable)
-                                .with_padding_top(8.0)
-                                .finish(),
+                            Container::new(scrollable).with_padding_top(8.0).finish(),
                         )
                         .finish(),
                     );
@@ -2391,14 +2400,10 @@ impl BranchSelectorView {
             }
 
             right_column.add_child(
-                Text::new(
-                    format!("提交改动 ({})", file_count),
-                    font_family,
-                    font_size,
-                )
-                .with_color(theme.foreground().into_solid())
-                .with_style(Properties::default().weight(Weight::Semibold))
-                .finish(),
+                Text::new(format!("提交改动 ({})", file_count), font_family, font_size)
+                    .with_color(theme.foreground().into_solid())
+                    .with_style(Properties::default().weight(Weight::Semibold))
+                    .finish(),
             );
 
             right_column.add_child(

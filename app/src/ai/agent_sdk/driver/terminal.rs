@@ -7,7 +7,6 @@ use std::sync::Arc;
 use std::task::{Context, Poll};
 use std::time::Duration;
 
-use futures::channel::oneshot;
 use crate::session_ids::{Role, SessionId};
 use cute_cli::share::{ShareAccessLevel, ShareRequest};
 use cute_completer::completer::CommandOutput;
@@ -17,6 +16,7 @@ use cute_util::path::ShellFamily;
 use cute_util::sync::Condition;
 use cuteui::r#async::FutureExt;
 use cuteui::{AppContext, Entity, ModelContext, ModelHandle, ViewHandle};
+use futures::channel::oneshot;
 
 use super::AgentDriverError;
 use crate::ai::ambient_agent_types::AmbientAgentTaskId;
@@ -30,11 +30,11 @@ use crate::terminal::model::index::Point;
 use crate::terminal::model::session::ExecuteCommandOptions;
 use crate::terminal::model::RespectObfuscatedSecrets;
 // use crate::terminal::shared_session::{IsSharedSessionCreator, SharedSessionSource}; // Removed: session sharing feature
+use crate::local_storage_types::SharedSessionSource;
 use crate::terminal::shell::ShellType;
 use crate::terminal::view::ConversationRestorationInNewPaneType;
 use crate::terminal::TerminalView;
 use crate::IsSharedSessionCreator;
-use crate::local_storage_types::SharedSessionSource;
 
 /// Describes why an agent's session-sharing request failed.
 #[derive(Debug, thiserror::Error)]

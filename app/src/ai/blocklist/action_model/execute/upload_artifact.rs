@@ -1,11 +1,11 @@
 #[cfg(not(target_family = "wasm"))]
 use std::path::PathBuf;
 
-use futures::future::BoxFuture;
-use futures::FutureExt;
 #[cfg(not(target_family = "wasm"))]
 use cuteui::SingletonEntity;
 use cuteui::{Entity, EntityId, ModelContext, ModelHandle};
+use futures::future::BoxFuture;
+use futures::FutureExt;
 
 use super::{ActionExecution, AnyActionExecution, ExecuteActionInput, PreprocessActionInput};
 use crate::terminal::model::session::active_session::ActiveSession;

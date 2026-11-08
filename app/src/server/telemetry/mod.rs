@@ -242,16 +242,9 @@ pub struct CloudObjectTelemetryMetadata {
 // Additional stub types
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum AgentModeCitation {
-    CuteDriveObject {
-        object_type: String,
-        uid: String,
-    },
-    CuteDocs {
-        page: String,
-    },
-    WebPage {
-        url: String,
-    },
+    CuteDriveObject { object_type: String, uid: String },
+    CuteDocs { page: String },
+    WebPage { url: String },
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -326,9 +319,7 @@ pub enum CommandXRayTrigger {
 #[derive(Debug, Clone, Serialize, Deserialize, EnumDiscriminants, EnumIter)]
 #[strum_discriminants(derive(Serialize, Deserialize))]
 pub enum AgentModeAutoDetectionFalsePositivePayload {
-    InternalDogfoodUsers {
-        input_text: String,
-    },
+    InternalDogfoodUsers { input_text: String },
     ExternalUsers,
 }
 
@@ -389,7 +380,9 @@ impl cute_core::telemetry::TelemetryEvent for TelemetryEvent {
             TelemetryEvent::ShowSubshellBanner => "ShowSubshellBanner",
             TelemetryEvent::SshTmuxCuteifyBannerDisplayed => "SshTmuxCuteifyBannerDisplayed",
             TelemetryEvent::BaselineCommandLatency(_) => "BaselineCommandLatency",
-            TelemetryEvent::SessionAbandonedBeforeBootstrap { .. } => "SessionAbandonedBeforeBootstrap",
+            TelemetryEvent::SessionAbandonedBeforeBootstrap { .. } => {
+                "SessionAbandonedBeforeBootstrap"
+            }
             TelemetryEvent::AutoupdateRelaunchAttempt { .. } => "AutoupdateRelaunchAttempt",
             TelemetryEvent::PageUpDownInEditorPressed { .. } => "PageUpDownInEditorPressed",
         }
@@ -405,7 +398,9 @@ impl cute_core::telemetry::TelemetryEvent for TelemetryEvent {
             TelemetryEvent::ShowSubshellBanner => "Show subshell banner",
             TelemetryEvent::SshTmuxCuteifyBannerDisplayed => "SSH tmux cuteify banner displayed",
             TelemetryEvent::BaselineCommandLatency(_) => "Baseline command latency",
-            TelemetryEvent::SessionAbandonedBeforeBootstrap { .. } => "Session abandoned before bootstrap",
+            TelemetryEvent::SessionAbandonedBeforeBootstrap { .. } => {
+                "Session abandoned before bootstrap"
+            }
             TelemetryEvent::AutoupdateRelaunchAttempt { .. } => "Autoupdate relaunch attempt",
             TelemetryEvent::PageUpDownInEditorPressed { .. } => "Page up/down in editor pressed",
         }
@@ -433,13 +428,19 @@ impl cute_core::telemetry::TelemetryEventDesc for TelemetryEventDiscriminants {
         match self {
             TelemetryEventDiscriminants::Stub => "Stub",
             TelemetryEventDiscriminants::FeaturesPageAction => "FeaturesPageAction",
-            TelemetryEventDiscriminants::PaletteSearchResultAccepted => "PaletteSearchResultAccepted",
+            TelemetryEventDiscriminants::PaletteSearchResultAccepted => {
+                "PaletteSearchResultAccepted"
+            }
             TelemetryEventDiscriminants::PaletteSearchExited => "PaletteSearchExited",
             TelemetryEventDiscriminants::ToggleRestoreSession => "ToggleRestoreSession",
             TelemetryEventDiscriminants::ShowSubshellBanner => "ShowSubshellBanner",
-            TelemetryEventDiscriminants::SshTmuxCuteifyBannerDisplayed => "SshTmuxCuteifyBannerDisplayed",
+            TelemetryEventDiscriminants::SshTmuxCuteifyBannerDisplayed => {
+                "SshTmuxCuteifyBannerDisplayed"
+            }
             TelemetryEventDiscriminants::BaselineCommandLatency => "BaselineCommandLatency",
-            TelemetryEventDiscriminants::SessionAbandonedBeforeBootstrap => "SessionAbandonedBeforeBootstrap",
+            TelemetryEventDiscriminants::SessionAbandonedBeforeBootstrap => {
+                "SessionAbandonedBeforeBootstrap"
+            }
             TelemetryEventDiscriminants::AutoupdateRelaunchAttempt => "AutoupdateRelaunchAttempt",
             TelemetryEventDiscriminants::PageUpDownInEditorPressed => "PageUpDownInEditorPressed",
         }
@@ -449,15 +450,23 @@ impl cute_core::telemetry::TelemetryEventDesc for TelemetryEventDiscriminants {
         match self {
             TelemetryEventDiscriminants::Stub => "Stub event",
             TelemetryEventDiscriminants::FeaturesPageAction => "Features page action",
-            TelemetryEventDiscriminants::PaletteSearchResultAccepted => "Palette search result accepted",
+            TelemetryEventDiscriminants::PaletteSearchResultAccepted => {
+                "Palette search result accepted"
+            }
             TelemetryEventDiscriminants::PaletteSearchExited => "Palette search exited",
             TelemetryEventDiscriminants::ToggleRestoreSession => "Toggle restore session",
             TelemetryEventDiscriminants::ShowSubshellBanner => "Show subshell banner",
-            TelemetryEventDiscriminants::SshTmuxCuteifyBannerDisplayed => "SSH tmux cuteify banner displayed",
+            TelemetryEventDiscriminants::SshTmuxCuteifyBannerDisplayed => {
+                "SSH tmux cuteify banner displayed"
+            }
             TelemetryEventDiscriminants::BaselineCommandLatency => "Baseline command latency",
-            TelemetryEventDiscriminants::SessionAbandonedBeforeBootstrap => "Session abandoned before bootstrap",
+            TelemetryEventDiscriminants::SessionAbandonedBeforeBootstrap => {
+                "Session abandoned before bootstrap"
+            }
             TelemetryEventDiscriminants::AutoupdateRelaunchAttempt => "Autoupdate relaunch attempt",
-            TelemetryEventDiscriminants::PageUpDownInEditorPressed => "Page up/down in editor pressed",
+            TelemetryEventDiscriminants::PageUpDownInEditorPressed => {
+                "Page up/down in editor pressed"
+            }
         }
     }
 

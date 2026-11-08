@@ -6,10 +6,10 @@ use settings::ToggleableSetting as _;
 
 use crate::code::editor_management::CodeEditorStatus;
 use crate::pane_group::{PaneGroup, PaneId};
-use crate::RunningSessionSummary;
+use crate::report_if_error;
 use crate::terminal::general_settings::GeneralSettings;
 use crate::workspace::Workspace;
-use crate::report_if_error;
+use crate::RunningSessionSummary;
 
 /// Scope of what's being quit/closed.
 #[derive(Clone)]
@@ -86,10 +86,7 @@ impl UnsavedStateSummary {
 }
 
 impl UnsavedStateSummary {
-    pub fn for_pane(
-        pane_id: PaneId,
-        ctx: &mut ViewContext<PaneGroup>,
-    ) -> Self {
+    pub fn for_pane(pane_id: PaneId, ctx: &mut ViewContext<PaneGroup>) -> Self {
         Self::for_scope(
             QuitScope::Pane {
                 pane_id,
@@ -115,7 +112,7 @@ impl UnsavedStateSummary {
 
     pub fn should_display_warning(&self, ctx: &AppContext) -> bool {
         let _ = ctx;
-        false  // RunningSessionSummary disabled
+        false // RunningSessionSummary disabled
     }
 
     pub fn running_sessions(&self) -> RunningSessionSummary<'_> {
@@ -279,7 +276,6 @@ impl<'a> QuitWarningDialog<'a> {
     /// Show the quit warning dialog. This returns `true` if the dialog was shown, and `false` if
     /// the current platform doesn't support showing a modal.
     pub fn show(self, ctx: &mut AppContext) -> bool {
-
         let _session_summary = self.state.running_sessions();
         let dialog = self.build();
         // We don't support showing a modal on all platforms.
@@ -293,9 +289,7 @@ impl<'a> QuitWarningDialog<'a> {
         )) {
             // Find a window to show the Cute-native modal in. If there is no active window, use
             // one of the windows with a running process.
-            let window_id_to_focus = ctx
-                .windows()
-                .active_window();
+            let window_id_to_focus = ctx.windows().active_window();
             if let Some(window_id_to_focus) = window_id_to_focus {
                 ctx.windows().show_window_and_focus_app(window_id_to_focus);
                 if let Some(workspace) = ctx

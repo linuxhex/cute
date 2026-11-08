@@ -3,13 +3,13 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use crate::session_ids::SessionId;
-use ui_components::lightbox;
 use cute_util::path::LineAndColumnArg;
 use cuteui::accessibility::AccessibilityVerbosity;
 use cuteui::geometry::rect::RectF;
 use cuteui::geometry::vector::Vector2F;
 use cuteui::platform::Cursor;
 use cuteui::{EntityId, WeakViewHandle, WindowId};
+use ui_components::lightbox;
 
 use super::global_actions::{ForkFromExchange, ForkedConversationDestination};
 use super::tab_settings::{
@@ -30,9 +30,7 @@ use crate::pane_group::{PaneGroup, PaneId};
 use crate::prompt::editor_modal::OpenSource as PromptEditorOpenSource;
 use crate::search;
 use crate::server::ids::SyncId;
-use crate::server::telemetry::{
-    AddTabWithShellSource, AgentModeEntrypoint, PaletteSource,
-};
+use crate::server::telemetry::{AddTabWithShellSource, AgentModeEntrypoint, PaletteSource};
 use crate::settings_view::{SettingsAction as SettingsTabAction, SettingsSection};
 use crate::tab::{NewSessionMenuItem, SelectedTabColor};
 use crate::tab_configs::TabConfig;
@@ -699,10 +697,7 @@ impl From<&WorkspaceAction> for LoginGatedFeature {
 impl WorkspaceAction {
     pub fn blocked_for_anonymous_user(&self) -> bool {
         use WorkspaceAction::*;
-        matches!(
-            self,
-            OpenShareSessionModal(_)
-        )
+        matches!(self, OpenShareSessionModal(_))
     }
 
     /// Matches what actions require the app state to be saved, and which don't. We match all
@@ -969,4 +964,3 @@ impl WorkspaceAction {
         }
     }
 }
-

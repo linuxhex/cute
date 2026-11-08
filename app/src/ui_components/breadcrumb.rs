@@ -1,11 +1,11 @@
 use std::fmt::Debug;
 
-use itertools::{Itertools, Position};
 use cuteui::elements::{
     CrossAxisAlignment, Flex, Hoverable, MainAxisSize, MouseStateHandle, ParentElement, Shrinkable,
 };
 use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
 use cuteui::{AppContext, Element, EventContext};
+use itertools::{Itertools, Position};
 
 use crate::appearance::Appearance;
 

@@ -35,25 +35,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::session_ids::{AgentAttachment, ParticipantId, ServerConversationToken};
 use ai::skills::SkillReference;
 use async_channel::Sender;
 use base64::Engine as _;
-#[cfg(feature = "local_fs")]
-use diesel::SqliteConnection;
-use futures::stream::AbortHandle;
-use futures::FutureExt as _;
-use itertools::Itertools;
-use lazy_static::lazy_static;
-use ordered_float::Float;
-use parking_lot::FairMutex;
-#[cfg(feature = "local_fs")]
-use parking_lot::Mutex;
-use regex::Regex;
-use serde::{Deserialize, Serialize};
-use crate::session_ids::{AgentAttachment, ParticipantId, ServerConversationToken};
-use settings::{Setting as _, ToggleableSetting};
-use string_offset::{ByteOffset, CharOffset};
-use vim::vim::{VimHandler, VimMode};
 use cute_completer::completer::{
     self, CompleterOptions, CompletionContext, CompletionsFallbackStrategy, Description, Match,
     MatchStrategy, MatchType, PathSeparators, SuggestionResults,
@@ -74,17 +59,32 @@ use cuteui::clipboard::{ClipboardContent, ImageData};
 use cuteui::clipboard_utils::CLIPBOARD_IMAGE_MIME_TYPES;
 use cuteui::color::ColorU;
 use cuteui::elements::{
-    resizable_state_handle, Align, AnchorPair, Clipped, ConstrainedBox, Container,
-    CornerRadius, CrossAxisAlignment, DispatchEventResult, DropTargetData, Element, EventHandler,
-    Flex, MainAxisAlignment, MainAxisSize, MouseStateHandle, OffsetPositioning, OffsetType,
-    ParentElement, PositionedElementOffsetBounds, PositioningAxis, Radius,
-    ResizableStateHandle, SavePosition, SelectionHandle, Text, Wrap, XAxisAnchor, YAxisAnchor,
+    resizable_state_handle, Align, AnchorPair, Clipped, ConstrainedBox, Container, CornerRadius,
+    CrossAxisAlignment, DispatchEventResult, DropTargetData, Element, EventHandler, Flex,
+    MainAxisAlignment, MainAxisSize, MouseStateHandle, OffsetPositioning, OffsetType,
+    ParentElement, PositionedElementOffsetBounds, PositioningAxis, Radius, ResizableStateHandle,
+    SavePosition, SelectionHandle, Text, Wrap, XAxisAnchor, YAxisAnchor,
 };
 pub use cuteui::elements::{ParentElement as _, Stack};
 pub use cuteui::geometry::vector::{vec2f, Vector2F};
 use cuteui::keymap::{BindingDescription, EditableBinding, FixedBinding, Keystroke};
 use cuteui::platform::OperatingSystem;
 use cuteui::presenter::ChildView;
+#[cfg(feature = "local_fs")]
+use diesel::SqliteConnection;
+use futures::stream::AbortHandle;
+use futures::FutureExt as _;
+use itertools::Itertools;
+use lazy_static::lazy_static;
+use ordered_float::Float;
+use parking_lot::FairMutex;
+#[cfg(feature = "local_fs")]
+use parking_lot::Mutex;
+use regex::Regex;
+use serde::{Deserialize, Serialize};
+use settings::{Setting as _, ToggleableSetting};
+use string_offset::{ByteOffset, CharOffset};
+use vim::vim::{VimHandler, VimMode};
 
 use cuteui::r#async::SpawnedFutureHandle;
 use cuteui::text_layout::TextStyle;
@@ -116,6 +116,7 @@ use super::safe_mode_settings::{
 use super::session_settings::{SessionSettings, SessionSettingsChangedEvent};
 use super::settings::{SpacingMode, TerminalSettings, TerminalSettingsChangedEvent};
 
+use super::cuteify::SubshellSource;
 use super::shell::ShellType;
 use super::universal_developer_input::{
     UniversalDeveloperInputButtonBar, UniversalDeveloperInputButtonBarEvent,
@@ -129,7 +130,6 @@ use super::view::queued_prompts_panel::{QueuedPromptsPanelEvent, QueuedPromptsPa
 use super::view::{
     ExecuteCommandEvent, SyncInputType, TerminalAction, PADDING_LEFT as TERMINAL_VIEW_PADDING_LEFT,
 };
-use super::cuteify::SubshellSource;
 use super::{prompt, History, HistoryEntry, SizeInfo, TerminalModel, UpArrowHistoryConfig};
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent::{AIAgentContext, AIAgentExchangeId, CancellationReason, EntrypointType};
@@ -140,16 +140,16 @@ use crate::ai::attachment_utils::MAX_ATTACHMENT_SIZE_BYTES;
 use crate::ai::block_context::BlockContext;
 use crate::ai::blocklist::agent_view::shortcuts::AgentShortcutViewModel;
 use crate::ai::blocklist::agent_view::{
-    AgentInputFooter, AgentInputFooterEvent, AgentViewController,
-    AgentViewEntryOrigin, EphemeralMessageModel,
+    AgentInputFooter, AgentInputFooterEvent, AgentViewController, AgentViewEntryOrigin,
+    EphemeralMessageModel,
 };
 use crate::ai::blocklist::block::cli_controller::CLISubagentController;
 use crate::ai::blocklist::block::status_bar::BlocklistAIStatusBar;
 use crate::ai::blocklist::prompt::prompt_alert::{PromptAlertEvent, PromptAlertView};
 use crate::ai::blocklist::telemetry_banner::should_collect_ai_ugc_telemetry;
 use crate::ai::blocklist::{
-    ai_indicator_height, render_ai_agent_mode_icon, render_ai_follow_up_icon,
-    AttachmentType, BlocklistAIActionModel, BlocklistAIContextEvent, BlocklistAIContextModel,
+    ai_indicator_height, render_ai_agent_mode_icon, render_ai_follow_up_icon, AttachmentType,
+    BlocklistAIActionModel, BlocklistAIContextEvent, BlocklistAIContextModel,
     BlocklistAIController, BlocklistAIControllerEvent, BlocklistAIHistoryEvent,
     BlocklistAIHistoryModel, BlocklistAIInputEvent, BlocklistAIInputModel, InputConfig, InputType,
     InputTypeAutoDetectionSource, QueuedQuery, QueuedQueryModel, QueuedQueryOrigin,
@@ -174,8 +174,6 @@ use crate::ai::AIRequestUsageModel;
 use crate::ai_assistant::execution_context::CuteAiExecutionContext;
 use crate::appearance::{Appearance, AppearanceEvent};
 use crate::channel::ChannelState;
-use crate::local_storage_types::model::persistence::CloudModel;
-use crate::local_storage_types::model::view::CloudViewModel;
 #[cfg(feature = "local_fs")]
 use crate::code::editor_management::CodeSource;
 use crate::code_review::diff_state::DiffMode;
@@ -191,8 +189,8 @@ use crate::editor::{
     CursorColors, DisplayPoint, EditOrigin, EditorAction, EditorDecoratorElements, EditorOptions,
     EditorSnapshot, EditorView, Event as EditorEvent, ImageContextOptions, InteractionState,
     PathTransformerFn, PlainTextEditorViewAction, Point as BufferPoint, PropagateAndNoOpEscapeKey,
-    PropagateAndNoOpNavigationKeys, PropagateHorizontalNavigationKeys, TextColors,
-    TextRun, MAX_IMAGES_PER_CONVERSATION,
+    PropagateAndNoOpNavigationKeys, PropagateHorizontalNavigationKeys, TextColors, TextRun,
+    MAX_IMAGES_PER_CONVERSATION,
 };
 use crate::env_vars::EnvVarCollectionExt;
 use crate::features::FeatureFlag;
@@ -200,6 +198,8 @@ use crate::input_suggestions::{
     Event as InputSuggestionsEvent, HistoryInputSuggestion, InputSuggestions,
     TabCompletionsPreselectOption,
 };
+use crate::local_storage_types::model::persistence::CloudModel;
+use crate::local_storage_types::model::view::CloudViewModel;
 use crate::network::NetworkStatus;
 use crate::pane_group::focus_state::PaneFocusHandle;
 use crate::pane_group::PaneGroupAction;
@@ -207,25 +207,24 @@ use crate::pane_group::PaneGroupAction;
 use crate::persistence::{database_file_path_for_scope, establish_ro_connection, PersistenceScope};
 use crate::prefix::longest_common_prefix;
 use crate::prompt::editor_modal::OpenSource as PromptEditorOpenSource;
-use crate::welcome_tips::{
-    mark_feature_used_and_write_to_user_defaults, Tip, TipAction, TipHint, TipsCompleted,
-};
 use crate::search::ai_context_menu::mixer::AIContextMenuSearchableAction;
 use crate::search::ai_context_menu::search::is_valid_search_query;
 use crate::search::ai_context_menu::view::AIContextMenuAction;
 use crate::search::slash_command_menu::static_commands::commands::{self, COMMAND_REGISTRY};
 use crate::search::QueryFilter;
+use crate::welcome_tips::{
+    mark_feature_used_and_write_to_user_defaults, Tip, TipAction, TipHint, TipsCompleted,
+};
 // use crate::server::cloud_objects::update_manager::UpdateManager;
 use crate::server::ids::SyncId;
 use crate::server::server_api::ai::AttachmentFileInfo;
 use crate::server::server_api::ServerApi;
 use crate::server::telemetry::{
     AICommandSearchEntrypoint, AgentModeAutoDetectionFalsePositivePayload,
-    AnonymousUserSignupEntrypoint, CommandXRayTrigger,
-    EnvVarTelemetryMetadata, PaletteSource, TelemetryEvent,
+    AnonymousUserSignupEntrypoint, CommandXRayTrigger, EnvVarTelemetryMetadata, PaletteSource,
+    TelemetryEvent,
 };
 // Session navigation types are now exported from crate root
-use crate::SessionNavigationPromptElements;
 use crate::settings::{
     AISettings, AISettingsChangedEvent, AliasExpansionSettings, AppEditorSettings,
     AppEditorSettingsChangedEvent, InputModeSettings, InputSettings, InputSettingsChangedEvent,
@@ -269,8 +268,7 @@ use crate::terminal::package_installers::command_at_cursor_has_common_package_in
 use crate::terminal::prompt_render_helper::should_render_ps1_prompt;
 use crate::terminal::universal_developer_input::AtContextMenuDisabledReason;
 use crate::terminal::view::ambient_agent::{
-    AuthSecretSelector,
-    HarnessSelector, HarnessSelectorEvent, HostSelector,
+    AuthSecretSelector, HarnessSelector, HarnessSelectorEvent, HostSelector,
 };
 use crate::terminal::view::inline_banner::{PromptSuggestionsEvent, PromptSuggestionsView};
 use crate::terminal::view::CodeDiffAction;
@@ -300,6 +298,7 @@ use crate::workspace::{
     CommandSearchOptions, ForkFromExchange, ForkedConversationDestination, InitContent,
     RestoreConversationLayout, ToastStack, WorkspaceAction,
 };
+use crate::SessionNavigationPromptElements;
 #[allow(unused_imports)]
 use crate::ASSETS;
 #[allow(unused_imports)]
@@ -1455,7 +1454,6 @@ pub struct Input {
     /// Cached hint text to ensure it remains stable during shell initialization hooks
     cached_agent_mode_hint_text: Option<&'static str>,
 
-
     attachment_chips: Vec<AttachmentChip>,
 
     is_processing_attached_images: bool,
@@ -1726,11 +1724,7 @@ pub fn init(app: &mut AppContext) {
             "Open AI Command Suggestions",
             InputAction::ShowAiCommandSearch,
         )
-        .with_context_predicate(
-            id!("Input")
-                & id!(flags::IS_ANY_AI_ENABLED)
-                & !id!("AIInput"),
-        )
+        .with_context_predicate(id!("Input") & id!(flags::IS_ANY_AI_ENABLED) & !id!("AIInput"))
         .with_group(bindings::BindingGroup::CuteAi.as_str())
         .with_custom_action(CustomAction::AISearch),
         EditableBinding::new(
@@ -2088,8 +2082,7 @@ impl Input {
                     host_selector: None,
                     auth_secret_selector: None,
                 });
-        if let Some(_state) = ambient_agent_view_state.as_mut() {
-        }
+        if let Some(_state) = ambient_agent_view_state.as_mut() {}
         ctx.subscribe_to_view(&agent_input_footer, |me, _, event, ctx| {
             match event {
                 AgentInputFooterEvent::SelectFile => {
@@ -3433,7 +3426,6 @@ impl Input {
             let _is_udi_enabled =
                 InputSettings::as_ref(ctx).is_universal_developer_input_enabled(ctx);
             let _current_input_mode = self.ai_input_model.as_ref(ctx).input_type();
-
         } else if self.suggestions_mode_model.as_ref(ctx).is_ai_context_menu() {
             self.close_ai_context_menu(ctx);
         }
@@ -4645,7 +4637,6 @@ impl Input {
         self.focus_input_box(ctx);
         // TODO(advait): Avoid using user-simulated codepaths here. Revisit function to use here.
         self.submit_ai_query(Some(suggestion_type), ctx);
-
 
         ctx.notify()
     }
@@ -6570,7 +6561,6 @@ impl Input {
                     return;
                 }
 
-
                 self.close_input_suggestions(/*should_focus_input=*/ true, ctx);
 
                 let command = self.get_command(ctx);
@@ -8333,9 +8323,7 @@ impl Input {
                 }
 
                 let ai_settings = AISettings::as_ref(ctx);
-                if FeatureFlag::AgentView.is_enabled()
-                    && buffer_text.is_empty()
-                {
+                if FeatureFlag::AgentView.is_enabled() && buffer_text.is_empty() {
                     let last_buffer_text = self.editor.as_ref(ctx).last_buffer_text(ctx);
                     let was_shell_mode_prefix_stripped =
                         last_buffer_text == TERMINAL_INPUT_PREFIX && buffer_text.is_empty();
@@ -8604,7 +8592,8 @@ impl Input {
                         // User query menu handles its own state
                     }
                     InputSuggestionsMode::InlineHistoryMenu { .. } => {
-                        let mismatched = self.inline_history_menu_view
+                        let mismatched = self
+                            .inline_history_menu_view
                             .as_ref(ctx)
                             .model()
                             .as_ref(ctx)
@@ -9041,8 +9030,8 @@ impl Input {
                                     .and_then(BlockMetadata::current_working_directory)
                                     .and_then(|pwd| {
                                         // Find git repo and construct absolute path
-                                        use repo_metadata::repositories::DetectedRepositories;
                                         use cute_util::local_or_remote_path::LocalOrRemotePath;
+                                        use repo_metadata::repositories::DetectedRepositories;
 
                                         let git_repo_path = DetectedRepositories::as_ref(ctx)
                                             .get_root_for_path(&LocalOrRemotePath::Local(
@@ -10360,7 +10349,6 @@ impl Input {
                             );
                         });
 
-
                         let preselect_option = if self.is_classic_completions_enabled(ctx) {
                             TabCompletionsPreselectOption::Unselected
                         } else {
@@ -11660,8 +11648,7 @@ impl Input {
         let has_requests_remaining = AIRequestUsageModel::as_ref(ctx).has_requests_remaining();
 
         if PromptAlertView::does_alert_block_ai_requests(ctx) {
-            if !has_requests_remaining {
-            }
+            if !has_requests_remaining {}
 
             AIRequestUsageModel::handle(ctx).update(ctx, |usage_model, ctx| {
                 // Rate limit requests to fetch the user's AI usage if triggered by enter
@@ -11817,8 +11804,7 @@ impl Input {
             .cloned()
             .collect();
 
-        let has_uploads = (!pending_images.is_empty() || !pending_files.is_empty())
-            && false;
+        let has_uploads = (!pending_images.is_empty() || !pending_files.is_empty()) && false;
 
         if let Some(task_id) = ambient_agent_task_id.filter(|_| has_uploads) {
             // Upload files first, then send prompt with file references in callback
@@ -11850,9 +11836,7 @@ impl Input {
     /// with the resulting `FileReference` attachments appended.
     fn upload_files_then_send_prompt(
         task_id: crate::ai::ambient_agent_types::AmbientAgentTaskId,
-        server_conversation_token: Option<
-            crate::session_ids::ServerConversationToken,
-        >,
+        server_conversation_token: Option<crate::session_ids::ServerConversationToken>,
         prompt: String,
         base_attachments: Vec<AgentAttachment>,
         pending_images: &[crate::ai::agent::ImageContext],
@@ -12416,7 +12400,6 @@ impl Input {
                 // edits that were pending for that block ID, we should flush them.
                 // Today, we only expect this to be the case with session-sharing viewers.
                 self.flush_deferred_remote_operations(ctx);
-
             } else if is_next_command_enabled(ctx) {
                 self.maybe_predict_next_action_ai(block_completed, ctx);
             }
@@ -12479,7 +12462,6 @@ impl Input {
         let (workflow_id, workflow_command) = {
             match self.workflows_state.selected_workflow_state.as_ref() {
                 Some(selected_workflow_state) => {
-
                     let workflow_type = &selected_workflow_state.workflow_type;
                     let workflow_id = match workflow_type {
                         WorkflowType::Cloud(workflow) => Some(workflow.id),
@@ -13113,8 +13095,7 @@ impl TypedActionView for Input {
                             .ai_autodetection_enabled_internal
                             .toggle_and_save_value(model_ctx)
                     })
-                {
-                }
+                {}
             }
             InputAction::CycleNextCommandSuggestion => {
                 self.cycle_next_command_suggestion(ctx);
@@ -13457,8 +13438,7 @@ impl View for Input {
                     ambient_agent_model.as_ref(app).should_show_status_footer()
                 });
 
-        if FeatureFlag::AgentView.is_enabled()
-            && self.agent_view_controller.as_ref(app).is_active()
+        if FeatureFlag::AgentView.is_enabled() && self.agent_view_controller.as_ref(app).is_active()
         {
             self.render_agent_input(app)
         } else if FeatureFlag::AgentView.is_enabled()
@@ -13649,4 +13629,3 @@ impl Input {
             .cli_display_chip_kinds(app)
     }
 }
-

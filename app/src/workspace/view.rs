@@ -4,6 +4,8 @@ pub mod conversation_list;
 mod crash_recovery;
 pub mod global_search;
 pub(crate) mod left_panel;
+#[cfg(feature = "openbot")]
+pub mod openbot_group_view;
 pub(crate) mod right_panel;
 mod startup_directory;
 mod vertical_tabs;

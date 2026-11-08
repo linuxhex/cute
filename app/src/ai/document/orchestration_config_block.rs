@@ -6,8 +6,6 @@ use std::collections::HashMap;
 
 use ai::agent::action::RunAgentsExecutionMode;
 use ai::agent::orchestration_config::OrchestrationConfigStatus;
-use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::vec2f;
 use cute_cli::agent::Harness;
 use cute_core::ui::theme::CuteTheme;
 use cuteui::elements::{
@@ -20,6 +18,8 @@ use cuteui::platform::Cursor;
 use cuteui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::vec2f;
 
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::blocklist::inline_action::create_environment_modal::{
@@ -30,7 +30,7 @@ use crate::ai::blocklist::inline_action::orchestration_controls::{
     self as oc, AuthSecretSelection, OrchestrationControlAction, OrchestrationEditState,
     OrchestrationPickerHandles,
 };
-use crate::ai::blocklist::telemetry::{OrchestrationApprovalStatus};
+use crate::ai::blocklist::telemetry::OrchestrationApprovalStatus;
 use crate::ai::blocklist::BlocklistAIHistoryEvent;
 use crate::ai::document::ai_document_model::AIDocumentModel;
 use crate::ai::harness_availability::{HarnessAvailabilityEvent, HarnessAvailabilityModel};
@@ -824,6 +824,5 @@ impl OrchestrationConfigBlockView {
     ) {
     }
 
-    fn emit_agent_proposed_config(&self, _ctx: &mut ViewContext<Self>) {
-    }
+    fn emit_agent_proposed_config(&self, _ctx: &mut ViewContext<Self>) {}
 }

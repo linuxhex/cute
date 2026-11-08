@@ -365,4 +365,3 @@ impl FileTreeSnapshot {
         Ok(())
     }
 }
-

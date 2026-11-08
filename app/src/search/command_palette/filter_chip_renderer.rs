@@ -1,10 +1,10 @@
-use pathfinder_color::ColorU;
 use cuteui::elements::{
     ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Flex, Hoverable, Icon,
     MouseStateHandle, ParentElement, Radius, Text,
 };
 use cuteui::platform::Cursor;
 use cuteui::{Element, EventContext};
+use pathfinder_color::ColorU;
 
 use crate::appearance::Appearance;
 use crate::search::{FilterChipRenderer as CommonFilterChipRenderer, QueryFilter};
@@ -120,7 +120,10 @@ impl FilterChipRenderer for QueryFilter {
                 .theme()
                 .main_text_color(appearance.theme().surface_2())
                 .into_solid(),
-            QueryFilter::Workflows | QueryFilter::Plans | QueryFilter::EnvironmentVariables | QueryFilter::AgentModeWorkflows => appearance
+            QueryFilter::Workflows
+            | QueryFilter::Plans
+            | QueryFilter::EnvironmentVariables
+            | QueryFilter::AgentModeWorkflows => appearance
                 .theme()
                 .main_text_color(appearance.theme().surface_2())
                 .into_solid(),
@@ -131,7 +134,7 @@ impl FilterChipRenderer for QueryFilter {
 mod styles {
     use cuteui::elements::{Border, MouseState};
 
-    use crate::themes::theme::{Blend, Fill, CuteTheme};
+    use crate::themes::theme::{Blend, CuteTheme, Fill};
 
     /// Size of the border when the query filter is hovered.
     const HOVERED_BORDER_SIZE: f32 = 2.;

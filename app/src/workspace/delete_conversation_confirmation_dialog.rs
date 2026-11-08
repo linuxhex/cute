@@ -1,4 +1,3 @@
-use pathfinder_geometry::vector::vec2f;
 use cute_core::ui::theme::Fill;
 use cuteui::elements::{
     Align, ChildAnchor, ChildView, Container, OffsetPositioning, ParentAnchor, ParentOffsetBounds,
@@ -9,6 +8,7 @@ use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
 use cuteui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
+use pathfinder_geometry::vector::vec2f;
 
 use crate::ai::agent::conversation::AIConversationId;
 use crate::appearance::Appearance;

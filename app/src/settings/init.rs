@@ -1,11 +1,11 @@
 use std::path::Path;
 
-use settings::{Setting as _, SettingsManager};
 use cute_core::features::FeatureFlag;
 use cute_core::semantic_selection::SemanticSelection;
 use cuteui::rendering::GPUPowerPreference;
 use cuteui::{AppContext, SingletonEntity};
 use cuteui_extras::user_preferences;
+use settings::{Setting as _, SettingsManager};
 
 use super::app_icon::AppIconSettings;
 use super::app_installation_detection::UserAppInstallDetectionSettings;
@@ -14,15 +14,14 @@ use super::initializer::SettingsInitializer;
 use super::native_preference::NativePreferenceSettings;
 use super::{
     AISettings, AccessibilitySettings, AliasExpansionSettings, AppEditorSettings,
-    BlockVisibilitySettings, CodeSettings, DebugSettings, EmacsBindingsSettings,
-    FontSettings, FontSettingsChangedEvent, GPUSettings, InputBoxType, InputModeSettings,
-    InputSettings, PaneSettings, SameLinePromptBlockSettings, ScrollSettings, SelectionSettings,
-    SshSettings, ThemeSettings, VimBannerSettings, CuteDrivePrivacySettings,
+    BlockVisibilitySettings, CodeSettings, CuteDrivePrivacySettings, DebugSettings,
+    EmacsBindingsSettings, FontSettings, FontSettingsChangedEvent, GPUSettings, InputBoxType,
+    InputModeSettings, InputSettings, PaneSettings, SameLinePromptBlockSettings, ScrollSettings,
+    SelectionSettings, SshSettings, ThemeSettings, VimBannerSettings,
 };
 // use crate::ai::cloud_agent_settings::CloudAgentSettings; // Cute: 已注释，清理云端 Agent 设置
 use crate::banner::BannerState;
 use crate::local_storage_types::settings::CuteDriveSettings;
-use crate::welcome_tips::TipsCompleted;
 use crate::search::command_search::settings::CommandSearchSettings;
 use crate::terminal::alt_screen_reporting::AltScreenReporting;
 use crate::terminal::general_settings::GeneralSettings;
@@ -31,6 +30,7 @@ use crate::terminal::ligature_settings::LigatureSettings;
 use crate::terminal::safe_mode_settings::SafeModeSettings;
 use crate::terminal::session_settings::{SessionSettings, SessionSettingsChangedEvent};
 use crate::terminal::settings::TerminalSettings;
+use crate::welcome_tips::TipsCompleted;
 // use crate::terminal::shared_session::settings::SharedSessionSettings; // Cute: 已禁用共享会话设置
 use crate::terminal::cuteify::settings::CuteifySettings;
 use crate::terminal::BlockListSettings;
@@ -424,4 +424,3 @@ pub fn init_and_register_user_preferences(ctx: &mut AppContext) {
     ctx.add_singleton_model(move |_| settings::PublicPreferences::new(public_prefs));
     ctx.add_singleton_model(move |_| init_private_user_preferences());
 }
-

@@ -31,6 +31,16 @@ pub use ask_user_question::AskUserQuestionExecutor;
 pub(crate) use call_mcp_tool::coerce_integer_args;
 use call_mcp_tool::CallMCPToolExecutor;
 use create_documents::CreateDocumentsExecutor;
+use cute_core::execution_mode::AppExecutionMode;
+use cute_core::features::FeatureFlag;
+#[cfg(feature = "local_fs")]
+use cute_files::{FileModel, TextFileReadResult};
+#[cfg(feature = "local_fs")]
+use cute_util::file::FileLoadError;
+#[cfg(feature = "local_fs")]
+use cute_util::file_type::is_buffer_binary;
+use cuteui::r#async::{Spawnable, SpawnableOutput};
+use cuteui::{AppContext, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
 use edit_documents::EditDocumentsExecutor;
 use fetch_conversation::FetchConversationExecutor;
 use file_glob::FileGlobExecutor;
@@ -48,9 +58,7 @@ use read_mcp_resource::ReadMCPResourceExecutor;
 use read_skill::ReadSkillExecutor;
 use request_computer_use::RequestComputerUseExecutor;
 pub(crate) use request_file_edits::{apply_edits, FileReadResult};
-pub use request_file_edits::{
-    RequestFileEditsExecutor, RequestFileEditsFormatKind,
-};
+pub use request_file_edits::{RequestFileEditsExecutor, RequestFileEditsFormatKind};
 #[cfg(test)]
 pub use run_agents::{compose_run_agents_child_prompt, run_agents_to_start_agent_mode};
 pub use run_agents::{RunAgentsExecutor, RunAgentsExecutorEvent, RunAgentsSpawningSnapshot};
@@ -65,16 +73,6 @@ use suggest_new_conversation::SuggestNewConversationExecutor;
 pub use suggest_prompt::PromptSuggestionExecutor;
 use upload_artifact::UploadArtifactExecutor;
 use use_computer::UseComputerExecutor;
-use cute_core::execution_mode::AppExecutionMode;
-use cute_core::features::FeatureFlag;
-#[cfg(feature = "local_fs")]
-use cute_files::{FileModel, TextFileReadResult};
-#[cfg(feature = "local_fs")]
-use cute_util::file::FileLoadError;
-#[cfg(feature = "local_fs")]
-use cute_util::file_type::is_buffer_binary;
-use cuteui::r#async::{Spawnable, SpawnableOutput};
-use cuteui::{AppContext, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
 
 use self::search_codebase::SearchCodebaseExecutor;
 use crate::ai::agent::conversation::AIConversationId;
@@ -1258,4 +1256,3 @@ async fn read_file_as_binary(file_path: &std::path::Path) -> Result<Vec<u8>, Fil
 
     async_fs::read(file_path).await.map_err(FileLoadError::from)
 }
-

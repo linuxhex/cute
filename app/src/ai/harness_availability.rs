@@ -3,14 +3,14 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use instant::Instant;
-use serde::{Deserialize, Serialize};
 use cute_cli::agent::Harness;
 use cute_core::features::FeatureFlag;
 use cute_core::user_preferences::GetUserPreferences;
 use cute_managed_secrets::client::SecretOwner;
 use cute_managed_secrets::{ManagedSecretManager, ManagedSecretValue};
 use cuteui::{Entity, ModelContext, SingletonEntity};
+use instant::Instant;
+use serde::{Deserialize, Serialize};
 
 use crate::ai::harness_display;
 // use crate::auth::auth_manager::{AuthManager, AuthManagerEvent};
@@ -211,10 +211,12 @@ impl HarnessAvailabilityModel {
         };
 
         // ManagedSecretsClient removed: managed secrets not supported in local version
-        self.auth_secrets
-            .insert(harness, AuthSecretFetchState::Failed(
-                "Managed secrets are not supported in local version".to_string()
-            ));
+        self.auth_secrets.insert(
+            harness,
+            AuthSecretFetchState::Failed(
+                "Managed secrets are not supported in local version".to_string(),
+            ),
+        );
         ctx.notify();
     }
 
@@ -357,7 +359,7 @@ fn remove_deleted_auth_secret_entry(
 }
 fn harness_to_graphql_harness(harness: Harness) -> Option<cute_graphql::ai::AgentHarness> {
     match harness {
-        Harness::Claude => Some(cute_graphql::ai::AgentHarness::ClaudeCode),
+        Harness::Claude | Harness::OpenBot => Some(cute_graphql::ai::AgentHarness::ClaudeCode),
         Harness::Codex => Some(cute_graphql::ai::AgentHarness::Codex),
         Harness::Qoder | Harness::Cursor | Harness::Unknown => None,
     }

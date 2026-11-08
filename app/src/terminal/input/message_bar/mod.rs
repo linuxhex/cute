@@ -5,12 +5,12 @@ pub mod common;
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use pathfinder_color::ColorU;
 use cute_core::ui::Icon;
 use cuteui::assets::asset_cache::AssetSource;
 use cuteui::elements::MouseStateHandle;
 use cuteui::keymap::Keystroke;
 use cuteui::EventContext;
+use pathfinder_color::ColorU;
 /// A trait for types that can produce a message based on some contextual arguments.
 ///
 /// The generic `Args` parameter allows each call site to define its own
@@ -356,4 +356,3 @@ use crate::util::truncation::truncate_from_end;
 pub fn truncated_command_for_block(command: &str) -> String {
     truncate_from_end(command, 27)
 }
-

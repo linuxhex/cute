@@ -128,4 +128,3 @@ pub enum OrchestrationPillBarEvent {
     /// The pinned set changed (toggle or history-driven prune).
     PinSetChanged,
 }
-

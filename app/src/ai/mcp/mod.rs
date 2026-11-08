@@ -2,11 +2,11 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use cute_core::ui::Icon;
 #[cfg(not(target_family = "wasm"))]
 use diesel::{QueryDsl, RunQueryDsl, SqliteConnection};
 use strum::IntoEnumIterator;
 use strum_macros::EnumIter;
-use cute_core::ui::Icon;
 
 use crate::local_storage_types::{
     CloudObjectUuid, GenericStringObjectFormat, GenericStringObjectUniqueKey, JsonObjectType,
@@ -46,12 +46,12 @@ pub mod gallery;
 pub use gallery::MCPGalleryManager;
 pub mod templatable;
 // Use all MCP-related types from crate::local_storage_types::models::mcp (local definitions with Serialize/Deserialize)
+pub use crate::local_storage_types::models::mcp::CloudMCPServer;
 #[cfg(not(target_family = "wasm"))]
 pub use crate::local_storage_types::models::mcp::{
     CLIServer, JSONMCPServer, JSONTransportType, MCPServer, ServerSentEvents, StaticEnvVar,
     StaticHeader, TransportType,
 };
-pub use crate::local_storage_types::models::mcp::CloudMCPServer;
 // Use local MCPServerState definition (includes Authenticating, Enabled, Disabled variants)
 pub use crate::local_storage_types::models::mcp::MCPServerState;
 pub use templatable::{JsonTemplate, TemplatableMCPServer, TemplateVariable};
@@ -112,11 +112,7 @@ impl StringModel for MCPServer {
     fn uniqueness_key(&self) -> Option<GenericStringObjectUniqueKey> {
         None
     }
-
-
 }
-
-
 
 /// Trait for types that have a name and value field.
 /// Used for shared operations on `StaticEnvVar` and `StaticHeader`.
@@ -541,4 +537,3 @@ pub fn mcp_provider_from_file_path(file_path: &Path) -> Option<MCPProvider> {
     }
     best.map(|(p, _)| p)
 }
-

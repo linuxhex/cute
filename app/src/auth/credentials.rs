@@ -2,10 +2,7 @@ use cute_graphql::object_permissions::OwnerType;
 
 #[derive(Clone, Debug)]
 pub enum Credentials {
-    ApiKey {
-        key: String,
-        owner: Option<String>,
-    },
+    ApiKey { key: String, owner: Option<String> },
     Bearer(String),
     SessionCookie,
     Test,

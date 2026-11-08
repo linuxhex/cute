@@ -9,11 +9,6 @@ use ai::diff_validation::{
     SearchAndReplace, V4AHunk,
 };
 use anyhow::Result;
-use lazy_static::lazy_static;
-use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
-use pathfinder_geometry::vector::vec2f;
-use rand::distributions::Alphanumeric;
-use rand::{thread_rng, Rng as _};
 use cute_core::features::FeatureFlag;
 use cute_core::platform::SessionPlatform;
 use cute_core::settings::ToggleableSetting;
@@ -45,13 +40,17 @@ use cuteui::{
     AppContext, Element, Entity, FocusContext, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle,
 };
+use lazy_static::lazy_static;
+use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
+use pathfinder_geometry::vector::vec2f;
+use rand::distributions::Alphanumeric;
+use rand::{thread_rng, Rng as _};
 
 use super::malformed_line_heuristics::has_malformed_terminal_correction_signal;
 use crate::ai::agent::icons::{self, yellow_stop_icon};
 use crate::ai::agent::{AIAgentActionId, AIIdentifiers, FileEdit, FileLocations, ServerOutputId};
 use crate::ai::blocklist::action_model::{
-    AIActionStatus, BlocklistAIActionEvent, BlocklistAIActionModel,
-    RequestFileEditsFormatKind,
+    AIActionStatus, BlocklistAIActionEvent, BlocklistAIActionModel, RequestFileEditsFormatKind,
 };
 use crate::ai::blocklist::history_model::BlocklistAIHistoryModel;
 use crate::ai::blocklist::inline_action::inline_action_header::INLINE_ACTION_HORIZONTAL_PADDING;
@@ -68,6 +67,7 @@ use crate::ai::skills::{
     icon_override_for_skill_name, render_skill_button, skill_path_from_location, SkillManager,
     SkillReference,
 };
+use crate::cmd_or_ctrl_shift;
 use crate::code::diff_viewer::{DiffViewer, DisplayMode};
 use crate::code::editor::view::{CodeEditorEvent, CodeEditorRenderOptions, CodeEditorView};
 use crate::code::editor::{add_color, remove_color};
@@ -94,7 +94,6 @@ use crate::view_components::compactible_action_button::{
 use crate::view_components::compactible_split_action_button::CompactibleSplitActionButton;
 use crate::view_components::DismissibleToast;
 use crate::workspace::ToastStack;
-use crate::cmd_or_ctrl_shift;
 
 const REQUESTED_EDIT_CANCEL_LABEL: &str = "Cancel";
 const REQUESTED_EDIT_REFINE_LABEL: &str = "Refine";
@@ -1047,10 +1046,8 @@ impl CodeDiffView {
         }
 
         match selection {
-            AcceptSelection::Only => {
-            }
-            AcceptSelection::AndContinueWithAgent => {
-            }
+            AcceptSelection::Only => {}
+            AcceptSelection::AndContinueWithAgent => {}
             AcceptSelection::AndAutoExecute => {}
         }
 
@@ -2080,8 +2077,7 @@ impl CodeDiffView {
                 .update(ctx, |v, ctx| v.navigate_previous_diff_hunk(ctx)),
         };
 
-        if let Some(_output_id) = self.server_output_id() {
-        }
+        if let Some(_output_id) = self.server_output_id() {}
     }
 
     fn select_file(&mut self, direction: Direction, ctx: &mut ViewContext<Self>) {
@@ -2109,8 +2105,7 @@ impl CodeDiffView {
         });
         ctx.notify();
 
-        if let Some(_output_id) = self.server_output_id() {
-        }
+        if let Some(_output_id) = self.server_output_id() {}
     }
 
     fn set_display_mode(&mut self, display_mode: DisplayMode, ctx: &mut ViewContext<Self>) {
@@ -2352,8 +2347,7 @@ impl CodeDiffView {
                         ));
                     }
                 }
-                if _correction_count > 0 {
-                }
+                if _correction_count > 0 {}
 
                 // Extract accepted file contents from editor buffers so the
                 // executor doesn't need to re-read from disk or the network.
@@ -2736,8 +2730,7 @@ impl TypedActionView for CodeDiffView {
                     self.selected_tab = *idx;
                     ctx.notify();
 
-                    if let Some(_output_id) = self.server_output_id() {
-                    }
+                    if let Some(_output_id) = self.server_output_id() {}
                 }
             }
             CodeDiffViewAction::Edit => {
@@ -2765,8 +2758,7 @@ impl TypedActionView for CodeDiffView {
                 });
                 ctx.notify();
 
-                if let Ok(_checked) = checked {
-                }
+                if let Ok(_checked) = checked {}
             }
             CodeDiffViewAction::OpenSettings => {
                 ctx.emit(CodeDiffViewEvent::OpenSettings);

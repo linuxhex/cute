@@ -136,7 +136,17 @@ struct Resources {
 pub struct Renderer {
     resources: Resources,
     command_queue: metal::CommandQueue,
+    /// 连续 occluded 帧计数器；用于检测 macOS CAMetalLayer occlusion 卡死。
+    /// 连续 MAX_CONSECUTIVE_OCCLUDED_FRAMES 帧 occluded 后强制 reconfigure surface。
+    consecutive_occluded_frames: usize,
+    /// 上次渲染时间戳（用于 watchdog 检测）。
+    last_render_time_ms: u64,
 }
+
+/// 连续 occluded 帧数阈值；超过此值认为 occlusion 状态卡住，强制 reconfigure。
+const MAX_CONSECUTIVE_OCCLUDED_FRAMES: usize = 30;
+/// 渲染 watchdog 超时（毫秒）；超过此时间无帧输出则告警。
+const RENDER_WATCHDOG_TIMEOUT_MS: u64 = 30_000;
 
 impl Renderer {
     pub fn new(
@@ -218,6 +228,8 @@ impl Renderer {
                 texture_to_glyph_buffer: HashMap::with_capacity(64),
             },
             command_queue: device.new_command_queue(),
+            consecutive_occluded_frames: 0,
+            last_render_time_ms: 0,
         }
     }
 
@@ -980,13 +992,68 @@ impl super::super::Renderer for Renderer {
             return;
         };
 
-        let (drawable, presents_with_transaction) = unsafe {
+        // 检测 occlusion 状态并执行恢复机制
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis() as u64;
+
+        let (drawable, presents_with_transaction, needs_reconfigure) = unsafe {
             let native_view = window.native_view();
             let layer: &metal::MetalLayerRef = msg_send![native_view, layer];
             let presents_with_transaction = layer.presents_with_transaction();
-            let drawable: &metal::MetalDrawableRef = msg_send![layer, nextDrawable];
-            (drawable, presents_with_transaction)
+
+            // 检查 layer 的 occlusion 状态
+            let is_occluded: bool = msg_send![layer, isOccluded];
+
+            if is_occluded {
+                self.consecutive_occluded_frames += 1;
+            } else {
+                self.consecutive_occluded_frames = 0;
+            }
+
+            // 如果连续 occluded 帧数超过阈值，强制 reconfigure surface
+            let needs_reconfigure = self.consecutive_occluded_frames >= MAX_CONSECUTIVE_OCCLUDED_FRAMES;
+
+            if needs_reconfigure {
+                log::warn!(
+                    "Metal renderer: {} consecutive occluded frames, forcing surface reconfigure",
+                    self.consecutive_occluded_frames
+                );
+                // 重置计数器
+                self.consecutive_occluded_frames = 0;
+                // 触发 resize 来强制 reconfigure
+                let size = window.physical_size();
+                let _: () = msg_send![layer, setDrawableSize: size];
+            }
+
+            let drawable: Option<&metal::MetalDrawableRef> = msg_send![layer, nextDrawable];
+            (drawable, presents_with_transaction, needs_reconfigure)
         };
+
+        // 如果 drawable 为 None（可能因为 occlusion），跳过本帧
+        let drawable = match drawable {
+            Some(d) => d,
+            None => {
+                if needs_reconfigure {
+                    log::debug!("Metal renderer: no drawable after reconfigure, skipping frame");
+                }
+                return;
+            }
+        };
+
+        // Watchdog 检测：如果距离上次渲染超过阈值，记录告警
+        if self.last_render_time_ms > 0 {
+            let elapsed = now_ms.saturating_sub(self.last_render_time_ms);
+            if elapsed > RENDER_WATCHDOG_TIMEOUT_MS {
+                log::warn!(
+                    "Metal renderer watchdog: {}ms since last render (threshold: {}ms)",
+                    elapsed,
+                    RENDER_WATCHDOG_TIMEOUT_MS
+                );
+            }
+        }
+        self.last_render_time_ms = now_ms;
 
         let ctx = &MetalDrawContext {
             device: metal_device,

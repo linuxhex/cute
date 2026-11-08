@@ -9,9 +9,6 @@ use ai::index::full_source_code_embedding::manager::{
 use ai::index::full_source_code_embedding::SyncProgress;
 use ai::project_context::model::{ProjectContextModel, ProjectContextModelEvent};
 use ai::workspace::WorkspaceMetadata;
-use lsp::supported_servers::LSPServerType;
-use lsp::{LspManagerModel, LspManagerModelEvent, LspServerModel, LspState};
-use pathfinder_color::ColorU;
 use cute_core::features::FeatureFlag;
 use cute_core::report_if_error;
 use cute_core::settings::ToggleableSetting as _;
@@ -32,6 +29,9 @@ use cuteui::{
     id, Action, AppContext, Entity, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle,
 };
+use lsp::supported_servers::LSPServerType;
+use lsp::{LspManagerModel, LspManagerModelEvent, LspServerModel, LspState};
+use pathfinder_color::ColorU;
 
 #[cfg(feature = "local_fs")]
 use super::features::external_editor::ExternalEditorView;
@@ -49,8 +49,7 @@ use crate::ai::persisted_workspace::{
 };
 use crate::appearance::Appearance;
 use crate::code::buffer_location::LocalOrRemotePath;
-use crate::settings::{AISettings, CodeSettings, AdminEnablementSetting};
-use crate::UserWorkspaces;
+use crate::settings::{AISettings, AdminEnablementSetting, CodeSettings};
 use crate::terminal::general_settings::GeneralSettings;
 use crate::ui_components::avatar::{Avatar, AvatarContent, StatusElementTypes};
 use crate::ui_components::buttons::icon_button;
@@ -59,6 +58,7 @@ use crate::view_components::action_button::{ActionButton, SecondaryTheme};
 use crate::view_components::DismissibleToast;
 use crate::workspace::tab_settings::TabSettings;
 use crate::workspace::ToastStack;
+use crate::UserWorkspaces;
 
 const MAIN_SECTION_MARGIN: f32 = 12.;
 const SUB_SECTION_MARGIN: f32 = 8.;
@@ -583,8 +583,7 @@ impl TypedActionView for CodeSettingsPageView {
 
                 CodeSettings::handle(ctx).update(ctx, |settings, ctx| {
                     match settings.codebase_context_enabled.toggle_and_save_value(ctx) {
-                        Ok(_new_value) => {
-                        }
+                        Ok(_new_value) => {}
                         Err(e) => {
                             log::warn!("Failed to set value for Codebase Context: {e:?}");
                         }
@@ -596,8 +595,7 @@ impl TypedActionView for CodeSettingsPageView {
             CodeSettingsPageAction::ToggleAutoIndexing => {
                 CodeSettings::handle(ctx).update(ctx, |settings, ctx| {
                     match settings.auto_indexing_enabled.toggle_and_save_value(ctx) {
-                        Ok(_new_value) => {
-                        }
+                        Ok(_new_value) => {}
                         Err(e) => {
                             log::warn!("Failed to set value for auto indexing: {e:?}");
                         }

@@ -132,8 +132,6 @@ fn render_current_session_pill(
     .finish()
 }
 
-
-
 fn render_command_context(
     session: &SessionNavigationData,
     item_highlight_state: ItemHighlightState,

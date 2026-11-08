@@ -159,4 +159,3 @@ impl<'g> SelectionCursor<'g> {
         (self.pos.row != 0 || self.pos.col != 0) && self.current_point_valid()
     }
 }
-

@@ -12,9 +12,6 @@ use ai::index::full_source_code_embedding::manager::CodebaseIndexManager;
     not(any(test, feature = "integration_tests"))
 ))]
 use ai::index::full_source_code_embedding::manager::CodebaseIndexManagerEvent;
-#[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
-use git2::Repository as GitRepository;
-use pathfinder_color::ColorU;
 use cute_core::features::FeatureFlag;
 use cute_core::paths::home_relative_path;
 use cute_core::ui::theme::color::internal_colors;
@@ -29,6 +26,9 @@ use cuteui::platform::FilePickerConfiguration;
 use cuteui::r#async::{SpawnedFutureHandle, Timer};
 use cuteui::ui_components::components::UiComponent;
 use cuteui::{AppContext, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle};
+#[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
+use git2::Repository as GitRepository;
+use pathfinder_color::ColorU;
 
 use crate::appearance::Appearance;
 use crate::modal::MODAL_BACKDROP_OPACITY;
@@ -761,4 +761,3 @@ fn available_indexed_repos(app: &AppContext) -> Vec<RepoEntry> {
         Vec::new()
     }
 }
-

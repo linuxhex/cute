@@ -83,4 +83,3 @@ fn lab_from_coloru(color: ColorU) -> LabValue {
         b: palette.b,
     }
 }
-

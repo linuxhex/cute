@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
-use strum_macros::IntoStaticStr;
 use cute_util::path::LineAndColumnArg;
 use cuteui::keymap::BindingId;
 use cuteui::{EntityId, WindowId};
+use strum_macros::IntoStaticStr;
 
 use crate::ai::agent::conversation::AIConversationId;
 use crate::launch_configs::launch_config::LaunchConfig;

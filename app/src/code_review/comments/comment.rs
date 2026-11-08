@@ -226,4 +226,3 @@ impl AttachedReviewComment {
         &self.origin
     }
 }
-

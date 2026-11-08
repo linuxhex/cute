@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
-use serde::{Deserialize, Serialize};
 use cute_util::path::ShellFamily;
 use cuteui::platform::OperatingSystem;
+use serde::{Deserialize, Serialize};
 
 #[derive(
     Debug,

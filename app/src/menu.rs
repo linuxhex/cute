@@ -10,9 +10,6 @@ use crate::{
     ui_components::{buttons::icon_button_with_color, icons},
 };
 use chrono::{DateTime, Local};
-use pathfinder_color::ColorU;
-use pathfinder_geometry::rect::RectF;
-use pathfinder_geometry::vector::{vec2f, Vector2F};
 use cute_core::ui::color::blend::Blend;
 use cuteui::accessibility::{AccessibilityContent, ActionAccessibilityContent, CuteA11yRole};
 use cuteui::assets::asset_cache::AssetSource;
@@ -33,6 +30,9 @@ use cuteui::ui_components::components::UiComponent;
 use cuteui::{
     Action, AppContext, Entity, SingletonEntity, TypedActionView, View, ViewContext, WindowId,
 };
+use pathfinder_color::ColorU;
+use pathfinder_geometry::rect::RectF;
+use pathfinder_geometry::vector::{vec2f, Vector2F};
 
 pub const CHEVRON_RIGHT_ALIGN_SVG_PATH: &str = "bundled/svg/chevron-right-align.svg";
 
@@ -1485,7 +1485,10 @@ impl<A: Action + Clone> MenuItemFields<A> {
                 .finish();
         }
 
-        let save_position_id = self.save_position_id.as_deref().unwrap_or_else(|| self.label());
+        let save_position_id = self
+            .save_position_id
+            .as_deref()
+            .unwrap_or_else(|| self.label());
         SavePosition::new(element, save_position_id).finish()
     }
 }
@@ -2995,4 +2998,3 @@ impl<A: Action + Clone> MenuItem<A> {
         }
     }
 }
-

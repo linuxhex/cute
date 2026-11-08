@@ -6,11 +6,14 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use chrono::{DateTime, Utc};
 pub use crate::local_storage_types::models::{
     AgentModeCommandExecutionPredicate, DEFAULT_COMMAND_EXECUTION_ALLOWLIST,
     DEFAULT_COMMAND_EXECUTION_DENYLIST,
 };
+use chrono::{DateTime, Utc};
+use cute_core::execution_mode::AppExecutionMode;
+use cute_core::features::FeatureFlag;
+use cuteui::{AppContext, Entity, ModelContext, SingletonEntity, UpdateModel};
 use indexmap::IndexMap;
 use regex::Regex;
 use serde::de::Deserializer;
@@ -19,9 +22,6 @@ use settings::{
     define_settings_group, RespectUserSyncSetting, Setting, SupportedPlatforms, SyncToCloud,
 };
 use strum_macros::EnumIter;
-use cute_core::execution_mode::AppExecutionMode;
-use cute_core::features::FeatureFlag;
-use cuteui::{AppContext, Entity, ModelContext, SingletonEntity, UpdateModel};
 
 use crate::ai::agent::conversation::AIConversation;
 use crate::ai::blocklist::BlocklistAIHistoryModel;
@@ -1207,7 +1207,7 @@ impl AISettings {
         // let set_by_workspace = UserWorkspaces::as_ref(app)
         //     .ai_autonomy_settings()
         //     .has_override_for_execute_commands_allowlist();
-        
+
         self.is_any_ai_enabled(app) // && !set_by_workspace
     }
 
@@ -1429,4 +1429,3 @@ impl Entity for CompiledCommandsForCodingAgentToolbar {
 }
 
 impl SingletonEntity for CompiledCommandsForCodingAgentToolbar {}
-

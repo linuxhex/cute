@@ -2,10 +2,6 @@ use core::fmt::{self, Display};
 use std::borrow::Cow;
 use std::collections::HashMap;
 
-use itertools::Itertools as _;
-use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::vec2f;
-use settings::Setting;
 use cute_core::settings::SyncToCloud;
 use cute_core::ui::theme::color::internal_colors;
 use cuteui::elements::new_scrollable::{
@@ -24,6 +20,10 @@ use cuteui::ui_components::button::{Button, ButtonVariant};
 use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use cuteui::units::Pixels;
 use cuteui::{Action, AppContext, SingletonEntity, ViewContext, ViewHandle};
+use itertools::Itertools as _;
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::vec2f;
+use settings::Setting;
 
 use super::about_page::AboutPageView;
 use super::ai_page::{AISettingsPageAction, AISettingsPageView};

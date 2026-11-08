@@ -1,6 +1,5 @@
 use std::collections::HashSet;
 
-use itertools::{Either, Itertools};
 use cute_editor::editor::NavigationKey;
 use cuteui::accessibility::{AccessibilityContent, CuteA11yRole};
 use cuteui::elements::{
@@ -12,6 +11,7 @@ use cuteui::{
     Action, AppContext, Element, Entity, FocusContext, ModelContext, ModelHandle, SingletonEntity,
     TypedActionView, View, ViewContext, ViewHandle,
 };
+use itertools::{Either, Itertools};
 
 use super::mixer::SearchMixerEvent;
 use crate::appearance::Appearance;

@@ -1,11 +1,11 @@
 use std::collections::HashMap;
 
-use uuid::Uuid;
 use cuteui::elements::{ChildView, Container};
 use cuteui::ui_components::components::{Coords, UiComponentStyles};
 use cuteui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
+use uuid::Uuid;
 
 use crate::ai::mcp::gallery::MCPGalleryManager;
 use crate::ai::mcp::templatable_installation::VariableValue;
@@ -14,9 +14,9 @@ use crate::ai::mcp::{
     TemplatableMCPServerManager,
 };
 use crate::appearance::Appearance;
+use crate::local_storage_types::InitiatedBy;
 use crate::local_storage_types::Space;
 use crate::modal::{Modal, ModalViewState};
-use crate::local_storage_types::InitiatedBy;
 use crate::settings_view::mcp_servers::edit_page::{
     MCPServersEditPageView, MCPServersEditPageViewEvent,
 };
@@ -558,7 +558,6 @@ impl SettingsPageMeta for MCPServersSettingsPageView {
         self.page.clear_highlighted_widget()
     }
 }
-
 
 #[derive(Default)]
 pub struct MCPServersSettingsWidget {

@@ -6,8 +6,6 @@ pub(super) mod view;
 use std::path::PathBuf;
 
 use ai::skills::SkillReference;
-pub use data_source::*;
-pub use view::{CloseReason, InlineSlashCommandView, SlashCommandsEvent};
 #[cfg(not(target_family = "wasm"))]
 use cute_cli::agent::Harness;
 use cute_core::features::FeatureFlag;
@@ -17,6 +15,8 @@ use cute_core::ui::theme::AnsiColorIdentifier;
 use cute_util::path::{CleanPathResult, LineAndColumnArg};
 use cuteui::clipboard::ClipboardContent;
 use cuteui::{AppContext, SingletonEntity, ViewContext};
+pub use data_source::*;
+pub use view::{CloseReason, InlineSlashCommandView, SlashCommandsEvent};
 
 #[cfg(not(target_family = "wasm"))]
 use crate::ai::agent::conversation::AIConversationId;
@@ -29,8 +29,8 @@ use crate::ai::blocklist::{
     BlocklistAIHistoryModel, InputTypeAutoDetectionSource, QueuedQuery, QueuedQueryModel,
     QueuedQueryOrigin, SlashCommandRequest,
 };
-use crate::local_storage_types::model::persistence::CloudModel;
 use crate::code_review::telemetry_event::CodeReviewPaneEntrypoint;
+use crate::local_storage_types::model::persistence::CloudModel;
 use crate::search::slash_command_menu::static_commands::commands::{self, COMMAND_REGISTRY};
 use crate::search::slash_command_menu::static_commands::Availability;
 use crate::search::slash_command_menu::{SlashCommandId, StaticCommand};
@@ -827,7 +827,6 @@ impl Input {
                     ForkedConversationDestination::SplitPane
                 };
 
-
                 ctx.dispatch_typed_action(&WorkspaceAction::ForkAIConversation {
                     conversation_id,
                     fork_from_exchange: None,
@@ -1106,4 +1105,3 @@ fn conversation_is_cloud_oz_for_slash_command(
         None => true,
     }
 }
-

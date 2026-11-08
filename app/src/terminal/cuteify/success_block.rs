@@ -1,16 +1,16 @@
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use cute_util::target_os::TargetOS;
-use parking_lot::RwLock;
 use cute_core::semantic_selection::SemanticSelection;
 use cute_core::ui::theme::CuteTheme;
+use cute_util::target_os::TargetOS;
 use cuteui::elements::{
     Border, Container, CrossAxisAlignment, Flex, Icon, MainAxisAlignment, MainAxisSize,
     MouseStateHandle, ParentElement, SelectableArea, SelectionHandle, Text,
 };
 use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
 use cuteui::{AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext};
+use parking_lot::RwLock;
 
 use super::render::{HORIZONTAL_TEXT_MARGIN, SSH_DOCS_URL, SUBSHELL_DOCS_URL};
 use super::settings::CuteifySettings;

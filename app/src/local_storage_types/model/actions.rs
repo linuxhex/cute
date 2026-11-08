@@ -436,5 +436,3 @@ impl Entity for ObjectActions {
 }
 
 impl SingletonEntity for ObjectActions {}
-
-

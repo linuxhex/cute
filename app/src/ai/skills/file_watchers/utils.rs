@@ -5,15 +5,15 @@ use ai::skills::{
     SKILL_PROVIDER_DEFINITIONS,
 };
 use anyhow::Error;
-use repo_metadata::{
-    local_model::GetContentsArgs, RepoContent, RepoMetadataModel, RepositoryIdentifier,
-};
-use walkdir::{DirEntry, WalkDir};
 use cute_util::{
     local_or_remote_path::LocalOrRemotePath, remote_path::RemotePath,
     standardized_path::StandardizedPath,
 };
 use cuteui::AppContext;
+use repo_metadata::{
+    local_model::GetContentsArgs, RepoContent, RepoMetadataModel, RepositoryIdentifier,
+};
+use walkdir::{DirEntry, WalkDir};
 
 use crate::cute_managed_paths_watcher::cute_managed_skill_dirs;
 
@@ -275,4 +275,3 @@ pub fn is_home_provider_path(path: &Path) -> bool {
             .is_some_and(|home_skills_path| path == home_skills_path)
     })
 }
-

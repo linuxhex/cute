@@ -6,8 +6,8 @@ mod view;
 
 use std::path::PathBuf;
 
-pub use view::{InlineReposMenuEvent, InlineReposMenuView};
 use cuteui::keymap::Keystroke;
+pub use view::{InlineReposMenuEvent, InlineReposMenuView};
 
 use crate::terminal::input::inline_menu::{
     default_navigation_message_items, InlineMenuAction, InlineMenuMessageArgs, InlineMenuRowAction,

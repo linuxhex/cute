@@ -6,17 +6,16 @@ use std::path::PathBuf;
 use std::str::FromStr;
 use std::sync::Arc;
 
+use crate::session_ids::{OrderedTerminalEventType, ParticipantId};
 use async_channel::Sender;
 use base64::Engine;
 use hex::FromHexError;
 use instant::Instant;
 use itertools::{Either, Itertools};
 use serde::Serialize;
-use crate::session_ids::{
-    OrderedTerminalEventType, ParticipantId,
-};
 // Use local_storage_types::SessionSourceType instead of session_sharing_protocol::sharer::SessionSourceType
 use crate::local_storage_types::{SessionSourceType, SharedSessionSource};
+use crate::SharedSessionStatus;
 use cute_core::features::FeatureFlag;
 use cute_core::report_error;
 use cute_core::semantic_selection::SemanticSelection;
@@ -25,15 +24,14 @@ use cute_terminal::model::{KeyboardModes, KeyboardModesApplyBehavior};
 use cuteui::assets::asset_cache::Asset;
 use cuteui::image_cache::ImageType;
 use cuteui::r#async::executor::Background;
-use crate::SharedSessionStatus;
 #[cfg(not(target_family = "wasm"))]
 use cuteui::util::save_as_file;
 use cuteui::AppContext;
 
 use super::super::{AltScreen, BlockList};
 use super::ansi::{
-    BootstrappedValue, FinishUpdateValue, InputBufferValue, Mode, PendingHook,
-    TmuxInstallFailedInfo, CuteificationUnavailableReason,
+    BootstrappedValue, CuteificationUnavailableReason, FinishUpdateValue, InputBufferValue, Mode,
+    PendingHook, TmuxInstallFailedInfo,
 };
 use super::block::{
     AgentInteractionMetadata, Block, BlockId, BlockMetadata, BlockSize, BlockState,
@@ -292,7 +290,10 @@ impl<T> WithinBlock<T> {
     }
 
     /// Stub method to convert from session sharing block point.
-    pub fn from_session_sharing_block_point(_point: crate::session_ids::Point) -> Option<Self> where Self: Sized {
+    pub fn from_session_sharing_block_point(_point: crate::session_ids::Point) -> Option<Self>
+    where
+        Self: Sized,
+    {
         None
     }
 }
@@ -1058,7 +1059,7 @@ impl TerminalModel {
         session_startup_path: Option<PathBuf>,
     ) -> Self {
         use super::session::get_local_hostname;
-use crate::local_storage_types::SharedSessionStatus;
+        use crate::local_storage_types::SharedSessionStatus;
 
         let mut terminal_model = Self::new(
             restored_blocks,
@@ -1170,13 +1171,13 @@ use crate::local_storage_types::SharedSessionStatus;
             env_var_collection_name: None,
             shell_launch_state: shell_state,
             obfuscate_secrets,
-            shared_session_status,  // 已注释：清理 shared_session 共享会话功能 (类型已简化)
+            shared_session_status, // 已注释：清理 shared_session 共享会话功能 (类型已简化)
             shared_session_source: None,
             is_dummy_cloud_mode_session,
             conversation_transcript_viewer_status: None,
             // ordered_terminal_events_for_shared_session_tx: None,  // 已注释：清理 shared_session 共享会话功能
-            ordered_terminal_events_for_shared_session_tx: None,  // 类型已简化
-            write_to_pty_events_for_shared_session_tx: None,  // 类型已简化
+            ordered_terminal_events_for_shared_session_tx: None, // 类型已简化
+            write_to_pty_events_for_shared_session_tx: None,     // 类型已简化
             is_receiving_agent_conversation_replay: false,
             tmux_background_outputs: HashMap::new(),
             tmux_control_mode_context: None,
@@ -1940,7 +1941,7 @@ use crate::local_storage_types::SharedSessionStatus;
     //     self.shared_session_status.is_viewer()
     // }
     pub fn is_shared_session_viewer(&self) -> bool {
-        false  // 默认返回 false
+        false // 默认返回 false
     }
 
     /// Resize terminal to new dimensions.
@@ -2776,7 +2777,10 @@ impl ansi::Handler for TerminalModel {
         let _block_id = data.next_block_id.to_string();
         let is_for_in_band_command = self.block_list().active_block().is_in_band_command_block();
         let finished_block_bootstrap_stage = self.block_list().active_block().bootstrap_stage();
-        let _command = self.block_list().active_block().command_with_secrets_unobfuscated(false);
+        let _command = self
+            .block_list()
+            .active_block()
+            .command_with_secrets_unobfuscated(false);
         let _exit_code = data.exit_code.value();
         delegate!(self.command_finished(data));
 
@@ -3636,4 +3640,3 @@ pub enum ExitReason {
     /// Shell could not be found/determined
     ShellNotFound,
 }
-

@@ -1,10 +1,10 @@
-use settings::macros::define_settings_group;
-use settings::{RespectUserSyncSetting, Setting, SupportedPlatforms, SyncToCloud};
 use cute_core::ui::builder::MIN_FONT_SIZE;
 use cuteui::elements::DEFAULT_UI_LINE_HEIGHT_RATIO;
 use cuteui::fonts::Weight;
 use cuteui::rendering::ThinStrokes;
 use cuteui::{AppContext, SingletonEntity};
+use settings::macros::define_settings_group;
+use settings::{RespectUserSyncSetting, Setting, SupportedPlatforms, SyncToCloud};
 
 use super::EnforceMinimumContrast as EnforceMinimumContrastEnum;
 

@@ -1,6 +1,3 @@
-use pathfinder_geometry::vector::vec2f;
-use thousands::Separable;
-use uuid::Uuid;
 use cute_core::features::FeatureFlag;
 use cuteui::elements::{
     ChildAnchor, ChildView, ConstrainedBox, Container, CrossAxisAlignment, Dismiss, Flex,
@@ -10,6 +7,9 @@ use cuteui::elements::{
 use cuteui::fonts::{Properties, Weight};
 use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use cuteui::{AppContext, Element, SingletonEntity, ViewHandle};
+use pathfinder_geometry::vector::vec2f;
+use thousands::Separable;
+use uuid::Uuid;
 
 use super::{ExecutionProfileEditorView, ExecutionProfileEditorViewAction};
 use crate::ai::execution_profiles::{AIExecutionProfile, ActionPermission};

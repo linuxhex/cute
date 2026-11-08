@@ -1,4 +1,3 @@
-use pathfinder_geometry::vector::vec2f;
 use cute_core::ui::theme::phenomenon::PhenomenonStyle;
 use cute_core::ui::theme::Fill;
 use cuteui::assets::asset_cache::AssetSource;
@@ -9,6 +8,7 @@ use cuteui::elements::{
 };
 use cuteui::fonts::{Properties, Weight};
 use cuteui::{Element, ViewHandle};
+use pathfinder_geometry::vector::vec2f;
 
 use crate::appearance::Appearance;
 use crate::ui_components::icons::Icon;

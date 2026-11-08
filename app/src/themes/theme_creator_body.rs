@@ -4,8 +4,6 @@ use std::path::PathBuf;
 #[cfg(feature = "local_fs")]
 use std::{fs::copy, io::Write};
 
-use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::vec2f;
 #[cfg(feature = "local_fs")]
 use cute_core::ui::theme::CuteTheme;
 use cuteui::elements::{
@@ -21,15 +19,15 @@ use cuteui::ui_components::text_input::TextInput;
 use cuteui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::vec2f;
 
 use crate::appearance::{Appearance, AppearanceManager};
 use crate::editor::{EditorView, Event as EditorEvent};
+#[cfg(feature = "local_fs")]
+use crate::themes::theme::CustomTheme;
 use crate::themes::theme::{InMemoryThemeOptions, ThemeKind};
 use crate::user_config;
-#[cfg(feature = "local_fs")]
-use crate::{
-    themes::theme::CustomTheme,
-};
 
 const BUTTON_PADDING: f32 = 12.;
 const BUTTON_FONT_SIZE: f32 = 14.;

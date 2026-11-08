@@ -8,25 +8,26 @@ use anyhow::anyhow;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 
-#[cfg(test)]
-use mockall::automock;
 use cute_core::report_error;
 use cute_graphql::ai::{AgentTaskState, PlatformErrorCode};
 use cute_graphql::mutations::generate_metadata_for_command::{
     GenerateMetadataForCommandFailureType, GenerateMetadataForCommandSuccess,
 };
+#[cfg(test)]
+use mockall::automock;
 // Note: request_bonus mutation has been removed
 
 use cute_graphql::queries::get_scheduled_agent_history::ScheduledAgentHistory;
 
 use cute_multi_agent_api::ConversationData;
 
-use super::harness_support::{ResolvePromptRequest, ResolvedHarnessPrompt, UploadField, UploadTarget};
+use super::harness_support::{
+    ResolvePromptRequest, ResolvedHarnessPrompt, UploadField, UploadTarget,
+};
 use super::ServerApi;
 use crate::ai::agent::api::ServerConversationToken;
 use crate::ai::agent::conversation::{
-    AIAgentConversationFormat, AIAgentHarness,
-    ServerAIConversationMetadata,
+    AIAgentConversationFormat, AIAgentHarness, ServerAIConversationMetadata,
 };
 pub use crate::ai::agent::UserQueryMode;
 use crate::ai::ambient_agent_types::AmbientAgentTaskId;
@@ -54,11 +55,9 @@ use crate::ai_assistant::{AIGeneratedCommand, GenerateCommandsFromNaturalLanguag
 use crate::local_storage_types::workflows::ai_assist::{
     GeneratedCommandMetadata, GeneratedCommandMetadataError,
 };
-use crate::workflows::workflow::Argument;
 use crate::persistence::model::ConversationUsageMetadata;
 use crate::terminal::model::block::SerializedBlock;
-
-
+use crate::workflows::workflow::Argument;
 
 /// A status update for a task, optionally including a platform error code.
 pub struct TaskStatusUpdate {
@@ -193,8 +192,6 @@ pub struct UploadLocalHandoffSnapshotResponse {
     pub expires_at: String,
     pub uploads: Vec<UploadTarget>,
 }
-
-
 
 /// Response body for `POST /agent/conversations/{conversation_id}/fork`. The returned id is sent
 /// on the subsequent `POST /agent/runs` request under `conversation_id` (resume semantics).
@@ -464,8 +461,6 @@ pub struct AttachmentFileInfo {
     pub mime_type: String,
 }
 
-
-
 #[derive(Debug, Clone, serde::Deserialize)]
 pub struct AttachmentDownloadInfo {
     pub attachment_id: String,
@@ -476,8 +471,6 @@ pub struct AttachmentDownloadInfo {
 pub struct DownloadAttachmentsResponse {
     pub attachments: Vec<AttachmentDownloadInfo>,
 }
-
-
 
 #[derive(Debug, Clone, serde::Deserialize)]
 pub struct AttachmentUploadInfo {
@@ -638,9 +631,6 @@ impl RunSortOrder {
     }
 }
 
-
-
-
 /// Source information for an agent skill.
 #[derive(Clone, serde::Deserialize, Debug, PartialEq)]
 pub struct AgentSkillSource {
@@ -672,8 +662,6 @@ pub struct AgentSkillItem {
     pub name: String,
     pub variants: Vec<AgentSkillVariant>,
 }
-
-
 
 /// Reference to a managed secret by name.
 #[derive(Clone, serde::Serialize, serde::Deserialize, Debug, PartialEq, Eq)]
@@ -728,8 +716,6 @@ pub struct AgentResponse {
     #[serde(default)]
     pub environment_id: Option<String>,
 }
-
-
 
 #[cfg_attr(test, automock)]
 #[cfg_attr(not(target_family = "wasm"), async_trait)]
@@ -1063,7 +1049,6 @@ impl ServerApi {
     }
 }
 
-
 #[cfg_attr(not(target_family = "wasm"), async_trait)]
 #[cfg_attr(target_family = "wasm", async_trait(?Send))]
 impl AIClient for ServerApi {
@@ -1081,7 +1066,9 @@ impl AIClient for ServerApi {
         _prompt: String,
         _ai_execution_context: Option<CuteAiExecutionContext>,
     ) -> anyhow::Result<GenerateDialogueResult> {
-        Err(anyhow!("AI dialogue generation not supported in local version"))
+        Err(anyhow!(
+            "AI dialogue generation not supported in local version"
+        ))
     }
 
     async fn generate_metadata_for_command(
@@ -1124,7 +1111,9 @@ impl AIClient for ServerApi {
         _embedding_config: EmbeddingConfig,
         _nodes: Vec<IntermediateNode>,
     ) -> anyhow::Result<HashMap<NodeHash, bool>> {
-        Err(anyhow!("Merkle tree operations not supported in local version"))
+        Err(anyhow!(
+            "Merkle tree operations not supported in local version"
+        ))
     }
 
     async fn generate_code_embeddings(
@@ -1134,7 +1123,9 @@ impl AIClient for ServerApi {
         _root_hash: NodeHash,
         _repo_metadata: RepoMetadata,
     ) -> anyhow::Result<HashMap<ContentHash, bool>> {
-        Err(anyhow!("Code embeddings generation not supported in local version"))
+        Err(anyhow!(
+            "Code embeddings generation not supported in local version"
+        ))
     }
 
     async fn provide_negative_feedback_response_for_ai_conversation(
@@ -1142,7 +1133,9 @@ impl AIClient for ServerApi {
         _conversation_id: String,
         _request_ids: Vec<String>,
     ) -> anyhow::Result<i32, anyhow::Error> {
-        Err(anyhow!("Negative feedback operations not supported in local version"))
+        Err(anyhow!(
+            "Negative feedback operations not supported in local version"
+        ))
     }
 
     async fn create_agent_task(
@@ -1152,7 +1145,9 @@ impl AIClient for ServerApi {
         _parent_run_id: Option<String>,
         _config: Option<AgentConfigSnapshot>,
     ) -> anyhow::Result<AmbientAgentTaskId, anyhow::Error> {
-        Err(anyhow!("Agent task creation not supported in local version"))
+        Err(anyhow!(
+            "Agent task creation not supported in local version"
+        ))
     }
 
     async fn update_agent_task(
@@ -1177,7 +1172,9 @@ impl AIClient for ServerApi {
         &self,
         _request: UploadLocalHandoffSnapshotRequest,
     ) -> anyhow::Result<UploadLocalHandoffSnapshotResponse, anyhow::Error> {
-        Err(anyhow!("Handoff snapshot upload not supported in local version"))
+        Err(anyhow!(
+            "Handoff snapshot upload not supported in local version"
+        ))
     }
 
     async fn fork_conversation(
@@ -1208,14 +1205,18 @@ impl AIClient for ServerApi {
         &self,
         _task_id: &AmbientAgentTaskId,
     ) -> anyhow::Result<AmbientAgentTask, anyhow::Error> {
-        Err(anyhow!("Agent task retrieval not supported in local version"))
+        Err(anyhow!(
+            "Agent task retrieval not supported in local version"
+        ))
     }
 
     async fn get_agent_run_raw(
         &self,
         _task_id: &AmbientAgentTaskId,
     ) -> anyhow::Result<serde_json::Value, anyhow::Error> {
-        Err(anyhow!("Agent run retrieval not supported in local version"))
+        Err(anyhow!(
+            "Agent run retrieval not supported in local version"
+        ))
     }
 
     async fn submit_run_followup(
@@ -1230,14 +1231,18 @@ impl AIClient for ServerApi {
         &self,
         _schedule_id: &str,
     ) -> anyhow::Result<ScheduledAgentHistory, anyhow::Error> {
-        Err(anyhow!("Scheduled agent history not supported in local version"))
+        Err(anyhow!(
+            "Scheduled agent history not supported in local version"
+        ))
     }
 
     async fn get_ai_conversation(
         &self,
         _server_conversation_token: ServerConversationToken,
     ) -> anyhow::Result<(ConversationData, ServerAIConversationMetadata), anyhow::Error> {
-        Err(anyhow!("AI conversation retrieval not supported in local version"))
+        Err(anyhow!(
+            "AI conversation retrieval not supported in local version"
+        ))
     }
 
     async fn list_ai_conversation_metadata(
@@ -1251,21 +1256,27 @@ impl AIClient for ServerApi {
         &self,
         _server_conversation_token: ServerConversationToken,
     ) -> anyhow::Result<AIAgentConversationFormat, anyhow::Error> {
-        Err(anyhow!("AI conversation format retrieval not supported in local version"))
+        Err(anyhow!(
+            "AI conversation format retrieval not supported in local version"
+        ))
     }
 
     async fn get_block_snapshot(
         &self,
         _server_conversation_token: ServerConversationToken,
     ) -> anyhow::Result<SerializedBlock, anyhow::Error> {
-        Err(anyhow!("Block snapshot retrieval not supported in local version"))
+        Err(anyhow!(
+            "Block snapshot retrieval not supported in local version"
+        ))
     }
 
     async fn delete_ai_conversation(
         &self,
         _server_conversation_token: String,
     ) -> anyhow::Result<(), anyhow::Error> {
-        Err(anyhow!("AI conversation deletion not supported in local version"))
+        Err(anyhow!(
+            "AI conversation deletion not supported in local version"
+        ))
     }
 
     async fn list_skills(
@@ -1329,7 +1340,9 @@ impl AIClient for ServerApi {
         &self,
         _task_id: &AmbientAgentTaskId,
     ) -> anyhow::Result<(), anyhow::Error> {
-        Err(anyhow!("Agent task cancellation not supported in local version"))
+        Err(anyhow!(
+            "Agent task cancellation not supported in local version"
+        ))
     }
 
     async fn get_task_git_credentials(
@@ -1337,7 +1350,9 @@ impl AIClient for ServerApi {
         _task_id: String,
         _workload_token: String,
     ) -> anyhow::Result<Vec<GitCredential>, anyhow::Error> {
-        Err(anyhow!("Task git credentials not supported in local version"))
+        Err(anyhow!(
+            "Task git credentials not supported in local version"
+        ))
     }
 
     async fn get_task_attachments(
@@ -1351,7 +1366,9 @@ impl AIClient for ServerApi {
         &self,
         _request: CreateFileArtifactUploadRequest,
     ) -> anyhow::Result<CreateFileArtifactUploadResponse, anyhow::Error> {
-        Err(anyhow!("File artifact upload not supported in local version"))
+        Err(anyhow!(
+            "File artifact upload not supported in local version"
+        ))
     }
 
     async fn confirm_file_artifact_upload(
@@ -1359,7 +1376,9 @@ impl AIClient for ServerApi {
         _artifact_uid: String,
         _checksum: String,
     ) -> anyhow::Result<FileArtifactRecord, anyhow::Error> {
-        Err(anyhow!("File artifact upload confirmation not supported in local version"))
+        Err(anyhow!(
+            "File artifact upload confirmation not supported in local version"
+        ))
     }
 
     async fn get_artifact_download(
@@ -1374,7 +1393,9 @@ impl AIClient for ServerApi {
         _task_id: &AmbientAgentTaskId,
         _files: &[AttachmentFileInfo],
     ) -> anyhow::Result<PrepareAttachmentUploadsResponse, anyhow::Error> {
-        Err(anyhow!("Attachment upload preparation not supported in local version"))
+        Err(anyhow!(
+            "Attachment upload preparation not supported in local version"
+        ))
     }
 
     async fn download_task_attachments(
@@ -1382,14 +1403,18 @@ impl AIClient for ServerApi {
         _task_id: &AmbientAgentTaskId,
         _attachment_ids: &[String],
     ) -> anyhow::Result<DownloadAttachmentsResponse, anyhow::Error> {
-        Err(anyhow!("Task attachment download not supported in local version"))
+        Err(anyhow!(
+            "Task attachment download not supported in local version"
+        ))
     }
 
     async fn get_handoff_snapshot_attachments(
         &self,
         _task_id: &AmbientAgentTaskId,
     ) -> anyhow::Result<Vec<TaskAttachment>, anyhow::Error> {
-        Err(anyhow!("Handoff snapshot attachments not supported in local version"))
+        Err(anyhow!(
+            "Handoff snapshot attachments not supported in local version"
+        ))
     }
 
     // --- Orchestrations V2 messaging ---
@@ -1414,7 +1439,9 @@ impl AIClient for ServerApi {
         _run_id: &str,
         _sequence: i64,
     ) -> anyhow::Result<(), anyhow::Error> {
-        Err(anyhow!("Event sequence update not supported in local version"))
+        Err(anyhow!(
+            "Event sequence update not supported in local version"
+        ))
     }
 
     async fn report_agent_event(
@@ -1422,18 +1449,24 @@ impl AIClient for ServerApi {
         _run_id: &str,
         _request: ReportAgentEventRequest,
     ) -> anyhow::Result<ReportAgentEventResponse, anyhow::Error> {
-        Err(anyhow!("Agent event reporting not supported in local version"))
+        Err(anyhow!(
+            "Agent event reporting not supported in local version"
+        ))
     }
     async fn post_agent_run_client_event(
         &self,
         _run_id: &AmbientAgentTaskId,
         _request: AgentRunClientEventRequest,
     ) -> anyhow::Result<(), anyhow::Error> {
-        Err(anyhow!("Agent run client event not supported in local version"))
+        Err(anyhow!(
+            "Agent run client event not supported in local version"
+        ))
     }
 
     async fn mark_message_delivered(&self, _message_id: &str) -> anyhow::Result<(), anyhow::Error> {
-        Err(anyhow!("Message delivery marking not supported in local version"))
+        Err(anyhow!(
+            "Message delivery marking not supported in local version"
+        ))
     }
 
     async fn read_agent_message(
@@ -1447,23 +1480,28 @@ impl AIClient for ServerApi {
         &self,
         _conversation_id: &str,
     ) -> anyhow::Result<serde_json::Value, anyhow::Error> {
-        Err(anyhow!("Public conversation retrieval not supported in local version"))
+        Err(anyhow!(
+            "Public conversation retrieval not supported in local version"
+        ))
     }
 
     async fn get_run_conversation(
         &self,
         _run_id: &str,
     ) -> anyhow::Result<serde_json::Value, anyhow::Error> {
-        Err(anyhow!("Run conversation retrieval not supported in local version"))
+        Err(anyhow!(
+            "Run conversation retrieval not supported in local version"
+        ))
     }
 
     async fn generate_code_review_content(
         &self,
         _request: GenerateCodeReviewContentRequest,
     ) -> Result<GenerateCodeReviewContentResponse, anyhow::Error> {
-        Err(anyhow!("Code review content generation not supported in local version"))
+        Err(anyhow!(
+            "Code review content generation not supported in local version"
+        ))
     }
-
 }
 
 impl TryFrom<cute_graphql::queries::get_feature_model_choices::FeatureModelChoice>
@@ -1637,12 +1675,8 @@ impl From<cute_graphql::queries::get_feature_model_choices::LlmModelHost> for LL
 impl From<cute_graphql::workspace::LlmModelHost> for LLMModelHost {
     fn from(value: cute_graphql::workspace::LlmModelHost) -> Self {
         match value {
-            cute_graphql::workspace::LlmModelHost::DirectApi => {
-                LLMModelHost::DirectApi
-            }
-            cute_graphql::workspace::LlmModelHost::CustomEndpoint => {
-                LLMModelHost::CustomEndpoint
-            }
+            cute_graphql::workspace::LlmModelHost::DirectApi => LLMModelHost::DirectApi,
+            cute_graphql::workspace::LlmModelHost::CustomEndpoint => LLMModelHost::CustomEndpoint,
             _ => LLMModelHost::Unknown,
         }
     }
@@ -1782,7 +1816,6 @@ fn convert_harness(harness: cute_graphql::ai::AgentHarness) -> AIAgentHarness {
         }
     }
 }
-
 
 // Helper function
 fn convert_usage_metadata(
@@ -1966,7 +1999,6 @@ impl ServerApi {
         Err(anyhow!("Transcript fetch not supported in local version"))
     }
 }
-
 
 impl From<GenerateMetadataForCommandSuccess> for GeneratedCommandMetadata {
     fn from(value: GenerateMetadataForCommandSuccess) -> Self {

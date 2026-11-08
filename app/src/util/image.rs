@@ -133,4 +133,3 @@ pub fn process_image_for_agent(image_data: &[u8]) -> ProcessImageResult {
         Err(err) => ProcessImageResult::Error(err),
     }
 }
-

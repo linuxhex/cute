@@ -1,10 +1,9 @@
 use std::sync::Arc;
 
-use pathfinder_color::ColorU;
 use cute_core::ui::appearance::Appearance as CoreAppearance;
 use cute_core::ui::icons::Icon;
 use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::{Fill, CuteTheme};
+use cute_core::ui::theme::{CuteTheme, Fill};
 use cuteui::clipboard::ClipboardContent;
 use cuteui::elements::{
     ChildView, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, DispatchEventResult,
@@ -14,6 +13,7 @@ use cuteui::elements::{
 use cuteui::fonts::Weight;
 use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
 use cuteui::{View, ViewContext, ViewHandle};
+use pathfinder_color::ColorU;
 
 use crate::ai::agent::conversation::ConversationStatus;
 use crate::ai::agent_management::notifications::item::NotificationSourceAgent;

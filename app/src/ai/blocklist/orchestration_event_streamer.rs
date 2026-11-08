@@ -6,14 +6,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use futures::channel::mpsc;
-use futures::StreamExt;
 use cute_cli::agent::Harness;
 use cute_multi_agent_api as api;
 use cuteui::r#async::{SpawnedFutureHandle, Timer};
 use cuteui::{
     Entity, EntityId, GetSingletonModelHandle, ModelContext, SingletonEntity, UpdateModel,
 };
+use futures::channel::mpsc;
+use futures::StreamExt;
 
 use super::history_model::{BlocklistAIHistoryEvent, BlocklistAIHistoryModel};
 use super::orchestration_events::{
@@ -902,12 +902,8 @@ impl OrchestrationEventStreamer {
                 let timeout = Timer::after(Duration::from_secs(30));
                 futures::pin_mut!(timeout);
                 match futures::future::select(next_wake, timeout).await {
-                    futures::future::Either::Left((result, _timeout)) => {
-                        (result, wake_rx)
-                    }
-                    futures::future::Either::Right((_timeout, _next_wake)) => {
-                        (None, wake_rx)
-                    }
+                    futures::future::Either::Left((result, _timeout)) => (result, wake_rx),
+                    futures::future::Either::Right((_timeout, _next_wake)) => (None, wake_rx),
                 }
             },
             move |me, output, ctx| {
@@ -1118,7 +1114,8 @@ impl OrchestrationEventStreamer {
         let Some(run_id) = self.self_run_id(conversation_id, ctx) else {
             return;
         };
-        let Ok(task_id) = run_id.parse::<crate::ai::ambient_agent_types::AmbientAgentTaskId>() else {
+        let Ok(task_id) = run_id.parse::<crate::ai::ambient_agent_types::AmbientAgentTaskId>()
+        else {
             return;
         };
         let local_cursor = self
@@ -1226,10 +1223,9 @@ impl OrchestrationEventStreamer {
                     &msg.message
                 {
                     for received in messages {
-                        let pending = self
-                            .streams
-                            .get(&conversation_id)
-                            .is_some_and(|s| s.pending_message_ids.contains(received.message_id.as_str()));
+                        let pending = self.streams.get(&conversation_id).is_some_and(|s| {
+                            s.pending_message_ids.contains(received.message_id.as_str())
+                        });
                         if pending {
                             confirmed_ids.insert(received.message_id.clone());
                         }
@@ -1880,12 +1876,8 @@ impl OrchestrationEventStreamer {
                 let timeout = Timer::after(Duration::from_secs(30));
                 futures::pin_mut!(timeout);
                 match futures::future::select(next_wake, timeout).await {
-                    futures::future::Either::Left((result, _timeout)) => {
-                        (result, wake_rx)
-                    }
-                    futures::future::Either::Right((_timeout, _next_wake)) => {
-                        (None, wake_rx)
-                    }
+                    futures::future::Either::Left((result, _timeout)) => (result, wake_rx),
+                    futures::future::Either::Right((_timeout, _next_wake)) => (None, wake_rx),
                 }
             },
             move |me, output, ctx| {
@@ -2074,7 +2066,9 @@ async fn resolve_dormant_claude_wake_cursor(
     }
 }
 
-fn agent_task_harness(task: &crate::ai::ambient_agent_types::task::AmbientAgentTask) -> Option<Harness> {
+fn agent_task_harness(
+    task: &crate::ai::ambient_agent_types::task::AmbientAgentTask,
+) -> Option<Harness> {
     task.agent_config_snapshot
         .as_ref()
         .and_then(|snapshot| snapshot.harness.as_ref())
@@ -2189,7 +2183,10 @@ fn convert_lifecycle_events(events: &[AgentRunEvent], self_run_id: &str) -> Vec<
                 },
                 _ => LifecycleEventDetailPayload::default(),
             };
-            let event_id = format!("lifecycle-{}", LIFECYCLE_EVENT_ID_COUNTER.fetch_add(1, Ordering::Relaxed));
+            let event_id = format!(
+                "lifecycle-{}",
+                LIFECYCLE_EVENT_ID_COUNTER.fetch_add(1, Ordering::Relaxed)
+            );
             Some(build_lifecycle_event(
                 event_id,
                 event.run_id.clone(),
@@ -2221,8 +2218,7 @@ fn build_pending_events(
         let metadata = new_message_events
             .get(msg.message_id.as_str())
             .map(|event| (event.sequence, event.occurred_at.clone()));
-        let (sequence, occurred_at) =
-            metadata.unwrap_or_else(|| (0, fallback_timestamp.clone()));
+        let (sequence, occurred_at) = metadata.unwrap_or_else(|| (0, fallback_timestamp.clone()));
         pending.push(PendingEvent {
             event_id: msg.message_id.clone(),
             source_agent_id: msg.sender_agent_id.clone(),
@@ -2280,4 +2276,3 @@ pub fn unregister_agent_event_consumer<C>(
     C: GetSingletonModelHandle + UpdateModel,
 {
 }
-

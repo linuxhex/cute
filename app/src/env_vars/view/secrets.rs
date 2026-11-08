@@ -1,4 +1,3 @@
-use pathfinder_geometry::vector::vec2f;
 use cute_core::ui::appearance::Appearance;
 use cuteui::elements::{
     ChildAnchor, ChildView, Clipped, ConstrainedBox, Container, Empty, Fill, MainAxisAlignment,
@@ -11,14 +10,15 @@ use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
 #[cfg(not(target_family = "wasm"))]
 use cuteui::SingletonEntity;
 use cuteui::{Element, ViewContext};
+use pathfinder_geometry::vector::vec2f;
 
 use super::env_var_collection::{
     EnvVarCollectionAction, EnvVarCollectionView, VariableRowIndex, CORE_MAX_WIDTH, ROW_SPACING,
 };
-use crate::local_storage_types::sharing::ContentEditability;
 use crate::env_vars::active_env_var_collection_data::SavingStatus;
 use crate::env_vars::EnvVarValue;
 use crate::external_secrets::{ExternalSecretManager, SecretManager};
+use crate::local_storage_types::sharing::ContentEditability;
 use crate::search::external_secrets::searcher::ExternalSecretSearchItemAction;
 use crate::search::external_secrets::view::ExternalSecretsMenuEvent;
 use crate::ui_components::icons::Icon;
@@ -120,9 +120,12 @@ impl EnvVarCollectionView {
                                 );
                             }
 
-                            ToastStack::handle(dialog_ctx).update(dialog_ctx, |toast_stack, ctx| {
-                                toast_stack.add_persistent_toast(toast, window_id, ctx);
-                            });
+                            ToastStack::handle(dialog_ctx).update(
+                                dialog_ctx,
+                                |toast_stack, ctx| {
+                                    toast_stack.add_persistent_toast(toast, window_id, ctx);
+                                },
+                            );
                         }
                     },
                 );

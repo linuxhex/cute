@@ -5,12 +5,6 @@
 //! and the agent input footer editor.
 pub(crate) mod modal_shell;
 
-pub(crate) use modal_shell::{
-    render_chip_editor_modal, render_chip_editor_sections, ChipEditorModalConfig,
-    ChipEditorMouseHandles, ChipEditorSectionsConfig,
-};
-use pathfinder_geometry::rect::RectF;
-use pathfinder_geometry::vector::vec2f;
 use cute_core::ui::theme::Fill;
 use cuteui::elements::{
     Border, ConstrainedBox, Container, CrossAxisAlignment, Dash, DispatchEventResult, Draggable,
@@ -21,6 +15,12 @@ use cuteui::fonts::Properties;
 use cuteui::platform::Cursor;
 use cuteui::ui_components::components::UiComponent;
 use cuteui::{Action, View, ViewContext};
+pub(crate) use modal_shell::{
+    render_chip_editor_modal, render_chip_editor_sections, ChipEditorModalConfig,
+    ChipEditorMouseHandles, ChipEditorSectionsConfig,
+};
+use pathfinder_geometry::rect::RectF;
+use pathfinder_geometry::vector::vec2f;
 
 use crate::ai::blocklist::agent_view::toolbar_item::AgentToolbarItemKind;
 use crate::appearance::Appearance;

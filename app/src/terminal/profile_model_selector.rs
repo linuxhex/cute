@@ -1,11 +1,6 @@
 use std::sync::Arc;
 
 use ai::api_keys::{ApiKeyManager, ApiKeyManagerEvent};
-use indexmap::IndexMap;
-use instant::{Duration, Instant};
-use parking_lot::FairMutex;
-use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::vec2f;
 use cuteui::elements::{
     Border, ChildAnchor, ChildView, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment,
     DropShadow, Empty, Expanded, Flex, Hoverable, MainAxisAlignment, MainAxisSize,
@@ -20,6 +15,11 @@ use cuteui::{
     AppContext, Element, Entity, EntityId, ModelHandle, SingletonEntity as _, TypedActionView,
     View, ViewContext, ViewHandle,
 };
+use indexmap::IndexMap;
+use instant::{Duration, Instant};
+use parking_lot::FairMutex;
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::vec2f;
 
 const SIDECAR_HORIZONTAL_GAP: f32 = 8.;
 const SIDECAR_POSITION_ID: &str = "model_sidecar_panel";
@@ -49,9 +49,9 @@ use crate::ai::llms::{
     LLMPreferencesEvent, LLMSpec,
 };
 use crate::appearance::Appearance;
-use crate::local_storage_types::model::generic_string_model::StringModel;
 use crate::context_chips::display_chip::{udi_font_size, udi_icon_size};
 use crate::context_chips::spacing;
+use crate::local_storage_types::model::generic_string_model::StringModel;
 use crate::menu::{Event as MenuEvent, Menu, MenuItem, MenuItemFields};
 use crate::settings_view::SettingsSection;
 use crate::terminal::input::{MenuPositioning, MenuPositioningProvider};
@@ -1648,7 +1648,7 @@ impl ProfileModelSelector {
             // 已注释：清理 shared_session 共享会话功能
             // || !terminal_model.shared_session_status().is_viewer()
             // || terminal_model.shared_session_status().is_executor()
-            || true;  // 保持默认值允许编辑
+            || true; // 保持默认值允许编辑
         let is_lrc = FeatureFlag::InlineMenuHeaders.is_enabled()
             && terminal_model
                 .block_list()
@@ -2171,12 +2171,12 @@ impl View for ProfileModelSelector {
 
         // Check if user is a viewer in a shared session
         // 已注释：清理 shared_session 共享会话功能
-        let is_viewer = false;  // 默认设置为 false
-        // let is_viewer = self
-        //     .terminal_model
-        //     .lock()
-        //     .shared_session_status()
-        //     .is_viewer();
+        let is_viewer = false; // 默认设置为 false
+                               // let is_viewer = self
+                               //     .terminal_model
+                               //     .lock()
+                               //     .shared_session_status()
+                               //     .is_viewer();
 
         let mut compact_row = Flex::row().with_cross_axis_alignment(CrossAxisAlignment::Center);
 

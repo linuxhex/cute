@@ -1,12 +1,12 @@
+use cuteui::{Entity, GetSingletonModelHandle, ModelContext, SingletonEntity, UpdateModel};
 use itertools::Itertools;
 use serde::{Deserialize, Serialize};
 use settings::Setting as _;
-use cuteui::{Entity, GetSingletonModelHandle, ModelContext, SingletonEntity, UpdateModel};
 
 pub use super::ContextChipKind;
 use crate::settings::{
-    AISettings, AISettingsChangedEvent, InputSettings, InputSettingsChangedEvent,
-    CutePromptSeparator,
+    AISettings, AISettingsChangedEvent, CutePromptSeparator, InputSettings,
+    InputSettingsChangedEvent,
 };
 use crate::terminal::session_settings::{SessionSettings, SessionSettingsChangedEvent};
 

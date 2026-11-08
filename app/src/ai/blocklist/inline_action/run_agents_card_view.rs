@@ -10,7 +10,6 @@ use ai::agent::action::{RunAgentsAgentRunConfig, RunAgentsExecutionMode, RunAgen
 use ai::agent::action_result::{RunAgentsAgentOutcomeKind, RunAgentsResult};
 use ai::agent::orchestration_config::{OrchestrationConfig, OrchestrationConfigStatus};
 use ai::skills::SkillReference;
-use pathfinder_geometry::vector::vec2f;
 use cuteui::elements::{
     Border, ChildAnchor, ChildView, Container, CornerRadius, CrossAxisAlignment, Empty, Flex,
     MainAxisSize, OffsetPositioning, ParentAnchor, ParentElement, ParentOffsetBounds, Radius,
@@ -21,6 +20,7 @@ use cuteui::{
     AppContext, Element, Entity, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle,
 };
+use pathfinder_geometry::vector::vec2f;
 
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent::{icons, AIAgentActionId, AIAgentActionResultType};
@@ -1467,4 +1467,3 @@ fn render_editor(
         .with_corner_radius(CornerRadius::with_bottom(Radius::Pixels(8.)))
         .finish()
 }
-

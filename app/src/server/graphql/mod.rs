@@ -1,5 +1,5 @@
-use cute_graphql::client::RequestOptions;
 pub use cute_graphql::client::GraphQLError;
+use cute_graphql::client::RequestOptions;
 
 /// Returns the default [`RequestOptions`] that should be used for a GraphQL request.
 pub fn default_request_options() -> RequestOptions {

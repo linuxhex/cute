@@ -1,7 +1,3 @@
-use lsp::{HoverContents, LspServerLogLevel, MarkupKind};
-use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
-use num_traits::SaturatingSub;
-use string_offset::CharOffset;
 use cute_core::ui::appearance::Appearance;
 use cute_core::ui::theme::color::internal_colors;
 use cute_core::ui::theme::CuteTheme;
@@ -14,6 +10,10 @@ use cuteui::elements::{
     MouseStateHandle, ParentElement, Radius, Rect, ScrollbarWidth,
 };
 use cuteui::{AppContext, Element, SingletonEntity, ViewContext};
+use lsp::{HoverContents, LspServerLogLevel, MarkupKind};
+use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
+use num_traits::SaturatingSub;
+use string_offset::CharOffset;
 
 use super::editor::view::{CodeEditorRenderOptions, CodeEditorView};
 use crate::code::local_code_editor::{
@@ -356,8 +356,7 @@ impl LocalCodeEditorView {
                 } else {
                     let _had_content = !segments.is_empty();
                     let _had_diagnostics = !diagnostics.is_empty();
-                    if let Some(_server) = me.lsp_server.as_ref() {
-                    }
+                    if let Some(_server) = me.lsp_server.as_ref() {}
 
                     let editor = me.editor().as_ref(ctx);
 

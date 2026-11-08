@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use fuzzy_match::match_indices_case_insensitive;
 use cuteui::{AppContext, Entity, ModelContext, SingletonEntity};
+use fuzzy_match::match_indices_case_insensitive;
 
 use crate::launch_configs::launch_config::LaunchConfig;
 use crate::search::command_palette::launch_config::search_item::SearchItem;
@@ -120,10 +120,10 @@ mod full_text_searcher {
     use std::collections::HashMap;
     use std::sync::Arc;
 
-    use fuzzy_match::FuzzyMatchResult;
     use cute_search_core::define_search_schema;
     use cuteui::r#async::executor::Background;
     use cuteui::{AppContext, SingletonEntity};
+    use fuzzy_match::FuzzyMatchResult;
 
     use crate::launch_configs::launch_config::LaunchConfig;
     use crate::search::command_palette::launch_config::data_source::LaunchConfigSearcher;

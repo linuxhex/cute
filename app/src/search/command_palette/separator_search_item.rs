@@ -1,6 +1,6 @@
-use ordered_float::OrderedFloat;
 use cuteui::elements::{Empty, Text};
 use cuteui::{AppContext, Element, SingletonEntity};
+use ordered_float::OrderedFloat;
 
 use crate::appearance::Appearance;
 use crate::search::command_palette::mixer::CommandPaletteItemAction;

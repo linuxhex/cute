@@ -1,7 +1,5 @@
 use std::collections::HashMap;
 
-use instant::Instant;
-use pathfinder_geometry::vector::vec2f;
 use cute_core::ui::color::blend::Blend;
 use cute_core::ui::theme::color::internal_colors;
 use cute_editor::editor::NavigationKey;
@@ -22,6 +20,8 @@ use cuteui::{
     AppContext, Entity, FocusContext, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle,
 };
+use instant::Instant;
+use pathfinder_geometry::vector::vec2f;
 
 use super::agent_assisted_environment_modal::{
     AgentAssistedEnvironmentModal, AgentAssistedEnvironmentModalEvent,
@@ -30,8 +30,7 @@ use super::delete_environment_confirmation_dialog::{
     DeleteEnvironmentConfirmationDialog, DeleteEnvironmentConfirmationDialogEvent,
 };
 use super::settings_page::{
-    MatchData, PageType, SettingsPageEvent, SettingsPageMeta,
-    SettingsWidget, CONTENT_FONT_SIZE,
+    MatchData, PageType, SettingsPageEvent, SettingsPageMeta, SettingsWidget, CONTENT_FONT_SIZE,
 };
 use super::update_environment_form::{
     EnvironmentFormInitArgs, EnvironmentFormValues, UpdateEnvironmentForm,
@@ -580,7 +579,6 @@ impl EnvironmentsPageView {
         });
     }
 
-
     fn delete_environment(&mut self, _env_id: SyncId, ctx: &mut ViewContext<Self>) {
         // Navigate back to list
         self.update_page(EnvironmentsPage::List, ctx);
@@ -614,15 +612,11 @@ impl EnvironmentsPageView {
         ctx: &mut ViewContext<Self>,
     ) {
         match event {
-            UpdateEnvironmentFormEvent::Created {
-                ..
-            } => {
+            UpdateEnvironmentFormEvent::Created { .. } => {
                 // Navigate back to list
                 self.update_page(EnvironmentsPage::List, ctx);
             }
-            UpdateEnvironmentFormEvent::Updated {
-                ..
-            } => {
+            UpdateEnvironmentFormEvent::Updated { .. } => {
                 // Navigate back to list
                 self.update_page(EnvironmentsPage::List, ctx);
             }
@@ -1871,4 +1865,3 @@ impl BackingView for EnvironmentsPageView {
         self.page.set_min_page_width(260.);
     }
 }
-

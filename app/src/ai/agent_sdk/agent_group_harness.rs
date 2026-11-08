@@ -22,9 +22,9 @@ use std::process::Stdio;
 use std::sync::Arc;
 
 use cute_agent_group::{GroupMessage, MessageChannel, MessageSender};
+use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::{Child, Command};
 use tokio::sync::Mutex;
-use tokio::io::{AsyncBufReadExt, BufReader};
 
 /// Agent 进程句柄。
 struct AgentProcess {
@@ -87,8 +87,14 @@ impl AgentGroupHarness {
         skill_context: String,
         work_dir: Option<String>,
     ) -> Result<(), AgentHarnessError> {
-        self.spawn_agent(member_id, harness_type, skill_context, work_dir, "coordinator")
-            .await
+        self.spawn_agent(
+            member_id,
+            harness_type,
+            skill_context,
+            work_dir,
+            "coordinator",
+        )
+        .await
     }
 
     /// 启动 worker agent。
@@ -100,8 +106,14 @@ impl AgentGroupHarness {
         work_dir: Option<String>,
         worker_name: &str,
     ) -> Result<(), AgentHarnessError> {
-        self.spawn_agent(member_id, harness_type, skill_context, work_dir, worker_name)
-            .await
+        self.spawn_agent(
+            member_id,
+            harness_type,
+            skill_context,
+            work_dir,
+            worker_name,
+        )
+        .await
     }
 
     /// 启动 agent 进程。

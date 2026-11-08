@@ -14,10 +14,10 @@ use ai::agent::action_result::{
 };
 use ai::skills::{ParsedSkill, SkillPathOrigin};
 use chrono::{DateTime, Local, TimeZone};
-use persistence::model::AgentConversationData;
 use cute_core::command::ExitCode;
 use cute_multi_agent_api as api;
 use cute_multi_agent_api::ask_user_question_result::answer_item::Answer as AskUserQuestionAnswer;
+use persistence::model::AgentConversationData;
 
 use crate::ai::agent::api::convert_from::{
     convert_user_query_mode, ConversionParams, ConvertAPIMessageToClientOutputMessage,
@@ -2121,4 +2121,3 @@ fn convert_api_platform(platform: i32) -> Option<computer_use::Platform> {
         }
     }
 }
-

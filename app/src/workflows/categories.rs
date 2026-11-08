@@ -2,8 +2,6 @@ use std::collections::HashMap;
 use std::ops::Deref;
 use std::sync::Arc;
 
-use fuzzy_match::{match_indices_case_insensitive, FuzzyMatchResult};
-use itertools::Itertools;
 use cute_core::ui::builder::UiBuilder;
 use cute_core::ui::theme::color::internal_colors;
 use cute_workflows::workflows as global_workflows;
@@ -22,6 +20,8 @@ use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
 use cuteui::{
     AppContext, Entity, SingletonEntity, TypedActionView, View, ViewContext, WeakViewHandle,
 };
+use fuzzy_match::{match_indices_case_insensitive, FuzzyMatchResult};
+use itertools::Itertools;
 
 use super::workflow::Workflow;
 use super::WorkflowSource;
@@ -544,7 +544,10 @@ impl CategoriesView {
                         .iter()
                         .filter_map(|(workflow_source, categorized_workflows)| {
                             categorized_workflows.get(&workflow_tag).map(|workflows| {
-                                Self::create_workflow_source_pair([workflows], workflow_source.clone())
+                                Self::create_workflow_source_pair(
+                                    [workflows],
+                                    workflow_source.clone(),
+                                )
                             })
                         })
                         .flatten()
@@ -656,10 +659,7 @@ impl CategoriesView {
                 .ui_builder()
                 .link(
                     "creating your own workflow".into(),
-                    Some(
-                        "https://github.com/linuxhex/cute/docs/workflows"
-                            .into(),
-                    ),
+                    Some("https://github.com/linuxhex/cute/docs/workflows".into()),
                     None,
                     self.link_mouse_state_handles
                         .documentation_link_handle
@@ -1131,4 +1131,3 @@ impl View for CategoriesView {
             .finish()
     }
 }
-

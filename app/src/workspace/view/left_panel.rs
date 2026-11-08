@@ -175,7 +175,10 @@ impl LeftPanelView {
             }
         };
 
-        let active_view = views.first().copied().unwrap_or(ToolPanelView::ProjectExplorer);
+        let active_view = views
+            .first()
+            .copied()
+            .unwrap_or(ToolPanelView::ProjectExplorer);
         let toolbelt_buttons = views
             .iter()
             .map(|view| Self::create_toolbelt_button_config(view, ctx))
@@ -640,7 +643,6 @@ impl LeftPanelView {
                     None,
                 );
 
-
                 ctx.emit(LeftPanelEvent::OpenFileWithTarget {
                     location: LocalOrRemotePath::Local(path.clone()),
                     target,
@@ -846,13 +848,16 @@ impl LeftPanelView {
                     },
                     ctx,
                 );
-                if !was_active {
-                }
+                if !was_active {}
             }
         }
     }
 
-    pub fn on_left_panel_visibility_changed(&self, _is_now_open: bool, ctx: &mut ViewContext<Self>) {
+    pub fn on_left_panel_visibility_changed(
+        &self,
+        _is_now_open: bool,
+        ctx: &mut ViewContext<Self>,
+    ) {
         self.update_active_file_tree_subscription_state(ctx);
     }
 

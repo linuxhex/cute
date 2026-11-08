@@ -3,8 +3,6 @@
 //! This modal is displayed when users click "New agent" to choose between
 //! cloud and local agent modes.
 
-use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::vec2f;
 use cute_core::ui::color::blend::Blend;
 use cute_core::ui::theme::color::internal_colors;
 use cuteui::elements::{
@@ -17,6 +15,8 @@ use cuteui::keymap::{FixedBinding, Keystroke};
 use cuteui::platform::Cursor;
 use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use cuteui::{AppContext, Entity, SingletonEntity, TypedActionView, View, ViewContext};
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::vec2f;
 
 use crate::appearance::Appearance;
 use crate::ui_components::icons::Icon;

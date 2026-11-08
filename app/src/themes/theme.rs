@@ -3,7 +3,6 @@ use std::iter::FromIterator;
 use std::path::{Component, Path, PathBuf};
 
 use anyhow::Result;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
 pub use cute_core::ui::color::blend::Blend;
 use cute_core::ui::color::pick_foreground_color;
 pub use cute_core::ui::theme::*;
@@ -14,6 +13,7 @@ use cuteui::elements::{
     Shrinkable, Stack, Text,
 };
 use cuteui::fonts::FamilyId;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use super::default_themes::*;
 use super::theme_creator::{pick_accent_color_from_options, top_colors_for_image};

@@ -1,7 +1,5 @@
 use std::sync::Arc;
 
-use pathfinder_geometry::vector::vec2f;
-use vim::vim::{VimMode, VimState};
 use cute_completer::completer::Description;
 use cute_core::features::FeatureFlag;
 use cuteui::elements::{
@@ -14,6 +12,8 @@ use cuteui::fonts::Weight;
 use cuteui::presenter::ChildView;
 use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
 use cuteui::{AppContext, SingletonEntity};
+use pathfinder_geometry::vector::vec2f;
+use vim::vim::{VimMode, VimState};
 
 use crate::appearance::Appearance;
 use crate::settings::{AISettings, InputSettings};

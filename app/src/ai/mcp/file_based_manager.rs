@@ -2,19 +2,19 @@ use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use itertools::Itertools as _;
-use repo_metadata::repositories::DetectedRepositories;
-use uuid::Uuid;
 use cute_core::features::FeatureFlag;
 use cute_util::local_or_remote_path::LocalOrRemotePath;
 use cuteui::{AppContext, Entity, ModelContext, SingletonEntity};
+use itertools::Itertools as _;
+use repo_metadata::repositories::DetectedRepositories;
+use uuid::Uuid;
 
 use super::{FileMCPWatcher, FileMCPWatcherEvent, MCPProvider};
 use crate::ai::mcp::templatable_installation::TemplatableMCPServerInstallation;
 use crate::ai::mcp::ParsedTemplatableMCPServerResult;
+use crate::cute_managed_paths_watcher::cute_managed_mcp_config_path;
 use crate::settings::ai::AISettings;
 use crate::settings::AISettingsChangedEvent;
-use crate::cute_managed_paths_watcher::cute_managed_mcp_config_path;
 
 /// Singleton model to manage file-based MCP servers.
 #[derive(Default)]
@@ -564,4 +564,3 @@ impl Entity for FileBasedMCPManager {
 }
 
 impl SingletonEntity for FileBasedMCPManager {}
-

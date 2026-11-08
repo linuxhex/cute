@@ -1,7 +1,7 @@
-use serde_json::{json, Value};
-use strum_macros::{EnumDiscriminants, EnumIter};
 use cute_core::features::FeatureFlag;
 use cute_core::telemetry::{EnablementState, TelemetryEvent, TelemetryEventDesc};
+use serde_json::{json, Value};
+use strum_macros::{EnumDiscriminants, EnumIter};
 
 use crate::workspace::tab_settings::{
     VerticalTabsCompactSubtitle, VerticalTabsDisplayGranularity, VerticalTabsPrimaryInfo,

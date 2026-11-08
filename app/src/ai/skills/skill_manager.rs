@@ -4,15 +4,13 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use ai::skills::{parse_bundled_skill, provider_rank, ParsedSkill, SkillProvider, SkillReference};
-pub use file_watchers::{
-    extract_skill_parent_directory, SkillWatcher, SkillWatcherEvent,
-};
 use cute_core::channel::ChannelState;
 use cute_core::features::FeatureFlag;
 use cute_core::ui::icons::Icon;
 use cute_core::{report_error, safe_warn};
 use cute_util::local_or_remote_path::LocalOrRemotePath;
 use cuteui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity};
+pub use file_watchers::{extract_skill_parent_directory, SkillWatcher, SkillWatcherEvent};
 
 use super::{SkillDescriptor, SkillPathQuery};
 use crate::ai::mcp::{McpIntegration, TemplatableMCPServerManager};
@@ -592,10 +590,7 @@ async fn read_bundled_skills(skills_dir: &Path) -> HashMap<String, ParsedSkill> 
 /// - `{{keybindings_file_path}}` - Path to the user's keybindings YAML file
 fn build_bundled_skill_context() -> HashMap<String, String> {
     let mut context: HashMap<String, String> = [
-        (
-            "cute_server_url".to_owned(),
-            String::new(),
-        ),
+        ("cute_server_url".to_owned(), String::new()),
         (
             "cute_cli_binary_name".to_owned(),
             ChannelState::channel().cli_command_name().to_owned(),
@@ -679,10 +674,7 @@ async fn sync_bundled_skills_to_claude_home() -> usize {
     let dest_root = claude_home.join("skills");
 
     if let Err(err) = fs::create_dir_all(&dest_root) {
-        log::warn!(
-            "Failed to create {}: {err}",
-            dest_root.display()
-        );
+        log::warn!("Failed to create {}: {err}", dest_root.display());
         return 0;
     }
 
@@ -756,4 +748,3 @@ impl Entity for SkillManager {
 }
 
 impl SingletonEntity for SkillManager {}
-

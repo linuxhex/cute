@@ -4,10 +4,6 @@ use std::path::PathBuf;
 
 use ai::workspace::WorkspaceMetadata;
 use csv::Writer;
-use enclose::enclose;
-use itertools::Itertools;
-use settings::manager::SettingsManager;
-use settings::Setting as _;
 use cute_util::path::user_friendly_path;
 use cuteui::actions::StandardAction;
 use cuteui::keymap::{Keystroke, Trigger};
@@ -16,6 +12,10 @@ use cuteui::platform::menu::{
 };
 use cuteui::windowing::WindowManager;
 use cuteui::{AppContext, SingletonEntity};
+use enclose::enclose;
+use itertools::Itertools;
+use settings::manager::SettingsManager;
+use settings::Setting as _;
 
 use crate::ai::persisted_workspace::PersistedWorkspace;
 use crate::default_terminal::DefaultTerminal;
@@ -136,7 +136,6 @@ fn make_new_app_menu(ctx: &AppContext) -> Menu {
         CustomAction::ShowAboutCute,
         ctx,
     )];
-
 
     // TODO: Add ReferAFriend binding registration if needed in the future
     // For now, skip it since it doesn't have a binding description registered

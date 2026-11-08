@@ -1,6 +1,6 @@
+use cuteui::{AppContext, Entity, EntityId, SingletonEntity};
 use fuzzy_match::match_indices_case_insensitive;
 use ordered_float::OrderedFloat;
-use cuteui::{AppContext, Entity, EntityId, SingletonEntity};
 
 use crate::ai::execution_profiles::profiles::{AIExecutionProfilesModel, ClientProfileId};
 use crate::local_storage_types::model::generic_string_model::StringModel;

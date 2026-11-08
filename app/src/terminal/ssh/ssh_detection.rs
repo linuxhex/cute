@@ -1,7 +1,7 @@
-use serde::{Deserialize, Serialize};
 use cute_core::features::FeatureFlag;
 use cute_core::settings::Setting;
 use cute_util::path::ShellFamily;
+use serde::{Deserialize, Serialize};
 
 use crate::terminal::cuteify::settings::CuteifySettings;
 

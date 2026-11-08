@@ -3,20 +3,20 @@ use std::path::{Path, PathBuf};
 
 use crate::util::git::{PrInfo, RepositoryInfo};
 #[cfg(feature = "local_fs")]
-use settings::Setting as _;
-#[cfg(feature = "local_fs")]
 use cuteui::ModelContext;
 use cuteui::{Entity, SingletonEntity};
+#[cfg(feature = "local_fs")]
+use settings::Setting as _;
 #[cfg(feature = "local_fs")]
 use {
     crate::report_if_error,
     crate::terminal::session_settings::{GithubPrPromptChipDefaultValidation, SessionSettings},
     crate::throttle::throttle,
     crate::util::git::{
-        get_pr_for_branch, get_repository_info,
-        is_gh_auth_error, is_gh_missing_error,
+        get_pr_for_branch, get_repository_info, is_gh_auth_error, is_gh_missing_error,
     },
     async_channel::Sender,
+    cuteui::{r#async::SpawnedFutureHandle, EntityId, ModelHandle, WeakModelHandle},
     repo_metadata::{
         repositories::DetectedRepositories,
         repository::{RepositorySubscriber, SubscriberId},
@@ -26,7 +26,6 @@ use {
         collections::{HashMap, HashSet},
         time::Duration,
     },
-    cuteui::{r#async::SpawnedFutureHandle, EntityId, ModelHandle, WeakModelHandle},
 };
 
 #[cfg(feature = "local_fs")]
@@ -705,7 +704,6 @@ impl GitRepoStatusModel {
         ctx.emit(GitRepoStatusEvent::PrInfoChanged);
     }
 }
-
 
 #[cfg(feature = "local_fs")]
 impl Drop for GitRepoStatusModel {

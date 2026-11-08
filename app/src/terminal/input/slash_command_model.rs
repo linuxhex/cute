@@ -1,8 +1,8 @@
 use ai::skills::SkillReference;
-use input_classifier::InputType;
-use settings::Setting as _;
 use cute_core::features::FeatureFlag;
 use cuteui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity};
+use input_classifier::InputType;
+use settings::Setting as _;
 
 use crate::ai::blocklist::{
     BlocklistAIInputEvent, BlocklistAIInputModel, InputTypeAutoDetectionSource,
@@ -468,4 +468,3 @@ impl SlashCommandDataSource {
         })
     }
 }
-

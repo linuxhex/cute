@@ -58,8 +58,9 @@ pub fn resolve_cloud_agent_computer_use_state(ctx: &AppContext) -> CloudAgentCom
             enabled: false,
             is_forced_by_org: true,
         },
-        Some(ComputerUseAutonomyValue::RespectUserSetting) |
-        Some(ComputerUseAutonomyValue::Other(_)) | None => CloudAgentComputerUseState {
+        Some(ComputerUseAutonomyValue::RespectUserSetting)
+        | Some(ComputerUseAutonomyValue::Other(_))
+        | None => CloudAgentComputerUseState {
             enabled: user_preference,
             is_forced_by_org: false,
         },

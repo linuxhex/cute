@@ -1,5 +1,5 @@
-use serde::{Deserialize, Serialize};
 pub use cute_server_client::auth::{TEST_USER_EMAIL, TEST_USER_UID};
+use serde::{Deserialize, Serialize};
 
 use super::UserUid;
 
@@ -91,4 +91,3 @@ impl User {
         self.linked_at
     }
 }
-

@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
-use fuzzy_match::FuzzyMatchResult;
 use cuteui::{AppContext, Entity, SingletonEntity};
+use fuzzy_match::FuzzyMatchResult;
 
 use super::search_item::ConversationSearchItem;
 use super::ConversationContextItem;

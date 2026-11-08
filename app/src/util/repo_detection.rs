@@ -7,18 +7,18 @@
 
 use std::future::Future;
 
-use futures::future::ready;
-#[cfg(not(target_family = "wasm"))]
-use futures::future::Either;
-#[cfg(not(target_family = "wasm"))]
-use repo_metadata::repositories::DetectedRepositories;
-use repo_metadata::repositories::RepoDetectionSource;
 use cute_core::SessionId;
 use cute_util::local_or_remote_path::LocalOrRemotePath;
 use cute_util::remote_path::RemoteNavigationResult;
 #[cfg(not(target_family = "wasm"))]
 use cuteui::SingletonEntity;
 use cuteui::{View, ViewContext};
+use futures::future::ready;
+#[cfg(not(target_family = "wasm"))]
+use futures::future::Either;
+#[cfg(not(target_family = "wasm"))]
+use repo_metadata::repositories::DetectedRepositories;
+use repo_metadata::repositories::RepoDetectionSource;
 
 /// Describes whether the active session is local or remote.
 pub enum RepoDetectionSessionType {
@@ -44,7 +44,11 @@ pub fn detect_possible_git_repo<V: View>(
     source: RepoDetectionSource,
     ctx: &mut ViewContext<V>,
 ) -> impl Future<Output = Option<LocalOrRemotePath>> {
-    log::info!("detect_possible_git_repo called dir={} source={:?}", active_directory, source);
+    log::info!(
+        "detect_possible_git_repo called dir={} source={:?}",
+        active_directory,
+        source
+    );
     // Build the remote detection future if this is a remote session.
     // For local sessions, pass None so DetectedRepositories uses the local path.
     // For remote sessions without a connected server, pass a future that
@@ -58,7 +62,10 @@ pub fn detect_possible_git_repo<V: View>(
             // Return a future that resolves to None.
             // We need to specify the Either type parameters explicitly.
             let no_result = ready(None::<RemoteNavigationResult>);
-            Some(Either::<futures::future::Ready<Option<RemoteNavigationResult>>, futures::future::Ready<Option<RemoteNavigationResult>>>::Right(no_result))
+            Some(Either::<
+                futures::future::Ready<Option<RemoteNavigationResult>>,
+                futures::future::Ready<Option<RemoteNavigationResult>>,
+            >::Right(no_result))
         }
     };
 

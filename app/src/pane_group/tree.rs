@@ -1,8 +1,6 @@
 use std::collections::HashSet;
 use std::{fmt, iter, mem};
 
-use pathfinder_geometry::rect::RectF;
-use pathfinder_geometry::vector::Vector2F;
 use cute_core::features::FeatureFlag;
 use cuteui::elements::{
     ChildAnchor, ConstrainedBox, Container, DispatchEventResult, Element, Empty, EventHandler,
@@ -12,6 +10,8 @@ use cuteui::elements::{
 };
 use cuteui::platform::Cursor;
 use cuteui::{AppContext, EntityId, ViewContext};
+use pathfinder_geometry::rect::RectF;
+use pathfinder_geometry::vector::Vector2F;
 
 use super::{ActivationReason, PaneGroup, PaneId};
 use crate::app_state;

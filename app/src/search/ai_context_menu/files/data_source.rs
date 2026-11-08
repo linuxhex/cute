@@ -3,12 +3,12 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use cuteui::{AppContext, SingletonEntity};
 use futures_lite::future::yield_now;
 use fuzzy_match::FuzzyMatchResult;
 use itertools::Itertools;
 #[cfg(feature = "local_fs")]
 use repo_metadata::repositories::DetectedRepositories;
-use cuteui::{AppContext, SingletonEntity};
 
 use super::search_item::FileSearchItem;
 #[cfg(feature = "local_fs")]
@@ -279,4 +279,3 @@ async fn fuzzy_match_files_query(
         .k_largest_relaxed_by_key(MAX_RESULTS, |item| item.score())
         .collect()
 }
-

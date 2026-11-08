@@ -3,24 +3,22 @@ use std::cmp::Reverse;
 use std::path::Path;
 use std::sync::Arc;
 
-use itertools::Itertools as _;
-use markdown_parser::{parse_markdown, FormattedText, FormattedTextFragment, FormattedTextLine};
-use parking_lot::FairMutex;
 use cute_core::features::FeatureFlag;
 use cute_core::ui::Icon;
 use cuteui::elements::{
-    Container, CornerRadius, CrossAxisAlignment, Flex, FormattedTextElement,
-    HighlightedHyperlink, MainAxisSize, MouseStateHandle, ParentElement, Radius, Text,
+    Container, CornerRadius, CrossAxisAlignment, Flex, FormattedTextElement, HighlightedHyperlink,
+    MainAxisSize, MouseStateHandle, ParentElement, Radius, Text,
 };
 use cuteui::fonts::{Properties, Weight};
 use cuteui::keymap::Keystroke;
-use cuteui::prelude::{
-    ConstrainedBox, Cursor, Empty, Hoverable, SavePosition,
-};
+use cuteui::prelude::{ConstrainedBox, Cursor, Empty, Hoverable, SavePosition};
 use cuteui::scene::Border;
 use cuteui::{
     AppContext, Element, Entity, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
 };
+use itertools::Itertools as _;
+use markdown_parser::{parse_markdown, FormattedText, FormattedTextFragment, FormattedTextLine};
+use parking_lot::FairMutex;
 
 use crate::ai::active_agent_views_model::{ActiveAgentViewsModel, ConversationOrTaskId};
 use crate::ai::agent::conversation::AIConversationId;
@@ -904,7 +902,6 @@ fn render_recent_conversations_section(
             .finish(),
     )
 }
-
 
 /// Renders the ambient credits banner showing free cloud credits.
 /// If `link_mouse_state` is provided, a "Launch cloud agent" link is shown.

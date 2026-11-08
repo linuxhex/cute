@@ -1,4 +1,3 @@
-use std::path::PathBuf;
 
 use cuteui::{AppContext, SingletonEntity};
 
@@ -30,9 +29,6 @@ impl TerminalView {
 
         // Cute: agent 会话页签优先显示会话名（与 vertical_tabs 的
         // preferred_agent_tab_titles 对齐），没有会话名才退回目录名。
-        // 优先级：cute 内置会话标题 → CLI agent 会话上下文（插件事件上报的
-        // query/summary）→ 按 session_id 从外部扫描缓存反查（覆盖 `claude -r`
-        // 恢复后 agent 空闲、插件事件尚未上报的场景）。
         if let Some(conversation_title) = self
             .selected_conversation_display_title(ctx)
             .filter(|t| !t.trim().is_empty())
@@ -57,35 +53,14 @@ impl TerminalView {
             {
                 let cache = crate::ai::blocklist::external_agent_scanner::global_cache();
                 if let Some(title) = cache.session_title_by_id(session_id) {
-                    // 标题是原文截断时触发 AI 总结升级（异步，下次渲染生效）
-                    cache.request_title_summary(session_id);
                     return title;
                 }
             }
 
-            // 裸 `claude` 新会话：无 session_id 可反查。触发外部会话扫描刷新，
-            // 用「该终端工作目录下、晚于会话启动时刻更新的会话」匹配当前
-            // 正在跑的会话——第一次对话落盘后（JSONL 更新）才存在这样的
-            // 会话，因此刚启动还没对话时不会误匹配到上一次的旧会话。
-            let cache = crate::ai::blocklist::external_agent_scanner::global_cache();
-            cache.ensure_scan_started();
-            let cwd = self
-                .pwd()
-                .map(PathBuf::from)
-                .or_else(|| cli_session.session_context.cwd.clone().map(PathBuf::from));
-            if let Some(cwd) = cwd {
-                if let Some(latest) = cache.latest_session_in_directory_since(
-                    &cwd,
-                    Some(cli_session.agent.command_prefix()),
-                    Some(cli_session.detected_at),
-                ) {
-                    if !latest.title.trim().is_empty() {
-                        // 标题是原文截断时触发 AI 总结升级（异步，下次渲染生效）
-                        cache.request_title_summary(&latest.session_id);
-                        return latest.title;
-                    }
-                }
-            }
+            // 注意：不再使用「目录下最新会话」来匹配标题。
+            // 原因：这会导致同一目录下的多个终端 tab 共享同一个标题（最新会话的），
+            // 违背了「每个页签展示会话级别标题」的原则。
+            // 如果没有 session_id，直接退回下面的兜底逻辑（目录名/shell 标题）。
         }
 
         // 兜底：插件未上报 session_id 时（claude 未装 cute 插件），从终端
@@ -109,34 +84,6 @@ impl TerminalView {
             return wd;
         }
         self.terminal_title_from_shell()
-    }
-
-    /// 锁定 agent 页签标题（只改一次）。
-    /// 仅当标题是「有效会话名」时锁定：非空、非 uuid/session_id 形态、
-    /// 非纯目录名。目录名和 session_id 是兜底值，不算会话名——不锁定，
-    /// 这样「等一会再捞」仍能把标题升级成真实会话名。
-    pub(crate) fn lock_agent_tab_title(&self, title: &str) {
-        let title = title.trim();
-        if title.is_empty() || !Self::is_meaningful_agent_tab_title(title) {
-            return;
-        }
-        let mut locked = self.locked_agent_tab_title.borrow_mut();
-        if locked.is_none() {
-            *locked = Some(title.to_string());
-        }
-    }
-
-    /// 判断标题是否是「有效会话名」（而非 session_id 等兜底值）。
-    /// 调用点已按来源区分：只有会话名来源（conversation title、插件
-    /// query、扫描缓存标题、启动 prompt）才会调 lock_agent_tab_title，
-    /// 目录名/shell 标题等兜底来源根本不走这里。这里只排除 session_id
-    /// 形态——扫描缓存对「捞不到用户消息」的会话会以 session_id 做
-    /// fallback 标题，那种不能锁（锁了「等一会再捞」就失效了）。
-    fn is_meaningful_agent_tab_title(title: &str) -> bool {
-        // session_id / uuid 形态：纯 [0-9a-f-]，长度 ≥ 20（uuid 是 36）
-        let is_id_like =
-            title.len() >= 20 && title.chars().all(|c| c.is_ascii_hexdigit() || c == '-');
-        !is_id_like
     }
 
     fn prompt_chip_value(&self, chip_kind: &ContextChipKind, ctx: &AppContext) -> Option<String> {

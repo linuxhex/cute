@@ -12,13 +12,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ai::document::{AIDocumentId, AIDocumentVersion};
-use parking_lot::FairMutex;
-use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::{vec2f, Vector2F};
-use settings::{Setting, ToggleableSetting};
-#[cfg(not(target_family = "wasm"))]
-use tokio::fs;
-use toolbar_item::AgentToolbarItemKind;
 use cute_core::report_if_error;
 use cute_core::ui::color::blend::Blend;
 use cute_core::ui::theme::color::internal_colors;
@@ -36,6 +29,13 @@ use cuteui::{
     AppContext, Entity, EntityId, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle,
 };
+use parking_lot::FairMutex;
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::{vec2f, Vector2F};
+use settings::{Setting, ToggleableSetting};
+#[cfg(not(target_family = "wasm"))]
+use tokio::fs;
+use toolbar_item::AgentToolbarItemKind;
 
 pub(crate) use self::environment_selector::{
     EnvironmentSelector, EnvironmentSelectorEvent, EnvironmentSelectorTarget,
@@ -80,10 +80,7 @@ use crate::terminal::session_settings::{
 };
 // 已注释：清理 shared_session 共享会话功能，使用 stub 类型
 // use crate::terminal::shared_session::SharedSessionStatus;
-use crate::SharedSessionStatus;
-use crate::terminal::view::ambient_agent::{
-    AmbientAgentViewModel, ModelSelector,
-};
+use crate::terminal::view::ambient_agent::{AmbientAgentViewModel, ModelSelector};
 use crate::terminal::view::init::OPEN_CLI_AGENT_RICH_INPUT_KEYBINDING;
 use crate::terminal::view::TerminalAction;
 #[cfg(not(target_family = "wasm"))]
@@ -103,6 +100,7 @@ use crate::workspace::view::TOGGLE_PROJECT_EXPLORER_BINDING_NAME;
 use crate::workspace::ToastStack;
 #[cfg(not(target_family = "wasm"))]
 use crate::workspace::WorkspaceAction;
+use crate::SharedSessionStatus;
 
 const ENABLE_NLD_TOOLTIP: &str = "Enable terminal command autodetection";
 const DISABLE_NLD_TOOLTIP: &str = "Disable terminal command autodetection";
@@ -210,7 +208,6 @@ pub struct AgentInputFooter {
     fast_forward_button: ViewHandle<ActionButton>,
 
     // Removed: handoff_to_cloud_button - not needed in local version
-
     v2_model_selector: Option<ViewHandle<ModelSelector>>,
 }
 
@@ -222,8 +219,8 @@ impl AgentInputFooter {
         ai_input_model: ModelHandle<BlocklistAIInputModel>,
         terminal_model: Arc<FairMutex<TerminalModel>>,
         ambient_agent_view_model: Option<ModelHandle<AmbientAgentViewModel>>,
-    prompt: ModelHandle<PromptType>,
-    display_chip_config: DisplayChipConfig,
+        prompt: ModelHandle<PromptType>,
+        display_chip_config: DisplayChipConfig,
         ctx: &mut ViewContext<Self>,
     ) -> Self {
         let button_size = ButtonSize::AgentInputButton;
@@ -591,8 +588,7 @@ impl AgentInputFooter {
         ctx.subscribe_to_model(&AISettings::handle(ctx), |_, _, event, ctx| {
             if matches!(
                 event,
-                AISettingsChangedEvent::AIAutoDetectionEnabled { .. }
-                // Removed: ShouldForceDisableCloudHandoff check - not needed in local version
+                AISettingsChangedEvent::AIAutoDetectionEnabled { .. } // Removed: ShouldForceDisableCloudHandoff check - not needed in local version
             ) {
                 ctx.notify()
             }
@@ -1852,9 +1848,7 @@ pub enum AgentInputFooterAction {
     StopRemoteControl,
     OpenCodingAgentSettings,
     // Removed: OpenHandoffPane - not needed in local version
-    ShowContextMenu {
-        position: Vector2F,
-    },
+    ShowContextMenu { position: Vector2F },
 }
 
 impl TypedActionView for AgentInputFooter {
@@ -1873,8 +1867,7 @@ impl TypedActionView for AgentInputFooter {
                 }
             }
             AgentInputFooterAction::InsertFilePath(path) => {
-                if let Some(_agent) = self.cli_agent(ctx) {
-                }
+                if let Some(_agent) = self.cli_agent(ctx) {}
                 let path_with_space = format!("{path} ");
                 if self.has_active_cli_agent_input_session(ctx) {
                     ctx.emit(AgentInputFooterEvent::InsertIntoCLIRichInput(
@@ -1918,8 +1911,7 @@ impl TypedActionView for AgentInputFooter {
             AgentInputFooterAction::InstallPlugin => {
                 #[cfg(not(target_family = "wasm"))]
                 {
-                    if let Some(_agent) = self.cli_agent(ctx) {
-                    }
+                    if let Some(_agent) = self.cli_agent(ctx) {}
                     if !self.handle_install_plugin(ctx) {
                         self.record_plugin_auto_failure_and_notify(ctx);
                     }
@@ -1928,8 +1920,7 @@ impl TypedActionView for AgentInputFooter {
             AgentInputFooterAction::UpdatePlugin => {
                 #[cfg(not(target_family = "wasm"))]
                 {
-                    if let Some(_agent) = self.cli_agent(ctx) {
-                    }
+                    if let Some(_agent) = self.cli_agent(ctx) {}
                     if !self.handle_update_plugin(ctx) {
                         self.record_plugin_auto_failure_and_notify(ctx);
                     }
@@ -1957,8 +1948,7 @@ impl TypedActionView for AgentInputFooter {
                 let chip_kind = self.plugin_chip_kind(ctx);
                 let is_update = matches!(chip_kind, Some(PluginChipKind::Update));
                 if let Some(_agent) = self.cli_agent(ctx) {
-                    if let Some(_kind) = chip_kind {
-                    }
+                    if let Some(_kind) = chip_kind {}
                 }
                 let session = CLIAgentSessionsModel::as_ref(ctx)
                     .session(self.terminal_view_id)

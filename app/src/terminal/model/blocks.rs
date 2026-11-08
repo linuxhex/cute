@@ -8,16 +8,16 @@ use std::time::Duration;
 
 use anyhow::anyhow;
 use chrono::{DateTime, Local};
-use instant::SystemTime;
-use selection::BlockListSelection;
-pub use selection::SelectionRange;
-use sum_tree::{Dimension, Item, SeekBias, SumTree};
 use cute_core::features::FeatureFlag;
 use cute_terminal::model::{KeyboardModes, KeyboardModesApplyBehavior};
 use cuteui::color::ColorU;
 use cuteui::r#async::executor::Background;
 use cuteui::units::{IntoLines, IntoPixels, Lines};
 use cuteui::{record_trace_event, AppContext, EntityId, ViewHandle};
+use instant::SystemTime;
+use selection::BlockListSelection;
+pub use selection::SelectionRange;
+use sum_tree::{Dimension, Item, SeekBias, SumTree};
 
 use super::ansi::{Handler, InputBufferValue};
 use super::block::{BlockId, BlockSize, BlockState, SerializedAIMetadata};
@@ -3934,4 +3934,3 @@ impl ToTotalIndex for BlockIndex {
         TotalIndex(count_including_item)
     }
 }
-

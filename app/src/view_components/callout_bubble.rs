@@ -1,4 +1,3 @@
-use pathfinder_color::ColorU;
 use cute_core::ui::theme::phenomenon::PhenomenonStyle;
 use cute_core::ui::theme::Fill;
 use cuteui::elements::{
@@ -8,6 +7,7 @@ use cuteui::elements::{
 use cuteui::ui_components::checkbox::Checkbox;
 use cuteui::ui_components::components::UiComponentStyles;
 use cuteui::Element;
+use pathfinder_color::ColorU;
 
 use crate::appearance::Appearance;
 use crate::ui_components::icons::Icon;

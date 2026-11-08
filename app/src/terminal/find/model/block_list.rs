@@ -3,9 +3,9 @@ use std::collections::HashMap;
 use std::iter;
 use std::ops::RangeInclusive;
 
-use itertools::Itertools;
 use cuteui::units::Lines;
 use cuteui::{AppContext, EntityId};
+use itertools::Itertools;
 
 use super::rich_content::{FindableRichContentHandle, RichContentMatchId};
 use super::FindOptions;
@@ -747,4 +747,3 @@ fn update_matches_for_filtered_block<'a>(
         }
     }
 }
-

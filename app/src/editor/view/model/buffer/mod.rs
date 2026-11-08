@@ -13,6 +13,12 @@ use std::rc::Rc;
 use std::str;
 
 use anyhow::{anyhow, Result};
+use cuteui::color::ColorU;
+use cuteui::text::point::Point;
+use cuteui::text::words::is_default_word_boundary;
+use cuteui::text::{BufferIndex, TextBuffer};
+use cuteui::text_layout::TextStyle;
+use cuteui::{Entity, ModelContext};
 use itertools::Itertools;
 use lazy_static::lazy_static;
 use serde::{Deserialize, Serialize};
@@ -21,12 +27,6 @@ use sum_tree::{self, Cursor, FilterCursor, SeekBias, SumTree};
 use time::{Global, Lamport};
 use undo::{LocalUndoStack, UndoHistory};
 use vec1::{vec1, Vec1};
-use cuteui::color::ColorU;
-use cuteui::text::point::Point;
-use cuteui::text::words::is_default_word_boundary;
-use cuteui::text::{BufferIndex, TextBuffer};
-use cuteui::text_layout::TextStyle;
-use cuteui::{Entity, ModelContext};
 /// The public interfaces that we expose to the model.
 /// This should be a very limited set of APIs and should
 /// not expose the internal details of the buffer.
@@ -3885,4 +3885,3 @@ pub enum RangesWhenEditing {
     /// Use a random set of ranges, up to `num_ranges`.
     UseRandomRanges { num_ranges: usize },
 }
-

@@ -1,5 +1,5 @@
-use chrono::{DateTime, Utc};
 use crate::session_ids::SessionId;
+use chrono::{DateTime, Utc};
 use cute_cli::agent::Harness;
 use cuteui::{AppContext, SingletonEntity};
 
@@ -324,7 +324,11 @@ fn task_session_id(task: &AmbientAgentTask) -> Option<SessionId> {
 }
 
 fn task_session_status(task: &AmbientAgentTask) -> SessionStatus {
-    if task.active_run_execution().and_then(|e| e.session_id).is_some() {
+    if task
+        .active_run_execution()
+        .and_then(|e| e.session_id)
+        .is_some()
+    {
         SessionStatus::Available
     } else if (Utc::now() - task.created_at) > SESSION_EXPIRATION_TIME {
         SessionStatus::Expired
@@ -334,7 +338,11 @@ fn task_session_status(task: &AmbientAgentTask) -> SessionStatus {
 }
 
 fn task_run_time(task: &AmbientAgentTask) -> Option<String> {
-    task.run_time().map(|d| human_readable_precise_duration(chrono::Duration::from_std(d).unwrap_or_else(|_| chrono::Duration::zero())))
+    task.run_time().map(|d| {
+        human_readable_precise_duration(
+            chrono::Duration::from_std(d).unwrap_or_else(|_| chrono::Duration::zero()),
+        )
+    })
 }
 
 fn task_harness(task: &AmbientAgentTask) -> Option<Harness> {
@@ -425,7 +433,10 @@ pub(super) fn entry_for_task(
         || local_conversation_id.is_some()
         || server_conversation_token.is_some();
     let can_copy_link = task.has_active_execution()
-        && task.active_run_execution().and_then(|e| e.session_link).is_some()
+        && task
+            .active_run_execution()
+            .and_then(|e| e.session_link)
+            .is_some()
         || server_conversation_token.is_some();
 
     AgentConversationEntry {

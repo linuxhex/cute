@@ -1,5 +1,5 @@
-use itertools::Itertools;
 use cuteui::{AppContext, SingletonEntity};
+use itertools::Itertools;
 
 use super::EnvVarCollectionSearchItem;
 use crate::local_storage_types::model::persistence::CloudModel;

@@ -5,9 +5,6 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use ai::skills::SkillProvider;
-use fuzzy_match::FuzzyMatchResult;
-use ordered_float::OrderedFloat;
-pub(crate) use saved_prompts::*;
 #[cfg(not(target_family = "wasm"))]
 use cute_cli::agent::Harness;
 use cute_core::features::FeatureFlag;
@@ -15,6 +12,9 @@ use cute_core::ui::appearance::Appearance;
 use cute_core::ui::Icon as CuteIcon;
 use cuteui::fonts::FamilyId;
 use cuteui::{AppContext, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
+use fuzzy_match::FuzzyMatchResult;
+use ordered_float::OrderedFloat;
+pub(crate) use saved_prompts::*;
 pub use zero_state::*;
 
 use super::AcceptSlashCommandOrSavedPrompt;
@@ -102,8 +102,7 @@ impl SlashCommandDataSource {
         ctx.subscribe_to_model(&AISettings::handle(ctx), |me, event, ctx| {
             if matches!(
                 event,
-                AISettingsChangedEvent::IsAnyAIEnabled { .. }
-                // Removed: ShouldForceDisableCloudHandoff check - not needed in local version
+                AISettingsChangedEvent::IsAnyAIEnabled { .. } // Removed: ShouldForceDisableCloudHandoff check - not needed in local version
             ) {
                 me.recompute_active_commands(ctx);
             }
@@ -662,4 +661,3 @@ impl InlineItem {
         self
     }
 }
-

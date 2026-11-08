@@ -2,8 +2,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use anyhow::Context;
-use url::Url;
 use cuteui::{AppContext, ModelHandle, SingletonEntity, ViewContext, ViewHandle};
+use url::Url;
 
 use super::{
     DetachType, PaneConfiguration, PaneContent, PaneGroup, PaneId, PaneView, ShareableLink,
@@ -188,7 +188,12 @@ fn handle_workflow_event(
             workflow,
             source,
             argument_override,
-        } => run_workflow(workflow.clone(), source.clone(), argument_override.clone(), ctx),
+        } => run_workflow(
+            workflow.clone(),
+            source.clone(),
+            argument_override.clone(),
+            ctx,
+        ),
         WorkflowViewEvent::UpdatedWorkflow(_id) => {
             log::warn!("Updates not yet handled in pane")
         }

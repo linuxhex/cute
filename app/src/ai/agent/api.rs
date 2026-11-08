@@ -13,13 +13,13 @@ pub use convert_from::{
     user_inputs_from_messages, ConversionParams, ConvertAPIMessageToClientOutputMessage,
     MaybeAIAgentOutputMessage, MessageToAIAgentOutputMessageError,
 };
-use futures_lite::Stream;
-pub use r#impl::generate_multi_agent_output;
-use serde::Serialize;
 use cute_core::execution_mode::AppExecutionMode;
 use cute_core::features::FeatureFlag;
 use cute_core::user_preferences::GetUserPreferences;
 use cuteui::{AppContext, EntityId, SingletonEntity as _};
+use futures_lite::Stream;
+pub use r#impl::generate_multi_agent_output;
+use serde::Serialize;
 
 use super::{AIAgentInput, MCPContext, MCPServer, RequestMetadata, Suggestions};
 use crate::ai::agent::conversation::AIConversationId;
@@ -70,9 +70,7 @@ impl From<crate::session_ids::ServerConversationToken> for ServerConversationTok
     }
 }
 
-impl TryFrom<ServerConversationToken>
-    for crate::session_ids::ServerConversationToken
-{
+impl TryFrom<ServerConversationToken> for crate::session_ids::ServerConversationToken {
     type Error = std::convert::Infallible;
 
     fn try_from(token: ServerConversationToken) -> Result<Self, Self::Error> {
@@ -226,9 +224,7 @@ impl RequestParams {
         let _user_workspaces = false; // UserWorkspaces::as_ref(app);
         let api_key_manager = ApiKeyManager::as_ref(app);
         let is_byo_enabled = false; // user_workspaces.is_byo_api_key_enabled(app);
-        let api_keys = api_key_manager.api_keys_for_request(
-            is_byo_enabled,
-        );
+        let api_keys = api_key_manager.api_keys_for_request(is_byo_enabled);
         let is_custom_inference_enabled = false; // user_workspaces.is_custom_inference_enabled(app);
         let custom_model_providers = FeatureFlag::CustomInferenceEndpoints
             .is_enabled()

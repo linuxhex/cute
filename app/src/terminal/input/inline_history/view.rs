@@ -1,12 +1,12 @@
 //! Inline history menu view for up-arrow history with conversations, commands and prompts.
 use std::collections::HashSet;
 
-use pathfinder_color::ColorU;
 use cute_core::ui::appearance::Appearance;
 use cute_core::ui::theme::color::internal_colors;
 use cute_core::ui::theme::Fill;
 use cuteui::elements::ChildView;
 use cuteui::{AppContext, Element, Entity, EntityId, ModelHandle, View, ViewContext, ViewHandle};
+use pathfinder_color::ColorU;
 
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::blocklist::agent_view::{AgentViewController, AgentViewControllerEvent};

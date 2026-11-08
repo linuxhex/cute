@@ -6,14 +6,14 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use async_trait::async_trait;
+use cute_cli::agent::Harness;
+use cute_managed_secrets::ManagedSecretValue;
+use cuteui::{ModelHandle, ModelSpawner};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use tempfile::NamedTempFile;
 use uuid::Uuid;
-use cute_cli::agent::Harness;
-use cute_managed_secrets::ManagedSecretValue;
-use cuteui::{ModelHandle, ModelSpawner};
 
 use super::super::terminal::{CommandHandle, TerminalDriver};
 use super::super::{AgentDriver, AgentDriverError};
@@ -45,9 +45,9 @@ use parent_bridge::{
     parent_bridge_char_count, parent_bridge_event_cursor_file, parent_bridge_hook_output_ack_file,
     parent_bridge_hook_output_file, parent_bridge_root, parent_bridge_staged_message_path,
     parent_bridge_surfaced_message_path, prepare_parent_bridge_hook_output,
-    read_parent_bridge_event_cursor, render_parent_bridge_message_block, stage_parent_bridge_message,
-    write_parent_bridge_event_cursor, MessageBridgeHookOutput, MessageBridgeMessageRecord,
-    MESSAGE_BRIDGE_CONTEXT_PREAMBLE,
+    read_parent_bridge_event_cursor, render_parent_bridge_message_block,
+    stage_parent_bridge_message, write_parent_bridge_event_cursor, MessageBridgeHookOutput,
+    MessageBridgeMessageRecord, MESSAGE_BRIDGE_CONTEXT_PREAMBLE,
 };
 use parent_bridge::{MessageBridge, MessageBridgeCleanupDisposition};
 #[cfg(test)]
@@ -817,4 +817,3 @@ pub(crate) fn serialize_claude_mcp_config(
     };
     serde_json::to_string_pretty(&config).context("Failed to serialize Claude MCP config")
 }
-

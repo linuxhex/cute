@@ -1,9 +1,5 @@
-use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
-use pathfinder_color::ColorU;
-use pathfinder_geometry::rect::RectF;
-use pathfinder_geometry::vector::Vector2F;
 use cute_core::ui::appearance::Appearance;
-use cute_core::ui::theme::{Fill, CuteTheme};
+use cute_core::ui::theme::{CuteTheme, Fill};
 use cuteui::elements::{
     Align, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Flex, FormattedTextElement,
     HighlightedHyperlink, Icon, MouseStateHandle, ParentElement, Radius, Rect, Shrinkable, Stack,
@@ -12,6 +8,10 @@ use cuteui::elements::{
 use cuteui::fonts::{FamilyId, Properties, Weight};
 use cuteui::ui_components::components::{UiComponent as _, UiComponentStyles};
 use cuteui::{AppContext, Element, EventContext, PaintContext, SingletonEntity as _};
+use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
+use pathfinder_color::ColorU;
+use pathfinder_geometry::rect::RectF;
+use pathfinder_geometry::vector::Vector2F;
 
 use super::settings::CuteifySettings;
 use super::SubshellSource;

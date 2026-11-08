@@ -80,8 +80,7 @@ impl CreateProjectView {
                     ctx,
                     PrivacySettings::as_ref(ctx).is_telemetry_enabled,
                 );
-                if should_collect_ugc {
-                }
+                if should_collect_ugc {}
 
                 ctx.emit(CreateProjectEvent::SubmitPrompt(prompt.clone()));
             }

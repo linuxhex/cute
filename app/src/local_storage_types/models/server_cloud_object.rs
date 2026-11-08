@@ -1,8 +1,5 @@
 use anyhow::Result;
-use cute_server_client::{
-    cloud_object::ServerMetadata,
-    ids::ObjectUid,
-};
+use cute_server_client::{cloud_object::ServerMetadata, ids::ObjectUid};
 
 use super::{
     ServerAIExecutionProfile, ServerAIFact, ServerAmbientAgentEnvironment, ServerCloudAgentConfig,

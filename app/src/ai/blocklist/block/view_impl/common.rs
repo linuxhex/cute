@@ -12,10 +12,6 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use itertools::Itertools;
-use markdown_parser::{FormattedText, FormattedTextInline, TableAlignment};
-use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::vec2f;
 use cute_core::channel::ChannelState;
 use cute_core::features::FeatureFlag;
 use cute_core::ui::appearance::Appearance;
@@ -28,14 +24,13 @@ use cuteui::assets::asset_cache::{AssetCache, AssetSource, AssetState};
 use cuteui::elements::new_scrollable::{ScrollableAppearance, SingleAxisConfig};
 use cuteui::elements::shimmering_text::ShimmeringTextStateHandle;
 use cuteui::elements::{
-    Align, Axis, Border, ChildAnchor, Clipped, ClippedScrollStateHandle, ConstrainedBox,
-    Container, CornerRadius, CrossAxisAlignment, DispatchEventResult, Empty, EventHandler,
-    Expanded, Fill, Flex, FormattedTextElement, HeadingFontSizeMultipliers, Highlight,
-    HighlightedRange, Hoverable, Image as CuteImage, MainAxisAlignment, MainAxisSize,
-    MouseStateHandle, NewScrollable, OffsetPositioning, ParentAnchor, ParentElement,
-    ParentOffsetBounds, Radius, SavePosition, ScrollTarget, ScrollToPositionMode, ScrollbarWidth,
-    Shrinkable, Stack, Table, TableColumnWidth, TableConfig, TableHeader, TableVerticalSizing,
-    Text, Wrap,
+    Align, Axis, Border, ChildAnchor, Clipped, ClippedScrollStateHandle, ConstrainedBox, Container,
+    CornerRadius, CrossAxisAlignment, DispatchEventResult, Empty, EventHandler, Expanded, Fill,
+    Flex, FormattedTextElement, HeadingFontSizeMultipliers, Highlight, HighlightedRange, Hoverable,
+    Image as CuteImage, MainAxisAlignment, MainAxisSize, MouseStateHandle, NewScrollable,
+    OffsetPositioning, ParentAnchor, ParentElement, ParentOffsetBounds, Radius, SavePosition,
+    ScrollTarget, ScrollToPositionMode, ScrollbarWidth, Shrinkable, Stack, Table, TableColumnWidth,
+    TableConfig, TableHeader, TableVerticalSizing, Text, Wrap,
 };
 use cuteui::fonts::{Properties, Weight};
 use cuteui::image_cache::{CacheOption, ImageType};
@@ -45,6 +40,10 @@ use cuteui::text_layout::{ClipConfig, TextAlignment, TextStyle};
 use cuteui::ui_components::button::Button;
 use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use cuteui::{Action, AppContext, Element, EventContext, SingletonEntity, View, ViewHandle};
+use itertools::Itertools;
+use markdown_parser::{FormattedText, FormattedTextInline, TableAlignment};
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::vec2f;
 
 use super::output::LinkActionConstructors;
 use super::{add_highlights_to_rich_text, add_highlights_to_text};
@@ -3607,4 +3606,3 @@ pub(crate) fn render_scrollable_collapsible_content(
             .finish(),
     )
 }
-

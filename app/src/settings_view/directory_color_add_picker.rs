@@ -4,7 +4,6 @@ use std::path::{Path, PathBuf};
 use ai::index::full_source_code_embedding::manager::{
     CodebaseIndexManager, CodebaseIndexManagerEvent,
 };
-use settings::Setting;
 use cute_util::path::user_friendly_path;
 use cuteui::elements::{
     Border, ChildView, ConstrainedBox, Container, CrossAxisAlignment, Flex, Hoverable,
@@ -14,6 +13,7 @@ use cuteui::platform::Cursor;
 use cuteui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
+use settings::Setting;
 
 use crate::ai::persisted_workspace::{PersistedWorkspace, PersistedWorkspaceEvent};
 use crate::appearance::Appearance;
@@ -335,4 +335,3 @@ fn compute_candidate_paths(
     candidates.sort_by(|(a, _), (b, _)| a.cmp(b));
     candidates.into_iter().map(|(_, path)| path).collect()
 }
-

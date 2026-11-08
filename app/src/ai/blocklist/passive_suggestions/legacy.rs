@@ -9,11 +9,11 @@ use std::time::Duration;
 use chrono::Utc;
 #[cfg(not(target_family = "wasm"))]
 use command::r#async::Command;
-use parking_lot::FairMutex;
-use serde_json::json;
 use cute_core::features::FeatureFlag;
 use cuteui::r#async::{FutureExt as AsyncFutureExt, SpawnedFutureHandle, Timer};
 use cuteui::{Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
+use parking_lot::FairMutex;
+use serde_json::json;
 
 use super::static_prompt_suggestions::static_suggested_query;
 #[cfg(not(target_family = "wasm"))]
@@ -269,9 +269,9 @@ impl PassiveSuggestionsModel {
 
         // generate_am_query_suggestions server API method was removed (hit empty server URL in OSS build).
         let request_future = async move {
-            Err::<GenerateAMQuerySuggestionsResponse, AIApiError>(AIApiError::Other(anyhow::anyhow!(
-                "AM query suggestions not supported in local version"
-            )))
+            Err::<GenerateAMQuerySuggestionsResponse, AIApiError>(AIApiError::Other(
+                anyhow::anyhow!("AM query suggestions not supported in local version"),
+            ))
         };
 
         self.prompt_suggestions_future_handle =

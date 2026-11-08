@@ -20,8 +20,6 @@ mod local;
 pub(crate) use local::diff_metadata_against_head_with_path;
 pub use local::LocalDiffStateModel;
 
-
-
 // -- Shared types ──────────────────────────────────────────────────────
 
 /// Represents the status of a file in the git working directory

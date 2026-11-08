@@ -6,18 +6,6 @@ use about_page::AboutPageView;
 use ai_page::{AISettingsPageAction, AISettingsPageEvent, AISettingsPageView, AISubpage};
 use appearance_page::{AppearancePageAction, AppearanceSettingsPageView};
 use code_page::{CodeSettingsPageAction, CodeSettingsPageEvent, CodeSubpage};
-use features_page::{FeaturesPageView, FeaturesSettingsPageEvent};
-use itertools::Itertools as _;
-use keybindings::KeybindingsView;
-use mcp_servers_page::MCPServersSettingsPageView;
-use nav::{SettingsNavItem, SettingsUmbrella};
-use pathfinder_geometry::vector::Vector2F;
-use privacy_page::{PrivacyPageView, PrivacyPageViewEvent};
-use settings_file_footer::{render_footer, SettingsFooterKind, SettingsFooterMouseStates};
-use settings_page::{
-    MatchData, SettingsPage, SettingsPageEvent, SettingsPageMeta, SettingsPageViewHandle,
-    HEADER_PADDING,
-};
 use cute_core::channel::ChannelState;
 use cute_core::context_flag::ContextFlag;
 use cute_core::features::FeatureFlag;
@@ -37,6 +25,18 @@ use cuteui::keymap::{ContextPredicate, EnabledPredicate, FixedBinding};
 use cuteui::{
     id, Action, AppContext, Element, Entity, ModelHandle, SingletonEntity, TypedActionView,
     UpdateView as _, View, ViewContext, ViewHandle,
+};
+use features_page::{FeaturesPageView, FeaturesSettingsPageEvent};
+use itertools::Itertools as _;
+use keybindings::KeybindingsView;
+use mcp_servers_page::MCPServersSettingsPageView;
+use nav::{SettingsNavItem, SettingsUmbrella};
+use pathfinder_geometry::vector::Vector2F;
+use privacy_page::{PrivacyPageView, PrivacyPageViewEvent};
+use settings_file_footer::{render_footer, SettingsFooterKind, SettingsFooterMouseStates};
+use settings_page::{
+    MatchData, SettingsPage, SettingsPageEvent, SettingsPageMeta, SettingsPageViewHandle,
+    HEADER_PADDING,
 };
 
 use crate::ai::execution_profiles::profiles::ClientProfileId;
@@ -83,8 +83,8 @@ mod remove_custom_endpoint_confirmation_dialog;
 mod settings_file_footer;
 pub(crate) mod settings_page;
 
-pub mod update_environment_form;
 mod cuteify_page;
+pub mod update_environment_form;
 
 #[cfg(not(target_family = "wasm"))]
 pub(crate) use ai_page::cli_agent_settings_widget_id;
@@ -1760,8 +1760,7 @@ impl SettingsView {
             self.clear_search_query(ctx);
         }
         self.current_settings_page = section;
-        if previous_section != section && section == SettingsSection::CloudEnvironments {
-        }
+        if previous_section != section && section == SettingsSection::CloudEnvironments {}
 
         // When navigating to a subpage, update the backing page's active subpage mode
         // and auto-expand the umbrella containing it.
@@ -2338,8 +2337,7 @@ impl TypedActionView for SettingsView {
             SettingsAction::SelectAndRefresh(section) => {
                 self.set_and_refresh_current_page_internal(*section, false, true, ctx);
 
-                if *section == SettingsSection::MCPServers {
-                }
+                if *section == SettingsSection::MCPServers {}
             }
             SettingsAction::ToggleUmbrella(nav_index) => {
                 if let Some(SettingsNavItem::Umbrella(umbrella)) =
@@ -2477,4 +2475,3 @@ impl BackingView for SettingsView {
         self.focus_handle = Some(focus_handle);
     }
 }
-

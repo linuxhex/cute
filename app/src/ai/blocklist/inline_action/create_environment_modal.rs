@@ -5,7 +5,9 @@ use cuteui::{AppContext, Entity, TypedActionView, View, ViewContext};
 pub enum CreateEnvironmentModalEvent {
     Cancelled,
     #[allow(dead_code)]
-    Created { environment_id: String },
+    Created {
+        environment_id: String,
+    },
 }
 
 pub struct CreateEnvironmentModal {

@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use parking_lot::FairMutex;
 use cute_core::ui::appearance::Appearance;
 use cuteui::r#async::SpawnedFutureHandle;
 use cuteui::{AppContext, EntityId, SingletonEntity as _, ViewContext, ViewHandle};
+use parking_lot::FairMutex;
 
 use super::success_block::CuteifySuccessBlock;
 use crate::terminal::model::ansi::SystemDetails;
@@ -13,9 +13,9 @@ use crate::terminal::model::session::SessionId;
 use crate::terminal::model::terminal_model::{SubshellInitializationInfo, TmuxInstallationState};
 use crate::terminal::settings::TerminalSettings;
 use crate::terminal::shell::ShellType;
+use crate::terminal::ssh::cuteify::SshCuteifyBlock;
 use crate::terminal::ssh::error::SshErrorBlock;
 use crate::terminal::ssh::install_tmux::SshInstallTmuxBlock;
-use crate::terminal::ssh::cuteify::SshCuteifyBlock;
 use crate::terminal::{TerminalModel, TerminalView};
 
 /// A unique identifier for a subshell separator.

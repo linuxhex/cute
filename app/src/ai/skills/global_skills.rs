@@ -111,4 +111,3 @@ fn matching_simple_skill_path(
     });
     matches.into_iter().map(|skill| skill.path.clone()).next()
 }
-

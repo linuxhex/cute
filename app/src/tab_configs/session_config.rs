@@ -307,4 +307,3 @@ fn snapshot_to_flat_panes(
         }
     }
 }
-

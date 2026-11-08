@@ -939,4 +939,3 @@ const PER_AGENT_LABEL_MAX_WIDTH: f32 = 110.;
 /// invariants 5e (≤ 5 rows render in full) and 5f (> 5 rows render the
 /// first 5 followed by a "Show N more" link).
 const PER_AGENT_BREAKDOWN_TRUNCATION_CAP: usize = 5;
-

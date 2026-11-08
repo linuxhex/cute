@@ -2,12 +2,6 @@ use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
-use fuzzy_match::match_indices_case_insensitive;
-use lazy_static::lazy_static;
-use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::vec2f;
-use settings::Setting;
-use siphasher::sip::SipHasher;
 use cute_core::features::FeatureFlag;
 use cute_core::ui::icons::Icon;
 use cute_core::ui::theme::color::internal_colors;
@@ -33,6 +27,12 @@ use cuteui::{
     AppContext, Entity, FocusContext, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle, WeakViewHandle,
 };
+use fuzzy_match::match_indices_case_insensitive;
+use lazy_static::lazy_static;
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::vec2f;
+use settings::Setting;
+use siphasher::sip::SipHasher;
 
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent_conversations_model::{
@@ -50,7 +50,6 @@ use crate::ai::agent_management::cloud_setup_guide_view::{
 use crate::ai::agent_management::details_action_buttons::{
     ActionButtonsConfig, AgentDetailsButtonEvent, ConversationActionButtonsRow,
 };
-use crate::server::telemetry::AgentModeEntrypoint;
 use crate::ai::ambient_agent_types::{cancel_task_with_toast, AgentSource};
 use crate::ai::artifacts::{Artifact, ArtifactButtonsRow, ArtifactButtonsRowEvent};
 use crate::ai::blocklist::format_credits;
@@ -66,8 +65,9 @@ use crate::editor::{
     EditorView, Event as EditorEvent, PropagateAndNoOpNavigationKeys,
     PropagateHorizontalNavigationKeys, SingleLineEditorOptions, TextOptions,
 };
-use crate::menu::{MenuItem, MenuItemFields};
 use crate::local_storage_types::NotebookId;
+use crate::menu::{MenuItem, MenuItemFields};
+use crate::server::telemetry::AgentModeEntrypoint;
 use crate::settings::ai::AISettings;
 use crate::ui_components::agent_icon::agent_conversation_entry_icon_variant;
 use crate::ui_components::avatar::{Avatar, AvatarContent};
@@ -887,8 +887,7 @@ impl AgentManagementView {
 
     /// Shows the setup guide from a deep-link/action without toggling it off on repeated calls.
     pub(crate) fn show_setup_guide_from_link(&mut self, ctx: &mut ViewContext<Self>) {
-        if !self.is_viewing_setup_guide {
-        }
+        if !self.is_viewing_setup_guide {}
         self.is_viewing_setup_guide = true;
         ctx.notify();
     }
@@ -1106,11 +1105,9 @@ impl AgentManagementView {
                 // We open the cards directly via clicking on them.
             }
             AgentDetailsButtonEvent::CancelTask { task_id } => {
-
                 cancel_task_with_toast(*task_id, ctx);
             }
             AgentDetailsButtonEvent::ForkConversation { conversation_id } => {
-
                 ctx.dispatch_typed_action(&WorkspaceAction::ForkAIConversation {
                     conversation_id: *conversation_id,
                     fork_from_exchange: None,
@@ -1121,17 +1118,14 @@ impl AgentManagementView {
                 });
             }
             AgentDetailsButtonEvent::ViewDetails { item_id } => {
-
                 self.update_details_panel_for_item(item_id, ctx);
                 self.selected_item_id = Some(*item_id);
                 ctx.notify();
             }
             AgentDetailsButtonEvent::CopyLink { link } => {
                 match item_id {
-                    ManagementCardItemId::Conversation(_conversation_id) => {
-                    }
-                    ManagementCardItemId::AmbientRun(_task_id) => {
-                    }
+                    ManagementCardItemId::Conversation(_conversation_id) => {}
+                    ManagementCardItemId::AmbientRun(_task_id) => {}
                 }
 
                 ctx.clipboard()
@@ -2155,7 +2149,9 @@ pub enum AgentManagementViewAction {
     ClearFilters,
     ToggleSetupGuide,
     ShowAgentTypeSelector,
-    OpenSession { item_id: ManagementCardItemId },
+    OpenSession {
+        item_id: ManagementCardItemId,
+    },
     #[allow(dead_code)]
     FocusSearch,
 }
@@ -2257,10 +2253,8 @@ impl TypedActionView for AgentManagementView {
                 };
 
                 match item_id {
-                    ManagementCardItemId::Conversation(_conversation_id) => {
-                    }
-                    ManagementCardItemId::AmbientRun(_task_id) => {
-                    }
+                    ManagementCardItemId::Conversation(_conversation_id) => {}
+                    ManagementCardItemId::AmbientRun(_task_id) => {}
                 }
                 ctx.dispatch_typed_action(&action);
             }

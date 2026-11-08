@@ -8,10 +8,10 @@ mod windows;
 
 use std::path::PathBuf;
 
-use serde::{Deserialize, Serialize};
-use settings::EditorChoice;
 use cute_util::path::LineAndColumnArg;
 use cuteui::{AppContext, SingletonEntity};
+use serde::{Deserialize, Serialize};
+use settings::EditorChoice;
 
 pub use self::settings::{EditorLayout, EditorSettings};
 
@@ -320,4 +320,3 @@ pub fn open_file_path_with_editor(
         }
     }
 }
-

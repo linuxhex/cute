@@ -191,4 +191,3 @@ pub(super) fn parse_ansi_c_quoted_string(quoted_string: String) -> String {
 
     unescaped_string
 }
-

@@ -4,8 +4,6 @@ use std::io::{self, IsTerminal as _, Read};
 use anyhow::{Context, Result};
 use chrono::{DateTime, Utc};
 use comfy_table::Cell;
-use inquire::{Confirm, InquireError, Password};
-use serde::Serialize;
 use cute_cli::agent::OutputFormat;
 use cute_cli::scope::ObjectScope;
 use cute_cli::secret::{
@@ -20,6 +18,8 @@ use cute_managed_secrets::client::SecretOwner;
 use cute_managed_secrets::{ManagedSecretManager, ManagedSecretValue};
 use cuteui::platform::TerminationMode;
 use cuteui::{AppContext, SingletonEntity as _};
+use inquire::{Confirm, InquireError, Password};
+use serde::Serialize;
 
 use super::output::{self, TableFormat};
 use crate::auth::UserUid;

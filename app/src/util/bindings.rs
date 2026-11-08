@@ -3,11 +3,6 @@ use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use enum_iterator::{all, Sequence};
-use fuzzy_match::match_indices_case_insensitive;
-use itertools::Itertools;
-use lazy_static::lazy_static;
-use regex::Regex;
 use cuteui::actions::StandardAction;
 use cuteui::keymap::{
     BindingDescription, BindingId, BindingLens, CustomTag, DescriptionContext, EditableBindingLens,
@@ -15,6 +10,11 @@ use cuteui::keymap::{
 };
 use cuteui::platform::OperatingSystem;
 use cuteui::{Action, AppContext, SingletonEntity};
+use enum_iterator::{all, Sequence};
+use fuzzy_match::match_indices_case_insensitive;
+use itertools::Itertools;
+use lazy_static::lazy_static;
+use regex::Regex;
 
 use crate::keyboard::{remove_custom_keybinding, write_custom_keybinding, UserDefinedKeybinding};
 use crate::settings_view::keybindings::{KeybindingChangedEvent, KeybindingChangedNotifier};

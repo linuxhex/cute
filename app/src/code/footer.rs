@@ -1,18 +1,9 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use lsp::supported_servers::LSPServerType;
-use lsp::{
-    LanguageId, LanguageServerId, LspManagerModel, LspManagerModelEvent, LspServerModel,
-    LspState as LspModelState,
-};
-use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::vec2f;
-#[cfg(feature = "local_fs")]
-use repo_metadata::repositories::DetectedRepositories;
 use cute_core::ui::appearance::Appearance;
 use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::{AnsiColorIdentifier, Fill as ThemeFill, CuteTheme};
+use cute_core::ui::theme::{AnsiColorIdentifier, CuteTheme, Fill as ThemeFill};
 use cute_core::ui::Icon;
 #[cfg(feature = "local_fs")]
 use cute_util::local_or_remote_path::LocalOrRemotePath;
@@ -28,6 +19,15 @@ use cuteui::{
     AppContext, Element, Entity, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle, WeakModelHandle,
 };
+use lsp::supported_servers::LSPServerType;
+use lsp::{
+    LanguageId, LanguageServerId, LspManagerModel, LspManagerModelEvent, LspServerModel,
+    LspState as LspModelState,
+};
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::vec2f;
+#[cfg(feature = "local_fs")]
+use repo_metadata::repositories::DetectedRepositories;
 
 #[cfg(feature = "local_fs")]
 use crate::ai::persisted_workspace::PersistedWorkspaceEvent;
@@ -1827,8 +1827,7 @@ impl TypedActionView for CodeFooterView {
                         _ => None,
                     };
 
-                    if let Some(_st) = server_type {
-                    }
+                    if let Some(_st) = server_type {}
 
                     if needed_install {
                         ctx.emit(CodeFooterViewEvent::InstallAndEnableLSP {
@@ -1887,7 +1886,6 @@ impl TypedActionView for CodeFooterView {
                 if let Some(server) = self.lsp_servers.first().and_then(|w| w.upgrade(ctx)) {
                     let workspace_root = server.as_ref(ctx).initial_workspace().to_path_buf();
                     let server_type = server.as_ref(ctx).server_type();
-
 
                     // Remove from manager (stops and removes)
                     LspManagerModel::handle(ctx).update(ctx, |manager, ctx| {

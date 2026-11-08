@@ -2,11 +2,11 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::{io, process};
 
+use cute_core::channel::{Channel, ChannelState};
+use cute_util::path::{canonicalize_git_bash_path, cute_shell_path, is_msys2_path};
 use itertools::Itertools as _;
 use serde::{Deserialize, Serialize};
 use typed_path::UnixPathBuf;
-use cute_core::channel::{Channel, ChannelState};
-use cute_util::path::{canonicalize_git_bash_path, is_msys2_path, cute_shell_path};
 
 use crate::terminal::available_shells::AvailableShell;
 use crate::terminal::bootstrap::init_shell_script_for_shell;
@@ -776,4 +776,3 @@ fn take_until_utf16_crlf(bytes: Vec<u8>) -> Vec<u8> {
         None => bytes,
     }
 }
-

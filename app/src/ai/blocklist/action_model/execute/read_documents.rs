@@ -1,6 +1,6 @@
+use cuteui::{Entity, ModelContext, SingletonEntity};
 use futures::future::BoxFuture;
 use futures::FutureExt;
-use cuteui::{Entity, ModelContext, SingletonEntity};
 
 use super::{ActionExecution, AnyActionExecution, ExecuteActionInput, PreprocessActionInput};
 use crate::ai::agent::{

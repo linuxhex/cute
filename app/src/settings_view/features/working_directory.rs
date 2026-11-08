@@ -1,16 +1,16 @@
-use itertools::Itertools;
 use cuteui::elements::{Container, CrossAxisAlignment, Flex, ParentElement, Shrinkable};
 use cuteui::presenter::ChildView;
 use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use cuteui::{Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle};
+use itertools::Itertools;
 
 use crate::appearance::Appearance;
 use crate::editor::{EditorView, Event as EditorEvent, SingleLineEditorOptions, TextOptions};
+use crate::report_if_error;
 use crate::settings_view::features_page::render_group;
 use crate::terminal::session_settings::*;
 use crate::view_components::dropdown::TOP_MENU_BAR_HEIGHT;
 use crate::view_components::{Dropdown, DropdownItem};
-use crate::report_if_error;
 
 #[derive(Clone, Debug, PartialEq)]
 #[allow(clippy::enum_variant_names)]
@@ -202,7 +202,6 @@ impl TypedActionView for WorkingDirectoryView {
                         ctx,
                     ));
                 });
-
 
                 // Redraw settings in case we switched in or out of advanced mode.
                 ctx.notify();

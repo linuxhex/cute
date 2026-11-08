@@ -1,6 +1,5 @@
 use std::time::Duration;
 
-use pathfinder_geometry::vector::vec2f;
 use cute_core::ui::color::blend::Blend;
 use cute_core::ui::theme::color::internal_colors;
 use cuteui::elements::{
@@ -15,6 +14,7 @@ use cuteui::r#async::{SpawnedFutureHandle, Timer};
 use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use cuteui::ui_components::keyboard_shortcut::KeyboardShortcut;
 use cuteui::{AppContext, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle};
+use pathfinder_geometry::vector::vec2f;
 
 use crate::ai::agent_management::notifications::item_rendering::{
     create_notification_artifact_buttons_view, handle_notification_artifact_buttons_event,

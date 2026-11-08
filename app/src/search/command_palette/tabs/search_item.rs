@@ -1,7 +1,7 @@
-use ordered_float::OrderedFloat;
 use cuteui::elements::{ConstrainedBox, Container, Flex, ParentElement, Text};
 use cuteui::fonts::{Properties, Weight};
 use cuteui::{AppContext, Element, SingletonEntity};
+use ordered_float::OrderedFloat;
 
 use crate::appearance::Appearance;
 use crate::search::command_palette::mixer::CommandPaletteItemAction;
@@ -9,8 +9,8 @@ use crate::search::command_palette::render_util::render_search_item_icon;
 use crate::search::item::{IconLocation, SearchItem as SearchItemTrait};
 use crate::search::result_renderer::ItemHighlightState;
 // Session navigation types are now exported from crate root
-use crate::TabNavigationData;
 use crate::ui_components::icons::Icon;
+use crate::TabNavigationData;
 
 /// These items appear in the ctrl-tab palette only, not the main command palette.
 /// Scoring matches against queries is not supported since only ranking by recency is needed.

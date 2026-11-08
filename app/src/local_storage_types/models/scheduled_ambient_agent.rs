@@ -1,11 +1,11 @@
 use std::collections::HashMap;
 
+use cute_cli::agent::Harness;
 use cute_server_client::{
     cloud_object::{GenericCloudObject, GenericServerObject, GenericStringModel, JsonObjectType},
     ids::GenericStringObjectId,
 };
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use cute_cli::agent::Harness;
 
 use super::{JsonModel, JsonSerializer};
 use crate::local_storage_types::model::generic_string_model::StringModel;
@@ -199,7 +199,8 @@ impl JsonModel for ScheduledAmbientAgent {
 }
 
 impl StringModel for ScheduledAmbientAgent {
-    type CloudObjectType = GenericCloudObject<GenericStringObjectId, GenericStringModel<Self, JsonSerializer>>;
+    type CloudObjectType =
+        GenericCloudObject<GenericStringObjectId, GenericStringModel<Self, JsonSerializer>>;
 
     fn model_type_name(&self) -> &'static str {
         "Scheduled Agent"

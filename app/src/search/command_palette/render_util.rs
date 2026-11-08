@@ -1,7 +1,7 @@
-use pathfinder_color::ColorU;
 use cute_core::ui::theme::Fill;
 use cuteui::elements::{Align, ConstrainedBox, Container, Empty};
 use cuteui::Element;
+use pathfinder_color::ColorU;
 
 use crate::appearance::Appearance;
 use crate::search::result_renderer::ItemHighlightState;

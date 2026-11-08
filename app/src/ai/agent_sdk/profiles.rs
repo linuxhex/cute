@@ -1,14 +1,14 @@
 use comfy_table::Cell;
-use serde::Serialize;
 use cute_cli::agent::AgentProfileCommand;
 use cute_cli::GlobalOptions;
 use cuteui::{AppContext, ModelContext, SingletonEntity};
+use serde::Serialize;
 
 use crate::ai::agent_sdk::output::{self, TableFormat};
 use crate::ai::execution_profiles::profiles::AIExecutionProfilesModel;
 use crate::local_storage_types::model::generic_string_model::StringModel;
 use crate::local_storage_types::UpdateManager; // Import from local_storage_types
-// use crate::server::cloud_objects::UpdateManager; // Removed: cloud sync feature
+                                               // use crate::server::cloud_objects::UpdateManager; // Removed: cloud sync feature
 use crate::server::ids::SyncId;
 
 /// Handle Agent Profile-related CLI commands.

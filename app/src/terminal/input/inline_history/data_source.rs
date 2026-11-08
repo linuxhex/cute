@@ -7,9 +7,9 @@
 //! - The result is that current session items appear at the bottom (closer to input)
 
 use chrono::{DateTime, Local};
+use cuteui::{AppContext, Entity, EntityId, ModelHandle, SingletonEntity};
 use fuzzy_match::FuzzyMatchResult;
 use ordered_float::OrderedFloat;
-use cuteui::{AppContext, Entity, EntityId, ModelHandle, SingletonEntity};
 
 use crate::ai::agent::conversation::{AIConversationId, ConversationStatus};
 use crate::ai::blocklist::agent_view::AgentViewController;
@@ -363,4 +363,3 @@ impl SyncDataSource for InlineHistoryMenuDataSource {
 impl Entity for InlineHistoryMenuDataSource {
     type Event = ();
 }
-

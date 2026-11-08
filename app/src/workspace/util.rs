@@ -1,6 +1,6 @@
-use serde::{Deserialize, Serialize};
 use cuteui::elements::MouseStateHandle;
 use cuteui::{AppContext, EntityId, SingletonEntity, ViewContext, ViewHandle, WindowId};
+use serde::{Deserialize, Serialize};
 
 use super::OneTimeModalModel;
 use crate::appearance::Appearance;

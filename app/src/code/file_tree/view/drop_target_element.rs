@@ -82,10 +82,12 @@ impl Element for FileTreeDropTargetElement {
                 Event::DragAndDropFiles { paths, location } => {
                     if self.mouse_position_is_in_bounds(*location) && !paths.is_empty() {
                         let paths: Vec<String> = paths.iter().map(ToOwned::to_owned).collect();
-                        ctx.dispatch_typed_action(FileTreeAction::ExternalFilesDroppedOnDirectory {
-                            id: self.id.clone(),
-                            paths,
-                        });
+                        ctx.dispatch_typed_action(
+                            FileTreeAction::ExternalFilesDroppedOnDirectory {
+                                id: self.id.clone(),
+                                paths,
+                            },
+                        );
                         return true;
                     }
                 }

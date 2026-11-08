@@ -1,15 +1,15 @@
-use pathfinder_geometry::vector::Vector2F;
 use cute_core::context_flag::ContextFlag;
 use cuteui::keymap::Trigger;
 use cuteui::{SingletonEntity, ViewContext, ViewHandle};
+use pathfinder_geometry::vector::Vector2F;
 
 use super::env_var_collection::{EnvVarCollectionAction, EnvVarCollectionView, VariableRowIndex};
-use crate::local_storage_types::{CloudObject, GenericStringObjectFormat, Space};
+use crate::env_vars::active_env_var_collection_data::TrashStatus;
+use crate::external_secrets::SecretManager;
 use crate::local_storage_types::drive_helpers::has_feature_gated_anonymous_user_reached_env_var_limit;
 use crate::local_storage_types::export::ExportManager;
 use crate::local_storage_types::CloudObjectTypeAndId;
-use crate::env_vars::active_env_var_collection_data::TrashStatus;
-use crate::external_secrets::SecretManager;
+use crate::local_storage_types::{CloudObject, GenericStringObjectFormat, Space};
 use crate::menu::{Event as MenuEvent, Menu, MenuItem, MenuItemFields};
 use crate::pane_group::PaneEvent;
 // DELETED: 云端功能 UpdateManager 导入已移除
@@ -391,9 +391,7 @@ impl EnvVarCollectionView {
         }
 
         // Add "Trash" to menu
-        if self.is_online(ctx)
-            && (!false || access_level.can_trash())
-        {
+        if self.is_online(ctx) && (!false || access_level.can_trash()) {
             menu_items.push(
                 MenuItemFields::new("Trash")
                     .with_on_select_action(EnvVarCollectionAction::Trash)

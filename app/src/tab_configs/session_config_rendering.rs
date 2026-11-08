@@ -1,9 +1,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::vec2f;
-use cute_core::ui::theme::{Fill, CuteTheme};
+use cute_core::ui::theme::{CuteTheme, Fill};
 use cuteui::elements::{
     Border, ChildAnchor, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Expanded,
     Flex, Hoverable, MainAxisAlignment, MainAxisSize, MouseStateHandle, OffsetPositioning,
@@ -14,6 +12,8 @@ use cuteui::geometry::vector::Vector2F;
 use cuteui::platform::Cursor;
 use cuteui::ui_components::components::UiComponent;
 use cuteui::{Element, EventContext};
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::vec2f;
 
 use crate::appearance::Appearance;
 use crate::tab_configs::session_config::SessionType;

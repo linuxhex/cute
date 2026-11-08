@@ -7,9 +7,9 @@ use anyhow::Result;
 use async_channel::{self, Receiver, Sender};
 use async_trait::async_trait;
 use chrono::DateTime;
-use parking_lot::Mutex;
 use cute_completer::completer::{CommandExitStatus, CommandOutput};
 use cute_core::command::ExitCode;
+use parking_lot::Mutex;
 
 use super::{CommandExecutor, ExecuteCommandOptions, ExecutorCommandEvent};
 use crate::server::datetime_ext::DateTimeExt;
@@ -133,4 +133,3 @@ impl CommandExecutor for TmuxCommandExecutor {
         self
     }
 }
-

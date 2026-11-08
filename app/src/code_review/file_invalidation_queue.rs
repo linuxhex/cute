@@ -1,8 +1,8 @@
+use cute_core::errors::{AnyhowErrorExt as _, ErrorExt};
 use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
-use cute_core::errors::{AnyhowErrorExt as _, ErrorExt};
 
 use cute_core::sync_queue::{IsTransientError, SyncQueueTaskTrait};
 

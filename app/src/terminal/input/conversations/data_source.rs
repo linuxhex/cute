@@ -1,8 +1,8 @@
 //! Data source for the inline conversation menu.
 
+use cuteui::{AppContext, Entity, ModelHandle, SingletonEntity};
 use itertools::Itertools;
 use ordered_float::OrderedFloat;
-use cuteui::{AppContext, Entity, ModelHandle, SingletonEntity};
 
 use crate::ai::agent_conversations_model::{
     AgentConversationEntry, AgentConversationEntryId, AgentManagementFilters,

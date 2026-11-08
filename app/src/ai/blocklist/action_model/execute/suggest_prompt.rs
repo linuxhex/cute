@@ -1,8 +1,8 @@
+use cute_core::features::FeatureFlag;
+use cuteui::{Entity, ModelContext};
 use futures::channel::oneshot;
 use futures::future::BoxFuture;
 use futures::FutureExt;
-use cute_core::features::FeatureFlag;
-use cuteui::{Entity, ModelContext};
 
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent::{

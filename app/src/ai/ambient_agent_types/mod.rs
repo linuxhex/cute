@@ -19,7 +19,10 @@ pub struct AmbientAgentTaskId(NonNilUuid);
 
 impl Default for AmbientAgentTaskId {
     fn default() -> Self {
-        Self(NonNilUuid::try_from(Uuid::nil()).unwrap_or_else(|_| NonNilUuid::try_from(Uuid::new_v4()).unwrap()))
+        Self(
+            NonNilUuid::try_from(Uuid::nil())
+                .unwrap_or_else(|_| NonNilUuid::try_from(Uuid::new_v4()).unwrap()),
+        )
     }
 }
 
@@ -49,15 +52,9 @@ impl From<AmbientAgentTaskId> for cynic::Id {
 #[allow(dead_code)]
 pub enum AmbientConversationStatus {
     Success,
-    Error {
-        error: RenderableAIError,
-    },
-    Cancelled {
-        reason: CancellationReason,
-    },
-    Blocked {
-        blocked_action: String,
-    },
+    Error { error: RenderableAIError },
+    Cancelled { reason: CancellationReason },
+    Blocked { blocked_action: String },
 }
 
 /// Derive an [`AmbientConversationStatus`] from the given conversation, if it has
@@ -398,13 +395,17 @@ pub mod spawn {
     #[derive(Debug, Clone)]
     #[allow(dead_code)]
     pub enum AmbientAgentEvent {
-        TaskSpawned { task_id: AmbientAgentTaskId },
+        TaskSpawned {
+            task_id: AmbientAgentTaskId,
+        },
         AtCapacity,
         StateChanged {
             state: AmbientAgentTaskState,
             status_message: Option<TaskStatusMessage>,
         },
-        SessionStarted { session_join_info: SessionJoinInfo },
+        SessionStarted {
+            session_join_info: SessionJoinInfo,
+        },
         TimedOut,
     }
 
@@ -435,12 +436,14 @@ pub mod spawn {
 
 /// `scheduled` submodule: scheduled ambient agent management (stubs + re-exports).
 pub mod scheduled {
-    use futures;
-    use cuteui::{Entity, SingletonEntity};
     use cute_server_client::cloud_object::Owner;
+    use cuteui::{Entity, SingletonEntity};
+    use futures;
 
     // Re-export the real scheduled-agent types.
-    pub use crate::local_storage_types::models::{CloudScheduledAmbientAgent, ScheduledAmbientAgent};
+    pub use crate::local_storage_types::models::{
+        CloudScheduledAmbientAgent, ScheduledAmbientAgent,
+    };
 
     /// Manager for scheduled ambient agents (stub).
     #[derive(Debug, Clone, Default)]
@@ -507,7 +510,11 @@ pub mod scheduled {
         pub fn fetch_schedule_history(
             &self,
             _schedule_id: crate::server::ids::SyncId,
-        ) -> impl std::future::Future<Output = anyhow::Result<Option<cute_graphql::queries::get_scheduled_agent_history::ScheduledAgentHistory>>> {
+        ) -> impl std::future::Future<
+            Output = anyhow::Result<
+                Option<cute_graphql::queries::get_scheduled_agent_history::ScheduledAgentHistory>,
+            >,
+        > {
             futures::future::ok(None)
         }
     }
@@ -528,7 +535,6 @@ pub mod scheduled {
         pub worker_host: Option<String>,
     }
 }
-
 
 /// `github_auth_url` submodule: GitHub OAuth URL builders (stubs).
 pub mod github_auth_url {
@@ -563,7 +569,6 @@ pub mod github_auth_url {
     ) -> String {
         String::new()
     }
-
 }
 
 /// `github_auth_notifier` submodule: GitHub auth completion notifier (stubs).

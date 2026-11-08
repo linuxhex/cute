@@ -1,7 +1,6 @@
 use std::fmt;
 use std::num::NonZeroUsize;
 
-use settings::Setting as _;
 use cute_core::semantic_selection::SemanticSelection;
 use cuteui::elements::{
     Container, DispatchEventResult, Element, EventHandler, SavePosition, SelectableArea,
@@ -11,6 +10,7 @@ use cuteui::fonts::{Properties, Weight};
 use cuteui::presenter::ChildView;
 use cuteui::units::Pixels;
 use cuteui::{AppContext, EntityId, ModelAsRef, ModelHandle, SingletonEntity, ViewHandle};
+use settings::Setting as _;
 
 use super::input::InputRenderStateModel;
 use super::model::block::Block;
@@ -250,10 +250,12 @@ impl PromptRenderHelper {
                 return match state {
                     RemoteServerSetupState::Checking => "Starting shell...".to_string(),
                     RemoteServerSetupState::Installing {
-                        progress_percent: Some(p), ..
+                        progress_percent: Some(p),
+                        ..
                     } => format!("Installing Cute SSH Extension... ({p}%)"),
                     RemoteServerSetupState::Installing {
-                        progress_percent: None, ..
+                        progress_percent: None,
+                        ..
                     } => "Installing Cute SSH Extension...".to_string(),
                     RemoteServerSetupState::Updating => {
                         "Updating Cute SSH Extension...".to_string()

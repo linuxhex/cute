@@ -2,10 +2,6 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt::Display;
 
-use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
-use regex::Regex;
-use settings::{Setting, ToggleableSetting};
-use strum::IntoEnumIterator;
 use cute_core::features::FeatureFlag;
 use cuteui::elements::{
     Container, Flex, FormattedTextElement, HighlightedHyperlink, MouseStateHandle, ParentElement,
@@ -18,23 +14,26 @@ use cuteui::{
     Action, AppContext, Element, Entity, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle,
 };
+use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
+use regex::Regex;
+use settings::{Setting, ToggleableSetting};
+use strum::IntoEnumIterator;
 
 use super::settings_page::{
-    add_setting, render_alternating_color_list, render_body_item,
-    render_page_title, AdditionalInfo, Category, LocalOnlyIconState, MatchData, PageType,
-    SettingsPageEvent, SettingsPageMeta, SettingsPageViewHandle, SettingsWidget, ToggleState,
-    HEADER_FONT_SIZE,
+    add_setting, render_alternating_color_list, render_body_item, render_page_title,
+    AdditionalInfo, Category, LocalOnlyIconState, MatchData, PageType, SettingsPageEvent,
+    SettingsPageMeta, SettingsPageViewHandle, SettingsWidget, ToggleState, HEADER_FONT_SIZE,
 };
 use super::{flags, SettingsAction, SettingsSection, ToggleSettingActionPair};
 use crate::appearance::Appearance;
+use crate::report_if_error;
 use crate::terminal::cuteify::settings::{
-    EnableSshCuteification, SshExtensionInstallMode,
-    UseSshTmuxWrapper, CuteifySettings, CuteifySettingsChangedEvent,
+    CuteifySettings, CuteifySettingsChangedEvent, EnableSshCuteification, SshExtensionInstallMode,
+    UseSshTmuxWrapper,
 };
 use crate::ui_components::blended_colors;
 use crate::view_components::dropdown::{Dropdown, DropdownItem};
 use crate::view_components::{SubmittableTextInput, SubmittableTextInputEvent};
-use crate::report_if_error;
 
 pub fn init_actions_from_parent_view<T: Action + Clone>(
     app: &mut AppContext,
@@ -248,7 +247,6 @@ impl CuteifyPageView {
                 CuteifySettings::handle(ctx).update(ctx, |cuteify_settings, ctx| {
                     cuteify_settings.add_subshell_command(new_command, ctx);
                 });
-
             }
             SubmittableTextInputEvent::Escape => ctx.emit(SettingsPageEvent::FocusModal),
         }
@@ -265,7 +263,6 @@ impl CuteifyPageView {
                 CuteifySettings::handle(ctx).update(ctx, |cuteify_settings, ctx| {
                     cuteify_settings.denylist_subshell_command(new_command, ctx);
                 });
-
             }
             SubmittableTextInputEvent::Escape => ctx.emit(SettingsPageEvent::FocusModal),
         }
@@ -282,7 +279,6 @@ impl CuteifyPageView {
                 CuteifySettings::handle(ctx).update(ctx, |cuteify_settings, ctx| {
                     cuteify_settings.denylist_ssh_host(new_command, ctx);
                 });
-
             }
             SubmittableTextInputEvent::Escape => ctx.emit(SettingsPageEvent::FocusModal),
         }
@@ -684,7 +680,6 @@ impl SettingsWidget for SSHWidget {
                 )
             },
         );
-
 
         // Only show the tmux cuteification toggle if the user has explicitly changed
         // the setting. We are gradually deprecating tmux cuteification, so new users

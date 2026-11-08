@@ -1,4 +1,3 @@
-use pathfinder_geometry::vector::vec2f;
 use cute_core::ui::theme::Fill;
 use cuteui::elements::{Align, Container, CrossAxisAlignment, Dismiss, Flex, ParentElement, Stack};
 use cuteui::fonts::Weight;
@@ -7,6 +6,7 @@ use cuteui::platform::Cursor;
 use cuteui::ui_components::button::ButtonVariant;
 use cuteui::ui_components::components::{BorderStyle, Coords, UiComponent, UiComponentStyles};
 use cuteui::{AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext};
+use pathfinder_geometry::vector::vec2f;
 
 use crate::appearance::Appearance;
 use crate::ui_components::buttons;

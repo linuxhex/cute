@@ -2,10 +2,10 @@ use std::io;
 use std::sync::Arc;
 
 use async_channel::Receiver;
+use cuteui::{Entity, ModelContext, SingletonEntity};
 use futures_util::SinkExt;
 use parking_lot::FairMutex;
 use serde::Serialize;
-use cuteui::{Entity, ModelContext, SingletonEntity};
 use websocket::{Message, Sink, Stream, WebSocket, WebsocketMessage as _};
 
 use crate::terminal::bootstrap::init_shell_script_for_shell;

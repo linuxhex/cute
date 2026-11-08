@@ -1,12 +1,10 @@
 use std::collections::HashMap;
 
 use chrono::DateTime;
-use uuid::Uuid;
 use cuteui::{Entity, ModelContext, SingletonEntity};
+use uuid::Uuid;
 
-use crate::ai::mcp::templatable::{
-    GalleryData, JsonTemplate, TemplatableMCPServer,
-};
+use crate::ai::mcp::templatable::{GalleryData, JsonTemplate, TemplatableMCPServer};
 
 // DELETED: 云端功能 UpdateManager 相关导入已移除
 // use crate::server::cloud_objects::{UpdateManager, UpdateManagerEvent};
@@ -145,7 +143,6 @@ impl MCPGalleryManager {
     pub fn get_templatable_mcp_server(&self, gallery_uuid: Uuid) -> Option<&TemplatableMCPServer> {
         self.templatable_mcp_servers.get(&gallery_uuid)
     }
-
 }
 
 pub enum MCPGalleryManagerEvent {

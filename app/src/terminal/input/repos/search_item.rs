@@ -2,14 +2,14 @@
 
 use std::path::{Path, PathBuf};
 
-use fuzzy_match::FuzzyMatchResult;
-use ordered_float::OrderedFloat;
 use cute_core::ui::theme::{AnsiColorIdentifier, Fill};
 use cute_core::ui::Icon;
 use cuteui::elements::{ConstrainedBox, Container, Highlight, Text};
 use cuteui::fonts::{Properties, Weight};
 use cuteui::text_layout::ClipConfig;
 use cuteui::{AppContext, Element, SingletonEntity};
+use fuzzy_match::FuzzyMatchResult;
+use ordered_float::OrderedFloat;
 
 use crate::appearance::Appearance;
 use crate::search::result_renderer::ItemHighlightState;

@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use anyhow::Context as _;
-use serde_json::{Map, Value};
 use cute_cli::mcp::MCPSpec;
+use serde_json::{Map, Value};
 
 use crate::ai::ambient_agent_types::AgentConfigSnapshot;
 
@@ -205,4 +205,3 @@ pub fn merge_mcp_servers(
         }
     }
 }
-

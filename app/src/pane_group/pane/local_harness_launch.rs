@@ -3,9 +3,9 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use cute_cli::agent::Harness;
 use shell_words::quote as shell_quote;
 use uuid::Uuid;
-use cute_cli::agent::Harness;
 
 use crate::ai::agent_sdk::driver::harness::claude_code::prepare_claude_environment_config;
 use crate::ai::agent_sdk::driver::harness::{
@@ -147,7 +147,7 @@ pub(super) fn local_child_task_config(
         .and_then(normalize_orchestrator_agent_name);
     match harness {
         Harness::Unknown => None,
-        Harness::Claude | Harness::Qoder | Harness::Codex | Harness::Cursor => {
+        Harness::Claude | Harness::Qoder | Harness::Codex | Harness::Cursor | Harness::OpenBot => {
             Some(AgentConfigSnapshot {
                 name: agent_name,
                 harness: Some(HarnessConfig::from_harness_type(harness)),
@@ -244,6 +244,35 @@ pub(super) async fn prepare_local_harness_child_launch(
                 .map_err(|error: AgentDriverError| error.to_string())?;
             build_local_cursor_child_command(&prompt)
         }
+        Harness::OpenBot => {
+            // OpenBot 复用 claude binary，但设置特殊环境变量标记来源
+            let working_dir = startup_directory
+                .or_else(|| std::env::current_dir().ok())
+                .ok_or_else(|| {
+                    format!(
+                        "Could not resolve a working directory for the local {} child.",
+                        harness.display_name()
+                    )
+                })?;
+            let HarnessKind::ThirdParty(third_party_harness) =
+                harness_kind(harness).map_err(|error: AgentDriverError| error.to_string())?
+            else {
+                unreachable!("OpenBot resolves to a third-party harness")
+            };
+            third_party_harness
+                .validate()
+                .map_err(|error: AgentDriverError| error.to_string())?;
+            prepare_claude_environment_config(&working_dir, &HashMap::new())
+                .map_err(|error| error.to_string())?;
+            if let Some(manager) = plugin_manager_for(third_party_harness.cli_agent()) {
+                ensure_local_claude_child_plugins(manager.as_ref()).await;
+            }
+
+            // OpenBot 复用 claude binary 但标记为 OpenBot 来源
+            // 通过环境变量前缀设置 CLAUDE_AGENT_SDK_CLIENT_APP
+            let cmd = build_local_claude_child_command(&local_claude_child_prompt(&prompt));
+            format!("CLAUDE_AGENT_SDK_CLIENT_APP=openbot {cmd}")
+        }
     };
 
     let task_id = ai_client
@@ -284,4 +313,3 @@ pub(super) async fn prepare_local_harness_child_launch(
         task_id,
     })
 }
-

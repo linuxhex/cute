@@ -8,7 +8,7 @@ use std::time::Duration;
 use instant::Instant;
 
 use super::history::HistoryEntry;
-use super::model::ansi::{FinishUpdateValue, CuteificationUnavailableReason};
+use super::model::ansi::{CuteificationUnavailableReason, FinishUpdateValue};
 use super::model::block::BlockId;
 use super::model::session::{SessionId, SessionInfo};
 use super::model::terminal_model::{BlockIndex, ExitReason, TmuxInstallationState};
@@ -367,7 +367,10 @@ pub enum RemoteServerSetupState {
 
 impl RemoteServerSetupState {
     pub fn is_in_progress(&self) -> bool {
-        matches!(self, Self::Checking | Self::Installing { .. } | Self::Updating | Self::Initializing)
+        matches!(
+            self,
+            Self::Checking | Self::Installing { .. } | Self::Updating | Self::Initializing
+        )
     }
 }
 
@@ -527,7 +530,10 @@ impl Debug for Event {
                 write!(f, "RemoteServerReady(session: {session_id:?})")
             }
             Event::RemoteServerFailed { session_id, error } => {
-                write!(f, "RemoteServerFailed(session: {session_id:?}, error: {error})")
+                write!(
+                    f,
+                    "RemoteServerFailed(session: {session_id:?}, error: {error})"
+                )
             }
         }
     }

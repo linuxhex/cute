@@ -450,11 +450,18 @@ impl super::TerminalView {
                     .and_then(|active_session_id| self.sessions.as_ref(ctx).get(active_session_id))
                     .and_then(|active_session| active_session.launch_data().cloned());
 
-                // Using the thread builder instead of ctx.spawn here so that the previous
-                // scanning job will be dropped once there is a new scanning job created.
+                // 路径校验（compute_valid_paths 内有文件系统 stat）放到
+                // 后台线程跑——此前每次 hover 都裸起一个 OS 线程且旧任务不 join，
+                // 多页签高频 hover 时线程与栈内存持续堆积（实测内存缓慢上涨的来源之一）。
+                // 旧任务先 abort：结果已过时，无需等它跑完。
+                if let Some(abort_handle) = self.file_link_scanning_abort_handle.take() {
+                    abort_handle.abort();
+                }
                 let (tx, rx) = futures::channel::oneshot::channel();
-                self.file_link_scanning_join_handle = std::thread::Builder::new()
-                    .name("Compute file paths".into())
+                // 使用 std::thread::spawn 而非 tokio::task::spawn_blocking，
+                // 因为此处不在 Tokio runtime 上下文中（主线程事件回调）。
+                let thread_handle = std::thread::Builder::new()
+                    .name("file-link-scan".into())
                     .spawn(move || {
                         let paths = Self::compute_valid_paths(
                             &path,
@@ -463,11 +470,16 @@ impl super::TerminalView {
                             shell_launch_data,
                         );
                         let _ = tx.send(paths);
-                    })
-                    .map_err(|e| {
-                        log::error!("Unable to spawn thread {e:?}");
-                    })
-                    .ok();
+                    });
+                
+                let (task, abort_handle) = ctx.background_executor().spawn_abortable(async move {
+                    // 等待后台线程完成
+                    if let Ok(handle) = thread_handle {
+                        let _ = handle.join();
+                    }
+                });
+                task.detach();
+                self.file_link_scanning_abort_handle = Some(abort_handle);
 
                 let _ = ctx.spawn(
                     async move { rx.await.ok().flatten() },

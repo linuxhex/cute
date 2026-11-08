@@ -4,9 +4,9 @@ use std::sync::Arc;
 
 use anyhow::Result;
 use chrono::{OutOfRangeError, Utc};
-use futures::stream::AbortHandle;
 use cute_core::user_preferences::GetUserPreferences as _;
 use cuteui::{AppContext, Entity, ModelContext, SingletonEntity};
+use futures::stream::AbortHandle;
 
 use super::execution_context::CuteAiExecutionContext;
 use super::utils::{markdown_segments_from_text, FormattedTranscriptMessage, TranscriptPart};

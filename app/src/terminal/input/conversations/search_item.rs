@@ -1,13 +1,13 @@
 //! SearchItem implementation for conversation menu items.
 
-use fuzzy_match::FuzzyMatchResult;
-use ordered_float::OrderedFloat;
 use cute_core::ui::theme::Fill;
 use cuteui::elements::{ConstrainedBox, Container, Highlight, ParentElement, Shrinkable, Text};
 use cuteui::fonts::{Properties, Style, Weight};
 use cuteui::prelude::{Align, CrossAxisAlignment, Flex, MainAxisAlignment, MainAxisSize};
 use cuteui::text_layout::ClipConfig;
 use cuteui::{AppContext, Element, SingletonEntity};
+use fuzzy_match::FuzzyMatchResult;
+use ordered_float::OrderedFloat;
 
 use crate::ai::active_agent_views_model::ActiveAgentViewsModel;
 use crate::ai::agent_conversations_model::AgentConversationEntry;

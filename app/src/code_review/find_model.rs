@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use string_offset::CharOffset;
 #[cfg(not(target_family = "wasm"))]
 use cute_core::channel::ChannelState;
 #[cfg(not(target_family = "wasm"))]
@@ -11,6 +10,7 @@ use cute_editor::search::Searcher;
 use cute_editor::search::{RestorableSearchResults, SelectedResult};
 use cuteui::r#async::SpawnedFutureHandle;
 use cuteui::{AppContext, Entity, EntityId, ModelContext, ViewHandle, WeakViewHandle};
+use string_offset::CharOffset;
 
 use crate::code::local_code_editor::LocalCodeEditorView;
 use crate::code_review::code_review_view::CodeReviewView;
@@ -146,7 +146,6 @@ impl CodeReviewFindModel {
         if results.is_empty() {
             return;
         }
-
 
         let next_index = if let Some(selected) = &self.selected_match {
             match direction {
@@ -411,4 +410,3 @@ impl FindModel for CodeReviewFindModel {
 impl Entity for CodeReviewFindModel {
     type Event = FindEvent;
 }
-

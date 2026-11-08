@@ -32,7 +32,9 @@ impl IntegrationCommandRunner {
         // IntegrationsClient removed: integrations not supported in local version
         ctx.terminate_app(
             TerminationMode::ForceTerminate,
-            Some(Err(anyhow::anyhow!("Integrations are not supported in local version"))),
+            Some(Err(anyhow::anyhow!(
+                "Integrations are not supported in local version"
+            ))),
         );
     }
 
@@ -181,7 +183,9 @@ impl IntegrationCommandRunner {
         let _ = attempt;
         ctx.terminate_app(
             TerminationMode::ForceTerminate,
-            Some(Err(anyhow::anyhow!("Integrations are not supported in local version"))),
+            Some(Err(anyhow::anyhow!(
+                "Integrations are not supported in local version"
+            ))),
         );
     }
 

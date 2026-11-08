@@ -1,7 +1,7 @@
+use cuteui::EntityId;
 use enum_iterator::Sequence;
 use instant::Instant;
 use uuid::Uuid;
-use cuteui::EntityId;
 
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::artifacts::Artifact;
@@ -214,4 +214,3 @@ impl NotificationItems {
             .any(|item| item.terminal_view_id == terminal_view_id && !item.is_read)
     }
 }
-

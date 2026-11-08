@@ -3,11 +3,11 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use serde::{Deserialize, Serialize};
-use uuid::Uuid;
 use cute_core::channel::ChannelState;
 use cute_core::user_preferences::GetUserPreferences;
 use cuteui::{AppContext, Entity, EntityId, ModelContext, SingletonEntity};
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 use super::{
     AIExecutionProfile, ActionPermission, CloudAIExecutionProfileModel, WriteToPtyPermission,
@@ -23,8 +23,8 @@ use cute_server_client::cloud_object::{GenericStringObjectFormat, JsonObjectType
 // use crate::server::cloud_objects::update_manager::UpdateManager;
 use crate::server::ids::{ClientId, SyncId};
 use crate::settings::AgentModeCommandExecutionPredicate;
-use crate::{CloudModel, LaunchMode};
 use crate::UserWorkspaces;
+use crate::{CloudModel, LaunchMode};
 
 /// ExecutionProfileId is the identifier that users of the AIExecutionProfilesModel use
 /// to refer back to a specific profile. These are unique across the lifespan of the app.
@@ -291,7 +291,6 @@ impl AIExecutionProfilesModel {
         self.profile_id_to_sync_id
             .insert(profile_id, SyncId::ClientId(client_id));
 
-
         ctx.emit(AIExecutionProfilesModelEvent::ProfileCreated);
 
         Some(profile_id)
@@ -492,8 +491,7 @@ impl AIExecutionProfilesModel {
             ctx,
         );
 
-        if let Some(_model_id) = &llm_id {
-        }
+        if let Some(_model_id) = &llm_id {}
     }
 
     pub fn set_coding_model(
@@ -514,8 +512,7 @@ impl AIExecutionProfilesModel {
             ctx,
         );
 
-        if let Some(_model_id) = &model_id {
-        }
+        if let Some(_model_id) = &model_id {}
     }
 
     pub fn set_cli_agent_model(
@@ -536,8 +533,7 @@ impl AIExecutionProfilesModel {
             ctx,
         );
 
-        if let Some(_model_id) = &model_id {
-        }
+        if let Some(_model_id) = &model_id {}
     }
 
     pub fn set_computer_use_model(
@@ -558,8 +554,7 @@ impl AIExecutionProfilesModel {
             ctx,
         );
 
-        if let Some(_model_id) = &model_id {
-        }
+        if let Some(_model_id) = &model_id {}
     }
 
     pub fn set_context_window_limit(
@@ -614,7 +609,6 @@ impl AIExecutionProfilesModel {
             },
             ctx,
         );
-
     }
 
     pub fn set_read_files(
@@ -634,7 +628,6 @@ impl AIExecutionProfilesModel {
             },
             ctx,
         );
-
     }
 
     pub fn set_execute_commands(
@@ -654,7 +647,6 @@ impl AIExecutionProfilesModel {
             },
             ctx,
         );
-
     }
 
     pub fn set_write_to_pty(
@@ -699,7 +691,6 @@ impl AIExecutionProfilesModel {
             },
             ctx,
         );
-
     }
 
     pub fn set_computer_use(
@@ -724,8 +715,7 @@ impl AIExecutionProfilesModel {
             ctx,
         );
 
-        if current_value != Some(*permission) {
-        }
+        if current_value != Some(*permission) {}
     }
 
     pub fn set_ask_user_question(
@@ -750,8 +740,7 @@ impl AIExecutionProfilesModel {
             ctx,
         );
 
-        if current_value != Some(permission) {
-        }
+        if current_value != Some(permission) {}
     }
 
     pub fn set_run_agents(
@@ -776,8 +765,7 @@ impl AIExecutionProfilesModel {
             ctx,
         );
 
-        if current_value != Some(permission) {
-        }
+        if current_value != Some(permission) {}
     }
 
     pub fn set_web_search_enabled(
@@ -797,7 +785,6 @@ impl AIExecutionProfilesModel {
             },
             ctx,
         );
-
     }
 
     pub fn set_autosync_plans_to_cute_drive(
@@ -817,7 +804,6 @@ impl AIExecutionProfilesModel {
             },
             ctx,
         );
-
     }
 
     pub fn set_profile_name(
@@ -837,7 +823,6 @@ impl AIExecutionProfilesModel {
             },
             ctx,
         );
-
     }
 
     pub fn add_to_command_allowlist(
@@ -857,7 +842,6 @@ impl AIExecutionProfilesModel {
             },
             ctx,
         );
-
     }
 
     pub fn remove_from_command_allowlist(
@@ -875,7 +859,6 @@ impl AIExecutionProfilesModel {
             },
             ctx,
         );
-
     }
 
     pub fn add_to_directory_allowlist(
@@ -895,7 +878,6 @@ impl AIExecutionProfilesModel {
             },
             ctx,
         );
-
     }
 
     pub fn remove_from_directory_allowlist(
@@ -913,7 +895,6 @@ impl AIExecutionProfilesModel {
             },
             ctx,
         );
-
     }
 
     pub fn add_to_command_denylist(
@@ -933,7 +914,6 @@ impl AIExecutionProfilesModel {
             },
             ctx,
         );
-
     }
 
     pub fn remove_from_command_denylist(
@@ -951,7 +931,6 @@ impl AIExecutionProfilesModel {
             },
             ctx,
         );
-
     }
 
     pub fn add_to_mcp_allowlist(
@@ -971,7 +950,6 @@ impl AIExecutionProfilesModel {
             },
             ctx,
         );
-
     }
 
     pub fn remove_from_mcp_allowlist(
@@ -989,7 +967,6 @@ impl AIExecutionProfilesModel {
             },
             ctx,
         );
-
     }
 
     pub fn add_to_mcp_denylist(
@@ -1009,7 +986,6 @@ impl AIExecutionProfilesModel {
             },
             ctx,
         );
-
     }
 
     pub fn remove_from_mcp_denylist(
@@ -1027,7 +1003,6 @@ impl AIExecutionProfilesModel {
             },
             ctx,
         );
-
     }
 
     /// `edit_profile_internal` edits an AIExecutionProfile and upserts the changed profile to the cloud
@@ -1136,43 +1111,33 @@ impl AIExecutionProfilesModel {
     fn handle_cloud_model_event(&mut self, event: &CloudModelEvent, ctx: &mut ModelContext<Self>) {
         match event {
             CloudModelEvent::ObjectCreated {
-                type_and_id:
-                    CloudObjectTypeAndId::GenericStringObject {
-                        object_type,
-                        id,
-                    },
-            } if *object_type == GenericStringObjectFormat::Json(JsonObjectType::AIExecutionProfile) => {
+                type_and_id: CloudObjectTypeAndId::GenericStringObject { object_type, id },
+            } if *object_type
+                == GenericStringObjectFormat::Json(JsonObjectType::AIExecutionProfile) =>
+            {
                 self.handle_ai_execution_profile_created(*id, ctx);
             }
             CloudModelEvent::ObjectDeleted {
-                type_and_id:
-                    CloudObjectTypeAndId::GenericStringObject {
-                        object_type,
-                        id,
-                    },
+                type_and_id: CloudObjectTypeAndId::GenericStringObject { object_type, id },
                 folder_id: _,
-            } if *object_type == GenericStringObjectFormat::Json(JsonObjectType::AIExecutionProfile) => {
+            } if *object_type
+                == GenericStringObjectFormat::Json(JsonObjectType::AIExecutionProfile) =>
+            {
                 self.handle_ai_execution_profile_deleted(*id, ctx);
             }
             CloudModelEvent::ObjectDeleted {
-                type_and_id:
-                    CloudObjectTypeAndId::GenericStringObject {
-                        object_type,
-                        id: _,
-                    },
+                type_and_id: CloudObjectTypeAndId::GenericStringObject { object_type, id: _ },
                 folder_id: _,
             } if *object_type == GenericStringObjectFormat::Json(JsonObjectType::MCPServer) => {
                 // Legacy MCP servers are converted to templatable on startup;
                 // no action needed when a legacy cloud object is deleted.
             }
             CloudModelEvent::ObjectUpdated {
-                type_and_id:
-                    CloudObjectTypeAndId::GenericStringObject {
-                        object_type,
-                        id,
-                    },
+                type_and_id: CloudObjectTypeAndId::GenericStringObject { object_type, id },
                 source,
-            } if *object_type == GenericStringObjectFormat::Json(JsonObjectType::AIExecutionProfile) => {
+            } if *object_type
+                == GenericStringObjectFormat::Json(JsonObjectType::AIExecutionProfile) =>
+            {
                 self.handle_ai_execution_profile_updated(*id, source.clone(), ctx);
             }
             CloudModelEvent::InitialLoadCompleted => {
@@ -1424,4 +1389,3 @@ impl Entity for AIExecutionProfilesModel {
 }
 
 impl SingletonEntity for AIExecutionProfilesModel {}
-

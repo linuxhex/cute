@@ -1,8 +1,6 @@
 //! This module contains common utilities for rendering Blocklist AI UI.
 use std::sync::LazyLock;
 
-use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::vec2f;
 use cute_core::ui::appearance::Appearance;
 use cuteui::elements::{
     ChildAnchor, ConstrainedBox, Container, CrossAxisAlignment, Flex, Hoverable, MainAxisAlignment,
@@ -14,8 +12,10 @@ use cuteui::ui_components::button::ButtonVariant;
 use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
 use cuteui::ui_components::text::Span;
 use cuteui::{AppContext, Element, EntityId, EventContext, SingletonEntity};
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::vec2f;
 
-use crate::themes::theme::{AnsiColorIdentifier, Fill, CuteTheme};
+use crate::themes::theme::{AnsiColorIdentifier, CuteTheme, Fill};
 use crate::ui_components::icons::Icon;
 
 const PROVIDER_BUTTON_ICON_SIZE: f32 = 14.;

@@ -1,8 +1,6 @@
 use std::cmp::Ordering;
 use std::sync::Arc;
 
-use itertools::Itertools;
-use pathfinder_color::ColorU;
 use cute_core::features::FeatureFlag;
 use cute_core::ui::appearance::Appearance;
 use cute_editor::editor::NavigationKey;
@@ -14,6 +12,8 @@ use cuteui::text_layout::TextStyle;
 use cuteui::ui_components::button::ButtonVariant;
 use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use cuteui::{AppContext, Element, SingletonEntity as _, ViewContext, ViewHandle};
+use itertools::Itertools;
+use pathfinder_color::ColorU;
 
 // use super::alias_argument_selector::{AliasArgumentSelector, AliasArgumentSelectorEvent}; // Removed: alias argument selector feature
 use super::{
@@ -21,15 +21,14 @@ use super::{
     HORIZONTAL_TEXT_INPUT_PADDING, SECTION_SPACING, VERTICAL_TEXT_INPUT_PADDING,
     WORKFLOW_PARAMETER_HIGHLIGHT_COLOR,
 };
+use crate::editor::{
+    EditorView, Event as EditorEvent, InteractionState, PlainTextEditorViewAction as EditorAction,
+};
 use crate::local_storage_types::workflows::workflow_arg_selector::{
     WorkflowArgSelector, WorkflowArgSelectorStyles,
 };
 use crate::local_storage_types::workflows::workflow_arg_type_helpers::{self, ArgumentTypeEditor};
 use crate::local_storage_types::{AliasArgumentSelector, AliasArgumentSelectorEvent}; // Added: stub types for alias argument selector
-use crate::editor::{
-    EditorView, Event as EditorEvent, InteractionState,
-    PlainTextEditorViewAction as EditorAction,
-};
 use crate::pane_group::PaneEvent;
 use crate::ui_components::buttons::icon_button;
 use crate::ui_components::icons::Icon;
@@ -179,7 +178,11 @@ impl WorkflowView {
                                             appearance.theme().surface_2().into_solid()
                                         }),
                                         border_color: Arc::new(|appearance: &Appearance| {
-                                            appearance.theme().foreground().with_opacity(20).into_solid()
+                                            appearance
+                                                .theme()
+                                                .foreground()
+                                                .with_opacity(20)
+                                                .into_solid()
                                         }),
                                         border_radius: BUTTON_BORDER_RADIUS,
                                     },
@@ -427,8 +430,7 @@ impl WorkflowView {
                         // Cloud feature disabled: always use default logic (no alias support)
                         // if we don't have anything filled use the default arguments
                         if updated_args.is_empty() {
-                            updated_args =
-                                row.default_value_editor.as_ref(ctx).buffer_text(ctx);
+                            updated_args = row.default_value_editor.as_ref(ctx).buffer_text(ctx);
                         }
 
                         // if there are no default arguments use the argument name
@@ -509,10 +511,7 @@ impl WorkflowView {
         }
 
         if FeatureFlag::WorkflowAliases.is_enabled()
-            && matches!(
-                mode,
-                ArgumentEditorMode::WorkflowDefinition
-            )
+            && matches!(mode, ArgumentEditorMode::WorkflowDefinition)
             && !self.is_for_agent_mode
         {
             arguments_section.add_child(self.render_env_vars_selector(appearance, app));

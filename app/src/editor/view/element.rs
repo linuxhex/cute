@@ -4,12 +4,6 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use std::{cmp, mem};
 
-use instant::Instant;
-use itertools::Itertools;
-use pathfinder_geometry::rect::RectF;
-use pathfinder_geometry::vector::{vec2f, Vector2F};
-use smallvec::SmallVec;
-use vim::vim::{MotionType, VimMode};
 use cute_core::features::FeatureFlag;
 use cute_core::ui::appearance::DEFAULT_UI_FONT_SIZE;
 use cute_util::user_input::UserInput;
@@ -30,6 +24,12 @@ use cuteui::text_selection_utils::{
 };
 use cuteui::ui_components::components::UiComponent;
 use cuteui::{AppContext, SingletonEntity, TaskId, ViewHandle};
+use instant::Instant;
+use itertools::Itertools;
+use pathfinder_geometry::rect::RectF;
+use pathfinder_geometry::vector::{vec2f, Vector2F};
+use smallvec::SmallVec;
+use vim::vim::{MotionType, VimMode};
 
 use super::super::soft_wrap::{
     ClampDirection, DisplayPointAndClampDirection, FrameLayouts, SoftWrapPoint, SoftWrapState,
@@ -2360,4 +2360,3 @@ fn scale_vertical_mouse_autoscroll_delta(delta: f32) -> f32 {
 fn scale_horizontal_mouse_autoscroll_delta(delta: f32) -> f32 {
     delta.powf(1.2) / 300.0
 }
-

@@ -1,14 +1,14 @@
 use std::path::PathBuf;
 
 use anyhow::Result;
+use cute_ripgrep::search::{Match as RipgrepMatch, Submatch};
+use cuteui::r#async::SpawnedFutureHandle;
+use cuteui::{Entity, ModelContext, ModelSpawner};
 use futures::StreamExt as _;
 use instant::Instant;
 use num_traits::SaturatingSub;
 use regex::escape;
 use string_offset::ByteOffset;
-use cute_ripgrep::search::{Match as RipgrepMatch, Submatch};
-use cuteui::r#async::SpawnedFutureHandle;
-use cuteui::{Entity, ModelContext, ModelSpawner};
 
 use crate::workspace::view::global_search::view::GlobalSearchEvent;
 use crate::workspace::view::global_search::SearchConfig;

@@ -1,6 +1,4 @@
 use ai::skills::{SkillProvider, SkillReference, SkillScope};
-use fuzzy_match::{match_indices_case_insensitive, FuzzyMatchResult};
-use ordered_float::OrderedFloat;
 use cute_core::ui::icons::Icon;
 use cute_core::ui::theme::Fill;
 use cuteui::elements::{
@@ -13,6 +11,8 @@ use cuteui::text_layout::ClipConfig;
 use cuteui::{
     AppContext, Element, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity as _,
 };
+use fuzzy_match::{match_indices_case_insensitive, FuzzyMatchResult};
+use ordered_float::OrderedFloat;
 
 use crate::ai::skills::SkillManager;
 use crate::appearance::Appearance;

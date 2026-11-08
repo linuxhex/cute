@@ -5,7 +5,7 @@ use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use super::icons::{Icon, ICON_DIMENSIONS};
 use super::{blended_colors, BORDER_RADIUS};
 use crate::appearance::Appearance;
-use crate::themes::theme::{Fill, CuteTheme};
+use crate::themes::theme::{CuteTheme, Fill};
 
 const ICON_BUTTON_PADDING: f32 = 4.;
 

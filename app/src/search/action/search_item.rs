@@ -1,8 +1,5 @@
 use std::sync::Arc;
 
-use fuzzy_match::FuzzyMatchResult;
-use ordered_float::OrderedFloat;
-use pathfinder_color::ColorU;
 use cuteui::elements::{
     Align, ConstrainedBox, Container, Flex, Highlight, ParentElement, Shrinkable, Text,
 };
@@ -10,11 +7,14 @@ use cuteui::fonts::{Properties, Weight};
 use cuteui::keymap::{DescriptionContext, Keystroke};
 use cuteui::ui_components::components::UiComponent;
 use cuteui::{AppContext, Element, SingletonEntity};
+use fuzzy_match::FuzzyMatchResult;
+use ordered_float::OrderedFloat;
+use pathfinder_color::ColorU;
 
 use crate::appearance::Appearance;
+use crate::features::FeatureFlag;
 use crate::local_storage_types::cloud_object_styling::cute_drive_icon_color;
 use crate::local_storage_types::DriveObjectType;
-use crate::features::FeatureFlag;
 use crate::search::command_palette::mixer::CommandPaletteItemAction;
 use crate::search::command_palette::render_util::{
     colors, render_search_item_icon, render_search_item_icon_placeholder,

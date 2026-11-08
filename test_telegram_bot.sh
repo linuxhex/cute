@@ -1,0 +1,21 @@
+#!/bin/bash
+# Test script for Telegram bot integration
+
+echo "Telegram Bot Setup Guide"
+echo "========================"
+echo ""
+echo "1. Get your bot token from @BotFather on Telegram"
+echo "2. Set the environment variable:"
+echo "   export TELEGRAM_BOT_TOKEN='your_token_here'"
+echo "3. Run cute application"
+echo ""
+echo "Available commands in the bot:"
+echo "  /start - Start the bot"
+echo "  /help - Show help message"
+echo "  /status - Check bot status"
+echo "  /agent <name> - Switch to specific agent (default, coder, reviewer)"
+echo ""
+echo "Group chat support:"
+echo "- Bot responds to mentions (@bot_name)"
+echo "- Bot responds to replies to its messages"
+echo ""

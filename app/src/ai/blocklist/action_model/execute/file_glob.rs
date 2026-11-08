@@ -2,12 +2,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use futures::future::BoxFuture;
-use futures::FutureExt;
-use itertools::Itertools;
 use cute_core::features::FeatureFlag;
 use cuteui::r#async::FutureExt as AsyncFutureExt;
 use cuteui::{AppContext, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
+use futures::future::BoxFuture;
+use futures::FutureExt;
+use itertools::Itertools;
 
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent::{
@@ -143,8 +143,7 @@ impl FileGlobExecutor {
                             log::warn!("Executing file_glob resulted in error: {e:?}");
                             log_file_glob_error(conversation_id_clone, ctx);
                         }
-                        FileGlobV2Result::Success { .. } => {
-                        }
+                        FileGlobV2Result::Success { .. } => {}
                         _ => {}
                     }
                     // Convert FileGlobV2Result to FileGlobResult if the request was not V2.

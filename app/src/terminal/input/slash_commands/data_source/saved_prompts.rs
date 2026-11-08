@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
-use futures_lite::future::yield_now;
-use ordered_float::OrderedFloat;
 use cute_core::ui::appearance::Appearance;
 use cuteui::fonts::FamilyId;
 use cuteui::{AppContext, SingletonEntity};
+use futures_lite::future::yield_now;
+use ordered_float::OrderedFloat;
 
 use super::{AcceptSlashCommandOrSavedPrompt, InlineItem};
 use crate::local_storage_types::model::persistence::CloudModel;
@@ -155,4 +155,3 @@ pub(crate) fn fuzzy_match_saved_prompts(
         Ok(results)
     })
 }
-

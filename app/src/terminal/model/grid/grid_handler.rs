@@ -20,13 +20,6 @@ use std::num::NonZeroUsize;
 use std::ops::{Range, RangeInclusive};
 
 use bounded_vec_deque::BoundedVecDeque;
-use filtering::FilterState;
-use itertools::Itertools;
-use lazy_static::lazy_static;
-use string_offset::ByteOffset;
-use unicode_general_category::{get_general_category, GeneralCategory};
-use unicode_width::UnicodeWidthChar;
-use urlocator::{UrlLocation, UrlLocator};
 use cute_core::features::FeatureFlag;
 use cute_core::semantic_selection::{SemanticSelection, SMART_SELECT_MATCH_WINDOW_LIMIT};
 use cute_core::{safe_assert, safe_assert_eq};
@@ -35,6 +28,13 @@ pub use cute_terminal::model::TermMode;
 use cute_terminal::model::{KeyboardModes, KeyboardModesApplyBehavior};
 use cute_util::path::CleanPathResult;
 use cuteui::color::ColorU;
+use filtering::FilterState;
+use itertools::Itertools;
+use lazy_static::lazy_static;
+use string_offset::ByteOffset;
+use unicode_general_category::{get_general_category, GeneralCategory};
+use unicode_width::UnicodeWidthChar;
+use urlocator::{UrlLocation, UrlLocator};
 
 use super::displayed_output::DisplayedOutput;
 use super::grapheme_cursor::{self, GraphemeCursor};
@@ -2741,4 +2741,3 @@ impl Dimensions for GridHandler {
         self.grid.columns()
     }
 }
-

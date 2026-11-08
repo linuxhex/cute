@@ -379,4 +379,3 @@ fn claude_home_dir() -> io::Result<PathBuf> {
             )
         })
 }
-

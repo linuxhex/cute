@@ -75,4 +75,3 @@ static UPDATE_INSTRUCTIONS: LazyLock<PluginInstructions> = LazyLock::new(|| {
         post_install_notes: &["Restart OpenCode to load the updated plugin."],
     }
 });
-

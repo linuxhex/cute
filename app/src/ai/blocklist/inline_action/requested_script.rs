@@ -3,7 +3,6 @@
 
 use std::rc::Rc;
 
-use pathfinder_geometry::vector::Vector2F;
 use cute_core::ui::appearance::Appearance;
 use cuteui::elements::{
     Align, Border, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Flex, Hoverable,
@@ -17,6 +16,7 @@ use cuteui::ui_components::toggle_menu::{
     ToggleMenuCallback, ToggleMenuItem, ToggleMenuStateHandle,
 };
 use cuteui::{AppContext, Element, EventContext, SingletonEntity};
+use pathfinder_geometry::vector::Vector2F;
 
 use super::inline_action_header::{
     INLINE_ACTION_HEADER_VERTICAL_PADDING, INLINE_ACTION_HORIZONTAL_PADDING,

@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
+use cuteui::SingletonEntity;
 use itertools::Itertools;
 use regex::RegexBuilder;
-use cuteui::SingletonEntity;
 
 use super::{AIBlock, TextLocation};
 use crate::ai::agent::{AIAgentTextSection, MessageId};

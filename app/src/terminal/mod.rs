@@ -9,12 +9,12 @@ use ordered_float::Float;
 use pathfinder_geometry::vector::vec2f;
 use serde::{Deserialize, Serialize};
 mod package_installers;
-pub use history::{History, HistoryEntry, HistoryEvent, ShellHost, UpArrowHistoryConfig};
-pub use view::{Event, TerminalView};
 pub use cute_terminal::shell::{self, ShellLaunchData};
 use cuteui::geometry::vector::Vector2F;
 use cuteui::units::{IntoPixels, Lines, Pixels};
 use cuteui::{AppContext, WindowId};
+pub use history::{History, HistoryEntry, HistoryEvent, ShellHost, UpArrowHistoryConfig};
+pub use view::{Event, TerminalView};
 mod block_list_settings;
 
 mod alias;
@@ -70,11 +70,11 @@ pub mod settings;
 mod shell_launch_state;
 pub mod universal_developer_input;
 
+pub mod cuteify;
 pub mod ssh;
 pub mod terminal_manager;
 mod terminal_size_element;
 pub mod view;
-pub mod cuteify;
 mod waterfall_gap_element;
 mod writeable_pty;
 #[cfg(windows)]

@@ -226,9 +226,13 @@ pub async fn detect_current_branch(repo_path: &Path) -> Result<String> {
 
 /// Like [`detect_current_branch`] but sets `PATH` on the child when `path_env` is `Some`.
 #[cfg(feature = "local_fs")]
-pub async fn detect_current_branch_with_path(repo_path: &Path, path_env: Option<&str>) -> Result<String> {
+pub async fn detect_current_branch_with_path(
+    repo_path: &Path,
+    path_env: Option<&str>,
+) -> Result<String> {
     log::debug!("[GIT OPERATION] git.rs detect_current_branch git rev-parse --abbrev-ref HEAD");
-    let result = run_git_command_with_env(repo_path, &["rev-parse", "--abbrev-ref", "HEAD"], path_env).await;
+    let result =
+        run_git_command_with_env(repo_path, &["rev-parse", "--abbrev-ref", "HEAD"], path_env).await;
 
     if result.is_err() {
         log::debug!("[GIT OPERATION] git.rs detect_current_branch git branch --show-current");
@@ -249,7 +253,10 @@ pub async fn detect_current_branch_display(repo_path: &Path) -> Result<String> {
 
 /// Like [`detect_current_branch_display`] but sets `PATH` on the child when `path_env` is `Some`.
 #[cfg(feature = "local_fs")]
-pub async fn detect_current_branch_display_with_path(repo_path: &Path, path_env: Option<&str>) -> Result<String> {
+pub async fn detect_current_branch_display_with_path(
+    repo_path: &Path,
+    path_env: Option<&str>,
+) -> Result<String> {
     let branch = detect_current_branch_with_path(repo_path, path_env).await?;
     if branch == "HEAD" {
         run_git_command_with_env(repo_path, &["rev-parse", "--short", "HEAD"], path_env)
@@ -279,12 +286,21 @@ pub async fn detect_main_branch(repo_path: &Path) -> Result<String> {
 
 /// Like [`detect_main_branch`] but sets `PATH` on the child when `path_env` is `Some`.
 #[cfg(feature = "local_fs")]
-pub async fn detect_main_branch_with_path(repo_path: &Path, path_env: Option<&str>) -> Result<String> {
+pub async fn detect_main_branch_with_path(
+    repo_path: &Path,
+    path_env: Option<&str>,
+) -> Result<String> {
     // First try to get the default branch from origin
     log::debug!(
         "[GIT OPERATION] git.rs detect_main_branch git symbolic-ref refs/remotes/origin/HEAD"
     );
-    match run_git_command_with_env(repo_path, &["symbolic-ref", "refs/remotes/origin/HEAD"], path_env).await {
+    match run_git_command_with_env(
+        repo_path,
+        &["symbolic-ref", "refs/remotes/origin/HEAD"],
+        path_env,
+    )
+    .await
+    {
         Ok(output) => {
             let branch_ref = output.trim();
             if let Some(branch_name) = branch_ref.strip_prefix("refs/remotes/") {
@@ -1417,7 +1433,12 @@ pub fn sort_branches_main_first(branches: &[BranchEntry]) -> impl Iterator<Item 
 pub fn parse_upstream_track(track: &str) -> (u32, u32) {
     let mut ahead = 0;
     let mut behind = 0;
-    for token in track.trim().trim_start_matches('[').trim_end_matches(']').split(',') {
+    for token in track
+        .trim()
+        .trim_start_matches('[')
+        .trim_end_matches(']')
+        .split(',')
+    {
         let token = token.trim();
         if let Some(count) = token.strip_prefix("ahead ") {
             ahead = count.trim().parse().unwrap_or(0);
@@ -1743,11 +1764,8 @@ pub async fn create_branch(
 /// blocking the UI thread indefinitely.
 #[cfg(feature = "local_fs")]
 pub fn detect_current_branch_sync(repo_path: &Path) -> Option<String> {
-    let output = run_git_sync_with_timeout(
-        repo_path,
-        &["branch", "--show-current"],
-        GIT_SYNC_TIMEOUT,
-    );
+    let output =
+        run_git_sync_with_timeout(repo_path, &["branch", "--show-current"], GIT_SYNC_TIMEOUT);
 
     match output {
         Some(out) if out.status.success() => {

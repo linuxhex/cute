@@ -6,14 +6,6 @@ use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use clap::ValueEnum;
-pub use entry::{
-    AgentConversationEntry, AgentConversationEntryId, AgentConversationNavigationSubject,
-    AgentConversationProvenance,
-};
-use futures::stream::AbortHandle;
-use instant::Instant;
-use itertools::Itertools;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use cute_cli::agent::Harness;
 use cute_core::execution_mode::AppExecutionMode;
 use cute_core::features::FeatureFlag;
@@ -27,6 +19,14 @@ use cuteui::{
     duration_with_jitter, AppContext, Entity, EntityId, ModelContext, RequestState,
     SingletonEntity, WindowId,
 };
+pub use entry::{
+    AgentConversationEntry, AgentConversationEntryId, AgentConversationNavigationSubject,
+    AgentConversationProvenance,
+};
+use futures::stream::AbortHandle;
+use instant::Instant;
+use itertools::Itertools;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::ai::active_agent_views_model::ActiveAgentViewsModel;
 use crate::ai::agent::api::ServerConversationToken;
@@ -43,9 +43,9 @@ use crate::ai::cloud_environments::CloudAmbientAgentEnvironment;
 use crate::ai::conversation_navigation::ConversationNavigationData;
 use crate::auth::auth_manager::{AuthManager, AuthManagerEvent};
 use crate::auth::AuthStateProvider;
-use crate::session_ids::SessionId;
 use crate::local_storage_types::CloudObjectLookup as _;
 use crate::network::{NetworkStatus, NetworkStatusEvent, NetworkStatusKind};
+use crate::session_ids::SessionId;
 
 // DELETED: 云端功能 UpdateManager 相关导入已移除
 // use crate::server::cloud_objects::{UpdateManager, UpdateManagerEvent};
@@ -1277,10 +1277,7 @@ impl AgentConversationsModel {
         if let Some(task_id) = entry.identity.ambient_agent_task_id {
             if let Some(session_link) = self.tasks.get(&task_id).and_then(|task| {
                 task.has_active_execution()
-                    .then(|| {
-                        task.active_run_execution()
-                            .and_then(|e| e.session_link)
-                    })
+                    .then(|| task.active_run_execution().and_then(|e| e.session_link))
                     .flatten()
             }) {
                 return Some(session_link);
@@ -1580,7 +1577,10 @@ impl AgentConversationsModel {
                 continue;
             };
             let env_model = env.model();
-            envs.insert(environment_id.to_string(), env_model.string_model.name.clone());
+            envs.insert(
+                environment_id.to_string(),
+                env_model.string_model.name.clone(),
+            );
         }
 
         // Disambiguate duplicate names by appending the environment ID.
@@ -1728,10 +1728,10 @@ impl AgentConversationsModel {
             return;
         }
 
-        let (mut personal, mut team): (Vec<_>, Vec<_>) =
-            self.tasks.drain().partition(|(_, task)| {
-                task.creator.uid == current_user_uid
-            });
+        let (mut personal, mut team): (Vec<_>, Vec<_>) = self
+            .tasks
+            .drain()
+            .partition(|(_, task)| task.creator.uid == current_user_uid);
 
         // Sort each by updated_at (newest first), truncate
         personal.sort_by(|a, b| b.1.updated_at.cmp(&a.1.updated_at));
@@ -1741,6 +1741,4 @@ impl AgentConversationsModel {
 
         self.tasks = personal.into_iter().chain(team).collect();
     }
-
 }
-

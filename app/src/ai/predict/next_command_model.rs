@@ -1,14 +1,10 @@
+use anyhow::anyhow;
 use std::collections::HashMap;
 use std::sync::Arc;
-use anyhow::anyhow;
 #[cfg(feature = "local_fs")]
 use std::time::Duration;
 
 use chrono::Utc;
-use futures::stream::AbortHandle;
-use itertools::Itertools;
-#[cfg_attr(not(feature = "local_fs"), allow(unused_imports))]
-use parking_lot::{FairMutex, Mutex};
 use cute_completer::completer::{
     self, expand_command_aliases, AliasExpansionResult, CompleterOptions,
     CompletionsFallbackStrategy, MatchStrategy,
@@ -20,6 +16,10 @@ use cute_core::features::FeatureFlag;
 #[cfg(feature = "local_fs")]
 use cuteui::r#async::FutureExt;
 use cuteui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity};
+use futures::stream::AbortHandle;
+use itertools::Itertools;
+#[cfg_attr(not(feature = "local_fs"), allow(unused_imports))]
+use parking_lot::{FairMutex, Mutex};
 
 use super::generate_ai_input_suggestions::{
     create_generate_ai_input_suggestions_request, get_context_messages,
@@ -832,4 +832,3 @@ fn find_potential_autosuggestions_from_history<'a>(
     commands_in_same_dir.extend(commands_in_other_dirs);
     commands_in_same_dir
 }
-

@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use itertools::Itertools;
-use similar::DiffableStr;
 use cuteui::elements::{MouseStateHandle, PartialClickableElement, SecretRange};
 use cuteui::platform::Cursor;
+use itertools::Itertools;
+use similar::DiffableStr;
 
 use super::{AIBlockAction, TextLocation};
 use crate::ai::agent::{AIAgentOutput, AIAgentTextSection, AgentOutputText};
@@ -711,4 +711,3 @@ pub(crate) fn redact_secrets_in_element<T: PartialClickableElement>(
     }
     element
 }
-

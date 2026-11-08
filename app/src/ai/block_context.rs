@@ -1,7 +1,7 @@
-use cute_util::target_os::TargetOS;
 use chrono::{DateTime, Local};
-use serde::{Deserialize, Serialize};
 use cute_core::command::ExitCode;
+use cute_util::target_os::TargetOS;
+use serde::{Deserialize, Serialize};
 
 use crate::terminal::event::UserBlockCompleted;
 use crate::terminal::model::block::BlockId;
@@ -97,4 +97,3 @@ impl BlockContext {
         })
     }
 }
-

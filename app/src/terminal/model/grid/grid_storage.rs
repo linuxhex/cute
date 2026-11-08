@@ -8,8 +8,8 @@ mod resize;
 use std::cmp::min;
 use std::ops::{Index, IndexMut, Range};
 
-use serde::{Deserialize, Serialize};
 pub use cute_terminal::model::grid::Dimensions;
+use serde::{Deserialize, Serialize};
 
 use crate::features::FeatureFlag;
 use crate::terminal::model::ansi::{CharsetIndex, StandardCharset};
@@ -594,4 +594,3 @@ impl Dimensions for GridStorage {
         self.columns
     }
 }
-

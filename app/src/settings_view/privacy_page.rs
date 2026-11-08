@@ -4,9 +4,6 @@ use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 use std::time::Duration;
 
-use pathfinder_geometry::vector::vec2f;
-use regex::Regex;
-use settings::Setting as _;
 use cute_core::ui::theme::color::internal_colors;
 use cute_core::ui::theme::CuteTheme;
 use cuteui::elements::{
@@ -26,6 +23,9 @@ use cuteui::{
     Action, AppContext, Element, Entity, ModelHandle, SingletonEntity, TypedActionView,
     UpdateModel, View, ViewContext, ViewHandle,
 };
+use pathfinder_geometry::vector::vec2f;
+use regex::Regex;
+use settings::Setting as _;
 
 use super::privacy::{AddRegexModal, AddRegexModalEvent};
 use super::settings_page::{
@@ -38,6 +38,7 @@ use crate::appearance::Appearance;
 use crate::auth::auth_manager::AuthManager;
 use crate::channel::ChannelState;
 use crate::modal::{Modal, ModalEvent, ModalViewState};
+use crate::report_if_error;
 use crate::settings::{CustomSecretRegex, PrivacySettings, RegexDisplayInfo};
 use crate::settings_view::privacy::AddRegexModalViewState;
 use crate::settings_view::render_body_item_label;
@@ -50,7 +51,6 @@ use crate::ui_components::buttons::icon_button;
 use crate::ui_components::icons::Icon;
 use crate::util::links::PRIVACY_POLICY_URL;
 use crate::view_components::{Dropdown, DropdownItem};
-use crate::report_if_error;
 use crate::UserWorkspaces;
 
 const FONT_SIZE: f32 = 12.;
@@ -75,8 +75,7 @@ const TELEMETRY_DESCRIPTION: &str =
     certain console interactions to improve Cute's AI capabilities.";
 const TELEMETRY_FREE_TIER_NOTE: &str =
     "On the free tier, analytics must be enabled to use AI features.";
-const TELEMETRY_DOCS_URL: &str =
-    "https://github.com/linuxhex/cute/docs/privacy#telemetry";
+const TELEMETRY_DOCS_URL: &str = "https://github.com/linuxhex/cute/docs/privacy#telemetry";
 
 const DATA_MANAGEMENT_TITLE: &str = "Manage your data";
 const DATA_MANAGEMENT_DESCRIPTION: &str =
@@ -237,7 +236,6 @@ impl PrivacyPageView {
         let safe_mode_settings = SafeModeSettings::handle(ctx);
         let new_value = { !*safe_mode_settings.as_ref(ctx).safe_mode_enabled.value() };
 
-
         ctx.update_model(&safe_mode_settings, move |safe_mode_settings, ctx| {
             report_if_error!(safe_mode_settings
                 .safe_mode_enabled
@@ -291,8 +289,6 @@ impl PrivacyPageView {
         });
         ctx.notify();
     }
-
-
 
     fn queue_regex_removal(&mut self, idx: usize, ctx: &mut ViewContext<Self>) {
         // Check if this removal is already pending
@@ -1543,8 +1539,6 @@ impl SettingsWidget for CrashReportsWidget {
             .finish()
     }
 }
-
-
 
 #[derive(Default)]
 struct DataManagementWidget {

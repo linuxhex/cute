@@ -12,9 +12,9 @@ use crate::local_storage_types::{
     GenericStringObjectUniqueKey, ObjectType, Revision,
 };
 // Import cloud stub types for removed CuteDrive functionality
-use crate::{CuteDriveItem, CloudObjectTypeAndId};
 use crate::persistence::ModelEvent;
 use crate::server::ids::SyncId;
+use crate::{CloudObjectTypeAndId, CuteDriveItem};
 
 /// A trait that generic string-based objects should implement.
 pub trait CloudStringObject: CloudObject + Send + Sync {

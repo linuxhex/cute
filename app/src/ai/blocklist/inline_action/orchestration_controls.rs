@@ -10,8 +10,6 @@ use std::collections::HashMap;
 
 use ai::agent::action::RunAgentsExecutionMode;
 use ai::agent::orchestration_config::{OrchestrationConfig, OrchestrationExecutionMode};
-use pathfinder_color::ColorU;
-use pathfinder_geometry::vector::{vec2f, Vector2F};
 use cute_cli::agent::Harness;
 use cute_core::ui::theme::Fill;
 use cuteui::elements::{
@@ -27,6 +25,8 @@ use cuteui::{
     AfterLayoutContext, AppContext, Element, EventContext, LayoutContext, PaintContext,
     SingletonEntity, SizeConstraint, View, ViewContext, ViewHandle,
 };
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::{vec2f, Vector2F};
 
 use crate::ai::auth_secret_types::auth_secret_types_for_harness;
 use crate::ai::blocklist::inline_action::host_picker::HostPicker;
@@ -652,14 +652,10 @@ pub fn populate_harness_picker<A: OrchestrationControlAction, V: View>(
         let harnesses = availability.available_harnesses();
 
         let resolve_entry_harness = |harness: Harness, display_name: &str| match harness {
-            Harness::Unknown => [
-                Harness::Claude,
-                Harness::Qoder,
-                Harness::Codex,
-            ]
-            .into_iter()
-            .find(|candidate| harness_display::display_name(*candidate) == display_name)
-            .unwrap_or(Harness::Unknown),
+            Harness::Unknown => [Harness::Claude, Harness::Qoder, Harness::Codex]
+                .into_iter()
+                .find(|candidate| harness_display::display_name(*candidate) == display_name)
+                .unwrap_or(Harness::Unknown),
             harness => harness,
         };
 
@@ -1507,7 +1503,8 @@ pub fn sync_picker_selections<A: OrchestrationControlAction, V: View>(
             } else {
                 dropdown.set_disabled(ctx_dropdown);
             }
-            let target = Harness::parse_orchestration_harness(&harness_type).unwrap_or(Harness::Claude);
+            let target =
+                Harness::parse_orchestration_harness(&harness_type).unwrap_or(Harness::Claude);
             // Use the server-provided display_name from HarnessAvailabilityModel
             // so the selection matches the labels (which also use display_name).
             let display = HarnessAvailabilityModel::as_ref(ctx_dropdown)
@@ -1560,7 +1557,6 @@ pub fn sync_picker_selections<A: OrchestrationControlAction, V: View>(
         });
     }
 }
-
 
 // ── Adaptive picker layout ──────────────────────────────────────────
 

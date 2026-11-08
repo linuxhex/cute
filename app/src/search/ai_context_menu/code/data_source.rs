@@ -8,13 +8,6 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use ai::index::Symbol;
-use fuzzy_match::FuzzyMatchResult;
-#[cfg(not(target_family = "wasm"))]
-use instant::Instant;
-#[cfg(not(target_family = "wasm"))]
-use itertools::Itertools;
-#[cfg(not(target_family = "wasm"))]
-use repo_metadata::repositories::DetectedRepositories;
 #[cfg(not(target_family = "wasm"))]
 use cute_util::local_or_remote_path::LocalOrRemotePath;
 use cuteui::AppContext;
@@ -22,6 +15,13 @@ use cuteui::AppContext;
 use cuteui::ModelSpawner;
 #[cfg(not(target_family = "wasm"))]
 use cuteui::SingletonEntity;
+use fuzzy_match::FuzzyMatchResult;
+#[cfg(not(target_family = "wasm"))]
+use instant::Instant;
+#[cfg(not(target_family = "wasm"))]
+use itertools::Itertools;
+#[cfg(not(target_family = "wasm"))]
+use repo_metadata::repositories::DetectedRepositories;
 
 #[cfg(not(target_family = "wasm"))]
 use super::search_item::CodeSearchItem;
@@ -407,4 +407,3 @@ fn fuzzy_match_symbol_with_type(code_symbol: &CodeSymbol, query: &str) -> FuzzyM
         FuzzyMatchResult::no_match()
     }
 }
-

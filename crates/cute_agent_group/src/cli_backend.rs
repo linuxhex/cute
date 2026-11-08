@@ -103,12 +103,39 @@ impl CliBackend for TraeBackend {
     }
 }
 
+/// OpenBot backend。
+///
+/// OpenBot 没有独立二进制，agent 进程通过 Claude Code SDK 启动
+/// （`CLAUDE_AGENT_SDK_CLIENT_APP=openbot` / `CLAUDE_CODE_ENTRYPOINT=openbot`），
+/// 因此这里复用 `claude` 可执行文件，但在 spawn 时注入 OpenBot 的 SDK 标识，
+/// 让 cute 的多 Agent 面板能把这类会话识别为 OpenBot 来源。
+///
+/// 注意：本 trait 只负责构造参数，env 注入在调用方 `run_agent_cli` 的
+/// `Command` 构造处按 `harness_type == "openbot"` 统一设置。
+pub struct OpenBotBackend;
+impl CliBackend for OpenBotBackend {
+    fn binary(&self) -> &str {
+        "claude"
+    }
+    fn build_args(&self, prompt: &str, bypass: bool) -> Vec<String> {
+        // 与 Claude 完全相同的 one-shot 参数；OpenBot 的差异仅在 SDK 标识（env）。
+        let mut args = vec!["-p".to_string()];
+        if bypass {
+            args.push("--permission-mode".to_string());
+            args.push("bypassPermissions".to_string());
+        }
+        args.push(prompt.to_string());
+        args
+    }
+}
+
 /// 按成员的 harness_type 选后端。
 /// 未知类型默认回落 claude（最通用）。
 pub fn backend_for(harness_type: &str) -> Box<dyn CliBackend> {
     match harness_type {
         "codex" => Box::new(CodexBackend),
         "trae" => Box::new(TraeBackend),
+        "openbot" => Box::new(OpenBotBackend),
         _ => Box::new(ClaudeBackend),
     }
 }

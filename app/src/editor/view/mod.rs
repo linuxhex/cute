@@ -19,6 +19,34 @@ use anyhow::Result;
 use async_fs;
 use base64::engine::general_purpose;
 use base64::Engine as _;
+use cute_completer::completer::Description;
+use cute_core::safe_error;
+use cute_core::semantic_selection::SemanticSelection;
+use cute_editor::editor::NavigationKey;
+use cute_util::path::ShellFamily;
+use cute_util::user_input::UserInput;
+use cuteui::accessibility::{AccessibilityContent, ActionAccessibilityContent, CuteA11yRole};
+use cuteui::actions::StandardAction;
+use cuteui::clipboard::ClipboardContent;
+use cuteui::elements::{
+    ChildView, Container, CornerRadius, CrossAxisAlignment, Flex, Hoverable, MainAxisSize,
+    MouseStateHandle, ParentElement, Radius, Shrinkable, DEFAULT_UI_LINE_HEIGHT_RATIO,
+};
+use cuteui::fonts::{Cache as FontCache, FamilyId, Properties, Weight};
+use cuteui::keymap::{EditableBinding, FixedBinding, Keystroke, PerPlatformKeystroke};
+use cuteui::platform::{Cursor, FilePickerConfiguration, OperatingSystem};
+use cuteui::r#async::{SpawnedFutureHandle, Timer};
+use cuteui::text::word_boundaries::WordBoundariesPolicy;
+use cuteui::text::TextBuffer;
+use cuteui::text_layout::TextStyle;
+use cuteui::ui_components::button::ButtonTooltipPosition;
+use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use cuteui::windowing::WindowManager;
+use cuteui::{
+    elements, windowing, AppContext, BlurContext, CursorInfo, Element, Entity, EntityId,
+    FocusContext, ModelAsRef, ModelContext, ModelHandle, SingletonEntity, TypedActionView, View,
+    ViewContext, ViewHandle, WindowId,
+};
 use element::CommandXRayMouseStateHandle;
 use figma_utils::is_figma_png;
 use itertools::{Either, Itertools};
@@ -45,34 +73,6 @@ use vim::vim::{
 use vim::{
     vim_a_block, vim_a_paragraph, vim_a_quote, vim_a_word, vim_inner_block, vim_inner_paragraph,
     vim_inner_quote, vim_inner_word, vim_word_iterator_from_offset,
-};
-use cute_completer::completer::Description;
-use cute_core::semantic_selection::SemanticSelection;
-use cute_core::safe_error;
-use cute_editor::editor::NavigationKey;
-use cute_util::path::ShellFamily;
-use cute_util::user_input::UserInput;
-use cuteui::accessibility::{AccessibilityContent, ActionAccessibilityContent, CuteA11yRole};
-use cuteui::actions::StandardAction;
-use cuteui::clipboard::ClipboardContent;
-use cuteui::elements::{
-    ChildView, Container, CornerRadius, CrossAxisAlignment, Flex, Hoverable, MainAxisSize,
-    MouseStateHandle, ParentElement, Radius, Shrinkable, DEFAULT_UI_LINE_HEIGHT_RATIO,
-};
-use cuteui::fonts::{Cache as FontCache, FamilyId, Properties, Weight};
-use cuteui::keymap::{EditableBinding, FixedBinding, Keystroke, PerPlatformKeystroke};
-use cuteui::platform::{Cursor, FilePickerConfiguration, OperatingSystem};
-use cuteui::r#async::{SpawnedFutureHandle, Timer};
-use cuteui::text::word_boundaries::WordBoundariesPolicy;
-use cuteui::text::TextBuffer;
-use cuteui::text_layout::TextStyle;
-use cuteui::ui_components::button::ButtonTooltipPosition;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::windowing::WindowManager;
-use cuteui::{
-    elements, windowing, AppContext, BlurContext, CursorInfo, Element, Entity, EntityId,
-    FocusContext, ModelAsRef, ModelContext, ModelHandle, SingletonEntity, TypedActionView, View,
-    ViewContext, ViewHandle, WindowId,
 };
 /// The editor interfaces that we publicly expose to consumers.
 /// This should be a very limited set; if you need to add something here,
@@ -2973,7 +2973,6 @@ impl EditorView {
                             item_count: _,
                             query_length: _,
                         } => {
-
                             ctx.emit(Event::SetAIContextMenuOpen(false));
                             ctx.focus_self();
                             ctx.notify();
@@ -2983,7 +2982,6 @@ impl EditorView {
                             item_count: _,
                             query_length: _,
                         } => {
-
                             ctx.emit(Event::AcceptAIContextMenuItem(action.clone()));
                             ctx.focus_self();
                             ctx.notify();
@@ -5057,7 +5055,6 @@ impl EditorView {
         }
 
         let _is_udi_enabled = InputSettings::as_ref(ctx).is_universal_developer_input_enabled(ctx);
-
 
         self.process_attached_images_future_handle = Some(ctx.spawn(
             async move {
@@ -8566,4 +8563,3 @@ pub fn position_id_for_cursor(editor_view_id: EntityId) -> String {
 pub fn position_id_for_first_cursor(editor_view_id: EntityId) -> String {
     format!("editor:first_cursor_{editor_view_id}")
 }
-

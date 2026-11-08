@@ -1,6 +1,6 @@
+use cuteui::{AppContext, SingletonEntity};
 use itertools::Itertools;
 use serde::{Deserialize, Serialize};
-use cuteui::{AppContext, SingletonEntity};
 
 use super::current_prompt::CurrentPrompt;
 use super::prompt::Prompt;

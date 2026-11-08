@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 
+use cute_core::features::FeatureFlag;
+use cuteui::{Entity, ModelContext, SingletonEntity};
 use serde::Serialize;
 use strum::IntoEnumIterator;
 use strum_macros::{EnumDiscriminants, EnumIter};
-use cute_core::features::FeatureFlag;
-use cuteui::{Entity, ModelContext, SingletonEntity};
 
 #[cfg(target_os = "macos")]
 use super::config::HotkeyError;
@@ -91,8 +91,7 @@ impl ImportedConfigModel {
                         config.hotkey_mode.setting,
                         Err(HotkeyError::MultipleHotkeys)
                     )
-                }) {
-                }
+                }) {}
             }
         }
     }

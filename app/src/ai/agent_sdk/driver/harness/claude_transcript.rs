@@ -19,10 +19,10 @@ use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
+use cute_core::safe_warn;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
-use cute_core::safe_warn;
 
 use super::json_utils::entries_to_jsonl;
 use crate::ai::agent::conversation::AIConversationId;
@@ -340,4 +340,3 @@ pub(crate) fn read_jsonl(path: &Path) -> Result<Vec<Value>> {
     }
     Ok(entries)
 }
-

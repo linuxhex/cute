@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 use std::path::Path;
 
+use cute_core::ui::theme::AnsiColorIdentifier;
 use settings::macros::define_settings_group;
 use settings::{RespectUserSyncSetting, SupportedPlatforms, SyncToCloud};
-use cute_core::ui::theme::AnsiColorIdentifier;
 
 #[derive(
     Default,
@@ -560,4 +560,3 @@ define_settings_group!(TabSettings, settings: [
     close_button_position: TabCloseButtonPosition,
     directory_tab_colors: DirectoryTabColors,
 ]);
-

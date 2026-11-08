@@ -5,8 +5,8 @@ use crate::context_chips::{agent_footer_available_chips, available_chips, Contex
 use crate::features::FeatureFlag;
 // 已注释：清理 shared_session 共享会话功能，使用 stub 类型
 // use crate::terminal::shared_session::SharedSessionStatus;
-use crate::SharedSessionStatus;
 use crate::ui_components::icons::Icon;
+use crate::SharedSessionStatus;
 
 /// Declares which footer(s) a toolbar item is available in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

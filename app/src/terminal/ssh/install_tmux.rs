@@ -1,6 +1,5 @@
 use std::rc::Rc;
 
-use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
 use cute_core::ui::theme::CuteTheme;
 use cuteui::elements::{
     Border, Container, CrossAxisAlignment, Flex, FormattedTextElement, HighlightedHyperlink,
@@ -12,16 +11,17 @@ use cuteui::{
     AppContext, BlurContext, Element, Entity, FocusContext, SingletonEntity, TypedActionView, View,
     ViewContext,
 };
+use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
 
 use crate::ai::blocklist::inline_action::requested_action::{ENTER_KEYSTROKE, ESCAPE_KEYSTROKE};
 use crate::ai::blocklist::inline_action::requested_script::{
     self, RequestedScriptMouseStates, RequestedScriptStatus, TitledScript,
 };
 use crate::appearance::Appearance;
-use crate::terminal::model::ansi::SystemDetails;
-use crate::terminal::model::escape_sequences;
 use crate::terminal::cuteify::render;
 use crate::terminal::cuteify::settings::CuteifySettings;
+use crate::terminal::model::ansi::SystemDetails;
+use crate::terminal::model::escape_sequences;
 use crate::ui_components::blended_colors;
 use crate::ui_components::icons::Icon as UiIcon;
 

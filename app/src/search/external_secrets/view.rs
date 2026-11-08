@@ -1,8 +1,6 @@
 use std::collections::HashSet;
 use std::ops::Range;
 
-use itertools::Itertools;
-use lazy_static::lazy_static;
 use cuteui::elements::{
     Align, ConstrainedBox, Container, CornerRadius, Dismiss, Empty, Fill, Flex, ParentElement,
     Radius, SavePosition, ScrollStateHandle, Scrollable, ScrollableElement, Shrinkable,
@@ -14,6 +12,8 @@ use cuteui::{
     AppContext, Element, Entity, FocusContext, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle, WeakViewHandle,
 };
+use itertools::Itertools;
+use lazy_static::lazy_static;
 
 use crate::appearance::Appearance;
 use crate::external_secrets::ExternalSecret;
@@ -363,8 +363,8 @@ impl TypedActionView for ExternalSecretsMenu {
 }
 
 pub mod styles {
-    use pathfinder_color::ColorU;
     use cuteui::elements::{Border, DropShadow, ScrollbarWidth};
+    use pathfinder_color::ColorU;
 
     use crate::appearance::Appearance;
     use crate::themes::theme::Fill;

@@ -97,7 +97,6 @@ impl PaneContent for BranchSelectorPane {
             BranchSelectorViewEvent::ViewFileHistory { file_path } => {
                 pane_group.handle_view_file_history(file_path.clone(), ctx);
             }
-
         });
     }
 

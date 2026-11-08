@@ -14,7 +14,6 @@
 
 use std::path::Path;
 
-use fuzzy_match::FuzzyMatchResult;
 use cute_core::ui::theme::Fill;
 use cuteui::elements::{
     Container, CrossAxisAlignment, Flex, Highlight, MainAxisSize, ParentElement, Shrinkable, Text,
@@ -22,6 +21,7 @@ use cuteui::elements::{
 use cuteui::fonts::{Properties, Weight};
 use cuteui::text_layout::{ClipConfig, ClipDirection, ClipStyle};
 use cuteui::{AppContext, Element, SingletonEntity};
+use fuzzy_match::FuzzyMatchResult;
 
 use crate::appearance::Appearance;
 use crate::search::ai_context_menu::safe_truncate;

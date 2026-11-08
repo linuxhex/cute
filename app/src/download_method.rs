@@ -12,7 +12,6 @@ pub fn determine_and_report(_auth_state: Arc<AuthState>, executor: Arc<Backgroun
     executor
         .spawn(async move {
             let _download_source = check_download_source().await;
-
         })
         .detach();
 }

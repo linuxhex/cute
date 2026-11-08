@@ -10,8 +10,6 @@ use pathfinder_geometry::rect::RectF;
 use pathfinder_geometry::vector::{vec2f, Vector2F};
 use serde::{Deserialize, Serialize};
 
-use settings::Setting as _;
-use url::Url;
 use cute_core::context_flag::ContextFlag;
 use cute_core::user_preferences::GetUserPreferences as _;
 use cuteui::elements::{
@@ -27,23 +25,26 @@ use cuteui::{
     NextNewWindowsHasThisWindowsBoundsUponClose, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle, WindowId,
 };
+use settings::Setting as _;
+use url::Url;
 
 use crate::ai::agent::api::ServerConversationToken;
 use crate::ai::blocklist::SerializedBlockListItem;
 use crate::app_state::{AppState, PaneUuid, WindowSnapshot};
 use crate::appearance::Appearance;
 // Cloud model and drive object imports enabled for local version
-use crate::local_storage_types::OpenCuteDriveObjectSettings;
 use crate::interval_timer::IntervalTimer;
 use crate::launch_configs::launch_config;
 use crate::linear::LinearIssueWork;
+use crate::local_storage_types::OpenCuteDriveObjectSettings;
 use crate::pane_group::{NewTerminalOptions, PanesLayout};
 use crate::persistence::ModelEvent;
 // use crate::server::cloud_objects::update_manager::UpdateManager;
 use crate::server::ids::SyncId;
 use crate::server::server_api::{ServerApi, ServerApiProvider};
 use crate::server::telemetry::LaunchConfigUiLocation;
-use crate::settings::{QuakeModeSettings};
+use crate::session_ids::SessionId as SharedSessionId;
+use crate::settings::QuakeModeSettings;
 use crate::settings_view::{flags, SettingsSection};
 use crate::terminal::available_shells::AvailableShell;
 use crate::terminal::general_settings::GeneralSettings;
@@ -56,8 +57,9 @@ use crate::util::bindings::{self, is_binding_pty_compliant};
 use crate::util::traffic_lights::{traffic_light_data, TrafficLightData, TrafficLightMouseStates};
 use crate::window_settings::WindowSettings;
 use crate::workspace::{PaneViewLocator, Workspace, WorkspaceAction, WorkspaceRegistry};
-use crate::{ChannelState, GlobalResourceHandles, GlobalResourceHandlesProvider, UpdateQuakeModeEventArg};
-use crate::session_ids::SessionId as SharedSessionId;
+use crate::{
+    ChannelState, GlobalResourceHandles, GlobalResourceHandlesProvider, UpdateQuakeModeEventArg,
+};
 
 const WINDOW_TITLE: &str = "Cute";
 
@@ -65,8 +67,6 @@ lazy_static! {
     static ref FALLBACK_WINDOW_SIZE: Vector2F = vec2f(800.0, 600.0);
     static ref QUAKE_STATE: Arc<Mutex<Option<QuakeModeState>>> = Arc::new(Mutex::new(None));
 }
-
-
 
 #[derive(Debug, Clone)]
 enum WindowState {
@@ -439,7 +439,6 @@ fn open_launch_config(arg: &OpenLaunchConfigArg, ctx: &mut AppContext) {
             );
         }
     }
-
 }
 
 fn send_feedback(_: &(), ctx: &mut AppContext) {
@@ -808,8 +807,7 @@ fn create_environment_and_run(arg: &CreateEnvironmentArg, ctx: &mut AppContext) 
 fn open_settings_page_in_new_window(section: &SettingsSection, ctx: &mut AppContext) {
     let root_handle = open_new_window_get_handles(None, ctx).1;
     root_handle.update(ctx, |root_view, ctx| {
-        let AuthOnboardingState::Terminal(workspace_view_handle) =
-            &root_view.auth_onboarding_state;
+        let AuthOnboardingState::Terminal(workspace_view_handle) = &root_view.auth_onboarding_state;
         let window_id = ctx.window_id();
         ctx.dispatch_typed_action_for_view(
             window_id,
@@ -826,8 +824,7 @@ fn open_mcp_settings_in_new_window(args: &OpenMCPSettingsArgs, ctx: &mut AppCont
     let _autoinstall = args.autoinstall.clone();
     let root_handle = open_new_window_get_handles(None, ctx).1;
     root_handle.update(ctx, |root_view, ctx| {
-        let AuthOnboardingState::Terminal(workspace_view_handle) =
-            &root_view.auth_onboarding_state;
+        let AuthOnboardingState::Terminal(workspace_view_handle) = &root_view.auth_onboarding_state;
         // let initial_load_complete = UpdateManager::as_ref(ctx).initial_load_complete();
         workspace_view_handle.update(ctx, |_, _ctx| {
             // Simplified: directly open MCP servers page without waiting
@@ -847,8 +844,7 @@ fn open_mcp_settings_in_new_window(args: &OpenMCPSettingsArgs, ctx: &mut AppCont
 fn open_codex_in_new_window(_: &(), ctx: &mut AppContext) {
     let root_handle = open_new_window_get_handles(None, ctx).1;
     root_handle.update(ctx, |root_view, _ctx| {
-        let AuthOnboardingState::Terminal(workspace_view_handle) =
-            &root_view.auth_onboarding_state;
+        let AuthOnboardingState::Terminal(workspace_view_handle) = &root_view.auth_onboarding_state;
         // Cute: Codex modal removed in local version
         let _ = workspace_view_handle;
     });
@@ -859,15 +855,12 @@ fn open_linear_issue_work_in_new_window(args: &LinearIssueWork, ctx: &mut AppCon
     let (_, root_handle) = open_new_window_get_handles(None, ctx);
     let args = args.clone();
     root_handle.update(ctx, |root_view, ctx| {
-        let AuthOnboardingState::Terminal(workspace_view_handle) =
-            &root_view.auth_onboarding_state;
+        let AuthOnboardingState::Terminal(workspace_view_handle) = &root_view.auth_onboarding_state;
         workspace_view_handle.update(ctx, |workspace, ctx| {
             workspace.open_linear_issue_work(&args, ctx);
         });
     });
 }
-
-
 
 /// Opens a new window with a file-based notebook open.
 fn open_new_with_file_notebook(arg: &PathBuf, ctx: &mut AppContext) {
@@ -1114,7 +1107,6 @@ fn toggle_quake_mode_window(global_resource_handles: &GlobalResourceHandles, ctx
     let state = get_quake_mode_state(ctx);
     match state {
         None => {
-
             let config = quake_mode_config(
                 &KeysSettings::as_ref(ctx)
                     .quake_mode_settings
@@ -1163,7 +1155,6 @@ fn toggle_quake_mode_window(global_resource_handles: &GlobalResourceHandles, ctx
             });
         }
         Some(state) if matches!(state.window_state, WindowState::Hidden) => {
-
             // If quake mode does not have a set pin screen -- move it to the current active screen.
             if KeysSettings::as_ref(ctx)
                 .quake_mode_settings
@@ -1656,8 +1647,6 @@ impl RootView {
         true
     }
 
-
-
     pub fn focus(&mut self, ctx: &mut ViewContext<Self>) -> bool {
         let AuthOnboardingState::Terminal(workspace) = &self.auth_onboarding_state;
         ctx.focus(workspace);
@@ -1707,12 +1696,10 @@ impl View for RootView {
 
         let child = match &self.auth_onboarding_state {
             #[cfg(target_family = "wasm")]
-            AuthOnboardingState::WebImport(_) => {
-                self.web_handoff_view.as_ref().map_or_else(
-                    || ChildView::new(&get_workspace_view()).finish(),
-                    |view| ChildView::new(view).finish(),
-                )
-            }
+            AuthOnboardingState::WebImport(_) => self.web_handoff_view.as_ref().map_or_else(
+                || ChildView::new(&get_workspace_view()).finish(),
+                |view| ChildView::new(view).finish(),
+            ),
             AuthOnboardingState::Terminal(workspace) => ChildView::new(workspace).finish(),
         };
 
@@ -1800,4 +1787,3 @@ impl WorkspaceArgs {
         })
     }
 }
-

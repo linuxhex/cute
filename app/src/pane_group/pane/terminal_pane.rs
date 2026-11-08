@@ -45,12 +45,9 @@ use crate::server::server_api::ai::{SpawnAgentRequest, UserQueryMode};
 #[cfg(not(target_family = "wasm"))]
 use crate::server::server_api::ServerApiProvider;
 // Session navigation types are now exported from crate root
-use crate::SessionNavigationData;
-use crate::SessionSource;
+use crate::local_storage_types::{IsSharedSessionCreator, SharedSessionSource};
 use crate::terminal::cli_agent_sessions::CLIAgentSessionsModel;
 use crate::terminal::general_settings::GeneralSettings;
-use crate::SharedSessionStatus;
-use crate::local_storage_types::{IsSharedSessionCreator, SharedSessionSource};
 use crate::terminal::view::ambient_agent::should_disable_snapshot;
 use crate::terminal::view::Event;
 use crate::terminal::{TerminalManager, TerminalView};
@@ -58,6 +55,9 @@ use crate::view_components::ToastFlavor;
 use crate::workspace::sync_inputs::SyncedInputState;
 use crate::workspace::WorkspaceRegistry;
 use crate::AIExecutionProfilesModel;
+use crate::SessionNavigationData;
+use crate::SessionSource;
+use crate::SharedSessionStatus;
 // Imports below are only consumed by the non-wasm `launch_local_*_child`
 // dispatch helpers; gating them keeps the wasm build warning-clean.
 #[cfg(not(target_family = "wasm"))]
@@ -67,7 +67,6 @@ use crate::{
         create_hidden_child_agent_conversation, HiddenChildAgentConversation,
         HiddenChildAgentConversationRequest, HiddenChildAgentTaskContext,
     },
-    
 };
 
 pub type TerminalPaneView = PaneView<TerminalView>;
@@ -1076,7 +1075,7 @@ fn handle_terminal_view_event(
             Event::ToggleCodeReviewPane(arg) => {
                 ctx.emit(pane_group::Event::ToggleCodeReviewPane(arg.clone()));
             }
-            
+
             Event::FocusSession => {
                 group.focus_pane(terminal_pane_id.into(), true, ctx);
                 ctx.emit(pane_group::Event::FocusPaneGroup);
@@ -1925,14 +1924,18 @@ fn launch_remote_child(
         .as_ref()
         .filter(|name| !name.trim().is_empty())
         .and_then(|name| match orchestration_harness {
-            Harness::Claude => Some(crate::ai::ambient_agent_types::task::HarnessAuthSecretsConfig {
-                claude_auth_secret_name: Some(name.clone()),
-                codex_auth_secret_name: None,
-            }),
-            Harness::Codex => Some(crate::ai::ambient_agent_types::task::HarnessAuthSecretsConfig {
-                claude_auth_secret_name: None,
-                codex_auth_secret_name: Some(name.clone()),
-            }),
+            Harness::Claude | Harness::OpenBot => Some(
+                crate::ai::ambient_agent_types::task::HarnessAuthSecretsConfig {
+                    claude_auth_secret_name: Some(name.clone()),
+                    codex_auth_secret_name: None,
+                },
+            ),
+            Harness::Codex => Some(
+                crate::ai::ambient_agent_types::task::HarnessAuthSecretsConfig {
+                    claude_auth_secret_name: None,
+                    codex_auth_secret_name: Some(name.clone()),
+                },
+            ),
             Harness::Qoder | Harness::Cursor | Harness::Unknown => None,
         });
     let _spawn_request = SpawnAgentRequest {
@@ -1975,7 +1978,9 @@ fn launch_remote_child(
                 // TODO: Implement spawn_agent_with_request when AmbientAgentViewModel is fully implemented
                 // Currently AmbientAgentViewModel is a stub and doesn't have spawn_agent_with_request method
                 // model.spawn_agent_with_request(spawn_request, ctx);
-                log::warn!("spawn_agent_with_request not implemented in AmbientAgentViewModel stub");
+                log::warn!(
+                    "spawn_agent_with_request not implemented in AmbientAgentViewModel stub"
+                );
             });
         } else {
             log::error!("Remote StartAgent child pane missing ambient agent view model");
@@ -2003,8 +2008,6 @@ fn handle_ai_history_event(
     use crate::ai::blocklist::{
         AIQueryHistoryOutputStatus, PersistedAIInput, PersistedAIInputType,
     };
-    
-    
 
     if event
         .terminal_view_id()
@@ -2135,4 +2138,3 @@ fn handle_ai_history_event(
         | BlocklistAIHistoryEvent::LocalSharedSessionEstablished { .. } => (),
     }
 }
-

@@ -5,10 +5,10 @@ use std::time::Duration;
 
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
+use cuteui::r#async::Timer;
 use futures::future::Either;
 use futures::StreamExt;
 use instant::Instant;
-use cuteui::r#async::Timer;
 
 use crate::server::retry_strategies::is_transient_http_error;
 use crate::server::server_api::ai::AgentRunEvent;

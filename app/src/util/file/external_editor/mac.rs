@@ -2,13 +2,13 @@ use std::fmt::Write;
 use std::path::Path;
 
 use command::r#async::Command;
+use cute_core::channel::ChannelState;
+use cute_core::AppId;
+use cuteui::ApplicationBundleInfo;
 use instant::Instant;
 use objc2::rc::{autoreleasepool, Retained};
 use objc2_app_kit::NSWorkspace;
 use objc2_foundation::{NSBundle, NSString, NSURL};
-use cute_core::channel::ChannelState;
-use cute_core::AppId;
-use cuteui::ApplicationBundleInfo;
 
 use super::*;
 
@@ -394,4 +394,3 @@ fn get_default_app_bundle_for_file(file_path: &NSString) -> Option<Retained<NSSt
     let app_bundle = NSBundle::bundleWithURL(&app_url)?;
     app_bundle.bundleIdentifier()
 }
-

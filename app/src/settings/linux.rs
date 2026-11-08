@@ -1,6 +1,6 @@
+use cuteui::platform::linux;
 use settings::macros::define_settings_group;
 use settings::{SupportedPlatforms, SyncToCloud};
-use cuteui::platform::linux;
 
 define_settings_group!(LinuxAppConfiguration,
     settings: [

@@ -1,12 +1,9 @@
 use std::path::{Path, PathBuf};
 
 use ai::api_keys::{ApiKeyManager, ApiKeyManagerEvent};
-use itertools::Itertools;
-use regex::Regex;
-use thousands::Separable;
 use cuteui::elements::{
-    Align, ChildView, ClippedScrollStateHandle, ClippedScrollable,
-    Container, Flex, MouseStateHandle, ParentElement, ScrollbarWidth,
+    Align, ChildView, ClippedScrollStateHandle, ClippedScrollable, Container, Flex,
+    MouseStateHandle, ParentElement, ScrollbarWidth,
 };
 use cuteui::ui_components::slider::SliderStateHandle;
 use cuteui::ui_components::switch::SwitchStateHandle;
@@ -14,6 +11,9 @@ use cuteui::{
     AppContext, Element, Entity, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle,
 };
+use itertools::Itertools;
+use regex::Regex;
+use thousands::Separable;
 
 use crate::ai::blocklist::BlocklistAIPermissions;
 use crate::ai::execution_profiles::model_menu_items::available_model_menu_items;
@@ -24,9 +24,7 @@ use crate::ai::execution_profiles::{
     AIExecutionProfile, AIExecutionProfileAppExt as _, ActionPermission, RunAgentsPermission,
     WriteToPtyPermission,
 };
-use crate::ai::llms::{
-    LLMContextWindow, LLMId, LLMInfo, LLMPreferences, LLMPreferencesEvent,
-};
+use crate::ai::llms::{LLMContextWindow, LLMId, LLMInfo, LLMPreferences, LLMPreferencesEvent};
 use crate::ai::paths::host_native_absolute_path;
 use crate::editor::{
     EditorView, Event as EditorEvent, InteractionState, SingleLineEditorOptions, TextOptions,
@@ -1412,7 +1410,6 @@ fn initial_context_window_display_value(
 }
 
 mod ui_helpers;
-
 
 impl View for ExecutionProfileEditorView {
     fn ui_name() -> &'static str {

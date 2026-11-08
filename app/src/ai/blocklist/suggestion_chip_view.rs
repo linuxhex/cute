@@ -1,18 +1,18 @@
-use pathfinder_color::ColorU;
 use cute_core::ui::appearance::Appearance;
 use cute_core::ui::theme::Fill;
 use cuteui::elements::{Align, ChildView, Container, ParentElement, SavePosition, Stack};
 use cuteui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
+use pathfinder_color::ColorU;
 
 use super::suggested_agent_mode_workflow_modal::SuggestedAgentModeWorkflowAndId;
 use super::suggested_rule_modal::SuggestedRuleAndId;
 use crate::ai::agent::{SuggestedAgentModeWorkflow, SuggestedLoggingId, SuggestedRule};
 use crate::local_storage_types::model::persistence::{CloudModel, CloudModelEvent};
 use crate::local_storage_types::models::ai_fact::{AIFact, AIMemory, CloudAIFactModel};
-use crate::local_storage_types::{GenericStringObjectId};
 use crate::local_storage_types::CloudObjectTypeAndId;
+use crate::local_storage_types::GenericStringObjectId;
 // use crate::server::cloud_objects::update_manager::{
 //     ObjectOperation, OperationSuccessType, UpdateManager, UpdateManagerEvent,
 // };
@@ -215,7 +215,6 @@ impl SuggestionChipView {
         workflow: SuggestedAgentModeWorkflow,
         ctx: &mut ViewContext<Self>,
     ) -> Self {
-
         Self::listen_for_cute_drive_events(ctx);
         let sync_id = SyncId::ClientId(ClientId::default());
 
@@ -408,7 +407,6 @@ impl TypedActionView for SuggestionChipView {
                             sync_id: self.sync_id,
                         });
                     } else {
-
                         ctx.emit(
                             SuggestedChipViewEvent::ShowSuggestedAgentModeWorkflowModal {
                                 workflow_and_id: SuggestedAgentModeWorkflowAndId {

@@ -1,4 +1,4 @@
-use cute_core::ui::theme::{Fill, CuteTheme};
+use cute_core::ui::theme::{CuteTheme, Fill};
 use cute_core::ui::Icon;
 use cuteui::Element;
 

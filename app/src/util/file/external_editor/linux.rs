@@ -4,9 +4,9 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use command::blocking::Command;
-use freedesktop_desktop_entry::DesktopEntry;
 use cute_util::path::LineAndColumnArg;
 use cuteui::AppContext;
+use freedesktop_desktop_entry::DesktopEntry;
 
 use super::Editor;
 
@@ -564,4 +564,3 @@ enum DesktopExecError {
     #[error("Malformed exec call: non-terminated field code")]
     MalformedFieldCode,
 }
-

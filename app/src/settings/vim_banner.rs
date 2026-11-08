@@ -1,5 +1,5 @@
-use settings::{RespectUserSyncSetting, SupportedPlatforms, SyncToCloud};
 use cute_core::define_settings_group;
+use settings::{RespectUserSyncSetting, SupportedPlatforms, SyncToCloud};
 
 use crate::banner::BannerState;
 

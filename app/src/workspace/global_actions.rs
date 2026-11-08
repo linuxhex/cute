@@ -13,7 +13,6 @@ use crate::network::NetworkStatus;
 use crate::persistence::ModelEvent;
 use crate::root_view::OpenPath;
 
-
 use crate::terminal::alt_screen_reporting::AltScreenReporting;
 use crate::terminal::general_settings::GeneralSettings;
 use crate::undo_close::UndoCloseStack;
@@ -165,8 +164,6 @@ fn toggle_debug_network_status(_: &(), ctx: &mut AppContext) {
         me.reachability_changed(new_is_reachable, ctx)
     });
 }
-
-
 
 /// Reopens the last closed item (window or tab).
 fn undo_close(_: &(), ctx: &mut AppContext) {
