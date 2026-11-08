@@ -193,13 +193,29 @@ impl AgentSidebarView {
                                 .finish(),
                             )
                             .with_child(
-                                Text::new_inline(
-                                    time_text.clone(),
-                                    font_family,
-                                    font_size - 2.0,
-                                )
-                                .with_color(theme.sub_text_color(theme.background()).into())
-                                .finish(),
+                                Flex::row()
+                                    .with_spacing(8.0)
+                                    .with_child(
+                                        Text::new_inline(
+                                            time_text.clone(),
+                                            font_family,
+                                            font_size - 2.0,
+                                        )
+                                        .with_color(theme.sub_text_color(theme.background()).into())
+                                        .finish(),
+                                    )
+                                    .with_child(
+                                        // 设置按钮
+                                        Container::new(
+                                            Text::new_inline("⚙", font_family, font_size - 1.0)
+                                                .with_color(theme.sub_text_color(theme.background()).into())
+                                                .finish(),
+                                        )
+                                        .with_corner_radius(CornerRadius::with_all(Radius::Pixels(4.0)))
+                                        .with_uniform_padding(4.0)
+                                        .finish(),
+                                    )
+                                    .finish(),
                             )
                             .finish(),
                     )
