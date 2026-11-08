@@ -11,9 +11,9 @@ use std::collections::HashMap;
 
 use cute_cli::agent::Harness;
 use cuteui::elements::{
-    ClippedScrollStateHandle, ClippedScrollable, Container,
-    CornerRadius, CrossAxisAlignment, Element, Flex, Hoverable, MainAxisAlignment,
-    MainAxisSize, MouseStateHandle, ParentElement, Radius, ScrollbarWidth, Shrinkable, Text,
+    Border, ClippedScrollStateHandle, ClippedScrollable, Container,
+    CornerRadius, CrossAxisAlignment, Element, Empty, Flex, Hoverable, MainAxisAlignment,
+    MainAxisSize, MouseStateHandle, ParentElement, Radius, ScrollbarWidth, Shrinkable, Stack, Text,
 };
 use cuteui::platform::Cursor;
 use cuteui::{
@@ -42,6 +42,8 @@ pub enum AgentSidebarAction {
     },
     /// 创建新会话
     NewConversation,
+    /// 搜索查询变更
+    SearchQueryChanged(String),
 }
 
 /// Agent 条目数据（从 AgentConversationsModel 映射而来）
@@ -63,6 +65,7 @@ pub struct AgentSidebarView {
     pub item_mouse_states: HashMap<AgentConversationEntryId, MouseStateHandle>,
     pub new_button_mouse_state: MouseStateHandle,
     pub selected_entry_id: Option<AgentConversationEntryId>,
+    pub search_query: String,
 }
 
 impl AgentSidebarView {
@@ -73,7 +76,28 @@ impl AgentSidebarView {
             item_mouse_states: HashMap::new(),
             new_button_mouse_state: MouseStateHandle::default(),
             selected_entry_id: None,
+            search_query: String::new(),
         }
+    }
+
+    /// 获取过滤后的 agent 列表（根据搜索查询）
+    fn filtered_agents(&self) -> Vec<&AgentEntry> {
+        if self.search_query.trim().is_empty() {
+            return self.agents.iter().collect();
+        }
+
+        let query = self.search_query.to_lowercase();
+        self.agents
+            .iter()
+            .filter(|agent| {
+                agent.name.to_lowercase().contains(&query)
+                    || agent
+                        .last_message_preview
+                        .as_ref()
+                        .map(|p| p.to_lowercase().contains(&query))
+                        .unwrap_or(false)
+            })
+            .collect()
     }
 
     /// 从 AgentConversationsModel 加载真实的 agent 会话列表
@@ -161,12 +185,58 @@ impl AgentSidebarView {
             },
         ).build().finish();
 
+        // 状态指示器（在线/离线绿点）
+        let status_dot = Container::new(Empty::new().finish())
+            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(4.0)))
+            .with_background(if agent.is_active {
+                cuteui::elements::Fill::Solid(ColorU::new(34, 197, 94, 255)) // green-500
+            } else {
+                cuteui::elements::Fill::Solid(ColorU::new(156, 163, 175, 255)) // gray-400
+            })
+            .with_border(Border::all(1.5).with_border_fill(theme.background()))
+            .finish();
+
+        // 未读计数徽章
+        let unread_badge = if agent.unread_count > 0 {
+            let count_text = if agent.unread_count > 99 {
+                "99+".to_string()
+            } else {
+                agent.unread_count.to_string()
+            };
+            Container::new(
+                Text::new_inline(
+                    count_text,
+                    font_family,
+                    font_size - 3.0,
+                )
+                .with_color(ColorU::white().into())
+                .finish(),
+            )
+            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(8.0)))
+            .with_background(theme.accent())
+            .with_horizontal_padding(4.0)
+            .with_vertical_padding(2.0)
+            .finish()
+        } else {
+            Empty::new().finish()
+        };
+
         // Create the row outside the closure so Text elements live long enough
         // Text::new_inline takes impl Into<Cow<'static, str>>, so we pass owned Strings
         let row = Flex::row()
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
             .with_spacing(12.0)
-            .with_child(avatar)
+            .with_child(
+                // 头像 + 状态指示器
+                cuteui::elements::Stack::new()
+                    .with_child(avatar)
+                    .with_child(status_dot)
+                    .finish()
+            )
+            .with_child(
+                // 未读徽章
+                unread_badge
+            )
             .with_child(
                 Flex::column()
                     .with_cross_axis_alignment(CrossAxisAlignment::Start)
@@ -247,6 +317,49 @@ impl AgentSidebarView {
         .finish()
     }
 
+    fn render_search_box(&self, app: &AppContext) -> Box<dyn Element> {
+        let appearance = Appearance::as_ref(app);
+        let theme = appearance.theme();
+        let font_family = appearance.ui_font_family();
+        let font_size = appearance.ui_font_size();
+
+        let search_text = if self.search_query.is_empty() {
+            "搜索 Agent...".to_string()
+        } else {
+            self.search_query.clone()
+        };
+
+        Container::new(
+            Flex::row()
+                .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                .with_spacing(8.0)
+                .with_child(
+                    Text::new_inline("🔍", font_family, font_size)
+                        .with_color(theme.sub_text_color(theme.background()).into())
+                        .finish(),
+                )
+                .with_child(
+                    Text::new_inline(
+                        search_text,
+                        font_family,
+                        font_size,
+                    )
+                    .with_color(if self.search_query.is_empty() {
+                        theme.sub_text_color(theme.background()).into()
+                    } else {
+                        theme.main_text_color(theme.background()).into()
+                    })
+                    .finish(),
+                )
+                .finish(),
+        )
+        .with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.0)))
+        .with_background(theme.surface_overlay_1())
+        .with_horizontal_padding(8.0)
+        .with_vertical_padding(6.0)
+        .finish()
+    }
+
     fn render_new_conversation_button(&self, app: &AppContext) -> Box<dyn Element> {
         let appearance = Appearance::as_ref(app);
         let theme = appearance.theme();
@@ -315,13 +428,17 @@ impl View for AgentSidebarView {
         let font_family = appearance.ui_font_family();
         let font_size = appearance.ui_font_size();
 
+        // 搜索输入框
+        let search_box = self.render_search_box(app);
+
+        let filtered = self.filtered_agents();
         let scrollable_agents = ClippedScrollable::vertical(
             self.scroll_state.clone(),
             Flex::column()
                 .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
                 .with_spacing(4.0)
                 .with_children(
-                    self.agents
+                    filtered
                         .iter()
                         .map(|agent| self.render_agent_item(agent, app))
                         .collect::<Vec<_>>(),
@@ -375,6 +492,7 @@ impl View for AgentSidebarView {
                     )
                     .finish(),
             )
+            .with_child(search_box)
             .with_child(Shrinkable::new(1.0, scrollable_agents).finish())
             .with_child(self.render_new_conversation_button(app))
             .finish();
@@ -417,6 +535,10 @@ impl TypedActionView for AgentSidebarView {
                     "root_view:workspace_action",
                     WorkspaceAction::AddAgentTab,
                 );
+            }
+            AgentSidebarAction::SearchQueryChanged(query) => {
+                log::info!("Agent sidebar: search query changed to {:?}", query);
+                self.search_query = query.clone();
             }
         }
         ctx.notify();
