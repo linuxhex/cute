@@ -409,7 +409,7 @@ impl AgentSidebarView {
             .finish()
         })
         .on_click(|ctx, _, _| {
-            log::info!("Agent sidebar: new conversation requested");
+            log::info!("Agent sidebar: create agent requested");
             ctx.dispatch_typed_action(AgentSidebarAction::NewConversation);
         })
         .with_cursor(Cursor::PointingHand)

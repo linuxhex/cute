@@ -770,10 +770,13 @@ impl LeftPanelView {
                 }
             }
             AgentSidebarAction::NewConversation => {
-                log::info!("Left panel: new conversation requested");
+                log::info!("Left panel: create agent requested");
                 ctx.dispatch_global_action(
                     "root_view:workspace_action",
-                    WorkspaceAction::AddAgentTab,
+                    WorkspaceAction::NewTabInAgentMode {
+                        entrypoint: crate::server::telemetry::AgentModeEntrypoint::AGENT_MANAGEMENT_VIEW,
+                        zero_state_prompt_suggestion_type: None,
+                    },
                 );
             }
             AgentSidebarAction::SearchQueryChanged(query) => {
