@@ -28,7 +28,10 @@ use crate::ai::agent_conversations_model::{
 };
 use crate::appearance::Appearance;
 use crate::terminal::cli_agent::CLIAgent;
+use crate::ui_components::avatar::{Avatar, AvatarContent};
 use crate::workspace::action::WorkspaceAction;
+use cuteui::ui_components::components::UiComponentStyles;
+use cuteui::ui_components::components::UiComponent;
 
 /// Agent 侧边栏视图动作
 #[derive(Clone, Debug)]
@@ -141,41 +144,29 @@ impl AgentSidebarView {
 
         let entry_id = agent.entry_id;
         let agent_name = agent.name.clone();
-        let agent_name_first_char = agent
-            .name
-            .chars()
-            .next()
-            .map(|c| c.to_string())
-            .unwrap_or_else(|| "?".to_string());
         let avatar_color = agent.avatar_color;
         let is_active = Some(entry_id) == self.selected_entry_id
             || agent.is_active;
+
+        // 使用 Avatar 组件渲染头像（带品牌色背景的首字母）
+        let avatar = Avatar::new(
+            AvatarContent::DisplayName(agent_name.clone()),
+            UiComponentStyles {
+                height: Some(32.0),
+                width: Some(32.0),
+                border_radius: Some(CornerRadius::with_all(Radius::Pixels(16.0))),
+                background: Some(cuteui::elements::Fill::Solid(avatar_color)),
+                font_color: Some(ColorU::white()),
+                ..Default::default()
+            },
+        ).build().finish();
 
         // Create the row outside the closure so Text elements live long enough
         // Text::new_inline takes impl Into<Cow<'static, str>>, so we pass owned Strings
         let row = Flex::row()
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
             .with_spacing(12.0)
-            .with_child(
-                Container::new(
-                    Flex::row()
-                        .with_main_axis_alignment(MainAxisAlignment::Center)
-                        .with_cross_axis_alignment(CrossAxisAlignment::Center)
-                        .with_child(
-                            Text::new_inline(
-                                agent_name_first_char.clone(),
-                                font_family,
-                                font_size,
-                            )
-                            .with_color(ColorU::white().into())
-                            .finish(),
-                        )
-                        .finish(),
-                )
-                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(8.0)))
-                .with_background(cuteui::elements::Fill::Solid(avatar_color))
-                .finish(),
-            )
+            .with_child(avatar)
             .with_child(
                 Flex::column()
                     .with_cross_axis_alignment(CrossAxisAlignment::Start)
