@@ -42,20 +42,25 @@ use crate::util::openable_file_type::FileTarget;
 use crate::workspace::view::global_search::view::{
     Event as GlobalSearchViewEvent, GlobalSearchEntryFocus, GlobalSearchView,
 };
+use crate::workspace::view::agent_sidebar::{AgentSidebarView, AgentSidebarAction};
 use crate::workspace::view::{
-    LEFT_PANEL_GLOBAL_SEARCH_BINDING_NAME, LEFT_PANEL_PROJECT_EXPLORER_BINDING_NAME,
-    OPEN_GLOBAL_SEARCH_BINDING_NAME, TOGGLE_PROJECT_EXPLORER_BINDING_NAME,
+    LEFT_PANEL_AGENT_LIST_BINDING_NAME, LEFT_PANEL_GLOBAL_SEARCH_BINDING_NAME,
+    LEFT_PANEL_PROJECT_EXPLORER_BINDING_NAME, OPEN_GLOBAL_SEARCH_BINDING_NAME,
+    TOGGLE_PROJECT_EXPLORER_BINDING_NAME,
 };
 use crate::workspace::WorkspaceAction;
+use crate::ai::agent_conversations_model::AgentConversationsModel;
 
 #[derive(Default)]
 struct MouseStateHandles {
+    agent_list_button: MouseStateHandle,
     project_explorer_button: MouseStateHandle,
     global_search_button: MouseStateHandle,
 }
 
 #[derive(Clone, Debug)]
 pub enum LeftPanelAction {
+    AgentList,
     ProjectExplorer,
     GlobalSearch { entry_focus: GlobalSearchEntryFocus },
 }
@@ -74,6 +79,7 @@ pub enum LeftPanelEvent {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ToolPanelView {
+    AgentList,
     ProjectExplorer,
     GlobalSearch { entry_focus: GlobalSearchEntryFocus },
 }
@@ -139,6 +145,7 @@ pub struct LeftPanelView {
     working_directories_model: ModelHandle<WorkingDirectoriesModel>,
     is_agent_management_view_open: bool,
     panel_position: super::PanelPosition,
+    agent_sidebar_view: ViewHandle<AgentSidebarView>,
 }
 
 fn toolbelt_tooltip_keybinding(binding_names: &[&'static str], app: &AppContext) -> Option<String> {
@@ -263,6 +270,28 @@ impl LeftPanelView {
             }
         });
 
+        // Create AgentSidebarView for the AgentList panel (OpenBot-style channel list)
+        let agent_sidebar_view = ctx.add_typed_action_view(|ctx| {
+            let mut view = AgentSidebarView::new();
+            view.load_agents(ctx);
+            view
+        });
+
+        // Subscribe to AgentSidebarView events (select agent, new conversation, etc.)
+        ctx.subscribe_to_view(&agent_sidebar_view, |me, _, event, ctx| {
+            me.handle_agent_sidebar_event(event, ctx);
+        });
+
+        // Subscribe to AgentConversationsModel to refresh the agent list when conversations change
+        ctx.subscribe_to_model(
+            &AgentConversationsModel::handle(ctx),
+            |me, _, _event, ctx| {
+                me.agent_sidebar_view.update(ctx, |view, ctx| {
+                    view.load_agents(ctx);
+                });
+            },
+        );
+
         let mut view = Self {
             resizable_state_handle,
             mouse_state_handles: Default::default(),
@@ -273,6 +302,7 @@ impl LeftPanelView {
             working_directories_model,
             is_agent_management_view_open: false,
             panel_position: super::PanelPosition::Left,
+            agent_sidebar_view,
         };
         view.update_button_active_states();
 
@@ -333,6 +363,19 @@ impl LeftPanelView {
         ctx: &ViewContext<Self>,
     ) -> ToolbeltButtonConfig {
         match view {
+            ToolPanelView::AgentList => {
+                let tooltip_keybinding_names = vec![LEFT_PANEL_AGENT_LIST_BINDING_NAME];
+
+                ToolbeltButtonConfig {
+                    icon: Icon::AgentMode,
+                    active_icon: None,
+                    tooltip_text: "Agent list".to_string(),
+                    action: LeftPanelAction::AgentList,
+                    render_with_active_state: false,
+                    tooltip_keybinding: toolbelt_tooltip_keybinding(&tooltip_keybinding_names, ctx),
+                    tooltip_keybinding_names,
+                }
+            }
             ToolPanelView::ProjectExplorer => {
                 let tooltip_keybinding_names = vec![
                     LEFT_PANEL_PROJECT_EXPLORER_BINDING_NAME,
@@ -583,6 +626,9 @@ impl LeftPanelView {
 
     pub fn focus_active_view_on_entry(&mut self, ctx: &mut ViewContext<Self>) {
         match self.active_view.get() {
+            ToolPanelView::AgentList => {
+                ctx.focus(&self.agent_sidebar_view);
+            }
             ToolPanelView::ProjectExplorer => {
                 if let Some(file_tree_view) = self.active_file_tree_view(ctx) {
                     file_tree_view.update(ctx, |view, ctx| {
@@ -699,6 +745,45 @@ impl LeftPanelView {
             }
         }
     }
+
+    /// Handle events from the AgentSidebarView (agent list panel)
+    fn handle_agent_sidebar_event(
+        &mut self,
+        event: &AgentSidebarAction,
+        ctx: &mut ViewContext<Self>,
+    ) {
+        use crate::ai::agent_conversations_model::{
+            AgentConversationNavigationSubject, AgentConversationsModel,
+        };
+
+        match event {
+            AgentSidebarAction::SelectAgent { entry_id } => {
+                log::info!("Left panel: selected agent {:?}", entry_id);
+
+                // Navigate to the selected conversation
+                if let Some(open_action) = AgentConversationsModel::resolve_open_action(
+                    AgentConversationNavigationSubject::Entry(*entry_id),
+                    None,
+                    ctx,
+                ) {
+                    ctx.dispatch_global_action("root_view:workspace_action", open_action);
+                }
+            }
+            AgentSidebarAction::NewConversation => {
+                log::info!("Left panel: new conversation requested");
+                ctx.dispatch_global_action(
+                    "root_view:workspace_action",
+                    WorkspaceAction::AddAgentTab,
+                );
+            }
+            AgentSidebarAction::SearchQueryChanged(query) => {
+                log::info!("Left panel: agent search query changed to {:?}", query);
+                self.agent_sidebar_view.update(ctx, |view, ctx| {
+                    view.search_query = query.clone();
+                });
+            }
+        }
+    }
 }
 
 impl Entity for LeftPanelView {
@@ -745,6 +830,9 @@ impl LeftPanelView {
     fn update_button_active_states(&mut self) {
         for button in &mut self.toolbelt_buttons {
             button.render_with_active_state = match &button.action {
+                LeftPanelAction::AgentList => {
+                    self.active_view.get() == ToolPanelView::AgentList
+                }
                 LeftPanelAction::ProjectExplorer => {
                     self.active_view.get() == ToolPanelView::ProjectExplorer
                 }
@@ -830,6 +918,15 @@ impl LeftPanelView {
         ctx: &mut ViewContext<Self>,
     ) {
         match action {
+            LeftPanelAction::AgentList => {
+                active_view_state::set(self, ToolPanelView::AgentList, ctx);
+                if force_open {
+                    // Reload agents when force-opening
+                    self.agent_sidebar_view.update(ctx, |view, ctx| {
+                        view.load_agents(ctx);
+                    });
+                }
+            }
             LeftPanelAction::ProjectExplorer => {
                 active_view_state::set(self, ToolPanelView::ProjectExplorer, ctx);
                 if force_open {
@@ -918,6 +1015,9 @@ impl View for LeftPanelView {
         // Focus the active tool panel view on-left-panel-focus.
         if focus_ctx.is_self_focused() {
             match self.active_view.get() {
+                ToolPanelView::AgentList => {
+                    ctx.focus(&self.agent_sidebar_view);
+                }
                 ToolPanelView::ProjectExplorer => {
                     if let Some(view) = self.active_file_tree_view(ctx) {
                         ctx.focus(&view);
@@ -936,6 +1036,7 @@ impl View for LeftPanelView {
         let appearance = Appearance::as_ref(app);
 
         let mouse_state_handles = vec![
+            self.mouse_state_handles.agent_list_button.clone(),
             self.mouse_state_handles.project_explorer_button.clone(),
             self.mouse_state_handles.global_search_button.clone(),
         ];
@@ -960,6 +1061,16 @@ impl View for LeftPanelView {
         };
 
         let content_area: Box<dyn Element> = match self.active_view.get() {
+            ToolPanelView::AgentList => {
+                Shrinkable::new(
+                    1.0,
+                    Container::new(ChildView::new(&self.agent_sidebar_view).finish())
+                        .with_padding_left(2.)
+                        .with_padding_right(2.)
+                        .finish(),
+                )
+                .finish()
+            }
             ToolPanelView::ProjectExplorer => {
                 if let Some(file_tree_view) = self.active_file_tree_view(app) {
                     Shrinkable::new(

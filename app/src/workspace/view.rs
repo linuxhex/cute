@@ -510,6 +510,7 @@ pub(crate) const NEW_TERMINAL_TAB_BINDING_NAME: &str = "workspace:new_terminal_t
 pub(crate) const TOGGLE_TAB_CONFIGS_MENU_BINDING_NAME: &str = "workspace:toggle_tab_configs_menu";
 
 // Editable left panel toolbelt keybindings.
+pub(crate) const LEFT_PANEL_AGENT_LIST_BINDING_NAME: &str = "workspace:left_panel_agent_list";
 pub(crate) const LEFT_PANEL_PROJECT_EXPLORER_BINDING_NAME: &str =
     "workspace:left_panel_project_explorer";
 pub(crate) const LEFT_PANEL_GLOBAL_SEARCH_BINDING_NAME: &str = "workspace:left_panel_global_search";
@@ -917,9 +918,6 @@ pub struct Workspace {
     remove_tab_config_confirmation_dialog: ViewHandle<RemoveTabConfigConfirmationDialog>,
     // Removed: handoff_environment_creation_modal - not needed in local version
     /// Workspace-level modal hosting `AuthSecretFtuxView` for the
-    /// Agent 侧边栏 - 类似 OpenBot 的频道列表（整合进 left_panel）
-    agent_sidebar_open: bool,
-    agent_sidebar_view: ViewHandle<crate::workspace::view::agent_sidebar::AgentSidebarView>,
     /// orchestration cards' "New API key…" flow. Cloud mode renders the
     /// FTUX view inline and does not use this.
     create_auth_secret_modal: Option<ViewHandle<Modal<AuthSecretFtuxView>>>,
@@ -2673,25 +2671,7 @@ impl Workspace {
             me.handle_left_panel_event(event, ctx);
         });
 
-        // Agent 侧边栏 - 整合进现有 left_panel（OpenBot 风格频道列表）
-        let agent_sidebar_view = ctx.add_typed_action_view(|ctx| {
-            let mut view = crate::workspace::view::agent_sidebar::AgentSidebarView::new();
-            view.load_agents(ctx);
-            view
-        });
-        // 订阅 Agent 侧边栏事件（点击频道、新建会话等）
-        ctx.subscribe_to_view(&agent_sidebar_view, |me, _, event, ctx| {
-            me.handle_agent_sidebar_event(event, ctx);
-        });
-        // 订阅 AgentConversationsModel 事件，会话列表变动时刷新侧边栏
-        ctx.subscribe_to_model(
-            &AgentConversationsModel::handle(ctx),
-            move |me, _, _event, ctx| {
-                me.agent_sidebar_view.update(ctx, |view, ctx| {
-                    view.load_agents(ctx);
-                });
-            },
-        );
+        // Agent sidebar is now integrated into left_panel (see LeftPanelView::new)
 
         let right_panel_view = ctx.add_typed_action_view(|ctx| {
             RightPanelView::new(working_directories_model.clone(), ctx)
@@ -3008,8 +2988,6 @@ impl Workspace {
             right_panel_view,
             working_directories_model,
             shown_staging_banner_count: 0,
-            agent_sidebar_open: false,
-            agent_sidebar_view,
 
             #[cfg(target_family = "wasm")]
             open_in_cute_button,
@@ -5566,43 +5544,6 @@ impl Workspace {
         }
     }
 
-    /// 处理 Agent 侧边栏（频道列表）事件
-    fn handle_agent_sidebar_event(
-        &mut self,
-        event: &crate::workspace::view::agent_sidebar::AgentSidebarAction,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        use crate::workspace::view::agent_sidebar::AgentSidebarAction;
-
-        match event {
-            AgentSidebarAction::SelectAgent { entry_id } => {
-                log::info!("Workspace: selected channel {:?}", entry_id);
-
-                // 导航到选中的会话
-                if let Some(open_action) = AgentConversationsModel::resolve_open_action(
-                    crate::ai::agent_conversations_model::AgentConversationNavigationSubject::Entry(*entry_id),
-                    None,
-                    ctx,
-                ) {
-                    ctx.dispatch_global_action("root_view:workspace_action", open_action);
-                }
-            }
-            AgentSidebarAction::NewConversation => {
-                log::info!("Workspace: new conversation requested");
-                ctx.dispatch_global_action(
-                    "root_view:workspace_action",
-                    WorkspaceAction::AddAgentTab,
-                );
-            }
-            AgentSidebarAction::SearchQueryChanged(query) => {
-                log::info!("Workspace: agent sidebar search query changed to {:?}", query);
-                self.agent_sidebar_view.update(ctx, |view, ctx| {
-                    view.search_query = query.clone();
-                });
-            }
-        }
-    }
-
     /// 处理 Channel Settings 面板事件
     fn handle_right_panel_event(&mut self, event: RightPanelEvent, ctx: &mut ViewContext<Self>) {
         #[cfg(feature = "local_fs")]
@@ -7109,19 +7050,6 @@ impl Workspace {
         if !self.vertical_tabs_panel_open {
             self.close_vertical_tabs_settings_popup();
             self.vertical_tabs_panel.clear_detail_sidecar();
-        }
-        self.sync_window_button_visibility(ctx);
-        ctx.notify();
-    }
-
-    /// 切换 Agent 侧边栏显示/隐藏
-    fn toggle_agent_sidebar(&mut self, ctx: &mut ViewContext<Self>) {
-        self.agent_sidebar_open = !self.agent_sidebar_open;
-        if self.agent_sidebar_open {
-            // 打开时加载最新的 agent 列表
-            self.agent_sidebar_view.update(ctx, |view, ctx| {
-                view.load_agents(ctx);
-            });
         }
         self.sync_window_button_visibility(ctx);
         ctx.notify();
@@ -17188,6 +17116,7 @@ impl Workspace {
                         .copied()
                         .unwrap_or(ToolPanelView::ProjectExplorer)
                     {
+                        ToolPanelView::AgentList => "Agent list",
                         ToolPanelView::ProjectExplorer => "Project explorer",
                         ToolPanelView::GlobalSearch { .. } => "Global search",
                     }
@@ -17240,6 +17169,7 @@ impl Workspace {
                 .copied()
                 .unwrap_or(ToolPanelView::ProjectExplorer)
             {
+                ToolPanelView::AgentList => "Agent list",
                 ToolPanelView::ProjectExplorer => "Project explorer",
                 ToolPanelView::GlobalSearch { .. } => "Global search",
             }
@@ -19201,18 +19131,7 @@ impl Workspace {
             }
         }
 
-        // Agent 侧边栏 - 类似 OpenBot 的频道列表
-        if self.agent_sidebar_open {
-            if prev_panel_added {
-                panels_view.add_child(Self::render_panel_separator(app));
-            }
-            panels_view.add_child(self.render_panel(
-                app,
-                ChildView::new(&self.agent_sidebar_view).finish(),
-                &PanelPosition::Left,
-            ));
-            prev_panel_added = true;
-        }
+        // Agent sidebar is now integrated into left_panel (see LeftPanelView)
 
         // Theme chooser (workspace-level, not configurable).
         // Uses wrap_in_panel_surface which adds margin for its own visual separation,
@@ -20115,6 +20034,8 @@ impl Workspace {
     /// Computes the list of available left panel views based on current AI settings and feature flags.
     fn compute_left_panel_views(ctx: &AppContext) -> Vec<ToolPanelView> {
         let mut views = vec![];
+        // Agent list is always available as the first/default view (OpenBot-style)
+        views.push(ToolPanelView::AgentList);
         if cfg!(feature = "local_fs") && *CodeSettings::as_ref(ctx).show_project_explorer.value() {
             views.push(ToolPanelView::ProjectExplorer);
         }
@@ -20699,9 +20620,6 @@ impl TypedActionView for Workspace {
             }
             ToggleVerticalTabsPanel => {
                 self.toggle_vertical_tabs_panel(ctx);
-            }
-            ToggleAgentSidebar => {
-                self.toggle_agent_sidebar(ctx);
             }
             ToggleNotificationMailbox { select_first } => {
                 if FeatureFlag::HOANotifications.is_enabled()
@@ -21660,6 +21578,11 @@ impl TypedActionView for Workspace {
                         ctx,
                     );
                 }
+            }
+            ToggleAgentList => {
+                let is_showing =
+                    self.left_panel_view.as_ref(ctx).active_view() == ToolPanelView::AgentList;
+                self.toggle_left_panel_view(&LeftPanelAction::AgentList, is_showing, ctx);
             }
             OpenGlobalSearch => {
                 if FeatureFlag::GlobalSearch.is_enabled()
