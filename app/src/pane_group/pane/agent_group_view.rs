@@ -38,11 +38,11 @@ use crate::util::bindings::CustomAction;
 use cute_core::ui::appearance::Appearance;
 use cuteui::clipboard::ClipboardContent;
 use cuteui::elements::{
-    Border, ChildAnchor, ClippedScrollStateHandle, ClippedScrollable, ConstrainedBox, Container,
-    CornerRadius, CrossAxisAlignment, DispatchEventResult, Empty, EventHandler, Fill, Flex,
-    FormattedTextElement, MainAxisAlignment, MainAxisSize, OffsetPositioning, Padding,
-    ParentAnchor, ParentElement, ParentOffsetBounds, Radius, SavePosition, ScrollbarWidth,
-    Shrinkable, Stack, Text,
+    resizable_state_handle, Border, ChildAnchor, ClippedScrollStateHandle, ClippedScrollable,
+    ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, DispatchEventResult, DragBarSide,
+    Empty, EventHandler, Fill, Flex, FormattedTextElement, MainAxisAlignment, MainAxisSize,
+    OffsetPositioning, Padding, ParentAnchor, ParentElement, ParentOffsetBounds, Radius,
+    Resizable, ResizableStateHandle, SavePosition, ScrollbarWidth, Shrinkable, Stack, Text,
 };
 use cuteui::fonts::FamilyId;
 use cuteui::keymap::FixedBinding;
@@ -152,6 +152,8 @@ pub struct AgentGroupView {
     scroll_state: ClippedScrollStateHandle,
     /// 成员侧栏滚动状态（成员多、窗口矮时纵向滚动，不自动滚底）。
     sidebar_scroll_state: ClippedScrollStateHandle,
+    /// 成员侧栏可调整宽度状态（拖拽调整宽度，同 workspace left_panel）。
+    sidebar_resizable_state: ResizableStateHandle,
     /// 输入框里正在输入的 @ 查询（Some 时展示补全下拉）。
     mention_query: Option<String>,
     /// 当前 @ 补全候选 (插入文本, 展示文案)。
@@ -394,6 +396,7 @@ impl AgentGroupView {
             input_editor,
             scroll_state: Default::default(),
             sidebar_scroll_state: Default::default(),
+            sidebar_resizable_state: resizable_state_handle(220.0),
             mention_query: None,
             mention_candidates: Vec::new(),
             mention_selected: 0,
@@ -2293,30 +2296,38 @@ impl View for AgentGroupView {
         let middle_area = Flex::row()
             .with_main_axis_size(MainAxisSize::Max)
             .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
-            // OpenBot 风格：成员列表在左侧（像频道列表）
-            .with_child(
-                // 侧栏限宽 220px + 纵向滚动（ui-ux 规范）：
-                // 成员多或窗口矮时底部成员不再被裁掉且滚得到。
-                ConstrainedBox::new(
-                    Container::new(
-                        ClippedScrollable::vertical(
-                            self.sidebar_scroll_state.clone(),
-                            self.render_members_sidebar(app),
-                            ScrollbarWidth::Auto,
-                            theme.disabled_text_color(theme.background()).into(),
-                            theme.main_text_color(theme.background()).into(),
-                            Fill::None,
-                        )
-                        .finish(),
+            // OpenBot 风格：成员列表在左侧（像频道列表），可拖拽调整宽度
+            .with_child({
+                let sidebar_content = Container::new(
+                    ClippedScrollable::vertical(
+                        self.sidebar_scroll_state.clone(),
+                        self.render_members_sidebar(app),
+                        ScrollbarWidth::Auto,
+                        theme.disabled_text_color(theme.background()).into(),
+                        theme.main_text_color(theme.background()).into(),
+                        Fill::None,
                     )
-                    .with_margin_right(8.)
-                    .with_background(theme.surface_1())
-                    .with_corner_radius(CornerRadius::with_all(Radius::Pixels(8.)))
                     .finish(),
                 )
-                .with_width(220.)
-                .finish(),
-            )
+                .with_margin_right(8.)
+                .with_background(theme.surface_1())
+                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(8.)))
+                .finish();
+
+                // 可拖拽调整宽度（同 workspace left_panel 的 Resizable 逻辑）
+                let sidebar_resizable_state = self.sidebar_resizable_state.clone();
+                Resizable::new(sidebar_resizable_state, sidebar_content)
+                    .with_dragbar_side(DragBarSide::Right)
+                    .on_resize(move |ctx, _| {
+                        ctx.notify();
+                    })
+                    .with_bounds_callback(Box::new(|window_size| {
+                        let min_width = 180.0;
+                        let max_width = (window_size.x() * 0.3).max(min_width);
+                        (min_width, max_width)
+                    }))
+                    .finish()
+            })
             .with_child(Shrinkable::new(1., conversation_column.finish()).finish());
 
         // 消息区+输入框整体占满中间所有剩余高度；成员栏在左侧（OpenBot 风格）。
