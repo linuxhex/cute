@@ -18,6 +18,9 @@ pub mod agent_sidebar;
 // Icon Rail - OpenBot 风格的最左侧图标栏
 pub mod icon_rail;
 
+// Channel Settings - 频道设置面板
+pub mod channel_settings;
+
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 #[cfg(feature = "local_fs")]
@@ -925,6 +928,9 @@ pub struct Workspace {
     agent_sidebar_view: ViewHandle<crate::workspace::view::agent_sidebar::AgentSidebarView>,
     /// Icon Rail - OpenBot 风格的最左侧图标栏
     icon_rail_view: ViewHandle<crate::workspace::view::icon_rail::IconRailView>,
+    /// Channel Settings - 频道设置面板
+    channel_settings_open: bool,
+    channel_settings_view: ViewHandle<crate::workspace::view::channel_settings::ChannelSettingsView>,
     /// orchestration cards' "New API key…" flow. Cloud mode renders the
     /// FTUX view inline and does not use this.
     create_auth_secret_modal: Option<ViewHandle<Modal<AuthSecretFtuxView>>>,
@@ -2699,6 +2705,11 @@ impl Workspace {
             crate::workspace::view::icon_rail::IconRailView::new()
         });
 
+        // Channel Settings - 频道设置面板
+        let channel_settings_view = ctx.add_typed_action_view(|_ctx| {
+            crate::workspace::view::channel_settings::ChannelSettingsView::new()
+        });
+
         let right_panel_view = ctx.add_typed_action_view(|ctx| {
             RightPanelView::new(working_directories_model.clone(), ctx)
         });
@@ -3017,6 +3028,8 @@ impl Workspace {
             agent_sidebar_open: false,
             agent_sidebar_view,
             icon_rail_view,
+            channel_settings_open: false,
+            channel_settings_view,
 
             #[cfg(target_family = "wasm")]
             open_in_cute_button,
@@ -7092,6 +7105,13 @@ impl Workspace {
                 view.load_agents(ctx);
             });
         }
+        self.sync_window_button_visibility(ctx);
+        ctx.notify();
+    }
+
+    /// 切换频道设置面板显示/隐藏
+    fn toggle_channel_settings(&mut self, ctx: &mut ViewContext<Self>) {
+        self.channel_settings_open = !self.channel_settings_open;
         self.sync_window_button_visibility(ctx);
         ctx.notify();
     }
@@ -19189,6 +19209,19 @@ impl Workspace {
             prev_panel_added = true;
         }
 
+        // Channel Settings - 频道设置面板
+        if self.channel_settings_open {
+            if prev_panel_added {
+                panels_view.add_child(Self::render_panel_separator(app));
+            }
+            panels_view.add_child(self.render_panel(
+                app,
+                ChildView::new(&self.channel_settings_view).finish(),
+                &PanelPosition::Left,
+            ));
+            prev_panel_added = true;
+        }
+
         // Theme chooser (workspace-level, not configurable).
         // Uses wrap_in_panel_surface which adds margin for its own visual separation,
         // so we add a separator before it only if a config panel is to its left, then
@@ -20677,6 +20710,9 @@ impl TypedActionView for Workspace {
             }
             ToggleAgentSidebar => {
                 self.toggle_agent_sidebar(ctx);
+            }
+            ToggleChannelSettings => {
+                self.toggle_channel_settings(ctx);
             }
             ToggleNotificationMailbox { select_first } => {
                 if FeatureFlag::HOANotifications.is_enabled()

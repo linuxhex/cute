@@ -289,6 +289,8 @@ pub enum WorkspaceAction {
     ToggleVerticalTabsPanel,
     /// Toggles the agent sidebar (OpenBot-style channel list).
     ToggleAgentSidebar,
+    /// Toggles the channel settings panel.
+    ToggleChannelSettings,
     ToggleVerticalTabsSettingsPopup,
     SetVerticalTabsDisplayGranularity(VerticalTabsDisplayGranularity),
     SetVerticalTabsTabItemMode(VerticalTabsTabItemMode),
@@ -763,7 +765,8 @@ impl WorkspaceAction {
             | OpenRepository { .. }
             | SelectTabConfig(_)
             | ToggleVerticalTabsPanel
-            | ToggleAgentSidebar => true, // actions that actually change a state of the state of user's
+            | ToggleAgentSidebar
+            | ToggleChannelSettings => true, // actions that actually change a state of the state of user's
             // workspace would most likely require a save, so that if the app gets
             // restarted, the user can continue working
             AutoupdateFailureLink
