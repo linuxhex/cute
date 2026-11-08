@@ -746,31 +746,26 @@ impl LeftPanelView {
         }
     }
 
-    /// Handle events from the AgentSidebarView (agent list panel)
+    /// Handle events from the AgentSidebarView (agent group list panel)
     fn handle_agent_sidebar_event(
         &mut self,
         event: &AgentSidebarAction,
         ctx: &mut ViewContext<Self>,
     ) {
-        use crate::ai::agent_conversations_model::{
-            AgentConversationNavigationSubject, AgentConversationsModel,
-        };
-
         match event {
             AgentSidebarAction::SelectAgent { entry_id } => {
-                log::info!("Left panel: selected agent {:?}", entry_id);
+                log::info!("Left panel: selected agent group {:?}", entry_id);
 
-                // Navigate to the selected conversation
-                if let Some(open_action) = AgentConversationsModel::resolve_open_action(
-                    AgentConversationNavigationSubject::Entry(*entry_id),
-                    None,
-                    ctx,
-                ) {
-                    ctx.dispatch_global_action("root_view:workspace_action", open_action);
-                }
+                // 打开对应的 agent group view
+                // TODO: 实现打开/切换到指定名称的 agent group
+                // 目前先 dispatch 一个 action 来创建/打开 agent group tab
+                ctx.dispatch_global_action(
+                    "root_view:workspace_action",
+                    WorkspaceAction::AddAgentTab,
+                );
             }
             AgentSidebarAction::NewConversation => {
-                log::info!("Left panel: create agent requested");
+                log::info!("Left panel: create agent group requested");
                 ctx.dispatch_global_action(
                     "root_view:workspace_action",
                     WorkspaceAction::NewTabInAgentMode {
@@ -780,7 +775,7 @@ impl LeftPanelView {
                 );
             }
             AgentSidebarAction::SearchQueryChanged(query) => {
-                log::info!("Left panel: agent search query changed to {:?}", query);
+                log::info!("Left panel: agent group search query changed to {:?}", query);
                 self.agent_sidebar_view.update(ctx, |view, ctx| {
                     view.search_query = query.clone();
                 });

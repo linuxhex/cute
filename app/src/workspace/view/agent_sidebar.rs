@@ -1,11 +1,11 @@
 //! Agent 侧边栏视图 - 类似 OpenBot 的频道列表
 //!
-//! 展示可用的 agent/会话列表，用户可以：
-//! - 查看每个 agent 的头像、名称、最后消息时间、预览
-//! - 点击 agent 切换到该会话
-//! - 在选中的 agent 下创建新会话（按钮在顶部 harness 下新建）
+//! 展示 agent 工作群列表，用户可以：
+//! - 查看每个工作群的名称、成员数、最后活跃时间
+//! - 点击工作群切换到该群的对话视图
+//! - 创建新的工作群
 //!
-//! 数据来自 `AgentConversationsModel`（真实 agent 会话），不再使用示例数据。
+//! 数据来自本地存储的 agent_groups 目录下的 JSON 文件。
 
 use std::collections::HashMap;
 
@@ -21,11 +21,6 @@ use cuteui::{
 };
 use pathfinder_color::ColorU;
 
-use crate::ai::agent_conversations_model::{
-    AgentConversationEntry, AgentConversationEntryId, AgentConversationsModel,
-    AgentConversationNavigationSubject, AgentManagementFilters, ArtifactFilter, CreatedOnFilter,
-    CreatorFilter, OwnerFilter, SourceFilter, StatusFilter,
-};
 use crate::appearance::Appearance;
 use crate::terminal::cli_agent::CLIAgent;
 use crate::ui_components::avatar::{Avatar, AvatarContent};
@@ -36,35 +31,35 @@ use cuteui::ui_components::components::UiComponent;
 /// Agent 侧边栏视图动作
 #[derive(Clone, Debug)]
 pub enum AgentSidebarAction {
-    /// 点击了某个 agent / 会话条目
+    /// 点击了某个工作群条目
     SelectAgent {
-        entry_id: AgentConversationEntryId,
+        entry_id: String, // group name
     },
-    /// 创建新会话
+    /// 创建新工作群
     NewConversation,
     /// 搜索查询变更
     SearchQueryChanged(String),
 }
 
-/// Agent 条目数据（从 AgentConversationsModel 映射而来）
+/// Agent 工作群条目数据
 #[derive(Clone, Debug)]
 pub struct AgentEntry {
-    pub entry_id: AgentConversationEntryId,
+    pub entry_id: String, // group name as ID
     pub name: String,
     pub avatar_color: ColorU,
     pub last_message_time: Option<i64>,
     pub last_message_preview: Option<String>,
     pub is_active: bool,
-    pub unread_count: usize,
+    pub member_count: usize, // 群成员数
 }
 
 /// Agent 侧边栏视图
 pub struct AgentSidebarView {
     pub agents: Vec<AgentEntry>,
     pub scroll_state: ClippedScrollStateHandle,
-    pub item_mouse_states: HashMap<AgentConversationEntryId, MouseStateHandle>,
+    pub item_mouse_states: HashMap<String, MouseStateHandle>,
     pub new_button_mouse_state: MouseStateHandle,
-    pub selected_entry_id: Option<AgentConversationEntryId>,
+    pub selected_entry_id: Option<String>,
     pub search_query: String,
 }
 
@@ -100,53 +95,78 @@ impl AgentSidebarView {
             .collect()
     }
 
-    /// 从 AgentConversationsModel 加载真实的 agent 会话列表
-    pub fn load_agents(&mut self, ctx: &AppContext) {
-        let model = AgentConversationsModel::as_ref(ctx);
-        let entries = model.get_entries(
-            &AgentManagementFilters {
-                owners: OwnerFilter::PersonalOnly,
-                status: StatusFilter::All,
-                source: SourceFilter::All,
-                created_on: CreatedOnFilter::All,
-                creator: CreatorFilter::All,
-                artifact: ArtifactFilter::All,
-                environment: Default::default(),
-                harness: Default::default(),
-            },
-            ctx,
-        );
+    /// 从本地 agent_groups 目录加载工作群列表
+    pub fn load_agents(&mut self, _ctx: &AppContext) {
+        use std::fs;
 
-        self.agents = entries
-            .into_iter()
-            .filter(|entry| entry.capabilities.can_open)
-            .map(|entry| Self::entry_to_agent_entry(entry))
-            .collect();
-    }
+        let groups_dir = cute_core::paths::data_dir().join("agent_groups");
 
-    fn entry_to_agent_entry(
-        entry: AgentConversationEntry,
-    ) -> AgentEntry {
-        let harness = entry.display.harness;
-        let avatar_color = harness_color(harness);
-        let name = entry
-            .display
-            .title
-            .clone();
-        let preview = entry.display.initial_query.clone();
-        let last_updated = entry.display.last_updated;
-        let last_message_time = Some(last_updated.timestamp_millis());
-        let entry_id = entry.id;
-
-        AgentEntry {
-            entry_id,
-            name,
-            avatar_color,
-            last_message_time,
-            last_message_preview: preview,
-            is_active: false,
-            unread_count: 0,
+        // 如果目录不存在，返回空列表
+        if !groups_dir.exists() {
+            self.agents = Vec::new();
+            return;
         }
+
+        // 扫描目录下的所有 .json 文件
+        let mut groups = Vec::new();
+        if let Ok(entries) = fs::read_dir(&groups_dir) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.extension().and_then(|s| s.to_str()) == Some("json") {
+                    // 读取文件内容解析群名
+                    if let Ok(content) = fs::read_to_string(&path) {
+                        if let Ok(group) = serde_json::from_str::<serde_json::Value>(&content) {
+                            let name = group.get("name")
+                                .and_then(|n| n.as_str())
+                                .unwrap_or("Unknown Group")
+                                .to_string();
+
+                            let member_count = group.get("members")
+                                .and_then(|m| m.as_object())
+                                .map(|m| m.len())
+                                .unwrap_or(0);
+
+                            // 从文件名生成稳定的颜色
+                            let file_stem = path.file_stem()
+                                .and_then(|s| s.to_str())
+                                .unwrap_or("default");
+                            // 简单的颜色哈希
+                            let hash = file_stem.bytes().fold(0u32, |acc, b| acc.wrapping_mul(31).wrapping_add(b as u32));
+                            let colors = vec![
+                                ColorU::new(99, 102, 241, 255),   // Indigo
+                                ColorU::new(236, 72, 153, 255),   // Pink
+                                ColorU::new(34, 197, 94, 255),    // Green
+                                ColorU::new(251, 146, 60, 255),   // Orange
+                                ColorU::new(59, 130, 246, 255),   // Blue
+                                ColorU::new(168, 85, 247, 255),   // Purple
+                            ];
+                            let avatar_color = colors[(hash as usize) % colors.len()];
+
+                            // 获取文件修改时间作为最后活跃时间
+                            let last_message_time = fs::metadata(&path)
+                                .ok()
+                                .and_then(|m| m.modified().ok())
+                                .map(|t| t.duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as i64);
+
+                            groups.push(AgentEntry {
+                                entry_id: file_stem.to_string(),
+                                name,
+                                avatar_color,
+                                last_message_time,
+                                last_message_preview: Some(format!("{} 个成员", member_count)),
+                                is_active: false,
+                                member_count,
+                            });
+                        }
+                    }
+                }
+            }
+        }
+
+        // 按最后活跃时间排序（最新的在前）
+        groups.sort_by(|a, b| b.last_message_time.cmp(&a.last_message_time));
+
+        self.agents = groups;
     }
 
     fn render_agent_item(
@@ -166,10 +186,10 @@ impl AgentSidebarView {
 
         let preview_text = agent.last_message_preview.clone().unwrap_or_default();
 
-        let entry_id = agent.entry_id;
+        let entry_id = agent.entry_id.clone();
         let agent_name = agent.name.clone();
         let avatar_color = agent.avatar_color;
-        let is_active = Some(entry_id) == self.selected_entry_id
+        let is_active = Some(&entry_id) == self.selected_entry_id.as_ref()
             || agent.is_active;
 
         // 使用 Avatar 组件渲染头像（带品牌色背景的首字母）
@@ -196,12 +216,12 @@ impl AgentSidebarView {
             .with_border(Border::all(1.5).with_border_fill(theme.background()))
             .finish();
 
-        // 未读计数徽章
-        let unread_badge = if agent.unread_count > 0 {
-            let count_text = if agent.unread_count > 99 {
+        // 成员数徽章
+        let member_badge = if agent.member_count > 0 {
+            let count_text = if agent.member_count > 99 {
                 "99+".to_string()
             } else {
-                agent.unread_count.to_string()
+                agent.member_count.to_string()
             };
             Container::new(
                 Text::new_inline(
@@ -235,7 +255,7 @@ impl AgentSidebarView {
             )
             .with_child(
                 // 未读徽章
-                unread_badge
+                member_badge
             )
             .with_child(
                 Flex::column()
@@ -309,9 +329,12 @@ impl AgentSidebarView {
                 container.finish()
             },
         )
-        .on_click(move |ctx, _, _| {
-            log::info!("Agent sidebar: selected entry {:?}", entry_id);
-            ctx.dispatch_typed_action(AgentSidebarAction::SelectAgent { entry_id });
+        .on_click({
+            let entry_id = entry_id.clone();
+            move |ctx, _, _| {
+                log::info!("Agent sidebar: selected entry {:?}", entry_id);
+                ctx.dispatch_typed_action(AgentSidebarAction::SelectAgent { entry_id: entry_id.clone() });
+            }
         })
         .with_cursor(Cursor::PointingHand)
         .finish()
@@ -592,20 +615,13 @@ impl TypedActionView for AgentSidebarView {
     fn handle_action(&mut self, action: &Self::Action, ctx: &mut ViewContext<Self>) {
         match action {
             AgentSidebarAction::SelectAgent { entry_id } => {
-                log::info!("Agent sidebar: navigating to entry {:?}", entry_id);
-                self.selected_entry_id = Some(*entry_id);
-                // 导航到选中的会话
-                if let Some(open_action) = AgentConversationsModel::resolve_open_action(
-                    AgentConversationNavigationSubject::Entry(*entry_id),
-                    None,
-                    ctx,
-                ) {
-                    ctx.dispatch_global_action("root_view:workspace_action", open_action);
-                }
+                log::info!("Agent sidebar: selecting group {:?}", entry_id);
+                self.selected_entry_id = Some(entry_id.clone());
+                // 事件通过 Entity trait 的 Event 机制传递给 left_panel
             }
             AgentSidebarAction::NewConversation => {
-                log::info!("Agent sidebar: new conversation requested");
-                // 在当前 harness 下新建会话（类似 OpenBot 点击 + 号）
+                log::info!("Agent sidebar: create agent group requested");
+                // 创建新的工作群
                 ctx.dispatch_global_action(
                     "root_view:workspace_action",
                     WorkspaceAction::AddAgentTab,
