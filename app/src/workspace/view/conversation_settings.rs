@@ -152,8 +152,9 @@ impl ConversationSettingsView {
             .with_child(section_title)
             .with_child(current_model)
             .with_child(
-                Container::new(Empty::new().finish())
-                    .with_height(16.),
+                ConstrainedBox::new(Empty::new().finish())
+                    .with_height(16.)
+                    .finish(),
             )
             .finish()
     }
@@ -276,7 +277,7 @@ impl TypedActionView for ConversationSettingsView {
     fn handle_action(&mut self, action: &Self::Action, ctx: &mut ViewContext<Self>) {
         match action {
             ConversationSettingsAction::ClosePanel => {
-                ctx.dispatch_typed_action(WorkspaceAction::ToggleRightPanel);
+                ctx.dispatch_typed_action(&WorkspaceAction::ToggleRightPanel);
             }
             ConversationSettingsAction::SelectModel(model) => {
                 log::info!("Selected model: {}", model);

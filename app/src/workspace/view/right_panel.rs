@@ -363,7 +363,7 @@ pub enum RightPanelEvent {
 }
 
 use crate::workspace::view::agent_sidebar::{AgentSidebarView, AgentSidebarAction};
-// use crate::workspace::view::conversation_settings::{ConversationSettingsView, ConversationSettingsAction};
+use crate::workspace::view::conversation_settings::{ConversationSettingsView, ConversationSettingsAction};
 use crate::ai::agent_conversations_model::AgentConversationsModel;
 
 pub struct RightPanelView {
@@ -383,6 +383,8 @@ pub struct RightPanelView {
     panel_position: super::PanelPosition,
     // Agent sidebar view (work group list - OpenBot style channel list)
     agent_sidebar_view: ViewHandle<AgentSidebarView>,
+    // 会话设置视图（右侧面板默认显示）
+    conversation_settings_view: ViewHandle<ConversationSettingsView>,
 }
 
 impl RightPanelView {
@@ -486,6 +488,11 @@ impl RightPanelView {
             },
         );
 
+        // Create ConversationSettingsView for the right panel (会话设置)
+        let conversation_settings_view = ctx.add_typed_action_view(|ctx| {
+            ConversationSettingsView::new(ctx)
+        });
+
         Self {
             resizable_state_handle,
             close_button_mouse_state: Default::default(),
@@ -501,6 +508,7 @@ impl RightPanelView {
             is_agent_management_view_open: false,
             panel_position: super::PanelPosition::Right,
             agent_sidebar_view,
+            conversation_settings_view,
         }
     }
 

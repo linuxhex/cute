@@ -16,7 +16,7 @@ mod wasm_view;
 pub mod agent_sidebar;
 
 // 会话设置面板 - 右侧边，显示当前会话的配置选项
-// pub mod conversation_settings; // 暂时注释，使用 agent_sidebar 代替
+pub mod conversation_settings;
 
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
