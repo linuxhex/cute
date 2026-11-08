@@ -1,3 +1,4 @@
+mod agent_config_dialog;
 mod agent_management_model;
 pub(crate) mod agent_type_selector;
 pub(crate) mod details_action_buttons;
@@ -13,5 +14,6 @@ pub(crate) use agent_management_model::{AgentManagementEvent, AgentNotifications
 pub fn init(app: &mut cuteui::AppContext) {
     view::init(app);
     agent_type_selector::init(app);
+    agent_config_dialog::init(app);
     notifications::view::NotificationMailboxView::init(app);
 }

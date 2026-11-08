@@ -41,6 +41,9 @@ use crate::ai::agent_conversations_model::{
     ConversationUpdateKind, CreatedOnFilter, CreatorFilter, EnvironmentFilter, HarnessFilter,
     OwnerFilter, SessionStatus, SourceFilter, StatusFilter,
 };
+use crate::ai::agent_management::agent_config_dialog::{
+    AgentConfigDialog, AgentConfigDialogEvent,
+};
 use crate::ai::agent_management::agent_type_selector::{
     AgentType, AgentTypeSelector, AgentTypeSelectorEvent,
 };
@@ -168,6 +171,11 @@ pub struct AgentManagementView {
     /// Agent type selector modal
     agent_type_selector: ViewHandle<AgentTypeSelector>,
     is_agent_type_selector_open: bool,
+    
+    /// Agent config dialog (shown after selecting type)
+    agent_config_dialog: ViewHandle<AgentConfigDialog>,
+    is_agent_config_dialog_open: bool,
+    pending_agent_type: Option<AgentType>,
 
     cloud_setup_guide_view: ViewHandle<CloudSetupGuideView>,
 
@@ -329,6 +337,9 @@ impl AgentManagementView {
 
         let agent_type_selector = ctx.add_typed_action_view(AgentTypeSelector::new);
         ctx.subscribe_to_view(&agent_type_selector, Self::handle_agent_type_selector_event);
+        
+        let agent_config_dialog = ctx.add_typed_action_view(AgentConfigDialog::new);
+        ctx.subscribe_to_view(&agent_config_dialog, Self::handle_agent_config_dialog_event);
 
         let has_dismissed_setup_guide = *AISettings::as_ref(ctx).did_dismiss_cloud_setup_guide;
 
@@ -368,6 +379,9 @@ impl AgentManagementView {
             new_agent_button,
             agent_type_selector,
             is_agent_type_selector_open: false,
+            agent_config_dialog,
+            is_agent_config_dialog_open: false,
+            pending_agent_type: None,
             details_panel,
             selected_item_id: None,
         };
@@ -1338,21 +1352,58 @@ impl AgentManagementView {
         match event {
             AgentTypeSelectorEvent::Selected(agent_type) => {
                 self.is_agent_type_selector_open = false;
-                match agent_type {
-                    AgentType::Cloud => {
-                        ctx.dispatch_typed_action(&WorkspaceAction::AddAmbientAgentTab);
-                    }
-                    AgentType::Local => {
-                        ctx.dispatch_typed_action(&WorkspaceAction::NewTabInAgentMode {
-                            entrypoint: AgentModeEntrypoint::AGENT_MANAGEMENT_VIEW,
-                            zero_state_prompt_suggestion_type: None,
-                        });
-                    }
-                }
+                // 保存选择的类型，打开配置对话框
+                self.pending_agent_type = Some(*agent_type);
+                self.is_agent_config_dialog_open = true;
+                ctx.focus(&self.agent_config_dialog);
                 ctx.notify();
             }
             AgentTypeSelectorEvent::Dismissed => {
                 self.is_agent_type_selector_open = false;
+                ctx.notify();
+            }
+        }
+    }
+    
+    fn handle_agent_config_dialog_event(
+        &mut self,
+        _view: ViewHandle<AgentConfigDialog>,
+        event: &AgentConfigDialogEvent,
+        ctx: &mut ViewContext<Self>,
+    ) {
+        match event {
+            AgentConfigDialogEvent::Created { name, description, avatar_color_index } => {
+                self.is_agent_config_dialog_open = false;
+                
+                // 根据之前选择的类型创建 agent
+                if let Some(agent_type) = self.pending_agent_type.take() {
+                    log::info!(
+                        "Creating {} agent: name={}, description={}, color_index={}",
+                        if agent_type == AgentType::Cloud { "Cloud" } else { "Local" },
+                        name,
+                        description,
+                        avatar_color_index
+                    );
+                    
+                    // TODO: 这里应该调用实际的创建逻辑，传递名称、描述、头像颜色
+                    // 目前先使用原有的逻辑
+                    match agent_type {
+                        AgentType::Cloud => {
+                            ctx.dispatch_typed_action(&WorkspaceAction::AddAmbientAgentTab);
+                        }
+                        AgentType::Local => {
+                            ctx.dispatch_typed_action(&WorkspaceAction::NewTabInAgentMode {
+                                entrypoint: AgentModeEntrypoint::AGENT_MANAGEMENT_VIEW,
+                                zero_state_prompt_suggestion_type: None,
+                            });
+                        }
+                    }
+                }
+                ctx.notify();
+            }
+            AgentConfigDialogEvent::Dismissed => {
+                self.is_agent_config_dialog_open = false;
+                self.pending_agent_type = None;
                 ctx.notify();
             }
         }
@@ -2125,7 +2176,13 @@ impl View for AgentManagementView {
             main_view
         };
 
-        if self.is_agent_type_selector_open {
+        // 显示 Agent 类型选择器或配置对话框（优先级：config > type_selector）
+        if self.is_agent_config_dialog_open {
+            Stack::new()
+                .with_child(base_view)
+                .with_child(ChildView::new(&self.agent_config_dialog).finish())
+                .finish()
+        } else if self.is_agent_type_selector_open {
             Stack::new()
                 .with_child(base_view)
                 .with_child(ChildView::new(&self.agent_type_selector).finish())

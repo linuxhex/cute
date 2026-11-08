@@ -12,14 +12,8 @@ mod vertical_tabs;
 #[cfg(target_family = "wasm")]
 mod wasm_view;
 
-// Agent 侧边栏 - 类似 OpenBot 的频道列表
+// Agent 侧边栏 - 类似 OpenBot 的频道列表（整合进现有 left_panel）
 pub mod agent_sidebar;
-
-// Icon Rail - OpenBot 风格的最左侧图标栏
-pub mod icon_rail;
-
-// Channel Settings - 频道设置面板
-pub mod channel_settings;
 
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
@@ -923,14 +917,9 @@ pub struct Workspace {
     remove_tab_config_confirmation_dialog: ViewHandle<RemoveTabConfigConfirmationDialog>,
     // Removed: handoff_environment_creation_modal - not needed in local version
     /// Workspace-level modal hosting `AuthSecretFtuxView` for the
-    /// Agent 侧边栏 - 类似 OpenBot 的频道列表
+    /// Agent 侧边栏 - 类似 OpenBot 的频道列表（整合进 left_panel）
     agent_sidebar_open: bool,
     agent_sidebar_view: ViewHandle<crate::workspace::view::agent_sidebar::AgentSidebarView>,
-    /// Icon Rail - OpenBot 风格的最左侧图标栏
-    icon_rail_view: ViewHandle<crate::workspace::view::icon_rail::IconRailView>,
-    /// Channel Settings - 频道设置面板
-    channel_settings_open: bool,
-    channel_settings_view: ViewHandle<crate::workspace::view::channel_settings::ChannelSettingsView>,
     /// orchestration cards' "New API key…" flow. Cloud mode renders the
     /// FTUX view inline and does not use this.
     create_auth_secret_modal: Option<ViewHandle<Modal<AuthSecretFtuxView>>>,
@@ -2684,11 +2673,15 @@ impl Workspace {
             me.handle_left_panel_event(event, ctx);
         });
 
-        // Agent 侧边栏 - 类似 OpenBot 的频道列表
+        // Agent 侧边栏 - 整合进现有 left_panel（OpenBot 风格频道列表）
         let agent_sidebar_view = ctx.add_typed_action_view(|ctx| {
             let mut view = crate::workspace::view::agent_sidebar::AgentSidebarView::new();
             view.load_agents(ctx);
             view
+        });
+        // 订阅 Agent 侧边栏事件（点击频道、新建会话等）
+        ctx.subscribe_to_view(&agent_sidebar_view, |me, _, event, ctx| {
+            me.handle_agent_sidebar_event(event, ctx);
         });
         // 订阅 AgentConversationsModel 事件，会话列表变动时刷新侧边栏
         ctx.subscribe_to_model(
@@ -2699,16 +2692,6 @@ impl Workspace {
                 });
             },
         );
-
-        // Icon Rail - OpenBot 风格的最左侧图标栏
-        let icon_rail_view = ctx.add_typed_action_view(|_ctx| {
-            crate::workspace::view::icon_rail::IconRailView::new()
-        });
-
-        // Channel Settings - 频道设置面板
-        let channel_settings_view = ctx.add_typed_action_view(|_ctx| {
-            crate::workspace::view::channel_settings::ChannelSettingsView::new()
-        });
 
         let right_panel_view = ctx.add_typed_action_view(|ctx| {
             RightPanelView::new(working_directories_model.clone(), ctx)
@@ -3027,9 +3010,6 @@ impl Workspace {
             shown_staging_banner_count: 0,
             agent_sidebar_open: false,
             agent_sidebar_view,
-            icon_rail_view,
-            channel_settings_open: false,
-            channel_settings_view,
 
             #[cfg(target_family = "wasm")]
             open_in_cute_button,
@@ -5586,6 +5566,44 @@ impl Workspace {
         }
     }
 
+    /// 处理 Agent 侧边栏（频道列表）事件
+    fn handle_agent_sidebar_event(
+        &mut self,
+        event: &crate::workspace::view::agent_sidebar::AgentSidebarAction,
+        ctx: &mut ViewContext<Self>,
+    ) {
+        use crate::workspace::view::agent_sidebar::AgentSidebarAction;
+
+        match event {
+            AgentSidebarAction::SelectAgent { entry_id } => {
+                log::info!("Workspace: selected channel {:?}", entry_id);
+
+                // 导航到选中的会话
+                if let Some(open_action) = AgentConversationsModel::resolve_open_action(
+                    crate::ai::agent_conversations_model::AgentConversationNavigationSubject::Entry(*entry_id),
+                    None,
+                    ctx,
+                ) {
+                    ctx.dispatch_global_action("root_view:workspace_action", open_action);
+                }
+            }
+            AgentSidebarAction::NewConversation => {
+                log::info!("Workspace: new conversation requested");
+                ctx.dispatch_global_action(
+                    "root_view:workspace_action",
+                    WorkspaceAction::AddAgentTab,
+                );
+            }
+            AgentSidebarAction::SearchQueryChanged(query) => {
+                log::info!("Workspace: agent sidebar search query changed to {:?}", query);
+                self.agent_sidebar_view.update(ctx, |view, ctx| {
+                    view.search_query = query.clone();
+                });
+            }
+        }
+    }
+
+    /// 处理 Channel Settings 面板事件
     fn handle_right_panel_event(&mut self, event: RightPanelEvent, ctx: &mut ViewContext<Self>) {
         #[cfg(feature = "local_fs")]
         match event {
@@ -7110,12 +7128,6 @@ impl Workspace {
     }
 
     /// 切换频道设置面板显示/隐藏
-    fn toggle_channel_settings(&mut self, ctx: &mut ViewContext<Self>) {
-        self.channel_settings_open = !self.channel_settings_open;
-        self.sync_window_button_visibility(ctx);
-        ctx.notify();
-    }
-
     fn close_vertical_tabs_settings_popup(&mut self) {
         self.vertical_tabs_panel.show_settings_popup = false;
     }
@@ -19189,13 +19201,6 @@ impl Workspace {
             }
         }
 
-        // Icon Rail - OpenBot 风格的最左侧图标栏（始终显示）
-        if prev_panel_added {
-            panels_view.add_child(Self::render_panel_separator(app));
-        }
-        panels_view.add_child(ChildView::new(&self.icon_rail_view).finish());
-        prev_panel_added = true;
-
         // Agent 侧边栏 - 类似 OpenBot 的频道列表
         if self.agent_sidebar_open {
             if prev_panel_added {
@@ -19204,19 +19209,6 @@ impl Workspace {
             panels_view.add_child(self.render_panel(
                 app,
                 ChildView::new(&self.agent_sidebar_view).finish(),
-                &PanelPosition::Left,
-            ));
-            prev_panel_added = true;
-        }
-
-        // Channel Settings - 频道设置面板
-        if self.channel_settings_open {
-            if prev_panel_added {
-                panels_view.add_child(Self::render_panel_separator(app));
-            }
-            panels_view.add_child(self.render_panel(
-                app,
-                ChildView::new(&self.channel_settings_view).finish(),
                 &PanelPosition::Left,
             ));
             prev_panel_added = true;
@@ -20710,9 +20702,6 @@ impl TypedActionView for Workspace {
             }
             ToggleAgentSidebar => {
                 self.toggle_agent_sidebar(ctx);
-            }
-            ToggleChannelSettings => {
-                self.toggle_channel_settings(ctx);
             }
             ToggleNotificationMailbox { select_first } => {
                 if FeatureFlag::HOANotifications.is_enabled()
