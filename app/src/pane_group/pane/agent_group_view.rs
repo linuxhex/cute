@@ -1722,14 +1722,14 @@ impl AgentGroupView {
             }
             let member_row = member_row.finish();
 
-            // 点击成员 → 把 @成员名 插入输入框（IM 式直接 @）。
+            // 点击成员 → 在该成员下新建独立会话（OpenBot 风格 + 新会话按钮）。
             // 右键成员 → 打开成员菜单（新建副本 / 回收实例，出口按 instance_index 收窄）。
             let member_id = item.member_id.clone();
             let member_id_for_menu = item.member_id.clone();
             let root_position_id = self.context_menu_position_id.clone();
             let clickable_row = EventHandler::new(member_row)
                 .on_left_mouse_down(move |ctx, _, _| {
-                    ctx.dispatch_typed_action(AgentGroupAction::MentionMember(member_id.clone()));
+                    ctx.dispatch_typed_action(AgentGroupAction::NewConversationWithMember(member_id.clone()));
                     DispatchEventResult::StopPropagation
                 })
                 .on_right_mouse_down(move |event, _, pos| {
@@ -1853,6 +1853,8 @@ pub enum AgentGroupAction {
     FocusSelf,
     /// 点击成员列表里的某人：把 `@成员名` 插入输入框（IM 式直接 @）。
     MentionMember(String),
+    /// 点击成员列表里的某人：在该成员下新建独立会话（OpenBot 风格 + 新会话按钮）。
+    NewConversationWithMember(String),
     /// 点击 @ 补全下拉里的候选。
     SelectMention(usize),
     /// 消息流选中状态下 Cmd/Ctrl+C 或右键：把选中内容写剪贴板。
@@ -1933,6 +1935,18 @@ impl TypedActionView for AgentGroupView {
                 if !name.is_empty() {
                     self.insert_mention(&name, ctx);
                 }
+            }
+            AgentGroupAction::NewConversationWithMember(member_id) => {
+                // OpenBot 风格：点击成员 → 在该成员下新建独立会话
+                log::info!(
+                    "agent_group_new_conversation_with_member member_id={}",
+                    member_id
+                );
+                // 派发全局 action 创建新 agent tab（独立会话）
+                ctx.dispatch_global_action(
+                    "root_view:workspace_action",
+                    crate::workspace::WorkspaceAction::AddAgentTab,
+                );
             }
             AgentGroupAction::SelectMention(idx) => {
                 self.apply_mention(*idx, ctx);
@@ -2279,7 +2293,7 @@ impl View for AgentGroupView {
         let middle_area = Flex::row()
             .with_main_axis_size(MainAxisSize::Max)
             .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
-            .with_child(Shrinkable::new(1., conversation_column.finish()).finish())
+            // OpenBot 风格：成员列表在左侧（像频道列表）
             .with_child(
                 // 侧栏限宽 220px + 纵向滚动（ui-ux 规范）：
                 // 成员多或窗口矮时底部成员不再被裁掉且滚得到。
@@ -2295,16 +2309,17 @@ impl View for AgentGroupView {
                         )
                         .finish(),
                     )
-                    .with_margin_left(0.)
+                    .with_margin_right(8.)
                     .with_background(theme.surface_1())
                     .with_corner_radius(CornerRadius::with_all(Radius::Pixels(8.)))
                     .finish(),
                 )
                 .with_width(220.)
                 .finish(),
-            );
+            )
+            .with_child(Shrinkable::new(1., conversation_column.finish()).finish());
 
-        // 消息区+输入框整体占满中间所有剩余高度；成员栏在右侧。
+        // 消息区+输入框整体占满中间所有剩余高度；成员栏在左侧（OpenBot 风格）。
         main_layout.add_child(Shrinkable::new(1., middle_area.finish()).finish());
 
         // 菜单打开时点击视图任意处先关菜单（同 branch_selector 的 click-catcher）。
