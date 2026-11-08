@@ -12,6 +12,9 @@ mod vertical_tabs;
 #[cfg(target_family = "wasm")]
 mod wasm_view;
 
+// Agent 侧边栏 - 类似 OpenBot 的频道列表
+pub mod agent_sidebar;
+
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 #[cfg(feature = "local_fs")]
@@ -914,6 +917,9 @@ pub struct Workspace {
     remove_tab_config_confirmation_dialog: ViewHandle<RemoveTabConfigConfirmationDialog>,
     // Removed: handoff_environment_creation_modal - not needed in local version
     /// Workspace-level modal hosting `AuthSecretFtuxView` for the
+    /// Agent 侧边栏 - 类似 OpenBot 的频道列表
+    agent_sidebar_open: bool,
+    agent_sidebar_view: ViewHandle<crate::workspace::view::agent_sidebar::AgentSidebarView>,
     /// orchestration cards' "New API key…" flow. Cloud mode renders the
     /// FTUX view inline and does not use this.
     create_auth_secret_modal: Option<ViewHandle<Modal<AuthSecretFtuxView>>>,
@@ -2667,6 +2673,22 @@ impl Workspace {
             me.handle_left_panel_event(event, ctx);
         });
 
+        // Agent 侧边栏 - 类似 OpenBot 的频道列表
+        let agent_sidebar_view = ctx.add_typed_action_view(|ctx| {
+            let mut view = crate::workspace::view::agent_sidebar::AgentSidebarView::new();
+            view.load_agents(ctx);
+            view
+        });
+        // 订阅 AgentConversationsModel 事件，会话列表变动时刷新侧边栏
+        ctx.subscribe_to_model(
+            &AgentConversationsModel::handle(ctx),
+            move |me, _, _event, ctx| {
+                me.agent_sidebar_view.update(ctx, |view, ctx| {
+                    view.load_agents(ctx);
+                });
+            },
+        );
+
         let right_panel_view = ctx.add_typed_action_view(|ctx| {
             RightPanelView::new(working_directories_model.clone(), ctx)
         });
@@ -2982,6 +3004,8 @@ impl Workspace {
             right_panel_view,
             working_directories_model,
             shown_staging_banner_count: 0,
+            agent_sidebar_open: false,
+            agent_sidebar_view,
 
             #[cfg(target_family = "wasm")]
             open_in_cute_button,
@@ -7043,6 +7067,19 @@ impl Workspace {
         if !self.vertical_tabs_panel_open {
             self.close_vertical_tabs_settings_popup();
             self.vertical_tabs_panel.clear_detail_sidecar();
+        }
+        self.sync_window_button_visibility(ctx);
+        ctx.notify();
+    }
+
+    /// 切换 Agent 侧边栏显示/隐藏
+    fn toggle_agent_sidebar(&mut self, ctx: &mut ViewContext<Self>) {
+        self.agent_sidebar_open = !self.agent_sidebar_open;
+        if self.agent_sidebar_open {
+            // 打开时加载最新的 agent 列表
+            self.agent_sidebar_view.update(ctx, |view, ctx| {
+                view.load_agents(ctx);
+            });
         }
         self.sync_window_button_visibility(ctx);
         ctx.notify();
@@ -19121,6 +19158,19 @@ impl Workspace {
             }
         }
 
+        // Agent 侧边栏 - 类似 OpenBot 的频道列表
+        if self.agent_sidebar_open {
+            if prev_panel_added {
+                panels_view.add_child(Self::render_panel_separator(app));
+            }
+            panels_view.add_child(self.render_panel(
+                app,
+                ChildView::new(&self.agent_sidebar_view).finish(),
+                &PanelPosition::Left,
+            ));
+            prev_panel_added = true;
+        }
+
         // Theme chooser (workspace-level, not configurable).
         // Uses wrap_in_panel_surface which adds margin for its own visual separation,
         // so we add a separator before it only if a config panel is to its left, then
@@ -20606,6 +20656,9 @@ impl TypedActionView for Workspace {
             }
             ToggleVerticalTabsPanel => {
                 self.toggle_vertical_tabs_panel(ctx);
+            }
+            ToggleAgentSidebar => {
+                self.toggle_agent_sidebar(ctx);
             }
             ToggleNotificationMailbox { select_first } => {
                 if FeatureFlag::HOANotifications.is_enabled()

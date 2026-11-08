@@ -627,6 +627,16 @@ pub fn init(app: &mut AppContext) {
         .with_enabled(|| FeatureFlag::VerticalTabs.is_enabled())
         .with_key_binding(cmd_or_ctrl_shift("b")),
         EditableBinding::new(
+            "workspace:toggle_agent_sidebar",
+            BindingDescription::new("Toggle agent sidebar (OpenBot-style)")
+                .with_custom_description(bindings::MAC_MENUS_CONTEXT, "Toggle Agent Sidebar"),
+            WorkspaceAction::ToggleAgentSidebar,
+        )
+        .with_context_predicate(id!("Workspace"))
+        .with_group(bindings::BindingGroup::Navigation.as_str())
+        .with_mac_key_binding("cmd-t")
+        .with_linux_or_windows_key_binding("ctrl-t"),
+        EditableBinding::new(
             LEFT_PANEL_PROJECT_EXPLORER_BINDING_NAME,
             BindingDescription::new("Left Panel: Project explorer"),
             WorkspaceAction::ToggleProjectExplorer,
