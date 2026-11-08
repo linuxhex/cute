@@ -415,6 +415,50 @@ impl AgentSidebarView {
         .with_cursor(Cursor::PointingHand)
         .finish()
     }
+
+    fn render_empty_state(&self, app: &AppContext, search_query: &str) -> Box<dyn Element> {
+        let appearance = Appearance::as_ref(app);
+        let theme = appearance.theme();
+        let font_family = appearance.ui_font_family();
+        let font_size = appearance.ui_font_size();
+
+        let message = if search_query.trim().is_empty() {
+            "暂无 Agent"
+        } else {
+            "未找到匹配的 Agent"
+        };
+
+        let sub_message = if search_query.trim().is_empty() {
+            "点击 + 创建新会话"
+        } else {
+            "尝试其他关键词"
+        };
+
+        Container::new(
+            Flex::column()
+                .with_main_axis_alignment(MainAxisAlignment::Center)
+                .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                .with_spacing(8.0)
+                .with_child(
+                    Text::new_inline("🔍", font_family, font_size + 8.0)
+                        .with_color(theme.sub_text_color(theme.background()).into())
+                        .finish(),
+                )
+                .with_child(
+                    Text::new_inline(message, font_family, font_size)
+                        .with_color(theme.main_text_color(theme.background()).into())
+                        .finish(),
+                )
+                .with_child(
+                    Text::new_inline(sub_message, font_family, font_size - 1.0)
+                        .with_color(theme.sub_text_color(theme.background()).into())
+                        .finish(),
+                )
+                .finish(),
+        )
+        .with_vertical_padding(40.0)
+        .finish()
+    }
 }
 
 impl View for AgentSidebarView {
@@ -432,70 +476,99 @@ impl View for AgentSidebarView {
         let search_box = self.render_search_box(app);
 
         let filtered = self.filtered_agents();
-        let scrollable_agents = ClippedScrollable::vertical(
-            self.scroll_state.clone(),
-            Flex::column()
-                .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
-                .with_spacing(4.0)
-                .with_children(
-                    filtered
-                        .iter()
-                        .map(|agent| self.render_agent_item(agent, app))
-                        .collect::<Vec<_>>(),
-                )
-                .finish(),
-            ScrollbarWidth::Custom(4.0),
-            theme.nonactive_ui_detail().into(),
-            theme.active_ui_detail().into(),
-            cuteui::elements::Fill::None,
-        )
-        .with_overlayed_scrollbar()
-        .finish();
 
-        let content = Flex::column()
-            .with_main_axis_size(MainAxisSize::Max)
-            .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
-            .with_spacing(8.0)
-            .with_child(
-                // 标题栏
-                Flex::row()
-                    .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
-                    .with_cross_axis_alignment(CrossAxisAlignment::Center)
-                    .with_child(
-                        Text::new_inline(
-                            "Agent",
-                            font_family,
-                            font_size + 1.0,
-                        )
-                        .with_color(theme.main_text_color(theme.background()).into())
-                        .finish(),
+        // 空状态提示（搜索无结果时）
+        let content = if filtered.is_empty() {
+            self.render_empty_state(app, &self.search_query)
+        } else {
+            let scrollable_agents = ClippedScrollable::vertical(
+                self.scroll_state.clone(),
+                Flex::column()
+                    .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
+                    .with_spacing(4.0)
+                    .with_children(
+                        filtered
+                            .iter()
+                            .map(|agent| self.render_agent_item(agent, app))
+                            .collect::<Vec<_>>(),
                     )
-                    .with_child(
-                        // 设置按钮
-                        Container::new(
+                    .finish(),
+                ScrollbarWidth::Custom(4.0),
+                theme.nonactive_ui_detail().into(),
+                theme.active_ui_detail().into(),
+                cuteui::elements::Fill::None,
+            )
+            .with_overlayed_scrollbar()
+            .finish();
+
+            Flex::column()
+                .with_main_axis_size(MainAxisSize::Max)
+                .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
+                .with_spacing(8.0)
+                .with_child(
+                    // 标题栏 + agent 计数
+                    Flex::row()
+                        .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
+                        .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                        .with_child(
                             Flex::row()
-                                .with_main_axis_alignment(MainAxisAlignment::Center)
                                 .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                                .with_spacing(8.0)
                                 .with_child(
                                     Text::new_inline(
-                                        "⚙",
+                                        "Agent",
                                         font_family,
-                                        font_size,
+                                        font_size + 1.0,
                                     )
-                                    .with_color(theme.sub_text_color(theme.background()).into())
+                                    .with_color(theme.main_text_color(theme.background()).into())
+                                    .finish(),
+                                )
+                                .with_child(
+                                    // 计数徽章
+                                    Container::new(
+                                        Text::new_inline(
+                                            format!("{}/{}", filtered.len(), self.agents.len()),
+                                            font_family,
+                                            font_size - 2.0,
+                                        )
+                                        .with_color(theme.sub_text_color(theme.background()).into())
+                                        .finish(),
+                                    )
+                                    .with_corner_radius(CornerRadius::with_all(Radius::Pixels(8.0)))
+                                    .with_background(theme.surface_overlay_1())
+                                    .with_horizontal_padding(6.0)
+                                    .with_vertical_padding(2.0)
                                     .finish(),
                                 )
                                 .finish(),
                         )
-                        .with_corner_radius(CornerRadius::with_all(Radius::Pixels(4.0)))
+                        .with_child(
+                            // 设置按钮
+                            Container::new(
+                                Flex::row()
+                                    .with_main_axis_alignment(MainAxisAlignment::Center)
+                                    .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                                    .with_child(
+                                        Text::new_inline(
+                                            "⚙",
+                                            font_family,
+                                            font_size,
+                                        )
+                                        .with_color(theme.sub_text_color(theme.background()).into())
+                                        .finish(),
+                                    )
+                                    .finish(),
+                            )
+                            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(4.0)))
+                            .finish(),
+                        )
                         .finish(),
-                    )
-                    .finish(),
-            )
-            .with_child(search_box)
-            .with_child(Shrinkable::new(1.0, scrollable_agents).finish())
-            .with_child(self.render_new_conversation_button(app))
-            .finish();
+                )
+                .with_child(search_box)
+                .with_child(Shrinkable::new(1.0, scrollable_agents).finish())
+                .with_child(self.render_new_conversation_button(app))
+                .finish()
+        };
 
         Container::new(content)
             .with_background(theme.surface_1())
