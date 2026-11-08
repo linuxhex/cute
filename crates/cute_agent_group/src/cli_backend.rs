@@ -38,6 +38,28 @@ pub trait CliBackend: Send + Sync {
         let _ = session;
         self.build_args(prompt, bypass)
     }
+
+    /// 是否支持详细执行过程跟踪（stream-json 输出）。
+    /// 返回 true 时，调用方应使用 `build_args_detailed` 并解析流式 JSON。
+    fn supports_detailed_execution(&self) -> bool {
+        false
+    }
+
+    /// 构造带详细执行跟踪的参数（stream-json 输出）。
+    /// 默认实现回落普通参数。
+    fn build_args_detailed(&self, prompt: &str, bypass: bool) -> Vec<String> {
+        self.build_args(prompt, bypass)
+    }
+
+    /// 构造带会话续接和详细执行跟踪的参数。
+    fn build_args_with_session_detailed(
+        &self,
+        prompt: &str,
+        bypass: bool,
+        session: Option<SessionSpec<'_>>,
+    ) -> Vec<String> {
+        self.build_args_with_session(prompt, bypass, session)
+    }
 }
 
 /// Claude Code CLI。
@@ -71,6 +93,44 @@ impl CliBackend for ClaudeBackend {
         }
         if let Some(spec) = session {
             // --session-id 必须是合法 UUID；--resume 接受会话 id。
+            args.push(if spec.resume { "--resume" } else { "--session-id" }.to_string());
+            args.push(spec.id.to_string());
+        }
+        args.push(prompt.to_string());
+        args
+    }
+
+    fn supports_detailed_execution(&self) -> bool {
+        true
+    }
+
+    fn build_args_detailed(&self, prompt: &str, bypass: bool) -> Vec<String> {
+        let mut args = vec!["-p".to_string()];
+        // 使用 stream-json 输出格式以获取详细执行步骤
+        args.push("--output-format".to_string());
+        args.push("stream-json".to_string());
+        if bypass {
+            args.push("--permission-mode".to_string());
+            args.push("bypassPermissions".to_string());
+        }
+        args.push(prompt.to_string());
+        args
+    }
+
+    fn build_args_with_session_detailed(
+        &self,
+        prompt: &str,
+        bypass: bool,
+        session: Option<SessionSpec<'_>>,
+    ) -> Vec<String> {
+        let mut args = vec!["-p".to_string()];
+        args.push("--output-format".to_string());
+        args.push("stream-json".to_string());
+        if bypass {
+            args.push("--permission-mode".to_string());
+            args.push("bypassPermissions".to_string());
+        }
+        if let Some(spec) = session {
             args.push(if spec.resume { "--resume" } else { "--session-id" }.to_string());
             args.push(spec.id.to_string());
         }
@@ -123,6 +183,43 @@ impl CliBackend for OpenBotBackend {
         if bypass {
             args.push("--permission-mode".to_string());
             args.push("bypassPermissions".to_string());
+        }
+        args.push(prompt.to_string());
+        args
+    }
+
+    fn supports_detailed_execution(&self) -> bool {
+        true
+    }
+
+    fn build_args_detailed(&self, prompt: &str, bypass: bool) -> Vec<String> {
+        let mut args = vec!["-p".to_string()];
+        args.push("--output-format".to_string());
+        args.push("stream-json".to_string());
+        if bypass {
+            args.push("--permission-mode".to_string());
+            args.push("bypassPermissions".to_string());
+        }
+        args.push(prompt.to_string());
+        args
+    }
+
+    fn build_args_with_session_detailed(
+        &self,
+        prompt: &str,
+        bypass: bool,
+        session: Option<SessionSpec<'_>>,
+    ) -> Vec<String> {
+        let mut args = vec!["-p".to_string()];
+        args.push("--output-format".to_string());
+        args.push("stream-json".to_string());
+        if bypass {
+            args.push("--permission-mode".to_string());
+            args.push("bypassPermissions".to_string());
+        }
+        if let Some(spec) = session {
+            args.push(if spec.resume { "--resume" } else { "--session-id" }.to_string());
+            args.push(spec.id.to_string());
         }
         args.push(prompt.to_string());
         args

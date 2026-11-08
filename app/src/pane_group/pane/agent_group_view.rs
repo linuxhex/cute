@@ -30,6 +30,8 @@ struct MemberRenderInfo {
     is_coordinator: bool,
     role_base: String,
     initial: char,
+    /// 成员使用的 harness 类型（"claude" / "openbot" / "codex" ...），用于头像/标识着色。
+    harness_type: String,
 }
 
 use crate::util::bindings::CustomAction;
@@ -807,6 +809,8 @@ impl AgentGroupView {
         ctx.update_model(&self.model, |m, _| {
             m.set_member_status(&recipient, AgentStatus::Working);
             m.group.mark_seen(&recipient);
+            // 开始跟踪执行过程（用于详细展示）
+            m.start_execution_tracking(&recipient, &prompt);
         });
         self.scroll_state.scroll_to(f32::MAX.into_pixels());
         ctx.notify();
@@ -888,6 +892,15 @@ impl AgentGroupView {
                 // override_by_coordinator 只在 pm 主动验收 override 时才该是 true，
                 // 写死 true 会导致每次 agent 回复都刷一条系统消息，淹没真实对话。
                 ctx.update_model(&model_handle, |m, _| {
+                    // 存储执行步骤到模型（用于详细展示）
+                    m.finish_execution_tracking(
+                        &recipient_for_task,
+                        outcome.text.clone(),
+                        outcome.exit_code,
+                        outcome.timed_out,
+                        outcome.cancelled,
+                        outcome.execution_steps,
+                    );
                     m.close_task_with_handoff(
                         task_id_for_cb.as_deref(),
                         task_status,
@@ -1147,15 +1160,70 @@ impl AgentGroupView {
         ctx.notify();
     }
 
+    /// 在 RGB 基础上按色相偏移调整颜色（hue_shift 单位为度，正数顺时针）。
+    /// 用于在 role_base 品牌色基础上区分不同 harness 的成员，无需新增常量表。
+    /// 实现：转 HSL → 偏移 H → 转回 RGB，保持 S/L 不变。
+    fn shift_color_hue(c: cuteui::color::ColorU, hue_shift: i32) -> cuteui::color::ColorU {
+        if hue_shift == 0 {
+            return c;
+        }
+        let (r, g, b) = (c.r as f32 / 255.0, c.g as f32 / 255.0, c.b as f32 / 255.0);
+        let max = r.max(g).max(b);
+        let min = r.min(g).min(b);
+        let l = (max + min) / 2.0;
+        let (h, s) = if (max - min).abs() < 1e-6 {
+            (0.0, 0.0) // 灰阶无色相，偏移无意义
+        } else {
+            let d = max - min;
+            let s = if l > 0.5 {
+                d / (2.0 - max - min)
+            } else {
+                d / (max + min)
+            };
+            let h = if (max - min).abs() < 1e-6 {
+                0.0
+            } else if max == r {
+                ((g - b) / d + (if g < b { 6.0 } else { 0.0 })) / 6.0
+            } else if max == g {
+                ((b - r) / d + 2.0) / 6.0
+            } else {
+                ((r - g) / d + 4.0) / 6.0
+            };
+            (h, s)
+        };
+        let h2 = ((h * 360.0 + hue_shift as f32) % 360.0 + 360.0) % 360.0;
+        // HSL → RGB
+        let c2 = (1.0 - (2.0 * l - 1.0).abs()) * s;
+        let x = c2 * (1.0 - ((h2 / 60.0) % 2.0 - 1.0).abs());
+        let m = l - c2 / 2.0;
+        let (r2, g2, b2) = match (h2 / 60.0) as i32 {
+            0 => (c2, x, 0.0),
+            1 => (x, c2, 0.0),
+            2 => (0.0, c2, x),
+            3 => (0.0, x, c2),
+            4 => (x, 0.0, c2),
+            _ => (c2, 0.0, x),
+        };
+        cuteui::color::ColorU::new(
+            ((r2 + m) * 255.0).clamp(0.0, 255.0) as u8,
+            ((g2 + m) * 255.0).clamp(0.0, 255.0) as u8,
+            ((b2 + m) * 255.0).clamp(0.0, 255.0) as u8,
+            255,
+        )
+    }
+
     /// 渲染头像：圆形背景 + 首字母。
     /// 按 member_id 查固定色表（ui-ux 规范），协调者额外加 2px 描边作为唯一指挥锚点。
     /// 用户用中性 slate（#64748B），worker 按成员分配品牌色；前景按底色反算（theme.font_color），
     /// 保证浅色/深色主题下首字母对比度都满足 12px 正文 4.5:1。
+    /// harness_type 影响头像底色家族：claude 用本色，openbot 用蓝、codex 用青绿，
+    /// 让不同 harness 的成员在协作界面中一眼可辨。
     fn render_avatar(
         initial: char,
         role_base: &str,
         is_user: bool,
         is_coordinator: bool,
+        harness_type: &str,
         app: &AppContext,
     ) -> Box<dyn Element> {
         let theme = Appearance::as_ref(app).theme();
@@ -1163,6 +1231,8 @@ impl AgentGroupView {
         // 固定色表：用户中性、协调者 accent（锚点）、worker 按 role_base 分配品牌色。
         // 副本（qa-2）与基底（qa）同色家族——按 role_base 查，不按 member_id（uuid）match，
         // 否则所有 worker 都掉灰 0x606060（既有 bug，扩编前就是错的）。
+        // harness 色家族：在 role_base 品牌色基础上按 harness 微调明度，使同一角色、不同
+        // harness 的成员可辨（如 claude 的 architect 与 openbot 的 architect 不撞色）。
         let (bg, with_border) = if is_user {
             (
                 cuteui::color::ColorU::new(0x64, 0x74, 0x8B, 255).into(),
@@ -1171,7 +1241,7 @@ impl AgentGroupView {
         } else if is_coordinator {
             (theme.surface_3(), true)
         } else {
-            let c = match role_base {
+            let base_c = match role_base {
                 "product-manager" => cuteui::color::ColorU::new(0xA7, 0x8B, 0xFA, 255),
                 "architect" => cuteui::color::ColorU::new(0x38, 0xBD, 0xF8, 255),
                 "ui-ux" => cuteui::color::ColorU::new(0xF4, 0x72, 0xB6, 255),
@@ -1181,12 +1251,22 @@ impl AgentGroupView {
                 "qa" => cuteui::color::ColorU::new(0xFB, 0xBF, 0x24, 255),
                 _ => cuteui::color::ColorU::new(0x60, 0x60, 0x60, 255),
             };
+            // harness 偏移：用 harness 名 hash 出一个稳定的色相微调（±18），避免引入新常量表。
+            let hue_shift = match harness_type {
+                "openbot" => 28i32,
+                "codex" => -24i32,
+                "cursor" => 12i32,
+                "qoder" => -12i32,
+                _ => 0i32,
+            };
+            let c = Self::shift_color_hue(base_c, hue_shift);
             (c.into(), false)
         };
 
         // 前景色必须按底色自动选黑白：浅色主题下 background() 是白色，
         // 直接用它会在亮色头像上写出白字（qa 黄底 1.67:1，不可读）。
-        let fg = theme.font_color(bg.into_solid());
+        let bg_solid: cuteui::color::ColorU = bg.into_solid();
+        let fg = theme.font_color(bg_solid);
         let centered = Flex::row()
             .with_main_axis_size(MainAxisSize::Max)
             .with_main_axis_alignment(MainAxisAlignment::Center)
@@ -1228,8 +1308,8 @@ impl AgentGroupView {
         let theme = Appearance::as_ref(app).theme();
         let group = &self.model.as_ref(app).group;
 
-        let (is_user, is_coordinator, initial, name_label, role_base) = match &msg.sender {
-            MessageSender::User => (true, false, 'U', "You".to_string(), "user".to_string()),
+        let (is_user, is_coordinator, initial, name_label, role_base, harness_type) = match &msg.sender {
+            MessageSender::User => (true, false, 'U', "You".to_string(), "user".to_string(), "user".to_string()),
             MessageSender::Agent(id) => {
                 // 用预建表，O(1) 查询，避免每条消息都 find_member_by_id + member_title。
                 let info = member_info.get(id);
@@ -1245,7 +1325,10 @@ impl AgentGroupView {
                 let base = info
                     .map(|i| i.role_base.clone())
                     .unwrap_or_else(|| "agent".to_string());
-                (false, is_coordinator, initial, label, base)
+                let harness = info
+                    .map(|i| i.harness_type.clone())
+                    .unwrap_or_else(|| "claude".to_string());
+                (false, is_coordinator, initial, label, base, harness)
             }
             MessageSender::System => (
                 false,
@@ -1253,10 +1336,11 @@ impl AgentGroupView {
                 'S',
                 "System".to_string(),
                 "system".to_string(),
+                "system".to_string(),
             ),
         };
 
-        let avatar = Self::render_avatar(initial, &role_base, is_user, is_coordinator, app);
+        let avatar = Self::render_avatar(initial, &role_base, is_user, is_coordinator, &harness_type, app);
 
         // Direct（私聊）消息：名字行加「🤫 对 X 说」标识，气泡用略深背景区分。
         let is_whisper = msg.channel == cute_agent_group::MessageChannel::Direct;
@@ -1543,7 +1627,7 @@ impl AgentGroupView {
         for item in self.model.as_ref(app).roster_items() {
             let is_coordinator = item.role_base == "coordinator";
             let initial = item.name.chars().next().unwrap_or('A');
-            let avatar = Self::render_avatar(initial, &item.role_base, false, is_coordinator, app);
+            let avatar = Self::render_avatar(initial, &item.role_base, false, is_coordinator, &item.harness_type, app);
 
             // 状态色语义拆开（ui-ux 修正版）：
             // Working/Spawning→accent；Done→绿；Waiting→弱化（不写文字，避免噪音）；
@@ -1581,13 +1665,25 @@ impl AgentGroupView {
 
             // 角色标题（协调者 / 产品经理 / 前端工程师 ...）+ 非 Waiting 状态文字。
             // 当 harness 不是默认 claude 时，追加 harness 标识（如 OpenBot / Codex）。
+            // 当成员正在工作时，显示当前执行步骤（如"调用工具: Read"）。
             let title = item.title.clone();
             let harness_suffix = if item.harness_type != "claude" && !item.harness_type.is_empty() {
                 format!(" [{}]", item.harness_type)
             } else {
                 String::new()
             };
-            let subtitle = if status_label.is_empty() {
+            // 获取当前执行步骤（如果有）
+            let current_step = self.model.as_ref(app).get_current_step(&item.member_id);
+            let subtitle = if matches!(item.status, AgentStatus::Working | AgentStatus::Spawning) {
+                // 工作中：显示当前步骤
+                if let Some(step) = current_step {
+                    format!("{title}{harness_suffix} · {step}")
+                } else if status_label.is_empty() {
+                    format!("{title}{harness_suffix}")
+                } else {
+                    format!("{title}{harness_suffix} · {status_label}")
+                }
+            } else if status_label.is_empty() {
                 format!("{title}{harness_suffix}")
             } else {
                 format!("{title}{harness_suffix} · {status_label}")
@@ -1992,8 +2088,38 @@ impl View for AgentGroupView {
             format!("工作中 {n_working} · 等待 {n_waiting} · 失败 {n_failed}")
         };
 
+        // 协作模式 + harness 分布：让多 harness 协作在顶栏一眼可见。
+        // 模式：协调者模式（固定 1 协调者 + N worker）/ 对等模式（预留，当前仅协调者模式）。
+        // harness 分布：统计各 harness 成员数，按数量降序展示（如 "Claude ×5 · OpenBot ×2"）。
+        let mut harness_counts: std::collections::HashMap<&str, u32> = std::collections::HashMap::new();
+        for m in group.members.values() {
+            *harness_counts.entry(&m.harness_type).or_insert(0) += 1;
+        }
+        let mut harness_parts: Vec<_> = harness_counts.into_iter().collect();
+        harness_parts.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
+        let harness_dist: String = harness_parts
+            .iter()
+            .map(|(h, n)| {
+                let label = match *h {
+                    "claude" => "Claude",
+                    "openbot" => "OpenBot",
+                    "codex" => "Codex",
+                    "cursor" => "Cursor",
+                    "qoder" => "Qoder",
+                    other => other,
+                };
+                format!("{label} ×{n}")
+            })
+            .collect::<Vec<_>>()
+            .join(" · ");
+        let top_bar_text = if harness_dist.is_empty() {
+            format!("协调者模式 · {status_text}")
+        } else {
+            format!("协调者模式 · {harness_dist} · {status_text}")
+        };
+
         let top_bar = Container::new(
-            Text::new_inline(Cow::Owned(status_text), FamilyId(0), NAME_FONT_SIZE)
+            Text::new_inline(Cow::Owned(top_bar_text), FamilyId(0), NAME_FONT_SIZE)
                 .with_color(theme.sub_text_color(theme.background()).into_solid())
                 .finish(),
         )
@@ -2035,6 +2161,7 @@ impl View for AgentGroupView {
                         is_coordinator,
                         role_base: base,
                         initial,
+                        harness_type: m.harness_type.clone(),
                     },
                 )
             })
@@ -2280,6 +2407,8 @@ struct AgentRunOutcome {
     timed_out: bool,
     /// 是否因用户取消（Stop / 关页签）被强制终止。
     cancelled: bool,
+    /// 详细执行步骤（从 stream-json 输出解析）。
+    execution_steps: Vec<crate::pane_group::pane::agent_group_model::ExecutionStep>,
 }
 
 impl AgentRunOutcome {
@@ -2289,6 +2418,7 @@ impl AgentRunOutcome {
             exit_code: None,
             timed_out: false,
             cancelled: true,
+            execution_steps: Vec::new(),
         }
     }
 }
@@ -2316,6 +2446,144 @@ fn kill_process_group(pid: Option<u32>) {
 
 #[cfg(not(unix))]
 fn kill_process_group(_pid: Option<u32>) {}
+
+/// 解析 stream-json 输出，提取执行步骤和最终文本。
+///
+/// stream-json 格式每行一个 JSON 对象，事件类型包括：
+/// - `{"type": "assistant", "message": {"content": [{"type": "thinking", "thinking": "..."}]}}`
+/// - `{"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "...", "input": {...}}]}}`
+/// - `{"type": "tool_result", "content": [...]}`
+/// - `{"type": "result", "result": "..."}`
+///
+/// 返回 (最终文本, 执行步骤列表)。
+fn parse_stream_json_output(
+    stdout: &[u8],
+) -> (
+    Option<String>,
+    Vec<crate::pane_group::pane::agent_group_model::ExecutionStep>,
+) {
+    use crate::pane_group::pane::agent_group_model::ExecutionStep;
+
+    let output = String::from_utf8_lossy(stdout);
+    let mut final_text = String::new();
+    let mut steps = Vec::new();
+    let mut last_tool_name: Option<String> = None;
+    let mut last_tool_start_ms: u64 = 0;
+
+    for line in output.lines() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+
+        // 尝试解析为 JSON
+        let Ok(event) = serde_json::from_str::<serde_json::Value>(line) else {
+            // 非 JSON 行，可能是纯文本输出（回落模式）
+            if !line.starts_with('{') {
+                final_text.push_str(line);
+                final_text.push('\n');
+            }
+            continue;
+        };
+
+        let event_type = event.get("type").and_then(|v| v.as_str()).unwrap_or("");
+
+        match event_type {
+            "assistant" => {
+                // 解析 assistant 消息中的 content 数组
+                if let Some(content) = event
+                    .get("message")
+                    .and_then(|m| m.get("content"))
+                    .and_then(|c| c.as_array())
+                {
+                    for item in content {
+                        let item_type = item.get("type").and_then(|t| t.as_str()).unwrap_or("");
+                        match item_type {
+                            "thinking" => {
+                                if let Some(thinking) = item.get("thinking").and_then(|t| t.as_str())
+                                {
+                                    // 只记录非空的思考内容，截断到 500 字符
+                                    let truncated: String = thinking.chars().take(500).collect();
+                                    if !truncated.trim().is_empty() {
+                                        steps.push(ExecutionStep::thinking(truncated));
+                                    }
+                                }
+                            }
+                            "tool_use" => {
+                                let tool_name = item
+                                    .get("name")
+                                    .and_then(|n| n.as_str())
+                                    .unwrap_or("unknown")
+                                    .to_string();
+                                let tool_input = item
+                                    .get("input")
+                                    .map(|i| i.to_string())
+                                    .unwrap_or_default();
+                                last_tool_name = Some(tool_name.clone());
+                                last_tool_start_ms = std::time::SystemTime::now()
+                                    .duration_since(std::time::UNIX_EPOCH)
+                                    .map(|d| d.as_millis() as u64)
+                                    .unwrap_or(0);
+                                steps.push(ExecutionStep::tool_use(tool_name, tool_input));
+                            }
+                            "text" => {
+                                if let Some(text) = item.get("text").and_then(|t| t.as_str()) {
+                                    final_text.push_str(text);
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+            }
+            "tool_result" | "tool_result_output" => {
+                // 工具执行结果
+                let output_text = event
+                    .get("content")
+                    .map(|c| {
+                        if let Some(s) = c.as_str() {
+                            s.to_string()
+                        } else {
+                            c.to_string()
+                        }
+                    })
+                    .unwrap_or_default();
+                let duration_ms = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_millis() as u64)
+                    .unwrap_or(0)
+                    - last_tool_start_ms;
+                let tool_name = last_tool_name.take().unwrap_or_else(|| "unknown".to_string());
+                steps.push(ExecutionStep::tool_result(tool_name, output_text, duration_ms));
+            }
+            "result" => {
+                // 最终结果
+                if let Some(result) = event.get("result").and_then(|r| r.as_str()) {
+                    if final_text.is_empty() {
+                        final_text = result.to_string();
+                    }
+                }
+            }
+            "error" => {
+                // 错误事件
+                let error_msg = event
+                    .get("error")
+                    .and_then(|e| e.get("message"))
+                    .and_then(|m| m.as_str())
+                    .unwrap_or("未知错误");
+                steps.push(ExecutionStep::error(error_msg.to_string()));
+            }
+            _ => {}
+        }
+    }
+
+    let text = if final_text.trim().is_empty() {
+        None
+    } else {
+        Some(final_text.trim().to_string())
+    };
+    (text, steps)
+}
 
 /// 调用本地真实 agent CLI（claude -p）获取回复。
 ///
@@ -2363,16 +2631,27 @@ async fn run_agent_cli(
     };
     // 会话复用：首回合 `--session-id` 新建，后续 `--resume` 续接。
     // 每回合仍起独立进程（隔离崩溃/kill），但省掉 CLI 冷启动。
+    // 如果后端支持详细执行跟踪，使用 stream-json 输出格式。
+    let use_detailed = backend.supports_detailed_execution();
     let args = match session.as_ref() {
-        Some((id, is_new)) => backend.build_args_with_session(
-            &prompt,
-            bypass,
-            Some(cute_agent_group::SessionSpec {
+        Some((id, is_new)) => {
+            let spec = cute_agent_group::SessionSpec {
                 id,
                 resume: !*is_new,
-            }),
-        ),
-        None => backend.build_args(&prompt, bypass),
+            };
+            if use_detailed {
+                backend.build_args_with_session_detailed(&prompt, bypass, Some(spec))
+            } else {
+                backend.build_args_with_session(&prompt, bypass, Some(spec))
+            }
+        }
+        None => {
+            if use_detailed {
+                backend.build_args_detailed(&prompt, bypass)
+            } else {
+                backend.build_args(&prompt, bypass)
+            }
+        }
     };
 
     let started = Instant::now();
@@ -2428,6 +2707,7 @@ async fn run_agent_cli(
                 exit_code: None,
                 timed_out: false,
                 cancelled: false,
+                execution_steps: Vec::new(),
             };
         }
     };
@@ -2478,33 +2758,58 @@ async fn run_agent_cli(
             let exit_code = out.status.code().unwrap_or(-1);
             // stderr 是否因进气泡被截断（最多 200 字符），记下丢弃字节数供 qa/前端。
             let stderr_bytes = out.stderr.len();
-            let stdout_text = String::from_utf8_lossy(&out.stdout).trim().to_string();
-            let (text, truncated_stderr_bytes) = if !stdout_text.is_empty() {
-                (Some(stdout_text), 0usize)
-            } else {
-                // stderr 截断到 200 字符，避免整段堆栈灌进气泡。
-                let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
-                if err.is_empty() {
-                    (Some("（agent 没有返回内容）".to_string()), 0usize)
+
+            // 根据是否使用详细输出模式解析 stdout
+            let (text, execution_steps, truncated_stderr_bytes) = if use_detailed {
+                // stream-json 模式：解析结构化事件
+                let (parsed_text, steps) = parse_stream_json_output(&out.stdout);
+                let (text, trunc_bytes) = if let Some(t) = parsed_text {
+                    (Some(t), 0usize)
                 } else {
-                    let kept: String = err.chars().take(200).collect();
-                    let kept_bytes = kept.as_bytes().len();
-                    let truncated = stderr_bytes.saturating_sub(kept_bytes);
-                    (Some(format!("⚠️ agent 执行失败：{kept}")), truncated)
-                }
+                    let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+                    if err.is_empty() {
+                        (Some("（agent 没有返回内容）".to_string()), 0usize)
+                    } else {
+                        let kept: String = err.chars().take(200).collect();
+                        let kept_bytes = kept.as_bytes().len();
+                        let truncated = stderr_bytes.saturating_sub(kept_bytes);
+                        (Some(format!("⚠️ agent 执行失败：{kept}")), truncated)
+                    }
+                };
+                (text, steps, trunc_bytes)
+            } else {
+                // 普通文本模式：直接读取 stdout
+                let stdout_text = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                let (text, trunc_bytes) = if !stdout_text.is_empty() {
+                    (Some(stdout_text), 0usize)
+                } else {
+                    let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+                    if err.is_empty() {
+                        (Some("（agent 没有返回内容）".to_string()), 0usize)
+                    } else {
+                        let kept: String = err.chars().take(200).collect();
+                        let kept_bytes = kept.as_bytes().len();
+                        let truncated = stderr_bytes.saturating_sub(kept_bytes);
+                        (Some(format!("⚠️ agent 执行失败：{kept}")), truncated)
+                    }
+                };
+                (text, Vec::new(), trunc_bytes)
             };
+
             // 结构化 exit 事件（devops/qa 契约，字段名锁死）：
             //   agent_exit{member_id,pid,exit_code,duration_ms,timed_out,truncated_stderr_bytes}
             log::info!(
                 target: "agent_group",
-                "agent_exit{{member_id={member},pid={},exit_code={exit_code},duration_ms={duration_ms},timed_out=false,truncated_stderr_bytes={truncated_stderr_bytes}}}",
+                "agent_exit{{member_id={member},pid={},exit_code={exit_code},duration_ms={duration_ms},timed_out=false,truncated_stderr_bytes={truncated_stderr_bytes},execution_steps={}}}",
                 pgid.map(|p| p as i64).unwrap_or(-1),
+                execution_steps.len(),
             );
             AgentRunOutcome {
                 text,
                 exit_code: Some(exit_code),
                 timed_out: false,
                 cancelled: false,
+                execution_steps,
             }
         }
         End::Finished(Err(e)) => {
@@ -2524,6 +2829,7 @@ async fn run_agent_cli(
                 exit_code: None,
                 timed_out: false,
                 cancelled: false,
+                execution_steps: Vec::new(),
             }
         }
         End::Timeout => {
@@ -2545,6 +2851,7 @@ async fn run_agent_cli(
                 exit_code: None,
                 timed_out: true,
                 cancelled: false,
+                execution_steps: Vec::new(),
             }
         }
         End::Cancelled => {

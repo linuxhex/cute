@@ -13,6 +13,180 @@ use std::sync::OnceLock;
 use std::thread;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+// ─── 执行过程详细展示数据结构 ─────────────────────────────────────────────
+
+/// Agent 执行步骤类型（用于详细展示每个 agent 在做什么）
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub enum ExecutionStepKind {
+    /// 模型思考过程
+    Thinking,
+    /// 工具调用（Bash、Read、Write 等）
+    ToolUse,
+    /// 工具执行结果
+    ToolResult,
+    /// 文本输出（最终回复）
+    TextOutput,
+    /// 错误信息
+    Error,
+    /// 进度指示（如 "正在分析代码..."）
+    Progress,
+}
+
+/// 单个执行步骤
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct ExecutionStep {
+    /// 步骤类型
+    pub kind: ExecutionStepKind,
+    /// 时间戳（毫秒）
+    pub timestamp_ms: u64,
+    /// 步骤内容（思考文本、工具名称、输出内容等）
+    pub content: String,
+    /// 工具名称（仅 ToolUse/ToolResult 时有值）
+    pub tool_name: Option<String>,
+    /// 工具输入参数（仅 ToolUse 时有值，截断到 500 字符）
+    pub tool_input: Option<String>,
+    /// 工具输出（仅 ToolResult 时有值，截断到 1000 字符）
+    pub tool_output: Option<String>,
+    /// 耗时（毫秒，仅 ToolResult 时有值）
+    pub duration_ms: Option<u64>,
+}
+
+impl ExecutionStep {
+    pub fn thinking(content: String) -> Self {
+        Self {
+            kind: ExecutionStepKind::Thinking,
+            timestamp_ms: now_ms(),
+            content,
+            tool_name: None,
+            tool_input: None,
+            tool_output: None,
+            duration_ms: None,
+        }
+    }
+
+    pub fn tool_use(tool_name: String, input: String) -> Self {
+        Self {
+            kind: ExecutionStepKind::ToolUse,
+            timestamp_ms: now_ms(),
+            content: format!("调用工具: {}", tool_name),
+            tool_name: Some(tool_name),
+            tool_input: Some(if input.len() > 500 {
+                format!("{}...", &input[..500])
+            } else {
+                input
+            }),
+            tool_output: None,
+            duration_ms: None,
+        }
+    }
+
+    pub fn tool_result(tool_name: String, output: String, duration_ms: u64) -> Self {
+        Self {
+            kind: ExecutionStepKind::ToolResult,
+            timestamp_ms: now_ms(),
+            content: format!("工具结果: {}", tool_name),
+            tool_name: Some(tool_name),
+            tool_input: None,
+            tool_output: Some(if output.len() > 1000 {
+                format!("{}...", &output[..1000])
+            } else {
+                output
+            }),
+            duration_ms: Some(duration_ms),
+        }
+    }
+
+    pub fn text_output(content: String) -> Self {
+        Self {
+            kind: ExecutionStepKind::TextOutput,
+            timestamp_ms: now_ms(),
+            content: content.clone(),
+            tool_name: None,
+            tool_input: None,
+            tool_output: None,
+            duration_ms: None,
+        }
+    }
+
+    pub fn error(content: String) -> Self {
+        Self {
+            kind: ExecutionStepKind::Error,
+            timestamp_ms: now_ms(),
+            content,
+            tool_name: None,
+            tool_input: None,
+            tool_output: None,
+            duration_ms: None,
+        }
+    }
+
+    pub fn progress(content: String) -> Self {
+        Self {
+            kind: ExecutionStepKind::Progress,
+            timestamp_ms: now_ms(),
+            content,
+            tool_name: None,
+            tool_input: None,
+            tool_output: None,
+            duration_ms: None,
+        }
+    }
+}
+
+/// 成员执行历史（记录一次完整执行过程的所有步骤）
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+pub struct MemberExecutionHistory {
+    /// 成员 ID
+    pub member_id: String,
+    /// 执行开始时间
+    pub started_at_ms: u64,
+    /// 执行结束时间
+    pub ended_at_ms: Option<u64>,
+    /// 执行步骤列表
+    pub steps: Vec<ExecutionStep>,
+    /// 最终输出文本
+    pub final_output: Option<String>,
+    /// 退出码
+    pub exit_code: Option<i32>,
+    /// 是否超时
+    pub timed_out: bool,
+    /// 是否被取消
+    pub cancelled: bool,
+    /// 触发的 prompt
+    pub trigger_prompt: String,
+}
+
+impl MemberExecutionHistory {
+    pub fn new(member_id: String, prompt: String) -> Self {
+        Self {
+            member_id,
+            started_at_ms: now_ms(),
+            trigger_prompt: prompt,
+            ..Default::default()
+        }
+    }
+
+    pub fn add_step(&mut self, step: ExecutionStep) {
+        self.steps.push(step);
+    }
+
+    pub fn complete(&mut self, output: Option<String>, exit_code: Option<i32>, timed_out: bool, cancelled: bool) {
+        self.ended_at_ms = Some(now_ms());
+        self.final_output = output;
+        self.exit_code = exit_code;
+        self.timed_out = timed_out;
+        self.cancelled = cancelled;
+    }
+
+    pub fn duration_ms(&self) -> u64 {
+        self.ended_at_ms.unwrap_or_else(|| now_ms()) - self.started_at_ms
+    }
+
+    pub fn tool_call_count(&self) -> usize {
+        self.steps.iter().filter(|s| matches!(s.kind, ExecutionStepKind::ToolUse)).count()
+    }
+}
+
 /// 同时允许在飞的 claude CLI 上限。超出应排队，禁止一次扇出打满本机。
 /// 通过 `AgentGroupModel::set_max_inflight` 可配置；这里只是默认值。
 /// 4：单回合 CLI 12~20s，2 并发时 3+ worker 扇出要 30~60s，看起来像「没反应」；
@@ -431,6 +605,12 @@ pub struct AgentGroupModel {
     /// 心跳是进程内运行时事实，重启后必须从恢复时刻起算（T3-5：不显示穿越数值），
     /// 不持久化即天然满足。判定（超阈值告警）归 UI，不改 `AgentStatus`（契约 §2.1）。
     last_output_at: std::collections::HashMap<String, u64>,
+    /// 每个成员的最近执行历史（用于详细展示 agent 执行过程）。
+    /// key = member_id, value = 最近一次执行的步骤列表。
+    /// 只保留最近一次执行，不持久化（进程内运行时数据）。
+    pub execution_history: std::collections::HashMap<String, MemberExecutionHistory>,
+    /// 每个成员当前正在执行的步骤（实时更新，用于 UI 展示"正在做什么"）。
+    pub current_execution_step: std::collections::HashMap<String, String>,
 }
 
 /// PRD 需求 3：无输出告警阈值（默认 120s，可由 `AGENT_GROUP_STALL_SECS` 调）。
@@ -530,6 +710,76 @@ impl AgentGroupModel {
             // 保留 key（SPAWN 副本仍占槽），只清空内容，下次按「首次」建新会话。
             slot.clear();
         }
+    }
+
+    // ─── 执行历史管理方法 ─────────────────────────────────────────────────
+
+    /// 开始跟踪某成员的执行过程。在执行 CLI 前调用。
+    pub fn start_execution_tracking(&mut self, member_id: &str, prompt: &str) {
+        let history = MemberExecutionHistory::new(member_id.to_string(), prompt.to_string());
+        self.execution_history.insert(member_id.to_string(), history);
+        self.current_execution_step.insert(member_id.to_string(), "准备执行...".to_string());
+    }
+
+    /// 添加执行步骤。在执行过程中实时调用。
+    pub fn add_execution_step(&mut self, member_id: &str, step: ExecutionStep) {
+        // 更新当前步骤显示
+        let step_display = match &step.kind {
+            ExecutionStepKind::Thinking => "思考中...".to_string(),
+            ExecutionStepKind::ToolUse => {
+                if let Some(ref tool) = step.tool_name {
+                    format!("调用工具: {}", tool)
+                } else {
+                    "执行工具...".to_string()
+                }
+            }
+            ExecutionStepKind::ToolResult => {
+                if let Some(ref tool) = step.tool_name {
+                    format!("工具完成: {}", tool)
+                } else {
+                    "工具执行完成".to_string()
+                }
+            }
+            ExecutionStepKind::TextOutput => "生成回复...".to_string(),
+            ExecutionStepKind::Error => "发生错误".to_string(),
+            ExecutionStepKind::Progress => step.content.clone(),
+        };
+        self.current_execution_step.insert(member_id.to_string(), step_display);
+
+        // 添加到历史记录
+        if let Some(history) = self.execution_history.get_mut(member_id) {
+            history.add_step(step);
+        }
+    }
+
+    /// 完成执行跟踪。在执行完成后调用。
+    pub fn finish_execution_tracking(
+        &mut self,
+        member_id: &str,
+        output: Option<String>,
+        exit_code: Option<i32>,
+        timed_out: bool,
+        cancelled: bool,
+        steps: Vec<ExecutionStep>,
+    ) {
+        if let Some(history) = self.execution_history.get_mut(member_id) {
+            // 将解析出的步骤添加到历史记录
+            for step in steps {
+                history.add_step(step);
+            }
+            history.complete(output, exit_code, timed_out, cancelled);
+        }
+        self.current_execution_step.remove(member_id);
+    }
+
+    /// 获取某成员的最近执行历史。
+    pub fn get_execution_history(&self, member_id: &str) -> Option<&MemberExecutionHistory> {
+        self.execution_history.get(member_id)
+    }
+
+    /// 获取某成员当前正在执行的步骤描述。
+    pub fn get_current_step(&self, member_id: &str) -> Option<&str> {
+        self.current_execution_step.get(member_id).map(|s| s.as_str())
     }
 
     /// 协调者向某 worker 扇出任务前建任务记录（接线 `AgentGroup::dispatch_task`）。
@@ -750,6 +1000,8 @@ impl AgentGroupModel {
                 pending_images: Vec::new(),
                 last_spawn_ms: 0,
                 last_output_at: std::collections::HashMap::new(),
+                execution_history: std::collections::HashMap::new(),
+                current_execution_step: std::collections::HashMap::new(),
             };
         }
 
@@ -795,6 +1047,8 @@ impl AgentGroupModel {
             pending_images: Vec::new(),
             last_spawn_ms: 0,
             last_output_at: std::collections::HashMap::new(),
+            execution_history: std::collections::HashMap::new(),
+            current_execution_step: std::collections::HashMap::new(),
         }
     }
 
