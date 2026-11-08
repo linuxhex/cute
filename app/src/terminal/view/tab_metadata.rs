@@ -27,15 +27,9 @@ impl TerminalView {
         }
         // 锁已释放，可以安全调用 terminal_title_from_shell
 
-        // Cute: agent 会话页签优先显示会话名（与 vertical_tabs 的
-        // preferred_agent_tab_titles 对齐），没有会话名才退回目录名。
-        if let Some(conversation_title) = self
-            .selected_conversation_display_title(ctx)
-            .filter(|t| !t.trim().is_empty())
-        {
-            return conversation_title;
-        }
-
+        // 页签标题必须按会话级别隔离：只用本 pane 自己的 CLIAgentSession
+        // （以 self.id() 为 key 取），绝不使用全局 selected_conversation，
+        // 否则一个窗口切换/新开会话时，其他页签名会被错误地改成别人的会话名。
         if let Some(cli_session) = CLIAgentSessionsModel::as_ref(ctx).session(self.id()) {
             // 优先使用插件事件上报的实时标题（query/summary）
             if let Some(title) = cli_session
