@@ -393,7 +393,7 @@ impl AgentSidebarView {
                     )
                     .with_child(
                         Text::new_inline(
-                            "新会话",
+                            "创建 Agent",
                             font_family,
                             font_size,
                         )
