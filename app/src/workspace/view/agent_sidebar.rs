@@ -429,7 +429,7 @@ impl AgentSidebarView {
         };
 
         let sub_message = if search_query.trim().is_empty() {
-            "点击 + 创建新会话"
+            "点击下方按钮创建新会话"
         } else {
             "尝试其他关键词"
         };
@@ -438,7 +438,7 @@ impl AgentSidebarView {
             Flex::column()
                 .with_main_axis_alignment(MainAxisAlignment::Center)
                 .with_cross_axis_alignment(CrossAxisAlignment::Center)
-                .with_spacing(8.0)
+                .with_spacing(12.0)
                 .with_child(
                     Text::new_inline("🔍", font_family, font_size + 8.0)
                         .with_color(theme.sub_text_color(theme.background()).into())
@@ -454,6 +454,8 @@ impl AgentSidebarView {
                         .with_color(theme.sub_text_color(theme.background()).into())
                         .finish(),
                 )
+                // 空状态也显示创建按钮
+                .with_child(self.render_new_conversation_button(app))
                 .finish(),
         )
         .with_vertical_padding(40.0)
