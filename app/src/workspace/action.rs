@@ -556,7 +556,6 @@ pub enum WorkspaceAction {
     NavigateNextPaneOrPanel,
     ToggleProjectExplorer,
     ToggleGlobalSearch,
-    ToggleAgentList,
     OpenGlobalSearch,
     ToggleConversationListView,
     /// Open the Build Plan Migration Modal (for debugging)
@@ -578,7 +577,6 @@ pub enum WorkspaceAction {
         select_first: bool,
     },
     ToggleAgentManagementView,
-    ToggleAgentGroup,
     /// 9:00 定时重跑今日简报（cwork-note）。
     OpenCworkNote,
     ViewAgentRunsForEnvironment {
@@ -897,12 +895,10 @@ impl WorkspaceAction {
             | NavigateNextPaneOrPanel
             | ToggleProjectExplorer
             | ToggleGlobalSearch
-            | ToggleAgentList
             | OpenGlobalSearch
             | ToggleConversationListView
             | ToggleNotificationMailbox { .. }
             | ToggleAgentManagementView
-            | ToggleAgentGroup
             | OpenCworkNote
             | ViewAgentRunsForEnvironment { .. }
             | ToggleAIDocumentPane { .. }

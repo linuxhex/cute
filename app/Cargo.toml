@@ -205,7 +205,6 @@ cute_assets.workspace = true
 cute_completer.workspace = true
 cute_cli.workspace = true
 cute_core.workspace = true
-cute_agent_group.workspace = true
 cute_editor.workspace = true
 cute_graphql.workspace = true
 cute_search_core.workspace = true
@@ -393,7 +392,7 @@ cuteui = { workspace = true, features = ["test-util"] }
 # test-util 提供 ServerId 的 From<i64>（notebook/workflow 测试构造器用）
 cute_server_client = { workspace = true, features = ["test-util"] }
 # test-util 提供 set_test_data_dir（agent/group 落盘隔离到临时目录，测试不污染真实 ~/.cute-oss）
-cute_agent_group = { workspace = true, features = ["test-util"] }
+# 已随 cute_agent_group crate 一并移除（OMJF-00000 群聊/群组特性整体下线）。
 # test-util 提供 FlatStorage::set_max_rows（grid_handler 测试用）
 cute_terminal = { workspace = true, features = ["test-util"] }
 

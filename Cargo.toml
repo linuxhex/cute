@@ -70,7 +70,6 @@ cute_cli = { path = "crates/cute_cli" }
 cute_completer = { path = "crates/cute_completer" }
 cute_js = { path = "crates/cute_js" }
 cute_core = { path = "crates/cute_core" }
-cute_agent_group = { path = "crates/cute_agent_group" }
 cute_editor = { path = "crates/editor" }
 cute_features = { path = "crates/cute_features" }
 cute_files = { path = "crates/cute_files" }

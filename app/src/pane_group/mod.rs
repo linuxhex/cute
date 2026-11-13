@@ -88,7 +88,6 @@ use crate::local_storage_types::FileNotebookView;
 use crate::local_storage_types::OpenCuteDriveObjectArgs;
 use crate::palette::PaletteMode;
 use crate::pane_group::focus_state::PaneGroupFocusEvent;
-use crate::pane_group::pane::agent_group_pane::AgentGroupPane;
 use crate::pane_group::pane::get_started_pane::GetStartedPane;
 #[cfg(not(target_family = "wasm"))]
 use crate::pane_group::pane::terminal_pane::{
@@ -864,7 +863,6 @@ pub enum PanesLayout {
     Snapshot(Box<PaneNodeSnapshot>),
     Template(PaneTemplateType),
     AmbientAgent,
-    AgentGroup { group_name: String },
 }
 
 impl Default for PanesLayout {
@@ -2040,17 +2038,6 @@ impl PaneGroup {
                     "Environment management panes are not restored"
                 ))
             }
-            LeafContents::AgentGroup(snapshot) => {
-                let pane: Box<dyn AnyPaneContent + 'static> =
-                    Box::new(AgentGroupPane::restore(&snapshot, ctx)?);
-                let pane_id = pane.as_pane().id();
-                pane_contents.insert(pane_id, pane);
-                let focus = InitialFocus {
-                    focused_pane: leaf.is_focused.then_some(pane_id),
-                    active_session: None,
-                };
-                Ok((PaneData::new(pane_id), focus))
-            }
         };
 
         if let (Ok((pane_data, _)), Some(title)) = (&result, custom_vertical_tabs_title.as_deref())
@@ -2326,20 +2313,6 @@ impl PaneGroup {
         self.panes_of::<AIDocumentPane>()
             .filter(|pane| !self.is_pane_hidden_for_close(pane.id()))
             .any(|pane| *pane.document_view(ctx).as_ref(ctx).document_id() == *document_id)
-    }
-
-    /// 该 pane group 里是否已有**可见的** AgentGroup pane 承载这个群（S2「同档单实例」的去重键）。
-    ///
-    /// 为什么必须有：同一份群存档被两个 `AgentGroupModel` 实例打开时，两边各自
-    /// `save_debounced` / `Drop` 都按同一主键路径**全量覆盖**，会互相抹掉消息与成员；
-    /// 而此前 `add_tab_with_pane_layout` 完全没有去重，连点侧栏同一项就会开两个 tab。
-    ///
-    /// 写法严格照上面的 `contains_ai_document`：必须跳过"已关闭但仍在结构里"的隐藏 pane，
-    /// 否则会把用户已经关掉的 tab 误判成还开着，导致再点群名时打不开。
-    pub fn contains_agent_group(&self, group_name: &str, ctx: &AppContext) -> bool {
-        self.panes_of::<AgentGroupPane>()
-            .filter(|pane| !self.is_pane_hidden_for_close(pane.id()))
-            .any(|pane| pane.group_name(ctx) == group_name)
     }
 
     /// Closes all visible AI document panes that are *not* for `document_id`, then applies the
@@ -3505,20 +3478,6 @@ impl PaneGroup {
                     pane_history,
                     ctx,
                 ),
-                PanesLayout::AgentGroup { group_name } => {
-                    let agent_group_pane = crate::pane_group::pane::agent_group_pane::AgentGroupPane::new_with_greeting(
-                        group_name,
-                        ctx,
-                    );
-                    let pane_id = agent_group_pane.id();
-                    pane_contents.insert(pane_id, Box::new(agent_group_pane));
-                    pane_history.push(pane_id);
-                    let focus = InitialFocus {
-                        focused_pane: Some(pane_id),
-                        active_session: None,
-                    };
-                    (PaneData::new(pane_id), focus)
-                }
             }
         };
 

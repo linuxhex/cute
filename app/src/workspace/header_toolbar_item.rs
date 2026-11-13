@@ -30,7 +30,6 @@ pub enum HeaderToolbarItemKind {
     ToolsPanel,
     AgentManagement,
     CodeReview,
-    AgentGroup,
     NotificationsMailbox,
 }
 
@@ -41,7 +40,6 @@ impl HeaderToolbarItemKind {
             Self::ToolsPanel => "Tools Panel",
             Self::AgentManagement => "Agent Management",
             Self::CodeReview => "Code Review",
-            Self::AgentGroup => "Agent Team",
             Self::NotificationsMailbox => "Notifications",
         }
     }
@@ -52,7 +50,6 @@ impl HeaderToolbarItemKind {
             Self::ToolsPanel => Icon::Tool2,
             Self::AgentManagement => Icon::Grid,
             Self::CodeReview => Icon::Diff,
-            Self::AgentGroup => Icon::AgentMode,
             Self::NotificationsMailbox => Icon::Inbox,
         }
     }
@@ -77,10 +74,6 @@ impl HeaderToolbarItemKind {
                     && !is_web_anonymous_user
             }
             Self::CodeReview => cfg!(feature = "local_fs"),
-            Self::AgentGroup => {
-                // Agent Group Chat 功能 - 只需要 AI 启用即可
-                AISettings::as_ref(app).is_any_ai_enabled(app)
-            }
             Self::NotificationsMailbox => FeatureFlag::HOANotifications.is_enabled(),
         }
     }
@@ -116,8 +109,8 @@ impl HeaderToolbarItemKind {
     /// can hand them out without allocating — the toolbar is rebuilt every frame.
     pub(crate) const DEFAULT_LEFT: &'static [Self] =
         &[Self::TabsPanel, Self::ToolsPanel, Self::AgentManagement];
-    /// 右侧默认只保留 T（AgentGroup）；CodeReview/diff 不默认展示。
-    pub(crate) const DEFAULT_RIGHT: &'static [Self] = &[Self::AgentGroup];
+    /// 右侧默认不展示任何按钮（OMJF-00000 T 按钮/群组入口已下线；CodeReview/diff 也不默认露出）。
+    pub(crate) const DEFAULT_RIGHT: &'static [Self] = &[];
 
     /// All toolbar item variants (availability filtering is done at the call site).
     pub fn all_items() -> Vec<Self> {
@@ -125,7 +118,6 @@ impl HeaderToolbarItemKind {
             Self::TabsPanel,
             Self::ToolsPanel,
             Self::AgentManagement,
-            Self::AgentGroup,
             Self::CodeReview,
             Self::NotificationsMailbox,
         ]

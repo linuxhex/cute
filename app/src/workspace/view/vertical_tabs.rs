@@ -778,7 +778,6 @@ enum SummaryPaneKind {
     AIFact,
     AIDocument,
     ExecutionProfileEditor,
-    AgentGroup,
     Other,
 }
 
@@ -3041,7 +3040,6 @@ enum TypedPane<'a> {
     AIFact,
     AIDocument,
     ExecutionProfileEditor,
-    AgentGroup,
     Other,
 }
 
@@ -3078,7 +3076,6 @@ impl TypedPane<'_> {
             TypedPane::AIFact => SummaryPaneKind::AIFact,
             TypedPane::AIDocument => SummaryPaneKind::AIDocument,
             TypedPane::ExecutionProfileEditor => SummaryPaneKind::ExecutionProfileEditor,
-            TypedPane::AgentGroup => SummaryPaneKind::AgentGroup,
             TypedPane::Other => SummaryPaneKind::Other,
         }
     }
@@ -3105,7 +3102,6 @@ impl TypedPane<'_> {
             TypedPane::AIFact => "Rules",
             TypedPane::AIDocument => "Plan",
             TypedPane::ExecutionProfileEditor => "Execution Profile",
-            TypedPane::AgentGroup => "Agent Team",
             TypedPane::Other => "Other",
         }
     }
@@ -3128,7 +3124,6 @@ impl TypedPane<'_> {
             | TypedPane::AIFact
             | TypedPane::AIDocument
             | TypedPane::ExecutionProfileEditor
-            | TypedPane::AgentGroup
             | TypedPane::Other => None,
         }
     }
@@ -3150,7 +3145,6 @@ impl TypedPane<'_> {
             TypedPane::AIFact => CuteIcon::BookOpen,
             TypedPane::AIDocument => CuteIcon::Compass,
             TypedPane::ExecutionProfileEditor => CuteIcon::Lightning,
-            TypedPane::AgentGroup => CuteIcon::ChatDashed,
             TypedPane::Other => CuteIcon::File,
         }
     }
@@ -3296,7 +3290,6 @@ fn build_vertical_tabs_summary_data(
             | TypedPane::AIFact
             | TypedPane::AIDocument
             | TypedPane::ExecutionProfileEditor
-            | TypedPane::AgentGroup
             | TypedPane::Other => {
                 push_normalized_unique_summary_label(
                     &mut primary_labels,
@@ -3425,7 +3418,6 @@ impl<'a> PaneProps<'a> {
             | TypedPane::AIFact
             | TypedPane::AIDocument
             | TypedPane::ExecutionProfileEditor
-            | TypedPane::AgentGroup
             | TypedPane::Other => {
                 non_terminal_search_text_fragments(self.generated_or_tab_title(), &self.subtitle)
             }
@@ -3746,7 +3738,6 @@ impl PaneGroup {
             | IPaneType::Welcome
             | IPaneType::BranchSelector
             | IPaneType::DeferredPlaceholder => TypedPane::Other,
-            IPaneType::AgentGroup => TypedPane::AgentGroup,
             #[cfg(test)]
             IPaneType::Dummy => TypedPane::Other,
         }
@@ -4518,7 +4509,6 @@ fn render_summary_pane_kind_icon_circle(
         | SummaryPaneKind::AIFact
         | SummaryPaneKind::AIDocument
         | SummaryPaneKind::ExecutionProfileEditor
-        | SummaryPaneKind::AgentGroup
         | SummaryPaneKind::Other => {
             let (icon, icon_color) = summary_pane_kind_icon(kind, appearance);
             (
@@ -4620,7 +4610,6 @@ fn summary_pane_kind_icon(
         SummaryPaneKind::AIFact => (CuteIcon::BookOpen, drive_color(DriveObjectType::AIFact)),
         SummaryPaneKind::AIDocument => (CuteIcon::Compass, sub_text),
         SummaryPaneKind::ExecutionProfileEditor => (CuteIcon::Lightning, sub_text),
-        SummaryPaneKind::AgentGroup => (CuteIcon::ChatDashed, sub_text),
         SummaryPaneKind::Other => (CuteIcon::File, sub_text),
     }
 }
@@ -6432,7 +6421,6 @@ fn typed_pane_cute_drive_object_type(typed: &TypedPane<'_>) -> Option<DriveObjec
         | TypedPane::Settings
         | TypedPane::EnvironmentManagement
         | TypedPane::ExecutionProfileEditor
-        | TypedPane::AgentGroup
         | TypedPane::Other => None,
     }
 }
@@ -6460,7 +6448,6 @@ fn render_detail_section(
         | TypedPane::Settings
         | TypedPane::EnvironmentManagement
         | TypedPane::ExecutionProfileEditor
-        | TypedPane::AgentGroup
         | TypedPane::Other => Empty::new().finish(),
     }
 }

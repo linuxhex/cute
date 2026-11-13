@@ -138,9 +138,6 @@ pub enum LeafContents {
     },
     /// A new first-time user experience which prioritizes choosing a coding repository.
     GetStarted,
-    /// An Agent Group chat pane — a coordinator plus dynamically-spawned workers
-    /// collaborating in a shared git worktree.
-    AgentGroup(AgentGroupPaneSnapshot),
 }
 
 #[cfg(feature = "local_fs")]
@@ -176,8 +173,7 @@ impl LeafContents {
             | LeafContents::AmbientAgent(_)
             | LeafContents::Welcome { .. }
             | LeafContents::GetStarted
-            | LeafContents::Notebook(_)
-            | LeafContents::AgentGroup(_) => true,
+            | LeafContents::Notebook(_) => true,
         }
     }
 }
@@ -294,20 +290,10 @@ pub enum CodeReviewPaneSnapshot {
     },
 }
 
-/// Snapshot for an Agent Group chat pane.
-///
-/// 成员、消息、worktree 存在群自己的 JSON 存档里（以 `group_name` 命名文件），
-/// SQLite 的 `agent_group_panes` 表只负责记住"这个 pane 属于哪个群"。
-/// 此前 `pane_node_id` 恒为空占位、不落盘群名，恢复时所有群都会变成
-/// `Group #0` 并互相覆盖存档——所以这里必须带上 `group_name`。
-#[derive(Clone, Debug, PartialEq)]
-pub struct AgentGroupPaneSnapshot {
-    pub pane_node_id: i32,
-    pub group_name: String,
-}
-
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum LeftPanelDisplayedTab {
+    // AgentList 变体保留为兼容位：旧存档可能存过它；OpenBot agent 列表视图已下线，
+    // From<ToolPanelView> 不再产出它，恢复时按 ProjectExplorer 兜底。
     AgentList,
     FileTree,
     GlobalSearch,
@@ -318,7 +304,6 @@ pub enum LeftPanelDisplayedTab {
 impl From<ToolPanelView> for LeftPanelDisplayedTab {
     fn from(view: ToolPanelView) -> Self {
         match view {
-            ToolPanelView::AgentList => LeftPanelDisplayedTab::AgentList,
             ToolPanelView::ProjectExplorer => LeftPanelDisplayedTab::FileTree,
             ToolPanelView::GlobalSearch { .. } => LeftPanelDisplayedTab::GlobalSearch,
         }

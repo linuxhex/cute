@@ -15,8 +15,6 @@ mod native_modal;
 mod one_time_modal_model;
 mod registry;
 pub mod rewind_confirmation_dialog;
-/// 左/右栏名册的单一权威状态源（A1）。视图不许再各自扫盘解析。
-pub mod roster;
 pub mod sync_inputs;
 pub mod tab_group;
 pub mod tab_settings;
@@ -67,7 +65,7 @@ pub use registry::WorkspaceRegistry;
 pub use toast_stack::ToastStack;
 
 use crate::workspace::view::{
-    LEFT_PANEL_AGENT_LIST_BINDING_NAME, LEFT_PANEL_GLOBAL_SEARCH_BINDING_NAME,
+    LEFT_PANEL_GLOBAL_SEARCH_BINDING_NAME,
     LEFT_PANEL_PROJECT_EXPLORER_BINDING_NAME, NEW_TAB_BINDING_NAME, NEW_TERMINAL_TAB_BINDING_NAME,
     OPEN_GLOBAL_SEARCH_BINDING_NAME, TOGGLE_PROJECT_EXPLORER_BINDING_NAME,
     TOGGLE_RIGHT_PANEL_BINDING_NAME, TOGGLE_TAB_CONFIGS_MENU_BINDING_NAME,
@@ -88,8 +86,6 @@ pub fn init(app: &mut AppContext) {
     crate::tab_configs::remove_confirmation_dialog::init(app);
     hoa_onboarding::init(app);
     tab_configs::session_config_modal::init(app);
-    // 建/编辑 Agent 对话框：注册 Esc 关闭。必须真调用（勿注释，否则绑定失效=旧坑）。
-    view::create_agent_dialog::init(app);
 
     // view::opencute_launch_modal::init(app);
     // view::orchestration_launch_modal::init(app);
@@ -631,16 +627,6 @@ pub fn init(app: &mut AppContext) {
         .with_group(bindings::BindingGroup::Navigation.as_str())
         .with_enabled(|| FeatureFlag::VerticalTabs.is_enabled())
         .with_key_binding(cmd_or_ctrl_shift("b")),
-        EditableBinding::new(
-            LEFT_PANEL_AGENT_LIST_BINDING_NAME,
-            BindingDescription::new("Left Panel: Agent list")
-                .with_custom_description(bindings::MAC_MENUS_CONTEXT, "Agent List"),
-            WorkspaceAction::ToggleAgentList,
-        )
-        .with_context_predicate(id!("Workspace"))
-        .with_group(bindings::BindingGroup::Navigation.as_str())
-        .with_mac_key_binding("cmd-t")
-        .with_linux_or_windows_key_binding("ctrl-t"),
         EditableBinding::new(
             LEFT_PANEL_PROJECT_EXPLORER_BINDING_NAME,
             BindingDescription::new("Left Panel: Project explorer"),

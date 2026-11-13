@@ -25,7 +25,7 @@ use lsp::supported_servers::LSPServerType;
 use num_traits::FromPrimitive;
 use pathfinder_geometry::rect::RectF;
 use pathfinder_geometry::vector::Vector2F;
-use persistence::model::{AGENT_GROUP_PANE_KIND, AMBIENT_AGENT_PANE_KIND};
+use persistence::model::AMBIENT_AGENT_PANE_KIND;
 use uuid::Uuid;
 
 use crate::persistence::{RevisionAndLastEditor, ServerCreationInfo};
@@ -1250,7 +1250,6 @@ fn save_pane_state(
         LeafContents::GetStarted => GET_STARTED_PANE_KIND,
         LeafContents::Welcome { .. } => WELCOME_PANE_KIND,
         LeafContents::AIDocument(_) => AI_DOCUMENT_PANE_KIND,
-        LeafContents::AgentGroup(_) => AGENT_GROUP_PANE_KIND,
         LeafContents::EnvironmentManagement(_) | LeafContents::NetworkLog => {
             // These pane types are filtered out before this function is
             // called; see `LeafContents::is_persisted` and the skip in
@@ -1475,17 +1474,6 @@ fn save_pane_state(
                     .execute(conn)?;
             }
         },
-        LeafContents::AgentGroup(agent_group_snapshot) => {
-            // 群成员/消息在群自己的 JSON 存档里；这里只记住 pane → 群名的映射，
-            // 否则恢复时无从知道这个 pane 该打开哪个群。
-            let row = model::NewAgentGroupPane {
-                id,
-                group_name: agent_group_snapshot.group_name.clone(),
-            };
-            diesel::insert_into(schema::agent_group_panes::dsl::agent_group_panes)
-                .values(row)
-                .execute(conn)?;
-        }
         LeafContents::AmbientAgent(snapshot) => {
             let ambient_agent_pane = model::NewAmbientAgentPane {
                 id,
@@ -2679,21 +2667,6 @@ fn read_node(conn: &mut SqliteConnection, node: model::PaneNode) -> Result<PaneN
                     LeafContents::AmbientAgent(AmbientAgentPaneSnapshot {
                         uuid: pane.uuid,
                         task_id,
-                    })
-                }
-                AGENT_GROUP_PANE_KIND => {
-                    // 群成员/消息在群 JSON 存档里，这里只需要取回群名才能打开对应存档。
-                    // 旧库（本次迁移之前保存的 pane）没有映射行，用一个稳定的兜底名，
-                    // 恢复后再次保存就会写入正式映射。
-                    let group_name = schema::agent_group_panes::dsl::agent_group_panes
-                        .find(node.id)
-                        .select(schema::agent_group_panes::dsl::group_name)
-                        .first::<String>(conn)
-                        .optional()?
-                        .unwrap_or_else(|| format!("Agent Group #{}", node.id));
-                    LeafContents::AgentGroup(crate::app_state::AgentGroupPaneSnapshot {
-                        pane_node_id: node.id,
-                        group_name,
                     })
                 }
                 other => bail!("Unrecognized pane kind: {other}"),

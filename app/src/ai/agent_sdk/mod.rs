@@ -63,8 +63,6 @@ use crate::workflows::workflow::Workflow;
 
 mod admin;
 mod agent_config;
-#[cfg(not(target_family = "wasm"))]
-pub mod agent_group_harness;
 mod agent_management;
 mod ambient;
 mod artifact;
