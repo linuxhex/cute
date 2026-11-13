@@ -153,7 +153,9 @@ pub mod drive_helpers {
 
 /// Re-export panel module
 pub mod panel {
-    pub use crate::local_storage_types::{MAX_SIDEBAR_WIDTH_RATIO, MIN_SIDEBAR_WIDTH};
+    pub use crate::local_storage_types::{
+        COLLAPSED_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH_RATIO, MIN_SIDEBAR_WIDTH,
+    };
 }
 
 /// Re-export import module
@@ -1089,6 +1091,12 @@ pub const MIN_SIDEBAR_WIDTH: f32 = 200.0;
 
 /// Maximum sidebar width ratio
 pub const MAX_SIDEBAR_WIDTH_RATIO: f32 = 0.4;
+
+/// 侧边栏折叠后的固定宽度（工具栏图标列宽）。
+/// 注意：此值小于 [`MIN_SIDEBAR_WIDTH`]，因此折叠态绝不能走 `Resizable`
+/// （否则会被 `clamp_size` 夹回 `MIN_SIDEBAR_WIDTH`，折叠失效），
+/// 必须由面板在 render 阶段直接以固定宽度渲染。
+pub const COLLAPSED_SIDEBAR_WIDTH: f32 = 48.0;
 
 /// Check if a file path has a markdown extension
 pub fn is_markdown_file(path: impl AsRef<std::path::Path>) -> bool {

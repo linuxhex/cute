@@ -6,9 +6,18 @@ authors = ["Cute Team <dev@cute.dev>"]
 license = "AGPL-3.0-only"
 publish = false
 
+[features]
+# 测试隔离：暴露 set_test_data_dir，让上层测试把 agents/agent_groups 落盘指向临时目录，
+# 不污染真实 ~/.cute-oss。仅测试构建开启，普通 build 无影响。
+test-util = []
+
 [dependencies]
 serde = { version = "1.0", features = ["derive"] }
 serde_json = { workspace = true }
 uuid = { version = "1.0", features = ["v4", "serde"] }
 thiserror = "1.0"
 log = { workspace = true }
+reqwest = { workspace = true, features = ["json"] }
+tokio = { workspace = true, features = ["full"] }
+chrono = { version = "0.4", features = ["serde"] }
+cute_core = { path = "../cute_core" }

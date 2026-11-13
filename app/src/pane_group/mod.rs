@@ -2328,6 +2328,20 @@ impl PaneGroup {
             .any(|pane| *pane.document_view(ctx).as_ref(ctx).document_id() == *document_id)
     }
 
+    /// 该 pane group 里是否已有**可见的** AgentGroup pane 承载这个群（S2「同档单实例」的去重键）。
+    ///
+    /// 为什么必须有：同一份群存档被两个 `AgentGroupModel` 实例打开时，两边各自
+    /// `save_debounced` / `Drop` 都按同一主键路径**全量覆盖**，会互相抹掉消息与成员；
+    /// 而此前 `add_tab_with_pane_layout` 完全没有去重，连点侧栏同一项就会开两个 tab。
+    ///
+    /// 写法严格照上面的 `contains_ai_document`：必须跳过"已关闭但仍在结构里"的隐藏 pane，
+    /// 否则会把用户已经关掉的 tab 误判成还开着，导致再点群名时打不开。
+    pub fn contains_agent_group(&self, group_name: &str, ctx: &AppContext) -> bool {
+        self.panes_of::<AgentGroupPane>()
+            .filter(|pane| !self.is_pane_hidden_for_close(pane.id()))
+            .any(|pane| pane.group_name(ctx) == group_name)
+    }
+
     /// Closes all visible AI document panes that are *not* for `document_id`, then applies the
     /// requested `action` to the pane for `document_id`.
     ///

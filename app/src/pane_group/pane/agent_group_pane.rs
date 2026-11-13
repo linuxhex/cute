@@ -20,6 +20,20 @@ pub struct AgentGroupPane {
 }
 
 impl AgentGroupPane {
+    /// 本 pane 承载的群**存档主键**（A3 后主键不可变；不是展示名）。
+    ///
+    /// 用途是 S2「同档单实例」：同一份群存档绝不能被两个 `AgentGroupModel` 实例同时持有——
+    /// 两边各自 `save_debounced` / `Drop` 都按同名路径**全量覆盖**，会互删消息与成员。
+    /// 取值链路与 `snapshot()` 完全同源，避免两处口径不一致。
+    pub fn group_name(&self, ctx: &AppContext) -> String {
+        self.view
+            .as_ref(ctx)
+            .child(ctx)
+            .as_ref(ctx)
+            .group_name()
+            .to_string()
+    }
+
     pub fn new(group_name: String, ctx: &mut ViewContext<PaneGroup>) -> Self {
         let agent_group_view =
             ctx.add_typed_action_view(|ctx| AgentGroupView::new(group_name, ctx));

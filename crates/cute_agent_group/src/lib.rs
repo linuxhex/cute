@@ -10,14 +10,28 @@
 pub mod cli_backend;
 pub mod ghost;
 pub mod handoff;
+pub mod local_agent_detector;
 pub mod signals;
+pub mod storage;
 
 pub use ghost::{ghost_target_check, ghost_target_check_full, GhostVerdict};
 pub use handoff::{
     blocker_summary_of, truncate_chars, ArtifactKind, HandoffIncomplete, HandoffSpec, TaskArtifact,
     TaskBoardRow, BLOCKER_SUMMARY_MAX_CHARS, TERMINAL_ROWS_LIMIT,
 };
-pub use cli_backend::{backend_for, ClaudeBackend, CliBackend, CodexBackend, SessionSpec, TraeBackend};
+pub use cli_backend::{
+    backend_for, backend_for_with_endpoint, ClaudeBackend, CliBackend, CodexBackend,
+    RemoteAgentError, RemoteAgentResponse, RemoteAgentStep, RemoteBackend, SessionSpec, TraeBackend,
+};
+pub use local_agent_detector::{
+    agent_catalog, detect_local_agents, install_agent, AgentCatalogEntry, DetectedAgent,
+};
+pub use storage::{
+    AgentConfig, AttachmentConfig, ConversationConfig, ConversationStorage,
+    GroupConfig, GroupStorage, MessageConfig, MessageSenderConfig, MessageStatusConfig,
+    PriorityConfig, ProjectConfig, SubtaskConfig, TaskConfig,
+    TaskStatusConfig, TaskStorage, AgentStorage,
+};
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -28,6 +42,18 @@ pub const MAX_ROLE_REPLICAS: u32 = 3;
 
 /// 群总成员硬顶（含 coordinator）。与 ADR §11.6 对齐。
 pub const MAX_GROUP_MEMBERS: usize = 16;
+
+/// 运行期内存消息上限（治「跑久了卡死」根因 1）。
+///
+/// cuteui 无局部重绘：每帧 `timeline_messages` 与每次保存 `group.clone()` 的成本
+/// 都 ∝ 内存里的消息总量。落盘副本早已截断（200 / 每对话 50），但内存态此前**只 push 不清**，
+/// 于是会话越长每帧/每次克隆越贵，最终拖垮全窗口重排。这里给内存态设一个**远高于渲染窗口**
+/// （`TIMELINE_MESSAGE_LIMIT=120`）的上限，超出即丢最早的、已滚出屏幕的远古气泡，
+/// 把单帧成本钳成 O(上限) 的常数。
+pub const MAX_IN_MEMORY_MESSAGES: usize = 1000;
+
+/// 单条 Direct 私聊对话的内存上限（同理，对齐渲染窗口的放大余量）。
+pub const MAX_IN_MEMORY_DIRECT_PER_CONV: usize = 200;
 
 /// 剥实例后缀得到 role base。
 ///
@@ -169,6 +195,19 @@ pub struct GroupMember {
     pub role: AgentRole,
     /// 使用的本地 harness 类型（"claude" / "codex" / "gemini" / ...）。
     pub harness_type: String,
+    /// 该成员对应的**用户自建 agent 存档 id**（`AgentConfig.id`，UUID）。
+    ///
+    /// 为什么必须有（审计幽灵成员 / 改名断链 / 按名查色三处同源隐患）：
+    /// 成员名是**加群瞬间的名称快照**且不带 agent id，于是
+    /// - 删掉 agent 后群里仍留着它，花名册照样列出、@ 起来还真去拉 CLI 进程；
+    /// - 用户改了 agent 名，群里的旧名再也查不到头像色/配置，加同 id 的新名会被当成另一个人；
+    /// - 名册只能按名回查，重名 agent 直接串号。
+    /// 旧存档无此字段 → `None`（诚实表示"历史成员，无法回溯身份"），调用方按名兜底。
+    #[serde(default)]
+    pub agent_id: Option<String>,
+    /// 远端 agent 端点 URL（如 "http://localhost:8080"）。
+    /// 当此字段有值时，使用 HTTP 后端而非本地 CLI。
+    pub endpoint_url: Option<String>,
     /// 运行时状态。
     pub status: AgentStatus,
     /// 当前正在处理的任务提示（最近一次分派/对话内容）。
@@ -182,7 +221,7 @@ pub struct GroupMember {
 }
 
 impl GroupMember {
-    /// 构建一个新成员。
+    /// 构建一个新成员（本地 CLI）。
     pub fn new(
         name: String,
         role: AgentRole,
@@ -195,12 +234,44 @@ impl GroupMember {
             name,
             role,
             harness_type,
+            // 未绑定用户自建 agent（扩编副本 / 协调者 / 直接按 harness 建的成员）。
+            agent_id: None,
+            endpoint_url: None,
             status: AgentStatus::Spawning,
             current_task: None,
             worktree_id,
             created_at: now_ms,
             updated_at: now_ms,
         }
+    }
+
+    /// 构建一个远端 agent 成员（通过 HTTP endpoint 通信）。
+    pub fn new_remote(
+        name: String,
+        role: AgentRole,
+        endpoint_url: String,
+        worktree_id: Option<String>,
+        now_ms: u64,
+    ) -> Self {
+        Self {
+            member_id: Uuid::new_v4().to_string(),
+            name,
+            role,
+            harness_type: "remote".to_string(),
+            // 远端成员同样可绑定用户自建 agent；默认未绑定。
+            agent_id: None,
+            endpoint_url: Some(endpoint_url),
+            status: AgentStatus::Spawning,
+            current_task: None,
+            worktree_id,
+            created_at: now_ms,
+            updated_at: now_ms,
+        }
+    }
+
+    /// 是否为远端 agent（有 endpoint_url）。
+    pub fn is_remote(&self) -> bool {
+        self.endpoint_url.is_some()
     }
 
     /// 更新状态并刷新时间戳。
@@ -408,11 +479,32 @@ fn default_harness() -> String {
     "claude".to_string()
 }
 
+/// 存档归属类型。单 agent 会话与多 agent 工作群**共用同一套运行时与存档格式**
+/// （成员/消息/relay/持久化零改动复用），但展示位置不同：工作群进右栏群列表，
+/// 单 agent 会话只属于左栏那个 agent，不该混进群列表。
+///
+/// 旧存档无此字段 → `Workgroup`（旧存档都是用户显式建的群，语义正确）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum GroupKind {
+    /// 用户显式创建的多 agent 工作群（右栏群列表展示）。
+    #[default]
+    Workgroup,
+    /// 点左栏某个 agent 产生的单 agent 会话（由该 agent 承载，不进群列表）。
+    AgentConversation,
+}
+
 /// 一个 Agent 群：一个协调者 + 动态 worker 集合。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AgentGroup {
     pub id: String,
+    /// 存档主键（等于存档文件名派生源）。**创建后永不修改** —— 改名只动
+    /// [`AgentGroup::display_name`]（A3）。
     pub name: String,
+    /// 展示用群名（A3）。用户可见、可改。
+    /// 旧档无此字段 → `serde(default)` 为空串，**渲染必须经 [`AgentGroup::display_label`]
+    /// 回落到 `name`**，否则所有存量群一上线就显示空白。
+    #[serde(default)]
+    pub display_name: String,
     /// 协调者成员 id。
     pub coordinator_id: String,
     /// 所有成员（含协调者），以 member_id 为键。
@@ -451,6 +543,19 @@ pub struct AgentGroup {
     /// 上下文预算；旧存档缺字段 → serde default。
     #[serde(default)]
     pub context_budget: ContextBudget,
+    /// 存档归属类型（工作群 vs 单 agent 会话）。旧存档缺字段 → `Workgroup`。
+    /// 用途见 [`GroupKind`]：单 agent 会话复用群运行时但不得出现在右栏群列表。
+    #[serde(default)]
+    pub kind: GroupKind,
+    /// N3 安全边界：本群是否允许 worker 以 `bypassPermissions` 无确认执行命令/读写。
+    /// **默认关**（`#[serde(default)]` → 旧档/新档一律 false）：安全边界默认拒绝，
+    /// 用户必须在聊天输入框显式打开并留审计记录，worker 才会带 bypass。
+    #[serde(default)]
+    pub bypass_permissions: bool,
+    /// F4：群用途描述。此前 `AgentGroup` 根本没有该字段（审计 O13），侧栏 `description` 恒 None；
+    /// 现补齐为权威存档字段，群 tab 设置条可编辑并持久化。旧档无字段 → 空串。
+    #[serde(default)]
+    pub description: String,
     pub created_at: u64,
     pub updated_at: u64,
 }
@@ -547,27 +652,33 @@ impl AgentTask {
 }
 
 impl AgentGroup {
-    /// 创建新群，自动包含一个协调者成员。
-    /// 默认启用 cwork 技能（cwork-do, cwork-implement）。
+    /// 展示名（A3 唯一入口）：`display_name` 为空（旧档 / 未经 UI 建程）时回落主键 `name`。
+    ///
+    /// 侧栏标题、tab 标题、事件载荷的"给人看的那一份"都必须走这里；
+    /// 反过来，**寻址/读写存档仍一律用 `name`**，两者不可混用。
+    pub fn display_label(&self) -> String {
+        let trimmed = self.display_name.trim();
+        if trimmed.is_empty() {
+            self.name.clone()
+        } else {
+            trimmed.to_string()
+        }
+    }
+
+    /// 创建新群。**扁平模型：不预置任何成员/协调者**，成员全部由用户后续添加。
+    /// `coordinator_id` 置空串表示「暂无协调者」；所有依赖协调者的路径都对空值安全降级。
     pub fn new(
         name: String,
         coordinator_harness: String,
         shared_worktree_id: Option<String>,
         now_ms: u64,
     ) -> Self {
-        // 默认 harness 与协调者一致（群内成员未指定时沿用）
+        // 默认 harness（成员未指定时沿用）。注意：这里不再创建任何默认成员。
         let default_harness = coordinator_harness.clone();
-        
-        let mut members = HashMap::new();
-        let coordinator = GroupMember::new(
-            "pm".to_string(),
-            AgentRole::Coordinator,
-            coordinator_harness,
-            shared_worktree_id.clone(),
-            now_ms,
-        );
-        let coordinator_id = coordinator.member_id.clone();
-        members.insert(coordinator_id.clone(), coordinator);
+
+        // 扁平模型：群成员为空，由用户自建 agent 后加入。
+        let members = HashMap::new();
+        let coordinator_id = String::new();
 
         // 默认使用 cwork 技能
         let default_skills = vec![
@@ -575,8 +686,12 @@ impl AgentGroup {
             "cwork-implement".to_string(),
         ];
 
+
         Self {
             id: Uuid::new_v4().to_string(),
+            // 建群即定名：展示名初值 = 主键，之后改名只动 `display_name`（A3）。
+            // 必须写在 `name` 之前 —— 下一行会把 `name` move 走。
+            display_name: name.clone(),
             name,
             coordinator_id,
             members,
@@ -591,6 +706,13 @@ impl AgentGroup {
             default_harness,
             active_tasks: Vec::new(),
             context_budget: ContextBudget::default(),
+            // 默认「工作群」；`ensure_agent_conversation_group` 建单 agent 会话时显式改成
+            // `AgentConversation`，右栏群列表据此过滤、不被单聊污染。
+            kind: GroupKind::default(),
+            // N3：安全边界默认拒绝 —— 新群一律不 bypass，用户在输入框显式开启才生效。
+            bypass_permissions: false,
+            // F4：新群描述留空，用户在群 tab 设置条里补。
+            description: String::new(),
             created_at: now_ms,
             updated_at: now_ms,
         }
@@ -605,29 +727,11 @@ impl AgentGroup {
     ) -> Self {
         let mut group = Self::new(name, coordinator_harness, shared_worktree_id, now_ms);
 
-        // 协调者首先发言 — 介绍自己 + 团队 + cwork-do 工作流
-        let greeting = "👋 **协调者上线。**\n\n\
-            我是这个多 agent 开发团队的协调者，负责用 **cwork-do** 工作流拆解需求、分派任务：\n\n\
-            ```\n\
-            目标 → 拆解 → 分派 → 执行 → 验证 → 收敛\n\
-            ```\n\n\
-            **团队成员：**\n\
-            - 📋 产品经理（product-manager）— 需求分析、PRD\n\
-            - 🏗️ 架构师（architect）— 技术方案、架构审查\n\
-            - 🎨 UI/UX 设计师（ui-ux）— 界面设计、交互\n\
-            - 💻 前端工程师（frontend）— 前端实现\n\
-            - ⚙️ 后端工程师（backend）— 后端实现\n\
-            - 🚀 运维工程师（devops）— 部署、监控\n\
-            - 🧪 测试工程师（qa）— 测试、质量保障\n\n\
-            **告诉我你想做什么，我来拆解并分派给团队。**";
-
-        let msg = GroupMessage::agent_message(
-            group.coordinator_id.clone(),
-            greeting.to_string(),
-            "all".to_string(),
-            now_ms,
-            MessageChannel::Broadcast,
-        );
+        // 扁平模型：不预置协调者、不列出任何默认团队成员。
+        // 仅发一条中性系统提示，告诉用户群是空的、需要自己添加 agent。
+        let note = "👋 群已创建。这里还没有成员——请在左侧 Agent 列表创建你的 agent，\
+            然后添加进群成员开始协作。";
+        let msg = GroupMessage::system_message(note.to_string(), now_ms);
         group.push_message(msg);
         group
     }
@@ -639,18 +743,83 @@ impl AgentGroup {
         harness_type: String,
         now_ms: u64,
     ) -> String {
-        let worker = GroupMember::new(
-            name,
-            AgentRole::Worker,
-            harness_type,
-            self.shared_worktree_id.clone(),
-            now_ms,
-        );
+        self.add_worker_bound(name, harness_type, None, now_ms)
+    }
+
+    /// [`add_worker`] 的**绑定版**：成员带上用户自建 agent 的 `agent_id`（B1）。
+    ///
+    /// 有了它，"删 agent → 群里清掉幽灵成员"、"改 agent 名 → 群里同步改名"、
+    /// "头像色按身份而不是按名字字符串猜"才都有可靠依据。
+    /// 按名匹配去重是**不安全**的：重名 agent 会被误判成同一成员（审计 R2 的可见症状）。
+    pub fn add_worker_bound(
+        &mut self,
+        name: String,
+        harness_type: String,
+        agent_id: Option<String>,
+        now_ms: u64,
+    ) -> String {
+        let worker = GroupMember {
+            agent_id,
+            ..GroupMember::new(
+                name,
+                AgentRole::Worker,
+                harness_type,
+                self.shared_worktree_id.clone(),
+                now_ms,
+            )
+        };
         let id = worker.member_id.clone();
         self.members.insert(id.clone(), worker);
         self.revision = self.revision.saturating_add(1);
         self.updated_at = now_ms;
         id
+    }
+
+    /// 是否已有该 agent 的成员。判定优先用 `agent_id`，只有历史成员（无 id）才按名兜底。
+    pub fn has_agent_member(&self, agent_id: &str, name: &str) -> bool {
+        self.members.values().any(|m| match &m.agent_id {
+            Some(id) => id == agent_id,
+            // 旧存档成员没有 agent_id：只能按名比对，宁可判"已在"也不重复加同一身份。
+            None => m.name == name,
+        })
+    }
+
+    /// 按 agent id 找成员 id（供删/改名级联使用）。
+    pub fn member_id_of_agent(&self, agent_id: &str) -> Option<String> {
+        self.members
+            .iter()
+            .find(|(_, m)| m.agent_id.as_deref() == Some(agent_id))
+            .map(|(id, _)| id.clone())
+    }
+
+    /// 把某 agent 的成员改名（agent 改名级联）。返回是否有改动。
+    pub fn rename_member_of_agent(&mut self, agent_id: &str, new_name: &str, now_ms: u64) -> bool {
+        let mut changed = false;
+        for m in self.members.values_mut() {
+            if m.agent_id.as_deref() == Some(agent_id) {
+                m.name = new_name.to_string();
+                m.updated_at = now_ms;
+                changed = true;
+            }
+        }
+        if changed {
+            self.revision = self.revision.saturating_add(1);
+            self.updated_at = now_ms;
+        }
+        changed
+    }
+
+    /// 移除某 agent 的成员（删 agent 级联）。返回移除个数。
+    pub fn remove_members_of_agent(&mut self, agent_id: &str, now_ms: u64) -> usize {
+        let before = self.members.len();
+        self.members
+            .retain(|_, m| m.agent_id.as_deref() != Some(agent_id));
+        let removed = before - self.members.len();
+        if removed > 0 {
+            self.revision = self.revision.saturating_add(1);
+            self.updated_at = now_ms;
+        }
+        removed
     }
 
     /// 按 member_id 摘除 worker（DESPAWN 在途排空后调用）。禁止删协调者。
@@ -746,6 +915,11 @@ impl AgentGroup {
         self.updated_at = msg.timestamp_ms;
         self.revision = self.revision.saturating_add(1);
         self.messages.push(msg);
+        // 内存上限：丢最早的、已滚出渲染窗口的远古气泡，把每帧/每次克隆成本钳成常数。
+        if self.messages.len() > MAX_IN_MEMORY_MESSAGES {
+            let excess = self.messages.len() - MAX_IN_MEMORY_MESSAGES;
+            self.messages.drain(0..excess);
+        }
     }
 
     /// 投递一条 Direct 消息：进对应对话表，不进群聊时间线。
@@ -776,10 +950,13 @@ impl AgentGroup {
         self.next_seq = self.next_seq.saturating_add(1);
         self.updated_at = msg.timestamp_ms;
         self.revision = self.revision.saturating_add(1);
-        self.direct_conversations
-            .entry(key)
-            .or_default()
-            .push(msg);
+        let convo = self.direct_conversations.entry(key).or_default();
+        convo.push(msg);
+        // 内存上限：单对话超限丢最早（已滚出窗口）的消息，防长会话私聊无限增长。
+        if convo.len() > MAX_IN_MEMORY_DIRECT_PER_CONV {
+            let excess = convo.len() - MAX_IN_MEMORY_DIRECT_PER_CONV;
+            convo.drain(0..excess);
+        }
     }
 
     /// 群时间线：Broadcast 组播与各条 Direct 私聊按 `seq` 合并，取最近 `limit` 条。
@@ -1358,54 +1535,6 @@ impl AgentGroup {
     }
 }
 
-/// 群管理器：持有所有活跃群。
-#[derive(Debug, Clone, Default)]
-pub struct AgentGroupManager {
-    groups: HashMap<String, AgentGroup>,
-}
-
-impl AgentGroupManager {
-    pub fn new() -> Self {
-        Self {
-            groups: HashMap::new(),
-        }
-    }
-
-    /// 创建群，返回群 id。
-    pub fn create_group(
-        &mut self,
-        name: String,
-        coordinator_harness: String,
-        shared_worktree_id: Option<String>,
-        now_ms: u64,
-    ) -> String {
-        let group = AgentGroup::new(name, coordinator_harness, shared_worktree_id, now_ms);
-        let id = group.id.clone();
-        self.groups.insert(id.clone(), group);
-        id
-    }
-
-    /// 获取群（可变）。
-    pub fn get_group_mut(&mut self, group_id: &str) -> Option<&mut AgentGroup> {
-        self.groups.get_mut(group_id)
-    }
-
-    /// 获取群（不可变）。
-    pub fn get_group(&self, group_id: &str) -> Option<&AgentGroup> {
-        self.groups.get(group_id)
-    }
-
-    /// 列出所有群（用于 UI 标签栏）。
-    pub fn list_groups(&self) -> impl Iterator<Item = &AgentGroup> {
-        self.groups.values()
-    }
-
-    /// 删除群。
-    pub fn remove_group(&mut self, group_id: &str) -> Option<AgentGroup> {
-        self.groups.remove(group_id)
-    }
-}
-
 /// 解析消息中的 @提及，返回被 @ 的成员名列表。
 /// 支持英文（@frontend）、带连字符（@product-manager）、中文（@前端、@产品经理）。
 /// 名字在遇到标点、空白或任何非名字字符时立即结束，因此 `@前端，看一下` /
@@ -1582,11 +1711,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn create_group_has_coordinator() {
+    fn create_group_is_empty_flat() {
+        // 扁平模型：新建群不预置任何成员/协调者。
         let g = AgentGroup::new("test".into(), "claude".into(), None, 0);
-        assert_eq!(g.members.len(), 1);
-        assert!(g.coordinator().is_some());
-        assert_eq!(g.coordinator().unwrap().role, AgentRole::Coordinator);
+        assert_eq!(g.members.len(), 0);
+        assert!(g.coordinator().is_none());
+        assert!(g.coordinator_id.is_empty());
     }
 
     #[test]
@@ -1690,6 +1820,66 @@ mod tests {
         let _ = w2;
     }
 
+    /// 内存上限：Broadcast 消息超过上限即丢最早的，把每帧/每次克隆成本钳成常数
+    /// （治「跑久了卡死」根因 1 的回归守卫）。
+    #[test]
+    fn memory_message_cap_trims_oldest() {
+        let mut g = AgentGroup::new("test".into(), "claude".into(), None, 0);
+        let n = MAX_IN_MEMORY_MESSAGES + 50;
+        for i in 0..n {
+            // 内容逐条不同 + 时间戳递增，绕开 5s 去重闸口，模拟长会话真实增长。
+            g.push_message(GroupMessage::user_message(
+                format!("消息 {i}"),
+                "u".into(),
+                (i as u64 + 1) * 10_000,
+            ));
+        }
+        assert_eq!(
+            g.messages.len(),
+            MAX_IN_MEMORY_MESSAGES,
+            "内存消息必须被钳在上限"
+        );
+        // 最早的已被丢弃，最新的仍在。
+        assert_eq!(
+            g.messages.first().unwrap().content,
+            format!("消息 {}", n - MAX_IN_MEMORY_MESSAGES)
+        );
+        assert_eq!(g.messages.last().unwrap().content, format!("消息 {}", n - 1));
+        // 渲染窗口仍是最近 limit 条。
+        let tl = g.timeline_messages(120);
+        assert_eq!(tl.len(), 120);
+        assert_eq!(tl.last().unwrap().content, format!("消息 {}", n - 1));
+    }
+
+    /// 内存上限：单条 Direct 对话同样受 `MAX_IN_MEMORY_DIRECT_PER_CONV` 钳制。
+    #[test]
+    fn memory_direct_cap_trims_oldest() {
+        let mut g = AgentGroup::new("test".into(), "claude".into(), None, 0);
+        let w1 = g.add_worker("worker-1".into(), "claude".into(), 0);
+        let w2 = g.add_worker("worker-2".into(), "claude".into(), 0);
+        let n = MAX_IN_MEMORY_DIRECT_PER_CONV + 30;
+        for i in 0..n {
+            g.push_message(GroupMessage::agent_message(
+                w1.clone(),
+                format!("私聊 {i}"),
+                w2.clone(),
+                (i as u64 + 1) * 10_000,
+                MessageChannel::Direct,
+            ));
+        }
+        let key = {
+            let mut p = [w1.as_str(), w2.as_str()];
+            p.sort();
+            p.join(":")
+        };
+        let convo = g.direct_conversations.get(&key).unwrap();
+        assert_eq!(
+            convo.len(),
+            MAX_IN_MEMORY_DIRECT_PER_CONV,
+            "单对话私聊必须被钳在上限"
+        );
+    }
+
     /// 聊天型回合：不强制交接物，空产物也能收口，且在途任务随之为空。
     #[test]
     fn chat_task_completes_without_artifacts() {
@@ -1724,9 +1914,8 @@ mod tests {
 
     #[test]
     fn status_summary_counts_correctly() {
+        // 扁平模型：群只有用户添加的 worker，没有协调者。
         let mut g = AgentGroup::new("test".into(), "claude".into(), None, 0);
-        // Set coordinator to Waiting (not active)
-        g.coordinator_mut().unwrap().set_status(AgentStatus::Waiting, 0);
 
         let w1 = g.add_worker("worker-1".into(), "claude".into(), 0);
         let w2 = g.add_worker("worker-2".into(), "claude".into(), 0);
@@ -1735,7 +1924,7 @@ mod tests {
         g.find_member_by_id_mut(&w2).unwrap().set_status(AgentStatus::Done, 100);
 
         let summary = g.status_summary();
-        assert!(summary.contains("Total: 3"));
+        assert!(summary.contains("Total: 2"));
         assert!(summary.contains("Working: 1"));
         assert!(summary.contains("Done: 1"));
     }

@@ -392,6 +392,8 @@ cute_core = { workspace = true, features = ["test-util"] }
 cuteui = { workspace = true, features = ["test-util"] }
 # test-util 提供 ServerId 的 From<i64>（notebook/workflow 测试构造器用）
 cute_server_client = { workspace = true, features = ["test-util"] }
+# test-util 提供 set_test_data_dir（agent/group 落盘隔离到临时目录，测试不污染真实 ~/.cute-oss）
+cute_agent_group = { workspace = true, features = ["test-util"] }
 # test-util 提供 FlatStorage::set_max_rows（grid_handler 测试用）
 cute_terminal = { workspace = true, features = ["test-util"] }
 

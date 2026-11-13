@@ -60,6 +60,16 @@ pub trait CliBackend: Send + Sync {
     ) -> Vec<String> {
         self.build_args_with_session(prompt, bypass, session)
     }
+
+    /// 是否为远端后端（HTTP 而非本地 CLI）。
+    fn is_remote(&self) -> bool {
+        false
+    }
+
+    /// 远端 endpoint URL（仅 is_remote() == true 时有效）。
+    fn endpoint_url(&self) -> Option<&str> {
+        None
+    }
 }
 
 /// Claude Code CLI。
@@ -226,6 +236,113 @@ impl CliBackend for OpenBotBackend {
     }
 }
 
+/// 远端 agent 后端（通过 HTTP endpoint 通信）。
+///
+/// 当成员配置了 `endpoint_url` 时使用此后端。
+/// 不 spawn 本地进程，而是向远端发送 HTTP 请求。
+///
+/// API 约定（POST `{endpoint_url}/chat`）：
+/// - 请求体：`{ "prompt": "...", "context": [...] }`
+/// - 响应体：`{ "text": "...", "steps": [...] }`
+pub struct RemoteBackend {
+    pub endpoint_url: String,
+}
+
+impl RemoteBackend {
+    pub fn new(endpoint_url: String) -> Self {
+        Self { endpoint_url }
+    }
+
+    /// 向远端 agent 发送请求并获取响应。
+    pub async fn send_request(
+        &self,
+        prompt: &str,
+        _context: &[serde_json::Value],
+    ) -> Result<RemoteAgentResponse, RemoteAgentError> {
+        let client = reqwest::Client::new();
+        let url = format!("{}/chat", self.endpoint_url.trim_end_matches('/'));
+
+        let request_body = serde_json::json!({
+            "prompt": prompt,
+            "context": _context,
+        });
+
+        let response = client
+            .post(&url)
+            .json(&request_body)
+            .send()
+            .await
+            .map_err(|e| RemoteAgentError::NetworkError(e.to_string()))?;
+
+        if !response.status().is_success() {
+            return Err(RemoteAgentError::HttpError(response.status().as_u16()));
+        }
+
+        let resp_body: RemoteAgentResponse = response
+            .json()
+            .await
+            .map_err(|e| RemoteAgentError::ParseError(e.to_string()))?;
+
+        Ok(resp_body)
+    }
+}
+
+/// 远端 agent 响应。
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct RemoteAgentResponse {
+    /// agent 回复文本。
+    pub text: String,
+    /// 执行步骤（可选，用于详细展示）。
+    #[serde(default)]
+    pub steps: Vec<RemoteAgentStep>,
+}
+
+/// 远端 agent 执行步骤。
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct RemoteAgentStep {
+    /// 步骤类型（"thinking" / "tool_use" / "tool_result" / "text" / "error"）。
+    #[serde(rename = "type")]
+    pub step_type: String,
+    /// 步骤内容。
+    pub content: String,
+    /// 工具名称（仅 tool_use/tool_result 时）。
+    #[serde(default)]
+    pub tool_name: Option<String>,
+    /// 耗时（毫秒）。
+    #[serde(default)]
+    pub duration_ms: Option<u64>,
+}
+
+/// 远端 agent 错误。
+#[derive(Debug, thiserror::Error)]
+pub enum RemoteAgentError {
+    #[error("网络错误: {0}")]
+    NetworkError(String),
+    #[error("HTTP 错误: {0}")]
+    HttpError(u16),
+    #[error("解析错误: {0}")]
+    ParseError(String),
+}
+
+// CliBackend trait 实现（远端后端不实际使用 CLI，但为了兼容 trait 提供空实现）
+impl CliBackend for RemoteBackend {
+    fn binary(&self) -> &str {
+        "remote"
+    }
+
+    fn build_args(&self, _prompt: &str, _bypass: bool) -> Vec<String> {
+        Vec::new()
+    }
+
+    fn is_remote(&self) -> bool {
+        true
+    }
+
+    fn endpoint_url(&self) -> Option<&str> {
+        Some(&self.endpoint_url)
+    }
+}
+
 /// 按成员的 harness_type 选后端。
 /// 未知类型默认回落 claude（最通用）。
 pub fn backend_for(harness_type: &str) -> Box<dyn CliBackend> {
@@ -235,6 +352,20 @@ pub fn backend_for(harness_type: &str) -> Box<dyn CliBackend> {
         "openbot" => Box::new(OpenBotBackend),
         _ => Box::new(ClaudeBackend),
     }
+}
+
+/// 按成员的 harness_type 和 endpoint_url 选后端。
+/// 如果提供了 endpoint_url，返回远端后端；否则回落本地 CLI 后端。
+pub fn backend_for_with_endpoint(
+    harness_type: &str,
+    endpoint_url: Option<&str>,
+) -> Box<dyn CliBackend> {
+    if let Some(url) = endpoint_url {
+        if !url.is_empty() {
+            return Box::new(RemoteBackend::new(url.to_string()));
+        }
+    }
+    backend_for(harness_type)
 }
 
 #[cfg(test)]

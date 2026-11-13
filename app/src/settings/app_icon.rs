@@ -65,6 +65,9 @@ pub enum AppIcon {
     /// Previous default icon with solid blue background.
     #[schemars(description = "Cute 1")]
     CuteOne,
+    /// Rakazo 风格图标（用户指定：运行 app 默认改用它）。
+    #[schemars(description = "Rakazo")]
+    Rakazo,
 }
 
 impl std::fmt::Display for AppIcon {
@@ -87,6 +90,7 @@ impl std::fmt::Display for AppIcon {
             AppIcon::Starburst => "Starburst",
             AppIcon::Sticker => "Sticker",
             AppIcon::CuteOne => "Cute 1",
+            AppIcon::Rakazo => "Rakazo",
         };
         write!(f, "{value}")
     }
@@ -96,12 +100,8 @@ impl AppIconSettings {
     pub fn get_base_icon_file_name(icon: AppIcon) -> &'static str {
         match icon {
             AppIcon::Aurora => "aurora",
-            AppIcon::Default => match ChannelState::channel() {
-                Channel::Dev => "dev",
-                Channel::Preview => "preview",
-                Channel::Local => "local",
-                _ => "cute_2",
-            },
+            // 用户要求：运行的 app 默认图标改用 rakazo（含 Default/各渠道分支），使 dock 直接显示该图标。
+            AppIcon::Default | AppIcon::Rakazo => "rakazo",
             AppIcon::Classic1 => "classic_1",
             AppIcon::Classic2 => "classic_2",
             AppIcon::Classic3 => "classic_3",

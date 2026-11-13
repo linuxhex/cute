@@ -10,7 +10,9 @@ pub const DEFAULT_CUTE_AI_WIDTH: f32 = 410.;
 
 pub const DEFAULT_SETTINGS_PANEL_WIDTH: f32 = 194.;
 pub const DEFAULT_LEFT_PANEL_WIDTH: f32 = 240.;
-pub const DEFAULT_RIGHT_PANEL_WIDTH: f32 = 480.;
+/// 右面板默认为「工作群列表」侧栏（OpenBot 风格），与左栏对称的窄侧栏宽度。
+/// 历史上右面板用于代码审查故取 480，现内容已换成列表，480 会把主区挤没。
+pub const DEFAULT_RIGHT_PANEL_WIDTH: f32 = 280.;
 /// A naming system for the ResizableStateHandles
 pub enum ModalType {
     UniversalSearchWidth,

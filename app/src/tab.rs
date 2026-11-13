@@ -65,6 +65,42 @@ use crate::workspace::{
 };
 use crate::BlocklistAIHistoryModel;
 
+/// Agent 页签状态枚举
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AgentTabStatus {
+    /// 运行中 - 显示转圈动画
+    Working,
+    /// 等待用户确认/授权
+    Waiting,
+    /// 已完成
+    Done,
+    /// 被阻塞
+    Blocked,
+    /// 失败
+    Failed,
+    /// 空闲/无状态
+    Idle,
+}
+
+impl AgentTabStatus {
+    /// 获取状态对应的 emoji 图标
+    pub fn emoji(&self) -> &'static str {
+        match self {
+            Self::Working => "⚙️",
+            Self::Waiting => "⏳",
+            Self::Done => "✅",
+            Self::Blocked => "🚫",
+            Self::Failed => "❌",
+            Self::Idle => "",
+        }
+    }
+
+    /// 是否为活跃状态（需要显示转圈动画）
+    pub fn is_active(&self) -> bool {
+        matches!(self, Self::Working)
+    }
+}
+
 pub const TAB_BAR_BORDER_HEIGHT: f32 = 1.0;
 
 /// Widest a horizontal tab is allowed to grow. The tab bar's overflow
@@ -100,8 +136,11 @@ const TAB_INDICATOR_SYNCED_COLOR: u32 = 0x4A93FFFF;
 // Cute: Activity indicator constants.
 // 注意：每次 repaint_after 都触发整窗 layout+paint（cuteui 无局部重绘），
 // 多 agent 页签时 N 个动画 × 20fps 全量重排会卡死 UI（实测采样主线程
-// 100% 耗在 build_scene 递归）。非活跃页签的装饰性动画用 200ms 降频。
-const REPAINT_INTERVAL_MS: u64 = 200;
+// 100% 耗在 build_scene 递归）。采用分级降频策略：
+// - 窗口失焦：完全暂停动画（不调用 repaint_after）
+// - 非活跃页签：500ms（2fps）装饰性动画
+// - 活跃页签：不显示动画指示器（已有其他视觉反馈）
+const INACTIVE_TAB_REPAINT_INTERVAL_MS: u64 = 500;
 const ROLLING_DOT_COUNT: usize = 8; // More dots for smoother circle
 const ROLLING_DOT_RADIUS: f32 = 0.5; // Very small dots: 1px diameter
 const ROLLING_CIRCLE_RADIUS: f32 = 3.5; // Circle arrangement radius
@@ -145,12 +184,14 @@ impl Element for RollingDotsElement {
 
     fn after_layout(&mut self, _ctx: &mut AfterLayoutContext, _app: &AppContext) {}
 
-    fn paint(&mut self, origin: Vector2F, ctx: &mut PaintContext, _app: &AppContext) {
+    fn paint(&mut self, origin: Vector2F, ctx: &mut PaintContext, app: &AppContext) {
         self.origin = Some(Point::from_vec2f(origin, ctx.scene.z_index()));
 
-        // Only animate when agent is actively working
-        if self.is_active {
-            ctx.repaint_after(Duration::from_millis(REPAINT_INTERVAL_MS));
+        // Only animate when agent is actively working AND window is focused.
+        // When window is unfocused, pause all animations to save CPU.
+        let window_focused = app.windows().app_is_active();
+        if self.is_active && window_focused {
+            ctx.repaint_after(Duration::from_millis(INACTIVE_TAB_REPAINT_INTERVAL_MS));
         }
 
         let elapsed = self.animation_start.elapsed();
@@ -1394,6 +1435,45 @@ impl<'a> TabComponent<'a> {
             })
     }
 
+    /// 获取 Agent 页签状态（用于显示不同的状态图标）
+    fn get_agent_tab_status(&self) -> AgentTabStatus {
+        // 只在 AgentActive 指示器下才检查状态
+        if !matches!(self.indicator, Indicator::AgentActive) {
+            return AgentTabStatus::Idle;
+        }
+
+        let Some(terminal_view) = self
+            .tab
+            .pane_group
+            .as_ref(self.ctx)
+            .focused_session_view(self.ctx)
+        else {
+            return AgentTabStatus::Idle;
+        };
+
+        let terminal_view_id = terminal_view.as_ref(self.ctx).id();
+        let history_model = BlocklistAIHistoryModel::as_ref(self.ctx);
+
+        // 获取当前会话
+        let Some(conversation) = history_model.active_conversation(terminal_view_id) else {
+            return AgentTabStatus::Idle;
+        };
+
+        let conversation_id = conversation.id();
+        let Some(status) = history_model.conversation_status(&conversation_id) else {
+            return AgentTabStatus::Idle;
+        };
+
+        // 映射 ConversationStatus 到 AgentTabStatus
+        match status {
+            ConversationStatus::InProgress => AgentTabStatus::Working,
+            ConversationStatus::Success => AgentTabStatus::Done,
+            ConversationStatus::Blocked { .. } => AgentTabStatus::Waiting, // 等待用户确认
+            ConversationStatus::Error => AgentTabStatus::Failed,
+            ConversationStatus::Cancelled => AgentTabStatus::Idle,
+        }
+    }
+
     fn render_indicator(&self, agent_activity: bool) -> Option<Box<dyn Element>> {
         let icon = match &self.indicator {
             Indicator::UnsavedChanges => Some(
@@ -1462,59 +1542,129 @@ impl<'a> TabComponent<'a> {
                 Some(Icon::OzCloud.to_cuteui_icon(icon_color.into()).finish())
             }
             Indicator::AgentActive => {
-                // Cute: Use the same rendering as vertical tabs for agent icon with status
-                let terminal_view = self
-                    .tab
-                    .pane_group
-                    .as_ref(self.ctx)
-                    .focused_session_view(self.ctx);
-                if let Some(terminal_view) = terminal_view {
-                    let terminal_view_ref = terminal_view.as_ref(self.ctx);
-                    if let Some(variant) =
-                        terminal_view_agent_icon_variant(terminal_view_ref, self.ctx)
-                    {
-                        let total_size = TAB_INDICATOR_HEIGHT;
-                        let overlay_extra_overhang_ratio = 0.3;
-                        let theme = self.appearance.theme();
-                        let status_container_background =
-                            ThemeFill::Solid(theme.surface_3().into_solid());
+                // 获取 Agent 状态
+                let agent_status = self.get_agent_tab_status();
+                let theme = self.appearance.theme();
+                let font_family = self.appearance.ui_font_family();
 
-                        // Cute: 页签图标降噪——空闲态（无状态/已完成/已取消）去色，
-                        // 仅活动态（运行中/出错/被阻塞）点亮品牌色。
-                        let agent_icon = render_icon_with_status_dimmed(
-                            variant,
-                            total_size,
-                            overlay_extra_overhang_ratio,
-                            theme,
-                            status_container_background,
-                            true,
-                        );
+                // 根据状态显示不同的图标
+                let status_icon = match &agent_status {
+                    AgentTabStatus::Working => {
+                        // 运行中：使用原有的 agent 图标 + 转圈动画
+                        let terminal_view = self
+                            .tab
+                            .pane_group
+                            .as_ref(self.ctx)
+                            .focused_session_view(self.ctx);
+                        if let Some(terminal_view) = terminal_view {
+                            let terminal_view_ref = terminal_view.as_ref(self.ctx);
+                            if let Some(variant) =
+                                terminal_view_agent_icon_variant(terminal_view_ref, self.ctx)
+                            {
+                                let total_size = TAB_INDICATOR_HEIGHT;
+                                let overlay_extra_overhang_ratio = 0.3;
+                                let status_container_background =
+                                    ThemeFill::Solid(theme.surface_3().into_solid());
 
-                        // Cute: Only show rolling dots on inactive tabs;
-                        // active tab shows the agent icon alone
-                        if self.is_active_tab() {
-                            Some(agent_icon)
+                                let agent_icon = render_icon_with_status_dimmed(
+                                    variant,
+                                    total_size,
+                                    overlay_extra_overhang_ratio,
+                                    theme,
+                                    status_container_background,
+                                    false, // 运行中：全彩显示
+                                );
+
+                                // 非激活 tab 显示转圈动画
+                                if !self.is_active_tab() {
+                                    let rolling_dots = render_agent_activity_indicator(agent_activity);
+                                    let mut row = Flex::row()
+                                        .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                                        .with_spacing(4.0);
+                                    row.add_child(rolling_dots);
+                                    row.add_child(agent_icon);
+                                    Some(
+                                        ConstrainedBox::new(row.finish())
+                                            .with_max_height(TAB_INDICATOR_HEIGHT)
+                                            .finish(),
+                                    )
+                                } else {
+                                    Some(agent_icon)
+                                }
+                            } else {
+                                None
+                            }
                         } else {
-                            // `agent_activity` is computed once per frame by
-                            // `compute_agent_activity` — see the note there.
-                            let rolling_dots = render_agent_activity_indicator(agent_activity);
-                            let mut row = Flex::row()
-                                .with_cross_axis_alignment(CrossAxisAlignment::Center)
-                                .with_spacing(4.0);
-                            row.add_child(rolling_dots);
-                            row.add_child(agent_icon);
-                            Some(
-                                ConstrainedBox::new(row.finish())
-                                    .with_max_height(TAB_INDICATOR_HEIGHT)
-                                    .finish(),
-                            )
+                            None
                         }
-                    } else {
-                        None
                     }
-                } else {
-                    None
-                }
+                    AgentTabStatus::Waiting => {
+                        // 等待用户确认：显示 ⏳
+                        Some(
+                            Text::new_inline("⏳", font_family, 14.0)
+                                .with_color(theme.ansi_fg_yellow().into())
+                                .finish(),
+                        )
+                    }
+                    AgentTabStatus::Done => {
+                        // 已完成：显示 ✅
+                        Some(
+                            Text::new_inline("✅", font_family, 14.0)
+                                .with_color(theme.ansi_fg_green().into())
+                                .finish(),
+                        )
+                    }
+                    AgentTabStatus::Blocked => {
+                        // 被阻塞：显示 🚫
+                        Some(
+                            Text::new_inline("🚫", font_family, 14.0)
+                                .with_color(theme.ansi_fg_yellow().into())
+                                .finish(),
+                        )
+                    }
+                    AgentTabStatus::Failed => {
+                        // 失败：显示 ❌
+                        Some(
+                            Text::new_inline("❌", font_family, 14.0)
+                                .with_color(theme.ansi_fg_red().into())
+                                .finish(),
+                        )
+                    }
+                    AgentTabStatus::Idle => {
+                        // 空闲：显示默认 agent 图标
+                        let terminal_view = self
+                            .tab
+                            .pane_group
+                            .as_ref(self.ctx)
+                            .focused_session_view(self.ctx);
+                        if let Some(terminal_view) = terminal_view {
+                            let terminal_view_ref = terminal_view.as_ref(self.ctx);
+                            if let Some(variant) =
+                                terminal_view_agent_icon_variant(terminal_view_ref, self.ctx)
+                            {
+                                let total_size = TAB_INDICATOR_HEIGHT;
+                                let overlay_extra_overhang_ratio = 0.3;
+                                let status_container_background =
+                                    ThemeFill::Solid(theme.surface_3().into_solid());
+
+                                Some(render_icon_with_status_dimmed(
+                                    variant,
+                                    total_size,
+                                    overlay_extra_overhang_ratio,
+                                    theme,
+                                    status_container_background,
+                                    true, // 空闲态：淡化显示
+                                ))
+                            } else {
+                                None
+                            }
+                        } else {
+                            None
+                        }
+                    }
+                };
+
+                status_icon
             }
         };
 

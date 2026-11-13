@@ -15,6 +15,8 @@ mod native_modal;
 mod one_time_modal_model;
 mod registry;
 pub mod rewind_confirmation_dialog;
+/// 左/右栏名册的单一权威状态源（A1）。视图不许再各自扫盘解析。
+pub mod roster;
 pub mod sync_inputs;
 pub mod tab_group;
 pub mod tab_settings;
@@ -86,6 +88,8 @@ pub fn init(app: &mut AppContext) {
     crate::tab_configs::remove_confirmation_dialog::init(app);
     hoa_onboarding::init(app);
     tab_configs::session_config_modal::init(app);
+    // 建/编辑 Agent 对话框：注册 Esc 关闭。必须真调用（勿注释，否则绑定失效=旧坑）。
+    view::create_agent_dialog::init(app);
 
     // view::opencute_launch_modal::init(app);
     // view::orchestration_launch_modal::init(app);

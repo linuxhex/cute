@@ -41,16 +41,10 @@ const BUTTON_CORNER_RADIUS: f32 = 6.;
 
 /// 获取预设的头像颜色选项（类似 OpenBot 的品牌色）
 fn get_avatar_colors() -> Vec<ColorU> {
-    vec![
-        ColorU::new(99, 102, 241, 255),   // Indigo
-        ColorU::new(236, 72, 153, 255),   // Pink
-        ColorU::new(34, 197, 94, 255),    // Green
-        ColorU::new(251, 146, 60, 255),   // Orange
-        ColorU::new(59, 130, 246, 255),   // Blue
-        ColorU::new(168, 85, 247, 255),   // Purple
-        ColorU::new(234, 179, 8, 255),    // Yellow
-        ColorU::new(239, 68, 68, 255),    // Red
-    ]
+    // C5：色板收敛到单一来源（workspace::view::agent_icons::avatar_palette）。
+    // 本对话框与主创建对话框 create_agent_dialog 必须给用户提供同一组颜色，
+    // 两份表迟早会漂移成"同一个 agent 在两个入口颜色不一样"。
+    crate::workspace::view::agent_icons::avatar_palette()
 }
 
 #[derive(Debug, Clone)]

@@ -3229,10 +3229,14 @@ dependencies = [
 name = "cute_agent_group"
 version = "0.1.0"
 dependencies = [
+ "chrono",
+ "cute_core",
  "log",
+ "reqwest 0.13.3",
  "serde",
  "serde_json",
  "thiserror 1.0.63",
+ "tokio",
  "uuid",
 ]
 

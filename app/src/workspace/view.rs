@@ -4,19 +4,73 @@ pub mod conversation_list;
 mod crash_recovery;
 pub mod global_search;
 pub(crate) mod left_panel;
-#[cfg(feature = "openbot")]
-pub mod openbot_group_view;
 pub(crate) mod right_panel;
 mod startup_directory;
 mod vertical_tabs;
 #[cfg(target_family = "wasm")]
 mod wasm_view;
 
-// Agent 侧边栏 - 类似 OpenBot 的频道列表（整合进现有 left_panel）
+// Agent 侧边栏 - 显示单个 Agent 列表（左侧）
 pub mod agent_sidebar;
+/// 后端 id → 品牌图标的唯一映射表（两个侧栏共用，见模块内约束）。
+pub mod agent_icons;
+
+// Agent 工作群侧边栏 - 显示工作群列表（右侧）
+pub mod agent_group_sidebar;
+
+// 创建群模态框
+pub mod create_group_modal;
+
+// 创建 Agent 对话框
+pub mod create_agent_dialog;
+
+// 中间内容区视图
 
 // 会话设置面板 - 右侧边，显示当前会话的配置选项
 pub mod conversation_settings;
+
+/// 右键菜单偏移换算（U4）——左右两栏**共用这一份**实现，避免两处口径漂移。
+///
+/// 指针坐标是全局的，而菜单 overlay 挂在各自面板的 Stack 上，因此必须减去面板
+/// bounds 原点（对齐 `code/file_tree/view.rs:2065-2075` 的做法）。
+/// 首帧还没记录过面板位置时退化为原始坐标：宁可略偏也要让菜单出现，
+/// 不能像以前那样干脆恒停在窗口角上。
+pub(crate) fn context_menu_offset(
+    pointer: (f32, f32),
+    panel_origin: Option<(f32, f32)>,
+) -> pathfinder_geometry::vector::Vector2F {
+    match panel_origin {
+        Some((ox, oy)) => pathfinder_geometry::vector::vec2f(pointer.0 - ox, pointer.1 - oy),
+        None => pathfinder_geometry::vector::vec2f(pointer.0, pointer.1),
+    }
+}
+
+#[cfg(test)]
+mod context_menu_offset_tests {
+    use super::context_menu_offset;
+
+    #[test]
+    fn subtracts_panel_origin_when_known() {
+        // 面板从 x=240 开始，指针在 (300,120) → 相对面板应是 (60,120)。
+        let o = context_menu_offset((300., 120.), Some((240., 0.)));
+        assert_eq!((o.x(), o.y()), (60., 120.));
+    }
+
+    #[test]
+    fn falls_back_to_raw_pointer_when_bounds_unknown() {
+        // 首帧未记录面板位置：退化用原始坐标，菜单仍必须能出现。
+        let o = context_menu_offset((300., 120.), None);
+        assert_eq!((o.x(), o.y()), (300., 120.));
+    }
+
+    #[test]
+    fn negative_result_is_left_to_framework_clamp() {
+        // 异常输入（指针在面板左边之外）：本函数只做减法，不二次猜测；
+        // 越界由框架 WindowByPosition 负责 clamp。
+        let o = context_menu_offset((10., 40.), Some((240., 0.)));
+        assert_eq!((o.x(), o.y()), (-230., 40.));
+    }
+}
 
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
@@ -212,6 +266,7 @@ use crate::launch_configs::save_modal::{LaunchConfigModalEvent, LaunchConfigSave
 use crate::local_storage_types::export::ExportManager;
 use crate::local_storage_types::import::modal::{ImportModal, ImportModalEvent};
 use crate::local_storage_types::items::CuteDriveItemId;
+use crate::local_storage_types::panel::MIN_SIDEBAR_WIDTH;
 use crate::local_storage_types::model::persistence::CloudModel;
 use crate::local_storage_types::models::workflow::WorkflowId;
 use crate::local_storage_types::workflows::arguments::ArgumentsState;
@@ -5544,6 +5599,25 @@ impl Workspace {
                     }
                 }
             }
+            LeftPanelEvent::OpenAgentConversationTab { group_name } => {
+                // 点左栏 agent → 按已算好的单人群名开协作 tab（复用右栏开群的同一 add_tab 路径）。
+                log::info!("Workspace: opening agent conversation tab for group {:?}", group_name);
+                self.add_tab_with_pane_layout(
+                    crate::pane_group::PanesLayout::AgentGroup {
+                        group_name: group_name.clone(),
+                    },
+                    std::sync::Arc::new(std::collections::HashMap::new()),
+                    // 标题用**展示名**，不是存档主键：单聊档主键是内部
+                    // `agent-conv-<uuid>`，直接当标题会把 UUID 甩到用户脸上（A3b）。
+                    Some(format!(
+                        "💬 {}",
+                        crate::pane_group::pane::agent_group_model::group_display_name(
+                            group_name
+                        )
+                    )),
+                    ctx,
+                );
+            }
         }
     }
 
@@ -5601,6 +5675,25 @@ impl Workspace {
             #[cfg(not(target_family = "wasm"))]
             RightPanelEvent::OpenLspLogs { log_path } => {
                 self.open_lsp_logs(&log_path, ctx);
+            }
+            RightPanelEvent::OpenAgentGroup { group_id, group_name } => {
+                log::info!("Workspace: opening agent group {:?} ({})", group_id, group_name);
+                // 打开 AgentGroup 协作视图作为新标签页
+                self.add_tab_with_pane_layout(
+                    crate::pane_group::PanesLayout::AgentGroup {
+                        group_name: group_name.clone(),
+                    },
+                    std::sync::Arc::new(std::collections::HashMap::new()),
+                    // 标题用**展示名**，不是存档主键：单聊档主键是内部
+                    // `agent-conv-<uuid>`，直接当标题会把 UUID 甩到用户脸上（A3b）。
+                    Some(format!(
+                        "💬 {}",
+                        crate::pane_group::pane::agent_group_model::group_display_name(
+                            group_name.as_str(),
+                        )
+                    )),
+                    ctx,
+                );
             }
         }
         #[cfg(not(feature = "local_fs"))]
@@ -10131,6 +10224,25 @@ impl Workspace {
         custom_tab_title: Option<String>,
         ctx: &mut ViewContext<Self>,
     ) {
+        // S2「同档单实例」：同一个群存档只允许有一个活实例。
+        // 以前这里毫无去重：连点侧栏同一群、或从右栏群列表与左栏 agent 两个入口分别打开同一个群，
+        // 就会起第二个 `AgentGroupModel`，两边各自 `save_debounced` / `Drop` 按同一主键路径
+        // **全量覆盖**，互相抹掉对方的消息与成员（审计 P0-3）。
+        // 已开着就直接聚焦那个 tab —— 这也符合用户直觉（点群名 = 回到那个群）。
+        if let PanesLayout::AgentGroup { group_name } = &panes_layout {
+            let existing = self
+                .tabs
+                .iter()
+                .position(|tab| tab.pane_group.as_ref(ctx).contains_agent_group(group_name, ctx));
+            if let Some(index) = existing {
+                log::info!(
+                    "Workspace: 复用已打开的群 tab group={group_name:?} tab_index={index}"
+                );
+                self.activate_tab(index, ctx);
+                return;
+            }
+        }
+
         // Remember whether the left panel was open on the current active pane group
         // before creating a new active pane group.
         let left_panel_was_open = if self.tabs.is_empty() {
@@ -17309,84 +17421,71 @@ impl Workspace {
         .finish()
     }
 
-    /// Renders the Agent Group toolbar button — a letter "T" button that opens the
-    /// Agent Group chat panel. Mirrors `render_right_panel_button`'s theme styling
-    /// (24px height, 4px radius, theme-driven colors) but uses a literal "T" glyph
-    /// instead of an icon, placed to the left of the Code Review button.
+    /// Renders the Agent Group toolbar button — uses the same Menu icon as the
+    /// left sidebar toggle button.
     fn render_agent_group_button(
         &self,
         appearance: &Appearance,
         ctx: &AppContext,
     ) -> Box<dyn Element> {
         let theme = appearance.theme();
-        let is_active = self.current_workspace_state.is_agent_group_open;
-        let font_color = if is_active {
+        // ☰ 现在驱动右停靠群列表（right_panel_open），高亮须读该真实状态，
+        // 否则点开群列表后按钮仍显示未激活（is_agent_group_open 已不再被切换）。
+        let is_active = self
+            .active_tab_pane_group()
+            .as_ref(ctx)
+            .right_panel_open;
+        let icon_color = if is_active {
             theme.main_text_color(theme.background())
         } else {
             theme.sub_text_color(theme.background())
         };
 
-        let label = Text::new_inline("T", appearance.ui_font_family(), 14.)
-            .with_color(font_color.into_solid())
-            .with_style(Properties::default().weight(Weight::Semibold))
-            .finish();
-
-        let default_styles = UiComponentStyles {
-            font_color: Some(font_color.into()),
-            font_size: Some(14.),
-            font_weight: Some(Weight::Semibold),
-            font_family_id: Some(appearance.ui_font_family()),
-            height: Some(24.),
-            border_radius: Some(CornerRadius::with_all(Radius::Pixels(4.))),
-            border_width: Some(0.),
-            padding: Some(Coords {
-                top: 0.,
-                bottom: 0.,
-                left: 4.,
-                right: 4.,
-            }),
-            ..Default::default()
-        };
-
-        let hover_styles = UiComponentStyles {
-            background: Some(theme.surface_2().into()),
-            ..default_styles
-        };
-
-        let clicked_styles = UiComponentStyles {
-            background: Some(theme.background().into()),
-            ..default_styles
-        };
-
-        let mut button = Button::new(
+        let mut button = icon_button_with_color(
+            appearance,
+            icons::Icon::Menu,
+            is_active,
             self.mouse_states.agent_group_button.clone(),
-            default_styles,
-            Some(hover_styles),
-            Some(clicked_styles),
-            None,
-        )
-        .with_custom_label(label);
+            icon_color,
+        );
+
+        button = button
+            .with_hovered_styles(UiComponentStyles {
+                font_color: Some(icon_color.into()),
+                background: Some(theme.surface_2().into()),
+                ..UiComponentStyles::default()
+            })
+            .with_clicked_styles(UiComponentStyles {
+                font_color: Some(icon_color.into()),
+                background: Some(theme.background().into()),
+                ..UiComponentStyles::default()
+            });
 
         if is_active {
-            button = button.active().with_active_styles(UiComponentStyles {
+            button = button.with_active_styles(UiComponentStyles {
                 background: Some(internal_colors::fg_overlay_3(theme).into()),
                 ..UiComponentStyles::default()
             });
         }
 
-        let hoverable = button
-            .with_tooltip(self.render_tab_bar_icon_button_tooltip(
-                appearance,
-                "Agent group chat".to_string(),
-                keybinding_name_to_display_string("workspace:toggle_agent_group", ctx),
-            ))
-            .build()
-            .on_click(move |ctx, _, _| {
-                ctx.dispatch_typed_action(WorkspaceAction::ToggleAgentGroup);
-            });
-
         SavePosition::new(
-            Container::new(Align::new(hoverable.finish()).finish()).finish(),
+            Container::new(
+                Align::new(
+                    button
+                        .with_tooltip(self.render_tab_bar_icon_button_tooltip(
+                            appearance,
+                            "Agent group chat".to_string(),
+                            keybinding_name_to_display_string("workspace:toggle_agent_group", ctx),
+                        ))
+                        .build()
+                        .on_click(move |ctx, _, _| {
+                            ctx.dispatch_typed_action(WorkspaceAction::ToggleAgentGroup);
+                        })
+                        .finish(),
+                )
+                .finish(),
+            )
+            .finish(),
             "workspace:agent_group_button",
         )
         .finish()
@@ -20709,23 +20808,12 @@ impl TypedActionView for Workspace {
             }
             ToggleAgentGroup => {
                 if AISettings::as_ref(ctx).is_any_ai_enabled(ctx) {
-                    let is_open = !self.current_workspace_state.is_agent_group_open;
-                    self.current_workspace_state.is_agent_group_open = is_open;
-
-                    if is_open {
-                        // Open Agent Group chat as a NEW TAB
-                        self.add_tab_with_pane_layout(
-                            crate::pane_group::PanesLayout::AgentGroup {
-                                group_name: "Agent Team".to_string(),
-                            },
-                            std::sync::Arc::new(std::collections::HashMap::new()),
-                            Some("💬 Agent Team".to_string()),
-                            ctx,
-                        );
-                    } else {
-                        self.focus_active_tab(ctx);
-                    }
-
+                    // 右栏「工作群列表」应像左栏 Agent 列表那样**靠右停靠**，而不是凭空开一个
+                    // 名为 "Agent Team" 的居中聊天 tab（那会触发 AgentGroupModel::new 造默认群）。
+                    // 这里复用既有右停靠机制（RightPanelView.render_panel_content 恒渲染群列表侧栏），
+                    // 只翻转 pane_group.right_panel_open —— 群只来自用户自建，进入界面不再有任何默认群。
+                    let pane_group_handle = self.active_tab_pane_group().clone();
+                    self.toggle_right_panel(&pane_group_handle, ctx);
                     ctx.notify();
                 }
             }
@@ -23849,14 +23937,19 @@ fn render_cross_window_ghost_chip(
 fn compute_default_panel_widths(
     app: &AppContext,
     window_id: WindowId,
-    has_horizontal_split: bool,
+    _has_horizontal_split: bool,
 ) -> (f32, f32) {
+    // OpenBot 风格双栏布局：左=Agent 列表，右=工作群列表，二者都是窄侧栏。
+    // 历史遗留：右面板曾用于「代码审查」故取 window*0.5，现内容已换成工作群列表，
+    // 半屏展开明显过宽（"展开不对，尤其右边"）。这里统一收敛成侧栏宽度并做像素钳制，
+    // 保证不同窗口尺寸下都像一个合理的列表侧栏，而不是把主区挤没。
     if let Some(bounds) = app.window_bounds(&window_id) {
         let window_width = bounds.width();
-        let left_ratio = 0.15;
-        let right_ratio = if has_horizontal_split { 0.3 } else { 0.5 };
-        let left = window_width * left_ratio;
-        let right = window_width * right_ratio;
+        let ratio = 0.16;
+        let side = |w: f32| w.clamp(MIN_SIDEBAR_WIDTH, 320.0);
+        let left = side(window_width * ratio);
+        // 右侧留给列表稍多一点空间，但仍保持侧栏量级，不超过窗口 40% 上限的一半。
+        let right = side(window_width * (ratio + 0.02));
         (left, right)
     } else {
         (DEFAULT_LEFT_PANEL_WIDTH, DEFAULT_RIGHT_PANEL_WIDTH)

@@ -26,6 +26,8 @@ define_settings_group!(ThemeSettings, settings: [
     },
     use_system_theme: UseSystemTheme {
         type: bool,
+        // 默认不跟随系统：用固定的单一主题（theme_kind 默认 Dark），保持稳定不随 OS 明暗跳变。
+        // 用户可在 设置→外观 打开「跟随系统」开关，按需让主题随 OS 切换。
         default: false,
         supported_platforms: SupportedPlatforms::ALL,
         sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),

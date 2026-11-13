@@ -32,6 +32,12 @@ pub struct Presenter {
     text_layout_cache: LayoutCache,
     position_cache: PositionCache,
     highlighted_view: Option<EntityId>,
+    /// Views that need re-layout. Includes both directly invalidated views
+    /// and their ancestors (since parent layout may need to adjust when child sizes change).
+    dirty_views: HashSet<EntityId>,
+    /// Whether we have ever done a layout pass. Used to ensure the initial layout
+    /// happens even if dirty_views is empty.
+    has_laid_out: bool,
 }
 
 pub struct LayoutContext<'a> {
@@ -309,6 +315,8 @@ impl Presenter {
             text_layout_cache: LayoutCache::new(),
             position_cache: PositionCache::default(),
             highlighted_view: None,
+            dirty_views: HashSet::new(),
+            has_laid_out: false,
         }
     }
 
@@ -321,10 +329,17 @@ impl Presenter {
                 }
                 Err(e) => log::warn!("View was not rendered, error: {e:?}"),
             };
+            // Mark this view and all its ancestors as dirty.
+            // Ancestors need re-layout because child size changes may affect parent layout.
+            self.dirty_views.insert(view_id);
+            for ancestor_id in self.ancestors(view_id) {
+                self.dirty_views.insert(ancestor_id);
+            }
         }
         for view_id in invalidation.removed {
             self.rendered_views.remove(&view_id);
             self.parents.remove(&view_id);
+            // Removed views don't need to be in dirty_views since they won't be laid out
         }
     }
 
@@ -373,6 +388,12 @@ impl Presenter {
     }
 
     fn layout(&mut self, window_size: Vector2F, app: &AppContext) {
+        // Optimization: skip layout if no views are dirty and we've already done initial layout.
+        // The initial layout must always run to establish the scene.
+        if self.has_laid_out && self.dirty_views.is_empty() {
+            return;
+        }
+
         if let Some(root_view_id) = app.root_view_id(self.window_id) {
             let mut layout_ctx = LayoutContext {
                 rendered_views: &mut self.rendered_views,
@@ -388,6 +409,11 @@ impl Presenter {
                 app,
             );
         }
+
+        // Mark that we've done at least one layout pass
+        self.has_laid_out = true;
+        // Clear dirty views after layout is complete
+        self.dirty_views.clear();
     }
 
     fn after_layout(&mut self, app: &AppContext) {

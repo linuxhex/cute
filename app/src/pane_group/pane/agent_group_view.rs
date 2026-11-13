@@ -38,9 +38,10 @@ use crate::util::bindings::CustomAction;
 use cute_core::ui::appearance::Appearance;
 use cuteui::clipboard::ClipboardContent;
 use cuteui::elements::{
-    resizable_state_handle, Border, ChildAnchor, ClippedScrollStateHandle, ClippedScrollable,
+    resizable_state_handle, Border, ChildAnchor, ChildView, ClippedScrollStateHandle, ClippedScrollable,
     ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, DispatchEventResult, DragBarSide,
-    Empty, EventHandler, Fill, Flex, FormattedTextElement, MainAxisAlignment, MainAxisSize,
+    DropShadow, Empty, EventHandler, Fill, Flex, FormattedTextElement, Hoverable, MainAxisAlignment,
+    MainAxisSize, MouseStateHandle,
     OffsetPositioning, Padding, ParentAnchor, ParentElement, ParentOffsetBounds, Radius,
     Resizable, ResizableStateHandle, SavePosition, ScrollbarWidth, Shrinkable, Stack, Text,
 };
@@ -100,11 +101,152 @@ fn route_channel(
     (channel, targets)
 }
 
-/// 去掉消息里的围栏和加粗标记，但保留行内 `code`。
-/// 群聊里贴代码路径/命令时反引号是信息的一部分，剥掉反而难读；
-/// 只剥 ``` 围栏和 ** 加粗（群聊气泡里不需要这些视觉装饰）。
+/// 去掉消息里的加粗标记，但保留行内 `code`。
+/// 群聊气泡里 `**` 是纯装饰、留着反而噪；单/双反引号的行内 code 是信息本身，保留。
+/// 注：``` 围栏的切分已交给 [`split_markdown_segments`]（C4），本函数只处理散文段里剩下的 `**`。
 fn strip_markdown(content: &str) -> String {
-    content.replace("```", "").replace("**", "")
+    content.replace("**", "")
+}
+
+/// C4：消息内容分段结果——普通散文段 or 围栏代码段。
+enum MdSegment {
+    Prose(String),
+    Code { lang: String, code: String },
+}
+
+/// C4：按 ``` 围栏把原始消息切成 散文/代码 交替段。
+///
+/// 为什么自己在渲染层做一次切分、而不是整段丢给 `parse_markdown`：本消息流还要做
+/// **@提及高亮**，那是 parse_markdown 不认识的业务规则（`@后端` 要变蓝 chip）。整段交给
+/// 它就丢了提及；整段自己扫又丢了代码块。所以先按围栏切段：散文段走提及扫描，
+/// 代码段原样进 `CodeBlock`（等宽、不做提及替换——代码里 `@x` 不该被当人名）。
+///
+/// 围栏识别：某行 trim 后以 ``` 开头即开/收一个块；开块行 ``` 后的首个词当语言标签。
+/// 未闭合的块按"到结尾都是代码"处理（宽松，宁多勿漏）。
+fn split_markdown_segments(content: &str) -> Vec<MdSegment> {
+    let mut segments = Vec::new();
+    let mut prose = String::new();
+    let mut in_code = false;
+    let mut lang = String::new();
+    let mut code = String::new();
+
+    for line in content.split_inclusive('\n') {
+        let trimmed = line.trim_end();
+        if trimmed.trim_start().starts_with("```") {
+            if in_code {
+                // 收块。
+                segments.push(MdSegment::Code {
+                    lang: std::mem::take(&mut lang),
+                    code: std::mem::take(&mut code),
+                });
+                in_code = false;
+            } else {
+                // 开块：先把此前积累的散文落成一段。
+                if !prose.is_empty() {
+                    segments.push(MdSegment::Prose(std::mem::take(&mut prose)));
+                }
+                // ``` 后的首个词当语言标签（可能为空）。
+                lang = trimmed
+                    .trim_start()
+                    .trim_start_matches('`')
+                    .split_whitespace()
+                    .next()
+                    .unwrap_or("")
+                    .to_string();
+                in_code = true;
+            }
+            continue;
+        }
+        if in_code {
+            code.push_str(line);
+        } else {
+            prose.push_str(line);
+        }
+    }
+
+    // 收尾：未闭合代码块也落成段（宽松）；剩余散文落一段。
+    if in_code {
+        segments.push(MdSegment::Code { lang, code });
+    } else if !prose.is_empty() {
+        segments.push(MdSegment::Prose(prose));
+    }
+    segments
+}
+
+/// C4：对一段散文做 @提及高亮扫描，产出 inline_code/plain_text 片段序列。
+/// （原 `render_message_content` 的内联扫描逻辑原样搬来，作用域缩到"单个散文段"。）
+fn prose_mention_fragments(
+    text: &str,
+    aliases: &[String],
+) -> Vec<markdown_parser::FormattedTextFragment> {
+    let cleaned = strip_markdown(text);
+    let chars: Vec<char> = cleaned.chars().collect();
+    let mut fragments: Vec<markdown_parser::FormattedTextFragment> = Vec::new();
+    let mut buf = String::new();
+    let mut i = 0;
+    while i < chars.len() {
+        if chars[i] == '@' {
+            // 装饰字符：非名字字符（emoji/符号/空白），最多 4 个，遇到名字字符或括号即停。
+            let mut j = i + 1;
+            let mut deco = String::new();
+            while j < chars.len()
+                && deco.chars().count() < 4
+                && !chars[j].is_alphanumeric()
+                && chars[j] != '-'
+                && chars[j] != '_'
+                && chars[j] != '('
+                && chars[j] != '（'
+            {
+                deco.push(chars[j]);
+                j += 1;
+            }
+            // 情形 A：装饰后直接是别名（@⚙️ 后端工程师 → 后端工程师）。
+            let rest: String = chars[j..].iter().take(64).collect();
+            let matched = aliases.iter().find(|alias| rest.starts_with(alias.as_str()));
+            if let Some(alias) = matched {
+                if !buf.is_empty() {
+                    fragments.push(markdown_parser::FormattedTextFragment::plain_text(
+                        std::mem::take(&mut buf),
+                    ));
+                }
+                fragments.push(markdown_parser::FormattedTextFragment::inline_code(format!(
+                    "@{deco}{alias}"
+                )));
+                i = j + alias.chars().count();
+                continue;
+            }
+            // 情形 B：括号真名（@架构师（architect） / @🔧 测试工程师 (qa)）。
+            if j < chars.len() && (chars[j] == '(' || chars[j] == '（') {
+                let close = if chars[j] == '(' { ')' } else { '）' };
+                let mut inner = String::new();
+                let mut k = j + 1;
+                while k < chars.len() && chars[k] != close && inner.chars().count() < 64 {
+                    inner.push(chars[k]);
+                    k += 1;
+                }
+                let inner_alias = aliases.iter().find(|a| a.as_str() == inner.trim()).cloned();
+                if let Some(_alias) = inner_alias {
+                    if !buf.is_empty() {
+                        fragments.push(markdown_parser::FormattedTextFragment::plain_text(
+                            std::mem::take(&mut buf),
+                        ));
+                    }
+                    // 高亮整段（含括号），视觉上是一个完整 @ token。
+                    let end = (k + 1).min(chars.len());
+                    let whole: String = chars[i..end].iter().collect();
+                    fragments.push(markdown_parser::FormattedTextFragment::inline_code(whole));
+                    i = end;
+                    continue;
+                }
+            }
+        }
+        buf.push(chars[i]);
+        i += 1;
+    }
+    if !buf.is_empty() {
+        fragments.push(markdown_parser::FormattedTextFragment::plain_text(buf));
+    }
+    fragments
 }
 
 /// 判断回复是否在无脑复读 trigger（典型：「继续」→「继续」）。
@@ -154,6 +296,21 @@ pub struct AgentGroupView {
     sidebar_scroll_state: ClippedScrollStateHandle,
     /// 成员侧栏可调整宽度状态（拖拽调整宽度，同 workspace left_panel）。
     sidebar_resizable_state: ResizableStateHandle,
+    /// C1：本 tab 的「设置条」是否展开（就地折叠面板，非模态）。
+    show_settings: bool,
+    /// 设置条里编辑群/会话描述的编辑器（绑 `AgentGroup.description`）。
+    settings_description_editor: ViewHandle<EditorView>,
+    /// 单聊会话专属：编辑该 agent 的 tools（逗号/换行分隔）。仅当 `solo_conversation_agent_id` 有值时用。
+    settings_tools_editor: ViewHandle<EditorView>,
+    /// 单聊会话专属：编辑 memory_limit（整数字符串）。
+    settings_memory_limit_editor: ViewHandle<EditorView>,
+    /// 单聊会话专属：memory_enabled 勾选态句柄（值本身从 model 读，见 SaveSettings）。
+    settings_memory_checkbox: MouseStateHandle,
+    /// 单聊会话专属：memory_enabled 的**真源**（展开设置时从 AgentConfig 预填，勾选切换它，
+    /// 保存时写回）。MouseStateHandle 只管 hover，不能当值，故单独存布尔。
+    settings_memory_enabled: bool,
+    /// 设置条保存失败的可见反馈（R-3，复用 X1 思路：就地红字，不静默）。
+    settings_error: Option<String>,
     /// 输入框里正在输入的 @ 查询（Some 时展示补全下拉）。
     mention_query: Option<String>,
     /// 当前 @ 补全候选 (插入文本, 展示文案)。
@@ -197,6 +354,22 @@ pub struct AgentGroupView {
     unread_error_count: u32,
     /// 最近一条 Error 消息 id：点击「⚠ 新 Error ×N」时滚到它。
     latest_error_message_id: Option<String>,
+    /// 「新建 agent」对话框是否打开。
+    add_agent_dialog_open: bool,
+    /// 对话框中选中的 agent 类型（本地 id 或 "remote"）。
+    add_agent_selected_type: String,
+    /// 对话框中输入的远端 endpoint URL（仅 remote 模式用）。
+    add_agent_endpoint_url: String,
+    /// 对话框中输入的自定义名称（空则用默认）。
+    add_agent_name_editor: ViewHandle<EditorView>,
+    /// 对话框中输入的远端 endpoint URL 编辑器（仅 remote 模式用）。
+    add_agent_endpoint_editor: ViewHandle<EditorView>,
+    /// 本地探测到的 agent 列表（缓存，避免每次渲染都扫描）。
+    detected_local_agents: Vec<cute_agent_group::DetectedAgent>,
+    /// 「从已有 Agent 快速加入」列表的搜索过滤词 + 滚动状态（就地可滚动+可搜索）。
+    add_agent_member_search: String,
+    add_agent_member_scroll: ClippedScrollStateHandle,
+    add_agent_member_search_editor: ViewHandle<EditorView>,
 }
 
 /// 排队回合的合并语义（纯函数，便于测试）：
@@ -356,11 +529,11 @@ impl AgentGroupView {
             EditorView::single_line(options, ctx)
         });
 
-        // 设置占位符文本：
-        // 默认找 pm（项目管理）；@某人 指定；@all/全员 才广播 —— 与 send_current_message 的目标解析一致。
+        // 设置占位符文本：扁平无协调者——@某人 只找他；不 @ 或 @all/全员 = 全员各答一轮。
+        // 必须与 send_current_message 的目标解析口径一致，避免文案与行为分叉。
         input_editor.update(ctx, |editor, ctx| {
             editor.set_placeholder_text(
-                "默认找 pm（项目管理）；@某人 指定；@all/全员 才广播（Enter 发送 / Shift+Enter 换行）",
+                "@某人 单独问他；不 @ 或 @all = 全员各答一轮（Enter 发送 / Shift+Enter 换行）",
                 ctx,
             );
         });
@@ -368,6 +541,102 @@ impl AgentGroupView {
         // 订阅编辑器事件（Enter 发送消息）
         ctx.subscribe_to_view(&input_editor, |me, _, event, ctx| {
             me.handle_editor_event(event, ctx);
+        });
+
+        // C1：设置条的三个编辑器（描述 / tools / memory_limit）。它们不参与 @ 补全/Enter 发送，
+        // 只在 SaveSettings 时读值，故不订阅编辑事件。SingleLineEditorOptions 复用输入框同款写法。
+        let settings_description_editor = ctx.add_typed_action_view(|ctx| {
+            let appearance = Appearance::as_ref(ctx);
+            let options = SingleLineEditorOptions {
+                text: TextOptions::ui_text(Some(BODY_FONT_SIZE), appearance),
+                propagate_and_no_op_vertical_navigation_keys: PropagateAndNoOpNavigationKeys::Always,
+                soft_wrap: true,
+                ..Default::default()
+            };
+            EditorView::single_line(options, ctx)
+        });
+        settings_description_editor.update(ctx, |editor, ctx| {
+            editor.set_placeholder_text("这个群/会话做什么用？（描述，可选）", ctx);
+        });
+        let settings_tools_editor = ctx.add_typed_action_view(|ctx| {
+            let appearance = Appearance::as_ref(ctx);
+            let options = SingleLineEditorOptions {
+                text: TextOptions::ui_text(Some(BODY_FONT_SIZE), appearance),
+                propagate_and_no_op_vertical_navigation_keys: PropagateAndNoOpNavigationKeys::Always,
+                soft_wrap: true,
+                ..Default::default()
+            };
+            EditorView::single_line(options, ctx)
+        });
+        settings_tools_editor.update(ctx, |editor, ctx| {
+            editor.set_placeholder_text("允许的工具，逗号分隔（如 Read,Edit,Bash）", ctx);
+        });
+        let settings_memory_limit_editor = ctx.add_typed_action_view(|ctx| {
+            let appearance = Appearance::as_ref(ctx);
+            let options = SingleLineEditorOptions {
+                text: TextOptions::ui_text(Some(BODY_FONT_SIZE), appearance),
+                propagate_and_no_op_vertical_navigation_keys: PropagateAndNoOpNavigationKeys::Always,
+                soft_wrap: true,
+                ..Default::default()
+            };
+            EditorView::single_line(options, ctx)
+        });
+        settings_memory_limit_editor.update(ctx, |editor, ctx| {
+            editor.set_placeholder_text("记忆条数上限（整数）", ctx);
+        });
+
+        // 新建 agent 对话框的两个可编辑字段：名称 + 远端 endpoint。
+        // 复用 SingleLineEditorOptions 与输入框一致；默认 harness 由 group.default_harness 决定，
+        // 不再在对话框里暴露 harness 选择（符合「新建时默认用 claude，不强制默认 agent」的取向）。
+        let add_agent_name_editor = ctx.add_typed_action_view(|ctx| {
+            let appearance = Appearance::as_ref(ctx);
+            let options = SingleLineEditorOptions {
+                text: TextOptions::ui_text(Some(12.0), appearance),
+                propagate_and_no_op_vertical_navigation_keys: PropagateAndNoOpNavigationKeys::Always,
+                soft_wrap: true,
+                ..Default::default()
+            };
+            EditorView::single_line(options, ctx)
+        });
+        add_agent_name_editor.update(ctx, |editor, ctx| {
+            editor.set_placeholder_text("Agent 名称（可选，留空自动生成）", ctx);
+        });
+        let add_agent_endpoint_editor = ctx.add_typed_action_view(|ctx| {
+            let appearance = Appearance::as_ref(ctx);
+            let options = SingleLineEditorOptions {
+                text: TextOptions::ui_text(Some(12.0), appearance),
+                propagate_and_no_op_vertical_navigation_keys: PropagateAndNoOpNavigationKeys::Always,
+                soft_wrap: true,
+                ..Default::default()
+            };
+            EditorView::single_line(options, ctx)
+        });
+        add_agent_endpoint_editor.update(ctx, |editor, ctx| {
+            editor.set_placeholder_text("http://localhost:8080/chat", ctx);
+        });
+
+        // 「从已有 Agent 快速加入」列表的搜索框：Edited 时更新过滤词并 notify 本视图重渲染，
+        // 使就地列表实时筛选（配合固定高可滚动，解决「铺很多、不能滚动、不能搜」）。
+        let add_agent_member_search_editor = ctx.add_typed_action_view(|ctx| {
+            let appearance = Appearance::as_ref(ctx);
+            let options = SingleLineEditorOptions {
+                text: TextOptions::ui_text(Some(12.0), appearance),
+                propagate_and_no_op_vertical_navigation_keys: PropagateAndNoOpNavigationKeys::Always,
+                soft_wrap: true,
+                ..Default::default()
+            };
+            EditorView::single_line(options, ctx)
+        });
+        add_agent_member_search_editor.update(ctx, |editor, ctx| {
+            editor.set_placeholder_text("搜索要加入的 Agent…", ctx);
+        });
+        let member_search_handle = add_agent_member_search_editor.clone();
+        ctx.subscribe_to_view(&add_agent_member_search_editor, move |me, _view, event, ctx| {
+            if matches!(event, EditorEvent::Edited(_)) {
+                me.add_agent_member_search =
+                    member_search_handle.as_ref(ctx).buffer_text(ctx).to_lowercase();
+                ctx.notify();
+            }
         });
 
         // max_inflight 以 model 为唯一真源；Config 改动后下次新建页签生效（P1 再做热更新）。
@@ -394,6 +663,13 @@ impl AgentGroupView {
             group_name,
             model,
             input_editor,
+            show_settings: false,
+            settings_description_editor,
+            settings_tools_editor,
+            settings_memory_limit_editor,
+            settings_memory_checkbox: MouseStateHandle::default(),
+            settings_memory_enabled: true,
+            settings_error: None,
             scroll_state: Default::default(),
             sidebar_scroll_state: Default::default(),
             sidebar_resizable_state: resizable_state_handle(220.0),
@@ -417,6 +693,15 @@ impl AgentGroupView {
             done_expanded: false,
             unread_error_count: 0,
             latest_error_message_id: None,
+            add_agent_dialog_open: false,
+            add_agent_selected_type: "claude".to_string(),
+            add_agent_endpoint_url: String::new(),
+            add_agent_name_editor,
+            add_agent_endpoint_editor,
+            detected_local_agents: cute_agent_group::detect_local_agents(),
+            add_agent_member_search: String::new(),
+            add_agent_member_scroll: ClippedScrollStateHandle::default(),
+            add_agent_member_search_editor,
         }
     }
 
@@ -650,44 +935,28 @@ impl AgentGroupView {
         });
         self.scroll_state.scroll_to(f32::MAX.into_pixels());
 
-        // 3. 决定谁来回话（路由规则）：
-        //    - 无 @ → 只派 pm：实测单个 claude -p 要 7~13s，全员扇出 8 个排队 40s+ 太卡。
-        //      pm 拿到后自行分析、按职责 @ 相关角色，轻且快。
-        //    - @all / @所有人 / @全员 → 扇出全体（用户显式要大家都看）。
-        //    - @(具体成员) → 只打被提及者，且去掉 pm（pm 不转发用户消息）。
-        let coordinator_id = self.model.as_ref(ctx).coordinator_id();
+        // 3. 决定谁来回话（扁平模型：无内置协调者，路由只认「@ + 真实成员」）：
+        //    - @all / @所有人 / @全员，或「完全没有 @」→ 广播全体，人人各答一轮
+        //      （用户拍板：无 @ 就广播全体；实测 7~13s/人，群成员宜少）。
+        //    - @(具体成员) → 只打被 @ 命中的成员；一个都没命中 → 不唤醒任何 agent，
+        //      消息只进群时间线（绝不回落某个默认/幽灵成员——扁平群没有这种角色）。
         let mentions = cute_agent_group::parse_mentions(&trimmed);
         let is_broadcast = cute_agent_group::is_broadcast_mention(&trimmed);
         let mentions_hit = mentions
             .iter()
             .any(|name| name != "all" && name != "所有人" && name != "全员");
-        let mut targets: Vec<String> = {
+        let targets: Vec<String> = {
             let model = self.model.as_ref(ctx);
-            // 广播优先：与 crate 的 `resolve_dispatch_targets` 契约保持一致。
-            // 此前这里先判具体 @，导致 `@all @frontend` 只发给 frontend、不广播——
-            // 同一语义在 crate 和 view 两处实现分叉。
-            if is_broadcast {
+            // 广播（@all）或无 @ → 全员；否则只取 @ 命中的真实成员。
+            if is_broadcast || !mentions_hit {
                 model.ordered_member_ids()
-            } else if mentions_hit {
+            } else {
                 mentions
                     .iter()
                     .filter_map(|name| model.resolve_recipient(name))
                     .collect()
-            } else {
-                // 无 @：只派助理（原协调者角色，改助理定位）——用户唯一接口，
-                // 助理分工、跟进、汇总结果反馈用户；过程由助理和成员自行安排。
-                vec![coordinator_id.clone()]
             }
         };
-        if mentions_hit && !is_broadcast {
-            // 用户明确 @ 了具体人：去掉 pm，避免 pm 复读用户消息。
-            // 广播场景（含 `@all @frontend` 这种混写）保留 pm：广播语义是"全员都看"。
-            targets.retain(|id| *id != coordinator_id);
-            // 若去掉后空了（@ 的人没命中任何成员），仍回落 pm 兜底。
-            if targets.is_empty() {
-                targets.push(coordinator_id);
-            }
-        }
 
         // 带截图时把文件路径附进 trigger：agent 用 Read 工具就能看图（气泡里只显示缩略图）。
         let trigger = if image_paths.is_empty() {
@@ -777,7 +1046,7 @@ impl AgentGroupView {
         // bypass 按角色区分：pm（coordinator）不 bypass——pm 只派活不该看代码/跑命令，
         // 无 bypass 时 claude -p 工具调用要走权限弹窗，非交互模式下弹不了，pm 只能纯文本
         // 快速回复派活决策（3~5s）。worker 仍 bypass，要真的调工具干活。
-        let (prompt, workspace_dir, bypass, harness_type) = {
+        let (prompt, workspace_dir, bypass, harness_type, endpoint_url) = {
             let model = self.model.as_ref(ctx);
             let member = model.group.find_member_by_id(&recipient);
             let is_coordinator = member
@@ -786,6 +1055,7 @@ impl AgentGroupView {
             let ht = member
                 .map(|m| m.harness_type.clone())
                 .unwrap_or_else(|| "claude".to_string());
+            let ep = member.and_then(|m| m.endpoint_url.clone());
             let bypass = model.bypass_permissions() && !is_coordinator;
             (
                 model.build_agent_prompt_with_routing(
@@ -796,6 +1066,7 @@ impl AgentGroupView {
                 model.workspace_dir().to_path_buf(),
                 bypass,
                 ht,
+                ep,
             )
         };
 
@@ -858,6 +1129,7 @@ impl AgentGroupView {
                     bypass,
                     session,
                     cancelled.clone(),
+                    endpoint_url,
                 )
                 .await;
                 drop(permit);
@@ -934,15 +1206,16 @@ impl AgentGroupView {
                     // 空回复不路由，直接 drain 排队。
                 } else {
                     // SPAWN 扩编协议（仅 pm）：回复里单独一行「SPAWN:<role>」时自动加人。
-                    // pm 的 prompt 已授权它在人手不够时扩编；这里把协议接线到
-                    // spawn_worker_with_feedback（成功/失败都会在群里推系统消息）。
-                    let is_pm_sender = me
+                    // 扁平模型无协调者：任何成员回复里单独一行「SPAWN:<role>」都可触发扩编
+                    // （人手不够时自建队友），协议接线到 spawn_worker_with_feedback，
+                    // 成功/失败都在群里推系统消息；上限由 role/group cap 兜底。
+                    let sender_is_member = me
                         .model
                         .as_ref(ctx)
                         .group
                         .find_member_by_id(&recipient_for_task)
-                        .is_some_and(|m| matches!(m.role, cute_agent_group::AgentRole::Coordinator));
-                    if is_pm_sender {
+                        .is_some();
+                    if sender_is_member {
                         for line in reply_text.lines() {
                             let line = line.trim();
                             if let Some(role) = line.strip_prefix("SPAWN:") {
@@ -950,7 +1223,7 @@ impl AgentGroupView {
                                 if !role.is_empty() {
                                     log::info!(
                                         target: "agent_group_scale",
-                                        "agent_group_spawn_from_pm role={role}"
+                                        "agent_group_spawn_from_member role={role}"
                                     );
                                     ctx.update_model(&me.model, |m, _| {
                                         m.spawn_worker_with_feedback(role);
@@ -991,91 +1264,49 @@ impl AgentGroupView {
                         // 复读自己的上一条回复（用户看到两条一样的消息），且 pm 的
                         // prompt 已写明「要么 @ 人派活要么说我来协调」，无需强制。
                     } else {
-                        // @ 了成员 → 真人团队模式：消息照常进群聊时间线（工作对话
-                        // 公开在群里说），路由上仍定向触发被 @ 的人干活。
-                        // pm 一次 @ 多人时，每人都被触发并开始干活。
-                        //
-                        // 收敛策略：pm 是收敛中枢，不是硬 cap。
-                        // - worker 纯汇报（只 @pm）→ 放行触发 pm，pm 思考后汇总给用户或继续派活。
-                        // - worker 踢皮球（@pm 又 @ 别人）→ 挡掉 pm，只 dispatch 其他 worker。
-                        //   pm 不参与 worker 间技术扯皮。
-                        // - worker→worker 往返设 depth 上限，到顶转 pm 收尾（不死掉）：
-                        //   复杂问题需要多轮发散探索，不能一刀切砍死；到顶时把讨论交给 pm 汇总。
-                        // - pm 不受 depth 限制（pm 是收敛点），但 pm→pm 自指已排除，pm 到顶自然停。
-                        // 本轮 @ 的非 pm 目标数：>0 表示 sender 在踢皮球（不止向 pm 汇报）。
-                        let pm_id = me.model.as_ref(ctx).coordinator_id();
-                        let non_pm_targets: Vec<&String> = targets
-                            .iter()
-                            .filter(|t| **t != pm_id)
-                            .collect();
-                        let is_pure_report = non_pm_targets.is_empty(); // 只 @pm，纯汇报
-                        // 消息进群聊时间线（公开说，只推一次），再逐个触发被 @ 的人。
+                        // @ 了成员 → 真人团队模式（扁平：无协调中枢）：回复照常进群聊
+                        // 时间线（工作对话公开、只推一次），再逐个定向触发被 @ 的成员干活。
+                        // 谁被 @ 谁说话；被 @ 者若想继续协作，自己在新回合里 @ 别人接力。
                         ctx.update_model(&me.model, |m, _| {
                             m.push_agent_reply(&recipient_for_task, reply_text.clone());
                             m.save_debounced();
                         });
+                        // sender 名（给接力目标标注来源用）。
+                        let sender_name = me
+                            .model
+                            .as_ref(ctx)
+                            .group
+                            .find_member_by_id(&recipient_for_task)
+                            .map(|m| m.name.clone())
+                            .unwrap_or_else(|| recipient_for_task.clone());
+                        // 有界收敛只需公示一次（多个接力目标同时触顶时不刷屏）。
+                        let mut depth_capped_announced = false;
                         for target_id in &targets {
-                            let target_is_pm = target_id == &pm_id;
-                            // pm 触发规则：
-                            // 纯汇报（只 @pm）→ 放行，pm 思考汇总。
-                            // 踢皮球（@pm 又 @ 别人）→ 挡掉 pm，pm 不参与 worker 扯皮。
-                            if target_is_pm && !is_pure_report {
+                            // 防失控①：接力深度到上限即停，不再 dispatch，把结论留在群里由用户决定
+                            // 是否继续。扁平模型没有"转 pm 汇总"这个收敛点，靠深度闸自然停。
+                            if depth + 1 >= A2A_DEPTH_LIMIT {
                                 log::info!(
                                     target: "agent_group",
-                                    "agent_group_pm_skipped_pingpong sender={recipient_for_task} depth={depth}"
+                                    "agent_group_a2a_depth_capped sender={recipient_for_task} target={target_id} depth={depth} → 停止接力"
                                 );
+                                if !depth_capped_announced {
+                                    depth_capped_announced = true;
+                                    let notice = format!(
+                                        "⏹️ 协作已达 {A2A_DEPTH_LIMIT} 轮接力上限，自动停下。如需继续，请直接 @ 相关成员。"
+                                    );
+                                    ctx.update_model(&me.model, |m, _| {
+                                        m.push_system_message(notice);
+                                        m.save_debounced();
+                                    });
+                                }
                                 continue;
                             }
-                            // worker→worker 到 depth 上限：转 pm 收尾，不死掉。
-                            // pm 自身不受限（pm 是收敛点，到顶也允许做最后汇总）。
-                            if !target_is_pm && depth + 1 >= A2A_DEPTH_LIMIT {
-                                log::info!(
-                                    target: "agent_group",
-                                    "agent_group_a2a_depth_capped sender={recipient_for_task} target={target_id} depth={depth} → 转pm收尾"
-                                );
-                                // 把 worker 的讨论结论交给 pm 做最终汇总。
-                                let converge_trigger = format!(
-                                    "（群里成员已讨论 {depth} 轮，这是最后一条结论）\n\
-                                     来自 {sender} 的结论：{conclusion}\n\n\
-                                     请你作为 pm 汇总本次讨论的结果，给用户一个清晰的结论。\
-                                     不要再 @ 别人派活，直接总结。",
-                                    depth = depth,
-                                    sender = recipient_for_task,
-                                    conclusion = reply_text.chars().take(400).collect::<String>(),
-                                );
-                                let mut converge_spoken = Vec::new();
-                                me.dispatch_agent_turn(
-                                    pm_id.clone(),
-                                    converge_trigger,
-                                    None,
-                                    depth + 1,
-                                    &mut converge_spoken,
-                                    ctx,
-                                );
-                                continue;
-                            }
-                            // a2a trigger：告诉目标这是群里谁发给他的私聊。
-                            // sender 可能是 pm（派活）也可能是 worker（协作），按实际 sender 标注。
-                            // pm 收 worker 汇报时不加前缀——pm 是协调者，直接看内容即可，
-                            // 加前缀 pm 会复读前缀污染群聊。
-                            let sender_name = me
-                                .model
-                                .as_ref(ctx)
-                                .group
-                                .find_member_by_id(&recipient_for_task)
-                                .map(|m| m.name.clone())
-                                .unwrap_or_else(|| recipient_for_task.clone());
-                            // 内部路由提示走 routing_hint，只进目标的 prompt，
-                            // 不拼进 trigger——trigger 会被当作任务描述推进群聊/私聊时间线，
-                            // 拼进去会让用户看到「（这是群里 pm 发给你的私聊消息…）」这种内部话术。
-                            let a2a_hint = if target_is_pm {
-                                None
-                            } else {
-                                Some(format!(
-                                    "这是群里 {sender} 发给你的私聊消息，请你据此回应或执行",
-                                    sender = sender_name,
-                                ))
-                            };
+                            // a2a 接力：告诉目标这是群里谁 @ 给他的（走 routing_hint，
+                            // 只进 prompt，不污染群聊时间线）。
+                            let a2a_hint = Some(format!(
+                                "这是群里 {sender} 发给你的消息，请据此回应或执行；需要别人帮忙就在回复里 @ 他。",
+                                sender = sender_name,
+                            ));
                             let mut next_spoken = Vec::new();
                             me.dispatch_agent_turn(
                                 target_id.clone(),
@@ -1090,15 +1321,12 @@ impl AgentGroupView {
                 }
                 me.scroll_state.scroll_to(f32::MAX.into_pixels());
 
-                // ===== drain 排队 =====
-                // 两种排队都弹：
-                // 1. depth=0（用户直接 @ 时成员正忙攒下的）→ 用户 @ 必达，逐条弹。
-                // 2. pm 的队列 → worker 汇报时 pm 正忙会攒队列。pm 空了把队列里所有
-                //    汇报**合并成一次 converge** dispatch，让 pm 做一次汇总收口——
-                //    逐条弹会让 pm 对每条汇报各发一次相似汇总，刷屏且重复。
-                // worker（非 pm）的 depth>0 排队回合是过时的 a2a 往返，全清掉——
-                // 否则 worker 完成后弹自己的排队，又 @ pm/别人，pm 不回，worker 又排队...
-                // 无限自循环。
+                // ===== drain 排队（扁平：无 pm 中枢，按 depth 区分即可）=====
+                // recipient_is_pm 在扁平群里恒为 false（coordinator_id 为空），因此实际只剩两支：
+                // 1. depth==0（用户直接 @ 时该成员正忙攒下的）→ 合并/逐条 drain，用户 @ 必达。
+                // 2. depth>0（a2a 接力攒的过时回合）→ 清掉不 drain，否则成员完成后弹自己排队、
+                //    又 @ 别人、别人又 @ 回来……无限自循环。
+                // （merge_pending_turns 的「汇总收口」措辞分支只有 pm 型成员才会走，扁平群到不了。）
                 let pm_id = me.model.as_ref(ctx).coordinator_id();
                 let recipient_is_pm = recipient_for_task == pm_id;
                 // pm 刚做完收口（depth>0）时，队列里是收口期间攒的过时汇报——
@@ -1300,20 +1528,24 @@ impl AgentGroupView {
             .finish()
     }
 
-    /// 渲染单条消息：头像 + (名字 + 气泡) 的行布局。    /// 渲染单条消息：头像 + (名字 + 气泡) 的行布局。
+    /// 渲染单条消息：头像 + (名字 + 气泡) 的行布局。
     fn render_message(
         &self,
         msg: &cute_agent_group::GroupMessage,
         app: &AppContext,
         aliases: &[String],
         member_info: &HashMap<String, MemberRenderInfo>,
+        show_execution: bool,
     ) -> Box<dyn Element> {
         let theme = Appearance::as_ref(app).theme();
         let group = &self.model.as_ref(app).group;
 
+        // 记录 agent 消息对应的成员 id（用于在回复下方展示执行过程详情）。
+        let mut sender_member_id: Option<String> = None;
         let (is_user, is_coordinator, initial, name_label, role_base, harness_type) = match &msg.sender {
             MessageSender::User => (true, false, 'U', "You".to_string(), "user".to_string(), "user".to_string()),
             MessageSender::Agent(id) => {
+                sender_member_id = Some(id.clone());
                 // 用预建表，O(1) 查询，避免每条消息都 find_member_by_id + member_title。
                 let info = member_info.get(id);
                 let name = info.map(|i| i.name.clone()).unwrap_or_else(|| id.clone());
@@ -1413,6 +1645,17 @@ impl AgentGroupView {
 
         content.add_child(Container::new(bubble).with_margin_top(4.).finish());
 
+        // 在 agent 回复下方追加「执行过程」详情面板（思考/工具调用/输出步骤），
+        // 让每个 agent 在群里聊中的执行过程也能细看，不只靠左侧状态点。
+        // 仅在该成员最新一条消息下挂（show_execution），避免历史消息每条都重绘。
+        if show_execution {
+            if let Some(member_id) = sender_member_id {
+                if let Some(exec_panel) = self.render_execution_panel(&member_id, app) {
+                    content.add_child(Container::new(exec_panel).with_margin_top(6.).finish());
+                }
+            }
+        }
+
         // 消息行：直接作为 messages_column（Stretch，宽度受限）的子元素，
         // 自身有有限宽度，才能安全使用 Shrinkable 让气泡文字自动换行。
         // 用户消息靠右对齐，其他靠左。
@@ -1432,6 +1675,105 @@ impl AgentGroupView {
         Container::new(row.finish())
             .with_margin_bottom(12.)
             .finish()
+    }
+
+    /// 渲染某成员的最近一次执行过程详情面板。
+    /// 返回 None 表示该成员尚无执行记录（不外挂空白面板）。
+    /// 面板内按时间顺序列出步骤（思考 / 工具调用 / 结果 / 输出），
+    /// 仅展示最近 N 条，避免历史过长撑爆气泡。
+    fn render_execution_panel(
+        &self,
+        member_id: &str,
+        app: &AppContext,
+    ) -> Option<Box<dyn cuteui::Element>> {
+        let theme = Appearance::as_ref(app).theme();
+        let history = self.model.as_ref(app).get_execution_history(member_id)?;
+
+        // 仅展示有实际步骤的历史；无步骤（例如纯路由回复）不挂面板。
+        if history.steps.is_empty() {
+            return None;
+        }
+
+        // 折叠策略：超过 8 步时只展示最后 8 步，避免历史消息反复重绘撑爆视图。
+        const MAX_STEPS: usize = 8;
+        let start = history.steps.len().saturating_sub(MAX_STEPS);
+        let shown: &[crate::pane_group::pane::agent_group_model::ExecutionStep] =
+            &history.steps[start..];
+
+        let mut col = Flex::column()
+            .with_cross_axis_alignment(CrossAxisAlignment::Start)
+            .with_child(
+                // 面板标题行：摘要 + 折叠提示
+                Container::new(
+                    Text::new_inline(
+                        Cow::Owned(history.summary_line()),
+                        FamilyId(0),
+                        9.,
+                    )
+                    .with_color(theme.sub_text_color(theme.background()).into_solid())
+                    .finish(),
+                )
+                .with_margin_bottom(2.)
+                .finish(),
+            );
+
+        for step in shown {
+            let (icon, color) = match step.kind {
+                crate::pane_group::pane::agent_group_model::ExecutionStepKind::Thinking => {
+                    ("💭", theme.sub_text_color(theme.background()))
+                }
+                crate::pane_group::pane::agent_group_model::ExecutionStepKind::ToolUse => {
+                    ("🔧", theme.accent())
+                }
+                crate::pane_group::pane::agent_group_model::ExecutionStepKind::ToolResult => {
+                    ("✅", theme.ui_green_color().into())
+                }
+                crate::pane_group::pane::agent_group_model::ExecutionStepKind::TextOutput => {
+                    ("💬", theme.ui_green_color().into())
+                }
+                crate::pane_group::pane::agent_group_model::ExecutionStepKind::Error => {
+                    ("⚠️", theme.failed_block_color())
+                }
+                crate::pane_group::pane::agent_group_model::ExecutionStepKind::Progress => {
+                    ("…", theme.sub_text_color(theme.background()))
+                }
+            };
+
+            // 步骤行：图标 + 文本（截断长内容）。
+            let text = if step.content.chars().count() > 120 {
+                format!("{}", &step.content.chars().take(120).collect::<String>())
+            } else {
+                step.content.clone()
+            };
+            let line = Flex::row()
+                .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                .with_child(
+                    Text::new_inline(Cow::Borrowed(icon), FamilyId(0), 9.)
+                        .with_color(color.into_solid())
+                        .finish(),
+                )
+                .with_child(
+                    Container::new(
+                        Text::new_inline(Cow::Owned(text), FamilyId(0), 9.)
+                            .with_color(theme.sub_text_color(theme.background()).into_solid())
+                            .finish(),
+                    )
+                    .with_margin_left(4.)
+                    .finish(),
+                )
+                .finish();
+            col = col.with_child(Container::new(line).with_margin_top(1.).finish());
+        }
+
+        // 外层容器：左侧浅描边 + 浅背景，区别于主气泡。
+        Some(
+            Container::new(col.finish())
+                .with_padding(Padding::uniform(8.))
+                .with_background(theme.surface_1())
+                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(8.)))
+                .with_margin_left(0.)
+                .finish(),
+        )
     }
 
     /// 渲染消息里的截图缩略图（LocalFile 走 Image 缓存，高度 140，圆角 8）。
@@ -1473,84 +1815,27 @@ impl AgentGroupView {
         aliases: &[String],
     ) -> Box<dyn Element> {
         let appearance = Appearance::as_ref(app);
-        let cleaned = strip_markdown(content);
 
-        // 扫描文本：遇到 @ 且后面（允许最多 4 个 emoji/空格装饰）紧跟已知成员名/中文标题，
-        // 或括号里写了真名（`@⚙️ 后端工程师 (backend)`），就切成高亮片段。
-        // 与 crate 的 scan_mention_tokens 保持同一套容错规则（路由与高亮不能分叉）。
-        let chars: Vec<char> = cleaned.chars().collect();
-        let mut fragments: Vec<markdown_parser::FormattedTextFragment> = Vec::new();
-        let mut buf = String::new();
-        let mut i = 0;
-        while i < chars.len() {
-            if chars[i] == '@' {
-                // 装饰字符：非名字字符（emoji/符号/空白），最多 4 个，遇到名字字符或括号即停。
-                let mut j = i + 1;
-                let mut deco = String::new();
-                while j < chars.len()
-                    && deco.chars().count() < 4
-                    && !chars[j].is_alphanumeric()
-                    && chars[j] != '-'
-                    && chars[j] != '_'
-                    && chars[j] != '('
-                    && chars[j] != '（'
-                {
-                    deco.push(chars[j]);
-                    j += 1;
+        // C4：按 ``` 围栏把消息切成「散文段 / 代码块段」交替序列。
+        //  - 散文段：沿用 @提及高亮扫描（parse_markdown 不做提及，不能整段交给它）。
+        //  - 代码块段：渲染成真正的 `FormattedTextLine::CodeBlock`（等宽字体），
+        //    而不是像旧 `strip_markdown` 那样把 ``` 连同围栏一起删掉、代码混进正文。
+        let lines: Vec<markdown_parser::FormattedTextLine> = split_markdown_segments(content)
+            .into_iter()
+            .map(|seg| match seg {
+                MdSegment::Prose(text) => {
+                    markdown_parser::FormattedTextLine::Line(prose_mention_fragments(&text, aliases))
                 }
-                // 情形 A：装饰后直接是别名（@⚙️ 后端工程师 → 后端工程师）。
-                let rest: String = chars[j..].iter().take(64).collect();
-                let matched = aliases
-                    .iter()
-                    .find(|alias| rest.starts_with(alias.as_str()));
-                if let Some(alias) = matched {
-                    if !buf.is_empty() {
-                        fragments.push(markdown_parser::FormattedTextFragment::plain_text(
-                            std::mem::take(&mut buf),
-                        ));
-                    }
-                    fragments.push(markdown_parser::FormattedTextFragment::inline_code(
-                        format!("@{deco}{alias}"),
-                    ));
-                    i = j + alias.chars().count();
-                    continue;
+                MdSegment::Code { lang, code } => {
+                    markdown_parser::FormattedTextLine::CodeBlock(markdown_parser::CodeBlockText {
+                        lang,
+                        code,
+                    })
                 }
-                // 情形 B：括号真名（@架构师（architect） / @🔧 测试工程师 (qa)）。
-                if j < chars.len() && (chars[j] == '(' || chars[j] == '（') {
-                    let close = if chars[j] == '(' { ')' } else { '）' };
-                    let mut inner = String::new();
-                    let mut k = j + 1;
-                    while k < chars.len() && chars[k] != close && inner.chars().count() < 64 {
-                        inner.push(chars[k]);
-                        k += 1;
-                    }
-                    let inner_alias = aliases.iter().find(|a| a.as_str() == inner.trim()).cloned();
-                    if let Some(alias) = inner_alias {
-                        if !buf.is_empty() {
-                            fragments.push(markdown_parser::FormattedTextFragment::plain_text(
-                                std::mem::take(&mut buf),
-                            ));
-                        }
-                        // 高亮整段（含括号），视觉上是一个完整 @ token。
-                        let end = (k + 1).min(chars.len());
-                        let whole: String = chars[i..end].iter().collect();
-                        fragments.push(markdown_parser::FormattedTextFragment::inline_code(whole));
-                        i = end;
-                        continue;
-                    }
-                }
-            }
-            buf.push(chars[i]);
-            i += 1;
-        }
-        if !buf.is_empty() {
-            fragments.push(markdown_parser::FormattedTextFragment::plain_text(buf));
-        }
+            })
+            .collect();
 
-        let formatted =
-            markdown_parser::FormattedText::new([markdown_parser::FormattedTextLine::Line(
-                fragments,
-            )]);
+        let formatted = markdown_parser::FormattedText::new(lines);
         FormattedTextElement::new(
             formatted,
             BODY_FONT_SIZE,
@@ -1615,14 +1900,37 @@ impl AgentGroupView {
 
         let mut column = Flex::column().with_cross_axis_alignment(CrossAxisAlignment::Start);
 
-        column.add_child(
-            Container::new(
+        // 标题行：「成员」+ 右侧「+」按钮（打开新建 agent 对话框）
+        let header_row = Flex::row()
+            .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
+            .with_cross_axis_alignment(CrossAxisAlignment::Center)
+            .with_child(
                 Text::new_inline(Cow::Borrowed("成员"), FamilyId(0), NAME_FONT_SIZE)
                     .with_color(theme.sub_text_color(theme.background()).into_solid())
                     .finish(),
             )
-            .with_margin_bottom(10.)
-            .finish(),
+            .with_child({
+                let add_btn = Container::new(
+                    Text::new_inline(Cow::Borrowed("+"), FamilyId(0), 14.)
+                        .with_color(theme.accent().into_solid())
+                        .finish(),
+                )
+                .with_padding(Padding::uniform(4.))
+                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(4.)))
+                .finish();
+                EventHandler::new(add_btn)
+                    .on_left_mouse_down(|ctx, _, _| {
+                        ctx.dispatch_typed_action(AgentGroupAction::OpenAddAgentDialog);
+                        DispatchEventResult::StopPropagation
+                    })
+                    .finish()
+            })
+            .finish();
+
+        column.add_child(
+            Container::new(header_row)
+                .with_margin_bottom(10.)
+                .finish(),
         );
 
         // 唯一数据源 roster_items()：排序（副本紧随基底）/标题/状态/忙碌态全在里面，
@@ -1700,7 +2008,10 @@ impl AgentGroupView {
                 _ => theme.sub_text_color(theme.background()),
             };
 
-            let info_column = Flex::column()
+            // 第三行：执行历史摘要（步数 · 工具次数 · 耗时），仅在有执行记录时显示。
+            // 让左侧成员卡片也能看到每个 agent 的执行过程细节，不只一个状态点。
+            let summary_line = self.model.as_ref(app).get_execution_summary(&item.member_id);
+            let mut info_column = Flex::column()
                 .with_cross_axis_alignment(CrossAxisAlignment::Start)
                 .with_child(
                     Text::new_inline(Cow::Owned(item.name.clone()), FamilyId(0), NAME_FONT_SIZE)
@@ -1711,8 +2022,15 @@ impl AgentGroupView {
                     Text::new_inline(Cow::Owned(subtitle), FamilyId(0), 10.)
                         .with_color(subtitle_color.into_solid())
                         .finish(),
-                )
-                .finish();
+                );
+            if let Some(summary) = summary_line {
+                info_column = info_column.with_child(
+                    Text::new_inline(Cow::Owned(summary), FamilyId(0), 9.)
+                        .with_color(theme.sub_text_color(theme.background()).into_solid())
+                        .finish(),
+                );
+            }
+            let info_column = info_column.finish();
 
             let mut member_row = Flex::row()
                 .with_cross_axis_alignment(CrossAxisAlignment::Center)
@@ -1732,7 +2050,10 @@ impl AgentGroupView {
             let root_position_id = self.context_menu_position_id.clone();
             let clickable_row = EventHandler::new(member_row)
                 .on_left_mouse_down(move |ctx, _, _| {
-                    ctx.dispatch_typed_action(AgentGroupAction::NewConversationWithMember(member_id.clone()));
+                    // 左键点成员 = 往输入框插入 @该成员（`MentionMember` 早已实现却零派发，
+                    // 而这里原先派的是 `NewConversationWithMember` —— 它落到全仓未注册的
+                    // 全局 action 名上，静默 no-op：点成员毫无反应）。
+                    ctx.dispatch_typed_action(AgentGroupAction::MentionMember(member_id.clone()));
                     DispatchEventResult::StopPropagation
                 })
                 .on_right_mouse_down(move |event, _, pos| {
@@ -1834,7 +2155,303 @@ impl AgentGroupView {
                     .into_item(),
             );
         }
+        // 任何 worker（含基底与副本）都可被彻底移出群；协调者不移出（后端也会拒绝）。
+        if item.role_base != "coordinator" {
+            if !items.is_empty() {
+                items.push(MenuItem::Separator);
+            }
+            items.push(
+                MenuItemFields::new(format!("移出群（{name}）", name = item.name))
+                    .with_on_select_action(AgentGroupAction::RemoveMember(item.name.clone()))
+                    .into_item(),
+            );
+        }
         items
+    }
+
+    /// 渲染「新建 agent」对话框（参考 OpenMausBot NewBotDialog 模式：表单式，可编辑字段）。
+    fn render_add_agent_dialog(&self, app: &AppContext) -> Box<dyn cuteui::Element> {
+        let theme = Appearance::as_ref(app).theme();
+        let is_remote = self.add_agent_selected_type == "remote";
+
+        // 标题
+        let title = Text::new_inline(Cow::Borrowed("新建 Agent"), FamilyId(0), 16.)
+            .with_color(theme.foreground().into_solid())
+            .finish();
+
+        // 名称输入框
+        let name_label = Text::new_inline(Cow::Borrowed("名称（可选）"), FamilyId(0), 11.)
+            .with_color(theme.sub_text_color(theme.background()).into_solid())
+            .finish();
+        let name_editor_container = Container::new(
+            ChildView::new(&self.add_agent_name_editor).finish(),
+        )
+            .with_padding(Padding::uniform(8.))
+            .with_background(theme.surface_2())
+            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(4.)))
+            .finish();
+
+        // Agent 类型选择区域
+        let type_label = Text::new_inline(Cow::Borrowed("选择类型"), FamilyId(0), 11.)
+            .with_color(theme.sub_text_color(theme.background()).into_solid())
+            .finish();
+
+        let mut type_cards = Flex::row()
+            .with_main_axis_alignment(MainAxisAlignment::Start)
+            .with_cross_axis_alignment(CrossAxisAlignment::Start);
+
+        // 本地 agent 卡片
+        for agent in &self.detected_local_agents {
+            let is_selected = self.add_agent_selected_type == agent.id;
+            let bg: cute_core::ui::theme::Fill = if is_selected {
+                theme.accent_overlay()
+            } else {
+                theme.surface_2()
+            };
+            let agent_id = agent.id.clone();
+            let card_content = Flex::column()
+                .with_cross_axis_alignment(CrossAxisAlignment::Start)
+                .with_child(
+                    Text::new_inline(Cow::Owned(agent.display_name.clone()), FamilyId(0), 12.)
+                        .with_color(theme.foreground().into_solid())
+                        .finish(),
+                )
+                .with_child(
+                    Text::new_inline(Cow::Owned(format!("本地 · {}", agent.id)), FamilyId(0), 10.)
+                        .with_color(theme.sub_text_color(theme.background()).into_solid())
+                        .finish(),
+                )
+                .finish();
+            let clickable = EventHandler::new(
+                Container::new(card_content)
+                    .with_padding(Padding::uniform(10.))
+                    .with_background(bg)
+                    .with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)))
+                    .with_border(if is_selected { Border::all(1.0).with_border_fill(theme.accent()) } else { Border::all(1.0).with_border_fill(theme.outline()) })
+                    .finish(),
+            )
+            .on_left_mouse_down(move |ctx, _, _| {
+                ctx.dispatch_typed_action(AgentGroupAction::SelectAddAgentType(agent_id.clone()));
+                DispatchEventResult::StopPropagation
+            })
+            .finish();
+            type_cards = type_cards.with_child(
+                Container::new(clickable)
+                    .with_margin_right(8.)
+                    .finish(),
+            );
+        }
+
+        // 远端 agent 卡片
+        let remote_bg: cute_core::ui::theme::Fill = if is_remote {
+            theme.accent_overlay()
+        } else {
+            theme.surface_2()
+        };
+        let remote_card_content = Flex::column()
+            .with_cross_axis_alignment(CrossAxisAlignment::Start)
+            .with_child(
+                Text::new_inline(Cow::Borrowed("🌐 远端 Agent"), FamilyId(0), 12.)
+                    .with_color(theme.foreground().into_solid())
+                    .finish(),
+            )
+            .with_child(
+                Text::new_inline(Cow::Borrowed("配置 endpoint"), FamilyId(0), 10.)
+                    .with_color(theme.sub_text_color(theme.background()).into_solid())
+                    .finish(),
+            )
+            .finish();
+        let remote_clickable = EventHandler::new(
+            Container::new(remote_card_content)
+                .with_padding(Padding::uniform(10.))
+                .with_background(remote_bg)
+                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)))
+                .with_border(if is_remote { Border::all(1.0).with_border_fill(theme.accent()) } else { Border::all(1.0).with_border_fill(theme.outline()) })
+                .finish(),
+        )
+        .on_left_mouse_down(|ctx, _, _| {
+            ctx.dispatch_typed_action(AgentGroupAction::SelectAddAgentType("remote".to_string()));
+            DispatchEventResult::StopPropagation
+        })
+        .finish();
+        type_cards = type_cards.with_child(remote_clickable);
+
+        // 远端 endpoint 输入框（仅当选择 remote 时显示）
+        let mut content = Flex::column()
+            .with_cross_axis_alignment(CrossAxisAlignment::Start)
+            .with_child(title)
+            .with_child(Container::new(Empty::new().finish()).with_margin_top(12.).finish())
+            .with_child(name_label)
+            .with_child(Container::new(name_editor_container).with_margin_top(4.).finish())
+            .with_child(Container::new(Empty::new().finish()).with_margin_top(12.).finish())
+            .with_child(type_label)
+            .with_child(Container::new(type_cards.finish()).with_margin_top(4.).finish());
+
+        if is_remote {
+            let endpoint_label = Text::new_inline(Cow::Borrowed("Endpoint URL"), FamilyId(0), 11.)
+                .with_color(theme.sub_text_color(theme.background()).into_solid())
+                .finish();
+            let endpoint_editor_container = Container::new(
+                ChildView::new(&self.add_agent_endpoint_editor).finish(),
+            )
+                .with_padding(Padding::uniform(8.))
+                .with_background(theme.surface_2())
+                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(4.)))
+                .finish();
+            content = content
+                .with_child(Container::new(Empty::new().finish()).with_margin_top(12.).finish())
+                .with_child(endpoint_label)
+                .with_child(Container::new(endpoint_editor_container).with_margin_top(4.).finish());
+        }
+
+        // 「从已有 Agent 快速加入」：列出用户自建、且尚未在本群的 agent，点一下即加入（活模型+落库）。
+        // 与上面「新建 worker」不同——这里是把既有 agent 拉进群，不新建会话实体。
+        let existing_member_names: Vec<String> = self
+            .model
+            .as_ref(app)
+            .group
+            .members
+            .values()
+            .map(|m| m.name.clone())
+            .collect();
+        let join_all = cute_agent_group::AgentStorage::load_all()
+            .into_iter()
+            .filter(|a| !existing_member_names.iter().any(|n| n == &a.name))
+            .collect::<Vec<_>>();
+        // 顶部搜索编辑器（ChildView 渲染，与名称框同款，无需 TextInput）。
+        let member_search_box = Container::new(
+            ChildView::new(&self.add_agent_member_search_editor).finish(),
+        )
+        .with_padding(Padding::uniform(6.))
+        .with_background(theme.surface_1())
+        .with_border(Border::all(1.0).with_border_fill(theme.outline()))
+        .with_corner_radius(CornerRadius::with_all(Radius::Pixels(4.)))
+        .finish();
+        if !join_all.is_empty() {
+            let join_label = Text::new_inline(Cow::Borrowed("从已有 Agent 快速加入"), FamilyId(0), 11.)
+                .with_color(theme.sub_text_color(theme.background()).into_solid())
+                .finish();
+            // 按搜索词过滤（名称，大小写不敏感）。
+            let q = self.add_agent_member_search.clone();
+            let join_rows = Flex::column()
+                .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
+                .with_spacing(4.)
+                .with_children(
+                    join_all
+                        .iter()
+                        .filter(|a| q.is_empty() || a.name.to_lowercase().contains(&q))
+                        .map(|a| {
+                            let id = a.id.clone();
+                            let name = a.name.clone();
+                            EventHandler::new(
+                                Container::new(
+                                    Text::new_inline(Cow::Owned(format!("+ {}", name)), FamilyId(0), 12.)
+                                        .with_color(theme.foreground().into_solid())
+                                        .finish(),
+                                )
+                                .with_padding(Padding::uniform(6.))
+                                .with_background(theme.surface_2())
+                                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(4.)))
+                                .finish(),
+                            )
+                            .on_left_mouse_down(move |ctx, _, _| {
+                                ctx.dispatch_typed_action(AgentGroupAction::AddExistingAgent(id.clone()));
+                                DispatchEventResult::StopPropagation
+                            })
+                            .finish()
+                        })
+                        .collect::<Vec<_>>(),
+                )
+                .finish();
+            // 固定高 160 的可滚动列表：成员多也不撑爆对话框。
+            let join_scroll = ClippedScrollable::vertical(
+                self.add_agent_member_scroll.clone(),
+                join_rows,
+                ScrollbarWidth::Auto,
+                theme.disabled_text_color(theme.background()).into(),
+                theme.main_text_color(theme.background()).into(),
+                Fill::None,
+            )
+            .finish();
+            content = content
+                .with_child(Container::new(Empty::new().finish()).with_margin_top(12.).finish())
+                .with_child(join_label)
+                .with_child(Container::new(member_search_box).with_margin_top(4.).finish())
+                .with_child(
+                    ConstrainedBox::new(join_scroll).with_height(160.).finish(),
+                );
+        }
+
+        // 底部按钮区
+        content = content.with_child(
+            Container::new(Empty::new().finish())
+                .with_margin_top(20.)
+                .finish(),
+        );
+
+        let cancel_btn = EventHandler::new(
+            Container::new(
+                Text::new_inline(Cow::Borrowed("取消"), FamilyId(0), 12.)
+                    .with_color(theme.foreground().into_solid())
+                    .finish(),
+            )
+            .with_padding(Padding::uniform(8.))
+            .with_background(theme.surface_2())
+            .with_border(Border::all(1.0).with_border_fill(theme.outline()))
+            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)))
+            .finish(),
+        )
+        .on_left_mouse_down(|ctx, _, _| {
+            ctx.dispatch_typed_action(AgentGroupAction::CloseAddAgentDialog);
+            DispatchEventResult::StopPropagation
+        })
+        .finish();
+
+        let create_btn = EventHandler::new(
+            Container::new(
+                Text::new_inline(Cow::Borrowed("创建"), FamilyId(0), 12.)
+                    .with_color(theme.background().into_solid())
+                    .finish(),
+            )
+            .with_padding(Padding::uniform(8.))
+            .with_background(theme.accent())
+            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)))
+            .finish(),
+        )
+        .on_left_mouse_down({
+            let selected_type = self.add_agent_selected_type.clone();
+            move |ctx, _, _| {
+                ctx.dispatch_typed_action(AgentGroupAction::SubmitAddAgent {
+                    agent_type: selected_type.clone(),
+                    endpoint_url: None, // endpoint is read from editor in handler
+                });
+                DispatchEventResult::StopPropagation
+            }
+        })
+        .finish();
+
+        let buttons = Flex::row()
+            .with_main_axis_alignment(MainAxisAlignment::End)
+            .with_cross_axis_alignment(CrossAxisAlignment::Center)
+            .with_child(cancel_btn)
+            .with_child(
+                Container::new(Empty::new().finish())
+                    .with_margin_left(8.)
+                    .finish(),
+            )
+            .with_child(create_btn)
+            .finish();
+
+        content = content.with_child(buttons);
+
+        // 对话框容器
+        Container::new(content.finish())
+            .with_padding(Padding::uniform(20.))
+            .with_background(theme.surface_2())
+            .with_border(Border::all(1.0).with_border_fill(theme.outline()))
+            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(12.)))
+            .with_drop_shadow(DropShadow::default())
+            .finish()
     }
 }
 
@@ -1850,14 +2467,21 @@ pub enum AgentGroupAction {
     /// 再重置 Working 成员 + 活跃任务标 Cancelled + 推系统消息。
     /// kill 子树 → 等 exit → 标 Cancelled → 成员回 Waiting 已闭环（见 §6.4-2），非只清内存态。
     StopRound,
+    /// N3 安全边界：切换本群 worker 是否允许 `bypassPermissions`（无确认读写/跑命令）。
+    /// 默认关；这是"外向且不可逆能力"的唯一 UI 开关，切换会持久化 + 落审计 + 落盘。
+    ToggleBypassPermissions,
+    /// C1：展开/收起本 tab 的「设置条」（群描述；单聊会话还含该 agent 的 tools/memory）。
+    ToggleSettings,
+    /// C1：保存设置条里的改动（描述 → 存档；tools/memory → AgentConfig）。
+    SaveSettings,
+    /// C1：切换单聊会话 memory_enabled 勾选（只改设置条内存态，保存时才落盘）。
+    ToggleMemoryEnabled,
     /// 点击输入框时把焦点交给编辑器。
     FocusEditor,
     /// 消息区产生选区时把焦点留在本 View（让 FixedBinding Cmd/Ctrl+C 能命中）。
     FocusSelf,
     /// 点击成员列表里的某人：把 `@成员名` 插入输入框（IM 式直接 @）。
     MentionMember(String),
-    /// 点击成员列表里的某人：在该成员下新建独立会话（OpenBot 风格 + 新会话按钮）。
-    NewConversationWithMember(String),
     /// 点击 @ 补全下拉里的候选。
     SelectMention(usize),
     /// 消息流选中状态下 Cmd/Ctrl+C 或右键：把选中内容写剪贴板。
@@ -1874,6 +2498,10 @@ pub enum AgentGroupAction {
     SpawnWorker(String),
     /// 菜单项：回收一个 worker 副本实例（底层走 despawn_worker）。
     DespawnWorker(String),
+    /// 菜单项：把一个成员彻底移出群（活模型 + 落库）。仅对 worker 显示。
+    RemoveMember(String),
+    /// AddAgent 对话框：把一个已存在的用户自建 agent 加入本群（按 agent_id）。
+    AddExistingAgent(String),
     /// 需求 2.3：点击过滤条成员名 → 只看该成员；重复点击同一成员 = 清除过滤。
     ToggleMessageFilter(String),
     /// 需求 2.3：点击「✕ 清除过滤」显式入口。
@@ -1886,6 +2514,17 @@ pub enum AgentGroupAction {
     JumpToLatestError,
     /// 需求 1.5：空态「派一个任务试试」→ 聚焦输入框（不代发消息）。
     FocusInputForDispatch,
+    /// 打开「新建 agent」对话框（选择本地探测 / 远端配置）。
+    OpenAddAgentDialog,
+    /// 关闭「新建 agent」对话框。
+    CloseAddAgentDialog,
+    /// 在对话框中选择 agent 类型（本地 id 或 "remote"）。
+    SelectAddAgentType(String),
+    /// 提交「新建 agent」对话框（agent_type: 本地 id 或 "remote"，endpoint_url: 远端 URL）。
+    SubmitAddAgent {
+        agent_type: String,
+        endpoint_url: Option<String>,
+    },
 }
 
 impl TypedActionView for AgentGroupView {
@@ -1924,6 +2563,110 @@ impl TypedActionView for AgentGroupView {
                 self.scroll_state.scroll_to(f32::MAX.into_pixels());
                 ctx.notify();
             }
+            AgentGroupAction::ToggleBypassPermissions => {
+                // N3：安全边界开关。默认关；worker 无确认读写/跑命令是不可逆外向能力，
+                // 必须由用户在此显式打开。切换要：持久化 + 审计（model 内）+ 落盘 +
+                // 在消息流里推一条系统提示（R-3：状态变化必须用户可见，不能静默）。
+                let next = !self.model.as_ref(ctx).bypass_permissions();
+                let persisted_changed = ctx.update_model(&self.model, move |m, _| {
+                    m.set_group_bypass_permissions(next)
+                });
+                // env 强制覆盖时持久字段可能没变（persisted_changed=false），但运行期值仍可能翻转，
+                // 故提示语一律按"实际生效值"给，避免文案与行为分叉。
+                let effective = self.model.as_ref(ctx).bypass_permissions();
+                log::info!(
+                    target: "agent_group",
+                    "agent_group_bypass_toggled effective={effective} persisted_changed={persisted_changed}"
+                );
+                ctx.update_model(&self.model, move |m, _| {
+                    m.push_system_message(if effective {
+                        "⚠️ 已开启本群「工具免审批」：worker 将可在工程目录内无需逐条确认地\
+                         读写文件 / 执行命令 / 跑测试。此能力可造成不可逆改动，请确认来源可信；\
+                         再次点击本按钮可关闭。"
+                            .to_string()
+                    } else {
+                        "🔒 已关闭本群「工具免审批」：worker 的工具调用将回到需要审批的模式。"
+                            .to_string()
+                    });
+                    m.save_debounced();
+                });
+                ctx.notify();
+            }
+            AgentGroupAction::ToggleSettings => {
+                self.show_settings = !self.show_settings;
+                if self.show_settings {
+                    // 展开时从权威存档预填（不是留空让用户盲改）：
+                    // 描述取 group.description；单聊会话再取该 agent 的 tools/memory 现值。
+                    let desc = self.model.as_ref(ctx).group_description();
+                    let solo_cfg = {
+                        let m = self.model.as_ref(ctx);
+                        m.solo_conversation_agent_id()
+                            .and_then(|id| {
+                                crate::pane_group::pane::agent_group_model::read_agent_advanced_config(&id)
+                            })
+                    };
+                    self.settings_description_editor.update(ctx, |e, c| {
+                        e.set_buffer_text(&desc, c);
+                    });
+                    if let Some((tools, mem_on, mem_limit)) = solo_cfg {
+                        self.settings_tools_editor.update(ctx, |e, c| {
+                            e.set_buffer_text(&tools.join(", "), c);
+                        });
+                        self.settings_memory_limit_editor.update(ctx, |e, c| {
+                            e.set_buffer_text(&mem_limit.to_string(), c);
+                        });
+                        // memory_enabled 真源预填（勾选切换它，保存写回）。
+                        self.settings_memory_enabled = mem_on;
+                    }
+                    self.settings_error = None;
+                }
+                ctx.notify();
+            }
+            AgentGroupAction::SaveSettings => {
+                // 读三个编辑器现值 → 写回权威存档（描述进 AgentGroup；tools/memory 进 AgentConfig）。
+                let desc = self.settings_description_editor.as_ref(ctx).buffer_text(ctx);
+                let tools_raw = self.settings_tools_editor.as_ref(ctx).buffer_text(ctx);
+                let limit_raw = self.settings_memory_limit_editor.as_ref(ctx).buffer_text(ctx);
+                let mem_on = self.settings_memory_enabled;
+
+                // 描述改动：写 model.group.description 并落盘（save_debounced 走 S2 闸门）。
+                let _desc_changed =
+                    ctx.update_model(&self.model, move |m, _| m.set_description(desc));
+                ctx.update_model(&self.model, move |m, _| m.save_debounced());
+
+                // 单聊会话才写 agent 高阶配置；工作群不写（避免"群里改单个成员配置"这类越界）。
+                let solo_agent = self.model.as_ref(ctx).solo_conversation_agent_id();
+                let mut err: Option<String> = None;
+                if let Some(agent_id) = solo_agent {
+                    let tools: Vec<String> = tools_raw
+                        .split([',', '\n'])
+                        .map(|s| s.trim().to_string())
+                        .collect();
+                    // memory_limit 解析失败要可见（R-3），不能默默按 0 处理。
+                    let limit = match limit_raw.trim().parse::<usize>() {
+                        Ok(n) => Some(n),
+                        Err(_) => {
+                            err = Some("记忆上限必须是整数（留空则不改）".to_string());
+                            None
+                        }
+                    };
+                    if let Some(limit) = limit {
+                        let r = crate::pane_group::pane::agent_group_model::update_agent_advanced_config(
+                            &agent_id, tools, mem_on, limit,
+                        );
+                        if let Err(e) = r {
+                            err = Some(format!("保存工具/记忆配置失败：{e}"));
+                        }
+                    }
+                }
+                self.settings_error = err;
+                // 描述改动后主动通知右栏群列表刷新（C6 激活刷新是兜底，这里让同帧也可见）。
+                ctx.notify();
+            }
+            AgentGroupAction::ToggleMemoryEnabled => {
+                self.settings_memory_enabled = !self.settings_memory_enabled;
+                ctx.notify();
+            }
             AgentGroupAction::FocusEditor => {
                 ctx.focus(&self.input_editor);
                 ctx.notify();
@@ -1938,18 +2681,6 @@ impl TypedActionView for AgentGroupView {
                 if !name.is_empty() {
                     self.insert_mention(&name, ctx);
                 }
-            }
-            AgentGroupAction::NewConversationWithMember(member_id) => {
-                // OpenBot 风格：点击成员 → 在该成员下新建独立会话
-                log::info!(
-                    "agent_group_new_conversation_with_member member_id={}",
-                    member_id
-                );
-                // 派发全局 action 创建新 agent tab（独立会话）
-                ctx.dispatch_global_action(
-                    "root_view:workspace_action",
-                    crate::workspace::WorkspaceAction::AddAgentTab,
-                );
             }
             AgentGroupAction::SelectMention(idx) => {
                 self.apply_mention(*idx, ctx);
@@ -2009,6 +2740,30 @@ impl TypedActionView for AgentGroupView {
                 self.scroll_state.scroll_to(f32::MAX.into_pixels());
                 ctx.notify();
             }
+            AgentGroupAction::RemoveMember(member_name) => {
+                // 彻底移出成员（活模型 + 落库）。协调者移出会被后端拒绝（remove_worker 返回 Err）。
+                let name = member_name.clone();
+                ctx.update_model(&self.model, |m, _| {
+                    match m.remove_member_by_name(&name) {
+                        Ok(()) => m.save_debounced(),
+                        Err(e) => log::warn!("移出成员失败: {e}"),
+                    }
+                });
+                self.close_member_context_menu(ctx);
+                ctx.notify();
+            }
+            AgentGroupAction::AddExistingAgent(agent_id) => {
+                // 把已存在的用户自建 agent 加进群（活模型 + 落库）。
+                let id = agent_id.clone();
+                ctx.update_model(&self.model, |m, _| {
+                    match m.add_existing_agent(&id) {
+                        Ok(()) => m.save_debounced(),
+                        Err(e) => log::warn!("加入已有 agent 失败: {e}"),
+                    }
+                });
+                self.scroll_state.scroll_to(f32::MAX.into_pixels());
+                ctx.notify();
+            }
             AgentGroupAction::ToggleMessageFilter(member_id) => {
                 // 重复点击同一成员 = 切回全部（快捷路径，但过滤条仍有显式 ✕ 入口）。
                 self.message_filter = if self.message_filter.as_deref() == Some(member_id.as_str())
@@ -2041,6 +2796,99 @@ impl TypedActionView for AgentGroupView {
             }
             AgentGroupAction::FocusInputForDispatch => {
                 ctx.focus(&self.input_editor);
+                ctx.notify();
+            }
+            AgentGroupAction::OpenAddAgentDialog => {
+                self.add_agent_dialog_open = true;
+                self.add_agent_selected_type = "claude".to_string();
+                self.add_agent_endpoint_url = String::new();
+                // 刷新本地探测列表
+                self.detected_local_agents = cute_agent_group::detect_local_agents();
+                // 清空编辑器
+                self.add_agent_name_editor.update(ctx, |editor, ctx| {
+                    editor.set_buffer_text_ignoring_undo("", ctx);
+                });
+                self.add_agent_endpoint_editor.update(ctx, |editor, ctx| {
+                    editor.set_buffer_text_ignoring_undo("http://localhost:8080", ctx);
+                });
+                ctx.notify();
+            }
+            AgentGroupAction::CloseAddAgentDialog => {
+                self.add_agent_dialog_open = false;
+                ctx.notify();
+            }
+            AgentGroupAction::SelectAddAgentType(agent_type) => {
+                self.add_agent_selected_type = agent_type.clone();
+                ctx.notify();
+            }
+            AgentGroupAction::SubmitAddAgent {
+                agent_type,
+                endpoint_url: _,
+            } => {
+                let agent_type = agent_type.clone();
+                self.add_agent_dialog_open = false;
+
+                // 从编辑器读取名称和 endpoint
+                let custom_name = self.add_agent_name_editor.as_ref(ctx).buffer_text(ctx).trim().to_string();
+                let endpoint_text = self.add_agent_endpoint_editor.as_ref(ctx).buffer_text(ctx).trim().to_string();
+
+                // 根据选择的类型创建 agent
+                if agent_type == "remote" {
+                    // 远端 agent：需要 endpoint_url
+                    if !endpoint_text.is_empty() {
+                        ctx.update_model(&self.model, |m, _| {
+                            // 创建远端 worker（使用 endpoint_url）
+                            let name = if custom_name.is_empty() {
+                                format!("remote-{}", uuid::Uuid::new_v4().to_string().split('-').next().unwrap_or("agent"))
+                            } else {
+                                custom_name.clone()
+                            };
+                            let now = std::time::SystemTime::now()
+                                .duration_since(std::time::UNIX_EPOCH)
+                                .map(|d| d.as_millis() as u64)
+                                .unwrap_or(0);
+                            let member = cute_agent_group::GroupMember::new_remote(
+                                name.clone(),
+                                cute_agent_group::AgentRole::Worker,
+                                endpoint_text.clone(),
+                                None,
+                                now,
+                            );
+                            m.group.members.insert(member.member_id.clone(), member);
+                            m.group.push_message(cute_agent_group::GroupMessage::system_message(
+                                format!("🌐 已添加远端 agent: {} ({})", name, endpoint_text),
+                                now,
+                            ));
+                            m.save_debounced();
+                        });
+                    }
+                } else {
+                    // 本地 agent：使用探测到的 harness_type
+                    ctx.update_model(&self.model, |m, _| {
+                        let now = std::time::SystemTime::now()
+                            .duration_since(std::time::UNIX_EPOCH)
+                            .map(|d| d.as_millis() as u64)
+                            .unwrap_or(0);
+                        let name = if custom_name.is_empty() {
+                            format!("{}-{}", agent_type, uuid::Uuid::new_v4().to_string().split('-').next().unwrap_or("agent"))
+                        } else {
+                            custom_name.clone()
+                        };
+                        let member = cute_agent_group::GroupMember::new(
+                            name.clone(),
+                            cute_agent_group::AgentRole::Worker,
+                            agent_type.clone(),
+                            None,
+                            now,
+                        );
+                        m.group.members.insert(member.member_id.clone(), member);
+                        m.group.push_message(cute_agent_group::GroupMessage::system_message(
+                            format!("🤖 已添加本地 agent: {} ({})", name, agent_type),
+                            now,
+                        ));
+                        m.save_debounced();
+                    });
+                }
                 ctx.notify();
             }
         }
@@ -2183,12 +3031,24 @@ impl View for AgentGroupView {
                 )
             })
             .collect();
-        for msg in group.timeline_messages(TIMELINE_MESSAGE_LIMIT) {
+        // 仅在该 agent 的「最新一条」消息下挂执行详情面板，避免历史消息每条都重绘面板。
+        let timeline: Vec<&cute_agent_group::GroupMessage> =
+            group.timeline_messages(TIMELINE_MESSAGE_LIMIT);
+        let mut latest_agent_msg_index: std::collections::HashMap<String, usize> =
+            std::collections::HashMap::new();
+        for (idx, msg) in timeline.iter().enumerate() {
+            if let cute_agent_group::MessageSender::Agent(id) = &msg.sender {
+                latest_agent_msg_index.insert(id.clone(), idx);
+            }
+        }
+        for (idx, msg) in timeline.iter().enumerate() {
+            let show_exec = matches!(&msg.sender, cute_agent_group::MessageSender::Agent(id) if latest_agent_msg_index.get(id) == Some(&idx));
             messages_column.add_child(self.render_message(
                 msg,
                 app,
                 &mention_aliases,
                 &member_info,
+                show_exec,
             ));
         }
 
@@ -2283,14 +3143,94 @@ impl View for AgentGroupView {
             .with_background(theme.background())
             .finish();
 
-        // 消息列：消息区（占满剩余高度）+ @补全下拉 + 输入框，作为一个整体与成员栏并排。
+        // N3 安全边界开关（放在输入框上方，紧邻发送区，用户发送前一眼能看到当前免审批状态）。
+        // 默认关；打开后 worker 会在工程目录内无确认地读写/跑命令，属不可逆外向能力，
+        // 所以这个状态必须显式可见、可切换、切换即落审计与提示（见 handle_action）。
+        let bypass_on = model.bypass_permissions();
+        let bypass_font = appearance.ui_font_family();
+        let bypass_label: &'static str = if bypass_on {
+            "⚠️ 工具免审批：开"
+        } else {
+            "🔒 工具免审批：关"
+        };
+        let bypass_toggle = EventHandler::new(
+            Container::new(
+                Text::new_inline(bypass_label, bypass_font, NAME_FONT_SIZE)
+                    .with_color(if bypass_on {
+                        cute_core::ui::theme::Fill::Solid(theme.ui_warning_color()).into()
+                    } else {
+                        theme.sub_text_color(theme.background()).into()
+                    })
+                    .finish(),
+            )
+            .with_padding_left(8.)
+            .with_padding_right(8.)
+            .with_padding_top(3.)
+            .with_padding_bottom(3.)
+            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)))
+            .with_background(if bypass_on {
+                theme.surface_overlay_2()
+            } else {
+                theme.surface_overlay_1()
+            })
+            .finish(),
+        )
+        .on_left_mouse_down(|ctx, _, _| {
+            ctx.dispatch_typed_action(AgentGroupAction::ToggleBypassPermissions);
+            DispatchEventResult::StopPropagation
+        })
+        .finish();
+        // C1：齿轮「⚙ 设置」切换按钮，与 bypass 同行（都在输入框上方）。点开即展开设置条。
+        let settings_label: &'static str = if self.show_settings { "⚙ 设置：开" } else { "⚙ 设置" };
+        let settings_toggle = EventHandler::new(
+            Container::new(
+                Text::new_inline(settings_label, bypass_font, NAME_FONT_SIZE)
+                    .with_color(theme.sub_text_color(theme.background()).into())
+                    .finish(),
+            )
+            .with_padding_left(8.)
+            .with_padding_right(8.)
+            .with_padding_top(3.)
+            .with_padding_bottom(3.)
+            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)))
+            .with_background(if self.show_settings {
+                theme.surface_overlay_2()
+            } else {
+                theme.surface_overlay_1()
+            })
+            .finish(),
+        )
+        .on_left_mouse_down(|ctx, _, _| {
+            ctx.dispatch_typed_action(AgentGroupAction::ToggleSettings);
+            DispatchEventResult::StopPropagation
+        })
+        .finish();
+        let control_row = Flex::row()
+            .with_cross_axis_alignment(CrossAxisAlignment::Center)
+            .with_spacing(10.)
+            .with_child(settings_toggle)
+            .with_child(bypass_toggle)
+            .finish();
+        let bypass_row = Container::new(control_row)
+            .with_padding_left(16.)
+            .with_padding_right(16.)
+            .with_padding_top(2.)
+            .with_padding_bottom(2.)
+            .with_background(theme.background())
+            .finish();
+
+        // 消息列：设置条（展开时）+ 消息区（占满剩余高度）+ @补全下拉 + 免审批开关 + 输入框。
         let mut conversation_column = Flex::column()
             .with_main_axis_size(MainAxisSize::Max)
             .with_cross_axis_alignment(CrossAxisAlignment::Stretch);
+        if self.show_settings {
+            conversation_column.add_child(self.render_settings(app));
+        }
         conversation_column.add_child(Shrinkable::new(1., messages_area).finish());
         if self.mention_query.is_some() && !self.mention_candidates.is_empty() {
             conversation_column.add_child(self.render_mention_popup(app));
         }
+        conversation_column.add_child(bypass_row);
         conversation_column.add_child(input_area);
 
         let middle_area = Flex::row()
@@ -2355,23 +3295,159 @@ impl View for AgentGroupView {
         let positioned = SavePosition::new(base, &self.context_menu_position_id).finish();
 
         // 右键菜单叠加：Stack + 相对视图根坐标定位（同 branch_selector 的 Menu 模式）。
-        if self.context_menu_open {
-            let menu_pos = vec2f(self.context_menu_position.0, self.context_menu_position.1);
+        // 新建 agent 对话框也作为 overlay 叠加。
+        if self.context_menu_open || self.add_agent_dialog_open {
             let mut stack = Stack::new();
             stack.add_child(positioned);
-            stack.add_positioned_overlay_child(
-                cuteui::elements::ChildView::new(&self.context_menu).finish(),
-                OffsetPositioning::offset_from_parent(
-                    menu_pos,
-                    ParentOffsetBounds::WindowByPosition,
-                    ParentAnchor::TopLeft,
-                    ChildAnchor::TopLeft,
-                ),
-            );
+
+            if self.context_menu_open {
+                let menu_pos = vec2f(self.context_menu_position.0, self.context_menu_position.1);
+                stack.add_positioned_overlay_child(
+                    cuteui::elements::ChildView::new(&self.context_menu).finish(),
+                    OffsetPositioning::offset_from_parent(
+                        menu_pos,
+                        ParentOffsetBounds::WindowByPosition,
+                        ParentAnchor::TopLeft,
+                        ChildAnchor::TopLeft,
+                    ),
+                );
+            }
+
+            if self.add_agent_dialog_open {
+                stack.add_positioned_overlay_child(
+                    self.render_add_agent_dialog(app),
+                    OffsetPositioning::offset_from_parent(
+                        vec2f(0., 0.),
+                        ParentOffsetBounds::WindowByPosition,
+                        ParentAnchor::Center,
+                        ChildAnchor::Center,
+                    ),
+                );
+            }
+
             stack.finish()
         } else {
             positioned
         }
+    }
+}
+
+impl AgentGroupView {
+    /// C1：就地设置条（非模态）。始终含「群/会话描述」；当本 tab 是单聊会话
+    /// （`solo_conversation_agent_id` 有值）时，额外含该 agent 的 tools / memory_enabled /
+    /// memory_limit —— 这三个字段 AgentConfig 早能落盘、此前无任何 UI 能改，这里补齐。
+    /// 保存走 `SaveSettings`：描述进存档、tools/memory 进 AgentConfig；失败就地红字（R-3）。
+    fn render_settings(&self, app: &AppContext) -> Box<dyn Element> {
+        let appearance = Appearance::as_ref(app);
+        let theme = appearance.theme();
+        let font = appearance.ui_font_family();
+        let fs = appearance.ui_font_size();
+
+        let is_solo = self.model.as_ref(app).solo_conversation_agent_id().is_some();
+
+        let label = |t: &'static str| {
+            Text::new(t, font, fs - 2.0)
+                .with_color(theme.sub_text_color(theme.background()).into())
+                .finish()
+        };
+
+        let mut col = Flex::column()
+            .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
+            .with_spacing(8.0)
+            .with_child(label("群 / 会话描述"))
+            .with_child(
+                appearance
+                    .ui_builder()
+                    .text_input(self.settings_description_editor.clone())
+                    .build()
+                    .finish(),
+            );
+
+        if is_solo {
+            col = col
+                .with_child(label("允许的工具（逗号分隔）"))
+                .with_child(
+                    appearance
+                        .ui_builder()
+                        .text_input(self.settings_tools_editor.clone())
+                        .build()
+                        .finish(),
+                );
+
+            // memory_enabled 勾选：ui_builder().checkbox 现成件，点击派发 ToggleMemoryEnabled。
+            let mem_row = Flex::row()
+                .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                .with_spacing(8.0)
+                .with_child(
+                    appearance
+                        .ui_builder()
+                        .checkbox(self.settings_memory_checkbox.clone(), None)
+                        .check(self.settings_memory_enabled)
+                        .build()
+                        .on_click(|ctx, _, _| {
+                            ctx.dispatch_typed_action(AgentGroupAction::ToggleMemoryEnabled);
+                        })
+                        .finish(),
+                )
+                .with_child(label("启用记忆"))
+                .finish();
+            col = col.with_child(mem_row).with_child(label("记忆条数上限"));
+            col = col.with_child(
+                appearance
+                    .ui_builder()
+                    .text_input(self.settings_memory_limit_editor.clone())
+                    .build()
+                    .finish(),
+            );
+        }
+
+        // 保存失败的可见反馈（R-3）。
+        if let Some(err) = &self.settings_error {
+            col = col.with_child(
+                Text::new(err.clone(), font, fs - 2.0)
+                    .with_color(cute_core::ui::theme::Fill::Solid(theme.ui_error_color()).into())
+                    .finish(),
+            );
+        }
+
+        // 保存按钮：始终派发 SaveSettings，由 handler 读实时编辑器值（避免陈旧捕获，同 create 对话框教训）。
+        let save_btn = Hoverable::new(MouseStateHandle::default(), move |_| {
+            Container::new(
+                Text::new("保存设置", font, fs)
+                    .with_color(cuteui::color::ColorU::white().into())
+                    .finish(),
+            )
+            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)))
+            .with_background(theme.accent())
+            .with_horizontal_padding(14.)
+            .with_vertical_padding(6.)
+            .finish()
+        })
+        .on_click(|ctx, _, _| {
+            ctx.dispatch_typed_action(AgentGroupAction::SaveSettings);
+        })
+        .with_cursor(cuteui::platform::Cursor::PointingHand)
+        .finish();
+
+        let card = Container::new(
+            Flex::column()
+                .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
+                .with_spacing(10.0)
+                .with_child(col.finish())
+                .with_child(
+                    Flex::row()
+                        .with_main_axis_alignment(MainAxisAlignment::End)
+                        .with_child(save_btn)
+                        .finish(),
+                )
+                .finish(),
+        )
+        .with_padding(Padding::uniform(12.))
+        .with_corner_radius(CornerRadius::with_all(Radius::Pixels(8.)))
+        .with_background(theme.surface_1())
+        .finish();
+
+        card
     }
 }
 
@@ -2611,6 +3687,82 @@ fn parse_stream_json_output(
     (text, steps)
 }
 
+/// 远端 agent 执行：通过 HTTP 请求与远端 agent 通信。
+async fn run_remote_agent(
+    endpoint_url: &str,
+    member: &str,
+    prompt: &str,
+    cancelled: std::sync::Arc<std::sync::atomic::AtomicBool>,
+) -> AgentRunOutcome {
+    use crate::pane_group::pane::agent_group_model::ExecutionStep;
+    use std::sync::atomic::Ordering;
+
+    if cancelled.load(Ordering::SeqCst) {
+        return AgentRunOutcome::cancelled();
+    }
+
+    let backend = cute_agent_group::RemoteBackend::new(endpoint_url.to_string());
+    let started = std::time::Instant::now();
+
+    log::info!(
+        target: "agent_group",
+        "agent_remote_request{{member={member},endpoint={endpoint_url}}}"
+    );
+
+    match backend.send_request(prompt, &[]).await {
+        Ok(response) => {
+            let duration_ms = started.elapsed().as_millis();
+            // 将远端返回的 steps 转换为本地 ExecutionStep
+            let execution_steps: Vec<ExecutionStep> = response
+                .steps
+                .into_iter()
+                .map(|s| match s.step_type.as_str() {
+                    "thinking" => ExecutionStep::thinking(s.content),
+                    "tool_use" => ExecutionStep::tool_use(
+                        s.tool_name.unwrap_or_else(|| "unknown".to_string()),
+                        s.content,
+                    ),
+                    "tool_result" => ExecutionStep::tool_result(
+                        s.tool_name.unwrap_or_else(|| "unknown".to_string()),
+                        s.content,
+                        s.duration_ms.unwrap_or(0),
+                    ),
+                    "error" => ExecutionStep::error(s.content),
+                    _ => ExecutionStep::text_output(s.content),
+                })
+                .collect();
+
+            log::info!(
+                target: "agent_group",
+                "agent_remote_response{{member={member},duration_ms={duration_ms},steps={}}}",
+                execution_steps.len()
+            );
+
+            AgentRunOutcome {
+                text: Some(response.text),
+                exit_code: Some(0),
+                timed_out: false,
+                cancelled: false,
+                execution_steps,
+            }
+        }
+        Err(e) => {
+            let duration_ms = started.elapsed().as_millis();
+            log::error!(
+                target: "agent_group",
+                "agent_remote_error{{member={member},duration_ms={duration_ms},error={e}}}"
+            );
+            AgentRunOutcome {
+                text: Some(format!("⚠️ 远端 agent 请求失败：{e}")),
+                exit_code: None,
+                timed_out: false,
+                cancelled: false,
+                execution_steps: Vec::new(),
+            }
+        }
+    }
+}
+
 /// 调用本地真实 agent CLI（claude -p）获取回复。
 ///
 /// 这里不用模板/模拟，而是把构造好的提示词交给真实的 Claude Code CLI 执行，
@@ -2634,6 +3786,8 @@ async fn run_agent_cli(
     // (session_id, 是否新建)。None 表示后端不支持会话或调用方未提供。
     session: Option<(String, bool)>,
     cancelled: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    // 远端 agent endpoint URL。有值时使用 HTTP 后端而非本地 CLI。
+    endpoint_url: Option<String>,
 ) -> AgentRunOutcome {
     use crate::pane_group::pane::agent_group_model::agent_group_cli_timeout_secs;
     use std::process::Stdio;
@@ -2645,7 +3799,14 @@ async fn run_agent_cli(
         return AgentRunOutcome::cancelled();
     }
 
-    // 按 harness_type 选 CLI 后端（claude/codex/trae），构造对应参数。
+    // 远端 agent：通过 HTTP 请求通信，不 spawn 本地进程。
+    if let Some(ref url) = endpoint_url {
+        if !url.is_empty() {
+            return run_remote_agent(url, &member, &prompt, cancelled.clone()).await;
+        }
+    }
+
+    // 本地 CLI 后端：按 harness_type 选后端（claude/codex/trae），构造对应参数。
     // harness_type 含路径分隔符时视为可执行文件路径直接拉起——
     // tc07 等进程管理测试用 fake CLI 脚本路径走真实 spawn/kill 链路。
     let is_path = harness_type.contains('/');
@@ -2993,6 +4154,7 @@ mod tc07_cancel_real_process {
             false,
             None,
             cancelled.clone(),
+            None, // endpoint_url
         ));
 
         // 等子进程出现（最多 10s），用 marker 精确匹配，不受其它进程干扰。
@@ -3083,6 +4245,7 @@ mod tc07_cancel_real_process {
             true,
             None,
             cancelled.clone(),
+            None, // endpoint_url
         ));
         let deadline = Instant::now() + Duration::from_secs(30);
         // one-shot 无 session_id，用 prompt 关键字匹配真实 claude 子进程。
@@ -3122,5 +4285,71 @@ mod tc07_cancel_real_process {
             tokio::time::sleep(Duration::from_millis(100)).await;
         }
         eprintln!("[TC-07] 真机 claude 长链路 Stop 复核通过：进程组 {pgid} 已清空");
+    }
+}
+
+/// C4：消息按 ``` 围栏切段的行为守卫。渲染层（FormattedTextElement 出 CodeBlock 视觉）
+/// 需 AppContext，无法在单测里跑，故这里钉"切分正确"这一可判定的核心；
+/// 整条渲染链（代码块等宽显示）属**待用户点验**。
+#[cfg(test)]
+mod markdown_segment_tests {
+    use super::*;
+
+    fn codes(segs: &[MdSegment]) -> Vec<(String, String)> {
+        segs.iter()
+            .filter_map(|s| match s {
+                MdSegment::Code { lang, code } => Some((lang.clone(), code.clone())),
+                _ => None,
+            })
+            .collect()
+    }
+    fn prose(segs: &[MdSegment]) -> Vec<String> {
+        segs.iter()
+            .filter_map(|s| match s {
+                MdSegment::Prose(t) => Some(t.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn plain_message_is_one_prose_segment() {
+        let s = split_markdown_segments("你好 @后端，看一下");
+        assert_eq!(s.len(), 1);
+        assert_eq!(prose(&s), vec!["你好 @后端，看一下".to_string()]);
+    }
+
+    #[test]
+    fn fenced_block_becomes_code_segment_with_lang() {
+        let msg = "解释一下：\n```rust\nfn main() {}\n```\n就这些";
+        let s = split_markdown_segments(msg);
+        let c = codes(&s);
+        assert_eq!(c.len(), 1, "应恰好一个代码段");
+        assert_eq!(c[0].0, "rust", "语言标签应为 rust");
+        assert_eq!(c[0].1, "fn main() {}\n", "代码正文（不含围栏）");
+        // 围栏行不进散文；前后散文各一段。
+        let p = prose(&s);
+        assert_eq!(p.len(), 2);
+        assert_eq!(p[0], "解释一下：\n");
+        assert_eq!(p[1], "就这些");
+        // 关键回归：散文段里不能再残留 ```（旧实现是整段 replace 掉，会误删正文里的反引号）。
+        assert!(p.iter().all(|x| !x.contains("```")));
+    }
+
+    #[test]
+    fn unterminated_fence_still_captured_as_code() {
+        let s = split_markdown_segments("前\n```\ncode tail no close");
+        let c = codes(&s);
+        assert_eq!(c.len(), 1, "未闭合围栏也要成段，不能把代码混进正文");
+        assert_eq!(c[0].1, "code tail no close");
+    }
+
+    #[test]
+    fn multiple_fences_alternate() {
+        let s = split_markdown_segments("a\n```\nx\n```\nb\n```\ny\n```");
+        assert_eq!(codes(&s).len(), 2, "两个独立代码块");
+        assert_eq!(codes(&s)[0].1, "x\n");
+        assert_eq!(codes(&s)[1].1, "y\n");
+        assert_eq!(prose(&s), vec!["a\n".to_string(), "b\n".to_string()]);
     }
 }
