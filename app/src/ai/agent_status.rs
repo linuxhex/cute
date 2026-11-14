@@ -12,7 +12,8 @@
 //! amp/copilot/goose 等连 handler 都没有。**能力缺失时必须降级显示，禁止猜**，
 //! 否则页签上会出现一个永远不会变绿的"等待确认"，比没有状态更糟。
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::time::{Duration, Instant};
 
 use cuteui::{AppContext, Entity, EntityId, ModelContext, SingletonEntity};
 
@@ -399,15 +400,254 @@ pub fn island_priority(status: &TabAgentStatus) -> u8 {
     }
 }
 
+/// 命令探测会话「运行态」的显示平滑窗口：最后一次观察到输出增长后的保持时长。
+/// agent 在思考/执行工具时终端原地重绘（转轮动画）不涨行数，跨观察点高度可能
+/// 不变；靠这个窗口沿用刚才的真实增长证据跨过输出间歇，避免岛上运行条闪烁。
+const ISLAND_ACTIVITY_GRACE: Duration = Duration::from_secs(8);
+
+/// 命令探测会话「是否在产出」的岛侧观察状态（岛自持，零副作用）。
+///
+/// 为什么不读/不写 `CLIAgentSession::last_output_height`：那是**页签的**基准——
+/// `tab.rs::compute_agent_activity` 每帧回写，且活动页签永不回写（用户正盯着看的
+/// 页签提前 return），岛读它拿不到可靠基准；岛若调 `check_and_update_output_height`
+/// 则会污染页签基准（当初岛恒判 Idle、以及「绝不能让岛直接调该启发式」的根因）。
+/// 所以岛自己记「上次观察到的高度」，只写自己的表，对会话状态零改动。
+pub struct IslandOutputObservation {
+    /// terminal_view_id → 上次岛观察到的输出内容高度（px）。
+    last_heights: HashMap<EntityId, f64>,
+    /// terminal_view_id → 上次判定「正在产出」的时刻（显示平滑用）。
+    last_working_at: HashMap<EntityId, Instant>,
+}
+
+impl IslandOutputObservation {
+    pub fn new() -> Self {
+        Self {
+            last_heights: HashMap::new(),
+            last_working_at: HashMap::new(),
+        }
+    }
+
+    /// 会话结束后清观察状态：EntityId 会被 recycle（同 `AgentTabLatchModel` 的
+    /// 陈旧 id 防护），残留基准会误配给复用同 id 的新会话。
+    pub fn forget(&mut self, terminal_view_id: EntityId) {
+        self.last_heights.remove(&terminal_view_id);
+        self.last_working_at.remove(&terminal_view_id);
+    }
+
+    /// 观察一次命令探测会话是否正在产出。只读终端内容，只写自己的表。
+    ///
+    /// 判据与页签同源：`active_block` 的输出内容高度跨观察点增长 = agent 正在
+    /// 产出（`check_and_update_output_height` 的同款阈值）。首轮只记基准不下
+    /// 结论——启动时屏幕上的高度可能是启动前的历史输出，不构成「正在产出」
+    /// 的证据（岛绝不虚报的底线）。
+    pub fn observe_output_activity(&mut self, terminal_view: &TerminalView) -> bool {
+        let current_height = terminal_view
+            .model
+            .lock()
+            .block_list()
+            .active_block()
+            .output_grid_full_content_height()
+            .as_f64();
+        let id = terminal_view.id();
+        let working = match self.last_heights.get(&id) {
+            Some(last) => (current_height - *last).abs() > 0.001,
+            None => false,
+        };
+        self.last_heights.insert(id, current_height);
+        if working {
+            self.last_working_at.insert(id, Instant::now());
+        }
+        working
+            || self
+                .last_working_at
+                .get(&id)
+                .is_some_and(|t| t.elapsed() < ISLAND_ACTIVITY_GRACE)
+    }
+}
+
+/// 岛专用：单个 terminal view 的状态解析（岛版 waterfall，全程无副作用）。
+///
+/// 与页签版 [`resolve_terminal_view`] 的差异——岛能力放宽、页签语义不动：
+/// 1. 新增第 3 步 has_handler 且 listener 在场的分支（codex 式会话）：页签版因
+///    rich_status 门槛在第 1 步跳过 codex，第 3 步又拿不到状态，兜底更因
+///    command_detected=false（codex 有 listener）选不中 → codex 状态永久 None、
+///    页签/岛全链路不可见。岛直接读 handler 事件流维护的 `session.status`：
+///    InProgress（handler 在场且未收到完成通知）与 Success（OSC 9 → Stop）都有
+///    真实事件证据；Blocked 对 codex 不可信（can_show_waiting 不含 has_handler），
+///    由渲染闸门退回 Idle。注意该分支要求 listener 在场——纯命令探测会话
+///    （claude 无插件）虽也 has_handler=true，但必须走第 4 步的输出观察。
+/// 2. 第 4 步命令探测改用 [`IslandOutputObservation`] 的无副作用观察（高度跨
+///    观察点增长），替代页签的有状态输出高度启发式（岛不能碰会话里的基准）。
+fn resolve_island_terminal_view(
+    terminal_view: &TerminalView,
+    observation: &mut IslandOutputObservation,
+    app: &AppContext,
+) -> Resolved {
+    let terminal_view_id = terminal_view.id();
+    let cli_session = CLIAgentSessionsModel::as_ref(app).session(terminal_view_id);
+
+    let mut capability = AgentCapability::default();
+    if let Some(session) = cli_session {
+        let is_unknown_agent = matches!(session.agent, crate::terminal::CLIAgent::Unknown);
+        capability.has_handler = !is_unknown_agent && is_agent_supported(&session.agent);
+        capability.rich_status = session.listener.is_some()
+            && !is_unknown_agent
+            && agent_supports_rich_status(&session.agent);
+        capability.command_detected = session.listener.is_none();
+    }
+
+    // 1. 插件上报的 CLI agent 事件态（最权威，与页签第 1 步同）
+    if capability.rich_status {
+        if let Some(session) = cli_session {
+            return Resolved {
+                status: Some(session.status.to_conversation_status()),
+                capability,
+                terminal_view_id,
+                live: true,
+            };
+        }
+    }
+
+    // 2. Cute 托管会话 / ambient / 云端任务（与页签第 2 步同）
+    let is_ambient = terminal_view.is_ambient_agent_session(app);
+    let has_conversation = terminal_view.selected_conversation_display_title(app).is_some();
+    if has_conversation || is_ambient {
+        capability.hosted = BlocklistAIHistoryModel::as_ref(app)
+            .active_conversation(terminal_view_id)
+            .is_some();
+        return Resolved {
+            status: terminal_view.selected_conversation_status_for_display(app),
+            capability,
+            terminal_view_id,
+            live: true,
+        };
+    }
+
+    // 3. has_handler 且 listener 在场（codex 式会话：有事件通道但上报不全）：
+    //    handler 事件流维护的 status 是真实证据（页签版无此步）。注意 has_handler
+    //    的语义是「agent 受支持且非 Unknown」，**不等于真的有 handler**——命令探测
+    //    的 claude/gemini 等同样是 has_handler=true 但 listener 为 None，必须留给
+    //    第 4 步的输出观察判定；否则这里会读到会话创建时的 InProgress 初值，把
+    //    「挂着没产出」的会话永久虚报成运行中（实测踩中：岛 29s 不熄灭）。
+    if capability.has_handler
+        && !capability.rich_status
+        && cli_session.is_some_and(|s| s.listener.is_some())
+    {
+        if let Some(session) = cli_session {
+            return Resolved {
+                status: Some(session.status.to_conversation_status()),
+                capability,
+                terminal_view_id,
+                live: true,
+            };
+        }
+    }
+
+    // 4. 命令探测：只有「输出高度跨观察点增长」这一条真实产出证据才进岛
+    if capability.command_detected
+        && cli_session.is_some()
+        && observation.observe_output_activity(terminal_view)
+    {
+        return Resolved {
+            status: Some(ConversationStatus::InProgress),
+            capability,
+            terminal_view_id,
+            live: true,
+        };
+    }
+
+    // 可信状态拿不到（闲置命令探测 / 无 handler 会话）→ 不进岛
+    Resolved {
+        status: None,
+        capability,
+        terminal_view_id,
+        live: cli_session.is_some(),
+    }
+}
+
+/// 岛版多 pane 聚合：与页签 [`resolve_pane_group`] 同序（聚焦 pane 优先 + 全 pane
+/// 扫描、按状态优先级取最优），但没有页签的「全 None 时退回命令探测候选」兜底——
+/// 岛对命令探测的证据已在第 4 步折算成 status，全 None 即无可信状态，一律不进岛。
+fn resolve_island_pane_group(
+    pane_group: &PaneGroup,
+    observation: &mut IslandOutputObservation,
+    app: &AppContext,
+) -> Option<Resolved> {
+    let mut candidates: Vec<Resolved> = Vec::new();
+
+    if let Some(terminal_view) = pane_group.focused_session_view(app) {
+        candidates.push(resolve_island_terminal_view(
+            terminal_view.as_ref(app),
+            observation,
+            app,
+        ));
+    }
+    for pane_id in pane_group.terminal_pane_ids() {
+        let Some(terminal_view) = pane_group.terminal_view_from_pane_id(pane_id, app) else {
+            continue;
+        };
+        let resolved = resolve_island_terminal_view(terminal_view.as_ref(app), observation, app);
+        // 聚焦 pane 已被首个分支收录，避免重复参与排序（也避免重复观察）
+        if !candidates
+            .iter()
+            .any(|c| c.terminal_view_id == resolved.terminal_view_id)
+        {
+            candidates.push(resolved);
+        }
+    }
+
+    candidates
+        .into_iter()
+        .filter(|c| c.status.is_some())
+        .min_by_key(|c| status_priority(c.status.as_ref().unwrap()))
+}
+
+/// 岛专用的状态渲染闸门。能力硬闸全部保留（can_show_waiting/done/failed，
+/// 绝不在无能力时伪造 等待/完成/失败），放宽的只是「什么都不显示」这一层：
+/// 可信状态已在 [`resolve_island_terminal_view`] 折算完成，这里只做能力门控的
+/// 图形语言映射。Success 的 ✅ 与页签共用 [`AgentTabLatchModel`]（只亮一轮）。
+fn resolve_island_status(resolved: Option<Resolved>, app: &AppContext) -> TabAgentStatus {
+    let Some(resolved) = resolved else {
+        return TabAgentStatus::Idle;
+    };
+    let capability = resolved.capability;
+    match resolved.status {
+        Some(ConversationStatus::InProgress) => TabAgentStatus::Working {
+            // 插件事件流在跑 → 转；命令探测的运行态由观察证据折算而来 → 转；
+            // has_handler（codex）/托管会话无增长证据 → 静态暗显（页签同款语义）。
+            spinning: capability.rich_status || capability.command_detected,
+        },
+        Some(ConversationStatus::Blocked { .. }) if capability.can_show_waiting() => {
+            TabAgentStatus::Waiting
+        }
+        Some(ConversationStatus::Success) if capability.can_show_done() => {
+            if resolved.live
+                && AgentTabLatchModel::as_ref(app).is_pending(resolved.terminal_view_id)
+            {
+                TabAgentStatus::Done
+            } else {
+                TabAgentStatus::Idle
+            }
+        }
+        Some(ConversationStatus::Error) if capability.can_show_failed() => TabAgentStatus::Failed,
+        // 能力不足以下结论的态（codex 的 Blocked、命令探测的 Success/Error）一律 Idle。
+        Some(_) | None => TabAgentStatus::Idle,
+    }
+}
+
 /// 收集**所有窗口**里有可信 agent 状态的页签，供物理刘海岛播报。
 ///
-/// 为什么这里 `agent_activity` 恒传 `false`：岛跨所有窗口取数，而
-/// `resolve_tab_status` 的 `agent_activity` 是「输出增长」这一**有状态**启发式
-/// （`check_and_update_output_height` 会回写比较基准），只能由页签自身每帧算一次，
-/// 岛再算一次会污染页签基准。传 `false` 的净效果是：只有 `command_detected` 猜测态
-/// 降级为 Idle 而不进岛——这正是用户要的「岛绝不虚报运行中 +N」，插件上报的
-/// claude/qoder/gemini 运行态仍照常进入。
-pub fn collect_island_items(app: &AppContext) -> Vec<IslandItem> {
+/// 取数走岛专用 waterfall（[`resolve_island_pane_group`] + [`resolve_island_status`]），
+/// 不复用页签的 `resolve_tab_status`：页签的 `agent_activity` 是「输出增长」的
+/// **有状态**启发式（`check_and_update_output_height` 会回写比较基准），岛跨窗口
+/// 聚合再调一次会污染页签基准。岛版用自持观察（[`IslandOutputObservation`]）替代，
+/// 能力硬闸（can_show_waiting/done/failed）与页签完全一致——「绝不虚报等待/完成」
+/// 的底线不变，放开的只是命令探测/has_handler 会话「什么都不显示」这一层。
+/// 观察状态由调用方（岛控制器）持有并在会话结束时清理。
+pub fn collect_island_items(
+    app: &AppContext,
+    observation: &mut IslandOutputObservation,
+) -> Vec<IslandItem> {
     use crate::workspace::WorkspaceRegistry;
 
     let mut items: Vec<IslandItem> = Vec::new();
@@ -419,7 +659,10 @@ pub fn collect_island_items(app: &AppContext) -> Vec<IslandItem> {
             }) else {
                 continue;
             };
-            let status = resolve_tab_status(pane_group.as_ref(app), false, app);
+            let status = resolve_island_status(
+                resolve_island_pane_group(pane_group.as_ref(app), observation, app),
+                app,
+            );
             if status == TabAgentStatus::Idle {
                 continue;
             }

@@ -12,8 +12,11 @@
 //!   完成=白对勾、失败=白三角；agent 品牌图标也走单色白（遵守「状态/图标不染色」硬约束，
 //!   靠不同 logo 形状打破单调）。
 //!
-//! 取数走 [`collect_island_items`]——与横排/竖排页签共用单一取数源 `resolve_tab_status`，
-//! `agent_activity` 恒传 `false`：只有**可信**插件/托管状态进岛，绝不虚报「运行中 +N」。
+//! 取数走 [`collect_island_items`] 的岛专用 waterfall：插件/托管/has_handler（codex）
+//! 的**可信**事件状态直接进岛；命令探测会话用岛自持的输出高度观察（零副作用，
+//! 不碰页签的有状态基准）判定「正在产出」——没有真实证据不进岛，绝不虚报
+//! 「运行中 +N」。会话事件驱动刷新之外再加低频轮询，兜住命令探测无事件流的
+//! 跑/闲切换。
 //!
 //! 动画：`repaint_after` 用同一批 element 实例重跑 paint，`RingElement` 靠普通可变字段逐帧推进；
 //! 展开/折叠的窗口尺寸变化走 native `setFrame:animate:`（见 window.m `isIslandMode`），平滑形变。
@@ -25,6 +28,7 @@ use cute_core::ui::appearance::Appearance;
 use cute_core::ui::icons::Icon;
 use cute_core::ui::theme::Fill as ThemeFill;
 use cuteui::elements::auto_scroll_text::{AutoScrollTextElement, AutoScrollTextStateHandle};
+use cuteui::r#async::Timer;
 use cuteui::elements::{
     Align, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, DispatchEventResult,
     Empty, Element, EventHandler, Fill, Flex, MainAxisAlignment, ParentElement, Point, Radius,
@@ -40,7 +44,7 @@ use pathfinder_geometry::rect::RectF;
 use pathfinder_geometry::vector::{vec2f, Vector2F};
 
 use crate::ai::agent_status::{
-    collect_island_items, island_priority, IslandItem, TabAgentStatus,
+    collect_island_items, island_priority, IslandItem, IslandOutputObservation, TabAgentStatus,
 };
 
 /// 折叠态（通知）高度。
@@ -73,6 +77,9 @@ fn pill_bg() -> ColorU {
 const RING_REPAINT_MS: u64 = 40;
 const RING_DOT_COUNT: usize = 8;
 const RING_CYCLE_MS: f32 = 1000.;
+/// 岛的轮询取数间隔。命令探测会话没有事件流（输出增长/停止不产生任何模型事件），
+/// 岛对「跑/闲」切换的感知只能靠低频重取数；插件/托管会话的事件仍实时触发。
+const ISLAND_POLL_INTERVAL: Duration = Duration::from_secs(2);
 
 /// 岛当前该怎么画。
 enum IslandMode {
@@ -456,12 +463,27 @@ pub struct SessionIslandController {
     last_applied_rect: Option<RectF>,
     /// 调试自检：合成条目缓存（key 稳定）。
     demo_cache: Option<Vec<IslandItem>>,
+    /// 命令探测会话的岛侧输出观察（自持基准，对会话状态零改动）。
+    observation: IslandOutputObservation,
+    /// 已排定的轮询取数 handle。任意时刻至多一个 pending（事件风暴不堆叠）。
+    poll_abort: Option<futures::stream::AbortHandle>,
 }
 
 impl SessionIslandController {
     pub fn new(ctx: &mut ModelContext<Self>) -> Self {
         let sessions = crate::terminal::cli_agent_sessions::CLIAgentSessionsModel::handle(ctx);
-        ctx.subscribe_to_model(&sessions, |me, _e, ctx| me.refresh(ctx));
+        ctx.subscribe_to_model(&sessions, |me, event, ctx| {
+            // 会话结束（命令退出/页签关闭）后清观察基准：EntityId 会被 recycle，
+            // 残留基准会误配给复用同 id 的新会话。
+            if let crate::terminal::cli_agent_sessions::CLIAgentSessionsModelEvent::Ended {
+                terminal_view_id,
+                ..
+            } = event
+            {
+                me.observation.forget(*terminal_view_id);
+            }
+            me.refresh(ctx);
+        });
         let history = crate::ai::blocklist::BlocklistAIHistoryModel::handle(ctx);
         ctx.subscribe_to_model(&history, |me, _e, ctx| me.refresh(ctx));
         let latch = crate::ai::agent_status::AgentTabLatchModel::handle(ctx);
@@ -475,6 +497,8 @@ impl SessionIslandController {
             window_id: None,
             last_applied_rect: None,
             demo_cache: None,
+            observation: IslandOutputObservation::new(),
+            poll_abort: None,
         }
     }
 
@@ -486,7 +510,12 @@ impl SessionIslandController {
 
     /// 重算 + 数据更新：展开态实时列表；折叠态常驻显示优先级最高的一条。
     fn refresh(&mut self, ctx: &mut ModelContext<Self>) {
-        let mut new_items = collect_island_items(ctx);
+        // 新一轮取数前取消上一轮排定的轮询（事件触发的 refresh 与轮询触发共用
+        // 本入口，保证任意时刻至多一个 pending）。
+        if let Some(handle) = self.poll_abort.take() {
+            handle.abort();
+        }
+        let mut new_items = collect_island_items(ctx, &mut self.observation);
 
         // 自检注入：`CUTE_ISLAND_DEMO=1` 时塞合成条目（缓存一次 → key 稳定）。
         // 既可用于 debug 视觉自测，也可在 **release 安装包** 上手验证岛真的在渲染
@@ -518,6 +547,10 @@ impl SessionIslandController {
             }
         };
 
+        // 有刘海才续轮询（无刘海岛根本不出现，轮询纯浪费）。空 items 也要续：
+        // 闲置的命令探测会话突然开始输出没有任何事件，只有轮询能发现它。
+        self.schedule_next_poll(ctx);
+
         if self.expanded {
             // 展开态：列表随数据实时更新（不自动收起）。
             if self.items.is_empty() {
@@ -541,6 +574,18 @@ impl SessionIslandController {
         } else {
             self.hide(ctx);
         }
+    }
+
+    /// 排定下一次轮询取数。命令探测会话的输出增长没有事件流，岛对「跑/闲」切换
+    /// 的感知只能靠低频重取数；事件触发的 refresh 也走这里续期，用 abort handle
+    /// 保证任意时刻至多一个排定（事件风暴不堆叠）。参照
+    /// `agent_conversations_model` 的 schedule_next_poll 模式。
+    fn schedule_next_poll(&mut self, ctx: &mut ModelContext<Self>) {
+        let handle = ctx.spawn(
+            async move { Timer::after(ISLAND_POLL_INTERVAL).await; },
+            |me, _, ctx| me.refresh(ctx),
+        );
+        self.poll_abort = Some(handle.abort_handle());
     }
 
     /// 点击切换展开/收起。
