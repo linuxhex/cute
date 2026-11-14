@@ -356,9 +356,11 @@ pub fn resolve_tab_status(
     }
 }
 
-/// 灵动岛（P3b 物理刘海岛）单条播报数据：`{页签标题, 状态, agent 身份图标}`。
+/// 灵动岛（P3b 物理刘海岛）单条播报数据：`{会话稳定键, 页签标题, 状态, agent 身份图标}`。
 #[derive(Clone)]
 pub struct IslandItem {
+    /// 会话稳定键（用 pane group 的 EntityId）：控制器据此**对比前后状态**，只在状态**变化**时弹通知。
+    pub key: EntityId,
     pub title: String,
     pub status: TabAgentStatus,
     /// 该会话所属 agent 的品牌图标（Claude 日芒 / Qoder / 终端…）。取不到（无授权素材的
@@ -428,6 +430,7 @@ pub fn collect_island_items(app: &AppContext) -> Vec<IslandItem> {
             }
             let agent_icon = agent_identity_icon(pane_group.as_ref(app), app);
             items.push(IslandItem {
+                key: pane_group.id(),
                 title,
                 status,
                 agent_icon,

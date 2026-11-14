@@ -1,24 +1,22 @@
-//! macOS 物理灵动岛（P3b）：在刘海处悬浮的 borderless 状态播报岛。
+//! macOS 物理灵动岛（P3b）：贴系统刘海的 borderless 通知/状态岛。
 //!
-//! 形态（与用户确认）：
-//! - **真·刘海物理岛**：`WindowStyle::Island` 独立无边框面板，浮在菜单栏之上、刘海正中
-//!   （native 见 `crates/cuteui/.../window.m` 的 `create_cute_island_panel`）。
-//! - **无刘海就隐藏**：`WindowManager::notch_metrics()` 为 `None` 时绝不出现岛。
-//! - **单色图像，零颜色**：状态只用「形状 + 明暗/运动」表达——运行中=白点环旋转、等待=白点环冻结、
-//!   完成=白对勾、失败=白三角。符合用户硬性要求「这些不要有颜色，只是图像」。
-//! - **第 1 片就滚动播报**：折叠态用 [`AutoScrollTextElement`] 播报优先级最高的会话标题，超长自动滚动；
-//!   多条时右侧给「+N」计数。
-//! - **可悬停 / 点击展开**：悬停展开成列表（每条一行：单色状态图形 + 标题），离开折叠；点击钉住。
+//! 交互模型（用户 2026-11-14 敲定）：
+//! - **不点开 = 通知**：岛平时不常驻。只有当某会话状态**发生变化**（开始运行 / 等待确认 / 完成 /
+//!   失败）时，才在刘海处弹出一条通知，展示几秒后自动收起。
+//! - **点击 = 展开**：点一下岛展开全部活动会话（每条一行：agent 品牌图标 + 状态图形 + 标题）。
+//!   再点一下收起。
+//! - **无硬件刘海**：`WindowManager::notch_metrics()` 为 `None` → 岛整个不出现。
+//! - **单色图像，零颜色**：状态只用「形状 + 明暗/运动」——运行中=白点环旋转、等待=白点环冻结、
+//!   完成=白对勾、失败=白三角；agent 品牌图标也走单色白（遵守「状态/图标不染色」硬约束，
+//!   靠不同 logo 形状打破单调）。
 //!
 //! 取数走 [`collect_island_items`]——与横排/竖排页签共用单一取数源 `resolve_tab_status`，
-//! `agent_activity` 恒传 `false`：只有**可信**的插件/托管状态进岛，绝不虚报「运行中 +N」
-//! （正是用户看到的「+2 虚报」根因）。
+//! `agent_activity` 恒传 `false`：只有**可信**插件/托管状态进岛，绝不虚报「运行中 +N」。
 //!
-//! 动画为什么现在能成立（对比 P3a 应用内假岛）：`repaint_after` 会在**不重新 render** 的前提下
-//! 用**同一批 element 实例**重跑 layout/paint，所以 `RingElement` 用普通可变字段保存时间基准
-//! 即可逐帧推进；只有数据变化才 `notify`→重新 render。独立小窗有自己的 presenter，重绘代价与
-//! 主窗口无关，符合重绘纪律（项目记忆：多页签动画 × 高帧率曾把主线程打满）。
+//! 动画：`repaint_after` 用同一批 element 实例重跑 paint，`RingElement` 靠普通可变字段逐帧推进；
+//! 展开/折叠的窗口尺寸变化走 native `setFrame:animate:`（见 window.m `isIslandMode`），平滑形变。
 
+use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use cute_core::ui::appearance::Appearance;
@@ -31,9 +29,10 @@ use cuteui::elements::{
     SizeConstraint, Text,
 };
 use cuteui::platform::TerminationMode;
+use cuteui::r#async::{SpawnedFutureHandle, Timer};
 use cuteui::{
-    AddWindowOptions, AppContext, Entity, LayoutContext, ModelContext, PaintContext, SingletonEntity,
-    TypedActionView, View, ViewContext, WindowId,
+    AddWindowOptions, AppContext, Entity, EntityId, LayoutContext, ModelContext,
+    PaintContext, SingletonEntity, TypedActionView, View, ViewContext, WindowId,
 };
 use pathfinder_color::ColorU;
 use pathfinder_geometry::rect::RectF;
@@ -41,27 +40,26 @@ use pathfinder_geometry::vector::{vec2f, Vector2F};
 
 use crate::ai::agent_status::{collect_island_items, IslandItem, TabAgentStatus};
 
-/// 折叠态高度（pt）。宽度按内容自适应（见 `collapsed_width`），避免定宽留白显丑。
+/// 折叠态（通知）高度。
 const COLLAPSED_HEIGHT: f32 = 24.;
-/// 折叠态宽度上下限（pt）：内容短则贴字收窄，超过上限则标题横向滚动播报。
+/// 通知横幅宽度上下限（pt）：按内容收窄，超长标题在横幅内横向滚动。
 const COLLAPSED_MIN_WIDTH: f32 = 132.;
 const COLLAPSED_MAX_WIDTH: f32 = 360.;
 /// 展开态宽度上下限 + 行高 + 最多展示条数。
 const EXPANDED_MIN_WIDTH: f32 = 200.;
 const EXPANDED_MAX_WIDTH: f32 = 420.;
 const ROW_HEIGHT: f32 = 24.;
-const MAX_EXPANDED_ROWS: usize = 6;
-/// 状态图形尺寸（点环 / 对勾 / 三角）。
+const MAX_EXPANDED_ROWS: usize = 8;
+/// 状态图形 / agent 品牌图标尺寸。
 const GLYPH_SIZE: f32 = 16.;
-/// agent 品牌图标尺寸（行首 logo）。
 const LOGO_SIZE: f32 = 14.;
-/// 品牌图标与状态图形之间的间距。
 const LOGO_GAP: f32 = 4.;
 const PAD_X: f32 = 12.;
-/// 图形与文字、条目之间的间距。
 const GAP: f32 = 8.;
-/// 播报文字字号。
 const TICKER_FONT_SIZE: f32 = 13.;
+
+/// 通知展示多久后自动收起（不展开时）。
+const DISMISS_AFTER: Duration = Duration::from_secs(6);
 
 /// 岛内统一亮色（白）。所有图形只用这一种颜色，靠明暗与运动区分状态。
 fn mono_white() -> ColorU {
@@ -73,18 +71,46 @@ fn pill_bg() -> ColorU {
 }
 /// 点环旋转重绘间隔（ms），约 25fps。
 const RING_REPAINT_MS: u64 = 40;
-/// 点环参数（与 `tab.rs` 页签点环同形，保证视觉一致）。
 const RING_DOT_COUNT: usize = 8;
 const RING_CYCLE_MS: f32 = 1000.;
 
-/// 粗略估算一行文本的像素宽（CJK 按整宽、拉丁按半宽），用于把岛宽收到贴合内容。
-/// 只用于「选窗口宽度」，实际排版仍以 element 测量为准；估算偏保守（宁可略宽）。
+/// 岛当前该怎么画。
+enum IslandMode {
+    /// 不显示（无通知且未展开）。
+    Hidden,
+    /// 折叠：一条通知横幅。
+    Notification(Box<IslandItem>),
+    /// 展开：全部会话列表。
+    Expanded(Vec<IslandItem>),
+}
+
+/// 会触发通知的状态（其余不算「动作变化」）。
+fn is_notify(status: &TabAgentStatus) -> bool {
+    match status {
+        TabAgentStatus::Working { .. } | TabAgentStatus::Waiting | TabAgentStatus::Done
+        | TabAgentStatus::Failed => true,
+        TabAgentStatus::Idle => false,
+    }
+}
+
+/// 通知内多条变化时的优先级：待确认 > 失败 > 运行中 > 完成。
+fn notify_priority(status: &TabAgentStatus) -> u8 {
+    match status {
+        TabAgentStatus::Waiting => 0,
+        TabAgentStatus::Failed => 1,
+        TabAgentStatus::Working { .. } => 2,
+        TabAgentStatus::Done => 3,
+        TabAgentStatus::Idle => 4,
+    }
+}
+
+/// 粗略估算一行文本像素宽（CJK 整宽、拉丁半宽），用于把岛宽收到贴合内容。
 fn est_text_width(text: &str, px: f32) -> f32 {
     text.chars()
         .map(|c| {
             let u = c as u32;
             if u >= 0x2E80 {
-                px // CJK / 假名 / 韩文等整宽
+                px
             } else {
                 px * 0.56
             }
@@ -92,8 +118,7 @@ fn est_text_width(text: &str, px: f32) -> f32 {
         .sum()
 }
 
-/// 行首组合（`[品牌图标][状态图形]`）占用的宽度：有 logo 时 = LOGO_SIZE+LOGO_GAP+GLYPH_SIZE，
-/// 无 logo 时 = GLYPH_SIZE。宽度估算与 `leading()` 渲染必须一致，否则留白/裁切。
+/// 行首组合（`[品牌图标][状态图形]`）宽度，须与 `leading()` 渲染一致。
 fn leading_width(item: &IslandItem) -> f32 {
     if item.agent_icon.is_some() {
         LOGO_SIZE + LOGO_GAP + GLYPH_SIZE
@@ -102,21 +127,18 @@ fn leading_width(item: &IslandItem) -> f32 {
     }
 }
 
-/// 折叠态自适应宽度：`[品牌图标][环] 标题 [+N]`，夹在 [min,max]。
-fn collapsed_width(items: &[IslandItem]) -> f32 {
-    let first = &items[0];
-    let tw = est_text_width(&first.title, TICKER_FONT_SIZE);
-    let rest = items.len().saturating_sub(1);
-    let plus = if rest > 0 {
-        est_text_width(&format!("+{}", rest), TICKER_FONT_SIZE) + GAP
-    } else {
-        0.0
-    };
-    let w = PAD_X * 2.0 + leading_width(first) + GAP + tw + plus;
+/// 折叠通知宽度：`[品牌图标][环] 标题`，夹在 [min,max]。
+fn notification_width(item: &IslandItem) -> f32 {
+    let w = PAD_X * 2.0 + leading_width(item) + GAP + est_text_width(&item.title, TICKER_FONT_SIZE);
     w.clamp(COLLAPSED_MIN_WIDTH, COLLAPSED_MAX_WIDTH)
 }
 
-/// 展开态自适应宽度：取最宽一行，夹在 [min,max]。
+/// 通知里标题可占用的最大宽度（超出即横向滚动播报）。
+fn notification_ticker_max(item: &IslandItem) -> f32 {
+    (notification_width(item) - PAD_X * 2.0 - leading_width(item) - GAP).max(40.0)
+}
+
+/// 展开态宽度：取最宽一行，夹在 [min,max]。
 fn expanded_width(items: &[IslandItem]) -> f32 {
     let shown = items.len().min(MAX_EXPANDED_ROWS);
     let mut max_w: f32 = 0.0;
@@ -131,31 +153,20 @@ fn expanded_width(items: &[IslandItem]) -> f32 {
     max_w.clamp(EXPANDED_MIN_WIDTH, EXPANDED_MAX_WIDTH)
 }
 
-/// 折叠态里标题可占用的最大宽度（超出即横向滚动播报）。
-fn collapsed_ticker_max(items: &[IslandItem]) -> f32 {
-    let first = &items[0];
-    let rest = items.len().saturating_sub(1);
-    let plus = if rest > 0 {
-        est_text_width(&format!("+{}", rest), TICKER_FONT_SIZE) + GAP
-    } else {
-        0.0
-    };
-    (collapsed_width(items) - PAD_X * 2.0 - leading_width(first) - GAP - plus).max(40.0)
-}
-
-/// 岛 pill 尺寸（折叠/展开），控制器与视图共用同一套几何，避免漂移。
-fn pill_size(expanded: bool, items: &[IslandItem]) -> (f32, f32) {
-    if expanded {
-        let rows = items.len().min(MAX_EXPANDED_ROWS)
-            + if items.len() > MAX_EXPANDED_ROWS { 1 } else { 0 };
-        (expanded_width(items), 8. + rows as f32 * ROW_HEIGHT)
-    } else {
-        (collapsed_width(items), COLLAPSED_HEIGHT)
+/// 岛 pill 尺寸（依模式），控制器与视图共用同一套几何，避免漂移。
+fn pill_size(mode: &IslandMode) -> (f32, f32) {
+    match mode {
+        IslandMode::Hidden => (COLLAPSED_MIN_WIDTH, COLLAPSED_HEIGHT),
+        IslandMode::Notification(item) => (notification_width(item), COLLAPSED_HEIGHT),
+        IslandMode::Expanded(items) => {
+            let rows = items.len().min(MAX_EXPANDED_ROWS)
+                + if items.len() > MAX_EXPANDED_ROWS { 1 } else { 0 };
+            (expanded_width(items), 8. + rows.max(1) as f32 * ROW_HEIGHT)
+        }
     }
 }
 
 /// 单色白点环 element：`spinning=true` 逐帧推进相位（运行中），否则静态 3 亮（等待/冻结）。
-/// 用普通可变字段保存时间基准：`repaint_after` 复用同一实例重跑 paint，故能逐帧动画。
 struct RingElement {
     spinning: bool,
     start: Option<Instant>,
@@ -192,7 +203,6 @@ impl Element for RingElement {
         self.origin = Some(Point::from_vec2f(origin, ctx.scene.z_index()));
         let s = self.resolved.map(|v| v.x()).unwrap_or(GLYPH_SIZE);
 
-        // 相位：旋转态按自 start 起的时间推进并自续重绘；冻结态恒定。
         let phase = if self.spinning {
             let start = *self.start.get_or_insert_with(Instant::now);
             let elapsed = start.elapsed().as_millis() as f32;
@@ -214,7 +224,6 @@ impl Element for RingElement {
             let y = cy + radius * angle.sin() - dot_d / 2.;
 
             let opacity = if self.spinning {
-                // 彗尾：头部最亮、尾部渐暗。
                 let raw = i as f32 - phase * RING_DOT_COUNT as f32;
                 let dist = raw.abs().min(RING_DOT_COUNT as f32 - raw.abs());
                 match dist as usize {
@@ -225,7 +234,6 @@ impl Element for RingElement {
                     _ => 0.25,
                 }
             } else {
-                // 冻结：3 亮（全白）5 暗（中灰），静态不吃重绘。
                 if i < 3 {
                     1.0
                 } else {
@@ -263,24 +271,20 @@ impl Element for RingElement {
     }
 }
 
-/// 折叠 / 展开切换动作（由 `EventHandler` 派发到本视图）。
+/// 点击展开/收起动作（由 `EventHandler` 派发到本视图）。
 #[derive(Clone, Debug)]
 pub enum IslandAction {
-    HoverIn,
-    HoverOut,
-    TogglePin,
+    ToggleExpand,
 }
 
-/// 岛窗口的根视图。渲染完全自包含，状态取自身 + [`SessionIslandController`]。
+/// 岛窗口的根视图。渲染完全自包含，模式取自身 + [`SessionIslandController`]。
 pub struct SessionIslandView {
-    /// 折叠态滚动播报的跨帧状态（缓存 laid-out line）。
     scroll_state: AutoScrollTextStateHandle,
 }
 
 impl SessionIslandView {
     fn new(ctx: &mut ViewContext<Self>) -> Self {
-        // 观察控制器：数据变化（控制器 notify）→ 本 island 窗口重渲染（展示最新条目）。
-        // 展开/折叠靠尺寸变化本身触发重绘，不依赖这里。
+        // 观察控制器：模式/数据变化 → 本 island 窗口重渲染。
         let controller = SessionIslandController::handle(ctx);
         ctx.observe(&controller, |_, _, ctx| ctx.notify());
 
@@ -296,22 +300,17 @@ impl SessionIslandView {
             TabAgentStatus::Waiting => RingElement::new(false).finish(),
             TabAgentStatus::Done => mono_icon(Icon::Check),
             TabAgentStatus::Failed => mono_icon(Icon::Triangle),
-            // Idle 不进岛；兜底用冻结环。
             TabAgentStatus::Idle => RingElement::new(false).finish(),
         }
     }
 
-    /// 行首组合：`[agent 品牌图标] [状态图形]`。品牌图标取该会话 agent 的 logo（单色白，
-    /// 与状态一样不上品牌色，遵守「状态不染色」硬约束，但不同 agent 的 logo 形状本身就打破了单调）；
-    /// 无授权素材的 agent 则省略品牌图标，只留状态图形。
+    /// 行首组合：`[agent 品牌图标] [状态图形]`。品牌图标单色白（不随状态染色）。
     fn leading(item: &IslandItem) -> Box<dyn Element> {
         let mut row = Flex::row()
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
-            .with_spacing(4.);
+            .with_spacing(LOGO_GAP);
         if let Some(icon) = item.agent_icon {
-            let logo = icon
-                .to_cuteui_icon(ThemeFill::Solid(mono_white()))
-                .finish();
+            let logo = icon.to_cuteui_icon(ThemeFill::Solid(mono_white())).finish();
             row.add_child(
                 ConstrainedBox::new(logo)
                     .with_width(LOGO_SIZE)
@@ -323,16 +322,15 @@ impl SessionIslandView {
         row.finish()
     }
 
-    fn render_collapsed(&self, items: &[IslandItem], app: &AppContext) -> Box<dyn Element> {
+    /// 折叠通知：`[品牌图标][环] 标题`（标题超长则横向滚动）。
+    fn render_notification(&self, item: &IslandItem, app: &AppContext) -> Box<dyn Element> {
         let font = Appearance::as_ref(app).ui_font_family();
-        let first = &items[0];
-
         let mut row = Flex::row()
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
             .with_spacing(GAP);
-        row.add_child(Self::leading(first));
+        row.add_child(Self::leading(item));
         let ticker = AutoScrollTextElement::new(
-            first.title.clone(),
+            item.title.clone(),
             font,
             TICKER_FONT_SIZE,
             mono_white(),
@@ -341,23 +339,16 @@ impl SessionIslandView {
         .finish();
         row.add_child(
             ConstrainedBox::new(ticker)
-                .with_max_width(collapsed_ticker_max(items))
+                .with_max_width(notification_ticker_max(item))
                 .finish(),
         );
-        let rest = items.len().saturating_sub(1);
-        if rest > 0 {
-            row.add_child(
-                Text::new_inline(format!("+{rest}"), font, TICKER_FONT_SIZE)
-                    .with_color(mono_white())
-                    .finish(),
-            );
-        }
         Container::new(row.finish())
             .with_padding_left(PAD_X)
             .with_padding_right(PAD_X)
             .finish()
     }
 
+    /// 展开列表：每条一行 `[品牌图标][状态图形] 标题`，最多 `MAX_EXPANDED_ROWS` 条。
     fn render_expanded(&self, items: &[IslandItem], app: &AppContext) -> Box<dyn Element> {
         let font = Appearance::as_ref(app).ui_font_family();
         let mut col = Flex::column()
@@ -415,46 +406,34 @@ impl View for SessionIslandView {
 
     fn render(&self, app: &AppContext) -> Box<dyn Element> {
         let controller = SessionIslandController::as_ref(app);
-        let items = controller.snapshot();
-        if items.is_empty() {
-            // 理论上有活动会话才会开窗；兜底画空。
+        let mode = controller.mode();
+
+        // 内容（依模式）；Hidden 时窗口本应已关，兜底画空。
+        let content: Option<Box<dyn Element>> = match &mode {
+            IslandMode::Hidden => None,
+            IslandMode::Notification(item) => Some(self.render_notification(item, app)),
+            IslandMode::Expanded(items) => Some(self.render_expanded(items, app)),
+        };
+        let Some(content) = content else {
             return Empty::new().finish();
-        }
-        let expanded = controller.is_expanded();
-        let content = if expanded {
-            self.render_expanded(&items, app)
-        } else {
-            self.render_collapsed(&items, app)
         };
 
         // 把内容撑成 pill 精确尺寸（窗口尺寸由控制器 pill_rect 设为同一值），居中填充。
-        let (w, h) = pill_size(expanded, &items);
+        let (w, h) = pill_size(&mode);
+        let expanded = matches!(mode, IslandMode::Expanded(_));
         let sized = ConstrainedBox::new(Align::new(content).finish())
             .with_width(w)
             .with_height(h)
             .finish();
-
-        // 真·胶囊：圆角 = 高度/2（折叠态两端全圆），展开态用稍小的固定圆角更像卡片。
         let radius = if expanded { 14. } else { h / 2. };
         let pill = Container::new(sized)
             .with_background(Fill::Solid(pill_bg()))
             .with_corner_radius(CornerRadius::with_all(Radius::Pixels(radius)));
 
-        // 悬停/点击 → 派发到本视图 handle_action，由它切换控制器展开态并重排。
+        // 点击 → 展开/收起（通知态点一下看全部，展开态点一下收起）。
         EventHandler::new(pill.finish())
-            .on_mouse_in(
-                |ctx, _, _| {
-                    ctx.dispatch_typed_action(IslandAction::HoverIn);
-                    DispatchEventResult::StopPropagation
-                },
-                None,
-            )
-            .on_mouse_out(|ctx, _, _| {
-                ctx.dispatch_typed_action(IslandAction::HoverOut);
-                DispatchEventResult::StopPropagation
-            })
             .on_left_mouse_down(|ctx, _, _| {
-                ctx.dispatch_typed_action(IslandAction::TogglePin);
+                ctx.dispatch_typed_action(IslandAction::ToggleExpand);
                 DispatchEventResult::StopPropagation
             })
             .finish()
@@ -465,145 +444,149 @@ impl TypedActionView for SessionIslandView {
     type Action = IslandAction;
 
     fn handle_action(&mut self, action: &IslandAction, ctx: &mut ViewContext<Self>) {
-        // 把展开意图交给控制器（它负责状态 + 窗口几何）。
-        SessionIslandController::handle(ctx).update(ctx, |controller, ctx| match action {
-            IslandAction::HoverIn => controller.set_hover(true, ctx),
-            IslandAction::HoverOut => controller.set_hover(false, ctx),
-            IslandAction::TogglePin => controller.toggle_pin(ctx),
-        });
-        // 显式重绘本 island 视图：展开↔折叠会换内容布局，尺寸变化通常已触发，但 notify
-        // 兜底保证内容立刻切到折叠/展开态（不依赖 native resize 是否带来一次重绘）。
-        ctx.notify();
+        match action {
+            IslandAction::ToggleExpand => {
+                SessionIslandController::handle(ctx).update(ctx, |c, ctx| c.toggle_expand(ctx));
+                ctx.notify();
+            }
+        }
     }
 }
 
-/// 岛控制器单例：订阅 agent 事件，负责取数 + 开/关/重排 island 窗口。
-///
-/// 生命周期：items 非空且存在硬件 notch → 确保窗口开着（折叠态几何）；items 为空或无 notch →
-/// 关窗。悬停/点击只改展开态并 `set_window_bounds` 重排；尺寸变化即触发 island 视图重渲染。
-/// 数据变化通过 `ModelContext::notify` 唤醒观察它的 island 视图重绘（见 [`SessionIslandView::new`]）。
+/// 岛控制器单例：订阅 agent 事件，做**状态变化 diff** → 弹通知；负责开/关/重排 island 窗口。
 pub struct SessionIslandController {
+    /// 当前所有活动会话（展开列表用）。
     items: Vec<IslandItem>,
-    window_id: Option<WindowId>,
+    /// 上一帧每个会话的状态，用于 diff 出「动作变化」。
+    prev: HashMap<EntityId, TabAgentStatus>,
+    /// 折叠态正在播报的通知条目。
+    notification: Option<IslandItem>,
+    /// 是否展开（点击切换）。
     expanded: bool,
-    pinned: bool,
-    hovering: bool,
+    window_id: Option<WindowId>,
+    dismiss_handle: Option<SpawnedFutureHandle>,
+    /// 调试自检：合成条目缓存（key 稳定，避免每次 refresh 都判定为「变化」而重置收起计时）。
+    demo_cache: Option<Vec<IslandItem>>,
 }
 
 impl SessionIslandController {
     pub fn new(ctx: &mut ModelContext<Self>) -> Self {
-        // 订阅三条 agent 状态事件流：任一变化 → 重算 + 通知观察者（island 视图）。
         let sessions = crate::terminal::cli_agent_sessions::CLIAgentSessionsModel::handle(ctx);
-        ctx.subscribe_to_model(&sessions, |me, _e, ctx| {
-            me.refresh(ctx);
-            ctx.notify();
-        });
+        ctx.subscribe_to_model(&sessions, |me, _e, ctx| me.refresh(ctx));
         let history = crate::ai::blocklist::BlocklistAIHistoryModel::handle(ctx);
-        ctx.subscribe_to_model(&history, |me, _e, ctx| {
-            me.refresh(ctx);
-            ctx.notify();
-        });
+        ctx.subscribe_to_model(&history, |me, _e, ctx| me.refresh(ctx));
         let latch = crate::ai::agent_status::AgentTabLatchModel::handle(ctx);
-        ctx.subscribe_to_model(&latch, |me, _e, ctx| {
-            me.refresh(ctx);
-            ctx.notify();
-        });
+        ctx.subscribe_to_model(&latch, |me, _e, ctx| me.refresh(ctx));
 
         Self {
             items: Vec::new(),
-            window_id: None,
+            prev: HashMap::new(),
+            notification: None,
             expanded: false,
-            pinned: false,
-            hovering: false,
+            window_id: None,
+            dismiss_handle: None,
+            demo_cache: None,
         }
     }
 
-    /// 启动后首帧同步（此时主窗口已建，可安全开窗）。由 `launch()` 调用。
+    /// 启动后首帧同步（主窗口已建，可安全开窗）。由 `launch()` 调用。
     pub fn sync_initial(ctx: &mut AppContext) {
         let handle = SessionIslandController::handle(ctx);
-        handle.update(ctx, |me, ctx| {
-            me.refresh(ctx);
-            ctx.notify();
-        });
+        handle.update(ctx, |me, ctx| me.refresh(ctx));
     }
 
-    /// 重算 items，并据 notch / items 是否为空决定开、关、重排岛窗口。
-    fn refresh(&mut self, ctx: &mut AppContext) {
-        self.items = collect_island_items(ctx);
+    /// 重算 + diff：状态变化 → 折叠弹通知；展开态则实时更新列表。
+    fn refresh(&mut self, ctx: &mut ModelContext<Self>) {
+        let mut new_items = collect_island_items(ctx);
 
-        // 仅调试可见的自检注入：`CUTE_ISLAND_DEMO=1` 时塞几条合成条目，好让岛在没有真实
-        // agent 会话的开发机上也能出现，便于逐像素核对位置/单色/滚动/展开。
-        // 双重门禁：`debug_assertions`（release 包不含）+ 显式环境变量。绝不影响线上行为。
-        if cfg!(debug_assertions) && std::env::var("CUTE_ISLAND_DEMO").is_ok() {
-            self.seed_demo_items();
+        // 仅调试可见的自检注入：`CUTE_ISLAND_DEMO=1` 时塞合成条目（缓存一次 → key 稳定，
+        // 首帧判定为「变化」弹通知，之后不重复触发，可验证自动收起）。release 构建不含。
+        #[cfg(debug_assertions)]
+        if std::env::var("CUTE_ISLAND_DEMO").is_ok() {
+            if self.demo_cache.is_none() {
+                self.demo_cache = Some(demo_items());
+            }
+            new_items = self.demo_cache.clone().unwrap_or_default();
         }
 
-        let notch = ctx.windows().notch_metrics();
-        match notch {
-            None => self.close_window(ctx),
-            Some(n) => {
-                if self.items.is_empty() {
-                    self.close_window(ctx);
-                } else if self.window_id.is_none() {
-                    self.open_window(ctx, n);
-                } else {
-                    self.apply_current_bounds(ctx, n);
-                }
+        // diff：找出「状态相对上一帧发生变化、且值得通知」的条目。
+        let mut changed: Vec<IslandItem> = Vec::new();
+        for item in &new_items {
+            let prev_status = self.prev.get(&item.key).copied();
+            if is_notify(&item.status) && prev_status != Some(item.status) {
+                changed.push(item.clone());
             }
         }
-    }
+        changed.sort_by_key(|i| notify_priority(&i.status));
 
-    /// 调试自检：注入覆盖四种状态的合成条目（运行中/等待/完成/失败 + 一条长标题测滚动）。
-    #[cfg(debug_assertions)]
-    fn seed_demo_items(&mut self) {
-        if !self.items.is_empty() {
+        self.items = new_items;
+        self.prev = self
+            .items
+            .iter()
+            .map(|i| (i.key, i.status))
+            .collect();
+
+        // 无硬件刘海 → 彻底隐藏。
+        let notch = match ctx.windows().notch_metrics() {
+            Some(n) => n,
+            None => {
+                self.hide(ctx);
+                return;
+            }
+        };
+
+        if self.expanded {
+            // 展开态：列表随数据实时更新（不弹通知、不自动收起）。
+            if self.items.is_empty() {
+                self.expanded = false;
+                self.hide(ctx);
+            } else {
+                self.ensure_window(ctx, notch);
+                self.apply_bounds(ctx, notch);
+                ctx.notify();
+            }
             return;
         }
-        use cute_core::ui::icons::Icon;
-        self.items = vec![
-            IslandItem {
-                title: "等待确认：是否允许写入 config".to_string(),
-                status: TabAgentStatus::Waiting,
-                agent_icon: Some(Icon::ClaudeLogo),
-            },
-            IslandItem {
-                title: "重构渲染层与页签状态收敛".to_string(),
-                status: TabAgentStatus::Working { spinning: true },
-                agent_icon: Some(Icon::QoderLogo),
-            },
-            IslandItem {
-                title: "已生成改动摘要".to_string(),
-                status: TabAgentStatus::Done,
-                agent_icon: Some(Icon::OpenAILogo),
-            },
-            IslandItem {
-                title: "命令失败：cargo test exit 101".to_string(),
-                status: TabAgentStatus::Failed,
-                agent_icon: Some(Icon::GeminiLogo),
-            },
-            IslandItem {
-                title: "超长标题用于验证折叠态横向滚动播报：这个会话的名字故意取得非常长".to_string(),
-                status: TabAgentStatus::Working { spinning: true },
-                agent_icon: Some(Icon::Terminal),
-            },
-        ];
+
+        // 折叠态：仅在有新变化时弹通知。
+        if let Some(top) = changed.first() {
+            self.notification = Some(top.clone());
+            self.ensure_window(ctx, notch);
+            self.apply_bounds(ctx, notch);
+            self.schedule_dismiss(ctx);
+            ctx.notify();
+        }
     }
 
-    /// Release 构建：岛自检注入恒为空操作（配合调用点的 `cfg!(debug_assertions)` 双保险）。
-    #[cfg(not(debug_assertions))]
-    fn seed_demo_items(&mut self) {}
+    /// 点击切换展开/收起。
+    fn toggle_expand(&mut self, ctx: &mut ModelContext<Self>) {
+        let Some(notch) = ctx.windows().notch_metrics() else {
+            return;
+        };
+        self.expanded = !self.expanded;
+        if self.expanded {
+            // 展开：取消自动收起，确保窗口在，显示全部。
+            self.cancel_dismiss();
+            self.ensure_window(ctx, notch);
+            self.apply_bounds(ctx, notch);
+        } else {
+            // 收起：回到「通知/隐藏」——直接收起窗口，等下一次变化再弹。
+            self.notification = None;
+            self.hide(ctx);
+        }
+        ctx.notify();
+    }
 
-    fn open_window(&mut self, ctx: &mut AppContext, notch: (f32, f32, f32)) {
-        self.expanded = false;
-        self.hovering = false;
-        self.pinned = false;
+    fn ensure_window(&mut self, ctx: &mut ModelContext<Self>, notch: (f32, f32, f32)) {
+        if self.window_id.is_some() {
+            return;
+        }
         let rect = self.pill_rect(notch, ctx);
         let (id, _) = ctx.add_window(
             AddWindowOptions {
                 window_style: cuteui::platform::WindowStyle::Island,
                 window_bounds: cuteui::platform::WindowBounds::ExactPosition(rect),
                 title: Some("Cute 灵动岛".to_owned()),
-                // 岛不参与「新建窗口用上次位置」的逻辑。
                 anchor_new_windows_from_closed_position:
                     cuteui::NextNewWindowsHasThisWindowsBoundsUponClose::No,
                 ..Default::default()
@@ -613,63 +596,66 @@ impl SessionIslandController {
         self.window_id = Some(id);
     }
 
-    fn close_window(&mut self, ctx: &mut AppContext) {
-        if let Some(id) = self.window_id.take() {
-            ctx.windows().close_window(id, TerminationMode::ForceTerminate);
-        }
-        self.expanded = false;
-        self.hovering = false;
-        self.pinned = false;
-    }
-
-    fn apply_current_bounds(&self, ctx: &mut AppContext, notch: (f32, f32, f32)) {
+    fn apply_bounds(&self, ctx: &mut ModelContext<Self>, notch: (f32, f32, f32)) {
         if let Some(id) = self.window_id {
             let rect = self.pill_rect(notch, ctx);
             ctx.windows().set_window_bounds(id, rect);
         }
     }
 
-    /// 把 pill 居中于刘海。坐标系约定与 quake 顶边贴靠完全一致：
-    /// `active_display_bounds()` 返回的 RectF 里 `origin.y()` 就是「屏幕顶」，
-    /// 窗口从顶边向下铺 `size.y`；x 取显示区水平居中。用 `screen_width` 手算负 y 会把
-    /// 岛放到屏幕底部（实测踩过这个坑），必须用 display bounds 的顶边。
+    fn hide(&mut self, ctx: &mut ModelContext<Self>) {
+        self.cancel_dismiss();
+        self.notification = None;
+        if let Some(id) = self.window_id.take() {
+            ctx.windows().close_window(id, TerminationMode::ForceTerminate);
+        }
+    }
+
+    /// 把 pill 居中于刘海，顶边贴「刘海下沿」（避开硬件挖孔）。坐标约定同 quake Top：
+    /// `active_display_bounds().origin().y()` 是屏幕顶，加正量向下。
     fn pill_rect(&self, notch: (f32, f32, f32), ctx: &AppContext) -> RectF {
         let (notch_top, _left_width, _screen_width) = notch;
-        let (w, h) = pill_size(self.expanded, &self.items);
+        let (w, h) = pill_size(&self.mode());
         let display = ctx.windows().active_display_bounds();
         let x = display.origin().x() + (display.size().x() - w) / 2.;
-        // 顶边贴「刘海下沿」而非屏幕顶：刘海是硬件挖孔（永远全黑、无像素），岛若压在挖孔上
-        // 会被裁掉、看着像「在岛后面」。往下让开 notch_top，岛完整落在菜单栏/桌面区。
-        // 坐标约定同 quake：`display.origin().y()` 是屏幕顶，加正量向下（值变不负）。
         let y = display.origin().y() + notch_top;
         RectF::new(vec2f(x, y), vec2f(w, h))
     }
 
-    fn set_hover(&mut self, hovering: bool, ctx: &mut AppContext) {
-        if self.hovering == hovering {
-            return;
-        }
-        self.hovering = hovering;
-        self.expanded = self.pinned || hovering;
-        if let Some(n) = ctx.windows().notch_metrics() {
-            self.apply_current_bounds(ctx, n);
-        }
-    }
-
-    fn toggle_pin(&mut self, ctx: &mut AppContext) {
-        self.pinned = !self.pinned;
-        self.expanded = self.pinned || self.hovering;
-        if let Some(n) = ctx.windows().notch_metrics() {
-            self.apply_current_bounds(ctx, n);
+    fn mode(&self) -> IslandMode {
+        if self.expanded {
+            IslandMode::Expanded(self.items.clone())
+        } else if let Some(n) = self.notification.clone() {
+            IslandMode::Notification(Box::new(n))
+        } else {
+            IslandMode::Hidden
         }
     }
 
-    pub fn snapshot(&self) -> Vec<IslandItem> {
-        self.items.clone()
+    fn schedule_dismiss(&mut self, ctx: &mut ModelContext<Self>) {
+        self.cancel_dismiss();
+        self.dismiss_handle = Some(ctx.spawn(
+            async move {
+                Timer::after(DISMISS_AFTER).await;
+            },
+            |me, _out: (), ctx| {
+                me.dismiss_handle = None;
+                // 只在仍折叠时自动收起；展开态不动。
+                if !me.expanded {
+                    me.notification = None;
+                    if let Some(id) = me.window_id.take() {
+                        ctx.windows().close_window(id, TerminationMode::ForceTerminate);
+                    }
+                    ctx.notify();
+                }
+            },
+        ));
     }
 
-    pub fn is_expanded(&self) -> bool {
-        self.expanded
+    fn cancel_dismiss(&mut self) {
+        if let Some(handle) = self.dismiss_handle.take() {
+            handle.abort();
+        }
     }
 }
 
@@ -681,11 +667,50 @@ impl SingletonEntity for SessionIslandController {}
 
 /// 白色单色图标（对勾 / 三角），尺寸与点环一致。
 fn mono_icon(icon: Icon) -> Box<dyn Element> {
-    let glyph = icon
-        .to_cuteui_icon(ThemeFill::Solid(mono_white()))
-        .finish();
+    let glyph = icon.to_cuteui_icon(ThemeFill::Solid(mono_white())).finish();
     ConstrainedBox::new(glyph)
         .with_width(GLYPH_SIZE)
         .with_height(GLYPH_SIZE)
         .finish()
+}
+
+/// 调试自检：合成覆盖四种状态 + 一条超长标题的条目（各带不同 agent logo）。
+/// 每次调用给新 `key`，故首帧即被判定为「变化」→ 弹通知。仅 debug 构建编入。
+#[cfg(debug_assertions)]
+fn demo_items() -> Vec<IslandItem> {
+    [
+        (
+            "等待确认：是否允许写入 config",
+            TabAgentStatus::Waiting,
+            Icon::ClaudeLogo,
+        ),
+        (
+            "重构渲染层与页签状态收敛",
+            TabAgentStatus::Working { spinning: true },
+            Icon::QoderLogo,
+        ),
+        (
+            "已生成改动摘要",
+            TabAgentStatus::Done,
+            Icon::OpenAILogo,
+        ),
+        (
+            "命令失败：cargo test exit 101",
+            TabAgentStatus::Failed,
+            Icon::GeminiLogo,
+        ),
+        (
+            "超长标题用于验证折叠态横向滚动播报：这个会话的名字故意取得非常长用来触发滚动",
+            TabAgentStatus::Working { spinning: true },
+            Icon::Terminal,
+        ),
+    ]
+    .into_iter()
+    .map(|(title, status, logo)| IslandItem {
+        key: EntityId::new(),
+        title: title.to_string(),
+        status,
+        agent_icon: Some(logo),
+    })
+    .collect()
 }
