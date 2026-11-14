@@ -191,17 +191,41 @@ impl ExternalAgentCache {
     /// 用于页签标题：`claude -r <session_id>` 恢复的会话在 CLI 空闲时
     /// 拿不到插件事件，从扫描缓存反查会话名。
     /// O(1) 查二级索引，不线性扫全部会话。
+    ///
+    /// 先读 [`STICKY_SESSION_TITLE`]（已定名的稳定真源），再读二级索引：
+    /// 索引每 30s 全量重扫时整表重建、且渲染路径 try_lock 会失败，直接以它
+    /// 为准会让页签在「已经定过名」之后又退回每轮原始 prompt，看起来就是
+    /// 「会话名提炼出来还在变」。
     pub fn session_title_by_id(&self, session_id: &str) -> Option<String> {
-        let guard = match self.title_by_session_id.try_lock() {
-            Ok(g) => g,
+        self.session_title_state_by_id(session_id)
+            .map(|(title, _)| title)
+    }
+
+    /// 同 [`Self::session_title_by_id`]，额外给出这条标题是不是 **AI 提炼名**
+    /// （true=最终名，false=真实但尚未提炼的过渡名）。分级由写入侧
+    /// [`record_sticky_session_title`] / [`apply_summarized_title`] 执行：过渡名只
+    /// 允许被提炼名升级一次，之后不再改动；读侧拿到名字即可直接用作页签标题，
+    /// 不必再降级到每轮原始 prompt 或目录名。
+    pub fn session_title_state_by_id(&self, session_id: &str) -> Option<(String, bool)> {
+        if let Some(state) = sticky_session_state_for(session_id) {
+            return Some(state);
+        }
+        match self.title_by_session_id.try_lock() {
+            Ok(guard) => guard
+                .get(session_id)
+                .cloned()
+                .filter(|t| !t.trim().is_empty())
+                // 只有真源里登记过的才算提炼名；索引单独命中说明还没定名。
+                .map(|title| (title, false)),
             // 渲染路径调用：锁被后台线程持有时跳过本帧，避免阻塞 UI。
-            Err(std::sync::TryLockError::WouldBlock) => return None,
-            Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner(),
-        };
-        guard
-            .get(session_id)
-            .cloned()
-            .filter(|t| !t.trim().is_empty())
+            Err(std::sync::TryLockError::WouldBlock) => None,
+            Err(std::sync::TryLockError::Poisoned(e)) => e
+                .into_inner()
+                .get(session_id)
+                .cloned()
+                .filter(|t: &String| !t.trim().is_empty())
+                .map(|title| (title, false)),
+        }
     }
 
     /// 增量更新索引单条（watcher 增量写回、总结回写后调用，避免整表重建）。
@@ -233,6 +257,66 @@ impl ExternalAgentCache {
 pub fn global_cache() -> &'static ExternalAgentCache {
     static CACHE: std::sync::OnceLock<ExternalAgentCache> = std::sync::OnceLock::new();
     CACHE.get_or_init(ExternalAgentCache::new)
+}
+
+/// 会话名的稳定真源：session_id → (已确定的会话名, 这条名字是不是 AI 提炼名)。
+///
+/// 为什么不能只靠 `title_by_session_id` 那份索引：
+/// - 索引每 30s 全量重扫时整表重建，内容跟着磁盘重新解析的结果走；
+/// - [`ExternalAgentCache::session_title_by_id`] 在渲染路径 try_lock，锁忙直接
+///   返回 None。
+/// 两条都会让页签在「会话名已经定过」之后又退回下一级兜底（每轮原始 prompt、
+/// 目录名），表现就是「名字抽象提炼出来还会再变」。这里只增不替：真实标题写进
+/// 来就锁住，AI 提炼名到位时升级替换一次，之后不再改动。
+///
+/// 做成进程级单例（与 [`global_cache`] 同一模式）：watcher 增量、30s 全量重扫、
+/// AI 总结回写三条写路径都只持有 `by_dir` / `title_index` 两个 Arc 克隆，收敛到
+/// 一处就不用改一圈函数签名。条目量级与索引相同（每个已定名的会话一条）。
+static STICKY_SESSION_TITLE: std::sync::OnceLock<Mutex<HashMap<String, (String, bool)>>> =
+    std::sync::OnceLock::new();
+
+fn sticky_session_store() -> &'static Mutex<HashMap<String, (String, bool)>> {
+    STICKY_SESSION_TITLE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// 记录「已经定下来的会话名」。空标题与 session_id 兜底名都不记录——那还不算
+/// 定过名，等捞到真实标题再锁。已锁定为 AI 提炼名的不再被原文截断标题覆盖
+/// （会话名一旦提炼出来就固定，这是本次缺陷的要求）；未锁定时允许更新，
+/// 覆盖「原文截断 → AI 提炼名」这唯一一次升级。
+fn record_sticky_session_title(session_id: &str, title: &str, is_summary: bool) {
+    if session_id.trim().is_empty() || title.trim().is_empty() {
+        return;
+    }
+    if title_is_fallback(title, session_id) {
+        return;
+    }
+    let mut guard = match sticky_session_store().lock() {
+        Ok(g) => g,
+        Err(e) => e.into_inner(),
+    };
+    if let Some((stuck, stuck_is_summary)) = guard.get(session_id) {
+        if *stuck_is_summary && !is_summary {
+            return;
+        }
+        if stuck == title && *stuck_is_summary == is_summary {
+            return;
+        }
+    }
+    guard.insert(session_id.to_string(), (title.to_string(), is_summary));
+}
+
+/// 读取已锁定的会话名及其形态（是否 AI 提炼名）。见 [`STICKY_SESSION_TITLE`]。
+fn sticky_session_state_for(session_id: &str) -> Option<(String, bool)> {
+    let guard = match sticky_session_store().try_lock() {
+        Ok(g) => g,
+        // 渲染路径调用：忙就跳过本帧，下一帧重试，绝不阻塞 UI。
+        Err(std::sync::TryLockError::WouldBlock) => return None,
+        Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner(),
+    };
+    guard
+        .get(session_id)
+        .filter(|(title, _)| !title.trim().is_empty())
+        .cloned()
 }
 
 impl ExternalAgentCache {
@@ -289,10 +373,14 @@ impl ExternalAgentCache {
             // 被长原文冲掉，二是每轮重扫都会再触发一次 claude -p 总结，
             // 进程堆积拖垮系统。写回前先收集旧缓存里已产出的标题状态
             // （是否总结过 / 是否已尝试过），合并保留。
-            let preserved: std::collections::HashMap<
-                (String, String),
-                (String, bool, bool),
-            > = {
+            //
+            // 保留判据与 watcher 增量合并统一为「缓存里已有真实（非 session_id
+            // 兜底）标题即锁定」：此前这里额外要求 `!needs_summary && retry==0`，
+            // 于是「尾部原文截断且还没总结」的会话不在保留之列，每次 30s 重扫
+            // 都会拿重新解析出的尾部消息覆盖标题——页签名会随最后一句话反复变，
+            // 正是用户报的「会话名定了还改」。needs_summary 改为原样继承，
+            // 只决定「还允不允许再提炼一次」。
+            let preserved: std::collections::HashMap<(String, String), (String, bool, bool, bool)> = {
                 let guard = match cache.lock() {
                     Ok(g) => g,
                     Err(e) => e.into_inner(),
@@ -300,7 +388,7 @@ impl ExternalAgentCache {
                 guard
                     .values()
                     .flatten()
-                    .filter(|s| !s.title_needs_summary && s.title_retry_count == 0)
+                    .filter(|s| !title_is_fallback(&s.title, &s.session_id))
                     .map(|s| {
                         (
                             (s.session_id.clone(), s.agent_type.clone()),
@@ -308,6 +396,7 @@ impl ExternalAgentCache {
                                 s.title.clone(),
                                 s.title_is_summary,
                                 s.title_summary_attempted,
+                                s.title_needs_summary,
                             ),
                         )
                     })
@@ -316,11 +405,12 @@ impl ExternalAgentCache {
             let mut result = result;
             for sessions in result.values_mut() {
                 for session in sessions.iter_mut() {
-                    if let Some((title, is_summary, attempted)) = preserved
-                        .get(&(session.session_id.clone(), session.agent_type.clone()))
+                    if let Some((title, is_summary, attempted, needs_summary)) =
+                        preserved.get(&(session.session_id.clone(), session.agent_type.clone()))
                     {
                         session.title = title.clone();
-                        session.title_needs_summary = false;
+                        session.title_needs_summary = *needs_summary;
+                        // 已有真实标题，不再需要「捞兜底名」的重试。
                         session.title_retry_count = 0;
                         session.title_is_summary = *is_summary;
                         session.title_summary_attempted = *attempted;
@@ -354,6 +444,13 @@ impl ExternalAgentCache {
                             .entry(session.session_id.clone())
                             .or_insert_with(|| session.title.clone());
                     }
+                    // 索引是每轮重扫重建的易失表，稳定真源要另存一份：
+                    // 已定名的会话写进 sticky，之后的降级/缺项都不会让页签改名。
+                    record_sticky_session_title(
+                        &session.session_id,
+                        &session.title,
+                        session.title_is_summary,
+                    );
                 }
                 drop(by_dir);
                 match title_index.lock() {
@@ -363,18 +460,20 @@ impl ExternalAgentCache {
             }
             // 对「标题取自尾部最新用户消息」的会话做 AI 总结，把长对话
             // 原文截断压成 ≤12 字标题（fail-open，失败保留原文截断）。
+            // 只挑还没尝试过总结的：needs_summary 现在会随重扫原样继承，
+            // 少了这道闸，总结失败的会话每 30s 就会被重新投一次 claude -p。
             let pending: Vec<(String, String, String)> = match cache.lock() {
                 Ok(g) => g
                     .values()
                     .flatten()
-                    .filter(|s| s.title_needs_summary)
+                    .filter(|s| s.title_needs_summary && !s.title_summary_attempted)
                     .map(|s| (s.session_id.clone(), s.agent_type.clone(), s.title.clone()))
                     .collect(),
                 Err(e) => e
                     .into_inner()
                     .values()
                     .flatten()
-                    .filter(|s| s.title_needs_summary)
+                    .filter(|s| s.title_needs_summary && !s.title_summary_attempted)
                     .map(|s| (s.session_id.clone(), s.agent_type.clone(), s.title.clone()))
                     .collect(),
             };
@@ -516,21 +615,34 @@ fn start_file_watcher(
                         })
                 });
                 let mut session = session;
-                if let Some((prev_title, prev_is_summary, prev_attempted)) = existing {
-                    if prev_is_summary {
-                        // 已总结过：保留总结短标题，不让本次重解析出的原文截断把它冲掉
-                        // （否则页签名会在总结完成后的下一次写盘又变回长原文）。
-                        session.title = prev_title;
-                        session.title_is_summary = true;
-                    } else if !title_is_fallback(&prev_title, &session.session_id) {
-                        // 「会话名一旦定了就不再变」：缓存里已有**真实**（非 session_id 兜底）
-                        // 标题时，锁定它——不让历史会话随着新写入的尾部最新消息反复改名。
-                        // 若这条旧标题是尾部原文截断、还没总结过（!prev_attempted），仍保留
-                        // 一次升级机会：把待总结标志打在旧标题上，交给下方总结线程处理。
-                        session.title = prev_title;
-                        session.title_needs_summary = !prev_attempted
-                            && session.title_needs_summary;
-                    }
+                // 「已定名」的两个来源：稳定真源（跨重扫/恢复都在），以及缓存里
+                // 该会话的上一次状态。任一给出真实（非 session_id 兜底）标题，本次
+                // 重解析结果就只用于升级、不用于改名——历史会话被 `claude -r` 恢复、
+                // 或缓存条目被重扫挪走时，都不能因为「本地没记录」而重新起一次名。
+                let stuck = sticky_session_state_for(&session.session_id);
+                let stuck_is_summary = stuck.as_ref().is_some_and(|(_, s)| *s);
+                let prev_is_summary = stuck_is_summary
+                    || existing.as_ref().is_some_and(|(_, summary, _)| *summary);
+                // 只见过真源、没见过缓存状态时：提炼名必然尝试过，原文名则还没。
+                let prev_attempted = existing
+                    .as_ref()
+                    .map(|(_, _, attempted)| *attempted)
+                    .unwrap_or(stuck_is_summary);
+                let established = stuck.map(|(title, _)| title).or_else(|| {
+                    existing.as_ref().and_then(|(title, _, _)| {
+                        (!title_is_fallback(title, &session.session_id)).then(|| title.clone())
+                    })
+                });
+                if let Some(prev_title) = established {
+                    session.title = prev_title;
+                    session.title_is_summary = prev_is_summary;
+                    // 名字已经定了，不再需要「兜底名重捞」。
+                    session.title_retry_count = 0;
+                    // 尾部原文截断且从未尝试过提炼时，保留一次升级机会。
+                    session.title_needs_summary =
+                        !prev_attempted && session.title_needs_summary && !prev_is_summary;
+                    session.title_summary_attempted = prev_attempted;
+                } else if let Some((_, _, prev_attempted)) = existing {
                     // 每个会话只尝试一次总结：失败也不随后续写盘反复重试，
                     // 否则活跃会话每写一行 JSONL 就 spawn 一个 claude -p，
                     // 进程堆积会拖垮系统（表现为运行一段时间后卡死）。
@@ -562,6 +674,13 @@ fn start_file_watcher(
                     &session.session_id,
                     &session.title,
                 );
+                // 同步稳定真源：这一步之后该会话的页签名就定了，之后即使
+                // 索引缺项/锁忙/重扫重新解析，页签也读回这个名字。
+                record_sticky_session_title(
+                    &session.session_id,
+                    &session.title,
+                    session.title_is_summary,
+                );
                 // 标题仍是尾部原文截断时，AI 总结成短标题（fail-open）。
                 // 放子线程跑：总结子进程最长 30s，同步跑会阻塞 watcher 事件循环，
                 // 导致 JSONL 事件堆积。并发闸（agent_title_summarizer 内部）
@@ -580,9 +699,13 @@ fn start_file_watcher(
                 }
                 // 标题仍是 fallback 的会话：文件刚有新写入（用户发起了新
                 // 对话），立即重读尾部捞标题——这是「等一会再捞」的最快
-                // 路径，不用等重捞线程的下一个周期。已总结过的会话不走这条
-                // 路，否则尾部原文会把总结出的短标题冲掉。
-                if session.title_retry_count > 0 && !session.title_is_summary {
+                // 路径，不用等重捞线程的下一个周期。两种情况不走这条路：
+                // - 已总结过：尾部原文会把总结出的短标题冲掉；
+                // - 真源里已有定过的名字：原文会把会话名换回长句子（本次缺陷）。
+                if session.title_retry_count > 0
+                    && !session.title_is_summary
+                    && sticky_session_state_for(&session.session_id).is_none()
+                {
                     if let Some(text) = latest_user_message_in_tail(&session.jsonl_path) {
                         let title = truncate_title(&text, 60);
                         let session_id = session.session_id.clone();
@@ -609,6 +732,8 @@ fn start_file_watcher(
                         if let Ok(mut idx) = index_clone.try_lock() {
                             idx.insert(session_id.clone(), title.clone());
                         }
+                        // 尾部原文只是过渡态：登记为未提炼的真名，等 AI 提炼名升级。
+                        record_sticky_session_title(&session_id, &title, false);
                         log::info!("[external_agent] watcher 标题重捞成功: {session_id} → {title}");
                         // 总结放子线程：claude -p 可能要几秒到几十秒，同步跑会
                         // 阻塞 watcher 线程，导致后续 JSONL 事件堆积。
@@ -1070,6 +1195,11 @@ fn apply_summarized_title(
     agent_type: &str,
     title: &str,
 ) {
+    // 会话名已经提炼定过就不再改（第二次总结、或并发到达的总结结果都可能把
+    // 已显示的名字换掉，用户看到的就是「提炼后还在变」）。
+    if sticky_session_state_for(session_id).is_some_and(|(_, is_summary)| is_summary) {
+        return;
+    }
     {
         let mut guard = match cache.lock() {
             Ok(g) => g,
@@ -1087,6 +1217,7 @@ fn apply_summarized_title(
         }
     }
     ExternalAgentCache::set_title_index_entry(title_index, session_id, title);
+    record_sticky_session_title(session_id, title, true);
 }
 
 /// 该会话是否值得现在花一次 AI 总结：还没总结过、没尝试过、标题是真用户
@@ -1122,6 +1253,22 @@ fn summarize_pending_titles(
         .take(MAX_SUMMARY_PER_ROUND)
         .collect();
     for (session_id, agent_type, source_text) in sessions {
+        // 先落「已尝试」再总结：needs_summary 现在会跟着重扫原样保留，少了这道
+        // 闸，总结失败/超时的会话每 30s 都会被重新投一次 claude -p（当年进程
+        // 堆积拖垮系统的形状）。与 watcher 里的「先落已尝试」保持同一约定。
+        {
+            let mut guard = match cache.lock() {
+                Ok(g) => g,
+                Err(e) => e.into_inner(),
+            };
+            for dir_sessions in guard.values_mut() {
+                for session in dir_sessions.iter_mut() {
+                    if session.session_id == session_id && session.agent_type == agent_type {
+                        session.title_summary_attempted = true;
+                    }
+                }
+            }
+        }
         // 总结用的 `-p` 调用自己也会落盘成一个会话，其首条用户消息就是提示词
         // 原文。在这一**唯一入口**上统一挡住，任何触发路径（watcher 主块 /
         // watcher 尾部重捞 / 重捞线程）都不会形成「总结 → 落盘 → 再总结」的
@@ -1165,6 +1312,11 @@ fn spawn_title_retry_thread(
                     if session.title_retry_count == 0
                         || session.title_retry_count >= TITLE_RETRY_MAX
                     {
+                        continue;
+                    }
+                    // 会话名已经定过就不再重捞：这一步的产出是「尾部原文截断」，
+                    // 直接写进缓存等于把已锁定的会话名换成最新一句话（本次缺陷）。
+                    if sticky_session_state_for(&session.session_id).is_some() {
                         continue;
                     }
                     if !seen.insert((session.session_id.clone(), session.agent_type.clone())) {
@@ -1219,6 +1371,9 @@ fn spawn_title_retry_thread(
                     }
                     ExternalAgentCache::set_title_index_entry(&title_index, &session_id, &title);
                 }
+                // 过渡态真名入真源（未提炼），之后不再被后续写盘/重扫改名，
+                // 只等 AI 提炼名来升级一次。
+                record_sticky_session_title(&session_id, &title, false);
                 log::info!("[external_agent] 标题重捞成功: {session_id} → {title}");
                 // 总结统一走 summarize_pending_titles：同一套并发闸/超时，
                 // 且回写经 apply_summarized_title 同时落 by_dir 与页签索引。

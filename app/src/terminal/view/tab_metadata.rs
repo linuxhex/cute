@@ -8,30 +8,25 @@ use crate::terminal::TerminalView;
 
 impl TerminalView {
     pub fn preferred_tab_title(&self, ctx: &AppContext) -> String {
-        // 优先使用用户设置的自定义标题
-        // 渲染路径非阻塞：拿不到锁就跳过本帧，下一帧重试，避免卡 UI
-        {
-            let model = match self.model.try_lock() {
-                Some(guard) => guard,
-                None => {
-                    // 锁被后台线程持有（如处理命令输出），跳过自定义标题检查
-                    // 直接走后续兜底链，下一帧会重试
-                    return self.terminal_title_from_shell_fallback();
-                }
-            };
-            if let Some(custom_title) = model.custom_title() {
-                if !custom_title.trim().is_empty() {
-                    return custom_title;
-                }
-            }
+        // 1) 优先用户显式设置的自定义标题（只有改名流程会写：workspace/view.rs
+        //    的 finish_tab_rename / 程序化改名，shell 上报不会覆盖它）。
+        // 渲染路径非阻塞：这一帧拿不到 model 锁时**不能**直接跳去目录名兜底——
+        // 那样已经定好的会话名会在个别帧闪成目录名，页签看起来就是「名字会变」。
+        // 自定义标题读不到就先继续走下面的会话名链，最后才落 shell/目录名兜底。
+        let custom_title = match self.model.try_lock() {
+            Some(model) => model.custom_title(),
+            None => None,
+        };
+        if let Some(custom_title) = custom_title.filter(|title| !title.trim().is_empty()) {
+            return custom_title;
         }
-        // 锁已释放，可以安全调用 terminal_title_from_shell
+        // model 锁已释放，后续可以安全调用 terminal_title_from_shell
 
         // 页签标题必须按会话级别隔离：只用本 pane 自己的 CLIAgentSession
         // （以 self.id() 为 key 取），绝不使用全局 selected_conversation，
         // 否则一个窗口切换/新开会话时，其他页签名会被错误地改成别人的会话名。
         if let Some(cli_session) = CLIAgentSessionsModel::as_ref(ctx).session(self.id()) {
-            // 优先级：**AI 总结后的会话名 > 插件上报的原始 prompt**。
+            // 优先级：**已定名的会话名（AI 提炼名优先） > 插件上报的原始 prompt**。
             // 原实现把 display_title()（原始 query）排在 session_title_by_id()（总结短标题）
             // 之前，导致总结出的会话名永远压不过原始长 prompt——页签显示的还是用户那句话的
             // 截断，达不到「页签名 = 会话名」的需求。这里调换顺序：先按 session_id 取总结名，
@@ -43,6 +38,9 @@ impl TerminalView {
                 .filter(|id: &&str| !id.trim().is_empty())
             {
                 let cache = crate::ai::blocklist::external_agent_scanner::global_cache();
+                // session_title_by_id 内部先读会话名稳定真源（分级：提炼名为最终名，
+                // 原文截断名为过渡名、只允许被提炼名升级一次），再读每 30s 重扫重建的
+                // 索引。名字一旦定过，这里就不再降级到下面的每轮原始 prompt。
                 if let Some(title) = cache.session_title_by_id(session_id) {
                     return title;
                 }
@@ -140,20 +138,6 @@ impl TerminalView {
             }
         }
         shell_title
-    }
-
-    /// terminal_title_from_shell 的纯兜底版本（不碰 model 锁）
-    /// 用于渲染路径拿不到锁时的快速降级
-    fn terminal_title_from_shell_fallback(&self) -> String {
-        self.pwd()
-            .and_then(|pwd| {
-                std::path::Path::new(&pwd)
-                    .file_name()
-                    .and_then(|name| name.to_str())
-                    .map(|s| s.to_string())
-                    .filter(|name| !name.trim().is_empty())
-            })
-            .unwrap_or_else(|| "Terminal".to_string())
     }
 
     #[cfg_attr(not(feature = "local_fs"), allow(clippy::unnecessary_lazy_evaluations))]

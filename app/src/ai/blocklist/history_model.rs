@@ -2441,18 +2441,18 @@ impl BlocklistAIHistoryModel {
             .collect();
 
         // 收集需要 AI 总结锁定标题的会话快照（id + 摘要素材），异步 fail-open。
-        // 「历史会话名不再改」：已有标题的会话（title() 非空——含锁定标题和
-        // 已有派生标题）跳过总结，保持原名；只对「还没有名字」的会话
-        // （仅 initial_query 可用）生成 AI 总结标题。
+        // 「历史会话名不再改」的判据只认**已锁定的标题**（locked_title）：
+        // `conversation.title()` 对活着的会话几乎恒非空（它优先取服务端下发的
+        // 任务描述 root_task.description，其次 initial_query），用它当「已有名字、
+        // 不用再提炼」的信号会让归档总结永远被跳过、locked_title 恒空，会话名于是
+        // 一直跟随服务端描述漂移——这正是「会话名提炼不出来、还会变」的根因。
+        // 未锁定的会话在这里用 initial_query 提炼一次并锁定，之后 title() 走
+        // locked_title 分支（ai/agent/conversation.rs:1438），不再随描述改动。
         let pending_title_summaries: Vec<(AIConversationId, String)> = conversations_to_mark_historical
             .iter()
             .filter_map(|metadata| {
                 let conversation = self.conversations_by_id.get(&metadata.id)?;
                 if conversation.has_locked_title() {
-                    return None;
-                }
-                // 已有标题的会话不再改名
-                if conversation.title().is_some_and(|t| !t.trim().is_empty()) {
                     return None;
                 }
                 let source = metadata.initial_query.trim();
