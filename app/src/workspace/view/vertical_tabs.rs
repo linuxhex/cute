@@ -3639,15 +3639,14 @@ fn terminal_agent_text(terminal_view: &TerminalView, app: &AppContext) -> Termin
     };
 
     if let Some(session) = cli_agent_session {
+        // 主标题统一走 preferred_tab_title 的「只改一次」冻结链：session_id 反查 AI 提炼出的
+        // 稳定会话名（与横排页签、裸启动路径同一数据源），提炼出一次后即锁定，不再随后续
+        // 每轮对话 / 权限 summary 漂移。此前只有裸启动走这条链，插件事件回退到每轮原始 prompt，
+        // 造成「提炼后名字还会变」——两种来源现在合并，行为一致。
+        agent_text.cli_agent_title = Some(terminal_view.preferred_tab_title(app));
         if is_plugin_backed {
-            agent_text.cli_agent_title = session.session_context.title_like_text();
+            // 原始每轮 prompt 仅保留给显式开了「用最新 prompt 当页签名」设置的用户。
             agent_text.cli_agent_latest_user_prompt = session.session_context.latest_user_prompt();
-        } else {
-            // 裸启动（无插件事件）的 CLI agent 会话：没有 query/summary 可用，
-            // 走 preferred_tab_title 同款兜底链（session_id 反查外部扫描缓存
-            // → 目录下最新会话匹配），否则侧栏标题永远停留在目录名。
-            // 「只改一次」：第一次拿到会话名后锁定，不随后续对话轮次漂移。
-            agent_text.cli_agent_title = Some(terminal_view.preferred_tab_title(app));
         }
     }
 
