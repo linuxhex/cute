@@ -946,6 +946,13 @@ void set_window_bounds(id window, NSRect frame) {
     // Normal windows keep the instant path (they resize during drags where animation
     // would lag the cursor).
     if ([window respondsToSelector:@selector(isIslandMode)] && [window isIslandMode]) {
+        // 灵动岛控制器每次收到 agent 事件都会按当前条目重算 pill rect 再调到这里；几何
+        // 没变时必须直接跳过。否则每次事件都走 setFrame:animate:YES——AppKit 为动画
+        // 泵一层嵌套事件循环，会在 Rust 侧仍持有 App 状态借用（正在处理模型事件）时
+        // 重入 mac 窗口回调，触发 "RefCell already borrowed" panic（release 实测崩溃）。
+        if (NSEqualRects([window frame], frame)) {
+            return;
+        }
         [window setFrame:frame display:YES animate:YES];
     } else {
         [window setFrame:frame display:YES];

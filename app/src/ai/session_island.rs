@@ -450,6 +450,10 @@ pub struct SessionIslandController {
     /// 是否展开（点击切换）。
     expanded: bool,
     window_id: Option<WindowId>,
+    /// 上次应用到岛窗的几何。agent 事件很密，绝大多数 refresh 算出的 rect 与上次相同；
+    /// 不去重就会对 native 层反复 setFrame:animate:（AppKit 动画会泵嵌套事件循环，
+    /// 在事件处理借用未释放时重入 mac 回调导致 RefCell 双借 panic，release 实测）。
+    last_applied_rect: Option<RectF>,
     /// 调试自检：合成条目缓存（key 稳定）。
     demo_cache: Option<Vec<IslandItem>>,
 }
@@ -469,6 +473,7 @@ impl SessionIslandController {
             notification: None,
             expanded: false,
             window_id: None,
+            last_applied_rect: None,
             demo_cache: None,
         }
     }
@@ -573,17 +578,26 @@ impl SessionIslandController {
             |ctx| SessionIslandView::new(ctx),
         );
         self.window_id = Some(id);
+        // 建窗时已按 rect 开窗，登记为已应用几何，紧跟其后的 apply_bounds 才能被去重掉。
+        self.last_applied_rect = Some(rect);
     }
 
-    fn apply_bounds(&self, ctx: &mut ModelContext<Self>, notch: (f32, f32, f32)) {
+    fn apply_bounds(&mut self, ctx: &mut ModelContext<Self>, notch: (f32, f32, f32)) {
         if let Some(id) = self.window_id {
             let rect = self.pill_rect(notch, ctx);
+            // 几何与上次相同（事件密集时是常态）就不动 native 窗：跳过 setFrame:animate:
+            // 的嵌套事件循环泵，也避免无意义的窗口形变动画。
+            if self.last_applied_rect == Some(rect) {
+                return;
+            }
+            self.last_applied_rect = Some(rect);
             ctx.windows().set_window_bounds(id, rect);
         }
     }
 
     fn hide(&mut self, ctx: &mut ModelContext<Self>) {
         self.notification = None;
+        self.last_applied_rect = None;
         if let Some(id) = self.window_id.take() {
             ctx.windows().close_window(id, TerminationMode::ForceTerminate);
         }
