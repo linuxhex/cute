@@ -254,6 +254,65 @@ pub(crate) fn render_icon_with_status_dimmed(
     )
 }
 
+/// Cute (OMJF-00000): Render the agent **identity glyph** in a single neutral
+/// color (`main_text`), regardless of session status. Used by the tab indicator
+/// where the running/waiting/done state must be conveyed by **shape and motion**
+/// (spinning vs frozen ring, check, triangle) — never by recoloring the logo.
+///
+/// This is intentionally tab-local: the shared `render_icon_with_status_*` paths
+/// keep their brand/active coloring for the sidebar / agent views, which still
+/// want it. Only the tab strips it of color.
+/// Extract the plain brand glyph (Claude sunburst, Qoder, terminal, Oz…) from a variant,
+/// for hosts that render the identity icon themselves (e.g. the notch 灵动岛). Returns
+/// `None` for agents with no licensed brand asset (Hermes/Vibe/Unknown) and for avatar /
+/// prebuilt variants, so the caller can fall back to a status-only display.
+pub(crate) fn identity_glyph(variant: &IconWithStatusVariant) -> Option<CuteIcon> {
+    Some(match variant {
+        IconWithStatusVariant::Neutral { icon, .. } => *icon,
+        IconWithStatusVariant::OzAgent { is_ambient, .. } => {
+            if *is_ambient {
+                CuteIcon::OzCloud
+            } else {
+                CuteIcon::Oz
+            }
+        }
+        IconWithStatusVariant::CLIAgent { agent, .. } => agent.icon()?,
+        IconWithStatusVariant::CustomAvatar { .. }
+        | IconWithStatusVariant::NeutralElement { .. } => return None,
+    })
+}
+
+pub(crate) fn render_identity_icon_neutral(
+    variant: &IconWithStatusVariant,
+    total_size: f32,
+    theme: &CuteTheme,
+) -> Box<dyn Element> {
+    let glyph = match variant {
+        IconWithStatusVariant::Neutral { icon, .. } => *icon,
+        IconWithStatusVariant::OzAgent { is_ambient, .. } => {
+            if *is_ambient {
+                CuteIcon::OzCloud
+            } else {
+                CuteIcon::Oz
+            }
+        }
+        IconWithStatusVariant::CLIAgent { agent, .. } => {
+            agent.icon().unwrap_or(CuteIcon::Terminal)
+        }
+        // Avatar / prebuilt element have no simple monochrome glyph to reuse;
+        // fall back to a neutral terminal glyph rather than a brand-colored logo.
+        IconWithStatusVariant::CustomAvatar { .. }
+        | IconWithStatusVariant::NeutralElement { .. } => CuteIcon::Terminal,
+    };
+    render_neutral_circle(
+        glyph
+            .to_cuteui_icon(theme.main_text_color(theme.background()))
+            .finish(),
+        internal_colors::fg_overlay_2(theme),
+        total_size,
+    )
+}
+
 /// Cute: Full render function with animation support
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn render_icon_with_status_with_animation(

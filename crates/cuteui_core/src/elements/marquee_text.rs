@@ -138,25 +138,30 @@ impl MarqueeTextElement {
     /// Computes the horizontal x-offset for the text given the elapsed time
     /// since the animation start. The cycle is: pause at start → scroll left
     /// until the tail has fully passed → pause at end → snap back to 0.
-    fn scroll_offset(&self, elapsed_ms: f32, overflow_width: f32, line_height: f32) -> f32 {
+    ///
+    /// Returns `(x_offset, wrapped)`. When `wrapped` is true the cycle has
+    /// completed and the caller is responsible for resetting
+    /// `animation_start_time`. This deliberately does **not** touch the shared
+    /// state itself: the caller must not hold the state mutex while computing
+    /// the offset, and re-locking it here would be a non-reentrant self-deadlock
+    /// on the render (main) thread.
+    fn scroll_offset(&self, elapsed_ms: f32, overflow_width: f32, line_height: f32) -> (f32, bool) {
         let tail_gap = line_height * TAIL_GAP_RATIO;
         let scroll_distance = overflow_width + tail_gap;
         let scroll_duration_ms = scroll_distance / SCROLL_SPEED_PX_PER_S * 1000.;
 
         let t = elapsed_ms - HOVER_START_PAUSE_MS;
         if t < 0. {
-            return 0.;
+            return (0., false);
         }
         // After the start pause: scroll for `scroll_duration_ms`, then pause at
         // the fully-scrolled end for `EDGE_PAUSE_MS`, then wrap back to 0.
         let cycle_ms = scroll_duration_ms + EDGE_PAUSE_MS;
         if t > cycle_ms {
-            let mut state = self.state.get();
-            state.animation_start_time = None;
-            return 0.;
+            return (0., true);
         }
         let scrolled = (t / 1000.) * SCROLL_SPEED_PX_PER_S;
-        -scrolled.min(scroll_distance)
+        (-scrolled.min(scroll_distance), false)
     }
 }
 
@@ -167,8 +172,6 @@ impl Element for MarqueeTextElement {
         ctx: &mut LayoutContext,
         app: &AppContext,
     ) -> Vector2F {
-        let mut state = self.state.get();
-
         let text_len = self.text.chars().count();
         let styles = [(
             0..text_len,
@@ -184,9 +187,22 @@ impl Element for MarqueeTextElement {
             max_width,
         };
 
-        let line = match state.laid_out_line.clone() {
-            Some(line) if Some(&layout_key) == state.laid_out_key.as_ref() => line,
-            _ => {
+        // Read the cached layout under a short-lived lock and RELEASE it before
+        // doing text layout. Text layout re-enters the font/text caches (and can
+        // reach back into other elements), so we must never hold this element's
+        // mutex across `layout_line` — doing so self-deadlocks the render thread
+        // when the path below re-acquires the same lock.
+        let cached_line = {
+            let state = self.state.get();
+            state
+                .laid_out_line
+                .clone()
+                .filter(|_| state.laid_out_key.as_ref() == Some(&layout_key))
+        };
+
+        let line = match cached_line {
+            Some(line) => line,
+            None => {
                 // Lay out with no clipping so we can measure the full text width.
                 let line = ctx.text_layout_cache.layout_line(
                     self.text.as_ref(),
@@ -201,6 +217,7 @@ impl Element for MarqueeTextElement {
                     ClipConfig::default(),
                     &app.font_cache().text_layout_system(),
                 );
+                let mut state = self.state.get();
                 state.laid_out_line = Some(line.clone());
                 state.laid_out_key = Some(layout_key);
                 line
@@ -209,13 +226,17 @@ impl Element for MarqueeTextElement {
 
         // The text overflows when its full width exceeds the available width.
         let available = max_width.min(constraint.max.x()).max(constraint.min.x());
-        state.overflows = line.width > available + 0.5;
+        let overflows = line.width > available + 0.5;
 
-        // If the layout changed (different text), reset any in-flight animation.
-        if state.overflows {
-            // Keep animation_start_time; it is reset when hover ends or wraps.
-        } else {
-            state.animation_start_time = None;
+        // Persist the derived state under a short-lived lock. If the layout
+        // changed (different text, i.e. we just laid out above) reset any
+        // in-flight animation; otherwise keep it (it resets when hover ends or wraps).
+        {
+            let mut state = self.state.get();
+            state.overflows = overflows;
+            if !overflows {
+                state.animation_start_time = None;
+            }
         }
 
         let size = vec2f(
@@ -234,34 +255,61 @@ impl Element for MarqueeTextElement {
         let Some(size) = self.size else {
             return;
         };
-        let line = self.state.get().laid_out_line.clone();
-        let Some(line) = line else {
-            return;
+
+        // Read the cached line + animation state under a short-lived lock and
+        // drop the guard BEFORE any text painting. Holding `self.state`'s mutex
+        // across `scroll_offset` (which reads/writes the same state) or
+        // `line.paint` (which locks the font/text caches) re-acquires a
+        // non-reentrant mutex on the render thread → the whole app freezes.
+        let (line, overflows, animation_start) = {
+            let state = self.state.get();
+            let Some(line) = state.laid_out_line.clone() else {
+                return;
+            };
+            (line, state.overflows, state.animation_start_time)
         };
 
         let hovered = self.is_hovered();
-        let overflows = self.state.get().overflows;
-        let mut state = self.state.get();
 
         let mut x_offset = 0.;
+        // The animation start to persist at the end of this frame, plus an
+        // optional repaint delay. Both are applied WITHOUT holding the lock
+        // across the draw below.
+        let mut next_animation_start = animation_start;
+        let mut repaint: Option<Duration> = None;
+
         if hovered && overflows {
-            match state.animation_start_time {
+            match animation_start {
                 None => {
-                    state.animation_start_time = Some(Instant::now());
-                    ctx.repaint_after(Duration::from_millis(HOVER_START_PAUSE_MS as u64));
+                    next_animation_start = Some(Instant::now());
+                    repaint = Some(Duration::from_millis(HOVER_START_PAUSE_MS as u64));
                 }
                 Some(start) => {
                     let elapsed_ms = start.elapsed().as_millis() as f32;
-                    x_offset = self.scroll_offset(elapsed_ms, line.width - size.x(), line.height());
-                    if state.animation_start_time.is_some() {
+                    let (offset, wrapped) =
+                        self.scroll_offset(elapsed_ms, line.width - size.x(), line.height());
+                    x_offset = offset;
+                    if wrapped {
+                        // Cycle finished: reset so the next hover/frame restarts it.
+                        next_animation_start = None;
+                    } else {
                         // Still animating (or pausing): keep repainting.
-                        ctx.repaint_after(Duration::from_millis(REPAINT_DURATION_MS));
+                        repaint = Some(Duration::from_millis(REPAINT_DURATION_MS));
                     }
                 }
             }
         } else {
-            // Not hovered: reset the animation so the next hover starts fresh.
-            state.animation_start_time = None;
+            // Not hovered (or fits): reset the animation so the next hover starts fresh.
+            next_animation_start = None;
+        }
+
+        // Persist animation state under a short-lived lock, then draw unlocked.
+        {
+            let mut state = self.state.get();
+            state.animation_start_time = next_animation_start;
+        }
+        if let Some(delay) = repaint {
+            ctx.repaint_after(delay);
         }
 
         // Clip to this element's bounds so the scrolling text doesn't bleed

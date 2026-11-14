@@ -32,6 +32,13 @@ impl SettingsPaneManager {
             .clone()
     }
 
+    /// Whether a window has a registered settings pane. Auxiliary windows (e.g. the
+    /// notch 灵动岛, `WindowStyle::Island`) are not document windows and never register
+    /// one, so per-window maintenance loops must skip them instead of panicking.
+    pub fn has_settings_view(&self, window_id: WindowId) -> bool {
+        self.panes.contains_key(&window_id)
+    }
+
     pub fn register_view(&mut self, window_id: WindowId, view: ViewHandle<SettingsView>) {
         if let Some(data) = self.panes.get_mut(&window_id) {
             data.settings_view = view;

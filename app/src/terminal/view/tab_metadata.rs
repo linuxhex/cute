@@ -31,14 +31,11 @@ impl TerminalView {
         // （以 self.id() 为 key 取），绝不使用全局 selected_conversation，
         // 否则一个窗口切换/新开会话时，其他页签名会被错误地改成别人的会话名。
         if let Some(cli_session) = CLIAgentSessionsModel::as_ref(ctx).session(self.id()) {
-            // 优先使用插件事件上报的实时标题（query/summary）
-            if let Some(title) = cli_session
-                .session_context
-                .display_title()
-                .filter(|t: &String| !t.trim().is_empty())
-            {
-                return title;
-            }
+            // 优先级：**AI 总结后的会话名 > 插件上报的原始 prompt**。
+            // 原实现把 display_title()（原始 query）排在 session_title_by_id()（总结短标题）
+            // 之前，导致总结出的会话名永远压不过原始长 prompt——页签显示的还是用户那句话的
+            // 截断，达不到「页签名 = 会话名」的需求。这里调换顺序：先按 session_id 取总结名，
+            // 取不到（还没总结完/无 session_id）再退回原始 prompt。
             if let Some(session_id) = cli_session
                 .session_context
                 .session_id
@@ -49,6 +46,14 @@ impl TerminalView {
                 if let Some(title) = cache.session_title_by_id(session_id) {
                     return title;
                 }
+            }
+            // 兜底：插件事件上报的实时标题（原始 query/summary）
+            if let Some(title) = cli_session
+                .session_context
+                .display_title()
+                .filter(|t: &String| !t.trim().is_empty())
+            {
+                return title;
             }
 
             // 注意：不再使用「目录下最新会话」来匹配标题。

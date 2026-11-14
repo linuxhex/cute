@@ -1,0 +1,53 @@
+{
+  "requirement_id": "OMJF-00000",
+  "requirement_key": "OMJF-00000-tab-agent-status",
+  "phase": "verified",
+  "convergence": {
+    "real_link_build": "exit 0 (cargo build -p cute, Finished dev profile 33.75s incremental; 0 error)",
+    "tests": "feature modules 8 passed / 1 failed — test_truncate_title 的中文断言在 HEAD 上就与实现差 1 字符（实现与测试均与本特性无关，P011：不改测试、不回退实现）",
+    "static_checks": "0 error；改动文件仅剩 3 条 HEAD 既有 unused_mut 警告（scanner:130/171/243），dead_code 警告已随删除 request_title_summary 消除",
+    "e2e_chain": "阶段 6 逐跳核对发现 4 个断点并全部修复：①正常会话永不进总结队列 ②总结只写 by_dir 不写页签读的索引 ③watcher 用原文冲掉总结名 ④P3a 轮播结构上不可能工作（presenter.rs: layout 无 dirty 直接 return / render_view 只在 invalidate / PaintContext 无 notify）。证据与修法见 changes.md「本轮续」",
+    "runtime_visual": "NOT done — requires user launching their own Cute instance (a dev instance is already running, hosting this session)",
+    "hardware": "Mac15,12 = MBP14 M3, built-in 2560x1664 → HAS notch; external 5K. So P3b is verifiable on this machine eventually",
+    "wasm_clippy": "NOT verified — CI runs `cargo clippy --target wasm32-unknown-unknown -- -D warnings`, this machine has no wasm32 target installed; new module splits backend_available + resolve_executable import by target_family"
+  },
+  "multi_service_mode": false,
+  "main_service": "cute",
+  "dependent_services": [],
+  "docs": {
+    "analysis": "docs/requirements/OMJF-00000-tab-agent-status/analysis.md",
+    "plan": "docs/requirements/OMJF-00000-tab-agent-status/plan.md",
+    "changes": "docs/requirements/OMJF-00000-tab-agent-status/changes.md"
+  },
+  "branches": {
+    "working_on": "master",
+    "note": "用户指令：本需求直接在 master 上改动，不建 feature 分支。曾按 plan 旧验收项 5 建 feature/20261113_tab_agent_status_island，已切回 master(9be6cf455) 并 git branch -d 删除（分支上无提交）。plan 验收项 5 已改写。",
+    "upstream": "none (master 本来就未配置 upstream，本仓现状)"
+  },
+  "phases": {
+    "P0_resolver_and_latch": "done (folded into agent_status.rs, no full registry)",
+    "P1_tab_agent_status": "done-compiled+unit-tested; runtime visual verification pending",
+    "P2_session_title": "done (链路本轮修复): title_is_summary/attempted 标记 + watcher 单点触发 + apply_summarized_title 同时回写 by_dir 与页签索引 + 扫描/watcher 合并保留总结名；runtime 验证仍待用户启动实例",
+    "P2.2_summarizer_decoupling": "done: 新增 app/src/ai/agent_title_summarizer.rs，claude→qoder 探测（两个后端 argv 均本机实测）、共享 permit(≤2)+30s 超时、提示词开头即自我识别哨兵；scanner 与 history_model 两处硬编码 claude 全部删除",
+    "P2.3_codex_title": "done (option a): 核实 ~/.codex 无 projects/ 目录 → 无数据源，页签自然回落启动命令/目录名；新增回归测试 agent_without_scan_source_yields_no_tab_title 钉住「无数据源不得造标题 + 空标题不进索引」",
+    "P3a_island_inwindow": "redone: 轮播改为「最高优先级单条 + +N 计数」，删除 IslandClockModel/IslandClockElement 与全部自续重绘（轮播在本框架 repaint-only 下必卡第 1 条）；取数 collect_island_items 与排序未变，P3b 只换宿主",
+    "P3b_island_physical_notch": "deferred (needs ~13 platform sub-items + notch hardware; 用户已选择要做，但需单独排期)"
+  },
+  "decisions": {
+    "running_icon": "8-dot ring (RollingDotsElement), NOT gear; gear is occupied by Settings semantics",
+    "waiting_visual": "A: same 8-dot ring frozen, 3 lit 5 dim, amber, zero repaint",
+    "emoji_branches": "delete ⏳/✅/🚫/❌ and dead emoji() fn",
+    "blocked_variant": "merge into Waiting",
+    "done_latching": "unread gate via notifications/item.rs:211",
+    "island_sequencing": "design together, implement last (user: 岛的后做，分步骤)"
+  },
+  "open_questions": {
+    "T2.3_codex_title": "resolved: 选 (a) 只做兜底 + 回归测试（本轮已落），(b) 解析 ~/.codex/*.sqlite 的 threads 表仍需真实 codex 会话机器验证",
+    "P3b_scheduling": "用户已选择要做物理灵动岛，体量大（~13 项平台基建），开工前需确认节奏与 notch 真机验收窗口",
+    "summary_session_pollution": "历史 2950 个「总结自生产」会话文件本次只止住新增，未清理旧文件、也未在侧栏过滤这类会话（属产品决策，待用户拍板）",
+    "stray_backup_file": "app/src/workspace/view/right_panel.rs.bak（11-09 遗留，未跟踪）是否删除待用户确认，不随本次提交入库",
+    "requirement_id_real": "OMJF-00000 inferred from recent commits, not verified against Yunxiao"
+  },
+  "created_at": "2026-11-13T00:00:00+08:00",
+  "updated_at": "2026-11-13T18:40:00+08:00"
+}

@@ -42,6 +42,10 @@ use super::{app, make_nsstring, RectFExt as _};
 extern "C" {
     fn screenFrame() -> NSRect;
     fn activeScreenId() -> NSUInteger;
+    // Cute (OMJF-00000 P3b): notch metrics (points). notchTopInset()==0 → no notch.
+    // CGFloat is a 64-bit double on arm64/x86_64 macOS.
+    fn notchTopInset() -> f64;
+    fn auxiliaryTopLeftWidth() -> f64;
 }
 
 pub const WINDOW_STATE_IVAR: &str = "windowState";
@@ -180,6 +184,17 @@ impl platform::WindowManager for WindowManager {
     fn active_display_id(&self) -> DisplayId {
         let id = unsafe { activeScreenId() };
         (id as usize).into()
+    }
+
+    fn notch_metrics(&self) -> Option<(f32, f32, f32)> {
+        let notch_top = unsafe { notchTopInset() } as f32;
+        if notch_top <= 0.0 {
+            // No hardware notch → signal callers to hide the island entirely.
+            return None;
+        }
+        let left_width = unsafe { auxiliaryTopLeftWidth() } as f32;
+        let screen_width = unsafe { screenFrame() }.size.width as f32;
+        Some((notch_top, left_width, screen_width))
     }
 
     fn bounds_for_display_idx(&self, display_idx: DisplayIdx) -> Option<RectF> {
@@ -346,6 +361,10 @@ impl platform::WindowManager for IntegrationTestWindowManager {
         self.window_manager.active_display_bounds()
     }
 
+    fn notch_metrics(&self) -> Option<(f32, f32, f32)> {
+        self.window_manager.notch_metrics()
+    }
+
     fn active_display_id(&self) -> DisplayId {
         self.window_manager.active_display_id()
     }
@@ -429,6 +448,11 @@ extern "C" {
         metalDevice: id,
         hideTitleBar: BOOL,
         backgroundBlurRadiusPixels: u8,
+        testMode: BOOL,
+    ) -> id;
+    fn create_cute_island_panel(
+        contentRect: NSRect,
+        metalDevice: id,
         testMode: BOOL,
     ) -> id;
     fn is_cute_window(window: id) -> BOOL;
@@ -551,6 +575,12 @@ impl Window {
                     let _: () = msg_send![panel, positionPinnedPanel];
                     panel
                 }
+                WindowStyle::Island => {
+                    // The notch pill is positioned/sized by the caller via
+                    // WindowBounds::ExactPosition (computed from notch metrics); the
+                    // panel factory applies the above-menu-bar level + exemptions.
+                    create_cute_island_panel(frame, metal_device_ptr, test_mode as BOOL)
+                }
                 _ => create_cute_nswindow(
                     frame,
                     metal_device_ptr,
@@ -625,6 +655,8 @@ impl Window {
                 WindowStyle::PositionedNoFocus => {
                     order_front_without_focus(native_window, frame.origin)
                 }
+                // Island already positioned + ordered front in create_cute_island_panel.
+                WindowStyle::Island => (),
             }
 
             pool.drain();

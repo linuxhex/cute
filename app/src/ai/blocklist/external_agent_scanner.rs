@@ -17,6 +17,8 @@ use std::time::SystemTime;
 use notify_debouncer_full::notify::{self, RecursiveMode, Watcher};
 use serde::Deserialize;
 
+use crate::ai::agent_title_summarizer::{is_summary_generated_text, summarize_blocking};
+
 /// 一个外部 agent 会话的摘要信息
 #[derive(Debug, Clone)]
 pub struct ExternalAgentSession {
@@ -29,6 +31,17 @@ pub struct ExternalAgentSession {
     /// 标题取自「文件尾部最新一条用户消息」而非首条消息。
     /// 这种标题是长对话原文截断，适合再交给 AI 总结成短标题。
     pub title_needs_summary: bool,
+    /// 当前标题是不是 AI 总结出来的短标题。
+    ///
+    /// 缺了它就分不清「已总结」与「原文截断且从未总结」——两者都是
+    /// `title_needs_summary == false`。实测因此断了两条链：
+    /// ① 正常会话（首条用户消息就在 head 里）永远不会进总结队列，页签
+    ///    只能一直显示 60 字原文；② watcher 每次重解析都用原文把已总结
+    ///    的短标题冲掉，总结成果留不住。
+    pub title_is_summary: bool,
+    /// 是否已经为该会话尝试过一次 AI 总结（含失败）。总结只做一次，
+    /// 失败不随后续写盘反复重试——活跃会话每轮对话都会写 JSONL。
+    pub title_summary_attempted: bool,
     /// 标题仍是 fallback（session_id）时的重捞计数。会话刚落盘时可能
     /// 还没有真实用户消息，等一会（用户发起新对话落盘后）再重读尾部。
     pub title_retry_count: usize,
@@ -57,7 +70,9 @@ pub struct ExternalAgentCache {
     /// session_id → 标题 的二级索引。渲染路径每帧每 tab 都会按
     /// session_id 反查标题（session_title_by_id），没有索引的话每次
     /// 都要线性扫全部会话——100 个 agent tab 时是每帧 100 次 O(N) 扫描。
-    /// 与 by_dir 一起在写回时同步重建。
+    /// **页签只认这份索引**，所以任何改了 `by_dir` 里 title 的地方都必须
+    /// 经 [`ExternalAgentCache::set_title_index_entry`] 同步过来（全量扫描
+    /// 结束时整表重建，watcher 增量与总结回写单条更新）。
     title_by_session_id: Arc<Mutex<HashMap<String, String>>>,
     /// 上次扫描完成时间（用于增量刷新判断）。None = 从未扫描过。
     last_scan_complete: Arc<Mutex<Option<SystemTime>>>,
@@ -76,14 +91,6 @@ const TITLE_RETRY_INTERVAL: std::time::Duration = std::time::Duration::from_secs
 /// 每个会话最多重捞次数（约 30s × 10 = 5 分钟内的新会话都会持续跟进）。
 const TITLE_RETRY_MAX: usize = 10;
 
-/// `claude -p` 标题总结的超时。超时杀进程 fail-open（保留原文截断标题），
-/// 防止 LLM 卡死时调用线程被永久阻塞、进程堆积。
-const CLAUDE_SUMMARY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
-
-/// 全进程并发的 `claude -p` 标题总结上限。watcher 每次会话写入都会 spawn
-/// 总结线程，没有闸的话高频写入 + LLM 卡顿时会进程堆积拖垮系统。
-const MAX_CONCURRENT_CLAUDE_SUMMARIES: usize = 2;
-
 /// 每轮标题总结的硬上限。扫描/重扫/watcher 触发的待总结会话超过这个数时
 /// 直接跳过（fail-open，保留原文截断标题）。这是根治「运行一段时间后逐渐
 /// 卡死」的关键：否则 4425 个历史会话里大量 head/tail 捞不到真实用户消息
@@ -96,41 +103,14 @@ const MAX_SUMMARY_PER_ROUND: usize = 20;
 /// 旧会话反复灌入待总结池，是渐进卡死的另一泄漏源。
 const STALE_SESSION_AGE: std::time::Duration = std::time::Duration::from_secs(7 * 24 * 3600);
 
+/// 送 AI 总结的原文长度下限（字符）。短 prompt 本身已是好标题，总结反而
+/// 可能劣化（把「修 login bug」总结成「登录问题」），还白花一次进程开销。
+const MIN_SUMMARY_SOURCE_CHARS: usize = 8;
+
 /// watcher 事件防抖窗口：同一 JSONL 文件在此时长内的重复写入事件合并为一次，
 /// 避免活跃会话高频写盘触发的 FSEvents 事件风暴（每事件都 parse_file + 可能
 /// spawn 线程）把系统拖垮。
 const WATCHER_DEBOUNCE: std::time::Duration = std::time::Duration::from_millis(200);
-
-/// 全局并发闸：同时最多 MAX_CONCURRENT_CLAUDE_SUMMARIES 个 claude 总结进程。
-/// 用计数信号量实现（acquire 不阻塞，拿不到就跳过本轮，fail-open）。
-static CLAUDE_SUMMARY_SEMAPHORE: std::sync::atomic::AtomicUsize =
-    std::sync::atomic::AtomicUsize::new(0);
-
-/// 非阻塞信号量 permit：drop 时自动释放。
-struct ClaudeSummaryPermit;
-
-impl ClaudeSummaryPermit {
-    fn acquire() -> Option<Self> {
-        let current = CLAUDE_SUMMARY_SEMAPHORE.load(std::sync::atomic::Ordering::Relaxed);
-        (current < MAX_CONCURRENT_CLAUDE_SUMMARIES)
-            .then(|| {
-                CLAUDE_SUMMARY_SEMAPHORE.compare_exchange(
-                    current,
-                    current + 1,
-                    std::sync::atomic::Ordering::AcqRel,
-                    std::sync::atomic::Ordering::Relaxed,
-                )
-            })
-            .and_then(|r| r.ok())
-            .map(|_| ClaudeSummaryPermit)
-    }
-}
-
-impl Drop for ClaudeSummaryPermit {
-    fn drop(&mut self) {
-        CLAUDE_SUMMARY_SEMAPHORE.fetch_sub(1, std::sync::atomic::Ordering::AcqRel);
-    }
-}
 
 impl ExternalAgentCache {
     pub fn new() -> Self {
@@ -224,10 +204,16 @@ impl ExternalAgentCache {
             .filter(|t| !t.trim().is_empty())
     }
 
-    /// 增量更新索引单条（watcher 增量写回后调用，避免整表重建）。
-    fn update_title_index_entry(&self, session_id: &str, title: &str) {
-        let mut guard = match self.title_by_session_id.try_lock() {
+    /// 增量更新索引单条（watcher 增量写回、总结回写后调用，避免整表重建）。
+    /// 索引与 `by_dir` 的同步点全部收敛到这里，别再开第二份写法。
+    fn set_title_index_entry(
+        title_index: &Arc<Mutex<HashMap<String, String>>>,
+        session_id: &str,
+        title: &str,
+    ) {
+        let mut guard = match title_index.try_lock() {
             Ok(g) => g,
+            // 索引锁只在渲染路径被瞬时读取，忙了就等下次写回，绝不在这里阻塞
             Err(std::sync::TryLockError::WouldBlock) => return,
             Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner(),
         };
@@ -236,75 +222,6 @@ impl ExternalAgentCache {
         } else {
             guard.insert(session_id.to_string(), title.to_string());
         }
-    }
-
-    /// 重建 Session_id → 标题 二级索引（by_dir 变更后调用）。
-    /// 同一 session_id 出现在多个目录时取任意一个非空标题即可。
-    fn rebuild_title_index(&self) {
-        let by_dir = match self.by_dir.try_lock() {
-            Ok(g) => g,
-            Err(std::sync::TryLockError::WouldBlock) => return,
-            Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner(),
-        };
-        let mut index: HashMap<String, String> = HashMap::new();
-        for session in by_dir.values().flatten() {
-            if !session.title.trim().is_empty() {
-                index
-                    .entry(session.session_id.clone())
-                    .or_insert_with(|| session.title.clone());
-            }
-        }
-        drop(by_dir);
-        match self.title_by_session_id.lock() {
-            Ok(mut g) => *g = index,
-            Err(e) => *e.into_inner() = index,
-        }
-    }
-
-    /// 触发指定会话的标题 AI 总结升级（异步、幂等、fail-open）。
-    /// 页签标题解析发现该会话标题是「用户消息原文截断」
-    /// （title_needs_summary）时调用：后台用 `claude -p` 把原文压成
-    /// ≤12 字标题回写缓存，下次渲染自然拿到短标题。已在总结中或
-    /// 已总结过的会话直接跳过。
-    pub fn request_title_summary(&self, session_id: &str) {
-        // 收集与标记在一次加锁内完成，避免渲染路径高帧率下两帧并发
-        // 调用各自收集到一份 pending（竞态导致重复总结）。
-        // try_lock：本方法在渲染路径调用，锁被后台线程持有时直接跳过
-        // （下一帧重试），阻塞等锁会卡 UI。
-        let pending: Vec<(String, String, String)> = {
-            let mut guard = match self.by_dir.try_lock() {
-                Ok(g) => g,
-                Err(std::sync::TryLockError::WouldBlock) => return,
-                Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner(),
-            };
-            let mut pending: Vec<(String, String, String)> = guard
-                .values()
-                .flatten()
-                .filter(|s| s.session_id == session_id && s.title_needs_summary)
-                .map(|s| (s.session_id.clone(), s.agent_type.clone(), s.title.clone()))
-                .collect();
-            // 按 (session_id, agent_type) 去重（同一会话出现在多个目录）
-            let mut seen = std::collections::HashSet::new();
-            pending.retain(|(id, agent, _)| seen.insert((id.clone(), agent.clone())));
-            if !pending.is_empty() {
-                // 标记为「不再需要总结」，后续帧直接跳过
-                for dir_sessions in guard.values_mut() {
-                    for session in dir_sessions.iter_mut() {
-                        if session.session_id == session_id {
-                            session.title_needs_summary = false;
-                        }
-                    }
-                }
-            }
-            pending
-        };
-        if pending.is_empty() {
-            return;
-        }
-        let cache = self.by_dir.clone();
-        std::thread::spawn(move || {
-            summarize_pending_titles(&cache, pending);
-        });
     }
 }
 
@@ -368,11 +285,14 @@ impl ExternalAgentCache {
             );
             // 容错写回：锁毒化也能更新缓存。
             // 防泄漏：全量重扫每 30s 一次，scan_all 会把已总结标题的会话
-            // 重新解析回「待总结」状态（title_needs_summary=true），若直接
-            // 整体覆盖缓存，已总结的会话每轮重扫都会再触发一次 claude -p
-            // 总结，进程堆积拖垮系统。写回前先收集旧缓存里已总结完成的
-            // (session_id, agent_type) → title，合并保留。
-            let summarized: std::collections::HashMap<(String, String), String> = {
+            // 重新解析回原文截断，若直接整体覆盖缓存，一是已总结的短标题
+            // 被长原文冲掉，二是每轮重扫都会再触发一次 claude -p 总结，
+            // 进程堆积拖垮系统。写回前先收集旧缓存里已产出的标题状态
+            // （是否总结过 / 是否已尝试过），合并保留。
+            let preserved: std::collections::HashMap<
+                (String, String),
+                (String, bool, bool),
+            > = {
                 let guard = match cache.lock() {
                     Ok(g) => g,
                     Err(e) => e.into_inner(),
@@ -384,7 +304,11 @@ impl ExternalAgentCache {
                     .map(|s| {
                         (
                             (s.session_id.clone(), s.agent_type.clone()),
-                            s.title.clone(),
+                            (
+                                s.title.clone(),
+                                s.title_is_summary,
+                                s.title_summary_attempted,
+                            ),
                         )
                     })
                     .collect()
@@ -392,12 +316,14 @@ impl ExternalAgentCache {
             let mut result = result;
             for sessions in result.values_mut() {
                 for session in sessions.iter_mut() {
-                    if let Some(title) =
-                        summarized.get(&(session.session_id.clone(), session.agent_type.clone()))
+                    if let Some((title, is_summary, attempted)) = preserved
+                        .get(&(session.session_id.clone(), session.agent_type.clone()))
                     {
                         session.title = title.clone();
                         session.title_needs_summary = false;
                         session.title_retry_count = 0;
+                        session.title_is_summary = *is_summary;
+                        session.title_summary_attempted = *attempted;
                     }
                 }
             }
@@ -458,22 +384,15 @@ impl ExternalAgentCache {
                 .into_iter()
                 .filter(|(id, agent, _)| seen.insert((id.clone(), agent.clone())))
                 .collect();
-            // 每轮硬上限：超出部分直接跳过（fail-open），防止待总结队列无限膨胀。
-            if pending.len() > MAX_SUMMARY_PER_ROUND {
-                log::warn!(
-                    "[external_agent] 待总结会话 {} 个超过每轮上限 {}，超额部分跳过（保留 fallback 标题）",
-                    pending.len(),
-                    MAX_SUMMARY_PER_ROUND
-                );
-                summarize_pending_titles(&cache, pending.into_iter().take(MAX_SUMMARY_PER_ROUND).collect());
-            } else if !pending.is_empty() {
+            // 每轮硬上限在 summarize_pending_titles 内部统一截断（此处不再分支）。
+            if !pending.is_empty() {
                 log::info!("[external_agent] {} 个会话标题待 AI 总结", pending.len());
-                summarize_pending_titles(&cache, pending);
+                summarize_pending_titles(&cache, &title_index, pending);
             }
             // 标题仍是 fallback 的会话（刚落盘、还没有真实用户消息），
             // 起一个延迟重捞线程：每 TITLE_RETRY_INTERVAL 重读文件尾部，
             // 捞到用户消息后更新标题并交给 AI 总结。
-            spawn_title_retry_thread(cache.clone());
+            spawn_title_retry_thread(cache.clone(), title_index.clone());
             // 标记扫描完成时间，释放 scanning 标记
             let now = SystemTime::now();
             match last_complete.lock() {
@@ -585,23 +504,38 @@ fn start_file_watcher(
                         e.into_inner()
                     }
                 };
-                // 防泄漏：文件监听对活跃会话每次写入都会重新解析。若
-                // 缓存里该会话已总结过标题（title_needs_summary=false 且
-                // retry=0 且已有非 fallback 标题），保留已总结状态，
-                // 否则活跃会话每写一行 JSONL 就触发一次 claude -p 总结，
-                // 进程堆积会拖垮系统（表现为运行一段时间后卡死）。
-                let existing_state = guard.values().flatten().find_map(|s| {
-                    if s.session_id == session.session_id && s.agent_type == session.agent_type {
-                        Some((s.title_needs_summary, s.title_retry_count))
-                    } else {
-                        None
-                    }
+                // 缓存里该会话此前的标题状态：决定「保留总结名」还是「这次要不要总结」。
+                let existing = guard.values().flatten().find_map(|s| {
+                    (s.session_id == session.session_id && s.agent_type == session.agent_type)
+                        .then(|| {
+                            (
+                                s.title.clone(),
+                                s.title_is_summary,
+                                s.title_summary_attempted,
+                            )
+                        })
                 });
                 let mut session = session;
-                if let Some((false, 0)) = existing_state {
-                    // 已总结完成：不再标记需要总结
-                    session.title_needs_summary = false;
-                    session.title_retry_count = 0;
+                if let Some((prev_title, prev_is_summary, prev_attempted)) = existing {
+                    if prev_is_summary {
+                        // 已总结过：保留总结短标题，不让本次重解析出的原文截断把它冲掉
+                        // （否则页签名会在总结完成后的下一次写盘又变回长原文）。
+                        session.title = prev_title;
+                        session.title_is_summary = true;
+                    }
+                    // 每个会话只尝试一次总结：失败也不随后续写盘反复重试，
+                    // 否则活跃会话每写一行 JSONL 就 spawn 一个 claude -p，
+                    // 进程堆积会拖垮系统（表现为运行一段时间后卡死）。
+                    session.title_summary_attempted = prev_attempted;
+                }
+                // 总结触发点只放在 watcher：它只在「会话真在被写入」时收到事件，
+                // 天然限定为活跃会话。全量扫描不触发，避免把历史会话（本机 7 天内
+                // 就有 1506 个）灌进总结队列。
+                session.title_needs_summary =
+                    session.title_needs_summary || should_summarize_now(&session);
+                if session.title_needs_summary {
+                    // 先落「已尝试」，避免总结期间后续写盘再次触发
+                    session.title_summary_attempted = true;
                 }
                 for dir in &session.directories {
                     let sessions = guard.entry(dir.clone()).or_default();
@@ -615,147 +549,72 @@ fn start_file_watcher(
                 }
                 drop(guard);
                 // 更新二级索引（单条增量更新）- 在释放 by_dir 锁后执行
-                if !session.title.trim().is_empty() {
-                    match title_index.try_lock() {
-                        Ok(mut idx) => {
-                            idx.insert(session.session_id.clone(), session.title.clone());
-                        }
-                        Err(std::sync::TryLockError::WouldBlock) => {
-                            // 索引锁忙，跳过本次更新（下次写入时会重试）
-                        }
-                        Err(std::sync::TryLockError::Poisoned(e)) => {
-                            let mut idx = e.into_inner();
-                            idx.insert(session.session_id.clone(), session.title.clone());
-                        }
-                    }
-                }
-                // 新会话标题取自尾部原文截断时，AI 总结成短标题（fail-open）。
-                // 放子线程跑：summarize_pending_titles 里 claude -p 最长 30s，
-                // 同步跑会阻塞 watcher 事件循环，导致 JSONL 事件堆积。
-                // 并发闸（ClaudeSummaryPermit）保证不会进程堆积。
+                ExternalAgentCache::set_title_index_entry(
+                    &title_index,
+                    &session.session_id,
+                    &session.title,
+                );
+                // 标题仍是尾部原文截断时，AI 总结成短标题（fail-open）。
+                // 放子线程跑：总结子进程最长 30s，同步跑会阻塞 watcher 事件循环，
+                // 导致 JSONL 事件堆积。并发闸（agent_title_summarizer 内部）
+                // 保证不会进程堆积。
                 if session.title_needs_summary {
                     let cache_clone = cache.clone();
+                    let index_clone = title_index.clone();
                     let pending = vec![(
                         session.session_id.clone(),
                         session.agent_type.clone(),
                         session.title.clone(),
                     )];
                     std::thread::spawn(move || {
-                        summarize_pending_titles(&cache_clone, pending);
+                        summarize_pending_titles(&cache_clone, &index_clone, pending);
                     });
                 }
                 // 标题仍是 fallback 的会话：文件刚有新写入（用户发起了新
                 // 对话），立即重读尾部捞标题——这是「等一会再捞」的最快
-                // 路径，不用等重捞线程的下一个周期。
-                // AI 总结放子线程跑：claude -p 可能要几秒到几十秒，同步
-                // 跑会阻塞 watcher 线程，导致后续 JSONL 事件堆积。
-                if session.title_retry_count > 0 {
+                // 路径，不用等重捞线程的下一个周期。已总结过的会话不走这条
+                // 路，否则尾部原文会把总结出的短标题冲掉。
+                if session.title_retry_count > 0 && !session.title_is_summary {
                     if let Some(text) = latest_user_message_in_tail(&session.jsonl_path) {
                         let title = truncate_title(&text, 60);
                         let session_id = session.session_id.clone();
                         let agent_type = session.agent_type.clone();
                         let cache_clone = cache.clone();
-                        // 先标记 retry=0 防止后续写入重复触发 - 使用 try_lock
-                        let lock_acquired = match cache.try_lock() {
-                            Ok(mut guard) => {
-                                for dir_sessions in guard.values_mut() {
-                                    for s in dir_sessions.iter_mut() {
-                                        if s.session_id == session.session_id
-                                            && s.agent_type == session.agent_type
-                                        {
-                                            s.title = title.clone();
-                                            s.title_retry_count = 0;
-                                        }
+                        let index_clone = title_index.clone();
+                        // 先把尾部原文写进缓存（立刻有可读标题），再交总结线程升级。
+                        {
+                            let mut guard = match cache.lock() {
+                                Ok(g) => g,
+                                Err(e) => e.into_inner(),
+                            };
+                            for dir_sessions in guard.values_mut() {
+                                for s in dir_sessions.iter_mut() {
+                                    if s.session_id == session_id && s.agent_type == agent_type {
+                                        s.title = title.clone();
+                                        s.title_retry_count = 0;
+                                        s.title_needs_summary = true;
+                                        s.title_summary_attempted = true;
                                     }
                                 }
-                                true
                             }
-                            Err(std::sync::TryLockError::WouldBlock) => {
-                                log::debug!("[external_agent] cache lock busy during title update, will retry");
-                                false
-                            }
-                            Err(std::sync::TryLockError::Poisoned(e)) => {
-                                log::warn!("[external_agent] cache lock poisoned during title update");
-                                let mut guard = e.into_inner();
-                                for dir_sessions in guard.values_mut() {
-                                    for s in dir_sessions.iter_mut() {
-                                        if s.session_id == session.session_id
-                                            && s.agent_type == session.agent_type
-                                        {
-                                            s.title = title.clone();
-                                            s.title_retry_count = 0;
-                                        }
-                                    }
-                                }
-                                true
-                            }
-                        };
-
-                        // 只有在成功获取锁时才启动总结线程
-                        if lock_acquired {
-                            std::thread::spawn(move || {
-                                let summarized = summarize_title_via_claude(
-                                    &text.chars().take(200).collect::<String>(),
-                                )
-                                .unwrap_or_else(|e| {
-                                    log::debug!("[external_agent] watcher 标题 AI 总结失败: {e:#}");
-                                    title.clone()
-                                });
-                                let final_title = if summarized.is_empty() {
-                                    title
-                                } else {
-                                    summarized
-                                };
-                                // 使用 try_lock + 重试机制
-                                let mut attempts = 0;
-                                let max_attempts = 10;
-                                loop {
-                                    match cache_clone.try_lock() {
-                                        Ok(mut guard) => {
-                                            for dir_sessions in guard.values_mut() {
-                                                for s in dir_sessions.iter_mut() {
-                                                    if s.session_id == session_id
-                                                        && s.agent_type == agent_type
-                                                    {
-                                                        s.title = final_title.clone();
-                                                        s.title_needs_summary = false;
-                                                    }
-                                                }
-                                            }
-                                            break;
-                                        }
-                                        Err(std::sync::TryLockError::WouldBlock) => {
-                                            attempts += 1;
-                                            if attempts >= max_attempts {
-                                                log::warn!(
-                                                    "[external_agent] failed to to update title after {max_attempts} attempts"
-                                                );
-                                                break;
-                                            }
-                                            std::thread::sleep(std::time::Duration::from_millis(10));
-                                        }
-                                        Err(std::sync::TryLockError::Poisoned(e)) => {
-                                            log::warn!("[external_agent] cache lock poisoned in summary thread");
-                                            let mut guard = e.into_inner();
-                                            for dir_sessions in guard.values_mut() {
-                                                for s in dir_sessions.iter_mut() {
-                                                    if s.session_id == session_id
-                                                        && s.agent_type == agent_type
-                                                    {
-                                                        s.title = final_title.clone();
-                                                        s.title_needs_summary = false;
-                                                    }
-                                                }
-                                            }
-                                            break;
-                                        }
-                                    }
-                                }
-                                log::info!(
-                                    "[external_agent] watcher 标题重捞成功: {session_id} → {final_title}"
-                                );
-                            });
                         }
+                        if let Ok(mut idx) = index_clone.try_lock() {
+                            idx.insert(session_id.clone(), title.clone());
+                        }
+                        log::info!("[external_agent] watcher 标题重捞成功: {session_id} → {title}");
+                        // 总结放子线程：claude -p 可能要几秒到几十秒，同步跑会
+                        // 阻塞 watcher 线程，导致后续 JSONL 事件堆积。
+                        std::thread::spawn(move || {
+                            summarize_pending_titles(
+                                &cache_clone,
+                                &index_clone,
+                                vec![(
+                                    session_id,
+                                    agent_type,
+                                    text.chars().take(200).collect::<String>(),
+                                )],
+                            );
+                        });
                     }
                 }
             }
@@ -913,6 +772,8 @@ impl ExternalAgentScanner {
                     agent_type: source.name.to_string(),
                     title,
                     title_needs_summary,
+                    title_is_summary: false,
+                    title_summary_attempted: false,
                     title_retry_count,
                     jsonl_path: jsonl_path.clone(),
                     directories,
@@ -982,6 +843,9 @@ impl ExternalAgentScanner {
             agent_type,
             title,
             title_needs_summary,
+            // 是否总结过/是否已尝试过，由调用方（watcher）按缓存里的旧值判定
+            title_is_summary: false,
+            title_summary_attempted: false,
             title_retry_count,
             jsonl_path: file_path.to_path_buf(),
             directories,
@@ -1181,14 +1045,67 @@ fn latest_user_message_in_tail(path: &Path) -> Option<String> {
     None
 }
 
+/// 总结结果的**单点回写**：同时更新 `by_dir` 与页签真正读取的
+/// `title_by_session_id` 索引。
+///
+/// 为什么必须一处写、两处落：页签走 [`ExternalAgentCache::session_title_by_id`]
+/// （O(1) 查索引），而索引此前只在全量扫描结束时整表重建。三处总结回写
+/// 只写 `by_dir`，实测结果是 AI 总结出的短标题要等下一次全量扫描才可能
+/// 出现在页签上——冷启动后全量扫描只跑一次，等于永远看不到。
+///
+/// 加锁顺序固定为 `cache` → `index`，且拿索引锁前先释放缓存锁（与
+/// watcher、扫描线程现有顺序一致，避免反向持锁）。
+fn apply_summarized_title(
+    cache: &Arc<Mutex<HashMap<PathBuf, Vec<ExternalAgentSession>>>>,
+    title_index: &Arc<Mutex<HashMap<String, String>>>,
+    session_id: &str,
+    agent_type: &str,
+    title: &str,
+) {
+    {
+        let mut guard = match cache.lock() {
+            Ok(g) => g,
+            Err(e) => e.into_inner(),
+        };
+        for dir_sessions in guard.values_mut() {
+            for session in dir_sessions.iter_mut() {
+                if session.session_id == session_id && session.agent_type == agent_type {
+                    session.title = title.to_string();
+                    session.title_needs_summary = false;
+                    session.title_is_summary = true;
+                    session.title_summary_attempted = true;
+                }
+            }
+        }
+    }
+    ExternalAgentCache::set_title_index_entry(title_index, session_id, title);
+}
+
+/// 该会话是否值得现在花一次 AI 总结：还没总结过、没尝试过、标题是真用户
+/// 文本（不是 session_id 兜底名）、够长，且**不是总结调用自己产生的会话**。
+/// 只在 watcher（会话真在被写入）路径调用，全量扫描不触发，避免把
+/// 上千个历史会话灌进总结队列（这是当年「进程堆积拖垮系统」的形状）。
+fn should_summarize_now(session: &ExternalAgentSession) -> bool {
+    !session.title_is_summary
+        && !session.title_summary_attempted
+        && !title_is_fallback(&session.title, &session.session_id)
+        // 总结用的 `claude -p`/`qoder -p` 自己也会落一个会话文件，其首条用户
+        // 消息就是提示词原文。不排除它，总结会 落盘 → 再总结 地链式繁殖，
+        // 每代都是新 session_id，attempted 标记挡不住。
+        && !is_summary_generated_text(&session.title)
+        && session.title.chars().count() > MIN_SUMMARY_SOURCE_CHARS
+}
+
 /// 对 `title_needs_summary` 的会话做 AI 总结：把「最新一条用户消息原文」
-/// 压成 ≤12 字标题后写回缓存。用 `claude -p`（与 history_model 的归档
-/// 标题总结同款），fail-open——总结失败保留原文截断标题。
-/// 在扫描线程里逐个串行调用，避免并发起一堆 claude 进程。
+/// 压成 ≤12 字标题后写回缓存。总结出口统一走
+/// [`crate::ai::agent_title_summarizer`]（与归档标题同一套后端探测/并发闸/
+/// 超时），fail-open——总结失败保留原文截断标题。
+/// 在扫描线程里逐个串行调用，避免并发起一堆总结进程。
 /// 防御性每轮上限：超出 MAX_SUMMARY_PER_ROUND 的部分直接跳过（调用方通常
 /// 已截断，这里兜底防止任何路径灌入过量总结请求）。
 fn summarize_pending_titles(
     cache: &Arc<Mutex<HashMap<PathBuf, Vec<ExternalAgentSession>>>>,
+    title_index: &Arc<Mutex<HashMap<String, String>>>,
     sessions: Vec<(String, String, String)>, // (session_id, agent_type, source_text)
 ) {
     // 兜底截断：无论哪个调用方，单轮总结不超过每轮上限，避免队列膨胀拖垮系统。
@@ -1197,25 +1114,17 @@ fn summarize_pending_titles(
         .take(MAX_SUMMARY_PER_ROUND)
         .collect();
     for (session_id, agent_type, source_text) in sessions {
-        let clipped: String = source_text.chars().take(200).collect();
-        let Ok(title) = summarize_title_via_claude(&clipped) else {
-            continue;
-        };
-        if title.is_empty() {
+        // 总结用的 `-p` 调用自己也会落盘成一个会话，其首条用户消息就是提示词
+        // 原文。在这一**唯一入口**上统一挡住，任何触发路径（watcher 主块 /
+        // watcher 尾部重捞 / 重捞线程）都不会形成「总结 → 落盘 → 再总结」的
+        // 链式繁殖。
+        if is_summary_generated_text(&source_text) {
             continue;
         }
-        let mut guard = match cache.lock() {
-            Ok(g) => g,
-            Err(e) => e.into_inner(),
+        let Ok(title) = summarize_blocking(&source_text) else {
+            continue;
         };
-        for dir_sessions in guard.values_mut() {
-            for session in dir_sessions.iter_mut() {
-                if session.session_id == session_id && session.agent_type == agent_type {
-                    session.title = title.clone();
-                    session.title_needs_summary = false;
-                }
-            }
-        }
+        apply_summarized_title(cache, title_index, &session_id, &agent_type, &title);
     }
 }
 
@@ -1223,7 +1132,10 @@ fn summarize_pending_titles(
 /// 重读一次 JSONL 尾部找最新用户消息。捞到后更新标题并触发 AI 总结；
 /// 超过 TITLE_RETRY_MAX 次仍捞不到则放弃（fail-open，保留 fallback 标题）。
 /// 用 OnceLock 保证全进程只有一个重捞线程在跑。
-fn spawn_title_retry_thread(cache: Arc<Mutex<HashMap<PathBuf, Vec<ExternalAgentSession>>>>) {
+fn spawn_title_retry_thread(
+    cache: Arc<Mutex<HashMap<PathBuf, Vec<ExternalAgentSession>>>>,
+    title_index: Arc<Mutex<HashMap<String, String>>>,
+) {
     static STARTED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
     if STARTED.set(()).is_err() {
         return; // 已经在跑
@@ -1293,101 +1205,28 @@ fn spawn_title_retry_thread(cache: Arc<Mutex<HashMap<PathBuf, Vec<ExternalAgentS
                             {
                                 session.title = title.clone();
                                 session.title_retry_count = 0;
+                                session.title_summary_attempted = true;
                             }
                         }
                     }
+                    ExternalAgentCache::set_title_index_entry(&title_index, &session_id, &title);
                 }
                 log::info!("[external_agent] 标题重捞成功: {session_id} → {title}");
-                let summarized =
-                    summarize_title_via_claude(&text.chars().take(200).collect::<String>())
-                        .unwrap_or_else(|e| {
-                            log::debug!("[external_agent] 标题重捞后 AI 总结失败: {e:#}");
-                            title.clone()
-                        });
-                if !summarized.is_empty() && summarized != title {
-                    let mut guard = match cache.lock() {
-                        Ok(g) => g,
-                        Err(e) => e.into_inner(),
-                    };
-                    for dir_sessions in guard.values_mut() {
-                        for session in dir_sessions.iter_mut() {
-                            if session.session_id == session_id && session.agent_type == agent_type
-                            {
-                                session.title = summarized.clone();
-                                session.title_needs_summary = false;
-                            }
-                        }
-                    }
-                }
+                // 总结统一走 summarize_pending_titles：同一套并发闸/超时，
+                // 且回写经 apply_summarized_title 同时落 by_dir 与页签索引。
+                summarize_pending_titles(
+                    &cache,
+                    &title_index,
+                    vec![(
+                        session_id.clone(),
+                        agent_type.clone(),
+                        text.chars().take(200).collect::<String>(),
+                    )],
+                );
                 let _ = scanner; // scanner 保留备用（未来增量 parse_file 重捞可用）
             }
         })
         .ok();
-}
-
-/// 用本地 `claude -p` 把素材压成 ≤12 字中文标题。失败返回 Err，调用方 fail-open。
-fn summarize_title_via_claude(source_text: &str) -> anyhow::Result<String> {
-    let prompt = format!(
-        "用不超过12个汉字总结下面这段会话主题，只输出标题本身，不要引号、不要标点、不要解释：\n{source_text}"
-    );
-    // 并发闸：全进程同时最多 MAX_CONCURRENT_CLAUDE_SUMMARIES 个 claude 总结
-    // 进程。活跃会话高频写 JSONL 时 watcher 会为每次写入 spawn 一个总结线程，
-    // 没有闸的话 LLM 一卡就会进程堆积拖垮系统（历史上发生过）。
-    // 拿不到 permit 直接跳过（fail-open，保留原文截断标题）。
-    let Some(_permit) = ClaudeSummaryPermit::acquire() else {
-        anyhow::bail!("too many concurrent claude summary processes; skipping");
-    };
-    let mut child = std::process::Command::new("claude")
-        .arg("-p")
-        .arg(&prompt)
-        .arg("--output-format")
-        .arg("text")
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
-        .spawn()?;
-    // 超时保护：claude -p 卡死（网络问题、LLM 无响应）时杀掉进程 fail-open，
-    // 否则调用线程会被永久阻塞，进而堆积。用 try_wait 轮询实现。
-    let deadline = std::time::Instant::now() + CLAUDE_SUMMARY_TIMEOUT;
-    let status = loop {
-        match child.try_wait()? {
-            Some(status) => break status,
-            None => {
-                if std::time::Instant::now() >= deadline {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    anyhow::bail!(
-                        "claude -p timed out after {:?}",
-                        CLAUDE_SUMMARY_TIMEOUT
-                    );
-                }
-                std::thread::sleep(std::time::Duration::from_millis(100));
-            }
-        }
-    };
-    if !status.success() {
-        use std::io::Read;
-        let mut stderr = String::new();
-        if let Some(mut err) = child.stderr.take() {
-            let _ = err.read_to_string(&mut stderr);
-        }
-        anyhow::bail!("claude -p exited {}: {stderr}", status);
-    }
-    use std::io::Read;
-    let mut stdout = String::new();
-    if let Some(mut out) = child.stdout.take() {
-        out.read_to_string(&mut stdout)?;
-    }
-    let raw = stdout;
-    let title: String = raw
-        .lines()
-        .map(str::trim)
-        .find(|line| !line.is_empty())
-        .unwrap_or("")
-        .chars()
-        .take(12)
-        .collect();
-    Ok(title)
 }
 
 #[cfg(test)]
@@ -1420,5 +1259,29 @@ mod tests {
             truncate_title("这是一个很长很长的中文标题需要被截断处理", 10),
             "这是一个很长很长的中..."
         );
+    }
+
+    /// T2.3 回归：codex 没有可扫的数据源（本机实测 `~/.codex` 下没有
+    /// `projects/`，只有 sqlite 状态文件），扫描器拿不到它的会话，索引里就
+    /// 必须查不出标题——页签因此回落到下一级（启动命令 → 目录名）。
+    /// 钉住两件事：① 没有数据源时不得凭空造出标题；② 空标题绝不被索引
+    /// 放出去（写端 remove、读端 filter），否则会渲染出空白页签。
+    #[test]
+    fn agent_without_scan_source_yields_no_tab_title() {
+        let cache = ExternalAgentCache::new();
+        assert!(cache
+            .session_title_by_id("0196c0b7-0000-0000-0000-codex-session")
+            .is_none());
+        assert!(cache.sessions_for_directory(Path::new("/no/such/dir")).is_empty());
+
+        let index = cache.title_by_session_id.clone();
+        ExternalAgentCache::set_title_index_entry(&index, "s1", "登录验证码问题");
+        assert_eq!(
+            cache.session_title_by_id("s1").as_deref(),
+            Some("登录验证码问题")
+        );
+
+        ExternalAgentCache::set_title_index_entry(&index, "s1", "   ");
+        assert!(cache.session_title_by_id("s1").is_none());
     }
 }

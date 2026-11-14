@@ -556,6 +556,10 @@ void init_cute_nswindow(NSWindow<CuteWindowProtocol> *window, bool testMode, boo
     BOOL _observingTitlebarContainer;
     // Guard to prevent re-entrancy when we change the container frame ourselves.
     BOOL _isApplyingTitlebarHeight;
+    // Cute (OMJF-00000 P3b): when YES this panel is the notch 灵动岛 — it floats above
+    // the menu bar, is exempt from frame constraints / min-size, and stays out of the
+    // window menu. Set by create_cute_island_panel before the window is shown.
+    BOOL _islandMode;
 }
 
 @synthesize testMode;
@@ -615,7 +619,25 @@ void init_cute_nswindow(NSWindow<CuteWindowProtocol> *window, bool testMode, boo
 }
 
 - (BOOL)isExcludedFromWindowsMenu {
-    return NO;
+    // The notch island must never appear in the Window menu / Cmd-` cycling.
+    return _islandMode;
+}
+
+// Cute (OMJF-00000 P3b): lets the shared C `set_window_bounds` detect an island panel
+// and animate its frame change (a smooth "dynamic island" morph on expand/collapse)
+// instead of an instant jump. CuteWindow (normal windows) does not respond to this.
+- (BOOL)isIslandMode {
+    return _islandMode;
+}
+
+// Cute (OMJF-00000 P3b): the island sits in the notch strip ABOVE the menu bar, a
+// region AppKit would normally clamp a window out of. Passing the requested frame
+// through (only in island mode) keeps it glued to the notch across spaces.
+- (NSRect)constrainFrameRect:(NSRect)frameRect toScreen:(NSScreen *)screen {
+    if (_islandMode) {
+        return frameRect;
+    }
+    return [super constrainFrameRect:frameRect toScreen:screen];
 }
 
 - (void)dealloc {
@@ -662,6 +684,40 @@ void init_cute_nswindow(NSWindow<CuteWindowProtocol> *window, bool testMode, boo
     }
 
     [super orderOut:sender];
+}
+
+// Cute (OMJF-00000 P3b): configure this panel as the notch 灵动岛. Called from
+// create_cute_island_panel. Differs from a pinned panel: it floats ABOVE the menu
+// bar (status level, not NSFloatingWindowLevel which is below it), pins to every
+// space including fullscreen, drops the min-size clamp, and has no shadow.
+//
+// `frame` is already in screen coordinates (Rust computes the notch-centered rect
+// from notchTopInset() + auxiliaryTopLeftWidth() + screenFrame()). The min-size is
+// cleared here BEFORE the frame is applied so AppKit doesn't grow the small pill
+// back up to MIN_WINDOW_SIZE (480×192).
+- (void)positionAsIsland:(NSRect)frame {
+    _islandMode = YES;
+
+    self.minSize = NSMakeSize(0.0, 0.0);
+    self.contentMinSize = NSMakeSize(0.0, 0.0);
+    if ([self respondsToSelector:@selector(setMinFullScreenContentSize:)]) {
+        self.minFullScreenContentSize = NSMakeSize(0.0, 0.0);
+    }
+
+    // Above the menu bar so the pill can occupy the notch strip. NSScreenSaverWindowLevel
+    // clears the menu bar (NSMainMenuWindowLevel) and notifications.
+    self.level = NSScreenSaverWindowLevel;
+    self.collectionBehavior = (NSWindowCollectionBehaviorCanJoinAllSpaces |
+                               NSWindowCollectionBehaviorFullScreenAuxiliary |
+                               NSWindowCollectionBehaviorStationary);
+    self.hasShadow = NO;
+    self.movable = NO;
+    self.hidesOnDeactivate = NO;
+    self.backgroundColor = [NSColor clearColor];
+    self.opaque = NO;
+
+    [self setFrame:frame display:NO];
+    [self orderFrontRegardless];
 }
 
 - (void)positionPinnedPanel {
@@ -762,6 +818,40 @@ id create_cute_nspanel(NSRect contentRect, id metalDevice, BOOL hideTitleBar,
     return window;
 }
 
+// Cute (OMJF-00000 P3b): \return a new, retained borderless notch-island panel.
+// Mirrors create_cute_nspanel (so it wires into the same Metal host view + render
+// loop + delegate) but uses a borderless mask and applies the island window policy
+// (above the menu bar, stationary, min-size exempt) via positionAsIsland:.
+id create_cute_island_panel(NSRect contentRect, id metalDevice, BOOL testMode) {
+    NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
+
+    if (testMode) {
+        dispatch_once(&windowOrderOnce, ^{
+          windowOrderForTests = [[NSMutableArray alloc] init];
+        });
+    }
+
+    NSWindowStyleMask mask = NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel;
+    CutePanel *window = [[CutePanel alloc] initWithContentRect:contentRect
+                                                     styleMask:mask
+                                                       backing:NSBackingStoreBuffered
+                                                         defer:NO];
+    init_cute_nswindow(window, testMode, /*hideTitleBar=*/YES);
+
+    CuteHostView *hostView = [[[CuteHostView alloc] initWithFrame:contentRect
+                                                      metalDevice:metalDevice
+                                               enableTitlebarDrag:NO
+                                                         testMode:testMode] autorelease];
+    attach_cute_window_delegate(window);
+    window.contentView = hostView;
+    [window makeFirstResponder:hostView];
+
+    [window positionAsIsland:contentRect];
+
+    [pool release];
+    return window;
+}
+
 // \return a new, retained CuteWindow with the given content rect.
 id create_cute_nswindow(NSRect contentRect, id metalDevice, BOOL hideTitleBar,
                         uint8 backgroundBlurRadiusPixels, BOOL testMode) {
@@ -851,7 +941,16 @@ void set_accessibility_contents(id window, NSString *value, NSString *help, NSSt
         window, NSAccessibilityAnnouncementRequestedNotification, userInfo);
 }
 
-void set_window_bounds(id window, NSRect frame) { [window setFrame:frame display:YES]; }
+void set_window_bounds(id window, NSRect frame) {
+    // Island panels animate their resize → smooth dynamic-island expand/collapse morph.
+    // Normal windows keep the instant path (they resize during drags where animation
+    // would lag the cursor).
+    if ([window respondsToSelector:@selector(isIslandMode)] && [window isIslandMode]) {
+        [window setFrame:frame display:YES animate:YES];
+    } else {
+        [window setFrame:frame display:YES];
+    }
+}
 
 void open_file_path(NSString *pathString) {
     NSString *path = [pathString stringByExpandingTildeInPath];

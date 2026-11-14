@@ -143,6 +143,14 @@ pub enum WindowStyle {
     /// Position the window at exact bounds and show it, but don't make it key (no focus steal).
     /// Used for drag preview windows that should appear but not interrupt the drag.
     PositionedNoFocus,
+
+    /// Cute (OMJF-00000 P3b): a borderless, always-on-top, non-activating panel that
+    /// floats **above the menu bar** at the notch — the physical 灵动岛. Unlike `Pin`
+    /// (whose `NSFloatingWindowLevel` sits *below* the menu bar by design), the island
+    /// uses a status-level window, ignores the app's regular activation, does not join
+    /// the window menu, and is exempt from the min-size / frame-constrain clamps so a
+    /// small notch pill isn't rejected.
+    Island,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
@@ -613,6 +621,13 @@ pub trait WindowManager {
 
     /// Returns the display bound for the current active display.
     fn active_display_bounds(&self) -> geometry::rect::RectF;
+
+    /// Cute (OMJF-00000 P3b): notch geometry of the active display, in points, as
+    /// `(notch_height, left_menu_bar_width, screen_width)`. `notch_height == 0` means
+    /// no hardware notch → the灵动岛 must hide. Default: no notch (non-mac / headless).
+    fn notch_metrics(&self) -> Option<(f32, f32, f32)> {
+        None
+    }
     /// Returns the unique identifier for the current active display.
     fn active_display_id(&self) -> DisplayId;
     fn display_count(&self) -> usize;

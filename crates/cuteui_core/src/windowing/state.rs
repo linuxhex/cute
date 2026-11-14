@@ -164,6 +164,15 @@ impl WindowManager {
         self.platform.active_display_id()
     }
 
+    /// Cute (OMJF-00000 P3b): hardware-notch geometry `(notch_height,
+    /// left_menu_bar_width, screen_width)` in points, or `None` when the active
+    /// display has no notch. The session island uses this to decide whether to
+    /// show at all (hide entirely when `None`) and to center its pill on the
+    /// notch. Forwarded to the platform WindowManager.
+    pub fn notch_metrics(&self) -> Option<(f32, f32, f32)> {
+        self.platform.notch_metrics()
+    }
+
     pub fn bounds_for_display_idx(&self, idx: DisplayIdx) -> Option<RectF> {
         self.platform.bounds_for_display_idx(idx)
     }

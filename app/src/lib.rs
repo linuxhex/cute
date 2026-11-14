@@ -1169,12 +1169,27 @@ pub(crate) fn initialize_app(
                 timer.compute_stats()
             });
 
+            // 会话名链路引导：外部 agent 扫描器原本只在「新建会话目录侧栏」
+            // 悬停时才 `ensure_scan_started`，冷启动后没有任何东西调用它 →
+            // `session_title_by_id` 恒空、页签第 3 优先级永远拿不到会话名，
+            // 且文件 watcher（负责首条对话后即时总结 + 回写）根本没起来。
+            // 这里在首帧后拉一次，之后 watcher 增量跟进，无需在渲染路径触发
+            // （reviewer 缺陷 12/14：总结触发要全表扫 + 起线程，绝不能放在每帧
+            // 每页签都会调用的 `preferred_tab_title` 里；原计划的渲染路径入口
+            // `request_title_summary` 已因缺调用方删除，触发点收敛到 watcher）。
+            crate::ai::blocklist::external_agent_scanner::global_cache().ensure_scan_started();
+
             GPUState::handle(ctx).update(ctx, |gpu_state, ctx| {
                 gpu_state
                     .set_has_lower_power_gpu(cuteui::rendering::is_low_power_gpu_available(), ctx);
             });
 
             for window_id in ctx.window_ids().collect_vec() {
+                // Skip windows with no settings pane (auxiliary windows such as the notch
+                // 灵动岛), which have nothing to refresh here.
+                if !SettingsPaneManager::as_ref(ctx).has_settings_view(window_id) {
+                    continue;
+                }
                 SettingsPaneManager::handle(ctx)
                     .read(ctx, |model, _| model.settings_view(window_id))
                     .update(ctx, |settings, ctx| {
@@ -1357,6 +1372,10 @@ pub(crate) fn initialize_app(
     ctx.add_singleton_model(|_| CLIAgentSessionsModel::new());
     // ActiveAgentViewsModel is used to track active agent conversations and notify listeners when they change.
     ctx.add_singleton_model(|_| ActiveAgentViewsModel::new());
+    ctx.add_singleton_model(ai::agent_status::AgentTabLatchModel::new);
+    // Cute (OMJF-00000 P3b): 物理刘海灵动岛控制器。订阅 agent 事件流、负责开/关/重排 island 窗口。
+    // 必须在 AgentTabLatchModel / CLIAgentSessionsModel / BlocklistAIHistoryModel 之后注册（它订阅这些）。
+    ctx.add_singleton_model(ai::session_island::SessionIslandController::new);
     ctx.add_singleton_model(AgentNotificationsModel::new);
     ctx.add_singleton_model(BlocklistAIPermissions::new);
     ctx.add_singleton_model(ai::blocklist::orchestration_events::OrchestrationEventService::new);
@@ -1926,6 +1945,10 @@ fn launch(ctx: &mut cuteui::AppContext, app_state: Option<AppState>, launch_mode
             IntervalTimer::handle(ctx).update(ctx, |timer, _| {
                 timer.mark_interval_end("WINDOWS_CREATED");
             });
+
+            // Cute (OMJF-00000 P3b): 主窗口建好后做一次岛同步——此时 add_window 安全，
+            // 若有可信 agent 活动会话且存在硬件刘海，岛会出现在刘海处；否则保持隐藏。
+            ai::session_island::SessionIslandController::sync_initial(ctx);
 
             // Cute OMJF-11111: 本地模式不注册系统登录项
             {

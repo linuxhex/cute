@@ -4645,6 +4645,9 @@ impl Workspace {
                 AgentNotificationsModel::handle(ctx).update(ctx, |model, ctx| {
                     model.mark_items_from_terminal_view_read(terminal_view_id, ctx);
                 });
+                // ✅「看过即消」：与通知未读同一时机复位（页签状态族的 Done latch）
+                crate::ai::agent_status::AgentTabLatchModel::handle(ctx)
+                    .update(ctx, |latch, _| latch.clear(terminal_view_id));
             }
         }
     }

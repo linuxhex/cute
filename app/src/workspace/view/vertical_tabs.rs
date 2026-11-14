@@ -922,22 +922,9 @@ fn summary_conversation_status_for_terminal(
     terminal_view: &TerminalView,
     app: &AppContext,
 ) -> Option<ConversationStatus> {
-    let cli_agent_session = CLIAgentSessionsModel::as_ref(app).session(terminal_view.id());
-    if let Some(session) = cli_agent_session
-        .filter(|s| s.listener.is_some())
-        .filter(|s| !matches!(s.agent, CLIAgent::Unknown))
-        .filter(|s| agent_supports_rich_status(&s.agent))
-    {
-        return Some(session.status.to_conversation_status());
-    }
-
-    let is_ambient = terminal_view.is_ambient_agent_session(app);
-    let has_conversation = terminal_view
-        .selected_conversation_display_title(app)
-        .is_some();
-    (has_conversation || is_ambient)
-        .then(|| terminal_view.selected_conversation_status_for_display(app))
-        .flatten()
+    // 单一取数源：与横排页签共用 `ai::agent_status` 的 waterfall（逐字等价，不改
+    // 竖排过滤语义）。此前两处各写一份导致漂移，横排那份还取错数据源引发回归。
+    crate::ai::agent_status::conversation_status_for_terminal_view(terminal_view, app)
 }
 
 fn coalesce_summary_branch_entries(

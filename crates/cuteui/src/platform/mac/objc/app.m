@@ -92,6 +92,32 @@ void *unregisterGlobalHotkey(NSUInteger key, NSUInteger modifiers) {
 
 NSRect screenFrame() { return [[NSScreen mainScreen] frame]; }
 
+// Cute (OMJF-00000 P3b): the hardware notch height of the main screen, in points.
+// On a notched MacBook `safeAreaInsets.top` is the notch height (~37–38pt); on a
+// non-notch built-in panel or an external display it is 0. The灵动岛 uses a 0
+// return as the "hide the island entirely" signal (user decision: 无刘海就隐藏).
+// Requires macOS 12+ for safeAreaInsets; older OS report 0 → island hidden (degrade).
+CGFloat notchTopInset(void) {
+    NSScreen *screen = [NSScreen mainScreen];
+    if (screen == nil) return 0.0;
+    if (@available(macOS 12.0, *)) {
+        return screen.safeAreaInsets.top;
+    }
+    return 0.0;
+}
+
+// Usable width of the menu-bar strip to the LEFT of the notch, in points. Together
+// with screenFrame().size.width and notchTopInset() this lets Rust center a pill
+// in the gap between the notch and the menu-bar items. 0 when no notch.
+CGFloat auxiliaryTopLeftWidth(void) {
+    NSScreen *screen = [NSScreen mainScreen];
+    if (screen == nil) return 0.0;
+    if (@available(macOS 12.0, *)) {
+        return [screen auxiliaryTopLeftArea].size.width;
+    }
+    return 0.0;
+}
+
 NSUInteger activeScreenId() {
     return [[[[NSScreen mainScreen] deviceDescription] objectForKey:@"NSScreenNumber"]
         unsignedIntegerValue];
