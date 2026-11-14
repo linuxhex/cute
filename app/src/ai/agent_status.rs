@@ -389,7 +389,7 @@ pub fn agent_identity_icon(
 }
 
 /// 岛内播报排序键：待确认 > 失败 > 运行中 > 完成 > 空闲（与竖排/横排一致）。
-fn island_priority(status: &TabAgentStatus) -> u8 {
+pub fn island_priority(status: &TabAgentStatus) -> u8 {
     match status {
         TabAgentStatus::Waiting => 0,
         TabAgentStatus::Failed => 1,

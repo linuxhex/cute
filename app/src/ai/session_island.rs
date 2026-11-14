@@ -1,10 +1,12 @@
 //! macOS 物理灵动岛（P3b）：贴系统刘海的 borderless 通知/状态岛。
 //!
-//! 交互模型（用户 2026-11-14 敲定）：
-//! - **不点开 = 通知**：岛平时不常驻。只有当某会话状态**发生变化**（开始运行 / 等待确认 / 完成 /
-//!   失败）时，才在刘海处弹出一条通知，展示几秒后自动收起。
+//! 交互模型（用户 2026-11-14 敲定，本次修订）：
+//! - **不点开 = 常驻状态**：岛平时也显示——只要存在活动会话（运行中 / 等待确认 / 完成未查看 /
+//!   失败），就在刘海处常驻展示**优先级最高**的那条（待确认 > 失败 > 运行中 > 完成）。状态变化
+//!   时自动刷新（贴合真·灵动岛常驻 live activity 的观感，而不是只在变化时闪一下）。
 //! - **点击 = 展开**：点一下岛展开全部活动会话（每条一行：agent 品牌图标 + 状态图形 + 标题）。
 //!   再点一下收起。
+//! - **无活动会话**：岛整个隐藏（包括无硬件刘海时）。
 //! - **无硬件刘海**：`WindowManager::notch_metrics()` 为 `None` → 岛整个不出现。
 //! - **单色图像，零颜色**：状态只用「形状 + 明暗/运动」——运行中=白点环旋转、等待=白点环冻结、
 //!   完成=白对勾、失败=白三角；agent 品牌图标也走单色白（遵守「状态/图标不染色」硬约束，
@@ -29,7 +31,6 @@ use cuteui::elements::{
     SizeConstraint, Text,
 };
 use cuteui::platform::TerminationMode;
-use cuteui::r#async::{SpawnedFutureHandle, Timer};
 use cuteui::{
     AddWindowOptions, AppContext, Entity, EntityId, LayoutContext, ModelContext,
     PaintContext, SingletonEntity, TypedActionView, View, ViewContext, WindowId,
@@ -38,7 +39,9 @@ use pathfinder_color::ColorU;
 use pathfinder_geometry::rect::RectF;
 use pathfinder_geometry::vector::{vec2f, Vector2F};
 
-use crate::ai::agent_status::{collect_island_items, IslandItem, TabAgentStatus};
+use crate::ai::agent_status::{
+    collect_island_items, island_priority, IslandItem, TabAgentStatus,
+};
 
 /// 折叠态（通知）高度。
 const COLLAPSED_HEIGHT: f32 = 24.;
@@ -57,9 +60,6 @@ const LOGO_GAP: f32 = 4.;
 const PAD_X: f32 = 12.;
 const GAP: f32 = 8.;
 const TICKER_FONT_SIZE: f32 = 13.;
-
-/// 通知展示多久后自动收起（不展开时）。
-const DISMISS_AFTER: Duration = Duration::from_secs(6);
 
 /// 岛内统一亮色（白）。所有图形只用这一种颜色，靠明暗与运动区分状态。
 fn mono_white() -> ColorU {
@@ -84,24 +84,10 @@ enum IslandMode {
     Expanded(Vec<IslandItem>),
 }
 
-/// 会触发通知的状态（其余不算「动作变化」）。
-fn is_notify(status: &TabAgentStatus) -> bool {
-    match status {
-        TabAgentStatus::Working { .. } | TabAgentStatus::Waiting | TabAgentStatus::Done
-        | TabAgentStatus::Failed => true,
-        TabAgentStatus::Idle => false,
-    }
-}
-
-/// 通知内多条变化时的优先级：待确认 > 失败 > 运行中 > 完成。
-fn notify_priority(status: &TabAgentStatus) -> u8 {
-    match status {
-        TabAgentStatus::Waiting => 0,
-        TabAgentStatus::Failed => 1,
-        TabAgentStatus::Working { .. } => 2,
-        TabAgentStatus::Done => 3,
-        TabAgentStatus::Idle => 4,
-    }
+/// 是否开启自检 demo：`CUTE_ISLAND_DEMO=1` 时注入合成条目，release 也生效
+/// （用于安装包上手验证岛真的在渲染，无真实 agent 也能看到一条横幅）。
+fn island_demo_enabled() -> bool {
+    std::env::var_os("CUTE_ISLAND_DEMO").is_some()
 }
 
 /// 粗略估算一行文本像素宽（CJK 整宽、拉丁半宽），用于把岛宽收到贴合内容。
@@ -464,8 +450,7 @@ pub struct SessionIslandController {
     /// 是否展开（点击切换）。
     expanded: bool,
     window_id: Option<WindowId>,
-    dismiss_handle: Option<SpawnedFutureHandle>,
-    /// 调试自检：合成条目缓存（key 稳定，避免每次 refresh 都判定为「变化」而重置收起计时）。
+    /// 调试自检：合成条目缓存（key 稳定）。
     demo_cache: Option<Vec<IslandItem>>,
 }
 
@@ -484,7 +469,6 @@ impl SessionIslandController {
             notification: None,
             expanded: false,
             window_id: None,
-            dismiss_handle: None,
             demo_cache: None,
         }
     }
@@ -495,29 +479,23 @@ impl SessionIslandController {
         handle.update(ctx, |me, ctx| me.refresh(ctx));
     }
 
-    /// 重算 + diff：状态变化 → 折叠弹通知；展开态则实时更新列表。
+    /// 重算 + 数据更新：展开态实时列表；折叠态常驻显示优先级最高的一条。
     fn refresh(&mut self, ctx: &mut ModelContext<Self>) {
         let mut new_items = collect_island_items(ctx);
 
-        // 仅调试可见的自检注入：`CUTE_ISLAND_DEMO=1` 时塞合成条目（缓存一次 → key 稳定，
-        // 首帧判定为「变化」弹通知，之后不重复触发，可验证自动收起）。release 构建不含。
-        #[cfg(debug_assertions)]
-        if std::env::var("CUTE_ISLAND_DEMO").is_ok() {
+        // 自检注入：`CUTE_ISLAND_DEMO=1` 时塞合成条目（缓存一次 → key 稳定）。
+        // 既可用于 debug 视觉自测，也可在 **release 安装包** 上手验证岛真的在渲染
+        // （无真实 agent 也能看到一条 demo 横幅）。不设该环境变量时不注入。
+        if island_demo_enabled() {
             if self.demo_cache.is_none() {
                 self.demo_cache = Some(demo_items());
             }
             new_items = self.demo_cache.clone().unwrap_or_default();
         }
 
-        // diff：找出「状态相对上一帧发生变化、且值得通知」的条目。
-        let mut changed: Vec<IslandItem> = Vec::new();
-        for item in &new_items {
-            let prev_status = self.prev.get(&item.key).copied();
-            if is_notify(&item.status) && prev_status != Some(item.status) {
-                changed.push(item.clone());
-            }
-        }
-        changed.sort_by_key(|i| notify_priority(&i.status));
+        // 统一按展示优先级排序（待确认 > 失败 > 运行中 > 完成），保证折叠态 `first()` 恒定是
+        // 最高优先级的那条；真实取数与 demo 注入两条来源都过这一排序。
+        new_items.sort_by_key(|i| island_priority(&i.status));
 
         self.items = new_items;
         self.prev = self
@@ -536,7 +514,7 @@ impl SessionIslandController {
         };
 
         if self.expanded {
-            // 展开态：列表随数据实时更新（不弹通知、不自动收起）。
+            // 展开态：列表随数据实时更新（不自动收起）。
             if self.items.is_empty() {
                 self.expanded = false;
                 self.hide(ctx);
@@ -548,13 +526,15 @@ impl SessionIslandController {
             return;
         }
 
-        // 折叠态：仅在有新变化时弹通知。
-        if let Some(top) = changed.first() {
+        // 折叠常驻态：有活动会话就显示优先级最高的一条（待确认 > 失败 > 运行中 > 完成），
+        // 空了就隐藏。状态变化时会随 items 重算 + 窗口形变（贴合真·灵动岛 live activity 观感）。
+        if let Some(top) = self.items.first() {
             self.notification = Some(top.clone());
             self.ensure_window(ctx, notch);
             self.apply_bounds(ctx, notch);
-            self.schedule_dismiss(ctx);
             ctx.notify();
+        } else {
+            self.hide(ctx);
         }
     }
 
@@ -565,12 +545,11 @@ impl SessionIslandController {
         };
         self.expanded = !self.expanded;
         if self.expanded {
-            // 展开：取消自动收起，确保窗口在，显示全部。
-            self.cancel_dismiss();
+            // 展开：确保窗口在，显示全部。
             self.ensure_window(ctx, notch);
             self.apply_bounds(ctx, notch);
         } else {
-            // 收起：回到「通知/隐藏」——直接收起窗口，等下一次变化再弹。
+            // 收起：回到折叠（有活动会话则显示常驻条，否则隐藏）。
             self.notification = None;
             self.hide(ctx);
         }
@@ -604,7 +583,6 @@ impl SessionIslandController {
     }
 
     fn hide(&mut self, ctx: &mut ModelContext<Self>) {
-        self.cancel_dismiss();
         self.notification = None;
         if let Some(id) = self.window_id.take() {
             ctx.windows().close_window(id, TerminationMode::ForceTerminate);
@@ -631,32 +609,6 @@ impl SessionIslandController {
             IslandMode::Hidden
         }
     }
-
-    fn schedule_dismiss(&mut self, ctx: &mut ModelContext<Self>) {
-        self.cancel_dismiss();
-        self.dismiss_handle = Some(ctx.spawn(
-            async move {
-                Timer::after(DISMISS_AFTER).await;
-            },
-            |me, _out: (), ctx| {
-                me.dismiss_handle = None;
-                // 只在仍折叠时自动收起；展开态不动。
-                if !me.expanded {
-                    me.notification = None;
-                    if let Some(id) = me.window_id.take() {
-                        ctx.windows().close_window(id, TerminationMode::ForceTerminate);
-                    }
-                    ctx.notify();
-                }
-            },
-        ));
-    }
-
-    fn cancel_dismiss(&mut self) {
-        if let Some(handle) = self.dismiss_handle.take() {
-            handle.abort();
-        }
-    }
 }
 
 impl Entity for SessionIslandController {
@@ -674,9 +626,9 @@ fn mono_icon(icon: Icon) -> Box<dyn Element> {
         .finish()
 }
 
-/// 调试自检：合成覆盖四种状态 + 一条超长标题的条目（各带不同 agent logo）。
-/// 每次调用给新 `key`，故首帧即被判定为「变化」→ 弹通知。仅 debug 构建编入。
-#[cfg(debug_assertions)]
+/// 自检 demo：合成覆盖四种状态 + 一条超长标题的条目（各带不同 agent logo）。
+/// 由 `island_demo_enabled()`（读取 `CUTE_ISLAND_DEMO` 环境变量）决定是否注入，
+/// debug 与 **release 构建都编入**——这样装好 release 安装包后也能设环境变量验证岛在渲染。
 fn demo_items() -> Vec<IslandItem> {
     [
         (
