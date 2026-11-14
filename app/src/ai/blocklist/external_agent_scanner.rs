@@ -522,6 +522,14 @@ fn start_file_watcher(
                         // （否则页签名会在总结完成后的下一次写盘又变回长原文）。
                         session.title = prev_title;
                         session.title_is_summary = true;
+                    } else if !title_is_fallback(&prev_title, &session.session_id) {
+                        // 「会话名一旦定了就不再变」：缓存里已有**真实**（非 session_id 兜底）
+                        // 标题时，锁定它——不让历史会话随着新写入的尾部最新消息反复改名。
+                        // 若这条旧标题是尾部原文截断、还没总结过（!prev_attempted），仍保留
+                        // 一次升级机会：把待总结标志打在旧标题上，交给下方总结线程处理。
+                        session.title = prev_title;
+                        session.title_needs_summary = !prev_attempted
+                            && session.title_needs_summary;
                     }
                     // 每个会话只尝试一次总结：失败也不随后续写盘反复重试，
                     // 否则活跃会话每写一行 JSONL 就 spawn 一个 claude -p，
