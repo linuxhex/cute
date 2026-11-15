@@ -946,14 +946,23 @@ void set_window_bounds(id window, NSRect frame) {
     // Normal windows keep the instant path (they resize during drags where animation
     // would lag the cursor).
     if ([window respondsToSelector:@selector(isIslandMode)] && [window isIslandMode]) {
-        // 灵动岛控制器每次收到 agent 事件都会按当前条目重算 pill rect 再调到这里；几何
-        // 没变时必须直接跳过。否则每次事件都走 setFrame:animate:YES——AppKit 为动画
-        // 泵一层嵌套事件循环，会在 Rust 侧仍持有 App 状态借用（正在处理模型事件）时
-        // 重入 mac 窗口回调，触发 "RefCell already borrowed" panic（release 实测崩溃）。
+        // 快速连续几何变化时这里可能先于上一帧 async block 到达，用当前 frame 去重挡掉无谓抖动。
         if (NSEqualRects([window frame], frame)) {
             return;
         }
-        [window setFrame:frame display:YES animate:YES];
+        // setFrame:animate:YES 会让 AppKit 泵一层嵌套事件循环来跑形变动画。若就地调用，
+        // 而此刻 Rust 侧仍持有 App 状态借用（正在处理模型/鼠标事件），嵌套循环会重入那些
+        // **没有** can_borrow_mut 守卫的窗口回调（window_will_close / window_resized /
+        // screen_changed → ui_app.update → borrow_mut），触发 "RefCell already borrowed"
+        // panic（release 实测：点岛展开即崩）。改为 dispatch_async 到主队列下一 tick，
+        // 等当前事件处理的借用全部释放后再开启动画；同 closeWindowAsync/zoomAsync/
+        // open_file_path_in_explorer 的做法。block 内再按最新 frame 去重一次，避免把已
+        // 落地的几何又动画一遍。
+        dispatch_async(dispatch_get_main_queue(), ^{
+          if (!NSEqualRects([window frame], frame)) {
+              [window setFrame:frame display:YES animate:YES];
+          }
+        });
     } else {
         [window setFrame:frame display:YES];
     }

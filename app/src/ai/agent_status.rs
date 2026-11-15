@@ -596,10 +596,20 @@ fn resolve_island_pane_group(
         }
     }
 
+    // 「有会话就常驻」：收录判据从「有可信 status」放宽为「会话真实存在」（live）。
+    // 停掉/闲置的命令探测、跑完回 Idle 的插件会话，只要 CLI session / hosted 会话还在，
+    // 就继续占一条（Idle 态）；仅当会话结束/页签关闭（live=false）才移除。
+    // 排序按岛渲染后的优先级（待确认>失败>运行中>完成>空闲），None 折算成 Idle 一起参与。
     candidates
         .into_iter()
-        .filter(|c| c.status.is_some())
-        .min_by_key(|c| status_priority(c.status.as_ref().unwrap()))
+        .filter(|c| c.live)
+        .min_by_key(|c| {
+            let rendered = resolve_island_status(Some(c.clone()), app);
+            (
+                island_priority(&rendered),
+                c.status.as_ref().map(status_priority).unwrap_or(u8::MAX),
+            )
+        })
 }
 
 /// 岛专用的状态渲染闸门。能力硬闸全部保留（can_show_waiting/done/failed，
@@ -659,13 +669,13 @@ pub fn collect_island_items(
             }) else {
                 continue;
             };
-            let status = resolve_island_status(
-                resolve_island_pane_group(pane_group.as_ref(app), observation, app),
-                app,
-            );
-            if status == TabAgentStatus::Idle {
+            let resolved = resolve_island_pane_group(pane_group.as_ref(app), observation, app);
+            // 「有会话就常驻」：只要该页签存在活动会话（live）就收录，哪怕渲染成 Idle
+            // （跑完/闲置）。无会话的普通 shell 页签 resolved=None → 跳过。
+            let Some(resolved) = resolved else {
                 continue;
-            }
+            };
+            let status = resolve_island_status(Some(resolved), app);
             let raw = pane_group.as_ref(app).display_title(app);
             let title = raw.split_whitespace().collect::<Vec<_>>().join(" ");
             if title.trim().is_empty() {
