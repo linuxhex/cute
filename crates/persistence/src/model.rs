@@ -1090,6 +1090,10 @@ pub struct AgentConversationData {
     /// 保证历史会话名稳定可检索。旧存档无此字段 → None，按原逻辑派生。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub locked_title: Option<String>,
+    /// hosted/Oz agent 会话是否已「定过名」。true 后 `title()` 不再跟随服务端任务描述漂移，
+    /// 只允许被 AI 提炼名升级一次。旧存档无此字段 → false（首次运行时补锁）。
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub title_locked_once: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -1534,6 +1538,7 @@ mod tests {
             last_event_sequence: Some(42),
             pinned: false,
             locked_title: None,
+            title_locked_once: false,
         };
         let json = serde_json::to_string(&data).expect("serialize");
         let roundtripped: AgentConversationData = serde_json::from_str(&json).expect("deserialize");
@@ -1572,6 +1577,7 @@ mod tests {
             last_event_sequence: None,
             pinned: false,
         locked_title: None,
+        title_locked_once: false,
         };
         let json = serde_json::to_string(&data).expect("serialize");
         let roundtripped: AgentConversationData = serde_json::from_str(&json).expect("deserialize");
@@ -1597,6 +1603,7 @@ mod tests {
             last_event_sequence: None,
             pinned: false,
         locked_title: None,
+        title_locked_once: false,
         };
         let json = serde_json::to_string(&data).expect("serialize");
         let roundtripped: AgentConversationData = serde_json::from_str(&json).expect("deserialize");
@@ -1634,6 +1641,7 @@ mod tests {
             last_event_sequence: None,
             pinned: false,
         locked_title: None,
+        title_locked_once: false,
         };
         let json = serde_json::to_string(&data).expect("serialize");
         assert!(
@@ -1661,6 +1669,7 @@ mod tests {
             last_event_sequence: None,
             pinned: true,
         locked_title: None,
+        title_locked_once: false,
         };
         let json = serde_json::to_string(&data).expect("serialize");
         let roundtripped: AgentConversationData = serde_json::from_str(&json).expect("deserialize");
@@ -1686,6 +1695,7 @@ mod tests {
             last_event_sequence: None,
             pinned: false,
         locked_title: None,
+        title_locked_once: false,
         };
         let json = serde_json::to_string(&data).expect("serialize");
         assert!(

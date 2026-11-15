@@ -282,6 +282,14 @@ pub struct AIConversation {
     /// 重开/续聊不再重新派生，保证历史会话名稳定。None 时按原优先级派生。
     locked_title: Option<String>,
 
+    /// hosted/Oz agent 会话是否已「定过名」。为 true 后 `title()` 不再跟随服务端任务描述
+    /// 漂移（只允许被 AI 提炼名升级一次）。与 `locked_title` 一同持久化。
+    title_locked_once: bool,
+
+    /// 进程内标记：是否已排定过一次 hosted 会话名的 AI 提炼任务，避免每轮状态变更都起一个。
+    /// 不持久化；重启后若仍未拿到提炼名，会在下次状态变更时补排一次（幂等升级）。
+    title_summarize_scheduled: bool,
+
     /// Artifacts created during this conversation (plans, PRs, etc.).
     artifacts: Vec<Artifact>,
 
@@ -369,6 +377,8 @@ impl AIConversation {
             total_token_usage_by_model: Default::default(),
             fallback_display_title: None,
             locked_title: None,
+            title_locked_once: false,
+            title_summarize_scheduled: false,
             artifacts: Vec::new(),
             parent_agent_id: None,
             agent_name: None,
@@ -515,6 +525,7 @@ impl AIConversation {
             last_event_sequence,
             pinned,
             locked_title,
+            title_locked_once,
         ) = if let Some(data) = conversation_data {
             let server_conversation_token = data
                 .server_conversation_token
@@ -563,6 +574,7 @@ impl AIConversation {
                 data.last_event_sequence,
                 data.pinned,
                 data.locked_title,
+                data.title_locked_once,
             )
         } else {
             (
@@ -581,6 +593,7 @@ impl AIConversation {
                 None,
                 false,
                 None,
+                false,
             )
         };
 
@@ -612,6 +625,8 @@ impl AIConversation {
             optimistic_cli_subagent_subtask_id: None,
             fallback_display_title: None,
             locked_title,
+            title_locked_once,
+            title_summarize_scheduled: false,
             artifacts,
             parent_agent_id,
             agent_name,
@@ -878,6 +893,71 @@ impl AIConversation {
             update: ConversationStatusUpdate::Changed { prev_status },
             new_status,
         });
+
+        self.ensure_title_locked_once(ctx);
+    }
+
+    /// hosted/Oz agent 会话「定名即锁」：首次拿到真实标题就冻结，之后不再跟随服务端任务描述
+    /// 漂移；同时排一次 AI 提炼，把名字升级成短标题（仅一次）。归档总结走同一套
+    /// `set_locked_title`（幂等），不冲突。编排子 agent 的名字由编排器控制，跳过。
+    fn ensure_title_locked_once(&mut self, ctx: &mut ModelContext<BlocklistAIHistoryModel>) {
+        if self.is_cli_agent_transcript || self.is_orchestration_child() {
+            return;
+        }
+        // 已定过名但还没升级出 AI 名 → 补排一次提炼（幂等，进程内去重）。
+        if self.title_locked_once {
+            if self.locked_title.is_none() && !self.title_summarize_scheduled {
+                if let Some(source) = self.title_lock_source() {
+                    self.schedule_title_upgrade(source, ctx);
+                }
+            }
+            return;
+        }
+        // 还没定名：捞到真实源（initial_query 优先，其次服务端任务描述）即锁。
+        let Some(source) = self.title_lock_source() else {
+            return;
+        };
+        let clipped: String = source.chars().take(200).collect();
+        match self.initial_query() {
+            // initial_query 当打底名，直接写入 locked_title（≤12 字），再异步升级成更好的提炼名。
+            Some(_) => self.set_locked_title(clipped.clone()),
+            // 只有服务端任务描述可用：先冻结当前派生值（不设 locked_title），等提炼名到位再升级一次。
+            None => self.mark_title_locked(),
+        }
+        self.write_updated_conversation_state(ctx);
+        self.schedule_title_upgrade(clipped, ctx);
+    }
+
+    /// 可用于定名的真实源：优先用户初始 query，其次非空的服务端根任务描述。
+    fn title_lock_source(&self) -> Option<String> {
+        if let Some(q) = self.initial_query().filter(|q| !q.trim().is_empty()) {
+            return Some(q);
+        }
+        self.task_store
+            .root_task()
+            .map(|task| task.description().to_owned())
+            .filter(|d| !d.trim().is_empty())
+    }
+
+    fn schedule_title_upgrade(
+        &mut self,
+        source: String,
+        ctx: &mut ModelContext<BlocklistAIHistoryModel>,
+    ) {
+        self.title_summarize_scheduled = true;
+        let conversation_id = self.id;
+        ctx.spawn(
+            async move { crate::ai::agent_title_summarizer::summarize(&source).await },
+            move |model, result: anyhow::Result<Option<String>>, ctx| {
+                if let Ok(Some(title)) = result {
+                    if let Some(conversation) = model.conversation_mut(&conversation_id) {
+                        // 仅一次性升级：已有 locked_title 时 set_locked_title 内部拒绝覆盖。
+                        conversation.set_locked_title(title);
+                        conversation.write_updated_conversation_state(ctx);
+                    }
+                }
+            },
+        );
     }
 
     pub fn is_processing_response_stream(&self, stream_id: &ResponseStreamId) -> bool {
@@ -1439,6 +1519,12 @@ impl AIConversation {
         if let Some(locked) = self.locked_title.as_ref().filter(|t| !t.is_empty()) {
             return Some(locked.clone());
         }
+        // 会话名一旦「定过」（title_locked_once）就冻结：不再跟随服务端任务描述漂移，
+        // 只等 AI 提炼名到位时经 set_locked_title 升级一次。历史存档里 locked_title 非空
+        // 的已在上面返回；这里挡住的是「已定名但 locked_title 仍为空」的过渡态。
+        if self.title_locked_once {
+            return None;
+        }
         self.task_store
             .root_task()
             .and_then(|task| {
@@ -1456,18 +1542,45 @@ impl AIConversation {
         self.fallback_display_title = Some(title);
     }
 
-    /// 归档时写入 AI 总结标题并锁定。已有锁定标题时不覆盖，保证历史会话名稳定。
+    /// 写入并锁定会话标题。已有锁定标题时不覆盖，保证历史会话名稳定。
     pub fn set_locked_title(&mut self, title: String) {
-        if self.locked_title.is_some() {
-            return;
-        }
         let trimmed = title.trim();
         if trimmed.is_empty() {
             return;
         }
-        // 标题控制在 12 字内，避免页签/历史列表过长。
+        // 已定过名：只允许被 AI 提炼名升级一次（locked_title 为空说明还没升级过），
+        // 之后永不再改。
+        if self.title_locked_once {
+            if self.locked_title.is_none() {
+                let chars: String = trimmed.chars().take(12).collect();
+                self.locked_title = Some(chars);
+            }
+            return;
+        }
+        // 首次定名。
         let chars: String = trimmed.chars().take(12).collect();
         self.locked_title = Some(chars);
+        self.title_locked_once = true;
+    }
+
+    /// 标记「已定过名」但**不设置** locked_title：用于服务端描述当过渡名、等 AI 提炼名再
+    /// 升级一次的场景。置位后 `title()` 冻结当前派生值，不再随后续任务描述改动。
+    fn mark_title_locked(&mut self) {
+        self.title_locked_once = true;
+    }
+
+    /// 是否已经排定过一次 hosted 会话名的 AI 提炼（进程内去重，避免每轮状态变更都起任务）。
+    pub fn title_summarize_scheduled(&self) -> bool {
+        self.title_summarize_scheduled
+    }
+
+    pub fn set_title_summarize_scheduled(&mut self, scheduled: bool) {
+        self.title_summarize_scheduled = scheduled;
+    }
+
+    /// 是否为编排子 agent（有父会话）。子 agent 名字由编排器控制，不参与早锁/提炼。
+    pub fn is_orchestration_child(&self) -> bool {
+        self.parent_conversation_id.is_some() || self.is_remote_child
     }
 
     /// 是否已有锁定标题（归档总结完成后为 true）。
@@ -3204,6 +3317,7 @@ impl AIConversation {
                 last_event_sequence: self.last_event_sequence,
                 pinned: self.pinned,
                 locked_title: self.locked_title.clone(),
+                title_locked_once: self.title_locked_once,
             },
         };
         ctx.spawn(

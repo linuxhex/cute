@@ -1355,6 +1355,7 @@ impl BlocklistAIHistoryModel {
             pinned: false,
             // fork 是新会话，不继承源会话的锁定标题
             locked_title: None,
+            title_locked_once: false,
         };
         let forked_conversation_id = AIConversationId::new();
         if let Err(e) = sqlite_sender.send(ModelEvent::UpdateMultiAgentConversation {
@@ -1516,6 +1517,7 @@ impl BlocklistAIHistoryModel {
             pinned: false,
             // fork 是新会话，不继承源会话的锁定标题
             locked_title: None,
+            title_locked_once: false,
         };
 
         let forked_conversation_id = AIConversationId::new();

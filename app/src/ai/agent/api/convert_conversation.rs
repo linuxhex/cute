@@ -92,6 +92,7 @@ pub fn convert_conversation_data_to_ai_conversation(
             last_event_sequence: None,
             pinned: false,
             locked_title: None,
+            title_locked_once: false,
         },
         RestorationMode::Continue => AgentConversationData {
             server_conversation_token: Some(
@@ -114,6 +115,7 @@ pub fn convert_conversation_data_to_ai_conversation(
             last_event_sequence: None,
             pinned: false,
             locked_title: None,
+            title_locked_once: false,
         },
     };
 
