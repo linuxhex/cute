@@ -286,14 +286,15 @@ impl SessionIslandView {
         }
     }
 
-    /// 单色状态图形：运行中=旋转环，等待=冻结环，完成=对勾，失败=三角。无颜色。
+    /// 单色状态图形：运行中=旋转环，等待=冻结环，完成/空闲=对勾，失败=三角。无颜色。
     fn glyph(status: &TabAgentStatus) -> Box<dyn Element> {
         match status {
             TabAgentStatus::Working { spinning } => RingElement::new(*spinning).finish(),
             TabAgentStatus::Waiting => RingElement::new(false).finish(),
             TabAgentStatus::Done => mono_icon(Icon::Check),
             TabAgentStatus::Failed => mono_icon(Icon::Triangle),
-            TabAgentStatus::Idle => RingElement::new(false).finish(),
+            // 跑完/空闲：不显示「冻结的转圈环」（看着像卡住的运行中），改用对勾表示已结束。
+            TabAgentStatus::Idle => mono_icon(Icon::Check),
         }
     }
 
