@@ -4648,6 +4648,31 @@ fn render_summary_branch_line(
         .finish()
 }
 
+/// 竖排页签里某个终端会话行显示的主标题（与 [`render_terminal_primary_line_for_view`]
+/// 同一套取值链）。灵动岛复用它，保证岛上的会话名与页签一字不差。
+pub(crate) fn terminal_primary_title_for_view(
+    terminal_view: &TerminalView,
+    app: &AppContext,
+) -> String {
+    let title_text = terminal_view.terminal_title_from_shell();
+    let working_directory = resolved_terminal_working_directory(terminal_view, app)
+        .unwrap_or_else(|| title_text.clone());
+    let agent_text = terminal_agent_text(terminal_view, app);
+    let (conversation_display_title, cli_agent_title) =
+        preferred_agent_tab_titles(&agent_text, agent_tab_text_preference(app));
+    terminal_primary_line_data(
+        terminal_view.is_long_running_and_user_controlled(),
+        conversation_display_title,
+        cli_agent_title,
+        title_text.as_str(),
+        working_directory.as_str(),
+        terminal_title_fallback_font(&agent_text),
+        terminal_view.last_completed_command_text(),
+    )
+    .text()
+    .to_string()
+}
+
 fn render_terminal_primary_line_for_view(
     terminal_view: &TerminalView,
     appearance: &Appearance,

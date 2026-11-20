@@ -10,9 +10,12 @@
 ///   cwd 仅作补充，不强依赖全文解析
 use std::collections::HashMap;
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::SystemTime;
+
+use anyhow::{Context, Result};
 
 use notify_debouncer_full::notify::{self, RecursiveMode, Watcher};
 use serde::Deserialize;
@@ -114,12 +117,54 @@ const WATCHER_DEBOUNCE: std::time::Duration = std::time::Duration::from_millis(2
 
 impl ExternalAgentCache {
     pub fn new() -> Self {
+        // 一次性加载本机 override；后续每帧查标题不再触碰磁盘。
+        let _ = manual_title_store();
         Self {
             by_dir: Arc::new(Mutex::new(HashMap::new())),
             title_by_session_id: Arc::new(Mutex::new(HashMap::new())),
             last_scan_complete: Arc::new(Mutex::new(None)),
             scanning: Arc::new(Mutex::new(false)),
         }
+    }
+
+    /// 按精确 session ID 设置手动标题；不猜目录，也不修改外部 CLI transcript。
+    ///
+    /// 手动标题可反复修改，优先于所有自动标题，成功返回前已原子持久化。
+    /// 不要求扫描已经命中：已知的 CLI session ID 可以在首次落盘前改名。
+    /// ID 不做 trim/模糊匹配；标题 trim 后不能为空（空串不是清除 override）。
+    /// 与现有标题索引一样，ID 的命名空间跨 agent，不支持按目录/agent 猜测。
+    /// 本方法包含磁盘 I/O，应由入口在后台线程调用，不能在 paint 中调用。
+    pub fn rename_session(&self, session_id: &str, title: &str) -> Result<()> {
+        anyhow::ensure!(!session_id.trim().is_empty(), "External session ID is empty");
+        let title = title.trim();
+        anyhow::ensure!(!title.is_empty(), "External session title is empty");
+
+        // 串行化整个读-改-落盘-发布事务，防止连续/并发改名丢失更新。
+        // 磁盘 I/O 不持有读侧 RwLock、by_dir 或 title index 锁。
+        static WRITE_LOCK: Mutex<()> = Mutex::new(());
+        let _writer = WRITE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let store = manual_title_store().map_err(|e| anyhow::anyhow!(e))?;
+        let mut overrides = store.read().unwrap_or_else(|e| e.into_inner()).clone();
+        overrides.insert(session_id.to_string(), title.to_string());
+        persist_manual_titles(&overrides)?;
+        let previous = {
+            let mut titles = store.write().unwrap_or_else(|e| e.into_inner());
+            std::mem::replace(&mut *titles, overrides)
+        };
+        drop(previous);
+
+        // 所有目录中的同 ID 副本都同步；读侧还会覆盖，以抵御正在完成的重扫。
+        {
+            let mut cache = self.by_dir.lock().unwrap_or_else(|e| e.into_inner());
+            for session in cache.values_mut().flatten() {
+                if session.session_id == session_id {
+                    apply_manual_title(session);
+                }
+            }
+        }
+        Self::set_title_index_entry(&self.title_by_session_id, session_id, title);
+        STICKY_TITLE_GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Ok(())
     }
 
     /// 从缓存中查询指定目录的会话（非阻塞，O(1) 查表）。
@@ -135,7 +180,7 @@ impl ExternalAgentCache {
             // 锁毒化（后台线程 panic），取回内部数据
             Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner(),
         };
-        let result = guard.get(dir).cloned().unwrap_or_default();
+        let mut result = guard.get(dir).cloned().unwrap_or_default();
         log::info!(
             "[external_agent] 查询 {:?} → 命中 {} 条 (缓存 key 数={}, 该 key 精确匹配={})",
             dir,
@@ -143,6 +188,10 @@ impl ExternalAgentCache {
             guard.len(),
             guard.contains_key(dir)
         );
+        drop(guard);
+        for session in &mut result {
+            apply_manual_title(session);
+        }
         result
     }
 
@@ -174,11 +223,14 @@ impl ExternalAgentCache {
             Err(std::sync::TryLockError::WouldBlock) => return None,
             Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner(),
         };
-        guard
-            .get(dir)
-            .cloned()
-            .unwrap_or_default()
+        let sessions = guard.get(dir).cloned().unwrap_or_default();
+        drop(guard);
+        sessions
             .into_iter()
+            .map(|mut session| {
+                apply_manual_title(&mut session);
+                session
+            })
             .filter(|session| agent_type.map(|t| session.agent_type == t).unwrap_or(true))
             .filter(|session| match since {
                 Some(since) => session.last_modified > since,
@@ -201,8 +253,8 @@ impl ExternalAgentCache {
             .map(|(title, _)| title)
     }
 
-    /// 同 [`Self::session_title_by_id`]，额外给出这条标题是不是 **AI 提炼名**
-    /// （true=最终名，false=真实但尚未提炼的过渡名）。分级由写入侧
+    /// 同 [`Self::session_title_by_id`]，额外给出这条标题是否已经最终定名
+    /// （true=AI 提炼名或手动 override，false=尚未提炼的过渡名）。分级由写入侧
     /// [`record_sticky_session_title`] / [`apply_summarized_title`] 执行：过渡名只
     /// 允许被提炼名升级一次，之后不再改动；读侧拿到名字即可直接用作页签标题，
     /// 不必再降级到每轮原始 prompt 或目录名。
@@ -241,7 +293,9 @@ impl ExternalAgentCache {
             Err(std::sync::TryLockError::WouldBlock) => return,
             Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner(),
         };
-        if title.trim().is_empty() {
+        if let Some(manual) = manual_session_title_for(session_id) {
+            guard.insert(session_id.to_string(), manual);
+        } else if title.trim().is_empty() {
             guard.remove(session_id);
         } else {
             guard.insert(session_id.to_string(), title.to_string());
@@ -275,6 +329,95 @@ pub fn global_cache() -> &'static ExternalAgentCache {
 static STICKY_SESSION_TITLE: std::sync::OnceLock<Mutex<HashMap<String, (String, bool)>>> =
     std::sync::OnceLock::new();
 
+/// 会话名真源的变更代数：每次真源里某个会话名被写入/升级就 +1。
+/// 真源由后台扫描/总结线程写入，不产生任何 UI 事件——页签只有碰巧重绘时才会换名，
+/// 看起来就是「会话名已经出来了，页签半天不改」。UI 侧（岛控制器的低频轮询）比对
+/// 这个代数，变了就全量重绘，让页签与岛及时换成对应的会话名。
+static STICKY_TITLE_GENERATION: std::sync::atomic::AtomicU64 =
+    std::sync::atomic::AtomicU64::new(0);
+
+/// 当前会话名真源代数，见 [`STICKY_TITLE_GENERATION`]。
+pub fn sticky_title_generation() -> u64 {
+    STICKY_TITLE_GENERATION.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// 本机手动标题真源，与自动 sticky 标题分开，自动路径永远不能写入。
+/// 读锁只保护内存查表；加载/原子落盘不持有此锁。
+static MANUAL_SESSION_TITLES: std::sync::OnceLock<
+    std::result::Result<RwLock<HashMap<String, String>>, String>,
+> = std::sync::OnceLock::new();
+
+fn manual_titles_path() -> Result<PathBuf> {
+    let dir = cute_core::paths::secure_state_dir()
+        .unwrap_or_else(cute_core::paths::state_dir);
+    anyhow::ensure!(!dir.as_os_str().is_empty(), "Cute state directory is unavailable");
+    Ok(dir.join("external_cli_session_title_overrides.json"))
+}
+
+fn manual_title_store() -> std::result::Result<&'static RwLock<HashMap<String, String>>, &'static str> {
+    MANUAL_SESSION_TITLES
+        .get_or_init(|| {
+            let load = || -> Result<HashMap<String, String>> {
+                let path = manual_titles_path()?;
+                let bytes = match fs::read(&path) {
+                    Ok(bytes) => bytes,
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(HashMap::new()),
+                    Err(e) => return Err(e).with_context(|| format!("Failed to read {}", path.display())),
+                };
+                let mut titles: HashMap<String, String> = serde_json::from_slice(&bytes)
+                    .with_context(|| format!("Failed to parse {}", path.display()))?;
+                titles.retain(|id, title| !id.trim().is_empty() && !title.trim().is_empty());
+                Ok(titles)
+            };
+            match load() {
+                Ok(titles) => Ok(RwLock::new(titles)),
+                Err(e) => {
+                    // 不把损坏/不可读文件当空表：否则下次改名会丢掉所有旧 override。
+                    let error = format!("{e:#}");
+                    log::warn!("[external_agent] Failed to load manual titles: {error}");
+                    Err(error)
+                }
+            }
+        })
+        .as_ref()
+        .map_err(|e| e.as_str())
+}
+
+fn manual_session_title_for(session_id: &str) -> Option<String> {
+    let store = manual_title_store().ok()?;
+    // 改名发布只做整表指针替换；短读锁不涉及 I/O，不因 try_lock 忙而降级为自动名。
+    let titles = store.read().unwrap_or_else(|e| e.into_inner());
+    titles.get(session_id).cloned()
+}
+
+fn apply_manual_title(session: &mut ExternalAgentSession) {
+    if let Some(title) = manual_session_title_for(&session.session_id) {
+        session.title = title;
+        session.title_needs_summary = false;
+        session.title_summary_attempted = true;
+        session.title_retry_count = 0;
+        // 兼容既有最终名标记；这里不是声称来源为 AI，而是禁止再次自动升级。
+        session.title_is_summary = true;
+    }
+}
+
+fn persist_manual_titles(titles: &HashMap<String, String>) -> Result<()> {
+    let path = manual_titles_path()?;
+    let parent = path.parent().context("External title store has no parent directory")?;
+    fs::create_dir_all(parent)
+        .with_context(|| format!("Failed to create {}", parent.display()))?;
+    let mut temp = tempfile::NamedTempFile::new_in(parent)
+        .context("Failed to create external title store temporary file")?;
+    serde_json::to_writer_pretty(&mut temp, titles)
+        .context("Failed to serialize external session titles")?;
+    temp.flush().context("Failed to flush external session titles")?;
+    temp.as_file().sync_all().context("Failed to sync external session titles")?;
+    temp.persist(&path)
+        .map_err(|e| e.error)
+        .with_context(|| format!("Failed to persist {}", path.display()))?;
+    Ok(())
+}
+
 fn sticky_session_store() -> &'static Mutex<HashMap<String, (String, bool)>> {
     STICKY_SESSION_TITLE.get_or_init(|| Mutex::new(HashMap::new()))
 }
@@ -284,6 +427,9 @@ fn sticky_session_store() -> &'static Mutex<HashMap<String, (String, bool)>> {
 /// （会话名一旦提炼出来就固定，这是本次缺陷的要求）；未锁定时允许更新，
 /// 覆盖「原文截断 → AI 提炼名」这唯一一次升级。
 fn record_sticky_session_title(session_id: &str, title: &str, is_summary: bool) {
+    if manual_session_title_for(session_id).is_some() {
+        return;
+    }
     if session_id.trim().is_empty() || title.trim().is_empty() {
         return;
     }
@@ -295,7 +441,7 @@ fn record_sticky_session_title(session_id: &str, title: &str, is_summary: bool) 
         Err(e) => e.into_inner(),
     };
     if let Some((stuck, stuck_is_summary)) = guard.get(session_id) {
-        if *stuck_is_summary && !is_summary {
+        if *stuck_is_summary {
             return;
         }
         if stuck == title && *stuck_is_summary == is_summary {
@@ -303,10 +449,14 @@ fn record_sticky_session_title(session_id: &str, title: &str, is_summary: bool) 
         }
     }
     guard.insert(session_id.to_string(), (title.to_string(), is_summary));
+    STICKY_TITLE_GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
 }
 
 /// 读取已锁定的会话名及其形态（是否 AI 提炼名）。见 [`STICKY_SESSION_TITLE`]。
 fn sticky_session_state_for(session_id: &str) -> Option<(String, bool)> {
+    if let Some(title) = manual_session_title_for(session_id) {
+        return Some((title, true));
+    }
     let guard = match sticky_session_store().try_lock() {
         Ok(g) => g,
         // 渲染路径调用：忙就跳过本帧，下一帧重试，绝不阻塞 UI。
@@ -415,6 +565,7 @@ impl ExternalAgentCache {
                         session.title_is_summary = *is_summary;
                         session.title_summary_attempted = *attempted;
                     }
+                    apply_manual_title(session);
                 }
             }
             match cache.lock() {
@@ -433,12 +584,13 @@ impl ExternalAgentCache {
             }
             // 重建二级索引（在 by_dir 锁释放后执行）
             {
-                let by_dir = match cache.lock() {
+                let mut by_dir = match cache.lock() {
                     Ok(g) => g,
                     Err(e) => e.into_inner(),
                 };
                 let mut index: HashMap<String, String> = HashMap::new();
-                for session in by_dir.values().flatten() {
+                for session in by_dir.values_mut().flatten() {
+                    apply_manual_title(session);
                     if !session.title.trim().is_empty() {
                         index
                             .entry(session.session_id.clone())
@@ -657,6 +809,7 @@ fn start_file_watcher(
                     // 先落「已尝试」，避免总结期间后续写盘再次触发
                     session.title_summary_attempted = true;
                 }
+                apply_manual_title(&mut session);
                 for dir in &session.directories {
                     let sessions = guard.entry(dir.clone()).or_default();
                     // 删掉同 id+agent 的旧条目，再插入新条目
@@ -725,13 +878,12 @@ fn start_file_watcher(
                                         s.title_retry_count = 0;
                                         s.title_needs_summary = true;
                                         s.title_summary_attempted = true;
+                                        apply_manual_title(s);
                                     }
                                 }
                             }
                         }
-                        if let Ok(mut idx) = index_clone.try_lock() {
-                            idx.insert(session_id.clone(), title.clone());
-                        }
+                        ExternalAgentCache::set_title_index_entry(&index_clone, &session_id, &title);
                         // 尾部原文只是过渡态：登记为未提炼的真名，等 AI 提炼名升级。
                         record_sticky_session_title(&session_id, &title, false);
                         log::info!("[external_agent] watcher 标题重捞成功: {session_id} → {title}");
@@ -822,6 +974,9 @@ impl ExternalAgentScanner {
 
         // 每个目录下按最后修改时间倒序，去重
         for sessions in by_dir.values_mut() {
+            for session in sessions.iter_mut() {
+                apply_manual_title(session);
+            }
             sessions.sort_by(|a, b| b.last_modified.cmp(&a.last_modified));
             sessions.dedup_by(|a, b| a.session_id == b.session_id && a.agent_type == b.agent_type);
         }
@@ -971,7 +1126,7 @@ impl ExternalAgentScanner {
                 (title, false, 0)
             };
 
-        Some(ExternalAgentSession {
+        let mut session = ExternalAgentSession {
             session_id,
             agent_type,
             title,
@@ -983,7 +1138,9 @@ impl ExternalAgentScanner {
             jsonl_path: file_path.to_path_buf(),
             directories,
             last_modified,
-        })
+        };
+        apply_manual_title(&mut session);
+        Some(session)
     }
 }
 
@@ -1205,6 +1362,19 @@ fn apply_summarized_title(
             Ok(g) => g,
             Err(e) => e.into_inner(),
         };
+        // 真正写回时再次判定，且在 sticky 锁内完成“只升级一次”。
+        // 前面的 try_lock 检查只是快路径，不能用它判断并发总结的胜者。
+        let mut sticky = sticky_session_store().lock().unwrap_or_else(|e| e.into_inner());
+        if manual_session_title_for(session_id).is_some()
+            || sticky.get(session_id).is_some_and(|(_, summary)| *summary)
+            || title.trim().is_empty()
+            || title_is_fallback(title, session_id)
+        {
+            return;
+        }
+        sticky.insert(session_id.to_string(), (title.to_string(), true));
+        STICKY_TITLE_GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        drop(sticky);
         for dir_sessions in guard.values_mut() {
             for session in dir_sessions.iter_mut() {
                 if session.session_id == session_id && session.agent_type == agent_type {
@@ -1212,12 +1382,12 @@ fn apply_summarized_title(
                     session.title_needs_summary = false;
                     session.title_is_summary = true;
                     session.title_summary_attempted = true;
+                    apply_manual_title(session);
                 }
             }
         }
     }
     ExternalAgentCache::set_title_index_entry(title_index, session_id, title);
-    record_sticky_session_title(session_id, title, true);
 }
 
 /// 该会话是否值得现在花一次 AI 总结：还没总结过、没尝试过、标题是真用户
@@ -1253,6 +1423,9 @@ fn summarize_pending_titles(
         .take(MAX_SUMMARY_PER_ROUND)
         .collect();
     for (session_id, agent_type, source_text) in sessions {
+        if sticky_session_state_for(&session_id).is_some_and(|(_, finalized)| finalized) {
+            continue;
+        }
         // 先落「已尝试」再总结：needs_summary 现在会跟着重扫原样保留，少了这道
         // 闸，总结失败/超时的会话每 30s 都会被重新投一次 claude -p（当年进程
         // 堆积拖垮系统的形状）。与 watcher 里的「先落已尝试」保持同一约定。
@@ -1366,6 +1539,7 @@ fn spawn_title_retry_thread(
                                 session.title = title.clone();
                                 session.title_retry_count = 0;
                                 session.title_summary_attempted = true;
+                                apply_manual_title(session);
                             }
                         }
                     }

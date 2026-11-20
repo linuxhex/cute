@@ -1563,6 +1563,17 @@ impl AIConversation {
         self.title_locked_once = true;
     }
 
+    /// 用户显式改名不受自动定名锁限制，可重复覆盖；完整名称按已有会话存储落盘。
+    /// 保持自动锁开启，防止正在执行的 AI 总结结果覆盖用户输入。
+    pub fn set_manual_title(&mut self, title: String) {
+        if title.trim().is_empty() {
+            return;
+        }
+        self.locked_title = Some(title);
+        self.title_locked_once = true;
+        self.title_summarize_scheduled = true;
+    }
+
     /// 标记「已定过名」但**不设置** locked_title：用于服务端描述当过渡名、等 AI 提炼名再
     /// 升级一次的场景。置位后 `title()` 冻结当前派生值，不再随后续任务描述改动。
     fn mark_title_locked(&mut self) {

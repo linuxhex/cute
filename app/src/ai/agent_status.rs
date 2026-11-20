@@ -645,6 +645,38 @@ fn resolve_island_status(resolved: Option<Resolved>, app: &AppContext) -> TabAge
     }
 }
 
+/// 岛上的会话名：与页签**当前显示的名字**完全一致。
+/// - 用户手动改过页签名 → 用它；
+/// - 竖排页签：取该会话那一行的主标题（与竖排页签同一取值链，hosted 会话显示会话标题、
+///   CLI agent 显示定名后的会话名）；
+/// - 横排页签：页签名就是 `display_title`（聚焦 pane 的 `preferred_tab_title`）。
+fn island_title_matching_tab(
+    pane_group: &PaneGroup,
+    terminal_view_id: EntityId,
+    app: &AppContext,
+) -> String {
+    use crate::workspace::tab_settings::TabSettings;
+    if let Some(custom) = pane_group
+        .custom_title(app)
+        .filter(|t| !t.trim().is_empty())
+    {
+        return custom;
+    }
+    let vertical = cute_core::features::FeatureFlag::VerticalTabs.is_enabled()
+        && *TabSettings::as_ref(app).use_vertical_tabs;
+    if vertical {
+        let view = pane_group
+            .terminal_pane_ids()
+            .into_iter()
+            .filter_map(|pane_id| pane_group.terminal_view_from_pane_id(pane_id, app))
+            .find(|v| v.id() == terminal_view_id);
+        if let Some(view) = view {
+            return crate::workspace::view::terminal_primary_title_for_view(view.as_ref(app), app);
+        }
+    }
+    pane_group.display_title(app)
+}
+
 /// 收集**所有窗口**里有可信 agent 状态的页签，供物理刘海岛播报。
 ///
 /// 取数走岛专用 waterfall（[`resolve_island_pane_group`] + [`resolve_island_status`]），
@@ -675,8 +707,9 @@ pub fn collect_island_items(
             let Some(resolved) = resolved else {
                 continue;
             };
+            let terminal_view_id = resolved.terminal_view_id;
             let status = resolve_island_status(Some(resolved), app);
-            let raw = pane_group.as_ref(app).display_title(app);
+            let raw = island_title_matching_tab(pane_group.as_ref(app), terminal_view_id, app);
             let title = raw.split_whitespace().collect::<Vec<_>>().join(" ");
             if title.trim().is_empty() {
                 continue;

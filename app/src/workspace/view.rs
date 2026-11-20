@@ -7,6 +7,7 @@ pub(crate) mod left_panel;
 pub(crate) mod right_panel;
 mod startup_directory;
 mod vertical_tabs;
+pub(crate) use vertical_tabs::terminal_primary_title_for_view;
 #[cfg(target_family = "wasm")]
 mod wasm_view;
 
@@ -1526,12 +1527,17 @@ impl Workspace {
             let title = self.tab_rename_editor.as_ref(ctx).buffer_text(ctx);
             let tab = &self.tabs[tab_index];
 
-            // Cute: 如果标题为空或通用 shell 名称，不设置
-            if !title.is_empty() && !is_generic_shell_tab_title(&title) {
+            // 用户显式输入不是自动 shell 标题：允许任何非空名称，也允许重复改名。
+            let mut rename_error = None;
+            if !title.trim().is_empty() {
                 tab.pane_group.update(ctx, |pane_group, ctx| {
                     // 如果是终端 pane，设置 terminal 的 custom_title
                     if let Some(terminal_view) = pane_group.focused_session_view(ctx) {
                         terminal_view.update(ctx, |view, ctx| {
+                            if let Err(error) = view.rename_current_conversation(&title, ctx) {
+                                rename_error = Some(error);
+                                return;
+                            }
                             view.model.lock().set_custom_title(Some(title.clone()));
                             view.update_pane_configuration(ctx);
                         });
@@ -1544,6 +1550,17 @@ impl Workspace {
                 });
             }
 
+            if let Some(error) = rename_error {
+                self.toast_stack.update(ctx, |stack, ctx| {
+                    stack.add_ephemeral_toast(
+                        DismissibleToast::error(format!("会话改名保存失败：{error}")),
+                        ctx,
+                    );
+                });
+            } else {
+                ctx.dispatch_global_action("workspace:save_app", ());
+                ctx.invalidate_all_views();
+            }
             self.clear_tab_name_editor(ctx);
             self.update_window_title(ctx);
             ctx.notify();

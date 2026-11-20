@@ -509,6 +509,30 @@ impl BlocklistAIHistoryModel {
             .unwrap_or_default()
     }
 
+    /// 显式手动改名：允许多次覆盖自动名，并同步存储与历史列表元数据。
+    pub fn rename_conversation(
+        &mut self,
+        conversation_id: AIConversationId,
+        title: String,
+        ctx: &mut ModelContext<Self>,
+    ) {
+        if title.trim().is_empty() {
+            return;
+        }
+        let Some(conversation) = self.conversations_by_id.get_mut(&conversation_id) else {
+            return;
+        };
+        conversation.set_manual_title(title);
+        conversation.write_updated_conversation_state(ctx);
+        self.update_cached_metadata_for_conversation(conversation_id);
+        let terminal_view_id = self.terminal_view_id_for_conversation(&conversation_id);
+        ctx.emit(BlocklistAIHistoryEvent::UpdatedConversationMetadata {
+            terminal_view_id,
+            conversation_id,
+        });
+        ctx.notify();
+    }
+
     fn persist_conversation_state(
         &mut self,
         conversation_id: AIConversationId,
