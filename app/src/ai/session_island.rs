@@ -6,8 +6,11 @@
 //!   时自动刷新（贴合真·灵动岛常驻 live activity 的观感，而不是只在变化时闪一下）。
 //! - **点击 = 展开**：点一下岛展开全部活动会话（每条一行：agent 品牌图标 + 状态图形 + 标题）。
 //!   再点一下收起。
-//! - **无活动会话**：岛整个隐藏（包括无硬件刘海时）。
-//! - **无硬件刘海**：`WindowManager::notch_metrics()` 为 `None` → 岛整个不出现。
+//! - **无活动会话**：岛整个隐藏。
+//! - **显示位置**：固定在**主显示器顶部正中**（不随焦点跳屏），上沿贴屏幕顶。主屏有刘海时
+//!   岛的黑色本体把整个刘海包进去（宽 ≥ 刘海宽、顶部一段与刘海重叠），内容在刘海下方，
+//!   看起来与刘海是一个整体；无刘海时位置不变（同样顶部正中），只是没有被刘海遮住的那段。
+//!   `notch_metrics()` 仅在没有任何屏幕时为 `None` → 隐藏。
 //! - **单色图像，零颜色**：状态只用「形状 + 明暗/运动」——运行中=白点环旋转、等待=白点环冻结、
 //!   完成=白对勾、失败=白三角；agent 品牌图标也走单色白（遵守「状态/图标不染色」硬约束，
 //!   靠不同 logo 形状打破单调）。
@@ -146,8 +149,14 @@ fn expanded_width(items: &[IslandItem]) -> f32 {
     max_w.clamp(EXPANDED_MIN_WIDTH, EXPANDED_MAX_WIDTH)
 }
 
-/// 岛 pill 尺寸（依模式），控制器与视图共用同一套几何，避免漂移。
-fn pill_size(mode: &IslandMode) -> (f32, f32) {
+/// 刘海几何 `(高, 宽)`（pt），无刘海为 `(0, 0)`。
+type NotchSize = (f32, f32);
+
+/// 刘海左右各多包出的黑边，让刘海两侧圆角也落在岛本体里，视觉上是一整块。
+const NOTCH_WING: f32 = 12.;
+
+/// 岛内容区（刘海下方那段）尺寸，不含刘海遮住的顶带。
+fn content_size(mode: &IslandMode) -> (f32, f32) {
     match mode {
         IslandMode::Hidden => (COLLAPSED_MIN_WIDTH, COLLAPSED_HEIGHT),
         IslandMode::Notification(item) => (notification_width(item), COLLAPSED_HEIGHT),
@@ -157,6 +166,15 @@ fn pill_size(mode: &IslandMode) -> (f32, f32) {
             (expanded_width(items), 8. + rows.max(1) as f32 * ROW_HEIGHT)
         }
     }
+}
+
+/// 岛窗整体尺寸（依模式 + 刘海），控制器与视图共用同一套几何，避免漂移：
+/// 宽 = max(内容宽, 刘海宽 + 两翼)，高 = 刘海高（与刘海重叠的顶带）+ 内容高。
+fn pill_size(mode: &IslandMode, notch: NotchSize) -> (f32, f32) {
+    let (cw, ch) = content_size(mode);
+    let (nh, nw) = notch;
+    let w = if nw > 0. { cw.max(nw + NOTCH_WING * 2.) } else { cw };
+    (w, nh + ch)
 }
 
 /// 单色白点环 element：`spinning=true` 逐帧推进相位（运行中），否则静态 3 亮（等待/冻结）。
@@ -413,16 +431,27 @@ impl View for SessionIslandView {
         };
 
         // 把内容撑成 pill 精确尺寸（窗口尺寸由控制器 pill_rect 设为同一值），居中填充。
-        let (w, h) = pill_size(&mode);
+        // 窗口尺寸由控制器 pill_rect 设为同一值。顶部 notch_h 一段藏在硬件刘海后，
+        // 内容放在其下方居中；上沿贴屏幕顶 → 顶角直角，只圆下角，和刘海连成一体。
+        let notch = controller.notch;
+        let (w, h) = pill_size(&mode, notch);
+        let (_, content_h) = content_size(&mode);
         let expanded = matches!(mode, IslandMode::Expanded(_));
         let sized = ConstrainedBox::new(Align::new(content).finish())
             .with_width(w)
-            .with_height(h)
+            .with_height(content_h)
             .finish();
-        let radius = if expanded { 14. } else { h / 2. };
-        let pill = Container::new(sized)
-            .with_background(Fill::Solid(pill_bg()))
-            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(radius)));
+        let radius = if expanded { 14. } else { content_h / 2. };
+        let pill = Container::new(
+            ConstrainedBox::new(
+                Container::new(sized).with_padding_top(notch.0).finish(),
+            )
+            .with_width(w)
+            .with_height(h)
+            .finish(),
+        )
+        .with_background(Fill::Solid(pill_bg()))
+        .with_corner_radius(CornerRadius::with_bottom(Radius::Pixels(radius)));
 
         // 点击 → 展开/收起（通知态点一下看全部，展开态点一下收起）。
         EventHandler::new(pill.finish())
@@ -468,6 +497,13 @@ pub struct SessionIslandController {
     observation: IslandOutputObservation,
     /// 已排定的轮询取数 handle。任意时刻至多一个 pending（事件风暴不堆叠）。
     poll_abort: Option<futures::stream::AbortHandle>,
+    /// 主显示器刘海 `(高, 宽)`，每次 refresh 更新；视图按它留顶带、定宽。
+    notch: NotchSize,
+    /// 上次看到的会话名真源代数；变了就全量重绘，让页签及时换成会话名。
+    seen_title_generation: u64,
+    /// 折叠态轮播的稳定键与截止时间；事件刷新不重置轮播计时。
+    ticker_key: Option<EntityId>,
+    ticker_deadline: Instant,
 }
 
 impl SessionIslandController {
@@ -500,6 +536,10 @@ impl SessionIslandController {
             demo_cache: None,
             observation: IslandOutputObservation::new(),
             poll_abort: None,
+            notch: (0., 0.),
+            seen_title_generation: 0,
+            ticker_key: None,
+            ticker_deadline: Instant::now(),
         }
     }
 
@@ -516,6 +556,14 @@ impl SessionIslandController {
         if let Some(handle) = self.poll_abort.take() {
             handle.abort();
         }
+        // 会话名由后台线程定名/升级（不发 UI 事件）：代数变了就让所有窗口重绘，
+        // 页签在 ≤ 一个轮询周期内换成对应的会话名；岛的标题紧接着按同源重取。
+        let generation = crate::ai::blocklist::external_agent_scanner::sticky_title_generation();
+        if generation != self.seen_title_generation {
+            self.seen_title_generation = generation;
+            ctx.invalidate_all_views();
+        }
+
         let mut new_items = collect_island_items(ctx, &mut self.observation);
 
         // 自检注入：`CUTE_ISLAND_DEMO=1` 时塞合成条目（缓存一次 → key 稳定）。
@@ -539,7 +587,13 @@ impl SessionIslandController {
             .map(|i| (i.key, i.status))
             .collect();
 
-        // 无硬件刘海 → 彻底隐藏。
+        // 轮询无条件续期（含无刘海时）：空 items 也要续——闲置的命令探测会话突然开始输出
+        // 没有任何事件，只有轮询能发现它。曾经只在有刘海时续：双屏/锁屏/睡眠唤醒的瞬间
+        // 拿不到刘海一次，轮询就永久断了，之后命令探测会话的进度再也上不了岛。
+        self.schedule_next_poll(ctx);
+
+        // 主显示器有刘海 → 贴刘海下沿；无刘海（外接屏为主屏）→ 贴菜单栏下沿。
+        // 只有一块屏都没有时才为 None → 隐藏。
         let notch = match ctx.windows().notch_metrics() {
             Some(n) => n,
             None => {
@@ -547,10 +601,7 @@ impl SessionIslandController {
                 return;
             }
         };
-
-        // 有刘海才续轮询（无刘海岛根本不出现，轮询纯浪费）。空 items 也要续：
-        // 闲置的命令探测会话突然开始输出没有任何事件，只有轮询能发现它。
-        self.schedule_next_poll(ctx);
+        self.notch = (notch.0, notch.1);
 
         if self.expanded {
             // 展开态：列表随数据实时更新（不自动收起）。
@@ -567,14 +618,43 @@ impl SessionIslandController {
 
         // 折叠常驻态：有活动会话就显示优先级最高的一条（待确认 > 失败 > 运行中 > 完成），
         // 空了就隐藏。状态变化时会随 items 重算 + 窗口形变（贴合真·灵动岛 live activity 观感）。
-        if let Some(top) = self.items.first() {
-            self.notification = Some(top.clone());
+        if !self.items.is_empty() {
+            self.select_ticker_item();
             self.ensure_window(ctx, notch);
             self.apply_bounds(ctx, notch);
             ctx.notify();
         } else {
             self.hide(ctx);
         }
+    }
+
+    /// 折叠态依次播报所有会话；长标题留足一次横向滚动的阅读时间。
+    fn select_ticker_item(&mut self) {
+        if self.items.is_empty() {
+            self.ticker_key = None;
+            self.notification = None;
+            return;
+        }
+        let now = Instant::now();
+        let current = self.ticker_key.and_then(|key| self.items.iter().position(|i| i.key == key));
+        let index = match current {
+            Some(index) if now < self.ticker_deadline => index,
+            Some(index) => (index + 1) % self.items.len(),
+            None => 0,
+        };
+        let item = self.items[index].clone();
+        if current.is_none() || now >= self.ticker_deadline {
+            let overflow = est_text_width(&item.title, TICKER_FONT_SIZE)
+                > notification_ticker_max(&item);
+            let seconds = if overflow {
+                (est_text_width(&item.title, TICKER_FONT_SIZE) + 30.) / 45. + 2.
+            } else {
+                6.
+            };
+            self.ticker_deadline = now + Duration::from_secs_f32(seconds.max(6.));
+        }
+        self.ticker_key = Some(item.key);
+        self.notification = Some(item);
     }
 
     /// 排定下一次轮询取数。命令探测会话的输出增长没有事件流，岛对「跑/闲」切换
@@ -589,20 +669,39 @@ impl SessionIslandController {
         self.poll_abort = Some(handle.abort_handle());
     }
 
+    /// 显示器拓扑变化（插拔外接屏/分辨率/排列）或睡眠唤醒后调用：AppKit 可能已把岛面板
+    /// 挪走或下屏，而 `last_applied_rect` 去重会让我们以为几何没变、永不重推。
+    /// 直接关窗重建，下一次 refresh 按刘海屏当前几何重新开窗。
+    pub fn on_display_changed(&mut self, ctx: &mut ModelContext<Self>) {
+        log::info!("session island: display changed/awakened → rebuild island window");
+        self.hide(ctx);
+        self.refresh(ctx);
+    }
+
     /// 点击切换展开/收起。
     fn toggle_expand(&mut self, ctx: &mut ModelContext<Self>) {
         let Some(notch) = ctx.windows().notch_metrics() else {
             return;
         };
+        self.notch = (notch.0, notch.1);
         self.expanded = !self.expanded;
         if self.expanded {
             // 展开：确保窗口在，显示全部。
             self.ensure_window(ctx, notch);
             self.apply_bounds(ctx, notch);
         } else {
-            // 收起：回到折叠（有活动会话则显示常驻条，否则隐藏）。
-            self.notification = None;
-            self.hide(ctx);
+            // 收起：**立刻**回到折叠滚动播报（优先级最高那条），窗口原地形变。
+            // 以前这里直接关窗、等下一次 refresh（最长一个轮询周期）才重开，
+            // 看起来就是「点一下收起，岛没了」。
+            match self.items.first() {
+                Some(_) => {
+                    self.ticker_deadline = Instant::now();
+                    self.select_ticker_item();
+                    self.ensure_window(ctx, notch);
+                    self.apply_bounds(ctx, notch);
+                }
+                None => self.hide(ctx),
+            }
         }
         ctx.notify();
     }
@@ -649,14 +748,18 @@ impl SessionIslandController {
         }
     }
 
-    /// 把 pill 居中于刘海，顶边贴「刘海下沿」（避开硬件挖孔）。坐标约定同 quake Top：
-    /// `active_display_bounds().origin().y()` 是屏幕顶，加正量向下。
+    /// 岛窗几何：主显示器顶部正中、上沿贴屏幕顶（刘海就在屏幕顶部正中，岛本体把它包住）。
+    /// 坐标约定同 quake Top：`origin().y()` 是屏幕顶，加正量向下。
     fn pill_rect(&self, notch: (f32, f32, f32), ctx: &AppContext) -> RectF {
-        let (notch_top, _left_width, _screen_width) = notch;
-        let (w, h) = pill_size(&self.mode());
-        let display = ctx.windows().active_display_bounds();
+        let (w, h) = pill_size(&self.mode(), (notch.0, notch.1));
+        // 固定用「主显示器」（带菜单栏那块），不能用 active_display_bounds（= 聚焦屏）：
+        // 否则双屏切焦点时岛会跟着跳屏/消失。
+        let display = ctx
+            .windows()
+            .notch_display_bounds()
+            .unwrap_or_else(|| ctx.windows().active_display_bounds());
         let x = display.origin().x() + (display.size().x() - w) / 2.;
-        let y = display.origin().y() + notch_top;
+        let y = display.origin().y();
         RectF::new(vec2f(x, y), vec2f(w, h))
     }
 

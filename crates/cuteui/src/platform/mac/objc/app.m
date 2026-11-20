@@ -92,13 +92,22 @@ void *unregisterGlobalHotkey(NSUInteger key, NSUInteger modifiers) {
 
 NSRect screenFrame() { return [[NSScreen mainScreen] frame]; }
 
-// Cute (OMJF-00000 P3b): the hardware notch height of the main screen, in points.
-// On a notched MacBook `safeAreaInsets.top` is the notch height (~37–38pt); on a
-// non-notch built-in panel or an external display it is 0. The灵动岛 uses a 0
-// return as the "hide the island entirely" signal (user decision: 无刘海就隐藏).
-// Requires macOS 12+ for safeAreaInsets; older OS report 0 → island hidden (degrade).
+// Cute (OMJF-00000 P3b): the灵动岛 always lives on the PRIMARY display — the one
+// carrying the menu bar, i.e. [NSScreen screens][0] (user decision: 岛在主显示器显示).
+//
+// NOTE: must NOT use [NSScreen mainScreen] — that is the screen holding the *key
+// window*, so focusing another display moved/hid the island (and after sleep/lock/
+// display reconfig it can transiently be some other screen).
+static NSScreen *islandScreen(void) {
+    NSArray<NSScreen *> *screens = [NSScreen screens];
+    return screens.count > 0 ? screens[0] : nil;
+}
+
+// Hardware notch height (points) of the primary display; 0 when it has no notch.
+// The island's top edge is flush with the screen top and its black body swallows
+// the notch, so this is the height of the band that is hidden behind the hardware.
 CGFloat notchTopInset(void) {
-    NSScreen *screen = [NSScreen mainScreen];
+    NSScreen *screen = islandScreen();
     if (screen == nil) return 0.0;
     if (@available(macOS 12.0, *)) {
         return screen.safeAreaInsets.top;
@@ -106,16 +115,26 @@ CGFloat notchTopInset(void) {
     return 0.0;
 }
 
-// Usable width of the menu-bar strip to the LEFT of the notch, in points. Together
-// with screenFrame().size.width and notchTopInset() this lets Rust center a pill
-// in the gap between the notch and the menu-bar items. 0 when no notch.
-CGFloat auxiliaryTopLeftWidth(void) {
-    NSScreen *screen = [NSScreen mainScreen];
+// Hardware notch width (points) of the primary display = screen width minus the
+// usable menu-bar strips on either side. 0 when it has no notch.
+CGFloat notchWidth(void) {
+    NSScreen *screen = islandScreen();
     if (screen == nil) return 0.0;
     if (@available(macOS 12.0, *)) {
-        return [screen auxiliaryTopLeftArea].size.width;
+        if (screen.safeAreaInsets.top <= 0.0) return 0.0;
+        CGFloat left = [screen auxiliaryTopLeftArea].size.width;
+        CGFloat right = [screen auxiliaryTopRightArea].size.width;
+        CGFloat w = screen.frame.size.width - left - right;
+        return w > 0.0 ? w : 0.0;
     }
     return 0.0;
+}
+
+// Frame (global screen coords) of the primary display; NSZeroRect when none.
+NSRect notchScreenFrame(void) {
+    NSScreen *screen = islandScreen();
+    if (screen == nil) return NSZeroRect;
+    return [screen frame];
 }
 
 NSUInteger activeScreenId() {

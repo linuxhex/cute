@@ -1636,6 +1636,9 @@ pub(crate) fn app_callbacks(is_integration_test: bool) -> cuteui::platform::AppC
                     .clone(),
             );
 
+            ai::session_island::SessionIslandController::handle(ctx)
+                .update(ctx, |island, ctx| island.on_display_changed(ctx));
+
             let new_display_count = ctx.windows().display_count();
             DisplayCount::handle(ctx).update(ctx, |display_count, ctx| {
                 display_count.0 = new_display_count;
@@ -1647,6 +1650,8 @@ pub(crate) fn app_callbacks(is_integration_test: bool) -> cuteui::platform::AppC
                 log::info!("System has returned from sleep");
                 system.dispatch_cpu_was_awakened(ctx);
             });
+            ai::session_island::SessionIslandController::handle(ctx)
+                .update(ctx, |island, ctx| island.on_display_changed(ctx));
         })),
         on_cpu_will_sleep: Some(Box::new(move |ctx| {
             SystemStats::handle(ctx).update(ctx, move |system, ctx| {

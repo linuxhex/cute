@@ -49,6 +49,8 @@ struct LayoutKey {
 struct StateInternal {
     laid_out_key: Option<LayoutKey>,
     laid_out_line: Option<Arc<Line>>,
+    /// 跨模型刷新保留滚动相位；文本换了才重置，避免每两秒轮询把长标题拉回起点。
+    animation_start: Option<Instant>,
 }
 
 /// Shared handle so the laid-out line survives across per-frame element rebuilds
@@ -77,11 +79,6 @@ pub struct AutoScrollTextElement {
 
     state: AutoScrollTextStateHandle,
 
-    /// When the current scroll pass began. `None` until the first overflowing
-    /// paint; reset whenever the text no longer overflows so a re-overflow
-    /// restarts cleanly from the left.
-    animation_start: Option<Instant>,
-
     size: Option<Vector2F>,
     origin: Option<Point>,
     /// Cached in `layout` for use in `paint` (read the line length + overflow).
@@ -104,7 +101,6 @@ impl AutoScrollTextElement {
             color,
             properties: Properties::default(),
             state,
-            animation_start: None,
             size: None,
             origin: None,
             line_width: 0.,
@@ -167,6 +163,7 @@ impl Element for AutoScrollTextElement {
                 let mut state = self.state.get();
                 state.laid_out_line = Some(line.clone());
                 state.laid_out_key = Some(layout_key);
+                state.animation_start = None;
                 line
             }
         };
@@ -179,7 +176,7 @@ impl Element for AutoScrollTextElement {
         if !overflows {
             // Fits now: drop the in-flight scroll so a later re-overflow restarts
             // from x=0 instead of resuming mid-way.
-            self.animation_start = None;
+            self.state.get().animation_start = None;
         }
 
         let size = vec2f(
@@ -212,7 +209,7 @@ impl Element for AutoScrollTextElement {
         let mut x_offset = 0.;
         let mut repaint: Option<std::time::Duration> = None;
         if self.overflows {
-            let start = *self.animation_start.get_or_insert_with(Instant::now);
+            let start = *self.state.get().animation_start.get_or_insert_with(Instant::now);
             let elapsed_s = start.elapsed().as_secs_f32();
             let gap = line.height() * GAP_RATIO;
             let scroll_distance = self.line_width + gap;

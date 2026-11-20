@@ -622,10 +622,18 @@ pub trait WindowManager {
     /// Returns the display bound for the current active display.
     fn active_display_bounds(&self) -> geometry::rect::RectF;
 
-    /// Cute (OMJF-00000 P3b): notch geometry of the active display, in points, as
-    /// `(notch_height, left_menu_bar_width, screen_width)`. `notch_height == 0` means
-    /// no hardware notch → the灵动岛 must hide. Default: no notch (non-mac / headless).
+    /// Cute (OMJF-00000 P3b): notch geometry of the PRIMARY display, in points, as
+    /// `(notch_height, notch_width, screen_width)`; height/width are 0 when that
+    /// display has no hardware notch. `None` = no display → the灵动岛 hides.
+    /// Default: `None` (non-mac / headless).
     fn notch_metrics(&self) -> Option<(f32, f32, f32)> {
+        None
+    }
+
+    /// Cute: bounds (rect coords, same convention as `active_display_bounds`) of the
+    /// display that physically has the notch — independent of which screen is focused.
+    /// `None` when no notched display is attached.
+    fn notch_display_bounds(&self) -> Option<RectF> {
         None
     }
     /// Returns the unique identifier for the current active display.

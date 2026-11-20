@@ -45,7 +45,8 @@ extern "C" {
     // Cute (OMJF-00000 P3b): notch metrics (points). notchTopInset()==0 → no notch.
     // CGFloat is a 64-bit double on arm64/x86_64 macOS.
     fn notchTopInset() -> f64;
-    fn auxiliaryTopLeftWidth() -> f64;
+    fn notchWidth() -> f64;
+    fn notchScreenFrame() -> NSRect;
 }
 
 pub const WINDOW_STATE_IVAR: &str = "windowState";
@@ -187,14 +188,30 @@ impl platform::WindowManager for WindowManager {
     }
 
     fn notch_metrics(&self) -> Option<(f32, f32, f32)> {
-        let notch_top = unsafe { notchTopInset() } as f32;
-        if notch_top <= 0.0 {
-            // No hardware notch → signal callers to hide the island entirely.
+        let frame = unsafe { notchScreenFrame() };
+        if frame.size.width <= 0.0 {
+            // No screen at all → signal callers to hide the island entirely.
             return None;
         }
-        let left_width = unsafe { auxiliaryTopLeftWidth() } as f32;
-        let screen_width = unsafe { screenFrame() }.size.width as f32;
-        Some((notch_top, left_width, screen_width))
+        // (notch_height, notch_width, screen_width) of the PRIMARY display;
+        // notch_height/width are 0 on a non-notch display (island still shows,
+        // same top-center spot).
+        let notch_h = unsafe { notchTopInset() } as f32;
+        let notch_w = unsafe { notchWidth() } as f32;
+        Some((notch_h, notch_w, frame.size.width as f32))
+    }
+
+    fn notch_display_bounds(&self) -> Option<RectF> {
+        let rect = unsafe { notchScreenFrame() };
+        if rect.size.width <= 0.0 || rect.size.height <= 0.0 {
+            return None;
+        }
+        let point = Vector2F::new(rect.origin.x as f32, rect.origin.y as f32);
+        let size = Vector2F::new(rect.size.width as f32, rect.size.height as f32);
+        Some(RectF::new(
+            transform_origin_from_frame_coord_to_rect_coord(point, size),
+            size,
+        ))
     }
 
     fn bounds_for_display_idx(&self, display_idx: DisplayIdx) -> Option<RectF> {
@@ -363,6 +380,10 @@ impl platform::WindowManager for IntegrationTestWindowManager {
 
     fn notch_metrics(&self) -> Option<(f32, f32, f32)> {
         self.window_manager.notch_metrics()
+    }
+
+    fn notch_display_bounds(&self) -> Option<RectF> {
+        self.window_manager.notch_display_bounds()
     }
 
     fn active_display_id(&self) -> DisplayId {
