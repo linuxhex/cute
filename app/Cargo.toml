@@ -201,6 +201,7 @@ version-compare.workspace = true
 vte.workspace = true
 walkdir.workspace = true
 cute-workflows.workspace = true
+cute_agent_group.workspace = true
 cute_assets.workspace = true
 cute_completer.workspace = true
 cute_cli.workspace = true

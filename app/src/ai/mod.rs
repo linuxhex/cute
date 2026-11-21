@@ -8,6 +8,7 @@ pub(crate) mod agent_conversations_model;
 pub(crate) mod agent_events;
 pub(crate) mod agent_status;
 pub(crate) mod session_island;
+pub(crate) mod agent_group;
 pub(crate) mod agent_management;
 pub(crate) mod agent_title_summarizer;
 pub(crate) mod agent_tips;

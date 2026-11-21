@@ -262,24 +262,32 @@ pub(crate) fn render_icon_with_status_dimmed(
 /// This is intentionally tab-local: the shared `render_icon_with_status_*` paths
 /// keep their brand/active coloring for the sidebar / agent views, which still
 /// want it. Only the tab strips it of color.
+/// 身份 → 单色品牌字形的**唯一映射**。
+///
+/// 过去 `identity_glyph`（岛用）和 `render_identity_icon_neutral`（横排 Working 用）各写了
+/// 一份一模一样的 match，两份一旦漂移就会出现「同一个 agent 在不同面板上是不同的脸」；
+/// 这里收成一处，两个入口只剩回落策略不同。
+/// 头像 / 预制元素没有单字形可取，返回 `None`，由调用方各自决定回落。
+fn brand_glyph(variant: &IconWithStatusVariant) -> Option<CuteIcon> {
+    match variant {
+        IconWithStatusVariant::Neutral { icon, .. } => Some(*icon),
+        IconWithStatusVariant::OzAgent { is_ambient, .. } => Some(if *is_ambient {
+            CuteIcon::OzCloud
+        } else {
+            CuteIcon::Oz
+        }),
+        IconWithStatusVariant::CLIAgent { agent, .. } => agent.icon(),
+        IconWithStatusVariant::CustomAvatar { .. }
+        | IconWithStatusVariant::NeutralElement { .. } => None,
+    }
+}
+
 /// Extract the plain brand glyph (Claude sunburst, Qoder, terminal, Oz…) from a variant,
 /// for hosts that render the identity icon themselves (e.g. the notch 灵动岛). Returns
 /// `None` for agents with no licensed brand asset (Hermes/Vibe/Unknown) and for avatar /
 /// prebuilt variants, so the caller can fall back to a status-only display.
 pub(crate) fn identity_glyph(variant: &IconWithStatusVariant) -> Option<CuteIcon> {
-    Some(match variant {
-        IconWithStatusVariant::Neutral { icon, .. } => *icon,
-        IconWithStatusVariant::OzAgent { is_ambient, .. } => {
-            if *is_ambient {
-                CuteIcon::OzCloud
-            } else {
-                CuteIcon::Oz
-            }
-        }
-        IconWithStatusVariant::CLIAgent { agent, .. } => agent.icon()?,
-        IconWithStatusVariant::CustomAvatar { .. }
-        | IconWithStatusVariant::NeutralElement { .. } => return None,
-    })
+    brand_glyph(variant)
 }
 
 pub(crate) fn render_identity_icon_neutral(
@@ -287,23 +295,10 @@ pub(crate) fn render_identity_icon_neutral(
     total_size: f32,
     theme: &CuteTheme,
 ) -> Box<dyn Element> {
-    let glyph = match variant {
-        IconWithStatusVariant::Neutral { icon, .. } => *icon,
-        IconWithStatusVariant::OzAgent { is_ambient, .. } => {
-            if *is_ambient {
-                CuteIcon::OzCloud
-            } else {
-                CuteIcon::Oz
-            }
-        }
-        IconWithStatusVariant::CLIAgent { agent, .. } => {
-            agent.icon().unwrap_or(CuteIcon::Terminal)
-        }
-        // Avatar / prebuilt element have no simple monochrome glyph to reuse;
-        // fall back to a neutral terminal glyph rather than a brand-colored logo.
-        IconWithStatusVariant::CustomAvatar { .. }
-        | IconWithStatusVariant::NeutralElement { .. } => CuteIcon::Terminal,
-    };
+    // Avatar / prebuilt element have no simple monochrome glyph to reuse;
+    // fall back to a neutral terminal glyph rather than a brand-colored logo.
+    // （自定义头像真正接进来时这条要改成直接渲染头像本体，见 U2b。）
+    let glyph = brand_glyph(variant).unwrap_or(CuteIcon::Terminal);
     render_neutral_circle(
         glyph
             .to_cuteui_icon(theme.main_text_color(theme.background()))
@@ -381,7 +376,10 @@ pub(crate) fn render_icon_with_status_with_animation(
             status,
             is_ambient,
         } => {
-            if agent.uses_full_color_icon() {
+            // 全彩分支额外要求「确实有品牌素材」：素材表唯一真源是 `CLIAgent::icon()` →
+            // `Icon` 的 SVG 表（`cute_core/src/ui/icons.rs:338`）。两表漂移时旧代码会走到
+            // `unreachable!()`——那是个由映射不同步引爆的 panic 面，现在退回单色圆底分支。
+            if agent.uses_full_color_icon() && agent.icon().is_some() {
                 let icon = render_full_color_cli_agent_icon(agent, total_size);
                 // Cute: Add breathing animation for full color icons too
                 let animated_icon = if animation_phase.is_some() {
@@ -455,13 +453,15 @@ pub(crate) fn render_icon_with_status_with_animation(
 }
 
 /// Claude / Qoder / Trae 等 SVG 自带品牌色，不走单色 tint 与圆底。
+///
+/// 素材路径经 `CLIAgent::icon()` → `Icon`（`From<Icon> for &'static str`，
+/// `cute_core/src/ui/icons.rs:338`）解析，这里**不再自己写第二份文件名表**：
+/// 旧写法把 `claude.svg` / `qoder.svg` / `trae.svg` 抄了一遍，和 `icons.rs` 的表是两份真相，
+/// 且对表外 agent 直接 `unreachable!()`。
 fn render_full_color_cli_agent_icon(agent: CLIAgent, total_size: f32) -> Box<dyn Element> {
-    let path = match agent {
-        CLIAgent::Claude => "bundled/svg/claude.svg",
-        CLIAgent::Qoder => "bundled/svg/qoder.svg",
-        CLIAgent::Trae => "bundled/svg/trae.svg",
-        _ => unreachable!("uses_full_color_icon"),
-    };
+    // 调用方已用 `agent.icon().is_some()` 把关；这层回落只为绝对不走 panic 分支。
+    let icon = agent.icon().unwrap_or(CuteIcon::Terminal);
+    let path: &'static str = icon.into();
     ConstrainedBox::new(Image::new(AssetSource::Bundled { path }, CacheOption::BySize).finish())
         .with_width(total_size)
         .with_height(total_size)

@@ -836,6 +836,14 @@ impl AgentDriverRunner {
                 let (merged_config, task) =
                     build_merged_config_and_task(&args, &resolved_skill, &prompt_clone, ctx)?;
 
+                // `--role` 在这里解析：解析失败就直接终止这次运行并报可见原因，
+                // 绝不「找不到角色就当没带角色」继续跑（那等于用户以为人设生效了）。
+                // 只在显式传了 --role 时才读盘，没带角色时零额外 IO。
+                let persona = crate::ai::agent_group::persona::resolve(
+                    args.role.as_deref(),
+                    args.harness,
+                )?;
+
                 let task_id = args.task_id.as_ref().and_then(|s| s.parse().ok());
                 let should_share = false; // Cloud shared sessions disabled
 
@@ -854,6 +862,7 @@ impl AgentDriverRunner {
                     environment: None,
                     selected_harness: args.harness,
                     third_party_harness_model_config,
+                    persona,
                 };
 
                 Ok((merged_config, task, driver_options))

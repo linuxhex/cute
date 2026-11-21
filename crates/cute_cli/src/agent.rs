@@ -296,6 +296,16 @@ pub struct RunAgentArgs {
     /// Name for this agent task.
     #[arg(long = "name", short = 'n')]
     pub name: Option<String>,
+    /// 以哪个「角色（persona）」跑这次会话。
+    ///
+    /// 名字逐字取自 `<data_dir>/agent_group/roles/*.md` 里 frontmatter 的 `name`
+    /// （格式：frontmatter 放 `name`/`description`/`model`/`color`，正文就是要注入的人设）。
+    ///
+    /// 注入方式按 harness 决定：claude/openbot 走真 system prompt；codex/qoder/cursor 只能
+    /// 拼在任务正文前面（会在提示里写明）。角色不存在或角色目录里有坏档时**直接报错退出**，
+    /// 不会静默当成「没指定角色」继续跑。
+    #[arg(long = "role", value_name = "ROLE")]
+    pub role: Option<String>,
     /// Working directory for the agent
     #[arg(short = 'C', long = "cwd")]
     pub cwd: Option<PathBuf>,

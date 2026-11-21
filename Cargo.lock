@@ -2975,6 +2975,7 @@ dependencies = [
  "ctor",
  "cute-command-signatures",
  "cute-workflows",
+ "cute_agent_group",
  "cute_assets",
  "cute_cli",
  "cute_completer",
@@ -3222,6 +3223,16 @@ name = "cute-workflows-types"
 version = "0.1.0"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "cute_agent_group"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.17",
+ "uuid",
 ]
 
 [[package]]

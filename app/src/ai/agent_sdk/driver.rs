@@ -213,6 +213,11 @@ pub struct AgentDriverOptions {
     pub selected_harness: Harness,
     /// Model config for the selected harness. Only used for non-Oz harnesses.
     pub third_party_harness_model_config: Option<HarnessModelConfig>,
+    /// 「工作群」角色（persona）注入。`None` = 没指定 `--role`。
+    /// 注入方式（真 system prompt / 正文前置 / 不可注入）由
+    /// [`crate::ai::agent_group::persona`] 单点判定，两条起会话的路径共用同一结论，
+    /// 免得在两处各写一份 harness 规则而漂移。
+    pub persona: Option<cute_agent_group::persona::Persona>,
 }
 
 /// `AgentDriver` is a model for driving an ambient Cute agent to completion.
@@ -237,6 +242,9 @@ pub struct AgentDriver {
 
     // The associated task ID for this agent run, if any.
     task_id: Option<AmbientAgentTaskId>,
+
+    /// 角色注入正文与其可达方式；`None` = 这次运行没带 `--role`。
+    persona: Option<cute_agent_group::persona::Persona>,
 
     /// Harness adapter for the running agent. This is only set if:
     /// - The harness has started successfully.
@@ -449,6 +457,7 @@ impl AgentDriver {
             environment,
             selected_harness,
             third_party_harness_model_config,
+            persona,
             ..
         } = options;
 
@@ -542,6 +551,7 @@ impl AgentDriver {
             resolved_env_vars,
             output_format: OutputFormat::default(),
             task_id,
+            persona,
             harness: None,
             idle_on_complete,
             resume_payload,
@@ -1207,13 +1217,28 @@ impl AgentDriver {
             .map_err(|_| AgentDriverError::InvalidRuntimeState)
             .flatten()?;
 
+        // 角色注入。以前本地跑的 `system_prompt` 恒为 `None`（只有服务端 resolve_prompt 会给），
+        // 所以 `--role` 的人设只能从这里进去。读 self 状态沿用本函数既有的 `foreground.spawn` 写法。
+        let persona = foreground
+            .spawn(|me, _| me.persona.clone())
+            .await
+            .map_err(|_| AgentDriverError::InvalidRuntimeState)?;
+        if let Some(spec) = persona.as_ref() {
+            // 注入方式必须让用户看得见（走正文前置时尤其重要）；界面侧的 notice 随 U2c 补。
+            log::info!("{}", spec.notice());
+        }
+
         let (prompt_text, system_prompt, resumption_prompt, server_context): (
             Cow<'_, str>,
             Option<String>,
             Option<String>,
             Option<String>,
         ) = match prompt {
-            AgentRunPrompt::Local(text) => (Cow::Borrowed(text), None, None, None),
+            AgentRunPrompt::Local(text) => {
+                let (prompt, system_prompt) =
+                    crate::ai::agent_group::persona::apply(persona.as_ref(), text);
+                (Cow::Owned(prompt), system_prompt, None, None)
+            }
             AgentRunPrompt::ServerSide {
                 skill,
                 attachments_dir,

@@ -1,0 +1,863 @@
+//! U0 契约层 / 落盘层的**构造校验工具**（不是单元测试，不参与 `cargo test`）。
+//!
+//! 用法：`cargo run -p cute_agent_group --bin caps_check -- <一个空目录>`
+//!
+//! 为什么要有它：本仓纪律是「不写、不跑、不改、不适配 `cargo test`」，
+//! 但契约与落盘的不变量又不能只靠"看着对"就算过。所以这里把每条死规矩都真跑一遍：
+//! 真构造、真落盘、真读回、真造坏档、真被拒。退出码 0 = 全过，非 0 = 有 FAIL，
+//! 由调用方 `echo "EXIT=$?"` 直读，**不许接 `| tail`**（曾因管道尾命令误报成功）。
+//!
+//! 安全：给的目标目录必须不存在或为空，且落点若命中 `.claude` / `.qoder` / `.cwork`
+//! 会被 `ArchiveRoot` 直接拒绝——所以它不会碰真实数据目录。
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use cute_agent_group::contract::{
+    AgentId, Group, GroupId, Membership, NewRole, ROLE_COLORS, Role, RoleColor, RoleId, SeatBoard,
+    Task, TaskBoard, TaskId, TaskStatus, avatar_filename, color_for_identity, identity_key,
+    validate_avatar_bytes,
+};
+use cute_agent_group::error::ContractError;
+use cute_agent_group::persona::{Persona, PersonaChannel, apply, persona_body};
+use cute_agent_group::roles_file::{
+    load_roles_dir, palette_names, parse_role_file, role_filename, slugify,
+};
+use cute_agent_group::storage::{ArchiveRoot, Load, Store, write_avatar};
+
+/// 角色档形状（与将来 app 侧一致：固定档名 + uuid 主键 map）。
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+struct RolesFile {
+    v: u32,
+    roles: BTreeMap<RoleId, cute_agent_group::Role>,
+}
+
+/// 群档形状。
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+struct GroupsFile {
+    v: u32,
+    groups: BTreeMap<GroupId, Group>,
+}
+
+/// 用来证明「非法 id 会让整档判坏」的最小形状。
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+struct IdProbe {
+    ids: Vec<TaskId>,
+}
+
+struct Runner {
+    pass: usize,
+    fail: usize,
+}
+
+impl Runner {
+    fn check(&mut self, name: &str, ok: bool, detail: impl Into<String>) {
+        if ok {
+            self.pass += 1;
+            println!("PASS  {name}");
+        } else {
+            self.fail += 1;
+            println!("FAIL  {name} — {}", detail.into());
+        }
+    }
+
+    /// 断言"必须被拒且原因可见"，同时把原因本身当作证据打出来。
+    fn check_rejected(&mut self, name: &str, result: Result<impl Sized, ContractError>) {
+        match result {
+            Ok(_) => self.check(name, false, "本该被拒，却成功了"),
+            Err(error) => {
+                let reason = error.to_string();
+                let visible = !reason.is_empty();
+                self.check(name, visible, format!("拒绝原因为空：{error}"));
+                println!("      拒因：{reason}");
+            }
+        }
+    }
+}
+
+fn agent(id: &str) -> AgentId {
+    AgentId::build(format!("agent-{id}")).expect("测试用 agent id 合法")
+}
+
+fn png(side: usize) -> Vec<u8> {
+    // 真 PNG 头 + 填充字节：够让校验函数走到「是不是 PNG」这一步，
+    // 不代表头像可用（解码与 128px 方图校验属 U1）。
+    let mut bytes = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
+    bytes.resize(side, 0x20);
+    bytes
+}
+
+fn main() {
+    let mut argv = std::env::args().skip(1);
+    let Some(target) = argv.next() else {
+        eprintln!("用法：caps_check <一个空目录>");
+        std::process::exit(2);
+    };
+    let target = PathBuf::from(target);
+    if target.exists()
+        && std::fs::read_dir(&target)
+            .map(|mut rd| rd.next().is_some())
+            .unwrap_or(true)
+    {
+        eprintln!(
+            "拒绝运行：{} 不是空目录（本工具只允许在空目录里造数据）",
+            target.display()
+        );
+        std::process::exit(2);
+    }
+
+    let mut r = Runner { pass: 0, fail: 0 };
+
+    // --- 1. 色板与落色：名单+顺序是契约 -------------------------------------
+    let palette_ok = ROLE_COLORS
+        .iter()
+        .map(|c| format!("{c:?}").to_lowercase())
+        .eq([
+            "red", "orange", "yellow", "green", "blue", "purple", "pink", "cyan",
+        ]);
+    r.check(
+        "色板名单与顺序 = 契约",
+        palette_ok,
+        "名单顺序变了，同一身份会换脸",
+    );
+    r.check(
+        "越界下标回落不 panic",
+        RoleColor::from_index(8) == RoleColor::Red && RoleColor::from_index(9) == RoleColor::Orange,
+        "from_index 越界行为不对",
+    );
+    let stable = color_for_identity("a1", Some("r1")) == color_for_identity("a1", Some("r1"));
+    r.check("同一身份稳定落色（非随机）", stable, "两次算出不同色");
+    let spread: usize = (0..32)
+        .map(|i| color_for_identity(&format!("agent{i}"), Some("role")))
+        .collect::<Vec<_>>()
+        .windows(2)
+        .filter(|w| w[0] != w[1])
+        .count();
+    r.check(
+        "身份键不同确实会落不同色",
+        spread >= 8,
+        format!("32 个身份里只有 {spread} 处出现色差，落色可能退化成常量"),
+    );
+    r.check(
+        "身份键格式单点",
+        identity_key("a", None) == "a::" && identity_key("a", Some("b")) == "a::b",
+        "裸座与带角色身份键形状不对",
+    );
+
+    // --- 2. 角色边界 --------------------------------------------------------
+    let name80 = "名".repeat(80);
+    let ok_role = Role::create(NewRole {
+        name: name80.clone(),
+        description: "看一下 diff，只报真问题".into(),
+        persona: "你是代码审查者".into(),
+        model: None,
+        color: RoleColor::Cyan,
+        avatar: None,
+        builtin: false,
+    });
+    r.check(
+        "角色名 80 字收",
+        ok_role.is_ok(),
+        format!("{:?}", ok_role.as_ref().err()),
+    );
+
+    let too_long = Role::create(NewRole {
+        name: "名".repeat(81),
+        description: "x".into(),
+        persona: "x".into(),
+        model: None,
+        color: RoleColor::Red,
+        avatar: None,
+        builtin: false,
+    });
+    r.check_rejected("角色名 81 字拒", too_long);
+
+    let persona_over = Role::create(NewRole {
+        name: "ok".into(),
+        description: "x".into(),
+        persona: "p".repeat(8_001),
+        model: None,
+        color: RoleColor::Red,
+        avatar: None,
+        builtin: false,
+    });
+    r.check_rejected("人设正文 8001 字拒", persona_over);
+
+    let empty_name = Role::create(NewRole {
+        name: "   ".into(),
+        description: "x".into(),
+        persona: "x".into(),
+        model: None,
+        color: RoleColor::Red,
+        avatar: None,
+        builtin: false,
+    });
+    r.check_rejected("空白角色名拒", empty_name);
+
+    // --- 3. 角色改名不换主键 ------------------------------------------------
+    let mut role = ok_role.expect("上面已断言成功");
+    let id_before = role.id.clone();
+    role.rename("代码审查").expect("改名应成功");
+    r.check(
+        "改名只动名字，id 永不换",
+        role.id == id_before && role.name == "代码审查",
+        format!("id {:?} → {:?}", id_before, role.id),
+    );
+
+    // --- 4/5. 群成员与改名 --------------------------------------------------
+    let mut group = Group::new("工作群", "/tmp/one").expect("建群应成功");
+    let group_id_before = group.id.clone();
+    let mut added = 0;
+    let mut already = 0;
+    for i in 0..10 {
+        match group.add_member(agent(&i.to_string())) {
+            Ok(Membership::Added) => added += 1,
+            Ok(Membership::Already) => already += 1,
+            Err(e) => {
+                r.check("加满 10 个成员中途就失败", false, e.to_string());
+                break;
+            }
+        }
+    }
+    r.check(
+        "加成员：10 个全收到、无重复",
+        added == 10 && already == 0 && group.members.len() == 10,
+        format!(
+            "added={added} already={already} len={}",
+            group.members.len()
+        ),
+    );
+    let over = group.add_member(agent("11"));
+    match over {
+        Err(error) => {
+            let reason = error.to_string();
+            r.check(
+                "第 11 个成员拒且给出可见原因",
+                reason.contains("上限"),
+                format!("原因不可读：{reason}"),
+            );
+        }
+        Ok(_) => r.check("第 11 个成员拒且给出可见原因", false, "竟然加上了"),
+    }
+    let dup = group.add_member(agent("1")).expect("重复加不该报错");
+    r.check(
+        "重复加同 agent 返回 Already 且不新增",
+        dup == Membership::Already && group.members.len() == 10,
+        format!("dup={dup:?} len={}", group.members.len()),
+    );
+    let absent = group.remove_member(&agent("99"));
+    r.check_rejected("移除不在群里的 agent 明确报错", absent.map(|_| ()));
+    group.rename("工作群二").expect("群改名应成功");
+    r.check(
+        "群改名只动展示名，主键不变",
+        group.id == group_id_before && group.display_name == "工作群二",
+        "主键跟着名字变了",
+    );
+
+    // --- 6. sanitize 碰撞整类：档名与名字无关 -------------------------------
+    let root = ArchiveRoot::new(&target).expect("合法落点应可建");
+    let (mut stores_groups, load) =
+        Store::<GroupsFile>::open(root.clone(), "groups.json").expect("开群档应成功");
+    r.check(
+        "空目录首次开档 = NotFound",
+        matches!(load, Load::NotFound),
+        "首开不是 NotFound",
+    );
+    let mut g1 = Group::new("a b", "/tmp/one").expect("建群应成功");
+    let mut g2 = Group::new("a_b", "/tmp/one").expect("建群应成功");
+    g1.add_member(agent("x")).expect("加成员应成功");
+    g2.add_member(agent("y")).expect("加成员应成功");
+    let mut file = GroupsFile {
+        v: 1,
+        ..Default::default()
+    };
+    file.groups.insert(g1.id.clone(), g1.clone());
+    file.groups.insert(g2.id.clone(), g2.clone());
+    stores_groups.save(&file).expect("写群档应成功");
+    let reloaded = stores_groups.reload().expect("重读应成功");
+    let names = reloaded_to_names(&reloaded).unwrap_or_default();
+    r.check(
+        "「a b」与「a_b」是两个独立档条目，不共用文件",
+        names.len() == 2
+            && names.iter().any(|n| n == "a b")
+            && names.iter().any(|n| n == "a_b")
+            && g1.id != g2.id,
+        format!("读到 {} 条：{names:?}", names.len()),
+    );
+
+    // --- 7. 座位 ------------------------------------------------------------
+    let mut seats = SeatBoard::default();
+    let mut seat_err = None;
+    for i in 0..12 {
+        if let Err(e) = seats.add(agent(&i.to_string()), Some(RoleId::generate())) {
+            seat_err = Some(e);
+        }
+    }
+    r.check(
+        "前 12 把座位都收到",
+        seat_err.is_none() && seats.seats.len() == 12,
+        format!("{:?}", seat_err.map(|e| e.to_string())),
+    );
+    match seats.add(agent("13"), Some(RoleId::generate())) {
+        Ok(_) => r.check("第 13 把座位拒", false, "竟然加上了"),
+        Err(e) => {
+            r.check(
+                "第 13 把座位拒且给出可见原因",
+                e.to_string().contains("上限"),
+                e.to_string(),
+            );
+        }
+    }
+    let first_key = seats.seats[0].key();
+    let same_again = seats.add(
+        seats.seats[0].agent_id.clone(),
+        seats.seats[0].role_id.clone(),
+    );
+    r.check(
+        "同 (agent, role) 不重复占位",
+        same_again == Ok(Membership::Already) && seats.seats[0].key() == first_key,
+        format!("{same_again:?}"),
+    );
+    let seat_id_before = seats.seats[0].id.clone();
+    seats.seats[0].set_role(None);
+    r.check(
+        "座位换角色后 id 不变（钉位顺序不乱）",
+        seats.seats[0].id == seat_id_before && seats.seats[0].role_id.is_none(),
+        "座位 id 跟着角色变了",
+    );
+    let tail_id = seats.seats[11].id.clone();
+    let removed = seats.remove(&tail_id);
+    r.check(
+        "收起一把座位后名单减一",
+        removed && seats.seats.len() == 11,
+        format!("removed={removed} len={}", seats.seats.len()),
+    );
+    let orphan = RoleId::generate();
+    seats
+        .add(agent("z"), Some(orphan.clone()))
+        .expect("加一把带角色的座位");
+    let before = seats.seats.len();
+    let touched = seats.demote_seats_of_role(&orphan);
+    r.check(
+        "删角色只把座位降级为裸座，不丢椅子",
+        touched == 1 && seats.seats.len() == before,
+        format!("touched={touched} len {} → {before}", seats.seats.len()),
+    );
+
+    // --- 8/9. 任务双向边与未完成挡路者 --------------------------------------
+    let mut board = TaskBoard::default();
+    let a = Task::new("写契约", "", None).expect("建任务应成功");
+    let b = Task::new("写落盘", "", None).expect("建任务应成功");
+    let (a_id, b_id) = (a.id.clone(), b.id.clone());
+    board.insert(a);
+    board.insert(b);
+    board.add_dependency(&a_id, &b_id).expect("加依赖应成功");
+    r.check(
+        "一条依赖同时写两面",
+        board
+            .get(&a_id)
+            .is_some_and(|t| t.blocked_by.contains(&b_id))
+            && board.get(&b_id).is_some_and(|t| t.blocks.contains(&a_id)),
+        "只写了一面——增量替换就是这毛病",
+    );
+    r.check_rejected("自环依赖拒", board.add_dependency(&a_id, &a_id));
+    r.check_rejected(
+        "依赖不存在的任务拒",
+        board.add_dependency(&a_id, &TaskId::generate()),
+    );
+    board.remove(&b_id);
+    r.check(
+        "删任务后别人身上的悬空边一起清掉",
+        board.get(&a_id).is_some_and(|t| t.blocked_by.is_empty()),
+        "留下了指向已删任务的依赖",
+    );
+    let c = Task::new("收尾", "", None).expect("建任务应成功");
+    let d = Task::new("前置", "", None).expect("建任务应成功");
+    let (c_id, d_id) = (c.id.clone(), d.id.clone());
+    board.insert(c);
+    board.insert(d);
+    board.add_dependency(&c_id, &d_id).expect("加依赖应成功");
+    let open_before = board.open_blockers(&c_id).len();
+    if let Some(task) = board.tasks.get_mut(&d_id) {
+        task.set_status(TaskStatus::Completed);
+    }
+    r.check(
+        "open_blockers 只数没做完的（且有真生产者）",
+        open_before == 1 && board.open_blockers(&c_id).is_empty(),
+        format!(
+            "before={open_before} after={}",
+            board.open_blockers(&c_id).len()
+        ),
+    );
+    r.check(
+        "status 不从依赖边反推（派生字段零生产者的教训）",
+        board
+            .get(&c_id)
+            .is_some_and(|t| t.status == TaskStatus::Pending),
+        "blocked_by 非空就把状态改了，正是当年恒显 Paused 那个 bug 的形状",
+    );
+
+    // --- 10/11. 落盘三态：NotFound / Loaded / Corrupt -----------------------
+    let (mut roles_store, first) =
+        Store::<RolesFile>::open(root.clone(), "roles.json").expect("开角色档应成功");
+    r.check(
+        "新建角色档 = NotFound",
+        matches!(first, Load::NotFound),
+        "首开不是 NotFound",
+    );
+    let mut roles = RolesFile {
+        v: 1,
+        ..Default::default()
+    };
+    roles.roles.insert(role.id.clone(), role.clone());
+    roles_store.save(&roles).expect("写角色档应成功");
+    let (state, _) = read_dir_absent_tmp(&target);
+    r.check("写完后没有残留临时档", state, "目录里还有 .tmp-* 未清");
+    r.check(
+        "文件权限 0600（unix）",
+        unix_mode_is(&target.join("roles.json"), 0o600),
+        "权限位不对",
+    );
+    let loaded = roles_store.reload().expect("重读不该失败");
+    let detail = match &loaded {
+        Load::Loaded(file) => match file.roles.get(&role.id) {
+            Some(stored) if stored.name == "代码审查" => String::new(),
+            Some(other) => format!("读回的名字是「{}」", other.name),
+            None => "读回的档里没有这个角色".to_owned(),
+        },
+        Load::NotFound => "档凭空消失".to_owned(),
+        Load::Corrupt { reason, .. } => format!("档被判坏：{reason}"),
+    };
+    r.check(
+        "save 后 reload = Loaded 且内容回来",
+        detail.is_empty(),
+        detail,
+    );
+
+    std::fs::write(target.join("roles.json"), "{ 这不是合法 JSON").expect("造坏档应成功");
+    let bad = roles_store.reload().expect("坏档读取本身不该失败");
+    let backup = bad.backup().map(PathBuf::from);
+    r.check(
+        "坏档判 Corrupt 而不是当不存在",
+        matches!(bad, Load::Corrupt { .. }) && roles_store.is_quarantined(),
+        "坏档被静默当成空档了——这就是不可逆毁档的入口",
+    );
+    r.check(
+        "坏档已备份成 .corrupt-<ts>（R-4）",
+        backup.as_deref().is_some_and(|p| p.exists()),
+        format!("备份不存在：{:?}", backup),
+    );
+    match roles_store.save(&roles) {
+        Err(e) => r.check(
+            "隔离态拒绝覆盖写（禁未经确认的不可逆操作）",
+            e.to_string().contains("隔离"),
+            e.to_string(),
+        ),
+        Ok(_) => r.check(
+            "隔离态拒绝覆盖写（禁未经确认的不可逆操作）",
+            false,
+            "坏档被直接顶替",
+        ),
+    }
+    let dropped = roles_store.resolve_quarantine();
+    r.check(
+        "显式确认后才恢复写权限",
+        dropped.is_some() && !roles_store.is_quarantined() && roles_store.save(&roles).is_ok(),
+        "解除隔离或重新写入没生效",
+    );
+
+    std::fs::write(target.join("tasks_probe.json"), "   ").expect("写空档应成功");
+    let empty =
+        Store::<IdProbe>::open(root.clone(), "tasks_probe.json").expect("开空档不该 IO 失败");
+    r.check(
+        "空档也判 Corrupt（原子写不可能产出空档）",
+        empty.1.is_corrupt() && empty.0.is_quarantined(),
+        "空档被当 NotFound，等于静默起新档",
+    );
+
+    std::fs::write(target.join("ids_probe.json"), "{\"ids\":[\"\"]}").expect("写非法 id 应成功");
+    let bad_id = Store::<IdProbe>::open(root.clone(), "ids_probe.json").expect("开档不该 IO 失败");
+    r.check(
+        "非法空 id 让整档判坏，不静默变成空身份",
+        bad_id.1.is_corrupt(),
+        "TryFrom 校验没生效，坏数据会被读成一个没名字的东西",
+    );
+
+    // --- 12/13/14. 越界落点与写所有权 ---------------------------------------
+    match ArchiveRoot::new(target.join(".claude").join("collab")) {
+        Ok(_) => r.check(
+            "落点在 .claude 内被拒",
+            false,
+            "竟然允许往 agent 配置目录写档",
+        ),
+        Err(e) => r.check(
+            "落点在 .claude 内被拒",
+            e.to_string().contains("agent 配置目录"),
+            e.to_string(),
+        ),
+    }
+    match Store::<RolesFile>::open(root.clone(), "../escape.json") {
+        Ok(_) => r.check("档名里的 .. 被拒", false, "可以写到目录外"),
+        Err(e) => r.check(
+            "档名里的 .. 被拒",
+            e.to_string().contains("非法"),
+            e.to_string(),
+        ),
+    }
+    let second = Store::<RolesFile>::open(root.clone(), "roles.json");
+    r.check(
+        "同进程第二个实例开同一个档被拒（按路径仲裁）",
+        matches!(&second, Err(e) if e.to_string().contains("写所有权")),
+        format!("{:?}", second.as_ref().err()),
+    );
+    drop(second);
+    drop(roles_store);
+    let reopened = Store::<RolesFile>::open(root.clone(), "roles.json");
+    r.check(
+        "实例释放后同一路径可再开",
+        reopened.is_ok(),
+        format!("{:?}", reopened.err()),
+    );
+
+    // --- 15. 头像 sidecar ----------------------------------------------------
+    let rel = avatar_filename("role", &RoleId::generate().to_string());
+    match write_avatar(&root, &rel, b"not a png") {
+        Ok(_) => r.check("非 PNG 头像字节被拒", false, "没校验就落盘"),
+        Err(e) => r.check(
+            "非 PNG 头像字节被拒",
+            e.to_string().contains("PNG"),
+            e.to_string(),
+        ),
+    }
+    match write_avatar(&root, &rel, &png(300 * 1024)) {
+        Ok(_) => r.check("超大头像字节被拒", false, "体积上限没生效"),
+        Err(e) => r.check(
+            "超大头像字节被拒",
+            e.to_string().contains("上限"),
+            e.to_string(),
+        ),
+    }
+    let good = write_avatar(&root, &rel, &png(4 * 1024)).expect("合法头像应写入");
+    let stored = root.dir().join(&good);
+    r.check(
+        "合法头像写成 sidecar，档内只存路径指针",
+        stored.exists()
+            && validate_avatar_bytes(&std::fs::read(&stored).unwrap_or_default()).is_ok(),
+        format!("sidecar 不在：{}", stored.display()),
+    );
+
+    // --- 16. 角色定义文件（frontmatter 载体）-------------------------------
+    let roles_dir = target.join("roles_probe");
+    std::fs::create_dir_all(&roles_dir).expect("建角色目录应成功");
+    std::fs::write(
+        roles_dir.join("code-review--aaaaaaaa.md"),
+        "---\nname: 代码审查\ndescription: 看 diff 只报真问题\ncolor: cyan\nmodel: glm5\n---\n你是代码审查者，只看改动面。\n第二行不该进描述。\n",
+    )
+    .expect("写角色文件应成功");
+    // 同 slug 不同 id：这两个名字在旧一代里会撞成同一个文件名（`a b` / `a_b`）。
+    let id_a = RoleId::generate();
+    let id_b = RoleId::generate();
+    let file_a = role_filename("a b", id_a.as_str());
+    let file_b = role_filename("a_b", id_b.as_str());
+    r.check(
+        "「a b」与「a_b」生成的文件名不同（带 id 段）",
+        file_a != file_b,
+        format!("{file_a} vs {file_b}"),
+    );
+    std::fs::write(roles_dir.join(&file_a), "---\nname: a b\n---\n正文 A\n").expect("写档应成功");
+    std::fs::write(roles_dir.join(&file_b), "---\nname: a_b\n---\n正文 B\n").expect("写档应成功");
+
+    let loaded = load_roles_dir(&roles_dir);
+    r.check(
+        "三个角色文件全加载、零拒绝",
+        loaded.roles.len() == 3 && loaded.errors.is_empty(),
+        format!("{}；拒绝：{:?}", loaded.summary(), loaded.errors),
+    );
+    let ids: Vec<String> = loaded
+        .roles
+        .iter()
+        .map(|role| role.id.to_string())
+        .collect();
+    let mut sorted_ids = ids.clone();
+    sorted_ids.sort();
+    sorted_ids.dedup();
+    r.check(
+        "名字相近的角色各自独立主键",
+        sorted_ids.len() == 3,
+        format!("id 有重复：{ids:?}"),
+    );
+    let reviewer = loaded
+        .roles
+        .iter()
+        .find(|role| role.name == "代码审查")
+        .cloned();
+    if let Some(reviewer) = reviewer {
+        r.check(
+            "正文成人设、frontmatter 给元数据、color/model 落位",
+            reviewer.persona.starts_with("你是代码审查者")
+                && reviewer.description == "看 diff 只报真问题"
+                && reviewer.color == RoleColor::Cyan
+                && reviewer.model.as_deref() == Some("glm5")
+                && reviewer.builtin,
+            format!("{reviewer:?}"),
+        );
+    } else {
+        r.check(
+            "正文成人设、frontmatter 给元数据、color/model 落位",
+            false,
+            "没找到「代码审查」",
+        );
+    }
+    let no_desc = parse_role_file(
+        Path::new("x.md"),
+        "---\nname: 无描述\n---\n第一行是描述\n后面还有\n",
+    )
+    .expect("无 description 不该失败");
+    r.check(
+        "缺 description 时回落正文首行且只取首行",
+        no_desc.description == "第一行是描述",
+        no_desc.description.clone(),
+    );
+
+    let bad_dir = target.join("roles_bad");
+    std::fs::create_dir_all(&bad_dir).expect("建目录应成功");
+    let bad_cases: [(&str, &str, &str); 5] = [
+        ("nofm.md", "name: x\n正文\n", "frontmatter"),
+        ("unclosed.md", "---\nname: x\n正文\n", "frontmatter"),
+        (
+            "unknownkey.md",
+            "---\nname: x\nperson: y\n---\n正文\n",
+            "支持的键",
+        ),
+        ("emptybody.md", "---\nname: x\n---\n   \n", "正文为空"),
+        (
+            "badcolor.md",
+            "---\nname: x\ncolor: magenta\n---\n正文\n",
+            "色板名单",
+        ),
+    ];
+    for (name, text, want) in bad_cases {
+        let path = bad_dir.join(name);
+        std::fs::write(&path, text).expect("写坏档应成功");
+        match parse_role_file(&path, text) {
+            Ok(_) => r.check(&format!("{name} 应被拒"), false, "竟然加载成功"),
+            Err(error) => {
+                let reason = error.to_string();
+                let named = reason.contains(name);
+                let explained = reason.contains(want);
+                r.check(
+                    &format!("{name} 被拒且原因可指认可展示"),
+                    named && explained,
+                    format!("原因里没带文件名或没含「{want}」：{reason}"),
+                );
+            }
+        }
+    }
+    let bad_outcome = load_roles_dir(&bad_dir);
+    r.check(
+        "整目录加载逐条计数，坏文件被拒但不吞",
+        bad_outcome.roles.is_empty() && bad_outcome.errors.len() == 5,
+        bad_outcome.summary(),
+    );
+    r.check(
+        "加载结论自带「拒绝了几条」（降级可见）",
+        bad_outcome.summary().contains("拒绝 5 个"),
+        bad_outcome.summary(),
+    );
+
+    let missing = load_roles_dir(&target.join("never_created"));
+    r.check(
+        "目录不存在 = 空结果而非错误（首次运行是正常态）",
+        missing.roles.is_empty() && missing.errors.is_empty(),
+        missing.summary(),
+    );
+    let again = load_roles_dir(&roles_dir);
+    r.check(
+        "同目录两次加载顺序稳定（按文件名，不靠 readdir 乱序）",
+        again
+            .roles
+            .iter()
+            .map(|role| role.name.clone())
+            .eq(loaded.roles.iter().map(|role| role.name.clone())),
+        "两次顺序不同，UI 会闪",
+    );
+    let palette_from_file = palette_names();
+    r.check(
+        "色名名单与色板枚举同源同序",
+        palette_from_file.len() == ROLE_COLORS.len()
+            && palette_from_file
+                .iter()
+                .zip(ROLE_COLORS.iter())
+                .all(|(name, color)| *name == format!("{color:?}").to_lowercase()),
+        format!("{palette_from_file:?}"),
+    );
+    r.check(
+        "slug 只用于文件名：中文保留、符号折叠、空名回落",
+        slugify("代码 审查") == "代码-审查"
+            && slugify("a b__c") == "a-b-c"
+            && slugify("   ") == "role",
+        format!(
+            "{} / {} / {}",
+            slugify("代码 审查"),
+            slugify("a b__c"),
+            slugify("   ")
+        ),
+    );
+
+    // --- 17. persona 拼装语义（注入的「拼什么」这一半）----------------------
+    let mut bare = Role::create(NewRole {
+        name: "代码审查".into(),
+        description: "看 diff 只报真问题".into(),
+        persona: "你是代码审查者。".into(),
+        model: None,
+        color: RoleColor::Cyan,
+        avatar: None,
+        builtin: false,
+    })
+    .expect("构造角色应成功");
+    let body = persona_body(&bare);
+    r.check(
+        "注入正文三段齐备且顺序是 名·描述·人设",
+        body.starts_with("[Cute 角色 · 代码审查] 能力定位：看 diff 只报真问题\n你是代码审查者")
+            || (body.contains("[Cute 角色 · 代码审查]")
+                && body.contains("能力定位：")
+                && body.find("能力定位：").unwrap() < body.find("你是代码审查者").unwrap_or(0)),
+        format!("正文形状不对：{body:?}"),
+    );
+    // 走档读回来的 Role 不经构造校验（手改/坏档），所以空描述这条路必须能走。
+    bare.description = String::new();
+    let body_no_desc = persona_body(&bare);
+    r.check(
+        "描述为空时不写「能力定位：」空值行",
+        !body_no_desc.contains("能力定位：") && body_no_desc.contains("代码审查"),
+        format!("{body_no_desc:?}"),
+    );
+    bare.description = "看 diff 只报真问题".into();
+
+    let (prompt_sys, sp) = apply(
+        Some(&Persona {
+            role_name: bare.name.clone(),
+            body: persona_body(&bare),
+            channel: PersonaChannel::SystemPrompt,
+        }),
+        "任务正文",
+    );
+    r.check(
+        "system prompt 通道下任务正文逐字不动",
+        prompt_sys == "任务正文" && sp.as_deref() == Some(persona_body(&bare).as_str()),
+        format!("prompt={prompt_sys:?} sp={sp:?}"),
+    );
+    let (prompt_pre, sp_pre) = apply(
+        Some(&Persona {
+            role_name: bare.name.clone(),
+            body: persona_body(&bare),
+            channel: PersonaChannel::Preamble,
+        }),
+        "任务正文",
+    );
+    r.check(
+        "正文前置通道：人设在前、恰好空一行接任务、system prompt 为空",
+        prompt_pre.starts_with("[Cute 角色 ·")
+            && prompt_pre.ends_with("\n\n任务正文")
+            && !prompt_pre.contains("\n\n\n")
+            && sp_pre.is_none(),
+        format!("{prompt_pre:?}"),
+    );
+    r.check(
+        "正文前置不吞任务原文",
+        prompt_pre.contains("任务正文")
+            && persona_body(&bare).chars().count() < prompt_pre.chars().count(),
+        "拼装后长度异常",
+    );
+    let (prompt_none, sp_none) = apply(None, "只有任务");
+    r.check(
+        "没带角色时两者都不动（不产生空头部）",
+        prompt_none == "只有任务" && sp_none.is_none(),
+        format!("{prompt_none:?} {sp_none:?}"),
+    );
+
+    for (channel, want) in [
+        (PersonaChannel::SystemPrompt, "system prompt"),
+        (PersonaChannel::Preamble, "正文前置"),
+        (PersonaChannel::Unsupported, "无法注入"),
+    ] {
+        let spec = Persona {
+            role_name: "代码审查".into(),
+            body: persona_body(&bare),
+            channel,
+        };
+        let notice = spec.notice();
+        let named = notice.contains("代码审查");
+        let scoped = match channel {
+            // 可达的两条都要写明「改角色只影响之后开的会话」，否则用户会当场改人设等它生效。
+            PersonaChannel::SystemPrompt | PersonaChannel::Preamble => {
+                notice.contains("只影响之后开的会话")
+            }
+            PersonaChannel::Unsupported => true,
+        };
+        r.check(
+            &format!("注入说明可见（{want}）"),
+            named && notice.contains(want) && scoped,
+            format!("缺角色名/缺通道词/缺生效范围：{notice}"),
+        );
+    }
+    let via_from_role = Persona::from_role(&bare, PersonaChannel::Preamble);
+    r.check(
+        "from_role 与手写构造同源（角色名与正文一致）",
+        via_from_role.role_name == bare.name && via_from_role.body == persona_body(&bare),
+        "两条构造路径给出的正文不同",
+    );
+
+    // --- 汇总 ---------------------------------------------------------------
+    println!();
+    println!("通过 {} 项，失败 {} 项", r.pass, r.fail);
+    println!(
+        "本工具未覆盖（须在后续单元实测）：视觉验收、真实会话端到端、跨进程锁、并发写、PNG 解码与 128px 方图校验。"
+    );
+    if r.fail > 0 {
+        std::process::exit(1);
+    }
+}
+
+fn reloaded_to_names(load: &Load<GroupsFile>) -> Option<Vec<String>> {
+    match load {
+        Load::Loaded(file) => Some(
+            file.groups
+                .values()
+                .map(|g| g.display_name.clone())
+                .collect(),
+        ),
+        Load::NotFound | Load::Corrupt { .. } => None,
+    }
+}
+
+/// 目录里不应留下 `.tmp-*`。
+fn read_dir_absent_tmp(dir: &Path) -> (bool, Vec<String>) {
+    let mut names = Vec::new();
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return (false, vec!["目录读不了".to_owned()]);
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if name.starts_with(".tmp-") {
+            names.push(name);
+        }
+    }
+    (names.is_empty(), names)
+}
+
+/// 非 unix 目标一律视为"不适用"而不是失败，避免把平台差异记成缺陷。
+#[cfg(unix)]
+fn unix_mode_is(path: &Path, want: u32) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(path)
+        .map(|m| m.permissions().mode() & 0o777 == want)
+        .unwrap_or(false)
+}
+
+#[cfg(not(unix))]
+fn unix_mode_is(_path: &Path, _want: u32) -> bool {
+    true
+}

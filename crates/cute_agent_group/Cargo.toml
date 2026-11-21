@@ -1,0 +1,16 @@
+[package]
+name = "cute_agent_group"
+version = "0.1.0"
+edition = "2024"
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# 扁平协作模型（无协调者、无固定角色）的契约层 + 落盘层。
+# 规格准绳见 src/lib.rs 的头注释；本 crate 不依赖 app，可被 app 与各 harness 复用。
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
