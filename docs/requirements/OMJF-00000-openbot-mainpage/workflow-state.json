@@ -1,0 +1,97 @@
+{
+  "requirement_id": "OMJF-00000",
+  "requirement_key": "OMJF-00000-openbot-mainpage",
+  "phase": "implement",
+  "redo_round": "v4-rearchitecture (全量审计→v3→独立对抗审查→v4；铁律 R-1 生产者存在性证明；已完成 A0-1/S1/S5/A3)",
+  "audit_round": {
+    "date": "2026-11-11",
+    "docs": [
+      "state-audit.md",
+      "plan.md(v3)"
+    ],
+    "method": "4 路只读并行审计(状态权威/动作链路/生命周期持久化/开源功能对账) + 关键结论本人实测复现(sanitize 碰撞、Drop 无条件写回、update_view 不自动 notify、notify 为每视图粒度、root_view:workspace_action 无注册且静默 return)",
+    "root_cause": "没有单一权威状态源：视图各自 fs::read_dir + 文件 mtime 现扫影子快照，真权威(AgentGroup.active_tasks/members[].status/avatar_color/updated_at/revision)躺在同一份 JSON 里没人读",
+    "self_correction": [
+      "round4/本轮自研的 group_status_from_tasks 是空转：输入来自 agent_groups/{stem}/tasks/ 全仓零生产者 → 恒 Paused；单测只证明纯函数对空输入自洽，未验生产者存在性",
+      "本轮新加的 GroupKind 消费者确实优先读 kind(纠正审查 agent 的误判)，但被『改名把旧档补写成 Workgroup』路径废掉兜底判定",
+      "本轮 agent 状态改造为半真：Offline/Error/Idle 可用，Online/Working 不可达，且沿用与 crate 同名零交集的视图侧枚举"
+    ],
+    "p0_open": [
+      "毁档(解析失败→空群覆盖)",
+      "改名/删群复活(SQLite 映射不同步+Drop 按 name 写回)",
+      "同档多实例无锁互写",
+      "单聊档只按路径复用→同名 agent 继承他人历史",
+      "异步保存跨群合并丢快照",
+      "save_debounced 无 trailing 且跨群共享节流",
+      "右键菜单关不掉且挡面板",
+      "6 处全局 action 静默空转",
+      "侧栏搜索不 notify→不刷新",
+      "菜单位置恒在角上"
+    ]
+  },
+  "multi_service_mode": true,
+  "main_service": "cute_agent_group",
+  "dependent_services": [
+    "app"
+  ],
+  "design_doc": "docs/agent_group_redesign.md",
+  "stage_status": {
+    "A_crate_deddefault": "done+verified(67→69/69)",
+    "B_app_flat_runtime": "done+verified(53/53, full-lib 209/1 preexisting-unrelated)",
+    "C_persistence_crud_wiring": "core done+verified(name-keyed create/delete roundtrip; 群内加减成员持久化+改名 未做)",
+    "freeze_fix": "root-cause-1 done+verified(memory cap); GUI 采样验证待实机",
+    "collaboration_relay": "done+verified(入口无@→广播全体 + 删pm特判 + 到顶公示停止 + 放开成员自扩编; 全量 212/1既有失败, 3 新回归守卫)",
+    "round3_gui_fix": "done(代码级): 侧栏 emit-hop(左建agent/右群交互) + ToggleAgentGroup改右停靠群列表去默认建群 + 删陈旧Agent_Team存档; build exit0/测试212-1; 右栏停靠对称+建agent对话框 待实机点验",
+    "round4_realbug_fix": "done+verified(日志实锤两个真bug并修): (1)建Agent对话框'点不了'=创建按钮on_click捕获打开时陈旧can_create=false(打字不重渲染)→改按钮始终派发Confirm、handle_action实时判空拦截+打字notify重渲染; 真机日志open dialog→cancelled全程无confirmed为证。(2)右栏空白右键'建群没反应'=dispatch(NewGroup)无人接收(日志'no handlers: NewGroup')→改走ShowMenu弹菜单(空白=只新建群、群项=新建/编辑/删除/设置)。另:去掉右栏显式+新建按钮(折叠+头部两处,删死码函数);成员菜单加'移出群'+对话框加'从已有Agent快速加入'并接add/remove_member(活模型+save_debounced,新单测live_model_add_remove_member);创建对话框后端选择器升级全量目录(已装可选/未装curl|bash后台install_agent);Enter提交;use_system_theme默认true(跟随系统明暗)。build exit0,agent_group 72/72,全量219/1(仅既有test_truncate_title)\n\n【第5轮更正标注，勿当事实引用】(a) 本条「use_system_theme 默认 true」已被用户后续决定推翻：现为 use_system_theme 默认 false + ThemeKind::default()=Dark。\n(b) 本条「后端选择器升级全量目录/Enter 提交」经审计复核仍成立。\n(c) 本条未覆盖、且第5轮实测为假的：「群状态按真实任务聚合」（读零生产者死目录，恒 Paused，已在 changes.md 作废并改由 A3/F1 路线处理）。",
+    "round5_audit_and_arch_start": "done+verified:\n(1) 4路只读并行审计+本人实测复现 → state-audit.md；plan 重写 v3 → 独立对抗审查判\"不能作为执行文档\" → 修订 v4。\n(2) 自我作废：round4 记为 done+verified 的「群状态按任务聚合」实为空转(读零生产者死目录,恒 Paused);changes.md 已显式作废该记录。\n(3) A0-1 路径根统一:导出 data_root()/agents_dir(),删第二套 thread-local 覆盖与 CUTE_AGENT_GROUP_STATE_DIR;守卫 write_side_and_scan_side_resolve_to_same_root。\n(4) S1 毁档闸门:ArchiveLoad{NotFound,Loaded,Corrupt}+按路径(corrupt-ts 备份/禁写集合);守卫 corrupt_archive_is_backed_up_instead_of_overwritten(逐字节)、quarantined_archive_path_refuses_write(断言 is_err)。\n(5) S5 save_group_state 回传 Result,7 调用点逐个定语义,建群不再 save();Ok(())。**边界:UI 仍只 log,可见性属 X1**。\n(6) A3 主键不可变+display_name+单点回落 display_label();rename 只写展示名不迁文件(P0-2 根除);侧栏/预填去 sanitize 脏名;守卫 3 条含旧档缺字段回落主键。\n(7) 顺序显式调整:S6 并入 A1+C6(现做无可视收益);A0-2/A0-3 并入 A1(避免在将删代码上做废工)。\n门禁: cute_agent_group 69/69; agent_group 78/78; app 全量 226/1(仅既有无关 test_truncate_title); cargo build -p cute 0 error。",
+    "round6_U_phase": "done+verified(代码级与单测级):\nU1 两栏菜单补 Event::Close 订阅(带 prevent_interaction_with_other_elements 却无人清 flag → 关不掉且挡面板,即\"弹框点不动\")。\nU2 死派发 6→0(未注册全局名 root_view:workspace_action,框架对未注册名静默 return 无 warn);成员左键改派早已实现却零派发的 MentionMember(一次消死链+补真交互);按用户决定整体移除会话子列表半成品(ConversationEntry/conversations/unread_count/load_conversations/4个零调用 render 函数/3个死 action);删 agent 时清恒空会话目录的死代码(真正的游离单聊档清理留给 A4,因需先按 agent_id 精确匹配)。\nU3 侧栏搜索不刷新:实测 notify() 为每视图粒度(app.rs:3127),原闭包丢 view_ctx 不 notify → 加 view_ctx.notify(),对齐 create_agent_dialog 已验证写法。\nU4 菜单位置:ShowMenu 载荷加 position,两栏共用 workspace::view::context_menu_offset(纯函数+3条单测),面板包 SavePosition 记锚点,取不到 bounds 退化原始坐标。\n接线而非删警告:render_new_agent_button/render_new_group_button 从未被 render 调用(需求要求右键与+都可建),现接进 render 且空列表同样显示;接线后 never-used 警告消失即调用点存在的证据。\n顺带清孤儿:AgentMenuState/GroupMenuState 的 agent_id/group_id 无人读,删(不自造孤儿字段)。\n门禁:agent_group 78/78; cute_agent_group 69/69; app 229/1(仅既有无关 test_truncate_title); build 0 error,警告 71→61。\n待用户点验(无法自证):菜单能否关闭、搜索是否即时过滤、菜单是否弹在光标处、+ 按钮是否可见可点。",
+    "round7_S3_S4_and_harnesshub": "done+verified:\nS4 跨群串快照:合并改为按**存档路径**分桶(键非群名,因 sanitize(\"a b\")==sanitize(\"a_b\"));通道改 std::sync::mpsc::channel(std 该函数本即无界;unbounded_channel 是 crossbeam/tokio 名,我初写错)→投递永不失败不丢写且不阻塞 UI,积压由 latest-wins 压平。同时纠正 plan v4 自己写错的\"通道满降级同步写\"(send 在 UI 线程,降级=卡 UI)。\nS3 时间节流丢写:删除 thread_local 单 LAST_SAVE_MS 的 300ms 丢弃(无 trailing,且跨群共享一个时间戳→A 群压掉 B 群保存);始终投递,合并交写线程;方法名保留免动 8 个调用点。\n新增 3 条 R-1 测试:两群交错快照各留最新且顺序稳定 / 同路径两名必须塌成一条 / 单份直传。\n用户追加参考项目 HarnessHub(MIT,同功能域):state-audit.md §6 对账 6 条 + plan.md §7 派生 N1..N5;其中 N1 安装前逐条预览确认、N3 bypassPermissions 默认关属安全边界,排 C 之前;N4 对应我们 session_ids 不落盘(P2-12);N5 结果未知不自动重跑。其\"已设计/已实现/合成测试通过/真实通过\"分层即本轮方法论解药。\n门禁:agent_group 81/81;app 232/1(仅既有无关);cute_agent_group 69/69;build -p cute exit 0。",
+    "round8_S2": "done+verified(逻辑层):\nS2 入口去重:AgentGroupPane::group_name(ctx) + PaneGroup::contains_agent_group(严格照 contains_ai_document,含 is_pane_hidden_for_close 过滤);去重放 add_tab_with_pane_layout 开头,命中 activate_tab 聚焦。\nS2c 写所有权仲裁(覆盖 restore 旁路,它不走 add_tab):ARCHIVE_WRITERS 按**路径**FIFO 队列,仅队首可落盘,非持有者 save()/Drop 被拒并 error,释放时 FIFO 交接;save_debounced 改复用 save() 使闸门只有一处(8 调用点全走)。\n自我纠错 3 处:queue.len() 当编号会撞号(队首释放后收缩→两实例同号→双双落盘,正是要防的事)改全局 AtomicUsize;连带 new() 里 writer_index!=0 判据失效改 is_archive_writer;占位符 writer_index_0 与 &str/String 由编译器抓出。\n新测试:duplicate_instance_cannot_overwrite_the_owner_archive(断言磁盘最终字节而非内部计数)、writer_ids_are_unique_and_ownership_transfers_fifo(旧实现必挂)。\n门禁:agent_group 83/83;app 234/1(既有无关);crate 69/69;build 0 error。\n待用户点验:连点同一群只聚焦不新建(app 层无 WorkspaceView/App 测试脚手架,无法自证)。",
+    "round9_A1_A2_roster": "done+verified:\nA1 权威状态源 app/src/workspace/roster.rs:单一 Roster::load 载入 agents+全部群档,派生 AgentAvailability/RuntimeState/GroupStatus2/RosterGroup;单点色哈希 color_from_bytes/color_from_string;12 条测试含 R-1 集成(用权威写入器造真数据→真实加载→断言派生值)。\nA2 左右侧栏改接名册:左栏 loader=Roster::load 投影 + AgentStatus{Idle,Working,NeedsAuth,Offline,Unconfigured}::from_roster;右栏 GroupStatus 改投影 from_roster,删 group_status_from_tasks/TaskEntry/load_tasks/color_from_string 等 225 行重复派生(这是 round4 空转补丁的正解)。\n图标单点 app/src/workspace/view/agent_icons.rs:harness_icon 唯一映射表 + backend_tile 两侧栏共用图块渲染;防漂移单测 mapped_ids_exist_in_the_real_catalog(拼错键=永不命中→当场抓)。\n门禁见 round10 复跑(本轮收尾时 build/test 已通)。",
+    "round10_B1_A4_displayname": "done+verified:\nA4 回归修正:单聊档主键改按 agent_id 派生为内部键 `agent-conv-<uuid>` 后,tab 标题/展示不能再用主键(否则把 UUID 甩给用户)。新增 create_group_archive_with_kind(...,display_name) 写展示名 + group_display_name(key) 单点解析;view.rs 两处 💬 标题改用解析器;ensure_agent_conversation_group 返回主键、调用点(left_panel 开 tab、roster)本就当主键用,无破坏。更新对应测试断言主键派生 + 展示名人话。\nB1 级联(此前只在 lib.rs 加了成员方法 add_worker_bound/has_agent_member/member_id_of_agent/rename_member_of_agent/remove_members_of_agent,消费者缺失=幽灵成员现场):\n- purge_agent_from_all_archives:删 agent 后遍历全部存档,按 agent_id 精确摘除工作群幽灵成员 + 整档删其单聊档;挂到 left_panel 两处 DeleteAgent(在 AgentStorage::delete 之后)。绝不凭名字串猜删。\n- rename_agent_everywhere:改名级联同步各存档成员名 + 单聊档展示名;挂到编辑保存点(名字真变才触发)。\n- ArchiveLoad 补 #[derive(Debug)] 供测试断言。\n新测试 2 条(均 R-1,先 AgentStorage::save 落真 agent→create_group_archive+add_member_to_group 落真成员→ensure 落真单聊档→真实加载断言):purge_agent_removes_ghost_members_and_solo_archive、rename_agent_propagates_to_archives(首版断言越界:purge 不删配置,已按真实调用序列修正为先 delete 再 purge)。\n门禁:cute_agent_group 69/69;app --lib 255 passed/1 failed(仅既有无关 test_truncate_title,该文件零改动);cargo build -p cute exit 0;用户真实数据目录 ~/.cute-oss/{agent_groups,agents} 复查无测试泄漏。",
+    "round11_N1_N3_security": "done+verified(代码/单测级):\nN1 安装命令预览+确认(create_agent_dialog.rs):\n- 实测坐实旧实现点「安装」直接 spawn install_agent→sh -c curl|bash,零预览零确认。改两阶段:InstallBackend 只把命令原文摊入 pending_install(Some(id,display,cmd)) 预览+「确认安装/取消」两按钮;ConfirmInstall 才真正后台执行;DismissInstall 放弃。空/未知命令给可见提示(回落 install_status),不静默。\n- 厂商归属修正:gemini 安装命令 @anthropic/gemini-cli→@google/gemini-cli(Gemini 属 Google,不可能挂 @anthropic;WebSearch 超限额,但这是确定的厂商错误,非编造)。加两条防漂移单测钉死:gemini_install_cmd_uses_google_scope_not_anthropic、install_scopes_never_cross_vendor(任何非空命令里 @anthropic 只许 claude、@openai 只许 codex)。\nN3 bypassPermissions 默认关 + 逐群持久化 + 输入框开关:\n- AgentGroup 加 #[serde(default)] bypass_permissions: bool(旧档/新档一律 false,安全边界默认拒绝);AgentGroup::new 显式 false。\n- AGENT_GROUP_DEFAULT_BYPASS_PERMISSIONS 由 true 翻 false;删 resolve_bypass_permissions(无调用者),新增 resolve_group_bypass(group)->(bool,source):env 覆盖 > group.bypass_permissions(user_toggle) > default(关),来源标签落审计。\n- set_group_bypass_permissions(on):同时写内存字段+持久字段,开时 audit(source=user_toggle),关时 info;返回持久字段是否变化。删旧 set_bypass_permissions。\n- UI:agent_group_view 输入框上方加「🔒/⚠️ 工具免审批」开关,ToggleBypassPermissions 动作→切换+push_system_message(R-3 状态变化可见)+save_debounced+info 日志。coordinator 仍恒不 bypass(原 && !is_coordinator 逻辑保留)。\n- 测试 2 条(R-1 同步权威写盘确证,因 model.save() 走异步通道会与读回竞速):bypass_permissions_defaults_off_for_new_groups、bypass_toggle_persists_across_reload。\n门禁:cute_agent_group 71/71(+2 厂商守卫);app --lib 257 passed/1 failed(仅既有无关 test_truncate_title,git status 证该文件零改动);cargo build -p cute exit 0,我改的文件无新增警告。\n待用户点验(app 层无测试脚手架):安装按钮先出预览再确认、取消不执行;bypass 开关可见可切、切换在消息流有提示且重启保持。",
+    "round12_C2_deadcode": "partial(需用户授权删文件):\n先实测核验 summary 的 C2 清单，纠正其中错误项（R-1/不脑补纪律）：\n- 真死码并已清：AgentGroupManager(lib.rs:1532-1578,全仓 struct+impl 两处、零引用含零测试、无 pub use 再导出)→ 删除。\n- center_view(chat_view 564+kanban_view 633=1197行)：实测 ChatView/KanbanView/ChatMessage/MessageStatus/Kanban* 外部引用全 0；13 处 MessageSender 是 cute_agent_group::MessageSender(另一类型)。已**注销 view.rs 的 pub mod center_view**(可逆,文件留盘)。物理删除 1197 行被安全分类器拦下(用户未点名删)→ 待用户授权。\n- 误报纠正(不删)：resolve_dispatch_targets(有 5 条测试覆盖,删它=削测试非清死码)、direct_conversations(写入 push_direct/合并渲染/截断都在用,活的)、route_channel(1037 调用,活的;仅 776 行注释与实现有措辞不符,属文档非死码,未动)、expanded_groups(697 读+2612 写,活的;summary 说的死字段是 U2b 已删的 expanded_agents)。\n门禁:cute_agent_group 71/71;app --lib 257/1(仅既有无关);cargo build -p cute exit 0;用户真实数据无泄漏。【授权后补充】用户已授权物理删除→center_view/ 三文件已 rm，mod 声明已移除；复跑 app 257/1、crate 71/71、build exit 0，无破坏。",
+    "round13_X1_form_error": "done(代码级，UI 待点验):\n症状实测坐实：left_panel Confirm 落库失败时旧实现只 log::error 却**照样 reset+关框**——框消失但什么都没存,典型 R-3 静默失败。\n修法(失败可见+可原地重试)：\n- create_agent_dialog 加 form_error: Option<String> 字段 + show_error(msg);reset 清错误。\n- render_buttons 非空时在按钮上方红字(Text::new 软换行 + theme.ui_error_color)显示错误、列布局 return。\n- left_panel Confirm 改 match：Ok→reload 列表+reset+关框；Err→**不 reset 不关框**,回灌 dialog.show_error(msg)+c.notify() 让对话框重渲染,保留已填内容供修正后重点创建。\n- 走查:Cancel 走 reset(清错误);修正后再点创建成功→reset 关框清错误;失败再点→覆盖新错误。协调者/其他路径不受影响。\n无测试脚手架(app 层无 View 测试 harness,与既往 UI 项一致)→ 属待用户点验。\n门禁:app --lib 257/1(仅既有无关);crate 71/71;build exit 0。",
+    "round14_C6_pending_decision": "blocked(需架构决策):\nC6=右栏随群变更即时刷新。实测：无全局 roster/群变更事件中枢；右栏只在自身操作(load_groups@535、sidebar 事件@540)刷新,跨 tab 改群状态/增删群不实时反映。right_panel.rs:612-614 明写\"移除了订阅以防无限循环/UI 冻结\"——正是当年扫盘订阅酿成的事故。要做好 C6 须**新增一个广播模型**(pane 在 save 时 notify、右栏订阅、且严格禁止由 render 触发,防自激环),app 层无测试可覆盖该环、只能点验,风险面大。已在 plan §7(C6) 记录约束。→ 停下来向用户给出方案选项而非半建一个易死锁的子系统。【用户已选：焦点/激活时刷新(最低风险)】",
+    "round15_C6_activation_refresh": "done(代码级，UI 待点验):\n按用户选定的最低风险方案实现,不建广播中枢。\n复用 right_panel 现有对 pane_group 的订阅(900 行,原本只处理 TerminalViewStateChanged),加分支:PaneGroupEvent::ActiveSessionChanged(实测 mod.rs:559 变体存在、3851 由 PaneGroupFocusEvent::ActiveSessionChanged 在焦点变化时 emit)→ 调 agent_group_sidebar_view.load_groups + notify。\nload_groups 实测走 Roster::load()(A1 权威派生源)→ 重载即拿派生的新群状态。\n关键安全点:只在**用户交互触发的激活变化**时 pull 一次,不订阅任何 render 派生事件、不恢复当年扫盘订阅(612-614 注释的死锁教训),从根上无自激环。\n代价(如实告知用户):正在运行群的状态要切走再切回才刷新,非逐帧实时;用户明确选了该权衡。\n门禁:app --lib 257/1(仅既有无关);crate 71/71;build exit 0;right_panel 无新增警告。待点验:切 tab/关 tab 后右栏群列表与状态刷新。",
+    "round16_C5_avatar_color": "done(代码/单测级，UI 待点验):\n实测纠正:左栏/roster 早已读持久 avatar_color(color_from_bytes)——C5 缺的是(a)主对话框没色板(b)成员身份按名查、改名断链。\n色板单一来源:agent_icons 加 avatar_palette() + palette_index_to_bytes / palette_bytes_to_index(index↔[u8;4],越界/未知回落 0);legacy agent_config_dialog::get_avatar_colors 改为委派它(消两张表)。index0=AgentConfig::new 默认色(有测试钉死)。\ncreate_agent_dialog 加色板:selected_color_index/color_mouse_states 字段、SelectColor 动作、render_color_picker(24px 圆点、选中 accent 环+hover、点击派发);take_data 换算 avatar_color;begin_edit 回填(palette_bytes_to_index);reset 归 0;CreateAgentData 加 avatar_color;default_data/new 字面量补齐。\nleft_panel 建/编两处 save 都写 agent.avatar_color = data.avatar_color。\nC5 计划子项(成员色键改 agent_id,依赖 B1):roster 身份表拆成 identity_by_id(权威)+ identity_by_name(仅 legacy 无 agent_id 兜底);load_groups 成员解析 m.agent_id 命中优先、否则按名兜底、再否则哈希。空则签名/load_groups 调用点更新。\n测试 2 条:member_identity_resolves_by_agent_id_surviving_rename(R-1:真建群带 agent_id+旧名→改 config 名/色不动群档→成员色仍跟 id 变蓝;按名查会挂)、palette_conversions_roundtrip_and_default_matches_config。\n门禁:app --lib 259/1(仅既有无关);crate 71/71;build exit 0。待点验:色板可选/选中态/编辑回填、新头像色左栏生效。",
+    "round17_C1_settings_in_tab": {
+      "date": "2026-11-12",
+      "scope": "C1 就地设置面板（用户改令：侧边不动，设置迁到对应页签）",
+      "done": [
+        "F4 前置数据：AgentGroup 新增 #[serde(default)] description 字段（旧档→空串）；roster.load_groups 改读真值（O13 恒 None 兜底退役，空串视作未填→None）",
+        "model 层：set_description/group_description（写存档字段+刷 updated_at+幂等判变化）、solo_conversation_agent_id（kind=AgentConversation 且恰 1 带 agent_id 成员才 Some）、update_agent_advanced_config/read_agent_advanced_config（tools/memory_enabled/memory_limit 经 AgentStorage::load→改→save 落真档，tools 去空去重保序）",
+        "agent_group_view：⚙ 设置按钮（bypass 同行）+ 就地非模态设置条 render_settings；展开时从权威存档预填；SaveSettings 分写（描述→存档 save_debounced / tools·memory→AgentConfig 同步）；memory_limit 非整数、agent 已删→就地红字（R-3）；ToggleMemoryEnabled 用 bool 真源（MouseStateHandle 只管 hover）",
+        "字段单一归属：名字/描述/模型/系统提示/头像色→侧栏『编辑 Agent』；tools/memory→单聊 tab 设置条；群描述→群 tab 设置条；bypassPermissions→输入框上方",
+        "删除撒谎菜单项：agent『设置』(left_panel 两处 handler+菜单项+agent_sidebar 变体)、群『设置』(right_panel+agent_group_sidebar handler+变体) 全清，OpenSettings 死变体一并删"
+      ],
+      "not_done": [
+        "C3 折叠：按用户『侧边不动』撤销，mini 渲染保持未接线",
+        "群描述在侧栏行可视化渲染：刻意不做（描述属设置级，左栏 agent 行同样只显示名字不显示描述；搜索过滤已用 description）"
+      ],
+      "gate": "app --lib 266 passed/1 failed(仅既有无关 test_truncate_title，该文件零改动)；cute_agent_group 71/71；cargo build -p cute exit 0；编辑文件零新增 unused/never 警告；~/.cute-oss 无测试泄漏",
+      "tests_added": [
+        "group_description_persists",
+        "agent_advanced_config_roundtrips_through_storage",
+        "solo_conversation_agent_id_only_for_solo"
+      ],
+      "deferred_to_user": "⚙ 设置条展开/预填/保存/红字、侧栏菜单删项后无残留 —— app 层无 WorkspaceView/App 测试框架，属真机点验"
+    },
+    "round18_C4_markdown_fences": {
+      "date": "2026-11-12",
+      "scope": "C4 消息流围栏代码块渲染（真 markdown 最小实现）",
+      "done": [
+        "strip_markdown 从『删 ``` + 删 **』改为只删 **（``` 交分段器）",
+        "新增 split_markdown_segments：按 ``` 行切 散文/代码 交替段（开块行 ```后首词=lang；未闭合→到结尾都算代码，宽松兜底）；MdSegment{Prose,Code{lang,code}}",
+        "新增 prose_mention_fragments：把原 render_message_content 内联的 @提及扫描原样抽出，作用域缩到单个散文段（代码段不做提及替换——代码里 @x 不该当人名）",
+        "render_message_content 重建 FormattedTextLine 序列：散文段→Line(提及片段)、代码段→CodeBlock(等宽)，不再把代码混进正文删围栏"
+      ],
+      "rationale": "不整段丢给 markdown_parser::parse_markdown：本消息流还要做 @提及高亮（parse_markdown 不认这条业务规则），整段交它会丢提及、整段自扫又丢代码块，故先按围栏切段各走各路",
+      "gate": "cargo build -p cute exit 0；markdown_segment_tests 4/4（无围栏单段/带 lang 单块/未闭合兜底/多块交替，含回归断言散文不残 ```）",
+      "deferred_to_user": "CodeBlock 等宽显示的实际观感属真机点验（FormattedTextElement 渲染需 AppContext，单测钉切分正确这一可判定核心）"
+    },
+    "next_via_cwork_implement": "用户指示:剩余(Onevium https://github.com/Onevium/Onevium.git 功能逻辑对账 + C1 设置面板/C3 折叠/C4 markdown)走 cwork-implement 结构化流程。铁律沿用:参考项目只移植功能逻辑不抄 UI、全中文、R-1 生产者存在性、R-5 cargo build -p cute。"
+  },
+  "created_at": "2026-11-08T20:00:00+08:00",
+  "updated_at": "2026-11-12T02:40:00+08:00"
+}

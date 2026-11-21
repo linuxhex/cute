@@ -12,14 +12,15 @@
 //!   看起来与刘海是一个整体；无刘海时位置不变（同样顶部正中），只是没有被刘海遮住的那段。
 //!   `notch_metrics()` 仅在没有任何屏幕时为 `None` → 隐藏。
 //! - **单色图像，零颜色**：状态只用「形状 + 明暗/运动」——运行中=白点环旋转、等待=白点环冻结、
-//!   完成=白对勾、失败=白三角；agent 品牌图标也走单色白（遵守「状态/图标不染色」硬约束，
+//!   完成=白对勾、失败=白三角、闲置=白空心圈（**闲置绝不画对勾**，否则「不知道」看起来像
+//!   「已跑完」，正是本次修的缺陷）；agent 品牌图标也走单色白（遵守「状态/图标不染色」硬约束，
 //!   靠不同 logo 形状打破单调）。
 //!
-//! 取数走 [`collect_island_items`] 的岛专用 waterfall：插件/托管/has_handler（codex）
-//! 的**可信**事件状态直接进岛；命令探测会话用岛自持的输出高度观察（零副作用，
-//! 不碰页签的有状态基准）判定「正在产出」——没有真实证据不进岛，绝不虚报
-//! 「运行中 +N」。会话事件驱动刷新之外再加低频轮询，兜住命令探测无事件流的
-//! 跑/闲切换。
+//! 取数走 [`collect_island_items`]，与横排/竖排页签**同一个** waterfall、同一个渲染
+//! 闸门（`ai::agent_status`）：插件/托管/has_handler（codex）的可信事件状态直接进岛；
+//! 命令探测会话看它钉住的命令块——块在 `Executing` 就是进程活着（一直转环，哪怕暂时
+//! 没刷日志），块 `finish` 才是结束。岛独有的只有「有会话就常驻」这条收录策略。
+//! 事件驱动之外再加低频轮询，兜住拿不到事件的切换（如块状态被外部改动）。
 //!
 //! 动画：`repaint_after` 用同一批 element 实例重跑 paint，`RingElement` 靠普通可变字段逐帧推进；
 //! 展开/折叠的窗口尺寸变化走 native `setFrame:animate:`（见 window.m `isIslandMode`），平滑形变。
@@ -39,16 +40,17 @@ use cuteui::elements::{
 };
 use cuteui::platform::TerminationMode;
 use cuteui::{
-    AddWindowOptions, AppContext, Entity, EntityId, LayoutContext, ModelContext,
-    PaintContext, SingletonEntity, TypedActionView, View, ViewContext, WindowId,
+    AddWindowOptions, AppContext, Entity, EntityId, LayoutContext, ModelContext, PaintContext,
+    SingletonEntity, TypedActionView, View, ViewContext, WindowId,
 };
 use pathfinder_color::ColorU;
 use pathfinder_geometry::rect::RectF;
 use pathfinder_geometry::vector::{vec2f, Vector2F};
 
 use crate::ai::agent_status::{
-    collect_island_items, island_priority, IslandItem, IslandOutputObservation, TabAgentStatus,
+    collect_island_items, island_priority, IslandItem, IslandTarget, TabAgentStatus,
 };
+use crate::workspace::util::PaneViewLocator;
 
 /// 折叠态（通知）高度。
 const COLLAPSED_HEIGHT: f32 = 24.;
@@ -83,6 +85,12 @@ const RING_CYCLE_MS: f32 = 1000.;
 /// 岛的轮询取数间隔。命令探测会话没有事件流（输出增长/停止不产生任何模型事件），
 /// 岛对「跑/闲」切换的感知只能靠低频重取数；插件/托管会话的事件仍实时触发。
 const ISLAND_POLL_INTERVAL: Duration = Duration::from_secs(2);
+
+/// 「离开终端」到岛真正出现之间需要的稳定时长，见 `refresh` 里的去抖说明。
+///
+/// 取 400ms：明显小于人的反应时间（不会被感知成"岛出不来"），又大于 AppKit 在
+/// 最小化 / 切 app 过程中那种几十毫秒的窗口状态抖动。
+const ISLAND_SHOW_DEBOUNCE: Duration = Duration::from_millis(400);
 
 /// 岛当前该怎么画。
 enum IslandMode {
@@ -286,6 +294,15 @@ impl Element for RingElement {
 #[derive(Clone, Debug)]
 pub enum IslandAction {
     ToggleExpand,
+    /// 点**展开列表**里的某一条 → 前置该窗口 + 切到该页签 + 聚焦该 pane。
+    ///
+    /// 只在展开态提供，折叠态点岛仍然只是「展开」，绝不一步跳转：折叠态每 6s（长标题
+    /// 按横向溢出时长更久，见 `select_ticker_item`）轮播换条，用户瞄准的那条很可能在他
+    /// 按下之前就被 ticker 换掉了——按语义上就是「跳到我没选的那条会话」，是错的。
+    /// 所以折叠态保持「点一下看全部」，选定动作交给展开态的固定行（行序还额外被钉住，
+    /// 见 `SessionIslandController::expanded_order`）。
+    /// 另外只由**带真实定位**的条目派发（自检 demo 合成条目没有定位，行本身不可点）。
+    Activate(IslandTarget),
 }
 
 /// 岛窗口的根视图。渲染完全自包含，模式取自身 + [`SessionIslandController`]。
@@ -304,15 +321,47 @@ impl SessionIslandView {
         }
     }
 
-    /// 单色状态图形：运行中=旋转环，等待=冻结环，完成/空闲=对勾，失败=三角。无颜色。
+    /// 跳转前复查目标是否还活着。
+    ///
+    /// 从「按下这一行」到「下一个 tick 真正执行跳转」之间，会话可能已结束、页签可能被
+    /// 关掉。定位不到就返回 false：调用方**静默放弃跳转**并让岛重取数，既不解引用不存在
+    /// 的窗口（不 panic），也不会留下「岛收起了却什么都没发生」的困惑——重取数会把岛
+    /// 恢复成当前真实状态。
+    fn island_target_is_live(target: &IslandTarget, app: &AppContext) -> bool {
+        use crate::workspace::WorkspaceRegistry;
+
+        WorkspaceRegistry::as_ref(app)
+            .all_workspaces(app)
+            .into_iter()
+            .filter(|(window_id, _)| *window_id == target.window_id)
+            .any(|(_, workspace)| {
+                workspace.read(app, |ws, app| {
+                    ws.tab_views().any(|pane_group| {
+                        pane_group.id() == target.pane_group_id
+                            && pane_group
+                                .as_ref(app)
+                                .terminal_view_from_pane_id(target.pane_id, app)
+                                .is_some()
+                    })
+                })
+            })
+    }
+
+    /// 单色状态图形：运行中=旋转环，等待=冻结环，完成=对勾，失败=三角，闲置=空心圈。
+    /// 无颜色，只靠形状区分（用户硬约束：「点亮和搞颜色是两回事」）。
     fn glyph(status: &TabAgentStatus) -> Box<dyn Element> {
         match status {
+            // 运行中一律转环：只有「钉住的命令块仍在执行」这类硬证据才会进到这个态，
+            // 暂时没刷出日志也一样转（用户拍板：拿不到结束硬证据之前不降级）。
+            // `spinning=false` 只在 codex/托管会话（没有块证据）时出现，静态暗显。
             TabAgentStatus::Working { spinning } => RingElement::new(*spinning).finish(),
             TabAgentStatus::Waiting => RingElement::new(false).finish(),
             TabAgentStatus::Done => mono_icon(Icon::Check),
             TabAgentStatus::Failed => mono_icon(Icon::Triangle),
-            // 跑完/空闲：不显示「冻结的转圈环」（看着像卡住的运行中），改用对勾表示已结束。
-            TabAgentStatus::Idle => mono_icon(Icon::Check),
+            // 闲置（会话还挂着、但没有任何存活/结束证据）**不能**再画对勾：对勾=已结束，
+            // 两者混在一起就等于把「不知道」报成「跑完了」（用户明确要求三者可辨）。
+            // 用空心圈表示「在、但没在动」，与转环/冻结环/对勾/三角都不撞。
+            TabAgentStatus::Idle => mono_icon(Icon::Circle),
         }
     }
 
@@ -377,16 +426,28 @@ impl SessionIslandView {
                     .with_color(mono_white())
                     .finish(),
             );
-            col.add_child(
-                Container::new(
-                    ConstrainedBox::new(row.finish())
-                        .with_height(ROW_HEIGHT)
-                        .finish(),
-                )
-                .with_padding_left(PAD_X)
-                .with_padding_right(PAD_X)
-                .finish(),
-            );
+            let row_box = Container::new(
+                ConstrainedBox::new(row.finish())
+                    .with_height(ROW_HEIGHT)
+                    .finish(),
+            )
+            .with_padding_left(PAD_X)
+            .with_padding_right(PAD_X)
+            .finish();
+            // 行级点击必须自己吃掉事件：整颗 pill 外面还套着一个 `on_left_mouse_down`
+            // → ToggleExpand（见 render 末尾），不 StopPropagation 的话点哪一条都只会
+            // 把岛收起来，永远跳不过去。
+            // 没有定位的条目（自检 demo 合成条目）不挂处理器 → 该行不可点。
+            let row_element = match item.target {
+                Some(target) => EventHandler::new(row_box)
+                    .on_left_mouse_down(move |ctx, _, _| {
+                        ctx.dispatch_typed_action(IslandAction::Activate(target));
+                        DispatchEventResult::StopPropagation
+                    })
+                    .finish(),
+                None => row_box,
+            };
+            col.add_child(row_element);
         }
         if items.len() > shown {
             col.add_child(
@@ -472,14 +533,79 @@ impl TypedActionView for SessionIslandView {
                 SessionIslandController::handle(ctx).update(ctx, |c, ctx| c.toggle_expand(ctx));
                 ctx.notify();
             }
+            IslandAction::Activate(target) => {
+                // 按值取出定位（IslandTarget 是 Copy）：延 tick 的闭包必须是 'static，
+                // 直接捕获匹配到的引用会让 action 逃出本次调用。
+                let target = *target;
+                // 守卫 + 收起（沿用现成 toggle 路径，窗口原地形变回折叠态）都放进控制器：
+                // 「不在展开态却收到 Activate」（迟到的第二击）会被这里挡掉，绝不跳两次。
+                let accepted = SessionIslandController::handle(ctx)
+                    .update(ctx, |c, ctx| c.begin_activate(ctx));
+                if !accepted {
+                    ctx.notify();
+                    return;
+                }
+                // 跳转本体延到下一个 tick：此刻正处在 island 窗的事件派发里，而
+                // `show_window_and_focus_app` / 切页签会走到 AppKit 的窗口激活与
+                // `setFrame`（会泵嵌套事件循环）。在借用还没释放时重入 native 回调就是
+                // commit ee357780d 修过的「点岛闪退」（RefCell 双借）。
+                ctx.spawn(
+                    async move {
+                        Timer::after(Duration::ZERO).await;
+                    },
+                    move |_, _, ctx| {
+                        // 目标窗口只用条目里带出来的 window_id：岛窗是
+                        // NonactivatingPanel，既不是 key 也不是 main window，任何
+                        // 「当前活动窗口 / 主窗口」的推断都会跳到用户正在看的窗口上。
+                        if !Self::island_target_is_live(&target, ctx) {
+                            // 按下到这个 tick 之间页签被关 / 会话结束：静默放弃跳转，
+                            // 并让岛重取数回到真实状态。既不碰已失效的窗口（不 panic），
+                            // 也不会留下「岛收起了却什么都没发生」的陈旧条目。
+                            log::debug!(
+                                "session island: activate target vanished (window/pane closed)"
+                            );
+                            SessionIslandController::handle(ctx)
+                                .update(ctx, |c, ctx| c.refresh(ctx));
+                            return;
+                        }
+                        ctx.windows().show_window_and_focus_app(target.window_id);
+                        if let Some(root_view_id) = ctx.root_view_id(target.window_id) {
+                            // 沿用现成跳转链（同 uri 深链 / 命令面板 NavigateToSession）：
+                            // 这一步会一并处理切页签、聚焦 pane 与 quake 态修正。
+                            ctx.dispatch_action_for_view(
+                                target.window_id,
+                                root_view_id,
+                                "root_view:handle_pane_navigation_event",
+                                &PaneViewLocator {
+                                    pane_group_id: target.pane_group_id,
+                                    pane_id: target.pane_id,
+                                },
+                            );
+                        }
+                    },
+                );
+                ctx.notify();
+            }
         }
     }
 }
 
 /// 岛控制器单例：订阅 agent 事件，做**状态变化 diff** → 弹通知；负责开/关/重排 island 窗口。
 pub struct SessionIslandController {
-    /// 当前所有活动会话（展开列表用）。
+    /// 当前所有活动会话，**恒按优先级排序**（待确认>失败>运行>完成>闲置）。
+    /// 折叠态选条、通知、`island_priority` 相关逻辑一律看这份，语义不变。
     items: Vec<IslandItem>,
+    /// 展开态实际渲染的那一份：内容与 `items` 同步更新，但**行序在展开期间钉住**。
+    /// 见 [`Self::expanded_order`]。
+    expanded_items: Vec<IslandItem>,
+    /// 展开期间的行序快照（首次收录顺序）。
+    ///
+    /// 为什么要钉住行序：展开列表「随数据实时更新」，而数据按状态优先级排序——
+    /// 某条会话从「运行中」变「待确认」就会整条往上窜，正好在用户鼠标底下漂走，
+    /// 点下去是另一条会话。所以展开期间冻结首次收录顺序：新出现的会话追加到末尾、
+    /// 消失的会话就地移除，**每行的状态图形/标题/图标仍实时更新**。
+    /// 收起时清空，折叠态重新按优先级排序选条。
+    expanded_order: Option<Vec<EntityId>>,
     /// 上一帧每个会话的状态，用于 diff 出「动作变化」。
     prev: HashMap<EntityId, TabAgentStatus>,
     /// 折叠态正在播报的通知条目。
@@ -493,12 +619,17 @@ pub struct SessionIslandController {
     last_applied_rect: Option<RectF>,
     /// 调试自检：合成条目缓存（key 稳定）。
     demo_cache: Option<Vec<IslandItem>>,
-    /// 命令探测会话的岛侧输出观察（自持基准，对会话状态零改动）。
-    observation: IslandOutputObservation,
+    /// 「命令探测会话刚跑完」这条对勾与页签**共用同一个真源** `AgentTabLatchModel`
+    /// （用户口径：状态永远有载体，两处不能给出不同答案）。串味防护不再靠"另存一份"，
+    /// 而是靠 latch 里 Probe 条目的两条复位：同面板 `Started` 即作废 + 每次显示前重新
+    /// 验到当初钉住的那个块确实已 finish。
     /// 已排定的轮询取数 handle。任意时刻至多一个 pending（事件风暴不堆叠）。
     poll_abort: Option<futures::stream::AbortHandle>,
     /// 主显示器刘海 `(高, 宽)`，每次 refresh 更新；视图按它留顶带、定宽。
     notch: NotchSize,
+    /// 上一次观察到「终端窗口还开着」的时刻。岛出现前要求距它已过
+    /// [`ISLAND_SHOW_DEBOUNCE`]，见 `refresh` 里的去抖说明。
+    windows_visible_since: Instant,
     /// 上次看到的会话名真源代数；变了就全量重绘，让页签及时换成会话名。
     seen_title_generation: u64,
     /// 折叠态轮播的稳定键与截止时间；事件刷新不重置轮播计时。
@@ -508,17 +639,13 @@ pub struct SessionIslandController {
 
 impl SessionIslandController {
     pub fn new(ctx: &mut ModelContext<Self>) -> Self {
+        // 会话的开始/结束都要重取数：命令探测会话跑完时只有 `Ended`（没有 Stop 事件），
+        // 完成态那一轮靠它刷新。
         let sessions = crate::terminal::cli_agent_sessions::CLIAgentSessionsModel::handle(ctx);
-        ctx.subscribe_to_model(&sessions, |me, event, ctx| {
-            // 会话结束（命令退出/页签关闭）后清观察基准：EntityId 会被 recycle，
-            // 残留基准会误配给复用同 id 的新会话。
-            if let crate::terminal::cli_agent_sessions::CLIAgentSessionsModelEvent::Ended {
-                terminal_view_id,
-                ..
-            } = event
-            {
-                me.observation.forget(*terminal_view_id);
-            }
+        ctx.subscribe_to_model(&sessions, |me, _event, ctx| {
+            // 「同一面板开了新会话 → 上一轮的『刚跑完』立即作废」这件事不再由岛自己做：
+            // 那份记录已并回共享的 `AgentTabLatchModel`，由它在 `Started` 上只清 Probe
+            // 条目（不动插件事件/托管会话的既有时序）。岛这里只管重取数。
             me.refresh(ctx);
         });
         let history = crate::ai::blocklist::BlocklistAIHistoryModel::handle(ctx);
@@ -528,15 +655,18 @@ impl SessionIslandController {
 
         Self {
             items: Vec::new(),
+            expanded_items: Vec::new(),
+            expanded_order: None,
             prev: HashMap::new(),
             notification: None,
             expanded: false,
             window_id: None,
             last_applied_rect: None,
             demo_cache: None,
-            observation: IslandOutputObservation::new(),
             poll_abort: None,
             notch: (0., 0.),
+            // 初始按「终端开着」处理：刚启动时用户必然在终端里，岛不该抢位置。
+            windows_visible_since: Instant::now(),
             seen_title_generation: 0,
             ticker_key: None,
             ticker_deadline: Instant::now(),
@@ -564,7 +694,7 @@ impl SessionIslandController {
             ctx.invalidate_all_views();
         }
 
-        let mut new_items = collect_island_items(ctx, &mut self.observation);
+        let mut new_items = collect_island_items(ctx);
 
         // 自检注入：`CUTE_ISLAND_DEMO=1` 时塞合成条目（缓存一次 → key 稳定）。
         // 既可用于 debug 视觉自测，也可在 **release 安装包** 上手验证岛真的在渲染
@@ -581,11 +711,15 @@ impl SessionIslandController {
         new_items.sort_by_key(|i| island_priority(&i.status));
 
         self.items = new_items;
-        self.prev = self
-            .items
-            .iter()
-            .map(|i| (i.key, i.status))
-            .collect();
+        // 展开期间行序钉住（见 `expanded_order` 的注释）：内容实时更新，位置不动；
+        // 未展开时两者一致，折叠态选条始终按优先级。
+        if self.expanded {
+            self.rebuild_expanded_view();
+        } else {
+            self.expanded_items = self.items.clone();
+            self.expanded_order = None;
+        }
+        self.prev = self.items.iter().map(|i| (i.key, i.status)).collect();
 
         // 轮询无条件续期（含无刘海时）：空 items 也要续——闲置的命令探测会话突然开始输出
         // 没有任何事件，只有轮询能发现它。曾经只在有刘海时续：双屏/锁屏/睡眠唤醒的瞬间
@@ -602,6 +736,28 @@ impl SessionIslandController {
             }
         };
         self.notch = (notch.0, notch.1);
+
+        // 状态永远有载体：终端窗口还开着（本应用在前台、且至少一个工作区窗口没最小化）
+        // 时，状态由**页签**承载，岛不出现；只有全部窗口最小化、或用户切到别的 app 时，
+        // 才由岛承载。这样「盯着终端」和「不在终端」两种场景都不会出现状态真空。
+        //
+        // 两个方向的时序不一样，是刻意的：
+        // - 回到终端 → **立即**隐藏岛（不隐藏就会和页签同时显示同一件事，还挡视线）；
+        // - 离开终端 → 要稳定满 [`ISLAND_SHOW_DEBOUNCE`] 才显示。最小化/切 app 的过程中
+        //   AppKit 的窗口状态会短暂抖动，不去抖就会看到岛闪进闪出。本轮没到窗口就不动，
+        //   靠 2s 轮询或下一次焦点回调补上，最坏延迟一个轮询周期。
+        if self.terminal_windows_visible(ctx) {
+            self.windows_visible_since = Instant::now();
+            if self.expanded {
+                // 用户展开到一半就切回终端：展开态一并复位，下次出岛从折叠态开始。
+                self.expanded = false;
+            }
+            self.hide(ctx);
+            return;
+        }
+        if self.windows_visible_since.elapsed() < ISLAND_SHOW_DEBOUNCE {
+            return;
+        }
 
         if self.expanded {
             // 展开态：列表随数据实时更新（不自动收起）。
@@ -672,10 +828,79 @@ impl SessionIslandController {
     /// 显示器拓扑变化（插拔外接屏/分辨率/排列）或睡眠唤醒后调用：AppKit 可能已把岛面板
     /// 挪走或下屏，而 `last_applied_rect` 去重会让我们以为几何没变、永不重推。
     /// 直接关窗重建，下一次 refresh 按刘海屏当前几何重新开窗。
+    /// 应用前后台切换 / 焦点窗口变化时调用：岛的出现与否现在取决于「终端窗口还开着吗」，
+    /// 而这两件事是它的**唯一即时触发源**（最小化、deminiaturize 也都会改焦点窗口）。
+    /// 只重取数、不重建窗口——重建是显示器拓扑变化才需要的重手段。
+    pub fn on_app_focus_changed(&mut self, ctx: &mut ModelContext<Self>) {
+        self.refresh(ctx);
+    }
+
     pub fn on_display_changed(&mut self, ctx: &mut ModelContext<Self>) {
         log::info!("session island: display changed/awakened → rebuild island window");
         self.hide(ctx);
         self.refresh(ctx);
+    }
+
+    /// 用钉住的 key 顺序重排展开列表：条目内容取最新的 `items`（图形/标题/图标实时
+    /// 更新），只有**位置**被冻结。展开期间新出现的会话追加到末尾，消失的就地移除。
+    fn rebuild_expanded_view(&mut self) {
+        // 首次展开：以当时的优先级序作为钉住基准固定下来。
+        let mut order = self
+            .expanded_order
+            .take()
+            .unwrap_or_else(|| self.items.iter().map(|i| i.key).collect::<Vec<_>>());
+        order.retain(|key| self.items.iter().any(|i| i.key == *key));
+        for item in &self.items {
+            if !order.contains(&item.key) {
+                order.push(item.key);
+            }
+        }
+        let pinned = order.clone();
+        self.expanded_order = Some(order);
+        let items = self.items.clone();
+        self.expanded_items = pinned
+            .iter()
+            .filter_map(|key| items.iter().find(|i| i.key == *key).cloned())
+            .collect();
+    }
+
+    /// 「终端窗口还开着吗」：本应用在前台 **且** 至少有一个工作区窗口没被最小化。
+    ///
+    /// 只看工作区窗口（`WorkspaceRegistry`），不看岛自己那颗浮窗——岛窗是
+    /// `Borderless | NonactivatingPanel`、`level = NSScreenSaverWindowLevel`，既不是
+    /// key 也不是 main，把它算进来会自锁：岛一出现就认为自己"终端开着"，然后立刻隐藏。
+    /// 应用不在前台时一律算「没开着」，用户切去别的 app 正是需要岛的场景。
+    fn terminal_windows_visible(&self, ctx: &AppContext) -> bool {
+        use crate::workspace::WorkspaceRegistry;
+
+        if !ctx.windows().app_is_active() {
+            return false;
+        }
+        WorkspaceRegistry::as_ref(ctx)
+            .all_workspaces(ctx)
+            .iter()
+            .any(|(window_id, _)| !ctx.windows().is_window_minimized(*window_id))
+    }
+
+    /// 收起岛（点某一条跳过去之前调用）。已经是折叠态就什么都不做。
+    fn collapse(&mut self, ctx: &mut ModelContext<Self>) {
+        if self.expanded {
+            self.toggle_expand(ctx);
+        }
+    }
+
+    /// 展开态点击某一行的入场守卫：只有在**确实处于展开态**时才受理，并顺手收起岛。
+    /// 返回 `false` 表示这次点击不该跳转。
+    ///
+    /// 这是「二次点击」防护：第一击把行收起后，同一批里迟到的第二击会落到 pill 上变成
+    /// 「再展开」（既有收起/展开语义，不动）；而万一有两个 Activate 动作排队，第二次
+    /// 进来时 `expanded` 已是 false → 这里直接拒绝，绝不会跳两次。
+    fn begin_activate(&mut self, ctx: &mut ModelContext<Self>) -> bool {
+        if !self.expanded {
+            return false;
+        }
+        self.collapse(ctx);
+        true
     }
 
     /// 点击切换展开/收起。
@@ -686,10 +911,15 @@ impl SessionIslandController {
         self.notch = (notch.0, notch.1);
         self.expanded = !self.expanded;
         if self.expanded {
-            // 展开：确保窗口在，显示全部。
+            // 展开：先按当前优先级序起一份**钉住的**快照，之后状态变化只换内容不换位置。
+            self.expanded_order = None;
+            self.rebuild_expanded_view();
             self.ensure_window(ctx, notch);
             self.apply_bounds(ctx, notch);
         } else {
+            // 收起：作废行序快照，折叠态回到按优先级选条。
+            self.expanded_order = None;
+            self.expanded_items = self.items.clone();
             // 收起：**立刻**回到折叠滚动播报（优先级最高那条），窗口原地形变。
             // 以前这里直接关窗、等下一次 refresh（最长一个轮询周期）才重开，
             // 看起来就是「点一下收起，岛没了」。
@@ -743,6 +973,9 @@ impl SessionIslandController {
     fn hide(&mut self, ctx: &mut ModelContext<Self>) {
         self.notification = None;
         self.last_applied_rect = None;
+        // 岛没了也就没有「展开中的行序」要钉了：作废快照，下次展开重新按当时的优先级起底。
+        self.expanded_order = None;
+        self.expanded_items.clear();
         if let Some(id) = self.window_id.take() {
             ctx.windows().close_window(id, TerminationMode::ForceTerminate);
         }
@@ -765,7 +998,8 @@ impl SessionIslandController {
 
     fn mode(&self) -> IslandMode {
         if self.expanded {
-            IslandMode::Expanded(self.items.clone())
+            // 展开列表用**行序钉住**的那一份（`items` 仍是优先级序，只服务折叠态选条）。
+            IslandMode::Expanded(self.expanded_items.clone())
         } else if let Some(n) = self.notification.clone() {
             IslandMode::Notification(Box::new(n))
         } else {
@@ -826,6 +1060,9 @@ fn demo_items() -> Vec<IslandItem> {
         title: title.to_string(),
         status,
         agent_icon: Some(logo),
+        // 自检合成条目没有真实面板 → 不给定位，岛让这一行不可点，
+        // 免得 CUTE_ISLAND_DEMO=1 时点一下跳去不存在的位置。
+        target: None,
     })
     .collect()
 }

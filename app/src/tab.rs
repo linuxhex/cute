@@ -43,7 +43,6 @@ use crate::shell_indicator::ShellIndicatorType;
 
 use crate::ai::active_agent_views_model::ActiveAgentViewsModel;
 use crate::ai::agent_conversations_model::AgentConversationsModel;
-use crate::terminal::cli_agent_sessions::{CLIAgentSessionStatus, CLIAgentSessionsModel};
 use crate::terminal::view::TerminalViewState;
 use crate::themes::theme::{AnsiColorIdentifier, Fill as ThemeFill, VerticalGradient};
 use crate::ui_components::agent_icon::terminal_view_agent_icon_variant;
@@ -1422,45 +1421,15 @@ impl<'a> TabComponent<'a> {
         .finish()
     }
 
-    /// Cute: Whether the agent on this tab is actively producing output.
-    ///
-    /// Split out of [`Self::render_indicator`] because the underlying
-    /// `check_and_update_output_height` is stateful — it writes back the
-    /// height it compared against. `render_indicator` runs once per layout
-    /// variant (full + compact), so calling this inside it made the second
-    /// call always observe an unchanged height and report "not working".
-    /// Computed once per frame and passed into both render paths.
-    fn compute_agent_activity(&self) -> bool {
-        if !matches!(self.indicator, Indicator::AgentActive) || self.is_active_tab() {
-            return false;
-        }
-
-        let Some(terminal_view) = self
-            .tab
-            .pane_group
-            .as_ref(self.ctx)
-            .focused_session_view(self.ctx)
-        else {
-            return false;
-        };
-
-        CLIAgentSessionsModel::as_ref(self.ctx)
-            .session(terminal_view.as_ref(self.ctx).id())
-            .is_some_and(|s| {
-                if s.listener.is_some() {
-                    // Plugin-based: check actual event data
-                    matches!(s.status, CLIAgentSessionStatus::InProgress)
-                        && s.session_context.query.is_some()
-                        && s.session_context.response.is_none()
-                } else {
-                    // Command-detected: check if output is actively changing
-                    let model = terminal_view.as_ref(self.ctx).model.lock();
-                    let block = model.block_list().active_block();
-                    let current_height = block.output_grid_full_content_height().as_f64();
-                    s.check_and_update_output_height(current_height)
-                }
-            })
-    }
+    // 这里原来有一个 `compute_agent_activity()`：用「输出高度比上一次有没有变」推断
+    // agent 是否在产出，并且**每帧回写比较基准**（`CLIAgentSession::last_output_height`）。
+    // 它有两个问题，都已随本次修复移除：
+    // 1. 判据不对——agent 思考/执行工具时终端原地重绘不涨行数，「在跑但还没刷日志」
+    //    会被判成没在跑（用户反馈的缺陷现象）；
+    // 2. 有状态 + 由渲染路径回写，导致灵动岛只能另存一份基准，同一个会话两处结论打架；
+    //    而且它对**活动页签**直接 return false（用户正盯着看的页签反而拿不到证据）。
+    // 现在判活/判结束统一走 `ai::agent_status` 的只读块证据，页签这边只需调
+    // `resolve_tab_status` 拿最终状态，不再自己算任何东西。
 
     /// 构造 agent 身份图标（全彩 / 去色两种），供 Working/Idle 复用。
     ///
@@ -1525,7 +1494,7 @@ impl<'a> TabComponent<'a> {
             .finish()
     }
 
-    fn render_indicator(&self, agent_activity: bool) -> Option<Box<dyn Element>> {
+    fn render_indicator(&self) -> Option<Box<dyn Element>> {
         let icon = match &self.indicator {
             Indicator::UnsavedChanges => Some(
                 Container::new(
@@ -1593,12 +1562,11 @@ impl<'a> TabComponent<'a> {
                 Some(Icon::OzCloud.to_cuteui_icon(icon_color.into()).finish())
             }
             Indicator::AgentActive => {
-                // 单一取数源：横排页签、竖排页签、灵动岛共用 `resolve_tab_status`
-                // （根因见 `ai/agent_status.rs` 头注释）。`agent_activity` 是有状态的
-                // 输出高度启发式，已由调用方每帧算一次传入，此处只读不重算。
+                // 单一取数源：横排页签、竖排页签、灵动岛共用 `ai::agent_status` 里同
+                // 一份 waterfall + 同一个渲染闸门（根因见该文件头注释）。页签这边不再
+                // 自己算「本轮有没有在产出」，只取最终状态，因此同一会话两处必然一致。
                 let agent_status = crate::ai::agent_status::resolve_tab_status(
                     self.tab.pane_group.as_ref(self.ctx),
-                    agent_activity,
                     self.ctx,
                 );
                 let theme = self.appearance.theme();
@@ -1688,9 +1656,6 @@ impl<'a> TabComponent<'a> {
         let theme = self.appearance.theme();
         let is_active = self.is_active_tab();
 
-        // Computed once here, then passed to both layout variants below.
-        let agent_activity = self.compute_agent_activity();
-
         // Arc 风格背景色：未激活 tab 常态统一用终端主题的 ANSI 黄色 20%（暗底呈暗橄榄色），
         // 保证所有未激活 tab 颜色一致；hover 时换成该 tab 自己的自定义颜色（40%）提示其
         // 真实配色；激活 tab 保留各自的自定义颜色高亮（60%），无自定义色则用 surface_2 浮起
@@ -1745,7 +1710,7 @@ impl<'a> TabComponent<'a> {
                 .with_main_axis_size(MainAxisSize::Max)
                 .with_main_axis_alignment(MainAxisAlignment::Center)
                 .with_cross_axis_alignment(cuteui::elements::CrossAxisAlignment::Center);
-            if let Some(indicator) = self.render_indicator(agent_activity) {
+            if let Some(indicator) = self.render_indicator() {
                 flex_row.add_child(indicator);
             }
             flex_row.add_child(
@@ -1762,7 +1727,7 @@ impl<'a> TabComponent<'a> {
         };
 
         let compact_icon = {
-            if let Some(indicator) = self.render_indicator(agent_activity) {
+            if let Some(indicator) = self.render_indicator() {
                 indicator
             } else {
                 // Fallback to terminal icon if no indicator is present

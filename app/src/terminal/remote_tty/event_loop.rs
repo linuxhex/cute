@@ -210,6 +210,10 @@ impl EventLoop {
         let mut terminal_model = self.terminal_model.lock();
         self.parser
             .parse_bytes(&mut *terminal_model, bytes, &mut io::sink());
+        // 与本地同理：SSH 里跑的 agent 也靠「最近有无输出字节」判活，零字节不更新。
+        if !bytes.is_empty() {
+            terminal_model.note_pty_output();
+        }
         self.channel_event_listener.send_wakeup_event();
     }
 }
