@@ -252,6 +252,12 @@ where
                 &mut self.pty.writer(),
             );
 
+            // 只有真读到字节才算「agent 又输出了」——空转/零字节读不更新，否则静止等输入时
+            // 也会被算成活跃，岛就永远收不了口。
+            if bytes_in_buffer > 0 {
+                terminal.note_pty_output();
+            }
+
             bytes_processed += bytes_in_buffer;
             bytes_in_buffer = 0;
 

@@ -188,6 +188,13 @@ impl platform::WindowManager for WindowManager {
     }
 
     fn notch_metrics(&self) -> Option<(f32, f32, f32)> {
+        // SAFETY: these three ObjC entry points are pure AppKit geometry getters —
+        // they return POD structs by value (`NSRect`/`CGFloat`), transfer no
+        // ownership and touch no Rust-side memory, so the only invariants are
+        // (a) the Rust `NSRect`/`f64` reprs still match AppKit's layout and
+        // (b) they run on the main thread, which holds for every caller in this
+        // platform layer. They return `NSZeroRect`/0 rather than nil when no
+        // screen is attached, which the width check below turns into `None`.
         let frame = unsafe { notchScreenFrame() };
         if frame.size.width <= 0.0 {
             // No screen at all → signal callers to hide the island entirely.
@@ -199,6 +206,21 @@ impl platform::WindowManager for WindowManager {
         let notch_h = unsafe { notchTopInset() } as f32;
         let notch_w = unsafe { notchWidth() } as f32;
         Some((notch_h, notch_w, frame.size.width as f32))
+    }
+
+    fn is_window_minimized(&self, window_id: WindowId) -> bool {
+        // 灵动岛的「终端还开着吗」判定用。走 `isMiniaturized` 而不是靠窗口是否在
+        // orderedWindows 里出现——最小化的窗口仍然会出现在多个列表里，只有这个状态位
+        // 是 AppKit 对「收进 Dock」的权威回答。
+        unsafe {
+            match Window::find_window_with_id(window_id) {
+                Some(window) => {
+                    let minimized: BOOL = msg_send![window, isMiniaturized];
+                    minimized == YES
+                }
+                None => false,
+            }
+        }
     }
 
     fn notch_display_bounds(&self) -> Option<RectF> {
@@ -885,6 +907,15 @@ impl Window {
     pub fn show_window_and_focus_app(window_id: WindowId, bring_to_front: bool) {
         unsafe {
             if let Some(window) = Self::find_window_with_id(window_id) {
+                // 最小化的窗口必须先 `deminiaturize:` 才谈得上前置：`makeKeyAndOrderFront`
+                // 对收进 Dock 的窗口是无效的（不会把它从 Dock 里放回来），于是「点灵动岛
+                // 跳回那个会话」会表现为点了没反应。岛现在只在全部窗口最小化时出现，
+                // 所以这条路径是它的必经之路，放在这里让所有跳转来源（深链、命令面板、
+                // 岛）都一起生效，而不是只在岛里补一份。
+                let minimized: BOOL = msg_send![window, isMiniaturized];
+                if minimized == YES {
+                    let _: () = msg_send![window, deminiaturize: nil];
+                }
                 show_window_and_focus_app(window, bring_to_front as BOOL);
             }
         }

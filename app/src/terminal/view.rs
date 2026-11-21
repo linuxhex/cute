@@ -378,7 +378,7 @@ use crate::terminal::cli_agent_sessions::plugin_manager::{plugin_manager_for, Pl
 use crate::terminal::cli_agent_sessions::{
     CLIAgentInputEntrypoint, CLIAgentInputState, CLIAgentRichInputCloseReason, CLIAgentSession,
     CLIAgentSessionContext, CLIAgentSessionStatus, CLIAgentSessionsModel,
-    CLIAgentSessionsModelEvent,
+    CLIAgentSessionsModelEvent, ProbeBlockRef,
 };
 use crate::terminal::color::List;
 use crate::terminal::command_corrections_denylist::COMMAND_CORRECTIONS_PREFERRED_DENYLIST;
@@ -524,7 +524,6 @@ lazy_static! {
     static ref JUMP_TO_BOTTOM_OF_BLOCK_BUTTON_PADDING_PX: Pixels = (4.).into_pixels();
     static ref JUMP_TO_BOTTOM_OF_BLOCK_CORNER_RADIUS_PX: Pixels = (4.).into_pixels();
     static ref JUMP_TO_BOTTOM_OF_BLOCK_TOOLTIP_OFFSET_Y_PX: Pixels = (-5.).into_pixels();
-
 
     static ref SUBSHELL_BANNER_DELAY_DURATION: Duration = if cfg!(feature = "integration_tests") {
         Duration::from_secs(0)
@@ -10418,9 +10417,33 @@ impl TerminalView {
                     // The auto-toggle flag is irrelevant here because the
                     // session is removed immediately afterwards.
                     self.close_cli_agent_rich_input(CLIAgentRichInputCloseReason::Other, ctx);
-                    CLIAgentSessionsModel::handle(ctx).update(ctx, |sessions_model, ctx| {
-                        sessions_model.remove_session(self.view_id, ctx);
+                    let view_id = self.view_id;
+                    // 命令探测会话（没有插件 listener）唯一的「结束」硬证据就是它钉住的
+                    // 那个块 finish。会话在本步之后就被移除、再也读不到钉住的块，所以先
+                    // 把身份取出来；并且只认「完成的就是当年那个块」——用户之后敲的别的
+                    // 命令不算本会话结束，否则一条 `ls` 就能把还在跑的 agent 判成已结束。
+                    // 判据来源不再看「有没有 listener」，而看会话上还留着没有那块钉住的
+                    // 块：`register_listener` 只在**有可用事件源**（rich status）时才清掉
+                    // `probe_block`，所以 codex 这种「有 listener 但事件不可信」（OSC 9 一律
+                    // 折算 Stop，分不清结束与等批准）仍保留块证据。
+                    let probe_pin = CLIAgentSessionsModel::as_ref(ctx)
+                        .session(view_id)
+                        .and_then(|s| s.probe_block.clone())
+                        .filter(|pin| pin.block_id == block_completed_event.block_id);
+                    CLIAgentSessionsModel::handle(ctx).update(ctx, move |sessions_model, ctx| {
+                        sessions_model.remove_session(view_id, ctx);
                     });
+                    if let Some(pin) = probe_pin {
+                        // 必须排在 `remove_session` **之后**：移除会话会发 `Ended`，而 latch
+                        // 对 Ended 的复位是「删掉该面板的待显示对勾」。先写后删就会把刚
+                        // 记下的这条抹掉，岛和页签都看不见这一轮结束。
+                        //
+                        // 写共享 latch 不再污染页签语义：`PendingDone::Probe` 与插件事件的
+                        // `PendingDone::Event` 是两类条目，复位条件各自独立（Probe 额外要求
+                        // 同面板 `Started` 作废 + 每次显示前重新验到那个块已 finish）。
+                        crate::ai::agent_status::AgentTabLatchModel::handle(ctx)
+                            .update(ctx, move |latch, _| latch.mark_probe_done(view_id, pin));
+                    }
                 }
 
                 let next_block_index = block_completed_event.block_index + BlockIndex::from(1);
@@ -10586,6 +10609,15 @@ impl TerminalView {
                         } else {
                             self.cuteify_state.clear_pending_ssh_host();
 
+                            // 钉住「跑这条命令的块」的身份，作为命令探测会话后续判活/判
+                            // 结束的唯一依据。必须在 preexec（AfterBlockStarted）当下取：
+                            // 下面的会话创建还晚了 LONG_RUNNING_COMMAND_DURATION_MS，届时再
+                            // 取 active_block 可能已经是新追加的提示符块，钉错块等于判错活。
+                            let probe_pin = ProbeBlockRef {
+                                block_id: block_id.clone(),
+                                command: command.clone(),
+                            };
+
                             ctx.spawn(
                                 Timer::after(Duration::from_millis(
                                     LONG_RUNNING_COMMAND_DURATION_MS,
@@ -10627,7 +10659,7 @@ impl TerminalView {
                                                         remote_host,
                                                         draft_text: None,
                                                         custom_command_prefix: custom_command_prefix.clone(),
-                                                        last_output_height: RefCell::new(None),
+                                                        probe_block: Some(probe_pin),
                                                     },
                                                     ctx,
                                                 );

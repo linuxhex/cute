@@ -176,6 +176,11 @@ impl WindowManager {
         self.platform.notch_display_bounds()
     }
 
+    /// Whether a window is minimized (in the Dock). See platform docs.
+    pub fn is_window_minimized(&self, window_id: WindowId) -> bool {
+        self.platform.is_window_minimized(window_id)
+    }
+
     pub fn bounds_for_display_idx(&self, idx: DisplayIdx) -> Option<RectF> {
         self.platform.bounds_for_display_idx(idx)
     }

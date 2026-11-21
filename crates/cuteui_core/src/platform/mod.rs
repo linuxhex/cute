@@ -630,6 +630,15 @@ pub trait WindowManager {
         None
     }
 
+    /// Cute: whether the given window is currently minimized (in the Dock).
+    ///
+    /// 灵动岛据此决定「终端窗口还开着吗」：窗口可见时状态由页签承载、岛不出现，全部
+    /// 最小化时才由岛承载。Default: `false` (non-mac / headless —— 那些平台没有可依赖的
+    /// 最小化语义，宁可让岛按「有可见窗口」处理，也不要凭空多弹一个浮窗)。
+    fn is_window_minimized(&self, _window_id: WindowId) -> bool {
+        false
+    }
+
     /// Cute: bounds (rect coords, same convention as `active_display_bounds`) of the
     /// display that physically has the notch — independent of which screen is focused.
     /// `None` when no notched display is attached.

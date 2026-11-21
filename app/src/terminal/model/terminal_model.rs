@@ -467,6 +467,15 @@ pub struct TerminalModel {
     /// For fullscreen programs like vim.
     alt_screen: AltScreen,
 
+    /// 最后一次「PTY 真的读到并解析了输出字节」的时刻。
+    ///
+    /// 灵动岛/页签用它区分「agent 在干活」和「答完停在提示符等你」：agent 思考、流式吐字、
+    /// 跑长工具时屏幕每帧重绘（spinner/计时器），PTY 持续有字节进来；一旦它给出最终答案、
+    /// 停下等输入，claude/qoder/codex 都不再发字节（光标闪烁是终端本地行为，不走 PTY）。
+    /// 所以「距上次输出字节已过多久」是**跨这三种 agent 通用**的活跃信号，比"输出行数是否
+    /// 变化"可靠得多（spinner 原地重绘根本不涨行数）。只在 `bytes_in_buffer > 0` 时更新。
+    last_pty_output_at: Instant,
+
     /// True if the local user has made edits in the input editor since the last submit (shell or AI).
     is_input_dirty: bool,
 
@@ -1144,6 +1153,7 @@ impl TerminalModel {
 
         Self {
             alt_screen,
+            last_pty_output_at: Instant::now(),
             is_input_dirty: false,
             block_list,
             blocklist_has_been_cleared: false,
@@ -1655,6 +1665,20 @@ impl TerminalModel {
         self.pending_session_info
             .as_ref()
             .and_then(|session_info| session_info.subshell_info.as_ref())
+    }
+
+    /// PTY 读到并解析了输出字节时调用（由 local/remote 两个 event_loop 在 `bytes_in_buffer > 0`
+    /// 时打点）。与 [`Self::pty_output_quiet_for`] 一起构成岛/页签的「agent 是否还在产出」判据。
+    pub fn note_pty_output(&mut self) {
+        self.last_pty_output_at = Instant::now();
+    }
+
+    /// 距最后一次 PTY 输出字节是否已静默超过 `window`。
+    ///
+    /// true = 这段时间终端完全没新输出 = agent 大概率已给出最终答案、停在提示符等输入
+    /// （或本就没在跑）；false = 仍在持续产出（含思考/流式/跑工具时的 spinner 重绘）。
+    pub fn pty_output_quiet_for(&self, window: std::time::Duration) -> bool {
+        self.last_pty_output_at.elapsed() >= window
     }
 
     pub fn block_list(&self) -> &BlockList {

@@ -3,15 +3,15 @@ pub mod listener;
 #[cfg(not(target_family = "wasm"))]
 pub(crate) mod plugin_manager;
 
-use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
 use cuteui::{Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
 use event::{CLIAgentEvent, CLIAgentEventType};
 
-use self::listener::CLIAgentSessionListener;
+use self::listener::{agent_supports_rich_status, CLIAgentSessionListener};
 use super::CLIAgent;
 use crate::ai::blocklist::InputConfig;
+use crate::terminal::model::block::BlockId;
 
 /// Status of a tracked CLI agent session.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -114,6 +114,19 @@ impl CLIAgentSessionContext {
     }
 }
 
+/// 命令探测会话「钉住」的那个命令块的身份。
+///
+/// 为什么需要：判活/判结束必须盯着**当年跑 agent 的那一个块**看，不能看
+/// `active_block()`——`active_block()` 等于 `blocks().last()`，而块一 finish 就立刻
+/// 追加新的提示符块，拿它判活等于永远看不到结束。id 之外还带命令文本，是因为
+/// 块可能被复用/合并后 id 命中但内容已换，只比 id 会把别的命令当成本会话。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ProbeBlockRef {
+    pub block_id: BlockId,
+    /// `AfterBlockStarted`（preexec）那一刻上报的命令行文本。
+    pub command: String,
+}
+
 /// A tracked CLI agent session.
 #[derive(Debug, Clone)]
 pub struct CLIAgentSession {
@@ -142,11 +155,12 @@ pub struct CLIAgentSession {
     /// the first word of the command (the binary/alias the user typed).
     /// Used to customize plugin instructions and force manual install mode.
     pub custom_command_prefix: Option<String>,
-    /// For command-detected sessions: tracks the last known output content height.
-    /// Uses RefCell for interior mutability so it can be updated during rendering.
-    /// Used to detect if the agent is actively producing output (working) vs idle.
-    /// None means no baseline has been established yet.
-    pub last_output_height: RefCell<Option<f64>>,
+    /// 命令探测会话「钉住」的命令块身份（见 [`ProbeBlockRef`]）。
+    ///
+    /// 会话在 `AfterBlockStarted`（preexec 已到、agent 进程正跑在这个块里）时创建，
+    /// 之后判活/判结束一律查这个块。有插件 listener 的会话靠事件流维护状态，不看
+    /// 这个字段，故为 `None`（插件接管时也把它清掉，避免留下过期的块级证据）。
+    pub probe_block: Option<ProbeBlockRef>,
     /// 会话被检测到（创建/识别）的时刻。用于页签标题的外部会话匹配：
     /// 只有 last_modified 晚于该时刻的 JSONL 才属于本会话——裸启动的新会话
     /// 第一次对话落盘后才会出现这样的文件，避免误匹配到启动前的旧会话。
@@ -237,9 +251,34 @@ impl CLIAgentSession {
                 self.clear_permission_scoped_state();
                 CLIAgentSessionStatus::InProgress
             }
-            // IdlePrompt means the agent is sitting at its prompt waiting for input.
-            // This should not affect status — otherwise it would override Success after a Stop event.
-            CLIAgentEventType::IdlePrompt => return None,
+            // IdlePrompt = agent 已回到自己的提示符、在等用户输入，即「本轮没在跑」的
+            // 硬证据。这里必须把状态收口：以前是空操作，`Stop` 之后再没有任何事件能
+            // 把 `status` 从 `InProgress` 改走，挂着不动的插件会话于是被岛/页签一直
+            // 显示成运行中（用户反馈的第二类误报）。
+            // 收成 `Success`（非运行）而不是 `Blocked`：IdlePrompt 不含「在等谁」的
+            // 语义，借它猜待确认会虚报出要用户敲回车的假状态。
+            // 只在确实处于 `InProgress` 时才收口：已经是 `Success`/`Blocked` 时空操作，
+            // 否则插件周期性重发 IdlePrompt 会把已看过的 ✅ 反复重新点亮。
+            //
+            // TODO(内置插件落地时必须重新验收)：这条收口会**新发一个** `StatusChanged{
+            // Success}` 事件（HEAD 在这里不发任何事件），下游四个消费者都会跟着动：
+            //   1) `agent_management/agent_management_model.rs` 的 Success 分支会
+            //      **新建一条「Task completed.」完成通知**；
+            //   2) `terminal/view.rs` 的 StatusChanged 分支会把 Success 写进
+            //      `BlocklistAIHistoryModel`（托管会话状态 / 编排 pill / 岛刷新都吃它）；
+            //   3) 竖排页签 `workspace/view/vertical_tabs.rs` 两处直接读 `session.status`；
+            //   4) 品牌图标 `ui_components/agent_icon.rs` 同样按 status 选形态。
+            // 今天这些路径都是休眠的（插件事件通道还没打通，`listener` 注册不上，
+            // IdlePrompt 根本不会到达），但内置插件一旦落地就必须重新确认一个产品问题：
+            // **IdlePrompt 该不该算「任务完成」并弹完成通知**——倾向是只有 `Stop` 才算
+            // 完成、IdlePrompt 只收运行态不产生完成通知。验收时按这条改，不要默认现状。
+            CLIAgentEventType::IdlePrompt => {
+                if !matches!(self.status, CLIAgentSessionStatus::InProgress) {
+                    return None;
+                }
+                self.clear_permission_scoped_state();
+                CLIAgentSessionStatus::Success
+            }
             CLIAgentEventType::SessionStart => {
                 self.plugin_version = event.payload.plugin_version.clone();
                 return None;
@@ -373,6 +412,17 @@ impl CLIAgentSessionsModel {
         {
             // Upgrade existing session with plugin context.
             session.status = CLIAgentSessionStatus::InProgress;
+            // 只有**事件源可信**（rich status：结构化事件能区分 Stop / PermissionRequest /
+            // IdlePrompt）时，才让事件流接管状态并清掉块级存活证据。
+            //
+            // codex 是反例：它有 handler，但 OSC 9 的通知一律折算成 Stop（分不清「进程
+            // 结束」和「在等你批准」），把它的块证据清掉就等于同时丢掉「运行中」和
+            // 「已结束」两条唯一可信的判据，剩下的只有会话初值 InProgress——那正是
+            // 「挂着不动也一直转环」的老坑。所以这里给它**留住**钉住的块，让 waterfall
+            // 落到块证据那一步。
+            if agent_supports_rich_status(&agent) {
+                session.probe_block = None;
+            }
             session.listener = Some(listener);
             session.plugin_version = plugin_version;
             session.remote_host = remote_host;
@@ -403,7 +453,9 @@ impl CLIAgentSessionsModel {
                 remote_host,
                 draft_text: None,
                 custom_command_prefix: None,
-                last_output_height: RefCell::new(None),
+                // 插件事件流已接管状态，不需要块级存活证据。
+                probe_block: None,
+
             },
             ctx,
         );
@@ -569,25 +621,12 @@ impl CLIAgentSessionsModel {
     }
 }
 
-impl CLIAgentSession {
-    /// For command-detected sessions: checks if the agent is actively producing output.
-    /// Compares current output height with stored height. Returns true if height changed
-    /// (agent is working), false if unchanged (agent is idle). Updates the stored height.
-    pub fn check_and_update_output_height(&self, current_height: f64) -> bool {
-        let mut last_height_opt = self.last_output_height.borrow_mut();
-
-        let is_working = match *last_height_opt {
-            Some(last_height) => {
-                // If height changed significantly, agent is actively working
-                (current_height - last_height).abs() > 0.001
-            }
-            None => {
-                // First check: establish baseline, assume working if there's output
-                current_height > 0.0
-            }
-        };
-
-        *last_height_opt = Some(current_height);
-        is_working
-    }
-}
+// 命令探测会话的「在跑 / 已结束」判定已从会话模型里移除：原来这里是一个
+// 「输出高度比上次是否变了」的启发式（`check_and_update_output_height` +
+// `last_output_height` 基准字段），它有两个致命问题：
+// 1. 判据选错——agent 思考/执行工具时终端原地重绘甚至整段不吐字，高度不变并不
+//    代表进程不在跑，于是「在跑但还没刷日志」被判成已结束；
+// 2. 有状态且由渲染路径回写基准，导致页签与灵动岛各存一份基准、互相污染，
+//    同一个会话两处结论不一致。
+// 现在的唯一真源在 `crate::ai::agent_status::probe_liveness`：只读会话钉住的
+// 命令块状态，无副作用，任何界面想调几次都行。

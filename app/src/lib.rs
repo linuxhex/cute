@@ -1626,6 +1626,9 @@ pub(crate) fn app_callbacks(is_integration_test: bool) -> cuteui::platform::AppC
                 auth_state.user_id().map(|uid| uid.as_string()),
                 auth_state.anonymous_id(),
             );
+            // 回到前台 = 终端重新"开着"，状态载体交回页签，岛要立刻让位。
+            ai::session_island::SessionIslandController::handle(ctx)
+                .update(ctx, |island, ctx| island.on_app_focus_changed(ctx));
         })),
         on_screen_changed: Some(Box::new(move |ctx| {
             ctx.dispatch_global_action(
@@ -1670,6 +1673,9 @@ pub(crate) fn app_callbacks(is_integration_test: bool) -> cuteui::platform::AppC
                 auth_state.user_id().map(|uid| uid.as_string()),
                 auth_state.anonymous_id(),
             );
+            // 切走 = 用户不在终端里了，正是需要岛的场景（是否真出现还要过去抖判定）。
+            ai::session_island::SessionIslandController::handle(ctx)
+                .update(ctx, |island, ctx| island.on_app_focus_changed(ctx));
         })),
         on_will_terminate: Some(Box::new(move |ctx| {
             NotebookManager::handle(ctx).update(ctx, |manager, ctx| {
@@ -1861,6 +1867,11 @@ pub(crate) fn app_callbacks(is_integration_test: bool) -> cuteui::platform::AppC
                     model.update_target_window_id(active_window_id, ctx);
                 });
             }
+
+            // 最小化 / deminiaturize 都会改焦点窗口，所以这条回调是岛「该出现 / 该让位」
+            // 的即时触发源之一，不等 2s 轮询。
+            ai::session_island::SessionIslandController::handle(ctx)
+                .update(ctx, |island, ctx| island.on_app_focus_changed(ctx));
 
             ctx.dispatch_global_action("workspace:save_app", &());
         })),
