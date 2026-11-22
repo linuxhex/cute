@@ -15,7 +15,7 @@
 
 ## 1. 范围
 
-**做**：头像/图标（品牌 + 自定义）、角色 persona（一等实体）、座位 `(agentId, roleId)`、工作群（成员 + @ 定向 + 接力转发）、任务板（assignee / status / blocks / blockedBy）。
+**做**：图标/身份色（品牌 logo + 八色变体；**自定义图片头像已按 panel 上游 2026-11-21 结论砍掉，用户 2026-11-22 拍板**）、角色 persona（一等实体）、座位 `(agentId, roleId)`、工作群（成员 + @ 定向 + 接力转发）、任务板（assignee / status / blocks / blockedBy）。
 **不做**：notch 灵动岛新形态（岛所有权已归 cute 现有实现）、Telegram 群（`app/src/bot/` + `openbot` feature 门，保持原样）、computer-use / 移动端 / H5 / 语音、旧 coordinator+SPAWN/DESPAWN+角色副本模型、panel 的 UI 复刻（参考项目只移植功能逻辑，不抄 UI）。
 
 ## 2. 规格准绳（三代口径，读错代就返工）
@@ -30,9 +30,9 @@
 
 ## 3. 数据契约（Rust 侧单一来源，禁止两侧写字面量）
 
-- `Role`：`id`(永不换) / `name`≤80 / `description`≤200（**给人看**）/ `persona`≤8000（**给模型看**）/ `model: Option` / `color` / `avatar: Option<128px PNG>` / `builtin`（只说明来源，不代表只读）。**不带权限字段**——权限在会话 intent 层，别造"带权限档的角色"。
+- `Role`：`id`(永不换) / `name`≤80 / `description`≤200（**给人看**）/ `persona`≤8000（**给模型看**）/ `model: Option` / `color`（八色身份色，与 panel `ROLE_COLORS` 同顺序） / `builtin`（只说明来源，不代表只读）。**无 `avatar` 字段、不带权限字段**——panel 上游已删自定义图片头像；权限在会话 intent 层，别造"带权限档的角色"。
 - `Seat`：主键 `(agent_id, role_id)`，去重键 `agent_id::role_id`，自带实例后缀 id；删角色只让座位降级为裸座，不丢整排座位。上限 12。
-- `Group`：`id` 不可变（改名只动 `display_name`）/ `cwd` / `members[{agent_id, added_at}]` 上限 10 / 可选自定义群头像。**不建独立 Thread 实体**（panel 实测 `threadId == group.id`，建了就是第二份真相）。
+- `Group`：`id` 不可变（改名只动 `display_name`）/ `cwd` / `members[{agent_id, added_at}]` 上限 10。**无头像字段**（跟 panel 纯色变体结论一致）。**不建独立 Thread 实体**（panel 实测 `threadId == group.id`，建了就是第二份真相）。
 - `Task`：`group_id` 可空 / `title` / `assignee` / `status{pending,in_progress,completed,blocked}` / `blocks` / `blockedBy`（双向边，**变更后整表重读**，增量替换必漏另一条）。
 - 色板名单只有一份；身份色给 logo，**状态仍走形状 + 单色，logo 不随状态染色**（用户已拍）。
 - 主键即文件名要防 sanitize 碰撞（`a b` / `a_b` / `a.b` 会共用一个档）；群/角色/任务一律**按 id 落盘、按路径仲裁**。
@@ -46,7 +46,7 @@
 | 单元 | 内容 | gate 判据 |
 |---|---|---|
 | U0 | 契约层：类型 + 上限 + 落盘三态 + 单测外的构造校验 | `cargo build -p cute` + 构造校验直读退出码 + R-1 逐字段过 |
-| U1 | 头像/图标：品牌 logo 表 + 自定义头像（`AvatarContent::Image`）+ 首字母回落，落在页签/岛/侧栏 | 真机视觉点验；无能力不画控件 |
+| U1 | 品牌 logo 表 + 八色身份色 + 首字母回落，落在页签/岛/侧栏；**自定义图片头像不做**（panel 上游已删） | 真机视觉点验；无能力不画控件 |
 | U2 | 角色 persona 注入（仅 `hosted` 会话）+ 不可注入时可见提示 | 端到端实测一条真实会话 |
 | U3 | 座位层 `(agent, role)` + 与页签/岛的身份真源归一 | 端到端 + 身份不漂移 |
 | U4 | 群：成员管理 + @ 定向 + 共享上下文头（落文件，**不做 prompt 拼接假共享**） | 端到端 + 越界拦截 |
@@ -63,7 +63,7 @@
 
 1. 转发是否发生取决于 agent 是否吐 `[[HANDOFF]]`，**天生非确定性**，验收只能活测多次。
 2. 非托管附着会话（用户手敲 CLI）不可注入 → 群能力对这部分用户是**降级可见**，不是全员可用。
-3. 头像进终端 cell 需要扩 `grid_renderer` 或走 iTerm/kitty 协议，本方案不做，头像只落页签/岛/侧栏。
+3. 图片头像单元已砍（上游废弃），不存在「头像进终端 cell」的需求；身份色/品牌 logo 仍只落页签/岛/侧栏。
 4. 旧信号词族与 `[[HANDOFF]]` 两套标记，新实现只认后者；半角/全角归一化**绝不引入**（旧一代为此专门写过冻结条）。
 5. 下线残留债：`.github/workflows/ci.yml:437-439` 仍 `cargo test -p cute_agent_group`（静态推断必失败，未实跑 CI 验证）、`demo_agent_group.sh:12,13,37` 同问题。U0 之后单独一个 commit 清掉，避免 CI 一直红、分不清是谁引入的。
 6. panel 是别的会话正在写的活仓库（HEAD 在动），引用其行号前需回查。

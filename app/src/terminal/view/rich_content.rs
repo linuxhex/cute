@@ -6,6 +6,7 @@ use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent::AIAgentExchangeId;
 use crate::ai::blocklist::agent_view::AgentViewEntryOrigin;
 use crate::ai::blocklist::block::PendingUserQueryBlock;
+use crate::ai::blocklist::persona_notice_banner::PersonaNoticeBanner;
 use crate::ai::blocklist::telemetry_banner::TelemetryBanner;
 use crate::ai::blocklist::AIBlock;
 use crate::env_vars::env_var_collection_block::EnvVarCollectionBlock;
@@ -255,6 +256,10 @@ pub enum RichContentMetadata {
     },
     TelemetryBanner {
         telemetry_banner_handle: ViewHandle<TelemetryBanner>,
+    },
+    /// U2c：角色 persona 注入方式说明（per-session，随转录可见）。
+    PersonaNotice {
+        banner_handle: ViewHandle<PersonaNoticeBanner>,
     },
     AgentViewEntry(AgentViewEntryMetadata),
     AmbientAgentBlock {

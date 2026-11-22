@@ -42,8 +42,6 @@ pub const SEAT_ID_MAX: usize = 128;
 pub const TASK_TITLE_MAX: usize = 200;
 /// 任务详情上限。
 pub const TASK_DETAIL_MAX: usize = 8_000;
-/// 自定义头像的字节上限：128px 方图 PNG 留足余量（约 256 KiB）。
-pub const AVATAR_MAX_BYTES: usize = 256 * 1024;
 /// 名称/正文里允许的 id 最大长度（uuid 本身 32，给未来命名 id 留余量）。
 pub const ID_MAX: usize = 128;
 
@@ -210,33 +208,6 @@ fn check_len(field: &'static str, value: &str, max: usize) -> Result<(), Contrac
     Ok(())
 }
 
-/// 头像 sidecar 文件名（**只在这里拼**）。头像是独立 PNG 文件 + 档内路径指针，
-/// 不把 base64 塞进 JSON：档是明文，要塞进去就既膨胀又不可 diff（来源工程给
-/// data URL 设 400_000 字符上限就是在还这笔债）。
-pub fn avatar_filename(kind: &str, id: &str) -> String {
-    format!("avatars/{kind}-{id}.png")
-}
-
-/// 校验头像字节：非空、是 PNG、不超上限。返回字节数供上层记账。
-pub fn validate_avatar_bytes(bytes: &[u8]) -> Result<usize, ContractError> {
-    if bytes.is_empty() {
-        return Err(ContractError::BadAvatar {
-            reason: "内容为空"
-        });
-    }
-    if bytes.len() > AVATAR_MAX_BYTES {
-        return Err(ContractError::BadAvatar {
-            reason: "超过 128px 方图 PNG 的体积上限",
-        });
-    }
-    if bytes.len() < 8 || bytes[..8] != [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a] {
-        return Err(ContractError::BadAvatar {
-            reason: "不是 PNG 文件（头像必须是已解码后重新编码的 128px 方图 PNG）",
-        });
-    }
-    Ok(bytes.len())
-}
-
 // ---------------------------------------------------------------------------
 // 角色（persona 一等实体）
 // ---------------------------------------------------------------------------
@@ -250,8 +221,6 @@ pub struct NewRole {
     /// `None` = 跟随会话默认模型。
     pub model: Option<String>,
     pub color: RoleColor,
-    /// 已校验过的 sidecar 路径指针；`None` = 回落品牌 logo + 身份色。
-    pub avatar: Option<String>,
     /// 只说明来源，**不代表只读**：内置角色同样可改可删，删了也不会被重新种回来。
     pub builtin: bool,
 }
@@ -267,7 +236,6 @@ pub struct Role {
     pub persona: String,
     pub model: Option<String>,
     pub color: RoleColor,
-    pub avatar: Option<String>,
     pub builtin: bool,
     pub created_at: i64,
     pub updated_at: i64,
@@ -290,7 +258,6 @@ impl Role {
             persona: input.persona,
             model: input.model,
             color: input.color,
-            avatar: input.avatar,
             builtin: input.builtin,
             created_at: at,
             updated_at: at,
@@ -312,12 +279,6 @@ impl Role {
         self.persona = persona.to_owned();
         self.updated_at = now_millis();
         Ok(())
-    }
-
-    /// 换头像指针（`None` = 回落品牌 logo + 身份色）。
-    pub fn set_avatar(&mut self, avatar: Option<String>) {
-        self.avatar = avatar;
-        self.updated_at = now_millis();
     }
 
     /// 换身份色。**身份色给 logo，不随会话状态染色**（已拍板的视觉纪律）。
@@ -349,7 +310,6 @@ pub struct Group {
     /// 群的归属判据：realpath 后的工作目录（只在模型层判定，界面传来的 groupId 不算）。
     pub cwd: String,
     pub members: Vec<GroupMember>,
-    pub avatar: Option<String>,
     pub created_at: i64,
     pub updated_at: i64,
 }
@@ -371,7 +331,6 @@ impl Group {
             display_name: name.to_owned(),
             cwd: cwd.to_owned(),
             members: Vec::new(),
-            avatar: None,
             created_at: at,
             updated_at: at,
         })

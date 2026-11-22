@@ -33,9 +33,6 @@ pub enum ContractError {
 
     #[error("不能给任务挂自己依赖自己")]
     SelfDependency,
-
-    #[error("头像内容非法：{reason}")]
-    BadAvatar { reason: &'static str },
 }
 
 /// 落盘层的失败。`Display` 同样面向用户。

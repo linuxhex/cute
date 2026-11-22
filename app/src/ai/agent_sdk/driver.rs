@@ -1224,8 +1224,24 @@ impl AgentDriver {
             .await
             .map_err(|_| AgentDriverError::InvalidRuntimeState)?;
         if let Some(spec) = persona.as_ref() {
-            // 注入方式必须让用户看得见（走正文前置时尤其重要）；界面侧的 notice 随 U2c 补。
-            log::info!("{}", spec.notice());
+            // 注入方式必须让用户看得见（走正文前置时尤其重要）：U2c 起这条 notice
+            // 同时进会话转录（inline banner）与日志，不再只有日志一份。
+            let notice = spec.notice();
+            log::info!("{}", notice);
+            let terminal_driver = foreground
+                .spawn(|me, _| me.terminal_driver.clone())
+                .await
+                .map_err(|_| AgentDriverError::InvalidRuntimeState)?;
+            foreground
+                .spawn(move |_, ctx| {
+                    terminal_driver.update(ctx, |td, ctx| {
+                        td.with_terminal_view(ctx, |view, ctx| {
+                            view.insert_persona_notice(notice, ctx);
+                        });
+                    });
+                })
+                .await
+                .map_err(|_| AgentDriverError::InvalidRuntimeState)?;
         }
 
         let (prompt_text, system_prompt, resumption_prompt, server_context): (

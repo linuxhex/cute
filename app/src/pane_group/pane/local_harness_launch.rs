@@ -27,6 +27,8 @@ use crate::terminal::shell::ShellType;
 #[derive(Clone)]
 pub(super) struct PreparedLocalHarnessLaunch {
     pub command: String,
+    /// U2c：要在这条会话的终端转录里显示的注入说明（无角色时为 `None`）。
+    pub persona_notice: Option<String>,
     pub env_vars: HashMap<OsString, OsString>,
     pub run_id: String,
     pub task_id: AmbientAgentTaskId,
@@ -164,6 +166,9 @@ pub(super) async fn prepare_local_harness_child_launch(
     model_id: Option<String>,
     parent_run_id: Option<String>,
     agent_name: Option<String>,
+    // 角色名（可选）。不传时两条启动路径零行为差异；传了就走与 AgentDriver 同一张
+    // harness→通道表，并产出可见注入说明（U2c）。UI 角色选择控件属后续单元。
+    role_name: Option<String>,
     shell_type: Option<ShellType>,
     startup_directory: Option<PathBuf>,
     ai_client: Arc<dyn AIClient>,
@@ -187,6 +192,30 @@ pub(super) async fn prepare_local_harness_child_launch(
         return Err(message.to_string());
     }
     validate_local_harness_shell(shell_type)?;
+
+    // U2c：与 AgentDriver 共用同一个 `resolve`（内含那张全仓唯一的 harness→通道表），
+    // 不在这里另写一套角色查找与报错规则——那正是本单元要消灭的漂移形状。
+    // 不传角色时 `resolve` 直接返回 `None`，两条路径零行为差异。
+    let persona = crate::ai::agent_group::persona::resolve(role_name.as_deref(), harness)
+        .map_err(|error| error.to_string())?;
+    // 本地子 pane 没有 system prompt 槽：表判定为 SystemPrompt 时**不能谎报已注入**，
+    // 只给一条诚实的能力说明；判定为 Preamble 才真的正文前置。
+    // `Unsupported` 已由 `resolve` 报错拦下，到这里不会静默继续。
+    let persona_notice = persona.as_ref().map(|spec| match spec.channel {
+        cute_agent_group::persona::PersonaChannel::SystemPrompt => {
+            cute_agent_group::persona::Persona::local_child_limitation()
+        }
+        _ => spec.notice(),
+    });
+    let prompt = if persona
+        .as_ref()
+        .is_some_and(|spec| spec.channel == cute_agent_group::persona::PersonaChannel::Preamble)
+    {
+        cute_agent_group::persona::apply(persona.as_ref(), &prompt).0
+    } else {
+        prompt
+    };
+
     let command = match harness {
         Harness::Unknown => unreachable!("normalize_local_child_harness filters out Unknown"),
         Harness::Claude => {
@@ -308,6 +337,7 @@ pub(super) async fn prepare_local_harness_child_launch(
 
     Ok(PreparedLocalHarnessLaunch {
         command,
+        persona_notice,
         env_vars,
         run_id: task_id.to_string(),
         task_id,

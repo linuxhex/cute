@@ -1401,6 +1401,7 @@ fn dispatch_start_agent_conversation(
         StartAgentExecutionMode::Local {
             harness_type: None,
             model_id,
+            role_name: _,
         } => {
             launch_local_no_harness_child(group, parent_pane_id, request, model_id, ctx);
         }
@@ -1408,6 +1409,7 @@ fn dispatch_start_agent_conversation(
         StartAgentExecutionMode::Local {
             harness_type: Some(harness_type),
             model_id,
+            role_name,
         } => {
             launch_local_harness_child(
                 group,
@@ -1416,6 +1418,7 @@ fn dispatch_start_agent_conversation(
                 request,
                 harness_type,
                 model_id,
+                role_name,
                 ctx,
             );
         }
@@ -1635,6 +1638,7 @@ fn launch_local_harness_child(
     request: StartAgentRequest,
     harness_type: String,
     model_id: Option<String>,
+    role_name: Option<String>,
     ctx: &mut ViewContext<PaneGroup>,
 ) {
     let startup_directory = group.startup_path_for_new_session(Some(terminal_pane_id), ctx);
@@ -1668,6 +1672,7 @@ fn launch_local_harness_child(
                 model_id_for_harness_env,
                 parent_run_id,
                 agent_name_for_task,
+                role_name,
                 shell_type,
                 startup_directory,
                 ai_client,
@@ -1678,6 +1683,7 @@ fn launch_local_harness_child(
             Ok(launch) => {
                 let PreparedLocalHarnessLaunch {
                     command,
+                    persona_notice,
                     env_vars,
                     run_id,
                     task_id,
@@ -1730,6 +1736,10 @@ fn launch_local_harness_child(
                     );
 
                     new_terminal_view.update(ctx, |terminal_view, ctx| {
+                        // 会话事实先入转录，再下发命令（notice 必须在会话登记/命令启动前 push）。
+                        if let Some(text) = persona_notice {
+                            terminal_view.insert_persona_notice(text, ctx);
+                        }
                         terminal_view.execute_command_or_set_pending(&command, ctx);
                         terminal_view.enter_agent_view(
                             None,

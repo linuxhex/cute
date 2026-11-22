@@ -229,6 +229,8 @@ pub enum StartAgentExecutionMode {
         /// model id (used by the orchestrate confirmation card so the user's
         /// model selection is honored on local launches).
         model_id: Option<String>,
+        /// 角色名（U2c）。AI 动作协议里默认没有角色；显式指定时才按 persona 表注入。
+        role_name: Option<String>,
     },
     Remote {
         environment_id: String,
@@ -252,6 +254,7 @@ impl StartAgentExecutionMode {
         Self::Local {
             harness_type: None,
             model_id: None,
+            role_name: None,
         }
     }
     /// Constructs a local execution mode for a specific third-party harness.
@@ -259,6 +262,7 @@ impl StartAgentExecutionMode {
         Self::Local {
             harness_type: Some(harness_type),
             model_id: None,
+            role_name: None,
         }
     }
     /// Constructs a remote execution mode using the legacy v1 defaults for

@@ -681,6 +681,7 @@ pub fn run_agents_to_start_agent_mode(
                 Ok(StartAgentExecutionMode::Local {
                     harness_type: None,
                     model_id,
+                    role_name: None,
                 })
             } else {
                 if let Some(harness) = Harness::parse_local_child_harness(trimmed) {
@@ -691,6 +692,7 @@ pub fn run_agents_to_start_agent_mode(
                 Ok(StartAgentExecutionMode::Local {
                     harness_type: Some(trimmed.to_string()),
                     model_id,
+                    role_name: None,
                 })
             }
         }

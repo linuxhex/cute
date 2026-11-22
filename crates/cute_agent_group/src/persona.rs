@@ -29,6 +29,13 @@ pub struct Persona {
 }
 
 impl Persona {
+    /// 本地子 pane 的诚实边界提示：这条启动路径没有 system prompt 槽，
+    /// 不能把「表说 SystemPrompt」谎报成「人设真的进了模型」。
+    /// 单数函数名刻意与运行时通道无关，文案不冒充已注入。
+    pub fn local_child_limitation() -> String {
+        "这条本地子会话启动路径暂不注入人设正文；要用角色请用主会话 `--role <角色名>`。".to_string()
+    }
+
     /// 由角色与通道拼一条注入。`description` 为空时不写「能力定位：」那一行，
     /// 免得给用户看一行空值。
     pub fn from_role(role: &Role, channel: PersonaChannel) -> Self {

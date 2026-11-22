@@ -57,6 +57,8 @@ pub struct StartAgentRequest {
     pub lifecycle_subscription: Option<Vec<LifecycleEventType>>,
     pub parent_conversation_id: AIConversationId,
     pub parent_run_id: Option<String>,
+    /// U2c：显式指定的角色名；没有生产者时为 `None`，两条路径零行为差异。
+    pub role_name: Option<String>,
 }
 
 struct PendingStartAgent {
@@ -302,6 +304,7 @@ impl StartAgentExecutor {
             StartAgentExecutionMode::Local {
                 harness_type: None,
                 model_id,
+                role_name: _,
             } => {
                 // Oz local children resolve their parent's run id from the
                 // parent conversation. This mirrors the third-party-harness
@@ -331,6 +334,7 @@ impl StartAgentExecutor {
                     StartAgentExecutionMode::Local {
                         harness_type: None,
                         model_id,
+                        role_name: None,
                     },
                     Some(parent_run_id),
                 )
@@ -338,6 +342,7 @@ impl StartAgentExecutor {
             StartAgentExecutionMode::Local {
                 harness_type: Some(harness_type),
                 model_id,
+                role_name,
             } => {
                 let Some(harness) = Harness::parse_local_child_harness(&harness_type) else {
                     return ActionExecution::Sync(AIAgentActionResultType::StartAgent(
@@ -374,6 +379,7 @@ impl StartAgentExecutor {
                     StartAgentExecutionMode::Local {
                         harness_type: Some(harness.to_string()),
                         model_id,
+                        role_name,
                     },
                     Some(parent_run_id),
                 )
@@ -460,6 +466,7 @@ impl StartAgentExecutor {
             lifecycle_subscription: lifecycle_subscription.clone(),
             parent_conversation_id,
             parent_run_id,
+            role_name: None,
         }));
 
         ActionExecution::new_async(async move { receiver.recv().await }, move |result, _ctx| {
@@ -511,6 +518,7 @@ impl StartAgentExecutor {
             lifecycle_subscription,
             parent_conversation_id,
             parent_run_id,
+            role_name: None,
         }));
         receiver
     }

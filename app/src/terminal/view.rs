@@ -236,6 +236,7 @@ use crate::ai::blocklist::model::{
 };
 use crate::ai::blocklist::suggested_agent_mode_workflow_modal::SuggestedAgentModeWorkflowAndId;
 use crate::ai::blocklist::suggested_rule_modal::SuggestedRuleAndId;
+use crate::ai::blocklist::persona_notice_banner::PersonaNoticeBanner;
 use crate::ai::blocklist::summarization_cancel_dialog::SummarizationCancelDialog;
 use crate::ai::blocklist::telemetry_banner::{should_collect_ai_ugc_telemetry, TelemetryBanner};
 use crate::ai::blocklist::usage::conversation_usage_view::{
@@ -9486,6 +9487,24 @@ impl TerminalView {
     }
 
     /// Inserts telemetry policy banner into the blocklist.
+    /// 插入一条角色 persona 注入说明（U2c）。它是会话事实记录，不带关闭按钮：
+    /// 随该会话的转录一起滚动、重启后仍能按既有 transcript 恢复机制看到。
+    pub fn insert_persona_notice(&mut self, text: String, ctx: &mut ViewContext<Self>) {
+        let banner = ctx.add_view(|ctx| PersonaNoticeBanner::new(text, ctx));
+        self.insert_rich_content(
+            None,
+            banner.clone(),
+            Some(RichContentMetadata::PersonaNotice {
+                banner_handle: banner,
+            }),
+            RichContentInsertionPosition::Append {
+                insert_below_long_running_block: false,
+            },
+            ctx,
+        );
+        ctx.notify();
+    }
+
     pub fn insert_telemetry_banner(&mut self, is_onboarded: bool, ctx: &mut ViewContext<Self>) {
         // Simplified: no enterprise check for local version
 

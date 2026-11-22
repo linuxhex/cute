@@ -174,8 +174,6 @@ pub fn parse_role_file(path: &Path, text: &str) -> Result<Role, RoleFileError> {
         persona,
         model: fm.model,
         color,
-        // 文件式定义目前不承载头像；有生产者之后再开这个口。
-        avatar: None,
         builtin: true,
     })
     .map_err(|e| fail(e.to_string()))

@@ -16,16 +16,15 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use cute_agent_group::contract::{
-    AgentId, Group, GroupId, Membership, NewRole, ROLE_COLORS, Role, RoleColor, RoleId, SeatBoard,
-    Task, TaskBoard, TaskId, TaskStatus, avatar_filename, color_for_identity, identity_key,
-    validate_avatar_bytes,
+    color_for_identity, identity_key, AgentId, Group, GroupId, Membership, NewRole, Role,
+    RoleColor, RoleId, SeatBoard, Task, TaskBoard, TaskId, TaskStatus, ROLE_COLORS,
 };
 use cute_agent_group::error::ContractError;
-use cute_agent_group::persona::{Persona, PersonaChannel, apply, persona_body};
+use cute_agent_group::persona::{apply, persona_body, Persona, PersonaChannel};
 use cute_agent_group::roles_file::{
     load_roles_dir, palette_names, parse_role_file, role_filename, slugify,
 };
-use cute_agent_group::storage::{ArchiveRoot, Load, Store, write_avatar};
+use cute_agent_group::storage::{ArchiveRoot, Load, Store};
 
 /// 角色档形状（与将来 app 侧一致：固定档名 + uuid 主键 map）。
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -79,14 +78,6 @@ impl Runner {
 
 fn agent(id: &str) -> AgentId {
     AgentId::build(format!("agent-{id}")).expect("测试用 agent id 合法")
-}
-
-fn png(side: usize) -> Vec<u8> {
-    // 真 PNG 头 + 填充字节：够让校验函数走到「是不是 PNG」这一步，
-    // 不代表头像可用（解码与 128px 方图校验属 U1）。
-    let mut bytes = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
-    bytes.resize(side, 0x20);
-    bytes
 }
 
 fn main() {
@@ -154,7 +145,6 @@ fn main() {
         persona: "你是代码审查者".into(),
         model: None,
         color: RoleColor::Cyan,
-        avatar: None,
         builtin: false,
     });
     r.check(
@@ -169,7 +159,6 @@ fn main() {
         persona: "x".into(),
         model: None,
         color: RoleColor::Red,
-        avatar: None,
         builtin: false,
     });
     r.check_rejected("角色名 81 字拒", too_long);
@@ -180,7 +169,6 @@ fn main() {
         persona: "p".repeat(8_001),
         model: None,
         color: RoleColor::Red,
-        avatar: None,
         builtin: false,
     });
     r.check_rejected("人设正文 8001 字拒", persona_over);
@@ -191,7 +179,6 @@ fn main() {
         persona: "x".into(),
         model: None,
         color: RoleColor::Red,
-        avatar: None,
         builtin: false,
     });
     r.check_rejected("空白角色名拒", empty_name);
@@ -521,34 +508,7 @@ fn main() {
         format!("{:?}", reopened.err()),
     );
 
-    // --- 15. 头像 sidecar ----------------------------------------------------
-    let rel = avatar_filename("role", &RoleId::generate().to_string());
-    match write_avatar(&root, &rel, b"not a png") {
-        Ok(_) => r.check("非 PNG 头像字节被拒", false, "没校验就落盘"),
-        Err(e) => r.check(
-            "非 PNG 头像字节被拒",
-            e.to_string().contains("PNG"),
-            e.to_string(),
-        ),
-    }
-    match write_avatar(&root, &rel, &png(300 * 1024)) {
-        Ok(_) => r.check("超大头像字节被拒", false, "体积上限没生效"),
-        Err(e) => r.check(
-            "超大头像字节被拒",
-            e.to_string().contains("上限"),
-            e.to_string(),
-        ),
-    }
-    let good = write_avatar(&root, &rel, &png(4 * 1024)).expect("合法头像应写入");
-    let stored = root.dir().join(&good);
-    r.check(
-        "合法头像写成 sidecar，档内只存路径指针",
-        stored.exists()
-            && validate_avatar_bytes(&std::fs::read(&stored).unwrap_or_default()).is_ok(),
-        format!("sidecar 不在：{}", stored.display()),
-    );
-
-    // --- 16. 角色定义文件（frontmatter 载体）-------------------------------
+    // --- 15. 角色定义文件（frontmatter 载体）-------------------------------
     let roles_dir = target.join("roles_probe");
     std::fs::create_dir_all(&roles_dir).expect("建角色目录应成功");
     std::fs::write(
@@ -706,14 +666,13 @@ fn main() {
         ),
     );
 
-    // --- 17. persona 拼装语义（注入的「拼什么」这一半）----------------------
+    // --- 16. persona 拼装语义（注入的「拼什么」这一半）----------------------
     let mut bare = Role::create(NewRole {
         name: "代码审查".into(),
         description: "看 diff 只报真问题".into(),
         persona: "你是代码审查者。".into(),
         model: None,
         color: RoleColor::Cyan,
-        avatar: None,
         builtin: false,
     })
     .expect("构造角色应成功");
@@ -809,12 +768,20 @@ fn main() {
         via_from_role.role_name == bare.name && via_from_role.body == persona_body(&bare),
         "两条构造路径给出的正文不同",
     );
+    // U2c：本地子 pane 没有 system prompt 槽。这条说明是「能力不足」的兜底文案，
+    // 判据是它**绝不声称已经注入**——否则就是把静默失败换成谎报，比不提示更坏。
+    let limitation = Persona::local_child_limitation();
+    r.check(
+        "本地子路径说明不谎报已注入（承认暂不注入 + 给出可用路径）",
+        limitation.contains("暂不注入") && limitation.contains("--role"),
+        limitation,
+    );
 
     // --- 汇总 ---------------------------------------------------------------
     println!();
     println!("通过 {} 项，失败 {} 项", r.pass, r.fail);
     println!(
-        "本工具未覆盖（须在后续单元实测）：视觉验收、真实会话端到端、跨进程锁、并发写、PNG 解码与 128px 方图校验。"
+        "本工具未覆盖（须在后续单元实测）：视觉验收、真实会话端到端、跨进程锁、并发写；图片头像单元已按 panel 上游结论砍掉，不再校验。"
     );
     if r.fail > 0 {
         std::process::exit(1);
