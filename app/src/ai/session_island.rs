@@ -290,6 +290,86 @@ impl Element for RingElement {
     }
 }
 
+/// 按**岛自己的几何**强制布局子元素，不吃父级（=窗口实时尺寸）传下来的 max。
+///
+/// 为什么需要它：展开/收起的窗口尺寸变化走 native `setFrame:animate:`，而这个调用是
+/// `dispatch_async` 到主队列下一 tick 才发出的（见 `objc/window.m` 的 `set_window_bounds`；
+/// 就地同步调会因 AppKit 泵嵌套事件循环重入未加守卫的窗口回调而 panic）。结果就是
+/// **新内容的第一次布局必然发生在窗口还是旧尺寸时**：根布局约束 max = `window.size()`
+/// （`core/app.rs` 的 `build_scene` 直接读实时 NSView frame），而 `ConstrainedBox::layout`
+/// 会把传入的 max 夹小（`constraint.max = min(incoming, self.max)`），于是黑底 pill 只有
+/// 折叠态的高/宽；多出来的行却不受这个夹（Flex 沿主轴给子元素 0..∞），照旧按 24pt 间距
+/// 画到黑底之外，落在透明像素上 → **透出桌面**，要等形变动画结束、窗口尺寸追上内容才
+/// 恢复（用户实测截图：黑块只剩一行，4 条会话和长标题都浮在桌面上）。
+///
+/// 这里用 `pill_size(mode)` 算出的 `(w, h)` 做 tight 约束：黑底始终盖住全部内容；
+/// 动画期间超出当前窗口的部分由窗口自己裁掉，观感退化成「岛逐渐展开露出下一行」。
+struct PillBox {
+    width: f32,
+    height: f32,
+    child: Box<dyn Element>,
+    origin: Option<Point>,
+}
+
+impl PillBox {
+    fn new(width: f32, height: f32, child: Box<dyn Element>) -> Self {
+        Self {
+            width,
+            height,
+            child,
+            origin: None,
+        }
+    }
+}
+
+impl Element for PillBox {
+    fn layout(
+        &mut self,
+        constraint: SizeConstraint,
+        ctx: &mut LayoutContext,
+        app: &AppContext,
+    ) -> Vector2F {
+        let own = vec2f(self.width, self.height);
+        // 只在「窗口尺寸还没追上内容几何」时留一行证据，便于确认这条路径真的被走到。
+        if constraint.max.x() < self.width || constraint.max.y() < self.height {
+            log::debug!(
+                "session island: 布局时窗口尺寸 {:?} 小于岛几何 {:?}（形变动画未落地），\
+                 黑底按岛几何强制绘制，超出窗口的部分由窗口裁掉",
+                constraint.max,
+                own
+            );
+        }
+        self.child.layout(SizeConstraint::new(own, own), ctx, app);
+        own
+    }
+
+    fn after_layout(&mut self, ctx: &mut cuteui::AfterLayoutContext, app: &AppContext) {
+        self.child.after_layout(ctx, app);
+    }
+
+    fn paint(&mut self, origin: Vector2F, ctx: &mut PaintContext, app: &AppContext) {
+        self.origin = Some(Point::from_vec2f(origin, ctx.scene.z_index()));
+        self.child.paint(origin, ctx, app);
+    }
+
+    fn size(&self) -> Option<Vector2F> {
+        Some(vec2f(self.width, self.height))
+    }
+
+    fn origin(&self) -> Option<Point> {
+        self.origin
+    }
+
+    fn dispatch_event(
+        &mut self,
+        event: &cuteui::event::DispatchedEvent,
+        ctx: &mut cuteui::EventContext,
+        app: &AppContext,
+    ) -> bool {
+        self.child.dispatch_event(event, ctx, app)
+    }
+}
+
 /// 点击展开/收起动作（由 `EventHandler` 派发到本视图）。
 #[derive(Clone, Debug)]
 pub enum IslandAction {
@@ -503,13 +583,10 @@ impl View for SessionIslandView {
             .with_height(content_h)
             .finish();
         let radius = if expanded { 14. } else { content_h / 2. };
+        // 黑底用 `PillBox` 而不是 `ConstrainedBox(w, h)`：后者的尺寸会被「窗口此刻还是旧
+        // 尺寸」夹小，展开动画期间多出来的行就浮在黑底外透出桌面，见 `PillBox` 文档。
         let pill = Container::new(
-            ConstrainedBox::new(
-                Container::new(sized).with_padding_top(notch.0).finish(),
-            )
-            .with_width(w)
-            .with_height(h)
-            .finish(),
+            PillBox::new(w, h, Container::new(sized).with_padding_top(notch.0).finish()).finish(),
         )
         .with_background(Fill::Solid(pill_bg()))
         .with_corner_radius(CornerRadius::with_bottom(Radius::Pixels(radius)));
