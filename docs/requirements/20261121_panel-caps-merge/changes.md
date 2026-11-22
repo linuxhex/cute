@@ -110,7 +110,16 @@ cargo build -p cute   EXIT=0   Finished dev profile in 4m 57s   产物 target/de
 2. ~~面板 local child 没消费这张表~~ —— U2c 已改为走同一个 `resolve`；**仅 argv 构造仍各自持有**（见 U2c 范围说明）。
 3. **端到端真跑还没做**：`cute agent run --role X` 会起真 agent CLI、烧真实额度、产生真实写操作，这一步停下问用户；没有它，条目 ④ 只能算「双证据里实测那一半缺真跑」。
 - [x] ~~U2b 自定义头像渲染~~ **不做**（2026-11-22 用户拍板，跟 panel 上游一致：纯色身份色，不实现图片头像）
-- [ ] U3 座位 `(agent, role)` 与身份真源归一
+- [x] U3a 塌掉 U2c 造出的第二处角色真相（commit `2eccff149`）——`StartAgentRequest.role_name` 实测全仓零读取（只写不读），删除；角色只留 `StartAgentExecutionMode::Local.role_name` 一处。Oz 内嵌子代理分支原先 `role_name: _` 静默丢角色，改为明确报错（与 `persona::resolve` 对 `Unsupported` 的口径一致）。
+- [x] U3c 身份解析去重（本轮）——竖排详情徽标 `vertical_tabs.rs:1311` 原先自己读 `CLIAgentSessionsModel::session(..).agent` 算第二遍，**漏掉闸门里的 task-backed（托管 run）分支**：同一个托管 run 在横排页签显示自己的 harness 品牌、在竖排徽标退化成通用 Oz/终端图标。现改为走闸门 `terminal_view_agent_icon_variant` + 新增单点 `brand_identity()`（与 U1a 的 `brand_glyph` 成对，只管「有厂商品牌的变体」；Oz/纯终端仍落原回落链，配色语义不变）。**这是行为修复，不是纯无操作去重**，效果需真机点验。
+- [ ] U3b 角色生产者（**路线未定，等用户拍**）：测绘证明 D2 的前提「会话已有 roleId」不成立——`CLIAgentSession` 无角色字段、`Seat/SeatBoard` 在 app 侧零引用、持久化只有旧一代遗留的 `agent_group_panes{id, group_name}`。三条候选路线（甲：启动即绑定+子代理继承；乙：编排卡选择器；丙：页签菜单入口）代价与风险差别大，已呈用户选择。
+- [ ] U3d 座位层 `(agent, role)` 真正接线（`SeatBoard` 目前零消费者，`demote_seats_of_role` 因无角色删除路径而不可调用），依赖 U3b 定了真源之后再动。
+
+**U3c 核查副产（避免后人重复误判）**：测绘曾把三处都报成「绕过闸门」，逐一验后只有上面那处是真漂移；另两处**不是**，故未改动：
+- `vertical_tabs.rs:4559` summary 图标：其 `SummaryPaneKind::CLIAgent` 只在 `:3051` 由闸门构造，是闸门**下游**，不是第二套解析。
+- `agent_input_footer/mod.rs:1273`：读的正是闸门 waterfall 第 1 优先级的同一个源，`status: None` 是刻意语义（页脚只挂品牌不挂状态环，注释写明 not configurable）；硬套闸门会改掉观感。
+
+**过程纪律记录**：本轮 `rustfmt`（写回模式）在 `vertical_tabs.rs` 顺手重排了 5 处我没碰的代码（2888/3889/6639/6801/6815 区段）。该文件在 HEAD 本来就不是 rustfmt-clean，这类「顺手改样式」必须退掉——已 `git checkout` 整文件回滚后只重新应用我的 2 个 hunk，最终 diff 为 +11/−5、仅 2 个 hunk。后续对本文件一律用 `rustfmt --check`，禁止写回模式。
 - [ ] U4 群（成员 + @ 定向 + 共享上下文头落文件）
 - [ ] U5 `[[HANDOFF]]` 接力（标记剥离不入正文、同群校验、1 跳封顶、回开延后）
 - [ ] U6 任务板（派工 / 双向依赖 / 整表重读 / 未读真数据）

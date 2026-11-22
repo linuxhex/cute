@@ -65,7 +65,7 @@ use crate::themes::theme::Fill as ThemeFill;
 use crate::ui_components::agent_icon::terminal_view_agent_icon_variant;
 use crate::ui_components::buttons::combo_inner_button;
 use crate::ui_components::icon_with_status::{
-    render_icon_with_status, render_icon_with_status_dimmed, IconWithStatusVariant,
+    brand_identity, render_icon_with_status, render_icon_with_status_dimmed, IconWithStatusVariant,
 };
 use crate::ui_components::icons::Icon as UiIcon;
 use crate::util::bindings::keybinding_name_to_display_string;
@@ -1308,10 +1308,16 @@ fn render_detail_kind_badge_icon(
         TypedPane::Terminal(terminal_pane) => {
             let terminal_view = terminal_pane.terminal_view(app);
             let terminal_view = terminal_view.as_ref(app);
-            let cli_agent_session = CLIAgentSessionsModel::as_ref(app).session(terminal_view.id());
-            if let Some(icon) = cli_agent_session.and_then(|session| session.agent.icon()) {
-                let color = cli_agent_session
-                    .and_then(|session| session.agent.brand_color())
+            // U3c：身份一律走闸门（`terminal_view_agent_icon_variant`），不再在这里
+            // 自己读 `CLIAgentSessionsModel` 算第二遍。原写法漏掉了闸门里的 task-backed
+            // （托管 run）分支：同一个托管 run 在横排页签显示自己的 harness 品牌，
+            // 在这块详情徽标却退化成下面的通用 Oz/终端图标——两处不一致就是「脸」的漂移。
+            // 无厂商品牌的变体（Oz / 纯终端）仍然落到原有回落链，配色语义不变。
+            if let Some((icon, brand)) = terminal_view_agent_icon_variant(terminal_view, app)
+                .as_ref()
+                .and_then(brand_identity)
+            {
+                let color = brand
                     .map(CuteThemeFill::Solid)
                     .unwrap_or_else(|| theme.accent());
                 return icon.to_cuteui_icon(color).finish();

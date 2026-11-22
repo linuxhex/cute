@@ -290,6 +290,27 @@ pub(crate) fn identity_glyph(variant: &IconWithStatusVariant) -> Option<CuteIcon
     brand_glyph(variant)
 }
 
+/// 身份 → `(品牌字形, 品牌主色)`，**只对带厂商品牌的变体返回 `Some`**。
+///
+/// 与 [`brand_glyph`] 成对，是「这个品牌该长什么样、该是什么色」的唯一一处。
+/// Oz / 纯终端 / 头像类变体返回 `None`：它们没有厂商品牌色，调用方必须走自己的
+/// 回落配色（例如竖排详情徽标对 Oz 用的是 `oz_icon_fill`，不是 `accent`），
+/// 把它们混进来就会改掉既有观感。
+///
+/// 存在的理由：竖排详情徽标过去直接读 `CLIAgentSessionsModel::session(..).agent`
+/// 自己算一遍字形与色，等于在闸门之外另起一套解析，且漏掉了 task-backed（托管 run）
+/// 分支——同一个托管 run 在横排页签是自己的 harness 品牌、在竖排徽标退化成通用图标。
+pub(crate) fn brand_identity(
+    variant: &IconWithStatusVariant,
+) -> Option<(CuteIcon, Option<ColorU>)> {
+    match variant {
+        IconWithStatusVariant::CLIAgent { agent, .. } => {
+            agent.icon().map(|icon| (icon, agent.brand_color()))
+        }
+        _ => None,
+    }
+}
+
 pub(crate) fn render_identity_icon_neutral(
     variant: &IconWithStatusVariant,
     total_size: f32,
