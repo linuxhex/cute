@@ -1401,6 +1401,9 @@ fn dispatch_start_agent_conversation(
         StartAgentExecutionMode::Local {
             harness_type: None,
             model_id,
+            // Oz 内嵌子代理这条路径带不了角色：动作层
+            // (`start_agent.rs` 的 Oz 分支) 已经对 `Some(role)` 明确报错，
+            // 所以走到这里必然是 `None`，丢弃是安全的、且不是静默的。
             role_name: _,
         } => {
             launch_local_no_harness_child(group, parent_pane_id, request, model_id, ctx);

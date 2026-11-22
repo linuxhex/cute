@@ -57,8 +57,10 @@ pub struct StartAgentRequest {
     pub lifecycle_subscription: Option<Vec<LifecycleEventType>>,
     pub parent_conversation_id: AIConversationId,
     pub parent_run_id: Option<String>,
-    /// U2c：显式指定的角色名；没有生产者时为 `None`，两条路径零行为差异。
-    pub role_name: Option<String>,
+    // U3a：这里**不再有** `role_name` 字段。角色名只有一处真相——
+    // `execution_mode` 里 `StartAgentExecutionMode::Local.role_name`，
+    // 由 `terminal_pane.rs` 的 `dispatch_start_agent_conversation` 解构消费。
+    // U2c 曾在本结构上另挂一个同名字段，实测全仓零读取（只写不读 = 第二处真相），已删。
 }
 
 struct PendingStartAgent {
@@ -304,8 +306,21 @@ impl StartAgentExecutor {
             StartAgentExecutionMode::Local {
                 harness_type: None,
                 model_id,
-                role_name: _,
+                role_name,
             } => {
+                // 角色在这条路径上**不被支持**（Oz 内嵌子代理没有可注入的启动参数）。
+                // 按 R-3「静默失败零容忍」，这里明确报错而不是 `_` 悄悄丢掉——
+                // 口径与 `persona::resolve` 对 `Unsupported` 的处理一致。
+                if let Some(name) = role_name {
+                    return ActionExecution::Sync(AIAgentActionResultType::StartAgent(
+                        StartAgentResult::Error {
+                            error: format!(
+                                "角色「{name}」无法用于 Oz 内嵌子代理：这条路径不经过可注入的启动参数。改用第三方 CLI harness，或去掉角色。"
+                            ),
+                            version,
+                        },
+                    ));
+                }
                 // Oz local children resolve their parent's run id from the
                 // parent conversation. This mirrors the third-party-harness
                 // and remote-child branches below; the child task row is
@@ -466,7 +481,6 @@ impl StartAgentExecutor {
             lifecycle_subscription: lifecycle_subscription.clone(),
             parent_conversation_id,
             parent_run_id,
-            role_name: None,
         }));
 
         ActionExecution::new_async(async move { receiver.recv().await }, move |result, _ctx| {
@@ -518,7 +532,6 @@ impl StartAgentExecutor {
             lifecycle_subscription,
             parent_conversation_id,
             parent_run_id,
-            role_name: None,
         }));
         receiver
     }
