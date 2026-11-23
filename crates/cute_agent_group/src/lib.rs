@@ -37,6 +37,7 @@
 
 pub mod contract;
 pub mod error;
+pub mod groups_file;
 pub mod persona;
 pub mod roles_file;
 pub mod storage;

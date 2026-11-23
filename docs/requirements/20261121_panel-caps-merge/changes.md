@@ -137,6 +137,11 @@ cargo build -p cute   EXIT=0   Finished dev profile in 4m 57s   产物 target/de
   - 修一个顺带发现：`send_message` 原先遇一个坏地址就 `return`、整批 fan-out 全停——这次未改（超范围），记为后续债。
   - **诚实边界**：这条消费链只有**模型发出 `SendMessageToAgent` 工具**时才触发（hosted Oz 路径；SDK driver 的 `output.rs` 把它当 no-op）。群成员管理 UI / 共享上下文头仍未做，U4 尚未整体完成。
   - **panel 最新提交的处理**（2026-11-22 `69cd247` 8 色选择器+品牌图标+未装 agent 列表、`751f3e3` 群 chip 色点）：8 色板与品牌图标在 cute 侧已落地且顺序一致；「未装 agent 安装入口 / CSS 色点」是 UI 复刻，按 plan.md §1「只移植功能逻辑、不抄 UI」不搬。panel 工作区当时有别的会话在改的 3 个未提交文件，不碰。
+
+- [x] U4b 群文件式载体（2026-11-23）——用户拍板「群 = 独立实体、成员手填」。新增 `crates/cute_agent_group/src/groups_file.rs`，形状照已验证的 `roles_file.rs`：`groups/<slug>--<id8>.md`，全部信息在 frontmatter（`id`/`name`/`cwd`/`members` 逗号分隔）。抄过来的死规矩：文件名带 id8 段避开 sanitize 碰撞（slug 相同是预期，靠 id 段防碰撞）、未知 frontmatter 键报错、`GroupsLoadOutcome{groups,errors}` + `summary()` 报拒绝计数（R-3）。成员身份是手填 agentId 字符串（panel 契约也是 1–64 字符串，非 uuid）；cute 运行时唯一的 agent 身份货币是服务端会话 token，所以只校验「非空、长度合法、同群不重复」，**不假装**存在一个我们没有的 agent 身份体系。
+  - **真生产者→真消费者的闭环证据**：`caps_check` 真写 `.md`、真扫目录、真解析后断言「解析出的成员 token 直接被 U4a 的 send_message token 直查命中」——群文件不是死档。`caps_check` 82 → **87 PASS / 0 FAIL**。
+  - **app 侧暂不接线（写清楚，别误判）**：本轮只落 crate 载体 + caps_check 证据，app 侧 `groups_file` 零引用。我曾临时加过 `groups_dir()/lookup_group()` 两个函数，但它们没有调用方——那就是我自己刚批评过的 `SeatBoard` 死层形状，已撤掉。等 U4c 做群管理界面（`workspace:save_app` 落盘 + 角色选择入口）时再把 app 侧读写接上；CLI 子命令也不加（`cute_cli` 依赖方向到不了 app 的 `groups_dir()`，且不是日常表面）。
+  - **我写错的断言（如实记）**：第一次跑 caps_check 两条 FAIL——「a b vs a_b 的 slug 必须不同」是错的（它们归一成同一个 `a-b` 是预期，防碰撞靠 id8）；「重复成员必须 parse 失败」也是错的（U0 定稿的 `add_member` 对重复返回 `Ok(Already)` 且不新增，不是 Err）。两条断言已按契约真实语义修正，不改实现。
 - [ ] U5 `[[HANDOFF]]` 接力（标记剥离不入正文、同群校验、1 跳封顶、回开延后）
 - [ ] U6 任务板（派工 / 双向依赖 / 整表重读 / 未读真数据）
 

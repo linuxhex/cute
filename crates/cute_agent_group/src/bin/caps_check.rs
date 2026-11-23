@@ -20,6 +20,9 @@ use cute_agent_group::contract::{
     RoleColor, RoleId, SeatBoard, Task, TaskBoard, TaskId, TaskStatus, ROLE_COLORS,
 };
 use cute_agent_group::error::ContractError;
+use cute_agent_group::groups_file::{
+    group_filename, load_groups_dir, parse_group_file, slugify as group_slugify,
+};
 use cute_agent_group::persona::{
     apply, decide_child_role, persona_body, resolve_agent_addresses, ChildLaunchKind,
     ChildRoleDecision, Persona, PersonaChannel,
@@ -898,6 +901,95 @@ fn main() {
         resolved[0].as_deref() == Ok("tok-a"),
         format!("{:?}", resolved[0]),
     );
+
+    // --- 19. 群文件式载体（U4b）-------------------------------------------
+    let groups_dir = target.join("groups_probe");
+    std::fs::create_dir_all(&groups_dir).expect("建群目录应成功");
+    let gid = GroupId::generate();
+    let good = format!(
+        "---\nid: {}\nname: 代码评审群\ncwd: /tmp/repo\nmembers: tok-a, tok-b\n---\n",
+        gid.as_str()
+    );
+    let good_path = groups_dir.join(group_filename("代码评审群", gid.as_str()));
+    std::fs::write(&good_path, &good).expect("写群文件应成功");
+    let parsed = parse_group_file(&good_path, &good);
+    r.check(
+        "群文件真解析：id/name/cwd 保留、两名成员按序加入",
+        parsed.as_ref().is_ok_and(|g| {
+            g.id == gid
+                && g.display_name == "代码评审群"
+                && g.cwd == "/tmp/repo"
+                && g.members.len() == 2
+                && g.members[0].agent_id.as_str() == "tok-a"
+                && g.members[1].agent_id.as_str() == "tok-b"
+        }),
+        format!("{parsed:?}"),
+    );
+    // 同 slug 不同 id：旧一代 sanitize 碰撞（a b / a_b）在结构上不存在。
+    let id_a = GroupId::generate();
+    let id_b = GroupId::generate();
+    let f_a = group_filename("a b", id_a.as_str());
+    let f_b = group_filename("a_b", id_b.as_str());
+    r.check(
+        "群文件名带 id8，「a b」与「a_b」slug 相同也不撞档",
+        // slug 相同是**预期**（名字归一成 a-b），防碰撞全靠 id8 段——
+        // 这正是旧一代 sanitize 事故的修法，不是断言两者该不同。
+        f_a != f_b && group_slugify("a b") == group_slugify("a_b"),
+        format!("{f_a} vs {f_b}"),
+    );
+    // 坏档：未知键必须带原因，不许静默跳过。
+    let bad_path = groups_dir.join("bad--00000000.md");
+    std::fs::write(
+        &bad_path,
+        "---\nid: x\nname: 坏群\ncwd: /tmp\nperson: y\n---\n",
+    )
+    .expect("写坏群文件应成功");
+    let loaded = load_groups_dir(&groups_dir);
+    r.check(
+        "群目录扫描：好档加载、坏档逐条带原因、拒绝计数可见",
+        loaded.groups.len() == 1
+            && loaded.errors.len() == 1
+            && loaded.errors[0].reason.contains("未知 frontmatter 键")
+            && loaded.summary().contains("拒绝 1 个"),
+        loaded.summary(),
+    );
+    // 重复成员必须被拒（契约的 add_member 返回 Already，而不是静默加两份）。
+    let dup = format!(
+        "---\nid: {}\nname: 重复成员\ncwd: /tmp\nmembers: tok-a, tok-a\n---\n",
+        GroupId::generate().as_str()
+    );
+    r.check(
+        "群文件里重复成员去重：契约返回 Already，不静默加两份",
+        // U0 定稿的语义是 `add_member` 对重复返回 Ok(Already) 且不新增，
+        // 不是 Err——这里校验「最终只有一个 tok-a」，别误判成要报错。
+        parse_group_file(&bad_path, &dup)
+            .is_ok_and(|g| g.members.len() == 1 && g.members[0].agent_id.as_str() == "tok-a"),
+        format!("{:?}", parse_group_file(&bad_path, &dup)),
+    );
+
+    // 群成员（手填 agentId）就是 send_message 的主货币：解析出的成员 id 必须能
+    // 直接走 token 直查命中，不依赖名字回退、也不需要一个不存在的身份体系。
+    if let Ok(g) = parse_group_file(&good_path, &good) {
+        let member_tokens: Vec<String> = g
+            .members
+            .iter()
+            .map(|m| m.agent_id.as_str().to_owned())
+            .collect();
+        let known = ["tok-a", "tok-b", "tok-c"];
+        let resolve_direct = |key: &str| known.contains(&key).then(|| key.to_owned());
+        let resolved = resolve_agent_addresses(&member_tokens, &[], resolve_direct, |_| None);
+        r.check(
+            "群文件手填成员 id 直接被 send_message 的 token 直查命中（群是真生产者）",
+            resolved.iter().all(|target| target.is_ok()) && resolved[0].as_deref() == Ok("tok-a"),
+            format!("{resolved:?}"),
+        );
+    } else {
+        r.check(
+            "群成员可寻址（前提：群文件解析成功）",
+            false,
+            "上一条解析已失败",
+        );
+    }
 
     // --- 汇总 ---------------------------------------------------------------
     println!();
