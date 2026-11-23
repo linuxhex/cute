@@ -13,6 +13,7 @@
 //! 自己有 TODO 承认这点），所以这里返回的路径一律先 canonicalize 再用；头像之类要喂给
 //! 渲染层的更是要规范成绝对路径，否则同一个角色在两次启动里解析到不同位置。
 
+pub(crate) mod bindings;
 pub(crate) mod persona;
 
 use std::path::PathBuf;

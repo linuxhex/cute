@@ -112,7 +112,18 @@ cargo build -p cute   EXIT=0   Finished dev profile in 4m 57s   产物 target/de
 - [x] ~~U2b 自定义头像渲染~~ **不做**（2026-11-22 用户拍板，跟 panel 上游一致：纯色身份色，不实现图片头像）
 - [x] U3a 塌掉 U2c 造出的第二处角色真相（commit `2eccff149`）——`StartAgentRequest.role_name` 实测全仓零读取（只写不读），删除；角色只留 `StartAgentExecutionMode::Local.role_name` 一处。Oz 内嵌子代理分支原先 `role_name: _` 静默丢角色，改为明确报错（与 `persona::resolve` 对 `Unsupported` 的口径一致）。
 - [x] U3c 身份解析去重（本轮）——竖排详情徽标 `vertical_tabs.rs:1311` 原先自己读 `CLIAgentSessionsModel::session(..).agent` 算第二遍，**漏掉闸门里的 task-backed（托管 run）分支**：同一个托管 run 在横排页签显示自己的 harness 品牌、在竖排徽标退化成通用 Oz/终端图标。现改为走闸门 `terminal_view_agent_icon_variant` + 新增单点 `brand_identity()`（与 U1a 的 `brand_glyph` 成对，只管「有厂商品牌的变体」；Oz/纯终端仍落原回落链，配色语义不变）。**这是行为修复，不是纯无操作去重**，效果需真机点验。
-- [ ] U3b 角色生产者（**路线未定，等用户拍**）：测绘证明 D2 的前提「会话已有 roleId」不成立——`CLIAgentSession` 无角色字段、`Seat/SeatBoard` 在 app 侧零引用、持久化只有旧一代遗留的 `agent_group_panes{id, group_name}`。三条候选路线（甲：启动即绑定+子代理继承；乙：编排卡选择器；丙：页签菜单入口）代价与风险差别大，已呈用户选择。
+- [x] U3b 角色绑定的真生产者（路线甲，本轮）——新增按 `terminal_view_id` 的单例注册表 `app/src/ai/agent_group/bindings.rs::SessionRoleModel`（`record`/`role_for`/`unbind`，注册于 `lib.rs`，零订阅零事件）。写入两处：Path A 在 `AgentDriver::new` 建完 terminal 之后（**不能写在 `agent_sdk/mod.rs` 解析 `--role` 的地方**，那时还没有任何可作键的身份）；Path B 在 `launch_local_harness_child` 子面板建好之后，记的是**这次启动实际用的那个字符串**（喂注入与记绑定共用同一值，不许分叉）。继承读点在 `dispatch_start_agent_conversation`，必须在 `ctx.spawn` 之前快照（同 `host_source` 的理由）。
+  - **规则从 UI 挪进契约层**：`cute_agent_group::persona::decide_child_role(kind, requested, inherited)` → `inject / rejected / skipped` 三槽互斥。本仓不写单测，规则留在 UI 的 `match` 与注释里就**没有任何可执行证据**；挪进 crate 后 `caps_check` 新增 7 条断言把它跑全（**77 PASS / 0 FAIL**）。
+  - **`rejected` 与 `skipped` 必须分开**（这条规则存在的全部理由）：显式指定的角色而路径给不了 → 响亮报错（静默降级等于让用户以为人设生效了）；继承来的角色而路径给不了 → **跳过且不登记，绝不报错**——否则一个带角色的主会话会**丧失 spawn Oz 子代理的能力**（每个 Oz 孙辈都硬失败），那是把路径能力差异升级成启动故障，相对今天是严格倒退。
+  - **本单元能走多远（写清楚，免得日后被「发现」是空的）**：Path A 的绑定今天**没有下游消费者**——driver 起的第三方 harness 面板没有本地 `AIConversation`（`app/src/ai/agent_sdk/` 下不存在 `start_new_conversation`/`enter_agent_view` 调用），而 `StartAgent` 派发需要本地会话 + agent view，所以 Path A 的绑定是为 U4 显示准备的记录，**不改变今天的启动行为**。Path B 的子面板两者都有（`create_hidden_child_agent_conversation`），故「绑定 → 孙辈继承」在 Path B 内部已经通。端到端「交互主面板带角色 → 子代理继承」要等 U4 的角色入口。
+  - **有意接受的新失败模式**：主面板绑定的角色文件被改名/删除后，它 spawn 的第三方子代理会硬失败（`persona::resolve` 的可见报错）。保留报错：消息与 `--role` 同一条、修复动作明确；降级会回到「用户以为人设生效了」。
+  - **不做**：不动恢复闸门；不加 sqlite 列（fork 恢复硬关，写了没人读）；不把角色放进 `propagate_parent_agent_settings`（它被 Oz 内嵌分支与错误面板 `create_error_child_agent_conversation` 共用，会把角色盖到根本带不了角色的面板上，且它跑在 `persona::resolve` 认可之前）；不加 `injected: bool`（绑定表达的是「这次启动**选了**哪个角色」，不是「人设进了模型」——本地 claude/openbot 子面板上这两件事确实不同，诚实性在 notice 里，不在键里）。
+
+**U3b 过程中我自己写错的三处（如实登记）**
+
+1. **「整条注入链今天不可达」说过头了**。`--role` 没有 feature gate（`crates/cute_cli/src/agent.rs` 是裸 `#[arg]`，`agent_sdk/mod.rs` 无条件调用），默认 harness `Claude` → `PersonaChannel::SystemPrompt`，所以 **Path A 的 notice 今天就是可达的**；死的只有 Path B 那条（面板分支的 `role_name` 没有生产者）。正确说法是「让**面板子代理**的注入说明可达」。
+2. **「`EntityId` 会被 recycle 到别的面板」是假的**——`cuteui_core/src/core/entity.rs:19-23` 只有 `NEXT_ID.fetch_add(1)`，没有 free list、没有 generation，进程内永不重复。行为（每次启动都写，`None` 也写）仍然对，但理由要换成**同一个活着的面板承载了后一次启动**。留着假前提，下个读者会去加用不上的 TTL/复验机器，并在真需要防护的地方误信它。注：`agent_status.rs:84/115/237` 带着同样的错误说法（latch 真正依赖的是 `ProbeBlockRef` 复验 + 120s TTL + `Started` 作废，不是 id 复用），本单元未改它（超范围），但**别再拿它当依据**。
+3. **我自己写的解绑条件是真 bug**：抄了 CLI 会话那句 `!matches!(detach_type, DetachType::Moved)`，而 `DetachType` 的仓库约定写在 `terminal/terminal_manager.rs:35-36`——「`HiddenForClose`/`Moved` 保状态，只有 `Closed` 清理」，`HiddenForClose` 正是 **undo-close** 走的路径（`restore_closed_pane` 复用同一 pane content ⇒ 同一 `TerminalView`、同一 `EntityId`）。照我原来的写法：关标签再撤销回来，主会话人格仍在、绑定已被抹掉，孙辈从此静默丢角色，无 banner 无报错。已改为 `matches!(detach_type, DetachType::Closed)`。**待实测**：绑定主面板 → 关标签 → 撤销 → spawn 孙辈，确认角色仍在（修复前后各跑一次，让修复被观察到而不是被论证）。
 - [ ] U3d 座位层 `(agent, role)` 真正接线（`SeatBoard` 目前零消费者，`demote_seats_of_role` 因无角色删除路径而不可调用），依赖 U3b 定了真源之后再动。
 
 **U3c 核查副产（避免后人重复误判）**：测绘曾把三处都报成「绕过闸门」，逐一验后只有上面那处是真漂移；另两处**不是**，故未改动：

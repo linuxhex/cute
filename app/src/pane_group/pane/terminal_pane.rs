@@ -453,6 +453,15 @@ impl PaneContent for TerminalPane {
             CLIAgentSessionsModel::handle(ctx).update(ctx, |sessions, ctx| {
                 sessions.remove_session(terminal_view_id, ctx);
             });
+            // U3b：角色绑定**只**在永久关闭时解绑。这里刻意不抄上面 CLI 会话的 `!Moved`：
+            // `DetachType` 的仓库约定是「`HiddenForClose`/`Moved` 保状态，只有 `Closed` 清理」
+            // （`terminal/terminal_manager.rs:35-36`），而 `HiddenForClose` 正是 undo-close
+            // 会走的路径——跟着 `!Moved` 走的话，关标签再撤销回来，主会话的人格还在、
+            // 绑定却没了，孙辈从此静默丢角色，既没 banner 也没报错。
+            if matches!(detach_type, DetachType::Closed) {
+                crate::ai::agent_group::bindings::SessionRoleModel::handle(ctx)
+                    .update(ctx, |roles, _| roles.unbind(terminal_view_id));
+            }
         }
 
         ctx.unsubscribe_to_model(&pane_stack);
@@ -1402,10 +1411,34 @@ fn dispatch_start_agent_conversation(
             harness_type: None,
             model_id,
             // Oz 内嵌子代理这条路径带不了角色：动作层
-            // (`start_agent.rs` 的 Oz 分支) 已经对 `Some(role)` 明确报错，
+            // (`start_agent.rs` 的 Oz 分支) 已经对**显式指定**的 `Some(role)` 明确报错，
             // 所以走到这里必然是 `None`，丢弃是安全的、且不是静默的。
             role_name: _,
         } => {
+            // U3b：继承走同一条规则（`cute_agent_group::persona::decide_child_role`），
+            // 不在这里另写一份 `if`。Oz 内嵌路径不支持注入 ⇒ 继承结果是 `skipped`：
+            // **跳过、不登记绑定、也不报错**——报错会让带角色的主会话直接丧失 spawn
+            // Oz 子代理的能力（每个 Oz 孙辈硬失败），那是把路径能力差异升级成启动故障。
+            // 留 info 而非 debug：debug 低于默认过滤级别，正常复现时这条唯一证据会消失。
+            let inherited = group
+                .terminal_view_from_pane_id(parent_pane_id, ctx)
+                .map(|parent_view| parent_view.id())
+                .and_then(|parent_view_id| {
+                    crate::ai::agent_group::bindings::SessionRoleModel::as_ref(ctx)
+                        .role_for(parent_view_id)
+                });
+            let decision = cute_agent_group::persona::decide_child_role(
+                cute_agent_group::persona::ChildLaunchKind::OzEmbedded,
+                None,
+                inherited,
+            );
+            if let Some(role) = decision.skipped {
+                log::info!(
+                    "role inheritance skipped for an Oz embedded child: the parent pane is \
+                     bound to 「{role}」 but this launch path carries no persona slot; the \
+                     child starts without a role (not an error)."
+                );
+            }
             launch_local_no_harness_child(group, parent_pane_id, request, model_id, ctx);
         }
         #[cfg(not(target_family = "wasm"))]
@@ -1667,6 +1700,31 @@ fn launch_local_harness_child(
 
     let model_id_for_harness_env = model_id.clone();
     let agent_name_for_task = agent_name.clone();
+
+    // U3b：角色继承走契约层那条唯一规则（`decide_child_role`），不在 UI 里写第二份
+    // 「显式优先还是继承优先」。这条分支是第三方 CLI harness，`supports_persona_injection`
+    // 恒为真 ⇒ 规则只会产出 `inject`，不会有 `rejected`/`skipped`。
+    //
+    // 必须在 `ctx.spawn` 之前读：spawn 之后 `group`/`ctx` 都跨不出去（同上面 `host_source`
+    // 的快照理由）。绑定的写入在子面板建好之后（见下方 `record`），保证「绑定 == 这次启动
+    // 真正用的角色」，所以这里只算一次、往下只传一次。
+    let inherited = group
+        .terminal_view_from_pane_id(parent_pane_id, ctx)
+        .map(|parent_view| parent_view.id())
+        .and_then(|parent_view_id| {
+            crate::ai::agent_group::bindings::SessionRoleModel::as_ref(ctx).role_for(parent_view_id)
+        });
+    let child_role_name = cute_agent_group::persona::decide_child_role(
+        cute_agent_group::persona::ChildLaunchKind::ThirdPartyHarness,
+        role_name,
+        inherited,
+    )
+    .inject;
+    // 同一个值两份用途：喂给启动（真的注入）与事后登记（供孙辈继承）。
+    // 分两份是因为 `ctx.spawn` 的 future 与回调各自都要拥有它——两处必须是**同一个字符串**，
+    // 否则「登记的绑定」和「实际注入的角色」会分叉。
+    let role_for_launch = child_role_name.clone();
+
     let _ = ctx.spawn(
         async move {
             prepare_local_harness_child_launch(
@@ -1675,7 +1733,7 @@ fn launch_local_harness_child(
                 model_id_for_harness_env,
                 parent_run_id,
                 agent_name_for_task,
-                role_name,
+                role_for_launch,
                 shell_type,
                 startup_directory,
                 ai_client,
@@ -1712,6 +1770,14 @@ fn launch_local_harness_child(
                     ctx,
                 ) {
                     apply_child_model_id_override(terminal_view_id, model_id.as_deref(), ctx);
+
+                    // U3b：把这次启动**实际用的**角色记到子面板上（显式指定或从父面板继承的
+                    // 同一个值），孙辈再走同一条继承链。`None` 也必须写：它清掉的是**同一个
+                    // 面板上后一次启动**留下的旧绑定（面板 id 一辈子不变，见 bindings.rs）。
+                    crate::ai::agent_group::bindings::SessionRoleModel::handle(ctx)
+                        .update(ctx, |roles, _| {
+                            roles.record(terminal_view_id, child_role_name)
+                        });
 
                     BlocklistAIHistoryModel::handle(ctx).update(ctx, |model, ctx| {
                         model.record_new_conversation_request_complete(

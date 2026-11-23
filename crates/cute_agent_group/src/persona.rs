@@ -66,6 +66,82 @@ impl Persona {
     }
 }
 
+/// 子代理的启动种类——只回答一个问题：**这条路径能不能把人设带进模型**。
+///
+/// 为什么要单独建模而不是在 UI 里写 `if harness_type.is_none()`：这条规则决定
+/// 「显式指定的角色该报错还是该跳过」和「继承的角色该不该登记绑定」，散在 UI 注释里
+/// 就没人能验证它（本仓的硬约束是不写单测，可执行证据只有构造校验）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChildLaunchKind {
+    /// 第三方 CLI harness 子面板：有可注入的启动参数（system prompt 或正文前置）。
+    ThirdPartyHarness,
+    /// Oz 内嵌子代理：没有可注入的启动参数。
+    OzEmbedded,
+    /// 远端子代理：连本地启动参数都不经过。
+    Remote,
+}
+
+impl ChildLaunchKind {
+    /// 这条路径能不能承载人设。注意与 [`PersonaChannel`] 不同层：
+    /// 通道说的是「用哪种方式注入」，这里说的是「有没有注入这件事」。
+    pub fn supports_persona_injection(self) -> bool {
+        matches!(self, Self::ThirdPartyHarness)
+    }
+}
+
+/// 一次子代理启动的角色裁决。三个槽**互斥且至多一个非空**，调用方按槽行事：
+/// - `inject`：拿这个名字去解析并注入。
+/// - `rejected`：用户**显式**要的角色这条路径给不了 → 必须报错，不静默降级。
+/// - `skipped`：**继承**来的角色这条路径给不了 → 跳过且不登记绑定，但**不报错**。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ChildRoleDecision {
+    pub inject: Option<String>,
+    pub rejected: Option<String>,
+    pub skipped: Option<String>,
+}
+
+/// 子代理角色继承的唯一规则。
+///
+/// 为什么 `rejected` 与 `skipped` 必须分开（这是本函数存在的全部理由）：
+/// - 显式指定 = 用户/模型真的点了名，给不了就该响亮失败——静默降级等于让用户以为人设生效了。
+/// - 继承 = 上一级面板的角色自动往下传，没人对**这个孩子**提过要求。此时若也报错，
+///   一个带角色的主会话会**丧失 spawn Oz 子代理的能力**（每个 Oz 孙辈都硬失败），
+///   那是把「路径能力差异」升级成「启动故障」，是相对今天的严格倒退。
+///
+/// 同理，`skipped` 时**不登记绑定**：否则表里会出现「声称绑定了角色、而该会话的模型
+/// 根本没见过它」，再往下孙辈就把这张没验证过的脸真注进 system prompt——身份洗白。
+pub fn decide_child_role(
+    kind: ChildLaunchKind,
+    requested: Option<String>,
+    inherited: Option<String>,
+) -> ChildRoleDecision {
+    let mut decision = ChildRoleDecision {
+        inject: None,
+        rejected: None,
+        skipped: None,
+    };
+    if let Some(name) = requested {
+        // 显式指定的优先级最高，且**绝不**因为路径不支持就退化成继承。
+        if kind.supports_persona_injection() {
+            decision.inject = Some(name);
+        } else {
+            decision.rejected = Some(name);
+        }
+        return decision;
+    }
+    match inherited {
+        None => decision,
+        Some(name) if kind.supports_persona_injection() => {
+            decision.inject = Some(name);
+            decision
+        }
+        Some(name) => {
+            decision.skipped = Some(name);
+            decision
+        }
+    }
+}
+
 /// 注入正文的形状：`description` 给人看（列表/选单），`persona` 才是给模型的行为权威。
 /// 把两者混起来会让选单变成读论文，也会让模型读到的其实是给人看的那句。
 pub fn persona_body(role: &Role) -> String {

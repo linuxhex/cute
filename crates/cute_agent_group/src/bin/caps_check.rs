@@ -20,7 +20,10 @@ use cute_agent_group::contract::{
     RoleColor, RoleId, SeatBoard, Task, TaskBoard, TaskId, TaskStatus, ROLE_COLORS,
 };
 use cute_agent_group::error::ContractError;
-use cute_agent_group::persona::{apply, persona_body, Persona, PersonaChannel};
+use cute_agent_group::persona::{
+    apply, decide_child_role, persona_body, ChildLaunchKind, ChildRoleDecision, Persona,
+    PersonaChannel,
+};
 use cute_agent_group::roles_file::{
     load_roles_dir, palette_names, parse_role_file, role_filename, slugify,
 };
@@ -775,6 +778,70 @@ fn main() {
         "本地子路径说明不谎报已注入（承认暂不注入 + 给出可用路径）",
         limitation.contains("暂不注入") && limitation.contains("--role"),
         limitation,
+    );
+
+    // --- 17. 子代理角色继承规则（U3b）--------------------------------------
+    // 这条规则原先只能写在 UI 的 `match` 与注释里，而本仓不写单测 ⇒ 没人能验证它。
+    // 挪到这里后，「显式 vs 继承」「可注入 vs 不可注入」的四种组合全部可执行。
+    let none3 = ChildRoleDecision {
+        inject: None,
+        rejected: None,
+        skipped: None,
+    };
+    let d = decide_child_role(
+        ChildLaunchKind::ThirdPartyHarness,
+        Some("审查".into()),
+        Some("文档".into()),
+    );
+    r.check(
+        "显式指定的角色优先，不被继承值覆盖",
+        d.inject.as_deref() == Some("审查") && d.rejected.is_none() && d.skipped.is_none(),
+        format!("{d:?}"),
+    );
+    let d = decide_child_role(
+        ChildLaunchKind::OzEmbedded,
+        Some("审查".into()),
+        Some("文档".into()),
+    );
+    r.check(
+        "显式 + 路径不支持 → rejected（绝不悄悄退化成继承的角色）",
+        d.rejected.as_deref() == Some("审查") && d.inject.is_none() && d.skipped.is_none(),
+        format!("{d:?}"),
+    );
+    let d = decide_child_role(
+        ChildLaunchKind::ThirdPartyHarness,
+        None,
+        Some("文档".into()),
+    );
+    r.check(
+        "继承 + 路径支持 → inject",
+        d.inject.as_deref() == Some("文档") && d.rejected.is_none(),
+        format!("{d:?}"),
+    );
+    let d = decide_child_role(ChildLaunchKind::OzEmbedded, None, Some("文档".into()));
+    r.check(
+        "继承 + 路径不支持 → skipped 而非 rejected（否则带角色的主会话会丧失 spawn Oz 子代理的能力）",
+        d.skipped.as_deref() == Some("文档") && d.rejected.is_none() && d.inject.is_none(),
+        format!("{d:?}"),
+    );
+    let d = decide_child_role(ChildLaunchKind::Remote, None, Some("文档".into()));
+    r.check(
+        "远端路径同样只跳过、不注入",
+        d.skipped.as_deref() == Some("文档") && d.inject.is_none(),
+        format!("{d:?}"),
+    );
+    r.check(
+        "既没显式也没继承 → 三个槽全空（无角色时零行为差异）",
+        decide_child_role(ChildLaunchKind::ThirdPartyHarness, None, None) == none3
+            && decide_child_role(ChildLaunchKind::OzEmbedded, None, None) == none3,
+        "不该产出任何角色决定",
+    );
+    r.check(
+        "可注入性只有第三方 harness 一条为真",
+        ChildLaunchKind::ThirdPartyHarness.supports_persona_injection()
+            && !ChildLaunchKind::OzEmbedded.supports_persona_injection()
+            && !ChildLaunchKind::Remote.supports_persona_injection(),
+        "能力边界判错",
     );
 
     // --- 汇总 ---------------------------------------------------------------

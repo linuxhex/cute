@@ -533,6 +533,22 @@ impl AgentDriver {
             me.handle_terminal_driver_event(event, ctx);
         });
 
+        // U3b：把「本次启动绑定了哪个角色」按面板登记下来。此前 `role_name` 只活在这一帧的
+        // 参数里、往下不再传播，所以所有构造点只能硬写 `None`，面板侧的注入说明因此不可达。
+        // 从这里开始它有了生产者：子代理经 `terminal_pane.rs` 的 `launch_local_harness_child`
+        // 读这张表来继承（**不是** `propagate_parent_agent_settings`——那个 helper 被 Oz 内嵌
+        // 分支和错误面板共用，把角色放进去会给根本带不了角色的面板盖上绑定）。
+        //
+        // 必须写在 terminal 建好之后——更早（`agent_sdk/mod.rs` 解析 `--role` 处）还没有任何
+        // 可作键的身份。`persona` 马上要被 move 进 `Self`，所以这里只取角色名。
+        // 记在 `new` 而不是记在跑成功之后，是有意的：预检/harness 构造失败的那次运行，
+        // 面板上仍应能看到「这次启动本来声明了哪个角色」，不该看起来像没声明。
+        let bound_role_name = persona.as_ref().map(|spec| spec.role_name.clone());
+        let bound_terminal_view_id = terminal_driver.as_ref(ctx).terminal_view().id();
+        crate::ai::agent_group::bindings::SessionRoleModel::handle(ctx).update(ctx, |roles, _| {
+            roles.record(bound_terminal_view_id, bound_role_name)
+        });
+
         let mut run_conversation_id: Option<AIConversationId> = None;
 
         // For a resumed conversation the ID is known up front; register

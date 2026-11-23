@@ -1373,6 +1373,9 @@ pub(crate) fn initialize_app(
     // ActiveAgentViewsModel is used to track active agent conversations and notify listeners when they change.
     ctx.add_singleton_model(|_| ActiveAgentViewsModel::new());
     ctx.add_singleton_model(ai::agent_status::AgentTabLatchModel::new);
+    // Cute (OMJF-00000 U3b): 会话角色绑定的按面板登记。启动时写入，供子代理继承读取；
+    // 注册时机不敏感（无人订阅它，只在启动/卸载时被读写）。
+    ctx.add_singleton_model(ai::agent_group::bindings::SessionRoleModel::new);
     // Cute (OMJF-00000 P3b): 物理刘海灵动岛控制器。订阅 agent 事件流、负责开/关/重排 island 窗口。
     // 必须在 AgentTabLatchModel / CLIAgentSessionsModel / BlocklistAIHistoryModel 之后注册（它订阅这些）。
     ctx.add_singleton_model(ai::session_island::SessionIslandController::new);

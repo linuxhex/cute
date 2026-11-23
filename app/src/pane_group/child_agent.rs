@@ -72,6 +72,14 @@ pub(crate) fn apply_hidden_child_agent_task_context(
     });
 }
 
+/// 把父面板的**持续生效型 per-view 设置**（AI profile、首选模型）复制给子面板。
+///
+/// 角色绑定**不在这里**，也不该加进来（见 `pane_group/pane/terminal_pane.rs` 的
+/// `launch_local_harness_child`）：一是这个 helper 会被 Oz 内嵌分支与
+/// `create_error_child_agent_conversation` 一并走到，把角色盖到根本没有注入通道的面板上，
+/// 就成了「表里声称绑定了角色、而该会话的模型没见过它」；二是它跑在 pane 创建期，早于
+/// `persona::resolve` 认可这个角色——`--role` 打错字也会留下一条绑定。
+/// 绑定的不变量是「等于这次启动实际用的角色」，所以只能在解析成功、子面板建好之后写。
 fn propagate_parent_agent_settings(
     group: &PaneGroup,
     parent_pane_id: PaneId,
