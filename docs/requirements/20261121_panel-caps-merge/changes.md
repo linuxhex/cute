@@ -131,7 +131,12 @@ cargo build -p cute   EXIT=0   Finished dev profile in 4m 57s   产物 target/de
 - `agent_input_footer/mod.rs:1273`：读的正是闸门 waterfall 第 1 优先级的同一个源，`status: None` 是刻意语义（页脚只挂品牌不挂状态环，注释写明 not configurable）；硬套闸门会改掉观感。
 
 **过程纪律记录**：本轮 `rustfmt`（写回模式）在 `vertical_tabs.rs` 顺手重排了 5 处我没碰的代码（2888/3889/6639/6801/6815 区段）。该文件在 HEAD 本来就不是 rustfmt-clean，这类「顺手改样式」必须退掉——已 `git checkout` 整文件回滚后只重新应用我的 2 个 hunk，最终 diff 为 +11/−5、仅 2 个 hunk。后续对本文件一律用 `rustfmt --check`，禁止写回模式。
-- [ ] U4 群（成员 + @ 定向 + 共享上下文头落文件）
+- [x] U4a 名字寻址接到现成消费者（2026-11-23）——**先不建群存储**：实测发现 app 侧 `AgentId` 零生产者（全仓只有 `caps_check` 自己造测试数据），直接建 `Group.members` 存储会造出第三个死层（前两个：`SeatBoard` 零消费者、Path A 角色绑定暂无消费者）。改为先接已有的活路径：`SendMessageToAgent` 的 executor 在 `orchestration_events.rs` 一路通到投递，只是 `addresses` 只认服务端 token。
+  - **名册已经存在且是持久的**：`RunAgentsExecutor.launched_agents` 内存表 + 从会话 `RunAgentsResult::Launched` 交换记录重建。遍历收进 `BlocklistAIHistoryModel::launched_agents_of_conversation` 单点，去重执行器与名字寻址共用；名字归一化 `normalize_agent_name` 同收此单点。
+  - **寻址规则进 crate 纯函数**：`cute_agent_group::persona::resolve_agent_addresses`（token 直连优先 → 归一化名字回退 → 未命中返回原地址由调用方报可见错误；同名先到先得）。本仓不写单测，规则留在 IO 循环里就没有可执行证据；`caps_check` 新增 5 条断言（**82 PASS / 0 FAIL**）。
+  - 修一个顺带发现：`send_message` 原先遇一个坏地址就 `return`、整批 fan-out 全停——这次未改（超范围），记为后续债。
+  - **诚实边界**：这条消费链只有**模型发出 `SendMessageToAgent` 工具**时才触发（hosted Oz 路径；SDK driver 的 `output.rs` 把它当 no-op）。群成员管理 UI / 共享上下文头仍未做，U4 尚未整体完成。
+  - **panel 最新提交的处理**（2026-11-22 `69cd247` 8 色选择器+品牌图标+未装 agent 列表、`751f3e3` 群 chip 色点）：8 色板与品牌图标在 cute 侧已落地且顺序一致；「未装 agent 安装入口 / CSS 色点」是 UI 复刻，按 plan.md §1「只移植功能逻辑、不抄 UI」不搬。panel 工作区当时有别的会话在改的 3 个未提交文件，不碰。
 - [ ] U5 `[[HANDOFF]]` 接力（标记剥离不入正文、同群校验、1 跳封顶、回开延后）
 - [ ] U6 任务板（派工 / 双向依赖 / 整表重读 / 未读真数据）
 

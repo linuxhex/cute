@@ -22,10 +22,11 @@ use super::start_agent::{StartAgentExecutor, StartAgentOutcome};
 use super::{ActionExecution, AnyActionExecution, ExecuteActionInput, PreprocessActionInput};
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent::{
-    AIAgentAction, AIAgentActionId, AIAgentActionResultType, AIAgentActionType, AIAgentInput,
+    AIAgentAction, AIAgentActionId, AIAgentActionResultType, AIAgentActionType,
     StartAgentExecutionMode,
 };
 use crate::ai::auth_secret_types::auth_secret_types_for_harness;
+use crate::ai::blocklist::history_model::normalize_agent_name;
 use crate::ai::blocklist::inline_action::orchestration_controls::OrchestrationEditState;
 use crate::ai::blocklist::{BlocklistAIHistoryModel, BlocklistAIPermissions};
 // Import from local_storage_types
@@ -508,44 +509,23 @@ fn existing_launched_agents_for_conversation(
         .cloned()
         .unwrap_or_default();
 
-    if let Some(conversation) =
-        BlocklistAIHistoryModel::as_ref(ctx).conversation(&parent_conversation_id)
+    // U4：遍历收进 `BlocklistAIHistoryModel::launched_agents_of_conversation` 单点，
+    // `send_message` 的名字寻址回退与这里共用同一份名册，不再各写一遍。
+    for agent in BlocklistAIHistoryModel::as_ref(ctx)
+        .launched_agents_of_conversation(&parent_conversation_id)
     {
-        for exchange in conversation.all_exchanges() {
-            for input in &exchange.input {
-                let AIAgentInput::ActionResult { result, .. } = input else {
-                    continue;
-                };
-                let AIAgentActionResultType::RunAgents(RunAgentsResult::Launched {
-                    agents, ..
-                }) = &result.result
-                else {
-                    continue;
-                };
-                for agent in agents {
-                    let RunAgentsAgentOutcomeKind::Launched { agent_id } = &agent.kind else {
-                        continue;
-                    };
-                    let Some(normalized_name) = normalize_agent_name(&agent.name) else {
-                        continue;
-                    };
-                    existing_agents.entry(normalized_name).or_insert_with(|| {
-                        ExistingLaunchedAgent {
-                            name: agent.name.clone(),
-                            agent_id: agent_id.clone(),
-                        }
-                    });
-                }
-            }
-        }
+        let Some(normalized_name) = normalize_agent_name(&agent.name) else {
+            continue;
+        };
+        existing_agents
+            .entry(normalized_name)
+            .or_insert_with(|| ExistingLaunchedAgent {
+                name: agent.name,
+                agent_id: agent.agent_id,
+            });
     }
 
     existing_agents
-}
-
-fn normalize_agent_name(name: &str) -> Option<String> {
-    let trimmed = name.trim();
-    (!trimmed.is_empty()).then(|| trimmed.to_ascii_lowercase())
 }
 
 fn requires_default_auth_secret_for_execution(request: &RunAgentsRequest) -> bool {

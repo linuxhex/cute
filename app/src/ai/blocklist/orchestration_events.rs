@@ -615,12 +615,28 @@ impl OrchestrationEventService {
             };
 
             let mut resolved_targets = Vec::new();
-            for agent_id in target_agent_ids {
-                match history_model.conversation_id_for_agent_id(agent_id) {
-                    Some(conversation_id) => {
-                        resolved_targets.push((agent_id.clone(), conversation_id));
+            // U4：名字寻址回退。规则本身（`resolve_agent_addresses`）放在 crate 里，
+            // `caps_check` 能把它跑全——本仓不写单测，规则留在 UI 循环里就没有可执行证据。
+            // 这里只负责喂两个查表闭包：address/token → conversation id。
+            // 名册来自持久化的交换记录（重启也在），取数口单点在
+            // `BlocklistAIHistoryModel::launched_agents_of_conversation`。
+            let roster: Vec<(String, String)> = history_model
+                .launched_agents_of_conversation(&source_conversation_id)
+                .into_iter()
+                .map(|agent| (agent.name, agent.agent_id))
+                .collect();
+            let resolved = cute_agent_group::persona::resolve_agent_addresses(
+                target_agent_ids,
+                &roster,
+                |address| history_model.conversation_id_for_agent_id(address),
+                |token| history_model.conversation_id_for_agent_id(token),
+            );
+            for (agent_id, target) in target_agent_ids.iter().zip(resolved) {
+                match target {
+                    Ok(conversation_id) => {
+                        resolved_targets.push((agent_id.clone(), conversation_id))
                     }
-                    None => {
+                    Err(_) => {
                         let error = format!("Unknown agent address: {agent_id}");
                         self.log_send_message_error(
                             source_conversation_id,

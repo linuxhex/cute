@@ -142,6 +142,61 @@ pub fn decide_child_role(
     }
 }
 
+/// agent 名字的归一化：trim + 小写。**寻址的唯一归一化口径**，U4 的名字回退与
+/// `RunAgents` 的同名去重都走这里；两侧不一致就会出现「这边认为同名、那边找不到」。
+pub fn normalize_agent_name(name: &str) -> Option<String> {
+    let trimmed = name.trim();
+    (!trimmed.is_empty()).then(|| trimmed.to_ascii_lowercase())
+}
+
+/// 把一串 `send_message_to_agent` 地址解析成可供投递的目标 token。
+///
+/// **规则（顺序不可换）**：
+/// 1. 地址本身就是 token（`resolve_direct` 命中）→ 直接用。主货币，模型被告知优先用它。
+/// 2. 否则按归一化名字查本会话 `RunAgents` 拉起过的孩子名册（`roster`）：
+///    - 名字去重**先到先得**（名册按交换顺序给出，重复名字取第一个）；
+///    - 同名条目再多也只解析出一个目标，绝不扇出到多个会话。
+/// 3. 两者都不命中 → 返回该地址，由调用方报可见错误。
+///
+/// 为什么放在 crate 里而不是 UI：本仓不写单测，规则留在 `send_message` 的循环里就
+/// 没有任何可执行证据；抽成纯函数后 `caps_check` 可以把「token 优先 / 名字回退 /
+/// 先到先得 / 未命中」全跑到。
+///
+/// 纯函数不碰 IO：两个查询以闭包传入，调用方（`orchestration_events.rs`）负责把
+/// `BlocklistAIHistoryModel` 的查表包进去。
+pub fn resolve_agent_addresses<T, F, R>(
+    addresses: &[String],
+    roster: &[(String, String)],
+    mut resolve_direct: F,
+    mut resolve_token: R,
+) -> Vec<Result<T, String>>
+where
+    F: FnMut(&str) -> Option<T>,
+    R: FnMut(&str) -> Option<T>,
+{
+    let mut by_name: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    for (name, token) in roster {
+        if let Some(normalized) = normalize_agent_name(name) {
+            // entry API 保证先到先得：同名后来者不改第一个解析结果。
+            by_name.entry(normalized).or_insert_with(|| token.clone());
+        }
+    }
+    addresses
+        .iter()
+        .map(|address| {
+            if let Some(token) = resolve_direct(address) {
+                return Ok(token);
+            }
+            // 名字回退只在直查失败后发生；「名字恰好撞上别人的 token」不会误伤，
+            // 因为那种情况第一步就已经命中了。
+            let token = normalize_agent_name(address)
+                .and_then(|name| by_name.get(&name).cloned())
+                .and_then(|token| resolve_token(&token));
+            token.ok_or_else(|| address.clone())
+        })
+        .collect()
+}
+
 /// 注入正文的形状：`description` 给人看（列表/选单），`persona` 才是给模型的行为权威。
 /// 把两者混起来会让选单变成读论文，也会让模型读到的其实是给人看的那句。
 pub fn persona_body(role: &Role) -> String {

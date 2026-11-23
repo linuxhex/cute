@@ -27,12 +27,13 @@ use crate::ai::agent::conversation::{
     AIConversation, AIConversationId, ConversationStatus, ServerAIConversationMetadata,
     UpdateConversationError,
 };
+use ai::agent::action_result::{RunAgentsAgentOutcomeKind, RunAgentsResult};
 use crate::ai::agent::task::helper::{MessageExt, ToolCallExt};
 use crate::ai::agent::task::TaskId;
 use crate::ai::agent::{
-    AIAgentActionId, AIAgentExchange, AIAgentExchangeId, AIAgentInput, AIAgentOutputStatus,
-    CancellationReason, FinishedAIAgentOutput, MessageId, RenderableAIError, RequestCost,
-    Suggestions,
+    AIAgentActionId, AIAgentActionResultType, AIAgentExchange, AIAgentExchangeId, AIAgentInput,
+    AIAgentOutputStatus, CancellationReason, FinishedAIAgentOutput, MessageId, RenderableAIError,
+    RequestCost, Suggestions,
 };
 use crate::ai::artifacts::Artifact;
 use crate::ai::document::ai_document_model::AIDocumentModel;
@@ -179,6 +180,23 @@ pub enum UpdateHistoryError {
 /// Maximum number of conversations kept in memory. Older conversations that
 /// are not live in any terminal view are evicted to bound memory usage.
 const MAX_CONVERSATIONS_IN_MEMORY: usize = 100;
+
+/// 名字归一化：trim + 小写。**agent 名字寻址的唯一归一化口径**——`RunAgents`
+/// 执行器的同名去重与 `send_message` 的名字回退共用它；两侧口径不一致就会出现
+/// 「这边认为同名、那边找不到」。
+pub(crate) fn normalize_agent_name(name: &str) -> Option<String> {
+    let trimmed = name.trim();
+    (!trimmed.is_empty()).then(|| trimmed.to_ascii_lowercase())
+}
+
+/// `RunAgents` 拉起的一个孩子（名册条目）。见
+/// [`BlocklistAIHistoryModel::launched_agents_of_conversation`]。
+pub struct LaunchedAgentRef {
+    /// 模型起的显示名，原样保留（去重拒绝文案要展示它）。
+    pub name: String,
+    /// 服务端会话 token——运行时寻址的机器货币。
+    pub agent_id: String,
+}
 
 /// Responsible for managing the history of user and AI exchanges.
 #[derive(Default)]
@@ -1213,6 +1231,49 @@ impl BlocklistAIHistoryModel {
                     .get(&ServerConversationToken::new(agent_id.to_owned()))
                     .copied()
             })
+    }
+
+    /// 从会话的持久化交换记录里重建「本会话用 `RunAgents` 拉起过的孩子」名册。
+    ///
+    /// 这是 U4 名字寻址的**唯一取数口**：`RunAgentsExecutor` 的内存缓存重建与
+    /// `OrchestrationEventService::send_message` 的名字回退都走这里，不在两处各写一遍遍历。
+    /// 返回**原始对、按交换顺序、不去重**——「同名先到先得」这类策略归调用方
+    /// （`or_insert` 语义天然就是先到先得，重复写两遍才会漂移）。
+    ///
+    /// `name` 是模型起的显示名（原样保留，去重拒绝文案要用「名字 (agent_id)」这种格式）；
+    /// `agent_id` 是服务端会话 token——运行时寻址的机器货币，
+    /// `conversation_id_for_agent_id` 查的就是它。
+    pub fn launched_agents_of_conversation(
+        &self,
+        conversation_id: &AIConversationId,
+    ) -> Vec<LaunchedAgentRef> {
+        let Some(conversation) = self.conversation(conversation_id) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for exchange in conversation.all_exchanges() {
+            for input in &exchange.input {
+                let AIAgentInput::ActionResult { result, .. } = input else {
+                    continue;
+                };
+                let AIAgentActionResultType::RunAgents(RunAgentsResult::Launched {
+                    agents, ..
+                }) = &result.result
+                else {
+                    continue;
+                };
+                for agent in agents {
+                    let RunAgentsAgentOutcomeKind::Launched { agent_id } = &agent.kind else {
+                        continue;
+                    };
+                    out.push(LaunchedAgentRef {
+                        name: agent.name.clone(),
+                        agent_id: agent_id.clone(),
+                    });
+                }
+            }
+        }
+        out
     }
 
     /// Creates a new conversation and transfers relevant exchanges from

@@ -21,8 +21,8 @@ use cute_agent_group::contract::{
 };
 use cute_agent_group::error::ContractError;
 use cute_agent_group::persona::{
-    apply, decide_child_role, persona_body, ChildLaunchKind, ChildRoleDecision, Persona,
-    PersonaChannel,
+    apply, decide_child_role, persona_body, resolve_agent_addresses, ChildLaunchKind,
+    ChildRoleDecision, Persona, PersonaChannel,
 };
 use cute_agent_group::roles_file::{
     load_roles_dir, palette_names, parse_role_file, role_filename, slugify,
@@ -842,6 +842,61 @@ fn main() {
             && !ChildLaunchKind::OzEmbedded.supports_persona_injection()
             && !ChildLaunchKind::Remote.supports_persona_injection(),
         "能力边界判错",
+    );
+
+    // --- 18. 名字寻址规则（U4）---------------------------------------------
+    // token 优先 / 名字回退 / 同名先到先得 / 未命中——四条全在纯函数里可执行，
+    // 不需要真起 send_message 的 IO 链（本仓不写单测，这是唯一可执行证据）。
+    let roster = vec![
+        ("审查".to_owned(), "tok-a".to_owned()),
+        ("审查".to_owned(), "tok-b".to_owned()),
+        ("文档".to_owned(), "tok-c".to_owned()),
+    ];
+    let known = ["tok-a", "tok-b", "tok-c"];
+    let resolve_direct = |key: &str| known.contains(&key).then(|| key.to_owned());
+    let resolve_token = resolve_direct;
+    let resolved = resolve_agent_addresses(
+        &[
+            "tok-c".to_owned(),
+            "审查".to_owned(),
+            "文档".to_owned(),
+            "幽灵".to_owned(),
+        ],
+        &roster,
+        resolve_direct,
+        resolve_token,
+    );
+    r.check(
+        "地址本身就是 token 时直连，不被同名条目覆盖",
+        resolved[0].as_deref() == Ok("tok-c"),
+        format!("{:?}", resolved[0]),
+    );
+    r.check(
+        "名字回退命中，且同名先到先得（第一个_entries 赢）",
+        resolved[1].as_deref() == Ok("tok-a"),
+        format!("{:?}", resolved[1]),
+    );
+    r.check(
+        "另一个名字回退到自己的 token",
+        resolved[2].as_deref() == Ok("tok-c"),
+        format!("{:?}", resolved[2]),
+    );
+    r.check(
+        "未命中返回原地址，由调用方报可见错误（不静默丢弃）",
+        resolved[3].as_ref() == Err(&"幽灵".to_owned()),
+        format!("{:?}", resolved[3]),
+    );
+    // 名字归一化与 RunAgents 去重同一口径：trim + 小写，大小写/空白不产生两套身份。
+    let resolved = resolve_agent_addresses(
+        &["  审查  ".to_owned()],
+        &roster,
+        resolve_direct,
+        resolve_token,
+    );
+    r.check(
+        "名字寻址 trim + 小写归一化，与 RunAgents 去重同口径",
+        resolved[0].as_deref() == Ok("tok-a"),
+        format!("{:?}", resolved[0]),
     );
 
     // --- 汇总 ---------------------------------------------------------------
