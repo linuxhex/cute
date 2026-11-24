@@ -405,7 +405,9 @@ use crate::workspace::view::global_search::view::GlobalSearchEntryFocus;
 use crate::workspace::view::left_panel::{
     LeftPanelAction, LeftPanelEvent, LeftPanelView, ToolPanelView,
 };
-use crate::workspace::view::right_panel::{RightPanelEvent, RightPanelView};
+use crate::workspace::view::right_panel::{
+    RightPanelActiveView, RightPanelEvent, RightPanelView,
+};
 use crate::workspace::{ForkFromExchange, ForkedConversationDestination};
 use crate::{
     report_if_error, settings, AgentNotificationsModel, BlocklistAIHistoryModel,
@@ -924,6 +926,10 @@ pub struct Workspace {
     /// Global git dialog (commit/push) shown as a workspace-level modal overlay.
     /// Used when opening git dialogs via global shortcuts without showing the changes panel.
     global_git_dialog: Option<ViewHandle<crate::code_review::git_dialog::GitDialog>>,
+    /// Guard to prevent infinite recursion in AppStateChanged event handling.
+    /// Set while processing AppStateChanged → refresh_working_directories_for_pane_group,
+    /// cleared after completion. Prevents re-entrant calls from FileTreeView updates.
+    is_processing_app_state_changed: bool,
 }
 
 #[allow(dead_code)]
@@ -2693,7 +2699,7 @@ impl Workspace {
             RightPanelView::new(working_directories_model.clone(), ctx)
         });
         ctx.subscribe_to_view(&right_panel_view, |me, _, event, ctx| {
-            me.handle_right_panel_event(event.clone(), ctx);
+            me.handle_right_panel_event(event, ctx);
         });
 
         // Get persisted filters from window snapshot if restoring.
@@ -3038,6 +3044,7 @@ impl Workspace {
             // Removed: handoff_environment_creation_modal: None - not needed in local version
             create_auth_secret_modal: None,
             global_git_dialog: None,
+            is_processing_app_state_changed: false,
         };
 
         ws.configure_new_workspace(workspace_setting, ctx);
@@ -3752,6 +3759,7 @@ impl Workspace {
         self.right_panel_view.update(ctx, |rp, ctx| {
             rp.set_active_pane_group(pane_group.clone(), &self.working_directories_model, ctx);
             rp.set_maximized(right_panel_snapshot.is_maximized, ctx);
+            rp.show_tab(RightPanelActiveView::Directory, ctx);
         });
 
         ctx.notify();
@@ -5525,10 +5533,6 @@ impl Workspace {
 
     fn handle_left_panel_event(&mut self, event: &LeftPanelEvent, ctx: &mut ViewContext<Self>) {
         match event {
-            LeftPanelEvent::FileTree(pane_group_event) => {
-                let pane_group = self.active_tab_pane_group().clone();
-                self.handle_file_tree_event(pane_group, pane_group_event, ctx);
-            }
             LeftPanelEvent::OpenFileWithTarget {
                 location,
                 target,
@@ -5564,11 +5568,46 @@ impl Workspace {
     }
 
     /// 处理 Channel Settings 面板事件
-    fn handle_right_panel_event(&mut self, event: RightPanelEvent, ctx: &mut ViewContext<Self>) {
+    fn handle_right_panel_event(&mut self, event: &RightPanelEvent, ctx: &mut ViewContext<Self>) {
         #[cfg(feature = "local_fs")]
         match event {
             RightPanelEvent::ToggleMaximize => {
                 self.toggle_right_panel_maximized(ctx);
+            }
+            RightPanelEvent::FileTree(pane_group_event) => {
+                let pane_group = self.active_tab_pane_group().clone();
+                self.handle_file_tree_event(pane_group, pane_group_event, ctx);
+            }
+            RightPanelEvent::OpenLocationWithTarget {
+                location,
+                target,
+                line_col,
+            } => {
+                // 目录树点击：对齐旧左栏语义（本地 open_file_with_target / 远程 SplitPane）。
+                let code_source = CodeSource::FileTree {
+                    location: location.clone(),
+                };
+                match location {
+                    LocalOrRemotePath::Local(path) => {
+                        self.open_file_with_target(
+                            path.clone(),
+                            target.clone(),
+                            *line_col,
+                            code_source,
+                            ctx,
+                        );
+                    }
+                    LocalOrRemotePath::Remote(_) => {
+                        self.open_code(
+                            code_source,
+                            crate::util::openable_file_type::EditorLayout::SplitPane,
+                            None,
+                            false,
+                            &[],
+                            ctx,
+                        );
+                    }
+                }
             }
             RightPanelEvent::OpenFileWithTarget {
                 path,
@@ -5586,10 +5625,10 @@ impl Workspace {
 
                 self.open_file_with_target(
                     path.clone(),
-                    target,
-                    line_col,
+                    target.clone(),
+                    *line_col,
                     CodeSource::Link {
-                        path,
+                        path: path.clone(),
                         range_start: None,
                         range_end: None,
                     },
@@ -5601,13 +5640,15 @@ impl Workspace {
                 line_and_column,
             } => match path {
                 LocalOrRemotePath::Local(path) => {
-                    self.add_tab_for_code_file(path, line_and_column, ctx);
+                    self.add_tab_for_code_file(path.clone(), *line_and_column, ctx);
                 }
                 path @ LocalOrRemotePath::Remote(_) => {
                     self.open_code(
-                        CodeSource::FileTree { location: path },
+                        CodeSource::FileTree {
+                            location: path.clone(),
+                        },
                         EditorLayout::NewTab,
-                        line_and_column,
+                        *line_and_column,
                         false,
                         &[],
                         ctx,
@@ -5616,7 +5657,7 @@ impl Workspace {
             },
             #[cfg(not(target_family = "wasm"))]
             RightPanelEvent::OpenLspLogs { log_path } => {
-                self.open_lsp_logs(&log_path, ctx);
+                self.open_lsp_logs(log_path, ctx);
             }
         }
         #[cfg(not(feature = "local_fs"))]
@@ -7147,16 +7188,7 @@ impl Workspace {
                 }
             }
 
-            // Auto-expand the file tree when the left panel is opened and the project explorer is
-            // the active view.
-            let file_tree_active = self
-                .left_panel_view
-                .read(ctx, |lp, _| lp.is_file_tree_active());
-            if file_tree_active {
-                self.left_panel_view.update(ctx, |left_panel, ctx| {
-                    left_panel.auto_expand_active_file_tree_to_most_recent_directory(ctx);
-                });
-            }
+            // 目录树已归右栏（Directory tab），左栏打开不再联动展开文件树。
         }
 
         if !new_state {
@@ -7375,6 +7407,7 @@ impl Workspace {
             if should_close {
                 view.close_code_review(ctx);
             }
+            view.on_right_panel_visibility_changed(ctx);
         });
 
         if should_open {
@@ -7522,13 +7555,20 @@ impl Workspace {
             pane_group.is_right_panel_maximized
         });
 
+        let on_directory = self
+            .right_panel_view
+            .read(ctx, |rp, _| rp.active_tab().is_directory());
         self.right_panel_view.update(ctx, |view, ctx| {
             view.set_maximized(is_maximized, ctx);
+            // Directory tab 无评审视图可聚焦，也不应抢终端焦点；仅 Code Review tab 最大化时聚焦。
+            if is_maximized && on_directory {
+                return;
+            }
             if is_maximized {
                 view.focus_active_code_review_view(ctx);
             }
         });
-        if !is_maximized {
+        if !is_maximized && !on_directory {
             self.focus_active_tab(ctx);
         }
         ctx.notify();
@@ -14027,6 +14067,13 @@ impl Workspace {
     ) {
         match event {
             pane_group::Event::AppStateChanged => {
+                // Guard against infinite recursion: AppStateChanged → refresh_working_directories
+                // → emit DirectoriesChanged → FileTreeView update → AppStateChanged → ...
+                if self.is_processing_app_state_changed {
+                    return;
+                }
+                self.is_processing_app_state_changed = true;
+                
                 ctx.dispatch_global_action("workspace:save_app", ());
                 self.refresh_working_directories_for_pane_group(&pane_group, ctx);
                 // Cute: 禁用云端资源中心
@@ -14042,6 +14089,8 @@ impl Workspace {
                         Self::sync_codebase_tab_color(tab, ctx);
                     }
                 }
+                
+                self.is_processing_app_state_changed = false;
             }
             pane_group::Event::ActiveSessionChanged => {
                 self.update_active_session(ctx);
@@ -15012,30 +15061,51 @@ impl Workspace {
                 target_view,
                 force_open,
             } => {
-                let is_target_active =
-                    self.left_panel_view
-                        .read(ctx, |left_panel, _| match target_view {
-                            LeftPanelTargetView::FileTree => left_panel.is_file_tree_active(),
-                            LeftPanelTargetView::CuteDrive => false,
+                // 目录树已搬到右栏 Directory tab：终端「打开文件树」入口现在开右栏并切到目录。
+                if matches!(target_view, LeftPanelTargetView::FileTree) {
+                    let right_panel_open = self
+                        .active_tab_pane_group()
+                        .as_ref(ctx)
+                        .right_panel_open;
+                    let on_directory = self
+                        .right_panel_view
+                        .read(ctx, |rp, _| rp.active_tab().is_directory());
+                    if right_panel_open && on_directory {
+                        // No-op if we are forcing the target to open when it is already active.
+                        if !*force_open {
+                            let pane_group_handle = self.active_tab_pane_group().clone();
+                            self.toggle_right_panel(&pane_group_handle, ctx);
+                        }
+                    } else {
+                        if !right_panel_open {
+                            let pane_group_handle = self.active_tab_pane_group().clone();
+                            self.update_right_panel_open_state(
+                                RightPanelUpdateParams {
+                                    pane_group: &pane_group_handle,
+                                    target_open_state: true,
+                                    review_pane_context: None,
+                                },
+                                ctx,
+                            );
+                        }
+                        self.right_panel_view.update(ctx, |right_panel, ctx| {
+                            right_panel.show_tab(RightPanelActiveView::Directory, ctx);
                         });
-
-                if self.active_tab_pane_group().as_ref(ctx).left_panel_open && is_target_active {
-                    // No-op if we are forcing the target to open when it is already active.
-                    if !*force_open {
-                        self.toggle_left_panel(ctx);
                     }
-                } else {
-                    if !self.active_tab_pane_group().as_ref(ctx).left_panel_open {
-                        self.toggle_left_panel(ctx);
-                    }
-                    self.left_panel_view.update(ctx, |left_panel, ctx| {
-                        let action = match target_view {
-                            LeftPanelTargetView::FileTree => LeftPanelAction::ProjectExplorer,
-                            LeftPanelTargetView::CuteDrive => LeftPanelAction::ProjectExplorer,
-                        };
-                        left_panel.handle_action_with_force_open(&action, *force_open, ctx);
-                    });
+                    return;
                 }
+
+                // CuteDrive 目标维持原左栏行为（目录树已不在左栏）。
+                if !self.active_tab_pane_group().as_ref(ctx).left_panel_open {
+                    self.toggle_left_panel(ctx);
+                }
+                self.left_panel_view.update(ctx, |left_panel, ctx| {
+                    left_panel.handle_action_with_force_open(
+                        &LeftPanelAction::ProjectExplorer,
+                        *force_open,
+                        ctx,
+                    );
+                });
             }
             #[cfg(feature = "local_fs")]
             pane_group::Event::OpenFileWithTarget {
@@ -20444,13 +20514,6 @@ impl TypedActionView for Workspace {
                     return;
                 }
 
-                let file_tree_active = self
-                    .left_panel_view
-                    .read(ctx, |lp, _| lp.is_file_tree_active());
-                // let cute_drive_active = self
-                //     .left_panel_view
-                //     .read(ctx, |lp, _| lp.is_cute_drive_active());
-
                 self.toggle_left_panel(ctx);
 
                 let is_open = active_pane_group.read(ctx, |pg, _| pg.left_panel_open);
@@ -20459,8 +20522,6 @@ impl TypedActionView for Workspace {
                     self.left_panel_view.update(ctx, |left_panel, ctx| {
                         left_panel.focus_active_view_on_entry(ctx);
                     });
-
-                    if file_tree_active {}
                 }
             }
             ToggleRightPanel => {

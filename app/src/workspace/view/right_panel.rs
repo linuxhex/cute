@@ -1,14 +1,16 @@
+use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use cute_core::features::FeatureFlag;
 use cute_core::ui::Icon;
+use cute_core::ui::theme::color::internal_colors;
 use cute_util::path::LineAndColumnArg;
 use cuteui::elements::{
     resizable_state_handle, ChildAnchor, ChildView, Clipped, ConstrainedBox, Container,
-    CrossAxisAlignment, DragBarSide, Element, Empty, Flex, MainAxisAlignment, MainAxisSize,
-    MouseStateHandle, ParentElement, PositionedElementAnchor, Resizable, ResizableStateHandle,
-    Shrinkable, Text,
+    CornerRadius, CrossAxisAlignment, DragBarSide, Element, Empty, Flex, Hoverable, MainAxisAlignment,
+    MainAxisSize, MouseStateHandle, ParentElement, PositionedElementAnchor, Radius, Resizable,
+    ResizableStateHandle, Shrinkable, Text,
 };
 use cuteui::fonts::{Properties, Weight};
 use cuteui::keymap::EditableBinding;
@@ -25,6 +27,8 @@ use pathfinder_color::ColorU;
 use crate::ai::agent::AgentReviewCommentBatch;
 use crate::appearance::{Appearance, AppearanceEvent};
 use crate::code::buffer_location::LocalOrRemotePath;
+#[cfg(feature = "local_fs")]
+use crate::code::file_tree::{FileTreeEvent, FileTreeView};
 use crate::code_review::code_review_header::HEADER_BUTTON_PADDING;
 #[cfg(feature = "local_fs")]
 use crate::code_review::code_review_view::CodeReviewAction;
@@ -35,6 +39,8 @@ use crate::code_review::code_review_view::{
 use crate::code_review::diff_state::DiffStateModel;
 use crate::code_review::telemetry_event::CodeReviewContextDestination;
 use crate::local_storage_types::panel::{MAX_SIDEBAR_WIDTH_RATIO, MIN_SIDEBAR_WIDTH};
+#[cfg(feature = "local_fs")]
+use crate::pane_group::working_directories::WorkingDirectory;
 use crate::pane_group::pane::view::header::components::HEADER_EDGE_PADDING;
 use crate::pane_group::pane::view::header::PANE_HEADER_HEIGHT;
 use crate::pane_group::{
@@ -330,6 +336,20 @@ impl CodeReviewState {
     }
 }
 
+/// 右栏当前显示的标签：目录树（从左侧栏搬来）或 Code Review。
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum RightPanelActiveView {
+    #[default]
+    Directory,
+    CodeReview,
+}
+
+impl RightPanelActiveView {
+    pub fn is_directory(self) -> bool {
+        self == Self::Directory
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(not(feature = "local_fs"), allow(dead_code))]
 pub enum RightPanelAction {
@@ -340,15 +360,25 @@ pub enum RightPanelAction {
     },
     OpenRepository,
     ToggleMaximize,
+    ActivateTab(RightPanelActiveView),
 }
 
-#[derive(Clone, Debug)]
 #[cfg_attr(not(feature = "local_fs"), allow(dead_code))]
 pub enum RightPanelEvent {
     ToggleMaximize,
+    /// 目录树事件，转发给 Workspace 的 pane_group::Event 处理器。
+    #[cfg(feature = "local_fs")]
+    FileTree(crate::pane_group::Event),
     #[cfg(feature = "local_fs")]
     OpenFileWithTarget {
         path: PathBuf,
+        target: FileTarget,
+        line_col: Option<LineAndColumnArg>,
+    },
+    /// 目录树点击打开（本地或远程），对齐旧左栏语义。
+    #[cfg(feature = "local_fs")]
+    OpenLocationWithTarget {
+        location: LocalOrRemotePath,
         target: FileTarget,
         line_col: Option<LineAndColumnArg>,
     },
@@ -360,6 +390,31 @@ pub enum RightPanelEvent {
     OpenLspLogs {
         log_path: PathBuf,
     },
+}
+
+impl std::fmt::Debug for RightPanelEvent {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::ToggleMaximize => write!(f, "ToggleMaximize"),
+            #[cfg(feature = "local_fs")]
+            Self::FileTree(_) => write!(f, "FileTree(..)"),
+            #[cfg(feature = "local_fs")]
+            Self::OpenFileWithTarget { path, .. } => {
+                write!(f, "OpenFileWithTarget {{ path: {:?}, .. }}", path)
+            }
+            #[cfg(feature = "local_fs")]
+            Self::OpenLocationWithTarget { location, .. } => {
+                write!(f, "OpenLocationWithTarget {{ location: {:?}, .. }}", location)
+            }
+            Self::OpenFileInNewTab { path, .. } => {
+                write!(f, "OpenFileInNewTab {{ path: {:?}, .. }}", path)
+            }
+            #[cfg(not(target_family = "wasm"))]
+            Self::OpenLspLogs { log_path } => {
+                write!(f, "OpenLspLogs {{ log_path: {:?} }}", log_path)
+            }
+        }
+    }
 }
 
 pub struct RightPanelView {
@@ -377,6 +432,10 @@ pub struct RightPanelView {
     code_review_session_env: Option<CodeReviewSessionEnv>,
     is_agent_management_view_open: bool,
     panel_position: super::PanelPosition,
+    /// 当前标签（目录 / Code Review），默认 Directory。
+    active_tab: Cell<RightPanelActiveView>,
+    directory_tab_mouse_state: MouseStateHandle,
+    code_review_tab_mouse_state: MouseStateHandle,
 }
 
 impl RightPanelView {
@@ -472,7 +531,21 @@ impl RightPanelView {
             code_review_session_env: None,
             is_agent_management_view_open: false,
             panel_position: super::PanelPosition::Right,
+            active_tab: Cell::new(RightPanelActiveView::Directory),
+            directory_tab_mouse_state: Default::default(),
+            code_review_tab_mouse_state: Default::default(),
         }
+    }
+
+    pub fn active_tab(&self) -> RightPanelActiveView {
+        self.active_tab.get()
+    }
+
+    /// 显示右栏并切到指定标签（不改动 Code Review 的 repo 选择逻辑）。
+    pub fn show_tab(&mut self, tab: RightPanelActiveView, ctx: &mut ViewContext<Self>) {
+        self.active_tab.set(tab);
+        self.sync_file_tree_active_state(ctx);
+        ctx.notify();
     }
 
     pub fn set_agent_management_view_open(&mut self, is_open: bool, ctx: &mut ViewContext<Self>) {
@@ -526,6 +599,14 @@ impl RightPanelView {
         event: &WorkingDirectoriesEvent,
         ctx: &mut ViewContext<Self>,
     ) {
+        #[cfg(feature = "local_fs")]
+        if let WorkingDirectoriesEvent::DirectoriesChanged {
+            pane_group_id,
+            directories,
+        } = event
+        {
+            self.handle_file_tree_directories_changed(*pane_group_id, directories, ctx);
+        }
         match event {
             WorkingDirectoriesEvent::RepositoriesChanged {
                 pane_group_id,
@@ -590,6 +671,175 @@ impl RightPanelView {
         }
     }
 
+    /// 目录树数据接入（从左侧栏搬来）：DirectoriesChanged 时喂根目录、可见性与自动展开。
+    #[cfg(feature = "local_fs")]
+    fn handle_file_tree_directories_changed(
+        &mut self,
+        pane_group_id: EntityId,
+        directories: &[WorkingDirectory],
+        ctx: &mut ViewContext<Self>,
+    ) {
+        let Some(active_pane_group) = &self.active_pane_group else {
+            return;
+        };
+        if active_pane_group.id() != pane_group_id {
+            return;
+        }
+
+        let has_terminal_session = directories.iter().any(|dir| dir.terminal_id.is_some());
+        let local_paths: Vec<PathBuf> = directories
+            .iter()
+            .filter_map(|d| d.path.to_local_path().map(|p| p.to_path_buf()))
+            .collect();
+        let remote_repos: Vec<repo_metadata::RemoteRepositoryIdentifier> = directories
+            .iter()
+            .filter_map(|d| match &d.path {
+                LocalOrRemotePath::Remote(remote_path) => {
+                    Some(repo_metadata::RemoteRepositoryIdentifier::new(
+                        remote_path.host_id.clone(),
+                        remote_path.path.clone(),
+                    ))
+                }
+                _ => None,
+            })
+            .collect();
+
+        // 同名目录去重（按显示名），沿用左栏旧行为。
+        let mut seen_names: std::collections::HashSet<String> = Default::default();
+        let local_directories: Vec<PathBuf> = local_paths
+            .into_iter()
+            .filter(|path| {
+                let name = path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_else(|| path.display().to_string());
+                seen_names.insert(name)
+            })
+            .collect();
+
+        let is_visible = active_pane_group.as_ref(ctx).right_panel_open
+            && self.active_tab.get() == RightPanelActiveView::Directory;
+        let active_file_model = active_pane_group.as_ref(ctx).active_file_model().clone();
+        let file_tree_view = self.get_or_create_file_tree_view_for_pane_group(pane_group_id, ctx);
+        file_tree_view.update(ctx, |view, ctx| {
+            view.set_root_directories(local_directories, ctx);
+            view.set_remote_root_directories(&remote_repos, ctx);
+            view.set_has_terminal_session(has_terminal_session, ctx);
+            view.set_active_file_model(active_file_model, ctx);
+            view.set_is_active(is_visible, ctx);
+            if is_visible {
+                view.auto_expand_to_most_recent_directory(ctx);
+            }
+        });
+        ctx.notify();
+    }
+
+    #[cfg(feature = "local_fs")]
+    fn get_or_create_file_tree_view_for_pane_group(
+        &mut self,
+        pane_group_id: EntityId,
+        ctx: &mut ViewContext<Self>,
+    ) -> ViewHandle<FileTreeView> {
+        if let Some(view) = self
+            .working_directories_model
+            .as_ref(ctx)
+            .get_file_tree_view(pane_group_id)
+        {
+            return view;
+        }
+
+        let file_tree_view = ctx.add_typed_action_view(FileTreeView::new);
+
+        ctx.subscribe_to_view(&file_tree_view, |me, _, event, ctx| {
+            me.handle_file_tree_event(event, ctx);
+        });
+
+        self.working_directories_model.update(ctx, |model, _ctx| {
+            model.store_file_tree_view(pane_group_id, file_tree_view.clone());
+        });
+
+        file_tree_view
+    }
+
+    #[cfg(feature = "local_fs")]
+    fn handle_file_tree_event(&mut self, event: &FileTreeEvent, ctx: &mut ViewContext<Self>) {
+        use crate::pane_group;
+        match event {
+            FileTreeEvent::FileRenamed { old_path, new_path } => {
+                ctx.emit(RightPanelEvent::FileTree(pane_group::Event::FileRenamed {
+                    old_path: old_path.clone(),
+                    new_path: new_path.clone(),
+                }));
+            }
+            FileTreeEvent::FileDeleted { path } => {
+                ctx.emit(RightPanelEvent::FileTree(pane_group::Event::FileDeleted {
+                    path: path.clone(),
+                }));
+            }
+            FileTreeEvent::AttachAsContext { path } => {
+                ctx.emit(RightPanelEvent::FileTree(
+                    pane_group::Event::AttachPathAsContext { path: path.clone() },
+                ));
+            }
+            FileTreeEvent::OpenFile {
+                path,
+                target,
+                line_col,
+            } => {
+                ctx.emit(RightPanelEvent::OpenLocationWithTarget {
+                    location: path.clone(),
+                    target: target.clone(),
+                    line_col: *line_col,
+                });
+            }
+            FileTreeEvent::CDToDirectory { path } => {
+                ctx.emit(RightPanelEvent::FileTree(pane_group::Event::CDToDirectory {
+                    path: path.clone(),
+                }));
+            }
+            FileTreeEvent::OpenDirectoryInNewTab { path } => {
+                ctx.emit(RightPanelEvent::FileTree(
+                    pane_group::Event::OpenDirectoryInNewTab { path: path.clone() },
+                ));
+            }
+            FileTreeEvent::AddToWorkspace { path } => {
+                ctx.emit(RightPanelEvent::FileTree(
+                    pane_group::Event::AddToWorkspace { path: path.clone() },
+                ));
+            }
+        }
+    }
+
+    /// 把目录树的激活状态与右栏可见性/当前标签同步（不改动根目录数据）。
+    #[cfg(feature = "local_fs")]
+    fn sync_file_tree_active_state(&self, ctx: &mut ViewContext<Self>) {
+        let Some(pane_group) = &self.active_pane_group else {
+            return;
+        };
+        let pane_group_id = pane_group.id();
+        let Some(file_tree_view) = self
+            .working_directories_model
+            .as_ref(ctx)
+            .get_file_tree_view(pane_group_id)
+        else {
+            return;
+        };
+        let is_visible =
+            pane_group.as_ref(ctx).right_panel_open && self.active_tab.get().is_directory();
+        file_tree_view.update(ctx, |view, ctx| {
+            view.set_is_active(is_visible, ctx);
+        });
+    }
+
+    /// 面板关闭或切走 Directory tab 时让树停止订阅，避免后台刷新。
+    #[cfg(not(feature = "local_fs"))]
+    fn sync_file_tree_active_state(&self, _ctx: &mut ViewContext<Self>) {}
+
+    /// 供 workspace 在右栏显隐变化时调用。
+    pub fn on_right_panel_visibility_changed(&self, ctx: &mut ViewContext<Self>) {
+        self.sync_file_tree_active_state(ctx);
+    }
+
     pub fn set_active_pane_group(
         &mut self,
         pane_group: ViewHandle<PaneGroup>,
@@ -607,7 +857,42 @@ impl RightPanelView {
             }
         });
 
+        // 切换 tab 时让旧 pane group 的目录树停止订阅（所有权仍按 pane_group_id 缓存）。
+        #[cfg(feature = "local_fs")]
+        if let Some(old) = &self.active_pane_group {
+            let old_id = old.id();
+            if old_id != pane_group.id() {
+                if let Some(view) = self
+                    .working_directories_model
+                    .as_ref(ctx)
+                    .get_file_tree_view(old_id)
+                {
+                    view.update(ctx, |view, ctx| {
+                        view.set_is_active(false, ctx);
+                    });
+                }
+            }
+        }
+
         self.active_pane_group = Some(pane_group);
+
+        // 为新 pane group 接上目录树（读取模型当前目录快照）。
+        #[cfg(feature = "local_fs")]
+        {
+            let new_pane_group_id = self
+                .active_pane_group
+                .as_ref()
+                .expect("active_pane_group just set")
+                .id();
+            let directories: Vec<WorkingDirectory> =
+                working_directories_model.read(ctx, |model, _| {
+                    model
+                        .most_recent_directories_for_pane_group(new_pane_group_id)
+                        .map(|dirs| dirs.collect())
+                        .unwrap_or_default()
+                });
+            self.handle_file_tree_directories_changed(new_pane_group_id, &directories, ctx);
+        }
 
         if let Some(state) = &mut self.code_review_state {
             let (active_repositories, saved_selection) =
@@ -810,8 +1095,130 @@ impl RightPanelView {
         .finish()
     }
 
+    /// 双标签切换条（目录 / Code Review）+ close 按钮，对齐 panel 顶栏语言。
+    fn render_tab_header(&self, appearance: &Appearance, app: &AppContext) -> Box<dyn Element> {
+        let theme = appearance.theme();
+        let active_fg = theme.foreground().into_solid();
+        let inactive_fg = theme.sub_text_color(theme.background()).into_solid();
+
+        let tab = |label: &'static str,
+                   view: RightPanelActiveView,
+                   mouse_state: MouseStateHandle| {
+            let is_active = self.active_tab.get() == view;
+            let fg = if is_active { active_fg } else { inactive_fg };
+            Hoverable::new(mouse_state.clone(), move |state| {
+                let hovered = state.is_hovered() || state.is_clicked();
+                let mut container = Container::new(
+                    Text::new_inline(label, appearance.ui_font_family(), 12.)
+                        .with_style(Properties::default().weight(if is_active {
+                            Weight::Semibold
+                        } else {
+                            Weight::default()
+                        }))
+                        .with_color(fg.into())
+                        .finish(),
+                )
+                .with_padding_left(10.)
+                .with_padding_right(10.)
+                .with_padding_top(4.)
+                .with_padding_bottom(4.)
+                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(4.)));
+                if is_active {
+                    container = container.with_background(internal_colors::fg_overlay_2(theme));
+                } else if hovered {
+                    container = container.with_background(internal_colors::fg_overlay_1(theme));
+                }
+                container.finish()
+            })
+            .on_click(move |ctx, _, _| {
+                ctx.dispatch_typed_action(RightPanelAction::ActivateTab(view))
+            })
+            .finish()
+        };
+
+        let close_button = self.close_button(appearance, app);
+
+        Container::new(
+            ConstrainedBox::new(
+                Flex::row()
+                    .with_child(tab("目录", RightPanelActiveView::Directory, self.directory_tab_mouse_state.clone()))
+                    .with_child(
+                        Container::new(
+                            tab(
+                                "Code Review",
+                                RightPanelActiveView::CodeReview,
+                                self.code_review_tab_mouse_state.clone(),
+                            ),
+                        )
+                        .with_margin_left(6.)
+                        .finish(),
+                    )
+                    .with_child(Box::new(Shrinkable::new(1.0, Empty::new().finish())))
+                    .with_child(close_button)
+                    .with_main_axis_alignment(MainAxisAlignment::Start)
+                    .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                    .finish(),
+            )
+            .with_height(PANE_HEADER_HEIGHT)
+            .finish(),
+        )
+        .with_padding_left(HEADER_EDGE_PADDING)
+        .with_padding_right(HEADER_EDGE_PADDING)
+        .finish()
+    }
+
+    /// Directory tab：挂 per-pane-group 的 FileTreeView（同一 handle 一帧只挂这一处）。
+    #[cfg(feature = "local_fs")]
+    fn render_directory_tab(&self, app: &AppContext) -> Option<Box<dyn Element>> {
+        let pane_group = self.active_pane_group.as_ref()?;
+        let file_tree_view = self
+            .working_directories_model
+            .as_ref(app)
+            .get_file_tree_view(pane_group.id())?;
+        Some(
+            Shrinkable::new(1.0, ChildView::new(&file_tree_view).finish())
+                .finish(),
+        )
+    }
+
+    #[cfg(not(feature = "local_fs"))]
+    fn render_directory_tab(&self, _app: &AppContext) -> Option<Box<dyn Element>> {
+        None
+    }
+
     fn render_panel_content(&self, app: &AppContext) -> Box<dyn Element> {
         let appearance = Appearance::as_ref(app);
+
+        // Directory tab：右栏打开且当前标签是目录时显示文件树。
+        if self.active_tab.get().is_directory() {
+            let header = self.render_tab_header(appearance, app);
+            if let Some(tree) = self.render_directory_tab(app) {
+                return Flex::column().with_child(header).with_child(tree).finish();
+            }
+            let body = Shrinkable::new(
+                1.0,
+                Container::new(
+                    Text::new_inline(
+                        "暂无可展示的目录".to_string(),
+                        appearance.ui_font_family(),
+                        appearance.ui_font_size(),
+                    )
+                    .with_color(
+                        appearance
+                            .theme()
+                            .sub_text_color(appearance.theme().background())
+                            .into(),
+                    )
+                    .finish(),
+                )
+                .with_padding_left(16.)
+                .with_padding_top(12.)
+                .finish(),
+            )
+            .finish();
+            return Flex::column().with_child(header).with_child(body).finish();
+        }
+
         let close_button = self.close_button(appearance, app);
 
         let Some(state) = &self.code_review_state else {
@@ -1811,6 +2218,9 @@ impl TypedActionView for RightPanelView {
                         });
                     }
                 }
+            }
+            RightPanelAction::ActivateTab(tab) => {
+                self.show_tab(*tab, ctx);
             }
         }
     }

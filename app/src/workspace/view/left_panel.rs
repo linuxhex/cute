@@ -1,44 +1,44 @@
-use std::collections::HashSet;
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
-use cute_core::ui::theme::color::internal_colors;
+use cute_agent_group::contract::color_for_identity;
+use cute_agent_group::{Group, Role, RoleColor};
 use cute_core::ui::Icon;
+use cute_core::ui::theme::{Fill, color::internal_colors};
 use cute_util::path::LineAndColumnArg;
+use cuteui::assets::asset_cache::AssetSource;
 use cuteui::elements::{
-    resizable_state_handle, ChildView, ConstrainedBox, Container, CrossAxisAlignment, DragBarSide,
-    Element, Empty, Flex, MainAxisAlignment, MainAxisSize, MouseStateHandle, ParentElement,
-    Resizable, ResizableStateHandle, Shrinkable,
+    Align, Border, CacheOption, ChildAnchor, ChildView, ConstrainedBox, Container, CornerRadius,
+    CrossAxisAlignment, DragBarSide, Element, Empty, Flex, Hoverable, Image,
+    MainAxisSize, MouseState, MouseStateHandle, OffsetPositioning, ParentAnchor, ParentElement,
+    ParentOffsetBounds, Radius, Resizable, ResizableStateHandle, Shrinkable, Stack, Text,
+    resizable_state_handle,
 };
+use cuteui::fonts::{Properties, Weight};
 use cuteui::platform::Cursor;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use cuteui::{
     AppContext, Entity, FocusContext, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle, WeakViewHandle,
 };
+use pathfinder_color::ColorU;
+use pathfinder_geometry::vector::Vector2F;
 
 use crate::appearance::Appearance;
 use crate::code::buffer_location::LocalOrRemotePath;
-#[cfg(feature = "local_fs")]
-use crate::code::file_tree::FileTreeEvent;
-use crate::code::file_tree::FileTreeView;
 use crate::coding_panel_enablement_state::CodingPanelEnablementState;
+use crate::editor::{EditorOptions, EditorView, Event as EditorEvent, TextOptions};
 use crate::local_storage_types::panel::{MAX_SIDEBAR_WIDTH_RATIO, MIN_SIDEBAR_WIDTH};
-use crate::pane_group::pane::view::header::components::HEADER_EDGE_PADDING;
-use crate::pane_group::pane::view::header::PANE_HEADER_HEIGHT;
 use crate::pane_group::working_directories::WorkingDirectory;
-use crate::pane_group::{
-    PaneGroup, WorkingDirectoriesEvent, WorkingDirectoriesModel, {self},
-};
+use crate::pane_group::{PaneGroup, WorkingDirectoriesEvent, WorkingDirectoriesModel};
 use crate::settings_view::keybindings::{KeybindingChangedEvent, KeybindingChangedNotifier};
 use crate::terminal::resizable_data::{ModalType, ResizableData};
-use crate::ui_components::buttons::{icon_button, icon_button_with_color};
-use crate::ui_components::icons;
 use crate::util::bindings::keybinding_name_to_display_string;
 #[cfg(feature = "local_fs")]
 use crate::util::file::external_editor::EditorSettings;
+use crate::util::openable_file_type::FileTarget;
 #[cfg(feature = "local_fs")]
 use crate::util::openable_file_type::resolve_file_target_with_editor_choice;
-use crate::util::openable_file_type::FileTarget;
 use crate::workspace::view::global_search::view::{
     Event as GlobalSearchViewEvent, GlobalSearchEntryFocus, GlobalSearchView,
 };
@@ -46,13 +46,6 @@ use crate::workspace::view::{
     LEFT_PANEL_GLOBAL_SEARCH_BINDING_NAME, LEFT_PANEL_PROJECT_EXPLORER_BINDING_NAME,
     OPEN_GLOBAL_SEARCH_BINDING_NAME, TOGGLE_PROJECT_EXPLORER_BINDING_NAME,
 };
-use crate::workspace::WorkspaceAction;
-
-#[derive(Default)]
-struct MouseStateHandles {
-    project_explorer_button: MouseStateHandle,
-    global_search_button: MouseStateHandle,
-}
 
 #[derive(Clone, Debug)]
 pub enum LeftPanelAction {
@@ -62,8 +55,6 @@ pub enum LeftPanelAction {
 
 #[allow(clippy::large_enum_variant)]
 pub enum LeftPanelEvent {
-    #[cfg_attr(not(feature = "local_fs"), allow(dead_code))]
-    FileTree(pane_group::Event),
     #[cfg_attr(not(feature = "local_fs"), allow(dead_code))]
     OpenFileWithTarget {
         location: LocalOrRemotePath,
@@ -105,8 +96,6 @@ mod active_view_state {
         left_panel.active_view.0 = new_view;
         left_panel.update_button_active_states();
         ctx.notify();
-
-        left_panel.update_active_file_tree_subscription_state(ctx);
     }
 }
 
@@ -130,8 +119,6 @@ pub struct ToolbeltButtonConfig {
 
 pub struct LeftPanelView {
     resizable_state_handle: ResizableStateHandle,
-    mouse_state_handles: MouseStateHandles,
-    close_button_mouse_state: MouseStateHandle,
     active_view: active_view_state::ActiveViewState,
     toolbelt_buttons: Vec<ToolbeltButtonConfig>,
     active_pane_group: Option<WeakViewHandle<PaneGroup>>,
@@ -139,6 +126,11 @@ pub struct LeftPanelView {
     working_directories_model: ModelHandle<WorkingDirectoriesModel>,
     is_agent_management_view_open: bool,
     panel_position: super::PanelPosition,
+    /// 名单搜索行（panel ob-searchrow）：单行输入 + ＋ 新建按钮。
+    roster_filter_editor: ViewHandle<EditorView>,
+    roster_add_button_mouse_state: MouseStateHandle,
+    /// 当前过滤词，随输入实时刷新；`render(&self)` 只读故用 RefCell 内部可变。
+    roster_query: RefCell<String>,
 }
 
 fn toolbelt_tooltip_keybinding(binding_names: &[&'static str], app: &AppContext) -> Option<String> {
@@ -213,66 +205,56 @@ impl LeftPanelView {
                 if active_pane_group.id() != *pane_group_id {
                     return;
                 }
-                let has_terminal_session = directories.iter().any(|dir| dir.terminal_id.is_some());
 
-                // Split directories into local and remote.
+                // Update GlobalSearchView root directories (local only). 目录树喂数据
+                // 已归右栏，左栏只维护 GlobalSearch。
                 let local_paths: Vec<PathBuf> = directories
                     .iter()
                     .filter_map(|d| d.path.to_local_path().map(|p| p.to_path_buf()))
                     .collect();
-                #[allow(unused_variables)]
-                let remote_repos: Vec<repo_metadata::RemoteRepositoryIdentifier> = directories
-                    .iter()
-                    .filter_map(|d| match &d.path {
-                        LocalOrRemotePath::Remote(remote_path) => {
-                            Some(repo_metadata::RemoteRepositoryIdentifier::new(
-                                remote_path.host_id.clone(),
-                                remote_path.path.clone(),
-                            ))
-                        }
-                        _ => None,
-                    })
-                    .collect();
-
-                // Update GlobalSearchView root directories (local only).
                 let global_search_view =
                     me.get_or_create_global_search_view_for_pane_group(active_pane_group.id(), ctx);
                 global_search_view.update(ctx, |view, view_ctx| {
                     view.set_root_directories(local_paths.clone(), view_ctx);
                 });
 
-                // Directories are already in display order (most recent first) from the model
-                let local_directories = deduplicate_by_directory_name(local_paths);
-                let file_tree_view =
-                    me.get_or_create_file_tree_view_for_pane_group(active_pane_group.id(), ctx);
+                ctx.notify();
+            }
+        });
 
-                let is_visible =
-                    active_pane_group.as_ref(ctx).left_panel_open && me.is_file_tree_active();
-                file_tree_view.update(ctx, |view, ctx| {
-                    view.set_root_directories(local_directories, ctx);
-                    #[cfg(feature = "local_fs")]
-                    view.set_remote_root_directories(&remote_repos, ctx);
-                    view.set_has_terminal_session(has_terminal_session, ctx);
-                    view.set_is_active(is_visible, ctx);
-
-                    if is_visible {
-                        view.auto_expand_to_most_recent_directory(ctx);
-                    }
-                });
+        let roster_filter_editor = ctx.add_typed_action_view(|ctx| {
+            let appearance = Appearance::as_ref(ctx);
+            let options = EditorOptions {
+                text: TextOptions::ui_text(Some(14.), appearance),
+                select_all_on_focus: true,
+                clear_selections_on_blur: true,
+                autogrow: true,
+                single_line: true,
+                ..Default::default()
+            };
+            let mut editor = EditorView::new(options, ctx);
+            editor.set_placeholder_text("搜索", ctx);
+            editor
+        });
+        ctx.subscribe_to_view(&roster_filter_editor, |me, _, event, ctx| {
+            if matches!(event, EditorEvent::Edited(_)) {
+                let text = me.roster_filter_editor.read(ctx, |ed, ctx| ed.buffer_text(ctx));
+                *me.roster_query.borrow_mut() = text;
                 ctx.notify();
             }
         });
 
         let mut view = Self {
             resizable_state_handle,
-            mouse_state_handles: Default::default(),
-            close_button_mouse_state: Default::default(),
             active_view: active_view_state::new(active_view),
             toolbelt_buttons,
             active_pane_group: None,
             working_directories_model,
             is_agent_management_view_open: false,
             panel_position: super::PanelPosition::Left,
+            roster_filter_editor,
+            roster_add_button_mouse_state: Default::default(),
+            roster_query: RefCell::new(String::new()),
         };
         view.update_button_active_states();
 
@@ -396,33 +378,6 @@ impl LeftPanelView {
         global_search_view
     }
 
-    fn get_or_create_file_tree_view_for_pane_group(
-        &mut self,
-        pane_group_id: cuteui::EntityId,
-        ctx: &mut ViewContext<Self>,
-    ) -> ViewHandle<FileTreeView> {
-        if let Some(view) = self
-            .working_directories_model
-            .as_ref(ctx)
-            .get_file_tree_view(pane_group_id)
-        {
-            return view;
-        }
-
-        let file_tree_view = ctx.add_typed_action_view(FileTreeView::new);
-
-        #[cfg(feature = "local_fs")]
-        ctx.subscribe_to_view(&file_tree_view, |me, _, event, ctx| {
-            me.handle_file_tree_event(event, ctx);
-        });
-
-        self.working_directories_model.update(ctx, |model, _ctx| {
-            model.store_file_tree_view(pane_group_id, file_tree_view.clone());
-        });
-
-        file_tree_view
-    }
-
     pub fn active_global_search_view(
         &self,
         app: &AppContext,
@@ -437,34 +392,8 @@ impl LeftPanelView {
             .get_global_search_view(pane_group_id)
     }
 
-    fn active_file_tree_view(&self, app: &AppContext) -> Option<ViewHandle<FileTreeView>> {
-        let pane_group_id = self
-            .active_pane_group
-            .as_ref()
-            .and_then(|pane_group| pane_group.upgrade(app))
-            .map(|pane_group| pane_group.id())?;
-        self.working_directories_model
-            .as_ref(app)
-            .get_file_tree_view(pane_group_id)
-    }
-
     pub fn active_view(&self) -> ToolPanelView {
         self.active_view.get()
-    }
-
-    pub fn is_file_tree_active(&self) -> bool {
-        self.active_view.get() == ToolPanelView::ProjectExplorer
-    }
-
-    pub(crate) fn auto_expand_active_file_tree_to_most_recent_directory(
-        &mut self,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        if let Some(file_tree_view) = self.active_file_tree_view(ctx) {
-            file_tree_view.update(ctx, |view, ctx| {
-                view.auto_expand_to_most_recent_directory(ctx);
-            });
-        }
     }
 
     pub fn restore_active_view_from_snapshot(
@@ -484,19 +413,9 @@ impl LeftPanelView {
     ) {
         let pane_group_id = pane_group.id();
 
-        let previous_pane_group_id = self
-            .active_pane_group
-            .as_ref()
-            .and_then(|pane_group| pane_group.upgrade(ctx))
-            .map(|pane_group| pane_group.id());
-
+        // 目录树的所有权已搬到右栏（Directory tab）；左栏不再创建/喂数据/激活文件树，
+        // 只保留名单 + 搜索行。这里仅记录 active pane group 供 GlobalSearch 与过滤使用。
         self.active_pane_group = Some(pane_group.downgrade());
-
-        if let Some(previous_pane_group_id) = previous_pane_group_id {
-            if previous_pane_group_id != pane_group_id {
-                self.deactivate_file_tree_view_for_pane_group(previous_pane_group_id, ctx);
-            }
-        }
 
         // Query the current state from the model
         let active_directories: Vec<WorkingDirectory> =
@@ -506,27 +425,11 @@ impl LeftPanelView {
                     .map(|dirs| dirs.collect())
                     .unwrap_or_default()
             });
-        let has_terminal_session = active_directories
-            .iter()
-            .any(|dir| dir.terminal_id.is_some());
 
         // Split directories into local and remote.
         let local_paths: Vec<PathBuf> = active_directories
             .iter()
             .filter_map(|d| d.path.to_local_path().map(|p| p.to_path_buf()))
-            .collect();
-        #[allow(unused_variables)]
-        let remote_repos: Vec<repo_metadata::RemoteRepositoryIdentifier> = active_directories
-            .iter()
-            .filter_map(|d| match &d.path {
-                LocalOrRemotePath::Remote(remote_path) => {
-                    Some(repo_metadata::RemoteRepositoryIdentifier::new(
-                        remote_path.host_id.clone(),
-                        remote_path.path.clone(),
-                    ))
-                }
-                _ => None,
-            })
             .collect();
 
         // Update GlobalSearchView root directories (local only).
@@ -536,27 +439,6 @@ impl LeftPanelView {
             view.set_root_directories(local_paths.clone(), view_ctx);
         });
 
-        let local_directories = deduplicate_by_directory_name(local_paths);
-        let active_file_model = pane_group.as_ref(ctx).active_file_model().clone();
-
-        let file_tree_view = self.get_or_create_file_tree_view_for_pane_group(pane_group_id, ctx);
-        let left_panel_open = pane_group.as_ref(ctx).left_panel_open;
-        let is_visible = left_panel_open && self.is_file_tree_active();
-        file_tree_view.update(ctx, |view, ctx| {
-            view.set_root_directories(local_directories, ctx);
-            #[cfg(feature = "local_fs")]
-            view.set_remote_root_directories(&remote_repos, ctx);
-            view.set_has_terminal_session(has_terminal_session, ctx);
-            view.set_active_file_model(active_file_model, ctx);
-            view.set_is_active(is_visible, ctx);
-
-            if is_visible {
-                view.auto_expand_to_most_recent_directory(ctx);
-            }
-        });
-
-        self.on_left_panel_visibility_changed(left_panel_open, ctx);
-
         ctx.notify();
     }
 
@@ -565,14 +447,7 @@ impl LeftPanelView {
         enablement: CodingPanelEnablementState,
         ctx: &mut ViewContext<Self>,
     ) {
-        #[cfg(feature = "local_fs")]
-        {
-            if let Some(file_tree_view) = self.active_file_tree_view(ctx) {
-                file_tree_view.update(ctx, |view, ctx| {
-                    view.set_enablement_state(enablement, ctx);
-                });
-            }
-        }
+        // 文件树的 enablement 现由右栏负责；左栏只维护 GlobalSearch。
 
         if let Some(global_search_view) = self.active_global_search_view(ctx) {
             global_search_view.update(ctx, |view, view_ctx| {
@@ -584,12 +459,7 @@ impl LeftPanelView {
     pub fn focus_active_view_on_entry(&mut self, ctx: &mut ViewContext<Self>) {
         match self.active_view.get() {
             ToolPanelView::ProjectExplorer => {
-                if let Some(file_tree_view) = self.active_file_tree_view(ctx) {
-                    file_tree_view.update(ctx, |view, ctx| {
-                        view.on_left_panel_focused(ctx);
-                    });
-                    ctx.focus(&file_tree_view);
-                }
+                // 名单列无独立可聚焦视图（目录树已归右栏）；进入即保持面板可见即可。
             }
             ToolPanelView::GlobalSearch { entry_focus } => {
                 if let Some(global_search_view) = self.active_global_search_view(ctx) {
@@ -652,52 +522,28 @@ impl LeftPanelView {
         }
     }
 
-    #[cfg(feature = "local_fs")]
-    fn handle_file_tree_event(&mut self, event: &FileTreeEvent, ctx: &mut ViewContext<Self>) {
-        match event {
-            FileTreeEvent::FileRenamed { old_path, new_path } => {
-                ctx.emit(LeftPanelEvent::FileTree(pane_group::Event::FileRenamed {
-                    old_path: old_path.clone(),
-                    new_path: new_path.clone(),
-                }));
-            }
-            FileTreeEvent::FileDeleted { path } => {
-                ctx.emit(LeftPanelEvent::FileTree(pane_group::Event::FileDeleted {
-                    path: path.clone(),
-                }));
-            }
-            FileTreeEvent::AttachAsContext { path } => {
-                ctx.emit(LeftPanelEvent::FileTree(
-                    pane_group::Event::AttachPathAsContext { path: path.clone() },
-                ));
-            }
-            FileTreeEvent::OpenFile {
-                path,
-                target,
-                line_col,
-            } => {
-                ctx.emit(LeftPanelEvent::OpenFileWithTarget {
-                    location: path.clone(),
-                    target: target.clone(),
-                    line_col: *line_col,
-                });
-            }
-            FileTreeEvent::CDToDirectory { path } => {
-                ctx.emit(LeftPanelEvent::FileTree(pane_group::Event::CDToDirectory {
-                    path: path.clone(),
-                }));
-            }
-            FileTreeEvent::OpenDirectoryInNewTab { path } => {
-                ctx.emit(LeftPanelEvent::FileTree(
-                    pane_group::Event::OpenDirectoryInNewTab { path: path.clone() },
-                ));
-            }
-            FileTreeEvent::AddToWorkspace { path } => {
-                ctx.emit(LeftPanelEvent::FileTree(
-                    pane_group::Event::AddToWorkspace { path: path.clone() },
-                ));
-            }
+    /// 名单数据：角色/群来自 `data_dir()/agent_group/{roles,groups}` 的 `.md` 载体
+    /// （U4b 的文件式契约就是生产者——没有文件即空名单，不编造样例数据）。
+    /// 被拒文件必须可见（R-3）：逐条 warn + 汇总，否则「三个文件里有一个没加载」是静默失败。
+    fn load_roster(app: &AppContext) -> (Vec<Role>, Vec<Group>) {
+        let _ = app;
+        let roles = crate::ai::agent_group::roles_dir();
+        let groups = crate::ai::agent_group::groups_dir();
+        let roles_outcome = cute_agent_group::roles_file::load_roles_dir(&roles);
+        for error in &roles_outcome.errors {
+            log::warn!("角色文件未加载 {}：{}", error.path.display(), error.reason);
         }
+        if !roles_outcome.errors.is_empty() {
+            log::warn!("角色名单：{}", roles_outcome.summary());
+        }
+        let groups_outcome = cute_agent_group::groups_file::load_groups_dir(&groups);
+        for error in &groups_outcome.errors {
+            log::warn!("群文件未加载 {}：{}", error.path.display(), error.reason);
+        }
+        if !groups_outcome.errors.is_empty() {
+            log::warn!("群名单：{}", groups_outcome.summary());
+        }
+        (roles_outcome.roles, groups_outcome.groups)
     }
 }
 
@@ -706,42 +552,6 @@ impl Entity for LeftPanelView {
 }
 
 impl LeftPanelView {
-    fn close_button(&self, appearance: &Appearance, app: &AppContext) -> Box<dyn Element> {
-        let ui_builder = appearance.ui_builder().clone();
-        let tooltip_keybinding =
-            keybinding_name_to_display_string("workspace:toggle_left_panel", app);
-
-        let tooltip = if let Some(keybinding) = tooltip_keybinding {
-            ui_builder
-                .tool_tip_with_sublabel("Close panel".to_string(), keybinding)
-                .build()
-                .finish()
-        } else {
-            ui_builder
-                .tool_tip("Close panel".to_string())
-                .build()
-                .finish()
-        };
-
-        let icon_color = appearance
-            .theme()
-            .sub_text_color(appearance.theme().background());
-        icon_button_with_color(
-            appearance,
-            icons::Icon::X,
-            false,
-            self.close_button_mouse_state.clone(),
-            icon_color,
-        )
-        .with_tooltip(move || tooltip)
-        .build()
-        .on_click(move |ctx, _, _| {
-            ctx.dispatch_typed_action(WorkspaceAction::ToggleLeftPanel);
-        })
-        .with_cursor(Cursor::PointingHand)
-        .finish()
-    }
-
     fn update_button_active_states(&mut self) {
         for button in &mut self.toolbelt_buttons {
             button.render_with_active_state = match &button.action {
@@ -754,72 +564,6 @@ impl LeftPanelView {
             };
         }
     }
-
-    fn render_button(
-        button_config: &ToolbeltButtonConfig,
-        mouse_state: MouseStateHandle,
-        appearance: &Appearance,
-    ) -> Box<dyn Element> {
-        let action = button_config.action.clone();
-        let ui_builder = appearance.ui_builder().clone();
-        let tooltip_keybinding = button_config.tooltip_keybinding.clone();
-
-        let icon_color = if button_config.render_with_active_state {
-            appearance.theme().foreground().into_solid()
-        } else {
-            appearance
-                .theme()
-                .sub_text_color(appearance.theme().background())
-                .into_solid()
-        };
-
-        let tooltip = if let Some(keybinding) = tooltip_keybinding {
-            ui_builder
-                .tool_tip_with_sublabel(button_config.tooltip_text.clone(), keybinding)
-                .build()
-                .finish()
-        } else {
-            ui_builder
-                .tool_tip(button_config.tooltip_text.clone())
-                .build()
-                .finish()
-        };
-
-        let icon = if button_config.render_with_active_state {
-            button_config.active_icon.unwrap_or(button_config.icon)
-        } else {
-            button_config.icon
-        };
-
-        icon_button(
-            appearance,
-            icon,
-            button_config.render_with_active_state,
-            mouse_state.clone(),
-        )
-        .with_tooltip(move || tooltip)
-        .with_style(UiComponentStyles {
-            font_color: Some(icon_color),
-            height: Some(24.),
-            width: Some(24.),
-            padding: Some(Coords::uniform(4.)),
-            ..Default::default()
-        })
-        .with_active_styles(UiComponentStyles {
-            font_color: Some(icon_color),
-            height: Some(24.),
-            width: Some(24.),
-            padding: Some(Coords::uniform(4.)),
-            background: Some(internal_colors::fg_overlay_3(appearance.theme()).into()),
-            ..Default::default()
-        })
-        .build()
-        .on_click(move |ctx, _, _| {
-            ctx.dispatch_typed_action(action.clone());
-        })
-        .with_cursor(Cursor::PointingHand)
-        .finish()
-    }
 }
 
 impl LeftPanelView {
@@ -831,10 +575,9 @@ impl LeftPanelView {
     ) {
         match action {
             LeftPanelAction::ProjectExplorer => {
+                // 目录树已迁至右栏，此处仅切到名单视图；force_open 对 ProjectExplorer 无副作用。
+                let _ = force_open;
                 active_view_state::set(self, ToolPanelView::ProjectExplorer, ctx);
-                if force_open {
-                } else {
-                }
             }
             LeftPanelAction::GlobalSearch { entry_focus } => {
                 let was_active = self.active_view.get()
@@ -856,48 +599,9 @@ impl LeftPanelView {
     pub fn on_left_panel_visibility_changed(
         &self,
         _is_now_open: bool,
-        ctx: &mut ViewContext<Self>,
+        _ctx: &mut ViewContext<Self>,
     ) {
-        self.update_active_file_tree_subscription_state(ctx);
-    }
-
-    fn deactivate_file_tree_view_for_pane_group(
-        &self,
-        pane_group_id: cuteui::EntityId,
-        ctx: &mut ViewContext<Self>,
-    ) {
-        if let Some(view) = self
-            .working_directories_model
-            .as_ref(ctx)
-            .get_file_tree_view(pane_group_id)
-        {
-            view.update(ctx, |view, ctx| {
-                view.set_is_active(false, ctx);
-            });
-        }
-    }
-
-    fn update_active_file_tree_subscription_state(&self, ctx: &mut ViewContext<Self>) {
-        let Some(active_pane_group) = self
-            .active_pane_group
-            .as_ref()
-            .and_then(|pane_group| pane_group.upgrade(ctx))
-        else {
-            return;
-        };
-
-        let is_visible = active_pane_group.as_ref(ctx).left_panel_open
-            && self.active_view.get() == ToolPanelView::ProjectExplorer;
-
-        if let Some(file_tree_view) = self
-            .working_directories_model
-            .as_ref(ctx)
-            .get_file_tree_view(active_pane_group.id())
-        {
-            file_tree_view.update(ctx, |view, ctx| {
-                view.set_is_active(is_visible, ctx);
-            });
-        }
+        // 目录树已归右栏，左栏显隐不再需要联动文件树订阅状态。
     }
 }
 
@@ -919,9 +623,7 @@ impl View for LeftPanelView {
         if focus_ctx.is_self_focused() {
             match self.active_view.get() {
                 ToolPanelView::ProjectExplorer => {
-                    if let Some(view) = self.active_file_tree_view(ctx) {
-                        ctx.focus(&view);
-                    }
+                    // 名单列无可聚焦视图（目录树已归右栏），不抢焦点。
                 }
                 ToolPanelView::GlobalSearch { .. } => {
                     if let Some(view) = self.active_global_search_view(ctx) {
@@ -935,44 +637,20 @@ impl View for LeftPanelView {
     fn render(&self, app: &AppContext) -> Box<dyn Element> {
         let appearance = Appearance::as_ref(app);
 
-        let mouse_state_handles = vec![
-            self.mouse_state_handles.project_explorer_button.clone(),
-            self.mouse_state_handles.global_search_button.clone(),
-        ];
-
-        // If there is only one button in the toolbelt row,
-        // there is no need to show it as it's a bit redundant.
-        let toolbelt_button_row = if self.toolbelt_buttons.len() > 1 {
-            Some(
-                Flex::row()
-                    .with_cross_axis_alignment(CrossAxisAlignment::Center)
-                    .with_spacing(4.0)
-                    .with_children(self.toolbelt_buttons.iter().zip(&mouse_state_handles).map(
-                        |(button_config, mouse_state)| {
-                            Self::render_button(button_config, mouse_state.clone(), appearance)
-                        },
-                    ))
-                    .with_main_axis_size(MainAxisSize::Min)
-                    .finish(),
-            )
-        } else {
-            None
-        };
-
         let content_area: Box<dyn Element> = match self.active_view.get() {
             ToolPanelView::ProjectExplorer => {
-                if let Some(file_tree_view) = self.active_file_tree_view(app) {
-                    Shrinkable::new(
-                        1.0,
-                        Container::new(ChildView::new(&file_tree_view).finish())
-                            .with_padding_left(2.)
-                            .with_padding_right(2.)
-                            .finish(),
-                    )
+                // 名单 = 角色区 + 群区（panel SidebarLists 的 roster 语言），文件载体为真源。
+                // panel 的列顶是搜索行（🔍 输入 ＋），目录树已搬到右栏，这里只留名单。
+                let query = self.roster_query.borrow().clone();
+                let (roles, groups) = Self::load_roster(app);
+                let roster = render_roster(&roles, &groups, app, appearance, &query);
+                let search_row = self.render_search_row(appearance);
+
+                Flex::column()
+                    .with_child(search_row)
+                    .with_child(Shrinkable::new(1.0, roster).finish())
+                    .with_main_axis_size(MainAxisSize::Max)
                     .finish()
-                } else {
-                    Shrinkable::new(1.0, Container::new(Empty::new().finish()).finish()).finish()
-                }
             }
             ToolPanelView::GlobalSearch { .. } => {
                 if let Some(global_search_view) = self.active_global_search_view(app) {
@@ -988,33 +666,8 @@ impl View for LeftPanelView {
         };
 
         let panel_content = Container::new({
-            let column = Flex::column();
-
-            let header_left = if let Some(row) = toolbelt_button_row {
-                row
-            } else {
-                Flex::row().finish()
-            };
-
-            let header_row = Container::new(
-                ConstrainedBox::new(
-                    Flex::row()
-                        .with_main_axis_size(MainAxisSize::Max)
-                        .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
-                        .with_cross_axis_alignment(CrossAxisAlignment::Center)
-                        .with_child(Shrinkable::new(1.0, header_left).finish())
-                        .with_child(self.close_button(appearance, app))
-                        .finish(),
-                )
-                .with_height(PANE_HEADER_HEIGHT)
-                .finish(),
-            )
-            .with_padding_left(10.)
-            .with_padding_right(HEADER_EDGE_PADDING)
-            .finish();
-
-            column
-                .with_child(header_row)
+            // panel 的名单列顶没有工具排/关闭钮（收起走顶栏同一键），这里对齐去掉 header_row。
+            Flex::column()
                 .with_child(Shrinkable::new(1.0, content_area).finish())
                 .with_main_axis_size(MainAxisSize::Max)
                 .finish()
@@ -1043,10 +696,753 @@ impl View for LeftPanelView {
     }
 }
 
-fn deduplicate_by_directory_name(directories: Vec<PathBuf>) -> Vec<PathBuf> {
-    let mut seen_paths: HashSet<PathBuf> = HashSet::new();
-    directories
-        .into_iter()
-        .filter(|path| seen_paths.insert(path.clone()))
-        .collect()
+// ---------------------------------------------------------------------------
+// 名单（roster）渲染 —— panel `SidebarLists` 的行语言在 cute 元素层的等价式。
+// 对齐来源：单列混排（角色行+群行同列表、无分区标题）、46px 头像位 radius-lg、
+// 品牌图标脸（panel avatarSrcFor 第一层）、群头像=成员幽灵拼合（.group-avatar n1..n4）、
+// 行文本「主名 + chip + 预览」两行、hover/active 叠加档。身份一律走契约单点
+// （contract.rs），不在 UI 侧另立真相。
+// ---------------------------------------------------------------------------
+
+/// panel `.ob-main`：min-height 62px。
+const ROSTER_ROW_HEIGHT: f32 = 62.;
+/// panel `.ob-list` padding 0 8px；`.ob-row` 自身不再吃横向 padding。
+const ROSTER_LIST_H_PADDING: f32 = 8.;
+/// panel `.ob-main`：padding 8px、gap 8px。
+const ROSTER_ROW_PADDING: f32 = 8.;
+const ROSTER_FACE_TEXT_GAP: f32 = 8.;
+/// panel `.ob-face` / `.ob-face-img`：46px，圆角 radius-lg。
+const FACE_SIZE: f32 = 46.;
+const FACE_RADIUS: f32 = 10.;
+/// panel `.ob-face-dot`：11px + 2px 描边，贴右下 (-2, -1)。
+const MOOD_DOT: f32 = 11.;
+/// panel `.group-avatar`：gap 1px；n3 首脸跨行。
+const GROUP_GAP: f32 = 1.;
+
+/// 角色八色原始层（panel `themes/midnight.css --p-role-*`）。名单顺序与
+/// `contract::ROLE_COLORS` 一致——变体下标即色板下标，两边一起改才不会换脸。
+fn role_color_fill(color: RoleColor) -> ColorU {
+    match color {
+        RoleColor::Red => ColorU::new(0xe2, 0x60, 0x5a, 0xff),
+        RoleColor::Orange => ColorU::new(0xe0, 0x8a, 0x3c, 0xff),
+        RoleColor::Yellow => ColorU::new(0xd9, 0xb6, 0x4a, 0xff),
+        RoleColor::Green => ColorU::new(0x35, 0xb9, 0x72, 0xff),
+        RoleColor::Blue => ColorU::new(0x6a, 0xa7, 0xe8, 0xff),
+        RoleColor::Purple => ColorU::new(0xa9, 0x7c, 0xd9, 0xff),
+        RoleColor::Pink => ColorU::new(0xe0, 0x7b, 0xb0, 0xff),
+        RoleColor::Cyan => ColorU::new(0x4f, 0xc0, 0xc8, 0xff),
+    }
+}
+
+/// mood 四态色（panel openbot.css `.ob-face-dot`：working=info 蓝、waiting=warn 琥珀、
+/// failed=danger 红、idle=text-tertiary 灰）。
+fn mood_color(mood: RosterMood, theme: &cute_core::ui::theme::CuteTheme) -> ColorU {
+    match mood {
+        RosterMood::Working => ColorU::new(0xa5, 0xd5, 0xfe, 0xff),
+        RosterMood::Waiting => ColorU::new(0xc2, 0x80, 0x00, 0xff),
+        RosterMood::Failed => ColorU::new(0xe2, 0x60, 0x5a, 0xff),
+        RosterMood::Idle => theme.sub_text_color(theme.background()).into_solid(),
+    }
+}
+
+/// 条目状态。会话绑定（U3b `SessionRoleModel`）按 terminal view 记录、名单侧还没有
+/// per-role 聚合输入，现阶段恒为 Idle；等座位层（U3d）接线后再补其余三态。
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RosterMood {
+    Idle,
+    #[allow(dead_code)]
+    Working,
+    #[allow(dead_code)]
+    Waiting,
+    #[allow(dead_code)]
+    Failed,
+}
+
+fn roster_row_background(
+    state: &MouseState,
+    theme: &cute_core::ui::theme::CuteTheme,
+) -> Option<Fill> {
+    if state.is_clicked() {
+        Some(internal_colors::accent_overlay_2(theme))
+    } else if state.is_hovered() {
+        Some(internal_colors::fg_overlay_1(theme))
+    } else {
+        None
+    }
+}
+
+/// panel `.ob-face-letter`：46×46、radius-lg、overlay 底、主文本色（空群占位脸）。
+fn letter_face(letter: String, appearance: &Appearance) -> Box<dyn Element> {
+    let theme = appearance.theme();
+    Container::new(face_letter(
+        letter,
+        FACE_SIZE,
+        appearance.ui_font_family(),
+        theme.foreground().into_solid(),
+    ))
+    .with_background(internal_colors::fg_overlay_2(theme))
+    .with_corner_radius(CornerRadius::with_all(Radius::Pixels(FACE_RADIUS)))
+    .finish()
+}
+
+/// panel `avatarSrcFor` 无官方图标时的「角色色幽灵」：角色色底 + 白首字母。
+fn role_ghost_face(letter: String, color: ColorU, appearance: &Appearance) -> Box<dyn Element> {
+    Container::new(face_letter(
+        letter,
+        FACE_SIZE,
+        appearance.ui_font_family(),
+        ColorU::white(),
+    ))
+    .with_background_color(color)
+    .with_corner_radius(CornerRadius::with_all(Radius::Pixels(FACE_RADIUS)))
+    .finish()
+}
+
+/// 首字母回落（panel `avatarFallbackLetter`：取不到就 '?'）。
+fn fallback_letter(name: &str) -> String {
+    name.chars()
+        .next()
+        .map(|c| c.to_uppercase().to_string())
+        .unwrap_or_else(|| "?".to_string())
+}
+
+fn face_letter(
+    letter: String,
+    size: f32,
+    font_family: cuteui::fonts::FamilyId,
+    color: ColorU,
+) -> Box<dyn Element> {
+    ConstrainedBox::new(
+        Align::new(
+            Text::new(letter, font_family, size * 0.3)
+                .with_style(Properties::default().weight(Weight::Semibold))
+                .with_color(color)
+                .finish(),
+        )
+        .finish(),
+    )
+    .with_width(size)
+    .with_height(size)
+    .finish()
+}
+
+/// agent_id → 可驱动的 CLI agent（panel 的 byId.get(agentId) 同款查表）。
+/// 键就是本机跑的那个 CLI（claude/qoder/trae…）；未知/自定义 id 返回 None，
+/// 调用方落回角色色幽灵脸——不猜品牌。
+fn cli_agent_for_id(agent_id: &str) -> Option<crate::terminal::CLIAgent> {
+    let agent = crate::terminal::CLIAgent::from_serialized_name(agent_id);
+    (agent != crate::terminal::CLIAgent::Unknown).then_some(agent)
+}
+
+/// 当前活着的会话里某 agent 的 mood（panel `moodOfSeat` 的最小版：名下会话有
+/// InProgress→working、Blocked→waiting，其余 idle）。生产者 = `CLIAgentSessionsModel`
+/// （插件上报或命令探测），无活跃会话的行诚实显示 idle——不编状态。
+fn agent_session_mood(app: &AppContext, agent: crate::terminal::CLIAgent) -> RosterMood {
+    use crate::terminal::cli_agent_sessions::{CLIAgentSessionStatus, CLIAgentSessionsModel};
+    let model = CLIAgentSessionsModel::as_ref(app);
+    let mut mood = RosterMood::Idle;
+    for session in model.all_sessions() {
+        if session.agent != agent {
+            continue;
+        }
+        mood = match session.status {
+            CLIAgentSessionStatus::InProgress => RosterMood::Working,
+            CLIAgentSessionStatus::Blocked { .. } => RosterMood::Waiting,
+            CLIAgentSessionStatus::Success => mood,
+        };
+        if mood == RosterMood::Working {
+            break;
+        }
+    }
+    mood
+}
+
+/// 品牌图标脸（panel `avatarSrcFor` 分层的第一层：有厂商官方图标 → 真图标）。
+/// 图标本体是 bundled SVG（claude.svg 暖红 / qoder.svg·trae.svg 品牌绿），
+/// 底板用该 agent 的**固定配色**（panel AGENT_HUE：claude→red、qoder→blue；其余按
+/// 身份稳定散列）——SVG 画布盖不住异色底，这里只做同色系深色衬底，不重绘品牌图形。
+fn brand_face(agent: crate::terminal::CLIAgent) -> Option<Box<dyn Element>> {
+    let icon = agent.icon()?;
+    let path: &'static str = icon.into();
+    let base = match agent {
+        crate::terminal::CLIAgent::Claude => role_color_fill(RoleColor::Red),
+        crate::terminal::CLIAgent::Qoder => role_color_fill(RoleColor::Blue),
+        _ => role_color_fill(color_for_identity(agent.display_name(), None)),
+    };
+    // 衬底压暗到 ~55% 亮度，让品牌色的图标本体浮出来（panel 幽灵 PNG 的底板同源档）。
+    let tile = ColorU::new(
+        (base.r as f32 * 0.55) as u8,
+        (base.g as f32 * 0.55) as u8,
+        (base.b as f32 * 0.55) as u8,
+        0xff,
+    );
+    let image = Image::new(AssetSource::Bundled { path }, CacheOption::BySize)
+        .contain()
+        .finish();
+    Some(
+        ConstrainedBox::new(
+            Container::new(
+                Container::new(
+                    ConstrainedBox::new(image)
+                        .with_width(FACE_SIZE * 0.62)
+                        .with_height(FACE_SIZE * 0.62)
+                        .finish(),
+                )
+                .with_uniform_padding(FACE_SIZE * 0.19)
+                .finish(),
+            )
+            .with_background_color(tile)
+            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(FACE_RADIUS)))
+            .finish(),
+        )
+        .with_width(FACE_SIZE)
+        .with_height(FACE_SIZE)
+        .finish(),
+    )
+}
+
+/// 角色行的脸：agent_id 命中已知 CLI 走品牌图标，否则落角色色幽灵
+/// （panel avatarSrcFor 分层，没有生产者给图时不画没有来源的图标）。
+fn render_role_face(role: &Role, mood: RosterMood, appearance: &Appearance) -> Box<dyn Element> {
+    let inner = match cli_agent_for_id(role.id.as_str()) {
+        Some(agent) => brand_face(agent).unwrap_or_else(|| {
+            role_ghost_face(
+                fallback_letter(&role.name),
+                role_color_fill(role.color),
+                appearance,
+            )
+        }),
+        None => role_ghost_face(
+            fallback_letter(&role.name),
+            role_color_fill(role.color),
+            appearance,
+        ),
+    };
+    render_face_with_mood(inner, mood, appearance)
+}
+
+fn render_face_with_mood(
+    face: Box<dyn Element>,
+    mood: RosterMood,
+    appearance: &Appearance,
+) -> Box<dyn Element> {
+    let theme = appearance.theme();
+    let dot_side = MOOD_DOT + 4.;
+    let dot = ConstrainedBox::new(
+        Container::new(
+            ConstrainedBox::new(Empty::new().finish())
+                .with_width(MOOD_DOT)
+                .with_height(MOOD_DOT)
+                .finish(),
+        )
+        .with_corner_radius(CornerRadius::with_all(Radius::Percentage(50.)))
+        .with_background_color(mood_color(mood, theme))
+        .with_border(Border::all(2.).with_border_fill(theme.background()))
+        .finish(),
+    )
+    .with_width(dot_side)
+    .with_height(dot_side)
+    .finish();
+
+    let mut stack = Stack::new();
+    stack.add_positioned_child(
+        face,
+        OffsetPositioning::offset_from_parent(
+            Vector2F::zero(),
+            ParentOffsetBounds::ParentBySize,
+            ParentAnchor::TopLeft,
+            ChildAnchor::TopLeft,
+        ),
+    );
+    stack.add_positioned_child(
+        dot,
+        OffsetPositioning::offset_from_parent(
+            Vector2F::new(FACE_SIZE + 2., FACE_SIZE + 1.),
+            ParentOffsetBounds::ParentBySize,
+            ParentAnchor::BottomRight,
+            ChildAnchor::BottomRight,
+        ),
+    );
+    // Stack 本身不保证尺寸：用 ConstrainedBox 钉住 46×46 头像位。
+    ConstrainedBox::new(stack.finish())
+        .with_width(FACE_SIZE)
+        .with_height(FACE_SIZE)
+        .finish()
+}
+
+/// 成员格（panel `.group-face` 的幽灵档）：稳定身份色底 + 白色眼睛对。
+/// 形状差异由 hue 决定（四色一组分三种眼形），同一身份永远同一张脸。
+fn ghost_cell(hue_index: usize, w: f32, h: f32) -> Box<dyn Element> {
+    let color = role_color_fill(RoleColor::from_index(hue_index));
+    let eye = MOOD_DOT.max(w.min(h) * 0.13);
+    let gap = eye * 1.6;
+    let eyes_row = Flex::row()
+        .with_spacing(gap)
+        .with_cross_axis_alignment(CrossAxisAlignment::Center)
+        .with_children((0..2).map(|_| {
+            ConstrainedBox::new(
+                Container::new(Empty::new().finish())
+                    .with_background_color(ColorU::white())
+                    .with_corner_radius(CornerRadius::with_all(Radius::Percentage(50.)))
+                    .finish(),
+            )
+            .with_width(eye)
+            .with_height(if hue_index % 3 == 0 { eye } else { eye * 1.6 })
+            .finish()
+        }))
+        .with_main_axis_size(MainAxisSize::Min)
+        .finish();
+    Container::new(
+        ConstrainedBox::new(Align::new(eyes_row).finish())
+            .with_width(w)
+            .with_height(h)
+            .finish(),
+    )
+    .with_background_color(color)
+    .finish()
+}
+
+/// 成员格的落色：先按 (agent, 角色) 契约散列；若该 agent 有品牌且行里给了角色色，
+/// 吃角色色（panel GroupAvatar：hue = role?.color ?? null，颜色变体幽灵）。
+fn member_hue(agent_id: &str, role: Option<&Role>) -> usize {
+    match role {
+        Some(role) => role.color as usize,
+        None => color_for_identity(agent_id, None) as usize,
+    }
+}
+
+/// 群拼脸（panel `.group-avatar` n1..n4 + `.group-more` 角标）：方格拼块、1px 缝、
+/// radius-lg 裁边；每格 = 成员幽灵（品牌 agent 用真图标）。超过 4 人右下角「+N」。
+fn render_group_face(
+    group: &Group,
+    roles_by_agent: &HashMap<String, Role>,
+    mood: RosterMood,
+    appearance: &Appearance,
+) -> Box<dyn Element> {
+    let half = (FACE_SIZE - GROUP_GAP) / 2.;
+    let cell = |member_index: usize, w: f32, h: f32| -> Box<dyn Element> {
+        let agent_id = group.members[member_index].agent_id.as_str();
+        let role = roles_by_agent.get(agent_id);
+        if let Some(face) = role
+            .and_then(|r| cli_agent_for_id(r.id.as_str()))
+            .and_then(brand_face)
+        {
+            // 品牌脸撑满格子（panel 的 .group-face 是 cover 裁切，圆角由外层负责）。
+            return ConstrainedBox::new(face)
+                .with_width(w)
+                .with_height(h)
+                .finish();
+        }
+        ghost_cell(member_hue(agent_id, role), w, h)
+    };
+
+    let members = &group.members;
+    let grid_bg = internal_colors::fg_overlay_1(appearance.theme());
+    let radius = CornerRadius::with_all(Radius::Pixels(FACE_RADIUS));
+    let grid: Box<dyn Element> = match members.len() {
+        0 => letter_face("—".to_string(), appearance),
+        1 => Container::new(cell(0, FACE_SIZE, FACE_SIZE)).finish(),
+        2 => Container::new(
+            Flex::row()
+                .with_spacing(GROUP_GAP)
+                .with_child(cell(0, half, FACE_SIZE))
+                .with_child(cell(1, half, FACE_SIZE))
+                .finish(),
+        )
+        .with_background(grid_bg)
+        .with_corner_radius(radius)
+        .finish(),
+        3 => Container::new(
+            Flex::row()
+                .with_spacing(GROUP_GAP)
+                .with_child(
+                    // n3 品字格：首脸跨双行
+                    cell(0, half, FACE_SIZE),
+                )
+                .with_child(
+                    Flex::column()
+                        .with_spacing(GROUP_GAP)
+                        .with_child(cell(1, half, half))
+                        .with_child(cell(2, half, half))
+                        .finish(),
+                )
+                .finish(),
+        )
+        .with_background(grid_bg)
+        .with_corner_radius(radius)
+        .finish(),
+        _ => Container::new(
+            Flex::column()
+                .with_spacing(GROUP_GAP)
+                .with_child(
+                    Flex::row()
+                        .with_spacing(GROUP_GAP)
+                        .with_child(cell(0, half, half))
+                        .with_child(cell(1, half, half))
+                        .finish(),
+                )
+                .with_child(
+                    Flex::row()
+                        .with_spacing(GROUP_GAP)
+                        .with_child(cell(2, half, half))
+                        .with_child(cell(3, half, half))
+                        .finish(),
+                )
+                .finish(),
+        )
+        .with_background(grid_bg)
+        .with_corner_radius(radius)
+        .finish(),
+    };
+
+    let extra = members.len().saturating_sub(4);
+    let mut stack = Stack::new();
+    stack.add_positioned_child(
+        grid,
+        OffsetPositioning::offset_from_parent(
+            Vector2F::zero(),
+            ParentOffsetBounds::ParentBySize,
+            ParentAnchor::TopLeft,
+            ChildAnchor::TopLeft,
+        ),
+    );
+    if extra > 0 {
+        let label = format!("+{extra}");
+        let badge_w = 10. + label.chars().count() as f32 * 6.;
+        let badge = Container::new(
+            ConstrainedBox::new(
+                Align::new(
+                    Text::new(label, appearance.ui_font_family(), 10.)
+                        .with_color(
+                            appearance
+                                .theme()
+                                .sub_text_color(appearance.theme().background())
+                                .into_solid(),
+                        )
+                        .finish(),
+                )
+                .finish(),
+            )
+            .with_width(badge_w)
+            .with_height(14.)
+            .finish(),
+        )
+        .with_background_color(internal_colors::neutral_3(appearance.theme()))
+        .with_border(Border::all(1.).with_border_fill(theme_edge(appearance)))
+        .with_corner_radius(CornerRadius::with_all(Radius::Percentage(50.)))
+        .finish();
+        stack.add_positioned_child(
+            badge,
+            OffsetPositioning::offset_from_parent(
+                Vector2F::new(3., 3.),
+                ParentOffsetBounds::ParentBySize,
+                ParentAnchor::BottomRight,
+                ChildAnchor::BottomRight,
+            ),
+        );
+    }
+    let face = ConstrainedBox::new(stack.finish())
+        .with_width(FACE_SIZE)
+        .with_height(FACE_SIZE)
+        .finish();
+    render_face_with_mood(face, mood, appearance)
+}
+
+fn theme_edge(appearance: &Appearance) -> ColorU {
+    // 浮层描边取列底色（panel 的 `.group-more` 是 `border: var(--color-background)`）
+    appearance.theme().background().into_solid()
+}
+
+/// 行文本（panel RowText 两行语言）：主名 + tag chip + 预览行。
+/// line1 gap 6、line2 margin-top 2（openbot.css `.ob-line1/.ob-line2`）。
+fn render_row_texts(
+    name: String,
+    tag: Option<String>,
+    preview: String,
+    appearance: &Appearance,
+) -> Box<dyn Element> {
+    let theme = appearance.theme();
+    let font = appearance.ui_font_family();
+    let title_row = Flex::row()
+        .with_spacing(6.)
+        .with_cross_axis_alignment(CrossAxisAlignment::Center)
+        .with_child(
+            Text::new(name, font, 14.)
+                .with_style(Properties::default().weight(Weight::Semibold))
+                .with_color(theme.foreground().into_solid())
+                .finish(),
+        )
+        .with_children(tag.into_iter().map(|tag| {
+            Container::new(
+                Text::new(tag, font, 11.)
+                    .with_color(theme.sub_text_color(theme.background()).into_solid())
+                    .finish(),
+            )
+            .with_padding_left(5.)
+            .with_padding_right(5.)
+            .with_padding_top(1.)
+            .with_padding_bottom(1.)
+            .with_background(internal_colors::fg_overlay_1(theme))
+            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(4.)))
+            .finish()
+        }))
+        .with_main_axis_size(MainAxisSize::Min)
+        .finish();
+    Flex::column()
+        .with_spacing(2.)
+        .with_child(title_row)
+        .with_child(
+            Text::new(preview, font, 11.)
+                .with_color(theme.hint_text_color(theme.background()).into_solid())
+                .finish(),
+        )
+        .with_main_axis_size(MainAxisSize::Min)
+        .finish()
+}
+
+/// 行骨架（panel `.ob-row`/`.ob-main`）：46px 脸 + 两行文本。悬停/按下态来自
+/// cute `internal_colors` 叠加档，与 vertical_tabs 的选中语言一致。
+/// face/texts 在闭包内现建——`Box<dyn Element>` 不可克隆。
+fn render_roster_row<F, T>(face: F, texts: T, appearance: &Appearance) -> Box<dyn Element>
+where
+    F: FnOnce() -> Box<dyn Element>,
+    T: FnOnce() -> Box<dyn Element>,
+{
+    let theme = appearance.theme();
+    let row_state: MouseStateHandle = Default::default();
+    Hoverable::new(row_state, move |state| {
+        let body = Flex::row()
+            .with_spacing(ROSTER_FACE_TEXT_GAP)
+            .with_cross_axis_alignment(CrossAxisAlignment::Center)
+            .with_child(face())
+            .with_child(Shrinkable::new(1., texts()).finish())
+            .with_main_axis_size(MainAxisSize::Max)
+            .finish();
+        let mut container = Container::new(
+            ConstrainedBox::new(body)
+                .with_height(ROSTER_ROW_HEIGHT)
+                .finish(),
+        )
+        .with_uniform_padding(ROSTER_ROW_PADDING)
+        .with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)));
+        if let Some(bg) = roster_row_background(state, theme) {
+            container = container.with_background(bg);
+        }
+        container.finish()
+    })
+    .with_cursor(Cursor::PointingHand)
+    .finish()
+}
+
+/// 角色行（panel SeatRow）：主名=角色名，chip=绑定的 agent 显示名（没绑定就不画，
+/// R-2：没有生产者的字段不上界面），预览=角色描述（空则「还没有会话」）。
+fn render_role_row(role: &Role, app: &AppContext, appearance: &Appearance) -> Box<dyn Element> {
+    let preview = if role.description.trim().is_empty() {
+        "还没有会话".to_string()
+    } else {
+        role.description.clone()
+    };
+    let tag = cli_agent_for_id(role.id.as_str()).map(|agent| agent.display_name().to_string());
+    let mood = cli_agent_for_id(role.id.as_str())
+        .map(|agent| agent_session_mood(app, agent))
+        .unwrap_or(RosterMood::Idle);
+    render_roster_row(
+        || render_role_face(role, mood, appearance),
+        || render_row_texts(role.name.clone(), tag.clone(), preview.clone(), appearance),
+        appearance,
+    )
+}
+
+/// 群行（panel GroupRow）：主名=群名，chip=N 人，预览=cwd 末段。
+fn render_group_row(
+    group: &Group,
+    roles_by_agent: &HashMap<String, Role>,
+    app: &AppContext,
+    appearance: &Appearance,
+) -> Box<dyn Element> {
+    let project = group
+        .cwd
+        .rsplit('/')
+        .find(|s| !s.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| group.cwd.clone());
+    let member_count = group.members.len();
+    // 群 mood = 成员 agent 名下会话里最紧急的一档（panel moodOfGroup 的最小版）。
+    let mood = group
+        .members
+        .iter()
+        .filter_map(|m| cli_agent_for_id(m.agent_id.as_str()))
+        .map(|agent| agent_session_mood(app, agent))
+        .max_by_key(|mood| match mood {
+            RosterMood::Idle => 0,
+            RosterMood::Working => 1,
+            RosterMood::Waiting => 2,
+            RosterMood::Failed => 3,
+        })
+        .unwrap_or(RosterMood::Idle);
+    render_roster_row(
+        || render_group_face(group, roles_by_agent, mood, appearance),
+        || {
+            render_row_texts(
+                group.display_name.clone(),
+                Some(format!("{member_count} 人")),
+                project.clone(),
+                appearance,
+            )
+        },
+        appearance,
+    )
+}
+
+fn empty_hint(text: impl Into<std::borrow::Cow<'static, str>>, appearance: &Appearance) -> Box<dyn Element> {
+    let theme = appearance.theme();
+    Container::new(
+        Text::new(text, appearance.ui_font_family(), 12.)
+            .with_color(theme.hint_text_color(theme.background()).into_solid())
+            .finish(),
+    )
+    .with_padding_left(ROSTER_LIST_H_PADDING + 2.)
+    .with_padding_top(4.)
+    .with_padding_bottom(8.)
+    .finish()
+}
+
+/// panel `.ob-searchrow`：🔍 图标 + 过滤输入框（吃横向剩余）+ ＋ 新建按钮。
+/// 过滤实时生效（见 `roster_query`）；＋ 目前仅呈现 UI，新建落盘不在本次范围。
+impl LeftPanelView {
+    fn render_search_row(&self, appearance: &Appearance) -> Box<dyn Element> {
+        let theme = appearance.theme();
+        let icon_color = theme.sub_text_color(theme.background());
+
+        let search_icon = ConstrainedBox::new(Icon::Search.to_cuteui_icon(icon_color).finish())
+            .with_height(16.)
+            .with_width(16.)
+            .finish();
+
+        let add_button = Hoverable::new(self.roster_add_button_mouse_state.clone(), move |state| {
+            let box_ = ConstrainedBox::new(Icon::Plus.to_cuteui_icon(icon_color).finish())
+                .with_height(28.)
+                .with_width(28.);
+            let mut container = Container::new(box_.finish())
+                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)));
+            if let Some(bg) = roster_row_background(state, theme) {
+                container = container.with_background(bg);
+            }
+            container.finish()
+        })
+        .with_cursor(Cursor::PointingHand)
+        .finish();
+
+        Container::new(
+            Flex::row()
+                .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                .with_spacing(8.)
+                .with_child(search_icon)
+                .with_child(Shrinkable::new(1.0, ChildView::new(&self.roster_filter_editor).finish()).finish())
+                .with_child(add_button)
+                .with_main_axis_size(MainAxisSize::Max)
+                .finish(),
+        )
+        .with_horizontal_padding(ROSTER_LIST_H_PADDING)
+        .with_padding_top(8.)
+        .with_padding_bottom(4.)
+        .finish()
+    }
+}
+
+/// 整张名单（panel 用户 2026-11-18 收敛：**一列混排、不分组段、不加标题**，
+/// 靠头像形状区分身份——方块幽灵=角色、拼格=群）。空态必须给出下一步动作指向。
+/// 排序对齐 panel `sortSeats`：working 最前，其余按名字稳定排。
+fn render_roster(
+    roles: &[Role],
+    groups: &[Group],
+    app: &AppContext,
+    appearance: &Appearance,
+    query: &str,
+) -> Box<dyn Element> {
+    // 群成员脸要认领角色色（panel GroupAvatar：seat→role→color）。文件载体的座位键就是
+    // 「agent::role」（contract::Seat 的 identity_key 形态）：从角色档案里反查每个 agent
+    // 当前绑定的角色，查不到就中性落色——这是推导，不是新造的持久化真相。
+    let mut roles_by_agent: HashMap<String, Role> = HashMap::new();
+    for role in roles {
+        if let Some(agent_id) = role.id.as_str().split("::").next() {
+            roles_by_agent
+                .entry(agent_id.to_string())
+                .or_insert_with(|| role.clone());
+        }
+    }
+
+    // 过滤判据对齐 panel SidebarLists.tsx:369：大小写不敏感，命中「名字 / 角色描述 /
+    // 群名」任一即保留；空查询=全显示。
+    let needle = query.trim().to_lowercase();
+    let matches = |name: &str, extra: Option<&str>| {
+        needle.is_empty()
+            || name.to_lowercase().contains(&needle)
+            || extra.map(|e| e.to_lowercase().contains(&needle)).unwrap_or(false)
+    };
+
+    let mut column = Flex::column();
+    if roles.is_empty() && groups.is_empty() {
+        column.add_child(empty_hint(
+            "还没有角色或群 · 在 data_dir()/agent_group/{roles,groups}/ 放 .md 定义",
+            appearance,
+        ));
+    }
+
+    enum RosterEntry {
+        Role(Role),
+        Group(Group),
+    }
+    let mut entries: Vec<(String, bool, RosterEntry)> = Vec::new();
+    for role in roles {
+        if !matches(&role.name, Some(&role.description)) {
+            continue;
+        }
+        let working = cli_agent_for_id(role.id.as_str())
+            .map(|agent| matches!(agent_session_mood(app, agent), RosterMood::Working))
+            .unwrap_or(false);
+        entries.push((role.name.clone(), working, RosterEntry::Role(role.clone())));
+    }
+    // 同 id 只画一次（panel seats 唯一 vs groups 可多份；重复产生的载体不上界面）。
+    let mut seen_group_ids: std::collections::HashSet<String> = Default::default();
+    for group in groups {
+        if !seen_group_ids.insert(group.id.as_str().to_string()) {
+            continue;
+        }
+        if !matches(&group.display_name, None) {
+            continue;
+        }
+        let working = group
+            .members
+            .iter()
+            .filter_map(|m| cli_agent_for_id(m.agent_id.as_str()))
+            .any(|agent| matches!(agent_session_mood(app, agent), RosterMood::Working));
+        entries.push((group.display_name.clone(), working, RosterEntry::Group(group.clone())));
+    }
+    if !needle.is_empty() && entries.is_empty() {
+        let msg = format!("没有匹配「{}」的角色或群", query.trim());
+        column.add_child(empty_hint(msg, appearance));
+    }
+    entries.sort_by(|(name_a, work_a, _), (name_b, work_b, _)| {
+        work_b
+            .cmp(work_a)
+            .then_with(|| name_a.cmp(name_b))
+    });
+    for (_, _, entry) in entries {
+        match entry {
+            RosterEntry::Role(role) => column.add_child(render_role_row(&role, app, appearance)),
+            RosterEntry::Group(group) => {
+                column.add_child(render_group_row(&group, &roles_by_agent, app, appearance))
+            }
+        }
+    }
+    Container::new(
+        column
+            .with_spacing(2.)
+            .with_main_axis_size(MainAxisSize::Min)
+            .finish(),
+    )
+    .with_horizontal_padding(ROSTER_LIST_H_PADDING)
+    .with_padding_bottom(8.)
+    .finish()
 }
