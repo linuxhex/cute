@@ -21,14 +21,16 @@ use cute_agent_group::contract::{
 };
 use cute_agent_group::error::ContractError;
 use cute_agent_group::groups_file::{
-    group_filename, load_groups_dir, parse_group_file, slugify as group_slugify,
+    group_filename, load_groups_dir, parse_group_file, render_group_file, slugify as group_slugify,
+    write_group_file,
 };
 use cute_agent_group::persona::{
     apply, decide_child_role, persona_body, resolve_agent_addresses, ChildLaunchKind,
     ChildRoleDecision, Persona, PersonaChannel,
 };
 use cute_agent_group::roles_file::{
-    load_roles_dir, palette_names, parse_role_file, role_filename, slugify,
+    load_roles_dir, palette_names, parse_role_file, render_role_file, role_filename, slugify,
+    write_role_file,
 };
 use cute_agent_group::storage::{ArchiveRoot, Load, Store};
 
@@ -990,6 +992,104 @@ fn main() {
             "上一条解析已失败",
         );
     }
+
+    // --- 20. 群写路径：往返无损 + 原子落盘 + 拒绝不可编码（U4c 前置）------
+    let rt_dir = target.join("groups_write");
+    let mut rt = Group::new("评审群", "/repo/a").expect("建群应成功");
+    rt.add_member(agent("tok-x")).expect("加成员应成功");
+    rt.add_member(agent("tok-y")).expect("加成员应成功");
+    let written = write_group_file(&rt_dir, &rt);
+    r.check(
+        "写群文件返回落盘路径且文件真存在",
+        written.as_ref().is_ok_and(|p| p.exists()),
+        format!("{written:?}"),
+    );
+    let back = load_groups_dir(&rt_dir);
+    r.check(
+        "写→扫→读 往返：id/name/cwd/成员全等",
+        back.groups.len() == 1
+            && back.groups[0].id == rt.id
+            && back.groups[0].display_name == "评审群"
+            && back.groups[0].cwd == "/repo/a"
+            && back.groups[0]
+                .members
+                .iter()
+                .map(|m| m.agent_id.as_str())
+                .collect::<Vec<_>>()
+                == vec!["agent-tok-x", "agent-tok-y"],
+        back.summary(),
+    );
+    // 临时档不能污染扫描：写完目录里不该有 .md.tmp 被当成群档读进来。
+    r.check(
+        "原子写不留 .tmp 被扫描误读",
+        back.groups.len() == 1 && std::fs::read_dir(&rt_dir).map(|rd| rd.count()).unwrap_or(0) == 1,
+        format!(
+            "目录项 {:?}",
+            std::fs::read_dir(&rt_dir).map(|rd| rd.count()).ok()
+        ),
+    );
+    // 不可编码值必须写侧拒绝，而不是写下去赌读侧坏档。
+    let mut nl = Group::new("坏\n名", "/repo").expect("建群应成功");
+    nl.display_name = "坏\n名".into();
+    r.check(
+        "群名含换行在写侧被拒（不产出加载不了的档）",
+        render_group_file(&nl).is_err(),
+        "换行群名竟然写出来了",
+    );
+    let mut comma = Group::new("群", "/repo").expect("建群应成功");
+    comma
+        .add_member(AgentId::build("a,b").expect("id 构造应成功"))
+        .expect("加成员应成功");
+    r.check(
+        "成员 id 含逗号在写侧被拒（不与 members 分隔符撞车）",
+        render_group_file(&comma).is_err(),
+        "含逗号成员竟然写出来了",
+    );
+
+    // --- 20b. 角色写路径：往返无损 + 原子落盘 + 拒绝不可编码（＋新建角色前置）------
+    let role_rt_dir = target.join("roles_write");
+    let rt_role = Role::create(NewRole {
+        name: "评审员".into(),
+        description: "盯 diff".into(),
+        persona: "你是严格的代码评审员。".into(),
+        model: Some("gpt-5".into()),
+        color: RoleColor::Blue,
+        builtin: true,
+    })
+    .expect("建角色应成功");
+    let role_written = write_role_file(&role_rt_dir, &rt_role);
+    r.check(
+        "写角色文件返回落盘路径且文件真存在",
+        role_written.as_ref().is_ok_and(|p| p.exists()),
+        format!("{role_written:?}"),
+    );
+    let role_back = load_roles_dir(&role_rt_dir);
+    r.check(
+        "角色写→扫→读 往返：name/description/persona/model/color 全等（id 由 create 重生成，主键在文件名 id8 段）",
+        role_back.roles.len() == 1
+            && role_back.roles[0].name == "评审员"
+            && role_back.roles[0].description == "盯 diff"
+            && role_back.roles[0].persona == "你是严格的代码评审员。"
+            && role_back.roles[0].model.as_deref() == Some("gpt-5")
+            && role_back.roles[0].color == RoleColor::Blue,
+        role_back.summary(),
+    );
+    r.check(
+        "角色原子写不留 .tmp 被扫描误读",
+        role_back.roles.len() == 1
+            && std::fs::read_dir(&role_rt_dir).map(|rd| rd.count()).unwrap_or(0) == 1,
+        format!(
+            "目录项 {:?}",
+            std::fs::read_dir(&role_rt_dir).map(|rd| rd.count()).ok()
+        ),
+    );
+    let mut bad_role = rt_role.clone();
+    bad_role.name = "坏\n名".into();
+    r.check(
+        "角色名含换行在写侧被拒（不产出加载不了的档）",
+        render_role_file(&bad_role).is_err(),
+        "换行角色名竟然写出来了",
+    );
 
     // --- 汇总 ---------------------------------------------------------------
     println!();

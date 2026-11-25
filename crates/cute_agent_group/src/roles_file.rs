@@ -217,6 +217,73 @@ pub fn load_roles_dir(dir: &Path) -> RolesLoadOutcome {
     outcome
 }
 
+/// 把角色渲染成 `.md` 文本（frontmatter + 正文人设）。与 `parse_role_file` 往返一致。
+/// 字段含会撞坏 frontmatter 的换行一律拒（R-3：宁可报错也不写出解析不回来的档）。
+pub fn render_role_file(role: &Role) -> Result<String, RoleFileError> {
+    let fail = |reason: String| RoleFileError {
+        path: PathBuf::new(),
+        reason,
+    };
+    if role.name.lines().count() > 1 || role.name.contains(':') {
+        return Err(fail(format!("角色名不能含换行或冒号：{:?}", role.name)));
+    }
+    if role.description.lines().count() > 1 || role.description.contains(':') {
+        return Err(fail(format!(
+            "描述不能含换行或冒号（会撞坏 frontmatter）：{:?}",
+            role.description
+        )));
+    }
+    if let Some(model) = &role.model {
+        if model.lines().count() > 1 || model.contains(':') {
+            return Err(fail(format!("模型名不能含换行或冒号：{model:?}")));
+        }
+    }
+    // 正文人设允许多行，但必须非空（契约已保证 create 时非空，这里再兜一层）。
+    if role.persona.trim().is_empty() {
+        return Err(fail("正文人设为空，拒绝落盘".to_owned()));
+    }
+    let mut out = String::new();
+    out.push_str("---\n");
+    out.push_str(&format!("name: {}\n", role.name));
+    out.push_str(&format!("description: {}\n", role.description));
+    if let Some(model) = &role.model {
+        out.push_str(&format!("model: {model}\n"));
+    }
+    out.push_str(&format!("color: {:?}\n", role.color));
+    out.push_str("---\n");
+    out.push_str(&role.persona);
+    if !out.ends_with('\n') {
+        out.push('\n');
+    }
+    Ok(out)
+}
+
+/// 原子写角色文件到 `<dir>/<slug>--<id8>.md`，返回落盘路径。
+/// 口径照 `write_group_file`：同目录临时档、`0600`、rename；失败清临时档。
+pub fn write_role_file(dir: &Path, role: &Role) -> Result<PathBuf, RoleFileError> {
+    let fail = |reason: String, path: PathBuf| RoleFileError { path, reason };
+    let text = render_role_file(role).map_err(|e| fail(e.reason, dir.to_path_buf()))?;
+    let filename = role_filename(&role.name, role.id.as_str());
+    let path = dir.join(&filename);
+    if let Err(e) = std::fs::create_dir_all(dir) {
+        return Err(fail(format!("创建角色目录失败：{e}"), dir.to_path_buf()));
+    }
+    let tmp = path.with_extension("md.tmp");
+    if let Err(e) = std::fs::write(&tmp, &text) {
+        return Err(fail(format!("写临时档失败：{e}"), tmp));
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600));
+    }
+    if let Err(e) = std::fs::rename(&tmp, &path) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(fail(format!("落盘失败：{e}"), path));
+    }
+    Ok(path)
+}
+
 /// 切出 `(frontmatter, 正文)`；没有合法分隔对时返回 `None`。
 fn split_frontmatter(text: &str) -> Option<(String, String)> {
     let mut lines = text.lines();

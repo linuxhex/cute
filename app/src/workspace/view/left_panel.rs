@@ -5,15 +5,16 @@ use std::path::PathBuf;
 use cute_agent_group::contract::color_for_identity;
 use cute_agent_group::{Group, Role, RoleColor};
 use cute_core::ui::Icon;
-use cute_core::ui::theme::{Fill, color::internal_colors};
+use cute_core::ui::theme::{color::internal_colors, Fill as ThemeFill};
 use cute_util::path::LineAndColumnArg;
 use cuteui::assets::asset_cache::AssetSource;
 use cuteui::elements::{
-    Align, Border, CacheOption, ChildAnchor, ChildView, ConstrainedBox, Container, CornerRadius,
-    CrossAxisAlignment, DragBarSide, Element, Empty, Flex, Hoverable, Image,
-    MainAxisSize, MouseState, MouseStateHandle, OffsetPositioning, ParentAnchor, ParentElement,
-    ParentOffsetBounds, Radius, Resizable, ResizableStateHandle, Shrinkable, Stack, Text,
-    resizable_state_handle,
+    Align, Border, CacheOption, ChildAnchor, ChildView, ClippedScrollStateHandle, ClippedScrollable,
+    ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, DispatchEventResult, Dismiss,
+    DragBarSide, Element, Empty, EventHandler, Fill, Flex, Hoverable, Image, MainAxisSize,
+    MainAxisAlignment, MouseState, MouseStateHandle, OffsetPositioning, ParentAnchor, ParentElement,
+    ParentOffsetBounds, Radius, Resizable, ResizableStateHandle, ScrollbarWidth, Shrinkable, Stack,
+    Text, resizable_state_handle,
 };
 use cuteui::fonts::{Properties, Weight};
 use cuteui::platform::Cursor;
@@ -34,6 +35,9 @@ use crate::pane_group::{PaneGroup, WorkingDirectoriesEvent, WorkingDirectoriesMo
 use crate::settings_view::keybindings::{KeybindingChangedEvent, KeybindingChangedNotifier};
 use crate::terminal::resizable_data::{ModalType, ResizableData};
 use crate::util::bindings::keybinding_name_to_display_string;
+use crate::view_components::action_button::{
+    ActionButton, PrimaryTheme, SecondaryTheme,
+};
 #[cfg(feature = "local_fs")]
 use crate::util::file::external_editor::EditorSettings;
 use crate::util::openable_file_type::FileTarget;
@@ -51,6 +55,22 @@ use crate::workspace::view::{
 pub enum LeftPanelAction {
     ProjectExplorer,
     GlobalSearch { entry_focus: GlobalSearchEntryFocus },
+    /// 点击名单行（携带角色 id 或群 id）：切换持久选中态。
+    RosterRowClicked(String),
+    /// ＋ 按钮：打开新建弹层。
+    OpenCreate,
+    /// 弹层里切换「新建角色」/「新建群」。
+    SwitchCreateKind(CreateKind),
+    /// 清空角色表单（名字+人设）。
+    ClearRoleFields,
+    /// 清空群表单（群名+目录+成员勾选）。
+    ClearGroupFields,
+    /// 取消（关闭弹层，不落盘）。
+    CancelCreate,
+    /// 提交：读表单字段 → 契约校验 → 写 `.md` 载体 → 刷新名单。
+    SubmitCreate,
+    /// 群加人：勾选/取消某个候选 agent。
+    ToggleMember(String),
 }
 
 #[allow(clippy::large_enum_variant)]
@@ -131,6 +151,40 @@ pub struct LeftPanelView {
     roster_add_button_mouse_state: MouseStateHandle,
     /// 当前过滤词，随输入实时刷新；`render(&self)` 只读故用 RefCell 内部可变。
     roster_query: RefCell<String>,
+    /// 名单纵向滚动状态（panel `.ob-list{overflow-y:auto}` 的等价式）。
+    roster_scroll_state: ClippedScrollStateHandle,
+    /// 当前选中条目（角色 id 或群 id）；点击行切换，跨帧持久（区别于 hover）。
+    selected_roster_id: RefCell<Option<String>>,
+    /// 名单缓存：避免每帧全量读盘。`None` = 未加载或已失效，渲染时命中则复用、
+    /// 未命中才 `load_roster` 并回填；文件变更/增删后由 `invalidate_roster_cache` 置空。
+    roster_cache: RefCell<Option<RosterCache>>,
+    /// ＋ 新建弹层当前形态（panel AddSeatDialog/CreateGroupForm 的等价式）。
+    create_form: RefCell<Option<CreateKind>>,
+    /// 表单字段编辑器：首次打开对应形态时惰性建（`render(&self)` 只读，故用 RefCell 内部可变）。
+    role_name_editor: RefCell<Option<ViewHandle<EditorView>>>,
+    role_persona_editor: RefCell<Option<ViewHandle<EditorView>>>,
+    group_name_editor: RefCell<Option<ViewHandle<EditorView>>>,
+    group_cwd_editor: RefCell<Option<ViewHandle<EditorView>>>,
+    /// 群加人：可选 agent 的勾选集合（键为 `to_serialized_name`）。
+    member_checked: RefCell<HashSet<String>>,
+    /// 弹层底部动作按钮句柄（打开弹层时建，避免在只读 render 里建视图）。
+    cancel_button: RefCell<Option<ViewHandle<ActionButton>>>,
+    save_button: RefCell<Option<ViewHandle<ActionButton>>>,
+}
+
+/// ＋ 新建弹层的两种形态。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CreateKind {
+    Role,
+    Group,
+}
+
+/// 一次名单加载的结果快照（含原始数据与用于失效判定的目录 mtime 指纹）。
+struct RosterCache {
+    roles: Vec<Role>,
+    groups: Vec<Group>,
+    /// roles_dir/groups_dir 各自的最新 mtime（秒），用于低成本判定是否需要重读。
+    fingerprint: (Option<i64>, Option<i64>),
 }
 
 fn toolbelt_tooltip_keybinding(binding_names: &[&'static str], app: &AppContext) -> Option<String> {
@@ -255,6 +309,17 @@ impl LeftPanelView {
             roster_filter_editor,
             roster_add_button_mouse_state: Default::default(),
             roster_query: RefCell::new(String::new()),
+            roster_scroll_state: ClippedScrollStateHandle::default(),
+            selected_roster_id: RefCell::new(None),
+            roster_cache: RefCell::new(None),
+            create_form: RefCell::new(None),
+            role_name_editor: RefCell::new(None),
+            role_persona_editor: RefCell::new(None),
+            group_name_editor: RefCell::new(None),
+            group_cwd_editor: RefCell::new(None),
+            member_checked: RefCell::new(HashSet::new()),
+            cancel_button: RefCell::new(None),
+            save_button: RefCell::new(None),
         };
         view.update_button_active_states();
 
@@ -545,6 +610,262 @@ impl LeftPanelView {
         }
         (roles_outcome.roles, groups_outcome.groups)
     }
+
+    /// 使名单缓存失效（新建/编辑角色或群落盘后调用），下次渲染强制重读。
+    pub fn invalidate_roster_cache(&mut self, ctx: &mut ViewContext<Self>) {
+        *self.roster_cache.borrow_mut() = None;
+        ctx.notify();
+    }
+
+    /// 目录指纹：取 roles_dir/groups_dir 下 `.md` 的最新 mtime（秒）。
+    /// 空/不存在 → None。用 stat 而非全量解析低成本判定是否需要重读，修每帧读盘。
+    fn roster_fingerprint() -> (Option<i64>, Option<i64>) {
+        fn latest_mtime(dir: &std::path::Path) -> Option<i64> {
+            let mut max: Option<i64> = None;
+            if let Ok(entries) = std::fs::read_dir(dir) {
+                for entry in entries.flatten() {
+                    let path = entry.path();
+                    if path.extension().and_then(|e| e.to_str()) != Some("md") {
+                        continue;
+                    }
+                    if let Ok(meta) = path.metadata() {
+                        if let Ok(modified) = meta.modified() {
+                            let secs = modified
+                                .duration_since(std::time::UNIX_EPOCH)
+                                .map(|d| d.as_secs() as i64)
+                                .unwrap_or(0);
+                            max = Some(max.map_or(secs, |m| m.max(secs)));
+                        }
+                    }
+                }
+            }
+            max
+        }
+        (
+            latest_mtime(&crate::ai::agent_group::roles_dir()),
+            latest_mtime(&crate::ai::agent_group::groups_dir()),
+        )
+    }
+
+    /// 带缓存的名单读取：目录指纹未变则复用快照，变了才 `load_roster` 回填。
+    /// mood 仍按实时会话状态在 render 里逐行算，不缓存在此。
+    fn roster_cached(&self, app: &AppContext) -> (Vec<Role>, Vec<Group>) {
+        let fp = Self::roster_fingerprint();
+        if let Some(cache) = self.roster_cache.borrow().as_ref() {
+            if cache.fingerprint == fp {
+                return (cache.roles.clone(), cache.groups.clone());
+            }
+        }
+        let (roles, groups) = Self::load_roster(app);
+        let snapshot = (roles.clone(), groups.clone());
+        *self.roster_cache.borrow_mut() = Some(RosterCache {
+            roles,
+            groups,
+            fingerprint: fp,
+        });
+        snapshot
+    }
+
+    /// 在具备 `ViewContext` 的时机（动作处理里）真正创建表单编辑器句柄。
+    fn ensure_form_editors(&mut self, kind: CreateKind, ctx: &mut ViewContext<Self>) {
+        let line_field = |ctx: &mut ViewContext<Self>, placeholder: &'static str| {
+            ctx.add_typed_action_view(move |ctx| {
+                let appearance = Appearance::as_ref(ctx);
+                let options = EditorOptions {
+                    text: TextOptions::ui_text(Some(14.), appearance),
+                    clear_selections_on_blur: true,
+                    autogrow: false,
+                    single_line: true,
+                    ..Default::default()
+                };
+                let mut editor = EditorView::new(options, ctx);
+                editor.set_placeholder_text(placeholder, ctx);
+                editor
+            })
+        };
+        if self.cancel_button.borrow().is_none() {
+            let handle = ctx.add_typed_action_view(|_| {
+                ActionButton::new("取消", SecondaryTheme)
+                    .on_click(|ctx| ctx.dispatch_typed_action(LeftPanelAction::CancelCreate))
+            });
+            *self.cancel_button.borrow_mut() = Some(handle);
+        }
+        if self.save_button.borrow().is_none() {
+            let handle = ctx.add_typed_action_view(|_| {
+                ActionButton::new("保存", PrimaryTheme)
+                    .on_click(|ctx| ctx.dispatch_typed_action(LeftPanelAction::SubmitCreate))
+            });
+            *self.save_button.borrow_mut() = Some(handle);
+        }
+        match kind {
+            CreateKind::Role => {
+                if self.role_name_editor.borrow().is_none() {
+                    let handle = line_field(ctx, "角色名");
+                    *self.role_name_editor.borrow_mut() = Some(handle);
+                }
+                if self.role_persona_editor.borrow().is_none() {
+                    let handle = ctx.add_typed_action_view(|ctx| {
+                        let appearance = Appearance::as_ref(ctx);
+                        let options = EditorOptions {
+                            text: TextOptions::ui_text(Some(14.), appearance),
+                            clear_selections_on_blur: true,
+                            autogrow: true,
+                            single_line: false,
+                            ..Default::default()
+                        };
+                        let mut editor = EditorView::new(options, ctx);
+                        editor.set_placeholder_text("人设正文（注入给模型的那段）", ctx);
+                        editor
+                    });
+                    *self.role_persona_editor.borrow_mut() = Some(handle);
+                }
+            }
+            CreateKind::Group => {
+                if self.group_name_editor.borrow().is_none() {
+                    let handle = line_field(ctx, "群名");
+                    *self.group_name_editor.borrow_mut() = Some(handle);
+                }
+                if self.group_cwd_editor.borrow().is_none() {
+                    let handle = line_field(ctx, "工作目录 (cwd)");
+                    *self.group_cwd_editor.borrow_mut() = Some(handle);
+                }
+            }
+        }
+    }
+
+    /// 提交新建：读表单 → 契约校验 → 原子写 `.md` → 失效缓存刷新名单。
+    /// 失败以 `log::warn!` 记录原因并保留弹层（R-3：降级必须可见，不静默吞）。
+    fn submit_create(&mut self, ctx: &mut ViewContext<Self>) {
+        let Some(kind) = *self.create_form.borrow() else {
+            return;
+        };
+        match kind {
+            CreateKind::Role => {
+                let name = self
+                    .role_name_editor
+                    .borrow()
+                    .as_ref()
+                    .map(|h| h.read(ctx, |ed, app| ed.buffer_text(app)))
+                    .unwrap_or_default();
+                let persona = self
+                    .role_persona_editor
+                    .borrow()
+                    .as_ref()
+                    .map(|h| h.read(ctx, |ed, app| ed.buffer_text(app)))
+                    .unwrap_or_default();
+                if name.trim().is_empty() || persona.trim().is_empty() {
+                    log::warn!("新建角色被拒：名字与人设都不能为空");
+                    ctx.notify();
+                    return;
+                }
+                let color = cute_agent_group::contract::color_for_identity(name.trim(), None);
+                match Role::create(cute_agent_group::contract::NewRole {
+                    name: name.trim().to_owned(),
+                    description: String::new(),
+                    persona: persona.trim().to_owned(),
+                    model: None,
+                    color,
+                    builtin: true,
+                }) {
+                    Ok(role) => {
+                        let dir = crate::ai::agent_group::roles_dir();
+                        match cute_agent_group::roles_file::write_role_file(&dir, &role) {
+                            Ok(path) => {
+                                log::info!("已落盘角色 {}", path.display());
+                                self.clear_role_fields(ctx);
+                                *self.create_form.borrow_mut() = None;
+                                self.invalidate_roster_cache(ctx);
+                            }
+                            Err(e) => {
+                                log::warn!("角色落盘失败 {}：{}", e.path.display(), e.reason);
+                                ctx.notify();
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        log::warn!("新建角色契约校验失败：{e}");
+                        ctx.notify();
+                    }
+                }
+            }
+            CreateKind::Group => {
+                let name = self
+                    .group_name_editor
+                    .borrow()
+                    .as_ref()
+                    .map(|h| h.read(ctx, |ed, app| ed.buffer_text(app)))
+                    .unwrap_or_default();
+                let cwd = self
+                    .group_cwd_editor
+                    .borrow()
+                    .as_ref()
+                    .map(|h| h.read(ctx, |ed, app| ed.buffer_text(app)))
+                    .unwrap_or_default();
+                if name.trim().is_empty() || cwd.trim().is_empty() {
+                    log::warn!("新建群被拒：群名与目录都不能为空");
+                    ctx.notify();
+                    return;
+                }
+                let checked: Vec<String> = self.member_checked.borrow().iter().cloned().collect();
+                match Group::new(name.trim(), cwd.trim()) {
+                    Ok(mut group) => {
+                        let mut rejected = 0usize;
+                        for agent in checked {
+                            match cute_agent_group::contract::AgentId::build(agent) {
+                                Ok(id) => {
+                                    if group.add_member(id).is_err() {
+                                        rejected += 1;
+                                    }
+                                }
+                                Err(_) => rejected += 1,
+                            }
+                        }
+                        if rejected > 0 {
+                            log::warn!("新建群：{} 个成员因超出上限/非法被跳过", rejected);
+                        }
+                        let dir = crate::ai::agent_group::groups_dir();
+                        match cute_agent_group::groups_file::write_group_file(&dir, &group) {
+                            Ok(path) => {
+                                log::info!("已落盘群 {}", path.display());
+                                self.clear_group_fields(ctx);
+                                *self.create_form.borrow_mut() = None;
+                                self.invalidate_roster_cache(ctx);
+                            }
+                            Err(e) => {
+                                log::warn!("群落盘失败 {}：{}", e.path.display(), e.reason);
+                                ctx.notify();
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        log::warn!("新建群契约校验失败：{e}");
+                        ctx.notify();
+                    }
+                }
+            }
+        }
+    }
+
+    /// 清空角色表单（保留编辑器句柄，只清缓冲）。
+    fn clear_role_fields(&mut self, ctx: &mut ViewContext<Self>) {
+        for slot in [&self.role_name_editor, &self.role_persona_editor] {
+            if let Some(handle) = slot.borrow().as_ref() {
+                let handle = handle.clone();
+                handle.update(ctx, |ed, ed_ctx| ed.clear_buffer(ed_ctx));
+            }
+        }
+    }
+
+    /// 清空群表单（群名/目录缓冲 + 成员勾选）。
+    fn clear_group_fields(&mut self, ctx: &mut ViewContext<Self>) {
+        for slot in [&self.group_name_editor, &self.group_cwd_editor] {
+            if let Some(handle) = slot.borrow().as_ref() {
+                let handle = handle.clone();
+                handle.update(ctx, |ed, ed_ctx| ed.clear_buffer(ed_ctx));
+            }
+        }
+        self.member_checked.borrow_mut().clear();
+    }
 }
 
 impl Entity for LeftPanelView {
@@ -561,6 +882,15 @@ impl LeftPanelView {
                 LeftPanelAction::GlobalSearch { .. } => {
                     matches!(self.active_view.get(), ToolPanelView::GlobalSearch { .. })
                 }
+                // 名单行点击不是工具排按钮动作，永不高亮。
+                LeftPanelAction::RosterRowClicked(_) => false,
+                LeftPanelAction::OpenCreate
+                | LeftPanelAction::SwitchCreateKind(_)
+                | LeftPanelAction::ClearRoleFields
+                | LeftPanelAction::ClearGroupFields
+                | LeftPanelAction::CancelCreate
+                | LeftPanelAction::SubmitCreate
+                | LeftPanelAction::ToggleMember(_) => false,
             };
         }
     }
@@ -592,6 +922,51 @@ impl LeftPanelView {
                     ctx,
                 );
                 if !was_active {}
+            }
+            LeftPanelAction::RosterRowClicked(id) => {
+                // 再点同一行取消选中，否则切换选中（panel seat 单选语言）。
+                let mut sel = self.selected_roster_id.borrow_mut();
+                *sel = if sel.as_deref() == Some(id.as_str()) {
+                    None
+                } else {
+                    Some(id.clone())
+                };
+                drop(sel);
+                ctx.notify();
+            }
+            LeftPanelAction::OpenCreate => {
+                *self.create_form.borrow_mut() = Some(CreateKind::Role);
+                self.ensure_form_editors(CreateKind::Role, ctx);
+                ctx.notify();
+            }
+            LeftPanelAction::SwitchCreateKind(kind) => {
+                let kind = *kind;
+                *self.create_form.borrow_mut() = Some(kind);
+                self.ensure_form_editors(kind, ctx);
+                ctx.notify();
+            }
+            LeftPanelAction::ClearRoleFields => {
+                self.clear_role_fields(ctx);
+                ctx.notify();
+            }
+            LeftPanelAction::ClearGroupFields => {
+                self.clear_group_fields(ctx);
+                ctx.notify();
+            }
+            LeftPanelAction::ToggleMember(agent) => {
+                let mut set = self.member_checked.borrow_mut();
+                if !set.remove(agent.as_str()) {
+                    set.insert(agent.clone());
+                }
+                drop(set);
+                ctx.notify();
+            }
+            LeftPanelAction::SubmitCreate => {
+                self.submit_create(ctx);
+            }
+            LeftPanelAction::CancelCreate => {
+                *self.create_form.borrow_mut() = None;
+                ctx.notify();
             }
         }
     }
@@ -642,13 +1017,28 @@ impl View for LeftPanelView {
                 // 名单 = 角色区 + 群区（panel SidebarLists 的 roster 语言），文件载体为真源。
                 // panel 的列顶是搜索行（🔍 输入 ＋），目录树已搬到右栏，这里只留名单。
                 let query = self.roster_query.borrow().clone();
-                let (roles, groups) = Self::load_roster(app);
-                let roster = render_roster(&roles, &groups, app, appearance, &query);
+                let (roles, groups) = self.roster_cached(app);
+                let selected = self.selected_roster_id.borrow().clone();
+                let roster =
+                    render_roster(&roles, &groups, app, appearance, &query, selected.as_deref());
                 let search_row = self.render_search_row(appearance);
+
+                // 纵向滚动容器（panel `.ob-list{overflow-y:auto}`）：条目超出面板高度时可滑。
+                let theme = appearance.theme();
+                let scrollable = ClippedScrollable::vertical(
+                    self.roster_scroll_state.clone(),
+                    roster,
+                    ScrollbarWidth::Auto,
+                    theme.nonactive_ui_detail().into(),
+                    theme.active_ui_detail().into(),
+                    Fill::None,
+                )
+                .with_overlayed_scrollbar()
+                .finish();
 
                 Flex::column()
                     .with_child(search_row)
-                    .with_child(Shrinkable::new(1.0, roster).finish())
+                    .with_child(Shrinkable::new(1.0, scrollable).finish())
                     .with_main_axis_size(MainAxisSize::Max)
                     .finish()
             }
@@ -664,6 +1054,31 @@ impl View for LeftPanelView {
                 }
             }
         };
+
+        // ＋ 新建弹层：覆盖名单区居中显示（表单编辑器句柄在打开动作里已建好，这里只读）。
+        if self.create_form.borrow().is_some() {
+            let form = self.render_create_form(appearance);
+            let mut stack = Stack::new();
+            stack.add_positioned_child(
+                content_area,
+                OffsetPositioning::offset_from_parent(
+                    Vector2F::zero(),
+                    ParentOffsetBounds::ParentBySize,
+                    ParentAnchor::TopLeft,
+                    ChildAnchor::TopLeft,
+                ),
+            );
+            stack.add_positioned_child(
+                Container::new(form).with_padding_bottom(24.).finish(),
+                OffsetPositioning::offset_from_parent(
+                    Vector2F::zero(),
+                    ParentOffsetBounds::ParentBySize,
+                    ParentAnchor::Center,
+                    ChildAnchor::Center,
+                ),
+            );
+            return stack.finish();
+        }
 
         let panel_content = Container::new({
             // panel 的名单列顶没有工具排/关闭钮（收起走顶栏同一键），这里对齐去掉 header_row。
@@ -708,6 +1123,8 @@ impl View for LeftPanelView {
 const ROSTER_ROW_HEIGHT: f32 = 62.;
 /// panel `.ob-list` padding 0 8px；`.ob-row` 自身不再吃横向 padding。
 const ROSTER_LIST_H_PADDING: f32 = 8.;
+/// ＋ 新建弹层卡片宽度。
+const FORM_WIDTH: f32 = 260.;
 /// panel `.ob-main`：padding 8px、gap 8px。
 const ROSTER_ROW_PADDING: f32 = 8.;
 const ROSTER_FACE_TEXT_GAP: f32 = 8.;
@@ -761,7 +1178,7 @@ enum RosterMood {
 fn roster_row_background(
     state: &MouseState,
     theme: &cute_core::ui::theme::CuteTheme,
-) -> Option<Fill> {
+) -> Option<ThemeFill> {
     if state.is_clicked() {
         Some(internal_colors::accent_overlay_2(theme))
     } else if state.is_hovered() {
@@ -1203,14 +1620,21 @@ fn render_row_texts(
 /// 行骨架（panel `.ob-row`/`.ob-main`）：46px 脸 + 两行文本。悬停/按下态来自
 /// cute `internal_colors` 叠加档，与 vertical_tabs 的选中语言一致。
 /// face/texts 在闭包内现建——`Box<dyn Element>` 不可克隆。
-fn render_roster_row<F, T>(face: F, texts: T, appearance: &Appearance) -> Box<dyn Element>
+/// `selected` 为真时画持久选中底；点击整行发 `RosterRowClicked(id)`。
+fn render_roster_row<F, T>(
+    face: F,
+    texts: T,
+    appearance: &Appearance,
+    selected: bool,
+    id: String,
+) -> Box<dyn Element>
 where
     F: FnOnce() -> Box<dyn Element>,
     T: FnOnce() -> Box<dyn Element>,
 {
     let theme = appearance.theme();
     let row_state: MouseStateHandle = Default::default();
-    Hoverable::new(row_state, move |state| {
+    let hoverable = Hoverable::new(row_state, move |state| {
         let body = Flex::row()
             .with_spacing(ROSTER_FACE_TEXT_GAP)
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
@@ -1225,18 +1649,35 @@ where
         )
         .with_uniform_padding(ROSTER_ROW_PADDING)
         .with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)));
-        if let Some(bg) = roster_row_background(state, theme) {
+        // 选中态优先于 hover 态：持久底色用 active_ui_detail，未选中才走 hover 叠加。
+        if selected {
+            container = container.with_background(ThemeFill::Solid(ColorU::from(
+                theme.active_ui_detail(),
+            )));
+        } else if let Some(bg) = roster_row_background(state, theme) {
             container = container.with_background(bg);
         }
         container.finish()
     })
-    .with_cursor(Cursor::PointingHand)
-    .finish()
+    .with_cursor(Cursor::PointingHand);
+
+    EventHandler::new(hoverable.finish())
+        .on_left_mouse_down(move |ctx, _, _| {
+            ctx.dispatch_typed_action(LeftPanelAction::RosterRowClicked(id.clone()));
+            DispatchEventResult::PropagateToParent
+        })
+        .finish()
 }
 
 /// 角色行（panel SeatRow）：主名=角色名，chip=绑定的 agent 显示名（没绑定就不画，
 /// R-2：没有生产者的字段不上界面），预览=角色描述（空则「还没有会话」）。
-fn render_role_row(role: &Role, app: &AppContext, appearance: &Appearance) -> Box<dyn Element> {
+fn render_role_row(
+    role: &Role,
+    app: &AppContext,
+    appearance: &Appearance,
+    selected: bool,
+    id: String,
+) -> Box<dyn Element> {
     let preview = if role.description.trim().is_empty() {
         "还没有会话".to_string()
     } else {
@@ -1250,6 +1691,8 @@ fn render_role_row(role: &Role, app: &AppContext, appearance: &Appearance) -> Bo
         || render_role_face(role, mood, appearance),
         || render_row_texts(role.name.clone(), tag.clone(), preview.clone(), appearance),
         appearance,
+        selected,
+        id,
     )
 }
 
@@ -1259,6 +1702,8 @@ fn render_group_row(
     roles_by_agent: &HashMap<String, Role>,
     app: &AppContext,
     appearance: &Appearance,
+    selected: bool,
+    id: String,
 ) -> Box<dyn Element> {
     let project = group
         .cwd
@@ -1291,6 +1736,8 @@ fn render_group_row(
             )
         },
         appearance,
+        selected,
+        id,
     )
 }
 
@@ -1331,6 +1778,9 @@ impl LeftPanelView {
             container.finish()
         })
         .with_cursor(Cursor::PointingHand)
+        .on_click(|ctx, _, _| {
+            ctx.dispatch_typed_action(LeftPanelAction::OpenCreate);
+        })
         .finish();
 
         Container::new(
@@ -1348,6 +1798,272 @@ impl LeftPanelView {
         .with_padding_bottom(4.)
         .finish()
     }
+
+    /// ＋ 新建弹层（panel AddSeatDialog/CreateGroupForm 的等价式）：覆盖名单区、
+    /// 点外部取消。角色表单=名字+人设；群表单=群名+目录+成员勾选（`MEMBER_LIMIT` 由契约兜底）。
+    fn render_create_form(&self, appearance: &Appearance) -> Box<dyn Element> {
+        let Some(kind) = *self.create_form.borrow() else {
+            return Empty::new().finish();
+        };
+        let theme = appearance.theme();
+        let font = appearance.ui_font_family();
+        let label_color = theme.sub_text_color(theme.background()).into_solid();
+
+        let field = |label: &'static str, handle: &ViewHandle<EditorView>| -> Box<dyn Element> {
+            Container::new(
+                Flex::column()
+                    .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
+                    .with_child(
+                        Text::new(label, font, 12.)
+                            .with_color(label_color)
+                            .finish(),
+                    )
+                    .with_child(
+                        Container::new(ChildView::new(handle).finish())
+                            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)))
+                            .with_border(Border::all(1.).with_border_fill(theme.surface_3()))
+                            .with_padding_left(8.)
+                            .with_padding_right(8.)
+                            .with_padding_top(6.)
+                            .with_padding_bottom(6.)
+                            .finish(),
+                    )
+                    .with_spacing(4.)
+                    .finish(),
+            )
+            .with_padding_bottom(10.)
+            .finish()
+        };
+
+        let mut form = Flex::column()
+            .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
+            .with_child(
+                Text::new(
+                    match kind {
+                        CreateKind::Role => "新建角色",
+                        CreateKind::Group => "新建群",
+                    },
+                    font,
+                    15.,
+                )
+                .with_style(Properties::default().weight(Weight::Semibold))
+                .with_color(theme.foreground().into_solid())
+                .finish(),
+            );
+
+        // 顶部：类型切换 tab（新建角色 / 新建群）。清空动作放在底部动作排左侧。
+        let tab = |label: &'static str, target: CreateKind, active: bool| -> Box<dyn Element> {
+            let state = MouseStateHandle::default();
+            Hoverable::new(state, move |st| {
+                let mut c = Container::new(
+                    Text::new(label, font, 13.)
+                        .with_style(Properties::default().weight(Weight::Semibold))
+                        .with_color(if active || st.is_hovered() {
+                            theme.foreground().into_solid()
+                        } else {
+                            label_color
+                        })
+                        .finish(),
+                )
+                .with_padding_left(10.)
+                .with_padding_right(10.)
+                .with_padding_top(4.)
+                .with_padding_bottom(4.);
+                if active {
+                    c = c.with_background(internal_colors::fg_overlay_1(theme));
+                }
+                c.with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)))
+                    .finish()
+            })
+            .with_cursor(Cursor::PointingHand)
+            .on_click(move |ctx, _, _| {
+                ctx.dispatch_typed_action(LeftPanelAction::SwitchCreateKind(target));
+            })
+            .finish()
+        };
+        form.add_child(
+            Flex::row()
+                .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                .with_spacing(6.)
+                .with_child(tab("新建角色", CreateKind::Role, matches!(kind, CreateKind::Role)))
+                .with_child(tab("新建群", CreateKind::Group, matches!(kind, CreateKind::Group)))
+                .with_main_axis_size(MainAxisSize::Max)
+                .finish(),
+        );
+
+        match kind {
+            CreateKind::Role => {
+                let name = self.role_name_editor.borrow().clone();
+                let persona = self.role_persona_editor.borrow().clone();
+                if let (Some(name), Some(persona)) = (name, persona) {
+                    form.add_child(field("名字", &name));
+                    form.add_child(field("人设正文", &persona));
+                }
+            }
+            CreateKind::Group => {
+                let name = self.group_name_editor.borrow().clone();
+                let cwd = self.group_cwd_editor.borrow().clone();
+                if let (Some(name), Some(cwd)) = (name, cwd) {
+                    form.add_child(field("群名", &name));
+                    form.add_child(field("工作目录", &cwd));
+                }
+                // 成员勾选：候选来自 CLIAgent 枚举（排除 Unknown），显示 N/上限。
+                let checked = self.member_checked.borrow().clone();
+                let total = checked.len();
+                form.add_child(
+                    Container::new(
+                        Text::new(format!("成员（{total}）"), font, 12.)
+                            .with_color(label_color)
+                            .finish(),
+                    )
+                    .with_padding_bottom(4.)
+                    .finish(),
+                );
+                for agent in enum_iterator::all::<crate::terminal::cli_agent::CLIAgent>() {
+                    if matches!(agent, crate::terminal::cli_agent::CLIAgent::Unknown) {
+                        continue;
+                    }
+                    let key = agent.to_serialized_name();
+                    let on = checked.contains(&key);
+                    form.add_child(render_member_toggle(
+                        agent.display_name().to_string(),
+                        key,
+                        on,
+                        appearance,
+                    ));
+                }
+            }
+        }
+
+        // 底部动作排：左=清空，右=取消 / 保存（句柄在打开弹层时已建好，这里只读）。
+        let clear = {
+            let state = MouseStateHandle::default();
+            Hoverable::new(state, move |st| {
+                let mut c = Container::new(
+                    Text::new("清空", font, 13.)
+                        .with_color(label_color)
+                        .finish(),
+                )
+                .with_padding_left(8.)
+                .with_padding_right(8.)
+                .with_padding_top(4.)
+                .with_padding_bottom(4.);
+                if st.is_hovered() {
+                    c = c.with_background(internal_colors::fg_overlay_1(theme));
+                }
+                c.with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)))
+                    .finish()
+            })
+            .with_cursor(Cursor::PointingHand)
+            .on_click(move |ctx, _, _| match kind {
+                CreateKind::Role => ctx.dispatch_typed_action(LeftPanelAction::ClearRoleFields),
+                CreateKind::Group => ctx.dispatch_typed_action(LeftPanelAction::ClearGroupFields),
+            })
+            .finish()
+        };
+        let cancel = self.cancel_button.borrow().clone();
+        let save = self.save_button.borrow().clone();
+        if let (Some(cancel), Some(save)) = (cancel, save) {
+            form.add_child(
+                Container::new(
+                    Flex::row()
+                        .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
+                        .with_main_axis_size(MainAxisSize::Max)
+                        .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                        .with_spacing(8.)
+                        .with_child(clear)
+                        .with_child(
+                            Flex::row()
+                                .with_main_axis_size(MainAxisSize::Min)
+                                .with_spacing(8.)
+                                .with_child(ChildView::new(&cancel).finish())
+                                .with_child(ChildView::new(&save).finish())
+                                .finish(),
+                        )
+                        .finish(),
+                )
+                .with_padding_top(6.)
+                .finish(),
+            );
+        }
+
+        let card = ConstrainedBox::new(
+            Container::new(form.finish())
+                .with_background(theme.surface_1())
+                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(10.)))
+                .with_border(Border::all(1.).with_border_fill(theme.surface_3()))
+                .with_padding_left(16.)
+                .with_padding_right(16.)
+                .with_padding_top(14.)
+                .with_padding_bottom(14.)
+                .finish(),
+        )
+        .with_width(FORM_WIDTH)
+        .finish();
+
+        Dismiss::new(card)
+            .prevent_interaction_with_other_elements()
+            .on_dismiss(|ctx, _| ctx.dispatch_typed_action(LeftPanelAction::CancelCreate))
+            .finish()
+    }
+}
+
+/// 成员勾选行（点击切换 `member_checked`）。
+fn render_member_toggle(
+    display: String,
+    key: String,
+    on: bool,
+    appearance: &Appearance,
+) -> Box<dyn Element> {
+    let theme = appearance.theme();
+    let font = appearance.ui_font_family();
+    let hover_state = MouseStateHandle::default();
+    let row = Hoverable::new(hover_state, move |state| {
+        let box_ = Flex::row()
+            .with_cross_axis_alignment(CrossAxisAlignment::Center)
+            .with_spacing(8.)
+            .with_child(
+                ConstrainedBox::new(
+                    Container::new(Empty::new().finish())
+                        .with_corner_radius(CornerRadius::with_all(Radius::Pixels(3.)))
+                        .with_border(Border::all(1.).with_border_fill(if on {
+                            theme.accent()
+                        } else {
+                            theme.surface_3()
+                        }))
+                        .with_background(if on {
+                            theme.accent()
+                        } else {
+                            ThemeFill::black().with_opacity(0)
+                        })
+                        .finish(),
+                )
+                .with_width(14.)
+                .with_height(14.)
+                .finish(),
+            )
+            .with_child(
+                Text::new(display.clone(), font, 13.)
+                    .with_color(theme.foreground().into_solid())
+                    .finish(),
+            );
+        let mut container = Container::new(box_.finish())
+            .with_padding_left(4.)
+            .with_padding_top(4.)
+            .with_padding_bottom(4.);
+        if state.is_hovered() {
+            container = container.with_background(internal_colors::fg_overlay_1(theme));
+        }
+        container.finish()
+    })
+    .with_cursor(Cursor::PointingHand)
+    .finish();
+    EventHandler::new(row)
+        .on_left_mouse_down(move |ctx, _, _| {
+            ctx.dispatch_typed_action(LeftPanelAction::ToggleMember(key.clone()));
+            DispatchEventResult::PropagateToParent
+        })
+        .finish()
 }
 
 /// 整张名单（panel 用户 2026-11-18 收敛：**一列混排、不分组段、不加标题**，
@@ -1359,6 +2075,7 @@ fn render_roster(
     app: &AppContext,
     appearance: &Appearance,
     query: &str,
+    selected_id: Option<&str>,
 ) -> Box<dyn Element> {
     // 群成员脸要认领角色色（panel GroupAvatar：seat→role→color）。文件载体的座位键就是
     // 「agent::role」（contract::Seat 的 identity_key 形态）：从角色档案里反查每个 agent
@@ -1430,10 +2147,21 @@ fn render_roster(
     });
     for (_, _, entry) in entries {
         match entry {
-            RosterEntry::Role(role) => column.add_child(render_role_row(&role, app, appearance)),
-            RosterEntry::Group(group) => {
-                column.add_child(render_group_row(&group, &roles_by_agent, app, appearance))
-            }
+            RosterEntry::Role(role) => column.add_child(render_role_row(
+                &role,
+                app,
+                appearance,
+                selected_id == Some(role.id.as_str()),
+                role.id.as_str().to_string(),
+            )),
+            RosterEntry::Group(group) => column.add_child(render_group_row(
+                &group,
+                &roles_by_agent,
+                app,
+                appearance,
+                selected_id == Some(group.id.as_str()),
+                group.id.as_str().to_string(),
+            )),
         }
     }
     Container::new(
