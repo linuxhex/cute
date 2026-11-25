@@ -9,9 +9,9 @@ use cute_core::ui::theme::{color::internal_colors, Fill as ThemeFill};
 use cute_util::path::LineAndColumnArg;
 use cuteui::assets::asset_cache::AssetSource;
 use cuteui::elements::{
-    Align, Border, CacheOption, ChildAnchor, ChildView, ClippedScrollStateHandle, ClippedScrollable,
-    ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, DispatchEventResult, Dismiss,
-    DragBarSide, Element, Empty, EventHandler, Fill, Flex, Hoverable, Image, MainAxisSize,
+    Align, Border, CacheOption, ChildAnchor, ChildView, Clipped, ClippedScrollStateHandle, ClippedScrollable,
+    ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Dismiss,
+    DragBarSide, Element, Empty, Fill, Flex, ForceWidthBox, Hoverable, Image, MainAxisSize,
     MainAxisAlignment, MouseState, MouseStateHandle, OffsetPositioning, ParentAnchor, ParentElement,
     ParentOffsetBounds, Radius, Resizable, ResizableStateHandle, ScrollbarWidth, Shrinkable, Stack,
     Text, resizable_state_handle,
@@ -19,7 +19,7 @@ use cuteui::elements::{
 use cuteui::fonts::{Properties, Weight};
 use cuteui::platform::Cursor;
 use cuteui::{
-    AppContext, Entity, FocusContext, ModelHandle, SingletonEntity, TypedActionView, View,
+    AppContext, Entity, EntityId, FocusContext, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle, WeakViewHandle,
 };
 use pathfinder_color::ColorU;
@@ -71,6 +71,15 @@ pub enum LeftPanelAction {
     SubmitCreate,
     /// 群加人：勾选/取消某个候选 agent。
     ToggleMember(String),
+    /// 角色颜色 chip：按 `ROLE_COLORS` 下标定色（panel 随机默认 + 可点选改）。
+    PickRoleColor(u8),
+}
+
+/// 弹层 overlay-view 的动作枚举：overlay 树内元素 dispatch 到这里，
+/// overlay 的 handle_action 再转投回 LeftPanelView。
+#[derive(Clone, Debug)]
+pub enum LeftPanelOverlayAction {
+    CancelCreate,
 }
 
 #[allow(clippy::large_enum_variant)]
@@ -81,6 +90,9 @@ pub enum LeftPanelEvent {
         target: FileTarget,
         line_col: Option<LineAndColumnArg>,
     },
+    /// ＋ 新建弹层的宿主请求：`Some(id)` = 请在整窗根 Stack 挂遮罩（id 为申报的面板视图），
+    /// `None` = 请卸载。面板宽度容不下卡片，故渲染责任上移到 Workspace。
+    CreateOverlayRequest(Option<EntityId>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -162,19 +174,26 @@ pub struct LeftPanelView {
     create_form: RefCell<Option<CreateKind>>,
     /// 表单字段编辑器：首次打开对应形态时惰性建（`render(&self)` 只读，故用 RefCell 内部可变）。
     role_name_editor: RefCell<Option<ViewHandle<EditorView>>>,
+    role_desc_editor: RefCell<Option<ViewHandle<EditorView>>>,
     role_persona_editor: RefCell<Option<ViewHandle<EditorView>>>,
     group_name_editor: RefCell<Option<ViewHandle<EditorView>>>,
     group_cwd_editor: RefCell<Option<ViewHandle<EditorView>>>,
     /// 群加人：可选 agent 的勾选集合（键为 `to_serialized_name`）。
     member_checked: RefCell<HashSet<String>>,
+    /// 新建角色的颜色选择（panel rColor：默认随机、可点选改）。`None` = 尚未随机定色。
+    role_color: RefCell<Option<RoleColor>>,
     /// 弹层底部动作按钮句柄（打开弹层时建，避免在只读 render 里建视图）。
     cancel_button: RefCell<Option<ViewHandle<ActionButton>>>,
     save_button: RefCell<Option<ViewHandle<ActionButton>>>,
+    /// ＋ 新建弹层的「宿主请求」：面板自身宽度容不下 520px 卡片，故把整窗遮罩的渲染
+    /// 责任交给 Workspace 根 Stack（存量全窗模态同款，见 view.rs 的 rewind_confirmation_dialog）。
+    /// 这里只存一条请求 + 本面板 id；Workspace 收到后按 id 回读本面板构造 overlay-view，
+    /// 收起时同样按 id 卸载。
+    create_overlay: RefCell<Option<EntityId>>,
 }
 
 /// ＋ 新建弹层的两种形态。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum CreateKind {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]pub(crate) enum CreateKind {
     Role,
     Group,
 }
@@ -204,6 +223,18 @@ fn toolbelt_tooltip_keybinding(binding_names: &[&'static str], app: &AppContext)
 }
 
 impl LeftPanelView {
+    /// 弹层 Esc 关闭（panel Modal onCancel 语义）：存量模态同款固定绑定
+    /// （lightbox_view.rs:17 模式），context predicate 吃 `LeftPanelView::ui_name()`。
+    pub fn init(app: &mut AppContext) {
+        use cuteui::keymap::macros::*;
+        use cuteui::keymap::FixedBinding;
+        app.register_fixed_bindings([FixedBinding::new(
+            "escape",
+            LeftPanelAction::CancelCreate,
+            id!("LeftPanelView"),
+        )]);
+    }
+
     pub fn new(
         working_directories_model: ModelHandle<WorkingDirectoriesModel>,
         views: Vec<ToolPanelView>,
@@ -314,16 +345,57 @@ impl LeftPanelView {
             roster_cache: RefCell::new(None),
             create_form: RefCell::new(None),
             role_name_editor: RefCell::new(None),
+            role_desc_editor: RefCell::new(None),
             role_persona_editor: RefCell::new(None),
             group_name_editor: RefCell::new(None),
             group_cwd_editor: RefCell::new(None),
             member_checked: RefCell::new(HashSet::new()),
+            role_color: RefCell::new(None),
             cancel_button: RefCell::new(None),
             save_button: RefCell::new(None),
+            create_overlay: RefCell::new(None),
         };
         view.update_button_active_states();
 
         view
+    }
+
+    /// 向 Workspace 申报「请在整窗根 Stack 挂新建弹层」。面板自身宽度容不下 520px 卡片，
+    /// 故遮罩必须由更宽的祖先（Workspace 根）承载。记录本面板 id 供 Workspace 回读构造 overlay-view。
+    fn request_create_overlay(&mut self, ctx: &mut ViewContext<Self>) {
+        let mine = ctx.view_id();
+        *self.create_overlay.borrow_mut() = Some(mine);
+        ctx.emit(LeftPanelEvent::CreateOverlayRequest(Some(mine)));
+    }
+
+    /// 收起时撤销申报，并通知 Workspace 卸载 overlay-view。
+    fn dismiss_create_overlay(&mut self, ctx: &mut ViewContext<Self>) {
+        if self.create_overlay.borrow().is_some() {
+            *self.create_overlay.borrow_mut() = None;
+            ctx.emit(LeftPanelEvent::CreateOverlayRequest(None));
+        }
+    }
+
+    /// Workspace 根 Stack 调用：构造覆盖整窗的「遮罩 + 居中卡片」模态基座。
+    /// 沿用存量全窗模态写法（mode_selector.rs:400-410 / rewind_confirmation_dialog），
+    /// 但把 scrim+card 提到窗口尺寸，使 520px 卡片不再被窄面板裁切。
+    pub fn build_create_overlay(&self, appearance: &Appearance) -> Box<dyn Element> {
+        let card = self.render_create_form(appearance);
+        // Dismiss 的 scrim 点击回调在 overlay 自己的 view_stack 顶触发，dispatch 沿
+        // overlay→Workspace→root 路由；overlay 的 handle_action 负责转投回面板。
+        Container::new(
+            Align::new(
+                Dismiss::new(card)
+                    .prevent_interaction_with_other_elements()
+                    .on_dismiss(move |ctx, _app| {
+                        ctx.dispatch_typed_action(LeftPanelOverlayAction::CancelCreate);
+                    })
+                    .finish(),
+            )
+            .finish(),
+        )
+        .with_background(appearance.theme().dark_overlay())
+        .finish()
     }
 
     pub fn set_agent_management_view_open(&mut self, is_open: bool, ctx: &mut ViewContext<Self>) {
@@ -668,6 +740,8 @@ impl LeftPanelView {
 
     /// 在具备 `ViewContext` 的时机（动作处理里）真正创建表单编辑器句柄。
     fn ensure_form_editors(&mut self, kind: CreateKind, ctx: &mut ViewContext<Self>) {
+        // 按钮经 ChildView 挂进 overlay 树后，点击回调的 view_stack 顶是按钮自身视图，
+        // dispatch 沿 按钮→面板→…→root 的 responder 链路由，天然回到 LeftPanelView::handle_action。
         let line_field = |ctx: &mut ViewContext<Self>, placeholder: &'static str| {
             ctx.add_typed_action_view(move |ctx| {
                 let appearance = Appearance::as_ref(ctx);
@@ -684,24 +758,30 @@ impl LeftPanelView {
             })
         };
         if self.cancel_button.borrow().is_none() {
-            let handle = ctx.add_typed_action_view(|_| {
-                ActionButton::new("取消", SecondaryTheme)
-                    .on_click(|ctx| ctx.dispatch_typed_action(LeftPanelAction::CancelCreate))
+            let handle = ctx.add_typed_action_view(move |_| {
+                ActionButton::new("取消", SecondaryTheme).on_click(move |ctx| {
+                    ctx.dispatch_typed_action(LeftPanelAction::CancelCreate)
+                })
             });
             *self.cancel_button.borrow_mut() = Some(handle);
         }
         if self.save_button.borrow().is_none() {
-            let handle = ctx.add_typed_action_view(|_| {
-                ActionButton::new("保存", PrimaryTheme)
-                    .on_click(|ctx| ctx.dispatch_typed_action(LeftPanelAction::SubmitCreate))
+            let handle = ctx.add_typed_action_view(move |_| {
+                ActionButton::new("保存", PrimaryTheme).on_click(move |ctx| {
+                    ctx.dispatch_typed_action(LeftPanelAction::SubmitCreate)
+                })
             });
             *self.save_button.borrow_mut() = Some(handle);
         }
         match kind {
             CreateKind::Role => {
                 if self.role_name_editor.borrow().is_none() {
-                    let handle = line_field(ctx, "角色名");
+                    let handle = line_field(ctx, "如「代码审查」「文档撰写」");
                     *self.role_name_editor.borrow_mut() = Some(handle);
+                }
+                if self.role_desc_editor.borrow().is_none() {
+                    let handle = line_field(ctx, "一句话说明这个角色干什么、盯什么");
+                    *self.role_desc_editor.borrow_mut() = Some(handle);
                 }
                 if self.role_persona_editor.borrow().is_none() {
                     let handle = ctx.add_typed_action_view(|ctx| {
@@ -714,7 +794,7 @@ impl LeftPanelView {
                             ..Default::default()
                         };
                         let mut editor = EditorView::new(options, ctx);
-                        editor.set_placeholder_text("人设正文（注入给模型的那段）", ctx);
+                        editor.set_placeholder_text("这个角色是谁、盯什么、怎么干活。开会话时原样追加给 agent。", ctx);
                         editor
                     });
                     *self.role_persona_editor.borrow_mut() = Some(handle);
@@ -747,6 +827,12 @@ impl LeftPanelView {
                     .as_ref()
                     .map(|h| h.read(ctx, |ed, app| ed.buffer_text(app)))
                     .unwrap_or_default();
+                let description = self
+                    .role_desc_editor
+                    .borrow()
+                    .as_ref()
+                    .map(|h| h.read(ctx, |ed, app| ed.buffer_text(app)))
+                    .unwrap_or_default();
                 let persona = self
                     .role_persona_editor
                     .borrow()
@@ -758,10 +844,14 @@ impl LeftPanelView {
                     ctx.notify();
                     return;
                 }
-                let color = cute_agent_group::contract::color_for_identity(name.trim(), None);
+                // 颜色：表单里点选优先；未点过则按身份稳定落色兜底（与随机默认同源规则）。
+                let color = self
+                    .role_color
+                    .borrow()
+                    .unwrap_or_else(|| color_for_identity(name.trim(), None));
                 match Role::create(cute_agent_group::contract::NewRole {
                     name: name.trim().to_owned(),
-                    description: String::new(),
+                    description: description.trim().to_owned(),
                     persona: persona.trim().to_owned(),
                     model: None,
                     color,
@@ -774,6 +864,7 @@ impl LeftPanelView {
                                 log::info!("已落盘角色 {}", path.display());
                                 self.clear_role_fields(ctx);
                                 *self.create_form.borrow_mut() = None;
+                                self.dismiss_create_overlay(ctx);
                                 self.invalidate_roster_cache(ctx);
                             }
                             Err(e) => {
@@ -829,6 +920,7 @@ impl LeftPanelView {
                                 log::info!("已落盘群 {}", path.display());
                                 self.clear_group_fields(ctx);
                                 *self.create_form.borrow_mut() = None;
+                                self.dismiss_create_overlay(ctx);
                                 self.invalidate_roster_cache(ctx);
                             }
                             Err(e) => {
@@ -846,13 +938,40 @@ impl LeftPanelView {
         }
     }
 
-    /// 清空角色表单（保留编辑器句柄，只清缓冲）。
+    /// 清空角色表单（保留编辑器句柄，只清缓冲；颜色回随机默认）。
     fn clear_role_fields(&mut self, ctx: &mut ViewContext<Self>) {
-        for slot in [&self.role_name_editor, &self.role_persona_editor] {
+        for slot in [
+            &self.role_name_editor,
+            &self.role_desc_editor,
+            &self.role_persona_editor,
+        ] {
             if let Some(handle) = slot.borrow().as_ref() {
                 let handle = handle.clone();
                 handle.update(ctx, |ed, ed_ctx| ed.clear_buffer(ed_ctx));
             }
+        }
+        *self.role_color.borrow_mut() = None;
+    }
+
+    /// 打开/切回角色表单时聚焦名字框（panel Modal「焦点进入即落在第一个可聚焦元素」），
+    /// 并按 panel 口径给随机默认色（用户 2026-11-21：颜色不用选，随机给一个）。
+    fn focus_role_name(&mut self, ctx: &mut ViewContext<Self>) {        if self.role_color.borrow().is_none() {
+            let idx = {
+                use rand::Rng;
+                rand::thread_rng().gen_range(0..cute_agent_group::contract::ROLE_COLORS.len())
+            };
+            *self.role_color.borrow_mut() = Some(RoleColor::from_index(idx));
+        }
+        if let Some(handle) = self.role_name_editor.borrow().clone() {
+            ctx.focus(&handle);
+        }
+    }
+
+    /// 提交按钮文案跟随表单形态（panel：角色=「建好并坐下」、群=「建群」）。
+    fn set_save_label(&self, label: &'static str, ctx: &mut ViewContext<Self>) {
+        if let Some(handle) = self.save_button.borrow().as_ref() {
+            let handle = handle.clone();
+            handle.update(ctx, |btn, btn_ctx| btn.set_label(label, btn_ctx));
         }
     }
 
@@ -890,7 +1009,8 @@ impl LeftPanelView {
                 | LeftPanelAction::ClearGroupFields
                 | LeftPanelAction::CancelCreate
                 | LeftPanelAction::SubmitCreate
-                | LeftPanelAction::ToggleMember(_) => false,
+                | LeftPanelAction::ToggleMember(_)
+                | LeftPanelAction::PickRoleColor(_) => false,
             };
         }
     }
@@ -910,10 +1030,6 @@ impl LeftPanelView {
                 active_view_state::set(self, ToolPanelView::ProjectExplorer, ctx);
             }
             LeftPanelAction::GlobalSearch { entry_focus } => {
-                let was_active = self.active_view.get()
-                    == ToolPanelView::GlobalSearch {
-                        entry_focus: *entry_focus,
-                    };
                 active_view_state::set(
                     self,
                     ToolPanelView::GlobalSearch {
@@ -921,7 +1037,6 @@ impl LeftPanelView {
                     },
                     ctx,
                 );
-                if !was_active {}
             }
             LeftPanelAction::RosterRowClicked(id) => {
                 // 再点同一行取消选中，否则切换选中（panel seat 单选语言）。
@@ -937,12 +1052,28 @@ impl LeftPanelView {
             LeftPanelAction::OpenCreate => {
                 *self.create_form.borrow_mut() = Some(CreateKind::Role);
                 self.ensure_form_editors(CreateKind::Role, ctx);
+                self.set_save_label("建好并坐下", ctx);
+                self.focus_role_name(ctx);
+                self.request_create_overlay(ctx);
                 ctx.notify();
             }
             LeftPanelAction::SwitchCreateKind(kind) => {
                 let kind = *kind;
                 *self.create_form.borrow_mut() = Some(kind);
                 self.ensure_form_editors(kind, ctx);
+                match kind {
+                    CreateKind::Role => {
+                        self.set_save_label("建好并坐下", ctx);
+                        self.focus_role_name(ctx);
+                    }
+                    CreateKind::Group => {
+                        self.set_save_label("建群", ctx);
+                        if let Some(handle) = self.group_name_editor.borrow().clone() {
+                            ctx.focus(&handle);
+                        }
+                    }
+                }
+                self.request_create_overlay(ctx);
                 ctx.notify();
             }
             LeftPanelAction::ClearRoleFields => {
@@ -966,6 +1097,11 @@ impl LeftPanelView {
             }
             LeftPanelAction::CancelCreate => {
                 *self.create_form.borrow_mut() = None;
+                self.dismiss_create_overlay(ctx);
+                ctx.notify();
+            }
+            LeftPanelAction::PickRoleColor(index) => {
+                *self.role_color.borrow_mut() = Some(RoleColor::from_index(*index as usize));
                 ctx.notify();
             }
         }
@@ -1055,30 +1191,8 @@ impl View for LeftPanelView {
             }
         };
 
-        // ＋ 新建弹层：覆盖名单区居中显示（表单编辑器句柄在打开动作里已建好，这里只读）。
-        if self.create_form.borrow().is_some() {
-            let form = self.render_create_form(appearance);
-            let mut stack = Stack::new();
-            stack.add_positioned_child(
-                content_area,
-                OffsetPositioning::offset_from_parent(
-                    Vector2F::zero(),
-                    ParentOffsetBounds::ParentBySize,
-                    ParentAnchor::TopLeft,
-                    ChildAnchor::TopLeft,
-                ),
-            );
-            stack.add_positioned_child(
-                Container::new(form).with_padding_bottom(24.).finish(),
-                OffsetPositioning::offset_from_parent(
-                    Vector2F::zero(),
-                    ParentOffsetBounds::ParentBySize,
-                    ParentAnchor::Center,
-                    ChildAnchor::Center,
-                ),
-            );
-            return stack.finish();
-        }
+        // ＋ 新建弹层不在面板内渲染：窄面板容不下 520px 卡片，遮罩改由 Workspace 根 Stack
+        // 承载（见 build_create_overlay / LeftPanelEvent::CreateOverlayRequest）。
 
         let panel_content = Container::new({
             // panel 的名单列顶没有工具排/关闭钮（收起走顶栏同一键），这里对齐去掉 header_row。
@@ -1123,8 +1237,16 @@ impl View for LeftPanelView {
 const ROSTER_ROW_HEIGHT: f32 = 62.;
 /// panel `.ob-list` padding 0 8px；`.ob-row` 自身不再吃横向 padding。
 const ROSTER_LIST_H_PADDING: f32 = 8.;
-/// ＋ 新建弹层卡片宽度。
-const FORM_WIDTH: f32 = 260.;
+/// ＋ 新建弹层卡片宽度（panel `.modal{width:min(520px,100vw-48px)}` 的等价式）。
+const FORM_WIDTH: f32 = 520.;
+/// 卡片可用宽：扣掉左右 padding（16×2）与边框（1×2）。
+const FORM_INNER_WIDTH: f32 = FORM_WIDTH - 34.;
+/// 弹层 tab 胶囊宽度。
+const FORM_TAB_WIDTH: f32 = 96.;
+/// 弹层单行字段盒高度（编辑器必须拿有限约束，见 render_create_form）。
+const FORM_FIELD_HEIGHT: f32 = 56.;
+/// 弹层多行字段盒高度（panel textarea rows=4）。
+const FORM_TEXTAREA_HEIGHT: f32 = 96.;
 /// panel `.ob-main`：padding 8px、gap 8px。
 const ROSTER_ROW_PADDING: f32 = 8.;
 const ROSTER_FACE_TEXT_GAP: f32 = 8.;
@@ -1650,7 +1772,7 @@ where
         .with_uniform_padding(ROSTER_ROW_PADDING)
         .with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)));
         // 选中态优先于 hover 态：持久底色用 active_ui_detail，未选中才走 hover 叠加。
-        if selected {
+        if selected || state.is_clicked() {
             container = container.with_background(ThemeFill::Solid(ColorU::from(
                 theme.active_ui_detail(),
             )));
@@ -1659,14 +1781,19 @@ where
         }
         container.finish()
     })
-    .with_cursor(Cursor::PointingHand);
+    .with_cursor(Cursor::PointingHand)
+    // 按下即选中（panel seat 单选语言）。这里必须**不**包 EventHandler：
+    // cuteui 的事件路由只沿「焦点链 ∪ 鼠标按下链」分发（app.rs dispatch_action），
+    // 而 ChildView 的可响应性取决于子视图是否 focusable（child_view.rs
+    // `can_be_focused`）；名单列无可聚焦视图，EventHandler 挂在行外拿不到
+    // LeftMouseDown，点击永远到不了 `RosterRowClicked`——这是「行点击不生效」的根因。
+    // Hoverable 的 handler 由框架直接投递，不依赖 responder chain。
+    .on_mouse_down(move |ctx, _, _pos| {
+        ctx.dispatch_typed_action(LeftPanelAction::RosterRowClicked(id.clone()));
+    })
+    .finish();
 
-    EventHandler::new(hoverable.finish())
-        .on_left_mouse_down(move |ctx, _, _| {
-            ctx.dispatch_typed_action(LeftPanelAction::RosterRowClicked(id.clone()));
-            DispatchEventResult::PropagateToParent
-        })
-        .finish()
+    hoverable
 }
 
 /// 角色行（panel SeatRow）：主名=角色名，chip=绑定的 agent 显示名（没绑定就不画，
@@ -1778,7 +1905,7 @@ impl LeftPanelView {
             container.finish()
         })
         .with_cursor(Cursor::PointingHand)
-        .on_click(|ctx, _, _| {
+        .on_click(|ctx, _, _pos| {
             ctx.dispatch_typed_action(LeftPanelAction::OpenCreate);
         })
         .finish();
@@ -1809,7 +1936,11 @@ impl LeftPanelView {
         let font = appearance.ui_font_family();
         let label_color = theme.sub_text_color(theme.background()).into_solid();
 
-        let field = |label: &'static str, handle: &ViewHandle<EditorView>| -> Box<dyn Element> {
+        // `multi` = 人设正文（panel textarea rows=4）：更高、占位不抢行。
+        let field = |label: &'static str,
+                     handle: &ViewHandle<EditorView>,
+                     height: f32|
+         -> Box<dyn Element> {
             Container::new(
                 Flex::column()
                     .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
@@ -1819,14 +1950,22 @@ impl LeftPanelView {
                             .finish(),
                     )
                     .with_child(
-                        Container::new(ChildView::new(handle).finish())
-                            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)))
-                            .with_border(Border::all(1.).with_border_fill(theme.surface_3()))
-                            .with_padding_left(8.)
-                            .with_padding_right(8.)
-                            .with_padding_top(6.)
-                            .with_padding_bottom(6.)
+                        Container::new(
+                            ForceWidthBox::new(
+                                ConstrainedBox::new(ChildView::new(handle).finish())
+                                    .with_height(height)
+                                    .finish(),
+                            )
+                            .with_width(FORM_INNER_WIDTH)
                             .finish(),
+                        )
+                        .with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)))
+                        .with_border(Border::all(1.).with_border_fill(theme.surface_3()))
+                        .with_padding_left(8.)
+                        .with_padding_right(8.)
+                        .with_padding_top(6.)
+                        .with_padding_bottom(6.)
+                        .finish(),
                     )
                     .with_spacing(4.)
                     .finish(),
@@ -1835,20 +1974,57 @@ impl LeftPanelView {
             .finish()
         };
 
+        // 标题排（panel modal-head）：左标题 + 右 × 关闭钮。
+        let close_btn = {
+            let state = MouseStateHandle::default();
+            Hoverable::new(state, move |st| {
+                let mut c = Container::new(
+                    ConstrainedBox::new(
+                        cuteui::elements::Icon::new("bundled/svg/x-close.svg", theme.sub_text_color(theme.background()))
+                            .finish(),
+                    )
+                    .with_width(14.)
+                    .with_height(14.)
+                    .finish(),
+                )
+                .with_padding_left(4.)
+                .with_padding_right(4.)
+                .with_padding_top(2.)
+                .with_padding_bottom(2.);
+                if st.is_hovered() {
+                    c = c.with_background(internal_colors::fg_overlay_1(theme));
+                }
+                c.with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)))
+                    .finish()
+            })
+            .with_cursor(Cursor::PointingHand)
+            .on_click(move |ctx, _, _| {
+                ctx.dispatch_typed_action(LeftPanelAction::CancelCreate);
+            })
+            .finish()
+        };
         let mut form = Flex::column()
             .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
             .with_child(
-                Text::new(
-                    match kind {
-                        CreateKind::Role => "新建角色",
-                        CreateKind::Group => "新建群",
-                    },
-                    font,
-                    15.,
-                )
-                .with_style(Properties::default().weight(Weight::Semibold))
-                .with_color(theme.foreground().into_solid())
-                .finish(),
+                Flex::row()
+                    .with_main_axis_size(MainAxisSize::Max)
+                    .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
+                    .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                    .with_child(
+                        Text::new(
+                            match kind {
+                                CreateKind::Role => "新建角色",
+                                CreateKind::Group => "新建群",
+                            },
+                            font,
+                            15.,
+                        )
+                        .with_style(Properties::default().weight(Weight::Semibold))
+                        .with_color(theme.foreground().into_solid())
+                        .finish(),
+                    )
+                    .with_child(close_btn)
+                    .finish(),
             );
 
         // 顶部：类型切换 tab（新建角色 / 新建群）。清空动作放在底部动作排左侧。
@@ -1856,14 +2032,18 @@ impl LeftPanelView {
             let state = MouseStateHandle::default();
             Hoverable::new(state, move |st| {
                 let mut c = Container::new(
-                    Text::new(label, font, 13.)
-                        .with_style(Properties::default().weight(Weight::Semibold))
-                        .with_color(if active || st.is_hovered() {
-                            theme.foreground().into_solid()
-                        } else {
-                            label_color
-                        })
-                        .finish(),
+                    ConstrainedBox::new(
+                        Text::new(label, font, 13.)
+                            .with_style(Properties::default().weight(Weight::Semibold))
+                            .with_color(if active || st.is_hovered() {
+                                theme.foreground().into_solid()
+                            } else {
+                                label_color
+                            })
+                            .finish(),
+                    )
+                    .with_width(FORM_TAB_WIDTH)
+                    .finish(),
                 )
                 .with_padding_left(10.)
                 .with_padding_right(10.)
@@ -1894,18 +2074,67 @@ impl LeftPanelView {
         match kind {
             CreateKind::Role => {
                 let name = self.role_name_editor.borrow().clone();
+                let desc = self.role_desc_editor.borrow().clone();
                 let persona = self.role_persona_editor.borrow().clone();
-                if let (Some(name), Some(persona)) = (name, persona) {
-                    form.add_child(field("名字", &name));
-                    form.add_child(field("人设正文", &persona));
+                if let (Some(name), Some(desc), Some(persona)) = (name, desc, persona) {
+                    form.add_child(field("角色名", &name, FORM_FIELD_HEIGHT));
+                    form.add_child(field("能力描述（可留空）", &desc, FORM_FIELD_HEIGHT));
+                    form.add_child(field("人设正文", &persona, FORM_TEXTAREA_HEIGHT));
                 }
+                // 颜色（panel chips + role-dot）：默认随机、点选改色，落盘进 .md。
+                let current_color = *self.role_color.borrow();
+                form.add_child(
+                    Container::new(
+                        Text::new("颜色（决定头像与列表色标）", font, 12.)
+                            .with_color(label_color)
+                            .finish(),
+                    )
+                    .with_padding_bottom(4.)
+                    .finish(),
+                );
+                let mut chips = Flex::row()
+                    .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                    .with_spacing(8.)
+                    .with_main_axis_size(MainAxisSize::Min);
+                for (idx, color) in cute_agent_group::contract::ROLE_COLORS.iter().enumerate() {
+                    let dot_state = MouseStateHandle::default();
+                    let picked = current_color == Some(*color);
+                    let index = idx as u8;
+                    let chip = Hoverable::new(dot_state, move |st| {
+                        let mut c = Container::new(Empty::new().finish())
+                            .with_background(role_color_fill(*color))
+                            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(7.)));
+                        c = if picked {
+                            c.with_border(Border::all(2.).with_border_fill(theme.foreground()))
+                        } else if st.is_hovered() {
+                            c.with_border(Border::all(1.).with_border_fill(theme.surface_3()))
+                        } else {
+                            c
+                        };
+                        ConstrainedBox::new(c.finish())
+                            .with_width(16.)
+                            .with_height(16.)
+                            .finish()
+                    })
+                    .with_cursor(Cursor::PointingHand)
+                    .on_click(move |ctx, _, _| {
+                        ctx.dispatch_typed_action(LeftPanelAction::PickRoleColor(index));
+                    })
+                    .finish();
+                    chips.add_child(chip);
+                }
+                form.add_child(
+                    Container::new(chips.finish())
+                        .with_padding_bottom(6.)
+                        .finish(),
+                );
             }
             CreateKind::Group => {
                 let name = self.group_name_editor.borrow().clone();
                 let cwd = self.group_cwd_editor.borrow().clone();
                 if let (Some(name), Some(cwd)) = (name, cwd) {
-                    form.add_child(field("群名", &name));
-                    form.add_child(field("工作目录", &cwd));
+                    form.add_child(field("群名", &name, FORM_FIELD_HEIGHT));
+                    form.add_child(field("工作目录", &cwd, FORM_FIELD_HEIGHT));
                 }
                 // 成员勾选：候选来自 CLIAgent 枚举（排除 Unknown），显示 N/上限。
                 let checked = self.member_checked.borrow().clone();
@@ -1940,9 +2169,13 @@ impl LeftPanelView {
             let state = MouseStateHandle::default();
             Hoverable::new(state, move |st| {
                 let mut c = Container::new(
-                    Text::new("清空", font, 13.)
-                        .with_color(label_color)
-                        .finish(),
+                    ConstrainedBox::new(
+                        Text::new("清空", font, 13.)
+                            .with_color(label_color)
+                            .finish(),
+                    )
+                    .with_width(52.)
+                    .finish(),
                 )
                 .with_padding_left(8.)
                 .with_padding_right(8.)
@@ -1976,8 +2209,18 @@ impl LeftPanelView {
                             Flex::row()
                                 .with_main_axis_size(MainAxisSize::Min)
                                 .with_spacing(8.)
-                                .with_child(ChildView::new(&cancel).finish())
-                                .with_child(ChildView::new(&save).finish())
+                                .with_child(
+                                    ConstrainedBox::new(ChildView::new(&cancel).finish())
+                                        .with_width(72.)
+                                        .with_height(30.)
+                                        .finish(),
+                                )
+                                .with_child(
+                                    ConstrainedBox::new(ChildView::new(&save).finish())
+                                        .with_width(72.)
+                                        .with_height(30.)
+                                        .finish(),
+                                )
                                 .finish(),
                         )
                         .finish(),
@@ -1987,24 +2230,20 @@ impl LeftPanelView {
             );
         }
 
-        let card = ConstrainedBox::new(
-            Container::new(form.finish())
-                .with_background(theme.surface_1())
-                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(10.)))
-                .with_border(Border::all(1.).with_border_fill(theme.surface_3()))
-                .with_padding_left(16.)
-                .with_padding_right(16.)
-                .with_padding_top(14.)
-                .with_padding_bottom(14.)
-                .finish(),
-        )
-        .with_width(FORM_WIDTH)
-        .finish();
+        // 卡片按内容自然取宽（存量对话框同款：只钉高不钉宽），由弹层基座居中、Clipped 裁边。
+        let card = Container::new(form.finish())
+            .with_background(theme.surface_1())
+            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(10.)))
+            .with_border(Border::all(1.).with_border_fill(theme.surface_3()))
+            .with_padding_left(16.)
+            .with_padding_right(16.)
+            .with_padding_top(14.)
+            .with_padding_bottom(14.)
+            .finish();
 
-        Dismiss::new(card)
-            .prevent_interaction_with_other_elements()
-            .on_dismiss(|ctx, _| ctx.dispatch_typed_action(LeftPanelAction::CancelCreate))
-            .finish()
+        // 卡片本身不再包 Dismiss：遮罩层（render 的 Container>Align>Dismiss）统一承接
+        // 「点外部取消」，与存量模态（mode_selector）一致。
+        card
     }
 }
 
@@ -2018,52 +2257,72 @@ fn render_member_toggle(
     let theme = appearance.theme();
     let font = appearance.ui_font_family();
     let hover_state = MouseStateHandle::default();
-    let row = Hoverable::new(hover_state, move |state| {
-        let box_ = Flex::row()
+    Hoverable::new(hover_state, move |state| {
+        // 勾选盒：14×14，选中=accent 实底描边，未选=surface_3 描边。
+        let checkbox = ConstrainedBox::new(
+            Container::new(Empty::new().finish())
+                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(3.)))
+                .with_border(Border::all(1.).with_border_fill(if on {
+                    theme.accent()
+                } else {
+                    theme.surface_3()
+                }))
+                .with_background(if on {
+                    theme.accent()
+                } else {
+                    ThemeFill::black().with_opacity(0)
+                })
+                .finish(),
+        )
+        .with_width(14.)
+        .with_height(14.)
+        .finish();
+        // chip（panel `.chip`）：整行高胶囊；名字吃剩余宽、放不下裁切不溢出。
+        let mut row = Flex::row()
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
             .with_spacing(8.)
-            .with_child(
-                ConstrainedBox::new(
-                    Container::new(Empty::new().finish())
-                        .with_corner_radius(CornerRadius::with_all(Radius::Pixels(3.)))
-                        .with_border(Border::all(1.).with_border_fill(if on {
-                            theme.accent()
-                        } else {
-                            theme.surface_3()
-                        }))
-                        .with_background(if on {
-                            theme.accent()
-                        } else {
-                            ThemeFill::black().with_opacity(0)
-                        })
-                        .finish(),
+            .with_child(checkbox)
+            .with_main_axis_size(MainAxisSize::Min);
+        if FORM_INNER_WIDTH > 46. {
+            row.add_child(
+                Clipped::new(
+                    ConstrainedBox::new(
+                        Text::new(display.clone(), font, 13.)
+                            .with_color(theme.foreground().into_solid())
+                            .soft_wrap(false)
+                            .finish(),
+                    )
+                    .with_width(FORM_INNER_WIDTH - 46.)
+                    .finish(),
                 )
-                .with_width(14.)
-                .with_height(14.)
                 .finish(),
-            )
-            .with_child(
+            );
+        } else {
+            row.add_child(
                 Text::new(display.clone(), font, 13.)
                     .with_color(theme.foreground().into_solid())
                     .finish(),
             );
-        let mut container = Container::new(box_.finish())
-            .with_padding_left(4.)
+        }
+        let mut container = Container::new(row.finish())
+            .with_padding_left(8.)
+            .with_padding_right(8.)
             .with_padding_top(4.)
             .with_padding_bottom(4.);
-        if state.is_hovered() {
+        if on {
+            container = container.with_background(internal_colors::fg_overlay_2(theme));
+        } else if state.is_hovered() {
             container = container.with_background(internal_colors::fg_overlay_1(theme));
         }
-        container.finish()
+        container
+            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(9999.)))
+            .finish()
     })
     .with_cursor(Cursor::PointingHand)
-    .finish();
-    EventHandler::new(row)
-        .on_left_mouse_down(move |ctx, _, _| {
-            ctx.dispatch_typed_action(LeftPanelAction::ToggleMember(key.clone()));
-            DispatchEventResult::PropagateToParent
-        })
-        .finish()
+    .on_mouse_down(move |ctx, _, _| {
+        ctx.dispatch_typed_action(LeftPanelAction::ToggleMember(key.clone()));
+    })
+    .finish()
 }
 
 /// 整张名单（panel 用户 2026-11-18 收敛：**一列混排、不分组段、不加标题**，
