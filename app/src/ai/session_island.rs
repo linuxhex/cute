@@ -32,13 +32,13 @@ use cute_core::ui::appearance::Appearance;
 use cute_core::ui::icons::Icon;
 use cute_core::ui::theme::Fill as ThemeFill;
 use cuteui::elements::auto_scroll_text::{AutoScrollTextElement, AutoScrollTextStateHandle};
-use cuteui::r#async::Timer;
 use cuteui::elements::{
     Align, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, DispatchEventResult,
-    Empty, Element, EventHandler, Fill, Flex, MainAxisAlignment, ParentElement, Point, Radius,
+    Element, Empty, EventHandler, Fill, Flex, MainAxisAlignment, ParentElement, Point, Radius,
     SizeConstraint, Text,
 };
 use cuteui::platform::TerminationMode;
+use cuteui::r#async::Timer;
 use cuteui::{
     AddWindowOptions, AppContext, Entity, EntityId, LayoutContext, ModelContext, PaintContext,
     SingletonEntity, TypedActionView, View, ViewContext, WindowId,
@@ -170,7 +170,11 @@ fn content_size(mode: &IslandMode) -> (f32, f32) {
         IslandMode::Notification(item) => (notification_width(item), COLLAPSED_HEIGHT),
         IslandMode::Expanded(items) => {
             let rows = items.len().min(MAX_EXPANDED_ROWS)
-                + if items.len() > MAX_EXPANDED_ROWS { 1 } else { 0 };
+                + if items.len() > MAX_EXPANDED_ROWS {
+                    1
+                } else {
+                    0
+                };
             (expanded_width(items), 8. + rows.max(1) as f32 * ROW_HEIGHT)
         }
     }
@@ -181,7 +185,11 @@ fn content_size(mode: &IslandMode) -> (f32, f32) {
 fn pill_size(mode: &IslandMode, notch: NotchSize) -> (f32, f32) {
     let (cw, ch) = content_size(mode);
     let (nh, nw) = notch;
-    let w = if nw > 0. { cw.max(nw + NOTCH_WING * 2.) } else { cw };
+    let w = if nw > 0. {
+        cw.max(nw + NOTCH_WING * 2.)
+    } else {
+        cw
+    };
     (w, nh + ch)
 }
 
@@ -586,7 +594,12 @@ impl View for SessionIslandView {
         // 黑底用 `PillBox` 而不是 `ConstrainedBox(w, h)`：后者的尺寸会被「窗口此刻还是旧
         // 尺寸」夹小，展开动画期间多出来的行就浮在黑底外透出桌面，见 `PillBox` 文档。
         let pill = Container::new(
-            PillBox::new(w, h, Container::new(sized).with_padding_top(notch.0).finish()).finish(),
+            PillBox::new(
+                w,
+                h,
+                Container::new(sized).with_padding_top(notch.0).finish(),
+            )
+            .finish(),
         )
         .with_background(Fill::Solid(pill_bg()))
         .with_corner_radius(CornerRadius::with_bottom(Radius::Pixels(radius)));
@@ -869,7 +882,9 @@ impl SessionIslandController {
             return;
         }
         let now = Instant::now();
-        let current = self.ticker_key.and_then(|key| self.items.iter().position(|i| i.key == key));
+        let current = self
+            .ticker_key
+            .and_then(|key| self.items.iter().position(|i| i.key == key));
         let index = match current {
             Some(index) if now < self.ticker_deadline => index,
             Some(index) => (index + 1) % self.items.len(),
@@ -877,8 +892,8 @@ impl SessionIslandController {
         };
         let item = self.items[index].clone();
         if current.is_none() || now >= self.ticker_deadline {
-            let overflow = est_text_width(&item.title, TICKER_FONT_SIZE)
-                > notification_ticker_max(&item);
+            let overflow =
+                est_text_width(&item.title, TICKER_FONT_SIZE) > notification_ticker_max(&item);
             let seconds = if overflow {
                 (est_text_width(&item.title, TICKER_FONT_SIZE) + 30.) / 45. + 2.
             } else {
@@ -896,7 +911,9 @@ impl SessionIslandController {
     /// `agent_conversations_model` 的 schedule_next_poll 模式。
     fn schedule_next_poll(&mut self, ctx: &mut ModelContext<Self>) {
         let handle = ctx.spawn(
-            async move { Timer::after(ISLAND_POLL_INTERVAL).await; },
+            async move {
+                Timer::after(ISLAND_POLL_INTERVAL).await;
+            },
             |me, _, ctx| me.refresh(ctx),
         );
         self.poll_abort = Some(handle.abort_handle());
@@ -1054,7 +1071,8 @@ impl SessionIslandController {
         self.expanded_order = None;
         self.expanded_items.clear();
         if let Some(id) = self.window_id.take() {
-            ctx.windows().close_window(id, TerminationMode::ForceTerminate);
+            ctx.windows()
+                .close_window(id, TerminationMode::ForceTerminate);
         }
     }
 
@@ -1115,11 +1133,7 @@ fn demo_items() -> Vec<IslandItem> {
             TabAgentStatus::Working { spinning: true },
             Icon::QoderLogo,
         ),
-        (
-            "已生成改动摘要",
-            TabAgentStatus::Done,
-            Icon::OpenAILogo,
-        ),
+        ("已生成改动摘要", TabAgentStatus::Done, Icon::OpenAILogo),
         (
             "命令失败：cargo test exit 101",
             TabAgentStatus::Failed,

@@ -233,10 +233,9 @@ pub fn render_role_file(role: &Role) -> Result<String, RoleFileError> {
             role.description
         )));
     }
-    if let Some(model) = &role.model {
-        if model.lines().count() > 1 || model.contains(':') {
-            return Err(fail(format!("模型名不能含换行或冒号：{model:?}")));
-        }
+    if let Some(model) = &role.model
+        && (model.lines().count() > 1 || model.contains(':')) {
+        return Err(fail(format!("模型名不能含换行或冒号：{model:?}")));
     }
     // 正文人设允许多行，但必须非空（契约已保证 create 时非空，这里再兜一层）。
     if role.persona.trim().is_empty() {

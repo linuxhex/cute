@@ -33,45 +33,44 @@ impl CliAgentPluginManager for OpenCodePluginManager {
 
 static INSTALL_INSTRUCTIONS: LazyLock<PluginInstructions> = LazyLock::new(|| {
     PluginInstructions {
-        title: "Install Cute Plugin for OpenCode",
-        subtitle:
-            "Add the Cute plugin to your OpenCode configuration, then restart OpenCode.",
-        steps: &[
-            PluginInstructionStep {
-                description: "Open or create your opencode.json. This can be in your project root, or the global config path:",
-                command: "~/.config/opencode/opencode.json",
-                executable: false,
-                link: None,
-            },
-            PluginInstructionStep {
-                description: "Add \"@cute-dot-dev/opencode-cute\" to the \"plugin\" array in the top-level JSON object:",
-                command: "\"plugin\": [\"@cute-dot-dev/opencode-cute\"]",
-                executable: false,
-                link: None,
-            },
-        ],
-        post_install_notes: &["Restart OpenCode to activate the plugin."],
-    }
+    title: "Install Cute Plugin for OpenCode",
+    subtitle: "Add the Cute plugin to your OpenCode configuration, then restart OpenCode.",
+    steps: &[
+        PluginInstructionStep {
+            description: "Open or create your opencode.json. This can be in your project root, or the global config path:",
+            command: "~/.config/opencode/opencode.json",
+            executable: false,
+            link: None,
+        },
+        PluginInstructionStep {
+            description: "Add \"@cute-dot-dev/opencode-cute\" to the \"plugin\" array in the top-level JSON object:",
+            command: "\"plugin\": [\"@cute-dot-dev/opencode-cute\"]",
+            executable: false,
+            link: None,
+        },
+    ],
+    post_install_notes: &["Restart OpenCode to activate the plugin."],
+}
 });
 
 static UPDATE_INSTRUCTIONS: LazyLock<PluginInstructions> = LazyLock::new(|| {
     PluginInstructions {
-        title: "Update Cute Plugin for OpenCode",
-        subtitle: "Pin the plugin to the latest version in your opencode.json. OpenCode caches plugins per version spec, so changing the pin forces it to re-fetch on restart.",
-        steps: &[
-            PluginInstructionStep {
-                description: "Open or create your opencode.json. This can be in your project root, or the global config path:",
-                command: "~/.config/opencode/opencode.json",
-                executable: false,
-                link: None,
-            },
-            PluginInstructionStep {
-                description: "Replace the existing \"@cute-dot-dev/opencode-cute\" entry in the \"plugin\" array with the explicit version:",
-                command: "\"plugin\": [\"@cute-dot-dev/opencode-cute@0.1.5\"]",
-                executable: false,
-                link: None,
-            },
-        ],
-        post_install_notes: &["Restart OpenCode to load the updated plugin."],
-    }
+    title: "Update Cute Plugin for OpenCode",
+    subtitle: "Pin the plugin to the latest version in your opencode.json. OpenCode caches plugins per version spec, so changing the pin forces it to re-fetch on restart.",
+    steps: &[
+        PluginInstructionStep {
+            description: "Open or create your opencode.json. This can be in your project root, or the global config path:",
+            command: "~/.config/opencode/opencode.json",
+            executable: false,
+            link: None,
+        },
+        PluginInstructionStep {
+            description: "Replace the existing \"@cute-dot-dev/opencode-cute\" entry in the \"plugin\" array with the explicit version:",
+            command: "\"plugin\": [\"@cute-dot-dev/opencode-cute@0.1.5\"]",
+            executable: false,
+            link: None,
+        },
+    ],
+    post_install_notes: &["Restart OpenCode to load the updated plugin."],
+}
 });

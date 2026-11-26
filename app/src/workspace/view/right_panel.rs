@@ -3,14 +3,14 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use cute_core::features::FeatureFlag;
-use cute_core::ui::Icon;
 use cute_core::ui::theme::color::internal_colors;
+use cute_core::ui::Icon;
 use cute_util::path::LineAndColumnArg;
 use cuteui::elements::{
     resizable_state_handle, ChildAnchor, ChildView, Clipped, ConstrainedBox, Container,
-    CornerRadius, CrossAxisAlignment, DragBarSide, Element, Empty, Flex, Hoverable, MainAxisAlignment,
-    MainAxisSize, MouseStateHandle, ParentElement, PositionedElementAnchor, Radius, Resizable,
-    ResizableStateHandle, Shrinkable, Text,
+    CornerRadius, CrossAxisAlignment, DragBarSide, Element, Empty, Flex, Hoverable,
+    MainAxisAlignment, MainAxisSize, MouseStateHandle, ParentElement, PositionedElementAnchor,
+    Radius, Resizable, ResizableStateHandle, Shrinkable, Text,
 };
 use cuteui::fonts::{Properties, Weight};
 use cuteui::keymap::EditableBinding;
@@ -39,10 +39,10 @@ use crate::code_review::code_review_view::{
 use crate::code_review::diff_state::DiffStateModel;
 use crate::code_review::telemetry_event::CodeReviewContextDestination;
 use crate::local_storage_types::panel::{MAX_SIDEBAR_WIDTH_RATIO, MIN_SIDEBAR_WIDTH};
-#[cfg(feature = "local_fs")]
-use crate::pane_group::working_directories::WorkingDirectory;
 use crate::pane_group::pane::view::header::components::HEADER_EDGE_PADDING;
 use crate::pane_group::pane::view::header::PANE_HEADER_HEIGHT;
+#[cfg(feature = "local_fs")]
+use crate::pane_group::working_directories::WorkingDirectory;
 use crate::pane_group::{
     Event as PaneGroupEvent, PaneGroup, WorkingDirectoriesEvent, WorkingDirectoriesModel,
 };
@@ -404,7 +404,11 @@ impl std::fmt::Debug for RightPanelEvent {
             }
             #[cfg(feature = "local_fs")]
             Self::OpenLocationWithTarget { location, .. } => {
-                write!(f, "OpenLocationWithTarget {{ location: {:?}, .. }}", location)
+                write!(
+                    f,
+                    "OpenLocationWithTarget {{ location: {:?}, .. }}",
+                    location
+                )
             }
             Self::OpenFileInNewTab { path, .. } => {
                 write!(f, "OpenFileInNewTab {{ path: {:?}, .. }}", path)
@@ -793,9 +797,9 @@ impl RightPanelView {
                 });
             }
             FileTreeEvent::CDToDirectory { path } => {
-                ctx.emit(RightPanelEvent::FileTree(pane_group::Event::CDToDirectory {
-                    path: path.clone(),
-                }));
+                ctx.emit(RightPanelEvent::FileTree(
+                    pane_group::Event::CDToDirectory { path: path.clone() },
+                ));
             }
             FileTreeEvent::OpenDirectoryInNewTab { path } => {
                 ctx.emit(RightPanelEvent::FileTree(
@@ -1101,55 +1105,56 @@ impl RightPanelView {
         let active_fg = theme.foreground().into_solid();
         let inactive_fg = theme.sub_text_color(theme.background()).into_solid();
 
-        let tab = |label: &'static str,
-                   view: RightPanelActiveView,
-                   mouse_state: MouseStateHandle| {
-            let is_active = self.active_tab.get() == view;
-            let fg = if is_active { active_fg } else { inactive_fg };
-            Hoverable::new(mouse_state.clone(), move |state| {
-                let hovered = state.is_hovered() || state.is_clicked();
-                let mut container = Container::new(
-                    Text::new_inline(label, appearance.ui_font_family(), 12.)
-                        .with_style(Properties::default().weight(if is_active {
-                            Weight::Semibold
-                        } else {
-                            Weight::default()
-                        }))
-                        .with_color(fg.into())
-                        .finish(),
-                )
-                .with_padding_left(10.)
-                .with_padding_right(10.)
-                .with_padding_top(4.)
-                .with_padding_bottom(4.)
-                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(4.)));
-                if is_active {
-                    container = container.with_background(internal_colors::fg_overlay_2(theme));
-                } else if hovered {
-                    container = container.with_background(internal_colors::fg_overlay_1(theme));
-                }
-                container.finish()
-            })
-            .on_click(move |ctx, _, _| {
-                ctx.dispatch_typed_action(RightPanelAction::ActivateTab(view))
-            })
-            .finish()
-        };
+        let tab =
+            |label: &'static str, view: RightPanelActiveView, mouse_state: MouseStateHandle| {
+                let is_active = self.active_tab.get() == view;
+                let fg = if is_active { active_fg } else { inactive_fg };
+                Hoverable::new(mouse_state.clone(), move |state| {
+                    let hovered = state.is_hovered() || state.is_clicked();
+                    let mut container = Container::new(
+                        Text::new_inline(label, appearance.ui_font_family(), 12.)
+                            .with_style(Properties::default().weight(if is_active {
+                                Weight::Semibold
+                            } else {
+                                Weight::default()
+                            }))
+                            .with_color(fg.into())
+                            .finish(),
+                    )
+                    .with_padding_left(10.)
+                    .with_padding_right(10.)
+                    .with_padding_top(4.)
+                    .with_padding_bottom(4.)
+                    .with_corner_radius(CornerRadius::with_all(Radius::Pixels(4.)));
+                    if is_active {
+                        container = container.with_background(internal_colors::fg_overlay_2(theme));
+                    } else if hovered {
+                        container = container.with_background(internal_colors::fg_overlay_1(theme));
+                    }
+                    container.finish()
+                })
+                .on_click(move |ctx, _, _| {
+                    ctx.dispatch_typed_action(RightPanelAction::ActivateTab(view))
+                })
+                .finish()
+            };
 
         let close_button = self.close_button(appearance, app);
 
         Container::new(
             ConstrainedBox::new(
                 Flex::row()
-                    .with_child(tab("目录", RightPanelActiveView::Directory, self.directory_tab_mouse_state.clone()))
+                    .with_child(tab(
+                        "目录",
+                        RightPanelActiveView::Directory,
+                        self.directory_tab_mouse_state.clone(),
+                    ))
                     .with_child(
-                        Container::new(
-                            tab(
-                                "Code Review",
-                                RightPanelActiveView::CodeReview,
-                                self.code_review_tab_mouse_state.clone(),
-                            ),
-                        )
+                        Container::new(tab(
+                            "Code Review",
+                            RightPanelActiveView::CodeReview,
+                            self.code_review_tab_mouse_state.clone(),
+                        ))
                         .with_margin_left(6.)
                         .finish(),
                     )
@@ -1175,10 +1180,7 @@ impl RightPanelView {
             .working_directories_model
             .as_ref(app)
             .get_file_tree_view(pane_group.id())?;
-        Some(
-            Shrinkable::new(1.0, ChildView::new(&file_tree_view).finish())
-                .finish(),
-        )
+        Some(Shrinkable::new(1.0, ChildView::new(&file_tree_view).finish()).finish())
     }
 
     #[cfg(not(feature = "local_fs"))]

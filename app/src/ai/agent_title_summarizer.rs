@@ -25,9 +25,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
-use command::r#async::Command as AsyncCommand;
 #[cfg(not(target_family = "wasm"))]
 use crate::util::path::resolve_executable;
+use command::r#async::Command as AsyncCommand;
 
 /// 总结结果的上限字数（汉字/字符）。
 const MAX_TITLE_CHARS: usize = 12;
@@ -276,7 +276,10 @@ mod tests {
 
     #[test]
     fn title_parsed_from_first_non_empty_line_and_clipped() {
-        assert_eq!(parse_title("\n  登录验证码问题  \n解释文字"), "登录验证码问题");
+        assert_eq!(
+            parse_title("\n  登录验证码问题  \n解释文字"),
+            "登录验证码问题"
+        );
         let long = "一二三四五六七八九十甲乙丙丁";
         assert_eq!(parse_title(long).chars().count(), MAX_TITLE_CHARS);
     }

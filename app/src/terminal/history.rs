@@ -792,7 +792,8 @@ impl History {
                     }
                 }
 
-                let Some(history_file_commands) = self.history_file_commands.get(&shell_host) else {
+                let Some(history_file_commands) = self.history_file_commands.get(&shell_host)
+                else {
                     log::warn!(
                         "history_file_commands should be set if ReadHistoryFileState is Done."
                     );
@@ -827,13 +828,13 @@ impl History {
                     let entry = skip_indices.entry(session_id).or_default();
                     entry.insert(last_index + idx + 1);
                 }
-                
+
                 // 清理过期数据：限制 session_commands 和 skip_indices 的数量
                 self.cleanup_old_history(&shell_host, session_id);
             }
         }
     }
-    
+
     /// 清理过期的历史命令，避免无限积累
     fn cleanup_old_history(&mut self, shell_host: &ShellHost, _current_session_id: SessionId) {
         // 1. 限制 session_commands 数量
@@ -848,18 +849,21 @@ impl History {
                 );
                 // 同时调整所有会话的 skip_indices
                 for (_, indices) in self.session_skip_indices.iter_mut() {
-                    *indices = indices.iter().filter(|&&idx| idx >= to_remove)
+                    *indices = indices
+                        .iter()
+                        .filter(|&&idx| idx >= to_remove)
                         .map(|&idx| idx - to_remove)
                         .collect();
                 }
             }
         }
-        
+
         // 2. 清理过期会话的 skip_indices
         if self.session_skip_indices.len() > MAX_SESSION_SKIP_INDICES {
             let active_sessions: HashSet<_> = self.session_id_to_shell_host.keys().collect();
             let before = self.session_skip_indices.len();
-            self.session_skip_indices.retain(|sid, _| active_sessions.contains(sid));
+            self.session_skip_indices
+                .retain(|sid, _| active_sessions.contains(sid));
             let after = self.session_skip_indices.len();
             if before != after {
                 log::debug!(

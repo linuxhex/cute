@@ -471,7 +471,7 @@ impl super::TerminalView {
                         );
                         let _ = tx.send(paths);
                     });
-                
+
                 let (task, abort_handle) = ctx.background_executor().spawn_abortable(async move {
                     // 等待后台线程完成
                     if let Ok(handle) = thread_handle {

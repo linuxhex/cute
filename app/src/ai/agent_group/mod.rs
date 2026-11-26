@@ -30,12 +30,60 @@ pub(crate) fn roles_dir() -> PathBuf {
     dunce::canonicalize(&dir).unwrap_or(dir)
 }
 
+/// 群定义目录：`<data_dir>/agent_group/groups`。
+pub(crate) fn groups_dir() -> PathBuf {
+    let dir = cute_core::paths::data_dir()
+        .join("agent_group")
+        .join("groups");
+    dunce::canonicalize(&dir).unwrap_or(dir)
+}
+
+/// 一次按名字查群的结果。三种都要能给出**可读的下一步**，不许只回 `None`。
+pub(crate) enum GroupLookup {
+    Found(cute_agent_group::Group),
+    /// 名字不在名单里——附带现有可选名字，用户能立刻看出是拼错了还是没建过。
+    NotFound {
+        available: Vec<String>,
+    },
+    /// 目录里有文件被拒（frontmatter 写坏了）。这时**不能**当成「没有群」，
+    /// 否则用户的群管理入口会静默落到「空列表」那条路上。
+    Broken {
+        reasons: Vec<String>,
+    },
+}
+
+/// 按 `name` 精确查群。
+pub(crate) fn lookup_group(name: &str) -> GroupLookup {
+    let outcome = cute_agent_group::groups_file::load_groups_dir(&groups_dir());
+    if let Some(group) = outcome.groups.iter().find(|g| g.display_name == name) {
+        return GroupLookup::Found(group.clone());
+    }
+    if !outcome.errors.is_empty() {
+        return GroupLookup::Broken {
+            reasons: outcome
+                .errors
+                .iter()
+                .map(|error| error.reason.clone())
+                .collect(),
+        };
+    }
+    let mut available: Vec<String> = outcome
+        .groups
+        .iter()
+        .map(|group| group.display_name.clone())
+        .collect();
+    available.sort();
+    GroupLookup::NotFound { available }
+}
+
 /// 一次按名字查角色的结果。三种都要能给出**可读的下一步**，不许只回 `None`。
 pub(crate) enum RoleLookup {
     Found(Role),
     /// 名字不在名单里——附带现有可选名字，用户能立刻看出是拼错了还是没建过。
     /// 不单独存「请求的名字」：调用方本来就握着它，多一份只会产生没人读的死字段。
-    NotFound { available: Vec<String> },
+    NotFound {
+        available: Vec<String>,
+    },
     /// 目录里有文件被拒（frontmatter 写坏了）。这时**不能**当成「没有角色」，
     /// 否则用户的 `--role 审查` 会静默落到「没有 persona」那条路上。
     Broken {
@@ -58,11 +106,7 @@ pub(crate) fn lookup_role(name: &str) -> RoleLookup {
                 .collect(),
         };
     }
-    let mut available: Vec<String> = outcome
-        .roles
-        .iter()
-        .map(|role| role.name.clone())
-        .collect();
+    let mut available: Vec<String> = outcome.roles.iter().map(|role| role.name.clone()).collect();
     available.sort();
     RoleLookup::NotFound { available }
 }

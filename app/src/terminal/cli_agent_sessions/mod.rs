@@ -374,6 +374,12 @@ impl CLIAgentSessionsModel {
         self.sessions.get(&terminal_view_id)
     }
 
+    /// 当前在册的全部会话（左栏名单按 agent 聚合 mood 用）。只读快照语义，
+    /// 不改变任何状态。
+    pub fn all_sessions(&self) -> impl Iterator<Item = &CLIAgentSession> {
+        self.sessions.values()
+    }
+
     /// Returns `true` if the rich input editor is currently open for this terminal.
     pub fn is_input_open(&self, terminal_view_id: EntityId) -> bool {
         self.sessions
@@ -455,7 +461,6 @@ impl CLIAgentSessionsModel {
                 custom_command_prefix: None,
                 // 插件事件流已接管状态，不需要块级存活证据。
                 probe_block: None,
-
             },
             ctx,
         );

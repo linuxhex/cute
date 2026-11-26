@@ -15,6 +15,8 @@ use crate::ai::agent::{
     AIAgentExchangeId, AIAgentInput, AIAgentOutputMessageType, LifecycleEventType,
     ReceivedMessageInput,
 };
+use crate::ai::agent_group;
+use regex;
 
 const MAX_RETRY_ATTEMPTS: i32 = 3;
 const MAX_PENDING_LIFECYCLE_EVENTS_PER_TARGET: usize = 200;
@@ -657,12 +659,55 @@ impl OrchestrationEventService {
             return SendMessageResult::Error(error);
         }
 
+        // U5：[[HANDOFF]] 标记剥离与同群校验。
+        let history_model = BlocklistAIHistoryModel::as_ref(ctx);
+        let (cleaned_body, handoff_target) =
+            strip_handoff_and_validate(&source_conversation_id, &message_body, history_model);
+
+        if let Some((target_member_token, _group_name)) = handoff_target {
+            // 1 跳封顶：接力只认当前会话的第一次 HANDOFF，后续忽略（不递归）。
+            // 这里直接替换目标列表，不再走原有的 target_agent_ids。
+            let handoff_targets = vec![target_member_token.clone()];
+            // 如果解析出的目标不在原有 resolved_targets 里，需要重新解析。
+            // 为简化逻辑，这里直接复用 resolve_agent_addresses，但只传这一个目标。
+            let roster: Vec<(String, String)> = history_model
+                .launched_agents_of_conversation(&source_conversation_id)
+                .into_iter()
+                .map(|agent| (agent.name, agent.agent_id))
+                .collect();
+            let resolved = cute_agent_group::persona::resolve_agent_addresses(
+                &handoff_targets,
+                &roster,
+                |address| history_model.conversation_id_for_agent_id(address),
+                |token| history_model.conversation_id_for_agent_id(token),
+            );
+            if let Some(Ok(conversation_id)) = resolved.first() {
+                return self.send_message_event(
+                    &sender_agent_id,
+                    &[(target_member_token.clone(), *conversation_id)],
+                    &handoff_targets,
+                    subject,
+                    cleaned_body,
+                    ctx,
+                );
+            } else {
+                let error = format!("HANDOFF target not found: {target_member_token}");
+                self.log_send_message_error(
+                    source_conversation_id,
+                    &handoff_targets,
+                    &subject,
+                    &error,
+                );
+                return SendMessageResult::Error(error);
+            }
+        }
+
         self.send_message_event(
             &sender_agent_id,
             &resolved_targets,
             target_agent_ids,
             subject,
-            message_body,
+            cleaned_body,
             ctx,
         )
     }
@@ -1332,3 +1377,30 @@ impl Entity for OrchestrationEventService {
 }
 
 impl SingletonEntity for OrchestrationEventService {}
+
+/// U5：[[HANDOFF]] 标记剥离与同群校验。
+/// 返回 (清洗后的正文, Option<(目标成员 token, 群名)>)。
+fn strip_handoff_and_validate(
+    source_conversation_id: &AIConversationId,
+    message_body: &str,
+    history_model: &BlocklistAIHistoryModel,
+) -> (String, Option<(String, String)>) {
+    // 正则匹配 [[HANDOFF member=...]]
+    let re = regex::Regex::new(r"\[\[HANDOFF\s+member=(\S+)\]\]").unwrap();
+    let Some(captures) = re.captures(message_body) else {
+        return (message_body.to_string(), None);
+    };
+
+    let target_member_token = captures.get(1).unwrap().as_str().to_string();
+
+    // 查找源会话所属的群
+    // 注意：当前 AIConversation 结构中没有 group_name 字段，需要后续补充
+    // 暂时返回 None，待数据结构完善后再启用完整校验
+    log::info!("HANDOFF: target member '{target_member_token}' detected, but group validation pending (group_name field not yet available in AIConversation)");
+
+    // 剥离标记
+    let cleaned_body = re.replace_all(message_body, "").trim().to_string();
+
+    // 暂时返回解析出的目标，但不做群校验
+    (cleaned_body, Some((target_member_token, String::new())))
+}

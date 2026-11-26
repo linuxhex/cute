@@ -63,10 +63,7 @@ impl TypedActionView for LeftPanelCreateOverlay {
                 // overlay 树内 dispatch 到这里，转投回面板的 handle_action。
                 let panel = self.panel_view.clone();
                 ctx.update_view(&panel, |lp: &mut LeftPanelView, ctx| {
-                    lp.handle_action(
-                        &super::left_panel::LeftPanelAction::CancelCreate,
-                        ctx,
-                    )
+                    lp.handle_action(&super::left_panel::LeftPanelAction::CancelCreate, ctx)
                 });
             }
         }

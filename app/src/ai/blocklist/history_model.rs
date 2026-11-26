@@ -7,17 +7,17 @@ use std::time::Instant;
 use ai::skills::SkillPathOrigin;
 use anyhow::anyhow;
 use chrono::{DateTime, Local, NaiveDateTime};
-#[cfg(feature = "local_fs")]
-use diesel::SqliteConnection;
-use itertools::Itertools as _;
-use serde::{Deserialize, Serialize};
-use uuid::Uuid;
 use cute_cli::agent::Harness;
 use cute_multi_agent_api::client_action::{Action, StartNewConversation};
 use cute_multi_agent_api::response_event::stream_finished::{
     ConversationUsageMetadata, TokenUsage,
 };
 use cuteui::{AppContext, Entity, EntityId, ModelContext, SingletonEntity};
+#[cfg(feature = "local_fs")]
+use diesel::SqliteConnection;
+use itertools::Itertools as _;
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 use super::controller::response_stream::ResponseStreamId;
 use super::persistence::{PersistedAIInput, PersistedAIInputType};
@@ -27,7 +27,6 @@ use crate::ai::agent::conversation::{
     AIConversation, AIConversationId, ConversationStatus, ServerAIConversationMetadata,
     UpdateConversationError,
 };
-use ai::agent::action_result::{RunAgentsAgentOutcomeKind, RunAgentsResult};
 use crate::ai::agent::task::helper::{MessageExt, ToolCallExt};
 use crate::ai::agent::task::TaskId;
 use crate::ai::agent::{
@@ -47,6 +46,7 @@ use crate::terminal::model::block::BlockId;
 use crate::terminal::view::blocklist_filter;
 use crate::ui_components::icons::Icon;
 use crate::GlobalResourceHandlesProvider;
+use ai::agent::action_result::{RunAgentsAgentOutcomeKind, RunAgentsResult};
 
 mod conversation_loader;
 pub use conversation_loader::{
@@ -1954,11 +1954,7 @@ impl BlocklistAIHistoryModel {
             .conversations_by_id
             .keys()
             .filter(|id| !live_ids.contains(id))
-            .filter_map(|id| {
-                self.last_conversation_access
-                    .get(id)
-                    .map(|&t| (*id, t))
-            })
+            .filter_map(|id| self.last_conversation_access.get(id).map(|&t| (*id, t)))
             .collect();
 
         evictable.sort_by_key(|&(_, t)| t);
@@ -2346,8 +2342,14 @@ impl BlocklistAIHistoryModel {
 
         // 调试：统计元数据池中的会话情况，定位"取不到会话"的根因
         let total = self.all_conversations_metadata.len();
-        let with_local = self.all_conversations_metadata.values().filter(|m| m.has_local_data).count();
-        let with_dir = self.all_conversations_metadata.values()
+        let with_local = self
+            .all_conversations_metadata
+            .values()
+            .filter(|m| m.has_local_data)
+            .count();
+        let with_dir = self
+            .all_conversations_metadata
+            .values()
             .filter(|m| m.has_local_data && m.initial_working_directory.is_some())
             .count();
         log::info!(
@@ -2358,7 +2360,10 @@ impl BlocklistAIHistoryModel {
         for (i, (_, m)) in self.all_conversations_metadata.iter().take(5).enumerate() {
             log::info!(
                 "[cwork-debug]   conv[{}]: has_local={} dir={:?} title={:?}",
-                i, m.has_local_data, m.initial_working_directory, m.title
+                i,
+                m.has_local_data,
+                m.initial_working_directory,
+                m.title
             );
         }
 
@@ -2377,7 +2382,8 @@ impl BlocklistAIHistoryModel {
 
         log::info!(
             "[cwork-debug]   matched={} for target={:?}",
-            matched.len(), directory
+            matched.len(),
+            directory
         );
 
         // 最近活跃的会话排在最前，与目录历史的"最近使用"心智一致
@@ -2535,22 +2541,23 @@ impl BlocklistAIHistoryModel {
         // 一直跟随服务端描述漂移——这正是「会话名提炼不出来、还会变」的根因。
         // 未锁定的会话在这里用 initial_query 提炼一次并锁定，之后 title() 走
         // locked_title 分支（ai/agent/conversation.rs:1438），不再随描述改动。
-        let pending_title_summaries: Vec<(AIConversationId, String)> = conversations_to_mark_historical
-            .iter()
-            .filter_map(|metadata| {
-                let conversation = self.conversations_by_id.get(&metadata.id)?;
-                if conversation.has_locked_title() {
-                    return None;
-                }
-                let source = metadata.initial_query.trim();
-                if source.is_empty() {
-                    return None;
-                }
-                // 控制送入 CLI 的素材长度，避免超长 prompt。
-                let clipped: String = source.chars().take(200).collect();
-                Some((metadata.id, clipped))
-            })
-            .collect();
+        let pending_title_summaries: Vec<(AIConversationId, String)> =
+            conversations_to_mark_historical
+                .iter()
+                .filter_map(|metadata| {
+                    let conversation = self.conversations_by_id.get(&metadata.id)?;
+                    if conversation.has_locked_title() {
+                        return None;
+                    }
+                    let source = metadata.initial_query.trim();
+                    if source.is_empty() {
+                        return None;
+                    }
+                    // 控制送入 CLI 的素材长度，避免超长 prompt。
+                    let clipped: String = source.chars().take(200).collect();
+                    Some((metadata.id, clipped))
+                })
+                .collect();
 
         for metadata in conversations_to_mark_historical {
             if let Some(token) = &metadata.server_conversation_token {
@@ -2626,7 +2633,6 @@ impl BlocklistAIHistoryModel {
 
         Ok(conversation)
     }
-
 }
 
 /// Returns the key to use in `agent_id_to_conversation_id` for the given
@@ -3147,7 +3153,6 @@ pub const FORK_PREFIX: &str = "(Fork) ";
 
 /// The prefix used when saving a conversation before a rewind operation.
 pub const PRE_REWIND_PREFIX: &str = "(Pre-Rewind) ";
-
 
 /// 目录路径归一化，用于会话归属目录的比较：按 components 收集，消除 `./`、重复分隔符等书写差异。
 /// 注意：不做 symlink/canonicalize 解析，符号链接场景以书写形式为准（与目录历史的存储形式一致）。

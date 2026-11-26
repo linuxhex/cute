@@ -1,4 +1,3 @@
-
 use cuteui::{AppContext, SingletonEntity};
 
 use crate::context_chips::display_chip::GitLineChanges;
@@ -15,7 +14,10 @@ impl TerminalView {
     ) -> Result<(), String> {
         let cli_session = CLIAgentSessionsModel::as_ref(ctx).session(self.id());
         if let Some(session) = cli_session {
-            if let Some(session_id) = session.session_context.session_id.clone()
+            if let Some(session_id) = session
+                .session_context
+                .session_id
+                .clone()
                 .filter(|id| !id.trim().is_empty())
             {
                 crate::ai::blocklist::external_agent_scanner::global_cache()
@@ -25,11 +27,17 @@ impl TerminalView {
             // CLI 无明确 session_id 时只保留页签改名，不误改被选中的旧托管会话。
             return Ok(());
         }
-        let conversation_id = self.ai_context_model.as_ref(ctx).selected_conversation_id(ctx);
+        let conversation_id = self
+            .ai_context_model
+            .as_ref(ctx)
+            .selected_conversation_id(ctx);
         if let Some(conversation_id) = conversation_id {
-            crate::ai::blocklist::BlocklistAIHistoryModel::handle(ctx).update(ctx, |history, ctx| {
-                history.rename_conversation(conversation_id, title.to_owned(), ctx);
-            });
+            crate::ai::blocklist::BlocklistAIHistoryModel::handle(ctx).update(
+                ctx,
+                |history, ctx| {
+                    history.rename_conversation(conversation_id, title.to_owned(), ctx);
+                },
+            );
         }
         Ok(())
     }
@@ -135,7 +143,8 @@ impl TerminalView {
             Some(guard) => guard,
             None => {
                 // 锁被后台线程持有，返回 pwd 目录名作为临时标题
-                return self.pwd()
+                return self
+                    .pwd()
                     .and_then(|pwd| {
                         std::path::Path::new(&pwd)
                             .file_name()

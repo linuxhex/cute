@@ -33,32 +33,32 @@ impl std::fmt::Display for ConversationId {
 pub struct BotMessage {
     /// Unique message ID
     pub id: String,
-    
+
     /// Platform where the message originated
     pub platform: BotPlatform,
-    
+
     /// Chat/group ID
     pub chat_id: String,
-    
+
     /// Whether this is a group chat
     pub is_group: bool,
-    
+
     /// Sender user ID
     pub from_user_id: String,
-    
+
     /// Sender username (if available)
     pub from_username: Option<String>,
-    
+
     /// Message text content
     pub text: String,
-    
+
     /// Timestamp when message was received
     #[serde(default = "SystemTime::now")]
     pub timestamp: SystemTime,
-    
+
     /// Whether this message mentions the bot
     pub mentions_bot: bool,
-    
+
     /// Message this is replying to (if any)
     pub reply_to_message_id: Option<String>,
 }
@@ -75,22 +75,22 @@ impl BotMessage {
 pub enum BotCommand {
     /// Show welcome message and initialize bot
     Start,
-    
+
     /// Show available commands
     Help,
-    
+
     /// Check bot status and connected agents
     Status,
-    
+
     /// Switch to a specific agent
     Agent { name: String },
-    
+
     /// Execute a terminal command
     Run { command: String },
-    
+
     /// Clear conversation history
     Clear,
-    
+
     /// Unknown or unsupported command
     Unknown(String),
 }
@@ -99,15 +99,15 @@ impl BotCommand {
     /// Parse a command from message text
     pub fn parse(text: &str) -> Self {
         let text = text.trim();
-        
+
         if !text.starts_with('/') {
             return BotCommand::Unknown(text.to_string());
         }
-        
+
         let parts: Vec<&str> = text[1..].splitn(2, ' ').collect();
         let command = parts[0].to_lowercase();
         let args = parts.get(1).map(|s| s.trim()).unwrap_or("");
-        
+
         match command.as_str() {
             "start" => BotCommand::Start,
             "help" => BotCommand::Help,
@@ -116,8 +116,8 @@ impl BotCommand {
                 if args.is_empty() {
                     BotCommand::Unknown("/agent requires an agent name".to_string())
                 } else {
-                    BotCommand::Agent { 
-                        name: args.to_string() 
+                    BotCommand::Agent {
+                        name: args.to_string(),
                     }
                 }
             }
@@ -125,8 +125,8 @@ impl BotCommand {
                 if args.is_empty() {
                     BotCommand::Unknown("/run requires a command".to_string())
                 } else {
-                    BotCommand::Run { 
-                        command: args.to_string() 
+                    BotCommand::Run {
+                        command: args.to_string(),
                     }
                 }
             }
@@ -134,7 +134,7 @@ impl BotCommand {
             _ => BotCommand::Unknown(format!("/{command}")),
         }
     }
-    
+
     /// Get command description for help text
     pub fn description(&self) -> &'static str {
         match self {
@@ -170,7 +170,7 @@ impl AgentType {
             _ => None,
         }
     }
-    
+
     pub fn name(&self) -> &'static str {
         match self {
             AgentType::Default => "default",
@@ -180,7 +180,7 @@ impl AgentType {
             AgentType::Research => "research",
         }
     }
-    
+
     pub fn description(&self) -> &'static str {
         match self {
             AgentType::Default => "General purpose assistant",
@@ -197,10 +197,10 @@ impl AgentType {
 pub struct BotResponse {
     /// Text content of the response
     pub text: String,
-    
+
     /// Optional conversation ID for tracking
     pub conversation_id: Option<ConversationId>,
-    
+
     /// Whether this response should be sent to all group members
     pub broadcast: bool,
 }

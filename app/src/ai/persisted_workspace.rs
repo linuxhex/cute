@@ -711,39 +711,45 @@ impl PersistedWorkspace {
                 },
             );
             self.persist_metadata_for_index(directory);
-            
+
             // 清理过期工作区：超过 MAX_WORKSPACE_HISTORY 时删除最旧的
             self.clean_up_old_workspaces();
         }
     }
-    
+
     /// 清理过期的工作区，保留最近的 MAX_WORKSPACE_HISTORY 个
     fn clean_up_old_workspaces(&mut self) {
-        let persisted_count = self.workspaces.values().filter(|w| w.is_persisted()).count();
+        let persisted_count = self
+            .workspaces
+            .values()
+            .filter(|w| w.is_persisted())
+            .count();
         if persisted_count <= MAX_WORKSPACE_HISTORY {
             return;
         }
-        
+
         // 按最近触碰时间排序，找出最旧的工作区
-        let mut workspaces: Vec<_> = self.workspaces.iter()
+        let mut workspaces: Vec<_> = self
+            .workspaces
+            .iter()
             .filter(|(_, w)| w.is_persisted())
             .collect();
-        workspaces.sort_by(|a, b| {
-            WorkspaceMetadata::most_recently_touched(&a.1.metadata, &b.1.metadata)
-        });
-        
+        workspaces
+            .sort_by(|a, b| WorkspaceMetadata::most_recently_touched(&a.1.metadata, &b.1.metadata));
+
         // 删除最旧的，直到数量回到上限以内
         let to_remove = persisted_count - MAX_WORKSPACE_HISTORY;
-        let paths_to_delete: Vec<PathBuf> = workspaces.into_iter()
+        let paths_to_delete: Vec<PathBuf> = workspaces
+            .into_iter()
             .take(to_remove)
             .map(|(path, _)| path.clone())
             .collect();
-        
+
         for path in &paths_to_delete {
             log::debug!("清理过期工作区: {:?}", path);
             self.workspaces.remove(path);
         }
-        
+
         // 从数据库中批量删除
         if !paths_to_delete.is_empty() {
             self.save_to_db(paths_to_delete.iter().map(|path| {

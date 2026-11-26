@@ -53,6 +53,7 @@ use super::{
     StartedCommandMetadata, WriterHandles,
 };
 use crate::ai::agent::conversation::AIConversationId;
+use crate::ai::agent_group;
 use crate::ai::ambient_agent_types::AmbientAgentTaskId;
 use crate::ai::document::ai_document_model::AIDocumentId;
 use crate::ai::mcp::templatable_installation::VariableValue;
@@ -729,7 +730,8 @@ fn handle_model_event(event: ModelEvent, connection: &mut SqliteConnection) -> a
             delete_blocks(connection, pane_id).context("error deleting blocks")
         }
         ModelEvent::Snapshot(app_state) => {
-            save_app_state(connection, &app_state).context("error saving app state")
+            save_app_state(connection, &app_state).context("error saving app state")?;
+            sync_agent_groups().context("error syncing agent groups")
         }
         ModelEvent::UpsertWorkflows(workflows) => {
             upsert_workflows(connection, workflows).context("error saving workflows")
@@ -3362,4 +3364,28 @@ fn sync_object_actions(
             .execute(conn)?;
         Ok(())
     })
+}
+
+/// 群档同步：在 `workspace:save_app` 时顺带扫一遍群目录，把解析成功的群再写回一次。
+/// 目前只做「加载即落盘」，保证文件名/id/slug 规则稳定；未来当内存里维护群状态时，
+/// 这里可以自然升级为「内存真源 → 写回」。
+fn sync_agent_groups() -> Result<()> {
+    let dir = agent_group::groups_dir();
+    let outcome = cute_agent_group::groups_file::load_groups_dir(&dir);
+    for group in &outcome.groups {
+        if let Err(e) = cute_agent_group::groups_file::write_group_file(&dir, group) {
+            log::warn!(
+                "sync_agent_groups: 写回群档失败 {} — {}",
+                group.display_name,
+                e.reason
+            );
+        }
+    }
+    if !outcome.errors.is_empty() {
+        log::warn!(
+            "sync_agent_groups: 有 {} 个群文件被拒（见 groups_dir）",
+            outcome.errors.len()
+        );
+    }
+    Ok(())
 }

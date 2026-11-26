@@ -228,28 +228,28 @@ impl CliAgentPluginManager for ClaudeCodePluginManager {
 
 static INSTALL_INSTRUCTIONS: LazyLock<PluginInstructions> = LazyLock::new(|| {
     PluginInstructions {
-        title: "Install Cute Plugin for Claude Code",
-        subtitle: "Ensure that jq is installed on your machine. Then, run these commands.",
-        steps: &[
-            PluginInstructionStep {
-                description: "Add the Cute plugin marketplace repository",
-                command: "claude plugin marketplace add cutedotdev/claude-code-cute",
-                executable: true,
-                link: None,
-            },
-            PluginInstructionStep {
-                description: "Install the Cute plugin",
-                command: "claude plugin install cute@claude-code-cute",
-                executable: true,
-                link: None,
-            },
-        ],
-        post_install_notes: &[
-            "Restart Claude Code to activate the plugin.",
-            "There are some known issues with Claude Code's plugin system. \
+    title: "Install Cute Plugin for Claude Code",
+    subtitle: "Ensure that jq is installed on your machine. Then, run these commands.",
+    steps: &[
+        PluginInstructionStep {
+            description: "Add the Cute plugin marketplace repository",
+            command: "claude plugin marketplace add cutedotdev/claude-code-cute",
+            executable: true,
+            link: None,
+        },
+        PluginInstructionStep {
+            description: "Install the Cute plugin",
+            command: "claude plugin install cute@claude-code-cute",
+            executable: true,
+            link: None,
+        },
+    ],
+    post_install_notes: &[
+        "Restart Claude Code to activate the plugin.",
+        "There are some known issues with Claude Code's plugin system. \
              If the plugin is not found after step 1, you can try manually adding an \"extraKnownMarketplaces\" entry to ~/.claude/settings.json.",
-        ],
-    }
+    ],
+}
 });
 
 static UPDATE_INSTRUCTIONS: LazyLock<PluginInstructions> = LazyLock::new(|| PluginInstructions {

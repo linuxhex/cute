@@ -4,6 +4,7 @@ pub mod conversation_list;
 mod crash_recovery;
 pub mod global_search;
 pub(crate) mod left_panel;
+mod left_panel_create_overlay;
 pub(crate) mod right_panel;
 mod startup_directory;
 mod vertical_tabs;
@@ -209,9 +210,9 @@ use crate::launch_configs::save_modal::{LaunchConfigModalEvent, LaunchConfigSave
 use crate::local_storage_types::export::ExportManager;
 use crate::local_storage_types::import::modal::{ImportModal, ImportModalEvent};
 use crate::local_storage_types::items::CuteDriveItemId;
-use crate::local_storage_types::panel::MIN_SIDEBAR_WIDTH;
 use crate::local_storage_types::model::persistence::CloudModel;
 use crate::local_storage_types::models::workflow::WorkflowId;
+use crate::local_storage_types::panel::MIN_SIDEBAR_WIDTH;
 use crate::local_storage_types::workflows::arguments::ArgumentsState;
 use crate::local_storage_types::workflows::modal::{WorkflowModal, WorkflowModalEvent};
 use crate::local_storage_types::{
@@ -403,11 +404,10 @@ use crate::workspace::view::build_plan_migration_modal::{
 };
 use crate::workspace::view::global_search::view::GlobalSearchEntryFocus;
 use crate::workspace::view::left_panel::{
-    LeftPanelAction, LeftPanelEvent, LeftPanelView, ToolPanelView,
+    CreateKind, LeftPanelAction, LeftPanelEvent, LeftPanelView, ToolPanelView,
 };
-use crate::workspace::view::right_panel::{
-    RightPanelActiveView, RightPanelEvent, RightPanelView,
-};
+use crate::workspace::view::left_panel_create_overlay::LeftPanelCreateOverlay;
+use crate::workspace::view::right_panel::{RightPanelActiveView, RightPanelEvent, RightPanelView};
 use crate::workspace::{ForkFromExchange, ForkedConversationDestination};
 use crate::{
     report_if_error, settings, AgentNotificationsModel, BlocklistAIHistoryModel,
@@ -844,6 +844,9 @@ pub struct Workspace {
     header_toolbar_editor_modal: ViewHandle<HeaderToolbarEditorModal>,
     header_toolbar_context_menu: ViewHandle<Menu<WorkspaceAction>>,
     show_header_toolbar_context_menu: Option<Vector2F>,
+    /// ＋ 新建小菜单（panel roster-ctx）：挂 Workspace 根 Stack，按位置定位。
+    left_panel_add_menu: ViewHandle<Menu<WorkspaceAction>>,
+    show_left_panel_add_menu: Option<Vector2F>,
     theme_creator_modal: ViewHandle<ThemeCreatorModal>,
     theme_deletion_modal: ViewHandle<ThemeDeletionModal>,
     suggested_agent_mode_workflow_modal: ViewHandle<SuggestedAgentModeWorkflowModal>,
@@ -882,6 +885,10 @@ pub struct Workspace {
     vertical_tabs_panel: VerticalTabsPanelState,
     left_panel_view: ViewHandle<LeftPanelView>,
     left_panel_views: Vec<ToolPanelView>,
+    /// ＋ 新建弹层的全窗 overlay-view（None = 无）。挂在 Workspace 根 Stack，尺寸吃满窗口。
+    left_panel_create_overlay: Option<ViewHandle<LeftPanelCreateOverlay>>,
+    /// 当前申报弹层归属的面板视图 id，用于换面板/重复申报时判定是否重建。
+    left_panel_create_overlay_owner: Option<EntityId>,
     right_panel_view: ViewHandle<RightPanelView>,
     working_directories_model: ModelHandle<pane_group::WorkingDirectoriesModel>,
     agent_management_view: ViewHandle<AgentManagementView>,
@@ -2995,6 +3002,8 @@ impl Workspace {
             header_toolbar_editor_modal: Self::build_header_toolbar_editor_modal(ctx),
             header_toolbar_context_menu: Self::build_header_toolbar_context_menu(ctx),
             show_header_toolbar_context_menu: None,
+            left_panel_add_menu: Self::build_left_panel_add_menu(ctx),
+            show_left_panel_add_menu: None,
             is_user_menu_open: false,
             tab_bar_pinned_by_popup: false,
             user_menu,
@@ -3007,6 +3016,8 @@ impl Workspace {
             vertical_tabs_panel: Default::default(),
             left_panel_view,
             left_panel_views,
+            left_panel_create_overlay: None,
+            left_panel_create_overlay_owner: None,
             right_panel_view,
             working_directories_model,
             shown_staging_banner_count: 0,
@@ -5305,6 +5316,34 @@ impl Workspace {
         ctx.notify();
     }
 
+    fn build_left_panel_add_menu(ctx: &mut ViewContext<Self>) -> ViewHandle<Menu<WorkspaceAction>> {
+        let menu = ctx.add_typed_action_view(|_| Menu::new().with_drop_shadow());
+        ctx.subscribe_to_view(&menu, |me, _, event, ctx| {
+            if let MenuEvent::Close { .. } = event {
+                me.show_left_panel_add_menu = None;
+                ctx.notify();
+            }
+        });
+        menu
+    }
+
+    /// 在指定位置弹出「新建角色 / 新建群」小菜单（panel roster-ctx）。
+    fn show_left_panel_add_menu(&mut self, position: Vector2F, ctx: &mut ViewContext<Self>) {
+        let items = vec![
+            MenuItemFields::new("新建角色")
+                .with_on_select_action(WorkspaceAction::LeftPanelCreateRole)
+                .into_item(),
+            MenuItemFields::new("新建群")
+                .with_on_select_action(WorkspaceAction::LeftPanelCreateGroup)
+                .into_item(),
+        ];
+        self.left_panel_add_menu
+            .update(ctx, |menu, ctx| menu.set_items(items, ctx));
+        self.show_left_panel_add_menu = Some(position);
+        ctx.focus(&self.left_panel_add_menu);
+        ctx.notify();
+    }
+
     fn open_header_toolbar_editor(&mut self, ctx: &mut ViewContext<Self>) {
         if !FeatureFlag::ConfigurableToolbar.is_enabled() {
             return;
@@ -5533,6 +5572,11 @@ impl Workspace {
 
     fn handle_left_panel_event(&mut self, event: &LeftPanelEvent, ctx: &mut ViewContext<Self>) {
         match event {
+            #[cfg(feature = "local_fs")]
+            LeftPanelEvent::FileTree(pane_group_event) => {
+                let pane_group = self.active_tab_pane_group().clone();
+                self.handle_file_tree_event(pane_group, pane_group_event, ctx);
+            }
             LeftPanelEvent::OpenFileWithTarget {
                 location,
                 target,
@@ -5564,7 +5608,41 @@ impl Workspace {
                     }
                 }
             }
+            LeftPanelEvent::CreateOverlayRequest(request) => {
+                self.sync_left_panel_create_overlay(*request, ctx);
+            }
+            LeftPanelEvent::ShowAddMenu(position) => {
+                self.show_left_panel_add_menu(*position, ctx);
+            }
         }
+    }
+
+    /// 维护「＋ 新建弹层」的全窗 overlay-view：申报存在且尚未建 → 建；申报撤销或换了面板 → 卸。
+    /// overlay-view 挂在 Workspace 根 Stack（`render` 里按 `left_panel_create_overlay` 是否为 Some 渲染），
+    /// 尺寸吃满窗口，使 520px 卡片不被窄面板裁切。
+    fn sync_left_panel_create_overlay(
+        &mut self,
+        request: Option<EntityId>,
+        ctx: &mut ViewContext<Self>,
+    ) {
+        let matches = match (request, self.left_panel_create_overlay_owner) {
+            (Some(owner), Some(current)) => owner == current,
+            _ => false,
+        };
+        if matches && self.left_panel_create_overlay.is_some() {
+            return;
+        }
+        // 先卸载旧的（若有），再按需重建。句柄置 None 即可，cuteui 在帧末回收无引用的视图。
+        if self.left_panel_create_overlay.take().is_some() {
+            self.left_panel_create_overlay_owner = None;
+        }
+        if let Some(owner) = request {
+            let panel_view = self.left_panel_view.clone();
+            let overlay = ctx.add_typed_action_view(|_ctx| LeftPanelCreateOverlay::new(panel_view));
+            self.left_panel_create_overlay = Some(overlay);
+            self.left_panel_create_overlay_owner = Some(owner);
+        }
+        ctx.notify();
     }
 
     /// 处理 Channel Settings 面板事件
@@ -7090,6 +7168,7 @@ impl Workspace {
         active_pane_group.update(ctx, |pane_group, ctx| {
             pane_group.set_left_panel_open(true, ctx);
         });
+        self.reconcile_shared_file_tree_active(ctx);
 
         ctx.notify();
     }
@@ -7101,8 +7180,37 @@ impl Workspace {
         active_pane_group.update(ctx, |pane_group, ctx| {
             pane_group.set_left_panel_open(false, ctx);
         });
+        self.reconcile_shared_file_tree_active(ctx);
 
         ctx.notify();
+    }
+
+    /// 左右栏共用 per-pane-group 的 FileTreeView：显隐切换后按「谁真正挂载」重算激活位。
+    /// 左栏只有当前视图是目录树才算挂载方（渲染期闸与此同判据）；
+    /// 右栏开着且停在 Directory tab 时交还激活，避免一刀切置 false 让右栏树停订阅。
+    fn reconcile_shared_file_tree_active(&mut self, ctx: &mut ViewContext<Self>) {
+        #[cfg(feature = "local_fs")]
+        {
+            let pane_group = self.active_tab_pane_group().clone();
+            let (left_open, right_open) = pane_group.read(ctx, |group, _| {
+                (group.left_panel_open, group.right_panel_open)
+            });
+            let left_mounts_tree = left_open
+                && self.left_panel_view.as_ref(ctx).active_view() == ToolPanelView::ProjectExplorer;
+            let right_mounts_tree = right_open
+                && self
+                    .right_panel_view
+                    .as_ref(ctx)
+                    .active_tab()
+                    .is_directory();
+            if !left_mounts_tree && right_mounts_tree {
+                self.right_panel_view.update(ctx, |view, ctx| {
+                    view.on_right_panel_visibility_changed(ctx);
+                });
+            }
+        }
+        #[cfg(not(feature = "local_fs"))]
+        let _ = ctx;
     }
 
     fn toggle_vertical_tabs_panel(&mut self, ctx: &mut ViewContext<Self>) {
@@ -14073,7 +14181,7 @@ impl Workspace {
                     return;
                 }
                 self.is_processing_app_state_changed = true;
-                
+
                 ctx.dispatch_global_action("workspace:save_app", ());
                 self.refresh_working_directories_for_pane_group(&pane_group, ctx);
                 // Cute: 禁用云端资源中心
@@ -14089,7 +14197,7 @@ impl Workspace {
                         Self::sync_codebase_tab_color(tab, ctx);
                     }
                 }
-                
+
                 self.is_processing_app_state_changed = false;
             }
             pane_group::Event::ActiveSessionChanged => {
@@ -15063,10 +15171,8 @@ impl Workspace {
             } => {
                 // 目录树已搬到右栏 Directory tab：终端「打开文件树」入口现在开右栏并切到目录。
                 if matches!(target_view, LeftPanelTargetView::FileTree) {
-                    let right_panel_open = self
-                        .active_tab_pane_group()
-                        .as_ref(ctx)
-                        .right_panel_open;
+                    let right_panel_open =
+                        self.active_tab_pane_group().as_ref(ctx).right_panel_open;
                     let on_directory = self
                         .right_panel_view
                         .read(ctx, |rp, _| rp.active_tab().is_directory());
@@ -17203,8 +17309,9 @@ impl Workspace {
                         .left_panel_views
                         .first()
                         .copied()
-                        .unwrap_or(ToolPanelView::ProjectExplorer)
+                        .unwrap_or(ToolPanelView::Roster)
                     {
+                        ToolPanelView::Roster => "Agent roster",
                         ToolPanelView::ProjectExplorer => "Project explorer",
                         ToolPanelView::GlobalSearch { .. } => "Global search",
                     }
@@ -17255,8 +17362,9 @@ impl Workspace {
                 .left_panel_views
                 .first()
                 .copied()
-                .unwrap_or(ToolPanelView::ProjectExplorer)
+                .unwrap_or(ToolPanelView::Roster)
             {
+                ToolPanelView::Roster => "Agent roster",
                 ToolPanelView::ProjectExplorer => "Project explorer",
                 ToolPanelView::GlobalSearch { .. } => "Global search",
             }
@@ -19250,9 +19358,8 @@ impl Workspace {
                 }
                 Some(ChildView::new(&self.right_panel_view).finish())
             }
-            HeaderToolbarItemKind::AgentManagement | HeaderToolbarItemKind::NotificationsMailbox => {
-                None
-            }
+            HeaderToolbarItemKind::AgentManagement
+            | HeaderToolbarItemKind::NotificationsMailbox => None,
         }
     }
 
@@ -19996,7 +20103,8 @@ impl Workspace {
     /// Computes the list of available left panel views based on current AI settings and feature flags.
     fn compute_left_panel_views(ctx: &AppContext) -> Vec<ToolPanelView> {
         let mut views = vec![];
-        // Project explorer (目录结构) 是左侧栏的默认可用视图（OpenBot agent 列表视图已下线）。
+        // 名单（panel roster）是左栏默认视图；旧目录树按用户要求恢复为并列工具排按钮。
+        views.push(ToolPanelView::Roster);
         if cfg!(feature = "local_fs") && *CodeSettings::as_ref(ctx).show_project_explorer.value() {
             views.push(ToolPanelView::ProjectExplorer);
         }
@@ -20939,6 +21047,19 @@ impl TypedActionView for Workspace {
             }
             ShowHeaderToolbarContextMenu { position } => {
                 self.show_header_toolbar_context_menu(*position, ctx);
+            }
+            ShowLeftPanelAddMenu { position } => {
+                self.show_left_panel_add_menu(*position, ctx);
+            }
+            LeftPanelCreateRole => {
+                self.left_panel_view.update(ctx, |lp, ctx| {
+                    lp.handle_action(&LeftPanelAction::OpenCreate, ctx)
+                });
+            }
+            LeftPanelCreateGroup => {
+                self.left_panel_view.update(ctx, |lp, ctx| {
+                    lp.handle_action(&LeftPanelAction::SwitchCreateKind(CreateKind::Group), ctx)
+                });
             }
             ReopenClosedSession => {
                 // While we could grab the UndoCloseStack singleton entity and
@@ -22007,6 +22128,12 @@ impl View for Workspace {
                 .finish(),
         );
 
+        // ＋ 新建弹层：全窗遮罩 + 居中卡片，挂在根 Stack 之上（尺寸吃满窗口，
+        // 使 520px 卡片不被窄面板裁切）。overlay-view 由 sync_left_panel_create_overlay 维护。
+        if let Some(overlay) = &self.left_panel_create_overlay {
+            stack.add_child(overlay.read(app, |lp, app| lp.build_base(app)));
+        }
+
         if !use_simplified_wasm_tab_bar
             && FeatureFlag::VerticalTabs.is_enabled()
             && *TabSettings::as_ref(app).use_vertical_tabs
@@ -22112,6 +22239,18 @@ impl View for Workspace {
         if let Some(position) = self.show_header_toolbar_context_menu {
             stack.add_positioned_overlay_child(
                 ChildView::new(&self.header_toolbar_context_menu).finish(),
+                OffsetPositioning::offset_from_parent(
+                    position,
+                    ParentOffsetBounds::WindowByPosition,
+                    ParentAnchor::TopLeft,
+                    ChildAnchor::TopLeft,
+                ),
+            );
+        }
+
+        if let Some(position) = self.show_left_panel_add_menu {
+            stack.add_positioned_overlay_child(
+                ChildView::new(&self.left_panel_add_menu).finish(),
                 OffsetPositioning::offset_from_parent(
                     position,
                     ParentOffsetBounds::WindowByPosition,

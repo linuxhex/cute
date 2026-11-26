@@ -166,6 +166,84 @@ pub fn parse_group_file(path: &Path, text: &str) -> Result<Group, GroupFileError
     Ok(group)
 }
 
+/// 值里出现换行会破坏「一行一键」的 frontmatter；成员 id 里出现逗号会和
+/// `members` 的逗号分隔撞车。这两种都在**写侧**拒绝——格式表达不了的东西
+/// 不该写下去赌读侧报错（那是把静默损坏推迟成一次坏档，仍违反 R-3）。
+fn reject_unencodable(kind: &str, value: &str) -> Option<String> {
+    if value.contains('\n') || value.contains('\r') {
+        return Some(format!(
+            "{kind} 含换行，frontmatter 一行一键表达不了：{value:?}"
+        ));
+    }
+    None
+}
+
+/// 把群渲染成 `.md` 文本（frontmatter，无正文）。形状严格对齐 [`SUPPORTED_KEYS`]，
+/// 保证 [`parse_group_file`] 能无损读回。
+///
+/// **往返不保 `created_at`/`updated_at`**：时间戳不进文件格式，加载时由 `Group::new`
+/// 重新盖戳——这是刻意的（档是明文、要可 diff，时间戳每次扫都变会让档无意义地抖动）。
+pub fn render_group_file(group: &Group) -> Result<String, GroupFileError> {
+    let fail = |reason: String| GroupFileError {
+        path: PathBuf::new(),
+        reason,
+    };
+    if let Some(r) = reject_unencodable("群名", &group.display_name) {
+        return Err(fail(r));
+    }
+    if let Some(r) = reject_unencodable("群目录", &group.cwd) {
+        return Err(fail(r));
+    }
+    let mut members: Vec<String> = Vec::with_capacity(group.members.len());
+    for m in &group.members {
+        let id = m.agent_id.as_str();
+        if let Some(r) = reject_unencodable("成员 id", id) {
+            return Err(fail(r));
+        }
+        if id.contains(',') {
+            return Err(fail(format!(
+                "成员 id 含逗号，会和 members 的逗号分隔撞车：{id:?}"
+            )));
+        }
+        members.push(id.to_owned());
+    }
+    Ok(format!(
+        "---\nid: {}\nname: {}\ncwd: {}\nmembers: {}\n---\n",
+        group.id.as_str(),
+        group.display_name,
+        group.cwd,
+        members.join(", "),
+    ))
+}
+
+/// 原子写群文件到 `<dir>/<slug>--<id8>.md`，返回落盘路径。
+/// 口径照 `storage::write_atomic`：先写同目录临时档、`0600`、再 rename；失败清临时档。
+/// 目录不存在先建（首次运行是正常态）。**不**走 `Store`/`ArchiveRoot`——那是 JSON 档系统，
+/// 群是文件式载体，与 `roles_file` 同源。
+pub fn write_group_file(dir: &Path, group: &Group) -> Result<PathBuf, GroupFileError> {
+    let fail = |reason: String, path: PathBuf| GroupFileError { path, reason };
+    let text = render_group_file(group).map_err(|e| fail(e.reason, dir.to_path_buf()))?;
+    let filename = group_filename(&group.display_name, group.id.as_str());
+    let path = dir.join(&filename);
+    if let Err(e) = std::fs::create_dir_all(dir) {
+        return Err(fail(format!("创建群目录失败：{e}"), dir.to_path_buf()));
+    }
+    let tmp = path.with_extension("md.tmp");
+    if let Err(e) = std::fs::write(&tmp, &text) {
+        return Err(fail(format!("写临时档失败：{e}"), tmp));
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600));
+    }
+    if let Err(e) = std::fs::rename(&tmp, &path) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(fail(format!("落盘失败：{e}"), path));
+    }
+    Ok(path)
+}
+
 /// 扫目录下所有 `*.md` 群文件。目录不存在 = 空结果（首次运行是正常态），
 /// 其他 IO 失败与逐档失败都带原因进 `errors`，**绝不静默跳过**（R-3）。
 pub fn load_groups_dir(dir: &Path) -> GroupsLoadOutcome {

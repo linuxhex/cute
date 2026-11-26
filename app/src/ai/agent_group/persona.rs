@@ -17,7 +17,7 @@
 use cute_agent_group::persona::{Persona, PersonaChannel};
 use cute_cli::agent::Harness;
 
-use super::{RoleLookup, lookup_role};
+use super::{lookup_role, RoleLookup};
 
 pub(crate) use cute_agent_group::persona::apply;
 

@@ -13,9 +13,9 @@ pub mod dispatcher;
 #[cfg(feature = "openbot")]
 pub mod handlers;
 #[cfg(feature = "openbot")]
-pub mod router;
-#[cfg(feature = "openbot")]
 pub mod models;
+#[cfg(feature = "openbot")]
+pub mod router;
 
 #[cfg(feature = "openbot")]
 pub mod telegram;
@@ -25,7 +25,7 @@ pub use config::BotConfig;
 #[cfg(feature = "openbot")]
 pub use dispatcher::MessageDispatcher;
 #[cfg(feature = "openbot")]
-pub use models::{BotPlatform, BotMessage, BotCommand};
+pub use models::{BotCommand, BotMessage, BotPlatform};
 
 #[cfg(feature = "openbot")]
 pub use telegram::TelegramBot;

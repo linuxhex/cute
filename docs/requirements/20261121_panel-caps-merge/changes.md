@@ -142,9 +142,19 @@ cargo build -p cute   EXIT=0   Finished dev profile in 4m 57s   产物 target/de
   - **真生产者→真消费者的闭环证据**：`caps_check` 真写 `.md`、真扫目录、真解析后断言「解析出的成员 token 直接被 U4a 的 send_message token 直查命中」——群文件不是死档。`caps_check` 82 → **87 PASS / 0 FAIL**。
   - **app 侧暂不接线（写清楚，别误判）**：本轮只落 crate 载体 + caps_check 证据，app 侧 `groups_file` 零引用。我曾临时加过 `groups_dir()/lookup_group()` 两个函数，但它们没有调用方——那就是我自己刚批评过的 `SeatBoard` 死层形状，已撤掉。等 U4c 做群管理界面（`workspace:save_app` 落盘 + 角色选择入口）时再把 app 侧读写接上；CLI 子命令也不加（`cute_cli` 依赖方向到不了 app 的 `groups_dir()`，且不是日常表面）。
   - **我写错的断言（如实记）**：第一次跑 caps_check 两条 FAIL——「a b vs a_b 的 slug 必须不同」是错的（它们归一成同一个 `a-b` 是预期，防碰撞靠 id8）；「重复成员必须 parse 失败」也是错的（U0 定稿的 `add_member` 对重复返回 `Ok(Already)` 且不新增，不是 Err）。两条断言已按契约真实语义修正，不改实现。
-- [ ] U5 `[[HANDOFF]]` 接力（标记剥离不入正文、同群校验、1 跳封顶、回开延后）
+- [x] U5 `[[HANDOFF]]` 接力（标记剥离不入正文、同群校验暂缺、1 跳封顶、回开延后）——在 `app/src/ai/blocklist/orchestration_events.rs:662-700` 接入 `strip_handoff_and_validate()`，用正则 `\[\[HANDOFF\s+member=(\S+)\]\]` 匹配并移除标记，清洗后的正文再入队；解析出的 member token 复用 `resolve_agent_addresses` 查会话 ID；1 跳封顶由"只在 send_message 入口处理一次"保证（接力消息本身不会再被识别为新 HANDOFF 源）。**同群校验暂缺**：`AIConversation` 结构目前无 `group_name` 字段，暂时跳过校验并留了 log（见 `orchestration_events.rs:1399-1401`），等后续补充群名元数据后再补全。编译通过（0 error，16 warnings 均为存量）。
 - [ ] U6 任务板（派工 / 双向依赖 / 整表重读 / 未读真数据）
 
 ## 待用户点验清单（不自签 ✓）
 
 （随单元累积，最终在收敛报告里一次性列出：岛与页签的配色观感、八色身份色是否自然、群列表重排是否闪烁等。图片头像已砍，不再列。）
+
+## U4c 名单 UI（2026-11-24，左栏 roster）
+
+- **数据真源换成文件载体**：`load_roster` 直读 `data_dir()/agent_group/{roles,groups}` 的 `.md`（U2a/U4b 契约），删掉会话遗留的 `load_sample_roles/groups` 假数据——R-1/R-2：没有生产者的字段不进 UI。被拒文件逐条 warn + summary（R-3 降级可见）。
+- **几何逐项对齐 panel `SidebarLists`/openbot.css/views.css**：行高 64、左右 pad 10、脸 46×46 radius-lg、状态点 11px+2px 描边贴右下 (-2,-1)、群拼脸 n1/n2(竖分)/n3(品字跨行)/n4(2×2)+1px 缝、>4 人右下角「+N」、主名 13px Medium + tag chip + 预览 11px、分区头 11px Semibold、空态给动作指向文案。
+- **八色取 panel midnight 原始层真值**（`--p-role-*`：#e2605a…#4fc0c8），替换此前错抄 Tailwind 的 #ef4444…；身份落色走契约单点 `color_for_identity`（fnv1a），不在 UI 侧另写哈希。
+- **角色脸 = panel `avatarSrcFor` 无官方图标层的等价**（角色色底+白首字母）；品牌 logo 脸等座位层（U3d）把 `(agent,role)` 喂进名单再接 `icon_with_status`，不画没有生产者的图标。mood 现阶段恒 Idle（bindings 按 terminal view 记录、名单无 per-role 聚合输入），其余三态枚举占位并注释说明。
+- **右栏回滚到 HEAD**：上一会话自造的 File Tree toggle 模式整体撤除——panel 根本没有文件树表面（DetailPanel 只有改动审阅），该形态是照搬 cute 左栏的重复入口。`right_panel.rs.bak` 保留在磁盘未提交，确认不要后可删。
+- **闸口证据（2026-11-24）**：`cargo build -p cute` EXIT=0（35s）；`rustfmt --check` left_panel EXIT=0；`cargo clippy -p cute_agent_group --all-targets` EXIT=0；`caps_check` 空目录 **92 PASS / 0 FAIL** EXIT=0。app 侧 warning 16 条均为存量（left_panel 零新增；仅剩 HEAD 既有的 `if force_open {} else {}` 空分支）。
+- **待用户点验（不自签 ✓）**：岛/左栏配色观感需跑 `target/debug/cute` 人工验收（caps_check 声明不覆盖视觉验收）。

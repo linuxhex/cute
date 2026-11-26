@@ -18,7 +18,9 @@ use std::time::Duration;
 use cuteui::{AppContext, Entity, EntityId, ModelContext, SingletonEntity};
 
 use crate::ai::agent::conversation::ConversationStatus;
-use crate::ai::blocklist::{BlocklistAIHistoryEvent, BlocklistAIHistoryModel, ConversationStatusUpdate};
+use crate::ai::blocklist::{
+    BlocklistAIHistoryEvent, BlocklistAIHistoryModel, ConversationStatusUpdate,
+};
 use crate::pane_group::PaneGroup;
 use crate::terminal::cli_agent_sessions::listener::{
     agent_supports_rich_status, is_agent_supported,
@@ -285,7 +287,9 @@ fn resolve_view_with(terminal_view: &TerminalView, app: &AppContext) -> Resolved
 
     // 2. Cute 托管会话 / ambient / 云端任务
     let is_ambient = terminal_view.is_ambient_agent_session(app);
-    let has_conversation = terminal_view.selected_conversation_display_title(app).is_some();
+    let has_conversation = terminal_view
+        .selected_conversation_display_title(app)
+        .is_some();
     if has_conversation || is_ambient {
         capability.hosted = BlocklistAIHistoryModel::as_ref(app)
             .active_conversation(terminal_view_id)
@@ -470,7 +474,10 @@ fn resolve_pane_group(pane_group: &PaneGroup, app: &AppContext) -> Option<Resolv
         };
         let resolved = resolve_terminal_view(terminal_view.as_ref(app), app);
         // 聚焦 pane 已被首个分支收录，避免重复参与排序
-        if !candidates.iter().any(|c| c.terminal_view_id == resolved.terminal_view_id) {
+        if !candidates
+            .iter()
+            .any(|c| c.terminal_view_id == resolved.terminal_view_id)
+        {
             candidates.push(resolved);
         }
     }
@@ -533,9 +540,7 @@ fn resolve_agent_status(resolved: Option<Resolved>, app: &AppContext) -> TabAgen
         // 完成态有两条可信来源：事件通道自己上报的 `Success`（能力闸），或命令探测
         // 钉住的块已 finish（`hard_ended`——这条路径没有 Stop 事件，能力闸本就是关的，
         // 但块 finish 是硬证据，够格）。两条对页签和岛一视同仁。
-        Some(ConversationStatus::Success)
-            if capability.can_show_done() || resolved.hard_ended =>
-        {
+        Some(ConversationStatus::Success) if capability.can_show_done() || resolved.hard_ended => {
             // 两条完成来源的复位语义不同，必须分开：
             // - `hard_ended`（命令探测）：完成是「块 finish / PTY 静默」这类**持续证据**折算
             //   出来的，没有「用户查看过就该灭」这回事——证据说结束就持续显示对勾，用户重新
@@ -614,13 +619,11 @@ pub fn agent_identity_icon(
     use crate::ui_components::agent_icon::terminal_view_agent_icon_variant;
     use crate::ui_components::icon_with_status::identity_glyph;
 
-    let terminal_view = pane_group
-        .focused_session_view(app)
-        .or_else(|| {
-            pane_group
-                .terminal_pane_ids()
-                .find_map(|pane_id| pane_group.terminal_view_from_pane_id(pane_id, app))
-        })?;
+    let terminal_view = pane_group.focused_session_view(app).or_else(|| {
+        pane_group
+            .terminal_pane_ids()
+            .find_map(|pane_id| pane_group.terminal_view_from_pane_id(pane_id, app))
+    })?;
     let variant = terminal_view_agent_icon_variant(terminal_view.as_ref(app), app)?;
     identity_glyph(&variant)
 }
@@ -728,10 +731,7 @@ fn classify_block(terminal_view: &TerminalView, pin: &ProbeBlockRef) -> (ProbeLi
 ///
 /// 岛以前单独实现过一份 waterfall（还自带输出高度基准），与页签各判各的，同一个会话
 /// 两处结论能不一样——那是本次缺陷的结构性根因，现已合并为单一真源。
-fn resolve_island_pane_group(
-    pane_group: &PaneGroup,
-    app: &AppContext,
-) -> Option<Resolved> {
+fn resolve_island_pane_group(pane_group: &PaneGroup, app: &AppContext) -> Option<Resolved> {
     let mut candidates: Vec<Resolved> = Vec::new();
 
     if let Some(terminal_view) = pane_group.focused_session_view(app) {

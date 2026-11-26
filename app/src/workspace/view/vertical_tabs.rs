@@ -2894,7 +2894,7 @@ fn render_session_status_indicator(
         .filter(|s| agent_supports_rich_status(&s.agent))?;
 
     let conversation_status = session.status.to_conversation_status();
-    
+
     // Only show indicator for meaningful states
     match conversation_status {
         crate::ai::agent::conversation::ConversationStatus::InProgress => {
@@ -3895,37 +3895,38 @@ fn render_terminal_row_content(
 
     // Check for session status indicator (CLI agent sessions)
     let session_status_indicator = render_session_status_indicator(terminal_view, app);
-    
-    let first_line_element = if has_unread_activity(&props.typed, app) || session_status_indicator.is_some() {
-        let mut right_side_items = Flex::row()
-            .with_main_axis_size(MainAxisSize::Min)
-            .with_cross_axis_alignment(CrossAxisAlignment::Center)
-            .with_spacing(4.);
-        
-        // Add session status indicator first (if present)
-        if let Some(status_indicator) = session_status_indicator {
-            right_side_items.add_child(status_indicator);
-        }
-        
-        // Add unread activity indicator (if present)
-        if has_unread_activity(&props.typed, app) {
-            right_side_items.add_child(
-                Container::new(render_title_indicator(theme))
-                    .with_margin_left(4.)
-                    .finish(),
-            );
-        }
-        
-        Flex::row()
-            .with_main_axis_size(MainAxisSize::Max)
-            .with_cross_axis_alignment(CrossAxisAlignment::Center)
-            .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
-            .with_child(Shrinkable::new(1., first_line).finish())
-            .with_child(right_side_items.finish())
-            .finish()
-    } else {
-        first_line
-    };
+
+    let first_line_element =
+        if has_unread_activity(&props.typed, app) || session_status_indicator.is_some() {
+            let mut right_side_items = Flex::row()
+                .with_main_axis_size(MainAxisSize::Min)
+                .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                .with_spacing(4.);
+
+            // Add session status indicator first (if present)
+            if let Some(status_indicator) = session_status_indicator {
+                right_side_items.add_child(status_indicator);
+            }
+
+            // Add unread activity indicator (if present)
+            if has_unread_activity(&props.typed, app) {
+                right_side_items.add_child(
+                    Container::new(render_title_indicator(theme))
+                        .with_margin_left(4.)
+                        .finish(),
+                );
+            }
+
+            Flex::row()
+                .with_main_axis_size(MainAxisSize::Max)
+                .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
+                .with_child(Shrinkable::new(1., first_line).finish())
+                .with_child(right_side_items.finish())
+                .finish()
+        } else {
+            first_line
+        };
 
     let mut content = Flex::column()
         .with_main_axis_size(MainAxisSize::Min)
@@ -6645,16 +6646,16 @@ fn render_compact_pane_row(props: PaneProps<'_>, app: &AppContext) -> Box<dyn El
     let main_text_color = theme.main_text_color(theme.background());
     let sub_text_color = theme.sub_text_color(theme.background());
     let font_family = appearance.ui_font_family();
-    
+
     // Check for session status indicator (CLI agent sessions)
     let session_status_indicator = if let TypedPane::Terminal(terminal_pane) = &props.typed {
         render_session_status_indicator(terminal_pane.terminal_view(app).as_ref(app), app)
     } else {
         None
     };
-    
-    let has_indicator = props.typed.badge(app).is_some() 
-        || has_unread_activity(&props.typed, app) 
+
+    let has_indicator = props.typed.badge(app).is_some()
+        || has_unread_activity(&props.typed, app)
         || session_status_indicator.is_some();
 
     let icon = render_pane_icon_with_status(
@@ -6807,12 +6808,12 @@ fn render_compact_pane_row(props: PaneProps<'_>, app: &AppContext) -> Box<dyn El
             .with_main_axis_size(MainAxisSize::Min)
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
             .with_spacing(4.);
-        
+
         // Add session status indicator first (if present)
         if let Some(status_indicator) = session_status_indicator {
             right_side_items.add_child(status_indicator);
         }
-        
+
         // Add unread activity indicator (if present)
         if props.typed.badge(app).is_some() || has_unread_activity(&props.typed, app) {
             right_side_items.add_child(
@@ -6821,7 +6822,7 @@ fn render_compact_pane_row(props: PaneProps<'_>, app: &AppContext) -> Box<dyn El
                     .finish(),
             );
         }
-        
+
         Flex::row()
             .with_main_axis_size(MainAxisSize::Max)
             .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)

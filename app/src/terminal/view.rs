@@ -234,9 +234,9 @@ use crate::ai::blocklist::inline_action::code_diff_view::{CodeDiffView, FileDiff
 use crate::ai::blocklist::model::{
     AIBlockModel, AIBlockModelHelper, AIBlockModelImpl, AIBlockOutputStatus,
 };
+use crate::ai::blocklist::persona_notice_banner::PersonaNoticeBanner;
 use crate::ai::blocklist::suggested_agent_mode_workflow_modal::SuggestedAgentModeWorkflowAndId;
 use crate::ai::blocklist::suggested_rule_modal::SuggestedRuleAndId;
-use crate::ai::blocklist::persona_notice_banner::PersonaNoticeBanner;
 use crate::ai::blocklist::summarization_cancel_dialog::SummarizationCancelDialog;
 use crate::ai::blocklist::telemetry_banner::{should_collect_ai_ugc_telemetry, TelemetryBanner};
 use crate::ai::blocklist::usage::conversation_usage_view::{
@@ -5783,14 +5783,15 @@ impl TerminalView {
             if self.rich_content_views.len() >= MAX_RICH_CONTENT_VIEWS {
                 // 移除最旧的 20 个，保留最近的
                 let to_remove = self.rich_content_views.len() - MAX_RICH_CONTENT_VIEWS + 20;
-                self.rich_content_views.drain(0..to_remove.min(self.rich_content_views.len()));
+                self.rich_content_views
+                    .drain(0..to_remove.min(self.rich_content_views.len()));
                 log::debug!(
                     "[rich_content] 清理 {} 个过期视图，剩余 {}",
                     to_remove,
                     self.rich_content_views.len()
                 );
             }
-            
+
             self.rich_content_views.push(
                 RichContent::new(usage_view, agent_view_conversation_id)
                     .with_metadata(RichContentMetadata::UsageFooter),

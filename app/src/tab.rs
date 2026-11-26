@@ -43,13 +43,14 @@ use crate::shell_indicator::ShellIndicatorType;
 
 use crate::ai::active_agent_views_model::ActiveAgentViewsModel;
 use crate::ai::agent_conversations_model::AgentConversationsModel;
+use crate::ai::agent_status::TabAgentStatus;
 use crate::terminal::view::TerminalViewState;
 use crate::themes::theme::{AnsiColorIdentifier, Fill as ThemeFill, VerticalGradient};
 use crate::ui_components::agent_icon::terminal_view_agent_icon_variant;
 use crate::ui_components::buttons::icon_button;
 use crate::ui_components::color_dot::{render_color_dot, TAB_COLOR_OPTIONS};
 use crate::ui_components::icon_with_status::{
-    render_identity_icon_neutral, render_icon_with_status_dimmed, IconWithStatusVariant,
+    render_icon_with_status_dimmed, render_identity_icon_neutral, IconWithStatusVariant,
 };
 use crate::ui_components::icons::{Icon, ICON_DIMENSIONS};
 use crate::util::color::{coloru_with_opacity, Opacity};
@@ -65,7 +66,6 @@ use crate::workspace::{
     TAB_BAR_HEIGHT,
 };
 use crate::BlocklistAIHistoryModel;
-use crate::ai::agent_status::TabAgentStatus;
 
 pub const TAB_BAR_BORDER_HEIGHT: f32 = 1.0;
 
@@ -157,7 +157,9 @@ pub(crate) enum RollingDotsMode {
     Spinning,
     /// 冻结：仅"亮点数"个点亮（默认 3 亮 5 暗），其余极暗；零重绘。
     /// `tint` 为冻结态颜色（等待确认用琥珀色），旋转态忽略。
-    Frozen { tint: ColorU },
+    Frozen {
+        tint: ColorU,
+    },
 }
 
 impl RollingDotsElement {
@@ -204,8 +206,7 @@ impl Element for RollingDotsElement {
                 .animation_start
                 .map(|start| start.elapsed())
                 .unwrap_or_default();
-            let phase =
-                (elapsed.as_millis() as f32 % ROLLING_DOT_CYCLE_MS) / ROLLING_DOT_CYCLE_MS;
+            let phase = (elapsed.as_millis() as f32 % ROLLING_DOT_CYCLE_MS) / ROLLING_DOT_CYCLE_MS;
             (phase, state.frozen_lit_count)
         };
         if spinning && window_focused {
@@ -1447,7 +1448,9 @@ impl<'a> TabComponent<'a> {
                 pane_group.terminal_pane_ids().find_map(|pane_id| {
                     pane_group
                         .terminal_view_from_pane_id(pane_id, self.ctx)
-                        .and_then(|tv| terminal_view_agent_icon_variant(tv.as_ref(self.ctx), self.ctx))
+                        .and_then(|tv| {
+                            terminal_view_agent_icon_variant(tv.as_ref(self.ctx), self.ctx)
+                        })
                 })
             })
     }
@@ -1580,11 +1583,8 @@ impl<'a> TabComponent<'a> {
                     TabAgentStatus::Working { spinning } => {
                         // logo 用中性色（不再全彩品牌色）；运行状态只靠点环旋转表达。
                         let variant = self.agent_identity_variant()?;
-                        let agent_icon = render_identity_icon_neutral(
-                            &variant,
-                            TAB_INDICATOR_HEIGHT,
-                            theme,
-                        );
+                        let agent_icon =
+                            render_identity_icon_neutral(&variant, TAB_INDICATOR_HEIGHT, theme);
                         // 仅「非激活页签 + 确实在产出」时显示旋转点环：激活页签已有
                         // 其他视觉反馈，命令探测但未产出不画误导性的"活动"环。
                         if spinning && !self.is_active_tab() {

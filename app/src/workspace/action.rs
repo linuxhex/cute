@@ -341,6 +341,14 @@ pub enum WorkspaceAction {
     ShowHeaderToolbarContextMenu {
         position: Vector2F,
     },
+    /// ＋ 按钮：在指定位置弹出「新建角色 / 新建群」小菜单（panel roster-ctx）。
+    ShowLeftPanelAddMenu {
+        position: Vector2F,
+    },
+    /// ＋ 菜单里点「新建角色」→ 转发回左栏走两步流程。
+    LeftPanelCreateRole,
+    /// ＋ 菜单里点「新建群」→ 转发回左栏直接开群表单。
+    LeftPanelCreateGroup,
     Reauth,
     SignupAnonymousUser,
     SignInAnonymousWebUser,
@@ -855,6 +863,9 @@ impl WorkspaceAction {
             | OpenCLIAgentToolbarEditor
             | OpenHeaderToolbarEditor
             | ShowHeaderToolbarContextMenu { .. }
+            | ShowLeftPanelAddMenu { .. }
+            | LeftPanelCreateRole
+            | LeftPanelCreateGroup
             | Reauth
             | SignupAnonymousUser
             | OpenLink(_)

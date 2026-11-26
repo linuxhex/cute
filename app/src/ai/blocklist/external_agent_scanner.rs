@@ -58,7 +58,9 @@ pub struct ExternalAgentSession {
 
 /// 所有已知的外部 agent。会话 JSONL 存放在 ~/.<name>/projects/<编码目录>/ 下。
 /// 添加新 agent 只需在此追加（目录布局相同的 agent）。
-const KNOWN_AGENT_NAMES: &[&str] = &["claude", "qoder", "gemini", "codex", "amp", "opencode", "openbot"];
+const KNOWN_AGENT_NAMES: &[&str] = &[
+    "claude", "qoder", "gemini", "codex", "amp", "opencode", "openbot",
+];
 
 /// 已知的外部 agent 数据源
 struct AgentSource {
@@ -135,7 +137,10 @@ impl ExternalAgentCache {
     /// 与现有标题索引一样，ID 的命名空间跨 agent，不支持按目录/agent 猜测。
     /// 本方法包含磁盘 I/O，应由入口在后台线程调用，不能在 paint 中调用。
     pub fn rename_session(&self, session_id: &str, title: &str) -> Result<()> {
-        anyhow::ensure!(!session_id.trim().is_empty(), "External session ID is empty");
+        anyhow::ensure!(
+            !session_id.trim().is_empty(),
+            "External session ID is empty"
+        );
         let title = title.trim();
         anyhow::ensure!(!title.is_empty(), "External session title is empty");
 
@@ -333,8 +338,7 @@ static STICKY_SESSION_TITLE: std::sync::OnceLock<Mutex<HashMap<String, (String, 
 /// 真源由后台扫描/总结线程写入，不产生任何 UI 事件——页签只有碰巧重绘时才会换名，
 /// 看起来就是「会话名已经出来了，页签半天不改」。UI 侧（岛控制器的低频轮询）比对
 /// 这个代数，变了就全量重绘，让页签与岛及时换成对应的会话名。
-static STICKY_TITLE_GENERATION: std::sync::atomic::AtomicU64 =
-    std::sync::atomic::AtomicU64::new(0);
+static STICKY_TITLE_GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// 当前会话名真源代数，见 [`STICKY_TITLE_GENERATION`]。
 pub fn sticky_title_generation() -> u64 {
@@ -348,13 +352,16 @@ static MANUAL_SESSION_TITLES: std::sync::OnceLock<
 > = std::sync::OnceLock::new();
 
 fn manual_titles_path() -> Result<PathBuf> {
-    let dir = cute_core::paths::secure_state_dir()
-        .unwrap_or_else(cute_core::paths::state_dir);
-    anyhow::ensure!(!dir.as_os_str().is_empty(), "Cute state directory is unavailable");
+    let dir = cute_core::paths::secure_state_dir().unwrap_or_else(cute_core::paths::state_dir);
+    anyhow::ensure!(
+        !dir.as_os_str().is_empty(),
+        "Cute state directory is unavailable"
+    );
     Ok(dir.join("external_cli_session_title_overrides.json"))
 }
 
-fn manual_title_store() -> std::result::Result<&'static RwLock<HashMap<String, String>>, &'static str> {
+fn manual_title_store(
+) -> std::result::Result<&'static RwLock<HashMap<String, String>>, &'static str> {
     MANUAL_SESSION_TITLES
         .get_or_init(|| {
             let load = || -> Result<HashMap<String, String>> {
@@ -362,7 +369,9 @@ fn manual_title_store() -> std::result::Result<&'static RwLock<HashMap<String, S
                 let bytes = match fs::read(&path) {
                     Ok(bytes) => bytes,
                     Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(HashMap::new()),
-                    Err(e) => return Err(e).with_context(|| format!("Failed to read {}", path.display())),
+                    Err(e) => {
+                        return Err(e).with_context(|| format!("Failed to read {}", path.display()))
+                    }
                 };
                 let mut titles: HashMap<String, String> = serde_json::from_slice(&bytes)
                     .with_context(|| format!("Failed to parse {}", path.display()))?;
@@ -403,15 +412,19 @@ fn apply_manual_title(session: &mut ExternalAgentSession) {
 
 fn persist_manual_titles(titles: &HashMap<String, String>) -> Result<()> {
     let path = manual_titles_path()?;
-    let parent = path.parent().context("External title store has no parent directory")?;
-    fs::create_dir_all(parent)
-        .with_context(|| format!("Failed to create {}", parent.display()))?;
+    let parent = path
+        .parent()
+        .context("External title store has no parent directory")?;
+    fs::create_dir_all(parent).with_context(|| format!("Failed to create {}", parent.display()))?;
     let mut temp = tempfile::NamedTempFile::new_in(parent)
         .context("Failed to create external title store temporary file")?;
     serde_json::to_writer_pretty(&mut temp, titles)
         .context("Failed to serialize external session titles")?;
-    temp.flush().context("Failed to flush external session titles")?;
-    temp.as_file().sync_all().context("Failed to sync external session titles")?;
+    temp.flush()
+        .context("Failed to flush external session titles")?;
+    temp.as_file()
+        .sync_all()
+        .context("Failed to sync external session titles")?;
     temp.persist(&path)
         .map_err(|e| e.error)
         .with_context(|| format!("Failed to persist {}", path.display()))?;
@@ -747,7 +760,9 @@ fn start_file_watcher(
                 let mut guard = match cache.try_lock() {
                     Ok(g) => g,
                     Err(std::sync::TryLockError::WouldBlock) => {
-                        log::debug!("[external_agent] cache lock busy, skipping update for {file_path:?}");
+                        log::debug!(
+                            "[external_agent] cache lock busy, skipping update for {file_path:?}"
+                        );
                         continue;
                     }
                     Err(std::sync::TryLockError::Poisoned(e)) => {
@@ -757,14 +772,15 @@ fn start_file_watcher(
                 };
                 // 缓存里该会话此前的标题状态：决定「保留总结名」还是「这次要不要总结」。
                 let existing = guard.values().flatten().find_map(|s| {
-                    (s.session_id == session.session_id && s.agent_type == session.agent_type)
-                        .then(|| {
+                    (s.session_id == session.session_id && s.agent_type == session.agent_type).then(
+                        || {
                             (
                                 s.title.clone(),
                                 s.title_is_summary,
                                 s.title_summary_attempted,
                             )
-                        })
+                        },
+                    )
                 });
                 let mut session = session;
                 // 「已定名」的两个来源：稳定真源（跨重扫/恢复都在），以及缓存里
@@ -773,8 +789,8 @@ fn start_file_watcher(
                 // 或缓存条目被重扫挪走时，都不能因为「本地没记录」而重新起一次名。
                 let stuck = sticky_session_state_for(&session.session_id);
                 let stuck_is_summary = stuck.as_ref().is_some_and(|(_, s)| *s);
-                let prev_is_summary = stuck_is_summary
-                    || existing.as_ref().is_some_and(|(_, summary, _)| *summary);
+                let prev_is_summary =
+                    stuck_is_summary || existing.as_ref().is_some_and(|(_, summary, _)| *summary);
                 // 只见过真源、没见过缓存状态时：提炼名必然尝试过，原文名则还没。
                 let prev_attempted = existing
                     .as_ref()
@@ -814,8 +830,7 @@ fn start_file_watcher(
                     let sessions = guard.entry(dir.clone()).or_default();
                     // 删掉同 id+agent 的旧条目，再插入新条目
                     sessions.retain(|s| {
-                        !(s.session_id == session.session_id
-                            && s.agent_type == session.agent_type)
+                        !(s.session_id == session.session_id && s.agent_type == session.agent_type)
                     });
                     sessions.push(session.clone());
                     sessions.sort_by(|a, b| b.last_modified.cmp(&a.last_modified));
@@ -883,7 +898,11 @@ fn start_file_watcher(
                                 }
                             }
                         }
-                        ExternalAgentCache::set_title_index_entry(&index_clone, &session_id, &title);
+                        ExternalAgentCache::set_title_index_entry(
+                            &index_clone,
+                            &session_id,
+                            &title,
+                        );
                         // 尾部原文只是过渡态：登记为未提炼的真名，等 AI 提炼名升级。
                         record_sticky_session_title(&session_id, &title, false);
                         log::info!("[external_agent] watcher 标题重捞成功: {session_id} → {title}");
@@ -936,8 +955,8 @@ impl ExternalAgentScanner {
     /// 按 source 并行扫描（每个 agent 一个线程）——会话文件多时全量
     /// 重扫可能要数秒，串行会拉长「新会话出现在标题里」的延迟。
     pub fn scan_all(&self) -> HashMap<PathBuf, Vec<ExternalAgentSession>> {
-        let per_source: Vec<HashMap<PathBuf, Vec<ExternalAgentSession>>> = std::thread::scope(
-            |scope| {
+        let per_source: Vec<HashMap<PathBuf, Vec<ExternalAgentSession>>> =
+            std::thread::scope(|scope| {
                 self.sources
                     .iter()
                     .map(|source| {
@@ -962,8 +981,7 @@ impl ExternalAgentScanner {
                     .into_iter()
                     .map(|handle| handle.join().unwrap_or_default())
                     .collect()
-            },
-        );
+            });
 
         let mut by_dir: HashMap<PathBuf, Vec<ExternalAgentSession>> = HashMap::new();
         for source_map in per_source {
@@ -1364,7 +1382,9 @@ fn apply_summarized_title(
         };
         // 真正写回时再次判定，且在 sticky 锁内完成“只升级一次”。
         // 前面的 try_lock 检查只是快路径，不能用它判断并发总结的胜者。
-        let mut sticky = sticky_session_store().lock().unwrap_or_else(|e| e.into_inner());
+        let mut sticky = sticky_session_store()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         if manual_session_title_for(session_id).is_some()
             || sticky.get(session_id).is_some_and(|(_, summary)| *summary)
             || title.trim().is_empty()
@@ -1418,10 +1438,7 @@ fn summarize_pending_titles(
     sessions: Vec<(String, String, String)>, // (session_id, agent_type, source_text)
 ) {
     // 兜底截断：无论哪个调用方，单轮总结不超过每轮上限，避免队列膨胀拖垮系统。
-    let sessions: Vec<_> = sessions
-        .into_iter()
-        .take(MAX_SUMMARY_PER_ROUND)
-        .collect();
+    let sessions: Vec<_> = sessions.into_iter().take(MAX_SUMMARY_PER_ROUND).collect();
     for (session_id, agent_type, source_text) in sessions {
         if sticky_session_state_for(&session_id).is_some_and(|(_, finalized)| finalized) {
             continue;
@@ -1609,7 +1626,9 @@ mod tests {
         assert!(cache
             .session_title_by_id("0196c0b7-0000-0000-0000-codex-session")
             .is_none());
-        assert!(cache.sessions_for_directory(Path::new("/no/such/dir")).is_empty());
+        assert!(cache
+            .sessions_for_directory(Path::new("/no/such/dir"))
+            .is_empty());
 
         let index = cache.title_by_session_id.clone();
         ExternalAgentCache::set_title_index_entry(&index, "s1", "登录验证码问题");
