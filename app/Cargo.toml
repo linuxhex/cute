@@ -43,6 +43,11 @@ name = "generate_settings_schema"
 path = "src/bin/generate_settings_schema.rs"
 test = false
 
+[[bin]]
+name = "gui_drive"
+path = "src/bin/gui_drive.rs"
+test = false
+
 [dependencies]
 ai.workspace = true
 anyhow.workspace = true

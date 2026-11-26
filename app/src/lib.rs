@@ -618,10 +618,11 @@ fn run_internal(mut launch_mode: LaunchMode) -> Result<()> {
 
     // Install panic hook to log panic details before abort
     std::panic::set_hook(Box::new(|info| {
-        let location = info.location()
+        let location = info
+            .location()
             .map(|loc| format!("{}:{}:{}", loc.file(), loc.line(), loc.column()))
             .unwrap_or_else(|| "unknown location".to_string());
-        
+
         let message = if let Some(s) = info.payload().downcast_ref::<&str>() {
             s.to_string()
         } else if let Some(s) = info.payload().downcast_ref::<String>() {
@@ -629,13 +630,16 @@ fn run_internal(mut launch_mode: LaunchMode) -> Result<()> {
         } else {
             "Unknown panic".to_string()
         };
-        
+
         eprintln!("\n=== PANIC DETECTED ===");
         eprintln!("Location: {}", location);
         eprintln!("Message: {}", message);
-        eprintln!("Backtrace:\n{:?}", std::backtrace::Backtrace::force_capture());
+        eprintln!(
+            "Backtrace:\n{:?}",
+            std::backtrace::Backtrace::force_capture()
+        );
         eprintln!("===================\n");
-        
+
         // Also log to our log file if logging is initialized
         log::error!("PANIC at {}: {}", location, message);
     }));
@@ -1579,14 +1583,14 @@ pub(crate) fn initialize_app(
 #[cfg(feature = "openbot")]
 fn start_telegram_bot_if_configured(ctx: &mut cuteui::AppContext) {
     use crate::bot::{BotConfig, BotPlatform, TelegramBot};
-    
+
     let token = std::env::var("TELEGRAM_BOT_TOKEN")
         .ok()
         .filter(|t| !t.trim().is_empty());
-    
+
     if let Some(token) = token {
         log::info!("Starting Telegram bot with configured token...");
-        
+
         let config = BotConfig {
             platform: BotPlatform::Telegram,
             token,
@@ -1595,9 +1599,9 @@ fn start_telegram_bot_if_configured(ctx: &mut cuteui::AppContext) {
             enabled: true,
             polling_interval: 1,
         };
-        
+
         let mut bot = TelegramBot::new(config);
-        
+
         ctx.background_executor()
             .spawn(async move {
                 if let Err(e) = bot.start().await {
@@ -1605,7 +1609,7 @@ fn start_telegram_bot_if_configured(ctx: &mut cuteui::AppContext) {
                 }
             })
             .detach();
-        
+
         log::info!("Telegram bot startup initiated");
     } else {
         log::debug!("Telegram bot not started - set TELEGRAM_BOT_TOKEN environment variable");
@@ -1615,6 +1619,315 @@ fn start_telegram_bot_if_configured(ctx: &mut cuteui::AppContext) {
 #[cfg(not(feature = "openbot"))]
 fn start_telegram_bot_if_configured(_ctx: &mut cuteui::AppContext) {
     log::debug!("OpenBot feature disabled - enable with --features openbot");
+}
+
+/// Headless GUI 验证驱动（`app/src/bin/gui_drive.rs`）的唯一专用探测面。
+/// 只读转发 + 直调既有 handle_action 链，无业务副作用；随驱动生命周期存在。
+#[doc(hidden)]
+pub mod gui_drive_probe {
+    use crate::code::file_tree::FileTreeView;
+    use crate::pane_group::WorkingDirectoriesModel;
+    use crate::workspace::view::left_panel::{LeftPanelAction, LeftPanelView, ToolPanelView};
+    use crate::workspace::view::right_panel::{
+        RightPanelAction, RightPanelActiveView, RightPanelView,
+    };
+    use crate::{GlobalResourceHandles, GlobalResourceHandlesProvider};
+    use cuteui::{AppContext, EntityId, ModelHandle, TypedActionView, ViewHandle, WindowId};
+
+    /// 驱动步骤直接使用的动作/视图类型（模块本身保持 pub(crate)，零扩散）。
+    pub type LeftAction = LeftPanelAction;
+    pub type LeftActiveView = ToolPanelView;
+    pub type RightAction = RightPanelAction;
+    pub type RightActiveView = RightPanelActiveView;
+
+    /// headless 驱动的最小单例注册（镜像 initialize_app 的 settings 前置项；
+    /// 仅注册模型，不触碰 auth/telemetry/网络等重初始化）。
+    pub fn init_probe_singletons(ctx: &mut AppContext) {
+        use std::sync::Arc;
+
+        ctx.add_singleton_model(crate::cute_managed_paths_watcher::CuteManagedPathsWatcher::new);
+        ctx.add_singleton_model(crate::user_config::CuteConfig::new);
+        ctx.add_singleton_model(|_ctx| settings::manager::SettingsManager::default());
+        ctx.add_singleton_model(|_ctx| crate::terminal::resizable_data::ResizableData::default());
+        ctx.add_singleton_model(|_| crate::network::NetworkStatus::new());
+        ctx.add_singleton_model(|_| {
+            crate::settings_view::keybindings::KeybindingChangedNotifier::new()
+        });
+        // 驱动环境走已登出的真实 initialize 路径（不发网络请求）。
+        let auth_state = Arc::new(crate::auth::auth_state::AuthState::initialize(ctx, None));
+        let server_api_provider = ctx.add_singleton_model({
+            let auth_state = auth_state.clone();
+            move |_ctx| crate::server::server_api::ServerApiProvider::new(auth_state, None, _ctx)
+        });
+        ctx.add_singleton_model(move |_ctx| {
+            crate::auth::AuthStateProvider::new(auth_state.clone())
+        });
+        ctx.add_singleton_model({
+            let server_api = server_api_provider.as_ref(ctx).get();
+            let auth_client = server_api_provider.as_ref(ctx).get_auth_client();
+            move |ctx: &mut cuteui::ModelContext<_>| {
+                crate::auth::auth_manager::AuthManager::new(
+                    server_api.clone(),
+                    auth_client.clone(),
+                    ctx,
+                )
+            }
+        });
+        ctx.add_singleton_model(|_ctx| crate::gpu_state::GPUState::new());
+        let display_count = ctx.windows().display_count();
+        ctx.add_singleton_model(move |_| crate::settings_view::DisplayCount(display_count));
+        // DefaultTerminal 构造订阅 WindowManager（headless 平台后端已登记）。
+        ctx.add_singleton_model(crate::default_terminal::DefaultTerminal::new);
+        ctx.add_singleton_model(|_ctx| crate::local_storage_types::UserWorkspaces::default());
+        // ApiKeyManager 读安全存储（真实初始化同样用 noop，避免 keychain 弹窗）。
+        cuteui_extras::secure_storage::register_noop(&cute_core::channel::ChannelState::data_domain(), ctx);
+        // AIExecutionProfilesModel 构造读 CloudModel；probe 未跑 settings::init，无事件线程，sender 传 None。
+        ctx.add_singleton_model(move |_ctx| {
+            crate::local_storage_types::CloudModel::new(None, vec![], None)
+        });
+        // FileSearchModel 构造依赖 RepoMetadataModel 单例，注册顺序有向。
+        ctx.add_singleton_model(|_ctx| repo_metadata::repositories::DetectedRepositories::default());
+        ctx.add_singleton_model(repo_metadata::RepoMetadataModel::new);
+        // 设置组单例（SessionSettings 等）必须先于 Prompt / LocalShellState / FileBasedMCPManager。
+        crate::settings::register_all_settings(ctx);
+        // PrivacyPageView 读 PrivacySettings 单例（真实 app 在 initialize 早期登记）。
+        crate::settings::PrivacySettings::register_singleton(ctx);
+        ctx.add_singleton_model(crate::ai::blocklist::BlocklistAIPermissions::new);
+        // CodeSettingsPageView 构造读 LspManagerModel（真实 app 经 lsp::init 登记）。
+        ctx.add_singleton_model(|_| lsp::LspManagerModel::new());
+        #[cfg(all(not(target_family = "wasm"), feature = "local_tty"))]
+        {
+            ctx.add_singleton_model(crate::terminal::available_shells::AvailableShells::new);
+            ctx.add_singleton_model(crate::terminal::local_shell::LocalShellState::new);
+            ctx.add_singleton_model(crate::system::SystemInfo::new);
+        }
+        // AIExecutionProfilesModel 构造订阅 TemplatableMCPServerManager（镜像 initialize_app 的 MCP 链）。
+        ctx.add_singleton_model(|ctx| {
+            cute_core::execution_mode::AppExecutionMode::new(
+                cute_core::execution_mode::ExecutionMode::App,
+                false,
+                ctx,
+            )
+        });
+        ctx.add_singleton_model(repo_metadata::watcher::DirectoryWatcher::new);
+        if let Some(home_dir) = dirs::home_dir() {
+            ctx.add_singleton_model(|ctx| watcher::HomeDirectoryWatcher::new(home_dir, ctx));
+        }
+        ctx.add_singleton_model(crate::ai::mcp::file_mcp_watcher::FileMCPWatcher::new);
+        ctx.add_singleton_model(crate::ai::mcp::file_based_manager::FileBasedMCPManager::new);
+        ctx.add_singleton_model(|ctx| {
+            crate::ai::mcp::TemplatableMCPServerManager::new(
+                Default::default(),
+                vec![],
+                &[],
+                ctx,
+            )
+        });
+        ctx.add_singleton_model(crate::ai::mcp::gallery::MCPGalleryManager::new);
+        ctx.add_singleton_model(|_| crate::settings_view::pane_manager::SettingsPaneManager::new());
+        ctx.add_singleton_model(|_| crate::ai::facts::manager::AIFactManager::new());
+        ctx.add_singleton_model(|_| crate::terminal::cli_agent_sessions::CLIAgentSessionsModel::new());
+        ctx.add_singleton_model(crate::ai::agent_conversations_model::AgentConversationsModel::new);
+        ctx.add_singleton_model(crate::ai::harness_availability::HarnessAvailabilityModel::new);
+        // 持久化子系统（agent 历史链 / PersistedWorkspace / ProjectContextModel 消费其数据）。
+        let (mut sqlite_data, writer_handles) =
+            crate::persistence::initialize(ctx, crate::persistence::PersistenceScope::App);
+        let command_history_for_model = sqlite_data
+            .as_mut()
+            .map(|d| std::mem::take(&mut d.command_history))
+            .unwrap_or_default();
+        let ignored_suggestions_for_model = sqlite_data
+            .as_mut()
+            .map(|d| std::mem::take(&mut d.ignored_suggestions))
+            .unwrap_or_default();
+        let (persisted_queries, persisted_conversations) = sqlite_data
+            .as_ref()
+            .map(|d| (d.ai_queries.clone(), d.multi_agent_conversations.clone()))
+            .unwrap_or_default();
+        // agent 历史链（BlocklistAIHistoryModel 及订阅它的队列/恢复模型）。
+        let conversations_for_history = persisted_conversations.clone();
+        ctx.add_singleton_model(move |_ctx| {
+            crate::ai::blocklist::BlocklistAIHistoryModel::new(
+                persisted_queries.clone(),
+                &conversations_for_history,
+            )
+        });
+        ctx.add_singleton_model(crate::ai::blocklist::QueuedQueryModel::new);
+        ctx.add_singleton_model(crate::ai::agent_status::AgentTabLatchModel::new);
+        ctx.add_singleton_model(|ctx| {
+            crate::ai::blocklist::agent_view::orchestration_pill_bar_model::OrchestrationPillBarModel::new(
+                Default::default(),
+                ctx,
+            )
+        });
+        ctx.add_singleton_model(|_| crate::ai::active_agent_views_model::ActiveAgentViewsModel::new());
+        ctx.add_singleton_model(|_| crate::workspace::ActiveSession::default());
+        ctx.add_singleton_model(|_| crate::workspace::ToastStack);
+        ctx.add_singleton_model(crate::undo_close::UndoCloseStack::new);
+        ctx.add_singleton_model(|_ctx| crate::workspace::sync_inputs::SyncedInputState::new());
+        ctx.add_singleton_model(|_| crate::workspace::WorkspaceRegistry::new());
+        ctx.add_singleton_model(crate::terminal::keys::TerminalKeybindings::new);
+        ctx.add_singleton_model(|_| crate::workspace::cross_window_tab_drag::CrossWindowTabDrag::new());
+        #[cfg(feature = "local_tty")]
+        {
+            // 驱动不 spawn PTY：用 server=None 的测试构造，避免真实 terminal server 子进程。
+            ctx.add_singleton_model(move |_ctx| {
+                crate::terminal::local_tty::spawner::PtySpawner::new_for_test()
+            });
+        }
+        ctx.add_singleton_model(crate::workspace::OneTimeModalModel::new);
+        ctx.add_singleton_model(crate::workflows::local_workflows::LocalWorkflows::new);
+        ctx.add_singleton_model(crate::ai::document::ai_document_model::AIDocumentModel::new);
+        ctx.add_singleton_model(crate::ai::skills::SkillManager::new);
+        ctx.add_singleton_model(|ctx| {
+            crate::ai::agent_tips::AITipModel::<crate::ai::AgentTip>::new_for_agent_tips(ctx)
+        });
+        ctx.add_singleton_model(|ctx| crate::ai::outline::RepoOutlines::new_with_indexing_enabled(false, ctx));
+        ctx.add_singleton_model(move |_ctx| crate::terminal::history::History::new(command_history_for_model));
+        ctx.add_singleton_model(move |_ctx| {
+            crate::suggestions::ignored_suggestions_model::IgnoredSuggestionsModel::new(
+                ignored_suggestions_for_model,
+            )
+        });
+        ctx.add_singleton_model(crate::ai::agent_management::AgentNotificationsModel::new);
+        ctx.add_singleton_model(move |_ctx| {
+            crate::ai::restored_conversations::RestoredAgentConversations::new(
+                persisted_conversations.clone(),
+            )
+        });
+        ctx.add_singleton_model(|_ctx| {
+            crate::ai::execution_profiles::profiles::AIExecutionProfilesModel::new(
+                &crate::LaunchMode::Test {
+                    driver: Box::new(None),
+                    is_integration_test: false,
+                },
+                _ctx,
+            )
+        });
+        // ApiKeyManager 构造可能读 UserWorkspaces 单例，用注册闭包延迟构造。
+        ctx.add_singleton_model(|ctx| ::ai::api_keys::ApiKeyManager::new(ctx));
+        ctx.add_singleton_model(crate::ai::llms::LLMPreferences::new);
+        crate::appearance::register(ctx);
+        ctx.add_singleton_model(crate::context_chips::prompt::Prompt::new);
+        // FileSearchModel 构造依赖 RepoMetadataModel 单例，注册顺序有向。
+        ctx.add_singleton_model(crate::search::files::model::FileSearchModel::new);
+        // Workspace 根视图链上的 AI 索引相关单例（镜像 initialize_app 的构造式）。
+        let usage_model = ctx.add_singleton_model({
+            let ai_client = server_api_provider.as_ref(ctx).get_ai_client();
+            move |ctx: &mut cuteui::ModelContext<_>| {
+                crate::ai::request_usage_model::AIRequestUsageModel::new(ai_client.clone(), ctx)
+            }
+        });
+        ctx.add_singleton_model({
+            let server_api = server_api_provider.as_ref(ctx).get();
+            let limits = usage_model.as_ref(ctx).codebase_context_limits();
+            move |ctx: &mut cuteui::ModelContext<_>| {
+                let config = ai::index::full_source_code_embedding::manager::CodebaseIndexManagerConfig::new(
+                    vec![],
+                    limits.max_indices_allowed,
+                    limits.max_files_per_repo,
+                    limits.embedding_generation_batch_size,
+                    server_api.clone(),
+                    true,
+                );
+                ai::index::full_source_code_embedding::manager::CodebaseIndexManager::new_with_config(
+                    config, ctx,
+                )
+            }
+        });
+        // PersistedWorkspace / ProjectContextModel（Workspace 根视图直接消费）。
+        let project_rules: Vec<::ai::project_context::model::ProjectRulePath> = sqlite_data
+            .as_ref()
+            .map(|d| d.project_rules.clone())
+            .unwrap_or_default();
+        let persisted_workspaces: Vec<::ai::workspace::WorkspaceMetadata> = sqlite_data
+            .as_ref()
+            .map(|d| d.codebase_indices.clone())
+            .unwrap_or_default();
+        let workspace_language_servers = sqlite_data
+            .as_ref()
+            .map(|d| d.workspace_language_servers.clone())
+            .unwrap_or_default();
+        drop(sqlite_data);
+        ctx.add_singleton_model(move |ctx| {
+            ::ai::project_context::model::ProjectContextModel::new_from_persisted(
+                project_rules.clone(),
+                ctx,
+            )
+        });
+        ctx.add_singleton_model(move |ctx| {
+            crate::ai::persisted_workspace::PersistedWorkspace::new(
+                persisted_workspaces.clone(),
+                workspace_language_servers.clone(),
+                None,
+                ctx,
+            )
+        });
+        ctx.add_singleton_model(move |_| crate::persistence::PersistenceWriter::new(writer_handles));
+    }
+
+    /// Workspace::new 需要的资源句柄（镜像 lib.rs 初始化时的构造）。
+    pub fn global_resource_handles(ctx: &mut AppContext) -> GlobalResourceHandles {
+        let tips_handle = ctx.add_model(|_| crate::welcome_tips::TipsCompleted::default());
+        let banner_handle = ctx.add_model(|_| crate::banner::BannerState::default());
+        let handles = GlobalResourceHandles {
+            model_event_sender: None,
+            tips_completed: tips_handle,
+            user_default_shell_unsupported_banner_model_handle: banner_handle,
+            settings_file_error: None,
+        };
+        let provider = GlobalResourceHandlesProvider::new(handles.clone());
+        ctx.add_singleton_model(move |_ctx| provider);
+        handles
+    }
+
+    fn left_panel_view(ctx: &AppContext, window_id: WindowId) -> Option<ViewHandle<LeftPanelView>> {
+        ctx.views_of_type(window_id)?.into_iter().next()
+    }
+
+    fn right_panel_view(ctx: &AppContext, window_id: WindowId) -> Option<ViewHandle<RightPanelView>> {
+        ctx.views_of_type(window_id)?.into_iter().next()
+    }
+
+    pub fn left_panel_active(ctx: &AppContext, window_id: WindowId) -> Option<ToolPanelView> {
+        let lp = left_panel_view(ctx, window_id)?;
+        Some(lp.read(ctx, |lp, _| lp.active_view()))
+    }
+
+    /// 与鼠标点击同一处理链：dispatch 后回读 active_view。
+    pub fn left_panel_action(
+        ctx: &mut AppContext,
+        window_id: WindowId,
+        action: LeftPanelAction,
+    ) -> Option<ToolPanelView> {
+        let lp = left_panel_view(ctx, window_id)?;
+        lp.update(ctx, move |lp, cx| lp.handle_action_with_force_open(&action, false, cx));
+        Some(lp.read(ctx, |lp, _| lp.active_view()))
+    }
+
+    pub fn right_panel_active(ctx: &AppContext, window_id: WindowId) -> Option<RightPanelActiveView> {
+        let rp = right_panel_view(ctx, window_id)?;
+        Some(rp.read(ctx, |rp, _| rp.active_tab()))
+    }
+
+    pub fn right_panel_action(
+        ctx: &mut AppContext,
+        window_id: WindowId,
+        action: RightPanelAction,
+    ) -> Option<RightPanelActiveView> {
+        let rp = right_panel_view(ctx, window_id)?;
+        rp.update(ctx, move |rp, cx| rp.handle_action(&action, cx));
+        Some(rp.read(ctx, |rp, _| rp.active_tab()))
+    }
+
+    pub fn file_tree_view(
+        ctx: &AppContext,
+        pane_group_id: EntityId,
+    ) -> Option<ViewHandle<FileTreeView>> {
+        // WorkingDirectoriesModel 是 per-workspace 普通模型（非单例），按类型枚举取实例。
+        let wd: ModelHandle<WorkingDirectoriesModel> = ctx.models_of_type().into_iter().next()?;
+        wd.read(ctx, |m: &WorkingDirectoriesModel, _cx| m.get_file_tree_view(pane_group_id))
+    }
 }
 
 pub(crate) fn app_callbacks(is_integration_test: bool) -> cuteui::platform::AppCallbacks {

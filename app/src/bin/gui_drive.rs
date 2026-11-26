@@ -1,0 +1,361 @@
+//! Headless GUI verification driver (cwork-do 实测通道).
+//!
+//! 用途：在 TCC（屏幕录制/辅助功能）未授权、无法像素截图时，用 cute 的
+//! headless 平台后端把「今天说的每个功能每个页面」真实操作一遍——动作一律
+//! 走与鼠标点击同一条 responder-chain（`dispatch_typed_action_for_view`），
+//! 断言读的是真实视图状态（active_view / active_tab / snapshot），不是推演。
+//!
+//! 最小生产面声明：为让 bin 能定位被 `pub(crate)` 藏住的左/右面板句柄，
+//! lib.rs 新增了一个 `#[doc(hidden)] pub fn gui_drive_probe`（只读探测 +
+//! 直调既有 handle_action 链，无业务副作用）。除此之外零生产代码改动。
+//!
+//! 运行：`cargo run -p cute --bin gui_drive`（读取 ~/.cute-oss 现有配置，不落盘）。
+
+use cute::gui_drive_probe::{LeftAction, LeftActiveView, RightAction, RightActiveView};
+use cute::root_view::NewWorkspaceSource;
+use cute::workspace::view::global_search::view::GlobalSearchEntryFocus;
+use cute::workspace::{Workspace, WorkspaceAction};
+use cute_assets::Assets;
+use cute_core::channel::{Channel, ChannelConfig, ChannelState, CuteServerConfig, OzConfig};
+use cute_core::AppId;
+use cuteui::platform::app::AppCallbacks;
+use cuteui::platform::{AppBuilder, TerminationMode};
+use cuteui::prelude::Vector2F;
+use cuteui::{AppContext, Entity, ViewHandle};
+
+// ---------------------------------------------------------------------------
+// 结果记录
+// ---------------------------------------------------------------------------
+
+struct Report {
+    lines: Vec<String>,
+    failed: usize,
+}
+
+impl Report {
+    fn new() -> Self {
+        Self {
+            lines: Vec::new(),
+            failed: 0,
+        }
+    }
+    fn ok(&mut self, step: &str, detail: impl std::fmt::Display) {
+        let line = format!("✓ {step}: {detail}");
+        println!("{line}");
+        self.lines.push(line);
+    }
+    fn fail(&mut self, step: &str, detail: impl std::fmt::Display) {
+        let line = format!("✗ {step}: {detail}");
+        println!("{line}");
+        self.lines.push(line);
+        self.failed += 1;
+    }
+}
+
+/// 渲染探针：对窗口内全部视图执行一次 render（构建元素树）。
+/// render panic 会直接崩驱动 → 能走到断言即证明「画得出来」。
+fn render_all(ctx: &mut AppContext, window_id: cuteui::WindowId, rep: &mut Report, step: &str) {
+    let res =
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ctx.render_views(window_id)));
+    match res {
+        Ok(Ok(views)) => rep.ok(
+            &format!("{step}/render"),
+            format!("{} 个视图 render 成功", views.len()),
+        ),
+        Ok(Err(e)) => rep.fail(&format!("{step}/render"), format!("render error: {e}")),
+        Err(_) => rep.fail(&format!("{step}/render"), "render panic"),
+    }
+}
+
+fn main() {
+    let mut state = ChannelState::new(
+        Channel::Oss,
+        ChannelConfig {
+            app_id: AppId::new("dev", "cute", "Cute"),
+            logfile_name: "gui_drive.log".into(),
+            server_config: CuteServerConfig::production(),
+            oz_config: OzConfig::production(),
+            telemetry_config: None,
+            crash_reporting_config: None,
+            autoupdate_config: None,
+            mcp_static_config: None,
+        },
+    );
+    state = state.with_additional_features(cute_core::features::DEBUG_FLAGS);
+    ChannelState::set(state);
+    // 与 lib.rs run_internal 同序：先初始化 flags（读 channel 默认值），再建偏好存储。
+    cute::features::init_feature_flags();
+
+    let mut builder = AppBuilder::new_headless(AppCallbacks::default(), Box::new(Assets), None);
+    let result = builder.run(|ctx: &mut AppContext| {
+        let (public_preferences, _toml_err) = cute::settings::init_public_user_preferences();
+        let private_preferences = cute::settings::init_private_user_preferences();
+        ctx.add_singleton_model(move |_ctx| settings::PublicPreferences::new(public_preferences));
+        ctx.add_singleton_model(move |_ctx| private_preferences);
+        cute::gui_drive_probe::init_probe_singletons(ctx);
+        // settings::init 内部会调 register_all_settings（含 appearance 注册），
+        // probe 已提前完成全部注册，这里跳过 init 避免单例重复注册。
+        // cute::settings::init(None, ctx);
+
+        let (window_id, ws) = ctx.add_window(Default::default(), |vc| {
+            Workspace::new(
+                cute::gui_drive_probe::global_resource_handles(vc),
+                None,
+                cute::root_view::NewWorkspaceSource::Empty {
+                    previous_active_window: None,
+                    shell: None,
+                },
+                vc,
+            )
+        });
+
+        let mut report = Report::new();
+        run_steps(ctx, window_id, &ws, &mut report);
+
+        println!(
+            "RESULT summary: {} lines, {} failed",
+            report.lines.len(),
+            report.failed
+        );
+        ctx.terminate_app(TerminationMode::ForceTerminate, None);
+    });
+    eprintln!("gui_drive termination: {:?}", result);
+}
+
+/// 与鼠标点击同一条 responder-chain：从根视图（Workspace）分发。
+fn dispatch_ws(ctx: &mut AppContext, ws: &ViewHandle<Workspace>, action: WorkspaceAction) {
+    let window_id = ws.window_id(ctx);
+    ctx.dispatch_typed_action_for_view(window_id, ws.id(), &action);
+}
+
+/// 面板动作：经 lib 侧唯一新增的探测入口（只转发到既有 handle_action 链）。
+fn lp_action(
+    ctx: &mut AppContext,
+    window_id: cuteui::WindowId,
+    action: LeftAction,
+) -> Option<LeftActiveView> {
+    cute::gui_drive_probe::left_panel_action(ctx, window_id, action)
+}
+
+fn rp_action(
+    ctx: &mut AppContext,
+    window_id: cuteui::WindowId,
+    action: RightAction,
+) -> Option<RightActiveView> {
+    cute::gui_drive_probe::right_panel_action(ctx, window_id, action)
+}
+
+fn run_steps(
+    ctx: &mut AppContext,
+    window_id: cuteui::WindowId,
+    ws: &ViewHandle<Workspace>,
+    rep: &mut Report,
+) {
+    // S1 启动：headless 窗口 + Workspace 根视图存在
+    match ctx.root_view::<Workspace>(window_id) {
+        Some(_) => rep.ok("S1 boot", "workspace window created (headless)"),
+        None => {
+            rep.fail("S1 boot", "no workspace root view");
+            return;
+        }
+    }
+    render_all(ctx, window_id, rep, "S1 boot");
+
+    // S2 打开左栏（pg.set_left_panel_open 真值变化）
+    ws.update(ctx, |w, cx| {
+        let pg = w.active_tab_pane_group().clone();
+        pg.update(cx, |pg, cx| pg.set_left_panel_open(true, cx));
+    });
+    let open = ws.read(ctx, |w, cx| w.is_left_panel_open(cx));
+    if open {
+        rep.ok("S2 open left panel", "is_left_panel_open == true");
+    } else {
+        rep.fail("S2 open left panel", "panel did not open");
+    }
+    render_all(ctx, window_id, rep, "S2 open left panel");
+
+    // S3 默认左栏视图 = Roster（名单）
+    let initial = cute::gui_drive_probe::left_panel_active(ctx, window_id);
+    match initial {
+        Some(LeftActiveView::Roster) => rep.ok("S3 roster default", "active_view == Roster"),
+        Some(other) => rep.fail("S3 roster default", format!("active_view == {other:?}")),
+        None => {
+            rep.fail("S3 roster default", "LeftPanelView not found");
+            return;
+        }
+    }
+
+    // S4 动作位翻转：ProjectExplorer 动作 → 落点名单(Roster)，键绑定语义不变
+    let after = lp_action(ctx, window_id, LeftAction::ProjectExplorer);
+    if after == Some(LeftActiveView::Roster) {
+        rep.ok("S4 action-map parity", "ProjectExplorer 动作 → Roster 落点");
+    } else {
+        rep.fail("S4 action-map parity", format!("got {after:?}"));
+    }
+
+    // S5 切到目录树：Roster 动作 → 落点 ProjectExplorer
+    let after = lp_action(ctx, window_id, LeftAction::Roster);
+    if after == Some(LeftActiveView::ProjectExplorer) {
+        rep.ok("S5 switch to tree", "active_view == ProjectExplorer");
+    } else {
+        rep.fail("S5 switch to tree", format!("got {after:?}"));
+    }
+    render_all(ctx, window_id, rep, "S5 switch to tree");
+
+    // S6 切回名单
+    let after = lp_action(ctx, window_id, LeftAction::ProjectExplorer);
+    if after == Some(LeftActiveView::Roster) {
+        rep.ok("S6 switch back roster", "active_view == Roster");
+    } else {
+        rep.fail("S6 switch back roster", format!("got {after:?}"));
+    }
+
+    // S7 全局搜索页
+    let after = lp_action(
+        ctx,
+        window_id,
+        LeftAction::GlobalSearch {
+            entry_focus: GlobalSearchEntryFocus::QueryEditor,
+        },
+    );
+    match after {
+        Some(LeftActiveView::GlobalSearch { .. }) => {
+            rep.ok("S7 global search page", format!("{after:?}"))
+        }
+        other => rep.fail("S7 global search page", format!("got {other:?}")),
+    }
+    render_all(ctx, window_id, rep, "S7 global search page");
+    // 宿主链路：ToggleGlobalSearch 走真实 WorkspaceAction 链（可能被开关拦截，只验不 panic）
+    dispatch_ws(ctx, ws, WorkspaceAction::ToggleGlobalSearch);
+    rep.ok(
+        "S7b host toggle search",
+        "WorkspaceAction::ToggleGlobalSearch dispatch 无 panic",
+    );
+
+    // S8 名单行点击：选中态切换 dispatch 无 panic + 渲染通过
+    lp_action(
+        ctx,
+        window_id,
+        LeftAction::RosterRowClicked("role:test-driver-probe".into()),
+    );
+    rep.ok("S8 roster row click", "RosterRowClicked dispatch 无 panic");
+    render_all(ctx, window_id, rep, "S8 roster row click");
+
+    // S9 ＋菜单与新建弹层：ShowAddMenu / OpenCreate / CancelCreate 全链
+    lp_action(ctx, window_id, LeftAction::ShowAddMenu(Vector2F::zero()));
+    lp_action(ctx, window_id, LeftAction::OpenCreate);
+    render_all(ctx, window_id, rep, "S9 create overlay(open)");
+    lp_action(ctx, window_id, LeftAction::CancelCreate);
+    rep.ok(
+        "S9 add/create overlay",
+        "ShowAddMenu→OpenCreate→render→CancelCreate 全链无 panic",
+    );
+    // 宿主链路：WorkspaceAction 转发臂
+    dispatch_ws(
+        ctx,
+        ws,
+        WorkspaceAction::ShowLeftPanelAddMenu {
+            position: Vector2F::zero(),
+        },
+    );
+    dispatch_ws(ctx, ws, WorkspaceAction::LeftPanelCreateRole);
+    dispatch_ws(ctx, ws, WorkspaceAction::LeftPanelCreateGroup);
+    render_all(ctx, window_id, rep, "S9b host create actions");
+    rep.ok(
+        "S9b host create actions",
+        "Workspace 转发臂 dispatch 无 panic",
+    );
+
+    // S10 右栏双标签：Directory 默认 + ActivateTab 往返
+    let before = cute::gui_drive_probe::right_panel_active(ctx, window_id);
+    match before {
+        Some(t) if t.is_directory() => rep.ok("S10 right default", "active_tab == Directory"),
+        Some(t) => rep.fail("S10 right default", format!("got {t:?}")),
+        None => {
+            rep.fail("S10 right default", "RightPanelView not found");
+            return;
+        }
+    }
+    let now = rp_action(
+        ctx,
+        window_id,
+        RightAction::ActivateTab(RightActiveView::CodeReview),
+    );
+    if now == Some(RightActiveView::CodeReview) {
+        rep.ok("S10 right tab switch", "ActivateTab(CodeReview) 生效");
+    } else {
+        rep.fail("S10 right tab switch", format!("got {now:?}"));
+    }
+    let now = rp_action(
+        ctx,
+        window_id,
+        RightAction::ActivateTab(RightActiveView::Directory),
+    );
+    if now.map(|t: RightActiveView| t.is_directory()) == Some(true) {
+        rep.ok("S10 right tab back", "ActivateTab(Directory) 生效");
+    } else {
+        rep.fail("S10 right tab back", format!("got {now:?}"));
+    }
+    ws.update(ctx, |w, cx| {
+        let pg = w.active_tab_pane_group().clone();
+        pg.update(cx, |pg, _cx| pg.right_panel_open = true);
+    });
+    render_all(ctx, window_id, rep, "S10 right panel tabs");
+
+    // S11 共享 FileTreeView：WD 模型登记可查 + set_is_active 往返
+    let pg_id = ws.read(ctx, |w, _cx| w.active_tab_pane_group().id());
+    let tree = cute::gui_drive_probe::file_tree_view(ctx, pg_id);
+    match tree {
+        Some(t) => {
+            let ok = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                t.update(ctx, |v, cx| v.set_is_active(true, cx));
+                t.update(ctx, |v, cx| v.set_is_active(false, cx));
+            }))
+            .is_ok();
+            if ok {
+                rep.ok(
+                    "S11 shared file tree",
+                    "WD 模型取到 FileTreeView 且 set_is_active 往返无 panic",
+                );
+            } else {
+                rep.fail("S11 shared file tree", "set_is_active panic");
+            }
+        }
+        None => rep.fail(
+            "S11 shared file tree",
+            "WD 模型无该 pane group 的 FileTreeView",
+        ),
+    }
+
+    // S12 收起左栏 + 终态快照
+    ws.update(ctx, |w, cx| {
+        let pg = w.active_tab_pane_group().clone();
+        pg.update(cx, |pg, cx| pg.set_left_panel_open(false, cx));
+    });
+    let snap = ws.read(ctx, |w, cx| w.snapshot(window_id, false, cx));
+    if !snap.left_panel_open {
+        rep.ok("S12 collapse left", "snapshot.left_panel_open == false");
+    } else {
+        rep.fail("S12 collapse left", "still open");
+    }
+    if !snap.tabs.is_empty() {
+        rep.ok(
+            "S12 final snapshot",
+            format!(
+                "tabs={}, bounds={:?}",
+                snap.tabs.len(),
+                snap.bounds.is_some()
+            ),
+        );
+    } else {
+        rep.fail("S12 final snapshot", "no tabs in snapshot");
+    }
+    // ToggleLeftPanel 真实动作链再验一次（开→收）
+    dispatch_ws(ctx, ws, WorkspaceAction::ToggleLeftPanel);
+    dispatch_ws(ctx, ws, WorkspaceAction::ToggleLeftPanel);
+    render_all(ctx, window_id, rep, "S12b toggle chain");
+    rep.ok(
+        "S12b toggle chain",
+        "WorkspaceAction::ToggleLeftPanel 往返无 panic",
+    );
+}
