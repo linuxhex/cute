@@ -29,7 +29,7 @@ use pathfinder_geometry::vector::Vector2F;
 use crate::appearance::Appearance;
 use crate::code::buffer_location::LocalOrRemotePath;
 #[cfg(feature = "local_fs")]
-use crate::code::file_tree::{FileTreeEvent, FileTreeView};
+use crate::code::file_tree::FileTreeView;
 use crate::coding_panel_enablement_state::CodingPanelEnablementState;
 use crate::editor::{EditorOptions, EditorView, Event as EditorEvent, TextOptions};
 use crate::local_storage_types::{MAX_SIDEBAR_WIDTH_RATIO, MIN_SIDEBAR_WIDTH};
@@ -68,6 +68,11 @@ pub enum LeftPanelAction {
     RosterRowClicked(String),
     /// ＋ 按钮：请求 Workspace 在指定位置弹出「新建角色 / 新建群」小菜单。
     ShowAddMenu(Vector2F),
+    /// 右键名单行：请求 Workspace 弹出行菜单（删除群等）。
+    ShowRowMenu {
+        id: String,
+        position: Vector2F,
+    },
     /// ＋ 按钮：打开新建弹层（角色走两步流程，第一步选 agent）。
     OpenCreate,
     /// ＋ 定位菜单里点「新建群」：直接切到群表单。
@@ -104,6 +109,7 @@ pub enum LeftPanelOverlayAction {
 }
 
 #[allow(clippy::large_enum_variant)]
+#[derive(Debug)]
 pub enum LeftPanelEvent {
     #[cfg_attr(not(feature = "local_fs"), allow(dead_code))]
     OpenFileWithTarget {
@@ -116,6 +122,8 @@ pub enum LeftPanelEvent {
     CreateOverlayRequest(Option<EntityId>),
     /// ＋ 按钮点击：请在指定位置弹出「新建角色 / 新建群」小菜单（workspace-level Menu）。
     ShowAddMenu(Vector2F),
+    /// 右键群行：请在指定位置弹出行菜单（删除群）。
+    ShowRowMenu { id: String, position: Vector2F },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1485,7 +1493,8 @@ impl LeftPanelView {
                 | LeftPanelAction::ToggleMember(_)
                 | LeftPanelAction::SaveNewRoleForAgent(_)
                 | LeftPanelAction::PickRoleColor(_)
-                | LeftPanelAction::DeleteGroup(_) => false,
+                | LeftPanelAction::DeleteGroup(_)
+                | LeftPanelAction::ShowRowMenu { .. } => false,
             };
         }
     }
@@ -1546,6 +1555,24 @@ impl LeftPanelView {
             }
             LeftPanelAction::ShowAddMenu(position) => {
                 ctx.emit(LeftPanelEvent::ShowAddMenu(*position));
+            }
+            LeftPanelAction::ShowRowMenu { id, position } => {
+                // 群行才给删除项（角色行的编辑/移除链在 panel 里靠 seat，cute 的角色
+                // 即文件、删除走载体——暂不造假入口）。右键同时选中该行。
+                *self.selected_roster_id.borrow_mut() = Some(id.clone());
+                let is_group = self
+                    .roster_cache
+                    .borrow()
+                    .as_ref()
+                    .map(|c| c.groups.iter().any(|g| g.id.as_str() == id.as_str()))
+                    .unwrap_or(false);
+                if is_group {
+                    ctx.emit(LeftPanelEvent::ShowRowMenu {
+                        id: id.clone(),
+                        position: *position,
+                    });
+                }
+                ctx.notify();
             }
             LeftPanelAction::OpenCreate => {
                 // 角色走两步流程：第一步选 agent（panel AddSeatDialog picked===null）。
@@ -2470,7 +2497,8 @@ fn render_row_texts(
 /// 行骨架（panel `.ob-row`/`.ob-main`）：46px 脸 + 两行文本。悬停/按下态来自
 /// cute `internal_colors` 叠加档，与 vertical_tabs 的选中语言一致。
 /// face/texts 在闭包内现建——`Box<dyn Element>` 不可克隆。
-/// `selected` 为真时画持久选中底；点击整行发 `RosterRowClicked(id)`。
+/// `selected` 为真时画持久选中底；点击整行发 `RosterRowClicked(id)`；
+/// 右键发 `ShowRowMenu`（panel onCtx：菜单宿主在 Workspace）。
 fn render_roster_row<F, T>(
     face: F,
     texts: T,
@@ -2516,8 +2544,17 @@ where
     // `can_be_focused`）；名单列无可聚焦视图，EventHandler 挂在行外拿不到
     // LeftMouseDown，点击永远到不了 `RosterRowClicked`——这是「行点击不生效」的根因。
     // Hoverable 的 handler 由框架直接投递，不依赖 responder chain。
-    .on_mouse_down(move |ctx, _, _pos| {
-        ctx.dispatch_typed_action(LeftPanelAction::RosterRowClicked(id.clone()));
+    .on_mouse_down({
+        let id = id.clone();
+        move |ctx, _, _pos| {
+            ctx.dispatch_typed_action(LeftPanelAction::RosterRowClicked(id.clone()));
+        }
+    })
+    .on_right_click(move |ctx, _, pos| {
+        ctx.dispatch_typed_action(LeftPanelAction::ShowRowMenu {
+            id: id.clone(),
+            position: pos,
+        });
     })
     .finish()
 }

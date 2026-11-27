@@ -349,6 +349,8 @@ pub enum WorkspaceAction {
     LeftPanelCreateRole,
     /// ＋ 菜单里点「新建群」→ 转发回左栏直接开群表单。
     LeftPanelCreateGroup,
+    /// 名单行右键菜单里点「删除群」→ 转发回左栏走真实删档链。
+    LeftPanelDeleteGroup(String),
     Reauth,
     SignupAnonymousUser,
     SignInAnonymousWebUser,
@@ -866,6 +868,7 @@ impl WorkspaceAction {
             | ShowLeftPanelAddMenu { .. }
             | LeftPanelCreateRole
             | LeftPanelCreateGroup
+            | LeftPanelDeleteGroup(..)
             | Reauth
             | SignupAnonymousUser
             | OpenLink(_)

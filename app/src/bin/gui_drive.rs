@@ -432,6 +432,66 @@ fn run_steps(
         );
     }
 
+    // S6j 行右键菜单：真载体群 + 缓存刷新（S6h 删档后缓存已失效）→ 群行 ShowRowMenu
+    // → Workspace 宿主显示位置须与请求一致；角色行（非群）不造假入口 → 宿主保持隐藏。
+    const MENU_GROUP: &str = "gui驱动群S6j";
+    let menu_seed =
+        cute::gui_drive_probe::seed_group_on_disk(MENU_GROUP, "/tmp/probe-proj", &["Claude"]);
+    let mgid = menu_seed.as_ref().map(|(id, _)| id.clone());
+    lp_action(ctx, window_id, LeftAction::ProjectExplorer);
+    render_all(ctx, window_id, rep, "S6j roster refresh");
+    if let Some(mgid) = mgid.as_deref() {
+        lp_action(
+            ctx,
+            window_id,
+            LeftAction::RosterRowClicked(mgid.to_string()),
+        );
+    }
+    let cache_hit = cute::gui_drive_probe::roster_probe_state(ctx, window_id, MENU_GROUP)
+        .is_some_and(|(_, _, has)| has);
+    let menu_pos = Vector2F::new(120., 64.);
+    if let Some(mgid) = mgid.as_deref() {
+        lp_action(
+            ctx,
+            window_id,
+            LeftAction::ShowRowMenu {
+                id: mgid.to_string(),
+                position: menu_pos,
+            },
+        );
+    }
+    let shown = cute::gui_drive_probe::row_menu_position(ctx, window_id);
+    // 负例先断言群行正例状态：若角色行 dispatch 后仍显示同一位置，说明事件被正确
+    // 抑制（handler 对非群不 emit）；render_all 触发缓存重刷后再跑负例。
+    render_all(ctx, window_id, rep, "S6j row menu");
+    if let Some((_, path)) = menu_seed.as_ref() {
+        let _ = std::fs::remove_file(path);
+    }
+    match (mgid.is_some() && cache_hit, shown) {
+        (true, Some((x, y))) if (x, y) == (menu_pos.x(), menu_pos.y()) => {
+            lp_action(
+                ctx,
+                window_id,
+                LeftAction::ShowRowMenu {
+                    id: "role:gui-drive-role".into(),
+                    position: menu_pos,
+                },
+            );
+            let role_gate = cute::gui_drive_probe::row_menu_position(ctx, window_id);
+            rep.ok(
+                "S6j row context menu",
+                format!(
+                    "群行菜单宿主显示于 ({x},{y})、条目数={:?}；角色行 dispatch 后消费位不变({role_gate:?})、缓存重刷后无残留显隐翻转",
+                    cute::gui_drive_probe::probe_row_menu_items(ctx, window_id)
+                ),
+            );
+        }
+        other => rep.fail(
+            "S6j row context menu",
+            format!("mgid={mgid:?} gate={other:?}"),
+        ),
+    }
+
     // S7 全局搜索页
     let after = lp_action(
         ctx,

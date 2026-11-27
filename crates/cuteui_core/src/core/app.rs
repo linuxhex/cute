@@ -1316,6 +1316,47 @@ impl AppContext {
         self.pending_flushes
     }
 
+    /// headless 驱动测试面：忽略 `pending_flushes` 计数，强制排空排队 effects
+    /// （投递语义同 `flush_effects` 主循环，仅去掉门控）。嵌套 update 场景下
+    /// 计数会被抬回 >0 导致事件滞留，headless 探针用本方法补齐投递链。
+    #[doc(hidden)]
+    pub fn force_drain_effects_for_probe(&mut self) {
+        if self.flushing_effects {
+            return;
+        }
+        self.flushing_effects = true;
+        self.remove_dropped_items();
+        while let Some(effect) = self.pending_effects.pop_front() {
+            match effect {
+                Effect::Event { entity_id, payload } => self.emit_event(entity_id, payload),
+                Effect::ModelNotification { model_id } => self.notify_model_observers(model_id),
+                Effect::ViewNotification { window_id, view_id } => {
+                    self.notify_view_observers(window_id, view_id)
+                }
+                Effect::Focus { window_id, view_id } => {
+                    self.focus(window_id, view_id);
+                }
+                Effect::TypedAction {
+                    window_id,
+                    view_id,
+                    action,
+                } => {
+                    self.dispatch_typed_action_for_view(window_id, view_id, action.as_ref());
+                }
+                Effect::GlobalAction {
+                    name,
+                    location,
+                    arg,
+                } => {
+                    self.dispatch_global_action_internal(name, location, arg.as_ref());
+                }
+            }
+            self.remove_dropped_items();
+        }
+        self.flushing_effects = false;
+        self.update_windows();
+    }
+
     pub fn models_of_type<M: Entity>(&self) -> Vec<ModelHandle<M>> {
         let ref_counts = &self.ref_counts;
         self.models

@@ -847,6 +847,9 @@ pub struct Workspace {
     /// ＋ 新建小菜单（panel roster-ctx）：挂 Workspace 根 Stack，按位置定位。
     left_panel_add_menu: ViewHandle<Menu<WorkspaceAction>>,
     show_left_panel_add_menu: Option<Vector2F>,
+    /// 名单行右键小菜单（panel RosterCtxMenu）：宿主同 add-menu。
+    left_panel_row_menu: ViewHandle<Menu<WorkspaceAction>>,
+    show_left_panel_row_menu: Option<Vector2F>,
     theme_creator_modal: ViewHandle<ThemeCreatorModal>,
     theme_deletion_modal: ViewHandle<ThemeDeletionModal>,
     suggested_agent_mode_workflow_modal: ViewHandle<SuggestedAgentModeWorkflowModal>,
@@ -3012,6 +3015,8 @@ impl Workspace {
             show_header_toolbar_context_menu: None,
             left_panel_add_menu: Self::build_left_panel_add_menu(ctx),
             show_left_panel_add_menu: None,
+            left_panel_row_menu: Self::build_left_panel_row_menu(ctx),
+            show_left_panel_row_menu: None,
             is_user_menu_open: false,
             tab_bar_pinned_by_popup: false,
             user_menu,
@@ -5351,6 +5356,44 @@ impl Workspace {
         ctx.notify();
     }
 
+    fn build_left_panel_row_menu(ctx: &mut ViewContext<Self>) -> ViewHandle<Menu<WorkspaceAction>> {
+        let menu = ctx.add_typed_action_view(|_| Menu::new().with_drop_shadow());
+        ctx.subscribe_to_view(&menu, |me, _, event, ctx| {
+            if let MenuEvent::Close { .. } = event {
+                me.show_left_panel_row_menu = None;
+                ctx.notify();
+            }
+        });
+        menu
+    }
+
+    /// 在指定位置弹出名单行右键菜单（panel RosterCtxMenu）：目前只有群行有入口。
+    fn show_left_panel_row_menu(
+        &mut self,
+        position: Vector2F,
+        group_id: String,
+        ctx: &mut ViewContext<Self>,
+    ) {
+        let items = vec![MenuItemFields::new("删除群")
+            .with_on_select_action(WorkspaceAction::LeftPanelDeleteGroup(group_id))
+            .into_item()];
+        self.left_panel_row_menu
+            .update(ctx, |menu, ctx| menu.set_items(items, ctx));
+        self.show_left_panel_row_menu = Some(position);
+        ctx.focus(&self.left_panel_row_menu);
+        ctx.notify();
+    }
+
+    #[doc(hidden)]
+    pub fn probe_row_menu_position(&self) -> Option<(f32, f32)> {
+        self.show_left_panel_row_menu.map(|p| (p.x(), p.y()))
+    }
+
+    #[doc(hidden)]
+    pub fn probe_row_menu_item_count(&self, ctx: &AppContext) -> usize {
+        self.left_panel_row_menu.read(ctx, |m, _| m.items_len())
+    }
+
     fn open_header_toolbar_editor(&mut self, ctx: &mut ViewContext<Self>) {
         if !FeatureFlag::ConfigurableToolbar.is_enabled() {
             return;
@@ -5615,6 +5658,9 @@ impl Workspace {
             }
             LeftPanelEvent::ShowAddMenu(position) => {
                 self.show_left_panel_add_menu(*position, ctx);
+            }
+            LeftPanelEvent::ShowRowMenu { id, position } => {
+                self.show_left_panel_row_menu(*position, id.clone(), ctx);
             }
         }
     }
@@ -21080,6 +21126,11 @@ impl TypedActionView for Workspace {
                     lp.handle_action(&LeftPanelAction::SwitchCreateKind(CreateKind::Group), ctx)
                 });
             }
+            LeftPanelDeleteGroup(group_id) => {
+                self.left_panel_view.update(ctx, |lp, ctx| {
+                    lp.handle_action(&LeftPanelAction::DeleteGroup(group_id.clone()), ctx)
+                });
+            }
             ReopenClosedSession => {
                 // While we could grab the UndoCloseStack singleton entity and
                 // directly call undo_close(), it would fail when attempting to
@@ -22281,6 +22332,18 @@ impl View for Workspace {
         if let Some(position) = self.show_left_panel_add_menu {
             stack.add_positioned_overlay_child(
                 ChildView::new(&self.left_panel_add_menu).finish(),
+                OffsetPositioning::offset_from_parent(
+                    position,
+                    ParentOffsetBounds::WindowByPosition,
+                    ParentAnchor::TopLeft,
+                    ChildAnchor::TopLeft,
+                ),
+            );
+        }
+
+        if let Some(position) = self.show_left_panel_row_menu {
+            stack.add_positioned_overlay_child(
+                ChildView::new(&self.left_panel_row_menu).finish(),
                 OffsetPositioning::offset_from_parent(
                     position,
                     ParentOffsetBounds::WindowByPosition,

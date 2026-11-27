@@ -1898,6 +1898,14 @@ pub mod gui_drive_probe {
         ctx.views_of_type(window_id)?.into_iter().next()
     }
 
+    /// 驱动专用：把 pending effects（含面板 emit 的 LeftPanelEvent）冲刷到订阅者。
+    /// 真实点击链里 dispatch 收尾会调 flush_effects；headless 探针嵌套 update 时
+    /// pending_flushes 被抬回 >0，门控断裂导致事件滞留——改用测试面强制排空，
+    /// 投递语义与真实链一致（同一 subscriptions / emit_event 总线）。
+    fn flush_effects(ctx: &mut AppContext, _window_id: WindowId) {
+        ctx.force_drain_effects_for_probe();
+    }
+
     fn right_panel_view(
         ctx: &AppContext,
         window_id: WindowId,
@@ -1917,9 +1925,15 @@ pub mod gui_drive_probe {
         action: LeftPanelAction,
     ) -> Option<ToolPanelView> {
         let lp = left_panel_view(ctx, window_id)?;
+        // 嵌套 update（run_steps 在 ctx.update 内）时 pending_flushes>0，emit 的
+        // 事件不会立即投递；显式 flush 让 LeftPanelEvent 走真实订阅链到达 Workspace。
+        flush_effects(ctx, window_id);
         lp.update(ctx, move |lp, cx| {
             lp.handle_action_with_force_open(&action, false, cx)
         });
+        flush_effects(ctx, window_id);
+        // ctx.update 会 flush pending effects，把本次 emit 的 LeftPanelEvent
+        // 真实投递给 Workspace 订阅者（与 responder-chain 同一事件总线）。
         Some(lp.read(ctx, |lp, _| lp.active_view()))
     }
 
@@ -2089,6 +2103,22 @@ pub mod gui_drive_probe {
         Some(lp.read(ctx, |lp, app| {
             lp.probe_role_has_live_session(app, role_name)
         }))
+    }
+
+    /// 驱动诊断：菜单宿主视图是否已建、item 数。
+    #[doc(hidden)]
+    pub fn probe_row_menu_items(ctx: &AppContext, window_id: WindowId) -> Option<usize> {
+        use crate::workspace::view::Workspace;
+        let ws = ctx.root_view::<Workspace>(window_id)?;
+        Some(ws.read(ctx, |w, cx| w.probe_row_menu_item_count(cx)))
+    }
+
+    /// headless 驱动探测：Workspace 的名单行右键菜单宿主状态（显示位置）。
+    /// views_of_type 在根视图未登记类型索引时返回 None（实测），故走 root_view。
+    pub fn row_menu_position(ctx: &AppContext, window_id: WindowId) -> Option<(f32, f32)> {
+        use crate::workspace::view::Workspace;
+        let ws = ctx.root_view::<Workspace>(window_id)?;
+        ws.read(ctx, |w, _| w.probe_row_menu_position())
     }
 
     /// headless 驱动造数：往 roster 群缓存注入一个测试群（含给定成员 key），
