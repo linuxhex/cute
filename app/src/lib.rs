@@ -1967,6 +1967,14 @@ pub mod gui_drive_probe {
         }))
     }
 
+    /// 左栏当前是否展开（右栏工具排按钮定向断言用）。
+    pub fn left_panel_open(ctx: &AppContext, window_id: WindowId) -> Option<bool> {
+        let ws = ctx.root_view::<crate::workspace::Workspace>(window_id)?;
+        Some(ws.read(ctx, |w, cx| {
+            w.active_tab_pane_group().as_ref(cx).left_panel_open
+        }))
+    }
+
     pub fn right_panel_action(
         ctx: &mut AppContext,
         window_id: WindowId,

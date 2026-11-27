@@ -163,6 +163,7 @@ mod active_view_state {
     }
 }
 
+#[derive(Clone)]
 pub struct ToolbeltButtonConfig {
     pub icon: cute_core::ui::Icon,
     /// Optional icon to use when the given toolbelt option is in an active state.
@@ -204,10 +205,6 @@ pub struct LeftPanelView {
     /// 名单缓存：避免每帧全量读盘。`None` = 未加载或已失效，渲染时命中则复用、
     /// 未命中才 `load_roster` 并回填；文件变更/增删后由 `invalidate_roster_cache` 置空。
     roster_cache: RefCell<Option<RosterCache>>,
-    #[cfg(feature = "local_fs")]
-    project_explorer_button_mouse_state: MouseStateHandle,
-    #[cfg(feature = "local_fs")]
-    global_search_button_mouse_state: MouseStateHandle,
     #[cfg(feature = "local_fs")]
     close_button_mouse_state: MouseStateHandle,
     /// ＋ 新建弹层当前形态（panel AddSeatDialog/CreateGroupForm 的等价式）。
@@ -400,10 +397,6 @@ impl LeftPanelView {
             selected_roster_id: RefCell::new(None),
             roster_cache: RefCell::new(None),
             #[cfg(feature = "local_fs")]
-            project_explorer_button_mouse_state: Default::default(),
-            #[cfg(feature = "local_fs")]
-            global_search_button_mouse_state: Default::default(),
-            #[cfg(feature = "local_fs")]
             close_button_mouse_state: Default::default(),
             create_form: RefCell::new(None),
             create_step: RefCell::new(None),
@@ -585,36 +578,6 @@ impl LeftPanelView {
         global_search_view
     }
 
-    /// 左栏目录树视图（旧 ProjectExplorer 形态）：与右栏 Directory tab 共用
-    /// per-pane-group 的 FileTreeView 句柄（同一 view 一帧只允许挂一处，挂载方
-    /// 负责 set_is_active）。
-    #[cfg(feature = "local_fs")]
-    fn get_or_create_file_tree_view_for_pane_group(
-        &mut self,
-        pane_group_id: cuteui::EntityId,
-        ctx: &mut ViewContext<Self>,
-    ) -> ViewHandle<FileTreeView> {
-        if let Some(view) = self
-            .working_directories_model
-            .as_ref(ctx)
-            .get_file_tree_view(pane_group_id)
-        {
-            return view;
-        }
-
-        let file_tree_view = ctx.add_typed_action_view(FileTreeView::new);
-
-        ctx.subscribe_to_view(&file_tree_view, |me, _, event, ctx| {
-            me.handle_file_tree_event(event, ctx);
-        });
-
-        self.working_directories_model.update(ctx, |model, _ctx| {
-            model.store_file_tree_view(pane_group_id, file_tree_view.clone());
-        });
-
-        file_tree_view
-    }
-
     #[cfg(feature = "local_fs")]
     fn active_file_tree_view(&self, app: &AppContext) -> Option<ViewHandle<FileTreeView>> {
         let pane_group_id = self
@@ -637,8 +600,16 @@ impl LeftPanelView {
         else {
             return;
         };
-        // 让位闸由 workspace 侧处理（toggle_left_panel / open_left_panel_view 切走树视图时，
-        // 右栏开着 Directory tab 则交还激活位）；面板不反向持有右栏视图。
+        self.deactivate_file_tree_view(pane_group_id, ctx);
+    }
+
+    /// 让位闸由 workspace 侧处理（右栏未接管时点工具排才反激活共享树）。
+    #[cfg(feature = "local_fs")]
+    pub(crate) fn deactivate_file_tree_view(
+        &self,
+        pane_group_id: cuteui::EntityId,
+        ctx: &mut ViewContext<Self>,
+    ) {
         if let Some(view) = self
             .working_directories_model
             .as_ref(ctx)
@@ -709,6 +680,15 @@ impl LeftPanelView {
 
     pub fn active_view(&self) -> ToolPanelView {
         self.active_view.get()
+    }
+
+    /// 当前 pane group 的左栏是否展开（右栏工具排按钮定向用）。
+    pub(crate) fn is_left_panel_open(&self, app: &AppContext) -> bool {
+        self.active_pane_group
+            .as_ref()
+            .and_then(|pane_group| pane_group.upgrade(app))
+            .map(|pane_group| pane_group.as_ref(app).left_panel_open)
+            .unwrap_or(false)
     }
 
     pub fn restore_active_view_from_snapshot(
@@ -1357,6 +1337,21 @@ impl LeftPanelView {
         let theme = appearance.theme();
         let icon_color = theme.sub_text_color(theme.background());
 
+        // 收起钮：与右栏目录头行同款（X + ToggleLeftPanel），补回工具排迁走后缺失的关闭入口。
+        let collapse_button = icon_button_with_color(
+            appearance,
+            icons::Icon::X,
+            false,
+            self.close_button_mouse_state.clone(),
+            icon_color,
+        )
+        .build()
+        .on_click(move |ctx, _, _| {
+            ctx.dispatch_typed_action(WorkspaceAction::ToggleLeftPanel);
+        })
+        .with_cursor(Cursor::PointingHand)
+        .finish();
+
         // ＋ 按钮尺寸（panel `.ob-add` 同款方块），供点击时换算菜单锚点。
         const ADD_BUTTON_SIZE: f32 = 28.;
         let add_button = Hoverable::new(self.roster_add_button_mouse_state.clone(), move |state| {
@@ -1399,6 +1394,7 @@ impl LeftPanelView {
                 Shrinkable::new(1.0, ChildView::new(&self.roster_filter_editor).finish()).finish(),
             )
             .with_child(add_button)
+            .with_child(collapse_button)
             .with_main_axis_size(MainAxisSize::Max)
             .finish()
     }

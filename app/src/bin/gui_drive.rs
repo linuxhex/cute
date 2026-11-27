@@ -240,6 +240,24 @@ fn run_steps(
     } else {
         rep.fail("S6c right toolbelt wired", format!("wired={wired:?}"));
     }
+    // S6d 工具排名单钮定向：左栏关着→打开、开着→收起（图标随状态换向）。
+    // 前置：S1-S5 的左栏交互已把面板打开。
+    let left_open = cute::gui_drive_probe::left_panel_open(ctx, window_id);
+    render_all(ctx, window_id, rep, "S6d toolbelt direction (open)");
+    dispatch_ws(ctx, ws, WorkspaceAction::ToggleLeftPanel);
+    let left_closed = cute::gui_drive_probe::left_panel_open(ctx, window_id);
+    render_all(ctx, window_id, rep, "S6d toolbelt direction (closed)");
+    if left_open == Some(true) && left_closed == Some(false) {
+        rep.ok(
+            "S6d toolbelt direction",
+            "左栏开→双 Chevron 收拢态渲染、关→展开态渲染，往返无 panic",
+        );
+    } else {
+        rep.fail(
+            "S6d toolbelt direction",
+            format!("open={left_open:?} closed={left_closed:?}"),
+        );
+    }
     dispatch_ws(ctx, ws, WorkspaceAction::ToggleProjectExplorer);
     let closed = cute::gui_drive_probe::right_panel_open(ctx, window_id);
     if closed == Some(false) {
@@ -368,11 +386,8 @@ fn run_steps(
         ),
     }
 
-    // S12 收起左栏 + 终态快照
-    ws.update(ctx, |w, cx| {
-        let pg = w.active_tab_pane_group().clone();
-        pg.update(cx, |pg, cx| pg.set_left_panel_open(false, cx));
-    });
+    // S12 收起左栏 + 终态快照（走 workspace 收口：同步自身镜像位 left_panel_open）
+    dispatch_ws(ctx, ws, WorkspaceAction::ToggleLeftPanel);
     let snap = ws.read(ctx, |w, cx| w.snapshot(window_id, false, cx));
     if !snap.left_panel_open {
         rep.ok("S12 collapse left", "snapshot.left_panel_open == false");

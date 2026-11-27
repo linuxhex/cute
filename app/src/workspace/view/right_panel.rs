@@ -1199,17 +1199,37 @@ impl RightPanelView {
     }
 
     /// 右栏目录头行里的左栏工具排：复用 LeftPanelView 的按钮状态与处理链
-    /// （dispatch 进同一条 responder chain），图标换成朝左变体（右栏打开方向）。
+    /// （dispatch 进同一条 responder chain）。名单钮方向随左栏开合（开→收左、关→开左）；
+    /// 搜索在本地有键位则吃键位，否则指 cmd+\ 唤出左栏后再用其原生键位。
     fn render_left_panel_toolbelt(&self, app: &AppContext) -> Vec<Box<dyn Element>> {
         use crate::workspace::view::left_panel::LeftPanelView;
         let Some(lp) = self.left_panel_view.as_ref() else {
             return vec![];
         };
         let appearance = Appearance::as_ref(app);
+        let left_open = lp.read(app, |lp, _| lp.is_left_panel_open(app));
         lp.read(app, |lp, _| {
             lp.toolbelt_buttons
                 .iter()
-                .map(|config| LeftPanelView::render_toolbelt_button_flipped(config, appearance))
+                .map(|config| {
+                    let roster_button = matches!(
+                        config.action,
+                        crate::workspace::view::LeftPanelAction::ProjectExplorer
+                    );
+                    let mut config = config.clone();
+                    if roster_button {
+                        config.icon = if left_open {
+                            icons::Icon::ChevronLeftDouble
+                        } else {
+                            icons::Icon::ChevronRightDouble
+                        };
+                    }
+                    if config.tooltip_keybinding.is_none() {
+                        config.tooltip_keybinding =
+                            keybinding_name_to_display_string("workspace:toggle_left_panel", app);
+                    }
+                    LeftPanelView::render_toolbelt_button_flipped(&config, appearance)
+                })
                 .collect()
         })
     }
