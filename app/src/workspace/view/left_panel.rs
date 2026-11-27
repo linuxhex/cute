@@ -196,9 +196,6 @@ pub struct LeftPanelView {
     /// headless 驱动探测用（gui_drive S5：验证目录按钮已移出工具排），无业务消费方。
     #[doc(hidden)]
     pub toolbelt_buttons: Vec<ToolbeltButtonConfig>,
-    /// 群→会话绑定表（键=「群名@cwd末段」，值=群 id）：渲染期从文件载体重建（真源仍是
-    /// groups/*.md），动作处理按 key 反查后写 SessionRoleModel。
-    group_bindings: RefCell<HashMap<String, String>>,
     active_pane_group: Option<WeakViewHandle<PaneGroup>>,
     /// 右栏句柄（workspace 构造期接线）：让位闸判「右栏是否接管共享目录树」。
     right_panel_view: Option<WeakViewHandle<super::right_panel::RightPanelView>>,
@@ -403,7 +400,6 @@ impl LeftPanelView {
             active_view: active_view_state::new(active_view),
             toolbelt_buttons,
             active_pane_group: None,
-            group_bindings: Default::default(),
             right_panel_view: None,
             working_directories_model,
             is_agent_management_view_open: false,
@@ -1180,6 +1176,28 @@ impl LeftPanelView {
             ctx.notify();
             return;
         }
+        // 重名/坏档前置闸（lookup_group 的第一个真消费者）：群文件按文件名落盘，
+        // 同名会静默覆盖既有群；坏档时名单显示的是旧快照，此时写入同样会盖掉
+        // 用户还没看见的档——两种都拦下，给出可读的下一步。
+        match crate::ai::agent_group::lookup_group(name.trim()) {
+            crate::ai::agent_group::GroupLookup::Found(_) => {
+                log::warn!(
+                    "新建群被拒：已存在同名群「{}」，换个名字或先处理旧群",
+                    name.trim()
+                );
+                ctx.notify();
+                return;
+            }
+            crate::ai::agent_group::GroupLookup::Broken { reasons } => {
+                log::warn!(
+                    "新建群被拒：群目录有坏档（{}），先修复再建",
+                    reasons.join("；")
+                );
+                ctx.notify();
+                return;
+            }
+            crate::ai::agent_group::GroupLookup::NotFound { .. } => {}
+        }
         let checked: Vec<String> = self.member_checked.borrow().iter().cloned().collect();
         match Group::new(name.trim(), cwd.trim()) {
             Ok(mut group) => {
@@ -1742,8 +1760,6 @@ impl View for LeftPanelView {
                 let query = self.roster_query.borrow().clone();
                 let (roles, groups, group_errors) = self.roster_cached(app);
                 let selected = self.selected_roster_id.borrow().clone();
-                // 渲染期重建绑定表（幂等、只读数据），动作处理按 key 反查群 id。
-                *self.group_bindings.borrow_mut() = build_group_bindings(&groups);
                 let roster = render_roster(
                     &roles,
                     &groups,
@@ -3171,23 +3187,6 @@ fn render_member_chip(
 
 /// 整张名单（panel 用户 2026-11-18 收敛：**一列混排、不分组段、不加标题**，
 /// 靠头像形状区分身份——方块幽灵=角色、拼格=群）。空态必须给出下一步动作指向。
-/// 群→会话绑定表：键=「群名@cwd末段」（AgentId 契约允许 @，与成员 agent_id 同法），值=群 id。
-fn build_group_bindings(groups: &[Group]) -> HashMap<String, String> {
-    let mut bindings = HashMap::new();
-    for group in groups {
-        let project = group
-            .cwd
-            .rsplit('/')
-            .find(|s| !s.is_empty())
-            .unwrap_or(group.cwd.as_str());
-        bindings.insert(
-            format!("{}@{}", group.display_name, project),
-            group.id.as_str().to_string(),
-        );
-    }
-    bindings
-}
-
 /// 排序对齐 panel `sortSeats`：working 最前，其余按名字稳定排。
 fn render_roster(
     roles: &[Role],
