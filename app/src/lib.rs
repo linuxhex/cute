@@ -2029,6 +2029,68 @@ pub mod gui_drive_probe {
         true
     }
 
+    /// headless 驱动造数：种一条归属「{agent}::{角色名}」认领键的活跃会话。
+    pub fn seed_role_session(
+        ctx: &mut AppContext,
+        agent_key: &str,
+        role_name: &str,
+    ) -> Option<usize> {
+        use crate::terminal::cli_agent_sessions::{
+            CLIAgentInputState, CLIAgentSession, CLIAgentSessionContext, CLIAgentSessionStatus,
+            CLIAgentSessionsModel,
+        };
+        let agent = crate::terminal::CLIAgent::from_serialized_name(agent_key);
+        if agent.to_serialized_name() != agent_key {
+            return None;
+        }
+        let owned = format!("{agent_key}::{role_name}");
+        let Some(model): Option<cuteui::ModelHandle<CLIAgentSessionsModel>> =
+            ctx.models_of_type().into_iter().next()
+        else {
+            return None;
+        };
+        model.update(ctx, |m, cx| {
+            m.set_session(
+                cuteui::EntityId::new(),
+                CLIAgentSession {
+                    agent,
+                    status: CLIAgentSessionStatus::InProgress,
+                    session_context: CLIAgentSessionContext {
+                        project: Some(owned.clone()),
+                        ..Default::default()
+                    },
+                    input_state: CLIAgentInputState::Closed,
+                    should_auto_toggle_input: false,
+                    listener: None,
+                    plugin_version: None,
+                    remote_host: None,
+                    draft_text: None,
+                    custom_command_prefix: None,
+                    probe_block: None,
+                    detected_at: std::time::SystemTime::now(),
+                },
+                cx,
+            );
+        });
+        Some(model.read(ctx, |m, _| {
+            m.all_sessions_with_ids()
+                .filter(|(_, s)| s.session_context.project.as_deref() == Some(owned.as_str()))
+                .count()
+        }))
+    }
+
+    /// headless 驱动探测：某角色名是否已被认领到活跃会话。
+    pub fn role_has_live_session(
+        ctx: &AppContext,
+        window_id: WindowId,
+        role_name: &str,
+    ) -> Option<bool> {
+        let lp = left_panel_view(ctx, window_id)?;
+        Some(lp.read(ctx, |lp, app| {
+            lp.probe_role_has_live_session(app, role_name)
+        }))
+    }
+
     /// headless 驱动造数：往 roster 群缓存注入一个测试群（含给定成员 key），
     /// 让「群行点击 → 绑定活跃会话」正向链可在驱动里实测。仅 gui_drive 使用。
     pub fn seed_probe_group(

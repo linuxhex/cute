@@ -943,6 +943,13 @@ impl LeftPanelView {
         cache.groups.push(group);
     }
 
+    /// 驱动断言用：某角色名当前是否有认领到的活跃会话。
+    #[doc(hidden)]
+    pub fn probe_role_has_live_session(&self, app: &AppContext, role_name: &str) -> bool {
+        let suffix = role_session_key(role_name);
+        session_mood_for(app, |s| session_belongs_to_role(s, &suffix)) != RosterMood::Idle
+    }
+
     /// headless 驱动探测：名单缓存快照（选中态 / 缓存是否已清空 / 群名是否在缓存里）。
     #[doc(hidden)]
     pub fn probe_roster_state(&self, group_name: &str) -> (bool, bool, bool) {
@@ -1518,14 +1525,22 @@ impl LeftPanelView {
                 // 群行点击 = 绑定活跃成员会话（键与 U4a 名字寻址对齐）。
                 // 事件回调只能发普通 typed action（EventContext 无 ViewHandle 更新能力），
                 // 群判定在这里用渲染期快照的 id 集合反查。
-                let is_group = self
-                    .roster_cache
-                    .borrow()
+                let cache = self.roster_cache.borrow();
+                let is_group = cache
                     .as_ref()
                     .map(|c| c.groups.iter().any(|g| g.id.as_str() == id.as_str()))
                     .unwrap_or(false);
+                let is_role = cache
+                    .as_ref()
+                    .map(|c| c.roles.iter().any(|r| r.id.as_str() == id.as_str()))
+                    .unwrap_or(false);
+                drop(cache);
                 if is_group {
                     self.bind_group_to_sessions(id, ctx);
+                } else if is_role {
+                    // panel onFocus：有活会话 → 聚焦该终端；没有则只选中（开新会话是
+                    // 另一条链，留给 ＋菜单，避免点击即弹层）。
+                    self.focus_role_session(id, ctx);
                 }
                 ctx.notify();
             }
@@ -1676,6 +1691,32 @@ impl LeftPanelView {
             binding_key
         );
         ctx.notify();
+    }
+
+    /// 角色行点击聚焦：按 `{agent}::{角色名}` 认领键找到该角色的活跃会话终端，
+    /// dispatch FocusTerminalViewInWorkspace（workspace 已有跨 tab/跨窗聚焦链）。
+    fn focus_role_session(&mut self, role_id: &str, ctx: &mut ViewContext<Self>) {
+        let Some(role) = self
+            .roster_cache
+            .borrow()
+            .as_ref()
+            .and_then(|c| c.roles.iter().find(|r| r.id.as_str() == role_id).cloned())
+        else {
+            return;
+        };
+        use crate::terminal::cli_agent_sessions::CLIAgentSessionsModel;
+        let suffix = role_session_key(&role.name);
+        let target = CLIAgentSessionsModel::as_ref(ctx)
+            .all_sessions_with_ids()
+            .find(|(_, s)| session_belongs_to_role(s, &suffix))
+            .map(|(id, _)| id);
+        let Some(target) = target else {
+            log::debug!("角色「{}」暂无活跃会话，点击仅选中", role.name);
+            return;
+        };
+        ctx.dispatch_typed_action_deferred(WorkspaceAction::FocusTerminalViewInWorkspace {
+            terminal_view_id: target,
+        });
     }
 
     /// 删除群：文件载体是真源（U4b），删档即删群。先重读磁盘拿**当前真值**再定位
@@ -2036,14 +2077,22 @@ fn cli_agent_for_id(agent_id: &str) -> Option<crate::terminal::CLIAgent> {
 /// （插件上报或命令探测），无活跃会话的行诚实显示 idle——不编状态。
 /// `key` 非空时只算序列化名匹配该 key 的会话（群绑定按成员寻址），空串=不限。
 fn agent_session_mood(app: &AppContext, agent: crate::terminal::CLIAgent, key: &str) -> RosterMood {
+    session_mood_for(app, |s| {
+        s.agent == agent && (key.is_empty() || s.agent.to_serialized_name() == key)
+    })
+}
+
+#[cfg_attr(not(feature = "local_fs"), allow(dead_code))]
+/// mood 判定核心：扫活跃会话取最紧急一档。谓词决定「哪些会话算这个条目的」。
+fn session_mood_for<P>(app: &AppContext, matches_session: P) -> RosterMood
+where
+    P: Fn(&crate::terminal::cli_agent_sessions::CLIAgentSession) -> bool,
+{
     use crate::terminal::cli_agent_sessions::{CLIAgentSessionStatus, CLIAgentSessionsModel};
     let model = CLIAgentSessionsModel::as_ref(app);
     let mut mood = RosterMood::Idle;
     for session in model.all_sessions() {
-        if session.agent != agent {
-            continue;
-        }
-        if !key.is_empty() && session.agent.to_serialized_name() != key {
+        if !matches_session(session) {
             continue;
         }
         mood = match session.status {
@@ -2056,6 +2105,35 @@ fn agent_session_mood(app: &AppContext, agent: crate::terminal::CLIAgent, key: &
         }
     }
     mood
+}
+
+/// 角色行的会话归属键：`Role.id` 是随机生成、不落盘的（roles/*.md 按 frontmatter
+/// `name` 逐字匹配，见 roles_file），所以身份锚在**名字**上。建群时成员写成
+/// `{agent}::{角色名}`（submit_group_create），U4a send_message 也按该形态解析——
+/// 这里用同一判据把会话认领给角色行。
+fn role_session_key(role_name: &str) -> String {
+    format!("::{role_name}")
+}
+
+/// 会话是否归属某角色名（认领判据与 U4a `{agent}::{角色名}` 对齐）。
+fn session_belongs_to_role(
+    s: &crate::terminal::cli_agent_sessions::CLIAgentSession,
+    suffix: &str,
+) -> bool {
+    s.agent.to_serialized_name().ends_with(suffix)
+        || s.session_context
+            .project
+            .as_deref()
+            .is_some_and(|p| p.ends_with(suffix))
+        || s.session_context
+            .cwd
+            .as_deref()
+            .is_some_and(|c| c.contains(suffix))
+}
+
+fn role_has_live_session(app: &AppContext, role: &Role) -> bool {
+    let suffix = role_session_key(&role.name);
+    session_mood_for(app, |s| session_belongs_to_role(s, &suffix)) != RosterMood::Idle
 }
 
 /// 品牌图标脸（panel `avatarSrcFor` 分层的第一层：有厂商官方图标 → 真图标）。

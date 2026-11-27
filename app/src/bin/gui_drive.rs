@@ -410,6 +410,28 @@ fn run_steps(
         let _ = std::fs::remove_file(p);
     }
 
+    // S6i 角色会话认领：种一条 {agent}::{角色名} 归属的活跃会话 → probe 应判「有活」；
+    // 再点角色行（无匹配终端）→ dispatch 无 panic、渲染通过。
+    let claimed = cute::gui_drive_probe::seed_role_session(ctx, "Claude", "驱动角色");
+    let has_live = cute::gui_drive_probe::role_has_live_session(ctx, window_id, "驱动角色");
+    if claimed.is_some() && has_live == Some(true) {
+        lp_action(
+            ctx,
+            window_id,
+            LeftAction::RosterRowClicked("role:gui-drive-role".into()),
+        );
+        render_all(ctx, window_id, rep, "S6i role focus dispatch");
+        rep.ok(
+            "S6i role session claim",
+            format!("按 ::驱动角色 键认领成功（sessions={claimed:?}），点击无 panic"),
+        );
+    } else {
+        rep.fail(
+            "S6i role session claim",
+            format!("claimed={claimed:?} has_live={has_live:?}"),
+        );
+    }
+
     // S7 全局搜索页
     let after = lp_action(
         ctx,
