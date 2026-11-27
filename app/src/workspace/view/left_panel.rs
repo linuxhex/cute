@@ -92,6 +92,8 @@ pub enum LeftPanelAction {
     SaveNewRoleForAgent(String),
     /// 角色颜色 chip：按 `ROLE_COLORS` 下标定色（panel 随机默认 + 可点选改）。
     PickRoleColor(u8),
+    /// 选中群行的删除钮：删 groups/*.md 载体并刷新名单。
+    DeleteGroup(String),
 }
 
 /// 弹层 overlay-view 的动作枚举：overlay 树内元素 dispatch 到这里，
@@ -941,6 +943,18 @@ impl LeftPanelView {
         cache.groups.push(group);
     }
 
+    /// headless 驱动探测：名单缓存快照（选中态 / 缓存是否已清空 / 群名是否在缓存里）。
+    #[doc(hidden)]
+    pub fn probe_roster_state(&self, group_name: &str) -> (bool, bool, bool) {
+        let cache = self.roster_cache.borrow();
+        let selected_cleared = self.selected_roster_id.borrow().is_none();
+        let cache_empty = cache.is_none();
+        let has_group = cache
+            .as_ref()
+            .is_some_and(|c| c.groups.iter().any(|g| g.display_name == group_name));
+        (selected_cleared, cache_empty, has_group)
+    }
+
     /// 只读缓存快照（不触发 load）：两步弹层的 PickAgent/PickRole 屏需要角色列表，
     /// 而 render 阶段只有 `&Appearance`、拿不到 `AppContext`。名单每帧在 `render_roster`
     /// 里经 `roster_cached` 回填，故此处命中缓存即可；极端未命中则返回空（不阻塞渲染）。
@@ -1463,7 +1477,8 @@ impl LeftPanelView {
                 | LeftPanelAction::SubmitCreate
                 | LeftPanelAction::ToggleMember(_)
                 | LeftPanelAction::SaveNewRoleForAgent(_)
-                | LeftPanelAction::PickRoleColor(_) => false,
+                | LeftPanelAction::PickRoleColor(_)
+                | LeftPanelAction::DeleteGroup(_) => false,
             };
         }
     }
@@ -1602,6 +1617,9 @@ impl LeftPanelView {
                 *self.role_color.borrow_mut() = Some(RoleColor::from_index(*index as usize));
                 ctx.notify();
             }
+            LeftPanelAction::DeleteGroup(id) => {
+                self.delete_group(id, ctx);
+            }
         }
     }
 
@@ -1657,6 +1675,32 @@ impl LeftPanelView {
             bound,
             binding_key
         );
+        ctx.notify();
+    }
+
+    /// 删除群：文件载体是真源（U4b），删档即删群。先重读磁盘拿**当前真值**再定位
+    /// 文件名（缓存快照可能过期，按旧名删会留幽灵档）；坏档拒绝时如实中止。
+    fn delete_group(&mut self, group_id: &str, ctx: &mut ViewContext<Self>) {
+        let dir = crate::ai::agent_group::groups_dir();
+        let outcome = cute_agent_group::groups_file::load_groups_dir(&dir);
+        let Some(group) = outcome.groups.iter().find(|g| g.id.as_str() == group_id) else {
+            log::warn!("删除群被拒：群目录里没有 id={group_id} 的群（或为坏档）");
+            ctx.notify();
+            return;
+        };
+        let filename =
+            cute_agent_group::groups_file::group_filename(&group.display_name, group.id.as_str());
+        let path = dir.join(&filename);
+        match std::fs::remove_file(&path).map_err(|e| e.to_string()) {
+            Ok(()) => {
+                log::info!("已删除群 {}（{}）", group.display_name, path.display());
+                *self.selected_roster_id.borrow_mut() = None;
+                self.invalidate_roster_cache(ctx);
+            }
+            Err(e) => {
+                log::warn!("删除群「{}」失败：{e}", group.display_name);
+            }
+        }
         ctx.notify();
     }
 
@@ -2459,7 +2503,21 @@ fn render_group_row(
         })
         .unwrap_or(RosterMood::Idle);
     render_roster_row(
-        || render_group_face(group, roles_by_agent, mood, appearance),
+        || {
+            let face = render_group_face(group, roles_by_agent, mood, appearance);
+            if !selected {
+                return face;
+            }
+            // 选中群行：脸右侧浮现删除钮（panel removeGroup 的紧凑等价）。
+            let gid = group.id.as_str().to_string();
+            Flex::row()
+                .with_spacing(4.)
+                .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                .with_child(face)
+                .with_child(render_group_delete_button(gid, appearance))
+                .with_main_axis_size(MainAxisSize::Min)
+                .finish()
+        },
         || {
             render_row_texts(
                 group.display_name.clone(),
@@ -2472,6 +2530,21 @@ fn render_group_row(
         selected,
         id,
     )
+}
+
+/// 选中群行的删除钮。按钮回调只有 EventContext/&AppContext（无 ViewHandle 更新能力），
+/// 故走 typed action → LeftPanelView.handle_action 的既有链。
+fn render_group_delete_button(group_id: String, appearance: &Appearance) -> Box<dyn Element> {
+    let theme = appearance.theme();
+    let state: MouseStateHandle = Default::default();
+    let icon_color = theme.sub_text_color(theme.background());
+    icon_button_with_color(appearance, icons::Icon::Trash, false, state, icon_color)
+        .build()
+        .on_click(move |ctx, _, _| {
+            ctx.dispatch_typed_action(LeftPanelAction::DeleteGroup(group_id.clone()));
+        })
+        .with_cursor(Cursor::PointingHand)
+        .finish()
 }
 
 fn empty_hint(

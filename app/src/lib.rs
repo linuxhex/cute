@@ -2053,6 +2053,35 @@ pub mod gui_drive_probe {
         Some(id)
     }
 
+    /// headless 驱动探测：名单缓存快照（选中态 / 缓存是否已清空 / 群名是否在缓存里）。
+    pub fn roster_probe_state(
+        ctx: &AppContext,
+        window_id: WindowId,
+        group_name: &str,
+    ) -> Option<(bool, bool, bool)> {
+        let lp = left_panel_view(ctx, window_id)?;
+        Some(lp.read(ctx, |lp, _| lp.probe_roster_state(group_name)))
+    }
+
+    /// headless 驱动造数：走真链把测试群落盘到 groups_dir()（write_group_file
+    /// = 渲染 + tmp + rename 原子写）。文件名含驱动标记，测完由删链清理。
+    pub fn seed_group_on_disk(
+        name: &str,
+        cwd: &str,
+        member_keys: &[&str],
+    ) -> Option<(String, std::path::PathBuf)> {
+        use cute_agent_group::contract::{AgentId, Group};
+        let mut group = Group::new(name, cwd).ok()?;
+        for key in member_keys {
+            if let Ok(aid) = AgentId::try_from(String::from(*key)) {
+                let _ = group.add_member(aid);
+            }
+        }
+        let dir = crate::ai::agent_group::groups_dir();
+        let path = cute_agent_group::groups_file::write_group_file(&dir, &group).ok()?;
+        Some((group.id.as_str().to_owned(), path))
+    }
+
     pub fn right_panel_action(
         ctx: &mut AppContext,
         window_id: WindowId,

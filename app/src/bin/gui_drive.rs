@@ -363,6 +363,53 @@ fn run_steps(
         );
     }
 
+    // S6h 删除群真链：走真载体把测试群落盘 → 点行选中 → DeleteGroup → 档必须消失、
+    // 缓存失效、选中清空。结束前兜底清理同名驱动档（幂等）。
+    const DRIVE_GROUP: &str = "gui驱动群S6h";
+    let seeded_disk =
+        cute::gui_drive_probe::seed_group_on_disk(DRIVE_GROUP, "/tmp/probe-proj", &["Claude"]);
+    let (dgid, dpath) = match seeded_disk.as_ref() {
+        Some((id, path)) => (Some(id.clone()), Some(path.clone())),
+        None => (None, None),
+    };
+    if let Some(gid) = dgid.as_deref() {
+        lp_action(
+            ctx,
+            window_id,
+            LeftAction::RosterRowClicked(gid.to_string()),
+        );
+        lp_action(ctx, window_id, LeftAction::DeleteGroup(gid.to_string()));
+    }
+    let gone = dpath.as_ref().is_some_and(|p| !p.exists());
+    let state = cute::gui_drive_probe::roster_probe_state(ctx, window_id, DRIVE_GROUP);
+    // 期望：选中已清 + 缓存要么被删链清空（invalidate）、要么重读后不再含该群名。
+    let state_ok = state
+        .as_ref()
+        .is_some_and(|(cleared, empty, has_group)| *cleared && (*empty || !has_group));
+    if seeded_disk.is_some() && gone && state_ok {
+        rep.ok(
+            "S6h group delete chain",
+            format!(
+                "{} 已删档、选中已清、缓存已失效/重读不含该群",
+                dpath
+                    .as_ref()
+                    .map(|p| p.display().to_string())
+                    .unwrap_or_default()
+            ),
+        );
+    } else {
+        rep.fail(
+            "S6h group delete chain",
+            format!(
+                "seeded={:?} gone={gone} state={state:?}",
+                seeded_disk.is_some()
+            ),
+        );
+    }
+    if let Some(p) = dpath.as_ref() {
+        let _ = std::fs::remove_file(p);
+    }
+
     // S7 全局搜索页
     let after = lp_action(
         ctx,
