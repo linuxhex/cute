@@ -374,6 +374,11 @@ impl CLIAgentSessionsModel {
         self.sessions.get(&terminal_view_id)
     }
 
+    /// 当前在册的全部会话（terminal_view_id, session）：群绑定要按面板 id 写 SessionRoleModel。
+    pub fn all_sessions_with_ids(&self) -> impl Iterator<Item = (EntityId, &CLIAgentSession)> {
+        self.sessions.iter().map(|(id, s)| (*id, s))
+    }
+
     /// 当前在册的全部会话（左栏名单按 agent 聚合 mood 用）。只读快照语义，
     /// 不改变任何状态。
     pub fn all_sessions(&self) -> impl Iterator<Item = &CLIAgentSession> {

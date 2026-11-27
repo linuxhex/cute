@@ -1729,6 +1729,7 @@ pub mod gui_drive_probe {
         ctx.add_singleton_model(|_| {
             crate::terminal::cli_agent_sessions::CLIAgentSessionsModel::new()
         });
+        ctx.add_singleton_model(crate::ai::agent_group::bindings::SessionRoleModel::new);
         ctx.add_singleton_model(crate::ai::agent_conversations_model::AgentConversationsModel::new);
         ctx.add_singleton_model(crate::ai::harness_availability::HarnessAvailabilityModel::new);
         // 持久化子系统（agent 历史链 / PersistedWorkspace / ProjectContextModel 消费其数据）。
@@ -1973,6 +1974,83 @@ pub mod gui_drive_probe {
         Some(ws.read(ctx, |w, cx| {
             w.active_tab_pane_group().as_ref(cx).left_panel_open
         }))
+    }
+
+    /// SessionRoleModel 当前绑定数与键列表（群行点击绑定回读用）。
+    pub fn session_role_bindings(ctx: &AppContext) -> Option<(usize, Vec<String>)> {
+        let models: Vec<cuteui::ModelHandle<crate::ai::agent_group::bindings::SessionRoleModel>> =
+            ctx.models_of_type();
+        let model = models.into_iter().next()?;
+        Some(model.read(ctx, |m, _| {
+            (m.probe_binding_count(), m.probe_binding_keys())
+        }))
+    }
+
+    /// headless 驱动造数：把「agent key + cwd」伪装成一条活跃 CLI 会话塞进
+    /// CLIAgentSessionsModel，让群绑定正向链（RosterRowClicked → bind_group_to_sessions）
+    /// 在驱动里可被实测。仅 gui_drive 使用。
+    pub fn seed_probe_session(ctx: &mut AppContext, agent_key: &str, cwd: &str) -> bool {
+        use crate::terminal::cli_agent_sessions::{
+            CLIAgentInputState, CLIAgentSession, CLIAgentSessionContext, CLIAgentSessionStatus,
+            CLIAgentSessionsModel,
+        };
+        let agent = crate::terminal::CLIAgent::from_serialized_name(agent_key);
+        if agent.to_serialized_name() != agent_key {
+            return false;
+        }
+        let Some(model): Option<cuteui::ModelHandle<CLIAgentSessionsModel>> =
+            ctx.models_of_type().into_iter().next()
+        else {
+            return false;
+        };
+        model.update(ctx, |m, cx| {
+            m.set_session(
+                cuteui::EntityId::new(),
+                CLIAgentSession {
+                    agent,
+                    status: CLIAgentSessionStatus::InProgress,
+                    session_context: CLIAgentSessionContext {
+                        cwd: Some(cwd.to_owned()),
+                        ..Default::default()
+                    },
+                    input_state: CLIAgentInputState::Closed,
+                    should_auto_toggle_input: false,
+                    listener: None,
+                    plugin_version: None,
+                    remote_host: None,
+                    draft_text: None,
+                    custom_command_prefix: None,
+                    probe_block: None,
+                    detected_at: std::time::SystemTime::now(),
+                },
+                cx,
+            );
+        });
+        true
+    }
+
+    /// headless 驱动造数：往 roster 群缓存注入一个测试群（含给定成员 key），
+    /// 让「群行点击 → 绑定活跃会话」正向链可在驱动里实测。仅 gui_drive 使用。
+    pub fn seed_probe_group(
+        ctx: &mut AppContext,
+        window_id: WindowId,
+        name: &str,
+        cwd: &str,
+        member_keys: &[&str],
+    ) -> Option<String> {
+        use cute_agent_group::contract::{AgentId, Group};
+        let lp = left_panel_view(ctx, window_id)?;
+        let mut group = Group::new(name, cwd).ok()?;
+        for key in member_keys {
+            if let Ok(aid) = AgentId::try_from(String::from(*key)) {
+                let _ = group.add_member(aid);
+            }
+        }
+        let id = group.id.as_str().to_owned();
+        lp.update(ctx, move |lp, _cx| {
+            lp.seed_group_for_probe(group.clone());
+        });
+        Some(id)
     }
 
     pub fn right_panel_action(

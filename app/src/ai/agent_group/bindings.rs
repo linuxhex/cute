@@ -81,6 +81,16 @@ impl SessionRoleModel {
     pub fn unbind(&mut self, terminal_view_id: EntityId) {
         self.bindings.remove(&terminal_view_id);
     }
+
+    #[doc(hidden)]
+    pub fn probe_binding_count(&self) -> usize {
+        self.bindings.len()
+    }
+
+    #[doc(hidden)]
+    pub fn probe_binding_keys(&self) -> Vec<String> {
+        self.bindings.values().cloned().collect()
+    }
 }
 
 impl Entity for SessionRoleModel {

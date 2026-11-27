@@ -307,6 +307,68 @@ fn run_steps(
         );
     }
 
+    // S6f 群行点击绑定链：无活成员会话时如实跳过（不写绑定、无 panic）；
+    // BindGroupToSessions 直发验证 handler 臂可达（缓存空群 → 静默返回）。
+    let before = cute::gui_drive_probe::session_role_bindings(ctx).map(|(n, _)| n);
+    lp_action(
+        ctx,
+        window_id,
+        LeftAction::BindGroupToSessions("group:probe-nonexistent".into()),
+    );
+    lp_action(
+        ctx,
+        window_id,
+        LeftAction::RosterRowClicked("role:test-driver-probe".into()),
+    );
+    let after = cute::gui_drive_probe::session_role_bindings(ctx).map(|(n, _)| n);
+    match (before, after) {
+        (Some(b), Some(a)) if b == a => rep.ok(
+            "S6f group binding chain",
+            format!("绑定表回读可用（count={a}），空目标 dispatch 无副作用、无 panic"),
+        ),
+        (Some(_), Some(a)) => rep.fail(
+            "S6f group binding chain",
+            format!("无关动作改动了绑定表 count={a}"),
+        ),
+        _ => rep.fail(
+            "S6f group binding chain",
+            format!("probe={before:?}->{after:?}"),
+        ),
+    }
+    // S6g 正向链：造一条 Claude 活跃会话 + 注入含该成员的测试群 → 点群行 →
+    // SessionRoleModel 应写入「群名@cwd末段」绑定键。
+    let seeded = cute::gui_drive_probe::seed_probe_session(ctx, "Claude", "/tmp/probe-proj");
+    let gid = cute::gui_drive_probe::seed_probe_group(
+        ctx,
+        window_id,
+        "驱动测试群",
+        "/tmp/probe-proj",
+        &["Claude"],
+    );
+    let clicked = seeded && gid.is_some();
+    if let Some(gid) = gid.as_deref() {
+        lp_action(
+            ctx,
+            window_id,
+            LeftAction::RosterRowClicked(gid.to_string()),
+        );
+    }
+    let keys = cute::gui_drive_probe::session_role_bindings(ctx).map(|(_, k)| k);
+    let hit = keys
+        .as_ref()
+        .is_some_and(|ks| ks.iter().any(|k| k == "驱动测试群@probe-proj"));
+    if clicked && hit {
+        rep.ok(
+            "S6g group bind positive",
+            format!("群行点击已写入绑定键 驱动测试群@probe-proj（gid={gid:?}）"),
+        );
+    } else {
+        rep.fail(
+            "S6g group bind positive",
+            format!("seeded={seeded} gid={gid:?} keys={keys:?}"),
+        );
+    }
+
     // S7 全局搜索页
     let after = lp_action(
         ctx,

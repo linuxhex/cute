@@ -92,6 +92,8 @@ pub enum LeftPanelAction {
     SaveNewRoleForAgent(String),
     /// 角色颜色 chip：按 `ROLE_COLORS` 下标定色（panel 随机默认 + 可点选改）。
     PickRoleColor(u8),
+    /// 群行点击：把「群名@cwd末段」写进群内活跃成员会话的座位绑定键。
+    BindGroupToSessions(String),
 }
 
 /// 弹层 overlay-view 的动作枚举：overlay 树内元素 dispatch 到这里，
@@ -196,6 +198,9 @@ pub struct LeftPanelView {
     /// headless 驱动探测用（gui_drive S5：验证目录按钮已移出工具排），无业务消费方。
     #[doc(hidden)]
     pub toolbelt_buttons: Vec<ToolbeltButtonConfig>,
+    /// 群→会话绑定表（键=「群名@cwd末段」，值=群 id）：渲染期从文件载体重建（真源仍是
+    /// groups/*.md），动作处理按 key 反查后写 SessionRoleModel。
+    group_bindings: RefCell<HashMap<String, String>>,
     active_pane_group: Option<WeakViewHandle<PaneGroup>>,
     /// 右栏句柄（workspace 构造期接线）：让位闸判「右栏是否接管共享目录树」。
     right_panel_view: Option<WeakViewHandle<super::right_panel::RightPanelView>>,
@@ -266,6 +271,9 @@ pub(crate) enum CreateStep {
 struct RosterCache {
     roles: Vec<Role>,
     groups: Vec<Group>,
+    /// 上次成功加载时的群目录读取错误（原因逐条）。load 出错时保留旧快照并记下
+    /// 错误，供名单区把「坏档」如实展示——不静默退化成空列表。
+    group_load_errors: Vec<String>,
     /// roles_dir/groups_dir 各自的最新 mtime（秒），用于低成本判定是否需要重读。
     fingerprint: (Option<i64>, Option<i64>),
 }
@@ -397,6 +405,7 @@ impl LeftPanelView {
             active_view: active_view_state::new(active_view),
             toolbelt_buttons,
             active_pane_group: None,
+            group_bindings: Default::default(),
             right_panel_view: None,
             working_directories_model,
             is_agent_management_view_open: false,
@@ -870,7 +879,7 @@ impl LeftPanelView {
     /// 名单数据：角色/群来自 `data_dir()/agent_group/{roles,groups}` 的 `.md` 载体
     /// （U4b 的文件式契约就是生产者——没有文件即空名单，不编造样例数据）。
     /// 被拒文件必须可见（R-3）：逐条 warn + 汇总，否则「三个文件里有一个没加载」是静默失败。
-    fn load_roster(app: &AppContext) -> (Vec<Role>, Vec<Group>) {
+    fn load_roster(app: &AppContext) -> (Vec<Role>, Vec<Group>, Vec<String>) {
         let _ = app;
         let roles = crate::ai::agent_group::roles_dir();
         let groups = crate::ai::agent_group::groups_dir();
@@ -888,7 +897,13 @@ impl LeftPanelView {
         if !groups_outcome.errors.is_empty() {
             log::warn!("群名单：{}", groups_outcome.summary());
         }
-        (roles_outcome.roles, groups_outcome.groups)
+        // 三态语义：读失败 ≠ 没有群。错误如实上抛，旧快照由 roster_cached 保留。
+        let group_errors: Vec<String> = groups_outcome
+            .errors
+            .iter()
+            .map(|e| format!("{}：{}", e.path.display(), e.reason))
+            .collect();
+        (roles_outcome.roles, groups_outcome.groups, group_errors)
     }
 
     /// 使名单缓存失效（新建/编辑角色或群落盘后调用），下次渲染强制重读。
@@ -929,21 +944,54 @@ impl LeftPanelView {
 
     /// 带缓存的名单读取：目录指纹未变则复用快照，变了才 `load_roster` 回填。
     /// mood 仍按实时会话状态在 render 里逐行算，不缓存在此。
-    fn roster_cached(&self, app: &AppContext) -> (Vec<Role>, Vec<Group>) {
+    /// 群目录读取出错时保留旧快照 + 记录错误（坏档可见，不空列表）。
+    fn roster_cached(&self, app: &AppContext) -> (Vec<Role>, Vec<Group>, Vec<String>) {
         let fp = Self::roster_fingerprint();
         if let Some(cache) = self.roster_cache.borrow().as_ref() {
             if cache.fingerprint == fp {
-                return (cache.roles.clone(), cache.groups.clone());
+                return (
+                    cache.roles.clone(),
+                    cache.groups.clone(),
+                    cache.group_load_errors.clone(),
+                );
             }
         }
-        let (roles, groups) = Self::load_roster(app);
-        let snapshot = (roles.clone(), groups.clone());
+        let (roles, fresh_groups, group_errors) = Self::load_roster(app);
+        // 群目录读取有报错时保留旧群快照（坏档 ≠ 空列表），错误照常记录展示。
+        let groups = if group_errors.is_empty() {
+            fresh_groups
+        } else {
+            self.roster_cache
+                .borrow()
+                .as_ref()
+                .map(|c| c.groups.clone())
+                .unwrap_or(fresh_groups)
+        };
+        let snapshot = (roles.clone(), groups.clone(), group_errors.clone());
         *self.roster_cache.borrow_mut() = Some(RosterCache {
             roles,
             groups,
+            group_load_errors: group_errors,
             fingerprint: fp,
         });
         snapshot
+    }
+
+    /// headless 驱动造数入口：确保缓存存在并回写一个测试群（同名旧群先剔除）。
+    /// 仅供 gui_drive_probe 注入，验证「群行点击 → 绑定活跃会话」正向链。
+    #[doc(hidden)]
+    pub fn seed_group_for_probe(&mut self, group: Group) {
+        let mut slot = self.roster_cache.borrow_mut();
+        let cache = slot.get_or_insert_with(|| RosterCache {
+            roles: Vec::new(),
+            groups: Vec::new(),
+            group_load_errors: Vec::new(),
+            fingerprint: (None, None),
+        });
+        cache
+            .groups
+            .retain(|g| g.display_name != group.display_name);
+        cache.groups.push(group);
     }
 
     /// 只读缓存快照（不触发 load）：两步弹层的 PickAgent/PickRole 屏需要角色列表，
@@ -958,6 +1006,7 @@ impl LeftPanelView {
     }
 
     /// 在具备 `ViewContext` 的时机（动作处理里）真正创建表单编辑器句柄。
+
     fn ensure_form_editors(&mut self, kind: CreateKind, ctx: &mut ViewContext<Self>) {
         // 按钮经 ChildView 挂进 overlay 树后，点击回调的 view_stack 顶是按钮自身视图，
         // dispatch 沿 按钮→面板→…→root 的 responder 链路由，天然回到 LeftPanelView::handle_action。
@@ -1445,7 +1494,8 @@ impl LeftPanelView {
                 | LeftPanelAction::SubmitCreate
                 | LeftPanelAction::ToggleMember(_)
                 | LeftPanelAction::SaveNewRoleForAgent(_)
-                | LeftPanelAction::PickRoleColor(_) => false,
+                | LeftPanelAction::PickRoleColor(_)
+                | LeftPanelAction::BindGroupToSessions(_) => false,
             };
         }
     }
@@ -1482,6 +1532,18 @@ impl LeftPanelView {
                     Some(id.clone())
                 };
                 drop(sel);
+                // 群行点击 = 绑定活跃成员会话（键与 U4a 名字寻址对齐）。
+                // 事件回调只能发普通 typed action（EventContext 无 ViewHandle 更新能力），
+                // 群判定在这里用渲染期快照的 id 集合反查。
+                let is_group = self
+                    .roster_cache
+                    .borrow()
+                    .as_ref()
+                    .map(|c| c.groups.iter().any(|g| g.id.as_str() == id.as_str()))
+                    .unwrap_or(false);
+                if is_group {
+                    self.bind_group_to_sessions(id, ctx);
+                }
                 ctx.notify();
             }
             LeftPanelAction::ShowAddMenu(position) => {
@@ -1572,7 +1634,65 @@ impl LeftPanelView {
                 *self.role_color.borrow_mut() = Some(RoleColor::from_index(*index as usize));
                 ctx.notify();
             }
+            LeftPanelAction::BindGroupToSessions(group_id) => {
+                self.bind_group_to_sessions(group_id, ctx);
+            }
         }
+    }
+
+    /// 群行点击 → 把「群名@cwd末段」写进群内 agent 活跃会话的座位绑定键。
+    /// 与 U4a 名字寻址同键法（成员 agent_id 即该串），消费者按同一 key 反查；
+    /// 落盘走 SessionRoleModel（terminal_view_id → 键名），面板卸载时由既有 unbind 清理。
+    fn bind_group_to_sessions(&mut self, group_id: &str, ctx: &mut ViewContext<Self>) {
+        let groups: Vec<Group> = self
+            .roster_cache
+            .borrow()
+            .as_ref()
+            .map(|c| c.groups.clone())
+            .unwrap_or_default();
+        let Some(group) = groups.iter().find(|g| g.id.as_str() == group_id) else {
+            return;
+        };
+        let project = group
+            .cwd
+            .rsplit('/')
+            .find(|s| !s.is_empty())
+            .unwrap_or(group.cwd.as_str());
+        let binding_key = format!("{}@{}", group.display_name, project);
+        use crate::terminal::cli_agent_sessions::CLIAgentSessionsModel;
+        let sessions = CLIAgentSessionsModel::as_ref(ctx);
+        // (terminal view id, agent key)：只绑当前活着的成员会话。
+        let targets: Vec<(cuteui::EntityId, String)> = sessions
+            .all_sessions_with_ids()
+            .filter_map(|(terminal_view_id, s)| {
+                let key = s.agent.to_serialized_name();
+                group
+                    .members
+                    .iter()
+                    .any(|m| m.agent_id.as_str() == key)
+                    .then_some((terminal_view_id, key))
+            })
+            .collect();
+        if targets.is_empty() {
+            log::info!("群「{}」暂无活跃成员会话，未写入绑定", group.display_name);
+            ctx.notify();
+            return;
+        }
+        let model = crate::ai::agent_group::bindings::SessionRoleModel::handle(ctx);
+        let mut bound = 0usize;
+        model.update(ctx, |m, _| {
+            for (terminal_view_id, _) in &targets {
+                m.record(*terminal_view_id, Some(binding_key.clone()));
+                bound += 1;
+            }
+        });
+        log::info!(
+            "群「{}」已绑定 {} 个活跃会话（键={}）",
+            group.display_name,
+            bound,
+            binding_key
+        );
+        ctx.notify();
     }
 
     pub fn on_left_panel_visibility_changed(
@@ -1626,11 +1746,14 @@ impl View for LeftPanelView {
                 // 名单 = 角色区 + 群区（panel SidebarLists 的 roster 语言），文件载体为真源。
                 // 搜索行已并入面板顶栏（工具带在右栏目录头行，同排不重复）。
                 let query = self.roster_query.borrow().clone();
-                let (roles, groups) = self.roster_cached(app);
+                let (roles, groups, group_errors) = self.roster_cached(app);
                 let selected = self.selected_roster_id.borrow().clone();
+                // 渲染期重建绑定表（幂等、只读数据），动作处理按 key 反查群 id。
+                *self.group_bindings.borrow_mut() = build_group_bindings(&groups);
                 let roster = render_roster(
                     &roles,
                     &groups,
+                    &group_errors,
                     app,
                     appearance,
                     &query,
@@ -1904,12 +2027,16 @@ fn cli_agent_for_id(agent_id: &str) -> Option<crate::terminal::CLIAgent> {
 /// 当前活着的会话里某 agent 的 mood（panel `moodOfSeat` 的最小版：名下会话有
 /// InProgress→working、Blocked→waiting，其余 idle）。生产者 = `CLIAgentSessionsModel`
 /// （插件上报或命令探测），无活跃会话的行诚实显示 idle——不编状态。
-fn agent_session_mood(app: &AppContext, agent: crate::terminal::CLIAgent) -> RosterMood {
+/// `key` 非空时只算序列化名匹配该 key 的会话（群绑定按成员寻址），空串=不限。
+fn agent_session_mood(app: &AppContext, agent: crate::terminal::CLIAgent, key: &str) -> RosterMood {
     use crate::terminal::cli_agent_sessions::{CLIAgentSessionStatus, CLIAgentSessionsModel};
     let model = CLIAgentSessionsModel::as_ref(app);
     let mut mood = RosterMood::Idle;
     for session in model.all_sessions() {
         if session.agent != agent {
+            continue;
+        }
+        if !key.is_empty() && session.agent.to_serialized_name() != key {
             continue;
         }
         mood = match session.status {
@@ -2326,7 +2453,7 @@ fn render_role_row(
     };
     let tag = cli_agent_for_id(role.id.as_str()).map(|agent| agent.display_name().to_string());
     let mood = cli_agent_for_id(role.id.as_str())
-        .map(|agent| agent_session_mood(app, agent))
+        .map(|agent| agent_session_mood(app, agent, role.id.as_str()))
         .unwrap_or(RosterMood::Idle);
     render_roster_row(
         || render_role_face(role, mood, appearance),
@@ -2357,8 +2484,10 @@ fn render_group_row(
     let mood = group
         .members
         .iter()
-        .filter_map(|m| cli_agent_for_id(m.agent_id.as_str()))
-        .map(|agent| agent_session_mood(app, agent))
+        .filter_map(|m| {
+            cli_agent_for_id(m.agent_id.as_str()).map(|agent| (agent, m.agent_id.as_str()))
+        })
+        .map(|(agent, key)| agent_session_mood(app, agent, key))
         .max_by_key(|mood| match mood {
             RosterMood::Idle => 0,
             RosterMood::Working => 1,
@@ -3048,10 +3177,28 @@ fn render_member_chip(
 
 /// 整张名单（panel 用户 2026-11-18 收敛：**一列混排、不分组段、不加标题**，
 /// 靠头像形状区分身份——方块幽灵=角色、拼格=群）。空态必须给出下一步动作指向。
+/// 群→会话绑定表：键=「群名@cwd末段」（AgentId 契约允许 @，与成员 agent_id 同法），值=群 id。
+fn build_group_bindings(groups: &[Group]) -> HashMap<String, String> {
+    let mut bindings = HashMap::new();
+    for group in groups {
+        let project = group
+            .cwd
+            .rsplit('/')
+            .find(|s| !s.is_empty())
+            .unwrap_or(group.cwd.as_str());
+        bindings.insert(
+            format!("{}@{}", group.display_name, project),
+            group.id.as_str().to_string(),
+        );
+    }
+    bindings
+}
+
 /// 排序对齐 panel `sortSeats`：working 最前，其余按名字稳定排。
 fn render_roster(
     roles: &[Role],
     groups: &[Group],
+    group_errors: &[String],
     app: &AppContext,
     appearance: &Appearance,
     query: &str,
@@ -3081,7 +3228,11 @@ fn render_roster(
     };
 
     let mut column = Flex::column();
-    if roles.is_empty() && groups.is_empty() {
+    // 坏档如实展示（三态：读失败 ≠ 没有群）；有错误时保留的是旧快照，行照常渲染。
+    for reason in group_errors {
+        column.add_child(empty_hint(format!("群文件有问题：{reason}"), appearance));
+    }
+    if roles.is_empty() && groups.is_empty() && group_errors.is_empty() {
         column.add_child(empty_hint(
             "还没有角色或群 · 在 data_dir()/agent_group/{roles,groups}/ 放 .md 定义",
             appearance,
@@ -3098,12 +3249,18 @@ fn render_roster(
             continue;
         }
         let working = cli_agent_for_id(role.id.as_str())
-            .map(|agent| matches!(agent_session_mood(app, agent), RosterMood::Working))
+            .map(|agent| {
+                matches!(
+                    agent_session_mood(app, agent, role.id.as_str()),
+                    RosterMood::Working
+                )
+            })
             .unwrap_or(false);
         entries.push((role.name.clone(), working, RosterEntry::Role(role.clone())));
     }
-    // 同 id 只画一次（panel seats 唯一 vs groups 可多份；重复产生的载体不上界面）。
-    let mut seen_group_ids: std::collections::HashSet<String> = Default::default();
+    // 群行：文件载体是真源（U4b），名字寻址消费者已接好（U4a）——这里补 UI 侧闭环。
+    // 同 id 只画一次；绑定键 = 「群名@cwd末段」（AgentId 契约允许 @，与会话序列化名对齐）。
+    let mut seen_group_ids: HashSet<String> = HashSet::new();
     for group in groups {
         if !seen_group_ids.insert(group.id.as_str().to_string()) {
             continue;
@@ -3114,8 +3271,15 @@ fn render_roster(
         let working = group
             .members
             .iter()
-            .filter_map(|m| cli_agent_for_id(m.agent_id.as_str()))
-            .any(|agent| matches!(agent_session_mood(app, agent), RosterMood::Working));
+            .filter_map(|m| {
+                cli_agent_for_id(m.agent_id.as_str()).map(|agent| (agent, m.agent_id.as_str()))
+            })
+            .any(|(agent, member_key)| {
+                matches!(
+                    agent_session_mood(app, agent, member_key),
+                    RosterMood::Working
+                )
+            });
         entries.push((
             group.display_name.clone(),
             working,
