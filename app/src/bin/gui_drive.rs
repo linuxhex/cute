@@ -307,14 +307,8 @@ fn run_steps(
         );
     }
 
-    // S6f 群行点击绑定链：无活成员会话时如实跳过（不写绑定、无 panic）；
-    // BindGroupToSessions 直发验证 handler 臂可达（缓存空群 → 静默返回）。
+    // S6f 群行点击绑定链：无活成员会话时如实跳过（不写绑定、无 panic）。
     let before = cute::gui_drive_probe::session_role_bindings(ctx).map(|(n, _)| n);
-    lp_action(
-        ctx,
-        window_id,
-        LeftAction::BindGroupToSessions("group:probe-nonexistent".into()),
-    );
     lp_action(
         ctx,
         window_id,

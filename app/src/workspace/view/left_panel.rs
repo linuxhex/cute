@@ -92,8 +92,6 @@ pub enum LeftPanelAction {
     SaveNewRoleForAgent(String),
     /// 角色颜色 chip：按 `ROLE_COLORS` 下标定色（panel 随机默认 + 可点选改）。
     PickRoleColor(u8),
-    /// 群行点击：把「群名@cwd末段」写进群内活跃成员会话的座位绑定键。
-    BindGroupToSessions(String),
 }
 
 /// 弹层 overlay-view 的动作枚举：overlay 树内元素 dispatch 到这里，
@@ -1494,8 +1492,7 @@ impl LeftPanelView {
                 | LeftPanelAction::SubmitCreate
                 | LeftPanelAction::ToggleMember(_)
                 | LeftPanelAction::SaveNewRoleForAgent(_)
-                | LeftPanelAction::PickRoleColor(_)
-                | LeftPanelAction::BindGroupToSessions(_) => false,
+                | LeftPanelAction::PickRoleColor(_) => false,
             };
         }
     }
@@ -1633,9 +1630,6 @@ impl LeftPanelView {
             LeftPanelAction::PickRoleColor(index) => {
                 *self.role_color.borrow_mut() = Some(RoleColor::from_index(*index as usize));
                 ctx.notify();
-            }
-            LeftPanelAction::BindGroupToSessions(group_id) => {
-                self.bind_group_to_sessions(group_id, ctx);
             }
         }
     }
