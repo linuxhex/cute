@@ -1680,13 +1680,18 @@ pub mod gui_drive_probe {
         ctx.add_singleton_model(crate::default_terminal::DefaultTerminal::new);
         ctx.add_singleton_model(|_ctx| crate::local_storage_types::UserWorkspaces::default());
         // ApiKeyManager 读安全存储（真实初始化同样用 noop，避免 keychain 弹窗）。
-        cuteui_extras::secure_storage::register_noop(&cute_core::channel::ChannelState::data_domain(), ctx);
+        cuteui_extras::secure_storage::register_noop(
+            &cute_core::channel::ChannelState::data_domain(),
+            ctx,
+        );
         // AIExecutionProfilesModel 构造读 CloudModel；probe 未跑 settings::init，无事件线程，sender 传 None。
         ctx.add_singleton_model(move |_ctx| {
             crate::local_storage_types::CloudModel::new(None, vec![], None)
         });
         // FileSearchModel 构造依赖 RepoMetadataModel 单例，注册顺序有向。
-        ctx.add_singleton_model(|_ctx| repo_metadata::repositories::DetectedRepositories::default());
+        ctx.add_singleton_model(|_ctx| {
+            repo_metadata::repositories::DetectedRepositories::default()
+        });
         ctx.add_singleton_model(repo_metadata::RepoMetadataModel::new);
         // 设置组单例（SessionSettings 等）必须先于 Prompt / LocalShellState / FileBasedMCPManager。
         crate::settings::register_all_settings(ctx);
@@ -1716,17 +1721,14 @@ pub mod gui_drive_probe {
         ctx.add_singleton_model(crate::ai::mcp::file_mcp_watcher::FileMCPWatcher::new);
         ctx.add_singleton_model(crate::ai::mcp::file_based_manager::FileBasedMCPManager::new);
         ctx.add_singleton_model(|ctx| {
-            crate::ai::mcp::TemplatableMCPServerManager::new(
-                Default::default(),
-                vec![],
-                &[],
-                ctx,
-            )
+            crate::ai::mcp::TemplatableMCPServerManager::new(Default::default(), vec![], &[], ctx)
         });
         ctx.add_singleton_model(crate::ai::mcp::gallery::MCPGalleryManager::new);
         ctx.add_singleton_model(|_| crate::settings_view::pane_manager::SettingsPaneManager::new());
         ctx.add_singleton_model(|_| crate::ai::facts::manager::AIFactManager::new());
-        ctx.add_singleton_model(|_| crate::terminal::cli_agent_sessions::CLIAgentSessionsModel::new());
+        ctx.add_singleton_model(|_| {
+            crate::terminal::cli_agent_sessions::CLIAgentSessionsModel::new()
+        });
         ctx.add_singleton_model(crate::ai::agent_conversations_model::AgentConversationsModel::new);
         ctx.add_singleton_model(crate::ai::harness_availability::HarnessAvailabilityModel::new);
         // 持久化子系统（agent 历史链 / PersistedWorkspace / ProjectContextModel 消费其数据）。
@@ -1760,14 +1762,18 @@ pub mod gui_drive_probe {
                 ctx,
             )
         });
-        ctx.add_singleton_model(|_| crate::ai::active_agent_views_model::ActiveAgentViewsModel::new());
+        ctx.add_singleton_model(|_| {
+            crate::ai::active_agent_views_model::ActiveAgentViewsModel::new()
+        });
         ctx.add_singleton_model(|_| crate::workspace::ActiveSession::default());
         ctx.add_singleton_model(|_| crate::workspace::ToastStack);
         ctx.add_singleton_model(crate::undo_close::UndoCloseStack::new);
         ctx.add_singleton_model(|_ctx| crate::workspace::sync_inputs::SyncedInputState::new());
         ctx.add_singleton_model(|_| crate::workspace::WorkspaceRegistry::new());
         ctx.add_singleton_model(crate::terminal::keys::TerminalKeybindings::new);
-        ctx.add_singleton_model(|_| crate::workspace::cross_window_tab_drag::CrossWindowTabDrag::new());
+        ctx.add_singleton_model(|_| {
+            crate::workspace::cross_window_tab_drag::CrossWindowTabDrag::new()
+        });
         #[cfg(feature = "local_tty")]
         {
             // 驱动不 spawn PTY：用 server=None 的测试构造，避免真实 terminal server 子进程。
@@ -1782,8 +1788,12 @@ pub mod gui_drive_probe {
         ctx.add_singleton_model(|ctx| {
             crate::ai::agent_tips::AITipModel::<crate::ai::AgentTip>::new_for_agent_tips(ctx)
         });
-        ctx.add_singleton_model(|ctx| crate::ai::outline::RepoOutlines::new_with_indexing_enabled(false, ctx));
-        ctx.add_singleton_model(move |_ctx| crate::terminal::history::History::new(command_history_for_model));
+        ctx.add_singleton_model(|ctx| {
+            crate::ai::outline::RepoOutlines::new_with_indexing_enabled(false, ctx)
+        });
+        ctx.add_singleton_model(move |_ctx| {
+            crate::terminal::history::History::new(command_history_for_model)
+        });
         ctx.add_singleton_model(move |_ctx| {
             crate::suggestions::ignored_suggestions_model::IgnoredSuggestionsModel::new(
                 ignored_suggestions_for_model,
@@ -1863,7 +1873,9 @@ pub mod gui_drive_probe {
                 ctx,
             )
         });
-        ctx.add_singleton_model(move |_| crate::persistence::PersistenceWriter::new(writer_handles));
+        ctx.add_singleton_model(move |_| {
+            crate::persistence::PersistenceWriter::new(writer_handles)
+        });
     }
 
     /// Workspace::new 需要的资源句柄（镜像 lib.rs 初始化时的构造）。
@@ -1885,7 +1897,10 @@ pub mod gui_drive_probe {
         ctx.views_of_type(window_id)?.into_iter().next()
     }
 
-    fn right_panel_view(ctx: &AppContext, window_id: WindowId) -> Option<ViewHandle<RightPanelView>> {
+    fn right_panel_view(
+        ctx: &AppContext,
+        window_id: WindowId,
+    ) -> Option<ViewHandle<RightPanelView>> {
         ctx.views_of_type(window_id)?.into_iter().next()
     }
 
@@ -1901,13 +1916,55 @@ pub mod gui_drive_probe {
         action: LeftPanelAction,
     ) -> Option<ToolPanelView> {
         let lp = left_panel_view(ctx, window_id)?;
-        lp.update(ctx, move |lp, cx| lp.handle_action_with_force_open(&action, false, cx));
+        lp.update(ctx, move |lp, cx| {
+            lp.handle_action_with_force_open(&action, false, cx)
+        });
         Some(lp.read(ctx, |lp, _| lp.active_view()))
     }
 
-    pub fn right_panel_active(ctx: &AppContext, window_id: WindowId) -> Option<RightPanelActiveView> {
+    pub fn right_panel_active(
+        ctx: &AppContext,
+        window_id: WindowId,
+    ) -> Option<RightPanelActiveView> {
         let rp = right_panel_view(ctx, window_id)?;
         Some(rp.read(ctx, |rp, _| rp.active_tab()))
+    }
+
+    /// 右栏是否已接线左栏工具排来源（布局指令：按钮归右侧）。
+    pub fn right_panel_toolbelt_wired(ctx: &AppContext, window_id: WindowId) -> Option<bool> {
+        let rp = right_panel_view(ctx, window_id)?;
+        Some(rp.read(ctx, |rp, _| rp.has_left_panel_view()))
+    }
+
+    /// 左栏工具排按钮 tooltip（探测私有字段，验证目录按钮已移除）。
+    pub fn left_toolbelt_labels(ctx: &AppContext, window_id: WindowId) -> Option<Vec<String>> {
+        let lp = left_panel_view(ctx, window_id)?;
+        Some(lp.read(ctx, |lp, _| {
+            lp.toolbelt_buttons
+                .iter()
+                .map(|b| b.tooltip_text.clone())
+                .collect()
+        }))
+    }
+
+    /// 设置订阅链触发视图重算（镜像 CodeSettings 事件处理），回读工具排标签。
+    pub fn refresh_left_toolbelt_labels(
+        ctx: &mut AppContext,
+        window_id: WindowId,
+    ) -> Option<Vec<String>> {
+        let ws = ctx.root_view::<crate::workspace::Workspace>(window_id)?;
+        ws.update(ctx, |w, cx| {
+            w.update_left_panel_available_views(cx);
+        });
+        left_toolbelt_labels(ctx, window_id)
+    }
+
+    /// 右栏当前是否展开（pane_group.right_panel_open 真值）。
+    pub fn right_panel_open(ctx: &AppContext, window_id: WindowId) -> Option<bool> {
+        let ws = ctx.root_view::<crate::workspace::Workspace>(window_id)?;
+        Some(ws.read(ctx, |w, cx| {
+            w.active_tab_pane_group().as_ref(cx).right_panel_open
+        }))
     }
 
     pub fn right_panel_action(
@@ -1926,7 +1983,9 @@ pub mod gui_drive_probe {
     ) -> Option<ViewHandle<FileTreeView>> {
         // WorkingDirectoriesModel 是 per-workspace 普通模型（非单例），按类型枚举取实例。
         let wd: ModelHandle<WorkingDirectoriesModel> = ctx.models_of_type().into_iter().next()?;
-        wd.read(ctx, |m: &WorkingDirectoriesModel, _cx| m.get_file_tree_view(pane_group_id))
+        wd.read(ctx, |m: &WorkingDirectoriesModel, _cx| {
+            m.get_file_tree_view(pane_group_id)
+        })
     }
 }
 

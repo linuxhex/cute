@@ -428,6 +428,8 @@ pub struct RightPanelView {
     #[cfg(feature = "local_fs")]
     open_repository_button: ViewHandle<ActionButton>,
     pub active_pane_group: Option<ViewHandle<PaneGroup>>,
+    /// 左栏面板句柄：目录头行的工具排（名单/搜索）借它的状态与处理链渲染。
+    left_panel_view: Option<ViewHandle<crate::workspace::view::left_panel::LeftPanelView>>,
     #[cfg_attr(not(feature = "local_fs"), allow(dead_code))]
     working_directories_model: ModelHandle<WorkingDirectoriesModel>,
     maximize_button: ViewHandle<ActionButton>,
@@ -528,6 +530,7 @@ impl RightPanelView {
             #[cfg(feature = "local_fs")]
             open_repository_button,
             active_pane_group: None,
+            left_panel_view: None,
             working_directories_model,
             maximize_button,
             code_review_state,
@@ -543,6 +546,25 @@ impl RightPanelView {
 
     pub fn active_tab(&self) -> RightPanelActiveView {
         self.active_tab.get()
+    }
+
+    /// 当前是否停在 Directory tab（右栏头行按钮方向判定用）。
+    pub fn active_tab_is_directory(&self) -> bool {
+        self.active_tab.get() == RightPanelActiveView::Directory
+    }
+
+    /// 注入左栏面板句柄（workspace 构造期一次性接线）。
+    pub(crate) fn set_left_panel_view(
+        &mut self,
+        left_panel: &ViewHandle<crate::workspace::view::left_panel::LeftPanelView>,
+    ) {
+        self.left_panel_view = Some(left_panel.clone());
+    }
+
+    /// 探测用：左栏句柄是否已接线（gui_drive S6c 断言右栏工具排来源）。
+    #[doc(hidden)]
+    pub fn has_left_panel_view(&self) -> bool {
+        self.left_panel_view.is_some()
     }
 
     /// 显示右栏并切到指定标签（不改动 Code Review 的 repo 选择逻辑）。
@@ -1141,6 +1163,9 @@ impl RightPanelView {
 
         let close_button = self.close_button(appearance, app);
 
+        // 工具带（名单/搜索切换）从左侧边栏搬来，方向按右栏惯例朝内（左指）。
+        let toolbelt = self.render_left_panel_toolbelt(app);
+
         Container::new(
             ConstrainedBox::new(
                 Flex::row()
@@ -1159,6 +1184,7 @@ impl RightPanelView {
                         .finish(),
                     )
                     .with_child(Box::new(Shrinkable::new(1.0, Empty::new().finish())))
+                    .with_children(toolbelt)
                     .with_child(close_button)
                     .with_main_axis_alignment(MainAxisAlignment::Start)
                     .with_cross_axis_alignment(CrossAxisAlignment::Center)
@@ -1170,6 +1196,22 @@ impl RightPanelView {
         .with_padding_left(HEADER_EDGE_PADDING)
         .with_padding_right(HEADER_EDGE_PADDING)
         .finish()
+    }
+
+    /// 右栏目录头行里的左栏工具排：复用 LeftPanelView 的按钮状态与处理链
+    /// （dispatch 进同一条 responder chain），图标换成朝左变体（右栏打开方向）。
+    fn render_left_panel_toolbelt(&self, app: &AppContext) -> Vec<Box<dyn Element>> {
+        use crate::workspace::view::left_panel::LeftPanelView;
+        let Some(lp) = self.left_panel_view.as_ref() else {
+            return vec![];
+        };
+        let appearance = Appearance::as_ref(app);
+        lp.read(app, |lp, _| {
+            lp.toolbelt_buttons
+                .iter()
+                .map(|config| LeftPanelView::render_toolbelt_button_flipped(config, appearance))
+                .collect()
+        })
     }
 
     /// Directory tab：挂 per-pane-group 的 FileTreeView（同一 handle 一帧只挂这一处）。

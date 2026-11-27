@@ -306,7 +306,6 @@ impl From<ToolPanelView> for LeftPanelDisplayedTab {
         match view {
             // 名单是左栏默认形态：沿用 AgentList 兼容位存档（恢复侧本就兜底，不新增枚举变体）。
             ToolPanelView::Roster => LeftPanelDisplayedTab::AgentList,
-            ToolPanelView::ProjectExplorer => LeftPanelDisplayedTab::FileTree,
             ToolPanelView::GlobalSearch { .. } => LeftPanelDisplayedTab::GlobalSearch,
         }
     }

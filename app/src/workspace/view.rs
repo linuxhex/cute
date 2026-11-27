@@ -2705,6 +2705,10 @@ impl Workspace {
         let right_panel_view = ctx.add_typed_action_view(|ctx| {
             RightPanelView::new(working_directories_model.clone(), ctx)
         });
+        // 右栏目录头行要画左栏工具排（布局指令：按钮归右侧）。
+        right_panel_view.update(ctx, |rp, _| {
+            rp.set_left_panel_view(&left_panel_view);
+        });
         ctx.subscribe_to_view(&right_panel_view, |me, _, event, ctx| {
             me.handle_right_panel_event(event, ctx);
         });
@@ -3734,13 +3738,12 @@ impl Workspace {
         }
 
         self.left_panel_view.update(ctx, |lp, ctx| {
-            // Restore which panel tab was active
+            // Restore which panel tab was active（目录树已搬右栏：旧的 FileTree 快照位落名单）。
             let active_view = match left_panel_snapshot.left_panel_displayed_tab {
-                LeftPanelDisplayedTab::FileTree => ToolPanelView::ProjectExplorer,
                 LeftPanelDisplayedTab::GlobalSearch => ToolPanelView::GlobalSearch {
                     entry_focus: GlobalSearchEntryFocus::Results,
                 },
-                _ => ToolPanelView::ProjectExplorer,
+                _ => ToolPanelView::Roster,
             };
             lp.restore_active_view_from_snapshot(active_view, ctx);
             lp.set_active_pane_group(pane_group.clone(), &self.working_directories_model, ctx);
@@ -7192,18 +7195,15 @@ impl Workspace {
         #[cfg(feature = "local_fs")]
         {
             let pane_group = self.active_tab_pane_group().clone();
-            let (left_open, right_open) = pane_group.read(ctx, |group, _| {
-                (group.left_panel_open, group.right_panel_open)
-            });
-            let left_mounts_tree = left_open
-                && self.left_panel_view.as_ref(ctx).active_view() == ToolPanelView::ProjectExplorer;
+            let right_open = pane_group.read(ctx, |group, _| group.right_panel_open);
+            // 目录树已彻底搬到右栏：左栏不再挂载共享 FileTreeView，激活闸只看右栏。
             let right_mounts_tree = right_open
                 && self
                     .right_panel_view
                     .as_ref(ctx)
                     .active_tab()
                     .is_directory();
-            if !left_mounts_tree && right_mounts_tree {
+            if right_mounts_tree {
                 self.right_panel_view.update(ctx, |view, ctx| {
                     view.on_right_panel_visibility_changed(ctx);
                 });
@@ -7559,9 +7559,24 @@ impl Workspace {
         pane_group_handle: &ViewHandle<PaneGroup>,
         ctx: &mut ViewContext<Self>,
     ) {
+        // 布局指令：面板开合归右侧——收起 = 关右栏；展开 = 开右栏并停在 Directory tab。
         let target_open_state =
             pane_group_handle.read(ctx, |pane_group, _| !pane_group.right_panel_open);
+        self.set_right_panel_open(pane_group_handle, target_open_state, ctx);
+        if target_open_state {
+            self.right_panel_view.update(ctx, |right_panel, ctx| {
+                right_panel.show_tab(RightPanelActiveView::Directory, ctx);
+            });
+        }
+    }
 
+    /// 右栏开合的单一落点：开着再调 = 收起（并清 Code Review 态），开着切标签 = 幂等刷新。
+    fn set_right_panel_open(
+        &mut self,
+        pane_group_handle: &ViewHandle<PaneGroup>,
+        target_open_state: bool,
+        ctx: &mut ViewContext<Self>,
+    ) {
         // Read repo_path and terminal_view from pane group (immutable context).
         let read_result = pane_group_handle.read(ctx, |pane_group, ctx| {
             pane_group.active_session_view(ctx).map(|terminal_view| {
@@ -15202,6 +15217,9 @@ impl Workspace {
                 }
 
                 // CuteDrive 目标维持原左栏行为（目录树已不在左栏）。
+                if !matches!(target_view, LeftPanelTargetView::CuteDrive) {
+                    return;
+                }
                 if !self.active_tab_pane_group().as_ref(ctx).left_panel_open {
                     self.toggle_left_panel(ctx);
                 }
@@ -17304,19 +17322,14 @@ impl Workspace {
                     "workspace:toggle_vertical_tabs_panel",
                 )
             } else {
-                let tooltip = if self.left_panel_views.len() <= 1 {
-                    match self
-                        .left_panel_views
-                        .first()
-                        .copied()
-                        .unwrap_or(ToolPanelView::Roster)
-                    {
-                        ToolPanelView::Roster => "Agent roster",
-                        ToolPanelView::ProjectExplorer => "Project explorer",
-                        ToolPanelView::GlobalSearch { .. } => "Global search",
-                    }
-                } else {
-                    "Tools panel"
+                let tooltip = match self
+                    .left_panel_views
+                    .first()
+                    .copied()
+                    .unwrap_or(ToolPanelView::Roster)
+                {
+                    ToolPanelView::Roster => "Agent roster",
+                    ToolPanelView::GlobalSearch { .. } => "Global search",
                 };
                 (
                     self.active_tab_pane_group().as_ref(ctx).left_panel_open,
@@ -17357,19 +17370,14 @@ impl Workspace {
     ) -> Box<dyn Element> {
         let is_active = self.active_tab_pane_group().as_ref(ctx).left_panel_open;
 
-        let tooltip_text = if self.left_panel_views.len() <= 1 {
-            match self
-                .left_panel_views
-                .first()
-                .copied()
-                .unwrap_or(ToolPanelView::Roster)
-            {
-                ToolPanelView::Roster => "Agent roster",
-                ToolPanelView::ProjectExplorer => "Project explorer",
-                ToolPanelView::GlobalSearch { .. } => "Global search",
-            }
-        } else {
-            "Tools panel"
+        let tooltip_text = match self
+            .left_panel_views
+            .first()
+            .copied()
+            .unwrap_or(ToolPanelView::Roster)
+        {
+            ToolPanelView::Roster => "Agent roster",
+            ToolPanelView::GlobalSearch { .. } => "Global search",
         };
 
         SavePosition::new(
@@ -17412,7 +17420,14 @@ impl Workspace {
         appearance: &Appearance,
         ctx: &AppContext,
     ) -> Box<dyn Element> {
+        // 布局指令：目录（原左侧边栏）显示与开合都归右侧——右栏按钮即目录开关，
+        // 点击开右栏并停在 Directory tab，再点收起。
         let is_active = self.active_tab_pane_group().as_ref(ctx).right_panel_open;
+        // 右栏当前停在 Directory tab 才算「目录开着」——只有 Code Review tab 时图标朝外。
+        let directory_active = is_active
+            && self
+                .right_panel_view
+                .read(ctx, |rp, _| rp.active_tab_is_directory());
         let is_enabled = Self::should_enable_file_tree_and_global_search_for_pane_group(
             self.active_tab_pane_group().as_ref(ctx),
         );
@@ -17427,8 +17442,13 @@ impl Workspace {
             theme.sub_text_color(theme.background())
         };
 
-        // Build the button content: Settings icon (会话设置)
-        let icon = ConstrainedBox::new(icons::Icon::Settings.to_cuteui_icon(font_color).finish())
+        // Build the button content: 方向随开合切换（布局指令：按钮在右侧、图标指向面板方位）
+        let chevron = if directory_active {
+            icons::Icon::ChevronRight
+        } else {
+            icons::Icon::ChevronLeft
+        };
+        let icon = ConstrainedBox::new(chevron.to_cuteui_icon(font_color).finish())
             .with_width(16.)
             .with_height(16.)
             .finish();
@@ -17485,8 +17505,8 @@ impl Workspace {
             button
                 .with_tooltip(self.render_tab_bar_icon_button_tooltip(
                     appearance,
-                    "会话设置".to_string(),
-                    keybinding_name_to_display_string("workspace:toggle_right_panel", ctx),
+                    "文件目录".to_string(),
+                    keybinding_name_to_display_string(TOGGLE_RIGHT_PANEL_BINDING_NAME, ctx),
                 ))
                 .build()
                 .on_click(move |ctx, _, _| {
@@ -20103,11 +20123,9 @@ impl Workspace {
     /// Computes the list of available left panel views based on current AI settings and feature flags.
     fn compute_left_panel_views(ctx: &AppContext) -> Vec<ToolPanelView> {
         let mut views = vec![];
-        // 名单（panel roster）是左栏默认视图；旧目录树按用户要求恢复为并列工具排按钮。
+        // 名单（panel roster）是左栏默认视图；目录树已彻底搬到右栏 Directory tab，
+        // show_project_explorer 开关现在只驱动右栏目录标签的可用性。
         views.push(ToolPanelView::Roster);
-        if cfg!(feature = "local_fs") && *CodeSettings::as_ref(ctx).show_project_explorer.value() {
-            views.push(ToolPanelView::ProjectExplorer);
-        }
         // if FeatureFlag::AgentViewConversationListView.is_enabled()
         //     && AISettings::as_ref(ctx).is_any_ai_enabled(ctx)
         //     && *AISettings::as_ref(ctx).show_conversation_history
@@ -20130,7 +20148,8 @@ impl Workspace {
 
     /// Recomputes the available left panel views based on current AI settings and feature flags,
     /// then updates both the workspace's left_panel_views and the LeftPanelView's toolbelt buttons.
-    fn update_left_panel_available_views(&mut self, ctx: &mut ViewContext<Self>) {
+    #[doc(hidden)]
+    pub fn update_left_panel_available_views(&mut self, ctx: &mut ViewContext<Self>) {
         let views = Self::compute_left_panel_views(ctx);
         self.left_panel_views = views.clone();
         self.left_panel_view.update(ctx, |left_panel, ctx| {
@@ -20633,6 +20652,7 @@ impl TypedActionView for Workspace {
                 }
             }
             ToggleRightPanel => {
+                // Cmd+\ 与面板按钮同款：开合都落在右侧（展开停 Directory）。
                 let pane_group_handle = self.active_tab_pane_group().clone();
                 self.toggle_right_panel(&pane_group_handle, ctx);
             }
@@ -21600,10 +21620,21 @@ impl TypedActionView for Workspace {
                 );
             }
             ToggleProjectExplorer => {
+                // 布局指令：目录开合按钮/快捷键归右侧——开右栏并切到 Directory tab，
+                // 已停在 Directory 时再按 = 收起（与旧左栏 toggle 肌肉记忆一致）。
                 if *CodeSettings::as_ref(ctx).show_project_explorer {
-                    let is_showing = self.left_panel_view.as_ref(ctx).active_view()
-                        == ToolPanelView::ProjectExplorer;
-                    self.toggle_left_panel_view(&LeftPanelAction::ProjectExplorer, is_showing, ctx);
+                    let pane_group_handle = self.active_tab_pane_group().clone();
+                    let right_open = pane_group_handle.as_ref(ctx).right_panel_open;
+                    let on_directory = self
+                        .right_panel_view
+                        .read(ctx, |rp, _| rp.active_tab().is_directory());
+                    let target_open = !(right_open && on_directory);
+                    self.set_right_panel_open(&pane_group_handle, target_open, ctx);
+                    if target_open {
+                        self.right_panel_view.update(ctx, |right_panel, ctx| {
+                            right_panel.show_tab(RightPanelActiveView::Directory, ctx);
+                        });
+                    }
                 }
             }
             ToggleCuteDrive => {

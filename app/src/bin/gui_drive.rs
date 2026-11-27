@@ -185,7 +185,7 @@ fn run_steps(
         }
     }
 
-    // S4 动作位翻转：ProjectExplorer 动作 → 落点名单(Roster)，键绑定语义不变
+    // S4 动作位：ProjectExplorer 动作 → 落点名单(Roster)，键绑定语义不变
     let after = lp_action(ctx, window_id, LeftAction::ProjectExplorer);
     if after == Some(LeftActiveView::Roster) {
         rep.ok("S4 action-map parity", "ProjectExplorer 动作 → Roster 落点");
@@ -193,21 +193,62 @@ fn run_steps(
         rep.fail("S4 action-map parity", format!("got {after:?}"));
     }
 
-    // S5 切到目录树：Roster 动作 → 落点 ProjectExplorer
-    let after = lp_action(ctx, window_id, LeftAction::Roster);
-    if after == Some(LeftActiveView::ProjectExplorer) {
-        rep.ok("S5 switch to tree", "active_view == ProjectExplorer");
+    // S5 布局指令：左栏工具排不再有目录按钮（视图重算后只剩名单）
+    let labels = cute::gui_drive_probe::refresh_left_toolbelt_labels(ctx, window_id);
+    let has_tree_button = labels
+        .as_ref()
+        .map(|ls| ls.iter().any(|l| l == "Project explorer"))
+        .unwrap_or(true);
+    if !has_tree_button {
+        rep.ok(
+            "S5 left toolbelt tree-free",
+            format!("工具排={labels:?}（目录已归右栏）"),
+        );
     } else {
-        rep.fail("S5 switch to tree", format!("got {after:?}"));
+        rep.fail("S5 left toolbelt tree-free", format!("{labels:?}"));
     }
-    render_all(ctx, window_id, rep, "S5 switch to tree");
-
-    // S6 切回名单
-    let after = lp_action(ctx, window_id, LeftAction::ProjectExplorer);
+    let after = cute::gui_drive_probe::left_panel_active(ctx, window_id);
     if after == Some(LeftActiveView::Roster) {
-        rep.ok("S6 switch back roster", "active_view == Roster");
+        rep.ok("S5b roster stays active", "active_view == Roster");
     } else {
-        rep.fail("S6 switch back roster", format!("got {after:?}"));
+        rep.fail("S5b roster stays active", format!("got {after:?}"));
+    }
+
+    // S6 目录开合快捷键改道右侧：ToggleProjectExplorer 开→切 Directory→再按收起
+    dispatch_ws(ctx, ws, WorkspaceAction::ToggleProjectExplorer);
+    let opened = cute::gui_drive_probe::right_panel_open(ctx, window_id);
+    let tab = cute::gui_drive_probe::right_panel_active(ctx, window_id);
+    if opened == Some(true) && tab.map(|t| t.is_directory()) == Some(true) {
+        rep.ok(
+            "S6 explorer keybinding → right",
+            "ToggleProjectExplorer 开右栏且停 Directory",
+        );
+    } else {
+        rep.fail(
+            "S6 explorer keybinding → right",
+            format!("open={opened:?} tab={tab:?}"),
+        );
+    }
+    render_all(ctx, window_id, rep, "S6 explorer keybinding → right");
+    // S6c 右栏头行已接线左栏工具排（按钮归右侧）
+    let wired = cute::gui_drive_probe::right_panel_toolbelt_wired(ctx, window_id);
+    if wired == Some(true) {
+        rep.ok(
+            "S6c right toolbelt wired",
+            "RightPanelView 持有左栏句柄，头行画工具排",
+        );
+    } else {
+        rep.fail("S6c right toolbelt wired", format!("wired={wired:?}"));
+    }
+    dispatch_ws(ctx, ws, WorkspaceAction::ToggleProjectExplorer);
+    let closed = cute::gui_drive_probe::right_panel_open(ctx, window_id);
+    if closed == Some(false) {
+        rep.ok(
+            "S6b collapse from right",
+            "再按 ToggleProjectExplorer 收起右栏",
+        );
+    } else {
+        rep.fail("S6b collapse from right", format!("open={closed:?}"));
     }
 
     // S7 全局搜索页

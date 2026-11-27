@@ -61,8 +61,6 @@ use crate::workspace::WorkspaceAction;
 pub enum LeftPanelAction {
     /// 切到名单视图（原 ProjectExplorer 动作位——键绑定/命令语义不变，落点改为名单）。
     ProjectExplorer,
-    /// 切到旧目录树视图。
-    Roster,
     GlobalSearch {
         entry_focus: GlobalSearchEntryFocus,
     },
@@ -125,9 +123,8 @@ pub enum LeftPanelEvent {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ToolPanelView {
     /// 名单视图（角色+群混排）——panel roster 复刻后的默认左栏形态。
+    /// 目录树已彻底搬到右栏 Directory tab（布局指令：点击/收起按钮同侧）。
     Roster,
-    /// 旧目录树视图（FileTreeView），9be6cf455 下线后按用户要求恢复。
-    ProjectExplorer,
     GlobalSearch {
         entry_focus: GlobalSearchEntryFocus,
     },
@@ -157,16 +154,9 @@ mod active_view_state {
         new_view: ToolPanelView,
         ctx: &mut ViewContext<super::LeftPanelView>,
     ) {
-        // 同一句柄不能一帧挂两处：左栏切到名单/搜索时，让右栏 Directory tab 去激活
-        // per-pane-group 的 FileTreeView（与旧左栏同款保护）。
-        if matches!(left_panel.active_view.get(), ToolPanelView::ProjectExplorer)
-            && new_view != ToolPanelView::ProjectExplorer
-        {
-            left_panel.deactivate_file_tree_view_for_active_pane_group(ctx);
-        } else if new_view == ToolPanelView::ProjectExplorer {
-            // 进入目录树视图：喂数据并激活（与旧左栏同款路径）。
-            left_panel.refresh_active_directories_for_file_tree(ctx);
-        }
+        // 目录树已彻底搬去右栏：只要本面板此前持有过共享 FileTreeView，切到
+        // 任何左栏视图都让出激活位（无害幂等）。
+        left_panel.deactivate_file_tree_view_for_active_pane_group(ctx);
         left_panel.active_view.0 = new_view;
         left_panel.update_button_active_states();
         ctx.notify();
@@ -194,7 +184,9 @@ pub struct ToolbeltButtonConfig {
 pub struct LeftPanelView {
     resizable_state_handle: ResizableStateHandle,
     active_view: active_view_state::ActiveViewState,
-    toolbelt_buttons: Vec<ToolbeltButtonConfig>,
+    /// headless 驱动探测用（gui_drive S5：验证目录按钮已移出工具排），无业务消费方。
+    #[doc(hidden)]
+    pub toolbelt_buttons: Vec<ToolbeltButtonConfig>,
     active_pane_group: Option<WeakViewHandle<PaneGroup>>,
     #[cfg_attr(not(feature = "local_fs"), allow(dead_code))]
     working_directories_model: ModelHandle<WorkingDirectoriesModel>,
@@ -546,22 +538,6 @@ impl LeftPanelView {
                     tooltip_keybinding_names,
                 }
             }
-            ToolPanelView::ProjectExplorer => {
-                let tooltip_keybinding_names = vec![
-                    LEFT_PANEL_PROJECT_EXPLORER_BINDING_NAME,
-                    TOGGLE_PROJECT_EXPLORER_BINDING_NAME,
-                ];
-
-                ToolbeltButtonConfig {
-                    icon: Icon::FileCopy,
-                    active_icon: None,
-                    tooltip_text: "Project explorer".to_string(),
-                    action: LeftPanelAction::Roster,
-                    render_with_active_state: false,
-                    tooltip_keybinding: toolbelt_tooltip_keybinding(&tooltip_keybinding_names, ctx),
-                    tooltip_keybinding_names,
-                }
-            }
             ToolPanelView::GlobalSearch { .. } => {
                 let tooltip_keybinding_names = vec![
                     LEFT_PANEL_GLOBAL_SEARCH_BINDING_NAME,
@@ -672,20 +648,6 @@ impl LeftPanelView {
                 view.set_is_active(false, ctx);
             });
         }
-    }
-
-    /// 进入目录树视图时喂数据并激活（复用 set_active_pane_group 的同一收敛逻辑）。
-    #[cfg(feature = "local_fs")]
-    fn refresh_active_directories_for_file_tree(&mut self, ctx: &mut ViewContext<Self>) {
-        let Some(pane_group) = self
-            .active_pane_group
-            .as_ref()
-            .and_then(|group| group.upgrade(ctx))
-        else {
-            return;
-        };
-        let model = self.working_directories_model.clone();
-        self.set_active_pane_group(pane_group, &model, ctx);
     }
 
     /// FileTreeView 事件 → workspace 统一收敛点（与右栏同款转发语义）。
@@ -813,55 +775,8 @@ impl LeftPanelView {
             view.set_root_directories(local_paths.clone(), view_ctx);
         });
 
-        // 旧左栏目录树恢复：active_view == ProjectExplorer 时喂数据并激活。
-        // 与右栏 Directory tab 共用句柄，is_visible 互斥保证一帧只有一个挂载方。
-        #[cfg(feature = "local_fs")]
-        {
-            let has_terminal_session = active_directories
-                .iter()
-                .any(|dir| dir.terminal_id.is_some());
-            let remote_repos: Vec<repo_metadata::RemoteRepositoryIdentifier> = active_directories
-                .iter()
-                .filter_map(|d| match &d.path {
-                    LocalOrRemotePath::Remote(remote_path) => {
-                        Some(repo_metadata::RemoteRepositoryIdentifier::new(
-                            remote_path.host_id.clone(),
-                            remote_path.path.clone(),
-                        ))
-                    }
-                    _ => None,
-                })
-                .collect();
-
-            let mut seen_names: HashSet<String> = Default::default();
-            let local_directories: Vec<PathBuf> = local_paths
-                .into_iter()
-                .filter(|path| {
-                    let name = path
-                        .file_name()
-                        .map(|n| n.to_string_lossy().to_string())
-                        .unwrap_or_else(|| path.display().to_string());
-                    seen_names.insert(name)
-                })
-                .collect();
-
-            let left_panel_open = pane_group.as_ref(ctx).left_panel_open;
-            let is_visible =
-                left_panel_open && self.active_view.get() == ToolPanelView::ProjectExplorer;
-            let active_file_model = pane_group.as_ref(ctx).active_file_model().clone();
-            let file_tree_view =
-                self.get_or_create_file_tree_view_for_pane_group(pane_group_id, ctx);
-            file_tree_view.update(ctx, |view, ctx| {
-                view.set_root_directories(local_directories, ctx);
-                view.set_remote_root_directories(&remote_repos, ctx);
-                view.set_has_terminal_session(has_terminal_session, ctx);
-                view.set_active_file_model(active_file_model, ctx);
-                view.set_is_active(is_visible, ctx);
-                if is_visible {
-                    view.auto_expand_to_most_recent_directory(ctx);
-                }
-            });
-        }
+        // 目录树已彻底搬到右栏 Directory tab：左栏不再喂数据/挂载共享 FileTreeView，
+        // 激活位转移由 workspace 侧收敛点处理（deactivate 闸仍保留）。
 
         ctx.notify();
     }
@@ -892,17 +807,6 @@ impl LeftPanelView {
             ToolPanelView::Roster => {
                 // 名单列无独立可聚焦视图；进入即保持面板可见即可。
             }
-            #[cfg(feature = "local_fs")]
-            ToolPanelView::ProjectExplorer => {
-                if let Some(file_tree_view) = self.active_file_tree_view(ctx) {
-                    file_tree_view.update(ctx, |view, ctx| {
-                        view.on_left_panel_focused(ctx);
-                    });
-                    ctx.focus(&file_tree_view);
-                }
-            }
-            #[cfg(not(feature = "local_fs"))]
-            ToolPanelView::ProjectExplorer => {}
             ToolPanelView::GlobalSearch { entry_focus } => {
                 if let Some(global_search_view) = self.active_global_search_view(ctx) {
                     global_search_view.update(ctx, |view, ctx| {
@@ -1320,12 +1224,24 @@ impl LeftPanelView {
         self.member_checked.borrow_mut().clear();
     }
 
-    /// 工具排图标按钮（旧左栏同款：24px、tooltip 带键位）。
-    #[cfg(feature = "local_fs")]
-    fn render_toolbelt_button(
+    /// 右栏目录头行同款按钮，图标换成朝左变体（布局指令：按钮在右侧、方向朝内）。
+    pub(crate) fn render_toolbelt_button_flipped(
+        button_config: &ToolbeltButtonConfig,
+        appearance: &Appearance,
+    ) -> Box<dyn Element> {
+        Self::render_toolbelt_button_inner(
+            button_config,
+            MouseStateHandle::default(),
+            appearance,
+            true,
+        )
+    }
+
+    fn render_toolbelt_button_inner(
         button_config: &ToolbeltButtonConfig,
         mouse_state: MouseStateHandle,
         appearance: &Appearance,
+        flip_left: bool,
     ) -> Box<dyn Element> {
         let action = button_config.action.clone();
         let ui_builder = appearance.ui_builder().clone();
@@ -1356,6 +1272,12 @@ impl LeftPanelView {
             button_config.active_icon.unwrap_or(button_config.icon)
         } else {
             button_config.icon
+        };
+        // 方向变体：名单 Terminal→Folder；搜索 Search→SearchSmall（无朝左字形，取小号变体）。
+        let icon = match (flip_left, icon) {
+            (true, Icon::Terminal) => Icon::Folder,
+            (true, Icon::Search) => Icon::SearchSmall,
+            (_, icon) => icon,
         };
 
         icon_button(
@@ -1388,9 +1310,13 @@ impl LeftPanelView {
         .finish()
     }
 
-    /// 头部关闭钮（旧左栏同款：dispatch WorkspaceAction::ToggleLeftPanel）。
-    #[cfg(feature = "local_fs")]
+    /// 面板顶栏右侧按钮组：名单视图 = 搜索输入 + ＋（panel 列顶语言）；
+    /// 其余视图 = Close panel。工具排（名单/搜索切换）已归右栏目录头行。
     fn close_button(&self, appearance: &Appearance, app: &AppContext) -> Box<dyn Element> {
+        #[cfg(feature = "local_fs")]
+        if self.active_view.get() == ToolPanelView::Roster {
+            return self.render_roster_header_controls(appearance);
+        }
         let ui_builder = appearance.ui_builder().clone();
         let tooltip_keybinding =
             keybinding_name_to_display_string("workspace:toggle_left_panel", app);
@@ -1425,6 +1351,57 @@ impl LeftPanelView {
         .with_cursor(Cursor::PointingHand)
         .finish()
     }
+
+    /// 名单顶栏右侧控件：搜索输入（左对齐、吃剩余宽度）+ ＋ 按钮。
+    fn render_roster_header_controls(&self, appearance: &Appearance) -> Box<dyn Element> {
+        let theme = appearance.theme();
+        let icon_color = theme.sub_text_color(theme.background());
+
+        // ＋ 按钮尺寸（panel `.ob-add` 同款方块），供点击时换算菜单锚点。
+        const ADD_BUTTON_SIZE: f32 = 28.;
+        let add_button = Hoverable::new(self.roster_add_button_mouse_state.clone(), move |state| {
+            let box_ = ConstrainedBox::new(Icon::Plus.to_cuteui_icon(icon_color).finish())
+                .with_height(ADD_BUTTON_SIZE)
+                .with_width(ADD_BUTTON_SIZE);
+            let mut container = Container::new(box_.finish())
+                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)));
+            if let Some(bg) = roster_row_background(state, theme) {
+                container = container.with_background(bg);
+            }
+            container.finish()
+        })
+        .with_cursor(Cursor::PointingHand)
+        .on_click(move |ctx, app, pos| {
+            // panel SidebarLists.tsx:469：菜单左缘=按钮右缘-176、顶缘=按钮下缘+6。
+            // 点击坐标在按钮内，据此还原按钮矩形；横向再夹进窗口防溢出。
+            let menu_width = 176.;
+            let button_right = pos.x() + (ADD_BUTTON_SIZE / 2.).min(6.);
+            let button_bottom = pos.y() + (ADD_BUTTON_SIZE / 2.).min(6.);
+            let window_w = app
+                .window_ids()
+                .next()
+                .and_then(|id| app.window_bounds(&id))
+                .map(|rect| rect.size().x())
+                .unwrap_or(f32::INFINITY);
+            let max_x = (window_w - menu_width - 10.).max(10.);
+            let x = (button_right - menu_width).clamp(10., max_x);
+            ctx.dispatch_typed_action(LeftPanelAction::ShowAddMenu(Vector2F::new(
+                x,
+                button_bottom + 6.,
+            )));
+        })
+        .finish();
+
+        Flex::row()
+            .with_cross_axis_alignment(CrossAxisAlignment::Center)
+            .with_spacing(8.)
+            .with_child(
+                Shrinkable::new(1.0, ChildView::new(&self.roster_filter_editor).finish()).finish(),
+            )
+            .with_child(add_button)
+            .with_main_axis_size(MainAxisSize::Max)
+            .finish()
+    }
 }
 
 impl Entity for LeftPanelView {
@@ -1435,10 +1412,7 @@ impl LeftPanelView {
     fn update_button_active_states(&mut self) {
         for button in &mut self.toolbelt_buttons {
             button.render_with_active_state = match &button.action {
-                LeftPanelAction::ProjectExplorer => {
-                    self.active_view.get() == ToolPanelView::ProjectExplorer
-                }
-                LeftPanelAction::Roster => self.active_view.get() == ToolPanelView::Roster,
+                LeftPanelAction::ProjectExplorer => self.active_view.get() == ToolPanelView::Roster,
                 LeftPanelAction::GlobalSearch { .. } => {
                     matches!(self.active_view.get(), ToolPanelView::GlobalSearch { .. })
                 }
@@ -1474,10 +1448,6 @@ impl LeftPanelView {
                 // 动作名沿用键绑定/命令历史（"project explorer"），落点是名单视图。
                 let _ = force_open;
                 active_view_state::set(self, ToolPanelView::Roster, ctx);
-            }
-            LeftPanelAction::Roster => {
-                let _ = force_open;
-                active_view_state::set(self, ToolPanelView::ProjectExplorer, ctx);
             }
             LeftPanelAction::GlobalSearch { entry_focus } => {
                 active_view_state::set(
@@ -1619,14 +1589,6 @@ impl View for LeftPanelView {
                 ToolPanelView::Roster => {
                     // 名单列无可聚焦视图，不抢焦点。
                 }
-                #[cfg(feature = "local_fs")]
-                ToolPanelView::ProjectExplorer => {
-                    if let Some(view) = self.active_file_tree_view(ctx) {
-                        ctx.focus(&view);
-                    }
-                }
-                #[cfg(not(feature = "local_fs"))]
-                ToolPanelView::ProjectExplorer => {}
                 ToolPanelView::GlobalSearch { .. } => {
                     if let Some(view) = self.active_global_search_view(ctx) {
                         ctx.focus(&view);
@@ -1639,35 +1601,15 @@ impl View for LeftPanelView {
     fn render(&self, app: &AppContext) -> Box<dyn Element> {
         let appearance = Appearance::as_ref(app);
 
-        // 工具排（旧左栏恢复）：名单 / 目录树 / 全局搜索 + 关闭钮。
+        // 工具排已整体搬去右栏目录头行（RightPanelView::render_left_panel_toolbelt）；
+        // 名单视图顶栏右侧 = 搜索输入+＋，其余视图 = Close panel。
         #[cfg(feature = "local_fs")]
-        let toolbelt_button_row: Option<Box<dyn Element>> = {
-            let mouse_state_handles = [
-                self.project_explorer_button_mouse_state.clone(),
-                self.global_search_button_mouse_state.clone(),
-            ];
-            if self.toolbelt_buttons.len() > 1 {
-                Some(
-                    Flex::row()
-                        .with_cross_axis_alignment(CrossAxisAlignment::Center)
-                        .with_spacing(4.0)
-                        .with_children(self.toolbelt_buttons.iter().zip(mouse_state_handles).map(
-                            |(button_config, mouse_state)| {
-                                Self::render_toolbelt_button(button_config, mouse_state, appearance)
-                            },
-                        ))
-                        .with_main_axis_size(MainAxisSize::Min)
-                        .finish(),
-                )
-            } else {
-                None
-            }
-        };
+        let header_right = self.close_button(appearance, app);
 
         let content_area: Box<dyn Element> = match self.active_view.get() {
             ToolPanelView::Roster => {
                 // 名单 = 角色区 + 群区（panel SidebarLists 的 roster 语言），文件载体为真源。
-                // panel 的列顶是搜索行（🔍 输入 ＋），这里只留名单。
+                // 搜索行已并入面板顶栏（工具带在右栏目录头行，同排不重复）。
                 let query = self.roster_query.borrow().clone();
                 let (roles, groups) = self.roster_cached(app);
                 let selected = self.selected_roster_id.borrow().clone();
@@ -1679,7 +1621,6 @@ impl View for LeftPanelView {
                     &query,
                     selected.as_deref(),
                 );
-                let search_row = self.render_search_row(appearance);
 
                 // 纵向滚动容器（panel `.ob-list{overflow-y:auto}`）：条目超出面板高度时可滑。
                 let theme = appearance.theme();
@@ -1694,45 +1635,7 @@ impl View for LeftPanelView {
                 .with_overlayed_scrollbar()
                 .finish();
 
-                Flex::column()
-                    .with_child(search_row)
-                    .with_child(Shrinkable::new(1.0, scrollable).finish())
-                    .with_main_axis_size(MainAxisSize::Max)
-                    .finish()
-            }
-            #[cfg(feature = "local_fs")]
-            ToolPanelView::ProjectExplorer => {
-                // 旧目录树视图：与右栏 Directory tab 共用同一 FileTreeView 句柄。
-                // 渲染期互斥：左栏打开且当前视图是目录树才挂载；否则返回 Empty，
-                // 让右栏（若其 Directory tab 可见）成为本帧唯一挂载方。
-                // 不能依赖 set_is_active 做挂载闸——它是 update 期同步调用，
-                // 读不到本帧的渲染状态。
-                let mounted_here = self
-                    .active_pane_group
-                    .as_ref()
-                    .and_then(|group| group.upgrade(app))
-                    .is_some_and(|group| group.as_ref(app).left_panel_open);
-                if mounted_here {
-                    if let Some(file_tree_view) = self.active_file_tree_view(app) {
-                        Shrinkable::new(
-                            1.0,
-                            Container::new(ChildView::new(&file_tree_view).finish())
-                                .with_padding_left(2.)
-                                .with_padding_right(2.)
-                                .finish(),
-                        )
-                        .finish()
-                    } else {
-                        Shrinkable::new(1.0, Container::new(Empty::new().finish()).finish())
-                            .finish()
-                    }
-                } else {
-                    Shrinkable::new(1.0, Container::new(Empty::new().finish()).finish()).finish()
-                }
-            }
-            #[cfg(not(feature = "local_fs"))]
-            ToolPanelView::ProjectExplorer => {
-                Shrinkable::new(1.0, Container::new(Empty::new().finish()).finish()).finish()
+                Shrinkable::new(1.0, scrollable).finish()
             }
             ToolPanelView::GlobalSearch { .. } => {
                 if let Some(global_search_view) = self.active_global_search_view(app) {
@@ -1752,18 +1655,14 @@ impl View for LeftPanelView {
 
         #[cfg(feature = "local_fs")]
         let panel_content = Container::new({
-            let header_left: Box<dyn Element> = match toolbelt_button_row {
-                Some(row) => row,
-                None => Flex::row().finish(),
-            };
             let header_row = Container::new(
                 ConstrainedBox::new(
                     Flex::row()
                         .with_main_axis_size(MainAxisSize::Max)
                         .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
                         .with_cross_axis_alignment(CrossAxisAlignment::Center)
-                        .with_child(Shrinkable::new(1.0, header_left).finish())
-                        .with_child(self.close_button(appearance, app))
+                        .with_child(Shrinkable::new(1.0, Flex::row().finish()).finish())
+                        .with_child(header_right)
                         .finish(),
                 )
                 .with_height(PANE_HEADER_HEIGHT)
@@ -1775,7 +1674,7 @@ impl View for LeftPanelView {
 
             Flex::column()
                 .with_child(header_row)
-                .with_child(Shrinkable::new(1.0, content_area).finish())
+                .with_child(content_area)
                 .with_main_axis_size(MainAxisSize::Max)
                 .finish()
         })
@@ -2484,72 +2383,7 @@ fn empty_hint(
     .finish()
 }
 
-/// panel `.ob-searchrow`：🔍 图标 + 过滤输入框（吃横向剩余）+ ＋ 新建按钮。
-/// 过滤实时生效（见 `roster_query`）；＋ 目前仅呈现 UI，新建落盘不在本次范围。
 impl LeftPanelView {
-    fn render_search_row(&self, appearance: &Appearance) -> Box<dyn Element> {
-        let theme = appearance.theme();
-        let icon_color = theme.sub_text_color(theme.background());
-
-        let search_icon = ConstrainedBox::new(Icon::Search.to_cuteui_icon(icon_color).finish())
-            .with_height(16.)
-            .with_width(16.)
-            .finish();
-
-        // ＋ 按钮尺寸（panel `.ob-add` 同款方块），供点击时换算菜单锚点。
-        const ADD_BUTTON_SIZE: f32 = 28.;
-        let add_button = Hoverable::new(self.roster_add_button_mouse_state.clone(), move |state| {
-            let box_ = ConstrainedBox::new(Icon::Plus.to_cuteui_icon(icon_color).finish())
-                .with_height(ADD_BUTTON_SIZE)
-                .with_width(ADD_BUTTON_SIZE);
-            let mut container = Container::new(box_.finish())
-                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)));
-            if let Some(bg) = roster_row_background(state, theme) {
-                container = container.with_background(bg);
-            }
-            container.finish()
-        })
-        .with_cursor(Cursor::PointingHand)
-        .on_click(move |ctx, app, pos| {
-            // panel SidebarLists.tsx:469：菜单左缘=按钮右缘-176、顶缘=按钮下缘+6。
-            // 点击坐标在按钮内，据此还原按钮矩形；横向再夹进窗口防溢出。
-            let menu_width = 176.;
-            let button_right = pos.x() + (ADD_BUTTON_SIZE / 2.).min(6.);
-            let button_bottom = pos.y() + (ADD_BUTTON_SIZE / 2.).min(6.);
-            let window_w = app
-                .window_ids()
-                .next()
-                .and_then(|id| app.window_bounds(&id))
-                .map(|rect| rect.size().x())
-                .unwrap_or(f32::INFINITY);
-            let max_x = (window_w - menu_width - 10.).max(10.);
-            let x = (button_right - menu_width).clamp(10., max_x);
-            ctx.dispatch_typed_action(LeftPanelAction::ShowAddMenu(Vector2F::new(
-                x,
-                button_bottom + 6.,
-            )));
-        })
-        .finish();
-
-        Container::new(
-            Flex::row()
-                .with_cross_axis_alignment(CrossAxisAlignment::Center)
-                .with_spacing(8.)
-                .with_child(search_icon)
-                .with_child(
-                    Shrinkable::new(1.0, ChildView::new(&self.roster_filter_editor).finish())
-                        .finish(),
-                )
-                .with_child(add_button)
-                .with_main_axis_size(MainAxisSize::Max)
-                .finish(),
-        )
-        .with_horizontal_padding(ROSTER_LIST_H_PADDING)
-        .with_padding_top(8.)
-        .with_padding_bottom(4.)
-        .finish()
-    }
-
     /// ＋ 新建弹层（panel AddSeatDialog/CreateGroupForm 的等价式）：覆盖名单区、点外部取消。
     /// Modal 三段式（head/body/actions）。角色走两步流程（PickAgent→PickRole→NewRoleForm），
     /// 群为单页表单（chip-toggle 成员）。真源状态在 LeftPanelView，这里只按步骤分叉渲染。
