@@ -114,10 +114,6 @@ pub enum LeftPanelEvent {
     CreateOverlayRequest(Option<EntityId>),
     /// ＋ 按钮点击：请在指定位置弹出「新建角色 / 新建群」小菜单（workspace-level Menu）。
     ShowAddMenu(Vector2F),
-    /// FileTreeView 事件转发（走 workspace 的 handle_left_panel_event → handle_file_tree_event，
-    /// 与右栏 Directory tab 同一收敛点）。
-    #[cfg(feature = "local_fs")]
-    FileTree(crate::pane_group::Event),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -632,49 +628,6 @@ impl LeftPanelView {
             view.update(ctx, |view, ctx| {
                 view.set_is_active(false, ctx);
             });
-        }
-    }
-
-    /// FileTreeView 事件 → workspace 统一收敛点（与右栏同款转发语义）。
-    #[cfg(feature = "local_fs")]
-    fn handle_file_tree_event(&mut self, event: &FileTreeEvent, ctx: &mut ViewContext<Self>) {
-        match event {
-            FileTreeEvent::FileRenamed { old_path, new_path } => {
-                ctx.emit(LeftPanelEvent::FileTree(
-                    crate::pane_group::Event::FileRenamed {
-                        old_path: old_path.clone(),
-                        new_path: new_path.clone(),
-                    },
-                ));
-            }
-            FileTreeEvent::FileDeleted { path } => {
-                ctx.emit(LeftPanelEvent::FileTree(
-                    crate::pane_group::Event::FileDeleted { path: path.clone() },
-                ));
-            }
-            FileTreeEvent::AttachAsContext { path } => ctx.emit(LeftPanelEvent::FileTree(
-                crate::pane_group::Event::AttachPathAsContext { path: path.clone() },
-            )),
-            FileTreeEvent::OpenFile {
-                path,
-                target,
-                line_col,
-            } => {
-                ctx.emit(LeftPanelEvent::OpenFileWithTarget {
-                    location: path.clone(),
-                    target: target.clone(),
-                    line_col: *line_col,
-                });
-            }
-            FileTreeEvent::CDToDirectory { path } => ctx.emit(LeftPanelEvent::FileTree(
-                crate::pane_group::Event::CDToDirectory { path: path.clone() },
-            )),
-            FileTreeEvent::OpenDirectoryInNewTab { path } => ctx.emit(LeftPanelEvent::FileTree(
-                crate::pane_group::Event::OpenDirectoryInNewTab { path: path.clone() },
-            )),
-            FileTreeEvent::AddToWorkspace { path } => ctx.emit(LeftPanelEvent::FileTree(
-                crate::pane_group::Event::AddToWorkspace { path: path.clone() },
-            )),
         }
     }
 
