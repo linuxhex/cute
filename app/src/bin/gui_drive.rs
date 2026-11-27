@@ -269,6 +269,44 @@ fn run_steps(
         rep.fail("S6b collapse from right", format!("open={closed:?}"));
     }
 
+    // S6e 共享目录树让位闸：右栏接管时切左栏视图不抢激活位；右栏收起后才反激活。
+    let pg_id = ws.read(ctx, |w, _cx| w.active_tab_pane_group().id());
+    dispatch_ws(ctx, ws, WorkspaceAction::ToggleProjectExplorer);
+    lp_action(
+        ctx,
+        window_id,
+        LeftAction::GlobalSearch {
+            entry_focus: GlobalSearchEntryFocus::Results,
+        },
+    );
+    lp_action(ctx, window_id, LeftAction::ProjectExplorer);
+    let held = cute::gui_drive_probe::file_tree_view(ctx, pg_id)
+        .map(|t| t.read(ctx, |v, _| v.probe_is_active()))
+        == Some(true);
+    dispatch_ws(ctx, ws, WorkspaceAction::ToggleProjectExplorer);
+    lp_action(
+        ctx,
+        window_id,
+        LeftAction::GlobalSearch {
+            entry_focus: GlobalSearchEntryFocus::Results,
+        },
+    );
+    lp_action(ctx, window_id, LeftAction::ProjectExplorer);
+    let released = cute::gui_drive_probe::file_tree_view(ctx, pg_id)
+        .map(|t| t.read(ctx, |v, _| v.probe_is_active()))
+        == Some(false);
+    if held && released {
+        rep.ok(
+            "S6e tree handoff gate",
+            "右栏挂载→激活位归右栏；右栏收起→工具排切视图正常让位",
+        );
+    } else {
+        rep.fail(
+            "S6e tree handoff gate",
+            format!("held(right mounted)={held} released(collapsed)={released}"),
+        );
+    }
+
     // S7 全局搜索页
     let after = lp_action(
         ctx,

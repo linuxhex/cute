@@ -154,9 +154,17 @@ mod active_view_state {
         new_view: ToolPanelView,
         ctx: &mut ViewContext<super::LeftPanelView>,
     ) {
-        // 目录树已彻底搬去右栏：只要本面板此前持有过共享 FileTreeView，切到
-        // 任何左栏视图都让出激活位（无害幂等）。
-        left_panel.deactivate_file_tree_view_for_active_pane_group(ctx);
+        // 让位闸：右栏已接管共享 FileTreeView（开着且停在 Directory tab）时不要抢它的激活位；
+        // 右栏没挂载才反激活，避免后台刷新。句柄未接线按保守=让位处理。
+        let right_mounts_tree = left_panel
+            .right_panel_view
+            .as_ref()
+            .and_then(|rp| rp.upgrade(ctx))
+            .map(|rp| rp.read(ctx, |rp, cx| rp.active_pane_group_mounts_directory(cx)))
+            .unwrap_or(false);
+        if !right_mounts_tree {
+            left_panel.deactivate_file_tree_view_for_active_pane_group(ctx);
+        }
         left_panel.active_view.0 = new_view;
         left_panel.update_button_active_states();
         ctx.notify();
@@ -189,6 +197,8 @@ pub struct LeftPanelView {
     #[doc(hidden)]
     pub toolbelt_buttons: Vec<ToolbeltButtonConfig>,
     active_pane_group: Option<WeakViewHandle<PaneGroup>>,
+    /// 右栏句柄（workspace 构造期接线）：让位闸判「右栏是否接管共享目录树」。
+    right_panel_view: Option<WeakViewHandle<super::right_panel::RightPanelView>>,
     #[cfg_attr(not(feature = "local_fs"), allow(dead_code))]
     working_directories_model: ModelHandle<WorkingDirectoriesModel>,
     is_agent_management_view_open: bool,
@@ -387,6 +397,7 @@ impl LeftPanelView {
             active_view: active_view_state::new(active_view),
             toolbelt_buttons,
             active_pane_group: None,
+            right_panel_view: None,
             working_directories_model,
             is_agent_management_view_open: false,
             panel_position: super::PanelPosition::Left,
@@ -689,6 +700,14 @@ impl LeftPanelView {
             .and_then(|pane_group| pane_group.upgrade(app))
             .map(|pane_group| pane_group.as_ref(app).left_panel_open)
             .unwrap_or(false)
+    }
+
+    /// 注入右栏句柄（workspace 构造期一次性接线）：共享目录树让位闸用。
+    pub(crate) fn set_right_panel_view(
+        &mut self,
+        right_panel: &ViewHandle<super::right_panel::RightPanelView>,
+    ) {
+        self.right_panel_view = Some(right_panel.downgrade());
     }
 
     pub fn restore_active_view_from_snapshot(

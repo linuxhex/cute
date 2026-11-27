@@ -553,6 +553,16 @@ impl RightPanelView {
         self.active_tab.get() == RightPanelActiveView::Directory
     }
 
+    /// 右栏是否正在挂载共享 FileTreeView（开着 + 停在 Directory tab）：
+    /// 左栏工具排切视图时的让位闸判据。
+    pub fn active_pane_group_mounts_directory(&self, app: &AppContext) -> bool {
+        self.active_pane_group
+            .as_ref()
+            .map(|pane_group| pane_group.as_ref(app).right_panel_open)
+            .unwrap_or(false)
+            && self.active_tab_is_directory()
+    }
+
     /// 注入左栏面板句柄（workspace 构造期一次性接线）。
     pub(crate) fn set_left_panel_view(
         &mut self,

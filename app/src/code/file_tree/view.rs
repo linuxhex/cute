@@ -351,6 +351,12 @@ impl FileTreeView {
         self.is_active
     }
 
+    /// 探测用（gui_drive 让位闸断言）：当前是否持有激活位。
+    #[doc(hidden)]
+    pub fn probe_is_active(&self) -> bool {
+        self.is_active()
+    }
+
     #[cfg(not(feature = "local_fs"))]
     fn is_active(&self) -> bool {
         true

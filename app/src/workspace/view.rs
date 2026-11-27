@@ -2709,6 +2709,10 @@ impl Workspace {
         right_panel_view.update(ctx, |rp, _| {
             rp.set_left_panel_view(&left_panel_view);
         });
+        // 反向接线：左栏切视图时按「右栏是否接管共享目录树」决定让位闸。
+        left_panel_view.update(ctx, |lp, _| {
+            lp.set_right_panel_view(&right_panel_view);
+        });
         ctx.subscribe_to_view(&right_panel_view, |me, _, event, ctx| {
             me.handle_right_panel_event(event, ctx);
         });
