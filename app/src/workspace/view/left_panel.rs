@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
@@ -261,6 +261,8 @@ pub struct LeftPanelView {
     probe_unread_override: RefCell<RosterUnread>,
     /// 上次渲染的虚拟组头计数（未读总数, 等待数）：驱动断言用。
     roster_head_counts: RefCell<(usize, usize)>,
+    /// headless 驱动开关：`probe_seed_activity` 盖过戳后置真，渲染期直算对账腿生效。
+    probe_force_activity_chain: Cell<bool>,
     /// 各面板「上轮可见时刻」（terminal view id → 最后 paint 时间）：逐帧采样
     /// `Block::last_painted_at` 的基线。headless 驱动无真实 paint → 恒 None → 计数诚实为 0。
     panel_seen_at: RefCell<HashMap<EntityId, chrono::DateTime<chrono::Local>>>,
@@ -477,6 +479,7 @@ impl LeftPanelView {
             roster_unread: RefCell::new(HashMap::new()),
             probe_unread_override: RefCell::new(HashMap::new()),
             roster_head_counts: RefCell::new((0, 0)),
+            probe_force_activity_chain: Cell::new(false),
             panel_seen_at: RefCell::new(HashMap::new()),
             #[cfg(feature = "local_fs")]
             close_button_mouse_state: Default::default(),
@@ -970,6 +973,64 @@ impl LeftPanelView {
     #[doc(hidden)]
     pub fn probe_unread(&self, id: &str) -> usize {
         self.roster_unread.borrow().get(id).copied().unwrap_or(0)
+    }
+
+    /// headless 驱动强制采样：无真实 paint 时把 `panel_seen_at` 基线回拨并盖一个
+    /// 「本轮 paint」戳，让 `refresh_unread` 的未读采样走真实分支（活动>基线→计数、
+    /// 可见→清零推进基线）。count==0 即抹掉注入值并把基线推过活动时间。
+    /// 仅 `probe_force_activity_chain` 为真时生效；真实 GUI 渲染不经过这里。
+    #[doc(hidden)]
+    pub fn probe_seed_activity(
+        &mut self,
+        app: &mut AppContext,
+        terminal_view_id: EntityId,
+        activity_offset_secs: i64,
+        count: usize,
+    ) -> Option<usize> {
+        use crate::terminal::cli_agent_sessions::CLIAgentSessionsModel;
+        let model = CLIAgentSessionsModel::as_ref(app);
+        let (agent_key, session_id) = model
+            .all_sessions_with_ids()
+            .find(|(id, _)| *id == terminal_view_id)
+            .map(|(_, s)| {
+                (
+                    s.agent.to_serialized_name(),
+                    s.session_context.session_id.clone(),
+                )
+            })?;
+        // 借模型 Arc 直接盖戳（与渲染期采样同一对象）：panel_terminal_model 按 id
+        // 全窗口扫描，不依赖驱动传入的 window_id。
+        let model_arc = Self::panel_terminal_model(app, terminal_view_id)?;
+        self.probe_force_activity_chain.set(true);
+        {
+            let mut guard = model_arc.lock();
+            let block = guard.block_list_mut().active_block_mut();
+            // 活动 = 末块 completed_ts 现在时；paint = 末块 last_painted_at 回拨到活动之前
+            // （采样语义「面板本轮刚画过」由 panel_seen_at 基线单独表达）。
+            block.override_completed_ts(chrono::Local::now());
+            block.update_last_painted_at(
+                chrono::Local::now() - chrono::Duration::seconds(activity_offset_secs),
+            );
+        }
+        if count > 0 {
+            // 基线回拨到「活动之前」→ 采样判为未读。
+            self.panel_seen_at.borrow_mut().insert(
+                terminal_view_id,
+                chrono::Local::now() - chrono::Duration::seconds(activity_offset_secs + 1),
+            );
+        } else {
+            // 清零腿：注入值摘掉后，基线推到「活动之后」→ 采样不再计数。
+            self.probe_unread_override.borrow_mut().remove(&agent_key);
+            if let Some(sid) = &session_id {
+                self.probe_unread_override
+                    .borrow_mut()
+                    .remove(&format!("{agent_key}::{sid}"));
+            }
+            self.panel_seen_at
+                .borrow_mut()
+                .insert(terminal_view_id, chrono::Local::now());
+        }
+        Some(count)
     }
 
     /// headless 驱动探测：上次渲染的虚拟组头计数（未读总数, 等待数）。

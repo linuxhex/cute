@@ -2427,6 +2427,103 @@ pub mod gui_drive_probe {
         Some(lp.read(ctx, |lp, _| lp.probe_roster_head()))
     }
 
+    /// headless 驱动造数：种一条带真视图与给定状态的会话（terminal view id 回传，
+    /// 供 `probe_seed_activity` 定位同一块）。status_blocked=true → Blocked(waiting)，
+    /// false → InProgress(working)；session_id 决定 `{agent}::{sid}` 认领键。
+    #[doc(hidden)]
+    pub fn seed_probe_session_full(
+        ctx: &mut AppContext,
+        window_id: WindowId,
+        agent_key: &str,
+        status_blocked: bool,
+        session_id: Option<&str>,
+    ) -> Option<cuteui::EntityId> {
+        use crate::terminal::cli_agent_sessions::{
+            CLIAgentInputState, CLIAgentSession, CLIAgentSessionContext, CLIAgentSessionStatus,
+            CLIAgentSessionsModel,
+        };
+        let agent = crate::terminal::CLIAgent::from_serialized_name(agent_key);
+        if agent.to_serialized_name() != agent_key {
+            return None;
+        }
+        let tv = ctx
+            .views_of_type::<crate::terminal::TerminalView>(window_id)?
+            .into_iter()
+            .next()?;
+        let terminal_view_id = tv.id();
+        let model: cuteui::ModelHandle<CLIAgentSessionsModel> =
+            ctx.models_of_type().into_iter().next()?;
+        model.update(ctx, |m, cx| {
+            m.set_session(
+                terminal_view_id,
+                CLIAgentSession {
+                    agent,
+                    status: if status_blocked {
+                        CLIAgentSessionStatus::Blocked {
+                            message: Some("驱动：等待授权".to_owned()),
+                        }
+                    } else {
+                        CLIAgentSessionStatus::InProgress
+                    },
+                    session_context: CLIAgentSessionContext {
+                        session_id: session_id.map(str::to_owned),
+                        ..Default::default()
+                    },
+                    input_state: CLIAgentInputState::Closed,
+                    should_auto_toggle_input: false,
+                    listener: None,
+                    plugin_version: None,
+                    remote_host: None,
+                    draft_text: None,
+                    custom_command_prefix: None,
+                    probe_block: None,
+                    detected_at: std::time::SystemTime::now(),
+                },
+                cx,
+            );
+        });
+        Some(terminal_view_id)
+    }
+
+    /// headless 驱动造数：对某会话面板强制走真实未读采样链（盖 completed_ts /
+    /// last_painted_at 戳并调基线）。count==0 为清零腿。
+    #[doc(hidden)]
+    pub fn probe_seed_activity(
+        ctx: &mut AppContext,
+        window_id: WindowId,
+        terminal_view_id: cuteui::EntityId,
+        activity_offset_secs: i64,
+        count: usize,
+    ) -> Option<usize> {
+        let lp = left_panel_view(ctx, window_id)?;
+        lp.update(ctx, |lp, app| {
+            lp.probe_seed_activity(app, terminal_view_id, activity_offset_secs, count)
+        })
+    }
+
+    /// headless 驱动对账：按「{agent}::{key}」序列化名扫在册会话的 mood
+    /// （0=idle 1=working 2=waiting）——与 `agent_session_mood` 同判据。
+    #[doc(hidden)]
+    pub fn probe_session_mood_by_key(ctx: &AppContext, key: &str) -> u8 {
+        use crate::terminal::cli_agent_sessions::{CLIAgentSessionStatus, CLIAgentSessionsModel};
+        let Some(model): Option<cuteui::ModelHandle<CLIAgentSessionsModel>> =
+            ctx.models_of_type().into_iter().next()
+        else {
+            return 0;
+        };
+        model.read(ctx, |m, _| {
+            m.all_sessions()
+                .filter(|s| s.agent.to_serialized_name() == key)
+                .map(|s| match s.status {
+                    CLIAgentSessionStatus::InProgress => 1u8,
+                    CLIAgentSessionStatus::Blocked { .. } => 2,
+                    CLIAgentSessionStatus::Success => 0,
+                })
+                .max()
+                .unwrap_or(0)
+        })
+    }
+
     /// headless 驱动造数：往 roster 群缓存注入一个测试群（含给定成员 key），
     /// 让「群行点击 → 绑定活跃会话」正向链可在驱动里实测。仅 gui_drive 使用。
     pub fn seed_probe_group(

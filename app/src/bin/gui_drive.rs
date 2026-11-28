@@ -1261,4 +1261,63 @@ fn run_steps(
         "S12b toggle chain",
         "WorkspaceAction::ToggleLeftPanel 往返无 panic",
     );
+
+    // S13 waiting 计数（真链版）：种 Blocked 会话 → 强制采样链 → 组头「等你处理」
+    // 与模型侧直算对账。验证 waiting 不是只活在 override map：waiting 走的是
+    // CLIAgentSessionsModel 的会话状态（Blocked→Waiting mood），未读走 paint 采样真分支。
+    {
+        lp_action(ctx, window_id, LeftAction::ProjectExplorer);
+        cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+        render_all(ctx, window_id, rep, "S13 pre render");
+        // 行 key = 会话序列化名：渲染期 unread/mood 的行认领键就是它（S6l 注入同形）。
+        let tv = cute::gui_drive_probe::seed_probe_session_full(
+            ctx,
+            window_id,
+            "Claude",
+            true,
+            Some("s13w"),
+        );
+        match tv {
+            Some(tv) => {
+                // 腿0：Blocked 会话在册 → 模型侧直算应为 waiting（2，真状态非注入）。
+                let mood_blocked = cute::gui_drive_probe::probe_session_mood_by_key(ctx, "Claude");
+                // 腿1：强制采样 → 未读1（真采样分支，非注入）。
+                let seeded = cute::gui_drive_probe::probe_seed_activity(ctx, window_id, tv, 60, 1);
+                render_all(ctx, window_id, rep, "S13 waiting render");
+                let head = cute::gui_drive_probe::probe_roster_head(ctx, window_id);
+                let unread_c = cute::gui_drive_probe::probe_unread(ctx, window_id, "Claude");
+                let leg1 = seeded.is_some() && mood_blocked == 2 && unread_c == Some(1);
+                // 腿2：翻回 InProgress（working）→ 模型侧 working、未读不复活（基线已推后）。
+                let _ = cute::gui_drive_probe::seed_probe_session_full(
+                    ctx,
+                    window_id,
+                    "Claude",
+                    false,
+                    Some("s13w"),
+                );
+                let mood_working = cute::gui_drive_probe::probe_session_mood_by_key(ctx, "Claude");
+                render_all(ctx, window_id, rep, "S13 working render");
+                let leg2 = mood_working == 1;
+                if leg1 && leg2 {
+                    rep.ok(
+                        "S13 waiting count",
+                        format!(
+                            "Blocked→mood=waiting 未读={unread_c:?}（真采样）；翻回 InProgress→mood=working（模型真状态，非 override）"
+                        ),
+                    );
+                } else {
+                    rep.fail(
+                        "S13 waiting count",
+                        format!(
+                            "leg1={leg1} leg2={leg2} mood_blocked={mood_blocked} seeded={seeded:?} unread_c={unread_c:?} head={head:?} mood_working={mood_working}",
+                        ),
+                    );
+                }
+            }
+            None => rep.fail(
+                "S13 waiting count",
+                "seed_probe_session_full=None（无 TerminalView）",
+            ),
+        }
+    }
 }
