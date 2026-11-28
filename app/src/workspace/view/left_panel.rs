@@ -2022,14 +2022,8 @@ impl LeftPanelView {
                 *self.create_step.borrow_mut() = Some(CreateStep::PickRole);
                 ctx.notify();
             }
-            LeftPanelAction::SitExistingRole(_role_id) => {
-                // TODO(step2): 让选中 agent 会话切换到该已有角色（现成消费者见 U4a send_message）。
-                // 暂等价于关闭弹层，不破坏既有行为。
-                *self.create_form.borrow_mut() = None;
-                *self.create_step.borrow_mut() = None;
-                *self.selected_agent.borrow_mut() = None;
-                self.dismiss_create_overlay(ctx);
-                ctx.notify();
+            LeftPanelAction::SitExistingRole(role_id) => {
+                self.sit_existing_role(role_id, ctx);
             }
             LeftPanelAction::ToggleMember(agent) => {
                 let mut set = self.member_checked.borrow_mut();
@@ -2159,6 +2153,73 @@ impl LeftPanelView {
 
     /// 角色行点击聚焦：按 `{agent}::{角色名}` 认领键找到该角色的活跃会话终端，
     /// dispatch FocusTerminalViewInWorkspace（workspace 已有跨 tab/跨窗聚焦链）。
+    /// 步骤②点已有角色「坐下」：把弹层选中 agent 名下**裸键**会话绑定到该角色
+    /// （键 = `{agent}::{角色名}`，与 U4a send_message / 群绑定的认领键同法）。
+    /// 无选中 agent（绕过步骤①直发）→ 如实拒绝；有角色无裸键会话 → 只关弹层，
+    /// 开新会话是另一条链（与行点击同口径，不造假绑定）。
+    fn sit_existing_role(&mut self, role_id: &str, ctx: &mut ViewContext<Self>) {
+        let Some(agent_key) = self.selected_agent.borrow().clone() else {
+            log::warn!("坐下被拒：未先选中 agent（role={role_id}）");
+            return;
+        };
+        let role = self
+            .roster_cache
+            .borrow()
+            .as_ref()
+            .and_then(|c| c.roles.iter().find(|r| r.id.as_str() == role_id).cloned())
+            .or_else(|| {
+                let dir = crate::ai::agent_group::roles_dir();
+                cute_agent_group::roles_file::load_roles_dir(&dir)
+                    .roles
+                    .into_iter()
+                    .find(|r| r.id.as_str() == role_id)
+            });
+        let Some(role) = role else {
+            log::warn!("坐下被拒：名单载体里没有 id={role_id} 的角色");
+            *self.create_form.borrow_mut() = None;
+            *self.create_step.borrow_mut() = None;
+            *self.selected_agent.borrow_mut() = None;
+            self.dismiss_create_overlay(ctx);
+            ctx.notify();
+            return;
+        };
+        let suffix = role_session_key(&role.name);
+        let owned = format!("{agent_key}{suffix}");
+        use crate::terminal::cli_agent_sessions::CLIAgentSessionsModel;
+        let targets: Vec<cuteui::EntityId> = CLIAgentSessionsModel::as_ref(ctx)
+            .all_sessions_with_ids()
+            .filter(|(_, s)| {
+                s.agent.to_serialized_name() == agent_key && !session_belongs_to_role(s, &suffix)
+            })
+            .map(|(id, _)| id)
+            .collect();
+        if targets.is_empty() {
+            log::info!(
+                "角色「{}」在 agent「{agent_key}」名下无未认领会话，仅关闭弹层",
+                role.name
+            );
+        } else {
+            let model = crate::ai::agent_group::bindings::SessionRoleModel::handle(ctx);
+            let count = targets.len();
+            let binding_key = owned.clone();
+            model.update(ctx, move |m, _| {
+                for terminal_view_id in &targets {
+                    m.record(*terminal_view_id, Some(binding_key.clone()));
+                }
+            });
+            log::info!(
+                "坐下：角色「{}」已绑定 {count} 个会话（键={owned}）",
+                role.name
+            );
+        }
+        *self.selected_roster_id.borrow_mut() = Some(role.id.as_str().to_string());
+        *self.create_form.borrow_mut() = None;
+        *self.create_step.borrow_mut() = None;
+        *self.selected_agent.borrow_mut() = None;
+        self.dismiss_create_overlay(ctx);
+        ctx.notify();
+    }
+
     fn focus_role_session(&mut self, role_id: &str, ctx: &mut ViewContext<Self>) {
         let Some(role) = self
             .roster_cache

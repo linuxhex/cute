@@ -2000,6 +2000,30 @@ pub mod gui_drive_probe {
         }))
     }
 
+    /// headless 驱动探测：某 agent 名下**裸键**（未被 `::角色` 认领）会话的 id 列表。
+    /// 「坐下」绑定回读用——直接扫模型，不依赖渲染快照。
+    #[doc(hidden)]
+    pub fn bare_session_ids(ctx: &AppContext, agent_key: &str) -> Vec<cuteui::EntityId> {
+        use crate::terminal::cli_agent_sessions::CLIAgentSessionsModel;
+        let models: Vec<cuteui::ModelHandle<CLIAgentSessionsModel>> = ctx.models_of_type();
+        let Some(model) = models.into_iter().next() else {
+            return Vec::new();
+        };
+        model.read(ctx, |m, _| {
+            m.all_sessions_with_ids()
+                .filter(|(_, s)| {
+                    s.agent.to_serialized_name() == agent_key
+                        && !s
+                            .session_context
+                            .project
+                            .as_deref()
+                            .is_some_and(|p| p.contains("::"))
+                })
+                .map(|(id, _)| id)
+                .collect()
+        })
+    }
+
     /// headless 驱动造数：把「agent key + cwd」伪装成一条活跃 CLI 会话塞进
     /// CLIAgentSessionsModel，让群绑定正向链（RosterRowClicked → bind_group_to_sessions）
     /// 在驱动里可被实测。仅 gui_drive 使用。
@@ -2297,6 +2321,13 @@ pub mod gui_drive_probe {
     pub fn probe_group_ws_exists(ctx: &AppContext, window_id: WindowId) -> bool {
         use crate::workspace::view::Workspace;
         ctx.root_view::<Workspace>(window_id).is_some()
+    }
+
+    /// headless 驱动探测：新建弹层当前是否挂载（坐下/取消后应关闭）。
+    #[doc(hidden)]
+    pub fn probe_create_overlay_open(ctx: &AppContext, window_id: WindowId) -> Option<bool> {
+        let ws = ctx.root_view::<crate::workspace::Workspace>(window_id)?;
+        Some(ws.read(ctx, |w, _| w.probe_left_panel_overlay_open()))
     }
 
     /// headless 驱动探测：某角色名对应的文件载体 id（走 AppContext 数据目录）。

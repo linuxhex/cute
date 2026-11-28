@@ -5489,6 +5489,12 @@ impl Workspace {
         self.show_left_panel_row_menu.map(|p| (p.x(), p.y()))
     }
 
+    /// 驱动探测：左栏新建弹层是否挂载。
+    #[doc(hidden)]
+    pub fn probe_left_panel_overlay_open(&self) -> bool {
+        self.left_panel_create_overlay.is_some()
+    }
+
     #[doc(hidden)]
     pub fn probe_row_menu_item_count(&self, ctx: &AppContext) -> usize {
         self.left_panel_row_menu.read(ctx, |m, _| m.items_len())

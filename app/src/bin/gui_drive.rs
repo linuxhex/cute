@@ -1045,6 +1045,77 @@ fn run_steps(
         }
     }
 
+    // S6q 坐下链（SitExistingRole step2）：种角色档 + 裸键会话 → OpenCreate→选 agent
+    // →点已有角色 = 绑定键 {agent}::{角色名} 进 SessionRoleModel、弹层关闭；
+    // 未先选 agent 直发 = 如实拒绝不造绑。
+    {
+        let seed = cute::gui_drive_probe::seed_role_on_disk(
+            "gui驱动角色S6q",
+            "坐下链验收",
+            "你是驱动验收用的临时角色。",
+        );
+        if let Some((rid, path)) = seed.as_ref() {
+            let rid = rid.clone();
+            cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+            render_all(ctx, window_id, rep, "S6q seed render");
+            let bare_seeded =
+                cute::gui_drive_probe::seed_probe_session(ctx, "Claude", "/tmp/probe-s6q");
+            let bare_ids = cute::gui_drive_probe::bare_session_ids(ctx, "Claude");
+            let before = cute::gui_drive_probe::session_role_bindings(ctx).map(|(_, k)| k);
+            // 负例：未选 agent 直接坐下 → 拒绝，不动弹层状态也不写绑定。
+            lp_action(ctx, window_id, LeftAction::SitExistingRole(rid.clone()));
+            let neg_keys = cute::gui_drive_probe::session_role_bindings(ctx).map(|(_, k)| k);
+            let rejected = neg_keys == before;
+            // 正例：走完整两步流程。
+            lp_action(ctx, window_id, LeftAction::OpenCreate);
+            lp_action(
+                ctx,
+                window_id,
+                LeftAction::PickAgentForCreate("Claude".into()),
+            );
+            lp_action(ctx, window_id, LeftAction::SitExistingRole(rid.clone()));
+            render_all(ctx, window_id, rep, "S6q sit render");
+            let keys = cute::gui_drive_probe::session_role_bindings(ctx).map(|(_, k)| k);
+            let bound = keys
+                .as_ref()
+                .is_some_and(|k| k.iter().any(|x| x == "Claude::gui驱动角色S6q"));
+            let overlay_closed =
+                !cute::gui_drive_probe::probe_create_overlay_open(ctx, window_id).unwrap_or(true);
+            if bare_seeded && !bare_ids.is_empty() && rejected && bound && overlay_closed {
+                rep.ok(
+                    "S6q sit existing role",
+                    "两步坐下：裸键会话按 {agent}::{角色名} 绑定落模型、弹层关闭；未选 agent 如实拒绝",
+                );
+            } else {
+                rep.fail(
+                    "S6q sit existing role",
+                    format!("bare={bare_seeded} ids={:?} rejected={rejected} keys={keys:?} overlay_closed={overlay_closed}", bare_ids.len()),
+                );
+            }
+            let _ = std::fs::remove_file(path);
+            let dir = cute_core::paths::data_dir()
+                .join("agent_group")
+                .join("roles");
+            if let Ok(rd) = std::fs::read_dir(&dir) {
+                for e in rd.filter_map(|e| e.ok()) {
+                    let name = e.file_name().to_string_lossy().to_string();
+                    if name.contains("--")
+                        && rid.chars().take(8).collect::<String>().as_str()
+                            == name
+                                .split("--")
+                                .nth(1)
+                                .unwrap_or("")
+                                .trim_end_matches(".md")
+                    {
+                        let _ = std::fs::remove_file(e.path());
+                    }
+                }
+            }
+        } else {
+            rep.fail("S6q sit existing role", format!("seed={seed:?}"));
+        }
+    }
+
     // S7 全局搜索页
     let after = lp_action(
         ctx,
