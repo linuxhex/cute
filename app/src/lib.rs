@@ -2152,6 +2152,26 @@ pub mod gui_drive_probe {
         }))
     }
 
+    /// headless 驱动：注入某行的未读计数（headless 无真实 paint，走不了渲染期采样）。
+    #[doc(hidden)]
+    pub fn probe_set_unread(
+        ctx: &mut AppContext,
+        window_id: WindowId,
+        id: &str,
+        count: usize,
+    ) -> Option<bool> {
+        let lp = left_panel_view(ctx, window_id)?;
+        lp.update(ctx, |lp, _| lp.probe_set_unread(id, count));
+        Some(true)
+    }
+
+    /// headless 驱动探测：某行当前未读计数。
+    #[doc(hidden)]
+    pub fn probe_unread(ctx: &AppContext, window_id: WindowId, id: &str) -> Option<usize> {
+        let lp = left_panel_view(ctx, window_id)?;
+        Some(lp.read(ctx, |lp, _| lp.probe_unread(id)))
+    }
+
     /// headless 驱动造数：往 roster 群缓存注入一个测试群（含给定成员 key），
     /// 让「群行点击 → 绑定活跃会话」正向链可在驱动里实测。仅 gui_drive 使用。
     pub fn seed_probe_group(

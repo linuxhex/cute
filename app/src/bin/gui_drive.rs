@@ -588,6 +588,43 @@ fn run_steps(
         );
     }
 
+    // S6l 未读角标（panel unreadOf 等价）：headless 无真实 paint，计数走测试面注入；
+    // 验证注入→渲染链路通、清零即消失。
+    {
+        let ka = cute::gui_drive_probe::seed_group_on_disk(
+            "gui驱动群S6la",
+            "/tmp/probe-proj",
+            &["Claude"],
+        );
+        if let Some((gid, path)) = ka.as_ref() {
+            let gid = gid.clone();
+            lp_action(ctx, window_id, LeftAction::ProjectExplorer);
+            cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+            render_all(ctx, window_id, rep, "S6l seed render");
+            let zero_ok = cute::gui_drive_probe::probe_unread(ctx, window_id, &gid) == Some(0);
+            let _ = cute::gui_drive_probe::probe_set_unread(ctx, window_id, &gid, 3);
+            render_all(ctx, window_id, rep, "S6l badge render");
+            let shown = cute::gui_drive_probe::probe_unread(ctx, window_id, &gid) == Some(3);
+            let _ = cute::gui_drive_probe::probe_set_unread(ctx, window_id, &gid, 0);
+            render_all(ctx, window_id, rep, "S6l clear render");
+            let cleared = cute::gui_drive_probe::probe_unread(ctx, window_id, &gid) == Some(0);
+            if zero_ok && shown && cleared {
+                rep.ok(
+                    "S6l unread badge",
+                    format!("{gid} 未读链：基线0 → 注入3 → 清零0（headless 采样诚实为 0）"),
+                );
+            } else {
+                rep.fail(
+                    "S6l unread badge",
+                    format!("zero_ok={zero_ok} shown={shown} cleared={cleared}"),
+                );
+            }
+            let _ = std::fs::remove_file(path);
+        } else {
+            rep.fail("S6l unread badge", format!("seed={ka:?}"));
+        }
+    }
+
     // S7 全局搜索页
     let after = lp_action(
         ctx,

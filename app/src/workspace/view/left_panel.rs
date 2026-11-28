@@ -235,6 +235,13 @@ pub struct LeftPanelView {
     /// 名单缓存：避免每帧全量读盘。`None` = 未加载或已失效，渲染时命中则复用、
     /// 未命中才 `load_roster` 并回填；文件变更/增删后由 `invalidate_roster_cache` 置空。
     roster_cache: RefCell<Option<RosterCache>>,
+    /// 未读计数（key = 行 id）：见 [`RosterUnread`]。渲染期同步刷新，不依赖 roster 文件缓存。
+    roster_unread: RefCell<RosterUnread>,
+    /// 测试面注入的未读数（headless 无 paint、采样恒 0 时的显式来源）；渲染期并入。
+    probe_unread_override: RefCell<RosterUnread>,
+    /// 各面板「上轮可见时刻」（terminal view id → 最后 paint 时间）：逐帧采样
+    /// `Block::last_painted_at` 的基线。headless 驱动无真实 paint → 恒 None → 计数诚实为 0。
+    panel_seen_at: RefCell<HashMap<EntityId, chrono::DateTime<chrono::Local>>>,
     #[cfg(feature = "local_fs")]
     close_button_mouse_state: MouseStateHandle,
     /// ＋ 新建弹层当前形态（panel AddSeatDialog/CreateGroupForm 的等价式）。
@@ -292,6 +299,12 @@ struct RosterCache {
     /// roles_dir/groups_dir 各自的最新 mtime（秒），用于低成本判定是否需要重读。
     fingerprint: ((Option<i64>, usize), (Option<i64>, usize)),
 }
+
+/// 未读计数缓存（key = 行 id）：数据源 = 「会话最近一次有活动晚于该面板上轮可见时刻」。
+/// headless 驱动没有真实 paint，`last_painted_at` 恒 `None`，此 map 即测试面注入点
+/// （`probe_set_unread`）；真实 GUI 下由渲染期刷新。独立于 roster 文件缓存：
+/// 名单文件不变时未读数也要逐帧更新。
+type RosterUnread = HashMap<String, usize>;
 
 fn toolbelt_tooltip_keybinding(binding_names: &[&'static str], app: &AppContext) -> Option<String> {
     let mut parts = Vec::new();
@@ -433,6 +446,9 @@ impl LeftPanelView {
             roster_order: RefCell::new(load_roster_order()),
             roster_visible_keys: RefCell::new(Vec::new()),
             roster_cache: RefCell::new(None),
+            roster_unread: RefCell::new(HashMap::new()),
+            probe_unread_override: RefCell::new(HashMap::new()),
+            panel_seen_at: RefCell::new(HashMap::new()),
             #[cfg(feature = "local_fs")]
             close_button_mouse_state: Default::default(),
             create_form: RefCell::new(None),
@@ -896,6 +912,126 @@ impl LeftPanelView {
     #[doc(hidden)]
     pub fn probe_roster_visible_keys(&self) -> Vec<String> {
         self.roster_visible_keys.borrow().clone()
+    }
+
+    /// headless 驱动探测：注入未读计数（headless 无真实 paint，走不了渲染期采样）。
+    /// 注入值记在 `probe_unread_override`，渲染期采样会并入它（不覆盖），
+    /// 这样「注入 → render → 角标在」与真实 GUI 的显示链是同一条。
+    #[doc(hidden)]
+    pub fn probe_set_unread(&mut self, id: &str, count: usize) {
+        if count == 0 {
+            self.probe_unread_override.borrow_mut().remove(id);
+        } else {
+            self.probe_unread_override
+                .borrow_mut()
+                .insert(id.to_string(), count);
+        }
+    }
+
+    /// headless 驱动探测：某行当前未读计数。
+    #[doc(hidden)]
+    pub fn probe_unread(&self, id: &str) -> usize {
+        self.roster_unread.borrow().get(id).copied().unwrap_or(0)
+    }
+
+    /// 渲染期未读刷新（panel `unreadOf` 的等价式）：某行名下会话「最近一次有活动」晚于
+    /// 该面板上轮可见时刻 → 计 1 条未读。数据源全部现成：活动 = 末块 `completed_ts`
+    /// （agent 每轮输出完成即盖戳），可见 = `Block::last_painted_at`（仅真实绘制时更新）。
+    /// headless 驱动没有 paint → `last_painted_at` 恒 None → 不计数、不伪造；
+    /// 测试面走 `probe_set_unread`。采样写的是 RefCell（内部可变性），故 `&self` 可调。
+    fn refresh_unread(&self, app: &AppContext) {
+        use crate::terminal::cli_agent_sessions::CLIAgentSessionsModel;
+        let model = CLIAgentSessionsModel::as_ref(app);
+        // 面板 → 行 key 集合（agent 键 + `{agent}::{session_id}`；角色行按 ::后缀认领）。
+        let mut keys_by_panel: HashMap<EntityId, Vec<String>> = HashMap::new();
+        for (terminal_view_id, session) in model.all_sessions_with_ids() {
+            let agent_key = session.agent.to_serialized_name();
+            let keys = keys_by_panel.entry(terminal_view_id).or_default();
+            if !keys.contains(&agent_key) {
+                keys.push(agent_key.clone());
+            }
+            if let Some(sid) = &session.session_context.session_id {
+                let full = format!("{agent_key}::{sid}");
+                if !keys.contains(&full) {
+                    keys.push(full);
+                }
+            }
+        }
+        let mut unread: RosterUnread = HashMap::new();
+        {
+            let mut seen = self.panel_seen_at.borrow_mut();
+            for (terminal_view_id, keys) in keys_by_panel {
+                let last_paint = Self::panel_last_painted(app, terminal_view_id);
+                let baseline = seen.get(&terminal_view_id).copied().unwrap_or_else(|| {
+                    use chrono::TimeZone;
+                    chrono::Local.timestamp(0, 0)
+                });
+                if let Some(paint) = last_paint {
+                    seen.insert(terminal_view_id, paint);
+                }
+                // 面板可见时即视为已读清零（panel SEEN_KEY 语义）：不再计数，基线推进。
+                let Some(_visible) = last_paint else { continue };
+                let activity = Self::panel_terminal_model(app, terminal_view_id)
+                    .and_then(|m| Self::session_last_activity(&m));
+                if let Some(activity) = activity {
+                    if activity > baseline {
+                        for key in keys {
+                            *unread.entry(key).or_insert(0) += 1;
+                        }
+                    }
+                }
+            }
+        }
+        // 测试面注入值并入（真实 GUI 下 override 恒空，不影响采样结果）。
+        for (key, count) in self.probe_unread_override.borrow().iter() {
+            *unread.entry(key.clone()).or_insert(0) += count;
+        }
+        *self.roster_unread.borrow_mut() = unread;
+    }
+
+    /// 面板终端模型句柄。
+    fn panel_terminal_model(
+        app: &AppContext,
+        terminal_view_id: EntityId,
+    ) -> Option<std::sync::Arc<parking_lot::FairMutex<crate::terminal::TerminalModel>>> {
+        for window_id in app.window_ids() {
+            if let Some(handle) =
+                app.view_with_id::<crate::terminal::TerminalView>(window_id, terminal_view_id)
+            {
+                return Some(handle.read(app, |view, _| view.model.clone()));
+            }
+        }
+        None
+    }
+
+    /// 会话最近活动时间：其终端模型末块的输出完成时刻（agent 每轮输出收尾盖戳）。
+    fn session_last_activity(
+        model: &std::sync::Arc<parking_lot::FairMutex<crate::terminal::TerminalModel>>,
+    ) -> Option<chrono::DateTime<chrono::Local>> {
+        let guard = model.lock();
+        let completed = guard.block_list().active_block().completed_ts()?;
+        Some(*completed)
+    }
+
+    /// 面板最后可见时刻：取该终端当前活跃块的 `last_painted_at`。
+    fn panel_last_painted(
+        app: &AppContext,
+        terminal_view_id: EntityId,
+    ) -> Option<chrono::DateTime<chrono::Local>> {
+        for window_id in app.window_ids() {
+            if let Some(handle) =
+                app.view_with_id::<crate::terminal::TerminalView>(window_id, terminal_view_id)
+            {
+                return handle.read(app, |view, _| {
+                    view.model
+                        .lock()
+                        .block_list()
+                        .active_block()
+                        .last_painted_at()
+                });
+            }
+        }
+        None
     }
 
     /// 目录指纹：取 roles_dir/groups_dir 下 `.md` 的最新 mtime（秒）+ 文件数。
@@ -1899,8 +2035,12 @@ impl View for LeftPanelView {
                 // 搜索行已并入面板顶栏（工具带在右栏目录头行，同排不重复）。
                 let query = self.roster_query.borrow().clone();
                 let (roles, groups, group_errors) = self.roster_cached(app);
+                // 未读采样先于 clone（渲染期快照，panel unreadOf 等价）。render 是 &self，
+                // 采样写的是两个 RefCell（内部可变性），经视图句柄的 mut 借用进入。
+                self.refresh_unread(app);
                 let selected = self.selected_roster_id.borrow().clone();
                 let mut visible_keys = Vec::new();
+                let unread = self.roster_unread.borrow().clone();
                 let roster = render_roster(
                     &roles,
                     &groups,
@@ -1914,6 +2054,7 @@ impl View for LeftPanelView {
                         order: self.roster_order.borrow().clone().unwrap_or_default(),
                     }),
                     &mut visible_keys,
+                    &unread,
                 );
                 *self.roster_visible_keys.borrow_mut() = visible_keys;
 
@@ -2529,6 +2670,64 @@ fn theme_edge(appearance: &Appearance) -> ColorU {
     appearance.theme().background().into_solid()
 }
 
+/// 未读角标（panel RowFace `.ob-face-badge`：>9 → "9+"）。叠在脸位右上——mood 点占
+/// 右下（BottomRight），互不打架。计数来自渲染期快照（见 [`RosterUnread`]）。
+fn with_unread_badge(
+    face: Box<dyn Element>,
+    unread: usize,
+    appearance: &Appearance,
+) -> Box<dyn Element> {
+    if unread == 0 {
+        return face;
+    }
+    let label = if unread > 9 {
+        "9+".to_string()
+    } else {
+        unread.to_string()
+    };
+    let badge_w = 8. + label.chars().count() as f32 * 6.;
+    let badge = ConstrainedBox::new(
+        Container::new(
+            Align::new(
+                Text::new(label, appearance.ui_font_family(), 10.)
+                    .with_color(appearance.theme().background().into_solid())
+                    .finish(),
+            )
+            .finish(),
+        )
+        .with_background_color(ColorU::new(0xe2, 0x60, 0x5a, 0xff))
+        .with_border(Border::all(1.).with_border_fill(theme_edge(appearance)))
+        .with_corner_radius(CornerRadius::with_all(Radius::Percentage(50.)))
+        .finish(),
+    )
+    .with_width(badge_w)
+    .with_height(16.)
+    .finish();
+    let mut stack = Stack::new();
+    stack.add_positioned_child(
+        face,
+        OffsetPositioning::offset_from_parent(
+            Vector2F::zero(),
+            ParentOffsetBounds::ParentBySize,
+            ParentAnchor::TopLeft,
+            ChildAnchor::TopLeft,
+        ),
+    );
+    stack.add_positioned_child(
+        badge,
+        OffsetPositioning::offset_from_parent(
+            Vector2F::new(-2., -2.),
+            ParentOffsetBounds::ParentBySize,
+            ParentAnchor::TopRight,
+            ChildAnchor::TopRight,
+        ),
+    );
+    ConstrainedBox::new(stack.finish())
+        .with_width(FACE_SIZE)
+        .with_height(FACE_SIZE)
+        .finish()
+}
+
 /// 行文本（panel RowText 两行语言）：主名 + tag chip + 预览行。
 /// line1 gap 6、line2 margin-top 2（openbot.css `.ob-line1/.ob-line2`）。
 fn render_row_texts(
@@ -2588,6 +2787,7 @@ fn render_roster_row<F, T>(
     selected: bool,
     id: String,
     drag: Option<&RosterRowDrag>,
+    unread: usize,
 ) -> Box<dyn Element>
 where
     F: FnOnce() -> Box<dyn Element>,
@@ -2599,7 +2799,7 @@ where
         let body = Flex::row()
             .with_spacing(ROSTER_FACE_TEXT_GAP)
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
-            .with_child(face())
+            .with_child(with_unread_badge(face(), unread, appearance))
             .with_child(Shrinkable::new(1., texts()).finish())
             .with_main_axis_size(MainAxisSize::Max)
             .finish();
@@ -2682,6 +2882,7 @@ fn render_role_row(
     selected: bool,
     id: String,
     drag: Option<&RosterRowDrag>,
+    unread: usize,
 ) -> Box<dyn Element> {
     let preview = if role.description.trim().is_empty() {
         "还没有会话".to_string()
@@ -2699,6 +2900,7 @@ fn render_role_row(
         selected,
         id,
         drag,
+        unread,
     )
 }
 
@@ -2711,6 +2913,7 @@ fn render_group_row(
     selected: bool,
     id: String,
     drag: Option<&RosterRowDrag>,
+    unread: usize,
 ) -> Box<dyn Element> {
     let project = group
         .cwd
@@ -2762,6 +2965,7 @@ fn render_group_row(
         selected,
         id,
         drag,
+        unread,
     )
 }
 
@@ -3519,6 +3723,7 @@ fn render_roster(
     selected_id: Option<&str>,
     drag: Option<RosterRowDrag>,
     visible_keys_out: &mut Vec<String>,
+    unread: &RosterUnread,
 ) -> Box<dyn Element> {
     // 群成员脸要认领角色色（panel GroupAvatar：seat→role→color）。文件载体的座位键就是
     // 「agent::role」（contract::Seat 的 identity_key 形态）：从角色档案里反查每个 agent
@@ -3641,6 +3846,10 @@ fn render_roster(
         order: d.order.clone(),
     });
     for (_, _, entry) in entries {
+        let row_unread = match &entry {
+            RosterEntry::Role(role) => unread.get(role.id.as_str()).copied().unwrap_or(0),
+            RosterEntry::Group(group) => unread.get(group.id.as_str()).copied().unwrap_or(0),
+        };
         match entry {
             RosterEntry::Role(role) => column.add_child(render_role_row(
                 &role,
@@ -3649,6 +3858,7 @@ fn render_roster(
                 selected_id == Some(role.id.as_str()),
                 role.id.as_str().to_string(),
                 row_drag.as_ref(),
+                row_unread,
             )),
             RosterEntry::Group(group) => column.add_child(render_group_row(
                 &group,
@@ -3658,6 +3868,7 @@ fn render_roster(
                 selected_id == Some(group.id.as_str()),
                 group.id.as_str().to_string(),
                 row_drag.as_ref(),
+                row_unread,
             )),
         }
     }
