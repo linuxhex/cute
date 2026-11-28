@@ -11,10 +11,11 @@ use cuteui::assets::asset_cache::AssetSource;
 use cuteui::elements::{
     resizable_state_handle, Align, Border, CacheOption, ChildAnchor, ChildView,
     ClippedScrollStateHandle, ClippedScrollable, ConstrainedBox, Container, CornerRadius,
-    CrossAxisAlignment, Dismiss, DragBarSide, Element, Empty, Fill, Flex, ForceWidthBox, Hoverable,
-    Image, MainAxisAlignment, MainAxisSize, MouseState, MouseStateHandle, OffsetPositioning,
-    ParentAnchor, ParentElement, ParentOffsetBounds, Radius, Resizable, ResizableStateHandle,
-    ScrollbarWidth, Shrinkable, Stack, Text,
+    CrossAxisAlignment, Dismiss, DragBarSide, Draggable, DraggableState, DropTarget, Element,
+    Empty, Fill, Flex, ForceWidthBox, Hoverable, Image, MainAxisAlignment, MainAxisSize,
+    MouseState, MouseStateHandle, OffsetPositioning, ParentAnchor, ParentElement,
+    ParentOffsetBounds, Radius, Resizable, ResizableStateHandle, ScrollbarWidth, Shrinkable, Stack,
+    Text,
 };
 use cuteui::fonts::{Properties, Weight};
 use cuteui::platform::Cursor;
@@ -99,6 +100,12 @@ pub enum LeftPanelAction {
     PickRoleColor(u8),
     /// 选中群行的删除钮：删 groups/*.md 载体并刷新名单。
     DeleteGroup(String),
+    /// 拖拽名单行落到另一行的上/下半：以当前可见序为底插前/插后，切 manual 档落盘。
+    RosterRowDropped {
+        source_id: String,
+        target_id: String,
+        before: bool,
+    },
 }
 
 /// 弹层 overlay-view 的动作枚举：overlay 树内元素 dispatch 到这里，
@@ -218,6 +225,13 @@ pub struct LeftPanelView {
     roster_scroll_state: ClippedScrollStateHandle,
     /// 当前选中条目（角色 id 或群 id）；点击行切换，跨帧持久（区别于 hover）。
     selected_roster_id: RefCell<Option<String>>,
+    /// 拖拽排序状态：共享给每行的 Draggable（一次只有一个拖源）。
+    roster_drag_state: DraggableState,
+    /// 手动序（panel ORDER_KEY 等价）：键 = 角色/群 id；`None` = 文件未读。
+    roster_order: RefCell<Option<Vec<String>>>,
+    /// 本次渲染的可见序快照（过滤后）：drop 落点以「用户看到的序」为底，
+    /// 对齐 panel SidebarLists onRowDrop 的 `items.slice().sort(autoCmp)`。
+    roster_visible_keys: RefCell<Vec<String>>,
     /// 名单缓存：避免每帧全量读盘。`None` = 未加载或已失效，渲染时命中则复用、
     /// 未命中才 `load_roster` 并回填；文件变更/增删后由 `invalidate_roster_cache` 置空。
     roster_cache: RefCell<Option<RosterCache>>,
@@ -276,7 +290,7 @@ struct RosterCache {
     /// 错误，供名单区把「坏档」如实展示——不静默退化成空列表。
     group_load_errors: Vec<String>,
     /// roles_dir/groups_dir 各自的最新 mtime（秒），用于低成本判定是否需要重读。
-    fingerprint: (Option<i64>, Option<i64>),
+    fingerprint: ((Option<i64>, usize), (Option<i64>, usize)),
 }
 
 fn toolbelt_tooltip_keybinding(binding_names: &[&'static str], app: &AppContext) -> Option<String> {
@@ -415,6 +429,9 @@ impl LeftPanelView {
             roster_query: RefCell::new(String::new()),
             roster_scroll_state: ClippedScrollStateHandle::default(),
             selected_roster_id: RefCell::new(None),
+            roster_drag_state: DraggableState::default(),
+            roster_order: RefCell::new(load_roster_order()),
+            roster_visible_keys: RefCell::new(Vec::new()),
             roster_cache: RefCell::new(None),
             #[cfg(feature = "local_fs")]
             close_button_mouse_state: Default::default(),
@@ -869,17 +886,32 @@ impl LeftPanelView {
         ctx.notify();
     }
 
-    /// 目录指纹：取 roles_dir/groups_dir 下 `.md` 的最新 mtime（秒）。
-    /// 空/不存在 → None。用 stat 而非全量解析低成本判定是否需要重读，修每帧读盘。
-    fn roster_fingerprint() -> (Option<i64>, Option<i64>) {
-        fn latest_mtime(dir: &std::path::Path) -> Option<i64> {
+    /// headless 驱动探测：当前手动序（`None` = 无档）。
+    #[doc(hidden)]
+    pub fn probe_roster_order(&self) -> Option<Vec<String>> {
+        self.roster_order.borrow().clone()
+    }
+
+    /// headless 驱动探测：上次渲染的可见序快照。
+    #[doc(hidden)]
+    pub fn probe_roster_visible_keys(&self) -> Vec<String> {
+        self.roster_visible_keys.borrow().clone()
+    }
+
+    /// 目录指纹：取 roles_dir/groups_dir 下 `.md` 的最新 mtime（秒）+ 文件数。
+    /// 空/不存在 → (None, 0)。用 stat 而非全量解析低成本判定是否需要重读，修每帧读盘；
+    /// 计数并入指纹，否则同一秒内新建的文件不会触发重读（mtime 秒粒度撞车）。
+    fn roster_fingerprint() -> ((Option<i64>, usize), (Option<i64>, usize)) {
+        fn latest_mtime(dir: &std::path::Path) -> (Option<i64>, usize) {
             let mut max: Option<i64> = None;
+            let mut count = 0usize;
             if let Ok(entries) = std::fs::read_dir(dir) {
                 for entry in entries.flatten() {
                     let path = entry.path();
                     if path.extension().and_then(|e| e.to_str()) != Some("md") {
                         continue;
                     }
+                    count += 1;
                     if let Ok(meta) = path.metadata() {
                         if let Ok(modified) = meta.modified() {
                             let secs = modified
@@ -891,7 +923,7 @@ impl LeftPanelView {
                     }
                 }
             }
-            max
+            (max, count)
         }
         (
             latest_mtime(&crate::ai::agent_group::roles_dir()),
@@ -943,7 +975,7 @@ impl LeftPanelView {
             roles: Vec::new(),
             groups: Vec::new(),
             group_load_errors: Vec::new(),
-            fingerprint: (None, None),
+            fingerprint: ((None, 0), (None, 0)),
         });
         cache
             .groups
@@ -1494,7 +1526,8 @@ impl LeftPanelView {
                 | LeftPanelAction::SaveNewRoleForAgent(_)
                 | LeftPanelAction::PickRoleColor(_)
                 | LeftPanelAction::DeleteGroup(_)
-                | LeftPanelAction::ShowRowMenu { .. } => false,
+                | LeftPanelAction::ShowRowMenu { .. }
+                | LeftPanelAction::RosterRowDropped { .. } => false,
             };
         }
     }
@@ -1573,6 +1606,48 @@ impl LeftPanelView {
                     });
                 }
                 ctx.notify();
+            }
+            LeftPanelAction::RosterRowDropped {
+                source_id,
+                target_id,
+                before,
+            } => {
+                // panel onRowDrop 等价：首拖以当前可见序为底，splice 后整体落盘切 manual。
+                if source_id == target_id {
+                    return;
+                }
+                let base: Vec<String> = match self.roster_order.borrow().as_ref() {
+                    Some(order) if !order.is_empty() => order.clone(),
+                    _ => self.roster_visible_keys.borrow().clone(),
+                };
+                let mut next = splice_roster_order(&base, source_id, target_id, *before);
+                // 源/目标必须在场：驱动造数绕过 UI 失效链时可见快照会滞后，
+                // 兜底直接扫目录读载体（与渲染真源同源）。
+                if !next.iter().any(|k| k == source_id) || !next.iter().any(|k| k == target_id) {
+                    let (roles, groups, _) = Self::load_roster(ctx);
+                    let mut keys: Vec<String> =
+                        roles.iter().map(|r| r.id.as_str().to_string()).collect();
+                    keys.extend(groups.iter().map(|g| g.id.as_str().to_string()));
+                    for key in &keys {
+                        if !next.contains(key) {
+                            next.push(key.clone());
+                        }
+                    }
+                    next = splice_roster_order(&next, source_id, target_id, *before);
+                }
+                // 手动档即所见（panel manual 同款）：以本次渲染的可见序为底并入新条目
+                // （驱动造数等绕过失效链的写入会让快照滞后），再按落点重排一次。
+                {
+                    let visible = self.roster_visible_keys.borrow();
+                    for key in visible.iter() {
+                        if !next.contains(key) {
+                            next.push(key.clone());
+                        }
+                    }
+                }
+                next = splice_roster_order(&next, source_id, target_id, *before);
+                *self.roster_order.borrow_mut() = Some(next.clone());
+                save_roster_order(&next);
             }
             LeftPanelAction::OpenCreate => {
                 // 角色走两步流程：第一步选 agent（panel AddSeatDialog picked===null）。
@@ -1825,6 +1900,7 @@ impl View for LeftPanelView {
                 let query = self.roster_query.borrow().clone();
                 let (roles, groups, group_errors) = self.roster_cached(app);
                 let selected = self.selected_roster_id.borrow().clone();
+                let mut visible_keys = Vec::new();
                 let roster = render_roster(
                     &roles,
                     &groups,
@@ -1833,7 +1909,13 @@ impl View for LeftPanelView {
                     appearance,
                     &query,
                     selected.as_deref(),
+                    Some(RosterRowDrag {
+                        state: self.roster_drag_state.clone(),
+                        order: self.roster_order.borrow().clone().unwrap_or_default(),
+                    }),
+                    &mut visible_keys,
                 );
+                *self.roster_visible_keys.borrow_mut() = visible_keys;
 
                 // 纵向滚动容器（panel `.ob-list{overflow-y:auto}`）：条目超出面板高度时可滑。
                 let theme = appearance.theme();
@@ -2505,6 +2587,7 @@ fn render_roster_row<F, T>(
     appearance: &Appearance,
     selected: bool,
     id: String,
+    drag: Option<&RosterRowDrag>,
 ) -> Box<dyn Element>
 where
     F: FnOnce() -> Box<dyn Element>,
@@ -2512,7 +2595,7 @@ where
 {
     let theme = appearance.theme();
     let row_state: MouseStateHandle = Default::default();
-    Hoverable::new(row_state, move |state| {
+    let row: Box<dyn Element> = Hoverable::new(row_state, move |state| {
         let body = Flex::row()
             .with_spacing(ROSTER_FACE_TEXT_GAP)
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
@@ -2550,13 +2633,44 @@ where
             ctx.dispatch_typed_action(LeftPanelAction::RosterRowClicked(id.clone()));
         }
     })
-    .on_right_click(move |ctx, _, pos| {
-        ctx.dispatch_typed_action(LeftPanelAction::ShowRowMenu {
-            id: id.clone(),
-            position: pos,
-        });
+    .on_right_click({
+        let id = id.clone();
+        move |ctx, _, pos| {
+            ctx.dispatch_typed_action(LeftPanelAction::ShowRowMenu {
+                id: id.clone(),
+                position: pos,
+            });
+        }
     })
-    .finish()
+    .finish();
+    match drag {
+        None => row,
+        Some(drag) => {
+            let source = id.clone();
+            let target = RosterRowDropTargetData { key: id };
+            // panel dragProps 等价：整行可拖 + 自身是落点（最小面积规则保证命中最近行）。
+            let target_for_drop = RosterRowDropTargetData {
+                key: target.key.clone(),
+            };
+            let draggable = Draggable::new(drag.state.clone(), row)
+                .with_keep_original_visible(true)
+                .on_drop(move |ctx, _, drag_rect, _| {
+                    let height = drag_rect.height();
+                    let before = if height > 0. {
+                        drag_rect.center().y() < drag_rect.origin().y() + height / 2.
+                    } else {
+                        true
+                    };
+                    ctx.dispatch_typed_action(LeftPanelAction::RosterRowDropped {
+                        source_id: source.clone(),
+                        target_id: target_for_drop.key.clone(),
+                        before,
+                    });
+                })
+                .finish();
+            DropTarget::new(draggable, target).finish()
+        }
+    }
 }
 
 /// 角色行（panel SeatRow）：主名=角色名，chip=绑定的 agent 显示名（没绑定就不画，
@@ -2567,6 +2681,7 @@ fn render_role_row(
     appearance: &Appearance,
     selected: bool,
     id: String,
+    drag: Option<&RosterRowDrag>,
 ) -> Box<dyn Element> {
     let preview = if role.description.trim().is_empty() {
         "还没有会话".to_string()
@@ -2583,6 +2698,7 @@ fn render_role_row(
         appearance,
         selected,
         id,
+        drag,
     )
 }
 
@@ -2594,6 +2710,7 @@ fn render_group_row(
     appearance: &Appearance,
     selected: bool,
     id: String,
+    drag: Option<&RosterRowDrag>,
 ) -> Box<dyn Element> {
     let project = group
         .cwd
@@ -2644,6 +2761,7 @@ fn render_group_row(
         appearance,
         selected,
         id,
+        drag,
     )
 }
 
@@ -3329,6 +3447,68 @@ fn render_member_chip(
 /// 整张名单（panel 用户 2026-11-18 收敛：**一列混排、不分组段、不加标题**，
 /// 靠头像形状区分身份——方块幽灵=角色、拼格=群）。空态必须给出下一步动作指向。
 /// 排序对齐 panel `sortSeats`：working 最前，其余按名字稳定排。
+/// 手动序载体：`<data_dir>/agent_group/roster_order.json`（panel localStorage ORDER_KEY
+/// 的文件等价式——cute 的名单真相本来就是文件载体，不另开存储通道）。
+fn roster_order_path() -> PathBuf {
+    cute_core::paths::data_dir()
+        .join("agent_group")
+        .join("roster_order.json")
+}
+
+fn load_roster_order() -> Option<Vec<String>> {
+    let raw = std::fs::read_to_string(roster_order_path()).ok()?;
+    serde_json::from_str(&raw).ok()
+}
+
+fn save_roster_order(order: &[String]) {
+    let path = roster_order_path();
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    match serde_json::to_vec_pretty(order) {
+        Ok(bytes) => {
+            if let Err(e) = std::fs::write(&path, bytes) {
+                log::warn!("名单手动序落盘失败 {}：{}", path.display(), e);
+            }
+        }
+        Err(e) => log::warn!("名单手动序序列化失败：{e}"),
+    }
+}
+
+/// panel SidebarLists onRowDrop 同款：以可见序为底，源摘出后插到目标前/后。
+fn splice_roster_order(base: &[String], source: &str, target: &str, before: bool) -> Vec<String> {
+    let mut base: Vec<String> = base.to_vec();
+    if let Some(from) = base.iter().position(|k| k == source) {
+        base.remove(from);
+    }
+    match base.iter().position(|k| k == target) {
+        Some(at) => {
+            let at = if before { at } else { at + 1 };
+            base.insert(at, source.to_string());
+        }
+        None => base.push(source.to_string()),
+    }
+    base
+}
+
+/// 行拖拽落点数据（DropTargetData）：键 = 角色/群 id。
+#[derive(Debug)]
+struct RosterRowDropTargetData {
+    key: String,
+}
+
+impl cuteui::elements::DropTargetData for RosterRowDropTargetData {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+}
+
+/// 名单行的拖拽接线参数（共享状态 + 当前手动序）。
+struct RosterRowDrag {
+    state: DraggableState,
+    order: Vec<String>,
+}
+
 fn render_roster(
     roles: &[Role],
     groups: &[Group],
@@ -3337,6 +3517,8 @@ fn render_roster(
     appearance: &Appearance,
     query: &str,
     selected_id: Option<&str>,
+    drag: Option<RosterRowDrag>,
+    visible_keys_out: &mut Vec<String>,
 ) -> Box<dyn Element> {
     // 群成员脸要认领角色色（panel GroupAvatar：seat→role→color）。文件载体的座位键就是
     // 「agent::role」（contract::Seat 的 identity_key 形态）：从角色档案里反查每个 agent
@@ -3427,6 +3609,37 @@ fn render_roster(
     entries.sort_by(|(name_a, work_a, _), (name_b, work_b, _)| {
         work_b.cmp(work_a).then_with(|| name_a.cmp(name_b))
     });
+    // manual 档：钉住最前，其余完全按拖出来的顺序（panel SidebarLists.tsx:397 同款；
+    // 未知 id（新建/刚解锁）沉底，等首次拖动自然并入）。
+    if let Some(order) = drag.as_ref().map(|d| d.order.clone()) {
+        if !order.is_empty() {
+            let pos = |key: &str| order.iter().position(|k| k == key).unwrap_or(order.len());
+            entries.sort_by(|(name_a, _, a), (name_b, _, b)| {
+                let ka = match a {
+                    RosterEntry::Role(r) => r.id.as_str(),
+                    RosterEntry::Group(g) => g.id.as_str(),
+                };
+                let kb = match b {
+                    RosterEntry::Role(r) => r.id.as_str(),
+                    RosterEntry::Group(g) => g.id.as_str(),
+                };
+                pos(ka).cmp(&pos(kb)).then_with(|| name_a.cmp(name_b))
+            });
+        }
+    }
+    // 可见序快照 = 最终显示序（manual 档排序之后）：drop 以此为底，即拖即所见
+    // （panel onRowDrop 同源）。
+    *visible_keys_out = entries
+        .iter()
+        .map(|(_, _, entry)| match entry {
+            RosterEntry::Role(role) => role.id.as_str().to_string(),
+            RosterEntry::Group(group) => group.id.as_str().to_string(),
+        })
+        .collect();
+    let row_drag = drag.as_ref().map(|d| RosterRowDrag {
+        state: d.state.clone(),
+        order: d.order.clone(),
+    });
     for (_, _, entry) in entries {
         match entry {
             RosterEntry::Role(role) => column.add_child(render_role_row(
@@ -3435,6 +3648,7 @@ fn render_roster(
                 appearance,
                 selected_id == Some(role.id.as_str()),
                 role.id.as_str().to_string(),
+                row_drag.as_ref(),
             )),
             RosterEntry::Group(group) => column.add_child(render_group_row(
                 &group,
@@ -3443,6 +3657,7 @@ fn render_roster(
                 appearance,
                 selected_id == Some(group.id.as_str()),
                 group.id.as_str().to_string(),
+                row_drag.as_ref(),
             )),
         }
     }

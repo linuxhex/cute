@@ -492,6 +492,102 @@ fn run_steps(
         ),
     }
 
+    // S6k 拖拽排序（panel onRowDrop 等价）：seed 两群 → 渲染取可见序 → drop 把后者
+    // 插到前者前 → 手动序内存档 + roster_order.json 落盘一致 → 重渲染后新序生效。
+    {
+        let ka = cute::gui_drive_probe::seed_group_on_disk(
+            "gui驱动群S6ka",
+            "/tmp/probe-proj",
+            &["Claude"],
+        );
+        let kb = cute::gui_drive_probe::seed_group_on_disk(
+            "gui驱动群S6kb",
+            "/tmp/probe-proj",
+            &["Claude"],
+        );
+        lp_action(ctx, window_id, LeftAction::ProjectExplorer);
+        render_all(ctx, window_id, rep, "S6k seed render");
+        let before = cute::gui_drive_probe::roster_order_probe_state(ctx, window_id)
+            .map(|(_, visible, _)| visible);
+        if let (Some((ak, _)), Some((bk, _))) = (ka.as_ref(), kb.as_ref()) {
+            let ak = ak.clone();
+            let bk = bk.clone();
+            // 驱动造数走文件层，绕过 UI 的缓存失效链；显式失效后取基线。
+            cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+            render_all(ctx, window_id, rep, "S6k seed render2");
+            let before = cute::gui_drive_probe::roster_order_probe_state(ctx, window_id)
+                .map(|(_, visible, _)| visible);
+            let pair = if before
+                .as_deref()
+                .is_some_and(|v| v.contains(&ak) && v.contains(&bk))
+            {
+                Some((ak, bk))
+            } else {
+                None
+            };
+            if let Some((ak, bk)) = pair {
+                lp_action(
+                    ctx,
+                    window_id,
+                    LeftAction::RosterRowDropped {
+                        source_id: bk.clone(),
+                        target_id: ak.clone(),
+                        before: true,
+                    },
+                );
+                let after_state = cute::gui_drive_probe::roster_order_probe_state(ctx, window_id);
+                render_all(ctx, window_id, rep, "S6k reorder render");
+                let after_visible = cute::gui_drive_probe::roster_order_probe_state(ctx, window_id)
+                    .map(|(_, visible, _)| visible);
+                let mem_ok = after_state
+                    .as_ref()
+                    .and_then(|(mem, _, file)| mem.as_ref().map(|m| (m.clone(), file.clone())))
+                    .is_some_and(|(mem, file)| {
+                        file.as_deref() == Some(mem.as_slice())
+                            && mem.first().map(String::as_str) == Some(bk.as_str())
+                    });
+                let vis_ok = after_visible
+                    .as_ref()
+                    .and_then(|v| {
+                        Some((
+                            v.iter().position(|k| k == &bk)?,
+                            v.iter().position(|k| k == &ak)?,
+                        ))
+                    })
+                    .is_some_and(|(pb, pa)| pb < pa);
+                if mem_ok && vis_ok {
+                    rep.ok(
+                        "S6k drag reorder",
+                        format!("{bk} 拖到 {ak} 前：手动序档=落盘文件、重渲染可见序前置"),
+                    );
+                } else {
+                    let changed = after_visible != before;
+                    rep.fail(
+                        "S6k drag reorder",
+                        format!("mem_ok={mem_ok} vis_ok={vis_ok} visible_changed={changed} before={before:?} after={after_visible:?}"),
+                    );
+                }
+            } else {
+                rep.fail(
+                    "S6k drag reorder",
+                    format!("pair={pair:?} before={before:?}"),
+                );
+            }
+        } else {
+            rep.fail("S6k drag reorder", format!("seed ka={ka:?} kb={kb:?}"));
+        }
+        for seed in [ka, kb] {
+            if let Some((_, path)) = seed {
+                let _ = std::fs::remove_file(path);
+            }
+        }
+        let _ = std::fs::remove_file(
+            cute_core::paths::data_dir()
+                .join("agent_group")
+                .join("roster_order.json"),
+        );
+    }
+
     // S7 全局搜索页
     let after = lp_action(
         ctx,

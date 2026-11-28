@@ -2121,6 +2121,37 @@ pub mod gui_drive_probe {
         ws.read(ctx, |w, _| w.probe_row_menu_position())
     }
 
+    /// headless 驱动：显式失效名单缓存（同秒批量落盘时指纹可能不变）。
+    #[doc(hidden)]
+    pub fn invalidate_roster(ctx: &mut AppContext, window_id: WindowId) -> Option<bool> {
+        let lp = left_panel_view(ctx, window_id)?;
+        lp.update(ctx, |lp, cx| lp.invalidate_roster_cache(cx));
+        Some(true)
+    }
+
+    /// headless 驱动探测：名单拖拽排序状态（手动序档 / 可见序快照 / 落盘文件内容）。
+    #[doc(hidden)]
+    pub fn roster_order_probe_state(
+        ctx: &AppContext,
+        window_id: WindowId,
+    ) -> Option<(Option<Vec<String>>, Vec<String>, Option<Vec<String>>)> {
+        let lp = left_panel_view(ctx, window_id)?;
+        Some(lp.read(ctx, |lp, _| {
+            let file = std::fs::read_to_string(
+                cute_core::paths::data_dir()
+                    .join("agent_group")
+                    .join("roster_order.json"),
+            )
+            .ok()
+            .and_then(|raw| serde_json::from_str(&raw).ok());
+            (
+                lp.probe_roster_order(),
+                lp.probe_roster_visible_keys(),
+                file,
+            )
+        }))
+    }
+
     /// headless 驱动造数：往 roster 群缓存注入一个测试群（含给定成员 key），
     /// 让「群行点击 → 绑定活跃会话」正向链可在驱动里实测。仅 gui_drive 使用。
     pub fn seed_probe_group(
