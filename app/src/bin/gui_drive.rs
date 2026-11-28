@@ -605,18 +605,26 @@ fn run_steps(
             let _ = cute::gui_drive_probe::probe_set_unread(ctx, window_id, &gid, 3);
             render_all(ctx, window_id, rep, "S6l badge render");
             let shown = cute::gui_drive_probe::probe_unread(ctx, window_id, &gid) == Some(3);
+            let head_shown =
+                cute::gui_drive_probe::probe_roster_head(ctx, window_id) == Some((3, 0));
             let _ = cute::gui_drive_probe::probe_set_unread(ctx, window_id, &gid, 0);
             render_all(ctx, window_id, rep, "S6l clear render");
             let cleared = cute::gui_drive_probe::probe_unread(ctx, window_id, &gid) == Some(0);
-            if zero_ok && shown && cleared {
+            let head_cleared =
+                cute::gui_drive_probe::probe_roster_head(ctx, window_id) == Some((0, 0));
+            if zero_ok && shown && cleared && head_shown && head_cleared {
                 rep.ok(
                     "S6l unread badge",
-                    format!("{gid} 未读链：基线0 → 注入3 → 清零0（headless 采样诚实为 0）"),
+                    format!(
+                        "{gid} 未读链：基线0 → 注入3（组头未读=3）→ 清零0（组头归零；headless 采样诚实为 0）"
+                    ),
                 );
             } else {
                 rep.fail(
                     "S6l unread badge",
-                    format!("zero_ok={zero_ok} shown={shown} cleared={cleared}"),
+                    format!(
+                        "zero_ok={zero_ok} shown={shown} cleared={cleared} head_shown={head_shown} head_cleared={head_cleared}"
+                    ),
                 );
             }
             let _ = std::fs::remove_file(path);

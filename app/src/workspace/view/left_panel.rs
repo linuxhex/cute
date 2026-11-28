@@ -239,6 +239,8 @@ pub struct LeftPanelView {
     roster_unread: RefCell<RosterUnread>,
     /// 测试面注入的未读数（headless 无 paint、采样恒 0 时的显式来源）；渲染期并入。
     probe_unread_override: RefCell<RosterUnread>,
+    /// 上次渲染的虚拟组头计数（未读总数, 等待数）：驱动断言用。
+    roster_head_counts: RefCell<(usize, usize)>,
     /// 各面板「上轮可见时刻」（terminal view id → 最后 paint 时间）：逐帧采样
     /// `Block::last_painted_at` 的基线。headless 驱动无真实 paint → 恒 None → 计数诚实为 0。
     panel_seen_at: RefCell<HashMap<EntityId, chrono::DateTime<chrono::Local>>>,
@@ -448,6 +450,7 @@ impl LeftPanelView {
             roster_cache: RefCell::new(None),
             roster_unread: RefCell::new(HashMap::new()),
             probe_unread_override: RefCell::new(HashMap::new()),
+            roster_head_counts: RefCell::new((0, 0)),
             panel_seen_at: RefCell::new(HashMap::new()),
             #[cfg(feature = "local_fs")]
             close_button_mouse_state: Default::default(),
@@ -932,6 +935,12 @@ impl LeftPanelView {
     #[doc(hidden)]
     pub fn probe_unread(&self, id: &str) -> usize {
         self.roster_unread.borrow().get(id).copied().unwrap_or(0)
+    }
+
+    /// headless 驱动探测：上次渲染的虚拟组头计数（未读总数, 等待数）。
+    #[doc(hidden)]
+    pub fn probe_roster_head(&self) -> (usize, usize) {
+        *self.roster_head_counts.borrow()
     }
 
     /// 渲染期未读刷新（panel `unreadOf` 的等价式）：某行名下会话「最近一次有活动」晚于
@@ -2040,6 +2049,7 @@ impl View for LeftPanelView {
                 self.refresh_unread(app);
                 let selected = self.selected_roster_id.borrow().clone();
                 let mut visible_keys = Vec::new();
+                let mut head_counts = (0usize, 0usize);
                 let unread = self.roster_unread.borrow().clone();
                 let roster = render_roster(
                     &roles,
@@ -2055,8 +2065,10 @@ impl View for LeftPanelView {
                     }),
                     &mut visible_keys,
                     &unread,
+                    &mut head_counts,
                 );
                 *self.roster_visible_keys.borrow_mut() = visible_keys;
+                *self.roster_head_counts.borrow_mut() = head_counts;
 
                 // 纵向滚动容器（panel `.ob-list{overflow-y:auto}`）：条目超出面板高度时可滑。
                 let theme = appearance.theme();
@@ -3713,6 +3725,34 @@ struct RosterRowDrag {
     order: Vec<String>,
 }
 
+/// 虚拟组头（panel `.ob-head`）：细体标签 + 右端计数；warn 档取等待色。
+fn roster_head(label: &str, count: usize, appearance: &Appearance, warn: bool) -> Box<dyn Element> {
+    let theme = appearance.theme();
+    let text_color = if warn {
+        ColorU::new(0xc2, 0x80, 0x00, 0xff)
+    } else {
+        theme.sub_text_color(theme.background()).into_solid()
+    };
+    Container::new(
+        Flex::row()
+            .with_cross_axis_alignment(CrossAxisAlignment::Center)
+            .with_child(
+                Text::new(label.to_string(), appearance.ui_font_family(), 12.)
+                    .with_color(text_color)
+                    .finish(),
+            )
+            .with_child(Shrinkable::new(1., Empty::new().finish()).finish())
+            .with_child(
+                Text::new(count.to_string(), appearance.ui_font_family(), 12.)
+                    .with_color(text_color)
+                    .finish(),
+            )
+            .finish(),
+    )
+    .with_uniform_padding(4.)
+    .finish()
+}
+
 fn render_roster(
     roles: &[Role],
     groups: &[Group],
@@ -3724,6 +3764,7 @@ fn render_roster(
     drag: Option<RosterRowDrag>,
     visible_keys_out: &mut Vec<String>,
     unread: &RosterUnread,
+    head_counts_out: &mut (usize, usize),
 ) -> Box<dyn Element> {
     // 群成员脸要认领角色色（panel GroupAvatar：seat→role→color）。文件载体的座位键就是
     // 「agent::role」（contract::Seat 的 identity_key 形态）：从角色档案里反查每个 agent
@@ -3764,20 +3805,26 @@ fn render_roster(
         Role(Role),
         Group(Group),
     }
-    let mut entries: Vec<(String, bool, RosterEntry)> = Vec::new();
+    struct EntryMeta {
+        working: bool,
+        waiting: bool,
+    }
+    let mut entries: Vec<(String, EntryMeta, RosterEntry)> = Vec::new();
     for role in roles {
         if !matches(&role.name, Some(&role.description)) {
             continue;
         }
-        let working = cli_agent_for_id(role.id.as_str())
-            .map(|agent| {
-                matches!(
-                    agent_session_mood(app, agent, role.id.as_str()),
-                    RosterMood::Working
-                )
-            })
-            .unwrap_or(false);
-        entries.push((role.name.clone(), working, RosterEntry::Role(role.clone())));
+        let mood = cli_agent_for_id(role.id.as_str())
+            .map(|agent| agent_session_mood(app, agent, role.id.as_str()))
+            .unwrap_or(RosterMood::Idle);
+        entries.push((
+            role.name.clone(),
+            EntryMeta {
+                working: matches!(mood, RosterMood::Working),
+                waiting: matches!(mood, RosterMood::Waiting),
+            },
+            RosterEntry::Role(role.clone()),
+        ));
     }
     // 群行：文件载体是真源（U4b），名字寻址消费者已接好（U4a）——这里补 UI 侧闭环。
     // 同 id 只画一次；绑定键 = 「群名@cwd末段」（AgentId 契约允许 @，与会话序列化名对齐）。
@@ -3789,21 +3836,26 @@ fn render_roster(
         if !matches(&group.display_name, None) {
             continue;
         }
-        let working = group
+        let mood = group
             .members
             .iter()
             .filter_map(|m| {
                 cli_agent_for_id(m.agent_id.as_str()).map(|agent| (agent, m.agent_id.as_str()))
             })
-            .any(|(agent, member_key)| {
-                matches!(
-                    agent_session_mood(app, agent, member_key),
-                    RosterMood::Working
-                )
-            });
+            .map(|(agent, member_key)| agent_session_mood(app, agent, member_key))
+            .max_by_key(|mood| match mood {
+                RosterMood::Idle => 0,
+                RosterMood::Working => 1,
+                RosterMood::Waiting => 2,
+                RosterMood::Failed => 3,
+            })
+            .unwrap_or(RosterMood::Idle);
         entries.push((
             group.display_name.clone(),
-            working,
+            EntryMeta {
+                working: matches!(mood, RosterMood::Working),
+                waiting: matches!(mood, RosterMood::Waiting),
+            },
             RosterEntry::Group(group.clone()),
         ));
     }
@@ -3811,8 +3863,8 @@ fn render_roster(
         let msg = format!("没有匹配「{}」的角色或群", query.trim());
         column.add_child(empty_hint(msg, appearance));
     }
-    entries.sort_by(|(name_a, work_a, _), (name_b, work_b, _)| {
-        work_b.cmp(work_a).then_with(|| name_a.cmp(name_b))
+    entries.sort_by(|(name_a, a, _), (name_b, b, _)| {
+        b.working.cmp(&a.working).then_with(|| name_a.cmp(name_b))
     });
     // manual 档：钉住最前，其余完全按拖出来的顺序（panel SidebarLists.tsx:397 同款；
     // 未知 id（新建/刚解锁）沉底，等首次拖动自然并入）。
@@ -3841,6 +3893,25 @@ fn render_roster(
             RosterEntry::Group(group) => group.id.as_str().to_string(),
         })
         .collect();
+    // 虚拟组头（panel SidebarLists.tsx:508-515）：空查询且有行时，未读总数 /
+    // 等待数 >0 各出一条计数头；搜索时压掉（过滤结果自己就是答案）。
+    if needle.is_empty() && !entries.is_empty() {
+        let unread_total: usize = entries
+            .iter()
+            .map(|(_, _, entry)| match entry {
+                RosterEntry::Role(role) => unread.get(role.id.as_str()).copied().unwrap_or(0),
+                RosterEntry::Group(group) => unread.get(group.id.as_str()).copied().unwrap_or(0),
+            })
+            .sum();
+        let waiting_count = entries.iter().filter(|(_, meta, _)| meta.waiting).count();
+        *head_counts_out = (unread_total, waiting_count);
+        if unread_total > 0 {
+            column.add_child(roster_head("未读", unread_total, appearance, false));
+        }
+        if waiting_count > 0 {
+            column.add_child(roster_head("等你处理", waiting_count, appearance, true));
+        }
+    }
     let row_drag = drag.as_ref().map(|d| RosterRowDrag {
         state: d.state.clone(),
         order: d.order.clone(),

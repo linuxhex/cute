@@ -2172,6 +2172,13 @@ pub mod gui_drive_probe {
         Some(lp.read(ctx, |lp, _| lp.probe_unread(id)))
     }
 
+    /// headless 驱动探测：上次渲染的虚拟组头计数（未读总数, 等待数）。
+    #[doc(hidden)]
+    pub fn probe_roster_head(ctx: &AppContext, window_id: WindowId) -> Option<(usize, usize)> {
+        let lp = left_panel_view(ctx, window_id)?;
+        Some(lp.read(ctx, |lp, _| lp.probe_roster_head()))
+    }
+
     /// headless 驱动造数：往 roster 群缓存注入一个测试群（含给定成员 key），
     /// 让「群行点击 → 绑定活跃会话」正向链可在驱动里实测。仅 gui_drive 使用。
     pub fn seed_probe_group(
