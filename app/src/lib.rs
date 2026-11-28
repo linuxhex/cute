@@ -2105,6 +2105,86 @@ pub mod gui_drive_probe {
         }))
     }
 
+    /// headless 驱动探测：某角色 id（文件载体真值，按名字逐字匹配）。
+    /// 走 AppContext 取数据目录（与 seed_* 同环境；进程级 paths::data_dir() 在
+    /// headless 下可能指向别处）。
+    #[doc(hidden)]
+    pub fn probe_role_id_by_name(ctx: &AppContext, role_name: &str) -> Option<String> {
+        role_id_by_name(ctx, role_name)
+    }
+
+    /// headless 驱动探测：按 **id** 读回角色载体（改名后名字变了、id 不变——
+    /// 这就是「id 寻址不受改名影响」的文件层证据）。返回 (name, persona)。
+    #[doc(hidden)]
+    pub fn probe_role_id_by_id(ctx: &AppContext, role_id: &str) -> Option<(String, String)> {
+        let _ = ctx;
+        let dir = crate::ai::agent_group::roles_dir();
+        let outcome = cute_agent_group::roles_file::load_roles_dir(&dir);
+        // 文件载体的 id 来自文件名 `--{id8}.md` 段，与内存 Role.id 同口径比对。
+        let want = role_id.chars().take(8).collect::<String>();
+        outcome
+            .roles
+            .into_iter()
+            .find(|r| r.id.as_str() == want || r.id.as_str() == role_id)
+            .map(|r| (r.name, r.persona))
+    }
+
+    /// headless 驱动写入：把角色人设缓冲整体设为给定文本。
+    #[doc(hidden)]
+    pub fn set_role_form_persona(
+        ctx: &mut AppContext,
+        window_id: WindowId,
+        text: &str,
+    ) -> Option<bool> {
+        let lp = left_panel_view(ctx, window_id)?;
+        let text = text.to_string();
+        lp.update(ctx, move |lp, cx| lp.set_role_persona_text(&text, cx));
+        Some(true)
+    }
+
+    /// headless 驱动读取：角色表单当前缓冲文本（改名提交前置校验用）。
+    #[doc(hidden)]
+    pub fn probe_role_form_text(ctx: &AppContext, window_id: WindowId) -> Option<(String, String)> {
+        let lp = left_panel_view(ctx, window_id)?;
+        Some(lp.read(ctx, |lp, app| lp.probe_role_form_text(app)))
+    }
+
+    /// headless 驱动读取：群表单当前缓冲文本（群名/目录）。
+    #[doc(hidden)]
+    pub fn probe_group_form_text(
+        ctx: &AppContext,
+        window_id: WindowId,
+    ) -> Option<(String, String)> {
+        let lp = left_panel_view(ctx, window_id)?;
+        Some(lp.read(ctx, |lp, app| lp.probe_group_form_text(app)))
+    }
+
+    /// headless 驱动写入：把角色名缓冲整体设为给定文本（改名提交用）。
+    #[doc(hidden)]
+    pub fn set_role_form_name(
+        ctx: &mut AppContext,
+        window_id: WindowId,
+        text: &str,
+    ) -> Option<bool> {
+        let lp = left_panel_view(ctx, window_id)?;
+        let text = text.to_string();
+        lp.update(ctx, move |lp, cx| lp.set_role_name_text(&text, cx));
+        Some(true)
+    }
+
+    /// headless 驱动写入：把群名缓冲整体设为给定文本（改名提交用）。
+    #[doc(hidden)]
+    pub fn set_group_form_name(
+        ctx: &mut AppContext,
+        window_id: WindowId,
+        text: &str,
+    ) -> Option<bool> {
+        let lp = left_panel_view(ctx, window_id)?;
+        let text = text.to_string();
+        lp.update(ctx, move |lp, cx| lp.set_group_name_text(&text, cx));
+        Some(true)
+    }
+
     /// 驱动诊断：菜单宿主视图是否已建、item 数。
     #[doc(hidden)]
     pub fn probe_row_menu_items(ctx: &AppContext, window_id: WindowId) -> Option<usize> {
@@ -2127,6 +2207,132 @@ pub mod gui_drive_probe {
         let lp = left_panel_view(ctx, window_id)?;
         lp.update(ctx, |lp, cx| lp.invalidate_roster_cache(cx));
         Some(true)
+    }
+
+    /// headless 驱动：走 Workspace 动作链派发（菜单项 on_select 的同款路由）。
+    /// 嵌套 update 内 dispatch 的事件要显式 flush 才到达 handler（同 left_panel_action）。
+    /// 注意：这里刻意不用 `dispatch_typed_action_for_view`——它与真实鼠标链一样会抬升
+    /// `pending_flushes`，在 probe 的嵌套 `ctx.update` 里把后续排空门控掐断（S6o 实测：
+    /// action 进入 dispatch 但 handler 永不执行）。与 `left_panel_action` 同理，用
+    /// `ws.update + dispatch_typed_action + 前后显式 flush` 保证投递。
+    #[doc(hidden)]
+    pub fn dispatch_workspace_action(
+        ctx: &mut AppContext,
+        window_id: WindowId,
+        action: crate::workspace::WorkspaceAction,
+    ) -> Option<bool> {
+        use crate::workspace::view::Workspace;
+        let ws = ctx.root_view::<Workspace>(window_id)?;
+        flush_effects(ctx, window_id);
+        ws.update(ctx, move |_, cx| cx.dispatch_typed_action(&action));
+        flush_effects(ctx, window_id);
+        Some(true)
+    }
+
+    /// headless 驱动：直调 LeftPanelView 的处理链（跳过 Workspace 事件路由）。
+    /// 与 `left_panel_action` 同一形态；用于验证 mutate 本身是否落盘。
+    #[doc(hidden)]
+    pub fn left_panel_direct(
+        ctx: &mut AppContext,
+        window_id: WindowId,
+        action: LeftPanelAction,
+    ) -> Option<bool> {
+        let lp = left_panel_view(ctx, window_id)?;
+        flush_effects(ctx, window_id);
+        lp.update(ctx, move |lp, cx| {
+            lp.handle_action_with_force_open(&action, false, cx)
+        });
+        flush_effects(ctx, window_id);
+        Some(true)
+    }
+
+    /// headless 驱动造数：把一条**裸序列化名**成员塞进群档（write_group_file 原子写）。
+    /// seed_group_on_disk 现在同样直存裸名（外部种档方形态），本函数保留给
+    /// 「往既有群档补第二条成员」的场景。
+    #[doc(hidden)]
+    pub fn seed_bare_member(
+        ctx: &AppContext,
+        group_id: &str,
+        agent_key: &str,
+    ) -> Option<std::path::PathBuf> {
+        use cute_agent_group::contract::{now_millis, GroupMember};
+        let _ = ctx;
+        let dir = crate::ai::agent_group::groups_dir();
+        let outcome = cute_agent_group::groups_file::load_groups_dir(&dir);
+        let mut group = outcome
+            .groups
+            .into_iter()
+            .find(|g| g.id.as_str() == group_id)?;
+        if group
+            .members
+            .iter()
+            .any(|m| m.agent_id.as_str() == agent_key)
+        {
+            return None;
+        }
+        group.members.push(GroupMember {
+            agent_id: cute_agent_group::contract::AgentId::from_raw(agent_key),
+            added_at: now_millis(),
+        });
+        cute_agent_group::groups_file::write_group_file(&dir, &group).ok()
+    }
+
+    /// headless 驱动探测：某群当前成员键列表（文件真值；走 AppContext 数据目录）。
+    #[doc(hidden)]
+    pub fn probe_group_members(ctx: &AppContext, group_id: &str) -> Option<Vec<String>> {
+        let dir = crate::ai::agent_group::groups_dir();
+        let outcome = cute_agent_group::groups_file::load_groups_dir(&dir);
+        let group = outcome.groups.iter().find(|g| g.id.as_str() == group_id)?;
+        Some(
+            group
+                .members
+                .iter()
+                .map(|m| m.agent_id.as_str().to_string())
+                .collect(),
+        )
+    }
+
+    /// headless 驱动诊断：Workspace 根视图是否存在（dispatch_workspace_action 的前置）。
+    #[doc(hidden)]
+    pub fn probe_group_ws_exists(ctx: &AppContext, window_id: WindowId) -> bool {
+        use crate::workspace::view::Workspace;
+        ctx.root_view::<Workspace>(window_id).is_some()
+    }
+
+    /// headless 驱动探测：某角色名对应的文件载体 id（走 AppContext 数据目录）。
+    #[doc(hidden)]
+    pub fn role_id_by_name(ctx: &AppContext, role_name: &str) -> Option<String> {
+        let dir = crate::ai::agent_group::roles_dir();
+        let outcome = cute_agent_group::roles_file::load_roles_dir(&dir);
+        outcome
+            .roles
+            .into_iter()
+            .find(|r| r.name == role_name)
+            .map(|r| r.id.as_str().to_string())
+    }
+
+    /// headless 驱动探测：行菜单候选数据（群成员键 / 可加入的活会话 agent 键）。
+    /// 非群 id → None。
+    #[doc(hidden)]
+    pub fn probe_group_menu_state(
+        ctx: &AppContext,
+        window_id: WindowId,
+        group_id: &str,
+    ) -> Option<Option<(Vec<String>, Vec<String>)>> {
+        let lp = left_panel_view(ctx, window_id)?;
+        Some(lp.read(ctx, |lp, app| lp.group_menu_state(group_id, app)))
+    }
+
+    /// headless 驱动探测：改名模式状态（改名目标 id / 预填现值）。
+    #[doc(hidden)]
+    pub fn probe_rename_state(
+        ctx: &AppContext,
+        window_id: WindowId,
+    ) -> Option<(Option<String>, Option<String>)> {
+        let lp = left_panel_view(ctx, window_id)?;
+        Some(lp.read(ctx, |lp, _| {
+            (lp.probe_rename_target(), lp.probe_rename_prefill())
+        }))
     }
 
     /// headless 驱动探测：名单拖拽排序状态（手动序档 / 可见序快照 / 落盘文件内容）。
@@ -2223,13 +2429,57 @@ pub mod gui_drive_probe {
         use cute_agent_group::contract::{AgentId, Group};
         let mut group = Group::new(name, cwd).ok()?;
         for key in member_keys {
-            if let Ok(aid) = AgentId::try_from(String::from(*key)) {
-                let _ = group.add_member(aid);
-            }
+            // 裸序列化名（"Claude"）不符合 AgentId 契约（需实例后缀）：try_from 会拒，
+            // 成员就进不去。造数按**外部种档方的真载体形态**直存（from_raw），
+            // remove 链对两种键形态一视同仁。
+            let key = key.to_string();
+            let aid = AgentId::build(key.clone()).unwrap_or_else(|_| AgentId::from_raw(key));
+            let _ = group.add_member(aid);
         }
         let dir = crate::ai::agent_group::groups_dir();
         let path = cute_agent_group::groups_file::write_group_file(&dir, &group).ok()?;
+        let reread = cute_agent_group::groups_file::load_groups_dir(&dir);
+        log::info!(
+            "seed 群 id={} path={} exists={} 含id={}",
+            group.id.as_str(),
+            path.display(),
+            path.exists(),
+            reread
+                .groups
+                .iter()
+                .any(|g| g.id.as_str() == group.id.as_str()),
+        );
         Some((group.id.as_str().to_owned(), path))
+    }
+
+    /// headless 驱动造数：走真链把测试角色落盘到 roles_dir()。返回 (role id, 路径)。
+    #[doc(hidden)]
+    pub fn seed_role_on_disk(
+        name: &str,
+        description: &str,
+        persona: &str,
+    ) -> Option<(String, std::path::PathBuf)> {
+        use cute_agent_group::contract::{NewRole, Role, RoleColor};
+        let mut role = Role::create(NewRole {
+            name: name.to_owned(),
+            description: description.to_owned(),
+            persona: persona.to_owned(),
+            model: None,
+            color: RoleColor::from_index(0),
+            builtin: true,
+        })
+        .ok()?;
+        let dir = crate::ai::agent_group::roles_dir();
+        let path = cute_agent_group::roles_file::write_role_file(&dir, &role).ok()?;
+        // 载体读回口径：id 真值归一为文件名 `--{id8}` 段（parse→render 往返保真），
+        // 驱动断言统一使用该 short 形态。
+        let short = cute_agent_group::roles_file::load_roles_dir(&dir)
+            .roles
+            .into_iter()
+            .find(|r| r.name == name)
+            .map(|r| r.id.as_str().to_owned())?;
+        log::info!("seed 角色 short={short} path={}", path.display());
+        Some((short, path))
     }
 
     pub fn right_panel_action(

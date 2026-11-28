@@ -106,6 +106,18 @@ pub enum LeftPanelAction {
         target_id: String,
         before: bool,
     },
+    /// 行菜单「改名」：把该行（角色/群）的表单编辑器预填现值并打开弹层。
+    OpenRename(String),
+    /// 行菜单候选项：把某个活着的 agent 会话加进群（契约校验 + 原子重写载体）。
+    AddGroupMember {
+        group_id: String,
+        agent_key: String,
+    },
+    /// 行菜单候选项：把某个成员从群里移出（同上；移空也合法，群是数据不是进程）。
+    RemoveGroupMember {
+        group_id: String,
+        member_key: String,
+    },
 }
 
 /// 弹层 overlay-view 的动作枚举：overlay 树内元素 dispatch 到这里，
@@ -129,7 +141,7 @@ pub enum LeftPanelEvent {
     CreateOverlayRequest(Option<EntityId>),
     /// ＋ 按钮点击：请在指定位置弹出「新建角色 / 新建群」小菜单（workspace-level Menu）。
     ShowAddMenu(Vector2F),
-    /// 右键群行：请在指定位置弹出行菜单（删除群）。
+    /// 右键名单行：请在指定位置弹出行菜单（群=改名/加成员/移成员/删除；角色=改名）。
     ShowRowMenu { id: String, position: Vector2F },
 }
 
@@ -270,6 +282,11 @@ pub struct LeftPanelView {
     /// 这里只存一条请求 + 本面板 id；Workspace 收到后按 id 回读本面板构造 overlay-view，
     /// 收起时同样按 id 卸载。
     create_overlay: RefCell<Option<EntityId>>,
+    /// 行菜单「改名」预填的现值（None = 新建流程的空表单）。提交落盘后置回 None，
+    /// 避免下一次 ＋ 新建被上一次改名的值污染。
+    rename_prefill: RefCell<Option<String>>,
+    /// 改名模式的目标行 id（角色 id 或群 id）；Some 时提交走改名分支而非新建。
+    rename_target: RefCell<Option<String>>,
 }
 
 /// ＋ 新建弹层的两种形态。
@@ -467,6 +484,8 @@ impl LeftPanelView {
             cancel_button: RefCell::new(None),
             save_button: RefCell::new(None),
             create_overlay: RefCell::new(None),
+            rename_prefill: RefCell::new(None),
+            rename_target: RefCell::new(None),
         };
         view.update_button_active_states();
 
@@ -1270,9 +1289,89 @@ impl LeftPanelView {
             .as_ref()
             .map(|h| h.read(ctx, |ed, app| ed.buffer_text(app)))
             .unwrap_or_default();
-        if name.trim().is_empty() || persona.trim().is_empty() {
+        // 改名模式：名字必填（契约校验），人设允许留空（set_persona 在改名分支内
+        // 自行判空跳过）；新建模式：名字与人设都不能为空。
+        let renaming = self.rename_target.borrow().is_some();
+        if !renaming && (name.trim().is_empty() || persona.trim().is_empty()) {
             log::warn!("新建角色被拒：名字与人设都不能为空");
             ctx.notify();
+            return;
+        }
+        if renaming && name.trim().is_empty() {
+            log::warn!("改名角色被拒：名字不能为空");
+            ctx.notify();
+            return;
+        }
+        // 改名模式（行菜单入口）：id 永不换（座位/会话按 id 指向它），只换名字与正文；
+        // 颜色沿用现值，点过 chip 才覆盖。落盘成功后清掉旧文件名（文件名含旧名 slug）。
+        let rename_target = self.rename_target.borrow().clone();
+        if let Some(target) = rename_target.as_deref() {
+            log::info!(
+                "改名分支(角色)：target={target} name={:?} persona_len={}",
+                name.trim(),
+                persona.trim().chars().count()
+            );
+            let dir = crate::ai::agent_group::roles_dir();
+            let outcome = cute_agent_group::roles_file::load_roles_dir(&dir);
+            let Some(mut role) = outcome.roles.into_iter().find(|r| r.id.as_str() == target) else {
+                log::warn!("改名角色被拒：角色目录里没有 id={target} 的档（或为坏档）");
+                *self.rename_prefill.borrow_mut() = None;
+                self.dismiss_create_overlay(ctx);
+                ctx.notify();
+                return;
+            };
+            // 改名分支内 role.id 仍是载体的 short id，slug 拼法与磁盘旧档一致。
+            let old_filename =
+                cute_agent_group::roles_file::role_filename(&role.name, role.id.as_str());
+            if let Err(e) = role.rename(name.trim()) {
+                log::warn!("改名角色契约校验失败：{e}");
+                ctx.notify();
+                return;
+            }
+            // 人设留空 = 沿用现值（改名不该把人设清空）。
+            if !persona.trim().is_empty() {
+                if let Err(e) = role.set_persona(persona.trim()) {
+                    log::warn!("改人设契约校验失败：{e}");
+                    ctx.notify();
+                    return;
+                }
+            }
+            if !description.trim().is_empty() {
+                let len = description.trim().chars().count();
+                if len > cute_agent_group::contract::ROLE_DESCRIPTION_MAX {
+                    log::warn!(
+                        "改描述跳过：{} 字超出上限 {}",
+                        len,
+                        cute_agent_group::contract::ROLE_DESCRIPTION_MAX
+                    );
+                } else {
+                    role.description = description.trim().to_owned();
+                }
+            }
+            if let Some(color) = *self.role_color.borrow() {
+                role.set_color(color);
+            }
+            match cute_agent_group::roles_file::write_role_file(&dir, &role) {
+                Ok(path) => {
+                    let old_path = dir.join(&old_filename);
+                    if old_path != path {
+                        let _ = std::fs::remove_file(&old_path);
+                    }
+                    log::info!("已改名角色并落盘 {}", path.display());
+                    self.clear_role_fields(ctx);
+                    *self.create_form.borrow_mut() = None;
+                    *self.create_step.borrow_mut() = None;
+                    *self.selected_agent.borrow_mut() = None;
+                    *self.rename_target.borrow_mut() = None;
+                    *self.rename_prefill.borrow_mut() = None;
+                    self.dismiss_create_overlay(ctx);
+                    self.invalidate_roster_cache(ctx);
+                }
+                Err(e) => {
+                    log::warn!("角色改名落盘失败 {}：{}", e.path.display(), e.reason);
+                    ctx.notify();
+                }
+            }
             return;
         }
         // 颜色：表单里点选优先；未点过则按身份稳定落色兜底（与随机默认同源规则）。
@@ -1333,6 +1432,59 @@ impl LeftPanelView {
         if name.trim().is_empty() || cwd.trim().is_empty() {
             log::warn!("新建群被拒：群名与目录都不能为空");
             ctx.notify();
+            return;
+        }
+        // 改名模式（行菜单入口）：id 永不换、成员原样保留（成员管理走独立动作），
+        // 只换展示名/目录；同名前置闸豁免自己。落盘后清掉旧文件名。
+        let rename_target = self.rename_target.borrow().clone();
+        if let Some(target) = rename_target.as_deref() {
+            log::info!(
+                "改名分支(群)：target={target} name={:?} cwd={:?}",
+                name.trim(),
+                cwd.trim()
+            );
+            let dir = crate::ai::agent_group::groups_dir();
+            let outcome = cute_agent_group::groups_file::load_groups_dir(&dir);
+            let Some(mut group) = outcome.groups.into_iter().find(|g| g.id.as_str() == target)
+            else {
+                log::warn!("改名群被拒：群目录里没有 id={target} 的档（或为坏档）");
+                *self.rename_prefill.borrow_mut() = None;
+                self.dismiss_create_overlay(ctx);
+                ctx.notify();
+                return;
+            };
+            let old_filename = cute_agent_group::groups_file::group_filename(
+                &group.display_name,
+                group.id.as_str(),
+            );
+            if let Err(e) = group.rename(name.trim()) {
+                log::warn!("改名群契约校验失败：{e}");
+                ctx.notify();
+                return;
+            }
+            group.cwd = cwd.trim().to_owned();
+            group.updated_at = cute_agent_group::contract::now_millis();
+            match cute_agent_group::groups_file::write_group_file(&dir, &group) {
+                Ok(path) => {
+                    let old_path = dir.join(&old_filename);
+                    if old_path != path {
+                        let _ = std::fs::remove_file(&old_path);
+                    }
+                    log::info!("已改名群并落盘 {}", path.display());
+                    self.clear_group_fields(ctx);
+                    *self.create_form.borrow_mut() = None;
+                    *self.create_step.borrow_mut() = None;
+                    *self.selected_agent.borrow_mut() = None;
+                    *self.rename_target.borrow_mut() = None;
+                    *self.rename_prefill.borrow_mut() = None;
+                    self.dismiss_create_overlay(ctx);
+                    self.invalidate_roster_cache(ctx);
+                }
+                Err(e) => {
+                    log::warn!("群改名落盘失败 {}：{}", e.path.display(), e.reason);
+                    ctx.notify();
+                }
+            }
             return;
         }
         // 重名/坏档前置闸（lookup_group 的第一个真消费者）：群文件按文件名落盘，
@@ -1672,6 +1824,9 @@ impl LeftPanelView {
                 | LeftPanelAction::PickRoleColor(_)
                 | LeftPanelAction::DeleteGroup(_)
                 | LeftPanelAction::ShowRowMenu { .. }
+                | LeftPanelAction::OpenRename(_)
+                | LeftPanelAction::AddGroupMember { .. }
+                | LeftPanelAction::RemoveGroupMember { .. }
                 | LeftPanelAction::RosterRowDropped { .. } => false,
             };
         }
@@ -1735,16 +1890,17 @@ impl LeftPanelView {
                 ctx.emit(LeftPanelEvent::ShowAddMenu(*position));
             }
             LeftPanelAction::ShowRowMenu { id, position } => {
-                // 群行才给删除项（角色行的编辑/移除链在 panel 里靠 seat，cute 的角色
-                // 即文件、删除走载体——暂不造假入口）。右键同时选中该行。
+                // 行菜单只对「名单里真实存在的行」弹出：右键同时选中该行。角色行给
+                // 改名/删除（文件载体即真相），群行给改名/成员管理/删除。未知 id
+                // （缓存滞后于驱动造数等）不造假入口——宿主保持隐藏。
                 *self.selected_roster_id.borrow_mut() = Some(id.clone());
-                let is_group = self
-                    .roster_cache
-                    .borrow()
-                    .as_ref()
-                    .map(|c| c.groups.iter().any(|g| g.id.as_str() == id.as_str()))
-                    .unwrap_or(false);
-                if is_group {
+                let cache = self.roster_cache.borrow();
+                let known = cache.as_ref().is_some_and(|c| {
+                    c.groups.iter().any(|g| g.id.as_str() == id.as_str())
+                        || c.roles.iter().any(|r| r.id.as_str() == id.as_str())
+                });
+                drop(cache);
+                if known {
                     ctx.emit(LeftPanelEvent::ShowRowMenu {
                         id: id.clone(),
                         position: *position,
@@ -1796,6 +1952,8 @@ impl LeftPanelView {
             }
             LeftPanelAction::OpenCreate => {
                 // 角色走两步流程：第一步选 agent（panel AddSeatDialog picked===null）。
+                *self.rename_target.borrow_mut() = None;
+                *self.rename_prefill.borrow_mut() = None;
                 *self.create_form.borrow_mut() = Some(CreateKind::Role);
                 *self.create_step.borrow_mut() = Some(CreateStep::PickAgent);
                 *self.selected_agent.borrow_mut() = None;
@@ -1804,6 +1962,8 @@ impl LeftPanelView {
             }
             LeftPanelAction::SwitchCreateKind(kind) => {
                 let kind = *kind;
+                *self.rename_target.borrow_mut() = None;
+                *self.rename_prefill.borrow_mut() = None;
                 *self.create_form.borrow_mut() = Some(kind);
                 match kind {
                     CreateKind::Role => {
@@ -1872,6 +2032,8 @@ impl LeftPanelView {
                 *self.create_form.borrow_mut() = None;
                 *self.create_step.borrow_mut() = None;
                 *self.selected_agent.borrow_mut() = None;
+                *self.rename_target.borrow_mut() = None;
+                *self.rename_prefill.borrow_mut() = None;
                 self.dismiss_create_overlay(ctx);
                 ctx.notify();
             }
@@ -1881,6 +2043,21 @@ impl LeftPanelView {
             }
             LeftPanelAction::DeleteGroup(id) => {
                 self.delete_group(id, ctx);
+            }
+            LeftPanelAction::OpenRename(id) => {
+                self.open_rename(id, ctx);
+            }
+            LeftPanelAction::AddGroupMember {
+                group_id,
+                agent_key,
+            } => {
+                self.mutate_group_members(group_id, Some(agent_key.as_str()), None, ctx);
+            }
+            LeftPanelAction::RemoveGroupMember {
+                group_id,
+                member_key,
+            } => {
+                self.mutate_group_members(group_id, None, Some(member_key.as_str()), ctx);
             }
         }
     }
@@ -1990,6 +2167,237 @@ impl LeftPanelView {
             }
         }
         ctx.notify();
+    }
+
+    /// 行菜单「改名」：按 id 现读磁盘真值（与 delete_group 同口径），把现值预填进
+    /// 对应表单并打开弹层。角色走 NewRoleForm 屏（名字+人设可编辑，描述沿用现值）；
+    /// 群走单页表单（成员勾选清空——改名不动成员，成员管理是独立动作）。
+    fn open_rename(&mut self, id: &str, ctx: &mut ViewContext<Self>) {
+        let dir_roles = crate::ai::agent_group::roles_dir();
+        let loaded = cute_agent_group::roles_file::load_roles_dir(&dir_roles);
+        if let Some(role) = loaded.roles.into_iter().find(|r| r.id.as_str() == id) {
+            *self.rename_target.borrow_mut() = Some(id.to_string());
+            *self.rename_prefill.borrow_mut() = Some(role.name.clone());
+            *self.create_form.borrow_mut() = Some(CreateKind::Role);
+            *self.create_step.borrow_mut() = Some(CreateStep::NewRoleForm);
+            *self.selected_agent.borrow_mut() =
+                role.id.as_str().split("::").next().map(String::from);
+            *self.role_color.borrow_mut() = Some(role.color);
+            self.ensure_form_editors(CreateKind::Role, ctx);
+            self.set_save_label("保存改名", ctx);
+            self.prefill_editor(&self.role_name_editor, &role.name, ctx);
+            self.prefill_editor(&self.role_desc_editor, &role.description, ctx);
+            self.prefill_editor(&self.role_persona_editor, &role.persona, ctx);
+            self.request_create_overlay(ctx);
+            ctx.notify();
+            return;
+        }
+        let dir_groups = crate::ai::agent_group::groups_dir();
+        if let Some(group) = cute_agent_group::groups_file::load_groups_dir(&dir_groups)
+            .groups
+            .into_iter()
+            .find(|g| g.id.as_str() == id)
+        {
+            *self.rename_target.borrow_mut() = Some(id.to_string());
+            *self.rename_prefill.borrow_mut() = Some(group.display_name.clone());
+            *self.create_form.borrow_mut() = Some(CreateKind::Group);
+            *self.create_step.borrow_mut() = None;
+            self.ensure_form_editors(CreateKind::Group, ctx);
+            self.set_save_label("保存改名", ctx);
+            self.prefill_editor(&self.group_name_editor, &group.display_name, ctx);
+            self.prefill_editor(&self.group_cwd_editor, &group.cwd, ctx);
+            self.member_checked.borrow_mut().clear();
+            self.request_create_overlay(ctx);
+            ctx.notify();
+            return;
+        }
+        log::warn!("改名被拒：名单载体里没有 id={id} 的角色或群");
+        ctx.notify();
+    }
+
+    /// 把编辑器缓冲整体设为给定文本（改名预填用；空文本跳过避免无谓 undo 记录）。
+    fn prefill_editor(
+        &self,
+        slot: &RefCell<Option<ViewHandle<EditorView>>>,
+        text: &str,
+        ctx: &mut ViewContext<Self>,
+    ) {
+        if text.is_empty() {
+            return;
+        }
+        if let Some(handle) = slot.borrow().as_ref() {
+            let handle = handle.clone();
+            let text = text.to_string();
+            handle.update(ctx, move |ed, ed_ctx| ed.set_buffer_text(&text, ed_ctx));
+        }
+    }
+
+    /// 群成员变更（加/移共用）：现读磁盘真值 → 契约校验 → 原子重写载体 → 失效缓存。
+    /// `add`=Some(k)` 加入该 agent；`remove`=Some(k)` 移出该成员；两者互斥由调用方保证。
+    /// 失败一律 log::warn 可见降级（R-3），不静默吞。
+    fn mutate_group_members(
+        &mut self,
+        group_id: &str,
+        add: Option<&str>,
+        remove: Option<&str>,
+        ctx: &mut ViewContext<Self>,
+    ) {
+        let dir = crate::ai::agent_group::groups_dir();
+        let outcome = cute_agent_group::groups_file::load_groups_dir(&dir);
+        let Some(mut group) = outcome
+            .groups
+            .into_iter()
+            .find(|g| g.id.as_str() == group_id)
+        else {
+            log::warn!("群成员变更被拒：群目录里没有 id={group_id} 的群（或为坏档）");
+            ctx.notify();
+            return;
+        };
+        if let Some(key) = add {
+            match cute_agent_group::contract::AgentId::build(key) {
+                Ok(id) => match group.add_member(id) {
+                    Ok(cute_agent_group::contract::Membership::Added) => {}
+                    Ok(cute_agent_group::contract::Membership::Already) => {
+                        log::info!("群「{}」已含成员 {key}，未重复添加", group.display_name);
+                        ctx.notify();
+                        return;
+                    }
+                    Err(e) => {
+                        log::warn!("加成员被拒：{e}");
+                        ctx.notify();
+                        return;
+                    }
+                },
+                Err(e) => {
+                    log::warn!("加成员被拒（非法 agent id）：{e}");
+                    ctx.notify();
+                    return;
+                }
+            }
+        }
+        if let Some(key) = remove {
+            match cute_agent_group::contract::AgentId::build(key) {
+                Ok(id) => {
+                    if group.remove_member(&id).is_err() {
+                        log::info!("群「{}」没有成员 {key}，无需移出", group.display_name);
+                        ctx.notify();
+                        return;
+                    }
+                }
+                Err(e) => {
+                    log::warn!("移成员被拒（非法 agent id）：{e}");
+                    ctx.notify();
+                    return;
+                }
+            }
+        }
+        match cute_agent_group::groups_file::write_group_file(&dir, &group) {
+            Ok(path) => {
+                log::info!("群成员变更已落盘 {}", path.display());
+                self.invalidate_roster_cache(ctx);
+            }
+            Err(e) => {
+                log::warn!("群成员变更落盘失败 {}：{}", e.path.display(), e.reason);
+            }
+        }
+        ctx.notify();
+    }
+
+    /// 行菜单候选数据（workspace 宿主构建菜单用）：`(当前成员键, 可加入的活会话 agent 键)`。
+    /// 现读磁盘真值（与 delete_group 同口径，缓存可能滞后）；非群 id → None。
+    pub fn group_menu_state(
+        &self,
+        group_id: &str,
+        app: &cuteui::AppContext,
+    ) -> Option<(Vec<String>, Vec<String>)> {
+        let dir = crate::ai::agent_group::groups_dir();
+        let outcome = cute_agent_group::groups_file::load_groups_dir(&dir);
+        let group = outcome.groups.iter().find(|g| g.id.as_str() == group_id)?;
+        let members: Vec<String> = group
+            .members
+            .iter()
+            .map(|m| m.agent_id.as_str().to_string())
+            .collect();
+        use crate::terminal::cli_agent_sessions::CLIAgentSessionsModel;
+        let model = CLIAgentSessionsModel::as_ref(app);
+        let mut candidates: Vec<String> = Vec::new();
+        for key in model.all_sessions().map(|s| s.agent.to_serialized_name()) {
+            if !members.contains(&key) && !candidates.contains(&key) {
+                candidates.push(key);
+            }
+        }
+        Some((members, candidates))
+    }
+
+    /// 名单里真实存在的角色 id 集合（改名目标判定 + 驱动断言用）。
+    pub fn role_ids_snapshot(&self) -> Vec<String> {
+        self.roster_cache
+            .borrow()
+            .as_ref()
+            .map(|c| c.roles.iter().map(|r| r.id.as_str().to_string()).collect())
+            .unwrap_or_default()
+    }
+
+    #[doc(hidden)]
+    pub fn probe_rename_target(&self) -> Option<String> {
+        self.rename_target.borrow().clone()
+    }
+
+    #[doc(hidden)]
+    pub fn probe_rename_prefill(&self) -> Option<String> {
+        self.rename_prefill.borrow().clone()
+    }
+
+    /// 驱动探测：角色表单（名字, 人设）当前缓冲。编辑器未建 → 空串。
+    #[doc(hidden)]
+    pub fn probe_role_form_text(&self, app: &cuteui::AppContext) -> (String, String) {
+        let read = |slot: &RefCell<Option<ViewHandle<EditorView>>>| {
+            slot.borrow()
+                .as_ref()
+                .map(|h| h.read(app, |ed, ctx| ed.buffer_text(ctx)))
+                .unwrap_or_default()
+        };
+        (
+            read(&self.role_name_editor),
+            read(&self.role_persona_editor),
+        )
+    }
+
+    /// 驱动探测：群表单（群名, 目录）当前缓冲。编辑器未建 → 空串。
+    #[doc(hidden)]
+    pub fn probe_group_form_text(&self, app: &cuteui::AppContext) -> (String, String) {
+        let read = |slot: &RefCell<Option<ViewHandle<EditorView>>>| {
+            slot.borrow()
+                .as_ref()
+                .map(|h| h.read(app, |ed, ctx| ed.buffer_text(ctx)))
+                .unwrap_or_default()
+        };
+        (read(&self.group_name_editor), read(&self.group_cwd_editor))
+    }
+
+    /// 驱动写入：整体替换角色名/群名缓冲（改名提交链）。
+    #[doc(hidden)]
+    pub fn set_role_name_text(&mut self, text: &str, ctx: &mut ViewContext<Self>) {
+        if let Some(handle) = self.role_name_editor.borrow().clone() {
+            let text = text.to_string();
+            handle.update(ctx, move |ed, ed_ctx| ed.set_buffer_text(&text, ed_ctx));
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn set_group_name_text(&mut self, text: &str, ctx: &mut ViewContext<Self>) {
+        if let Some(handle) = self.group_name_editor.borrow().clone() {
+            let text = text.to_string();
+            handle.update(ctx, move |ed, ed_ctx| ed.set_buffer_text(&text, ed_ctx));
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn set_role_persona_text(&mut self, text: &str, ctx: &mut ViewContext<Self>) {
+        if let Some(handle) = self.role_persona_editor.borrow().clone() {
+            let text = text.to_string();
+            handle.update(ctx, move |ed, ed_ctx| ed.set_buffer_text(&text, ed_ctx));
+        }
     }
 
     pub fn on_left_panel_visibility_changed(
@@ -3023,13 +3431,18 @@ impl LeftPanelView {
         let theme = appearance.theme();
         let font = appearance.ui_font_family();
 
-        // head 标题随形态/步骤而变（panel modal-head）。
-        let title: &'static str = match kind {
-            CreateKind::Group => "新建群",
-            CreateKind::Role => match *self.create_step.borrow() {
-                Some(CreateStep::NewRoleForm) => "新建角色",
-                _ => "添加座位",
-            },
+        // head 标题随形态/步骤而变（panel modal-head）；改名模式覆盖为「重命名」。
+        let renaming = self.rename_target.borrow().is_some();
+        let title: &'static str = if renaming {
+            "重命名"
+        } else {
+            match kind {
+                CreateKind::Group => "新建群",
+                CreateKind::Role => match *self.create_step.borrow() {
+                    Some(CreateStep::NewRoleForm) => "新建角色",
+                    _ => "添加座位",
+                },
+            }
         };
 
         // ── head：左标题 + 右 × 关闭钮，下方发丝线（panel .modal-head）──

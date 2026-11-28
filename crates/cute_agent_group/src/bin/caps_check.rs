@@ -16,8 +16,8 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use cute_agent_group::contract::{
-    color_for_identity, identity_key, AgentId, Group, GroupId, Membership, NewRole, Role,
-    RoleColor, RoleId, SeatBoard, Task, TaskBoard, TaskId, TaskStatus, ROLE_COLORS,
+    AgentId, Group, GroupId, Membership, NewRole, ROLE_COLORS, Role, RoleColor, RoleId, SeatBoard,
+    Task, TaskBoard, TaskId, TaskStatus, color_for_identity, identity_key,
 };
 use cute_agent_group::error::ContractError;
 use cute_agent_group::groups_file::{
@@ -25,8 +25,8 @@ use cute_agent_group::groups_file::{
     write_group_file,
 };
 use cute_agent_group::persona::{
-    apply, decide_child_role, persona_body, resolve_agent_addresses, ChildLaunchKind,
-    ChildRoleDecision, Persona, PersonaChannel,
+    ChildLaunchKind, ChildRoleDecision, Persona, PersonaChannel, apply, decide_child_role,
+    persona_body, resolve_agent_addresses,
 };
 use cute_agent_group::roles_file::{
     load_roles_dir, palette_names, parse_role_file, render_role_file, role_filename, slugify,
@@ -1077,7 +1077,10 @@ fn main() {
     r.check(
         "角色原子写不留 .tmp 被扫描误读",
         role_back.roles.len() == 1
-            && std::fs::read_dir(&role_rt_dir).map(|rd| rd.count()).unwrap_or(0) == 1,
+            && std::fs::read_dir(&role_rt_dir)
+                .map(|rd| rd.count())
+                .unwrap_or(0)
+                == 1,
         format!(
             "目录项 {:?}",
             std::fs::read_dir(&role_rt_dir).map(|rd| rd.count()).ok()

@@ -351,6 +351,18 @@ pub enum WorkspaceAction {
     LeftPanelCreateGroup,
     /// 名单行右键菜单里点「删除群」→ 转发回左栏走真实删档链。
     LeftPanelDeleteGroup(String),
+    /// 名单行右键菜单里点「改名」→ 转发回左栏预填表单（角色/群共用弹层）。
+    LeftPanelRenameRow(String),
+    /// 名单行右键菜单里点某个 agent → 转发回左栏把它加进群。
+    LeftPanelAddGroupMember {
+        group_id: String,
+        agent_key: String,
+    },
+    /// 名单行右键菜单里点某个成员 → 转发回左栏把它移出群。
+    LeftPanelRemoveGroupMember {
+        group_id: String,
+        member_key: String,
+    },
     Reauth,
     SignupAnonymousUser,
     SignInAnonymousWebUser,
@@ -869,6 +881,9 @@ impl WorkspaceAction {
             | LeftPanelCreateRole
             | LeftPanelCreateGroup
             | LeftPanelDeleteGroup(..)
+            | LeftPanelRenameRow(..)
+            | LeftPanelAddGroupMember { .. }
+            | LeftPanelRemoveGroupMember { .. }
             | Reauth
             | SignupAnonymousUser
             | OpenLink(_)

@@ -5367,16 +5367,104 @@ impl Workspace {
         menu
     }
 
-    /// 在指定位置弹出名单行右键菜单（panel RosterCtxMenu）：目前只有群行有入口。
+    /// 在指定位置弹出名单行右键菜单（panel RosterCtxMenu）：群行给改名/成员管理/删除，
+    /// 角色行给改名/删除。候选一律来自真值（文件载体 + 活会话表），没有候选就不造入口；
+    /// 无动作可挂的项置灰保留结构（存量 menu.rs 同款 disabled 语言）。
     fn show_left_panel_row_menu(
         &mut self,
         position: Vector2F,
-        group_id: String,
+        row_id: String,
         ctx: &mut ViewContext<Self>,
     ) {
-        let items = vec![MenuItemFields::new("删除群")
-            .with_on_select_action(WorkspaceAction::LeftPanelDeleteGroup(group_id))
-            .into_item()];
+        let lp = self.left_panel_view.clone();
+        let group_state = lp.read(ctx, |lp, app| lp.group_menu_state(&row_id, app));
+        let role_ids = lp.read(ctx, |lp, _| lp.role_ids_snapshot());
+        let is_role = role_ids.iter().any(|id| id == &row_id);
+        // 契约键校验：文件载体的成员键带实例后缀（如 Claude#a1b2…），候选表给的是
+        // 裸序列化名——只有能原样通过 AgentId::build 的才接动作，其余置灰保留结构。
+        let actionable =
+            |key: &str| cute_agent_group::contract::AgentId::try_from(key.to_string()).is_ok();
+        let mut items: Vec<MenuItem<WorkspaceAction>> = Vec::new();
+        if let Some((members, candidates)) = group_state.as_ref() {
+            items.push(
+                MenuItemFields::new("改名")
+                    .with_on_select_action(WorkspaceAction::LeftPanelRenameRow(row_id.clone()))
+                    .into_item(),
+            );
+            for key in candidates {
+                let label = format!(
+                    "加成员 · {}",
+                    crate::terminal::CLIAgent::from_serialized_name(key).display_name()
+                );
+                let item = MenuItemFields::new(label);
+                items.push(if actionable(key) {
+                    item.with_on_select_action(WorkspaceAction::LeftPanelAddGroupMember {
+                        group_id: row_id.clone(),
+                        agent_key: key.clone(),
+                    })
+                    .into_item()
+                } else {
+                    item.with_disabled(true)
+                        .with_tooltip("该会话键不符合成员契约（需带实例后缀），加成员链未接")
+                        .into_item()
+                });
+            }
+            if candidates.is_empty() {
+                items.push(
+                    MenuItemFields::new("加成员 · 暂无可加入的会话")
+                        .with_disabled(true)
+                        .into_item(),
+                );
+            }
+            for key in members {
+                let label = format!(
+                    "移成员 · {}",
+                    crate::terminal::CLIAgent::from_serialized_name(key).display_name()
+                );
+                let item = MenuItemFields::new(label);
+                items.push(if actionable(key) {
+                    item.with_on_select_action(WorkspaceAction::LeftPanelRemoveGroupMember {
+                        group_id: row_id.clone(),
+                        member_key: key.clone(),
+                    })
+                    .into_item()
+                } else {
+                    item.with_disabled(true)
+                        .with_tooltip("该成员键不符合契约，移成员链未接")
+                        .into_item()
+                });
+            }
+            if members.is_empty() {
+                items.push(MenuItem::Separator);
+                items.push(
+                    MenuItemFields::new("暂无成员")
+                        .with_disabled(true)
+                        .into_item(),
+                );
+            }
+            items.push(MenuItem::Separator);
+            items.push(
+                MenuItemFields::new("删除群")
+                    .with_on_select_action(WorkspaceAction::LeftPanelDeleteGroup(row_id.clone()))
+                    .into_item(),
+            );
+        } else if is_role {
+            items.push(
+                MenuItemFields::new("改名")
+                    .with_on_select_action(WorkspaceAction::LeftPanelRenameRow(row_id.clone()))
+                    .into_item(),
+            );
+            items.push(MenuItem::Separator);
+            items.push(
+                MenuItemFields::new("删除角色")
+                    .with_disabled(true)
+                    .with_tooltip("角色删除链未接（文件载体的删档入口还没有生产者），不造假入口")
+                    .into_item(),
+            );
+        } else {
+            // 缓存与磁盘都查无此行：不弹菜单（负例门由 left_panel 侧把守，这里兜底）。
+            return;
+        }
         self.left_panel_row_menu
             .update(ctx, |menu, ctx| menu.set_items(items, ctx));
         self.show_left_panel_row_menu = Some(position);
@@ -21129,6 +21217,39 @@ impl TypedActionView for Workspace {
             LeftPanelDeleteGroup(group_id) => {
                 self.left_panel_view.update(ctx, |lp, ctx| {
                     lp.handle_action(&LeftPanelAction::DeleteGroup(group_id.clone()), ctx)
+                });
+            }
+            LeftPanelRenameRow(row_id) => {
+                self.left_panel_view.update(ctx, |lp, ctx| {
+                    lp.handle_action(&LeftPanelAction::OpenRename(row_id.clone()), ctx)
+                });
+            }
+            LeftPanelAddGroupMember {
+                group_id,
+                agent_key,
+            } => {
+                self.left_panel_view.update(ctx, |lp, ctx| {
+                    lp.handle_action(
+                        &LeftPanelAction::AddGroupMember {
+                            group_id: group_id.clone(),
+                            agent_key: agent_key.clone(),
+                        },
+                        ctx,
+                    )
+                });
+            }
+            LeftPanelRemoveGroupMember {
+                group_id,
+                member_key,
+            } => {
+                self.left_panel_view.update(ctx, |lp, ctx| {
+                    lp.handle_action(
+                        &LeftPanelAction::RemoveGroupMember {
+                            group_id: group_id.clone(),
+                            member_key: member_key.clone(),
+                        },
+                        ctx,
+                    )
                 });
             }
             ReopenClosedSession => {

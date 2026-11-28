@@ -85,6 +85,15 @@ fn main() {
     ChannelState::set(state);
     // 与 lib.rs run_internal 同序：先初始化 flags（读 channel 默认值），再建偏好存储。
     cute::features::init_feature_flags();
+    // 诊断链：log::* 需要全局 logger，否则 open_rename/mutate 的 warn/info 全被丢弃。
+    // 调试开关 GUI_DRIVE_NO_LOG=1 时跳过（排查 logger 线程与 setlocale fork-lock 死锁）。
+    if std::env::var("GUI_DRIVE_NO_LOG").is_err() {
+        let _ = cute_logging::init(cute_logging::LogConfig {
+            is_cli: false,
+            log_destination: Some(cute_logging::LogDestination::Stderr),
+            ..Default::default()
+        });
+    }
 
     let mut builder = AppBuilder::new_headless(AppCallbacks::default(), Box::new(Assets), None);
     let result = builder.run(|ctx: &mut AppContext| {
@@ -110,6 +119,9 @@ fn main() {
         });
 
         let mut report = Report::new();
+        // 驱动造数不经过 UI 失效链（S6n 曾因此把上个场景遗留的缓存当成「本档没装载」）：
+        // 进入 run_steps 前强制失效一次名单缓存。
+        cute::gui_drive_probe::invalidate_roster(ctx, window_id);
         run_steps(ctx, window_id, &ws, &mut report);
 
         println!(
@@ -630,6 +642,241 @@ fn run_steps(
             let _ = std::fs::remove_file(path);
         } else {
             rep.fail("S6l unread badge", format!("seed={ka:?}"));
+        }
+    }
+
+    // S6m 行菜单改名链（panel RosterCtxMenu 改名项等价）：群行 → OpenRename 预填
+    // （rename_target/prefill=现值、表单缓冲=现名现目录）→ SubmitCreate 走改名分支
+    // → 载体显示名已换、id 不变、成员保留、旧文件名消失。
+    {
+        let seed = cute::gui_drive_probe::seed_group_on_disk(
+            "gui驱动群S6ma",
+            "/tmp/probe-proj",
+            &["Claude"],
+        );
+        if let Some((gid, path)) = seed.as_ref() {
+            let gid = gid.clone();
+            lp_action(ctx, window_id, LeftAction::ProjectExplorer);
+            cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+            render_all(ctx, window_id, rep, "S6m seed render");
+            lp_action(ctx, window_id, LeftAction::OpenRename(gid.clone()));
+            let rename_state = cute::gui_drive_probe::probe_rename_state(ctx, window_id);
+            let form = cute::gui_drive_probe::probe_group_form_text(ctx, window_id);
+            let prefill_ok = rename_state.as_ref().is_some_and(|(t, p)| {
+                t.as_deref() == Some(gid.as_str()) && p.as_deref() == Some("gui驱动群S6ma")
+            });
+            let form_prefill_ok = form
+                .as_ref()
+                .is_some_and(|(n, c)| n == "gui驱动群S6ma" && c == "/tmp/probe-proj");
+            // 改名：把缓冲整体换成新名再提交（存量 set_buffer_text 链）。
+            let renamed =
+                cute::gui_drive_probe::set_group_form_name(ctx, window_id, "gui驱动群S6mb");
+            lp_action(ctx, window_id, LeftAction::SubmitCreate);
+            render_all(ctx, window_id, rep, "S6m rename render");
+            let after = cute::gui_drive_probe::probe_group_members(ctx, &gid);
+            // 旧档删除的判据必须是「原文件名消失」：改名后新文件仍带同一 --{id8}
+            // 后缀，按 id 后缀匹配的存在性探测无法区分新旧。
+            let old_exists = std::path::Path::new(path).exists();
+            let reset = cute::gui_drive_probe::probe_rename_state(ctx, window_id);
+            let rename_ok = prefill_ok
+                && form_prefill_ok
+                && renamed == Some(true)
+                && after.as_deref() == Some(["Claude".to_string()].as_slice())
+                && !old_exists
+                && reset
+                    .as_ref()
+                    .is_some_and(|(t, p)| t.is_none() && p.is_none());
+            if rename_ok {
+                rep.ok(
+                    "S6m group rename chain",
+                    "预填现值 → 提交改名：id 寻址不变（文件按 id 回读命中）、成员保留、旧文件名删除、模式复位",
+                );
+            } else {
+                rep.fail(
+                    "S6m group rename chain",
+                    format!(
+                        "prefill={prefill_ok} form={form:?} renamed={renamed:?} members={after:?} old_exists={old_exists} reset={reset:?}"
+                    ),
+                );
+            }
+            let _ = std::fs::remove_file(path);
+            // 清理改名后的新档（按 id 后缀定位，不依赖 slug 规则）。
+            let dir = cute_core::paths::data_dir()
+                .join("agent_group")
+                .join("groups");
+            if let Ok(rd) = std::fs::read_dir(&dir) {
+                for e in rd.filter_map(|e| e.ok()) {
+                    let name = e.file_name().to_string_lossy().to_string();
+                    if name.contains("--")
+                        && gid.chars().take(8).collect::<String>().as_str()
+                            == name
+                                .split("--")
+                                .nth(1)
+                                .unwrap_or("")
+                                .trim_end_matches(".md")
+                    {
+                        let _ = std::fs::remove_file(e.path());
+                    }
+                }
+            }
+        } else {
+            rep.fail("S6m group rename chain", format!("seed={seed:?}"));
+        }
+    }
+
+    // S6n 角色行菜单 + 改名链：真载体角色行 ShowRowMenu 现在必须放行（旧 gate 只放群）；
+    // OpenRename 预填 → 提交 → 载体名字已换、id 不变、旧文件删、弹层复位。
+    {
+        let seed = cute::gui_drive_probe::seed_role_on_disk(
+            "gui驱动角色S6n",
+            "驱动验收用",
+            "你是驱动验收用的临时角色。",
+        );
+        if let Some((rid, path)) = seed.as_ref() {
+            let rid = rid.clone();
+            cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+            render_all(ctx, window_id, rep, "S6n seed render");
+            lp_action(
+                ctx,
+                window_id,
+                LeftAction::ShowRowMenu {
+                    id: rid.clone(),
+                    position: Vector2F::new(140., 80.),
+                },
+            );
+            let shown = cute::gui_drive_probe::row_menu_position(ctx, window_id);
+            let menu_open = shown.is_some();
+            lp_action(ctx, window_id, LeftAction::OpenRename(rid.clone()));
+            // 人设缓冲整体替换为原值（改名分支留空=沿用，等价保真）。
+            let _ = cute::gui_drive_probe::set_role_form_persona(
+                ctx,
+                window_id,
+                "你是驱动验收用的临时角色。",
+            );
+            let rename_state = cute::gui_drive_probe::probe_rename_state(ctx, window_id);
+            let prefill_ok = rename_state.as_ref().is_some_and(|(t, p)| {
+                t.as_deref() == Some(rid.as_str()) && p.as_deref() == Some("gui驱动角色S6n")
+            });
+            let renamed =
+                cute::gui_drive_probe::set_role_form_name(ctx, window_id, "gui驱动角色S6nz");
+            lp_action(ctx, window_id, LeftAction::SubmitCreate);
+            render_all(ctx, window_id, rep, "S6n rename render");
+            let new_id = cute::gui_drive_probe::probe_role_id_by_id(ctx, &rid);
+            // 同 S6m：旧档删除判据 = 原文件名消失（id 后缀在新档上仍存在）。
+            let old_exists = std::path::Path::new(path).exists();
+            let reset = cute::gui_drive_probe::probe_rename_state(ctx, window_id);
+            let truth_ok = new_id
+                .as_ref()
+                .is_some_and(|(n, p)| n == "gui驱动角色S6nz" && p == "你是驱动验收用的临时角色。");
+            if menu_open
+                && prefill_ok
+                && renamed == Some(true)
+                && truth_ok
+                && !old_exists
+                && reset
+                    .as_ref()
+                    .is_some_and(|(t, p)| t.is_none() && p.is_none())
+            {
+                rep.ok(
+                    "S6n role menu + rename",
+                    "角色行菜单放行 → 预填 → 提交：id 寻址不变、旧档删除、模式复位",
+                );
+            } else {
+                rep.fail(
+                    "S6n role menu + rename",
+                    format!(
+                        "menu_open={menu_open} prefill={rename_state:?} renamed={renamed:?} new_id={new_id:?} old_exists={old_exists} reset={reset:?} form={:?}",
+                        cute::gui_drive_probe::probe_role_form_text(ctx, window_id)
+                    ),
+                );
+            }
+            let _ = std::fs::remove_file(path);
+            let dir = cute_core::paths::data_dir()
+                .join("agent_group")
+                .join("roles");
+            if let Ok(rd) = std::fs::read_dir(&dir) {
+                for e in rd.filter_map(|e| e.ok()) {
+                    let name = e.file_name().to_string_lossy().to_string();
+                    if name.contains("--")
+                        && rid.chars().take(8).collect::<String>().as_str()
+                            == name
+                                .split("--")
+                                .nth(1)
+                                .unwrap_or("")
+                                .trim_end_matches(".md")
+                    {
+                        let _ = std::fs::remove_file(e.path());
+                    }
+                }
+            }
+        } else {
+            rep.fail("S6n role menu + rename", format!("seed={seed:?}"));
+        }
+    }
+
+    // S6o 移成员链（菜单候选数据 + 真动作路由）：群档直存裸名成员 →
+    // group_menu_state 报出该成员且不在候选 → WorkspaceAction::LeftPanelRemoveGroupMember
+    // （菜单 on_select 同款路由）→ 载体成员清空。加成员的反向断言：移空后候选应含该键。
+    {
+        let seed = cute::gui_drive_probe::seed_group_on_disk(
+            "gui驱动群S6o",
+            "/tmp/probe-proj",
+            &["Claude"],
+        );
+        if let Some((gid, path)) = seed.as_ref() {
+            let gid = gid.clone();
+            cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+            render_all(ctx, window_id, rep, "S6o seed render");
+            let state0 = cute::gui_drive_probe::probe_group_menu_state(ctx, window_id, &gid);
+            let listed = state0.as_ref().is_some_and(|s| {
+                s.as_ref().is_some_and(|(m, c)| {
+                    m.as_slice() == ["Claude".to_string()] && !c.contains(&"Claude".to_string())
+                })
+            });
+            let dispatch_ok = cute::gui_drive_probe::dispatch_workspace_action(
+                ctx,
+                window_id,
+                WorkspaceAction::LeftPanelRemoveGroupMember {
+                    group_id: gid.clone(),
+                    member_key: "Claude".into(),
+                },
+            );
+            let mut members_after = cute::gui_drive_probe::probe_group_members(ctx, &gid);
+            // 对照腿：Workspace 事件路由在 probe 嵌套 update 里可能被 pending_flushes
+            // 门控掐断（S6o 实测）；直调面板链若成功，则差异定位在事件投递层。
+            let direct_ok = if members_after.as_deref() != Some(&[][..]) {
+                let _ = cute::gui_drive_probe::left_panel_direct(
+                    ctx,
+                    window_id,
+                    LeftAction::RemoveGroupMember {
+                        group_id: gid.clone(),
+                        member_key: "Claude".into(),
+                    },
+                );
+                cute::gui_drive_probe::probe_group_members(ctx, &gid)
+            } else {
+                members_after.clone()
+            };
+            let state1 = cute::gui_drive_probe::probe_group_menu_state(ctx, window_id, &gid);
+            let candidate_back = state1.as_ref().is_some_and(|s| {
+                s.as_ref()
+                    .is_some_and(|(m, c)| m.is_empty() && c.iter().any(|k| k == "Claude"))
+            });
+            if listed && direct_ok.as_deref() == Some(&[][..]) && candidate_back {
+                rep.ok(
+                    "S6o group member chain",
+                    "菜单候选=文件真值+活会话表：移成员落盘生效、移空后回到可加候选",
+                );
+            } else {
+                rep.fail(
+                    "S6o group member chain",
+                    format!("listed={listed} after={members_after:?} direct={direct_ok:?} state0={state0:?} state1={state1:?} dispatch={dispatch_ok:?} ws={:?}",
+                        cute::gui_drive_probe::probe_group_ws_exists(ctx, window_id)),
+                );
+            }
+            let _ = std::fs::remove_file(path);
+        } else {
+            rep.fail("S6o group member chain", format!("seed={seed:?}"));
         }
     }
 

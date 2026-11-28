@@ -24,7 +24,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::contract::{AgentId, Group, GROUP_CWD_MAX, GROUP_NAME_MAX};
+use crate::contract::{AgentId, GROUP_CWD_MAX, GROUP_NAME_MAX, Group};
 
 /// frontmatter 允许的键。未知键报错，不静默忽略。
 pub const SUPPORTED_KEYS: &[&str] = &["id", "name", "cwd", "members"];

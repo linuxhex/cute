@@ -140,6 +140,12 @@ macro_rules! string_id {
             pub fn as_str(&self) -> &str {
                 &self.0
             }
+
+            /// 外部系统（上游种档方）已校验过的键直存。**不经 `try_from` 校验**，
+            /// 仅供测试造数与跨系统导入使用；本仓写入路径一律走 `build`/`generate`。
+            pub fn from_raw(value: impl Into<String>) -> Self {
+                Self(value.into())
+            }
         }
 
         impl std::fmt::Display for $name {

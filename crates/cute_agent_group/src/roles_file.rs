@@ -22,7 +22,7 @@ use std::path::{Path, PathBuf};
 use crate::contract::{NewRole, ROLE_COLORS, Role, RoleColor};
 
 /// frontmatter 允许的键（唯一名单）。不在名单里的键 = 报错。
-pub const SUPPORTED_KEYS: &[&str] = &["name", "description", "model", "color"];
+pub const SUPPORTED_KEYS: &[&str] = &["id", "name", "description", "model", "color"];
 
 /// 单个文件的解析/校验失败。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -57,6 +57,7 @@ impl RolesLoadOutcome {
 /// 角色文件的元数据（frontmatter 解析出来的原始值，未经契约校验）。
 #[derive(Clone, Debug, Default)]
 struct Frontmatter {
+    id: Option<String>,
     name: Option<String>,
     description: Option<String>,
     model: Option<String>,
@@ -120,6 +121,7 @@ pub fn parse_role_file(path: &Path, text: &str) -> Result<Role, RoleFileError> {
         let key = key.trim();
         let value = value.trim().trim_matches('"').trim_matches('\'').to_owned();
         match key {
+            "id" => fm.id = Some(value),
             "name" => fm.name = Some(value),
             "description" => fm.description = Some(value),
             "model" => fm.model = if value.is_empty() { None } else { Some(value) },
@@ -164,7 +166,7 @@ pub fn parse_role_file(path: &Path, text: &str) -> Result<Role, RoleFileError> {
             })?,
     };
 
-    Role::create(NewRole {
+    let mut role = Role::create(NewRole {
         name,
         // description 给人看，缺省就用正文第一行，别让选单出现空白条目。
         description: fm
@@ -176,7 +178,15 @@ pub fn parse_role_file(path: &Path, text: &str) -> Result<Role, RoleFileError> {
         color,
         builtin: true,
     })
-    .map_err(|e| fail(e.to_string()))
+    .map_err(|e| fail(e.to_string()))?;
+    // 载体主键：frontmatter 的完整 id 优先（与群档同口径，parse→render 往返保真）；
+    // 缺省沿用 create 生成的新 uuid（历史档兼容）。非法 id 直接拒档，不静默换身份。
+    if let Some(raw) = fm.id.filter(|v| !v.trim().is_empty()) {
+        let parsed =
+            crate::contract::RoleId::build(raw).map_err(|e| fail(format!("角色 id 非法：{e}")))?;
+        role.id = parsed;
+    }
+    Ok(role)
 }
 
 /// 读一个目录下的 `*.md`。目录不存在 = 空结果而不是错误（首次运行是正常态）。
@@ -234,7 +244,8 @@ pub fn render_role_file(role: &Role) -> Result<String, RoleFileError> {
         )));
     }
     if let Some(model) = &role.model
-        && (model.lines().count() > 1 || model.contains(':')) {
+        && (model.lines().count() > 1 || model.contains(':'))
+    {
         return Err(fail(format!("模型名不能含换行或冒号：{model:?}")));
     }
     // 正文人设允许多行，但必须非空（契约已保证 create 时非空，这里再兜一层）。
@@ -243,6 +254,9 @@ pub fn render_role_file(role: &Role) -> Result<String, RoleFileError> {
     }
     let mut out = String::new();
     out.push_str("---\n");
+    // 渲染前归一：frontmatter 的 id 段与文件名 `--{id8}` 段必须同源（存完整 uuid
+    // 会让读回的 id 与文件名段对不上，跨载体寻址就断了）。
+    out.push_str(&format!("id: {}\n", short_id(role.id.as_str())));
     out.push_str(&format!("name: {}\n", role.name));
     out.push_str(&format!("description: {}\n", role.description));
     if let Some(model) = &role.model {
