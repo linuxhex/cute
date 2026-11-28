@@ -118,6 +118,10 @@ pub enum LeftPanelAction {
         group_id: String,
         member_key: String,
     },
+    /// 行菜单「钉住/取消钉住」：翻转该行 key 的钉住态并落盘（panel togglePin 等价）。
+    TogglePin(String),
+    /// 行菜单「删除角色」：删 roles/*.md 载体档并刷新名单。
+    DeleteRole(String),
 }
 
 /// 弹层 overlay-view 的动作枚举：overlay 树内元素 dispatch 到这里，
@@ -143,6 +147,8 @@ pub enum LeftPanelEvent {
     ShowAddMenu(Vector2F),
     /// 右键名单行：请在指定位置弹出行菜单（群=改名/加成员/移成员/删除；角色=改名）。
     ShowRowMenu { id: String, position: Vector2F },
+    /// 行内容变化（钉住翻转等）：请宿主按当前行重建已打开的行菜单。
+    RefreshRowMenu,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -241,6 +247,8 @@ pub struct LeftPanelView {
     roster_drag_state: DraggableState,
     /// 手动序（panel ORDER_KEY 等价）：键 = 角色/群 id；`None` = 文件未读。
     roster_order: RefCell<Option<Vec<String>>>,
+    /// 钉住行（panel PIN_KEY 等价）：键 = 角色/群 id，两档排序都恒最前。
+    roster_pins: RefCell<Vec<String>>,
     /// 本次渲染的可见序快照（过滤后）：drop 落点以「用户看到的序」为底，
     /// 对齐 panel SidebarLists onRowDrop 的 `items.slice().sort(autoCmp)`。
     roster_visible_keys: RefCell<Vec<String>>,
@@ -463,6 +471,7 @@ impl LeftPanelView {
             selected_roster_id: RefCell::new(None),
             roster_drag_state: DraggableState::default(),
             roster_order: RefCell::new(load_roster_order()),
+            roster_pins: RefCell::new(load_roster_pins()),
             roster_visible_keys: RefCell::new(Vec::new()),
             roster_cache: RefCell::new(None),
             roster_unread: RefCell::new(HashMap::new()),
@@ -928,6 +937,13 @@ impl LeftPanelView {
     #[doc(hidden)]
     pub fn probe_roster_order(&self) -> Option<Vec<String>> {
         self.roster_order.borrow().clone()
+    }
+
+    /// 钉住态（钉住表, 该行是否已钉）：行菜单文案与驱动断言共用。
+    pub fn pin_state(&self, key: &str) -> (Vec<String>, bool) {
+        let pins = self.roster_pins.borrow().clone();
+        let is_pinned = pins.iter().any(|k| k == key);
+        (pins, is_pinned)
     }
 
     /// headless 驱动探测：上次渲染的可见序快照。
@@ -1827,6 +1843,8 @@ impl LeftPanelView {
                 | LeftPanelAction::OpenRename(_)
                 | LeftPanelAction::AddGroupMember { .. }
                 | LeftPanelAction::RemoveGroupMember { .. }
+                | LeftPanelAction::TogglePin(_)
+                | LeftPanelAction::DeleteRole(_)
                 | LeftPanelAction::RosterRowDropped { .. } => false,
             };
         }
@@ -2058,6 +2076,28 @@ impl LeftPanelView {
                 member_key,
             } => {
                 self.mutate_group_members(group_id, None, Some(member_key.as_str()), ctx);
+            }
+            LeftPanelAction::DeleteRole(id) => {
+                self.delete_row(id, ctx);
+            }
+            LeftPanelAction::TogglePin(key) => {
+                let mut pins = std::mem::take(&mut *self.roster_pins.borrow_mut());
+                if let Some(at) = pins.iter().position(|k| k == key) {
+                    pins.remove(at);
+                } else {
+                    pins.push(key.clone());
+                }
+                *self.roster_pins.borrow_mut() = pins.clone();
+                save_roster_pins(&pins);
+                // 菜单已打开时同步翻转项文案（panel togglePin 的即时反馈）。
+                let row_live = self.roster_cache.borrow().as_ref().is_some_and(|c| {
+                    c.roles.iter().any(|r| r.id.as_str() == key)
+                        || c.groups.iter().any(|g| g.id.as_str() == key)
+                });
+                if row_live {
+                    ctx.emit(LeftPanelEvent::RefreshRowMenu);
+                }
+                ctx.notify();
             }
         }
     }
@@ -2338,6 +2378,36 @@ impl LeftPanelView {
             .unwrap_or_default()
     }
 
+    /// 删档链（panel removeSeat/removeGroup 的载体等价）：按 id 现读磁盘真值定位
+    /// `--{id8}.md` 档并删除，成功即失效名单缓存。找不到如实报 false，不静默造档。
+    pub fn delete_row(&mut self, id: &str, ctx: &mut ViewContext<Self>) {
+        use cute_agent_group::roles_file::role_filename;
+        let roles_dir = crate::ai::agent_group::roles_dir();
+        let loaded = cute_agent_group::roles_file::load_roles_dir(&roles_dir);
+        if let Some(role) = loaded.roles.into_iter().find(|r| r.id.as_str() == id) {
+            let path = roles_dir.join(role_filename(&role.name, role.id.as_str()));
+            let existed = path.exists();
+            let removed = !existed || std::fs::remove_file(&path).is_ok();
+            if existed {
+                match removed {
+                    true => log::info!("已删除角色 {}（{}）", role.name, path.display()),
+                    false => {
+                        log::warn!("删除角色「{}」失败：文件仍在 {}", role.name, path.display());
+                        ctx.notify();
+                        return;
+                    }
+                }
+            }
+            *self.selected_roster_id.borrow_mut() = None;
+            self.invalidate_roster_cache(ctx);
+            ctx.emit(LeftPanelEvent::RefreshRowMenu);
+            ctx.notify();
+            return;
+        }
+        log::warn!("删除被拒：角色载体里没有 id={id} 的角色");
+        ctx.notify();
+    }
+
     #[doc(hidden)]
     pub fn probe_rename_target(&self) -> Option<String> {
         self.rename_target.borrow().clone()
@@ -2473,6 +2543,7 @@ impl View for LeftPanelView {
                     }),
                     &mut visible_keys,
                     &unread,
+                    &self.roster_pins.borrow(),
                     &mut head_counts,
                 );
                 *self.roster_visible_keys.borrow_mut() = visible_keys;
@@ -4104,6 +4175,32 @@ fn save_roster_order(order: &[String]) {
     }
 }
 
+fn roster_pins_path() -> PathBuf {
+    cute_core::paths::data_dir()
+        .join("agent_group")
+        .join("roster_pins.json")
+}
+
+fn load_roster_pins() -> Vec<String> {
+    let raw = std::fs::read_to_string(roster_pins_path()).unwrap_or_default();
+    serde_json::from_str(&raw).unwrap_or_default()
+}
+
+fn save_roster_pins(pins: &[String]) {
+    let path = roster_pins_path();
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    match serde_json::to_vec_pretty(pins) {
+        Ok(bytes) => {
+            if let Err(e) = std::fs::write(&path, bytes) {
+                log::warn!("名单钉住表落盘失败 {}：{}", path.display(), e);
+            }
+        }
+        Err(e) => log::warn!("名单钉住表序列化失败：{e}"),
+    }
+}
+
 /// panel SidebarLists onRowDrop 同款：以可见序为底，源摘出后插到目标前/后。
 fn splice_roster_order(base: &[String], source: &str, target: &str, before: bool) -> Vec<String> {
     let mut base: Vec<String> = base.to_vec();
@@ -4177,6 +4274,7 @@ fn render_roster(
     drag: Option<RosterRowDrag>,
     visible_keys_out: &mut Vec<String>,
     unread: &RosterUnread,
+    pins: &[String],
     head_counts_out: &mut (usize, usize),
 ) -> Box<dyn Element> {
     // 群成员脸要认领角色色（panel GroupAvatar：seat→role→color）。文件载体的座位键就是
@@ -4276,8 +4374,22 @@ fn render_roster(
         let msg = format!("没有匹配「{}」的角色或群", query.trim());
         column.add_child(empty_hint(msg, appearance));
     }
-    entries.sort_by(|(name_a, a, _), (name_b, b, _)| {
-        b.working.cmp(&a.working).then_with(|| name_a.cmp(name_b))
+    // 钉住最前（panel rank：pins → 0，两档通用），其余维持自动序。
+    let pinned = |name: &str, key: &str| pins.iter().any(|k| k == name || k == key);
+    entries.sort_by(|(name_a, a, e_a), (name_b, b, e_b)| {
+        let ka = match e_a {
+            RosterEntry::Role(r) => r.id.as_str(),
+            RosterEntry::Group(g) => g.id.as_str(),
+        };
+        let kb = match e_b {
+            RosterEntry::Role(r) => r.id.as_str(),
+            RosterEntry::Group(g) => g.id.as_str(),
+        };
+        pinned(name_a, ka)
+            .cmp(&pinned(name_b, kb))
+            .reverse()
+            .then_with(|| b.working.cmp(&a.working))
+            .then_with(|| name_a.cmp(name_b))
     });
     // manual 档：钉住最前，其余完全按拖出来的顺序（panel SidebarLists.tsx:397 同款；
     // 未知 id（新建/刚解锁）沉底，等首次拖动自然并入）。
@@ -4293,7 +4405,11 @@ fn render_roster(
                     RosterEntry::Role(r) => r.id.as_str(),
                     RosterEntry::Group(g) => g.id.as_str(),
                 };
-                pos(ka).cmp(&pos(kb)).then_with(|| name_a.cmp(name_b))
+                pinned(name_a, ka)
+                    .cmp(&pinned(name_b, kb))
+                    .reverse()
+                    .then_with(|| pos(ka).cmp(&pos(kb)))
+                    .then_with(|| name_a.cmp(name_b))
             });
         }
     }

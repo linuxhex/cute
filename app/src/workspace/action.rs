@@ -363,6 +363,10 @@ pub enum WorkspaceAction {
         group_id: String,
         member_key: String,
     },
+    /// 名单行右键菜单里点「钉住/取消钉住」→ 转发回左栏翻转钉住态并落盘。
+    LeftPanelTogglePin(String),
+    /// 名单行右键菜单里点「删除角色」→ 转发回左栏删载体档并刷新名单。
+    LeftPanelDeleteRole(String),
     Reauth,
     SignupAnonymousUser,
     SignInAnonymousWebUser,
@@ -884,6 +888,8 @@ impl WorkspaceAction {
             | LeftPanelRenameRow(..)
             | LeftPanelAddGroupMember { .. }
             | LeftPanelRemoveGroupMember { .. }
+            | LeftPanelTogglePin(..)
+            | LeftPanelDeleteRole(..)
             | Reauth
             | SignupAnonymousUser
             | OpenLink(_)

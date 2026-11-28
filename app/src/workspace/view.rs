@@ -850,6 +850,8 @@ pub struct Workspace {
     /// 名单行右键小菜单（panel RosterCtxMenu）：宿主同 add-menu。
     left_panel_row_menu: ViewHandle<Menu<WorkspaceAction>>,
     show_left_panel_row_menu: Option<Vector2F>,
+    /// 当前行菜单对应的名单行 id（RefreshRowMenu 原地重建用）。
+    left_panel_row_menu_row_id: Option<String>,
     theme_creator_modal: ViewHandle<ThemeCreatorModal>,
     theme_deletion_modal: ViewHandle<ThemeDeletionModal>,
     suggested_agent_mode_workflow_modal: ViewHandle<SuggestedAgentModeWorkflowModal>,
@@ -3017,6 +3019,7 @@ impl Workspace {
             show_left_panel_add_menu: None,
             left_panel_row_menu: Self::build_left_panel_row_menu(ctx),
             show_left_panel_row_menu: None,
+            left_panel_row_menu_row_id: None,
             is_user_menu_open: false,
             tab_bar_pinned_by_popup: false,
             user_menu,
@@ -5361,15 +5364,17 @@ impl Workspace {
         ctx.subscribe_to_view(&menu, |me, _, event, ctx| {
             if let MenuEvent::Close { .. } = event {
                 me.show_left_panel_row_menu = None;
+                me.left_panel_row_menu_row_id = None;
                 ctx.notify();
             }
         });
         menu
     }
 
-    /// 在指定位置弹出名单行右键菜单（panel RosterCtxMenu）：群行给改名/成员管理/删除，
-    /// 角色行给改名/删除。候选一律来自真值（文件载体 + 活会话表），没有候选就不造入口；
-    /// 无动作可挂的项置灰保留结构（存量 menu.rs 同款 disabled 语言）。
+    /// 在指定位置弹出名单行右键菜单（panel RosterCtxMenu）：两档先给「钉住/取消钉住」
+    /// （panel pins 同款），群行再给改名/成员管理/删除，角色行给改名/删除。候选一律来自
+    /// 真值（文件载体 + 活会话表），没有候选就不造入口；无动作可挂的项置灰保留结构
+    /// （存量 menu.rs 同款 disabled 语言）。菜单已打开时同名再入 = 原地重建（RefreshRowMenu）。
     fn show_left_panel_row_menu(
         &mut self,
         position: Vector2F,
@@ -5380,11 +5385,21 @@ impl Workspace {
         let group_state = lp.read(ctx, |lp, app| lp.group_menu_state(&row_id, app));
         let role_ids = lp.read(ctx, |lp, _| lp.role_ids_snapshot());
         let is_role = role_ids.iter().any(|id| id == &row_id);
+        if group_state.is_none() && !is_role {
+            // 缓存与磁盘都查无此行：不弹菜单（负例门由 left_panel 侧把守，这里兜底）。
+            return;
+        }
+        let (_, is_pinned) = lp.read(ctx, |lp, _| lp.pin_state(&row_id));
         // 契约键校验：文件载体的成员键带实例后缀（如 Claude#a1b2…），候选表给的是
         // 裸序列化名——只有能原样通过 AgentId::build 的才接动作，其余置灰保留结构。
         let actionable =
             |key: &str| cute_agent_group::contract::AgentId::try_from(key.to_string()).is_ok();
         let mut items: Vec<MenuItem<WorkspaceAction>> = Vec::new();
+        items.push(
+            MenuItemFields::new(if is_pinned { "取消钉住" } else { "钉住" })
+                .with_on_select_action(WorkspaceAction::LeftPanelTogglePin(row_id.clone()))
+                .into_item(),
+        );
         if let Some((members, candidates)) = group_state.as_ref() {
             items.push(
                 MenuItemFields::new("改名")
@@ -5457,17 +5472,14 @@ impl Workspace {
             items.push(MenuItem::Separator);
             items.push(
                 MenuItemFields::new("删除角色")
-                    .with_disabled(true)
-                    .with_tooltip("角色删除链未接（文件载体的删档入口还没有生产者），不造假入口")
+                    .with_on_select_action(WorkspaceAction::LeftPanelDeleteRole(row_id.clone()))
                     .into_item(),
             );
-        } else {
-            // 缓存与磁盘都查无此行：不弹菜单（负例门由 left_panel 侧把守，这里兜底）。
-            return;
         }
         self.left_panel_row_menu
             .update(ctx, |menu, ctx| menu.set_items(items, ctx));
         self.show_left_panel_row_menu = Some(position);
+        self.left_panel_row_menu_row_id = Some(row_id);
         ctx.focus(&self.left_panel_row_menu);
         ctx.notify();
     }
@@ -5749,6 +5761,13 @@ impl Workspace {
             }
             LeftPanelEvent::ShowRowMenu { id, position } => {
                 self.show_left_panel_row_menu(*position, id.clone(), ctx);
+            }
+            LeftPanelEvent::RefreshRowMenu => {
+                if let Some(position) = self.show_left_panel_row_menu {
+                    if let Some(id) = self.left_panel_row_menu_row_id.clone() {
+                        self.show_left_panel_row_menu(position, id, ctx);
+                    }
+                }
             }
         }
     }
@@ -21222,6 +21241,16 @@ impl TypedActionView for Workspace {
             LeftPanelRenameRow(row_id) => {
                 self.left_panel_view.update(ctx, |lp, ctx| {
                     lp.handle_action(&LeftPanelAction::OpenRename(row_id.clone()), ctx)
+                });
+            }
+            LeftPanelTogglePin(row_id) => {
+                self.left_panel_view.update(ctx, |lp, ctx| {
+                    lp.handle_action(&LeftPanelAction::TogglePin(row_id.clone()), ctx)
+                });
+            }
+            LeftPanelDeleteRole(role_id) => {
+                self.left_panel_view.update(ctx, |lp, ctx| {
+                    lp.handle_action(&LeftPanelAction::DeleteRole(role_id.clone()), ctx)
                 });
             }
             LeftPanelAddGroupMember {

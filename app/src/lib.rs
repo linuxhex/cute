@@ -2323,6 +2323,17 @@ pub mod gui_drive_probe {
         Some(lp.read(ctx, |lp, app| lp.group_menu_state(group_id, app)))
     }
 
+    /// headless 驱动探测：某行的钉住态（钉住表, 该行是否已钉）。
+    #[doc(hidden)]
+    pub fn probe_pin_state(
+        ctx: &AppContext,
+        window_id: WindowId,
+        key: &str,
+    ) -> Option<(Vec<String>, bool)> {
+        let lp = left_panel_view(ctx, window_id)?;
+        Some(lp.read(ctx, |lp, _| lp.pin_state(key)))
+    }
+
     /// headless 驱动探测：改名模式状态（改名目标 id / 预填现值）。
     #[doc(hidden)]
     pub fn probe_rename_state(

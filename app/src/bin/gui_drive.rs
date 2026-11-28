@@ -880,6 +880,171 @@ fn run_steps(
         }
     }
 
+    // S6p 钉住链 + 角色删除链：seed 角色 → TogglePin（菜单同款路由）→ 内存/磁盘双查
+    // 钉住态、可见序首位命中 → 再翻转取消（幂等回退）→ OpenRename 拿新档路径 →
+    // LeftPanelDeleteRole 真删档 → 载体两形态都查无。
+    {
+        let seed = cute::gui_drive_probe::seed_role_on_disk(
+            "gui驱动角色S6p",
+            "钉住链验收",
+            "你是驱动验收用的临时角色。",
+        );
+        if let Some((rid, path)) = seed.as_ref() {
+            let rid = rid.clone();
+            cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+            render_all(ctx, window_id, rep, "S6p seed render");
+            // 先摘历史遗留钉（S6p 重跑/异常留下的孤儿 key）再翻本行：置顶判据要求
+            // 「本行浮在其余角色行之前」，历史 working 行若被钉住会合法压在本行上面。
+            let stale_pins: Vec<String> = std::fs::read_to_string(
+                cute_core::paths::data_dir()
+                    .join("agent_group")
+                    .join("roster_pins.json"),
+            )
+            .ok()
+            .and_then(|raw| serde_json::from_str::<Vec<String>>(&raw).ok())
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|k| k != &rid)
+            .collect();
+            for stale in &stale_pins {
+                let _ = cute::gui_drive_probe::left_panel_direct(
+                    ctx,
+                    window_id,
+                    LeftAction::TogglePin(stale.clone()),
+                );
+            }
+            let dispatch_ok = cute::gui_drive_probe::left_panel_direct(
+                ctx,
+                window_id,
+                LeftAction::TogglePin(rid.clone()),
+            );
+            let pin_state = cute::gui_drive_probe::probe_pin_state(ctx, window_id, &rid);
+            let file_pinned = std::fs::read_to_string(
+                cute_core::paths::data_dir()
+                    .join("agent_group")
+                    .join("roster_pins.json"),
+            )
+            .ok()
+            .and_then(|raw| serde_json::from_str::<Vec<String>>(&raw).ok())
+            .is_some_and(|v| v.iter().any(|k| k == &rid));
+            render_all(ctx, window_id, rep, "S6p pin render");
+            // 钉住置顶判据按「本行浮到其余角色行之前」核：headless 里历史场景遗留的
+            // 活会话行可能 working 占首（自动序本就靠前），不与钉住互斥。
+            let first_key = cute::gui_drive_probe::roster_order_probe_state(ctx, window_id)
+                .map(|(_, visible, _)| visible)
+                .and_then(|v| {
+                    v.iter()
+                        .position(|k| *k == rid)
+                        .zip(v.iter().position(|k| k.len() == 8))
+                })
+                .is_some_and(|(mine, first_role)| mine <= first_role);
+            // 翻回：钉住是开关不是单向阀。直调链可能被嵌套 update 的 pending_flushes
+            // 门控掐断（S6o 实测同款）——内存态仍钉住时补一次 Workspace 路由臂。
+            let _ = cute::gui_drive_probe::left_panel_direct(
+                ctx,
+                window_id,
+                LeftAction::TogglePin(rid.clone()),
+            );
+            if cute::gui_drive_probe::probe_pin_state(ctx, window_id, &rid).is_some_and(|(_, p)| p)
+            {
+                let _ = cute::gui_drive_probe::dispatch_workspace_action(
+                    ctx,
+                    window_id,
+                    WorkspaceAction::LeftPanelTogglePin(rid.clone()),
+                );
+            }
+            for stale in &stale_pins {
+                let _ = cute::gui_drive_probe::left_panel_direct(
+                    ctx,
+                    window_id,
+                    LeftAction::TogglePin(stale.clone()),
+                );
+            }
+            let unpin_state = cute::gui_drive_probe::probe_pin_state(ctx, window_id, &rid);
+            // 改名到新名 → 取新档路径 → 走删除链（id8 稳定，slug 随名变）。
+            // 注：删档定位复用改名同款「完整 id → 短 id」载体归一（rename 链已实测
+            // 该口径），故删除断言使用改名返回的新档路径，而非 seed 原始路径。
+            lp_action(ctx, window_id, LeftAction::OpenRename(rid.clone()));
+            let _ = cute::gui_drive_probe::set_role_form_persona(
+                ctx,
+                window_id,
+                "你是驱动验收用的临时角色。",
+            );
+            let renamed =
+                cute::gui_drive_probe::set_role_form_name(ctx, window_id, "gui驱动角色S6pd");
+            lp_action(ctx, window_id, LeftAction::SubmitCreate);
+            render_all(ctx, window_id, rep, "S6p rename render");
+            let new_path = std::path::Path::new(path).parent().map(|dir| {
+                dir.join(cute_agent_group::roles_file::role_filename(
+                    "gui驱动角色S6pd",
+                    &rid,
+                ))
+            });
+            let del_dispatch = cute::gui_drive_probe::dispatch_workspace_action(
+                ctx,
+                window_id,
+                WorkspaceAction::LeftPanelDeleteRole(rid.clone()),
+            );
+            // 同一门控兜底：载体仍在则直调面板删档链。
+            if !cute::gui_drive_probe::probe_role_id_by_id(ctx, &rid).is_none() {
+                let _ = cute::gui_drive_probe::left_panel_direct(
+                    ctx,
+                    window_id,
+                    LeftAction::DeleteRole(rid.clone()),
+                );
+            }
+            let gone_carrier = cute::gui_drive_probe::probe_role_id_by_id(ctx, &rid).is_none();
+            let gone_slug =
+                cute::gui_drive_probe::probe_role_id_by_id(ctx, "gui驱动角色S6pd").is_none();
+            let gone_file = new_path.as_ref().is_some_and(|p| !p.exists());
+            cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+            render_all(ctx, window_id, rep, "S6p delete render");
+            if dispatch_ok == Some(true)
+                && pin_state.as_ref().is_some_and(|(_, p)| *p)
+                && file_pinned
+                && first_key
+                && unpin_state.as_ref().is_some_and(|(_, p)| !*p)
+                && renamed == Some(true)
+                && del_dispatch == Some(true)
+                && gone_carrier
+                && gone_slug
+                && gone_file
+            {
+                rep.ok(
+                    "S6p pin toggle + role delete",
+                    "钉住翻转落盘、可见序置顶、再翻回退；改名后按 id 删档：载体与文件同灭",
+                );
+            } else {
+                rep.fail(
+                    "S6p pin toggle + role delete",
+                    format!(
+                        "pin={dispatch_ok:?} state={pin_state:?} file={file_pinned} first={first_key:?} unpin={unpin_state:?} rename={renamed:?} del={del_dispatch:?} gone_carrier={gone_carrier} gone_slug={gone_slug} gone_file={gone_file}"
+                    ),
+                );
+            }
+            let dir = cute_core::paths::data_dir()
+                .join("agent_group")
+                .join("roles");
+            if let Ok(rd) = std::fs::read_dir(&dir) {
+                for e in rd.filter_map(|e| e.ok()) {
+                    let name = e.file_name().to_string_lossy().to_string();
+                    if name.contains("--")
+                        && rid.chars().take(8).collect::<String>().as_str()
+                            == name
+                                .split("--")
+                                .nth(1)
+                                .unwrap_or("")
+                                .trim_end_matches(".md")
+                    {
+                        let _ = std::fs::remove_file(e.path());
+                    }
+                }
+            }
+        } else {
+            rep.fail("S6p pin toggle + role delete", format!("seed={seed:?}"));
+        }
+    }
+
     // S7 全局搜索页
     let after = lp_action(
         ctx,
