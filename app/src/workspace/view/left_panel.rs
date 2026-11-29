@@ -7,7 +7,7 @@ use cute_agent_group::{Group, Role, RoleColor};
 use cute_core::ui::theme::{color::internal_colors, Fill as ThemeFill};
 use cute_core::ui::Icon;
 use cute_util::path::LineAndColumnArg;
-use cuteui::assets::asset_cache::AssetSource;
+use cuteui::assets::asset_cache::{AssetCache, AssetSource, AssetState};
 use cuteui::elements::{
     resizable_state_handle, Align, Border, CacheOption, ChildAnchor, ChildView,
     ClippedScrollStateHandle, ClippedScrollable, ConstrainedBox, Container, CornerRadius,
@@ -18,6 +18,7 @@ use cuteui::elements::{
     Shrinkable, Stack, Text,
 };
 use cuteui::fonts::{Properties, Weight};
+use cuteui::image_cache::ImageType;
 use cuteui::platform::Cursor;
 use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use cuteui::{
@@ -1878,12 +1879,12 @@ impl LeftPanelView {
             )));
         })
         .finish();
-        let add_button =
-            SavePosition::new(add_button, LEFT_PANEL_ADD_BUTTON_POSITION_ID).finish();
+        let add_button = SavePosition::new(add_button, LEFT_PANEL_ADD_BUTTON_POSITION_ID).finish();
 
         Flex::row()
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
-            .with_spacing(8.)
+            // panel `.ob-searchrow{gap:6px}`（＋ 与收起钮之间）。
+            .with_spacing(6.)
             .with_child(Shrinkable::new(1.0, panel_body_anchor).finish())
             .with_child(add_button)
             .with_child(collapse_button)
@@ -2732,6 +2733,8 @@ impl View for LeftPanelView {
             // 名单视图：搜索行整宽占满头行（panel .ob-searchrow）。不能用 Max flex
             // 嵌进 SpaceBetween 行——layout 先给子元素无限约束，Shrinkable(1.0) 会炸。
             let header_row = if roster_header {
+                // panel `.ob-searchrow{padding: 2px 10px 12px}`：左右 10、底 12；
+                // 行高吃 PANE_HEADER_HEIGHT（34）≈ ob-head 的 32+2。
                 Container::new(
                     ConstrainedBox::new(self.render_roster_header_controls(appearance))
                         .with_height(PANE_HEADER_HEIGHT)
@@ -2739,6 +2742,7 @@ impl View for LeftPanelView {
                 )
                 .with_padding_left(10.)
                 .with_padding_right(HEADER_EDGE_PADDING)
+                .with_padding_bottom(ROSTER_SEARCHROW_BOTTOM)
                 .finish()
             } else {
                 Container::new(
@@ -2808,8 +2812,11 @@ impl View for LeftPanelView {
 
 /// panel `.ob-main`：min-height 62px。
 const ROSTER_ROW_HEIGHT: f32 = 62.;
-/// panel `.ob-list` padding 0 8px；`.ob-row` 自身不再吃横向 padding。
-const ROSTER_LIST_H_PADDING: f32 = 8.;
+/// panel `.ob-searchrow{padding: 2px 10px 12px}` + `.ob-head/.ob-list`（hairline 后
+/// 首行贴边）：搜索头行底缘到第一行名单顶缘的间距。
+const ROSTER_SEARCHROW_BOTTOM: f32 = 12.;
+/// panel `.ob-list` padding 0 8px 8px；`.ob-row` 自身不再吃横向 padding。
+const ROSTER_LIST_H_PADDING: f32 = 10.;
 /// ＋ 新建弹层卡片宽度（panel `.modal{width:min(520px,100vw-48px)}` 的等价式）。
 const FORM_WIDTH: f32 = 520.;
 /// 卡片可用宽：扣掉左右 padding（16×2）与边框（1×2）。
@@ -2941,6 +2948,10 @@ fn ghost_seal_face(seal: &'static str, size: f32) -> Box<dyn Element> {
     .finish()
 }
 
+/// 拼块格里的成员脸（panel `.group-face`：宽高压格子裁切）。cute 的 `Image::cover()`
+/// 会把放大的整图画进 bounds、不裁到元素框，这里用「外层窄框 + 内层负 padding」把
+/// 46×46 tile 居中塞进 w×h 格：水平方向按 panel n2/n3 左列 23px 取整裁掉两侧，
+/// 垂直方向完整保留（幽灵本体在下半部，等比放大再纵向裁会砍头）。
 fn role_ghost_face(color: RoleColor) -> Box<dyn Element> {
     ghost_seal_face(ghost_seal_path(color), FACE_SIZE)
 }
@@ -2971,6 +2982,11 @@ fn face_letter(
 fn cli_agent_for_id(agent_id: &str) -> Option<crate::terminal::CLIAgent> {
     let agent = crate::terminal::CLIAgent::from_serialized_name(agent_id);
     (agent != crate::terminal::CLIAgent::Unknown).then_some(agent)
+}
+
+/// 座位成员键（`agent::role`）→ 品牌序列化名；裸键原样返回。
+fn seat_base(agent_id: &str) -> &str {
+    agent_id.split_once("::").map_or(agent_id, |(b, _)| b)
 }
 
 /// 当前活着的会话里某 agent 的 mood（panel `moodOfSeat` 的最小版：名下会话有
@@ -3032,11 +3048,6 @@ fn session_belongs_to_role(
             .is_some_and(|c| c.contains(suffix))
 }
 
-fn role_has_live_session(app: &AppContext, role: &Role) -> bool {
-    let suffix = role_session_key(&role.name);
-    session_mood_for(app, |s| session_belongs_to_role(s, &suffix)) != RosterMood::Idle
-}
-
 /// 品牌图标脸（panel `avatarSrcFor` 分层的第一层：有厂商官方图标 → 真图标）。
 /// 图标本体是 bundled SVG（claude.svg 暖红 / qoder.svg·trae.svg 品牌绿），
 /// 底板吃该 agent 的品牌色（衬底压暗到 ~55% 亮度让图形浮出来）；无品牌色的
@@ -3045,66 +3056,23 @@ fn brand_face(
     agent: crate::terminal::CLIAgent,
     appearance: &Appearance,
 ) -> Option<Box<dyn Element>> {
-    let icon = agent.icon()?;
-    let path: &'static str = icon.into();
-    // SVG 自带品牌底的全彩档（claude/qoder/trae）直接铺满，不套单色 tile——
-    // 判据与 app/src/ui_components/icon_with_status.rs:403 同一份。
-    if agent.uses_full_color_icon() {
-        return Some(
-            ConstrainedBox::new(
-                Image::new(AssetSource::Bundled { path }, CacheOption::BySize)
-                    .contain()
-                    .finish(),
-            )
-            .with_width(FACE_SIZE)
-            .with_height(FACE_SIZE)
-            .finish(),
-        );
-    }
-    let tile = match agent.brand_color() {
-        Some(color) => ColorU::new(
-            (color.r as f32 * 0.55) as u8,
-            (color.g as f32 * 0.55) as u8,
-            (color.b as f32 * 0.55) as u8,
-            0xff,
-        ),
-        None => match internal_colors::fg_overlay_2(appearance.theme()) {
-            cute_core::ui::theme::Fill::Solid(color) => color,
-            _ => ColorU::new(0x33, 0x36, 0x3a, 0xff),
-        },
-    };
-    let image = Image::new(AssetSource::Bundled { path }, CacheOption::BySize)
-        .contain()
-        .finish();
-    Some(
-        ConstrainedBox::new(
-            Container::new(
-                Container::new(
-                    ConstrainedBox::new(image)
-                        .with_width(FACE_SIZE * 0.62)
-                        .with_height(FACE_SIZE * 0.62)
-                        .finish(),
-                )
-                .with_uniform_padding(FACE_SIZE * 0.19)
-                .finish(),
-            )
-            .with_background_color(tile)
-            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(FACE_RADIUS)))
-            .finish(),
-        )
-        .with_width(FACE_SIZE)
-        .with_height(FACE_SIZE)
-        .finish(),
-    )
+    // 名单脸统一走品牌幽灵 PNG（panel `avatarSrcFor` 第三层：tile 自带圆角与配色，
+    // cover 填满 46×46）。SVG 分支在本地资源下不可靠：gemini_cli.svg 等写死异色、
+    // 透明底白图形在黑底上洗成白块；PNG 档与群格同源（gen-seals.mjs 八色 + claude/
+    // qoder 固定档），行序稳定、色彩可预期。
+    Some(agent_ghost_seal_face(agent))
+}
+
+/// 品牌 agent 的幽灵脸：claude/qoder 固定档，其余按显示名散列落 8 档之一。
+fn agent_ghost_seal_face(agent: crate::terminal::CLIAgent) -> Box<dyn Element> {
+    ghost_seal_face(agent_ghost_seal(agent), FACE_SIZE)
 }
 
 /// 角色行的脸（panel `avatarSrcFor` 分层）：自定义头像 > 厂商官方图标 > 品牌幽灵转色 PNG。
 /// cute 暂无头像上传生产者，第一层直通；没有来源的图不画（不猜品牌）。
 fn render_role_face(role: &Role, mood: RosterMood, appearance: &Appearance) -> Box<dyn Element> {
-    let inner = match cli_agent_for_id(role.id.as_str()) {
-        Some(agent) => brand_face(agent, appearance).unwrap_or_else(|| role_ghost_face(role.color)),
-        None => role_ghost_face(role.color),
-    };
+    // panel 角色行 = 角色色脸（faceFor 的座位色）；品牌只用于标签/mood，不定脸色。
+    let inner = role_ghost_face(role.color);
     render_face_with_mood(inner, mood, appearance)
 }
 
@@ -3157,11 +3125,18 @@ fn render_face_with_mood(
         .finish()
 }
 
-/// 成员格（panel `.group-face` 的幽灵档）：应用图标转色 PNG，cover 填满格子。
-fn ghost_cell(seal: &'static str, w: f32, h: f32) -> Box<dyn Element> {
+/// 成员格（panel `.group-face` 的幽灵档）：整张幽灵 contain 进格子后**底对齐、
+/// 水平居中**（panel ghost-*.png 56×48 在格内贴法）。cute image 管线没有
+/// object-position，用 `Align::bottom_center` 等价还原；n3 左列跨行格按整宽
+/// 渲染（与 panel 一致），头部不再被半格裁掉。
+fn ghost_cell(seal: &'static str, w: f32, h: f32, app: &AppContext) -> Box<dyn Element> {
+    // panel `.group-face`（openbot 皮肤 width/height 100%、无 object-fit）：整张幽灵
+    // contain 进**格子全宽**再底对齐——n2/n3 左列跨行格按 46×46 渲染（头部不裁），
+    // 越出格子的部分由外层圆角框裁掉。cute image 管线没有 object-position：
+    // 满尺寸图层 + `Align::bottom_center`；tall 元素的多余高度全部沉底。
     ConstrainedBox::new(
-        Image::new(AssetSource::Bundled { path: seal }, CacheOption::BySize)
-            .contain()
+        Align::new(ghost_seal_image(seal, w, h, app))
+            .bottom_center()
             .finish(),
     )
     .with_width(w)
@@ -3169,13 +3144,48 @@ fn ghost_cell(seal: &'static str, w: f32, h: f32) -> Box<dyn Element> {
     .finish()
 }
 
-/// 成员格的落色（panel `faceFor` + `avatarSrcFor` 第三层）：有品牌 → 固定配色
-/// （claude→coral、qoder→azure，与 gen-seals.mjs AGENT_MAP 同一份判断）；无品牌 →
+/// 幽灵档的 contain 图像元素：BySize 缓存键 = round(元素框 × scale)，tall 元素
+/// （46×58）会被压成方纹理（46×46）造成纵向失真；这里按资产原比例先算 contain
+/// 后的逻辑尺寸，用 tight 约束把 Image 的元素大小钉成该尺寸，纹理与显示 1:1。
+fn ghost_seal_image(seal: &'static str, w: f32, h: f32, app: &AppContext) -> Box<dyn Element> {
+    let source = AssetSource::Bundled { path: seal };
+    let native = AssetCache::as_ref(app).load_asset::<ImageType>(source.clone());
+    let size = match native {
+        AssetState::Loaded { data } => data.image_size().map(|s| s.to_f32()),
+        _ => None,
+    };
+    let img = || {
+        Image::new(AssetSource::Bundled { path: seal }, CacheOption::BySize)
+            .contain()
+            .finish()
+    };
+    if let Some(native) = size.filter(|s| s.x() > 0. && s.y() > 0.) {
+        let scale = (w / native.x()).min(h / native.y());
+        let tw = (native.x() * scale).round();
+        let th = (native.y() * scale).round();
+        return ConstrainedBox::new(img())
+            .with_width(tw.max(1.))
+            .with_height(th.max(1.))
+            .finish();
+    }
+    ConstrainedBox::new(img())
+        .with_width(w)
+        .with_height(h)
+        .finish()
+}
+
+/// 成员格的落色（panel `faceFor` + `avatarSrcFor` 第三层）：座位绑了角色 → 角色色
+/// （panel GroupAvatar 的 seat→role→color，品牌也不例外）；未绑角色 → 品牌固定色
+/// （claude→coral、qoder→azure，与 gen-seals.mjs AGENT_MAP 同一份判断）；两者皆无
 /// 按 (agent, 角色) 身份键 FNV 散列落 8 档之一。
 fn member_seal(agent_id: &str, role: Option<&Role>) -> &'static str {
-    match cli_agent_for_id(agent_id) {
+    if let Some(color) = role.map(|r| r.color) {
+        return ghost_seal_path(color);
+    }
+    let base = agent_id.split("::").next().unwrap_or(agent_id);
+    match cli_agent_for_id(base) {
         Some(agent) => agent_ghost_seal(agent),
-        None => ghost_seal_for_identity(agent_id, role.map(|r| r.id.as_str())),
+        None => ghost_seal_for_identity(agent_id, None),
     }
 }
 
@@ -3186,22 +3196,20 @@ fn render_group_face(
     roles_by_agent: &HashMap<String, Role>,
     mood: RosterMood,
     appearance: &Appearance,
+    app: &AppContext,
 ) -> Box<dyn Element> {
     let half = (FACE_SIZE - GROUP_GAP) / 2.;
     let cell = |member_index: usize, w: f32, h: f32| -> Box<dyn Element> {
+        // panel GroupAvatar：所有成员脸同一口径（avatarSrcFor → .group-face 满宽
+        // contain + 底对齐）。座位绑了角色（`agent::role`）→ 角色色幽灵；未绑 →
+        // 品牌固定档（claude→coral、qoder→azure）或散列档。不再给品牌脸单独走
+        // 整图缩放——那会让拼格头部被半格裁掉。圆角由外层网格框负责。
         let agent_id = group.members[member_index].agent_id.as_str();
-        let role = roles_by_agent.get(agent_id);
-        if let Some(face) = role
-            .and_then(|r| cli_agent_for_id(r.id.as_str()))
-            .and_then(|agent| brand_face(agent, appearance))
-        {
-            // 品牌脸撑满格子（panel 的 .group-face 是 cover 裁切，圆角由外层负责）。
-            return ConstrainedBox::new(face)
-                .with_width(w)
-                .with_height(h)
-                .finish();
-        }
-        ghost_cell(member_seal(agent_id, role), w, h)
+        let role = match agent_id.split_once("::") {
+            Some((_, rid)) => roles_by_agent.get(rid),
+            None => None,
+        };
+        ghost_cell(member_seal(agent_id, role), w, h, app)
     };
 
     let members = &group.members;
@@ -3574,11 +3582,13 @@ fn render_group_row(
         .unwrap_or_else(|| group.cwd.clone());
     let member_count = group.members.len();
     // 群 mood = 成员 agent 名下会话里最紧急的一档（panel moodOfGroup 的最小版）。
+    // 座位键 `Claude::角色` 的品牌段是 Claude，mood 按基名认领。
     let mood = group
         .members
         .iter()
         .filter_map(|m| {
-            cli_agent_for_id(m.agent_id.as_str()).map(|agent| (agent, m.agent_id.as_str()))
+            cli_agent_for_id(seat_base(m.agent_id.as_str()))
+                .map(|agent| (agent, m.agent_id.as_str()))
         })
         .map(|(agent, key)| agent_session_mood(app, agent, key))
         .max_by_key(|mood| match mood {
@@ -3590,7 +3600,7 @@ fn render_group_row(
         .unwrap_or(RosterMood::Idle);
     render_roster_row(
         || {
-            let face = render_group_face(group, roles_by_agent, mood, appearance);
+            let face = render_group_face(group, roles_by_agent, mood, appearance, app);
             if !selected {
                 return face;
             }
@@ -4438,13 +4448,18 @@ fn render_roster(
     head_counts_out: &mut (usize, usize),
 ) -> Box<dyn Element> {
     // 群成员脸要认领角色色（panel GroupAvatar：seat→role→color）。文件载体的座位键就是
-    // 「agent::role」（contract::Seat 的 identity_key 形态）：从角色档案里反查每个 agent
-    // 当前绑定的角色，查不到就中性落色——这是推导，不是新造的持久化真相。
+    // 「agent::role」（contract::Seat 的 identity_key 形态）：按 `::` 后段建角色索引，
+    // 座位查不到就回落品牌固定色——这是推导，不是新造的持久化真相。
     let mut roles_by_agent: HashMap<String, Role> = HashMap::new();
     for role in roles {
-        if let Some(agent_id) = role.id.as_str().split("::").next() {
+        let rid = role.id.as_str();
+        if let Some(key) = rid.split_once("::").map(|(_, tail)| tail) {
             roles_by_agent
-                .entry(agent_id.to_string())
+                .entry(key.to_string())
+                .or_insert_with(|| role.clone());
+        } else {
+            roles_by_agent
+                .entry(rid.to_string())
                 .or_insert_with(|| role.clone());
         }
     }
@@ -4511,7 +4526,8 @@ fn render_roster(
             .members
             .iter()
             .filter_map(|m| {
-                cli_agent_for_id(m.agent_id.as_str()).map(|agent| (agent, m.agent_id.as_str()))
+                cli_agent_for_id(seat_base(m.agent_id.as_str()))
+                    .map(|agent| (agent, m.agent_id.as_str()))
             })
             .map(|(agent, member_key)| agent_session_mood(app, agent, member_key))
             .max_by_key(|mood| match mood {

@@ -849,6 +849,27 @@ impl AppContext {
         self.window_bounds.insert(window_id, Some(bounds));
     }
 
+    /// 驱动验收用：覆盖测试平台窗口的 `WindowContext::size()`，让布局与光栅
+    /// 在指定画布尺寸上进行（真实平台窗口无此覆盖，返回 false）。
+    #[cfg(feature = "test-util")]
+    pub fn set_test_window_size_for_probe(
+        &self,
+        window_id: WindowId,
+        size: pathfinder_geometry::vector::Vector2F,
+    ) -> bool {
+        use crate::platform::test::Window as TestWindow;
+        let Some(window) = self.windows().platform_window(window_id) else {
+            return false;
+        };
+        match window.as_any().downcast_ref::<TestWindow>() {
+            Some(w) => {
+                w.set_size_override_for_probe(size);
+                true
+            }
+            None => false,
+        }
+    }
+
     /// Moves the OS window to `bounds` and immediately updates the local cache.
     /// Unlike `update_window_bounds` (which only updates the cache when the
     /// platform reports a move), this also commands the platform — so

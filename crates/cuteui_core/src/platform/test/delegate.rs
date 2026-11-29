@@ -42,6 +42,17 @@ pub struct IntegrationTestDelegate {
 
 pub struct Window {
     callbacks: WindowCallbacks,
+    /// 驱动验收用（GUI_DRIVE_RASTER）：非零时覆盖测试平台的假尺寸，
+    /// 让布局/光栅在指定画布上进行；默认 None 保持 1024×768 既有基线。
+    size_override: std::sync::Mutex<Option<Vector2F>>,
+}
+
+impl Window {
+    /// 驱动验收用：覆盖本窗口 `WindowContext::size()` 的返回值。
+    #[cfg(feature = "test-util")]
+    pub fn set_size_override_for_probe(&self, size: Vector2F) {
+        *self.size_override.lock().unwrap_or_else(|e| e.into_inner()) = Some(size);
+    }
 }
 
 impl AppDelegate {
@@ -80,8 +91,13 @@ impl platform::WindowManager for WindowManager {
         _window_options: WindowOptions,
         callbacks: WindowCallbacks,
     ) -> Result<()> {
-        self.windows
-            .insert(window_id, Rc::new(Window { callbacks }));
+        self.windows.insert(
+            window_id,
+            Rc::new(Window {
+                callbacks,
+                size_override: std::sync::Mutex::new(None),
+            }),
+        );
         Ok(())
     }
 
@@ -454,7 +470,11 @@ impl platform::Window for Window {
 
 impl platform::WindowContext for Window {
     fn size(&self) -> Vector2F {
-        vec2f(1024.0, 768.0)
+        *self
+            .size_override
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_or_insert(vec2f(1024.0, 768.0))
     }
 
     fn origin(&self) -> Vector2F {
