@@ -54,6 +54,169 @@ impl Report {
 
 /// 渲染探针：对窗口内全部视图执行一次 render（构建元素树）。
 /// render panic 会直接崩驱动 → 能走到断言即证明「画得出来」。
+/// 软件光栅器：把上一帧 Scene 的矩形绘制指令合成 PNG。
+/// headless 测试平台的 glyph/icon 栅格化是空实现，故像素只含背景、色块与
+/// 描边——足以对账布局几何（左栏宽、搜索行、tab 条位置），不含文字。
+fn dump_scene_png(
+    ctx: &AppContext,
+    window_id: cuteui::WindowId,
+    path: &str,
+) -> Option<(u32, u32, usize)> {
+    use cuteui::elements::Fill;
+
+    let presenter = ctx.presenter(window_id)?;
+    let scene = {
+        let borrowed = presenter.borrow();
+        borrowed.scene()?.clone()
+    };
+    let w = (ctx.window_bounds(&window_id).map(|r| r.size().x()).unwrap_or(0.))
+        .max(1.)
+        .ceil() as u32;
+    let h = (ctx.window_bounds(&window_id).map(|r| r.size().y()).unwrap_or(0.))
+        .max(1.)
+        .ceil() as u32;
+    let mut buf = vec![[0u8; 4]; (w * h) as usize];
+    let mut rects_painted = 0usize;
+
+    for layer in scene.layers() {
+        for rect in &layer.rects {
+            let b = rect.bounds;
+            let x0 = b.origin().x().max(0.).floor() as u32;
+            let y0 = b.origin().y().max(0.).floor() as u32;
+            let x1 = (b.origin().x() + b.size().x()).min(w as f32).ceil() as u32;
+            let y1 = (b.origin().y() + b.size().y()).min(h as f32).ceil() as u32;
+            if x1 <= x0 || y1 <= y0 {
+                continue;
+            }
+            let solid = match &rect.background {
+                Fill::Solid(c) => Some([c.r, c.g, c.b, c.a]),
+                _ => None,
+            };
+            let border_solid = match &rect.border.color {
+                Fill::Solid(c) if rect.border.width > 0. => Some((
+                    [c.r, c.g, c.b, c.a],
+                    rect.border.width,
+                    rect.border.top,
+                    rect.border.bottom,
+                    rect.border.left,
+                    rect.border.right,
+                )),
+                _ => None,
+            };
+            let radius = match (
+                rect.corner_radius.get_top_left(),
+                rect.corner_radius.get_top_right(),
+                rect.corner_radius.get_bottom_left(),
+                rect.corner_radius.get_bottom_right(),
+            ) {
+                (
+                    cuteui::elements::Radius::Pixels(r1),
+                    cuteui::elements::Radius::Pixels(r2),
+                    cuteui::elements::Radius::Pixels(r3),
+                    cuteui::elements::Radius::Pixels(r4),
+                ) => Some((r1, r2, r3, r4)),
+                _ => None,
+            };
+            for py in y0..y1 {
+                for px in x0..x1 {
+                    let fx = px as f32 + 0.5;
+                    let fy = py as f32 + 0.5;
+                    if let Some((tl, tr, br_, bl)) = radius {
+                        // 圆角外沿丢弃（四角各一象限）
+                        let inside = |cx: f32, cy: f32, r: f32| {
+                            r <= 0.
+                                || ((fx - cx).powi(2) + (fy - cy).powi(2)) <= r * r
+                        };
+                        let lx = b.origin().x();
+                        let rx = b.origin().x() + b.size().x();
+                        let ty = b.origin().y();
+                        let by = b.origin().y() + b.size().y();
+                        let skip = (fx < lx + tl && fy < ty + tl && !inside(lx + tl, ty + tl, tl))
+                            || (fx > rx - tr && fy < ty + tr && !inside(rx - tr, ty + tr, tr))
+                            || (fx > rx - br_ && fy > by - br_ && !inside(rx - br_, by - br_, br_))
+                            || (fx < lx + bl && fy > by - bl && !inside(lx + bl, by - bl, bl));
+                        if skip {
+                            continue;
+                        }
+                    }
+                    if let Some(color) = solid {
+                        buf[(py * w + px) as usize] = color;
+                    }
+                    if let Some((bc, bw, top, bottom, left, right)) = &border_solid {
+                        let (top, bottom, left, right) = (*top, *bottom, *left, *right);
+                        let on_edge = (top && fy < b.origin().y() + bw)
+                            || (bottom && fy > b.origin().y() + b.size().y() - bw)
+                            || (left && fx < b.origin().x() + bw)
+                            || (right && fx > b.origin().x() + b.size().x() - bw);
+                        if on_edge {
+                            buf[(py * w + px) as usize] = *bc;
+                        }
+                    }
+                }
+            }
+            rects_painted += 1;
+        }
+    }
+
+    // PNG（无过滤：每行前置一个 0 字节）
+    let mut raw = Vec::with_capacity((h as usize) * (1 + w as usize * 4));
+    for y in 0..h {
+        raw.push(0u8);
+        for x in 0..w {
+            raw.extend_from_slice(&buf[(y * w + x) as usize]);
+        }
+    }
+    let png = build_png(w, h, &raw)?;
+    std::fs::write(path, png).ok()?;
+    Some((w, h, rects_painted))
+}
+
+fn crc32(data: &[u8]) -> u32 {
+    let mut table = [0u32; 256];
+    for (i, entry) in table.iter_mut().enumerate() {
+        let mut c = i as u32;
+        for _ in 0..8 {
+            c = if c & 1 != 0 { 0xedb8_8320 ^ (c >> 1) } else { c >> 1 };
+        }
+        *entry = c;
+    }
+    let mut crc = 0xffff_ffffu32;
+    for &b in data {
+        crc = table[((crc ^ b as u32) & 0xff) as usize] ^ (crc >> 8);
+    }
+    crc ^ 0xffff_ffff
+}
+
+fn png_chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
+    out.extend_from_slice(&(data.len() as u32).to_be_bytes());
+    out.extend_from_slice(kind);
+    out.extend_from_slice(data);
+    let mut crc_input = Vec::with_capacity(4 + data.len());
+    crc_input.extend_from_slice(kind);
+    crc_input.extend_from_slice(data);
+    out.extend_from_slice(&crc32(&crc_input).to_be_bytes());
+}
+
+fn build_png(w: u32, h: u32, rgba_rows: &[u8]) -> Option<Vec<u8>> {
+    use flate2::write::ZlibEncoder;
+    use flate2::Compression;
+    use std::io::Write;
+
+    let mut ihdr = Vec::with_capacity(13);
+    ihdr.extend_from_slice(&w.to_be_bytes());
+    ihdr.extend_from_slice(&h.to_be_bytes());
+    ihdr.extend_from_slice(&[8, 6, 0, 0, 0]);
+    let mut out: Vec<u8> = Vec::new();
+    out.extend_from_slice(&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]);
+    png_chunk(&mut out, b"IHDR", &ihdr);
+    let mut enc = ZlibEncoder::new(Vec::new(), Compression::default());
+    enc.write_all(rgba_rows).ok()?;
+    let idat = enc.finish().ok()?;
+    png_chunk(&mut out, b"IDAT", &idat);
+    png_chunk(&mut out, b"IEND", b"");
+    Some(out)
+}
+
 fn render_all(ctx: &mut AppContext, window_id: cuteui::WindowId, rep: &mut Report, step: &str) {
     let res =
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ctx.render_views(window_id)));
@@ -126,6 +289,14 @@ fn main() {
                 vc,
             )
         });
+        // headless 平台无真实窗口：把 bounds 钉成参考项目 panel 的桌面尺寸，
+        // 让布局/光栅在可对照的画布上进行（仅驱动侧状态注入；默认关闭以保持
+        // S1-S16 既有几何基线不变，GUI_DRIVE_RASTER=1 时开启）。
+        if std::env::var("GUI_DRIVE_RASTER").is_ok() {
+            let size = pathfinder_geometry::vector::Vector2F::new(1440., 900.);
+            let origin = pathfinder_geometry::vector::Vector2F::new(0., 0.);
+            ctx.update_window_bounds(window_id, pathfinder_geometry::rect::RectF::new(origin, size));
+        }
 
         let mut report = Report::new();
         // 驱动造数不经过 UI 失效链（S6n 曾因此把上个场景遗留的缓存当成「本档没装载」）：
@@ -1674,6 +1845,18 @@ fn run_steps(
                 window_id,
                 "left_panel:add_button",
             );
+            // 直接腿用 paint 后元素树（probe_click_on_left_panel 内部建 fresh EC，
+            // 不依赖 scene）；ctx 真实链依赖上一帧 hit_map/clip，菜单打开态会使其
+            // 对 ＋ 钮失效——先关菜单、重建成帧，保证两腿各在干净几何状态下验证。
+            if let Some(ws_view) = ctx.root_view::<Workspace>(window_id) {
+                ws_view.update(ctx, |w, vc| {
+                    w.close_left_panel_add_menu_for_probe(vc);
+                });
+            }
+            // update_view 的收尾 flush 受 pending_flushes 嵌套计数门控（headless
+            // 驱动全程跑在嵌套 update 内），显式排空让 Close→锚点 None 落地。
+            cute::gui_drive_probe::probe_flush_effects(ctx);
+            render_all(ctx, window_id, rep, "S16 pre-click reframe");
             match ab {
                 Some((ax, ay, aw, ah)) => {
                     let _ = cute::gui_drive_probe::probe_click_on_left_panel(
@@ -1750,6 +1933,43 @@ fn run_steps(
                 }
                 None => rep.fail("S16 add-button click anchor", "add 按钮无矩形"),
             }
+        }
+        // S17 像素级光栅（用户报「差很多」的证据升级）：软件光栅器把 paint 后的
+        // Scene 矩形指令合成 PNG（背景+色块+描边；headless glyph 为空实现）。
+        // 仅在钉死画布尺寸时跑（默认 headless 零宽窗口出不了图）。
+        if std::env::var("GUI_DRIVE_RASTER").is_ok() {
+            dispatch_ws(ctx, ws, WorkspaceAction::ToggleRightPanel);
+            render_all(ctx, window_id, rep, "S17 raster state render");
+            match dump_scene_png(ctx, window_id, "/tmp/gui_drive_frame.png") {
+                Some((w, h, n)) => {
+                    let sample = |px: u32, py: u32| -> Option<[u8; 4]> {
+                        if px < w && py < h {
+                            use image::GenericImageView;
+                            let img = image::open("/tmp/gui_drive_frame.png").ok()?;
+                            let p = img.get_pixel(px, py);
+                            Some(p.0)
+                        } else {
+                            None
+                        }
+                    };
+                    let left_px = sample(80, 500);
+                    let right_px = sample(w.saturating_sub(80), 500);
+                    let header_px = sample(80, 50);
+                    rep.ok(
+                        "S17 scene raster",
+                        format!("{w}x{h}, {n} rects → /tmp/gui_drive_frame.png"),
+                    );
+                    match (left_px, right_px, header_px) {
+                        (Some(l), Some(r), Some(hd)) => rep.ok(
+                            "S17 pixel sampling",
+                            format!("左栏(80,500)={l:?} 右栏({},{})={r:?} 头行(80,50)={hd:?}", w.saturating_sub(80), 500),
+                        ),
+                        ps => rep.fail("S17 pixel sampling", format!("采样失败 {ps:?}")),
+                    }
+                }
+                None => rep.fail("S17 scene raster", "PNG 导出失败（窗口尺寸 0？）"),
+            }
+            dispatch_ws(ctx, ws, WorkspaceAction::ToggleRightPanel);
         }
     }
 }

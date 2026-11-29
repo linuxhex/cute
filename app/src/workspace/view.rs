@@ -4616,6 +4616,15 @@ impl Workspace {
             .read(ctx, |lp, _| lp.probe_create_overlay_open())
     }
 
+    /// headless 驱动：关闭左栏 ＋ 菜单（与 MenuEvent::Close 订阅同语义），
+    /// 供点击腿在干净几何状态重建成帧。
+    #[doc(hidden)]
+    pub fn close_left_panel_add_menu_for_probe(&mut self, ctx: &mut ViewContext<Self>) {
+        if self.show_left_panel_add_menu.take().is_some() {
+            ctx.notify();
+        }
+    }
+
     /// Attempts to get selected text from the focused pane.
     /// Returns None if there is no selection, multiple selections, or an empty selection.
     /// Supports code, notebook, AI document, and terminal panes.
