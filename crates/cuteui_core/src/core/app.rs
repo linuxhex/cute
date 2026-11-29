@@ -2818,6 +2818,17 @@ impl AppContext {
         self.build_scene(window_id, window.as_ctx());
     }
 
+    /// 驱动验收用：同步为窗口跑一帧 build_scene，让 `last_frame_position_cache`
+    /// 立即反映当前视图树（headless 无真实事件循环，失效回调不会自动建帧）。
+    #[cfg(feature = "test-util")]
+    pub fn drive_render_frame(&mut self, window_id: WindowId) -> bool {
+        let Some(window) = self.windows().platform_window(window_id) else {
+            return false;
+        };
+        self.build_scene(window_id, window.as_ctx());
+        true
+    }
+
     pub fn add_view<T, F>(&mut self, window_id: WindowId, build_view: F) -> ViewHandle<T>
     where
         T: View,

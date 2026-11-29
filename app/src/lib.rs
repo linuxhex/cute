@@ -2420,11 +2420,197 @@ pub mod gui_drive_probe {
         Some(lp.read(ctx, |lp, _| lp.probe_unread(id)))
     }
 
+    /// headless 驱动探测：名单持久选中行 id（行点击链的真值）。
+    #[doc(hidden)]
+    pub fn probe_roster_selected(ctx: &AppContext, window_id: WindowId) -> Option<Option<String>> {
+        let lp = left_panel_view(ctx, window_id)?;
+        Some(lp.read(ctx, |lp, _| lp.probe_selected_roster_id()))
+    }
+
+    /// headless 驱动探测：Workspace 侧弹层状态——＋菜单/行菜单锚点坐标、建群表单开合、
+    /// 右栏已开且挂载（入口钮渲染后应为真）。
+    #[doc(hidden)]
+    pub fn probe_ui_state(
+        ctx: &AppContext,
+        window_id: WindowId,
+    ) -> Option<(Option<(f32, f32)>, Option<(f32, f32)>, bool, bool)> {
+        use crate::workspace::view::right_panel::RightPanelView;
+        use crate::workspace::view::Workspace;
+        let ws = ctx.root_view::<Workspace>(window_id)?;
+        let (add_menu, row_menu, create_open, right_open) = ws.read(ctx, |w, cx| {
+            (
+                w.add_menu_probe().map(|p| (p.x(), p.y())),
+                w.row_menu_probe().map(|p| (p.x(), p.y())),
+                w.create_overlay_probe(cx),
+                w.active_tab_pane_group().as_ref(cx).right_panel_open,
+            )
+        });
+        let right_mounted = !ctx
+            .views_of_type::<RightPanelView>(window_id)
+            .unwrap_or_default()
+            .is_empty();
+        Some((add_menu, row_menu, create_open, right_mounted && right_open))
+    }
+
     /// headless 驱动探测：上次渲染的虚拟组头计数（未读总数, 等待数）。
     #[doc(hidden)]
     pub fn probe_roster_head(ctx: &AppContext, window_id: WindowId) -> Option<(usize, usize)> {
         let lp = left_panel_view(ctx, window_id)?;
         Some(lp.read(ctx, |lp, _| lp.probe_roster_head()))
+    }
+
+    /// headless 驱动：合成一次真实鼠标点击（LeftMouseDown+Up 走 presenter 事件链，
+    /// 与 mac 平台 NSEvent→Event 同形）。返回框架判定「是否被消费」。
+    /// 这是「点击功能」像素级验收的底座：先取元素 rect，再点 rect 中心。
+    #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
+    pub fn probe_click(
+        ctx: &mut AppContext,
+        window_id: WindowId,
+        x: f32,
+        y: f32,
+    ) -> Option<bool> {
+        use cuteui::event::{Event, ModifiersState};
+        let presenter = ctx.presenter(window_id)?;
+        let position = pathfinder_geometry::vector::Vector2F::new(x, y);
+        let modifiers = ModifiersState::default();
+        // 先合成 MouseMoved：headless 无平台 hover，Hoverable 的 up 命中判定
+        // 依赖此前置（真实 mac 上鼠标进入按钮即有该事件）。
+        ctx.simulate_window_event(
+            Event::MouseMoved {
+                position,
+                cmd: false,
+                shift: false,
+                is_synthetic: false,
+            },
+            window_id,
+            presenter.clone(),
+        );
+        let down = ctx.simulate_window_event(
+            Event::LeftMouseDown {
+                position,
+                modifiers,
+                click_count: 1,
+                is_first_mouse: false,
+            },
+            window_id,
+            presenter.clone(),
+        );
+        let up = ctx.simulate_window_event(
+            Event::LeftMouseUp {
+                position,
+                modifiers,
+            },
+            window_id,
+            presenter,
+        );
+        Some(down || up)
+    }
+
+    /// headless 驱动探测：上一帧某 SavePosition 元素的屏幕矩形。
+    #[doc(hidden)]
+    pub fn probe_element_rect(
+        ctx: &AppContext,
+        window_id: WindowId,
+        position_id: &str,
+    ) -> Option<(f32, f32, f32, f32)> {
+        let rect = ctx.element_position_by_id_at_last_frame(window_id, position_id)?;
+        Some((
+            rect.origin().x(),
+            rect.origin().y(),
+            rect.size().x(),
+            rect.size().y(),
+        ))
+    }
+
+    /// headless 驱动：显式冲刷 pending effects（真实链在平台回调里做，headless 无）。
+    #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
+    pub fn probe_flush_effects(ctx: &mut AppContext) {
+        ctx.force_drain_effects_for_probe();
+    }
+
+    /// headless 驱动诊断：合成 MouseMoved→Down→Up 到 presenter 元素树，并把每次
+    /// dispatch_event 返回的 actions 立即按 responder chain 投递（与真实链
+    /// handle_non_keybound_event 收尾同语义）。先对指定视图的元素树派发并回传
+    /// handled 序列，用于区分「根链路由断」与「元素 hit-test 断」。
+    #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
+    pub fn probe_click_on_left_panel(
+        ctx: &mut AppContext,
+        window_id: WindowId,
+        x: f32,
+        y: f32,
+    ) -> Option<bool> {
+        use cuteui::event::{Event, ModifiersState};
+        use cuteui::presenter::DispatchedActionKind;
+        let lp = left_panel_view(ctx, window_id)?;
+        let presenter = ctx.presenter(window_id)?;
+        let position = pathfinder_geometry::vector::Vector2F::new(x, y);
+        let modifiers = ModifiersState::default();
+        let _ = lp.id();
+        for event in [
+            Event::MouseMoved {
+                position,
+                cmd: false,
+                shift: false,
+                is_synthetic: false,
+            },
+            Event::LeftMouseDown {
+                position,
+                modifiers,
+                click_count: 1,
+                is_first_mouse: false,
+            },
+            Event::LeftMouseUp {
+                position,
+                modifiers,
+            },
+        ] {
+            let is_up = matches!(event, Event::LeftMouseUp { .. });
+            let tag = if is_up {
+                "up"
+            } else if matches!(event, Event::LeftMouseDown { .. }) {
+                "down"
+            } else {
+                "moved"
+            };
+            // 根树未覆盖到左栏元素时，视图级派发补链（先冲刷根链滞留的 effects）。
+            let up_consumed = ctx.simulate_window_event(event.clone(), window_id, presenter.clone());
+            ctx.force_drain_effects_for_probe();
+            {
+                let view_id = lp.id();
+                let dispatched = cuteui::event::DispatchedEvent::from(event.clone());
+                let (view_handled, view_actions) =
+                    presenter.borrow_mut().probe_dispatch_event_on_view(view_id, &dispatched, ctx);
+                eprintln!(
+                    "S16DBG view-dispatch {tag} root_consumed={up_consumed} handled={view_handled} actions={}",
+                    view_actions.len()
+                );
+                for action in view_actions {
+                    match action.kind {
+                        DispatchedActionKind::Typed(boxed) => {
+                            let is_lp = boxed
+                                .as_any()
+                                .downcast_ref::<crate::workspace::view::left_panel::LeftPanelAction>()
+                                .is_some();
+                            eprintln!("S16DBG view-action LeftPanelAction={is_lp}");
+                            let chain = presenter.borrow().ancestors(action.view_id);
+                            ctx.dispatch_typed_action(
+                                window_id,
+                                &chain,
+                                boxed.as_ref(),
+                                log::Level::Info,
+                            );
+                        }
+                        DispatchedActionKind::Legacy { .. } => {}
+                    }
+                }
+                ctx.force_drain_effects_for_probe();
+            }
+        }
+        ctx.force_drain_effects_for_probe();
+        Some(true)
     }
 
     /// headless 驱动造数：种一条带真视图与给定状态的会话（terminal view id 回传，

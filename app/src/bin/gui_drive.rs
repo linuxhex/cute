@@ -65,6 +65,15 @@ fn render_all(ctx: &mut AppContext, window_id: cuteui::WindowId, rep: &mut Repor
         Ok(Err(e)) => rep.fail(&format!("{step}/render"), format!("render error: {e}")),
         Err(_) => rep.fail(&format!("{step}/render"), "render panic"),
     }
+    // 同步建帧：布局+paint 走真流程，位置缓存即刻可查（几何对账用）。
+    let framed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        ctx.drive_render_frame(window_id)
+    }));
+    match framed {
+        Ok(true) => rep.ok(&format!("{step}/frame"), "build_scene 同步成帧"),
+        Ok(false) => rep.fail(&format!("{step}/frame"), "无平台窗口，未成帧"),
+        Err(_) => rep.fail(&format!("{step}/frame"), "build_scene panic"),
+    }
 }
 
 fn main() {
@@ -1318,6 +1327,429 @@ fn run_steps(
                 "S13 waiting count",
                 "seed_probe_session_full=None（无 TerminalView）",
             ),
+        }
+    }
+
+    // S14 用户场景复演（「差很多」自测）：种 2 角色 + 1 群（成员 Claude::代码评审员、
+    // Codex::开发规划师）+ Claude 会话 Blocked → 验右栏开合链与终端入口重指。
+    {
+        let (_rid1, _p1) = match cute::gui_drive_probe::seed_role_on_disk(
+            "代码评审员",
+            "审查 diff 并给出可执行的修改意见",
+            "你是严格的代码评审者。",
+        ) {
+            Some(v) => v,
+            None => {
+                rep.fail("S14 seed roles", "seed_role_on_disk(代码评审员)=None");
+                return;
+            }
+        };
+        let (_rid2, _p2) = match cute::gui_drive_probe::seed_role_on_disk(
+            "开发规划师",
+            "把目标拆成可落地的开发计划",
+            "你是资深开发规划者。",
+        ) {
+            Some(v) => v,
+            None => {
+                rep.fail("S14 seed roles", "seed_role_on_disk(开发规划师)=None");
+                return;
+            }
+        };
+        let (gid, gpath) = match cute::gui_drive_probe::seed_group_on_disk(
+            "验收演示群",
+            "/tmp/demo-proj",
+            &["Claude::代码评审员", "Codex::开发规划师"],
+        ) {
+            Some(v) => v,
+            None => {
+                rep.fail("S14 seed group", "seed_group_on_disk=None");
+                return;
+            }
+        };
+        let tv = cute::gui_drive_probe::seed_probe_session_full(
+            ctx,
+            window_id,
+            "Claude",
+            true,
+            Some("s14demo"),
+        );
+        cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+        render_all(ctx, window_id, rep, "S14 seeded render");
+        let st = cute::gui_drive_probe::roster_probe_state(ctx, window_id, "验收演示群");
+        let members = cute::gui_drive_probe::probe_group_members(ctx, &gid);
+        let mood = cute::gui_drive_probe::probe_session_mood_by_key(ctx, "Claude");
+        let leg_rows = matches!(st, Some((_, _, true))) && mood == 2 && tv.is_some();
+        if leg_rows {
+            rep.ok(
+                "S14 roster rows",
+                format!(
+                    "群行在缓存（members={:?}）、Blocked 会话在册 mood=waiting；左栏=品牌行下搜索行+名单（元素树已构建，像素待肉眼）",
+                    members
+                ),
+            );
+        } else {
+            rep.fail("S14 roster rows", format!("state={st:?} mood={mood} tv={tv:?}"));
+        }
+        // B6：目录开合入口现在必须落在**右栏**——ToggleProjectExplorer 开→停 Directory、
+        // CodeReview↔Directory 往返、再按=收起。S13/S14 造数链可能已开过右栏，
+        // 先归一到「关闭」态再验完整开合语义。
+        let mut before_open = cute::gui_drive_probe::right_panel_open(ctx, window_id);
+        if before_open == Some(true) {
+            dispatch_ws(ctx, ws, WorkspaceAction::ToggleProjectExplorer);
+            before_open = cute::gui_drive_probe::right_panel_open(ctx, window_id);
+        }
+        dispatch_ws(ctx, ws, WorkspaceAction::ToggleProjectExplorer);
+        render_all(ctx, window_id, rep, "S14 b6 open render");
+        let after_open = cute::gui_drive_probe::right_panel_open(ctx, window_id);
+        let tab_default = cute::gui_drive_probe::right_panel_active(ctx, window_id);
+        let tab_cr =
+            cute::gui_drive_probe::right_panel_action(ctx, window_id, RightAction::ActivateTab(RightActiveView::CodeReview));
+        render_all(ctx, window_id, rep, "S14 b6 codereview render");
+        let tab_dir =
+            cute::gui_drive_probe::right_panel_action(ctx, window_id, RightAction::ActivateTab(RightActiveView::Directory));
+        dispatch_ws(ctx, ws, WorkspaceAction::ToggleProjectExplorer);
+        render_all(ctx, window_id, rep, "S14 b6 close render");
+        let after_close = cute::gui_drive_probe::right_panel_open(ctx, window_id);
+        let leg_b6 = matches!(after_open, Some(true))
+            && tab_default.map(|t| t.is_directory()) == Some(true)
+            && matches!(tab_cr, Some(RightActiveView::CodeReview))
+            && matches!(tab_dir, Some(RightActiveView::Directory))
+            && matches!(after_close, Some(false));
+        if leg_b6 {
+            rep.ok(
+                "S14 B6 entry routing",
+                format!(
+                    "入口前右栏={before_open:?}→开=true 默认 Directory、tab 往返生效、再按=收起=false"
+                ),
+            );
+        } else {
+            rep.fail(
+                "S14 B6 entry routing",
+                format!(
+                    "before={before_open:?} open={after_open:?} default={tab_default:?} cr={tab_cr:?} dir={tab_dir:?} closed={after_close:?}"
+                ),
+            );
+        }
+        // 清场：删演示档，避免污染下次运行与真实 app 显示。
+        let _ = std::fs::remove_file(gpath);
+        let _ = std::fs::remove_file(_p1);
+        let _ = std::fs::remove_file(_p2);
+        cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+    }
+
+    // S15 肉眼差距对账（用户报「点击功能没有/位置不对/右侧也没有」）：
+    // 逐腿实测左栏开合、行点击选中、＋菜单宿主态、右栏开合与挂载。
+    {
+        // 腿0：先归一到「左栏开、右栏关」。
+        if cute::gui_drive_probe::left_panel_open(ctx, window_id) == Some(false) {
+            dispatch_ws(ctx, ws, WorkspaceAction::ToggleLeftPanel);
+        }
+        if cute::gui_drive_probe::right_panel_open(ctx, window_id) == Some(true) {
+            dispatch_ws(ctx, ws, WorkspaceAction::ToggleRightPanel);
+        }
+
+        // 腿1：左栏收起→再开，名单视图恢复（收起钮/入口钮链路）。
+        dispatch_ws(ctx, ws, WorkspaceAction::ToggleLeftPanel);
+        let closed = cute::gui_drive_probe::left_panel_open(ctx, window_id);
+        dispatch_ws(ctx, ws, WorkspaceAction::ToggleLeftPanel);
+        let reopened = cute::gui_drive_probe::left_panel_open(ctx, window_id);
+        let active = cute::gui_drive_probe::left_panel_active(ctx, window_id);
+        render_all(ctx, window_id, rep, "S15 left reopen render");
+        if closed == Some(false) && reopened == Some(true)
+            && matches!(active, Some(LeftActiveView::Roster))
+        {
+            rep.ok("S15 left toggle chain", "收起=false → 再开=true，落点 Roster");
+        } else {
+            rep.fail(
+                "S15 left toggle chain",
+                format!("closed={closed:?} reopened={reopened:?} active={active:?}"),
+            );
+        }
+
+        // 腿2：行点击→持久选中真翻转 + 再点取消（单选语言）。
+        let (_rid, rp) = match cute::gui_drive_probe::seed_role_on_disk(
+            "点击验收员",
+            "验证行点击选中链",
+            "你是点击验收测试角色。",
+        ) {
+            Some(v) => v,
+            None => {
+                rep.fail("S15 row click", "seed_role_on_disk=None");
+                return;
+            }
+        };
+        cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+        render_all(ctx, window_id, rep, "S15 click seed render");
+        // 先归零选中（前序场景遗留 role:test-driver-probe 等），再验「无→点中→再点取消」。
+        if !matches!(cute::gui_drive_probe::probe_roster_selected(ctx, window_id), Some(None)) {
+            let stale = cute::gui_drive_probe::probe_roster_selected(ctx, window_id)
+                .flatten()
+                .unwrap_or_default();
+            let _ = cute::gui_drive_probe::left_panel_action(
+                ctx,
+                window_id,
+                LeftAction::RosterRowClicked(stale),
+            );
+        }
+        let sel_before = cute::gui_drive_probe::probe_roster_selected(ctx, window_id);
+        let _ = cute::gui_drive_probe::left_panel_action(
+            ctx,
+            window_id,
+            LeftAction::RosterRowClicked("点击验收员".to_owned()),
+        );
+        let sel_after = cute::gui_drive_probe::probe_roster_selected(ctx, window_id);
+        let _ = cute::gui_drive_probe::left_panel_action(
+            ctx,
+            window_id,
+            LeftAction::RosterRowClicked("点击验收员".to_owned()),
+        );
+        let sel_toggled = cute::gui_drive_probe::probe_roster_selected(ctx, window_id);
+        render_all(ctx, window_id, rep, "S15 click after render");
+        let leg_click = sel_before == Some(None)
+            && sel_after.as_ref().map(|o| o.as_deref()) == Some(Some("点击验收员"))
+            && sel_toggled == Some(None);
+        if leg_click {
+            rep.ok(
+                "S15 row click select",
+                "无选中→点击 selected=名字→再点取消，重渲染无 panic",
+            );
+        } else {
+            rep.fail(
+                "S15 row click select",
+                format!("before={sel_before:?} after={sel_after:?} toggled={sel_toggled:?}"),
+            );
+        }
+
+        // 腿3：＋ 菜单事件到 Workspace 宿主（锚点被记录=浮层会画）；OpenCreate 开表单。
+        let _ = cute::gui_drive_probe::left_panel_action(
+            ctx,
+            window_id,
+            LeftAction::ShowAddMenu(Vector2F::new(80., 120.)),
+        );
+        let ui_add = cute::gui_drive_probe::probe_ui_state(ctx, window_id);
+        let _ = cute::gui_drive_probe::left_panel_action(ctx, window_id, LeftAction::OpenCreate);
+        let ui_create = cute::gui_drive_probe::probe_ui_state(ctx, window_id);
+        render_all(ctx, window_id, rep, "S15 add menu render");
+        let _ = cute::gui_drive_probe::left_panel_action(ctx, window_id, LeftAction::CancelCreate);
+        let leg_menu = matches!(ui_add, Some((Some((x, y)), _, _, _)) if (x, y) == (80., 120.))
+            && matches!(ui_create, Some((_, _, true, _)));
+        if leg_menu {
+            rep.ok(
+                "S15 add-menu chain",
+                format!(
+                    "ShowAddMenu 锚点落到 Workspace({:?})、OpenCreate 表单开={}、Cancel 复位",
+                    ui_add.and_then(|u| u.0),
+                    matches!(ui_create, Some((_, _, true, _))),
+                ),
+            );
+        } else {
+            rep.fail(
+                "S15 add-menu chain",
+                format!("add={ui_add:?} create={ui_create:?}"),
+            );
+        }
+
+        // 腿4：右栏入口链——ToggleRightPanel 开→挂载且停 Directory→收。
+        dispatch_ws(ctx, ws, WorkspaceAction::ToggleRightPanel);
+        let r_open = cute::gui_drive_probe::right_panel_open(ctx, window_id);
+        let r_tab = cute::gui_drive_probe::right_panel_active(ctx, window_id);
+        let ui_right = cute::gui_drive_probe::probe_ui_state(ctx, window_id);
+        render_all(ctx, window_id, rep, "S15 right open render");
+        dispatch_ws(ctx, ws, WorkspaceAction::ToggleRightPanel);
+        let r_closed = cute::gui_drive_probe::right_panel_open(ctx, window_id);
+        let leg_right = r_open == Some(true)
+            && r_tab.map(|t| t.is_directory()) == Some(true)
+            && matches!(ui_right, Some((_, _, _, true)))
+            && r_closed == Some(false);
+        if leg_right {
+            rep.ok(
+                "S15 right entry chain",
+                "ToggleRightPanel 开=true 视图挂载停 Directory → 收=false",
+            );
+        } else {
+            rep.fail(
+                "S15 right entry chain",
+                format!("open={r_open:?} tab={r_tab:?} mounted={ui_right:?} closed={r_closed:?}"),
+            );
+        }
+        let _ = std::fs::remove_file(rp);
+        cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+
+        // S16 像素级点击（用户报「点击功能没有」）：不直调 handle_action，而是合成
+        // LeftMouseDown/Up 走 presenter 事件派发链——与真实鼠标同一条路。
+        {
+            // 归零选中
+            if !matches!(cute::gui_drive_probe::probe_roster_selected(ctx, window_id), Some(None)) {
+                let stale = cute::gui_drive_probe::probe_roster_selected(ctx, window_id)
+                    .flatten()
+                    .unwrap_or_default();
+                let _ = cute::gui_drive_probe::left_panel_action(
+                    ctx,
+                    window_id,
+                    LeftAction::RosterRowClicked(stale),
+                );
+            }
+            // 空白处合成点击：事件应进入 presenter，但不得产生选中副作用
+            let consumed = cute::gui_drive_probe::probe_click(ctx, window_id, 240., 900.);
+            let sel_after_blank = cute::gui_drive_probe::probe_roster_selected(ctx, window_id);
+            render_all(ctx, window_id, rep, "S16 blank click render");
+            if matches!(consumed, Some(_)) && sel_after_blank == Some(None) {
+                rep.ok(
+                    "S16 synthetic event chain",
+                    format!(
+                        "LeftMouse 合成已入 presenter(consumed={consumed:?})、空白坐标无选中副作用"
+                    ),
+                );
+            } else {
+                rep.fail(
+                    "S16 synthetic event chain",
+                    format!("consumed={consumed:?} sel={sel_after_blank:?}"),
+                );
+            }
+            // tab 钮几何：右栏打开时读 Directory/CodeReview tab 的上一帧矩形
+            dispatch_ws(ctx, ws, WorkspaceAction::ToggleRightPanel);
+            render_all(ctx, window_id, rep, "S16 right for geometry render");
+            let dir_rect =
+                cute::gui_drive_probe::probe_element_rect(ctx, window_id, "right_panel:tab_directory");
+            let cr_rect =
+                cute::gui_drive_probe::probe_element_rect(ctx, window_id, "right_panel:tab_code_review");
+            if dir_rect.is_some() || cr_rect.is_some() {
+                rep.ok(
+                    "S16 tab geometry",
+                    format!("Directory rect={dir_rect:?} CodeReview rect={cr_rect:?}"),
+                );
+            } else {
+                rep.fail(
+                    "S16 tab geometry",
+                    "tab 未注册 SavePosition（位置类反馈无法像素对账，需补锚点）",
+                );
+            }
+            dispatch_ws(ctx, ws, WorkspaceAction::ToggleRightPanel);
+            // 左栏搜索行锚点几何：验证「整帧 paint 已填位置缓存」这条通道可用。
+            render_all(ctx, window_id, rep, "S16 left for anchor render");
+            let anchor_rect = cute::gui_drive_probe::probe_element_rect(
+                ctx,
+                window_id,
+                "left_panel:roster_search",
+            );
+            if anchor_rect.is_some() {
+                rep.ok(
+                    "S16 search-row anchor",
+                    format!("roster 头行搜索框 rect={anchor_rect:?}"),
+                );
+            } else {
+                rep.fail(
+                    "S16 search-row anchor",
+                    "left_panel:roster_search 无矩形（paint 或锚点断链）",
+                );
+            }
+            // ＋ 按钮真实合成点击：先用「归零腿」把锚点置为哨兵 (-5,-5) 并断言
+            // 写入成功——既证明 handle_action→事件→UI 状态通道活，又让后续两腿
+            // （直接派发链 / ctx 真实事件链）的改写值可区分。
+            // 注意 ShowAddMenu 处理器是「无条件置位」，不能用同坐标重复点击来
+            // toggle-off。
+            let _ = cute::gui_drive_probe::left_panel_action(
+                ctx,
+                window_id,
+                LeftAction::ShowAddMenu(pathfinder_geometry::vector::Vector2F::new(-5., -5.)),
+            );
+            render_all(ctx, window_id, rep, "S16 anchor zero render");
+            {
+                let ui0 = cute::gui_drive_probe::probe_ui_state(ctx, window_id);
+                let a0 = ui0.and_then(|(m, _, _, _)| m);
+                if a0 == Some((-5., -5.)) {
+                    rep.ok(
+                        "S16 anchor-zero leg",
+                        "ShowAddMenu 直派已把锚点写为哨兵(-5,-5)（状态通道可用）",
+                    );
+                } else {
+                    rep.fail(
+                        "S16 anchor-zero leg",
+                        format!("哨兵写入失败 a0={a0:?}（handle_action→UI 状态断链）"),
+                    );
+                }
+            }
+            let ab = cute::gui_drive_probe::probe_element_rect(
+                ctx,
+                window_id,
+                "left_panel:add_button",
+            );
+            match ab {
+                Some((ax, ay, aw, ah)) => {
+                    let _ = cute::gui_drive_probe::probe_click_on_left_panel(
+                        ctx,
+                        window_id,
+                        ax + aw / 2.,
+                        ay + ah / 2.,
+                    );
+                    render_all(ctx, window_id, rep, "S16 direct click render");
+                    let ui_direct = cute::gui_drive_probe::probe_ui_state(ctx, window_id);
+                    let d_anchor = ui_direct.and_then(|(m, _, _, _)| m);
+                    eprintln!("S16DBG after-direct-click anchor={d_anchor:?}");
+                    if d_anchor != Some((-5., -5.)) {
+                        rep.ok(
+                            "S16 hoverable hit-test",
+                            format!(
+                                "合成点击改写锚点：哨兵(-5,-5) → {d_anchor:?}（Hoverable 命中链通）"
+                            ),
+                        );
+                    } else {
+                        rep.fail(
+                            "S16 hoverable hit-test",
+                            format!("锚点仍为哨兵，点击未触达 on_click，按钮 rect={ab:?}"),
+                        );
+                    }
+                    // 归零到另一哨兵，令 probe_click 腿可区分。
+                    let _ = cute::gui_drive_probe::left_panel_action(
+                        ctx,
+                        window_id,
+                        LeftAction::ShowAddMenu(Vector2F::new(-7., -7.)),
+                    );
+                    // ctx 真实链（根树为 paint 后元素树）直接点 ＋ 钮中心。
+                    let clicked = cute::gui_drive_probe::probe_click(
+                        ctx,
+                        window_id,
+                        ax + aw / 2.,
+                        ay + ah / 2.,
+                    );
+                    eprintln!("S16DBG add-button click consumed={clicked:?} rect=({ax},{ay},{aw},{ah})");
+                    // probe_click 不冲刷 effects（headless 无平台回调），显式排空让
+                    // LeftPanelEvent 送达 Workspace，与真实链收尾 flush_effects 同语义。
+                    cute::gui_drive_probe::probe_flush_effects(ctx);
+                    render_all(ctx, window_id, rep, "S16 add click render");
+                    let ui = cute::gui_drive_probe::probe_ui_state(ctx, window_id);
+                    let anchor = ui.and_then(|(m, _, _, _)| m);
+                    // 前置：锚点哨兵 (-7,-7)。本腿验 probe_click(ctx 级真实事件链)
+                    // 触达 on_click：锚点被改写（值域与直接腿一致即可，精确坐标
+                    // 受 headless window_w=0 clamp 塌缩影响不可对账）。
+                    if let Some((mx, my)) = anchor {
+                        if (mx, my) != (-7., -7.) {
+                            rep.ok(
+                                "S16 add-button click anchor",
+                                format!(
+                                    "probe_click 经 ctx 链触达 on_click：哨兵(-7,-7) → ({mx:.0},{my:.0})"
+                                ),
+                            );
+                        } else {
+                            rep.fail(
+                                "S16 add-button click anchor",
+                                format!(
+                                    "ctx 链点击未改写锚点：now=({mx:.0},{my:.0}) rect={ab:?}",
+                                ),
+                            );
+                        }
+                    } else {
+                        rep.fail("S16 add-button click anchor", "合成点击未打开菜单");
+                    }
+                    // 收掉菜单，避免污染后续断言（同坐标重派即可覆盖锚点值）
+                    let _ = cute::gui_drive_probe::left_panel_action(
+                        ctx,
+                        window_id,
+                        LeftAction::ShowAddMenu(Vector2F::new(-9999., -9999.)),
+                    );
+                }
+                None => rep.fail("S16 add-button click anchor", "add 按钮无矩形"),
+            }
         }
     }
 }

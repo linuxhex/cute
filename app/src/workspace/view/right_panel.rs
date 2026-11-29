@@ -10,7 +10,7 @@ use cuteui::elements::{
     resizable_state_handle, ChildAnchor, ChildView, Clipped, ConstrainedBox, Container,
     CornerRadius, CrossAxisAlignment, DragBarSide, Element, Empty, Flex, Hoverable,
     MainAxisAlignment, MainAxisSize, MouseStateHandle, ParentElement, PositionedElementAnchor,
-    Radius, Resizable, ResizableStateHandle, Shrinkable, Text,
+    Radius, Resizable, ResizableStateHandle, SavePosition, Shrinkable, Text,
 };
 use cuteui::fonts::{Properties, Weight};
 use cuteui::keymap::EditableBinding;
@@ -349,6 +349,9 @@ impl RightPanelActiveView {
         self == Self::Directory
     }
 }
+
+pub const RIGHT_PANEL_TAB_DIRECTORY_POSITION_ID: &str = "right_panel:tab_directory";
+pub const RIGHT_PANEL_TAB_CODE_REVIEW_POSITION_ID: &str = "right_panel:tab_code_review";
 
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(not(feature = "local_fs"), allow(dead_code))]
@@ -1171,6 +1174,15 @@ impl RightPanelView {
                 .finish()
             };
 
+        let tab_with_id =
+            |label: &'static str, view: RightPanelActiveView, id: &'static str| {
+                let mouse_state = match view {
+                    RightPanelActiveView::Directory => self.directory_tab_mouse_state.clone(),
+                    RightPanelActiveView::CodeReview => self.code_review_tab_mouse_state.clone(),
+                };
+                SavePosition::new(tab(label, view, mouse_state), id).finish()
+            };
+
         let close_button = self.close_button(appearance, app);
 
         // 工具带（名单/搜索切换）从左侧边栏搬来，方向按右栏惯例朝内（左指）。
@@ -1179,16 +1191,16 @@ impl RightPanelView {
         Container::new(
             ConstrainedBox::new(
                 Flex::row()
-                    .with_child(tab(
+                    .with_child(tab_with_id(
                         "目录",
                         RightPanelActiveView::Directory,
-                        self.directory_tab_mouse_state.clone(),
+                        RIGHT_PANEL_TAB_DIRECTORY_POSITION_ID,
                     ))
                     .with_child(
-                        Container::new(tab(
+                        Container::new(tab_with_id(
                             "Code Review",
                             RightPanelActiveView::CodeReview,
-                            self.code_review_tab_mouse_state.clone(),
+                            RIGHT_PANEL_TAB_CODE_REVIEW_POSITION_ID,
                         ))
                         .with_margin_left(6.)
                         .finish(),

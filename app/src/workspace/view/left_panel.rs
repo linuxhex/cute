@@ -14,8 +14,8 @@ use cuteui::elements::{
     CrossAxisAlignment, Dismiss, DragBarSide, Draggable, DraggableState, DropTarget, Element,
     Empty, Fill, Flex, ForceWidthBox, Hoverable, Image, MainAxisAlignment, MainAxisSize,
     MouseState, MouseStateHandle, OffsetPositioning, ParentAnchor, ParentElement,
-    ParentOffsetBounds, Radius, Resizable, ResizableStateHandle, ScrollbarWidth, Shrinkable, Stack,
-    Text,
+    ParentOffsetBounds, Radius, Resizable, ResizableStateHandle, SavePosition, ScrollbarWidth,
+    Shrinkable, Stack, Text,
 };
 use cuteui::fonts::{Properties, Weight};
 use cuteui::platform::Cursor;
@@ -975,6 +975,18 @@ impl LeftPanelView {
         self.roster_unread.borrow().get(id).copied().unwrap_or(0)
     }
 
+    /// headless 驱动探测：名单持久选中行 id（行点击链真值）。
+    #[doc(hidden)]
+    pub fn probe_selected_roster_id(&self) -> Option<String> {
+        self.selected_roster_id.borrow().clone()
+    }
+
+    /// headless 驱动探测：新建弹层是否打开（＋菜单→建群表单链对账）。
+    #[doc(hidden)]
+    pub fn probe_create_overlay_open(&self) -> bool {
+        self.create_overlay.borrow().is_some() || self.create_form.borrow().is_some()
+    }
+
     /// headless 驱动强制采样：无真实 paint 时把 `panel_seen_at` 基线回拨并盖一个
     /// 「本轮 paint」戳，让 `refresh_unread` 的未读采样走真实分支（活动>基线→计数、
     /// 可见→清零推进基线）。count==0 即抹掉注入值并把基线推过活动时间。
@@ -1809,6 +1821,14 @@ impl LeftPanelView {
         let theme = appearance.theme();
         let icon_color = theme.sub_text_color(theme.background());
 
+        // ＋ 新建浮层的打开锚点：搜索框本身（Workspace 侧取本矩形左上角作
+        // 菜单定位基准；必须是元素原点而非窗口坐标，见 build_create_overlay）。
+        let panel_body_anchor = SavePosition::new(
+            ChildView::new(&self.roster_filter_editor).finish(),
+            LEFT_PANEL_BODY_ANCHOR_POSITION_ID,
+        )
+        .finish();
+
         // 收起钮：与右栏目录头行同款（X + ToggleLeftPanel），补回工具排迁走后缺失的关闭入口。
         let collapse_button = icon_button_with_color(
             appearance,
@@ -1840,10 +1860,10 @@ impl LeftPanelView {
         .with_cursor(Cursor::PointingHand)
         .on_click(move |ctx, app, pos| {
             // panel SidebarLists.tsx:469：菜单左缘=按钮右缘-176、顶缘=按钮下缘+6。
-            // 点击坐标在按钮内，据此还原按钮矩形；横向再夹进窗口防溢出。
+            // on_click 的 pos 即窗口坐标（框架不改写事件位置），横向夹进窗口防溢出。
             let menu_width = 176.;
-            let button_right = pos.x() + (ADD_BUTTON_SIZE / 2.).min(6.);
-            let button_bottom = pos.y() + (ADD_BUTTON_SIZE / 2.).min(6.);
+            let button_right = pos.x() + ADD_BUTTON_SIZE / 2.;
+            let button_bottom = pos.y() + ADD_BUTTON_SIZE / 2.;
             let window_w = app
                 .window_ids()
                 .next()
@@ -1858,19 +1878,22 @@ impl LeftPanelView {
             )));
         })
         .finish();
+        let add_button =
+            SavePosition::new(add_button, LEFT_PANEL_ADD_BUTTON_POSITION_ID).finish();
 
         Flex::row()
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
             .with_spacing(8.)
-            .with_child(
-                Shrinkable::new(1.0, ChildView::new(&self.roster_filter_editor).finish()).finish(),
-            )
+            .with_child(Shrinkable::new(1.0, panel_body_anchor).finish())
             .with_child(add_button)
             .with_child(collapse_button)
             .with_main_axis_size(MainAxisSize::Max)
             .finish()
     }
 }
+
+pub const LEFT_PANEL_BODY_ANCHOR_POSITION_ID: &str = "left_panel:roster_search";
+pub const LEFT_PANEL_ADD_BUTTON_POSITION_ID: &str = "left_panel:add_button";
 
 impl Entity for LeftPanelView {
     type Event = LeftPanelEvent;
@@ -2636,6 +2659,8 @@ impl View for LeftPanelView {
         // 工具排已整体搬去右栏目录头行（RightPanelView::render_left_panel_toolbelt）；
         // 名单视图顶栏右侧 = 搜索输入+＋，其余视图 = Close panel。
         #[cfg(feature = "local_fs")]
+        let roster_header = self.active_view.get() == ToolPanelView::Roster;
+        #[cfg(feature = "local_fs")]
         let header_right = self.close_button(appearance, app);
 
         let content_area: Box<dyn Element> = match self.active_view.get() {
@@ -2704,22 +2729,35 @@ impl View for LeftPanelView {
 
         #[cfg(feature = "local_fs")]
         let panel_content = Container::new({
-            let header_row = Container::new(
-                ConstrainedBox::new(
-                    Flex::row()
-                        .with_main_axis_size(MainAxisSize::Max)
-                        .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
-                        .with_cross_axis_alignment(CrossAxisAlignment::Center)
-                        .with_child(Shrinkable::new(1.0, Flex::row().finish()).finish())
-                        .with_child(header_right)
+            // 名单视图：搜索行整宽占满头行（panel .ob-searchrow）。不能用 Max flex
+            // 嵌进 SpaceBetween 行——layout 先给子元素无限约束，Shrinkable(1.0) 会炸。
+            let header_row = if roster_header {
+                Container::new(
+                    ConstrainedBox::new(self.render_roster_header_controls(appearance))
+                        .with_height(PANE_HEADER_HEIGHT)
                         .finish(),
                 )
-                .with_height(PANE_HEADER_HEIGHT)
-                .finish(),
-            )
-            .with_padding_left(10.)
-            .with_padding_right(HEADER_EDGE_PADDING)
-            .finish();
+                .with_padding_left(10.)
+                .with_padding_right(HEADER_EDGE_PADDING)
+                .finish()
+            } else {
+                Container::new(
+                    ConstrainedBox::new(
+                        Flex::row()
+                            .with_main_axis_size(MainAxisSize::Max)
+                            .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
+                            .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                            .with_child(Shrinkable::new(1.0, Flex::row().finish()).finish())
+                            .with_child(header_right)
+                            .finish(),
+                    )
+                    .with_height(PANE_HEADER_HEIGHT)
+                    .finish(),
+                )
+                .with_padding_left(10.)
+                .with_padding_right(HEADER_EDGE_PADDING)
+                .finish()
+            };
 
             Flex::column()
                 .with_child(header_row)

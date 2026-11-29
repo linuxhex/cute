@@ -47,6 +47,7 @@ test = false
 name = "gui_drive"
 path = "src/bin/gui_drive.rs"
 test = false
+required-features = ["gui_drive"]
 
 [dependencies]
 ai.workspace = true
@@ -408,6 +409,8 @@ embed-resource = "3.0"
 # Note that we support channel-specific enables for these features
 [features]
 integration_tests = ["cuteui/integration_tests"]
+# headless 验证驱动（gui_drive bin）专用：打开 cuteui test-util（合成鼠标事件链）。
+gui_drive = ["cuteui/test-util"]
 ai_resume_button = []
 figma_detection = []
 bundled_skills = []

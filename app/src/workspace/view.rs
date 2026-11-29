@@ -4598,6 +4598,24 @@ impl Workspace {
             .expect("Active tab index entry should exist")
     }
 
+    /// headless 驱动探测：＋菜单/行菜单的当前锚点（None=未打开）。字段本身私有且
+    /// 由既有事件链写入，这里只读不写。
+    #[doc(hidden)]
+    pub fn add_menu_probe(&self) -> Option<Vector2F> {
+        self.show_left_panel_add_menu
+    }
+
+    #[doc(hidden)]
+    pub fn row_menu_probe(&self) -> Option<Vector2F> {
+        self.show_left_panel_row_menu
+    }
+
+    #[doc(hidden)]
+    pub fn create_overlay_probe(&self, ctx: &AppContext) -> bool {
+        self.left_panel_view
+            .read(ctx, |lp, _| lp.probe_create_overlay_open())
+    }
+
     /// Attempts to get selected text from the focused pane.
     /// Returns None if there is no selection, multiple selections, or an empty selection.
     /// Supports code, notebook, AI document, and terminal panes.
