@@ -2323,6 +2323,43 @@ pub mod gui_drive_probe {
         ctx.root_view::<Workspace>(window_id).is_some()
     }
 
+    /// headless 驱动探测：设左栏搜索词，让名单只剩目标行（拼脸验收逐布局隔离用）。
+    #[doc(hidden)]
+    pub fn set_roster_query_for_probe(
+        ctx: &mut AppContext,
+        window_id: WindowId,
+        query: &str,
+    ) -> Option<()> {
+        let lp = left_panel_view(ctx, window_id)?;
+        lp.update(ctx, |lp, cx| lp.set_roster_query_for_probe(query, cx));
+        Some(())
+    }
+
+    /// headless 驱动探测：当前渲染可见的名单行键（隔离断言用）。
+    #[doc(hidden)]
+    pub fn probe_roster_visible_keys(ctx: &AppContext, window_id: WindowId) -> Option<Vec<String>> {
+        let lp = left_panel_view(ctx, window_id)?;
+        Some(lp.read(ctx, |lp, _| lp.probe_roster_visible_keys()))
+    }
+
+    /// headless 驱动：把窗口全部视图标脏并同步成帧。
+    /// build_scene 只重画失效视图，探针直写 RefCell 不触发通知，强制整窗重渲染取证。
+    #[doc(hidden)]
+    pub fn force_full_reframe(ctx: &mut AppContext, window_id: WindowId) {
+        let Some(presenter) = ctx.presenter(window_id) else {
+            return;
+        };
+        // build_scene 只重画失效视图（rendered_views 是 paint 输入）；探针直写
+        // RefCell 不触发通知，这里直接标脏全部已渲染视图再同步成帧。
+        let ids: Vec<_> = presenter.borrow().rendered_view_ids();
+        let mut invalidation = cuteui::WindowInvalidation::default();
+        for id in ids {
+            invalidation.updated.insert(id);
+        }
+        presenter.borrow_mut().invalidate(invalidation, ctx);
+        ctx.drive_render_frame(window_id);
+    }
+
     /// headless 驱动探测：新建弹层当前是否挂载（坐下/取消后应关闭）。
     #[doc(hidden)]
     pub fn probe_create_overlay_open(ctx: &AppContext, window_id: WindowId) -> Option<bool> {

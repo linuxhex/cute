@@ -602,6 +602,13 @@ fn main() {
         cute::gui_drive_probe::invalidate_roster(ctx, window_id);
         run_steps(ctx, window_id, &ws, &mut report);
 
+        // 拼脸视觉验收（GUI_DRIVE_FACE_CASE=1 门控，默认关，不污染基线）：
+        // 种 n1..n5(+角标) 与「座位绑角色」群 → 逐帧软件光栅 dump 供目检 +
+        // probe_group_members 断言成员真值。跑完删掉造数档。
+        if std::env::var("GUI_DRIVE_FACE_CASE").is_ok() {
+            face_acceptance_case(ctx, window_id, &mut report);
+        }
+
         println!(
             "RESULT summary: {} lines, {} failed",
             report.lines.len(),
@@ -610,6 +617,146 @@ fn main() {
         ctx.terminate_app(TerminationMode::ForceTerminate, None);
     });
     eprintln!("gui_drive termination: {:?}", result);
+}
+
+/// 拼脸视觉验收：种 n1..n5(+角标) 群，逐帧软件光栅 dump 到 `/tmp/face_n*.png`
+/// （+同名几何 `.txt`）供目检，并用 probe_group_members 断言成员真值落盘。
+/// 造数档跑完即删，不留在数据目录里污染后续基线。
+fn face_acceptance_case(ctx: &mut AppContext, window_id: cuteui::WindowId, rep: &mut Report) {
+    // (标签, 成员键序列)：覆盖 panel n1/n2/n3/n4 与 >4 人 +N 角标。
+    let cases: Vec<(&str, Vec<String>)> = vec![
+        ("n1", vec!["claude".into()]),
+        ("n2", vec!["claude".into(), "qoder".into()]),
+        ("n3", vec!["claude".into(), "qoder".into(), "trae".into()]),
+        (
+            "n4",
+            vec![
+                "claude".into(),
+                "qoder".into(),
+                "trae".into(),
+                "gemini_cli".into(),
+            ],
+        ),
+        (
+            "n5badge",
+            vec!["a".into(), "b".into(), "c".into(), "d".into(), "e".into()],
+        ),
+    ];
+    for (tag, keys) in cases {
+        let name = format!("gui拼脸验收{tag}");
+        let refs: Vec<&str> = keys.iter().map(String::as_str).collect();
+        let Some((gid, path)) =
+            cute::gui_drive_probe::seed_group_on_disk(&name, "/tmp/probe-proj", &refs)
+        else {
+            rep.fail("face seed", format!("{tag}: seed_group_on_disk=None"));
+            continue;
+        };
+        // 断言成员真值：文件回读应与种入序列一致（顺序 + 数量）。
+        match cute::gui_drive_probe::probe_group_members(ctx, &gid) {
+            Some(members) if members == keys => {
+                rep.ok("face members", format!("{tag}: {members:?}"))
+            }
+            other => rep.fail(
+                "face members",
+                format!("{tag}: 期望 {keys:?} 实际 {other:?}"),
+            ),
+        }
+        cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+        // 隔离：搜索词 = 本 case 群名（唯一前缀 "gui拼脸验收" + tag），
+        // render_roster 按子串过滤后名单只剩目标行，逐布局帧可单独点验。
+        if cute::gui_drive_probe::set_roster_query_for_probe(ctx, window_id, &name).is_none() {
+            rep.fail("face isolate", format!("{tag}: LeftPanelView 缺失"));
+        }
+        // 强制整窗重渲染：drive_render_frame 的 build_scene 只重画失效视图，
+        // 探针直写 RefCell 不触发 notify；这里显式把全部视图标脏再成帧。
+        cute::gui_drive_probe::force_full_reframe(ctx, window_id);
+        render_all(ctx, window_id, rep, &format!("face {tag} render"));
+        // 可见序断言：隔离必须真生效（渲染期采样写入 roster_visible_keys）。
+        let visible = cute::gui_drive_probe::probe_roster_visible_keys(ctx, window_id);
+        match &visible {
+            Some(keys) if keys.len() == 1 && keys[0] == gid => {
+                rep.ok("face isolate", format!("{tag}: 可见行 {keys:?}"))
+            }
+            other => rep.fail(
+                "face isolate",
+                format!("{tag}: 期望 [{gid}] 实际 {other:?}"),
+            ),
+        }
+        let frame = format!("/tmp/face_{tag}.png");
+        match dump_scene_png_rects(ctx, window_id, &frame) {
+            Some((w, h, n)) => rep.ok(
+                "face raster",
+                format!("{tag}: {w}x{h}, {n} rects → {frame}"),
+            ),
+            None => rep.fail("face raster", format!("{tag}: PNG 导出失败")),
+        }
+        // 拼脸纹理计数：脸区（x<70, y∈[95,140]）非黑像素必须覆盖 min(成员数,4) 个格。
+        // headless 场景文本层为空，PNG 像素是唯一可断言的产物。
+        let expect_cells = keys.len().min(4);
+        let cells = face_cell_coverage(&frame, expect_cells);
+        if cells == expect_cells {
+            rep.ok(
+                "face imgcount",
+                format!("{tag}: 脸区覆盖格 {cells} == {expect_cells}"),
+            )
+        } else {
+            rep.fail(
+                "face imgcount",
+                format!("{tag}: 脸区覆盖格 {cells} != {expect_cells}"),
+            )
+        }
+        if let Some(presenter) = ctx.presenter(window_id) {
+            let scene = presenter.borrow().scene().cloned();
+            if let Some(scene) = scene {
+                let _ = dump_scene_rects(&scene, &format!("/tmp/face_{tag}.txt"));
+            }
+        }
+        // 造数档跑完即删，避免残留进 roster 影响其它用例。
+        let _ = std::fs::remove_file(&path);
+    }
+    // 搜索词归零，恢复全量名单。
+    let _ = cute::gui_drive_probe::set_roster_query_for_probe(ctx, window_id, "");
+    cute::gui_drive_probe::force_full_reframe(ctx, window_id);
+    cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+}
+
+/// 拼脸纹理计数：把脸区按 2×2 网格取样，统计含非黑像素的格数（≥1 视为该成员脸已落帧）。
+fn face_cell_coverage(path: &str, expect_cells: usize) -> usize {
+    let img = match image::open(path) {
+        Ok(i) => i.to_rgb8(),
+        Err(_) => return 0,
+    };
+    // 与 dump_scene_png_rects 一致：逻辑坐标 × scale_factor；headless 下 sf=1。
+    // n1/n2 格跨两列（y∈[98,144]），n3+ 按 2×2 取前 expect_cells 个格。
+    let cells: [(f32, f32, f32, f32); 4] = [
+        (19., 98., 41., 144.),    // 左列（n1/n2/n3 共用）
+        (42.8, 98.2, 65., 120.),  // 右上
+        (42.8, 121.8, 65., 144.), // 右下
+        (19., 121.8, 41., 144.),  // 左下（n2 起才有独立内容）
+    ];
+    let mut hit = 0usize;
+    for (x0, y0, x1, y1) in cells.iter().take(expect_cells) {
+        let mut nonblack = false;
+        for py in (*y0 as u32..*y1 as u32).step_by(3) {
+            for px in (*x0 as u32..*x1 as u32).step_by(3) {
+                if px >= img.width() || py >= img.height() {
+                    continue;
+                }
+                let p = img.get_pixel(px, py);
+                if p[0] > 8 || p[1] > 8 || p[2] > 8 {
+                    nonblack = true;
+                    break;
+                }
+            }
+            if nonblack {
+                break;
+            }
+        }
+        if nonblack {
+            hit += 1;
+        }
+    }
+    hit
 }
 
 /// 与鼠标点击同一条 responder-chain：从根视图（Workspace）分发。

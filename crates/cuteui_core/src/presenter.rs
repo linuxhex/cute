@@ -320,6 +320,12 @@ impl Presenter {
         }
     }
 
+    /// 驱动验收用：当前持有已渲染元素的全部视图 id（强制整窗重渲染时标脏用）。
+    #[cfg(any(test, feature = "test-util"))]
+    pub fn rendered_view_ids(&self) -> Vec<EntityId> {
+        self.rendered_views.keys().copied().collect()
+    }
+
     pub fn invalidate(&mut self, invalidation: WindowInvalidation, app: &AppContext) {
         // Don't try to update views that were also removed
         for &view_id in invalidation.updated.difference(&invalidation.removed) {

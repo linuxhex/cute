@@ -956,6 +956,14 @@ impl LeftPanelView {
         self.roster_visible_keys.borrow().clone()
     }
 
+    /// headless 驱动探测：直接设搜索词（渲染期过滤的唯一消费点），让名单只剩目标行。
+    #[doc(hidden)]
+    pub fn set_roster_query_for_probe(&mut self, query: &str, ctx: &mut cuteui::ViewContext<Self>) {
+        *self.roster_query.borrow_mut() = query.to_string();
+        // 不 notify 则窗口无失效标记，build_scene 的 iter==1 兜底帧用的还是旧 render。
+        ctx.notify();
+    }
+
     /// headless 驱动探测：注入未读计数（headless 无真实 paint，走不了渲染期采样）。
     /// 注入值记在 `probe_unread_override`，渲染期采样会并入它（不覆盖），
     /// 这样「注入 → render → 角标在」与真实 GUI 的显示链是同一条。
