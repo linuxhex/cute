@@ -179,3 +179,13 @@ cargo build -p cute   EXIT=0   Finished dev profile in 4m 57s   产物 target/de
 - **闸口证据（2026-11-30）**：FACE_CASE 全量 **RESULT 183 lines / 0 failed**，isolate+imgcount 各 5 ✓（5 帧 MD5 互异，几何与 panel n1..n4 网格逐线对账一致）；默认回归 **153 lines / 0 failed**（新二进制 d22 + HEAD 基线 wt_d1 双绿）；无造数残留（~/.cute-oss/agent_group/groups 复核干净）。
 - **rustfmt 口径（如实记）**：repo `.rustfmt.toml` 是 edition=2018，但 lib.rs 含 c-string 字面量，独立检查只能 `--edition 2021`；HEAD 的 lib.rs 本就不是 rustfmt-clean（probe_click/up_consumed/view_actions/right_panel tab_with_id 四处为存量形态），本轮以「diff 纯插入、零新增违规」为准，未借格式化改无关代码。
 - **环境抖动（已知坑）**：macOS malloc xzone fork-lock（`set_locale_environment→setlocale→__collate_load_tables→_xzm_fork_lock_wait`）当日午后起持续发作，默认套件多次卡启动 >10min（HEAD 二进制同样中招，LC_ALL/MallocNanoZone 无效，属机器状态：up 7 天、并发 Cute.app 的 fsevents fork 与进程创建竞争）；FACE_CASE 轮在发作前已完成。复跑建议择机或先重启机器。
+
+## U6 任务板文件式载体（2026-11-30，提交 `3987f289b`）
+
+- **载体**：新模块 `crates/cute_agent_group/src/tasks_file.rs`——`tasks/<slug>--<id8>.md` frontmatter，形状照 roles/groups 已验证先例（文件名非主键、未知键报错、坏档逐条带原因 + 拒绝计数 R-3）。字段 id/group/title/detail/assignee/status/blocks/blocked_by；空字段整行省略，detail 用块标量 `|-`。
+- **单值依赖边（刻意的契约收窄）**：frontmatter 每面只写一个任务 id（panel `linkTask(taskId, dependsOn)` 一次一条边的同款口径），多前置写多档。理由：groups_file 已踩「值含逗号撞分隔符」，列表型字段进一行一键格式需要转义层，而单值够用。**不自动解挡**：上游 completed 不把下游 blocked 弹回 pending——status 只认显式写入（恒显 Paused 教训）。
+- **整表重读补齐 + 环检测**：`load_tasks_dir` → `reconcile_edges` 把 blocks/blocked_by 两面都补上（手填漏一面是常态，增量替换必漏另一边）；补完沿 blocked_by DFS 三色找环，成环报可见原因（两档各自合法、只有整表能判）。悬空依赖不在加载期拒——`open_blockers` 兜底只数存在且未完成者，硬拒会让一笔误拖红整表计数。
+- **实测中修掉的真 bug（如实记）**：块标量剥缩进按字节切（`cont.len()-trim_start().len()` 混 byte/char），中文详情缩进原样保留、往返不等——caps_check 首跑 2 FAIL 抓到，改按 char 边界 `trim_start` 后往返无损。教训：**中文内容面前字节切片必炸**，和 slugify 的 is_ascii/is_alphanumeric 分档是同一族坑。
+- **顺带的存量修复**：上一轮拼脸探针里 `set_roster_query_for_probe`/`force_full_reframe` 没挂 `#[cfg(feature = "gui_drive")]`，导致无特性 `cargo build -p cute` 编不过（cuteui 的 `drive_render_frame`/`rendered_view_ids` 在 test-util 门后）。本轮补 cfg 后 lib 无特性构建 EXIT=0（3m11s）、gui_drive 特性构建 EXIT=0（6m28s）。
+- **闸口证据（2026-11-30）**：caps_check **105 PASS / 0 FAIL**（新增 9 项任务载体场景：命名/往返/悬空可见/双向补齐/成环/坏档×3/写侧拒绝×2）；`cargo clippy -p cute_agent_group --all-targets` 0 warning；rustfmt（crate edition=2024）新代码 check EXIT=0；app/lib.rs 的 4 处 rustfmt 残差与 HEAD worktree 基线逐一同形（+2 行位移），零新增违规；敏感信息闸 diff 级零命中；默认回归 **153 lines / 0 failed**（提交后二进制实测）。
+- **未做（诚实边界）**：任务板 UI（panel GroupView 的任务页签形态）与派工活路径（agent 写档 → 展示）不在本 commit——载体先行是为了避免「UI 有字段没人写」的空转；接线的第一个真消费者出现时再走 app 侧读写（同 U4b→U4c 的节奏）。
