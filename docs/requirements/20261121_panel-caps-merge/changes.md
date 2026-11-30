@@ -200,3 +200,14 @@ cargo build -p cute   EXIT=0   Finished dev profile in 4m 57s   产物 target/de
 - **gui_drive 双腿**：S15b（种真群 id 任务档 → 展开可见 2 任务/坏档计入/折叠 None → 删档零 residue）；S15c（派工 create → invalidate+render → 探针可见 → set_status 落盘回读 → delete 收口）。S15c 首跑失败根因 = 假 group 键 `grp-t7x` 与 roster 真 id 不相交（与 S15b 同源坑），改为先 seed 验收群、lib 侧 `lookup_group` 按名取真 id。
 - **闸口证据（2026-11-30）**：默认回归 `GUI_DRIVE_RASTER=1` **RESULT 161 lines / 0 failed**（158→161：S15c 三行）；FACE 视觉通道 `GUI_DRIVE_RASTER=1 GUI_DRIVE_FACE_CASE=1` **RESULT 191 lines / 0 failed**（183→191：S15c 腿的渲染/成帧行计入，n1..n5badge isolate+imgcount 全 ✓）；`cargo clippy -p cute_agent_group --all-targets` Finished 0 warning；rustfmt（edition 2021）四个改动文件零新增违规（lib.rs 残差仅 HEAD 存量 right_panel tab_with_id 同形处）；敏感信息：工作树 diff 零命中（check_push_secrets 的 origin..HEAD 命中均为历史 commit 占位符假值，非本轮引入）；无造数残留（~/.cute-oss/agent_group/tasks 复核空）。
 - **环境事实（复现确认）**：fork-lock 挂起仍在（up 7 天机器，默认套件一次、FACE 一次卡启动 >5min，kill+重签重试即过）；磁盘写满曾损坏 target/ 导致二进制丢失，重建需 `--features gui_drive`。
+
+## U8 派工真生产者：会话事件回写任务档（2026-11-30，第二轮）
+
+- **目标**：让 dispatch API 有运行时真生产者——CLI 会话状态变化自动回写任务档，闭环「派工→执行→回写」。
+- **改动点**：
+  - `app/src/ai/agent_group/mod.rs`：新增 `handle_session_event(agent_key, status, from)`——按 assignee 的 agent 段与会话裸键（`CLIAgent::to_serialized_name()`）一致才动；无匹配即零写入（R-1：没有上游声明的事实不进载体）。
+  - `app/src/workspace/view/left_panel.rs`：订阅 `CLIAgentSessionsModelEvent::StatusChanged`，InProgress→收 pending 任务转进行中、Success→收**当前进行中**的那件转已完成（多工并行不误收最早派出的；S15d 首版踩坑即此）；Blocked **不写**——blocked_by 契约边是真相，不从运行时反推（恒显 Paused 教训的反面）。有动作才失效缓存 + log。
+  - `app/src/lib.rs`：`handle_session_event_probe` headless 入口（in_progress/completed 两个映射，其余空）。
+  - `app/src/bin/gui_drive.rs`：S15d 验收腿——种一条 assignee=`claude` 的任务档，验 w1(事件 in_progress)非空+载体 InProgress、w2(completed)非空+载体 Completed、quiet(再发 in_progress)空、other(qoder)空、删档干净。
+- **验收证据**：默认回归 `RESULT summary: 162 lines, 0 failed`（含 `✓ S15d producer leg: 事件回写 1→进行中、1→已完成，非 pending/他人零写入`，来源 /tmp/gd_u8default*.log）；FACE 视觉套件 `192 lines, 0 failed`（基线 191+S15d 新行，来源 /tmp/gd_u8face2.log）；rustfmt 四文件零新增违规（right_panel.rs:1174 为 HEAD 存量）；clippy 无新增告警。
+- **环境事实**：fork-lock 挂起复现一次（FACE 首次后台跑卡启动 7 行日志，kill -9 + codesign 重签后前台重跑即过）；磁盘充足。

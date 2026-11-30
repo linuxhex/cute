@@ -2340,6 +2340,73 @@ fn run_steps(
             }
         }
 
+        // 腿2d：U8 真生产者——种 pending 任务（assignee=agent 裸键）→ 事件回写
+        // in_progress/completed 落盘自证 → 无匹配事件零写入 → delete 收口零 residue。
+        {
+            use cute::gui_drive_probe as gp;
+            use cute_agent_group::{AgentId, GroupId, Task, TaskId, TaskStatus};
+            let dir = gp::tasks_dir_for_probe();
+            let _ = std::fs::create_dir_all(&dir);
+            let mut task = Task::new(
+                "[验收] 生产者任务T8x",
+                "会话事件回写链造数",
+                Some(GroupId::from_raw("grp-t8x")),
+            )
+            .ok();
+            if let Some(t) = task.as_mut() {
+                t.assignee = Some(AgentId::from_raw("claude"));
+            }
+            let seeded = task
+                .as_mut()
+                .and_then(|t| cute_agent_group::tasks_file::write_task_file(&dir, t).ok())
+                .map(|path| (task.as_ref().expect("seeded").id.clone(), path));
+            let outcome: Result<String, String> = match &seeded {
+                None => Err("seed 任务失败".to_owned()),
+                Some((tid, path)) => {
+                    let dir = &dir;
+                    let w1 = gp::handle_session_event_probe("claude", "in_progress");
+                    let st1 = cute_agent_group::tasks_file::load_tasks_dir(dir)
+                        .board
+                        .tasks
+                        .get(tid)
+                        .is_some_and(|t| t.status == TaskStatus::InProgress);
+                    let w2 = gp::handle_session_event_probe("claude", "completed");
+                    let st2 = cute_agent_group::tasks_file::load_tasks_dir(dir)
+                        .board
+                        .tasks
+                        .get(tid)
+                        .is_some_and(|t| t.status == TaskStatus::Completed);
+                    // completed 之后不再动（只认 pending）；别的 agent 事件也不动。
+                    let quiet = gp::handle_session_event_probe("claude", "in_progress");
+                    let other = gp::handle_session_event_probe("qoder", "completed");
+                    let del = std::fs::remove_file(path).is_ok();
+                    if !w1.is_empty()
+                        && st1
+                        && !w2.is_empty()
+                        && st2
+                        && quiet.is_empty()
+                        && other.is_empty()
+                        && del
+                    {
+                        Ok(format!(
+                            "事件回写 {}→进行中、{}→已完成，非 pending/他人零写入",
+                            w1.len(),
+                            w2.len()
+                        ))
+                    } else {
+                        Err(format!(
+                            "w1={:?} st1={} w2={:?} st2={} quiet={quiet:?} other={other:?}",
+                            w1, st1, w2, st2
+                        ))
+                    }
+                }
+            };
+            match outcome {
+                Ok(detail) => rep.ok("S15d producer leg", detail),
+                Err(e) => rep.fail("S15d producer leg", e),
+            }
+        }
+
         // 腿3：＋ 菜单事件到 Workspace 宿主（锚点被记录=浮层会画）；OpenCreate 开表单。
         let _ = cute::gui_drive_probe::left_panel_action(
             ctx,

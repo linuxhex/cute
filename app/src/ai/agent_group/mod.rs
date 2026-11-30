@@ -235,3 +235,46 @@ fn find_task_path(dir: &Path, task_id: &TaskId) -> Option<PathBuf> {
     }
     None
 }
+
+// ---------------------------------------------------------------------------
+// U8：会话事件 → 任务档（派工链的**真生产者**，不是测试面）
+// ---------------------------------------------------------------------------
+
+/// 处理一次 CLI 会话状态变化。`from` = 只动处于该状态的任务（缺省 pending）：
+/// InProgress→进行中认 pending，Success→已完成认**进行中**——同一 agent 多工并行时，
+/// 「跑完」收口的是它正在干的那件，不是最早派出去的那件（首版恒认 pending，
+/// S15d 实测 w2 空即此坑）。认领键与 U4a/坐下链同法：assignee 的 agent 段与会话裸键一致才动。
+/// **无匹配即零写入**（R-1：没有上游声明的事实不进载体）；返回动作列表 = 确实写动了载体，
+/// 调用方据此失效缓存 + log。
+pub(crate) fn handle_session_event(
+    agent_key: &str,
+    status: cute_agent_group::TaskStatus,
+    from: Option<cute_agent_group::TaskStatus>,
+) -> Vec<String> {
+    let dir = tasks_dir();
+    let outcome = cute_agent_group::tasks_file::load_tasks_dir(&dir);
+    let wanted = from.unwrap_or(cute_agent_group::TaskStatus::Pending);
+    let mut actions = Vec::new();
+    for task in outcome.board.tasks.values() {
+        if task.status != wanted {
+            continue;
+        }
+        let Some(assignee) = task.assignee.as_ref() else {
+            continue;
+        };
+        // assignee 形态 "agent" 或 "agent::角色"；带 :: 时按段比对，宁可漏更新不可错改别人的工。
+        let owner = assignee.as_str().split("::").next().unwrap_or("");
+        if owner != agent_key {
+            continue;
+        }
+        let mut next = task.clone();
+        next.set_status(status);
+        match cute_agent_group::tasks_file::write_task_file(&dir, &next) {
+            Ok(_) => actions.push(format!("{} -> {:?}", task.id.as_str(), status)),
+            Err(e) => {
+                log::warn!("派工状态落盘失败 {}：{}", task.id.as_str(), e.reason);
+            }
+        }
+    }
+    actions
+}

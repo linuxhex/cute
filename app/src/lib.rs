@@ -2532,6 +2532,24 @@ pub mod gui_drive_probe {
         }
     }
 
+    /// headless 驱动：U8 真生产者入口——按会话事件语义回写任务档，
+    /// 返回动作列表（空 = 无匹配、零写入）。from 与订阅侧同法：completed 收进行中。
+    #[doc(hidden)]
+    pub fn handle_session_event_probe(agent_key: &str, status: &str) -> Vec<String> {
+        let (next, from) = match status {
+            "in_progress" => (
+                cute_agent_group::TaskStatus::InProgress,
+                cute_agent_group::TaskStatus::Pending,
+            ),
+            "completed" => (
+                cute_agent_group::TaskStatus::Completed,
+                cute_agent_group::TaskStatus::InProgress,
+            ),
+            _ => return Vec::new(),
+        };
+        crate::ai::agent_group::handle_session_event(agent_key, next, Some(from))
+    }
+
     /// headless 驱动探测：Workspace 侧弹层状态——＋菜单/行菜单锚点坐标、建群表单开合、
     /// 右栏已开且挂载（入口钮渲染后应为真）。
     #[doc(hidden)]

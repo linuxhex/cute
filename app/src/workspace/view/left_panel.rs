@@ -472,6 +472,47 @@ impl LeftPanelView {
             }
         });
 
+        // U8：CLI 会话状态 → 任务档（派工链的真生产者）。InProgress→进行中、
+        // Success→已完成；Blocked 不写——blocked_by 边是契约真相，不从运行时反推
+        // （恒显 Paused 教训的反面：别让第二处状态源混进载体）。
+        ctx.subscribe_to_model(
+            &crate::terminal::cli_agent_sessions::CLIAgentSessionsModel::handle(ctx),
+            |me, _, event, ctx| {
+                use crate::terminal::cli_agent_sessions::CLIAgentSessionsModelEvent;
+                let CLIAgentSessionsModelEvent::StatusChanged { status, agent, .. } = event else {
+                    return;
+                };
+                let next = match status {
+                    crate::terminal::cli_agent_sessions::CLIAgentSessionStatus::InProgress => {
+                        cute_agent_group::TaskStatus::InProgress
+                    }
+                    crate::terminal::cli_agent_sessions::CLIAgentSessionStatus::Success => {
+                        cute_agent_group::TaskStatus::Completed
+                    }
+                    crate::terminal::cli_agent_sessions::CLIAgentSessionStatus::Blocked {
+                        ..
+                    } => {
+                        return;
+                    }
+                };
+                // 进行中收 pending；完成收当前进行中的那件（多工并行不误收最早的）。
+                let from = if next == cute_agent_group::TaskStatus::Completed {
+                    cute_agent_group::TaskStatus::InProgress
+                } else {
+                    cute_agent_group::TaskStatus::Pending
+                };
+                let actions = crate::ai::agent_group::handle_session_event(
+                    &agent.to_serialized_name(),
+                    next,
+                    Some(from),
+                );
+                if !actions.is_empty() {
+                    log::info!("派工回写：{}", actions.join("、"));
+                    me.invalidate_roster_cache(ctx);
+                }
+            },
+        );
+
         let roster_filter_editor = ctx.add_typed_action_view(|ctx| {
             let appearance = Appearance::as_ref(ctx);
             let options = EditorOptions {
