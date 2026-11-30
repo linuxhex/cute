@@ -2325,6 +2325,7 @@ pub mod gui_drive_probe {
 
     /// headless 驱动探测：设左栏搜索词，让名单只剩目标行（拼脸验收逐布局隔离用）。
     #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
     pub fn set_roster_query_for_probe(
         ctx: &mut AppContext,
         window_id: WindowId,
@@ -2345,6 +2346,7 @@ pub mod gui_drive_probe {
     /// headless 驱动：把窗口全部视图标脏并同步成帧。
     /// build_scene 只重画失效视图，探针直写 RefCell 不触发通知，强制整窗重渲染取证。
     #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
     pub fn force_full_reframe(ctx: &mut AppContext, window_id: WindowId) {
         let Some(presenter) = ctx.presenter(window_id) else {
             return;

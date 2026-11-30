@@ -33,6 +33,9 @@ use cute_agent_group::roles_file::{
     write_role_file,
 };
 use cute_agent_group::storage::{ArchiveRoot, Load, Store};
+use cute_agent_group::tasks_file::{
+    load_tasks_dir, parse_task_file, render_task_file, task_filename, write_task_file,
+};
 
 /// 角色档形状（与将来 app 侧一致：固定档名 + uuid 主键 map）。
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -393,6 +396,142 @@ fn main() {
             .is_some_and(|t| t.status == TaskStatus::Pending),
         "blocked_by 非空就把状态改了，正是当年恒显 Paused 那个 bug 的形状",
     );
+
+    // --- 9b. 任务文件式载体（派工真数据 / 双向边整表补齐 / 坏档可见） ----------
+    let tasks_dir = target.join("tasks_md");
+    let mut t_plan = Task::new("[规划] 任务板", "第一段\n第二段", None).expect("建任务应成功");
+    let mut t_impl = Task::new("[实现] 任务板", "", None).expect("建任务应成功");
+    let (tp_id, ti_id) = (t_plan.id.clone(), t_impl.id.clone());
+    t_plan.blocks = vec![ti_id.clone()];
+    t_impl.blocked_by = vec![tp_id.clone()];
+    t_impl.status = TaskStatus::Blocked;
+    let tp_assignee = AgentId::from_raw("claude");
+    t_impl.assignee = Some(tp_assignee.clone());
+    t_impl.group_id = Some(GroupId::build("g-u6probe").expect("群 id 合法"));
+    let p1 = write_task_file(&tasks_dir, &t_plan).expect("写规划档应成功");
+    let p2 = write_task_file(&tasks_dir, &t_impl).expect("写实现档应成功");
+    r.check(
+        "任务文件名是 <slug>--<id8>.md",
+        p1.file_name().is_some_and(|n| {
+            n == task_filename(&t_plan.title, t_plan.id.as_str()).as_str()
+                && n.to_string_lossy().contains("任务板")
+                && n.to_string_lossy().ends_with(".md")
+        }),
+        format!("{p1:?}"),
+    );
+    let loaded = load_tasks_dir(&tasks_dir);
+    r.check(
+        "整表重读无损（标题/多行详情/派工/状态/归属）",
+        loaded.errors.is_empty()
+            && loaded.board.tasks.len() == 2
+            && loaded
+                .board
+                .get(&tp_id)
+                .is_some_and(|t| t.title == "[规划] 任务板" && t.detail == "第一段\n第二段")
+            && loaded.board.get(&ti_id).is_some_and(|t| {
+                t.assignee.as_ref().map(|a| a.as_str()) == Some("claude")
+                    && t.status == TaskStatus::Blocked
+                    && t.group_id.as_ref().map(|g| g.as_str()) == Some("g-u6probe")
+            }),
+        format!("{} {:?}", loaded.summary(), loaded.errors),
+    );
+    // 单面漏写：只留下游档（上游档删掉），blocked_by 仍在；再验双向补齐要两面都补。
+    std::fs::remove_file(&p1).expect("删规划档应成功");
+    let one_side = load_tasks_dir(&tasks_dir);
+    r.check(
+        "悬空依赖不拒加载、open_blockers 兜底（R-3 可见而非扩大拒绝面）",
+        one_side.errors.is_empty()
+            && one_side
+                .board
+                .get(&ti_id)
+                .is_some_and(|t| !t.blocked_by.is_empty())
+            && one_side.board.open_blockers(&ti_id).is_empty(),
+        format!("{:?}", one_side.errors),
+    );
+    write_task_file(&tasks_dir, &t_plan).expect("重写规划档应成功");
+    let both = load_tasks_dir(&tasks_dir);
+    r.check(
+        "双向边整表补齐（只写 blocks 一面，另一面自动出现）",
+        both.board
+            .get(&ti_id)
+            .is_some_and(|t| t.blocked_by.len() == 1)
+            && both.board.get(&tp_id).is_some_and(|t| t.blocks.len() == 1),
+        format!("{:?}", both.board.get(&ti_id).map(|t| &t.blocked_by)),
+    );
+    // 环：a blocked_by b 且 b blocked_by a（两档各自合法，只有整表能判）。
+    let loop_dir = target.join("tasks_loop");
+    let mut la = Task::new("环A", "", None).expect("建任务应成功");
+    let mut lb = Task::new("环B", "", None).expect("建任务应成功");
+    let (la_id, lb_id) = (la.id.clone(), lb.id.clone());
+    la.blocked_by = vec![lb_id.clone()];
+    lb.blocked_by = vec![la_id.clone()];
+    write_task_file(&loop_dir, &la).expect("写环A应成功");
+    write_task_file(&loop_dir, &lb).expect("写环B应成功");
+    let looped = load_tasks_dir(&loop_dir);
+    r.check(
+        "手填依赖成环 → 整表重读报可见原因",
+        looped.errors.iter().any(|e| e.reason.contains("依赖成环")),
+        format!("{:?}", looped.errors),
+    );
+    // 坏档逐条可见 + 未知键拒绝 + 非法 status 拒绝。
+    let bad_dir = target.join("tasks_bad");
+    std::fs::create_dir_all(&bad_dir).expect("建坏档目录应成功");
+    std::fs::write(bad_dir.join("坏档.md"), "---\nid: t-bad\n---\n").expect("写缺标题档应成功");
+    std::fs::write(
+        bad_dir.join("未知键.md"),
+        "---\nid: t-x\ntitle: x\nowner: me\n---\n",
+    )
+    .expect("写未知键档应成功");
+    std::fs::write(
+        bad_dir.join("坏状态.md"),
+        "---\nid: t-s\ntitle: s\nstatus: doing\n---\n",
+    )
+    .expect("写坏状态档应成功");
+    let bad = load_tasks_dir(&bad_dir);
+    r.check(
+        "坏档逐条带原因、计数可见（R-3）",
+        bad.board.tasks.is_empty()
+            && bad.errors.len() == 3
+            && bad.errors.iter().all(|e| !e.path.as_os_str().is_empty())
+            && bad
+                .errors
+                .iter()
+                .any(|e| e.reason.contains("未知 frontmatter 键 `owner`"))
+            && bad.errors.iter().any(|e| e.reason.contains("非法 status")),
+        format!("{} {:?}", bad.summary(), bad.errors),
+    );
+    // 写侧拒绝：单值约定 + 控制字符。
+    let mut multi = Task::new("多前置", "", None).expect("建任务应成功");
+    multi.blocked_by = vec![TaskId::generate(), TaskId::generate()];
+    r.check(
+        "渲染拒绝多值依赖边（载体单值约定）",
+        render_task_file(&multi).is_err(),
+        "多 blocked_by 竟然渲染成功".to_owned(),
+    );
+    let mut ctrl = Task::new("控制符", "坏\t制表符", None).expect("建任务应成功");
+    ctrl.detail = "x\u{7}y".to_owned();
+    r.check(
+        "渲染拒绝换行以外的控制字符",
+        render_task_file(&ctrl).is_err(),
+        "控制字符竟然渲染成功".to_owned(),
+    );
+    // 往返：render → parse 全字段无损。
+    let round =
+        parse_task_file(&p2, &render_task_file(&t_impl).expect("渲染应成功")).expect("回读应成功");
+    r.check(
+        "render→parse 往返无损（含中文标题/块标量详情/assignee/status）",
+        round.id == t_impl.id
+            && round.title == t_impl.title
+            && round.detail == t_impl.detail
+            && round.status == t_impl.status
+            && round.assignee.as_ref().map(|a| a.as_str()) == Some("claude")
+            && round.blocked_by == t_impl.blocked_by
+            && round.group_id.as_ref().map(|g| g.as_str()) == Some("g-u6probe"),
+        format!("{round:?}"),
+    );
+    let _ = std::fs::remove_dir_all(&tasks_dir);
+    let _ = std::fs::remove_dir_all(&loop_dir);
+    let _ = std::fs::remove_dir_all(&bad_dir);
 
     // --- 10/11. 落盘三态：NotFound / Loaded / Corrupt -----------------------
     let (mut roles_store, first) =

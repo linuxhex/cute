@@ -41,6 +41,7 @@ pub mod groups_file;
 pub mod persona;
 pub mod roles_file;
 pub mod storage;
+pub mod tasks_file;
 
 pub use contract::{
     AgentId, Group, GroupId, GroupMember, Membership, NewRole, Role, RoleColor, RoleId, Seat,

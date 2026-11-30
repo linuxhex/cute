@@ -169,7 +169,7 @@ pub fn parse_group_file(path: &Path, text: &str) -> Result<Group, GroupFileError
 /// 值里出现换行会破坏「一行一键」的 frontmatter；成员 id 里出现逗号会和
 /// `members` 的逗号分隔撞车。这两种都在**写侧**拒绝——格式表达不了的东西
 /// 不该写下去赌读侧报错（那是把静默损坏推迟成一次坏档，仍违反 R-3）。
-fn reject_unencodable(kind: &str, value: &str) -> Option<String> {
+pub fn reject_unencodable(kind: &str, value: &str) -> Option<String> {
     if value.contains('\n') || value.contains('\r') {
         return Some(format!(
             "{kind} 含换行，frontmatter 一行一键表达不了：{value:?}"
