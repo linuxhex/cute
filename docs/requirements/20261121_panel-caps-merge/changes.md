@@ -170,3 +170,12 @@ cargo build -p cute   EXIT=0   Finished dev profile in 4m 57s   产物 target/de
 - **闸口证据（2026-11-29）**：清 TEMP 仪表后 `cargo build -p cute --bin gui_drive --features gui_drive` EXIT=0；rustfmt 改动文件后复跑 `GUI_DRIVE_RASTER=1 ./target/debug/gui_drive` → **RESULT 153 lines / 0 failed**；敏感信息闸 `check_push_secrets.sh` 通过；显式 push（upstream 同名校验）`0d0aabc81..eebcf2aca`。
 - **已知偏差（AI 推断项，如实记）**：`trae`/`gemini_cli` 无品牌固定档时落 FNV 散列色，可能与 panel 具体档位不同色——非硬对齐项，如需精确后续补品牌映射表。
 - **TEMP 清理**：seat/n4 造数块（gui_drive.rs）、`probe_set_group_members`+`groups_dir_for_probe`（lib.rs）、`probe_set_group_members_for_probe`（left_panel.rs）全部删除并 grep 归零；死代码 `role_has_live_session` 移除；数据档 members 已恢复原值，~/.cute-dev 误建档已删。
+
+## 拼脸验收通道：逐布局隔离 + 整窗强制重渲（2026-11-30，提交 `94a2dbdb7`）
+
+把一次性造数升级成**常驻可复跑的视觉验收通道**：`GUI_DRIVE_FACE_CASE=1 ./target/debug/gui_drive` 逐布局（n1/n2/n3/n4/n5badge）产出一张只含目标行的隔离帧。此前所有帧字节相同——五组种子群共存于同一渲染名单，且探针直写 `roster_query` 的 RefCell 不触发失效，`build_scene` 只重画 `WindowInvalidation.updated` 里的视图、iter==1 兜底帧仍从 presenter 缓存的 `rendered_views` 取旧画面（本轮查明的框架环境事实）。
+
+- **隔离机制（三件套）**：① `set_roster_query_for_probe`（left_panel.rs:955+，内部 `ctx.notify()` 标脏）注入唯一搜索词「gui拼脸验收{tag}」→ `render_roster` 按 display_name 子串过滤，名单只剩目标行；② `force_full_reframe`（lib.rs gui_drive_probe）把 `rendered_view_ids()`（presenter.rs 新增 test-util 访问器）全部标脏后 `invalidate` + `drive_render_frame`，保证 paint 拿到新 render；③ 断言链 = `probe_group_members` 种子回读 → `face isolate`（可见行键 == [gid]）→ `dump_scene_png_rects` → `face imgcount`（`face_cell_coverage` 按 4 个格 rect 采样像素、非黑判定，覆盖格 == min(成员,4)）→ n5badge 帧另见「+1」徽标 rect [44,131 24×16]。
+- **闸口证据（2026-11-30）**：FACE_CASE 全量 **RESULT 183 lines / 0 failed**，isolate+imgcount 各 5 ✓（5 帧 MD5 互异，几何与 panel n1..n4 网格逐线对账一致）；默认回归 **153 lines / 0 failed**（新二进制 d22 + HEAD 基线 wt_d1 双绿）；无造数残留（~/.cute-oss/agent_group/groups 复核干净）。
+- **rustfmt 口径（如实记）**：repo `.rustfmt.toml` 是 edition=2018，但 lib.rs 含 c-string 字面量，独立检查只能 `--edition 2021`；HEAD 的 lib.rs 本就不是 rustfmt-clean（probe_click/up_consumed/view_actions/right_panel tab_with_id 四处为存量形态），本轮以「diff 纯插入、零新增违规」为准，未借格式化改无关代码。
+- **环境抖动（已知坑）**：macOS malloc xzone fork-lock（`set_locale_environment→setlocale→__collate_load_tables→_xzm_fork_lock_wait`）当日午后起持续发作，默认套件多次卡启动 >10min（HEAD 二进制同样中招，LC_ALL/MallocNanoZone 无效，属机器状态：up 7 天、并发 Cute.app 的 fsevents fork 与进程创建竞争）；FACE_CASE 轮在发作前已完成。复跑建议择机或先重启机器。
