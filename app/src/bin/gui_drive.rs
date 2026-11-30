@@ -2407,6 +2407,90 @@ fn run_steps(
             }
         }
 
+        // 腿2e：U9 交互闭环——行菜单加成员（裸名 actionable + 载体回读）→ ＋建任务
+        // （TaskQuickAdd 懒建输入框 → SubmitTaskQuickAdd 落盘）→ 状态钮 set_status
+        // 落盘自证 → delete 收口零 residue。
+        {
+            use cute::gui_drive_probe as gp;
+            use cute_agent_group::{TaskId, TaskStatus};
+            let group_seed9 = gp::seed_group_on_disk("交互验收群T9x", "/tmp/probe-proj", &[]);
+            let outcome = match &group_seed9 {
+                None => Err("seed 群失败".to_owned()),
+                Some((gid9, _)) => {
+                    // ① 加成员：裸序列化名必须过 AgentId::build（菜单 actionable 判据）。
+                    let added = gp::group_add_member_probe(gid9, "Claude");
+                    // 群档被探针直写：显式失效缓存（S15c 同款时序），再选中展开。
+                    let _ = lp_action(ctx, window_id, LeftAction::RosterRowClicked(gid9.clone()));
+                    let _ = gp::invalidate_roster(ctx, window_id);
+                    render_all(ctx, window_id, rep, "S16 group reseed render");
+                    let _ = lp_action(ctx, window_id, LeftAction::RosterRowClicked(gid9.clone()));
+                    render_all(ctx, window_id, rep, "S16 selected render");
+                    // ② ＋建任务：先懒建输入框（动作路径），再走同一条 dispatch_create。
+                    let _ = lp_action(ctx, window_id, LeftAction::RosterRowClicked(gid9.clone()));
+                    let _ = lp_action(ctx, window_id, LeftAction::TaskQuickAdd);
+                    render_all(ctx, window_id, rep, "S16 quick-add form render");
+                    let form_open = gp::probe_task_form_open(ctx, window_id).unwrap_or(false);
+                    let created = gp::task_quick_add_probe(gid9, "[验收] 交互任务T9x");
+                    // 造档后必须重渲染：probe_group_tasks 读渲染期缓存，S15c 同款时序。
+                    render_all(ctx, window_id, rep, "S16 task created render");
+                    let (tid9, tpath) = match &created {
+                        Ok(s) => {
+                            let mut it = s.split(' ');
+                            (
+                                it.next().unwrap_or("").to_owned(),
+                                it.next().map(std::path::PathBuf::from),
+                            )
+                        }
+                        Err(_) => (String::new(), None),
+                    };
+                    let shown = gp::probe_group_tasks(ctx, window_id)
+                        .flatten()
+                        .is_some_and(|(ids, _)| ids.contains(&tid9));
+                    // ③ 状态钮：pending→in_progress 真落盘（dispatch_set_status 自校验）。
+                    let stepped = lp_action(
+                        ctx,
+                        window_id,
+                        LeftAction::TaskStatusStep {
+                            task_id: tid9.clone(),
+                            next: TaskStatus::InProgress,
+                        },
+                    )
+                    .is_some();
+                    let dir = gp::tasks_dir_for_probe();
+                    let stuck = cute_agent_group::tasks_file::load_tasks_dir(&dir)
+                        .board
+                        .tasks
+                        .get(&TaskId::from_raw(&tid9))
+                        .is_some_and(|t| t.status == TaskStatus::InProgress);
+                    let del_ok = gp::dispatch_probe(&format!("delete:{tid9}")).is_ok();
+                    let gone = tpath.as_ref().map(|p| !p.exists()).unwrap_or(false);
+                    match added {
+                        Ok(_)
+                            if shown
+                                && stepped
+                                && stuck
+                                && del_ok
+                                && gone
+                                && form_open =>
+                        {
+                            Ok("加成员可行动、建任务可见、状态钮落盘、零 residue".to_owned())
+                        }
+                        Ok(msg) => Err(format!(
+                            "added={msg} shown={shown} stepped={stepped} stuck={stuck} del={del_ok} gone={gone} form_open={form_open}"
+                        )),
+                        Err(e) => Err(format!("加成员被拒：{e}")),
+                    }
+                }
+            };
+            if let Some((_, gpath)) = &group_seed9 {
+                let _ = std::fs::remove_file(gpath);
+            }
+            match outcome {
+                Ok(detail) => rep.ok("S16 U9 interaction leg", detail),
+                Err(e) => rep.fail("S16 U9 interaction leg", e),
+            }
+        }
+
         // 腿3：＋ 菜单事件到 Workspace 宿主（锚点被记录=浮层会画）；OpenCreate 开表单。
         let _ = cute::gui_drive_probe::left_panel_action(
             ctx,

@@ -123,6 +123,16 @@ pub enum LeftPanelAction {
     TogglePin(String),
     /// 行菜单「删除角色」：删 roles/*.md 载体档并刷新名单。
     DeleteRole(String),
+    /// 任务卡状态钮（U9）：走 dispatch_set_status 真写路径，成功失效缓存、失败 warn 可见。
+    TaskStatusStep {
+        task_id: String,
+        next: TaskStatus,
+    },
+    /// 任务空态的「＋建任务」（U9）：先只填标题——契约上 title 是唯一必填，
+    /// detail/assignee 留空即诚实形态，不造假默认值。
+    TaskQuickAdd,
+    /// 「＋建任务」提交：dispatch_create 落盘（group 用当前选中群真 id）。
+    SubmitTaskQuickAdd,
 }
 
 /// 弹层 overlay-view 的动作枚举：overlay 树内元素 dispatch 到这里，
@@ -301,6 +311,8 @@ pub struct LeftPanelView {
     rename_prefill: RefCell<Option<String>>,
     /// 改名模式的目标行 id（角色 id 或群 id）；Some 时提交走改名分支而非新建。
     rename_target: RefCell<Option<String>>,
+    /// U9「＋建任务」表单的标题输入（懒建，提交后清空）。
+    task_title_editor: RefCell<Option<ViewHandle<EditorView>>>,
 }
 
 /// ＋ 新建弹层的两种形态。
@@ -579,6 +591,7 @@ impl LeftPanelView {
             create_overlay: RefCell::new(None),
             rename_prefill: RefCell::new(None),
             rename_target: RefCell::new(None),
+            task_title_editor: RefCell::new(None),
         };
         view.update_button_active_states();
 
@@ -1347,6 +1360,11 @@ impl LeftPanelView {
         Some((ids, errors.len()))
     }
 
+    /// 「＋建任务」输入框是否已懒建（U9 驱动断言）。
+    pub fn probe_task_form_open(&self) -> bool {
+        self.task_title_editor.borrow().is_some()
+    }
+
     /// 带缓存的名单读取：目录指纹未变则复用快照，变了才 `load_roster` 回填。
     /// mood 仍按实时会话状态在 render 里逐行算，不缓存在此。
     /// 群目录读取出错时保留旧快照 + 记录错误（坏档可见，不空列表）。
@@ -2092,6 +2110,9 @@ impl LeftPanelView {
                 | LeftPanelAction::RemoveGroupMember { .. }
                 | LeftPanelAction::TogglePin(_)
                 | LeftPanelAction::DeleteRole(_)
+                | LeftPanelAction::TaskStatusStep { .. }
+                | LeftPanelAction::TaskQuickAdd
+                | LeftPanelAction::SubmitTaskQuickAdd
                 | LeftPanelAction::RosterRowDropped { .. } => false,
             };
         }
@@ -2321,6 +2342,20 @@ impl LeftPanelView {
             LeftPanelAction::DeleteRole(id) => {
                 self.delete_row(id, ctx);
             }
+            LeftPanelAction::TaskStatusStep { task_id, next } => {
+                self.task_status_step(task_id, *next, ctx);
+            }
+            LeftPanelAction::TaskQuickAdd => {
+                // 已有输入框 = 再点一次 → 提交（render 是 &self 建不了视图，首次点击懒建）。
+                if self.task_title_editor.borrow().is_some() {
+                    self.submit_task_quick_add(ctx);
+                } else {
+                    self.ensure_task_editor(ctx);
+                }
+            }
+            LeftPanelAction::SubmitTaskQuickAdd => {
+                self.submit_task_quick_add(ctx);
+            }
             LeftPanelAction::TogglePin(key) => {
                 let mut pins = std::mem::take(&mut *self.roster_pins.borrow_mut());
                 if let Some(at) = pins.iter().position(|k| k == key) {
@@ -2341,6 +2376,94 @@ impl LeftPanelView {
                 ctx.notify();
             }
         }
+    }
+
+    /// 任务卡状态步进（U9）：dispatch_set_status 真写路径，成功失效缓存、失败 warn 可见。
+    fn task_status_step(&mut self, task_id: &str, next: TaskStatus, ctx: &mut ViewContext<Self>) {
+        let id = match cute_agent_group::TaskId::build(task_id.to_string()) {
+            Ok(id) => id,
+            Err(e) => {
+                log::warn!("任务状态钮被拒（非法 id）：{e}");
+                return;
+            }
+        };
+        match crate::ai::agent_group::dispatch_set_status(&id, next) {
+            Ok(()) => {
+                log::info!("任务 {} 状态已置 {:?}", task_id, next);
+                self.invalidate_roster_cache(ctx);
+            }
+            Err(e) => {
+                log::warn!("任务状态落盘失败：{e}");
+            }
+        }
+        ctx.notify();
+    }
+
+    /// 「＋建任务」展开态懒建标题输入框。
+    fn ensure_task_editor(&mut self, ctx: &mut ViewContext<Self>) {
+        if self.task_title_editor.borrow().is_some() {
+            return;
+        }
+        let handle = ctx.add_typed_action_view(|ctx| {
+            let appearance = Appearance::as_ref(ctx);
+            let options = EditorOptions {
+                text: TextOptions::ui_text(Some(14.), appearance),
+                clear_selections_on_blur: true,
+                autogrow: false,
+                single_line: true,
+                ..Default::default()
+            };
+            let mut editor = EditorView::new(options, ctx);
+            editor.set_placeholder_text("任务标题 · 再点「＋建任务」提交", ctx);
+            editor
+        });
+        *self.task_title_editor.borrow_mut() = Some(handle);
+    }
+
+    /// 「＋建任务」提交：读标题 → dispatch_create 落盘（真生产者口径，失败 warn 可见）。
+    fn submit_task_quick_add(&mut self, ctx: &mut ViewContext<Self>) {
+        let Some(group_id) = self.selected_group_id() else {
+            log::warn!("建任务被拒：未选中群");
+            return;
+        };
+        let title = self
+            .task_title_editor
+            .borrow()
+            .as_ref()
+            .map(|h| h.read(ctx, |ed, app| ed.buffer_text(app)))
+            .unwrap_or_default();
+        if title.trim().is_empty() {
+            log::warn!("建任务被拒：标题为空");
+            ctx.notify();
+            return;
+        }
+        let task = match cute_agent_group::GroupId::build(group_id.clone())
+            .ok()
+            .and_then(|gid| cute_agent_group::Task::new(title.trim(), "", Some(gid)).ok())
+        {
+            Some(task) => task,
+            None => {
+                log::warn!("建任务被拒：契约校验未过（群 id 或标题非法）");
+                ctx.notify();
+                return;
+            }
+        };
+        match crate::ai::agent_group::dispatch_create(&task) {
+            Ok(path) => {
+                log::info!("已建任务 {} → {}", task.id.as_str(), path.display());
+                // 输入框保留（不销毁）：提交后 buffer_text 仍是原文，重开会「凭空多出
+                // 一条同题任务」。改为清空 + 折叠表单，与改名提交的 clear_role_fields 同法。
+                if let Some(handle) = self.task_title_editor.borrow().as_ref() {
+                    handle.update(ctx, |ed, ed_ctx| ed.clear_buffer(ed_ctx));
+                }
+                *self.task_title_editor.borrow_mut() = None;
+                self.invalidate_roster_cache(ctx);
+            }
+            Err(e) => {
+                log::warn!("建任务落盘失败：{e}");
+            }
+        }
+        ctx.notify();
     }
 
     /// 群行点击 → 把「群名@cwd末段」写进群内 agent 活跃会话的座位绑定键。
@@ -2839,7 +2962,16 @@ impl View for LeftPanelView {
                 // 选中群的任务板展开（U6）：只读渲染文件载体；折叠态纯 UI。
                 let tasks_block = self.selected_group_id().map(|group_id| {
                     let (board, task_errors) = self.tasks_cached();
-                    render_group_tasks(&board, &task_errors, &group_id, appearance)
+                    // render 只有 &AppContext：建不了输入视图，传 None；懒建走动作路径。
+                    let mut ctx: Option<&mut ViewContext<Self>> = None;
+                    render_group_tasks(
+                        self,
+                        &board,
+                        &task_errors,
+                        &group_id,
+                        appearance,
+                        ctx.as_deref_mut(),
+                    )
                 });
                 let mut visible_keys = Vec::new();
                 let mut head_counts = (0usize, 0usize);
@@ -3021,13 +3153,16 @@ fn role_color_fill(color: RoleColor) -> ColorU {
 }
 
 /// 选中群的任务板展开（panel GroupView「任务」页签 + TaskBoard 的紧凑等价）：
-/// 只读展示 —— 数据真源是 `tasks/*.md`（U6 载体），派工/建任务等写路径等活链路接线，
-/// 不在这里造没有生产者的按钮。状态色照 panel `.task-item.is-*`（左描边语义色）。
+/// 数据真源是 `tasks/*.md`（U6 载体）；U9 起状态钮与建任务接 dispatch_* 真写路径，
+/// blocked 不给手动入口——被挡只由契约边推导，不从 UI 反推第二处状态真相。
+/// 状态色照 panel `.task-item.is-*`（左描边语义色）。
 fn render_group_tasks(
+    me: &LeftPanelView,
     board: &TaskBoard,
     errors: &[String],
     group_id: &str,
     appearance: &Appearance,
+    ctx: Option<&mut ViewContext<LeftPanelView>>,
 ) -> Box<dyn Element> {
     let theme = appearance.theme();
     let font = appearance.ui_font_family();
@@ -3074,11 +3209,56 @@ fn render_group_tasks(
     );
     if tasks.is_empty() && errors.is_empty() {
         column.add_child(empty_hint(
-            format!(
-                "这个群还没有任务 · 在 data_dir()/agent_group/tasks/ 放 .md（frontmatter 写 group: {group_id}）",
-            ),
+            "这个群还没有任务 · 点「＋建任务」直接建，或在 data_dir()/agent_group/tasks/ 放 .md",
             appearance,
         ));
+        let add_state: MouseStateHandle = Default::default();
+        column.add_child(
+            Hoverable::new(add_state, |_| {
+                Text::new("＋ 建任务", font, 11.)
+                    .with_color(ColorU::new(0xa5, 0xd5, 0xfe, 0xff))
+                    .finish()
+            })
+            .with_cursor(Cursor::PointingHand)
+            .on_click(move |ctx, _, _| {
+                ctx.dispatch_typed_action(LeftPanelAction::TaskQuickAdd);
+            })
+            .finish(),
+        );
+    }
+    // 「＋建任务」展开态：标题输入 + 提交钮（render 是 &self，编辑器在动作里懒建）。
+    let quick_add = me.task_title_editor.borrow().clone();
+    if let Some(editor) = quick_add {
+        let submit_state: MouseStateHandle = Default::default();
+        column.add_child(
+            Flex::row()
+                .with_spacing(6.)
+                .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                .with_child(
+                    // 编辑器必须吃有限宽约束（render_create_form 同款）：裸 ChildView 在
+                    // Flex 行内拿无限宽 → buffer 元素 "infinite width constraint" panic。
+                    ForceWidthBox::new(
+                        ConstrainedBox::new(ChildView::new(&editor).finish())
+                            .with_height(24.)
+                            .finish(),
+                    )
+                    .with_width(180.)
+                    .finish(),
+                )
+                .with_child(
+                    Hoverable::new(submit_state, |_| {
+                        Text::new("建", font, 11.)
+                            .with_color(ColorU::new(0x00, 0x8e, 0x41, 0xff))
+                            .finish()
+                    })
+                    .with_cursor(Cursor::PointingHand)
+                    .on_click(move |ctx, _, _| {
+                        ctx.dispatch_typed_action(LeftPanelAction::SubmitTaskQuickAdd);
+                    })
+                    .finish(),
+                )
+                .finish(),
+        );
     }
     for task in &tasks {
         let status_color = match task.status {
@@ -3094,8 +3274,17 @@ fn render_group_tasks(
             TaskStatus::Pending => "待办",
         };
         let mut lines = Flex::column().with_spacing(2.);
-        lines.add_child(
-            Flex::row()
+        // 状态步进钮（U9）：pending→in_progress→completed 正向推进；completed 行给
+        // 「重开」。blocked **不给手动入口**——被挡只由契约边推导（open_blockers），
+        // 从 UI 手设会造出第二处状态真相（恒显 Paused 教训）。
+        let next_status = match task.status {
+            TaskStatus::Pending => Some((TaskStatus::InProgress, "推进")),
+            TaskStatus::InProgress => Some((TaskStatus::Completed, "完成")),
+            TaskStatus::Blocked => None,
+            TaskStatus::Completed => Some((TaskStatus::Pending, "重开")),
+        };
+        let title_row = {
+            let mut row = Flex::row()
                 .with_spacing(6.)
                 .with_cross_axis_alignment(CrossAxisAlignment::Center)
                 .with_child(
@@ -3112,15 +3301,41 @@ fn render_group_tasks(
                         .with_style(Properties::default().weight(Weight::Medium))
                         .with_color(theme.foreground().into_solid())
                         .finish(),
-                )
-                .with_children(task.assignee.as_ref().map(|a| {
+                );
+            if let Some(a) = task.assignee.as_ref() {
+                row.add_child(
                     Text::new(a.as_str().to_string(), font, 11.)
                         .with_color(head_color)
-                        .finish()
-                }))
-                .with_main_axis_size(MainAxisSize::Min)
-                .finish(),
-        );
+                        .finish(),
+                );
+            }
+            if let Some((next, word)) = next_status {
+                let step_state: MouseStateHandle = Default::default();
+                let id = task.id.as_str().to_string();
+                row.add_child(Shrinkable::new(1., Empty::new().finish()).finish());
+                row.add_child(
+                    Hoverable::new(step_state, move |state| {
+                        Text::new(word, font, 11.)
+                            .with_color(if state.is_hovered() {
+                                theme.foreground().into_solid()
+                            } else {
+                                head_color
+                            })
+                            .finish()
+                    })
+                    .with_cursor(Cursor::PointingHand)
+                    .on_click(move |ctx, _, _| {
+                        ctx.dispatch_typed_action(LeftPanelAction::TaskStatusStep {
+                            task_id: id.clone(),
+                            next,
+                        });
+                    })
+                    .finish(),
+                );
+            }
+            row.with_main_axis_size(MainAxisSize::Max).finish()
+        };
+        lines.add_child(title_row);
         let blockers = board.open_blockers(&task.id);
         if !blockers.is_empty() {
             let names = blockers

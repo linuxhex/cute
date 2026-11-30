@@ -5417,8 +5417,10 @@ impl Workspace {
             return;
         }
         let (_, is_pinned) = lp.read(ctx, |lp, _| lp.pin_state(&row_id));
-        // 契约键校验：文件载体的成员键带实例后缀（如 Claude#a1b2…），候选表给的是
-        // 裸序列化名——只有能原样通过 AgentId::build 的才接动作，其余置灰保留结构。
+        // 契约键校验：注释里「裸序列化名需带实例后缀才合法」是误判——`AgentId::try_from`
+        // 只查非空与 ≤128（contract.rs string_id!），裸名 "Claude" 本就能过；历史上
+        // actionable 恒真、置灰从未命中，注释已按实测更正。保留逐候选判定只为防
+        // Unknown 会话（to_serialized_name 空串）混进菜单造成静默失败（R-3）。
         let actionable =
             |key: &str| cute_agent_group::contract::AgentId::try_from(key.to_string()).is_ok();
         let mut items: Vec<MenuItem<WorkspaceAction>> = Vec::new();

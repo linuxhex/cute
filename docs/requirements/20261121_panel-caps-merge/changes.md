@@ -211,3 +211,15 @@ cargo build -p cute   EXIT=0   Finished dev profile in 4m 57s   产物 target/de
   - `app/src/bin/gui_drive.rs`：S15d 验收腿——种一条 assignee=`claude` 的任务档，验 w1(事件 in_progress)非空+载体 InProgress、w2(completed)非空+载体 Completed、quiet(再发 in_progress)空、other(qoder)空、删档干净。
 - **验收证据**：默认回归 `RESULT summary: 162 lines, 0 failed`（含 `✓ S15d producer leg: 事件回写 1→进行中、1→已完成，非 pending/他人零写入`，来源 /tmp/gd_u8default*.log）；FACE 视觉套件 `192 lines, 0 failed`（基线 191+S15d 新行，来源 /tmp/gd_u8face2.log）；rustfmt 四文件零新增违规（right_panel.rs:1174 为 HEAD 存量）；clippy 无新增告警。
 - **环境事实**：fork-lock 挂起复现一次（FACE 首次后台跑卡启动 7 行日志，kill -9 + codesign 重签后前台重跑即过）；磁盘充足。
+
+## U9 交互闭环：加成员可行动 + 任务卡状态钮/建任务入口（2026-11-30，第三轮）
+
+- **背景**：缺口盘点（Explore 实测证据）指出两处「后端有能力、UI 没接上」——行菜单加成员疑似恒置灰、dispatch_* 三写路径零 UI 消费者。
+- **重要更正（R-1 自查副产品）**：「裸序列化名不符合 AgentId 契约、需实例后缀」是**误判**——`contract.rs` string_id! 的 try_from 只查非空与 ≤128，`AgentId::build("Claude")` 本来就过，`actionable` 恒真、置灰分支从未命中。已修正 `view.rs`/`lib.rs` seed 两处错误注释；负例防线保留（防 Unknown 会话空串键混入造成静默失败）。
+- **改动点**：
+  - `left_panel.rs`：新增动作 `TaskStatusStep{task_id,next}`（接 dispatch_set_status，成功失效缓存、失败 warn 可见）、`TaskQuickAdd`（首次懒建标题输入框、再点提交）、`SubmitTaskQuickAdd`（接 dispatch_create，落进真选中群）。任务卡行尾画「推进/完成/重开」文字钮；blocked **不给手动入口**——被挡只由契约边推导（open_blockers），不从 UI 反推第二处状态真相。
+  - `render_group_tasks` 收编为带 `me`+`Option<ctx>` 参数的函数：输入框必须包 `ForceWidthBox(180)`（裸 ChildView 无限宽 → buffer panic "infinite width constraint"，S16 首跑实测抓到）。
+  - `lib.rs`：新增探针 `task_quick_add_probe` / `group_add_member_probe`（写后回读自证）/ `probe_task_form_open` / `groups_dir_for_probe`。
+  - `gui_drive.rs`：S16 腿——seed 群→加成员（build 口径）→invalidate+选中→＋建任务懒建渲染→建档可见→状态钮 set_status 落盘自证→delete 零 residue。**时序坑复现**：外部直写群档后 mtime 指纹复原，必须显式 invalidate_roster + render 才见新档（S15c 同款教训第三次踩中，已在腿内注释固化）。
+- **验收证据**：默认回归 `RESULT summary: 171 lines, 0 failed` 含 `✓ S16 U9 interaction leg: 加成员可行动、建任务可见、状态钮落盘、零 residue`（/tmp/gd_u9default9.log）；FACE `201 lines, 0 failed`（/tmp/gd_u9face2.log）；rustfmt 四文件零 diff；clippy 无新增告警（logic-bug 全在存量未改文件）。
+- **遗留（下一轮候选）**：任务 detail/出边/环不可见；右栏不显示会话绑定角色；HANDOFF 同群校验停用（orchestration_events.rs group_name 恒空）与无用户侧触发入口；`Role.model` 无表单入口；身份色未接页签/岛。

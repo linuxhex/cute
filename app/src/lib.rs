@@ -2472,6 +2472,19 @@ pub mod gui_drive_probe {
         crate::ai::agent_group::tasks_dir()
     }
 
+    /// headless 驱动：群档载体目录（U9 S16 造数与 residue 对账用）。
+    #[doc(hidden)]
+    pub fn groups_dir_for_probe() -> std::path::PathBuf {
+        crate::ai::agent_group::groups_dir()
+    }
+
+    /// headless 驱动（U9）：左栏「＋建任务」输入框是否已懒建（渲染期挂载判据）。
+    #[doc(hidden)]
+    pub fn probe_task_form_open(ctx: &AppContext, window_id: WindowId) -> Option<bool> {
+        let lp = left_panel_view(ctx, window_id)?;
+        Some(lp.read(ctx, |lp, _| lp.probe_task_form_open()))
+    }
+
     /// headless 驱动探测：选中群展开任务板的渲染真值（可见任务 id / 拒绝原因数）；
     /// 未选中群 → `None`。
     #[doc(hidden)]
@@ -2530,6 +2543,46 @@ pub mod gui_drive_probe {
             }
             other => Err(format!("未知派工动作：{other}")),
         }
+    }
+
+    /// headless 驱动（U9）：任务标题 → dispatch_create 落进真选中群，返回 `id path`。
+    /// 与 UI「＋建任务」提交同一条写路径（Task::new 校验 + dispatch_create），
+    /// 验收腿借此证明按钮背后确实有能写的通道，而不是只画了个控件。
+    #[doc(hidden)]
+    pub fn task_quick_add_probe(group_id: &str, title: &str) -> Result<String, String> {
+        use cute_agent_group::{GroupId, Task};
+        let gid = GroupId::build(group_id).map_err(|e| e.to_string())?;
+        let task = Task::new(title, "", Some(gid)).map_err(|e| e.to_string())?;
+        let path = crate::ai::agent_group::dispatch_create(&task).map_err(|e| e.to_string())?;
+        Ok(format!("{} {}", task.id.as_str(), path.display()))
+    }
+
+    /// headless 驱动（U9）：模拟行菜单加成员——先按 `AgentId::build` 口径校验裸序列化名
+    /// （菜单 actionable 的同一判据），过了再走 mutate_group_members 等价的 add_member +
+    /// 原子重写；回读载体确认成员真的在档里。
+    #[doc(hidden)]
+    pub fn group_add_member_probe(group_id: &str, agent_key: &str) -> Result<String, String> {
+        use cute_agent_group::contract::AgentId;
+        let aid = AgentId::build(agent_key).map_err(|e| format!("actionable=false: {e}"))?;
+        let dir = crate::ai::agent_group::groups_dir();
+        let outcome = cute_agent_group::groups_file::load_groups_dir(&dir);
+        let mut group = outcome
+            .groups
+            .into_iter()
+            .find(|g| g.id.as_str() == group_id)
+            .ok_or_else(|| "群里查无此 id".to_owned())?;
+        group.add_member(aid).map_err(|e| e.to_string())?;
+        cute_agent_group::groups_file::write_group_file(&dir, &group).map_err(|e| e.reason)?;
+        let reread = cute_agent_group::groups_file::load_groups_dir(&dir);
+        let in_file = reread
+            .groups
+            .iter()
+            .find(|g| g.id.as_str() == group_id)
+            .is_some_and(|g| g.members.iter().any(|m| m.agent_id.as_str() == agent_key));
+        if !in_file {
+            return Err("写后回读未见成员".to_owned());
+        }
+        Ok(format!("{agent_key} in {group_id}"))
     }
 
     /// headless 驱动：U8 真生产者入口——按会话事件语义回写任务档，
@@ -2874,9 +2927,9 @@ pub mod gui_drive_probe {
         use cute_agent_group::contract::{AgentId, Group};
         let mut group = Group::new(name, cwd).ok()?;
         for key in member_keys {
-            // 裸序列化名（"Claude"）不符合 AgentId 契约（需实例后缀）：try_from 会拒，
-            // 成员就进不去。造数按**外部种档方的真载体形态**直存（from_raw），
-            // remove 链对两种键形态一视同仁。
+            // 裸序列化名（"Claude"）**本来就符合** AgentId 契约（try_from 只查非空
+            // 与 ≤128，见 contract.rs string_id!）——旧注释「需实例后缀」是误判。
+            // build 优先保留校验语义，from_raw 兜给未来更严的形态留余地。
             let key = key.to_string();
             let aid = AgentId::build(key.clone()).unwrap_or_else(|_| AgentId::from_raw(key));
             let _ = group.add_member(aid);
