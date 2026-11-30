@@ -223,3 +223,12 @@ cargo build -p cute   EXIT=0   Finished dev profile in 4m 57s   产物 target/de
   - `gui_drive.rs`：S16 腿——seed 群→加成员（build 口径）→invalidate+选中→＋建任务懒建渲染→建档可见→状态钮 set_status 落盘自证→delete 零 residue。**时序坑复现**：外部直写群档后 mtime 指纹复原，必须显式 invalidate_roster + render 才见新档（S15c 同款教训第三次踩中，已在腿内注释固化）。
 - **验收证据**：默认回归 `RESULT summary: 171 lines, 0 failed` 含 `✓ S16 U9 interaction leg: 加成员可行动、建任务可见、状态钮落盘、零 residue`（/tmp/gd_u9default9.log）；FACE `201 lines, 0 failed`（/tmp/gd_u9face2.log）；rustfmt 四文件零 diff；clippy 无新增告警（logic-bug 全在存量未改文件）。
 - **遗留（下一轮候选）**：任务 detail/出边/环不可见；右栏不显示会话绑定角色；HANDOFF 同群校验停用（orchestration_events.rs group_name 恒空）与无用户侧触发入口；`Role.model` 无表单入口；身份色未接页签/岛。
+
+## U10 详情侧栏角色绑定徽标（2026-12-01，第四轮）
+
+- **目标**：`SessionRoleModel` 此前零展示面消费者——坐下/群绑定写进了模型却没有任何地方可见。本轮在竖排详情的 sidecar（状态 pill 之后）消费绑定键，画角色徽标。
+- **三态语义（两套键 + 降级）**：`{agent}::{角色名}` 且 roles 档案命中 → 「角色 · 名字」；群绑定键（`群名@cwd末段`，含 @）→ 「群绑定 · 原样」；`::` 键但档案缺失/坏档 → 「绑定 · 原样」（降级可见，不冒充档案，R-3）；CLI `--role` 裸名 → 「角色 · 原样」。未绑定不画控件（无能力不画控件纪律）。
+- **判读单点**：分类逻辑收进 `vertical_tabs.rs::session_role_badge_text(binding, lookup)`，展示（`session_role_badge`）与驱动探针（`probe_session_role_badge_text`）共用同一函数体，不各写一份；探针经 `lib.rs::gui_drive_probe` 四个入口（`seed_session_binding`/`set_session_binding`/`probe_session_role_badge`/`clear_seeded_role_file`）走 `record` 真入口，不绕过模型。
+- **S17 验收腿**（`gui_drive.rs`）：种「claude::验收角色U10x」+ 真角色档 → 徽标「角色 · 验收角色U10x」；改键为群键 → 「群绑定 · 验收群@proj」；改为已删角色键 → 「绑定 · claude::已删角色Zz」；清绑定 → 探针 None（不画）；真实 sidecar 渲染路径同步成帧；腿尾删 seed 角色档、零 residue。
+- **验收证据（2026-12-01）**：默认回归 `GUI_DRIVE_RASTER=1` **RESULT summary: 174 lines, 0 failed** 含 `✓ S17 role badge leg: 三态可区分、未绑定不画`（/tmp/gd_u10default3.log）；FACE 视觉套件 **204 lines, 0 failed** 含同腿 + `S17 badge render` 成帧行（/tmp/gd_u10face2.log）；rustfmt（edition 2021）四个改动文件零 diff（right_panel.rs:1174 为 HEAD 存量，未触碰）；clippy 无新增告警（lib.rs:2162 let-else 与 seed_role_on_disk mut 均为 HEAD 存量格式同形）；`roles/` 目录复核无验收角色U10x 残留。
+- **环境事实**：fork-lock 挂起复现两次（FACE 后台首跑卡 7 行、默认套件后台首跑卡 7 行），kill -9 + codesign 重签后前台重跑即过；本轮功能证据实际先于收敛门清理取得（重构前后两跑均 174/0 与 204/0）。

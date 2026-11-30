@@ -6195,6 +6195,54 @@ fn detail_pane_props<'a>(
     )
 }
 
+/// U10：绑定键 → 徽标文案（展示与驱动探针共用同一判读，不各写一份）：
+/// `{agent}::{角色名}` 且档案在 → 「角色 · 名字」；群键（含 @）→ 「群绑定 · 原样」；
+/// 档案缺失的 `::` 键 → 「绑定 · 原样」（降级可见，不冒充档案）；裸名 → 「角色 · 原样」。
+pub(crate) fn session_role_badge_text(binding: &str, lookup: impl FnOnce(&str) -> bool) -> String {
+    if let Some((_, role_name)) = binding.split_once("::") {
+        if lookup(role_name) {
+            format!("角色 · {role_name}")
+        } else {
+            format!("绑定 · {binding}")
+        }
+    } else if binding.contains('@') {
+        format!("群绑定 · {binding}")
+    } else {
+        format!("角色 · {binding}")
+    }
+}
+
+fn session_role_badge(
+    terminal_view_id: cuteui::EntityId,
+    appearance: &Appearance,
+    app: &AppContext,
+) -> Option<Box<dyn Element>> {
+    let text = probe_session_role_badge_text(terminal_view_id, app)?;
+    Some(render_detail_badge(
+        text,
+        None,
+        None,
+        detail_sidecar_text_colors(appearance.theme()).sub,
+        appearance,
+    ))
+}
+
+/// headless 驱动（U10 S17）：某面板的绑定徽标文案；未绑定 → `None`。
+#[doc(hidden)]
+pub(crate) fn probe_session_role_badge_text(
+    terminal_view_id: cuteui::EntityId,
+    app: &AppContext,
+) -> Option<String> {
+    use crate::ai::agent_group::bindings::SessionRoleModel;
+    let binding = SessionRoleModel::handle(app).read(app, |m, _| m.role_for(terminal_view_id))?;
+    Some(session_role_badge_text(&binding, |role_name| {
+        matches!(
+            crate::ai::agent_group::lookup_role(role_name),
+            crate::ai::agent_group::RoleLookup::Found(_)
+        )
+    }))
+}
+
 fn render_terminal_detail_section(
     props: &PaneProps<'_>,
     terminal_view: &TerminalView,
@@ -6237,6 +6285,12 @@ fn render_terminal_detail_section(
 
     if let Some(status) = status.as_ref() {
         section.add_child(render_detail_status_pill(status, appearance));
+    }
+    // U10：本会话绑定的角色徽标（SessionRoleModel 的展示面消费者）。未绑定不画控件；
+    // 两套键语义可区分——能解析到 roles 载体的显示「角色 · 名字」，群绑定键（名@cwd）
+    // 与 CLI --role 裸名原样显示并标注来源类型，不冒充角色档案。
+    if let Some(badge) = session_role_badge(terminal_view.id(), appearance, app) {
+        section.add_child(badge);
     }
     if let Some(working_directory) = working_directory.filter(|wd| !wd.trim().is_empty()) {
         section.add_child(render_detail_wrapping_text(

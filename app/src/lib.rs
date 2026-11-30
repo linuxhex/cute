@@ -2000,6 +2000,83 @@ pub mod gui_drive_probe {
         }))
     }
 
+    /// headless 驱动（U10 S17）：种一条会话角色绑定 + 可选建角色档案，返回面板 id。
+    /// key 走 `record` 真入口（与坐下/群绑定同一写路径），不绕过模型。
+    #[doc(hidden)]
+    pub fn seed_session_binding(
+        ctx: &mut AppContext,
+        window_id: WindowId,
+        binding_key: &str,
+        role_file: Option<(&str, &str)>,
+    ) -> Option<cuteui::EntityId> {
+        use crate::ai::agent_group::bindings::SessionRoleModel;
+        if let Some((name, description)) = role_file {
+            let dir = crate::ai::agent_group::roles_dir();
+            let _ = std::fs::create_dir_all(&dir);
+            let role = cute_agent_group::Role::create(cute_agent_group::contract::NewRole {
+                name: name.to_owned(),
+                description: description.to_owned(),
+                persona: "驱动造数：仅徽标链路验证".to_owned(),
+                model: None,
+                color: cute_agent_group::RoleColor::Blue,
+                builtin: false,
+            })
+            .ok()?;
+            let path = cute_agent_group::roles_file::write_role_file(&dir, &role).ok()?;
+            // 记下路径供腿尾清理。
+            ROLES_SEED.with(|p| *p.borrow_mut() = Some(path));
+        }
+        let tv = ctx
+            .views_of_type::<crate::terminal::TerminalView>(window_id)?
+            .into_iter()
+            .next()?;
+        let model: cuteui::ModelHandle<SessionRoleModel> =
+            ctx.models_of_type().into_iter().next()?;
+        model.update(ctx, |m, _| m.record(tv.id(), Some(binding_key.to_owned())));
+        Some(tv.id())
+    }
+
+    thread_local! {
+        static ROLES_SEED: std::cell::RefCell<Option<std::path::PathBuf>> = const { std::cell::RefCell::new(None) };
+    }
+
+    /// headless 驱动（U10 S17）：清理 seed 的角色档。
+    #[doc(hidden)]
+    pub fn clear_seeded_role_file() {
+        ROLES_SEED.with(|p| {
+            if let Some(path) = p.borrow_mut().take() {
+                let _ = std::fs::remove_file(path);
+            }
+        });
+    }
+
+    /// headless 驱动（U10 S17）：改写某面板的绑定键（record 真入口，None=清除）。
+    #[doc(hidden)]
+    pub fn set_session_binding(
+        ctx: &mut AppContext,
+        terminal_view_id: cuteui::EntityId,
+        binding_key: Option<String>,
+    ) -> bool {
+        use crate::ai::agent_group::bindings::SessionRoleModel;
+        let models: Vec<cuteui::ModelHandle<SessionRoleModel>> = ctx.models_of_type();
+        match models.into_iter().next() {
+            Some(model) => {
+                model.update(ctx, |m, _| m.record(terminal_view_id, binding_key));
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// headless 驱动（U10 S17）：某面板的详情徽标文案（与竖排详情同一判读函数）。
+    #[doc(hidden)]
+    pub fn probe_session_role_badge(
+        ctx: &AppContext,
+        terminal_view_id: cuteui::EntityId,
+    ) -> Option<String> {
+        crate::workspace::view::vertical_tabs::probe_session_role_badge_text(terminal_view_id, ctx)
+    }
+
     /// headless 驱动探测：某 agent 名下**裸键**（未被 `::角色` 认领）会话的 id 列表。
     /// 「坐下」绑定回读用——直接扫模型，不依赖渲染快照。
     #[doc(hidden)]

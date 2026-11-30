@@ -2491,6 +2491,49 @@ fn run_steps(
             }
         }
 
+        // 腿2f：U10 详情徽标——绑定键三态判读（角色档案命中 / 群键原样 / 档案缺失降级）
+        // 与未绑定不画控件；渲染路径经真实 sidecar 函数体（徽标进 section）。
+        {
+            use cute::gui_drive_probe as gp;
+            let b1 = gp::seed_session_binding(
+                ctx,
+                window_id,
+                "claude::验收角色U10x",
+                Some(("验收角色U10x", "徽标链路验证")),
+            );
+            let t1 = b1.and_then(|_| gp::probe_session_role_badge(ctx, b1.unwrap()));
+            let b2 = b1.map(|id| gp::set_session_binding(ctx, id, Some("验收群@proj".to_owned())));
+            let t2 = b1.and_then(|id| gp::probe_session_role_badge(ctx, id));
+            let b3 = b1
+                .map(|id| gp::set_session_binding(ctx, id, Some("claude::已删角色Zz".to_owned())));
+            let t3 = b1.and_then(|id| gp::probe_session_role_badge(ctx, id));
+            render_all(ctx, window_id, rep, "S17 badge render");
+            let unbound_absent = b1
+                .map(|id| gp::set_session_binding(ctx, id, None))
+                .unwrap_or(false)
+                && b1.is_some_and(|id| gp::probe_session_role_badge(ctx, id).is_none());
+            gp::clear_seeded_role_file();
+            let outcome = match (t1.as_deref(), t2.as_deref(), t3.as_deref()) {
+                (Some(x), Some(y), Some(z))
+                    if x == "角色 · 验收角色U10x"
+                        && y == "群绑定 · 验收群@proj"
+                        && z == "绑定 · claude::已删角色Zz"
+                        && unbound_absent
+                        && b2.unwrap_or(false)
+                        && b3.unwrap_or(false) =>
+                {
+                    Ok("三态可区分、未绑定不画".to_owned())
+                }
+                _ => Err(format!(
+                    "t1={t1:?} t2={t2:?} t3={t3:?} unbound_absent={unbound_absent}"
+                )),
+            };
+            match outcome {
+                Ok(detail) => rep.ok("S17 role badge leg", detail),
+                Err(e) => rep.fail("S17 role badge leg", e),
+            }
+        }
+
         // 腿3：＋ 菜单事件到 Workspace 宿主（锚点被记录=浮层会画）；OpenCreate 开表单。
         let _ = cute::gui_drive_probe::left_panel_action(
             ctx,

@@ -7,7 +7,7 @@ pub(crate) mod left_panel;
 mod left_panel_create_overlay;
 pub(crate) mod right_panel;
 mod startup_directory;
-mod vertical_tabs;
+pub(crate) mod vertical_tabs;
 pub(crate) use vertical_tabs::terminal_primary_title_for_view;
 #[cfg(target_family = "wasm")]
 mod wasm_view;
