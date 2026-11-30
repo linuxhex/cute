@@ -189,3 +189,14 @@ cargo build -p cute   EXIT=0   Finished dev profile in 4m 57s   产物 target/de
 - **顺带的存量修复**：上一轮拼脸探针里 `set_roster_query_for_probe`/`force_full_reframe` 没挂 `#[cfg(feature = "gui_drive")]`，导致无特性 `cargo build -p cute` 编不过（cuteui 的 `drive_render_frame`/`rendered_view_ids` 在 test-util 门后）。本轮补 cfg 后 lib 无特性构建 EXIT=0（3m11s）、gui_drive 特性构建 EXIT=0（6m28s）。
 - **闸口证据（2026-11-30）**：caps_check **105 PASS / 0 FAIL**（新增 9 项任务载体场景：命名/往返/悬空可见/双向补齐/成环/坏档×3/写侧拒绝×2）；`cargo clippy -p cute_agent_group --all-targets` 0 warning；rustfmt（crate edition=2024）新代码 check EXIT=0；app/lib.rs 的 4 处 rustfmt 残差与 HEAD worktree 基线逐一同形（+2 行位移），零新增违规；敏感信息闸 diff 级零命中；默认回归 **153 lines / 0 failed**（提交后二进制实测）。
 - **未做（诚实边界）**：任务板 UI（panel GroupView 的任务页签形态）与派工活路径（agent 写档 → 展示）不在本 commit——载体先行是为了避免「UI 有字段没人写」的空转；接线的第一个真消费者出现时再走 app 侧读写（同 U4b→U4c 的节奏）。
+
+## U6 任务板 UI 接线 + U7 派工写路径（2026-11-30，工作树收敛待提交）
+
+承接 U6「未做」边界：本轮补上第一个真消费者——左栏展开态任务板与运行时派工写路径。
+
+- **UI 接线**：`render_roster` 新增 `tasks_block` 注入位（选中群行下方、`Option::take()` 防 Box 二次移动）；render() Roster 分支按 `selected_group_id()` 产 `render_group_tasks(&board, &task_errors, &group_id, appearance)`；折叠纯 UI 偏好不落盘（真相只有文件载体）。`invalidate_roster_cache` 同步失效 `tasks_cache`。
+- **缓存对账坑（实测抓出的真 bug）**：`(mtime_secs, md_count)` 指纹在**同秒建+删**时复原（删文件不 bump 目录 mtime），stale 缓存让 S15b 首跑两次挂（expanded=[[],1]）。修法：`TasksCache` 增 `names: RefCell<BTreeSet<String>>` 文件名快照，指纹相同再走差集对账（任一方非对方子集才重读）。
+- **U7 派工写路径**（`app/src/ai/agent_group/mod.rs`）：`dispatch_create` / `dispatch_set_status`（读档→set_status→原子重写→**写后整表回读自证**，不符报 Carrier）/ `dispatch_delete`（只认 frontmatter id、多档全删、返回删除数）。状态恒由调用方显式写入，不从依赖边反推；`session_id`/时间戳不进载体（未知键会拒），载体单值边口径不变。
+- **gui_drive 双腿**：S15b（种真群 id 任务档 → 展开可见 2 任务/坏档计入/折叠 None → 删档零 residue）；S15c（派工 create → invalidate+render → 探针可见 → set_status 落盘回读 → delete 收口）。S15c 首跑失败根因 = 假 group 键 `grp-t7x` 与 roster 真 id 不相交（与 S15b 同源坑），改为先 seed 验收群、lib 侧 `lookup_group` 按名取真 id。
+- **闸口证据（2026-11-30）**：默认回归 `GUI_DRIVE_RASTER=1` **RESULT 161 lines / 0 failed**（158→161：S15c 三行）；FACE 视觉通道 `GUI_DRIVE_RASTER=1 GUI_DRIVE_FACE_CASE=1` **RESULT 191 lines / 0 failed**（183→191：S15c 腿的渲染/成帧行计入，n1..n5badge isolate+imgcount 全 ✓）；`cargo clippy -p cute_agent_group --all-targets` Finished 0 warning；rustfmt（edition 2021）四个改动文件零新增违规（lib.rs 残差仅 HEAD 存量 right_panel tab_with_id 同形处）；敏感信息：工作树 diff 零命中（check_push_secrets 的 origin..HEAD 命中均为历史 commit 占位符假值，非本轮引入）；无造数残留（~/.cute-oss/agent_group/tasks 复核空）。
+- **环境事实（复现确认）**：fork-lock 挂起仍在（up 7 天机器，默认套件一次、FACE 一次卡启动 >5min，kill+重签重试即过）；磁盘写满曾损坏 target/ 导致二进制丢失，重建需 `--features gui_drive`。

@@ -2152,6 +2152,194 @@ fn run_steps(
             );
         }
 
+        // 腿2b：U6 任务板展开链——种任务档 → invalidate → render → 选中群时探针
+        // 拿到可见任务 id；折叠（取消选中）后探针为 None。测完删档，不留 residue。
+        {
+            use cute::gui_drive_probe as gp;
+            use cute_agent_group::contract::{GroupId, Task, TaskId};
+            let dir = cute::gui_drive_probe::tasks_dir_for_probe();
+            let _ = std::fs::create_dir_all(&dir);
+            let before: Vec<_> = std::fs::read_dir(&dir)
+                .into_iter()
+                .flat_map(|rd| rd.filter_map(|e| e.ok()))
+                .map(|e| e.path())
+                .collect();
+
+            let group_seed = gp::seed_group_on_disk("任务板验收群T6x", "/tmp/probe-proj", &[]);
+            // 任务档的 group 必须用**真实群 id**（tasks_in_group 按 GroupId 相等过滤，
+            // 假键 grp-t6x 会查空——上一轮实测就是这么挂的）。先种群拿 id 再种任务。
+            let gid6 = group_seed
+                .as_ref()
+                .map(|(g, _)| g.clone())
+                .unwrap_or_default();
+            let mk_task = |title: &str,
+                           detail: &str,
+                           blocked_by: Option<&TaskId>|
+             -> Option<(TaskId, std::path::PathBuf)> {
+                let mut task =
+                    Task::new(title, detail, Some(GroupId::from_raw(gid6.clone()))).ok()?;
+                if let Some(b) = blocked_by {
+                    task.blocked_by = vec![b.clone()];
+                }
+                let path = cute_agent_group::tasks_file::write_task_file(&dir, &task).ok()?;
+                let reread = cute_agent_group::tasks_file::load_tasks_dir(&dir);
+                log::info!(
+                    "seed 任务 id={} path={} 含id={}",
+                    task.id.as_str(),
+                    path.display(),
+                    reread.board.tasks.contains_key(&task.id),
+                );
+                Some((task.id, path))
+            };
+            let blocker = mk_task("[验收] 前置任务T6x", "挡人用", None);
+            let downstream = blocker
+                .as_ref()
+                .and_then(|(bid, _)| mk_task("[验收] 被挡任务T6x", "看被挡于行", Some(bid)));
+            // 坏档（未知键 owner）：R-3 要求逐条可见、不塌整表。
+            let bad_path = dir.join("bad--t6x.md");
+            let bad_written =
+                std::fs::write(&bad_path, "---\nid: bad-t6x\ntitle: 坏档\nowner: x\n---\n").is_ok();
+            gp::invalidate_roster(ctx, window_id);
+            render_all(ctx, window_id, rep, "S15b seed render");
+            // 种档与 invalidate/render 的口径同 S6h：写盘后先失效再取快照。
+            let mut outcome: Result<String, String> = if blocker.is_none() || downstream.is_none() {
+                Err("seed_task=None".to_owned())
+            } else {
+                Err("未执行".to_owned())
+            };
+            if let (Some((_, _)), Some((_, _)), Some((_, gpath))) =
+                (&blocker, &downstream, &group_seed)
+            {
+                gp::invalidate_roster(ctx, window_id);
+                render_all(ctx, window_id, rep, "S15b group seed render");
+                let _ = gp::left_panel_action(
+                    ctx,
+                    window_id,
+                    LeftAction::RosterRowClicked(gid6.clone()),
+                );
+                let expanded = gp::probe_group_tasks(ctx, window_id);
+                let _ = gp::left_panel_action(
+                    ctx,
+                    window_id,
+                    LeftAction::RosterRowClicked(gid6.clone()),
+                );
+                let collapsed = gp::probe_group_tasks(ctx, window_id);
+                let shows_both = expanded
+                    .as_ref()
+                    .map(|o| o.as_ref().map(|(ids, _)| ids.len()))
+                    == Some(Some(2));
+                let counts_bad = !bad_written
+                    || expanded
+                        .as_ref()
+                        .map(|o| o.as_ref().is_some_and(|(_, e)| *e >= 1))
+                        == Some(true);
+                let hides_collapsed = collapsed == Some(None);
+                if shows_both && counts_bad && hides_collapsed {
+                    outcome = Ok(format!(
+                        "展开可见 2 任务（{}）、坏档拒绝计入、折叠=None",
+                        expanded
+                            .and_then(|o| o.map(|(ids, _)| ids.join(",")))
+                            .unwrap_or_default()
+                    ));
+                } else {
+                    outcome = Err(format!(
+                        "expanded={expanded:?} collapsed={collapsed:?} bad_written={bad_written}"
+                    ));
+                }
+                let _ = std::fs::remove_file(gpath);
+            } else if group_seed.is_none() {
+                outcome = Err("seed_group_on_disk=None".to_owned());
+            }
+            for pair in [&blocker, &downstream].into_iter().flatten() {
+                let _ = std::fs::remove_file(&pair.1);
+            }
+            if bad_written {
+                let _ = std::fs::remove_file(&bad_path);
+            }
+            gp::invalidate_roster(ctx, window_id);
+            let after: Vec<_> = std::fs::read_dir(&dir)
+                .into_iter()
+                .flat_map(|rd| rd.filter_map(|e| e.ok()))
+                .map(|e| e.path())
+                .collect();
+            let residue = after.len() != before.len();
+            match outcome {
+                Ok(detail) if !residue => rep.ok("S15b task-board leg", detail),
+                Ok(_) => rep.fail("S15b task-board leg", "任务目录有 residue 未清理"),
+                Err(e) => rep.fail("S15b task-board leg", e),
+            }
+        }
+
+        // 腿2c：U7 派工写路径——运行时 API 建任务 → invalidate+render → UI 探针可见；
+        // set_status 落盘自证（读载体回推状态）→ delete 收口零 residue。
+        {
+            use cute::gui_drive_probe as gp;
+            let dir = gp::tasks_dir_for_probe();
+            let _ = std::fs::create_dir_all(&dir);
+            // 派工腿复用 S15b 的验收群（同名幂等）：先确保群档在盘上，
+            // lib 侧 dispatch create 才能按名字查到真 group id。
+            let group_seed7 = gp::seed_group_on_disk("任务板验收群T6x", "/tmp/probe-proj", &[]);
+            let created = gp::dispatch_probe("create").ok();
+            let mut outcome: Result<String, String> = Err("dispatch create 失败".to_owned());
+            if let Some(detail) = created {
+                let mut parts = detail.split_whitespace();
+                let tid = parts.next().unwrap_or_default().to_owned();
+                let path = std::path::PathBuf::from(parts.next().unwrap_or_default());
+                gp::invalidate_roster(ctx, window_id);
+                render_all(ctx, window_id, rep, "S15c dispatch render");
+                let board = cute_agent_group::tasks_file::load_tasks_dir(&dir);
+                let in_carrier = board
+                    .board
+                    .tasks
+                    .get(&cute_agent_group::TaskId::from_raw(&tid))
+                    .is_some_and(|t| t.status == cute_agent_group::TaskStatus::Pending);
+                let gid7 = group_seed7
+                    .as_ref()
+                    .map(|(g, _)| g.clone())
+                    .unwrap_or_default();
+                let _ = gp::left_panel_action(
+                    ctx,
+                    window_id,
+                    LeftAction::RosterRowClicked(gid7.clone()),
+                );
+                let shown = gp::probe_group_tasks(ctx, window_id)
+                    .flatten()
+                    .is_some_and(|(ids, _)| ids.contains(&tid));
+                let st_ok = gp::dispatch_probe(&format!("status:{tid}:in_progress")).is_ok();
+                let reread = cute_agent_group::tasks_file::load_tasks_dir(&dir);
+                let status_stuck = reread
+                    .board
+                    .tasks
+                    .get(&cute_agent_group::TaskId::from_raw(&tid))
+                    .is_some_and(|t| t.status == cute_agent_group::TaskStatus::InProgress);
+                let del_ok = gp::dispatch_probe(&format!("delete:{tid}")).is_ok();
+                let gone = !path.exists() && {
+                    let md: Vec<_> = std::fs::read_dir(&dir)
+                        .into_iter()
+                        .flatten()
+                        .filter_map(Result::ok)
+                        .filter(|e| e.path().extension().is_some_and(|x| x == "md"))
+                        .collect();
+                    md.is_empty()
+                };
+                outcome = if in_carrier && shown && st_ok && status_stuck && del_ok && gone {
+                    Ok(format!("创建可见（{tid}）、状态落盘、删除零 residue"))
+                } else {
+                    Err(format!(
+                        "in_carrier={in_carrier} shown={shown} st_ok={st_ok} stuck={status_stuck} del={del_ok} gone={gone}"
+                    ))
+                };
+                let _ = std::fs::remove_file(&path);
+                if let Some((_, gpath)) = &group_seed7 {
+                    let _ = std::fs::remove_file(gpath);
+                }
+            }
+            match outcome {
+                Ok(detail) => rep.ok("S15c dispatch leg", detail),
+                Err(e) => rep.fail("S15c dispatch leg", e),
+            }
+        }
+
         // 腿3：＋ 菜单事件到 Workspace 宿主（锚点被记录=浮层会画）；OpenCreate 开表单。
         let _ = cute::gui_drive_probe::left_panel_action(
             ctx,

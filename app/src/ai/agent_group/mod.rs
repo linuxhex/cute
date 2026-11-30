@@ -16,9 +16,9 @@
 pub(crate) mod bindings;
 pub(crate) mod persona;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use cute_agent_group::Role;
+use cute_agent_group::{Role, Task, TaskId, TaskStatus};
 
 /// 角色定义目录：`<data_dir>/agent_group/roles`。
 pub(crate) fn roles_dir() -> PathBuf {
@@ -35,6 +35,14 @@ pub(crate) fn groups_dir() -> PathBuf {
     let dir = cute_core::paths::data_dir()
         .join("agent_group")
         .join("groups");
+    dunce::canonicalize(&dir).unwrap_or(dir)
+}
+
+/// 任务板目录：`<data_dir>/agent_group/tasks`（U6 文件式载体，口径同群档）。
+pub(crate) fn tasks_dir() -> PathBuf {
+    let dir = cute_core::paths::data_dir()
+        .join("agent_group")
+        .join("tasks");
     dunce::canonicalize(&dir).unwrap_or(dir)
 }
 
@@ -109,4 +117,121 @@ pub(crate) fn lookup_role(name: &str) -> RoleLookup {
     let mut available: Vec<String> = outcome.roles.iter().map(|role| role.name.clone()).collect();
     available.sort();
     RoleLookup::NotFound { available }
+}
+
+// ---------------------------------------------------------------------------
+// 派工写路径（U7）：运行时是任务档的**生产者**，载体仍是唯一真相。
+// ---------------------------------------------------------------------------
+
+/// 派工写路径的统一出口。`Rejection` 把「哪一步没过」说清楚——调用方拿到的是
+/// 可读原因，不是一个静默失败（口径同 R-3：坏要可见）。
+pub(crate) enum DispatchError {
+    /// 任务 id 在载体目录里对不上任何可解析的档。
+    UnknownTask,
+    /// 整表重读或回读校验被拒（逐档原因在里面）。
+    Carrier(String),
+}
+
+impl std::fmt::Display for DispatchError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::UnknownTask => write!(f, "任务不存在于任务板载体"),
+            Self::Carrier(reason) => write!(f, "{reason}"),
+        }
+    }
+}
+
+/// 新建任务并落盘（status 由调用方显式给——状态不从依赖边反推）。
+pub(crate) fn dispatch_create(task: &Task) -> Result<PathBuf, DispatchError> {
+    cute_agent_group::tasks_file::write_task_file(&tasks_dir(), task)
+        .map_err(|e| DispatchError::Carrier(e.reason))
+}
+
+/// 删任务档：只认 frontmatter `id`（文件名 `<slug>--<id8>` 不是主键），
+/// 同名多档全部删除；返回删掉的档数。悬空依赖边不用这里管——
+/// 加载侧 [`cute_agent_group::tasks_file::reconcile_edges`] 整表兜底。
+pub(crate) fn dispatch_delete(task_id: &TaskId) -> Result<usize, DispatchError> {
+    let dir = tasks_dir();
+    let entries = match std::fs::read_dir(&dir) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return Err(DispatchError::UnknownTask);
+        }
+        Err(e) => {
+            return Err(DispatchError::Carrier(format!("读任务目录失败：{e}")));
+        }
+    };
+    let mut removed = 0usize;
+    for entry in entries.filter_map(Result::ok) {
+        let path = entry.path();
+        if path.extension().and_then(|ext| ext.to_str()) != Some("md") {
+            continue;
+        }
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            continue; // 不可读档由加载侧计错，这里不冒充它的 id
+        };
+        let Ok(task) = cute_agent_group::tasks_file::parse_task_file(&path, &text) else {
+            continue;
+        };
+        if task.id == *task_id {
+            match std::fs::remove_file(&path) {
+                Ok(()) => removed += 1,
+                Err(e) => {
+                    return Err(DispatchError::Carrier(format!(
+                        "删除任务档失败 {}：{e}",
+                        path.display()
+                    )));
+                }
+            }
+        }
+    }
+    if removed == 0 {
+        return Err(DispatchError::UnknownTask);
+    }
+    Ok(removed)
+}
+
+/// 改状态：读档 → `set_status`（仅变化时 bump `updated_at`）→ 原子重写 → 整表回读自证。
+/// 回读不符即报 `Carrier`，绝不静默半写。
+pub(crate) fn dispatch_set_status(
+    task_id: &TaskId,
+    status: TaskStatus,
+) -> Result<(), DispatchError> {
+    let dir = tasks_dir();
+    let path = find_task_path(&dir, task_id).ok_or(DispatchError::UnknownTask)?;
+    let text = std::fs::read_to_string(&path)
+        .map_err(|e| DispatchError::Carrier(format!("读取失败：{e}")))?;
+    let mut task = cute_agent_group::tasks_file::parse_task_file(&path, &text)
+        .map_err(|e| DispatchError::Carrier(e.reason))?;
+    task.set_status(status);
+    cute_agent_group::tasks_file::write_task_file(&dir, &task)
+        .map_err(|e| DispatchError::Carrier(e.reason))?;
+    // 写后自证：新档必须能按同一 id 解析回来且状态一致。
+    let written = std::fs::read_to_string(&path)
+        .ok()
+        .and_then(|t| cute_agent_group::tasks_file::parse_task_file(&path, &t).ok());
+    match written {
+        Some(t) if t.status == status && t.id == task.id => Ok(()),
+        Some(_) => Err(DispatchError::Carrier("回读状态与写入不一致".to_owned())),
+        None => Err(DispatchError::Carrier("回读任务档解析失败".to_owned())),
+    }
+}
+
+fn find_task_path(dir: &Path, task_id: &TaskId) -> Option<PathBuf> {
+    let entries = std::fs::read_dir(dir).ok()?;
+    for entry in entries.filter_map(Result::ok) {
+        let path = entry.path();
+        if path.extension().and_then(|ext| ext.to_str()) != Some("md") {
+            continue;
+        }
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        if let Ok(task) = cute_agent_group::tasks_file::parse_task_file(&path, &text) {
+            if task.id == *task_id {
+                return Some(path);
+            }
+        }
+    }
+    None
 }

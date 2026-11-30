@@ -2466,6 +2466,72 @@ pub mod gui_drive_probe {
         Some(lp.read(ctx, |lp, _| lp.probe_selected_roster_id()))
     }
 
+    /// headless 驱动：任务板载体目录（S15b 造数与 residue 对账用）。
+    #[doc(hidden)]
+    pub fn tasks_dir_for_probe() -> std::path::PathBuf {
+        crate::ai::agent_group::tasks_dir()
+    }
+
+    /// headless 驱动探测：选中群展开任务板的渲染真值（可见任务 id / 拒绝原因数）；
+    /// 未选中群 → `None`。
+    #[doc(hidden)]
+    pub fn probe_group_tasks(
+        ctx: &AppContext,
+        window_id: WindowId,
+    ) -> Option<Option<(Vec<String>, usize)>> {
+        let lp = left_panel_view(ctx, window_id)?;
+        Some(lp.read(ctx, |lp, _| lp.probe_group_tasks()))
+    }
+
+    /// headless 驱动：派工写路径三动作直连运行时 API（create/set-status/delete）。
+    /// 返回人读结果串；失败以 `Err` 回传原因，绝不静默。
+    #[doc(hidden)]
+    pub fn dispatch_probe(action: &str) -> Result<String, String> {
+        use cute_agent_group::{AgentId, GroupId, Task, TaskId};
+        match action {
+            "create" => {
+                // group 用 S15b 验收群的真名：bin 侧先 seed_group_on_disk 拿真 id，
+                // 这里按同一名字查回真 id 写进任务档（tasks_in_group 按 GroupId 相等
+                // 过滤，假键会查空——与 S15b 上一轮的坑同源）。
+                let group = match crate::ai::agent_group::lookup_group("任务板验收群T6x") {
+                    crate::ai::agent_group::GroupLookup::Found(g) => {
+                        Some(GroupId::from_raw(g.id.as_str()))
+                    }
+                    _ => None,
+                };
+                let mut task = Task::new("[验收] 派工任务T7x", "由派工写路径创建", group)
+                    .map_err(|e| e.to_string())?;
+                task.assignee = Some(AgentId::from_raw("agent-t7x"));
+                let path =
+                    crate::ai::agent_group::dispatch_create(&task).map_err(|e| e.to_string())?;
+                Ok(format!("{} {}", task.id.as_str(), path.display()))
+            }
+            s if s.starts_with("status:") => {
+                let (id, status) = s["status:".len()..].split_once(':').ok_or_else(|| {
+                    "status 动作格式应为 status:<id>:<pending|in_progress|completed|blocked>"
+                        .to_owned()
+                })?;
+                let status = match status {
+                    "pending" => cute_agent_group::TaskStatus::Pending,
+                    "in_progress" => cute_agent_group::TaskStatus::InProgress,
+                    "completed" => cute_agent_group::TaskStatus::Completed,
+                    "blocked" => cute_agent_group::TaskStatus::Blocked,
+                    other => return Err(format!("未知状态：{other}")),
+                };
+                crate::ai::agent_group::dispatch_set_status(&TaskId::from_raw(id), status)
+                    .map_err(|e| e.to_string())?;
+                Ok(format!("{id} -> {status:?}"))
+            }
+            d if d.starts_with("delete:") => {
+                let id = &d["delete:".len()..];
+                let n = crate::ai::agent_group::dispatch_delete(&TaskId::from_raw(id))
+                    .map_err(|e| e.to_string())?;
+                Ok(format!("deleted {n}"))
+            }
+            other => Err(format!("未知派工动作：{other}")),
+        }
+    }
+
     /// headless 驱动探测：Workspace 侧弹层状态——＋菜单/行菜单锚点坐标、建群表单开合、
     /// 右栏已开且挂载（入口钮渲染后应为真）。
     #[doc(hidden)]
@@ -2503,12 +2569,7 @@ pub mod gui_drive_probe {
     /// 这是「点击功能」像素级验收的底座：先取元素 rect，再点 rect 中心。
     #[doc(hidden)]
     #[cfg(feature = "gui_drive")]
-    pub fn probe_click(
-        ctx: &mut AppContext,
-        window_id: WindowId,
-        x: f32,
-        y: f32,
-    ) -> Option<bool> {
+    pub fn probe_click(ctx: &mut AppContext, window_id: WindowId, x: f32, y: f32) -> Option<bool> {
         use cuteui::event::{Event, ModifiersState};
         let presenter = ctx.presenter(window_id)?;
         let position = pathfinder_geometry::vector::Vector2F::new(x, y);
@@ -2615,13 +2676,15 @@ pub mod gui_drive_probe {
                 "moved"
             };
             // 根树未覆盖到左栏元素时，视图级派发补链（先冲刷根链滞留的 effects）。
-            let up_consumed = ctx.simulate_window_event(event.clone(), window_id, presenter.clone());
+            let up_consumed =
+                ctx.simulate_window_event(event.clone(), window_id, presenter.clone());
             ctx.force_drain_effects_for_probe();
             {
                 let view_id = lp.id();
                 let dispatched = cuteui::event::DispatchedEvent::from(event.clone());
-                let (view_handled, view_actions) =
-                    presenter.borrow_mut().probe_dispatch_event_on_view(view_id, &dispatched, ctx);
+                let (view_handled, view_actions) = presenter
+                    .borrow_mut()
+                    .probe_dispatch_event_on_view(view_id, &dispatched, ctx);
                 eprintln!(
                     "S16DBG view-dispatch {tag} root_consumed={up_consumed} handled={view_handled} actions={}",
                     view_actions.len()

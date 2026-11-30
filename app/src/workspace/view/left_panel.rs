@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use cute_agent_group::contract::color_for_identity;
-use cute_agent_group::{Group, Role, RoleColor};
+use cute_agent_group::{Group, Role, RoleColor, TaskBoard, TaskStatus};
 use cute_core::ui::theme::{color::internal_colors, Fill as ThemeFill};
 use cute_core::ui::Icon;
 use cute_util::path::LineAndColumnArg;
@@ -256,6 +256,9 @@ pub struct LeftPanelView {
     /// 名单缓存：避免每帧全量读盘。`None` = 未加载或已失效，渲染时命中则复用、
     /// 未命中才 `load_roster` 并回填；文件变更/增删后由 `invalidate_roster_cache` 置空。
     roster_cache: RefCell<Option<RosterCache>>,
+    /// 选中群的任务板快照（U6 载体）：与 roster_cache 同指纹节奏重读；
+    /// `tasks_dir` mtime 变化即整表重读（依赖边双向补齐在载体层）。
+    tasks_cache: RefCell<Option<TasksCache>>,
     /// 未读计数（key = 行 id）：见 [`RosterUnread`]。渲染期同步刷新，不依赖 roster 文件缓存。
     roster_unread: RefCell<RosterUnread>,
     /// 测试面注入的未读数（headless 无 paint、采样恒 0 时的显式来源）；渲染期并入。
@@ -328,6 +331,41 @@ struct RosterCache {
     group_load_errors: Vec<String>,
     /// roles_dir/groups_dir 各自的最新 mtime（秒），用于低成本判定是否需要重读。
     fingerprint: ((Option<i64>, usize), (Option<i64>, usize)),
+}
+
+/// 任务板快照（U6）：整表 + 拒绝原因可见；`fingerprint` = tasks_dir mtime+计数。
+struct TasksCache {
+    board: TaskBoard,
+    errors: Vec<String>,
+    fingerprint: (Option<i64>, usize),
+    /// 上次重读时的 `.md` 文件名集合（同秒建删的差集对账用）。
+    names: RefCell<std::collections::BTreeSet<String>>,
+}
+
+/// 目录 `.md` 的最新 mtime（秒）+ 文件数；空/不存在 → (None, 0)。
+/// roster 与任务板共用同一指纹口径（mtime 秒粒度撞车靠计数兜底）。
+fn latest_md_mtime(dir: &std::path::Path) -> (Option<i64>, usize) {
+    let mut max: Option<i64> = None;
+    let mut count = 0usize;
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().and_then(|e| e.to_str()) != Some("md") {
+                continue;
+            }
+            count += 1;
+            if let Ok(meta) = path.metadata() {
+                if let Ok(modified) = meta.modified() {
+                    let secs = modified
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_secs() as i64)
+                        .unwrap_or(0);
+                    max = Some(max.map_or(secs, |m| m.max(secs)));
+                }
+            }
+        }
+    }
+    (max, count)
 }
 
 /// 未读计数缓存（key = 行 id）：数据源 = 「会话最近一次有活动晚于该面板上轮可见时刻」。
@@ -477,6 +515,7 @@ impl LeftPanelView {
             roster_pins: RefCell::new(load_roster_pins()),
             roster_visible_keys: RefCell::new(Vec::new()),
             roster_cache: RefCell::new(None),
+            tasks_cache: RefCell::new(None),
             roster_unread: RefCell::new(HashMap::new()),
             probe_unread_override: RefCell::new(HashMap::new()),
             roster_head_counts: RefCell::new((0, 0)),
@@ -934,6 +973,8 @@ impl LeftPanelView {
     /// 使名单缓存失效（新建/编辑角色或群落盘后调用），下次渲染强制重读。
     pub fn invalidate_roster_cache(&mut self, ctx: &mut ViewContext<Self>) {
         *self.roster_cache.borrow_mut() = None;
+        // 任务展开依赖名单验证选中群（selected_group_id），同批失效避免陈旧快照配对。
+        *self.tasks_cache.borrow_mut() = None;
         ctx.notify();
     }
 
@@ -1163,34 +1204,106 @@ impl LeftPanelView {
     /// 目录指纹：取 roles_dir/groups_dir 下 `.md` 的最新 mtime（秒）+ 文件数。
     /// 空/不存在 → (None, 0)。用 stat 而非全量解析低成本判定是否需要重读，修每帧读盘；
     /// 计数并入指纹，否则同一秒内新建的文件不会触发重读（mtime 秒粒度撞车）。
+    /// **只计不删**：删档会让 mtime 不变、计数差为负被 `max(0)` 抹平——「建了又删」
+    /// 的秒窗口内指纹复原，缓存拿旧板（驱动实测坑，S15b 首跑复现）。
     fn roster_fingerprint() -> ((Option<i64>, usize), (Option<i64>, usize)) {
-        fn latest_mtime(dir: &std::path::Path) -> (Option<i64>, usize) {
-            let mut max: Option<i64> = None;
-            let mut count = 0usize;
-            if let Ok(entries) = std::fs::read_dir(dir) {
-                for entry in entries.flatten() {
-                    let path = entry.path();
-                    if path.extension().and_then(|e| e.to_str()) != Some("md") {
-                        continue;
-                    }
-                    count += 1;
-                    if let Ok(meta) = path.metadata() {
-                        if let Ok(modified) = meta.modified() {
-                            let secs = modified
-                                .duration_since(std::time::UNIX_EPOCH)
-                                .map(|d| d.as_secs() as i64)
-                                .unwrap_or(0);
-                            max = Some(max.map_or(secs, |m| m.max(secs)));
-                        }
-                    }
-                }
-            }
-            (max, count)
-        }
         (
-            latest_mtime(&crate::ai::agent_group::roles_dir()),
-            latest_mtime(&crate::ai::agent_group::groups_dir()),
+            latest_md_mtime(&crate::ai::agent_group::roles_dir()),
+            latest_md_mtime(&crate::ai::agent_group::groups_dir()),
         )
+    }
+
+    /// 带缓存的任务板读取（U6 载体）：tasks_dir 指纹未变则复用快照。
+    /// 拒绝原因逐条保留可见（R-3），坏档不把整表塌成空。
+    fn tasks_cached(&self) -> (TaskBoard, Vec<String>) {
+        let dir = crate::ai::agent_group::tasks_dir();
+        let fp = latest_md_mtime(&dir);
+        let names: std::collections::BTreeSet<String> = std::fs::read_dir(&dir)
+            .into_iter()
+            .flat_map(|rd| rd.filter_map(|e| e.ok()))
+            .filter(|e| e.path().extension().is_some_and(|x| x == "md"))
+            .filter_map(|e| e.file_name().into_string().ok())
+            .collect();
+        // 同秒「建了又删」时 (mtime, count) 会复原，名字差集是唯一的动过痕迹；
+        // 每次重读都刷新快照，subset 对账才有效（驱动 S15b 实测形状）。
+        let fresh = match self.tasks_cache.borrow().as_ref() {
+            Some(cache) if cache.fingerprint == fp => {
+                let prev = cache.names.borrow().clone();
+                !prev.is_subset(&names) || !names.is_subset(&prev)
+            }
+            _ => true,
+        };
+        if !fresh {
+            let cache = self.tasks_cache.borrow();
+            let cache = cache.as_ref().expect("fresh=false 必有缓存");
+            return (cache.board.clone(), cache.errors.clone());
+        }
+        let outcome = cute_agent_group::tasks_file::load_tasks_dir(&dir);
+        for error in &outcome.errors {
+            let path = error.path.display().to_string();
+            log::warn!(
+                "任务文件未加载 {}：{}",
+                if error.path.as_os_str().is_empty() {
+                    "整表"
+                } else {
+                    &path
+                },
+                error.reason
+            );
+        }
+        let errors = outcome
+            .errors
+            .iter()
+            .map(|e| e.reason.clone())
+            .collect::<Vec<_>>();
+        let board = if errors.is_empty() {
+            outcome.board
+        } else {
+            // 有拒绝时保留旧表 + 附新读到的好档（与群档同口径：坏档 ≠ 空列表）。
+            let mut merged = self
+                .tasks_cache
+                .borrow()
+                .as_ref()
+                .map(|c| c.board.clone())
+                .unwrap_or_default();
+            for task in outcome.board.tasks.values() {
+                merged.insert(task.clone());
+            }
+            merged
+        };
+        *self.tasks_cache.borrow_mut() = Some(TasksCache {
+            board: board.clone(),
+            errors: errors.clone(),
+            fingerprint: fp,
+            names: RefCell::new(names),
+        });
+        (board, errors)
+    }
+
+    /// 选中群的展开态：`Some(group_id)` 且该群在名单里 → 渲染其任务板。
+    /// 折叠是纯 UI 偏好不落盘（真相只有文件载体，避免第二处状态）。
+    fn selected_group_id(&self) -> Option<String> {
+        let selected = self.selected_roster_id.borrow().clone()?;
+        let cache = self.roster_cache.borrow();
+        let is_group = cache
+            .as_ref()
+            .is_some_and(|c| c.groups.iter().any(|g| g.id.as_str() == selected));
+        drop(cache);
+        is_group.then_some(selected)
+    }
+
+    /// headless 驱动探测：选中群展开任务板的渲染真值（可见任务 id / 拒绝原因数）。
+    /// 未选中群 = `None`（折叠不渲染，与 render 分支同判据）。
+    #[doc(hidden)]
+    pub fn probe_group_tasks(&self) -> Option<(Vec<String>, usize)> {
+        let group_id = self.selected_group_id()?;
+        let (board, errors) = self.tasks_cached();
+        let ids = board
+            .tasks_in_group(&cute_agent_group::GroupId::from_raw(&group_id))
+            .into_iter()
+            .map(|t| t.id.as_str().to_owned())
+            .collect();
+        Some((ids, errors.len()))
     }
 
     /// 带缓存的名单读取：目录指纹未变则复用快照，变了才 `load_roster` 回填。
@@ -2682,6 +2795,11 @@ impl View for LeftPanelView {
                 // 采样写的是两个 RefCell（内部可变性），经视图句柄的 mut 借用进入。
                 self.refresh_unread(app);
                 let selected = self.selected_roster_id.borrow().clone();
+                // 选中群的任务板展开（U6）：只读渲染文件载体；折叠态纯 UI。
+                let tasks_block = self.selected_group_id().map(|group_id| {
+                    let (board, task_errors) = self.tasks_cached();
+                    render_group_tasks(&board, &task_errors, &group_id, appearance)
+                });
                 let mut visible_keys = Vec::new();
                 let mut head_counts = (0usize, 0usize);
                 let unread = self.roster_unread.borrow().clone();
@@ -2701,6 +2819,7 @@ impl View for LeftPanelView {
                     &unread,
                     &self.roster_pins.borrow(),
                     &mut head_counts,
+                    tasks_block,
                 );
                 *self.roster_visible_keys.borrow_mut() = visible_keys;
                 *self.roster_head_counts.borrow_mut() = head_counts;
@@ -2858,6 +2977,143 @@ fn role_color_fill(color: RoleColor) -> ColorU {
         RoleColor::Pink => ColorU::new(0xe0, 0x7b, 0xb0, 0xff),
         RoleColor::Cyan => ColorU::new(0x4f, 0xc0, 0xc8, 0xff),
     }
+}
+
+/// 选中群的任务板展开（panel GroupView「任务」页签 + TaskBoard 的紧凑等价）：
+/// 只读展示 —— 数据真源是 `tasks/*.md`（U6 载体），派工/建任务等写路径等活链路接线，
+/// 不在这里造没有生产者的按钮。状态色照 panel `.task-item.is-*`（左描边语义色）。
+fn render_group_tasks(
+    board: &TaskBoard,
+    errors: &[String],
+    group_id: &str,
+    appearance: &Appearance,
+) -> Box<dyn Element> {
+    let theme = appearance.theme();
+    let font = appearance.ui_font_family();
+    let mut tasks: Vec<_> = board
+        .tasks_in_group(&cute_agent_group::GroupId::from_raw(group_id))
+        .into_iter()
+        .cloned()
+        .collect();
+    // 未完成在前、同级按标题稳定序（BTreeMap 原序不表达优先级）。
+    tasks.sort_by(|a, b| {
+        let rank = |t: &cute_agent_group::Task| match t.status {
+            TaskStatus::InProgress => 0,
+            TaskStatus::Blocked => 1,
+            TaskStatus::Pending => 2,
+            TaskStatus::Completed => 3,
+        };
+        rank(a).cmp(&rank(b)).then_with(|| a.title.cmp(&b.title))
+    });
+    let mut column = Flex::column().with_spacing(6.);
+    for reason in errors {
+        column.add_child(empty_hint(format!("任务文件有问题：{reason}"), appearance));
+    }
+    let head_color = theme.sub_text_color(theme.background()).into_solid();
+    column.add_child(
+        Container::new(
+            Flex::row()
+                .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                .with_child(
+                    Text::new("任务", font, 11.)
+                        .with_style(Properties::default().weight(Weight::Semibold))
+                        .with_color(head_color)
+                        .finish(),
+                )
+                .with_child(Shrinkable::new(1., Empty::new().finish()).finish())
+                .with_child(
+                    Text::new(tasks.len().to_string(), font, 11.)
+                        .with_color(head_color)
+                        .finish(),
+                )
+                .finish(),
+        )
+        .with_uniform_padding(4.)
+        .finish(),
+    );
+    if tasks.is_empty() && errors.is_empty() {
+        column.add_child(empty_hint(
+            format!(
+                "这个群还没有任务 · 在 data_dir()/agent_group/tasks/ 放 .md（frontmatter 写 group: {group_id}）",
+            ),
+            appearance,
+        ));
+    }
+    for task in &tasks {
+        let status_color = match task.status {
+            TaskStatus::InProgress => ColorU::new(0xa5, 0xd5, 0xfe, 0xff),
+            TaskStatus::Blocked => ColorU::new(0xc2, 0x80, 0x00, 0xff),
+            TaskStatus::Completed => ColorU::new(0x00, 0x8e, 0x41, 0xff),
+            TaskStatus::Pending => theme_edge(appearance),
+        };
+        let label = match task.status {
+            TaskStatus::InProgress => "进行中",
+            TaskStatus::Blocked => "被挡",
+            TaskStatus::Completed => "已完成",
+            TaskStatus::Pending => "待办",
+        };
+        let mut lines = Flex::column().with_spacing(2.);
+        lines.add_child(
+            Flex::row()
+                .with_spacing(6.)
+                .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                .with_child(
+                    Text::new(label, font, 11.)
+                        .with_color(if task.status == TaskStatus::Pending {
+                            head_color
+                        } else {
+                            status_color
+                        })
+                        .finish(),
+                )
+                .with_child(
+                    Text::new(task.title.clone(), font, 12.)
+                        .with_style(Properties::default().weight(Weight::Medium))
+                        .with_color(theme.foreground().into_solid())
+                        .finish(),
+                )
+                .with_children(task.assignee.as_ref().map(|a| {
+                    Text::new(a.as_str().to_string(), font, 11.)
+                        .with_color(head_color)
+                        .finish()
+                }))
+                .with_main_axis_size(MainAxisSize::Min)
+                .finish(),
+        );
+        let blockers = board.open_blockers(&task.id);
+        if !blockers.is_empty() {
+            let names = blockers
+                .iter()
+                .map(|b| {
+                    board
+                        .get(b)
+                        .map(|t| t.title.clone())
+                        .unwrap_or_else(|| b.to_string())
+                })
+                .collect::<Vec<_>>()
+                .join("、");
+            lines.add_child(
+                Text::new(format!("被挡于 {names}"), font, 11.)
+                    .with_color(ColorU::new(0xc2, 0x80, 0x00, 0xff))
+                    .finish(),
+            );
+        }
+        column.add_child(
+            Container::new(lines.finish())
+                .with_padding_left(8.)
+                .with_padding_right(8.)
+                .with_padding_top(7.)
+                .with_padding_bottom(7.)
+                .with_background(internal_colors::fg_overlay_1(theme))
+                .with_border(Border::left(2.).with_border_fill(status_color))
+                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)))
+                .finish(),
+        );
+    }
+    Container::new(column.finish())
+        .with_horizontal_padding(ROSTER_LIST_H_PADDING)
+        .with_padding_bottom(8.)
+        .finish()
 }
 
 /// mood 四态色（panel openbot.css `.ob-face-dot`：working=info 蓝、waiting=warn 琥珀、
@@ -4454,7 +4710,10 @@ fn render_roster(
     unread: &RosterUnread,
     pins: &[String],
     head_counts_out: &mut (usize, usize),
+    tasks_block: Option<Box<dyn Element>>,
 ) -> Box<dyn Element> {
+    // 展开块在行循环后追加，先留在这里（Box 只能 move 一次）。
+    let mut tasks_block = tasks_block;
     // 群成员脸要认领角色色（panel GroupAvatar：seat→role→color）。文件载体的座位键就是
     // 「agent::role」（contract::Seat 的 identity_key 形态）：按 `::` 后段建角色索引，
     // 座位查不到就回落品牌固定色——这是推导，不是新造的持久化真相。
@@ -4644,16 +4903,24 @@ fn render_roster(
                 row_drag.as_ref(),
                 row_unread,
             )),
-            RosterEntry::Group(group) => column.add_child(render_group_row(
-                &group,
-                &roles_by_agent,
-                app,
-                appearance,
-                selected_id == Some(group.id.as_str()),
-                group.id.as_str().to_string(),
-                row_drag.as_ref(),
-                row_unread,
-            )),
+            RosterEntry::Group(group) => {
+                column.add_child(render_group_row(
+                    &group,
+                    &roles_by_agent,
+                    app,
+                    appearance,
+                    selected_id == Some(group.id.as_str()),
+                    group.id.as_str().to_string(),
+                    row_drag.as_ref(),
+                    row_unread,
+                ));
+                // 选中群的展开块紧跟该行（panel GroupView 展开态的紧凑等价）。
+                if selected_id == Some(group.id.as_str()) {
+                    if let Some(block) = tasks_block.take() {
+                        column.add_child(block);
+                    }
+                }
+            }
         }
     }
     Container::new(
