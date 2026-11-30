@@ -158,3 +158,15 @@ cargo build -p cute   EXIT=0   Finished dev profile in 4m 57s   产物 target/de
 - **右栏回滚到 HEAD**：上一会话自造的 File Tree toggle 模式整体撤除——panel 根本没有文件树表面（DetailPanel 只有改动审阅），该形态是照搬 cute 左栏的重复入口。`right_panel.rs.bak` 保留在磁盘未提交，确认不要后可删。
 - **闸口证据（2026-11-24）**：`cargo build -p cute` EXIT=0（35s）；`rustfmt --check` left_panel EXIT=0；`cargo clippy -p cute_agent_group --all-targets` EXIT=0；`caps_check` 空目录 **92 PASS / 0 FAIL** EXIT=0。app 侧 warning 16 条均为存量（left_panel 零新增；仅剩 HEAD 既有的 `if force_open {} else {}` 空分支）。
 - **待用户点验（不自签 ✓）**：岛/左栏配色观感需跑 `target/debug/cute` 人工验收（caps_check 声明不覆盖视觉验收）。
+
+## 群拼脸视觉收敛（2026-11-29，对照 panel headless 截图逐布局线对账）
+
+以参考工程 `/Users/caomunian/Study/panel`（Electron/React，midnight 主题）的 headless 截图为真值，修掉左栏群格三类视觉缺陷。提交 `eebcf2aca`（分支 `feature/20261120_panel_capabilities_merge`，5 files +539/-147）。
+
+- **BySize tall 纹理失真（白圈外的「拉伸/错位」根因）**：`RenderedImageCacheKey{bounds×scale}` 把 128² 资产按 tall 元素框（46×58）缩成方纹理后又当满幅绘制 → 纵向拉伸、底对齐失效（`Image::layout` 返回 `constraint.max`，`Align` 见 child 尺寸=框尺寸偏移为 0）。修法：`ghost_seal_image`（left_panel.rs:3150）先查 `AssetCache::load_asset::<ImageType>` 原生尺寸 → contain 比例算 (tw,th) → tight `ConstrainedBox` 钉 Image 元素大小（纹理与显示 1:1）→ 外层 `Align::bottom_center` 底对齐，等价 panel `.group-face`（openbot 皮肤 width/height 100%、无 object-fit）。实测帧 `/tmp/frame_seat.png`：n2 两半格、n3 跨行格头部完整不裁。
+- **取色链对齐 panel GroupAvatar**：座位键 `agent::role` split_once("::") → 命中角色用角色色（`member_seal` 角色色优先，品牌不再绕过），未命中走品牌固定档（claude→coral、qoder→azure）或 FNV 散列档；`render_role_face`(3073) 恒用 `role_ghost_face(role.color)`（panel faceFor 口径）。
+- **白圈图标根因**：icon shader 红通道当 alpha + 软件光栅无混合；S17 光栅器按 GPU 语义黑底预铺 + source-over 复刻，对应投诉帧不再复现。
+- **环境事实（本轮查明，务必记住）**：gui_drive 走 `Channel::Oss` → `data_dir()=~/.cute-oss`（不是 ~/.cute-dev）；roster 载体真源 = `~/.cute-oss/agent_group/{roles,groups}/*.md`；直接改缓存会被渲染期 `roster_cached()` 按 mtime 重载覆盖，造数必须改文件 members 行。
+- **闸口证据（2026-11-29）**：清 TEMP 仪表后 `cargo build -p cute --bin gui_drive --features gui_drive` EXIT=0；rustfmt 改动文件后复跑 `GUI_DRIVE_RASTER=1 ./target/debug/gui_drive` → **RESULT 153 lines / 0 failed**；敏感信息闸 `check_push_secrets.sh` 通过；显式 push（upstream 同名校验）`0d0aabc81..eebcf2aca`。
+- **已知偏差（AI 推断项，如实记）**：`trae`/`gemini_cli` 无品牌固定档时落 FNV 散列色，可能与 panel 具体档位不同色——非硬对齐项，如需精确后续补品牌映射表。
+- **TEMP 清理**：seat/n4 造数块（gui_drive.rs）、`probe_set_group_members`+`groups_dir_for_probe`（lib.rs）、`probe_set_group_members_for_probe`（left_panel.rs）全部删除并 grep 归零；死代码 `role_has_live_session` 移除；数据档 members 已恢复原值，~/.cute-dev 误建档已删。
