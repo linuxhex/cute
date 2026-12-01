@@ -1047,6 +1047,14 @@ impl LeftPanelView {
         ctx.notify();
     }
 
+    /// U12 复查修正：边变更只动既有档的内容——mtime 秒级粒度 + 文件数不变时，
+    /// `tasks_cached` 的 (fp, names) 指纹复原、缓存不会自己失效（同秒连点即 stale）。
+    /// roster 不受影响，只清任务板；与状态钮路径同口径的显式失效。
+    pub fn invalidate_tasks_cache(&mut self, ctx: &mut ViewContext<Self>) {
+        *self.tasks_cache.borrow_mut() = None;
+        ctx.notify();
+    }
+
     /// headless 驱动探测：当前手动序（`None` = 无档）。
     #[doc(hidden)]
     pub fn probe_roster_order(&self) -> Option<Vec<String>> {
@@ -1285,6 +1293,12 @@ impl LeftPanelView {
     /// 带缓存的任务板读取（U6 载体）：tasks_dir 指纹未变则复用快照。
     /// 拒绝原因逐条保留可见（R-3），坏档不把整表塌成空。
     fn tasks_cached(&self) -> (TaskBoard, Vec<String>) {
+        self.tasks_cached_fresh(false)
+    }
+
+    /// U12 复查补强：`fresh=true` 即「本轮判定必须重读载体」——同秒内容级变更
+    /// （建边只动既有档，mtime 秒粒度 + 文件数复原）靠显式失效口兜住。
+    fn tasks_cached_fresh(&self, fresh: bool) -> (TaskBoard, Vec<String>) {
         let dir = crate::ai::agent_group::tasks_dir();
         let fp = latest_md_mtime(&dir);
         let names: std::collections::BTreeSet<String> = std::fs::read_dir(&dir)
@@ -1295,13 +1309,14 @@ impl LeftPanelView {
             .collect();
         // 同秒「建了又删」时 (mtime, count) 会复原，名字差集是唯一的动过痕迹；
         // 每次重读都刷新快照，subset 对账才有效（驱动 S15b 实测形状）。
-        let fresh = match self.tasks_cache.borrow().as_ref() {
-            Some(cache) if cache.fingerprint == fp => {
-                let prev = cache.names.borrow().clone();
-                !prev.is_subset(&names) || !names.is_subset(&prev)
-            }
-            _ => true,
-        };
+        let fresh = fresh
+            || match self.tasks_cache.borrow().as_ref() {
+                Some(cache) if cache.fingerprint == fp => {
+                    let prev = cache.names.borrow().clone();
+                    !prev.is_subset(&names) || !names.is_subset(&prev)
+                }
+                _ => true,
+            };
         if !fresh {
             let cache = self.tasks_cache.borrow();
             let cache = cache.as_ref().expect("fresh=false 必有缓存");
@@ -1383,6 +1398,27 @@ impl LeftPanelView {
     /// U12 驱动：某任务详情是否处于展开态。
     pub fn probe_task_expanded(&self, task_id: &str) -> bool {
         self.task_expanded.borrow().contains(task_id)
+    }
+
+    /// U12 复查补强：展开区元素级断言——直接调**真实渲染函数体**（判读零复制，口径同
+    /// U10 sidecar），返回任务板文本行里命中各标记的行数。载体强制重读
+    /// （fresh=true）：同秒内容级边变更的 mtime 秒粒度指纹会复原，这里不靠缓存自愈。
+    /// `task_title` 为锚点卡片标题；`blocker_title` 为入边行前缀核对；`detail_literal`
+    /// 为详情正文全文字面量（均须与验收种子一致）。
+    #[cfg(feature = "gui_drive")]
+    #[doc(hidden)]
+    pub fn probe_task_card_lines(
+        &self,
+        group_id: &str,
+        task_title: &str,
+        blocker_title: &str,
+        detail_literal: &str,
+        app: &AppContext,
+    ) -> TaskCardProbe {
+        let (board, errors) = self.tasks_cached_fresh(true);
+        let appearance = Appearance::as_ref(app);
+        let root = render_group_tasks(self, &board, &errors, group_id, appearance, None);
+        collect_task_card_lines(&root, task_title, blocker_title, detail_literal)
     }
 
     /// 带缓存的名单读取：目录指纹未变则复用快照，变了才 `load_roster` 回填。
@@ -2470,7 +2506,7 @@ impl LeftPanelView {
         match crate::ai::agent_group::dispatch_add_dependency(&b2, &b1) {
             Ok(()) => {
                 log::info!("依赖边已落盘：{blocked} 被 {blocker} 挡住");
-                self.invalidate_roster_cache(ctx);
+                self.invalidate_tasks_cache(ctx);
             }
             Err(e) => log::warn!("依赖边落盘失败：{e}"),
         }
@@ -2489,7 +2525,7 @@ impl LeftPanelView {
         match crate::ai::agent_group::dispatch_remove_dependency(&b2, &b1) {
             Ok(()) => {
                 log::info!("依赖边已解除：{blocked} ⇢ {blocker}");
-                self.invalidate_roster_cache(ctx);
+                self.invalidate_tasks_cache(ctx);
             }
             Err(e) => log::warn!("解除依赖落盘失败：{e}"),
         }
@@ -3533,6 +3569,51 @@ fn render_group_tasks(
         .with_horizontal_padding(ROSTER_LIST_H_PADDING)
         .with_padding_bottom(8.)
         .finish()
+}
+
+/// U12 复查：`probe_task_card_lines` 的卡片文本命中计数（各标记命中的行数）。
+/// 计数口径是**整棵任务板渲染树**（探针为只读 AppContext，拿不到窗口实体去取输入行
+/// 现值；验收种子的标题带「[验收]」唯一前缀，跨卡串计不可能）。
+#[cfg(feature = "gui_drive")]
+#[derive(Debug)]
+pub struct TaskCardProbe {
+    pub joined_len: usize,
+    pub anchor_hit: bool,
+    pub detail: usize,
+    pub blocks: usize,
+    pub blocked_names: usize,
+    pub unlink: usize,
+    pub link_candidates: usize,
+}
+
+/// 渲染树文本行收集：走 cuteui_core 的测试专用通道 `Element::debug_text_content`
+/// （`cfg(any(test, feature = "test-util"))`；app 的 gui_drive feature 已打开
+/// cuteui/test-util）。
+/// 该通道构造期即可用（不依赖 layout），Vertical flex 以 `\n` 聚合子文本。
+/// 判读零复制：标记词与渲染代码同源——出边行 `挡住 · {title}`、入边行 `被挡于 {names}`
+/// （names 即 blocker 的 title）、解除钮行 `解除 · {blocker_id}`、候选行
+/// `设为挡住 · {title}`；detail 正文由调用方传入字面量。
+#[cfg(feature = "gui_drive")]
+fn collect_task_card_lines(
+    root: &Box<dyn Element>,
+    task_title: &str,
+    blocker_title: &str,
+    detail_literal: &str,
+) -> TaskCardProbe {
+    let joined = root.debug_text_content().unwrap_or_default();
+    let texts: Vec<&str> = joined.split('\n').collect();
+    // 锚点：目标卡标题行（标题行独立成 Text，DOM 先于其展开区）。
+    let anchor_hit = texts.iter().any(|t| t.contains(task_title));
+    let count = |marker: &str| texts.iter().filter(|t| t.starts_with(marker)).count();
+    TaskCardProbe {
+        joined_len: joined.len(),
+        anchor_hit,
+        blocks: count("挡住 · "),
+        blocked_names: count(&format!("被挡于 {blocker_title}")),
+        unlink: count("解除 · "),
+        link_candidates: count("设为挡住 · "),
+        detail: count(detail_literal),
+    }
 }
 
 /// U12：详情区的可点边动作行（解除/设为挡住），样式同状态步进钮。

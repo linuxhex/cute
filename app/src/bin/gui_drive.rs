@@ -2465,14 +2465,7 @@ fn run_steps(
                     let del_ok = gp::dispatch_probe(&format!("delete:{tid9}")).is_ok();
                     let gone = tpath.as_ref().map(|p| !p.exists()).unwrap_or(false);
                     match added {
-                        Ok(_)
-                            if shown
-                                && stepped
-                                && stuck
-                                && del_ok
-                                && gone
-                                && form_open =>
-                        {
+                        Ok(_) if shown && stepped && stuck && del_ok && gone && form_open => {
                             Ok("加成员可行动、建任务可见、状态钮落盘、零 residue".to_owned())
                         }
                         Ok(msg) => Err(format!(
@@ -2582,17 +2575,21 @@ fn run_steps(
             }
         }
 
-        // 腿2h：U12 任务详情展开 + 依赖边可视化——写路径（link/unlink 双档重写+整表回读）、
-        // 契约拒绝（自环）、UI 展开态往返，全部经真实 dispatch/UI 函数体（R-1/R-3）。
+        // 腿2h：U12 任务详情展开 + 依赖边可视化——建边/解边**走按钮到 handler 的 UI 动作链**
+        // （TaskLinkBlock/TaskUnlinkBlock dispatch）、契约拒绝（自环）、UI 展开态往返、
+        // 展开区元素级断言（debug_text_content 零复制判读），全部经真实函数体（R-1/R-3）。
         {
             use cute::gui_drive_probe as gp;
+            const TITLE_A: &str = "[验收] 详情任务A";
+            const TITLE_B: &str = "[验收] 挡住任务B";
+            const DETAIL_A: &str = "这是任务A的详情正文。";
             let group_seed12 = gp::seed_group_on_disk("验收详情群T12", "/tmp/proj-t12", &[]);
             let gid12 = group_seed12.as_ref().map(|(id, _)| id.clone());
-            let t_a = gid12.as_deref().and_then(|g| {
-                gp::task_seed_with_detail(g, "[验收] 详情任务A", "这是任务A的详情正文。").ok()
-            });
+            let t_a = gid12
+                .as_deref()
+                .and_then(|g| gp::task_seed_with_detail(g, TITLE_A, DETAIL_A).ok());
             let t_b = gid12.as_ref().and_then(|_| {
-                gp::task_seed_with_detail(gid12.as_deref().unwrap(), "[验收] 挡住任务B", "").ok()
+                gp::task_seed_with_detail(gid12.as_deref().unwrap(), TITLE_B, "").ok()
             });
             let id_a = t_a
                 .as_ref()
@@ -2600,26 +2597,38 @@ fn run_steps(
             let id_b = t_b
                 .as_ref()
                 .map(|s| s.split(' ').next().unwrap_or("").to_owned());
-            // 选中群 → 展开态初始 false（有详情才该画按钮）
-            let _sel = id_a.as_ref().and_then(|_| {
-                gp::left_panel_action(ctx, window_id, LeftAction::RosterRowClicked(gid12.clone()?))
+            // 判读取值一律 Some 化：缺件（seed 失败/id 空）直接短路进 fail 分支，
+            // 禁止用 "" 喂探针——空串 contains=true 会造出假通过（本轮实测抓到）。
+            let a = id_a.as_deref().filter(|s| !s.is_empty());
+            let b = id_b.as_deref().filter(|s| !s.is_empty());
+            let gid = gid12.as_deref();
+            // 选中群 → 展开态初始 false（有详情才该画按钮）。
+            // 新种群的档案必须先进 roster 缓存，selected_group_id 才认它（同 S6x 口径）。
+            let sel = gid.and_then(|g| {
+                gp::invalidate_roster(ctx, window_id);
+                gp::left_panel_action(ctx, window_id, LeftAction::RosterRowClicked(g.to_owned()))
                     .map(|_| ())
             });
-            let exp0 = gp::probe_task_expanded(ctx, window_id, id_a.as_deref().unwrap_or(""));
-            let link = match (id_a.as_deref(), id_b.as_deref()) {
-                (Some(a), Some(b)) => gp::task_link_probe(b, a),
-                _ => Err("缺任务 id".to_owned()),
+            let exp0 = a.and_then(|a| gp::probe_task_expanded(ctx, window_id, a));
+            // 建边走 UI 动作链（候选钮 TaskLinkBlock{blocker=B, blocked=A} 的同型 action）
+            let link = match (a, b) {
+                (Some(a), Some(b)) => gp::left_panel_action(
+                    ctx,
+                    window_id,
+                    LeftAction::TaskLinkBlock {
+                        blocker: a.to_owned(),
+                        blocked: b.to_owned(),
+                    },
+                )
+                .map(|_| ()),
+                _ => None,
             };
-            let edges_on = match (id_a.as_deref(), id_b.as_deref()) {
+            let edges_on = match (a, b) {
                 (Some(a), Some(b)) => gp::task_edges_probe(b, a),
                 _ => (false, false),
             };
-            let self_rej = id_a
-                .as_deref()
-                .map(|a| gp::task_link_probe(a, a).err().unwrap_or_default())
-                .unwrap_or_default();
-            let toggle_in = id_a
-                .as_deref()
+            let self_rej = a.map(|a| gp::task_link_probe(a, a).err().unwrap_or_default());
+            let toggle_in = a
                 .map(|a| {
                     gp::left_panel_action(
                         ctx,
@@ -2629,42 +2638,62 @@ fn run_steps(
                     .is_some()
                 })
                 .unwrap_or(false);
-            let exp1 = gp::probe_task_expanded(ctx, window_id, id_a.as_deref().unwrap_or(""));
-            render_all(ctx, window_id, rep, "S19 detail render");
-            let toggle_back = id_a
-                .as_deref()
-                .map(|a| {
-                    gp::left_panel_action(
-                        ctx,
-                        window_id,
-                        LeftAction::TaskToggleDetail(a.to_owned()),
-                    )
-                    .is_some()
-                })
-                .unwrap_or(false);
-            let exp2 = gp::probe_task_expanded(ctx, window_id, id_a.as_deref().unwrap_or(""));
-            let unlink = match (id_a.as_deref(), id_b.as_deref()) {
-                (Some(a), Some(b)) => gp::task_unlink_probe(b, a),
-                _ => Err("缺任务 id".to_owned()),
+            let exp1 = a.and_then(|a| gp::probe_task_expanded(ctx, window_id, a));
+            // 元素级断言①：展开+已建边 → A 卡出边行、detail 行、候选行齐备。
+            // 解除钮在 blocker 卡（B）的入边展开区——A 收起时 B 仍展开，故 card_off 验它。
+            let card_on = match (gid, a) {
+                (Some(g), Some(_)) => {
+                    gp::probe_task_card_lines(ctx, window_id, g, TITLE_A, TITLE_B, DETAIL_A)
+                }
+                _ => None,
             };
-            let edges_off = match (id_a.as_deref(), id_b.as_deref()) {
+            render_all(ctx, window_id, rep, "S19 detail render");
+            let toggle_back = a
+                .map(|a| {
+                    gp::left_panel_action(
+                        ctx,
+                        window_id,
+                        LeftAction::TaskToggleDetail(a.to_owned()),
+                    )
+                    .is_some()
+                })
+                .unwrap_or(false);
+            let exp2 = a.and_then(|a| gp::probe_task_expanded(ctx, window_id, a));
+            // 元素级断言②：A 收起后其展开区消失（detail/出边/候选归零）。
+            let card_off = match (gid, b) {
+                (Some(g), Some(_)) => {
+                    gp::probe_task_card_lines(ctx, window_id, g, TITLE_B, TITLE_A, DETAIL_A)
+                }
+                _ => None,
+            };
+            // 解边同样走 UI 动作链（解除钮同型 action TaskUnlinkBlock）
+            let unlink = match (a, b) {
+                (Some(a), Some(b)) => gp::left_panel_action(
+                    ctx,
+                    window_id,
+                    LeftAction::TaskUnlinkBlock {
+                        blocker: a.to_owned(),
+                        blocked: b.to_owned(),
+                    },
+                )
+                .map(|_| ()),
+                _ => None,
+            };
+            let edges_off = match (a, b) {
                 (Some(a), Some(b)) => gp::task_edges_probe(b, a),
                 _ => (true, true),
             };
-            let del_a = id_a
-                .as_deref()
-                .and_then(|a| gp::dispatch_probe(&format!("delete:{a}")).ok());
-            let del_b = id_b
-                .as_deref()
-                .and_then(|b| gp::dispatch_probe(&format!("delete:{b}")).ok());
+            let del_a = a.and_then(|a| gp::dispatch_probe(&format!("delete:{a}")).ok());
+            let del_b = b.and_then(|b| gp::dispatch_probe(&format!("delete:{b}")).ok());
             if let Some((_, p)) = &group_seed12 {
                 let _ = std::fs::remove_file(p);
             }
             let outcome = match (exp0, exp1, exp2, link, unlink, self_rej) {
-                (Some(false), Some(true), Some(false), Ok(_), Ok(_), rej)
-                    if edges_on == (true, true)
+                (Some(false), Some(true), Some(false), Some(_), Some(_), Some(rej))
+                    if sel.is_some()
+                        && edges_on == (true, true)
                         && edges_off == (false, false)
-                        && !rej.is_empty()
+                        && rej.contains("自己")
                         && toggle_in
                         && toggle_back
                         && del_a.is_some()
@@ -2673,8 +2702,26 @@ fn run_steps(
                     Ok("边双向落盘可解、自环被拒、展开态往返、零 residue".to_owned())
                 }
                 (e0, e1, e2, l, u, rej) => Err(format!(
-                    "exp={e0:?}->{e1:?}->{e2:?} link={l:?} unlink={u:?} self={rej:?} on={edges_on:?} off={edges_off:?}"
+                    "主链: exp={e0:?}->{e1:?}->{e2:?} link={l:?} unlink={u:?} self={rej:?} on={edges_on:?} off={edges_off:?}"
                 )),
+            };
+            let elem = match (card_on, card_off) {
+                (Some(on), Some(off))
+                    if on.anchor_hit
+                        && on.blocks == 1
+                        && on.detail == 1
+                        && on.link_candidates == 1
+                        && off.blocked_names == 1 =>
+                {
+                    Ok(())
+                }
+                (on, off) => Err(format!("元素: card_on={on:?} card_off={off:?}")),
+            };
+            let outcome = match (outcome, elem) {
+                (Ok(detail), Ok(())) => Ok(format!("{detail}；动作链元素断言通过")),
+                (Err(a), Err(e)) => Err(format!("{a} | {e}")),
+                (Err(a), _) => Err(a),
+                (_, Err(e)) => Err(e),
             };
             match outcome {
                 Ok(detail) => rep.ok("S19 task detail leg", detail),

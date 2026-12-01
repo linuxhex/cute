@@ -2708,17 +2708,6 @@ pub mod gui_drive_probe {
             .map_err(|e| e.to_string())
     }
 
-    /// headless 驱动（U12）：解除依赖边直调。
-    #[doc(hidden)]
-    pub fn task_unlink_probe(blocked: &str, blocker: &str) -> Result<String, String> {
-        use cute_agent_group::TaskId;
-        let blocked = TaskId::build(blocked).map_err(|e| e.to_string())?;
-        let blocker = TaskId::build(blocker).map_err(|e| e.to_string())?;
-        crate::ai::agent_group::dispatch_remove_dependency(&blocked, &blocker)
-            .map(|()| "ok".to_owned())
-            .map_err(|e| e.to_string())
-    }
-
     /// headless 驱动（U12）：整表重读，返回 (blocked 的 blocked_by, blocker 的 blocks)
     /// 是否各含对方——双向边落盘自证，不靠内存态。
     #[doc(hidden)]
@@ -2750,6 +2739,24 @@ pub mod gui_drive_probe {
     ) -> Option<bool> {
         let lp = left_panel_view(ctx, window_id)?;
         Some(lp.read(ctx, |lp, _| lp.probe_task_expanded(task_id)))
+    }
+
+    /// headless 驱动（U12 复查补强）：任务卡展开区元素级断言——走真实渲染函数体的
+    /// `debug_text_content` 通道，返回各标记命中行数（判定逻辑在 left_panel 侧零复制）。
+    #[cfg(feature = "gui_drive")]
+    #[doc(hidden)]
+    pub fn probe_task_card_lines(
+        ctx: &AppContext,
+        window_id: WindowId,
+        group_id: &str,
+        task_title: &str,
+        blocker_title: &str,
+        detail_literal: &str,
+    ) -> Option<crate::workspace::view::left_panel::TaskCardProbe> {
+        let lp = left_panel_view(ctx, window_id)?;
+        Some(lp.read(ctx, |lp, app| {
+            lp.probe_task_card_lines(group_id, task_title, blocker_title, detail_literal, app)
+        }))
     }
 
     /// headless 驱动（U9）：模拟行菜单加成员——先按 `AgentId::build` 口径校验裸序列化名

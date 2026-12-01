@@ -256,3 +256,11 @@ cargo build -p cute   EXIT=0   Finished dev profile in 4m 57s   产物 target/de
 - **验收证据（2026-12-01）**：默认回归 `RESULT summary: 178 lines, 0 failed` 含 `✓ S19 task detail leg: 边双向落盘可解、自环被拒、展开态往返、零 residue` + `S19 detail render` 两行（/tmp/gui_u12_default.log，rustfmt 重建后复跑 /tmp/gui_u12_fmt.log 同判）；FACE `208 lines, 0 failed`（/tmp/gui_u12_face.log）；rustfmt 四文件零 diff（right_panel HEAD 存量误格式化已还原）；clippy stash 对拍 error 28=28、warning 323=323 持平。
 - **环境事实**：fork-lock 挂起复现两次（默认与 FACE 后台首跑各卡 7 行），kill -9 + codesign 重签后前台重跑即过。
 - **遗留**：环检测仅靠契约层自环拒绝，多节点环的 UI 提示未做；orca 对照的 notifications/unread 已有 roster_unread 近似实现，quick-open、用量统计、worktree 并行 fleet 属新需求范畴，需单独确认。
+
+### U12 复查修正（2026-12-01，第七轮）
+
+- **同秒缓存洞**（真 bug）：建边/解边只动既有档的**内容**——mtime 秒粒度 + 文件数复原时 `tasks_cached` 指纹不变、名字差集也无动静，同秒连点会读到 stale 快照。修法：新增 `invalidate_tasks_cache`（只清任务板缓存并 notify），link/unlink 成功分支从「误调 roster 失效」改为显式任务板失效；探针侧 `tasks_cached_fresh(true)` 强制重读兜底。
+- **S19 验收补强**：链路断言从「直调 dispatch 壳」升级为**真 UI 动作链**——经 `left_panel_action` 派发 `TaskLinkBlock{blocker,blocked}` / `TaskUnlinkBlock`（按钮→handler→dispatch 全链过一遍；首版曾把 blocker/blocked 传反，edges=(false,false) 当场暴露，方向已修）。元素级断言新增 `probe_task_card_lines`：走 cuteui_core 测试通道 `Element::debug_text_content`（构造期可用、不依赖 layout，零框架改动），对真实渲染函数体 `render_group_tasks` 的树核对「挡住 · / 被挡于 / 解除 · / 设为挡住 / detail 正文」各标记行数；展开锚定 A、收拢后改锚 B（入边行只在展开态画）。
+- **驱动卫生**：删掉已无消费者的 `task_unlink_probe` 壳入口；种子 id 一律 Some-chaining + 非空过滤，杜绝 `"".contains("")` 型假通过。
+- **验收证据（2026-12-01）**：默认回归 `RESULT summary: 178 lines, 0 failed` 两次（含 `✓ S19 task detail leg: …；动作链元素断言通过`）；FACE `208 lines, 0 failed`、PNG 13–15KB（/tmp/face_run3.log）；rustfmt 三文件零 diff（right_panel HEAD 存量误格式化已还原）；clippy stash 对拍 error 28=28、logic-bug 27=27、分类计数 diff 为空（warning 324 vs 323 为同行重复计数噪声）。
+- **环境事实**：FACE 曾出现一轮 5 失败（脸区覆盖格 0、PNG 70B）——根因是残留挂起进程占数据目录致新实例 fork-lock、窗口未成帧，非代码回归；kill -9 + codesign 重签 + 前台重跑即恢复 208/0。
