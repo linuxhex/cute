@@ -1174,14 +1174,13 @@ impl RightPanelView {
                 .finish()
             };
 
-        let tab_with_id =
-            |label: &'static str, view: RightPanelActiveView, id: &'static str| {
-                let mouse_state = match view {
-                    RightPanelActiveView::Directory => self.directory_tab_mouse_state.clone(),
-                    RightPanelActiveView::CodeReview => self.code_review_tab_mouse_state.clone(),
-                };
-                SavePosition::new(tab(label, view, mouse_state), id).finish()
+        let tab_with_id = |label: &'static str, view: RightPanelActiveView, id: &'static str| {
+            let mouse_state = match view {
+                RightPanelActiveView::Directory => self.directory_tab_mouse_state.clone(),
+                RightPanelActiveView::CodeReview => self.code_review_tab_mouse_state.clone(),
             };
+            SavePosition::new(tab(label, view, mouse_state), id).finish()
+        };
 
         let close_button = self.close_button(appearance, app);
 
@@ -1220,6 +1219,19 @@ impl RightPanelView {
         .finish()
     }
 
+    /// headless 驱动探测：右栏目录头行名单钮当前图标（U20b 方向断言用）。
+    /// 与 render_left_panel_toolbelt 同一映射源，不另写一份判读。
+    #[doc(hidden)]
+    pub fn roster_toolbelt_icon_for_probe(&self, app: &AppContext) -> Option<cute_core::ui::Icon> {
+        let lp = self.left_panel_view.as_ref()?;
+        let left_open = lp.read(app, |lp, _| lp.is_left_panel_open(app));
+        Some(if left_open {
+            cute_core::ui::Icon::ChevronRightDouble
+        } else {
+            cute_core::ui::Icon::ChevronLeftDouble
+        })
+    }
+
     /// 右栏目录头行里的左栏工具排：复用 LeftPanelView 的按钮状态与处理链
     /// （dispatch 进同一条 responder chain）。名单钮方向随左栏开合（开→收左、关→开左）；
     /// 搜索在本地有键位则吃键位，否则指 cmd+\ 唤出左栏后再用其原生键位。
@@ -1240,10 +1252,12 @@ impl RightPanelView {
                     );
                     let mut config = config.clone();
                     if roster_button {
+                        // U20b：名单面板右置后开合方向翻转——开=朝右扩（ChevronRightDouble），
+                        // 收=朝左缩（ChevronLeftDouble）。
                         config.icon = if left_open {
-                            icons::Icon::ChevronLeftDouble
-                        } else {
                             icons::Icon::ChevronRightDouble
+                        } else {
+                            icons::Icon::ChevronLeftDouble
                         };
                     }
                     if config.tooltip_keybinding.is_none() {

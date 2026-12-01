@@ -701,20 +701,54 @@ fn face_acceptance_case(ctx: &mut AppContext, window_id: cuteui::WindowId, rep: 
             ),
             None => rep.fail("face raster", format!("{tag}: PNG 导出失败")),
         }
-        // 拼脸纹理计数：脸区（x<70, y∈[95,140]）非黑像素必须覆盖 min(成员数,4) 个格。
-        // headless 场景文本层为空，PNG 像素是唯一可断言的产物。
+        // 拼脸纹理计数（U20b 坐标自适应）：先取本群行的锚点矩形，脸区条带 =
+        // 行左缘 + 头像列宽（x∈[row.x, row.x+70]、y∈[row.y, row.y+60]），断言
+        // 场景里完全落在条带内的图片数 == min(成员数,4)。判据不变（仍是对真实
+        // paint 产物的几何核对），但不再依赖「面板在窗口左侧」的写死像素。
         let expect_cells = keys.len().min(4);
-        let cells = face_cell_coverage(&frame, expect_cells);
-        if cells == expect_cells {
+        let row_rect = cute::gui_drive_probe::probe_element_rect(
+            ctx,
+            window_id,
+            &format!("left_panel:roster_row:{gid}"),
+        );
+        let cells = match row_rect {
+            Some((rx, ry, _rw, rh)) => cute::gui_drive_probe::probe_scene_images_in_band(
+                ctx,
+                window_id,
+                rx - 1.,
+                ry - 1.,
+                rx + 70.,
+                // 条带下缘按行高自适应（右置后行 y 原点随 tab bar 布局变化，
+                // 不能沿用左置时代实测的 60px 余量）。
+                ry + rh + 1.,
+            ),
+            None => None,
+        };
+        // U20b 布局断言：面板右置后行锚点必须落在窗口右半（x > w/2）。
+        let panel_right = row_rect.is_some_and(|(rx, _, _, _)| rx > 720.);
+        if panel_right {
             rep.ok(
-                "face imgcount",
-                format!("{tag}: 脸区覆盖格 {cells} == {expect_cells}"),
-            )
+                "face panel side",
+                format!(
+                    "{tag}: 名单面板右置（行 x={:.0} > 720）",
+                    row_rect.unwrap().0
+                ),
+            );
         } else {
             rep.fail(
+                "face panel side",
+                format!("{tag}: 名单面板未右置 rect={row_rect:?}"),
+            );
+        }
+        match cells {
+            Some(cells) if cells == expect_cells => rep.ok(
                 "face imgcount",
-                format!("{tag}: 脸区覆盖格 {cells} != {expect_cells}"),
-            )
+                format!("{tag}: 脸区图片格 {cells} == {expect_cells}（行锚点 rect={row_rect:?}）"),
+            ),
+            other => rep.fail(
+                "face imgcount",
+                format!("{tag}: 脸区图片格 {other:?} != {expect_cells}（rect={row_rect:?}）"),
+            ),
         }
         if let Some(presenter) = ctx.presenter(window_id) {
             let scene = presenter.borrow().scene().cloned();
@@ -732,44 +766,6 @@ fn face_acceptance_case(ctx: &mut AppContext, window_id: cuteui::WindowId, rep: 
 }
 
 /// 拼脸纹理计数：把脸区按 2×2 网格取样，统计含非黑像素的格数（≥1 视为该成员脸已落帧）。
-fn face_cell_coverage(path: &str, expect_cells: usize) -> usize {
-    let img = match image::open(path) {
-        Ok(i) => i.to_rgb8(),
-        Err(_) => return 0,
-    };
-    // 与 dump_scene_png_rects 一致：逻辑坐标 × scale_factor；headless 下 sf=1。
-    // n1/n2 格跨两列（y∈[98,144]），n3+ 按 2×2 取前 expect_cells 个格。
-    let cells: [(f32, f32, f32, f32); 4] = [
-        (19., 98., 41., 144.),    // 左列（n1/n2/n3 共用）
-        (42.8, 98.2, 65., 120.),  // 右上
-        (42.8, 121.8, 65., 144.), // 右下
-        (19., 121.8, 41., 144.),  // 左下（n2 起才有独立内容）
-    ];
-    let mut hit = 0usize;
-    for (x0, y0, x1, y1) in cells.iter().take(expect_cells) {
-        let mut nonblack = false;
-        for py in (*y0 as u32..*y1 as u32).step_by(3) {
-            for px in (*x0 as u32..*x1 as u32).step_by(3) {
-                if px >= img.width() || py >= img.height() {
-                    continue;
-                }
-                let p = img.get_pixel(px, py);
-                if p[0] > 8 || p[1] > 8 || p[2] > 8 {
-                    nonblack = true;
-                    break;
-                }
-            }
-            if nonblack {
-                break;
-            }
-        }
-        if nonblack {
-            hit += 1;
-        }
-    }
-    hit
-}
-
 /// 与鼠标点击同一条 responder-chain：从根视图（Workspace）分发。
 fn dispatch_ws(ctx: &mut AppContext, ws: &ViewHandle<Workspace>, action: WorkspaceAction) {
     let window_id = ws.window_id(ctx);
@@ -1897,6 +1893,30 @@ fn run_steps(
         "S12b toggle chain",
         "WorkspaceAction::ToggleLeftPanel 往返无 panic",
     );
+    // U20b 图标方向腿：名单面板右置后，右栏头行名单钮开=ChevronRightDouble、
+    // 关=ChevronLeftDouble（探针与渲染共用同一映射源）。
+    {
+        use cute_core::ui::Icon;
+        let closed = cute::gui_drive_probe::probe_roster_toolbelt_icon(ctx, window_id);
+        dispatch_ws(ctx, ws, WorkspaceAction::ToggleLeftPanel);
+        let open = cute::gui_drive_probe::probe_roster_toolbelt_icon(ctx, window_id);
+        dispatch_ws(ctx, ws, WorkspaceAction::ToggleLeftPanel);
+        let closed2 = cute::gui_drive_probe::probe_roster_toolbelt_icon(ctx, window_id);
+        if closed == Some(Icon::ChevronLeftDouble)
+            && open == Some(Icon::ChevronRightDouble)
+            && closed2 == Some(Icon::ChevronLeftDouble)
+        {
+            rep.ok(
+                "U20b toolbelt icon direction",
+                "名单钮右置换向：关=ChevronLeftDouble、开=ChevronRightDouble、往返稳定",
+            );
+        } else {
+            rep.fail(
+                "U20b toolbelt icon direction",
+                format!("closed={closed:?} open={open:?} closed2={closed2:?}"),
+            );
+        }
+    }
 
     // S13 waiting 计数（真链版）：种 Blocked 会话 → 强制采样链 → 组头「等你处理」
     // 与模型侧直算对账。验证 waiting 不是只活在 override map：waiting 走的是

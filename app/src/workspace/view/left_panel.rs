@@ -576,7 +576,7 @@ impl LeftPanelView {
             right_panel_view: None,
             working_directories_model,
             is_agent_management_view_open: false,
-            panel_position: super::PanelPosition::Left,
+            panel_position: super::PanelPosition::Right,
             roster_filter_editor,
             roster_add_button_mouse_state: Default::default(),
             roster_query: RefCell::new(String::new()),
@@ -2127,6 +2127,9 @@ impl LeftPanelView {
 }
 
 pub const LEFT_PANEL_ADD_BUTTON_POSITION_ID: &str = "left_panel:add_button";
+/// U20b：名单行锚点前缀（后接群 id）。顶栏搜索框删除后，拼脸验收需要按行的
+/// 实际矩形定位脸区条带——坐标不再写死，面板左右迁移均自适应。
+pub const ROSTER_ROW_ANCHOR_PREFIX: &str = "left_panel:roster_row:";
 
 impl Entity for LeftPanelView {
     type Event = LeftPanelEvent;
@@ -4417,7 +4420,8 @@ where
         }
     })
     .finish();
-    match drag {
+    let anchor_id = id.clone();
+    let row = match drag {
         None => row,
         Some(drag) => {
             let source = id.clone();
@@ -4444,7 +4448,14 @@ where
                 .finish();
             DropTarget::new(draggable, target).finish()
         }
-    }
+    };
+    // U20b：行锚点（后接行 id）。顶栏搜索框删除后，拼脸验收按本矩形定位脸区
+    // 条带——坐标不写死，面板左右迁移均自适应。
+    SavePosition::new(
+        row,
+        format!("{ROSTER_ROW_ANCHOR_PREFIX}{anchor_id}").as_str(),
+    )
+    .finish()
 }
 
 /// 角色行（panel SeatRow）：主名=角色名，chip=绑定的 agent 显示名（没绑定就不画，

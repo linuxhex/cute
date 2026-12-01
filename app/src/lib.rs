@@ -1967,6 +1967,16 @@ pub mod gui_drive_probe {
         }))
     }
 
+    /// U20b：右栏目录头行名单钮当前图标（开合方向断言；映射源与渲染共用）。
+    #[doc(hidden)]
+    pub fn probe_roster_toolbelt_icon(
+        ctx: &AppContext,
+        window_id: WindowId,
+    ) -> Option<cute_core::ui::Icon> {
+        let rp = right_panel_view(ctx, window_id)?;
+        rp.read(ctx, |rp, app| rp.roster_toolbelt_icon_for_probe(app))
+    }
+
     /// 设置订阅链触发视图重算（镜像 CodeSettings 事件处理），回读工具排标签。
     pub fn refresh_left_toolbelt_labels(
         ctx: &mut AppContext,
@@ -3004,6 +3014,38 @@ pub mod gui_drive_probe {
             presenter,
         );
         Some(down || up)
+    }
+
+    /// headless 驱动探测：上一帧场景里完全落在 x∈[x0,x1]、y∈[y0,y1] 条带内的
+    /// 图片数量（拼脸头像纹理计数）。U20b 名单右置后脸区坐标不能写死，
+    /// driver 先按锚点矩形算条带再调本探针——断言判据不变、坐标自适应。
+    #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
+    pub fn probe_scene_images_in_band(
+        ctx: &AppContext,
+        window_id: WindowId,
+        x0: f32,
+        y0: f32,
+        x1: f32,
+        y1: f32,
+    ) -> Option<usize> {
+        let presenter = ctx.presenter(window_id)?;
+        let scene = {
+            let borrowed = presenter.borrow();
+            borrowed.scene()?.clone()
+        };
+        let mut count = 0usize;
+        for layer in scene.layers() {
+            for image in &layer.images {
+                let b = image.bounds;
+                let (ix, iy) = (b.origin().x(), b.origin().y());
+                let (iw, ih) = (b.size().x(), b.size().y());
+                if ix >= x0 && iy >= y0 && ix + iw <= x1 && iy + ih <= y1 {
+                    count += 1;
+                }
+            }
+        }
+        Some(count)
     }
 
     /// headless 驱动探测：上一帧某 SavePosition 元素的屏幕矩形。

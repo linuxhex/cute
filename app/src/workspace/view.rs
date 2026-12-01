@@ -5309,11 +5309,9 @@ impl Workspace {
             .header_toolbar_chip_selection
             .clone();
         let left_items = config.left_items();
-        let tools_position = if left_items.contains(&HeaderToolbarItemKind::ToolsPanel) {
-            PanelPosition::Left
-        } else {
-            PanelPosition::Right
-        };
+        // U20b 布局指令：名单面板固定右置（用户原话「要全部放到右边作为右侧的侧边栏」），
+        // chip 配置里 ToolsPanel 留在左列也不改变面板方位。
+        let tools_position = PanelPosition::Right;
         let code_review_position = if left_items.contains(&HeaderToolbarItemKind::CodeReview) {
             PanelPosition::Left
         } else {
@@ -17629,11 +17627,12 @@ impl Workspace {
             theme.sub_text_color(theme.background())
         };
 
-        // Build the button content: 方向随开合切换（布局指令：按钮在右侧、图标指向面板方位）
+        // Build the button content: 方向随开合切换（U20b：面板右置后「开」朝右扩、
+        // 「收」朝左缩）
         let chevron = if directory_active {
-            icons::Icon::ChevronRight
-        } else {
             icons::Icon::ChevronLeft
+        } else {
+            icons::Icon::ChevronRight
         };
         let icon = ConstrainedBox::new(chevron.to_cuteui_icon(font_color).finish())
             .with_width(16.)
@@ -18902,6 +18901,10 @@ impl Workspace {
                 .clone();
             let mut prev_panel_added = false;
             for item in config.left_items_ref().iter() {
+                // U20b：名单面板固定右置，左列循环跳过。
+                if matches!(item, HeaderToolbarItemKind::ToolsPanel) {
+                    continue;
+                }
                 Self::add_panel_with_separator(
                     &mut main_content,
                     &mut prev_panel_added,
@@ -18924,6 +18927,16 @@ impl Workspace {
                     &mut main_content,
                     &mut prev_panel_added,
                     self.render_config_panel(&item, pane_group, &config, app),
+                    app,
+                );
+            }
+
+            // U20b：名单面板固定挂右列（terminal 之后、CodeReview 之前）。
+            if pane_group.left_panel_open && !cuteui::platform::is_mobile_device() {
+                Self::add_panel_with_separator(
+                    &mut main_content,
+                    &mut prev_panel_added,
+                    Some(ChildView::new(&self.left_panel_view).finish()),
                     app,
                 );
             }
@@ -19392,6 +19405,7 @@ impl Workspace {
 
         // In vertical tabs mode, config-driven panels are rendered here.
         // In horizontal tabs mode, they're rendered inside render_banner_and_active_tab.
+        // U20b：ToolsPanel（名单）固定右置渲染，左列循环跳过。
         if vertical_tabs_active {
             let config = TabSettings::as_ref(app)
                 .header_toolbar_chip_selection
@@ -19399,6 +19413,9 @@ impl Workspace {
             let pane_group = self.active_tab_pane_group().as_ref(app);
 
             for item in config.left_items_ref().iter() {
+                if matches!(item, HeaderToolbarItemKind::ToolsPanel) {
+                    continue;
+                }
                 Self::add_panel_with_separator(
                     &mut panels_view,
                     &mut prev_panel_added,
@@ -19445,6 +19462,16 @@ impl Workspace {
                     &mut panels_view,
                     &mut prev_panel_added,
                     self.render_config_panel(&item, pane_group, &config, app),
+                    app,
+                );
+            }
+
+            // U20b：名单面板固定挂右列（左列循环已跳过 ToolsPanel）。
+            if pane_group.left_panel_open && !cuteui::platform::is_mobile_device() {
+                Self::add_panel_with_separator(
+                    &mut panels_view,
+                    &mut prev_panel_added,
+                    Some(ChildView::new(&self.left_panel_view).finish()),
                     app,
                 );
             }
@@ -19551,10 +19578,9 @@ impl Workspace {
                 )
             }
             HeaderToolbarItemKind::ToolsPanel => {
-                if !pane_group.left_panel_open || cuteui::platform::is_mobile_device() {
-                    return None;
-                }
-                Some(ChildView::new(&self.left_panel_view).finish())
+                // U20b：名单面板固定右置，不再随 chip 列循环渲染（挂载点见
+                // render_panels / render_banner_and_active_tab 的右列显式分支）。
+                None
             }
             HeaderToolbarItemKind::CodeReview => {
                 if !pane_group.right_panel_open {
