@@ -2682,6 +2682,76 @@ pub mod gui_drive_probe {
         Ok(format!("{} {}", task.id.as_str(), path.display()))
     }
 
+    /// headless 驱动（U12）：建一条带 detail 的任务（详情展开的载体生产者验证）。
+    #[doc(hidden)]
+    pub fn task_seed_with_detail(
+        group_id: &str,
+        title: &str,
+        detail: &str,
+    ) -> Result<String, String> {
+        use cute_agent_group::{GroupId, Task};
+        let gid = GroupId::build(group_id).map_err(|e| e.to_string())?;
+        let task = Task::new(title, detail, Some(gid)).map_err(|e| e.to_string())?;
+        let path = crate::ai::agent_group::dispatch_create(&task).map_err(|e| e.to_string())?;
+        Ok(format!("{} {}", task.id.as_str(), path.display()))
+    }
+
+    /// headless 驱动（U12）：依赖边写路径直调（与「设为挡住」钮同一 dispatch 函数），
+    /// 成功返回 "ok"；失败原样带出（自环/未知 id 的契约拒绝也是证据）。
+    #[doc(hidden)]
+    pub fn task_link_probe(blocked: &str, blocker: &str) -> Result<String, String> {
+        use cute_agent_group::TaskId;
+        let blocked = TaskId::build(blocked).map_err(|e| e.to_string())?;
+        let blocker = TaskId::build(blocker).map_err(|e| e.to_string())?;
+        crate::ai::agent_group::dispatch_add_dependency(&blocked, &blocker)
+            .map(|()| "ok".to_owned())
+            .map_err(|e| e.to_string())
+    }
+
+    /// headless 驱动（U12）：解除依赖边直调。
+    #[doc(hidden)]
+    pub fn task_unlink_probe(blocked: &str, blocker: &str) -> Result<String, String> {
+        use cute_agent_group::TaskId;
+        let blocked = TaskId::build(blocked).map_err(|e| e.to_string())?;
+        let blocker = TaskId::build(blocker).map_err(|e| e.to_string())?;
+        crate::ai::agent_group::dispatch_remove_dependency(&blocked, &blocker)
+            .map(|()| "ok".to_owned())
+            .map_err(|e| e.to_string())
+    }
+
+    /// headless 驱动（U12）：整表重读，返回 (blocked 的 blocked_by, blocker 的 blocks)
+    /// 是否各含对方——双向边落盘自证，不靠内存态。
+    #[doc(hidden)]
+    pub fn task_edges_probe(blocked: &str, blocker: &str) -> (bool, bool) {
+        use cute_agent_group::TaskId;
+        let Ok(blocked) = TaskId::build(blocked) else {
+            return (false, false);
+        };
+        let Ok(blocker) = TaskId::build(blocker) else {
+            return (false, false);
+        };
+        let dir = crate::ai::agent_group::tasks_dir();
+        let board = cute_agent_group::tasks_file::load_tasks_dir(&dir).board;
+        let in_blocked_by = board
+            .get(&blocked)
+            .is_some_and(|t| t.blocked_by.contains(&blocker));
+        let in_blocks = board
+            .get(&blocker)
+            .is_some_and(|t| t.blocks.contains(&blocked));
+        (in_blocked_by, in_blocks)
+    }
+
+    /// headless 驱动（U12）：左栏任务详情展开态查询。
+    #[doc(hidden)]
+    pub fn probe_task_expanded(
+        ctx: &AppContext,
+        window_id: WindowId,
+        task_id: &str,
+    ) -> Option<bool> {
+        let lp = left_panel_view(ctx, window_id)?;
+        Some(lp.read(ctx, |lp, _| lp.probe_task_expanded(task_id)))
+    }
+
     /// headless 驱动（U9）：模拟行菜单加成员——先按 `AgentId::build` 口径校验裸序列化名
     /// （菜单 actionable 的同一判据），过了再走 mutate_group_members 等价的 add_member +
     /// 原子重写；回读载体确认成员真的在档里。

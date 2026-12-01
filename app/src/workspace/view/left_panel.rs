@@ -133,6 +133,18 @@ pub enum LeftPanelAction {
     TaskQuickAdd,
     /// 「＋建任务」提交：dispatch_create 落盘（group 用当前选中群真 id）。
     SubmitTaskQuickAdd,
+    /// U12：卡片点标题展开/收起详情（纯 UI 偏好不落盘，与折叠同口径）。
+    TaskToggleDetail(String),
+    /// U12：详情区「挡住某任务」——board.add_dependency 双向边 + 两档原子重写。
+    TaskLinkBlock {
+        blocker: String,
+        blocked: String,
+    },
+    /// U12：解除一条依赖边（两面一起删）。
+    TaskUnlinkBlock {
+        blocker: String,
+        blocked: String,
+    },
 }
 
 /// 弹层 overlay-view 的动作枚举：overlay 树内元素 dispatch 到这里，
@@ -313,6 +325,8 @@ pub struct LeftPanelView {
     rename_target: RefCell<Option<String>>,
     /// U9「＋建任务」表单的标题输入（懒建，提交后清空）。
     task_title_editor: RefCell<Option<ViewHandle<EditorView>>>,
+    /// U12：展开详情的任务 id 集合（纯 UI 偏好不落盘，与折叠同口径）。
+    task_expanded: RefCell<HashSet<String>>,
 }
 
 /// ＋ 新建弹层的两种形态。
@@ -592,6 +606,7 @@ impl LeftPanelView {
             rename_prefill: RefCell::new(None),
             rename_target: RefCell::new(None),
             task_title_editor: RefCell::new(None),
+            task_expanded: RefCell::new(HashSet::new()),
         };
         view.update_button_active_states();
 
@@ -1365,6 +1380,11 @@ impl LeftPanelView {
         self.task_title_editor.borrow().is_some()
     }
 
+    /// U12 驱动：某任务详情是否处于展开态。
+    pub fn probe_task_expanded(&self, task_id: &str) -> bool {
+        self.task_expanded.borrow().contains(task_id)
+    }
+
     /// 带缓存的名单读取：目录指纹未变则复用快照，变了才 `load_roster` 回填。
     /// mood 仍按实时会话状态在 render 里逐行算，不缓存在此。
     /// 群目录读取出错时保留旧快照 + 记录错误（坏档可见，不空列表）。
@@ -2113,6 +2133,9 @@ impl LeftPanelView {
                 | LeftPanelAction::TaskStatusStep { .. }
                 | LeftPanelAction::TaskQuickAdd
                 | LeftPanelAction::SubmitTaskQuickAdd
+                | LeftPanelAction::TaskToggleDetail(_)
+                | LeftPanelAction::TaskLinkBlock { .. }
+                | LeftPanelAction::TaskUnlinkBlock { .. }
                 | LeftPanelAction::RosterRowDropped { .. } => false,
             };
         }
@@ -2356,6 +2379,20 @@ impl LeftPanelView {
             LeftPanelAction::SubmitTaskQuickAdd => {
                 self.submit_task_quick_add(ctx);
             }
+            LeftPanelAction::TaskToggleDetail(id) => {
+                let mut expanded = std::mem::take(&mut *self.task_expanded.borrow_mut());
+                if !expanded.remove(id) {
+                    expanded.insert(id.clone());
+                }
+                *self.task_expanded.borrow_mut() = expanded;
+                ctx.notify();
+            }
+            LeftPanelAction::TaskLinkBlock { blocker, blocked } => {
+                self.task_link_block(blocker, blocked, ctx);
+            }
+            LeftPanelAction::TaskUnlinkBlock { blocker, blocked } => {
+                self.task_unlink_block(blocker, blocked, ctx);
+            }
             LeftPanelAction::TogglePin(key) => {
                 let mut pins = std::mem::take(&mut *self.roster_pins.borrow_mut());
                 if let Some(at) = pins.iter().position(|k| k == key) {
@@ -2421,6 +2458,44 @@ impl LeftPanelView {
     }
 
     /// 「＋建任务」提交：读标题 → dispatch_create 落盘（真生产者口径，失败 warn 可见）。
+    /// U12：详情区「挡住」钮——真写路径 dispatch_add_dependency，成功失效缓存、失败 warn 可见。
+    fn task_link_block(&mut self, blocker: &str, blocked: &str, ctx: &mut ViewContext<Self>) {
+        let (Ok(b1), Ok(b2)) = (
+            cute_agent_group::TaskId::build(blocker.to_string()),
+            cute_agent_group::TaskId::build(blocked.to_string()),
+        ) else {
+            log::warn!("依赖边被拒（非法 id）");
+            return;
+        };
+        match crate::ai::agent_group::dispatch_add_dependency(&b2, &b1) {
+            Ok(()) => {
+                log::info!("依赖边已落盘：{blocked} 被 {blocker} 挡住");
+                self.invalidate_roster_cache(ctx);
+            }
+            Err(e) => log::warn!("依赖边落盘失败：{e}"),
+        }
+        ctx.notify();
+    }
+
+    /// U12：解除一条依赖边（两面一起删 + 整表回读自证）。
+    fn task_unlink_block(&mut self, blocker: &str, blocked: &str, ctx: &mut ViewContext<Self>) {
+        let (Ok(b1), Ok(b2)) = (
+            cute_agent_group::TaskId::build(blocker.to_string()),
+            cute_agent_group::TaskId::build(blocked.to_string()),
+        ) else {
+            log::warn!("解除依赖被拒（非法 id）");
+            return;
+        };
+        match crate::ai::agent_group::dispatch_remove_dependency(&b2, &b1) {
+            Ok(()) => {
+                log::info!("依赖边已解除：{blocked} ⇢ {blocker}");
+                self.invalidate_roster_cache(ctx);
+            }
+            Err(e) => log::warn!("解除依赖落盘失败：{e}"),
+        }
+        ctx.notify();
+    }
+
     fn submit_task_quick_add(&mut self, ctx: &mut ViewContext<Self>) {
         let Some(group_id) = self.selected_group_id() else {
             log::warn!("建任务被拒：未选中群");
@@ -3283,6 +3358,7 @@ fn render_group_tasks(
             TaskStatus::Blocked => None,
             TaskStatus::Completed => Some((TaskStatus::Pending, "重开")),
         };
+        let expanded = me.task_expanded.borrow().contains(task.id.as_str());
         let title_row = {
             let mut row = Flex::row()
                 .with_spacing(6.)
@@ -3333,9 +3409,35 @@ fn render_group_tasks(
                     .finish(),
                 );
             }
+            // U12 展开钮：有详情/出边/入边任一才画（无能力不画控件）。
+            let has_more = !task.detail.trim().is_empty()
+                || !task.blocks.is_empty()
+                || !board.open_blockers(&task.id).is_empty();
+            if has_more {
+                let dstate: MouseStateHandle = Default::default();
+                let did = task.id.as_str().to_string();
+                let dword = if expanded { "收起" } else { "详情" };
+                row.add_child(
+                    Hoverable::new(dstate, move |s| {
+                        Text::new(dword, font, 11.)
+                            .with_color(if s.is_hovered() {
+                                theme.foreground().into_solid()
+                            } else {
+                                head_color
+                            })
+                            .finish()
+                    })
+                    .with_cursor(Cursor::PointingHand)
+                    .on_click(move |ctx, _, _| {
+                        ctx.dispatch_typed_action(LeftPanelAction::TaskToggleDetail(did.clone()));
+                    })
+                    .finish(),
+                );
+            }
             row.with_main_axis_size(MainAxisSize::Max).finish()
         };
         lines.add_child(title_row);
+        // 入边（被挡于）：open_blockers 有真生产者（契约边），展开态每条给「解除」。
         let blockers = board.open_blockers(&task.id);
         if !blockers.is_empty() {
             let names = blockers
@@ -3353,6 +3455,67 @@ fn render_group_tasks(
                     .with_color(ColorU::new(0xc2, 0x80, 0x00, 0xff))
                     .finish(),
             );
+            if expanded {
+                for b in &blockers {
+                    let bid = b.to_string();
+                    lines.add_child(link_action_row(
+                        format!("解除 · {bid}"),
+                        font,
+                        appearance,
+                        LeftPanelAction::TaskUnlinkBlock {
+                            blocker: bid,
+                            blocked: task.id.as_str().to_string(),
+                        },
+                    ));
+                }
+            }
+        }
+        // U12 详情展开：detail 正文（载体有真生产者：Task::new/表单）+ 出边清单。
+        if expanded {
+            if !task.detail.trim().is_empty() {
+                lines.add_child(
+                    Text::new(task.detail.trim().to_string(), font, 11.)
+                        .with_color(theme.sub_text_color(theme.background()).into_solid())
+                        .finish(),
+                );
+            }
+            let downstream: Vec<String> = task
+                .blocks
+                .iter()
+                .filter_map(|d| board.get(d).map(|t| t.title.clone()))
+                .collect();
+            if downstream.is_empty() {
+                lines.add_child(
+                    Text::new("未挡住任何任务", font, 11.)
+                        .with_color(theme.sub_text_color(theme.background()).into_solid())
+                        .finish(),
+                );
+            } else {
+                for dtitle in downstream {
+                    lines.add_child(
+                        Text::new(format!("挡住 · {dtitle}"), font, 11.)
+                            .with_color(ColorU::new(0xc2, 0x80, 0x00, 0xff))
+                            .finish(),
+                    );
+                }
+            }
+            // 建边入口：同群其他未展开行已收进候选；自环由契约拒（R-3 可见 warn）。
+            let candidates: Vec<(String, String)> = tasks
+                .iter()
+                .filter(|o| o.id != task.id)
+                .map(|o| (o.id.as_str().to_string(), o.title.clone()))
+                .collect();
+            for (cid, ctitle) in candidates {
+                lines.add_child(link_action_row(
+                    format!("设为挡住 · {ctitle}"),
+                    font,
+                    appearance,
+                    LeftPanelAction::TaskLinkBlock {
+                        blocker: task.id.as_str().to_string(),
+                        blocked: cid,
+                    },
+                ));
+            }
         }
         column.add_child(
             Container::new(lines.finish())
@@ -3370,6 +3533,30 @@ fn render_group_tasks(
         .with_horizontal_padding(ROSTER_LIST_H_PADDING)
         .with_padding_bottom(8.)
         .finish()
+}
+
+/// U12：详情区的可点边动作行（解除/设为挡住），样式同状态步进钮。
+fn link_action_row(
+    label: String,
+    font: cuteui::fonts::FamilyId,
+    appearance: &Appearance,
+    action: LeftPanelAction,
+) -> Box<dyn Element> {
+    let theme = appearance.theme();
+    let head_color = theme.sub_text_color(theme.background()).into_solid();
+    let state: MouseStateHandle = Default::default();
+    Hoverable::new(state, move |s| {
+        Text::new(label.clone(), font, 11.)
+            .with_color(if s.is_hovered() {
+                theme.foreground().into_solid()
+            } else {
+                head_color
+            })
+            .finish()
+    })
+    .with_cursor(Cursor::PointingHand)
+    .on_click(move |ctx, _, _| ctx.dispatch_typed_action(action.clone()))
+    .finish()
 }
 
 /// mood 四态色（panel openbot.css `.ob-face-dot`：working=info 蓝、waiting=warn 琥珀、

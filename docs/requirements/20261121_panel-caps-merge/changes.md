@@ -244,3 +244,15 @@ cargo build -p cute   EXIT=0   Finished dev profile in 4m 57s   产物 target/de
 - **验收证据（2026-12-01）**：默认回归 `RESULT summary: 175 lines, 0 failed` 含 `✓ S18 handoff group leg: 同群放行带群名、跨群不剥离走可见错误、无群降级空群名`（/tmp/gd_u11default.log、重构后复跑 /tmp/gd_u11default3.log 同判）；FACE `205 lines, 0 failed`（/tmp/gd_u11face2.log）；rustfmt 三文件零 diff（right_panel HEAD 存量误格式化已还原）；clippy 工作树 vs HEAD stash 对拍：error 数 28=28、告警类别差集全为「减少」方向（lib 258→255）、orchestration 唯一命中 `use regex` 冗余 import 为 HEAD 存量；groups/ 复核无验收交接群残留。
 - **环境事实**：fork-lock 挂起复现一次（FACE 首跑卡 7 行），kill+codesign 前台重跑即过。
 - **遗留**：用户侧触发入口（确认浮层起下一跳会话，plan §10 铁律「只提议不自动」）仍未接——属 U5 编排层而非校验层，需要 spawn 延后 + 页签待确认语义联动，单独一轮做。
+
+## U12 任务详情展开 + 依赖边可视化（2026-12-01，第六轮）
+
+- **目标**：U9 遗留「任务 detail/出边/环不可见」——任务档 frontmatter 一直携带 `detail` 与 `blocked_by`/`blocks` 双向边，但左栏任务卡只画标题+状态钮，被挡仅显示 blocker id 名字。本轮参考本地 panel 工程（会话详情可展开）与 orca（stablyai/orca，fleet 面板对任务间关系的显式呈现）补上这块。
+- **写路径**（`app/src/ai/agent_group/mod.rs`）：新增 `dispatch_add_dependency` / `dispatch_remove_dependency`——整表加载 → `TaskBoard::add_dependency`（自环/未知 id 契约拒、幂等）→ **两端任务档都重写**（单边改一面正是增量替换必漏另一条的老坑）→ 整表回读自证双向边真的从载体里长出来，不符即报 `Carrier`，绝不静默半写。
+- **UI**（`left_panel.rs`）：
+  - 动作 `TaskToggleDetail(id)`（内存展开态 `task_expanded: RefCell<HashSet>`，不污染载体）、`TaskLinkBlock{blocker,blocked}`、`TaskUnlinkBlock`（接 dispatch_*，成功失效缓存、失败 warn 可见）。
+  - 「详情/收起」按钮有 **has_more 闸**：detail 非空或确有出边/open_blockers 才画（无能力不画控件）；展开后画 detail 正文、「挡住 · {标题}」出边清单（无出边明示「未挡住任何任务」）、每条 open_blocker 配「解除 · {id}」行、同群其余任务配「设为挡住 · {标题}」候选行（`link_action_row` 共享 hover 样式）。
+- **驱动入口**（`lib.rs`）：`task_seed_with_detail` / `task_link_probe` / `task_unlink_probe` / `task_edges_probe`（整表重读双向自证）/ `probe_task_expanded`。S19 腿：种群+两条带 detail 任务 → link 后断言 (true,true)、自环被契约拒（错误串非空）、TaskToggleDetail 往返 false→true→false、真实渲染成帧、unlink 后断言 (false,false)、删档零 residue。
+- **验收证据（2026-12-01）**：默认回归 `RESULT summary: 178 lines, 0 failed` 含 `✓ S19 task detail leg: 边双向落盘可解、自环被拒、展开态往返、零 residue` + `S19 detail render` 两行（/tmp/gui_u12_default.log，rustfmt 重建后复跑 /tmp/gui_u12_fmt.log 同判）；FACE `208 lines, 0 failed`（/tmp/gui_u12_face.log）；rustfmt 四文件零 diff（right_panel HEAD 存量误格式化已还原）；clippy stash 对拍 error 28=28、warning 323=323 持平。
+- **环境事实**：fork-lock 挂起复现两次（默认与 FACE 后台首跑各卡 7 行），kill -9 + codesign 重签后前台重跑即过。
+- **遗留**：环检测仅靠契约层自环拒绝，多节点环的 UI 提示未做；orca 对照的 notifications/unread 已有 roster_unread 近似实现，quick-open、用量统计、worktree 并行 fleet 属新需求范畴，需单独确认。

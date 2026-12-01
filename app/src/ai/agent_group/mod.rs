@@ -236,6 +236,72 @@ fn find_task_path(dir: &Path, task_id: &TaskId) -> Option<PathBuf> {
     None
 }
 
+/// U12：写一条依赖边（`blocked` 被 `blocker` 挡住）。契约纪律「变更后整表重读」的落点：
+/// 先整表加载 → board.add_dependency 双向边（幂等、自环/未知拒）→ **两端任务档都重写**
+/// （单边只改一面就是增量替换必漏另一条的老坑）→ 按 id 回读两面自证。
+pub(crate) fn dispatch_add_dependency(
+    blocked: &TaskId,
+    blocker: &TaskId,
+) -> Result<(), DispatchError> {
+    let dir = tasks_dir();
+    let outcome = cute_agent_group::tasks_file::load_tasks_dir(&dir);
+    let mut board = outcome.board;
+    board
+        .add_dependency(blocked, blocker)
+        .map_err(|e| DispatchError::Carrier(e.to_string()))?;
+    for id in [blocked, blocker] {
+        let task = board
+            .get(id)
+            .ok_or_else(|| DispatchError::Carrier(format!("回读缺任务 {id}")))?
+            .clone();
+        cute_agent_group::tasks_file::write_task_file(&dir, &task)
+            .map_err(|e| DispatchError::Carrier(e.reason))?;
+    }
+    // 写后整表重读自证：边必须从载体里重新长出来，不靠内存态冒充。
+    let after = cute_agent_group::tasks_file::load_tasks_dir(&dir).board;
+    let ok = after
+        .get(blocked)
+        .is_some_and(|t| t.blocked_by.contains(blocker))
+        && after
+            .get(blocker)
+            .is_some_and(|t| t.blocks.contains(blocked));
+    if ok {
+        Ok(())
+    } else {
+        Err(DispatchError::Carrier("回读依赖边与写入不一致".to_owned()))
+    }
+}
+
+/// U12：删一条依赖边，同样两面一起重写 + 整表回读自证。
+pub(crate) fn dispatch_remove_dependency(
+    blocked: &TaskId,
+    blocker: &TaskId,
+) -> Result<(), DispatchError> {
+    let dir = tasks_dir();
+    let outcome = cute_agent_group::tasks_file::load_tasks_dir(&dir);
+    let mut board = outcome.board;
+    board.remove_dependency(blocked, blocker);
+    for id in [blocked, blocker] {
+        let Some(task) = board.get(id).cloned() else {
+            continue;
+        };
+        cute_agent_group::tasks_file::write_task_file(&dir, &task)
+            .map_err(|e| DispatchError::Carrier(e.reason))?;
+    }
+    let after = cute_agent_group::tasks_file::load_tasks_dir(&dir).board;
+    let gone = after
+        .get(blocked)
+        .is_none_or(|t| !t.blocked_by.contains(blocker))
+        && after
+            .get(blocker)
+            .is_none_or(|t| !t.blocks.contains(blocked));
+    if gone {
+        Ok(())
+    } else {
+        Err(DispatchError::Carrier("回读仍残留依赖边".to_owned()))
+    }
+}
+
 // ---------------------------------------------------------------------------
 // U8：会话事件 → 任务档（派工链的**真生产者**，不是测试面）
 // ---------------------------------------------------------------------------

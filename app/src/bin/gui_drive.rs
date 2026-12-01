@@ -2582,6 +2582,106 @@ fn run_steps(
             }
         }
 
+        // 腿2h：U12 任务详情展开 + 依赖边可视化——写路径（link/unlink 双档重写+整表回读）、
+        // 契约拒绝（自环）、UI 展开态往返，全部经真实 dispatch/UI 函数体（R-1/R-3）。
+        {
+            use cute::gui_drive_probe as gp;
+            let group_seed12 = gp::seed_group_on_disk("验收详情群T12", "/tmp/proj-t12", &[]);
+            let gid12 = group_seed12.as_ref().map(|(id, _)| id.clone());
+            let t_a = gid12.as_deref().and_then(|g| {
+                gp::task_seed_with_detail(g, "[验收] 详情任务A", "这是任务A的详情正文。").ok()
+            });
+            let t_b = gid12.as_ref().and_then(|_| {
+                gp::task_seed_with_detail(gid12.as_deref().unwrap(), "[验收] 挡住任务B", "").ok()
+            });
+            let id_a = t_a
+                .as_ref()
+                .map(|s| s.split(' ').next().unwrap_or("").to_owned());
+            let id_b = t_b
+                .as_ref()
+                .map(|s| s.split(' ').next().unwrap_or("").to_owned());
+            // 选中群 → 展开态初始 false（有详情才该画按钮）
+            let _sel = id_a.as_ref().and_then(|_| {
+                gp::left_panel_action(ctx, window_id, LeftAction::RosterRowClicked(gid12.clone()?))
+                    .map(|_| ())
+            });
+            let exp0 = gp::probe_task_expanded(ctx, window_id, id_a.as_deref().unwrap_or(""));
+            let link = match (id_a.as_deref(), id_b.as_deref()) {
+                (Some(a), Some(b)) => gp::task_link_probe(b, a),
+                _ => Err("缺任务 id".to_owned()),
+            };
+            let edges_on = match (id_a.as_deref(), id_b.as_deref()) {
+                (Some(a), Some(b)) => gp::task_edges_probe(b, a),
+                _ => (false, false),
+            };
+            let self_rej = id_a
+                .as_deref()
+                .map(|a| gp::task_link_probe(a, a).err().unwrap_or_default())
+                .unwrap_or_default();
+            let toggle_in = id_a
+                .as_deref()
+                .map(|a| {
+                    gp::left_panel_action(
+                        ctx,
+                        window_id,
+                        LeftAction::TaskToggleDetail(a.to_owned()),
+                    )
+                    .is_some()
+                })
+                .unwrap_or(false);
+            let exp1 = gp::probe_task_expanded(ctx, window_id, id_a.as_deref().unwrap_or(""));
+            render_all(ctx, window_id, rep, "S19 detail render");
+            let toggle_back = id_a
+                .as_deref()
+                .map(|a| {
+                    gp::left_panel_action(
+                        ctx,
+                        window_id,
+                        LeftAction::TaskToggleDetail(a.to_owned()),
+                    )
+                    .is_some()
+                })
+                .unwrap_or(false);
+            let exp2 = gp::probe_task_expanded(ctx, window_id, id_a.as_deref().unwrap_or(""));
+            let unlink = match (id_a.as_deref(), id_b.as_deref()) {
+                (Some(a), Some(b)) => gp::task_unlink_probe(b, a),
+                _ => Err("缺任务 id".to_owned()),
+            };
+            let edges_off = match (id_a.as_deref(), id_b.as_deref()) {
+                (Some(a), Some(b)) => gp::task_edges_probe(b, a),
+                _ => (true, true),
+            };
+            let del_a = id_a
+                .as_deref()
+                .and_then(|a| gp::dispatch_probe(&format!("delete:{a}")).ok());
+            let del_b = id_b
+                .as_deref()
+                .and_then(|b| gp::dispatch_probe(&format!("delete:{b}")).ok());
+            if let Some((_, p)) = &group_seed12 {
+                let _ = std::fs::remove_file(p);
+            }
+            let outcome = match (exp0, exp1, exp2, link, unlink, self_rej) {
+                (Some(false), Some(true), Some(false), Ok(_), Ok(_), rej)
+                    if edges_on == (true, true)
+                        && edges_off == (false, false)
+                        && !rej.is_empty()
+                        && toggle_in
+                        && toggle_back
+                        && del_a.is_some()
+                        && del_b.is_some() =>
+                {
+                    Ok("边双向落盘可解、自环被拒、展开态往返、零 residue".to_owned())
+                }
+                (e0, e1, e2, l, u, rej) => Err(format!(
+                    "exp={e0:?}->{e1:?}->{e2:?} link={l:?} unlink={u:?} self={rej:?} on={edges_on:?} off={edges_off:?}"
+                )),
+            };
+            match outcome {
+                Ok(detail) => rep.ok("S19 task detail leg", detail),
+                Err(e) => rep.fail("S19 task detail leg", e),
+            }
+        }
+
         // 腿3：＋ 菜单事件到 Workspace 宿主（锚点被记录=浮层会画）；OpenCreate 开表单。
         let _ = cute::gui_drive_probe::left_panel_action(
             ctx,
