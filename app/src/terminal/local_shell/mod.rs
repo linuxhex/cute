@@ -107,6 +107,18 @@ impl LocalShellState {
         let shell_type = shell_starter.shell_type();
         let clone = shell_path.clone();
 
+        // headless 驱动（gui_drive）：显式注入 GUI_DRIVE_SHELL 时跳过交互 shell 探测。
+        // 真实 app 不受影响；driver 里这次 fork 会与主线程 setlocale/malloc 撞
+        // libSystem fork-lock（macOS 26 xzone malloc），随机死锁在启动期。
+        if std::env::var("GUI_DRIVE_SHELL").is_ok() {
+            return Self::Loaded(LocalShell {
+                shell_type,
+                shell_path,
+                path_env_var: None,
+                interactive_env_state: InteractiveEnvState::Ready(None),
+            });
+        }
+
         let command = match shell_type {
             ShellType::Bash | ShellType::Zsh => "echo $PATH",
             ShellType::Fish => "env | grep PATH",

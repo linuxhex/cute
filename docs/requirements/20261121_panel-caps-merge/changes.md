@@ -264,3 +264,18 @@ cargo build -p cute   EXIT=0   Finished dev profile in 4m 57s   产物 target/de
 - **驱动卫生**：删掉已无消费者的 `task_unlink_probe` 壳入口；种子 id 一律 Some-chaining + 非空过滤，杜绝 `"".contains("")` 型假通过。
 - **验收证据（2026-12-01）**：默认回归 `RESULT summary: 178 lines, 0 failed` 两次（含 `✓ S19 task detail leg: …；动作链元素断言通过`）；FACE `208 lines, 0 failed`、PNG 13–15KB（/tmp/face_run3.log）；rustfmt 三文件零 diff（right_panel HEAD 存量误格式化已还原）；clippy stash 对拍 error 28=28、logic-bug 27=27、分类计数 diff 为空（warning 324 vs 323 为同行重复计数噪声）。
 - **环境事实**：FACE 曾出现一轮 5 失败（脸区覆盖格 0、PNG 70B）——根因是残留挂起进程占数据目录致新实例 fork-lock、窗口未成帧，非代码回归；kill -9 + codesign 重签 + 前台重跑即恢复 208/0。
+
+## U5 提议闸 + U20a 顶栏删搜索（2026-12-01，第八轮）
+
+- **U5 目标**：plan §10 安全闸——群 HANDOFF 不再静默自动转发，改为左栏名单可见的「待确认交接」提案，用户点「确认交接」才投递。
+- **U5 改动点**：
+  - `orchestration_events.rs`：新增 `HandoffProposal` 实体与 record/take/snapshot/reset/pending_count 方法、`Proposed` 事件变体；HANDOFF 命中群路由时不再直投，落 pending 提案。
+  - `send_message.rs`：`Proposed` 分支接上——消费提案并走既有 send 链完成投递（确认即发，不新建第二处发送真相）。
+  - `left_panel.rs`：render() 采样 handoff_proposals 传入 render_roster，行内画「确认交接」钮（ConfirmHandoff 动作臂，needs_force_open=false 群）。
+  - `history_model.rs`/`lib.rs`：fake route 探针 + init_probe_singletons 注册 OrchestrationEventService（顺序在 history model 之后）。
+  - `gui_drive.rs`：S18b 腿——时序坑（rewired 判定必须先于 target_cid 捕获，否则路由拆除后探到 None）已修并注释固化。
+- **U20a 目标**（用户原话：「左侧侧边角色agent列表上面的以前的搜索框还有别的图案 x号等，不要了」）：删 roster 顶栏搜索框；收起 X 保留（面板唯一收起入口，删净属 U20b 整体迁移范畴）。
+- **U20a 改动点**（`left_panel.rs`）：`render_roster_header_controls` 移除搜索输入 ChildView 与 `LEFT_PANEL_BODY_ANCHOR_POSITION_ID` 锚点常量；＋ 按钮与收起钮保留。`roster_filter_editor` 字段/构造暂留（无渲染消费者，彻底删除归 U20b 迁移一并做，避免本 commit 夹带右栏未就绪的中间态）。过滤链真源不动：query 恒空 → needle 空 → 全量显示（推演依据 left_panel.rs:5387 `needle.is_empty()` 短路）。`set_roster_query_for_probe` 改走 `invalidate_roster_cache`（原 ctx.notify 依赖编辑器视图订阅链，视图摘除后失效标记仍必达）。
+- **驱动断言同步**：S16 搜索锚点腿改为反向断言（`✓ S16 search-row removed`：锚点必须消失，证明删除真实生效）；FACE 隔离腿仍用 query 探针（过滤链是共享真源，验收标准未动）。
+- **环境根治（fork-lock）**：本轮 macOS 26.7.1 (xzone malloc) 上 FACE/默认后台首跑必挂死实锤——主线程 `Workspace::new`→`set_locale_environment`→`setlocale`→malloc 等 fork-lock，background-executor 的 `LocalShellState` shell env 探测 `fork()`→`libSystem_atfork_prepare` 持锁互等（sample 栈双侧齐证）。修法两条：① `local_shell/mod.rs::new` 检测 `GUI_DRIVE_SHELL` 注入即跳过交互探测（仅 driver 路径，真实 app 零影响）；② `gui_drive.rs` main 收尾改 `std::process::exit(failed>0?1:0)`，不等运行时 join 卡死线程（结果已打印，退出码语义不变）。此后双套件背靠背连跑不再需要 pkill+重签仪式。
+- **验收证据（2026-12-01）**：默认回归 `RESULT summary: 179 lines, 0 failed` 两次（/tmp/gd_default6.log、最终构建后复跑 /tmp/gd_default7.log），含 `✓ S16 search-row removed`、S18b 全腿；FACE `209 lines, 0 failed` 两次（/tmp/gd_face4.log、/tmp/gd_face5.log），n1..n5badge 脸区覆盖格 1/2/3/4/4 全中；rustfmt 七文件零 diff（right_panel.rs HEAD 存量 :1174 未触碰、已还原误格式化）；clippy stash 对拍 error 27=27 持平、warning 257 vs 256（+1 为 orchestration `use regex` 冗余 import，HEAD 存量行位移触发计数）。

@@ -614,10 +614,21 @@ fn main() {
             report.lines.len(),
             report.failed
         );
+        FAILED.store(report.failed, std::sync::atomic::Ordering::SeqCst);
         ctx.terminate_app(TerminationMode::ForceTerminate, None);
     });
-    eprintln!("gui_drive termination: {:?}", result);
+    // ForceTerminate 后 headless 事件循环即返回，但 shell env 捕获等 blocking 任务的
+    // fork 可能正卡在 libSystem fork-lock 上（进程不退出、OS 不调度）。断言结果已
+    // 全部产出，直接按退出码收场，不等运行时 join 后台线程。
+    let _ = result;
+    std::process::exit(if FAILED.load(std::sync::atomic::Ordering::SeqCst) > 0 {
+        1
+    } else {
+        0
+    });
 }
+
+static FAILED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// 拼脸视觉验收：种 n1..n5(+角标) 群，逐帧软件光栅 dump 到 `/tmp/face_n*.png`
 /// （+同名几何 `.txt`）供目检，并用 probe_group_members 断言成员真值落盘。
@@ -2573,6 +2584,113 @@ fn run_steps(
                 Ok(detail) => rep.ok("S18 handoff group leg", detail),
                 Err(e) => rep.fail("S18 handoff group leg", e),
             }
+
+            // U5 提议闸（plan §10 铁律「只提议不自动」）：群内合法交接经真
+            // send_message 链必须落为待确认提议、**零投递**；非群保留旧直投语义。
+            // 目标路由登记走假在线口——真实在线会话的验证归 Path B，本腿证明的是
+            // 「闸在群校验之后、投递之前」。
+            let route_ok = gp::fake_online_target_probe(ctx, "Codex");
+            // 群档重建（前序断言已删）：提议闸判据是「源在群里」，非群直投语义不变。
+            let seed_gate =
+                gp::seed_group_on_disk("验收交接群In", "/tmp/probe-proj", &["Claude", "Codex"]);
+            gp::reset_handoff_proposals(ctx);
+            let gate_in = src
+                .as_ref()
+                .and_then(|s| gp::send_message_gate_probe(ctx, *s, "Codex", body_in));
+            let proposals_mid = gp::probe_handoff_proposals(ctx);
+            let shape_ok = src.is_some_and(|s| {
+                proposals_mid.len() == 1
+                    && proposals_mid[0].source_conversation_id == s
+                    && proposals_mid[0].target_token == "Codex"
+                    && proposals_mid[0].group_name == "验收交接群In"
+                    && proposals_mid[0].body == "请接手"
+            });
+            // 「无活会话→退回可见」分支：先摘掉假路由再确认。
+            let unwired = src.as_ref().and_then(|s| {
+                gp::remove_fake_agent_route_probe(ctx, "Codex");
+                gp::probe_pending_route(ctx, "Codex")
+            });
+            let rejected = src
+                .as_ref()
+                .map(|s| {
+                    gp::left_panel_action(
+                        ctx,
+                        window_id,
+                        LeftAction::ConfirmHandoff {
+                            source_conversation_id: *s,
+                            target_token: "Codex".to_owned(),
+                        },
+                    )
+                })
+                .is_some();
+            let proposals_after_reject = gp::probe_handoff_proposals(ctx);
+            // 反面对拍：路由恢复后确认 → 真 send_message 投递。rewire 必须发生在
+            // 取 target_cid **之后**（fake 路由每次新 uuid，先取 id 再重建）。
+            let rewired = src.is_some_and(|_| gp::fake_online_target_probe(ctx, "Codex"));
+            let target_cid = gp::probe_route_conv(ctx, "Codex");
+            let confirmed = src
+                .as_ref()
+                .map(|s| {
+                    gp::left_panel_action(
+                        ctx,
+                        window_id,
+                        LeftAction::ConfirmHandoff {
+                            source_conversation_id: *s,
+                            target_token: "Codex".to_owned(),
+                        },
+                    )
+                })
+                .is_some();
+            let delivered_pending = src
+                .zip(target_cid)
+                .and_then(|(_, t)| Some(gp::pending_event_count_probe(ctx, &t) >= 1));
+            let proposals_final = gp::probe_handoff_proposals(ctx);
+            // 非群降级语义：摘路由+删群档后同标记必须直投或可见错误，绝不落提议。
+            let _ = std::fs::remove_file(
+                seed_gate
+                    .as_ref()
+                    .map(|(_, p)| p.clone())
+                    .unwrap_or_default(),
+            );
+            let unwired2 = src.as_ref().and_then(|s| {
+                gp::remove_fake_agent_route_probe(ctx, "Codex");
+                gp::send_message_gate_probe(ctx, *s, "Codex", body_in)
+            });
+            let gate_outcome = match (&gate_in, &unwired2, delivered_pending) {
+                (Some(("proposed", 1)), Some(("sent", 0)) | Some(("error", 0)), Some(true))
+                    if route_ok
+                        && rejected
+                        && shape_ok
+                        && unwired == Some(false)
+                        && proposals_after_reject.len() == 1
+                        && rewired
+                        && confirmed
+                        && proposals_final.is_empty() =>
+                {
+                    Ok(
+                        "群内交接只提议零投递、无活会话退回可见、确认后走真链投递、非群不落提议"
+                            .to_owned(),
+                    )
+                }
+                other => Err(format!(
+                    "route_ok={route_ok} gate_in={gate_in:?} unwired={unwired:?} \
+                     after_reject={} rewired={rewired} delivered={delivered_pending:?} \
+                     final={} unwired2={unwired2:?}",
+                    proposals_after_reject.len(),
+                    proposals_final.len()
+                )),
+            };
+            let _ = std::fs::remove_file(
+                seed_gate
+                    .as_ref()
+                    .map(|(_, p)| p.clone())
+                    .unwrap_or_default(),
+            );
+            match gate_outcome {
+                Ok(detail) => rep.ok("S18b handoff gate leg", detail),
+                Err(e) => rep.fail("S18b handoff gate leg", e),
+            }
+            gp::reset_handoff_proposals(ctx);
         }
 
         // 腿2h：U12 任务详情展开 + 依赖边可视化——建边/解边**走按钮到 handler 的 UI 动作链**
@@ -2843,22 +2961,23 @@ fn run_steps(
                 );
             }
             dispatch_ws(ctx, ws, WorkspaceAction::ToggleRightPanel);
-            // 左栏搜索行锚点几何：验证「整帧 paint 已填位置缓存」这条通道可用。
+            // 左栏搜索行锚点几何（U20）：顶栏已移除搜索框，锚点必须消失——
+            // 反向断言证明删除真正生效（paint 后位置缓存不再注册该键）。
             render_all(ctx, window_id, rep, "S16 left for anchor render");
             let anchor_rect = cute::gui_drive_probe::probe_element_rect(
                 ctx,
                 window_id,
                 "left_panel:roster_search",
             );
-            if anchor_rect.is_some() {
+            if anchor_rect.is_none() {
                 rep.ok(
-                    "S16 search-row anchor",
-                    format!("roster 头行搜索框 rect={anchor_rect:?}"),
+                    "S16 search-row removed",
+                    "roster 顶栏搜索框锚点已消失（U20 删除生效）".to_string(),
                 );
             } else {
                 rep.fail(
-                    "S16 search-row anchor",
-                    "left_panel:roster_search 无矩形（paint 或锚点断链）",
+                    "S16 search-row removed",
+                    format!("left_panel:roster_search 仍有矩形 {anchor_rect:?}（搜索框未删净）"),
                 );
             }
             // ＋ 按钮真实合成点击：先用「归零腿」把锚点置为哨兵 (-5,-5) 并断言

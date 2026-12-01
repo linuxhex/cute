@@ -87,8 +87,13 @@ pub enum SendEventResult {
     Error(String),
 }
 
+#[derive(Debug)]
 pub enum SendMessageResult {
-    MessageSent { message_id: String },
+    MessageSent {
+        message_id: String,
+    },
+    /// U5 提议闸：同群交接校验通过，已落为待确认提议（未投递）。
+    Proposed,
     Error(String),
 }
 
@@ -107,6 +112,19 @@ pub struct OrchestrationEventService {
     awaiting_server_echo_events: HashMap<AIConversationId, Vec<PendingEvent>>,
     lifecycle_subscription_routes: HashMap<AIConversationId, Vec<LifecycleSubscriptionRoute>>,
     conversation_statuses: HashMap<AIConversationId, ConversationStatus>,
+    handoff_proposals: Vec<HandoffProposal>,
+}
+
+/// U5：一条待用户确认的群内交接。内存单例、进程生命周期——与座位角色绑定表同口径
+/// （不持久化：跨重启的「幽灵提议」没有可投递的目标会话，落盘只会造出第二处真相）。
+#[derive(Clone, Debug, PartialEq)]
+pub struct HandoffProposal {
+    pub source_conversation_id: AIConversationId,
+    pub target_token: String,
+    /// 源会话所属群的 display_name（提议卡展示用；消费侧按成员表反查 group id）。
+    pub group_name: String,
+    /// 剥离标记后的交接正文。
+    pub body: String,
 }
 
 impl OrchestrationEventService {
@@ -124,6 +142,7 @@ impl OrchestrationEventService {
             awaiting_server_echo_events: HashMap::new(),
             lifecycle_subscription_routes: HashMap::new(),
             conversation_statuses: HashMap::new(),
+            handoff_proposals: Vec::new(),
         }
     }
 
@@ -577,6 +596,68 @@ impl OrchestrationEventService {
         }
     }
 
+    /// U5 提议闸：同群校验通过后的交接**不自动转发**，产出一条待确认提议。
+    /// 幂等键 = (源会话, 目标 token)：同一接力点重复触发只留一条（1 跳封顶的
+    /// 另一面——不递归也不堆重复）。消费口唯一：左栏「确认交接」按钮。
+    pub fn record_handoff_proposal(
+        &mut self,
+        source_conversation_id: AIConversationId,
+        target_token: String,
+        group_name: String,
+        body: String,
+    ) {
+        if self.handoff_proposals.iter().any(|p| {
+            p.source_conversation_id == source_conversation_id && p.target_token == target_token
+        }) {
+            log::info!("HANDOFF proposal deduped: {target_token} already pending confirmation");
+            return;
+        }
+        self.handoff_proposals.push(HandoffProposal {
+            source_conversation_id,
+            target_token,
+            group_name,
+            body,
+        });
+        log::info!("HANDOFF proposed (awaiting user confirmation)");
+    }
+
+    /// 只读快照（U5 渲染期采样，判读零复制口径同 probe）。
+    pub fn handoff_proposals_snapshot(&self) -> Vec<HandoffProposal> {
+        self.handoff_proposals.clone()
+    }
+
+    /// 驱动腿断言用：某会话当前排队中的事件数（确认投递的可见证据）。
+    #[doc(hidden)]
+    pub fn pending_event_count_for(&self, conversation_id: &AIConversationId) -> usize {
+        self.pending_events
+            .get(conversation_id)
+            .map(Vec::len)
+            .unwrap_or(0)
+    }
+
+    /// 驱动腿间隔离用：清空全部提议。业务消费口不走这里。
+    #[doc(hidden)]
+    pub fn reset_handoff_proposals(&mut self) {
+        self.handoff_proposals.clear();
+    }
+
+    /// 取出并移除某源会话的全部提议（确认即消费；坏目标把提议退回可见、不静默吞）。
+    pub fn take_handoff_proposals_for(
+        &mut self,
+        source_conversation_id: &AIConversationId,
+    ) -> Vec<HandoffProposal> {
+        let mut taken = Vec::new();
+        let mut i = 0;
+        while i < self.handoff_proposals.len() {
+            if self.handoff_proposals[i].source_conversation_id == *source_conversation_id {
+                taken.push(self.handoff_proposals.remove(i));
+            } else {
+                i += 1;
+            }
+        }
+        taken
+    }
+
     /// Send an orchestration event from `source_conversation_id` to each agent
     /// in `target_agent_ids`. Resolves addresses, queues, and emits
     /// `EventsReady` for each target conversation.
@@ -664,41 +745,21 @@ impl OrchestrationEventService {
         let (cleaned_body, handoff_target) =
             strip_handoff_and_validate(&source_conversation_id, &message_body, history_model);
 
-        if let Some((target_member_token, _group_name)) = handoff_target {
-            // 1 跳封顶：接力只认当前会话的第一次 HANDOFF，后续忽略（不递归）。
-            // 这里直接替换目标列表，不再走原有的 target_agent_ids。
-            let handoff_targets = vec![target_member_token.clone()];
-            // 如果解析出的目标不在原有 resolved_targets 里，需要重新解析。
-            // 为简化逻辑，这里直接复用 resolve_agent_addresses，但只传这一个目标。
-            let roster: Vec<(String, String)> = history_model
-                .launched_agents_of_conversation(&source_conversation_id)
-                .into_iter()
-                .map(|agent| (agent.name, agent.agent_id))
-                .collect();
-            let resolved = cute_agent_group::persona::resolve_agent_addresses(
-                &handoff_targets,
-                &roster,
-                |address| history_model.conversation_id_for_agent_id(address),
-                |token| history_model.conversation_id_for_agent_id(token),
-            );
-            if let Some(Ok(conversation_id)) = resolved.first() {
-                return self.send_message_event(
-                    &sender_agent_id,
-                    &[(target_member_token.clone(), *conversation_id)],
-                    &handoff_targets,
-                    subject,
-                    cleaned_body,
-                    ctx,
-                );
-            } else {
-                let error = format!("HANDOFF target not found: {target_member_token}");
-                self.log_send_message_error(
+        if let Some((target_member_token, group_name)) = handoff_target {
+            // U5 铁律（plan §10）：接力**只提议不自动**。校验通过不代表可以无人值守
+            // 起下一跳——现成 CLI 通路硬编码 --dangerously-skip-permissions，自动 spawn
+            // 等于每次交接都开一个免审批 agent 进程。改为落一条待确认提议，
+            // 由用户在左栏点「确认」后才投递（同群在线目标）或拒绝。
+            // 非群会话（group_name 空串）保留旧直投语义：同群闸本来就只对群成员生效，
+            // 无群场景没有「免审批开进程」的对象，不强行上闸制造回归。
+            if !group_name.is_empty() {
+                self.record_handoff_proposal(
                     source_conversation_id,
-                    &handoff_targets,
-                    &subject,
-                    &error,
+                    target_member_token,
+                    group_name,
+                    cleaned_body.clone(),
                 );
-                return SendMessageResult::Error(error);
+                return SendMessageResult::Proposed;
             }
         }
 

@@ -145,6 +145,11 @@ pub enum LeftPanelAction {
         blocker: String,
         blocked: String,
     },
+    /// U5 提议闸：确认一条待确认交接——把剥标正文投递给同群在线目标会话。
+    ConfirmHandoff {
+        source_conversation_id: crate::ai::agent::conversation::AIConversationId,
+        target_token: String,
+    },
 }
 
 /// 弹层 overlay-view 的动作枚举：overlay 树内元素 dispatch 到这里，
@@ -1075,11 +1080,12 @@ impl LeftPanelView {
     }
 
     /// headless 驱动探测：直接设搜索词（渲染期过滤的唯一消费点），让名单只剩目标行。
+    /// U20 后顶栏不再挂搜索输入视图，但渲染期过滤链仍是唯一真源，probe 保留。
     #[doc(hidden)]
     pub fn set_roster_query_for_probe(&mut self, query: &str, ctx: &mut cuteui::ViewContext<Self>) {
         *self.roster_query.borrow_mut() = query.to_string();
         // 不 notify 则窗口无失效标记，build_scene 的 iter==1 兜底帧用的还是旧 render。
-        ctx.notify();
+        self.invalidate_roster_cache(ctx);
     }
 
     /// headless 驱动探测：注入未读计数（headless 无真实 paint，走不了渲染期采样）。
@@ -2053,18 +2059,10 @@ impl LeftPanelView {
         .finish()
     }
 
-    /// 名单顶栏右侧控件：搜索输入（左对齐、吃剩余宽度）+ ＋ 按钮。
+    /// 名单顶栏右侧控件：＋ 按钮 + 收起钮。搜索框已按 U20 需求移除（名单直接全量展示）。
     fn render_roster_header_controls(&self, appearance: &Appearance) -> Box<dyn Element> {
         let theme = appearance.theme();
         let icon_color = theme.sub_text_color(theme.background());
-
-        // ＋ 新建浮层的打开锚点：搜索框本身（Workspace 侧取本矩形左上角作
-        // 菜单定位基准；必须是元素原点而非窗口坐标，见 build_create_overlay）。
-        let panel_body_anchor = SavePosition::new(
-            ChildView::new(&self.roster_filter_editor).finish(),
-            LEFT_PANEL_BODY_ANCHOR_POSITION_ID,
-        )
-        .finish();
 
         // 收起钮：与右栏目录头行同款（X + ToggleLeftPanel），补回工具排迁走后缺失的关闭入口。
         let collapse_button = icon_button_with_color(
@@ -2121,7 +2119,6 @@ impl LeftPanelView {
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
             // panel `.ob-searchrow{gap:6px}`（＋ 与收起钮之间）。
             .with_spacing(6.)
-            .with_child(Shrinkable::new(1.0, panel_body_anchor).finish())
             .with_child(add_button)
             .with_child(collapse_button)
             .with_main_axis_size(MainAxisSize::Max)
@@ -2129,7 +2126,6 @@ impl LeftPanelView {
     }
 }
 
-pub const LEFT_PANEL_BODY_ANCHOR_POSITION_ID: &str = "left_panel:roster_search";
 pub const LEFT_PANEL_ADD_BUTTON_POSITION_ID: &str = "left_panel:add_button";
 
 impl Entity for LeftPanelView {
@@ -2172,6 +2168,7 @@ impl LeftPanelView {
                 | LeftPanelAction::TaskToggleDetail(_)
                 | LeftPanelAction::TaskLinkBlock { .. }
                 | LeftPanelAction::TaskUnlinkBlock { .. }
+                | LeftPanelAction::ConfirmHandoff { .. }
                 | LeftPanelAction::RosterRowDropped { .. } => false,
             };
         }
@@ -2429,6 +2426,12 @@ impl LeftPanelView {
             LeftPanelAction::TaskUnlinkBlock { blocker, blocked } => {
                 self.task_unlink_block(blocker, blocked, ctx);
             }
+            LeftPanelAction::ConfirmHandoff {
+                source_conversation_id,
+                target_token,
+            } => {
+                self.confirm_handoff(source_conversation_id, target_token, ctx);
+            }
             LeftPanelAction::TogglePin(key) => {
                 let mut pins = std::mem::take(&mut *self.roster_pins.borrow_mut());
                 if let Some(at) = pins.iter().position(|k| k == key) {
@@ -2528,6 +2531,76 @@ impl LeftPanelView {
                 self.invalidate_tasks_cache(ctx);
             }
             Err(e) => log::warn!("解除依赖落盘失败：{e}"),
+        }
+        ctx.notify();
+    }
+
+    /// U5 提议闸的确认侧：取出该源会话的待确认交接，目标解析为**在线会话**才投递
+    /// （走 send_message 原直投通道——同群校验在提议产生时已过）；解析不到则把提议
+    /// 退回（可见 warn，不静默吞）。这里**不起新进程**：免审批 spawn 属独立开关单元
+    /// （plan §10 第 2 条），本轮只兑现「点确认后才动」。
+    fn confirm_handoff(
+        &mut self,
+        source_conversation_id: &crate::ai::agent::conversation::AIConversationId,
+        target_token: &str,
+        ctx: &mut ViewContext<Self>,
+    ) {
+        use crate::ai::blocklist::orchestration_events::OrchestrationEventService;
+        use cuteui::SingletonEntity;
+        let svc = OrchestrationEventService::handle(ctx);
+        let proposals = svc.update(ctx, |svc, _| {
+            svc.take_handoff_proposals_for(source_conversation_id)
+        });
+        if proposals.is_empty() {
+            log::warn!("确认交接落空：提议已被消费或不存在");
+            ctx.notify();
+            return;
+        }
+        for proposal in proposals {
+            if proposal.target_token != target_token {
+                // 同源的其它提议不属于本次点击的对象，退回原位。
+                svc.update(ctx, |svc, _| {
+                    svc.record_handoff_proposal(
+                        proposal.source_conversation_id,
+                        proposal.target_token.clone(),
+                        proposal.group_name.clone(),
+                        proposal.body.clone(),
+                    );
+                });
+                continue;
+            }
+            let target_conv =
+                crate::ai::blocklist::history_model::BlocklistAIHistoryModel::handle(ctx)
+                    .read(ctx, |hm, _| {
+                        hm.conversation_id_for_agent_id(&proposal.target_token)
+                    });
+            let Some(target_conv) = target_conv else {
+                log::warn!(
+                    "HANDOFF confirm deferred: target '{}' has no live conversation",
+                    proposal.target_token
+                );
+                svc.update(ctx, |svc, _| {
+                    svc.record_handoff_proposal(
+                        proposal.source_conversation_id,
+                        proposal.target_token.clone(),
+                        proposal.group_name.clone(),
+                        proposal.body.clone(),
+                    );
+                });
+                continue;
+            };
+            let body = proposal.body.clone();
+            let subject = format!("HANDOFF from {}", proposal.source_conversation_id);
+            let result = svc.update(ctx, |svc, mctx| {
+                svc.send_message(
+                    proposal.source_conversation_id,
+                    &[proposal.target_token.clone()],
+                    subject,
+                    body,
+                    mctx,
+                )
+            });
+            log::info!("HANDOFF confirmed -> delivered to live target: {result:?}");
         }
         ctx.notify();
     }
@@ -3052,6 +3125,13 @@ impl View for LeftPanelView {
 
     fn render(&self, app: &AppContext) -> Box<dyn Element> {
         let appearance = Appearance::as_ref(app);
+        // U5 提议闸：渲染期只读采样待确认交接（内存单例，零自造事实 R-1）。
+        let handoff_proposals: Vec<crate::ai::blocklist::orchestration_events::HandoffProposal> = {
+            use crate::ai::blocklist::orchestration_events::OrchestrationEventService;
+            use cuteui::SingletonEntity;
+            let svc = OrchestrationEventService::handle(app);
+            svc.read(app, |svc, _| svc.handoff_proposals_snapshot())
+        };
 
         // 工具排已整体搬去右栏目录头行（RightPanelView::render_left_panel_toolbelt）；
         // 名单视图顶栏右侧 = 搜索输入+＋，其余视图 = Close panel。
@@ -3104,6 +3184,7 @@ impl View for LeftPanelView {
                     &self.roster_pins.borrow(),
                     &mut head_counts,
                     tasks_block,
+                    &handoff_proposals,
                 );
                 *self.roster_visible_keys.borrow_mut() = visible_keys;
                 *self.roster_head_counts.borrow_mut() = head_counts;
@@ -3638,6 +3719,52 @@ fn link_action_row(
     .with_cursor(Cursor::PointingHand)
     .on_click(move |ctx, _, _| ctx.dispatch_typed_action(action.clone()))
     .finish()
+}
+
+/// U5 提议闸的待确认交接卡：「等你处理」语言 + 目标 token + 正文摘要（首行截 40 字）
+/// +「确认交接」按钮。只画真提议（R-1），确认走 ConfirmHandoff → send_message 直投通道。
+fn render_handoff_card(
+    proposal: &crate::ai::blocklist::orchestration_events::HandoffProposal,
+    appearance: &Appearance,
+) -> Box<dyn Element> {
+    let theme = appearance.theme();
+    let font = appearance.ui_font_family();
+    let head_color = theme.sub_text_color(theme.background()).into_solid();
+    let first_line = proposal
+        .body
+        .lines()
+        .next()
+        .unwrap_or("")
+        .chars()
+        .take(40)
+        .collect::<String>();
+    Flex::column()
+        .with_spacing(2.)
+        .with_child(
+            Text::new(
+                format!("等你处理 · 交接给 {}", proposal.target_token),
+                font,
+                11.,
+            )
+            .with_style(Properties::default().weight(Weight::Semibold))
+            .with_color(ColorU::new(0xc2, 0x80, 0x00, 0xff))
+            .finish(),
+        )
+        .with_child(
+            Text::new(first_line, font, 11.)
+                .with_color(head_color)
+                .finish(),
+        )
+        .with_child(link_action_row(
+            "确认交接".to_owned(),
+            font,
+            appearance,
+            LeftPanelAction::ConfirmHandoff {
+                source_conversation_id: proposal.source_conversation_id,
+                target_token: proposal.target_token.clone(),
+            },
+        ))
+        .finish()
 }
 
 /// mood 四态色（panel openbot.css `.ob-face-dot`：working=info 蓝、waiting=warn 琥珀、
@@ -5235,6 +5362,7 @@ fn render_roster(
     pins: &[String],
     head_counts_out: &mut (usize, usize),
     tasks_block: Option<Box<dyn Element>>,
+    handoff_proposals: &[crate::ai::blocklist::orchestration_events::HandoffProposal],
 ) -> Box<dyn Element> {
     // 展开块在行循环后追加，先留在这里（Box 只能 move 一次）。
     let mut tasks_block = tasks_block;
@@ -5399,7 +5527,8 @@ fn render_roster(
                 RosterEntry::Group(group) => unread.get(group.id.as_str()).copied().unwrap_or(0),
             })
             .sum();
-        let waiting_count = entries.iter().filter(|(_, meta, _)| meta.waiting).count();
+        let waiting_count =
+            entries.iter().filter(|(_, meta, _)| meta.waiting).count() + handoff_proposals.len();
         *head_counts_out = (unread_total, waiting_count);
         if unread_total > 0 {
             column.add_child(roster_head("未读", unread_total, appearance, false));
@@ -5443,6 +5572,16 @@ fn render_roster(
                     if let Some(block) = tasks_block.take() {
                         column.add_child(block);
                     }
+                }
+                // U5 提议闸：该群成员被交接点名的待确认卡，紧跟群行（不要求选中——
+                // 提议是「等你处理」，藏在选中态后面就失去提醒意义）。
+                for proposal in handoff_proposals.iter().filter(|p| {
+                    group
+                        .members
+                        .iter()
+                        .any(|m| m.agent_id.as_str() == p.target_token)
+                }) {
+                    column.add_child(render_handoff_card(proposal, appearance));
                 }
             }
         }

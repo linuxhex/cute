@@ -2942,6 +2942,25 @@ impl BlocklistAIHistoryModel {
             conversation_id,
         });
     }
+
+    /// headless 驱动（U5）：给 `token` 登记一条假在线路由（token→新会话 id），
+    /// 仅供「确认→投递」腿对拍；不建会话行、不进任何业务遍历。
+    #[doc(hidden)]
+    pub fn remove_fake_agent_route_for_probe(&mut self, token: &str) {
+        self.agent_id_to_conversation_id.remove(token);
+    }
+
+    #[doc(hidden)]
+    pub fn register_fake_agent_route_for_probe(&mut self, token: &str) -> bool {
+        use std::collections::hash_map::Entry;
+        match self.agent_id_to_conversation_id.entry(token.to_owned()) {
+            Entry::Occupied(_) => false,
+            Entry::Vacant(v) => {
+                v.insert(AIConversationId::new());
+                true
+            }
+        }
+    }
 }
 
 impl Entity for BlocklistAIHistoryModel {

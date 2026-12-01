@@ -64,6 +64,11 @@ impl SendMessageToAgentExecutor {
             SendMessageResult::MessageSent { message_id } => {
                 SendMessageToAgentResult::Success { message_id }
             }
+            // U5 提议闸：群内交接已转为待用户确认，对发起 agent 如实回报。
+            SendMessageResult::Proposed => SendMessageToAgentResult::Error(
+                "HANDOFF recorded as pending proposal — a user must confirm it in the roster before delivery"
+                    .to_owned(),
+            ),
             SendMessageResult::Error(error) => SendMessageToAgentResult::Error(error),
         };
 

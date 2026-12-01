@@ -1766,6 +1766,11 @@ pub mod gui_drive_probe {
         ctx.add_singleton_model(|_| {
             crate::ai::active_agent_views_model::ActiveAgentViewsModel::new()
         });
+        // U5 提议闸：编排服务（S18b 腿走真 send_message 链）。镜像 initialize_app 的
+        // 注册序——订阅历史模型，必须在其之后。
+        ctx.add_singleton_model(
+            crate::ai::blocklist::orchestration_events::OrchestrationEventService::new,
+        );
         ctx.add_singleton_model(|_| crate::workspace::ActiveSession::default());
         ctx.add_singleton_model(|_| crate::workspace::ToastStack);
         ctx.add_singleton_model(crate::undo_close::UndoCloseStack::new);
@@ -2125,6 +2130,127 @@ pub mod gui_drive_probe {
         }))
     }
 
+    /// headless 驱动（U5 提议闸）：读待确认交接提议快照（渲染卡同源，判读零复制）。
+    #[doc(hidden)]
+    pub fn probe_handoff_proposals(
+        ctx: &AppContext,
+    ) -> Vec<crate::ai::blocklist::orchestration_events::HandoffProposal> {
+        use crate::ai::blocklist::orchestration_events::OrchestrationEventService;
+        use cuteui::SingletonEntity;
+        let svc = OrchestrationEventService::handle(ctx);
+        svc.read(ctx, |svc, _| svc.handoff_proposals_snapshot())
+    }
+
+    /// headless 驱动（U5 提议闸）：清空全部提议——S18 腿间隔离用，防跨腿串扰。
+    #[doc(hidden)]
+    pub fn reset_handoff_proposals(ctx: &mut AppContext) {
+        use crate::ai::blocklist::orchestration_events::OrchestrationEventService;
+        use cuteui::SingletonEntity;
+        let svc = OrchestrationEventService::handle(ctx);
+        svc.update(ctx, |svc, _| svc.reset_handoff_proposals());
+    }
+
+    /// headless 驱动（U5 提议闸）：走**真 send_message 链**触发提议闸——群会话带
+    /// `[[HANDOFF]]` 必须返回 `Proposed` 且提议入表；非群保留旧直投语义。
+    #[doc(hidden)]
+    pub fn send_message_gate_probe(
+        ctx: &mut AppContext,
+        source: crate::ai::agent::conversation::AIConversationId,
+        target_token: &str,
+        body: &str,
+    ) -> Option<(&'static str, usize)> {
+        use crate::ai::blocklist::orchestration_events::{
+            OrchestrationEventService, SendMessageResult,
+        };
+        use cuteui::SingletonEntity;
+        let svc = OrchestrationEventService::handle(ctx);
+        let result = svc.update(ctx, |svc, mctx| {
+            svc.send_message(
+                source,
+                &[target_token.to_owned()],
+                "gate probe".to_owned(),
+                body.to_owned(),
+                mctx,
+            )
+        });
+        let tag = match &result {
+            SendMessageResult::MessageSent { .. } => "sent",
+            SendMessageResult::Proposed => "proposed",
+            SendMessageResult::Error(_) => "error",
+        };
+        Some((
+            tag,
+            svc.read(ctx, |svc, _| svc.handoff_proposals_snapshot())
+                .len(),
+        ))
+    }
+
+    /// headless 驱动（U5 提议闸）：某会话排队中的编排事件数（确认投递的证据）。
+    #[doc(hidden)]
+    pub fn pending_event_count_probe(
+        ctx: &AppContext,
+        conversation_id: &crate::ai::agent::conversation::AIConversationId,
+    ) -> usize {
+        use crate::ai::blocklist::orchestration_events::OrchestrationEventService;
+        use cuteui::SingletonEntity;
+        let svc = OrchestrationEventService::handle(ctx);
+        svc.read(ctx, |svc, _| svc.pending_event_count_for(conversation_id))
+    }
+
+    /// headless 驱动（U5 提议闸）：给目标 token 登记一个假在线会话 id——仅用于
+    /// 「确认→投递」分支的对拍（真实在线会话的验证归 Path B）。返回是否新插入。
+    #[doc(hidden)]
+    pub fn fake_online_target_probe(ctx: &mut AppContext, token: &str) -> bool {
+        use crate::ai::blocklist::BlocklistAIHistoryModel;
+        let Some(history) = ctx
+            .models_of_type::<BlocklistAIHistoryModel>()
+            .into_iter()
+            .next()
+        else {
+            return false;
+        };
+        history.update(ctx, |m, _| m.register_fake_agent_route_for_probe(token))
+    }
+
+    /// headless 驱动（U5 提议闸）：摘掉假在线路由。
+    #[doc(hidden)]
+    pub fn remove_fake_agent_route_probe(ctx: &mut AppContext, token: &str) {
+        use crate::ai::blocklist::BlocklistAIHistoryModel;
+        let Some(history) = ctx
+            .models_of_type::<BlocklistAIHistoryModel>()
+            .into_iter()
+            .next()
+        else {
+            return;
+        };
+        history.update(ctx, |m, _| m.remove_fake_agent_route_for_probe(token));
+    }
+
+    /// headless 驱动（U5 提议闸）：某 token 当前是否有可解析会话（路由在场即真）。
+    #[doc(hidden)]
+    pub fn probe_pending_route(ctx: &AppContext, token: &str) -> Option<bool> {
+        use crate::ai::blocklist::BlocklistAIHistoryModel;
+        let history = ctx
+            .models_of_type::<BlocklistAIHistoryModel>()
+            .into_iter()
+            .next()?;
+        Some(history.read(ctx, |m, _| m.conversation_id_for_agent_id(token).is_some()))
+    }
+
+    /// headless 驱动（U5 提议闸）：取某 token 当前路由到的会话 id（投递证据按它查）。
+    #[doc(hidden)]
+    pub fn probe_route_conv(
+        ctx: &AppContext,
+        token: &str,
+    ) -> Option<crate::ai::agent::conversation::AIConversationId> {
+        use crate::ai::blocklist::BlocklistAIHistoryModel;
+        let history = ctx
+            .models_of_type::<BlocklistAIHistoryModel>()
+            .into_iter()
+            .next()?;
+        history.read(ctx, |m, _| m.conversation_id_for_agent_id(token))
+    }
+
     /// headless 驱动探测：某 agent 名下**裸键**（未被 `::角色` 认领）会话的 id 列表。
     /// 「坐下」绑定回读用——直接扫模型，不依赖渲染快照。
     #[doc(hidden)]
@@ -2428,7 +2554,7 @@ pub mod gui_drive_probe {
 
     /// headless 驱动探测：某群当前成员键列表（文件真值；走 AppContext 数据目录）。
     #[doc(hidden)]
-    pub fn probe_group_members(ctx: &AppContext, group_id: &str) -> Option<Vec<String>> {
+    pub fn probe_group_members(_ctx: &AppContext, group_id: &str) -> Option<Vec<String>> {
         let dir = crate::ai::agent_group::groups_dir();
         let outcome = cute_agent_group::groups_file::load_groups_dir(&dir);
         let group = outcome.groups.iter().find(|g| g.id.as_str() == group_id)?;
