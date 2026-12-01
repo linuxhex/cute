@@ -232,3 +232,15 @@ cargo build -p cute   EXIT=0   Finished dev profile in 4m 57s   产物 target/de
 - **S17 验收腿**（`gui_drive.rs`）：种「claude::验收角色U10x」+ 真角色档 → 徽标「角色 · 验收角色U10x」；改键为群键 → 「群绑定 · 验收群@proj」；改为已删角色键 → 「绑定 · claude::已删角色Zz」；清绑定 → 探针 None（不画）；真实 sidecar 渲染路径同步成帧；腿尾删 seed 角色档、零 residue。
 - **验收证据（2026-12-01）**：默认回归 `GUI_DRIVE_RASTER=1` **RESULT summary: 174 lines, 0 failed** 含 `✓ S17 role badge leg: 三态可区分、未绑定不画`（/tmp/gd_u10default3.log）；FACE 视觉套件 **204 lines, 0 failed** 含同腿 + `S17 badge render` 成帧行（/tmp/gd_u10face2.log）；rustfmt（edition 2021）四个改动文件零 diff（right_panel.rs:1174 为 HEAD 存量，未触碰）；clippy 无新增告警（lib.rs:2162 let-else 与 seed_role_on_disk mut 均为 HEAD 存量格式同形）；`roles/` 目录复核无验收角色U10x 残留。
 - **环境事实**：fork-lock 挂起复现两次（FACE 后台首跑卡 7 行、默认套件后台首跑卡 7 行），kill -9 + codesign 重签后前台重跑即过；本轮功能证据实际先于收敛门清理取得（重构前后两跑均 174/0 与 204/0）。
+
+## U11 HANDOFF 同群校验接真载体（2026-12-01，第五轮）
+
+- **目标**：U5 遗留的「group_name 恒空」——`strip_handoff_and_validate` 当时因 AIConversation 无群字段而停用校验、恒返回空串。本轮改为从**群载体反查**归属（R-1 生产者 = `write_group_file` 落盘的成员表），三态落地。
+- **改动点**（`app/src/ai/blocklist/orchestration_events.rs`）：
+  - 源 agent 键两级取值：本会话 server token（与 :604 `sender_agent_id` 同款机器货币，经 `set_server_conversation_token_for_conversation` 真 setter 链写入）→ 回退启动名册裸序列化名；再以「agent 作为成员出现的群」为归属群。**不新建独立 Thread 实体、不给会话加群字段**（避免第二处真相，plan §3）。
+  - 同群放行 → 剥离标记 + 返回 `(目标token, 群display_name)`；跨群 → **不剥离、返回 None**，调用方按未知地址走可见错误路径（R-3，不是静默放行）；源键未命中任何群（非群会话）→ 跳过校验保留交接 + info 日志（降级可见）；群档解析失败逐条 warn（errors 计数上报）。
+  - 多群命中取文件序第一个——确定性由 `load_groups_dir` 排序保证，验收腿不依赖目录枚举时序。
+- **驱动入口**：`strip_handoff_and_validate_public`（pub wrapper，判读零复制）+ lib.rs 探针 `seed_source_conversation`（真 `start_new_conversation` + 真 token setter）/ `strip_handoff_probe`。S18 腿：种 In 群（Claude+Codex）→ 同群 body 断言 `("请接手", Some(("Codex","验收交接群In")))`；跨群 Gemini 断言原文不剥离 + None；删群后降级断言空群名；腿尾删档零 residue。
+- **验收证据（2026-12-01）**：默认回归 `RESULT summary: 175 lines, 0 failed` 含 `✓ S18 handoff group leg: 同群放行带群名、跨群不剥离走可见错误、无群降级空群名`（/tmp/gd_u11default.log、重构后复跑 /tmp/gd_u11default3.log 同判）；FACE `205 lines, 0 failed`（/tmp/gd_u11face2.log）；rustfmt 三文件零 diff（right_panel HEAD 存量误格式化已还原）；clippy 工作树 vs HEAD stash 对拍：error 数 28=28、告警类别差集全为「减少」方向（lib 258→255）、orchestration 唯一命中 `use regex` 冗余 import 为 HEAD 存量；groups/ 复核无验收交接群残留。
+- **环境事实**：fork-lock 挂起复现一次（FACE 首跑卡 7 行），kill+codesign 前台重跑即过。
+- **遗留**：用户侧触发入口（确认浮层起下一跳会话，plan §10 铁律「只提议不自动」）仍未接——属 U5 编排层而非校验层，需要 spawn 延后 + 页签待确认语义联动，单独一轮做。

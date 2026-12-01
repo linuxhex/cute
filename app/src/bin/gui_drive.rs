@@ -2534,6 +2534,54 @@ fn run_steps(
             }
         }
 
+        // 腿2g：U11 HANDOFF 同群校验接真载体——放行（带群名）/拒绝（不剥离→可见错误）
+        // /非群降级三态，全部经 strip_handoff_and_validate 真函数体（判读零复制，R-1/R-3）。
+        {
+            use cute::gui_drive_probe as gp;
+            let body_in = "请接手 [[HANDOFF member=Codex]]";
+            let body_out = "越群试试 [[HANDOFF member=Gemini]]";
+            let seed_in =
+                gp::seed_group_on_disk("验收交接群In", "/tmp/probe-proj", &["Claude", "Codex"]);
+            let src = seed_in
+                .as_ref()
+                .and_then(|_| gp::seed_source_conversation(ctx, window_id, "Claude"));
+            let r_in = src
+                .as_ref()
+                .and_then(|s| gp::strip_handoff_probe(s, body_in, ctx));
+            let r_out = src
+                .as_ref()
+                .and_then(|s| gp::strip_handoff_probe(s, body_out, ctx));
+            if let Some((_, p)) = &seed_in {
+                let _ = std::fs::remove_file(p);
+            }
+            // 非群降级：两群档都已删 → 源键查无归属群，跳过校验但保留交接。
+            let r_none = src
+                .as_ref()
+                .and_then(|s| gp::strip_handoff_probe(s, body_in, ctx));
+            let outcome = match (r_in.as_ref(), r_out.as_ref(), r_none.as_ref()) {
+                (
+                    Some((cleaned, Some((tok, gname)))),
+                    Some((kept, none)),
+                    Some((cleaned2, Some((tok2, gname2)))),
+                ) if cleaned == "请接手"
+                    && tok == "Codex"
+                    && gname == "验收交接群In"
+                    && kept == body_out
+                    && none.is_none()
+                    && cleaned2 == "请接手"
+                    && tok2 == "Codex"
+                    && gname2.is_empty() =>
+                {
+                    Ok("同群放行带群名、跨群不剥离走可见错误、无群降级空群名".to_owned())
+                }
+                _ => Err(format!("r_in={r_in:?} r_out={r_out:?} r_none={r_none:?}")),
+            };
+            match outcome {
+                Ok(detail) => rep.ok("S18 handoff group leg", detail),
+                Err(e) => rep.fail("S18 handoff group leg", e),
+            }
+        }
+
         // 腿3：＋ 菜单事件到 Workspace 宿主（锚点被记录=浮层会画）；OpenCreate 开表单。
         let _ = cute::gui_drive_probe::left_panel_action(
             ctx,

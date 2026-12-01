@@ -1378,8 +1378,19 @@ impl Entity for OrchestrationEventService {
 
 impl SingletonEntity for OrchestrationEventService {}
 
-/// U5：[[HANDOFF]] 标记剥离与同群校验。
-/// 返回 (清洗后的正文, Option<(目标成员 token, 群名)>)。
+/// U11 驱动入口：S18 腿直调真函数体，判读逻辑零复制（与展示/发送共用）。
+#[doc(hidden)]
+pub fn strip_handoff_and_validate_public(
+    source_conversation_id: &AIConversationId,
+    message_body: &str,
+    history_model: &BlocklistAIHistoryModel,
+) -> (String, Option<(String, String)>) {
+    strip_handoff_and_validate(source_conversation_id, message_body, history_model)
+}
+
+/// U5/U11：[[HANDOFF]] 标记剥离与同群校验。归属判定只从群载体取（R-1：解析器零自造事实）。
+/// 返回 (清洗后的正文, Option<(目标成员 token, 源会话所属群名)>)；目标不在源群成员表里
+/// → (原文不剥离, None)，调用方按未知地址走可见错误路径。
 fn strip_handoff_and_validate(
     source_conversation_id: &AIConversationId,
     message_body: &str,
@@ -1393,14 +1404,62 @@ fn strip_handoff_and_validate(
 
     let target_member_token = captures.get(1).unwrap().as_str().to_string();
 
-    // 查找源会话所属的群
-    // 注意：当前 AIConversation 结构中没有 group_name 字段，需要后续补充
-    // 暂时返回 None，待数据结构完善后再启用完整校验
-    log::info!("HANDOFF: target member '{target_member_token}' detected, but group validation pending (group_name field not yet available in AIConversation)");
+    // 源 agent 键：优先本会话自己的 server token（send_message 同一口径，
+    // :604 sender_agent_id），回退启动名册的裸序列化名。反查群载体：agent 作为
+    // 成员出现的群即归属群。未命中任何群（非群会话）→ 跳过同群校验但保留交接
+    // （可见日志）——同群约束只对群成员之间的接力生效。
+    let own_key = history_model
+        .conversation(source_conversation_id)
+        .and_then(|c| c.server_conversation_token())
+        .map(|t| t.as_str().to_owned());
+    let roster_key = history_model
+        .launched_agents_of_conversation(source_conversation_id)
+        .into_iter()
+        .find(|a| a.agent_id == source_conversation_id.to_string())
+        .map(|a| a.name);
+    let outcome = cute_agent_group::groups_file::load_groups_dir(&agent_group::groups_dir());
+    for err in &outcome.errors {
+        log::warn!(
+            "HANDOFF group check: carrier rejected {}: {}",
+            err.path.display(),
+            err.reason
+        );
+    }
+    let source_key = own_key.as_deref().or(roster_key.as_deref());
+    let source_group = source_key.and_then(|key| {
+        outcome
+            .groups
+            .iter()
+            .find(|g| g.members.iter().any(|m| m.agent_id.as_str() == key))
+    });
+    if let Some(group) = source_group {
+        let same_group = group
+            .members
+            .iter()
+            .any(|m| m.agent_id.as_str() == target_member_token);
+        if !same_group {
+            log::warn!(
+                "HANDOFF rejected: target '{target_member_token}' not a member of group '{}'",
+                group.display_name
+            );
+            return (message_body.to_string(), None);
+        }
+    } else {
+        log::info!(
+            "HANDOFF: source conversation has no group membership; same-group check skipped for '{target_member_token}'"
+        );
+    }
 
     // 剥离标记
     let cleaned_body = re.replace_all(message_body, "").trim().to_string();
 
-    // 暂时返回解析出的目标，但不做群校验
-    (cleaned_body, Some((target_member_token, String::new())))
+    (
+        cleaned_body,
+        Some((
+            target_member_token,
+            source_group
+                .map(|g| g.display_name.clone())
+                .unwrap_or_default(),
+        )),
+    )
 }
