@@ -338,7 +338,9 @@ use crate::terminal::view::{
     SyncInputType, TerminalAction, NOTIFICATIONS_TROUBLESHOOT_URL,
 };
 use crate::terminal::{self, BlockListSettings, SizeInfo, TerminalModel, TerminalView};
-use crate::themes::theme::{AnsiColorIdentifier, RespectSystemTheme, ThemeKind};
+use crate::themes::theme::{
+    AnsiColorIdentifier, RespectSystemTheme, SelectedSystemThemes, ThemeKind,
+};
 use crate::themes::theme_chooser::{ThemeChooser, ThemeChooserEvent, ThemeChooserMode};
 use crate::themes::theme_creator_modal::{ThemeCreatorModal, ThemeCreatorModalEvent};
 use crate::themes::theme_deletion_modal::{ThemeDeletionModal, ThemeDeletionModalEvent};
@@ -494,6 +496,8 @@ pub const TOGGLE_COMMAND_PALETTE_KEYBINDING_NAME: &str = "workspace:toggle_comma
 
 const USER_AVATAR_BUTTON_POSITION_ID: &str = "workspace:user_avatar_button";
 const NOTIFICATIONS_MAILBOX_POSITION_ID: &str = "workspace:notifications_mailbox";
+/// 右上主题切换钮锚点（headless 驱动定位点击用）。
+const THEME_TOGGLE_BUTTON_POSITION_ID: &str = "workspace:theme_toggle_button";
 pub(crate) const JUMP_TO_LATEST_TOAST_BINDING_NAME: &str = "workspace:jump_to_latest_toast";
 pub(crate) const TOGGLE_NOTIFICATION_MAILBOX_BINDING_NAME: &str =
     "workspace:toggle_notification_mailbox";
@@ -16636,6 +16640,42 @@ impl Workspace {
         self.show_theme_chooser(Some(ThemeChooserMode::for_active_theme(ctx)), ctx)
     }
 
+    /// 一键切主题的目标值：在「panel 的非黑色主题（Light）」与「当前暗面主题」之间往返。
+    /// - 当前是亮面 → 回到暗面基线 Dark（产品默认暗主题）；
+    /// - 当前是暗面（phenomenon/adeberry/dark…）→ 切到 Light，即参考 panel 非黑主题的那一极。
+    /// 跟随系统开时不动 `theme_kind`（否则被 OS 联动覆盖），改翻 `selected_system_themes`
+    /// 的对应侧；跟随系统关时直接写 `theme_kind`。自定义主题不猜其配对，只做明↔暗两极落点。
+    fn theme_toggle_target(ctx: &AppContext) -> ThemeKind {
+        let settings = ThemeSettings::as_ref(ctx);
+        let current = active_theme_kind(settings, ctx);
+        if *settings.use_system_theme.value() {
+            let selected = respect_system_theme(settings)
+                .selected_system_themes()
+                .cloned()
+                .unwrap_or_default();
+            return match current {
+                ref kind if Self::is_light_theme(kind, ctx) => selected.dark,
+                _ => selected.light,
+            };
+        }
+        match current {
+            ThemeKind::Light => ThemeKind::Dark,
+            ref other if Self::is_light_theme(other, ctx) => ThemeKind::Dark,
+            _ => ThemeKind::Light,
+        }
+    }
+
+    /// 主题明暗判定：以生效主题的 background 实际亮度为准（Details 标签对自定义主题不可靠）。
+    /// 渐变取中点色；阈值 128 是「肉眼分黑白」的中位线。
+    fn is_light_theme(kind: &ThemeKind, ctx: &AppContext) -> bool {
+        let theme = match kind {
+            ThemeKind::InMemory(in_memory) => in_memory.theme(),
+            _ => CuteConfig::as_ref(ctx).theme_config().theme(kind),
+        };
+        let bg = theme.background().into_solid();
+        (bg.r as u32 + bg.g as u32 + bg.b as u32) / 3 >= 128
+    }
+
     pub fn show_theme_chooser_for_custom_theme(&mut self, ctx: &mut ViewContext<Self>) {
         self.show_theme_chooser(None, ctx)
     }
@@ -18187,6 +18227,7 @@ impl Workspace {
             HeaderToolbarItemKind::NotificationsMailbox => {
                 self.render_notifications_mailbox_button(appearance, ctx)
             }
+            HeaderToolbarItemKind::ThemeToggle => self.render_theme_toggle_button(appearance, ctx),
         };
         Some(
             Container::new(
@@ -18265,6 +18306,41 @@ impl Workspace {
         SavePosition::new(
             Container::new(Align::new(mailbox_element).finish()).finish(),
             NOTIFICATIONS_MAILBOX_POSITION_ID,
+        )
+        .finish()
+    }
+
+    /// 右上主题切换钮：明↔暗一键往返。图标随当前生效主题的 background 亮度翻转（亮态给
+    /// LightbulbFilled、暗态给 Lightbulb），款式同 tab bar 图标钮；点击走
+    /// `WorkspaceAction::ToggleThemeLightDark`（落点语义见 theme_toggle_target）。
+    /// SavePosition 锚点供 headless 驱动定位点击（口径同 right_panel_button）。
+    fn render_theme_toggle_button(
+        &self,
+        appearance: &Appearance,
+        ctx: &AppContext,
+    ) -> Box<dyn Element> {
+        let current = active_theme_kind(ThemeSettings::as_ref(ctx), ctx);
+        let is_light = Self::is_light_theme(&current, ctx);
+        let icon = if is_light {
+            icons::Icon::LightbulbFilled
+        } else {
+            icons::Icon::Lightbulb
+        };
+        let button = self
+            .render_tab_bar_icon_button(
+                appearance,
+                icon,
+                &self.mouse_states.theme_toggle,
+                WorkspaceAction::ToggleThemeLightDark,
+                "切换主题色".to_string(),
+                None,
+                false,
+                false,
+            )
+            .finish();
+        SavePosition::new(
+            Container::new(Align::new(button).finish()).finish(),
+            THEME_TOGGLE_BUTTON_POSITION_ID,
         )
         .finish()
     }
@@ -19583,7 +19659,8 @@ impl Workspace {
                 Some(ChildView::new(&self.right_panel_view).finish())
             }
             HeaderToolbarItemKind::AgentManagement
-            | HeaderToolbarItemKind::NotificationsMailbox => None,
+            | HeaderToolbarItemKind::NotificationsMailbox
+            | HeaderToolbarItemKind::ThemeToggle => None,
         }
     }
 
@@ -20764,6 +20841,33 @@ impl TypedActionView for Workspace {
             } => self.show_settings_with_search(search_query, *section, ctx),
             ShowThemeChooser(mode) => self.show_theme_chooser(Some(*mode), ctx),
             ShowThemeChooserForActiveTheme => self.show_theme_chooser_for_active_theme(ctx),
+            ToggleThemeLightDark => {
+                let target = Self::theme_toggle_target(ctx);
+                let handle = ThemeSettings::handle(ctx);
+                if respect_system_theme(ThemeSettings::as_ref(ctx)) == RespectSystemTheme::Off {
+                    report_if_error!(handle.update(ctx, |settings, ctx| settings
+                        .theme_kind
+                        .set_value(target, ctx)));
+                } else {
+                    let selected = respect_system_theme(ThemeSettings::as_ref(ctx))
+                        .selected_system_themes()
+                        .cloned()
+                        .unwrap_or_default();
+                    let next = match active_theme_kind(ThemeSettings::as_ref(ctx), ctx) {
+                        ref kind if Self::is_light_theme(kind, ctx) => SelectedSystemThemes {
+                            light: selected.light,
+                            dark: target.clone(),
+                        },
+                        _ => SelectedSystemThemes {
+                            light: target.clone(),
+                            dark: selected.dark,
+                        },
+                    };
+                    report_if_error!(handle.update(ctx, |settings, ctx| settings
+                        .selected_system_themes
+                        .set_value(next, ctx)));
+                }
+            }
             IncreaseFontSize => self.increase_font_size(ctx),
             DecreaseFontSize => self.decrease_font_size(ctx),
             ResetFontSize => self.reset_font_size(ctx),

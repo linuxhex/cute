@@ -31,6 +31,8 @@ pub enum HeaderToolbarItemKind {
     AgentManagement,
     CodeReview,
     NotificationsMailbox,
+    /// 一键明↔暗切主题（右上按钮）。非面板类：点击直接改 ThemeSettings，不开侧栏。
+    ThemeToggle,
 }
 
 impl HeaderToolbarItemKind {
@@ -41,6 +43,7 @@ impl HeaderToolbarItemKind {
             Self::AgentManagement => "Agent Management",
             Self::CodeReview => "Code Review",
             Self::NotificationsMailbox => "Notifications",
+            Self::ThemeToggle => "Theme Toggle",
         }
     }
 
@@ -51,6 +54,7 @@ impl HeaderToolbarItemKind {
             Self::AgentManagement => Icon::Grid,
             Self::CodeReview => Icon::Diff,
             Self::NotificationsMailbox => Icon::Inbox,
+            Self::ThemeToggle => Icon::Lightbulb,
         }
     }
 
@@ -75,6 +79,7 @@ impl HeaderToolbarItemKind {
             }
             Self::CodeReview => cfg!(feature = "local_fs"),
             Self::NotificationsMailbox => FeatureFlag::HOANotifications.is_enabled(),
+            Self::ThemeToggle => true,
         }
     }
 
@@ -109,8 +114,8 @@ impl HeaderToolbarItemKind {
     /// can hand them out without allocating — the toolbar is rebuilt every frame.
     pub(crate) const DEFAULT_LEFT: &'static [Self] =
         &[Self::TabsPanel, Self::ToolsPanel, Self::AgentManagement];
-    /// 右侧默认不展示任何按钮（OMJF-00000 T 按钮/群组入口已下线；CodeReview/diff 也不默认露出）。
-    pub(crate) const DEFAULT_RIGHT: &'static [Self] = &[];
+    /// 右侧默认露出主题切换钮（用户直接诉求：右上角一键切主题色）。
+    pub(crate) const DEFAULT_RIGHT: &'static [Self] = &[Self::ThemeToggle];
 
     /// All toolbar item variants (availability filtering is done at the call site).
     pub fn all_items() -> Vec<Self> {
@@ -120,6 +125,7 @@ impl HeaderToolbarItemKind {
             Self::AgentManagement,
             Self::CodeReview,
             Self::NotificationsMailbox,
+            Self::ThemeToggle,
         ]
     }
 }

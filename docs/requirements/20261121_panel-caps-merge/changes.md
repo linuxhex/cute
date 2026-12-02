@@ -381,3 +381,20 @@ cargo build -p cute   EXIT=0   Finished dev profile in 4m 57s   产物 target/de
   - card_off 的 unlink 计数同理恒 0（link_action_row label 走 builder）→ off_ok 改用 `blocked_names==1` 坐实入边行在场。
 - **验收证据（2026-12-02）**：默认套件 `222 lines, 0 failed`，含 `✓ S19 task detail leg: …U25 配对(详情/重开命中·C无详情钮负例·推进步进往返·锚点几何 203,1076,0x13)`；FACE `257 lines, 0 failed`；caps_check 111 PASS/0 FAIL（连续两次干净目录幂等通过）；app 侧三文件 rustfmt --edition 2021 零 diff；clippy 逐条计数集合与 stash 重建的同 feature 基线恒等（diff 空，顺带清零本轮引入的 noop-clone×2、useless as_ref、unused pair、borrowed-box 未遂）。推演：锚点 id 由渲染层与驱动层共用同一前缀常量 + `{task_id}:{word}`，同任务不同状态的钮天然异 key；步进往返走真实 `LeftPanelAction::TaskStatusStep` handler（dispatch_set_status 落盘+回读自证），新帧重渲染必然重挂新字面锚点——陈旧 rect 与新 rect 各自独立取证，不存在内存态冒充。residue：`[验收]` 种子在 groups/roles/tasks 三载体 grep 为空。
 - **按授权自行决定的事项（M016）**：① `pos_push` 结构位摘出断言——依据=builder 闭包盲区为本轮实测坐实的框架事实（非本次改动引入），保留会恒假误伤；存在性判据换成更强的 post-paint 锚点几何，非弱化验收；可怎么纠=若未来让 debug 通道穿透 builder 可恢复双判据。② seed C 的清理走 delete 腿 + 档路径兜底双保险。③ clippy 基线重建为同 feature 口径（`--features gui_drive`，lib-only）——原基线漏了 feature，对比不公平；方法学更严。
+
+## T1 右上主题切换钮（2026-12-02，第十六轮）
+
+- **目标**（用户原话「右上角或者右下角搞一个按钮图标可以切换主题色」+「参考panel的非黑色主题」+「我只是说了一个加一个可以切换主题色的，其他的没说」）：在 header toolbar 右上角新增**唯一一个**一键切主题色按钮，在「panel 的非黑色主题（Light）」与暗面基线之间往返；严格不夹带其他 UI（不加弹框、不加多主题轮播、不改既有面板）。
+- **落点选型**：走既有可配置 header toolbar 基建（`HeaderToolbarItemKind`），而非新造浮层——横排 tab（view.rs:~18135）与竖排 tab（:~17978）两条渲染路径都经 `add_configurable_right_side_tab_bar_controls` 消费 `DEFAULT_RIGHT`，编辑器经 `all_items()`+`is_supported()` 自动收录新变体，chip 身份是 kind 的 serde JSON，无需改任何 exhaustive match。
+- **改动**：
+  - `action.rs`：新增 `WorkspaceAction::ToggleThemeLightDark`，并登记进 `should_save_app_state_on_action`（写设置需落盘）。
+  - `header_toolbar_item.rs`：新增 `HeaderToolbarItemKind::ThemeToggle`（label "Theme Toggle"、`Icon::Lightbulb`、`is_supported→true`、入 `all_items()`）；`DEFAULT_RIGHT` 由 `&[]` 改为 `&[Self::ThemeToggle]`（用户直接诉求：右上角默认露出）。
+  - `util.rs`：`WorkspaceMouseStates` 增 `theme_toggle: MouseStateHandle`。
+  - `view.rs`：`THEME_TOGGLE_BUTTON_POSITION_ID` 锚点常量；`is_light_theme`（按生效主题 background 实际亮度判定，渐变取中点、阈值 128，不用不可靠的 Details 标签）；`theme_toggle_target`（跟随系统关→在 Light↔Dark 两极按当前明暗取另一极；开→翻 `selected_system_themes` 对应侧、不动 `theme_kind` 以免被 OS 联动覆盖）；`render_theme_toggle_button`（款式复用 `render_tab_bar_icon_button`，图标随明暗在 Lightbulb/LightbulbFilled 间翻转，SavePosition 包壳供驱动定位）；`ToggleThemeLightDark` handler 臂（写 ThemeSettings → AppearanceManager 订阅 → set_theme 全量重绘，无需重建窗口）；`render_header_toolbar_button`/`render_config_panel` 两处 match 补 `ThemeToggle` 分支。
+  - `gui_drive.rs`：新增 **T1 验收腿**（三段判据）+ 把 U25 里此前算而未用的 `toggle_out` 接进 `u25_ok` 作折叠前置（收紧非放宽）。
+- **关键发现**：
+  - **写设置即全量重绘**：`Setting::set_value` → GroupChangedEvent → `AppearanceManager.refresh_theme_state` → `Appearance::set_theme`（内部 `invalidate_all_views` + 发 `ThemeChanged`），切主题不需要重建窗口——这是本钮能「点一下就换肤」的机制底座。
+  - **明暗判定不能信 Details 标签**：自定义主题的 `Details::{Lighter,Darker}` 对配色正确性无保证，改以 background 的实际 RGB 亮度为准（`Fill::into_solid` 取渐变中点）。
+  - **跟随系统语义下不能直写 theme_kind**：`use_system_theme=true` 时 `active_theme_kind` 由 OS 联动推导，写 `theme_kind` 不反映到生效值——故该分支改翻 `selected_system_themes.{light,dark}` 对应侧。
+- **验收证据（2026-12-02）**：默认套件 `225 lines, 0 failed`，含 `✓ T1 theme toggle button: 锚点在场(rect=Some((1407.0, 1.0, 24.0, 34.0)))；往返 Dark->Light->Dark；点击命中翻转`（x≈1407 坐实右上角位、h=34 坐实真渲染进场景、dispatch 往返 active_theme_kind 确实翻转且复原、合成点击命中同样触发）；FACE `260 lines, 0 failed`，同腿 ✓；caps_check 111 PASS/0 FAIL；app 侧五文件 rustfmt --edition 2021 零 diff；clippy 逐条计数集合与 stash 重建的同 feature 基线恒等（diff 空，清零本轮引入的 ref-to-ref warning）。推演：T1 腿先强制 `use_system_theme=false` 隔离 theme_kind 直写路径再恢复现场，判据不受 OS 联动噪声干扰；三段各独立取证（锚点几何 / dispatch 逻辑链 / hit-test 点击链），任一断链即 fail。
+- **按授权自行决定的事项（M016）**：① 「panel 的非黑色主题」解读为内置 `Light` 主题（bg=纯白、onboarding 四主题里的唯一非黑者）作为亮面对端——依据=用户原话指「非黑色」而 Light 正是非黑基准；可怎么纠=若指的是 Phenomenon/Adeberry 某具体非黑款，改 `theme_toggle_target` 亮面落点即可。② `DEFAULT_RIGHT` 从空改为露出主题钮——依据=用户明确要「右上角有按钮」，非默认露出则需手动进编辑器添加、达不到诉求；可怎么纠=用户可在 Edit toolbar 里移除。③ 图标选 `Lightbulb`/`LightbulbFilled`——依据=icon 目录无 Sun/Moon/Palette，灯泡最贴「明暗切换」语义；可怎么纠=换 `PaintBrush`/`SwitchHorizontal01`。④ 严格守住「其他没说」：未加弹框、未加多主题轮播、未动竖排底部控制条，仅一个 header 图标钮。

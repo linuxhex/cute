@@ -3293,7 +3293,8 @@ fn run_steps(
             // 锚点（has_more=false）；步进往返后「重开」锚点陈旧化（rect==旧 rect）、新
             // 「推进」锚点在场。
             let anchor_push_ok = anchor_push.is_some_and(|(_, _, _, h)| h > 0.0);
-            let u25_ok = matches!(pos_detail, Some(Some((true, _))))
+            let u25_ok = toggle_out
+                && matches!(pos_detail, Some(Some((true, _))))
                 && anchor_detail.is_some_and(|(_, _, w, h)| w >= 0.0 && h > 0.0)
                 && anchor_reopen.is_some_and(|(_, _, _, h)| h > 0.0)
                 && step_ok == Some(true)
@@ -3572,6 +3573,67 @@ fn run_steps(
                     );
                 }
                 None => rep.fail("S16 add-button click anchor", "add 按钮无矩形"),
+            }
+        }
+        // T1 主题切换钮验收腿：右上 header toolbar 的 ThemeToggle 一键在「panel 非黑
+        // 主题(Light)」与暗面基线(Dark)之间往返。三段判据——① 锚点几何在场（render_
+        // theme_toggle_button 的 SavePosition 矩形 h>0，证明钮真渲染进场景）；② dispatch
+        // ToggleThemeLightDark 后 active_theme_kind 确实翻转、再点一次复原（写设置→
+        // AppearanceManager→set_theme 全链通）；③ 合成点击命中钮中心同样触发翻转（hit-
+        // test 链通）。现场兜底：出腿前把 use_system_theme 强制关（本腿只验 theme_kind
+        // 直写路径），出腿恢复原值与原主题。
+        {
+            use cute::gui_drive_probe as gp;
+            use cute::report_if_error;
+            use cute::settings::{active_theme_kind, ThemeSettings};
+            use cuteui::SingletonEntity as _;
+            use settings::Setting as _;
+            let settings = ThemeSettings::handle(ctx);
+            let sys0 = *settings.as_ref(ctx).use_system_theme.value();
+            let kind0 = active_theme_kind(settings.as_ref(ctx), ctx);
+            // 关掉跟随系统，走 theme_kind 直写分支（否则点击翻 selected_system_themes，
+            // active_theme_kind 受 OS 联动不反映写入值，判据失真）。
+            settings.update(ctx, |s, cx| {
+                report_if_error!(s.use_system_theme.set_value(false, cx))
+            });
+            render_all(ctx, window_id, rep, "T1 pre-render");
+            let rect = gp::probe_element_rect(ctx, window_id, "workspace:theme_toggle_button");
+            let anchor_ok = rect.is_some_and(|(_, _, _, h)| h > 0.0);
+            // ② 逻辑链：dispatch 动作 → 主题翻到另一极 → 再 dispatch 复原。
+            dispatch_ws(ctx, ws, WorkspaceAction::ToggleThemeLightDark);
+            let k1 = active_theme_kind(ThemeSettings::as_ref(ctx), ctx);
+            dispatch_ws(ctx, ws, WorkspaceAction::ToggleThemeLightDark);
+            let k2 = active_theme_kind(ThemeSettings::as_ref(ctx), ctx);
+            let flip_ok = k1 != k2;
+            // ③ hit-test 链：合成点击钮中心，观察 active_theme_kind 变化。
+            let click_flip = match rect {
+                Some((x, y, w_, h_)) => {
+                    let before = active_theme_kind(ThemeSettings::as_ref(ctx), ctx);
+                    let _ = gp::probe_click(ctx, window_id, x + w_ / 2., y + h_ / 2.);
+                    let after = active_theme_kind(ThemeSettings::as_ref(ctx), ctx);
+                    before != after
+                }
+                None => false,
+            };
+            // 现场兜底：恢复原始主题与跟随系统开关。
+            settings.update(ctx, |s, cx| {
+                report_if_error!(s.theme_kind.set_value(kind0.clone(), cx));
+                report_if_error!(s.use_system_theme.set_value(sys0, cx));
+            });
+            if anchor_ok && flip_ok && click_flip {
+                rep.ok(
+                    "T1 theme toggle button",
+                    format!(
+                        "锚点在场(rect={rect:?})；往返 {kind0:?}->{k1:?}->{k2:?}；点击命中翻转"
+                    ),
+                );
+            } else {
+                rep.fail(
+                    "T1 theme toggle button",
+                    format!(
+                        "anchor={anchor_ok} flip={flip_ok}({kind0:?}->{k1:?}->{k2:?}) click={click_flip} rect={rect:?}"
+                    ),
+                );
             }
         }
         // S17 像素级光栅（用户报「差很多」的证据升级）：软件光栅器把 paint 后的

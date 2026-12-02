@@ -212,6 +212,9 @@ pub enum WorkspaceAction {
     },
     ShowThemeChooser(ThemeChooserMode),
     ShowThemeChooserForActiveTheme,
+    /// 一键明↔暗切主题（右上按钮）。落点与语义见 `Workspace::theme_toggle_target`：
+    /// 跟随系统开时翻 selected_system_themes 对应侧，关时写 theme_kind。
+    ToggleThemeLightDark,
     IncreaseFontSize,
     DecreaseFontSize,
     ResetFontSize,
@@ -799,6 +802,7 @@ impl WorkspaceAction {
             | ShowSettingsPageWithSearch { .. }
             | ShowThemeChooser(_)
             | ShowThemeChooserForActiveTheme
+            | ToggleThemeLightDark
             | IncreaseFontSize
             | DecreaseFontSize
             | ResetFontSize
