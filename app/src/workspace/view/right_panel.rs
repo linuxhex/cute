@@ -427,6 +427,8 @@ impl std::fmt::Debug for RightPanelEvent {
 pub struct RightPanelView {
     resizable_state_handle: ResizableStateHandle,
     close_button_mouse_state: MouseStateHandle,
+    /// U20f：右栏对称侧开钮（开合右栏），与左栏工具排按钮同形态。
+    side_toggle_button_mouse_state: MouseStateHandle,
     file_navigation_button_mouse_state: MouseStateHandle,
     #[cfg(feature = "local_fs")]
     open_repository_button: ViewHandle<ActionButton>,
@@ -529,6 +531,7 @@ impl RightPanelView {
         Self {
             resizable_state_handle,
             close_button_mouse_state: Default::default(),
+            side_toggle_button_mouse_state: Default::default(),
             file_navigation_button_mouse_state: Default::default(),
             #[cfg(feature = "local_fs")]
             open_repository_button,
@@ -1184,6 +1187,9 @@ impl RightPanelView {
 
         let close_button = self.close_button(appearance, app);
 
+        // U20f：右栏对称侧开钮（和左栏工具排一样），放在关闭钮左侧。
+        let side_toggle = self.render_side_toggle_button(appearance, app);
+
         // 工具带（名单/搜索切换）从左侧边栏搬来，方向按右栏惯例朝内（左指）。
         let toolbelt = self.render_left_panel_toolbelt(app);
 
@@ -1206,6 +1212,7 @@ impl RightPanelView {
                     )
                     .with_child(Box::new(Shrinkable::new(1.0, Empty::new().finish())))
                     .with_children(toolbelt)
+                    .with_child(side_toggle)
                     .with_child(close_button)
                     .with_main_axis_alignment(MainAxisAlignment::Start)
                     .with_cross_axis_alignment(CrossAxisAlignment::Center)
@@ -1219,16 +1226,88 @@ impl RightPanelView {
         .finish()
     }
 
-    /// headless 驱动探测：右栏目录头行名单钮当前图标（U20b 方向断言用）。
+    /// headless 驱动探测：右栏对称侧开钮当前图标（U20f）。与
+    /// render_side_toggle_button 同一映射源：开=朝右收、关=朝左扩。
+    #[doc(hidden)]
+    pub fn side_toggle_icon_for_probe(&self, app: &AppContext) -> Option<cute_core::ui::Icon> {
+        self.right_panel_open_for_probe(app).map(|open| {
+            if open {
+                cute_core::ui::Icon::ChevronRightDouble
+            } else {
+                cute_core::ui::Icon::ChevronLeftDouble
+            }
+        })
+    }
+
+    /// 当前 pane group 的右栏是否展开（侧开钮定向与探针共用）。
+    fn right_panel_open_for_probe(&self, app: &AppContext) -> Option<bool> {
+        Some(
+            self.active_pane_group
+                .as_ref()?
+                .as_ref(app)
+                .right_panel_open,
+        )
+    }
+
+    /// U20f：右栏自己的侧开钮——和左栏工具排按钮同形态，控制右栏开合。
+    /// 面板收起后由 header 的右栏按钮（`render_right_panel_button`）负责唤回。
+    fn render_side_toggle_button(
+        &self,
+        appearance: &Appearance,
+        app: &AppContext,
+    ) -> Box<dyn Element> {
+        let open = self
+            .active_pane_group
+            .as_ref()
+            .map(|pg| pg.as_ref(app).right_panel_open)
+            .unwrap_or(false);
+        let icon = if open {
+            icons::Icon::ChevronRightDouble
+        } else {
+            icons::Icon::ChevronLeftDouble
+        };
+        let tooltip_keybinding =
+            keybinding_name_to_display_string(TOGGLE_RIGHT_PANEL_BINDING_NAME, app);
+        let ui_builder = appearance.ui_builder().clone();
+        let tooltip = if let Some(keybinding) = tooltip_keybinding {
+            ui_builder
+                .tool_tip_with_sublabel("切换右侧面板".to_string(), keybinding)
+                .build()
+                .finish()
+        } else {
+            ui_builder
+                .tool_tip("切换右侧面板".to_string())
+                .build()
+                .finish()
+        };
+        let icon_color = appearance
+            .theme()
+            .sub_text_color(appearance.theme().background());
+        icon_button_with_color(
+            appearance,
+            icon,
+            false,
+            self.side_toggle_button_mouse_state.clone(),
+            icon_color,
+        )
+        .with_tooltip(move || tooltip)
+        .build()
+        .on_click(move |ctx, _, _| {
+            ctx.dispatch_typed_action(WorkspaceAction::ToggleRightPanel);
+        })
+        .finish()
+    }
+
+    /// headless 驱动探测：右栏目录头行名单钮当前图标（U20e 方向断言用）。
     /// 与 render_left_panel_toolbelt 同一映射源，不另写一份判读。
     #[doc(hidden)]
     pub fn roster_toolbelt_icon_for_probe(&self, app: &AppContext) -> Option<cute_core::ui::Icon> {
         let lp = self.left_panel_view.as_ref()?;
         let left_open = lp.read(app, |lp, _| lp.is_left_panel_open(app));
         Some(if left_open {
-            cute_core::ui::Icon::ChevronRightDouble
-        } else {
             cute_core::ui::Icon::ChevronLeftDouble
+        } else {
+            cute_core::ui::Icon::ChevronRightDouble
         })
     }
 
@@ -1252,12 +1331,12 @@ impl RightPanelView {
                     );
                     let mut config = config.clone();
                     if roster_button {
-                        // U20b：名单面板右置后开合方向翻转——开=朝右扩（ChevronRightDouble），
-                        // 收=朝左缩（ChevronLeftDouble）。
+                        // U20e：名单面板回左栏，开合方向与左栏惯例一致——
+                        // 开=朝左收（ChevronLeftDouble），关=朝右扩（ChevronRightDouble）。
                         config.icon = if left_open {
-                            icons::Icon::ChevronRightDouble
-                        } else {
                             icons::Icon::ChevronLeftDouble
+                        } else {
+                            icons::Icon::ChevronRightDouble
                         };
                     }
                     if config.tooltip_keybinding.is_none() {

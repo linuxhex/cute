@@ -551,7 +551,7 @@ impl LeftPanelView {
             right_panel_view: None,
             working_directories_model,
             is_agent_management_view_open: false,
-            panel_position: super::PanelPosition::Right,
+            panel_position: super::PanelPosition::Left,
             roster_add_button_mouse_state: Default::default(),
             roster_query: RefCell::new(String::new()),
             roster_scroll_state: ClippedScrollStateHandle::default(),

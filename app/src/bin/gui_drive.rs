@@ -724,20 +724,20 @@ fn face_acceptance_case(ctx: &mut AppContext, window_id: cuteui::WindowId, rep: 
             ),
             None => None,
         };
-        // U20b 布局断言：面板右置后行锚点必须落在窗口右半（x > w/2）。
-        let panel_right = row_rect.is_some_and(|(rx, _, _, _)| rx > 720.);
-        if panel_right {
+        // U20e 布局断言：名单面板回左栏后行锚点必须落在窗口左半（x < w/2）。
+        let panel_left = row_rect.is_some_and(|(rx, _, _, _)| rx < 720.);
+        if panel_left {
             rep.ok(
                 "face panel side",
                 format!(
-                    "{tag}: 名单面板右置（行 x={:.0} > 720）",
+                    "{tag}: 名单面板在左栏（行 x={:.0} < 720）",
                     row_rect.unwrap().0
                 ),
             );
         } else {
             rep.fail(
                 "face panel side",
-                format!("{tag}: 名单面板未右置 rect={row_rect:?}"),
+                format!("{tag}: 名单面板未回左栏 rect={row_rect:?}"),
             );
         }
         match cells {
@@ -1893,8 +1893,8 @@ fn run_steps(
         "S12b toggle chain",
         "WorkspaceAction::ToggleLeftPanel 往返无 panic",
     );
-    // U20b 图标方向腿：名单面板右置后，右栏头行名单钮开=ChevronRightDouble、
-    // 关=ChevronLeftDouble（探针与渲染共用同一映射源）。
+    // U20e 图标方向腿：名单面板回左栏后，右栏头行名单钮开=ChevronLeftDouble（朝左收）、
+    // 关=ChevronRightDouble（朝左扩）（探针与渲染共用同一映射源）。
     {
         use cute_core::ui::Icon;
         let closed = cute::gui_drive_probe::probe_roster_toolbelt_icon(ctx, window_id);
@@ -1902,20 +1902,94 @@ fn run_steps(
         let open = cute::gui_drive_probe::probe_roster_toolbelt_icon(ctx, window_id);
         dispatch_ws(ctx, ws, WorkspaceAction::ToggleLeftPanel);
         let closed2 = cute::gui_drive_probe::probe_roster_toolbelt_icon(ctx, window_id);
-        if closed == Some(Icon::ChevronLeftDouble)
-            && open == Some(Icon::ChevronRightDouble)
-            && closed2 == Some(Icon::ChevronLeftDouble)
+        if closed == Some(Icon::ChevronRightDouble)
+            && open == Some(Icon::ChevronLeftDouble)
+            && closed2 == Some(Icon::ChevronRightDouble)
         {
             rep.ok(
-                "U20b toolbelt icon direction",
-                "名单钮右置换向：关=ChevronLeftDouble、开=ChevronRightDouble、往返稳定",
+                "U20e toolbelt icon direction",
+                "名单钮回左换向：关=ChevronRightDouble、开=ChevronLeftDouble、往返稳定",
             );
         } else {
             rep.fail(
-                "U20b toolbelt icon direction",
+                "U20e toolbelt icon direction",
                 format!("closed={closed:?} open={open:?} closed2={closed2:?}"),
             );
         }
+    }
+
+    // U20f 右栏对称侧开钮腿：开→收→开往返，图标映射与渲染同源
+    // （开=ChevronRightDouble 朝右收、关=ChevronLeftDouble 朝左扩）。
+    {
+        use cute_core::ui::Icon;
+        let side0 = cute::gui_drive_probe::probe_right_side_toggle_icon(ctx, window_id);
+        let was_open = side0 == Some(Icon::ChevronLeftDouble);
+        // 先归一到「关」态再测（右栏开合由前序用例遗留，状态不确定）。
+        if was_open {
+            dispatch_ws(ctx, ws, WorkspaceAction::ToggleRightPanel);
+        }
+        render_all(ctx, window_id, rep, "U20f open render");
+        let opn = cute::gui_drive_probe::probe_right_side_toggle_icon(ctx, window_id);
+        dispatch_ws(ctx, ws, WorkspaceAction::ToggleRightPanel);
+        let cls = cute::gui_drive_probe::probe_right_side_toggle_icon(ctx, window_id);
+        dispatch_ws(ctx, ws, WorkspaceAction::ToggleRightPanel);
+        let opn2 = cute::gui_drive_probe::probe_right_side_toggle_icon(ctx, window_id);
+        if opn == Some(Icon::ChevronRightDouble)
+            && cls == Some(Icon::ChevronLeftDouble)
+            && opn2 == Some(Icon::ChevronRightDouble)
+        {
+            rep.ok(
+                "U20f right side toggle",
+                "右栏侧开钮往返：开=ChevronRightDouble、关=ChevronLeftDouble、再开稳定",
+            );
+        } else {
+            rep.fail(
+                "U20f right side toggle",
+                format!("open={opn:?} closed={cls:?} open2={opn2:?}"),
+            );
+        }
+        // 归位：恢复进腿时的右栏开合态（三步后现处「开」）。
+        if !was_open {
+            dispatch_ws(ctx, ws, WorkspaceAction::ToggleRightPanel);
+        }
+    }
+
+    // U20e 布局证据腿：左栏展开时名单面板挂载点（＋ 钮锚点）必须落在窗口左半，
+    // 收起后锚点消失——证明确实回左渲染、开合闸仍在生效。
+    {
+        let ws_pg = ws.update(ctx, |w, _| w.active_tab_pane_group().clone());
+        let left_open = ws_pg.read(ctx, |pg, _| pg.left_panel_open);
+        if !left_open {
+            dispatch_ws(ctx, ws, WorkspaceAction::ToggleLeftPanel);
+        }
+        render_all(ctx, window_id, rep, "U20e layout leg");
+        let ab = cute::gui_drive_probe::probe_element_rect(ctx, window_id, "left_panel:add_button");
+        match ab {
+            Some((ax, _, _, _)) if ax < 720. => rep.ok(
+                "U20e roster on left",
+                format!("名单面板左置：add_button x={ax:.0} < 720"),
+            ),
+            other => rep.fail(
+                "U20e roster on left",
+                format!("左栏展开但 add_button rect={other:?}（未回左）"),
+            ),
+        }
+        dispatch_ws(ctx, ws, WorkspaceAction::ToggleLeftPanel);
+        cute::gui_drive_probe::probe_flush_effects(ctx);
+        render_all(ctx, window_id, rep, "U20e collapse reframe");
+        // 收起后 LeftPanelView 整体不挂载，SavePosition 锚点不再被「最后帧」刷新，
+        // element_position_by_id_at_last_frame 仍会返回陈旧矩形——改读 pane group 的
+        // left_panel_open 真值（与挂载闸同一判据）验证开合链真实落地。
+        let collapsed = ws_pg.read(ctx, |pg, _| !pg.left_panel_open);
+        if collapsed {
+            rep.ok(
+                "U20e roster collapse",
+                "收起判定生效（left_panel_open=false）",
+            );
+        } else {
+            rep.fail("U20e roster collapse", "收起后 left_panel_open 仍为 true");
+        }
+        dispatch_ws(ctx, ws, WorkspaceAction::ToggleLeftPanel);
     }
 
     // U21 角色 model 表单入口腿：新建流 SubmitCreate 被「必须先选 agent」闸拦

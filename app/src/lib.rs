@@ -1977,6 +1977,16 @@ pub mod gui_drive_probe {
         rp.read(ctx, |rp, app| rp.roster_toolbelt_icon_for_probe(app))
     }
 
+    /// U20f：右栏对称侧开钮当前图标（开合方向断言；映射源与渲染共用）。
+    #[doc(hidden)]
+    pub fn probe_right_side_toggle_icon(
+        ctx: &AppContext,
+        window_id: WindowId,
+    ) -> Option<cute_core::ui::Icon> {
+        let rp = right_panel_view(ctx, window_id)?;
+        rp.read(ctx, |rp, app| rp.side_toggle_icon_for_probe(app))
+    }
+
     /// 设置订阅链触发视图重算（镜像 CodeSettings 事件处理），回读工具排标签。
     pub fn refresh_left_toolbelt_labels(
         ctx: &mut AppContext,

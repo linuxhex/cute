@@ -311,3 +311,17 @@ cargo build -p cute   EXIT=0   Finished dev profile in 4m 57s   产物 target/de
 - **改动**（`app/src/ai/agent_group/persona.rs`，+29 行单文件）：`resolve` 命中带 model 的角色时按 harness 分支给可见说明——claude/openbot `log::info!`（随 ANTHROPIC_MODEL 生效）、其余 `log::warn!(model_notice)`（不消费、沿用现有模型设置）。通道判定 `channel_for_model` 与 `channel_for` 同表纪律（全仓唯一一份）；两条起会话路径共用 `resolve`，本地子 pane 零额外接线。
 - **不做**：把 role.model 强行灌进 `merged_config.model_id`——那会越过「CLI --model > 文件」的既有优先级、且 qoder/codex/cursor 根本不读该 env，属于造第二处模型真相。若要「角色强制换模型」是独立需求（需拍优先级语义）。
 - **验收证据（2026-12-02）**：实测默认套件 `188 lines, 0 failed` + FACE `223 lines, 0 failed`（/tmp/gd_u21e_d1.log、gd_u21e_f1.log，回归无破坏）；rustfmt --check EXIT=0；clippy stash 对拍 error 集合恒等、warning 文本集合 diff 为空。推演：种 model=gpt-4o-mini 的角色 → resolve(Claude) 走 info 分支、resolve(Qoder) 走 warn 分支（channel_for_model 表判据），无角色或 model 空均短路零 IO（既有结构未动）。
+
+## U20e 布局改判回退 + U20f 右栏对称侧开钮（2026-12-02，第十一轮）
+
+- **改判依据（用户原话）**：「完全搞错了，不是把现在的左侧放到右边」「是说的把以前的目标搞到右边」「另外就是侧开的按钮也要在右边有和左边一样」。U20b 把名单面板整体右置是误读；正确意图=**以前的目录内容**（ProjectExplorer 文件树）放右栏（该部分 U20a/U2b 已达成：Directory tab 挂共享 FileTreeView），**名单留左栏**，且右栏要有和左栏一样的侧开钮。
+- **U20e 改动**（view.rs / left_panel.rs / right_panel.rs）：
+  - `sync_panel_positions_from_config`：tools_position 恢复 chip 驱动（ToolsPanel∈left ⇒ Left）。
+  - 两条渲染路径（render_panels / render_banner_and_active_tab）：删左列循环的 ToolsPanel skip 与右列显式挂载块。
+  - `render_config_panel` ToolsPanel 臂恢复 master 形态（left_panel_open+非 mobile 才挂 LeftPanelView）。
+  - `LeftPanelView` 构造默认 panel_position=Left（drag bar 自动回右侧）。
+  - 右栏头行名单钮方向随回左翻正：开=ChevronLeftDouble（朝左收）、关=ChevronRightDouble；探针 `roster_toolbelt_icon_for_probe` 同步。
+- **U20f 改动**（right_panel.rs / lib.rs）：`render_tab_header` 关闭钮左侧新增对称侧开钮（`render_side_toggle_button`，X 同款 icon_button_with_color 链）——开=ChevronRightDouble（朝右收）、关=ChevronLeftDouble（朝左扩），dispatch `WorkspaceAction::ToggleRightPanel`，tooltip 吃 `workspace:toggle_right_panel` 键位显示；收起后由 header 右栏按钮（ChevronLeft/Right）唤回，左右两侧均有入口。探针 `side_toggle_icon_for_probe` 与渲染共用映射源。
+- **驱动腿**：`face panel side` 断言翻正（行锚点 x<720，实测 x=11）；`U20e toolbelt icon direction`（回左换向往返）；`U20f right side toggle`（先归一到关态再开→收→开三步，判定后恢复现场）；`U20e roster on left` + `U20e roster collapse`（收起判定读 pane group left_panel_open 真值——SavePosition 锚点在视图不挂载时返回陈旧矩形，不可作收起判据，此为本轮踩坑记录）。
+- **验收证据（2026-12-02）**：默认套件 `197 lines, 0 failed`、FACE `232 lines, 0 failed`（rustfmt 后复跑各一次仍全绿）；clippy stash 对拍 warning/error 集合与基线 diff 为空（清掉一个自造 dead_code 后恒等）；构建 EXIT=0。推演：chip 配置默认 DEFAULT_LEFT 含 ToolsPanel ⇒ 两渲染路径都经 render_config_panel 挂左列、方位=Left、margin/dragbar 随 PanelPosition 自适应；mobile 与收起态维持不挂载闸。
+- **按授权自行决定的事项（M016）**：① 「以前的目标搞到右边」中目录树部分判定已由 Directory tab 满足、不再动右栏目录——依据=右栏现挂共享 FileTreeView，若用户指的是别的落点可再调；② U20f 按钮 tooltip 文案「切换右侧面板」自拟，一行可改；③ 收起态判据从锚点矩形改为 pane-group 真值（锚点陈旧性是平台行为，非本次引入）。
