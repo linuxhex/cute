@@ -3586,6 +3586,7 @@ fn run_steps(
             use cute::gui_drive_probe as gp;
             use cute::report_if_error;
             use cute::settings::{active_theme_kind, ThemeSettings};
+            use cute::workspace::tab_settings::TabSettings;
             use cuteui::SingletonEntity as _;
             use settings::Setting as _;
             let settings = ThemeSettings::handle(ctx);
@@ -3633,6 +3634,27 @@ fn run_steps(
                     format!(
                         "anchor={anchor_ok} flip={flip_ok}({kind0:?}->{k1:?}->{k2:?}) click={click_flip} rect={rect:?}"
                     ),
+                );
+            }
+            // T1b 双渲染路径一致性：横排（render_banner_and_active_tab）与竖排
+            // （render_panels）是两条独立挂载链，都经 add_configurable_right_side_
+            // tab_bar_controls 消费 DEFAULT_RIGHT。上面主腿跑在默认（横排）态；这里切
+            // 竖排重建一帧，坐实钮在第二条链上同样渲染进场景（h>0），避免只在一条路径
+            // 验过、另一条漏挂。现场兜底：出腿恢复原 use_vertical_tabs 值。
+            let vt0 = *TabSettings::as_ref(ctx).use_vertical_tabs;
+            let _ = gp::set_use_vertical_tabs_for_probe(ctx, true);
+            render_all(ctx, window_id, rep, "T1b vertical render");
+            let v_rect = gp::probe_element_rect(ctx, window_id, "workspace:theme_toggle_button");
+            let _ = gp::set_use_vertical_tabs_for_probe(ctx, vt0);
+            if v_rect.is_some_and(|(_, _, _, h)| h > 0.0) {
+                rep.ok(
+                    "T1b theme toggle vertical path",
+                    format!("竖排下钮锚点在场 rect={v_rect:?}"),
+                );
+            } else {
+                rep.fail(
+                    "T1b theme toggle vertical path",
+                    format!("竖排下钮锚点缺失 rect={v_rect:?}（第二条挂载链未渲染？）"),
                 );
             }
         }
