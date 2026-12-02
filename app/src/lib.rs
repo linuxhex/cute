@@ -2434,6 +2434,26 @@ pub mod gui_drive_probe {
         Some(lp.read(ctx, |lp, app| lp.probe_role_form_text(app)))
     }
 
+    /// headless 驱动写入：把角色「模型」行缓冲整体设为给定文本（U21 验收腿）。
+    #[doc(hidden)]
+    pub fn set_role_model_form(
+        ctx: &mut AppContext,
+        window_id: WindowId,
+        text: &str,
+    ) -> Option<bool> {
+        let lp = left_panel_view(ctx, window_id)?;
+        let text = text.to_string();
+        lp.update(ctx, move |lp, cx| lp.set_role_model_text(&text, cx));
+        Some(true)
+    }
+
+    /// headless 驱动读取：角色「模型」行当前缓冲（U21 验收腿）。
+    #[doc(hidden)]
+    pub fn probe_role_model_form(ctx: &AppContext, window_id: WindowId) -> Option<String> {
+        let lp = left_panel_view(ctx, window_id)?;
+        Some(lp.read(ctx, |lp, app| lp.probe_role_model_text(app)))
+    }
+
     /// headless 驱动读取：群表单当前缓冲文本（群名/目录）。
     #[doc(hidden)]
     pub fn probe_group_form_text(
@@ -2562,7 +2582,9 @@ pub mod gui_drive_probe {
         cute_agent_group::groups_file::write_group_file(&dir, &group).ok()
     }
 
-    /// headless 驱动探测：某群当前成员键列表（文件真值；走 AppContext 数据目录）。
+    /// headless 驱动探测：某群当前成员键列表（文件真值）。
+    /// 注：数据目录取的是 `cute_core::paths::data_dir()` 全局函数（工程内仅此一个
+    /// data_dir，无按 ctx 通道），`ctx` 参数保留以统一探针签名。
     #[doc(hidden)]
     pub fn probe_group_members(_ctx: &AppContext, group_id: &str) -> Option<Vec<String>> {
         let dir = crate::ai::agent_group::groups_dir();
@@ -3348,6 +3370,19 @@ pub mod gui_drive_probe {
             .map(|r| r.id.as_str().to_owned())?;
         log::info!("seed 角色 short={short} path={}", path.display());
         Some((short, path))
+    }
+
+    /// headless 驱动探测：磁盘角色档的模型名真值（按名字查；无档=None，
+    /// 有档未设模型=Some(None)）。U21 model 表单入口验收腿用。
+    #[doc(hidden)]
+    pub fn probe_role_model_on_disk(name: &str) -> Option<Option<String>> {
+        let dir = crate::ai::agent_group::roles_dir();
+        let outcome = cute_agent_group::roles_file::load_roles_dir(&dir);
+        outcome
+            .roles
+            .into_iter()
+            .find(|r| r.name == name)
+            .map(|r| r.model)
     }
 
     pub fn right_panel_action(

@@ -290,3 +290,17 @@ cargo build -p cute   EXIT=0   Finished dev profile in 4m 57s   产物 target/de
 - **验收坐标自适应（禁止篡改锚点的替代路径）**：拼脸脸区断言从写死像素格升级为**行锚点矩形 + 场景图片条带计数**——`render_roster_row` 加 SavePosition 行锚点（`left_panel:roster_row:{id}`），lib.rs 新增 `probe_scene_images_in_band`（真实 paint 产物几何核对，判据 min(成员数,4) 不变）；旧 `face_cell_coverage` 删除。新增两条真链腿：FACE `face panel side`（行 rect.x > 720，5 case 全过）+ 默认 `U20b toolbelt icon direction`（ToggleLeftPanel 真动作链往返，图标 关→开→关 三段断言）。
 - **验收证据（2026-12-01）**：默认回归 `RESULT summary: 180 lines, 0 failed` 四次（迁移后首跑 d2、加图标腿 d3、rustfmt 重建 d4、clippy stash 往返复验 d5，日志 /tmp/gd_u20b_d*.log）；FACE `215 lines, 0 failed` 两次（f4/f5），`✓ face imgcount: n1..n5badge 脸区图片格 1/2/3/4/4`（行锚点 rect=(1218.6,82,210.4,78)，来源 /tmp/gd_u20b_f5.log）；PNG 像素对账：/tmp/face_n4.png 右带脸非黑 2228 vs 左带 80（PIL 回读，脸纹理确在右侧）；S16 add-button rect=(1218.6,39,28,28)（原 x≈11）点击腿仍全绿。rustfmt 五文件零 diff；clippy stash 对拍 error 27=27、warning 集合 diff 为空。
 - **按授权自行决定的事项（M016）**：① roster 顶栏收起 X 保留未删——它是面板唯一收起入口，删净会让面板无法关闭，判定归后续「tab bar 统一收起钮」需求；依据=用户原话列举的是「搜索框还有别的图案 x号等」中顶栏装饰部分，收起功能本身仍需可达。② tab bar Menu 钮（竖排页签模式=Tabs panel 开关）未换向——该钮控制的是页签列（仍在左），与名单无关；若用户指的是它，回滚成本一行。③ GlobalSearch 视图随面板整体右置（「全部放到右边」字面执行）。④ wasm 移动端 overlay 方位未动（本体验收在 macOS 桌面）。
+
+## U20c/U20d 清理 + U21 角色 model 表单入口（2026-12-02，第十轮）
+
+- **U20c 目标**：删净 U20a 遗留的 `roster_filter_editor` 死字段（构造 + Edited 订阅 + 结构体字段，`left_panel.rs`）。渲染期过滤链（`roster_query` → needle 短路）不动；`set_roster_query_for_probe` 加 `#[cfg(feature = "gui_drive")]`（非 driver 构建无消费者，消除 dead_code 警告）。
+- **U20d 结论（改判）**：「probe_group_members 走 AppContext 数据目录」不成立——全工程只有一个全局 `cute_core::paths::data_dir()`（无按 ctx 通道，seed 侧本就同源调用），headless 与真实 app 取数同径、无行为差异。收口为注释如实化（lib.rs:2565 起），不改取数逻辑。
+- **U21 目标**（changes.md:225 遗留清单点名「`Role.model` 无表单入口」）：契约层 `model: Option<String>`（MODEL_NAME_MAX=120）+ 载体序列化（roles_file `model:` 键）+ 注入消费链均已有真值，补 UI 填入口。
+- **U21 改动点**：
+  - `contract.rs`：新增 `Role::set_model(Option<String>)`（None=清除；沿用现值语义由调用方控制；载体写侧换行/冒号校验不复制，落盘失败自会可见拒绝）。
+  - `left_panel.rs`：新建/改名角色表单补「模型（可留空）」行（存量 `line_field` 法，插在描述与人设之间）；提交链新建=`NonEmpty→Some`、改名=留空沿用/set_model 契约失败可见拒；改名弹层预填现值；`clear_role_fields` 纳入新编辑器；探针 `probe_role_model_text`/`set_role_model_text`。
+  - `lib.rs`：驱动包装 `set_role_model_form`/`probe_role_model_form`/`probe_role_model_on_disk`（磁盘档真值回读）。
+  - `caps_check.rs`：3b 段 model 边界 6 用例（正常收/120 收/121 create 拒/121 set 拒且不换现值/None 清除）。
+  - `gui_drive.rs`：两条真链腿——`U21 role model entry`（种无 model 角色 → OpenRename 预填空 → 写入 gpt-4o-mini → SubmitCreate → 磁盘回读 Some(Some(..))）+ `U21 role model keep-empty`（再开弹层预填保真 → 直接提交 → 现值不被清空）。注：新建流 SubmitCreate 被「必须先选 agent」闸拦（S6k 已证），验收走改名链形态覆盖同一 set/校验/落盘代码路径。
+- **验收证据（2026-12-02）**：默认回归 `RESULT summary: 188 lines, 0 failed` 两次（/tmp/gd_u21_d1.log、清掉冗余 import 重建后复跑 /tmp/gd_u21_d2.log），FACE `223 lines, 0 failed` 两次（gd_u21_f1/f2）；`✓ U21 role model entry: 预填空 + 提交落盘：model=Some(Some("gpt-4o-mini"))`、`✓ U21 role model keep-empty: 预填保真 + 提交沿用现值`（gd_u21_d2.log）。caps_check 111 PASS / 0 FAIL EXIT=0（原 105 + 新 6）；clippy `-p cute_agent_group -- -D warnings` EXIT=0；rustfmt 五文件零 diff；clippy `-p cute --features gui_drive` stash 对拍 error 集合恒等（27=27）、warning 文本集合与基线 diff 为空。
+- **按授权自行决定的事项（M016）**：① U20d 判定为「注释如实化」而非改逻辑——依据=全工程 data_dir 唯一全局函数、ctx 通道不存在，改签名属凭空造第二处真相；可怎么纠=若未来引入 per-app data_dir，探针随 seed 一起切。② model 行 placeholder 文案「模型名（可留空，如 gpt-4o）」自拟；可怎么纠=一行改字。③ 改名分支里模型「留空=沿用现值」对齐人设既有语义（用户没说清时的保守解读）；若要「留空=清除」改 set_model(None) 一行。

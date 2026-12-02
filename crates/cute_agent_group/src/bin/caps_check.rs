@@ -204,6 +204,43 @@ fn main() {
         format!("id {:?} → {:?}", id_before, role.id),
     );
 
+    // --- 3b. 模型名边界（set_model：表单入口与 create 共用同一闸） ----------
+    let model_ok = role.set_model(Some("gpt-4o".into()));
+    r.check(
+        "模型名 set_model 正常值收",
+        model_ok.is_ok() && role.model.as_deref() == Some("gpt-4o"),
+        format!("{:?}", model_ok.as_ref().err()),
+    );
+    let model120 = role.set_model(Some("m".repeat(120)));
+    r.check(
+        "模型名 120 字收",
+        model120.is_ok(),
+        format!("{:?}", model120.as_ref().err()),
+    );
+    let model_over = Role::create(NewRole {
+        name: "ok".into(),
+        description: "x".into(),
+        persona: "x".into(),
+        model: Some("m".repeat(121)),
+        color: RoleColor::Red,
+        builtin: false,
+    });
+    r.check_rejected("模型名 121 字拒（create 侧）", model_over);
+    let model_touch = role.model.clone();
+    let model_over_set = role.set_model(Some("m".repeat(121)));
+    r.check_rejected("模型名 121 字拒（set_model 侧）", model_over_set);
+    r.check(
+        "set_model 越界被拒不换现值",
+        role.model == model_touch,
+        format!("现值 {:?}", role.model),
+    );
+    role.set_model(None).expect("清除模型名应成功");
+    r.check(
+        "set_model(None) 清除生效",
+        role.model.is_none(),
+        format!("残留 {:?}", role.model),
+    );
+
     // --- 4/5. 群成员与改名 --------------------------------------------------
     let mut group = Group::new("工作群", "/tmp/one").expect("建群应成功");
     let group_id_before = group.id.clone();

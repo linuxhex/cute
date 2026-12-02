@@ -1918,6 +1918,96 @@ fn run_steps(
         }
     }
 
+    // U21 角色 model 表单入口腿：新建流 SubmitCreate 被「必须先选 agent」闸拦
+    // （S6k 已证），走改名链形态——种无 model 角色 → OpenRename 预填 → 模型行
+    // 写入 → SubmitCreate → 磁盘档 model 真值回读；再验留空提交=沿用现值。
+    {
+        let seed = cute::gui_drive_probe::seed_role_on_disk(
+            "gui驱动角色U21",
+            "驱动验收用",
+            "你是驱动验收用的临时角色。",
+        );
+        if let Some((rid, path)) = seed.as_ref() {
+            let rid = rid.clone();
+            let path = path.clone();
+            cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+            render_all(ctx, window_id, rep, "U21 seed render");
+            lp_action(
+                ctx,
+                window_id,
+                LeftAction::ShowRowMenu {
+                    id: rid.clone(),
+                    position: Vector2F::new(140., 80.),
+                },
+            );
+            lp_action(ctx, window_id, LeftAction::OpenRename(rid.clone()));
+            let prefill_empty =
+                cute::gui_drive_probe::probe_role_model_form(ctx, window_id) == Some(String::new());
+            let _ = cute::gui_drive_probe::set_role_model_form(ctx, window_id, "gpt-4o-mini");
+            lp_action(ctx, window_id, LeftAction::SubmitCreate);
+            render_all(ctx, window_id, rep, "U21 submit render");
+            let truth = cute::gui_drive_probe::probe_role_model_on_disk("gui驱动角色U21");
+            if prefill_empty && truth.as_ref().and_then(|t| t.as_deref()) == Some("gpt-4o-mini") {
+                rep.ok(
+                    "U21 role model entry",
+                    format!("预填空 + 提交落盘：model={truth:?}"),
+                );
+            } else {
+                rep.fail(
+                    "U21 role model entry",
+                    format!("prefill_empty={prefill_empty} truth={truth:?}"),
+                );
+            }
+            // 对照腿：改名弹层模型行预填现值，直接提交（留空分支不该清空已设模型）。
+            lp_action(
+                ctx,
+                window_id,
+                LeftAction::ShowRowMenu {
+                    id: rid.clone(),
+                    position: Vector2F::new(140., 80.),
+                },
+            );
+            lp_action(ctx, window_id, LeftAction::OpenRename(rid.clone()));
+            let kept_prefill = cute::gui_drive_probe::probe_role_model_form(ctx, window_id)
+                == Some("gpt-4o-mini".to_string());
+            lp_action(ctx, window_id, LeftAction::SubmitCreate);
+            render_all(ctx, window_id, rep, "U21 keep render");
+            let kept = cute::gui_drive_probe::probe_role_model_on_disk("gui驱动角色U21");
+            if kept_prefill && kept.as_ref().and_then(|t| t.as_deref()) == Some("gpt-4o-mini") {
+                rep.ok(
+                    "U21 role model keep-empty",
+                    format!("预填保真 + 提交沿用现值：model={kept:?}"),
+                );
+            } else {
+                rep.fail(
+                    "U21 role model keep-empty",
+                    format!("prefill={kept_prefill} kept={kept:?}"),
+                );
+            }
+            let _ = std::fs::remove_file(&path);
+            let dir = cute_core::paths::data_dir()
+                .join("agent_group")
+                .join("roles");
+            if let Ok(rd) = std::fs::read_dir(&dir) {
+                for e in rd.filter_map(|e| e.ok()) {
+                    let fname = e.file_name().to_string_lossy().to_string();
+                    if fname.contains("--")
+                        && rid.chars().take(8).collect::<String>().as_str()
+                            == fname
+                                .split("--")
+                                .nth(1)
+                                .unwrap_or("")
+                                .trim_end_matches(".md")
+                    {
+                        let _ = std::fs::remove_file(e.path());
+                    }
+                }
+            }
+        } else {
+            rep.fail("U21 role model entry", format!("seed={seed:?}"));
+        }
+    }
+
     // S13 waiting 计数（真链版）：种 Blocked 会话 → 强制采样链 → 组头「等你处理」
     // 与模型侧直算对账。验证 waiting 不是只活在 override map：waiting 走的是
     // CLIAgentSessionsModel 的会话状态（Blocked→Waiting mood），未读走 paint 采样真分支。

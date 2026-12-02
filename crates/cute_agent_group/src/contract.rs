@@ -287,6 +287,17 @@ impl Role {
         Ok(())
     }
 
+    /// 设模型名（`None` = 清除）。载体写侧另有「不能含换行或冒号」校验
+    /// （roles_file.rs），这里不复制——落盘失败会以可见原因被拒。
+    pub fn set_model(&mut self, model: Option<String>) -> Result<(), ContractError> {
+        if let Some(model) = model.as_deref() {
+            check_len("模型名", model, MODEL_NAME_MAX)?;
+        }
+        self.model = model;
+        self.updated_at = now_millis();
+        Ok(())
+    }
+
     /// 换身份色。**身份色给 logo，不随会话状态染色**（已拍板的视觉纪律）。
     pub fn set_color(&mut self, color: RoleColor) {
         self.color = color;

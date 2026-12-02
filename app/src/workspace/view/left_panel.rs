@@ -33,7 +33,7 @@ use crate::code::buffer_location::LocalOrRemotePath;
 #[cfg(feature = "local_fs")]
 use crate::code::file_tree::FileTreeView;
 use crate::coding_panel_enablement_state::CodingPanelEnablementState;
-use crate::editor::{EditorOptions, EditorView, Event as EditorEvent, TextOptions};
+use crate::editor::{EditorOptions, EditorView, TextOptions};
 use crate::local_storage_types::{MAX_SIDEBAR_WIDTH_RATIO, MIN_SIDEBAR_WIDTH};
 use crate::pane_group::pane::view::header::components::HEADER_EDGE_PADDING;
 use crate::pane_group::pane::view::header::PANE_HEADER_HEIGHT;
@@ -262,8 +262,6 @@ pub struct LeftPanelView {
     working_directories_model: ModelHandle<WorkingDirectoriesModel>,
     is_agent_management_view_open: bool,
     panel_position: super::PanelPosition,
-    /// 名单搜索行（panel ob-searchrow）：单行输入 + ＋ 新建按钮。
-    roster_filter_editor: ViewHandle<EditorView>,
     roster_add_button_mouse_state: MouseStateHandle,
     /// 当前过滤词，随输入实时刷新；`render(&self)` 只读故用 RefCell 内部可变。
     roster_query: RefCell<String>,
@@ -309,6 +307,7 @@ pub struct LeftPanelView {
     role_name_editor: RefCell<Option<ViewHandle<EditorView>>>,
     role_desc_editor: RefCell<Option<ViewHandle<EditorView>>>,
     role_persona_editor: RefCell<Option<ViewHandle<EditorView>>>,
+    role_model_editor: RefCell<Option<ViewHandle<EditorView>>>,
     group_name_editor: RefCell<Option<ViewHandle<EditorView>>>,
     group_cwd_editor: RefCell<Option<ViewHandle<EditorView>>>,
     /// 群加人：可选 agent 的勾选集合（键为 `to_serialized_name`）。
@@ -544,30 +543,6 @@ impl LeftPanelView {
             },
         );
 
-        let roster_filter_editor = ctx.add_typed_action_view(|ctx| {
-            let appearance = Appearance::as_ref(ctx);
-            let options = EditorOptions {
-                text: TextOptions::ui_text(Some(14.), appearance),
-                select_all_on_focus: true,
-                clear_selections_on_blur: true,
-                autogrow: true,
-                single_line: true,
-                ..Default::default()
-            };
-            let mut editor = EditorView::new(options, ctx);
-            editor.set_placeholder_text("搜索", ctx);
-            editor
-        });
-        ctx.subscribe_to_view(&roster_filter_editor, |me, _, event, ctx| {
-            if matches!(event, EditorEvent::Edited(_)) {
-                let text = me
-                    .roster_filter_editor
-                    .read(ctx, |ed, ctx| ed.buffer_text(ctx));
-                *me.roster_query.borrow_mut() = text;
-                ctx.notify();
-            }
-        });
-
         let mut view = Self {
             resizable_state_handle,
             active_view: active_view_state::new(active_view),
@@ -577,7 +552,6 @@ impl LeftPanelView {
             working_directories_model,
             is_agent_management_view_open: false,
             panel_position: super::PanelPosition::Right,
-            roster_filter_editor,
             roster_add_button_mouse_state: Default::default(),
             roster_query: RefCell::new(String::new()),
             roster_scroll_state: ClippedScrollStateHandle::default(),
@@ -600,6 +574,7 @@ impl LeftPanelView {
             selected_agent: RefCell::new(None),
             role_name_editor: RefCell::new(None),
             role_desc_editor: RefCell::new(None),
+            role_model_editor: RefCell::new(None),
             role_persona_editor: RefCell::new(None),
             group_name_editor: RefCell::new(None),
             group_cwd_editor: RefCell::new(None),
@@ -1081,6 +1056,7 @@ impl LeftPanelView {
 
     /// headless 驱动探测：直接设搜索词（渲染期过滤的唯一消费点），让名单只剩目标行。
     /// U20 后顶栏不再挂搜索输入视图，但渲染期过滤链仍是唯一真源，probe 保留。
+    #[cfg(feature = "gui_drive")]
     #[doc(hidden)]
     pub fn set_roster_query_for_probe(&mut self, query: &str, ctx: &mut cuteui::ViewContext<Self>) {
         *self.roster_query.borrow_mut() = query.to_string();
@@ -1553,6 +1529,10 @@ impl LeftPanelView {
                     let handle = line_field(ctx, "一句话说明这个角色干什么、盯什么");
                     *self.role_desc_editor.borrow_mut() = Some(handle);
                 }
+                if self.role_model_editor.borrow().is_none() {
+                    let handle = line_field(ctx, "模型名（可留空，如 gpt-4o）");
+                    *self.role_model_editor.borrow_mut() = Some(handle);
+                }
                 if self.role_persona_editor.borrow().is_none() {
                     let handle = ctx.add_typed_action_view(|ctx| {
                         let appearance = Appearance::as_ref(ctx);
@@ -1621,6 +1601,12 @@ impl LeftPanelView {
             .as_ref()
             .map(|h| h.read(ctx, |ed, app| ed.buffer_text(app)))
             .unwrap_or_default();
+        let model = self
+            .role_model_editor
+            .borrow()
+            .as_ref()
+            .map(|h| h.read(ctx, |ed, app| ed.buffer_text(app)))
+            .unwrap_or_default();
         // 改名模式：名字必填（契约校验），人设允许留空（set_persona 在改名分支内
         // 自行判空跳过）；新建模式：名字与人设都不能为空。
         let renaming = self.rename_target.borrow().is_some();
@@ -1680,6 +1666,14 @@ impl LeftPanelView {
                     role.description = description.trim().to_owned();
                 }
             }
+            // 模型名留空 = 沿用现值（改名不该把已设的模型清空）；填了才 set。
+            if !model.trim().is_empty() {
+                if let Err(e) = role.set_model(Some(model.trim().to_owned())) {
+                    log::warn!("改模型契约校验失败：{e}");
+                    ctx.notify();
+                    return;
+                }
+            }
             if let Some(color) = *self.role_color.borrow() {
                 role.set_color(color);
             }
@@ -1719,7 +1713,7 @@ impl LeftPanelView {
             name: name.trim().to_owned(),
             description: description.trim().to_owned(),
             persona: persona.trim().to_owned(),
-            model: None,
+            model: (!model.trim().is_empty()).then(|| model.trim().to_owned()),
             color,
             builtin: true,
         }) {
@@ -1887,6 +1881,7 @@ impl LeftPanelView {
         for slot in [
             &self.role_name_editor,
             &self.role_desc_editor,
+            &self.role_model_editor,
             &self.role_persona_editor,
         ] {
             if let Some(handle) = slot.borrow().as_ref() {
@@ -2845,6 +2840,9 @@ impl LeftPanelView {
             self.set_save_label("保存改名", ctx);
             self.prefill_editor(&self.role_name_editor, &role.name, ctx);
             self.prefill_editor(&self.role_desc_editor, &role.description, ctx);
+            if let Some(model) = role.model.as_deref() {
+                self.prefill_editor(&self.role_model_editor, model, ctx);
+            }
             self.prefill_editor(&self.role_persona_editor, &role.persona, ctx);
             self.request_create_overlay(ctx);
             ctx.notify();
@@ -3051,6 +3049,16 @@ impl LeftPanelView {
         )
     }
 
+    /// 驱动探测：角色「模型」行当前缓冲（U21 model 表单入口验收腿用）。
+    #[doc(hidden)]
+    pub fn probe_role_model_text(&self, app: &cuteui::AppContext) -> String {
+        self.role_model_editor
+            .borrow()
+            .as_ref()
+            .map(|h| h.read(app, |ed, ctx| ed.buffer_text(ctx)))
+            .unwrap_or_default()
+    }
+
     /// 驱动探测：群表单（群名, 目录）当前缓冲。编辑器未建 → 空串。
     #[doc(hidden)]
     pub fn probe_group_form_text(&self, app: &cuteui::AppContext) -> (String, String) {
@@ -3083,6 +3091,15 @@ impl LeftPanelView {
     #[doc(hidden)]
     pub fn set_role_persona_text(&mut self, text: &str, ctx: &mut ViewContext<Self>) {
         if let Some(handle) = self.role_persona_editor.borrow().clone() {
+            let text = text.to_string();
+            handle.update(ctx, move |ed, ed_ctx| ed.set_buffer_text(&text, ed_ctx));
+        }
+    }
+
+    /// 驱动写入：整体替换角色「模型」行缓冲（U21 model 表单入口验收腿用）。
+    #[doc(hidden)]
+    pub fn set_role_model_text(&mut self, text: &str, ctx: &mut ViewContext<Self>) {
+        if let Some(handle) = self.role_model_editor.borrow().clone() {
             let text = text.to_string();
             handle.update(ctx, move |ed, ed_ctx| ed.set_buffer_text(&text, ed_ctx));
         }
@@ -4837,10 +4854,12 @@ impl LeftPanelView {
         };
         let name = self.role_name_editor.borrow().clone();
         let desc = self.role_desc_editor.borrow().clone();
+        let model = self.role_model_editor.borrow().clone();
         let persona = self.role_persona_editor.borrow().clone();
-        if let (Some(name), Some(desc), Some(persona)) = (name, desc, persona) {
+        if let (Some(name), Some(desc), Some(model), Some(persona)) = (name, desc, model, persona) {
             out.push(field("角色名", &name, FORM_FIELD_HEIGHT));
             out.push(field("能力描述（可留空）", &desc, FORM_FIELD_HEIGHT));
+            out.push(field("模型（可留空）", &model, FORM_FIELD_HEIGHT));
             out.push(field("人设正文", &persona, FORM_TEXTAREA_HEIGHT));
         }
         // 颜色 chip（panel chips + role-dot）：默认随机、点选改色。
