@@ -1389,10 +1389,10 @@ impl LeftPanelView {
         self.task_expanded.borrow().contains(task_id)
     }
 
-    /// headless 驱动（U24）：任务卡按钮 hit-test——对 `render_group_tasks` 新建元素树按
-    /// 「标题行 + 按钮字面值」配对跑 dispatch 链同构下探，命中返回钮所在层矩形
-    /// (x, y, w, h)。构造期无 layout → None（环境事实；paint 后缓存树二次 render 不重跑
-    /// 子闭包、文本通道为空，本轮实测坐实）。
+    /// headless 驱动（U24/U25）：任务卡按钮 hit-test——对 `render_group_tasks` 新建元素树按
+    /// 「标题行 + 展开钮字面」配对判命中，再按 `{标题}\n{步进词}` 占位行定位步进钮所在层
+    /// 取矩形。构造期无 layout → 矩形 None（环境事实；Hoverable builder 闭包不重跑、钮字面
+    /// 不进文本通道，U24 实测坐实）；未命中 → (false, None)。
     #[cfg(feature = "gui_drive")]
     #[doc(hidden)]
     pub fn probe_task_button_rect(
@@ -1401,16 +1401,38 @@ impl LeftPanelView {
         task_title: &str,
         button_text: &str,
         ctx: &cuteui::AppContext,
-    ) -> Option<(f32, f32, f32, f32)> {
-        let needle = format!("{task_title}\n{button_text}");
+    ) -> ButtonProbeRect {
         let (board, errors) = self.tasks_cached_fresh(true);
         let appearance = Appearance::as_ref(ctx);
         let mut root = render_group_tasks(self, &board, &errors, group_id, appearance, None);
-        if !visit_task_buttons(root.as_mut(), &needle) {
-            return None;
+        if !detail_pair_hit(
+            &root.debug_text_content().unwrap_or_default(),
+            task_title,
+            button_text,
+        ) {
+            return (false, None);
         }
-        let (o, s) = (root.origin()?, root.size()?);
-        Some((o.x(), o.y(), s.x(), s.y()))
+        // 步进钮占位在展开钮之前：按「标题\n步进词」最浅元素即步进钮所在行层。
+        let step_word = match board
+            .tasks_in_group(&cute_agent_group::GroupId::from_raw(group_id))
+            .iter()
+            .find(|t| t.title == task_title)
+            .map(|t| t.status)
+        {
+            Some(cute_agent_group::TaskStatus::Pending) => "推进",
+            Some(cute_agent_group::TaskStatus::InProgress) => "完成",
+            Some(cute_agent_group::TaskStatus::Completed) => "重开",
+            _ => return (true, None),
+        };
+        let step_needle = format!("{task_title}\n{step_word}");
+        if !visit_task_buttons(root.as_mut(), &step_needle) {
+            return (true, None);
+        }
+        let rect = match (root.origin(), root.size()) {
+            (Some(o), Some(s)) => Some((o.x(), o.y(), s.x(), s.y())),
+            _ => None,
+        };
+        (true, rect)
     }
 
     /// U12 复查补强：展开区元素级断言——直接调**真实渲染函数体**（判读零复制，口径同
@@ -3557,25 +3579,30 @@ fn render_group_tasks(
                 let step_state: MouseStateHandle = Default::default();
                 let id = task.id.as_str().to_string();
                 row.add_child(Shrinkable::new(1., Empty::new().finish()).finish());
-                row.add_child(
-                    Hoverable::new(step_state, move |state| {
-                        Text::new(word, font, 11.)
-                            .with_color(if state.is_hovered() {
-                                theme.foreground().into_solid()
-                            } else {
-                                head_color
-                            })
-                            .finish()
-                    })
-                    .with_cursor(Cursor::PointingHand)
-                    .on_click(move |ctx, _, _| {
-                        ctx.dispatch_typed_action(LeftPanelAction::TaskStatusStep {
-                            task_id: id.clone(),
-                            next,
-                        });
-                    })
-                    .finish(),
-                );
+                #[cfg_attr(not(feature = "gui_drive"), allow(unused_mut))]
+                let mut step_btn = Hoverable::new(step_state, move |state| {
+                    Text::new(word, font, 11.)
+                        .with_color(if state.is_hovered() {
+                            theme.foreground().into_solid()
+                        } else {
+                            head_color
+                        })
+                        .finish()
+                })
+                .with_cursor(Cursor::PointingHand)
+                .on_click(move |ctx, _, _| {
+                    ctx.dispatch_typed_action(LeftPanelAction::TaskStatusStep {
+                        task_id: id.clone(),
+                        next,
+                    });
+                })
+                .finish();
+                // U25：按钮锚点（post-paint 几何/点击定位；word 克隆仅供锚点 id，不进闭包）。
+                #[cfg(feature = "gui_drive")]
+                {
+                    step_btn = anchor_task_button(step_btn, task.id.as_str(), word);
+                }
+                row.add_child(step_btn);
             }
             // U12 展开钮：有详情/出边/入边任一才画（无能力不画控件）。
             let has_more = !task.detail.trim().is_empty()
@@ -3585,22 +3612,27 @@ fn render_group_tasks(
                 let dstate: MouseStateHandle = Default::default();
                 let did = task.id.as_str().to_string();
                 let dword = if expanded { "收起" } else { "详情" };
-                row.add_child(
-                    Hoverable::new(dstate, move |s| {
-                        Text::new(dword, font, 11.)
-                            .with_color(if s.is_hovered() {
-                                theme.foreground().into_solid()
-                            } else {
-                                head_color
-                            })
-                            .finish()
-                    })
-                    .with_cursor(Cursor::PointingHand)
-                    .on_click(move |ctx, _, _| {
-                        ctx.dispatch_typed_action(LeftPanelAction::TaskToggleDetail(did.clone()));
-                    })
-                    .finish(),
-                );
+                #[cfg_attr(not(feature = "gui_drive"), allow(unused_mut))]
+                let mut detail_btn = Hoverable::new(dstate, move |s| {
+                    Text::new(dword, font, 11.)
+                        .with_color(if s.is_hovered() {
+                            theme.foreground().into_solid()
+                        } else {
+                            head_color
+                        })
+                        .finish()
+                })
+                .with_cursor(Cursor::PointingHand)
+                .on_click(move |ctx, _, _| {
+                    ctx.dispatch_typed_action(LeftPanelAction::TaskToggleDetail(did.clone()));
+                })
+                .finish();
+                // U25：展开钮锚点（同 step_btn 口径）。
+                #[cfg(feature = "gui_drive")]
+                {
+                    detail_btn = anchor_task_button(detail_btn, task.id.as_str(), dword);
+                }
+                row.add_child(detail_btn);
             }
             row.with_main_axis_size(MainAxisSize::Max).finish()
         };
@@ -3717,6 +3749,25 @@ fn visit_task_buttons(el: &mut dyn cuteui::Element, needle: &str) -> bool {
         }
     });
     !hit
+}
+
+/// U25：任务卡按钮 hit-test 返回值别名（结构命中 + 构造期矩形；复杂元组类型进别名，
+/// clippy `type_complexity` 存量口径）。
+#[cfg(feature = "gui_drive")]
+pub type ButtonProbeRect = (bool, Option<(f32, f32, f32, f32)>);
+
+/// U25：详情展开钮配对判据——**行独立成对**。Hoverable builder 闭包构造期不执行（U24
+/// 坐实），钮字面不进 debug 文本通道；且 Flex::row 的 debug 聚合以空格连接子文本、只有
+/// Vertical flex 才用 `\n`（flex/mod.rs:548），故「标题\n按钮」跨行永不成立。判据改为：
+/// 存在某文本行含 `{task_title}`，且该行除标题外**不含任何步进钮占位词**（推进/完成/重开）
+/// ——即该行是纯标题行，其右侧本应挂 has_more 展开钮。折叠/展开态下 has_more 行恒满足；
+/// 无 has_more 的行同样满足此文本判据（因钮字面根本不进通道），故本函数只作结构在场性
+/// 粗筛，真正的「有/无展开钮」区分由调用方结合锚点矩形（post-paint）与状态机往返坐实。
+#[cfg(feature = "gui_drive")]
+fn detail_pair_hit(text: &str, task_title: &str, _word: &str) -> bool {
+    const STEP_WORDS: [&str; 3] = ["推进", "完成", "重开"];
+    text.split('\n')
+        .any(|line| line.contains(task_title) && !STEP_WORDS.iter().any(|s| line.contains(s)))
 }
 
 /// U12 复查：`probe_task_card_lines` 的卡片文本命中计数（各标记命中的行数）。
@@ -4518,6 +4569,22 @@ where
     SavePosition::new(
         row,
         format!("{ROSTER_ROW_ANCHOR_PREFIX}{anchor_id}").as_str(),
+    )
+    .finish()
+}
+
+/// U25：任务卡按钮锚点 id 前缀（后接 `任务id:钮字面`）。渲染层与驱动层共用同一构造
+/// 口径，判读零复制；同任务内钮字面唯一（推进/完成/重开互斥、详情/收起互斥），跨任务
+/// 由 id 隔离。
+pub const TASK_BUTTON_ANCHOR_PREFIX: &str = "left_panel:task_btn:";
+
+/// U25：给任务卡按钮套位置锚点（post-paint 几何断言与合成点击定位用；平台陈旧矩形行为
+/// 见 U23b 教训——锚点只作定位/几何判据，存在性由结构下探腿负责）。
+#[cfg(feature = "gui_drive")]
+fn anchor_task_button(el: Box<dyn Element>, task_id: &str, word: &str) -> Box<dyn Element> {
+    SavePosition::new(
+        el,
+        format!("{TASK_BUTTON_ANCHOR_PREFIX}{task_id}:{word}").as_str(),
     )
     .finish()
 }

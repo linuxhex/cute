@@ -2916,6 +2916,25 @@ pub mod gui_drive_probe {
         Ok(format!("{} {}", task.id.as_str(), path.display()))
     }
 
+    /// headless 驱动（U25）：seed 一条**已完成**任务——「重开」钮与 has_more=false 负例的
+    /// 载体（Task::new 恒 pending，状态走 dispatch_set_status 真写路径置 completed）。
+    #[cfg(feature = "gui_drive")]
+    #[doc(hidden)]
+    pub fn task_seed_completed(group_id: &str, title: &str) -> Result<String, String> {
+        use cute_agent_group::{GroupId, Task, TaskStatus};
+        let gid = GroupId::build(group_id).map_err(|e| e.to_string())?;
+        let task = Task::new(title, "", Some(gid)).map_err(|e| e.to_string())?;
+        crate::ai::agent_group::dispatch_create(&task).map_err(|e| e.to_string())?;
+        crate::ai::agent_group::dispatch_set_status(&task.id, TaskStatus::Completed)
+            .map_err(|e| e.to_string())?;
+        let dir = crate::ai::agent_group::tasks_dir();
+        let path = dir.join(cute_agent_group::tasks_file::task_filename(
+            &task.title,
+            task.id.as_str(),
+        ));
+        Ok(format!("{} {}", task.id.as_str(), path.display()))
+    }
+
     /// headless 驱动（U12）：依赖边写路径直调（与「设为挡住」钮同一 dispatch 函数），
     /// 成功返回 "ok"；失败原样带出（自环/未知 id 的契约拒绝也是证据）。
     #[doc(hidden)]
@@ -2979,8 +2998,10 @@ pub mod gui_drive_probe {
         }))
     }
 
-    /// headless 驱动（U24）：任务卡按钮 hit-test——对 `render_group_tasks` 新建元素树按
-    /// 「标题+按钮字面」配对定位钮矩形（判读在 left_panel 侧零复制）。
+    /// headless 驱动（U24/U25）：任务卡按钮 hit-test——对 `render_group_tasks` 新建元素树按
+    /// 「标题+按钮字面」配对定位，返回 (结构命中, 构造期矩形)。类型别名同 left_panel
+    /// （gui_drive 下共用）。锚点几何走
+    /// `probe_element_rect(TASK_BUTTON_ANCHOR_PREFIX + "{task_id}:{word}")`（post-paint）。
     #[cfg(feature = "gui_drive")]
     #[doc(hidden)]
     pub fn probe_task_button_rect(
@@ -2989,11 +3010,21 @@ pub mod gui_drive_probe {
         group_id: &str,
         task_title: &str,
         button_text: &str,
-    ) -> Option<(f32, f32, f32, f32)> {
+    ) -> Option<crate::workspace::view::left_panel::ButtonProbeRect> {
         let lp = left_panel_view(ctx, window_id)?;
-        lp.read(ctx, |lp, app| {
+        Some(lp.read(ctx, |lp, app| {
             lp.probe_task_button_rect(group_id, task_title, button_text, app)
-        })
+        }))
+    }
+
+    /// headless 驱动（U25）：任务卡按钮锚点 id（渲染层与驱动层共用前缀常量，判读零复制）。
+    #[cfg(feature = "gui_drive")]
+    #[doc(hidden)]
+    pub fn task_button_anchor_id(task_id: &str, button_text: &str) -> String {
+        format!(
+            "{}{task_id}:{button_text}",
+            crate::workspace::view::left_panel::TASK_BUTTON_ANCHOR_PREFIX
+        )
     }
 
     /// headless 驱动（U9）：模拟行菜单加成员——先按 `AgentId::build` 口径校验裸序列化名

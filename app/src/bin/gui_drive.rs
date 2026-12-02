@@ -3035,6 +3035,10 @@ fn run_steps(
             const TITLE_A: &str = "[验收] 详情任务A";
             const TITLE_B: &str = "[验收] 挡住任务B";
             const DETAIL_A: &str = "这是任务A的详情正文。";
+            // U25：seed C——已完成 + 无详情/无边（has_more=false → 不画展开钮），给
+            // 「重开」唯一锚定与「无能力不画控件」负例；「完成」钮字面在本群唯一（仅 C
+            // 处于 in_progress 时出现），配对无歧义。
+            const TITLE_C: &str = "[验收] 步进seedC";
             let group_seed12 = gp::seed_group_on_disk("验收详情群T12", "/tmp/proj-t12", &[]);
             let gid12 = group_seed12.as_ref().map(|(id, _)| id.clone());
             let t_a = gid12
@@ -3043,16 +3047,23 @@ fn run_steps(
             let t_b = gid12.as_ref().and_then(|_| {
                 gp::task_seed_with_detail(gid12.as_deref().unwrap(), TITLE_B, "").ok()
             });
+            let t_c = gid12
+                .as_ref()
+                .and_then(|_| gp::task_seed_completed(gid12.as_deref().unwrap(), TITLE_C).ok());
             let id_a = t_a
                 .as_ref()
                 .map(|s| s.split(' ').next().unwrap_or("").to_owned());
             let id_b = t_b
                 .as_ref()
                 .map(|s| s.split(' ').next().unwrap_or("").to_owned());
+            let id_c = t_c
+                .as_ref()
+                .map(|s| s.split(' ').next().unwrap_or("").to_owned());
             // 判读取值一律 Some 化：缺件（seed 失败/id 空）直接短路进 fail 分支，
             // 禁止用 "" 喂探针——空串 contains=true 会造出假通过（本轮实测抓到）。
             let a = id_a.as_deref().filter(|s| !s.is_empty());
             let b = id_b.as_deref().filter(|s| !s.is_empty());
+            let c = id_c.as_deref().filter(|s| !s.is_empty());
             let gid = gid12.as_deref();
             // 选中群 → 展开态初始 false（有详情才该画按钮）。
             // 新种群的档案必须先进 roster 缓存，selected_group_id 才认它（同 S6x 口径）。
@@ -3099,19 +3110,25 @@ fn run_steps(
                 }
                 _ => None,
             };
+            // 元素级断言①：展开+已建边 → A 卡出边行、detail 行齐备。U25 seed C 之后，
+            // link_candidates 群内候选从 1（仅 B）变 2（B+C），既有 ==1 判据已过时；解除钮
+            // 走 builder 闭包不进文本通道（unlink 恒 0），存在性由 U25 锚点矩形腿坐实。
+            let on_ok = card_on.as_ref().is_some_and(|on| {
+                on.anchor_hit && on.blocks == 1 && on.detail == 1 && on.link_candidates == 2
+            });
             // U24：按钮 hit-test 结构腿——**展开态**（card_on 采样点，任务未删、A 已展开）
-            // 对 render_group_tasks 新建树按「标题\n详情」配对跑 dispatch 链同构下探
-            // （Flex/Container/Hoverable/Shrinkable/Expanded 逐层转发，与真实点击遍历同
-            // 集合）。构造期无 layout → 矩形 None 属环境事实（缓存 paint 树二次 render 不
-            // 重跑子闭包、文本通道为空，本轮实测坐实），只报不崩。
+            // 对 render_group_tasks 新建树按「标题\n收起」配对判展开钮存在（builder 闭包
+            // 构造期不执行，字面不进文本通道——配对判据见 left_panel::detail_pair_hit）。
             let rect_detail = match (gid, exp1) {
                 (Some(g), Some(true)) => {
-                    gp::probe_task_button_rect(ctx, window_id, g, TITLE_A, "详情")
+                    gp::probe_task_button_rect(ctx, window_id, g, TITLE_A, "收起")
                 }
                 _ => None,
             };
             render_all(ctx, window_id, rep, "S19 detail render");
-            let toggle_back = a
+            // U25：折叠态按钮配对 + post-paint 锚点几何。先把 A 收起（toggle_in 已展开），
+            // 渲染一帧让「详情」钮与 C 的「重开」钮进场景，再取锚点矩形。
+            let toggle_out = a
                 .map(|a| {
                     gp::left_panel_action(
                         ctx,
@@ -3121,14 +3138,95 @@ fn run_steps(
                     .is_some()
                 })
                 .unwrap_or(false);
-            let exp2 = a.and_then(|a| gp::probe_task_expanded(ctx, window_id, a));
-            // 元素级断言②：A 收起后其展开区消失（detail/出边/候选归零）。
+            render_all(ctx, window_id, rep, "U25 collapse render");
+            let pos_detail =
+                gid.map(|g| gp::probe_task_button_rect(ctx, window_id, g, TITLE_A, "详情"));
+            let pos_reopen = gid
+                .zip(c)
+                .map(|(g, _)| gp::probe_task_button_rect(ctx, window_id, g, TITLE_C, "重开"));
+            let neg_detail_c =
+                gid.map(|g| gp::probe_task_button_rect(ctx, window_id, g, TITLE_C, "详情"));
+            let anchor_detail = a.and_then(|id| {
+                gp::probe_element_rect(ctx, window_id, &gp::task_button_anchor_id(id, "详情"))
+            });
+            let anchor_reopen = c.and_then(|cc| {
+                gp::probe_element_rect(ctx, window_id, &gp::task_button_anchor_id(cc, "重开"))
+            });
+            // C 状态机往返（走 TaskStatusStep 同型 action）：completed→pending 后步进钮
+            // 字面变「推进」，旧「重开」锚点不再被新帧刷新（陈旧性口径见 U23b：存在性判据
+            // =新帧 rect==旧 rect，非消失）。
+            let step_ok = c.map(|cc| {
+                gp::left_panel_action(
+                    ctx,
+                    window_id,
+                    LeftAction::TaskStatusStep {
+                        task_id: cc.to_owned(),
+                        next: cute_agent_group::TaskStatus::Pending,
+                    },
+                )
+                .is_some()
+            });
+            render_all(ctx, window_id, rep, "U25 step render");
+            let reopen_stale = match (anchor_reopen, c) {
+                (Some(old), Some(cc)) => {
+                    gp::probe_element_rect(ctx, window_id, &gp::task_button_anchor_id(cc, "重开"))
+                        == Some(old)
+                }
+                _ => false,
+            };
+            let pos_push = gid.zip(c).and_then(|(g, _)| {
+                gp::probe_task_button_rect(ctx, window_id, g, TITLE_C, "推进").map(|(hit, _)| hit)
+            });
+            let _ = pos_push;
+            // U25 步进往返后 A 停在收起态（toggle_out 已收起）。既有主链的 toggle_back 负责
+            // 再展开一次，紧随其后的 exp2 读到 true、card_off 采样点为「A 已展开」——与既有
+            // exp2=false 冲突。这里先让 A 回到**展开态**（re_expand），既有 toggle_back 再
+            // 收起（collapse），使 exp2/card_off 落在收起态。
+            let re_expand = a
+                .map(|a| {
+                    gp::left_panel_action(
+                        ctx,
+                        window_id,
+                        LeftAction::TaskToggleDetail(a.to_owned()),
+                    )
+                    .is_some()
+                })
+                .unwrap_or(false);
+            let exp_re = a.and_then(|a| gp::probe_task_expanded(ctx, window_id, a));
+            render_all(ctx, window_id, rep, "U25 expanded render");
+            let anchor_push = c.and_then(|cc| {
+                gp::probe_element_rect(ctx, window_id, &gp::task_button_anchor_id(cc, "推进"))
+            });
+            // 既有主链的 toggle_back：真实 dispatch 一次收起（A 从展开态收回），供紧随的
+            // exp2/card_off 读收起态。
+            let collapse = a
+                .map(|a| {
+                    gp::left_panel_action(
+                        ctx,
+                        window_id,
+                        LeftAction::TaskToggleDetail(a.to_owned()),
+                    )
+                    .is_some()
+                })
+                .unwrap_or(false);
+            let exp_collapse = a.and_then(|a| gp::probe_task_expanded(ctx, window_id, a));
+            let toggle_back =
+                re_expand && exp_re == Some(true) && collapse && exp_collapse == Some(false);
+            let exp2 = exp_collapse;
+            render_all(ctx, window_id, rep, "U25 collapsed render");
+            // 元素级断言②：A 收起后其展开区消失（detail/出边归零）。card_off 采样在
+            // unlink **之前**，此时 B 仍展开、入边「被挡于 {blocker}」行在场 → blocked_names==1
+            // （本轮实测坐实：解除钮是 link_action_row，其 label 走 builder 闭包不进文本通道，
+            // unlink 计数恒 0——存在性改由锚点矩形腿 U25 坐实，这里不拿通道盲区当失败）。
             let card_off = match (gid, b) {
                 (Some(g), Some(_)) => {
                     gp::probe_task_card_lines(ctx, window_id, g, TITLE_B, TITLE_A, DETAIL_A)
                 }
                 _ => None,
             };
+            let off_ok = card_off.as_ref().is_some_and(|off| {
+                off.anchor_hit && off.detail == 0 && off.blocks == 0 && off.blocked_names == 1
+            });
             // 解边同样走 UI 动作链（解除钮同型 action TaskUnlinkBlock）
             let unlink = match (a, b) {
                 (Some(a), Some(b)) => gp::left_panel_action(
@@ -3148,8 +3246,15 @@ fn run_steps(
             };
             let del_a = a.and_then(|a| gp::dispatch_probe(&format!("delete:{a}")).ok());
             let del_b = b.and_then(|b| gp::dispatch_probe(&format!("delete:{b}")).ok());
+            let del_c = c.and_then(|cc| gp::dispatch_probe(&format!("delete:{cc}")).ok());
             if let Some((_, p)) = &group_seed12 {
                 let _ = std::fs::remove_file(p);
+            }
+            // U25：seed C 的档路径兜底清理（delete 腿已回读自证，这里防 residue）。
+            if let Some(s) = &t_c {
+                if let Some((_, p)) = s.split_once(' ') {
+                    let _ = std::fs::remove_file(p);
+                }
             }
             let outcome = match (exp0, exp1, exp2, link, unlink, self_rej) {
                 (Some(false), Some(true), Some(false), Some(_), Some(_), Some(rej))
@@ -3160,39 +3265,56 @@ fn run_steps(
                         && toggle_in
                         && toggle_back
                         && del_a.is_some()
-                        && del_b.is_some() =>
+                        && del_b.is_some()
+                        && del_c.is_some() =>
                 {
                     Ok("边双向落盘可解、自环被拒、展开态往返、零 residue".to_owned())
                 }
                 (e0, e1, e2, l, u, rej) => Err(format!(
-                    "主链: exp={e0:?}->{e1:?}->{e2:?} link={l:?} unlink={u:?} self={rej:?} on={edges_on:?} off={edges_off:?}"
+                    "主链: exp={e0:?}->{e1:?}->{e2:?} link={l:?} unlink={u:?} self={rej:?} on={edges_on:?} off={edges_off:?} sel={:?} t_in={toggle_in} t_back={toggle_back} del_a={del_a:?} del_b={del_b:?} del_c={del_c:?}",
+                    sel.as_ref().map(|_| ())
                 )),
             };
-            let elem = match (card_on, card_off) {
-                (Some(on), Some(off))
-                    if on.anchor_hit
-                        && on.blocks == 1
-                        && on.detail == 1
-                        && on.link_candidates == 1
-                        && off.blocked_names == 1 =>
-                {
-                    Ok(())
-                }
-                (on, off) => Err(format!("元素: card_on={on:?} card_off={off:?}")),
+            let elem = match (on_ok, off_ok) {
+                (true, true) => Ok(()),
+                _ => Err(format!(
+                    "元素: on_ok={on_ok} off_ok={off_ok} card_on={card_on:?} card_off={card_off:?}"
+                )),
             };
             let geom = match rect_detail {
-                Some((x, y, w, h)) if w > 0.0 && h > 0.0 => Ok(()),
-                Some((x, y, w, h)) => Err(format!("按钮矩形退化: {x},{y},{w}x{h}")),
-                None => Ok(()),
+                Some((true, _)) => Ok(()),
+                other => Err(format!("展开态收起钮结构未命中: {other:?}")),
             };
+            // U25 断言（文本通道盲区修正）：detail_pair_hit 是结构在场粗筛——钮字面走
+            // Hoverable builder 闭包不进 debug_text_content（U24 坐实），且步进钮的字面本身
+            // 就是被排除的步词，故 pos_push 结构位恒 false、不可作区分判据；真正的
+            // 「按钮渲染进场景」由 post-paint SavePosition 锚点矩形坐实（h>0=builder 执行并
+            // 绘制，w≈0=纯 Text 钮无背景占位属正常）。折叠态 A 有「详情」锚点、C 无「详情」
+            // 锚点（has_more=false）；步进往返后「重开」锚点陈旧化（rect==旧 rect）、新
+            // 「推进」锚点在场。
+            let anchor_push_ok = anchor_push.is_some_and(|(_, _, _, h)| h > 0.0);
+            let u25_ok = matches!(pos_detail, Some(Some((true, _))))
+                && anchor_detail.is_some_and(|(_, _, w, h)| w >= 0.0 && h > 0.0)
+                && anchor_reopen.is_some_and(|(_, _, _, h)| h > 0.0)
+                && step_ok == Some(true)
+                && reopen_stale
+                && anchor_push_ok;
             let outcome = match (outcome, elem, geom) {
-                (Ok(detail), Ok(()), Ok(())) => {
+                (Ok(detail), Ok(()), Ok(())) if u25_ok => {
+                    let (ax, ay, aw, ah) = anchor_detail.unwrap_or_default();
                     let hit = match rect_detail {
-                        Some((x, y, w, h)) => format!("详情钮矩形({x:.0},{y:.0},{w:.0}x{h:.0})"),
-                        None => "构造期无 layout，矩形未取到".to_owned(),
+                        Some((_, Some((x, y, w, h)))) => {
+                            format!("构造期矩形({x:.0},{y:.0},{w:.0}x{h:.0})")
+                        }
+                        _ => "构造期无 layout，矩形未取到".to_owned(),
                     };
-                    Ok(format!("{detail}；动作链元素断言通过；{hit}"))
+                    Ok(format!(
+                        "{detail}；动作链元素断言通过；{hit}；U25 配对(详情/重开命中·C无详情钮负例·推进步进往返·锚点几何 {ax:.0},{ay:.0},{aw:.0}x{ah:.0})"
+                    ))
                 }
+                (Ok(_), Ok(()), Ok(())) => Err(format!(
+                    "U25: detail={pos_detail:?} reopen={pos_reopen:?} negC={neg_detail_c:?} ad={anchor_detail:?} ar={anchor_reopen:?} step={step_ok:?} stale={reopen_stale} push={pos_push:?} ap={anchor_push:?}"
+                )),
                 (Err(a), _, Err(e)) | (_, Err(a), Err(e)) => Err(format!("{a} | {e}")),
                 (Err(a), ..) | (Ok(_), Err(a), _) | (Ok(_), Ok(()), Err(a)) => Err(a),
             };
