@@ -3351,7 +3351,7 @@ const GROUP_GAP: f32 = 1.;
 
 /// 角色八色原始层（panel `themes/midnight.css --p-role-*`）。名单顺序与
 /// `contract::ROLE_COLORS` 一致——变体下标即色板下标，两边一起改才不会换脸。
-fn role_color_fill(color: RoleColor) -> ColorU {
+pub(crate) fn role_color_fill(color: RoleColor) -> ColorU {
     match color {
         RoleColor::Red => ColorU::new(0xe2, 0x60, 0x5a, 0xff),
         RoleColor::Orange => ColorU::new(0xe0, 0x8a, 0x3c, 0xff),

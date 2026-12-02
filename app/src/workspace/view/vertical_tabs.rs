@@ -6218,13 +6218,38 @@ fn session_role_badge(
     app: &AppContext,
 ) -> Option<Box<dyn Element>> {
     let text = probe_session_role_badge_text(terminal_view_id, app)?;
+    // U22：身份色接页签——绑定能解析到角色档案时，徽标文字吃档案 color；
+    // 解析不到（群键/裸名/坏档）维持中性 sub 色（R-3 不冒充档案）。
+    let role_color = probe_session_role_color_index(terminal_view_id, app);
+    let text_color = match role_color {
+        Some(index) => crate::workspace::view::left_panel::role_color_fill(
+            cute_agent_group::RoleColor::from_index(index as usize),
+        )
+        .into(),
+        None => detail_sidecar_text_colors(appearance.theme()).sub,
+    };
     Some(render_detail_badge(
-        text,
-        None,
-        None,
-        detail_sidecar_text_colors(appearance.theme()).sub,
-        appearance,
+        text, None, None, text_color, appearance,
     ))
+}
+
+/// headless 驱动（U22）：某面板绑定的角色档案颜色下标；未绑定/解析不到 → `None`。
+#[doc(hidden)]
+pub(crate) fn probe_session_role_color_index(
+    terminal_view_id: cuteui::EntityId,
+    app: &AppContext,
+) -> Option<u8> {
+    use crate::ai::agent_group::bindings::SessionRoleModel;
+    let binding = SessionRoleModel::handle(app).read(app, |m, _| m.role_for(terminal_view_id))?;
+    let role_name = match binding.split_once("::") {
+        Some((_, role_name)) => role_name,
+        None if binding.contains('@') => return None,
+        None => binding.as_str(),
+    };
+    match crate::ai::agent_group::lookup_role(role_name) {
+        crate::ai::agent_group::RoleLookup::Found(role) => role.color.index().try_into().ok(),
+        _ => None,
+    }
 }
 
 /// headless 驱动（U10 S17）：某面板的绑定徽标文案；未绑定 → `None`。

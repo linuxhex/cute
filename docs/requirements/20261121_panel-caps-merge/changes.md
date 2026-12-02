@@ -325,3 +325,10 @@ cargo build -p cute   EXIT=0   Finished dev profile in 4m 57s   产物 target/de
 - **驱动腿**：`face panel side` 断言翻正（行锚点 x<720，实测 x=11）；`U20e toolbelt icon direction`（回左换向往返）；`U20f right side toggle`（先归一到关态再开→收→开三步，判定后恢复现场）；`U20e roster on left` + `U20e roster collapse`（收起判定读 pane group left_panel_open 真值——SavePosition 锚点在视图不挂载时返回陈旧矩形，不可作收起判据，此为本轮踩坑记录）。
 - **验收证据（2026-12-02）**：默认套件 `197 lines, 0 failed`、FACE `232 lines, 0 failed`（rustfmt 后复跑各一次仍全绿）；clippy stash 对拍 warning/error 集合与基线 diff 为空（清掉一个自造 dead_code 后恒等）；构建 EXIT=0。推演：chip 配置默认 DEFAULT_LEFT 含 ToolsPanel ⇒ 两渲染路径都经 render_config_panel 挂左列、方位=Left、margin/dragbar 随 PanelPosition 自适应；mobile 与收起态维持不挂载闸。
 - **按授权自行决定的事项（M016）**：① 「以前的目标搞到右边」中目录树部分判定已由 Directory tab 满足、不再动右栏目录——依据=右栏现挂共享 FileTreeView，若用户指的是别的落点可再调；② U20f 按钮 tooltip 文案「切换右侧面板」自拟，一行可改；③ 收起态判据从锚点矩形改为 pane-group 真值（锚点陈旧性是平台行为，非本次引入）。
+
+## U22 身份色接页签徽标（2026-12-02，第十二轮）
+
+- **目标**（U9 遗留清单点名「身份色未接页签/岛」）：竖排详情角色徽标此前恒为中性 sub 色——`Role.color`（八色单点）在页签层零消费。本轮接通：绑定能解析到角色档案时徽标文字吃档案 color；解析不到（群键/裸名/坏档）维持中性（R-3 不冒充档案）。
+- **改动**：`vertical_tabs.rs::session_role_badge` 取色分支 + 新判读 `probe_session_role_color_index`（与徽标渲染同函数体判读，展示/驱动共用纪律）；`left_panel.rs::role_color_fill` 提为 `pub(crate)`（复用单一色表，不另写映射）；`lib.rs` 探针包装；S17 腿扩断言（命中=Blue 下标、群键/缺失=None），判据三态+色双维。
+- **范围决策**：只接详情徽标一处最小可见面。「岛」（agent island）当前无逐会话角色绑定的落点，硬接需先造绑定→岛的传递链，属新需求范畴不做臆测实现。
+- **验收证据（2026-12-02）**：默认套件 `197 lines, 0 failed` 含 `✓ S17 role badge leg: …身份色接页签（命中吃档案色、降级中性）`；FACE `232 lines, 0 failed`；rustfmt 四文件零 diff；clippy stash 对拍 warning/error 集合与基线恒等。推演：`::` 键且 lookup Found → 档案 color.index()；群键（含@）短路 None；裸名走 lookup（档案缺失 RoleLookup 非 Found → None），与文案判读分支结构一一对应。

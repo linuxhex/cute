@@ -2690,11 +2690,15 @@ fn run_steps(
                 Some(("验收角色U10x", "徽标链路验证")),
             );
             let t1 = b1.and_then(|_| gp::probe_session_role_badge(ctx, b1.unwrap()));
+            // U22：档案命中态徽标吃角色 color（seed 档=Blue，index 判据与渲染同源）。
+            let c1 = b1.and_then(|id| gp::probe_session_role_color_index(ctx, id));
             let b2 = b1.map(|id| gp::set_session_binding(ctx, id, Some("验收群@proj".to_owned())));
             let t2 = b1.and_then(|id| gp::probe_session_role_badge(ctx, id));
+            let c2 = b1.and_then(|id| gp::probe_session_role_color_index(ctx, id));
             let b3 = b1
                 .map(|id| gp::set_session_binding(ctx, id, Some("claude::已删角色Zz".to_owned())));
             let t3 = b1.and_then(|id| gp::probe_session_role_badge(ctx, id));
+            let c3 = b1.and_then(|id| gp::probe_session_role_color_index(ctx, id));
             render_all(ctx, window_id, rep, "S17 badge render");
             let unbound_absent = b1
                 .map(|id| gp::set_session_binding(ctx, id, None))
@@ -2710,7 +2714,16 @@ fn run_steps(
                         && b2.unwrap_or(false)
                         && b3.unwrap_or(false) =>
                 {
-                    Ok("三态可区分、未绑定不画".to_owned())
+                    // U22 判据：档案命中=Blue 下标；群键/档案缺失不取色（降级中性）。
+                    let blue = cute_agent_group::RoleColor::Blue.index() as u8;
+                    if c1 == Some(blue) && c2.is_none() && c3.is_none() {
+                        Ok(
+                            "三态可区分、未绑定不画；身份色接页签（命中吃档案色、降级中性）"
+                                .to_owned(),
+                        )
+                    } else {
+                        Err(format!("U22 colors c1={c1:?} c2={c2:?} c3={c3:?}"))
+                    }
                 }
                 _ => Err(format!(
                     "t1={t1:?} t2={t2:?} t3={t3:?} unbound_absent={unbound_absent}"
