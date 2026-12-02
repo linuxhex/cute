@@ -351,6 +351,8 @@ impl RightPanelActiveView {
 }
 
 pub const RIGHT_PANEL_TAB_DIRECTORY_POSITION_ID: &str = "right_panel:tab_directory";
+/// U23b：右栏对称侧开钮锚点（驱动合成点击定位用）。
+pub const RIGHT_PANEL_SIDE_TOGGLE_POSITION_ID: &str = "right_panel:side_toggle";
 pub const RIGHT_PANEL_TAB_CODE_REVIEW_POSITION_ID: &str = "right_panel:tab_code_review";
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1249,6 +1251,13 @@ impl RightPanelView {
         )
     }
 
+    /// headless 驱动（U23b）：右栏开态回读——收起后 SavePosition 锚点是陈旧矩形
+    /// （平台既有行为），状态判定必须走真值而非锚点。
+    #[doc(hidden)]
+    pub fn is_right_panel_open_for_probe(&self, app: &AppContext) -> Option<bool> {
+        self.right_panel_open_for_probe(app)
+    }
+
     /// U20f：右栏自己的侧开钮——和左栏工具排按钮同形态，控制右栏开合。
     /// 面板收起后由 header 的右栏按钮（`render_right_panel_button`）负责唤回。
     fn render_side_toggle_button(
@@ -1283,7 +1292,7 @@ impl RightPanelView {
         let icon_color = appearance
             .theme()
             .sub_text_color(appearance.theme().background());
-        icon_button_with_color(
+        let button = icon_button_with_color(
             appearance,
             icon,
             false,
@@ -1295,7 +1304,9 @@ impl RightPanelView {
         .on_click(move |ctx, _, _| {
             ctx.dispatch_typed_action(WorkspaceAction::ToggleRightPanel);
         })
-        .finish()
+        .finish();
+        // U23b：锚点供驱动定位合成点击（真实链与直派腿区分命中面）。
+        SavePosition::new(button, RIGHT_PANEL_SIDE_TOGGLE_POSITION_ID).finish()
     }
 
     /// headless 驱动探测：右栏目录头行名单钮当前图标（U20e 方向断言用）。

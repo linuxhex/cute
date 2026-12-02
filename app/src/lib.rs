@@ -1987,6 +1987,13 @@ pub mod gui_drive_probe {
         rp.read(ctx, |rp, app| rp.side_toggle_icon_for_probe(app))
     }
 
+    /// headless 驱动（U23b）：右栏开态真值回读（收起后锚点陈旧，判定走视图状态）。
+    #[doc(hidden)]
+    pub fn probe_right_panel_open(ctx: &AppContext, window_id: WindowId) -> Option<bool> {
+        let rp = right_panel_view(ctx, window_id)?;
+        rp.read(ctx, |rp, app| rp.is_right_panel_open_for_probe(app))
+    }
+
     /// 设置订阅链触发视图重算（镜像 CodeSettings 事件处理），回读工具排标签。
     pub fn refresh_left_toolbelt_labels(
         ctx: &mut AppContext,
@@ -2109,6 +2116,18 @@ pub mod gui_drive_probe {
         terminal_view_id: cuteui::EntityId,
     ) -> Option<u8> {
         crate::workspace::view::vertical_tabs::probe_session_role_color_index(terminal_view_id, ctx)
+    }
+
+    /// headless 驱动（U23）：切换竖排/横排 tab 布局（真 setter，与 appearance
+    /// 开关同一条 set_value 链），供双渲染路径一致性腿用。
+    #[doc(hidden)]
+    pub fn set_use_vertical_tabs_for_probe(ctx: &mut AppContext, value: bool) -> bool {
+        use crate::workspace::tab_settings::TabSettings;
+        use cuteui::SingletonEntity as _;
+        use settings::Setting as _;
+        TabSettings::handle(ctx).update(ctx, |settings, cx| {
+            settings.use_vertical_tabs.set_value(value, cx).is_ok()
+        })
     }
 
     /// headless 驱动（U22b）：改写 header toolbar chip 配置并同步面板方位——

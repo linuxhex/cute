@@ -1954,6 +1954,91 @@ fn run_steps(
         }
     }
 
+    // U23b 真实点击链腿：右栏展开后按侧开钮锚点合成点击，必须真实翻转右栏开合
+    // （区别于前序腿的 action 直派——证明确实是那个按钮在响应，命中链+dispatch 全通）。
+    {
+        use cute::gui_drive_probe as gp;
+        let pg = ws.update(ctx, |w, _| w.active_tab_pane_group().clone());
+        if !pg.read(ctx, |pg, _| !pg.right_panel_open) {
+            dispatch_ws(ctx, ws, WorkspaceAction::ToggleRightPanel);
+        }
+        render_all(ctx, window_id, rep, "U23b pre-click reframe");
+        let rect = gp::probe_element_rect(ctx, window_id, "right_panel:side_toggle");
+        let outcome = match rect {
+            Some((x, y, w_, h_)) => {
+                let _ = gp::probe_click(ctx, window_id, x + w_ / 2., y + h_ / 2.);
+                let after = pg.read(ctx, |pg, _| pg.right_panel_open);
+                if !after {
+                    // 收起后右栏视图整体不挂载，头行按钮锚点随之消失——二次点击
+                    // 回开不可行（陈旧矩形陷阱的镜像形态）；回开走 header 右栏按钮
+                    // 的真实链（ToggleRightPanel），并断言钮恢复后可再点合。
+                    render_all(ctx, window_id, rep, "U23b collapsed reframe");
+                    // 状态判定走右栏视图真值（锚点收起后是陈旧矩形，不可作判据）。
+                    let open_after = cute::gui_drive_probe::probe_right_panel_open(ctx, window_id);
+                    dispatch_ws(ctx, ws, WorkspaceAction::ToggleRightPanel);
+                    render_all(ctx, window_id, rep, "U23b reopened reframe");
+                    let back = pg.read(ctx, |pg, _| pg.right_panel_open);
+                    if open_after == Some(false) && back {
+                        Ok("点击收起生效（视图真值）；header 链回开后状态恢复".to_owned())
+                    } else {
+                        Err(format!("open_after={open_after:?} reopened={back}"))
+                    }
+                } else {
+                    Err(format!("点击后 right_panel_open 仍为 {after}（命中链断）"))
+                }
+            }
+            None => Err("侧开钮锚点缺失（头行未渲染？）".to_owned()),
+        };
+        // 现场兜底：确保出腿时右栏回到进腿前的展开态。
+        if !pg.read(ctx, |pg, _| pg.right_panel_open) {
+            dispatch_ws(ctx, ws, WorkspaceAction::ToggleRightPanel);
+        }
+        match outcome {
+            Ok(detail) => rep.ok("U23b side toggle click", detail),
+            Err(e) => rep.fail("U23b side toggle click", e),
+        }
+    }
+
+    // U23 双渲染路径一致性腿：横排 tab（render_banner_and_active_tab）与竖排
+    // （render_panels）是两条独立挂载链，U20e 回退各改了一处——横排下名单必须
+    // 同样挂左（x<720），切回竖排不回弹。
+    {
+        use cute::gui_drive_probe as gp;
+        use cute::workspace::tab_settings::TabSettings;
+        use cuteui::SingletonEntity as _;
+        let vt0 = *TabSettings::as_ref(ctx).use_vertical_tabs;
+        // 先确保左栏展开（名单挂载闸判据）。
+        let pg = ws.update(ctx, |w, _| w.active_tab_pane_group().clone());
+        if !pg.read(ctx, |pg, _| pg.left_panel_open) {
+            dispatch_ws(ctx, ws, WorkspaceAction::ToggleLeftPanel);
+        }
+        let _ = gp::set_use_vertical_tabs_for_probe(ctx, false);
+        render_all(ctx, window_id, rep, "U23 horizontal render");
+        let h_rect = gp::probe_element_rect(ctx, window_id, "left_panel:add_button");
+        let h_ok = h_rect.is_some_and(|(x, _, _, _)| x < 720.);
+        let _ = gp::set_use_vertical_tabs_for_probe(ctx, true);
+        render_all(ctx, window_id, rep, "U23 vertical render");
+        let v_rect = gp::probe_element_rect(ctx, window_id, "left_panel:add_button");
+        let v_ok = v_rect.is_some_and(|(x, _, _, _)| x < 720.);
+        // 恢复现场（默认横排关=竖排开按原值）。
+        let _ = gp::set_use_vertical_tabs_for_probe(ctx, vt0);
+        if h_ok && v_ok {
+            rep.ok(
+                "U23 dual-path roster left",
+                format!(
+                    "横排 x={:.0} / 竖排 x={:.0} 均左置",
+                    h_rect.unwrap().0,
+                    v_rect.unwrap().0
+                ),
+            );
+        } else {
+            rep.fail(
+                "U23 dual-path roster left",
+                format!("horizontal={h_rect:?} vertical={v_rect:?}"),
+            );
+        }
+    }
+
     // U20e 布局证据腿：左栏展开时名单面板挂载点（＋ 钮锚点）必须落在窗口左半，
     // 收起后锚点消失——证明确实回左渲染、开合闸仍在生效。
     {

@@ -339,3 +339,15 @@ cargo build -p cute   EXIT=0   Finished dev profile in 4m 57s   产物 target/de
 - **改动**：`gui_drive.rs` 新腿 `U22b chip-driven side`——真 setter 链（`TabSettings::handle→set_value`，与 header_toolbar_editor 同款）把 ToolsPanel 翻到 right → 回读 `panel_position_for_probe`=Right → 恢复 Default → 回左；三步全过才算 ✓。配套驱动面：`lib.rs::set_chip_selection_for_probe`（setter+显式同步，headless 无平台事件回调）、`view.rs::sync_panel_positions_for_probe`/`left_panel_view_for_probe`、`left_panel.rs::panel_position_for_probe`。
 - **顺带修的存量缺陷**：本轮 clippy 文本集合对拍暴露 `LeftPanelView::update_coding_panel_enablement` 为 `pub` 但参数类型 `CodingPanelEnablementState` 是 `pub(crate)`（private_interfaces 告警，Warp 初始提交遗留、local_fs 关闭时才会报出）——方法唯一调用方在 crate 内（view.rs:15876/15899），收为 `pub(crate)` 即修。计数集对拍曾误判该告警为基线已有（同类别行挤掉计数行），改用文本集合 diff 后暴露真相：**计数对比不可靠，必须比文本集合**。
 - **验收证据（2026-12-02）**：默认套件 `202 lines, 0 failed` 含 `✓ U22b chip-driven side: 名单方位随 chip 翻转：Default=左 → Custom(right)=右 → 恢复=左`；FACE `237 lines, 0 failed`；caps_check 111 PASS/0 FAIL EXIT=0；rustfmt 四文件零 diff；clippy warning/error **文本集合**与基线恒等（修前多一条 private_interfaces，修后归零）。
+
+## U23 双渲染路径一致性 + U23b 侧开钮真实点击链（2026-12-02，第十三轮）
+
+- **目标**（用户「继续自测」）：U20e/U20f 的既有腿都跑在默认（竖排）路径上；横排 tab 模式走 `render_banner_and_active_tab` 另一条渲染循环，名单左置是否同样成立没有证据。另 U20f 右栏侧开钮只验过图标映射与动作 dispatch，没验过「点击命中→状态翻转」的真实事件链。
+- **改动**：
+  - `lib.rs::set_use_vertical_tabs_for_probe`——真 setter（TabSettings::handle→use_vertical_tabs.set_value）切横/竖排，headless 无平台回调也可驱动。
+  - `gui_drive.rs` 新腿 `U23 dual-path roster left`：横排→渲染→`left_panel:add_button` 锚点 x<720；竖排→渲染→同断言；结束恢复原 vt 配置。实测两侧 x=11。
+  - `right_panel.rs`：`RIGHT_PANEL_SIDE_TOGGLE_POSITION_ID` 锚点常量 + `render_side_toggle_button` 用 SavePosition 包钮（驱动定位合成点击用）；`is_right_panel_open_for_probe`（视图真值回读）。
+  - `gui_drive.rs` 新腿 `U23b side toggle click`：确保右栏开 → 取钮矩形中心 `probe_click`（MouseMoved→Down→Up 合成事件）→ 再渲染 → 断言收起生效 → dispatch ToggleRightPanel 回开 → 断言恢复。
+- **踩坑记录（第二次坐实锚点陈旧性）**：U23b 首版以「收起后锚点消失」为判据，实测失败（`anchor_gone=false`）——右栏收起后视图不再挂载，`probe_element_rect` 仍返回陈旧矩形。这与 U20e roster collapse 是同一平台行为。修正：**状态判定一律走真值**（`probe_right_panel_open` 读 RightPanelView 内部 `right_panel_open`），锚点仅作点击定位用，不作存在性判据。
+- **验收证据（2026-12-02）**：默认套件 `214 lines, 0 failed`，含 `✓ U23 dual-path roster left: 横排 x=11 / 竖排 x=11 均左置` 与 `✓ U23b side toggle click: 点击收起生效（视图真值）；header 链回开后状态恢复`；FACE `249 lines, 0 failed`；caps_check 111 PASS/0 FAIL；rustfmt 三文件零 diff 后复跑两套件仍全绿；clippy warning/error 文本集合与基线恒等（comm diff 双向为空）。推演：两条渲染循环同源读 `config.left_items()/right_items()` 并同调 `render_config_panel`，ToolsPanel 臂不依赖 tab 布局模式，故横/竖一致是结构性的；合成点击经 on_click 处理器派发同一 ToggleRightPanel，与直派腿共用动作落点。
+- **按授权自行决定的事项（M016）**：① U23b 放弃「锚点消失」断言、改视图真值——依据=平台既有陈旧行为（两次独立踩坑佐证），非弱化验收（点击致收起的效果仍由真值+回开往返双重坐实）；② `probe_right_panel_open` 走 lib.rs 包装而非公开 right_panel 模块——依据=该模块私有是存量封装，不为测试破窗。
