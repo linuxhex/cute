@@ -2111,6 +2111,30 @@ pub mod gui_drive_probe {
         crate::workspace::view::vertical_tabs::probe_session_role_color_index(terminal_view_id, ctx)
     }
 
+    /// headless 驱动（U22b）：改写 header toolbar chip 配置并同步面板方位——
+    /// 走真 setter（set_value，与 header_toolbar_editor 同款），供负例腿验证
+    /// 「ToolsPanel∈right ⇒ 名单方位翻右」。返回 set_value 是否成功。
+    #[doc(hidden)]
+    pub fn set_chip_selection_for_probe(
+        ctx: &mut AppContext,
+        window_id: WindowId,
+        selection: crate::workspace::tab_settings::HeaderToolbarChipSelection,
+    ) -> bool {
+        use crate::workspace::tab_settings::TabSettings;
+        use cuteui::SingletonEntity as _;
+        use settings::Setting as _;
+        let ok = TabSettings::handle(ctx).update(ctx, |settings, cx| {
+            settings
+                .header_toolbar_chip_selection
+                .set_value(selection, cx)
+                .is_ok()
+        });
+        if let Some(ws) = ctx.root_view::<crate::workspace::Workspace>(window_id) {
+            ws.update(ctx, |w, cx| w.sync_panel_positions_for_probe(cx));
+        }
+        ok
+    }
+
     /// headless 驱动（U11 S18）：种一个源会话——新会话 + server token 走真 setter 链。
     /// token 是 send_message 里 sender/roster 的同款机器货币；群反查按它命中成员键。
     #[doc(hidden)]

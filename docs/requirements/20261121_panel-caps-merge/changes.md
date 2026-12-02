@@ -332,3 +332,10 @@ cargo build -p cute   EXIT=0   Finished dev profile in 4m 57s   产物 target/de
 - **改动**：`vertical_tabs.rs::session_role_badge` 取色分支 + 新判读 `probe_session_role_color_index`（与徽标渲染同函数体判读，展示/驱动共用纪律）；`left_panel.rs::role_color_fill` 提为 `pub(crate)`（复用单一色表，不另写映射）；`lib.rs` 探针包装；S17 腿扩断言（命中=Blue 下标、群键/缺失=None），判据三态+色双维。
 - **范围决策**：只接详情徽标一处最小可见面。「岛」（agent island）当前无逐会话角色绑定的落点，硬接需先造绑定→岛的传递链，属新需求范畴不做臆测实现。
 - **验收证据（2026-12-02）**：默认套件 `197 lines, 0 failed` 含 `✓ S17 role badge leg: …身份色接页签（命中吃档案色、降级中性）`；FACE `232 lines, 0 failed`；rustfmt 四文件零 diff；clippy stash 对拍 warning/error 集合与基线恒等。推演：`::` 键且 lookup Found → 档案 color.index()；群键（含@）短路 None；裸名走 lookup（档案缺失 RoleLookup 非 Found → None），与文案判读分支结构一一对应。
+
+## U22b chip 驱动负例腿 + 存量可见性修复（2026-12-02，第十二轮补测）
+
+- **目标**（用户「继续测试」+「很多问题，好好自测」）：给 U20e「方位由 chip 配置驱动」补反向证据——此前只有 Default=左的正向断言，若有人把 tools_position 写死回 Left，套件不会报警。
+- **改动**：`gui_drive.rs` 新腿 `U22b chip-driven side`——真 setter 链（`TabSettings::handle→set_value`，与 header_toolbar_editor 同款）把 ToolsPanel 翻到 right → 回读 `panel_position_for_probe`=Right → 恢复 Default → 回左；三步全过才算 ✓。配套驱动面：`lib.rs::set_chip_selection_for_probe`（setter+显式同步，headless 无平台事件回调）、`view.rs::sync_panel_positions_for_probe`/`left_panel_view_for_probe`、`left_panel.rs::panel_position_for_probe`。
+- **顺带修的存量缺陷**：本轮 clippy 文本集合对拍暴露 `LeftPanelView::update_coding_panel_enablement` 为 `pub` 但参数类型 `CodingPanelEnablementState` 是 `pub(crate)`（private_interfaces 告警，Warp 初始提交遗留、local_fs 关闭时才会报出）——方法唯一调用方在 crate 内（view.rs:15876/15899），收为 `pub(crate)` 即修。计数集对拍曾误判该告警为基线已有（同类别行挤掉计数行），改用文本集合 diff 后暴露真相：**计数对比不可靠，必须比文本集合**。
+- **验收证据（2026-12-02）**：默认套件 `202 lines, 0 failed` 含 `✓ U22b chip-driven side: 名单方位随 chip 翻转：Default=左 → Custom(right)=右 → 恢复=左`；FACE `237 lines, 0 failed`；caps_check 111 PASS/0 FAIL EXIT=0；rustfmt 四文件零 diff；clippy warning/error **文本集合**与基线恒等（修前多一条 private_interfaces，修后归零）。

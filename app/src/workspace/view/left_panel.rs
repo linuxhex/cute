@@ -32,6 +32,7 @@ use crate::appearance::Appearance;
 use crate::code::buffer_location::LocalOrRemotePath;
 #[cfg(feature = "local_fs")]
 use crate::code::file_tree::FileTreeView;
+#[cfg(feature = "local_fs")]
 use crate::coding_panel_enablement_state::CodingPanelEnablementState;
 use crate::editor::{EditorOptions, EditorView, TextOptions};
 use crate::local_storage_types::{MAX_SIDEBAR_WIDTH_RATIO, MIN_SIDEBAR_WIDTH};
@@ -650,6 +651,12 @@ impl LeftPanelView {
         ctx.notify();
     }
 
+    /// headless 驱动（U22b）：当前面板方位（chip 驱动判定的回读面）。
+    #[doc(hidden)]
+    pub fn panel_position_for_probe(&self) -> super::PanelPosition {
+        self.panel_position
+    }
+
     /// Updates the available tool panel views.
     /// If the currently active view is no longer available, switches to the first available view.
     pub fn update_available_views(
@@ -902,7 +909,7 @@ impl LeftPanelView {
         ctx.notify();
     }
 
-    pub fn update_coding_panel_enablement(
+    pub(crate) fn update_coding_panel_enablement(
         &mut self,
         enablement: CodingPanelEnablementState,
         ctx: &mut ViewContext<Self>,

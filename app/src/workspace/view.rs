@@ -5304,6 +5304,19 @@ impl Workspace {
         });
     }
 
+    /// headless 驱动（U22b）：左栏视图句柄（面板方位回读用）。
+    #[doc(hidden)]
+    pub fn left_panel_view_for_probe(&self) -> ViewHandle<LeftPanelView> {
+        self.left_panel_view.clone()
+    }
+
+    /// headless 驱动（U22b）：chip 配置改写后显式同步面板方位（真实链在
+    /// 设置事件订阅里做，headless 无平台回调）。
+    #[doc(hidden)]
+    pub fn sync_panel_positions_for_probe(&mut self, ctx: &mut ViewContext<Self>) {
+        self.sync_panel_positions_from_config(ctx);
+    }
+
     fn sync_panel_positions_from_config(&mut self, ctx: &mut ViewContext<Self>) {
         let config = TabSettings::as_ref(ctx)
             .header_toolbar_chip_selection

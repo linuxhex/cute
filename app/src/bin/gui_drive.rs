@@ -1992,6 +1992,58 @@ fn run_steps(
         dispatch_ws(ctx, ws, WorkspaceAction::ToggleLeftPanel);
     }
 
+    // U22b chip 驱动负例腿：ToolsPanel∈right ⇒ 名单方位翻右（panel_position 由
+    // sync_panel_positions_from_config 的 chip 判据驱动）；恢复 Default ⇒ 回左。
+    {
+        use cute::workspace::header_toolbar_item::HeaderToolbarItemKind as Kind;
+        use cute::workspace::tab_settings::{HeaderToolbarChipSelection, TabSettings};
+        use cuteui::SingletonEntity as _;
+        let default = TabSettings::as_ref(ctx)
+            .header_toolbar_chip_selection
+            .clone();
+        let pos_of = |ctx: &AppContext| -> Option<bool> {
+            ctx.root_view::<Workspace>(window_id).map(|w| {
+                w.read(ctx, |w, _| w.left_panel_view_for_probe())
+                    .read(ctx, |lp, _| {
+                        matches!(
+                            lp.panel_position_for_probe(),
+                            cute::workspace::view::PanelPosition::Left
+                        )
+                    })
+            })
+        };
+        let on_left0 = pos_of(ctx);
+        let flipped = cute::gui_drive_probe::set_chip_selection_for_probe(
+            ctx,
+            window_id,
+            HeaderToolbarChipSelection::Custom {
+                left: vec![Kind::TabsPanel],
+                right: vec![Kind::ToolsPanel],
+            },
+        );
+        render_all(ctx, window_id, rep, "U22b flip render");
+        let on_left1 = pos_of(ctx);
+        let restored = cute::gui_drive_probe::set_chip_selection_for_probe(ctx, window_id, default);
+        render_all(ctx, window_id, rep, "U22b restore render");
+        let on_left2 = pos_of(ctx);
+        if on_left0 == Some(true)
+            && flipped
+            && on_left1 == Some(false)
+            && restored
+            && on_left2 == Some(true)
+        {
+            rep.ok(
+                "U22b chip-driven side",
+                "名单方位随 chip 翻转：Default=左 → Custom(right)=右 → 恢复=左",
+            );
+        } else {
+            rep.fail(
+                "U22b chip-driven side",
+                format!("on_left0={on_left0:?} flipped={flipped} on_left1={on_left1:?} restored={restored} on_left2={on_left2:?}"),
+            );
+        }
+    }
+
     // U21 角色 model 表单入口腿：新建流 SubmitCreate 被「必须先选 agent」闸拦
     // （S6k 已证），走改名链形态——种无 model 角色 → OpenRename 预填 → 模型行
     // 写入 → SubmitCreate → 磁盘档 model 真值回读；再验留空提交=沿用现值。
