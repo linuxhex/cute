@@ -2979,6 +2979,23 @@ pub mod gui_drive_probe {
         }))
     }
 
+    /// headless 驱动（U24）：任务卡按钮 hit-test——对 `render_group_tasks` 新建元素树按
+    /// 「标题+按钮字面」配对定位钮矩形（判读在 left_panel 侧零复制）。
+    #[cfg(feature = "gui_drive")]
+    #[doc(hidden)]
+    pub fn probe_task_button_rect(
+        ctx: &AppContext,
+        window_id: WindowId,
+        group_id: &str,
+        task_title: &str,
+        button_text: &str,
+    ) -> Option<(f32, f32, f32, f32)> {
+        let lp = left_panel_view(ctx, window_id)?;
+        lp.read(ctx, |lp, app| {
+            lp.probe_task_button_rect(group_id, task_title, button_text, app)
+        })
+    }
+
     /// headless 驱动（U9）：模拟行菜单加成员——先按 `AgentId::build` 口径校验裸序列化名
     /// （菜单 actionable 的同一判据），过了再走 mutate_group_members 等价的 add_member +
     /// 原子重写；回读载体确认成员真的在档里。

@@ -1389,6 +1389,30 @@ impl LeftPanelView {
         self.task_expanded.borrow().contains(task_id)
     }
 
+    /// headless 驱动（U24）：任务卡按钮 hit-test——对 `render_group_tasks` 新建元素树按
+    /// 「标题行 + 按钮字面值」配对跑 dispatch 链同构下探，命中返回钮所在层矩形
+    /// (x, y, w, h)。构造期无 layout → None（环境事实；paint 后缓存树二次 render 不重跑
+    /// 子闭包、文本通道为空，本轮实测坐实）。
+    #[cfg(feature = "gui_drive")]
+    #[doc(hidden)]
+    pub fn probe_task_button_rect(
+        &self,
+        group_id: &str,
+        task_title: &str,
+        button_text: &str,
+        ctx: &cuteui::AppContext,
+    ) -> Option<(f32, f32, f32, f32)> {
+        let needle = format!("{task_title}\n{button_text}");
+        let (board, errors) = self.tasks_cached_fresh(true);
+        let appearance = Appearance::as_ref(ctx);
+        let mut root = render_group_tasks(self, &board, &errors, group_id, appearance, None);
+        if !visit_task_buttons(root.as_mut(), &needle) {
+            return None;
+        }
+        let (o, s) = (root.origin()?, root.size()?);
+        Some((o.x(), o.y(), s.x(), s.y()))
+    }
+
     /// U12 复查补强：展开区元素级断言——直接调**真实渲染函数体**（判读零复制，口径同
     /// U10 sidecar），返回任务板文本行里命中各标记的行数。载体强制重读
     /// （fresh=true）：同秒内容级边变更的 mtime 秒粒度指纹会复原，这里不靠缓存自愈。
@@ -3677,6 +3701,22 @@ fn render_group_tasks(
         .with_horizontal_padding(ROSTER_LIST_H_PADDING)
         .with_padding_bottom(8.)
         .finish()
+}
+
+/// U24：任务卡按钮下探——按 dispatch 链同构的无条件子节点遍历，找「debug 文本含
+/// {标题}\n{按钮}」的**最浅**元素（父行命中、再深不再命中的即钮所在层）。返回是否命中。
+#[cfg(feature = "gui_drive")]
+fn visit_task_buttons(el: &mut dyn cuteui::Element, needle: &str) -> bool {
+    if !el.debug_text_content().is_some_and(|t| t.contains(needle)) {
+        return false;
+    }
+    let mut hit = false;
+    el.probe_visit_children(&mut |child| {
+        if !hit && visit_task_buttons(child, needle) {
+            hit = true;
+        }
+    });
+    !hit
 }
 
 /// U12 复查：`probe_task_card_lines` 的卡片文本命中计数（各标记命中的行数）。

@@ -178,6 +178,11 @@ pub trait Element {
     fn debug_text_content(&self) -> Option<String> {
         None
     }
+
+    /// 驱动验收用：把访问者传给全部子元素（与 dispatch_event 的子级遍历同集合）。
+    /// 容器元素实现之；叶子默认空。仅测试/harness 使用。
+    #[cfg(any(test, feature = "test-util"))]
+    fn probe_visit_children(&mut self, _visit: &mut dyn FnMut(&mut dyn Element)) {}
 }
 
 pub trait ParentElement: Extend<Box<dyn Element>> + Sized {

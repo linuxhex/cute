@@ -553,6 +553,13 @@ See https://www.notion.so/cute-dev/Debugging-Flex-acc03383be5644a8af29d9c52b1142
             Some(texts.join(separator))
         }
     }
+
+    #[cfg(any(test, feature = "test-util"))]
+    fn probe_visit_children(&mut self, visit: &mut dyn FnMut(&mut dyn Element)) {
+        for child in &mut self.children {
+            visit(child.as_mut());
+        }
+    }
 }
 
 impl SelectableElement for Flex {
@@ -805,6 +812,11 @@ impl Element for Shrinkable {
     fn debug_text_content(&self) -> Option<String> {
         self.child.debug_text_content()
     }
+
+    #[cfg(any(test, feature = "test-util"))]
+    fn probe_visit_children(&mut self, visit: &mut dyn FnMut(&mut dyn Element)) {
+        visit(self.child.as_mut());
+    }
 }
 
 impl SelectableElement for Shrinkable {
@@ -932,6 +944,11 @@ impl Element for Expanded {
     #[cfg(any(test, feature = "test-util"))]
     fn debug_text_content(&self) -> Option<String> {
         self.child.debug_text_content()
+    }
+
+    #[cfg(any(test, feature = "test-util"))]
+    fn probe_visit_children(&mut self, visit: &mut dyn FnMut(&mut dyn Element)) {
+        visit(self.child.as_mut());
     }
 }
 

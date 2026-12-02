@@ -356,6 +356,11 @@ impl Element for Container {
     fn debug_text_content(&self) -> Option<String> {
         self.child.debug_text_content()
     }
+
+    #[cfg(any(test, feature = "test-util"))]
+    fn probe_visit_children(&mut self, visit: &mut dyn FnMut(&mut dyn Element)) {
+        visit(self.child.as_mut());
+    }
 }
 
 impl SelectableElement for Container {

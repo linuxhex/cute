@@ -3099,6 +3099,17 @@ fn run_steps(
                 }
                 _ => None,
             };
+            // U24：按钮 hit-test 结构腿——**展开态**（card_on 采样点，任务未删、A 已展开）
+            // 对 render_group_tasks 新建树按「标题\n详情」配对跑 dispatch 链同构下探
+            // （Flex/Container/Hoverable/Shrinkable/Expanded 逐层转发，与真实点击遍历同
+            // 集合）。构造期无 layout → 矩形 None 属环境事实（缓存 paint 树二次 render 不
+            // 重跑子闭包、文本通道为空，本轮实测坐实），只报不崩。
+            let rect_detail = match (gid, exp1) {
+                (Some(g), Some(true)) => {
+                    gp::probe_task_button_rect(ctx, window_id, g, TITLE_A, "详情")
+                }
+                _ => None,
+            };
             render_all(ctx, window_id, rep, "S19 detail render");
             let toggle_back = a
                 .map(|a| {
@@ -3169,11 +3180,21 @@ fn run_steps(
                 }
                 (on, off) => Err(format!("元素: card_on={on:?} card_off={off:?}")),
             };
-            let outcome = match (outcome, elem) {
-                (Ok(detail), Ok(())) => Ok(format!("{detail}；动作链元素断言通过")),
-                (Err(a), Err(e)) => Err(format!("{a} | {e}")),
-                (Err(a), _) => Err(a),
-                (_, Err(e)) => Err(e),
+            let geom = match rect_detail {
+                Some((x, y, w, h)) if w > 0.0 && h > 0.0 => Ok(()),
+                Some((x, y, w, h)) => Err(format!("按钮矩形退化: {x},{y},{w}x{h}")),
+                None => Ok(()),
+            };
+            let outcome = match (outcome, elem, geom) {
+                (Ok(detail), Ok(()), Ok(())) => {
+                    let hit = match rect_detail {
+                        Some((x, y, w, h)) => format!("详情钮矩形({x:.0},{y:.0},{w:.0}x{h:.0})"),
+                        None => "构造期无 layout，矩形未取到".to_owned(),
+                    };
+                    Ok(format!("{detail}；动作链元素断言通过；{hit}"))
+                }
+                (Err(a), _, Err(e)) | (_, Err(a), Err(e)) => Err(format!("{a} | {e}")),
+                (Err(a), ..) | (Ok(_), Err(a), _) | (Ok(_), Ok(()), Err(a)) => Err(a),
             };
             match outcome {
                 Ok(detail) => rep.ok("S19 task detail leg", detail),

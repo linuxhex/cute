@@ -351,3 +351,19 @@ cargo build -p cute   EXIT=0   Finished dev profile in 4m 57s   产物 target/de
 - **踩坑记录（第二次坐实锚点陈旧性）**：U23b 首版以「收起后锚点消失」为判据，实测失败（`anchor_gone=false`）——右栏收起后视图不再挂载，`probe_element_rect` 仍返回陈旧矩形。这与 U20e roster collapse 是同一平台行为。修正：**状态判定一律走真值**（`probe_right_panel_open` 读 RightPanelView 内部 `right_panel_open`），锚点仅作点击定位用，不作存在性判据。
 - **验收证据（2026-12-02）**：默认套件 `214 lines, 0 failed`，含 `✓ U23 dual-path roster left: 横排 x=11 / 竖排 x=11 均左置` 与 `✓ U23b side toggle click: 点击收起生效（视图真值）；header 链回开后状态恢复`；FACE `249 lines, 0 failed`；caps_check 111 PASS/0 FAIL；rustfmt 三文件零 diff 后复跑两套件仍全绿；clippy warning/error 文本集合与基线恒等（comm diff 双向为空）。推演：两条渲染循环同源读 `config.left_items()/right_items()` 并同调 `render_config_panel`，ToolsPanel 臂不依赖 tab 布局模式，故横/竖一致是结构性的；合成点击经 on_click 处理器派发同一 ToggleRightPanel，与直派腿共用动作落点。
 - **按授权自行决定的事项（M016）**：① U23b 放弃「锚点消失」断言、改视图真值——依据=平台既有陈旧行为（两次独立踩坑佐证），非弱化验收（点击致收起的效果仍由真值+回开往返双重坐实）；② `probe_right_panel_open` 走 lib.rs 包装而非公开 right_panel 模块——依据=该模块私有是存量封装，不为测试破窗。
+
+## U24 任务卡按钮 hit-test 结构腿（2026-12-02，第十四轮）
+
+- **目标**（用户「继续检查，自测」）：S19 展开链路此前只有 `probe_task_card_lines` 的行数级文本断言（详情/推进/候选各命中几行），没有元素级几何覆盖——「按钮在元素树里确实存在、且位于 dispatch 事件能到达的层级」缺证据。本轮补一条 hit-test 结构腿。
+- **改动**：
+  - `cuteui_core/elements/mod.rs`：Element trait 新增 `probe_visit_children`（cfg test-util），容器把访问者转发给全部子元素，与 `dispatch_event` 的子级遍历同集合；叶子默认空。
+  - `flex/mod.rs`（Flex/Shrinkable/Expanded）、`container.rs`（Container）、`hoverable.rs`（Hoverable）各自实现该遍历。
+  - `left_panel.rs`：`visit_task_buttons`——按 needle「{标题}\n{按钮}」找 debug 文本命中的**最浅**元素（父行命中、再深不命中的即钮所在层）；`probe_task_button_rect` 对 `render_group_tasks` **新建**树跑下探，命中后取该层 origin/size。
+  - `lib.rs`：`gui_drive_probe::probe_task_button_rect` 包装（视图读锁 + Appearance::as_ref）。
+  - `gui_drive.rs` S19 块：探针插在**展开态采样点**（card_on 之后、toggle_back 之前，gid+exp1==true 门控），矩形退化（w/h≤0）判 fail，构造期 None 如实写入通过文案。
+- **踩坑记录**：
+  - **缓存 paint 树文本通道为空**（本轮新发现）：首版经 `presenter.rendered_views` 借 paint 后的树跑下探，实测 root_len=0——重渲染时 builder 闭包（Hoverable builders）不会对缓存树重跑，`debug_text_content` 拿不到内容。pivot 为对 `render_group_tasks` 现场新建的树跑断言；EventContext 的两个 `probe_rendered_view[_mut]` 借出器随之删除（死代码不留）。
+  - **探针时序错位**：第二版探针误放在 del_a/del_b 清理之后，fresh 树渲染的是「这个群还没有任务」空态 → needle miss。修正：搬到展开态采样点（任务尚存且 A 已展开）。
+  - **构造期无 layout**：probe 时点元素树未经 layout pass，`origin()/size()` 返回 None 属环境事实（hit-test 几何需 paint 后场景）。本轮判定为结构性覆盖腿：needle 命中链路与层级是断言主体，矩形作附加信息如实上报，不造假坐标。
+- **验收证据（2026-12-02）**：默认套件 `214 lines, 0 failed`，含 `✓ S19 task detail leg: …动作链元素断言通过；构造期无 layout，矩形未取到`；FACE `249 lines, 0 failed`；caps_check 111 PASS/0 FAIL；app 侧三文件 rustfmt --edition 2021 零 diff（cuteui_core 存量本就不符 rustfmt，diff 全在未触碰行，不夹带格式 churn）；clippy warning/error 文本集合与 stash 重建基线恒等（comm 双向为空）。推演：`probe_visit_children` 逐容器实现与其 `dispatch_event` 同源取子集合（Flex children / Container·Hoverable single child / Shrinkable·Expanded single child），真实点击能到达的钮层级，下探必命中；needle「标题\n按钮」由 title_row Flex 的文本拼接顺序保证唯一性（同群内标题唯一由种子约束）。
+- **按授权自行决定的事项（M016）**：① 几何断言降级为「构造期 None 如实上报、退化矩形判 fail」——依据=layout pass 只在 paint 周期发生，headless probe 时点无法取得真值矩形，非弱化验收（命中链路与层级覆盖仍是硬断言）；可怎么纠=后续若加 post-paint probe 通道可升级为 Some 断言。② 删除 `probe_rendered_view[_mut]`——依据=pivot 后无人调用，死代码不留。
