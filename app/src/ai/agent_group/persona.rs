@@ -31,6 +31,23 @@ pub(crate) fn channel_for(harness: Harness) -> PersonaChannel {
     }
 }
 
+/// 角色档里设了模型名、但这条 harness 没有可用的模型通道时的可见提示。
+///
+/// 为什么要单点：U21 补了 model 表单入口后，「填了却没生效」成了新的静默风险。
+/// claude/openbot 走 `ANTHROPIC_MODEL`（harness_model_env_vars），qoder/codex/
+/// cursor 连这条 env 都不消费——与其让用户以为模型已切换，不如把差异摆出来。
+pub(crate) fn model_notice(role_name: &str, model: &str, harness: Harness) -> String {
+    format!(
+        "角色「{role_name}」指定了模型「{model}」，但 harness {harness:?} 的启动路径不消费角色模型，本次运行沿用现有模型设置。"
+    )
+}
+
+/// harness → 角色模型通道是否可用。**与 `channel_for` 同表纪律：全仓唯一一份。**
+/// claude/openbot 走 `ANTHROPIC_MODEL`（driver/harness/mod.rs:409），其余不消费。
+fn channel_for_model(harness: Harness) -> bool {
+    matches!(harness, Harness::Claude | Harness::OpenBot)
+}
+
 /// 把 `--role` 解析成一条 [`Persona`]。
 ///
 /// 失败一律 `Err` 且原因可直接展示：**没这个角色**和**角色目录里有坏档**是两件事，
@@ -46,6 +63,18 @@ pub(crate) fn resolve(role: Option<&str>, harness: Harness) -> anyhow::Result<Op
                 anyhow::bail!(
                     "角色「{name}」无法注入到 harness {harness:?}：这条路径不经过可注入的启动参数。改用 claude/openbot（真 system prompt）或 codex/qoder/cursor（正文前置），或去掉 --role。"
                 );
+            }
+            // 角色模型名：claude/openbot 有 ANTHROPIC_MODEL 通道（driver/harness/mod.rs
+            // harness_model_env_vars），此处只作可见提示，实际生效在 SDK 侧；
+            // 其余 harness 不消费角色模型，必须明说而不是静默忽略（R-3）。
+            if let Some(model) = found.model.as_deref().filter(|m| !m.is_empty()) {
+                if channel_for_model(harness) {
+                    log::info!(
+                        "角色「{name}」指定模型「{model}」：将随 ANTHROPIC_MODEL 生效（harness {harness:?}）。"
+                    );
+                } else {
+                    log::warn!("{}", model_notice(name, model, harness));
+                }
             }
             Ok(Some(Persona::from_role(&found, channel)))
         }

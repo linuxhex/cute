@@ -304,3 +304,10 @@ cargo build -p cute   EXIT=0   Finished dev profile in 4m 57s   产物 target/de
   - `gui_drive.rs`：两条真链腿——`U21 role model entry`（种无 model 角色 → OpenRename 预填空 → 写入 gpt-4o-mini → SubmitCreate → 磁盘回读 Some(Some(..))）+ `U21 role model keep-empty`（再开弹层预填保真 → 直接提交 → 现值不被清空）。注：新建流 SubmitCreate 被「必须先选 agent」闸拦（S6k 已证），验收走改名链形态覆盖同一 set/校验/落盘代码路径。
 - **验收证据（2026-12-02）**：默认回归 `RESULT summary: 188 lines, 0 failed` 两次（/tmp/gd_u21_d1.log、清掉冗余 import 重建后复跑 /tmp/gd_u21_d2.log），FACE `223 lines, 0 failed` 两次（gd_u21_f1/f2）；`✓ U21 role model entry: 预填空 + 提交落盘：model=Some(Some("gpt-4o-mini"))`、`✓ U21 role model keep-empty: 预填保真 + 提交沿用现值`（gd_u21_d2.log）。caps_check 111 PASS / 0 FAIL EXIT=0（原 105 + 新 6）；clippy `-p cute_agent_group -- -D warnings` EXIT=0；rustfmt 五文件零 diff；clippy `-p cute --features gui_drive` stash 对拍 error 集合恒等（27=27）、warning 文本集合与基线 diff 为空。
 - **按授权自行决定的事项（M016）**：① U20d 判定为「注释如实化」而非改逻辑——依据=全工程 data_dir 唯一全局函数、ctx 通道不存在，改签名属凭空造第二处真相；可怎么纠=若未来引入 per-app data_dir，探针随 seed 一起切。② model 行 placeholder 文案「模型名（可留空，如 gpt-4o）」自拟；可怎么纠=一行改字。③ 改名分支里模型「留空=沿用现值」对齐人设既有语义（用户没说清时的保守解读）；若要「留空=清除」改 set_model(None) 一行。
+
+## U21b 角色 model 的 harness 消费可见提示（2026-12-02，第十轮补）
+
+- **发现**：巡检确认 `Role.model` 在 app 侧零消费者——SDK 启动链的模型来自 CLI `--model`/配置文件（agent_sdk/mod.rs:354-403），harness 侧经 `ANTHROPIC_MODEL` env（driver/harness/mod.rs:409，仅 claude/openbot）。U21 只补了「填入口」，若不处理，「填了却没生效」成为新的静默风险（违反 R-3 降级必须可见）。
+- **改动**（`app/src/ai/agent_group/persona.rs`，+29 行单文件）：`resolve` 命中带 model 的角色时按 harness 分支给可见说明——claude/openbot `log::info!`（随 ANTHROPIC_MODEL 生效）、其余 `log::warn!(model_notice)`（不消费、沿用现有模型设置）。通道判定 `channel_for_model` 与 `channel_for` 同表纪律（全仓唯一一份）；两条起会话路径共用 `resolve`，本地子 pane 零额外接线。
+- **不做**：把 role.model 强行灌进 `merged_config.model_id`——那会越过「CLI --model > 文件」的既有优先级、且 qoder/codex/cursor 根本不读该 env，属于造第二处模型真相。若要「角色强制换模型」是独立需求（需拍优先级语义）。
+- **验收证据（2026-12-02）**：实测默认套件 `188 lines, 0 failed` + FACE `223 lines, 0 failed`（/tmp/gd_u21e_d1.log、gd_u21e_f1.log，回归无破坏）；rustfmt --check EXIT=0；clippy stash 对拍 error 集合恒等、warning 文本集合 diff 为空。推演：种 model=gpt-4o-mini 的角色 → resolve(Claude) 走 info 分支、resolve(Qoder) 走 warn 分支（channel_for_model 表判据），无角色或 model 空均短路零 IO（既有结构未动）。
