@@ -3495,6 +3495,101 @@ pub mod gui_drive_probe {
             .map(|r| r.model)
     }
 
+    /// T1c：当前生效主题的 background RGB（`user_config` 是私有模块，bin 侧经此取）。
+    pub fn probe_active_theme_bg_rgb(ctx: &AppContext) -> [u8; 3] {
+        use crate::settings::{active_theme_kind, ThemeSettings};
+        use crate::themes::theme::ThemeKind;
+        use cuteui::SingletonEntity as _;
+        let kind = active_theme_kind(ThemeSettings::as_ref(ctx), ctx);
+        let theme = match &kind {
+            ThemeKind::InMemory(m) => m.theme(),
+            _ => crate::user_config::CuteConfig::as_ref(ctx)
+                .theme_config()
+                .theme(&kind),
+        };
+        let c = theme.background().into_solid();
+        [c.r, c.g, c.b]
+    }
+
+    /// T1c 诊断：直接读 ThemeSettings 各字段当前值（绕开 active_theme_kind 推导）。
+    #[doc(hidden)]
+    pub fn probe_theme_settings_values(ctx: &AppContext) -> (String, bool, String) {
+        use crate::settings::ThemeSettings;
+        use cuteui::SingletonEntity as _;
+        use settings::Setting as _;
+        let s = ThemeSettings::as_ref(ctx);
+        (
+            format!("{:?}", s.theme_kind.value()),
+            *s.use_system_theme.value(),
+            format!("{:?}", s.selected_system_themes.value()),
+        )
+    }
+
+    /// T1c：Appearance 渲染真值源的 background RGB（与 probe_active_theme_bg_rgb 对照，
+    /// 可二分「设置端已翻但 Appearance 未同步」vs「两端同步但场景未重绘」）。
+    #[doc(hidden)]
+    pub fn probe_appearance_bg_rgb(ctx: &AppContext) -> [u8; 3] {
+        use cuteui::SingletonEntity as _;
+        let c = crate::Appearance::as_ref(ctx)
+            .theme()
+            .background()
+            .into_solid();
+        [c.r, c.g, c.b]
+    }
+
+    thread_local! {
+        /// T1c 诊断：订阅回调进入次数（fail 行取证「从未挂上」vs「挂上没触发」）。
+        pub static AM_SUB_ENTER_COUNT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    /// T1c 诊断：当前 AppContext 里 ThemeSettings(entity) 的订阅条目数。
+    #[doc(hidden)]
+    pub fn probe_theme_sub_count(ctx: &AppContext) -> usize {
+        use crate::settings::ThemeSettings;
+        use cuteui::SingletonEntity as _;
+        ctx.subscription_count_for_model(ThemeSettings::handle(ctx).id())
+    }
+
+    /// T1c：headless probe 初始化只登记了 Appearance/AppearanceManager 单例、没跑
+    /// settings::init 的订阅接线（本文件 init_probe_singletons 注释自证）——真实链
+    /// （appearance.rs:43）里 ThemeSettings→refresh_theme_state→Appearance::set_theme
+    /// 在驱动环境断在订阅这一环。按真实链同式补挂订阅，让换肤像素腿验的是应用同款
+    /// 联动而不是绕过它。只在 T1 块首调用一次（早于任何 set_value；驱动全程无其他
+    /// ThemeSettings 订阅方）。headless 没有平台帧循环兜底 flush，dispatch/update
+    /// 收尾的投递受 pending_flushes 嵌套门控，驱动侧须在取数前显式排空。
+    #[doc(hidden)]
+    pub fn probe_ensure_appearance_manager(ctx: &mut AppContext) -> bool {
+        use crate::appearance::AppearanceManager;
+        use crate::settings::ThemeSettings;
+        use cuteui::SingletonEntity as _;
+        let handle = ThemeSettings::handle(ctx);
+        // AppearanceManager 单例在 probe init 已登记（lib.rs:1826 appearance::register）；
+        // 取既有 handle 闭包捕获，避免嵌套 update 里再查句柄。
+        let am_handle = AppearanceManager::handle(ctx);
+        ctx.subscribe_to_model(&handle, move |_me, _event, ctx| {
+            AM_SUB_ENTER_COUNT.with(|c| c.set(c.get() + 1));
+            am_handle.update(ctx, |am, cx| am.refresh_theme_state(cx));
+            // set_theme 的 invalidate_all_views effect 同样会被嵌套门控掐断；
+            // 真实链下一帧 update_windows 必做这件事，headless 显式补做。
+            ctx.invalidate_all_views();
+        });
+        true
+    }
+
+    /// T1c：workspace 根容器实际铺的 background fill（get_terminal_background_fill
+    /// 同式：theme.background() × window background_opacity），返回 (rgb, alpha)。
+    /// 光栅器按 src-over 合成该 rect，像素判据必须用这个真值而不是主题裸色。
+    pub fn probe_root_bg_fill(ctx: &AppContext, window_id: WindowId) -> ([u8; 3], u8) {
+        use crate::window_settings::WindowSettings;
+        use cuteui::SingletonEntity as _;
+        let theme = crate::Appearance::as_ref(ctx).theme();
+        let opacity = WindowSettings::as_ref(ctx)
+            .background_opacity
+            .effective_opacity(window_id, ctx);
+        let c = theme.background().with_opacity(opacity).into_solid();
+        ([c.r, c.g, c.b], c.a)
+    }
+
     pub fn right_panel_action(
         ctx: &mut AppContext,
         window_id: WindowId,

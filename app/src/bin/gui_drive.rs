@@ -3589,6 +3589,11 @@ fn run_steps(
             use cute::workspace::tab_settings::TabSettings;
             use cuteui::SingletonEntity as _;
             use settings::Setting as _;
+            // Appearance 联动订阅必须在本块任何 set_value 之前补挂：T1 现场恢复写回
+            // kind0 时若链未接，Appearance 会被旧值覆盖（headless probe 初始化不跑
+            // settings::init 的订阅接线，lib.rs init_probe_singletons 注释自证）。
+            let _ = gp::probe_ensure_appearance_manager(ctx);
+            cute::gui_drive_probe::probe_flush_effects(ctx);
             let settings = ThemeSettings::handle(ctx);
             let sys0 = *settings.as_ref(ctx).use_system_theme.value();
             let kind0 = active_theme_kind(settings.as_ref(ctx), ctx);
@@ -3656,6 +3661,124 @@ fn run_steps(
                     "T1b theme toggle vertical path",
                     format!("竖排下钮锚点缺失 rect={v_rect:?}（第二条挂载链未渲染？）"),
                 );
+            }
+            // T1c 换肤像素证据：headless 无平台截图通道（macOS 屏幕录制权限未授予，
+            // Peekaboo --check=BLOCKED），退化用应用侧真实产物——S17 同款 scene rasterizer。
+            // workspace 根容器 with_background(get_terminal_background_fill)=主题背景×
+            // 窗口透明度，铺满画布；判据按 blend_over 同式算两态合成色期望值：亮帧须有
+            // >¼画布的「亮底」像素、暗帧/复原帧该计数≈0 且互等——直接证 set_theme 重建
+            // 场景后**背景皮肤真的换了**，不是只有状态位翻转。
+            {
+                // 订阅已在 T1 块首补挂（早于任何 set_value，Appearance 与设置同步）。
+                // 像素腿需要有效画布：默认（非 RASTER）模式窗口是零/退化尺寸，这里
+                // 按 S17 同款把画布钉成 1440×900。出腿不恢复零尺寸：position cache 的
+                // SavePosition 只在 render 期写，零尺寸下重建帧会把 roster 行等锚点洗掉，
+                // 后续 face/S17 段依赖「T1 块前」布局帧；基线（无本块）运行同样全程保持
+                // 1440×900，画布状态与历史通过口径一致。
+                let raster_size = pathfinder_geometry::rect::RectF::new(
+                    pathfinder_geometry::vector::Vector2F::new(0., 0.),
+                    pathfinder_geometry::vector::Vector2F::new(1440., 900.),
+                );
+                ctx.set_test_window_size_for_probe(window_id, raster_size.size());
+                // dump_scene_png 的画布尺寸取自 window_bounds 缓存；测试平台开窗不填
+                // 该缓存（无 move-event 回调），用 set_and_cache_window_bounds 同步钉上。
+                ctx.set_and_cache_window_bounds(window_id, raster_size);
+                fn theme_frame(
+                    ctx: &mut AppContext,
+                    window_id: cuteui::WindowId,
+                    rep: &mut Report,
+                    tag: &str,
+                ) -> Option<(Vec<u8>, usize)> {
+                    render_all(ctx, window_id, rep, &format!("T1c {tag} render"));
+                    let (_w, _h, n) =
+                        dump_scene_png(ctx, window_id, &format!("/tmp/theme_{tag}.png"))?;
+                    let bytes = std::fs::read(format!("/tmp/theme_{tag}.png")).ok()?;
+                    Some((bytes, n))
+                }
+                let dark_bytes = theme_frame(ctx, window_id, rep, "dark");
+                let dark_rgb = gp::probe_active_theme_bg_rgb(ctx);
+                // 根容器 fill 才是光栅器实际合成的颜色（主题色 × 窗口透明度）。
+                let (dr, da) = gp::probe_root_bg_fill(ctx, window_id);
+                let sub0 = gp::probe_theme_sub_count(ctx);
+                dispatch_ws(ctx, ws, WorkspaceAction::ToggleThemeLightDark);
+                // headless 无平台帧循环兜底 flush：dispatch/update 收尾的投递受
+                // pending_flushes 嵌套门控，显式排空让订阅链在取数前同步到位。
+                cute::gui_drive_probe::probe_flush_effects(ctx);
+                let light_rgb = gp::probe_active_theme_bg_rgb(ctx);
+                let app_appear = gp::probe_appearance_bg_rgb(ctx);
+                let raw = gp::probe_theme_settings_values(ctx);
+                let enters1 = cute::gui_drive_probe::AM_SUB_ENTER_COUNT.with(|c| c.get());
+                let sub1 = gp::probe_theme_sub_count(ctx);
+                let (lr, la) = gp::probe_root_bg_fill(ctx, window_id);
+                let light_bytes = theme_frame(ctx, window_id, rep, "light");
+                dispatch_ws(ctx, ws, WorkspaceAction::ToggleThemeLightDark);
+                cute::gui_drive_probe::probe_flush_effects(ctx);
+                let dark2_rgb = gp::probe_active_theme_bg_rgb(ctx);
+                // 同帧取数：复原帧期望色必须在此刻读（dr/da 是竖排恢复后的旧快照，
+                // 若驱动环境 Appearance 未与 settings 同步，拿旧值对账必假阴性）。
+                let (rr, ra) = gp::probe_root_bg_fill(ctx, window_id);
+                let revert_bytes = theme_frame(ctx, window_id, rep, "dark2");
+                const CANVAS: usize = 1440 * 900;
+                fn composited(bytes: &[u8], rgb: [u8; 3], alpha: u8) -> Option<usize> {
+                    let img = image::load_from_memory(bytes).ok()?;
+                    use image::GenericImageView;
+                    let a = alpha as f32 / 255.;
+                    let want = [
+                        (rgb[0] as f32 * a) as u8,
+                        (rgb[1] as f32 * a) as u8,
+                        (rgb[2] as f32 * a) as u8,
+                    ];
+                    Some(img.pixels().filter(|(_, _, p)| p.0[0..3] == want).count())
+                }
+                let counts =
+                    |frame: &Option<(Vec<u8>, usize)>, want: ([u8; 3], u8)| -> Option<usize> {
+                        let (bytes, _) = frame.as_ref()?;
+                        composited(bytes, want.0, want.1)
+                    };
+                let d_want = (dr, da);
+                let l_want = (lr, la);
+                let cd_dark = counts(&dark_bytes, d_want);
+                let cl_light = counts(&light_bytes, l_want);
+                let cl_dark = counts(&light_bytes, d_want);
+                let cr_now = counts(&revert_bytes, (rr, ra));
+                // 复原帧对「亮期望」的残留计数：必须回落到暗帧同水平，才证明换肤
+                // 是双向可逆的（不是卡在亮态）。
+                let cr_old = counts(&revert_bytes, l_want);
+                let flip_ok = match (cd_dark, cl_light) {
+                    (Some(d0), Some(l1)) => {
+                        l1 > CANVAS / 4
+                            && cl_dark.unwrap_or(usize::MAX) < CANVAS / 100
+                            && d0 > CANVAS / 4
+                    }
+                    _ => false,
+                };
+                let revert_ok = match (cr_now, cr_old, cd_dark) {
+                    (Some(a), Some(b), Some(d0)) => {
+                        a >= d0.saturating_sub(CANVAS / 100) && b <= d0 + CANVAS / 100
+                    }
+                    _ => false,
+                };
+                if flip_ok && revert_ok {
+                    rep.ok(
+                        "T1c theme repaint pixel evidence",
+                        format!(
+                            "根底色 {dr:?}(a{da})↔{lr:?}(a{la})→复原{rr:?}(a{ra})：亮底px 暗={}/亮={}/复原={}，暗底px 亮帧={}；PNG 存 /tmp/theme_{{dark,light,dark2}}.png",
+                            cl_light.unwrap_or_default(),
+                            cd_dark.unwrap_or_default(),
+                            cr_now.unwrap_or_default(),
+                            cl_dark.unwrap_or_default(),
+                        ),
+                    );
+                } else {
+                    rep.fail(
+                        "T1c theme repaint pixel evidence",
+                        format!(
+                            "raw={raw:?} enters={enters1} sub({sub0}->{sub1}) appear={app_appear:?} flip={flip_ok} revert={revert_ok} dark={cd_dark:?} light(l/d)={cl_light:?}/{cl_dark:?} revert(now/old)={cr_now:?}/{cr_old:?} rgb {dark_rgb:?}->{light_rgb:?}->{dark2_rgb:?} root {dr:?}a{da}->{lr:?}a{la} rev{rr:?}a{ra}",
+                        ),
+                    );
+                }
+                // 画布保持 1440×900（见块首注释）：零尺寸恢复会洗掉后续段依赖的
+                // 布局锚点，S17 段本身也要求有效画布尺寸才跑。
             }
         }
         // S17 像素级光栅（用户报「差很多」的证据升级）：软件光栅器把 paint 后的

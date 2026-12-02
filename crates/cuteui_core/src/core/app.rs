@@ -1337,6 +1337,12 @@ impl AppContext {
         self.pending_flushes
     }
 
+    /// headless 驱动诊断：某 model 当前登记的订阅条目数（含正在回调的存活订阅）。
+    #[doc(hidden)]
+    pub fn subscription_count_for_model(&self, entity_id: EntityId) -> usize {
+        self.subscriptions.get(&entity_id).map_or(0, |s| s.len())
+    }
+
     /// headless 驱动测试面：忽略 `pending_flushes` 计数，强制排空排队 effects
     /// （投递语义同 `flush_effects` 主循环，仅去掉门控）。嵌套 update 场景下
     /// 计数会被抬回 >0 导致事件滞留，headless 探针用本方法补齐投递链。
