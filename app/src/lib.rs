@@ -3566,6 +3566,10 @@ pub mod gui_drive_probe {
         // AppearanceManager 单例在 probe init 已登记（lib.rs:1826 appearance::register）；
         // 取既有 handle 闭包捕获，避免嵌套 update 里再查句柄。
         let am_handle = AppearanceManager::handle(ctx);
+        // 挂载即排空：真实链里 settings::init 的订阅早于一切驱动期写设置；probe 补挂
+        // 晚于 init，期间滞留的 ThemeSettings 事件（携带旧值）若留到 T1c dispatch 后
+        // 一起投递，会用陈旧值覆盖 Appearance（headless 实测坐实）。先清历史再挂新链。
+        ctx.force_drain_effects_for_probe();
         ctx.subscribe_to_model(&handle, move |_me, _event, ctx| {
             AM_SUB_ENTER_COUNT.with(|c| c.set(c.get() + 1));
             am_handle.update(ctx, |am, cx| am.refresh_theme_state(cx));

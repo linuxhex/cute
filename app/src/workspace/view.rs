@@ -20842,26 +20842,44 @@ impl TypedActionView for Workspace {
             ShowThemeChooser(mode) => self.show_theme_chooser(Some(*mode), ctx),
             ShowThemeChooserForActiveTheme => self.show_theme_chooser_for_active_theme(ctx),
             ToggleThemeLightDark => {
-                let target = Self::theme_toggle_target(ctx);
+                // 跟随系统开时不动 theme_kind（会被 OS 联动覆盖），只翻 selected_system_themes
+                // 的「当前生效侧」：OS=亮 → light 槽，OS=暗 → dark 槽。换极目标取该槽现值的
+                // 对端（亮面→Dark、暗面→Light）。判定以槽位现值而非 background 亮度启发式，
+                // 自定义主题不猜配对。
                 let handle = ThemeSettings::handle(ctx);
-                if respect_system_theme(ThemeSettings::as_ref(ctx)) == RespectSystemTheme::Off {
+                let settings_ref = ThemeSettings::as_ref(ctx);
+                let respect = respect_system_theme(settings_ref);
+                if respect == RespectSystemTheme::Off {
+                    let target = Self::theme_toggle_target(ctx);
                     report_if_error!(handle.update(ctx, |settings, ctx| settings
                         .theme_kind
                         .set_value(target, ctx)));
                 } else {
-                    let selected = respect_system_theme(ThemeSettings::as_ref(ctx))
+                    let selected = respect
                         .selected_system_themes()
                         .cloned()
                         .unwrap_or_default();
-                    let next = match active_theme_kind(ThemeSettings::as_ref(ctx), ctx) {
-                        ref kind if Self::is_light_theme(kind, ctx) => SelectedSystemThemes {
-                            light: selected.light,
-                            dark: target.clone(),
-                        },
-                        _ => SelectedSystemThemes {
+                    let on_light_side = matches!(ctx.system_theme(), SystemTheme::Light);
+                    let current_slot = if on_light_side {
+                        selected.light.clone()
+                    } else {
+                        selected.dark.clone()
+                    };
+                    let target = if Self::is_light_theme(&current_slot, ctx) {
+                        ThemeKind::Dark
+                    } else {
+                        ThemeKind::Light
+                    };
+                    let next = if on_light_side {
+                        SelectedSystemThemes {
                             light: target.clone(),
                             dark: selected.dark,
-                        },
+                        }
+                    } else {
+                        SelectedSystemThemes {
+                            light: selected.light,
+                            dark: target.clone(),
+                        }
                     };
                     report_if_error!(handle.update(ctx, |settings, ctx| settings
                         .selected_system_themes

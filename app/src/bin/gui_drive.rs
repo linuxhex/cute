@@ -3641,6 +3641,45 @@ fn run_steps(
                     ),
                 );
             }
+            // T1d 跟随系统分支：use_system_theme=true 时钮翻 selected_system_themes 的
+            // 对应侧而不动 theme_kind（直写会被 OS 联动覆盖）。测试平台 system_theme()
+            // 恒为 Light，active 恒取 selected.light 侧，判据可确定。两段式断言：
+            // ① dispatch 后 selected.light 换极且 theme_kind 未被污染；② 再 dispatch
+            // 复原回默认两极。现场兜底：进腿记录、出腿恢复三字段原值。
+            let sel0 = settings.as_ref(ctx).selected_system_themes.value().clone();
+            settings.update(ctx, |s, cx| {
+                report_if_error!(s.use_system_theme.set_value(true, cx));
+            });
+            dispatch_ws(ctx, ws, WorkspaceAction::ToggleThemeLightDark);
+            cute::gui_drive_probe::probe_flush_effects(ctx);
+            let after1 = settings.as_ref(ctx).selected_system_themes.value().clone();
+            let kind_after1 = settings.as_ref(ctx).theme_kind.value().clone();
+            let sys_flip_ok =
+                after1.light != sel0.light && after1.dark == sel0.dark && kind_after1 == kind0;
+            dispatch_ws(ctx, ws, WorkspaceAction::ToggleThemeLightDark);
+            cute::gui_drive_probe::probe_flush_effects(ctx);
+            let after2 = settings.as_ref(ctx).selected_system_themes.value().clone();
+            let sys_revert_ok = after2 == sel0;
+            settings.update(ctx, |s, cx| {
+                report_if_error!(s.selected_system_themes.set_value(sel0.clone(), cx));
+                report_if_error!(s.use_system_theme.set_value(sys0, cx));
+            });
+            if sys_flip_ok && sys_revert_ok {
+                rep.ok(
+                    "T1d theme toggle system path",
+                    format!(
+                        "跟随系统下 light 侧换极 {}->{}->{}，dark 侧与 theme_kind 未动；二次点击复原",
+                        sel0.light, after1.light, after2.light
+                    ),
+                );
+            } else {
+                rep.fail(
+                    "T1d theme toggle system path",
+                    format!(
+                        "flip={sys_flip_ok} revert={sys_revert_ok} sel0={sel0:?} after1={after1:?} after2={after2:?} kind_after1={kind_after1:?} kind0={kind0:?}"
+                    ),
+                );
+            }
             // T1b 双渲染路径一致性：横排（render_banner_and_active_tab）与竖排
             // （render_panels）是两条独立挂载链，都经 add_configurable_right_side_
             // tab_bar_controls 消费 DEFAULT_RIGHT。上面主腿跑在默认（横排）态；这里切
@@ -3648,9 +3687,15 @@ fn run_steps(
             // 验过、另一条漏挂。现场兜底：出腿恢复原 use_vertical_tabs 值。
             let vt0 = *TabSettings::as_ref(ctx).use_vertical_tabs;
             let _ = gp::set_use_vertical_tabs_for_probe(ctx, true);
+            // 排空+标脏必须夹在「写设置」与「渲染」之间：TabSettings 事件若滞留，
+            // 本帧仍画旧布局（headless T1c 首帧陈旧实测坐实）。
+            cute::gui_drive_probe::probe_flush_effects(ctx);
+            ctx.invalidate_all_views();
             render_all(ctx, window_id, rep, "T1b vertical render");
             let v_rect = gp::probe_element_rect(ctx, window_id, "workspace:theme_toggle_button");
             let _ = gp::set_use_vertical_tabs_for_probe(ctx, vt0);
+            cute::gui_drive_probe::probe_flush_effects(ctx);
+            ctx.invalidate_all_views();
             if v_rect.is_some_and(|(_, _, _, h)| h > 0.0) {
                 rep.ok(
                     "T1b theme toggle vertical path",
@@ -3688,14 +3733,19 @@ fn run_steps(
                     window_id: cuteui::WindowId,
                     rep: &mut Report,
                     tag: &str,
+                    raster_size: pathfinder_geometry::rect::RectF,
                 ) -> Option<(Vec<u8>, usize)> {
+                    // 每帧重钉画布：渲染期若有窗口 bounds 事件（如 T1b 竖排重建）会
+                    // 覆盖缓存，dump 的画布尺寸取自该缓存，必须取帧时自证。
+                    ctx.set_test_window_size_for_probe(window_id, raster_size.size());
+                    ctx.set_and_cache_window_bounds(window_id, raster_size);
                     render_all(ctx, window_id, rep, &format!("T1c {tag} render"));
                     let (_w, _h, n) =
                         dump_scene_png(ctx, window_id, &format!("/tmp/theme_{tag}.png"))?;
                     let bytes = std::fs::read(format!("/tmp/theme_{tag}.png")).ok()?;
                     Some((bytes, n))
                 }
-                let dark_bytes = theme_frame(ctx, window_id, rep, "dark");
+                let dark_bytes = theme_frame(ctx, window_id, rep, "dark", raster_size);
                 let dark_rgb = gp::probe_active_theme_bg_rgb(ctx);
                 // 根容器 fill 才是光栅器实际合成的颜色（主题色 × 窗口透明度）。
                 let (dr, da) = gp::probe_root_bg_fill(ctx, window_id);
@@ -3710,14 +3760,14 @@ fn run_steps(
                 let enters1 = cute::gui_drive_probe::AM_SUB_ENTER_COUNT.with(|c| c.get());
                 let sub1 = gp::probe_theme_sub_count(ctx);
                 let (lr, la) = gp::probe_root_bg_fill(ctx, window_id);
-                let light_bytes = theme_frame(ctx, window_id, rep, "light");
+                let light_bytes = theme_frame(ctx, window_id, rep, "light", raster_size);
                 dispatch_ws(ctx, ws, WorkspaceAction::ToggleThemeLightDark);
                 cute::gui_drive_probe::probe_flush_effects(ctx);
                 let dark2_rgb = gp::probe_active_theme_bg_rgb(ctx);
                 // 同帧取数：复原帧期望色必须在此刻读（dr/da 是竖排恢复后的旧快照，
                 // 若驱动环境 Appearance 未与 settings 同步，拿旧值对账必假阴性）。
                 let (rr, ra) = gp::probe_root_bg_fill(ctx, window_id);
-                let revert_bytes = theme_frame(ctx, window_id, rep, "dark2");
+                let revert_bytes = theme_frame(ctx, window_id, rep, "dark2", raster_size);
                 const CANVAS: usize = 1440 * 900;
                 fn composited(bytes: &[u8], rgb: [u8; 3], alpha: u8) -> Option<usize> {
                     let img = image::load_from_memory(bytes).ok()?;
