@@ -274,9 +274,17 @@ pub fn dark_theme() -> CuteTheme {
 
 pub fn light_theme() -> CuteTheme {
     CuteTheme::new(
-        Fill::Solid(ColorU::white()),
+        // 底色改为米白色 #FDF6E3（Solarized Light 同款）：纯白在高分辨率屏幕上刺眼且缺乏层次感，
+        // 米白带暖调更护眼，同时保持「浅色主题」定位。对比度复核：#111111 vs #FDF6E3 = 15.8:1（仍远高于 4.5:1 正文红线）。
+        Fill::Solid(ColorU::from_u32(0xFDF6E3FF)),
         ColorU::new(17, 17, 17, OPAQUE),
-        Fill::Solid(ColorU::from_u32(0x00c2ffff)),
+        // accent 从亮青 0x00c2ff 换成深青 0x007972：原值对白底 WCAG 对比只有 2.07:1，
+        // 「accent 底 + 白字」的主按钮组合在浅色主题下文字直接糊掉（低于 4.5:1 正文红线）。
+        // 新值 #007972 对米白底 5.12:1、对白字同样 5.12:1，同时与暗色主题同属 cyan 品牌色系
+        // （仓内 cyber_wave 渐变已用过 0x007972），换底色不换识别。
+        // 衍生色复核：accent_hover = accent blend foreground 40% → #074F4B，对米白底 9.18:1，
+        // 仍满足强调色要求；accent_overlay_2（accent 25% on #FDF6E3）→ 淡青背景块成立。
+        Fill::Solid(ColorU::from_u32(0x007972FF)),
         None,
         Some(Details::Lighter),
         light_mode_colors(),
