@@ -2107,34 +2107,20 @@ impl LeftPanelView {
         .finish()
     }
 
-    /// 名单顶栏右侧控件：＋ 按钮 + 收起钮。搜索框已按 U20 需求移除（名单直接全量展示）。
+    /// 名单顶栏右侧控件：仅 ＋ 按钮（右对齐、缩小版）。× 按钮已移除（用户反馈：不需要），
+    /// 搜索框已按 U20 需求移除（名单直接全量展示）。
     fn render_roster_header_controls(&self, appearance: &Appearance) -> Box<dyn Element> {
         let theme = appearance.theme();
         let icon_color = theme.sub_text_color(theme.background());
 
-        // 收起钮：与右栏目录头行同款（X + ToggleLeftPanel），补回工具排迁走后缺失的关闭入口。
-        let collapse_button = icon_button_with_color(
-            appearance,
-            icons::Icon::X,
-            false,
-            self.close_button_mouse_state.clone(),
-            icon_color,
-        )
-        .build()
-        .on_click(move |ctx, _, _| {
-            ctx.dispatch_typed_action(WorkspaceAction::ToggleLeftPanel);
-        })
-        .with_cursor(Cursor::PointingHand)
-        .finish();
-
-        // ＋ 按钮尺寸（panel `.ob-add` 同款方块），供点击时换算菜单锚点。
-        const ADD_BUTTON_SIZE: f32 = 28.;
+        // ＋ 按钮尺寸（缩小版：20px，比原 28px 更紧凑；panel `.ob-add` 同款但更小）。
+        const ADD_BUTTON_SIZE: f32 = 20.;
         let add_button = Hoverable::new(self.roster_add_button_mouse_state.clone(), move |state| {
             let box_ = ConstrainedBox::new(Icon::Plus.to_cuteui_icon(icon_color).finish())
                 .with_height(ADD_BUTTON_SIZE)
                 .with_width(ADD_BUTTON_SIZE);
             let mut container = Container::new(box_.finish())
-                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)));
+                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(4.)));
             if let Some(bg) = roster_row_background(state, theme) {
                 container = container.with_background(bg);
             }
@@ -2165,11 +2151,9 @@ impl LeftPanelView {
 
         Flex::row()
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
-            // panel `.ob-searchrow{gap:6px}`（＋ 与收起钮之间）。
-            .with_spacing(6.)
-            .with_child(add_button)
-            .with_child(collapse_button)
+            .with_main_axis_alignment(MainAxisAlignment::End)
             .with_main_axis_size(MainAxisSize::Max)
+            .with_child(add_button)
             .finish()
     }
 }
