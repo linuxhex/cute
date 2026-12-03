@@ -553,6 +553,11 @@ lazy_static! {
     static ref OPENING_CUTE_DRIVE_ON_START_UP: AtomicBool = AtomicBool::new(false);
     /// 每个 Cute 进程启动只自动拉起一次 cwork-note，避免多窗口恢复时重复开终端。
     static ref CWORK_NOTE_AUTO_LAUNCHED: AtomicBool = AtomicBool::new(false);
+    /// 每日定时简报的去重闸：记录上次开简报的本地日期（如 "2026-12-03"）。
+    /// 同一天内任何路径（定时器、OpenCworkNote action、多窗口恢复）重复触发都不再新开页签。
+    /// 实测 2026-11-24~12-03 每天 9:00 会开 2~4 个简报页签（11-30 四开，4 个不同终端 session），
+    /// 单一 SCHEDULED static 挡不住所有来源，按日期去重才能兜住。
+    static ref CWORK_NOTE_LAST_DAILY_DATE: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
     static ref PANEL_CORNER_RADIUS: CornerRadius = CornerRadius::with_all(Radius::Pixels(8.));
     static ref PANEL_HEADER_CORNER_RADIUS: CornerRadius =
         CornerRadius::with_top(Radius::Pixels(8.));
@@ -10456,8 +10461,21 @@ impl Workspace {
         self.open_cwork_note_tab_inner(ctx, false)
     }
 
-    /// 9 点定时重跑用：绕过进程级一次性标记，允许同日再开一个简报页签。
+    /// 9 点定时重跑用：绕过进程级一次性标记，但受每日去重闸约束——
+    /// 同一天已开过就不再新开（复用已有「今日简报」页签或直接跳过）。
     fn open_cwork_note_tab_force(&mut self, ctx: &mut ViewContext<Self>) -> bool {
+        let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+        {
+            // 锁中毒也照常取内值：这个闸只做去重，不值得因 panic 传播而失败。
+            let mut last = CWORK_NOTE_LAST_DAILY_DATE
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            if last.as_deref() == Some(today.as_str()) {
+                // 今天已经开过定时简报：不再新开页签，避免 9:00 双开/多开。
+                return false;
+            }
+            *last = Some(today);
+        }
         self.open_cwork_note_tab_inner(ctx, true)
     }
 
