@@ -143,7 +143,7 @@ cargo build -p cute   EXIT=0   Finished dev profile in 4m 57s   产物 target/de
   - **app 侧暂不接线（写清楚，别误判）**：本轮只落 crate 载体 + caps_check 证据，app 侧 `groups_file` 零引用。我曾临时加过 `groups_dir()/lookup_group()` 两个函数，但它们没有调用方——那就是我自己刚批评过的 `SeatBoard` 死层形状，已撤掉。等 U4c 做群管理界面（`workspace:save_app` 落盘 + 角色选择入口）时再把 app 侧读写接上；CLI 子命令也不加（`cute_cli` 依赖方向到不了 app 的 `groups_dir()`，且不是日常表面）。
   - **我写错的断言（如实记）**：第一次跑 caps_check 两条 FAIL——「a b vs a_b 的 slug 必须不同」是错的（它们归一成同一个 `a-b` 是预期，防碰撞靠 id8）；「重复成员必须 parse 失败」也是错的（U0 定稿的 `add_member` 对重复返回 `Ok(Already)` 且不新增，不是 Err）。两条断言已按契约真实语义修正，不改实现。
 - [x] U5 `[[HANDOFF]]` 接力（标记剥离不入正文、同群校验暂缺、1 跳封顶、回开延后）——在 `app/src/ai/blocklist/orchestration_events.rs:662-700` 接入 `strip_handoff_and_validate()`，用正则 `\[\[HANDOFF\s+member=(\S+)\]\]` 匹配并移除标记，清洗后的正文再入队；解析出的 member token 复用 `resolve_agent_addresses` 查会话 ID；1 跳封顶由"只在 send_message 入口处理一次"保证（接力消息本身不会再被识别为新 HANDOFF 源）。**同群校验暂缺**：`AIConversation` 结构目前无 `group_name` 字段，暂时跳过校验并留了 log（见 `orchestration_events.rs:1399-1401`），等后续补充群名元数据后再补全。编译通过（0 error，16 warnings 均为存量）。
-- [ ] U6 任务板（派工 / 双向依赖 / 整表重读 / 未读真数据）
+- [x] U6 任务板（派工 / 双向依赖 / 整表重读 / 未读真数据）——文件式载体 `tasks/<slug>--<id8>.md`（单值依赖边、整表双向补齐、成环可见）、UI 接线（左栏展开态任务板）、U7 派工写路径（dispatch_create/set_status/delete 回读自证）、U8 真生产者（会话事件回写任务档）、U9 交互闭环（加成员可行动、建任务入口、状态钮落盘）、U10 详情侧栏角色绑定徽标（三态键降级可见）。caps_check 最高 171 PASS / 0 FAIL，gui_drive 默认回归 171 lines / 0 failed、FACE 201 lines / 0 failed。
 
 ## 待用户点验清单（不自签 ✓）
 
