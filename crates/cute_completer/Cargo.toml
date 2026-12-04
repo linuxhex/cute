@@ -1,9 +1,9 @@
 [package]
 name = "cute_completer"
-authors = ["Cute Team <dev@cute.dev>"]
+authors = ["Panel Team <dev@panel.dev>"]
 version = "0.1.0"
 edition = "2021"
-description = "Cute completions engine"
+description = "Panel completions engine"
 publish.workspace = true
 license.workspace = true
 

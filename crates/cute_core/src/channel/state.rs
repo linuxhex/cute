@@ -7,8 +7,8 @@ use url::Url;
 
 use super::Channel;
 use crate::channel::config::{
-    ChannelConfig, IapConfig, McpOAuthProviderConfig, OzConfig, RudderStackDestination,
-    CuteServerConfig,
+    ChannelConfig, CuteServerConfig, IapConfig, McpOAuthProviderConfig, OzConfig,
+    RudderStackDestination,
 };
 use crate::features::FeatureFlag;
 use crate::AppId;
@@ -37,7 +37,7 @@ pub struct ChannelState {
 impl ChannelState {
     pub fn init() -> Self {
         let channel = Channel::Oss;
-        let app_id = AppId::new("dev", "cute", "Cute");
+        let app_id = AppId::new("dev", "panel", "Panel");
         Self {
             channel,
             additional_features: Default::default(),
@@ -81,8 +81,6 @@ impl ChannelState {
     pub fn enable_debug_features() -> bool {
         cfg!(debug_assertions) || matches!(Self::channel(), Channel::Local | Channel::Dev)
     }
-
-
 
     /// Returns the canonical identifier for the application.
     ///
@@ -214,21 +212,27 @@ impl ChannelState {
 
     /// Override the server root URL.
     /// For OSS builds, this does nothing as URL overrides are not allowed.
-    pub fn override_server_root_url(_url: impl Into<Cow<'static, str>>) -> Result<(), url::ParseError> {
+    pub fn override_server_root_url(
+        _url: impl Into<Cow<'static, str>>,
+    ) -> Result<(), url::ParseError> {
         // OSS builds don't allow URL overrides, so this is a no-op stub
         Ok(())
     }
 
     /// Override the WebSocket server URL.
     /// For OSS builds, this does nothing as URL overrides are not allowed.
-    pub fn override_ws_server_url(_url: impl Into<Cow<'static, str>>) -> Result<(), url::ParseError> {
+    pub fn override_ws_server_url(
+        _url: impl Into<Cow<'static, str>>,
+    ) -> Result<(), url::ParseError> {
         // OSS builds don't allow URL overrides, so this is a no-op stub
         Ok(())
     }
 
     /// Override the session sharing server URL.
     /// For OSS builds, this does nothing as URL overrides are not allowed.
-    pub fn override_session_sharing_server_url(_url: impl Into<Cow<'static, str>>) -> Result<(), url::ParseError> {
+    pub fn override_session_sharing_server_url(
+        _url: impl Into<Cow<'static, str>>,
+    ) -> Result<(), url::ParseError> {
         // OSS builds don't allow URL overrides, so this is a no-op stub
         Ok(())
     }
@@ -311,9 +315,6 @@ impl ChannelState {
         }
     }
 }
-
-
-
 
 fn app_id_from_bundle() -> Option<AppId> {
     // On macOS, attempt to determine the app ID from the containing bundle,

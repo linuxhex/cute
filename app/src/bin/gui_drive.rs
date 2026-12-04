@@ -526,7 +526,7 @@ fn main() {
     let mut state = ChannelState::new(
         Channel::Oss,
         ChannelConfig {
-            app_id: AppId::new("dev", "cute", "Cute"),
+            app_id: AppId::new("dev", "panel", "Panel"),
             logfile_name: "gui_drive.log".into(),
             server_config: CuteServerConfig::production(),
             oz_config: OzConfig::production(),
@@ -3679,6 +3679,64 @@ fn run_steps(
                         "flip={sys_flip_ok} revert={sys_revert_ok} sel0={sel0:?} after1={after1:?} after2={after2:?} kind_after1={kind_after1:?} kind0={kind0:?}"
                     ),
                 );
+            }
+            // T1e 「跟随系统关 + OS 明暗不参与」专项验收：驱动平台 system_theme() 恒为
+            // Light（crates/cuteui/src/platform/headless/delegate.rs:63），正是现场「macOS
+            // 外观=Light、用户 settings 里 system_theme=false、theme=dark」的等价环境。
+            // 三段判据：① Off 态 derived_theme_kind 与 OS 取值无关（喂 Dark 也返回 theme_kind，
+            // 证 OS 不进判定）；② dispatch 后底色真的换了极（Appearance 渲染真值源翻面，不再
+            // 是只有状态位动）；③ 再 dispatch 复原回原底色。现场兜底：出腿恢复 kind0/sys0。
+            {
+                use cute::settings::{derived_theme_kind, theme_toggle_target_off};
+                use cute::themes::theme::ThemeKind;
+                use cuteui::platform::SystemTheme;
+                let sys_handle = ThemeSettings::handle(ctx);
+                sys_handle.update(ctx, |s, cx| {
+                    report_if_error!(s.use_system_theme.set_value(false, cx));
+                    report_if_error!(s.theme_kind.set_value(ThemeKind::Dark, cx));
+                });
+                cute::gui_drive_probe::probe_flush_effects(ctx);
+                let off_light =
+                    derived_theme_kind(ThemeSettings::as_ref(ctx), SystemTheme::Light).clone();
+                let off_dark =
+                    derived_theme_kind(ThemeSettings::as_ref(ctx), SystemTheme::Dark).clone();
+                // ① Off 态：OS 取 Light / Dark 都必须落回 theme_kind 直写值。
+                let os_agnostic_ok = off_light == ThemeKind::Dark && off_dark == ThemeKind::Dark;
+                // 目标值本身不看 OS：Off 态下 target 只由当前底色决定。
+                let target = theme_toggle_target_off(ThemeSettings::as_ref(ctx), ctx);
+                let target_ok = target == ThemeKind::Light;
+                let bg0 = gp::probe_appearance_bg_rgb(ctx);
+                dispatch_ws(ctx, ws, WorkspaceAction::ToggleThemeLightDark);
+                cute::gui_drive_probe::probe_flush_effects(ctx);
+                let bg1 = gp::probe_appearance_bg_rgb(ctx);
+                let kind1 = ThemeSettings::as_ref(ctx).theme_kind.value().clone();
+                // ② 底色真翻面（写入值同步进 Appearance，而不是只改状态位）。
+                let paint_flip_ok = bg0 != bg1 && kind1 == ThemeKind::Light;
+                dispatch_ws(ctx, ws, WorkspaceAction::ToggleThemeLightDark);
+                cute::gui_drive_probe::probe_flush_effects(ctx);
+                let bg2 = gp::probe_appearance_bg_rgb(ctx);
+                let kind2 = ThemeSettings::as_ref(ctx).theme_kind.value().clone();
+                // ③ 二次点击复原。
+                let revert_ok = bg2 == bg0 && kind2 == ThemeKind::Dark;
+                sys_handle.update(ctx, |s, cx| {
+                    report_if_error!(s.theme_kind.set_value(kind0.clone(), cx));
+                    report_if_error!(s.use_system_theme.set_value(sys0, cx));
+                });
+                if os_agnostic_ok && target_ok && paint_flip_ok && revert_ok {
+                    rep.ok(
+                        "T1e theme toggle ignores OS",
+                        format!(
+                            "Off 态 OS=Light/Dark 均得 {off_light:?}（OS 不参与）；target={target:?}；底色 {bg0:?}->{bg1:?}->{bg2:?} 往返生效"
+                        ),
+                    );
+                } else {
+                    rep.fail(
+                        "T1e theme toggle ignores OS",
+                        format!(
+                            "os_agnostic={os_agnostic_ok}(L={off_light:?},D={off_dark:?}) target={target_ok}({target:?}) flip={paint_flip_ok}({bg0:?}->{bg1:?},kind={kind1:?}) revert={revert_ok}({bg2:?},kind={kind2:?})"
+                        ),
+                    );
+                }
             }
             // T1b 双渲染路径一致性：横排（render_banner_and_active_tab）与竖排
             // （render_panels）是两条独立挂载链，都经 add_configurable_right_side_

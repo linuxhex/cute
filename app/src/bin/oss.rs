@@ -11,7 +11,7 @@ fn main() -> Result<()> {
     let mut state = ChannelState::new(
         Channel::Oss,
         ChannelConfig {
-            app_id: AppId::new("dev", "cute", "Cute"),
+            app_id: AppId::new("dev", "panel", "Panel"),
             logfile_name: "cute.log".into(),
             server_config: CuteServerConfig::production(),
             oz_config: OzConfig::production(),

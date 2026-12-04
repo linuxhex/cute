@@ -211,7 +211,7 @@ fn make_new_app_menu(ctx: &AppContext) -> Menu {
     )));
     menu_items.push(MenuItem::Separator);
     menu_items.push(MenuItem::Standard(StandardAction::Quit));
-    Menu::new("Cute", menu_items)
+    Menu::new("Panel", menu_items)
 }
 
 fn make_new_file_menu(ctx: &AppContext) -> Menu {

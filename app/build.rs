@@ -336,7 +336,7 @@ fn embed_resource_file(target_dir: &Path) {
     use std::io::Write;
 
     let version = env::var("GIT_RELEASE_TAG").unwrap_or("v0".to_owned());
-    let app_name = env::var("CUTE_APP_NAME").unwrap_or("Cute".to_owned());
+    let app_name = env::var("CUTE_APP_NAME").unwrap_or("Panel".to_owned());
     let bin_name = env::var("CARGO_BIN_NAME").unwrap_or("local".to_owned());
 
     // 打包资源使用 with-white-border 图标，保持单层白边视觉。

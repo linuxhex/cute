@@ -240,9 +240,9 @@ fn project_dirs_for_app_id(
             // directories like "cute-terminal" and "cute-terminal-dev", to
             // match our Linux package name.
             let base_app_name = match app_id.application_name() {
-                "Cute" => "Cute-Terminal".to_owned(),
-                "Cute" => "Cute".to_owned(),
-                other if other.starts_with("Cute") => other.replace("Cute", "Cute-Terminal-"),
+                "Panel" => "Panel-Terminal".to_owned(),
+                "Panel" => "Panel".to_owned(),
+                other if other.starts_with("Panel") => other.replace("Panel", "Panel-Terminal-"),
                 _ => app_id.application_name().to_owned(),
             };
         } else {
@@ -341,4 +341,3 @@ pub fn bundled_resources_dir() -> Option<PathBuf> {
         }
     }
 }
-
