@@ -648,4 +648,3 @@ impl<M> ModelSpawner<M> {
         rx.await.map_err(|_| ModelDropped)
     }
 }
-

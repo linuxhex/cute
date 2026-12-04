@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use pathfinder_geometry::vector::{Vector2F, vec2f};
 use cute_core::ui::Icon;
 use cute_core::ui::appearance::Appearance;
 use cuteui::assets::asset_cache::AssetSource;
@@ -10,6 +9,7 @@ use cuteui::elements::{
 use cuteui::keymap::Keystroke;
 use cuteui::prelude::stack::*;
 use cuteui::prelude::*;
+use pathfinder_geometry::vector::{Vector2F, vec2f};
 
 use crate::{Component, Options as _, button};
 

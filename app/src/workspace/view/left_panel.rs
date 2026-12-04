@@ -69,6 +69,8 @@ pub enum LeftPanelAction {
     },
     /// 点击名单行（携带角色 id 或群 id）：切换持久选中态。
     RosterRowClicked(String),
+    /// 双击名单行（携带角色 id 或群 id）：直接创建新会话 / 打开群消息。
+    RosterRowDoubleClicked(String),
     /// ＋ 按钮：请求 Workspace 在指定位置弹出「新建角色 / 新建群」小菜单。
     ShowAddMenu(Vector2F),
     /// 右键名单行：请求 Workspace 弹出行菜单（删除群等）。
@@ -100,6 +102,13 @@ pub enum LeftPanelAction {
     SaveNewRoleForAgent(String),
     /// 角色颜色 chip：按 `ROLE_COLORS` 下标定色（panel 随机默认 + 可点选改）。
     PickRoleColor(u8),
+    /// magpie 路由组选择器：选某个路由组或"无"。
+    PickMagpieRoute(Option<String>),
+    /// 修改角色的自定义会话名称（左侧名单行显示的名称）。
+    SetRoleSessionName {
+        role_id: String,
+        session_name: Option<String>,
+    },
     /// 选中群行的删除钮：删 groups/*.md 载体并刷新名单。
     DeleteGroup(String),
     /// 拖拽名单行落到另一行的上/下半：以当前可见序为底插前/插后，切 manual 档落盘。
@@ -178,6 +187,11 @@ pub enum LeftPanelEvent {
     ShowRowMenu { id: String, position: Vector2F },
     /// 行内容变化（钉住翻转等）：请宿主按当前行重建已打开的行菜单。
     RefreshRowMenu,
+    /// 选中 agent 后请求过滤页签：`Some(agent_key)` = 只显示该 agent 的会话，
+    /// `None` = 取消过滤，显示所有会话。
+    FilterTabsByAgent(Option<String>),
+    /// 双击角色行：请求创建指定 agent 的新会话（agent_key 从 role.id 提取）。
+    CreateSessionForAgent(String),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -315,6 +329,8 @@ pub struct LeftPanelView {
     member_checked: RefCell<HashSet<String>>,
     /// 新建角色的颜色选择（panel rColor：默认随机、可点选改）。`None` = 尚未随机定色。
     role_color: RefCell<Option<RoleColor>>,
+    /// 新建角色的 magpie 路由组选择（可选）。
+    role_magpie_route: RefCell<Option<String>>,
     /// 弹层底部动作按钮句柄（打开弹层时建，避免在只读 render 里建视图）。
     cancel_button: RefCell<Option<ViewHandle<ActionButton>>>,
     save_button: RefCell<Option<ViewHandle<ActionButton>>>,
@@ -581,6 +597,7 @@ impl LeftPanelView {
             group_cwd_editor: RefCell::new(None),
             member_checked: RefCell::new(HashSet::new()),
             role_color: RefCell::new(None),
+            role_magpie_route: RefCell::new(None),
             cancel_button: RefCell::new(None),
             save_button: RefCell::new(None),
             create_overlay: RefCell::new(None),
@@ -1762,12 +1779,14 @@ impl LeftPanelView {
             );
             color_for_identity(agent_key.unwrap_or("custom"), Some(&role_id))
         });
+        let magpie_route = self.role_magpie_route.borrow().clone();
         match Role::create(cute_agent_group::contract::NewRole {
             name: name.trim().to_owned(),
             description: description.trim().to_owned(),
             persona: persona.trim().to_owned(),
             model: (!model.trim().is_empty()).then(|| model.trim().to_owned()),
             color,
+            magpie_route,
             builtin: true,
         }) {
             Ok(role) => {
@@ -2176,7 +2195,7 @@ impl LeftPanelView {
                     matches!(self.active_view.get(), ToolPanelView::GlobalSearch { .. })
                 }
                 // 名单行点击不是工具排按钮动作，永不高亮。
-                LeftPanelAction::RosterRowClicked(_) => false,
+                LeftPanelAction::RosterRowClicked(_) | LeftPanelAction::RosterRowDoubleClicked(_) => false,
                 LeftPanelAction::OpenCreate
                 | LeftPanelAction::ShowAddMenu(_)
                 | LeftPanelAction::SwitchCreateKind(_)
@@ -2190,6 +2209,8 @@ impl LeftPanelView {
                 | LeftPanelAction::ToggleMember(_)
                 | LeftPanelAction::SaveNewRoleForAgent(_)
                 | LeftPanelAction::PickRoleColor(_)
+                | LeftPanelAction::PickMagpieRoute(_)
+                | LeftPanelAction::SetRoleSessionName { .. }
                 | LeftPanelAction::DeleteGroup(_)
                 | LeftPanelAction::ShowRowMenu { .. }
                 | LeftPanelAction::OpenRename(_)
@@ -2260,6 +2281,33 @@ impl LeftPanelView {
                     // panel onFocus：有活会话 → 聚焦该终端；没有则只选中（开新会话是
                     // 另一条链，留给 ＋菜单，避免点击即弹层）。
                     self.focus_role_session(id, ctx);
+                }
+                ctx.notify();
+            }
+            LeftPanelAction::RosterRowDoubleClicked(id) => {
+                log::info!("🔍 双击事件触发，id={}", id);
+                // 双击名单行：角色 → 直接创建新会话；群 → 打开/创建群消息。
+                let cache = self.roster_cache.borrow();
+                let is_group = cache
+                    .as_ref()
+                    .map(|c| c.groups.iter().any(|g| g.id.as_str() == id.as_str()))
+                    .unwrap_or(false);
+                let is_role = cache
+                    .as_ref()
+                    .map(|c| c.roles.iter().any(|r| r.id.as_str() == id.as_str()))
+                    .unwrap_or(false);
+                drop(cache);
+                log::info!("🔍 双击判断结果：is_group={}, is_role={}", is_group, is_role);
+                if is_group {
+                    // 双击群行：直接创建新群会话（与单击同口径，都打开群消息）。
+                    log::info!("🔍 开始处理群双击");
+                    self.open_or_create_group_chat(id, ctx);
+                } else if is_role {
+                    // 双击角色行：直接创建新会话。
+                    log::info!("🔍 开始处理角色双击");
+                    self.create_new_session_for_role(id, ctx);
+                } else {
+                    log::warn!("⚠️ 双击的 id={} 既不是群也不是角色", id);
                 }
                 ctx.notify();
             }
@@ -2411,6 +2459,16 @@ impl LeftPanelView {
             LeftPanelAction::PickRoleColor(index) => {
                 *self.role_color.borrow_mut() = Some(RoleColor::from_index(*index as usize));
                 ctx.notify();
+            }
+            LeftPanelAction::PickMagpieRoute(route) => {
+                *self.role_magpie_route.borrow_mut() = route.clone();
+                ctx.notify();
+            }
+            LeftPanelAction::SetRoleSessionName {
+                role_id,
+                session_name,
+            } => {
+                self.set_role_session_name(role_id, session_name.clone(), ctx);
             }
             LeftPanelAction::DeleteGroup(id) => {
                 self.delete_group(id, ctx);
@@ -2818,19 +2876,85 @@ impl LeftPanelView {
         else {
             return;
         };
+        
+        // 提取 agent key（格式为 "agent::role_name"）
+        let agent_key = role.id.as_str().split("::").next().map(String::from);
+        
         use crate::terminal::cli_agent_sessions::CLIAgentSessionsModel;
         let suffix = role_session_key(&role.name);
         let target = CLIAgentSessionsModel::as_ref(ctx)
             .all_sessions_with_ids()
             .find(|(_, s)| session_belongs_to_role(s, &suffix))
             .map(|(id, _)| id);
-        let Some(target) = target else {
-            log::debug!("角色「{}」暂无活跃会话，点击仅选中", role.name);
+        
+        match target {
+            Some(target) => {
+                // 有活跃会话：发送页签过滤事件 + 聚焦
+                ctx.emit(LeftPanelEvent::FilterTabsByAgent(agent_key));
+                ctx.dispatch_typed_action_deferred(WorkspaceAction::FocusTerminalViewInWorkspace {
+                    terminal_view_id: target,
+                });
+            }
+            None => {
+                // 没有活跃会话：创建新会话
+                log::debug!("角色「{}」暂无活跃会话，创建新会话", role.name);
+                self.create_new_session_for_role(role_id, ctx);
+            }
+        }
+    }
+
+    /// 为角色创建新会话（双击角色行时调用）。
+    fn create_new_session_for_role(&mut self, role_id: &str, ctx: &mut ViewContext<Self>) {
+        let Some(role) = self
+            .roster_cache
+            .borrow()
+            .as_ref()
+            .and_then(|c| c.roles.iter().find(|r| r.id.as_str() == role_id).cloned())
+        else {
+            log::warn!("创建会话被拒：找不到 id={role_id} 的角色");
             return;
         };
-        ctx.dispatch_typed_action_deferred(WorkspaceAction::FocusTerminalViewInWorkspace {
-            terminal_view_id: target,
-        });
+
+        // 获取该角色对应的 agent key（从 role id 中提取，格式为 "agent::role_name"）
+        let agent_key = role.id.as_str().split("::").next().unwrap_or("").to_string();
+        if agent_key.is_empty() {
+            log::warn!("创建会话被拒：角色「{}」没有关联的 agent", role.name);
+            return;
+        }
+
+        // 发送事件请求 Workspace 创建指定 agent 的新会话
+        ctx.emit(LeftPanelEvent::CreateSessionForAgent(agent_key.clone()));
+        log::info!("已请求为角色「{}」(agent={}) 创建新会话", role.name, agent_key);
+    }
+
+    /// 打开或创建群消息（双击群行时调用）。
+    fn open_or_create_group_chat(&mut self, group_id: &str, ctx: &mut ViewContext<Self>) {
+        let groups: Vec<Group> = self
+            .roster_cache
+            .borrow()
+            .as_ref()
+            .map(|c| c.groups.clone())
+            .unwrap_or_default();
+        
+        let Some(group) = groups.iter().find(|g| g.id.as_str() == group_id) else {
+            log::warn!("打开群消息被拒：找不到 id={group_id} 的群");
+            return;
+        };
+
+        // 群聊使用第一个成员的 agent，或者创建一个通用会话
+        // TODO: 未来可扩展为专门的群聊会话类型
+        if let Some(first_member) = group.members.first() {
+            let agent_key = first_member.agent_id.as_str().split("::").next().unwrap_or("").to_string();
+            if !agent_key.is_empty() {
+                ctx.emit(LeftPanelEvent::CreateSessionForAgent(agent_key.clone()));
+                log::info!("已请求为群「{}」创建新会话 (使用成员 agent={})", group.display_name, agent_key);
+                return;
+            }
+        }
+        
+        // 如果没有成员或无法提取 agent key，创建空会话
+        ctx.dispatch_typed_action_deferred(WorkspaceAction::AddAgentTab);
+        log::info!("已为群「{}」创建空会话", group.display_name);
     }
 
     /// 删除群：文件载体是真源（U4b），删档即删群。先重读磁盘拿**当前真值**再定位
@@ -2905,6 +3029,40 @@ impl LeftPanelView {
             return;
         }
         log::warn!("改名被拒：名单载体里没有 id={id} 的角色或群");
+        ctx.notify();
+    }
+
+    /// 修改角色的自定义会话名称（左侧名单行显示的名称）。
+    /// 直接读写磁盘载体，不改角色名本身。
+    fn set_role_session_name(
+        &mut self,
+        role_id: &str,
+        session_name: Option<String>,
+        ctx: &mut ViewContext<Self>,
+    ) {
+        let dir_roles = crate::ai::agent_group::roles_dir();
+        let loaded = cute_agent_group::roles_file::load_roles_dir(&dir_roles);
+        let Some(mut role) = loaded.roles.into_iter().find(|r| r.id.as_str() == role_id) else {
+            log::warn!("设置会话名称被拒：名单载体里没有 id={role_id} 的角色");
+            ctx.notify();
+            return;
+        };
+        // 设置或清除 session_name
+        role.session_name = session_name.filter(|v| !v.trim().is_empty());
+        // 原子写回磁盘
+        match cute_agent_group::roles_file::write_role_file(&dir_roles, &role) {
+            Ok(path) => {
+                log::info!(
+                    "已更新角色「{}」的会话名称为 {:?} → {}",
+                    role.name,
+                    role.session_name,
+                    path.display()
+                );
+            }
+            Err(e) => {
+                log::warn!("写入角色文件失败：{e}");
+            }
+        }
         ctx.notify();
     }
 
@@ -3360,7 +3518,7 @@ impl View for LeftPanelView {
 // ---------------------------------------------------------------------------
 
 /// panel `.ob-main`：min-height 62px。
-const ROSTER_ROW_HEIGHT: f32 = 62.;
+const ROSTER_ROW_HEIGHT: f32 = 58.; // 从 62 → 58，紧凑但保证头像不被裁切（内容区 46px = 头像尺寸）
 /// panel `.ob-searchrow{padding: 2px 10px 12px}` + `.ob-head/.ob-list`（hairline 后
 /// 首行贴边）：搜索头行底缘到第一行名单顶缘的间距。
 const ROSTER_SEARCHROW_BOTTOM: f32 = 12.;
@@ -3375,7 +3533,7 @@ const FORM_FIELD_HEIGHT: f32 = 56.;
 /// 弹层多行字段盒高度（panel textarea rows=4）。
 const FORM_TEXTAREA_HEIGHT: f32 = 96.;
 /// panel `.ob-main`：padding 8px、gap 8px。
-const ROSTER_ROW_PADDING: f32 = 8.;
+const ROSTER_ROW_PADDING: f32 = 6.; // 从 8 → 6，配合 58px 行高（内容区 46px 刚好容纳头像）
 const ROSTER_FACE_TEXT_GAP: f32 = 8.;
 /// panel `.ob-face` / `.ob-face-img`：46px，圆角 radius-lg。
 const FACE_SIZE: f32 = 46.;
@@ -3384,7 +3542,7 @@ const FACE_RADIUS: f32 = 10.;
 /// panel `.ob-face-dot`：11px + 2px 描边，贴右下 (-2, -1)。
 const MOOD_DOT: f32 = 11.;
 /// panel `.group-avatar`：gap 1px；n3 首脸跨行。
-const GROUP_GAP: f32 = 1.;
+const GROUP_GAP: f32 = 2.; // 从 1 → 2，多成员拼格分隔更明显
 
 /// 角色八色原始层（panel `themes/midnight.css --p-role-*`）。名单顺序与
 /// `contract::ROLE_COLORS` 一致——变体下标即色板下标，两边一起改才不会换脸。
@@ -4426,21 +4584,23 @@ fn render_row_texts(
         .with_children(tag.into_iter().map(|tag| {
             Container::new(
                 Text::new(tag, font, 11.)
-                    .with_color(theme.sub_text_color(theme.background()).into_solid())
+                    // tag 文字用 foreground 色但降低不透明度，确保在 overlay 底上清晰可读
+                    .with_color(theme.foreground().into_solid())
                     .finish(),
             )
             .with_padding_left(5.)
             .with_padding_right(5.)
             .with_padding_top(1.)
             .with_padding_bottom(1.)
-            .with_background(internal_colors::fg_overlay_1(theme))
+            // tag 背景用稍深的 overlay，Light/Dark 下都有足够对比度
+            .with_background(internal_colors::fg_overlay_2(theme))
             .with_corner_radius(CornerRadius::with_all(Radius::Pixels(4.)))
             .finish()
         }))
         .with_main_axis_size(MainAxisSize::Min)
         .finish();
     Flex::column()
-        .with_spacing(2.)
+        .with_spacing(4.) // 从 2 → 4，标题与副标题间更有呼吸感
         .with_child(title_row)
         .with_child(
             Text::new(preview, font, 11.)
@@ -4507,6 +4667,12 @@ where
         let id = id.clone();
         move |ctx, _, _pos| {
             ctx.dispatch_typed_action(LeftPanelAction::RosterRowClicked(id.clone()));
+        }
+    })
+    .on_double_click({
+        let id = id.clone();
+        move |ctx, _, _pos| {
+            ctx.dispatch_typed_action(LeftPanelAction::RosterRowDoubleClicked(id.clone()));
         }
     })
     .on_right_click({
@@ -4589,13 +4755,15 @@ fn render_role_row(
     } else {
         role.description.clone()
     };
+    // 优先显示自定义会话名称，其次显示角色名
+    let display_name = role.session_name.clone().unwrap_or_else(|| role.name.clone());
     let tag = cli_agent_for_id(role.id.as_str()).map(|agent| agent.display_name().to_string());
     let mood = cli_agent_for_id(role.id.as_str())
         .map(|agent| agent_session_mood(app, agent, role.id.as_str()))
         .unwrap_or(RosterMood::Idle);
     render_roster_row(
         || render_role_face(role, mood, appearance),
-        || render_row_texts(role.name.clone(), tag.clone(), preview.clone(), appearance),
+        || render_row_texts(display_name, tag.clone(), preview.clone(), appearance),
         appearance,
         selected,
         id,
@@ -4648,7 +4816,7 @@ fn render_group_row(
             // 选中群行：脸右侧浮现删除钮（panel removeGroup 的紧凑等价）。
             let gid = group.id.as_str().to_string();
             Flex::row()
-                .with_spacing(4.)
+                .with_spacing(ROSTER_FACE_TEXT_GAP) // 8px，与头像-文字间距一致
                 .with_cross_axis_alignment(CrossAxisAlignment::Center)
                 .with_child(face)
                 .with_child(render_group_delete_button(gid, appearance))
@@ -4676,6 +4844,7 @@ fn render_group_row(
 fn render_group_delete_button(group_id: String, appearance: &Appearance) -> Box<dyn Element> {
     let theme = appearance.theme();
     let state: MouseStateHandle = Default::default();
+    // 默认态用 sub_text_color（低饱和度灰色），不抢眼
     let icon_color = theme.sub_text_color(theme.background());
     icon_button_with_color(appearance, icons::Icon::Trash, false, state, icon_color)
         .build()
@@ -5002,6 +5171,87 @@ impl LeftPanelView {
             chips.add_child(chip);
         }
         out.push(chips.finish());
+        // magpie 路由组选择器（可选）
+        let current_route = self.role_magpie_route.borrow().clone();
+        let routes = load_magpie_routes();
+        if !routes.is_empty() {
+            out.push(
+                Container::new(
+                    Text::new("magpie 路由组（可选）", font, 12.)
+                        .with_color(label_color)
+                        .finish(),
+                )
+                .finish(),
+            );
+            let mut route_chips = Flex::row()
+                .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                .with_spacing(8.)
+                .with_main_axis_size(MainAxisSize::Min);
+            // "无" 选项
+            let none_state = MouseStateHandle::default();
+            let none_picked = current_route.is_none();
+            let none_chip = Hoverable::new(none_state, move |st| {
+                let mut c = Container::new(
+                    ConstrainedBox::new(
+                        Align::new(
+                            Text::new("无", font, 12.)
+                                .with_color(if none_picked { theme.accent().into_solid() } else { label_color })
+                                .finish(),
+                        )
+                        .finish(),
+                    )
+                    .with_height(28.)
+                    .finish(),
+                )
+                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)))
+                .with_border(Border::all(1.).with_border_fill(theme.surface_3()))
+                .with_uniform_padding(8.);
+                if none_picked || st.is_hovered() {
+                    c = c.with_background(internal_colors::fg_overlay_1(theme));
+                }
+                c.finish()
+            })
+            .with_cursor(Cursor::PointingHand)
+            .on_click(move |ctx, _, _| {
+                ctx.dispatch_typed_action(LeftPanelAction::PickMagpieRoute(None));
+            })
+            .finish();
+            route_chips.add_child(none_chip);
+            for (route_id, route_name) in &routes {
+                let chip_state = MouseStateHandle::default();
+                let picked = current_route.as_deref() == Some(route_id.as_str());
+                let rid = route_id.clone();
+                let rname = route_name.clone();
+                let chip = Hoverable::new(chip_state, move |st| {
+                    let mut c = Container::new(
+                        ConstrainedBox::new(
+                            Align::new(
+                                Text::new(rname.clone(), font, 12.)
+                                    .with_color(if picked { theme.accent().into_solid() } else { label_color })
+                                    .finish(),
+                            )
+                            .finish(),
+                        )
+                        .with_height(28.)
+                        .finish(),
+                    )
+                    .with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)))
+                    .with_border(Border::all(1.).with_border_fill(theme.surface_3()))
+                    .with_uniform_padding(8.);
+                    if picked || st.is_hovered() {
+                        c = c.with_background(internal_colors::fg_overlay_1(theme));
+                    }
+                    c.finish()
+                })
+                .with_cursor(Cursor::PointingHand)
+                .on_click(move |ctx, _, _| {
+                    ctx.dispatch_typed_action(LeftPanelAction::PickMagpieRoute(Some(rid.clone())));
+                })
+                .finish();
+                route_chips.add_child(chip);
+            }
+            out.push(route_chips.finish());
+        }
         // 步骤流里选中的 agent（panel：新角色直接绑到该座位）；无选择时走通用提交。
         let selected = self.selected_agent.borrow().clone();
         if let Some(agent_key) = selected {
@@ -5723,4 +5973,47 @@ fn render_roster(
     .with_horizontal_padding(ROSTER_LIST_H_PADDING)
     .with_padding_bottom(8.)
     .finish()
+}
+
+/// 读取 magpie 的路由组列表（从 ~/.config/magpie/providers.json）。
+/// 返回 (id, name) 列表，只包含有 chat 字段的 provider。
+fn load_magpie_routes() -> Vec<(String, String)> {
+    let home = std::env::var("HOME").unwrap_or_else(|_| "/Users/caomunian".to_string());
+    let path = std::path::PathBuf::from(home).join(".config/magpie/providers.json");
+    match std::fs::read_to_string(&path) {
+        Ok(content) => {
+            match serde_json::from_str::<serde_json::Value>(&content) {
+                Ok(json) => {
+                    if let Some(providers) = json.get("providers").and_then(|v| v.as_array()) {
+                        providers
+                            .iter()
+                            .filter_map(|p| {
+                                let id = p.get("id")?.as_str()?.to_string();
+                                let name = p.get("name")
+                                    .and_then(|v| v.as_str())
+                                    .unwrap_or(&id)
+                                    .to_string();
+                                // 只包含有 chat 字段的 provider（即路由组）
+                                if p.get("chat").is_some() {
+                                    Some((id, name))
+                                } else {
+                                    None
+                                }
+                            })
+                            .collect()
+                    } else {
+                        Vec::new()
+                    }
+                }
+                Err(e) => {
+                    log::warn!("解析 magpie providers.json 失败：{}", e);
+                    Vec::new()
+                }
+            }
+        }
+        Err(e) => {
+            log::debug!("读取 magpie providers.json 失败：{}", e);
+            Vec::new()
+        }
+    }
 }

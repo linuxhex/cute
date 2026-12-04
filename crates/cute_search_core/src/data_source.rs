@@ -2,16 +2,16 @@ use std::any::Any;
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use enum_iterator::{Sequence, all};
-use lazy_static::lazy_static;
-use ordered_float::OrderedFloat;
-use serde::{Deserialize, Serialize};
-use serde_json::json;
 use cute_core::features::FeatureFlag;
 use cute_core::ui::appearance::Appearance;
 use cute_core::ui::icons::Icon;
 use cute_core::ui::theme::Fill;
 use cuteui_core::{Action, AppContext, Element, Entity, ModelHandle};
+use enum_iterator::{Sequence, all};
+use lazy_static::lazy_static;
+use ordered_float::OrderedFloat;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 use super::item::SearchItem;
 use super::mixer::{AsyncDataSource, BoxFuture, DataSourceRunErrorWrapper};

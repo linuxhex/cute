@@ -6,7 +6,6 @@ use anyhow::Result;
 use cocoa::appkit::{NSApp, NSRequestUserAttentionType};
 use cocoa::base::{id, nil, BOOL, NO, YES};
 use cocoa::foundation::NSUInteger;
-use objc::{class, msg_send, sel, sel_impl};
 use cuteui_core::accessibility::AccessibilityContent;
 use cuteui_core::clipboard::InMemoryClipboard;
 use cuteui_core::keymap::Keystroke;
@@ -19,6 +18,7 @@ use cuteui_core::platform::{
     SendNotificationErrorCallback, TerminationMode,
 };
 use cuteui_core::{platform, ApplicationBundleInfo, WindowId};
+use objc::{class, msg_send, sel, sel_impl};
 
 use super::app::create_native_platform_modal;
 use super::keycode::{modifier_code, Keycode};

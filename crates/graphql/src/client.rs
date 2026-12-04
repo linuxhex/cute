@@ -1,13 +1,13 @@
 use std::borrow::Cow;
 
+use cute_core::channel::ChannelState;
+use cute_core::operating_system_info::OperatingSystemInfo;
 use cynic::{GraphQlResponse, QueryFragment, QueryVariables};
 use http::StatusCode;
 use instant::Duration;
 use reqwest::header::CONTENT_TYPE;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
-use cute_core::channel::ChannelState;
-use cute_core::operating_system_info::OperatingSystemInfo;
 
 use crate::error::{UserFacingError, UserFacingErrorInterface};
 use crate::request_context::{ClientContext, OsContext, RequestContext};

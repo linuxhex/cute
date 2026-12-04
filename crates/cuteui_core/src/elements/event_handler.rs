@@ -365,4 +365,3 @@ impl Element for EventHandler {
         self.child.origin()
     }
 }
-

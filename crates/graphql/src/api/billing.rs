@@ -166,8 +166,6 @@ pub struct UgcDataCollectionPolicy {
     pub toggleable: bool,
 }
 
-
-
 #[derive(cynic::QueryFragment, Debug, Clone)]
 pub struct CodebaseContextPolicy {
     pub toggleable: bool,
@@ -258,8 +256,6 @@ impl AddonCreditsOption {
         self.price_usd_cents as f32 / self.credits as f32
     }
 }
-
-
 
 #[derive(cynic::QueryFragment, Debug, Clone)]
 pub struct UsageVisibilityPolicy {

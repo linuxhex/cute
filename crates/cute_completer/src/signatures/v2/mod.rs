@@ -11,10 +11,10 @@ mod registry;
 
 use std::cmp::Ordering;
 
+use cute_js::TypedJsFunctionRef;
 pub use lookup::*;
 pub use registry::*;
 use serde::{Deserialize, Serialize};
-use cute_js::TypedJsFunctionRef;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "test-util", derive(Default))]
@@ -224,4 +224,3 @@ impl Opt {
         })
     }
 }
-

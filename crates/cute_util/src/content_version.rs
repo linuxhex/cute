@@ -33,5 +33,3 @@ impl ContentVersion {
         self.0 as u64
     }
 }
-
-

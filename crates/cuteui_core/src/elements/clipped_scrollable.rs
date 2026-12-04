@@ -484,4 +484,3 @@ impl ScrollableElement for ClippedScrollable {
         true
     }
 }
-

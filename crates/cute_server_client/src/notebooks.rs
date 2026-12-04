@@ -7,7 +7,9 @@ pub mod manager {
         Local,
     }
     impl NotebookManager {
-        pub fn new() -> Self { NotebookManager }
+        pub fn new() -> Self {
+            NotebookManager
+        }
     }
 }
 
@@ -31,7 +33,9 @@ pub mod link {
 }
 
 pub mod file {
-    pub fn is_markdown_file(_path: &std::path::Path) -> bool { false }
+    pub fn is_markdown_file(_path: &std::path::Path) -> bool {
+        false
+    }
 }
 
 #[derive(Debug, Clone)]

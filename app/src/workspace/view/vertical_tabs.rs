@@ -1582,6 +1582,45 @@ fn render_vertical_tabs_panel(
         .finish()
 }
 
+/// 从 tab 中提取 agent key（用于页签过滤）。
+/// 返回格式："coder" 或 "claude" 等 agent 标识符。
+fn get_tab_agent_key(tab: &crate::tab::TabData, app: &AppContext) -> Option<String> {
+    use crate::ui_components::agent_icon::terminal_view_agent_icon_variant;
+    
+    let pane_group = tab.pane_group.as_ref(app);
+    
+    // 检查 focused session
+    if let Some(terminal_view) = pane_group.focused_session_view(app) {
+        let terminal_view_ref = terminal_view.as_ref(app);
+        if let Some(variant) = terminal_view_agent_icon_variant(terminal_view_ref, app) {
+            // 从 variant 中提取 agent key
+            match variant {
+                crate::ui_components::icon_with_status::IconWithStatusVariant::CLIAgent { agent, .. } => {
+                    return Some(agent.to_serialized_name());
+                }
+                _ => {}
+            }
+        }
+    }
+    
+    // 检查所有 terminal panes
+    for pane_id in pane_group.terminal_pane_ids() {
+        if let Some(terminal_view) = pane_group.terminal_view_from_pane_id(pane_id, app) {
+            let terminal_view_ref = terminal_view.as_ref(app);
+            if let Some(variant) = terminal_view_agent_icon_variant(terminal_view_ref, app) {
+                match variant {
+                    crate::ui_components::icon_with_status::IconWithStatusVariant::CLIAgent { agent, .. } => {
+                        return Some(agent.to_serialized_name());
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    
+    None
+}
+
 fn render_groups(
     state: &VerticalTabsPanelState,
     workspace: &Workspace,
@@ -1609,7 +1648,8 @@ fn render_groups(
     };
     let uses_outer_group_container = uses_outer_group_container(display_granularity);
     let query = state.search_query.as_str();
-    let visible_tabs: Vec<(usize, Option<Vec<PaneId>>)> = if query.is_empty() {
+    let filtered_agent = &workspace.filtered_agent;
+    let visible_tabs: Vec<(usize, Option<Vec<PaneId>>)> = if query.is_empty() && filtered_agent.is_none() {
         workspace
             .tabs
             .iter()
@@ -1623,6 +1663,14 @@ fn render_groups(
             .iter()
             .enumerate()
             .filter_map(|(tab_index, tab)| {
+                // Agent 过滤：只保留与 filtered_agent 匹配的 tab
+                if let Some(agent_key) = filtered_agent {
+                    let tab_agent = get_tab_agent_key(tab, app);
+                    if tab_agent.as_deref() != Some(agent_key.as_str()) {
+                        return None; // 不匹配，跳过此 tab
+                    }
+                }
+                
                 let pane_group = tab.pane_group.as_ref(app);
                 let visible_pane_ids = pane_group.visible_pane_ids();
                 match resolved_mode {

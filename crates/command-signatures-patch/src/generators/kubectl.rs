@@ -1,9 +1,9 @@
-use itertools::Itertools;
-use lazy_static::lazy_static;
 use cute_completion_metadata::{
     CommandBuilder, CommandSignatureGenerators, Generator, GeneratorResults,
     GeneratorResultsCollector, IconType, Suggestion,
 };
+use itertools::Itertools;
+use lazy_static::lazy_static;
 
 enum KubetctlStatus {
     ConnectedToCluster,

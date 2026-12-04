@@ -1,11 +1,11 @@
 //! `oc` is the OpenShift CLI. It shares most of its Kubernetes-related functionality with kubectl
 //! (both are Cobra-based) but uses `oc` commands instead of `kubectl` for proper authentication
 //! context, and adds OpenShift-specific generators for projects and build configs.
-use itertools::Itertools;
 use cute_completion_metadata::{
     CommandBuilder, CommandSignatureGenerators, Generator, GeneratorResults,
     GeneratorResultsCollector, Suggestion,
 };
+use itertools::Itertools;
 
 use super::kubectl::{
     CLUSTER_GENERATOR, CLUSTER_ROLE_GENERATOR, CONTEXT_GENERATOR, DEPLOYMENTS_GENERATOR,

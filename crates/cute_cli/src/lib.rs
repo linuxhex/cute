@@ -4,9 +4,9 @@ use std::path::Path;
 use std::{env, fmt};
 
 use clap::{CommandFactory, Parser, Subcommand, ValueEnum};
-use url::Url;
 use cute_core::channel::ChannelState;
 use cute_core::features::FeatureFlag;
+use url::Url;
 
 use crate::agent::OutputFormat;
 
@@ -611,4 +611,3 @@ pub fn binary_name() -> Option<String> {
 pub fn version_string() -> &'static str {
     ChannelState::app_version().unwrap_or("<unknown>")
 }
-

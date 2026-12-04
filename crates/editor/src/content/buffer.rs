@@ -4,6 +4,14 @@ use std::mem;
 use std::ops::Range;
 use std::sync::Arc;
 
+use cute_core::platform::SessionPlatform;
+use cute_core::safe_error;
+use cute_util::content_version::ContentVersion;
+use cuteui::elements::ListIndentLevel;
+use cuteui::fonts::Weight;
+use cuteui::text::point::Point;
+use cuteui::text::{TextBuffer, char_slice};
+use cuteui::{AppContext, Entity, EntityId, ModelContext, ModelHandle};
 use enum_iterator::all;
 use itertools::{Either, Itertools};
 use line_ending::LineEnding;
@@ -20,14 +28,6 @@ use serde_yaml::Mapping;
 use string_offset::{ByteOffset, CharOffset};
 use sum_tree::{SeekBias, SumTree};
 use vec1::{Vec1, vec1};
-use cute_core::platform::SessionPlatform;
-use cute_core::safe_error;
-use cute_util::content_version::ContentVersion;
-use cuteui::elements::ListIndentLevel;
-use cuteui::fonts::Weight;
-use cuteui::text::point::Point;
-use cuteui::text::{TextBuffer, char_slice};
-use cuteui::{AppContext, Entity, EntityId, ModelContext, ModelHandle};
 
 use super::anchor::{Anchor, AnchorSide, Anchors};
 use super::cursor::BufferCursor;
@@ -6116,4 +6116,3 @@ pub(super) enum BoundaryEdge {
     Start,
     End,
 }
-

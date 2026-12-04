@@ -907,4 +907,3 @@ impl<V: View> GetSingletonModelHandle for ViewContext<'_, V> {
         self.app.get_singleton_model_handle()
     }
 }
-

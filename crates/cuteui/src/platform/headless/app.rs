@@ -5,11 +5,11 @@ use futures::future::LocalBoxFuture;
 use super::delegate::{self, AppDelegate};
 use super::event_loop::{self, AppEvent};
 use super::windowing::WindowManager;
-use cuteui_core::TestDriver;
 use crate::platform::app::TerminationResult;
 use crate::platform::test::FontDB as TestFontDB;
 use crate::platform::{self};
 use crate::{AppContext, AssetProvider};
+use cuteui_core::TestDriver;
 
 pub struct App {
     callbacks: platform::app::AppCallbacks,

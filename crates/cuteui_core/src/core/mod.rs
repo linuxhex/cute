@@ -658,4 +658,3 @@ impl<T> RequestState<T> {
         matches!(self, RequestState::RequestFailedRetryPending(_))
     }
 }
-

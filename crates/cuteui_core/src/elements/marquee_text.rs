@@ -24,10 +24,10 @@ use crate::elements::{Axis, Point, DEFAULT_UI_LINE_HEIGHT_RATIO};
 use crate::event::{DispatchedEvent, Event};
 use crate::fonts::{FamilyId, Properties};
 use crate::platform::LineStyle;
-use crate::text_layout::{
-    ClipConfig, Line, StyleAndFont, TextStyle, DEFAULT_TOP_BOTTOM_RATIO,
+use crate::text_layout::{ClipConfig, Line, StyleAndFont, TextStyle, DEFAULT_TOP_BOTTOM_RATIO};
+use crate::{
+    AppContext, ColorU, Element, EventContext, LayoutContext, PaintContext, SizeConstraint,
 };
-use crate::{AppContext, ColorU, Element, EventContext, LayoutContext, PaintContext, SizeConstraint};
 
 /// Duration, in ms, between repaints while the marquee is animating.
 /// ~30fps matches the cadence used by `shimmering_text.rs`.
@@ -320,7 +320,10 @@ impl Element for MarqueeTextElement {
             .start_layer(crate::ClipBounds::BoundedByActiveLayerAnd(bounds));
         ctx.scene.set_active_layer_click_through();
 
-        let paint_bounds = RectF::from_points(origin + vec2f(x_offset, 0.), origin + vec2f(x_offset + line.width.max(size.x()), size.y()));
+        let paint_bounds = RectF::from_points(
+            origin + vec2f(x_offset, 0.),
+            origin + vec2f(x_offset + line.width.max(size.x()), size.y()),
+        );
         line.paint(
             paint_bounds,
             &Default::default(),

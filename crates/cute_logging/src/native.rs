@@ -6,9 +6,9 @@ use std::sync::OnceLock;
 
 use anyhow::Result;
 use chrono::Local;
-use log::LevelFilter;
 use cute_core::channel::ChannelState;
 use cute_core::features::FeatureFlag;
+use log::LevelFilter;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
 

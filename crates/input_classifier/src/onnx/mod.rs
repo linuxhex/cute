@@ -7,8 +7,8 @@ use std::borrow::Cow;
 
 use anyhow::Result;
 use async_trait::async_trait;
-use rust_embed::RustEmbed;
 use cute_completer::ParsedTokensSnapshot;
+use rust_embed::RustEmbed;
 
 use crate::parser::parse_query_into_tokens;
 use crate::util::{
@@ -227,9 +227,9 @@ impl HasPanicked {
 #[cfg(test)]
 mod tests {
     use anyhow::Result;
-    use futures::executor::block_on;
     use cute_completer::meta::SpannedItem;
     use cute_completer::{ParsedTokenData, ParsedTokensSnapshot};
+    use futures::executor::block_on;
 
     use super::*;
 

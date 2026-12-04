@@ -3,17 +3,16 @@
 use std::collections::{HashMap, HashSet};
 
 use chrono::NaiveDateTime;
-use diesel::prelude::*;
-use serde::{Deserialize, Deserializer, Serialize};
 use cute_multi_agent_api::response_event::stream_finished;
 use cute_multi_agent_api::{self as api};
+use diesel::prelude::*;
+use serde::{Deserialize, Deserializer, Serialize};
 
 use super::schema::{
     active_mcp_servers, agent_conversations, agent_group_panes, agent_tasks, ai_document_panes,
-    ai_memory_panes,
-    ambient_agent_panes, app, blocks, cloud_objects_refreshes, code_pane_tabs, code_panes,
-    code_review_panes, commands, current_user_information, env_var_collection_panes, folders,
-    generic_string_objects, ignored_suggestions, mcp_environment_variables,
+    ai_memory_panes, ambient_agent_panes, app, blocks, cloud_objects_refreshes, code_pane_tabs,
+    code_panes, code_review_panes, commands, current_user_information, env_var_collection_panes,
+    folders, generic_string_objects, ignored_suggestions, mcp_environment_variables,
     mcp_server_installations, mcp_server_panes, notebook_panes, notebooks, object_actions,
     object_metadata, object_permissions, pane_branches, pane_leaves, pane_nodes, panels,
     project_rules, projects, server_experiments, settings_panes, tabs, team_members, team_settings,
@@ -1576,8 +1575,8 @@ mod tests {
             autoexecute_override: None,
             last_event_sequence: None,
             pinned: false,
-        locked_title: None,
-        title_locked_once: false,
+            locked_title: None,
+            title_locked_once: false,
         };
         let json = serde_json::to_string(&data).expect("serialize");
         let roundtripped: AgentConversationData = serde_json::from_str(&json).expect("deserialize");
@@ -1602,8 +1601,8 @@ mod tests {
             autoexecute_override: None,
             last_event_sequence: None,
             pinned: false,
-        locked_title: None,
-        title_locked_once: false,
+            locked_title: None,
+            title_locked_once: false,
         };
         let json = serde_json::to_string(&data).expect("serialize");
         let roundtripped: AgentConversationData = serde_json::from_str(&json).expect("deserialize");
@@ -1640,8 +1639,8 @@ mod tests {
             autoexecute_override: None,
             last_event_sequence: None,
             pinned: false,
-        locked_title: None,
-        title_locked_once: false,
+            locked_title: None,
+            title_locked_once: false,
         };
         let json = serde_json::to_string(&data).expect("serialize");
         assert!(
@@ -1668,8 +1667,8 @@ mod tests {
             autoexecute_override: None,
             last_event_sequence: None,
             pinned: true,
-        locked_title: None,
-        title_locked_once: false,
+            locked_title: None,
+            title_locked_once: false,
         };
         let json = serde_json::to_string(&data).expect("serialize");
         let roundtripped: AgentConversationData = serde_json::from_str(&json).expect("deserialize");
@@ -1694,8 +1693,8 @@ mod tests {
             autoexecute_override: None,
             last_event_sequence: None,
             pinned: false,
-        locked_title: None,
-        title_locked_once: false,
+            locked_title: None,
+            title_locked_once: false,
         };
         let json = serde_json::to_string(&data).expect("serialize");
         assert!(

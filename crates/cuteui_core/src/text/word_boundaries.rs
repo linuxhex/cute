@@ -236,4 +236,3 @@ impl<'a> From<&'a WordBoundariesPolicy> for Cow<'a, WordBoundariesPolicy> {
         Cow::Borrowed(policy)
     }
 }
-

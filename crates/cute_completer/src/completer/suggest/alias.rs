@@ -274,4 +274,3 @@ fn expand_root_command_alias<'a>(
         None
     })
 }
-

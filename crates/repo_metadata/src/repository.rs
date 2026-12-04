@@ -6,14 +6,14 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use futures::future::ready;
-#[cfg(feature = "local_fs")]
-use ignore::gitignore::Gitignore;
 use cute_util::standardized_path::StandardizedPath;
 use cuteui::r#async::{BoxFuture, SpawnedFutureHandle};
 #[cfg(feature = "local_fs")]
 use cuteui::SingletonEntity;
 use cuteui::{Entity, ModelContext, ModelHandle};
+use futures::future::ready;
+#[cfg(feature = "local_fs")]
+use ignore::gitignore::Gitignore;
 
 #[cfg(feature = "local_fs")]
 use crate::watcher::DirectoryWatcher;
@@ -618,4 +618,3 @@ where
         }
     }
 }
-

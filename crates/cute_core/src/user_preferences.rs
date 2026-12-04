@@ -6,9 +6,9 @@
 
 use std::ops::Deref;
 
-use settings::PrivatePreferences;
 use cuteui::SingletonEntity;
 use cuteui_extras::user_preferences::UserPreferences;
+use settings::PrivatePreferences;
 
 /// An extension trait on [`cuteui::AppContext`] for accessing private user
 /// preferences.

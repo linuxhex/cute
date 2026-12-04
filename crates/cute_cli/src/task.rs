@@ -297,4 +297,3 @@ pub struct TaskGetArgs {
     #[command(flatten)]
     pub json_output: JsonOutput,
 }
-

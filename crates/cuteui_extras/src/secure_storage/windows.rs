@@ -102,5 +102,3 @@ impl super::SecureStorage for SecureStorage {
         std::fs::remove_file(storage_file).map_err(Error::from)
     }
 }
-
-

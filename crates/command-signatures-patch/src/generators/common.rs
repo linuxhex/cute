@@ -1,8 +1,8 @@
-use serde::Deserialize;
-use std::collections::HashMap;
 use cute_completion_metadata::{
     CommandBuilder, Generator, GeneratorResults, GeneratorResultsCollector, Suggestion,
 };
+use serde::Deserialize;
+use std::collections::HashMap;
 
 /// Shell command that reads ~/.ssh/config and all files referenced by Include directives.
 /// Include paths are resolved by replacing ~ with $HOME and treating relative paths as

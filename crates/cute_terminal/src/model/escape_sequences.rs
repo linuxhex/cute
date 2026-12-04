@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
-use lazy_static::lazy_static;
 use cuteui::keymap::Keystroke;
 use cuteui::platform::OperatingSystem;
+use lazy_static::lazy_static;
 
 use super::mouse::{MouseAction, MouseButton, MouseState};
 use super::TermMode;
@@ -592,4 +592,3 @@ fn meta_keystroke_to_escape_sequence(
         Some([&[C0::ESC], key.as_bytes()].concat())
     }
 }
-

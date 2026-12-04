@@ -418,4 +418,3 @@ impl TableCellOffsetMap {
         self.rendered_length
     }
 }
-

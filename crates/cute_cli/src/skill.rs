@@ -187,4 +187,3 @@ impl fmt::Display for SkillSpec {
         }
     }
 }
-

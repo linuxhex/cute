@@ -4,6 +4,7 @@ use std::path::Path;
 
 use anyhow::anyhow;
 use arborium::tree_sitter::{Parser, Query, QueryCursor, Tree};
+use cute_util::standardized_path::StandardizedPath;
 use futures::channel::oneshot;
 use ignore::gitignore::Gitignore;
 use itertools::Itertools;
@@ -12,7 +13,6 @@ use repo_metadata::entry::{is_file_parsable, IgnoredPathStrategy};
 use repo_metadata::RepositoryUpdate;
 use streaming_iterator::StreamingIterator;
 use syntax_tree::TextSlice;
-use cute_util::standardized_path::StandardizedPath;
 
 use crate::index::file_outline::{FileOutline, Outline, Symbol};
 use crate::index::{Entry, FileId, FileMetadata, THREADPOOL};

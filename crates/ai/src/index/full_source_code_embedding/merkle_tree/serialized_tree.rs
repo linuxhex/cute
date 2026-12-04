@@ -193,4 +193,3 @@ impl SerializedMerkleNode {
         &self.fs_info
     }
 }
-

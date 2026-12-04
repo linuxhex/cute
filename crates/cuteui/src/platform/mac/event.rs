@@ -1,13 +1,13 @@
 use std::ffi::CStr;
 
 use cocoa::base::id;
-use objc2_app_kit::{NSEvent, NSEventModifierFlags, NSEventType};
-use objc2_foundation::NSUInteger;
-use pathfinder_geometry::vector::vec2f;
 use cuteui_core::event::{KeyEventDetails, ModifiersState};
 use cuteui_core::keymap::Keystroke;
 use cuteui_core::platform::keyboard::{KeyCode, PhysicalKey};
 use cuteui_core::Event;
+use objc2_app_kit::{NSEvent, NSEventModifierFlags, NSEventType};
+use objc2_foundation::NSUInteger;
+use pathfinder_geometry::vector::vec2f;
 
 use super::keycode::{scancode_to_physicalkey, Keycode};
 use super::utils::unicode_char_to_key;

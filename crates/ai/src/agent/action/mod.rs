@@ -5,12 +5,12 @@ use std::ops::Range;
 use std::path::PathBuf;
 use std::time::Duration;
 
+pub use cute_multi_agent_api::LifecycleEventType;
+use cute_terminal::model::BlockId;
 use itertools::Itertools as _;
 use serde::{Deserialize, Serialize};
 use strum_macros::EnumDiscriminants;
 use uuid::Uuid;
-pub use cute_multi_agent_api::LifecycleEventType;
-use cute_terminal::model::BlockId;
 
 use crate::agent::action_result::{
     AIAgentActionResultType, AskUserQuestionResult, CallMCPToolResult, CreateDocumentsResult,

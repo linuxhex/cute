@@ -1,6 +1,6 @@
+use cute_completion_metadata::DynamicCompletionData;
 use std::collections::HashMap;
 use std::iter::FromIterator;
-use cute_completion_metadata::DynamicCompletionData;
 
 mod common;
 

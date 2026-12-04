@@ -3,11 +3,11 @@ use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
 
-use vec1::vec1;
 use cute_core::features::FeatureFlag;
 use cute_graphql::managed_secrets::ManagedSecret;
 use cute_graphql::queries::task_secrets::ManagedSecretValue as GqlManagedSecretValue;
 use cuteui::{Entity, SingletonEntity};
+use vec1::vec1;
 
 use crate::ManagedSecretValue;
 use crate::client::{

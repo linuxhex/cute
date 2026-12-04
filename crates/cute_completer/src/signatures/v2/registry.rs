@@ -49,4 +49,3 @@ impl CommandRegistry {
         Self::new()
     }
 }
-

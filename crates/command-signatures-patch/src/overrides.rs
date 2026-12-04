@@ -4,15 +4,15 @@
 //! override. We may also have differences in invariants, e.g. optionality may differ.
 use std::{fs, io, path};
 
+use cute_completion_metadata::{
+    fig_types::{Command, Template},
+    GeneratorName,
+};
 use itertools::Itertools;
 use serde::Deserialize;
 use serde_with::{
     formats::{PreferMany, PreferOne},
     serde_as, OneOrMany,
-};
-use cute_completion_metadata::{
-    fig_types::{Command, Template},
-    GeneratorName,
 };
 
 /// Contains hand-written information to be merged into an auto-generated command spec.

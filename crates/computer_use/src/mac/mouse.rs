@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use cuteui::r#async::Timer;
 use instant::Instant;
 use objc2_core_foundation::CGPoint;
 use objc2_core_graphics::{
@@ -7,7 +8,6 @@ use objc2_core_graphics::{
     CGScrollEventUnit,
 };
 use pathfinder_geometry::vector::Vector2I;
-use cuteui::r#async::Timer;
 
 use super::util::main_display_scale_factor;
 use crate::{MouseButton, ScrollDirection, ScrollDistance};

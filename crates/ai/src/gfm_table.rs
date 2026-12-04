@@ -236,4 +236,3 @@ pub fn format_gfm_table(rows: &[String]) -> String {
 
     result.join("\n")
 }
-

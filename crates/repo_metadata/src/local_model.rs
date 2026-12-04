@@ -8,10 +8,10 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use futures::future::{self, BoxFuture, FutureExt as _};
 use cute_core::{safe_warn, send_telemetry_from_ctx};
 use cute_util::sync::Condition;
 use cuteui::ModelHandle;
+use futures::future::{self, BoxFuture, FutureExt as _};
 
 /// Represents either a file or directory in a repository.
 #[derive(Debug, Clone)]
@@ -39,8 +39,8 @@ cfg_if::cfg_if! {
     }
 }
 
-use ignore::gitignore::Gitignore;
 use cuteui::ModelContext;
+use ignore::gitignore::Gitignore;
 
 use crate::file_tree_store::{
     FileTreeDirectoryEntryState, FileTreeEntry, FileTreeEntryState, FileTreeFileMetadata,
@@ -1169,4 +1169,3 @@ impl LocalRepoMetadataModel {
         self.replace_repository_state(repo_path, IndexedRepoState::Indexed(state));
     }
 }
-

@@ -85,4 +85,3 @@ pub fn render_template(template: &str, context: &HashMap<String, String>) -> Str
 
     out
 }
-

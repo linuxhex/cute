@@ -73,4 +73,3 @@ impl Clipboard for WindowsClipboard {
         content
     }
 }
-

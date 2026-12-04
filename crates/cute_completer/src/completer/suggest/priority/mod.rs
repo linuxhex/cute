@@ -93,4 +93,3 @@ impl From<Priority> for cute_command_signatures::Priority {
         }
     }
 }
-

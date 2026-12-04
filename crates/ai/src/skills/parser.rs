@@ -81,4 +81,3 @@ pub(crate) fn parse_markdown_content(content: &str) -> Result<ParsedMarkdown> {
         })
     }
 }
-

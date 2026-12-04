@@ -5,11 +5,11 @@ use std::ops::Range;
 use std::time::SystemTime;
 
 use chrono::{DateTime, Local};
-use itertools::Itertools as _;
-use serde::{Deserialize, Serialize};
 use cute_core::command::ExitCode;
 use cute_multi_agent_api::apply_file_diffs_result::success::UpdatedFileContent;
 use cute_terminal::model::BlockId;
+use itertools::Itertools as _;
+use serde::{Deserialize, Serialize};
 
 use crate::agent::FileLocations;
 use crate::document::{AIDocumentId, AIDocumentVersion};

@@ -3,11 +3,11 @@ pub mod phenomenon;
 
 use std::path::PathBuf;
 
-use dirs::home_dir;
-use serde::{Deserialize, Serialize};
 use cuteui::assets::asset_cache::AssetSource;
 use cuteui::color::ColorU;
 use cuteui::geometry::vector::vec2f;
+use dirs::home_dir;
+use serde::{Deserialize, Serialize};
 
 use self::color::CustomDetails;
 use super::color::blend::Blend;
@@ -674,4 +674,3 @@ pub fn mock_terminal_colors() -> TerminalColors {
         ),
     )
 }
-

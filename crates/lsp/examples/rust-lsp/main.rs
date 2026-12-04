@@ -12,12 +12,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::Utc;
+use cuteui::r#async::executor::Background;
+use cuteui::r#async::Timer;
 use log::LevelFilter;
 use lsp::supported_servers::LSPServerType;
 use lsp::{spawn_lsp_service, LspServerConfig, LspService, LspServiceInitializationResult};
 use lsp_types::Position;
-use cuteui::r#async::executor::Background;
-use cuteui::r#async::Timer;
 
 fn init_logging() {
     let mut base_logger = env_logger::builder();

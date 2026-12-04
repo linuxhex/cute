@@ -2,9 +2,9 @@
 
 use std::ops::Range;
 
+use cuteui::text::TextBuffer;
 use itertools::Itertools;
 use string_offset::CharOffset;
-use cuteui::text::TextBuffer;
 
 use crate::vim::{BracketChar, BracketEnd, BracketType};
 use crate::vim_find_matching_bracket;
@@ -124,4 +124,3 @@ where
         }
     }
 }
-

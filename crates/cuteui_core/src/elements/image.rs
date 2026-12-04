@@ -543,4 +543,3 @@ impl Element for Image {
         self.origin
     }
 }
-

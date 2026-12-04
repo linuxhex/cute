@@ -244,4 +244,3 @@ fn parse_proxy_url(raw: &str) -> anyhow::Result<ProxyInfo> {
         basic_auth,
     })
 }
-

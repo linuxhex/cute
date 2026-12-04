@@ -1,13 +1,13 @@
 mod params;
 pub mod themes;
 
-pub use params::*;
-pub use themes::Theme;
 use cute_core::ui::appearance::Appearance;
 use cute_core::ui::color::ContrastingColor as _;
 use cute_core::ui::color::contrast::MinimumAllowedContrast;
 use cuteui::elements::{MouseState, MouseStateHandle};
 use cuteui::prelude::*;
+pub use params::*;
+pub use themes::Theme;
 
 use crate::{keyboard_shortcut, tooltip};
 

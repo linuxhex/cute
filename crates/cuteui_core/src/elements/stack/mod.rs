@@ -439,4 +439,3 @@ impl Extend<Box<dyn Element>> for Stack {
             .extend(children.into_iter().map(StackChild::new))
     }
 }
-

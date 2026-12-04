@@ -1,8 +1,8 @@
-use ordered_float::OrderedFloat;
 use cute_core::ui::appearance::Appearance;
 use cute_core::ui::theme::Fill;
 use cuteui_core::fonts::FamilyId;
 use cuteui_core::{Action, AppContext, Element};
+use ordered_float::OrderedFloat;
 
 use super::result_renderer::ItemHighlightState;
 

@@ -46,9 +46,7 @@ pub struct CuteServerConfig {
 
 impl CuteServerConfig {
     pub fn production() -> Self {
-        Self {
-            iap_config: None,
-        }
+        Self { iap_config: None }
     }
 }
 

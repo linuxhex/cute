@@ -6,12 +6,12 @@ use std::time::Duration;
 
 use async_channel::Sender;
 use async_trait::async_trait;
-use futures_util::stream::AbortHandle;
-use itertools::Itertools;
 use cute_core::r#async::debounce;
 use cute_core::send_telemetry_from_ctx;
 use cuteui_core::r#async::Timer;
 use cuteui_core::{Action, AppContext, Entity, ModelContext};
+use futures_util::stream::AbortHandle;
+use itertools::Itertools;
 
 use super::data_source::{Query, QueryFilter, QueryResult};
 use crate::telemetry::TelemetryEvent;
@@ -654,4 +654,3 @@ impl<T: Action + Clone> RegisteredDataSource<T> {
         }
     }
 }
-

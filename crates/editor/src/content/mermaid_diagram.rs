@@ -2,13 +2,13 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
 use bytes::Bytes;
-use mermaid_to_svg::MermaidTheme;
 use cuteui::assets::asset_cache::{
     AssetCache, AssetSource, AssetState, AsyncAssetId, AsyncAssetType,
 };
 use cuteui::image_cache::ImageType;
 use cuteui::units::{IntoPixels, Pixels};
 use cuteui::{AppContext, SingletonEntity};
+use mermaid_to_svg::MermaidTheme;
 
 use crate::render::layout::TextLayout;
 use crate::render::model::{BlockSpacing, ImageBlockConfig};
@@ -106,4 +106,3 @@ fn mermaid_diagram_size(
     let height = Pixels::new(width.as_f32() * intrinsic_height / intrinsic_width);
     Some((width, height))
 }
-

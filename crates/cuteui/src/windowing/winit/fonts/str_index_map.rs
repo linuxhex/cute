@@ -51,4 +51,3 @@ impl StrIndexMap {
         self.char_to_byte_index.len()
     }
 }
-

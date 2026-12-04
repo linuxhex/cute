@@ -1442,4 +1442,3 @@ impl PartialClickableElement for Text {
         self.replace_byte_range(range.byte_range, &replacement);
     }
 }
-

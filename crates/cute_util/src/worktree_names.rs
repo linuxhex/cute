@@ -256,4 +256,3 @@ pub fn generate_unique_name(existing: &HashSet<&str>, rng: &mut impl Rng) -> Str
 pub fn generate_worktree_branch_name(existing: &HashSet<&str>) -> String {
     generate_unique_name(existing, &mut rand::thread_rng())
 }
-

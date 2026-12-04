@@ -3,9 +3,9 @@ use std::sync::Arc;
 
 use async_channel::{Receiver, Sender};
 use async_trait::async_trait;
+use cuteui::r#async::executor::{Background, BackgroundTask};
 use futures::io::BufReader;
 use futures::{AsyncRead, AsyncWrite};
-use cuteui::r#async::executor::{Background, BackgroundTask};
 
 use super::protocol::{
     receive_message, send_message, ConnectionAddress, ProtocolError, Request, Response,

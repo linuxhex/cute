@@ -280,4 +280,3 @@ fn encoding_matches_local(typed: &TypedPathBuf) -> bool {
         path.is_unix()
     }
 }
-

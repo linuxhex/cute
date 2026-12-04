@@ -371,4 +371,3 @@ struct EndOfPromptMarker {
 /// [`GetSize`] is entirely stack-allocated, so the default impl is
 /// sufficient.
 impl GetSize for EndOfPromptMarker {}
-

@@ -1,5 +1,5 @@
-use itertools::Itertools;
 use cute_util::path::EscapeChar;
+use itertools::Itertools;
 
 use super::*;
 use crate::parsers::hir::{CommandCallInfo, Flags, ShellCommand};

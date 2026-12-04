@@ -1,8 +1,8 @@
-use itertools::Itertools;
 use cute_completion_metadata::{
     Alias, CommandBuilder, CommandSignatureGenerators, Generator, GeneratorName, GeneratorResults,
     GeneratorResultsCollector, IconType, Importance, Order, Priority, Suggestion,
 };
+use itertools::Itertools;
 
 use lazy_static::lazy_static;
 use regex::Regex;

@@ -1,7 +1,7 @@
-use regex::Regex;
 use cute_completion_metadata::{
     CommandBuilder, CommandSignatureGenerators, Generator, GeneratorResultsCollector, Suggestion,
 };
+use regex::Regex;
 
 use lazy_static::lazy_static;
 

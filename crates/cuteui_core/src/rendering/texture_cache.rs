@@ -98,4 +98,3 @@ impl<T> Default for TextureCache<T> {
         Self::new()
     }
 }
-

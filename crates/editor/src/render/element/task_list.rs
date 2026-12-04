@@ -1,4 +1,3 @@
-use pathfinder_color::ColorU;
 use cuteui::elements::{
     Align, Border, ConstrainedBox, Container, CornerRadius, Hoverable, Icon, ListIndentLevel,
     MouseStateHandle, Radius, Rect,
@@ -6,6 +5,7 @@ use cuteui::elements::{
 use cuteui::geometry::vector::vec2f;
 use cuteui::platform::Cursor;
 use cuteui::{AppContext, Element, SizeConstraint, WeakViewHandle};
+use pathfinder_color::ColorU;
 
 use super::paint::RenderContext;
 use super::placeholder::{self, BlockPlaceholder};

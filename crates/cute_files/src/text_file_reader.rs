@@ -184,4 +184,3 @@ impl TextFileAccumulator {
         (self.segments, self.total_bytes_read)
     }
 }
-

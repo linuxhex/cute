@@ -227,6 +227,8 @@ pub struct NewRole {
     /// `None` = 跟随会话默认模型。
     pub model: Option<String>,
     pub color: RoleColor,
+    /// magpie 路由组 ID（可选）
+    pub magpie_route: Option<String>,
     /// 只说明来源，**不代表只读**：内置角色同样可改可删，删了也不会被重新种回来。
     pub builtin: bool,
 }
@@ -242,6 +244,11 @@ pub struct Role {
     pub persona: String,
     pub model: Option<String>,
     pub color: RoleColor,
+    /// magpie 路由组 ID（可选，用于指定该角色通过哪个代理路由发送请求）
+    pub magpie_route: Option<String>,
+    /// 自定义会话名称（可选），用于覆盖左侧名单行显示的默认角色名。
+    /// 用户手动修改后会话标题后，此字段会被设置并持久化。
+    pub session_name: Option<String>,
     pub builtin: bool,
     pub created_at: i64,
     pub updated_at: i64,
@@ -264,6 +271,8 @@ impl Role {
             persona: input.persona,
             model: input.model,
             color: input.color,
+            magpie_route: input.magpie_route,
+            session_name: None,
             builtin: input.builtin,
             created_at: at,
             updated_at: at,

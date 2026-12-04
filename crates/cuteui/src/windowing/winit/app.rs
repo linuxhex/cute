@@ -7,10 +7,10 @@ use futures_util::future::LocalBoxFuture;
 
 use super::window::{IntegrationTestWindowManager, WindowManager};
 use crate::clipboard::ClipboardContent;
-use cuteui_core::TestDriver;
 use crate::notification::RequestPermissionsOutcome;
 use crate::platform::{self, NotificationInfo, TerminationMode};
 use crate::{keymap, AppContext, AssetProvider, WindowId};
+use cuteui_core::TestDriver;
 
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 pub static WINDOWING_SYSTEM: OnceLock<WindowingSystem> = OnceLock::new();

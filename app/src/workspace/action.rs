@@ -187,6 +187,10 @@ pub enum WorkspaceAction {
     AddAmbientAgentTab,
     /// Add a new tab that immediately enters agent view with a new conversation.
     AddAgentTab,
+    /// Add a new tab for a specific agent (by serialized name) and enter agent view.
+    AddAgentTabForAgent {
+        agent_key: String,
+    },
     /// Add a new tab running a local Docker sandbox via `sbx`.
     AddDockerSandboxTab,
     OpenNewSessionMenu {
@@ -770,6 +774,7 @@ impl WorkspaceAction {
             | AddTabWithShell { .. }
             | AddGetStartedTab
             | AddAgentTab
+            | AddAgentTabForAgent { .. }
             | AddAmbientAgentTab
             | AddDockerSandboxTab
             | AddWindow

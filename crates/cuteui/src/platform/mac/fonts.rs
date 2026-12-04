@@ -18,6 +18,13 @@ use core_text::font_descriptor::{
     SymbolicTraitAccessors, TraitAccessors,
 };
 use core_text::{font, font_collection, font_descriptor};
+use cuteui_core::fonts::canvas::RasterFormat;
+use cuteui_core::fonts::{
+    FamilyId, FontId, FontInfo, GlyphId, Metrics, Properties, RasterizedGlyph, SubpixelAlignment,
+};
+use cuteui_core::platform::{self, FontDB as _, LineStyle, TextLayoutSystem};
+use cuteui_core::rendering;
+use cuteui_core::text_layout::{ClipConfig, StyleAndFont, TextAlignment, TextFrame};
 use dashmap::mapref::entry::Entry;
 use dashmap::DashMap;
 use font_kit::font::Font;
@@ -28,13 +35,6 @@ use itertools::Itertools as _;
 use ordered_float::OrderedFloat;
 use pathfinder_geometry::rect::RectI;
 use pathfinder_geometry::vector::{Vector2F, Vector2I};
-use cuteui_core::fonts::canvas::RasterFormat;
-use cuteui_core::fonts::{
-    FamilyId, FontId, FontInfo, GlyphId, Metrics, Properties, RasterizedGlyph, SubpixelAlignment,
-};
-use cuteui_core::platform::{self, FontDB as _, LineStyle, TextLayoutSystem};
-use cuteui_core::rendering;
-use cuteui_core::text_layout::{ClipConfig, StyleAndFont, TextAlignment, TextFrame};
 
 use super::text_layout::{layout_line, layout_text};
 use crate::fonts::font_kit::{properties_to_font_kit, Rasterizer};
@@ -446,7 +446,9 @@ impl FontDB {
     pub fn native_font(&self, font_id: FontId, size: f32) -> NativeFont {
         if self.native_fonts.len() > MAX_NATIVE_FONTS_CACHE_SIZE {
             self.native_fonts.clear();
-            log::debug!("Evicted native fonts cache (exceeded {MAX_NATIVE_FONTS_CACHE_SIZE} entries)");
+            log::debug!(
+                "Evicted native fonts cache (exceeded {MAX_NATIVE_FONTS_CACHE_SIZE} entries)"
+            );
         }
         match self.native_fonts.entry((font_id, OrderedFloat(size))) {
             Entry::Occupied(entry) => entry.get().clone(),

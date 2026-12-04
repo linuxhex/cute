@@ -1,10 +1,10 @@
-use std::path::PathBuf;
-use thiserror::Error;
 use cute_multi_agent_api as api;
 use cute_util::host_id::HostId;
 use cute_util::local_or_remote_path::LocalOrRemotePath;
 use cute_util::remote_path::RemotePath;
 use cute_util::standardized_path::StandardizedPath;
+use std::path::PathBuf;
+use thiserror::Error;
 
 use crate::agent::action_result::{AnyFileContent, FileContext};
 use crate::skills::{ParsedSkill, SkillProvider, SkillReference, SkillScope};
@@ -258,4 +258,3 @@ fn convert_provider(
         api::skill_descriptor::provider::Type::OpenCode(_) => Ok(SkillProvider::OpenCode),
     }
 }
-

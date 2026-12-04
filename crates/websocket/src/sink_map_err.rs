@@ -82,4 +82,3 @@ impl<S: FusedStream, F> FusedStream for SinkMapErr<S, F> {
         self.sink.is_terminated()
     }
 }
-

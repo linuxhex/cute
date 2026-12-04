@@ -165,11 +165,7 @@ impl Harness {
     pub fn parse_local_child_harness(value: &str) -> Option<Self> {
         match Self::parse_orchestration_harness(value) {
             Some(
-                harness @ (Self::Claude
-                | Self::Qoder
-                | Self::OpenBot
-                | Self::Codex
-                | Self::Cursor),
+                harness @ (Self::Claude | Self::Qoder | Self::OpenBot | Self::Codex | Self::Cursor),
             ) => Some(harness),
             Some(Self::Unknown) | None => None,
         }

@@ -1,7 +1,7 @@
 use std::ops::Range;
 
-use string_offset::CharOffset;
 use cuteui::text::TextBuffer;
+use string_offset::CharOffset;
 
 use crate::vim::WordType;
 use crate::word_iterator::CharacterKind;
@@ -147,4 +147,3 @@ where
     }
     Some(word_start..word_end)
 }
-

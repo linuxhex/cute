@@ -5,6 +5,11 @@ use std::mem;
 use std::os::raw::c_void;
 use std::sync::Once;
 
+use cuteui_core::fonts::{self, canvas, RasterizedGlyph, SubpixelAlignment};
+use cuteui_core::platform::CapturedFrame;
+use cuteui_core::rendering::texture_cache::TextureCache;
+use cuteui_core::rendering::{self};
+use cuteui_core::scene::{CornerRadius, GlyphFade, GlyphKey, Icon, Image, Layer, Scene};
 use metal::{
     Function, MTLBlendFactor, MTLBlendOperation, MTLIndexType, MTLPrimitiveType,
     MTLResourceOptions, RenderPipelineDescriptor,
@@ -13,11 +18,6 @@ use objc::{msg_send, sel, sel_impl};
 use pathfinder_color::{ColorF, ColorU};
 use pathfinder_geometry::rect::{RectF, RectI};
 use pathfinder_geometry::vector::{vec2f, Vector2F};
-use cuteui_core::fonts::{self, canvas, RasterizedGlyph, SubpixelAlignment};
-use cuteui_core::platform::CapturedFrame;
-use cuteui_core::rendering::texture_cache::TextureCache;
-use cuteui_core::rendering::{self};
-use cuteui_core::scene::{CornerRadius, GlyphFade, GlyphKey, Icon, Image, Layer, Scene};
 
 use super::frame_capture::capture_frame;
 use crate::platform::mac::rendering::renderer::Device;
@@ -386,31 +386,33 @@ impl<'a> Frame<'a> {
             scale_factor,
             min_dimension,
         );
-        self.resources.image_uniforms_buffer.push(shader::PerRectUniforms::new(
-            bounds.origin().into(),
-            bounds.size().into(),
-            corner_radius,
-            0.,
-            0.,
-            0.,
-            0.,
-            vec2f(0.0, 0.0).into(),
-            vec2f(1.0, 0.0).into(),
-            ColorF::new(0.0, 0.0, 0.0, opacity).into(),
-            ColorF::new(0.0, 0.0, 0.0, opacity).into(),
-            vec2f(0.0, 0.0).into(),
-            vec2f(1.0, 0.0).into(),
-            ColorU::transparent_black().to_f32().into(),
-            ColorU::transparent_black().to_f32().into(),
-            is_icon,
-            icon_color,
-            Vector2F::zero().into(),
-            ColorU::transparent_black().to_f32().into(),
-            0_f32,
-            0_f32,
-            0.,
-            vec2f(0.0, 0.0).into(),
-        ));
+        self.resources
+            .image_uniforms_buffer
+            .push(shader::PerRectUniforms::new(
+                bounds.origin().into(),
+                bounds.size().into(),
+                corner_radius,
+                0.,
+                0.,
+                0.,
+                0.,
+                vec2f(0.0, 0.0).into(),
+                vec2f(1.0, 0.0).into(),
+                ColorF::new(0.0, 0.0, 0.0, opacity).into(),
+                ColorF::new(0.0, 0.0, 0.0, opacity).into(),
+                vec2f(0.0, 0.0).into(),
+                vec2f(1.0, 0.0).into(),
+                ColorU::transparent_black().to_f32().into(),
+                ColorU::transparent_black().to_f32().into(),
+                is_icon,
+                icon_color,
+                Vector2F::zero().into(),
+                ColorU::transparent_black().to_f32().into(),
+                0_f32,
+                0_f32,
+                0.,
+                vec2f(0.0, 0.0).into(),
+            ));
         let per_rect_uniforms_buffer = new_metal_buffer(
             self.ctx.device,
             &self.resources.image_uniforms_buffer,
@@ -512,7 +514,7 @@ impl<'a> Frame<'a> {
         // Reuse pre-allocated buffer to avoid heap allocation
         self.resources.rect_uniforms_buffer.clear();
         let per_rect_uniforms = &mut self.resources.rect_uniforms_buffer;
-        
+
         for rect in &layer.rects {
             let scale_factor = self.scene.scale_factor();
             let bounds = rect.bounds * scale_factor;
@@ -655,7 +657,7 @@ impl<'a> Frame<'a> {
         // Reuse pre-allocated HashMap to avoid heap allocation
         self.resources.texture_to_glyph_buffer.clear();
         let texture_to_glyph = &mut self.resources.texture_to_glyph_buffer;
-        
+
         for glyph in &layer.glyphs {
             let glyph_position = glyph.position * scale_factor;
             let subpixel_alignment = SubpixelAlignment::new(glyph_position);
@@ -1013,7 +1015,8 @@ impl super::super::Renderer for Renderer {
             }
 
             // 如果连续 occluded 帧数超过阈值，强制 reconfigure surface
-            let needs_reconfigure = self.consecutive_occluded_frames >= MAX_CONSECUTIVE_OCCLUDED_FRAMES;
+            let needs_reconfigure =
+                self.consecutive_occluded_frames >= MAX_CONSECUTIVE_OCCLUDED_FRAMES;
 
             if needs_reconfigure {
                 log::warn!(

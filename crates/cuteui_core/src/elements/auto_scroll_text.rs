@@ -26,7 +26,9 @@ use crate::elements::{Axis, Point, DEFAULT_UI_LINE_HEIGHT_RATIO};
 use crate::fonts::{FamilyId, Properties};
 use crate::platform::LineStyle;
 use crate::text_layout::{ClipConfig, Line, StyleAndFont, TextStyle, DEFAULT_TOP_BOTTOM_RATIO};
-use crate::{AppContext, ColorU, Element, EventContext, LayoutContext, PaintContext, SizeConstraint};
+use crate::{
+    AppContext, ColorU, Element, EventContext, LayoutContext, PaintContext, SizeConstraint,
+};
 
 /// Repaint cadence while scrolling, ~30fps (matches `marquee_text`).
 const REPAINT_DURATION_MS: u64 = 32;
@@ -209,7 +211,11 @@ impl Element for AutoScrollTextElement {
         let mut x_offset = 0.;
         let mut repaint: Option<std::time::Duration> = None;
         if self.overflows {
-            let start = *self.state.get().animation_start.get_or_insert_with(Instant::now);
+            let start = *self
+                .state
+                .get()
+                .animation_start
+                .get_or_insert_with(Instant::now);
             let elapsed_s = start.elapsed().as_secs_f32();
             let gap = line.height() * GAP_RATIO;
             let scroll_distance = self.line_width + gap;

@@ -1555,4 +1555,3 @@ impl CaretPosition {
         index >= self.start_offset && index <= self.last_offset
     }
 }
-

@@ -35,7 +35,7 @@ use super::color::blend::Blend;
 use super::color::contrast::MinimumAllowedContrast;
 use super::color::ContrastingColor;
 use super::theme::color::internal_colors::{self, text_main};
-use super::theme::{Fill, CuteTheme};
+use super::theme::{CuteTheme, Fill};
 
 const CLOSE_SVG_PATH: &str = "bundled/svg/close.svg";
 const COPY_SVG_PATH: &str = "bundled/svg/copy.svg";

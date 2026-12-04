@@ -21,6 +21,7 @@ use bimap::BiMap;
 use cosmic_text::{
     Align, Attrs, AttrsList, BidiParagraphs, LayoutGlyph, LayoutLine, ShapeLine, Shaping, Wrap,
 };
+use cuteui_core::fonts::{Style, Weight};
 use dashmap::mapref::entry::Entry;
 use dashmap::DashMap;
 use fontdb::Source;
@@ -31,7 +32,6 @@ use pathfinder_geometry::vector::{vec2f, vec2i, Vector2F, Vector2I};
 use resvg::usvg::fontdb;
 use resvg::usvg::fontdb::Query;
 use vec1::Vec1;
-use cuteui_core::fonts::{Style, Weight};
 #[cfg(target_os = "windows")]
 use windows::loader;
 
@@ -1259,4 +1259,3 @@ impl GlyphIdExt for owned_ttf_parser::GlyphId {
         Self(glyph_id as u16)
     }
 }
-

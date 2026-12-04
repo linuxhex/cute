@@ -364,4 +364,3 @@ fn us_qwerty_fallback_for_chord(
         _ => return None,
     })
 }
-

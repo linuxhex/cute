@@ -147,4 +147,3 @@ impl Element for SizeConstraintSwitch {
         self.active_child().debug_text_content()
     }
 }
-

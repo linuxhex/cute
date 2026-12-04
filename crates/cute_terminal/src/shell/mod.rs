@@ -5,6 +5,13 @@ use std::ops::Deref;
 use std::path::{Path, PathBuf};
 
 use anyhow::Result;
+use cute_completer::completer::{CommandExitStatus, CommandOutput};
+#[cfg(windows)]
+use cute_core::paths::base_config_dir;
+use cute_core::platform::SessionPlatform;
+use cute_util::path::{
+    convert_msys2_to_windows_native_path, convert_wsl_to_windows_host_path, msys2_exe_to_root,
+};
 use cute_util::target_os::TargetOS;
 use enum_iterator::Sequence;
 use itertools::Itertools;
@@ -13,13 +20,6 @@ use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
 use typed_path::{TypedPath, TypedPathBuf, WindowsPath};
 use version_compare::{Cmp, Version};
-use cute_completer::completer::{CommandExitStatus, CommandOutput};
-#[cfg(windows)]
-use cute_core::paths::base_config_dir;
-use cute_core::platform::SessionPlatform;
-use cute_util::path::{
-    convert_msys2_to_windows_native_path, convert_wsl_to_windows_host_path, msys2_exe_to_root,
-};
 
 use self::unescape::unescape_quotes;
 use crate::model::escape_sequences;
@@ -977,4 +977,3 @@ fn zsh_unmetafy(content: &[u8]) -> String {
         }
     }
 }
-

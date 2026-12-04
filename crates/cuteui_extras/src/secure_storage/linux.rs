@@ -339,5 +339,3 @@ impl Collection {
             .map_err(Into::into)
     }
 }
-
-

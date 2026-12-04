@@ -3,9 +3,9 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Weak};
 
-use thiserror::Error;
 use cuteui::r#async::executor::Background;
 use cuteui::{Entity, SingletonEntity};
+use thiserror::Error;
 
 use crate::{LogFileWriter, SimpleLogger};
 
@@ -155,4 +155,3 @@ impl Entity for LogManager {
 }
 
 impl SingletonEntity for LogManager {}
-

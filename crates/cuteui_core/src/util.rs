@@ -64,4 +64,3 @@ pub fn parse_i32(input: &[u8]) -> Option<i32> {
 
     Some(num)
 }
-

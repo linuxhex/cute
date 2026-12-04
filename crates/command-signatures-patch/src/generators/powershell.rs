@@ -1,8 +1,8 @@
-use serde::Deserialize;
 use cute_completion_metadata::{
     CommandBuilder, CommandSignatureGenerators, Generator, GeneratorResults,
     GeneratorResultsCollector, Suggestion,
 };
+use serde::Deserialize;
 
 const GET_COMMAND_NAMES: &str = "Get-Command -Type Cmdlet, Function, Alias | \
     Select-Object -Property Name, CommandType | \

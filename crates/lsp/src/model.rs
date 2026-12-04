@@ -5,6 +5,12 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use anyhow::{Error, Result};
+#[cfg(not(target_arch = "wasm32"))]
+use cute_core::features::FeatureFlag;
+use cuteui::r#async::executor::Background;
+#[cfg(not(target_arch = "wasm32"))]
+use cuteui::SingletonEntity;
+use cuteui::{Entity, ModelContext};
 use instant::Instant;
 use jsonrpc::ServerNotificationEvent;
 use lsp_types::notification::{self, Notification};
@@ -14,12 +20,6 @@ use lsp_types::{
 };
 #[cfg(not(target_arch = "wasm32"))]
 use simple_logger::manager::LogManager;
-#[cfg(not(target_arch = "wasm32"))]
-use cute_core::features::FeatureFlag;
-use cuteui::r#async::executor::Background;
-#[cfg(not(target_arch = "wasm32"))]
-use cuteui::SingletonEntity;
-use cuteui::{Entity, ModelContext};
 
 use crate::config::{lsp_uri_to_path, LanguageId};
 use crate::server_repo_watcher::LspRepoWatcher;

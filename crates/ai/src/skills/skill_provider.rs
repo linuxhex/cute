@@ -6,14 +6,14 @@
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
-use dirs::home_dir;
-use serde::{Deserialize, Serialize};
-use strum_macros::{Display, EnumString, VariantNames};
 use cute_core::ui::color::CLAUDE_ORANGE;
 use cute_core::ui::icons::Icon;
 use cute_core::ui::theme::Fill;
 use cute_util::local_or_remote_path::LocalOrRemotePath;
 use cute_util::standardized_path::StandardizedPath;
+use dirs::home_dir;
+use serde::{Deserialize, Serialize};
+use strum_macros::{Display, EnumString, VariantNames};
 
 /// Represents a skill provider/origin (Agents, Claude, Codex, or Cute).
 #[derive(

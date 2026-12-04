@@ -1,8 +1,8 @@
-use lazy_static::lazy_static;
-use regex::Regex;
 use cute_completion_metadata::{
     CommandBuilder, CommandSignatureGenerators, Generator, GeneratorResultsCollector, Suggestion,
 };
+use lazy_static::lazy_static;
+use regex::Regex;
 
 pub fn generator() -> CommandSignatureGenerators {
     CommandSignatureGenerators::new("gh")

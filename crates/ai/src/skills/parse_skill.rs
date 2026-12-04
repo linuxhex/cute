@@ -6,10 +6,10 @@ use std::path::Path;
 use super::parser::parse_markdown_content;
 use super::skill_provider::{get_provider_for_path, get_scope_for_path, SkillProvider, SkillScope};
 use anyhow::Result;
+use cute_util::local_or_remote_path::LocalOrRemotePath;
 use lazy_static::lazy_static;
 use regex::Regex;
 use thiserror::Error;
-use cute_util::local_or_remote_path::LocalOrRemotePath;
 
 const MAX_SKILL_DESCRIPTION_CHARS: usize = 512;
 
@@ -218,4 +218,3 @@ fn truncate_skill_description(description: &str) -> String {
         .map(|pos| truncated[..pos].trim().to_string())
         .unwrap_or(truncated)
 }
-

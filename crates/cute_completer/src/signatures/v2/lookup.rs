@@ -143,4 +143,3 @@ fn deepest_matching_subcommand_signature<'a>(
     // flag tokens and can process them as flag arguments.
     (command_signature, subcommand_search_start_index)
 }
-

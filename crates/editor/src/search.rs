@@ -1,20 +1,18 @@
 use std::ops::Range;
 
+use cute_core::ui::theme::Fill;
+use cuteui::r#async::SpawnedFutureHandle;
+use cuteui::{Entity, ModelContext, ModelHandle};
 use itertools::Itertools;
 use lazy_static::lazy_static;
 use pathfinder_color::ColorU;
 use string_offset::CharOffset;
-use cute_core::ui::theme::Fill;
-use cuteui::r#async::SpawnedFutureHandle;
-use cuteui::{Entity, ModelContext, ModelHandle};
 
 use crate::content::anchor::Anchor;
 use crate::content::buffer::{Buffer, BufferEvent};
 use crate::content::find::{Query, SearchConfig, SearchResults};
 use crate::content::selection_model::BufferSelectionModel;
 use crate::render::model::Decoration;
-
-
 
 pub struct Searcher {
     query_text: String,

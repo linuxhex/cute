@@ -385,4 +385,3 @@ impl From<char> for Cell {
         }
     }
 }
-

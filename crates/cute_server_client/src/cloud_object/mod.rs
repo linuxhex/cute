@@ -4,19 +4,19 @@ use std::str::FromStr;
 
 use anyhow::{Result, anyhow};
 use chrono::{DateTime, Utc};
-use derivative::Derivative;
-use serde::{Deserialize, Serialize};
 use cute_graphql::object_permissions::AccessLevel;
 use cute_graphql::scalars::time::ServerTimestamp;
+use derivative::Derivative;
+use serde::{Deserialize, Serialize};
 
 use crate::auth::UserUid;
 pub mod sharing;
 use crate::cloud_object::sharing::{SharingAccessLevel, Subject, TeamKind, UserKind};
 use crate::ids::{FolderId, HashedSqliteId, ObjectUid, ServerId, SyncId};
 
+mod generic_string_model;
 pub mod model;
 pub mod models;
-mod generic_string_model;
 
 pub use generic_string_model::*;
 /// The type of object id each ObjectType corresponds to.
@@ -437,8 +437,6 @@ pub enum CloudObjectSyncStatus {
     Errored,
 }
 
-
-
 #[derive(Debug, Clone, PartialEq)]
 pub struct CloudObjectPermissions {
     pub owner: Owner,
@@ -703,8 +701,6 @@ impl CloudObjectStatuses {
             pending_delete: false,
         }
     }
-
-
 }
 
 // Used for event tracking purposes, matches
@@ -1363,7 +1359,9 @@ impl CloudObjectTypeAndId {
             CloudObjectTypeAndId::Notebook(id) => id.sqlite_uid_hash(ObjectIdType::Notebook),
             CloudObjectTypeAndId::Workflow(id) => id.sqlite_uid_hash(ObjectIdType::Workflow),
             CloudObjectTypeAndId::Folder(id) => id.sqlite_uid_hash(ObjectIdType::Folder),
-            CloudObjectTypeAndId::EnvVarCollection(id) => id.sqlite_uid_hash(ObjectIdType::GenericStringObject),
+            CloudObjectTypeAndId::EnvVarCollection(id) => {
+                id.sqlite_uid_hash(ObjectIdType::GenericStringObject)
+            }
             CloudObjectTypeAndId::GenericStringObject { object_type: _, id } => {
                 id.sqlite_uid_hash(ObjectIdType::GenericStringObject)
             }

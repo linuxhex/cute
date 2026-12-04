@@ -1086,9 +1086,14 @@ fn render_draggable_placeholder_element(
     let title_secondary = pane_configuration.as_ref(app).title_secondary().to_owned();
     let appearance = Appearance::as_ref(app);
 
+    // 占位符是「拖拽中、原位置留下的影子」：文字层级是被压低的标题，应直接取 text token，而不是
+    // 拿遮罩色当背景去反推字色。改动前 `main_text_color(dark_overlay())` 的底色本身是个 alpha
+    // 值（黑 20% / 翻点后白 25%），把它当不透明背景算对比度在数学上就不成立，浅色态下还会退化成
+    // 「按纯白算」从而丢层次。这里注意本函数底板取的是 surface_2（见下方 with_background_color
+    // 处叠的是提亮遮罩），所以字色也按 surface_2 求，两套主题都能拿到 ≥4.5:1。
     let font_color = appearance
         .theme()
-        .main_text_color(appearance.theme().dark_overlay());
+        .sub_text_color(appearance.theme().surface_2());
     let font_size = appearance.ui_font_size();
 
     let mut title_row = Flex::row();

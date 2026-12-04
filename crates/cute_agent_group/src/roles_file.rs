@@ -22,7 +22,7 @@ use std::path::{Path, PathBuf};
 use crate::contract::{NewRole, ROLE_COLORS, Role, RoleColor};
 
 /// frontmatter 允许的键（唯一名单）。不在名单里的键 = 报错。
-pub const SUPPORTED_KEYS: &[&str] = &["id", "name", "description", "model", "color"];
+pub const SUPPORTED_KEYS: &[&str] = &["id", "name", "description", "model", "color", "magpie_route", "session_name"];
 
 /// 单个文件的解析/校验失败。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -62,6 +62,8 @@ struct Frontmatter {
     description: Option<String>,
     model: Option<String>,
     color: Option<String>,
+    magpie_route: Option<String>,
+    session_name: Option<String>,
 }
 
 /// 新建角色时用的文件名：**必须带 `--<id8>` 段**，别只拼 slug。
@@ -126,6 +128,8 @@ pub fn parse_role_file(path: &Path, text: &str) -> Result<Role, RoleFileError> {
             "description" => fm.description = Some(value),
             "model" => fm.model = if value.is_empty() { None } else { Some(value) },
             "color" => fm.color = Some(value),
+            "magpie_route" => fm.magpie_route = if value.is_empty() { None } else { Some(value) },
+            "session_name" => fm.session_name = if value.is_empty() { None } else { Some(value) },
             other => {
                 return Err(fail(format!(
                     "未知 frontmatter 键 `{other}`；支持的键只有 {}",
@@ -176,6 +180,7 @@ pub fn parse_role_file(path: &Path, text: &str) -> Result<Role, RoleFileError> {
         persona,
         model: fm.model,
         color,
+        magpie_route: fm.magpie_route,
         builtin: true,
     })
     .map_err(|e| fail(e.to_string()))?;
@@ -186,6 +191,8 @@ pub fn parse_role_file(path: &Path, text: &str) -> Result<Role, RoleFileError> {
             crate::contract::RoleId::build(raw).map_err(|e| fail(format!("角色 id 非法：{e}")))?;
         role.id = parsed;
     }
+    // session_name 从 frontmatter 加载（用户手动修改会话名后持久化到此字段）。
+    role.session_name = fm.session_name.filter(|v| !v.trim().is_empty());
     Ok(role)
 }
 
@@ -248,6 +255,14 @@ pub fn render_role_file(role: &Role) -> Result<String, RoleFileError> {
     {
         return Err(fail(format!("模型名不能含换行或冒号：{model:?}")));
     }
+    if let Some(session_name) = &role.session_name
+        && (session_name.lines().count() > 1 || session_name.contains(':'))
+    {
+        return Err(fail(format!(
+            "会话名称不能含换行或冒号（会撞坏 frontmatter）：{:?}",
+            session_name
+        )));
+    }
     // 正文人设允许多行，但必须非空（契约已保证 create 时非空，这里再兜一层）。
     if role.persona.trim().is_empty() {
         return Err(fail("正文人设为空，拒绝落盘".to_owned()));
@@ -263,6 +278,9 @@ pub fn render_role_file(role: &Role) -> Result<String, RoleFileError> {
         out.push_str(&format!("model: {model}\n"));
     }
     out.push_str(&format!("color: {:?}\n", role.color));
+    if let Some(session_name) = &role.session_name {
+        out.push_str(&format!("session_name: {session_name}\n"));
+    }
     out.push_str("---\n");
     out.push_str(&role.persona);
     if !out.ends_with('\n') {

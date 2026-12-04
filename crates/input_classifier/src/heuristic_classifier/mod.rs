@@ -1,9 +1,9 @@
 use std::borrow::Cow;
 
 use async_trait::async_trait;
+use cute_completer::ParsedTokensSnapshot;
 use itertools::Itertools as _;
 use natural_language_detection::natural_language_words_score;
-use cute_completer::ParsedTokensSnapshot;
 
 use crate::parser::parse_query_into_tokens;
 use crate::util::{
@@ -156,4 +156,3 @@ async fn natural_language_detection_heuristic(
 
     ClassificationResult::pure_shell(source)
 }
-

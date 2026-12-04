@@ -938,4 +938,3 @@ impl<T> Element for ChildView<T> {
         self.origin
     }
 }
-

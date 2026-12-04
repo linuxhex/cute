@@ -2,9 +2,9 @@ use std::collections::HashMap;
 use std::ops::Range;
 
 use arborium::tree_sitter::{Node, Query, QueryCursor, Tree};
-use streaming_iterator::StreamingIterator;
 use cute_editor::content::buffer::Buffer;
 use cuteui::text::point::Point;
+use streaming_iterator::StreamingIterator;
 
 use super::highlight_query::TextBuffer;
 
@@ -159,4 +159,3 @@ fn find_indent_query_range(
     let query_range = last_child_row.map(|row| row.1).unwrap_or(node.byte_range());
     Some((node, query_range))
 }
-

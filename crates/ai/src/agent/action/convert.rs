@@ -1,10 +1,10 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use itertools::Itertools as _;
-use uuid::Uuid;
 use cute_core::features::FeatureFlag;
 use cute_multi_agent_api as api;
+use itertools::Itertools as _;
+use uuid::Uuid;
 
 use crate::agent::action::{
     AIAgentActionType, AIAgentPtyWriteMode, CommentSide, FileEdit, InsertReviewComment,

@@ -59,4 +59,3 @@ impl<F: Future, D: FnMut()> PinnedDrop for OnCancelFuture<F, D> {
         }
     }
 }
-

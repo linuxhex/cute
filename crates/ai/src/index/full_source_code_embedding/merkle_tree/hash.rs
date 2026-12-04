@@ -224,4 +224,3 @@ impl fmt::Display for MerkleHash {
         write!(f, "{hex_string}")
     }
 }
-

@@ -657,5 +657,3 @@ impl super::UserPreferences for TomlBackedUserPreferences {
         self.flush()
     }
 }
-
-

@@ -378,4 +378,3 @@ impl Matcher {
         MatchResult::None
     }
 }
-

@@ -150,4 +150,3 @@ impl Iterator for SentenceParser<'_> {
         Some(mem::take(&mut self.active_token))
     }
 }
-

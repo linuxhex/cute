@@ -306,4 +306,3 @@ pub fn count_chars_up_to_byte(text: &str, byte_offset: ByteOffset) -> Option<Cha
     let mut counter = CharCounter::new(text);
     counter.char_offset(byte_offset)
 }
-

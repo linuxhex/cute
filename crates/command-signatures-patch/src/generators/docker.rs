@@ -1,9 +1,9 @@
-use serde::Deserialize;
-use serde_json::Result;
 use cute_completion_metadata::{
     CommandBuilder, CommandSignatureGenerators, Generator, GeneratorResults,
     GeneratorResultsCollector, IconType, Suggestion, TemplateFilter,
 };
+use serde::Deserialize;
+use serde_json::Result;
 
 /// Post-processes the output for the `image_with_tags` generator.
 /// Handles two output modes:

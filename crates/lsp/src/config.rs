@@ -338,4 +338,3 @@ pub fn default_init_params(workspace_uri: &Path, client_name: String) -> Result<
         ..Default::default()
     })
 }
-

@@ -75,4 +75,3 @@ pub fn parse_jq_filter(src: &str) -> Result<JqFilter, String> {
         })?;
     Ok(JqFilter(Arc::new(compiled)))
 }
-

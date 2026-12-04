@@ -2,12 +2,12 @@ use std::collections::HashSet;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 
-use futures::future::{ready, Either};
 use cute_util::host_id::HostId;
 use cute_util::local_or_remote_path::LocalOrRemotePath;
 use cute_util::remote_path::{RemoteNavigationResult, RemotePath};
 use cute_util::standardized_path::StandardizedPath;
 use cuteui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity};
+use futures::future::{ready, Either};
 
 #[cfg(test)]
 use cuteui::r#async::FutureId;
@@ -377,5 +377,3 @@ async fn is_valid_git_dir(dir: &Path) -> bool {
         .map(|m| m.is_file())
         .unwrap_or(false)
 }
-
-

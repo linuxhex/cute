@@ -1708,4 +1708,3 @@ impl Table {
         self.children.len()
     }
 }
-

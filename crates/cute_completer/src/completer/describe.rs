@@ -1,6 +1,6 @@
+use cuteui::platform::OperatingSystem;
 use itertools::Itertools;
 use string_offset::ByteOffset;
-use cuteui::platform::OperatingSystem;
 
 use super::context::CompletionContext;
 use super::suggest::{suggestions, CompleterOptions, CompletionsFallbackStrategy, SuggestionType};
@@ -253,4 +253,3 @@ fn floor_char_boundary(original_string: &str, idx: usize) -> usize {
         curr
     }
 }
-

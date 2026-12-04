@@ -1,6 +1,5 @@
 use std::ops::Range;
 
-use string_offset::CharOffset;
 use cuteui::elements::{
     Axis, CornerRadius, DEFAULT_SCROLL_WHEEL_PIXELS_PER_LINE, Radius, ScrollData,
     ScrollbarAppearance, ScrollbarGeometry, ScrollbarWidth, compute_scrollbar_geometry,
@@ -11,6 +10,7 @@ use cuteui::geometry::rect::RectF;
 use cuteui::geometry::vector::{Vector2F, vec2f};
 use cuteui::units::{IntoPixels, Pixels};
 use cuteui::{AppContext, ClipBounds, Event, EventContext};
+use string_offset::CharOffset;
 
 use super::paint::{CursorData, CursorDisplayType};
 use super::{RenderContext, RenderableBlock};
@@ -677,4 +677,3 @@ fn row_height(laid_out_table: &LaidOutTable, row: usize) -> f32 {
         .map(|h| h.as_f32())
         .unwrap_or(20.0)
 }
-

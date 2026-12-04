@@ -7,6 +7,8 @@ use std::thread::available_parallelism;
 use std::time::Duration;
 
 use anyhow::Context;
+use cuteui_core::r#async::executor::Background;
+use cuteui_core::r#async::{Timer, block_on};
 use futures::FutureExt as _;
 use instant::Instant;
 use itertools::Itertools;
@@ -25,8 +27,6 @@ use tantivy::schema::{
 use tantivy::snippet::SnippetGenerator;
 use tantivy::tokenizer::{Token, TokenStream, Tokenizer};
 use tantivy::{Index, IndexReader, IndexWriter, ReloadPolicy, TantivyDocument, Term};
-use cuteui_core::r#async::executor::Background;
-use cuteui_core::r#async::{Timer, block_on};
 
 pub type FullTextSearchDocumentEntry = HashMap<String, FullTextSearchFieldValue>;
 
@@ -1308,4 +1308,3 @@ impl<C: SearchSchemaConfig> AsyncSearcher<C> {
         .map_err(|e| anyhow::anyhow!("Failed to send document deletion event: {}", e))
     }
 }
-

@@ -1,10 +1,10 @@
 use std::iter::Peekable;
 
 use anyhow::Result;
-use itertools::{peek_nth, Either, PeekNth};
-use string_offset::CharOffset;
 use cuteui::text::words::is_default_word_boundary;
 use cuteui::text::TextBuffer;
+use itertools::{peek_nth, Either, PeekNth};
+use string_offset::CharOffset;
 
 use crate::vim::{Direction, WordBound, WordType};
 
@@ -245,4 +245,3 @@ impl<'a, T: TextBuffer + ?Sized + 'a> Iterator for WordTailsVim<'a, T> {
         })
     }
 }
-

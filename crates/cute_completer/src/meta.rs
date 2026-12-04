@@ -215,4 +215,3 @@ where
         Some(HasSpan::span(self))
     }
 }
-

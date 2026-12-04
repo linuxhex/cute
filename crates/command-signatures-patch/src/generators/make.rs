@@ -1,10 +1,10 @@
-use lazy_static::lazy_static;
-use regex::Regex;
-use std::collections::HashSet;
 use cute_completion_metadata::{
     CommandBuilder, CommandSignatureGenerators, Generator, GeneratorResults,
     GeneratorResultsCollector, Importance, Order, Priority, Suggestion,
 };
+use lazy_static::lazy_static;
+use regex::Regex;
+use std::collections::HashSet;
 
 lazy_static! {
     /// Regex to parse Makefiles for targets with either leading or inline comments that could be

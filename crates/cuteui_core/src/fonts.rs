@@ -551,4 +551,3 @@ impl MetricsExt for Metrics {
         point_size / self.units_per_em as f32
     }
 }
-

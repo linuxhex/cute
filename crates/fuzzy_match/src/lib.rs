@@ -666,4 +666,3 @@ pub fn match_wildcard_pattern_case_insensitive(
         result
     })
 }
-

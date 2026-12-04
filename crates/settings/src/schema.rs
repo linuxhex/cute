@@ -130,4 +130,3 @@ macro_rules! _schema_default_max_table_depth {
         Some($mtd)
     };
 }
-

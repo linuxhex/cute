@@ -95,4 +95,3 @@ impl Element for Clipped {
         self.child.debug_text_content()
     }
 }
-

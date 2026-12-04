@@ -57,11 +57,11 @@ pub const fn toml_path_hierarchy(path: &str) -> Option<&str> {
 }
 
 use anyhow::{Context, Result};
-use serde::Serialize;
-use serde::de::DeserializeOwned;
 use cute_features::FeatureFlag;
 use cuteui::{AppContext, Entity, ModelContext};
 use cuteui_extras::user_preferences::UserPreferences;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 
 /// A newtype wrapper for the public preferences backend.
 ///
@@ -585,5 +585,3 @@ where
         Ok(new_value)
     }
 }
-
-

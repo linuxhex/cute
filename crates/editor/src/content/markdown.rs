@@ -4,6 +4,9 @@ use std::ops::Range;
 use std::{io, iter};
 
 use anyhow::{Context, Result};
+use cuteui::elements::{ListIndentLevel, ListNumbering};
+use cuteui::text::point::Point;
+use cuteui::{AppContext, ModelContext, ModelHandle};
 use html5ever::serialize::{Serialize, Serializer, TraversalScope};
 use html5ever::{QualName, serialize};
 use itertools::Itertools;
@@ -14,9 +17,6 @@ use markdown_parser::{
 };
 use markup5ever::ns;
 use string_offset::CharOffset;
-use cuteui::elements::{ListIndentLevel, ListNumbering};
-use cuteui::text::point::Point;
-use cuteui::{AppContext, ModelContext, ModelHandle};
 
 use super::buffer::{
     ActionWithSelectionDelta, Buffer, EditOrigin, EditResult, StyledBufferBlock,
@@ -1289,4 +1289,3 @@ fn alignment_to_gfm_separator(alignment: FormattedTableAlignment) -> String {
 fn escape_gfm_table_cell(cell: &str) -> String {
     cell.replace('|', "\\|")
 }
-

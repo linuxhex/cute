@@ -181,4 +181,3 @@ impl SoftKeyboardManager {
         self.hidden_input.reset_input();
     }
 }
-

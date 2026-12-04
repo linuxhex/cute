@@ -1,8 +1,8 @@
 use std::collections::VecDeque;
 use std::time::Duration;
 
-use instant::Instant;
 use cute_util::content_version::ContentVersion;
+use instant::Instant;
 
 use super::core::{CoreEditorAction, ReplacementRange};
 use crate::render::model::RenderedSelectionSet;
@@ -336,4 +336,3 @@ impl UndoStack {
         self.stack.is_empty()
     }
 }
-

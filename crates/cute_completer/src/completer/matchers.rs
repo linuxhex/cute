@@ -107,4 +107,3 @@ impl From<Match> for MatchType {
         }
     }
 }
-

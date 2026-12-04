@@ -1,9 +1,8 @@
-use serde::{Deserialize, Serialize};
-use uuid::Uuid;
 use cute_multi_agent_api as api;
 use cuteui::{Entity, ModelContext, SingletonEntity};
 use cuteui_extras::secure_storage::{self, AppContextExt};
-
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 const SECURE_STORAGE_KEY: &str = "AiApiKeys";
 
@@ -75,7 +74,6 @@ impl ApiKeys {
         !self.custom_endpoints.is_empty()
     }
 }
-
 
 /// A structure that manages API keys for AI providers.
 pub struct ApiKeyManager {
@@ -196,7 +194,6 @@ impl ApiKeyManager {
         self.write_keys_to_secure_storage(ctx);
     }
 
-
     /// Builds the `CustomModelProviders` registry that ships with every agent request.
     ///
     /// Emits one [`CustomModelProvider`] per configured [`CustomEndpoint`], each populated with
@@ -267,7 +264,8 @@ impl ApiKeyManager {
             .flatten()
             .unwrap_or_default();
 
-        if anthropic.is_empty() && openai.is_empty() && google.is_empty() && open_router.is_empty() {
+        if anthropic.is_empty() && openai.is_empty() && google.is_empty() && open_router.is_empty()
+        {
             None
         } else {
             Some(api::request::settings::ApiKeys {
@@ -334,4 +332,3 @@ impl Entity for ApiKeyManager {
 }
 
 impl SingletonEntity for ApiKeyManager {}
-

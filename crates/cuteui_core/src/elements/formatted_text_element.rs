@@ -2595,4 +2595,3 @@ impl Default for SnappingPolicy {
         }
     }
 }
-

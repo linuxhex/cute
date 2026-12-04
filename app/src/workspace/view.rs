@@ -795,6 +795,8 @@ pub struct Workspace {
     traffic_light_mouse_states: TrafficLightMouseStates,
     /// Tab groups in this workspace, keyed by id.
     pub(crate) tab_groups: HashMap<TabGroupId, TabGroup>,
+    /// 左栏选中 agent 后的页签过滤标识（None = 不过滤，Some(agent_key) = 只显示该 agent 的会话）。
+    filtered_agent: Option<String>,
     tab_rename_editor: ViewHandle<EditorView>,
     pane_rename_editor: ViewHandle<EditorView>,
     vertical_tabs_search_input: ViewHandle<EditorView>,
@@ -2967,6 +2969,7 @@ impl Workspace {
             tab_bar_hover_state: Default::default(),
             traffic_light_mouse_states: Default::default(),
             tab_groups: HashMap::new(),
+            filtered_agent: None,
             tab_rename_editor: Self::tab_rename_editor(ctx),
             pane_rename_editor: Self::pane_rename_editor(ctx),
             vertical_tabs_search_input: Self::vertical_tabs_search_input(ctx),
@@ -3102,6 +3105,15 @@ impl Workspace {
 
         // 终端常开时，每天早上 9:00 自动重跑一次 cwork-note 简报。
         ws.spawn_daily_cwork_note_schedule(ctx);
+
+        // 【测试】强制启用 VerticalTabs 并自动打开左栏，以便验证群组列表优化
+        #[cfg(feature = "vertical_tabs")]
+        {
+            FeatureFlag::VerticalTabs.set_enabled(true);
+            if *TabSettings::as_ref(ctx).use_vertical_tabs {
+                ws.open_left_panel(ctx);
+            }
+        }
 
         ws
     }
@@ -4154,6 +4166,60 @@ impl Workspace {
                         AgentViewEntryOrigin::ConversationListView,
                         ctx,
                     );
+                });
+            }
+        });
+    }
+
+    /// Add a new tab for a specific agent and enter agent view.
+    fn add_terminal_tab_for_agent(&mut self, agent_key: String, ctx: &mut ViewContext<Self>) {
+        log::info!("🔧 创建指定 agent 的 Tab，agent_key={}", agent_key);
+
+        // 解析 agent_key → CLIAgent，拿到启动命令前缀
+        let agent = crate::terminal::CLIAgent::from_serialized_name(&agent_key);
+        let command_prefix = agent.command_prefix();
+
+        // 先创建标准的 Agent Tab
+        let was_left_panel_open = self.active_tab_pane_group().as_ref(ctx).left_panel_open;
+        self.add_new_session_tab_internal_with_default_session_mode_behavior(
+            NewSessionSource::Tab,
+            Some(ctx.window_id()),
+            None,
+            None,
+            false,
+            DefaultSessionModeBehavior::Ignore,
+            ctx,
+        );
+
+        // 获取刚创建的 TerminalView 并尝试启动指定的 agent
+        self.active_tab_pane_group().update(ctx, |pane_group, ctx| {
+            if was_left_panel_open {
+                pane_group.set_left_panel_open(true, ctx);
+            }
+            if let Some(terminal_view) = pane_group.active_session_view(ctx) {
+                terminal_view.update(ctx, |view, ctx| {
+                    if !command_prefix.is_empty() {
+                        // 直接向终端 PTY 写入该 CLI agent 的启动命令 + 回车，
+                        // 让双击角色后自动拉起对应的命令行 agent。
+                        let cmd = format!("{}\r", command_prefix);
+                        view.write_to_pty(cmd.into_bytes(), ctx);
+                        log::info!(
+                            "✅ 已在终端启动 CLI agent：{}（命令 `{}`）",
+                            agent.display_name(),
+                            command_prefix
+                        );
+                    } else {
+                        // 无法识别的 agent：退回进入内置 Agent View，由用户手动选择。
+                        view.enter_agent_view_for_new_conversation(
+                            None,
+                            AgentViewEntryOrigin::ConversationListView,
+                            ctx,
+                        );
+                        log::warn!(
+                            "⚠️ agent_key={} 无法映射到 CLI 命令，已进入 Agent View 待手动选择",
+                            agent_key
+                        );
+                    }
                 });
             }
         });
@@ -5826,6 +5892,21 @@ impl Workspace {
                         self.show_left_panel_row_menu(position, id, ctx);
                     }
                 }
+            }
+            LeftPanelEvent::FilterTabsByAgent(agent_key) => {
+                // 更新页签过滤条件
+                self.filtered_agent = agent_key.clone();
+                log::debug!("页签过滤条件更新为: {:?}", agent_key);
+                ctx.notify();
+            }
+            LeftPanelEvent::CreateSessionForAgent(agent_key) => {
+                // 创建指定 agent 的新会话
+                log::info!("🔧 收到创建会话请求，agent_key={}", agent_key);
+                
+                // 使用新的 Action 创建指定 agent 的 Tab
+                ctx.dispatch_typed_action_deferred(WorkspaceAction::AddAgentTabForAgent {
+                    agent_key: agent_key.clone(),
+                });
             }
         }
     }
@@ -16658,28 +16739,25 @@ impl Workspace {
         self.show_theme_chooser(Some(ThemeChooserMode::for_active_theme(ctx)), ctx)
     }
 
-    /// 一键切主题的目标值：在「panel 的非黑色主题（Light）」与「当前暗面主题」之间往返。
-    /// - 当前是亮面 → 回到暗面基线 Dark（产品默认暗主题）；
-    /// - 当前是暗面（phenomenon/adeberry/dark…）→ 切到 Light，即参考 panel 非黑主题的那一极。
-    /// 跟随系统开时不动 `theme_kind`（否则被 OS 联动覆盖），改翻 `selected_system_themes`
-    /// 的对应侧；跟随系统关时直接写 `theme_kind`。自定义主题不猜其配对，只做明↔暗两极落点。
+    /// 一键切主题的目标值（**仅跟随系统开启时使用**）：翻 `selected_system_themes` 的对应侧，
+    /// 不动 `theme_kind`（否则被 OS 联动覆盖）。自定义主题不猜其配对，只做明↔暗两极落点。
+    ///
+    /// 跟随系统关闭时的目标值请走 `crate::settings::theme_toggle_target_off`：那里按实际渲染
+    /// 底色判定，不受启动哨兵值与 TOML 展示层映射干扰，也不看 OS 明暗。
     fn theme_toggle_target(ctx: &AppContext) -> ThemeKind {
         let settings = ThemeSettings::as_ref(ctx);
         let current = active_theme_kind(settings, ctx);
-        if *settings.use_system_theme.value() {
-            let selected = respect_system_theme(settings)
-                .selected_system_themes()
-                .cloned()
-                .unwrap_or_default();
-            return match current {
-                ref kind if Self::is_light_theme(kind, ctx) => selected.dark,
-                _ => selected.light,
-            };
-        }
+        debug_assert!(
+            *settings.use_system_theme.value(),
+            "跟随系统关闭时不应再走 selected_system_themes 换极路径"
+        );
+        let selected = respect_system_theme(settings)
+            .selected_system_themes()
+            .cloned()
+            .unwrap_or_default();
         match current {
-            ThemeKind::Light => ThemeKind::Dark,
-            ref other if Self::is_light_theme(other, ctx) => ThemeKind::Dark,
-            _ => ThemeKind::Light,
+            ref kind if Self::is_light_theme(kind, ctx) => selected.dark,
+            _ => selected.light,
         }
     }
 
@@ -19499,6 +19577,15 @@ impl Workspace {
             && FeatureFlag::VerticalTabs.is_enabled()
             && *TabSettings::as_ref(app).use_vertical_tabs;
 
+        log::warn!(
+            "[DEBUG] render_panels: vertical_tabs_active={}, hide_vertical_tabs={}, VerticalTabs.enabled={}, use_vertical_tabs={}, left_items_count={}",
+            vertical_tabs_active,
+            hide_vertical_tabs,
+            FeatureFlag::VerticalTabs.is_enabled(),
+            *TabSettings::as_ref(app).use_vertical_tabs,
+            TabSettings::as_ref(app).header_toolbar_chip_selection.left_items_ref().len()
+        );
+
         // In vertical tabs mode, config-driven panels are rendered here.
         // In horizontal tabs mode, they're rendered inside render_banner_and_active_tab.
         if vertical_tabs_active {
@@ -19662,6 +19749,11 @@ impl Workspace {
             HeaderToolbarItemKind::ToolsPanel => {
                 // U20e：名单面板回左栏，随 chip 列循环渲染（方位由
                 // sync_panel_positions_from_config 的 chip 配置驱动）。
+                log::warn!(
+                    "[DEBUG] ToolsPanel: left_panel_open={}, is_mobile={}",
+                    pane_group.left_panel_open,
+                    cuteui::platform::is_mobile_device()
+                );
                 if !pane_group.left_panel_open || cuteui::platform::is_mobile_device() {
                     return None;
                 }
@@ -20647,6 +20739,9 @@ impl TypedActionView for Workspace {
             AddGetStartedTab => self.add_get_started_tab(ctx),
             AddAmbientAgentTab => self.add_ambient_agent_tab(ctx),
             AddAgentTab => self.add_terminal_tab_with_new_agent_view(ctx),
+            AddAgentTabForAgent { agent_key } => {
+                self.add_terminal_tab_for_agent(agent_key.clone(), ctx);
+            }
             AddDockerSandboxTab => self.add_docker_sandbox_tab(ctx),
             OpenNewSessionMenu { anchor } => self.open_new_session_dropdown_menu(*anchor, ctx),
             ToggleTabConfigsMenu => self.toggle_tab_configs_menu(ctx),
@@ -20868,7 +20963,10 @@ impl TypedActionView for Workspace {
                 let settings_ref = ThemeSettings::as_ref(ctx);
                 let respect = respect_system_theme(settings_ref);
                 if respect == RespectSystemTheme::Off {
-                    let target = Self::theme_toggle_target(ctx);
+                    // 跟随系统关：目标值一律不看 OS，也不拿可能被首启改写（Phenomenon）或导入
+                    // 污染的 theme_kind 字面值反推，而是按「当前真底色」判定（见
+                    // theme_toggle_target_off 注释）——否则写入与观感同极打转，钮点了底色不动。
+                    let target = crate::settings::theme_toggle_target_off(settings_ref, ctx);
                     report_if_error!(handle.update(ctx, |settings, ctx| settings
                         .theme_kind
                         .set_value(target, ctx)));

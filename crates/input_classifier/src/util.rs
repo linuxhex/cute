@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
-use lazy_static::lazy_static;
 use cute_completer::ParsedTokensSnapshot;
+use lazy_static::lazy_static;
 
 /// The percentage of input tokens that can be described by our completion engine before
 /// we consider the input as a shell command. This could be tuned.
@@ -131,4 +131,3 @@ pub fn is_installed_binary(input: &ParsedTokensSnapshot) -> bool {
         .map(|token| token.token_description.is_some())
         .unwrap_or(false)
 }
-

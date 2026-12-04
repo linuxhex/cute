@@ -2,14 +2,14 @@
 
 use std::ops::Range;
 
-use string_offset::CharOffset;
-use vim::vim::VimMode;
 use cute_core::ui::appearance::DEFAULT_UI_FONT_SIZE;
 use cuteui::PaintContext;
 use cuteui::elements::{CornerRadius, Point, Radius};
 use cuteui::geometry::rect::RectF;
 use cuteui::geometry::vector::{Vector2F, vec2f};
 use cuteui::text_layout::{Line, PaintStyleOverride, TextFrame};
+use string_offset::CharOffset;
+use vim::vim::VimMode;
 
 use crate::editor::TextDecoration;
 use crate::render::layout::line_height;

@@ -1,11 +1,11 @@
-use itertools::Itertools;
-use lazy_static::lazy_static;
-use serde_json::Value;
-use std::collections::HashMap;
 use cute_completion_metadata::{
     CommandBuilder, CommandSignatureGenerators, Generator, GeneratorResults,
     GeneratorResultsCollector, Suggestion,
 };
+use itertools::Itertools;
+use lazy_static::lazy_static;
+use serde_json::Value;
+use std::collections::HashMap;
 
 lazy_static! {
     /// Command that retrieves the Nx project graph with target information.

@@ -7,9 +7,9 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use futures::future::{self, BoxFuture, FutureExt as _};
 use cute_core::HostId;
 use cuteui::ModelContext;
+use futures::future::{self, BoxFuture, FutureExt as _};
 
 use super::local_model::collect_contents_recursive;
 use crate::file_tree_store::{FileTreeEntry, FileTreeState};

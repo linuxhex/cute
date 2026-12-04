@@ -14,14 +14,6 @@ use cocoa::base::{id, nil};
 use cocoa::foundation::{
     NSArray, NSAutoreleasePool, NSInteger, NSPoint, NSRange, NSRect, NSSize, NSString, NSUInteger,
 };
-use foreign_types::ForeignType;
-use instant::Instant;
-use itertools::Itertools;
-use num_traits::FromPrimitive;
-use objc::runtime::{Object, BOOL, NO, YES};
-use objc::{class, msg_send, sel, sel_impl};
-use pathfinder_geometry::rect::RectF;
-use pathfinder_geometry::vector::{vec2f, Vector2F};
 use cuteui_core::accessibility::AccessibilityContent;
 use cuteui_core::actions::StandardAction;
 use cuteui_core::event::ModifiersState;
@@ -34,6 +26,14 @@ use cuteui_core::r#async::{executor, Timer};
 use cuteui_core::rendering::GPUPowerPreference;
 use cuteui_core::windowing::WindowCallbacks;
 use cuteui_core::{DisplayId, DisplayIdx, Event, OptionalPlatformWindow, Scene, WindowId};
+use foreign_types::ForeignType;
+use instant::Instant;
+use itertools::Itertools;
+use num_traits::FromPrimitive;
+use objc::runtime::{Object, BOOL, NO, YES};
+use objc::{class, msg_send, sel, sel_impl};
+use pathfinder_geometry::rect::RectF;
+use pathfinder_geometry::vector::{vec2f, Vector2F};
 
 use super::delegate::DispatchDelegate;
 use super::rendering::{is_integrated_gpu, Device, RendererManager};
@@ -493,11 +493,7 @@ extern "C" {
         backgroundBlurRadiusPixels: u8,
         testMode: BOOL,
     ) -> id;
-    fn create_cute_island_panel(
-        contentRect: NSRect,
-        metalDevice: id,
-        testMode: BOOL,
-    ) -> id;
+    fn create_cute_island_panel(contentRect: NSRect, metalDevice: id, testMode: BOOL) -> id;
     fn is_cute_window(window: id) -> BOOL;
     fn get_frontmost_window() -> id;
     fn set_accessibility_contents(

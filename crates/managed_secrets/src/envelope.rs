@@ -99,4 +99,3 @@ impl<'a> UploadContext<'a> {
         )
     }
 }
-

@@ -2051,6 +2051,7 @@ pub mod gui_drive_probe {
                 persona: "驱动造数：仅徽标链路验证".to_owned(),
                 model: None,
                 color: cute_agent_group::RoleColor::Blue,
+                magpie_route: None,
                 builtin: false,
             })
             .ok()?;
@@ -3466,6 +3467,7 @@ pub mod gui_drive_probe {
             persona: persona.to_owned(),
             model: None,
             color: RoleColor::from_index(0),
+            magpie_route: None,
             builtin: true,
         })
         .ok()?;

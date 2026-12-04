@@ -5,6 +5,12 @@ use std::ffi::c_void;
 use std::rc::Rc;
 
 use cocoa::base::{id, nil};
+use cuteui_core::actions::StandardAction;
+use cuteui_core::keymap::Keystroke;
+use cuteui_core::platform::menu::{
+    ItemTriggeredCallback, Menu, MenuBar, MenuItem, MenuItemProperties, MenuItemPropertyChanges,
+    UpdateMenuItemCallback,
+};
 use lazy_static::lazy_static;
 use objc2::rc::{autoreleasepool, Retained};
 use objc2::runtime::Sel;
@@ -20,12 +26,6 @@ use objc2_app_kit::{
     NSUpArrowFunctionKey,
 };
 use objc2_foundation::{ns_string, NSInteger, NSString};
-use cuteui_core::actions::StandardAction;
-use cuteui_core::keymap::Keystroke;
-use cuteui_core::platform::menu::{
-    ItemTriggeredCallback, Menu, MenuBar, MenuItem, MenuItemProperties, MenuItemPropertyChanges,
-    UpdateMenuItemCallback,
-};
 
 use super::app::callback_dispatcher;
 
@@ -215,12 +215,12 @@ fn resolve_standard_action(action: StandardAction) -> StandardMenuItemProperties
             ns_string!(""),
         ),
         StandardAction::Quit => make(
-            ns_string!("Quit Cute"),
+            ns_string!("Quit Panel"),
             sel!(terminate:),
             cmd,
             ns_string!("q"),
         ),
-        StandardAction::Hide => make(ns_string!("Hide Cute"), sel!(hide:), cmd, ns_string!("h")),
+        StandardAction::Hide => make(ns_string!("Hide Panel"), sel!(hide:), cmd, ns_string!("h")),
         StandardAction::HideOtherApps => make(
             ns_string!("Hide Others"),
             sel!(hideOtherApplications:),
@@ -410,4 +410,3 @@ pub unsafe fn make_dock_menu(menu: Menu) -> id {
     }
     Retained::autorelease_ptr(dock_menu) as id
 }
-

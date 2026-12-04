@@ -119,4 +119,3 @@ impl ContrastingColor for ColorU {
         self
     }
 }
-

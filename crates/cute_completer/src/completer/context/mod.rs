@@ -10,11 +10,11 @@ use std::sync::Arc;
 
 use anyhow::Result;
 use async_trait::async_trait;
-use smol_str::SmolStr;
-use typed_path::{TypedPath, TypedPathBuf};
 use cute_core::command::ExitCode;
 use cute_util::path::{EscapeChar, ShellFamily};
 use cuteui::platform::OperatingSystem;
+use smol_str::SmolStr;
+use typed_path::{TypedPath, TypedPathBuf};
 
 use super::engine::EngineDirEntry;
 use crate::completer::TopLevelCommandCaseSensitivity;

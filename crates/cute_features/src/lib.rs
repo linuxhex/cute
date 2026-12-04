@@ -239,7 +239,6 @@ pub enum FeatureFlag {
     /// Enables reading images with the `read_files` tool.
     ReadImageFiles,
 
-
     /// Enables cross-repo codebase context.
     CrossRepoContext,
 
@@ -712,7 +711,6 @@ pub enum FeatureFlag {
     /// Trims trailing blank rows from CLI agent block output so unused vertical
     /// space is not rendered while the agent is running.
     TrimTrailingBlankLines,
-
 
     /// Enables summary mode in vertical tabs, showing condensed tab summaries
     /// instead of individual pane rows.

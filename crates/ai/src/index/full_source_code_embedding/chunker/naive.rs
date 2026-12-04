@@ -104,4 +104,3 @@ fn chunk_line_by_bytes<'a>(
 
     fragments
 }
-

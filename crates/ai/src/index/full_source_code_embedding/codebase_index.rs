@@ -7,14 +7,14 @@ use std::time::Duration;
 use anyhow::anyhow;
 use async_channel;
 use chrono::{DateTime, Utc};
+use cute_core::safe_error;
+use cuteui::{Entity, ModelContext, ModelHandle};
 use futures::stream::AbortHandle;
 use ignore::gitignore::Gitignore;
 use instant::Instant;
 #[cfg(feature = "local_fs")]
 use repo_metadata::entry::IgnoredPathStrategy;
 use repo_metadata::Repository;
-use cute_core::safe_error;
-use cuteui::{Entity, ModelContext, ModelHandle};
 
 use super::fragment_metadata::{
     FragmentMetadata, LeafToFragmentMetadata, LeafToFragmentMetadataUpdates,
@@ -2336,4 +2336,3 @@ pub(super) async fn build_fragments_from_metadata(
 ) -> ReadFragmentResult {
     ReadFragmentResult::default()
 }
-

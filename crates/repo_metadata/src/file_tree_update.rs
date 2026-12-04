@@ -105,4 +105,3 @@ fn file_metadata_to_node(file: &FileMetadata) -> RepoNodeMetadata {
         ignored: file.ignored,
     })
 }
-

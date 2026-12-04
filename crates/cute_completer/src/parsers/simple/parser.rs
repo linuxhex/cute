@@ -454,4 +454,3 @@ impl PartBuilder {
         self.buffer.is_empty() && self.sub_parts.is_empty()
     }
 }
-

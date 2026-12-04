@@ -149,9 +149,7 @@ impl<Texture> GlyphCache<Texture> {
                 if self.cache.len() > MAX_GLYPH_CACHE_SIZE {
                     self.cache.clear();
                     self.atlas_manager = atlas::Manager::new(ATLAS_SIZE);
-                    log::debug!(
-                        "Evicted glyph cache (exceeded {MAX_GLYPH_CACHE_SIZE} entries)"
-                    );
+                    log::debug!("Evicted glyph cache (exceeded {MAX_GLYPH_CACHE_SIZE} entries)");
                 }
 
                 Ok(Some(glyph_texture_offset))

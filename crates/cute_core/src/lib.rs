@@ -28,8 +28,8 @@ pub mod ui;
 pub mod user_preferences;
 
 pub use app_id::AppId;
-pub use session_id::SessionId;
 pub use cute_util::host_id::HostId;
+pub use session_id::SessionId;
 
 // Re-export cuteui so that it can be referenced safely from the
 // telemetry macros.

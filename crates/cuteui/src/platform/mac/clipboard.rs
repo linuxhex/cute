@@ -4,10 +4,10 @@ use std::slice;
 
 use anyhow::Result;
 use cocoa::base::id;
+use cuteui_core::clipboard::{ClipboardContent, ImageData};
 use objc2::rc::Retained;
 use objc2_app_kit::{NSPasteboard, NSPasteboardTypeHTML, NSPasteboardTypeString};
 use objc2_foundation::{ns_string, NSArray, NSData, NSString};
-use cuteui_core::clipboard::{ClipboardContent, ImageData};
 
 extern "C" {
     fn getFilePathsFromPasteboard() -> id;
@@ -194,4 +194,3 @@ impl Clipboard {
         }
     }
 }
-

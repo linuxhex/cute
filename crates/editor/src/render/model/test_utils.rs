@@ -3,15 +3,15 @@
 use std::mem;
 use std::sync::Arc;
 
-use ordered_float::OrderedFloat;
-use parking_lot::Once;
-use vec1::{Vec1, vec1};
 use cuteui::color::ColorU;
 use cuteui::elements::{Border, Fill, ListIndentLevel};
 use cuteui::fonts::{FamilyId, Weight};
 use cuteui::geometry::vector::vec2f;
 use cuteui::text_layout::{CaretPosition, Glyph, Line, Run, TextFrame};
 use cuteui::units::{IntoPixels, Pixels};
+use ordered_float::OrderedFloat;
+use parking_lot::Once;
+use vec1::{Vec1, vec1};
 
 use super::{
     BlockItem, BrokenLinkStyle, CheckBoxStyle, DEFAULT_BLOCK_SPACINGS, HorizontalRuleStyle,

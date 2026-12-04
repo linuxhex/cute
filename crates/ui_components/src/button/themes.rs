@@ -1,8 +1,8 @@
-use pathfinder_color::ColorU;
 use cute_core::ui::appearance::Appearance;
 use cute_core::ui::color::coloru_with_opacity;
 use cute_core::ui::theme::Fill;
 use cute_core::ui::theme::color::internal_colors;
+use pathfinder_color::ColorU;
 
 /// Theming delegate for a button.
 pub trait Theme {

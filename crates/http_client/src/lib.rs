@@ -9,6 +9,9 @@ use std::{fmt, future};
 use async_compat::{Compat, CompatExt};
 use async_stream::stream;
 use bytes::Bytes;
+use cute_core::channel::{Channel, ChannelState};
+use cute_core::operating_system_info::OperatingSystemInfo;
+use cute_core::{execution_mode, report_error};
 use futures::{Stream, StreamExt};
 use http::HeaderValue;
 pub use http::header::AUTHORIZATION;
@@ -18,9 +21,6 @@ use reqwest::IntoUrl;
 use reqwest_eventsource::RequestBuilderExt;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use cute_core::channel::{Channel, ChannelState};
-use cute_core::operating_system_info::OperatingSystemInfo;
-use cute_core::{execution_mode, report_error};
 
 // use crate::iap::{IAP_PROXY_AUTH_HEADER, IapTokenProvider}; // Cute: 已禁用IAP认证
 
@@ -64,7 +64,6 @@ pub struct Client {
 
     /// A callback that is executed on after each response is received.
     after_response_received: Option<ResponseHookFn>,
-
     // If set, provides IAP bearer tokens to attach as `Proxy-Authorization`
     // headers on outbound requests to the Cute staging server. Wired in by
     // the app layer on IAP-enabled builds (staging).

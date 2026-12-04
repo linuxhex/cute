@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
+use cute_command_signatures::{Argument, DynamicCompletionData, IsArgumentOptional, Signature};
 use itertools::Itertools;
 use memo_map::MemoMap;
-use cute_command_signatures::{Argument, DynamicCompletionData, IsArgumentOptional, Signature};
 
 use crate::completer::{CommandExitStatus, CompletionContext, TopLevelCommandCaseSensitivity};
 use crate::parsers::SignatureAtTokenIndex;
@@ -512,4 +512,3 @@ fn should_complete_on_subcmd(
         subcmd_matches_token
     }
 }
-

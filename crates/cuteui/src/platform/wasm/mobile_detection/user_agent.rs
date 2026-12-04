@@ -26,4 +26,3 @@ pub fn is_mobile_user_agent(user_agent: &str) -> bool {
 
     false
 }
-

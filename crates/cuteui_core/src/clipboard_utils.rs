@@ -440,4 +440,3 @@ pub fn escaped_paths_str(
 
     input
 }
-

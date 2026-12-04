@@ -4,11 +4,11 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use arborium::tree_sitter::{Language as ParserGrammar, Query};
+use cute_editor::content::text::IndentUnit;
+use cute_util::standardized_path::StandardizedPath;
 use lazy_static::lazy_static;
 use rust_embed::RustEmbed;
 use serde::{Deserialize, Serialize};
-use cute_editor::content::text::IndentUnit;
-use cute_util::standardized_path::StandardizedPath;
 
 #[derive(RustEmbed)]
 #[folder = "grammars"]
@@ -344,4 +344,3 @@ fn load_query(path: &str, grammar: &ParserGrammar) -> Option<Query> {
             .unwrap_or_else(|err| panic!("TSQuery creation should work from {path}: {err}")),
     )
 }
-
