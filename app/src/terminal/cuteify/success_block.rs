@@ -115,7 +115,7 @@ impl CuteifySuccessBlock {
                 description: (if !output_grid.is_empty() {
                     "Run the following to automatically Cuteify in the future:"
                 } else {
-                    "In remote subshells, Cute runs commands in the background to power completions, syntax highlighting, and other features."
+                    "In remote subshells, Panel runs commands in the background to power completions, syntax highlighting, and other features."
                 }).into(),
                 output_grid: output_grid.into(),
                 selection_handle: Default::default(),

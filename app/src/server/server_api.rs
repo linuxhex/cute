@@ -103,7 +103,7 @@ pub enum AIApiError {
         user_display_message: Option<String>,
     },
 
-    #[error("Cute is currently overloaded. Please try again later.")]
+    #[error("Panel is currently overloaded. Please try again later.")]
     ServerOverloaded,
 
     #[error("Internal error occurred at transport layer.")]

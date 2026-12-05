@@ -378,7 +378,7 @@ BEGIN
             VALUE "LegalCopyright",   "© 2025, Denver Technologies, Inc\0"
             VALUE "InternalName",     "\0"
             VALUE "OriginalFilename", "\0"
-            VALUE "ProductName",      "Cute\0"
+            VALUE "ProductName",      "Panel\0"
             VALUE "ProductVersion",   "{version}\0"
         END
     END

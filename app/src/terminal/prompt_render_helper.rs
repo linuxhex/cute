@@ -252,13 +252,13 @@ impl PromptRenderHelper {
                     RemoteServerSetupState::Installing {
                         progress_percent: Some(p),
                         ..
-                    } => format!("Installing Cute SSH Extension... ({p}%)"),
+                    } => format!("Installing Panel SSH Extension... ({p}%)"),
                     RemoteServerSetupState::Installing {
                         progress_percent: None,
                         ..
-                    } => "Installing Cute SSH Extension...".to_string(),
+                    } => "Installing Panel SSH Extension...".to_string(),
                     RemoteServerSetupState::Updating => {
-                        "Updating Cute SSH Extension...".to_string()
+                        "Updating Panel SSH Extension...".to_string()
                     }
                     RemoteServerSetupState::Initializing => "Initializing...".to_string(),
                     RemoteServerSetupState::Ready => "Starting shell...".to_string(),

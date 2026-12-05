@@ -2876,7 +2876,7 @@ impl UpdateEnvironmentForm {
             "Suggest image"
         };
 
-        let tooltip_text = "Cute will suggest a Docker image based on your selected repositories.";
+        let tooltip_text = "Panel will suggest a Docker image based on your selected repositories.";
 
         let button = Hoverable::new(
             self.suggest_image_button_mouse_state.clone(),

@@ -201,10 +201,10 @@ where
 /// 把两者混起来会让选单变成读论文，也会让模型读到的其实是给人看的那句。
 pub fn persona_body(role: &Role) -> String {
     if role.description.trim().is_empty() {
-        format!("[Cute 角色 · {}]\n{}", role.name, role.persona)
+        format!("[Panel 角色 · {}]\n{}", role.name, role.persona)
     } else {
         format!(
-            "[Cute 角色 · {}] 能力定位：{}\n{}",
+            "[Panel 角色 · {}] 能力定位：{}\n{}",
             role.name, role.description, role.persona
         )
     }

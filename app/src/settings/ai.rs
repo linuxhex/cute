@@ -1012,7 +1012,7 @@ define_settings_group!(AISettings, settings: [
         sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::No),
         private: false,
         toml_path: "agents.cute_agent.other.agent_attribution_enabled",
-        description: "Whether the Cute Agent adds an attribution co-author line to commit messages and pull requests it creates.",
+        description: "Whether the Panel Agent adds an attribution co-author line to commit messages and pull requests it creates.",
     }
 
     // Removed: should_force_disable_cloud_handoff - not needed in local version

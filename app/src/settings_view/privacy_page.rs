@@ -69,7 +69,7 @@ const USER_SECRET_REGEX_DESCRIPTION: &str =
 const TELEMETRY_DESCRIPTION_OLD: &str =
     "App analytics help us make the product better for you. We only collect \
     app usage metadata, never console input or output.";
-const TELEMETRY_TITLE: &str = "Help improve Cute";
+const TELEMETRY_TITLE: &str = "Help improve Panel";
 const TELEMETRY_DESCRIPTION: &str =
     "App analytics help us make the product better for you. We may collect \
     certain console interactions to improve Cute's AI capabilities.";
@@ -84,7 +84,7 @@ const DATA_MANAGEMENT_DESCRIPTION: &str =
 const DATA_MANAGEMENT_LINK_TEXT: &str = "Visit the data management page";
 
 const PRIVACY_POLICY_TITLE: &str = "Privacy policy";
-const PRIVACY_POLICY_LINK_TEXT: &str = "Read Cute's privacy policy";
+const PRIVACY_POLICY_LINK_TEXT: &str = "Read Panel's privacy policy";
 
 pub fn data_management_url(_custom_token: Option<&str>) -> String {
     String::new()
@@ -1447,7 +1447,7 @@ impl SettingsWidget for AppAnalyticsWidget {
             Align::new(
                 ui_builder
                     .link(
-                        "Read more about Cute's use of data".into(),
+                        "Read more about Panel's use of data".into(),
                         Some(TELEMETRY_DOCS_URL.into()),
                         None,
                         self.docs_link_mouse_state.clone(),

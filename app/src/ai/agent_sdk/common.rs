@@ -153,7 +153,7 @@ pub fn refresh_cute_drive(
         // if load_complete {
         //     Ok(())
         // } else {
-        //     Err(anyhow::anyhow!("Cute Drive not loaded"))
+        //     Err(anyhow::anyhow!("Panel Drive not loaded"))
         // }
         Ok(())
     }

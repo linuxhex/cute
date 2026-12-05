@@ -1085,7 +1085,7 @@ impl<'a> TabComponent<'a> {
         if let Some(terminal_view) = pane_group.focused_session_view(app) {
             let terminal_view_ref = terminal_view.as_ref(app);
             if terminal_view_agent_icon_variant(terminal_view_ref, app).is_some() {
-                log::debug!("Cute: agent_indicator - found agent in focused session");
+                log::debug!("Panel: agent_indicator - found agent in focused session");
                 return Some(Indicator::AgentActive);
             }
         }
@@ -1095,13 +1095,13 @@ impl<'a> TabComponent<'a> {
             if let Some(terminal_view) = pane_group.terminal_view_from_pane_id(pane_id, app) {
                 let terminal_view_ref = terminal_view.as_ref(app);
                 if terminal_view_agent_icon_variant(terminal_view_ref, app).is_some() {
-                    log::debug!("Cute: agent_indicator - found agent in pane {:?}", pane_id);
+                    log::debug!("Panel: agent_indicator - found agent in pane {:?}", pane_id);
                     return Some(Indicator::AgentActive);
                 }
             }
         }
 
-        log::debug!("Cute: agent_indicator - no agent found in any pane");
+        log::debug!("Panel: agent_indicator - no agent found in any pane");
         None
     }
 

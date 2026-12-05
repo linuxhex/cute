@@ -43,7 +43,7 @@ const FEATURE_ITEMS: &[FeatureItem] = &[
     FeatureItem {
         icon: Icon::MessageCheckSquare,
         title: "Native code review",
-        description: "Send inline comments from Cute's code review directly to Claude Code, Codex, or OpenCode",
+        description: "Send inline comments from Panel's code review directly to Claude Code, Codex, or OpenCode",
     },
 ];
 
@@ -105,7 +105,7 @@ pub fn render_welcome_banner(
 
     // Title
     let title = Text::new(
-        "Introducing universal agent support: level up any coding agent with Cute",
+        "Introducing universal agent support: level up any coding agent with Panel",
         appearance.ui_font_family(),
         20.,
     )

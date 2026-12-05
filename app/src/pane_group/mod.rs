@@ -2632,7 +2632,7 @@ impl PaneGroup {
             Banner::<PaneGroupAction>::new_permanently_dismissible(
                 BannerTextContent::formatted_text(vec![
                     FormattedTextFragment::plain_text(
-                        "Cute doesn't currently support your default shell, falling back to zsh.  ",
+                        "Panel doesn't currently support your default shell, falling back to zsh.  ",
                     ),
                     FormattedTextFragment::hyperlink("Learn more", CUTE_SHELL_COMPATIBILITY_DOCS),
                 ]),

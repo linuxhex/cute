@@ -5,6 +5,7 @@ use cuteui::{Entity, ModelContext, SingletonEntity};
 use tower_http::trace::TraceLayer;
 
 // Spells "Cute" - should hopefully not conflict with other ports.
+// （端口 9277 在手机键盘上拼出 C-U-T-E，这是数值事实，不随产品名改而改）
 // Does not conflict with known ports on https://en.wikipedia.org/wiki/List_of_TCP_and_UDP_port_numbers
 const PORT_BASE: u16 = 9277;
 

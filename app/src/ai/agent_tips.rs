@@ -99,7 +99,7 @@ static DEFAULT_TIPS: LazyLock<Vec<AgentTip>> = LazyLock::new(|| {
             kind: AgentTipKind::SlashCommands,
         },
         AgentTip {
-            description: "<keybinding> to open the Command Palette and access Cute actions and shortcuts.".to_string(),
+            description: "<keybinding> to open the Command Palette and access Panel actions and shortcuts.".to_string(),
             binding_name: Some(TOGGLE_COMMAND_PALETTE_KEYBINDING_NAME),
             action: Some(WorkspaceAction::OpenPalette {
                 mode: PaletteMode::Command,
@@ -122,7 +122,7 @@ static DEFAULT_TIPS: LazyLock<Vec<AgentTip>> = LazyLock::new(|| {
             kind: AgentTipKind::General,
         },
         AgentTip {
-            description: "`@` to add context from files, blocks, or Cute Drive objects to your prompt.".to_string(),
+            description: "`@` to add context from files, blocks, or Panel Drive objects to your prompt.".to_string(),
             binding_name: None,
             action: None,
             kind: AgentTipKind::Context,
@@ -381,7 +381,7 @@ impl WorkspaceAction {
         match self {
             WorkspaceAction::OpenPalette { .. } => Some("Open palette".to_string()),
             // REMOVED: Cloud feature - OpenCuteDrive disabled in local version
-            // WorkspaceAction::OpenCuteDrive => Some("Cute Drive.".to_string()),
+            // WorkspaceAction::OpenCuteDrive => Some("Panel Drive.".to_string()),
             WorkspaceAction::ToggleRightPanel => Some("Show diff view".to_string()),
             _ => None,
         }

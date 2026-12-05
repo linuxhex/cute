@@ -592,7 +592,7 @@ pub(super) fn sent_referral_reward() -> CuteTheme {
             source: bundled_or_fetched_asset!("jpg/sent_referral_reward_bg.jpg"),
             opacity: 100,
         }),
-        Some("Cute Referral".to_string()),
+        Some("Panel Referral".to_string()),
     )
 }
 

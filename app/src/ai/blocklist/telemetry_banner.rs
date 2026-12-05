@@ -15,8 +15,8 @@ use crate::UserWorkspaces;
 use crate::{Appearance, FeatureFlag, WorkspaceAction};
 
 const TITLE_EXISTING_USERS: &str = "We've updated our telemetry policy.";
-const TITLE_NEW_USERS: &str = "Help improve Cute.";
-const DESCRIPTION: &str = "We may collect certain console interactions to improve Cute's AI capabilities. You can opt out any time.";
+const TITLE_NEW_USERS: &str = "Help improve Panel.";
+const DESCRIPTION: &str = "We may collect certain console interactions to improve Panel's AI capabilities. You can opt out any time.";
 const PRIVACY_URL: &str = "https://cute.dev/privacy";
 
 #[derive(Default, Debug, Clone)]

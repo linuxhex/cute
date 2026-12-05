@@ -59,7 +59,7 @@ fn open_in_cute_tooltip(
         None
     };
     Some(GridTooltipLink {
-        text: "Open in Cute".to_string(),
+        text: "Open in Panel".to_string(),
         action: TerminalAction::OpenCodeInCute {
             path,
             layout: *EditorSettings::as_ref(app).open_file_layout.value(),

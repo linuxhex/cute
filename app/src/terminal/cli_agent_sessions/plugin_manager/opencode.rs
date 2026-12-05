@@ -33,8 +33,8 @@ impl CliAgentPluginManager for OpenCodePluginManager {
 
 static INSTALL_INSTRUCTIONS: LazyLock<PluginInstructions> = LazyLock::new(|| {
     PluginInstructions {
-    title: "Install Cute Plugin for OpenCode",
-    subtitle: "Add the Cute plugin to your OpenCode configuration, then restart OpenCode.",
+    title: "Install Panel Plugin for OpenCode",
+    subtitle: "Add the Panel plugin to your OpenCode configuration, then restart OpenCode.",
     steps: &[
         PluginInstructionStep {
             description: "Open or create your opencode.json. This can be in your project root, or the global config path:",
@@ -55,7 +55,7 @@ static INSTALL_INSTRUCTIONS: LazyLock<PluginInstructions> = LazyLock::new(|| {
 
 static UPDATE_INSTRUCTIONS: LazyLock<PluginInstructions> = LazyLock::new(|| {
     PluginInstructions {
-    title: "Update Cute Plugin for OpenCode",
+    title: "Update Panel Plugin for OpenCode",
     subtitle: "Pin the plugin to the latest version in your opencode.json. OpenCode caches plugins per version spec, so changing the pin forces it to re-fetch on restart.",
     steps: &[
         PluginInstructionStep {

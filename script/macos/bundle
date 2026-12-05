@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Bundle Cute application for distribution.
+# Bundle Panel application for distribution.
 #
 # THIS SCRIPT ONLY SUPPORTS THE 'CUTE' APPLICATION.
 # No other channels (cute, cute-local, etc.) are supported.
@@ -126,7 +126,7 @@ eval set -- "$PARAMS"
 # Cute channel configuration
 CUTE_BIN="cute"
 BUNDLE_ID="dev.cute.Cute"
-CUTE_APP_NAME="Cute"
+CUTE_APP_NAME="Panel"
 CUTE_SCHEME_NAME="cute"
 FEATURES="release_bundle,extern_plist,gui"
 

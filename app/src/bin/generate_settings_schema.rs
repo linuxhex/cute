@@ -229,12 +229,12 @@ fn main() {
     );
     root.insert(
         "title".to_string(),
-        Value::String("Cute Settings".to_string()),
+        Value::String("Panel Settings".to_string()),
     );
     root.insert(
         "description".to_string(),
         Value::String(format!(
-            "JSON Schema for Cute settings ({channel} channel, {entry_count} settings)"
+            "JSON Schema for Panel settings ({channel} channel, {entry_count} settings)"
         )),
     );
     root.insert("type".to_string(), Value::String("object".to_string()));
