@@ -659,7 +659,7 @@ pub fn render_citation(
         }
         AIAgentCitation::CuteDocumentation { .. } => {
             let icon = Icon::Cute.to_cuteui_icon(theme.foreground()).finish();
-            let name = String::from("Cute Docs");
+            let name = String::from("Panel Docs");
             (Some(icon), name)
         }
         AIAgentCitation::WebPage { url } => {

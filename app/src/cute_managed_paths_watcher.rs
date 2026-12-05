@@ -30,7 +30,7 @@ pub(crate) fn ensure_cute_watch_roots_exist() {
     let data_dir = cute_data_dir();
     if let Err(err) = fs::create_dir_all(&data_dir) {
         log::warn!(
-            "Failed to create Cute data directory {}: {err}",
+            "Failed to create Panel data directory {}: {err}",
             data_dir.display()
         );
     }
@@ -39,7 +39,7 @@ pub(crate) fn ensure_cute_watch_roots_exist() {
     if config_local_dir != data_dir {
         if let Err(err) = fs::create_dir_all(&config_local_dir) {
             log::warn!(
-                "Failed to create Cute config directory {}: {err}",
+                "Failed to create Panel config directory {}: {err}",
                 config_local_dir.display()
             );
         }
@@ -256,7 +256,7 @@ impl CuteManagedPathsWatcher {
                 data_dir.clone(),
                 WatchFilter::with_filter(filter.clone(), filter),
                 RecursiveMode::Recursive,
-                "Cute data directory",
+                "Panel data directory",
             );
             if should_register_config_local_dir {
                 Self::register_path(
@@ -265,7 +265,7 @@ impl CuteManagedPathsWatcher {
                     config_local_dir.clone(),
                     WatchFilter::accept_all(),
                     RecursiveMode::Recursive,
-                    "Cute config directory",
+                    "Panel config directory",
                 );
             }
             if let Some(cute_home_skills_dir) = cute_home_skills_dir() {
@@ -280,7 +280,7 @@ impl CuteManagedPathsWatcher {
                         cute_home_skills_dir,
                         WatchFilter::accept_all(),
                         RecursiveMode::Recursive,
-                        "Cute home skills directory",
+                        "Panel home skills directory",
                     );
                 }
             }
@@ -301,7 +301,7 @@ impl CuteManagedPathsWatcher {
                         cute_home_config_dir,
                         WatchFilter::with_filter(Arc::new(|_: &Path| true), emit),
                         RecursiveMode::NonRecursive,
-                        "Cute home MCP config directory",
+                        "Panel home MCP config directory",
                     );
                 }
             }
@@ -397,7 +397,7 @@ mod tests {
                 assert_eq!(path.config_path, cute_home_mcp_config_path);
             }
             (_, _, None) => {}
-            _ => panic!("Expected Cute MCP path when home directory is available"),
+            _ => panic!("Expected Panel MCP path when home directory is available"),
         }
     }
 

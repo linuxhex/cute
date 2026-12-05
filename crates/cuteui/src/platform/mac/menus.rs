@@ -215,12 +215,12 @@ fn resolve_standard_action(action: StandardAction) -> StandardMenuItemProperties
             ns_string!(""),
         ),
         StandardAction::Quit => make(
-            ns_string!("Quit Cute"),
+            ns_string!("Quit Panel"),
             sel!(terminate:),
             cmd,
             ns_string!("q"),
         ),
-        StandardAction::Hide => make(ns_string!("Hide Cute"), sel!(hide:), cmd, ns_string!("h")),
+        StandardAction::Hide => make(ns_string!("Hide Panel"), sel!(hide:), cmd, ns_string!("h")),
         StandardAction::HideOtherApps => make(
             ns_string!("Hide Others"),
             sel!(hideOtherApplications:),

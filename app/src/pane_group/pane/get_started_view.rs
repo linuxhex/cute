@@ -218,7 +218,7 @@ impl GetStartedView {
                 .finish(),
                 appearance
                     .ui_builder()
-                    .paragraph("Welcome to Cute")
+                    .paragraph("Welcome to Panel")
                     .with_style(UiComponentStyles {
                         font_size: Some(20.),
                         ..Default::default()

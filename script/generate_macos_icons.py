@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-为 Cute 应用生成带厚白边的 macOS 风格图标
+为 Panel 应用生成带厚白边的 macOS 风格图标
 用于打包后的 .app 和 .dmg 显示
 """
 
@@ -82,7 +82,7 @@ def add_white_border(source_img, target_size, border_ratio=WHITE_BORDER_RATIO):
 
 def generate_all_sizes():
     """为所有尺寸生成带白边的图标"""
-    print("🎨 开始生成带厚白边的 Cute 图标...")
+    print("🎨 开始生成带厚白边的 Panel 图标...")
     
     # 加载源图标
     if not os.path.exists(SOURCE_ICON):

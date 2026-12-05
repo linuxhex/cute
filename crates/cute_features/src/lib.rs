@@ -881,13 +881,13 @@ impl FeatureFlag {
             BlocklistMarkdownImages => {
                 Some("Enables rendering markdown images inline in AI block list responses.")
             }
-            CreateEnvironmentSlashCommand => Some("Enables the /create environment slash command for setting up Cute Environments with custom configurations."),
+            CreateEnvironmentSlashCommand => Some("Enables the /create environment slash command for setting up Panel Environments with custom configurations."),
             GlobalSearch => Some("Enables global search in the left panel"),
             BlocklistMarkdownTableRendering => {
                 Some("Enables rendering markdown tables inline in AI block list responses.")
             }
             MarkdownTables => Some("Enables rendering and interaction support for markdown tables in notebooks."),
-            SettingsFile => Some("Enables configuring Cute via a user-editable `settings.toml` file, with hot reload and error reporting for invalid values."),
+            SettingsFile => Some("Enables configuring Panel via a user-editable `settings.toml` file, with hot reload and error reporting for invalid values."),
             GitOperationsInCodeReview => Some("Enables commit, push, and create-PR actions directly from the code review panel."),
             _ => None,
         }

@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# linuxdeploy input plugin for restructuring the AppDir to match Cute's
+# linuxdeploy input plugin for restructuring the AppDir to match Panel's
 # standard Linux install layout.
 #
 # By default, linuxdeploy places the executable at usr/bin/ inside the AppDir.
@@ -76,4 +76,4 @@ echo "Copying bundled resources to $DEST_RESOURCES"
 mkdir -p "$DEST_RESOURCES"
 cp -R "$CUTE_BUNDLED_RESOURCES_DIR/." "$DEST_RESOURCES/"
 
-echo "Successfully restructured AppDir for Cute"
+echo "Successfully restructured AppDir for Panel"

@@ -680,9 +680,9 @@ impl Display for RenderableAIError {
                 }
             }
             Self::ServerOverloaded => {
-                write!(f, "Cute is currently overloaded. Please try again later.")
+                write!(f, "Panel is currently overloaded. Please try again later.")
             }
-            Self::InternalCuteError => write!(f, "Internal Cute error."),
+            Self::InternalCuteError => write!(f, "Internal Panel error."),
             Self::ContextWindowExceeded(message) => {
                 write!(f, "Context window exceeded: {message}")
             }

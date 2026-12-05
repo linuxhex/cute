@@ -49,7 +49,7 @@ maybe_define_setting!(EnableSshCuteification, group: CuteifySettings, {
     sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
     private: false,
     toml_path: "cuteify.ssh.enable_ssh_cuteification",
-    description: "Whether to enable Cute features in SSH sessions.",
+    description: "Whether to enable Panel features in SSH sessions.",
 });
 
 maybe_define_setting!(UseSshTmuxWrapper, group: CuteifySettings, {

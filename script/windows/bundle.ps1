@@ -16,9 +16,9 @@ Param (
     [String]$RELEASE_TAG = '',
     [String]$FEATURES = 'release_bundle,crash_reporting,gui',
 
-    # Builds only the Cute binary, skips the installer.
+    # Builds only the Panel binary, skips the installer.
     [Switch]$SKIP_BUILD_INSTALLER = $False,
-    # Builds only the installer, skips the Cute binary. Use this if the Cute
+    # Builds only the installer, skips the Panel binary. Use this if the Panel
     # binary has already been built.
     [Switch]$SKIP_BUILD_BINARY = $False,
 
@@ -105,7 +105,7 @@ if ("$CHANNEL" -eq 'local') {
 } elseif ("$CHANNEL" -eq 'stable') {
     $CUTE_BIN = 'stable'
     $BINARY_NAME = 'cute.exe'
-    $APP_NAME = 'Cute'
+    $APP_NAME = 'Panel'
 } elseif ("$CHANNEL" -eq 'oss') {
     $CUTE_BIN = 'cute-oss'
     $BINARY_NAME = 'cute-oss.exe'
@@ -142,19 +142,19 @@ if ($DEBUG_BUILD) {
 if ($CHECK_ONLY) {
     cargo check -p cute --profile "$CARGO_PROFILE" --bin "$CUTE_BIN" --features "$FEATURES" --target $PLATFORM_TARGET
     if (-Not $?) {
-        Write-Error "Failed to verify Cute $CUTE_BIN compilation with profile $CARGO_PROFILE"
+        Write-Error "Failed to verify Panel $CUTE_BIN compilation with profile $CARGO_PROFILE"
         exit 1
     }
     exit 0
 }
 
 if (-Not $SKIP_BUILD_BINARY) {
-    Write-Output "Building Cute for channel $CHANNEL and bundle id $BUNDLE_ID"
+    Write-Output "Building Panel for channel $CHANNEL and bundle id $BUNDLE_ID"
     $env:CARGO_BIN_NAME = $CHANNEL
     $env:CUTE_APP_NAME = $APP_NAME
     cargo build -p cute --profile "$CARGO_PROFILE" --bin "$CUTE_BIN" --features "$FEATURES" --target $PLATFORM_TARGET
     if (-Not $?) {
-        Write-Error "Failed to build Cute $CUTE_BIN binary with profile $CARGO_PROFILE"
+        Write-Error "Failed to build Panel $CUTE_BIN binary with profile $CARGO_PROFILE"
         exit 1
     }
 
@@ -189,7 +189,7 @@ if (-Not $?) {
     exit 1
 }
 
-Write-Output 'Building Cute installer'
+Write-Output 'Building Panel installer'
 $ISCC_ARGS = @(
     "$WINDOWS_INSTALLER_DIR\windows-installer.iss",
     "/DReleaseChannel=$CHANNEL",

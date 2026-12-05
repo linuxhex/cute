@@ -54,7 +54,7 @@ pub fn is_cute_default_terminal() -> bool {
 }
 
 pub fn set_cute_as_default_terminal() -> Result<(), String> {
-    log::debug!("Setting Cute as default terminal");
+    log::debug!("Setting Panel as default terminal");
 
     let bundle_id = get_cute_bundle_id().ok_or("No bundle ID".to_string())?;
 

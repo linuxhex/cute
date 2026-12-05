@@ -81,7 +81,7 @@ impl TerminalView {
         }
     }
 
-    /// Whether or not the "Open in Cute" banner is open.
+    /// Whether or not the "Open in Panel" banner is open.
     #[cfg(feature = "integration_tests")]
     pub fn is_open_in_cute_banner_open(&self) -> bool {
         self.inline_banners_state.open_in_cute_banner.is_some()
@@ -219,7 +219,7 @@ impl TerminalView {
                 match &self.inline_banners_state.open_in_cute_banner {
                     Some(banner_state) => {
                         ActionAccessibilityContent::Custom(AccessibilityContent::new_without_help(
-                            format!("Open {} in Cute", banner_state.target.path.display()),
+                            format!("Open {} in Panel", banner_state.target.path.display()),
                             CuteA11yRole::UserAction,
                         ))
                     }
@@ -228,14 +228,14 @@ impl TerminalView {
             }
             OpenInCuteBannerAction::Close => {
                 ActionAccessibilityContent::Custom(AccessibilityContent::new_without_help(
-                    "Close View in Cute banner",
+                    "Close View in Panel banner",
                     CuteA11yRole::UserAction,
                 ))
             }
             OpenInCuteBannerAction::LearnMore => {
                 ActionAccessibilityContent::Custom(AccessibilityContent::new(
                     "Learn more",
-                    "Learn more about opening Markdown files in Cute",
+                    "Learn more about opening Markdown files in Panel",
                     CuteA11yRole::UserAction,
                 ))
             }

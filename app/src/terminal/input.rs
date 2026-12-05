@@ -361,26 +361,26 @@ const AGENT_MODE_AI_DISABLED_AUTODETECTION_DISABLED_HINT_TEXT: &str = "Run comma
 
 // Rotating hint text options for new Agent Mode conversations
 const AGENT_MODE_HINT_OPTIONS: &[&str] = &[
-    "Cute anything e.g. Deploy my React app to Vercel and set up environment variables",
-    "Cute anything e.g. Help me debug why my Python tests are failing in CI",
-    "Cute anything e.g. Set up a new microservice with Docker and create the deployment pipeline",
-    "Cute anything e.g. Find and fix the memory leak in my Node.js application",
-    "Cute anything e.g. Create a backup script for my PostgreSQL database and schedule it",
-    "Cute anything e.g. Help me migrate my data from MySQL to PostgreSQL",
-    "Cute anything e.g. Set up monitoring and alerts for my cloud infrastructure",
-    "Cute anything e.g. Build a REST API for my mobile app using FastAPI",
-    "Cute anything e.g. Help me optimize my SQL queries that are running slowly",
-    "Cute anything e.g. Create a GitHub Actions workflow to automatically deploy on merge",
-    "Cute anything e.g. Set up Redis caching for my web application",
-    "Cute anything e.g. Help me troubleshoot why my Kubernetes pods keep crashing",
-    "Cute anything e.g. Build a data pipeline to process CSV files and load them into BigQuery",
-    "Cute anything e.g. Set up SSL certificates and configure HTTPS for my domain",
-    "Cute anything e.g. Help me refactor this legacy code to use modern design patterns",
-    "Cute anything e.g. Create unit tests for my authentication service",
-    "Cute anything e.g. Set up log aggregation with ELK stack for my distributed system",
-    "Cute anything e.g. Help me implement OAuth2 authentication in my Express.js app",
-    "Cute anything e.g. Optimize my Docker images to reduce build times and size",
-    "Cute anything e.g. Set up A/B testing infrastructure for my web application",
+    "Panel anything e.g. Deploy my React app to Vercel and set up environment variables",
+    "Panel anything e.g. Help me debug why my Python tests are failing in CI",
+    "Panel anything e.g. Set up a new microservice with Docker and create the deployment pipeline",
+    "Panel anything e.g. Find and fix the memory leak in my Node.js application",
+    "Panel anything e.g. Create a backup script for my PostgreSQL database and schedule it",
+    "Panel anything e.g. Help me migrate my data from MySQL to PostgreSQL",
+    "Panel anything e.g. Set up monitoring and alerts for my cloud infrastructure",
+    "Panel anything e.g. Build a REST API for my mobile app using FastAPI",
+    "Panel anything e.g. Help me optimize my SQL queries that are running slowly",
+    "Panel anything e.g. Create a GitHub Actions workflow to automatically deploy on merge",
+    "Panel anything e.g. Set up Redis caching for my web application",
+    "Panel anything e.g. Help me troubleshoot why my Kubernetes pods keep crashing",
+    "Panel anything e.g. Build a data pipeline to process CSV files and load them into BigQuery",
+    "Panel anything e.g. Set up SSL certificates and configure HTTPS for my domain",
+    "Panel anything e.g. Help me refactor this legacy code to use modern design patterns",
+    "Panel anything e.g. Create unit tests for my authentication service",
+    "Panel anything e.g. Set up log aggregation with ELK stack for my distributed system",
+    "Panel anything e.g. Help me implement OAuth2 authentication in my Express.js app",
+    "Panel anything e.g. Optimize my Docker images to reduce build times and size",
+    "Panel anything e.g. Set up A/B testing infrastructure for my web application",
 ];
 
 fn get_agent_mode_new_conversation_hint_text() -> &'static str {
@@ -4917,7 +4917,7 @@ impl Input {
             }
             (InputType::AI, _) => {
                 // Follow the `agent_indicator` pattern (see `app/src/tab.rs`):
-                //  * `None` (no conversation, empty, passive, or untitled) => new conversation => "Cute anything"
+                //  * `None` (no conversation, empty, passive, or untitled) => new conversation => "Panel anything"
                 //  * `InProgress`                                           => agent running    => "Steer"
                 //  * Any other status                                       => finished         => "Ask a follow up"
                 match self

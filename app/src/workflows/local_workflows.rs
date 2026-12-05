@@ -223,7 +223,7 @@ pub fn prompt_chip_logging_workflow(shell_family: ShellFamily) -> Option<Workflo
         ),
         arguments: vec![],
         source_url: None,
-        author: Some("Cute".into()),
+        author: Some("Panel".into()),
         author_url: None,
         shells: vec![],
         environment_variables: None,

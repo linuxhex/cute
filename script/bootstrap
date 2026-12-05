@@ -18,7 +18,7 @@ usage() {
   cat <<EOF
 Usage: ./script/bootstrap [options]
 
-Prepare this checkout for Cute development by running the platform-specific bootstrap steps.
+Prepare this checkout for Panel development by running the platform-specific bootstrap steps.
 
 Options:
   -h, --help               Show this help message.
@@ -48,7 +48,7 @@ EOF
 print_bootstrap_preview() {
   local platform="$1"
 
-  echo "Cute bootstrap is starting for ${platform}."
+  echo "Panel bootstrap is starting for ${platform}."
   echo "It will:"
 
   if [[ "${platform}" = "macOS" ]]; then
@@ -57,7 +57,7 @@ print_bootstrap_preview() {
     echo "  - Add the aarch64-apple-darwin Rust target."
   elif [[ "${platform}" = "Linux" ]]; then
     echo "  - Update apt package metadata."
-    echo "  - Install dependencies needed to build, run, and test Cute."
+    echo "  - Install dependencies needed to build, run, and test Panel."
     echo "  - Install linuxdeploy and check gcloud authentication."
   fi
 

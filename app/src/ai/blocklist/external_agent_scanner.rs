@@ -350,7 +350,7 @@ static MANUAL_SESSION_TITLES: std::sync::OnceLock<
 fn manual_titles_path() -> Result<PathBuf> {
     let dir = cute_core::paths::secure_state_dir()
         .unwrap_or_else(cute_core::paths::state_dir);
-    anyhow::ensure!(!dir.as_os_str().is_empty(), "Cute state directory is unavailable");
+    anyhow::ensure!(!dir.as_os_str().is_empty(), "Panel state directory is unavailable");
     Ok(dir.join("external_cli_session_title_overrides.json"))
 }
 

@@ -338,7 +338,7 @@ impl AgentInputFooter {
             ActionButton::new("Enable notifications", InstallPluginButtonTheme)
                 .with_icon(Icon::Download)
                 .with_tooltip(
-                    "Install the Cute plugin to enable rich agent notifications within Cute",
+                    "Install the Panel plugin to enable rich agent notifications within Panel",
                 )
                 .with_size(cli_button_size)
                 .with_tooltip_alignment(TooltipAlignment::Left)
@@ -351,7 +351,7 @@ impl AgentInputFooter {
         let plugin_instructions_button = ctx.add_typed_action_view(|_ctx| {
             ActionButton::new("Notifications setup instructions", InstallPluginButtonTheme)
                 .with_icon(Icon::Info)
-                .with_tooltip("View instructions to install the Cute plugin")
+                .with_tooltip("View instructions to install the Panel plugin")
                 .with_size(cli_button_size)
                 .with_tooltip_alignment(TooltipAlignment::Left)
                 .with_adjoined_side(AdjoinedSide::Right)
@@ -363,9 +363,9 @@ impl AgentInputFooter {
         });
 
         let update_plugin_button = ctx.add_typed_action_view(|_ctx| {
-            ActionButton::new("Update Cute plugin", InstallPluginButtonTheme)
+            ActionButton::new("Update Panel plugin", InstallPluginButtonTheme)
                 .with_icon(Icon::Download)
-                .with_tooltip("A new version of the Cute plugin is available")
+                .with_tooltip("A new version of the Panel plugin is available")
                 .with_size(cli_button_size)
                 .with_tooltip_alignment(TooltipAlignment::Left)
                 .with_adjoined_side(AdjoinedSide::Right)
@@ -377,7 +377,7 @@ impl AgentInputFooter {
         let update_instructions_button = ctx.add_typed_action_view(|_ctx| {
             ActionButton::new("Plugin update instructions", InstallPluginButtonTheme)
                 .with_icon(Icon::Info)
-                .with_tooltip("View instructions to update the Cute plugin")
+                .with_tooltip("View instructions to update the Panel plugin")
                 .with_size(cli_button_size)
                 .with_tooltip_alignment(TooltipAlignment::Left)
                 .with_adjoined_side(AdjoinedSide::Right)
@@ -1138,10 +1138,10 @@ impl AgentInputFooter {
             .cli_agent(ctx)
             .and_then(plugin_manager_for)
             .map(|m| m.install_success_message())
-            .unwrap_or("Cute plugin installed. Please restart the session to activate.");
+            .unwrap_or("Panel plugin installed. Please restart the session to activate.");
         self.handle_plugin_operation(
-            "Installing Cute plugin...",
-            "Failed to install Cute plugin",
+            "Installing Panel plugin...",
+            "Failed to install Panel plugin",
             success_msg,
             PluginChipTelemetryKind::INSTALL,
             |manager| async move { manager.install().await },
@@ -1155,10 +1155,10 @@ impl AgentInputFooter {
             .cli_agent(ctx)
             .and_then(plugin_manager_for)
             .map(|m| m.update_success_message())
-            .unwrap_or("Cute plugin updated. Please restart the session to activate.");
+            .unwrap_or("Panel plugin updated. Please restart the session to activate.");
         self.handle_plugin_operation(
-            "Updating Cute plugin...",
-            "Failed to update Cute plugin",
+            "Updating Panel plugin...",
+            "Failed to update Panel plugin",
             success_msg,
             PluginChipTelemetryKind::UPDATE,
             |manager| async move { manager.update().await },
@@ -2105,7 +2105,7 @@ impl ActionButtonTheme for RemoteControlButtonTheme {
     }
 }
 
-/// Green-accented theme for the "Install Cute plugin" chip.
+/// Green-accented theme for the "Install Panel plugin" chip.
 struct InstallPluginButtonTheme;
 
 impl ActionButtonTheme for InstallPluginButtonTheme {

@@ -118,7 +118,7 @@ pub enum AgentManagementTelemetryEvent {
     /// User invoked the /continue-locally slash command
     #[cfg(not(target_family = "wasm"))]
     SlashCommandContinueLocally,
-    /// User clicked "Open in Cute" in the tombstone (wasm)
+    /// User clicked "Open in Panel" in the tombstone (wasm)
     #[cfg(target_family = "wasm")]
     TombstoneOpenInCute,
     /// User cancelled a cloud run
@@ -301,7 +301,7 @@ impl TelemetryEventDesc for AgentManagementTelemetryEventDiscriminants {
                 "User invoked /continue-locally to fork a cloud conversation locally"
             }
             #[cfg(target_family = "wasm")]
-            Self::TombstoneOpenInCute => "User clicked Open in Cute in the tombstone",
+            Self::TombstoneOpenInCute => "User clicked Open in Panel in the tombstone",
             Self::CloudRunCancelled => "User cancelled a cloud run",
             Self::ConversationForked => "User forked a conversation",
         }

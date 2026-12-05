@@ -29,8 +29,8 @@ use crate::ui_components::icons::Icon as UIIcon;
 use crate::util::color::{ContrastingColor, MinimumAllowedContrast};
 use crate::workflows::{AIWorkflowOrigin, WorkflowSource, WorkflowType};
 
-const OPEN_CUTE_AI_ITEM_BODY_TEXT: &str = "Ask Cute AI for command suggestions";
-const TRANSLATE_WITH_CUTE_AI_ITEM_BODY_TEXT: &str = "Translate into shell command using Cute AI";
+const OPEN_CUTE_AI_ITEM_BODY_TEXT: &str = "Ask Panel AI for command suggestions";
+const TRANSLATE_WITH_CUTE_AI_ITEM_BODY_TEXT: &str = "Translate into shell command using Panel AI";
 
 #[derive(Clone, Debug)]
 pub enum CuteAISearchItem {
@@ -133,7 +133,7 @@ impl SearchItem for CuteAISearchItem {
     }
 
     fn accessibility_label(&self) -> String {
-        format!("Cute AI: {}", self.item_body_text())
+        format!("Panel AI: {}", self.item_body_text())
     }
 }
 

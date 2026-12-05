@@ -1,15 +1,15 @@
-# Cute 应用构建和运行脚本
+# Panel 应用构建和运行脚本
 
 ## 📋 概述
 
-本项目**仅支持 Cute 应用**,不再支持 Cute 相关的构建和运行。
+本项目**仅支持 Panel 应用**,不再支持 Panel 相关的构建和运行。
 
 ## 🚀 运行应用
 
 ### 开发模式运行
 
 ```bash
-# 默认运行 Cute 应用
+# 默认运行 Panel 应用
 ./script/run
 
 # 带参数运行
@@ -58,12 +58,12 @@
 
 打包完成后,DMG 文件位于:
 ```
-target/{arch}/{profile}/bundle/osx/dmg/cute/Cute.dmg
+target/{arch}/{profile}/bundle/osx/dmg/cute/Panel.dmg
 ```
 
 例如:
-- `target/aarch64-apple-darwin/release-lto/bundle/osx/dmg/cute/Cute.dmg`
-- `target/x86_64-apple-darwin/release-lto/bundle/osx/dmg/cute/Cute.dmg`
+- `target/aarch64-apple-darwin/release-lto/bundle/osx/dmg/cute/Panel.dmg`
+- `target/x86_64-apple-darwin/release-lto/bundle/osx/dmg/cute/Panel.dmg`
 
 ## 🎨 图标处理
 
@@ -90,14 +90,14 @@ python3 script/process_all_icons.py
 
 ### Cargo.toml 配置
 
-Cute 应用的打包配置在 `app/Cargo.toml`:
+Panel 应用的打包配置在 `app/Cargo.toml`:
 
 ```toml
 [package.metadata.bundle.bin.cute]
 category = "public.app-category.developer-tools"
 copyright = "© 2025, Denver Technologies, Inc"
-identifier = "dev.cute.Cute"
-name = "Cute"
+identifier = "dev.cute.Panel"
+name = "Panel"
 icon = ["channels/cute/icon/no-padding/512x512.png", "channels/cute/icon/no-padding/icon.ico"]
 ```
 
@@ -111,10 +111,10 @@ icon = ["channels/cute/icon/no-padding/512x512.png", "channels/cute/icon/no-padd
 
 ## 📝 重要说明
 
-1. **仅支持 Cute**: 所有脚本已移除对 Cute 的支持
+1. **仅支持 Panel**: 所有脚本已移除对 Panel 的支持
 2. **图标处理**: 使用 `images/logoimg.png` 作为源文件
-3. **打包输出**: DMG 名称固定为 `Cute.dmg`
-4. **应用标识**: `dev.cute.Cute`
+3. **打包输出**: DMG 名称固定为 `Panel.dmg`
+4. **应用标识**: `dev.cute.Panel`
 5. **URL Scheme**: `cute://`
 
 ## 🔧 故障排查
@@ -134,7 +134,7 @@ cargo clean
 python3 script/generate_icons.py
 
 # 清理缓存后打包
-rm -rf target/*/bundle/osx/Cute.app
+rm -rf target/*/bundle/osx/Panel.app
 ./script/macos/bundle
 ```
 

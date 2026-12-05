@@ -1,16 +1,16 @@
 #!/bin/bash
 #
-# Cute 应用图标的唯一来源配置。
+# Panel 应用图标的唯一来源配置。
 # 所有 run / bundle 脚本在打包前必须 source 本文件并调用 verify_cute_icon_assets。
 #
 # 图标资源：
-#   - cargo bundle: app/channels/cute/icon/with-white-border/
+#   - cargo bundle: app/channels/cute/icon/no-padding/（无白边，画布铺满）
 #   - macOS 自适应图标: app/channels/cute/icon/AppIcon.icon (由 compile_icon 编译)
 
 : "${REPO_ROOT:?REPO_ROOT must be set before sourcing script/cute_icon.sh}"
 
 CUTE_ICON_CHANNEL="cute"
-CUTE_ICON_VARIANT="with-white-border"
+CUTE_ICON_VARIANT="no-padding"
 CUTE_ICON_BASE="${REPO_ROOT}/app/channels/${CUTE_ICON_CHANNEL}/icon"
 CUTE_ICON_ASSET_DIR="${CUTE_ICON_BASE}/${CUTE_ICON_VARIANT}"
 CUTE_ICON_APPICON_BUNDLE="${CUTE_ICON_BASE}/AppIcon.icon"
@@ -24,7 +24,7 @@ verify_cute_icon_assets() {
         "${CUTE_ICON_ASSET_DIR}/512x512.png" \
         "${CUTE_ICON_ASSET_DIR}/icon.ico"; do
         if [[ ! -f "$path" ]]; then
-            echo "error: missing Cute icon asset: $path" >&2
+            echo "error: missing Panel icon asset: $path" >&2
             missing=1
         fi
     done
@@ -36,14 +36,14 @@ verify_cute_icon_assets() {
 
     if [[ "$missing" -ne 0 ]]; then
         echo "hint: regenerate icons with:" >&2
-        echo "  python3 script/generate_macos_icons.py" >&2
+        echo "  python3 script/generate_icons.py"   # 无白边：画布铺满
         return 1
     fi
 
     return 0
 }
 
-# 将 Cute 官方图标写入 .app bundle（macOS）。
+# 将 Panel 官方图标写入 .app bundle（macOS）。
 # 编译后做产物级验收：app 里必须存在新图标产物且 Info.plist 指向它，
 # 否则返回失败——调用方（bundle/run 脚本）在 set -e 下会中止打包，
 # 杜绝「带着错误图标静默发布」。

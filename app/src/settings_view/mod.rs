@@ -350,9 +350,9 @@ impl FromStr for SettingsSection {
             "Privacy" => Ok(Self::Privacy),
             "Teams" => Ok(Self::Teams),
             "Cuteify" => Ok(Self::Cuteify),
-            "CuteDrive" | "Cute Drive" | "Drive" => Ok(Self::CuteDrive),
+            "CuteDrive" | "Panel Drive" | "Drive" => Ok(Self::CuteDrive),
             // This page was called "Oz" at one point, keep for backward compatibility.
-            "Oz" | "Cute Agent" | "Agent" => Ok(Self::CuteAgent),
+            "Oz" | "Panel Agent" | "Agent" => Ok(Self::CuteAgent),
             "Profiles" | "AgentProfiles" => Ok(Self::AgentProfiles),
             "MCP servers" | "AgentMCPServers" => Ok(Self::AgentMCPServers),
             "Knowledge" => Ok(Self::Knowledge),

@@ -1022,7 +1022,7 @@ impl SessionIslandController {
             AddWindowOptions {
                 window_style: cuteui::platform::WindowStyle::Island,
                 window_bounds: cuteui::platform::WindowBounds::ExactPosition(rect),
-                title: Some("Cute 灵动岛".to_owned()),
+                title: Some("Panel 灵动岛".to_owned()),
                 anchor_new_windows_from_closed_position:
                     cuteui::NextNewWindowsHasThisWindowsBoundsUponClose::No,
                 ..Default::default()

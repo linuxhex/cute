@@ -85,7 +85,7 @@ pub fn cuteify_description(
 
     let description = FormattedText::new(vec![FormattedTextLine::Line(vec![
         FormattedTextFragment::plain_text(
-            "Bring Cute's features to your remote session. Blocks, full text editing, auto-complete, Oz, and more. "
+            "Bring Panel's features to your remote session. Blocks, full text editing, auto-complete, Oz, and more. "
         ),
         FormattedTextFragment::hyperlink("Learn more", SSH_DOCS_URL),
     ])]);

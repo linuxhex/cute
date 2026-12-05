@@ -9,7 +9,7 @@ use cute_core::channel::ChannelState;
 use cuteui::windowing;
 
 pub(crate) fn run() -> anyhow::Result<()> {
-    println!("Cute version: {:?}", ChannelState::app_version());
+    println!("Panel version: {:?}", ChannelState::app_version());
 
     #[cfg(not(windows))]
     {

@@ -1,6 +1,6 @@
 #!/bin/sh
 #
-# Run this script once to prepare your machine to develop Cute. This script is
+# Run this script once to prepare your machine to develop Panel. This script is
 # a work in progress, and may be incomplete.
 
 set -e

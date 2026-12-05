@@ -146,11 +146,11 @@ impl CliAgentPluginManager for ClaudeCodePluginManager {
     }
 
     fn install_success_message(&self) -> &'static str {
-        "Cute plugin installed. Please run /reload-plugins to activate."
+        "Panel plugin installed. Please run /reload-plugins to activate."
     }
 
     fn update_success_message(&self) -> &'static str {
-        "Cute plugin updated. Please run /reload-plugins to activate."
+        "Panel plugin updated. Please run /reload-plugins to activate."
     }
 
     fn install_instructions(&self) -> &'static PluginInstructions {
@@ -228,17 +228,17 @@ impl CliAgentPluginManager for ClaudeCodePluginManager {
 
 static INSTALL_INSTRUCTIONS: LazyLock<PluginInstructions> = LazyLock::new(|| {
     PluginInstructions {
-        title: "Install Cute Plugin for Claude Code",
+        title: "Install Panel Plugin for Claude Code",
         subtitle: "Ensure that jq is installed on your machine. Then, run these commands.",
         steps: &[
             PluginInstructionStep {
-                description: "Add the Cute plugin marketplace repository",
+                description: "Add the Panel plugin marketplace repository",
                 command: "claude plugin marketplace add cutedotdev/claude-code-cute",
                 executable: true,
                 link: None,
             },
             PluginInstructionStep {
-                description: "Install the Cute plugin",
+                description: "Install the Panel plugin",
                 command: "claude plugin install cute@claude-code-cute",
                 executable: true,
                 link: None,
@@ -253,7 +253,7 @@ static INSTALL_INSTRUCTIONS: LazyLock<PluginInstructions> = LazyLock::new(|| {
 });
 
 static UPDATE_INSTRUCTIONS: LazyLock<PluginInstructions> = LazyLock::new(|| PluginInstructions {
-    title: "Update Cute Plugin for Claude Code",
+    title: "Update Panel Plugin for Claude Code",
     subtitle: "Run the following commands.",
     steps: &[
         PluginInstructionStep {

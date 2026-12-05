@@ -731,16 +731,16 @@ impl NotificationsTrigger {
     pub fn discovery_banner_copy(&self) -> &'static str {
         match self {
             NotificationsTrigger::LongRunningCommand(..) => {
-                "Cute can notify you when long-running commands finish."
+                "Panel can notify you when long-running commands finish."
             }
             NotificationsTrigger::AgentTaskCompleted(..) => {
-                "Cute can notify you when an agent finishes responding."
+                "Panel can notify you when an agent finishes responding."
             }
             NotificationsTrigger::NeedsAttention => {
-                "Cute can notify you when a command or agent needs your attention."
+                "Panel can notify you when a command or agent needs your attention."
             }
             NotificationsTrigger::PasswordPrompt => {
-                "Cute can notify you when you're prompted to enter a password."
+                "Panel can notify you when you're prompted to enter a password."
             }
         }
     }
@@ -3556,7 +3556,7 @@ impl TerminalView {
         let incompatible_configuration_banner = ctx.add_typed_action_view(|_| {
             Banner::new(BannerTextContent::formatted_text(vec![
                 FormattedTextFragment::plain_text(
-                    "Your shell configuration is incompatible with Cute...  ",
+                    "Your shell configuration is incompatible with Panel...  ",
                 ),
                 FormattedTextFragment::hyperlink("More info", KNOWN_ISSUES_URL),
             ]))
@@ -8721,11 +8721,11 @@ impl TerminalView {
 
         let a11y_message = match &cuteify_keybinding {
             Some(keystroke) => format!(
-                "You can press {} to Cuteify this {} for more Cute features.",
+                "You can press {} to Cuteify this {} for more Panel features.",
                 keystroke.displayed(),
                 lowercase_title
             ),
-            None => format!("You can Cuteify this {lowercase_title} for more Cute features."),
+            None => format!("You can Cuteify this {lowercase_title} for more Panel features."),
         };
 
         model
@@ -8873,7 +8873,7 @@ impl TerminalView {
 
         let a11y_content = AccessibilityContent::new(
             banner_title,
-            "Make sure you have enabled access for Cute notifications in System Preferences.",
+            "Make sure you have enabled access for Panel notifications in System Preferences.",
             CuteA11yRole::TextRole,
         );
         ctx.emit_a11y_content(a11y_content);
@@ -11922,7 +11922,7 @@ impl TerminalView {
 
         // Now that the session is bootstrapped, update any restored AI blocks that were
         // created before bootstrapping with the shell launch data. This enables file link
-        // detection and the "Open in Cute" button on code blocks in restored conversations.
+        // detection and the "Open in Panel" button on code blocks in restored conversations.
         if let Some(shell_launch_data) = self.active_session.as_ref(ctx).shell_launch_data(ctx) {
             let ai_block_handles: Vec<_> = self
                 .rich_content_views
@@ -14493,7 +14493,7 @@ impl TerminalView {
 
                             if is_markdown_file(&path) {
                                 items.push(
-                                    MenuItemFields::new("Open in Cute")
+                                    MenuItemFields::new("Open in Panel")
                                         .with_on_select_action(TerminalAction::OpenFileInCute(path))
                                         .into_item(),
                                 );
@@ -14659,7 +14659,7 @@ impl TerminalView {
                     } else {
                         items.extend([
                             MenuItem::Separator,
-                            MenuItemFields::new("Ask Cute AI")
+                            MenuItemFields::new("Ask Panel AI")
                                 .with_on_select_action(TerminalAction::ContextMenu(
                                     ContextMenuAction::AskAI(AskAISource::SelectedBlockOrText),
                                 ))
@@ -15314,7 +15314,7 @@ impl TerminalView {
 
             if !selected_input_text.is_empty() && !FeatureFlag::AgentMode.is_enabled() {
                 items.push(
-                    MenuItemFields::new("Ask Cute AI")
+                    MenuItemFields::new("Ask Panel AI")
                         .with_on_select_action(TerminalAction::InputContextMenuItem(
                             InputContextMenuAction::AskCuteAI,
                         ))
@@ -19447,7 +19447,7 @@ impl TerminalView {
         let show_banner = if honor_ps1 {
             let banner_content = if shell_plugins.contains("p10k_unsupported") {
                 Some(BannerTextContent::formatted_text(vec![
-                    FormattedTextFragment::bold("Powerlevel10k now supports Cute!  "),
+                    FormattedTextFragment::bold("Powerlevel10k now supports Panel!  "),
                     FormattedTextFragment::plain_text(
                         "You seem to be running an older (unsupported) version, please follow ",
                     ),

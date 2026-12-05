@@ -152,7 +152,7 @@ echo ""
 echo "==> Build complete ($BINARY_SIZE)"
 
 # Resolve $HOME on the remote so our upload lands in the same directory the
-# Cute client checks. The client runs `test -x ~/.cute-local/...` and lets
+# Panel client checks. The client runs `test -x ~/.cute-local/...` and lets
 # the remote login shell expand `~` to $HOME, while rsync's remote path
 # expansion can differ (e.g. on Namespace devboxes, the initial directory
 # is /workspaces but $HOME is elsewhere). Using an absolute path derived

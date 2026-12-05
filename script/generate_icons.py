@@ -8,14 +8,17 @@ import os
 from PIL import Image
 
 # 源图标路径
-SOURCE_ICON = "/Users/caomunian/Study/cute/images/logoimg.png"
+# 路径从脚本自身位置推导仓库根：写死绝对路径会让目录改名直接打断生成器。
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+SOURCE_ICON = os.path.join(_REPO_ROOT, "images", "logoimg.png")
 
 # 目标渠道和尺寸
 CHANNELS = ["stable", "local", "oss", "dev", "preview", "cute"]
 SIZES = [16, 32, 48, 64, 128, 256, 512]
 
 # 基础路径
-BASE_PATH = "/Users/caomunian/Study/cute/app/channels"
+BASE_PATH = os.path.join(_REPO_ROOT, "app", "channels")
 
 
 def resize_icon(source_img, size):

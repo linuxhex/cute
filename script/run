@@ -1,9 +1,9 @@
 #!/bin/bash
 #
-# Cross-platform entrypoint for running Cute application.
+# Cross-platform entrypoint for running Panel application.
 #
 # This script ONLY builds and runs the 'cute' application.
-# On macOS this delegates to `./script/macos/run`, which builds and runs Cute
+# On macOS this delegates to `./script/macos/run`, which builds and runs Panel
 # as a real `.app` bundle (with code signing, plist updates, etc.). On Linux
 # and Windows it invokes `cargo run` directly for the cute binary.
 #
@@ -30,7 +30,7 @@ COMMON_SKILLS_TARGET="${CUTE_COMMON_SKILLS_INSTALL_TARGET:-}"
 # ./script/install_channel_config || echo "Skipping internal channel config installation (no repo access)."
 
 
-# Cute application only - no cute support
+# Panel application only - no cute support
 CUTE_BIN_NAME="cute"
 CUTE_CHANNEL="oss"
 
@@ -142,9 +142,9 @@ export FEATURES
 export CUTE_BIN_NAME
 export CUTE_CHANNEL
 
-# Cute 图标固定使用 cute 渠道 + with-white-border 资源
+# Panel 图标固定使用 cute 渠道 + no-padding 资源（画布铺满、无白边）
 export CUTE_ICON_CHANNEL="cute"
-export CUTE_ICON_VARIANT="with-white-border"
+export CUTE_ICON_VARIANT="no-padding"
 
 if [[ "$OS_TYPE" = "Darwin" ]]; then
   # 打包前校验图标资源，避免误用 no-padding 或无 AppIcon.icon 的旧配置

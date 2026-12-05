@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Builds a Cute binary and bundles it up for distribution.
+# Builds a Panel binary and bundles it up for distribution.
 
 set -e
 
@@ -143,7 +143,7 @@ if [[ "$CHECK_ONLY" == "true" ]]; then
 fi
 
 # Build the wasm binary.
-echo "Building and bundling Cute for channel $RELEASE_CHANNEL"
+echo "Building and bundling Panel for channel $RELEASE_CHANNEL"
 ASSET_TARGET_DIR="$ASSET_TARGET_DIR" cargo build --target wasm32-unknown-unknown --profile "$CARGO_PROFILE" --bin "$CUTE_BIN" --features "$FEATURES"
 
 # Generate linked JS and wasm files that can be run in the browser.

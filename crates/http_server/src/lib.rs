@@ -4,7 +4,7 @@ use tower_http::trace::TraceLayer;
 use cute_core::channel::{Channel, ChannelState};
 use cuteui::{Entity, ModelContext, SingletonEntity};
 
-// Spells "Cute" - should hopefully not conflict with other ports.
+// Spells "Panel" - should hopefully not conflict with other ports.
 // Does not conflict with known ports on https://en.wikipedia.org/wiki/List_of_TCP_and_UDP_port_numbers
 const PORT_BASE: u16 = 9277;
 

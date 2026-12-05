@@ -1,5 +1,5 @@
 #!/usr/bin/env -S fontforge -script
-# Script that patches a given font to include the Cute logo as a glyph in the font,
+# Script that patches a given font to include the Panel logo as a glyph in the font,
 # using a unicode codepoint in the private use area.
 import os
 import sys

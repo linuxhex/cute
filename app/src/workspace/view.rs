@@ -7555,7 +7555,7 @@ impl Workspace {
 
         #[cfg(not(target_family = "wasm"))]
         items.push(
-            MenuItemFields::new("View Cute logs")
+            MenuItemFields::new("View Panel logs")
                 .with_on_select_action(WorkspaceAction::ViewLogs)
                 .into_item(),
         );
@@ -11527,7 +11527,7 @@ impl Workspace {
                         let url = NOTIFICATIONS_TROUBLESHOOT_URL.to_string();
                         view.toast_stack.update(ctx, |toast_stack, ctx| {
                             let toast = DismissibleToast::error(
-                                "Cute doesn't have permission to send desktop notifications.".to_string(),
+                                "Panel doesn't have permission to send desktop notifications.".to_string(),
                             )
                             .with_link(ToastLink::new("Troubleshoot notifications".to_string()).with_href(url));
                             toast_stack.add_persistent_toast(toast, ctx);
@@ -14262,7 +14262,7 @@ impl Workspace {
                         ctx,
                     ),
                     _ => {
-                        log::warn!("Attempted to open an unsupported Cute Drive link")
+                        log::warn!("Attempted to open an unsupported Panel Drive link")
                     }
                 }
             }
@@ -16515,7 +16515,7 @@ impl Workspace {
                 let command = code.trim().to_string();
                 let args_state =
                     ArgumentsState::for_command_workflow(&Default::default(), command.clone());
-                let workflow = Workflow::new("Command from Cute AI", command)
+                let workflow = Workflow::new("Command from Panel AI", command)
                     .with_arguments(args_state.arguments);
                 self.run_workflow_in_active_input(
                     &WorkflowType::AIGenerated {
@@ -16956,7 +16956,7 @@ impl Workspace {
         let body = appearance
             .ui_builder()
             .wrappable_text(
-                "Ask Cute AI to explain errors, suggest commands or write scripts.".to_owned(),
+                "Ask Panel AI to explain errors, suggest commands or write scripts.".to_owned(),
                 true,
             )
             .with_style(UiComponentStyles {
@@ -17482,7 +17482,7 @@ impl Workspace {
             .finish();
             tab_bar.add_child(cute_logo);
 
-            // Right: Info button + "View all cloud runs" button (for ambient agent sessions) + "Open in Cute" button
+            // Right: Info button + "View all cloud runs" button (for ambient agent sessions) + "Open in Panel" button
             let mut right_row = Flex::row()
                 .with_cross_axis_alignment(CrossAxisAlignment::Center)
                 .with_main_axis_size(MainAxisSize::Min);
@@ -17522,7 +17522,7 @@ impl Workspace {
                 }
             }
 
-            // Hide "Open in Cute" button on mobile devices
+            // Hide "Open in Panel" button on mobile devices
             if !cuteui::platform::wasm::is_mobile_device() {
                 right_row.add_child(ChildView::new(&self.open_in_cute_button).finish());
             }
@@ -19983,7 +19983,7 @@ impl Workspace {
             // Many users' browser settings will block Local Network Access so this will end up redirecting to download page,
             // even if they have the app installed.
             let toast_message = format!(
-                "Have Cute installed but redirecting to download page?\nEnable Local Network Access in your browser."
+                "Have Panel installed but redirecting to download page?\nEnable Local Network Access in your browser."
             );
             self.toast_stack.update(ctx, |toast_stack, ctx| {
                 toast_stack.add_persistent_toast(DismissibleToast::default(toast_message), ctx)

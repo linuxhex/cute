@@ -620,7 +620,7 @@ pub mod regexes {
         },
         DefaultRegex {
             pattern: CUTE_API_KEY,
-            name: "Cute API Key",
+            name: "Panel API Key",
         },
     ];
 }

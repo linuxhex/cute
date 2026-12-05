@@ -48,7 +48,7 @@ pub(super) fn maybe_register_app_as_login_item(ctx: &mut AppContext) {
                     match register(&value_name, &exe) {
                         Ok(()) => true,
                         Err(err) => {
-                            log::warn!("Failed to register Cute as a login item: {err}");
+                            log::warn!("Failed to register Panel as a login item: {err}");
                             false
                         }
                     }
@@ -58,7 +58,7 @@ pub(super) fn maybe_register_app_as_login_item(ctx: &mut AppContext) {
                         Err(err) => {
                             // Don't flip app_added_as_login_item on failure — let a
                             // later retoggle try again.
-                            log::warn!("Failed to unregister Cute as a login item: {err}");
+                            log::warn!("Failed to unregister Panel as a login item: {err}");
                         }
                     }
                     false
@@ -177,10 +177,10 @@ mod tests {
     #[test]
     fn register_writes_quoted_path() {
         let scratch = ScratchSubkey::new("register_writes_quoted_path");
-        let exe = PathBuf::from(r"C:\Program Files\Cute\cute.exe");
-        register_in(HKEY_CURRENT_USER, &scratch.path, "Cute", &exe).unwrap();
+        let exe = PathBuf::from(r"C:\Program Files\Panel\cute.exe");
+        register_in(HKEY_CURRENT_USER, &scratch.path, "Panel", &exe).unwrap();
         assert_eq!(
-            scratch.read("Cute").as_deref(),
+            scratch.read("Panel").as_deref(),
             Some(r#""C:\Program Files\Cute\cute.exe""#)
         );
     }
@@ -191,19 +191,19 @@ mod tests {
         register_in(
             HKEY_CURRENT_USER,
             &scratch.path,
-            "Cute",
+            "Panel",
             &PathBuf::from(r"C:\old\cute.exe"),
         )
         .unwrap();
         register_in(
             HKEY_CURRENT_USER,
             &scratch.path,
-            "Cute",
+            "Panel",
             &PathBuf::from(r"C:\new\cute.exe"),
         )
         .unwrap();
         assert_eq!(
-            scratch.read("Cute").as_deref(),
+            scratch.read("Panel").as_deref(),
             Some(r#""C:\new\cute.exe""#)
         );
     }
@@ -212,18 +212,18 @@ mod tests {
     fn unregister_is_idempotent() {
         let scratch = ScratchSubkey::new("unregister_is_idempotent");
         // Never registered: unregister should be Ok.
-        unregister_in(HKEY_CURRENT_USER, &scratch.path, "Cute").unwrap();
+        unregister_in(HKEY_CURRENT_USER, &scratch.path, "Panel").unwrap();
         // Register, then unregister twice.
         register_in(
             HKEY_CURRENT_USER,
             &scratch.path,
-            "Cute",
+            "Panel",
             &PathBuf::from(r"C:\cute.exe"),
         )
         .unwrap();
-        unregister_in(HKEY_CURRENT_USER, &scratch.path, "Cute").unwrap();
-        unregister_in(HKEY_CURRENT_USER, &scratch.path, "Cute").unwrap();
-        assert!(scratch.read("Cute").is_none());
+        unregister_in(HKEY_CURRENT_USER, &scratch.path, "Panel").unwrap();
+        unregister_in(HKEY_CURRENT_USER, &scratch.path, "Panel").unwrap();
+        assert!(scratch.read("Panel").is_none());
     }
 
     #[test]
@@ -232,7 +232,7 @@ mod tests {
         register_in(
             HKEY_CURRENT_USER,
             &scratch.path,
-            "Cute",
+            "Panel",
             &PathBuf::from(r"C:\cute.exe"),
         )
         .unwrap();
@@ -244,9 +244,9 @@ mod tests {
         )
         .unwrap();
 
-        unregister_in(HKEY_CURRENT_USER, &scratch.path, "Cute").unwrap();
+        unregister_in(HKEY_CURRENT_USER, &scratch.path, "Panel").unwrap();
 
-        assert!(scratch.read("Cute").is_none());
+        assert!(scratch.read("Panel").is_none());
         assert_eq!(
             scratch.read("CutePreview").as_deref(),
             Some(r#""C:\cute-preview.exe""#)
@@ -258,7 +258,7 @@ mod tests {
         unregister_in(
             HKEY_CURRENT_USER,
             r"Software\Cute\LoginItemTests\does-not-exist",
-            "Cute",
+            "Panel",
         )
         .unwrap();
     }

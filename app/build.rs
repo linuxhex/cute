@@ -336,14 +336,16 @@ fn embed_resource_file(target_dir: &Path) {
     use std::io::Write;
 
     let version = env::var("GIT_RELEASE_TAG").unwrap_or("v0".to_owned());
-    let app_name = env::var("CUTE_APP_NAME").unwrap_or("Cute".to_owned());
+    let app_name = env::var("CUTE_APP_NAME").unwrap_or("Panel".to_owned());
     let bin_name = env::var("CARGO_BIN_NAME").unwrap_or("local".to_owned());
 
-    // 打包资源使用 with-white-border 图标，保持单层白边视觉。
+    // 打包资源使用 no-padding 图标：画布铺满、无白边（产品口径 2026-12-05 改为直接用
+    // panel 工程的幽灵图标，with-white-border 资产集已删除）。这里若还指 with-white-border
+    // 会让下面的 copy 直接 panic，改这个路径时必须同步 grep 全部消费方。
     let icon_path = Path::new("channels")
         .join(bin_name)
         .join("icon")
-        .join("with-white-border")
+        .join("no-padding")
         .join("icon.ico");
 
     fs::copy(icon_path, target_dir.join("icon.ico"))
@@ -378,7 +380,7 @@ BEGIN
             VALUE "LegalCopyright",   "© 2025, Denver Technologies, Inc\0"
             VALUE "InternalName",     "\0"
             VALUE "OriginalFilename", "\0"
-            VALUE "ProductName",      "Cute\0"
+            VALUE "ProductName",      "Panel\0"
             VALUE "ProductVersion",   "{version}\0"
         END
     END

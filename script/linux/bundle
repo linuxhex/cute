@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Builds a Cute binary and bundles it up for distribution.
+# Builds a Panel binary and bundles it up for distribution.
 
 set -e
 
@@ -171,7 +171,7 @@ elif [[ $RELEASE_CHANNEL = "preview" ]]; then
 elif [[ $RELEASE_CHANNEL = "stable" ]]; then
   CUTE_BIN="stable"
   BINARY_NAME="cute"
-  APP_NAME="Cute"
+  APP_NAME="Panel"
 elif [[ $RELEASE_CHANNEL = "oss" ]]; then
   CUTE_BIN="cute-oss"
   BINARY_NAME="cute-oss"
@@ -222,7 +222,7 @@ fi
 
 # Build the binary.
 if [[ "$BUILD" == "true" ]]; then
-  echo "Building and bundling Cute for channel $RELEASE_CHANNEL and bundle id $BUNDLE_ID"
+  echo "Building and bundling Panel for channel $RELEASE_CHANNEL and bundle id $BUNDLE_ID"
   cargo build -p cute --profile "$CARGO_PROFILE" --bin "$CUTE_BIN" --features "$FEATURES"
   echo "Making debug copy of '$EXECUTABLE_PATH' at '$DEBUG_EXECUTABLE_PATH'"
   cp "$EXECUTABLE_PATH" "$DEBUG_EXECUTABLE_PATH"

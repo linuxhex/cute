@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Bundle Cute application for distribution.
+# Bundle Panel application for distribution.
 #
 # THIS SCRIPT ONLY SUPPORTS THE 'CUTE' APPLICATION.
 # No other channels (cute, cute-local, etc.) are supported.
@@ -52,7 +52,7 @@ function relpath() {
 }
 
 # Defaults for command-line flags
-# Cute: 默认只编译本机架构，需要 universal 时传 --universal
+# Panel: 默认只编译本机架构，需要 universal 时传 --universal
 UNIVERSAL_BINARY=false
 BUILD_BINARY=true
 TARGET_ARCH=""
@@ -123,10 +123,10 @@ while (( "$#" )); do
 done
 eval set -- "$PARAMS"
 
-# Cute channel configuration
+# Panel channel configuration
 CUTE_BIN="cute"
 BUNDLE_ID="dev.cute.Cute"
-CUTE_APP_NAME="Cute"
+CUTE_APP_NAME="Panel"
 CUTE_SCHEME_NAME="cute"
 FEATURES="release_bundle,extern_plist,gui"
 
@@ -194,7 +194,7 @@ plutil -insert NSServices -xml "
     <key>NSMenuItem</key>
     <dict>
       <key>default</key>
-      <string>New Cute Tab Here</string>
+      <string>New Panel Tab Here</string>
     </dict>
     <key>NSMessage</key>
     <string>openTab</string>
@@ -213,7 +213,7 @@ plutil -insert NSServices -xml "
     <key>NSMenuItem</key>
     <dict>
       <key>default</key>
-      <string>New Cute Window Here</string>
+      <string>New Panel Window Here</string>
     </dict>
     <key>NSMessage</key>
     <string>openWindow</string>
@@ -330,7 +330,7 @@ function create_cute_dmg() {
   local source_folder="$1"
 
   local args=(
-    --volname Cute
+    --volname Panel
     --volicon "$WORKSPACE_ROOT_DIR/app/channels/cute/icon/Cute.icns"
     --no-internet-enable
     --background app/assets/resources/mac/cute_install_image.png

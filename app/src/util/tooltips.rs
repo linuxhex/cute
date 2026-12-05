@@ -199,7 +199,7 @@ where
             .with_child(
                 appearance
                     .ui_builder()
-                    .span("*Secrets are not sent to Cute's server.")
+                    .span("*Secrets are not sent to Panel's server.")
                     .with_style(UiComponentStyles {
                         font_size: Some(12.),
                         margin: Some(Coords::default().top(4.)),
@@ -232,7 +232,7 @@ where
         .finish()
 }
 
-/// Returns whether "Open in Cute" should be offered for the given file path.
+/// Returns whether "Open in Panel" should be offered for the given file path.
 ///
 /// This checks:
 /// - Whether Cute is already the default editor (skip if so)

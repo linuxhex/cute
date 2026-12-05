@@ -33,7 +33,7 @@ impl CuteifyFooterView {
             ActionButton::new("Cuteify subshell", AgentFooterButtonTheme::new(None))
                 .with_icon(Icon::Cute)
                 .with_size(button_size)
-                .with_tooltip("Enable Cute shell integration in this session")
+                .with_tooltip("Enable Panel shell integration in this session")
                 .with_tooltip_alignment(TooltipAlignment::Left)
                 .on_click(|ctx| {
                     ctx.dispatch_typed_action(CuteifyFooterViewAction::Cuteify);
@@ -45,7 +45,7 @@ impl CuteifyFooterView {
                 .with_icon(Icon::Oz)
                 .with_keybinding(KeystrokeSource::Fixed(USE_AGENT_KEYSTROKE.clone()), ctx)
                 .with_size(button_size)
-                .with_tooltip("Ask the Cute agent to assist")
+                .with_tooltip("Ask the Panel agent to assist")
                 .with_tooltip_alignment(TooltipAlignment::Left)
                 .on_click(|ctx| {
                     ctx.dispatch_typed_action(CuteifyFooterViewAction::UseAgent);

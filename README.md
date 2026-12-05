@@ -1,8 +1,8 @@
 <p align="center">
-  <img width="128" alt="Cute Terminal" src="https://raw.githubusercontent.com/linuxhex/cute/main/app/assets/cute.png" />
+  <img width="128" alt="Panel Terminal" src="https://raw.githubusercontent.com/linuxhex/cute/main/app/assets/cute.png" />
 </p>
 
-<h1 align="center">Cute</h1>
+<h1 align="center">Panel</h1>
 
 <p align="center">
   A modern terminal for developers
@@ -10,7 +10,7 @@
 
 ## About
 
-Cute is a modern, GPU-accelerated terminal emulator built with Rust. It combines a fast, native terminal experience with powerful developer features including AI-assisted coding, intelligent autocompletion, and a rich Git integration.
+Panel is a modern, GPU-accelerated terminal emulator built with Rust. It combines a fast, native terminal experience with powerful developer features including AI-assisted coding, intelligent autocompletion, and a rich Git integration.
 
 ## Features
 
@@ -61,7 +61,7 @@ Download the latest release from the [Releases](https://github.com/linuxhex/cute
 ./script/bootstrap   # platform-specific setup (run once)
 
 # Build and run
-./script/run         # build and run Cute (recommended)
+./script/run         # build and run Panel (recommended)
 
 # Development checks
 ./script/presubmit   # fmt, clippy, and tests
@@ -73,13 +73,13 @@ Download the latest release from the [Releases](https://github.com/linuxhex/cute
 
 ## Licensing
 
-Cute's UI framework is licensed under the [MIT license](LICENSE-MIT).
+Panel's UI framework is licensed under the [MIT license](LICENSE-MIT).
 
 The rest of the code in this repository is licensed under the [AGPL v3](LICENSE-AGPL).
 
 ## Open Source Dependencies
 
-Cute is built on top of many great open source projects:
+Panel is built on top of many great open source projects:
 
 - [Tokio](https://github.com/tokio-rs/tokio)
 - [NuShell](https://github.com/nushell/nushell)

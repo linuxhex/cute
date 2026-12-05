@@ -25,12 +25,12 @@ impl Workspace {
         ctx: &mut ViewContext<Self>,
     ) -> ViewHandle<ActionButton> {
         ctx.add_typed_action_view(|_ctx| {
-            ActionButton::new("Open in Cute", PrimaryTheme).on_click(move |ctx| {
+            ActionButton::new("Open in Panel", PrimaryTheme).on_click(move |ctx| {
                 // Get the current URL and dispatch action to open it on desktop
                 if let Some(url) = parse_current_url() {
                     ctx.dispatch_typed_action(WorkspaceAction::OpenLinkOnDesktop(url));
                 } else {
-                    log::warn!("Could not get URL for Open in Cute button");
+                    log::warn!("Could not get URL for Open in Panel button");
                 }
             })
         })
