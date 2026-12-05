@@ -30,7 +30,7 @@ cleanup_dmg_files() {
         find "$target_dir" -name "*.dmg" -type f -delete
         find "$target_dir" -name "rw.*.dmg" -type f -delete
     fi
-    hdiutil info | grep "/Volumes/${CUTE_APP_NAME}" | awk '{print $1}' | while read -r disk; do
+    hdiutil info | grep -E "/Volumes/(${CUTE_APP_NAME}|dmg\.)" | awk '{print $1}' | while read -r disk; do
         echo "Unmounting disk image: $disk"
         hdiutil detach "$disk" -force || true
     done
@@ -330,7 +330,7 @@ function create_cute_dmg() {
   local source_folder="$1"
 
   local args=(
-    --volname Cute
+    --volname "$CUTE_APP_NAME"
     --volicon "$WORKSPACE_ROOT_DIR/app/channels/cute/icon/Panel.icns"
     --no-internet-enable
     --background app/assets/resources/mac/cute_install_image.png
