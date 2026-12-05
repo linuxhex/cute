@@ -339,9 +339,11 @@ fn embed_resource_file(target_dir: &Path) {
     let app_name = env::var("CUTE_APP_NAME").unwrap_or("Panel".to_owned());
     let bin_name = env::var("CARGO_BIN_NAME").unwrap_or("local".to_owned());
 
-    // 打包资源使用 no-padding 图标：画布铺满、无白边（产品口径 2026-12-05 改为直接用
-    // panel 工程的幽灵图标，with-white-border 资产集已删除）。这里若还指 with-white-border
-    // 会让下面的 copy 直接 panic，改这个路径时必须同步 grep 全部消费方。
+    // 打包资源使用 no-padding 图标：像素直接取自 panel-bk 产物，无白边、不重采样
+    // （口径 2026-12-05，来源与授权见 app/channels/cute/icon/README.md）。
+    // icon.ico 是多尺寸 PNG 容器（16/24/32/48/64/128/256），不是单档 16px。
+    // 改这个路径时必须同步 grep 全部消费方（with-white-border 资产集已删除，
+    // 指回去下面的 copy 会直接 panic）。
     let icon_path = Path::new("channels")
         .join(bin_name)
         .join("icon")

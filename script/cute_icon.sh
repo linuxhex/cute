@@ -4,8 +4,12 @@
 # 所有 run / bundle 脚本在打包前必须 source 本文件并调用 verify_cute_icon_assets。
 #
 # 图标资源：
-#   - cargo bundle: app/channels/cute/icon/no-padding/（无白边，画布铺满）
+#   - cargo bundle: app/channels/cute/icon/no-padding/
 #   - macOS 自适应图标: app/channels/cute/icon/AppIcon.icon (由 compile_icon 编译)
+#
+# 像素一律直接取自 panel-bk 的产物：不白边、不重采样、不做任何图像处理。
+# 来源与授权见 app/channels/cute/icon/README.md；各渠道一致性由
+# `python3 script/generate_icons.py --verify` 把关。
 
 : "${REPO_ROOT:?REPO_ROOT must be set before sourcing script/cute_icon.sh}"
 
@@ -35,8 +39,8 @@ verify_cute_icon_assets() {
     fi
 
     if [[ "$missing" -ne 0 ]]; then
-        echo "hint: regenerate icons with:" >&2
-        echo "  python3 script/generate_icons.py"   # 无白边：画布铺满
+        echo "hint: canonical 资产在 app/channels/cute/icon/no-padding/（直接取 panel-bk 产物，不处理）" >&2
+        echo "      同步到各渠道：python3 script/generate_icons.py" >&2
         return 1
     fi
 
@@ -73,7 +77,7 @@ apply_cute_app_icon() {
     fi
 }
 
-# Linux / Windows 打包使用的 PNG/ICO 目录（单层白边版本）。
+# Linux / Windows 打包使用的 PNG/ICO 目录（panel-bk 原样产物，无白边）。
 cute_icon_asset_dir_for_channel() {
     local channel="${1:-$CUTE_ICON_CHANNEL}"
     local variant_dir="${REPO_ROOT}/app/channels/${channel}/icon/${CUTE_ICON_VARIANT}"

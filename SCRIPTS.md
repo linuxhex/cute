@@ -67,24 +67,27 @@ target/{arch}/{profile}/bundle/osx/dmg/cute/Panel.dmg
 
 ## 🎨 图标处理
 
-### 生成所有渠道图标
+### 同步所有渠道图标
+
+图标**不生成、不处理**：像素一律直接来自 panel-bk 的产物（口径见
+`app/channels/cute/icon/README.md`）。`cute` 渠道是 canonical 真源，
+脚本只做逐字节同步：
 
 ```bash
-# 从 images/logoimg.png 生成所有渠道图标
+# 把 app/channels/cute/icon/no-padding/ 同步到其余 5 个渠道
 python3 script/generate_icons.py
 
-# 去除 cute 渠道图标白边
-python3 script/remove_icon_border.py
-
-# 批量处理所有渠道图标
-python3 script/process_all_icons.py
+# 只校验（漂移 / 缺文件 / icon.ico 条目数不足即非零退出）
+python3 script/generate_icons.py --verify
 ```
 
 ### 图标源文件
 
-- **源图标**: `images/logoimg.png` (720x712, 带适当白边)
-- **输出位置**: `app/channels/{channel}/icon/no-padding/`
-- **支持尺寸**: 16x16, 32x32, 48x48, 64x64, 128x128, 256x256, 512x512
+- **canonical**: `app/channels/cute/icon/no-padding/`（来源 rakazo → panel-bk，Apache-2.0）
+- **同步目标**: `app/channels/{channel}/icon/no-padding/`
+- **尺寸档**: 16x16, 32x32, 48x48, 64x64, 128x128, 256x256, 512x512；
+  `icon.ico` 内为 16/24/32/48/64/128/256 七条 PNG
+- **macOS**: `AppIcon.icon/`（actool 编 `Assets.car`）+ `Cute.icns` 回退
 
 ## ⚙️ 配置说明
 
@@ -111,11 +114,12 @@ icon = ["channels/cute/icon/no-padding/512x512.png", "channels/cute/icon/no-padd
 
 ## 📝 重要说明
 
-1. **仅支持 Panel**: 所有脚本已移除对 Panel 的支持
-2. **图标处理**: 使用 `images/logoimg.png` 作为源文件
+1. **仅支持 Panel**: 所有脚本已移除对旧应用名的支持
+2. **图标处理**: 不生成、不处理，像素直接取自 panel-bk 产物；canonical 目录见
+   `app/channels/cute/icon/README.md`
 3. **打包输出**: DMG 名称固定为 `Panel.dmg`
-4. **应用标识**: `dev.cute.Panel`
-5. **URL Scheme**: `cute://`
+4. **应用标识**: `dev.cute.Panel`（标识符层，待"全量改名"连持久化一起改）
+5. **URL Scheme**: `cute://`（同上）
 
 ## 🔧 故障排查
 
@@ -130,7 +134,7 @@ cargo clean
 ### 图标未更新
 
 ```bash
-# 重新生成图标
+# 从 canonical 同步图标到各渠道（纯字节拷贝）
 python3 script/generate_icons.py
 
 # 清理缓存后打包
@@ -153,6 +157,5 @@ tail -f /tmp/cute-*.log
 - `script/run` - 跨平台运行入口
 - `script/macos/run` - macOS 专用运行脚本
 - `script/macos/bundle` - macOS 打包脚本
-- `script/generate_icons.py` - 图标生成
-- `script/remove_icon_border.py` - 去除白边
-- `script/process_all_icons.py` - 批量处理图标
+- `script/generate_icons.py` - 渠道图标同步 / 校验（不做图像处理）
+- `script/compile_icon` - actool 编译 `AppIcon.icon` 进 .app
