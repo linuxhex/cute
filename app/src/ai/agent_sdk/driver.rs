@@ -343,7 +343,7 @@ pub enum AgentDriverError {
         #[source]
         error: terminal::ShareSessionError,
     },
-    #[error("Error syncing Cute Drive")]
+    #[error("Error syncing Panel Drive")]
     CuteDriveSyncFailed,
     #[error("Requested environment not found: {0}")]
     EnvironmentNotFound(String),
@@ -600,6 +600,8 @@ impl AgentDriver {
             resolved_env_vars: Arc::new(HashMap::new()),
             output_format: OutputFormat::default(),
             task_id: None,
+            // persona 是「工作群」角色注入位；测试构造按「没传 --role」口径留空。
+            persona: None,
             harness: None,
             idle_on_complete: None,
             resume_payload: None,

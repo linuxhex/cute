@@ -156,6 +156,7 @@ fn main() {
         persona: "你是代码审查者".into(),
         model: None,
         color: RoleColor::Cyan,
+        magpie_route: None,  // HEAD 加字段时漏改本 bin，这里补齐（无路由=跟随默认）
         builtin: false,
     });
     r.check(
@@ -170,6 +171,7 @@ fn main() {
         persona: "x".into(),
         model: None,
         color: RoleColor::Red,
+        magpie_route: None,  // HEAD 加字段时漏改本 bin，这里补齐（无路由=跟随默认）
         builtin: false,
     });
     r.check_rejected("角色名 81 字拒", too_long);
@@ -180,6 +182,7 @@ fn main() {
         persona: "p".repeat(8_001),
         model: None,
         color: RoleColor::Red,
+        magpie_route: None,  // HEAD 加字段时漏改本 bin，这里补齐（无路由=跟随默认）
         builtin: false,
     });
     r.check_rejected("人设正文 8001 字拒", persona_over);
@@ -190,6 +193,7 @@ fn main() {
         persona: "x".into(),
         model: None,
         color: RoleColor::Red,
+        magpie_route: None,  // HEAD 加字段时漏改本 bin，这里补齐（无路由=跟随默认）
         builtin: false,
     });
     r.check_rejected("空白角色名拒", empty_name);
@@ -223,6 +227,7 @@ fn main() {
         persona: "x".into(),
         model: Some("m".repeat(121)),
         color: RoleColor::Red,
+        magpie_route: None,  // HEAD 加字段时漏改本 bin，这里补齐（无路由=跟随默认）
         builtin: false,
     });
     r.check_rejected("模型名 121 字拒（create 侧）", model_over);
@@ -857,14 +862,15 @@ fn main() {
         persona: "你是代码审查者。".into(),
         model: None,
         color: RoleColor::Cyan,
+        magpie_route: None,  // HEAD 加字段时漏改本 bin，这里补齐（无路由=跟随默认）
         builtin: false,
     })
     .expect("构造角色应成功");
     let body = persona_body(&bare);
     r.check(
         "注入正文三段齐备且顺序是 名·描述·人设",
-        body.starts_with("[Cute 角色 · 代码审查] 能力定位：看 diff 只报真问题\n你是代码审查者")
-            || (body.contains("[Cute 角色 · 代码审查]")
+        body.starts_with("[Panel 角色 · 代码审查] 能力定位：看 diff 只报真问题\n你是代码审查者")
+            || (body.contains("[Panel 角色 · 代码审查]")
                 && body.contains("能力定位：")
                 && body.find("能力定位：").unwrap() < body.find("你是代码审查者").unwrap_or(0)),
         format!("正文形状不对：{body:?}"),
@@ -902,7 +908,7 @@ fn main() {
     );
     r.check(
         "正文前置通道：人设在前、恰好空一行接任务、system prompt 为空",
-        prompt_pre.starts_with("[Cute 角色 ·")
+        prompt_pre.starts_with("[Panel 角色 ·")
             && prompt_pre.ends_with("\n\n任务正文")
             && !prompt_pre.contains("\n\n\n")
             && sp_pre.is_none(),
@@ -1230,6 +1236,7 @@ fn main() {
         persona: "你是严格的代码评审员。".into(),
         model: Some("gpt-5".into()),
         color: RoleColor::Blue,
+        magpie_route: None,  // HEAD 加字段时漏改本 bin，这里补齐（无路由=跟随默认）
         builtin: true,
     })
     .expect("建角色应成功");

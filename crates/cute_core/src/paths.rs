@@ -32,6 +32,23 @@ pub const CUTE_CONFIG_DIR: &str = ".cute";
 /// This is currently only used on Windows to maintain backwards compatibility.
 pub const CUTE_LOGS_DIR: &str = "logs";
 
+/// 把 channel 基名与可选的 data profile 组成点目录名（`<base>` / `<base>-<profile>`）。
+///
+/// 这是「同一个 data profile 必须同时切开 sqlite(state_dir) 与 `~/.cute*`
+/// (data_dir/config_local_dir)」的单点：历史上只有
+/// [`project_dirs_for_app_id`] 读 profile，macOS 的 `data_dir()` 走的
+/// `macos_config_dir_name()` 完全不读，于是 `CUTE_DATA_PROFILE` 在 mac 上只能
+/// 劈开状态库，角色/群/主题仍然和真实环境共写一份目录。
+///
+/// profile 只可能在 debug 构建里非空（[`ChannelState::data_profile`] 受
+/// `cfg!(debug_assertions)` 门控），所以发布版目录名不受影响。
+fn config_dir_name_with_profile(base_dir_name: &str, data_profile: Option<&str>) -> String {
+    match data_profile {
+        Some(profile) => format!("{base_dir_name}-{profile}"),
+        None => base_dir_name.to_owned(),
+    }
+}
+
 fn base_cute_config_dir_name() -> String {
     match ChannelState::channel() {
         // Preview shares the same directory as Stable for backward
@@ -48,13 +65,10 @@ fn base_cute_config_dir_name() -> String {
 /// This preserves the historical `.cute*` directory shape while still isolating dev, local,
 /// integration, oss, and optional development profiles.
 pub fn cute_home_config_dir_name() -> String {
-    let base_dir_name = base_cute_config_dir_name();
-
-    if let Some(data_profile) = ChannelState::data_profile() {
-        format!("{base_dir_name}-{data_profile}")
-    } else {
-        base_dir_name
-    }
+    config_dir_name_with_profile(
+        &base_cute_config_dir_name(),
+        ChannelState::data_profile().as_deref(),
+    )
 }
 
 /// Returns the home-relative Cute config directory for the current channel and data profile.
@@ -74,23 +88,29 @@ pub fn cute_home_mcp_config_file_path() -> Option<PathBuf> {
     cute_home_config_dir().map(|cute_config_dir| cute_config_dir.join(".mcp.json"))
 }
 
-/// Returns the macOS config directory name for the current channel.
+/// Returns the macOS config directory name for the current channel and data profile.
 ///
 /// Stable uses `.cute`, while other channels include a channel suffix
 /// (e.g., `.cute-dev`, `.cute-local`).
 ///
 /// These suffixes are persisted on disk as directory names and must not be
 /// changed once established, or existing user data will be orphaned.
+///
+/// 没设 `CUTE_DATA_PROFILE` 时目录名与历史完全一致；设了则和
+/// [`cute_home_config_dir_name`]、[`project_dirs_for_app_id`] 同口径加上
+/// `-{profile}` 后缀，让 `data_dir()`（角色/群/主题）与 state_dir（sqlite）一起分家
+/// ——否则「换个 profile 跑」只劈开数据库，探针数据照样写进用户真实名单。
 #[cfg(target_os = "macos")]
 fn macos_config_dir_name() -> String {
-    match ChannelState::channel() {
+    let base_dir_name = match ChannelState::channel() {
         Channel::Stable => CUTE_CONFIG_DIR.to_owned(),
         Channel::Preview => format!("{CUTE_CONFIG_DIR}-preview"),
         Channel::Oss => format!("{CUTE_CONFIG_DIR}-oss"),
         Channel::Dev => format!("{CUTE_CONFIG_DIR}-dev"),
         Channel::Integration => format!("{CUTE_CONFIG_DIR}-integration"),
         Channel::Local => format!("{CUTE_CONFIG_DIR}-local"),
-    }
+    };
+    config_dir_name_with_profile(&base_dir_name, ChannelState::data_profile().as_deref())
 }
 
 /// Returns the path to the directory where portable user data should be
@@ -339,5 +359,41 @@ pub fn bundled_resources_dir() -> Option<PathBuf> {
         } else {
             None
         }
+    }
+}
+
+#[cfg(test)]
+mod config_dir_name_tests {
+    use super::{config_dir_name_with_profile, CUTE_CONFIG_DIR};
+
+    /// 没设 profile 时目录名必须与历史逐字相同，否则真用户数据会被孤儿化
+    /// （见 `macos_config_dir_name` 上那条 "must not be changed once established"）。
+    #[test]
+    fn without_profile_names_are_the_historical_ones() {
+        assert_eq!(config_dir_name_with_profile(CUTE_CONFIG_DIR, None), ".cute");
+        assert_eq!(config_dir_name_with_profile(".cute-oss", None), ".cute-oss");
+        assert_eq!(
+            config_dir_name_with_profile(".cute-local", None),
+            ".cute-local"
+        );
+    }
+
+    /// 设了 profile 必须拼出独立目录，且与 [`project_dirs_for_app_id`] 的
+    /// `{base}-{profile}` 同口径——data_dir 与 state_dir 一起分家才算真隔离。
+    #[test]
+    fn profile_appends_suffix_once() {
+        assert_eq!(
+            config_dir_name_with_profile(".cute-oss", Some("panel_selftest")),
+            ".cute-oss-panel_selftest"
+        );
+        assert_eq!(
+            config_dir_name_with_profile(CUTE_CONFIG_DIR, Some("x")),
+            ".cute-x"
+        );
+        // 空 profile 也必须走拼接分支（不能塌回真目录），否则隔离会静默失效。
+        assert_eq!(
+            config_dir_name_with_profile(CUTE_CONFIG_DIR, Some("")),
+            ".cute-"
+        );
     }
 }

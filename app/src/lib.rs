@@ -3197,6 +3197,39 @@ pub mod gui_drive_probe {
         ))
     }
 
+    /// 名单行锚点 id：前缀直接取渲染层常量，驱动侧不另写一份字面量
+    /// （否则改前缀时驱动会静默量不到、断言退化成「没测」）。
+    #[cfg(feature = "gui_drive")]
+    #[doc(hidden)]
+    pub fn roster_row_anchor_id(row_id: &str) -> String {
+        format!(
+            "{}{row_id}",
+            crate::workspace::view::left_panel::ROSTER_ROW_ANCHOR_PREFIX
+        )
+    }
+
+    /// 顶栏 ＋ 按钮锚点 id（同上，取渲染层常量）。
+    #[cfg(feature = "gui_drive")]
+    #[doc(hidden)]
+    pub fn roster_add_button_anchor_id() -> &'static str {
+        crate::workspace::view::left_panel::LEFT_PANEL_ADD_BUTTON_POSITION_ID
+    }
+
+    /// 名单行的声明口径 (行高, 行内边距)：驱动用它和真帧矩形对账，两侧同一处真源，
+    /// 改常量不会让断言悄悄变成「量了个别的数」。
+    #[cfg(feature = "gui_drive")]
+    #[doc(hidden)]
+    pub fn roster_row_metrics() -> (f32, f32) {
+        crate::workspace::view::left_panel::roster_row_metrics()
+    }
+
+    /// 顶栏 ＋ 的声明口径 (边长, 圆角)，与 roster_row_metrics 同一动机。
+    #[cfg(feature = "gui_drive")]
+    #[doc(hidden)]
+    pub fn roster_add_button_metrics() -> (f32, f32) {
+        crate::workspace::view::left_panel::roster_add_button_metrics()
+    }
+
     /// headless 驱动：显式冲刷 pending effects（真实链在平台回调里做，headless 无）。
     #[doc(hidden)]
     #[cfg(feature = "gui_drive")]

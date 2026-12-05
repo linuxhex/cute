@@ -2126,21 +2126,29 @@ impl LeftPanelView {
         .finish()
     }
 
-    /// 名单顶栏右侧控件：仅 ＋ 按钮（右对齐、缩小版）。× 按钮已移除（用户反馈：不需要），
-    /// 搜索框已按 U20 需求移除（名单直接全量展示）。
+    /// 名单顶栏右侧控件：仅 ＋ 按钮（右对齐）。× 按钮已移除（panel 顶栏同样没有收起钮，
+    /// 见 SidebarLists.tsx 引入的 lucide 图标里没有 X/PanelLeft），搜索框已按 U20 需求移除
+    /// （名单直接全量展示）。
     fn render_roster_header_controls(&self, appearance: &Appearance) -> Box<dyn Element> {
         let theme = appearance.theme();
         let icon_color = theme.sub_text_color(theme.background());
 
-        // ＋ 按钮尺寸（缩小版：20px，比原 28px 更紧凑；panel `.ob-add` 同款但更小）。
-        const ADD_BUTTON_SIZE: f32 = 20.;
+        // ＋ 按钮：尺寸/圆角的真值在模块常量区（panel `.ob-add` 32×32、--radius-md=6）。
+        // 原先这里是函数内局部 const，测试取不到，等于「32」没人守——所以提出来由
+        // panel_parity_tests 钉住。
         let add_button = Hoverable::new(self.roster_add_button_mouse_state.clone(), move |state| {
             let box_ = ConstrainedBox::new(Icon::Plus.to_cuteui_icon(icon_color).finish())
-                .with_height(ADD_BUTTON_SIZE)
-                .with_width(ADD_BUTTON_SIZE);
-            let mut container = Container::new(box_.finish())
-                .with_corner_radius(CornerRadius::with_all(Radius::Pixels(4.)));
-            if let Some(bg) = roster_row_background(state, theme) {
+                .with_height(ROSTER_ADD_BUTTON_SIZE)
+                .with_width(ROSTER_ADD_BUTTON_SIZE);
+            let mut container = Container::new(box_.finish()).with_corner_radius(
+                CornerRadius::with_all(Radius::Pixels(ROSTER_ADD_BUTTON_RADIUS)),
+            );
+            // panel `.ob-add:hover{background: var(--color-overlay-10)}`（openbot.css:148-151）：
+            // 顶栏钮吃 overlay-10，与名单行 hover 的 overlay-8 不是同一档，不能共用
+            // roster_row_background。
+            let hover_bg = (state.is_hovered() || state.is_clicked())
+                .then(|| internal_colors::fg_overlay_2(theme));
+            if let Some(bg) = hover_bg {
                 container = container.with_background(bg);
             }
             container.finish()
@@ -2150,8 +2158,8 @@ impl LeftPanelView {
             // panel SidebarLists.tsx:469：菜单左缘=按钮右缘-176、顶缘=按钮下缘+6。
             // on_click 的 pos 即窗口坐标（框架不改写事件位置），横向夹进窗口防溢出。
             let menu_width = 176.;
-            let button_right = pos.x() + ADD_BUTTON_SIZE / 2.;
-            let button_bottom = pos.y() + ADD_BUTTON_SIZE / 2.;
+            let button_right = pos.x() + ROSTER_ADD_BUTTON_SIZE / 2.;
+            let button_bottom = pos.y() + ROSTER_ADD_BUTTON_SIZE / 2.;
             let window_w = app
                 .window_ids()
                 .next()
@@ -2195,7 +2203,8 @@ impl LeftPanelView {
                     matches!(self.active_view.get(), ToolPanelView::GlobalSearch { .. })
                 }
                 // 名单行点击不是工具排按钮动作，永不高亮。
-                LeftPanelAction::RosterRowClicked(_) | LeftPanelAction::RosterRowDoubleClicked(_) => false,
+                LeftPanelAction::RosterRowClicked(_)
+                | LeftPanelAction::RosterRowDoubleClicked(_) => false,
                 LeftPanelAction::OpenCreate
                 | LeftPanelAction::ShowAddMenu(_)
                 | LeftPanelAction::SwitchCreateKind(_)
@@ -2297,7 +2306,11 @@ impl LeftPanelView {
                     .map(|c| c.roles.iter().any(|r| r.id.as_str() == id.as_str()))
                     .unwrap_or(false);
                 drop(cache);
-                log::info!("🔍 双击判断结果：is_group={}, is_role={}", is_group, is_role);
+                log::info!(
+                    "🔍 双击判断结果：is_group={}, is_role={}",
+                    is_group,
+                    is_role
+                );
                 if is_group {
                     // 双击群行：直接创建新群会话（与单击同口径，都打开群消息）。
                     log::info!("🔍 开始处理群双击");
@@ -2876,17 +2889,17 @@ impl LeftPanelView {
         else {
             return;
         };
-        
+
         // 提取 agent key（格式为 "agent::role_name"）
         let agent_key = role.id.as_str().split("::").next().map(String::from);
-        
+
         use crate::terminal::cli_agent_sessions::CLIAgentSessionsModel;
         let suffix = role_session_key(&role.name);
         let target = CLIAgentSessionsModel::as_ref(ctx)
             .all_sessions_with_ids()
             .find(|(_, s)| session_belongs_to_role(s, &suffix))
             .map(|(id, _)| id);
-        
+
         match target {
             Some(target) => {
                 // 有活跃会话：发送页签过滤事件 + 聚焦
@@ -2916,7 +2929,13 @@ impl LeftPanelView {
         };
 
         // 获取该角色对应的 agent key（从 role id 中提取，格式为 "agent::role_name"）
-        let agent_key = role.id.as_str().split("::").next().unwrap_or("").to_string();
+        let agent_key = role
+            .id
+            .as_str()
+            .split("::")
+            .next()
+            .unwrap_or("")
+            .to_string();
         if agent_key.is_empty() {
             log::warn!("创建会话被拒：角色「{}」没有关联的 agent", role.name);
             return;
@@ -2924,7 +2943,11 @@ impl LeftPanelView {
 
         // 发送事件请求 Workspace 创建指定 agent 的新会话
         ctx.emit(LeftPanelEvent::CreateSessionForAgent(agent_key.clone()));
-        log::info!("已请求为角色「{}」(agent={}) 创建新会话", role.name, agent_key);
+        log::info!(
+            "已请求为角色「{}」(agent={}) 创建新会话",
+            role.name,
+            agent_key
+        );
     }
 
     /// 打开或创建群消息（双击群行时调用）。
@@ -2935,7 +2958,7 @@ impl LeftPanelView {
             .as_ref()
             .map(|c| c.groups.clone())
             .unwrap_or_default();
-        
+
         let Some(group) = groups.iter().find(|g| g.id.as_str() == group_id) else {
             log::warn!("打开群消息被拒：找不到 id={group_id} 的群");
             return;
@@ -2944,14 +2967,24 @@ impl LeftPanelView {
         // 群聊使用第一个成员的 agent，或者创建一个通用会话
         // TODO: 未来可扩展为专门的群聊会话类型
         if let Some(first_member) = group.members.first() {
-            let agent_key = first_member.agent_id.as_str().split("::").next().unwrap_or("").to_string();
+            let agent_key = first_member
+                .agent_id
+                .as_str()
+                .split("::")
+                .next()
+                .unwrap_or("")
+                .to_string();
             if !agent_key.is_empty() {
                 ctx.emit(LeftPanelEvent::CreateSessionForAgent(agent_key.clone()));
-                log::info!("已请求为群「{}」创建新会话 (使用成员 agent={})", group.display_name, agent_key);
+                log::info!(
+                    "已请求为群「{}」创建新会话 (使用成员 agent={})",
+                    group.display_name,
+                    agent_key
+                );
                 return;
             }
         }
-        
+
         // 如果没有成员或无法提取 agent key，创建空会话
         ctx.dispatch_typed_action_deferred(WorkspaceAction::AddAgentTab);
         log::info!("已为群「{}」创建空会话", group.display_name);
@@ -3517,13 +3550,30 @@ impl View for LeftPanelView {
 // （contract.rs），不在 UI 侧另立真相。
 // ---------------------------------------------------------------------------
 
-/// panel `.ob-main`：min-height 62px。
-const ROSTER_ROW_HEIGHT: f32 = 58.; // 从 62 → 58，紧凑但保证头像不被裁切（内容区 46px = 头像尺寸）
+/// panel `.ob-main`：min-height 62px（内容区 62 - 8×2 = 46，正好容纳 46px 头像，
+/// 无需为此压缩行高——压缩只会让行高与注释里的真值脱钩）。
+const ROSTER_ROW_HEIGHT: f32 = 62.;
 /// panel `.ob-searchrow{padding: 2px 10px 12px}` + `.ob-head/.ob-list`（hairline 后
 /// 首行贴边）：搜索头行底缘到第一行名单顶缘的间距。
 const ROSTER_SEARCHROW_BOTTOM: f32 = 12.;
-/// panel `.ob-list` padding 0 8px 8px；`.ob-row` 自身不再吃横向 padding。
-const ROSTER_LIST_H_PADDING: f32 = 10.;
+/// panel `.ob-list` padding 0 **8px** 8px；`.ob-row` 自身不再吃横向 padding。
+const ROSTER_LIST_H_PADDING: f32 = 8.;
+/// panel `.ob-add`：32×32 方块（openbot.css:136-138），圆角 `--radius-md` = 6
+/// （tokens.css:83）。它是顶栏唯一控件，尺寸错一分，「新建」浮层的锚点
+/// （panel `r.right-176 / r.bottom+6`）就跟着错位，所以与行高同级放常量区、
+/// 交给 panel_parity_tests 钉住，不再窝在函数里当局部 const。
+const ROSTER_ADD_BUTTON_SIZE: f32 = 32.;
+const ROSTER_ADD_BUTTON_RADIUS: f32 = 6.;
+/// 名单行文字档：panel `.ob-name` 14px / `.ob-chip` 11px / `.ob-line2` 12px
+/// （openbot.css:320-329、330-342、361-370）。
+const ROSTER_NAME_FONT: f32 = 14.;
+const ROSTER_CHIP_FONT: f32 = 11.;
+const ROSTER_PREVIEW_FONT: f32 = 12.;
+/// panel `.ob-chip{border-radius: var(--radius-sm)}` = 4px（tokens.css:82）。
+const ROSTER_CHIP_RADIUS: f32 = 4.;
+/// panel `.ob-line1{gap: 6px}` 与 `.ob-line2{margin-top: 2px}`。
+const ROSTER_LINE1_GAP: f32 = 6.;
+const ROSTER_LINE2_TOP: f32 = 2.;
 /// ＋ 新建弹层卡片宽度（panel `.modal{width:min(520px,100vw-48px)}` 的等价式）。
 const FORM_WIDTH: f32 = 520.;
 /// 卡片可用宽：扣掉左右 padding（16×2）与边框（1×2）。
@@ -3533,7 +3583,7 @@ const FORM_FIELD_HEIGHT: f32 = 56.;
 /// 弹层多行字段盒高度（panel textarea rows=4）。
 const FORM_TEXTAREA_HEIGHT: f32 = 96.;
 /// panel `.ob-main`：padding 8px、gap 8px。
-const ROSTER_ROW_PADDING: f32 = 6.; // 从 8 → 6，配合 58px 行高（内容区 46px 刚好容纳头像）
+const ROSTER_ROW_PADDING: f32 = 8.;
 const ROSTER_FACE_TEXT_GAP: f32 = 8.;
 /// panel `.ob-face` / `.ob-face-img`：46px，圆角 radius-lg。
 const FACE_SIZE: f32 = 46.;
@@ -3541,8 +3591,92 @@ const FACE_SIZE: f32 = 46.;
 const FACE_RADIUS: f32 = 10.;
 /// panel `.ob-face-dot`：11px + 2px 描边，贴右下 (-2, -1)。
 const MOOD_DOT: f32 = 11.;
-/// panel `.group-avatar`：gap 1px；n3 首脸跨行。
-const GROUP_GAP: f32 = 2.; // 从 1 → 2，多成员拼格分隔更明显
+/// panel `.group-avatar`：gap **1px**（views.css:304）；n3 首脸跨行。
+const GROUP_GAP: f32 = 1.;
+
+/// 供 headless 驱动实测对账的只读口径：行矩形应等于「行高 + 2×行内边距」
+/// （`SavePosition` 包在吃 padding 的 Container 外层，见 render_roster_row 末尾）。
+///
+/// 存在的意义是把**声明值**交给渲染层证据去撞：常量改成 58 会被 panel_parity_tests
+/// 拦住，而「padding 其实没算进行矩形」这类合成口径错只有真帧能发现。业务代码勿用。
+#[cfg(feature = "gui_drive")]
+#[doc(hidden)]
+pub(crate) fn roster_row_metrics() -> (f32, f32) {
+    (ROSTER_ROW_HEIGHT, ROSTER_ROW_PADDING)
+}
+
+/// 顶栏 ＋ 的声明口径 (边长, 圆角)，同理由驱动对账真帧。
+#[cfg(feature = "gui_drive")]
+#[doc(hidden)]
+pub(crate) fn roster_add_button_metrics() -> (f32, f32) {
+    (ROSTER_ADD_BUTTON_SIZE, ROSTER_ADD_BUTTON_RADIUS)
+}
+
+/// 名单几何与 panel 真值的对齐闸门。
+///
+/// 为什么放在 crate 内而不是 `app/tests/`：`view` 侧这些常量是私有的，而
+/// `left_panel` 模块是 `pub(crate)`，集成测试根本引不到——原先那份
+/// `app/tests/left_panel_visual_test.rs` 因此只能拿字面量断言字面量
+/// （`let x = 58.0; assert_eq!(x, 58.0)`），常量怎么改它都绿，属于假测试。
+/// 断言必须贴着实值打，才有「改了口径就有人拦」的作用。
+///
+/// 真值来源：`~/Study/panel/src/theme/openbot.css`、`views.css`、`tokens.css`。
+#[cfg(test)]
+mod panel_parity_tests {
+    use super::*;
+
+    /// panel `.ob-main`：min-height 62、padding 8、gap 8。
+    #[test]
+    fn roster_row_matches_ob_main() {
+        assert_eq!(ROSTER_ROW_HEIGHT, 62.);
+        assert_eq!(ROSTER_ROW_PADDING, 8.);
+        // 内容区必须刚好容纳 46px 脸：62 - 8×2 = 46，这才是「不裁头像」的真实理由，
+        // 不需要靠压缩行高来腾空间。
+        assert_eq!(ROSTER_ROW_HEIGHT - ROSTER_ROW_PADDING * 2., FACE_SIZE);
+        assert_eq!(ROSTER_FACE_TEXT_GAP, 8.);
+    }
+
+    /// panel `.ob-face*`：46px + radius-lg 10；状态点 11px。
+    #[test]
+    fn roster_face_matches_ob_face() {
+        assert_eq!(FACE_SIZE, 46.);
+        assert_eq!(FACE_RADIUS, 10.);
+        assert_eq!(MOOD_DOT, 11.);
+    }
+
+    /// panel `.group-avatar{gap: 1px}`（views.css:304）。
+    #[test]
+    fn group_avatar_gap_matches() {
+        assert_eq!(GROUP_GAP, 1.);
+    }
+
+    /// panel `.ob-add`：32×32、圆角 `--radius-md`（openbot.css:136-142 + tokens.css:83）。
+    #[test]
+    fn add_button_matches_ob_add() {
+        assert_eq!(ROSTER_ADD_BUTTON_SIZE, 32.);
+        assert_eq!(ROSTER_ADD_BUTTON_RADIUS, 6.);
+    }
+
+    /// panel 名单行文字档：`.ob-name` 14 / `.ob-chip` 11 + radius-sm 4 / `.ob-line2` 12 +
+    /// margin-top 2、`.ob-line1` gap 6。字号以前是散在 render 里的裸字面量，改的人看不见
+    /// 真值出处，所以和几何同级收进常量区。
+    #[test]
+    fn row_text_type_matches_ob_text() {
+        assert_eq!(ROSTER_NAME_FONT, 14.);
+        assert_eq!(ROSTER_CHIP_FONT, 11.);
+        assert_eq!(ROSTER_PREVIEW_FONT, 12.);
+        assert_eq!(ROSTER_CHIP_RADIUS, 4.);
+        assert_eq!(ROSTER_LINE1_GAP, 6.);
+        assert_eq!(ROSTER_LINE2_TOP, 2.);
+    }
+
+    /// panel `.ob-list{padding: 0 8px 8px}`、`.ob-searchrow{padding: 2px 10px 12px}`。
+    #[test]
+    fn list_and_searchrow_padding_matches() {
+        assert_eq!(ROSTER_LIST_H_PADDING, 8.);
+        assert_eq!(ROSTER_SEARCHROW_BOTTOM, 12.);
+    }
+}
 
 /// 角色八色原始层（panel `themes/midnight.css --p-role-*`）。名单顺序与
 /// `contract::ROLE_COLORS` 一致——变体下标即色板下标，两边一起改才不会换脸。
@@ -4058,13 +4192,19 @@ fn roster_row_background(
     if state.is_clicked() {
         Some(internal_colors::accent_overlay_2(theme))
     } else if state.is_hovered() {
-        Some(internal_colors::fg_overlay_1(theme))
+        // panel `.ob-row:hover{background: var(--color-overlay-8)}`（openbot.css:200 +
+        // tokens.css:61，ink 基 8%）。cute 的 fg_overlay 阶梯是 5/10/15/20…
+        // （color.rs:592-615），没有 8 档：取 fg_overlay_1(5%) 几乎看不见，取
+        // fg_overlay_2(10%) 又和选中态撞色（`.ob-row.is-active` 正是 overlay-10）。
+        // 所以按真值直接吃 8%，两态才分得开。
+        Some(theme.foreground().with_opacity(8))
     } else {
         None
     }
 }
 
-/// panel `.ob-face-letter`：46×46、radius-lg、overlay 底、主文本色（空群占位脸）。
+/// panel `.ob-face-letter`：46×46、radius-lg、`background: var(--color-overlay-15)`、
+/// 主文本色（openbot.css:254-262；空群占位脸）。
 fn letter_face(letter: String, appearance: &Appearance) -> Box<dyn Element> {
     let theme = appearance.theme();
     Container::new(face_letter(
@@ -4073,7 +4213,8 @@ fn letter_face(letter: String, appearance: &Appearance) -> Box<dyn Element> {
         appearance.ui_font_family(),
         theme.foreground().into_solid(),
     ))
-    .with_background(internal_colors::fg_overlay_2(theme))
+    // overlay-15 == fg_overlay_3（foreground 15%，color.rs:600）；原先用 overlay-10 偏浅。
+    .with_background(internal_colors::fg_overlay_3(theme))
     .with_corner_radius(CornerRadius::with_all(Radius::Pixels(FACE_RADIUS)))
     .finish()
 }
@@ -4573,38 +4714,42 @@ fn render_row_texts(
     let theme = appearance.theme();
     let font = appearance.ui_font_family();
     let title_row = Flex::row()
-        .with_spacing(6.)
+        .with_spacing(ROSTER_LINE1_GAP)
         .with_cross_axis_alignment(CrossAxisAlignment::Center)
         .with_child(
-            Text::new(name, font, 14.)
+            Text::new(name, font, ROSTER_NAME_FONT)
                 .with_style(Properties::default().weight(Weight::Semibold))
                 .with_color(theme.foreground().into_solid())
                 .finish(),
         )
         .with_children(tag.into_iter().map(|tag| {
             Container::new(
-                Text::new(tag, font, 11.)
-                    // tag 文字用 foreground 色但降低不透明度，确保在 overlay 底上清晰可读
-                    .with_color(theme.foreground().into_solid())
+                Text::new(tag, font, ROSTER_CHIP_FONT)
+                    // panel `.ob-chip{color: var(--color-text-secondary)}`（openbot.css:330-342）
+                    // ——chip 是次要信息，不能吃 foreground（那是 `.ob-name` 的档位）。
+                    .with_color(theme.sub_text_color(theme.background()).into_solid())
                     .finish(),
             )
+            // panel `.ob-chip{padding: 1px 5px; border-radius: var(--radius-sm)}`。
             .with_padding_left(5.)
             .with_padding_right(5.)
             .with_padding_top(1.)
             .with_padding_bottom(1.)
-            // tag 背景用稍深的 overlay，Light/Dark 下都有足够对比度
+            // panel `.ob-chip{background: var(--color-overlay-10)}`：fg_overlay_2 就是
+            // foreground 10%（color.rs:596），与真值同档；overlay-8 的 fg_overlay_1(5%) 偏浅。
             .with_background(internal_colors::fg_overlay_2(theme))
-            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(4.)))
+            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(ROSTER_CHIP_RADIUS)))
             .finish()
         }))
         .with_main_axis_size(MainAxisSize::Min)
         .finish();
     Flex::column()
-        .with_spacing(4.) // 从 2 → 4，标题与副标题间更有呼吸感
+        .with_spacing(ROSTER_LINE2_TOP)
         .with_child(title_row)
         .with_child(
-            Text::new(preview, font, 11.)
-                .with_color(theme.hint_text_color(theme.background()).into_solid())
+            // panel `.ob-line2`：12px + --color-text-secondary（不是 hint/tertiary 档）。
+            Text::new(preview, font, ROSTER_PREVIEW_FONT)
+                .with_color(theme.sub_text_color(theme.background()).into_solid())
                 .finish(),
         )
         .with_main_axis_size(MainAxisSize::Min)
@@ -4756,7 +4901,10 @@ fn render_role_row(
         role.description.clone()
     };
     // 优先显示自定义会话名称，其次显示角色名
-    let display_name = role.session_name.clone().unwrap_or_else(|| role.name.clone());
+    let display_name = role
+        .session_name
+        .clone()
+        .unwrap_or_else(|| role.name.clone());
     let tag = cli_agent_for_id(role.id.as_str()).map(|agent| agent.display_name().to_string());
     let mood = cli_agent_for_id(role.id.as_str())
         .map(|agent| agent_session_mood(app, agent, role.id.as_str()))
@@ -5195,7 +5343,11 @@ impl LeftPanelView {
                     ConstrainedBox::new(
                         Align::new(
                             Text::new("无", font, 12.)
-                                .with_color(if none_picked { theme.accent().into_solid() } else { label_color })
+                                .with_color(if none_picked {
+                                    theme.accent().into_solid()
+                                } else {
+                                    label_color
+                                })
                                 .finish(),
                         )
                         .finish(),
@@ -5227,7 +5379,11 @@ impl LeftPanelView {
                         ConstrainedBox::new(
                             Align::new(
                                 Text::new(rname.clone(), font, 12.)
-                                    .with_color(if picked { theme.accent().into_solid() } else { label_color })
+                                    .with_color(if picked {
+                                        theme.accent().into_solid()
+                                    } else {
+                                        label_color
+                                    })
                                     .finish(),
                             )
                             .finish(),
@@ -5989,7 +6145,8 @@ fn load_magpie_routes() -> Vec<(String, String)> {
                             .iter()
                             .filter_map(|p| {
                                 let id = p.get("id")?.as_str()?.to_string();
-                                let name = p.get("name")
+                                let name = p
+                                    .get("name")
                                     .and_then(|v| v.as_str())
                                     .unwrap_or(&id)
                                     .to_string();

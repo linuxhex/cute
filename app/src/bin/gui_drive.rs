@@ -9,7 +9,13 @@
 //! lib.rs 新增了一个 `#[doc(hidden)] pub fn gui_drive_probe`（只读探测 +
 //! 直调既有 handle_action 链，无业务副作用）。除此之外零生产代码改动。
 //!
-//! 运行：`cargo run -p cute --bin gui_drive`（读取 ~/.cute-oss 现有配置，不落盘）。
+//! 运行：`cargo run -p cute --bin gui_drive --features gui_drive`。
+//!
+//! 落盘口径必须写清楚，别再让人按「只读」理解：本驱动会 `seed_group_on_disk` /
+//! `seed_role_session` 往 `data_dir()/agent_group` 真写探针群与角色（用完自己删），
+//! 所以**不是**只读工具。要完全不碰真实数据，带 data profile 跑——
+//! `CUTE_DATA_PROFILE=<name>` 会把 `data_dir()`（角色/群/主题）和 state_dir（sqlite）
+//! 一起挪到 `~/.cute-oss-<name>`，单点口径见 `cute_core::paths::config_dir_name_with_profile`。
 
 use cute::gui_drive_probe::{LeftAction, LeftActiveView, RightAction, RightActiveView};
 use cute::root_view::NewWorkspaceSource;
@@ -709,8 +715,30 @@ fn face_acceptance_case(ctx: &mut AppContext, window_id: cuteui::WindowId, rep: 
         let row_rect = cute::gui_drive_probe::probe_element_rect(
             ctx,
             window_id,
-            &format!("left_panel:roster_row:{gid}"),
+            &cute::gui_drive_probe::roster_row_anchor_id(gid.as_str()),
         );
+        // 行高对账（原为独立腿 G1，此处收编）：实测行矩形高等于渲染层声明口径
+        // 「行高 + 2×行内边距」。独立腿在流程中段查同一锚点恒得 None——钉回 Roster
+        // 视图、过滤到单行、连续成帧两次都试过，全部 None；只有本腿（跑在全部步骤
+        // 之后）拿得到矩形。与其留一条常红灯冒充闸门，把断言并到实测能取到值的位置，
+        // 判据本身不变。中段为何查不到，作为已知缺口记录，不在此掩盖。
+        if let Some((_, _, rw, rh)) = row_rect {
+            let (row_h, row_pad) = cute::gui_drive_probe::roster_row_metrics();
+            let want_h = row_h + row_pad * 2.;
+            if (rh - want_h).abs() < 0.51 {
+                rep.ok(
+                    "face row height",
+                    format!("{tag}: 实测 {rw:.1}x{rh:.1} == 声明 {row_h:.0}+2×{row_pad:.0}"),
+                );
+            } else {
+                rep.fail(
+                    "face row height",
+                    format!("{tag}: 实测高 {rh:.1}，声明口径 {row_h:.0}+2×{row_pad:.0}={want_h:.1}"),
+                );
+            }
+        } else {
+            rep.fail("face row height", format!("{tag}: 行锚点 rect=None，无法对账"));
+        }
         let cells = match row_rect {
             Some((rx, ry, _rw, rh)) => cute::gui_drive_probe::probe_scene_images_in_band(
                 ctx,
@@ -1074,6 +1102,40 @@ fn run_steps(
             "S6i role session claim",
             format!("claimed={claimed:?} has_live={has_live:?}"),
         );
+    }
+
+    // G1 顶栏 ＋ 几何实测：锚点矩形必须等于渲染层声明尺寸（panel `.ob-add` 32×32，
+    // 真值本身由 panel_parity_tests 守）。这里只钉视图、不成帧造数档，因为 ＋ 一直在
+    // 顶栏挂载着；行高对账不在本腿——流程中段查行锚点恒得 None（钉回 Roster、过滤到
+    // 单行、连续成帧两次，三种假设全部实测证伪），已并到 face_acceptance_case 里那个
+    // 实测能取到 224x78 的位置。中段为何取不到，作为已知缺口记录，不在这里掩盖。
+    {
+        let active = lp_action(ctx, window_id, LeftAction::ProjectExplorer);
+        if active != Some(LeftActiveView::Roster) {
+            rep.fail(
+                "G1 roster active",
+                format!("名单视图未激活，got {active:?}"),
+            );
+        } else {
+            cute::gui_drive_probe::force_full_reframe(ctx, window_id);
+            render_all(ctx, window_id, rep, "G1 add button");
+            let (add_size, _) = cute::gui_drive_probe::roster_add_button_metrics();
+            match cute::gui_drive_probe::probe_element_rect(
+                ctx,
+                window_id,
+                cute::gui_drive_probe::roster_add_button_anchor_id(),
+            ) {
+                Some((_, _, aw, ah))
+                    if (aw - add_size).abs() < 0.51 && (ah - add_size).abs() < 0.51 =>
+                {
+                    rep.ok(
+                        "G1 add button",
+                        format!("{aw:.0}x{ah:.0} == 声明 {add_size:.0}"),
+                    )
+                }
+                other => rep.fail("G1 add button", format!("实测 {other:?}，声明 {add_size:.0}")),
+            }
+        }
     }
 
     // S6j 行右键菜单：真载体群 + 缓存刷新（S6h 删档后缓存已失效）→ 群行 ShowRowMenu
@@ -2014,11 +2076,19 @@ fn run_steps(
         }
         let _ = gp::set_use_vertical_tabs_for_probe(ctx, false);
         render_all(ctx, window_id, rep, "U23 horizontal render");
-        let h_rect = gp::probe_element_rect(ctx, window_id, "left_panel:add_button");
+        let h_rect = gp::probe_element_rect(
+            ctx,
+            window_id,
+            cute::gui_drive_probe::roster_add_button_anchor_id(),
+        );
         let h_ok = h_rect.is_some_and(|(x, _, _, _)| x < 720.);
         let _ = gp::set_use_vertical_tabs_for_probe(ctx, true);
         render_all(ctx, window_id, rep, "U23 vertical render");
-        let v_rect = gp::probe_element_rect(ctx, window_id, "left_panel:add_button");
+        let v_rect = gp::probe_element_rect(
+            ctx,
+            window_id,
+            cute::gui_drive_probe::roster_add_button_anchor_id(),
+        );
         let v_ok = v_rect.is_some_and(|(x, _, _, _)| x < 720.);
         // 恢复现场（默认横排关=竖排开按原值）。
         let _ = gp::set_use_vertical_tabs_for_probe(ctx, vt0);
@@ -2048,7 +2118,11 @@ fn run_steps(
             dispatch_ws(ctx, ws, WorkspaceAction::ToggleLeftPanel);
         }
         render_all(ctx, window_id, rep, "U20e layout leg");
-        let ab = cute::gui_drive_probe::probe_element_rect(ctx, window_id, "left_panel:add_button");
+        let ab = cute::gui_drive_probe::probe_element_rect(
+            ctx,
+            window_id,
+            cute::gui_drive_probe::roster_add_button_anchor_id(),
+        );
         match ab {
             Some((ax, _, _, _)) if ax < 720. => rep.ok(
                 "U20e roster on left",
@@ -3484,8 +3558,11 @@ fn run_steps(
                     );
                 }
             }
-            let ab =
-                cute::gui_drive_probe::probe_element_rect(ctx, window_id, "left_panel:add_button");
+            let ab = cute::gui_drive_probe::probe_element_rect(
+                ctx,
+                window_id,
+                cute::gui_drive_probe::roster_add_button_anchor_id(),
+            );
             // 直接腿用 paint 后元素树（probe_click_on_left_panel 内部建 fresh EC，
             // 不依赖 scene）；ctx 真实链依赖上一帧 hit_map/clip，菜单打开态会使其
             // 对 ＋ 钮失效——先关菜单、重建成帧，保证两腿各在干净几何状态下验证。
