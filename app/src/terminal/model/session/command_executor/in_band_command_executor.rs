@@ -326,7 +326,13 @@ impl InBandCommandExecutor {
 
                 let in_band_command = match shell.shell_type() {
                     ShellType::PowerShell => {
-                        format!("Panel-Run-GeneratorCommand {id} '{escaped_command}' -ErrorAction Ignore")
+                        // `Cute-Run-GeneratorCommand` 是**跨进程协议 token**，不是文案：函数名与
+                        // 匹配串都定义在 app/assets/bundled/bootstrap/pwsh.ps1（8 处），本文件
+                        // 441 行也按它做前缀匹配。产品改名 Cute→Panel 时这里必须保持不动——
+                        // 改成 Panel- 后 pwsh 里根本没有该函数，PowerShell 会话的带内生成命令
+                        // 会静默失效（2026-12-05 实测抓到并回退过）。判据：会被外部实体按字面
+                        // 比对的字符串一律不改，改的是脚本侧（那才需要跟着 shell 资产一起迁）。
+                        format!("Cute-Run-GeneratorCommand {id} '{escaped_command}' -ErrorAction Ignore")
                     }
                     ShellType::Fish => {
                         // Add a leading space for in-band commands in fish, which omits them from
@@ -438,6 +444,6 @@ impl CommandExecutor for InBandCommandExecutor {
 /// fish's command history.  Thus we strip leading whitespace before matching the `command`.
 pub fn is_in_band_command(command: &str) -> bool {
     let trimmed = command.trim_start();
-    trimmed.starts_with("Panel-Run-GeneratorCommand ")
+    trimmed.starts_with("Cute-Run-GeneratorCommand ")
         || trimmed.starts_with("cute_run_generator_command ")
 }

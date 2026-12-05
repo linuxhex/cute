@@ -120,7 +120,7 @@ def generate_all_sizes():
     print("\n💡 下一步:")
     print("   1. 更新 Cargo.toml 中的 icon 配置")
     print("   2. 重新打包应用: script/macos/bundle")
-    print("   3. 查看效果: 打开 target/*/bundle/osx/dmg/cute/Cute.dmg")
+    print("   3. 查看效果: 打开 target/*/bundle/osx/dmg/cute/Panel.dmg")
 
 
 if __name__ == "__main__":
