@@ -6,8 +6,8 @@ use std::path::PathBuf;
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use command::r#async::Command;
-use cute_completer::completer::CommandOutput;
-use cute_util::path::{convert_msys2_to_windows_native_path, msys2_exe_to_root};
+use panel_completer::completer::CommandOutput;
+use panel_util::path::{convert_msys2_to_windows_native_path, msys2_exe_to_root};
 use itertools::Itertools;
 use typed_path::{TypedPath, WindowsPath};
 

@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use cuteui::elements::{MouseStateHandle, PartialClickableElement, SecretRange};
-use cuteui::platform::Cursor;
+use panelui::elements::{MouseStateHandle, PartialClickableElement, SecretRange};
+use panelui::platform::Cursor;
 use itertools::Itertools;
 use similar::DiffableStr;
 

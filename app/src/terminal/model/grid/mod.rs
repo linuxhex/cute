@@ -7,7 +7,7 @@ mod storage;
 
 pub(super) mod grapheme_cursor;
 
-pub use cute_terminal::model::grid::row;
+pub use panel_terminal::model::grid::row;
 pub use displayed_output::RespectDisplayedOutput;
 pub use grid_storage::*;
 pub(super) use indexing::ConvertToAbsolute;

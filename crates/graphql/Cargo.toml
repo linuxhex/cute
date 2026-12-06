@@ -1,7 +1,7 @@
 [package]
-authors = ["Cute Team <dev@cute.dev>"]
+authors = ["Panel Team <dev@panel.dev>"]
 edition = "2021"
-name = "cute_graphql"
+name = "panel_graphql"
 version = "0.1.0"
 publish.workspace = true
 license.workspace = true
@@ -21,8 +21,8 @@ persistence.workspace = true
 reqwest.workspace = true
 serde.workspace = true
 thiserror.workspace = true
-cute_core.workspace = true
-cute_graphql_schema.workspace = true
+panel_core.workspace = true
+panel_graphql_schema.workspace = true
 websocket = {path = "../websocket"}
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]

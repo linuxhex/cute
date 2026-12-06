@@ -1,4 +1,4 @@
-use cuteui::{AppContext, EntityId, ModelHandle, SingletonEntity};
+use panelui::{AppContext, EntityId, ModelHandle, SingletonEntity};
 
 use super::AIBlockModel;
 use crate::ai::agent::conversation::AIConversation;

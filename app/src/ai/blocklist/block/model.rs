@@ -3,8 +3,8 @@ mod model_impl;
 
 use crate::session_ids::ParticipantId;
 use chrono::TimeDelta;
-use cute_core::features::FeatureFlag;
-use cuteui::{AppContext, ViewContext};
+use panel_core::features::FeatureFlag;
+use panelui::{AppContext, ViewContext};
 pub use helper::AIBlockModelHelper;
 pub use model_impl::*;
 
@@ -218,7 +218,7 @@ pub trait AIBlockModel {
 
 #[cfg(any(test, feature = "integration_tests"))]
 pub mod testing {
-    use cuteui::{AppContext, ViewContext};
+    use panelui::{AppContext, ViewContext};
 
     use super::{AIBlockModel, AIBlockOutputStatus, OutputStatusUpdateCallback};
     use crate::ai::agent::conversation::AIConversationId;

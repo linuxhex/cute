@@ -4,8 +4,8 @@ ENV RUSTUP_HOME=/usr/local/rustup
 ENV CARGO_HOME=/usr/local/cargo
 ENV PATH=/usr/local/cargo/bin:/usr/local/go/bin:$PATH
 
-# This set of packages is adapted from ./script/bootstrap in cute-internal and cute-server.
-# It doesn't include *everything* (ex. no wgslfmt or gcloud), but is enough to build and test Cute.
+# This set of packages is adapted from ./script/bootstrap in panel-internal and panel-server.
+# It doesn't include *everything* (ex. no wgslfmt or gcloud), but is enough to build and test Panel.
 # Note: currently, only x86_64 builds are supported.
 
 # Install system-level packages. These are needed to build on Linux, and/or to run integration tests.
@@ -36,7 +36,7 @@ RUN set -eux; \
   curl --proto '=https' --tlsv1.2 -fsSLO https://go.dev/dl/go1.26.1.linux-$ARCH.tar.gz; \
   tar -C /usr/local -xzf go1.26.1.linux-$ARCH.tar.gz; \
   go version; \
-  go env -w "GOPRIVATE=github.com/cute-dev/*"; \
+  go env -w "GOPRIVATE=github.com/panel-dev/*"; \
   CGO_ENABLED=0 go install -tags='no_clickhouse no_libsql no_mssql no_mysql no_sqlite3 no_vertica no_ydb' github.com/pressly/goose/v3/cmd/goose@v3.24.1; \
   echo "Installed goose"; \
   go install github.com/vektra/mockery/v2@v2.53.5; \
@@ -72,7 +72,7 @@ RUN set -eux; \
 COPY ./rust-toolchain.toml ./setup/rust-toolchain.toml
 RUN cd ./setup && rustup toolchain install
 
-# Install all dependencies needed to build, run, and test Cute
+# Install all dependencies needed to build, run, and test Panel
 COPY ./script ./setup/script
 RUN cd ./setup && ./script/linux/install_test_deps
 

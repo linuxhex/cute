@@ -4,9 +4,9 @@
 //! dropdown, the conversation details sidebar, etc. — should source its label,
 //! icon, and brand color from here so the two surfaces cannot drift.
 
-use cute_cli::agent::Harness;
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::{CuteTheme, Fill as CuteThemeFill};
+use panel_cli::agent::Harness;
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::theme::{PanelTheme, Fill as PanelThemeFill};
 use pathfinder_color::ColorU;
 
 use crate::ai::agent::conversation::AIAgentHarness;
@@ -53,22 +53,22 @@ pub fn brand_color(harness: Harness) -> Option<ColorU> {
 
 /// Circle background fill for a [`Harness`] icon rendered in a branded circle.
 /// Matches the treatment used in the vertical-tabs sidebar.
-pub fn circle_background(harness: Harness, theme: &CuteTheme) -> CuteThemeFill {
+pub fn circle_background(harness: Harness, theme: &PanelTheme) -> PanelThemeFill {
     match harness {
-        Harness::Claude => CuteThemeFill::Solid(CLAUDE_ORANGE),
-        Harness::Codex => CuteThemeFill::Solid(OPENAI_COLOR),
-        Harness::Qoder => CuteThemeFill::Solid(OPENCODE_COLOR),
-        Harness::Cursor => CuteThemeFill::Solid(CURSOR_COLOR),
+        Harness::Claude => PanelThemeFill::Solid(CLAUDE_ORANGE),
+        Harness::Codex => PanelThemeFill::Solid(OPENAI_COLOR),
+        Harness::Qoder => PanelThemeFill::Solid(OPENCODE_COLOR),
+        Harness::Cursor => PanelThemeFill::Solid(CURSOR_COLOR),
         Harness::Unknown => internal_colors::fg_overlay_2(theme),
-        Harness::OpenBot => CuteThemeFill::Solid(CLAUDE_ORANGE), // OpenBot 使用 Claude 品牌色
+        Harness::OpenBot => PanelThemeFill::Solid(CLAUDE_ORANGE), // OpenBot 使用 Claude 品牌色
     }
 }
 
 /// Icon fill color when rendered on the branded circle background.
-pub fn icon_fill_on_circle(harness: Harness, theme: &CuteTheme) -> CuteThemeFill {
+pub fn icon_fill_on_circle(harness: Harness, theme: &PanelTheme) -> PanelThemeFill {
     match harness {
         Harness::Claude | Harness::Codex | Harness::Qoder | Harness::Cursor | Harness::OpenBot => {
-            CuteThemeFill::Solid(ColorU::white())
+            PanelThemeFill::Solid(ColorU::white())
         }
         Harness::Unknown => theme.main_text_color(internal_colors::fg_overlay_2(theme)),
     }

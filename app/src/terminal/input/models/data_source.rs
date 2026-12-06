@@ -1,17 +1,17 @@
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::icons::Icon;
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::Fill;
-use cuteui::elements::{
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::icons::Icon;
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::theme::Fill;
+use panelui::elements::{
     ConstrainedBox, Container, CornerRadius, Highlight, MouseStateHandle, Radius, Text,
 };
-use cuteui::fonts::{Properties, Style, Weight};
-use cuteui::keymap::Keystroke;
-use cuteui::platform::{Cursor, OperatingSystem};
-use cuteui::text_layout::ClipConfig;
-use cuteui::ui_components::button::ButtonVariant;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::{AppContext, Element, Entity, EntityId, SingletonEntity as _};
+use panelui::fonts::{Properties, Style, Weight};
+use panelui::keymap::Keystroke;
+use panelui::platform::{Cursor, OperatingSystem};
+use panelui::text_layout::ClipConfig;
+use panelui::ui_components::button::ButtonVariant;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::{AppContext, Element, Entity, EntityId, SingletonEntity as _};
 use fuzzy_match::{match_indices_case_insensitive, FuzzyMatchResult};
 use itertools::Itertools;
 use ordered_float::OrderedFloat;
@@ -306,7 +306,7 @@ impl SearchItem for ModelSearchItem {
         let icon_size = inline_styles::font_size(appearance);
         let icon_color = inline_styles::icon_color(appearance);
 
-        let icon = self.leading_icon.to_cuteui_icon(icon_color).finish();
+        let icon = self.leading_icon.to_panelui_icon(icon_color).finish();
 
         Container::new(
             ConstrainedBox::new(icon)
@@ -323,8 +323,8 @@ impl SearchItem for ModelSearchItem {
         _highlight_state: ItemHighlightState,
         app: &AppContext,
     ) -> Box<dyn Element> {
-        use cuteui::elements::{Flex, ParentElement as _};
-        use cuteui::prelude::CrossAxisAlignment;
+        use panelui::elements::{Flex, ParentElement as _};
+        use panelui::prelude::CrossAxisAlignment;
 
         let appearance = crate::appearance::Appearance::as_ref(app);
         let theme = appearance.theme();
@@ -363,7 +363,7 @@ impl SearchItem for ModelSearchItem {
             .with_child(text.finish());
         if let Some(icon) = self.credential_icon {
             let credential_icon =
-                ConstrainedBox::new(icon.to_cuteui_icon(secondary_text_color).finish())
+                ConstrainedBox::new(icon.to_panelui_icon(secondary_text_color).finish())
                     .with_width(font_size)
                     .with_height(font_size)
                     .finish();
@@ -447,7 +447,7 @@ impl SearchItem for ModelSearchItem {
     }
 
     fn render_details(&self, app: &AppContext) -> Option<Box<dyn Element>> {
-        use cuteui::elements::{Flex, ParentElement as _};
+        use panelui::elements::{Flex, ParentElement as _};
 
         let appearance = crate::appearance::Appearance::as_ref(app);
         let theme = appearance.theme();
@@ -485,7 +485,7 @@ impl SearchItem for ModelSearchItem {
                 .on_click(move |ctx, _, _| {
                     ctx.dispatch_typed_action(WorkspaceAction::ShowSettingsPageWithSearch {
                         search_query: search_query.clone(),
-                        section: Some(SettingsSection::CuteAgent),
+                        section: Some(SettingsSection::PanelAgent),
                     });
                 })
                 .finish();
@@ -568,7 +568,7 @@ impl SearchItem for ModelSearchItem {
 }
 
 /// Returns true when a promo discount chip should be shown for a model.
-/// Discounts only apply when the user is billing through Cute credits,
+/// Discounts only apply when the user is billing through Panel credits,
 /// so we suppress the chip when the user is routing through their own API key.
 fn should_show_discount_chip(discount_percentage: Option<f32>, is_using_byok: bool) -> bool {
     discount_percentage.is_some_and(|p| p > 0.) && !is_using_byok

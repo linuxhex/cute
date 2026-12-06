@@ -1,8 +1,8 @@
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::theme::color::internal_colors;
-use cuteui::elements::{Container, CrossAxisAlignment, Empty, Flex, ParentElement};
-use cuteui::geometry::vector::vec2f;
-use cuteui::{
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::theme::color::internal_colors;
+use panelui::elements::{Container, CrossAxisAlignment, Empty, Flex, ParentElement};
+use panelui::geometry::vector::vec2f;
+use panelui::{
     AfterLayoutContext, AppContext, Element, LayoutContext, SingletonEntity, SizeConstraint,
 };
 
@@ -72,8 +72,8 @@ impl RenderableBlock for RenderableHiddenSection {
     fn dispatch_event(
         &mut self,
         _model: &RenderState,
-        event: &cuteui::event::DispatchedEvent,
-        ctx: &mut cuteui::EventContext,
+        event: &panelui::event::DispatchedEvent,
+        ctx: &mut panelui::EventContext,
         app: &AppContext,
     ) -> bool {
         self.element.dispatch_event(event, ctx, app)

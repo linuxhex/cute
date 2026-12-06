@@ -7,27 +7,27 @@ use std::collections::hash_map::DefaultHasher;
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 
-use cute_cli::agent::Harness;
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::color::blend::Blend;
-use cute_core::ui::color::coloru_with_opacity;
-use cute_core::ui::color::contrast::relative_luminance;
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::{CuteTheme, Fill};
-use cuteui::elements::new_scrollable::{NewScrollable, ScrollableAppearance, SingleAxisConfig};
-use cuteui::elements::{
+use panel_cli::agent::Harness;
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::color::blend::Blend;
+use panel_core::ui::color::coloru_with_opacity;
+use panel_core::ui::color::contrast::relative_luminance;
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::theme::{PanelTheme, Fill};
+use panelui::elements::new_scrollable::{NewScrollable, ScrollableAppearance, SingleAxisConfig};
+use panelui::elements::{
     Align, AnchorPair, ChildAnchor, ChildView, ConstrainedBox, Container, CornerRadius,
     CrossAxisAlignment, Element, Empty, Fill as ElementFill, Flex, Hoverable, MainAxisAlignment,
     MainAxisSize, MouseStateHandle, OffsetPositioning, OffsetType, ParentAnchor, ParentElement,
     ParentOffsetBounds, PositionedElementOffsetBounds, PositioningAxis, Radius, SavePosition,
     ScrollbarWidth, Stack, Text, XAxisAnchor, YAxisAnchor, DEFAULT_UI_LINE_HEIGHT_RATIO,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::platform::{Cursor, LineStyle};
-use cuteui::text_layout::{
+use panelui::fonts::{Properties, Weight};
+use panelui::platform::{Cursor, LineStyle};
+use panelui::text_layout::{
     ClipConfig, ClipDirection, ClipStyle, StyleAndFont, TextStyle, DEFAULT_TOP_BOTTOM_RATIO,
 };
-use cuteui::{
+use panelui::{
     AppContext, Entity, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle,
 };
@@ -83,7 +83,7 @@ const STATIC_PILL_LABEL_MAX_WIDTH: f32 = 110.;
 const STATIC_PILL_HORIZONTAL_PADDING_RIGHT: f32 = 10.;
 
 /// Stable palette used to color child agent avatars deterministically by name.
-fn pill_palette(theme: &CuteTheme) -> [ColorU; 6] {
+fn pill_palette(theme: &PanelTheme) -> [ColorU; 6] {
     [
         theme.ansi_fg_blue(),
         theme.ansi_fg_magenta(),
@@ -94,7 +94,7 @@ fn pill_palette(theme: &CuteTheme) -> [ColorU; 6] {
     ]
 }
 
-pub(crate) fn pill_avatar_color(name: &str, theme: &CuteTheme) -> ColorU {
+pub(crate) fn pill_avatar_color(name: &str, theme: &PanelTheme) -> ColorU {
     let palette = pill_palette(theme);
     let mut hasher = DefaultHasher::new();
     name.hash(&mut hasher);
@@ -148,7 +148,7 @@ pub(super) fn pill_secondary_sort_key(status_key: u8, last_modified_ms: Option<i
 /// surfaces.
 pub(crate) fn render_orchestrator_avatar_disc(
     size: f32,
-    theme: &CuteTheme,
+    theme: &PanelTheme,
     appearance: &Appearance,
 ) -> Box<dyn Element> {
     render_avatar_disc(
@@ -165,7 +165,7 @@ pub(crate) fn render_orchestrator_avatar_disc(
 pub(crate) fn render_agent_avatar_disc(
     name: &str,
     size: f32,
-    theme: &CuteTheme,
+    theme: &PanelTheme,
     appearance: &Appearance,
 ) -> Box<dyn Element> {
     render_avatar_disc(
@@ -1413,7 +1413,7 @@ fn render_hover_card(
     //
     // Use `dirs::home_dir()` (cross-platform: `$HOME` on unix,
     // `%USERPROFILE%` on Windows) to find the home prefix, then defer to
-    // the shared `cute_util::path::user_friendly_path` helper so the cwd
+    // the shared `panel_util::path::user_friendly_path` helper so the cwd
     // displays as `~/foo` regardless of OS — and matches the same
     // tilde-substitution behaviour used by the tab title, prompt header,
     // and pwd chip.
@@ -1425,7 +1425,7 @@ fn render_hover_card(
         .filter(|s| !s.is_empty())
         .map(|cwd| {
             Text::new(
-                cute_util::path::user_friendly_path(&cwd, home_dir_str).into_owned(),
+                panel_util::path::user_friendly_path(&cwd, home_dir_str).into_owned(),
                 appearance.ui_font_family(),
                 appearance.monospace_font_size() - 1.,
             )
@@ -1554,7 +1554,7 @@ fn render_hover_card(
         .with_padding_top(HOVER_CARD_VERTICAL_PADDING)
         .with_padding_bottom(HOVER_CARD_VERTICAL_PADDING)
         .with_background(bg)
-        .with_border(cuteui::elements::Border::all(1.).with_border_fill(outline))
+        .with_border(panelui::elements::Border::all(1.).with_border_fill(outline))
         .with_corner_radius(CornerRadius::with_all(Radius::Pixels(8.)))
         .finish();
 
@@ -1572,11 +1572,11 @@ fn render_hover_card(
 /// the card and the side panel can't drift.
 fn render_status_badge(
     status: &ConversationStatus,
-    theme: &CuteTheme,
+    theme: &PanelTheme,
     appearance: &Appearance,
 ) -> Box<dyn Element> {
     let (icon, color) = status.status_icon_and_color(theme, StatusColorStyle::Standard);
-    let icon_el = ConstrainedBox::new(icon.to_cuteui_icon(color.into()).finish())
+    let icon_el = ConstrainedBox::new(icon.to_panelui_icon(color.into()).finish())
         .with_width(12.)
         .with_height(12.)
         .finish();
@@ -1618,10 +1618,10 @@ fn render_chip(
     label: String,
     icon_color: ColorU,
     text_color: ColorU,
-    theme: &CuteTheme,
+    theme: &PanelTheme,
     appearance: &Appearance,
 ) -> Box<dyn Element> {
-    let icon_el = ConstrainedBox::new(icon.to_cuteui_icon(icon_color.into()).finish())
+    let icon_el = ConstrainedBox::new(icon.to_panelui_icon(icon_color.into()).finish())
         .with_width(12.)
         .with_height(12.)
         .finish();
@@ -1694,7 +1694,7 @@ fn render_pin_glyph_centered(is_pinned: bool, icon_color: ColorU) -> Box<dyn Ele
         Icon::Pin
     };
     let glyph: Box<dyn Element> =
-        ConstrainedBox::new(icon_variant.to_cuteui_icon(icon_color.into()).finish())
+        ConstrainedBox::new(icon_variant.to_panelui_icon(icon_color.into()).finish())
             .with_width(PILL_ICON_SIZE)
             .with_height(PILL_ICON_SIZE)
             .finish();
@@ -1724,7 +1724,7 @@ fn render_pill(
     overflow_mouse_state: MouseStateHandle,
     pin_button_mouse_state: MouseStateHandle,
     menu_is_open_for_this: bool,
-    self_terminal_view_id: cuteui::EntityId,
+    self_terminal_view_id: panelui::EntityId,
     app: &AppContext,
 ) -> Box<dyn Element> {
     let appearance = Appearance::as_ref(app);
@@ -1766,7 +1766,7 @@ fn render_pill(
     let pill_text_color = internal_colors::fg_overlay_6(theme).into_solid();
 
     // `Hoverable::new`'s build closure is `FnOnce` (see
-    // `crates/cuteui_core/src/elements/hoverable.rs`). We can therefore move
+    // `crates/panelui_core/src/elements/hoverable.rs`). We can therefore move
     // `label` into the closure by value rather than cloning it on every
     // build.
     let pill_body = Hoverable::new(mouse_state, move |hover_state| {
@@ -2038,7 +2038,7 @@ fn render_overflow_button(
     mouse_state: MouseStateHandle,
     conversation_id: AIConversationId,
     text_color: Fill,
-    theme: &CuteTheme,
+    theme: &PanelTheme,
 ) -> Box<dyn Element> {
     let button = Hoverable::new(mouse_state, move |hover_state| {
         // The button's own surface gets a subtle filled background when
@@ -2049,7 +2049,7 @@ fn render_overflow_button(
         } else {
             None
         };
-        let icon = ConstrainedBox::new(Icon::DotsVertical.to_cuteui_icon(text_color).finish())
+        let icon = ConstrainedBox::new(Icon::DotsVertical.to_panelui_icon(text_color).finish())
             .with_width(PILL_ICON_SIZE)
             .with_height(PILL_ICON_SIZE)
             .finish();
@@ -2094,7 +2094,7 @@ fn render_avatar_with_status_overlay(
     status: ConversationStatus,
     is_remote_child: bool,
     pill_background: ColorU,
-    theme: &CuteTheme,
+    theme: &PanelTheme,
     appearance: &Appearance,
 ) -> Box<dyn Element> {
     // Top-left anchor inside the helper's `total_size` box so the disc sits
@@ -2118,7 +2118,7 @@ fn render_avatar_with_status_overlay(
         theme,
         // Cutout ring color for the local badge; ignored by the cloud path.
         pill_background.into(),
-        None, // Cute: No animation for pill bar
+        None, // Panel: No animation for pill bar
     );
     // Bottom-anchor the lockup in the pill so the badge BR sits flush with
     // the pill's bottom edge (matches Figma).
@@ -2142,7 +2142,7 @@ fn render_avatar_disc(
     avatar_color: ColorU,
     glyph: AvatarGlyph,
     size: f32,
-    _theme: &CuteTheme,
+    _theme: &PanelTheme,
     appearance: &Appearance,
 ) -> Box<dyn Element> {
     let disc = ConstrainedBox::new(
@@ -2177,7 +2177,7 @@ fn render_avatar_disc(
             } else {
                 Fill::Solid(ColorU::white())
             };
-            ConstrainedBox::new(icon.to_cuteui_icon(glyph_color).finish())
+            ConstrainedBox::new(icon.to_panelui_icon(glyph_color).finish())
                 .with_width(glyph_size)
                 .with_height(glyph_size)
                 .finish()

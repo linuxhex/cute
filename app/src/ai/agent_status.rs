@@ -1,7 +1,7 @@
 //! 会话状态的**单一取数源**：横排页签、竖排页签、以及后续的灵动岛都必须走这里。
 //!
 //! 为什么要单点：`app/src/tab.rs` 的页签指示器曾经只读 `BlocklistAIHistoryModel`
-//! （只覆盖 Cute 托管会话），于是终端里手敲 `claude`/`qoder` 这类**外部 CLI agent**
+//! （只覆盖 Panel 托管会话），于是终端里手敲 `claude`/`qoder` 这类**外部 CLI agent**
 //! 永远解析不出状态，运行中的点环整块消失（回归根因）。而竖排页签的
 //! `summary_conversation_status_for_terminal` 早已是正确的取数顺序。两处各写一份
 //! 就会漂移，所以把那份正确实现提到这里，两边都调。
@@ -15,7 +15,7 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use cuteui::{AppContext, Entity, EntityId, ModelContext, SingletonEntity};
+use panelui::{AppContext, Entity, EntityId, ModelContext, SingletonEntity};
 
 use crate::ai::agent::conversation::ConversationStatus;
 use crate::ai::blocklist::{BlocklistAIHistoryEvent, BlocklistAIHistoryModel, ConversationStatusUpdate};
@@ -36,7 +36,7 @@ pub struct AgentCapability {
     pub rich_status: bool,
     /// 有 session handler 但上报不全（codex：所有事件都成 `Stop`，故只有"完成"可信）。
     pub has_handler: bool,
-    /// Cute 自己托管的会话或云端任务。
+    /// Panel 自己托管的会话或云端任务。
     pub hosted: bool,
     /// 存在 CLI session 但没有任何 handler（仅靠启动命令探测到 agent 在跑）。
     pub command_detected: bool,
@@ -283,7 +283,7 @@ fn resolve_view_with(terminal_view: &TerminalView, app: &AppContext) -> Resolved
         }
     }
 
-    // 2. Cute 托管会话 / ambient / 云端任务
+    // 2. Panel 托管会话 / ambient / 云端任务
     let is_ambient = terminal_view.is_ambient_agent_session(app);
     let has_conversation = terminal_view.selected_conversation_display_title(app).is_some();
     if has_conversation || is_ambient {
@@ -582,7 +582,7 @@ pub fn resolve_tab_status(pane_group: &PaneGroup, app: &AppContext) -> TabAgentS
 /// 最可靠。
 #[derive(Copy, Clone, Debug)]
 pub struct IslandTarget {
-    pub window_id: cuteui::WindowId,
+    pub window_id: panelui::WindowId,
     /// 该页签（pane group）的稳定键，与 [`IslandItem::key`] 是同一个 EntityId。
     pub pane_group_id: EntityId,
     /// 具体那个 pane：状态可能来自**非聚焦** pane 里跑的 agent（聚合会扫全部 pane），
@@ -599,7 +599,7 @@ pub struct IslandItem {
     pub status: TabAgentStatus,
     /// 该会话所属 agent 的品牌图标（Claude 日芒 / Qoder / 终端…）。取不到（无授权素材的
     /// agent、或头像类）为 `None`，岛退化为只显示状态图形。
-    pub agent_icon: Option<cute_core::ui::icons::Icon>,
+    pub agent_icon: Option<panel_core::ui::icons::Icon>,
     /// 点这一条要跳去的位置；`None` = 没有对应的真实面板（自检 demo 的合成条目），
     /// 岛据此让该行**不可点**，避免跳去一个不存在的位置。
     pub target: Option<IslandTarget>,
@@ -610,7 +610,7 @@ pub struct IslandItem {
 pub fn agent_identity_icon(
     pane_group: &PaneGroup,
     app: &AppContext,
-) -> Option<cute_core::ui::icons::Icon> {
+) -> Option<panel_core::ui::icons::Icon> {
     use crate::ui_components::agent_icon::terminal_view_agent_icon_variant;
     use crate::ui_components::icon_with_status::identity_glyph;
 
@@ -698,7 +698,7 @@ fn classify_block(terminal_view: &TerminalView, pin: &ProbeBlockRef) -> (ProbeLi
     //   块状不能证明任何事。
     let integration_ok = block.is_bootstrapped();
     // 条件③：块种类必须能代表前台命令。恢复出来的历史块（重启/快照）、后台输出块、
-    //   Cute 自己插的静态块都不反映当前前台 agent 的进程状态。
+    //   Panel 自己插的静态块都不反映当前前台 agent 的进程状态。
     let kind_ok = !block.is_restored() && !block.is_background() && !block.is_static();
     // 条件④：块身份与会话一致。防块被复用/合并后 id 仍命中但内容已换成别的命令——
     //   那就不是在说本会话了，一律不认。
@@ -778,7 +778,7 @@ fn island_title_matching_tab(
     {
         return custom;
     }
-    let vertical = cute_core::features::FeatureFlag::VerticalTabs.is_enabled()
+    let vertical = panel_core::features::FeatureFlag::VerticalTabs.is_enabled()
         && *TabSettings::as_ref(app).use_vertical_tabs;
     if vertical {
         let view = pane_group

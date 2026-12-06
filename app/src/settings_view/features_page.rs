@@ -4,22 +4,22 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use ::settings::{Setting, ToggleableSetting};
-use cute_core::channel::ChannelState;
-use cute_core::semantic_selection::{
+use panel_core::channel::ChannelState;
+use panel_core::semantic_selection::{
     SemanticSelection, SemanticSelectionChangedEvent, SmartSelectEnabled,
 };
-use cuteui::elements::{
+use panelui::elements::{
     Align, Border, ChildView, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Dismiss,
     DispatchEventResult, Element, Empty, EventHandler, Fill, Flex, Hoverable, MainAxisAlignment,
     MainAxisSize, MouseState, MouseStateHandle, ParentElement, Radius, Shrinkable, Text,
 };
-use cuteui::keymap::{ContextPredicate, FixedBinding, Keystroke};
-use cuteui::platform::{Cursor, GraphicsBackend};
-use cuteui::rendering::GPUPowerPreference;
-use cuteui::ui_components::button::ButtonVariant;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::ui_components::switch::SwitchStateHandle;
-use cuteui::{
+use panelui::keymap::{ContextPredicate, FixedBinding, Keystroke};
+use panelui::platform::{Cursor, GraphicsBackend};
+use panelui::rendering::GPUPowerPreference;
+use panelui::ui_components::button::ButtonVariant;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::ui_components::switch::SwitchStateHandle;
+use panelui::{
     Action, AppContext, DisplayIdx, Entity, EventContext, ModelHandle, SingletonEntity, Tracked,
     TypedActionView, View, ViewContext, ViewHandle, WindowId,
 };
@@ -28,7 +28,7 @@ use strum::IntoEnumIterator;
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 use {
     crate::settings::ForceX11, crate::settings::LinuxAppConfiguration,
-    cuteui::platform::linux::windowing_system_is_customizable,
+    panelui::platform::linux::windowing_system_is_customizable,
 };
 
 use super::keybindings::KeyBindingModifyingState;
@@ -98,7 +98,7 @@ use crate::terminal::settings::{
 };
 use crate::terminal::{BlockListSettings, SnackbarEnabled};
 use crate::undo_close::UndoCloseSettings;
-use crate::user_config::{CuteConfig, CuteConfigUpdateEvent};
+use crate::user_config::{PanelConfig, PanelConfigUpdateEvent};
 use crate::util::bindings::{
     keybinding_name_to_display_string, reset_keybinding_to_default, set_custom_keybinding,
 };
@@ -122,7 +122,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
     context: &ContextPredicate,
     builder: fn(SettingsAction) -> T,
 ) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     // Add all of the toggle settings from the Features Page that you want to show up on the Command Palette here.
     let mut toggle_binding_pairs = vec![
@@ -301,7 +301,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
 
     if !FeatureFlag::SSHTmuxWrapper.is_enabled() {
         toggle_binding_pairs.push(ToggleSettingActionPair::new(
-            "Cute SSH wrapper",
+            "Panel SSH wrapper",
             builder(SettingsAction::FeaturesPageToggle(
                 #[allow(deprecated)]
                 FeaturesPageAction::ToggleSshWrapper,
@@ -704,13 +704,13 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
         id!("Workspace"),
     )]);
 
-    if DefaultTerminal::can_cute_become_default() {
+    if DefaultTerminal::can_panel_become_default() {
         app.register_fixed_bindings([FixedBinding::empty(
-            "Make Cute the default terminal",
+            "Make Panel the default terminal",
             builder(SettingsAction::FeaturesPageToggle(
-                FeaturesPageAction::MakeCuteDefaultTerminal,
+                FeaturesPageAction::MakePanelDefaultTerminal,
             )),
-            context.to_owned() & !id!(flags::CUTE_IS_DEFAULT_TERMINAL),
+            context.to_owned() & !id!(flags::PANEL_IS_DEFAULT_TERMINAL),
         )]);
     }
 }
@@ -798,7 +798,7 @@ pub enum FeaturesPageAction {
     ToggleAutoOpenCodeReviewPane,
     ToggleShowTerminalInputMessageLine,
     ToggleAgentInAppNotifications,
-    MakeCuteDefaultTerminal,
+    MakePanelDefaultTerminal,
     SetCodeEditorLineNumberMode(CodeEditorLineNumberMode),
 }
 
@@ -1540,7 +1540,7 @@ impl TypedActionView for FeaturesPageView {
                 self.force_x11_changed = true;
                 // This is a workaround to make sure the user sees the new text that is added to the description after changing the setting.
                 // Without scrolling, the new description text gets cut off.
-                self.page.scroll_by(cuteui::units::Pixels::new(40.));
+                self.page.scroll_by(panelui::units::Pixels::new(40.));
                 ctx.notify();
             }
             ToggleQuitOnLastWindowClosed => {
@@ -1600,9 +1600,9 @@ impl TypedActionView for FeaturesPageView {
                     }
                 }
             }
-            MakeCuteDefaultTerminal => {
+            MakePanelDefaultTerminal => {
                 DefaultTerminal::handle(ctx).update(ctx, |default_terminal, ctx| {
-                    default_terminal.make_cute_default(ctx);
+                    default_terminal.make_panel_default(ctx);
                 });
             }
             SetCodeEditorLineNumberMode(mode) => {
@@ -1655,7 +1655,7 @@ impl FeaturesPageView {
 
         ctx.subscribe_to_model(&SelectionSettings::handle(ctx), |_, _, _, ctx| ctx.notify());
 
-        // TODO(CORE-3029): Remove when we launch the new SSH Cuteification.
+        // TODO(CORE-3029): Remove when we launch the new SSH Panelification.
         ctx.subscribe_to_model(&SshSettings::handle(ctx), |_, _, _, ctx| ctx.notify());
         ctx.subscribe_to_model(&AltScreenReporting::handle(ctx), |_, _, _, ctx| {
             ctx.notify()
@@ -1857,8 +1857,8 @@ impl FeaturesPageView {
         let default_session_mode_dropdown = ctx.add_typed_action_view(FilterableDropdown::new);
         Self::update_default_session_mode_dropdown(default_session_mode_dropdown.clone(), ctx);
 
-        ctx.subscribe_to_model(&CuteConfig::handle(ctx), |me, _, event, ctx| {
-            if matches!(event, CuteConfigUpdateEvent::TabConfigs) {
+        ctx.subscribe_to_model(&PanelConfig::handle(ctx), |me, _, event, ctx| {
+            if matches!(event, PanelConfigUpdateEvent::TabConfigs) {
                 Self::update_default_session_mode_dropdown(
                     me.default_session_mode_dropdown.clone(),
                     ctx,
@@ -2175,7 +2175,7 @@ impl FeaturesPageView {
 
         #[cfg(feature = "local_fs")]
         {
-            if !FeatureFlag::OpenCuteNewSettingsModes.is_enabled() {
+            if !FeatureFlag::OpenPanelNewSettingsModes.is_enabled() {
                 let external_editor_settings =
                     crate::util::file::external_editor::EditorSettings::as_ref(ctx);
                 if external_editor_settings
@@ -2217,12 +2217,12 @@ impl FeaturesPageView {
         }
 
         if FeatureFlag::AutoOpenCodeReviewPane.is_enabled()
-            && !FeatureFlag::OpenCuteNewSettingsModes.is_enabled()
+            && !FeatureFlag::OpenPanelNewSettingsModes.is_enabled()
         {
             general_widgets.push(Box::new(AutoOpenCodeReviewPaneWidget::default()));
         }
 
-        if DefaultTerminal::can_cute_become_default() {
+        if DefaultTerminal::can_panel_become_default() {
             general_widgets.push(Box::new(DefaultTerminalWidget::default()));
         }
 
@@ -3092,7 +3092,7 @@ impl FeaturesPageView {
                     .collect();
 
                 // Append each loaded tab config
-                let tab_configs = CuteConfig::as_ref(ctx).tab_configs().to_vec();
+                let tab_configs = PanelConfig::as_ref(ctx).tab_configs().to_vec();
                 for config in &tab_configs {
                     if let Some(path) = &config.source_path {
                         items.push(DropdownItem::new(
@@ -3790,7 +3790,7 @@ impl SettingsPageMeta for FeaturesPageView {
     }
 
     fn on_page_selected(&mut self, _: bool, ctx: &mut ViewContext<Self>) {
-        // On MacOS, we rely on [`cuteui::platform::AppCallbacks::on_screen_changed`] to update and
+        // On MacOS, we rely on [`panelui::platform::AppCallbacks::on_screen_changed`] to update and
         // notify on the [`DisplayCount`] model. However, no mechanism exists on Linux to trigger
         // that callback. As a workaround, we check for updates here where quake mode is
         // configured.
@@ -4264,9 +4264,9 @@ impl SettingsWidget for LoginItemWidget {
         let general_settings = GeneralSettings::as_ref(app);
         let ui_builder = appearance.ui_builder();
         #[cfg(target_os = "macos")]
-        let label = "Start Cute at login (requires macOS 13+)";
+        let label = "Start Panel at login (requires macOS 13+)";
         #[cfg(not(target_os = "macos"))]
-        let label = "Start Cute at login";
+        let label = "Start Panel at login";
         render_body_item::<FeaturesPageAction>(
             label.into(),
             None,
@@ -4483,7 +4483,7 @@ impl SettingsWidget for DefaultTerminalWidget {
     type View = FeaturesPageView;
 
     fn search_terms(&self) -> &str {
-        "cute default terminal application"
+        "panel default terminal application"
     }
 
     fn render(
@@ -4494,9 +4494,9 @@ impl SettingsWidget for DefaultTerminalWidget {
     ) -> Box<dyn Element> {
         let ui_builder = appearance.ui_builder();
         let default_terminal = DefaultTerminal::as_ref(app);
-        if default_terminal.is_cute_default() {
+        if default_terminal.is_panel_default() {
             ui_builder
-                .wrappable_text("Cute is the default terminal", true)
+                .wrappable_text("Panel is the default terminal", true)
                 .with_style(UiComponentStyles {
                     font_color: Some(appearance.theme().disabled_ui_text_color().into()),
                     margin: Some(Coords::default().bottom(16.)),
@@ -4507,10 +4507,10 @@ impl SettingsWidget for DefaultTerminalWidget {
         } else {
             ui_builder
                 .link(
-                    "Make Cute the default terminal".to_string(),
+                    "Make Panel the default terminal".to_string(),
                     None,
                     Some(Box::new(|ctx| {
-                        ctx.dispatch_typed_action(FeaturesPageAction::MakeCuteDefaultTerminal);
+                        ctx.dispatch_typed_action(FeaturesPageAction::MakePanelDefaultTerminal);
                     })),
                     self.link_state.clone(),
                 )
@@ -4600,11 +4600,11 @@ impl SettingsWidget for SSHWrapperWidget {
     ) -> Box<dyn Element> {
         let ui_builder = appearance.ui_builder();
         render_body_item::<FeaturesPageAction>(
-            "Cute SSH Wrapper".into(),
+            "Panel SSH Wrapper".into(),
             Some(AdditionalInfo {
                 mouse_state: self.additional_info_link.clone(),
                 on_click_action: Some(FeaturesPageAction::OpenUrl(
-                    "https://localhost/terminal/cuteify/ssh-legacy#implementation".into(),
+                    "https://localhost/terminal/panelify/ssh-legacy#implementation".into(),
                 )),
                 secondary_text: if view.ssh_wrapper_toggled {
                     Some("This change will take effect in new sessions".to_string())
@@ -4661,7 +4661,7 @@ impl SettingsWidget for DesktopNotificationsWidget {
         let ui_builder = appearance.ui_builder();
         let mut column = Flex::column();
         column.add_child(render_body_item::<FeaturesPageAction>(
-            "Receive desktop notifications from Cute".into(),
+            "Receive desktop notifications from Panel".into(),
             Some(AdditionalInfo {
                 mouse_state: self.additional_info_link.clone(),
                 on_click_action: Some(FeaturesPageAction::OpenUrl(NOTIFICATIONS_DOCS_URL.into())),
@@ -6866,17 +6866,17 @@ impl SettingsWidget for WindowSystemWidget {
                     may be blurry if your Wayland compositor is using fraction scaling (ex: 125%)."
                 .to_string();
         if view.force_x11_changed {
-            secondary_text.push_str("\n\nRestart Cute for changes to take effect.");
+            secondary_text.push_str("\n\nRestart Panel for changes to take effect.");
         }
-        let cute_theme = appearance.theme();
+        let panel_theme = appearance.theme();
         children.add_child(
             appearance
                 .ui_builder()
                 .wrappable_text(secondary_text, true)
                 .with_style(UiComponentStyles {
                     font_color: Some(
-                        cute_theme
-                            .sub_text_color(cute_theme.background())
+                        panel_theme
+                            .sub_text_color(panel_theme.background())
                             .into_solid(),
                     ),
                     ..Default::default()

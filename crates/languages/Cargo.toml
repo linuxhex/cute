@@ -1,7 +1,7 @@
 [package]
 name = "languages"
 edition = "2021"
-authors = ["Cute Team <dev@cute.dev>"]
+authors = ["Panel Team <dev@panel.dev>"]
 publish.workspace = true
 license.workspace = true
 
@@ -11,5 +11,5 @@ serde_yaml.workspace = true
 rust-embed.workspace = true
 arborium.workspace = true
 lazy_static.workspace = true
-cute_editor = { path = "../editor" }
-cute_util.workspace = true
+panel_editor = { path = "../editor" }
+panel_util.workspace = true

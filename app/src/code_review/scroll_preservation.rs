@@ -1,9 +1,9 @@
-use cute_core::features::FeatureFlag;
-use cuteui::elements::ScrollOffset;
-use cuteui::units::Pixels;
+use panel_core::features::FeatureFlag;
+use panelui::elements::ScrollOffset;
+use panelui::units::Pixels;
 #[cfg(not(target_family = "wasm"))]
-use cuteui::{AppContext, WeakViewHandle};
-use cuteui::{ViewContext, ViewHandle};
+use panelui::{AppContext, WeakViewHandle};
+use panelui::{ViewContext, ViewHandle};
 
 #[cfg(not(target_family = "wasm"))]
 use super::FILE_HEADER_HEIGHT;

@@ -2,15 +2,15 @@ use std::collections::HashMap;
 use std::default::Default;
 use std::sync::Arc;
 
-use cute_core::ui::appearance::Appearance;
-use cuteui::elements::{
+use panel_core::ui::appearance::Appearance;
+use panelui::elements::{
     ChildAnchor, Empty, OffsetPositioning, PositionedElementAnchor, PositionedElementOffsetBounds,
 };
-use cuteui::fonts::Weight;
-use cuteui::keymap::FixedBinding;
-use cuteui::presenter::ChildView;
-use cuteui::ui_components::components::{Coords, UiComponentStyles};
-use cuteui::{
+use panelui::fonts::Weight;
+use panelui::keymap::FixedBinding;
+use panelui::presenter::ChildView;
+use panelui::ui_components::components::{Coords, UiComponentStyles};
+use panelui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
 use pathfinder_geometry::vector::vec2f;
@@ -63,7 +63,7 @@ pub enum SuggestedAgentModeWorkflowModalEvent {
 }
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
     // 删除：UserWorkspaces 导入已禁用，云端功能已移除
     // use crate::UserWorkspaces;
 

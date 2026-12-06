@@ -1,7 +1,7 @@
-use cute_cli::integration::{CreateIntegrationArgs, IntegrationCommand, UpdateIntegrationArgs};
-use cute_cli::GlobalOptions;
-use cuteui::platform::TerminationMode;
-use cuteui::{AppContext, ModelContext, SingletonEntity};
+use panel_cli::integration::{CreateIntegrationArgs, IntegrationCommand, UpdateIntegrationArgs};
+use panel_cli::GlobalOptions;
+use panelui::platform::TerminationMode;
+use panelui::{AppContext, ModelContext, SingletonEntity};
 
 use super::common::{EnvironmentChoice, ResolveConfigurationError};
 
@@ -40,8 +40,8 @@ impl IntegrationCommandRunner {
 
     fn create(&self, args: CreateIntegrationArgs, ctx: &mut ModelContext<Self>) {
         let refresh_future = super::common::refresh_workspace_metadata(ctx);
-        // let cute_drive_sync_future = super::common::refresh_cute_drive(ctx);
-        // let setup_future = future::try_join(refresh_future, cute_drive_sync_future);
+        // let panel_drive_sync_future = super::common::refresh_panel_drive(ctx);
+        // let setup_future = future::try_join(refresh_future, panel_drive_sync_future);
         let setup_future = refresh_future; // Simplified: use only workspace metadata refresh
 
         ctx.spawn(setup_future, move |runner, setup_result, ctx| {
@@ -191,8 +191,8 @@ impl IntegrationCommandRunner {
 
     fn update(&self, args: UpdateIntegrationArgs, ctx: &mut ModelContext<Self>) {
         let refresh_future = super::common::refresh_workspace_metadata(ctx);
-        // let cute_drive_sync_future = super::common::refresh_cute_drive(ctx);
-        // let setup_future = future::try_join(refresh_future, cute_drive_sync_future);
+        // let panel_drive_sync_future = super::common::refresh_panel_drive(ctx);
+        // let setup_future = future::try_join(refresh_future, panel_drive_sync_future);
         let setup_future = refresh_future; // Simplified: use only workspace metadata refresh
 
         ctx.spawn(setup_future, move |runner, setup_result, ctx| {
@@ -334,7 +334,7 @@ impl IntegrationCommandRunner {
     }
 }
 
-impl cuteui::Entity for IntegrationCommandRunner {
+impl panelui::Entity for IntegrationCommandRunner {
     type Event = ();
 }
 impl SingletonEntity for IntegrationCommandRunner {}

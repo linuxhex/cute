@@ -6,10 +6,10 @@ pub struct ChipCommandLogEntry<'a> {
     pub chip_kind: &'a crate::context_chips::ContextChipKind,
     pub chip_title: &'a str,
     pub phase: PromptChipExecutionPhase,
-    pub shell_type: Option<cute_terminal::shell::ShellType>,
+    pub shell_type: Option<panel_terminal::shell::ShellType>,
     pub working_directory: Option<&'a str>,
     pub command: &'a str,
-    pub output: Option<&'a cute_completer::completer::CommandOutput>,
+    pub output: Option<&'a panel_completer::completer::CommandOutput>,
     pub timed_out: bool,
 }
 

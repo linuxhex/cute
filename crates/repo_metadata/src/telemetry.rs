@@ -1,7 +1,7 @@
 use serde_json::{json, Value};
 use strum_macros::{EnumDiscriminants, EnumIter};
-use cute_core::register_telemetry_event;
-use cute_core::telemetry::{EnablementState, TelemetryEvent, TelemetryEventDesc};
+use panel_core::register_telemetry_event;
+use panel_core::telemetry::{EnablementState, TelemetryEvent, TelemetryEventDesc};
 
 #[derive(Clone, EnumDiscriminants)]
 #[strum_discriminants(derive(EnumIter))]
@@ -37,7 +37,7 @@ impl TelemetryEvent for RepoMetadataTelemetryEvent {
     }
 
     fn event_descs() -> impl Iterator<Item = Box<dyn TelemetryEventDesc>> {
-        cute_core::telemetry::enum_events::<Self>()
+        panel_core::telemetry::enum_events::<Self>()
     }
 }
 

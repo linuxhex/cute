@@ -1,6 +1,6 @@
-use cuteui::elements::MouseStateHandle;
-use cuteui::notification::RequestPermissionsOutcome;
-use cuteui::Element;
+use panelui::elements::MouseStateHandle;
+use panelui::notification::RequestPermissionsOutcome;
+use panelui::Element;
 use serde::Serialize;
 
 use super::{
@@ -109,7 +109,7 @@ pub fn render_inline_notifications_discovery_banner(
                         learn_more_button,
                     ),
                     RequestPermissionsOutcome::PermissionsDenied => (
-                        "Cute was denied permissions to send you notifications.",
+                        "Panel was denied permissions to send you notifications.",
                         troubleshoot_button,
                     ),
                     RequestPermissionsOutcome::OtherError { .. } => (

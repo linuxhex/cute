@@ -1,5 +1,5 @@
-use cuteui::elements::{Element, Empty};
-use cuteui::{AppContext, Entity, TypedActionView, View, ViewContext};
+use panelui::elements::{Element, Empty};
+use panelui::{AppContext, Entity, TypedActionView, View, ViewContext};
 
 #[derive(Debug, Clone)]
 pub enum CreateEnvironmentModalEvent {

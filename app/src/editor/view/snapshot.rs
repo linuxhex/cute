@@ -7,15 +7,15 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Result;
-use cute_completer::completer::Description;
-use cuteui::fonts::{Cache as FontCache, FamilyId, Properties};
-use cuteui::platform::LineStyle;
-use cuteui::text::point::Point;
-use cuteui::text_layout::{
+use panel_completer::completer::Description;
+use panelui::fonts::{Cache as FontCache, FamilyId, Properties};
+use panelui::platform::LineStyle;
+use panelui::text::point::Point;
+use panelui::text_layout::{
     self, default_compute_baseline_position_fn, ClipConfig, ComputeBaselinePositionFn, LayoutCache,
     StyleAndFont, TextAlignment, TextStyle, DEFAULT_TOP_BOTTOM_RATIO,
 };
-use cuteui::{AppContext, EntityId, ModelHandle};
+use panelui::{AppContext, EntityId, ModelHandle};
 use instant::Instant;
 use parking_lot::Mutex;
 use pathfinder_geometry::vector::Vector2F;

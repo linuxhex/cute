@@ -1,9 +1,9 @@
-use cuteui::elements::{
+use panelui::elements::{
     AfterLayoutContext, AppContext, Element, EventContext, LayoutContext, PaintContext, Point,
     SizeConstraint,
 };
-use cuteui::event::DispatchedEvent;
-use cuteui::geometry::rect::RectF;
+use panelui::event::DispatchedEvent;
+use panelui::geometry::rect::RectF;
 use pathfinder_geometry::vector::{vec2f, Vector2F};
 
 use super::blockgrid_renderer::GridRenderParams;
@@ -44,7 +44,7 @@ impl BlockGridElement {
             block_grid: block_grid.clone(),
             block_grid_params: BlockGridParams {
                 grid_render_params: GridRenderParams {
-                    cute_theme: theme.clone(),
+                    panel_theme: theme.clone(),
                     font_family: appearance.monospace_font_family(),
                     font_size: appearance.monospace_font_size(),
                     font_weight: appearance.monospace_font_weight(),

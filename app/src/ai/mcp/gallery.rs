@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use chrono::DateTime;
-use cuteui::{Entity, ModelContext, SingletonEntity};
+use panelui::{Entity, ModelContext, SingletonEntity};
 use uuid::Uuid;
 
 use crate::ai::mcp::templatable::{GalleryData, JsonTemplate, TemplatableMCPServer};

@@ -1,7 +1,7 @@
-use cuteui::elements::{Container, CrossAxisAlignment, Flex, ParentElement, Shrinkable};
-use cuteui::presenter::ChildView;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::{Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle};
+use panelui::elements::{Container, CrossAxisAlignment, Flex, ParentElement, Shrinkable};
+use panelui::presenter::ChildView;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::{Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle};
 use itertools::Itertools;
 
 use crate::appearance::Appearance;
@@ -122,7 +122,7 @@ impl View for WorkingDirectoryView {
         "WorkingDirectoryView"
     }
 
-    fn render(&self, app: &cuteui::AppContext) -> Box<dyn cuteui::Element> {
+    fn render(&self, app: &panelui::AppContext) -> Box<dyn panelui::Element> {
         let appearance = Appearance::as_ref(app);
         let ui_builder = appearance.ui_builder();
 

@@ -1,10 +1,10 @@
 use std::path::PathBuf;
 
 use ::settings::ToggleableSetting;
-use cute_core::execution_mode::AppExecutionMode;
+use panel_core::execution_mode::AppExecutionMode;
 
-use cuteui::windowing::WindowManager;
-use cuteui::{AppContext, SingletonEntity, TypedActionView};
+use panelui::windowing::WindowManager;
+use panelui::{AppContext, SingletonEntity, TypedActionView};
 
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent::AIAgentExchangeId;
@@ -84,7 +84,7 @@ pub fn init_global_actions(app: &mut AppContext) {
     );
     app.add_global_action("workspace:open_repository", open_repository);
     app.add_global_action("app:undo_close", undo_close);
-    // Cute: app:maybe_log_out / app:log_out 已删除 - 本地版始终已登录
+    // Panel: app:maybe_log_out / app:log_out 已删除 - 本地版始终已登录
 }
 
 fn toggle_mouse_reporting(_: &(), ctx: &mut AppContext) {
@@ -172,7 +172,7 @@ fn undo_close(_: &(), ctx: &mut AppContext) {
     });
 }
 
-// Cute: trigger_maybe_log_out / trigger_log_out 已删除 - 本地版始终已登录
+// Panel: trigger_maybe_log_out / trigger_log_out 已删除 - 本地版始终已登录
 
 /// Dispatches an action to the active workspace, if one exists.
 fn dispatch_to_active_workspace(ctx: &mut AppContext, action: WorkspaceAction) {
@@ -227,4 +227,4 @@ fn summarize_ai_conversation(prompt: &Option<String>, ctx: &mut AppContext) {
     );
 }
 
-// Cute: trigger_log_out 已删除 - 本地版始终已登录
+// Panel: trigger_log_out 已删除 - 本地版始终已登录

@@ -1,11 +1,11 @@
 use std::ops::Range;
 
-use cuteui::elements::Point;
-use cuteui::event::DispatchedEvent;
-use cuteui::geometry::rect::RectF;
-use cuteui::geometry::vector::Vector2F;
-use cuteui::units::IntoPixels;
-use cuteui::{
+use panelui::elements::Point;
+use panelui::event::DispatchedEvent;
+use panelui::geometry::rect::RectF;
+use panelui::geometry::vector::Vector2F;
+use panelui::units::IntoPixels;
+use panelui::{
     AfterLayoutContext, AppContext, Element, EventContext, LayoutContext, ModelHandle,
     PaintContext, SizeConstraint, WeakViewHandle,
 };

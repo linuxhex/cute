@@ -87,7 +87,7 @@ pub struct GroupMessage {
 ## 实现步骤
 
 ### Phase 1: 核心数据结构（已完成部分）
-✅ `crates/cute_agent_group/src/lib.rs` - 已有基础模型
+✅ `crates/panel_agent_group/src/lib.rs` - 已有基础模型
 ✅ `app/src/pane_group/pane/agent_group_model.rs` - 运行时模型
 
 ### Phase 2: UI 实现（当前重点）
@@ -105,7 +105,7 @@ pub struct GroupMessage {
 
 ## 与 OpenBot 的对应关系
 
-| OpenBot 概念 | Cute 工作群对应 |
+| OpenBot 概念 | Panel 工作群对应 |
 |-------------|----------------|
 | Telegram Group | AgentGroup |
 | Bot Commands | 群内命令 (/assign, /status) |
@@ -115,9 +115,9 @@ pub struct GroupMessage {
 
 ## 关键差异
 
-1. **平台不同**：OpenBot 是外部 Telegram Bot，Cute 工作群是内部协作
-2. **交互方式**：OpenBot 通过 Telegram API，Cute 通过本地 UI
-3. **持久化**：OpenBot 可能用数据库，Cute 用本地 JSON
+1. **平台不同**：OpenBot 是外部 Telegram Bot，Panel 工作群是内部协作
+2. **交互方式**：OpenBot 通过 Telegram API，Panel 通过本地 UI
+3. **持久化**：OpenBot 可能用数据库，Panel 用本地 JSON
 
 ## 实施建议
 

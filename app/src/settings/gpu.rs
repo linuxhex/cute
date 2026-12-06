@@ -1,4 +1,4 @@
-use cuteui::platform::GraphicsBackend;
+use panelui::platform::GraphicsBackend;
 use settings::macros::define_settings_group;
 use settings::{SupportedPlatforms, SyncToCloud};
 

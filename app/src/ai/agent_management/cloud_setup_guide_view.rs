@@ -1,22 +1,22 @@
 use std::collections::HashMap;
 
-use cute_completer::signatures::CommandRegistry;
-use cute_completer::util::parse_current_commands_and_tokens;
-use cute_completer::ParsedTokensSnapshot;
-use cute_core::report_error;
-use cute_core::ui::theme::{AnsiColorIdentifier, AnsiColors};
-use cuteui::clipboard::ClipboardContent;
-use cuteui::elements::new_scrollable::{ClippedAxisConfiguration, DualAxisConfig, NewScrollable};
-use cuteui::elements::{
+use panel_completer::signatures::CommandRegistry;
+use panel_completer::util::parse_current_commands_and_tokens;
+use panel_completer::ParsedTokensSnapshot;
+use panel_core::report_error;
+use panel_core::ui::theme::{AnsiColorIdentifier, AnsiColors};
+use panelui::clipboard::ClipboardContent;
+use panelui::elements::new_scrollable::{ClippedAxisConfiguration, DualAxisConfig, NewScrollable};
+use panelui::elements::{
     Align, Border, ClippedScrollStateHandle, ConstrainedBox, Container, CornerRadius,
     CrossAxisAlignment, Element, Empty, Expanded, Flex, Highlight, HighlightedRange,
     MainAxisAlignment, MainAxisSize, MouseStateHandle, ParentElement, Radius, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::prelude::ChildView;
-use cuteui::text_layout::TextStyle;
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::{AppContext, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle};
+use panelui::fonts::{Properties, Weight};
+use panelui::prelude::ChildView;
+use panelui::text_layout::TextStyle;
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::{AppContext, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle};
 use serde::Serialize;
 use string_offset::CharCounter;
 
@@ -154,7 +154,7 @@ impl CloudSetupGuideView {
         header_container.add_child(title);
 
         let subtitle = Text::new(
-            "Start Oz cloud agents directly in Cute from an integration (Linear, Slack), with an event (GitHub, built-in schedule), or programmatically with the Oz SDK or CLI.",
+            "Start Oz cloud agents directly in Panel from an integration (Linear, Slack), with an event (GitHub, built-in schedule), or programmatically with the Oz SDK or CLI.",
             appearance.ui_font_family(),
             subtitle_font_size,
         )
@@ -289,7 +289,7 @@ impl CloudSetupGuideView {
     }
 
     /// Render a description that includes a link at the end
-    /// (e.g. "Use cute's environment setup command to have an agent help you through it. LINK[Visit docs]")
+    /// (e.g. "Use panel's environment setup command to have an agent help you through it. LINK[Visit docs]")
     fn render_description_with_link(
         prefix: &'static str,
         link_text: &'static str,
@@ -453,7 +453,7 @@ impl CloudSetupGuideView {
         .finish();
 
         let sub_description = Container::new(Self::render_description_with_link(
-            "Use Cute's environment setup command to have an agent help you through it. ",
+            "Use Panel's environment setup command to have an agent help you through it. ",
             "Visit docs",
             self.env_docs_link_mouse_state.clone(),
             SetupGuideDocs::Environment,
@@ -526,7 +526,7 @@ impl CloudSetupGuideView {
             .finish();
 
         let sub_description = Container::new(Self::render_description_with_link(
-            "Integrate Slack or Linear to assign Cute's Agent tasks with @Cute. ",
+            "Integrate Slack or Linear to assign Panel's Agent tasks with @Panel. ",
             "Visit docs",
             self.integration_docs_link_mouse_state.clone(),
             SetupGuideDocs::Integration,
@@ -618,7 +618,7 @@ impl View for CloudSetupGuideView {
             },
             theme.nonactive_ui_detail().into(),
             theme.active_ui_detail().into(),
-            cuteui::elements::Fill::None,
+            panelui::elements::Fill::None,
         )
         .finish();
 

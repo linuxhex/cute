@@ -14,8 +14,8 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 #[cfg(not(target_family = "wasm"))]
-use cuteui::ModelSpawner;
-use cuteui::{Entity, SingletonEntity};
+use panelui::ModelSpawner;
+use panelui::{Entity, SingletonEntity};
 #[cfg(not(target_family = "wasm"))]
 use diesel::SqliteConnection;
 use futures_util::stream::AbortHandle;
@@ -313,7 +313,7 @@ impl TemplatableMCPServerManager {
     pub fn get_active_file_based_servers(
         &self,
         cwd: &std::path::Path,
-        app: &cuteui::AppContext,
+        app: &panelui::AppContext,
     ) -> HashMap<Uuid, &TemplatableMCPServerInfo> {
         FileBasedMCPManager::as_ref(app)
             .get_servers_for_working_directory(cwd, app)

@@ -1,7 +1,7 @@
 //! Utilities for parsing unified diff hunks and extracting specific line content.
 
 use ai::agent::action::CommentSide;
-use cute_editor::render::model::LineCount;
+use panel_editor::render::model::LineCount;
 use num_traits::SaturatingSub;
 
 use crate::code::editor::line::EditorLineLocation;

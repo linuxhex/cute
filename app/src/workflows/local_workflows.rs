@@ -2,18 +2,21 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use cute_util::path::ShellFamily;
-use cute_workflows::workflows as global_workflows;
+use panel_util::path::ShellFamily;
+use panel_workflows::workflows as global_workflows;
 #[cfg(not(target_family = "wasm"))]
-use cuteui::platform::OperatingSystem;
-use cuteui::{AppContext, Entity, ModelContext, SingletonEntity};
+use panelui::platform::OperatingSystem;
+use panelui::{AppContext, Entity, ModelContext, SingletonEntity};
 
 use super::workflow::Workflow;
 use super::WorkflowSource;
 use crate::terminal::model::session::Session;
 #[cfg(feature = "local_fs")]
 use crate::user_config::load_workflows;
-use crate::user_config::CuteConfig;
+use crate::user_config::PanelConfig;
+
+/// Pre-rename project config directory name, read-only.
+pub const LEGACY_PROJECT_CONFIG_DIR: &str = ".cute";
 
 pub fn workflows_dir(base_dir: impl AsRef<Path>) -> PathBuf {
     base_dir.as_ref().join("workflows")
@@ -25,7 +28,7 @@ pub enum UseCache {
     No,
 }
 
-/// Singleton model that loads and caches local (non-CuteDrive) workflows.
+/// Singleton model that loads and caches local (non-PanelDrive) workflows.
 pub struct LocalWorkflows {
     app_workflows: Vec<Workflow>,
 
@@ -38,17 +41,17 @@ impl LocalWorkflows {
     pub fn new(_ctx: &mut ModelContext<Self>) -> Self {
         Self {
             app_workflows: app_workflows(),
-            global_workflows: global_workflows().into_iter().map(Workflow::from).collect(), // convert from public-facing Workflow type to cute-internal Workflow type
+            global_workflows: global_workflows().into_iter().map(Workflow::from).collect(), // convert from public-facing Workflow type to panel-internal Workflow type
             project_workflows: Default::default(),
         }
     }
 
-    /// Returns an iterator over hardcoded "application" workflows included in the Cute binary.
+    /// Returns an iterator over hardcoded "application" workflows included in the Panel binary.
     pub fn app_workflows(&self) -> impl Iterator<Item = &Workflow> {
         self.app_workflows.iter()
     }
 
-    /// Returns an iterator over the static set of workflows for 3rd party tools loaded from Cute's
+    /// Returns an iterator over the static set of workflows for 3rd party tools loaded from Panel's
     /// workflows GitHub repo.
     pub fn global_workflows(
         &self,
@@ -81,7 +84,7 @@ impl LocalWorkflows {
         })
     }
 
-    /// Returns an iterator over file-based workflows loaded from the `.cute/workflows` directory in
+    /// Returns an iterator over file-based workflows loaded from the `.panel/workflows` directory in
     /// the `working_directory`.
     ///
     /// The loaded workflows vector is cached.
@@ -135,7 +138,7 @@ impl LocalWorkflows {
                     .map(|workflow| (WorkflowSource::Project, workflow)),
             )
             .chain(
-                CuteConfig::as_ref(ctx)
+                PanelConfig::as_ref(ctx)
                     .local_user_workflows()
                     .iter()
                     .map(|workflow| (WorkflowSource::Local, workflow)),
@@ -176,15 +179,29 @@ fn app_workflows() -> Vec<Workflow> {
     }
 }
 
-/// Loads project-level workflows (if any) from the cute config directory in the current working
+/// Loads project-level workflows (if any) from the panel config directory in the current working
 /// directory.
 #[cfg(feature = "local_fs")]
 pub(super) fn load_project_workflows(path: &Path) -> Vec<Workflow> {
     match git2::Repository::discover(path) {
         Ok(repository) => repository.workdir().map_or(Vec::new(), |workdir| {
-            load_workflows(&workflows_dir(
-                workdir.join(cute_core::paths::CUTE_CONFIG_DIR),
-            ))
+            // Read both spellings: the project config directory lives inside
+            // the user's own repository, so the brand rename cannot migrate it.
+            // `.panel/workflows` is listed first so it wins on name collisions,
+            // and it is the only location any write path targets.
+            let primary = workflows_dir(workdir.join(panel_core::paths::PANEL_CONFIG_DIR));
+            let legacy = workflows_dir(workdir.join(LEGACY_PROJECT_CONFIG_DIR));
+            let mut workflows = load_workflows(&primary);
+            let seen: std::collections::HashSet<String> = workflows
+                .iter()
+                .map(|w| w.name().to_owned())
+                .collect();
+            workflows.extend(
+                load_workflows(&legacy)
+                    .into_iter()
+                    .filter(|w| !seen.contains(w.name())),
+            );
+            workflows
         }),
         Err(_) => Vec::new(),
     }
@@ -209,21 +226,21 @@ pub fn tail_command_for_shell(shell_family: ShellFamily, path: &PathBuf) -> Stri
 
 #[cfg(not(target_family = "wasm"))]
 pub fn prompt_chip_logging_workflow(shell_family: ShellFamily) -> Option<Workflow> {
-    if !cute_core::channel::ChannelState::enable_debug_features() {
+    if !panel_core::channel::ChannelState::enable_debug_features() {
         return None;
     }
     let log_file_path = crate::context_chips::logging::log_file_path()?;
     Some(Workflow::Command {
         name: "Tail prompt chip log".into(),
         command: tail_command_for_shell(shell_family, &log_file_path),
-        tags: vec!["cute".into(), "debug".into()],
+        tags: vec!["panel".into(), "debug".into()],
         description: Some(
             "Shows the diagnostic log of shell commands run by prompt context chips (dogfood only)"
                 .into(),
         ),
         arguments: vec![],
         source_url: None,
-        author: Some("Cute".into()),
+        author: Some("Panel".into()),
         author_url: None,
         shells: vec![],
         environment_variables: None,

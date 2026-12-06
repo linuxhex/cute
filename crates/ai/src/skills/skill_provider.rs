@@ -1,6 +1,6 @@
 //! Skill provider definitions and utilities.
 //!
-//! This module defines the supported skill providers (i.e. Agents, Claude, Codex, Cute) and their
+//! This module defines the supported skill providers (i.e. Agents, Claude, Codex, Panel) and their
 //! associated skills directory paths. It provides utilities for looking up providers
 //! from paths and vice versa.
 use std::path::{Path, PathBuf};
@@ -9,13 +9,13 @@ use std::sync::LazyLock;
 use dirs::home_dir;
 use serde::{Deserialize, Serialize};
 use strum_macros::{Display, EnumString, VariantNames};
-use cute_core::ui::color::CLAUDE_ORANGE;
-use cute_core::ui::icons::Icon;
-use cute_core::ui::theme::Fill;
-use cute_util::local_or_remote_path::LocalOrRemotePath;
-use cute_util::standardized_path::StandardizedPath;
+use panel_core::ui::color::CLAUDE_ORANGE;
+use panel_core::ui::icons::Icon;
+use panel_core::ui::theme::Fill;
+use panel_util::local_or_remote_path::LocalOrRemotePath;
+use panel_util::standardized_path::StandardizedPath;
 
-/// Represents a skill provider/origin (Agents, Claude, Codex, or Cute).
+/// Represents a skill provider/origin (Agents, Claude, Codex, or Panel).
 #[derive(
     Debug,
     Clone,
@@ -30,7 +30,7 @@ use cute_util::standardized_path::StandardizedPath;
     VariantNames,
 )]
 pub enum SkillProvider {
-    Cute,
+    Panel,
     Agents,
     Claude,
     Codex,
@@ -63,7 +63,7 @@ pub enum SkillScope {
     Home,
     /// Skills from a project directory (e.g., `./repo/.agents/skills`).
     Project,
-    /// Bundled skills distributed with Cute.
+    /// Bundled skills distributed with Panel.
     Bundled,
 }
 
@@ -83,11 +83,11 @@ impl SkillProvider {
             SkillProvider::Gemini => Icon::GeminiLogo,
             SkillProvider::Droid => Icon::DroidLogo,
             SkillProvider::OpenCode => Icon::OpenCodeLogo,
-            SkillProvider::Cute
+            SkillProvider::Panel
             | SkillProvider::Agents
             | SkillProvider::Cursor
             | SkillProvider::Copilot
-            | SkillProvider::Github => Icon::CuteLogoLight,
+            | SkillProvider::Github => Icon::PanelLogoLight,
         }
     }
 
@@ -110,7 +110,16 @@ pub static SKILL_PROVIDER_DEFINITIONS: LazyLock<Vec<SkillProviderDefinition>> =
                 skills_path: PathBuf::from(".agents").join("skills"),
             },
             SkillProviderDefinition {
-                provider: SkillProvider::Cute,
+                provider: SkillProvider::Panel,
+                skills_path: PathBuf::from(".panel").join("skills"),
+            },
+            // Dual *read* for the pre-rename project directory. `.panel/skills`
+            // above wins because every lookup in this module is
+            // first-match-wins on provider, and `.panel/skills` is the only
+            // location we ever write. This lives inside the user's own repo, so
+            // we cannot migrate it from here.
+            SkillProviderDefinition {
+                provider: SkillProvider::Panel,
                 skills_path: PathBuf::from(".cute").join("skills"),
             },
             SkillProviderDefinition {
@@ -159,8 +168,8 @@ pub fn provider_rank(provider: SkillProvider) -> usize {
 }
 
 pub fn home_skills_path(provider: SkillProvider) -> Option<PathBuf> {
-    if provider == SkillProvider::Cute {
-        return cute_core::paths::cute_home_skills_dir();
+    if provider == SkillProvider::Panel {
+        return panel_core::paths::panel_home_skills_dir();
     }
     let definition = SKILL_PROVIDER_DEFINITIONS
         .iter()
@@ -222,30 +231,30 @@ mod tests {
     use super::{
         get_provider_for_path, get_scope_for_path, home_skills_path, SkillProvider, SkillScope,
     };
-    use cute_util::host_id::HostId;
-    use cute_util::local_or_remote_path::LocalOrRemotePath;
-    use cute_util::remote_path::RemotePath;
-    use cute_util::standardized_path::StandardizedPath;
+    use panel_util::host_id::HostId;
+    use panel_util::local_or_remote_path::LocalOrRemotePath;
+    use panel_util::remote_path::RemotePath;
+    use panel_util::standardized_path::StandardizedPath;
 
     #[test]
-    fn cute_home_skills_path_uses_cute_home_path() {
+    fn panel_home_skills_path_uses_panel_home_path() {
         assert_eq!(
-            home_skills_path(SkillProvider::Cute),
-            cute_core::paths::cute_home_skills_dir()
+            home_skills_path(SkillProvider::Panel),
+            panel_core::paths::panel_home_skills_dir()
         );
     }
 
     #[test]
-    fn cute_home_skill_path_is_home_cute_skill() {
-        let Some(cute_home_skills_dir) = cute_core::paths::cute_home_skills_dir() else {
+    fn panel_home_skill_path_is_home_panel_skill() {
+        let Some(panel_home_skills_dir) = panel_core::paths::panel_home_skills_dir() else {
             eprintln!("Skipping test: home directory not available");
             return;
         };
-        let path = cute_home_skills_dir.join("my-skill").join("SKILL.md");
+        let path = panel_home_skills_dir.join("my-skill").join("SKILL.md");
 
         assert_eq!(
             get_provider_for_path(&LocalOrRemotePath::Local(path.clone())),
-            Some(SkillProvider::Cute)
+            Some(SkillProvider::Panel)
         );
         assert_eq!(get_scope_for_path(&path), SkillScope::Home);
     }

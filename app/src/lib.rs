@@ -10,6 +10,7 @@ mod app_services;
 mod app_state;
 mod auth;
 mod banner;
+mod brand_migration;
 #[cfg(feature = "openbot")]
 pub mod bot;
 mod chip_configurator;
@@ -22,7 +23,7 @@ mod completer;
 mod context_chips;
 #[cfg(enable_crash_recovery)]
 mod crash_recovery;
-mod cute_managed_paths_watcher;
+mod panel_managed_paths_watcher;
 mod debug_dump;
 mod default_terminal;
 mod download_method;
@@ -75,7 +76,7 @@ mod window_settings;
 
 // PLEASE DO NOT ADD MORE PUBLIC MODULES!
 //
-// Any modules which we make public outside of the `cute` crate lose dead code
+// Any modules which we make public outside of the `panel` crate lose dead code
 // checking support, as the compiler cannot make any assumptions about whether
 // or not the function/type is used by another crate that pulls in this one as
 // a dependency.
@@ -116,8 +117,8 @@ use auth::auth_state::{AuthState, AuthStateProvider};
 use code::editor_management::CodeManager;
 use code::opened_files::OpenedFilesModel;
 use code_review::GlobalCodeReviewModel;
-use cute_cli::agent::AgentCommand;
-use cute_cli::{CliCommand, GlobalOptions};
+use panel_cli::agent::AgentCommand;
+use panel_cli::{CliCommand, GlobalOptions};
 use quit_warning::UnsavedStateSummary;
 #[cfg(feature = "local_fs")]
 use repo_metadata::{
@@ -153,8 +154,8 @@ use anyhow::Context;
 use anyhow::{anyhow, Result};
 use appearance::{Appearance, AppearanceManager};
 use channel::ChannelState;
-pub use cute_core::errors::{report_error, report_if_error};
-use cute_core::execution_mode::{AppExecutionMode, ExecutionMode};
+pub use panel_core::errors::{report_error, report_if_error};
+use panel_core::execution_mode::{AppExecutionMode, ExecutionMode};
 use interval_timer::IntervalTimer;
 use itertools::Itertools;
 use server::server_api::ServerApiProvider;
@@ -163,18 +164,18 @@ use terminal::input;
 use terminal::session_settings::SessionSettings;
 use url::Url;
 // Re-export the debounce function to simplify imports.
-pub use cute_core::r#async::debounce;
-use cute_core::user_preferences::GetUserPreferences as _;
+pub use panel_core::r#async::debounce;
+use panel_core::user_preferences::GetUserPreferences as _;
 // Re-export the safe logging macros at the crate root level for backwards compatibility
-pub use cute_core::{safe_debug, safe_error, safe_info, safe_warn};
+pub use panel_core::{safe_debug, safe_error, safe_info, safe_warn};
 #[cfg(feature = "local_fs")]
-use cute_files::FileModel;
-use cute_logging::LogDestination;
-use cuteui::platform::app::ApproveTerminateResult;
-use cuteui::platform::TerminationMode;
-use cuteui::windowing::state::ApplicationStage;
-use cuteui::TestDriver;
-use cuteui::{App, AppContext, Event, SingletonEntity, WindowId};
+use panel_files::FileModel;
+use panel_logging::LogDestination;
+use panelui::platform::app::ApproveTerminateResult;
+use panelui::platform::TerminationMode;
+use panelui::windowing::state::ApplicationStage;
+use panelui::TestDriver;
+use panelui::{App, AppContext, Event, SingletonEntity, WindowId};
 use window_settings::WindowSettings;
 use workflows::manager::WorkflowManager;
 use workspace::sync_inputs::SyncedInputState;
@@ -206,18 +207,18 @@ pub use crate::local_storage_types::models::CloudFolder;
 pub use crate::local_storage_types::models::CloudFolderModel;
 pub use crate::local_storage_types::CloudObjectTypeAndId;
 pub use crate::local_storage_types::ContentEditability;
-pub use crate::local_storage_types::CuteDriveItem;
+pub use crate::local_storage_types::PanelDriveItem;
 pub use crate::local_storage_types::DriveIndexVariant;
 pub use crate::local_storage_types::IsSharedSessionCreator;
 pub use crate::local_storage_types::SharedSessionSource;
 pub use crate::local_storage_types::SharedSessionStatus;
 pub use crate::local_storage_types::UserWorkspaces;
 pub use crate::local_storage_types::UserWorkspacesEvent;
-// Cute: session-sharing-protocol已删除，SessionSourceType类型已在local_storage_types中定义
+// Panel: session-sharing-protocol已删除，SessionSourceType类型已在local_storage_types中定义
 pub use crate::local_storage_types::GenericStringObjectId;
 pub use crate::local_storage_types::NotebookId;
 pub use crate::local_storage_types::ObjectIdType;
-pub use crate::local_storage_types::OpenCuteDriveObjectSettings;
+pub use crate::local_storage_types::OpenPanelDriveObjectSettings;
 pub use crate::local_storage_types::SessionSourceType;
 pub use crate::local_storage_types::TeamMember;
 pub use crate::local_storage_types::UserProfile;
@@ -234,11 +235,11 @@ pub use crate::local_storage_types::model::actions::{
 pub use crate::local_storage_types::models::CloudNotebook;
 pub use crate::local_storage_types::models::CloudWorkflow;
 pub use crate::local_storage_types::{
-    CommandContext, CuteDriveItemId, PromptChipSnapshot, PromptGrid, RunningSessionSummary,
+    CommandContext, PanelDriveItemId, PromptChipSnapshot, PromptGrid, RunningSessionSummary,
     SessionNavigationData, SessionNavigationPromptElements, SessionSource, TabNavigationData,
 };
-pub use cute_server_client::cloud_object::CloudObjectSyncStatus;
-pub use cute_server_client::cloud_object::Owner;
+pub use panel_server_client::cloud_object::CloudObjectSyncStatus;
+pub use panel_server_client::cloud_object::Owner;
 
 use crate::gpu_state::GPUState;
 use crate::local_storage_types::keys::NotebookKeybindings;
@@ -267,10 +268,10 @@ use crate::terminal::cli_agent_sessions::CLIAgentSessionsModel;
 use crate::terminal::keys::TerminalKeybindings;
 use crate::terminal::resizable_data::ResizableData;
 
-use crate::cute_managed_paths_watcher::{ensure_cute_watch_roots_exist, CuteManagedPathsWatcher};
+use crate::panel_managed_paths_watcher::{ensure_panel_watch_roots_exist, PanelManagedPathsWatcher};
 use crate::terminal::{AudibleBell, CustomSecretRegexUpdater, History};
 use crate::undo_close::UndoCloseStack;
-use crate::user_config::CuteConfig;
+use crate::user_config::PanelConfig;
 use crate::util::bindings::is_binding_cross_platform;
 use crate::vim_registers::VimRegisters;
 use crate::workflows::local_workflows::LocalWorkflows;
@@ -279,7 +280,7 @@ use crate::workspace::{
 };
 
 /// Our embedded application assets.
-pub static ASSETS: cute_assets::Assets = cute_assets::Assets;
+pub static ASSETS: panel_assets::Assets = panel_assets::Assets;
 
 fn determine_agent_source(
     launch_mode: &LaunchMode,
@@ -298,20 +299,20 @@ fn determine_agent_source(
     }
 }
 
-/// Launch mode for how to start up Cute.
+/// Launch mode for how to start up Panel.
 #[allow(clippy::large_enum_variant)]
 pub enum LaunchMode {
     /// Run the regular GUI application.
     App {
-        args: cute_cli::AppArgs,
-        /// API key for server authentication, if provided via `--api-key` or `CUTE_API_KEY`.
+        args: panel_cli::AppArgs,
+        /// API key for server authentication, if provided via `--api-key` or `PANEL_API_KEY`.
         /// Only used on dogfood channels.
         api_key: Option<String>,
     },
 
-    /// Run the Cute command-line SDK.
+    /// Run the Panel command-line SDK.
     CommandLine {
-        command: cute_cli::CliCommand,
+        command: panel_cli::CliCommand,
         global_options: GlobalOptions,
         debug: bool,
         /// Whether this CLI invocation is running in a sandboxed environment.
@@ -327,11 +328,11 @@ pub enum LaunchMode {
 }
 
 impl LaunchMode {
-    fn args(&self) -> Cow<'_, cute_cli::AppArgs> {
+    fn args(&self) -> Cow<'_, panel_cli::AppArgs> {
         match self {
             LaunchMode::App { args, .. } => Cow::Borrowed(args),
             LaunchMode::CommandLine { .. } | LaunchMode::Test { .. } => {
-                Cow::Owned(cute_cli::AppArgs::default())
+                Cow::Owned(panel_cli::AppArgs::default())
             }
         }
     }
@@ -369,7 +370,7 @@ impl LaunchMode {
         }
     }
 
-    /// Returns `true` if Cute should run headlessly, without a visible UI.
+    /// Returns `true` if Panel should run headlessly, without a visible UI.
     fn is_headless(&self) -> bool {
         match self {
             LaunchMode::CommandLine { command, .. } => match command {
@@ -473,7 +474,7 @@ pub fn run() -> Result<()> {
     features::init_feature_flags();
 
     // Parse command-line arguments.
-    let args = cute_cli::Args::from_env();
+    let args = panel_cli::Args::from_env();
 
     // OSS version does not support server URL overrides.
 
@@ -481,11 +482,11 @@ pub fn run() -> Result<()> {
         #[cfg(windows)]
         if command.prints_to_stdout() {
             // We attach a console to ensure that all standard output gets printed correctly.
-            cute_util::windows::attach_to_parent_console();
+            panel_util::windows::attach_to_parent_console();
         }
         match command {
             #[cfg(all(feature = "local_tty", unix))]
-            cute_cli::Command::Worker(cute_cli::WorkerCommand::TerminalServer(args)) => {
+            panel_cli::Command::Worker(panel_cli::WorkerCommand::TerminalServer(args)) => {
                 // If we were asked to run as a terminal server (as opposed to the main
                 // GUI application), do so immediately.  Ideally, the terminal server would
                 // be a separate binary, but it's much easier to distribute a single binary,
@@ -495,19 +496,19 @@ pub fn run() -> Result<()> {
                 return Ok(());
             }
             #[cfg(feature = "local_tty")]
-            cute_cli::Command::Worker(cute_cli::WorkerCommand::MinidumpServer { socket_name }) => {
+            panel_cli::Command::Worker(panel_cli::WorkerCommand::MinidumpServer { socket_name }) => {
                 let _ = socket_name;
                 panic!("The minidump server is not supported on this platform");
             }
             #[cfg(not(target_family = "wasm"))]
-            cute_cli::Command::Worker(cute_cli::WorkerCommand::RipgrepSearch {
+            panel_cli::Command::Worker(panel_cli::WorkerCommand::RipgrepSearch {
                 parent,
                 ignore_case,
                 multiline,
                 pattern,
                 paths,
             }) => {
-                cute_ripgrep::search::run_search_subprocess(
+                panel_ripgrep::search::run_search_subprocess(
                     std::slice::from_ref(pattern),
                     paths.clone(),
                     *ignore_case,
@@ -518,20 +519,20 @@ pub fn run() -> Result<()> {
                 return Ok(());
             }
             #[cfg(not(any(feature = "local_tty", not(target_family = "wasm"))))]
-            cute_cli::Command::Worker(worker) => {
+            panel_cli::Command::Worker(worker) => {
                 // Need this case to handle platforms where there are no enum variants in
-                // cute_cli::WorkerCommand, as we still need to check Command::Worker.
+                // panel_cli::WorkerCommand, as we still need to check Command::Worker.
 
                 // On wasm, specifically, we should fail spectacularly if we get here.
                 #[cfg(target_family = "wasm")]
                 panic!("Worker process not supported on WASM: {worker:?}")
             }
-            cute_cli::Command::Completions { shell } => {
-                return cute_cli::completions::generate_to_stdout(*shell);
+            panel_cli::Command::Completions { shell } => {
+                return panel_cli::completions::generate_to_stdout(*shell);
             }
-            cute_cli::Command::CommandLine(cmd) => {
+            panel_cli::Command::CommandLine(cmd) => {
                 let (is_sandboxed, computer_use_override) = match cmd.as_ref() {
-                    cute_cli::CliCommand::Agent(cute_cli::agent::AgentCommand::Run(run_args)) => (
+                    panel_cli::CliCommand::Agent(panel_cli::agent::AgentCommand::Run(run_args)) => (
                         run_args.sandboxed,
                         run_args.computer_use.computer_use_override(),
                     ),
@@ -549,11 +550,11 @@ pub fn run() -> Result<()> {
                     computer_use_override,
                 });
             }
-            cute_cli::Command::DumpDebugInfo => {
+            panel_cli::Command::DumpDebugInfo => {
                 return debug_dump::run();
             }
             #[cfg(not(target_family = "wasm"))]
-            cute_cli::Command::PrintTelemetryEvents => {
+            panel_cli::Command::PrintTelemetryEvents => {
                 // Telemetry has been disabled
                 println!("Telemetry has been disabled in this build.");
                 return Ok(());
@@ -597,16 +598,16 @@ fn run_internal(mut launch_mode: LaunchMode) -> Result<()> {
     cfg_if::cfg_if! {
         if #[cfg(enable_crash_recovery)] {
             if crash_recovery::is_crash_recovery_process(launch_mode.args().as_ref()) {
-                cute_logging::init_for_crash_recovery_process()?;
+                panel_logging::init_for_crash_recovery_process()?;
             } else {
-                cute_logging::init(cute_logging::LogConfig {
+                panel_logging::init(panel_logging::LogConfig {
                     is_cli,
                     log_destination,
                     ..Default::default()
                 })?;
             }
         } else {
-            cute_logging::init(cute_logging::LogConfig {
+            panel_logging::init(panel_logging::LogConfig {
                 is_cli,
                 log_destination,
                 ..Default::default()
@@ -687,15 +688,15 @@ fn run_internal(mut launch_mode: LaunchMode) -> Result<()> {
             launch_mode.args().as_ref(),
         ) {
             // If we were able to contact an existing application instance, quit -
-            // we only want to run a single instance of Cute at a time.
+            // we only want to run a single instance of Panel at a time.
             Ok(_) => std::process::exit(0),
-            // If Cute isn't already running, we're good to go.
+            // If Panel isn't already running, we're good to go.
             Err(app_services::linux::StartupArgsForwardingError::NoExistingInstance) => {}
             // If we just finished an auto-update, we should continue running.
             Err(app_services::linux::StartupArgsForwardingError::IgnoredAfterAutoUpdate) => {}
             // If we were unable to perform the forwarding for an unknown reason,
             // it's better to run a second instance than potentially end up in a
-            // state where Cute refuses to run even a first instance.
+            // state where Panel refuses to run even a first instance.
             Err(err) => {
                 let err = anyhow::Error::from(err).context("Failed to forward startup args");
                 log::error!("{err:#}");
@@ -710,15 +711,15 @@ fn run_internal(mut launch_mode: LaunchMode) -> Result<()> {
             launch_mode.args().as_ref(),
         ) {
             // If we were able to contact an existing application instance, quit -
-            // we only want to run a single instance of Cute at a time.
+            // we only want to run a single instance of Panel at a time.
             Ok(_) => std::process::exit(0),
-            // If Cute isn't already running, we're good to go.
+            // If Panel isn't already running, we're good to go.
             Err(app_services::windows::StartupArgsForwardingError::NoExistingInstance) => {}
             // If we just finished an auto-update, we should continue running.
             Err(app_services::windows::StartupArgsForwardingError::IgnoredAfterAutoUpdate) => {}
             // If we were unable to perform the forwarding for an unknown reason,
             // it's better to run a second instance than potentially end up in a
-            // state where Cute refuses to run even a first instance.
+            // state where Panel refuses to run even a first instance.
             Err(err) => {
                 let err = anyhow::Error::from(err).context("Failed to forward startup args");
                 log::error!("{err:#}");
@@ -727,7 +728,7 @@ fn run_internal(mut launch_mode: LaunchMode) -> Result<()> {
         }
     }
 
-    // Sets up a Job Object that we associate with the Cute process to handle
+    // Sets up a Job Object that we associate with the Panel process to handle
     // shared fate with its child processes. This should be called before we
     // start spawning any child processes.
     #[cfg(windows)]
@@ -743,7 +744,7 @@ fn run_internal(mut launch_mode: LaunchMode) -> Result<()> {
         not(any(enable_crash_recovery, any(target_os = "linux", target_os = "freebsd"))),
         expect(unused)
     )]
-    let prefs_for_public_settings: &dyn cuteui_extras::user_preferences::UserPreferences =
+    let prefs_for_public_settings: &dyn panelui_extras::user_preferences::UserPreferences =
         if FeatureFlag::SettingsFile.is_enabled() {
             public_preferences.as_ref()
         } else {
@@ -763,13 +764,13 @@ fn run_internal(mut launch_mode: LaunchMode) -> Result<()> {
         terminal::local_tty::spawner::PtySpawner::new().context("Failed to create pty spawner")?;
 
     let mut app_builder = if launch_mode.is_headless() {
-        cuteui::platform::AppBuilder::new_headless(
+        panelui::platform::AppBuilder::new_headless(
             app_callbacks(launch_mode.is_integration_test()),
             Box::new(ASSETS),
             launch_mode.take_test_driver(),
         )
     } else {
-        cuteui::platform::AppBuilder::new(
+        panelui::platform::AppBuilder::new(
             app_callbacks(launch_mode.is_integration_test()),
             Box::new(ASSETS),
             launch_mode.take_test_driver(),
@@ -778,11 +779,11 @@ fn run_internal(mut launch_mode: LaunchMode) -> Result<()> {
 
     #[cfg(target_os = "macos")]
     {
-        use cuteui::platform::mac::AppExt;
-        use cuteui::AssetProvider as _;
+        use panelui::platform::mac::AppExt;
+        use panelui::AssetProvider as _;
 
         let activate_on_launch = !launch_mode.is_integration_test()
-            || std::env::var("CUTEUI_USE_REAL_DISPLAY_IN_INTEGRATION_TESTS").is_ok();
+            || std::env::var("PANELUI_USE_REAL_DISPLAY_IN_INTEGRATION_TESTS").is_ok();
         app_builder.set_activate_on_launch(activate_on_launch);
 
         let dev_icon = ASSETS.get("bundled/png/local.png")?;
@@ -794,7 +795,7 @@ fn run_internal(mut launch_mode: LaunchMode) -> Result<()> {
 
     #[cfg(any(target_os = "linux", target_os = "freebsd"))]
     {
-        use cuteui::platform::linux::{self, AppBuilderExt};
+        use panelui::platform::linux::{self, AppBuilderExt};
 
         use crate::settings::ForceX11;
 
@@ -802,14 +803,14 @@ fn run_internal(mut launch_mode: LaunchMode) -> Result<()> {
 
         let force_x11 = ForceX11::read_from_preferences(prefs_for_public_settings)
             .unwrap_or(ForceX11::default_value());
-        // Force use of wayland if the user has passed the `CUTE_ENABLE_WAYLAND` env var.
+        // Force use of wayland if the user has passed the `PANEL_ENABLE_WAYLAND` env var.
         let allow_wayland = linux::is_wayland_env_var_set() || !force_x11;
         app_builder.force_x11(!allow_wayland);
     }
 
     #[cfg(target_os = "windows")]
     {
-        use cuteui::platform::windows::AppBuilderExt;
+        use panelui::platform::windows::AppBuilderExt;
         app_builder.set_app_user_model_id(ChannelState::app_id().to_string());
 
         // Only use DXC for DirectX shader compilation if we're not running in a Parallels VM
@@ -817,7 +818,7 @@ fn run_internal(mut launch_mode: LaunchMode) -> Result<()> {
         let is_parallels_vm = crate::util::vm_detection::is_running_in_windows_parallels_vm();
         if !is_parallels_vm {
             log::info!("Using DXC for DirectX shader compilation");
-            use cuteui::platform::windows::DXCPath;
+            use panelui::platform::windows::DXCPath;
 
             app_builder.use_dxc_for_directx_shader_compilation(DXCPath {
                 dxc_path: "dxcompiler.dll".to_string(),
@@ -846,7 +847,7 @@ fn run_internal(mut launch_mode: LaunchMode) -> Result<()> {
         #[cfg(not(target_family = "wasm"))]
         // Rotate the log files in the background.
         ctx.background_executor()
-            .spawn(cute_logging::rotate_log_files())
+            .spawn(panel_logging::rotate_log_files())
             .detach();
 
         ctx.add_singleton_model(|ctx| {
@@ -889,8 +890,8 @@ pub struct UpdateQuakeModeEventArg {
 pub(crate) fn initialize_app(
     launch_mode: &LaunchMode,
     mut timer: IntervalTimer,
-    startup_toml_parse_error: Option<cuteui_extras::user_preferences::Error>,
-    ctx: &mut cuteui::AppContext,
+    startup_toml_parse_error: Option<panelui_extras::user_preferences::Error>,
+    ctx: &mut panelui::AppContext,
     _pre_sentry_errors: impl IntoIterator<Item = anyhow::Error>,
 ) -> Option<AppState> {
     // WARNING: Errors that happen here before crash_reporting::init will not be collected in
@@ -900,18 +901,24 @@ pub(crate) fn initialize_app(
 
     // Register an implementation of the secure storage service.
     // 使用 no-op 存储避免 macOS keychain 弹窗提示
-    cuteui_extras::secure_storage::register_noop(&data_domain, ctx);
+    panelui_extras::secure_storage::register_noop(&data_domain, ctx);
 
     // One-time migration: give Preview its own config directory by
-    // symlinking contents from the shared ~/.cute location. Must run
-    // before ensure_cute_watch_roots_exist() creates the new directory.
+    // symlinking contents from the shared ~/.panel location. Must run
+    // before ensure_panel_watch_roots_exist() creates the new directory.
     #[cfg(target_os = "macos")]
     preview_config_migration::migrate_preview_config_dir_if_needed();
 
-    ensure_cute_watch_roots_exist();
-    ctx.add_singleton_model(CuteManagedPathsWatcher::new);
+    // One-time brand migration (~/.cute* -> ~/.panel*, legacy preference
+    // domain -> the current one, legacy login items, settings.toml keys).
+    // Must run before ensure_panel_watch_roots_exist() creates the new
+    // directories, or there is nothing left to move.
+    brand_migration::run();
 
-    ctx.add_singleton_model(CuteConfig::new);
+    ensure_panel_watch_roots_exist();
+    ctx.add_singleton_model(PanelManagedPathsWatcher::new);
+
+    ctx.add_singleton_model(PanelConfig::new);
     ctx.add_singleton_model(|_ctx| SettingsManager::default());
 
     let user_defaults_on_startup = settings::init(startup_toml_parse_error, ctx);
@@ -1116,7 +1123,7 @@ pub(crate) fn initialize_app(
     ctx.add_singleton_model(|_ctx| SyncedInputState::new());
 
     log::info!(
-        "Starting cute with channel state {} and version {:?}",
+        "Starting panel with channel state {} and version {:?}",
         ChannelState::debug_str(),
         ChannelState::app_version()
     );
@@ -1128,7 +1135,7 @@ pub(crate) fn initialize_app(
         apply_scroll_multiplier(event, ctx);
     });
 
-    // Rewrite recognized Cute web URLs (sessions, Drive, settings, home) into local
+    // Rewrite recognized Panel web URLs (sessions, Drive, settings, home) into local
     // intent URLs when possible so they open directly in the desktop app.
     ctx.set_before_open_url(|url_str, _ctx| {
         if let Ok(url) = Url::parse(url_str) {
@@ -1181,7 +1188,7 @@ pub(crate) fn initialize_app(
 
             GPUState::handle(ctx).update(ctx, |gpu_state, ctx| {
                 gpu_state
-                    .set_has_lower_power_gpu(cuteui::rendering::is_low_power_gpu_available(), ctx);
+                    .set_has_lower_power_gpu(panelui::rendering::is_low_power_gpu_available(), ctx);
             });
 
             for window_id in ctx.window_ids().collect_vec() {
@@ -1228,7 +1235,7 @@ pub(crate) fn initialize_app(
     {
         let imported_config_model = ctx.add_singleton_model(ImportedConfigModel::new);
 
-        if ChannelState::channel() != cute_core::channel::Channel::Integration {
+        if ChannelState::channel() != panel_core::channel::Channel::Integration {
             imported_config_model.update(ctx, |model, ctx| {
                 model.search_for_settings_to_import(ctx);
             });
@@ -1281,7 +1288,7 @@ pub(crate) fn initialize_app(
     themes::theme_creator_modal::init(ctx);
     themes::theme_deletion_modal::init(ctx);
     root_view::init(ctx);
-    // Cute OMJF-11111: Re-enable auth::init for skip_login event emission.
+    // Panel OMJF-11111: Re-enable auth::init for skip_login event emission.
     // The original comment said "本地模式不注册登录/注册 UI", but auth::init
     // now only emits SkippedLogin in skip_login mode, which is required for
     // proper initialization of AI/agent features (LLMPreferences, TeamUpdateManager, etc.).
@@ -1298,7 +1305,7 @@ pub(crate) fn initialize_app(
     settings_view::update_environment_form::init(ctx);
     env_vars::env_var_collection_block::init(ctx);
     terminal::ssh::install_tmux::init(ctx);
-    terminal::ssh::cuteify::init(ctx);
+    terminal::ssh::panelify::init(ctx);
     terminal::ssh::error::init(ctx);
     context_chips::display_menu::init(ctx);
     context_chips::node_version_popup::init(ctx);
@@ -1373,7 +1380,7 @@ pub(crate) fn initialize_app(
     // ActiveAgentViewsModel is used to track active agent conversations and notify listeners when they change.
     ctx.add_singleton_model(|_| ActiveAgentViewsModel::new());
     ctx.add_singleton_model(ai::agent_status::AgentTabLatchModel::new);
-    // Cute (OMJF-00000 P3b): 物理刘海灵动岛控制器。订阅 agent 事件流、负责开/关/重排 island 窗口。
+    // Panel (OMJF-00000 P3b): 物理刘海灵动岛控制器。订阅 agent 事件流、负责开/关/重排 island 窗口。
     // 必须在 AgentTabLatchModel / CLIAgentSessionsModel / BlocklistAIHistoryModel 之后注册（它订阅这些）。
     ctx.add_singleton_model(ai::session_island::SessionIslandController::new);
     ctx.add_singleton_model(AgentNotificationsModel::new);
@@ -1389,7 +1396,7 @@ pub(crate) fn initialize_app(
         ctx.add_singleton_model(|ctx| RepoOutlines::new_with_indexing_enabled(false, ctx));
     }
     ctx.add_singleton_model(|ctx| {
-        cute_core::sync_queue::SyncQueue::<SyncTask>::new_with_rate_limit(
+        panel_core::sync_queue::SyncQueue::<SyncTask>::new_with_rate_limit(
             &ctx.background_executor(),
             Some(DEFAULT_SYNC_REQUESTS_PER_MIN),
         )
@@ -1574,7 +1581,7 @@ pub(crate) fn initialize_app(
 
 /// Start Telegram bot if token is configured in settings
 #[cfg(feature = "openbot")]
-fn start_telegram_bot_if_configured(ctx: &mut cuteui::AppContext) {
+fn start_telegram_bot_if_configured(ctx: &mut panelui::AppContext) {
     use crate::bot::{BotConfig, BotPlatform, TelegramBot};
     
     let token = std::env::var("TELEGRAM_BOT_TOKEN")
@@ -1610,12 +1617,12 @@ fn start_telegram_bot_if_configured(ctx: &mut cuteui::AppContext) {
 }
 
 #[cfg(not(feature = "openbot"))]
-fn start_telegram_bot_if_configured(_ctx: &mut cuteui::AppContext) {
+fn start_telegram_bot_if_configured(_ctx: &mut panelui::AppContext) {
     log::debug!("OpenBot feature disabled - enable with --features openbot");
 }
 
-pub(crate) fn app_callbacks(is_integration_test: bool) -> cuteui::platform::AppCallbacks {
-    cuteui::platform::AppCallbacks {
+pub(crate) fn app_callbacks(is_integration_test: bool) -> panelui::platform::AppCallbacks {
+    panelui::platform::AppCallbacks {
         on_internet_reachability_changed: Some(Box::new(move |reachable, ctx| {
             NetworkStatus::handle(ctx)
                 .update(ctx, move |me, ctx| me.reachability_changed(reachable, ctx));
@@ -1710,7 +1717,7 @@ pub(crate) fn app_callbacks(is_integration_test: bool) -> cuteui::platform::AppC
             });
 
             // We want to tear down the terminal server before app termination,
-            // to ensure we're not running any extra Cute processes.
+            // to ensure we're not running any extra Panel processes.
             // Additionally, this must occur after terminating the persistence writer,
             // so we don't keep track of the fact that the shell sessions terminated.
             #[cfg(feature = "local_tty")]
@@ -1917,7 +1924,7 @@ fn is_cloud_agent_web_home_launch_url(url: &Url) -> bool {
             .query_pairs()
             .any(|(key, value)| key == "source" && value == "web_home")
 }
-fn launch(ctx: &mut cuteui::AppContext, app_state: Option<AppState>, launch_mode: LaunchMode) {
+fn launch(ctx: &mut panelui::AppContext, app_state: Option<AppState>, launch_mode: LaunchMode) {
     IntervalTimer::handle(ctx).update(ctx, |timer, _ctx| {
         timer.mark_interval_end("APP_LAUNCHED");
     });
@@ -1962,11 +1969,11 @@ fn launch(ctx: &mut cuteui::AppContext, app_state: Option<AppState>, launch_mode
                 timer.mark_interval_end("WINDOWS_CREATED");
             });
 
-            // Cute (OMJF-00000 P3b): 主窗口建好后做一次岛同步——此时 add_window 安全，
+            // Panel (OMJF-00000 P3b): 主窗口建好后做一次岛同步——此时 add_window 安全，
             // 若有可信 agent 活动会话且存在硬件刘海，岛会出现在刘海处；否则保持隐藏。
             ai::session_island::SessionIslandController::sync_initial(ctx);
 
-            // Cute OMJF-11111: 本地模式不注册系统登录项
+            // Panel OMJF-11111: 本地模式不注册系统登录项
             {
                 use crate::login_item::maybe_register_app_as_login_item;
                 use crate::terminal::general_settings::GeneralSettingsChangedEvent;
@@ -2014,5 +2021,5 @@ fn launch(ctx: &mut cuteui::AppContext, app_state: Option<AppState>, launch_mode
 #[cfg(test)]
 fn init_logging_for_unit_tests_glue() {
     // Initialize terminal-friendly logging for tests from the shared logger crate.
-    cute_logging::init_logging_for_unit_tests();
+    panel_logging::init_logging_for_unit_tests();
 }

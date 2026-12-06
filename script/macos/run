@@ -1,47 +1,47 @@
 #!/bin/bash
 #
-# macOS-specific implementation of `./script/run`. Runs Cute as a real 'app'
+# macOS-specific implementation of `./script/run`. Runs Panel as a real 'app'
 # instead of a bare executable, so macOS can treat it like a real signed app
 # (custom URL schemes, user notifications, etc.).
 #
-# This script ONLY supports the 'cute' application.
+# This script ONLY supports the 'panel' application.
 # It is invoked by `./script/run`, which handles cross-platform setup.
 # The following env vars are expected to be set by the caller:
-#   CUTE_BIN_NAME  — must be "cute"
-#   CUTE_CHANNEL   — must be "oss"
+#   PANEL_BIN_NAME  — must be "panel"
+#   PANEL_CHANNEL   — must be "oss"
 #   FEATURES       — comma-separated cargo features (already normalized)
-# Must be called from the root directory of the cute repo.
+# Must be called from the root directory of the panel repo.
 
 set -e
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")"/../.. && pwd)"
 cd "${REPO_ROOT}"
 
-: "${CUTE_BIN_NAME:?CUTE_BIN_NAME must be set (invoke via ./script/run)}"
-: "${CUTE_CHANNEL:?CUTE_CHANNEL must be set (invoke via ./script/run)}"
+: "${PANEL_BIN_NAME:?PANEL_BIN_NAME must be set (invoke via ./script/run)}"
+: "${PANEL_CHANNEL:?PANEL_CHANNEL must be set (invoke via ./script/run)}"
 : "${FEATURES:?FEATURES must be set (invoke via ./script/run)}"
 
-# Validate that we're running cute
-if [ "$CUTE_BIN_NAME" != "cute" ]; then
-    echo "Error: This project only supports 'cute' application. CUTE_BIN_NAME=$CUTE_BIN_NAME is not supported." >&2
+# Validate that we're running panel
+if [ "$PANEL_BIN_NAME" != "panel" ]; then
+    echo "Error: This project only supports 'panel' application. PANEL_BIN_NAME=$PANEL_BIN_NAME is not supported." >&2
     exit 1
 fi
 
-# Cute application paths
-CUTE_APP_PATH="target/debug/bundle/osx/Cute.app"
-CUTE_SCHEME_NAME="cute"
+# Panel application paths
+PANEL_APP_PATH="target/debug/bundle/osx/Panel.app"
+PANEL_SCHEME_NAME="panel"
 DONT_OPEN=false
-# Launches the binary with "open", meaning the Cute process is
+# Launches the binary with "open", meaning the Panel process is
 # launched by the MacOS application launcher instead of a shell session.
-# Note that since Cute isn't launched as a child process, using ctrl+c
+# Note that since Panel isn't launched as a child process, using ctrl+c
 # won't kill the app (but will kill the tail process displaying output).
-# tl;dr better simulates running Cute Dev/Stable
+# tl;dr better simulates running Panel Dev/Stable
 OPEN_WITH_LAUNCHD=false
 
-# Arguments to pass directly Cute (specified after --)
+# Arguments to pass directly Panel (specified after --)
 # This is not supported when opening with launchd, as passing CLI arguments to
 # an application doesn't make sense.
-CUTE_ARGS=()
+PANEL_ARGS=()
 
 # Export this variable so it can be referenced by app/build.rs later when
 # running `cargo bundle`.
@@ -52,7 +52,7 @@ while (( "$#" )); do
   case "$1" in
     --)
       shift
-      CUTE_ARGS=("$@")
+      PANEL_ARGS=("$@")
       break
       ;;
     --dont-open)
@@ -61,14 +61,14 @@ while (( "$#" )); do
       ;;
     --release)
       echo "Detected release build, pointing at release bundle under target/release/bundle"
-      CUTE_APP_PATH="target/release/bundle/osx/Cute.app"
+      PANEL_APP_PATH="target/release/bundle/osx/Panel.app"
       PARAMS="$PARAMS $1"
       shift
       ;;
     --profile)
       PROFILE="$2"
       shift 2
-      CUTE_APP_PATH="target/${PROFILE}/bundle/osx/Cute.app"
+      PANEL_APP_PATH="target/${PROFILE}/bundle/osx/Panel.app"
       PARAMS="$PARAMS --profile $PROFILE"
       ;;
     --open_with_launchd)
@@ -86,79 +86,80 @@ while (( "$#" )); do
   esac
 done
 
-rm -rf "$CUTE_APP_PATH"
+rm -rf "$PANEL_APP_PATH"
 
 pushd app > /dev/null
-echo "Bundling app (bin: $CUTE_BIN_NAME)..."
-cargo bundle --bin "$CUTE_BIN_NAME" --features "$FEATURES" $PARAMS
+echo "Bundling app (bin: $PANEL_BIN_NAME)..."
+cargo bundle --bin "$PANEL_BIN_NAME" --features "$FEATURES" $PARAMS
 echo "Successfully bundled..."
 popd > /dev/null
 
 if [[ ",$FEATURES," =~ ",cocoa_sentry," ]]; then
   echo "Copying Sentry framework into app bundle..."
   SENTRY_FRAMEWORK="app/frameworks/dev/Sentry-Dynamic-WithARM64e.xcframework/macos-arm64_arm64e_x86_64/Sentry.framework"
-  mkdir -p "$CUTE_APP_PATH/Contents/Frameworks"
-  cp -a "$SENTRY_FRAMEWORK" "$CUTE_APP_PATH/Contents/Frameworks/"
+  mkdir -p "$PANEL_APP_PATH/Contents/Frameworks"
+  cp -a "$SENTRY_FRAMEWORK" "$PANEL_APP_PATH/Contents/Frameworks/"
 fi
 echo "Adding rpath to support mac frameworks (e.g. Sentry)"
-install_name_tool -add_rpath "@executable_path/../Frameworks" "$CUTE_APP_PATH/Contents/MacOS/$CUTE_BIN_NAME"
+install_name_tool -add_rpath "@executable_path/../Frameworks" "$PANEL_APP_PATH/Contents/MacOS/$PANEL_BIN_NAME"
 
-export CUTE_SCHEME_NAME
-export CUTE_PLIST_PATH="$CUTE_APP_PATH/Contents/Info.plist"
+export PANEL_SCHEME_NAME
+export PANEL_PLIST_PATH="$PANEL_APP_PATH/Contents/Info.plist"
 ./script/update_plist
 
 echo "Preparing bundled resources..."
 if [ "${GENERATE_SCHEMA:-false}" != "true" ]; then
   export SKIP_SETTINGS_SCHEMA=1
 fi
-NO_LICENSES=1 "${REPO_ROOT}/script/prepare_bundled_resources" "$CUTE_APP_PATH/Contents/Resources" "$CUTE_CHANNEL"
+NO_LICENSES=1 "${REPO_ROOT}/script/prepare_bundled_resources" "$PANEL_APP_PATH/Contents/Resources" "$PANEL_CHANNEL"
 
-# shellcheck source=script/cute_icon.sh
-source "${REPO_ROOT}/script/cute_icon.sh"
-apply_cute_app_icon "$CUTE_APP_PATH"
+# shellcheck source=script/panel_icon.sh
+source "${REPO_ROOT}/script/panel_icon.sh"
+apply_panel_app_icon "$PANEL_APP_PATH"
 
 # 也更新 dmg 目录中的应用图标（如果有）
-CUTE_DMG_APP_PATH="${CUTE_APP_PATH/osx/dmg}"
-CUTE_DMG_PATH="${CUTE_APP_PATH/osx/dmg}"
-CUTE_DMG_PATH="${CUTE_DMG_PATH%.app}.dmg"
-if [[ -d "$CUTE_DMG_APP_PATH" && "$CUTE_DMG_APP_PATH" != "$CUTE_APP_PATH" ]]; then
+PANEL_DMG_APP_PATH="${PANEL_APP_PATH/osx/dmg}"
+PANEL_DMG_PATH="${PANEL_APP_PATH/osx/dmg}"
+PANEL_DMG_PATH="${PANEL_DMG_PATH%.app}.dmg"
+if [[ -d "$PANEL_DMG_APP_PATH" && "$PANEL_DMG_APP_PATH" != "$PANEL_APP_PATH" ]]; then
     echo "Updating DMG app bundle icon..."
-    # 复制已编译的图标到 dmg 应用
-    cp -R "$CUTE_APP_PATH/Contents/Resources/AppIcon.icns" "$CUTE_DMG_APP_PATH/Contents/Resources/" 2>/dev/null || true
-    cp -R "$CUTE_APP_PATH/Contents/Resources/Assets.car" "$CUTE_DMG_APP_PATH/Contents/Resources/" 2>/dev/null || true
-    # 更新 Info.plist 的图标引用
-    plutil -replace CFBundleIconFile -string "AppIcon" "$CUTE_DMG_APP_PATH/Contents/Info.plist" 2>/dev/null || true
-    plutil -insert CFBundleIconName -string "AppIcon" "$CUTE_DMG_APP_PATH/Contents/Info.plist" 2>/dev/null || \
-        plutil -replace CFBundleIconName -string "AppIcon" "$CUTE_DMG_APP_PATH/Contents/Info.plist" 2>/dev/null || true
+    # 走同一个规范入口，不要在这里手搓 plist 图标键。
+    # 历史坑（2026-12-05）：这段原本会 cp Assets.car 并 insert CFBundleIconName，
+    # 而 CFBundleIconName 会让系统优先取 actool 那套自适应图标 —— actool 产物把浅色
+    # 底板烤进了 icns（实测浅底板 13.47% vs iconutil 直出 0.00%），于是这里会把
+    # 刚装好的无白边图标**重新覆盖成带白边的**，等于把 compile_icon 的修复撤销掉。
+    # 现在 compile_icon 负责拷 canonical Panel.icns -> AppIcon.icns、删 Assets.car、
+    # 删 CFBundleIconName，并做产物级硬验收。
+    apply_panel_app_icon "$PANEL_DMG_APP_PATH"
     # 重新创建 DMG（因为 cargo bundle 创建的 DMG 使用的是旧图标）
-    if [[ -f "$CUTE_DMG_PATH" ]]; then
+    if [[ -f "$PANEL_DMG_PATH" ]]; then
         echo "Recreating DMG with updated icon..."
-        rm -f "$CUTE_DMG_PATH"
-        hdiutil create -volname "Cute" -srcfolder "$CUTE_DMG_APP_PATH" -ov -format UDZO "$CUTE_DMG_PATH" 2>&1 | grep -E "(created|error)" || true
+        rm -f "$PANEL_DMG_PATH"
+        hdiutil create -volname "Panel" -srcfolder "$PANEL_DMG_APP_PATH" -ov -format UDZO "$PANEL_DMG_PATH" 2>&1 | grep -E "(created|error)" || true
     fi
 fi
 
 if [[ ",$FEATURES," =~ ",heap_usage_tracking," ]]; then
   echo "Bundling pprof..."
-  HELPERS_DIR="$CUTE_APP_PATH/Contents/Helpers"
+  HELPERS_DIR="$PANEL_APP_PATH/Contents/Helpers"
   "${REPO_ROOT}/script/prepare_bundled_pprof" "$HELPERS_DIR"
 fi
 
 echo "Codesigning app..."
 SIGNING_CERT="$(security find-identity -p codesigning -v | grep "Apple Development" | awk '{print $2}' | head -1)"
-codesign --force --deep --options runtime --sign "${SIGNING_CERT:--}" "$CUTE_APP_PATH" --entitlements script/Debug-Entitlements.plist
+codesign --force --deep --options runtime --sign "${SIGNING_CERT:--}" "$PANEL_APP_PATH" --entitlements script/Debug-Entitlements.plist
 
 if [ "$DONT_OPEN" = false ] ; then
     # 默认使用 open 命令打开应用，确保正确注册到 macOS 并显示在 Dock
     echo "Opening app with 'open' command (will appear in Dock)"
-    PATH="" /usr/bin/open "./$CUTE_APP_PATH"
-    if [ "$CUTE_CHANNEL" = "local" ]; then
-        LOG_FILE=~/Library/Logs/cute_local.log
-    elif [ "$CUTE_CHANNEL" = "oss" ]; then
-        LOG_FILE=~/Library/Logs/cute.log
+    PATH="" /usr/bin/open "./$PANEL_APP_PATH"
+    if [ "$PANEL_CHANNEL" = "local" ]; then
+        LOG_FILE=~/Library/Logs/panel_local.log
+    elif [ "$PANEL_CHANNEL" = "oss" ]; then
+        LOG_FILE=~/Library/Logs/panel.log
     else
-        echo "Warning: unrecognized CUTE_CHANNEL '$CUTE_CHANNEL', defaulting to OSS log path" >&2
-        LOG_FILE=~/Library/Logs/cute.log
+        echo "Warning: unrecognized PANEL_CHANNEL '$PANEL_CHANNEL', defaulting to OSS log path" >&2
+        LOG_FILE=~/Library/Logs/panel.log
     fi
     echo "Following logs (Ctrl+C to stop)..."
     tail -F "$LOG_FILE"

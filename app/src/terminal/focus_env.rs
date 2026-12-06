@@ -2,8 +2,8 @@ use std::{collections::HashMap, ffi::OsString};
 
 use crate::channel::ChannelState;
 
-pub(crate) const FOCUS_URL_ENV: &str = "CUTE_FOCUS_URL";
-pub(crate) const TERMINAL_SESSION_UUID_ENV: &str = "CUTE_TERMINAL_SESSION_UUID";
+pub(crate) const FOCUS_URL_ENV: &str = "PANEL_FOCUS_URL";
+pub(crate) const TERMINAL_SESSION_UUID_ENV: &str = "PANEL_TERMINAL_SESSION_UUID";
 
 pub(crate) fn session_focus_url(session_uuid_hex: &str) -> String {
     format!(

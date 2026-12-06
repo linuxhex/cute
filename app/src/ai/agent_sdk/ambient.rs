@@ -1,15 +1,15 @@
-//! Commands to interact with ambient agents on Cute's platform.
-use cute_cli::agent::{Harness, OutputFormat, Prompt, RunCloudArgs};
-use cute_cli::json_filter::JsonOutput;
-use cute_cli::task::{
+//! Commands to interact with ambient agents on Panel's platform.
+use panel_cli::agent::{Harness, OutputFormat, Prompt, RunCloudArgs};
+use panel_cli::json_filter::JsonOutput;
+use panel_cli::task::{
     ArtifactTypeArg, ExecutionLocationArg, ListTasksArgs, RunSortByArg, RunSourceArg, RunStateArg,
     TaskGetArgs,
 };
-use cute_cli::{GlobalOptions, SortOrderArg};
-use cute_core::features::FeatureFlag;
-use cuteui::platform::TerminationMode;
-use cuteui::r#async::Spawnable;
-use cuteui::{AppContext, ModelContext, SingletonEntity};
+use panel_cli::{GlobalOptions, SortOrderArg};
+use panel_core::features::FeatureFlag;
+use panelui::platform::TerminationMode;
+use panelui::r#async::Spawnable;
+use panelui::{AppContext, ModelContext, SingletonEntity};
 use futures::StreamExt;
 
 use super::common::{EnvironmentChoice, ResolveConfigurationError};
@@ -198,8 +198,8 @@ impl AmbientAgentRunner {
         }
 
         let refresh_future = super::common::refresh_workspace_metadata(ctx);
-        // let cute_drive_sync_future = super::common::refresh_cute_drive(ctx);
-        // let setup_future = future::try_join(refresh_future, cute_drive_sync_future);
+        // let panel_drive_sync_future = super::common::refresh_panel_drive(ctx);
+        // let setup_future = future::try_join(refresh_future, panel_drive_sync_future);
         let setup_future = refresh_future; // Simplified: use only workspace metadata refresh
 
         ctx.spawn(setup_future, move |_runner, setup_result, ctx| {
@@ -690,7 +690,7 @@ impl AmbientAgentRunner {
     }
 }
 
-impl cuteui::Entity for AmbientAgentRunner {
+impl panelui::Entity for AmbientAgentRunner {
     type Event = ();
 }
 

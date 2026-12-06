@@ -1,4 +1,4 @@
-use cute_core::user_preferences::GetUserPreferences;
+use panel_core::user_preferences::GetUserPreferences;
 use uuid::Uuid;
 
 /// Key used to persist the anonymous id to user defaults. We use "ExperimentId" as the key

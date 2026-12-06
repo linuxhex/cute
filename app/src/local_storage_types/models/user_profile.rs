@@ -1,6 +1,6 @@
-use cute_server_client::{ids::ServerId, UserUid};
-// Cute: session-sharing-protocol已删除，使用cute_server_client中定义的stub类型
-use cute_server_client::drive::sharing::ProfileData;
+use panel_server_client::{ids::ServerId, UserUid};
+// Panel: session-sharing-protocol已删除，使用panel_server_client中定义的stub类型
+use panel_server_client::drive::sharing::ProfileData;
 
 /// Public struct for storing all the UserProfile data that's fed in from either sqlite or the server.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -22,8 +22,8 @@ impl From<ProfileData> for UserProfileWithUID {
     }
 }
 
-impl From<cute_graphql::user::PublicUserProfile> for UserProfileWithUID {
-    fn from(value: cute_graphql::user::PublicUserProfile) -> Self {
+impl From<panel_graphql::user::PublicUserProfile> for UserProfileWithUID {
+    fn from(value: panel_graphql::user::PublicUserProfile) -> Self {
         UserProfileWithUID {
             firebase_uid: UserUid::new(&value.uid),
             display_name: value.display_name,

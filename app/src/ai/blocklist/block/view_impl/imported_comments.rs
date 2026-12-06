@@ -1,6 +1,6 @@
-use cuteui::elements::{CrossAxisAlignment, Flex, ParentElement};
-use cuteui::prelude::ChildView;
-use cuteui::{AppContext, Element};
+use panelui::elements::{CrossAxisAlignment, Flex, ParentElement};
+use panelui::prelude::ChildView;
+use panelui::{AppContext, Element};
 
 use crate::ai::blocklist::block::ImportedCommentGroup;
 

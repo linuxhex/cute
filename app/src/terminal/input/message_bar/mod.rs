@@ -5,11 +5,11 @@ pub mod common;
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use cute_core::ui::Icon;
-use cuteui::assets::asset_cache::AssetSource;
-use cuteui::elements::MouseStateHandle;
-use cuteui::keymap::Keystroke;
-use cuteui::EventContext;
+use panel_core::ui::Icon;
+use panelui::assets::asset_cache::AssetSource;
+use panelui::elements::MouseStateHandle;
+use panelui::keymap::Keystroke;
+use panelui::EventContext;
 use pathfinder_color::ColorU;
 /// A trait for types that can produce a message based on some contextual arguments.
 ///

@@ -6,27 +6,27 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use cute_core::semantic_selection::SemanticSelection;
-use cute_core::ui::builder::UiBuilder;
-use cute_core::ui::theme::AnsiColorIdentifier;
-use cute_util::user_input::UserInput;
-use cuteui::elements::new_scrollable::{NewScrollableElement, ScrollableAxis};
-use cuteui::elements::{
+use panel_core::semantic_selection::SemanticSelection;
+use panel_core::ui::builder::UiBuilder;
+use panel_core::ui::theme::AnsiColorIdentifier;
+use panel_util::user_input::UserInput;
+use panelui::elements::new_scrollable::{NewScrollableElement, ScrollableAxis};
+use panelui::elements::{
     Axis, Border, ChildAnchor, ClippedScrollStateHandle, ConstrainedBox, Container, CornerRadius,
     Hoverable, Icon, MouseStateHandle, OffsetPositioning, ParentAnchor, ParentElement,
     ParentOffsetBounds, Point, Radius, SavePosition, ScrollData, ScrollableElement, Stack, Text,
     ZIndex,
 };
-use cuteui::event::{DispatchedEvent, KeyState, ModifiersState};
-use cuteui::fonts::{FamilyId, Properties, Weight};
-use cuteui::geometry::rect::RectF;
-use cuteui::geometry::vector::{vec2f, Vector2F};
-use cuteui::platform::keyboard::KeyCode;
-use cuteui::platform::Cursor;
-use cuteui::text::SelectionType;
-use cuteui::ui_components::components::UiComponent;
-use cuteui::units::{IntoLines, IntoPixels, Lines, Pixels};
-use cuteui::{
+use panelui::event::{DispatchedEvent, KeyState, ModifiersState};
+use panelui::fonts::{FamilyId, Properties, Weight};
+use panelui::geometry::rect::RectF;
+use panelui::geometry::vector::{vec2f, Vector2F};
+use panelui::platform::keyboard::KeyCode;
+use panelui::platform::Cursor;
+use panelui::text::SelectionType;
+use panelui::ui_components::components::UiComponent;
+use panelui::units::{IntoLines, IntoPixels, Lines, Pixels};
+use panelui::{
     AfterLayoutContext, AppContext, ClipBounds, Element, EntityId, Event, EventContext,
     LayoutContext, ModelHandle, PaintContext, SingletonEntity as _, SizeConstraint,
 };
@@ -37,7 +37,7 @@ use vec1::Vec1;
 
 use super::block_list_viewport::{ClampingMode, InputMode, ScrollPosition, ViewportState};
 use super::blockgrid_renderer::GridRenderParams;
-use super::cuteify::render::{draw_flag_pole, render_subshell_flag};
+use super::panelify::render::{draw_flag_pole, render_subshell_flag};
 use super::find::{BlockFindRenderData, TerminalFindModel};
 use super::grid_renderer::CellGlyphCache;
 use super::meta_shortcuts::handle_keystroke_despite_composing;
@@ -64,7 +64,7 @@ use crate::settings::{AISettings, DebugSettings, EnforceMinimumContrast, Termina
 use crate::terminal::alt_screen::{should_intercept_mouse, should_intercept_scroll};
 use crate::terminal::block_list_viewport::AutoscrollBehavior;
 use crate::terminal::blockgrid_renderer::BlockGridParams;
-use crate::terminal::cuteify::SubshellSource;
+use crate::terminal::panelify::SubshellSource;
 use crate::terminal::input::inline_menu::InlineMenuPositioner;
 use crate::terminal::model::block::{Block, BlockSection};
 use crate::terminal::model::blocks::{
@@ -79,7 +79,7 @@ use crate::terminal::model::terminal_model::BlockIndex;
 use crate::terminal::safe_mode_settings::get_secret_obfuscation_mode;
 use crate::terminal::view::TerminalAction;
 use crate::terminal::{grid_renderer, SizeInfo};
-use crate::themes::theme::CuteTheme;
+use crate::themes::theme::PanelTheme;
 use crate::ui_components::icons as UIIcon;
 use crate::util::color::Opacity;
 
@@ -608,7 +608,7 @@ pub struct BlockListElement {
     font_size: f32,
     font_weight: Weight,
     line_height_ratio: f32,
-    cute_theme: CuteTheme,
+    panel_theme: PanelTheme,
     ui_builder: UiBuilder,
     block_borders_enabled: bool,
     overflow_offset: f32,
@@ -690,7 +690,7 @@ pub struct BlockListElement {
     use_ligature_rendering: bool,
 
     /// When true, suppresses cursor rendering for CLI agents when rich input is open. For agents that draw their own cursor (SHOW_CURSOR off),
-    /// the cursor cell is skipped. For agents that let Cute draw the cursor
+    /// the cursor cell is skipped. For agents that let Panel draw the cursor
     /// (SHOW_CURSOR on), the `draw_cursor` call and cursor contrast colouring
     /// are suppressed instead.
     hide_cursor_cell: bool,
@@ -890,7 +890,7 @@ impl BlockListElement {
             font_size: appearance.monospace_font_size(),
             font_weight: appearance.monospace_font_weight(),
             line_height_ratio: appearance.ui_builder().line_height_ratio(),
-            cute_theme: appearance.theme().clone(),
+            panel_theme: appearance.theme().clone(),
             ui_builder: appearance.ui_builder().clone(),
             block_borders_enabled: terminal_spacing.block_borders_enabled,
             overflow_offset: terminal_spacing.overflow_offset,
@@ -1020,8 +1020,8 @@ impl BlockListElement {
     ) -> Self {
         self.hovered_block_index = Some(block_index);
         let icon_color = self
-            .cute_theme
-            .sub_text_color(self.cute_theme.surface_2())
+            .panel_theme
+            .sub_text_color(self.panel_theme.surface_2())
             .into_solid();
 
         let icon = Container::new(
@@ -1039,7 +1039,7 @@ impl BlockListElement {
                     false,
                     true,
                     self.mouse_states.overflow_menu_button_mouse_state.clone(),
-                    &self.cute_theme,
+                    &self.panel_theme,
                     &self.ui_builder,
                     move |ctx, _, _| {
                         ctx.dispatch_typed_action(TerminalAction::BlockListContextMenu(
@@ -1075,9 +1075,9 @@ impl BlockListElement {
                 self.mouse_states.snackbar_toggle_button_mouse_state.clone(),
                 |state| {
                     let background = if state.is_clicked() || state.is_hovered() {
-                        self.cute_theme.surface_2()
+                        self.panel_theme.surface_2()
                     } else {
-                        self.cute_theme.surface_1()
+                        self.panel_theme.surface_1()
                     };
                     icon.with_corner_radius(rounded_corners)
                         .with_background(background)
@@ -1094,11 +1094,11 @@ impl BlockListElement {
             let icon = Container::new(
                 ConstrainedBox::new(if FeatureFlag::AgentView.is_enabled() {
                     UIIcon::Icon::Paperclip
-                        .to_cuteui_icon(icon_color.into())
+                        .to_panelui_icon(icon_color.into())
                         .finish()
                 } else if FeatureFlag::AgentMode.is_enabled() {
                     UIIcon::Icon::Stars
-                        .to_cuteui_icon(icon_color.into())
+                        .to_panelui_icon(icon_color.into())
                         .finish()
                 } else {
                     Icon::new(AI_ASSISTANT_SVG_PATH, icon_color).finish()
@@ -1144,7 +1144,7 @@ impl BlockListElement {
                 false,
                 true,
                 self.mouse_states.ai_assistant_button_mouse_state.clone(),
-                &self.cute_theme,
+                &self.panel_theme,
                 &self.ui_builder,
                 move |ctx: &mut EventContext, _, _| {
                     if let Some(action) = ai_button_action.clone() {
@@ -1155,14 +1155,14 @@ impl BlockListElement {
             self.ask_ai_assistant_button = Some(element);
         }
 
-        // CuteDriveSettings::is_cute_drive_enabled disabled - remove workflow button
+        // PanelDriveSettings::is_panel_drive_enabled disabled - remove workflow button
         self.save_as_workflow_button = None;
 
         self
     }
 
     /// We only want to process control characters here and return `false` for everything else.
-    /// That way, we'll receive a `cuteui::Event::TypedCharacters` event for printable characters.
+    /// That way, we'll receive a `panelui::Event::TypedCharacters` event for printable characters.
     /// So `TerminalAction::KeyDown` is for control characters only while
     /// `TerminalAction::TypedCharacters` is for characters that can go into the editor.
     fn key_down(&mut self, chars: &str, ctx: &mut EventContext) -> bool {
@@ -1456,7 +1456,7 @@ impl BlockListElement {
                                 .is_some_and(|block| block.is_active_and_long_running());
 
                             // On mobile, request soft keyboard so users can input
-                            if cuteui::platform::is_mobile_device() && on_long_running_block {
+                            if panelui::platform::is_mobile_device() && on_long_running_block {
                                 ctx.request_soft_keyboard();
                             }
 
@@ -1976,7 +1976,7 @@ impl BlockListElement {
         block: &Block,
         is_selected_by_anyone: bool,
         bounds: RectF,
-        cute_theme: &CuteTheme,
+        panel_theme: &PanelTheme,
         block_borders_enabled: bool,
         snackbar_header: &Option<SnackbarHeader>,
         ai_render_context: &BlocklistAIRenderContext,
@@ -1993,7 +1993,7 @@ impl BlockListElement {
                     grid_origin,
                     Vector2F::new(bounds.width(), block_height),
                 ))
-                .with_background(cute_theme.restored_blocks_overlay());
+                .with_background(panel_theme.restored_blocks_overlay());
         }
 
         // Update the background for the current active long running command when the inline agent view is active.
@@ -2009,7 +2009,7 @@ impl BlockListElement {
         let mut did_render_ai_stripe = false;
         if !FeatureFlag::AgentView.is_enabled() {
             if let Some(ai_context_stripe_color) =
-                ai_render_context.context_color_for_block(block, cute_theme)
+                ai_render_context.context_color_for_block(block, panel_theme)
             {
                 draw_flag_pole(grid_origin, block_height, ai_context_stripe_color, ctx);
                 did_render_ai_stripe = true;
@@ -2022,13 +2022,13 @@ impl BlockListElement {
                     grid_origin,
                     Vector2F::new(bounds.width(), block_height),
                 ))
-                .with_background(cute_theme.failed_block_color().with_opacity(10));
+                .with_background(panel_theme.failed_block_color().with_opacity(10));
 
             if !is_selected_by_anyone && !did_render_ai_stripe {
                 draw_flag_pole(
                     grid_origin,
                     block_height,
-                    cute_theme.failed_block_color(),
+                    panel_theme.failed_block_color(),
                     ctx,
                 );
             }
@@ -2042,7 +2042,7 @@ impl BlockListElement {
                 ctx.scene
                     .draw_rect_with_hit_recording(header_rect)
                     .with_background(
-                        cute_theme
+                        panel_theme
                             .accent_overlay()
                             .with_opacity(SNACKBAR_HOVER_OPACITY),
                     );
@@ -2056,7 +2056,7 @@ impl BlockListElement {
                         vec2f(header_rect.min_x(), header_rect.max_y() - 1.0),
                         vec2f(header_rect.width(), 1.0),
                     ))
-                    .with_background(cute_theme.outline());
+                    .with_background(panel_theme.outline());
             }
         }
     }
@@ -2071,7 +2071,7 @@ impl BlockListElement {
             vec2f(block_grid_params.bounds.width(), 1.),
         ));
 
-        rect.with_background(block_grid_params.grid_render_params.cute_theme.outline());
+        rect.with_background(block_grid_params.grid_render_params.panel_theme.outline());
     }
 
     // TODO(alokedesai): Clean this up even more by pulling out parameters into various structs.
@@ -2107,7 +2107,7 @@ impl BlockListElement {
             block,
             is_current_block_selected_by_anyone,
             block_grid_params.bounds,
-            &block_grid_params.grid_render_params.cute_theme,
+            &block_grid_params.grid_render_params.panel_theme,
             block_borders_enabled,
             snackbar_header,
             ai_render_context,
@@ -2167,7 +2167,7 @@ impl BlockListElement {
                 }
             }
 
-            // If Cute prompt (non-PS1) is being used, the command is drawn below the prompt,
+            // If Panel prompt (non-PS1) is being used, the command is drawn below the prompt,
             // hence we account for the prompt's vertical offset.
             let prompt_vertical_offset_px = if !block.honor_ps1() {
                 cell_size_height
@@ -2235,7 +2235,7 @@ impl BlockListElement {
                     None,
                     block_grid_params
                         .grid_render_params
-                        .cute_theme
+                        .panel_theme
                         .cursor()
                         .into(),
                     app,
@@ -2325,9 +2325,9 @@ impl BlockListElement {
             if block.is_active_and_long_running()
             // Check if the "hide cursor" escape sequence is present.
             && block.is_mode_set(TermMode::SHOW_CURSOR)
-            // Don't draw the Cute cursor when rich input is hiding
+            // Don't draw the Panel cursor when rich input is hiding
             // the CLI agent's cursor cell — agents like OpenCode and Codex
-            // rely on Cute's cursor, so we suppress it here too.
+            // rely on Panel's cursor, so we suppress it here too.
             && !block_grid_params.grid_render_params.hide_cursor_cell
             {
                 block.output_grid().draw_cursor(
@@ -2341,17 +2341,17 @@ impl BlockListElement {
                             .to_ansi_color(
                                 &block_grid_params
                                     .grid_render_params
-                                    .cute_theme
+                                    .panel_theme
                                     .terminal_colors()
                                     .normal,
                             )
                             .into()
                     } else if block.is_agent_in_control() {
-                        ai_brand_color(&block_grid_params.grid_render_params.cute_theme)
+                        ai_brand_color(&block_grid_params.grid_render_params.panel_theme)
                     } else {
                         block_grid_params
                             .grid_render_params
-                            .cute_theme
+                            .panel_theme
                             .cursor()
                             .into()
                     },
@@ -2941,7 +2941,7 @@ impl Element for BlockListElement {
                                             command,
                                             self.font_family,
                                             self.font_size,
-                                            &self.cute_theme,
+                                            &self.panel_theme,
                                         );
                                         flag_element.layout(constraint, ctx, app);
                                         subshell_flags.insert(block_index, flag_element);
@@ -3025,8 +3025,8 @@ impl Element for BlockListElement {
                         )
                         .with_style(Properties::default().weight(self.font_weight))
                         .with_color(
-                            self.cute_theme
-                                .main_text_color(self.cute_theme.background())
+                            self.panel_theme
+                                .main_text_color(self.panel_theme.background())
                                 .into_solid(),
                         )
                         .finish(),
@@ -3166,8 +3166,8 @@ impl Element for BlockListElement {
                     let mut element = Text::new_inline(text, self.ui_font_family, self.font_size)
                         .with_style(Properties::default().weight(self.font_weight))
                         .with_color(
-                            self.cute_theme
-                                .sub_text_color(self.cute_theme.background())
+                            self.panel_theme
+                                .sub_text_color(self.panel_theme.background())
                                 .into(),
                         )
                         .finish();
@@ -3314,7 +3314,7 @@ impl Element for BlockListElement {
         let obfuscate_secrets = get_secret_obfuscation_mode(app);
 
         let grid_render_params = GridRenderParams {
-            cute_theme: self.cute_theme.clone(),
+            panel_theme: self.panel_theme.clone(),
             font_family: self.font_family,
             font_size: self.font_size,
             font_weight: self.font_weight,
@@ -3458,10 +3458,10 @@ impl Element for BlockListElement {
                                 ),
                             ))
                             .with_background(if can_be_ai_context {
-                                self.cute_theme
+                                self.panel_theme
                                     .block_selection_as_context_background_color()
                             } else {
-                                self.cute_theme.block_selection_color()
+                                self.panel_theme.block_selection_color()
                             })
                             .with_border(
                                 Border::new(border_info.border_width)
@@ -3472,9 +3472,9 @@ impl Element for BlockListElement {
                                         true,
                                     )
                                     .with_border_fill(if can_be_ai_context {
-                                        self.cute_theme.block_selection_as_context_border_color()
+                                        self.panel_theme.block_selection_as_context_border_color()
                                     } else {
-                                        self.cute_theme.accent()
+                                        self.panel_theme.accent()
                                     }),
                             );
                     }
@@ -3494,7 +3494,7 @@ impl Element for BlockListElement {
                         draw_flag_pole(
                             header_origin.min(grid_origin),
                             block_pixel_height,
-                            self.cute_theme.subshell_background(),
+                            self.panel_theme.subshell_background(),
                             ctx,
                         );
                     }
@@ -3626,7 +3626,7 @@ impl Element for BlockListElement {
                                 None => 0.,
                             },
                             // Otherwise, we need to measure the prompt grid(s). Grids
-                            // aren't cuteui::Elements, and hence their width isn't
+                            // aren't panelui::Elements, and hence their width isn't
                             // straightforward to measure. We'll use the column index of the
                             // right-most non-empty cell as a proxy for width.
                             None => {
@@ -3653,7 +3653,7 @@ impl Element for BlockListElement {
                                     block_menu_rect_origin,
                                     block_menu_rect_size,
                                 ))
-                                .with_background(self.cute_theme.surface_1())
+                                .with_background(self.panel_theme.surface_1())
                                 .with_corner_radius(CornerRadius::with_all(Radius::Pixels(4.)));
                         } else if prompt_max_x > bookmark_button_origin.x()
                             || prompt_max_x > filter_button_origin.x()
@@ -3680,7 +3680,7 @@ impl Element for BlockListElement {
                                     background_origin,
                                     background_rect_size,
                                 ))
-                                .with_background(self.cute_theme.surface_1())
+                                .with_background(self.panel_theme.surface_1())
                                 .with_corner_radius(CornerRadius::with_all(Radius::Pixels(4.)));
                         }
                     }
@@ -3745,7 +3745,7 @@ impl Element for BlockListElement {
                         vec2f(self.bounds.unwrap().width(), 1.),
                     ));
                     if self.block_borders_enabled {
-                        rect.with_background(self.cute_theme.outline());
+                        rect.with_background(self.panel_theme.outline());
                     }
 
                     draw_border_above_block = true;
@@ -3762,13 +3762,13 @@ impl Element for BlockListElement {
                         grid_origin,
                         vec2f(bounds.width(), 1.),
                     ));
-                    border.with_background(self.cute_theme.outline());
+                    border.with_background(self.panel_theme.outline());
 
                     let rect = ctx.scene.draw_rect_with_hit_recording(RectF::new(
                         grid_origin,
                         vec2f(bounds.width(), *height),
                     ));
-                    rect.with_background(self.cute_theme.restored_blocks_overlay());
+                    rect.with_background(self.panel_theme.restored_blocks_overlay());
 
                     // Offset the text by the half of the remaining space between the separator height
                     // and the font line height to center it vertically.
@@ -3824,7 +3824,7 @@ impl Element for BlockListElement {
                             .get(view_id)
                             .and_then(|metadata| {
                                 ai_render_context
-                                    .context_color_for_rich_content(metadata, &self.cute_theme)
+                                    .context_color_for_rich_content(metadata, &self.panel_theme)
                             })
                         {
                             ctx.scene.start_layer(ClipBounds::ActiveLayer);
@@ -3862,11 +3862,11 @@ impl Element for BlockListElement {
                 .borrow()
                 .has_pending_context_selected_text
             {
-                self.cute_theme
+                self.panel_theme
                     .text_selection_as_context_color()
                     .into_solid()
             } else {
-                self.cute_theme.text_selection_color().into_solid()
+                self.panel_theme.text_selection_color().into_solid()
             };
 
             for current_range in selection_ranges {
@@ -4296,7 +4296,7 @@ pub fn render_hoverable_block_button<F>(
     should_ignore_mouse_events: bool,
     should_allow_action: bool,
     mouse_state: MouseStateHandle,
-    theme: &CuteTheme,
+    theme: &PanelTheme,
     ui_builder: &UiBuilder,
     on_click: F,
 ) -> Box<dyn Element>

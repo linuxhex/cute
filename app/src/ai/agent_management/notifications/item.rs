@@ -1,4 +1,4 @@
-use cuteui::EntityId;
+use panelui::EntityId;
 use enum_iterator::Sequence;
 use instant::Instant;
 use uuid::Uuid;

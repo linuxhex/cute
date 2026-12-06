@@ -1,4 +1,4 @@
-use cuteui::{AppContext, ModelHandle, SingletonEntity, View, ViewContext, ViewHandle};
+use panelui::{AppContext, ModelHandle, SingletonEntity, View, ViewContext, ViewHandle};
 
 use super::view::PaneView;
 use super::{

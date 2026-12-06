@@ -2,8 +2,8 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use chrono::{DateTime, Local, TimeZone as _};
-use cute_core::command::ExitCode;
-use cuteui::{AppContext, Entity, ModelContext, SingletonEntity};
+use panel_core::command::ExitCode;
+use panelui::{AppContext, Entity, ModelContext, SingletonEntity};
 use futures::Future;
 use serde::{Deserialize, Serialize};
 

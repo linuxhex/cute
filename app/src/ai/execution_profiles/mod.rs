@@ -3,8 +3,8 @@ pub use crate::local_storage_types::models::{
     CloudAIExecutionProfileModel, ComputerUsePermission, RunAgentsPermission, WriteToPtyPermission,
     PROFILE_NAME_MAX_LENGTH,
 };
-use cute_core::features::FeatureFlag;
-use cuteui::{AppContext, SingletonEntity};
+use panel_core::features::FeatureFlag;
+use panelui::{AppContext, SingletonEntity};
 
 use super::llms::{LLMContextWindow, LLMPreferences};
 use crate::local_storage_types::model::generic_string_model::StringModel;
@@ -175,7 +175,7 @@ impl StringModel for AIExecutionProfile {
             })
     }
 
-    fn renders_in_cute_drive(&self) -> bool {
+    fn renders_in_panel_drive(&self) -> bool {
         false
     }
 }

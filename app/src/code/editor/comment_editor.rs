@@ -1,16 +1,16 @@
 use std::cell::RefCell;
 
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::theme::Fill;
-use cute_editor::render::element::VerticalExpansionBehavior;
-use cuteui::elements::{
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::theme::Fill;
+use panel_editor::render::element::VerticalExpansionBehavior;
+use panelui::elements::{
     Border, ChildView, Clipped, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Flex,
     MainAxisAlignment, MainAxisSize, ParentElement, Radius, Shrinkable, Text,
 };
-use cuteui::keymap::Keystroke;
-use cuteui::text_layout::ClipConfig;
-use cuteui::units::Pixels;
-use cuteui::{
+use panelui::keymap::Keystroke;
+use panelui::text_layout::ClipConfig;
+use panelui::units::Pixels;
+use panelui::{
     AppContext, Element, Entity, FocusContext, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle,
 };
@@ -327,7 +327,7 @@ impl CommentEditor {
         let theme = appearance.theme();
         let sub_text_color = theme.sub_text_color(Fill::Solid(background)).into_solid();
         let icon = Icon::Github
-            .to_cuteui_icon(Fill::Solid(sub_text_color))
+            .to_panelui_icon(Fill::Solid(sub_text_color))
             .finish();
 
         let label = Text::new(

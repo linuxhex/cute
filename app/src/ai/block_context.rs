@@ -1,6 +1,6 @@
 use chrono::{DateTime, Local};
-use cute_core::command::ExitCode;
-use cute_util::target_os::TargetOS;
+use panel_core::command::ExitCode;
+use panel_util::target_os::TargetOS;
 use serde::{Deserialize, Serialize};
 
 use crate::terminal::event::UserBlockCompleted;

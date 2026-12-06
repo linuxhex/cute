@@ -2,7 +2,7 @@ use url::Url;
 
 use super::web_intent_parser::WebIntent;
 
-const DEFAULT_TITLE: &str = "Cute";
+const DEFAULT_TITLE: &str = "Panel";
 const BASE_APP_PATH: &str = "/app";
 
 pub fn update_browser_url(url: Option<Url>, force_redirect: bool) {
@@ -25,7 +25,7 @@ pub fn update_browser_url(url: Option<Url>, force_redirect: bool) {
                 .unwrap_or_else(|_| {
                     log::error!("Failed to replace browser state");
                     crate::platform::wasm::emit_event(
-                        crate::platform::wasm::CuteEvent::ErrorLogged {
+                        crate::platform::wasm::PanelEvent::ErrorLogged {
                             error: String::from("Failed to replace browser state"),
                         },
                     );

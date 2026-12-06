@@ -7,7 +7,7 @@ use super::{
 use crate::app_state::LeafContents;
 use crate::local_storage_types::NotebookView;
 use crate::pane_group::focus_state::PaneFocusHandle;
-use cuteui::{AppContext, ModelHandle, ViewContext, ViewHandle};
+use panelui::{AppContext, ModelHandle, ViewContext, ViewHandle};
 
 pub struct NotebookPane {
     view: ViewHandle<PaneView<NotebookView>>,
@@ -29,7 +29,7 @@ impl NotebookPane {
 
     pub fn restore(
         _notebook_id: Option<crate::server::ids::SyncId>,
-        _settings: Option<crate::local_storage_types::OpenCuteDriveObjectSettings>,
+        _settings: Option<crate::local_storage_types::OpenPanelDriveObjectSettings>,
         _ctx: &mut ViewContext<PaneGroup>,
     ) -> Result<Self, anyhow::Error> {
         // Stub - cloud notebook restore is not available
@@ -73,7 +73,7 @@ impl PaneContent for NotebookPane {
             notebook_id: Some(crate::server::ids::SyncId::ClientId(
                 crate::server::ids::ClientId::new(),
             )),
-            settings: Some(crate::local_storage_types::OpenCuteDriveObjectSettings::default()),
+            settings: Some(crate::local_storage_types::OpenPanelDriveObjectSettings::default()),
         })
     }
 

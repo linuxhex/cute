@@ -67,7 +67,7 @@ pub struct ObjectActionHistory {
 }
 
 // REMOVED: pub use crate::server::server_api::object::{
-use cuteui::{Entity, ModelContext, SingletonEntity};
+use panelui::{Entity, ModelContext, SingletonEntity};
 
 use crate::server::ids::{HashedSqliteId, ObjectUid};
 

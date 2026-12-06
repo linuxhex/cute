@@ -1,7 +1,7 @@
-use cute_core::features::FeatureFlag;
-use cute_core::ui::appearance::Appearance;
-use cuteui::keymap::Keystroke;
-use cuteui::{EntityId, SingletonEntity, ViewContext};
+use panel_core::features::FeatureFlag;
+use panel_core::ui::appearance::Appearance;
+use panelui::keymap::Keystroke;
+use panelui::{EntityId, SingletonEntity, ViewContext};
 
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::blocklist::agent_view::{

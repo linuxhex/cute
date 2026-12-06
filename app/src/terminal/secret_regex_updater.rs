@@ -1,4 +1,4 @@
-use cuteui::{Entity, ModelContext, SingletonEntity};
+use panelui::{Entity, ModelContext, SingletonEntity};
 
 use crate::server::telemetry::secret_redaction::update_telemetry_secrets_regex;
 use crate::settings::{CustomSecretRegex, PrivacySettings, PrivacySettingsChangedEvent};

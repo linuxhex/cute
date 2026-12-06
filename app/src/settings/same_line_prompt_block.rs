@@ -1,4 +1,4 @@
-use cute_core::define_settings_group;
+use panel_core::define_settings_group;
 use serde::{Deserialize, Serialize};
 use settings::{RespectUserSyncSetting, SupportedPlatforms, SyncToCloud};
 
@@ -28,7 +28,7 @@ pub enum SLPBlockState {
 }
 
 // This isn't a user-visible setting, but rather a record of a
-// Cute action that should be persisted the same way we would a setting.
+// Panel action that should be persisted the same way we would a setting.
 //
 // When a user has been shown the same line prompt onboarding block,
 // we want to remember that they have already been shown it.

@@ -1,16 +1,16 @@
 use std::collections::HashMap;
 
-use cute_core::features::FeatureFlag;
-use cute_core::ui::theme::color::internal_colors;
-use cuteui::elements::{
+use panel_core::features::FeatureFlag;
+use panel_core::ui::theme::color::internal_colors;
+use panelui::elements::{
     Container, CornerRadius, Flex, Hoverable, MouseStateHandle, ParentElement, Radius, Text, Wrap,
 };
-use cuteui::platform::Cursor;
-use cuteui::{AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext};
+use panelui::platform::Cursor;
+use panelui::{AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext};
 use lazy_static::lazy_static;
 
 use crate::appearance::Appearance;
-// Cute: CuteDriveSettings/CuteDriveSettings import removed
+// Panel: PanelDriveSettings/PanelDriveSettings import removed
 use crate::search::{FilterChipRenderer, QueryFilter};
 use crate::settings::{AISettings, AISettingsChangedEvent};
 
@@ -56,7 +56,7 @@ impl CommandSearchZeroStateView {
             }
         });
 
-        // Cute: CuteDriveSettings subscription removed - CuteDrive disabled
+        // Panel: PanelDriveSettings subscription removed - PanelDrive disabled
 
         Self {
             filter_chip_to_mouse_state_handle: QueryFilter::all()
@@ -183,7 +183,7 @@ impl View for CommandSearchZeroStateView {
         "CommandSearchZeroStateView"
     }
 
-    fn render(&self, app: &AppContext) -> Box<dyn cuteui::Element> {
+    fn render(&self, app: &AppContext) -> Box<dyn panelui::Element> {
         let appearance = Appearance::as_ref(app);
 
         let command_search_text = Container::new(
@@ -291,7 +291,7 @@ fn valid_query_filters(app: &AppContext) -> Vec<QueryFilter> {
         filters.push(QueryFilter::PromptHistory);
     }
 
-    // CuteDriveSettings::is_cute_drive_enabled disabled
+    // PanelDriveSettings::is_panel_drive_enabled disabled
     filters.extend([QueryFilter::Workflows]);
     filters.push(QueryFilter::EnvironmentVariables);
 

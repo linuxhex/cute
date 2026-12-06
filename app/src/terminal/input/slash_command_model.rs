@@ -1,6 +1,6 @@
 use ai::skills::SkillReference;
-use cute_core::features::FeatureFlag;
-use cuteui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity};
+use panel_core::features::FeatureFlag;
+use panelui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity};
 use input_classifier::InputType;
 use settings::Setting as _;
 

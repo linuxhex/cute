@@ -2,22 +2,22 @@ use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::sync::{Arc, Mutex};
 
-use cute_core::features::FeatureFlag;
-use cute_core::ui::Icon;
-use cute_editor::editor::NavigationKey;
-use cuteui::elements::{
+use panel_core::features::FeatureFlag;
+use panel_core::ui::Icon;
+use panel_editor::editor::NavigationKey;
+use panelui::elements::{
     Border, ChildAnchor, ChildView, Clipped, ConstrainedBox, Container, CornerRadius,
     CrossAxisAlignment, Element, Fill, Flex, FormattedTextElement, Hoverable, MainAxisAlignment,
     MainAxisSize, MouseStateHandle, OffsetPositioning, Padding, ParentAnchor, ParentElement,
     ParentOffsetBounds, Radius, SavePosition, ScrollStateHandle, Scrollable, ScrollableElement,
     ScrollbarWidth, Shrinkable, Stack, Text, UniformList, UniformListState,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::keymap::macros::*;
-use cuteui::keymap::FixedBinding;
-use cuteui::platform::Cursor;
-use cuteui::text_layout::TextAlignment;
-use cuteui::{
+use panelui::fonts::{Properties, Weight};
+use panelui::keymap::macros::*;
+use panelui::keymap::FixedBinding;
+use panelui::platform::Cursor;
+use panelui::text_layout::TextAlignment;
+use panelui::{
     AppContext, BlurContext, Entity, EntityId, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle, WindowId,
 };
@@ -633,7 +633,7 @@ fn render_zero_state(
 
     let chat_icon = ConstrainedBox::new(
         Icon::ChatDashed
-            .to_cuteui_icon(theme.sub_text_color(theme.background()))
+            .to_panelui_icon(theme.sub_text_color(theme.background()))
             .finish(),
     )
     .with_width(24.)
@@ -677,7 +677,7 @@ fn render_zero_state(
                 .with_child(
                     ConstrainedBox::new(
                         Icon::Plus
-                            .to_cuteui_icon(theme.main_text_color(theme.background()))
+                            .to_panelui_icon(theme.main_text_color(theme.background()))
                             .finish(),
                     )
                     .with_width(14.)
@@ -760,7 +760,7 @@ fn render_section_header(
     };
     let chevron = ConstrainedBox::new(
         chevron_icon
-            .to_cuteui_icon(theme.sub_text_color(theme.background()))
+            .to_panelui_icon(theme.sub_text_color(theme.background()))
             .finish(),
     )
     .with_width(12.)

@@ -19,17 +19,17 @@ fi
 echo "Cargo fmt succeeded..."
 
 echo "Running clippy..."
-# Exclude cute_completer because we run clippy on it with default features (rather than all features) below.
+# Exclude panel_completer because we run clippy on it with default features (rather than all features) below.
 #
 # TODO(vorporeal): Re-enable the `all-features` flag once we've fixed things.
-cargo clippy --workspace --exclude cute_completer --all-targets --tests -- -D warnings
-# Run clippy on cute_completer with default, rather than all features enabled, because there is
+cargo clippy --workspace --exclude panel_completer --all-targets --tests -- -D warnings
+# Run clippy on panel_completer with default, rather than all features enabled, because there is
 # feature-gated logic for the WIP completions-on-js implementation.
-cargo clippy -p cute_completer --all-targets --tests -- -D warnings
+cargo clippy -p panel_completer --all-targets --tests -- -D warnings
 echo "clippy succeeded..."
 
 echo "Running clang-format..."
-./script/run-clang-format.py -r --extensions 'c,h,cpp,m' ./crates/cuteui/src/ ./app/src/
+./script/run-clang-format.py -r --extensions 'c,h,cpp,m' ./crates/panelui/src/ ./app/src/
 echo "clang-format succeeded..."
 
 echo "Running wgslfmt..."
@@ -53,10 +53,10 @@ else
 fi
 
 echo "Running tests via nextest..."
-cargo nextest run --no-fail-fast --workspace --exclude command-signatures-v2
-# Run cute_completer tests with the "v2" (completions-on-js) flag enabled. We do this to ensure that
+cargo nextest run --no-fail-fast --workspace
+# Run panel_completer tests with the "v2" (completions-on-js) flag enabled. We do this to ensure that
 # the v2 completions implementation doesn't regress/rot while it's development is paused.
-cargo nextest run -p cute_completer --features v2
+cargo nextest run -p panel_completer --features v2
 echo "Running doc tests..."
 cargo test --doc
 echo "Tests succeeded..."

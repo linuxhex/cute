@@ -5,12 +5,12 @@ use std::sync::Arc;
 
 use async_compat::CompatExt as _;
 use cfg_if::cfg_if;
-use cute_core::execution_mode::AppExecutionMode;
-use cute_core::features::FeatureFlag;
-use cute_core::safe_error;
-use cute_core::settings::Setting as _;
-use cuteui::windowing::WindowManager;
-use cuteui::{AppContext, ModelContext, SingletonEntity};
+use panel_core::execution_mode::AppExecutionMode;
+use panel_core::features::FeatureFlag;
+use panel_core::safe_error;
+use panel_core::settings::Setting as _;
+use panelui::windowing::WindowManager;
+use panelui::{AppContext, ModelContext, SingletonEntity};
 use futures::FutureExt as _;
 use parking_lot::Mutex;
 use rmcp::transport::ConfigureCommandExt as _;
@@ -171,7 +171,7 @@ fn error_to_user_message(error: &rmcp::RmcpError) -> String {
     }
 }
 
-/// An MCP server integration that Cute ships with bundled skills for.
+/// An MCP server integration that Panel ships with bundled skills for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum McpIntegration {
     Figma,
@@ -713,10 +713,10 @@ impl TemplatableMCPServerManager {
 
             // For file-based MCP installations without an explicit `working_directory`,
             // default the spawn cwd to the directory the config was discovered in
-            // (repo root for project-scoped configs, ~/.cute/ or ~ for globals). This
+            // (repo root for project-scoped configs, ~/.panel/ or ~ for globals). This
             // matches user expectations for repo-relative commands in `.mcp.json`.
             // Cloud-templated installations (lookup returns None) are unaffected and
-            // continue to inherit Cute's process cwd.
+            // continue to inherit Panel's process cwd.
             if cli_server.cwd_parameter.is_none() {
                 if let Some(spawn_root) =
                     FileBasedMCPManager::as_ref(ctx).spawn_root_for_installation(installation_uuid)
@@ -1649,7 +1649,7 @@ async fn spawn_server(
                 if err.kind() == std::io::ErrorKind::NotFound {
                     let cwd_display = cwd_for_log
                         .as_deref()
-                        .unwrap_or("<inherited from Cute's process cwd>");
+                        .unwrap_or("<inherited from Panel's process cwd>");
                     logger.log(format!(
                         "[error] MCP: Failed to spawn '{server_name}': command '{command_for_log}' \
                          not found (cwd: {cwd_display}). If your MCP server depends on a specific \
@@ -1898,8 +1898,8 @@ fn make_client_info() -> rmcp::model::ClientInfo {
     rmcp::model::ClientInfo::new(
         Default::default(),
         rmcp::model::Implementation::new(
-            cute_core::channel::ChannelState::app_id().to_string(),
-            cute_core::channel::ChannelState::app_version()
+            panel_core::channel::ChannelState::app_id().to_string(),
+            panel_core::channel::ChannelState::app_version()
                 .map(|v| v.to_string())
                 .unwrap_or_default(),
         ),

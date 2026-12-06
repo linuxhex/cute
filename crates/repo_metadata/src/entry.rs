@@ -10,7 +10,7 @@ use ignore::gitignore::Gitignore;
 #[cfg(feature = "local_fs")]
 use notify_debouncer_full::notify::WatchFilter;
 use thiserror::Error;
-use cute_util::standardized_path::StandardizedPath;
+use panel_util::standardized_path::StandardizedPath;
 
 /// Maximum file size allowed for treesitter parsing (3MB).
 const MAX_FILE_SIZE: usize = 3 * 1000 * 1000;
@@ -189,7 +189,7 @@ impl Entry {
         let curr_path: PathBuf = path.into();
         let is_dir = curr_path.is_dir();
 
-        // Only ignore symlinks to directories. Symlinks to files are preserved (e.g. CUTE.md).
+        // Only ignore symlinks to directories. Symlinks to files are preserved (e.g. PANEL.md).
         if curr_path.is_symlink() && is_dir {
             return Err(BuildTreeError::Symlink);
         }

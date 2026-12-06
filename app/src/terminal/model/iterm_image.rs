@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use base64::Engine;
-use cuteui::util::parse_u32;
+use panelui::util::parse_u32;
 use pathfinder_geometry::vector::Vector2F;
 use rand::Rng;
 

@@ -7,8 +7,8 @@ use std::pin::Pin;
 
 #[cfg(feature = "local_fs")]
 use futures::{future::OptionFuture, FutureExt as _};
-use cute_util::standardized_path::StandardizedPath;
-use cuteui::{Entity, ModelContext, ModelHandle, SingletonEntity, WeakModelHandle};
+use panel_util::standardized_path::StandardizedPath;
+use panelui::{Entity, ModelContext, ModelHandle, SingletonEntity, WeakModelHandle};
 
 use crate::repository::SubscriberId;
 use crate::{RepoMetadataError, Repository};

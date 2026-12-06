@@ -1,9 +1,9 @@
 #![allow(dead_code)]
 
 use anyhow::{anyhow, Result};
-use cute_cli::agent::Harness;
-use cute_graphql::managed_secrets::ManagedSecretType;
-use cute_managed_secrets::ManagedSecretValue;
+use panel_cli::agent::Harness;
+use panel_graphql::managed_secrets::ManagedSecretType;
+use panel_managed_secrets::ManagedSecretValue;
 
 pub struct AuthSecretTypeField {
     pub label: &'static str,

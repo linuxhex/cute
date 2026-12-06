@@ -1,6 +1,6 @@
-use cute_util::content_version::ContentVersion;
-// Re-export from cute_util so existing app-level imports continue to work.
-pub use cute_util::local_or_remote_path::LocalOrRemotePath;
+use panel_util::content_version::ContentVersion;
+// Re-export from panel_util so existing app-level imports continue to work.
+pub use panel_util::local_or_remote_path::LocalOrRemotePath;
 
 /// Tracks sync state between client and server for a single remote buffer.
 ///

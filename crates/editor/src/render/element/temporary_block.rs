@@ -1,4 +1,4 @@
-use cute_core::ui::theme::Fill;
+use panel_core::ui::theme::Fill;
 
 use super::RenderableBlock;
 use super::paint::RenderContext;
@@ -37,12 +37,12 @@ impl RenderableBlock for RenderableTemporaryBlock {
     fn layout(
         &mut self,
         _model: &RenderState,
-        _ctx: &mut cuteui::LayoutContext,
-        _app: &cuteui::AppContext,
+        _ctx: &mut panelui::LayoutContext,
+        _app: &panelui::AppContext,
     ) {
     }
 
-    fn paint(&mut self, model: &RenderState, ctx: &mut RenderContext, _app: &cuteui::AppContext) {
+    fn paint(&mut self, model: &RenderState, ctx: &mut RenderContext, _app: &panelui::AppContext) {
         // We cannot use `extract_block` macro here since we need to locate the viewport item by content height instead of charoffset
         // (temporary block has an offset of zero).
         let content = model.content();

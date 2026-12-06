@@ -1,14 +1,14 @@
-use cute_core::ui::theme::Fill;
-use cuteui::elements::{
+use panel_core::ui::theme::Fill;
+use panelui::elements::{
     ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Flex, MouseStateHandle,
     ParentElement, Radius, Shrinkable,
 };
-use cuteui::fonts::Weight;
-use cuteui::platform::Cursor;
-use cuteui::ui_components::button::ButtonVariant;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::ui_components::text_input::TextInput;
-use cuteui::{Action, AppContext, Element, SingletonEntity, ViewHandle};
+use panelui::fonts::Weight;
+use panelui::platform::Cursor;
+use panelui::ui_components::button::ButtonVariant;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::ui_components::text_input::TextInput;
+use panelui::{Action, AppContext, Element, SingletonEntity, ViewHandle};
 use pathfinder_color::ColorU;
 
 use crate::appearance::Appearance;
@@ -155,7 +155,7 @@ pub fn render_input_row<A: Action + Clone>(
     } else {
         ConstrainedBox::new(
             Icon::Check
-                .to_cuteui_icon(Fill::Solid(ColorU::new(11, 142, 71, 255)))
+                .to_panelui_icon(Fill::Solid(ColorU::new(11, 142, 71, 255)))
                 .finish(),
         )
         .with_width(24.)

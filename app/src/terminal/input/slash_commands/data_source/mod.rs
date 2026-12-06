@@ -6,12 +6,12 @@ use std::path::PathBuf;
 
 use ai::skills::SkillProvider;
 #[cfg(not(target_family = "wasm"))]
-use cute_cli::agent::Harness;
-use cute_core::features::FeatureFlag;
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::Icon as CuteIcon;
-use cuteui::fonts::FamilyId;
-use cuteui::{AppContext, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
+use panel_cli::agent::Harness;
+use panel_core::features::FeatureFlag;
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::Icon as PanelIcon;
+use panelui::fonts::FamilyId;
+use panelui::{AppContext, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
 use fuzzy_match::FuzzyMatchResult;
 use ordered_float::OrderedFloat;
 pub(crate) use saved_prompts::*;
@@ -372,7 +372,7 @@ impl SlashCommandDataSource {
 
     /// Returns true when the active conversation is associated with a cloud Oz
     /// `AmbientAgentTask`. Used to gate `/continue-locally` to runs that can
-    /// actually be forked into a local Cute conversation.
+    /// actually be forked into a local Panel conversation.
     ///
     /// Permissive when the harness is not yet known: we consider an absent task or
     /// missing `agent_config_snapshot.harness` to be Oz, matching the existing
@@ -424,7 +424,7 @@ impl SyncDataSource for SlashCommandDataSource {
     fn run_query(
         &self,
         query: &Query,
-        app: &cuteui::AppContext,
+        app: &panelui::AppContext,
     ) -> Result<Vec<QueryResult<Self::Action>>, DataSourceRunErrorWrapper> {
         if query.text.is_empty() {
             return Ok(vec![]);
@@ -615,13 +615,13 @@ impl InlineItem {
             override_icon
         } else {
             match skill.provider {
-                SkillProvider::Cute => CuteIcon::Cute,
-                SkillProvider::Claude => CuteIcon::ClaudeLogo,
-                SkillProvider::Codex => CuteIcon::OpenAILogo,
-                SkillProvider::Gemini => CuteIcon::GeminiLogo,
-                SkillProvider::Droid => CuteIcon::DroidLogo,
-                SkillProvider::OpenCode => CuteIcon::OpenCodeLogo,
-                _ => CuteIcon::Cute,
+                SkillProvider::Panel => PanelIcon::Panel,
+                SkillProvider::Claude => PanelIcon::ClaudeLogo,
+                SkillProvider::Codex => PanelIcon::OpenAILogo,
+                SkillProvider::Gemini => PanelIcon::GeminiLogo,
+                SkillProvider::Droid => PanelIcon::DroidLogo,
+                SkillProvider::OpenCode => PanelIcon::OpenCodeLogo,
+                _ => PanelIcon::Panel,
             }
         };
 

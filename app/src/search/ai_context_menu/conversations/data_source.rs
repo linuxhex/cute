@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use cuteui::{AppContext, Entity, SingletonEntity};
+use panelui::{AppContext, Entity, SingletonEntity};
 use fuzzy_match::FuzzyMatchResult;
 
 use super::search_item::ConversationSearchItem;

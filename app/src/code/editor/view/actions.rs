@@ -5,19 +5,19 @@ use std::collections::{HashMap, HashSet};
 use std::fmt::Debug;
 use std::ops::Range;
 
-use cute_editor::content::version::BufferVersion;
-use cute_editor::editor::{EmbeddedItemModel, RunnableCommandModel, TextDecoration};
-use cute_editor::model::{CoreEditorModel, PlainTextEditorModel};
-use cute_editor::render::element::RichTextAction;
-use cute_editor::render::model::{ExpansionType, LineCount, Location};
-use cute_editor::selection::{TextDirection, TextUnit};
-use cute_util::user_input::UserInput;
-use cuteui::actions::StandardAction;
-use cuteui::elements::Axis;
-use cuteui::event::ModifiersState;
-use cuteui::keymap::{EditableBinding, FixedBinding, Keystroke, PerPlatformKeystroke};
-use cuteui::units::Pixels;
-use cuteui::{AppContext, TypedActionView, ViewContext, WeakViewHandle};
+use panel_editor::content::version::BufferVersion;
+use panel_editor::editor::{EmbeddedItemModel, RunnableCommandModel, TextDecoration};
+use panel_editor::model::{CoreEditorModel, PlainTextEditorModel};
+use panel_editor::render::element::RichTextAction;
+use panel_editor::render::model::{ExpansionType, LineCount, Location};
+use panel_editor::selection::{TextDirection, TextUnit};
+use panel_util::user_input::UserInput;
+use panelui::actions::StandardAction;
+use panelui::elements::Axis;
+use panelui::event::ModifiersState;
+use panelui::keymap::{EditableBinding, FixedBinding, Keystroke, PerPlatformKeystroke};
+use panelui::units::Pixels;
+use panelui::{AppContext, TypedActionView, ViewContext, WeakViewHandle};
 use lazy_static::lazy_static;
 use rangemap::RangeSet;
 use string_offset::CharOffset;
@@ -42,7 +42,7 @@ lazy_static! {
 }
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     let text_entry = id!("CodeEditorView") & !id!("IMEOpen");
     // We use this to disable some keybindings that would conflict with the Agent Mode embedded editor.
@@ -1128,7 +1128,7 @@ impl TypedActionView for CodeEditorView {
     }
 }
 
-impl cute_editor::editor::EditorView for CodeEditorView {
+impl panel_editor::editor::EditorView for CodeEditorView {
     type RichTextAction = CodeEditorViewAction;
 
     fn runnable_command_at<'a>(
@@ -1205,7 +1205,7 @@ impl RichTextAction<CodeEditorView> for CodeEditorViewAction {
             modifiers.shift
         );
 
-        // The first mouse down to bring focus to a Cute window will not have a corresponding mouse up.
+        // The first mouse down to bring focus to a Panel window will not have a corresponding mouse up.
         // We ignore it, and they can click again.
         if is_first_mouse {
             return None;

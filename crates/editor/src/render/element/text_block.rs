@@ -22,12 +22,12 @@ impl RenderableBlock for RenderableTextBlock {
     fn layout(
         &mut self,
         _model: &RenderState,
-        _ctx: &mut cuteui::LayoutContext,
-        _app: &cuteui::AppContext,
+        _ctx: &mut panelui::LayoutContext,
+        _app: &panelui::AppContext,
     ) {
     }
 
-    fn paint(&mut self, model: &RenderState, ctx: &mut RenderContext, _app: &cuteui::AppContext) {
+    fn paint(&mut self, model: &RenderState, ctx: &mut RenderContext, _app: &panelui::AppContext) {
         let content = model.content();
         let text_block = extract_block!(
             self.viewport_item,

@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use ai::gfm_table::{format_gfm_table, maybe_collect_gfm_table_lines};
-use cute_util::path::LineAndColumnArg;
+use panel_util::path::LineAndColumnArg;
 use itertools::Itertools;
 use lazy_static::lazy_static;
 use markdown_parser::{
@@ -261,7 +261,7 @@ fn image_section(image: FormattedImage, layout: AgentOutputImageLayout) -> AIAge
 }
 
 fn markdown_source_for_image(image: &FormattedImage) -> String {
-    cute_editor::content::text::format_image_markdown(
+    panel_editor::content::text::format_image_markdown(
         &image.alt_text,
         &image.source,
         image.title.as_deref(),

@@ -7,8 +7,8 @@ use std::path::PathBuf;
 
 use ai::diff_validation::AIRequestedCodeDiff;
 use apply_diff_model::ApplyDiffModel;
-use cute_util::file::FileSaveError;
-use cuteui::{Entity, EntityId, ModelContext, ModelHandle, SingletonEntity as _, ViewHandle};
+use panel_util::file::FileSaveError;
+use panelui::{Entity, EntityId, ModelContext, ModelHandle, SingletonEntity as _, ViewHandle};
 use diff_application::DiffApplicationError;
 pub(crate) use diff_application::{apply_edits, FileReadResult};
 use futures::channel::oneshot;
@@ -357,7 +357,7 @@ impl RequestFileEditsExecutor {
         // Set the session type on the diff view so save/delete/create routes
         // through the correct FileModel backend.
         let diff_session_type = match self.active_session.as_ref(ctx).session_type(ctx) {
-            Some(SessionType::CuteifiedRemote {
+            Some(SessionType::PanelifiedRemote {
                 host_id: Some(host_id),
             }) => DiffSessionType::Remote(host_id.clone()),
             _ => DiffSessionType::Local,

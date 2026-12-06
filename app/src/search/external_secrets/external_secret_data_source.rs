@@ -1,4 +1,4 @@
-use cuteui::AppContext;
+use panelui::AppContext;
 use itertools::Itertools;
 
 use super::external_secret_fuzzy_match::FuzzyMatchExternalSecretResult;

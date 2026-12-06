@@ -11,9 +11,9 @@ pub use crate::local_storage_types::models::{
     DEFAULT_COMMAND_EXECUTION_DENYLIST,
 };
 use chrono::{DateTime, Utc};
-use cute_core::execution_mode::AppExecutionMode;
-use cute_core::features::FeatureFlag;
-use cuteui::{AppContext, Entity, ModelContext, SingletonEntity, UpdateModel};
+use panel_core::execution_mode::AppExecutionMode;
+use panel_core::features::FeatureFlag;
+use panelui::{AppContext, Entity, ModelContext, SingletonEntity, UpdateModel};
 use indexmap::IndexMap;
 use regex::Regex;
 use serde::de::Deserializer;
@@ -174,7 +174,7 @@ settings::macros::implement_setting_for_enum!(
     SupportedPlatforms::ALL,
     SyncToCloud::Globally(RespectUserSyncSetting::Yes),
     private: false,
-    toml_path: "agents.cute_agent.other.thinking_display_mode",
+    toml_path: "agents.panel_agent.other.thinking_display_mode",
     description: "Controls how agent thinking traces are displayed after streaming.",
 );
 
@@ -384,7 +384,7 @@ define_settings_group!(AISettings, settings: [
         supported_platforms: SupportedPlatforms::ALL,
         sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::No),
         private: false,
-        toml_path: "agents.cute_agent.is_any_ai_enabled",
+        toml_path: "agents.panel_agent.is_any_ai_enabled",
         description: "Controls whether all AI features are enabled.",
     },
     // This field should not be referenced directly to lookup active AI enablement -- use the
@@ -395,7 +395,7 @@ define_settings_group!(AISettings, settings: [
         supported_platforms: SupportedPlatforms::ALL,
         sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::No),
         private: false,
-        toml_path: "agents.cute_agent.active_ai.enabled",
+        toml_path: "agents.panel_agent.active_ai.enabled",
         description: "Controls whether proactive AI features like suggestions are enabled.",
     },
     // This field should not be referenced directly to lookup autodetection enablement -- use the
@@ -406,7 +406,7 @@ define_settings_group!(AISettings, settings: [
         supported_platforms: SupportedPlatforms::ALL,
         sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
         private: false,
-        toml_path: "agents.cute_agent.input.ai_auto_detection_enabled",
+        toml_path: "agents.panel_agent.input.ai_auto_detection_enabled",
         description: "Controls whether AI automatically detects natural language input.",
     },
     // This field should not be referenced directly -- use the
@@ -420,7 +420,7 @@ define_settings_group!(AISettings, settings: [
         supported_platforms: SupportedPlatforms::ALL,
         sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
         private: false,
-        toml_path: "agents.cute_agent.input.nld_in_terminal_enabled",
+        toml_path: "agents.panel_agent.input.nld_in_terminal_enabled",
         description: "Controls whether natural language detection is enabled in the terminal input.",
     },
     autodetection_command_denylist: AICommandDenylist {
@@ -429,7 +429,7 @@ define_settings_group!(AISettings, settings: [
         supported_platforms: SupportedPlatforms::ALL,
         sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
         private: false,
-        toml_path: "agents.cute_agent.input.ai_command_denylist",
+        toml_path: "agents.panel_agent.input.ai_command_denylist",
         description: "Commands to exclude from AI natural language autodetection.",
     },
     // This field should not be referenced directly to lookup intelligent autosuggestion enablement
@@ -440,7 +440,7 @@ define_settings_group!(AISettings, settings: [
         supported_platforms: SupportedPlatforms::ALL,
         sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
         private: false,
-        toml_path: "agents.cute_agent.active_ai.intelligent_autosuggestions_enabled",
+        toml_path: "agents.panel_agent.active_ai.intelligent_autosuggestions_enabled",
         description: "Controls whether AI-powered intelligent autosuggestions are enabled.",
     }
     // This field should not be referenced directly to lookup Prompt Suggestions
@@ -454,7 +454,7 @@ define_settings_group!(AISettings, settings: [
         supported_platforms: SupportedPlatforms::ALL,
         sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
         private: false,
-        toml_path: "agents.cute_agent.active_ai.agent_mode_query_suggestions_enabled",
+        toml_path: "agents.panel_agent.active_ai.agent_mode_query_suggestions_enabled",
         description: "Controls whether prompt suggestions are shown in agent mode.",
     }
 
@@ -466,7 +466,7 @@ define_settings_group!(AISettings, settings: [
         supported_platforms: SupportedPlatforms::ALL,
         sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
         private: false,
-        toml_path: "agents.cute_agent.active_ai.code_suggestions_enabled",
+        toml_path: "agents.panel_agent.active_ai.code_suggestions_enabled",
         description: "Controls whether AI code suggestions are enabled.",
     }
     // This field should not be referenced directly to lookup natural language autosuggestions
@@ -478,7 +478,7 @@ define_settings_group!(AISettings, settings: [
         supported_platforms: SupportedPlatforms::ALL,
         sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
         private: false,
-        toml_path: "agents.cute_agent.active_ai.natural_language_autosuggestions_enabled",
+        toml_path: "agents.panel_agent.active_ai.natural_language_autosuggestions_enabled",
         description: "Controls whether ghosted text autosuggestions are shown for AI input queries.",
         feature_flag: FeatureFlag::PredictAMQueries,
     }
@@ -491,7 +491,7 @@ define_settings_group!(AISettings, settings: [
         supported_platforms: SupportedPlatforms::ALL,
         sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
         private: false,
-        toml_path: "agents.cute_agent.active_ai.shared_block_title_generation_enabled",
+        toml_path: "agents.panel_agent.active_ai.shared_block_title_generation_enabled",
         description: "Controls whether titles are auto-generated when sharing blocks.",
     }
     // This field should not be referenced directly to lookup git operations AI autogen
@@ -502,7 +502,7 @@ define_settings_group!(AISettings, settings: [
         supported_platforms: SupportedPlatforms::ALL,
         sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
         private: false,
-        toml_path: "agents.cute_agent.active_ai.git_operations_autogen_enabled",
+        toml_path: "agents.panel_agent.active_ai.git_operations_autogen_enabled",
         description: "Controls whether AI auto-generates commit messages and PR title/body in the code review dialogs.",
     }
     // This field should not be referenced directly to lookup Rule Suggestions
@@ -513,7 +513,7 @@ define_settings_group!(AISettings, settings: [
         supported_platforms: SupportedPlatforms::ALL,
         sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
         private: false,
-        toml_path: "agents.cute_agent.active_ai.rule_suggestions_enabled",
+        toml_path: "agents.panel_agent.active_ai.rule_suggestions_enabled",
         description: "Controls whether the agent suggests rules to save after responses.",
         feature_flag: FeatureFlag::SuggestedRules,
     }
@@ -777,7 +777,7 @@ define_settings_group!(AISettings, settings: [
         supported_platforms: SupportedPlatforms::ALL,
         sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
         private: false,
-        toml_path: "agents.cute_agent.other.should_show_oz_updates_in_zero_state",
+        toml_path: "agents.panel_agent.other.should_show_oz_updates_in_zero_state",
         description: "Whether the \"What's new\" section is shown in the agent view.",
     }
 
@@ -787,7 +787,7 @@ define_settings_group!(AISettings, settings: [
         supported_platforms: SupportedPlatforms::ALL,
         sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
         private: false,
-        toml_path: "agents.cute_agent.other.should_render_use_agent_toolbar_for_user_commands",
+        toml_path: "agents.panel_agent.other.should_render_use_agent_toolbar_for_user_commands",
         description: "Whether to show the \"Use Agent\" footer for terminal commands.",
     }
 
@@ -913,21 +913,21 @@ define_settings_group!(AISettings, settings: [
         toml_path: "general.default_tab_config_path",
     }
 
-    // Whether computer use is enabled for cloud agent conversations started from the Cute app.
+    // Whether computer use is enabled for cloud agent conversations started from the Panel app.
     // This setting is only used when the AI autonomy setting is AlwaysAsk or not set.
     cloud_agent_computer_use_enabled: CloudAgentComputerUseEnabled {
         type: bool,
-        default: cute_core::channel::ChannelState::channel().is_dogfood(),
+        default: panel_core::channel::ChannelState::channel().is_dogfood(),
         supported_platforms: SupportedPlatforms::DESKTOP,
         sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
         private: false,
-        toml_path: "agents.cute_agent.other.cloud_agent_computer_use_enabled",
+        toml_path: "agents.panel_agent.other.cloud_agent_computer_use_enabled",
         description: "Whether computer use is enabled for cloud agent conversations.",
     }
 
 
     // Whether file-based MCP servers from third-party AI tools (e.g. Claude, Codex) should
-    // be automatically detected and spawned. Cute-native config files (.cute/.mcp.json) are
+    // be automatically detected and spawned. Panel-native config files (.panel/.mcp.json) are
     // always detected and spawned, regardless of this setting.
     file_based_mcp_enabled: FileBasedMcpEnabled {
         type: bool,
@@ -951,7 +951,7 @@ define_settings_group!(AISettings, settings: [
         supported_platforms: SupportedPlatforms::ALL,
         sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
         private: false,
-        toml_path: "agents.cute_agent.input.include_agent_commands_in_history",
+        toml_path: "agents.panel_agent.input.include_agent_commands_in_history",
         description: "Whether agent-executed commands are included in command history.",
     }
 
@@ -962,7 +962,7 @@ define_settings_group!(AISettings, settings: [
         supported_platforms: SupportedPlatforms::ALL,
         sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
         private: false,
-        toml_path: "agents.cute_agent.other.show_conversation_history",
+        toml_path: "agents.panel_agent.other.show_conversation_history",
         description: "Whether conversation history appears in the tools panel.",
     }
 
@@ -974,7 +974,7 @@ define_settings_group!(AISettings, settings: [
         supported_platforms: SupportedPlatforms::ALL,
         sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
         private: false,
-        toml_path: "agents.cute_agent.other.show_agent_notifications",
+        toml_path: "agents.panel_agent.other.show_agent_notifications",
         description: "Whether agent notifications are shown.",
     }
 
@@ -1003,7 +1003,7 @@ define_settings_group!(AISettings, settings: [
 
     // Whether Oz should add attribution (co-author line) to commit messages and PRs.
     // This is the user-level preference; it may be overridden by the team-level
-    // `enable_cute_attribution` AdminEnablementSetting (see
+    // `enable_panel_attribution` AdminEnablementSetting (see
     // `UserWorkspaces::get_agent_attribution_setting`).
     agent_attribution_enabled: AgentAttributionEnabled {
         type: bool,
@@ -1011,8 +1011,8 @@ define_settings_group!(AISettings, settings: [
         supported_platforms: SupportedPlatforms::ALL,
         sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::No),
         private: false,
-        toml_path: "agents.cute_agent.other.agent_attribution_enabled",
-        description: "Whether the Cute Agent adds an attribution co-author line to commit messages and pull requests it creates.",
+        toml_path: "agents.panel_agent.other.agent_attribution_enabled",
+        description: "Whether the Panel Agent adds an attribution co-author line to commit messages and pull requests it creates.",
     }
 
     // Removed: should_force_disable_cloud_handoff - not needed in local version
@@ -1054,7 +1054,7 @@ impl AISettings {
     }
 
     pub fn is_any_ai_enabled(&self, _app: &AppContext) -> bool {
-        // Cute: Always enable AI features for local mode (no auth required)
+        // Panel: Always enable AI features for local mode (no auth required)
         *self.is_any_ai_enabled
     }
 
@@ -1099,44 +1099,44 @@ impl AISettings {
             return None;
         }
         let path = std::path::Path::new(path_str);
-        crate::user_config::CuteConfig::as_ref(app)
+        crate::user_config::PanelConfig::as_ref(app)
             .tab_configs()
             .iter()
             .find(|config| config.source_path.as_deref().is_some_and(|p| p == path))
             .cloned()
     }
 
-    pub fn is_active_ai_enabled(&self, app: &cuteui::AppContext) -> bool {
+    pub fn is_active_ai_enabled(&self, app: &panelui::AppContext) -> bool {
         self.is_any_ai_enabled(app)
             && *self.is_active_ai_enabled_internal
             && AppExecutionMode::as_ref(app).allows_active_ai()
     }
 
-    pub fn is_prompt_suggestions_enabled(&self, app: &cuteui::AppContext) -> bool {
+    pub fn is_prompt_suggestions_enabled(&self, app: &panelui::AppContext) -> bool {
         self.is_active_ai_enabled(app) && *self.prompt_suggestions_enabled_internal
     }
 
-    pub fn is_rule_suggestions_enabled(&self, app: &cuteui::AppContext) -> bool {
+    pub fn is_rule_suggestions_enabled(&self, app: &panelui::AppContext) -> bool {
         self.is_active_ai_enabled(app) && *self.rule_suggestions_enabled_internal
     }
 
-    pub fn is_code_suggestions_enabled(&self, app: &cuteui::AppContext) -> bool {
+    pub fn is_code_suggestions_enabled(&self, app: &panelui::AppContext) -> bool {
         self.is_active_ai_enabled(app) && *self.code_suggestions_enabled_internal
     }
 
-    pub fn is_natural_language_autosuggestions_enabled(&self, app: &cuteui::AppContext) -> bool {
+    pub fn is_natural_language_autosuggestions_enabled(&self, app: &panelui::AppContext) -> bool {
         self.is_active_ai_enabled(app) && *self.natural_language_autosuggestions_enabled_internal
     }
 
-    pub fn is_shared_block_title_generation_enabled(&self, app: &cuteui::AppContext) -> bool {
+    pub fn is_shared_block_title_generation_enabled(&self, app: &panelui::AppContext) -> bool {
         self.is_active_ai_enabled(app) && *self.shared_block_title_generation_enabled_internal
     }
 
-    pub fn is_git_operations_autogen_enabled(&self, app: &cuteui::AppContext) -> bool {
+    pub fn is_git_operations_autogen_enabled(&self, app: &panelui::AppContext) -> bool {
         self.is_active_ai_enabled(app) && *self.git_operations_autogen_enabled_internal
     }
 
-    pub fn is_intelligent_autosuggestions_enabled(&self, app: &cuteui::AppContext) -> bool {
+    pub fn is_intelligent_autosuggestions_enabled(&self, app: &panelui::AppContext) -> bool {
         self.is_active_ai_enabled(app) && *self.intelligent_autosuggestions_enabled_internal
     }
 
@@ -1144,7 +1144,7 @@ impl AISettings {
     ///
     /// If `FeatureFlag::AgentView` is enabled, this specifically gates NLD enablement in the agent
     /// view only.
-    pub fn is_ai_autodetection_enabled(&self, app: &cuteui::AppContext) -> bool {
+    pub fn is_ai_autodetection_enabled(&self, app: &panelui::AppContext) -> bool {
         self.is_any_ai_enabled(app) && *self.ai_autodetection_enabled_internal
     }
 
@@ -1153,15 +1153,15 @@ impl AISettings {
     /// This is only used when `FeatureFlag::AgentView` is enabled.
     /// If the user has not explicitly set this setting, it defaults to the value of
     /// `ai_autodetection_enabled_internal`.
-    pub fn is_nld_in_terminal_enabled(&self, app: &cuteui::AppContext) -> bool {
+    pub fn is_nld_in_terminal_enabled(&self, app: &panelui::AppContext) -> bool {
         self.is_any_ai_enabled(app) && *self.nld_in_terminal_enabled_internal
     }
 
-    pub fn is_memory_enabled(&self, app: &cuteui::AppContext) -> bool {
+    pub fn is_memory_enabled(&self, app: &panelui::AppContext) -> bool {
         self.is_any_ai_enabled(app) && *self.memory_enabled
     }
 
-    pub fn is_file_based_mcp_enabled(&self, app: &cuteui::AppContext) -> bool {
+    pub fn is_file_based_mcp_enabled(&self, app: &panelui::AppContext) -> bool {
         if !FeatureFlag::FileBasedMcp.is_enabled() || !self.is_any_ai_enabled(app) {
             return false;
         }
@@ -1176,7 +1176,7 @@ impl AISettings {
         *self.file_based_mcp_enabled
     }
 
-    pub fn is_orchestration_enabled(&self, app: &cuteui::AppContext) -> bool {
+    pub fn is_orchestration_enabled(&self, app: &panelui::AppContext) -> bool {
         false && self.is_any_ai_enabled(app)
     }
 

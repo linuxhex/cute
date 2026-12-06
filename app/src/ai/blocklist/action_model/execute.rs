@@ -31,16 +31,16 @@ pub use ask_user_question::AskUserQuestionExecutor;
 pub(crate) use call_mcp_tool::coerce_integer_args;
 use call_mcp_tool::CallMCPToolExecutor;
 use create_documents::CreateDocumentsExecutor;
-use cute_core::execution_mode::AppExecutionMode;
-use cute_core::features::FeatureFlag;
+use panel_core::execution_mode::AppExecutionMode;
+use panel_core::features::FeatureFlag;
 #[cfg(feature = "local_fs")]
-use cute_files::{FileModel, TextFileReadResult};
+use panel_files::{FileModel, TextFileReadResult};
 #[cfg(feature = "local_fs")]
-use cute_util::file::FileLoadError;
+use panel_util::file::FileLoadError;
 #[cfg(feature = "local_fs")]
-use cute_util::file_type::is_buffer_binary;
-use cuteui::r#async::{Spawnable, SpawnableOutput};
-use cuteui::{AppContext, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
+use panel_util::file_type::is_buffer_binary;
+use panelui::r#async::{Spawnable, SpawnableOutput};
+use panelui::{AppContext, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
 use edit_documents::EditDocumentsExecutor;
 use fetch_conversation::FetchConversationExecutor;
 use file_glob::FileGlobExecutor;
@@ -1126,11 +1126,11 @@ async fn should_read_as_binary(path: &std::path::Path) -> bool {
     is_file_content_binary_async(path).await
 }
 
-/// Async sibling of [`cute_util::file_type::is_file_content_binary`]. Reads
+/// Async sibling of [`panel_util::file_type::is_file_content_binary`]. Reads
 /// the first 1 KiB of `path` asynchronously and returns `true` if the content
 /// looks binary according to [`is_buffer_binary`]. Returns `true` on any I/O
 /// error so callers default to the binary code path. Kept local to this
-/// module so `cute_util` doesn't need to grow an `async_fs` dependency.
+/// module so `panel_util` doesn't need to grow an `async_fs` dependency.
 #[cfg(feature = "local_fs")]
 async fn is_file_content_binary_async(path: &std::path::Path) -> bool {
     const CHUNK_SIZE: usize = 1024;

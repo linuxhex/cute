@@ -1,7 +1,7 @@
 //! Module containing the definition of [`ActiveFileModel`],
 //! which tracks the currently focused file across an entire PaneGroup.
 
-use cuteui::{Entity, ModelContext};
+use panelui::{Entity, ModelContext};
 
 use super::buffer_location::LocalOrRemotePath;
 

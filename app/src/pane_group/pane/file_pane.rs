@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
-use cute_util::local_or_remote_path::LocalOrRemotePath;
-use cuteui::{AppContext, ModelHandle, View, ViewContext, ViewHandle};
+use panel_util::local_or_remote_path::LocalOrRemotePath;
+use panelui::{AppContext, ModelHandle, View, ViewContext, ViewHandle};
 
 use super::view::PaneView;
 use super::{

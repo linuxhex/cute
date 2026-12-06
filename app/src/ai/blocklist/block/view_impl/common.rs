@@ -12,34 +12,34 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use cute_core::channel::ChannelState;
-use cute_core::features::FeatureFlag;
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::color::blend::Blend;
-use cute_core::ui::theme::color::internal_colors;
-use cute_editor::content::edit::resolve_asset_source_relative_to_directory;
-use cute_editor::content::mermaid_diagram::mermaid_asset_source;
-use cute_util::path::to_relative_path;
-use cuteui::assets::asset_cache::{AssetCache, AssetSource, AssetState};
-use cuteui::elements::new_scrollable::{ScrollableAppearance, SingleAxisConfig};
-use cuteui::elements::shimmering_text::ShimmeringTextStateHandle;
-use cuteui::elements::{
+use panel_core::channel::ChannelState;
+use panel_core::features::FeatureFlag;
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::color::blend::Blend;
+use panel_core::ui::theme::color::internal_colors;
+use panel_editor::content::edit::resolve_asset_source_relative_to_directory;
+use panel_editor::content::mermaid_diagram::mermaid_asset_source;
+use panel_util::path::to_relative_path;
+use panelui::assets::asset_cache::{AssetCache, AssetSource, AssetState};
+use panelui::elements::new_scrollable::{ScrollableAppearance, SingleAxisConfig};
+use panelui::elements::shimmering_text::ShimmeringTextStateHandle;
+use panelui::elements::{
     Align, Axis, Border, ChildAnchor, Clipped, ClippedScrollStateHandle, ConstrainedBox, Container,
     CornerRadius, CrossAxisAlignment, DispatchEventResult, Empty, EventHandler, Expanded, Fill,
     Flex, FormattedTextElement, HeadingFontSizeMultipliers, Highlight, HighlightedRange, Hoverable,
-    Image as CuteImage, MainAxisAlignment, MainAxisSize, MouseStateHandle, NewScrollable,
+    Image as PanelImage, MainAxisAlignment, MainAxisSize, MouseStateHandle, NewScrollable,
     OffsetPositioning, ParentAnchor, ParentElement, ParentOffsetBounds, Radius, SavePosition,
     ScrollTarget, ScrollToPositionMode, ScrollbarWidth, Shrinkable, Stack, Table, TableColumnWidth,
     TableConfig, TableHeader, TableVerticalSizing, Text, Wrap,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::image_cache::{CacheOption, ImageType};
-use cuteui::keymap::Keystroke;
-use cuteui::platform::Cursor;
-use cuteui::text_layout::{ClipConfig, TextAlignment, TextStyle};
-use cuteui::ui_components::button::Button;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::{Action, AppContext, Element, EventContext, SingletonEntity, View, ViewHandle};
+use panelui::fonts::{Properties, Weight};
+use panelui::image_cache::{CacheOption, ImageType};
+use panelui::keymap::Keystroke;
+use panelui::platform::Cursor;
+use panelui::text_layout::{ClipConfig, TextAlignment, TextStyle};
+use panelui::ui_components::button::Button;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::{Action, AppContext, Element, EventContext, SingletonEntity, View, ViewHandle};
 use itertools::Itertools;
 use markdown_parser::{FormattedText, FormattedTextInline, TableAlignment};
 use pathfinder_color::ColorU;
@@ -63,7 +63,7 @@ use crate::ai::blocklist::block::{
     TableSectionHandles,
 };
 use crate::ai::blocklist::code_block::{
-    render_code_block_plain, render_code_block_with_cute_text, CodeBlockOptions,
+    render_code_block_plain, render_code_block_with_panel_text, CodeBlockOptions,
     CodeSnippetButtonHandles,
 };
 use crate::ai::blocklist::history_model::BlocklistAIHistoryModel;
@@ -77,7 +77,7 @@ use crate::ai::blocklist::model::{AIBlockModel, AIBlockModelHelper};
 use crate::ai::blocklist::secret_redaction::{redact_secrets_in_element, SecretRedactionState};
 use crate::ai::blocklist::view_util::error_color;
 use crate::ai::blocklist::{BlocklistAIActionModel, ShellCommandExecutor, TextLocation};
-use crate::ai::loading::shimmering_cute_loading_text;
+use crate::ai::loading::shimmering_panel_loading_text;
 use crate::ai::AIRequestUsageModel;
 use crate::code::editor::view::CodeEditorView;
 use crate::code::editor_management::CodeSource;
@@ -103,9 +103,9 @@ pub const WAITING_FOR_USER_INPUT_MESSAGE: &str = "Agent waiting for instructions
 const IMAGE_SOURCE_LINK_LINE_INDEX: usize = 1;
 
 const ERROR_APOLOGY_TEXT: &str = "I'm sorry, I couldn't complete that request.";
-const INTERNAL_CUTE_ERROR: &str = "Internal Cute error.";
+const INTERNAL_PANEL_ERROR: &str = "Internal Panel error.";
 
-pub const LOAD_OUTPUT_MESSAGE: &str = "Cuteing...";
+pub const LOAD_OUTPUT_MESSAGE: &str = "Paneling...";
 pub const LOAD_OUTPUT_MESSAGE_FOR_ADJUSTING: &str = "Adjusting tasks...";
 pub const LOAD_OUTPUT_MESSAGE_FOR_PASSIVE_CODE_GEN: &str = "Generating fix...";
 pub const LOAD_OUTPUT_MESSAGE_FOR_CREATING_DIFF: &str = "Creating diff...";
@@ -150,7 +150,7 @@ const VISUAL_CARD_HEADER_VERTICAL_PADDING: f32 = 8.;
 const VISUAL_CARD_HEADER_HORIZONTAL_PADDING: f32 = 16.;
 const MERMAID_CANVAS_PADDING: f32 = 32.;
 
-pub struct CuteingProps<'a, V> {
+pub struct PanelingProps<'a, V> {
     pub model: &'a dyn AIBlockModel<View = V>,
     pub shimmering_text_handle: &'a ShimmeringTextStateHandle,
     pub summarization_start_time: Option<instant::Instant>,
@@ -160,12 +160,12 @@ pub struct CuteingProps<'a, V> {
     pub queue_next_prompt_button: Option<ButtonProps<'a>>,
     pub stop_button: Option<ButtonProps<'a>>,
     /// Inline `Check now` affordance displayed alongside `Last seen by agent ...`
-    /// in the cuteing indicator. When set, the agent's pending poll future is
+    /// in the paneling indicator. When set, the agent's pending poll future is
     /// short-circuited on click and a fresh snapshot is returned immediately.
     pub force_refresh_button: Option<ForceRefreshButtonProps<'a>>,
     pub action_model: &'a BlocklistAIActionModel,
     pub terminal_model: &'a TerminalModel,
-    pub default_cuteing_text: String,
+    pub default_paneling_text: String,
     pub secondary_element: Option<Box<dyn Element>>,
     /// When an LRC subagent has sent at least one snapshot, the timestamp of the most recent snapshot.
     pub last_snapshot_at: Option<instant::Instant>,
@@ -177,7 +177,7 @@ pub struct ButtonProps<'a> {
     pub is_active: bool,
 }
 
-/// Props for the auto-approve / fast-forward button in the cuteing indicator.
+/// Props for the auto-approve / fast-forward button in the paneling indicator.
 ///
 /// When `is_locked` is set, the button is rendered in its always-on state and
 /// the click handler (plus the action dispatched by the keybinding) are no-ops.
@@ -195,8 +195,8 @@ pub struct ForceRefreshButtonProps<'a> {
     pub block_id: crate::terminal::model::block::BlockId,
 }
 
-pub fn render_cuteing_indicator<V: View>(
-    props: CuteingProps<'_, V>,
+pub fn render_paneling_indicator<V: View>(
+    props: PanelingProps<'_, V>,
     app: &AppContext,
 ) -> Box<dyn Element> {
     let output_status = props.model.status(app);
@@ -411,7 +411,7 @@ pub fn render_cuteing_indicator<V: View>(
                         }
                     }
                 } else {
-                    props.default_cuteing_text.clone()
+                    props.default_paneling_text.clone()
                 }
             }
         }
@@ -464,7 +464,7 @@ pub fn render_cuteing_indicator<V: View>(
             .with_spacing(4.);
     }
 
-    let cuteing_indicator_text = if !should_render_waiting_icon {
+    let paneling_indicator_text = if !should_render_waiting_icon {
         MaybeShimmeringText::Shimmering {
             text: message.into(),
             shimmering_text_handle: props.shimmering_text_handle.clone(),
@@ -484,10 +484,10 @@ pub fn render_cuteing_indicator<V: View>(
         _ => None,
     };
 
-    render_cuteing_indicator_base(
-        CuteingIndicatorProps {
+    render_paneling_indicator_base(
+        PanelingIndicatorProps {
             icon: should_render_waiting_icon.then(|| icons::gray_clock_icon(appearance).finish()),
-            cuteing_indicator_text,
+            paneling_indicator_text,
             non_shimmering_text,
             non_shimmering_suffix,
             buttons: if has_buttons {
@@ -510,9 +510,9 @@ pub enum MaybeShimmeringText {
     },
 }
 
-pub struct CuteingIndicatorProps {
+pub struct PanelingIndicatorProps {
     pub icon: Option<Box<dyn Element>>,
-    pub cuteing_indicator_text: MaybeShimmeringText,
+    pub paneling_indicator_text: MaybeShimmeringText,
     pub non_shimmering_text: Option<String>,
     /// Optional element rendered inline to the right of `non_shimmering_text`. Used
     /// today for the `Check now` affordance next to `Last seen by agent ...`.
@@ -522,36 +522,36 @@ pub struct CuteingIndicatorProps {
     pub secondary_element: Option<Box<dyn Element>>,
 }
 
-/// Helper function to render text in the "cuteing..." footer.
+/// Helper function to render text in the "paneling..." footer.
 /// Additional text that does not use the shimmering text animation can be passed in via
 /// `non_shimmering_text` which is useful if you want some part of the text to constantly update
 /// without the animation resetting.
-pub fn render_cuteing_indicator_base(
-    props: CuteingIndicatorProps,
+pub fn render_paneling_indicator_base(
+    props: PanelingIndicatorProps,
     app: &AppContext,
 ) -> Box<dyn Element> {
-    let CuteingIndicatorProps {
+    let PanelingIndicatorProps {
         icon,
-        cuteing_indicator_text,
+        paneling_indicator_text,
         non_shimmering_text,
         non_shimmering_suffix,
         buttons,
         is_passive_code_diff,
         secondary_element,
     } = props;
-    // Unicode code point for the Cute glyph that is embedded in the version of Roboto we bundle
+    // Unicode code point for the Panel glyph that is embedded in the version of Roboto we bundle
     // into the app. This code point MUST be rendered using Roboto (the default ui font) or else the
     // glyph may not be rendered.
-    const CUTE_GLYPH: &str = "\u{E500}";
+    const PANEL_GLYPH: &str = "\u{E500}";
 
     let appearance = Appearance::as_ref(app);
 
-    let should_indent_tip_for_cute_glyph = matches!(
-        cuteing_indicator_text,
+    let should_indent_tip_for_panel_glyph = matches!(
+        paneling_indicator_text,
         MaybeShimmeringText::Shimmering { .. }
     );
 
-    let text = render_output_status_text(cuteing_indicator_text, appearance, app);
+    let text = render_output_status_text(paneling_indicator_text, appearance, app);
 
     let text_content = {
         let mut row = Flex::row().with_child(Shrinkable::new(1., text).finish());
@@ -574,13 +574,13 @@ pub fn render_cuteing_indicator_base(
 
     let mut text_col = Flex::column();
     if let Some(sub_element) = secondary_element {
-        // Our cuteing indicator text prepends the Cute glyph (and a space) to the label.
+        // Our paneling indicator text prepends the Panel glyph (and a space) to the label.
         // If we render the tip directly underneath, it will align to the glyph instead of
-        // the start of the actual cuteing text.
-        let sub_element = if should_indent_tip_for_cute_glyph {
+        // the start of the actual paneling text.
+        let sub_element = if should_indent_tip_for_panel_glyph {
             let font_size = appearance.monospace_font_size() - 3.;
             let glyph_indent = Text::new_inline(
-                format!("{CUTE_GLYPH} "),
+                format!("{PANEL_GLYPH} "),
                 appearance.ui_font_family(),
                 font_size,
             )
@@ -693,7 +693,7 @@ pub fn render_output_status_text(
         MaybeShimmeringText::Shimmering {
             text,
             shimmering_text_handle,
-        } => shimmering_cute_loading_text(
+        } => shimmering_panel_loading_text(
             text.to_string(),
             appearance.monospace_font_size() - 2.,
             shimmering_text_handle,
@@ -766,7 +766,7 @@ fn render_hide_responses_button(
         "Hide agent responses"
     };
 
-    render_cuteing_indicator_button(
+    render_paneling_indicator_button(
         props.button_handle.clone(),
         appearance,
         text,
@@ -798,7 +798,7 @@ pub fn render_switch_control_to_user_button(
     )
     .finish();
 
-    render_cuteing_indicator_button(
+    render_paneling_indicator_button(
         props.button_handle.clone(),
         appearance,
         text,
@@ -822,7 +822,7 @@ fn render_stop_button(props: ButtonProps, appearance: &Appearance) -> Box<dyn El
     )
     .finish();
 
-    render_cuteing_indicator_button(
+    render_paneling_indicator_button(
         props.button_handle.clone(),
         appearance,
         stop_icon,
@@ -847,7 +847,7 @@ fn render_queue_next_prompt_button(
     };
     let icon_size = get_icon_size(appearance);
     let icon = Container::new(
-        ConstrainedBox::new(Icon::ClockPlus.to_cuteui_icon(icon_color).finish())
+        ConstrainedBox::new(Icon::ClockPlus.to_panelui_icon(icon_color).finish())
             .with_height(icon_size)
             .with_width(icon_size)
             .finish(),
@@ -860,7 +860,7 @@ fn render_queue_next_prompt_button(
         "Auto-queue next prompt while agent is responding"
     };
 
-    render_cuteing_indicator_button(
+    render_paneling_indicator_button(
         props.button_handle.clone(),
         appearance,
         icon,
@@ -889,7 +889,7 @@ fn render_auto_approve_button(
     let icon_size = get_icon_size(appearance);
     let icon = Container::new(
         ConstrainedBox::new(
-            icon.to_cuteui_icon(appearance.theme().active_ui_text_color())
+            icon.to_panelui_icon(appearance.theme().active_ui_text_color())
                 .finish(),
         )
         .with_height(icon_size)
@@ -906,7 +906,7 @@ fn render_auto_approve_button(
         "Auto-approve all agent actions for this task"
     };
 
-    render_cuteing_indicator_button(
+    render_paneling_indicator_button(
         props.button_handle.clone(),
         appearance,
         icon,
@@ -932,7 +932,7 @@ fn get_icon_size(appearance: &Appearance) -> f32 {
 }
 
 /// Renders the inline `Check now` affordance displayed alongside
-/// `Last seen by agent ...` in the cuteing indicator. On click, short-circuits the
+/// `Last seen by agent ...` in the paneling indicator. On click, short-circuits the
 /// agent's pending poll timer for the given block and delivers a fresh snapshot.
 fn render_force_refresh_inline(
     props: ForceRefreshButtonProps<'_>,
@@ -996,7 +996,7 @@ fn render_force_refresh_inline(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn render_cuteing_indicator_button<F>(
+fn render_paneling_indicator_button<F>(
     mouse_state: MouseStateHandle,
     appearance: &Appearance,
     content: Box<dyn Element>,
@@ -1017,7 +1017,7 @@ where
         .with_child(content)
         .with_spacing(4.0);
 
-    if !cuteui::platform::is_mobile_device() {
+    if !panelui::platform::is_mobile_device() {
         let keybinding_string = keybinding.map(|k| k.displayed()).unwrap_or_default();
         let keybinding_label = Text::new_inline(
             keybinding_string,
@@ -1759,7 +1759,7 @@ struct VisualMarkdownBlockOptions<A: 'static> {
     alignment: VisualMarkdownAlignment,
     lightbox_trigger: Option<VisualMarkdownLightboxTrigger>,
     /// When `Some(non_empty)`, the rendered image is wrapped in the standard
-    /// Cute tooltip primitive so hovering surfaces the CommonMark image title.
+    /// Panel tooltip primitive so hovering surfaces the CommonMark image title.
     /// Mermaid diagrams pass `None` here because CommonMark titles do not
     /// apply to them.
     tooltip: Option<String>,
@@ -2187,7 +2187,7 @@ fn render_visual_markdown_block<A: Action>(
     .with_color(blended_colors::text_sub(theme, theme.surface_2()))
     .finish();
 
-    let image = CuteImage::new(asset_source, CacheOption::BySize)
+    let image = PanelImage::new(asset_source, CacheOption::BySize)
         .contain()
         .before_load(placeholder)
         .with_corner_radius(CornerRadius::with_all(Radius::Pixels(8.)));
@@ -2205,7 +2205,7 @@ fn render_visual_markdown_block<A: Action>(
         VisualMarkdownAlignment::Center => Align::new(content).finish(),
     };
 
-    // Wrap the rendered image in the standard Cute tooltip when the source
+    // Wrap the rendered image in the standard Panel tooltip when the source
     // carried a CommonMark `title`. Branching on `Some(non_empty)` here means
     // untitled images remain un-wrapped, matching `specs/GH849/product.md`
     // invariant 6 (no tooltip for empty or absent titles). The tooltip's
@@ -2222,8 +2222,8 @@ fn render_visual_markdown_block<A: Action>(
             tooltip,
             mouse_state,
             content,
-            cuteui::elements::ParentAnchor::TopMiddle,
-            cuteui::elements::ChildAnchor::BottomMiddle,
+            panelui::elements::ParentAnchor::TopMiddle,
+            panelui::elements::ChildAnchor::BottomMiddle,
             // Small negative Y offset keeps a hairline gap between the
             // tooltip's bottom edge and the image's top edge without
             // floating noticeably above the image.
@@ -2271,7 +2271,7 @@ fn render_visual_card(
     let theme = appearance.theme();
     let header_background = theme.surface_2();
     let header_text_color = blended_colors::text_main(theme, header_background);
-    let header_icon = ConstrainedBox::new(icon.to_cuteui_icon(header_text_color.into()).finish())
+    let header_icon = ConstrainedBox::new(icon.to_panelui_icon(header_text_color.into()).finish())
         .with_width(16.)
         .with_height(16.)
         .finish();
@@ -2483,7 +2483,7 @@ fn render_table_section(
             row_dividers: table_appearance.row_dividers,
             cell_padding,
             header_background: table_appearance.header_background,
-            row_background: cuteui::elements::RowBackground {
+            row_background: panelui::elements::RowBackground {
                 primary: table_appearance.cell_background,
                 alternating: table_appearance.alternate_row_background,
             },
@@ -2587,7 +2587,7 @@ fn render_table_cell(props: TableCellProps, app: &AppContext) -> Box<dyn Element
 struct TableCellProps {
     cell: FormattedTextInline,
     alignment: TableAlignment,
-    font_family: cuteui::fonts::FamilyId,
+    font_family: panelui::fonts::FamilyId,
     font_size: f32,
     font_weight: Weight,
     text_color: ColorU,
@@ -2774,7 +2774,7 @@ pub fn render_code_output_section<A: Action>(
     let allow_execution = props.language.is_none_or(|lang| lang.is_shell());
 
     match props.editor_view {
-        Some(view) => render_code_block_with_cute_text(
+        Some(view) => render_code_block_with_panel_text(
             CodeBlockOptions {
                 on_open: match (props.open_code_block_action_factory, open_source.clone()) {
                     #[allow(unused)]
@@ -2945,7 +2945,7 @@ pub(crate) fn resolve_absolute_file_path(
     shell_launch_data: Option<&ShellLaunchData>,
     home_dir: PathBuf,
 ) -> Option<PathBuf> {
-    use cute_util::path::CleanPathResult;
+    use panel_util::path::CleanPathResult;
 
     use crate::util::file::{absolute_path_if_valid, ShellPathType};
 
@@ -3001,10 +3001,10 @@ pub fn render_failed_output(props: FailedOutputProps, app: &AppContext) -> Box<d
             }
         }
         RenderableAIError::ServerOverloaded => {
-            "Cute is currently overloaded. Please try again later.".to_string()
+            "Panel is currently overloaded. Please try again later.".to_string()
         }
-        RenderableAIError::InternalCuteError => {
-            format!("{ERROR_APOLOGY_TEXT}\n\n{INTERNAL_CUTE_ERROR}")
+        RenderableAIError::InternalPanelError => {
+            format!("{ERROR_APOLOGY_TEXT}\n\n{INTERNAL_PANEL_ERROR}")
         }
         RenderableAIError::Other {
             error_message,
@@ -3047,7 +3047,7 @@ pub fn render_failed_output(props: FailedOutputProps, app: &AppContext) -> Box<d
         .with_child(
             Container::new(
                 ConstrainedBox::new(
-                    cuteui::elements::Icon::new(
+                    panelui::elements::Icon::new(
                         Icon::AlertTriangle.into(),
                         error_color(appearance.theme()),
                     )
@@ -3098,7 +3098,7 @@ fn render_invalid_api_key_error(
 
     let alert_icon = ConstrainedBox::new(
         Icon::AlertTriangle
-            .to_cuteui_icon(error_color(appearance.theme()).into())
+            .to_panelui_icon(error_color(appearance.theme()).into())
             .finish(),
     )
     .with_width(icon_size(app))
@@ -3132,7 +3132,7 @@ fn render_invalid_api_key_error(
     let settings_button = appearance
         .ui_builder()
         .button(
-            cuteui::ui_components::button::ButtonVariant::Outlined,
+            panelui::ui_components::button::ButtonVariant::Outlined,
             state_handle.clone(),
         )
         .with_style(UiComponentStyles {
@@ -3153,7 +3153,7 @@ fn render_invalid_api_key_error(
         .on_click(move |ctx, _, _| {
             ctx.dispatch_typed_action(WorkspaceAction::ShowSettingsPageWithSearch {
                 search_query: "api keys".to_string(),
-                section: Some(SettingsSection::CuteAgent),
+                section: Some(SettingsSection::PanelAgent),
             });
         })
         .finish();
@@ -3276,7 +3276,7 @@ pub(crate) fn render_debug_footer<V: View>(
             appearance
                 .ui_builder()
                 .button(
-                    cuteui::ui_components::button::ButtonVariant::Text,
+                    panelui::ui_components::button::ButtonVariant::Text,
                     props.submit_issue_button_handle,
                 )
                 .with_centered_text_label("Send Feedback".to_string())
@@ -3342,8 +3342,8 @@ pub(crate) fn render_debug_footer<V: View>(
         "Copy debug ID".to_string(),
         props.debug_copy_button_handle,
         copy_button,
-        cuteui::elements::ParentAnchor::TopRight,
-        cuteui::elements::ChildAnchor::BottomRight,
+        panelui::elements::ParentAnchor::TopRight,
+        panelui::elements::ChildAnchor::BottomRight,
         vec2f(0., -8.),
     );
 

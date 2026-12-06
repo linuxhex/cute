@@ -1,4 +1,4 @@
-use cuteui::{AppContext, Entity, SingletonEntity};
+use panelui::{AppContext, Entity, SingletonEntity};
 use fuzzy_match::FuzzyMatchResult;
 use itertools::Itertools;
 

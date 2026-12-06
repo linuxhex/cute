@@ -1,4 +1,4 @@
-use cuteui::elements::{DraggableState, MouseStateHandle};
+use panelui::elements::{DraggableState, MouseStateHandle};
 
 use super::FileTreeItem;
 use crate::appearance::Appearance;

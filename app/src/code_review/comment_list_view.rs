@@ -1,18 +1,18 @@
 use std::borrow::Cow;
 
-use cute_core::features::FeatureFlag;
-use cute_core::ui::color::blend::Blend;
-use cute_core::ui::theme::color::internal_colors::{
+use panel_core::features::FeatureFlag;
+use panel_core::ui::color::blend::Blend;
+use panel_core::ui::theme::color::internal_colors::{
     accent_overlay_2, accent_overlay_3, neutral_1, neutral_3, neutral_4, neutral_6, text_main,
     text_sub,
 };
-use cute_core::ui::theme::Fill;
-use cuteui::clipboard::ClipboardContent;
-use cuteui::elements::new_scrollable::{NewScrollable, ScrollableAppearance, SingleAxisConfig};
-use cuteui::elements::resizable::{
+use panel_core::ui::theme::Fill;
+use panelui::clipboard::ClipboardContent;
+use panelui::elements::new_scrollable::{NewScrollable, ScrollableAppearance, SingleAxisConfig};
+use panelui::elements::resizable::{
     resizable_state_handle, DragBarSide, Resizable, ResizableStateHandle,
 };
-use cuteui::elements::{
+use panelui::elements::{
     Border, ChildAnchor, ChildView, Clipped, ClippedScrollStateHandle, ConstrainedBox, Container,
     CornerRadius, CrossAxisAlignment, Dismiss, DispatchEventResult, Element, Empty, EventHandler,
     Expanded, Flex, Hoverable, MainAxisAlignment, MainAxisSize, MouseStateHandle,
@@ -20,11 +20,11 @@ use cuteui::elements::{
     Radius, SavePosition, ScrollTarget, ScrollToPositionMode, ScrollbarWidth, Shrinkable, Stack,
     Text,
 };
-use cuteui::platform::Cursor;
-use cuteui::ui_components::button::{ButtonTooltipPosition, ButtonVariant};
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::units::Pixels;
-use cuteui::{
+use panelui::platform::Cursor;
+use panelui::ui_components::button::{ButtonTooltipPosition, ButtonVariant};
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::units::Pixels;
+use panelui::{
     AppContext, Entity, EntityId, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle, WeakViewHandle,
 };
@@ -588,7 +588,7 @@ impl CommentListView {
             },
             theme.nonactive_ui_detail().into(),
             theme.active_ui_detail().into(),
-            cuteui::elements::Fill::None,
+            panelui::elements::Fill::None,
         )
         .with_vertical_scrollbar(ScrollableAppearance::new(ScrollbarWidth::Auto, false))
         .with_propagate_mousewheel_if_not_handled(true)
@@ -677,7 +677,7 @@ impl CommentListView {
                 };
 
                 let icon_element = icon
-                    .to_cuteui_icon(cute_core::ui::theme::Fill::Solid(text_sub(
+                    .to_panelui_icon(panel_core::ui::theme::Fill::Solid(text_sub(
                         theme,
                         neutral_1(theme),
                     )))
@@ -759,7 +759,7 @@ impl CommentListView {
                         false, /* bottom */
                         true,  /* right */
                     )
-                    .with_border_fill(cute_core::ui::theme::Fill::Solid(neutral_4(theme))),
+                    .with_border_fill(panel_core::ui::theme::Fill::Solid(neutral_4(theme))),
             )
             .finish()
     }
@@ -821,7 +821,7 @@ impl CommentListView {
                 };
 
                 let icon_element = icon
-                    .to_cuteui_icon(cute_core::ui::theme::Fill::Solid(text_sub(
+                    .to_panelui_icon(panel_core::ui::theme::Fill::Solid(text_sub(
                         theme,
                         neutral_3(theme),
                     )))
@@ -924,7 +924,7 @@ impl CommentListView {
         let enable_send = match &self.review_destination {
             ReviewDestination::None => false,
             ReviewDestination::Cli(_) => has_sendable_comments,
-            ReviewDestination::Cute => ai_available && has_sendable_comments,
+            ReviewDestination::Panel => ai_available && has_sendable_comments,
         };
 
         let tooltip_text = Self::send_button_tooltip_text(
@@ -1140,8 +1140,8 @@ impl View for CommentListView {
 
             Resizable::new(self.view_state.resizable_state.clone(), panel)
                 .with_dragbar_side(DragBarSide::Top)
-                .with_dragbar_color(cuteui::elements::Fill::Solid(
-                    cuteui::color::ColorU::transparent_black(),
+                .with_dragbar_color(panelui::elements::Fill::Solid(
+                    panelui::color::ColorU::transparent_black(),
                 ))
                 .with_bounds_callback(Box::new(|window_size| (100.0, window_size.y() * 0.8)))
                 .on_resize(|ctx, _| {

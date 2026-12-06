@@ -1,4 +1,4 @@
-use cute_graphql::object_permissions::OwnerType;
+use panel_graphql::object_permissions::OwnerType;
 
 #[derive(Clone, Debug)]
 pub enum Credentials {

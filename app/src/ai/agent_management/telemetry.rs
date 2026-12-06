@@ -1,6 +1,6 @@
 #![allow(dead_code)]
 
-use cute_core::telemetry::{EnablementState, TelemetryEvent, TelemetryEventDesc};
+use panel_core::telemetry::{EnablementState, TelemetryEvent, TelemetryEventDesc};
 use serde::Serialize;
 use serde_json::json;
 use strum_macros::{EnumDiscriminants, EnumIter};
@@ -118,9 +118,9 @@ pub enum AgentManagementTelemetryEvent {
     /// User invoked the /continue-locally slash command
     #[cfg(not(target_family = "wasm"))]
     SlashCommandContinueLocally,
-    /// User clicked "Open in Cute" in the tombstone (wasm)
+    /// User clicked "Open in Panel" in the tombstone (wasm)
     #[cfg(target_family = "wasm")]
-    TombstoneOpenInCute,
+    TombstoneOpenInPanel,
     /// User cancelled a cloud run
     CloudRunCancelled { task_id: String },
     /// User forked a conversation
@@ -205,7 +205,7 @@ impl TelemetryEvent for AgentManagementTelemetryEvent {
             #[cfg(not(target_family = "wasm"))]
             AgentManagementTelemetryEvent::SlashCommandContinueLocally => None,
             #[cfg(target_family = "wasm")]
-            AgentManagementTelemetryEvent::TombstoneOpenInCute => None,
+            AgentManagementTelemetryEvent::TombstoneOpenInPanel => None,
             AgentManagementTelemetryEvent::CloudRunCancelled { task_id } => {
                 Some(json!({ "task_id": task_id }))
             }
@@ -228,7 +228,7 @@ impl TelemetryEvent for AgentManagementTelemetryEvent {
     }
 
     fn event_descs() -> impl Iterator<Item = Box<dyn TelemetryEventDesc>> {
-        cute_core::telemetry::enum_events::<Self>()
+        panel_core::telemetry::enum_events::<Self>()
     }
 }
 
@@ -260,7 +260,7 @@ impl TelemetryEventDesc for AgentManagementTelemetryEventDiscriminants {
             #[cfg(not(target_family = "wasm"))]
             Self::SlashCommandContinueLocally => "AgentManagement.SlashCommandContinueLocally",
             #[cfg(target_family = "wasm")]
-            Self::TombstoneOpenInCute => "AgentManagement.TombstoneOpenInCute",
+            Self::TombstoneOpenInPanel => "AgentManagement.TombstoneOpenInPanel",
             Self::CloudRunCancelled => "AgentManagement.CloudRunCancelled",
             Self::ConversationForked => "AgentManagement.ConversationForked",
         }
@@ -301,7 +301,7 @@ impl TelemetryEventDesc for AgentManagementTelemetryEventDiscriminants {
                 "User invoked /continue-locally to fork a cloud conversation locally"
             }
             #[cfg(target_family = "wasm")]
-            Self::TombstoneOpenInCute => "User clicked Open in Cute in the tombstone",
+            Self::TombstoneOpenInPanel => "User clicked Open in Panel in the tombstone",
             Self::CloudRunCancelled => "User cancelled a cloud run",
             Self::ConversationForked => "User forked a conversation",
         }
@@ -312,4 +312,4 @@ impl TelemetryEventDesc for AgentManagementTelemetryEventDiscriminants {
     }
 }
 
-cute_core::register_telemetry_event!(AgentManagementTelemetryEvent);
+panel_core::register_telemetry_event!(AgentManagementTelemetryEvent);

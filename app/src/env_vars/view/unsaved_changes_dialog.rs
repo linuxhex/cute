@@ -1,10 +1,10 @@
-use cute_core::ui::appearance::Appearance;
-use cuteui::elements::{Container, MouseStateHandle};
-use cuteui::fonts::Weight;
-use cuteui::platform::Cursor;
-use cuteui::ui_components::button::ButtonVariant;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::Element;
+use panel_core::ui::appearance::Appearance;
+use panelui::elements::{Container, MouseStateHandle};
+use panelui::fonts::Weight;
+use panelui::platform::Cursor;
+use panelui::ui_components::button::ButtonVariant;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::Element;
 
 use super::env_var_collection::{EnvVarCollectionAction, EnvVarCollectionView};
 use crate::ui_components::dialog::{dialog_styles, Dialog};

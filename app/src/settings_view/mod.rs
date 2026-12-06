@@ -6,23 +6,23 @@ use about_page::AboutPageView;
 use ai_page::{AISettingsPageAction, AISettingsPageEvent, AISettingsPageView, AISubpage};
 use appearance_page::{AppearancePageAction, AppearanceSettingsPageView};
 use code_page::{CodeSettingsPageAction, CodeSettingsPageEvent, CodeSubpage};
-use cute_core::channel::ChannelState;
-use cute_core::context_flag::ContextFlag;
-use cute_core::features::FeatureFlag;
-use cute_core::settings::ToggleableSetting as _;
-use cute_core::ui::theme::color::internal_colors;
-use cute_editor::editor::NavigationKey;
-use cuteify_page::{CuteifyPageAction, CuteifyPageView};
-use cuteui::elements::{
+use panel_core::channel::ChannelState;
+use panel_core::context_flag::ContextFlag;
+use panel_core::features::FeatureFlag;
+use panel_core::settings::ToggleableSetting as _;
+use panel_core::ui::theme::color::internal_colors;
+use panel_editor::editor::NavigationKey;
+use panelify_page::{PanelifyPageAction, PanelifyPageView};
+use panelui::elements::{
     Align, Border, ChildAnchor, ChildView, Clipped, ClippedScrollStateHandle, ClippedScrollable,
     ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, DispatchEventResult, Empty,
     EventHandler, Expanded, Fill, Flex, MainAxisSize, OffsetPositioning, ParentAnchor,
     ParentElement, ParentOffsetBounds, Radius, SavePosition, ScrollbarWidth, Shrinkable, Stack,
     Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::keymap::{ContextPredicate, EnabledPredicate, FixedBinding};
-use cuteui::{
+use panelui::fonts::{Properties, Weight};
+use panelui::keymap::{ContextPredicate, EnabledPredicate, FixedBinding};
+use panelui::{
     id, Action, AppContext, Element, Entity, ModelHandle, SingletonEntity, TypedActionView,
     UpdateView as _, View, ViewContext, ViewHandle,
 };
@@ -83,7 +83,7 @@ mod remove_custom_endpoint_confirmation_dialog;
 mod settings_file_footer;
 pub(crate) mod settings_page;
 
-mod cuteify_page;
+mod panelify_page;
 pub mod update_environment_form;
 
 #[cfg(not(target_family = "wasm"))]
@@ -135,7 +135,7 @@ pub(super) fn editor_text_colors(appearance: &Appearance) -> TextColors {
 }
 
 /// Small inline pill rendered next to a settings label to mark a feature as beta.
-/// Used for experimental features (i.e. AsyncFind) that are enabled for Friends of Cute (i.e. Dogfood/Preview) and toggleable by others.
+/// Used for experimental features (i.e. AsyncFind) that are enabled for Friends of Panel (i.e. Dogfood/Preview) and toggleable by others.
 pub(super) fn render_beta_chip(appearance: &Appearance) -> Box<dyn Element> {
     let theme = appearance.theme();
     let chip_color = theme.sub_text_color(theme.surface_3()).into_solid();
@@ -157,10 +157,10 @@ pub(super) fn render_beta_chip(appearance: &Appearance) -> Box<dyn Element> {
 pub(super) fn render_model_chips(
     labels: impl IntoIterator<Item = String>,
     appearance: &Appearance,
-    text_color: cute_core::ui::theme::Fill,
+    text_color: panel_core::ui::theme::Fill,
 ) -> Box<dyn Element> {
-    use cuteui::ui_components::chip::Chip;
-    use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
+    use panelui::ui_components::chip::Chip;
+    use panelui::ui_components::components::{UiComponent, UiComponentStyles};
 
     let theme = appearance.theme();
     let chip_border = internal_colors::neutral_4(theme).into();
@@ -187,7 +187,7 @@ pub enum SettingsViewEvent {
     Pane(PaneEvent),
     StartResize,
     CheckForUpdate,
-    OpenCuteDrive,
+    OpenPanelDrive,
     SignupAnonymousUser,
     ShowToast {
         message: String,
@@ -218,15 +218,15 @@ pub enum SettingsSection {
     Privacy,
     #[allow(dead_code)]
     Teams,
-    CuteDrive,
-    Cuteify,
+    PanelDrive,
+    Panelify,
     /// Internal backing-page identifier for AISettingsPageView. Multiple subpages
-    /// (CuteAgent, AgentProfiles, Knowledge, ThirdPartyCLIAgents) share this single
+    /// (PanelAgent, AgentProfiles, Knowledge, ThirdPartyCLIAgents) share this single
     /// backing page, so this variant is needed as the key in `settings_pages`.
-    /// External callers should navigate to a specific subpage (e.g. `CuteAgent`) instead.
+    /// External callers should navigate to a specific subpage (e.g. `PanelAgent`) instead.
     AI,
     // ── Agents umbrella subpages ──
-    CuteAgent,
+    PanelAgent,
     AgentProfiles,
     AgentMCPServers,
     Knowledge,
@@ -253,8 +253,8 @@ impl Display for SettingsSection {
         match self {
             SettingsSection::Keybindings => write!(f, "Keyboard shortcuts"),
             SettingsSection::MCPServers => write!(f, "MCP Servers"),
-            SettingsSection::CuteDrive => write!(f, "Drive"),
-            SettingsSection::CuteAgent => write!(f, "Agent"),
+            SettingsSection::PanelDrive => write!(f, "Drive"),
+            SettingsSection::PanelAgent => write!(f, "Agent"),
             SettingsSection::AgentProfiles => write!(f, "Profiles"),
             SettingsSection::AgentMCPServers => write!(f, "MCP servers"),
             SettingsSection::Knowledge => write!(f, "Knowledge"),
@@ -278,7 +278,7 @@ impl SettingsSection {
     pub fn is_ai_subpage(&self) -> bool {
         matches!(
             self,
-            Self::CuteAgent
+            Self::PanelAgent
                 | Self::AgentProfiles
                 | Self::AgentMCPServers
                 | Self::Knowledge
@@ -315,7 +315,7 @@ impl SettingsSection {
     /// The ordered list of AI subpage sections shown under the Agents umbrella.
     pub fn ai_subpages() -> &'static [Self] {
         &[
-            Self::CuteAgent,
+            Self::PanelAgent,
             Self::AgentProfiles,
             Self::AgentMCPServers,
             Self::Knowledge,
@@ -349,10 +349,10 @@ impl FromStr for SettingsSection {
             "Keyboard shortcuts" => Ok(Self::Keybindings),
             "Privacy" => Ok(Self::Privacy),
             "Teams" => Ok(Self::Teams),
-            "Cuteify" => Ok(Self::Cuteify),
-            "CuteDrive" | "Cute Drive" | "Drive" => Ok(Self::CuteDrive),
+            "Panelify" => Ok(Self::Panelify),
+            "PanelDrive" | "Panel Drive" | "Drive" => Ok(Self::PanelDrive),
             // This page was called "Oz" at one point, keep for backward compatibility.
-            "Oz" | "Cute Agent" | "Agent" => Ok(Self::CuteAgent),
+            "Oz" | "Panel Agent" | "Agent" => Ok(Self::PanelAgent),
             "Profiles" | "AgentProfiles" => Ok(Self::AgentProfiles),
             "MCP servers" | "AgentMCPServers" => Ok(Self::AgentMCPServers),
             "Knowledge" => Ok(Self::Knowledge),
@@ -401,9 +401,9 @@ pub mod flags {
     pub const MOUSE_REPORTING_CONTEXT_FLAG: &str = "Mouse_Reporting";
     pub const SCROLL_REPORTING_CONTEXT_FLAG: &str = "Scroll_Reporting";
     pub const FOCUS_REPORTING_CONTEXT_FLAG: &str = "Focus_Reporting";
-    #[deprecated = "Use `SSH_TMUX_WRAPPER_CONTEXT_FLAG` for new ssh cuteification logic"]
+    #[deprecated = "Use `SSH_TMUX_WRAPPER_CONTEXT_FLAG` for new ssh panelification logic"]
     pub const LEGACY_SSH_WRAPPER_CONTEXT_FLAG: &str = "SSH_Wrapper";
-    pub const SSH_CUTEIFICATION_CONTEXT_FLAG: &str = "SSH_Cuteification";
+    pub const SSH_PANELIFICATION_CONTEXT_FLAG: &str = "SSH_Panelification";
     pub const SSH_TMUX_WRAPPER_CONTEXT_FLAG: &str = "SSH_Tmux_Wrapper";
     pub const NOTIFICATIONS_CONTEXT_FLAG: &str = "Notifications_Enabled";
     pub const LONG_RUNNING_NOTIFICATIONS_FLAG: &str = "Long_Running_Notifications";
@@ -489,7 +489,7 @@ pub mod flags {
     pub const IN_BAND_COMMAND_BLOCKS_FLAG: &str = "In_Band_Command_Blocks_Visible";
     pub const RECORDING_MODE_FLAG: &str = "Recording_Mode_Enabled";
     pub const IN_BAND_GENERATORS_FLAG: &str = "In_Band_Generators_Enabled";
-    pub const CUTE_SAME_LINE_PROMPT_FLAG: &str = "Cute_Same_Line_Prompt_Enabled";
+    pub const PANEL_SAME_LINE_PROMPT_FLAG: &str = "Panel_Same_Line_Prompt_Enabled";
     pub const DEBUG_NETWORK_ONLINE_FLAG: &str = "Network_Status_Online";
     pub const AI_INPUT_AUTODETECTION_FLAG: &str = "AI_Input_Autodetection";
     pub const NLD_IN_TERMINAL_FLAG: &str = "NLD_In_Terminal";
@@ -502,9 +502,9 @@ pub mod flags {
     pub const INCLUDE_AGENT_COMMANDS_IN_HISTORY_FLAG: &str = "Include_Agent_Commands_In_History";
     pub const AI_RULES_FLAG: &str = "AI_Rules";
     pub const SUGGESTED_RULES_FLAG: &str = "Suggested_Rules";
-    pub const CUTE_DRIVE_CONTEXT_FLAG: &str = "Cute_Drive_Context";
+    pub const PANEL_DRIVE_CONTEXT_FLAG: &str = "Panel_Drive_Context";
     pub const FILE_BASED_MCP_FLAG: &str = "File_Based_MCP";
-    pub const CUTE_CREDIT_FALLBACK_FLAG: &str = "Cute_Credit_Fallback";
+    pub const PANEL_CREDIT_FALLBACK_FLAG: &str = "Panel_Credit_Fallback";
     pub const SHOW_BASE_MODEL_PICKER_IN_PROMPT_FLAG: &str = "Show_Base_Model_Picker_In_Prompt";
     pub const DEBUG_SHOW_MEMORY_STATS_FLAG: &str = "Debug_Memory_Statistics";
     pub const ALLOW_NATIVE_WAYLAND: &str = "Allow_Native_Wayland";
@@ -515,11 +515,11 @@ pub mod flags {
     pub const IS_AUTOINDEXING_ENABLED: &str = "IsAutoIndexingEnabled";
     pub const LIGATURE_RENDERING_CONTEXT_FLAG: &str = "Ligature_Rendering_Enabled";
     pub const HAS_SETTINGS_TO_IMPORT_FLAG: &str = "HasSettingsToImport";
-    /// The user's setting enabled UDI, but we may show a classic input (e.g. ssh/subshell cuteification)
+    /// The user's setting enabled UDI, but we may show a classic input (e.g. ssh/subshell panelification)
     pub const UNIVERSAL_DEVELOPER_INPUT_ENABLED: &str = "UniversalDeveloperInputEnabled";
     pub const AGENT_MODE_INPUT: &str = "InputAgentMode";
     pub const TERMINAL_MODE_INPUT: &str = "InputTerminalMode";
-    pub const CUTE_IS_DEFAULT_TERMINAL: &str = "CuteIsDefaultTerminal";
+    pub const PANEL_IS_DEFAULT_TERMINAL: &str = "PanelIsDefaultTerminal";
     pub const PASSIVE_CODE_DIFF_KEYBINDINGS_ENABLED: &str = "PassiveCodeDiffKeybindingsEnabled";
     /// When set, ctrl-enter should accept a prompt suggestion rather than insert a newline.
     /// This flag is set by the terminal Input when there's a pending passive code diff.
@@ -546,7 +546,7 @@ pub mod flags {
     pub const AUTO_OPEN_RICH_INPUT_ON_CLI_AGENT_START_FLAG: &str =
         "AutoOpenRichInputOnCLIAgentStart";
     pub const AUTO_DISMISS_RICH_INPUT_AFTER_SUBMIT_FLAG: &str = "AutoDismissRichInputAfterSubmit";
-    pub const ENABLE_CUTE_DRIVE: &str = "EnableCuteDrive";
+    pub const ENABLE_PANEL_DRIVE: &str = "EnablePanelDrive";
     // Tools panel settings
     pub const SHOW_CONVERSATION_HISTORY: &str = "ShowConversationHistory";
     pub const SHOW_PROJECT_EXPLORER: &str = "ShowProjectExplorer";
@@ -560,11 +560,11 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
 ) {
     appearance_page::init_actions_from_parent_view(app, context, builder);
     features_page::init_actions_from_parent_view(app, context, builder);
-    cuteify_page::init_actions_from_parent_view(app, context, builder);
+    panelify_page::init_actions_from_parent_view(app, context, builder);
     privacy_page::init_actions_from_parent_view(app, context, builder);
     ai_page::init_actions_from_parent_view(app, context, builder);
     code_page::init_actions_from_parent_view(app, context, builder);
-    // cute_drive_page::init_actions_from_parent_view(app, context, builder); // Removed: drive module deleted
+    // panel_drive_page::init_actions_from_parent_view(app, context, builder); // Removed: drive module deleted
 
     if ChannelState::enable_debug_features() || cfg!(windows) {
         ToggleSettingActionPair::add_toggle_setting_action_pairs_as_bindings(
@@ -720,7 +720,7 @@ impl<T: Action + Clone> ToggleSettingActionPair<T> {
         context_prefix: &ContextPredicate,
         context_boolean_flag: &'static str,
     ) -> Self {
-        use cuteui::keymap::macros::id;
+        use panelui::keymap::macros::id;
 
         ToggleSettingActionPair {
             descriptions: SettingActionPairDescriptions {
@@ -867,8 +867,8 @@ pub enum SettingsAction {
     PrivacyPageToggle(PrivacyPageAction),
     AI(AISettingsPageAction),
     Code(CodeSettingsPageAction),
-    // CuteDrive(cute_drive_page::CuteDriveSettingsPageAction), // Removed: drive module deleted
-    CuteifyPageToggle(CuteifyPageAction),
+    // PanelDrive(panel_drive_page::PanelDriveSettingsPageAction), // Removed: drive module deleted
+    PanelifyPageToggle(PanelifyPageAction),
     Tab,
     Split(Direction),
     ToggleMaximizePane,
@@ -1011,13 +1011,13 @@ macro_rules! update_page {
             SettingsPageViewHandle::Appearance(handle) => $ctx.update_view(handle, $update),
             SettingsPageViewHandle::Features(handle) => $ctx.update_view(handle, $update),
             SettingsPageViewHandle::Keybindings(handle) => $ctx.update_view(handle, $update),
-            SettingsPageViewHandle::Cuteify(handle) => $ctx.update_view(handle, $update),
+            SettingsPageViewHandle::Panelify(handle) => $ctx.update_view(handle, $update),
             SettingsPageViewHandle::Privacy(handle) => $ctx.update_view(handle, $update),
             SettingsPageViewHandle::AI(handle) => $ctx.update_view(handle, $update),
             SettingsPageViewHandle::About(handle) => $ctx.update_view(handle, $update),
             SettingsPageViewHandle::Code(handle) => $ctx.update_view(handle, $update),
             SettingsPageViewHandle::MCPServers(handle) => $ctx.update_view(handle, $update),
-            // CuteDrive removed - cloud feature not available in local version
+            // PanelDrive removed - cloud feature not available in local version
         }
     };
 }
@@ -1049,7 +1049,7 @@ pub struct SettingsView {
     /// Mirrored from `Workspace` via [`set_settings_error_state`].
     settings_error_banner_dismissed: bool,
     /// Mouse state handles for the nav-rail footer buttons. Constructed once
-    /// per `SettingsView` per `CUTE.md`'s guidance that inline
+    /// per `SettingsView` per `PANEL.md`'s guidance that inline
     /// `MouseStateHandle::default()` breaks hover/click tracking.
     footer_mouse_states: SettingsFooterMouseStates,
 }
@@ -1095,9 +1095,9 @@ impl SettingsView {
             me.handle_code_page_event(event, ctx);
         });
 
-        let cuteify_page_handle = ctx.add_typed_action_view(CuteifyPageView::new);
-        ctx.subscribe_to_view(&cuteify_page_handle, |me, _, event, ctx| {
-            me.handle_cuteify_page_event(event, ctx);
+        let panelify_page_handle = ctx.add_typed_action_view(PanelifyPageView::new);
+        ctx.subscribe_to_view(&panelify_page_handle, |me, _, event, ctx| {
+            me.handle_panelify_page_event(event, ctx);
         });
 
         // Render the privacy page only if telemetry opt-out is enabled.
@@ -1106,15 +1106,15 @@ impl SettingsView {
             me.handle_privacy_page_event(event, ctx);
         });
 
-        // let cute_drive_page_handle =
-        //     ctx.add_view(|ctx| SettingsPageView::new(CuteDriveSettingsPageView::new(ctx)));
-        // ctx.subscribe_to_view(&cute_drive_page_handle, |me, _, event, ctx| {
+        // let panel_drive_page_handle =
+        //     ctx.add_view(|ctx| SettingsPageView::new(PanelDriveSettingsPageView::new(ctx)));
+        // ctx.subscribe_to_view(&panel_drive_page_handle, |me, _, event, ctx| {
         //     me.handle_settings_page_event(event, ctx);
         // });
-        // let cute_drive_page_handle = None; // Placeholder for disabled cloud drive
-        //     ctx.add_typed_action_view(cute_drive_page::CuteDriveSettingsPageView::new);
-        // ctx.subscribe_to_view(&cute_drive_page_handle, |me, _, event, ctx| {
-        //     me.handle_cute_drive_page_event(event, ctx);
+        // let panel_drive_page_handle = None; // Placeholder for disabled cloud drive
+        //     ctx.add_typed_action_view(panel_drive_page::PanelDriveSettingsPageView::new);
+        // ctx.subscribe_to_view(&panel_drive_page_handle, |me, _, event, ctx| {
+        //     me.handle_panel_drive_page_event(event, ctx);
         // });
 
         // MCP Servers page
@@ -1157,10 +1157,10 @@ impl SettingsView {
             SettingsPage::new(appearance_page_handle),
             SettingsPage::new(features_page_handle),
             SettingsPage::new(keybindings_handle),
-            SettingsPage::new(cuteify_page_handle),
+            SettingsPage::new(panelify_page_handle),
             // SettingsPage::new(referrals_page_handle), // Removed: referral feature
             // SettingsPage::new(show_blocks_view_handle), // Removed: shared blocks (cloud) disabled
-            // SettingsPage::new(cute_drive_page_handle), // Removed: cloud drive disabled
+            // SettingsPage::new(panel_drive_page_handle), // Removed: cloud drive disabled
         ];
 
         settings_pages.extend(vec![
@@ -1169,7 +1169,7 @@ impl SettingsView {
             SettingsPage::new(about_page_handle),
         ]);
 
-        // Build sidebar nav items. Removed account and cloud-related pages for Cute.
+        // Build sidebar nav items. Removed account and cloud-related pages for Panel.
         let mut nav_items = vec![
             SettingsNavItem::Umbrella(SettingsUmbrella::new(
                 "Code",
@@ -1580,7 +1580,7 @@ impl SettingsView {
         }
     }
 
-    fn handle_cuteify_page_event(
+    fn handle_panelify_page_event(
         &mut self,
         event: &SettingsPageEvent,
         ctx: &mut ViewContext<Self>,
@@ -1642,13 +1642,13 @@ impl SettingsView {
         }
     }
 
-    // fn handle_cute_drive_page_event(
+    // fn handle_panel_drive_page_event(
     //     &mut self,
-    //     event: &cute_drive_page::CuteDriveSettingsPageEvent,
+    //     event: &panel_drive_page::PanelDriveSettingsPageEvent,
     //     ctx: &mut ViewContext<Self>,
     // ) {
     //     match event {
-    //         cute_drive_page::CuteDriveSettingsPageEvent::SignUp => {
+    //         panel_drive_page::PanelDriveSettingsPageEvent::SignUp => {
     //             ctx.emit(SettingsViewEvent::SignupAnonymousUser)
     //         }
     //     }
@@ -1731,7 +1731,7 @@ impl SettingsView {
         // Map internal backing-page sections to their default subpage.
         // External callers should use subpage variants directly.
         let section = match section {
-            SettingsSection::AI => SettingsSection::CuteAgent,
+            SettingsSection::AI => SettingsSection::PanelAgent,
             SettingsSection::Code => SettingsSection::CodeIndexing,
             other => other,
         };
@@ -1825,11 +1825,11 @@ impl SettingsView {
             SettingsPageViewHandle::Appearance(v) => v.as_ref(app).should_render(app),
             SettingsPageViewHandle::About(v) => v.as_ref(app).should_render(app),
             SettingsPageViewHandle::Privacy(v) => v.as_ref(app).should_render(app),
-            SettingsPageViewHandle::Cuteify(v) => v.as_ref(app).should_render(app),
+            SettingsPageViewHandle::Panelify(v) => v.as_ref(app).should_render(app),
             SettingsPageViewHandle::AI(v) => v.as_ref(app).should_render(app),
             SettingsPageViewHandle::MCPServers(v) => v.as_ref(app).should_render(app),
             SettingsPageViewHandle::Code(v) => v.as_ref(app).should_render(app),
-            // CuteDrive removed - cloud feature not available in local version
+            // PanelDrive removed - cloud feature not available in local version
         }
     }
 
@@ -2040,7 +2040,7 @@ impl SettingsView {
                     Container::new(
                         ConstrainedBox::new(
                             icons::Icon::SearchSmall
-                                .to_cuteui_icon(appearance.theme().active_ui_text_color())
+                                .to_panelui_icon(appearance.theme().active_ui_text_color())
                                 .finish(),
                         )
                         .with_width(16.)
@@ -2392,21 +2392,21 @@ impl TypedActionView for SettingsView {
                     }
                 }
             }
-            // 已注释：清理 CuteDrive 功能
-            // SettingsAction::CuteDrive(cute_drive_action) => {
-            //     if let Some(cute_drive_page) = self.settings_page(SettingsSection::CuteDrive) {
-            //         if let SettingsPageViewHandle::CuteDrive(view) = &cute_drive_page.view_handle {
+            // 已注释：清理 PanelDrive 功能
+            // SettingsAction::PanelDrive(panel_drive_action) => {
+            //     if let Some(panel_drive_page) = self.settings_page(SettingsSection::PanelDrive) {
+            //         if let SettingsPageViewHandle::PanelDrive(view) = &panel_drive_page.view_handle {
             //             view.update(ctx, |view, ctx| {
-            //                 view.handle_action(cute_drive_action, ctx);
+            //                 view.handle_action(panel_drive_action, ctx);
             //             })
             //         }
             //     }
             // }
-            SettingsAction::CuteifyPageToggle(cuteify_action) => {
-                if let Some(cuteify_page) = self.settings_page(SettingsSection::Cuteify) {
-                    if let SettingsPageViewHandle::Cuteify(view) = &cuteify_page.view_handle {
+            SettingsAction::PanelifyPageToggle(panelify_action) => {
+                if let Some(panelify_page) = self.settings_page(SettingsSection::Panelify) {
+                    if let SettingsPageViewHandle::Panelify(view) = &panelify_page.view_handle {
                         view.update(ctx, |view, ctx| {
-                            view.handle_action(cuteify_action, ctx);
+                            view.handle_action(panelify_action, ctx);
                         })
                     }
                 }
@@ -2450,16 +2450,16 @@ impl BackingView for SettingsView {
     fn handle_pane_header_overflow_menu_action(
         &mut self,
         action: &Self::PaneHeaderOverflowMenuAction,
-        ctx: &mut cuteui::ViewContext<Self>,
+        ctx: &mut panelui::ViewContext<Self>,
     ) {
         self.handle_action(action, ctx)
     }
 
-    fn close(&mut self, ctx: &mut cuteui::ViewContext<Self>) {
+    fn close(&mut self, ctx: &mut panelui::ViewContext<Self>) {
         ctx.emit(SettingsViewEvent::Pane(PaneEvent::Close));
     }
 
-    fn focus_contents(&mut self, ctx: &mut cuteui::ViewContext<Self>) {
+    fn focus_contents(&mut self, ctx: &mut panelui::ViewContext<Self>) {
         ctx.focus(&self.search_editor)
     }
 

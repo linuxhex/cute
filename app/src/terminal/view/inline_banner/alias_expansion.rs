@@ -1,5 +1,5 @@
-use cuteui::elements::{MouseStateHandle, Text};
-use cuteui::Element;
+use panelui::elements::{MouseStateHandle, Text};
+use panelui::Element;
 
 use super::{
     render_inline_block_list_banner, InlineBannerButtonState, InlineBannerCloseButton,
@@ -88,7 +88,7 @@ pub fn render_alias_expansion_banner(
         InlineBannerStyle::VeryLowPriority,
         appearance,
         InlineBannerContent {
-            title: "Cute can auto-expand aliases.".into(),
+            title: "Panel can auto-expand aliases.".into(),
             buttons,
             content: Some(content),
             close_button: Some(close_button),

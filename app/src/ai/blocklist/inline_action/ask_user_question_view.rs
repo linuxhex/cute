@@ -4,19 +4,19 @@ use std::time::Duration;
 
 use ai::agent::action::{AskUserQuestionItem, AskUserQuestionOption, AskUserQuestionType};
 use ai::agent::action_result::{AskUserQuestionAnswerItem, AskUserQuestionResult};
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::CuteTheme;
-use cuteui::elements::new_scrollable::SingleAxisConfig;
-use cuteui::elements::{
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::theme::PanelTheme;
+use panelui::elements::new_scrollable::SingleAxisConfig;
+use panelui::elements::{
     Border, ChildView, Clipped, ClippedScrollStateHandle, ConstrainedBox, Container, CornerRadius,
     CrossAxisAlignment, Expanded, Fill, Flex, FormattedTextElement, MainAxisAlignment,
     MainAxisSize, MouseStateHandle, ParentElement, Radius, Text, DEFAULT_UI_LINE_HEIGHT_RATIO,
 };
-use cuteui::keymap::{FixedBinding, Keystroke};
-use cuteui::r#async::{SpawnedFutureHandle, Timer};
-use cuteui::ui_components::components::Coords;
-use cuteui::units::Pixels;
-use cuteui::{
+use panelui::keymap::{FixedBinding, Keystroke};
+use panelui::r#async::{SpawnedFutureHandle, Timer};
+use panelui::ui_components::components::Coords;
+use panelui::units::Pixels;
+use panelui::{
     AppContext, Element, Entity, EntityId, FocusContext, ModelHandle, SingletonEntity,
     TypedActionView, View, ViewContext, ViewHandle,
 };
@@ -116,7 +116,7 @@ fn ask_user_question_auto_advance_enabled(is_multiselect: bool, is_last_question
 }
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     // Scope these shortcuts to the active ask-user-question block so arrow/submit keys don't leak
     // into surrounding views.
@@ -343,7 +343,7 @@ struct AskUserQuestionInteractiveViews {
 /// Header state for the collapsed/expanded completion summary.
 struct AskUserQuestionCompletionState {
     label: String,
-    status_icon: cuteui::elements::Icon,
+    status_icon: panelui::elements::Icon,
 }
 
 /// Local questionnaire state machine used by the view.
@@ -1384,7 +1384,7 @@ impl AskUserQuestionView {
         questions: &[AskUserQuestionItem],
         answers: Option<&[AskUserQuestionAnswerItem]>,
         label: String,
-        status_icon: cuteui::elements::Icon,
+        status_icon: panelui::elements::Icon,
         appearance: &Appearance,
         app: &AppContext,
     ) -> Box<dyn Element> {
@@ -1467,7 +1467,7 @@ impl AskUserQuestionView {
     fn render_question_text(
         question_text: &str,
         appearance: &Appearance,
-        theme: &CuteTheme,
+        theme: &PanelTheme,
     ) -> Box<dyn Element> {
         let text_color = theme.foreground().into();
         Container::new(render_text_with_markdown_support(
@@ -1491,7 +1491,7 @@ impl AskUserQuestionView {
         &self,
         question_text: &str,
         appearance: &Appearance,
-        theme: &CuteTheme,
+        theme: &PanelTheme,
     ) -> Box<dyn Element> {
         let body = Flex::column()
             .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
@@ -1499,7 +1499,7 @@ impl AskUserQuestionView {
             .with_child(self.render_options_list())
             .finish();
 
-        let scrollable = cuteui::elements::NewScrollable::vertical(
+        let scrollable = panelui::elements::NewScrollable::vertical(
             SingleAxisConfig::Clipped {
                 handle: self.options_scroll_state.clone(),
                 child: body,
@@ -1519,7 +1519,7 @@ impl AskUserQuestionView {
     fn render_nav_footer(
         &self,
         appearance: &Appearance,
-        theme: &CuteTheme,
+        theme: &PanelTheme,
         app: &AppContext,
     ) -> Box<dyn Element> {
         let counter = format!(
@@ -1608,7 +1608,7 @@ impl View for AskUserQuestionView {
         }
     }
 
-    fn keymap_context(&self, app: &AppContext) -> cuteui::keymap::Context {
+    fn keymap_context(&self, app: &AppContext) -> panelui::keymap::Context {
         let mut context = Self::default_keymap_context();
         // These context flags are what activate the fixed bindings registered in init().
         if matches!(self.session.phase(), AskUserQuestionPhase::Editing)

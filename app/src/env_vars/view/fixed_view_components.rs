@@ -1,11 +1,11 @@
-use cuteui::elements::{
+use panelui::elements::{
     Align, ConstrainedBox, Container, CrossAxisAlignment, Empty, Flex, MainAxisAlignment,
     MainAxisSize, ParentElement, Rect, Shrinkable, Stack,
 };
-use cuteui::fonts::Weight;
-use cuteui::ui_components::button::{ButtonVariant, TextAndIcon, TextAndIconAlignment};
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::{Element, ViewContext};
+use panelui::fonts::Weight;
+use panelui::ui_components::button::{ButtonVariant, TextAndIcon, TextAndIconAlignment};
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::{Element, ViewContext};
 use pathfinder_color::ColorU;
 use pathfinder_geometry::vector::Vector2F;
 
@@ -66,7 +66,7 @@ impl EnvVarCollectionView {
                     .with_children([
                         ConstrainedBox::new(
                             Icon::Trash
-                                .to_cuteui_icon(appearance.theme().foreground())
+                                .to_panelui_icon(appearance.theme().foreground())
                                 .finish(),
                         )
                         .with_width(16.)
@@ -240,7 +240,7 @@ impl EnvVarCollectionView {
                 TextAndIcon::new(
                     TextAndIconAlignment::TextFirst,
                     "Load",
-                    Icon::TerminalInput.to_cuteui_icon(appearance.theme().active_ui_text_color()),
+                    Icon::TerminalInput.to_panelui_icon(appearance.theme().active_ui_text_color()),
                     MainAxisSize::Min,
                     MainAxisAlignment::SpaceBetween,
                     Vector2F::new(10., 10.),

@@ -1,26 +1,26 @@
-use cute_core::channel::ChannelState;
-use cute_core::ui::theme::CuteTheme;
-use cuteui::elements::{
+use panel_core::channel::ChannelState;
+use panel_core::ui::theme::PanelTheme;
+use panelui::elements::{
     Border, Container, CrossAxisAlignment, Flex, HighlightedHyperlink, Hoverable, Icon,
     MainAxisAlignment, MainAxisSize, MouseStateHandle, ParentElement,
 };
-use cuteui::keymap::FixedBinding;
-use cuteui::platform::Cursor;
-use cuteui::ui_components::button::ButtonVariant;
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::{
+use panelui::keymap::FixedBinding;
+use panelui::platform::Cursor;
+use panelui::ui_components::button::ButtonVariant;
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::{
     AppContext, BlurContext, Element, Entity, FocusContext, SingletonEntity, TypedActionView, View,
     ViewContext,
 };
 use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
 
 use crate::appearance::Appearance;
-use crate::terminal::cuteify;
-use crate::terminal::cuteify::render::{apply_spacing_styles, build_description_row};
-use crate::terminal::cuteify::settings::CuteifySettings;
-use crate::terminal::model::ansi::CuteificationUnavailableReason;
+use crate::terminal::panelify;
+use crate::terminal::panelify::render::{apply_spacing_styles, build_description_row};
+use crate::terminal::panelify::settings::PanelifySettings;
+use crate::terminal::model::ansi::PanelificationUnavailableReason;
 use crate::ui_components::icons::Icon as UiIcon;
-use cute_core::session_id::SessionId;
+use panel_core::session_id::SessionId;
 
 const TMUX_NOT_INSTALLED_ERROR: &str =
     "tmux is not installed on the remote machine. Please install tmux and try again.";
@@ -28,17 +28,17 @@ const UNSUPPORTED_TMUX_VERSION_ERROR: &str =
     "The tmux version available on the remote machine is below 3.0. Please install tmux 3.0 or greater using a different method and try again.";
 const TMUX_FAILED_ERROR: &str =
     "tmux failed to execute on the remote machine. Please re-install tmux and try again.";
-const CUTEIFY_TIMEOUT_ERROR: &str = "Cuteifying the session hit a timeout.";
+const PANELIFY_TIMEOUT_ERROR: &str = "Panelifying the session hit a timeout.";
 const UNSUPPORTED_SHELL_ERROR: &str =
     "Unsupported shell. Please set bash, zsh, or fish as your default shell and try again.";
 const TMUX_INSTALL_FAILED_ERROR: &str =
     "The tmux install hit an unexpected error. Please install tmux manually and try again.";
 
-const SSH_GITHUB_ISSUE_URL: &str = "https://github.com/cute-dev/Cute/issues/new?assignees=&labels=Bugs,SSH-tmux&projects=&template=03_ssh_tmux.yml";
+const SSH_GITHUB_ISSUE_URL: &str = "https://github.com/panel-dev/panel/issues/new?assignees=&labels=Bugs,SSH-tmux&projects=&template=03_ssh_tmux.yml";
 
 fn get_ssh_github_issue_url(title: &str) -> String {
     let url = if let Some(version) = ChannelState::app_version() {
-        format!("{SSH_GITHUB_ISSUE_URL}&cute-version={version}")
+        format!("{SSH_GITHUB_ISSUE_URL}&panel-version={version}")
     } else {
         SSH_GITHUB_ISSUE_URL.to_string()
     };
@@ -48,85 +48,85 @@ fn get_ssh_github_issue_url(title: &str) -> String {
     format!("{url}&title={title}")
 }
 
-impl CuteificationUnavailableReason {
+impl PanelificationUnavailableReason {
     fn error_message(&self) -> &'static str {
         match self {
-            CuteificationUnavailableReason::TmuxNotInstalled { .. } => TMUX_NOT_INSTALLED_ERROR,
-            CuteificationUnavailableReason::UnsupportedTmuxVersion { .. } => {
+            PanelificationUnavailableReason::TmuxNotInstalled { .. } => TMUX_NOT_INSTALLED_ERROR,
+            PanelificationUnavailableReason::UnsupportedTmuxVersion { .. } => {
                 UNSUPPORTED_TMUX_VERSION_ERROR
             }
-            CuteificationUnavailableReason::TmuxFailed => TMUX_FAILED_ERROR,
-            CuteificationUnavailableReason::Timeout { .. } => CUTEIFY_TIMEOUT_ERROR,
-            CuteificationUnavailableReason::UnsupportedShell { .. } => UNSUPPORTED_SHELL_ERROR,
-            CuteificationUnavailableReason::TmuxInstallFailed { .. } => TMUX_INSTALL_FAILED_ERROR,
+            PanelificationUnavailableReason::TmuxFailed => TMUX_FAILED_ERROR,
+            PanelificationUnavailableReason::Timeout { .. } => PANELIFY_TIMEOUT_ERROR,
+            PanelificationUnavailableReason::UnsupportedShell { .. } => UNSUPPORTED_SHELL_ERROR,
+            PanelificationUnavailableReason::TmuxInstallFailed { .. } => TMUX_INSTALL_FAILED_ERROR,
         }
     }
 
     fn error_title(&self) -> &'static str {
         match self {
-            CuteificationUnavailableReason::TmuxNotInstalled { .. } => "tmux Not Installed",
-            CuteificationUnavailableReason::UnsupportedTmuxVersion { .. } => {
+            PanelificationUnavailableReason::TmuxNotInstalled { .. } => "tmux Not Installed",
+            PanelificationUnavailableReason::UnsupportedTmuxVersion { .. } => {
                 "Unsupported Tmux Version"
             }
-            CuteificationUnavailableReason::TmuxFailed => "tmux Failed",
-            CuteificationUnavailableReason::Timeout {
+            PanelificationUnavailableReason::TmuxFailed => "tmux Failed",
+            PanelificationUnavailableReason::Timeout {
                 is_tmux_install, ..
             } => {
                 if *is_tmux_install {
                     "tmux Install Timeout"
                 } else {
-                    "SSH Cuteify Timeout"
+                    "SSH Panelify Timeout"
                 }
             }
-            CuteificationUnavailableReason::UnsupportedShell { .. } => "Unsupported Shell",
-            CuteificationUnavailableReason::TmuxInstallFailed { .. } => "tmux Install Failed",
+            PanelificationUnavailableReason::UnsupportedShell { .. } => "Unsupported Shell",
+            PanelificationUnavailableReason::TmuxInstallFailed { .. } => "tmux Install Failed",
         }
     }
 }
 
 #[derive(Debug, Clone)]
 pub enum SshErrorBlockEvent {
-    ContinueWithoutCuteification,
-    CuteifyWithoutTmux,
+    ContinueWithoutPanelification,
+    PanelifyWithoutTmux,
 }
 
 #[derive(Debug, Clone)]
 pub enum SshErrorBlockAction {
-    ContinueWithoutCuteification,
-    CuteifyWithoutTmux,
+    ContinueWithoutPanelification,
+    PanelifyWithoutTmux,
     OpenUrl(String),
     AddSshHostToDenylist(String),
     Focus,
 }
 
 pub struct SshErrorBlock {
-    error_reason: CuteificationUnavailableReason,
+    error_reason: PanelificationUnavailableReason,
     ssh_host: Option<String>,
-    cuteify_without_tmux_button_mouse_state: MouseStateHandle,
+    panelify_without_tmux_button_mouse_state: MouseStateHandle,
     continue_button_mouse_state: MouseStateHandle,
     report_link_highlight_index: HighlightedHyperlink,
-    never_cuteify_mouse_state_handle: MouseStateHandle,
+    never_panelify_mouse_state_handle: MouseStateHandle,
     block_mouse_state: MouseStateHandle,
     is_focused: bool,
 }
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     app.register_fixed_bindings([
         FixedBinding::new(
             "enter",
-            SshErrorBlockAction::CuteifyWithoutTmux,
+            SshErrorBlockAction::PanelifyWithoutTmux,
             id!(SshErrorBlock::ui_name()),
         ),
         FixedBinding::new(
             "escape",
-            SshErrorBlockAction::ContinueWithoutCuteification,
+            SshErrorBlockAction::ContinueWithoutPanelification,
             id!(SshErrorBlock::ui_name()),
         ),
         FixedBinding::new(
             "ctrl-c",
-            SshErrorBlockAction::ContinueWithoutCuteification,
+            SshErrorBlockAction::ContinueWithoutPanelification,
             id!(SshErrorBlock::ui_name()),
         ),
     ]);
@@ -134,14 +134,14 @@ pub fn init(app: &mut AppContext) {
 
 impl SshErrorBlock {
     #[allow(clippy::new_without_default)]
-    pub fn new(error_reason: CuteificationUnavailableReason, ssh_host: Option<String>) -> Self {
+    pub fn new(error_reason: PanelificationUnavailableReason, ssh_host: Option<String>) -> Self {
         Self {
             error_reason,
             ssh_host,
-            cuteify_without_tmux_button_mouse_state: Default::default(),
+            panelify_without_tmux_button_mouse_state: Default::default(),
             continue_button_mouse_state: Default::default(),
             report_link_highlight_index: Default::default(),
-            never_cuteify_mouse_state_handle: Default::default(),
+            never_panelify_mouse_state_handle: Default::default(),
             block_mouse_state: Default::default(),
             is_focused: false,
         }
@@ -157,22 +157,22 @@ impl SshErrorBlock {
         None
     }
 
-    fn should_show_report_to_cute_button(&self) -> bool {
+    fn should_show_report_to_panel_button(&self) -> bool {
         matches!(
             self.error_reason,
-            CuteificationUnavailableReason::Timeout { .. }
-                | CuteificationUnavailableReason::TmuxInstallFailed { .. }
+            PanelificationUnavailableReason::Timeout { .. }
+                | PanelificationUnavailableReason::TmuxInstallFailed { .. }
         )
     }
 
     fn render_title_ui(
         &self,
         app: &AppContext,
-        theme: &CuteTheme,
+        theme: &PanelTheme,
         appearance: &Appearance,
     ) -> Box<dyn Element> {
-        let header_contents = cuteify::render::build_header_row(
-            "Error Cuteifying session",
+        let header_contents = panelify::render::build_header_row(
+            "Error Panelifying session",
             Icon::new(UiIcon::AlertTriangle.into(), theme.ui_error_color()),
             theme,
             appearance,
@@ -180,11 +180,11 @@ impl SshErrorBlock {
         .with_margin_right(8.)
         .finish();
 
-        let right_hand_size = cuteify::render::render_never_cuteify_ssh_link(
+        let right_hand_size = panelify::render::render_never_panelify_ssh_link(
             &self.ssh_host,
             app,
             appearance,
-            self.never_cuteify_mouse_state_handle.clone(),
+            self.never_panelify_mouse_state_handle.clone(),
             move |ctx, ssh_host| {
                 ctx.dispatch_typed_action(SshErrorBlockAction::AddSshHostToDenylist(
                     ssh_host.to_owned(),
@@ -202,7 +202,7 @@ impl SshErrorBlock {
             row.add_child(right_hand_size);
         }
 
-        cuteify::render::apply_spacing_styles(Container::new(row.finish())).finish()
+        panelify::render::apply_spacing_styles(Container::new(row.finish())).finish()
     }
 }
 
@@ -225,7 +225,7 @@ impl View for SshErrorBlock {
 
         content.add_child(self.render_title_ui(app, theme, appearance));
 
-        content.add_child(cuteify::render::description_row(
+        content.add_child(panelify::render::description_row(
             self.error_reason.error_message(),
             theme,
             appearance,
@@ -233,9 +233,9 @@ impl View for SshErrorBlock {
 
         let ui_builder = appearance.ui_builder();
 
-        if self.should_show_report_to_cute_button() {
+        if self.should_show_report_to_panel_button() {
             let report_issue_text = build_description_row(FormattedText::new([FormattedTextLine::Line(vec![
-                    FormattedTextFragment::plain_text("We are actively working on improving the stability of SSH in Cute. Please consider "),
+                    FormattedTextFragment::plain_text("We are actively working on improving the stability of SSH in Panel. Please consider "),
                     FormattedTextFragment::hyperlink("filing an issue", get_ssh_github_issue_url(self.error_reason.error_title())),
                     FormattedTextFragment::plain_text(" on GitHub so we can better identify the problem."),
                 ])]),
@@ -254,9 +254,9 @@ impl View for SshErrorBlock {
                     ui_builder
                         .button(
                             ButtonVariant::Accent,
-                            self.cuteify_without_tmux_button_mouse_state.clone(),
+                            self.panelify_without_tmux_button_mouse_state.clone(),
                         )
-                        .with_centered_text_label("Cuteify without TMUX".into())
+                        .with_centered_text_label("Panelify without TMUX".into())
                         .with_style(UiComponentStyles {
                             font_size: Some(appearance.monospace_font_size()),
                             ..Default::default()
@@ -264,7 +264,7 @@ impl View for SshErrorBlock {
                         .build()
                         .with_cursor(Cursor::PointingHand)
                         .on_click(move |ctx, _, _| {
-                            ctx.dispatch_typed_action(SshErrorBlockAction::CuteifyWithoutTmux)
+                            ctx.dispatch_typed_action(SshErrorBlockAction::PanelifyWithoutTmux)
                         })
                         .finish(),
                 )
@@ -277,7 +277,7 @@ impl View for SshErrorBlock {
                         ButtonVariant::Secondary,
                         self.continue_button_mouse_state.clone(),
                     )
-                    .with_centered_text_label("Continue without Cuteification".into())
+                    .with_centered_text_label("Continue without Panelification".into())
                     .with_style(UiComponentStyles {
                         font_size: Some(appearance.monospace_font_size()),
                         ..Default::default()
@@ -285,7 +285,7 @@ impl View for SshErrorBlock {
                     .build()
                     .with_cursor(Cursor::PointingHand)
                     .on_click(move |ctx, _, _| {
-                        ctx.dispatch_typed_action(SshErrorBlockAction::ContinueWithoutCuteification)
+                        ctx.dispatch_typed_action(SshErrorBlockAction::ContinueWithoutPanelification)
                     })
                     .finish(),
             );
@@ -329,21 +329,21 @@ impl TypedActionView for SshErrorBlock {
 
     fn handle_action(&mut self, action: &Self::Action, ctx: &mut ViewContext<Self>) {
         match action {
-            SshErrorBlockAction::CuteifyWithoutTmux => {
-                ctx.emit(SshErrorBlockEvent::CuteifyWithoutTmux)
+            SshErrorBlockAction::PanelifyWithoutTmux => {
+                ctx.emit(SshErrorBlockEvent::PanelifyWithoutTmux)
             }
-            SshErrorBlockAction::ContinueWithoutCuteification => {
-                ctx.emit(SshErrorBlockEvent::ContinueWithoutCuteification)
+            SshErrorBlockAction::ContinueWithoutPanelification => {
+                ctx.emit(SshErrorBlockEvent::ContinueWithoutPanelification)
             }
             SshErrorBlockAction::OpenUrl(url) => {
                 ctx.open_url(url);
             }
             SshErrorBlockAction::AddSshHostToDenylist(ssh_host) => {
-                let settings = CuteifySettings::handle(ctx);
-                settings.update(ctx, |cuteify, ctx| {
-                    cuteify.denylist_ssh_host(ssh_host, ctx);
+                let settings = PanelifySettings::handle(ctx);
+                settings.update(ctx, |panelify, ctx| {
+                    panelify.denylist_ssh_host(ssh_host, ctx);
                 });
-                ctx.emit(SshErrorBlockEvent::ContinueWithoutCuteification);
+                ctx.emit(SshErrorBlockEvent::ContinueWithoutPanelification);
                 ctx.notify()
             }
             SshErrorBlockAction::Focus => {

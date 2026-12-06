@@ -1,13 +1,13 @@
 //! SearchItem implementation for plan menu items.
 
 use ai::document::AIDocumentId;
-use cute_core::ui::theme::Fill;
-use cute_core::ui::Icon;
-use cuteui::elements::{ConstrainedBox, Container, Highlight, ParentElement, Shrinkable, Text};
-use cuteui::fonts::{Properties, Weight};
-use cuteui::prelude::{Align, CrossAxisAlignment, Flex, MainAxisAlignment, MainAxisSize};
-use cuteui::text_layout::ClipConfig;
-use cuteui::{AppContext, Element, SingletonEntity};
+use panel_core::ui::theme::Fill;
+use panel_core::ui::Icon;
+use panelui::elements::{ConstrainedBox, Container, Highlight, ParentElement, Shrinkable, Text};
+use panelui::fonts::{Properties, Weight};
+use panelui::prelude::{Align, CrossAxisAlignment, Flex, MainAxisAlignment, MainAxisSize};
+use panelui::text_layout::ClipConfig;
+use panelui::{AppContext, Element, SingletonEntity};
 use fuzzy_match::FuzzyMatchResult;
 use ordered_float::OrderedFloat;
 
@@ -68,7 +68,7 @@ impl SearchItem for PlanSearchItem {
             .sub_text_color(appearance.theme().background());
 
         let icon = Container::new(
-            ConstrainedBox::new(Icon::Compass.to_cuteui_icon(icon_color).finish())
+            ConstrainedBox::new(Icon::Compass.to_panelui_icon(icon_color).finish())
                 .with_width(ICON_SIZE)
                 .with_height(ICON_SIZE)
                 .finish(),

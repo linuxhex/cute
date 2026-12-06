@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use cuteui::{Entity, EntityId, WindowId};
+use panelui::{Entity, EntityId, WindowId};
 
 use crate::util::bindings::CommandBinding;
 

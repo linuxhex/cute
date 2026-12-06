@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
-use cute_core::features::FeatureFlag;
-use cuteui::{Entity, ModelContext, SingletonEntity};
+use panel_core::features::FeatureFlag;
+use panelui::{Entity, ModelContext, SingletonEntity};
 use serde::Serialize;
 use strum::IntoEnumIterator;
 use strum_macros::{EnumDiscriminants, EnumIter};
@@ -46,7 +46,7 @@ impl ImportedConfigModel {
         use strum::IntoEnumIterator;
         self.started = true;
 
-        let loaded_system_fonts = cuteui::fonts::Cache::handle(ctx)
+        let loaded_system_fonts = panelui::fonts::Cache::handle(ctx)
             .update(ctx, |font_cache, ctx| font_cache.all_system_fonts(ctx));
         ctx.spawn(loaded_system_fonts, |_, fonts, ctx| {
             let fonts = fonts

@@ -5,9 +5,9 @@ pub mod search_item;
 #[cfg(not(target_family = "wasm"))]
 use std::path::Path;
 
-use cuteui::AppContext;
+use panelui::AppContext;
 #[cfg(not(target_family = "wasm"))]
-use cuteui::SingletonEntity;
+use panelui::SingletonEntity;
 
 #[cfg(not(target_family = "wasm"))]
 use crate::ai::outline::{OutlineStatus, RepoOutlines};

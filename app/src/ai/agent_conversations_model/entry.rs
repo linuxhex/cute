@@ -1,7 +1,7 @@
 use crate::session_ids::SessionId;
 use chrono::{DateTime, Utc};
-use cute_cli::agent::Harness;
-use cuteui::{AppContext, SingletonEntity};
+use panel_cli::agent::Harness;
+use panelui::{AppContext, SingletonEntity};
 
 use super::{
     artifacts_match_filter, AgentManagementFilters, AgentRunDisplayStatus, ArtifactFilter,

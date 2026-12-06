@@ -2,15 +2,15 @@ use std::rc::Rc;
 
 use ai::diff_validation::DiffType;
 #[cfg(not(target_family = "wasm"))]
-use cute_files::{FileModel, FileModelEvent};
-use cute_util::file::FileId;
+use panel_files::{FileModel, FileModelEvent};
+use panel_util::file::FileId;
 #[cfg(not(target_family = "wasm"))]
-use cute_util::file::FileSaveError;
-use cute_util::standardized_path::StandardizedPath;
-use cuteui::elements::ChildView;
+use panel_util::file::FileSaveError;
+use panel_util::standardized_path::StandardizedPath;
+use panelui::elements::ChildView;
 #[cfg(not(target_family = "wasm"))]
-use cuteui::SingletonEntity;
-use cuteui::{AppContext, Element, Entity, TypedActionView, View, ViewContext, ViewHandle};
+use panelui::SingletonEntity;
+use panelui::{AppContext, Element, Entity, TypedActionView, View, ViewContext, ViewHandle};
 
 use super::diff_viewer::{DiffViewer, DisplayMode};
 use super::editor::scroll::{ScrollPosition, ScrollTrigger};

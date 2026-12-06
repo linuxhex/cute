@@ -6,9 +6,9 @@ use repo_metadata::repository::{RepositorySubscriber, SubscriberId};
 use repo_metadata::{DirectoryWatcher, Repository, RepositoryUpdate};
 use strum::IntoEnumIterator;
 use strum_macros::EnumIter;
-use cute_core::safe_warn;
-use cute_util::standardized_path::StandardizedPath;
-use cuteui::{ModelContext, ModelHandle, SingletonEntity};
+use panel_core::safe_warn;
+use panel_util::standardized_path::StandardizedPath;
+use panelui::{ModelContext, ModelHandle, SingletonEntity};
 use watcher::{HomeDirectoryWatcher, HomeDirectoryWatcherEvent};
 
 use super::model::{GlobalRulesDelta, ProjectContextModel, ProjectContextModelEvent, ProjectRule};

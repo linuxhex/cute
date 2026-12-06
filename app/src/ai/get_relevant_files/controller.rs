@@ -8,8 +8,8 @@ use ai::index::full_source_code_embedding::manager::{
 use ai::index::full_source_code_embedding::RetrievalID;
 use ai::index::locations::CodeContextLocation;
 use anyhow::anyhow;
-use cute_core::features::FeatureFlag;
-use cuteui::{AppContext, Entity, ModelContext, SingletonEntity};
+use panel_core::features::FeatureFlag;
+use panelui::{AppContext, Entity, ModelContext, SingletonEntity};
 use futures_util::stream::AbortHandle;
 use instant::Instant;
 

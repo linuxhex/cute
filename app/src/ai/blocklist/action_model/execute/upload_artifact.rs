@@ -2,8 +2,8 @@
 use std::path::PathBuf;
 
 #[cfg(not(target_family = "wasm"))]
-use cuteui::SingletonEntity;
-use cuteui::{Entity, EntityId, ModelContext, ModelHandle};
+use panelui::SingletonEntity;
+use panelui::{Entity, EntityId, ModelContext, ModelHandle};
 use futures::future::BoxFuture;
 use futures::FutureExt;
 

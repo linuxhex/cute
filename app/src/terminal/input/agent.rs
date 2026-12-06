@@ -1,10 +1,10 @@
-use cute_core::settings::Setting;
-use cuteui::elements::{
+use panel_core::settings::Setting;
+use panelui::elements::{
     Border, Container, DropTarget, Element, Flex, Hoverable, MainAxisSize, ParentElement,
     SavePosition, Stack,
 };
-use cuteui::presenter::ChildView;
-use cuteui::{AppContext, SingletonEntity as _};
+use panelui::presenter::ChildView;
+use panelui::{AppContext, SingletonEntity as _};
 
 use super::common::{
     add_command_xray_overlay, add_input_suggestions_overlays, add_workflow_info_overlay,
@@ -279,12 +279,12 @@ impl Input {
 }
 
 pub mod styles {
-    use cute_core::ui::theme::CuteTheme;
+    use panel_core::ui::theme::PanelTheme;
     use pathfinder_color::ColorU;
 
     use crate::ui_components::blended_colors;
 
-    pub fn default_border_color(theme: &CuteTheme) -> ColorU {
+    pub fn default_border_color(theme: &PanelTheme) -> ColorU {
         blended_colors::neutral_2(theme)
     }
 }

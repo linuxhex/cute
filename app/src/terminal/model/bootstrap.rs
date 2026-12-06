@@ -1,14 +1,14 @@
 /// Stages during the course of bootstrapping the shell.  
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum BootstrapStage {
-    /// Cute is re-parsing historical blocks for this session. We haven't yet started
+    /// Panel is re-parsing historical blocks for this session. We haven't yet started
     /// bootstrapping.
     RestoreBlocks,
-    /// Cute is writing the bootstrap script into the running shell.
-    CuteInput,
+    /// Panel is writing the bootstrap script into the running shell.
+    PanelInput,
     /// Execution of any shell startup scripts such as .rc or .profile files.
     ScriptExecution,
-    /// Model is fully bootstrapped (i.e the `Bootstrap` message was successfully received by Cute).   
+    /// Model is fully bootstrapped (i.e the `Bootstrap` message was successfully received by Panel).   
     Bootstrapped,
     /// Model is fully bootstrapped and we've received the precmd that results from bootstrapping itself
     PostBootstrapPrecmd,
@@ -17,8 +17,8 @@ pub enum BootstrapStage {
 impl BootstrapStage {
     pub fn next_stage(&self) -> Self {
         match self {
-            BootstrapStage::RestoreBlocks => BootstrapStage::CuteInput,
-            BootstrapStage::CuteInput => BootstrapStage::ScriptExecution,
+            BootstrapStage::RestoreBlocks => BootstrapStage::PanelInput,
+            BootstrapStage::PanelInput => BootstrapStage::ScriptExecution,
             BootstrapStage::ScriptExecution => {
                 log::error!("calling next_stage on a block that should be bootstrapped");
                 BootstrapStage::ScriptExecution
@@ -44,9 +44,9 @@ impl BootstrapStage {
         matches!(self, BootstrapStage::PostBootstrapPrecmd)
     }
 
-    /// CuteInput is the one block that is hidden by default (unless debug mode is on).
+    /// PanelInput is the one block that is hidden by default (unless debug mode is on).
     pub fn is_hidden(&self) -> bool {
-        matches!(self, BootstrapStage::CuteInput)
+        matches!(self, BootstrapStage::PanelInput)
     }
 
     /// We only can have an empty block that's shown if it's a block a user created by hitting enter, or if it's

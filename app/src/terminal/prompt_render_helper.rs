@@ -1,15 +1,15 @@
 use std::fmt;
 use std::num::NonZeroUsize;
 
-use cute_core::semantic_selection::SemanticSelection;
-use cuteui::elements::{
+use panel_core::semantic_selection::SemanticSelection;
+use panelui::elements::{
     Container, DispatchEventResult, Element, EventHandler, SavePosition, SelectableArea,
     SelectionHandle, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::presenter::ChildView;
-use cuteui::units::Pixels;
-use cuteui::{AppContext, EntityId, ModelAsRef, ModelHandle, SingletonEntity, ViewHandle};
+use panelui::fonts::{Properties, Weight};
+use panelui::presenter::ChildView;
+use panelui::units::Pixels;
+use panelui::{AppContext, EntityId, ModelAsRef, ModelHandle, SingletonEntity, ViewHandle};
 use settings::Setting as _;
 
 use super::input::InputRenderStateModel;
@@ -61,7 +61,7 @@ pub fn should_render_ps1_prompt(terminal_model: &TerminalModel, app: &AppContext
     let session_settings = SessionSettings::as_ref(app);
 
     // In the context of session sharing, these values may differ from the local settings i.e.
-    // if the sharer is using PS1 and the viewer is not (using Cute prompt in non-SLP mode).
+    // if the sharer is using PS1 and the viewer is not (using Panel prompt in non-SLP mode).
     // In this case, we still want to render the prompt on the same line (PS1 should ALWAYS be
     // rendered on the same line).
     // Note that the product behavior for session sharing is normally to respect the local settings
@@ -80,7 +80,7 @@ pub fn should_render_prompt_on_same_line(
 ) -> bool {
     // We render the prompt on the same line, in the input editor, if:
     // 1. The user is using a custom prompt (PS1)
-    // 2. The user has the same line prompt setting enabled for their Cute prompt.
+    // 2. The user has the same line prompt setting enabled for their Panel prompt.
 
     // If universal developer input is enabled, ignore PS1 rendering logic
     if is_universal_developer_input {
@@ -252,13 +252,13 @@ impl PromptRenderHelper {
                     RemoteServerSetupState::Installing {
                         progress_percent: Some(p),
                         ..
-                    } => format!("Installing Cute SSH Extension... ({p}%)"),
+                    } => format!("Installing Panel SSH Extension... ({p}%)"),
                     RemoteServerSetupState::Installing {
                         progress_percent: None,
                         ..
-                    } => "Installing Cute SSH Extension...".to_string(),
+                    } => "Installing Panel SSH Extension...".to_string(),
                     RemoteServerSetupState::Updating => {
-                        "Updating Cute SSH Extension...".to_string()
+                        "Updating Panel SSH Extension...".to_string()
                     }
                     RemoteServerSetupState::Initializing => "Initializing...".to_string(),
                     RemoteServerSetupState::Ready => "Starting shell...".to_string(),

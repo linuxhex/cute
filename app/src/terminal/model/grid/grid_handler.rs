@@ -1,5 +1,5 @@
 // The code in this file is adapted from the alacritty_terminal crate under the
-// Apache license; see: crates/cute_terminal/src/model/LICENSE-ALACRITTY.
+// Apache license; see: crates/panel_terminal/src/model/LICENSE-ALACRITTY.
 
 #[path = "ansi_handler.rs"]
 mod ansi_handler;
@@ -20,14 +20,14 @@ use std::num::NonZeroUsize;
 use std::ops::{Range, RangeInclusive};
 
 use bounded_vec_deque::BoundedVecDeque;
-use cute_core::features::FeatureFlag;
-use cute_core::semantic_selection::{SemanticSelection, SMART_SELECT_MATCH_WINDOW_LIMIT};
-use cute_core::{safe_assert, safe_assert_eq};
-use cute_terminal::model::grid::{CellType, FlatStorage};
-pub use cute_terminal::model::TermMode;
-use cute_terminal::model::{KeyboardModes, KeyboardModesApplyBehavior};
-use cute_util::path::CleanPathResult;
-use cuteui::color::ColorU;
+use panel_core::features::FeatureFlag;
+use panel_core::semantic_selection::{SemanticSelection, SMART_SELECT_MATCH_WINDOW_LIMIT};
+use panel_core::{safe_assert, safe_assert_eq};
+use panel_terminal::model::grid::{CellType, FlatStorage};
+pub use panel_terminal::model::TermMode;
+use panel_terminal::model::{KeyboardModes, KeyboardModesApplyBehavior};
+use panel_util::path::CleanPathResult;
+use panelui::color::ColorU;
 use filtering::FilterState;
 use itertools::Itertools;
 use lazy_static::lazy_static;
@@ -307,8 +307,8 @@ impl AbsoluteRectangle {
 }
 
 /// Whether or not this Grid should keep track of a "Reset Grid" OSC. On Windows, ConPTY has an internal
-/// grid that needs to be kept in sync with Cute's grids. We do this via clearing the ConPTY
-/// grid before Cute starts populating a new grid.
+/// grid that needs to be kept in sync with Panel's grids. We do this via clearing the ConPTY
+/// grid before Panel starts populating a new grid.
 ///
 /// See here for more: https://docs.google.com/document/d/11fU_vVW8CH72W92QUnFJ1Kl31fGWNGbjkQQCK3TUaYk/edit?usp=sharing
 #[derive(Default, Clone, Copy)]
@@ -2572,7 +2572,7 @@ impl GridHandler {
     /// appropriately.
     #[cfg(test)]
     pub(super) fn input_at_cursor(&mut self, text: &str) {
-        use cute_terminal::model::VisiblePoint;
+        use panel_terminal::model::VisiblePoint;
 
         let columns = self.columns();
         let mut last_row = self.grid.cursor.point.row;

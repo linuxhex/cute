@@ -121,7 +121,7 @@ fn default_require_mention() -> bool {
 }
 
 fn default_mention_keywords() -> Vec<String> {
-    vec!["@cute".to_string(), "@Cute".to_string(), "@bot".to_string()]
+    vec!["@panel".to_string(), "@Panel".to_string(), "@bot".to_string()]
 }
 
 fn default_max_message_length() -> usize {

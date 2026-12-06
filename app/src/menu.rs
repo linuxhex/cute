@@ -10,10 +10,10 @@ use crate::{
     ui_components::{buttons::icon_button_with_color, icons},
 };
 use chrono::{DateTime, Local};
-use cute_core::ui::color::blend::Blend;
-use cuteui::accessibility::{AccessibilityContent, ActionAccessibilityContent, CuteA11yRole};
-use cuteui::assets::asset_cache::AssetSource;
-use cuteui::elements::{
+use panel_core::ui::color::blend::Blend;
+use panelui::accessibility::{AccessibilityContent, ActionAccessibilityContent, PanelA11yRole};
+use panelui::assets::asset_cache::AssetSource;
+use panelui::elements::{
     Align, Border, CacheOption, ChildAnchor, ClippedScrollStateHandle, ClippedScrollable,
     ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Dismiss, DispatchEventResult,
     DropShadow, Element, EventHandler, Flex, Hoverable, Icon, Image, MainAxisAlignment,
@@ -22,12 +22,12 @@ use cuteui::elements::{
     Radius, Rect, SavePosition, ScrollTarget, ScrollToPositionMode, ScrollbarWidth, Shrinkable,
     Stack, Text,
 };
-use cuteui::fonts::{FamilyId, Properties};
-use cuteui::keymap::FixedBinding;
-use cuteui::platform::Cursor;
-use cuteui::text_layout::ClipConfig;
-use cuteui::ui_components::components::UiComponent;
-use cuteui::{
+use panelui::fonts::{FamilyId, Properties};
+use panelui::keymap::FixedBinding;
+use panelui::platform::Cursor;
+use panelui::text_layout::ClipConfig;
+use panelui::ui_components::components::UiComponent;
+use panelui::{
     Action, AppContext, Entity, SingletonEntity, TypedActionView, View, ViewContext, WindowId,
 };
 use pathfinder_color::ColorU;
@@ -1015,7 +1015,7 @@ impl<A: Action + Clone> MenuItemFields<A> {
                 Shrinkable::new(
                     1.,
                     Container::new(
-                        ConstrainedBox::new(icon.to_cuteui_icon(icon_color).finish())
+                        ConstrainedBox::new(icon.to_panelui_icon(icon_color).finish())
                             .with_width(icon_size)
                             .with_height(icon_size)
                             .finish(),
@@ -1131,7 +1131,7 @@ impl<A: Action + Clone> MenuItemFields<A> {
                 .finish();
             return Some(Shrinkable::new(1., Align::new(element).right().finish()).finish());
         }
-        let icon_element = ConstrainedBox::new(config.icon.to_cuteui_icon(icon_color).finish())
+        let icon_element = ConstrainedBox::new(config.icon.to_panelui_icon(icon_color).finish())
             .with_width(icon_size)
             .with_height(icon_size)
             .finish();
@@ -1776,7 +1776,7 @@ pub enum MenuAction {
 }
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     app.register_fixed_bindings([
         FixedBinding::new(
@@ -2256,7 +2256,7 @@ impl<A: Action + Clone> SubMenu<A> {
                         ScrollbarWidth::Auto,
                         appearance.theme().nonactive_ui_detail().into(),
                         appearance.theme().active_ui_detail().into(),
-                        cuteui::elements::Fill::None,
+                        panelui::elements::Fill::None,
                     )
                     .with_overlayed_scrollbar()
                     .finish(),
@@ -2601,28 +2601,28 @@ impl<A: Action + Clone> SubMenu<A> {
                 Custom(AccessibilityContent::new(
                     menu_item,
                     instructions,
-                    CuteA11yRole::TextRole,
+                    PanelA11yRole::TextRole,
                 ))
             }
             OpenSubmenu => Custom(AccessibilityContent::new(
                 String::from("Submenu Expanded"),
                 "Press the right key to open the selected submenu",
-                CuteA11yRole::TextRole,
+                PanelA11yRole::TextRole,
             )),
             CloseSubmenu(_) => Custom(AccessibilityContent::new(
                 String::from("Submenu Closed"),
                 "Removing focus from a submenu will close the submenu",
-                CuteA11yRole::TextRole,
+                PanelA11yRole::TextRole,
             )),
             Close(_) => Custom(AccessibilityContent::new(
                 String::from("Menu Closed"),
                 "Press the escape key to close the menu",
-                CuteA11yRole::TextRole,
+                PanelA11yRole::TextRole,
             )),
             Enter => Custom(AccessibilityContent::new(
                 String::from("Action Selected"),
                 "Press the enter key to execute the selected menu item action",
-                CuteA11yRole::TextRole,
+                PanelA11yRole::TextRole,
             )),
             HoverSubmenuLeafNode { .. }
             | UnhoverSubmenuParent(_)

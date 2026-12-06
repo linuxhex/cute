@@ -4,14 +4,14 @@
 
 use std::path::Path;
 
-use cute_core::ui::appearance::Appearance;
-use cuteui::elements::{
+use panel_core::ui::appearance::Appearance;
+use panelui::elements::{
     ChildView, ClippedScrollStateHandle, Container, CornerRadius, CrossAxisAlignment, Element,
     Flex, MainAxisAlignment, MainAxisSize, MouseStateHandle, ParentElement, Radius, Text,
 };
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::ui_components::switch::SwitchStateHandle;
-use cuteui::{AppContext, SingletonEntity, ViewContext, ViewHandle};
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::ui_components::switch::SwitchStateHandle;
+use panelui::{AppContext, SingletonEntity, ViewContext, ViewHandle};
 
 use crate::ai::generate_code_review_content::api::{GenerateCodeReviewContentRequest, OutputType};
 use crate::code_review::git_dialog::pr::{create_pr_with_ai_content, show_pr_created_toast};

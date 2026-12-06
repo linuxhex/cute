@@ -1,5 +1,5 @@
 pub use crate::local_storage_types::models::EnvVarSecretCommand;
-use cuteui::ViewContext;
+use panelui::ViewContext;
 
 use super::env_var_collection::{EnvVarCollectionView, VariableRowIndex};
 use crate::env_vars::active_env_var_collection_data::SavingStatus;

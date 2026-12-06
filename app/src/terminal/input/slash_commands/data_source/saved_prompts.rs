@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
-use cute_core::ui::appearance::Appearance;
-use cuteui::fonts::FamilyId;
-use cuteui::{AppContext, SingletonEntity};
+use panel_core::ui::appearance::Appearance;
+use panelui::fonts::FamilyId;
+use panelui::{AppContext, SingletonEntity};
 use futures_lite::future::yield_now;
 use ordered_float::OrderedFloat;
 

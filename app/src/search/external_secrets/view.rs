@@ -1,14 +1,14 @@
 use std::collections::HashSet;
 use std::ops::Range;
 
-use cuteui::elements::{
+use panelui::elements::{
     Align, ConstrainedBox, Container, CornerRadius, Dismiss, Empty, Fill, Flex, ParentElement,
     Radius, SavePosition, ScrollStateHandle, Scrollable, ScrollableElement, Shrinkable,
     UniformList, UniformListState,
 };
-use cuteui::presenter::ChildView;
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::{
+use panelui::presenter::ChildView;
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::{
     AppContext, Element, Entity, FocusContext, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle, WeakViewHandle,
 };
@@ -363,7 +363,7 @@ impl TypedActionView for ExternalSecretsMenu {
 }
 
 pub mod styles {
-    use cuteui::elements::{Border, DropShadow, ScrollbarWidth};
+    use panelui::elements::{Border, DropShadow, ScrollbarWidth};
     use pathfinder_color::ColorU;
 
     use crate::appearance::Appearance;

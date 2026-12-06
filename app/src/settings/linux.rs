@@ -1,4 +1,4 @@
-use cuteui::platform::linux;
+use panelui::platform::linux;
 use settings::macros::define_settings_group;
 use settings::{SupportedPlatforms, SyncToCloud};
 

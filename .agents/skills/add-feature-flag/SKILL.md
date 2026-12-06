@@ -1,15 +1,15 @@
 ---
 name: add-feature-flag
-description: Add a new feature flag to gate code changes in the Cute codebase.
+description: Add a new feature flag to gate code changes in the Panel codebase.
 ---
 
 # add-feature-flag
 
-Add a new feature flag to gate code changes in the Cute codebase.
+Add a new feature flag to gate code changes in the Panel codebase.
 
 ## Overview
 
-Feature flags in Cute are compile-time flags that allow features to be selectively enabled for different channels (e.g.: Dev, Stable). They use a small runtime plumbing layer that checks if a flag is enabled.
+Feature flags in Panel are compile-time flags that allow features to be selectively enabled for different channels (e.g.: Dev, Stable). They use a small runtime plumbing layer that checks if a flag is enabled.
 
 ## Steps
 
@@ -22,7 +22,7 @@ your_feature_name = []
 ```
 
 ### 2. Add to FeatureFlag enum
-Add a new variant to the `FeatureFlag` enum in `cute_core/src/features.rs`:
+Add a new variant to the `FeatureFlag` enum in `panel_core/src/features.rs`:
 
 ```rust
 #[derive(Sequence)]
@@ -84,7 +84,7 @@ EditableBinding::new(
 
 ## Rolling Out to Stable
 
-When ready to enable the feature for all Cute Stable users, add it to the `default` array in `app/Cargo.toml`:
+When ready to enable the feature for all Panel Stable users, add it to the `default` array in `app/Cargo.toml`:
 
 ```toml
 [features]

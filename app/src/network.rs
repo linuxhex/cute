@@ -1,7 +1,7 @@
 use std::future::Future;
 
-use cute_util::sync::Condition;
-use cuteui::{Entity, ModelContext, SingletonEntity};
+use panel_util::sync::Condition;
+use panelui::{Entity, ModelContext, SingletonEntity};
 
 /// Represents whether the client is connected to the network.
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]

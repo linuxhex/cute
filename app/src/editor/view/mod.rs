@@ -19,30 +19,30 @@ use anyhow::Result;
 use async_fs;
 use base64::engine::general_purpose;
 use base64::Engine as _;
-use cute_completer::completer::Description;
-use cute_core::safe_error;
-use cute_core::semantic_selection::SemanticSelection;
-use cute_editor::editor::NavigationKey;
-use cute_util::path::ShellFamily;
-use cute_util::user_input::UserInput;
-use cuteui::accessibility::{AccessibilityContent, ActionAccessibilityContent, CuteA11yRole};
-use cuteui::actions::StandardAction;
-use cuteui::clipboard::ClipboardContent;
-use cuteui::elements::{
+use panel_completer::completer::Description;
+use panel_core::safe_error;
+use panel_core::semantic_selection::SemanticSelection;
+use panel_editor::editor::NavigationKey;
+use panel_util::path::ShellFamily;
+use panel_util::user_input::UserInput;
+use panelui::accessibility::{AccessibilityContent, ActionAccessibilityContent, PanelA11yRole};
+use panelui::actions::StandardAction;
+use panelui::clipboard::ClipboardContent;
+use panelui::elements::{
     ChildView, Container, CornerRadius, CrossAxisAlignment, Flex, Hoverable, MainAxisSize,
     MouseStateHandle, ParentElement, Radius, Shrinkable, DEFAULT_UI_LINE_HEIGHT_RATIO,
 };
-use cuteui::fonts::{Cache as FontCache, FamilyId, Properties, Weight};
-use cuteui::keymap::{EditableBinding, FixedBinding, Keystroke, PerPlatformKeystroke};
-use cuteui::platform::{Cursor, FilePickerConfiguration, OperatingSystem};
-use cuteui::r#async::{SpawnedFutureHandle, Timer};
-use cuteui::text::word_boundaries::WordBoundariesPolicy;
-use cuteui::text::TextBuffer;
-use cuteui::text_layout::TextStyle;
-use cuteui::ui_components::button::ButtonTooltipPosition;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::windowing::WindowManager;
-use cuteui::{
+use panelui::fonts::{Cache as FontCache, FamilyId, Properties, Weight};
+use panelui::keymap::{EditableBinding, FixedBinding, Keystroke, PerPlatformKeystroke};
+use panelui::platform::{Cursor, FilePickerConfiguration, OperatingSystem};
+use panelui::r#async::{SpawnedFutureHandle, Timer};
+use panelui::text::word_boundaries::WordBoundariesPolicy;
+use panelui::text::TextBuffer;
+use panelui::text_layout::TextStyle;
+use panelui::ui_components::button::ButtonTooltipPosition;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::windowing::WindowManager;
+use panelui::{
     elements, windowing, AppContext, BlurContext, CursorInfo, Element, Entity, EntityId,
     FocusContext, ModelAsRef, ModelContext, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle, WindowId,
@@ -131,7 +131,7 @@ pub const ACCEPT_AUTOSUGGESTION_KEYBINDING_NAME: &str = "editor_view:insert_auto
 
 pub const MAX_IMAGES_PER_CONVERSATION: usize = 200;
 
-use cuteui::clipboard_utils::CLIPBOARD_IMAGE_MIME_TYPES;
+use panelui::clipboard_utils::CLIPBOARD_IMAGE_MIME_TYPES;
 
 #[derive(Clone, Copy)]
 pub enum AutosuggestionLocation {
@@ -173,7 +173,7 @@ pub const SELECT_UP_ACTION_NAME: &str = "editor_view:select_up";
 pub const SELECT_DOWN_ACTION_NAME: &str = "editor_view:select_down";
 
 pub fn init(ctx: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     ctx.register_fixed_bindings(vec![
         // Below are default bindings that are similar to the behavior in all other text editors.
@@ -400,7 +400,7 @@ pub fn init(ctx: &mut AppContext) {
         // This might seem like a no-op since `ctrl-right` changes desktops on Mac by default.
         // However, many Mac users coming from fish shell have asked for this binding.
         // They've already disabled the desktop change shortcut, and are expecting that this
-        // binding also works in Cute. We should not break their workflow.
+        // binding also works in Panel. We should not break their workflow.
         FixedBinding::new(
             "ctrl-right",
             EditorAction::MoveForwardOneWord,
@@ -1359,7 +1359,7 @@ type RenderDecoratorElementsFn = Box<dyn Fn(&AppContext) -> EditorDecoratorEleme
 
 /// Type alias for a closure that allows parent views to add flags to the EditorView's keymap context.
 /// The closure takes the context by mutable reference and can insert additional flags.
-pub type KeymapContextModifierFn = Box<dyn Fn(&mut cuteui::keymap::Context, &AppContext)>;
+pub type KeymapContextModifierFn = Box<dyn Fn(&mut panelui::keymap::Context, &AppContext)>;
 
 /// Enum to choose between different methods of computing the baseline offset for text.
 #[derive(Clone, Debug)]
@@ -5519,7 +5519,7 @@ impl EditorView {
     }
 
     pub fn move_to_paragraph_start(&mut self, ctx: &mut ViewContext<Self>) {
-        // cute doesn't wrap the text, so basically each line is a paragraph.
+        // panel doesn't wrap the text, so basically each line is a paragraph.
         // this moves to the start of the paragraph (and the previous one if used multiple times).
         self.change_selections(ctx, |editor_model, ctx| {
             editor_model.move_cursor(
@@ -7746,7 +7746,7 @@ impl EditorView {
         // from the filesystem (the path transformer, if any, only applies to text insertion).
         let paths_as_strings: Vec<String> = paths.iter().map(|path| path.to_string()).collect();
         let image_filepaths =
-            cuteui::clipboard_utils::get_image_filepaths_from_paths(&paths_as_strings);
+            panelui::clipboard_utils::get_image_filepaths_from_paths(&paths_as_strings);
 
         // If we have image file paths, emit event for parent to handle terminal-specific processing
         let num_image_files = image_filepaths.len();
@@ -7765,7 +7765,7 @@ impl EditorView {
         };
 
         let input =
-            cuteui::clipboard_utils::escaped_paths_str(&transformed_paths, self.shell_family);
+            panelui::clipboard_utils::escaped_paths_str(&transformed_paths, self.shell_family);
 
         self.user_insert(&input, ctx);
     }
@@ -8174,7 +8174,7 @@ impl TypedActionView for EditorView {
     ) -> ActionAccessibilityContent {
         match action {
             EditorAction::UserInsert(text) => ActionAccessibilityContent::Custom(
-                AccessibilityContent::new_without_help(text.to_string(), CuteA11yRole::UserAction),
+                AccessibilityContent::new_without_help(text.to_string(), PanelA11yRole::UserAction),
             ),
             EditorAction::SelectLeft
             | EditorAction::SelectToLineEnd
@@ -8209,7 +8209,7 @@ impl TypedActionView for EditorView {
             EditorAction::Paste => {
                 ActionAccessibilityContent::Custom(AccessibilityContent::new_without_help(
                     format!("Pasting: {}", self.clipboard_content(ctx)),
-                    CuteA11yRole::UserAction,
+                    PanelA11yRole::UserAction,
                 ))
             }
             _ => ActionAccessibilityContent::from_debug(),
@@ -8313,7 +8313,7 @@ impl TypedActionView for EditorView {
             UnhandledModifierKey(keystroke) => {
                 if self.can_select(ctx) {
                     // This event helps us to keep track of what key bindings users
-                    // try to use in the editor but are currently not available in Cute.
+                    // try to use in the editor but are currently not available in Panel.
                     ctx.emit(Event::UnhandledModifierKeyOnEditor(keystroke.clone()))
                 }
             }
@@ -8465,7 +8465,7 @@ impl View for EditorView {
         }
     }
 
-    fn keymap_context(&self, ctx: &AppContext) -> cuteui::keymap::Context {
+    fn keymap_context(&self, ctx: &AppContext) -> panelui::keymap::Context {
         let mut context = Self::default_keymap_context();
 
         if self.single_cursor_at_buffer_end(false /* respect_line_cap */, ctx) {

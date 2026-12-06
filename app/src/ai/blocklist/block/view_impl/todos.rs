@@ -1,12 +1,12 @@
 //! Rendering logic for todo list components in AI blocks.
 
-use cuteui::elements::{
+use panelui::elements::{
     Border, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Empty, Flex, Highlight,
     ParentElement, Radius, Shrinkable, Text,
 };
-use cuteui::fonts::Properties;
-use cuteui::text_layout::TextStyle;
-use cuteui::{AppContext, Element, SingletonEntity};
+use panelui::fonts::Properties;
+use panelui::text_layout::TextStyle;
+use panelui::{AppContext, Element, SingletonEntity};
 
 use super::WithContentItemSpacing;
 use crate::ai::agent::conversation::{AIConversation, TodoStatus};
@@ -159,9 +159,9 @@ pub(super) fn render_completed_todo_items(
     // Create a check mark icon
     let check_icon = Container::new(
         ConstrainedBox::new(
-            cuteui::elements::Icon::new(
+            panelui::elements::Icon::new(
                 Icon::Check.into(),
-                cute_core::ui::theme::Fill::Solid(sub_text_color),
+                panel_core::ui::theme::Fill::Solid(sub_text_color),
             )
             .finish(),
         )

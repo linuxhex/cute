@@ -3,10 +3,10 @@ use std::io;
 use std::ops::{Range, RangeInclusive};
 use std::sync::Arc;
 
-use cute_core::semantic_selection::SemanticSelection;
-use cute_terminal::model::{KeyboardModes, KeyboardModesApplyBehavior};
-use cuteui::text::SelectionType;
-use cuteui::units::Lines;
+use panel_core::semantic_selection::SemanticSelection;
+use panel_terminal::model::{KeyboardModes, KeyboardModesApplyBehavior};
+use panelui::text::SelectionType;
+use panelui::units::Lines;
 use itertools::Itertools;
 use num_traits::Float as _;
 use parking_lot::Mutex;

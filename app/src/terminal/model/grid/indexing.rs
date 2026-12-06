@@ -1,7 +1,7 @@
 use std::ops::{Index, IndexMut, Range, RangeFrom, RangeFull, RangeTo};
 
-use cute_terminal::model::grid::cell::Cell;
-use cute_terminal::model::grid::row::Row;
+use panel_terminal::model::grid::cell::Cell;
+use panel_terminal::model::grid::row::Row;
 
 use super::grid_handler::GridHandler;
 use super::GridStorage;

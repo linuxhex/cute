@@ -1,6 +1,6 @@
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::theme::AnsiColorIdentifier;
-use cuteui::{AppContext, SingletonEntity};
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::theme::AnsiColorIdentifier;
+use panelui::{AppContext, SingletonEntity};
 
 use crate::ui_components::blended_colors;
 use crate::ui_components::icons::Icon;
@@ -14,29 +14,29 @@ pub fn icon_size(app: &AppContext) -> f32 {
     )
 }
 
-pub fn green_check_icon(appearance: &Appearance) -> cuteui::elements::Icon {
-    cuteui::elements::Icon::new(
+pub fn green_check_icon(appearance: &Appearance) -> panelui::elements::Icon {
+    panelui::elements::Icon::new(
         Icon::Check.into(),
         AnsiColorIdentifier::Green.to_ansi_color(&appearance.theme().terminal_colors().normal),
     )
 }
 
-pub fn red_x_icon(appearance: &Appearance) -> cuteui::elements::Icon {
-    cuteui::elements::Icon::new(
+pub fn red_x_icon(appearance: &Appearance) -> panelui::elements::Icon {
+    panelui::elements::Icon::new(
         Icon::X.into(),
         AnsiColorIdentifier::Red.to_ansi_color(&appearance.theme().terminal_colors().normal),
     )
 }
 
-pub fn cancelled_icon(appearance: &Appearance) -> cuteui::elements::Icon {
-    cuteui::elements::Icon::new(
+pub fn cancelled_icon(appearance: &Appearance) -> panelui::elements::Icon {
+    panelui::elements::Icon::new(
         Icon::Cancelled.into(),
         blended_colors::neutral_6(appearance.theme()),
     )
 }
 
-pub fn reverted_icon(appearance: &Appearance) -> cuteui::elements::Icon {
-    cuteui::elements::Icon::new(
+pub fn reverted_icon(appearance: &Appearance) -> panelui::elements::Icon {
+    panelui::elements::Icon::new(
         Icon::ReverseLeft.into(),
         blended_colors::neutral_6(appearance.theme()),
     )

@@ -39,37 +39,37 @@ use crate::session_ids::{AgentAttachment, ParticipantId, ServerConversationToken
 use ai::skills::SkillReference;
 use async_channel::Sender;
 use base64::Engine as _;
-use cute_completer::completer::{
+use panel_completer::completer::{
     self, CompleterOptions, CompletionContext, CompletionsFallbackStrategy, Description, Match,
     MatchStrategy, MatchType, PathSeparators, SuggestionResults,
 };
-use cute_completer::meta::{HasSpan, Spanned};
-use cute_completer::parsers::simple::command_at_cursor_position;
-use cute_completer::parsers::LiteCommand;
-use cute_completer::signatures::CommandRegistry;
-use cute_completer::util::parse_current_commands_and_tokens;
-use cute_core::r#async::debounce;
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::AnsiColorIdentifier;
-use cute_core::user_preferences::GetUserPreferences as _;
-use cute_editor::editor::NavigationKey;
-use cute_util::path::ShellFamily;
-use cuteui::accessibility::{AccessibilityContent, ActionAccessibilityContent, CuteA11yRole};
-use cuteui::clipboard::{ClipboardContent, ImageData};
-use cuteui::clipboard_utils::CLIPBOARD_IMAGE_MIME_TYPES;
-use cuteui::color::ColorU;
-use cuteui::elements::{
+use panel_completer::meta::{HasSpan, Spanned};
+use panel_completer::parsers::simple::command_at_cursor_position;
+use panel_completer::parsers::LiteCommand;
+use panel_completer::signatures::CommandRegistry;
+use panel_completer::util::parse_current_commands_and_tokens;
+use panel_core::r#async::debounce;
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::theme::AnsiColorIdentifier;
+use panel_core::user_preferences::GetUserPreferences as _;
+use panel_editor::editor::NavigationKey;
+use panel_util::path::ShellFamily;
+use panelui::accessibility::{AccessibilityContent, ActionAccessibilityContent, PanelA11yRole};
+use panelui::clipboard::{ClipboardContent, ImageData};
+use panelui::clipboard_utils::CLIPBOARD_IMAGE_MIME_TYPES;
+use panelui::color::ColorU;
+use panelui::elements::{
     resizable_state_handle, Align, AnchorPair, Clipped, ConstrainedBox, Container, CornerRadius,
     CrossAxisAlignment, DispatchEventResult, DropTargetData, Element, EventHandler, Flex,
     MainAxisAlignment, MainAxisSize, MouseStateHandle, OffsetPositioning, OffsetType,
     ParentElement, PositionedElementOffsetBounds, PositioningAxis, Radius, ResizableStateHandle,
     SavePosition, SelectionHandle, Text, Wrap, XAxisAnchor, YAxisAnchor,
 };
-pub use cuteui::elements::{ParentElement as _, Stack};
-pub use cuteui::geometry::vector::{vec2f, Vector2F};
-use cuteui::keymap::{BindingDescription, EditableBinding, FixedBinding, Keystroke};
-use cuteui::platform::OperatingSystem;
-use cuteui::presenter::ChildView;
+pub use panelui::elements::{ParentElement as _, Stack};
+pub use panelui::geometry::vector::{vec2f, Vector2F};
+use panelui::keymap::{BindingDescription, EditableBinding, FixedBinding, Keystroke};
+use panelui::platform::OperatingSystem;
+use panelui::presenter::ChildView;
 #[cfg(feature = "local_fs")]
 use diesel::SqliteConnection;
 use futures::stream::AbortHandle;
@@ -86,13 +86,13 @@ use settings::{Setting as _, ToggleableSetting};
 use string_offset::{ByteOffset, CharOffset};
 use vim::vim::{VimHandler, VimMode};
 
-use cuteui::r#async::SpawnedFutureHandle;
-use cuteui::text_layout::TextStyle;
-use cuteui::ui_components::chip::Chip;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::units::IntoPixels;
-pub use cuteui::WindowId;
-use cuteui::{
+use panelui::r#async::SpawnedFutureHandle;
+use panelui::text_layout::TextStyle;
+use panelui::ui_components::chip::Chip;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::units::IntoPixels;
+pub use panelui::WindowId;
+use panelui::{
     end_trace, start_trace, AppContext, Entity, EntityId, FocusContext, ModelAsRef, ModelHandle,
     SingletonEntity, TypedActionView, View, ViewContext, ViewHandle, WeakViewHandle,
 };
@@ -116,7 +116,7 @@ use super::safe_mode_settings::{
 use super::session_settings::{SessionSettings, SessionSettingsChangedEvent};
 use super::settings::{SpacingMode, TerminalSettings, TerminalSettingsChangedEvent};
 
-use super::cuteify::SubshellSource;
+use super::panelify::SubshellSource;
 use super::shell::ShellType;
 use super::universal_developer_input::{
     UniversalDeveloperInputButtonBar, UniversalDeveloperInputButtonBarEvent,
@@ -171,7 +171,7 @@ use crate::ai::predict::prompt_suggestions::{
 };
 use crate::ai::skills::SkillManager;
 use crate::ai::AIRequestUsageModel;
-use crate::ai_assistant::execution_context::CuteAiExecutionContext;
+use crate::ai_assistant::execution_context::PanelAiExecutionContext;
 use crate::appearance::{Appearance, AppearanceEvent};
 use crate::channel::ChannelState;
 #[cfg(feature = "local_fs")]
@@ -275,7 +275,7 @@ use crate::terminal::view::CodeDiffAction;
 use crate::terminal::CLIAgent;
 use crate::ui_components::blended_colors;
 use crate::ui_components::icons::Icon;
-use crate::user_config::CuteConfig;
+use crate::user_config::PanelConfig;
 use crate::util::bindings::{self, keybinding_name_to_normalized_string, CustomAction};
 #[cfg(feature = "local_fs")]
 use crate::util::file::external_editor;
@@ -361,26 +361,26 @@ const AGENT_MODE_AI_DISABLED_AUTODETECTION_DISABLED_HINT_TEXT: &str = "Run comma
 
 // Rotating hint text options for new Agent Mode conversations
 const AGENT_MODE_HINT_OPTIONS: &[&str] = &[
-    "Cute anything e.g. Deploy my React app to Vercel and set up environment variables",
-    "Cute anything e.g. Help me debug why my Python tests are failing in CI",
-    "Cute anything e.g. Set up a new microservice with Docker and create the deployment pipeline",
-    "Cute anything e.g. Find and fix the memory leak in my Node.js application",
-    "Cute anything e.g. Create a backup script for my PostgreSQL database and schedule it",
-    "Cute anything e.g. Help me migrate my data from MySQL to PostgreSQL",
-    "Cute anything e.g. Set up monitoring and alerts for my cloud infrastructure",
-    "Cute anything e.g. Build a REST API for my mobile app using FastAPI",
-    "Cute anything e.g. Help me optimize my SQL queries that are running slowly",
-    "Cute anything e.g. Create a GitHub Actions workflow to automatically deploy on merge",
-    "Cute anything e.g. Set up Redis caching for my web application",
-    "Cute anything e.g. Help me troubleshoot why my Kubernetes pods keep crashing",
-    "Cute anything e.g. Build a data pipeline to process CSV files and load them into BigQuery",
-    "Cute anything e.g. Set up SSL certificates and configure HTTPS for my domain",
-    "Cute anything e.g. Help me refactor this legacy code to use modern design patterns",
-    "Cute anything e.g. Create unit tests for my authentication service",
-    "Cute anything e.g. Set up log aggregation with ELK stack for my distributed system",
-    "Cute anything e.g. Help me implement OAuth2 authentication in my Express.js app",
-    "Cute anything e.g. Optimize my Docker images to reduce build times and size",
-    "Cute anything e.g. Set up A/B testing infrastructure for my web application",
+    "Panel anything e.g. Deploy my React app to Vercel and set up environment variables",
+    "Panel anything e.g. Help me debug why my Python tests are failing in CI",
+    "Panel anything e.g. Set up a new microservice with Docker and create the deployment pipeline",
+    "Panel anything e.g. Find and fix the memory leak in my Node.js application",
+    "Panel anything e.g. Create a backup script for my PostgreSQL database and schedule it",
+    "Panel anything e.g. Help me migrate my data from MySQL to PostgreSQL",
+    "Panel anything e.g. Set up monitoring and alerts for my cloud infrastructure",
+    "Panel anything e.g. Build a REST API for my mobile app using FastAPI",
+    "Panel anything e.g. Help me optimize my SQL queries that are running slowly",
+    "Panel anything e.g. Create a GitHub Actions workflow to automatically deploy on merge",
+    "Panel anything e.g. Set up Redis caching for my web application",
+    "Panel anything e.g. Help me troubleshoot why my Kubernetes pods keep crashing",
+    "Panel anything e.g. Build a data pipeline to process CSV files and load them into BigQuery",
+    "Panel anything e.g. Set up SSL certificates and configure HTTPS for my domain",
+    "Panel anything e.g. Help me refactor this legacy code to use modern design patterns",
+    "Panel anything e.g. Create unit tests for my authentication service",
+    "Panel anything e.g. Set up log aggregation with ELK stack for my distributed system",
+    "Panel anything e.g. Help me implement OAuth2 authentication in my Express.js app",
+    "Panel anything e.g. Optimize my Docker images to reduce build times and size",
+    "Panel anything e.g. Set up A/B testing infrastructure for my web application",
 ];
 
 fn get_agent_mode_new_conversation_hint_text() -> &'static str {
@@ -747,7 +747,7 @@ impl InputSuggestionsMode {
 /// Where a command execution request originates from.
 #[derive(Clone)]
 pub enum CommandExecutionSource {
-    /// A non-shared command execution request from Cute AI++.
+    /// A non-shared command execution request from Panel AI++.
     /// Shared commands use the SharedSession variant instead.
     AI {
         /// Metadata associated with the execution.
@@ -889,7 +889,7 @@ pub enum Event {
     },
     OpenSettings(SettingsSection),
     #[cfg(feature = "local_fs")]
-    OpenCodeInCute {
+    OpenCodeInPanel {
         source: CodeSource,
         layout: external_editor::settings::EditorLayout,
     },
@@ -1596,7 +1596,7 @@ impl DeferredRemoteOperations {
 }
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     if cfg!(feature = "integration_tests") {
         app.register_fixed_bindings([
@@ -1725,7 +1725,7 @@ pub fn init(app: &mut AppContext) {
             InputAction::ShowAiCommandSearch,
         )
         .with_context_predicate(id!("Input") & id!(flags::IS_ANY_AI_ENABLED) & !id!("AIInput"))
-        .with_group(bindings::BindingGroup::CuteAi.as_str())
+        .with_group(bindings::BindingGroup::PanelAi.as_str())
         .with_custom_action(CustomAction::AISearch),
         EditableBinding::new(
             START_NEW_CONVERSATION_KEYBINDING_NAME,
@@ -1733,7 +1733,7 @@ pub fn init(app: &mut AppContext) {
             InputAction::StartNewAgentConversation,
         )
         .with_enabled(|| !FeatureFlag::AgentView.is_enabled())
-        .with_group(bindings::BindingGroup::CuteAi.as_str())
+        .with_group(bindings::BindingGroup::PanelAi.as_str())
         .with_context_predicate(
             id!("Input") & id!(flags::IS_ANY_AI_ENABLED) & id!("TerminalView_NonEmptyBlockList"),
         )
@@ -1745,7 +1745,7 @@ pub fn init(app: &mut AppContext) {
             InputAction::EnableAutoDetection,
         )
         .with_enabled(|| FeatureFlag::AgentMode.is_enabled())
-        .with_group(bindings::BindingGroup::CuteAi.as_str())
+        .with_group(bindings::BindingGroup::PanelAi.as_str())
         .with_context_predicate(
             id!("Input")
                 & id!("UniversalDeveloperInput")
@@ -2521,7 +2521,7 @@ impl Input {
             .app_workflows()
             .cloned()
             .collect_vec();
-        let local_user_workflows = CuteConfig::as_ref(ctx).local_user_workflows().clone();
+        let local_user_workflows = PanelConfig::as_ref(ctx).local_user_workflows().clone();
 
         let workflows_search_view = ctx.add_typed_action_view(|ctx| {
             workflows::CategoriesView::new(local_user_workflows, app_workflows, ctx)
@@ -3705,7 +3705,7 @@ impl Input {
 
         self.show_workflows_info_box_on_workflow_selection(
             WorkflowType::Cloud(Box::new(workflow)),
-            WorkflowSource::CuteAI,
+            WorkflowSource::PanelAI,
             WorkflowSelectionSource::SlashMenu,
             None,
             ctx,
@@ -4772,7 +4772,7 @@ impl Input {
                 range_end: None,
             };
             // Emit an event to create a new code pane
-            ctx.emit(Event::OpenCodeInCute {
+            ctx.emit(Event::OpenCodeInPanel {
                 source: code_source,
                 layout: *external_editor::EditorSettings::as_ref(ctx)
                     .open_file_layout
@@ -4917,7 +4917,7 @@ impl Input {
             }
             (InputType::AI, _) => {
                 // Follow the `agent_indicator` pattern (see `app/src/tab.rs`):
-                //  * `None` (no conversation, empty, passive, or untitled) => new conversation => "Cute anything"
+                //  * `None` (no conversation, empty, passive, or untitled) => new conversation => "Panel anything"
                 //  * `InProgress`                                           => agent running    => "Steer"
                 //  * Any other status                                       => finished         => "Ask a follow up"
                 match self
@@ -5274,7 +5274,7 @@ impl Input {
         });
     }
 
-    /// Predicts the next action using an AI model and past context on blocks within Cute.
+    /// Predicts the next action using an AI model and past context on blocks within Panel.
     /// Populates the autosuggestion with the predicted action, if any. Otherwise, falls back to
     /// existing autosuggestion logic.
     #[cfg_attr(target_family = "wasm", allow(unused_variables))]
@@ -5313,7 +5313,7 @@ impl Input {
         let Some(session) = self.active_session(ctx) else {
             return;
         };
-        let context = CuteAiExecutionContext::new(&session);
+        let context = PanelAiExecutionContext::new(&session);
         let completer_data = self.completer_data();
         let block_context = Some(BlockContext::from_completed_block(&block_completed));
         let previous_result = self.last_intelligent_autosuggestion_result.take();
@@ -6246,7 +6246,7 @@ impl Input {
         ctx.emit_a11y_content(AccessibilityContent::new(
             accessibility_text,
             "Press shift-tab to select the next workflow argument",
-            CuteA11yRole::UserAction,
+            PanelA11yRole::UserAction,
         ));
 
         // Only highlight an argument and show enum suggestions if history suggestions are not active
@@ -6271,7 +6271,7 @@ impl Input {
             .string_model;
 
         if shell_type == ShellType::Fish {
-            // Cute currently doesn't support newlines in Fish, just prepend the vars
+            // Panel currently doesn't support newlines in Fish, just prepend the vars
             let mut command = env_vars.export_variables_for_shell(ShellType::Fish);
             command.push(' ');
             Some(command)
@@ -6384,7 +6384,7 @@ impl Input {
     /// This is a short-term fix and should be addressed in a more comprehensive way that does
     /// not rely on the styling of the input.
     ///
-    /// See [CLD-997](https://linear.app/cute-dev/issue/CLD-997)
+    /// See [CLD-997](https://linear.app/panel-dev/issue/CLD-997)
     fn build_text_run_ranges_for_workflows(
         &self,
         text_style_runs: &[TextRun],
@@ -6568,7 +6568,7 @@ impl Input {
 
                 ctx.emit_a11y_content(AccessibilityContent::new_without_help(
                     format!("Executed: {command}"),
-                    CuteA11yRole::UserAction,
+                    PanelA11yRole::UserAction,
                 ));
             }
             InputSuggestionsEvent::CloseSuggestion {
@@ -7554,7 +7554,7 @@ impl Input {
             let Some(session) = self.active_session(ctx) else {
                 return;
             };
-            let context = CuteAiExecutionContext::new(&session);
+            let context = PanelAiExecutionContext::new(&session);
             if let Some(last_user_block_completed) =
                 completer_data.last_user_block_completed.clone()
             {
@@ -8470,7 +8470,7 @@ impl Input {
                             // the completions finish quickly, since that causes a jittery UX.
                             let _ = ctx.spawn(
                                 async move {
-                                    cuteui::r#async::Timer::after(Duration::from_millis(750)).await;
+                                    panelui::r#async::Timer::after(Duration::from_millis(750)).await;
                                     old_buffer_text_original
                                 },
                                 move |input, old_buffer_text_original, ctx| {
@@ -9030,7 +9030,7 @@ impl Input {
                                     .and_then(BlockMetadata::current_working_directory)
                                     .and_then(|pwd| {
                                         // Find git repo and construct absolute path
-                                        use cute_util::local_or_remote_path::LocalOrRemotePath;
+                                        use panel_util::local_or_remote_path::LocalOrRemotePath;
                                         use repo_metadata::repositories::DetectedRepositories;
 
                                         let git_repo_path = DetectedRepositories::as_ref(ctx)
@@ -9046,7 +9046,7 @@ impl Input {
                                             .map(|session| session.is_wsl())
                                             .unwrap_or(false);
 
-                                        let relative_path = cute_util::path::to_relative_path(
+                                        let relative_path = panel_util::path::to_relative_path(
                                             is_wsl,
                                             &absolute_path,
                                             Path::new(pwd),
@@ -9123,7 +9123,7 @@ impl Input {
                         None => image_filepaths.clone(),
                     };
                     let paths_str =
-                        cuteui::clipboard_utils::escaped_paths_str(&transformed, shell_family);
+                        panelui::clipboard_utils::escaped_paths_str(&transformed, shell_family);
 
                     self.editor.update(ctx, |editor, ctx| {
                         editor.user_insert(&paths_str, ctx);
@@ -9173,7 +9173,7 @@ impl Input {
 
         // Check if we should insert clipboard text in advance
         let mut already_inserted_text = false;
-        if cuteui::clipboard::should_insert_text_on_paste(&content) {
+        if panelui::clipboard::should_insert_text_on_paste(&content) {
             self.insert_clipboard_text_content(ctx, content.clone());
             already_inserted_text = true;
         }
@@ -9185,7 +9185,7 @@ impl Input {
             self.handle_pasted_image_data(content.clone(), ctx) == 0
         } else if content.num_paths() > 0 {
             // Else, we check the pasted file paths for any images.
-            let image_filepaths = cuteui::clipboard_utils::get_image_filepaths_from_paths(
+            let image_filepaths = panelui::clipboard_utils::get_image_filepaths_from_paths(
                 content.paths.as_deref().unwrap_or(&[]),
             );
             let num_images_expected = image_filepaths.len();
@@ -9875,13 +9875,13 @@ impl Input {
 
         // CLI agent rich input in shell mode (! prefix) should allow completions
         // even though the active block is a long-running command.
-        // However, completions are disabled on cuteified remote hosts because
+        // However, completions are disabled on panelified remote hosts because
         // in-band generators don't work in this context (with CLI agent).
         let is_cli_agent_shell_mode = self.is_locked_in_shell_mode(ctx)
             && CLIAgentSessionsModel::as_ref(ctx).is_input_open(self.terminal_view_id)
             && !self
                 .active_session(ctx)
-                .is_some_and(|s| matches!(s.session_type(), SessionType::CuteifiedRemote { .. }));
+                .is_some_and(|s| matches!(s.session_type(), SessionType::PanelifiedRemote { .. }));
 
         // If the cursor is in a valid completion position, go into CompletionSuggestions mode
         if (is_command_grid_active || is_cli_agent_shell_mode) && self.can_query_history(ctx) {
@@ -10563,7 +10563,7 @@ impl Input {
             if let Some(a11y_text) = self.selected_workflow_a11y_text(ctx) {
                 ctx.emit_a11y_content(AccessibilityContent::new_without_help(
                     a11y_text,
-                    CuteA11yRole::UserAction,
+                    PanelA11yRole::UserAction,
                 ));
             }
         } else {
@@ -10645,7 +10645,7 @@ impl Input {
             if trigger == CommandXRayTrigger::Keystroke {
                 ctx.emit_a11y_content(AccessibilityContent::new_without_help(
                     description.a11y_text(),
-                    CuteA11yRole::UserAction,
+                    PanelA11yRole::UserAction,
                 ));
             }
             ctx.notify();
@@ -11417,7 +11417,7 @@ impl Input {
     /// without touching the input buffer or triggering NLD / autosuggestion side-effects.
     ///
     /// Cancels the in-flight stream first so slash/skill paths don't trip the in-flight assertion.
-    /// `is_for_same_conversation: true` keeps the conversation status `InProgress` so the cuteing
+    /// `is_for_same_conversation: true` keeps the conversation status `InProgress` so the paneling
     /// indicator stays visible.
     pub(crate) fn submit_queued_prompt(&mut self, prompt: String, ctx: &mut ViewContext<Self>) {
         if let Some(conversation_id) = self
@@ -12823,7 +12823,7 @@ impl Input {
                 ..Default::default()
             },
         )
-        .with_icon(icon.to_cuteui_icon(
+        .with_icon(icon.to_panelui_icon(
             blended_colors::text_main(appearance.theme(), appearance.theme().background()).into(),
         ))
         .with_close_button(close_button)
@@ -13043,7 +13043,7 @@ impl TypedActionView for Input {
                     INPUT_A11Y_LABEL,
                     // TODO (a11y) use bindings from user settings
                     INPUT_A11Y_HELPER,
-                    CuteA11yRole::TextareaRole,
+                    PanelA11yRole::TextareaRole,
                 ))
             }
             _ => ActionAccessibilityContent::Empty,
@@ -13236,7 +13236,7 @@ impl View for Input {
             INPUT_A11Y_LABEL,
             // TODO (a11y) use bindings from user settings
             INPUT_A11Y_HELPER,
-            CuteA11yRole::TextareaRole,
+            PanelA11yRole::TextareaRole,
         ))
     }
 
@@ -13256,7 +13256,7 @@ impl View for Input {
         }
     }
 
-    fn keymap_context(&self, app: &AppContext) -> cuteui::keymap::Context {
+    fn keymap_context(&self, app: &AppContext) -> panelui::keymap::Context {
         let mut ctx = Self::default_keymap_context();
         let ai_settings = AISettings::as_ref(app);
 

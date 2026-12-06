@@ -1,6 +1,6 @@
 //! Docker-sandbox-specific shell-starter types and helpers.
 //!
-//! This module owns everything specific to running a Cute shell inside a
+//! This module owns everything specific to running a Panel shell inside a
 //! `sbx`-managed Docker sandbox: the [`DockerSandboxShellStarter`] that
 //! carries per-instance state, the host-side mount-point layout, and the
 //! `sbx` binary resolution logic.
@@ -13,7 +13,7 @@
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
-use cuteui::{AppContext, SingletonEntity as _};
+use panelui::{AppContext, SingletonEntity as _};
 use futures::future::BoxFuture;
 use futures::FutureExt as _;
 use serde::{Deserialize, Serialize};
@@ -29,13 +29,13 @@ use crate::util::path::{resolve_executable, resolve_executable_in_path};
 /// doesn't need to be per-instance.
 pub const DOCKER_SANDBOX_HOME_DIR: &str = "/home/agent";
 
-/// Prefix for generated container names: `cute-sandbox-<id>`.
-const DOCKER_SANDBOX_NAME_PREFIX: &str = "cute-sandbox";
+/// Prefix for generated container names: `panel-sandbox-<id>`.
+const DOCKER_SANDBOX_NAME_PREFIX: &str = "panel-sandbox";
 
 /// Root directory on the host under which Docker-sandbox scratch files
 /// (bash init scripts, empty workspace mount points) live.
 ///
-/// Lives under the Cute per-user cache directory rather than `/tmp` so:
+/// Lives under the Panel per-user cache directory rather than `/tmp` so:
 /// - other users on a multi-user host can't pre-create or symlink-attack the
 ///   mount path,
 /// - file contents are protected by the user's home-directory permissions
@@ -44,14 +44,14 @@ const DOCKER_SANDBOX_NAME_PREFIX: &str = "cute-sandbox";
 ///
 /// Layout: `<cache_dir>/docker-sandbox/{init,workspace}/<sandbox_id>/`.
 fn docker_sandbox_host_root() -> PathBuf {
-    cute_core::paths::cache_dir().join("docker-sandbox")
+    panel_core::paths::cache_dir().join("docker-sandbox")
 }
 
-/// Resolves the absolute path to the `sbx` CLI binary using the Cute
+/// Resolves the absolute path to the `sbx` CLI binary using the Panel
 /// process's `PATH`.
 ///
-/// Cute's process `PATH` is minimal and often misses user-shell-installed
-/// tools (e.g. homebrew on Apple Silicon when Cute is launched from Finder,
+/// Panel's process `PATH` is minimal and often misses user-shell-installed
+/// tools (e.g. homebrew on Apple Silicon when Panel is launched from Finder,
 /// or `~/.local/bin`). Prefer [`resolve_sbx_path_from_user_shell`], which
 /// captures the PATH from the user's interactive login shell, the same way
 /// MCP servers and LSP resolve binaries.
@@ -84,7 +84,7 @@ pub fn resolve_sbx_path_from_user_shell(
 
 /// Wraps a [`DirectShellStarter`] and adds Docker-sandbox-specific parameters.
 ///
-/// Each instance carries a unique `sandbox_id` so multiple Cute panes can run
+/// Each instance carries a unique `sandbox_id` so multiple Panel panes can run
 /// independent sandboxes concurrently without colliding on container name or
 /// on the host-side init / workspace mount directories. The base Docker image
 /// is threaded down from the AvailableShell used to initialize this starter
@@ -135,7 +135,7 @@ impl DockerSandboxShellStarter {
         format!("{DOCKER_SANDBOX_NAME_PREFIX}-{}", self.sandbox_id)
     }
 
-    /// Host directory where Cute writes this sandbox's bash init script.
+    /// Host directory where Panel writes this sandbox's bash init script.
     /// Mounted read-only into the container at the same absolute path.
     pub fn init_dir(&self) -> PathBuf {
         docker_sandbox_host_root()

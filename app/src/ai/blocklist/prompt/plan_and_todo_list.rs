@@ -1,18 +1,18 @@
 use std::sync::Arc;
 
-use cute_core::features::FeatureFlag;
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::Icon;
-use cuteui::elements::{
+use panel_core::features::FeatureFlag;
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::Icon;
+use panelui::elements::{
     Border, ChildAnchor, ChildView, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment,
     Empty, Fill, Flex, Hoverable, MouseStateHandle, OffsetPositioning, ParentAnchor, ParentElement,
     ParentOffsetBounds, Radius, SavePosition, Stack, Text, DEFAULT_UI_LINE_HEIGHT_RATIO,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::platform::Cursor;
-use cuteui::ui_components::components::UiComponent;
-use cuteui::{
+use panelui::fonts::{Properties, Weight};
+use panelui::platform::Cursor;
+use panelui::ui_components::components::UiComponent;
+use panelui::{
     AppContext, Element, Entity, EntityId, ModelHandle, SingletonEntity as _, TypedActionView,
     View, ViewContext, ViewHandle,
 };
@@ -207,7 +207,7 @@ impl PlanAndTodoListView {
         let icon_element = Container::new(
             ConstrainedBox::new(
                 Icon::Compass
-                    .to_cuteui_icon(if self.is_in_agent_view {
+                    .to_panelui_icon(if self.is_in_agent_view {
                         theme.sub_text_color(blended_colors::neutral_1(theme).into())
                     } else {
                         internal_colors::fg_overlay_7(appearance.theme())
@@ -430,8 +430,8 @@ impl PlanAndTodoListView {
                     OffsetPositioning::offset_from_save_position_element(
                         TODO_BUTTON_SAVE_POSITION_ID,
                         vec2f(0., 4.),
-                        cuteui::elements::PositionedElementOffsetBounds::WindowByPosition,
-                        cuteui::elements::PositionedElementAnchor::BottomLeft,
+                        panelui::elements::PositionedElementOffsetBounds::WindowByPosition,
+                        panelui::elements::PositionedElementAnchor::BottomLeft,
                         ChildAnchor::TopLeft,
                     )
                 }
@@ -439,8 +439,8 @@ impl PlanAndTodoListView {
                     OffsetPositioning::offset_from_save_position_element(
                         TODO_BUTTON_SAVE_POSITION_ID,
                         vec2f(0., -4.),
-                        cuteui::elements::PositionedElementOffsetBounds::WindowByPosition,
-                        cuteui::elements::PositionedElementAnchor::TopLeft,
+                        panelui::elements::PositionedElementOffsetBounds::WindowByPosition,
+                        panelui::elements::PositionedElementAnchor::TopLeft,
                         ChildAnchor::BottomLeft,
                     )
                 }
@@ -464,7 +464,7 @@ impl View for PlanAndTodoListView {
         "PlanAndTodoListView"
     }
 
-    fn render(&self, app: &AppContext) -> Box<dyn cuteui::Element> {
+    fn render(&self, app: &AppContext) -> Box<dyn panelui::Element> {
         let appearance = Appearance::as_ref(app);
 
         // Calculate icon size

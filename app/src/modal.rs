@@ -1,13 +1,13 @@
-use cuteui::color::ColorU;
-use cuteui::elements::{
+use panelui::color::ColorU;
+use panelui::elements::{
     Align, Border, ChildAnchor, ChildView, ConstrainedBox, Container, CornerRadius,
     CrossAxisAlignment, Dismiss, Element, Flex, MouseStateHandle, OffsetPositioning, ParentAnchor,
     ParentElement, ParentOffsetBounds, Radius, Shrinkable, Stack, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::keymap::{FixedBinding, Keystroke};
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::{
+use panelui::fonts::{Properties, Weight};
+use panelui::keymap::{FixedBinding, Keystroke};
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::{
     AppContext, Entity, FocusContext, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle,
 };
@@ -97,7 +97,7 @@ pub enum ModalAction {
 }
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     app.register_fixed_bindings(vec![FixedBinding::new(
         "escape",
@@ -307,7 +307,7 @@ impl<T: View> Modal<T> {
             Some(
                 Align::new(
                     Container::new(
-                        ConstrainedBox::new(icon.to_cuteui_icon(icon_color).finish())
+                        ConstrainedBox::new(icon.to_panelui_icon(icon_color).finish())
                             .with_width(icon_size)
                             .with_height(icon_size)
                             .finish(),

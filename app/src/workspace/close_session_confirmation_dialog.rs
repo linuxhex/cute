@@ -1,14 +1,14 @@
-use cute_core::ui::theme::Fill;
-use cuteui::elements::{
+use panel_core::ui::theme::Fill;
+use panelui::elements::{
     Align, ChildAnchor, Container, MouseStateHandle, OffsetPositioning, ParentAnchor,
     ParentOffsetBounds, Stack,
 };
-use cuteui::fonts::Weight;
-use cuteui::platform::Cursor;
-use cuteui::ui_components::button::ButtonVariant;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::ui_components::text::Span;
-use cuteui::{
+use panelui::fonts::Weight;
+use panelui::platform::Cursor;
+use panelui::ui_components::button::ButtonVariant;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::ui_components::text::Span;
+use panelui::{
     AppContext, Element, Entity, EntityId, SingletonEntity, TypedActionView, View, ViewContext,
 };
 use pathfinder_geometry::vector::vec2f;

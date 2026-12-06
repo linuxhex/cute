@@ -1,5 +1,5 @@
-use cute_util::path::LineAndColumnArg;
-use cuteui::{AppContext, ModelHandle, SingletonEntity, View, ViewContext, ViewHandle};
+use panel_util::path::LineAndColumnArg;
+use panelui::{AppContext, ModelHandle, SingletonEntity, View, ViewContext, ViewHandle};
 
 use super::{
     DetachType, PaneConfiguration, PaneContent, PaneId, PaneView, ShareableLink, ShareableLinkError,

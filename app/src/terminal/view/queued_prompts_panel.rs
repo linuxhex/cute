@@ -1,4 +1,4 @@
-//! Multi-prompt queue panel rendered between the cuteing indicator and the input editor in
+//! Multi-prompt queue panel rendered between the paneling indicator and the input editor in
 //! [`TerminalView`].
 //!
 //! Reads from the `QueuedQueryModel` singleton (keyed by `AIConversationId`) for the queue of the
@@ -8,17 +8,17 @@
 //! [`QueuedPromptsPanelEvent::EditEnded`], which the host uses to update the input editor.
 use std::collections::HashMap;
 
-use cute_core::features::FeatureFlag;
-use cuteui::elements::new_scrollable::{NewScrollable, ScrollableAppearance, SingleAxisConfig};
-use cuteui::elements::{
+use panel_core::features::FeatureFlag;
+use panelui::elements::new_scrollable::{NewScrollable, ScrollableAppearance, SingleAxisConfig};
+use panelui::elements::{
     Border, ChildView, Clipped, ClippedScrollStateHandle, ConstrainedBox, Container, CornerRadius,
     CrossAxisAlignment, DragAxis, Draggable, DraggableState, Empty, Expanded, Fill, Flex,
     Hoverable, MinSize, MouseStateHandle, ParentElement, Radius, SavePosition, ScrollbarWidth,
     Text, DEFAULT_UI_LINE_HEIGHT_RATIO,
 };
-use cuteui::fonts::{Properties, Style, Weight};
-use cuteui::platform::Cursor;
-use cuteui::{
+use panelui::fonts::{Properties, Style, Weight};
+use panelui::platform::Cursor;
+use panelui::{
     AppContext, BlurContext, Element, Entity, EntityId, FocusContext, ModelHandle, SingletonEntity,
     TypedActionView, View, ViewContext, ViewHandle,
 };
@@ -632,7 +632,7 @@ fn render_header(
     let ui_font_size = appearance.ui_font_size();
     Hoverable::new(header_mouse_state.clone(), move |_state| {
         let chevron =
-            ConstrainedBox::new(chevron_icon.to_cuteui_icon(sub_text_color.into()).finish())
+            ConstrainedBox::new(chevron_icon.to_panelui_icon(sub_text_color.into()).finish())
                 .with_height(16.)
                 .with_width(16.)
                 .finish();
@@ -755,7 +755,7 @@ fn render_row(props: RenderRowProps<'_>) -> Box<dyn Element> {
 
         let drag_handle: Box<dyn Element> = ConstrainedBox::new(
             TerminalIcon::DragIndicator
-                .to_cuteui_icon(dimmed_color.into())
+                .to_panelui_icon(dimmed_color.into())
                 .finish(),
         )
         .with_height(24.)

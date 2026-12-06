@@ -25,8 +25,8 @@
 
 | 位置 | 改动 |
 | --- | --- |
-| `crates/cute_agent_group/src/lib.rs:243` 附近 | `AgentGroup` 增加 `write_leases: HashMap<PathBuf, MemberId>` 与 `task owner` 字段 |
-| `crates/cute_agent_group/src/lib.rs:528`（`build_skill_context_prompt`） | 注入协作纪律段：单写者 / 禁空回 / 负责人唯一 / 无 @ 只打 coordinator |
+| `crates/panel_agent_group/src/lib.rs:243` 附近 | `AgentGroup` 增加 `write_leases: HashMap<PathBuf, MemberId>` 与 `task owner` 字段 |
+| `crates/panel_agent_group/src/lib.rs:528`（`build_skill_context_prompt`） | 注入协作纪律段：单写者 / 禁空回 / 负责人唯一 / 无 @ 只打 coordinator |
 | `app/src/pane_group/pane/agent_group_view.rs:80`（`MAX_MENTION_DEPTH` 旁） | 复用 hop≤2 常量区，新增 `empty_reply_rejected` 计数 |
 | `app/src/pane_group/pane/agent_group_view.rs:1224`（`run_agent_cli`） | 不改执行逻辑；仅在 prompt 组装处（`:353` 附近取参区）带上纪律上下文 |
 | 时间线入列（`GroupMessage` push 路径） | 空回校验在 push 前单点拦截，不散落各调用处 |
@@ -82,7 +82,7 @@
 
 ## 7. 信号词与协议消息白名单规范（契约）
 
-本节是 `crates/cute_agent_group/src/signals.rs`（backend 交付物）的唯一权威定义，两者必须一一对应：常量表每一项的 `prefix / initiator / consumer` 与下表逐行对齐，signals.rs 不得出现表中没有的信号。入列校验（§1 范围 2）凡命中白名单前缀的消息，跳过「纯复述」判定，只拦空文本。
+本节是 `crates/panel_agent_group/src/signals.rs`（backend 交付物）的唯一权威定义，两者必须一一对应：常量表每一项的 `prefix / initiator / consumer` 与下表逐行对齐，signals.rs 不得出现表中没有的信号。入列校验（§1 范围 2）凡命中白名单前缀的消息，跳过「纯复述」判定，只拦空文本。
 
 | 信号（前缀，精确匹配） | 格式 | 发起人 | 消费方 | 语义 |
 | --- | --- | --- | --- | --- |

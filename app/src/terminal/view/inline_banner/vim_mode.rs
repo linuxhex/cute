@@ -1,5 +1,5 @@
-use cuteui::elements::MouseStateHandle;
-use cuteui::Element;
+use panelui::elements::MouseStateHandle;
+use panelui::Element;
 
 use super::{
     render_inline_block_list_banner, InlineBannerButtonState, InlineBannerCloseButton,
@@ -47,7 +47,7 @@ pub fn render_vim_mode_banner(
         InlineBannerStyle::LowPriority,
         appearance,
         InlineBannerContent {
-            title: "Enable Cute's Vim keybindings?".to_string(),
+            title: "Enable Panel's Vim keybindings?".to_string(),
             buttons,
             close_button: Some(close_button),
             ..Default::default()

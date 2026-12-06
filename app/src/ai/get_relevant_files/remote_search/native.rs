@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use cuteui::{AppContext, ModelContext};
+use panelui::{AppContext, ModelContext};
 
 use crate::ai::agent::{SearchCodebaseFailureReason, SearchCodebaseResult};
 use crate::ai::blocklist::SessionContext;

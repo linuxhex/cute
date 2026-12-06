@@ -10,8 +10,8 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use cuteui::r#async::Timer;
-use cuteui::{AppContext, Entity, ModelContext, SingletonEntity};
+use panelui::r#async::Timer;
+use panelui::{AppContext, Entity, ModelContext, SingletonEntity};
 use futures::stream::AbortHandle;
 use lsp::LspManagerModel;
 

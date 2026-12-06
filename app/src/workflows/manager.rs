@@ -1,14 +1,14 @@
 use std::collections::hash_map::Entry;
 use std::collections::HashMap;
 
-use cuteui::{Entity, EntityId, ModelContext, SingletonEntity};
+use panelui::{Entity, EntityId, ModelContext, SingletonEntity};
 
 use super::workflow::Workflow;
 use super::CloudWorkflowModel;
 use crate::local_storage_types::model::persistence::CloudModel;
-use crate::local_storage_types::OpenCuteDriveObjectSettings;
+use crate::local_storage_types::OpenPanelDriveObjectSettings;
 use crate::pane_group::{PaneContent, WorkflowPane};
-use cute_server_client::cloud_object::{GenericCloudObject, Owner};
+use panel_server_client::cloud_object::{GenericCloudObject, Owner};
 
 use crate::server::ids::{ClientId, SyncId};
 use crate::workflows::workflow_view::WorkflowView;
@@ -61,7 +61,7 @@ impl WorkflowManager {
     pub fn create_pane(
         &mut self,
         source: &WorkflowOpenSource,
-        settings: &OpenCuteDriveObjectSettings,
+        settings: &OpenPanelDriveObjectSettings,
         mode: WorkflowViewMode,
         window_id: WindowId,
         ctx: &mut ModelContext<Self>,
@@ -116,7 +116,7 @@ impl WorkflowManager {
                             *initial_folder_id,
                             ClientId::default(),
                         ),
-                        &OpenCuteDriveObjectSettings::default(),
+                        &OpenPanelDriveObjectSettings::default(),
                         mode,
                         ctx,
                     );

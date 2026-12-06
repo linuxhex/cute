@@ -1,12 +1,12 @@
 use std::collections::HashMap;
 
-use cuteui::elements::{resizable_state_handle, ResizableStateHandle};
-use cuteui::{Entity, SingletonEntity, WindowId};
+use panelui::elements::{resizable_state_handle, ResizableStateHandle};
+use panelui::{Entity, SingletonEntity, WindowId};
 
 use crate::app_state::WindowSnapshot;
 
 pub const DEFAULT_UNIVERSAL_SEARCH_WIDTH: f32 = 700.;
-pub const DEFAULT_CUTE_AI_WIDTH: f32 = 410.;
+pub const DEFAULT_PANEL_AI_WIDTH: f32 = 410.;
 
 pub const DEFAULT_SETTINGS_PANEL_WIDTH: f32 = 194.;
 pub const DEFAULT_LEFT_PANEL_WIDTH: f32 = 240.;
@@ -16,8 +16,8 @@ pub const DEFAULT_RIGHT_PANEL_WIDTH: f32 = 280.;
 /// A naming system for the ResizableStateHandles
 pub enum ModalType {
     UniversalSearchWidth,
-    CuteAIWidth,
-    CuteDriveIndexWidth,
+    PanelAIWidth,
+    PanelDriveIndexWidth,
     SettingsPanelWidth,
     LeftPanelWidth,
     RightPanelWidth,
@@ -27,7 +27,7 @@ pub enum ModalType {
 /// of session restoration.
 pub struct ModalSizes {
     pub universal_search_width: ResizableStateHandle,
-    pub cute_ai_width: ResizableStateHandle,
+    pub panel_ai_width: ResizableStateHandle,
     pub settings_panel_width: ResizableStateHandle,
     pub left_panel_width: ResizableStateHandle,
     pub right_panel_width: ResizableStateHandle,
@@ -43,9 +43,9 @@ impl ModalSizes {
         let universal_search_width = window_snapshot
             .universal_search_width
             .unwrap_or(DEFAULT_UNIVERSAL_SEARCH_WIDTH);
-        let cute_ai_width = window_snapshot
-            .cute_ai_width
-            .unwrap_or(DEFAULT_CUTE_AI_WIDTH);
+        let panel_ai_width = window_snapshot
+            .panel_ai_width
+            .unwrap_or(DEFAULT_PANEL_AI_WIDTH);
         let settings_panel_width = DEFAULT_SETTINGS_PANEL_WIDTH;
         let left_panel_width = window_snapshot.left_panel_width.unwrap_or(left_panel_size);
         let right_panel_width = window_snapshot
@@ -54,7 +54,7 @@ impl ModalSizes {
 
         Self {
             universal_search_width: resizable_state_handle(universal_search_width),
-            cute_ai_width: resizable_state_handle(cute_ai_width),
+            panel_ai_width: resizable_state_handle(panel_ai_width),
             settings_panel_width: resizable_state_handle(settings_panel_width),
             left_panel_width: resizable_state_handle(left_panel_width),
             right_panel_width: resizable_state_handle(right_panel_width),
@@ -64,7 +64,7 @@ impl ModalSizes {
     pub fn default_with_panel_defaults(left_default: f32, right_default: f32) -> Self {
         ModalSizes {
             universal_search_width: resizable_state_handle(DEFAULT_UNIVERSAL_SEARCH_WIDTH),
-            cute_ai_width: resizable_state_handle(DEFAULT_CUTE_AI_WIDTH),
+            panel_ai_width: resizable_state_handle(DEFAULT_PANEL_AI_WIDTH),
             settings_panel_width: resizable_state_handle(DEFAULT_SETTINGS_PANEL_WIDTH),
             left_panel_width: resizable_state_handle(left_default),
             right_panel_width: resizable_state_handle(right_default),
@@ -75,11 +75,11 @@ impl ModalSizes {
     pub fn get_resizable_state_handle(&self, modal: ModalType) -> ResizableStateHandle {
         match modal {
             ModalType::UniversalSearchWidth => self.universal_search_width.clone(),
-            ModalType::CuteAIWidth => self.cute_ai_width.clone(),
+            ModalType::PanelAIWidth => self.panel_ai_width.clone(),
             ModalType::SettingsPanelWidth => self.settings_panel_width.clone(),
             ModalType::LeftPanelWidth => self.left_panel_width.clone(),
             ModalType::RightPanelWidth => self.right_panel_width.clone(),
-            ModalType::CuteDriveIndexWidth => resizable_state_handle(0.0), // CuteDriveIndexWidth disabled
+            ModalType::PanelDriveIndexWidth => resizable_state_handle(0.0), // PanelDriveIndexWidth disabled
         }
     }
 }
@@ -89,7 +89,7 @@ impl Default for ModalSizes {
     fn default() -> Self {
         Self {
             universal_search_width: resizable_state_handle(DEFAULT_UNIVERSAL_SEARCH_WIDTH),
-            cute_ai_width: resizable_state_handle(DEFAULT_CUTE_AI_WIDTH),
+            panel_ai_width: resizable_state_handle(DEFAULT_PANEL_AI_WIDTH),
             settings_panel_width: resizable_state_handle(DEFAULT_SETTINGS_PANEL_WIDTH),
             left_panel_width: resizable_state_handle(DEFAULT_LEFT_PANEL_WIDTH),
             right_panel_width: resizable_state_handle(DEFAULT_RIGHT_PANEL_WIDTH),

@@ -1,11 +1,11 @@
-use cuteui::elements::{CornerRadius, MouseStateHandle, Radius};
-use cuteui::ui_components::button::Button;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::elements::{CornerRadius, MouseStateHandle, Radius};
+use panelui::ui_components::button::Button;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 
 use super::icons::{Icon, ICON_DIMENSIONS};
 use super::{blended_colors, BORDER_RADIUS};
 use crate::appearance::Appearance;
-use crate::themes::theme::{CuteTheme, Fill};
+use crate::themes::theme::{PanelTheme, Fill};
 
 const ICON_BUTTON_PADDING: f32 = 4.;
 
@@ -32,39 +32,39 @@ pub struct AllButtonStyles {
     disabled_styles: Option<UiComponentStyles>,
 }
 
-fn all_icon_button_styles(cute_theme: &CuteTheme, mode: ButtonMode) -> AllButtonStyles {
+fn all_icon_button_styles(panel_theme: &PanelTheme, mode: ButtonMode) -> AllButtonStyles {
     AllButtonStyles {
-        default_styles: icon_button_styles(cute_theme, mode, ButtonState::Default),
-        hovered_styles: Some(icon_button_styles(cute_theme, mode, ButtonState::Hover)),
-        clicked_styles: Some(icon_button_styles(cute_theme, mode, ButtonState::Pressed)),
-        disabled_styles: Some(icon_button_styles(cute_theme, mode, ButtonState::Disabled)),
+        default_styles: icon_button_styles(panel_theme, mode, ButtonState::Default),
+        hovered_styles: Some(icon_button_styles(panel_theme, mode, ButtonState::Hover)),
+        clicked_styles: Some(icon_button_styles(panel_theme, mode, ButtonState::Pressed)),
+        disabled_styles: Some(icon_button_styles(panel_theme, mode, ButtonState::Disabled)),
     }
 }
 
 fn icon_button_styles(
-    cute_theme: &CuteTheme,
+    panel_theme: &PanelTheme,
     mode: ButtonMode,
     state: ButtonState,
 ) -> UiComponentStyles {
-    let icon_color = icon_color(cute_theme, mode);
+    let icon_color = icon_color(panel_theme, mode);
 
     let (background_color, border_color): (Option<Fill>, Option<Fill>) = match (mode, state) {
         (ButtonMode::Base, ButtonState::Default) => (None, None),
         (ButtonMode::Base, ButtonState::Hover) => {
-            (Some(cute_theme.surface_2()), Some(cute_theme.surface_3()))
+            (Some(panel_theme.surface_2()), Some(panel_theme.surface_3()))
         }
         (ButtonMode::Base, ButtonState::Pressed) | (ButtonMode::Base, ButtonState::Disabled) => {
-            (Some(cute_theme.background()), Some(cute_theme.surface_3()))
+            (Some(panel_theme.background()), Some(panel_theme.surface_3()))
         }
         (ButtonMode::Accent, ButtonState::Default) => (None, None),
         (ButtonMode::Accent, ButtonState::Hover) => (
-            Some(cute_theme.surface_3()),
-            Some(blended_colors::accent(cute_theme)),
+            Some(panel_theme.surface_3()),
+            Some(blended_colors::accent(panel_theme)),
         ),
         (ButtonMode::Accent, ButtonState::Pressed)
         | (ButtonMode::Accent, ButtonState::Disabled) => (
-            Some(cute_theme.background()),
-            Some(blended_colors::accent_pressed(cute_theme)),
+            Some(panel_theme.background()),
+            Some(blended_colors::accent_pressed(panel_theme)),
         ),
     };
 
@@ -85,12 +85,12 @@ fn icon_button_styles(
     styles
 }
 
-fn combo_inner_button_styles(cute_theme: &CuteTheme, state: ButtonState) -> UiComponentStyles {
+fn combo_inner_button_styles(panel_theme: &PanelTheme, state: ButtonState) -> UiComponentStyles {
     let background = match state {
         ButtonState::Default => None,
-        ButtonState::Hover => Some(blended_colors::neutral_2(cute_theme)),
-        ButtonState::Pressed => Some(blended_colors::neutral_4(cute_theme)),
-        ButtonState::Disabled => Some(cute_theme.background().into()),
+        ButtonState::Hover => Some(blended_colors::neutral_2(panel_theme)),
+        ButtonState::Pressed => Some(blended_colors::neutral_4(panel_theme)),
+        ButtonState::Disabled => Some(panel_theme.background().into()),
     };
 
     UiComponentStyles {
@@ -99,7 +99,7 @@ fn combo_inner_button_styles(cute_theme: &CuteTheme, state: ButtonState) -> UiCo
         border_width: None,
         padding: Some(Coords::uniform(ICON_BUTTON_PADDING - 1.)),
         border_radius: None,
-        font_color: Some(cute_theme.foreground().into()),
+        font_color: Some(panel_theme.foreground().into()),
         border_color: None,
         background: background.map(Into::into),
         ..Default::default()
@@ -129,7 +129,7 @@ pub fn combo_inner_button(
         Some(combo_inner_button_styles(theme, ButtonState::Pressed)),
         Some(combo_inner_button_styles(theme, ButtonState::Disabled)),
     )
-    .with_icon_label(icon.to_cuteui_icon(theme.foreground()));
+    .with_icon_label(icon.to_panelui_icon(theme.foreground()));
 
     if active {
         return button.active();
@@ -137,10 +137,10 @@ pub fn combo_inner_button(
     button
 }
 
-fn icon_color(cute_theme: &CuteTheme, mode: ButtonMode) -> Fill {
+fn icon_color(panel_theme: &PanelTheme, mode: ButtonMode) -> Fill {
     match mode {
-        ButtonMode::Base => cute_theme.foreground(),
-        ButtonMode::Accent => blended_colors::accent(cute_theme),
+        ButtonMode::Base => panel_theme.foreground(),
+        ButtonMode::Accent => blended_colors::accent(panel_theme),
     }
 }
 
@@ -162,7 +162,7 @@ fn icon_button_internal(
         button_styles.clicked_styles,
         button_styles.disabled_styles,
     )
-    .with_icon_label(icon.to_cuteui_icon(color.unwrap_or(icon_color(theme, mode))));
+    .with_icon_label(icon.to_panelui_icon(color.unwrap_or(icon_color(theme, mode))));
 
     if let Some(color) = color.take() {
         // We also need to set the font color here to get the button to be colored correctly.

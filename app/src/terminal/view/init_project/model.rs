@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use ai::index::full_source_code_embedding::manager::CodebaseIndexManager;
 use ai::project_context::model::ProjectContextModel;
 #[cfg(not(target_family = "wasm"))]
-use cute_util::local_or_remote_path::LocalOrRemotePath;
-use cuteui::{Entity, ModelContext, SingletonEntity as _};
+use panel_util::local_or_remote_path::LocalOrRemotePath;
+use panelui::{Entity, ModelContext, SingletonEntity as _};
 use enum_iterator::Sequence;
 use lsp::supported_servers::LSPServerType;
 #[cfg(not(target_family = "wasm"))]
@@ -54,7 +54,7 @@ pub enum InitStepStatus {
     Pending,
     /// Ready for user interaction (contains data for view to render)
     Ready(InitStepData),
-    /// User initiated action, e.g. AI generating CUTE.md
+    /// User initiated action, e.g. AI generating PANEL.md
     Running,
     /// Done (accepted, skipped, or auto-completed)
     Completed(InitActionResult),
@@ -176,7 +176,7 @@ impl InitProjectModel {
     }
 
     /// Check if there are any steps that need user action
-    pub fn should_have_available_steps(path: &Path, ctx: &cuteui::AppContext) -> bool {
+    pub fn should_have_available_steps(path: &Path, ctx: &panelui::AppContext) -> bool {
         // Note that we consider auto-indexing setting to true to satisfy the codebase context step.
         // This avoids the potential race condition with the banner showing just when we start auto-indexing.
         // Cloud feature: codebase context is a cloud-only feature
@@ -493,13 +493,13 @@ impl InitProjectModel {
                     p.file_name()
                         .map(|n| {
                             let name = n.to_string_lossy().to_lowercase();
-                            name == "agents.md" || name == "cute.md"
+                            name == "agents.md" || name == "panel.md" || name == "cute.md"
                         })
                         .unwrap_or(false)
                 });
 
                 if has_agents_md {
-                    // Already has AGENTS.md or CUTE.md, mark as completed
+                    // Already has AGENTS.md or PANEL.md, mark as completed
                     me.set_step(
                         InitStepKind::ProjectScopedRules,
                         Some(InitStep::new_completed(

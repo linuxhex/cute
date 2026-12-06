@@ -1,15 +1,15 @@
-use cute_core::report_if_error;
-use cuteui::elements::{
+use panel_core::report_if_error;
+use panelui::elements::{
     ChildAnchor, Container, CrossAxisAlignment, Flex, MainAxisSize, OffsetPositioning,
     ParentAnchor, ParentElement, ParentOffsetBounds, Shrinkable, Stack, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::keymap::Keystroke;
-use cuteui::prelude::{vec2f, Cursor, Empty, Hoverable, MouseStateHandle};
-use cuteui::scene::{Border, CornerRadius, Radius};
-use cuteui::ui_components::checkbox::Checkbox;
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::{
+use panelui::fonts::{Properties, Weight};
+use panelui::keymap::Keystroke;
+use panelui::prelude::{vec2f, Cursor, Empty, Hoverable, MouseStateHandle};
+use panelui::scene::{Border, CornerRadius, Radius};
+use panelui::ui_components::checkbox::Checkbox;
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::{
     AppContext, Element, Entity, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
 };
 use settings::Setting;

@@ -1,4 +1,4 @@
-use cute_core::telemetry::{EnablementState, TelemetryEvent, TelemetryEventDesc};
+use panel_core::telemetry::{EnablementState, TelemetryEvent, TelemetryEventDesc};
 use serde::Serialize;
 use serde_json::{json, Value};
 use strum_macros::{EnumDiscriminants, EnumIter};
@@ -117,7 +117,7 @@ impl TelemetryEvent for TabConfigsTelemetryEvent {
     }
 
     fn event_descs() -> impl Iterator<Item = Box<dyn TelemetryEventDesc>> {
-        cute_core::telemetry::enum_events::<Self>()
+        panel_core::telemetry::enum_events::<Self>()
     }
 }
 
@@ -157,4 +157,4 @@ impl TelemetryEventDesc for TabConfigsTelemetryEventDiscriminants {
     }
 }
 
-cute_core::register_telemetry_event!(TabConfigsTelemetryEvent);
+panel_core::register_telemetry_event!(TabConfigsTelemetryEvent);

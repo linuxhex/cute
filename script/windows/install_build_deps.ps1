@@ -1,6 +1,6 @@
 #!/usr/bin/env powershell
 #
-# Install all dependencies required to build Cute on Windows.
+# Install all dependencies required to build Panel on Windows.
 
 # Install Rust + cargo.
 bash (((Get-Location).path) + '\script\install_rust')

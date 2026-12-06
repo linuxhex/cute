@@ -2,13 +2,13 @@ use std::sync::Arc;
 
 use async_channel::Sender;
 use async_trait::async_trait;
-use cuteui::r#async::executor::Background;
+use panelui::r#async::executor::Background;
 use ipc::{Client, ConnectionAddress};
 use url::Url;
 
 use super::single_instance_manager::uri_named_pipe_name;
 
-/// IPC Service to respond to URIs sent to the active Cute instance.
+/// IPC Service to respond to URIs sent to the active Panel instance.
 pub(super) struct UriService {}
 
 impl ipc::Service for UriService {
@@ -39,7 +39,7 @@ impl ipc::ServiceImpl for UriServiceImpl {
     }
 }
 
-/// Forwards the given URLs to the main running instance of Cute.
+/// Forwards the given URLs to the main running instance of Panel.
 pub(super) async fn forward_uri_to_sole_running_instance(
     urls: Vec<Url>,
 ) -> Result<(), ipc::ClientError> {

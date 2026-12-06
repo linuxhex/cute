@@ -1,11 +1,11 @@
-use cuteui::elements::{
+use panelui::elements::{
     ConstrainedBox, Container, CrossAxisAlignment, Flex, MainAxisAlignment, MainAxisSize,
     MouseStateHandle, ParentElement, Shrinkable, Text,
 };
-use cuteui::platform::Cursor;
-use cuteui::ui_components::button::ButtonVariant;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::{AppContext, Element, Entity, SingletonEntity, View, ViewContext};
+use panelui::platform::Cursor;
+use panelui::ui_components::button::ButtonVariant;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::{AppContext, Element, Entity, SingletonEntity, View, ViewContext};
 
 use crate::settings_view::SettingsSection;
 use crate::terminal::view::TerminalAction;
@@ -15,9 +15,9 @@ use crate::UserWorkspaces;
 use crate::{Appearance, FeatureFlag, WorkspaceAction};
 
 const TITLE_EXISTING_USERS: &str = "We've updated our telemetry policy.";
-const TITLE_NEW_USERS: &str = "Help improve Cute.";
-const DESCRIPTION: &str = "We may collect certain console interactions to improve Cute's AI capabilities. You can opt out any time.";
-const PRIVACY_URL: &str = "https://cute.dev/privacy";
+const TITLE_NEW_USERS: &str = "Help improve Panel.";
+const DESCRIPTION: &str = "We may collect certain console interactions to improve Panel's AI capabilities. You can opt out any time.";
+const PRIVACY_URL: &str = "https://panel.dev/privacy";
 
 #[derive(Default, Debug, Clone)]
 pub struct TelemetryBanner {
@@ -60,7 +60,7 @@ impl View for TelemetryBanner {
                 Container::new(
                     ConstrainedBox::new(
                         Icon::Info
-                            .to_cuteui_icon(theme.active_ui_text_color())
+                            .to_panelui_icon(theme.active_ui_text_color())
                             .finish(),
                     )
                     .with_height(20.)

@@ -38,10 +38,10 @@ sentry = { workspace = true, optional = true }
 shellexpand.workspace = true
 strum.workspace = true
 strum_macros.workspace = true
-cuteui.workspace = true
-cuteui_extras = { workspace = true, features = ["default"] }
-cute_graphql.workspace = true
-cute_multi_agent_api.workspace = true
+panelui.workspace = true
+panelui_extras = { workspace = true, features = ["default"] }
+panel_graphql.workspace = true
+panel_multi_agent_api.workspace = true
 dirs.workspace = true
 lazy_static.workspace = true
 regex.workspace = true
@@ -53,9 +53,9 @@ tokio = { workspace = true, features = ["rt"] }
 futures.workspace = true
 generic-array = "0.14.7"
 derivative.workspace = true
-cute_core.workspace = true
-cute_terminal.workspace = true
-cute_util.workspace = true
+panel_core.workspace = true
+panel_terminal.workspace = true
+panel_util.workspace = true
 chrono.workspace = true
 persistence.workspace = true
 priority-queue = "2.3.1"

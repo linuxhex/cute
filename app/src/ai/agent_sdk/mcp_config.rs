@@ -1,5 +1,5 @@
 use anyhow::Context as _;
-use cute_cli::mcp::MCPSpec;
+use panel_cli::mcp::MCPSpec;
 use serde_json::{Map, Value};
 
 use crate::ai::mcp::TemplatableMCPServer;
@@ -10,7 +10,7 @@ use crate::ai::mcp::TemplatableMCPServer;
 /// If user input includes wrapper shapes like `{ "mcpServers": { ... } }`, we unpack them.
 ///
 /// Notes:
-/// - UUID specs are coerced into `{"<uuid>": {"cute_id": "<uuid>"}}`.
+/// - UUID specs are coerced into `{"<uuid>": {"panel_id": "<uuid>"}}`.
 /// - We do light validation to catch obvious config errors before sending the request.
 pub(super) fn build_mcp_servers_from_specs(
     specs: &[MCPSpec],
@@ -31,7 +31,7 @@ pub(super) fn build_mcp_servers_from_specs(
                     name.clone(),
                     Value::Object({
                         let mut obj = Map::new();
-                        obj.insert("cute_id".to_string(), Value::String(name));
+                        obj.insert("panel_id".to_string(), Value::String(name));
                         obj
                     }),
                 )?;
@@ -125,24 +125,24 @@ fn validate_server_config(server_name: &str, config: &Value) -> anyhow::Result<(
         anyhow::anyhow!("MCP server '{server_name}' config must be a JSON object")
     })?;
 
-    let has_cute_id = obj.contains_key("cute_id");
+    let has_panel_id = obj.contains_key("panel_id");
     let has_command = obj.contains_key("command");
     let has_url = obj.contains_key("url");
 
-    let kind_count = usize::from(has_cute_id) + usize::from(has_command) + usize::from(has_url);
+    let kind_count = usize::from(has_panel_id) + usize::from(has_command) + usize::from(has_url);
     if kind_count != 1 {
         anyhow::bail!(
-            "MCP server '{server_name}' must have exactly one of: 'cute_id', 'command', or 'url'"
+            "MCP server '{server_name}' must have exactly one of: 'panel_id', 'command', or 'url'"
         );
     }
 
-    if has_cute_id {
-        let cute_id = obj.get("cute_id").and_then(Value::as_str).ok_or_else(|| {
-            anyhow::anyhow!("MCP server '{server_name}' field 'cute_id' must be a string")
+    if has_panel_id {
+        let panel_id = obj.get("panel_id").and_then(Value::as_str).ok_or_else(|| {
+            anyhow::anyhow!("MCP server '{server_name}' field 'panel_id' must be a string")
         })?;
 
-        uuid::Uuid::parse_str(cute_id).with_context(|| {
-            format!("MCP server '{server_name}' field 'cute_id' must be a UUID")
+        uuid::Uuid::parse_str(panel_id).with_context(|| {
+            format!("MCP server '{server_name}' field 'panel_id' must be a UUID")
         })?;
     }
 

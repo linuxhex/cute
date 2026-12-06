@@ -2,8 +2,8 @@ use std::collections::HashMap;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use cute_cli::agent::Harness;
-use cuteui::{EntityId, SingletonEntity, ViewContext, ViewHandle};
+use panel_cli::agent::Harness;
+use panelui::{EntityId, SingletonEntity, ViewContext, ViewHandle};
 
 use crate::ai::agent::conversation::{AIConversationId, ConversationStatus};
 use crate::ai::ambient_agent_types::AmbientAgentTaskId;

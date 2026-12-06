@@ -4,17 +4,17 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use bimap::BiMap;
-use cute_core::features::FeatureFlag;
-use cute_editor::content::buffer::{Buffer, ToBufferCharOffset};
-use cute_editor::content::diff::{text_diff, TextDiff};
-use cute_editor::content::edit::PreciseDelta;
-use cute_editor::content::version::BufferVersion;
-use cute_util::content_version::ContentVersion;
-use cute_util::file::{FileId, FileLoadError, FileSaveError};
+use panel_core::features::FeatureFlag;
+use panel_editor::content::buffer::{Buffer, ToBufferCharOffset};
+use panel_editor::content::diff::{text_diff, TextDiff};
+use panel_editor::content::edit::PreciseDelta;
+use panel_editor::content::version::BufferVersion;
+use panel_util::content_version::ContentVersion;
+use panel_util::file::{FileId, FileLoadError, FileSaveError};
 #[cfg(test)]
-use cute_util::host_id::HostId;
-use cute_util::remote_path::RemotePath;
-use cuteui::{Entity, ModelContext, ModelHandle, SingletonEntity, WeakModelHandle};
+use panel_util::host_id::HostId;
+use panel_util::remote_path::RemotePath;
+use panelui::{Entity, ModelContext, ModelHandle, SingletonEntity, WeakModelHandle};
 use futures_util::stream::AbortHandle;
 use lsp::types::TextDocumentContentChangeEvent;
 use lsp::{LspManagerModel, LspServerLogLevel, LspServerModel};
@@ -26,10 +26,10 @@ use super::buffer_location::{LocalOrRemotePath, SyncClock};
 cfg_if::cfg_if! {
     if #[cfg(feature = "local_fs")] {
         use lsp::LspManagerModelEvent;
-        use cute_files::{FileModelEvent, FileModel};
-        use cute_editor::content::text::IndentBehavior;
-        use cute_editor::content::text::IndentUnit;
-        use cute_editor::content::buffer::EditOrigin;
+        use panel_files::{FileModelEvent, FileModel};
+        use panel_editor::content::text::IndentBehavior;
+        use panel_editor::content::text::IndentUnit;
+        use panel_editor::content::buffer::EditOrigin;
     }
 }
 
@@ -929,7 +929,7 @@ impl GlobalBufferModel {
         // Subscribe to buffer events for LSP sync.
         let path_clone = path.clone();
         ctx.subscribe_to_model(&buffer, move |me, event, ctx| {
-            use cute_editor::content::buffer::BufferEvent;
+            use panel_editor::content::buffer::BufferEvent;
 
             let Some(state) = me.buffers.get(&file_id) else {
                 return;
@@ -1071,7 +1071,7 @@ impl GlobalBufferModel {
 
         let path_clone = path.to_path_buf();
         ctx.subscribe_to_model(&buffer, move |me, event, ctx| {
-            use cute_editor::content::buffer::BufferEvent;
+            use panel_editor::content::buffer::BufferEvent;
 
             let Some(state) = me.buffers.get(&file_id) else {
                 me.log_lsp_sync_debug(
@@ -1219,7 +1219,7 @@ impl GlobalBufferModel {
         line_numbers: Vec<usize>,
         ctx: &mut ModelContext<Self>,
     ) -> Option<Vec<(usize, String)>> {
-        use cute_editor::content::text::LineCount;
+        use panel_editor::content::text::LineCount;
 
         if line_numbers.is_empty() {
             return Some(Vec::new());
@@ -1521,14 +1521,14 @@ impl GlobalBufferModel {
     pub(crate) fn seed_remote_buffer_for_test(
         &mut self,
         host_id: HostId,
-        path: cute_util::standardized_path::StandardizedPath,
+        path: panel_util::standardized_path::StandardizedPath,
         content: &str,
         server_version: u64,
         ctx: &mut ModelContext<Self>,
     ) -> BufferState {
         let remote_path = RemotePath::new(host_id, path);
         let location = LocalOrRemotePath::Remote(remote_path.clone());
-        let file_id = cute_util::file::FileId::new();
+        let file_id = panel_util::file::FileId::new();
         let buffer = ctx.add_model(|_| Buffer::default());
         let version = ContentVersion::new();
         buffer.update(ctx, |buf, ctx| {

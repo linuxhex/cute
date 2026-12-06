@@ -1,12 +1,12 @@
 // The test harness in this file is adapted from the alacritty_terminal crate
-// under the Apache license; see: crates/cute_terminal/src/model/LICENSE-ALACRITTY.
+// under the Apache license; see: crates/panel_terminal/src/model/LICENSE-ALACRITTY.
 
 use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::Path;
 use std::sync::Arc;
 
-use cuteui::r#async::executor::Background;
+use panelui::r#async::executor::Background;
 use serde::Deserialize;
 use serde_json as json;
 
@@ -119,7 +119,7 @@ fn ref_test(dir: &Path) {
         block_padding,
         size,
         max_block_scroll_limit: history_size as usize,
-        cute_prompt_height_lines: 0.1,
+        panel_prompt_height_lines: 0.1,
     };
     let mut terminal = TerminalModel::new(
         None, /* restored_blocks */

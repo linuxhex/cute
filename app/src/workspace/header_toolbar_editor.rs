@@ -1,5 +1,5 @@
-use cuteui::keymap::FixedBinding;
-use cuteui::{AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext};
+use panelui::keymap::FixedBinding;
+use panelui::{AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext};
 use settings::Setting as _;
 
 use crate::chip_configurator::{
@@ -16,7 +16,7 @@ use crate::{report_if_error, Appearance};
 const MODAL_TITLE: &str = "Edit toolbar";
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     app.register_fixed_bindings([FixedBinding::new(
         "escape",

@@ -7,8 +7,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 #[cfg(feature = "local_tty")]
-use cuteui::{AppContext, ModelContext};
-use cuteui::{Entity, SingletonEntity};
+use panelui::{AppContext, ModelContext};
+use panelui::{Entity, SingletonEntity};
 #[cfg(feature = "local_tty")]
 use settings::Setting as _;
 
@@ -602,7 +602,7 @@ impl AvailableShells {
         value: AvailableShell,
         ctx: &mut ModelContext<Self>,
     ) -> anyhow::Result<()> {
-        use cute_core::features::FeatureFlag;
+        use panel_core::features::FeatureFlag;
 
         use super::session_settings::SessionSettings;
         SessionSettings::handle(ctx).update(ctx, |settings, ctx| {
@@ -622,7 +622,7 @@ impl AvailableShells {
         paths_to_search: &[PathBuf],
         fallback_path: Option<&Path>,
     ) -> Vec<AvailableShell> {
-        use cute_core::features::FeatureFlag;
+        use panel_core::features::FeatureFlag;
 
         if !FeatureFlag::ShellSelector.is_enabled() {
             return vec![
@@ -720,7 +720,7 @@ impl AvailableShells {
     fn locate_msys2_executables() -> Vec<PathBuf> {
         use std::env;
 
-        use cute_core::features::FeatureFlag;
+        use panel_core::features::FeatureFlag;
 
         let mut paths = Vec::new();
 
@@ -922,7 +922,7 @@ impl AvailableShells {
     /// already discovered. Because that discovery supplements the process
     /// `PATH` with well-known install locations (such as `/opt/homebrew/bin`
     /// on macOS), this lookup can find shells that a plain `PATH` search via
-    /// [`AvailableShell::try_from`] would miss when Cute is launched outside
+    /// [`AvailableShell::try_from`] would miss when Panel is launched outside
     /// an interactive shell.
     ///
     /// Comparison is case-sensitive on Unix. On Windows, where file names are
@@ -980,7 +980,7 @@ impl Entity for AvailableShells {
 impl SingletonEntity for AvailableShells {}
 
 #[cfg(feature = "local_tty")]
-pub fn register(app: &mut impl cuteui::AddSingletonModel) {
+pub fn register(app: &mut impl panelui::AddSingletonModel) {
     #[cfg(windows)]
     app.add_singleton_model(super::wsl::WslInfo::new);
     app.add_singleton_model(AvailableShells::new);

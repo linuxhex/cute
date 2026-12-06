@@ -39,19 +39,19 @@ use chrono::TimeZone;
 use command::blocking::Command;
 
 use crate::session_ids::SessionId as SharedSessionId;
-use cute_cli::agent::Harness;
-use cute_core::context_flag::ContextFlag;
-use cute_core::execution_mode::AppExecutionMode;
-use cute_core::features::FeatureFlag;
-use cute_core::semantic_selection::SemanticSelection;
-use cute_core::ui::color::coloru_with_opacity;
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::phenomenon::PhenomenonStyle;
-use cute_core::ui::theme::Fill;
-use cute_core::ui::Icon;
-use cute_core::user_preferences::GetUserPreferences as _;
-use cute_editor::editor::NavigationKey;
-use cute_util::path::{user_friendly_path, LineAndColumnArg};
+use panel_cli::agent::Harness;
+use panel_core::context_flag::ContextFlag;
+use panel_core::execution_mode::AppExecutionMode;
+use panel_core::features::FeatureFlag;
+use panel_core::semantic_selection::SemanticSelection;
+use panel_core::ui::color::coloru_with_opacity;
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::theme::phenomenon::PhenomenonStyle;
+use panel_core::ui::theme::Fill;
+use panel_core::ui::Icon;
+use panel_core::user_preferences::GetUserPreferences as _;
+use panel_editor::editor::NavigationKey;
+use panel_util::path::{user_friendly_path, LineAndColumnArg};
 use itertools::Itertools;
 use lazy_static::lazy_static;
 use parking_lot::FairMutex;
@@ -65,34 +65,34 @@ use serde_json;
 #[cfg(target_family = "wasm")]
 use url::Url;
 
-use cuteui::accessibility::{
-    AccessibilityContent, AccessibilityVerbosity, ActionAccessibilityContent, CuteA11yRole,
+use panelui::accessibility::{
+    AccessibilityContent, AccessibilityVerbosity, ActionAccessibilityContent, PanelA11yRole,
 };
-use cuteui::clipboard::ClipboardContent;
+use panelui::clipboard::ClipboardContent;
 #[cfg(target_family = "wasm")]
-use cuteui::elements::Percentage;
-use cuteui::elements::{
+use panelui::elements::Percentage;
+use panelui::elements::{
     Align, Border, CacheOption, ChildAnchor, ChildView, Clipped, ConstrainedBox, Container,
     CornerRadius, CrossAxisAlignment, Dismiss, DispatchEventResult, DraggableState, DropTarget,
     Element, Empty, EventHandler, Expanded, Fill as ElementFill, Flex, Highlight, Hoverable,
-    Icon as CuteUiIcon, Image, MainAxisAlignment, MainAxisSize, MouseInBehavior, MouseStateHandle,
+    Icon as PanelUiIcon, Image, MainAxisAlignment, MainAxisSize, MouseInBehavior, MouseStateHandle,
     OffsetPositioning, ParentAnchor, ParentElement, ParentOffsetBounds, PositionedElementAnchor,
     PositionedElementOffsetBounds, Radius, Rect, SavePosition, Shrinkable, Stack, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::geometry::vector::{vec2f, Vector2F};
-use cuteui::keymap::Context;
-use cuteui::modals::{AlertDialogWithCallbacks, AppModalCallback};
-use cuteui::notification::{NotificationSendError, RequestPermissionsOutcome, UserNotification};
-use cuteui::platform::{
+use panelui::fonts::{Properties, Weight};
+use panelui::geometry::vector::{vec2f, Vector2F};
+use panelui::keymap::Context;
+use panelui::modals::{AlertDialogWithCallbacks, AppModalCallback};
+use panelui::notification::{NotificationSendError, RequestPermissionsOutcome, UserNotification};
+use panelui::platform::{
     Cursor, FilePickerConfiguration, FullscreenState, SystemTheme, TerminationMode,
 };
-use cuteui::text_layout::ClipConfig;
-use cuteui::ui_components::button::Button;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::windowing::state::ApplicationStage;
-use cuteui::windowing::{StateEvent, WindowManager};
-use cuteui::{
+use panelui::text_layout::ClipConfig;
+use panelui::ui_components::button::Button;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::windowing::state::ApplicationStage;
+use panelui::windowing::{StateEvent, WindowManager};
+use panelui::{
     AppContext, Entity, EntityId, FocusContext, ModelHandle, SingletonEntity, TypedActionView,
     UpdateModel, UpdateView, View, ViewAsRef, ViewContext, ViewHandle, WeakViewHandle, WindowId,
 };
@@ -173,7 +173,7 @@ use crate::ai::facts::view::AIFactPage;
 use crate::ai::facts::{AIFactManager, AIFactView, AIFactViewEvent};
 use crate::ai::llms::LLMPreferences;
 use crate::ai::persisted_workspace::PersistedWorkspace;
-use crate::ai_assistant::execution_context::CuteAiExecutionContext;
+use crate::ai_assistant::execution_context::PanelAiExecutionContext;
 use crate::ai_assistant::panel::{AIAssistantPanelEvent, AIAssistantPanelView};
 use crate::ai_assistant::{AskAIType, AI_ASSISTANT_FEATURE_NAME, AI_ASSISTANT_LOGO_COLOR};
 use crate::app_state::{
@@ -208,7 +208,7 @@ use crate::launch_configs::launch_config::WindowTemplate;
 use crate::launch_configs::save_modal::{LaunchConfigModalEvent, LaunchConfigSaveModal};
 use crate::local_storage_types::export::ExportManager;
 use crate::local_storage_types::import::modal::{ImportModal, ImportModalEvent};
-use crate::local_storage_types::items::CuteDriveItemId;
+use crate::local_storage_types::items::PanelDriveItemId;
 use crate::local_storage_types::panel::MIN_SIDEBAR_WIDTH;
 use crate::local_storage_types::model::persistence::CloudModel;
 use crate::local_storage_types::models::workflow::WorkflowId;
@@ -218,7 +218,7 @@ use crate::local_storage_types::{
     CloudObject, GenericStringObjectFormat, JsonObjectType, ObjectType, Owner, Space,
 };
 use crate::local_storage_types::{
-    CloudObjectTypeAndId, DrivePanel, DrivePanelEvent, OpenCuteDriveObjectSettings,
+    CloudObjectTypeAndId, DrivePanel, DrivePanelEvent, OpenPanelDriveObjectSettings,
 };
 use crate::local_storage_types::{NotebookManager, NotebookSource};
 use crate::menu::{Event as MenuEvent, Menu, MenuItem, MenuItemFields, MenuSelectionSource};
@@ -322,7 +322,7 @@ use crate::terminal::session_settings::{
 };
 use crate::terminal::settings::{SpacingMode, TerminalSettings};
 // use crate::terminal::shared_session::SharedSessionActionSource; // Removed: session sharing feature
-use crate::terminal::cuteify::settings::CuteifySettings;
+use crate::terminal::panelify::settings::PanelifySettings;
 use crate::terminal::shell::ShellType;
 use crate::terminal::view::ambient_agent::AuthSecretFtuxView;
 #[cfg(feature = "local_tty")]
@@ -353,7 +353,7 @@ use crate::user_config::{
     find_unused_worktree_config_path, materialize_default_worktree_config, sanitize_toml_base_name,
     tab_configs_dir,
 };
-use crate::user_config::{CuteConfig, CuteConfigUpdateEvent};
+use crate::user_config::{PanelConfig, PanelConfigUpdateEvent};
 use crate::util::bindings::{keybinding_name_to_display_string, keybinding_name_to_keystroke};
 #[cfg(feature = "local_fs")]
 use crate::util::file::external_editor::settings::OpenConversationPreference;
@@ -425,7 +425,7 @@ const MAX_FONT_SIZE: f32 = 25.0;
 const FONT_SIZE_INCREMENT: f32 = 1.0;
 
 pub const TAB_BAR_HEIGHT: f32 = 34.;
-/// Height for all panel headers (tab bar, cute drive, resource center, theme chooser, etc.).
+/// Height for all panel headers (tab bar, panel drive, resource center, theme chooser, etc.).
 /// This ensures consistent header heights across all UI panels.
 pub const PANEL_HEADER_HEIGHT: f32 = TAB_BAR_HEIGHT;
 /// The hover area height for states where the tab bar is revealed on hover.
@@ -544,8 +544,8 @@ static EMPTY_BLOCK_LISTS: std::sync::LazyLock<
 > = std::sync::LazyLock::new(|| Arc::new(HashMap::new()));
 
 lazy_static! {
-    static ref OPENING_CUTE_DRIVE_ON_START_UP: AtomicBool = AtomicBool::new(false);
-    /// 每个 Cute 进程启动只自动拉起一次 cwork-note，避免多窗口恢复时重复开终端。
+    static ref OPENING_PANEL_DRIVE_ON_START_UP: AtomicBool = AtomicBool::new(false);
+    /// 每个 Panel 进程启动只自动拉起一次 cwork-note，避免多窗口恢复时重复开终端。
     static ref CWORK_NOTE_AUTO_LAUNCHED: AtomicBool = AtomicBool::new(false);
     static ref PANEL_CORNER_RADIUS: CornerRadius = CornerRadius::with_all(Radius::Pixels(8.));
     static ref PANEL_HEADER_CORNER_RADIUS: CornerRadius =
@@ -639,8 +639,8 @@ impl ShowTabBar {
 #[cfg(target_family = "wasm")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SimplifiedWasmTabBarContent {
-    /// Viewing a Cute Drive object (notebook, workflow, env vars, AI facts, MCP servers)
-    CuteDriveObject,
+    /// Viewing a Panel Drive object (notebook, workflow, env vars, AI facts, MCP servers)
+    PanelDriveObject,
     /// Participating in a shared session (viewer or writer). Contains the optional ambient agent task ID.
     SharedSession { task_id: Option<AmbientAgentTaskId> },
     /// Viewing a conversation transcript. Contains the optional ambient agent task ID.
@@ -659,8 +659,8 @@ enum NewSessionSidecarSelection {
     OpenWorktreeRepo {
         repo_path: String,
     },
-    /// 打开 cute 自己管理的会话
-    OpenCuteConversation {
+    /// 打开 panel 自己管理的会话
+    OpenPanelConversation {
         conversation_id: crate::ai::agent::conversation::AIConversationId,
     },
     /// 打开外部 agent（claude、qoder 等）的会话
@@ -828,7 +828,7 @@ pub struct Workspace {
     close_session_confirmation_dialog: ViewHandle<CloseSessionConfirmationDialog>,
     rewind_confirmation_dialog: ViewHandle<RewindConfirmationDialog>,
     delete_conversation_confirmation_dialog: ViewHandle<DeleteConversationConfirmationDialog>,
-    // Cute: 禁用云端资源中心 - 本地版本不启用 launchpad/dashboard
+    // Panel: 禁用云端资源中心 - 本地版本不启用 launchpad/dashboard
     command_search_view: ViewHandle<CommandSearchView>,
     reauth_banner_dismissed: bool,
     settings_file_error: Option<crate::settings::SettingsFileError>,
@@ -862,7 +862,7 @@ pub struct Workspace {
     shown_staging_banner_count: u32,
 
     #[cfg(target_family = "wasm")]
-    open_in_cute_button: ViewHandle<ActionButton>,
+    open_in_panel_button: ViewHandle<ActionButton>,
     #[cfg(target_family = "wasm")]
     view_cloud_runs_button: ViewHandle<ActionButton>,
     #[cfg(target_family = "wasm")]
@@ -1621,7 +1621,7 @@ impl Workspace {
                 if let Some(id) = id_to_force_expand {
                     self.open_notebook(
                         &NotebookSource::Existing(id),
-                        &OpenCuteDriveObjectSettings::default(),
+                        &OpenPanelDriveObjectSettings::default(),
                         ctx,
                         true,
                     );
@@ -1637,7 +1637,7 @@ impl Workspace {
                 if let Some(id) = id_to_force_expand {
                     self.open_workflow_with_existing(
                         id,
-                        &OpenCuteDriveObjectSettings::default(),
+                        &OpenPanelDriveObjectSettings::default(),
                         ctx,
                     );
                     CloudModel::handle(ctx).update(ctx, |cloud_model, ctx| {
@@ -2066,8 +2066,8 @@ impl Workspace {
                         );
                     });
                 } else {
-                    CuteConfig::handle(ctx).update(ctx, |cute_config, ctx| {
-                        cute_config.remove_tab_config_by_path(path, ctx);
+                    PanelConfig::handle(ctx).update(ctx, |panel_config, ctx| {
+                        panel_config.remove_tab_config_by_path(path, ctx);
                     });
                 }
                 self.current_workspace_state
@@ -2321,7 +2321,7 @@ impl Workspace {
             |hover_state| {
                 let icon = ConstrainedBox::new(
                     icons::Icon::X
-                        .to_cuteui_icon(Fill::Solid(PhenomenonStyle::modal_close_button_text()))
+                        .to_panelui_icon(Fill::Solid(PhenomenonStyle::modal_close_button_text()))
                         .finish(),
                 )
                 .with_width(16.)
@@ -2437,7 +2437,7 @@ impl Workspace {
         );
     }
 
-    /// Subscribes to `CuteConfigUpdateEvent::TabConfigErrors` and shows a persistent
+    /// Subscribes to `PanelConfigUpdateEvent::TabConfigErrors` and shows a persistent
     /// error toast for each tab config file that failed to parse.  Uses `object_id`
     /// keyed by file path so that re-saving the same file auto-dismisses the stale
     /// toast.
@@ -2445,9 +2445,9 @@ impl Workspace {
         toast_stack: ViewHandle<DismissibleToastStack<WorkspaceAction>>,
         ctx: &mut ViewContext<Self>,
     ) {
-        ctx.subscribe_to_model(&CuteConfig::handle(ctx), move |_me, _, event, ctx| {
+        ctx.subscribe_to_model(&PanelConfig::handle(ctx), move |_me, _, event, ctx| {
             match event {
-                CuteConfigUpdateEvent::TabConfigs => {
+                PanelConfigUpdateEvent::TabConfigs => {
                     // On every tab config reload, dismiss error toasts for
                     // files that now parse successfully.  The model has already
                     // been updated with the current error set before this event
@@ -2462,7 +2462,7 @@ impl Workspace {
                         toast_stack.dismiss_toasts_by_prefix("tab_config_error:", ctx);
                     });
                 }
-                CuteConfigUpdateEvent::TabConfigErrors(errors) => {
+                PanelConfigUpdateEvent::TabConfigErrors(errors) => {
                     let home_dir = dirs::home_dir();
                     for error in errors {
                         let object_id = format!("tab_config_error:{}", error.file_path.display());
@@ -2496,17 +2496,17 @@ impl Workspace {
         });
     }
 
-    /// Subscribes to `CuteConfigUpdateEvent::SettingsErrors` and
+    /// Subscribes to `PanelConfigUpdateEvent::SettingsErrors` and
     /// `SettingsErrorsCleared` to update the workspace settings-error banner
     /// and mirror the state into the settings pane for its nav-rail footer.
     fn subscribe_to_settings_errors(ctx: &mut ViewContext<Self>) {
-        ctx.subscribe_to_model(&CuteConfig::handle(ctx), |me, _, event, ctx| match event {
-            CuteConfigUpdateEvent::SettingsErrors(error) => {
+        ctx.subscribe_to_model(&PanelConfig::handle(ctx), |me, _, event, ctx| match event {
+            PanelConfigUpdateEvent::SettingsErrors(error) => {
                 me.settings_file_error = Some(error.clone());
                 me.sync_settings_error_state_into_settings_pane(ctx);
                 ctx.notify();
             }
-            CuteConfigUpdateEvent::SettingsErrorsCleared => {
+            PanelConfigUpdateEvent::SettingsErrorsCleared => {
                 me.settings_file_error = None;
                 me.sync_settings_error_state_into_settings_pane(ctx);
                 ctx.notify();
@@ -2626,7 +2626,7 @@ impl Workspace {
         let (settings_pane, theme_chooser_view) =
             Self::build_settings_views(global_resource_handles, tips_completed.clone(), ctx);
 
-        // Cute: 禁用云端资源中心 - 本地版本不启用 launchpad/dashboard
+        // Panel: 禁用云端资源中心 - 本地版本不启用 launchpad/dashboard
 
         let build_plan_migration_modal = ctx.add_typed_action_view(BuildPlanMigrationModal::new);
         ctx.subscribe_to_view(&build_plan_migration_modal, |me, _, event, ctx| {
@@ -2779,7 +2779,7 @@ impl Workspace {
             me.handle_window_settings_changed_event(event, ctx);
         });
 
-        // Show the Cute AI warm welcome iff the user hasn't dismissed it nor interacted with Cute AI before.
+        // Show the Panel AI warm welcome iff the user hasn't dismissed it nor interacted with Panel AI before.
         // Also, avoid showing it in integration tests to prevent interaction with other tests.
         let should_show_ai_assistant_warm_welcome: bool = !FeatureFlag::AgentMode.is_enabled()
             && AISettings::as_ref(ctx).is_any_ai_enabled(ctx)
@@ -2808,7 +2808,7 @@ impl Workspace {
             }
         });
 
-        // CuteDriveSettingsChangedEvent subscription removed - CuteDrive feature disabled
+        // PanelDriveSettingsChangedEvent subscription removed - PanelDrive feature disabled
 
         let toast_stack =
             ctx.add_typed_action_view(|_| DismissibleToastStack::new(Duration::from_secs(4)));
@@ -2820,7 +2820,7 @@ impl Workspace {
             ctx.add_typed_action_view(|_| DismissibleToastStack::new(Duration::from_secs(4)));
 
         #[cfg(target_family = "wasm")]
-        let open_in_cute_button = Self::build_open_in_cute_button(ctx);
+        let open_in_panel_button = Self::build_open_in_panel_button(ctx);
 
         #[cfg(target_family = "wasm")]
         let transcript_info_button = Self::build_transcript_info_button(ctx);
@@ -2964,7 +2964,7 @@ impl Workspace {
             close_session_confirmation_dialog,
             rewind_confirmation_dialog,
             delete_conversation_confirmation_dialog,
-            // Cute: 禁用云端资源中心
+            // Panel: 禁用云端资源中心
             command_search_view,
             reauth_banner_dismissed: false,
             settings_file_error,
@@ -3006,7 +3006,7 @@ impl Workspace {
             shown_staging_banner_count: 0,
 
             #[cfg(target_family = "wasm")]
-            open_in_cute_button,
+            open_in_panel_button,
             #[cfg(target_family = "wasm")]
             transcript_info_button,
             #[cfg(target_family = "wasm")]
@@ -3917,7 +3917,7 @@ impl Workspace {
                 // Open the transcript details panel by default on WASM (unless on mobile)
                 #[cfg(target_family = "wasm")]
                 {
-                    if !cuteui::platform::wasm::is_mobile_device() {
+                    if !panelui::platform::wasm::is_mobile_device() {
                         me.current_workspace_state.is_transcript_details_panel_open = true;
                         me.transcript_info_button.update(ctx, |button, ctx| {
                             button.set_active(true, ctx);
@@ -4034,10 +4034,10 @@ impl Workspace {
             }
         }
 
-        // // Check if focused pane is a Cute Drive object
+        // // Check if focused pane is a Panel Drive object
         // let focused_pane_id = pane_group.focused_pane_id(ctx);
-        // if focused_pane_id.is_cute_drive_object_pane() {
-        //     return Some(SimplifiedWasmTabBarContent::CuteDriveObject);
+        // if focused_pane_id.is_panel_drive_object_pane() {
+        //     return Some(SimplifiedWasmTabBarContent::PanelDriveObject);
         // }
 
         None
@@ -4125,7 +4125,7 @@ impl Workspace {
 
         self.tips_completed.update(ctx, |tips_completed, ctx| {
             mark_feature_used_and_write_to_user_defaults(
-                Tip::Action(TipAction::CuteAI),
+                Tip::Action(TipAction::PanelAI),
                 tips_completed,
                 ctx,
             );
@@ -4133,9 +4133,9 @@ impl Workspace {
         });
 
         // The panel is already open and no models are open, so just refocus the panel.
-        // If there is a modal open, it would sit above the Cute AI panel and we would end up
-        // focusing the Cute AI panel _behind_ the floating modal. Instead, we opt for the normal
-        // toggle behavior which will close the current modal view and then toggle Cute AI.
+        // If there is a modal open, it would sit above the Panel AI panel and we would end up
+        // focusing the Panel AI panel _behind_ the floating modal. Instead, we opt for the normal
+        // toggle behavior which will close the current modal view and then toggle Panel AI.
         if self.current_workspace_state.is_ai_assistant_panel_open
             && !self.ai_assistant_panel.is_self_or_child_focused(ctx)
             && !self.current_workspace_state.is_any_modal_open(ctx)
@@ -4148,7 +4148,7 @@ impl Workspace {
         self.current_workspace_state.is_ai_assistant_panel_open =
             !self.current_workspace_state.is_ai_assistant_panel_open;
 
-        // Close any other modals that could be floating on top of the Cute AI panel.
+        // Close any other modals that could be floating on top of the Panel AI panel.
         self.current_workspace_state.close_all_modals();
 
         if self.current_workspace_state.is_ai_assistant_panel_open {
@@ -4160,30 +4160,30 @@ impl Workspace {
     }
 
     /// Sets focused to the index of either the selected object or the first item in WD
-    fn reset_focused_index_in_cute_drive(
+    fn reset_focused_index_in_panel_drive(
         &mut self,
         _should_scroll: bool,
         _ctx: &mut ViewContext<Self>,
     ) {
         // ctx.focus(&self.left_panel_view);
-        // self.update_cute_drive_view(ctx, |drive_panel, ctx| {
-        //     drive_panel.reset_focused_index_in_cute_drive(should_scroll, ctx);
+        // self.update_panel_drive_view(ctx, |drive_panel, ctx| {
+        //     drive_panel.reset_focused_index_in_panel_drive(should_scroll, ctx);
         // });
     }
 
-    pub fn has_cute_drive_initialized_sections(&self, app: &AppContext) -> bool {
+    pub fn has_panel_drive_initialized_sections(&self, app: &AppContext) -> bool {
         let _ = app;
         false
         // self.left_panel_view
         //     .as_ref(app)
-        //     .cute_drive_view()
+        //     .panel_drive_view()
         //     .as_ref(app)
-        //     .has_cute_drive_initialized_sections(app)
+        //     .has_panel_drive_initialized_sections(app)
     }
 
-    /// Check if Cute Drive view is focused within.
-    /// Routes to the appropriate Cute Drive panel.
-    fn is_cute_drive_view_focused(&self, ctx: &mut ViewContext<Self>) -> bool {
+    /// Check if Panel Drive view is focused within.
+    /// Routes to the appropriate Panel Drive panel.
+    fn is_panel_drive_view_focused(&self, ctx: &mut ViewContext<Self>) -> bool {
         let app = ctx;
         self.left_panel_view.is_self_or_child_focused(app)
     }
@@ -4380,12 +4380,12 @@ impl Workspace {
     }
 
     /// This function shifts focus to the panel on the left.
-    /// The current focusable panels are: Cute Drive, theme chooser, AI, and resource center (keyboard shortcuts page only)
+    /// The current focusable panels are: Panel Drive, theme chooser, AI, and resource center (keyboard shortcuts page only)
     fn focus_left_panel(&mut self, ctx: &mut ViewContext<Self>) {
         // Starts from terminal
         if self.active_tab_pane_group().is_self_or_child_focused(ctx) {
-            if self.current_workspace_state.is_cute_drive_open {
-                // self.reset_focused_index_in_cute_drive(true, ctx);
+            if self.current_workspace_state.is_panel_drive_open {
+                // self.reset_focused_index_in_panel_drive(true, ctx);
             } else if self.is_theme_chooser_open() {
                 ctx.focus(&self.theme_chooser_view);
             } else if self.current_workspace_state.is_ai_assistant_panel_open {
@@ -4396,8 +4396,8 @@ impl Workspace {
         else if self.ai_assistant_panel.is_self_or_child_focused(ctx) {
             self.focus_active_tab(ctx);
         }
-        // Starts from a left panel: Cute Drive
-        else if self.is_cute_drive_view_focused(ctx) {
+        // Starts from a left panel: Panel Drive
+        else if self.is_panel_drive_view_focused(ctx) {
             if self.current_workspace_state.is_right_panel_open() {
                 self.set_selected_object(None, ctx);
                 if self.current_workspace_state.is_ai_assistant_panel_open {
@@ -4430,22 +4430,22 @@ impl Workspace {
             if self.current_workspace_state.is_ai_assistant_panel_open {
                 ctx.focus(&self.ai_assistant_panel);
             }
-            // else if self.current_workspace_state.is_cute_drive_open {
-            //     self.reset_focused_index_in_cute_drive(true, ctx);
+            // else if self.current_workspace_state.is_panel_drive_open {
+            //     self.reset_focused_index_in_panel_drive(true, ctx);
             // }
             else if self.is_theme_chooser_open() {
                 ctx.focus(&self.theme_chooser_view);
             }
         }
-        // Starts from a left panel: theme chooser (Cute Drive disabled)
+        // Starts from a left panel: theme chooser (Panel Drive disabled)
         else if self.theme_chooser_view.is_self_or_child_focused(ctx) {
             self.focus_active_tab(ctx);
         }
         // Starts from a right panel: AI panel, resource center (keyboard shortcuts page only)
         else if self.ai_assistant_panel.is_self_or_child_focused(ctx) {
             if self.current_workspace_state.is_left_panel_open() {
-                // if self.current_workspace_state.is_cute_drive_open {
-                //     self.reset_focused_index_in_cute_drive(true, ctx);
+                // if self.current_workspace_state.is_panel_drive_open {
+                //     self.reset_focused_index_in_panel_drive(true, ctx);
                 // }
                 if self.is_theme_chooser_open() {
                     ctx.focus(&self.theme_chooser_view);
@@ -4778,7 +4778,7 @@ impl Workspace {
         ctx.notify();
     }
 
-    /// Cute: Tab renaming is enabled - users can customize tab names
+    /// Panel: Tab renaming is enabled - users can customize tab names
     pub fn rename_tab(&mut self, index: usize, ctx: &mut ViewContext<Self>) {
         // 获取当前页签的标题作为编辑的初始文本
         let title = if let Some(pane_group) = self.tabs.get(index).map(|tab| tab.pane_group.clone())
@@ -4817,7 +4817,7 @@ impl Workspace {
             return;
         }
 
-        // Cute: 设置页签的自定义标题到 focused terminal session
+        // Panel: 设置页签的自定义标题到 focused terminal session
         pane_group.update(ctx, |pane_group, ctx| {
             // 如果是终端 pane，设置 terminal 的 custom_title
             if let Some(terminal_view) = pane_group.focused_session_view(ctx) {
@@ -4924,7 +4924,7 @@ impl Workspace {
     pub fn clear_tab_name(&mut self, index: usize, ctx: &mut ViewContext<Self>) {
         let tab = &self.tabs[index];
         tab.pane_group.update(ctx, |pane_group, ctx| {
-            // Cute: 清除 terminal 的 custom_title
+            // Panel: 清除 terminal 的 custom_title
             if let Some(terminal_view) = pane_group.focused_session_view(ctx) {
                 terminal_view.update(ctx, |view, ctx| {
                     view.model.lock().set_custom_title(None);
@@ -4981,9 +4981,9 @@ impl Workspace {
         ctx.notify();
     }
 
-    /// Cute: Pane renaming is disabled - pane names always show the working directory path
+    /// Panel: Pane renaming is disabled - pane names always show the working directory path
     pub fn rename_pane(&mut self, _locator: PaneViewLocator, _ctx: &mut ViewContext<Self>) {
-        // No-op: pane renaming is disabled in Cute
+        // No-op: pane renaming is disabled in Panel
     }
 
     pub fn list_tab_pane_groups(&self, app: &AppContext) -> Vec<TabPaneGroupIdentifiers> {
@@ -5311,7 +5311,7 @@ impl Workspace {
     fn handle_ai_fact_view_event(&mut self, event: &AIFactViewEvent, ctx: &mut ViewContext<Self>) {
         match event {
             AIFactViewEvent::OpenSettings => {
-                self.show_settings_with_section(Some(SettingsSection::CuteAgent), ctx);
+                self.show_settings_with_section(Some(SettingsSection::PanelAgent), ctx);
             }
             #[allow(unused_variables)]
             AIFactViewEvent::OpenFile(path) => {
@@ -5378,7 +5378,7 @@ impl Workspace {
             AgentManagementViewEvent::OpenPlanNotebook { notebook_uid } => {
                 self.open_notebook(
                     &NotebookSource::Existing((*notebook_uid).into()),
-                    &OpenCuteDriveObjectSettings::default(),
+                    &OpenPanelDriveObjectSettings::default(),
                     ctx,
                     false,
                 );
@@ -5441,7 +5441,7 @@ impl Workspace {
 
         match target {
             FileTarget::MarkdownViewer(layout) => {
-                // Cute: MarkdownViewer (notebook) was a cloud feature, use CodeEditor instead
+                // Panel: MarkdownViewer (notebook) was a cloud feature, use CodeEditor instead
                 let open_as_preview = false;
                 let code_source = CodeSource::Link {
                     path: path.clone(),
@@ -5642,7 +5642,7 @@ impl Workspace {
     #[cfg(not(target_family = "wasm"))]
     fn view_logs(&mut self, ctx: &mut ViewContext<Self>) {
         ctx.spawn(
-            async { tokio::task::spawn_blocking(cute_logging::create_log_bundle_zip).await },
+            async { tokio::task::spawn_blocking(panel_logging::create_log_bundle_zip).await },
             |me, result, ctx| match result {
                 Ok(Ok(path)) => {
                     ctx.open_file_path_in_explorer(&path);
@@ -5672,7 +5672,7 @@ impl Workspace {
             .write(ClipboardContent::plain_text(version.to_string()));
     }
 
-    fn export_all_cute_drive_objects(&mut self, ctx: &mut ViewContext<Self>) {
+    fn export_all_panel_drive_objects(&mut self, ctx: &mut ViewContext<Self>) {
         let window_id = ctx.window_id();
         let cloud_model = CloudModel::as_ref(ctx);
         let exportable_objects = cloud_model.get_all_exportable_object_ids();
@@ -5689,7 +5689,7 @@ impl Workspace {
     ) -> Vec<MenuItem<WorkspaceAction>> {
         let mut menu_items = vec![];
 
-        // Cute: Show recent workspaces from history.
+        // Panel: Show recent workspaces from history.
         // 不排除当前已打开的目录：用户希望已打开（有会话）的目录也出现在
         // 历史下拉里，方便直接跳转/查看其会话。
         // 上限 20：历史按最近使用排序，新打开的目录自然把最旧的挤出列表
@@ -5709,7 +5709,7 @@ impl Workspace {
             // 目录项：点击直接打开目录；hover 时右侧 sidecar 展示该目录下的会话
             //（会话列表见 configure_directory_sessions_sidecar，不再平铺在目录下方）
             //
-            // Cute: 用完整路径作为 save-position id，避免同名目录（如两个 hubble）
+            // Panel: 用完整路径作为 save-position id，避免同名目录（如两个 hubble）
             // 导致 sidecar 锚点冲突。显示文本仍是目录名。
             let position_id = path.display().to_string();
             menu_items.push(
@@ -5897,7 +5897,7 @@ impl Workspace {
         }
     }
 
-    /// Writes the default tab config template to an unused path in `~/.cute/tab_configs/`
+    /// Writes the default tab config template to an unused path in `~/.panel/tab_configs/`
     /// and opens it respecting the user's configured editor setting.
     #[cfg(feature = "local_fs")]
     fn create_and_open_new_tab_config(&mut self, ctx: &mut ViewContext<Self>) {
@@ -5951,7 +5951,7 @@ impl Workspace {
     }
 
     /// Snapshots the given tab's pane layout and writes it as a new tab config
-    /// TOML to `~/.cute/tab_configs/`, then opens the file in the user's editor.
+    /// TOML to `~/.panel/tab_configs/`, then opens the file in the user's editor.
     #[cfg(feature = "local_fs")]
     fn save_current_tab_as_new_config(&mut self, tab_index: usize, ctx: &mut ViewContext<Self>) {
         use crate::tab_configs::session_config::{tab_config_from_pane_snapshot, write_tab_config};
@@ -6307,14 +6307,14 @@ impl Workspace {
         ctx.notify();
     }
 
-    /// Opens the Cute Drive object identified by `uid` in a new pane
+    /// Opens the Panel Drive object identified by `uid` in a new pane
     /// if it has a pane representation.
-    fn open_cute_drive_object_in_new_pane(
+    fn open_panel_drive_object_in_new_pane(
         &mut self,
         _uid: &ObjectUid,
         _ctx: &mut ViewContext<Self>,
     ) {
-        // Cute: 本地模式不支持云对象打开
+        // Panel: 本地模式不支持云对象打开
     }
 
     /// Open the notebook identified by `source`. If the notebook is already open in another pane,
@@ -6323,31 +6323,31 @@ impl Workspace {
     pub fn open_notebook(
         &mut self,
         _source: &NotebookSource,
-        _settings: &OpenCuteDriveObjectSettings,
+        _settings: &OpenPanelDriveObjectSettings,
         _ctx: &mut ViewContext<Self>,
         _default_to_new_pane: bool,
     ) {
-        // Cute OMJF-11111: 本地模式不支持云 Notebook
+        // Panel OMJF-11111: 本地模式不支持云 Notebook
     }
 
-    /// Open a Cute Drive workflow in response to an intent URL.
+    /// Open a Panel Drive workflow in response to an intent URL.
     pub fn open_workflow_from_intent(
         &mut self,
         _workflow_id: SyncId,
-        _settings: &OpenCuteDriveObjectSettings,
+        _settings: &OpenPanelDriveObjectSettings,
         _ctx: &mut ViewContext<Self>,
     ) {
-        // Cute: 本地模式不支持云 Workflow
+        // Panel: 本地模式不支持云 Workflow
     }
 
     pub fn open_workflow_in_pane(
         &mut self,
         _source: &WorkflowOpenSource,
-        _settings: &OpenCuteDriveObjectSettings,
+        _settings: &OpenPanelDriveObjectSettings,
         _mode: WorkflowViewMode,
         _ctx: &mut ViewContext<Self>,
     ) {
-        // Cute: 本地模式不支持云 Workflow
+        // Panel: 本地模式不支持云 Workflow
     }
 
     pub fn open_env_var_collection(
@@ -6356,7 +6356,7 @@ impl Workspace {
         _reload: bool,
         _ctx: &mut ViewContext<Self>,
     ) {
-        // Cute: 本地模式不支持云环境变量集合
+        // Panel: 本地模式不支持云环境变量集合
     }
 
     /// Create a pane from a cloud object. Returns `None` if the object cannot be opened in a
@@ -6525,7 +6525,7 @@ impl Workspace {
     }
 
     fn open_directory_in_new_tab(&mut self, path: PathBuf, ctx: &mut ViewContext<Self>) {
-        // Cute: Open directory in a new tab
+        // Panel: Open directory in a new tab
         let options = NewTerminalOptions::default().with_initial_directory(path.clone());
         self.add_tab_with_pane_layout(
             PanesLayout::SingleTerminal(Box::new(options)),
@@ -6831,7 +6831,7 @@ impl Workspace {
         });
 
         // Focus WD index item
-        self.set_selected_object(Some(CuteDriveItemId::AIFactCollection), ctx);
+        self.set_selected_object(Some(PanelDriveItemId::AIFactCollection), ctx);
     }
 
     /// Open the Execution Profile Editor pane
@@ -6863,7 +6863,7 @@ impl Workspace {
         _mode: EnvironmentsPage,
         _ctx: &mut ViewContext<Self>,
     ) {
-        // Cute: 本地模式不支持云环境页面
+        // Panel: 本地模式不支持云环境页面
     }
 
     pub(super) fn active_session_view(
@@ -6879,14 +6879,14 @@ impl Workspace {
         ctx.notify();
     }
 
-    /// Find an active session and pre-fill the input editor the Cute executable with the
-    /// [`cute_cli::Command::DumpDebugInfo`] subcommand.
+    /// Find an active session and pre-fill the input editor the Panel executable with the
+    /// [`panel_cli::Command::DumpDebugInfo`] subcommand.
     fn dump_debug_info(&mut self, ctx: &mut ViewContext<Self>) {
         if let Some(exec) = std::env::current_exe()
             .ok()
             .map(|path| path.to_string_lossy().into_owned())
         {
-            let command = format!("{exec} {}", cute_cli::dump_debug_info_flag());
+            let command = format!("{exec} {}", panel_cli::dump_debug_info_flag());
             // Get the active session for this tab if it exists.
             let mut active_session_handle = self
                 .active_tab_pane_group()
@@ -6918,7 +6918,7 @@ impl Workspace {
         }
     }
 
-    /// Install the Cute CLI by creating a symlink in /usr/local/bin
+    /// Install the Panel CLI by creating a symlink in /usr/local/bin
     #[cfg(target_os = "macos")]
     fn install_cli(&mut self, ctx: &mut ViewContext<Self>) {
         ctx.spawn(async { cli_install::install_cli() }, |view, result, ctx| {
@@ -6948,7 +6948,7 @@ impl Workspace {
         });
     }
 
-    /// Uninstall the Cute CLI by removing the symlink from /usr/local/bin
+    /// Uninstall the Panel CLI by removing the symlink from /usr/local/bin
     #[cfg(target_os = "macos")]
     fn uninstall_cli(&mut self, ctx: &mut ViewContext<Self>) {
         ctx.spawn(
@@ -7033,13 +7033,13 @@ impl Workspace {
         ctx.notify();
     }
 
-    pub fn open_or_toggle_cute_drive(
+    pub fn open_or_toggle_panel_drive(
         &mut self,
         _toggle: bool,
         _explicit_user_action: bool,
         _ctx: &mut ViewContext<Self>,
     ) {
-        // Cute: 本地模式不支持 Cute Drive
+        // Panel: 本地模式不支持 Panel Drive
     }
 
     fn open_left_panel(&mut self, ctx: &mut ViewContext<Self>) {
@@ -7555,7 +7555,7 @@ impl Workspace {
 
         #[cfg(not(target_family = "wasm"))]
         items.push(
-            MenuItemFields::new("View Cute logs")
+            MenuItemFields::new("View Panel logs")
                 .with_on_select_action(WorkspaceAction::ViewLogs)
                 .into_item(),
         );
@@ -7588,7 +7588,7 @@ impl Workspace {
             NewSessionSidecarSelection::OpenWorktreeRepo { repo_path } => {
                 self.open_worktree_in_repo(repo_path, ctx);
             }
-            NewSessionSidecarSelection::OpenCuteConversation { conversation_id } => {
+            NewSessionSidecarSelection::OpenPanelConversation { conversation_id } => {
                 ctx.dispatch_typed_action(&WorkspaceAction::RestoreOrNavigateToConversation {
                     pane_view_locator: None,
                     window_id: None,
@@ -7621,7 +7621,7 @@ impl Workspace {
         ctx.notify();
     }
 
-    // Cute: 禁用云端资源中心 - keybindings page 功能简化
+    // Panel: 禁用云端资源中心 - keybindings page 功能简化
     pub fn toggle_keybindings_page(&mut self, ctx: &mut ViewContext<Self>) {
         // 云端资源中心已禁用 - keybindings page 不通过 resource center 打开
         // 直接打开设置页面中的 keybindings section
@@ -7629,7 +7629,7 @@ impl Workspace {
         ctx.notify();
     }
 
-    // Cute: 禁用云端资源中心
+    // Panel: 禁用云端资源中心
     fn update_resource_center_action_target(&mut self, _ctx: &mut ViewContext<Self>) {
         // 云端资源中心已禁用 - 不执行任何操作
     }
@@ -7729,7 +7729,7 @@ impl Workspace {
                 let theme = appearance.theme();
                 let search_icon = ConstrainedBox::new(
                     icons::Icon::SearchSmall
-                        .to_cuteui_icon(theme.sub_text_color(theme.surface_2()))
+                        .to_panelui_icon(theme.sub_text_color(theme.surface_2()))
                         .finish(),
                 )
                 .with_width(16.)
@@ -7855,7 +7855,7 @@ impl Workspace {
                     .finish()
                 })
                 .with_cursor(Cursor::PointingHand)
-                .on_click(|ctx: &mut cuteui::elements::EventContext, _, _| {
+                .on_click(|ctx: &mut panelui::elements::EventContext, _, _| {
                     ctx.dispatch_typed_action(WorkspaceAction::OpenWorktreeAddRepoPicker);
                     ctx.dispatch_typed_action(crate::menu::MenuAction::Close(true));
                 })
@@ -7885,7 +7885,7 @@ impl Workspace {
     }
 
     /// hover 到目录项时，在右侧 sidecar 中展示该目录下的会话
-    /// （cute 自己的会话 + 外部 agent 的会话），类似模型选择的二级列表。
+    /// （panel 自己的会话 + 外部 agent 的会话），类似模型选择的二级列表。
     fn configure_directory_sessions_sidecar(
         &mut self,
         directory: &std::path::Path,
@@ -7894,8 +7894,8 @@ impl Workspace {
     ) {
         let mut items: Vec<MenuItem<NewSessionSidecarSelection>> = Vec::new();
 
-        // 混合 cute 会话与外部 agent 会话，按时间倒序取最新 15 条
-        //（cute 会话来自 history_model，外部 agent 会话来自全局缓存扫描）
+        // 混合 panel 会话与外部 agent 会话，按时间倒序取最新 15 条
+        //（panel 会话来自 history_model，外部 agent 会话来自全局缓存扫描）
         let history_model = BlocklistAIHistoryModel::as_ref(ctx);
         let cache = crate::ai::blocklist::external_agent_scanner::global_cache();
         cache.ensure_scan_started();
@@ -7910,7 +7910,7 @@ impl Workspace {
 
         let mut all_sessions: Vec<DirSession> = Vec::new();
 
-        // 1. cute 自己管理的会话
+        // 1. panel 自己管理的会话
         let conversation_ids = history_model.local_conversations_in_directory(directory);
         for conversation_id in conversation_ids.iter() {
             let Some(metadata) = history_model.get_conversation_metadata(conversation_id) else {
@@ -7927,7 +7927,7 @@ impl Workspace {
             if title.chars().count() > 28 {
                 title = format!("{}…", title.chars().take(28).collect::<String>());
             }
-            let display_title = format!("[cute] {}", title);
+            let display_title = format!("[panel] {}", title);
             let timestamp = chrono::Local.from_utc_datetime(&metadata.last_modified_at);
             let sort_time = SystemTime::UNIX_EPOCH
                 + std::time::Duration::from_secs(
@@ -7936,7 +7936,7 @@ impl Workspace {
             all_sessions.push(DirSession {
                 title: display_title,
                 timestamp,
-                selection: NewSessionSidecarSelection::OpenCuteConversation {
+                selection: NewSessionSidecarSelection::OpenPanelConversation {
                     conversation_id: *conversation_id,
                 },
                 sort_time,
@@ -8242,8 +8242,8 @@ impl Workspace {
                 ctx.notify();
             }
             LaunchConfigModalEvent::SuccessfullySavedConfig(launch_config) => {
-                ctx.update_model(&CuteConfig::handle(ctx), move |cute_config, ctx| {
-                    cute_config.append_launch_config(launch_config, ctx);
+                ctx.update_model(&PanelConfig::handle(ctx), move |panel_config, ctx| {
+                    panel_config.append_launch_config(launch_config, ctx);
                 });
                 ctx.notify();
             }
@@ -8379,7 +8379,7 @@ impl Workspace {
                     });
                 });
             },
-            cuteui::platform::FilePickerConfiguration::new().folders_only(),
+            panelui::platform::FilePickerConfiguration::new().folders_only(),
         );
     }
 
@@ -8453,12 +8453,12 @@ impl Workspace {
             .map(crate::util::git::list_local_branches_sync)
             .unwrap_or_default();
         let branch_refs: HashSet<&str> = branches.iter().map(|s| s.as_str()).collect();
-        Some(cute_util::worktree_names::generate_worktree_branch_name(
+        Some(panel_util::worktree_names::generate_worktree_branch_name(
             &branch_refs,
         ))
     }
 
-    /// Generates a worktree tab config TOML, writes it to `~/.cute/tab_configs/`,
+    /// Generates a worktree tab config TOML, writes it to `~/.panel/tab_configs/`,
     /// and opens the resulting config as a new tab.
     ///
     /// When `worktree_branch_name` is `None` (autogenerate), the TOML stores
@@ -8493,7 +8493,7 @@ impl Workspace {
         } else {
             let branches = crate::util::git::list_local_branches_sync(Path::new(repo));
             let branch_refs: HashSet<&str> = branches.iter().map(|s| s.as_str()).collect();
-            cute_util::worktree_names::generate_worktree_branch_name(&branch_refs)
+            panel_util::worktree_names::generate_worktree_branch_name(&branch_refs)
         };
 
         let toml_content = crate::tab_configs::build_worktree_config_toml(
@@ -8592,12 +8592,12 @@ impl Workspace {
                     });
                 });
             },
-            cuteui::platform::FilePickerConfiguration::new().folders_only(),
+            panelui::platform::FilePickerConfiguration::new().folders_only(),
         );
     }
 
     /// Opens a worktree in the given repo using the default worktree tab config,
-    /// saving the materialized config to `~/.cute/tab_configs/` first.
+    /// saving the materialized config to `~/.panel/tab_configs/` first.
     /// The branch name is auto-generated.
     #[cfg(feature = "local_fs")]
     fn open_worktree_in_repo(&mut self, repo_path: String, ctx: &mut ViewContext<Self>) {
@@ -8607,7 +8607,7 @@ impl Workspace {
 
         let branches = crate::util::git::list_local_branches_sync(Path::new(&repo_path));
         let branch_refs: HashSet<&str> = branches.iter().map(|s| s.as_str()).collect();
-        let branch_name = cute_util::worktree_names::generate_worktree_branch_name(&branch_refs);
+        let branch_name = panel_util::worktree_names::generate_worktree_branch_name(&branch_refs);
         let repo_display_name = Path::new(&repo_path)
             .file_name()
             .map(|name| name.to_string_lossy().to_string())
@@ -8707,7 +8707,7 @@ impl Workspace {
                     persisted.user_added_workspace(path_buf, ctx);
                 });
             },
-            cuteui::platform::FilePickerConfiguration::new().folders_only(),
+            panelui::platform::FilePickerConfiguration::new().folders_only(),
         );
     }
 
@@ -8739,8 +8739,8 @@ impl Workspace {
             }
             // Simplified: local version has no upgrade
             WorkflowModalEvent::AiAssistUpgradeError(_team_uid, _user_id) => {}
-            WorkflowModalEvent::OpenFromCuteDrive(id, _settings) => {
-                self.view_in_and_focus_cute_drive(CuteDriveItemId::Object(id.clone()), ctx);
+            WorkflowModalEvent::OpenFromPanelDrive(id, _settings) => {
+                self.view_in_and_focus_panel_drive(PanelDriveItemId::Object(id.clone()), ctx);
             }
         }
     }
@@ -8793,7 +8793,7 @@ impl Workspace {
                     // Proc same behavior as DrivePanelEvent::RunWorkflow
                     self.run_cloud_workflow_in_active_input(
                         workflow.clone(),
-                        WorkflowSelectionSource::CuteDrive,
+                        WorkflowSelectionSource::PanelDrive,
                         TerminalSessionFallbackBehavior::default(),
                         ctx,
                     );
@@ -9004,10 +9004,10 @@ impl Workspace {
             AuthManagerEvent::AttemptedLoginGatedFeature {
                 auth_view_variant: _,
             } => {
-                // Cute: 本地版始终已登录，忽略登录门控事件
+                // Panel: 本地版始终已登录，忽略登录门控事件
             }
             AuthManagerEvent::LoginOverrideDetected(_interrupted_auth_payload) => {
-                // Cute: 本地版始终已登录，忽略登录覆盖事件
+                // Panel: 本地版始终已登录，忽略登录覆盖事件
             }
             AuthManagerEvent::AuthComplete => {
                 // Only show the telemetry banner if the user is an existing user. The new user flow
@@ -9171,10 +9171,10 @@ impl Workspace {
                 .size()
         });
 
-        let cute_ai_width = modal_sizes.map(|ms| {
-            ms.cute_ai_width
+        let panel_ai_width = modal_sizes.map(|ms| {
+            ms.panel_ai_width
                 .lock()
-                .expect("should be able to lock cute_ai resizable state handle")
+                .expect("should be able to lock panel_ai resizable state handle")
                 .size()
         });
 
@@ -9204,7 +9204,7 @@ impl Workspace {
             fullscreen_state: window_fullscreen_state,
             quake_mode,
             universal_search_width,
-            cute_ai_width,
+            panel_ai_width,
             left_panel_open: self.left_panel_open,
             vertical_tabs_panel_open: self.vertical_tabs_panel_open,
             left_panel_width,
@@ -9449,7 +9449,7 @@ impl Workspace {
             return;
         };
 
-        // Cute: Save the working directory to history before closing
+        // Panel: Save the working directory to history before closing
         if let Some(terminal_view) = pane_group.as_ref(ctx).focused_session_view(ctx) {
             if let Some(pwd) = terminal_view.as_ref(ctx).pwd() {
                 let path = std::path::PathBuf::from(&pwd);
@@ -10045,7 +10045,7 @@ impl Workspace {
     }
 
     /// 每天早上 9:00（本地）自动重跑一次 cwork-note 简报。
-    /// 仅当终端仍开着、Cute 进程未退出时生效；进程重启后从启动钩子重新起。
+    /// 仅当终端仍开着、Panel 进程未退出时生效；进程重启后从启动钩子重新起。
     /// 用进程级标记避免多窗口重复调度。
     fn spawn_daily_cwork_note_schedule(&self, ctx: &mut ViewContext<Self>) {
         static SCHEDULED: AtomicBool = AtomicBool::new(false);
@@ -10269,7 +10269,7 @@ impl Workspace {
             });
         }
 
-        // Cute: Assign random color to new tab if no color is set
+        // Panel: Assign random color to new tab if no color is set
         if !is_restoration {
             let new_tab = &self.tabs[self.active_tab_index];
             let has_color = new_tab.selected_color != SelectedTabColor::Unset
@@ -10331,7 +10331,7 @@ impl Workspace {
     pub fn add_tab_for_cloud_notebook(
         &mut self,
         notebook_id: SyncId,
-        settings: &OpenCuteDriveObjectSettings,
+        settings: &OpenPanelDriveObjectSettings,
         ctx: &mut ViewContext<Self>,
     ) {
         // TODO: We should validate that this notebook exists and fallback if it doesn't
@@ -10349,7 +10349,7 @@ impl Workspace {
     fn add_tab_for_cloud_workflow(
         &mut self,
         workflow_id: SyncId,
-        settings: &OpenCuteDriveObjectSettings,
+        settings: &OpenPanelDriveObjectSettings,
         ctx: &mut ViewContext<Self>,
     ) {
         let panes_layout = PanesLayout::Snapshot(Box::new(PaneNodeSnapshot::Leaf(LeafSnapshot {
@@ -10957,7 +10957,7 @@ impl Workspace {
         // True when the fork is paired with a follow-up that fires immediately after restore
         // (a prompt to send, or a `/summarize` triggered by `summarize_after_fork`).
         // Used to suppress the `couldn't find original conversation directory` ephemeral hint
-        // for cloud-to-local forks, which would otherwise mask the cuteing indicator while the
+        // for cloud-to-local forks, which would otherwise mask the paneling indicator while the
         // agent processes the follow-up. See `BlocklistAIStatusBar::render`'s
         // `ephemeral_message_model.current_message().is_none()` gate.
         let has_initial_query = summarize_after_fork || initial_prompt.is_some();
@@ -11466,7 +11466,7 @@ impl Workspace {
 
     #[cfg(target_os = "macos")]
     pub fn sync_window_button_visibility(&self, ctx: &mut ViewContext<Self>) {
-        use cuteui::platform::mac::WindowExt;
+        use panelui::platform::mac::WindowExt;
         let show = if FeatureFlag::FullScreenZenMode.is_enabled()
             && TabSettings::as_ref(ctx)
                 .workspace_decoration_visibility
@@ -11527,7 +11527,7 @@ impl Workspace {
                         let url = NOTIFICATIONS_TROUBLESHOOT_URL.to_string();
                         view.toast_stack.update(ctx, |toast_stack, ctx| {
                             let toast = DismissibleToast::error(
-                                "Cute doesn't have permission to send desktop notifications.".to_string(),
+                                "Panel doesn't have permission to send desktop notifications.".to_string(),
                             )
                             .with_link(ToastLink::new("Troubleshoot notifications".to_string()).with_href(url));
                             toast_stack.add_persistent_toast(toast, ctx);
@@ -11930,12 +11930,12 @@ impl Workspace {
                             .and_then(|wd| match wd {
                                 LocalOrRemotePath::Remote(remote) => {
                                     let std_path =
-                                        cute_util::standardized_path::StandardizedPath::try_new(
+                                        panel_util::standardized_path::StandardizedPath::try_new(
                                             path,
                                         )
                                         .ok()?;
                                     Some(LocalOrRemotePath::Remote(
-                                        cute_util::remote_path::RemotePath::new(
+                                        panel_util::remote_path::RemotePath::new(
                                             remote.host_id.clone(),
                                             std_path,
                                         ),
@@ -11974,50 +11974,50 @@ impl Workspace {
     }
 
     /// This function is used when we set a selected object, which is an object open in an active pane.
-    /// We do not want to focus Cute Drive, instead we want to focus the editor of the open object.
-    fn view_in_cute_drive(&mut self, item_id: CuteDriveItemId, ctx: &mut ViewContext<Self>) {
+    /// We do not want to focus Panel Drive, instead we want to focus the editor of the open object.
+    fn view_in_panel_drive(&mut self, item_id: PanelDriveItemId, ctx: &mut ViewContext<Self>) {
         self.open_left_panel(ctx);
         // self.left_panel_view.update(ctx, |left_panel, ctx| {
-        //     left_panel.handle_action(&LeftPanelAction::CuteDrive, ctx);
+        //     left_panel.handle_action(&LeftPanelAction::PanelDrive, ctx);
         // });
 
-        if let CuteDriveItemId::Object(object_id) = &item_id {
+        if let PanelDriveItemId::Object(object_id) = &item_id {
             CloudModel::handle(ctx).update(ctx, |model, ctx| {
                 model.force_expand_object_and_ancestors_cloud_id(object_id.clone(), ctx);
             });
         }
-        self.update_cute_drive_view(ctx, |cute_drive, ctx| {
-            cute_drive.scroll_item_into_view(item_id.clone(), ctx);
-            cute_drive.expand_section_for_drive_item_id(&item_id, ctx);
-            cute_drive.initialize_drive_section_states(ctx);
+        self.update_panel_drive_view(ctx, |panel_drive, ctx| {
+            panel_drive.scroll_item_into_view(item_id.clone(), ctx);
+            panel_drive.expand_section_for_drive_item_id(&item_id, ctx);
+            panel_drive.initialize_drive_section_states(ctx);
         });
     }
 
-    /// This function is used when we want to view an item in Cute Drive AND focus Cute Drive.
-    pub fn view_in_and_focus_cute_drive(
+    /// This function is used when we want to view an item in Panel Drive AND focus Panel Drive.
+    pub fn view_in_and_focus_panel_drive(
         &mut self,
-        item_id: CuteDriveItemId,
+        item_id: PanelDriveItemId,
         ctx: &mut ViewContext<Self>,
     ) {
-        self.view_in_cute_drive(item_id.clone(), ctx);
+        self.view_in_panel_drive(item_id.clone(), ctx);
 
-        self.update_cute_drive_view(ctx, |cute_drive, ctx| {
-            cute_drive.reset_and_open_to_main_index(ctx);
-            cute_drive.set_focused_item(&item_id, ctx);
+        self.update_panel_drive_view(ctx, |panel_drive, ctx| {
+            panel_drive.reset_and_open_to_main_index(ctx);
+            panel_drive.set_focused_item(&item_id, ctx);
         });
         ctx.notify();
     }
 
-    /// Updates the left panel's cute drive view.
-    /// Cute: DrivePanel disabled - this is now a no-op.
-    fn update_cute_drive_view<F>(&mut self, _ctx: &mut ViewContext<Self>, _update_fn: F)
+    /// Updates the left panel's panel drive view.
+    /// Panel: DrivePanel disabled - this is now a no-op.
+    fn update_panel_drive_view<F>(&mut self, _ctx: &mut ViewContext<Self>, _update_fn: F)
     where
         F: FnOnce(&mut DrivePanel, &mut ViewContext<DrivePanel>),
     {
         // DrivePanel is disabled in local mode
     }
 
-    /// View an object in Cute Drive and open its sharing settings.
+    /// View an object in Panel Drive and open its sharing settings.
     fn open_object_sharing_settings(
         &mut self,
         object_id: CloudObjectTypeAndId,
@@ -12025,10 +12025,10 @@ impl Workspace {
         _source: SharingDialogSource,
         ctx: &mut ViewContext<Self>,
     ) {
-        self.view_in_cute_drive(CuteDriveItemId::Object(object_id.clone()), ctx);
-        self.update_cute_drive_view(ctx, |cute_drive, ctx| {
-            cute_drive.reset_and_open_to_main_index(ctx);
-            cute_drive.open_object_sharing_settings(&object_id, ctx);
+        self.view_in_panel_drive(PanelDriveItemId::Object(object_id.clone()), ctx);
+        self.update_panel_drive_view(ctx, |panel_drive, ctx| {
+            panel_drive.reset_and_open_to_main_index(ctx);
+            panel_drive.open_object_sharing_settings(&object_id, ctx);
         });
 
         ctx.notify();
@@ -12040,14 +12040,14 @@ impl Workspace {
         _space: Space,
         ctx: &mut ViewContext<Self>,
     ) {
-        self.update_cute_drive_view(ctx, |cute_drive, ctx| {
-            cute_drive.move_object_to_team_owner(cloud_object_type_and_id, ctx);
+        self.update_panel_drive_view(ctx, |panel_drive, ctx| {
+            panel_drive.move_object_to_team_owner(cloud_object_type_and_id, ctx);
         });
     }
 
     fn set_focused_index(&mut self, _index: Option<usize>, ctx: &mut ViewContext<Self>) {
-        self.update_cute_drive_view(ctx, |cute_drive, ctx| {
-            cute_drive.set_focused_index(ctx);
+        self.update_panel_drive_view(ctx, |panel_drive, ctx| {
+            panel_drive.set_focused_index(ctx);
         });
         ctx.notify();
     }
@@ -12073,8 +12073,8 @@ impl Workspace {
         self.current_workspace_state.is_workflow_modal_open
     }
 
-    pub fn is_cute_drive_open(&self) -> bool {
-        self.current_workspace_state.is_cute_drive_open
+    pub fn is_panel_drive_open(&self) -> bool {
+        self.current_workspace_state.is_panel_drive_open
     }
 
     pub fn is_left_panel_open(&self, ctx: &AppContext) -> bool {
@@ -12105,9 +12105,9 @@ impl Workspace {
             SettingsViewEvent::CheckForUpdate => {
                 self.manual_check_for_update(ctx);
             }
-            SettingsViewEvent::OpenCuteDrive => {
+            SettingsViewEvent::OpenPanelDrive => {
                 self.close_all_overlays(ctx);
-                self.open_or_toggle_cute_drive(
+                self.open_or_toggle_panel_drive(
                     false, /* toggle */
                     false, /* explicit_user_action */
                     ctx,
@@ -12253,7 +12253,7 @@ impl Workspace {
                 .active_session()
                 .as_ref(ctx)
                 .current_working_directory_location(ctx);
-            if let Some(cute_util::local_or_remote_path::LocalOrRemotePath::Local(repo_path)) = cwd
+            if let Some(panel_util::local_or_remote_path::LocalOrRemotePath::Local(repo_path)) = cwd
             {
                 let current_branch = crate::util::git::detect_current_branch_sync(&repo_path);
                 let branches = self.load_branches_for_repo(&repo_path, ctx);
@@ -12647,7 +12647,7 @@ impl Workspace {
                 .as_ref(ctx)
                 .current_working_directory_location(ctx);
 
-            if let Some(cute_util::local_or_remote_path::LocalOrRemotePath::Local(repo_path)) = cwd
+            if let Some(panel_util::local_or_remote_path::LocalOrRemotePath::Local(repo_path)) = cwd
             {
                 // Execute git checkout command with timeout
                 let output = crate::util::git::run_command_sync_with_timeout(
@@ -12739,7 +12739,7 @@ impl Workspace {
                 .as_ref(ctx)
                 .current_working_directory_location(ctx);
 
-            if let Some(cute_util::local_or_remote_path::LocalOrRemotePath::Local(repo_path)) = cwd
+            if let Some(panel_util::local_or_remote_path::LocalOrRemotePath::Local(repo_path)) = cwd
             {
                 // 先获取当前分支名，用于显示详细的合并方向
                 let current_branch_output = crate::util::git::run_command_sync_with_timeout(
@@ -12825,7 +12825,7 @@ impl Workspace {
                 .as_ref(ctx)
                 .current_working_directory_location(ctx);
 
-            if let Some(cute_util::local_or_remote_path::LocalOrRemotePath::Local(repo_path)) = cwd
+            if let Some(panel_util::local_or_remote_path::LocalOrRemotePath::Local(repo_path)) = cwd
             {
                 let window_id = ctx.window_id();
 
@@ -12915,7 +12915,7 @@ impl Workspace {
                 .as_ref(ctx)
                 .current_working_directory_location(ctx);
 
-            if let Some(cute_util::local_or_remote_path::LocalOrRemotePath::Local(repo_path)) = cwd
+            if let Some(panel_util::local_or_remote_path::LocalOrRemotePath::Local(repo_path)) = cwd
             {
                 // 解析 base_ref，支持 "base:branch_name" 格式
                 let (actual_base, new_branch_name) = if let Some(colon_pos) = base_ref.find(':') {
@@ -13081,7 +13081,7 @@ impl Workspace {
                 .as_ref(ctx)
                 .current_working_directory_location(ctx);
 
-            if let Some(cute_util::local_or_remote_path::LocalOrRemotePath::Local(repo_path)) = cwd
+            if let Some(panel_util::local_or_remote_path::LocalOrRemotePath::Local(repo_path)) = cwd
             {
                 // Get commit info with timeout
                 let output = crate::util::git::run_command_sync_with_timeout(
@@ -13144,7 +13144,7 @@ impl Workspace {
                 .as_ref(ctx)
                 .current_working_directory_location(ctx);
 
-            if let Some(cute_util::local_or_remote_path::LocalOrRemotePath::Local(repo_path)) = cwd
+            if let Some(panel_util::local_or_remote_path::LocalOrRemotePath::Local(repo_path)) = cwd
             {
                 // Execute git reset --hard with timeout
                 let output = crate::util::git::run_command_sync_with_timeout(
@@ -13202,7 +13202,7 @@ impl Workspace {
                 .as_ref(ctx)
                 .current_working_directory_location(ctx);
 
-            if let Some(cute_util::local_or_remote_path::LocalOrRemotePath::Local(repo_path)) = cwd
+            if let Some(panel_util::local_or_remote_path::LocalOrRemotePath::Local(repo_path)) = cwd
             {
                 let output = crate::util::git::run_command_sync_with_timeout(
                     "git",
@@ -13262,13 +13262,13 @@ impl Workspace {
                 .as_ref(ctx)
                 .current_working_directory_location(ctx);
 
-            if let Some(cute_util::local_or_remote_path::LocalOrRemotePath::Local(repo_path)) = cwd
+            if let Some(panel_util::local_or_remote_path::LocalOrRemotePath::Local(repo_path)) = cwd
             {
                 let full_path = repo_path.join(&file_path);
 
-                // 在 Cute 内部编辑器中打开文件（支持 js 等代码文件）
+                // 在 Panel 内部编辑器中打开文件（支持 js 等代码文件）
                 let code_source = CodeSource::FileTree {
-                    location: cute_util::local_or_remote_path::LocalOrRemotePath::Local(
+                    location: panel_util::local_or_remote_path::LocalOrRemotePath::Local(
                         full_path.clone(),
                     ),
                 };
@@ -13303,7 +13303,7 @@ impl Workspace {
                 .as_ref(ctx)
                 .current_working_directory_location(ctx);
 
-            if let Some(cute_util::local_or_remote_path::LocalOrRemotePath::Local(repo_path)) = cwd
+            if let Some(panel_util::local_or_remote_path::LocalOrRemotePath::Local(repo_path)) = cwd
             {
                 // Get detailed file history with timeout
                 let output = crate::util::git::run_command_sync_with_timeout(
@@ -14010,7 +14010,7 @@ impl Workspace {
     /// Opens the workspace-level blocking modal for creating a new managed
     /// auth secret. Persists the new secret on success and dismisses the
     /// modal; cards adopt it via `HarnessAvailabilityEvent::AuthSecretCreated`.
-    /// 【Cute定制】彻底禁用密钥弹框，不再弹出需要配置API密钥的提示
+    /// 【Panel定制】彻底禁用密钥弹框，不再弹出需要配置API密钥的提示
     fn show_create_auth_secret_modal(&mut self, _harness: Harness, _ctx: &mut ViewContext<Self>) {
         // 不显示弹框，直接返回
         // 用户可以在设置中自行配置API密钥
@@ -14029,7 +14029,7 @@ impl Workspace {
             pane_group::Event::AppStateChanged => {
                 ctx.dispatch_global_action("workspace:save_app", ());
                 self.refresh_working_directories_for_pane_group(&pane_group, ctx);
-                // Cute: 禁用云端资源中心
+                // Panel: 禁用云端资源中心
                 // self.update_resource_center_action_target(ctx);
                 self.update_active_session(ctx);
 
@@ -14155,7 +14155,7 @@ impl Workspace {
             pane_group::Event::OpenCloudWorkflowForEdit(workflow_id) => self
                 .open_workflow_with_existing(
                     *workflow_id,
-                    &OpenCuteDriveObjectSettings::default(),
+                    &OpenPanelDriveObjectSettings::default(),
                     ctx,
                 ),
             pane_group::Event::OpenWorkflowModalWithTemporary(workflow) => {
@@ -14192,11 +14192,11 @@ impl Workspace {
                 );
             }
             #[cfg_attr(not(feature = "local_fs"), allow(unused_variables))]
-            pane_group::Event::OpenFileInCute { path, session } => {
+            pane_group::Event::OpenFileInPanel { path, session } => {
                 #[cfg(feature = "local_fs")]
                 {
                     let layout = *EditorSettings::as_ref(ctx).open_file_layout.value();
-                    // Cute: Use open_code instead of open_file_notebook (notebook was a cloud feature)
+                    // Panel: Use open_code instead of open_file_notebook (notebook was a cloud feature)
                     if let LocalOrRemotePath::Local(local_path) = path {
                         let code_source = CodeSource::Link {
                             path: local_path.clone(),
@@ -14214,11 +14214,11 @@ impl Workspace {
             } => {
                 self.move_to_drive_space(cloud_object_type_and_id.clone(), *space, ctx);
             }
-            pane_group::Event::OpenCuteDriveLink {
-                open_cute_drive_args,
+            pane_group::Event::OpenPanelDriveLink {
+                open_panel_drive_args,
             } => {
                 let object_found = CloudModel::as_ref(ctx)
-                    .get_by_uid(&open_cute_drive_args.server_id.uid())
+                    .get_by_uid(&open_panel_drive_args.server_id.uid())
                     .is_some();
 
                 if !object_found {
@@ -14232,42 +14232,42 @@ impl Workspace {
                     return;
                 }
 
-                let server_id = open_cute_drive_args.server_id;
-                match open_cute_drive_args.object_type {
+                let server_id = open_panel_drive_args.server_id;
+                match open_panel_drive_args.object_type {
                     ObjectType::Notebook => self.open_notebook(
                         &NotebookSource::Existing(SyncId::ServerId(server_id)),
-                        &open_cute_drive_args.settings,
+                        &open_panel_drive_args.settings,
                         ctx,
                         true,
                     ),
-                    ObjectType::Workflow => self.view_in_and_focus_cute_drive(
-                        CuteDriveItemId::Object(CloudObjectTypeAndId::Workflow(SyncId::ServerId(
+                    ObjectType::Workflow => self.view_in_and_focus_panel_drive(
+                        PanelDriveItemId::Object(CloudObjectTypeAndId::Workflow(SyncId::ServerId(
                             server_id,
                         ))),
                         ctx,
                     ),
                     ObjectType::GenericStringObject(GenericStringObjectFormat::Json(
                         JsonObjectType::EnvVarCollection,
-                    )) => self.view_in_and_focus_cute_drive(
-                        CuteDriveItemId::Object(CloudObjectTypeAndId::from_generic_string_object(
+                    )) => self.view_in_and_focus_panel_drive(
+                        PanelDriveItemId::Object(CloudObjectTypeAndId::from_generic_string_object(
                             GenericStringObjectFormat::Json(JsonObjectType::EnvVarCollection),
                             SyncId::ServerId(server_id),
                         )),
                         ctx,
                     ),
-                    ObjectType::Folder => self.view_in_and_focus_cute_drive(
-                        CuteDriveItemId::Object(CloudObjectTypeAndId::Folder(SyncId::ServerId(
+                    ObjectType::Folder => self.view_in_and_focus_panel_drive(
+                        PanelDriveItemId::Object(CloudObjectTypeAndId::Folder(SyncId::ServerId(
                             server_id,
                         ))),
                         ctx,
                     ),
                     _ => {
-                        log::warn!("Attempted to open an unsupported Cute Drive link")
+                        log::warn!("Attempted to open an unsupported Panel Drive link")
                     }
                 }
             }
             #[cfg(feature = "local_fs")]
-            pane_group::Event::OpenCodeInCute {
+            pane_group::Event::OpenCodeInPanel {
                 source,
                 layout,
                 line_col,
@@ -14275,7 +14275,7 @@ impl Workspace {
                 self.open_code(source.clone(), *layout, *line_col, false, &[], ctx);
             }
             #[cfg(feature = "local_fs")]
-            pane_group::Event::PreviewCodeInCute { source } => {
+            pane_group::Event::PreviewCodeInPanel { source } => {
                 self.open_code(
                     source.clone(),
                     EditorLayout::SplitPane, // preview always uses split pane
@@ -14417,7 +14417,7 @@ impl Workspace {
 
                     if let Some(workflow_id) = active_workflow_id {
                         self.set_selected_object(
-                            Some(CuteDriveItemId::Object(
+                            Some(PanelDriveItemId::Object(
                                 CloudObjectTypeAndId::from_id_and_type(
                                     workflow_id,
                                     ObjectType::Workflow,
@@ -14440,7 +14440,7 @@ impl Workspace {
 
                     if let Some(notebook_id) = notebook_id {
                         self.set_selected_object(
-                            Some(CuteDriveItemId::Object(
+                            Some(PanelDriveItemId::Object(
                                 CloudObjectTypeAndId::from_id_and_type(
                                     notebook_id,
                                     ObjectType::Notebook,
@@ -14462,7 +14462,7 @@ impl Workspace {
 
                     if let Some(env_var_collection_id) = env_var_collection_id {
                         self.set_selected_object(
-                            Some(CuteDriveItemId::Object(
+                            Some(PanelDriveItemId::Object(
                                 CloudObjectTypeAndId::from_generic_string_object(
                                     GenericStringObjectFormat::Json(
                                         crate::local_storage_types::JsonObjectType::EnvVarCollection,
@@ -14482,7 +14482,7 @@ impl Workspace {
                     let workflow_id = workflow_pane.get_view(ctx).as_ref(ctx).workflow_id();
 
                     self.set_selected_object(
-                        Some(CuteDriveItemId::Object(
+                        Some(PanelDriveItemId::Object(
                             CloudObjectTypeAndId::from_id_and_type(
                                 workflow_id,
                                 ObjectType::Workflow,
@@ -14496,7 +14496,7 @@ impl Workspace {
                 else if let Some(_ai_fact_pane) =
                     pane_group.ai_fact_pane_by_pane_id(focused_pane_id)
                 {
-                    self.set_selected_object(Some(CuteDriveItemId::AIFactCollection), ctx);
+                    self.set_selected_object(Some(PanelDriveItemId::AIFactCollection), ctx);
                     active_object_open_in_pane = true;
                 }
 
@@ -14827,8 +14827,8 @@ impl Workspace {
                 ctx.notify();
             }
             pane_group::Event::ClearHoveredTabIndex => self.hovered_tab_index = None,
-            pane_group::Event::OpenCuteDriveObjectInPane(uid) => {
-                self.open_cute_drive_object_in_new_pane(uid, ctx);
+            pane_group::Event::OpenPanelDriveObjectInPane(uid) => {
+                self.open_panel_drive_object_in_new_pane(uid, ctx);
             }
             pane_group::Event::OpenSuggestedAgentModeWorkflowModal { workflow_and_id } => {
                 self.open_suggested_agent_mode_workflow_modal(workflow_and_id, ctx);
@@ -15016,7 +15016,7 @@ impl Workspace {
                     self.left_panel_view
                         .read(ctx, |left_panel, _| match target_view {
                             LeftPanelTargetView::FileTree => left_panel.is_file_tree_active(),
-                            LeftPanelTargetView::CuteDrive => false,
+                            LeftPanelTargetView::PanelDrive => false,
                         });
 
                 if self.active_tab_pane_group().as_ref(ctx).left_panel_open && is_target_active {
@@ -15031,7 +15031,7 @@ impl Workspace {
                     self.left_panel_view.update(ctx, |left_panel, ctx| {
                         let action = match target_view {
                             LeftPanelTargetView::FileTree => LeftPanelAction::ProjectExplorer,
-                            LeftPanelTargetView::CuteDrive => LeftPanelAction::ProjectExplorer,
+                            LeftPanelTargetView::PanelDrive => LeftPanelAction::ProjectExplorer,
                         };
                         left_panel.handle_action_with_force_open(&action, *force_open, ctx);
                     });
@@ -15271,7 +15271,7 @@ impl Workspace {
 
             let ai_execution_context = session_context
                 .as_ref()
-                .map(|session_context| CuteAiExecutionContext::new(&session_context.session));
+                .map(|session_context| PanelAiExecutionContext::new(&session_context.session));
 
             let menu_positioning = active_input_handle
                 .as_ref()
@@ -15356,7 +15356,7 @@ impl Workspace {
     }
 
     /// Insert the given command that should open a subshell. And set a flag that we should
-    /// automatically bootstrap AKA "cuteify" that subshell if we support it. No-op if there is
+    /// automatically bootstrap AKA "panelify" that subshell if we support it. No-op if there is
     /// no active terminal session.
     pub fn insert_subshell_command_and_bootstrap_if_supported(
         &mut self,
@@ -15513,8 +15513,8 @@ impl Workspace {
         }
     }
 
-    /// Cute: DrivePanel disabled - handle_cute_drive_event is a no-op
-    fn handle_cute_drive_event(&mut self, _event: &DrivePanelEvent, _ctx: &mut ViewContext<Self>) {
+    /// Panel: DrivePanel disabled - handle_panel_drive_event is a no-op
+    fn handle_panel_drive_event(&mut self, _event: &DrivePanelEvent, _ctx: &mut ViewContext<Self>) {
         // DrivePanel is disabled in local mode
     }
 
@@ -15575,7 +15575,7 @@ impl Workspace {
         ctx.focus_self();
         ctx.notify();
         self.set_selected_object(
-            Some(CuteDriveItemId::Object(workflow.cloud_object_type_and_id())),
+            Some(PanelDriveItemId::Object(workflow.cloud_object_type_and_id())),
             ctx,
         );
     }
@@ -15897,7 +15897,7 @@ impl Workspace {
                             ctx.notify();
                         });
                     }
-                    TranslateUsingCuteAI => {
+                    TranslateUsingPanelAI => {
                         active_input_handle.update(ctx, |input, ctx| {
                             let content = format!("# {query}");
                             input.focus_input_box(ctx);
@@ -15910,7 +15910,7 @@ impl Workspace {
                     AcceptNotebook(sync_id) => {
                         self.open_notebook(
                             &NotebookSource::Existing(*sync_id),
-                            &OpenCuteDriveObjectSettings::default(),
+                            &OpenPanelDriveObjectSettings::default(),
                             ctx,
                             true,
                         );
@@ -15922,7 +15922,7 @@ impl Workspace {
                             ctx,
                         );
                     }
-                    OpenCuteAI => {
+                    OpenPanelAI => {
                         if !AISettings::as_ref(ctx).is_any_ai_enabled(ctx) {
                             return;
                         }
@@ -16369,15 +16369,15 @@ impl Workspace {
         });
     }
 
-    fn set_selected_object(&mut self, id: Option<CuteDriveItemId>, ctx: &mut ViewContext<Self>) {
-        // Set Cute drive index selected state
-        self.update_cute_drive_view(ctx, |drive_panel, ctx| {
+    fn set_selected_object(&mut self, id: Option<PanelDriveItemId>, ctx: &mut ViewContext<Self>) {
+        // Set Panel drive index selected state
+        self.update_panel_drive_view(ctx, |drive_panel, ctx| {
             drive_panel.set_selected_object(id.clone(), ctx);
         });
         // If WD open, show the highlighted object (force expand necessary ancestors)
-        if self.current_workspace_state.is_cute_drive_open {
+        if self.current_workspace_state.is_panel_drive_open {
             if let Some(id) = id {
-                self.view_in_cute_drive(id, ctx);
+                self.view_in_panel_drive(id, ctx);
                 ctx.notify();
             }
         }
@@ -16515,15 +16515,15 @@ impl Workspace {
                 let command = code.trim().to_string();
                 let args_state =
                     ArgumentsState::for_command_workflow(&Default::default(), command.clone());
-                let workflow = Workflow::new("Command from Cute AI", command)
+                let workflow = Workflow::new("Command from Panel AI", command)
                     .with_arguments(args_state.arguments);
                 self.run_workflow_in_active_input(
                     &WorkflowType::AIGenerated {
                         workflow,
-                        origin: AIWorkflowOrigin::LegacyCuteAI,
+                        origin: AIWorkflowOrigin::LegacyPanelAI,
                     },
-                    WorkflowSource::CuteAI,
-                    WorkflowSelectionSource::CuteAI,
+                    WorkflowSource::PanelAI,
+                    WorkflowSelectionSource::PanelAI,
                     None,
                     TerminalSessionFallbackBehavior::default(),
                     ctx,
@@ -16845,7 +16845,7 @@ impl Workspace {
     fn open_workflow_with_existing(
         &mut self,
         workflow_id: SyncId,
-        settings: &OpenCuteDriveObjectSettings,
+        settings: &OpenPanelDriveObjectSettings,
         ctx: &mut ViewContext<Self>,
     ) {
         let source = WorkflowOpenSource::Existing(workflow_id);
@@ -16866,7 +16866,7 @@ impl Workspace {
         // };
         // self.open_workflow_in_pane(
         //     &source,
-        //     &OpenCuteDriveObjectSettings::default(),
+        //     &OpenPanelDriveObjectSettings::default(),
         //     WorkflowViewMode::Create,
         //     ctx,
         // );
@@ -16889,7 +16889,7 @@ impl Workspace {
         // };
         // self.open_workflow_in_pane(
         //     &source,
-        //     &OpenCuteDriveObjectSettings::default(),
+        //     &OpenPanelDriveObjectSettings::default(),
         //     WorkflowViewMode::Create,
         //     ctx,
         // );
@@ -16909,7 +16909,7 @@ impl Workspace {
             .with_child(
                 Container::new(
                     ConstrainedBox::new(
-                        CuteUiIcon::new(icons::Icon::AiAssistant.into(), *AI_ASSISTANT_LOGO_COLOR)
+                        PanelUiIcon::new(icons::Icon::AiAssistant.into(), *AI_ASSISTANT_LOGO_COLOR)
                             .finish(),
                     )
                     .with_width(16.)
@@ -16922,7 +16922,7 @@ impl Workspace {
             .with_child(
                 Text::new_inline(AI_ASSISTANT_FEATURE_NAME, appearance.ui_font_family(), 14.)
                     .with_style(Properties {
-                        weight: cuteui::fonts::Weight::Bold,
+                        weight: panelui::fonts::Weight::Bold,
                         ..Default::default()
                     })
                     .finish(),
@@ -16956,7 +16956,7 @@ impl Workspace {
         let body = appearance
             .ui_builder()
             .wrappable_text(
-                "Ask Cute AI to explain errors, suggest commands or write scripts.".to_owned(),
+                "Ask Panel AI to explain errors, suggest commands or write scripts.".to_owned(),
                 true,
             )
             .with_style(UiComponentStyles {
@@ -17250,7 +17250,7 @@ impl Workspace {
         };
 
         // Build the button content: Settings icon (会话设置)
-        let icon = ConstrainedBox::new(icons::Icon::Settings.to_cuteui_icon(font_color).finish())
+        let icon = ConstrainedBox::new(icons::Icon::Settings.to_panelui_icon(font_color).finish())
             .with_width(16.)
             .with_height(16.)
             .finish();
@@ -17390,7 +17390,7 @@ impl Workspace {
                     .with_spacing(10.)
                     .with_child(
                         ConstrainedBox::new(
-                            icons::Icon::Search.to_cuteui_icon(text_color).finish(),
+                            icons::Icon::Search.to_panelui_icon(text_color).finish(),
                         )
                         .with_width(16.)
                         .with_height(16.)
@@ -17453,7 +17453,7 @@ impl Workspace {
             .is_user_web_anonymous_user()
             .unwrap_or_default();
 
-        // Simplified mode for viewing Cute Drive objects, shared sessions, or conversation transcripts on WASM
+        // Simplified mode for viewing Panel Drive objects, shared sessions, or conversation transcripts on WASM
         #[cfg(target_family = "wasm")]
         if let Some(content_type) = self.get_simplified_wasm_tab_bar_content(ctx) {
             // Use MainAxisAlignment::SpaceBetween and expand to fill width
@@ -17462,11 +17462,11 @@ impl Workspace {
                 .with_main_axis_size(MainAxisSize::Max);
             let bg_color = blended_colors::neutral_1(appearance.theme());
 
-            // Left: Cute logo - clickable to link to localhost
-            let cute_logo = Hoverable::new(self.mouse_states.cute_logo.clone(), |_state| {
+            // Left: Panel logo - clickable to link to localhost
+            let panel_logo = Hoverable::new(self.mouse_states.panel_logo.clone(), |_state| {
                 ConstrainedBox::new(
-                    cute_core::ui::Icon::Cute
-                        .to_cuteui_icon(appearance.theme().foreground())
+                    panel_core::ui::Icon::Panel
+                        .to_panelui_icon(appearance.theme().foreground())
                         .finish(),
                 )
                 .with_height(24.)
@@ -17480,9 +17480,9 @@ impl Workspace {
             })
             .with_cursor(Cursor::PointingHand)
             .finish();
-            tab_bar.add_child(cute_logo);
+            tab_bar.add_child(panel_logo);
 
-            // Right: Info button + "View all cloud runs" button (for ambient agent sessions) + "Open in Cute" button
+            // Right: Info button + "View all cloud runs" button (for ambient agent sessions) + "Open in Panel" button
             let mut right_row = Flex::row()
                 .with_cross_axis_alignment(CrossAxisAlignment::Center)
                 .with_main_axis_size(MainAxisSize::Min);
@@ -17491,12 +17491,12 @@ impl Workspace {
             let task_id = match content_type {
                 SimplifiedWasmTabBarContent::ConversationTranscript { task_id }
                 | SimplifiedWasmTabBarContent::SharedSession { task_id } => task_id,
-                SimplifiedWasmTabBarContent::CuteDriveObject => None,
+                SimplifiedWasmTabBarContent::PanelDriveObject => None,
             };
 
             // Show info button for conversation transcripts and shared sessions (if there's content to display)
             let should_show_info_button =
-                !matches!(content_type, SimplifiedWasmTabBarContent::CuteDriveObject)
+                !matches!(content_type, SimplifiedWasmTabBarContent::PanelDriveObject)
                     && self
                         .active_tab_pane_group()
                         .as_ref(ctx)
@@ -17522,9 +17522,9 @@ impl Workspace {
                 }
             }
 
-            // Hide "Open in Cute" button on mobile devices
-            if !cuteui::platform::wasm::is_mobile_device() {
-                right_row.add_child(ChildView::new(&self.open_in_cute_button).finish());
+            // Hide "Open in Panel" button on mobile devices
+            if !panelui::platform::wasm::is_mobile_device() {
+                right_row.add_child(ChildView::new(&self.open_in_panel_button).finish());
             }
             tab_bar.add_child(right_row.finish());
 
@@ -17912,7 +17912,7 @@ impl Workspace {
             target.add_child(
                 Container::new(
                     SavePosition::new(
-                        self.render_legacy_cute_ai_entrypoint_button(appearance),
+                        self.render_legacy_panel_ai_entrypoint_button(appearance),
                         AI_ASSISTANT_BUTTON_ID,
                     )
                     .finish(),
@@ -17922,10 +17922,10 @@ impl Workspace {
             );
         }
 
-        // Cute: Removed avatar/settings button from tab bar
+        // Panel: Removed avatar/settings button from tab bar
 
         // if self.auth_state.is_anonymous_or_logged_out()
-        //     && !FeatureFlag::OpenCuteNewSettingsModes.is_enabled()
+        //     && !FeatureFlag::OpenPanelNewSettingsModes.is_enabled()
         // {
         //     if is_web_anonymous_user {
         //         target.add_child(
@@ -18333,7 +18333,7 @@ impl Workspace {
         let icon = ConstrainedBox::new(
             Container::new(
                 icons::Icon::CloudOffline
-                    .to_cuteui_icon(appearance.theme().foreground())
+                    .to_panelui_icon(appearance.theme().foreground())
                     .finish(),
             )
             .with_uniform_padding(3.)
@@ -18363,7 +18363,7 @@ impl Workspace {
         Align::new(hoverable.finish()).finish()
     }
 
-    fn render_legacy_cute_ai_entrypoint_button(&self, appearance: &Appearance) -> Box<dyn Element> {
+    fn render_legacy_panel_ai_entrypoint_button(&self, appearance: &Appearance) -> Box<dyn Element> {
         let (icon, action, label) = (
             icons::Icon::AiAssistant,
             WorkspaceAction::ClickedAIAssistantIcon,
@@ -18687,7 +18687,7 @@ impl Workspace {
 
         // Left side: alert icon + bold heading + regular description, all inline.
         let icon =
-            ConstrainedBox::new(Icon::AlertCircle.to_cuteui_icon(text_color.into()).finish())
+            ConstrainedBox::new(Icon::AlertCircle.to_panelui_icon(text_color.into()).finish())
                 .with_width(16.)
                 .with_height(16.)
                 .finish();
@@ -18788,7 +18788,7 @@ impl Workspace {
                                     // `x-close.svg`), matching the Figma
                                     // design. `Icon::XCircle` wraps the x in
                                     // a circle which is not what we want.
-                                    Icon::X.to_cuteui_icon(text_color.into()).finish(),
+                                    Icon::X.to_panelui_icon(text_color.into()).finish(),
                                 )
                                 .with_width(16.)
                                 .with_height(16.)
@@ -18851,7 +18851,7 @@ impl Workspace {
             if let Some(icon) = icon {
                 row.add_child(
                     Container::new(
-                        ConstrainedBox::new(icon.to_cuteui_icon(text_color.into()).finish())
+                        ConstrainedBox::new(icon.to_panelui_icon(text_color.into()).finish())
                             .with_width(14.)
                             .with_height(14.)
                             .finish(),
@@ -19087,7 +19087,7 @@ impl Workspace {
         }
 
         #[cfg(target_family = "wasm")]
-        if !cuteui::platform::wasm::is_mobile_device()
+        if !panelui::platform::wasm::is_mobile_device()
             && self
                 .current_workspace_state
                 .is_transcript_details_panel_open
@@ -19166,7 +19166,7 @@ impl Workspace {
                 )
             }
             HeaderToolbarItemKind::ToolsPanel => {
-                if !pane_group.left_panel_open || cuteui::platform::is_mobile_device() {
+                if !pane_group.left_panel_open || panelui::platform::is_mobile_device() {
                     return None;
                 }
                 Some(ChildView::new(&self.left_panel_view).finish())
@@ -19275,7 +19275,7 @@ impl Workspace {
         let general_settings = GeneralSettings::as_ref(app);
         let theme_settings = ThemeSettings::as_ref(app);
         let ssh_settings = SshSettings::as_ref(app);
-        let cuteify_settings = CuteifySettings::as_ref(app);
+        let panelify_settings = PanelifySettings::as_ref(app);
         let terminal_settings = TerminalSettings::as_ref(app);
         let window_settings = WindowSettings::as_ref(app);
         let pane_settings = PaneSettings::as_ref(app);
@@ -19318,18 +19318,18 @@ impl Workspace {
             .value()
             .same_line_prompt_enabled()
         {
-            context.set.insert(flags::CUTE_SAME_LINE_PROMPT_FLAG);
+            context.set.insert(flags::PANEL_SAME_LINE_PROMPT_FLAG);
         }
 
         if *ssh_settings.enable_legacy_ssh_wrapper.value() {
             #[allow(deprecated)]
             context.set.insert(flags::LEGACY_SSH_WRAPPER_CONTEXT_FLAG);
         }
-        if *cuteify_settings.enable_ssh_cuteification.value() {
-            context.set.insert(flags::SSH_CUTEIFICATION_CONTEXT_FLAG);
+        if *panelify_settings.enable_ssh_panelification.value() {
+            context.set.insert(flags::SSH_PANELIFICATION_CONTEXT_FLAG);
         }
 
-        if *cuteify_settings.use_ssh_tmux_wrapper.value() {
+        if *panelify_settings.use_ssh_tmux_wrapper.value() {
             context.set.insert(flags::SSH_TMUX_WRAPPER_CONTEXT_FLAG);
         }
 
@@ -19813,7 +19813,7 @@ impl Workspace {
     fn process_updated_sync_state(&self, ctx: &mut ViewContext<Self>) {
         // If there is an active terminal, return a sync event that all
         // other synced terminals should apply to match it.
-        // If there is no active terminal (like when all Cute windows are
+        // If there is no active terminal (like when all Panel windows are
         // minimized), return an event to start syncing.
         let sync_event = self
             .active_tab_pane_group()
@@ -19887,7 +19887,7 @@ impl Workspace {
         log::info!("Sign-in redirect skipped in local version");
     }
 
-    // Cute: on_log_out removed - 本地版始终已登录，不需要登出。
+    // Panel: on_log_out removed - 本地版始终已登录，不需要登出。
 
     fn focus_build_plan_migration_modal(&mut self, ctx: &mut ViewContext<Self>) {
         ctx.focus(&self.build_plan_migration_modal);
@@ -19944,8 +19944,8 @@ impl Workspace {
                 entry_focus: GlobalSearchEntryFocus::Results,
             });
         }
-        // if CuteDriveSettings::is_cute_drive_enabled(ctx) {
-        //     views.push(ToolPanelView::CuteDrive);
+        // if PanelDriveSettings::is_panel_drive_enabled(ctx) {
+        //     views.push(ToolPanelView::PanelDrive);
         // }
         views
     }
@@ -19960,7 +19960,7 @@ impl Workspace {
         });
     }
 
-    /// Opens a given URL in the desktop Cute app if installed, or redirects to download page.
+    /// Opens a given URL in the desktop Panel app if installed, or redirects to download page.
     #[cfg(target_family = "wasm")]
     fn open_link_on_desktop(&mut self, url: &Url, ctx: &mut ViewContext<Self>) {
         use crate::settings::app_installation_detection::{
@@ -19983,7 +19983,7 @@ impl Workspace {
             // Many users' browser settings will block Local Network Access so this will end up redirecting to download page,
             // even if they have the app installed.
             let toast_message = format!(
-                "Have Cute installed but redirecting to download page?\nEnable Local Network Access in your browser."
+                "Have Panel installed but redirecting to download page?\nEnable Local Network Access in your browser."
             );
             self.toast_stack.update(ctx, |toast_stack, ctx| {
                 toast_stack.add_persistent_toast(DismissibleToast::default(toast_message), ctx)
@@ -20012,7 +20012,7 @@ impl TypedActionView for Workspace {
             WorkspaceAction::SetA11yVerbosityLevel(verbosity) => {
                 ActionAccessibilityContent::Custom(AccessibilityContent::new_without_help(
                     format!("{verbosity:?} accessibility announcements set"),
-                    CuteA11yRole::UserAction,
+                    PanelA11yRole::UserAction,
                 ))
             }
             _ => ActionAccessibilityContent::from_debug(),
@@ -20346,9 +20346,9 @@ impl TypedActionView for Workspace {
             }
             AutoupdateFailureLink => self.open_autoupdate_failure_link(ctx),
             ApplyUpdate => self.apply_update(ctx),
-            // Cute: LogOut variant removed - 本地版始终已登录
-            ExportAllCuteDriveObjects => {
-                self.export_all_cute_drive_objects(ctx);
+            // Panel: LogOut variant removed - 本地版始终已登录
+            ExportAllPanelDriveObjects => {
+                self.export_all_panel_drive_objects(ctx);
             }
             CopyVersion(version) => self.copy_version(version, ctx),
             DownloadNewVersion => self.download_new_version(ctx),
@@ -20430,9 +20430,9 @@ impl TypedActionView for Workspace {
                 self.finish_tab_rename(ctx);
                 self.current_workspace_state.is_tab_being_dragged = true;
             }
-            OpenCuteDrive => {
-                // if CuteDriveSettings::is_cute_drive_enabled(ctx) {
-                //     self.open_left_panel_view(&LeftPanelAction::CuteDrive, ctx);
+            OpenPanelDrive => {
+                // if PanelDriveSettings::is_panel_drive_enabled(ctx) {
+                //     self.open_left_panel_view(&LeftPanelAction::PanelDrive, ctx);
                 // }
             }
             ToggleLeftPanel => {
@@ -20447,9 +20447,9 @@ impl TypedActionView for Workspace {
                 let file_tree_active = self
                     .left_panel_view
                     .read(ctx, |lp, _| lp.is_file_tree_active());
-                // let cute_drive_active = self
+                // let panel_drive_active = self
                 //     .left_panel_view
-                //     .read(ctx, |lp, _| lp.is_cute_drive_active());
+                //     .read(ctx, |lp, _| lp.is_panel_drive_active());
 
                 self.toggle_left_panel(ctx);
 
@@ -20737,7 +20737,7 @@ impl TypedActionView for Workspace {
                 // Blocking is ok here only because this action is only registered in dev and local
                 // builds to aid in debugging and development.
                 let access_token =
-                    cuteui::r#async::block_on(self.server_api.get_or_refresh_access_token());
+                    panelui::r#async::block_on(self.server_api.get_or_refresh_access_token());
                 if let Ok(token) = access_token {
                     if let Some(bearer) = token.bearer_token() {
                         ctx.clipboard().write(ClipboardContent::plain_text(bearer));
@@ -20850,7 +20850,7 @@ impl TypedActionView for Workspace {
                 });
                 self.open_workflow_with_existing(
                     *workflow_id,
-                    &OpenCuteDriveObjectSettings::default(),
+                    &OpenPanelDriveObjectSettings::default(),
                     ctx,
                 );
             }
@@ -20919,13 +20919,13 @@ impl TypedActionView for Workspace {
             }
             FocusLeftPanel => self.focus_left_panel(ctx),
             FocusRightPanel => self.focus_right_panel(ctx),
-            ViewObjectInCuteDrive(item_id) => {
+            ViewObjectInPanelDrive(item_id) => {
                 // Focus newly created object in WD
-                self.view_in_and_focus_cute_drive(item_id.clone(), ctx);
+                self.view_in_and_focus_panel_drive(item_id.clone(), ctx);
             }
             UndoTrash(cloud_object_type_and_id) => {
-                self.update_cute_drive_view(ctx, |cute_drive, ctx| {
-                    cute_drive.undo_trash(cloud_object_type_and_id.clone(), ctx);
+                self.update_panel_drive_view(ctx, |panel_drive, ctx| {
+                    panel_drive.undo_trash(cloud_object_type_and_id.clone(), ctx);
                 });
             }
             TerminateApp => {
@@ -20944,8 +20944,8 @@ impl TypedActionView for Workspace {
                         workflow,
                         origin: AIWorkflowOrigin::AgentMode,
                     },
-                    WorkflowSource::CuteAI,
-                    WorkflowSelectionSource::CuteAI,
+                    WorkflowSource::PanelAI,
+                    WorkflowSelectionSource::PanelAI,
                     None,
                     TerminalSessionFallbackBehavior::default(),
                     ctx,
@@ -21153,7 +21153,7 @@ impl TypedActionView for Workspace {
             }
             OpenNotebook { id } => self.open_notebook(
                 &NotebookSource::Existing(*id),
-                &OpenCuteDriveObjectSettings::default(),
+                &OpenPanelDriveObjectSettings::default(),
                 ctx,
                 true,
             ),
@@ -21291,7 +21291,7 @@ impl TypedActionView for Workspace {
             //         };
             //         self.open_workflow_in_pane(
             //             &source,
-            //             &OpenCuteDriveObjectSettings::default(),
+            //             &OpenPanelDriveObjectSettings::default(),
             //             WorkflowViewMode::Create,
             //             ctx,
             //         );
@@ -21330,19 +21330,19 @@ impl TypedActionView for Workspace {
                 log::info!("Build plan migration modal dismissed state has been reset");
             }
             #[cfg(debug_assertions)]
-            InstallOpenCodeCutePlugin => {
-                let message = set_opencode_cute_plugin("github:cutedotdev/opencode-cute-internal");
+            InstallOpenCodePanelPlugin => {
+                let message = set_opencode_panel_plugin("github:paneldotdev/opencode-panel-internal");
                 self.toast_stack.update(ctx, |view, ctx| {
                     view.add_ephemeral_toast(DismissibleToast::default(message), ctx);
                 });
             }
             #[cfg(debug_assertions)]
-            UseLocalOpenCodeCutePlugin => {
+            UseLocalOpenCodePanelPlugin => {
                 let message = match dirs::home_dir() {
                     Some(home) => {
-                        let plugin_path = home.join("opencode-cute/src/index.ts");
+                        let plugin_path = home.join("opencode-panel/src/index.ts");
                         let entry = format!("file://{}", plugin_path.display());
-                        set_opencode_cute_plugin(&entry)
+                        set_opencode_panel_plugin(&entry)
                     }
                     None => "Failed to determine home directory".to_string(),
                 };
@@ -21358,7 +21358,7 @@ impl TypedActionView for Workspace {
                     .unwrap_or_default()
                     .as_secs();
                 let output_path = env::temp_dir()
-                    .join(format!("cute_sample_{timestamp}.txt"))
+                    .join(format!("panel_sample_{timestamp}.txt"))
                     .display()
                     .to_string();
 
@@ -21424,11 +21424,11 @@ impl TypedActionView for Workspace {
                     self.toggle_left_panel_view(&LeftPanelAction::ProjectExplorer, is_showing, ctx);
                 }
             }
-            ToggleCuteDrive => {
-                // if CuteDriveSettings::is_cute_drive_enabled(ctx) {
+            TogglePanelDrive => {
+                // if PanelDriveSettings::is_panel_drive_enabled(ctx) {
                 //     let is_showing =
-                //         self.left_panel_view.as_ref(ctx).active_view() == ToolPanelView::CuteDrive;
-                //     self.toggle_left_panel_view(&LeftPanelAction::CuteDrive, is_showing, ctx);
+                //         self.left_panel_view.as_ref(ctx).active_view() == ToolPanelView::PanelDrive;
+                //     self.toggle_left_panel_view(&LeftPanelAction::PanelDrive, is_showing, ctx);
                 // }
             }
             ToggleGlobalSearch => {
@@ -21676,7 +21676,7 @@ impl View for Workspace {
         self.sync_window_button_visibility(ctx);
     }
 
-    fn keymap_context(&self, app: &AppContext) -> cuteui::keymap::Context {
+    fn keymap_context(&self, app: &AppContext) -> panelui::keymap::Context {
         let mut context = Self::default_keymap_context();
 
         if NetworkStatus::as_ref(app).is_online() {
@@ -21738,7 +21738,7 @@ impl View for Workspace {
             }
         };
 
-        // Cute: CuteDrive disabled, ENABLE_CUTE_DRIVE flag never set
+        // Panel: PanelDrive disabled, ENABLE_PANEL_DRIVE flag never set
 
         if AISettings::as_ref(app).is_any_ai_enabled(app)
             && *AISettings::as_ref(app).show_conversation_history
@@ -21754,7 +21754,7 @@ impl View for Workspace {
         }
 
         if self.team_uid(app).is_some() {
-            context.set.insert("CuteDrive_BelongsToTeam");
+            context.set.insert("PanelDrive_BelongsToTeam");
         }
 
         // if self.auth_state.is_anonymous_or_logged_out() {
@@ -21781,8 +21781,8 @@ impl View for Workspace {
         }
 
         let default_terminal = DefaultTerminal::as_ref(app);
-        if default_terminal.is_cute_default() {
-            context.set.insert(flags::CUTE_IS_DEFAULT_TERMINAL);
+        if default_terminal.is_panel_default() {
+            context.set.insert(flags::PANEL_IS_DEFAULT_TERMINAL);
         }
 
         if FeatureFlag::DebugMode.is_enabled() {
@@ -21855,7 +21855,7 @@ impl View for Workspace {
 
         let tab_bar_mode = self.tab_bar_mode(app);
 
-        // For WASM simplified tab bar views (Cute Drive objects, shared sessions, conversation transcripts),
+        // For WASM simplified tab bar views (Panel Drive objects, shared sessions, conversation transcripts),
         // we render the tab bar outside of panels so that the details panel only affects content below the tab bar.
         cfg_if::cfg_if! {
             if #[cfg(target_family = "wasm")] {
@@ -21897,7 +21897,7 @@ impl View for Workspace {
         #[cfg(target_family = "wasm")]
         {
             let pane_group = self.active_tab_pane_group().as_ref(app);
-            if cuteui::platform::wasm::is_mobile_device() && pane_group.left_panel_open {
+            if panelui::platform::wasm::is_mobile_device() && pane_group.left_panel_open {
                 let scrim = Rect::new()
                     .with_background(Fill::Solid(ColorU::new(
                         0,
@@ -22001,7 +22001,7 @@ impl View for Workspace {
 
         // Transcript details panel overlay (right side, mobile only)
         #[cfg(target_family = "wasm")]
-        if cuteui::platform::wasm::is_mobile_device()
+        if panelui::platform::wasm::is_mobile_device()
             && self
                 .current_workspace_state
                 .is_transcript_details_panel_open
@@ -23708,8 +23708,8 @@ fn render_cross_window_ghost_chip(
     appearance: &Appearance,
     app: &AppContext,
 ) -> Box<dyn Element> {
-    use cuteui::elements::DropShadow;
-    // use crate::local_storage_types::SharedSessionActionSource; // Cute: 模块不存在
+    use panelui::elements::DropShadow;
+    // use crate::local_storage_types::SharedSessionActionSource; // Panel: 模块不存在
 
     let theme = appearance.theme();
 
@@ -23770,11 +23770,11 @@ fn compute_default_panel_widths(
     }
 }
 
-/// Idempotently sets the opencode-cute plugin entry in `~/.config/opencode/opencode.json`.
-/// Removes any existing opencode-cute plugin entries (both local file:// and github:) and adds
+/// Idempotently sets the opencode-panel plugin entry in `~/.config/opencode/opencode.json`.
+/// Removes any existing opencode-panel plugin entries (both local file:// and github:) and adds
 /// the given `new_entry`. Creates the config file with a default structure if it doesn't exist.
 #[cfg(debug_assertions)]
-fn set_opencode_cute_plugin(new_entry: &str) -> String {
+fn set_opencode_panel_plugin(new_entry: &str) -> String {
     let Some(home) = dirs::home_dir() else {
         return "Failed to determine home directory".to_string();
     };
@@ -23806,10 +23806,10 @@ fn set_opencode_cute_plugin(new_entry: &str) -> String {
         return "opencode.json has unexpected structure (plugin is not an array)".to_string();
     };
 
-    // Remove any existing opencode-cute entries
+    // Remove any existing opencode-panel entries
     plugins.retain(|entry| {
         let s = entry.as_str().unwrap_or("");
-        !s.contains("opencode-cute")
+        !s.contains("opencode-panel")
     });
 
     plugins.push(serde_json::Value::String(new_entry.to_string()));

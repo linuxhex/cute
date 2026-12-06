@@ -1,10 +1,10 @@
 use ai::skills::SkillProvider;
-use cute_core::ui::icons::Icon;
-use cuteui::elements::{
+use panel_core::ui::icons::Icon;
+use panelui::elements::{
     ConstrainedBox, Container, CrossAxisAlignment, Flex, Highlight, ParentElement, Shrinkable, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::{AppContext, Element, SingletonEntity};
+use panelui::fonts::{Properties, Weight};
+use panelui::{AppContext, Element, SingletonEntity};
 use fuzzy_match::FuzzyMatchResult;
 use ordered_float::OrderedFloat;
 
@@ -36,11 +36,11 @@ impl SearchItem for SkillSearchItem {
         let icon_color = highlight_state.icon_fill(appearance).into_solid();
 
         let icon_element = if let Some(override_icon) = self.icon_override {
-            override_icon.to_cuteui_icon(icon_color.into()).finish()
+            override_icon.to_panelui_icon(icon_color.into()).finish()
         } else {
             self.provider
                 .icon()
-                .to_cuteui_icon(self.provider.icon_fill(icon_color.into()))
+                .to_panelui_icon(self.provider.icon_fill(icon_color.into()))
                 .finish()
         };
 

@@ -2,9 +2,9 @@ use std::fmt::Write;
 use std::path::Path;
 
 use command::r#async::Command;
-use cute_core::channel::ChannelState;
-use cute_core::AppId;
-use cuteui::ApplicationBundleInfo;
+use panel_core::channel::ChannelState;
+use panel_core::AppId;
+use panelui::ApplicationBundleInfo;
 use instant::Instant;
 use objc2::rc::{autoreleasepool, Retained};
 use objc2_app_kit::NSWorkspace;
@@ -340,14 +340,14 @@ pub fn open_file_path_with_line_and_col(
         }
 
         // NSWorkspace's default-app routing can hand files to a sibling
-        // Cute channel (e.g. Stable handling files while Preview is running).
-        // When the resolved default is a different Cute, open with the
+        // Panel channel (e.g. Stable handling files while Preview is running).
+        // When the resolved default is a different Panel, open with the
         // running channel's bundle directly.
         let bundle_id = default_app_to_open_path(full_path);
         if let Some(bundle_id) = bundle_id.as_deref() {
             let current = ChannelState::app_id().to_string();
             if bundle_id != current
-                && is_cute_bundle(bundle_id)
+                && is_panel_bundle(bundle_id)
                 && open_with_bundle(&current, full_path)
             {
                 return;
@@ -357,9 +357,9 @@ pub fn open_file_path_with_line_and_col(
     ctx.open_file_path(full_path);
 }
 
-fn is_cute_bundle(bundle_id: &str) -> bool {
+fn is_panel_bundle(bundle_id: &str) -> bool {
     AppId::parse(bundle_id)
-        .map(|id| id.qualifier() == "dev" && id.organization() == "cute")
+        .map(|id| id.qualifier() == "dev" && id.organization() == "panel")
         .unwrap_or(false)
 }
 

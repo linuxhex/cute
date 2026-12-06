@@ -7,7 +7,7 @@
 //! Internally, [`Performer`] delegates to finer-grained methods for handling
 //! PTY output implemented by the [`Handler`] trait -- this could be printing to
 //! the terminal, executing actions as a result of CSI or OSC sequences,
-//! executing one of Cute's DCS hooks, etc. [`Handler`] should be implemented by
+//! executing one of Panel's DCS hooks, etc. [`Handler`] should be implemented by
 //! an app-level model that updates the terminal's state accordingly.
 mod ansi_c_decoder;
 mod dcs_hooks;
@@ -21,9 +21,9 @@ use std::{io, str};
 
 use ansi_c_decoder::*;
 use byte_unit::{Byte, Unit as ByteUnit};
-pub use cute_terminal::model::ansi::control_sequence_parameters::*;
-use cute_terminal::model::{KeyboardModes, KeyboardModesApplyBehavior};
-use cuteui::color::ColorU;
+pub use panel_terminal::model::ansi::control_sequence_parameters::*;
+use panel_terminal::model::{KeyboardModes, KeyboardModesApplyBehavior};
+use panelui::color::ColorU;
 pub use dcs_hooks::*;
 pub use handler::*;
 use hex;
@@ -49,18 +49,18 @@ use crate::terminal::model::tmux::parser::{
 use crate::terminal::model::tmux::{format_input, ControlModeEvent};
 use crate::{safe_debug, safe_error};
 
-/// Marks an OSC as one that is sent by Cute logic registered in the shell.
+/// Marks an OSC as one that is sent by Panel logic registered in the shell.
 ///
-/// 9277 spells out "CUTE" on a dialpad :).
-const CUTE_IN_BAND_GENERATOR_OSC_MARKER: &[u8] = b"9277";
-const CUTE_IN_BAND_GENERATOR_START_BYTE: &[u8] = b"A";
-const CUTE_IN_BAND_GENERATOR_END_BYTE: &[u8] = b"B";
+/// 9277 spells out "PANEL" on a dialpad :).
+const PANEL_IN_BAND_GENERATOR_OSC_MARKER: &[u8] = b"9277";
+const PANEL_IN_BAND_GENERATOR_START_BYTE: &[u8] = b"A";
+const PANEL_IN_BAND_GENERATOR_END_BYTE: &[u8] = b"B";
 
 /// Marks an OSC that is used for messages containing shell hooks.
-const CUTE_OSC_MARKER: &[u8] = b"9278";
+const PANEL_OSC_MARKER: &[u8] = b"9278";
 /// Marks an OSC that is used for resetting ConPTY's grid. This is useful for performing a series
-/// of checks ensuring that Cute's grids and ConPTY's grid are in sync.
-const CUTE_RESET_GRID_OSC_MARKER: &[u8] = b"9279";
+/// of checks ensuring that Panel's grids and ConPTY's grid are in sync.
+const PANEL_RESET_GRID_OSC_MARKER: &[u8] = b"9279";
 
 /// The amount of time a single synchronized update can take from the time the corresponding
 /// 'Set Mode' escape sequence is processed before a redraw is forced.
@@ -77,23 +77,23 @@ lazy_static! {
     static ref SYNC_OUTPUT_MAX_BUFFER_SIZE: Byte = Byte::from_u64_with_unit(2, ByteUnit::MiB).expect("Can create byte size for sync output max buffer size");
 }
 
-const CUTE_COMPLETIONS_OSC_MARKER: &[u8] = b"9280";
-const CUTE_COMPLETIONS_START_BYTE: &[u8] = b"A";
-const CUTE_COMPLETIONS_END_BYTE: &[u8] = b"B";
-const CUTE_COMPLETIONS_MATCH_RESULT_BYTE: &[u8] = b"C";
+const PANEL_COMPLETIONS_OSC_MARKER: &[u8] = b"9280";
+const PANEL_COMPLETIONS_START_BYTE: &[u8] = b"A";
+const PANEL_COMPLETIONS_END_BYTE: &[u8] = b"B";
+const PANEL_COMPLETIONS_MATCH_RESULT_BYTE: &[u8] = b"C";
 
 /// Denotes an OSC that sends metadata about the last match result.
 /// The sequence begins with `D?` followed by the field that should be updated.
 /// For example: `D?description'{OSC_PAYLOAD}` updates the description of the last match.
-const CUTE_COMPLETIONS_MATCH_UPDATE_METADATA: &[u8] = b"D?";
+const PANEL_COMPLETIONS_MATCH_UPDATE_METADATA: &[u8] = b"D?";
 
 /// Marks an OSC that tells the terminal that the shell is ready to receive
 /// the the string to run completions for.
-const CUTE_COMPLETIONS_PROMPT_BYTE: &[u8] = b"P";
+const PANEL_COMPLETIONS_PROMPT_BYTE: &[u8] = b"P";
 
-const CUTE_KV_START_BYTE: &[u8] = b"A";
-const CUTE_KV_ENTRY_BYTE: &[u8] = b"B";
-const CUTE_KV_END_BYTE: &[u8] = b"C";
+const PANEL_KV_START_BYTE: &[u8] = b"A";
+const PANEL_KV_ENTRY_BYTE: &[u8] = b"B";
+const PANEL_KV_END_BYTE: &[u8] = b"C";
 
 /// Parse colors in XParseColor format.
 #[allow(dead_code)]
@@ -273,7 +273,7 @@ struct TmuxControlModeState {
 /// to issue multiple updates to the state of the PTY without causing a redraw
 /// between each update.
 ///
-/// There are two mechanisms to prevent Cute from falling too behind:
+/// There are two mechanisms to prevent Panel from falling too behind:
 /// 1. a timeout. After [`SYNC_OUTPUT_MAX_TIMEOUT`] has elapsed, a redraw will be forced.
 /// 2. a max buffer limit. After [`SYNC_OUTPUT_MAX_BUFFER_SIZE`] bytes have been buffered,
 ///    a redraw will be forced.
@@ -665,16 +665,16 @@ impl<'a, H: Handler + 'a, W: io::Write> Performer<'a, H, W> {
             Ok(DProtoHook::Clear { value }) => self.handler.clear(value),
             Ok(DProtoHook::InitSubshell { value }) => self.handler.init_subshell(value),
             Ok(DProtoHook::InitSsh { value }) => self.handler.init_ssh(value),
-            Ok(DProtoHook::SourcedRcFileForCute { .. }) => {
-                // The SourcedRCFileForCute hook should only be emitted by the
+            Ok(DProtoHook::SourcedRcFileForPanel { .. }) => {
+                // The SourcedRCFileForPanel hook should only be emitted by the
                 // shell without hex encoding. The RC file snippet given to
                 // users is not hex-encoded for the sake of transparency and
                 // debugability.
-                log::error!("Received hex-encoded SourcedRcFileForCute escape sequence.");
+                log::error!("Received hex-encoded SourcedRcFileForPanel escape sequence.");
             }
             Ok(DProtoHook::FinishUpdate { value }) => self.handler.finish_update(value),
-            Ok(DProtoHook::RemoteCuteificationIsUnavailable { value }) => {
-                self.handler.remote_cuteification_is_unavailable(value)
+            Ok(DProtoHook::RemotePanelificationIsUnavailable { value }) => {
+                self.handler.remote_panelification_is_unavailable(value)
             }
             Ok(DProtoHook::SshTmuxInstaller { value }) => {
                 if let Ok(tmux_installation) = TmuxInstallationState::from_str(&value) {
@@ -696,7 +696,7 @@ impl<'a, H: Handler + 'a, W: io::Write> Performer<'a, H, W> {
     /// Calls the appropriate `ansi::Handler` function according to the given hook. This function
     /// assumes that the hook was never encoded.
     fn handle_unencoded_hook(&mut self, hook: Result<DProtoHook, serde_json::Error>) {
-        // Currently, only the `SourcedRcFileForCute`, `InitShell`, `InitSubshell`, and `InitSsh`
+        // Currently, only the `SourcedRcFileForPanel`, `InitShell`, `InitSubshell`, and `InitSsh`
         // DCS's may be emitted without hex-encoding -- other DCS hooks should be sent hex-encoded.
         // This is because we can guarantee that theses RC file hook don't contain non-ASCII chars
         // that might otherwise corrupt parsing of the PTY output (the same can't be said for the
@@ -706,17 +706,17 @@ impl<'a, H: Handler + 'a, W: io::Write> Performer<'a, H, W> {
             Ok(DProtoHook::InitSubshell { value }) => {
                 self.handler.init_subshell(value);
             }
-            Ok(DProtoHook::SourcedRcFileForCute { value }) => {
+            Ok(DProtoHook::SourcedRcFileForPanel { value }) => {
                 self.handler.sourced_rc_file(value);
             }
             Ok(DProtoHook::InitSsh { value }) => {
                 self.handler.init_ssh(value);
             }
             Ok(_) => {
-                log::error!("Received non hex-encoded hook that is not SourcedRcFileForCute");
+                log::error!("Received non hex-encoded hook that is not SourcedRcFileForPanel");
             }
             Err(err) => {
-                log::warn!("Received malformed SourcedRcFileForCute hook {err:#}");
+                log::warn!("Received malformed SourcedRcFileForPanel hook {err:#}");
             }
         }
     }
@@ -746,14 +746,14 @@ impl<'a, H: Handler + 'a, W: io::Write> Performer<'a, H, W> {
 
     fn handle_kv_marker(&mut self, params: &[&[u8]]) {
         match params.get(2) {
-            Some(&CUTE_KV_START_BYTE) => {
+            Some(&PANEL_KV_START_BYTE) => {
                 let Some(hook) = params.get(3).map(|data| String::from_utf8_lossy(data)) else {
                     log::error!("Start pending hook OSC did not contain shell hook");
                     return;
                 };
                 self.handler.start_receiving_hook(hook.into());
             }
-            Some(&CUTE_KV_END_BYTE) => {
+            Some(&PANEL_KV_END_BYTE) => {
                 let Some(pending_shell_hook) = self.handler.finish_receiving_hook() else {
                     return;
                 };
@@ -764,7 +764,7 @@ impl<'a, H: Handler + 'a, W: io::Write> Performer<'a, H, W> {
                 );
                 self.handle_decoded_hook(Ok(hook));
             }
-            Some(&CUTE_KV_ENTRY_BYTE) => {
+            Some(&PANEL_KV_ENTRY_BYTE) => {
                 let Some(key) = params.get(3) else {
                     log::error!("Pending hook update OSC did not contain key");
                     return;
@@ -1144,22 +1144,22 @@ where
                 }
             }
 
-            // Received a Cute OSC used for in-band generators.
-            CUTE_IN_BAND_GENERATOR_OSC_MARKER => match params.get(1) {
-                Some(&CUTE_IN_BAND_GENERATOR_START_BYTE) => {
-                    log::info!("Received a Cute OSC marker for starting in-band command output.");
+            // Received a Panel OSC used for in-band generators.
+            PANEL_IN_BAND_GENERATOR_OSC_MARKER => match params.get(1) {
+                Some(&PANEL_IN_BAND_GENERATOR_START_BYTE) => {
+                    log::info!("Received a Panel OSC marker for starting in-band command output.");
                     self.handler.start_in_band_command_output();
                 }
-                Some(&CUTE_IN_BAND_GENERATOR_END_BYTE) => {
+                Some(&PANEL_IN_BAND_GENERATOR_END_BYTE) => {
                     self.handler.end_in_band_command_output(true);
                 }
                 _ => {
-                    log::warn!("Received a Cute OSC marker missing required param.");
+                    log::warn!("Received a Panel OSC marker missing required param.");
                 }
             },
 
-            // Received a Cute OSC used for shell hooks.
-            CUTE_OSC_MARKER => {
+            // Received a Panel OSC used for shell hooks.
+            PANEL_OSC_MARKER => {
                 let Some(json_marker_char) = params
                     .get(1)
                     .map(|json_marker_bytes| String::from_utf8_lossy(json_marker_bytes))
@@ -1176,12 +1176,12 @@ where
                             .get(2)
                             .map(|osc_data| String::from_utf8_lossy(osc_data))
                         else {
-                            log::error!("Cute OSC marker did not contain payload");
+                            log::error!("Panel OSC marker did not contain payload");
                             return;
                         };
                         safe_debug!(
-                            safe: ("Received Cute OSC string for shell hook"),
-                            full: ("Received Cute OSC string for shell hook with JSON payload: {:?}", data_str)
+                            safe: ("Received Panel OSC string for shell hook"),
+                            full: ("Received Panel OSC string for shell hook with JSON payload: {:?}", data_str)
                         );
                         let decoded_data = hex::decode(&*data_str);
                         self.handle_decoded_data(decoded_data);
@@ -1192,12 +1192,12 @@ where
                             .get(2)
                             .map(|osc_data| String::from_utf8_lossy(osc_data))
                         else {
-                            log::error!("Cute OSC marker did not contain payload");
+                            log::error!("Panel OSC marker did not contain payload");
                             return;
                         };
                         safe_debug!(
-                            safe: ("Received Cute OSC string for shell hook"),
-                            full: ("Received Cute OSC string for shell hook with JSON payload: {:?}", data_str)
+                            safe: ("Received Panel OSC string for shell hook"),
+                            full: ("Received Panel OSC string for shell hook with JSON payload: {:?}", data_str)
                         );
                         let hook = serde_json::from_str::<DProtoHook>(&data_str);
                         self.handle_unencoded_hook(hook)
@@ -1209,35 +1209,35 @@ where
                 }
             }
 
-            CUTE_RESET_GRID_OSC_MARKER => {
-                log::debug!("Received Cute OSC string for reset grid");
+            PANEL_RESET_GRID_OSC_MARKER => {
+                log::debug!("Received Panel OSC string for reset grid");
                 self.handler.on_reset_grid();
             }
 
-            // Received a Cute OSC used for completions.
-            CUTE_COMPLETIONS_OSC_MARKER => match params.get(1) {
-                Some(&CUTE_COMPLETIONS_START_BYTE) => {
+            // Received a Panel OSC used for completions.
+            PANEL_COMPLETIONS_OSC_MARKER => match params.get(1) {
+                Some(&PANEL_COMPLETIONS_START_BYTE) => {
                     let Some(format) = params
                         .get(2)
                         .map(|osc_data| String::from_utf8_lossy(osc_data))
                         .and_then(|format| CompletionsShellData::from_format_type(&format))
                     else {
-                        log::warn!("Cute start completions OSC marker contained invalid format.");
+                        log::warn!("Panel start completions OSC marker contained invalid format.");
                         return;
                     };
                     self.handler.start_completions_output(format);
                 }
-                Some(&CUTE_COMPLETIONS_END_BYTE) => {
+                Some(&PANEL_COMPLETIONS_END_BYTE) => {
                     self.handler.end_completions_output();
                 }
-                Some(&CUTE_COMPLETIONS_MATCH_RESULT_BYTE) => {
+                Some(&PANEL_COMPLETIONS_MATCH_RESULT_BYTE) => {
                     // The payload for the OSC is contained in the third parameter.
                     let Some(data_str) = params
                         .get(2)
                         .map(|osc_data| String::from_utf8_lossy(osc_data))
                     else {
                         log::warn!(
-                            "Cute completions match result OSC marker did not contain payload"
+                            "Panel completions match result OSC marker did not contain payload"
                         );
                         return;
                     };
@@ -1247,7 +1247,7 @@ where
                     self.handler
                         .on_completion_result_received(shell_completion_result);
                 }
-                Some(bytes) if bytes.starts_with(CUTE_COMPLETIONS_MATCH_UPDATE_METADATA) => {
+                Some(bytes) if bytes.starts_with(PANEL_COMPLETIONS_MATCH_UPDATE_METADATA) => {
                     let Ok(parameter) = String::from_utf8(bytes.to_vec()) else {
                         log::warn!(
                             "Unable to convert update completions match parameter into a string"
@@ -1261,7 +1261,7 @@ where
                         .map(|osc_data| String::from_utf8_lossy(osc_data))
                     else {
                         log::warn!(
-                            "Cute completions match metadata OSC marker did not contain payload"
+                            "Panel completions match metadata OSC marker did not contain payload"
                         );
                         return;
                     };
@@ -1276,15 +1276,15 @@ where
                             );
                         }
                         _ => {
-                            log::warn!("Invalid Cute OSC marker parameter for completions match metadata: {parameter}");
+                            log::warn!("Invalid Panel OSC marker parameter for completions match metadata: {parameter}");
                         }
                     }
                 }
-                Some(&CUTE_COMPLETIONS_PROMPT_BYTE) => {
+                Some(&PANEL_COMPLETIONS_PROMPT_BYTE) => {
                     self.handler.send_completions_prompt();
                 }
                 _ => {
-                    log::warn!("Received a Cute OSC completions marker missing required param.");
+                    log::warn!("Received a Panel OSC completions marker missing required param.");
                 }
             },
 

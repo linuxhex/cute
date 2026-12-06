@@ -1,8 +1,8 @@
-use cuteui::elements::{
+use panelui::elements::{
     Border, ChildView, Container, CornerRadius, DropTarget, Element, Flex, Hoverable,
     ParentElement, Radius, SavePosition, Stack,
 };
-use cuteui::{AppContext, SingletonEntity};
+use panelui::{AppContext, SingletonEntity};
 use settings::Setting;
 
 use super::common::{

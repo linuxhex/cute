@@ -1,11 +1,11 @@
 use pathfinder_color::ColorU;
-use cuteui::elements::{
+use panelui::elements::{
     Align, Border, ConstrainedBox, Container, CornerRadius, Hoverable, Icon, ListIndentLevel,
     MouseStateHandle, Radius, Rect,
 };
-use cuteui::geometry::vector::vec2f;
-use cuteui::platform::Cursor;
-use cuteui::{AppContext, Element, SizeConstraint, WeakViewHandle};
+use panelui::geometry::vector::vec2f;
+use panelui::platform::Cursor;
+use panelui::{AppContext, Element, SizeConstraint, WeakViewHandle};
 
 use super::paint::RenderContext;
 use super::placeholder::{self, BlockPlaceholder};
@@ -106,8 +106,8 @@ impl RenderableBlock for RenderableTaskList {
     fn layout(
         &mut self,
         model: &RenderState,
-        ctx: &mut cuteui::LayoutContext,
-        app: &cuteui::AppContext,
+        ctx: &mut panelui::LayoutContext,
+        app: &panelui::AppContext,
     ) {
         self.task_list_icon.layout(
             SizeConstraint::strict(vec2f(self.icon_size, self.icon_size)),
@@ -136,7 +136,7 @@ impl RenderableBlock for RenderableTaskList {
             })
     }
 
-    fn paint(&mut self, model: &RenderState, ctx: &mut RenderContext, app: &cuteui::AppContext) {
+    fn paint(&mut self, model: &RenderState, ctx: &mut RenderContext, app: &panelui::AppContext) {
         let content = model.content();
         let task_list = extract_block!(self.viewport_item, content, (block, BlockItem::TaskList{ paragraph: inner, ..}) => block.task_list(inner));
         let text_styling = &model.styles().base_text;
@@ -168,8 +168,8 @@ impl RenderableBlock for RenderableTaskList {
     fn dispatch_event(
         &mut self,
         _model: &crate::render::model::RenderState,
-        event: &cuteui::event::DispatchedEvent,
-        ctx: &mut cuteui::EventContext,
+        event: &panelui::event::DispatchedEvent,
+        ctx: &mut panelui::EventContext,
         app: &AppContext,
     ) -> bool {
         self.task_list_icon.dispatch_event(event, ctx, app)

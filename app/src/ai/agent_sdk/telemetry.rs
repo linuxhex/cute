@@ -1,4 +1,4 @@
-use cute_core::telemetry::{EnablementState, TelemetryEvent, TelemetryEventDesc};
+use panel_core::telemetry::{EnablementState, TelemetryEvent, TelemetryEventDesc};
 use serde_json::{json, Value};
 use strum_macros::{EnumDiscriminants, EnumIter};
 
@@ -7,7 +7,7 @@ use crate::features::FeatureFlag;
 #[derive(Debug, EnumDiscriminants)]
 #[strum_discriminants(derive(EnumIter))]
 pub(super) enum CliTelemetryEvent {
-    /// Executing `cute agent run`
+    /// Executing `panel agent run`
     AgentRun {
         gui: bool,
         requested_mcp_servers: usize,
@@ -17,105 +17,105 @@ pub(super) enum CliTelemetryEvent {
         /// Which execution harness was selected (e.g. "oz", "claude").
         harness: String,
     },
-    /// Executing `cute agent run-ambient`
+    /// Executing `panel agent run-ambient`
     AgentRunAmbient,
-    /// Executing `cute agent profile list`
+    /// Executing `panel agent profile list`
     AgentProfileList,
-    /// Executing `cute agent list`
+    /// Executing `panel agent list`
     AgentList,
-    /// Executing `cute agent get`
+    /// Executing `panel agent get`
     AgentGet,
-    /// Executing `cute agent create`
+    /// Executing `panel agent create`
     AgentCreate,
-    /// Executing `cute agent update`
+    /// Executing `panel agent update`
     AgentUpdate,
-    /// Executing `cute agent delete`
+    /// Executing `panel agent delete`
     AgentDelete,
-    /// Executing `cute agent skills`
+    /// Executing `panel agent skills`
     AgentSkills,
-    /// Executing `cute environment list`
+    /// Executing `panel environment list`
     EnvironmentList,
-    /// Executing `cute environment create`
+    /// Executing `panel environment create`
     EnvironmentCreate,
-    /// Executing `cute environment delete`
+    /// Executing `panel environment delete`
     EnvironmentDelete,
-    /// Executing `cute environment update`
+    /// Executing `panel environment update`
     EnvironmentUpdate,
-    /// Executing `cute environment get`
+    /// Executing `panel environment get`
     EnvironmentGet,
-    /// Executing `cute environment image list`
+    /// Executing `panel environment image list`
     EnvironmentImageList,
-    /// Executing `cute mcp list`
+    /// Executing `panel mcp list`
     MCPList,
-    /// Executing `cute model list`
+    /// Executing `panel model list`
     ModelList,
-    /// Executing `cute task list`
+    /// Executing `panel task list`
     TaskList,
-    /// Executing `cute task get`
+    /// Executing `panel task get`
     TaskGet,
-    /// Executing `cute run conversation get`
+    /// Executing `panel run conversation get`
     ConversationGet,
-    /// Executing `cute run get <id> --conversation`
+    /// Executing `panel run get <id> --conversation`
     RunConversationGet,
-    /// Executing `cute run message watch`
+    /// Executing `panel run message watch`
     RunMessageWatch { harness: &'static str },
-    /// Executing `cute run message send`
+    /// Executing `panel run message send`
     RunMessageSend { harness: &'static str },
-    /// Executing `cute run message list`
+    /// Executing `panel run message list`
     RunMessageList { harness: &'static str },
-    /// Executing `cute run message read`
+    /// Executing `panel run message read`
     RunMessageRead { harness: &'static str },
-    /// Executing `cute run message mark-delivered`
+    /// Executing `panel run message mark-delivered`
     RunMessageMarkDelivered { harness: &'static str },
-    /// Executing `cute login`
+    /// Executing `panel login`
     Login,
-    /// Executing `cute logout`
+    /// Executing `panel logout`
     Logout,
-    /// Executing `cute whoami`
+    /// Executing `panel whoami`
     Whoami,
-    /// Executing `cute provider setup`
+    /// Executing `panel provider setup`
     ProviderSetup,
-    /// Executing `cute provider list`
+    /// Executing `panel provider list`
     ProviderList,
-    /// Executing `cute integration create`
+    /// Executing `panel integration create`
     IntegrationCreate,
-    /// Executing `cute integration update`
+    /// Executing `panel integration update`
     IntegrationUpdate,
-    /// Executing `cute integration list`
+    /// Executing `panel integration list`
     IntegrationList,
-    /// Executing `cute artifact upload`
+    /// Executing `panel artifact upload`
     ArtifactUpload,
-    /// Executing `cute artifact get`
+    /// Executing `panel artifact get`
     ArtifactGet,
-    /// Executing `cute artifact download`
+    /// Executing `panel artifact download`
     ArtifactDownload,
-    /// Executing `cute api-key list`
+    /// Executing `panel api-key list`
     ApiKeyList,
-    /// Executing `cute api-key create`
+    /// Executing `panel api-key create`
     ApiKeyCreate,
-    /// Executing `cute api-key expire`
+    /// Executing `panel api-key expire`
     ApiKeyExpire,
-    /// Executing `cute schedule create`
+    /// Executing `panel schedule create`
     ScheduleCreate,
-    /// Executing `cute schedule list`
+    /// Executing `panel schedule list`
     ScheduleList,
-    /// Executing `cute schedule get`
+    /// Executing `panel schedule get`
     ScheduleGet,
-    /// Executing `cute schedule pause`
+    /// Executing `panel schedule pause`
     SchedulePause,
-    /// Executing `cute schedule unpause`
+    /// Executing `panel schedule unpause`
     ScheduleUnpause,
-    /// Executing `cute schedule update`
+    /// Executing `panel schedule update`
     ScheduleUpdate,
-    /// Executing `cute schedule delete`
+    /// Executing `panel schedule delete`
     ScheduleDelete,
-    /// Executing `cute secret create`
+    /// Executing `panel secret create`
     SecretCreate,
-    /// Executing `cute secret delete`
+    /// Executing `panel secret delete`
     SecretDelete,
-    /// Executing `cute secret update`
+    /// Executing `panel secret update`
     SecretUpdate,
-    /// Executing `cute secret list`
+    /// Executing `panel secret list`
     SecretList,
     /// FederateIssueToken => "CLI.Execute.Federate.IssueToken",
     /// FederateIssueGcpToken => "CLI.Execute.Federate.IssueGcpToken",
@@ -124,15 +124,15 @@ pub(super) enum CliTelemetryEvent {
     FederateIssueToken,
     #[allow(dead_code)]
     FederateIssueGcpToken,
-    /// Executing `cute harness-support ping`
+    /// Executing `panel harness-support ping`
     HarnessSupportPing,
-    /// Executing `cute harness-support report-artifact`
+    /// Executing `panel harness-support report-artifact`
     HarnessSupportReportArtifact { artifact_type: &'static str },
-    /// Executing `cute harness-support notify-user`
+    /// Executing `panel harness-support notify-user`
     HarnessSupportNotifyUser,
-    /// Executing `cute harness-support finish-task`
+    /// Executing `panel harness-support finish-task`
     HarnessSupportFinishTask { success: bool },
-    /// Executing `cute harness-support report-shutdown`
+    /// Executing `panel harness-support report-shutdown`
     HarnessSupportReportShutdown,
 }
 
@@ -237,7 +237,7 @@ impl TelemetryEvent for CliTelemetryEvent {
     }
 
     fn event_descs() -> impl Iterator<Item = Box<dyn TelemetryEventDesc>> {
-        cute_core::telemetry::enum_events::<Self>()
+        panel_core::telemetry::enum_events::<Self>()
     }
 }
 
@@ -327,139 +327,139 @@ impl TelemetryEventDesc for CliTelemetryEventDiscriminants {
 
     fn description(&self) -> &'static str {
         match self {
-            CliTelemetryEventDiscriminants::AgentRun => "Ran an agent from the Cute CLI",
+            CliTelemetryEventDiscriminants::AgentRun => "Ran an agent from the Panel CLI",
             CliTelemetryEventDiscriminants::AgentRunAmbient => {
-                "Ran an ambient agent from the Cute CLI"
+                "Ran an ambient agent from the Panel CLI"
             }
             CliTelemetryEventDiscriminants::AgentProfileList => {
-                "Listed agent profiles from the Cute CLI"
+                "Listed agent profiles from the Panel CLI"
             }
-            CliTelemetryEventDiscriminants::AgentList => "Listed agents from the Cute CLI",
-            CliTelemetryEventDiscriminants::AgentGet => "Got agent details from the Cute CLI",
-            CliTelemetryEventDiscriminants::AgentCreate => "Created an agent from the Cute CLI",
-            CliTelemetryEventDiscriminants::AgentUpdate => "Updated an agent from the Cute CLI",
-            CliTelemetryEventDiscriminants::AgentDelete => "Deleted an agent from the Cute CLI",
-            CliTelemetryEventDiscriminants::AgentSkills => "Listed agent skills from the Cute CLI",
+            CliTelemetryEventDiscriminants::AgentList => "Listed agents from the Panel CLI",
+            CliTelemetryEventDiscriminants::AgentGet => "Got agent details from the Panel CLI",
+            CliTelemetryEventDiscriminants::AgentCreate => "Created an agent from the Panel CLI",
+            CliTelemetryEventDiscriminants::AgentUpdate => "Updated an agent from the Panel CLI",
+            CliTelemetryEventDiscriminants::AgentDelete => "Deleted an agent from the Panel CLI",
+            CliTelemetryEventDiscriminants::AgentSkills => "Listed agent skills from the Panel CLI",
             CliTelemetryEventDiscriminants::EnvironmentList => {
-                "Listed cloud environments from the Cute CLI"
+                "Listed cloud environments from the Panel CLI"
             }
             CliTelemetryEventDiscriminants::EnvironmentCreate => {
-                "Created a cloud environment from the Cute CLI"
+                "Created a cloud environment from the Panel CLI"
             }
             CliTelemetryEventDiscriminants::EnvironmentDelete => {
-                "Deleted a cloud environment from the Cute CLI"
+                "Deleted a cloud environment from the Panel CLI"
             }
             CliTelemetryEventDiscriminants::EnvironmentUpdate => {
-                "Updated a cloud environment from the Cute CLI"
+                "Updated a cloud environment from the Panel CLI"
             }
             CliTelemetryEventDiscriminants::EnvironmentGet => {
-                "Got cloud environment details from the Cute CLI"
+                "Got cloud environment details from the Panel CLI"
             }
             CliTelemetryEventDiscriminants::EnvironmentImageList => {
-                "Listed available base images from the Cute CLI"
+                "Listed available base images from the Panel CLI"
             }
-            CliTelemetryEventDiscriminants::MCPList => "Listed MCP servers from the Cute CLI",
-            CliTelemetryEventDiscriminants::ModelList => "Listed models from the Cute CLI",
-            CliTelemetryEventDiscriminants::TaskList => "Listed tasks from the Cute CLI",
-            CliTelemetryEventDiscriminants::TaskGet => "Got status of task from the Cute CLI",
+            CliTelemetryEventDiscriminants::MCPList => "Listed MCP servers from the Panel CLI",
+            CliTelemetryEventDiscriminants::ModelList => "Listed models from the Panel CLI",
+            CliTelemetryEventDiscriminants::TaskList => "Listed tasks from the Panel CLI",
+            CliTelemetryEventDiscriminants::TaskGet => "Got status of task from the Panel CLI",
             CliTelemetryEventDiscriminants::ConversationGet => {
-                "Got conversation by ID from the Cute CLI"
+                "Got conversation by ID from the Panel CLI"
             }
             CliTelemetryEventDiscriminants::RunConversationGet => {
-                "Got run conversation from the Cute CLI"
+                "Got run conversation from the Panel CLI"
             }
             CliTelemetryEventDiscriminants::RunMessageWatch => {
-                "Watched run messages from the Cute CLI"
+                "Watched run messages from the Panel CLI"
             }
             CliTelemetryEventDiscriminants::RunMessageSend => {
-                "Sent a run message from the Cute CLI"
+                "Sent a run message from the Panel CLI"
             }
             CliTelemetryEventDiscriminants::RunMessageList => {
-                "Listed run messages from the Cute CLI"
+                "Listed run messages from the Panel CLI"
             }
             CliTelemetryEventDiscriminants::RunMessageRead => {
-                "Read a run message from the Cute CLI"
+                "Read a run message from the Panel CLI"
             }
             CliTelemetryEventDiscriminants::RunMessageMarkDelivered => {
-                "Marked a run message as delivered from the Cute CLI"
+                "Marked a run message as delivered from the Panel CLI"
             }
-            CliTelemetryEventDiscriminants::Login => "Logged in via the Cute CLI",
-            CliTelemetryEventDiscriminants::Logout => "Logged out via the Cute CLI",
-            CliTelemetryEventDiscriminants::Whoami => "Printed current user info from the Cute CLI",
-            CliTelemetryEventDiscriminants::ProviderSetup => "Set up a provider via the Cute CLI",
-            CliTelemetryEventDiscriminants::ProviderList => "Listed providers from the Cute CLI",
+            CliTelemetryEventDiscriminants::Login => "Logged in via the Panel CLI",
+            CliTelemetryEventDiscriminants::Logout => "Logged out via the Panel CLI",
+            CliTelemetryEventDiscriminants::Whoami => "Printed current user info from the Panel CLI",
+            CliTelemetryEventDiscriminants::ProviderSetup => "Set up a provider via the Panel CLI",
+            CliTelemetryEventDiscriminants::ProviderList => "Listed providers from the Panel CLI",
             CliTelemetryEventDiscriminants::IntegrationCreate => {
-                "Created an integration from the Cute CLI"
+                "Created an integration from the Panel CLI"
             }
             CliTelemetryEventDiscriminants::IntegrationUpdate => {
-                "Updated an integration from the Cute CLI"
+                "Updated an integration from the Panel CLI"
             }
             CliTelemetryEventDiscriminants::IntegrationList => {
-                "Listed integrations from the Cute CLI"
+                "Listed integrations from the Panel CLI"
             }
             CliTelemetryEventDiscriminants::ArtifactUpload => {
-                "Uploaded an artifact from the Cute CLI"
+                "Uploaded an artifact from the Panel CLI"
             }
             CliTelemetryEventDiscriminants::ArtifactGet => {
-                "Got artifact metadata from the Cute CLI"
+                "Got artifact metadata from the Panel CLI"
             }
             CliTelemetryEventDiscriminants::ArtifactDownload => {
-                "Downloaded an artifact from the Cute CLI"
+                "Downloaded an artifact from the Panel CLI"
             }
-            CliTelemetryEventDiscriminants::ApiKeyList => "Listed API keys from the Cute CLI",
-            CliTelemetryEventDiscriminants::ApiKeyCreate => "Created an API key from the Cute CLI",
-            CliTelemetryEventDiscriminants::ApiKeyExpire => "Expired an API key from the Cute CLI",
+            CliTelemetryEventDiscriminants::ApiKeyList => "Listed API keys from the Panel CLI",
+            CliTelemetryEventDiscriminants::ApiKeyCreate => "Created an API key from the Panel CLI",
+            CliTelemetryEventDiscriminants::ApiKeyExpire => "Expired an API key from the Panel CLI",
             CliTelemetryEventDiscriminants::ScheduleCreate => {
-                "Created a scheduled agent from the Cute CLI"
+                "Created a scheduled agent from the Panel CLI"
             }
             CliTelemetryEventDiscriminants::ScheduleList => {
-                "Listed scheduled agents from the Cute CLI"
+                "Listed scheduled agents from the Panel CLI"
             }
             CliTelemetryEventDiscriminants::ScheduleGet => {
-                "Got scheduled agent configuration from the Cute CLI"
+                "Got scheduled agent configuration from the Panel CLI"
             }
             CliTelemetryEventDiscriminants::SchedulePause => {
-                "Paused a scheduled agent from the Cute CLI"
+                "Paused a scheduled agent from the Panel CLI"
             }
             CliTelemetryEventDiscriminants::ScheduleUnpause => {
-                "Unpaused a scheduled agent from the Cute CLI"
+                "Unpaused a scheduled agent from the Panel CLI"
             }
             CliTelemetryEventDiscriminants::ScheduleUpdate => {
-                "Updated a scheduled agent from the Cute CLI"
+                "Updated a scheduled agent from the Panel CLI"
             }
             CliTelemetryEventDiscriminants::ScheduleDelete => {
-                "Deleted a scheduled agent from the Cute CLI"
+                "Deleted a scheduled agent from the Panel CLI"
             }
-            CliTelemetryEventDiscriminants::SecretCreate => "Created a secret from the Cute CLI",
-            CliTelemetryEventDiscriminants::SecretDelete => "Deleted a secret from the Cute CLI",
-            CliTelemetryEventDiscriminants::SecretUpdate => "Updated a secret from the Cute CLI",
-            CliTelemetryEventDiscriminants::SecretList => "Listed secrets from the Cute CLI",
+            CliTelemetryEventDiscriminants::SecretCreate => "Created a secret from the Panel CLI",
+            CliTelemetryEventDiscriminants::SecretDelete => "Deleted a secret from the Panel CLI",
+            CliTelemetryEventDiscriminants::SecretUpdate => "Updated a secret from the Panel CLI",
+            CliTelemetryEventDiscriminants::SecretList => "Listed secrets from the Panel CLI",
             // CliTelemetryEventDiscriminants::FederateIssueToken => {
-            //     "Issued a federated identity token from the Cute CLI"
+            //     "Issued a federated identity token from the Panel CLI"
             // }
             // CliTelemetryEventDiscriminants::FederateIssueGcpToken => {
-            //     "Issued a GCP federated identity token from the Cute CLI"
+            //     "Issued a GCP federated identity token from the Panel CLI"
             // }
             CliTelemetryEventDiscriminants::FederateIssueToken => {
-                "Issued a federated identity token from the Cute CLI"
+                "Issued a federated identity token from the Panel CLI"
             }
             CliTelemetryEventDiscriminants::FederateIssueGcpToken => {
-                "Issued a GCP federated identity token from the Cute CLI"
+                "Issued a GCP federated identity token from the Panel CLI"
             }
             CliTelemetryEventDiscriminants::HarnessSupportPing => {
-                "Pinged harness-support from the Cute CLI"
+                "Pinged harness-support from the Panel CLI"
             }
             CliTelemetryEventDiscriminants::HarnessSupportReportArtifact => {
-                "Reported an artifact via harness-support from the Cute CLI"
+                "Reported an artifact via harness-support from the Panel CLI"
             }
             CliTelemetryEventDiscriminants::HarnessSupportNotifyUser => {
-                "Sent a user notification via harness-support from the Cute CLI"
+                "Sent a user notification via harness-support from the Panel CLI"
             }
             CliTelemetryEventDiscriminants::HarnessSupportFinishTask => {
-                "Reported task completion via harness-support from the Cute CLI"
+                "Reported task completion via harness-support from the Panel CLI"
             }
             CliTelemetryEventDiscriminants::HarnessSupportReportShutdown => {
-                "Reported agent shutdown via harness-support from the Cute CLI"
+                "Reported agent shutdown via harness-support from the Panel CLI"
             }
         }
     }
@@ -487,4 +487,4 @@ impl TelemetryEventDesc for CliTelemetryEventDiscriminants {
     }
 }
 
-cute_core::register_telemetry_event!(CliTelemetryEvent);
+panel_core::register_telemetry_event!(CliTelemetryEvent);

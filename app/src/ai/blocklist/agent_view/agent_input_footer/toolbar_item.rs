@@ -146,7 +146,7 @@ impl AgentToolbarItemKind {
 
     /// Whether this item should be included in the toolbar given the current app state.
     /// Simplified: always returns true for local version.
-    pub fn is_available(&self, _app: &cuteui::AppContext) -> bool {
+    pub fn is_available(&self, _app: &panelui::AppContext) -> bool {
         true
     }
 

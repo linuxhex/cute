@@ -1,11 +1,11 @@
 //! SearchItem implementation for conversation menu items.
 
-use cute_core::ui::theme::Fill;
-use cuteui::elements::{ConstrainedBox, Container, Highlight, ParentElement, Shrinkable, Text};
-use cuteui::fonts::{Properties, Style, Weight};
-use cuteui::prelude::{Align, CrossAxisAlignment, Flex, MainAxisAlignment, MainAxisSize};
-use cuteui::text_layout::ClipConfig;
-use cuteui::{AppContext, Element, SingletonEntity};
+use panel_core::ui::theme::Fill;
+use panelui::elements::{ConstrainedBox, Container, Highlight, ParentElement, Shrinkable, Text};
+use panelui::fonts::{Properties, Style, Weight};
+use panelui::prelude::{Align, CrossAxisAlignment, Flex, MainAxisAlignment, MainAxisSize};
+use panelui::text_layout::ClipConfig;
+use panelui::{AppContext, Element, SingletonEntity};
 use fuzzy_match::FuzzyMatchResult;
 use ordered_float::OrderedFloat;
 

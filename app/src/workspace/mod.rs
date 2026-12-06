@@ -30,11 +30,11 @@ pub use active_session::ActiveSession;
 pub use branch_selector::{
     BranchInfo, BranchSelectorState, ChangedFile, CommitInfo, FileDiff, FileStatus,
 };
-use cute_core::context_flag::ContextFlag;
-use cuteui::accessibility::AccessibilityVerbosity;
-use cuteui::elements::DropTargetData;
-use cuteui::keymap::{BindingDescription, EditableBinding, FixedBinding};
-use cuteui::AppContext;
+use panel_core::context_flag::ContextFlag;
+use panelui::accessibility::AccessibilityVerbosity;
+use panelui::elements::DropTargetData;
+use panelui::keymap::{BindingDescription, EditableBinding, FixedBinding};
+use panelui::AppContext;
 pub use global_actions::{
     ForkAIConversationParams, ForkFromExchange, ForkedConversationDestination,
 };
@@ -56,8 +56,8 @@ use crate::util::bindings::{self, cmd_or_ctrl_shift, is_binding_pty_compliant, C
 use crate::{code, modal, tab_configs};
 
 // Helper function to access panel header corner radius from other modules
-pub fn panel_header_corner_radius() -> cuteui::elements::CornerRadius {
-    cuteui::elements::CornerRadius::with_top(cuteui::elements::Radius::Pixels(8.))
+pub fn panel_header_corner_radius() -> panelui::elements::CornerRadius {
+    panelui::elements::CornerRadius::with_top(panelui::elements::Radius::Pixels(8.))
 }
 
 pub use one_time_modal_model::OneTimeModalModel;
@@ -75,7 +75,7 @@ use crate::workspace::view::{
 pub fn init(app: &mut AppContext) {
     app.add_singleton_model(|_| WorkspaceRegistry::new());
     app.add_singleton_model(|_| cross_window_tab_drag::CrossWindowTabDrag::new());
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
     app.register_binding_validator::<Workspace>(is_binding_pty_compliant);
 
     modal::init(app);
@@ -87,7 +87,7 @@ pub fn init(app: &mut AppContext) {
     hoa_onboarding::init(app);
     tab_configs::session_config_modal::init(app);
 
-    // view::opencute_launch_modal::init(app);
+    // view::openpanel_launch_modal::init(app);
     // view::orchestration_launch_modal::init(app);
     // view::codex_modal::init(app);
     view::global_search::view::GlobalSearchView::init(app);
@@ -172,15 +172,15 @@ pub fn init(app: &mut AppContext) {
                 )
                 .with_context_predicate(id!("Workspace")),
                 EditableBinding::new(
-                    "workspace:install_opencode_cute_plugin",
-                    "[Debug] Install OpenCode Cute plugin",
-                    WorkspaceAction::InstallOpenCodeCutePlugin,
+                    "workspace:install_opencode_panel_plugin",
+                    "[Debug] Install OpenCode Panel plugin",
+                    WorkspaceAction::InstallOpenCodePanelPlugin,
                 )
                 .with_context_predicate(id!("Workspace")),
                 EditableBinding::new(
-                    "workspace:use_local_opencode_cute_plugin",
-                    "[Debug] Use local OpenCode Cute plugin (testing only)",
-                    WorkspaceAction::UseLocalOpenCodeCutePlugin,
+                    "workspace:use_local_opencode_panel_plugin",
+                    "[Debug] Use local OpenCode Panel plugin (testing only)",
+                    WorkspaceAction::UseLocalOpenCodePanelPlugin,
                 )
                 .with_context_predicate(id!("Workspace")),
                 EditableBinding::new(
@@ -589,7 +589,7 @@ pub fn init(app: &mut AppContext) {
             WorkspaceAction::ToggleLeftPanel,
         )
         .with_context_predicate(id!("Workspace"))
-        .with_custom_action(CustomAction::ToggleCuteDrive),
+        .with_custom_action(CustomAction::TogglePanelDrive),
         EditableBinding::new(
             TOGGLE_RIGHT_PANEL_BINDING_NAME,
             BindingDescription::new("Toggle code review")
@@ -782,7 +782,7 @@ pub fn init(app: &mut AppContext) {
     app.register_editable_bindings([
         EditableBinding::new(
             "workspace:terminate_app",
-            "Quit Cute",
+            "Quit Panel",
             WorkspaceAction::TerminateApp,
         )
         .with_context_predicate(id!("Workspace"))
@@ -886,9 +886,9 @@ pub fn init(app: &mut AppContext) {
         .with_enabled(|| ContextFlag::LaunchConfigurations.is_enabled()),
     ]);
 
-    // Cute: workspace:log_out binding 已删除 - 本地版始终已登录
+    // Panel: workspace:log_out binding 已删除 - 本地版始终已登录
 
-    // Simplified: removed workspace:export_all_cute_drive_objects binding
+    // Simplified: removed workspace:export_all_panel_drive_objects binding
 
     // CLI install/uninstall actions (macOS only)
     #[cfg(target_os = "macos")]
@@ -968,7 +968,7 @@ pub fn init(app: &mut AppContext) {
 }
 
 fn add_open_setting_pages_as_editable_binding(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     // Add the ability to open setting modals to the command palette.
     app.register_editable_bindings([
@@ -1019,12 +1019,12 @@ fn add_open_setting_pages_as_editable_binding(app: &mut AppContext) {
         EditableBinding::new(
             "workspace:show_settings_about_page",
             BindingDescription::new("Open Settings: About")
-                .with_custom_description(bindings::MAC_MENUS_CONTEXT, "About Cute"),
+                .with_custom_description(bindings::MAC_MENUS_CONTEXT, "About Panel"),
             WorkspaceAction::ShowSettingsPage(SettingsSection::About),
         )
         .with_group(bindings::BindingGroup::Settings.as_str())
         .with_context_predicate(id!("Workspace"))
-        .with_custom_action(CustomAction::ShowAboutCute),
+        .with_custom_action(CustomAction::ShowAboutPanel),
         EditableBinding::new(
             "workspace:show_settings_privacy_page",
             BindingDescription::new("Open Settings: Privacy"),
@@ -1033,10 +1033,10 @@ fn add_open_setting_pages_as_editable_binding(app: &mut AppContext) {
         .with_group(bindings::BindingGroup::Settings.as_str())
         .with_context_predicate(id!("Workspace")),
         EditableBinding::new(
-            "workspace:show_settings_cuteify_page",
-            BindingDescription::new("Open Settings: Cuteify")
-                .with_custom_description(bindings::MAC_MENUS_CONTEXT, "Configure Cuteify..."),
-            WorkspaceAction::ShowSettingsPage(SettingsSection::Cuteify),
+            "workspace:show_settings_panelify_page",
+            BindingDescription::new("Open Settings: Panelify")
+                .with_custom_description(bindings::MAC_MENUS_CONTEXT, "Configure Panelify..."),
+            WorkspaceAction::ShowSettingsPage(SettingsSection::Panelify),
         )
         .with_group(bindings::BindingGroup::Settings.as_str())
         .with_context_predicate(id!("Workspace")),
@@ -1070,7 +1070,7 @@ fn add_open_setting_pages_as_editable_binding(app: &mut AppContext) {
 }
 
 fn add_overflow_menu_items_as_editable_binding(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     // Add the ability to open all overflow menu items to the command palette.
     // Simplified: removed ShowReferralSettingsPage binding
@@ -1097,7 +1097,7 @@ fn add_overflow_menu_items_as_editable_binding(app: &mut AppContext) {
         #[cfg(not(target_family = "wasm"))]
         EditableBinding::new(
             "workspace:view_logs",
-            "View Cute logs",
+            "View Panel logs",
             WorkspaceAction::ViewLogs,
         )
         .with_context_predicate(id!("Workspace")),

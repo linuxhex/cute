@@ -18,12 +18,12 @@ on:
           - github_hosted
   workflow_call:
 
-name: Cute CI
+name: Panel CI
 
 env:
   CARGO_TERM_COLOR: always
   NEXTEST_PROFILE: ci
-  WORKSPACE_TEST_ARGS: --workspace --locked --exclude command-signatures-v2
+  WORKSPACE_TEST_ARGS: --workspace --locked
   # Include only as much debug info as is necessary to see backtraces
   # in test failures.  This should speed up compilation somewhat and
   # reduces the size of built artifacts (which addresses issues with
@@ -31,7 +31,7 @@ env:
   RUSTFLAGS: -C debuginfo=line-tables-only --cfg=web_sys_unstable_apis
   # Ensure we open up real windows that render their contents via the GPU,
   # so that we can exercise the actual rendering logic.
-  CUTEUI_USE_REAL_DISPLAY_IN_INTEGRATION_TESTS: 1
+  PANELUI_USE_REAL_DISPLAY_IN_INTEGRATION_TESTS: 1
 
 concurrency:
   # Cancel any outstanding CI workflow runs against the same PR.
@@ -80,7 +80,7 @@ jobs:
         id: wasm_runner_type
         run: |
           # Use a larger (16 core, 64GB ram) runner on Linux to speed up execution time.
-          # https://github.com/cute-dev/cute-internal/settings/actions/runners
+          # https://github.com/panel-dev/panel-internal/settings/actions/runners
           RUNNER_TYPE='["ubuntu-latest-large"]'
           echo "value=$RUNNER_TYPE" >> $GITHUB_OUTPUT
 
@@ -113,7 +113,7 @@ jobs:
           - os: "linux"
             name: "Linux"
             # Use a larger (16 core, 64GB ram) runner on Linux to speed up execution time.
-            # https://github.com/cute-dev/cute-internal/settings/actions/runners
+            # https://github.com/panel-dev/panel-internal/settings/actions/runners
             runner: ubuntu-latest-large
             # We don't (yet) have any self-hosted Linux runners.
             is_self_hosted: false
@@ -124,7 +124,7 @@ jobs:
             runner: windows-latest-large
             # We don't (yet) have any self-hosted Windows runners.
             is_self_hosted: false
-            extra_test_args: "--exclude command-signatures-v2"
+            extra_test_args: ""
     runs-on: ${{ matrix.runner }}
     needs: params
     # Make sure an ID token is created with the necessary permissions to use
@@ -229,7 +229,7 @@ jobs:
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           workload_identity_provider: projects/63595664881/locations/global/workloadIdentityPools/github-pool/providers/github-provider
-          service_account: github-ci-workflow@cute-ssh-integration-testing.iam.gserviceaccount.com
+          service_account: github-ci-workflow@panel-ssh-integration-testing.iam.gserviceaccount.com
 
       - name: Install gcloud CLI tool
         # Skipped for fork PRs - see HAS_GCP_AUTH definition above.
@@ -253,6 +253,13 @@ jobs:
           # Sentry SDK binary releases).
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      # NOTE: every `-E "package(integration) ..."` filter below currently
+      # matches no package — there is no crate/package named `integration` in
+      # this workspace (`grep -rn '^name = "integration"' crates/*/Cargo.toml`
+      # returns nothing), so those steps are empty runs that pass trivially.
+      # Left in place rather than deleted because the surrounding job/step
+      # names are what CI history and branch protection refer to; restore the
+      # package (or retune the filter) before relying on them for coverage.
       - name: Run unit tests
         # Unlike later test steps, only run this if previous steps succeed (so
         # that we don't bother running these first tests if test compilation
@@ -263,7 +270,7 @@ jobs:
           # Unit tests may end up spawning a shell, but shouldn't care which
           # shell it is.  We'll use zsh, as it has the shortest bootstrap times
           # and tends to be the most reliable.
-          CUTE_SHELL_PATH: ${{ steps.echo_default_shell.outputs.default_shell_path }}
+          PANEL_SHELL_PATH: ${{ steps.echo_default_shell.outputs.default_shell_path }}
 
       - name: Upload results of unit tests to trunk.io
         # Run this step even when the tests fail. Skip if the workflow is cancelled.
@@ -273,7 +280,7 @@ jobs:
         with:
           junit-paths: target/nextest/ci/junit.xml
           cli-version: 0.12.5
-          org-slug: cute
+          org-slug: panel
           token: ${{ secrets.TRUNK_API_TOKEN }}
           tags: type=unit
           variant: ${{ matrix.os }}
@@ -288,7 +295,7 @@ jobs:
         env:
           # We run shell-agnostic tests against zsh, as it has the shortest
           # bootstrap times and tends to be the most reliable.
-          CUTE_SHELL_PATH: ${{ steps.echo_shells_unix.outputs.zsh_path }}
+          PANEL_SHELL_PATH: ${{ steps.echo_shells_unix.outputs.zsh_path }}
 
       - name: Upload results of shell-agnostic integration tests to trunk.io
         # Run this step even when the tests fail. Skip if the workflow is cancelled.
@@ -298,7 +305,7 @@ jobs:
         with:
           junit-paths: target/nextest/ci/junit.xml
           cli-version: 0.12.5
-          org-slug: cute
+          org-slug: panel
           token: ${{ secrets.TRUNK_API_TOKEN }}
           tags: type=integration,category=shell-agnostic
           variant: ${{ matrix.os }}
@@ -311,7 +318,7 @@ jobs:
         with:
           run: cargo nextest run ${{ env.WORKSPACE_TEST_ARGS }} ${{ matrix.extra_test_args }} -E "package(integration) and test(shell_integration_tests)${{ env.EXCLUDE_SSH_TESTS_FILTER }}${{ env.EXCLUDE_REMOTE_SERVER_TESTS_FILTER }}"
         env:
-          CUTE_SHELL_PATH: ${{ steps.echo_shells_unix.outputs.default_bash_path }}
+          PANEL_SHELL_PATH: ${{ steps.echo_shells_unix.outputs.default_bash_path }}
 
       - name: Upload results of shell integration tests against default version of bash to trunk.io
         # Run this step even when the tests fail. Skip if the workflow is cancelled.
@@ -321,7 +328,7 @@ jobs:
         with:
           junit-paths: target/nextest/ci/junit.xml
           cli-version: 0.12.5
-          org-slug: cute
+          org-slug: panel
           token: ${{ secrets.TRUNK_API_TOKEN }}
           tags: type=integration,category=bash-default
           variant: ${{ matrix.os }}
@@ -337,7 +344,7 @@ jobs:
         with:
           run: cargo nextest run ${{ env.WORKSPACE_TEST_ARGS }} ${{ matrix.extra_test_args }} -E "package(integration) and test(shell_integration_tests)${{ env.EXCLUDE_SSH_TESTS_FILTER }}${{ env.EXCLUDE_REMOTE_SERVER_TESTS_FILTER }}"
         env:
-          CUTE_SHELL_PATH: ${{ steps.echo_shells_unix.outputs.latest_bash_path }}
+          PANEL_SHELL_PATH: ${{ steps.echo_shells_unix.outputs.latest_bash_path }}
 
       - name: Upload results of shell integration tests against latest version of bash to trunk.io
         # Run this step even when the tests fail. Skip if the workflow is cancelled.
@@ -347,7 +354,7 @@ jobs:
         with:
           junit-paths: target/nextest/ci/junit.xml
           cli-version: 0.12.5
-          org-slug: cute
+          org-slug: panel
           token: ${{ secrets.TRUNK_API_TOKEN }}
           tags: type=integration,category=bash-latest
           variant: ${{ matrix.os }}
@@ -360,7 +367,7 @@ jobs:
         with:
           run: cargo nextest run ${{ env.WORKSPACE_TEST_ARGS }} ${{ matrix.extra_test_args }} -E "package(integration) and test(shell_integration_tests)${{ env.EXCLUDE_SSH_TESTS_FILTER }}${{ env.EXCLUDE_REMOTE_SERVER_TESTS_FILTER }}"
         env:
-          CUTE_SHELL_PATH: ${{ steps.echo_shells_unix.outputs.fish_path }}
+          PANEL_SHELL_PATH: ${{ steps.echo_shells_unix.outputs.fish_path }}
 
       - name: Upload results of shell integration tests against fish to trunk.io
         # Run this step even when the tests fail. Skip if the workflow is cancelled.
@@ -370,7 +377,7 @@ jobs:
         with:
           junit-paths: target/nextest/ci/junit.xml
           cli-version: 0.12.5
-          org-slug: cute
+          org-slug: panel
           token: ${{ secrets.TRUNK_API_TOKEN }}
           tags: type=integration,category=fish
           variant: ${{ matrix.os }}
@@ -383,7 +390,7 @@ jobs:
         with:
           run: cargo nextest run ${{ env.WORKSPACE_TEST_ARGS }} ${{ matrix.extra_test_args }} -E "package(integration) and test(shell_integration_tests)${{ env.EXCLUDE_SSH_TESTS_FILTER }}${{ env.EXCLUDE_REMOTE_SERVER_TESTS_FILTER }}"
         env:
-          CUTE_SHELL_PATH: ${{ steps.echo_shells_unix.outputs.zsh_path }}
+          PANEL_SHELL_PATH: ${{ steps.echo_shells_unix.outputs.zsh_path }}
 
       - name: Upload results of shell integration tests against zsh to trunk.io
         # Run this step even when the tests fail. Skip if the workflow is cancelled.
@@ -393,7 +400,7 @@ jobs:
         with:
           junit-paths: target/nextest/ci/junit.xml
           cli-version: 0.12.5
-          org-slug: cute
+          org-slug: panel
           token: ${{ secrets.TRUNK_API_TOKEN }}
           tags: type=integration,category=zsh
           variant: ${{ matrix.os }}
@@ -406,7 +413,7 @@ jobs:
         with:
           run: cargo nextest run ${{ env.WORKSPACE_TEST_ARGS }} ${{ matrix.extra_test_args }} -E "package(integration) and test(shell_integration_tests)${{ env.EXCLUDE_SSH_TESTS_FILTER }}${{ env.EXCLUDE_REMOTE_SERVER_TESTS_FILTER }}"
         env:
-          CUTE_SHELL_PATH: ${{ steps.echo_shells_unix.outputs.powershell_path }}
+          PANEL_SHELL_PATH: ${{ steps.echo_shells_unix.outputs.powershell_path }}
 
       - name: Upload results of shell integration tests against powershell to trunk.io
         # Run this step even when the tests fail. Skip if the workflow is cancelled.
@@ -416,7 +423,7 @@ jobs:
         with:
           junit-paths: target/nextest/ci/junit.xml
           cli-version: 0.12.5
-          org-slug: cute
+          org-slug: panel
           token: ${{ secrets.TRUNK_API_TOKEN }}
           tags: type=integration,category=powershell
           variant: ${{ matrix.os }}
@@ -429,16 +436,7 @@ jobs:
         if: success() || failure()
         run: cargo test ${{ env.WORKSPACE_TEST_ARGS }} ${{ matrix.extra_test_args }} --doc
 
-        # Run cute_agent_group unit tests explicitly. The workspace-wide nextest run above
-        # already covers this crate, but we add a dedicated gate so agent_group regressions
-        # surface as a clearly-labeled step in the CI log (and still run even if other
-        # crates fail, mirroring the doc-test / completions-on-js pattern).
-        # Field/log schema: docs/agent_group_runtime_log.md
-      - name: Run cute_agent_group unit tests
-        if: success() || failure()
-        run: cargo test --locked -p cute_agent_group
-
-        # Run cute_completer tests with the "v2" (completions-on-js) flag enabled. We do this to
+        # Run panel_completer tests with the "v2" (completions-on-js) flag enabled. We do this to
         # ensure that the v2 completions implementation doesn't regress/rot while it's development
         # is paused.
       - name: Run completions-on-js tests
@@ -446,7 +444,7 @@ jobs:
         if: matrix.os != 'windows' && (success() || failure())
         uses: coactions/setup-xvfb@b6b4fcfb9f5a895edadc3bc76318fae0ac17c8b3 # v1
         with:
-          run: cargo nextest run --locked -p cute_completer --features v2
+          run: cargo nextest run --locked -p panel_completer --features v2
 
     # This is longer than we like and temporary until we speed up integration tests
     # The maximum timeout for the entire job is 6 hours:
@@ -499,7 +497,7 @@ jobs:
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           workload_identity_provider: projects/63595664881/locations/global/workloadIdentityPools/github-pool/providers/github-provider
-          service_account: github-ci-workflow@cute-ssh-integration-testing.iam.gserviceaccount.com
+          service_account: github-ci-workflow@panel-ssh-integration-testing.iam.gserviceaccount.com
 
       - name: Install gcloud CLI tool
         uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
@@ -533,7 +531,7 @@ jobs:
         with:
           run: cargo nextest run ${{ env.WORKSPACE_TEST_ARGS }} -E "package(integration) and test(/remote_server/)"
         env:
-          CUTE_SHELL_PATH: ${{ steps.echo_bash.outputs.default_bash_path }}
+          PANEL_SHELL_PATH: ${{ steps.echo_bash.outputs.default_bash_path }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload results of remote-server integration tests to trunk.io
@@ -543,7 +541,7 @@ jobs:
         with:
           junit-paths: target/nextest/ci/junit.xml
           cli-version: 0.12.5
-          org-slug: cute
+          org-slug: panel
           token: ${{ secrets.TRUNK_API_TOKEN }}
           tags: type=integration,category=remote-server
           variant: linux
@@ -588,17 +586,17 @@ jobs:
             runner: ${{ fromJSON(needs.params.outputs.macos-runner) }}
             is_self_hosted: ${{ contains(fromJSON(needs.params.outputs.macos-runner), 'self-hosted') }}
             null_device: "/dev/null"
-            clippy_excludes: "--exclude cute_completer"
+            clippy_excludes: "--exclude panel_completer"
 
           - os: "linux"
             name: "Linux"
             # Use a larger (16 core, 64GB ram) runner on Linux to speed up execution time.
-            # https://github.com/cute-dev/cute-internal/settings/actions/runners
+            # https://github.com/panel-dev/panel-internal/settings/actions/runners
             runner: ubuntu-latest-large
             # We don't (yet) have any self-hosted Linux runners.
             is_self_hosted: false
             null_device: "/dev/null"
-            clippy_excludes: "--exclude cute_completer"
+            clippy_excludes: "--exclude panel_completer"
 
           - os: "windows"
             name: "Windows"
@@ -606,7 +604,7 @@ jobs:
             # We don't (yet) have any self-hosted Windows runners.
             is_self_hosted: false
             null_device: "NUL"
-            clippy_excludes: "--exclude command-signatures-v2"
+            clippy_excludes: ""
     runs-on: ${{ matrix.runner }}
     needs: params
     #    if: ${{ needs.params.outputs.affects-rust-sources == 'true' }}
@@ -635,9 +633,9 @@ jobs:
           else
             # TODO(vorporeal): Re-enable the `all-features` flag once we've fixed things.
             cargo clippy --locked --workspace ${{ matrix.clippy_excludes }} --all-targets --tests -- -D warnings
-            # Run clippy on cute_completer with default, rather than all features enabled, because there is
+            # Run clippy on panel_completer with default, rather than all features enabled, because there is
             # feature-gated logic for the WIP completions-on-js implementation.
-            cargo clippy --locked -p cute_completer --all-targets --tests -- -D warnings
+            cargo clippy --locked -p panel_completer --all-targets --tests -- -D warnings
           fi
         env:
           # Attach the GitHub auth token so that requests to the GitHub API
@@ -651,7 +649,7 @@ jobs:
           if [[ ! -d $(brew --prefix clang-format) ]]; then
             brew install clang-format
           fi
-          ./script/run-clang-format.py -r --extensions 'c,h,cpp,m' ./crates/cuteui/src/ ./app/src/
+          ./script/run-clang-format.py -r --extensions 'c,h,cpp,m' ./crates/panelui/src/ ./app/src/
 
   general-lint:
     name: Miscellaneous checks
@@ -695,7 +693,7 @@ jobs:
         shell: pwsh
 
       - name: Validate repo-sync markers
-        uses: cute-dev/repo-sync/actions/validate-markers@main
+        uses: panel-dev/repo-sync/actions/validate-markers@main
 
       - name: Check for incorrectly named test files
         run: |
@@ -756,7 +754,7 @@ jobs:
           - os: "linux"
             name: "Linux"
             # Use a larger (16 core, 64GB ram) runner on Linux to speed up execution time.
-            # https://github.com/cute-dev/cute-internal/settings/actions/runners
+            # https://github.com/panel-dev/panel-internal/settings/actions/runners
             runner: ubuntu-latest-large
             # We don't (yet) have any self-hosted Linux runners.
             is_self_hosted: false

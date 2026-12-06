@@ -35,7 +35,7 @@ jobs:
           echo "analyzed_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Find old feature flags
-        uses: cute-dev/oz-agent-action@main
+        uses: panel-dev/oz-agent-action@main
         with:
           prompt: |
             Your task is to find and list any feature flags which have been enabled by default for more than 3 months.
@@ -43,7 +43,7 @@ jobs:
             There will always be at least one such flag.
 
             ## Context
-            Feature flags are defined in cute_core/src/features.rs. They're enabled by default in app/Cargo.toml, using the default feature list. The mapping between Cargo features and app features is in the enabled_features function of app/src/lib.rs.
+            Feature flags are defined in panel_core/src/features.rs. They're enabled by default in app/Cargo.toml, using the default feature list. The mapping between Cargo features and app features is in the enabled_features function of app/src/lib.rs.
 
             ## Recommended Procedure
             1. Use `git blame` on the Cargo.toml file to identify when each feature flag was enabled by default.
@@ -63,7 +63,7 @@ jobs:
               * "date_enabled" - the date on which the feature flag was enabled by default
               * "enabling_commit" - the Git commit in which the feature flag was enabled by default
             * You are running as part of a GitHub automation and must not commit or push any changes. Another agent will process the file you produce.
-          cute_api_key: ${{ secrets.OSS_CUTE_API_KEY }}
+          panel_api_key: ${{ secrets.OSS_PANEL_API_KEY }}
           share: team
 
       - name: Upload feature flag log
@@ -167,7 +167,7 @@ jobs:
 
       - name: Clean up the unused feature flag
         id: cleanup_agent
-        uses: cute-dev/oz-agent-action@main
+        uses: panel-dev/oz-agent-action@main
         with:
           prompt: |
             The feature flag ${{ needs.analyze.outputs.flag_name }} is now enabled by default.
@@ -178,7 +178,7 @@ jobs:
 
             You are running as part of a GitHub automation that runs with a read-only token and will package your changes into a patch for a separate job to commit. Do not create a branch, do not commit, do not push, do not create a PR, and do not call `gh`. Leave your changes in the working tree only.
           share: team
-          cute_api_key: ${{ secrets.OSS_CUTE_API_KEY }}
+          panel_api_key: ${{ secrets.OSS_PANEL_API_KEY }}
 
       - name: Generate cleanup patch
         env:
@@ -242,7 +242,7 @@ jobs:
           base: ${{ github.event.repository.default_branch }}
           commit-message: "Clean up ${{ needs.analyze.outputs.flag_name }} feature flag"
           branch: "oz-agent/cleanup-feature-flag-${{ needs.analyze.outputs.flag_name }}"
-          author: "Oz Agent <oz-agent@cute.dev>"
+          author: "Oz Agent <oz-agent@panel.dev>"
           delete-branch: true
           reviewers: ${{ needs.analyze.outputs.reviewers }}
           title: "Clean up ${{ needs.analyze.outputs.flag_name }} feature flag"
@@ -264,5 +264,5 @@ jobs:
           payload: |
             channel: "#oncall-client"
             # Follows https://api.slack.com/reference/surfaces/formatting#mentioning-users.
-            # S09SSGE729E is the user group ID for @eng-cute-3.
+            # S09SSGE729E is the user group ID for @eng-panel-3.
             text: "🧹 New feature flag cleanup PR for `${{ needs.analyze.outputs.flag_name }}`: ${{ steps.create_pr.outputs.pull-request-url }}! <!subteam^S09SSGE729E> please review\nSee logs at https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"

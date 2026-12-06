@@ -1,6 +1,6 @@
-use cute_core::ui::appearance::Appearance;
-use cuteui::elements::Icon;
-use cuteui::Element;
+use panel_core::ui::appearance::Appearance;
+use panelui::elements::Icon;
+use panelui::Element;
 
 use crate::search::result_renderer::ItemHighlightState;
 

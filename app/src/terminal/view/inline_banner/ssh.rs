@@ -1,5 +1,5 @@
-use cuteui::elements::MouseStateHandle;
-use cuteui::Element;
+use panelui::elements::MouseStateHandle;
+use panelui::Element;
 
 use super::{
     render_inline_block_list_banner, InlineBannerButtonState, InlineBannerContent,
@@ -39,12 +39,12 @@ pub fn render_inline_ssh_wrapper_banner(
     let (style, title) = if state.wrapper_enabled {
         (
             InlineBannerStyle::LowPriority,
-            "Cute SSH wrapper enabled".to_string(),
+            "Panel SSH wrapper enabled".to_string(),
         )
     } else {
         (
             InlineBannerStyle::VeryLowPriority,
-            "Cute SSH wrapper disabled".to_string(),
+            "Panel SSH wrapper disabled".to_string(),
         )
     };
     let buttons = vec![

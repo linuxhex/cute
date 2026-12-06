@@ -2,13 +2,13 @@
 name = "watcher"
 version = "0.1.0"
 edition = "2021"
-authors = ["Cute Team <dev@cute.dev>"]
+authors = ["Panel Team <dev@panel.dev>"]
 publish.workspace = true
 license.workspace = true
 
 [dependencies]
 async-channel.workspace = true
-cuteui.workspace = true
+panelui.workspace = true
 log.workspace = true
 anyhow.workspace = true
 notify-debouncer-full.workspace = true

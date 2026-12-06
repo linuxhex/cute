@@ -1,11 +1,11 @@
-use cuteui::{Entity, GetSingletonModelHandle, ModelContext, SingletonEntity, UpdateModel};
+use panelui::{Entity, GetSingletonModelHandle, ModelContext, SingletonEntity, UpdateModel};
 use itertools::Itertools;
 use serde::{Deserialize, Serialize};
 use settings::Setting as _;
 
 pub use super::ContextChipKind;
 use crate::settings::{
-    AISettings, AISettingsChangedEvent, CutePromptSeparator, InputSettings,
+    AISettings, AISettingsChangedEvent, PanelPromptSeparator, InputSettings,
     InputSettingsChangedEvent,
 };
 use crate::terminal::session_settings::{SessionSettings, SessionSettingsChangedEvent};
@@ -91,9 +91,9 @@ pub struct PromptConfiguration {
 
     #[schemars(description = "Whether the prompt is displayed on the same line as the input.")]
     same_line_prompt_enabled: bool,
-    /// The separator to use as a trailing character at the end of Cute prompt, if any.
+    /// The separator to use as a trailing character at the end of Panel prompt, if any.
     #[schemars(description = "Trailing separator character for the prompt.")]
-    separator: CutePromptSeparator,
+    separator: PanelPromptSeparator,
 }
 
 #[derive(
@@ -133,9 +133,9 @@ impl PromptSelection {
         }
     }
 
-    pub fn separator(&self) -> CutePromptSeparator {
+    pub fn separator(&self) -> PanelPromptSeparator {
         match self {
-            PromptSelection::Default => CutePromptSeparator::None,
+            PromptSelection::Default => PanelPromptSeparator::None,
             PromptSelection::CustomChipSelection(config) => config.separator(),
         }
     }
@@ -172,7 +172,7 @@ impl Prompt {
         &mut self,
         chips: I,
         same_line_prompt_enabled: bool,
-        separator: CutePromptSeparator,
+        separator: PanelPromptSeparator,
         ctx: &mut ModelContext<Self>,
     ) -> anyhow::Result<()>
     where
@@ -190,7 +190,7 @@ impl Prompt {
         })
     }
 
-    /// Reset to the default Cute prompt.
+    /// Reset to the default Panel prompt.
     pub fn reset<C: UpdateModel + GetSingletonModelHandle>(
         &mut self,
         ctx: &mut C,
@@ -233,20 +233,20 @@ impl Prompt {
     pub fn mock_with(
         chips: impl IntoIterator<Item = ContextChipKind>,
         same_line_prompt_enabled: bool,
-        separator: CutePromptSeparator,
+        separator: PanelPromptSeparator,
     ) -> Self {
         Self {
             config: PromptConfiguration::from_chips(chips, same_line_prompt_enabled, separator),
         }
     }
 
-    /// Whether same line prompt is enabled for Cute prompt.
+    /// Whether same line prompt is enabled for Panel prompt.
     pub fn same_line_prompt_enabled(&self) -> bool {
         self.config.same_line_prompt_enabled
     }
 
-    /// The separator to be used for the Cute prompt.
-    pub fn separator(&self) -> CutePromptSeparator {
+    /// The separator to be used for the Panel prompt.
+    pub fn separator(&self) -> PanelPromptSeparator {
         self.config.separator
     }
 
@@ -311,7 +311,7 @@ impl Entity for Prompt {
 impl SingletonEntity for Prompt {}
 
 impl PromptConfiguration {
-    /// The default Cute prompt, synthesized from legacy prompt settings.
+    /// The default Panel prompt, synthesized from legacy prompt settings.
     /// The order of chips is important and would affect a lot of users if rearranged.
     pub fn default_prompt() -> Self {
         Self::default_prompt_with_pr_chip_suppressed(false)
@@ -335,13 +335,13 @@ impl PromptConfiguration {
             chips.push(ContextChipKind::GithubPullRequest);
         }
 
-        Self::from_chips(chips, false, CutePromptSeparator::None)
+        Self::from_chips(chips, false, PanelPromptSeparator::None)
     }
 
     pub fn from_chips(
         chips: impl IntoIterator<Item = ContextChipKind>,
         same_line_prompt_enabled: bool,
-        separator: CutePromptSeparator,
+        separator: PanelPromptSeparator,
     ) -> Self {
         Self {
             chips: chips
@@ -395,7 +395,7 @@ impl PromptConfiguration {
         self.same_line_prompt_enabled
     }
 
-    pub fn separator(&self) -> CutePromptSeparator {
+    pub fn separator(&self) -> PanelPromptSeparator {
         self.separator
     }
 

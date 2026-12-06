@@ -1,12 +1,12 @@
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::Icon;
-use cuteui::elements::{
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::Icon;
+use panelui::elements::{
     Align, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, DropShadow, Flex,
     MainAxisAlignment, ParentElement as _, Radius, Shrinkable,
 };
-use cuteui::fonts::Weight;
-use cuteui::ui_components::components::{BorderStyle, Coords, UiComponent as _, UiComponentStyles};
-use cuteui::{
+use panelui::fonts::Weight;
+use panelui::ui_components::components::{BorderStyle, Coords, UiComponent as _, UiComponentStyles};
+use panelui::{
     AppContext, Element, Entity, FocusContext, SingletonEntity as _, TypedActionView, View,
     ViewContext, ViewHandle,
 };
@@ -158,7 +158,7 @@ impl View for GlowingEditor {
         let agent_icon = Container::new(
             ConstrainedBox::new(
                 Icon::AgentMode
-                    .to_cuteui_icon(theme.sub_text_color(theme.background()))
+                    .to_panelui_icon(theme.sub_text_color(theme.background()))
                     .finish(),
             )
             .with_height(font_size)

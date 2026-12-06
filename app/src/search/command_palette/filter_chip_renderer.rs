@@ -1,9 +1,9 @@
-use cuteui::elements::{
+use panelui::elements::{
     ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Flex, Hoverable, Icon,
     MouseStateHandle, ParentElement, Radius, Text,
 };
-use cuteui::platform::Cursor;
-use cuteui::{Element, EventContext};
+use panelui::platform::Cursor;
+use panelui::{Element, EventContext};
 use pathfinder_color::ColorU;
 
 use crate::appearance::Appearance;
@@ -132,9 +132,9 @@ impl FilterChipRenderer for QueryFilter {
 }
 
 mod styles {
-    use cuteui::elements::{Border, MouseState};
+    use panelui::elements::{Border, MouseState};
 
-    use crate::themes::theme::{Blend, CuteTheme, Fill};
+    use crate::themes::theme::{Blend, PanelTheme, Fill};
 
     /// Size of the border when the query filter is hovered.
     const HOVERED_BORDER_SIZE: f32 = 2.;
@@ -168,7 +168,7 @@ mod styles {
     }
 
     /// Returns the border that should be applied to the query filter.
-    pub fn border(mouse_state: &MouseState, theme: &CuteTheme) -> Border {
+    pub fn border(mouse_state: &MouseState, theme: &PanelTheme) -> Border {
         if mouse_state.is_hovered() {
             Border::all(HOVERED_BORDER_SIZE).with_border_fill(theme.accent())
         } else {
@@ -177,7 +177,7 @@ mod styles {
     }
 
     /// Returns the background [`Fill`] that should be applied to the query filter.
-    pub fn background_fill(mouse_state: &MouseState, theme: &CuteTheme) -> Fill {
+    pub fn background_fill(mouse_state: &MouseState, theme: &PanelTheme) -> Fill {
         if mouse_state.is_hovered() {
             theme
                 .surface_2()

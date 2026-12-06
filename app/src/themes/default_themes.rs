@@ -1,9 +1,9 @@
 use asset_macro::bundled_or_fetched_asset;
-use cute_core::ui::color::blend::Blend;
-use cute_core::ui::color::{coloru_with_opacity, OPAQUE};
-use cute_core::ui::theme::color::CustomDetails;
-use cute_core::ui::theme::{
-    AnsiColor, AnsiColors, CuteTheme, Details, Fill, HorizontalGradient, Image, TerminalColors,
+use panel_core::ui::color::blend::Blend;
+use panel_core::ui::color::{coloru_with_opacity, OPAQUE};
+use panel_core::ui::theme::color::CustomDetails;
+use panel_core::ui::theme::{
+    AnsiColor, AnsiColors, PanelTheme, Details, Fill, HorizontalGradient, Image, TerminalColors,
     VerticalGradient,
 };
 use pathfinder_color::ColorU;
@@ -259,8 +259,8 @@ pub(super) fn adeberry_colors() -> TerminalColors {
 }
 
 /// Default bundled themes
-pub fn dark_theme() -> CuteTheme {
-    CuteTheme::new(
+pub fn dark_theme() -> PanelTheme {
+    PanelTheme::new(
         Fill::Solid(ColorU::from_u32(0x000000FF)),
         ColorU::from_u32(0xffffffff),
         Fill::Solid(ColorU::from_u32(0x19AAD8FF)),
@@ -272,8 +272,8 @@ pub fn dark_theme() -> CuteTheme {
     )
 }
 
-pub fn light_theme() -> CuteTheme {
-    CuteTheme::new(
+pub fn light_theme() -> PanelTheme {
+    PanelTheme::new(
         Fill::Solid(ColorU::white()),
         ColorU::new(17, 17, 17, OPAQUE),
         Fill::Solid(ColorU::from_u32(0x00c2ffff)),
@@ -285,8 +285,8 @@ pub fn light_theme() -> CuteTheme {
     )
 }
 
-pub(super) fn dracula() -> CuteTheme {
-    CuteTheme::new(
+pub(super) fn dracula() -> PanelTheme {
+    PanelTheme::new(
         Fill::Solid(ColorU::from_u32(0x282A36FF)),
         ColorU::from_u32(0xF8F8F2FF),
         Fill::Solid(ColorU::from_u32(0xFF79C6FF)),
@@ -298,8 +298,8 @@ pub(super) fn dracula() -> CuteTheme {
     )
 }
 
-pub(super) fn solarized_light() -> CuteTheme {
-    CuteTheme::new(
+pub(super) fn solarized_light() -> PanelTheme {
+    PanelTheme::new(
         Fill::Solid(ColorU::from_u32(0xFDF6E3FF)),
         ColorU::from_u32(0x586E75FF),
         Fill::Solid(ColorU::from_u32(0x66B5A9FF)),
@@ -311,8 +311,8 @@ pub(super) fn solarized_light() -> CuteTheme {
     )
 }
 
-pub(super) fn solarized_dark() -> CuteTheme {
-    CuteTheme::new(
+pub(super) fn solarized_dark() -> PanelTheme {
+    PanelTheme::new(
         Fill::Solid(ColorU::from_u32(0x002B36FF)),
         ColorU::from_u32(0xF8F8F2FF),
         Fill::Solid(ColorU::from_u32(0xCB4B16FF)),
@@ -324,8 +324,8 @@ pub(super) fn solarized_dark() -> CuteTheme {
     )
 }
 
-pub(super) fn gruvbox_dark() -> CuteTheme {
-    CuteTheme::new(
+pub(super) fn gruvbox_dark() -> PanelTheme {
+    PanelTheme::new(
         Fill::Solid(ColorU::from_u32(0x282828FF)),
         ColorU::from_u32(0xEBDBB2FF),
         Fill::Solid(ColorU::from_u32(0xFC802DFF)),
@@ -337,8 +337,8 @@ pub(super) fn gruvbox_dark() -> CuteTheme {
     )
 }
 
-pub(super) fn gruvbox_light() -> CuteTheme {
-    CuteTheme::new(
+pub(super) fn gruvbox_light() -> PanelTheme {
+    PanelTheme::new(
         Fill::Solid(ColorU::from_u32(0xFBF1C7FF)),
         ColorU::from_u32(0x3C3836FF),
         Fill::Solid(ColorU::from_u32(0xAD3B14FF)),
@@ -351,8 +351,8 @@ pub(super) fn gruvbox_light() -> CuteTheme {
 }
 
 /// Bundled gradient themes
-pub(super) fn cyber_wave() -> CuteTheme {
-    CuteTheme::new(
+pub(super) fn cyber_wave() -> PanelTheme {
+    PanelTheme::new(
         Fill::VerticalGradient(VerticalGradient::new(
             ColorU::black().blend(&coloru_with_opacity(ColorU::from_u32(0x00C2FFFF), 20)),
             ColorU::black(),
@@ -370,8 +370,8 @@ pub(super) fn cyber_wave() -> CuteTheme {
     )
 }
 
-pub(super) fn willow_dream() -> CuteTheme {
-    CuteTheme::new(
+pub(super) fn willow_dream() -> PanelTheme {
+    PanelTheme::new(
         Fill::VerticalGradient(VerticalGradient::new(
             ColorU::from_u32(0x206169FF),
             ColorU::from_u32(0x022F27FF),
@@ -389,8 +389,8 @@ pub(super) fn willow_dream() -> CuteTheme {
     )
 }
 
-pub(super) fn fancy_dracula() -> CuteTheme {
-    CuteTheme::new(
+pub(super) fn fancy_dracula() -> PanelTheme {
+    PanelTheme::new(
         Fill::VerticalGradient(VerticalGradient::new(
             ColorU::from_u32(0x252630FF),
             ColorU::from_u32(0x3D3F4FFF),
@@ -408,8 +408,8 @@ pub(super) fn fancy_dracula() -> CuteTheme {
     )
 }
 
-pub(super) fn phenomenon() -> CuteTheme {
-    CuteTheme::new(
+pub(super) fn phenomenon() -> PanelTheme {
+    PanelTheme::new(
         Fill::Solid(ColorU::from_u32(0x121212FF)),
         ColorU::from_u32(0xFAF9F6FF),
         Fill::Solid(ColorU::from_u32(0x2E5D9EFF)),
@@ -425,8 +425,8 @@ pub(super) fn phenomenon() -> CuteTheme {
 }
 
 /// Bundled themes with background images
-pub(super) fn jellyfish() -> CuteTheme {
-    CuteTheme::new(
+pub(super) fn jellyfish() -> PanelTheme {
+    PanelTheme::new(
         Fill::Solid(ColorU::from_u32(0x1B1718FF)),
         ColorU::white(),
         Fill::Solid(ColorU::from_u32(0x538682FF)),
@@ -441,8 +441,8 @@ pub(super) fn jellyfish() -> CuteTheme {
     )
 }
 
-pub(super) fn koi() -> CuteTheme {
-    CuteTheme::new(
+pub(super) fn koi() -> PanelTheme {
+    PanelTheme::new(
         Fill::Solid(ColorU::from_u32(0x211719FF)),
         ColorU::white(),
         Fill::Solid(ColorU::from_u32(0xFF3131FF)),
@@ -457,8 +457,8 @@ pub(super) fn koi() -> CuteTheme {
     )
 }
 
-pub(super) fn leafy() -> CuteTheme {
-    CuteTheme::new(
+pub(super) fn leafy() -> PanelTheme {
+    PanelTheme::new(
         Fill::Solid(ColorU::black()),
         ColorU::white(),
         Fill::Solid(ColorU::from_u32(0x55972DFF)),
@@ -473,8 +473,8 @@ pub(super) fn leafy() -> CuteTheme {
     )
 }
 
-pub(super) fn marble() -> CuteTheme {
-    CuteTheme::new(
+pub(super) fn marble() -> PanelTheme {
+    PanelTheme::new(
         Fill::Solid(ColorU::from_u32(0xE3E3E3FF)),
         ColorU::black(),
         Fill::Solid(ColorU::from_u32(0x585858FF)),
@@ -489,11 +489,11 @@ pub(super) fn marble() -> CuteTheme {
     )
 }
 
-pub(super) fn pink_city() -> CuteTheme {
+pub(super) fn pink_city() -> PanelTheme {
     let details = CustomDetails {
         ..CustomDetails::lighter_details()
     };
-    CuteTheme::new(
+    PanelTheme::new(
         Fill::Solid(ColorU::from_u32(0xFBEFF6FF)),
         ColorU::black(),
         Fill::Solid(ColorU::from_u32(0xE10087FF)),
@@ -508,8 +508,8 @@ pub(super) fn pink_city() -> CuteTheme {
     )
 }
 
-pub(super) fn snowy() -> CuteTheme {
-    CuteTheme::new(
+pub(super) fn snowy() -> PanelTheme {
+    PanelTheme::new(
         Fill::VerticalGradient(VerticalGradient::new(
             ColorU::from_u32(0xFFFFFFFF),
             ColorU::from_u32(0xDEE6EBFF),
@@ -527,8 +527,8 @@ pub(super) fn snowy() -> CuteTheme {
     )
 }
 
-pub(super) fn red_rock() -> CuteTheme {
-    CuteTheme::new(
+pub(super) fn red_rock() -> PanelTheme {
+    PanelTheme::new(
         Fill::VerticalGradient(VerticalGradient::new(
             ColorU::from_u32(0x211719FF)
                 .blend(&coloru_with_opacity(ColorU::from_u32(0x4C3435FF), 45)),
@@ -548,8 +548,8 @@ pub(super) fn red_rock() -> CuteTheme {
     )
 }
 
-pub(super) fn dark_city() -> CuteTheme {
-    CuteTheme::new(
+pub(super) fn dark_city() -> PanelTheme {
+    PanelTheme::new(
         Fill::VerticalGradient(VerticalGradient::new(
             ColorU::from_u32(0x01181FFF)
                 .blend(&coloru_with_opacity(ColorU::from_u32(0x1A363FFF), 45)),
@@ -569,8 +569,8 @@ pub(super) fn dark_city() -> CuteTheme {
     )
 }
 
-pub(super) fn sent_referral_reward() -> CuteTheme {
-    CuteTheme::new(
+pub(super) fn sent_referral_reward() -> PanelTheme {
+    PanelTheme::new(
         Fill::Solid(ColorU::from_u32(0x334567FF)),
         ColorU::white(),
         Fill::Solid(ColorU::from_u32(0xCD51FFFF)),
@@ -581,12 +581,12 @@ pub(super) fn sent_referral_reward() -> CuteTheme {
             source: bundled_or_fetched_asset!("jpg/sent_referral_reward_bg.jpg"),
             opacity: 100,
         }),
-        Some("Cute Referral".to_string()),
+        Some("Panel Referral".to_string()),
     )
 }
 
-pub(super) fn solar_flare() -> CuteTheme {
-    CuteTheme::new(
+pub(super) fn solar_flare() -> PanelTheme {
+    PanelTheme::new(
         Fill::Solid(ColorU::from_u32(0x1B1C18FF)),
         ColorU::from_u32(0xDDE6EEFF),
         Fill::Solid(ColorU::from_u32(0x34895CFF)),
@@ -601,8 +601,8 @@ pub(super) fn solar_flare() -> CuteTheme {
     )
 }
 
-pub(super) fn adeberry() -> CuteTheme {
-    CuteTheme::new(
+pub(super) fn adeberry() -> PanelTheme {
+    PanelTheme::new(
         Fill::Solid(ColorU::from_u32(0x1D2022FF)),
         ColorU::from_u32(0xE4EEF5FF),
         Fill::Solid(ColorU::from_u32(0x6C96B4FF)),
@@ -614,8 +614,8 @@ pub(super) fn adeberry() -> CuteTheme {
     )
 }
 
-pub(super) fn received_referral_reward() -> CuteTheme {
-    CuteTheme::new(
+pub(super) fn received_referral_reward() -> PanelTheme {
+    PanelTheme::new(
         Fill::Solid(ColorU::from_u32(0xFFFFFFFF)),
         ColorU::black(),
         Fill::Solid(ColorU::from_u32(0xCD51FFFF)),

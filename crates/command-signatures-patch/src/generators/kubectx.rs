@@ -1,6 +1,6 @@
 use std::iter;
 
-use cute_completion_metadata::{
+use panel_completion_metadata::{
     CommandBuilder, CommandSignatureGenerators, Generator, GeneratorResults,
     GeneratorResultsCollector, Importance, Order, Priority, Suggestion,
 };

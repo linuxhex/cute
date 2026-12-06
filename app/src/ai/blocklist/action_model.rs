@@ -20,7 +20,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use chrono::Local;
-use cuteui::{AppContext, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
+use panelui::{AppContext, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
 pub(crate) use execute::{apply_edits, coerce_integer_args, FileReadResult};
 #[cfg(test)]
 pub(crate) use execute::{compose_run_agents_child_prompt, run_agents_to_start_agent_mode};
@@ -1305,7 +1305,7 @@ impl BlocklistAIActionModel {
                 let doc_model = AIDocumentModel::handle(ctx);
                 doc_model.update(ctx, |doc_model, doc_ctx| {
                     for (index, doc_context) in created_documents.iter_mut().enumerate() {
-                        // If a user is re-opening a shared session that they previously closed in the current cute session,
+                        // If a user is re-opening a shared session that they previously closed in the current panel session,
                         // we should delete the previously created document so that the verseion history doesn't get messed up.
                         doc_model.delete_document(&doc_context.document_id);
 

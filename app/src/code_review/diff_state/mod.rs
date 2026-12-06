@@ -9,8 +9,8 @@ use std::time::Duration;
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 
-use cute_util::standardized_path::StandardizedPath;
-use cuteui::{AppContext, ModelContext, ModelHandle};
+use panel_util::standardized_path::StandardizedPath;
+use panelui::{AppContext, ModelContext, ModelHandle};
 
 use crate::code_review::diff_size_limits::DiffSize;
 use crate::util::git::{BranchEntry, Commit, PrInfo};
@@ -328,7 +328,7 @@ pub struct DiffStateModel {
     local: ModelHandle<LocalDiffStateModel>,
 }
 
-impl cuteui::Entity for DiffStateModel {
+impl panelui::Entity for DiffStateModel {
     type Event = DiffStateModelEvent;
 }
 

@@ -1,5 +1,5 @@
 [package]
-authors = ["Cute Team <dev@cute.dev>"]
+authors = ["Panel Team <dev@panel.dev>"]
 edition = "2021"
 name = "string-offset"
 publish.workspace = true

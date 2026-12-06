@@ -1,5 +1,5 @@
-use cuteui::keymap::Keystroke;
-use cuteui::{AppContext, DisplayIdx, ModelContext};
+use panelui::keymap::Keystroke;
+use panelui::{AppContext, DisplayIdx, ModelContext};
 use settings::macros::define_settings_group;
 use settings::{RespectUserSyncSetting, Setting, SupportedPlatforms, SyncToCloud};
 

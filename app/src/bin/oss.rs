@@ -3,17 +3,17 @@
 #![cfg_attr(feature = "release_bundle", windows_subsystem = "windows")]
 
 use anyhow::Result;
-use cute_core::channel::{Channel, ChannelConfig, ChannelState, CuteServerConfig, OzConfig};
-use cute_core::AppId;
+use panel_core::channel::{Channel, ChannelConfig, ChannelState, PanelServerConfig, OzConfig};
+use panel_core::AppId;
 
-// Simple wrapper around cute::run() for Cute OSS builds.
+// Simple wrapper around panel::run() for Panel OSS builds.
 fn main() -> Result<()> {
     let mut state = ChannelState::new(
         Channel::Oss,
         ChannelConfig {
-            app_id: AppId::new("dev", "cute", "Cute"),
-            logfile_name: "cute.log".into(),
-            server_config: CuteServerConfig::production(),
+            app_id: AppId::new("dev", "panel", "Panel"),
+            logfile_name: "panel.log".into(),
+            server_config: PanelServerConfig::production(),
             oz_config: OzConfig::production(),
             telemetry_config: None,
             crash_reporting_config: None,
@@ -22,11 +22,11 @@ fn main() -> Result<()> {
         },
     );
     if cfg!(debug_assertions) {
-        state = state.with_additional_features(cute_core::features::DEBUG_FLAGS);
+        state = state.with_additional_features(panel_core::features::DEBUG_FLAGS);
     }
     ChannelState::set(state);
 
-    cute::run()
+    panel::run()
 }
 
 // If we're not using an external plist, embed the following as the Info.plist.
@@ -39,15 +39,15 @@ embed_plist::embed_info_plist_bytes!(r#"
     <key>CFBundleDevelopmentRegion</key>
     <string>English</string>
     <key>CFBundleDisplayName</key>
-    <string>Cute</string>
+    <string>Panel</string>
     <key>CFBundleExecutable</key>
-    <string>cute</string>
+    <string>panel</string>
     <key>CFBundleIdentifier</key>
-    <string>dev.cute.Cute</string>
+    <string>dev.panel.Panel</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>Cute</string>
+    <string>Panel</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -59,7 +59,7 @@ embed_plist::embed_info_plist_bytes!(r#"
     <key>UIDesignRequiresCompatibility</key>
     <true/>
     <key>CFBundleURLTypes</key>
-    <array><dict><key>CFBundleURLName</key><string>Custom App</string><key>CFBundleURLSchemes</key><array><string>cute</string></array></dict></array>
+    <array><dict><key>CFBundleURLName</key><string>Custom App</string><key>CFBundleURLSchemes</key><array><string>panel</string></array></dict></array>
     <key>NSHumanReadableCopyright</key>
     <string>© 2026, Denver Technologies, Inc</string>
     </dict>

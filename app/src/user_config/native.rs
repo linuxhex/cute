@@ -3,7 +3,7 @@ use std::path::Path;
 use std::{fs, io};
 
 use anyhow::{anyhow, Result};
-use cuteui::{ModelContext, SingletonEntity};
+use panelui::{ModelContext, SingletonEntity};
 use itertools::Itertools;
 use repo_metadata::RepositoryUpdate;
 
@@ -12,20 +12,20 @@ use super::util::{
     parse_multi_workflow_dir_entry, parse_single_theme_dir_entry, parse_tab_config_dir_entry,
 };
 use super::{
-    launch_configs_dir, tab_configs_dir, themes_dir, workflows_dir, CuteConfigUpdateEvent,
+    launch_configs_dir, tab_configs_dir, themes_dir, workflows_dir, PanelConfigUpdateEvent,
     LAUNCH_CONFIG_COMMENT,
 };
-use crate::cute_managed_paths_watcher::{
-    repository_update_touches_path, repository_update_touches_prefix, CuteManagedPathsWatcher,
-    CuteManagedPathsWatcherEvent,
+use crate::panel_managed_paths_watcher::{
+    repository_update_touches_path, repository_update_touches_prefix, PanelManagedPathsWatcher,
+    PanelManagedPathsWatcherEvent,
 };
 use crate::features::FeatureFlag;
 use crate::launch_configs::launch_config::LaunchConfig;
 use crate::tab_configs::{TabConfig, TabConfigError};
-use crate::themes::theme::CuteThemeConfig;
+use crate::themes::theme::PanelThemeConfig;
 use crate::workflows::workflow::Workflow;
 
-impl super::CuteConfig {
+impl super::PanelConfig {
     pub fn new(ctx: &mut ModelContext<Self>) -> Self {
         // Load launch configs, and workflows from disk asynchronously on a background
         // thread.
@@ -37,7 +37,7 @@ impl super::CuteConfig {
             async move { load_launch_configs(&launch_configs_dir()) },
             |me, launch_configs, ctx| {
                 me.launch_configs = launch_configs;
-                ctx.emit(CuteConfigUpdateEvent::LaunchConfigs);
+                ctx.emit(PanelConfigUpdateEvent::LaunchConfigs);
             },
         );
         if FeatureFlag::TabConfigs.is_enabled() {
@@ -46,7 +46,7 @@ impl super::CuteConfig {
                 |me, (tab_configs, tab_config_errors), ctx| {
                     me.tab_configs = tab_configs;
                     me.tab_config_errors = tab_config_errors;
-                    ctx.emit(CuteConfigUpdateEvent::TabConfigs);
+                    ctx.emit(PanelConfigUpdateEvent::TabConfigs);
                     // Don't emit TabConfigErrors on startup — the error toast
                     // should only appear when the user saves a config file,
                     // not on app restart.
@@ -57,12 +57,12 @@ impl super::CuteConfig {
             async move { load_workflows(&workflows_dir()) },
             |me, user_workflows, ctx| {
                 me.local_user_workflows = user_workflows;
-                ctx.emit(CuteConfigUpdateEvent::LocalUserWorkflows);
+                ctx.emit(PanelConfigUpdateEvent::LocalUserWorkflows);
             },
         );
         ctx.subscribe_to_model(
-            &CuteManagedPathsWatcher::handle(ctx),
-            Self::handle_cute_managed_paths_event,
+            &PanelManagedPathsWatcher::handle(ctx),
+            Self::handle_panel_managed_paths_event,
         );
 
         Self {
@@ -71,12 +71,12 @@ impl super::CuteConfig {
         }
     }
 
-    fn handle_cute_managed_paths_event(
+    fn handle_panel_managed_paths_event(
         &mut self,
-        event: &CuteManagedPathsWatcherEvent,
+        event: &PanelManagedPathsWatcherEvent,
         ctx: &mut ModelContext<Self>,
     ) {
-        let CuteManagedPathsWatcherEvent::FilesChanged(update) = event;
+        let PanelManagedPathsWatcherEvent::FilesChanged(update) = event;
 
         if update_touches_dir(update, &themes_dir()) {
             let theme_dir = themes_dir();
@@ -84,7 +84,7 @@ impl super::CuteConfig {
                 async move { load_theme_configs(&theme_dir) },
                 |me, theme_config, ctx| {
                     me.theme_config = theme_config;
-                    ctx.emit(CuteConfigUpdateEvent::Themes);
+                    ctx.emit(PanelConfigUpdateEvent::Themes);
                 },
             );
         }
@@ -95,7 +95,7 @@ impl super::CuteConfig {
                 async move { load_workflows(&workflow_dir) },
                 |me, workflows, ctx| {
                     me.local_user_workflows = workflows;
-                    ctx.emit(CuteConfigUpdateEvent::LocalUserWorkflows);
+                    ctx.emit(PanelConfigUpdateEvent::LocalUserWorkflows);
                 },
             );
         }
@@ -106,7 +106,7 @@ impl super::CuteConfig {
                 async move { load_launch_configs(&launch_config_dir) },
                 |me, launch_configs, ctx| {
                     me.launch_configs = launch_configs;
-                    ctx.emit(CuteConfigUpdateEvent::LaunchConfigs);
+                    ctx.emit(PanelConfigUpdateEvent::LaunchConfigs);
                 },
             );
         }
@@ -118,9 +118,9 @@ impl super::CuteConfig {
                 |me, (configs, errors), ctx| {
                     me.tab_configs = configs;
                     me.tab_config_errors = errors.clone();
-                    ctx.emit(CuteConfigUpdateEvent::TabConfigs);
+                    ctx.emit(PanelConfigUpdateEvent::TabConfigs);
                     if !errors.is_empty() {
-                        ctx.emit(CuteConfigUpdateEvent::TabConfigErrors(errors));
+                        ctx.emit(PanelConfigUpdateEvent::TabConfigErrors(errors));
                     }
                 },
             );
@@ -129,7 +129,7 @@ impl super::CuteConfig {
         if FeatureFlag::SettingsFile.is_enabled()
             && update_touches_path(update, &crate::settings::user_preferences_toml_file_path())
         {
-            ctx.emit(CuteConfigUpdateEvent::Settings);
+            ctx.emit(PanelConfigUpdateEvent::Settings);
         }
     }
 
@@ -163,8 +163,8 @@ impl super::CuteConfig {
     }
 }
 
-pub fn load_theme_configs(theme_path: &Path) -> CuteThemeConfig {
-    let mut theme_configs = CuteThemeConfig::new();
+pub fn load_theme_configs(theme_path: &Path) -> PanelThemeConfig {
+    let mut theme_configs = PanelThemeConfig::new();
     for_each_dir_entry(theme_path, parse_single_theme_dir_entry)
         .into_iter()
         .for_each(|(theme_name, theme)| theme_configs.add_new_theme(theme_name, theme));

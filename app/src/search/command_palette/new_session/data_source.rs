@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use cute_core::features::FeatureFlag;
-use cuteui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity};
+use panel_core::features::FeatureFlag;
+use panelui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity};
 use fuzzy_match::{match_indices_case_insensitive, FuzzyMatchResult};
 
 use super::new_session_option::{
@@ -302,8 +302,8 @@ mod full_text_searcher {
     use std::collections::HashMap;
     use std::sync::Arc;
 
-    use cute_search_core::define_search_schema;
-    use cuteui::r#async::executor::Background;
+    use panel_search_core::define_search_schema;
+    use panelui::r#async::executor::Background;
     use fuzzy_match::FuzzyMatchResult;
 
     use crate::search::command_palette::new_session::data_source::{

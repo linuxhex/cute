@@ -2,13 +2,13 @@
 
 set -e
 
-. "$PWD/script/cute_sudo"
+. "$PWD/script/panel_sudo"
 
 # Update the apt cache before installing dependencies.  It can be slow, so the install scripts
 # don't do it (to avoid doing it more than once).
-cute_sudo apt update -y
+panel_sudo apt update -y
 
-# Install all dependencies needed to build, run, and test Cute.
+# Install all dependencies needed to build, run, and test Panel.
 "$PWD"/script/linux/install_test_deps
 
 # Install linuxdeploy.

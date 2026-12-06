@@ -3,11 +3,11 @@
 //! This module provides common styling functions used across all inline menu
 //! implementations (models, slash commands, conversations) to ensure consistent
 //! visual design matching the Figma specifications.
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::color::blend::Blend;
-use cute_core::ui::theme::{CuteTheme, Fill};
-use cuteui::color::ColorU;
-use cuteui::{AppContext, SingletonEntity};
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::color::blend::Blend;
+use panel_core::ui::theme::{PanelTheme, Fill};
+use panelui::color::ColorU;
+use panelui::{AppContext, SingletonEntity};
 
 use crate::ai::blocklist::agent_view::agent_view_bg_fill;
 use crate::search::result_renderer::ItemHighlightState;
@@ -46,15 +46,15 @@ pub fn item_background(
     }
 }
 
-pub fn primary_text_color(theme: &CuteTheme, background: Fill) -> Fill {
+pub fn primary_text_color(theme: &PanelTheme, background: Fill) -> Fill {
     theme.main_text_color(background)
 }
 
-pub fn secondary_text_color(theme: &CuteTheme, background: Fill) -> Fill {
+pub fn secondary_text_color(theme: &PanelTheme, background: Fill) -> Fill {
     theme.sub_text_color(background)
 }
 
-pub fn disabled_text_color(theme: &CuteTheme, background: Fill) -> Fill {
+pub fn disabled_text_color(theme: &PanelTheme, background: Fill) -> Fill {
     theme.disabled_text_color(background)
 }
 

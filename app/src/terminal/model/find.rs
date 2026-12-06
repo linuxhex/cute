@@ -1,6 +1,6 @@
 use std::ops::RangeInclusive;
 
-use cute_terminal::model::grid::CellType;
+use panel_terminal::model::grid::CellType;
 use regex::escape;
 use regex_automata::hybrid::dfa::{Cache, DFA};
 use regex_automata::hybrid::BuildError;

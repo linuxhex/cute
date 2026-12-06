@@ -1,4 +1,4 @@
-pub use cute_web_event_bus::{emit_event, CuteEvent};
+pub use panel_web_event_bus::{emit_event, PanelEvent};
 use js_sys::ReferenceError;
 use thiserror::Error;
 use wasm_bindgen::{JsCast, JsValue};
@@ -24,7 +24,7 @@ mod ffi {
 
     #[wasm_bindgen]
     extern "C" {
-        #[wasm_bindgen(js_name = "cuteUserHandoff", catch)]
+        #[wasm_bindgen(js_name = "panelUserHandoff", catch)]
         pub fn user_handoff() -> Result<Option<String>, JsValue>;
     }
 }

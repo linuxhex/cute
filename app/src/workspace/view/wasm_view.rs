@@ -1,7 +1,7 @@
 //! WASM-only view functions for the Workspace.
 
-use cuteui::elements::{ChildView, Element};
-use cuteui::{AppContext, SingletonEntity, ViewContext, ViewHandle};
+use panelui::elements::{ChildView, Element};
+use panelui::{AppContext, SingletonEntity, ViewContext, ViewHandle};
 
 use super::PanelPosition;
 use crate::ai::agent_conversations_model::AgentConversationsModel;
@@ -15,22 +15,22 @@ use crate::view_components::action_button::{
     ActionButton, ButtonSize, NakedTheme, PrimaryTheme, SecondaryTheme,
 };
 use crate::workspace::action::WorkspaceAction;
-use crate::workspace::view::{NotebookSource, OpenCuteDriveObjectSettings, Workspace};
+use crate::workspace::view::{NotebookSource, OpenPanelDriveObjectSettings, Workspace};
 use crate::BlocklistAIHistoryModel;
 
 const TRANSCRIPT_PANEL_WIDTH: f32 = 280.0;
 
 impl Workspace {
-    pub(super) fn build_open_in_cute_button(
+    pub(super) fn build_open_in_panel_button(
         ctx: &mut ViewContext<Self>,
     ) -> ViewHandle<ActionButton> {
         ctx.add_typed_action_view(|_ctx| {
-            ActionButton::new("Open in Cute", PrimaryTheme).on_click(move |ctx| {
+            ActionButton::new("Open in Panel", PrimaryTheme).on_click(move |ctx| {
                 // Get the current URL and dispatch action to open it on desktop
                 if let Some(url) = parse_current_url() {
                     ctx.dispatch_typed_action(WorkspaceAction::OpenLinkOnDesktop(url));
                 } else {
-                    log::warn!("Could not get URL for Open in Cute button");
+                    log::warn!("Could not get URL for Open in Panel button");
                 }
             })
         })
@@ -79,7 +79,7 @@ impl Workspace {
             ConversationDetailsPanelEvent::OpenPlanNotebook { notebook_uid } => {
                 me.open_notebook(
                     &NotebookSource::Existing((*notebook_uid).into()),
-                    &OpenCuteDriveObjectSettings::default(),
+                    &OpenPanelDriveObjectSettings::default(),
                     ctx,
                     true,
                 );

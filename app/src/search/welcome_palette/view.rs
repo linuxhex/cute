@@ -4,18 +4,18 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use chrono::Utc;
-use cute_core::context_flag::ContextFlag;
-use cute_core::features::FeatureFlag;
-use cuteui::elements::{
+use panel_core::context_flag::ContextFlag;
+use panel_core::features::FeatureFlag;
+use panelui::elements::{
     Border, ChildView, Clipped, ClippedScrollStateHandle, ClippedScrollable, ConstrainedBox,
     Container, CornerRadius, Fill, Flex, MainAxisAlignment, MainAxisSize, MouseStateHandle,
     ParentElement, Radius, SavePosition, Shrinkable,
 };
-use cuteui::platform::Cursor;
-use cuteui::ui_components::button::{ButtonVariant, TextAndIcon, TextAndIconAlignment};
-use cuteui::ui_components::components::UiComponent as _;
-use cuteui::units::{IntoPixels, Pixels};
-use cuteui::{
+use panelui::platform::Cursor;
+use panelui::ui_components::button::{ButtonVariant, TextAndIcon, TextAndIconAlignment};
+use panelui::ui_components::components::UiComponent as _;
+use panelui::units::{IntoPixels, Pixels};
+use panelui::{
     AppContext, Element, Entity, FocusContext, ModelHandle, SingletonEntity, TypedActionView,
     ViewContext, ViewHandle,
 };
@@ -46,7 +46,7 @@ use crate::search::QueryFilter;
 use crate::server::ids::SyncId;
 use crate::server::telemetry::TelemetryEvent;
 use crate::terminal::History;
-use crate::themes::theme::CuteTheme;
+use crate::themes::theme::PanelTheme;
 use crate::ui_components::icons::Icon;
 use crate::workflows::{WorkflowSelectionSource, WorkflowSource, WorkflowType};
 use crate::workspace::WorkspaceAction;
@@ -153,7 +153,7 @@ impl TypedActionView for WelcomePalette {
     }
 }
 
-impl cuteui::View for WelcomePalette {
+impl panelui::View for WelcomePalette {
     fn ui_name() -> &'static str {
         "WelcomePalette"
     }
@@ -594,7 +594,7 @@ impl WelcomePalette {
         })
     }
 
-    fn render_palette_list(&self, theme: &CuteTheme, app: &AppContext) -> Box<dyn Element> {
+    fn render_palette_list(&self, theme: &PanelTheme, app: &AppContext) -> Box<dyn Element> {
         match self.search_bar_state.as_ref(app).query_result_renderers() {
             None => {
                 self.placeholder_query_renderer
@@ -620,7 +620,7 @@ impl WelcomePalette {
         &self,
         renderers: &[QueryResultRenderer<CommandPaletteItemAction>],
         selected_item: SelectedItem,
-        theme: &CuteTheme,
+        theme: &PanelTheme,
         app: &AppContext,
     ) -> Box<dyn Element> {
         let selected_index = match selected_item {
@@ -673,7 +673,7 @@ impl WelcomePalette {
                     Some(keystroke) => format!("Add repository {keystroke}"),
                     None => "Add repository".to_string(),
                 },
-                Icon::Plus.to_cuteui_icon(theme.foreground()),
+                Icon::Plus.to_panelui_icon(theme.foreground()),
                 MainAxisSize::Max,
                 MainAxisAlignment::Center,
                 vec2f(16., 16.),
@@ -696,7 +696,7 @@ impl WelcomePalette {
                     Some(keystroke) => format!("Terminal session {keystroke}"),
                     None => "Terminal session".to_string(),
                 },
-                Icon::Terminal.to_cuteui_icon(theme.foreground()),
+                Icon::Terminal.to_panelui_icon(theme.foreground()),
                 MainAxisSize::Max,
                 MainAxisAlignment::Center,
                 vec2f(16., 16.),
@@ -797,11 +797,11 @@ impl WelcomePalette {
         }
     }
 
-    /// Dispatches `action` to the correct window and [`cuteui::View`] by using the current state of
+    /// Dispatches `action` to the correct window and [`panelui::View`] by using the current state of
     /// the [`BindingSource`] model.
     fn dispatch_typed_action_on_view(
         &self,
-        action: &dyn cuteui::Action,
+        action: &dyn panelui::Action,
         ctx: &mut ViewContext<Self>,
     ) {
         let (window_id, view_id) = match self.binding_source.as_ref(ctx) {

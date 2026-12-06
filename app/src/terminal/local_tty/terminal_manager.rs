@@ -10,8 +10,8 @@ use std::thread::JoinHandle;
 
 use anyhow::Context as _;
 use async_broadcast::InactiveReceiver;
-use cuteui::r#async::executor::Background;
-use cuteui::{AppContext, ModelContext, ModelHandle, SingletonEntity, ViewHandle, WindowId};
+use panelui::r#async::executor::Background;
+use panelui::{AppContext, ModelContext, ModelHandle, SingletonEntity, ViewHandle, WindowId};
 use parking_lot::{FairMutex, Mutex};
 use pathfinder_geometry::vector::Vector2F;
 use settings::Setting as _;
@@ -38,7 +38,7 @@ use crate::pane_group::TerminalViewResources;
 use crate::persistence::ModelEvent;
 use crate::settings::{DebugSettings, PrivacySettings, SshSettings};
 use crate::terminal::available_shells::{AvailableShell, AvailableShells};
-use crate::terminal::cuteify::settings::CuteifySettings;
+use crate::terminal::panelify::settings::PanelifySettings;
 use crate::terminal::event_listener::ChannelEventListener;
 use crate::terminal::local_tty::{Pty, PtyOptions};
 use crate::terminal::model::session::Sessions;
@@ -230,7 +230,7 @@ impl TerminalManager {
 
         let model = Arc::new(FairMutex::new(model));
 
-        // This is purely for measuring throughput on CuteDev.
+        // This is purely for measuring throughput on PanelDev.
         if FeatureFlag::RecordPtyThroughput.is_enabled() {
             Self::record_pty_throughput(inactive_pty_reads_rx.clone(), model.clone(), ctx);
         }
@@ -554,12 +554,12 @@ impl TerminalManager {
         });
     }
 
-    /// Sends bindkey to notify shell process to switch to Cute prompt logic for prompt
+    /// Sends bindkey to notify shell process to switch to Panel prompt logic for prompt
     /// with the combined prompt/command grid (we unset the PS1, but save the value for potential
     /// future restoration).
-    pub fn send_switch_to_cute_prompt_bindkey(&self, app_ctx: &mut AppContext) {
+    pub fn send_switch_to_panel_prompt_bindkey(&self, app_ctx: &mut AppContext) {
         self.pty_controller.update(app_ctx, |pty_controller, ctx| {
-            pty_controller.send_switch_to_cute_prompt_bindkey(ctx);
+            pty_controller.send_switch_to_panel_prompt_bindkey(ctx);
         });
     }
 
@@ -584,7 +584,7 @@ impl TerminalManager {
     fn enqueue_init_script(&self, shell_starter: &ShellStarter) -> Result<(), SendError<Message>> {
         let shell_type = shell_starter.shell_type();
         if shell_type == crate::terminal::shell::ShellType::Zsh
-            // For more on why this is necessary on Git Bash, see https://linear.app/cute-dev/issue/CORE-3202.
+            // For more on why this is necessary on Git Bash, see https://linear.app/panel-dev/issue/CORE-3202.
             || shell_starter.is_msys2()
         {
             let init_shell_script =
@@ -613,10 +613,10 @@ impl TerminalManager {
 
         // The TMUX SSH wrapper supercedes the original ControlMaster wrapper.
         let enable_ssh_wrapper = if FeatureFlag::SSHTmuxWrapper.is_enabled() {
-            *CuteifySettings::as_ref(ctx)
-                .enable_ssh_cuteification
+            *PanelifySettings::as_ref(ctx)
+                .enable_ssh_panelification
                 .value()
-                && !*CuteifySettings::as_ref(ctx).use_ssh_tmux_wrapper.value()
+                && !*PanelifySettings::as_ref(ctx).use_ssh_tmux_wrapper.value()
         } else {
             *SshSettings::as_ref(ctx).enable_legacy_ssh_wrapper.value()
         };
@@ -824,7 +824,7 @@ pub fn get_shell_starter(
     // TODO(alokedesai): Further refactor this function to make it clear that it's expensive.
     shell_starter_or_wsl_name
         .and_then(|starter| {
-            cuteui::r#async::block_on(async { starter.to_shell_starter_source().await })
+            panelui::r#async::block_on(async { starter.to_shell_starter_source().await })
         })
         .map(|starter_source| {
             get_shell_starter_internal(

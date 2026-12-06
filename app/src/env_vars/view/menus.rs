@@ -1,6 +1,6 @@
-use cute_core::context_flag::ContextFlag;
-use cuteui::keymap::Trigger;
-use cuteui::{SingletonEntity, ViewContext, ViewHandle};
+use panel_core::context_flag::ContextFlag;
+use panelui::keymap::Trigger;
+use panelui::{SingletonEntity, ViewContext, ViewHandle};
 use pathfinder_geometry::vector::Vector2F;
 
 use super::env_var_collection::{EnvVarCollectionAction, EnvVarCollectionView, VariableRowIndex};

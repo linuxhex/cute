@@ -4,11 +4,11 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use chrono::{DateTime, Local};
-use cute_core::command::ExitCode;
-use cute_core::execution_mode::AppExecutionMode;
-use cute_util::path::ShellFamily;
-use cuteui::r#async::{Spawnable, Timer};
-use cuteui::{Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
+use panel_core::command::ExitCode;
+use panel_core::execution_mode::AppExecutionMode;
+use panel_util::path::ShellFamily;
+use panelui::r#async::{Spawnable, Timer};
+use panelui::{Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
 use futures::channel::oneshot;
 use futures::future::BoxFuture;
 use futures::{select, FutureExt};
@@ -76,7 +76,7 @@ impl ShellCommandExecutor {
     fn handle_terminal_model_event(&mut self, event: &ModelEvent, _ctx: &mut ModelContext<Self>) {
         // We wait for precmd for the block _after_ the requested command's block so that
         // downstream checks for current working directory are fresh. The precmd hook is when
-        // the shell relays current working directory to cute.
+        // the shell relays current working directory to panel.
         if let ModelEvent::BlockMetadataReceived(BlockMetadataReceivedEvent { .. }) = event {
             let model = self.terminal_model.lock();
             let block_finished_senders = self.block_finished_senders.drain().collect_vec();
@@ -506,7 +506,7 @@ impl ShellCommandExecutor {
         enum WakeReason {
             BlockFinished,
             Timeout,
-            /// User clicked `Check now` in the cuteing indicator, short-circuiting  
+            /// User clicked `Check now` in the paneling indicator, short-circuiting  
             /// the agent-set poll timer. Treated as a preemption so the server does  
             /// not interpret the early snapshot as a completion.  
             ForceRefresh,
@@ -624,7 +624,7 @@ impl ShellCommandExecutor {
     /// Force any in-flight poll for the given long-running command block to resolve
     /// immediately with a fresh snapshot, bypassing the agent-set timeout.
     ///
-    /// Called by the `Check now` affordance in the cuteing indicator. No-ops if there
+    /// Called by the `Check now` affordance in the paneling indicator. No-ops if there
     /// is no matching in-flight poll (e.g. because the block already finished or the
     /// agent has transferred control to the user).
     pub fn force_refresh_block(&mut self, block_id: &BlockId) {

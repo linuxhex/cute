@@ -1,6 +1,0 @@
-# CODEOWNERS file for cute-proto-apis
-# These users will be automatically requested for review when PRs are opened.
-
-# Global code owners
-* @cute-dev/proto-api-reviewers
-

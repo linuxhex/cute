@@ -19,25 +19,25 @@ use crate::search::ai_context_menu::mixer::AIContextMenuSearchableAction;
 use crate::search::data_source::{Query, QueryResult};
 use crate::search::mixer::{AsyncDataSource, DataSourceRunErrorWrapper, SyncDataSource};
 use chrono::{Duration, Utc};
-use cute_core::channel::Channel;
-use cute_editor::content::buffer::{
-    Buffer, BufferEditAction, EditOrigin as CuteEditOrigin, InitialBufferState,
+use panel_core::channel::Channel;
+use panel_editor::content::buffer::{
+    Buffer, BufferEditAction, EditOrigin as PanelEditOrigin, InitialBufferState,
 };
-use cute_editor::content::selection_model::BufferSelectionModel;
-use cute_editor::content::text::{BufferBlockStyle, IndentBehavior, IndentUnit};
-use cute_editor::editor::EditorView as CuteEditorView;
-use cute_editor::model::{CoreEditorModel, PlainTextEditorModel};
-use cute_editor::render::element::{
+use panel_editor::content::selection_model::BufferSelectionModel;
+use panel_editor::content::text::{BufferBlockStyle, IndentBehavior, IndentUnit};
+use panel_editor::editor::EditorView as PanelEditorView;
+use panel_editor::model::{CoreEditorModel, PlainTextEditorModel};
+use panel_editor::render::element::{
     DisplayOptions, DisplayState, DisplayStateHandle, RichTextAction, RichTextElement,
     VerticalExpansionBehavior,
 };
-use cute_editor::render::model::RenderState;
-use cute_editor::selection::SelectionModel;
-use cute_editor::selection::TextUnit;
-use cuteui::elements::Axis;
-use cuteui::text::word_boundaries::WordBoundariesPolicy;
-use cuteui::units::Pixels;
-use cuteui::{
+use panel_editor::render::model::RenderState;
+use panel_editor::selection::SelectionModel;
+use panel_editor::selection::TextUnit;
+use panelui::elements::Axis;
+use panelui::text::word_boundaries::WordBoundariesPolicy;
+use panelui::units::Pixels;
+use panelui::{
     AppContext, Entity, ModelContext, ModelHandle, SingletonEntity, View, ViewContext, ViewHandle,
     WeakViewHandle,
 };
@@ -62,11 +62,11 @@ pub const GENERIC_STRING_OBJECT_PREFIX: &str = "GENERIC_STRING_";
 
 /// Re-export items module (was crate::drive::items)
 pub mod items {
-    pub use crate::local_storage_types::CuteDriveItemId;
+    pub use crate::local_storage_types::PanelDriveItemId;
 
     /// Re-export ai_fact submodule
     pub mod ai_fact {
-        pub use crate::local_storage_types::CuteDriveAIFact;
+        pub use crate::local_storage_types::PanelDriveAIFact;
     }
 
     /// Re-export mcp_server submodule
@@ -96,7 +96,7 @@ pub mod folders {
 
 /// Re-export settings module (was crate::drive::settings)
 pub mod settings {
-    pub use crate::local_storage_types::{CuteDriveSettings, CuteDriveSettingsChangedEvent};
+    pub use crate::local_storage_types::{PanelDriveSettings, PanelDriveSettingsChangedEvent};
 }
 
 /// Re-export workflows module (was crate::drive::workflows)
@@ -139,8 +139,8 @@ pub mod workflows {
 
 /// Re-export cloud_object_styling module
 pub mod cloud_object_styling {
-    // pub use crate::local_storage_types::{cute_drive_icon_color, cute_drive_icon_color, DriveObjectType};
-    pub use crate::local_storage_types::cute_drive_icon_color;
+    // pub use crate::local_storage_types::{panel_drive_icon_color, panel_drive_icon_color, DriveObjectType};
+    pub use crate::local_storage_types::panel_drive_icon_color;
 }
 
 /// Re-export drive_helpers module
@@ -166,7 +166,7 @@ pub mod import {
 
 /// Re-export keys module (was crate::drive::keys / crate::notebooks::keys)
 pub mod keys {
-    use cuteui::{Entity, ModelContext, SingletonEntity};
+    use panelui::{Entity, ModelContext, SingletonEntity};
 
     /// Stub for notebook keybindings cache
     pub struct NotebookKeybindings {}
@@ -190,10 +190,10 @@ pub use self::model::generic_string_model::{
 };
 pub use self::model::persistence::CloudModel;
 pub use crate::server::ids::HashedSqliteId;
-pub use cute_server_client::cloud_object::*;
+pub use panel_server_client::cloud_object::*;
 // Override the stub CloudObjectTypeAndId (empty struct) from cloud_object::models
-// with the real enum from cute_server_client::drive
-pub use cute_server_client::drive::CloudObjectTypeAndId;
+// with the real enum from panel_server_client::drive
+pub use panel_server_client::drive::CloudObjectTypeAndId;
 pub use models::NotebookId;
 
 // ===== Minimal Stub Types for Cloud Object Operations =====
@@ -273,7 +273,7 @@ use self::breadcrumbs::ContainingObject;
 use self::model::actions::ObjectActions;
 use crate::appearance::Appearance;
 use crate::channel::ChannelState;
-// CuteDriveItem, CloudObjectTypeAndId, OpenCuteDriveObjectArgs are defined/re-exported within this module
+// PanelDriveItem, CloudObjectTypeAndId, OpenPanelDriveObjectArgs are defined/re-exported within this module
 use crate::persistence::ModelEvent;
 use crate::server::ids::{HashableId, ObjectUid, ServerId, ToServerId};
 use crate::util::time_format::format_approx_duration_from_now_utc;
@@ -281,15 +281,15 @@ pub use crate::workflows::{CloudWorkflow, WorkflowSource};
 
 // Re-export EditorLayout from util::openable_file_type
 
-// Import CloudObjectId from cute_server_client
-pub use cute_server_client::ids::SyncId;
-pub use cute_server_client::persistence::CloudObjectId;
+// Import CloudObjectId from panel_server_client
+pub use panel_server_client::ids::SyncId;
+pub use panel_server_client::persistence::CloudObjectId;
 
 // ===== Drive Types =====
 
-/// Minimal stub for CuteDriveItemId
+/// Minimal stub for PanelDriveItemId
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum CuteDriveItemId {
+pub enum PanelDriveItemId {
     Object(CloudObjectTypeAndId),
     Folder(String),
     AIFactCollection,
@@ -298,7 +298,7 @@ pub enum CuteDriveItemId {
     Space(crate::server::ids::ServerId),
 }
 
-/// Re-export Owner from cute_server_client (already exported via pub use cute_server_client::cloud_object::*)
+/// Re-export Owner from panel_server_client (already exported via pub use panel_server_client::cloud_object::*)
 
 /// Minimal stub for DriveObjectType
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -322,7 +322,7 @@ pub enum DrivePanelEvent {
     OpenEnvVarCollection(CloudObjectTypeAndId),
     OpenAIFactCollection,
     OpenMCPServerCollection,
-    FocusCuteDrive,
+    FocusPanelDrive,
     AttachPlanAsContext(AIDocumentId),
     OpenWorkflowModalWithNew {
         owner: Owner,
@@ -353,18 +353,18 @@ pub enum WorkflowOpenMode {
     Run,
 }
 
-/// Minimal stub for OpenCuteDriveObjectSettings
+/// Minimal stub for OpenPanelDriveObjectSettings
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct OpenCuteDriveObjectSettings {
+pub struct OpenPanelDriveObjectSettings {
     pub open_mode: WorkflowOpenMode,
     pub focus_pane: bool,
     pub focused_folder_id: Option<crate::server::ids::ServerId>,
 }
 
-/// Minimal stub for CuteDriveSettings
+/// Minimal stub for PanelDriveSettings
 #[derive(Clone, Debug, Default)]
-pub struct CuteDriveSettings {
-    pub enable_cute_drive: StubSettingsValue<bool>,
+pub struct PanelDriveSettings {
+    pub enable_panel_drive: StubSettingsValue<bool>,
     pub sharing_onboarding_block_shown: StubSettingsValue<bool>,
 }
 
@@ -386,13 +386,13 @@ impl<T: Clone + Default> StubSettingsValue<T> {
     pub fn set_value(
         &mut self,
         new_value: T,
-        _ctx: &cuteui::AppContext,
+        _ctx: &panelui::AppContext,
     ) -> Result<(), anyhow::Error> {
         self.value = new_value;
         Ok(())
     }
 
-    pub fn toggle_and_save_value(&mut self, _ctx: &cuteui::AppContext) -> Result<(), anyhow::Error>
+    pub fn toggle_and_save_value(&mut self, _ctx: &panelui::AppContext) -> Result<(), anyhow::Error>
     where
         T: std::ops::Not<Output = T>,
     {
@@ -408,16 +408,16 @@ impl<T: Clone + Default> std::ops::Deref for StubSettingsValue<T> {
     }
 }
 
-/// Implement Entity trait for CuteDriveSettings
-impl cuteui::Entity for CuteDriveSettings {
-    type Event = CuteDriveSettingsChangedEvent;
+/// Implement Entity trait for PanelDriveSettings
+impl panelui::Entity for PanelDriveSettings {
+    type Event = PanelDriveSettingsChangedEvent;
 }
 
-/// Implement SingletonEntity trait for CuteDriveSettings
-impl SingletonEntity for CuteDriveSettings {}
+/// Implement SingletonEntity trait for PanelDriveSettings
+impl SingletonEntity for PanelDriveSettings {}
 
-impl CuteDriveSettings {
-    pub fn is_cute_drive_enabled(_app: &cuteui::AppContext) -> bool {
+impl PanelDriveSettings {
+    pub fn is_panel_drive_enabled(_app: &panelui::AppContext) -> bool {
         false // Disabled in stub
     }
 
@@ -426,16 +426,16 @@ impl CuteDriveSettings {
         <Self as SingletonEntity>::handle(_ctx)
     }
 
-    pub fn toggle_enable_cute_drive(&mut self, _ctx: &mut AppContext) -> Result<(), anyhow::Error> {
-        let current = self.enable_cute_drive.value().clone();
-        self.enable_cute_drive.set_value(!current, _ctx)?;
+    pub fn toggle_enable_panel_drive(&mut self, _ctx: &mut AppContext) -> Result<(), anyhow::Error> {
+        let current = self.enable_panel_drive.value().clone();
+        self.enable_panel_drive.set_value(!current, _ctx)?;
         Ok(())
     }
 
     pub fn as_ref(_ctx: &AppContext) -> &Self {
         // This is a stub, so we just return a static instance
-        static INSTANCE: CuteDriveSettings = CuteDriveSettings {
-            enable_cute_drive: StubSettingsValue { value: false },
+        static INSTANCE: PanelDriveSettings = PanelDriveSettings {
+            enable_panel_drive: StubSettingsValue { value: false },
             sharing_onboarding_block_shown: StubSettingsValue { value: false },
         };
         &INSTANCE
@@ -443,11 +443,11 @@ impl CuteDriveSettings {
 
     /// Stub method for registering settings
     pub fn register(ctx: &mut AppContext) {
-        ctx.add_singleton_model(|_| CuteDriveSettings::default());
+        ctx.add_singleton_model(|_| PanelDriveSettings::default());
     }
 }
 
-/// Import CloudObjectTypeAndId from cute_server_client (already exported via pub use cute_server_client::cloud_object::*)
+/// Import CloudObjectTypeAndId from panel_server_client (already exported via pub use panel_server_client::cloud_object::*)
 
 // ===== Notebook Types =====
 
@@ -458,11 +458,11 @@ pub struct NotebookLinks {
 }
 
 /// Implement Entity trait for NotebookLinks
-impl cuteui::Entity for NotebookLinks {
+impl panelui::Entity for NotebookLinks {
     type Event = LinkEvent;
 }
 
-/// NotebooksEditorModel using real cute_editor components for rendering.
+/// NotebooksEditorModel using real panel_editor components for rendering.
 #[derive(Clone, Debug)]
 pub struct NotebooksEditorModel {
     render_state: ModelHandle<RenderState>,
@@ -474,7 +474,7 @@ pub struct NotebooksEditorModel {
 }
 
 /// Implement Entity trait for NotebooksEditorModel
-impl cuteui::Entity for NotebooksEditorModel {
+impl panelui::Entity for NotebooksEditorModel {
     type Event = RichTextEditorModelEvent;
 }
 
@@ -500,12 +500,12 @@ impl CoreEditorModel for NotebooksEditorModel {
         &self.render_state
     }
 
-    fn validate(&self, _ctx: &impl cuteui::ModelAsRef) {
+    fn validate(&self, _ctx: &impl panelui::ModelAsRef) {
         // No-op for notebooks editor model
     }
 
-    fn active_text_style(&self) -> cute_editor::content::text::TextStyles {
-        cute_editor::content::text::TextStyles::default()
+    fn active_text_style(&self) -> panel_editor::content::text::TextStyles {
+        panel_editor::content::text::TextStyles::default()
     }
 }
 
@@ -513,22 +513,22 @@ impl PlainTextEditorModel for NotebooksEditorModel {}
 
 impl NotebooksEditorModel {
     pub fn new(
-        styles: cute_editor::render::model::RichTextStyles,
-        _window_id: cuteui::WindowId,
+        styles: panel_editor::render::model::RichTextStyles,
+        _window_id: panelui::WindowId,
         ctx: &mut ModelContext<Self>,
     ) -> Self {
         Self::new_internal(styles, ctx)
     }
 
     pub fn new_unbound(
-        styles: cute_editor::render::model::RichTextStyles,
+        styles: panel_editor::render::model::RichTextStyles,
         ctx: &mut ModelContext<Self>,
     ) -> Self {
         Self::new_internal(styles, ctx)
     }
 
     fn new_internal(
-        styles: cute_editor::render::model::RichTextStyles,
+        styles: panel_editor::render::model::RichTextStyles,
         ctx: &mut ModelContext<Self>,
     ) -> Self {
         let content = ctx.add_model(|_| {
@@ -571,10 +571,10 @@ impl NotebooksEditorModel {
 
     fn handle_content_model_event(
         &mut self,
-        event: &cute_editor::content::buffer::BufferEvent,
+        event: &panel_editor::content::buffer::BufferEvent,
         ctx: &mut ModelContext<Self>,
     ) {
-        use cute_editor::content::buffer::BufferEvent;
+        use panel_editor::content::buffer::BufferEvent;
         match event {
             BufferEvent::ContentChanged {
                 delta,
@@ -593,7 +593,7 @@ impl NotebooksEditorModel {
 
     fn handle_render_state_model_event(
         &mut self,
-        _event: &cute_editor::render::model::RenderEvent,
+        _event: &panel_editor::render::model::RenderEvent,
         _ctx: &mut ModelContext<Self>,
     ) {
         // No-op for now
@@ -602,19 +602,19 @@ impl NotebooksEditorModel {
     pub fn set_default_mermaid_display_mode(
         &mut self,
         _mode: MarkdownDisplayMode,
-        _ctx: &cuteui::AppContext,
+        _ctx: &panelui::AppContext,
     ) {
         // No-op for now
     }
 
-    pub fn set_window_id(&mut self, _window_id: cuteui::WindowId, _ctx: &cuteui::AppContext) {
+    pub fn set_window_id(&mut self, _window_id: panelui::WindowId, _ctx: &panelui::AppContext) {
         // No-op for now
     }
 
     pub fn set_file_link_resolution_context(
         &mut self,
         ctx: Option<FileLinkResolutionContext>,
-        _app: &cuteui::AppContext,
+        _app: &panelui::AppContext,
     ) {
         self.file_link_resolution_context = ctx;
     }
@@ -623,7 +623,7 @@ impl NotebooksEditorModel {
         self.file_link_resolution_context.as_ref()
     }
 
-    pub fn selected_text(&self, ctx: &cuteui::AppContext) -> Option<String> {
+    pub fn selected_text(&self, ctx: &panelui::AppContext) -> Option<String> {
         let buffer = self.content.as_ref(ctx);
         Some(
             buffer
@@ -632,7 +632,7 @@ impl NotebooksEditorModel {
         )
     }
 
-    pub fn is_empty(&self, ctx: &cuteui::AppContext) -> bool {
+    pub fn is_empty(&self, ctx: &panelui::AppContext) -> bool {
         self.content.as_ref(ctx).is_empty()
     }
 
@@ -646,11 +646,11 @@ impl NotebooksEditorModel {
         self.markdown_content()
     }
 
-    pub fn markdown(&self, ctx: &cuteui::AppContext) -> String {
+    pub fn markdown(&self, ctx: &panelui::AppContext) -> String {
         self.content.as_ref(ctx).markdown()
     }
 
-    pub fn markdown_unescaped(&self, ctx: &cuteui::AppContext) -> String {
+    pub fn markdown_unescaped(&self, ctx: &panelui::AppContext) -> String {
         self.content.as_ref(ctx).markdown_unescaped()
     }
 
@@ -661,7 +661,7 @@ impl NotebooksEditorModel {
                 wrapper.buffer().reset_undo_stack();
                 wrapper.apply_edit(
                     BufferEditAction::ReplaceWith(InitialBufferState::markdown(markdown)),
-                    CuteEditOrigin::SystemEdit,
+                    PanelEditOrigin::SystemEdit,
                     self.buffer_selection_model.clone(),
                     ctx,
                 );
@@ -678,7 +678,7 @@ impl NotebooksEditorModel {
                 wrapper.buffer().reset_undo_stack();
                 wrapper.apply_edit(
                     BufferEditAction::ReplaceWith(InitialBufferState::markdown(markdown)),
-                    CuteEditOrigin::SystemEdit,
+                    PanelEditOrigin::SystemEdit,
                     self.buffer_selection_model.clone(),
                     ctx,
                 );
@@ -691,7 +691,7 @@ impl NotebooksEditorModel {
     pub fn apply_diffs(
         &mut self,
         _diffs: Vec<ai::diff_validation::DiffDelta>,
-        _ctx: &cuteui::AppContext,
+        _ctx: &panelui::AppContext,
     ) {
         // Stub implementation
     }
@@ -699,8 +699,8 @@ impl NotebooksEditorModel {
     /// Read operation
     pub fn read<R>(
         &self,
-        ctx: &cuteui::AppContext,
-        f: impl FnOnce(&Self, &cuteui::AppContext) -> R,
+        ctx: &panelui::AppContext,
+        f: impl FnOnce(&Self, &panelui::AppContext) -> R,
     ) -> R {
         f(self, ctx)
     }
@@ -708,14 +708,14 @@ impl NotebooksEditorModel {
     /// Update operation (ModelHandle compatible)
     pub fn update(
         &self,
-        _ctx: &cuteui::AppContext,
-        _f: impl FnOnce(&mut Self, &cuteui::AppContext),
+        _ctx: &panelui::AppContext,
+        _f: impl FnOnce(&mut Self, &panelui::AppContext),
     ) {
         // This is called via ModelHandle::update which provides ModelContext, so this
         // method shouldn't normally be used. Kept for compatibility.
     }
 
-    pub fn set_interaction_state(&mut self, state: InteractionState, _ctx: &cuteui::AppContext) {
+    pub fn set_interaction_state(&mut self, state: InteractionState, _ctx: &panelui::AppContext) {
         self.interaction_state = state;
     }
 
@@ -724,7 +724,7 @@ impl NotebooksEditorModel {
     }
 }
 
-/// RichTextEditorView using real cute_editor rendering.
+/// RichTextEditorView using real panel_editor rendering.
 #[derive(Clone)]
 pub struct RichTextEditorView {
     model: ModelHandle<NotebooksEditorModel>,
@@ -733,7 +733,7 @@ pub struct RichTextEditorView {
 }
 
 /// Implement Entity trait for RichTextEditorView
-impl cuteui::Entity for RichTextEditorView {
+impl panelui::Entity for RichTextEditorView {
     type Event = EditorViewEvent;
 }
 
@@ -777,8 +777,8 @@ impl RichTextAction<RichTextEditorView> for RichTextEditorViewAction {
     }
 
     fn left_mouse_down(
-        _location: cute_editor::render::model::Location,
-        _modifiers: cuteui::event::ModifiersState,
+        _location: panel_editor::render::model::Location,
+        _modifiers: panelui::event::ModifiersState,
         _click_count: u32,
         _is_first_mouse: bool,
         _parent_view: &WeakViewHandle<RichTextEditorView>,
@@ -788,7 +788,7 @@ impl RichTextAction<RichTextEditorView> for RichTextEditorViewAction {
     }
 
     fn left_mouse_dragged(
-        _location: cute_editor::render::model::Location,
+        _location: panel_editor::render::model::Location,
         _cmd: bool,
         _shift: bool,
         _parent_view: &WeakViewHandle<RichTextEditorView>,
@@ -798,7 +798,7 @@ impl RichTextAction<RichTextEditorView> for RichTextEditorViewAction {
     }
 
     fn left_mouse_up(
-        _location: cute_editor::render::model::Location,
+        _location: panel_editor::render::model::Location,
         _cmd: bool,
         _shift: bool,
         _parent_view: &WeakViewHandle<RichTextEditorView>,
@@ -808,7 +808,7 @@ impl RichTextAction<RichTextEditorView> for RichTextEditorViewAction {
     }
 
     fn mouse_hovered(
-        _location: Option<cute_editor::render::model::Location>,
+        _location: Option<panel_editor::render::model::Location>,
         _parent_view: &WeakViewHandle<RichTextEditorView>,
         _cmd: bool,
         _is_covered: bool,
@@ -830,14 +830,14 @@ impl RichTextAction<RichTextEditorView> for RichTextEditorViewAction {
     }
 }
 
-impl CuteEditorView for RichTextEditorView {
+impl PanelEditorView for RichTextEditorView {
     type RichTextAction = RichTextEditorViewAction;
 
     fn runnable_command_at<'a>(
         &self,
         _block_offset: CharOffset,
         _ctx: &'a AppContext,
-    ) -> Option<&'a dyn cute_editor::editor::RunnableCommandModel> {
+    ) -> Option<&'a dyn panel_editor::editor::RunnableCommandModel> {
         None
     }
 
@@ -845,7 +845,7 @@ impl CuteEditorView for RichTextEditorView {
         &self,
         _block_offset: CharOffset,
         _ctx: &'a AppContext,
-    ) -> Option<&'a dyn cute_editor::editor::EmbeddedItemModel> {
+    ) -> Option<&'a dyn panel_editor::editor::EmbeddedItemModel> {
         None
     }
 }
@@ -856,7 +856,7 @@ impl View for RichTextEditorView {
         "RichTextEditorView"
     }
 
-    fn render(&self, ctx: &AppContext) -> Box<dyn cuteui::Element> {
+    fn render(&self, ctx: &AppContext) -> Box<dyn panelui::Element> {
         let model = self.model.as_ref(ctx);
         let render_state = model.render_state().clone();
 
@@ -887,7 +887,7 @@ impl View for RichTextEditorView {
 }
 
 /// Implement TypedActionView for RichTextEditorView
-impl cuteui::TypedActionView for RichTextEditorView {
+impl panelui::TypedActionView for RichTextEditorView {
     type Action = RichTextEditorViewAction;
 
     fn handle_action(&mut self, action: &Self::Action, ctx: &mut ViewContext<Self>) {
@@ -935,11 +935,11 @@ impl RichTextEditorView {
         });
     }
 
-    pub fn markdown_unescaped(&self, ctx: &cuteui::AppContext) -> String {
+    pub fn markdown_unescaped(&self, ctx: &panelui::AppContext) -> String {
         self.model.as_ref(ctx).markdown_unescaped(ctx)
     }
 
-    pub fn selected_text(&self, ctx: &cuteui::AppContext) -> Option<String> {
+    pub fn selected_text(&self, ctx: &panelui::AppContext) -> Option<String> {
         self.model.as_ref(ctx).selected_text(ctx)
     }
 
@@ -961,8 +961,8 @@ pub enum EditorViewEvent {
     Focused,
     OpenFile {
         path: std::path::PathBuf,
-        line_and_column_num: Option<cute_util::path::LineAndColumnArg>,
-        force_open_in_cute: bool,
+        line_and_column_num: Option<panel_util::path::LineAndColumnArg>,
+        force_open_in_panel: bool,
     },
     TextSelectionChanged,
     ContentChanged,
@@ -994,7 +994,7 @@ pub struct FileLinkResolutionContext {
 pub struct NotebookManager {}
 
 /// Implement Entity trait for NotebookManager
-impl cuteui::Entity for NotebookManager {
+impl panelui::Entity for NotebookManager {
     type Event = ();
 }
 
@@ -1002,7 +1002,7 @@ impl cuteui::Entity for NotebookManager {
 impl SingletonEntity for NotebookManager {}
 
 impl NotebookManager {
-    pub fn new(_ctx: &cuteui::AppContext) -> Self {
+    pub fn new(_ctx: &panelui::AppContext) -> Self {
         Self {}
     }
 
@@ -1019,7 +1019,7 @@ impl NotebookManager {
     }
 
     /// Stub method for finding an existing pane
-    pub fn find_pane(&self, _source: &NotebookSource) -> Option<(cuteui::WindowId, PaneLocator)> {
+    pub fn find_pane(&self, _source: &NotebookSource) -> Option<(panelui::WindowId, PaneLocator)> {
         None
     }
 
@@ -1027,20 +1027,20 @@ impl NotebookManager {
     pub fn create_pane(
         &mut self,
         _source: &NotebookSource,
-        _settings: &OpenCuteDriveObjectSettings,
-        _window_id: cuteui::WindowId,
-        _ctx: &mut cuteui::ModelContext<Self>,
+        _settings: &OpenPanelDriveObjectSettings,
+        _window_id: panelui::WindowId,
+        _ctx: &mut panelui::ModelContext<Self>,
     ) {
         // Cloud notebook pane creation removed
     }
 
     /// Stub method for reset
-    pub fn reset(&mut self, _ctx: &cuteui::AppContext) {
+    pub fn reset(&mut self, _ctx: &panelui::AppContext) {
         // Stub implementation
     }
 
     /// Stub method for closing all notebooks
-    pub fn close_notebooks(&mut self, _ctx: &cuteui::AppContext) {
+    pub fn close_notebooks(&mut self, _ctx: &panelui::AppContext) {
         // Stub implementation
     }
 }
@@ -1133,13 +1133,13 @@ pub struct InlineCodeStyle {
 }
 
 pub fn rich_text_styles(
-    appearance: &cute_core::ui::appearance::Appearance,
+    appearance: &panel_core::ui::appearance::Appearance,
     _font_settings: &crate::settings::FontSettings,
-) -> cute_editor::render::model::RichTextStyles {
-    use cute_core::ui::theme::color::internal_colors;
-    use cute_editor::render::model::*;
-    use cuteui::elements::{Border, Fill};
-    use cuteui::units::{Lines, Pixels};
+) -> panel_editor::render::model::RichTextStyles {
+    use panel_core::ui::theme::color::internal_colors;
+    use panel_editor::render::model::*;
+    use panelui::elements::{Border, Fill};
+    use panelui::units::{Lines, Pixels};
     let theme = appearance.theme();
     let bg_fill = theme.background();
     let text_color: pathfinder_color::ColorU = theme.main_text_color(bg_fill).into_solid();
@@ -1245,25 +1245,25 @@ pub struct TableAppearance {
 }
 
 pub fn markdown_table_appearance(
-    _appearance: &cute_core::ui::appearance::Appearance,
+    _appearance: &panel_core::ui::appearance::Appearance,
 ) -> TableAppearance {
     TableAppearance::default()
 }
 
 /// Stub function for word unit
-pub fn word_unit(_ctx: &cuteui::AppContext) -> TextUnit {
+pub fn word_unit(_ctx: &panelui::AppContext) -> TextUnit {
     TextUnit::Word(WordBoundariesPolicy::Default)
 }
 
 // ===== Missing Types for Compilation =====
 
-/// Minimal stub for CuteDriveWorkflow
+/// Minimal stub for PanelDriveWorkflow
 #[derive(Clone, Debug)]
-pub struct CuteDriveWorkflow {
+pub struct PanelDriveWorkflow {
     pub id: crate::server::ids::SyncId,
 }
 
-impl CuteDriveWorkflow {
+impl PanelDriveWorkflow {
     pub fn new(
         _type_and_id: CloudObjectTypeAndId,
         _workflow: crate::workflows::CloudWorkflow,
@@ -1275,34 +1275,34 @@ impl CuteDriveWorkflow {
     }
 }
 
-impl CuteDriveItem for CuteDriveWorkflow {
-    fn id(&self) -> CuteDriveItemId {
-        CuteDriveItemId::Object(CloudObjectTypeAndId::Workflow(self.id.clone()))
+impl PanelDriveItem for PanelDriveWorkflow {
+    fn id(&self) -> PanelDriveItemId {
+        PanelDriveItemId::Object(CloudObjectTypeAndId::Workflow(self.id.clone()))
     }
 
     fn display_name(&self) -> Option<String> {
         Some("Workflow".to_string())
     }
 
-    fn icon(&self) -> Option<cute_core::ui::Icon> {
+    fn icon(&self) -> Option<panel_core::ui::Icon> {
         None
     }
 
     fn icon_color(
         &self,
-        _appearance: &cute_core::ui::appearance::Appearance,
+        _appearance: &panel_core::ui::appearance::Appearance,
     ) -> Option<pathfinder_color::ColorU> {
         None
     }
 }
 
-/// Minimal stub for CuteDriveEnvVarCollection
+/// Minimal stub for PanelDriveEnvVarCollection
 #[derive(Clone, Debug)]
-pub struct CuteDriveEnvVarCollection {
+pub struct PanelDriveEnvVarCollection {
     pub id: crate::server::ids::SyncId,
 }
 
-impl CuteDriveEnvVarCollection {
+impl PanelDriveEnvVarCollection {
     pub fn new(
         _type_and_id: CloudObjectTypeAndId,
         _env_var_collection: crate::local_storage_types::models::CloudEnvVarCollection,
@@ -1313,84 +1313,84 @@ impl CuteDriveEnvVarCollection {
     }
 }
 
-/// Minimal stub for CuteDriveAIFact
+/// Minimal stub for PanelDriveAIFact
 #[derive(Clone, Debug)]
-pub struct CuteDriveAIFact {}
+pub struct PanelDriveAIFact {}
 
-impl CuteDriveAIFact {
+impl PanelDriveAIFact {
     pub fn new(_type_and_id: CloudObjectTypeAndId, _display_name: String) -> Self {
         Self {}
     }
 }
 
-impl CuteDriveItem for CuteDriveAIFact {
-    fn id(&self) -> CuteDriveItemId {
-        CuteDriveItemId::AIFactCollection
+impl PanelDriveItem for PanelDriveAIFact {
+    fn id(&self) -> PanelDriveItemId {
+        PanelDriveItemId::AIFactCollection
     }
 
     fn display_name(&self) -> Option<String> {
         Some("AI Fact".to_string())
     }
 
-    fn icon(&self) -> Option<cute_core::ui::Icon> {
+    fn icon(&self) -> Option<panel_core::ui::Icon> {
         None
     }
 
     fn icon_color(
         &self,
-        _appearance: &cute_core::ui::appearance::Appearance,
+        _appearance: &panel_core::ui::appearance::Appearance,
     ) -> Option<pathfinder_color::ColorU> {
         None
     }
 }
 
-/// Minimal stub for CuteDriveMCPServer
+/// Minimal stub for PanelDriveMCPServer
 #[derive(Clone, Debug)]
-pub struct CuteDriveMCPServer {}
+pub struct PanelDriveMCPServer {}
 
-impl CuteDriveMCPServer {
+impl PanelDriveMCPServer {
     pub fn new(_type_and_id: CloudObjectTypeAndId, _name: String) -> Self {
         Self {}
     }
 }
 
-impl CuteDriveItem for CuteDriveMCPServer {
-    fn id(&self) -> CuteDriveItemId {
-        CuteDriveItemId::MCPServerCollection
+impl PanelDriveItem for PanelDriveMCPServer {
+    fn id(&self) -> PanelDriveItemId {
+        PanelDriveItemId::MCPServerCollection
     }
 
     fn display_name(&self) -> Option<String> {
         Some("MCP Server".to_string())
     }
 
-    fn icon(&self) -> Option<cute_core::ui::Icon> {
+    fn icon(&self) -> Option<panel_core::ui::Icon> {
         None
     }
 
     fn icon_color(
         &self,
-        _appearance: &cute_core::ui::appearance::Appearance,
+        _appearance: &panel_core::ui::appearance::Appearance,
     ) -> Option<pathfinder_color::ColorU> {
         None
     }
 }
 
-impl CuteDriveItem for CuteDriveEnvVarCollection {
-    fn id(&self) -> CuteDriveItemId {
-        CuteDriveItemId::EnvVarCollection
+impl PanelDriveItem for PanelDriveEnvVarCollection {
+    fn id(&self) -> PanelDriveItemId {
+        PanelDriveItemId::EnvVarCollection
     }
 
     fn display_name(&self) -> Option<String> {
         Some("Env Var Collection".to_string())
     }
 
-    fn icon(&self) -> Option<cute_core::ui::Icon> {
+    fn icon(&self) -> Option<panel_core::ui::Icon> {
         None
     }
 
     fn icon_color(
         &self,
-        _appearance: &cute_core::ui::appearance::Appearance,
+        _appearance: &panel_core::ui::appearance::Appearance,
     ) -> Option<pathfinder_color::ColorU> {
         None
     }
@@ -1420,7 +1420,7 @@ pub struct BillingMetadata {}
 pub struct OrganizationSettings {}
 
 impl TeamMetadata {
-    pub fn from_local_cache(_ctx: &cuteui::AppContext) -> Self {
+    pub fn from_local_cache(_ctx: &panelui::AppContext) -> Self {
         Self::default()
     }
 
@@ -1438,7 +1438,7 @@ impl TeamMetadata {
 pub struct NotebookView {}
 
 /// Implement Entity trait for NotebookView
-impl cuteui::Entity for NotebookView {
+impl panelui::Entity for NotebookView {
     type Event = crate::pane_group::PaneEvent;
 }
 
@@ -1475,12 +1475,12 @@ impl NotebookView {
     }
 }
 
-/// Minimal stub for OpenCuteDriveObjectArgs
+/// Minimal stub for OpenPanelDriveObjectArgs
 #[derive(Clone, Debug, PartialEq)]
-pub struct OpenCuteDriveObjectArgs {
+pub struct OpenPanelDriveObjectArgs {
     pub object_type: crate::local_storage_types::ObjectType,
     pub server_id: crate::server::ids::ServerId,
-    pub settings: OpenCuteDriveObjectSettings,
+    pub settings: OpenPanelDriveObjectSettings,
 }
 
 /// Minimal stub for FileNotebookView
@@ -1491,11 +1491,11 @@ pub struct FileNotebookView {
 
 impl FileNotebookView {
     /// Stub method for compatibility
-    pub fn path(&self) -> Option<cute_util::local_or_remote_path::LocalOrRemotePath> {
+    pub fn path(&self) -> Option<panel_util::local_or_remote_path::LocalOrRemotePath> {
         None
     }
 
-    pub fn new(ctx: &mut cuteui::ViewContext<Self>) -> Self {
+    pub fn new(ctx: &mut panelui::ViewContext<Self>) -> Self {
         let pane_configuration =
             ctx.add_model(|_ctx| crate::pane_group::pane::PaneConfiguration::new("Notebook"));
         Self { pane_configuration }
@@ -1508,16 +1508,16 @@ impl FileNotebookView {
     pub fn set_code_source(
         &mut self,
         _source: Option<crate::code::editor_management::CodeSource>,
-        _ctx: &mut cuteui::ViewContext<Self>,
+        _ctx: &mut panelui::ViewContext<Self>,
     ) {
         // Stub implementation
     }
 
     pub fn open(
         &mut self,
-        _path: cute_util::local_or_remote_path::LocalOrRemotePath,
+        _path: panel_util::local_or_remote_path::LocalOrRemotePath,
         _target_session: Option<std::sync::Arc<crate::terminal::model::session::Session>>,
-        _ctx: &mut cuteui::ViewContext<Self>,
+        _ctx: &mut panelui::ViewContext<Self>,
     ) {
         // Stub implementation
     }
@@ -1526,7 +1526,7 @@ impl FileNotebookView {
         &mut self,
         _title: &str,
         _content: &str,
-        _ctx: &mut cuteui::ViewContext<Self>,
+        _ctx: &mut panelui::ViewContext<Self>,
     ) {
         // Stub implementation
     }
@@ -1542,7 +1542,7 @@ impl FileNotebookView {
         None
     }
 
-    pub fn focus(&mut self, _ctx: &mut cuteui::ViewContext<Self>) {
+    pub fn focus(&mut self, _ctx: &mut panelui::ViewContext<Self>) {
         // Stub implementation
     }
 }
@@ -1551,10 +1551,10 @@ impl FileNotebookView {
 #[derive(Debug, Clone)]
 pub enum FileNotebookViewAction {}
 
-impl cuteui::TypedActionView for FileNotebookView {
+impl panelui::TypedActionView for FileNotebookView {
     type Action = FileNotebookViewAction;
 
-    fn handle_action(&mut self, _action: &Self::Action, _ctx: &mut cuteui::ViewContext<Self>) {
+    fn handle_action(&mut self, _action: &Self::Action, _ctx: &mut panelui::ViewContext<Self>) {
         // Stub implementation - no actions to handle
     }
 }
@@ -1575,7 +1575,7 @@ pub mod workflow_arg_type_helpers {
         >,
         _arguments_rows: &[ArgumentEditorRow],
         _pending_argument_editor_row: &mut Option<ArgumentEditorRowIndex>,
-        _ctx: &cuteui::AppContext,
+        _ctx: &panelui::AppContext,
     ) {
         // Stub implementation
     }
@@ -1589,7 +1589,7 @@ pub mod workflow_arg_type_helpers {
         >,
         _arguments_rows: &[ArgumentEditorRow],
         _pending_argument_editor_row: &mut Option<ArgumentEditorRowIndex>,
-        _ctx: &cuteui::AppContext,
+        _ctx: &panelui::AppContext,
     ) -> EnumData {
         EnumData::default()
     }
@@ -1600,8 +1600,8 @@ pub mod workflow_arg_type_helpers {
             crate::server::ids::SyncId,
             WorkflowEnumData,
         >,
-        _enum_creation_dialog: &cuteui::ViewHandle<EnumCreationDialog>,
-        _ctx: &cuteui::AppContext,
+        _enum_creation_dialog: &panelui::ViewHandle<EnumCreationDialog>,
+        _ctx: &panelui::AppContext,
     ) -> bool {
         false
     }
@@ -1610,22 +1610,22 @@ pub mod workflow_arg_type_helpers {
         _argument: &Argument,
         _description: Option<String>,
         _type_selector: &WorkflowArgSelector,
-        _text_editor: Option<&cuteui::ViewHandle<crate::editor::EditorView>>,
-        _ctx: &cuteui::AppContext,
+        _text_editor: Option<&panelui::ViewHandle<crate::editor::EditorView>>,
+        _ctx: &panelui::AppContext,
     ) -> Option<Argument> {
         None
     }
 
     pub fn save_enum(
         _enum_data: &WorkflowEnumData,
-        _owner: Option<cute_server_client::cloud_object::Owner>,
-        _ctx: &cuteui::AppContext,
+        _owner: Option<panel_server_client::cloud_object::Owner>,
+        _ctx: &panelui::AppContext,
     ) {
     }
 
     pub fn load_workflow_enums_with_owner(
-        _owner: cute_server_client::cloud_object::Owner,
-        _ctx: &cuteui::AppContext,
+        _owner: panel_server_client::cloud_object::Owner,
+        _ctx: &panelui::AppContext,
     ) -> std::collections::HashMap<crate::server::ids::SyncId, WorkflowEnumData> {
         std::collections::HashMap::new()
     }
@@ -1637,27 +1637,27 @@ pub mod workflow_arg_type_helpers {
             crate::server::ids::SyncId,
             WorkflowEnumData,
         >,
-        _ctx: &cuteui::AppContext,
+        _ctx: &panelui::AppContext,
     ) {
         // Stub implementation
     }
 }
 
-/// Minimal stub for CuteDriveItem trait
-pub trait CuteDriveItem: std::fmt::Debug + Send + Sync {
-    fn id(&self) -> CuteDriveItemId;
+/// Minimal stub for PanelDriveItem trait
+pub trait PanelDriveItem: std::fmt::Debug + Send + Sync {
+    fn id(&self) -> PanelDriveItemId;
     fn display_name(&self) -> Option<String>;
-    fn icon(&self) -> Option<cute_core::ui::Icon>;
+    fn icon(&self) -> Option<panel_core::ui::Icon>;
     fn icon_color(
         &self,
-        _appearance: &cute_core::ui::appearance::Appearance,
+        _appearance: &panel_core::ui::appearance::Appearance,
     ) -> Option<pathfinder_color::ColorU>;
     fn sync_status_icon(
         &self,
         _is_dequeueing: bool,
-        _mouse_state: cuteui::elements::MouseStateHandle,
-        _appearance: &cute_core::ui::appearance::Appearance,
-    ) -> Option<cuteui::elements::Icon> {
+        _mouse_state: panelui::elements::MouseStateHandle,
+        _appearance: &panel_core::ui::appearance::Appearance,
+    ) -> Option<panelui::elements::Icon> {
         None
     }
 }
@@ -1669,23 +1669,23 @@ pub enum RichTextEditorModelEvent {
     Saved,
     FocusChanged,
     TextSelectionChanged,
-    ContentChanged(CuteEditOrigin),
+    ContentChanged(PanelEditOrigin),
 }
 
-/// Stub functions for cute drive icon colors
-pub fn cute_drive_icon_color(
-    _appearance: &cute_core::ui::appearance::Appearance,
+/// Stub functions for panel drive icon colors
+pub fn panel_drive_icon_color(
+    _appearance: &panel_core::ui::appearance::Appearance,
     _object_type: DriveObjectType,
 ) -> pathfinder_color::ColorU {
     pathfinder_color::ColorU::new(128, 128, 128, 255)
 }
 
 /// Stub function for feature gated anonymous user limit checks
-pub fn has_feature_gated_anonymous_user_reached_env_var_limit(_ctx: &cuteui::AppContext) -> bool {
+pub fn has_feature_gated_anonymous_user_reached_env_var_limit(_ctx: &panelui::AppContext) -> bool {
     false
 }
 
-pub fn has_feature_gated_anonymous_user_reached_workflow_limit(_ctx: &cuteui::AppContext) -> bool {
+pub fn has_feature_gated_anonymous_user_reached_workflow_limit(_ctx: &panelui::AppContext) -> bool {
     false
 }
 
@@ -1695,7 +1695,7 @@ pub fn has_feature_gated_anonymous_user_reached_workflow_limit(_ctx: &cuteui::Ap
 #[derive(Clone, Debug)]
 pub enum WorkflowModalEvent {
     AiAssistUpgradeError(String, String),
-    OpenFromCuteDrive(CloudObjectTypeAndId, OpenCuteDriveObjectSettings),
+    OpenFromPanelDrive(CloudObjectTypeAndId, OpenPanelDriveObjectSettings),
     Close,
     CreateWorkflow,
     AiAssistError(String),
@@ -1789,15 +1789,15 @@ impl SyncDataSource for CloudNotebooksDataSource {
 #[derive(Clone, Debug)]
 pub enum ShareableObject {
     AIConversation(String),
-    CuteDriveObject(CloudObjectTypeAndId),
-    CuteDriveObjectLegacy(String),
+    PanelDriveObject(CloudObjectTypeAndId),
+    PanelDriveObjectLegacy(String),
     Notebook(String),
     Workflow(String),
     EnvVarCollection(String),
 }
 
 impl ShareableObject {
-    pub fn link(&self, _ctx: &cuteui::AppContext) -> Option<String> {
+    pub fn link(&self, _ctx: &panelui::AppContext) -> Option<String> {
         None
     }
 }
@@ -1807,12 +1807,12 @@ impl ShareableObject {
 pub struct DrivePanel {}
 
 /// Implement Entity trait for DrivePanel
-impl cuteui::Entity for DrivePanel {
+impl panelui::Entity for DrivePanel {
     type Event = ();
 }
 
 impl DrivePanel {
-    pub fn reset_focused_index_in_cute_drive(
+    pub fn reset_focused_index_in_panel_drive(
         &mut self,
         _should_scroll: bool,
         _ctx: &mut ViewContext<Self>,
@@ -1822,7 +1822,7 @@ impl DrivePanel {
 
     pub fn scroll_item_into_view(
         &mut self,
-        _item_id: CuteDriveItemId,
+        _item_id: PanelDriveItemId,
         _ctx: &mut ViewContext<Self>,
     ) {
         // Stub implementation
@@ -1830,7 +1830,7 @@ impl DrivePanel {
 
     pub fn expand_section_for_drive_item_id(
         &mut self,
-        _item_id: &CuteDriveItemId,
+        _item_id: &PanelDriveItemId,
         _ctx: &mut ViewContext<Self>,
     ) {
         // Stub implementation
@@ -1844,7 +1844,7 @@ impl DrivePanel {
         // Stub implementation
     }
 
-    pub fn set_focused_item(&mut self, _item_id: &CuteDriveItemId, _ctx: &mut ViewContext<Self>) {
+    pub fn set_focused_item(&mut self, _item_id: &PanelDriveItemId, _ctx: &mut ViewContext<Self>) {
         // Stub implementation
     }
 
@@ -1870,7 +1870,7 @@ impl DrivePanel {
 
     pub fn set_selected_object(
         &mut self,
-        _id: Option<CuteDriveItemId>,
+        _id: Option<PanelDriveItemId>,
         _ctx: &mut ViewContext<Self>,
     ) {
         // Stub implementation
@@ -1924,12 +1924,12 @@ impl SharingAccessLevel {
     }
 }
 
-impl From<cute_graphql::object_permissions::AccessLevel> for SharingAccessLevel {
-    fn from(level: cute_graphql::object_permissions::AccessLevel) -> Self {
+impl From<panel_graphql::object_permissions::AccessLevel> for SharingAccessLevel {
+    fn from(level: panel_graphql::object_permissions::AccessLevel) -> Self {
         match level {
-            cute_graphql::object_permissions::AccessLevel::Editor => SharingAccessLevel::Editor,
-            cute_graphql::object_permissions::AccessLevel::Full => SharingAccessLevel::Full,
-            cute_graphql::object_permissions::AccessLevel::Viewer => SharingAccessLevel::Viewer,
+            panel_graphql::object_permissions::AccessLevel::Editor => SharingAccessLevel::Editor,
+            panel_graphql::object_permissions::AccessLevel::Full => SharingAccessLevel::Full,
+            panel_graphql::object_permissions::AccessLevel::Viewer => SharingAccessLevel::Viewer,
         }
     }
 }
@@ -1946,7 +1946,7 @@ pub struct AliasArgumentSelector {}
 #[derive(Clone, Debug)]
 pub enum AliasArgumentSelectorEvent {
     ValueSet(String),
-    Navigate(cute_editor::editor::NavigationKey),
+    Navigate(panel_editor::editor::NavigationKey),
 }
 
 /// Minimal stub for AliasArgumentSelectorAction (cloud feature)
@@ -1954,23 +1954,23 @@ pub enum AliasArgumentSelectorEvent {
 pub enum AliasArgumentSelectorAction {}
 
 /// Implement Entity trait for AliasArgumentSelector
-impl cuteui::Entity for AliasArgumentSelector {
+impl panelui::Entity for AliasArgumentSelector {
     type Event = AliasArgumentSelectorEvent;
 }
 
 /// Implement View trait for AliasArgumentSelector
-impl cuteui::View for AliasArgumentSelector {
+impl panelui::View for AliasArgumentSelector {
     fn ui_name() -> &'static str {
         "AliasArgumentSelector"
     }
 
-    fn render(&self, _ctx: &AppContext) -> Box<dyn cuteui::Element> {
-        Box::new(cuteui::elements::Empty::new())
+    fn render(&self, _ctx: &AppContext) -> Box<dyn panelui::Element> {
+        Box::new(panelui::elements::Empty::new())
     }
 }
 
 /// Implement TypedActionView trait for AliasArgumentSelector
-impl cuteui::TypedActionView for AliasArgumentSelector {
+impl panelui::TypedActionView for AliasArgumentSelector {
     type Action = AliasArgumentSelectorAction;
 }
 
@@ -1997,23 +1997,23 @@ pub enum AliasBarEvent {
 pub enum AliasBarAction {}
 
 /// Implement Entity trait for AliasBar
-impl cuteui::Entity for AliasBar {
+impl panelui::Entity for AliasBar {
     type Event = AliasBarEvent;
 }
 
 /// Implement View trait for AliasBar
-impl cuteui::View for AliasBar {
+impl panelui::View for AliasBar {
     fn ui_name() -> &'static str {
         "AliasBar"
     }
 
-    fn render(&self, _ctx: &AppContext) -> Box<dyn cuteui::Element> {
-        Box::new(cuteui::elements::Empty::new())
+    fn render(&self, _ctx: &AppContext) -> Box<dyn panelui::Element> {
+        Box::new(panelui::elements::Empty::new())
     }
 }
 
 /// Implement TypedActionView trait for AliasBar
-impl cuteui::TypedActionView for AliasBar {
+impl panelui::TypedActionView for AliasBar {
     type Action = AliasBarAction;
 }
 
@@ -2021,7 +2021,7 @@ impl cuteui::TypedActionView for AliasBar {
 impl AliasBar {
     pub fn new(
         _workflow_id: crate::server::ids::SyncId,
-        _ctx: &mut cuteui::ViewContext<Self>,
+        _ctx: &mut panelui::ViewContext<Self>,
     ) -> Self {
         Self {}
     }
@@ -2029,7 +2029,7 @@ impl AliasBar {
     pub fn set_workflow_id(
         &mut self,
         _id: crate::server::ids::SyncId,
-        _ctx: &mut cuteui::ViewContext<Self>,
+        _ctx: &mut panelui::ViewContext<Self>,
     ) {
         // Stub implementation
     }
@@ -2038,7 +2038,7 @@ impl AliasBar {
         &mut self,
         _name: &str,
         _value: String,
-        _ctx: &mut cuteui::ViewContext<Self>,
+        _ctx: &mut panelui::ViewContext<Self>,
     ) {
         // Stub implementation
     }
@@ -2046,12 +2046,12 @@ impl AliasBar {
     pub fn set_current_env_vars(
         &mut self,
         _id: Option<crate::server::ids::SyncId>,
-        _ctx: &mut cuteui::ViewContext<Self>,
+        _ctx: &mut panelui::ViewContext<Self>,
     ) {
         // Stub implementation
     }
 
-    pub fn save(&mut self, _ctx: &mut cuteui::ViewContext<Self>) -> Result<(), String> {
+    pub fn save(&mut self, _ctx: &mut panelui::ViewContext<Self>) -> Result<(), String> {
         Ok(())
     }
 
@@ -2079,7 +2079,7 @@ pub struct SyntaxHighlightable {}
 pub enum SyntaxHighlightableEvent {}
 
 /// Implement Entity trait for SyntaxHighlightable
-impl cuteui::Entity for SyntaxHighlightable {
+impl panelui::Entity for SyntaxHighlightable {
     type Event = SyntaxHighlightableEvent;
 }
 
@@ -2087,13 +2087,13 @@ impl cuteui::Entity for SyntaxHighlightable {
 impl SyntaxHighlightable {
     pub fn new(
         _editor: ViewHandle<crate::editor::EditorView>,
-        _ctx: &mut cuteui::ModelContext<Self>,
+        _ctx: &mut panelui::ModelContext<Self>,
     ) -> Self {
         Self {}
     }
 
     // 删除：云端功能已禁用
-    pub fn highlight_syntax(&mut self, _ctx: &mut cuteui::ModelContext<Self>) {
+    pub fn highlight_syntax(&mut self, _ctx: &mut panelui::ModelContext<Self>) {
         // Stub implementation
     }
 
@@ -2104,7 +2104,7 @@ impl SyntaxHighlightable {
 }
 
 /// Implement Entity trait for WorkflowArgSelector
-impl cuteui::Entity for WorkflowArgSelector {
+impl panelui::Entity for WorkflowArgSelector {
     type Event = WorkflowArgSelectorEvent;
 }
 
@@ -2114,13 +2114,13 @@ impl View for WorkflowArgSelector {
         "WorkflowArgSelector"
     }
 
-    fn render(&self, _ctx: &AppContext) -> Box<dyn cuteui::Element> {
-        Box::new(cuteui::elements::Empty::new())
+    fn render(&self, _ctx: &AppContext) -> Box<dyn panelui::Element> {
+        Box::new(panelui::elements::Empty::new())
     }
 }
 
 /// Implement TypedActionView trait for WorkflowArgSelector
-impl cuteui::TypedActionView for WorkflowArgSelector {
+impl panelui::TypedActionView for WorkflowArgSelector {
     type Action = ();
 }
 
@@ -2169,7 +2169,7 @@ impl WorkflowArgSelector {
         // Stub implementation
     }
 
-    pub fn text_editor(&self) -> Option<&cuteui::ViewHandle<crate::editor::EditorView>> {
+    pub fn text_editor(&self) -> Option<&panelui::ViewHandle<crate::editor::EditorView>> {
         None
     }
 }
@@ -2177,7 +2177,7 @@ impl WorkflowArgSelector {
 /// Minimal stub for WorkflowArgSelectorStyles
 #[derive(Clone)]
 pub struct WorkflowArgSelectorStyles {
-    pub editor_padding: cuteui::ui_components::components::Coords,
+    pub editor_padding: panelui::ui_components::components::Coords,
     pub height: Option<f32>,
     pub width: Option<f32>,
     pub dropdown_background: Arc<dyn Fn(&Appearance) -> pathfinder_color::ColorU + Send + Sync>,
@@ -2188,7 +2188,7 @@ pub struct WorkflowArgSelectorStyles {
 impl Default for WorkflowArgSelectorStyles {
     fn default() -> Self {
         Self {
-            editor_padding: cuteui::ui_components::components::Coords::default(),
+            editor_padding: panelui::ui_components::components::Coords::default(),
             height: None,
             width: None,
             dropdown_background: Arc::new(|_| pathfinder_color::ColorU::new(0, 0, 0, 0)),
@@ -2332,7 +2332,7 @@ pub struct WorkflowEnumData {
 
 /// Minimal stub for ArgumentTypeEditor trait
 pub trait ArgumentTypeEditor {
-    fn arg_type_editor(&self) -> &cuteui::ViewHandle<WorkflowArgSelector>;
+    fn arg_type_editor(&self) -> &panelui::ViewHandle<WorkflowArgSelector>;
 }
 
 // ===== Import/Export Modal Types =====
@@ -2342,7 +2342,7 @@ pub trait ArgumentTypeEditor {
 pub struct ImportModal {}
 
 /// Implement Entity trait for ImportModal
-impl cuteui::Entity for ImportModal {
+impl panelui::Entity for ImportModal {
     type Event = ImportModalEvent;
 }
 
@@ -2352,14 +2352,14 @@ impl View for ImportModal {
         "ImportModal"
     }
 
-    fn render(&self, _ctx: &AppContext) -> Box<dyn cuteui::Element> {
+    fn render(&self, _ctx: &AppContext) -> Box<dyn panelui::Element> {
         // Stub implementation - returns empty element
-        Box::new(cuteui::elements::Empty::new())
+        Box::new(panelui::elements::Empty::new())
     }
 }
 
 /// Implement TypedActionView trait for ImportModal
-impl cuteui::TypedActionView for ImportModal {
+impl panelui::TypedActionView for ImportModal {
     type Action = ();
 }
 
@@ -2400,7 +2400,7 @@ pub enum ImportModalEvent {
 pub struct ExportManager {}
 
 /// Implement Entity trait for ExportManager
-impl cuteui::Entity for ExportManager {
+impl panelui::Entity for ExportManager {
     type Event = ();
 }
 
@@ -2414,9 +2414,9 @@ impl ExportManager {
 
     pub fn export(
         &mut self,
-        _window_id: cuteui::WindowId,
+        _window_id: panelui::WindowId,
         _exportable_objects: &Vec<CloudObjectTypeAndId>,
-        _ctx: &mut cuteui::ModelContext<Self>,
+        _ctx: &mut panelui::ModelContext<Self>,
     ) {
         // Stub implementation
     }
@@ -2441,7 +2441,7 @@ pub enum WorkflowArgSelectorEvent {
 pub struct EnumCreationDialog {}
 
 /// Implement Entity trait for EnumCreationDialog
-impl cuteui::Entity for EnumCreationDialog {
+impl panelui::Entity for EnumCreationDialog {
     type Event = EnumCreationDialogEvent;
 }
 
@@ -2451,13 +2451,13 @@ impl View for EnumCreationDialog {
         "EnumCreationDialog"
     }
 
-    fn render(&self, _ctx: &AppContext) -> Box<dyn cuteui::Element> {
-        Box::new(cuteui::elements::Empty::new())
+    fn render(&self, _ctx: &AppContext) -> Box<dyn panelui::Element> {
+        Box::new(panelui::elements::Empty::new())
     }
 }
 
 /// Implement TypedActionView trait for EnumCreationDialog
-impl cuteui::TypedActionView for EnumCreationDialog {
+impl panelui::TypedActionView for EnumCreationDialog {
     type Action = ();
 }
 
@@ -2525,7 +2525,7 @@ impl GeneratedCommandMetadataError {
 pub struct WorkflowModal {}
 
 /// Implement Entity trait for WorkflowModal
-impl cuteui::Entity for WorkflowModal {
+impl panelui::Entity for WorkflowModal {
     type Event = WorkflowModalEvent;
 }
 
@@ -2535,9 +2535,9 @@ impl View for WorkflowModal {
         "WorkflowModal"
     }
 
-    fn render(&self, _ctx: &AppContext) -> Box<dyn cuteui::Element> {
+    fn render(&self, _ctx: &AppContext) -> Box<dyn panelui::Element> {
         // Stub implementation - returns empty element
-        Box::new(cuteui::elements::Empty::new())
+        Box::new(panelui::elements::Empty::new())
     }
 }
 
@@ -2605,7 +2605,7 @@ pub enum FileNotebookEvent {
     OpenFileWithTarget {
         path: std::path::PathBuf,
         target: crate::util::openable_file_type::FileTarget,
-        line_col: Option<cute_util::path::LineAndColumnArg>,
+        line_col: Option<panel_util::path::LineAndColumnArg>,
     },
     Pane(crate::pane_group::PaneEvent),
 }
@@ -2657,7 +2657,7 @@ pub enum SessionSource {
         active_pane_id: crate::pane_group::PaneId,
     },
     /// Active session (window-based)
-    Active(cuteui::WindowId),
+    Active(panelui::WindowId),
     /// Inactive session
     Inactive,
 }
@@ -2725,7 +2725,7 @@ pub struct RichTextEditorConfig {
     pub gutter_width: Option<f32>,
     pub embedded_objects_enabled: bool,
     pub vertical_expansion_behavior:
-        Option<cute_editor::render::element::VerticalExpansionBehavior>,
+        Option<panel_editor::render::element::VerticalExpansionBehavior>,
     pub max_width: Option<f32>,
     pub can_execute_shell_commands: bool,
     pub disable_block_insertion_menu: bool,
@@ -2735,7 +2735,7 @@ pub struct RichTextEditorConfig {
 // ===== Notebook Manager and Editor =====
 
 impl NotebookLinks {
-    pub fn new(_source: SessionSource, _ctx: &cuteui::AppContext) -> Self {
+    pub fn new(_source: SessionSource, _ctx: &panelui::AppContext) -> Self {
         Self::default()
     }
 }
@@ -2759,14 +2759,14 @@ impl EditorViewEvent {
     }
 }
 
-// ===== CuteDrive Settings Event =====
+// ===== PanelDrive Settings Event =====
 
-/// Minimal stub for CuteDriveSettingsChangedEvent
+/// Minimal stub for PanelDriveSettingsChangedEvent
 #[derive(Clone, Debug)]
-pub enum CuteDriveSettingsChangedEvent {
-    EnableCuteDrive { enabled: bool },
-    EnableCuteDriveLegacy { enabled: bool },
-    DisableCuteDrive,
+pub enum PanelDriveSettingsChangedEvent {
+    EnablePanelDrive { enabled: bool },
+    EnablePanelDriveLegacy { enabled: bool },
+    DisablePanelDrive,
     SettingsUpdated,
 }
 
@@ -2782,8 +2782,8 @@ impl From<String> for WorkspaceUid {
     }
 }
 
-impl From<cute_server_client::ids::ServerId> for WorkspaceUid {
-    fn from(id: cute_server_client::ids::ServerId) -> Self {
+impl From<panel_server_client::ids::ServerId> for WorkspaceUid {
+    fn from(id: panel_server_client::ids::ServerId) -> Self {
         WorkspaceUid::from(String::from(id))
     }
 }
@@ -2849,7 +2849,7 @@ pub struct FolderId(pub String);
 
 impl FolderId {
     pub fn from_hash(hash: &str) -> Option<Self> {
-        // Parse "Folder-{id}" format, similar to cute_server_client::ids::FolderId
+        // Parse "Folder-{id}" format, similar to panel_server_client::ids::FolderId
         if let Some(id) = hash.strip_prefix("Folder-") {
             Some(Self(id.to_string()))
         } else {
@@ -2873,11 +2873,11 @@ impl From<FolderId> for crate::server::ids::SyncId {
 
 // ===== Cloud Object Metadata Types =====
 
-// ObjectType and GenericStringObjectFormat are already imported from cute_server_client::cloud_object
-// See line 185 for re-export: pub use cute_server_client::cloud_object::*;
+// ObjectType and GenericStringObjectFormat are already imported from panel_server_client::cloud_object
+// See line 185 for re-export: pub use panel_server_client::cloud_object::*;
 
 // REMOVED: Local definitions of CloudObjectMetadata, CloudObjectPermissions, Revision, CloudObjectStatuses, CloudObjectSyncStatus, NumInFlightRequests
-// These types are now imported from cute_server_client::cloud_object::* (see line 188)
+// These types are now imported from panel_server_client::cloud_object::* (see line 188)
 // This resolves type mismatch errors with GenericCloudObject fields
 
 /// Minimal stub for ObjectAction (object change action)
@@ -2916,7 +2916,7 @@ pub struct AiOverages {
 // ===== BackingView Implementations =====
 
 /// Implement Entity trait for FileNotebookView
-impl cuteui::Entity for FileNotebookView {
+impl panelui::Entity for FileNotebookView {
     type Event = FileNotebookEvent;
 }
 
@@ -2996,8 +2996,8 @@ impl View for NotebookView {
         "NotebookView"
     }
 
-    fn render(&self, _ctx: &AppContext) -> Box<dyn cuteui::Element> {
-        Box::new(cuteui::elements::Flex::column())
+    fn render(&self, _ctx: &AppContext) -> Box<dyn panelui::Element> {
+        Box::new(panelui::elements::Flex::column())
     }
 }
 
@@ -3007,8 +3007,8 @@ impl View for FileNotebookView {
         "FileNotebookView"
     }
 
-    fn render(&self, _ctx: &AppContext) -> Box<dyn cuteui::Element> {
-        Box::new(cuteui::elements::Flex::column())
+    fn render(&self, _ctx: &AppContext) -> Box<dyn panelui::Element> {
+        Box::new(panelui::elements::Flex::column())
     }
 }
 
@@ -3056,17 +3056,17 @@ pub trait CloudObject: Debug {
     fn versions(
         &self,
         _app: &AppContext,
-    ) -> Option<cute_graphql::queries::get_updated_cloud_objects::UpdatedObjectInput> {
+    ) -> Option<panel_graphql::queries::get_updated_cloud_objects::UpdatedObjectInput> {
         None
     }
 
-    fn renders_in_cute_drive(&self) -> bool;
+    fn renders_in_panel_drive(&self) -> bool;
 
     fn should_show_activity_toasts(&self) -> bool {
         true
     }
 
-    fn to_cute_drive_item(&self, appearance: &Appearance) -> Option<Box<dyn CuteDriveItem>>;
+    fn to_panel_drive_item(&self, appearance: &Appearance) -> Option<Box<dyn PanelDriveItem>>;
 
     fn object_link(&self) -> Option<String> {
         None
@@ -3254,7 +3254,7 @@ pub trait CloudModelType: Debug + Clone + Send + Sync {
 
     fn object_type(&self) -> ObjectType;
 
-    fn renders_in_cute_drive(&self) -> bool;
+    fn renders_in_panel_drive(&self) -> bool;
 
     fn should_show_activity_toasts(&self) -> bool {
         true
@@ -3264,12 +3264,12 @@ pub trait CloudModelType: Debug + Clone + Send + Sync {
         true
     }
 
-    fn to_cute_drive_item(
+    fn to_panel_drive_item(
         &self,
         id: crate::server::ids::SyncId,
         appearance: &Appearance,
         object: &Self::CloudObjectType,
-    ) -> Option<Box<dyn CuteDriveItem>>;
+    ) -> Option<Box<dyn PanelDriveItem>>;
 
     fn display_name(&self) -> String;
 
@@ -3514,14 +3514,14 @@ where
     fn versions(
         &self,
         app: &AppContext,
-    ) -> Option<cute_graphql::queries::get_updated_cloud_objects::UpdatedObjectInput> {
+    ) -> Option<panel_graphql::queries::get_updated_cloud_objects::UpdatedObjectInput> {
         match (self.id, self.metadata.revision.as_ref()) {
             (crate::server::ids::SyncId::ServerId(id), Some(revision)) => {
                 let actions_ts = ObjectActions::as_ref(app)
                     .get_latest_processed_at_ts(&self.id.uid())
                     .map(|t| t.into());
                 Some(
-                    cute_graphql::queries::get_updated_cloud_objects::UpdatedObjectInput {
+                    panel_graphql::queries::get_updated_cloud_objects::UpdatedObjectInput {
                         uid: id.into(),
                         revision_ts: revision.timestamp(),
                         metadata_ts: self.metadata.metadata_last_updated_ts,
@@ -3534,12 +3534,12 @@ where
         }
     }
 
-    fn renders_in_cute_drive(&self) -> bool {
-        self.model().renders_in_cute_drive()
+    fn renders_in_panel_drive(&self) -> bool {
+        self.model().renders_in_panel_drive()
     }
 
-    fn to_cute_drive_item(&self, appearance: &Appearance) -> Option<Box<dyn CuteDriveItem>> {
-        self.model().to_cute_drive_item(self.id, appearance, self)
+    fn to_panel_drive_item(&self, appearance: &Appearance) -> Option<Box<dyn PanelDriveItem>> {
+        self.model().to_panel_drive_item(self.id, appearance, self)
     }
 
     fn can_export(&self) -> bool {
@@ -3559,9 +3559,9 @@ where
     }
 }
 
-pub fn extract_server_id_and_object_type_from_cute_drive_link(
+pub fn extract_server_id_and_object_type_from_panel_drive_link(
     _url: &Url,
-) -> Option<OpenCuteDriveObjectArgs> {
+) -> Option<OpenPanelDriveObjectArgs> {
     None
 }
 
@@ -3676,7 +3676,7 @@ impl CloudObjectMetadataExt for CloudObjectMetadata {
 fn get_top_folder_trashed_ts(
     folder_id: Option<crate::server::ids::SyncId>,
     app: &AppContext,
-) -> Option<cute_graphql::scalars::time::ServerTimestamp> {
+) -> Option<panel_graphql::scalars::time::ServerTimestamp> {
     let mut folder_id = folder_id;
     let cloud_model = CloudModel::as_ref(app);
     while let Some(current_folder_id) = folder_id {
@@ -3756,17 +3756,17 @@ impl From<Owner> for WorkflowSource {
 
 // ===== Compatibility Type Aliases (from removed drive module) =====
 
-// CuteDriveItemId has been renamed to CuteDriveItemId
-// Note: CuteDriveItem cannot be a type alias to a trait (CuteDriveItem).
-// Use CuteDriveItem directly wherever a trait object is needed (e.g., dyn CuteDriveItem).
-// CuteDriveItem is still available as a re-export in the items submodule for non-trait-bound usage.
-// CuteDriveWorkflow has been renamed to CuteDriveWorkflow
-// CuteDriveEnvVarCollection has been renamed to CuteDriveEnvVarCollection
-// CuteDriveAIFact has been renamed to CuteDriveAIFact
-// CuteDriveMCPServer has been renamed to CuteDriveMCPServer
-// OpenCuteDriveObjectArgs has been renamed to OpenCuteDriveObjectArgs
-// CuteDriveSettings has been renamed to CuteDriveSettings
-// CuteDriveSettingsChangedEvent has been renamed to CuteDriveSettingsChangedEvent
+// PanelDriveItemId has been renamed to PanelDriveItemId
+// Note: PanelDriveItem cannot be a type alias to a trait (PanelDriveItem).
+// Use PanelDriveItem directly wherever a trait object is needed (e.g., dyn PanelDriveItem).
+// PanelDriveItem is still available as a re-export in the items submodule for non-trait-bound usage.
+// PanelDriveWorkflow has been renamed to PanelDriveWorkflow
+// PanelDriveEnvVarCollection has been renamed to PanelDriveEnvVarCollection
+// PanelDriveAIFact has been renamed to PanelDriveAIFact
+// PanelDriveMCPServer has been renamed to PanelDriveMCPServer
+// OpenPanelDriveObjectArgs has been renamed to OpenPanelDriveObjectArgs
+// PanelDriveSettings has been renamed to PanelDriveSettings
+// PanelDriveSettingsChangedEvent has been renamed to PanelDriveSettingsChangedEvent
 
 // ===== SharedSessionSource Stub (Session Sharing) =====
 
@@ -3865,11 +3865,11 @@ pub struct CloudAgentSettings {
     pub model: String,
 }
 
-impl cuteui::Entity for CloudAgentSettings {
+impl panelui::Entity for CloudAgentSettings {
     type Event = ();
 }
 
-impl cuteui::SingletonEntity for CloudAgentSettings {}
+impl panelui::SingletonEntity for CloudAgentSettings {}
 
 impl CloudAgentSettings {
     pub fn as_ref(_ctx: &AppContext) -> &Self {
@@ -3878,8 +3878,8 @@ impl CloudAgentSettings {
         &INSTANCE
     }
 
-    pub fn handle(_ctx: &AppContext) -> cuteui::ModelHandle<Self> {
-        <Self as cuteui::SingletonEntity>::handle(_ctx)
+    pub fn handle(_ctx: &AppContext) -> panelui::ModelHandle<Self> {
+        <Self as panelui::SingletonEntity>::handle(_ctx)
     }
 }
 
@@ -3905,7 +3905,7 @@ impl UpdateManager {
         _ai_fact: crate::local_storage_types::models::ai_fact::AIFact,
         _client_id: crate::server::ids::ClientId,
         _owner: crate::local_storage_types::Owner,
-        _ctx: &mut cuteui::ModelContext<Self>,
+        _ctx: &mut panelui::ModelContext<Self>,
     ) {
         // Stub - no-op
     }
@@ -3917,11 +3917,11 @@ impl Default for UpdateManager {
     }
 }
 
-impl cuteui::Entity for UpdateManager {
+impl panelui::Entity for UpdateManager {
     type Event = ();
 }
 
-impl cuteui::SingletonEntity for UpdateManager {}
+impl panelui::SingletonEntity for UpdateManager {}
 
 impl UpdateManager {
     pub fn as_ref(_ctx: &AppContext) -> &Self {
@@ -3930,8 +3930,8 @@ impl UpdateManager {
         &INSTANCE
     }
 
-    pub fn handle(_ctx: &AppContext) -> cuteui::ModelHandle<Self> {
-        <Self as cuteui::SingletonEntity>::handle(_ctx)
+    pub fn handle(_ctx: &AppContext) -> panelui::ModelHandle<Self> {
+        <Self as panelui::SingletonEntity>::handle(_ctx)
     }
 }
 
@@ -4019,11 +4019,11 @@ pub struct UserProfiles {
     // No internal state needed for stub
 }
 
-impl cuteui::Entity for UserProfiles {
+impl panelui::Entity for UserProfiles {
     type Event = ();
 }
 
-impl cuteui::SingletonEntity for UserProfiles {}
+impl panelui::SingletonEntity for UserProfiles {}
 
 impl UserProfiles {
     /// Returns a displayable identifier for the given user UID.
@@ -4039,8 +4039,8 @@ impl UserProfiles {
     }
 
     /// Returns a handle to the UserProfiles singleton.
-    pub fn handle(_ctx: &AppContext) -> cuteui::ModelHandle<Self> {
-        <Self as cuteui::SingletonEntity>::handle(_ctx)
+    pub fn handle(_ctx: &AppContext) -> panelui::ModelHandle<Self> {
+        <Self as panelui::SingletonEntity>::handle(_ctx)
     }
 
     /// Creates a new UserProfiles instance.
@@ -4078,23 +4078,23 @@ pub enum UserWorkspacesEvent {
     // Add other events as needed for compatibility
 }
 
-impl cuteui::Entity for UserWorkspaces {
+impl panelui::Entity for UserWorkspaces {
     type Event = UserWorkspacesEvent;
 }
 
-impl cuteui::SingletonEntity for UserWorkspaces {}
+impl panelui::SingletonEntity for UserWorkspaces {}
 
 impl UserWorkspaces {
     pub fn new(
         _team_client: std::sync::Arc<dyn std::any::Any>,
         _cached_workspaces: Vec<WorkspaceMetadata>,
-        _ctx: &mut cuteui::ModelContext<Self>,
+        _ctx: &mut panelui::ModelContext<Self>,
     ) -> Self {
         Self::default()
     }
 
-    pub fn handle(_ctx: &AppContext) -> cuteui::ModelHandle<Self> {
-        <Self as cuteui::SingletonEntity>::handle(_ctx)
+    pub fn handle(_ctx: &AppContext) -> panelui::ModelHandle<Self> {
+        <Self as panelui::SingletonEntity>::handle(_ctx)
     }
 
     pub fn as_ref(_ctx: &AppContext) -> &Self {
@@ -4262,16 +4262,16 @@ pub enum ObjectIdType {
     Command,
 }
 
-impl From<cute_server_client::cloud_object::ObjectType> for ObjectIdType {
-    fn from(obj_type: cute_server_client::cloud_object::ObjectType) -> Self {
+impl From<panel_server_client::cloud_object::ObjectType> for ObjectIdType {
+    fn from(obj_type: panel_server_client::cloud_object::ObjectType) -> Self {
         match obj_type {
-            cute_server_client::cloud_object::ObjectType::Notebook => ObjectIdType::Notebook,
-            cute_server_client::cloud_object::ObjectType::Workflow => ObjectIdType::Workflow,
-            cute_server_client::cloud_object::ObjectType::Folder => ObjectIdType::Folder,
-            cute_server_client::cloud_object::ObjectType::EnvVarCollection => {
+            panel_server_client::cloud_object::ObjectType::Notebook => ObjectIdType::Notebook,
+            panel_server_client::cloud_object::ObjectType::Workflow => ObjectIdType::Workflow,
+            panel_server_client::cloud_object::ObjectType::Folder => ObjectIdType::Folder,
+            panel_server_client::cloud_object::ObjectType::EnvVarCollection => {
                 ObjectIdType::EnvVarCollection
             }
-            cute_server_client::cloud_object::ObjectType::GenericStringObject(_) => {
+            panel_server_client::cloud_object::ObjectType::GenericStringObject(_) => {
                 ObjectIdType::Command
             } // Default mapping
         }
@@ -4284,9 +4284,9 @@ impl From<cute_server_client::cloud_object::ObjectType> for ObjectIdType {
 /// This represents a terminal session for navigation purposes.
 #[derive(Clone, Debug)]
 pub struct SessionNavigationData {
-    window_id: cuteui::WindowId,
+    window_id: panelui::WindowId,
     pane_id: crate::pane_group::PaneId,
-    pane_group_id: cuteui::EntityId,
+    pane_group_id: panelui::EntityId,
     session_source: SessionSource,
     last_focus_ts: chrono::DateTime<chrono::Utc>,
 }
@@ -4294,9 +4294,9 @@ pub struct SessionNavigationData {
 impl SessionNavigationData {
     /// Create a new session navigation data
     pub fn new(
-        window_id: cuteui::WindowId,
+        window_id: panelui::WindowId,
         pane_id: crate::pane_group::PaneId,
-        pane_group_id: cuteui::EntityId,
+        pane_group_id: panelui::EntityId,
         session_source: SessionSource,
         _ctx: &AppContext,
     ) -> Self {
@@ -4316,7 +4316,7 @@ impl SessionNavigationData {
     }
 
     /// Returns the window ID for this session
-    pub fn window_id(&self) -> cuteui::WindowId {
+    pub fn window_id(&self) -> panelui::WindowId {
         self.window_id
     }
 
@@ -4326,7 +4326,7 @@ impl SessionNavigationData {
     }
 
     /// Returns the pane group ID for this session
-    pub fn pane_group_id(&self) -> cuteui::EntityId {
+    pub fn pane_group_id(&self) -> panelui::EntityId {
         self.pane_group_id
     }
 
@@ -4378,8 +4378,8 @@ impl SessionNavigationData {
 /// This represents a tab for navigation purposes.
 #[derive(Clone, Debug)]
 pub struct TabNavigationData {
-    pub window_id: cuteui::WindowId,
-    pub pane_group_id: cuteui::EntityId,
+    pub window_id: panelui::WindowId,
+    pub pane_group_id: panelui::EntityId,
     pub tab_index: usize,
     pub title: String,
     pub subtitle: Option<String>,
@@ -4438,7 +4438,7 @@ impl<'a> RunningSessionSummary<'a> {
     }
 
     /// Returns the processes in a specific window
-    pub fn processes_in_window(&self, _window_id: cuteui::WindowId) -> Vec<&SessionNavigationData> {
+    pub fn processes_in_window(&self, _window_id: panelui::WindowId) -> Vec<&SessionNavigationData> {
         // Stub: return empty vector
         Vec::new()
     }

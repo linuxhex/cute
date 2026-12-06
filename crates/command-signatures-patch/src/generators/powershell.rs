@@ -1,5 +1,5 @@
 use serde::Deserialize;
-use cute_completion_metadata::{
+use panel_completion_metadata::{
     CommandBuilder, CommandSignatureGenerators, Generator, GeneratorResults,
     GeneratorResultsCollector, Suggestion,
 };
@@ -12,10 +12,10 @@ const GET_COMMAND_NAMES: &str = "Get-Command -Type Cmdlet, Function, Alias | \
 const GET_PROCESS_NAMES: &str = "Get-Process | Select-Object -ExpandProperty Name | \
     Sort-Object | Get-Unique";
 
-/// Exclude Cute internal variables here to avoid encouraging users to alter those. Doing so may
+/// Exclude Panel internal variables here to avoid encouraging users to alter those. Doing so may
 /// break their session.
 const GET_VARIABLE_NAMES: &str = "Get-Variable | \
-    Where-Object { -not $_.Name.ToLower().StartsWith('_cute') } | \
+    Where-Object { -not $_.Name.ToLower().StartsWith('_panel') } | \
     Select-Object -ExpandProperty Name";
 
 #[derive(Deserialize)]

@@ -4,14 +4,14 @@ use std::path::PathBuf;
 
 use ai::workspace::WorkspaceMetadata;
 use csv::Writer;
-use cute_util::path::user_friendly_path;
-use cuteui::actions::StandardAction;
-use cuteui::keymap::{Keystroke, Trigger};
-use cuteui::platform::menu::{
+use panel_util::path::user_friendly_path;
+use panelui::actions::StandardAction;
+use panelui::keymap::{Keystroke, Trigger};
+use panelui::platform::menu::{
     CustomMenuItem, Menu, MenuBar, MenuItem, MenuItemProperties, MenuItemPropertyChanges,
 };
-use cuteui::windowing::WindowManager;
-use cuteui::{AppContext, SingletonEntity};
+use panelui::windowing::WindowManager;
+use panelui::{AppContext, SingletonEntity};
 use enclose::enclose;
 use itertools::Itertools;
 use settings::manager::SettingsManager;
@@ -28,7 +28,7 @@ use crate::terminal::alt_screen_reporting::AltScreenReporting;
 use crate::terminal::session_settings::SessionSettings;
 use crate::terminal::settings::{SpacingMode, TerminalSettings};
 use crate::undo_close::UndoCloseStack;
-use crate::user_config::CuteConfig;
+use crate::user_config::PanelConfig;
 use crate::util::bindings::{self, trigger_to_keystroke, CustomAction};
 use crate::util::links;
 use crate::workspace::sync_inputs::SyncedInputState;
@@ -42,18 +42,18 @@ const DISABLE_SHELL_DEBUG_MODE_MENU_ITEM_NAME: &str =
 const ENABLE_IN_BAND_GENERATORS_MENU_ITEM_NAME: &str = "Enable In-band Generators for New Sessions";
 const DISABLE_IN_BAND_GENERATORS_MENU_ITEM_NAME: &str =
     "Disable in-band generators for new sessions";
-const ENABLE_PTY_RECORDING: &str = "Enable PTY Recording Mode (cute.pty.recording)";
-const DISABLE_PTY_RECORDING: &str = "Disable PTY Recording Mode (cute.pty.recording)";
+const ENABLE_PTY_RECORDING: &str = "Enable PTY Recording Mode (panel.pty.recording)";
+const DISABLE_PTY_RECORDING: &str = "Disable PTY Recording Mode (panel.pty.recording)";
 const SHOW_BOOTSTRAP_BLOCK_MENU_ITEM_NAME: &str = "Show Initialization Block";
 const HIDE_BOOTSTRAP_BLOCK_MENU_ITEM_NAME: &str = "Hide Initialization Block";
 const SHOW_IN_BAND_COMMAND_BLOCKS_MENU_ITEM_NAME: &str = "Show In-band Command Blocks";
 const HIDE_IN_BAND_COMMAND_BLOCKS_MENU_ITEM_NAME: &str = "Hide In-band Command Blocks";
-const SHOW_SSH_COMMAND_BLOCKS_MENU_ITEM_NAME: &str = "Show Cutefied SSH Blocks";
-const HIDE_SSH_COMMAND_BLOCKS_MENU_ITEM_NAME: &str = "Hide Cutefied SSH Blocks";
+const SHOW_SSH_COMMAND_BLOCKS_MENU_ITEM_NAME: &str = "Show Panelfied SSH Blocks";
+const HIDE_SSH_COMMAND_BLOCKS_MENU_ITEM_NAME: &str = "Hide Panelfied SSH Blocks";
 const EXPORT_DEFAULT_SETTINGS_CSV_MENU_ITEM_NAME: &str =
     "Export Default Settings as CSV to home dir";
 
-const SETTINGS_CSV_FILE_NAME: &str = "cute_default_settings.csv";
+const SETTINGS_CSV_FILE_NAME: &str = "panel_default_settings.csv";
 /// 菜单栏"最近仓库"下拉展示上限；历史按最近导航排序，超出上限的旧条目自动被最新条目挤出
 const MAX_RECENT_REPOS_IN_MENU: usize = 20;
 
@@ -133,7 +133,7 @@ fn updateable_custom_item_without_checkmark(action: CustomAction, ctx: &AppConte
 
 fn make_new_app_menu(ctx: &AppContext) -> Menu {
     let mut menu_items = vec![updateable_custom_item_without_checkmark(
-        CustomAction::ShowAboutCute,
+        CustomAction::ShowAboutPanel,
         ctx,
     )];
 
@@ -191,18 +191,18 @@ fn make_new_app_menu(ctx: &AppContext) -> Menu {
     menu_items.push(MenuItem::Standard(StandardAction::ShowAllApps));
     menu_items.push(MenuItem::Separator);
     menu_items.push(MenuItem::Custom(CustomMenuItem::new(
-        "Set Cute as Default Terminal",
+        "Set Panel as Default Terminal",
         move |ctx| {
             DefaultTerminal::handle(ctx).update(ctx, |default_terminal, ctx| {
-                default_terminal.make_cute_default(ctx)
+                default_terminal.make_panel_default(ctx)
             });
         },
         move |_props, ctx| {
             let default_terminal = DefaultTerminal::handle(ctx).as_ref(ctx);
             MenuItemPropertyChanges {
                 disabled: Some(
-                    !DefaultTerminal::can_cute_become_default()
-                        || default_terminal.is_cute_default(),
+                    !DefaultTerminal::can_panel_become_default()
+                        || default_terminal.is_panel_default(),
                 ),
                 ..Default::default()
             }
@@ -211,7 +211,7 @@ fn make_new_app_menu(ctx: &AppContext) -> Menu {
     )));
     menu_items.push(MenuItem::Separator);
     menu_items.push(MenuItem::Standard(StandardAction::Quit));
-    Menu::new("Cute", menu_items)
+    Menu::new("Panel", menu_items)
 }
 
 fn make_new_file_menu(ctx: &AppContext) -> Menu {
@@ -267,7 +267,7 @@ fn make_new_edit_menu(ctx: &AppContext) -> Menu {
     ];
     let group_5 = vec![
         MenuItem::Custom(CustomMenuItem::new(
-            "Use Cute's Prompt",
+            "Use Panel's Prompt",
             move |ctx| ctx.dispatch_global_action("app:toggle_user_ps1", &()),
             move |_props, ctx| MenuItemPropertyChanges {
                 checked: Some(
@@ -348,7 +348,7 @@ fn make_new_view_menu(ctx: &AppContext) -> Menu {
         updateable_custom_item_without_checkmark(CustomAction::LaunchConfigPalette, ctx),
         updateable_custom_item_without_checkmark(CustomAction::FilesPalette, ctx),
         updateable_custom_item_without_checkmark(CustomAction::ToggleProjectExplorer, ctx),
-        // Cute: ToggleConversationListView removed (cloud feature, no keymap binding)
+        // Panel: ToggleConversationListView removed (cloud feature, no keymap binding)
         updateable_custom_item_without_checkmark(CustomAction::ToggleGlobalSearch, ctx),
         MenuItem::Separator,
         updateable_custom_item_without_checkmark(CustomAction::History, ctx),
@@ -797,7 +797,7 @@ fn link_menu_item(title: &'static str, link: Cow<'static, str>) -> MenuItem {
 fn make_launch_config_menu_items(ctx: &mut AppContext) -> Vec<MenuItem> {
     let mut launch_config_menu_items = vec![];
 
-    let launch_configs = CuteConfig::handle(ctx).as_ref(ctx).launch_configs();
+    let launch_configs = PanelConfig::handle(ctx).as_ref(ctx).launch_configs();
     for config in launch_configs {
         launch_config_menu_items.push(MenuItem::Custom(CustomMenuItem::new(
             &config.name,
@@ -902,7 +902,7 @@ fn open_new_default_tab_or_window(ctx: &mut AppContext) {
     }
 }
 
-/// Dispatch event to open a new Cute window
+/// Dispatch event to open a new Panel window
 fn open_new_window(ctx: &mut AppContext) {
     ctx.dispatch_global_action("root_view:open_new", &());
     ctx.dispatch_global_action("workspace:save_app", &());

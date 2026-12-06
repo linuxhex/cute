@@ -1,6 +1,6 @@
 # Frequently Asked Questions
 
-This FAQ covers the questions we hear most often about contributing to the Cute client, working with agents in this repository, and how this repo fits into Cute the product. For the full contribution flow, see [CONTRIBUTING.md](CONTRIBUTING.md). For engineering details — build setup, code style, testing — see [CUTE.md](CUTE.md).
+This FAQ covers the questions we hear most often about contributing to the Panel client, working with agents in this repository, and how this repo fits into Panel the product. For the full contribution flow, see [CONTRIBUTING.md](CONTRIBUTING.md). For engineering details — build setup, code style, testing — see [PANEL.md](PANEL.md).
 
 ## Contributing
 
@@ -10,9 +10,9 @@ Start with a GitHub issue. Bug reports can go straight to a code PR once they ar
 
 ### How do I file a good bug report or feature request?
 
-Use the [issue templates](https://github.com/cute-dev/cute/issues/new/choose). For bugs, include reproduction steps, expected vs. actual behavior, your Cute version (`Settings → About`), and OS. For features, describe the user-facing problem before proposing an implementation.
+Use the [issue templates](https://github.com/panel-dev/panel/issues/new/choose). For bugs, include reproduction steps, expected vs. actual behavior, your Panel version (`Settings → About`), and OS. For features, describe the user-facing problem before proposing an implementation.
 
-If you're already running Cute, the `/feedback` command files an issue with logs and environment details attached automatically.
+If you're already running Panel, the `/feedback` command files an issue with logs and environment details attached automatically.
 
 ### What do the readiness labels mean?
 
@@ -26,19 +26,19 @@ Anyone can pick up a labeled issue. Mention **@oss-maintainers** on an issue if 
 
 Specs make scope, behavior, and architecture reviewable on their own, before someone writes code that may need to be thrown away. Each spec PR adds a `product.md` (desired behavior) and a `tech.md` (implementation plan) under `specs/GH<issue-number>/`. See [Opening a Spec PR](CONTRIBUTING.md#opening-a-spec-pr) for what each document should contain.
 
-### How do I build and run Cute from source?
+### How do I build and run Panel from source?
 
 ```bash
 ./script/bootstrap   # platform-specific setup
-cargo run            # build and run Cute
+cargo run            # build and run Panel
 ./script/presubmit   # fmt, clippy, and tests
 ```
 
-macOS, Linux, and Windows are all supported. Platform-specific setup is handled by `./script/bootstrap`. See [CUTE.md](CUTE.md) for the full engineering guide.
+macOS, Linux, and Windows are all supported. Platform-specific setup is handled by `./script/bootstrap`. See [PANEL.md](PANEL.md) for the full engineering guide.
 
 ### Will my PR be reviewed by a human or by an agent?
 
-Both. When you open a PR, Oz is auto-assigned and produces an initial review. Once Oz approves, it automatically requests a follow-up review from a Cute team subject-matter expert. You don't need to assign reviewers manually.
+Both. When you open a PR, Oz is auto-assigned and produces an initial review. Once Oz approves, it automatically requests a follow-up review from a Panel team subject-matter expert. You don't need to assign reviewers manually.
 
 ### My PR has been sitting without review — what do I do?
 
@@ -58,15 +58,15 @@ Contributors with several merged PRs may be invited to become collaborators. The
 
 ### Can I use my own coding agent to contribute?
 
-Yes. Use whatever you like — Cute's built-in agent, Claude Code, Codex, Gemini CLI, Cursor, others, or no agent at all. The repo ships agent-readable context (skills under [`.agents/skills/`](.agents/skills/), specs under [`specs/`](specs/), and [`CUTE.md`](CUTE.md)) that any harness supporting these formats can pick up.
+Yes. Use whatever you like — Panel's built-in agent, Claude Code, Codex, Gemini CLI, Cursor, others, or no agent at all. The repo ships agent-readable context (skills under [`.agents/skills/`](.agents/skills/), specs under [`specs/`](specs/), and [`PANEL.md`](PANEL.md)) that any harness supporting these formats can pick up.
 
-### Can I use Codex or Claude models with my existing subscriptions in Cute, or submit a PR to add that?
+### Can I use Codex or Claude models with my existing subscriptions in Panel, or submit a PR to add that?
 
-Not today. Cute's built-in agent harness runs server-side and isn't open in this repo today.
+Not today. Panel's built-in agent harness runs server-side and isn't open in this repo today.
 
-That said, we plan to support [ACP (agent client protocol)](https://agentclientprotocol.com/) in Cute, so you could connect other models or subscriptions directly and get a native Cute experience for your coding agent of choice.
+That said, we plan to support [ACP (agent client protocol)](https://agentclientprotocol.com/) in Panel, so you could connect other models or subscriptions directly and get a native Panel experience for your coding agent of choice.
 
-[This is tracked on our roadmap](https://github.com/cute-dev/cute/issues/9233), and we will update the community as we explore this.
+[This is tracked on our roadmap](https://github.com/panel-dev/panel/issues/9233), and we will update the community as we explore this.
 
 ### How can I get Oz to implement an issue for me?
 
@@ -76,7 +76,7 @@ Once you're a collaborator, you can mention `@oz` directly on any ready issue to
 
 ### Do I have to pay anything to contribute here?
 
-No. Contributing by hand or with your own agent is free. Oz runs on Cute's credits for approved requests on this repo, and is free for collaborators contributing back to it.
+No. Contributing by hand or with your own agent is free. Oz runs on Panel's credits for approved requests on this repo, and is free for collaborators contributing back to it.
 
 ### Are agent-generated PRs held to the same bar as human ones?
 
@@ -84,23 +84,23 @@ Yes. The same Oz + SME review, the same tests, and the same `cargo fmt` / `cargo
 
 ### Will my issues, comments, or code be used to train models?
 
-No. Cute does not use contributions to this repository, or the discussion around them, for model training.
+No. Panel does not use contributions to this repository, or the discussion around them, for model training.
 
 ## What's open source and what isn't
 
-### Is Cute fully open source?
+### Is Panel fully open source?
 
-The Cute **client** is open source: the app and most crates are licensed under [AGPL v3](LICENSE-AGPL), and the UI framework crates (`cuteui_core`, `cuteui`) are licensed under [MIT](LICENSE-MIT). The **server**, the **Cute Drive backend**, and **Oz** (our agent orchestration layer) are not in this repository and remain proprietary today.
+The Panel **client** is open source: the app and most crates are licensed under [AGPL v3](LICENSE-AGPL), and the UI framework crates (`panelui_core`, `panelui`) are licensed under [MIT](LICENSE-MIT). The **server**, the **Panel Drive backend**, and **Oz** (our agent orchestration layer) are not in this repository and remain proprietary today.
 
 ### What lives in this repo and what doesn't?
 
-**In this repo:** the Cute client app, the CuteUI framework, integration tests, agent skills, and feature specs.
+**In this repo:** the Panel client app, the PanelUI framework, integration tests, agent skills, and feature specs.
 
 **Not in this repo:** the server, the Drive backend, hosted authentication, and Oz orchestration.
 
-### Can I run Cute without signing in or using Cute's cloud?
+### Can I run Panel without signing in or using Panel's cloud?
 
-Some functionality works fully locally; other features (Drive sync, hosted-model agents, team features) require Cute's backend. We're working to make the locally-runnable surface clearer over time, including more explicit controls in onboarding.
+Some functionality works fully locally; other features (Drive sync, hosted-model agents, team features) require Panel's backend. We're working to make the locally-runnable surface clearer over time, including more explicit controls in onboarding.
 
 ### Will the server or Oz ever be open-sourced?
 
@@ -114,19 +114,19 @@ We wanted two different things from each part of the codebase, so we picked two 
 
 For the **client app**, we chose [AGPL v3](LICENSE-AGPL) because we wanted modifications to stay open. A permissive license like MIT or Apache 2.0 would let someone fork the client, make changes, and ship a closed-source product back to users — that's a pattern we've seen burn end-user-facing open source projects, and it's not the ecosystem we want to seed. AGPL closes the network-use loophole that GPL leaves open, so a hosted derivative of the client is also covered. The trade-off is that AGPL is stricter than what some companies are comfortable embedding into proprietary products, and we accept that — the client isn't where we expect that kind of reuse.
 
-For the **UI framework crates** (`cuteui_core`, `cuteui`), we chose [MIT](LICENSE-MIT) because they're general-purpose infrastructure that's useful well outside Cute. We want people building unrelated apps in Rust to be able to pick them up without the friction AGPL introduces. Keeping that layer permissive is good for the framework's reach and good for upstream contributions back to it.
+For the **UI framework crates** (`panelui_core`, `panelui`), we chose [MIT](LICENSE-MIT) because they're general-purpose infrastructure that's useful well outside Panel. We want people building unrelated apps in Rust to be able to pick them up without the friction AGPL introduces. Keeping that layer permissive is good for the framework's reach and good for upstream contributions back to it.
 
 In short: AGPL where we want derivatives to stay open, MIT where we want maximum reuse.
 
-### Can I use Cute at my company under AGPL?
+### Can I use Panel at my company under AGPL?
 
-Yes. Using Cute as your terminal or development environment doesn't trigger AGPL's network or distribution obligations. AGPL applies if you modify the client *and* distribute or host that modified version for others.
+Yes. Using Panel as your terminal or development environment doesn't trigger AGPL's network or distribution obligations. AGPL applies if you modify the client *and* distribute or host that modified version for others.
 
 ### Why is there a CLA?
 
-The CLA grants Cute the rights it needs to redistribute contributions under this project's licenses (AGPL and MIT) and to address future licensing and compliance needs. It does not change the license of code contributed to this repo.
+The CLA grants Panel the rights it needs to redistribute contributions under this project's licenses (AGPL and MIT) and to address future licensing and compliance needs. It does not change the license of code contributed to this repo.
 
-### Can someone fork Cute?
+### Can someone fork Panel?
 
 Yes — that's what AGPL is for. The license prevents fully-proprietary relaunches; open derivatives are welcome.
 
@@ -134,11 +134,11 @@ Yes — that's what AGPL is for. The license prevents fully-proprietary relaunch
 
 ### Where do I get help?
 
-- The [Cute docs](https://localhost/) for using the product.
-- [GitHub Issues](https://github.com/cute-dev/cute/issues) for bug reports and feature requests.
-- The [Slack community](https://localhost/join-preview) for general questions and discussion — contributors chat with each other and the Cute team in [`#oss-contributors`](https://localhost/archives/C0B0LM8N4DB).
+- The [Panel docs](https://localhost/) for using the product.
+- [GitHub Issues](https://github.com/panel-dev/panel/issues) for bug reports and feature requests.
+- The [Slack community](https://localhost/join-preview) for general questions and discussion — contributors chat with each other and the Panel team in [`#oss-contributors`](https://localhost/archives/C0B0LM8N4DB).
 - Mention **@oss-maintainers** on an issue or PR to escalate to the team.
 
 ### How do I report a security vulnerability?
 
-Please don't open a public GitHub issue. See [SECURITY.md](SECURITY.md) — report via [security@cute.dev](mailto:security@cute.dev) or open a private [GitHub Security Advisory](https://github.com/cute-dev/Cute/security/advisories/new).
+Please don't open a public GitHub issue. See [SECURITY.md](SECURITY.md) — report via [security@panel.dev](mailto:security@panel.dev) or open a private [GitHub Security Advisory](https://github.com/panel-dev/panel/security/advisories/new).

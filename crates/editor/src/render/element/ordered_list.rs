@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
-use cuteui::elements::ListIndentLevel;
-use cuteui::geometry::vector::vec2f;
-use cuteui::text_layout::TextFrame;
+use panelui::elements::ListIndentLevel;
+use panelui::geometry::vector::vec2f;
+use panelui::text_layout::TextFrame;
 
 use super::RenderableBlock;
 use super::paint::RenderContext;
@@ -40,8 +40,8 @@ impl RenderableBlock for RenderableOrderedListItem {
     fn layout(
         &mut self,
         model: &RenderState,
-        ctx: &mut cuteui::LayoutContext,
-        app: &cuteui::AppContext,
+        ctx: &mut panelui::LayoutContext,
+        app: &panelui::AppContext,
     ) {
         let text_layout = TextLayout::from_layout_context(ctx, app, model);
         let block_style = BufferBlockStyle::OrderedList {
@@ -71,7 +71,7 @@ impl RenderableBlock for RenderableOrderedListItem {
             });
     }
 
-    fn paint(&mut self, model: &RenderState, ctx: &mut RenderContext, _app: &cuteui::AppContext) {
+    fn paint(&mut self, model: &RenderState, ctx: &mut RenderContext, _app: &panelui::AppContext) {
         let content = model.content();
         let paragraph = extract_block!(self.viewport_item, content, (block, BlockItem::OrderedList{ paragraph: inner, ..}) => block.ordered_list(inner));
 

@@ -5,7 +5,7 @@
 //! Gemini CLI, Codex), it displays a specialized footer with additional functionality.
 
 use base64::Engine;
-use cuteui::clipboard::{ClipboardContent, ImageData};
+use panelui::clipboard::{ClipboardContent, ImageData};
 
 use crate::ai::agent::ImageContext;
 use crate::ai::blocklist::agent_view::agent_input_footer::{
@@ -26,7 +26,7 @@ pub enum SharedSessionScrollbackType {
 }
 
 use crate::util::image::{infer_mime_type, MAX_IMAGE_SIZE_BYTES_FOR_CLI_AGENT, MIME_SNIFF_BYTES};
-mod cuteify_footer;
+mod panelify_footer;
 
 use std::io::Cursor;
 use std::path::Path;
@@ -34,23 +34,23 @@ use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use anyhow::anyhow;
-use cute_core::features::FeatureFlag;
-use cute_core::report_error;
-use cute_core::settings::Setting;
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::color::contrast::{
+use panel_core::features::FeatureFlag;
+use panel_core::report_error;
+use panel_core::settings::Setting;
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::color::contrast::{
     high_enough_contrast, pick_best_foreground_color, MinimumAllowedContrast,
 };
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::Fill as ThemeFill;
-use cute_terminal::model::escape_sequences::{BRACKETED_PASTE_END, BRACKETED_PASTE_START};
-use cuteify_footer::{CuteifyFooterView, CuteifyFooterViewEvent};
-use cuteui::elements::{
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::theme::Fill as ThemeFill;
+use panel_terminal::model::escape_sequences::{BRACKETED_PASTE_END, BRACKETED_PASTE_START};
+use panelify_footer::{PanelifyFooterView, PanelifyFooterViewEvent};
+use panelui::elements::{
     ChildView, Container, CrossAxisAlignment, Empty, Expanded, Flex, MainAxisSize, ParentElement,
 };
-use cuteui::keymap::Keystroke;
-use cuteui::r#async::Timer;
-use cuteui::{
+use panelui::keymap::Keystroke;
+use panelui::r#async::Timer;
+use panelui::{
     AppContext, Element, Entity, EntityId, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle,
 };
@@ -69,7 +69,7 @@ use crate::settings::{
 };
 use crate::terminal::cli_agent_sessions::CLIAgentRichInputCloseReason;
 use crate::terminal::model_events::{ModelEvent, ModelEventDispatcher};
-use crate::terminal::view::block_banner::CuteificationMode;
+use crate::terminal::view::block_banner::PanelificationMode;
 pub use crate::terminal::CLIAgent;
 use crate::terminal::TerminalModel;
 use crate::ui_components::blended_colors;
@@ -287,13 +287,13 @@ impl TerminalView {
             UseAgentToolbarEvent::HideRichInput => {
                 self.close_cli_agent_rich_input_and_disable_auto_toggle(ctx);
             }
-            UseAgentToolbarEvent::Cuteify { mode } => {
+            UseAgentToolbarEvent::Panelify { mode } => {
                 self.hide_use_agent_footer_in_blocklist(ctx);
                 match mode {
-                    CuteificationMode::Ssh { .. } => {
-                        self.handle_action(&TerminalAction::CuteifySSHSession, ctx);
+                    PanelificationMode::Ssh { .. } => {
+                        self.handle_action(&TerminalAction::PanelifySSHSession, ctx);
                     }
-                    CuteificationMode::Subshell { .. } => {
+                    PanelificationMode::Subshell { .. } => {
                         self.handle_action(&TerminalAction::TriggerSubshellBootstrap, ctx);
                     }
                 }
@@ -318,11 +318,11 @@ impl TerminalView {
     ) -> bool {
         let ai_settings = AISettings::as_ref(app);
 
-        // If a cuteify mode is set, that means ssh or subshell is detected and we should show the footer.
+        // If a panelify mode is set, that means ssh or subshell is detected and we should show the footer.
         if self
             .use_agent_footer
             .as_ref(app)
-            .cuteify_mode(app)
+            .panelify_mode(app)
             .is_some()
         {
             return true;
@@ -337,7 +337,7 @@ impl TerminalView {
         if cli_agent.is_some() {
             // For CLI agent commands, only check the CLI agent footer setting.
             // This is independent of the global AI toggle so that users who
-            // disable Cute AI still get the footer for third-party coding agents.
+            // disable Panel AI still get the footer for third-party coding agents.
             if !*ai_settings.should_render_cli_agent_footer {
                 return false;
             }
@@ -451,7 +451,7 @@ impl TerminalView {
 
         if !self.model.lock().is_alt_screen_active() {
             self.use_agent_footer.update(ctx, |footer, ctx| {
-                footer.clear_cuteify_mode(ctx);
+                footer.clear_panelify_mode(ctx);
             });
             self.hide_use_agent_footer_in_blocklist(ctx);
         }
@@ -1040,8 +1040,8 @@ pub struct UseAgentToolbar {
     // Shared agent input footer (renders CLI agent mode when a CLI session is active).
     agent_input_footer: ViewHandle<AgentInputFooter>,
 
-    // Cuteify footer UI (shown when a subshell/SSH command is detected).
-    cuteify_footer_view: ViewHandle<CuteifyFooterView>,
+    // Panelify footer UI (shown when a subshell/SSH command is detected).
+    panelify_footer_view: ViewHandle<PanelifyFooterView>,
 
     // `true` if the user has dismissed the footer.
     //
@@ -1068,7 +1068,7 @@ impl UseAgentToolbar {
             .with_icon(Icon::Oz)
             .with_keybinding(KeystrokeSource::Fixed(USE_AGENT_KEYSTROKE.clone()), ctx)
             .with_size(button_size)
-            .with_tooltip("Ask the Cute agent to assist")
+            .with_tooltip("Ask the Panel agent to assist")
             .with_tooltip_alignment(TooltipAlignment::Left)
             .on_click(|ctx| {
                 ctx.dispatch_typed_action(TerminalAction::SetInputModeAgent);
@@ -1082,7 +1082,7 @@ impl UseAgentToolbar {
             .with_icon(Icon::Oz)
             .with_keybinding(KeystrokeSource::Fixed(USE_AGENT_KEYSTROKE.clone()), ctx)
             .with_size(button_size)
-            .with_tooltip("Ask the Cute agent to resume")
+            .with_tooltip("Ask the Panel agent to resume")
             .with_tooltip_alignment(TooltipAlignment::Left)
             .on_click(|ctx| {
                 ctx.dispatch_typed_action(TerminalAction::SetInputModeAgent);
@@ -1114,11 +1114,11 @@ impl UseAgentToolbar {
             me.handle_agent_input_footer_event(event, ctx);
         });
 
-        let cuteify_footer_view =
-            ctx.add_typed_action_view(|ctx| CuteifyFooterView::new(terminal_model.clone(), ctx));
+        let panelify_footer_view =
+            ctx.add_typed_action_view(|ctx| PanelifyFooterView::new(terminal_model.clone(), ctx));
 
-        ctx.subscribe_to_view(&cuteify_footer_view, |me, _, event, ctx| {
-            me.handle_cuteify_footer_event(event, ctx);
+        ctx.subscribe_to_view(&panelify_footer_view, |me, _, event, ctx| {
+            me.handle_panelify_footer_event(event, ctx);
         });
 
         ctx.subscribe_to_model(model_event_dispatcher, |me, _, event, ctx| {
@@ -1144,7 +1144,7 @@ impl UseAgentToolbar {
             dismiss_button,
             dont_show_again_button,
             agent_input_footer,
-            cuteify_footer_view,
+            panelify_footer_view,
             terminal_model,
             did_user_dismiss: false,
         }
@@ -1191,19 +1191,19 @@ impl UseAgentToolbar {
         }
     }
 
-    fn handle_cuteify_footer_event(
+    fn handle_panelify_footer_event(
         &mut self,
-        event: &CuteifyFooterViewEvent,
+        event: &PanelifyFooterViewEvent,
         ctx: &mut ViewContext<Self>,
     ) {
         match event {
-            CuteifyFooterViewEvent::Cuteify { mode } => {
-                ctx.emit(UseAgentToolbarEvent::Cuteify { mode: mode.clone() });
+            PanelifyFooterViewEvent::Panelify { mode } => {
+                ctx.emit(UseAgentToolbarEvent::Panelify { mode: mode.clone() });
             }
-            CuteifyFooterViewEvent::UseAgent => {
+            PanelifyFooterViewEvent::UseAgent => {
                 ctx.emit(UseAgentToolbarEvent::UseAgent);
             }
-            CuteifyFooterViewEvent::Dismiss => {
+            PanelifyFooterViewEvent::Dismiss => {
                 ctx.emit(UseAgentToolbarEvent::Dismiss);
             }
         }
@@ -1212,7 +1212,7 @@ impl UseAgentToolbar {
     pub(in crate::terminal) fn notify_and_notify_children(&mut self, ctx: &mut ViewContext<Self>) {
         ctx.notify();
         self.agent_input_footer.update(ctx, |_, ctx| ctx.notify());
-        self.cuteify_footer_view.update(ctx, |_, ctx| ctx.notify());
+        self.panelify_footer_view.update(ctx, |_, ctx| ctx.notify());
         self.button.update(ctx, |_, ctx| ctx.notify());
         self.give_control_back_button
             .update(ctx, |_, ctx| ctx.notify());
@@ -1232,30 +1232,30 @@ impl UseAgentToolbar {
             .map(|session| session.agent)
     }
 
-    /// Sets the current cuteification mode. When set, the footer shows the
-    /// cuteify view instead of the CLI agent or regular "Use agent" views.
-    pub(in crate::terminal) fn set_cuteify_mode(
+    /// Sets the current panelification mode. When set, the footer shows the
+    /// panelify view instead of the CLI agent or regular "Use agent" views.
+    pub(in crate::terminal) fn set_panelify_mode(
         &mut self,
-        mode: CuteificationMode,
+        mode: PanelificationMode,
         ctx: &mut ViewContext<Self>,
     ) {
-        self.cuteify_footer_view.update(ctx, |view, ctx| {
+        self.panelify_footer_view.update(ctx, |view, ctx| {
             view.set_mode(mode, ctx);
         });
         ctx.notify();
     }
 
-    /// Clears the cuteification mode so the footer reverts to its default behavior.
-    pub(in crate::terminal) fn clear_cuteify_mode(&mut self, ctx: &mut ViewContext<Self>) {
-        self.cuteify_footer_view.update(ctx, |view, ctx| {
+    /// Clears the panelification mode so the footer reverts to its default behavior.
+    pub(in crate::terminal) fn clear_panelify_mode(&mut self, ctx: &mut ViewContext<Self>) {
+        self.panelify_footer_view.update(ctx, |view, ctx| {
             view.clear_mode(ctx);
         });
         ctx.notify();
     }
 
-    /// Returns the current cuteification mode, if set.
-    pub(in crate::terminal) fn cuteify_mode(&self, app: &AppContext) -> Option<CuteificationMode> {
-        self.cuteify_footer_view.as_ref(app).mode().cloned()
+    /// Returns the current panelification mode, if set.
+    pub(in crate::terminal) fn panelify_mode(&self, app: &AppContext) -> Option<PanelificationMode> {
+        self.panelify_footer_view.as_ref(app).mode().cloned()
     }
 }
 
@@ -1281,8 +1281,8 @@ pub enum UseAgentToolbarEvent {
     OpenRichInput,
     /// Hide the rich input editor (same as Escape).
     HideRichInput,
-    /// User chose to cuteify the subshell/SSH session.
-    Cuteify { mode: CuteificationMode },
+    /// User chose to panelify the subshell/SSH session.
+    Panelify { mode: PanelificationMode },
     /// User chose to use the agent.
     UseAgent,
 }
@@ -1297,9 +1297,9 @@ impl View for UseAgentToolbar {
     }
 
     fn render(&self, app: &AppContext) -> Box<dyn Element> {
-        // If a cuteify mode is set, delegate rendering to the cuteify footer view.
-        if self.cuteify_footer_view.as_ref(app).mode().is_some() {
-            return ChildView::new(&self.cuteify_footer_view).finish();
+        // If a panelify mode is set, delegate rendering to the panelify footer view.
+        if self.panelify_footer_view.as_ref(app).mode().is_some() {
+            return ChildView::new(&self.panelify_footer_view).finish();
         }
 
         // Hide the toolbar entirely when CLI rich input is open,

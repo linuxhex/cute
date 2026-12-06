@@ -1,16 +1,16 @@
 use std::cmp::Ordering;
 use std::collections::HashMap;
 
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::Icon;
-use cuteui::elements::{
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::Icon;
+use panelui::elements::{
     Border, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Empty, Flex, Hoverable,
     MainAxisSize, MouseStateHandle, ParentElement, Radius, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::platform::Cursor;
-use cuteui::text_layout::ClipConfig;
-use cuteui::{AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext};
+use panelui::fonts::{Properties, Weight};
+use panelui::platform::Cursor;
+use panelui::text_layout::ClipConfig;
+use panelui::{AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext};
 
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::blocklist::agent_view::orchestration_pill_bar::{
@@ -204,7 +204,7 @@ impl ConversationUsageView {
 
         // Collect from category-based fields
         for model in &self.usage_info.models {
-            for (category, &tokens) in &model.cute_token_usage_by_category {
+            for (category, &tokens) in &model.panel_token_usage_by_category {
                 if tokens > 0 {
                     entries_by_category
                         .entry(category.clone())
@@ -233,7 +233,7 @@ impl ConversationUsageView {
         // Fallback to legacy fields for backwards compatibility
         if entries_by_category.is_empty() {
             for model in &self.usage_info.models {
-                if model.cute_tokens > 0 {
+                if model.panel_tokens > 0 {
                     entries_by_category
                         .entry(PRIMARY_AGENT_CATEGORY.to_string())
                         .or_default()
@@ -386,7 +386,7 @@ impl ConversationUsageView {
 
                 if *is_byok {
                     model_elements.push(
-                        ConstrainedBox::new(Icon::Key.to_cuteui_icon(text_color.into()).finish())
+                        ConstrainedBox::new(Icon::Key.to_panelui_icon(text_color.into()).finish())
                             .with_width(font_size)
                             .with_height(font_size)
                             .finish(),
@@ -676,7 +676,7 @@ impl ConversationUsageView {
                         .with_selectable(false)
                         .finish();
                 let icon_element =
-                    ConstrainedBox::new(icon.to_cuteui_icon(link_color.into()).finish())
+                    ConstrainedBox::new(icon.to_panelui_icon(link_color.into()).finish())
                         .with_width(icon_size)
                         .with_height(icon_size)
                         .finish();

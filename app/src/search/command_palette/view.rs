@@ -2,17 +2,17 @@ use std::collections::HashSet;
 use std::ops::Deref;
 use std::sync::Arc;
 
-use cute_util::path::LineAndColumnArg;
-use cuteui::elements::{
+use panel_util::path::LineAndColumnArg;
+use panelui::elements::{
     Align, Border, ChildView, Clipped, ClippedScrollStateHandle, ClippedScrollable, ConstrainedBox,
     Container, CornerRadius, Dismiss, DispatchEventResult, Empty, EventHandler, Fill, Flex,
     ParentElement, Radius, SavePosition, Shrinkable,
 };
-use cuteui::event::KeyState;
-use cuteui::keymap::BindingId;
-use cuteui::platform::keyboard::KeyCode;
-use cuteui::units::{IntoPixels, Pixels};
-use cuteui::{
+use panelui::event::KeyState;
+use panelui::keymap::BindingId;
+use panelui::platform::keyboard::KeyCode;
+use panelui::units::{IntoPixels, Pixels};
+use panelui::{
     AppContext, Element, Entity, EntityId, FocusContext, ModelHandle, SingletonEntity,
     TypedActionView, ViewContext, ViewHandle, WindowId,
 };
@@ -42,7 +42,7 @@ use crate::server::telemetry::{LaunchConfigUiLocation, TelemetryEvent};
 // Session navigation types are now exported from crate root
 use crate::settings::CtrlTabBehavior;
 use crate::terminal::keys_settings::KeysSettings;
-use crate::themes::theme::CuteTheme;
+use crate::themes::theme::PanelTheme;
 use crate::view_components::DismissibleToast;
 use crate::workspace::{active_terminal_in_window, ForkedConversationDestination, WorkspaceAction};
 use crate::SessionSource;
@@ -158,7 +158,7 @@ impl TypedActionView for View {
     }
 }
 
-impl cuteui::View for View {
+impl panelui::View for View {
     fn ui_name() -> &'static str {
         "CommandPaletteView"
     }
@@ -672,7 +672,7 @@ impl View {
         })
     }
 
-    fn render_palette_list(&self, theme: &CuteTheme, app: &AppContext) -> Box<dyn Element> {
+    fn render_palette_list(&self, theme: &PanelTheme, app: &AppContext) -> Box<dyn Element> {
         match self.search_bar_state.as_ref(app).query_result_renderers() {
             None => Empty::new().finish(),
             Some(renderers) if renderers.is_empty() => {
@@ -990,11 +990,11 @@ impl View {
         self.close(ctx, Some(result_action.result_type()));
     }
 
-    /// Dispatches `action` to the correct window and [`cuteui::View`] by using the current state of
+    /// Dispatches `action` to the correct window and [`panelui::View`] by using the current state of
     /// the [`BindingSource`] model.
     fn dispatch_typed_action_on_view(
         &self,
-        action: &dyn cuteui::Action,
+        action: &dyn panelui::Action,
         ctx: &mut ViewContext<Self>,
     ) {
         let (window_id, view_id) = match self.binding_source.as_ref(ctx) {

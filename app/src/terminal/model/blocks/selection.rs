@@ -3,11 +3,11 @@ use std::fmt::Debug;
 use std::mem;
 use std::ops::RangeInclusive;
 
-use cute_core::semantic_selection::SemanticSelection;
-use cute_terminal::model::grid::CellType;
-use cuteui::text::{IsRect, SelectionType};
-use cuteui::units::{IntoLines as _, Lines};
-use cuteui::{AppContext, EntityId, ViewAsRef as _};
+use panel_core::semantic_selection::SemanticSelection;
+use panel_terminal::model::grid::CellType;
+use panelui::text::{IsRect, SelectionType};
+use panelui::units::{IntoLines as _, Lines};
+use panelui::{AppContext, EntityId, ViewAsRef as _};
 use sum_tree::SeekBias;
 use vec1::{vec1, Vec1};
 
@@ -17,7 +17,7 @@ use super::{
 use crate::ai::blocklist::block::PendingUserQueryBlock;
 use crate::ai::blocklist::AIBlock;
 use crate::env_vars::env_var_collection_block::EnvVarCollectionBlock;
-use crate::terminal::cuteify::success_block::CuteifySuccessBlock;
+use crate::terminal::panelify::success_block::PanelifySuccessBlock;
 use crate::terminal::event::Event as TerminalEvent;
 use crate::terminal::model::block::BlockSection;
 use crate::terminal::model::index::{Direction, Point, Side};
@@ -955,11 +955,11 @@ impl BlockList {
 
                             if let Some(active_window_id) = app.windows().active_window() {
                                 if let Some(ssh_block) = app
-                                    .view_with_id::<CuteifySuccessBlock>(active_window_id, *view_id)
+                                    .view_with_id::<PanelifySuccessBlock>(active_window_id, *view_id)
                                 {
-                                    let cuteify_success_block = app.view(&ssh_block);
+                                    let panelify_success_block = app.view(&ssh_block);
                                     if let Some(selected_text) =
-                                        cuteify_success_block.selected_text()
+                                        panelify_success_block.selected_text()
                                     {
                                         selected_texts.push(selected_text);
                                     }
@@ -1079,10 +1079,10 @@ impl BlockList {
                         }
 
                         if let Some(ssh_block) =
-                            app.view_with_id::<CuteifySuccessBlock>(active_window_id, view_id)
+                            app.view_with_id::<PanelifySuccessBlock>(active_window_id, view_id)
                         {
-                            let cuteify_success_block = app.view(&ssh_block);
-                            if let Some(selected_text) = cuteify_success_block.selected_text() {
+                            let panelify_success_block = app.view(&ssh_block);
+                            if let Some(selected_text) = panelify_success_block.selected_text() {
                                 selected_texts.push(selected_text);
                             }
                         }

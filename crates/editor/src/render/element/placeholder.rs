@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
-use cuteui::geometry::vector::{Vector2F, vec2f};
-use cuteui::text_layout::Line;
-use cuteui::{AppContext, LayoutContext};
+use panelui::geometry::vector::{Vector2F, vec2f};
+use panelui::text_layout::Line;
+use panelui::{AppContext, LayoutContext};
 
 use super::{CursorData, RenderContext};
 use crate::content::text::BufferBlockStyle;

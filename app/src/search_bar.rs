@@ -1,9 +1,9 @@
-use cuteui::elements::{
+use panelui::elements::{
     Border, ChildView, Clipped, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment,
     DispatchEventResult, EventHandler, Flex, Icon, ParentElement, Radius, Shrinkable,
 };
-use cuteui::ui_components::components::{Coords, UiComponentStyles};
-use cuteui::{Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle};
+use panelui::ui_components::components::{Coords, UiComponentStyles};
+use panelui::{Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle};
 
 use crate::appearance::Appearance;
 use crate::editor::EditorView;
@@ -42,7 +42,7 @@ impl View for SearchBar {
         "SearchBar"
     }
 
-    fn render(&self, app: &cuteui::AppContext) -> Box<dyn Element> {
+    fn render(&self, app: &panelui::AppContext) -> Box<dyn Element> {
         let styles = {
             let appearance = Appearance::as_ref(app);
             let context_styles = UiComponentStyles {

@@ -4,16 +4,16 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-use cute_core::features::FeatureFlag;
-use cute_core::report_error;
-use cute_core::semantic_selection::SemanticSelection;
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::theme::color::internal_colors;
-use cute_editor::content::buffer::InitialBufferState;
-use cute_editor::render::element::VerticalExpansionBehavior;
-use cuteui::clipboard::ClipboardContent;
-use cuteui::elements::new_scrollable::SingleAxisConfig;
-use cuteui::elements::{
+use panel_core::features::FeatureFlag;
+use panel_core::report_error;
+use panel_core::semantic_selection::SemanticSelection;
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::theme::color::internal_colors;
+use panel_editor::content::buffer::InitialBufferState;
+use panel_editor::render::element::VerticalExpansionBehavior;
+use panelui::clipboard::ClipboardContent;
+use panelui::elements::new_scrollable::SingleAxisConfig;
+use panelui::elements::{
     Border, ChildAnchor, ChildView, ClippedScrollStateHandle, ConstrainedBox, Container,
     CornerRadius, CrossAxisAlignment, DropShadow, Empty, Expanded, Fill, Flex,
     FormattedTextElement, Highlight, HighlightedHyperlink, Hoverable, MainAxisAlignment,
@@ -21,12 +21,12 @@ use cuteui::elements::{
     PositionedElementAnchor, PositionedElementOffsetBounds, Radius, SavePosition, SelectableArea,
     SelectionHandle, Shrinkable, SizeConstraintCondition, SizeConstraintSwitch, Stack, Text,
 };
-use cuteui::fonts::{Properties, Style, Weight};
-use cuteui::keymap::{EditableBinding, Keystroke};
-use cuteui::platform::{Cursor, OperatingSystem};
-use cuteui::r#async::{SpawnedFutureHandle, Timer};
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::{
+use panelui::fonts::{Properties, Style, Weight};
+use panelui::keymap::{EditableBinding, Keystroke};
+use panelui::platform::{Cursor, OperatingSystem};
+use panelui::r#async::{SpawnedFutureHandle, Timer};
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::{
     AppContext, Element, Entity, EntityId, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle,
 };
@@ -124,8 +124,8 @@ const HAS_PENDING_NON_TRANSFER_CONTROL_ACTION_CONTEXT_KEY: &str =
 const BLOCKED_ACTION_MESSAGE_FOR_TRANSFER_CONTROL: &str = "Agent is asking you to take control.";
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
-    use cuteui::keymap::FixedBinding;
+    use panelui::keymap::macros::*;
+    use panelui::keymap::FixedBinding;
 
     app.register_fixed_bindings([
         FixedBinding::new(
@@ -925,7 +925,7 @@ impl View for CLISubagentView {
         "CLISubagentView"
     }
 
-    fn render(&self, app: &cuteui::AppContext) -> Box<dyn cuteui::Element> {
+    fn render(&self, app: &panelui::AppContext) -> Box<dyn panelui::Element> {
         let terminal_model = self.terminal_model.lock();
         let Some(block) = terminal_model.block_list().block_with_id(&self.block_id) else {
             return Empty::new().finish();
@@ -1359,7 +1359,7 @@ impl View for CLISubagentView {
         result.finish()
     }
 
-    fn keymap_context(&self, app: &AppContext) -> cuteui::keymap::Context {
+    fn keymap_context(&self, app: &AppContext) -> panelui::keymap::Context {
         let mut context = Self::default_keymap_context();
 
         let terminal_model = self.terminal_model.lock();
@@ -1522,7 +1522,7 @@ fn render_action(action: AIAgentActionType, app: &AppContext) -> Option<Box<dyn 
 
     let icon = Container::new(
         ConstrainedBox::new(
-            cuteui::elements::Icon::new(icon.into(), internal_colors::neutral_5(theme)).finish(),
+            panelui::elements::Icon::new(icon.into(), internal_colors::neutral_5(theme)).finish(),
         )
         .with_width(icon_size(app))
         .with_height(icon_size(app))
@@ -1564,7 +1564,7 @@ fn render_web_search(query: Option<String>, app: &AppContext) -> Box<dyn Element
 
     let icon = Container::new(
         ConstrainedBox::new(
-            cuteui::elements::Icon::new(Icon::Search.into(), internal_colors::neutral_5(theme))
+            panelui::elements::Icon::new(Icon::Search.into(), internal_colors::neutral_5(theme))
                 .finish(),
         )
         .with_width(icon_size(app))
@@ -1795,7 +1795,7 @@ fn render_permissions_speedbump(
     .with_hyperlink_font_color(blended_colors::accent_fg_strong(theme).into())
     .register_default_click_handlers(|_, ctx, _| {
         ctx.dispatch_typed_action(WorkspaceAction::ShowSettingsPage(
-            SettingsSection::CuteAgent,
+            SettingsSection::PanelAgent,
         ));
     })
     .finish();

@@ -12,7 +12,7 @@
 
 **测试命令：**
 ```bash
-cargo test --package cute_agent_group --lib
+cargo test --package panel_agent_group --lib
 ```
 
 **测试结果：**
@@ -44,7 +44,7 @@ test result: ok. 7 passed; 0 failed
 
 **Debug 构建：**
 ```bash
-cargo build --package cute
+cargo build --package panel
 ```
 - ✅ 构建成功
 - ⏱️ 构建时间：11m 39s
@@ -53,7 +53,7 @@ cargo build --package cute
 
 **Release 构建：**
 ```bash
-cargo build --package cute --release
+cargo build --package panel --release
 ```
 - ✅ 构建成功
 - ⏱️ 构建时间：29m 52s
@@ -75,7 +75,7 @@ cargo build --package cute --release
 
 **测试命令：**
 ```bash
-cargo run --package cute --bin cute
+cargo run --package panel --bin panel
 ```
 
 **测试结果：**
@@ -86,7 +86,7 @@ cargo run --package cute --bin cute
 
 **进程状态：**
 ```
-caomunian  66144  0.0  0.0  410585856  32  ??  SN  12:40下午  0:00.76  target/debug/cute
+caomunian  66144  0.0  0.0  410585856  32  ??  SN  12:40下午  0:00.76  target/debug/panel
 ```
 
 **说明：** 应用正常启动，无崩溃，无致命错误。
@@ -134,7 +134,7 @@ caomunian  66144  0.0  0.0  410585856  32  ??  SN  12:40下午  0:00.76  target/
 #### 4.3 数据模型层
 
 **实现位置：**
-- `crates/cute_agent_group/src/lib.rs` - 核心数据模型
+- `crates/panel_agent_group/src/lib.rs` - 核心数据模型
 
 **功能验证：**
 - ✅ AgentGroup 结构（协调者 + worker）
@@ -145,7 +145,7 @@ caomunian  66144  0.0  0.0  410585856  32  ??  SN  12:40下午  0:00.76  target/
 
 **测试方法：**
 ```bash
-cargo test --package cute_agent_group
+cargo test --package panel_agent_group
 ```
 
 #### 4.4 Harness 集成层

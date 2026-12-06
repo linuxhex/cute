@@ -4,9 +4,9 @@ use std::fmt;
 use std::future::Future;
 use std::sync::Arc;
 
-use cute_cli::agent::Harness;
-use cute_cli::environment::{EnvironmentCreateArgs, EnvironmentUpdateArgs};
-use cuteui::{AppContext, GetSingletonModelHandle, SingletonEntity as _, UpdateModel};
+use panel_cli::agent::Harness;
+use panel_cli::environment::{EnvironmentCreateArgs, EnvironmentUpdateArgs};
+use panelui::{AppContext, GetSingletonModelHandle, SingletonEntity as _, UpdateModel};
 use inquire::{InquireError, Select};
 
 use crate::ai::agent::conversation::ServerAIConversationMetadata;
@@ -96,7 +96,7 @@ pub fn resolve_owner(team_flag: bool, user_flag: bool, _ctx: &AppContext) -> any
         // return Ok(Owner::User { user_uid: user_id });
         // Simplified: return default user owner for local mode
         return Ok(Owner::User {
-            user_uid: cute_server_client::UserUid::new(&uuid::Uuid::new_v4().to_string()),
+            user_uid: panel_server_client::UserUid::new(&uuid::Uuid::new_v4().to_string()),
         });
     }
 
@@ -113,7 +113,7 @@ pub fn resolve_owner(team_flag: bool, user_flag: bool, _ctx: &AppContext) -> any
     //     .ok_or_else(|| anyhow::anyhow!("User should be logged in"))?;
     // Ok(Owner::User { user_uid: user_id })
     Ok(Owner::User {
-        user_uid: cute_server_client::UserUid::new(&uuid::Uuid::new_v4().to_string()),
+        user_uid: panel_server_client::UserUid::new(&uuid::Uuid::new_v4().to_string()),
     })
 }
 
@@ -143,8 +143,8 @@ where
 }
 
 /// Simplified: local version always returns success without waiting for cloud load
-/// Refresh Cute Drive before executing an operation.
-pub fn refresh_cute_drive(
+/// Refresh Panel Drive before executing an operation.
+pub fn refresh_panel_drive(
     _ctx: &AppContext,
 ) -> impl Future<Output = anyhow::Result<()>> + Send + 'static {
     // let load_complete = UpdateManager::as_ref(ctx).initial_load_complete();
@@ -153,7 +153,7 @@ pub fn refresh_cute_drive(
         // if load_complete {
         //     Ok(())
         // } else {
-        //     Err(anyhow::anyhow!("Cute Drive not loaded"))
+        //     Err(anyhow::anyhow!("Panel Drive not loaded"))
         // }
         Ok(())
     }
@@ -228,7 +228,7 @@ pub enum EnvironmentChoice {
 
 impl EnvironmentChoice {
     /// Resolve the environment to use when creating an agent integration.
-    /// Cute Drive *must* have been synced first.
+    /// Panel Drive *must* have been synced first.
     pub fn resolve_for_create(
         args: EnvironmentCreateArgs,
         ctx: &AppContext,
@@ -267,7 +267,7 @@ impl EnvironmentChoice {
 
             // If there are no synced environments, require the user to create one or use --no-environment.
             if options.len() == 1 {
-                let cli_name = cute_cli::binary_name().unwrap_or_else(|| "cute".to_string());
+                let cli_name = panel_cli::binary_name().unwrap_or_else(|| "panel".to_string());
                 return Err(ResolveConfigurationError::Other(anyhow::anyhow!(
                     "No environments are configured for this account.\n\
 You can create an environment with `{cli_name} environment create`.\n\
@@ -294,7 +294,7 @@ Without an environment, the agent will not be able to access private repositorie
 
     /// Resolve the environment to use when updating an agent integration. If the user did not
     /// request any changes to the environment, this returns `Ok(None)`.
-    /// Cute Drive *must* have been synced first.
+    /// Panel Drive *must* have been synced first.
     #[allow(dead_code)]
     pub fn resolve_for_update(
         args: EnvironmentUpdateArgs,

@@ -1,4 +1,4 @@
-use cuteui::{AppContext, ModelHandle, SingletonEntity, ViewContext, ViewHandle};
+use panelui::{AppContext, ModelHandle, SingletonEntity, ViewContext, ViewHandle};
 
 use super::view::PaneView;
 use super::{
@@ -94,12 +94,12 @@ impl PaneContent for AIDocumentPane {
                 }
 
                 #[cfg(feature = "local_fs")]
-                AIDocumentEvent::OpenCodeInCute {
+                AIDocumentEvent::OpenCodeInPanel {
                     source,
                     layout,
                     line_col,
                 } => {
-                    ctx.emit(crate::pane_group::Event::OpenCodeInCute {
+                    ctx.emit(crate::pane_group::Event::OpenCodeInPanel {
                         source: source.clone(),
                         layout: *layout,
                         line_col: *line_col,

@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use cuteui::{AppContext, ModelContext, ModelHandle, SingletonEntity};
+use panelui::{AppContext, ModelContext, ModelHandle, SingletonEntity};
 use itertools::Itertools;
 
 use super::response_stream::{ResponseStream, ResponseStreamId};

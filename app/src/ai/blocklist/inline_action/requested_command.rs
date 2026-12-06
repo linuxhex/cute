@@ -4,17 +4,17 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::Icon;
-use cute_editor::render::element::VerticalExpansionBehavior;
-use cuteui::elements::{
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::Icon;
+use panel_editor::render::element::VerticalExpansionBehavior;
+use panelui::elements::{
     Align, Border, ChildView, Clipped, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment,
     Expanded, Flex, MainAxisSize, MouseStateHandle, OffsetPositioning, ParentElement, Radius,
     ScrollbarWidth, SelectableArea, SelectionHandle, Stack, Text,
 };
-use cuteui::keymap::{Context, EditableBinding, FixedBinding, Keystroke};
-use cuteui::ui_components::components::UiComponent as _;
-use cuteui::{
+use panelui::keymap::{Context, EditableBinding, FixedBinding, Keystroke};
+use panelui::ui_components::components::UiComponent as _;
+use panelui::{
     AppContext, Element, Entity, EntityId, EventContext, ModelHandle, SingletonEntity,
     TypedActionView, UpdateView, View, ViewContext, ViewHandle,
 };
@@ -113,7 +113,7 @@ lazy_static! {
 }
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     app.register_fixed_bindings([
         FixedBinding::new(
@@ -231,7 +231,7 @@ pub struct RequestedCommandView {
     header_mouse_state: MouseStateHandle,
     is_editing: bool,
 
-    // A requested command can either be copied directly off of one citation (such as a Cute Drive
+    // A requested command can either be copied directly off of one citation (such as a Panel Drive
     // object), derived from one or more citations, or be unrelated to any citations.
     // A given citation should only appear once per block.
     copied_from_citation: Option<AIAgentCitation>,
@@ -745,7 +745,7 @@ impl RequestedCommandView {
                     Container::new(
                         ConstrainedBox::new(
                             Icon::Info
-                                .to_cuteui_icon(
+                                .to_panelui_icon(
                                     blended_colors::text_sub(theme, theme.surface_1()).into(),
                                 )
                                 .finish(),
@@ -1562,9 +1562,9 @@ impl View for RequestedCommandView {
                 OffsetPositioning::offset_from_save_position_element(
                     Self::get_position_id_for_accept_split_button(&self.position_id_prefix),
                     vec2f(0., 8.),
-                    cuteui::elements::PositionedElementOffsetBounds::WindowByPosition,
-                    cuteui::elements::PositionedElementAnchor::BottomRight,
-                    cuteui::elements::ChildAnchor::TopRight,
+                    panelui::elements::PositionedElementOffsetBounds::WindowByPosition,
+                    panelui::elements::PositionedElementAnchor::BottomRight,
+                    panelui::elements::ChildAnchor::TopRight,
                 ),
             );
         }

@@ -27,29 +27,29 @@ use ai::agent::action::{AskUserQuestionItem, InsertReviewComment, RunAgentsReque
 use base64::Engine as _;
 use chrono::Duration;
 use cli_controller::{CLISubagentController, CLISubagentEvent};
-use cute_core::features::FeatureFlag;
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::Fill;
-use cute_editor::content::buffer::InitialBufferState;
+use panel_core::features::FeatureFlag;
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::theme::Fill;
+use panel_editor::content::buffer::InitialBufferState;
 #[cfg(feature = "local_fs")]
-use cute_editor::content::edit::resolve_asset_source_relative_to_directory;
-use cute_editor::render::element::VerticalExpansionBehavior;
-use cute_util::local_or_remote_path::LocalOrRemotePath;
-use cute_util::path::ShellFamily;
-use cuteui::assets::asset_cache::AssetCache;
-use cuteui::clipboard::ClipboardContent;
-use cuteui::elements::{
+use panel_editor::content::edit::resolve_asset_source_relative_to_directory;
+use panel_editor::render::element::VerticalExpansionBehavior;
+use panel_util::local_or_remote_path::LocalOrRemotePath;
+use panel_util::path::ShellFamily;
+use panelui::assets::asset_cache::AssetCache;
+use panelui::clipboard::ClipboardContent;
+use panelui::elements::{
     get_rich_content_position_id, ClippedScrollStateHandle, MainAxisAlignment, MainAxisSize,
     MouseStateHandle, SecretRange, SelectionBound, SelectionHandle, TableStateHandle,
 };
-use cuteui::image_cache::ImageType;
-use cuteui::keymap::FixedBinding;
-use cuteui::r#async::{SpawnedFutureHandle, Timer};
-use cuteui::text::SelectionType;
-use cuteui::ui_components::button::{ButtonVariant, TextAndIcon, TextAndIconAlignment};
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::ui_components::radio_buttons::RadioButtonStateHandle;
-use cuteui::{
+use panelui::image_cache::ImageType;
+use panelui::keymap::FixedBinding;
+use panelui::r#async::{SpawnedFutureHandle, Timer};
+use panelui::text::SelectionType;
+use panelui::ui_components::button::{ButtonVariant, TextAndIcon, TextAndIconAlignment};
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::ui_components::radio_buttons::RadioButtonStateHandle;
+use panelui::{
     AppContext, Entity, EntityId, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle, WeakViewHandle, WindowId,
 };
@@ -204,7 +204,7 @@ pub const RICH_CONTENT_SECRET_FIRST_CHAR_POSITION_ID: &str =
     "ai_block:rich_content_secret_first_char_position";
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
     // 删除：UserWorkspaces 导入已禁用，云端功能已移除
     // use crate::UserWorkspaces;
 
@@ -763,7 +763,7 @@ pub struct AIBlock {
     active_session: ModelHandle<ActiveSession>,
     terminal_view_id: EntityId,
     #[allow(dead_code)]
-    window_id: cuteui::WindowId,
+    window_id: panelui::WindowId,
 
     /// The current working directory at the time the AI block was created. Note that this
     /// is different from `directory_context`, which represents the directory-related contexts
@@ -2090,7 +2090,7 @@ impl AIBlock {
                         button = button.with_text_and_icon_label(TextAndIcon::new(
                             TextAndIconAlignment::TextFirst,
                             accept_text.clone(),
-                            Icon::CornerDownLeft.to_cuteui_icon(appearance.theme().foreground()),
+                            Icon::CornerDownLeft.to_panelui_icon(appearance.theme().foreground()),
                             MainAxisSize::Max,
                             MainAxisAlignment::SpaceBetween,
                             vec2f(
@@ -2132,7 +2132,7 @@ impl AIBlock {
                         button = button.with_text_and_icon_label(TextAndIcon::new(
                             TextAndIconAlignment::TextFirst,
                             reject_text.clone(),
-                            Icon::CornerDownLeft.to_cuteui_icon(appearance.theme().foreground()),
+                            Icon::CornerDownLeft.to_panelui_icon(appearance.theme().foreground()),
                             MainAxisSize::Max,
                             MainAxisAlignment::SpaceBetween,
                             vec2f(
@@ -2925,7 +2925,7 @@ impl AIBlock {
                 CodeDiffViewEvent::OpenSkill { reference, path } => {
                     #[cfg(feature = "local_fs")]
                     {
-                        ctx.emit(AIBlockEvent::OpenCodeInCute {
+                        ctx.emit(AIBlockEvent::OpenCodeInPanel {
                             source: CodeSource::Skill {
                                 reference: reference.clone(),
                                 location: path.clone(),
@@ -2943,7 +2943,7 @@ impl AIBlock {
                 CodeDiffViewEvent::OpenMCPConfig { path, .. } => {
                     #[cfg(feature = "local_fs")]
                     {
-                        ctx.emit(AIBlockEvent::OpenCodeInCute {
+                        ctx.emit(AIBlockEvent::OpenCodeInPanel {
                             source: CodeSource::Link {
                                 path: path.clone(),
                                 range_start: None,
@@ -5247,7 +5247,7 @@ pub enum AIBlockEvent {
     },
     ToggleCodeDiffVisibility,
 
-    /// Open a Cute Text instance with the requested code diff.
+    /// Open a Panel Text instance with the requested code diff.
     OpenCodeWithDiff {
         view: ViewHandle<CodeDiffView>,
     },
@@ -5255,7 +5255,7 @@ pub enum AIBlockEvent {
     #[cfg(feature = "local_fs")]
     OpenDetectedFilePath {
         absolute_path: PathBuf,
-        line_and_column_num: Option<cute_util::path::LineAndColumnArg>,
+        line_and_column_num: Option<panel_util::path::LineAndColumnArg>,
         target_override: Option<FileTarget>,
     },
     ShowLinkTooltip(RichContentLinkTooltipInfo),
@@ -5303,7 +5303,7 @@ pub enum AIBlockEvent {
     CopiedEmptyText,
     OpenSettings,
     #[cfg(feature = "local_fs")]
-    OpenCodeInCute {
+    OpenCodeInPanel {
         source: CodeSource,
         layout: crate::util::file::external_editor::settings::EditorLayout,
     },
@@ -5422,7 +5422,7 @@ pub enum AIBlockAction {
         is_positive: bool,
     },
     /// Clear the selections of all other views **except** for the source view that dispatched the event.
-    /// The `source_view_id` will be `None` if the event is dispatched by the [`cuteui::elements::SelectableArea`]
+    /// The `source_view_id` will be `None` if the event is dispatched by the [`panelui::elements::SelectableArea`]
     /// instead of a nested view (i.e. code block, requested command, etc.), which means all nested views
     /// should have their selections cleared.
     ClearOtherSelections {
@@ -5457,7 +5457,7 @@ pub enum AIBlockAction {
     DisableRuleSuggestions,
     /// Copy the debug ID to clipboard
     CopyDebugId(String),
-    /// Open Cute feedback documentation
+    /// Open Panel feedback documentation
     OpenFeedbackDocs,
     /// Toggle the usage summary footer expansion state
     ToggleIsUsageFooterExpanded,
@@ -5576,7 +5576,7 @@ impl TypedActionView for AIBlock {
                     .write(ClipboardContent::plain_text(debug_id.clone()));
             }
             AIBlockAction::OpenFeedbackDocs => {
-                ctx.open_url("https://docs.cute.dev/support-and-community/troubleshooting-and-support/sending-us-feedback");
+                ctx.open_url("https://docs.panel.dev/support-and-community/troubleshooting-and-support/sending-us-feedback");
             }
             AIBlockAction::CancelRequestedAction { action_id } => {
                 self.cancel_action(action_id, ctx);
@@ -5899,8 +5899,8 @@ impl TypedActionView for AIBlock {
                 // Clear the stored command after copying
                 self.last_right_clicked_command = None;
             }
-            // REMOVED: Cloud feature - OpenCodeInCute disabled in local version
-            // AIBlockAction::OpenCodeInCute { source } => { ... }
+            // REMOVED: Cloud feature - OpenCodeInPanel disabled in local version
+            // AIBlockAction::OpenCodeInPanel { source } => { ... }
             AIBlockAction::OpenCodeInLocalEditor { source } => {
                 // Local editor action - open in local code editor
                 let _ = source; // Unused in stub implementation
@@ -6015,7 +6015,7 @@ impl TypedActionView for AIBlock {
                     });
                     images.push(ui_components::lightbox::LightboxImage {
                         source: ui_components::lightbox::LightboxImageSource::Resolved {
-                            asset_source: cuteui::assets::asset_cache::AssetSource::Raw {
+                            asset_source: panelui::assets::asset_cache::AssetSource::Raw {
                                 id: asset_id,
                             },
                         },
@@ -6088,7 +6088,7 @@ impl TypedActionView for AIBlock {
                     }
                     images.push(ui_components::lightbox::LightboxImage {
                         source: ui_components::lightbox::LightboxImageSource::Resolved {
-                            asset_source: cuteui::assets::asset_cache::AssetSource::Raw {
+                            asset_source: panelui::assets::asset_cache::AssetSource::Raw {
                                 id: asset_id,
                             },
                         },

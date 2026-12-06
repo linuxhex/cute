@@ -4,22 +4,22 @@ use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 use std::time::Duration;
 
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::CuteTheme;
-use cuteui::elements::{
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::theme::PanelTheme;
+use panelui::elements::{
     Align, ChildAnchor, ChildView, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment,
     Empty, Expanded, Flex, Hoverable, MainAxisAlignment, MainAxisSize, MouseStateHandle,
     OffsetPositioning, ParentAnchor, ParentElement, ParentOffsetBounds, Radius, Rect, Shrinkable,
     Stack, Text,
 };
-use cuteui::fonts::Weight;
-use cuteui::keymap::ContextPredicate;
-use cuteui::platform::Cursor;
-use cuteui::r#async::{SpawnedFutureHandle, Timer};
-use cuteui::ui_components::button::{ButtonVariant, TextAndIcon, TextAndIconAlignment};
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::ui_components::switch::{SwitchStateHandle, TooltipConfig};
-use cuteui::{
+use panelui::fonts::Weight;
+use panelui::keymap::ContextPredicate;
+use panelui::platform::Cursor;
+use panelui::r#async::{SpawnedFutureHandle, Timer};
+use panelui::ui_components::button::{ButtonVariant, TextAndIcon, TextAndIconAlignment};
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::ui_components::switch::{SwitchStateHandle, TooltipConfig};
+use panelui::{
     Action, AppContext, Element, Entity, ModelHandle, SingletonEntity, TypedActionView,
     UpdateModel, View, ViewContext, ViewHandle,
 };
@@ -57,7 +57,7 @@ const FONT_SIZE: f32 = 12.;
 
 const SAFE_MODE_TITLE: &str = "Secret redaction";
 static SAFE_MODE_DESCRIPTION: LazyLock<&'static str> = LazyLock::new(|| {
-    "When this setting is enabled, Cute will scan blocks and prompts for potential sensitive \
+    "When this setting is enabled, Panel will scan blocks and prompts for potential sensitive \
         information and prevent saving or sending this data to any \
         servers. You can customize this list via regexes."
 });
@@ -69,22 +69,22 @@ const USER_SECRET_REGEX_DESCRIPTION: &str =
 const TELEMETRY_DESCRIPTION_OLD: &str =
     "App analytics help us make the product better for you. We only collect \
     app usage metadata, never console input or output.";
-const TELEMETRY_TITLE: &str = "Help improve Cute";
+const TELEMETRY_TITLE: &str = "Help improve Panel";
 const TELEMETRY_DESCRIPTION: &str =
     "App analytics help us make the product better for you. We may collect \
-    certain console interactions to improve Cute's AI capabilities.";
+    certain console interactions to improve Panel's AI capabilities.";
 const TELEMETRY_FREE_TIER_NOTE: &str =
     "On the free tier, analytics must be enabled to use AI features.";
-const TELEMETRY_DOCS_URL: &str = "https://github.com/linuxhex/cute/docs/privacy#telemetry";
+const TELEMETRY_DOCS_URL: &str = "https://github.com/linuxhex/panel/docs/privacy#telemetry";
 
 const DATA_MANAGEMENT_TITLE: &str = "Manage your data";
 const DATA_MANAGEMENT_DESCRIPTION: &str =
-    "At any time, you may choose to delete your Cute account permanently. \
-    You will no longer be able to use Cute.";
+    "At any time, you may choose to delete your Panel account permanently. \
+    You will no longer be able to use Panel.";
 const DATA_MANAGEMENT_LINK_TEXT: &str = "Visit the data management page";
 
 const PRIVACY_POLICY_TITLE: &str = "Privacy policy";
-const PRIVACY_POLICY_LINK_TEXT: &str = "Read Cute's privacy policy";
+const PRIVACY_POLICY_LINK_TEXT: &str = "Read Panel's privacy policy";
 
 pub fn data_management_url(_custom_token: Option<&str>) -> String {
     String::new()
@@ -965,7 +965,7 @@ impl SecretRedactionWidget {
         let info_icon = Container::new(
             ConstrainedBox::new(
                 Icon::Info
-                    .to_cuteui_icon(
+                    .to_panelui_icon(
                         appearance
                             .theme()
                             .hint_text_color(appearance.theme().background()),
@@ -1005,7 +1005,7 @@ impl SecretRedactionWidget {
         TextAndIcon::new(
             TextAndIconAlignment::IconFirst,
             text,
-            Icon::Plus.to_cuteui_icon(appearance.theme().active_ui_text_color()),
+            Icon::Plus.to_panelui_icon(appearance.theme().active_ui_text_color()),
             MainAxisSize::Min,
             MainAxisAlignment::SpaceBetween,
             vec2f(16., 16.),
@@ -1322,7 +1322,7 @@ impl SettingsWidget for AppAnalyticsWidget {
     }
 
     fn should_render(&self, app: &AppContext) -> bool {
-        // Builds without a telemetry config (e.g. OpenCute) cannot ship
+        // Builds without a telemetry config (e.g. OpenPanel) cannot ship
         // telemetry, so the toggle would be a no-op. Hide it in that case.
         if !ChannelState::is_telemetry_available() {
             return false;
@@ -1447,7 +1447,7 @@ impl SettingsWidget for AppAnalyticsWidget {
             Align::new(
                 ui_builder
                     .link(
-                        "Read more about Cute's use of data".into(),
+                        "Read more about Panel's use of data".into(),
                         Some(TELEMETRY_DOCS_URL.into()),
                         None,
                         self.docs_link_mouse_state.clone(),
@@ -1478,7 +1478,7 @@ impl SettingsWidget for CrashReportsWidget {
     }
 
     fn should_render(&self, app: &AppContext) -> bool {
-        // Builds without a crash reporting config (e.g. OpenCute) cannot ship
+        // Builds without a crash reporting config (e.g. OpenPanel) cannot ship
         // crash reports, so the toggle would be a no-op. Hide it in that case.
         if !ChannelState::is_crash_reporting_available() {
             return false;
@@ -1715,6 +1715,6 @@ mod styles {
     pub const DESCRIPTION_LINE_MARGIN_BOTTOM: f32 = 6.;
 }
 
-fn description_text_color(theme: &CuteTheme) -> cute_core::ui::theme::Fill {
+fn description_text_color(theme: &PanelTheme) -> panel_core::ui::theme::Fill {
     theme.sub_text_color(theme.surface_2())
 }

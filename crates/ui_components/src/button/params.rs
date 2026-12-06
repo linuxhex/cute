@@ -1,10 +1,10 @@
 use std::borrow::Cow;
 
-use cute_core::ui::Icon;
-use cute_core::ui::appearance::Appearance;
-use cuteui::fonts;
-use cuteui::keymap::Keystroke;
-use cuteui::prelude::stack;
+use panel_core::ui::Icon;
+use panel_core::ui::appearance::Appearance;
+use panelui::fonts;
+use panelui::keymap::Keystroke;
+use panelui::prelude::stack;
 
 use super::Theme;
 use crate::{keyboard_shortcut, tooltip};

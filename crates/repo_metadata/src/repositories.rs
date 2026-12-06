@@ -3,14 +3,14 @@ use std::future::Future;
 use std::path::{Path, PathBuf};
 
 use futures::future::{ready, Either};
-use cute_util::host_id::HostId;
-use cute_util::local_or_remote_path::LocalOrRemotePath;
-use cute_util::remote_path::{RemoteNavigationResult, RemotePath};
-use cute_util::standardized_path::StandardizedPath;
-use cuteui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity};
+use panel_util::host_id::HostId;
+use panel_util::local_or_remote_path::LocalOrRemotePath;
+use panel_util::remote_path::{RemoteNavigationResult, RemotePath};
+use panel_util::standardized_path::StandardizedPath;
+use panelui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity};
 
 #[cfg(test)]
-use cuteui::r#async::FutureId;
+use panelui::r#async::FutureId;
 
 use crate::{DirectoryWatcher, Repository};
 

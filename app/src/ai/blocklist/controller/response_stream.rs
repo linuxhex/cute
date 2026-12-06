@@ -3,8 +3,8 @@ use std::rc::Rc;
 
 use anyhow::anyhow;
 use chrono::{DateTime, Local, TimeDelta};
-use cute_multi_agent_api::response_event;
-use cuteui::{Entity, ModelContext, SingletonEntity};
+use panel_multi_agent_api::response_event;
+use panelui::{Entity, ModelContext, SingletonEntity};
 use futures::channel::oneshot;
 use uuid::Uuid;
 
@@ -212,22 +212,22 @@ impl ResponseStream {
             Ok(response_event) => {
                 if let Some(event_type) = &response_event.r#type {
                     match event_type {
-                        cute_multi_agent_api::response_event::Type::Init(init_event) => {
+                        panel_multi_agent_api::response_event::Type::Init(init_event) => {
                             // Capture server_output_id from StreamInit event
                             self.ai_identifiers.server_output_id =
                                 Some(crate::ai::agent::ServerOutputId::new(
                                     init_event.request_id.clone(),
                                 ));
                         }
-                        cute_multi_agent_api::response_event::Type::ClientActions(_) => {
+                        panel_multi_agent_api::response_event::Type::ClientActions(_) => {
                             // Mark that we've received client actions
                             self.has_received_client_actions = true;
                         }
-                        cute_multi_agent_api::response_event::Type::Finished(finished_event) => {
+                        panel_multi_agent_api::response_event::Type::Finished(finished_event) => {
                             // Emit retry success telemetry on successful completion
                             if matches!(
                                 finished_event.reason,
-                                Some(cute_multi_agent_api::response_event::stream_finished::Reason::Done(_)) | None
+                                Some(panel_multi_agent_api::response_event::stream_finished::Reason::Done(_)) | None
                             ) {
                                 // Emit retry success telemetry if this was a successful completion after retries
                                 if self.retry_count > 0 {

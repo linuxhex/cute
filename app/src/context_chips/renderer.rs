@@ -1,14 +1,14 @@
 //! The renderer for a single context chip.
 
-use cute_core::ui::theme::Fill;
-use cuteui::elements::{
+use panel_core::ui::theme::Fill;
+use panelui::elements::{
     ConstrainedBox, Container, CrossAxisAlignment, DraggableState, Flex, Hoverable,
     MouseStateHandle, OffsetPositioning, ParentElement, ParentOffsetBounds, Stack, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::platform::Cursor;
-use cuteui::ui_components::components::UiComponent;
-use cuteui::{Action, Element};
+use panelui::fonts::{Properties, Weight};
+use panelui::platform::Cursor;
+use panelui::ui_components::components::UiComponent;
+use panelui::{Action, Element};
 use pathfinder_color::ColorU;
 use pathfinder_geometry::vector::vec2f;
 
@@ -128,7 +128,7 @@ impl Renderer {
         let button = Hoverable::new(self.remove_button_state_handle.clone(), |_| {
             ConstrainedBox::new(
                 icons::Icon::X
-                    .to_cuteui_icon(appearance.theme().ui_error_color().into())
+                    .to_panelui_icon(appearance.theme().ui_error_color().into())
                     .finish(),
             )
             .with_height(icon_size)
@@ -158,7 +158,7 @@ impl Renderer {
         if let Some(icon) = self.kind.udi_icon() {
             content.add_child(
                 Container::new(
-                    ConstrainedBox::new(icon.to_cuteui_icon(Fill::Solid(color)).finish())
+                    ConstrainedBox::new(icon.to_panelui_icon(Fill::Solid(color)).finish())
                         .with_height(font_size)
                         .with_width(font_size)
                         .finish(),
@@ -208,8 +208,8 @@ impl Renderer {
                 OffsetPositioning::offset_from_parent(
                     vec2f(0., -2.5 * font_size),
                     ParentOffsetBounds::Unbounded,
-                    cuteui::elements::ParentAnchor::Center,
-                    cuteui::elements::ChildAnchor::Center,
+                    panelui::elements::ParentAnchor::Center,
+                    panelui::elements::ChildAnchor::Center,
                 ),
             );
             stack.finish()

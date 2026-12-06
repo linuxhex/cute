@@ -1,4 +1,4 @@
-use cuteui::{Entity, ModelContext, SingletonEntity};
+use panelui::{Entity, ModelContext, SingletonEntity};
 
 use super::CloudEnvVarCollectionModel;
 use crate::env_vars::CloudEnvVarCollection;
@@ -113,7 +113,7 @@ impl ActiveEnvVarCollectionData {
         match &self.active_env_var_collection {
             ActiveEnvVarCollection::CommittedEnvVarCollection(sync_id) => {
                 let client_access = CloudViewModel::as_ref(app).access_level(&sync_id.uid(), app);
-                cute_graphql::object_permissions::AccessLevel::from(client_access).into()
+                panel_graphql::object_permissions::AccessLevel::from(client_access).into()
             }
             ActiveEnvVarCollection::None | ActiveEnvVarCollection::NewEnvVarCollection(_) => {
                 SharingAccessLevel::Full

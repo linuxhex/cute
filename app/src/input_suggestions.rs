@@ -5,14 +5,14 @@ use std::{cmp, vec};
 
 use async_channel::Sender;
 use chrono::{DateTime, Local};
-use cute_command_signatures::IconType;
-use cute_completer::completer::{
+use panel_command_signatures::IconType;
+use panel_completer::completer::{
     MatchType, PathSeparators, Suggestion, SuggestionResults, SuggestionType,
 };
-use cute_core::features::FeatureFlag;
-use cute_core::ui::theme::AnsiColorIdentifier;
-use cuteui::accessibility::{AccessibilityContent, CuteA11yRole};
-use cuteui::elements::{
+use panel_core::features::FeatureFlag;
+use panel_core::ui::theme::AnsiColorIdentifier;
+use panelui::accessibility::{AccessibilityContent, PanelA11yRole};
+use panelui::elements::{
     Align, AnchorPair, Border, ChildAnchor, ConstrainedBox, Container, CornerRadius,
     CrossAxisAlignment, DispatchEventResult, DropShadow, Element, Empty, EventHandler, Expanded,
     Flex, Highlight, Hoverable, Icon, MouseStateHandle, OffsetPositioning, OffsetType,
@@ -21,9 +21,9 @@ use cuteui::elements::{
     ScrollbarWidth, Shrinkable, SizeConstraintCondition, SizeConstraintSwitch, Stack, Text,
     UniformList, UniformListState, XAxisAnchor, YAxisAnchor,
 };
-use cuteui::fonts::{Cache, Properties, Weight};
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::{
+use panelui::fonts::{Cache, Properties, Weight};
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::{
     AppContext, Entity, SingletonEntity, TypedActionView, View, ViewContext, WeakViewHandle,
 };
 use fuzzy_match::match_indices;
@@ -590,13 +590,13 @@ impl InputSuggestions {
                 ctx.emit_a11y_content(AccessibilityContent::new(
                     format!("Suggestion: {text}.\n"),
                     desc,
-                    CuteA11yRole::MenuItemRole,
+                    PanelA11yRole::MenuItemRole,
                 ));
             }
             (Some(text), None) => {
                 ctx.emit_a11y_content(AccessibilityContent::new_without_help(
                     format!("Suggestion: {text}.\n"),
-                    CuteA11yRole::MenuItemRole,
+                    PanelA11yRole::MenuItemRole,
                 ));
             }
             _ => {}
@@ -620,7 +620,7 @@ impl InputSuggestions {
         if let Some(text) = self.get_selected_item_text() {
             ctx.emit_a11y_content(AccessibilityContent::new_without_help(
                 format!("Selected: {text}"),
-                CuteA11yRole::MenuItemRole,
+                PanelA11yRole::MenuItemRole,
             ));
         }
     }
@@ -645,7 +645,7 @@ impl InputSuggestions {
     ) {
         ctx.emit_a11y_content(AccessibilityContent::new_without_help(
             "Closed suggestions.",
-            CuteA11yRole::UserAction,
+            PanelA11yRole::UserAction,
         ));
         ctx.emit(Event::CloseSuggestion {
             should_restore_buffer_before_history_up,
@@ -809,7 +809,7 @@ impl InputSuggestions {
                                     Properties::default()
                                         .weight(appearance.monospace_font_weight()),
                                 )
-                                .autosize_text(cute_core::ui::builder::MIN_FONT_SIZE)
+                                .autosize_text(panel_core::ui::builder::MIN_FONT_SIZE)
                                 .with_color(main_text);
 
                                 let matches = item.matches.clone();
@@ -1088,7 +1088,7 @@ impl View for InputSuggestions {
             // TODO use bindings from user settings
             "Navigate with tab and shift-tab, and confirm with enter. Execute selected command \
                 with command + enter. Esc leaves the suggestions menu.",
-            CuteA11yRole::MenuRole,
+            PanelA11yRole::MenuRole,
         ))
     }
 }

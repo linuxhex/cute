@@ -1,7 +1,7 @@
 use std::fmt::Display;
 
-use cute_core::features::FeatureFlag;
-use cuteui::{AppContext, Entity, ModelContext, SingletonEntity};
+use panel_core::features::FeatureFlag;
+use panelui::{AppContext, Entity, ModelContext, SingletonEntity};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use settings::macros::{define_settings_group, maybe_define_setting, register_settings_events};
@@ -65,7 +65,7 @@ impl PartialEq for CustomSecretRegex {
 
 impl settings_value::SettingsValue for CustomSecretRegex {}
 
-define_settings_group!(CuteDrivePrivacySettings, settings: [
+define_settings_group!(PanelDrivePrivacySettings, settings: [
     is_telemetry_enabled: IsTelemetryEnabled {
         type: bool,
         default: true,
@@ -192,32 +192,32 @@ impl PrivacySettings {
     /// settings are fetched later via `fetch_or_update_settings`, which is called from
     /// `on_user_fetched` after the user's auth state is established.
     fn new(ctx: &mut ModelContext<Self>) -> Self {
-        // Initialize from `CuteDrivePrivacySettings`, which is the source of truth for these
+        // Initialize from `PanelDrivePrivacySettings`, which is the source of truth for these
         // booleans.
-        let cute_drive_privacy = CuteDrivePrivacySettings::as_ref(ctx);
-        let is_telemetry_enabled = *cute_drive_privacy.is_telemetry_enabled.value();
-        let is_crash_reporting_enabled = *cute_drive_privacy.is_crash_reporting_enabled.value();
-        let is_cloud_conversation_storage_enabled = *cute_drive_privacy
+        let panel_drive_privacy = PanelDrivePrivacySettings::as_ref(ctx);
+        let is_telemetry_enabled = *panel_drive_privacy.is_telemetry_enabled.value();
+        let is_crash_reporting_enabled = *panel_drive_privacy.is_crash_reporting_enabled.value();
+        let is_cloud_conversation_storage_enabled = *panel_drive_privacy
             .is_cloud_conversation_storage_enabled
             .value();
 
         // Listen for changes to the cloud model and update ourselves when they happen.
-        ctx.subscribe_to_model(&CuteDrivePrivacySettings::handle(ctx), |me, event, ctx| {
-            let privacy_settings = CuteDrivePrivacySettings::as_ref(ctx);
+        ctx.subscribe_to_model(&PanelDrivePrivacySettings::handle(ctx), |me, event, ctx| {
+            let privacy_settings = PanelDrivePrivacySettings::as_ref(ctx);
             match event {
-                CuteDrivePrivacySettingsChangedEvent::IsTelemetryEnabled { .. } => {
+                PanelDrivePrivacySettingsChangedEvent::IsTelemetryEnabled { .. } => {
                     me.set_is_telemetry_enabled(
                         *privacy_settings.is_telemetry_enabled.value(),
                         ctx,
                     );
                 }
-                CuteDrivePrivacySettingsChangedEvent::IsCrashReportingEnabled { .. } => {
+                PanelDrivePrivacySettingsChangedEvent::IsCrashReportingEnabled { .. } => {
                     me.set_is_crash_reporting_enabled(
                         *privacy_settings.is_crash_reporting_enabled.value(),
                         ctx,
                     );
                 }
-                CuteDrivePrivacySettingsChangedEvent::IsCloudConversationStorageEnabled {
+                PanelDrivePrivacySettingsChangedEvent::IsCloudConversationStorageEnabled {
                     ..
                 } => {
                     me.set_is_cloud_conversation_storage_enabled(
@@ -271,7 +271,7 @@ impl PrivacySettings {
     pub fn fetch_or_update_settings(&mut self, ctx: &mut ModelContext<Self>) {
         // Simplified: Local-only mode - no server sync
         // Just initialize default regexes
-        self.maybe_sync_with_cute_drive_prefs(ctx);
+        self.maybe_sync_with_panel_drive_prefs(ctx);
     }
 
     /// Returns a snapshot of the user's privacy settings.
@@ -304,7 +304,7 @@ impl PrivacySettings {
         if new_value != old_value {
             self.is_crash_reporting_enabled = new_value;
 
-            CuteDrivePrivacySettings::handle(ctx).update(ctx, |settings, ctx| {
+            PanelDrivePrivacySettings::handle(ctx).update(ctx, |settings, ctx| {
                 log::info!("Setting is_crash_reporting_enabled to {new_value}");
                 let _ = settings
                     .is_crash_reporting_enabled
@@ -340,7 +340,7 @@ impl PrivacySettings {
         if new_value != old_value {
             self.is_telemetry_enabled = new_value;
 
-            CuteDrivePrivacySettings::handle(ctx).update(ctx, |settings, ctx| {
+            PanelDrivePrivacySettings::handle(ctx).update(ctx, |settings, ctx| {
                 log::info!("Setting is_telemetry_enabled to {new_value}");
                 let _ = settings.is_telemetry_enabled.set_value(new_value, ctx);
             });
@@ -372,7 +372,7 @@ impl PrivacySettings {
 
         self.is_cloud_conversation_storage_enabled = new_value;
 
-        CuteDrivePrivacySettings::handle(ctx).update(ctx, |settings, ctx| {
+        PanelDrivePrivacySettings::handle(ctx).update(ctx, |settings, ctx| {
             log::info!("Setting is_cloud_conversation_storage_enabled to {new_value}");
             let _ = settings
                 .is_cloud_conversation_storage_enabled
@@ -478,15 +478,15 @@ impl PrivacySettings {
         }
     }
 
-    /// Simplified: local version does not sync with cute drive prefs.
-    /// We wait until cute drive prefs have loaded and then either
+    /// Simplified: local version does not sync with panel drive prefs.
+    /// We wait until panel drive prefs have loaded and then either
     /// 1) use them as the data store for is_telemetry_enabled and is_crash_reporting_enabled, if those
-    ///    values are set in cute drive, or
-    /// 2) update the cute drive prefs to match the values from the legacy user_settings endpoint so
-    ///    that we can use cute drive prefs going forward.
-    pub fn maybe_sync_with_cute_drive_prefs(&mut self, ctx: &mut ModelContext<Self>) {
-        // // Wait for cloud objects to load, and, if telemetry & crash reporting are synced to cute drive
-        // // initialize from the cute drive values.
+    ///    values are set in panel drive, or
+    /// 2) update the panel drive prefs to match the values from the legacy user_settings endpoint so
+    ///    that we can use panel drive prefs going forward.
+    pub fn maybe_sync_with_panel_drive_prefs(&mut self, ctx: &mut ModelContext<Self>) {
+        // // Wait for cloud objects to load, and, if telemetry & crash reporting are synced to panel drive
+        // // initialize from the panel drive values.
         // let update_manager = UpdateManager::as_ref(ctx);
         // Simplified: directly initialize default regexes without waiting for cloud
         self.initialize_default_regexes_once(ctx);

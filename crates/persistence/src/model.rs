@@ -5,8 +5,8 @@ use std::collections::{HashMap, HashSet};
 use chrono::NaiveDateTime;
 use diesel::prelude::*;
 use serde::{Deserialize, Deserializer, Serialize};
-use cute_multi_agent_api::response_event::stream_finished;
-use cute_multi_agent_api::{self as api};
+use panel_multi_agent_api::response_event::stream_finished;
+use panel_multi_agent_api::{self as api};
 
 use super::schema::{
     active_mcp_servers, agent_conversations, agent_group_panes, agent_tasks, ai_document_panes,
@@ -37,7 +37,7 @@ pub struct Window {
     pub origin_y: Option<f32>,
     pub quake_mode: bool,
     pub universal_search_width: Option<f32>,
-    pub cute_ai_width: Option<f32>,
+    pub panel_ai_width: Option<f32>,
     pub fullscreen_state: i32,
     pub agent_management_filters: Option<String>,
     pub left_panel_open: Option<bool>,
@@ -91,7 +91,7 @@ pub struct Folder {
     pub id: i32,
     pub name: String,
     pub is_open: bool,
-    pub is_cute_pack: bool,
+    pub is_panel_pack: bool,
 }
 
 #[derive(Insertable)]
@@ -99,7 +99,7 @@ pub struct Folder {
 pub struct NewFolder {
     pub name: String,
     pub is_open: bool,
-    pub is_cute_pack: bool,
+    pub is_panel_pack: bool,
 }
 
 #[derive(Identifiable, Insertable, Queryable)]
@@ -332,7 +332,7 @@ pub struct NewWindow {
     pub origin_y: Option<f32>,
     pub quake_mode: bool,
     pub universal_search_width: Option<f32>,
-    pub cute_ai_width: Option<f32>,
+    pub panel_ai_width: Option<f32>,
     pub fullscreen_state: i32,
     pub agent_management_filters: Option<String>,
     pub left_panel_open: Option<bool>,
@@ -768,7 +768,7 @@ pub struct Block {
     pub host: Option<String>,
     pub is_background: bool,
     pub rprompt: Option<String>,
-    /// JSON-serialized representation of the Cute prompt snapshot (Context Chips). Note that this
+    /// JSON-serialized representation of the Panel prompt snapshot (Context Chips). Note that this
     /// is different from PS1 and RPROMPT1
     pub prompt_snapshot: Option<String>,
     pub block_id: String,
@@ -1120,20 +1120,20 @@ pub fn token_usage_category_display_name(category: &str) -> String {
 
 #[derive(Debug, Serialize, Deserialize, Clone, Default)]
 pub struct ModelTokenUsage {
-    /// Identifier used for both display and replay. For cute/byok rows this is the
+    /// Identifier used for both display and replay. For panel/byok rows this is the
     /// server-known model id; for custom endpoint rows this is the resolved alias
     /// (or fallback label) — the upstream `config_key` is translated into this
     /// label once at ingestion time and is not retained separately.
     pub model_id: String,
-    /// Alias for backward compat: old persisted data used `total_tokens` for cute usage.
+    /// Alias for backward compat: old persisted data used `total_tokens` for panel usage.
     #[serde(default, alias = "total_tokens")]
-    pub cute_tokens: u32,
+    pub panel_tokens: u32,
     #[serde(default)]
     pub byok_tokens: u32,
     #[serde(default)]
     pub custom_endpoint_tokens: u32,
     #[serde(default)]
-    pub cute_token_usage_by_category: HashMap<TokenUsageCategory, u32>,
+    pub panel_token_usage_by_category: HashMap<TokenUsageCategory, u32>,
     #[serde(default)]
     pub byok_token_usage_by_category: HashMap<TokenUsageCategory, u32>,
     #[serde(default)]
@@ -1163,8 +1163,8 @@ impl ModelTokenUsage {
         ))
     }
 
-    pub fn to_proto_cute_usage(&self) -> Option<(String, stream_finished::ModelTokenUsage)> {
-        self.to_proto_usage(self.cute_tokens, &self.cute_token_usage_by_category)
+    pub fn to_proto_panel_usage(&self) -> Option<(String, stream_finished::ModelTokenUsage)> {
+        self.to_proto_usage(self.panel_tokens, &self.panel_token_usage_by_category)
     }
 
     pub fn to_proto_byok_usage(&self) -> Option<(String, stream_finished::ModelTokenUsage)> {
@@ -1195,9 +1195,9 @@ impl ModelTokenUsage {
     pub fn to_proto_combined(&self) -> stream_finished::ModelTokenUsage {
         stream_finished::ModelTokenUsage {
             model_id: self.model_id.clone(),
-            total_tokens: self.cute_tokens + self.byok_tokens + self.custom_endpoint_tokens,
+            total_tokens: self.panel_tokens + self.byok_tokens + self.custom_endpoint_tokens,
             token_usage_by_category: self
-                .cute_token_usage_by_category
+                .panel_token_usage_by_category
                 .iter()
                 .chain(self.byok_token_usage_by_category.iter())
                 .chain(self.custom_endpoint_token_usage_by_category.iter())
@@ -1418,7 +1418,7 @@ pub struct NewMCPServerInstallation {
 mod tests {
     use std::collections::HashMap;
 
-    use cute_multi_agent_api as api;
+    use panel_multi_agent_api as api;
 
     use super::{AgentConversation, AgentConversationData, ModelTokenUsage};
 
@@ -1738,12 +1738,12 @@ mod tests {
     #[allow(deprecated)]
     #[test]
     fn model_token_usage_replay_skips_non_custom_endpoint_entries() {
-        let cute_only = ModelTokenUsage {
-            model_id: "cute-model".to_string(),
-            cute_tokens: 4,
+        let panel_only = ModelTokenUsage {
+            model_id: "panel-model".to_string(),
+            panel_tokens: 4,
             ..Default::default()
         };
-        assert!(cute_only.to_proto_custom_endpoint_usage().is_none());
+        assert!(panel_only.to_proto_custom_endpoint_usage().is_none());
     }
 }
 

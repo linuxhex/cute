@@ -6,8 +6,8 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
-cute_core.workspace = true
-cuteui.workspace = true
+panel_core.workspace = true
+panelui.workspace = true
 log.workspace = true
 itertools.workspace = true
 string-offset.workspace = true

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
-use cuteui::elements::{ChildView, Flex, ParentElement, SavePosition};
-use cuteui::{Action, Element, TypedActionView, View, ViewContext, ViewHandle};
+use panelui::elements::{ChildView, Flex, ParentElement, SavePosition};
+use panelui::{Action, Element, TypedActionView, View, ViewContext, ViewHandle};
 
 use crate::ui_components::icons::Icon;
 use crate::view_components::action_button::{

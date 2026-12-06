@@ -1,10 +1,10 @@
-use cute_core::errors::{AnyhowErrorExt as _, ErrorExt};
+use panel_core::errors::{AnyhowErrorExt as _, ErrorExt};
 use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use cute_core::sync_queue::{IsTransientError, SyncQueueTaskTrait};
+use panel_core::sync_queue::{IsTransientError, SyncQueueTaskTrait};
 
 use super::diff_state::{DiffMode, FileDiffAndContent, LocalDiffStateModel};
 #[derive(Debug, Clone, Copy, thiserror::Error)]
@@ -118,7 +118,7 @@ impl ErrorExt for FileInvalidationError {
         }
     }
 }
-cute_core::errors::register_error!(FileInvalidationError);
+panel_core::errors::register_error!(FileInvalidationError);
 
 impl IsTransientError for FileInvalidationError {
     fn is_transient(&self) -> bool {

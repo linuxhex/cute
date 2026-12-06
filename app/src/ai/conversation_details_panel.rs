@@ -5,26 +5,26 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use chrono::{DateTime, Duration, Local};
-use cute_cli::agent::Harness;
-use cute_cli::skill::SkillSpec;
+use panel_cli::agent::Harness;
+use panel_cli::skill::SkillSpec;
 use instant::Instant;
 use parking_lot::RwLock;
 use pathfinder_color::ColorU;
 
-use cute_core::ui::color::coloru_with_opacity;
-use cuteui::clipboard::ClipboardContent;
-use cuteui::elements::new_scrollable::{NewScrollable, SingleAxisConfig};
-use cuteui::elements::{
+use panel_core::ui::color::coloru_with_opacity;
+use panelui::clipboard::ClipboardContent;
+use panelui::elements::new_scrollable::{NewScrollable, SingleAxisConfig};
+use panelui::elements::{
     resizable_state_handle, Border, ChildView, ClippedScrollStateHandle, ConstrainedBox, Container,
     CornerRadius, CrossAxisAlignment, DragBarSide, Empty, Expanded, Flex, MainAxisAlignment,
     MainAxisSize, MouseStateHandle, ParentElement, Radius, Resizable, ResizableStateHandle,
     SelectableArea, SelectionHandle, Shrinkable, Text, Wrap,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::keymap::FixedBinding;
-use cuteui::platform::Cursor;
-use cuteui::ui_components::components::UiComponent;
-use cuteui::{
+use panelui::fonts::{Properties, Weight};
+use panelui::keymap::FixedBinding;
+use panelui::platform::Cursor;
+use panelui::ui_components::components::UiComponent;
+use panelui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
 
@@ -246,7 +246,7 @@ impl ConversationDetailsData {
 
     /// Build details data from an in-memory `AIConversation`. Used both by the WASM
     /// transcript/shared-session details panel and by the native pane-level details panel
-    /// when the active conversation is a local (non-cloud) Cute Agent run.
+    /// when the active conversation is a local (non-cloud) Panel Agent run.
     #[allow(dead_code)]
     pub fn from_conversation(conversation: &AIConversation, app: &AppContext) -> Self {
         let mut directory = None;
@@ -565,7 +565,7 @@ pub enum ConversationDetailsPanelAction {
 }
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     app.register_fixed_bindings([FixedBinding::custom(
         CustomAction::Copy,
@@ -699,7 +699,7 @@ impl ConversationDetailsPanel {
                     return None;
                 }
                 // Hide for non-Oz harnesses (e.g. Claude, Gemini): they can't be
-                // forked into a local Cute conversation.
+                // forked into a local Panel conversation.
                 if matches!(self.data.harness, Some(h) if h != Harness::Claude) {
                     return None;
                 }
@@ -878,16 +878,16 @@ impl ConversationDetailsPanel {
             .unwrap_or_else(|| AvatarContent::DisplayName(creator.display_name.clone()));
         let avatar = Avatar::new(
             avatar_content,
-            cuteui::ui_components::components::UiComponentStyles {
+            panelui::ui_components::components::UiComponentStyles {
                 width: Some(20.),
                 height: Some(20.),
-                border_radius: Some(cuteui::elements::CornerRadius::with_all(
-                    cuteui::elements::Radius::Percentage(50.),
+                border_radius: Some(panelui::elements::CornerRadius::with_all(
+                    panelui::elements::Radius::Percentage(50.),
                 )),
                 background: Some(blended_colors::accent(theme).into()),
                 font_color: Some(ColorU::black()),
                 font_family_id: Some(appearance.ui_font_family()),
-                font_weight: Some(cuteui::fonts::Weight::Bold),
+                font_weight: Some(panelui::fonts::Weight::Bold),
                 font_size: Some(small_font_size),
                 ..Default::default()
             },
@@ -1042,7 +1042,7 @@ impl ConversationDetailsPanel {
         if fetch_error.is_access_denied() {
             let icon_color = blended_colors::text_sub(theme, theme.surface_1());
             let notice_icon =
-                ConstrainedBox::new(Icon::Info.to_cuteui_icon(icon_color.into()).finish())
+                ConstrainedBox::new(Icon::Info.to_panelui_icon(icon_color.into()).finish())
                     .with_width(STATUS_ICON_SIZE)
                     .with_height(STATUS_ICON_SIZE)
                     .finish();
@@ -1090,7 +1090,7 @@ impl ConversationDetailsPanel {
 
         let error_icon = ConstrainedBox::new(
             Icon::Triangle
-                .to_cuteui_icon(theme.ansi_fg_red().into())
+                .to_panelui_icon(theme.ansi_fg_red().into())
                 .finish(),
         )
         .with_width(STATUS_ICON_SIZE)
@@ -1149,7 +1149,7 @@ impl ConversationDetailsPanel {
             }
         };
 
-        let status_icon = ConstrainedBox::new(icon.to_cuteui_icon(color.into()).finish())
+        let status_icon = ConstrainedBox::new(icon.to_panelui_icon(color.into()).finish())
             .with_width(STATUS_ICON_SIZE)
             .with_height(STATUS_ICON_SIZE)
             .finish();
@@ -1209,7 +1209,7 @@ impl ConversationDetailsPanel {
         let icon_fill = harness_display::icon_fill_on_circle(harness, theme);
         let icon_glyph = ConstrainedBox::new(
             harness_display::icon_for(harness)
-                .to_cuteui_icon(icon_fill)
+                .to_panelui_icon(icon_fill)
                 .finish(),
         )
         .with_width(HARNESS_ICON_IN_CIRCLE)
@@ -1260,7 +1260,7 @@ impl ConversationDetailsPanel {
         let ui_font_size = appearance.ui_font_size();
         let sub_color = blended_colors::text_sub(theme, theme.surface_1());
 
-        let icon = ConstrainedBox::new(Icon::Cute.to_cuteui_icon(theme.foreground()).finish())
+        let icon = ConstrainedBox::new(Icon::Panel.to_panelui_icon(theme.foreground()).finish())
             .with_width(20.)
             .with_height(20.)
             .finish();
@@ -1615,7 +1615,7 @@ impl ConversationDetailsPanel {
         let duration = COPY_FEEDBACK_DURATION;
         ctx.spawn(
             async move {
-                cuteui::r#async::Timer::after(duration).await;
+                panelui::r#async::Timer::after(duration).await;
             },
             |me, _, ctx| {
                 ctx.notify();
@@ -1953,7 +1953,7 @@ impl View for ConversationDetailsPanel {
             },
             theme.nonactive_ui_detail().into(),
             theme.active_ui_detail().into(),
-            cuteui::elements::Fill::None,
+            panelui::elements::Fill::None,
         )
         .finish();
 
@@ -1986,7 +1986,7 @@ impl View for ConversationDetailsPanel {
 
         // On mobile, add background and skip Resizable
         #[cfg(target_family = "wasm")]
-        if cuteui::platform::wasm::is_mobile_device() {
+        if panelui::platform::wasm::is_mobile_device() {
             return Container::new(panel_content)
                 .with_background(theme.surface_1())
                 .finish();

@@ -1,7 +1,7 @@
 //! Shared message producers for displaying attached blocks/text context.
 
-use cute_core::features::FeatureFlag;
-use cuteui::keymap::Keystroke;
+use panel_core::features::FeatureFlag;
+use panelui::keymap::Keystroke;
 
 use crate::ai::blocklist::agent_view::{AgentMessageBarMouseStates, AgentViewController};
 use crate::ai::blocklist::{BlocklistAIContextModel, BlocklistAIInputModel};

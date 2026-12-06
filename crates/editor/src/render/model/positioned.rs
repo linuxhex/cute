@@ -5,9 +5,9 @@ use std::sync::Arc;
 
 use string_offset::CharOffset;
 use sum_tree::{Cursor, Dimension};
-use cuteui::geometry::vector::Vector2F;
-use cuteui::text_layout::Line;
-use cuteui::units::{IntoPixels, Pixels};
+use panelui::geometry::vector::Vector2F;
+use panelui::text_layout::Line;
+use panelui::units::{IntoPixels, Pixels};
 
 use super::{
     BlockItem, BlockSpacing, HorizontalRuleConfig, ImageBlockConfig, LaidOutEmbeddedItem,

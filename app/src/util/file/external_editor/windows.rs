@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use command::r#async::Command;
-use cute_util::path::LineAndColumnArg;
-use cuteui::AppContext;
+use panel_util::path::LineAndColumnArg;
+use panelui::AppContext;
 use enum_iterator::{all, cardinality};
 use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
 use winreg::{RegKey, HKEY};

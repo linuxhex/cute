@@ -6,24 +6,24 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ai::project_context::model::ProjectContextModel;
-use cute_core::channel::{Channel, ChannelState};
-use cute_core::features::FeatureFlag;
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::{safe_error, safe_info};
-use cute_editor::content::buffer::{AutoScrollBehavior, InitialBufferState, SelectionOffsets};
-use cute_editor::model::CoreEditorModel;
-use cute_editor::render::element::VerticalExpansionBehavior;
+use panel_core::channel::{Channel, ChannelState};
+use panel_core::features::FeatureFlag;
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::{safe_error, safe_info};
+use panel_editor::content::buffer::{AutoScrollBehavior, InitialBufferState, SelectionOffsets};
+use panel_editor::model::CoreEditorModel;
+use panel_editor::render::element::VerticalExpansionBehavior;
 #[cfg(not(target_family = "wasm"))]
-use cute_editor::render::model::AutoScrollMode;
-use cute_editor::render::model::LineCount;
-use cute_util::content_version::ContentVersion;
-use cute_util::path::LineAndColumnArg;
-use cute_util::standardized_path::StandardizedPath;
-use cuteui::clipboard::ClipboardContent;
-use cuteui::elements::new_scrollable::{
+use panel_editor::render::model::AutoScrollMode;
+use panel_editor::render::model::LineCount;
+use panel_util::content_version::ContentVersion;
+use panel_util::path::LineAndColumnArg;
+use panel_util::standardized_path::StandardizedPath;
+use panelui::clipboard::ClipboardContent;
+use panelui::elements::new_scrollable::{
     NewScrollable, NewScrollableElement, ScrollableAppearance, SingleAxisConfig,
 };
-use cuteui::elements::{
+use panelui::elements::{
     resizable_state_handle, Align, Border, ChildAnchor, ChildView, Clipped,
     ClippedScrollStateHandle, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment,
     DispatchEventResult, DragBarSide, Element, Empty, EventHandler, Flex, Hoverable, List,
@@ -33,14 +33,14 @@ use cuteui::elements::{
     ScrollOffset, ScrollStateHandle, ScrollbarWidth, Shrinkable, Stack, Text,
     DEFAULT_UI_LINE_HEIGHT_RATIO,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::keymap::Keystroke;
-use cuteui::platform::Cursor;
-use cuteui::text_layout::{default_compute_baseline_position, ClipConfig};
-use cuteui::ui_components::button::{ButtonVariant, TextAndIcon, TextAndIconAlignment};
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::units::Pixels;
-use cuteui::{
+use panelui::fonts::{Properties, Weight};
+use panelui::keymap::Keystroke;
+use panelui::platform::Cursor;
+use panelui::text_layout::{default_compute_baseline_position, ClipConfig};
+use panelui::ui_components::button::{ButtonVariant, TextAndIcon, TextAndIconAlignment};
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::units::Pixels;
+use panelui::{
     AppContext, Entity, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle, WeakViewHandle, WindowId,
 };
@@ -122,7 +122,7 @@ use crate::terminal::cli_agent::{
 };
 use crate::terminal::input::MenuPositioning;
 use crate::terminal::view::{CliAgentRouting, InitProjectModel, TerminalAction, TerminalView};
-use crate::themes::theme::CuteTheme;
+use crate::themes::theme::PanelTheme;
 use crate::ui_components::blended_colors::{neutral_2, neutral_3};
 use crate::ui_components::buttons::icon_button_with_color;
 use crate::ui_components::dialog::{dialog_styles, Dialog};
@@ -179,7 +179,7 @@ pub fn render_file_navigation_button<F>(
     on_click: F,
 ) -> Box<dyn Element>
 where
-    F: Fn(&mut cuteui::EventContext<'_>) + 'static,
+    F: Fn(&mut panelui::EventContext<'_>) + 'static,
 {
     let ui_builder = appearance.ui_builder().clone();
     let icon_color = appearance
@@ -206,9 +206,9 @@ where
             .build()
             .finish()
     })
-    .with_tooltip_position(cuteui::ui_components::button::ButtonTooltipPosition::BelowLeft)
+    .with_tooltip_position(panelui::ui_components::button::ButtonTooltipPosition::BelowLeft)
     .build()
-    .on_click(move |ctx: &mut cuteui::EventContext<'_>, _, _| {
+    .on_click(move |ctx: &mut panelui::EventContext<'_>, _, _| {
         on_click(ctx);
     });
 
@@ -845,7 +845,7 @@ impl CodeReviewView {
             .map(|p| p.to_path_buf())
             .or_else(|| {
                 repo_metadata::repositories::DetectedRepositories::as_ref(ctx)
-                    .get_root_for_path(&cute_util::local_or_remote_path::LocalOrRemotePath::Local(
+                    .get_root_for_path(&panel_util::local_or_remote_path::LocalOrRemotePath::Local(
                         path.to_path_buf(),
                     ))
                     .and_then(|r| r.to_local_path().map(std::path::Path::to_path_buf))
@@ -890,7 +890,7 @@ impl CodeReviewView {
             .map(|p| p.to_path_buf())
             .or_else(|| {
                 repo_metadata::repositories::DetectedRepositories::as_ref(ctx)
-                    .get_root_for_path(&cute_util::local_or_remote_path::LocalOrRemotePath::Local(
+                    .get_root_for_path(&panel_util::local_or_remote_path::LocalOrRemotePath::Local(
                         path.to_path_buf(),
                     ))
                     .and_then(|r| r.to_local_path().map(std::path::Path::to_path_buf))
@@ -1255,7 +1255,7 @@ impl CodeReviewView {
         let init_project_button = ctx.add_typed_action_view(|_ctx| {
             ActionButton::new("Initialize codebase", NakedTheme)
                 .with_size(ButtonSize::Small)
-                .with_tooltip("Enables codebase indexing and CUTE.md")
+                .with_tooltip("Enables codebase indexing and PANEL.md")
                 .with_tooltip_alignment(TooltipAlignment::Center)
                 .on_click(|ctx| {
                     ctx.dispatch_typed_action(CodeReviewAction::InitProjectForCurrentDirectory)
@@ -3548,7 +3548,7 @@ impl CodeReviewView {
 
         let header_text = "Loading open changes...";
         let loading_icon = Icon::Loading
-            .to_cuteui_icon(cute_core::ui::theme::Fill::Solid(
+            .to_panelui_icon(panel_core::ui::theme::Fill::Solid(
                 internal_colors::neutral_6(theme),
             ))
             .finish();
@@ -3686,7 +3686,7 @@ impl CodeReviewView {
                 Container::new(
                     ConstrainedBox::new(
                         Icon::AlertTriangle
-                            .to_cuteui_icon(cute_core::ui::theme::Fill::Solid(
+                            .to_panelui_icon(panel_core::ui::theme::Fill::Solid(
                                 internal_colors::neutral_6(theme),
                             ))
                             .finish(),
@@ -3744,7 +3744,7 @@ impl CodeReviewView {
                         .with_text_and_icon_label(TextAndIcon::new(
                             TextAndIconAlignment::IconFirst,
                             " Retry".to_string(),
-                            Icon::Refresh.to_cuteui_icon(cute_core::ui::theme::Fill::Solid(
+                            Icon::Refresh.to_panelui_icon(panel_core::ui::theme::Fill::Solid(
                                 theme.main_text_color(theme.background()).into(),
                             )),
                             MainAxisSize::Min,
@@ -3794,7 +3794,7 @@ impl CodeReviewView {
                 Container::new(
                     ConstrainedBox::new(
                         Icon::FolderClosed
-                            .to_cuteui_icon(cute_core::ui::theme::Fill::Solid(
+                            .to_panelui_icon(panel_core::ui::theme::Fill::Solid(
                                 internal_colors::neutral_6(theme),
                             ))
                             .finish(),
@@ -3871,7 +3871,7 @@ impl CodeReviewView {
         state: &LoadedState,
         appearance: &Appearance,
         is_in_split_pane: bool,
-        app: &cuteui::AppContext,
+        app: &panelui::AppContext,
     ) -> Box<dyn Element> {
         let top_section = Flex::column()
             .with_cross_axis_alignment(CrossAxisAlignment::Start)
@@ -3936,7 +3936,7 @@ impl CodeReviewView {
                 Container::new(
                     ConstrainedBox::new(
                         Icon::Diff
-                            .to_cuteui_icon(cute_core::ui::theme::Fill::Solid(
+                            .to_panelui_icon(panel_core::ui::theme::Fill::Solid(
                                 internal_colors::neutral_6(theme),
                             ))
                             .finish(),
@@ -4264,7 +4264,7 @@ impl CodeReviewView {
 
         // Add file icon
         let file_icon = Icon::File
-            .to_cuteui_icon(cute_core::ui::theme::Fill::Solid(
+            .to_panelui_icon(panel_core::ui::theme::Fill::Solid(
                 internal_colors::neutral_6(theme),
             ))
             .finish();
@@ -4288,7 +4288,7 @@ impl CodeReviewView {
                     appearance.ui_font_size(),
                 )
                 .with_color(
-                    cute_core::ui::theme::Fill::Solid(internal_colors::neutral_6(theme)).into(),
+                    panel_core::ui::theme::Fill::Solid(internal_colors::neutral_6(theme)).into(),
                 )
                 .with_line_height_ratio(appearance.line_height_ratio())
                 .with_style(Properties::default().weight(Weight::Semibold))
@@ -4312,7 +4312,7 @@ impl CodeReviewView {
                 )
                 .with_style(Properties::default().weight(Weight::Bold))
                 .with_color(
-                    cute_core::ui::theme::Fill::Solid(internal_colors::neutral_6(theme)).into(),
+                    panel_core::ui::theme::Fill::Solid(internal_colors::neutral_6(theme)).into(),
                 )
                 .finish(),
             )
@@ -4367,7 +4367,7 @@ impl CodeReviewView {
             axis_config,
             appearance.theme().nonactive_ui_detail().into(),
             appearance.theme().active_ui_detail().into(),
-            cuteui::elements::Fill::None,
+            panelui::elements::Fill::None,
         )
         .with_vertical_scrollbar(ScrollableAppearance::new(ScrollbarWidth::Auto, false))
         .with_propagate_mousewheel_if_not_handled(true)
@@ -4426,7 +4426,7 @@ impl CodeReviewView {
                         .with_corner_radius(CornerRadius::with_all(Radius::Pixels(4.)));
 
                     if mouse_state.is_hovered() {
-                        container = container.with_background(cute_core::ui::theme::Fill::Solid(
+                        container = container.with_background(panel_core::ui::theme::Fill::Solid(
                             internal_colors::neutral_3(appearance.theme()),
                         ))
                     }
@@ -4447,7 +4447,7 @@ impl CodeReviewView {
             },
             appearance.theme().nonactive_ui_detail().into(),
             appearance.theme().active_ui_detail().into(),
-            cuteui::elements::Fill::None,
+            panelui::elements::Fill::None,
         )
         .with_vertical_scrollbar(ScrollableAppearance::new(ScrollbarWidth::Auto, false))
         .finish();
@@ -4704,9 +4704,9 @@ impl CodeReviewView {
                     // We effectively make this an absolutely positioned header.
                     OffsetPositioning::offset_from_parent(
                         vec2f(0., scroll_offset_from_top.offset_from_start().as_f32()),
-                        cuteui::elements::ParentOffsetBounds::ParentByPosition,
-                        cuteui::elements::ParentAnchor::TopMiddle,
-                        cuteui::elements::ChildAnchor::TopMiddle,
+                        panelui::elements::ParentOffsetBounds::ParentByPosition,
+                        panelui::elements::ParentAnchor::TopMiddle,
+                        panelui::elements::ChildAnchor::TopMiddle,
                     ),
                 );
             }
@@ -4975,7 +4975,7 @@ impl CodeReviewView {
                     Text::new("•", appearance.ui_font_family(), appearance.ui_font_size())
                         .with_style(Properties::default().weight(Weight::Bold))
                         .with_color(
-                            cute_core::ui::theme::Fill::Solid(internal_colors::neutral_6(
+                            panel_core::ui::theme::Fill::Solid(internal_colors::neutral_6(
                                 appearance.theme(),
                             ))
                             .into(),
@@ -5003,7 +5003,7 @@ impl CodeReviewView {
             .with_horizontal_padding(8.)
             .with_vertical_padding(4.)
             .with_border(
-                Border::all(1.).with_border_fill(cute_core::ui::theme::Fill::Solid(
+                Border::all(1.).with_border_fill(panel_core::ui::theme::Fill::Solid(
                     internal_colors::neutral_4(appearance.theme()),
                 )),
             )
@@ -5012,7 +5012,7 @@ impl CodeReviewView {
 
     fn styled_file_content_container(
         content: Box<dyn Element>,
-        theme: &CuteTheme,
+        theme: &PanelTheme,
     ) -> Box<dyn Element> {
         Container::new(
             Flex::row()
@@ -5300,7 +5300,7 @@ impl CodeReviewView {
             },
             appearance.theme().nonactive_ui_detail().into(),
             appearance.theme().active_ui_detail().into(),
-            cuteui::elements::Fill::None,
+            panelui::elements::Fill::None,
         )
         .with_vertical_scrollbar(ScrollableAppearance::new(ScrollbarWidth::Auto, false))
         .finish();
@@ -5802,7 +5802,7 @@ impl CodeReviewView {
     fn insert_diff_hunk_as_context(
         &mut self,
         file_path: String,
-        line_range: Range<cute_editor::render::model::LineCount>,
+        line_range: Range<panel_editor::render::model::LineCount>,
         ctx: &mut ViewContext<Self>,
     ) {
         let Some(repo_path) = self.repo_path().map(LocalOrRemotePath::path_component) else {
@@ -5941,7 +5941,7 @@ impl CodeReviewView {
     fn extract_diff_hunk_data(
         &self,
         repo_relative_path: &str,
-        line_range: &Range<cute_editor::render::model::LineCount>,
+        line_range: &Range<panel_editor::render::model::LineCount>,
     ) -> Option<(DiffHunk, u32, u32)> {
         if let CodeReviewViewState::Loaded(state) = self.state() {
             // Find the file state that matches the given file path
@@ -6070,7 +6070,7 @@ impl CodeReviewView {
     fn restore_cursor_position(
         editor: &CodeEditorView,
         selections: Vec<SelectionOffsets>,
-        ctx: &mut cuteui::ViewContext<CodeEditorView>,
+        ctx: &mut panelui::ViewContext<CodeEditorView>,
     ) {
         if let Ok(selections_vec1) = Vec1::try_from_vec(selections) {
             editor.model.update(ctx, |model, ctx| {
@@ -6906,7 +6906,7 @@ impl View for CodeReviewView {
         "CodeReviewView"
     }
 
-    fn keymap_context(&self, ctx: &AppContext) -> cuteui::keymap::Context {
+    fn keymap_context(&self, ctx: &AppContext) -> panelui::keymap::Context {
         let mut context = Self::default_keymap_context();
 
         // Suppress pane-level shortcuts (e.g. `F`) when a descendant text editor
@@ -7377,7 +7377,7 @@ impl BackingView for CodeReviewView {
                     target_os = "windows"
                 )
             )) {
-                // Find the workspace to show the Cute-native modal
+                // Find the workspace to show the Panel-native modal
                 if let Some(workspace) = ctx
                     .views_of_type::<Workspace>(ctx.window_id())
                     .and_then(|workspaces| workspaces.first().cloned())

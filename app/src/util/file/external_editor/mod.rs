@@ -8,8 +8,8 @@ mod windows;
 
 use std::path::PathBuf;
 
-use cute_util::path::LineAndColumnArg;
-use cuteui::{AppContext, SingletonEntity};
+use panel_util::path::LineAndColumnArg;
+use panelui::{AppContext, SingletonEntity};
 use serde::{Deserialize, Serialize};
 use settings::EditorChoice;
 

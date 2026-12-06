@@ -5,7 +5,7 @@ pub(crate) mod plugin_manager;
 
 use std::collections::{HashMap, HashSet};
 
-use cuteui::{Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
+use panelui::{Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
 use event::{CLIAgentEvent, CLIAgentEventType};
 
 use self::listener::{agent_supports_rich_status, CLIAgentSessionListener};
@@ -145,7 +145,7 @@ pub struct CLIAgentSession {
     /// `None` if the plugin predates version reporting or hasn't connected yet.
     pub plugin_version: Option<String>,
     /// `None` when the session is local.
-    /// `Some("user@hostname")` when running over SSH (cuteified or legacy).
+    /// `Some("user@hostname")` when running over SSH (panelified or legacy).
     /// Used as a key for per-host plugin install failure tracking.
     pub remote_host: Option<String>,
     /// Draft text saved from the rich input composer when it was closed.

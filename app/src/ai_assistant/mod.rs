@@ -1,20 +1,20 @@
-//! AI Assistant has since been renamed to "Cute AI" in the product.
+//! AI Assistant has since been renamed to "Panel AI" in the product.
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use cute_core::command::ExitCode;
-use cute_graphql::ai::{
+use panel_core::command::ExitCode;
+use panel_graphql::ai::{
     RequestLimitInfo as RequestLimitInfoGraphql,
     RequestLimitRefreshDuration as RequestLimitRefreshDurationGraphql,
 };
-use cute_graphql::mutations::generate_commands::{GenerateCommandsFailureType, GeneratedCommand};
+use panel_graphql::mutations::generate_commands::{GenerateCommandsFailureType, GeneratedCommand};
 use itertools::Itertools;
 use lazy_static::lazy_static;
 use pathfinder_color::ColorU;
 use serde::{Deserialize, Serialize};
 
 use crate::ai::{RequestLimitInfo, RequestLimitRefreshDuration};
-use crate::server::telemetry::OpenedCuteAISource;
+use crate::server::telemetry::OpenedPanelAISource;
 use crate::terminal::model::terminal_model::BlockIndex;
 use crate::workflows::workflow::{Argument, Workflow};
 
@@ -32,8 +32,8 @@ mod test_util;
 /// This is also roughly the limit at which the editor starts degrading.
 pub const PROMPT_CHARACTER_LIMIT: usize = 1000;
 
-pub const AI_ASSISTANT_FEATURE_NAME: &str = "Cute AI";
-pub const ASK_AI_ASSISTANT_TEXT: &str = "Ask Cute AI";
+pub const AI_ASSISTANT_FEATURE_NAME: &str = "Panel AI";
+pub const ASK_AI_ASSISTANT_TEXT: &str = "Ask Panel AI";
 
 pub const AI_ASSISTANT_SVG_PATH: &str = "bundled/svg/ai-assistant.svg";
 
@@ -67,14 +67,14 @@ pub enum AskAIType {
     },
 }
 
-impl From<&AskAIType> for OpenedCuteAISource {
+impl From<&AskAIType> for OpenedPanelAISource {
     fn from(value: &AskAIType) -> Self {
         match value {
-            AskAIType::FromAICommandSearch { .. } => OpenedCuteAISource::FROM_AI_COMMAND_SEARCH,
+            AskAIType::FromAICommandSearch { .. } => OpenedPanelAISource::FROM_AI_COMMAND_SEARCH,
             AskAIType::FromBlock { .. } | AskAIType::FromBlocks { .. } => {
-                OpenedCuteAISource::HELP_WITH_BLOCK
+                OpenedPanelAISource::HELP_WITH_BLOCK
             }
-            AskAIType::FromTextSelection { .. } => OpenedCuteAISource::HELP_WITH_TEXT_SELECTION,
+            AskAIType::FromTextSelection { .. } => OpenedPanelAISource::HELP_WITH_TEXT_SELECTION,
         }
     }
 }

@@ -7,11 +7,11 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use async_trait::async_trait;
-use cute_cli::agent::Harness;
-use cute_cli::{OZ_CLI_ENV, OZ_HARNESS_ENV, OZ_PARENT_RUN_ID_ENV, OZ_RUN_ID_ENV};
-use cute_core::channel::ChannelState;
-use cute_managed_secrets::ManagedSecretValue;
-use cuteui::{ModelHandle, ModelSpawner, SingletonEntity};
+use panel_cli::agent::Harness;
+use panel_cli::{OZ_CLI_ENV, OZ_HARNESS_ENV, OZ_PARENT_RUN_ID_ENV, OZ_RUN_ID_ENV};
+use panel_core::channel::ChannelState;
+use panel_managed_secrets::ManagedSecretValue;
+use panelui::{ModelHandle, ModelSpawner, SingletonEntity};
 use tempfile::NamedTempFile;
 
 use super::terminal::{CommandHandle, TerminalDriver};

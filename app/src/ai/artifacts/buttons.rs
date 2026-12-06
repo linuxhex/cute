@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
-use cute_core::ui::icons::Icon;
-use cute_core::ui::theme::AnsiColorIdentifier;
-use cuteui::elements::{ChildView, Element, Empty, ParentElement, Wrap};
-use cuteui::{AppContext, Entity, TypedActionView, View, ViewContext, ViewHandle};
+use panel_core::ui::icons::Icon;
+use panel_core::ui::theme::AnsiColorIdentifier;
+use panelui::elements::{ChildView, Element, Empty, ParentElement, Wrap};
+use panelui::{AppContext, Entity, TypedActionView, View, ViewContext, ViewHandle};
 
 use super::{file_button_label, Artifact};
 use crate::local_storage_types::NotebookId;
@@ -139,7 +139,7 @@ fn collect_buttons(
                 notebook_uid,
                 document_uid: _,
             } => {
-                // Only show plan button if synced to Cute Drive (has notebook_uid)
+                // Only show plan button if synced to Panel Drive (has notebook_uid)
                 if let Some(notebook_uid) = notebook_uid {
                     let button_text = title.clone().unwrap_or("Untitled Plan".to_string());
                     let theme = theme.clone();

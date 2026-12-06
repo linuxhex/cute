@@ -6,14 +6,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_channel::Sender;
-use cute_core::r#async::debounce;
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::{AnsiColorIdentifier, Fill as ThemeFill};
-use cute_core::ui::Icon;
-use cute_editor::editor::NavigationKey;
-use cute_ripgrep::search::{Match as RipgrepMatch, Submatch};
-use cuteui::elements::{
+use panel_core::r#async::debounce;
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::theme::{AnsiColorIdentifier, Fill as ThemeFill};
+use panel_core::ui::Icon;
+use panel_editor::editor::NavigationKey;
+use panel_ripgrep::search::{Match as RipgrepMatch, Submatch};
+use panelui::elements::{
     Border, ChildAnchor, ChildView, Clipped, ConstrainedBox, Container, CornerRadius,
     CrossAxisAlignment, DispatchEventResult, Empty, EventHandler, Fill, Flex, FormattedTextElement,
     Highlight, Hoverable, MainAxisAlignment, MainAxisSize, MouseStateHandle, OffsetPositioning,
@@ -21,13 +21,13 @@ use cuteui::elements::{
     Scrollable, ScrollableElement, ScrollbarWidth, Shrinkable, Stack, Text, UniformList,
     UniformListState,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::keymap::FixedBinding;
-use cuteui::platform::Cursor;
-use cuteui::text_layout::{TextAlignment, TextStyle};
-use cuteui::ui_components::components::{UiComponent as _, UiComponentStyles};
-use cuteui::ui_components::text::Span;
-use cuteui::{
+use panelui::fonts::{Properties, Weight};
+use panelui::keymap::FixedBinding;
+use panelui::platform::Cursor;
+use panelui::text_layout::{TextAlignment, TextStyle};
+use panelui::ui_components::components::{UiComponent as _, UiComponentStyles};
+use panelui::ui_components::text::Span;
+use panelui::{
     AppContext, Element, Entity, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle, WeakViewHandle,
 };
@@ -595,7 +595,7 @@ impl GlobalSearchView {
     }
 
     pub fn init(app: &mut AppContext) {
-        use cuteui::keymap::macros::*;
+        use panelui::keymap::macros::*;
 
         app.register_fixed_bindings([
             FixedBinding::new(
@@ -979,7 +979,7 @@ impl GlobalSearchView {
         // Ancestor-dedup search roots so we don't search the same file twice
         // when terminal directories are nested (e.g. `~/code` + `~/code/a`).
         // Shared with `FileTreeView` for consistency.
-        self.search_roots = cute_util::path::group_roots_by_common_ancestor(&roots).roots;
+        self.search_roots = panel_util::path::group_roots_by_common_ancestor(&roots).roots;
         self.root_directories = roots;
     }
 
@@ -1069,7 +1069,7 @@ impl GlobalSearchView {
         directory_path: &Path,
         matched_path: &MatchedPath,
         appearance: &Appearance,
-        theme: &cute_core::ui::theme::CuteTheme,
+        theme: &panel_core::ui::theme::PanelTheme,
         app: &AppContext,
     ) -> Box<dyn Element> {
         let is_selected = self.is_row_at_index_selected(index);
@@ -1100,7 +1100,7 @@ impl GlobalSearchView {
             let icon_size = 16.0;
             let chevron_color = item_highlight_state.text_and_icon_color(appearance);
             let chevron_icon = chevron_icon_enum
-                .to_cuteui_icon(ThemeFill::from(chevron_color))
+                .to_panelui_icon(ThemeFill::from(chevron_color))
                 .finish();
             let chevron_icon = ConstrainedBox::new(chevron_icon)
                 .with_width(icon_size)
@@ -1152,7 +1152,7 @@ impl GlobalSearchView {
             let icon_color = list_highlight_state.text_and_icon_color(appearance);
             let file_icon = match icon_from_file_path {
                 ImageOrIcon::Icon(icon) => {
-                    icon.to_cuteui_icon(ThemeFill::from(icon_color)).finish()
+                    icon.to_panelui_icon(ThemeFill::from(icon_color)).finish()
                 }
                 ImageOrIcon::Image(image) => image,
             };
@@ -1244,7 +1244,7 @@ impl GlobalSearchView {
         matched: &Match,
         match_index: usize,
         appearance: &Appearance,
-        theme: &cute_core::ui::theme::CuteTheme,
+        theme: &panel_core::ui::theme::PanelTheme,
     ) -> Box<dyn Element> {
         let is_selected = self.is_row_at_index_selected(index);
         let line_number = matched.line_number;
@@ -1848,7 +1848,7 @@ impl GlobalSearchView {
         index: usize,
         dir_entry: &DirectoryEntry,
         appearance: &Appearance,
-        theme: &cute_core::ui::theme::CuteTheme,
+        theme: &panel_core::ui::theme::PanelTheme,
     ) -> Box<dyn Element> {
         let is_selected = self.is_row_at_index_selected(index);
         let mouse_state = dir_entry.mouse_state.clone();
@@ -1878,7 +1878,7 @@ impl GlobalSearchView {
             let icon_size = 16.0;
             let chevron_color = list_highlight_state.text_and_icon_color(appearance);
             let chevron_icon = chevron_icon_enum
-                .to_cuteui_icon(ThemeFill::from(chevron_color))
+                .to_panelui_icon(ThemeFill::from(chevron_color))
                 .finish();
             let chevron_icon = ConstrainedBox::new(chevron_icon)
                 .with_width(icon_size)
@@ -1889,7 +1889,7 @@ impl GlobalSearchView {
             // Folder icon
             let icon_color = list_highlight_state.text_and_icon_color(appearance);
             let folder_icon = Icon::Folder
-                .to_cuteui_icon(ThemeFill::from(icon_color))
+                .to_panelui_icon(ThemeFill::from(icon_color))
                 .finish();
             let folder_icon_element = Container::new(
                 ConstrainedBox::new(folder_icon)
@@ -2104,7 +2104,7 @@ impl View for GlobalSearchView {
         if self.capped_matches {
             let alert_icon = ConstrainedBox::new(
                 Icon::AlertTriangle
-                    .to_cuteui_icon(ThemeFill::Solid(
+                    .to_panelui_icon(ThemeFill::Solid(
                         theme.terminal_colors().normal.yellow.into(),
                     ))
                     .finish(),
@@ -2180,7 +2180,7 @@ impl GlobalSearchView {
             .with_child(
                 Container::new(
                     ConstrainedBox::new(
-                        icon.to_cuteui_icon(ThemeFill::Solid(internal_colors::neutral_6(theme)))
+                        icon.to_panelui_icon(ThemeFill::Solid(internal_colors::neutral_6(theme)))
                             .finish(),
                     )
                     .with_width(24.)

@@ -43,7 +43,7 @@ RightPanelAction::CreateGroup => {
 ```
 
 #### 2. 保存群数据到本地
-**文件**: `crates/cute_agent_group/src/lib.rs` 或新的持久化模块
+**文件**: `crates/panel_agent_group/src/lib.rs` 或新的持久化模块
 
 **功能**:
 - [ ] 生成唯一的群 ID（使用时间戳或 UUID）
@@ -209,7 +209,7 @@ Workspace.handle_right_panel_event
    - `app/src/workspace/view/group_settings.rs` - 群设置（待创建）
 
 2. **模型层**:
-   - `crates/cute_agent_group/src/lib.rs` - 群数据模型
+   - `crates/panel_agent_group/src/lib.rs` - 群数据模型
    - `app/src/pane_group/pane/agent_group_model.rs` - 运行时模型
    - `app/src/ai/agent_conversations_model.rs` - 会话管理
 
@@ -218,7 +218,7 @@ Workspace.handle_right_panel_event
    - `app/src/workspace/view/right_panel.rs` - RightPanelAction/Event
 
 4. **持久化**:
-   - `~/.local/share/cute/agent_groups/*.json` - 本地存储路径
+   - `~/.local/share/panel/agent_groups/*.json` - 本地存储路径
 
 ### API 设计建议
 

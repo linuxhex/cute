@@ -2,7 +2,7 @@
 
 ## 已完成的功能
 
-### 1. 核心数据模型 (cute_agent_group crate)
+### 1. 核心数据模型 (panel_agent_group crate)
 - ✅ `AgentGroup` - 群聊核心结构
 - ✅ `GroupMember` - 成员（协调者/worker）
 - ✅ `AgentRole` - 角色枚举（Coordinator/Worker）
@@ -140,7 +140,7 @@ Agent 执行 + cwork 技能
 ```
 
 ### 关键文件
-- `crates/cute_agent_group/src/lib.rs` - 核心数据模型
+- `crates/panel_agent_group/src/lib.rs` - 核心数据模型
 - `app/src/pane_group/pane/agent_group_pane.rs` - Pane 实现
 - `app/src/pane_group/pane/agent_group_view.rs` - View 实现
 - `app/src/workspace/view.rs` - T 按钮处理

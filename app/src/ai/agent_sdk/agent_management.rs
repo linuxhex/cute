@@ -5,14 +5,14 @@ use std::io::Write as _;
 
 use anyhow::anyhow;
 use comfy_table::Cell;
-use cute_cli::agent::{
+use panel_cli::agent::{
     AgentCreateArgs, AgentDeleteArgs, AgentGetArgs, AgentListArgs, AgentSortByArg, AgentUpdateArgs,
     OutputFormat,
 };
-use cute_cli::json_filter::JsonOutput;
-use cute_cli::SortOrderArg;
-use cuteui::platform::TerminationMode;
-use cuteui::{AppContext, ModelContext, SingletonEntity};
+use panel_cli::json_filter::JsonOutput;
+use panel_cli::SortOrderArg;
+use panelui::platform::TerminationMode;
+use panelui::{AppContext, ModelContext, SingletonEntity};
 use serde::Serialize;
 
 use super::output::TableFormat;
@@ -71,7 +71,7 @@ pub fn delete_agent(
 impl AgentManagementRunner {
     fn spawn_command(
         &self,
-        future: impl cuteui::r#async::Spawnable<Output = anyhow::Result<()>>,
+        future: impl panelui::r#async::Spawnable<Output = anyhow::Result<()>>,
         ctx: &mut ModelContext<Self>,
     ) {
         ctx.spawn(future, |_, result, ctx| match result {
@@ -450,7 +450,7 @@ fn print_single_agent(agent: &AgentResponse, output_format: OutputFormat) -> any
 }
 
 fn print_skills_hint() {
-    let binary_name = cute_cli::binary_name().unwrap_or_else(|| "cute".to_string());
+    let binary_name = panel_cli::binary_name().unwrap_or_else(|| "panel".to_string());
     println!("\n\nLooking for your agent skills? Use `{binary_name} agent skills` instead.");
 }
 
@@ -504,7 +504,7 @@ fn display_list<'a>(values: impl IntoIterator<Item = &'a str>) -> String {
     }
 }
 
-impl cuteui::Entity for AgentManagementRunner {
+impl panelui::Entity for AgentManagementRunner {
     type Event = ();
 }
 

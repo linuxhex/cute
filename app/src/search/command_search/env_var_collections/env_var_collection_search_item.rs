@@ -1,10 +1,10 @@
-use cuteui::elements::{
+use panelui::elements::{
     ConstrainedBox, Container, CrossAxisAlignment, Flex, Highlight, Icon, MainAxisAlignment,
     MainAxisSize, ParentElement, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::{AppContext, Element, SingletonEntity};
+use panelui::fonts::{Properties, Weight};
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::{AppContext, Element, SingletonEntity};
 use itertools::Itertools;
 use ordered_float::OrderedFloat;
 

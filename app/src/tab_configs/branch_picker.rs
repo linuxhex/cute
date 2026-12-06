@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
-use cuteui::elements::ChildView;
-use cuteui::ui_components::components::UiComponentStyles;
-use cuteui::{AppContext, Element, Entity, TypedActionView, View, ViewContext, ViewHandle};
+use panelui::elements::ChildView;
+use panelui::ui_components::components::UiComponentStyles;
+use panelui::{AppContext, Element, Entity, TypedActionView, View, ViewContext, ViewHandle};
 
 use crate::tab_configs::PickerStyle;
 use crate::util::git::{

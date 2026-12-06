@@ -1,8 +1,8 @@
-//! File type detection utilities for determining if files can be opened in Cute.
+//! File type detection utilities for determining if files can be opened in Panel.
 
 use std::path::Path;
 
-pub use cute_util::file_type::{is_binary_file, is_file_content_binary, is_markdown_file};
+pub use panel_util::file_type::{is_binary_file, is_file_content_binary, is_markdown_file};
 use serde::{Deserialize, Serialize};
 
 #[cfg(feature = "local_fs")]
@@ -28,7 +28,7 @@ pub enum EditorLayout {
     NewTab,
 }
 
-/// The type of file that can be opened in Cute. The in-product treatment for "opening" a file
+/// The type of file that can be opened in Panel. The in-product treatment for "opening" a file
 /// depends on its type.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OpenableFileType {
@@ -43,9 +43,9 @@ pub enum OpenableFileType {
 /// The target application or viewer to use when opening a file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FileTarget {
-    /// Open in Cute's Markdown viewer.
+    /// Open in Panel's Markdown viewer.
     MarkdownViewer(EditorLayout),
-    /// Open in Cute's Code Editor.
+    /// Open in Panel's Code Editor.
     CodeEditor(EditorLayout),
     /// Open in an external editor (e.g. VS Code, Emacs).
     #[cfg(feature = "local_fs")]
@@ -83,7 +83,7 @@ pub fn is_supported_image_file(path: impl AsRef<Path>) -> bool {
 }
 
 /// Returns true if `path` looks like a shell script the user intends to run when
-/// "Open with Cute" is invoked from Finder/another app via a `file://` URL.
+/// "Open with Panel" is invoked from Finder/another app via a `file://` URL.
 ///
 /// Policy: extension in {sh, bash, zsh, fish, ksh} with the user-execute bit set on Unix,
 /// or extension in {ps1, bat, cmd} on Windows (no x-bit concept). On Unix, files with no
@@ -108,7 +108,7 @@ pub fn is_runnable_shell_script(path: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
 
     // Match the documented routing policy: only the owner's execute bit counts.
-    // A file `chmod 070` belongs to a group, not to the user invoking Cute.
+    // A file `chmod 070` belongs to a group, not to the user invoking Panel.
     let has_user_x_bit = std::fs::metadata(path)
         .map(|m| m.permissions().mode() & 0o100 != 0)
         .unwrap_or(false);
@@ -138,9 +138,9 @@ pub fn is_runnable_shell_script(_path: &Path) -> bool {
     false
 }
 
-/// Determines if a file can be opened in Cute and returns its type.
+/// Determines if a file can be opened in Panel and returns its type.
 /// Returns `None` if the file is binary and should not be opened.
-pub fn is_file_openable_in_cute(path: &Path) -> Option<OpenableFileType> {
+pub fn is_file_openable_in_panel(path: &Path) -> Option<OpenableFileType> {
     if is_binary_file(path) {
         return None;
     }
@@ -156,17 +156,17 @@ pub fn is_file_openable_in_cute(path: &Path) -> Option<OpenableFileType> {
     }
 }
 
-/// Only use this for UI elements that must explicitly open a file in Cute (i.e. "Open in New Tab").
+/// Only use this for UI elements that must explicitly open a file in Panel (i.e. "Open in New Tab").
 /// Prefer `resolve_file_target` for all other cases to respect users' preferences.
-/// This would also force any binary file to be opened in Cute's Code Editor, so you should likely check
-/// `is_file_openable_in_cute` before rendering any such UI Elements.
+/// This would also force any binary file to be opened in Panel's Code Editor, so you should likely check
+/// `is_file_openable_in_panel` before rendering any such UI Elements.
 #[cfg(feature = "local_fs")]
-pub fn resolve_file_target_to_open_in_cute(
+pub fn resolve_file_target_to_open_in_panel(
     path: &Path,
     settings: &EditorSettings,
     layout: Option<EditorLayout>,
 ) -> FileTarget {
-    let openable_file_type = is_file_openable_in_cute(path);
+    let openable_file_type = is_file_openable_in_panel(path);
     let is_markdown = matches!(openable_file_type, Some(OpenableFileType::Markdown));
     let layout = layout.unwrap_or(*settings.open_file_layout);
 
@@ -200,18 +200,18 @@ pub fn resolve_file_target_with_editor_choice(
     default_layout: EditorLayout,
     layout: Option<EditorLayout>,
 ) -> FileTarget {
-    let is_openable_in_cute = is_file_openable_in_cute(path);
-    let is_markdown = matches!(is_openable_in_cute, Some(OpenableFileType::Markdown));
+    let is_openable_in_panel = is_file_openable_in_panel(path);
+    let is_markdown = matches!(is_openable_in_panel, Some(OpenableFileType::Markdown));
     let layout = layout.unwrap_or(default_layout);
-    let is_openable_in_cute = is_openable_in_cute.is_some();
+    let is_openable_in_panel = is_openable_in_panel.is_some();
 
     // 1. Markdown Viewer (only if user preference specified)
     if is_markdown && prefer_markdown_viewer {
         return FileTarget::MarkdownViewer(layout);
     }
 
-    // 2. Cute Code Editor (Explicit user preference)
-    if is_openable_in_cute && matches!(editor_choice, EditorChoice::Cute) {
+    // 2. Panel Code Editor (Explicit user preference)
+    if is_openable_in_panel && matches!(editor_choice, EditorChoice::Panel) {
         return FileTarget::CodeEditor(layout);
     }
 
@@ -221,7 +221,7 @@ pub fn resolve_file_target_with_editor_choice(
     }
 
     // 4. Binary files -> System Default
-    if !is_openable_in_cute {
+    if !is_openable_in_panel {
         return FileTarget::SystemGeneric;
     }
 
@@ -229,7 +229,7 @@ pub fn resolve_file_target_with_editor_choice(
     match editor_choice {
         EditorChoice::ExternalEditor(editor) => FileTarget::ExternalEditor(editor),
         EditorChoice::SystemDefault => FileTarget::SystemDefault,
-        EditorChoice::Cute | EditorChoice::EnvEditor => unreachable!("Already matched above"),
+        EditorChoice::Panel | EditorChoice::EnvEditor => unreachable!("Already matched above"),
     }
 }
 
@@ -244,20 +244,20 @@ mod tests {
 
     #[test]
     fn test_binary_files_not_openable() {
-        assert!(is_file_openable_in_cute(Path::new("image.png")).is_none());
-        assert!(is_file_openable_in_cute(Path::new("video.mp4")).is_none());
-        assert!(is_file_openable_in_cute(Path::new("binary.exe")).is_none());
-        assert!(is_file_openable_in_cute(Path::new("archive.zip")).is_none());
+        assert!(is_file_openable_in_panel(Path::new("image.png")).is_none());
+        assert!(is_file_openable_in_panel(Path::new("video.mp4")).is_none());
+        assert!(is_file_openable_in_panel(Path::new("binary.exe")).is_none());
+        assert!(is_file_openable_in_panel(Path::new("archive.zip")).is_none());
     }
 
     #[test]
     #[cfg(feature = "local_fs")]
-    fn test_open_code_panels_file_editor_default_is_cute() {
+    fn test_open_code_panels_file_editor_default_is_panel() {
         use crate::util::file::external_editor::settings::OpenCodePanelsFileEditor;
 
         assert_eq!(
             OpenCodePanelsFileEditor::default_value(),
-            EditorChoice::Cute
+            EditorChoice::Panel
         );
     }
 
@@ -277,10 +277,10 @@ mod tests {
 
     #[test]
     #[cfg(feature = "local_fs")]
-    fn test_resolve_file_target_cute_uses_default_layout() {
+    fn test_resolve_file_target_panel_uses_default_layout() {
         let target = resolve_file_target_with_editor_choice(
             Path::new("data.txt"),
-            EditorChoice::Cute,
+            EditorChoice::Panel,
             true, /* prefer_markdown_viewer */
             EditorLayout::NewTab,
             None,
@@ -294,7 +294,7 @@ mod tests {
     fn test_resolve_file_target_binary_is_system_generic() {
         let target = resolve_file_target_with_editor_choice(
             Path::new("image.png"),
-            EditorChoice::Cute,
+            EditorChoice::Panel,
             true, /* prefer_markdown_viewer */
             EditorLayout::SplitPane,
             None,
@@ -319,19 +319,19 @@ mod tests {
     #[test]
     fn test_markdown_files() {
         assert_eq!(
-            is_file_openable_in_cute(Path::new("README.md")),
+            is_file_openable_in_panel(Path::new("README.md")),
             Some(OpenableFileType::Markdown)
         );
         assert_eq!(
-            is_file_openable_in_cute(Path::new("doc.markdown")),
+            is_file_openable_in_panel(Path::new("doc.markdown")),
             Some(OpenableFileType::Markdown)
         );
         assert_eq!(
-            is_file_openable_in_cute(Path::new("README")),
+            is_file_openable_in_panel(Path::new("README")),
             Some(OpenableFileType::Markdown)
         );
         assert_eq!(
-            is_file_openable_in_cute(Path::new("CHANGELOG")),
+            is_file_openable_in_panel(Path::new("CHANGELOG")),
             Some(OpenableFileType::Markdown)
         );
     }
@@ -340,19 +340,19 @@ mod tests {
     #[cfg(feature = "local_fs")]
     fn test_code_files() {
         assert_eq!(
-            is_file_openable_in_cute(Path::new("main.rs")),
+            is_file_openable_in_panel(Path::new("main.rs")),
             Some(OpenableFileType::Code)
         );
         assert_eq!(
-            is_file_openable_in_cute(Path::new("app.js")),
+            is_file_openable_in_panel(Path::new("app.js")),
             Some(OpenableFileType::Code)
         );
         assert_eq!(
-            is_file_openable_in_cute(Path::new("script.py")),
+            is_file_openable_in_panel(Path::new("script.py")),
             Some(OpenableFileType::Code)
         );
         assert_eq!(
-            is_file_openable_in_cute(Path::new("config.json")),
+            is_file_openable_in_panel(Path::new("config.json")),
             Some(OpenableFileType::Code)
         );
     }
@@ -361,19 +361,19 @@ mod tests {
     #[cfg(not(feature = "local_fs"))]
     fn test_code_files() {
         assert_eq!(
-            is_file_openable_in_cute(Path::new("main.rs")),
+            is_file_openable_in_panel(Path::new("main.rs")),
             Some(OpenableFileType::Text)
         );
         assert_eq!(
-            is_file_openable_in_cute(Path::new("app.js")),
+            is_file_openable_in_panel(Path::new("app.js")),
             Some(OpenableFileType::Text)
         );
         assert_eq!(
-            is_file_openable_in_cute(Path::new("script.py")),
+            is_file_openable_in_panel(Path::new("script.py")),
             Some(OpenableFileType::Text)
         );
         assert_eq!(
-            is_file_openable_in_cute(Path::new("config.json")),
+            is_file_openable_in_panel(Path::new("config.json")),
             Some(OpenableFileType::Text)
         );
     }
@@ -382,15 +382,15 @@ mod tests {
     fn test_text_files() {
         // Files that are text but don't have language support
         assert_eq!(
-            is_file_openable_in_cute(Path::new("data.txt")),
+            is_file_openable_in_panel(Path::new("data.txt")),
             Some(OpenableFileType::Text)
         );
         assert_eq!(
-            is_file_openable_in_cute(Path::new("data.csv")),
+            is_file_openable_in_panel(Path::new("data.csv")),
             Some(OpenableFileType::Text)
         );
         assert_eq!(
-            is_file_openable_in_cute(Path::new("file.svg")),
+            is_file_openable_in_panel(Path::new("file.svg")),
             Some(OpenableFileType::Text)
         );
     }

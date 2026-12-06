@@ -2,8 +2,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::session_ids::SessionId;
-use cute_graphql::ai::{AgentTaskState, PlatformErrorCode};
-use cuteui::{Entity, EntityId, ModelContext, SingletonEntity};
+use panel_graphql::ai::{AgentTaskState, PlatformErrorCode};
+use panelui::{Entity, EntityId, ModelContext, SingletonEntity};
 
 use super::history_model::{
     BlocklistAIHistoryEvent, BlocklistAIHistoryModel, ConversationStatusUpdate,
@@ -374,11 +374,11 @@ pub(crate) fn classify_renderable_error(
         RenderableAIError::ServerOverloaded => (
             AgentTaskState::Error,
             Some(TaskStatusUpdate::with_error_code(
-                "Cute is temporarily overloaded. Please try again shortly.",
+                "Panel is temporarily overloaded. Please try again shortly.",
                 PlatformErrorCode::ResourceUnavailable,
             )),
         ),
-        RenderableAIError::InternalCuteError => (
+        RenderableAIError::InternalPanelError => (
             AgentTaskState::Error,
             Some(TaskStatusUpdate::with_error_code(
                 "An internal error occurred during the conversation. Please try again.",

@@ -1,6 +1,6 @@
-use cuteui::elements::{ChildView, Container, Dismiss, Empty};
-use cuteui::ui_components::components::UiComponent;
-use cuteui::{
+use panelui::elements::{ChildView, Container, Dismiss, Empty};
+use panelui::ui_components::components::UiComponent;
+use panelui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
 
@@ -64,13 +64,13 @@ impl From<&DestructiveMCPConfirmationDialogVariant>
             ),
             DestructiveMCPConfirmationDialogVariant::DeleteShared => DestructiveMCPConfirmationDialogDisplayOptions::new(
                 "Delete shared MCP server?".to_string(),
-                "This will not only delete this MCP server for yourself, but also uninstall and remove this MCP server from Cute and across all of your teammates' devices.".to_string(),
+                "This will not only delete this MCP server for yourself, but also uninstall and remove this MCP server from Panel and across all of your teammates' devices.".to_string(),
                 "Delete MCP".to_string(),
                 "Cancel".to_string(),
             ),
             DestructiveMCPConfirmationDialogVariant::Unshare => DestructiveMCPConfirmationDialogDisplayOptions::new(
                 "Remove shared MCP server from team?".to_string(),
-                "This will uninstall and remove this MCP server from Cute and across all of your teammates' devices.".to_string(),
+                "This will uninstall and remove this MCP server from Panel and across all of your teammates' devices.".to_string(),
                 "Remove from team".to_string(),
                 "Cancel".to_string(),
             ),

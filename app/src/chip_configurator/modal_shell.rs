@@ -5,16 +5,16 @@
 //! Modal consumers wrap those sections in a title, cancel/save buttons, and blur
 //! overlay, while settings consumers can render the sections inline.
 
-use cute_core::ui::theme::Fill;
-use cuteui::elements::{
+use panel_core::ui::theme::Fill;
+use panelui::elements::{
     Align, Border, ChildAnchor, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment,
     Expanded, Flex, Hoverable, MainAxisAlignment, MainAxisSize, MouseStateHandle,
     OffsetPositioning, ParentAnchor, ParentElement, ParentOffsetBounds, Radius, Stack,
 };
-use cuteui::platform::Cursor;
-use cuteui::ui_components::button::ButtonVariant;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::{Action, Element};
+use panelui::platform::Cursor;
+use panelui::ui_components::button::ButtonVariant;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::{Action, Element};
 use pathfinder_geometry::vector::vec2f;
 
 use super::{ChipConfigurator, ChipConfiguratorAction};
@@ -130,7 +130,7 @@ fn render_header(title: &str, appearance: &Appearance) -> Box<dyn Element> {
         .span(title.to_string())
         .with_style(UiComponentStyles {
             font_size: Some(MODAL_TITLE_FONT_SIZE),
-            font_weight: Some(cuteui::fonts::Weight::Bold),
+            font_weight: Some(panelui::fonts::Weight::Bold),
             ..Default::default()
         })
         .build()
@@ -170,7 +170,7 @@ fn render_section_label(label: &str, appearance: &Appearance) -> Box<dyn Element
         .span(label.to_string())
         .with_style(UiComponentStyles {
             font_size: Some(MODAL_CONTENT_FONT_SIZE),
-            font_weight: Some(cuteui::fonts::Weight::Semibold),
+            font_weight: Some(panelui::fonts::Weight::Semibold),
             ..Default::default()
         })
         .build()

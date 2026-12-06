@@ -4,14 +4,14 @@ pub mod model;
 use std::path::{Path, PathBuf};
 
 use ai::index::full_source_code_embedding::manager::CodebaseIndexManager;
-use cute_core::ui::theme::Fill;
-use cuteui::elements::{
+use panel_core::ui::theme::Fill;
+use panelui::elements::{
     Border, ChildView, Container, CrossAxisAlignment, Empty, Flex, MouseStateHandle, ParentElement,
     Text,
 };
-use cuteui::ui_components::button::ButtonVariant;
-use cuteui::ui_components::components::UiComponent;
-use cuteui::{
+use panelui::ui_components::button::ButtonVariant;
+use panelui::ui_components::components::UiComponent;
+use panelui::{
     AppContext, Element, Entity, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle,
 };
@@ -34,11 +34,11 @@ use crate::ui_components::icons::Icon;
 use crate::view_components::DismissibleToast;
 use crate::workspace::ToastStack;
 
-const ONBOARDING_TEXT: &str = "Great - let's begin setting up this project! Would you like to give me permission to index this codebase? It allows me to quickly understand context and provide more targeted solutions when working in this codebase. No code is stored on Cute servers.";
+const ONBOARDING_TEXT: &str = "Great - let's begin setting up this project! Would you like to give me permission to index this codebase? It allows me to quickly understand context and provide more targeted solutions when working in this codebase. No code is stored on Panel servers.";
 const ALREADY_SETUP_TEXT: &str = "It looks like this project has already been initialized. You can re-generate the AGENTS.md for this codebase by clicking the button below.";
-// Native Cute rules file format.
-pub const FILES_TO_CHECK: [&str; 2] = ["AGENTS.md", "CUTE.md"];
-// File formats that can be linked to CUTE.md.
+// Native Panel rules file format.
+pub const FILES_TO_CHECK: [&str; 2] = ["AGENTS.md", "PANEL.md"];
+// File formats that can be linked to PANEL.md.
 pub const LINKABLE_FILES: [&str; 7] = [
     "CLAUDE.md",
     ".cursorrules",
@@ -489,7 +489,7 @@ impl InitStepBlock {
     /// Renders a success completion state with check icon.
     fn render_success_completion(text: &str, app: &AppContext) -> Box<dyn Element> {
         RenderableAction::new(text, app)
-            .with_icon(Icon::Check.to_cuteui_icon(Fill::success()).finish())
+            .with_icon(Icon::Check.to_panelui_icon(Fill::success()).finish())
             .with_content_item_spacing()
             .render(app)
             .finish()
@@ -498,7 +498,7 @@ impl InitStepBlock {
     /// Renders a skipped/cancelled completion state with X icon.
     fn render_skipped_completion(text: &str, app: &AppContext) -> Box<dyn Element> {
         RenderableAction::new(text, app)
-            .with_icon(Icon::X.to_cuteui_icon(Fill::error()).finish())
+            .with_icon(Icon::X.to_panelui_icon(Fill::error()).finish())
             .with_content_item_spacing()
             .render(app)
             .finish()
@@ -665,7 +665,7 @@ impl InitStepBlock {
         match indexing_result {
             CodebaseIndexingResult::Accepted => {
                 RenderableAction::new("Codebase index started", app)
-                    .with_icon(Icon::Check.to_cuteui_icon(Fill::success()).finish())
+                    .with_icon(Icon::Check.to_panelui_icon(Fill::success()).finish())
                     .with_action_button(
                         Appearance::as_ref(app)
                             .ui_builder()
@@ -821,7 +821,7 @@ impl InitStepBlock {
                 };
                 Self::render_ready_with_buttons(
                     action_view,
-                    "Would you like to create an AGENTS.md file? Cute can create one for you with project specific rules, context, and conventions inferred from your codebase. The agent will use this context as it codes.",
+                    "Would you like to create an AGENTS.md file? Panel can create one for you with project specific rules, context, and conventions inferred from your codebase. The agent will use this context as it codes.",
                     app,
                 )
             }
@@ -921,7 +921,7 @@ impl InitStepBlock {
                 button_disabled, ..
             } => {
                 let mut action = RenderableAction::new("Project rules configured", app)
-                    .with_icon(Icon::Check.to_cuteui_icon(Fill::success()).finish());
+                    .with_icon(Icon::Check.to_panelui_icon(Fill::success()).finish());
                 if init_completed {
                     action = action.with_action_button(Self::regenerate_button(
                         &mouse_states.regenerate_button,
@@ -933,7 +933,7 @@ impl InitStepBlock {
             }
             ProjectScopedRulesResult::AlreadyExists { button_disabled } => {
                 let mut action = RenderableAction::new("Project rules already configured", app)
-                    .with_icon(Icon::Check.to_cuteui_icon(Fill::success()).finish());
+                    .with_icon(Icon::Check.to_panelui_icon(Fill::success()).finish());
                 if init_completed {
                     action = action.with_action_button(Self::regenerate_button(
                         &mouse_states.regenerate_button,

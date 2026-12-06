@@ -1,16 +1,16 @@
 [package]
-authors = ["Cute Team <dev@cute.dev>"]
-default-run = "cute"
+authors = ["Panel Team <dev@panel.dev>"]
+default-run = "panel"
 description = "A modern terminal for developers"
 edition = "2021"
 autobins = false
-name = "cute"
+name = "panel"
 version = "0.1.0"
 publish.workspace = true
 license.workspace = true
 
 [lib]
-name = "cute"
+name = "panel"
 path = "src/lib.rs"
 
 # We define separate targets for each channel (stable, preview, dev) so that we can
@@ -18,7 +18,7 @@ path = "src/lib.rs"
 # flag overrides). Otherwise these binaries are exactly identical to our main binary.
 
 [[bin]]
-name = "cute"
+name = "panel"
 path = "src/bin/oss.rs"
 test = false
 
@@ -124,7 +124,7 @@ libc.workspace = true
 line-ending.workspace = true
 log.workspace = true
 lsp.workspace = true
-cute_logging.workspace = true
+panel_logging.workspace = true
 lz4_flex = "0.11"
 markdown_parser.workspace = true
 memchr.workspace = true
@@ -200,21 +200,21 @@ vec1.workspace = true
 version-compare.workspace = true
 vte.workspace = true
 walkdir.workspace = true
-cute-workflows.workspace = true
-cute_assets.workspace = true
-cute_completer.workspace = true
-cute_cli.workspace = true
-cute_core.workspace = true
-cute_editor.workspace = true
-cute_graphql.workspace = true
-cute_search_core.workspace = true
-cute_server_client.workspace = true
-cute_util.workspace = true
-cuteui = { workspace = true, features = ["schema_gen", "settings_value", "experimental-wgpu-renderer"] }
-cuteui_extras = { workspace = true, features = ["default", "user_preferences-toml"] }
+panel-workflows.workspace = true
+panel_assets.workspace = true
+panel_completer.workspace = true
+panel_cli.workspace = true
+panel_core.workspace = true
+panel_editor.workspace = true
+panel_graphql.workspace = true
+panel_search_core.workspace = true
+panel_server_client.workspace = true
+panel_util.workspace = true
+panelui = { workspace = true, features = ["schema_gen", "settings_value", "experimental-wgpu-renderer"] }
+panelui_extras = { workspace = true, features = ["default", "user_preferences-toml"] }
 syntax_tree.workspace = true
 languages.workspace = true
-cute_terminal.workspace = true
+panel_terminal.workspace = true
 websocket.workspace = true
 wgpu = { workspace = true, optional = true }
 natural_language_detection.workspace = true
@@ -227,16 +227,17 @@ counter = "0.6.0"
 typed-path.workspace = true
 urlencoding = "2.1.3"
 mime_guess = "2.0"
-cute_multi_agent_api.workspace = true
+panel_multi_agent_api.workspace = true
 repo_metadata.workspace = true
 vim.workspace = true
 rmcp = { workspace = true, features = ["client"] }
-cute_isolation_platform.workspace = true
-cute_ripgrep.workspace = true
-cute_managed_secrets.workspace = true
+panel_isolation_platform.workspace = true
+panel_ripgrep.workspace = true
+panel_managed_secrets.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 block.workspace = true
+core-foundation-sys = "0.8"
 cocoa.workspace = true
 core-foundation.workspace = true
 mach2 = "0.5"
@@ -294,11 +295,11 @@ rmcp = { workspace = true, features = [
 notify-debouncer-full.workspace = true
 rustls.workspace = true
 sysinfo.workspace = true
-cute-command-signatures = { workspace = true, features = ["embed-signatures"] }
+panel-command-signatures = { workspace = true, features = ["embed-signatures"] }
 is_executable = "1.0.1"
 gethostname = "1.1.0"
 watcher.workspace = true
-cute_files.workspace = true
+panel_files.workspace = true
 
 [target.'cfg(target_family = "wasm")'.dependencies]
 console_error_panic_hook = { version = "0.1.6" }
@@ -317,9 +318,9 @@ getrandom = { version = "0.2", features = ["js"] }
 gloo.workspace = true
 serde-wasm-bindgen = "0.6.5"
 # For wasm, we don't use the feature "embed-signatures".
-cute-command-signatures = { workspace = true }
+panel-command-signatures = { workspace = true }
 web-sys.workspace = true
-cute_web_event_bus.workspace = true
+panel_web_event_bus.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 cvt = "0.1.1"
@@ -375,7 +376,7 @@ prost-build.workspace = true
 sha2.workspace = true
 tempfile.workspace = true
 walkdir = "2.3.2"
-cute_util.workspace = true
+panel_util.workspace = true
 
 # 测试专用依赖：mockall（server_api mock）与 ctor（单测日志初始化）。
 # 之前只声明在 workspace.dependencies 而 app 未引用，导致 `cargo test`
@@ -384,24 +385,24 @@ cute_util.workspace = true
 mockall.workspace = true
 ctor = "0.2.9"
 # test-util 提供 http_client::Client::new_for_test（server_api 测试构造器用）
-# 与 cute_core/cute_features 的 test-util（feature flag overrides 传播到
+# 与 panel_core/panel_features 的 test-util（feature flag overrides 传播到
 # PTY reader 线程，event_loop.rs 测试路径用）
 http_client = { workspace = true, features = ["test-util"] }
-cute_core = { workspace = true, features = ["test-util"] }
-cuteui = { workspace = true, features = ["test-util"] }
+panel_core = { workspace = true, features = ["test-util"] }
+panelui = { workspace = true, features = ["test-util"] }
 # test-util 提供 ServerId 的 From<i64>（notebook/workflow 测试构造器用）
-cute_server_client = { workspace = true, features = ["test-util"] }
-# test-util 提供 set_test_data_dir（agent/group 落盘隔离到临时目录，测试不污染真实 ~/.cute-oss）
-# 已随 cute_agent_group crate 一并移除（OMJF-00000 群聊/群组特性整体下线）。
+panel_server_client = { workspace = true, features = ["test-util"] }
+# test-util 提供 set_test_data_dir（agent/group 落盘隔离到临时目录，测试不污染真实 ~/.panel-oss）
+# 已随 panel_agent_group crate 一并移除（OMJF-00000 群聊/群组特性整体下线）。
 # test-util 提供 FlatStorage::set_max_rows（grid_handler 测试用）
-cute_terminal = { workspace = true, features = ["test-util"] }
+panel_terminal = { workspace = true, features = ["test-util"] }
 
 [target.'cfg(windows)'.build-dependencies]
 embed-resource = "3.0"
 
 # Note that we support channel-specific enables for these features
 [features]
-integration_tests = ["cuteui/integration_tests"]
+integration_tests = ["panelui/integration_tests"]
 ai_resume_button = []
 figma_detection = []
 bundled_skills = []
@@ -530,7 +531,7 @@ default = [
     "revert_to_checkpoints",
     "rewind_slash_command",
     "hoa_code_review",
-    "cuteify_footer",
+    "panelify_footer",
     "agent_toolbar_editor",
     "configurable_toolbar",
     "hoa_notifications",
@@ -543,7 +544,7 @@ default = [
     "hoa_onboarding_flow",
     "codex_notifications",
     "trim_trailing_blank_lines",
-    "open_cute_new_settings_modes",
+    "open_panel_new_settings_modes",
     "settings_file",
     "directory_tab_colors",
     "configurable_context_window",
@@ -576,9 +577,9 @@ global_ai_analytics_banner = []
 global_ai_analytics_collection = []
 grab_the_baton_editing = []
 grep_tool = []
-# This feature is enabled in graphical builds of Cute, and groups together other features
+# This feature is enabled in graphical builds of Panel, and groups together other features
 # that are not needed in headless builds. Because Cargo features are additive, the default
-# feature set is for a minimal build of Cute, and we add on GUI-specific features here.
+# feature set is for a minimal build of Panel, and we add on GUI-specific features here.
 # For the most part, including GUI code in headless builds is fine; the main use case is
 # for things that pull in external dependencies.
 gui = []
@@ -596,8 +597,8 @@ create_project_flow = []
 agent_mode_evals = [
     "full_source_code_embedding",
     "cross_repo_context",
-    "cuteui/log_named_telemetry_events",
-    "cute_logging/agent_mode_evals",
+    "panelui/log_named_telemetry_events",
+    "panel_logging/agent_mode_evals",
 ]
 
 allow_ignoring_input_suggestions = []
@@ -606,7 +607,7 @@ inline_slash_commands = ["agent_view"]
 # Enable this feature to track heap usage and automatically produce a heap
 # profile report when app memory usage exceeds a 10GB threshold.
 #
-# Enabled on CuteDev by default.
+# Enabled on PanelDev by default.
 heap_usage_tracking = ["jemalloc_pprof"]
 image_as_context = []
 in_band_generators_ssh = []
@@ -637,7 +638,7 @@ local_fs = [
     "lsp/local_fs",
     "persistence/local_fs",
     "repo_metadata/local_fs",
-    "cute_core/local_fs",
+    "panel_core/local_fs",
 ]
 markdown_tables = []
 markdown_mermaid = []
@@ -653,7 +654,7 @@ resize_fix = []
 pluggable_notifications = []
 # This enables `read_files` to support images.
 read_image_files = []
-# This feature enables plugin support in Cute. Note that its typically checked
+# This feature enables plugin support in Panel. Note that its typically checked
 # directly, rather than via the `FeatureFlag` enum, because its value is
 # required early in the app lifecycle prior to `FeatureFlag` initialization.
 # Enable this feature to automatically perform CPU profiling via pprof.  The
@@ -668,7 +669,7 @@ remote_codebase_indexing = ["full_source_code_embedding"]
 # This feature should only be enabled when building a release bundle with
 # the bundle script, and can be used to conditionally enable functionality
 # accordingly.
-release_bundle = ["cute_core/release_bundle"]
+release_bundle = ["panel_core/release_bundle"]
 render_agent_mode_output_markdown = []
 render_continuous_block_selections_with_single_border = []
 rich_history = []
@@ -681,7 +682,7 @@ session_sharing = []
 session_sharing_acls = []
 skip_login = []
 # This feature should only be enabled when building a self-contained binary with the bundle script.
-standalone = ["cute_assets/standalone"]
+standalone = ["panel_assets/standalone"]
 prompt_suggestions_via_maa = []
 system_theme = []
 tab_close_button_on_left = []
@@ -713,7 +714,7 @@ drive_objects_as_context = []
 iterm_images = []
 validate_autosuggestions = []
 autoupdate_ui_revamp = []
-cute_packs = []
+panel_packs = []
 suggested_rules = []
 command_correction_key = []
 full_source_code_embedding = []
@@ -781,7 +782,7 @@ revert_to_checkpoints = []
 rewind_slash_command = []
 agent_view = []
 agent_view_block_context = ["agent_view"]
-cute_managed_secrets = []
+panel_managed_secrets = []
 v4a_file_diffs = []
 agent_tips = []
 agent_toolbar_editor = ["agent_view"]
@@ -802,7 +803,7 @@ lsp_as_a_tool = []
 inline_model_selector = ["agent_view"]
 inline_profile_selector = ["agent_view"]
 oz_platform_skills = []
-open_cute_launch_modal = []
+open_panel_launch_modal = []
 new_tab_styling = []
 file_based_mcp = []
 skill_arguments = []
@@ -813,7 +814,7 @@ pending_user_query_indicator = []
 queue_slash_command = []
 inline_menu_headers = []
 directory_tab_colors = []
-open_cute_new_settings_modes = []
+open_panel_new_settings_modes = []
 hoa_code_review = []
 vertical_tabs = []
 vertical_tabs_summary_mode = []
@@ -827,7 +828,7 @@ transfer_control_tool = []
 custom_inference_endpoints = []
 solo_user_byok = []
 configurable_toolbar = []
-cuteify_footer = []
+panelify_footer = []
 hoa_onboarding_flow = []
 git_operations_in_code_review = []
 codex_notifications = []
@@ -839,20 +840,20 @@ git_credential_refresh = []
 ambient_agents_command_line = []
 scheduled_ambient_agents = []
 
-[package.metadata.bundle.bin.cute]
+[package.metadata.bundle.bin.panel]
 category = "public.app-category.developer-tools"
 copyright = "© 2025, Denver Technologies, Inc"
-identifier = "dev.cute.Cute"
-name = "Cute"
+identifier = "dev.panel.Panel"
+name = "Panel"
 resources = []
-icon = ["channels/cute/icon/with-white-border/512x512.png", "channels/cute/icon/with-white-border/icon.ico"]
+icon = ["channels/panel/icon/no-padding/512x512.png", "channels/panel/icon/no-padding/icon.ico"]
 short_description = "The open-source terminal for developers."
 
 [package.metadata.bundle.bin.stable]
 category = "public.app-category.developer-tools"
 copyright = "© 2025, Denver Technologies, Inc"
-identifier = "dev.cute.Cute-Stable"
-name = "Cute"
+identifier = "dev.panel.Panel-Stable"
+name = "Panel"
 osx_frameworks = [
     "frameworks/default/Sentry-Dynamic-WithARM64e.xcframework/macos-arm64_arm64e_x86_64/Sentry.framework",
 ]
@@ -862,8 +863,8 @@ short_description = "The terminal for developers, stable build."
 [package.metadata.bundle.bin.preview]
 category = "public.app-category.developer-tools"
 copyright = "© 2025, Denver Technologies, Inc"
-identifier = "dev.cute.Cute-Preview"
-name = "CutePreview"
+identifier = "dev.panel.Panel-Preview"
+name = "PanelPreview"
 osx_frameworks = [
     "frameworks/default/Sentry-Dynamic-WithARM64e.xcframework/macos-arm64_arm64e_x86_64/Sentry.framework",
 ]
@@ -873,8 +874,8 @@ short_description = "The terminal for developers, feature preview build."
 [package.metadata.bundle.bin.dev]
 category = "public.app-category.developer-tools"
 copyright = "© 2025, Denver Technologies, Inc"
-identifier = "dev.cute.Cute-Dev"
-name = "CuteDev"
+identifier = "dev.panel.Panel-Dev"
+name = "PanelDev"
 osx_frameworks = [
     "frameworks/dev/Sentry-Dynamic-WithARM64e.xcframework/macos-arm64_arm64e_x86_64/Sentry.framework",
 ]
@@ -884,8 +885,8 @@ short_description = "The terminal for developers, developer build."
 [package.metadata.bundle.bin.local]
 category = "public.app-category.developer-tools"
 copyright = "© 2025, Denver Technologies, Inc"
-identifier = "dev.cute.Cute-Local"
-name = "CuteLocal"
+identifier = "dev.panel.Panel-Local"
+name = "PanelLocal"
 resources = []
 short_description = "The terminal for developers, developer build."
 

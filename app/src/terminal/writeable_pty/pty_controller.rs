@@ -3,8 +3,8 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 
 use async_channel::{Receiver, Sender};
-use cuteui::r#async::block_on;
-use cuteui::{Entity, ModelContext, ModelHandle, SingletonEntity};
+use panelui::r#async::block_on;
+use panelui::{Entity, ModelContext, ModelHandle, SingletonEntity};
 use parking_lot::FairMutex;
 use thiserror::Error;
 
@@ -30,11 +30,11 @@ use crate::SessionSettings;
 /// Byte sequence to emulate the user pressing ENTER, used to execute a command in the shell.
 const COMMAND_ENTER: &[u8] = &[escape_sequences::C0::CR, escape_sequences::C0::LF];
 /// Used to let the shell know we are switching to the PS1 prompt via a bindkey \ep. This will
-/// restore the PS1 from the saved PS1 value (we had unset the PS1 for Cute prompt).
+/// restore the PS1 from the saved PS1 value (we had unset the PS1 for Panel prompt).
 const SWITCH_TO_PS1_ESCAPE_SEQUENCE: &[u8] = &[escape_sequences::C0::ESC, b'p'];
-/// Used to let the shell know we are switching to the Cute prompt via a bindkey \ew. This will
-/// unset the PS1 to ensure we don't have a double prompt (PS1 and Cute prompt).
-const SWITCH_TO_CUTE_PROMPT_ESCAPE_SEQUENCE: &[u8] = &[escape_sequences::C0::ESC, b'w'];
+/// Used to let the shell know we are switching to the Panel prompt via a bindkey \ew. This will
+/// unset the PS1 to ensure we don't have a double prompt (PS1 and Panel prompt).
+const SWITCH_TO_PANEL_PROMPT_ESCAPE_SEQUENCE: &[u8] = &[escape_sequences::C0::ESC, b'w'];
 
 /// Represents a single call to write bytes to the PTY asynchronously.
 enum PtyWrite {
@@ -147,13 +147,13 @@ impl<T: EventLoopSender> PtyController<T> {
                 me.tmux_control_mode = None;
             }
             ModelEvent::HonorPS1OutOfSync => {
-                // We force re-sync the PS1 state of Cute settings with the shell's environment variable, $CUTE_HONOR_PS1, via
+                // We force re-sync the PS1 state of Panel settings with the shell's environment variable, $PANEL_HONOR_PS1, via
                 // a bindkey (which triggers a shell function).
                 let honor_ps1 = *SessionSettings::as_ref(ctx).honor_ps1;
                 if honor_ps1 {
                     me.send_switch_to_ps1_bindkey(ctx);
                 } else {
-                    me.send_switch_to_cute_prompt_bindkey(ctx);
+                    me.send_switch_to_panel_prompt_bindkey(ctx);
                 }
             }
             ModelEvent::Handler(AnsiHandlerEvent::TmuxControlModeReady { primary_pane }) => {
@@ -287,12 +287,12 @@ impl<T: EventLoopSender> PtyController<T> {
         }
     }
 
-    /// Sends bindkey to notify shell process to switch to Cute prompt logic for prompt
+    /// Sends bindkey to notify shell process to switch to Panel prompt logic for prompt
     /// with the combined prompt/command grid (we unset the PS1, but save the value for potential
     /// future restoration).
-    pub fn send_switch_to_cute_prompt_bindkey(&mut self, ctx: &mut ModelContext<Self>) {
+    pub fn send_switch_to_panel_prompt_bindkey(&mut self, ctx: &mut ModelContext<Self>) {
         self.pending_writes.push_back(PtyWrite::Bytes {
-            bytes: SWITCH_TO_CUTE_PROMPT_ESCAPE_SEQUENCE.into(),
+            bytes: SWITCH_TO_PANEL_PROMPT_ESCAPE_SEQUENCE.into(),
         });
         self.execute_next_queued_write(ctx);
 
@@ -475,7 +475,7 @@ impl<T: EventLoopSender> PtyController<T> {
             let chunks: Vec<Vec<u8>> = bytes.chunks(CHUNK_SIZE).map(|c| c.to_vec()).collect();
             for (i, chunk) in chunks.into_iter().enumerate() {
                 ctx.spawn(
-                    cuteui::r#async::Timer::after(std::time::Duration::from_millis(i as u64 * 50)),
+                    panelui::r#async::Timer::after(std::time::Duration::from_millis(i as u64 * 50)),
                     move |me, _, ctx| me.write_bytes(chunk, ctx),
                 );
             }
@@ -493,7 +493,7 @@ impl<T: EventLoopSender> PtyController<T> {
         shell_type: ShellType,
         ctx: &mut ModelContext<Self>,
     ) {
-        use cute_util::path::ShellFamily;
+        use panel_util::path::ShellFamily;
 
         // TODO(CORE-2099): Figure out a more robust solution here. Fish users
         // can redefine these functions via fish functions. Ideally this won't

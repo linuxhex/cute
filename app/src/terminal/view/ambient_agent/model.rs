@@ -1,4 +1,4 @@
-use cuteui::{AppContext, Entity, EntityId, ModelContext};
+use panelui::{AppContext, Entity, EntityId, ModelContext};
 use std::sync::Arc;
 
 use super::PendingHandoff;
@@ -6,8 +6,8 @@ use crate::ai::agent::conversation::AIConversationId;
 use crate::server::ids::SyncId;
 use crate::server::server_api::ai::AttachmentInput;
 use crate::terminal::cli_agent::CLIAgent;
-use cute_cli::agent::Harness;
-use cute_core::features::FeatureFlag;
+use panel_cli::agent::Harness;
+use panel_core::features::FeatureFlag;
 
 /// Status of the ambient agent run.
 #[derive(Debug, Clone)]
@@ -205,7 +205,7 @@ impl AmbientAgentViewModel {
     }
 
     /// Returns the CLI agent corresponding to the selected harness, if it's a third-party harness.
-    /// Returns None for Harness::Oz (Cute's built-in harness) or when the feature flag is disabled.
+    /// Returns None for Harness::Oz (Panel's built-in harness) or when the feature flag is disabled.
     pub fn selected_third_party_cli_agent(&self) -> Option<CLIAgent> {
         if self.is_third_party_harness() {
             CLIAgent::from_harness(self.harness)

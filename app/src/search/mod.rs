@@ -17,7 +17,7 @@ pub mod welcome_palette;
 pub mod workflows;
 
 // Re-export core search types.
-pub use cute_search_core::*;
+pub use panel_search_core::*;
 pub use workflows::fuzzy_match::FuzzyMatchWorkflowResult;
 
 pub use data_source::QueryFilter;

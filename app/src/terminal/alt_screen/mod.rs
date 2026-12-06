@@ -1,4 +1,4 @@
-use cuteui::{AppContext, SingletonEntity};
+use panelui::{AppContext, SingletonEntity};
 use settings::Setting as _;
 
 use super::alt_screen_reporting::AltScreenReporting;

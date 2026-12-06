@@ -2,7 +2,7 @@
 
 ## 概述
 
-OpenBot已成功集成到Cute的群组页面中，提供以下核心能力：
+OpenBot已成功集成到Panel的群组页面中，提供以下核心能力：
 
 1. **消息转发** - 在群组和个人聊天中接收和发送消息
 2. **命令执行** - 支持 `/start`, `/help`, `/status`, `/agent`, `/run`, `/clear` 等命令
@@ -103,7 +103,7 @@ cargo run --bin dev --features openbot
 ## 群组聊天行为
 
 在群组聊天中，Bot仅在以下情况响应：
-1. 被直接提及（`@cute` 或 `@Cute`）
+1. 被直接提及（`@panel` 或 `@Panel`）
 2. 回复Bot的消息
 3. 使用命令（`/help` 等）
 
@@ -156,7 +156,7 @@ cargo run --bin dev --features openbot
 
 1. 检查 `TELEGRAM_BOT_TOKEN` 是否正确设置
 2. 验证Bot是否已添加到群组（如果使用群组）
-3. 检查日志：`tail -f ~/Library/Logs/cute.log`
+3. 检查日志：`tail -f ~/Library/Logs/panel.log`
 
 ### 命令不工作
 

@@ -5,17 +5,17 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::Utc;
-use cute_completer::completer::{
+use panel_completer::completer::{
     self, expand_command_aliases, AliasExpansionResult, CompleterOptions,
     CompletionsFallbackStrategy, MatchStrategy,
 };
-use cute_completer::meta::Spanned;
-use cute_completer::parsers::hir::{Command, Expression, FlagType};
-use cute_completer::parsers::ParsedExpression;
-use cute_core::features::FeatureFlag;
+use panel_completer::meta::Spanned;
+use panel_completer::parsers::hir::{Command, Expression, FlagType};
+use panel_completer::parsers::ParsedExpression;
+use panel_core::features::FeatureFlag;
 #[cfg(feature = "local_fs")]
-use cuteui::r#async::FutureExt;
-use cuteui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity};
+use panelui::r#async::FutureExt;
+use panelui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity};
 use futures::stream::AbortHandle;
 use itertools::Itertools;
 #[cfg_attr(not(feature = "local_fs"), allow(unused_imports))]
@@ -26,7 +26,7 @@ use super::generate_ai_input_suggestions::{
     GenerateAIInputSuggestionsRequest, GenerateAIInputSuggestionsResponseV2, NextCommandContext,
 };
 use crate::ai::block_context::BlockContext;
-use crate::ai_assistant::execution_context::CuteAiExecutionContext;
+use crate::ai_assistant::execution_context::PanelAiExecutionContext;
 use crate::completer::SessionContext;
 #[cfg(feature = "local_fs")]
 use crate::persistence::{database_file_path_for_scope, establish_ro_connection, PersistenceScope};
@@ -42,7 +42,7 @@ cfg_if::cfg_if! {
     if #[cfg(feature = "local_fs")] {
         use diesel::SqliteConnection;
         use std::path::PathBuf;
-        use cute_completer::parsers::hir::ArgType;
+        use panel_completer::parsers::hir::ArgType;
 use crate::UserWorkspaces;
     }
 }
@@ -58,7 +58,7 @@ const NUM_ADDITIONAL_PREV_COMMAND_CONTEXT_LLM: usize = 2;
 #[cfg(feature = "local_fs")]
 const ARG_GENERATOR_VALIDATION_TIMEOUT: Duration = Duration::from_millis(150);
 
-pub fn is_next_command_enabled(app: &cuteui::AppContext) -> bool {
+pub fn is_next_command_enabled(app: &panelui::AppContext) -> bool {
     AISettings::as_ref(app).is_intelligent_autosuggestions_enabled(app)
         && UserWorkspaces::as_ref(app).is_next_command_enabled()
 }
@@ -264,7 +264,7 @@ impl NextCommandModel {
     fn get_next_command_context(
         terminal_model: Arc<FairMutex<TerminalModel>>,
         #[cfg(feature = "local_fs")] conn: Option<Arc<Mutex<SqliteConnection>>>,
-        ai_execution_context: CuteAiExecutionContext,
+        ai_execution_context: PanelAiExecutionContext,
         block_completed: &UserBlockCompleted,
     ) -> NextCommandContext {
         #[cfg_attr(not(feature = "local_fs"), allow(unused_mut))]
@@ -290,7 +290,7 @@ impl NextCommandModel {
     pub fn generate_next_command_suggestion(
         &mut self,
         block_completed: UserBlockCompleted,
-        context: CuteAiExecutionContext,
+        context: PanelAiExecutionContext,
         completer_data: CompleterData,
         block_context: Option<Box<BlockContext>>,
         previous_result: Option<IntelligentAutosuggestionResult>,
@@ -337,7 +337,7 @@ impl NextCommandModel {
         &mut self,
         prefix: Option<String>,
         block_completed: UserBlockCompleted,
-        context: CuteAiExecutionContext,
+        context: PanelAiExecutionContext,
         completer_data: CompleterData,
         block_context: Option<Box<BlockContext>>,
         previous_result: Option<IntelligentAutosuggestionResult>,

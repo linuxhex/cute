@@ -1,26 +1,26 @@
 use ::ai::api_keys::{ApiKeyManager, ApiKeys};
-use cute_core::channel::ChannelState;
-use cute_core::context_flag::ContextFlag;
-use cute_core::features::FeatureFlag;
-use cute_core::ui::color::contrast::MinimumAllowedContrast;
-use cute_core::ui::color::ContrastingColor;
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::Fill as ThemeFill;
-use cuteui::elements::{
+use panel_core::channel::ChannelState;
+use panel_core::context_flag::ContextFlag;
+use panel_core::features::FeatureFlag;
+use panel_core::ui::color::contrast::MinimumAllowedContrast;
+use panel_core::ui::color::ContrastingColor;
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::theme::Fill as ThemeFill;
+use panelui::elements::{
     Border, ChildAnchor, ChildView, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment,
     Dismiss, Empty, Fill, Flex, FormattedTextElement, HighlightedHyperlink, Hoverable,
     HyperlinkLens, HyperlinkUrl, MainAxisAlignment, MainAxisSize, MouseStateHandle,
     OffsetPositioning, ParentAnchor, ParentElement, ParentOffsetBounds, Radius, Shrinkable, Stack,
     Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::keymap::{ContextPredicate, Keystroke};
-use cuteui::platform::Cursor;
-use cuteui::ui_components::button::ButtonVariant;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::ui_components::slider::SliderStateHandle;
-use cuteui::ui_components::switch::{SwitchStateHandle, TooltipConfig};
-use cuteui::{
+use panelui::fonts::{Properties, Weight};
+use panelui::keymap::{ContextPredicate, Keystroke};
+use panelui::platform::Cursor;
+use panelui::ui_components::button::ButtonVariant;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::ui_components::slider::SliderStateHandle;
+use panelui::ui_components::switch::{SwitchStateHandle, TooltipConfig};
+use panelui::{
     id, Action, AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle,
 };
@@ -92,8 +92,8 @@ use crate::UserWorkspacesEvent;
 /// When `None`, the page shows all widgets (legacy/full view).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AISubpage {
-    /// The main "CuteAgent" page: global AI toggle + Active AI + Input + Other sections.
-    CuteAgent,
+    /// The main "PanelAgent" page: global AI toggle + Active AI + Input + Other sections.
+    PanelAgent,
     /// Agent profiles and permissions.
     Profiles,
     /// Knowledge / Rules settings.
@@ -105,7 +105,7 @@ pub enum AISubpage {
 impl AISubpage {
     pub fn from_section(section: SettingsSection) -> Option<Self> {
         match section {
-            SettingsSection::CuteAgent => Some(Self::CuteAgent),
+            SettingsSection::PanelAgent => Some(Self::PanelAgent),
             SettingsSection::AgentProfiles => Some(Self::Profiles),
             SettingsSection::Knowledge => Some(Self::Knowledge),
             SettingsSection::ThirdPartyCLIAgents => Some(Self::ThirdPartyCLIAgents),
@@ -169,7 +169,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
             context,
             flags::IS_ANY_AI_ENABLED,
         )
-        .with_group(bindings::BindingGroup::CuteAi)],
+        .with_group(bindings::BindingGroup::PanelAi)],
         app,
     );
 
@@ -180,7 +180,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
             &(context.clone() & id!(flags::IS_ANY_AI_ENABLED)),
             flags::IS_ACTIVE_AI_ENABLED,
         )
-        .with_group(bindings::BindingGroup::CuteAi)],
+        .with_group(bindings::BindingGroup::PanelAi)],
         app,
     );
 
@@ -197,7 +197,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
             &(context.clone() & id!(flags::IS_ANY_AI_ENABLED)),
             flags::AI_INPUT_AUTODETECTION_FLAG,
         )
-        .with_group(bindings::BindingGroup::CuteAi)
+        .with_group(bindings::BindingGroup::PanelAi)
         .with_enabled(|| FeatureFlag::AgentMode.is_enabled())],
         app,
     );
@@ -210,7 +210,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
             &(context.clone() & id!(flags::IS_ANY_AI_ENABLED)),
             flags::NLD_IN_TERMINAL_FLAG,
         )
-        .with_group(bindings::BindingGroup::CuteAi)
+        .with_group(bindings::BindingGroup::PanelAi)
         .with_enabled(|| FeatureFlag::AgentView.is_enabled())],
         app,
     );
@@ -223,7 +223,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
             &(context.clone() & id!(flags::IS_ACTIVE_AI_ENABLED)),
             flags::INTELLIGENT_AUTOSUGGESTIONS_FLAG,
         )
-        .with_group(bindings::BindingGroup::CuteAi)],
+        .with_group(bindings::BindingGroup::PanelAi)],
         app,
     );
     ToggleSettingActionPair::add_toggle_setting_action_pairs_as_bindings(
@@ -235,7 +235,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
             &(context.clone() & id!(flags::IS_ACTIVE_AI_ENABLED)),
             flags::PROMPT_SUGGESTIONS_FLAG,
         )
-        .with_group(bindings::BindingGroup::CuteAi)],
+        .with_group(bindings::BindingGroup::PanelAi)],
         app,
     );
     ToggleSettingActionPair::add_toggle_setting_action_pairs_as_bindings(
@@ -249,7 +249,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
                 & id!(flags::PROMPT_SUGGESTIONS_FLAG)),
             flags::CODE_SUGGESTIONS_FLAG,
         )
-        .with_group(bindings::BindingGroup::CuteAi)],
+        .with_group(bindings::BindingGroup::PanelAi)],
         app,
     );
     ToggleSettingActionPair::add_toggle_setting_action_pairs_as_bindings(
@@ -264,7 +264,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
             ),
             None,
         )
-        .with_group(bindings::BindingGroup::CuteAi)
+        .with_group(bindings::BindingGroup::PanelAi)
         .with_enabled(|| FeatureFlag::AgentTips.is_enabled())],
         app,
     );
@@ -287,12 +287,12 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
             ),
             None,
         )
-        .with_group(bindings::BindingGroup::CuteAi)
+        .with_group(bindings::BindingGroup::PanelAi)
         .with_enabled(|| FeatureFlag::AgentView.is_enabled())],
         app,
     );
     {
-        use cuteui::keymap::FixedBinding;
+        use panelui::keymap::FixedBinding;
 
         use crate::settings::ThinkingDisplayMode;
 
@@ -313,7 +313,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
                     )),
                     ai_context.clone() & !id!(context_flag),
                 )
-                .with_group(bindings::BindingGroup::CuteAi.as_str())
+                .with_group(bindings::BindingGroup::PanelAi.as_str())
             })
             .collect();
         app.register_fixed_bindings(mode_bindings);
@@ -327,7 +327,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
             &(context.clone() & id!(flags::IS_ACTIVE_AI_ENABLED)),
             flags::NATURAL_LANGUAGE_AUTOSUGGESTIONS_FLAG,
         )
-        .with_group(bindings::BindingGroup::CuteAi)
+        .with_group(bindings::BindingGroup::PanelAi)
         .with_enabled(|| FeatureFlag::PredictAMQueries.is_enabled())],
         app,
     );
@@ -340,7 +340,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
             &(context.clone() & id!(flags::IS_ACTIVE_AI_ENABLED)),
             flags::SHARED_BLOCK_TITLE_GENERATION_FLAG,
         )
-        .with_group(bindings::BindingGroup::CuteAi)
+        .with_group(bindings::BindingGroup::PanelAi)
         .with_enabled(|| FeatureFlag::SharedBlockTitleGeneration.is_enabled())],
         app,
     );
@@ -379,7 +379,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
             ),
             None,
         )
-        .with_group(bindings::BindingGroup::CuteAi)],
+        .with_group(bindings::BindingGroup::PanelAi)],
         app,
     );
     ToggleSettingActionPair::add_toggle_setting_action_pairs_as_bindings(
@@ -392,7 +392,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
                 &(context.clone() & id!(flags::IS_ANY_AI_ENABLED)),
                 flags::INCLUDE_AGENT_COMMANDS_IN_HISTORY_FLAG,
             )
-            .with_group(bindings::BindingGroup::CuteAi),
+            .with_group(bindings::BindingGroup::PanelAi),
             ToggleSettingActionPair::new(
                 "conversation history in tools panel",
                 builder(SettingsAction::AI(
@@ -401,7 +401,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
                 &(context.clone() & id!(flags::IS_ANY_AI_ENABLED)),
                 flags::SHOW_CONVERSATION_HISTORY,
             )
-            .with_group(bindings::BindingGroup::CuteAi),
+            .with_group(bindings::BindingGroup::PanelAi),
             ToggleSettingActionPair::new(
                 "model picker in prompt",
                 builder(SettingsAction::AI(
@@ -410,7 +410,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
                 &(context.clone() & id!(flags::IS_ANY_AI_ENABLED)),
                 flags::SHOW_BASE_MODEL_PICKER_IN_PROMPT_FLAG,
             )
-            .with_group(bindings::BindingGroup::CuteAi),
+            .with_group(bindings::BindingGroup::PanelAi),
             ToggleSettingActionPair::new(
                 "coding agent toolbar",
                 builder(SettingsAction::AI(
@@ -419,7 +419,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
                 context,
                 flags::CLI_AGENT_FOOTER_ENABLED,
             )
-            .with_group(bindings::BindingGroup::CuteAi),
+            .with_group(bindings::BindingGroup::PanelAi),
         ],
         app,
     );
@@ -431,7 +431,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
                 &(context.clone() & id!(flags::IS_ANY_AI_ENABLED)),
                 flags::AI_RULES_FLAG,
             )
-            .with_group(bindings::BindingGroup::CuteAi)
+            .with_group(bindings::BindingGroup::PanelAi)
             .with_enabled(|| FeatureFlag::AIRules.is_enabled()),
             ToggleSettingActionPair::new(
                 "Suggested Rules",
@@ -441,19 +441,19 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
                 &(context.clone() & id!(flags::IS_ANY_AI_ENABLED)),
                 flags::SUGGESTED_RULES_FLAG,
             )
-            .with_group(bindings::BindingGroup::CuteAi)
+            .with_group(bindings::BindingGroup::PanelAi)
             .with_enabled(|| {
                 FeatureFlag::AIRules.is_enabled() && FeatureFlag::SuggestedRules.is_enabled()
             }),
             ToggleSettingActionPair::new(
                 "Drive as agent context",
                 builder(SettingsAction::AI(
-                    AISettingsPageAction::ToggleCuteDriveContext,
+                    AISettingsPageAction::TogglePanelDriveContext,
                 )),
                 &(context.clone() & id!(flags::IS_ANY_AI_ENABLED)),
-                flags::CUTE_DRIVE_CONTEXT_FLAG,
+                flags::PANEL_DRIVE_CONTEXT_FLAG,
             )
-            .with_group(bindings::BindingGroup::CuteAi)
+            .with_group(bindings::BindingGroup::PanelAi)
             .with_enabled(|| FeatureFlag::AIRules.is_enabled()),
             ToggleSettingActionPair::new(
                 "Auto-spawn servers from third-party agents",
@@ -461,7 +461,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
                 &(context.clone() & id!(flags::IS_ANY_AI_ENABLED)),
                 flags::FILE_BASED_MCP_FLAG,
             )
-            .with_group(bindings::BindingGroup::CuteAi)
+            .with_group(bindings::BindingGroup::PanelAi)
             .with_enabled(|| {
                 FeatureFlag::McpServer.is_enabled()
                     && FeatureFlag::FileBasedMcp.is_enabled()
@@ -480,7 +480,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
                 &(context.clone() & id!(flags::CLI_AGENT_FOOTER_ENABLED)),
                 flags::AUTO_TOGGLE_RICH_INPUT_FLAG,
             )
-            .with_group(bindings::BindingGroup::CuteAi)
+            .with_group(bindings::BindingGroup::PanelAi)
             .with_enabled(|| FeatureFlag::CLIAgentRichInput.is_enabled()),
             ToggleSettingActionPair::new(
                 "auto open Rich Input when a coding agent session starts",
@@ -490,7 +490,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
                 &(context.clone() & id!(flags::CLI_AGENT_FOOTER_ENABLED)),
                 flags::AUTO_OPEN_RICH_INPUT_ON_CLI_AGENT_START_FLAG,
             )
-            .with_group(bindings::BindingGroup::CuteAi)
+            .with_group(bindings::BindingGroup::PanelAi)
             .with_enabled(|| FeatureFlag::CLIAgentRichInput.is_enabled()),
             ToggleSettingActionPair::new(
                 "auto dismiss Rich Input after prompt submission",
@@ -500,7 +500,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
                 &(context.clone() & id!(flags::CLI_AGENT_FOOTER_ENABLED)),
                 flags::AUTO_DISMISS_RICH_INPUT_AFTER_SUBMIT_FLAG,
             )
-            .with_group(bindings::BindingGroup::CuteAi)
+            .with_group(bindings::BindingGroup::PanelAi)
             .with_enabled(|| FeatureFlag::CLIAgentRichInput.is_enabled()),
         ],
         app,
@@ -802,7 +802,7 @@ impl AISettingsPageView {
         });
         // The coding agent footer command editor is always enabled,
         // independent of the global AI toggle, because it controls
-        // third-party coding agents rather than Cute's own AI.
+        // third-party coding agents rather than Panel's own AI.
         Self::update_editor_interaction_state(
             cli_agent_footer_command_editor.as_ref(ctx).editor().clone(),
             true,
@@ -1912,7 +1912,7 @@ impl AISettingsPageView {
                     widgets.push(Box::new(CloudAgentComputerUseWidget::default()));
                 }
             }
-            Some(AISubpage::CuteAgent) => {
+            Some(AISubpage::PanelAgent) => {
                 // Oz page: global toggle + Active AI + Input + Other
                 widgets.push(Box::new(GlobalAIWidget::default()));
                 if ai_settings
@@ -2576,7 +2576,7 @@ impl View for AISettingsPageView {
         "AISettingsPage"
     }
 
-    fn render(&self, app: &cuteui::AppContext) -> Box<dyn cuteui::Element> {
+    fn render(&self, app: &panelui::AppContext) -> Box<dyn panelui::Element> {
         self.page.render(self, app)
     }
 }
@@ -2636,7 +2636,7 @@ pub enum AISettingsPageAction {
     RemoveDirectoryFromCodeReadAllowlist(PathBuf),
     ToggleRules,
     ToggleRuleSuggestions,
-    ToggleCuteDriveContext,
+    TogglePanelDriveContext,
     SetApplyCodeDiffs(ActionPermission),
     SetReadFiles(ActionPermission),
     SetExecuteCommands(ActionPermission),
@@ -3218,11 +3218,11 @@ impl TypedActionView for AISettingsPageView {
             }
             // Removed: ToggleCloudHandoff, ToggleAmpersandHandoff, ToggleAutoHandoffOnSleep handlers - not needed in local version
             #[allow(unreachable_patterns)]
-            AISettingsPageAction::ToggleCuteDriveContext => {
-                // ToggleCuteDriveContext variant disabled
+            AISettingsPageAction::TogglePanelDriveContext => {
+                // TogglePanelDriveContext variant disabled
             }
             AISettingsPageAction::ToggleAgentAttribution => {
-                // The updated value syncs to cute-server automatically via
+                // The updated value syncs to panel-server automatically via
                 // `CloudPreferencesSyncer` as a `JsonPreference` GSO keyed
                 // `Global_AgentAttributionEnabled`; no bespoke server call needed.
                 AISettings::handle(ctx).update(ctx, |settings, ctx| {
@@ -3458,7 +3458,7 @@ impl SettingsWidget for GlobalAIWidget {
     type View = AISettingsPageView;
 
     fn search_terms(&self) -> &str {
-        "oz cute agent global ai a.i. active next command prompt code diffs suggestion suggested suggestions \
+        "oz panel agent global ai a.i. active next command prompt code diffs suggestion suggested suggestions \
                 agent mode natural language detection input hint api keys bring your own byo google anthropic openai"
     }
 
@@ -3472,7 +3472,7 @@ impl SettingsWidget for GlobalAIWidget {
         let is_ai_disabled_due_to_remote_session_org_policy =
             AISettings::as_ref(app).is_ai_disabled_due_to_remote_session_org_policy(app);
 
-        // Cute: 本地版本始终不为匿名用户
+        // Panel: 本地版本始终不为匿名用户
         let is_anonymous = false;
 
         let mut row = Flex::row()
@@ -3481,7 +3481,7 @@ impl SettingsWidget for GlobalAIWidget {
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
             .with_child(
                 Text::new_inline(
-                    "Cute Agent",
+                    "Panel Agent",
                     appearance.ui_font_family(),
                     PRIMARY_HEADER_FONT_SIZE,
                 )
@@ -3596,13 +3596,13 @@ impl UsageWidget {
         is_unlimited: bool,
         workspace_is_delinquent_due_to_payment_issue: bool,
         appearance: &Appearance,
-    ) -> Box<dyn cuteui::Element> {
+    ) -> Box<dyn panelui::Element> {
         let mut row = Flex::row();
         if used >= limit || workspace_is_delinquent_due_to_payment_issue {
             row.add_child(
                 ConstrainedBox::new(
                     Icon::AlertTriangle
-                        .to_cuteui_icon(appearance.theme().ui_error_color().into())
+                        .to_panelui_icon(appearance.theme().ui_error_color().into())
                         .finish(),
                 )
                 .with_height(16.)
@@ -3661,7 +3661,7 @@ impl UsageWidget {
         is_unlimited: bool,
         workspace_is_delinquent_due_to_payment_issue: bool,
         appearance: &Appearance,
-    ) -> Box<dyn cuteui::Element> {
+    ) -> Box<dyn panelui::Element> {
         let request_usage_details = Flex::column()
             .with_cross_axis_alignment(CrossAxisAlignment::End)
             .with_child(self.render_request_usage_count(
@@ -3891,8 +3891,8 @@ impl ActiveAIWidget {
     fn render_next_command_section(
         &self,
         view: &AISettingsPageView,
-        app: &cuteui::AppContext,
-    ) -> Box<dyn cuteui::Element> {
+        app: &panelui::AppContext,
+    ) -> Box<dyn panelui::Element> {
         let ai_settings = AISettings::as_ref(app);
         let is_toggleable = ai_settings.is_active_ai_enabled(app);
 
@@ -3919,8 +3919,8 @@ impl ActiveAIWidget {
     fn render_prompt_suggestions_section(
         &self,
         view: &AISettingsPageView,
-        app: &cuteui::AppContext,
-    ) -> Box<dyn cuteui::Element> {
+        app: &panelui::AppContext,
+    ) -> Box<dyn panelui::Element> {
         let ai_settings = AISettings::as_ref(app);
         let is_toggleable = ai_settings.is_active_ai_enabled(app);
         Flex::column()
@@ -3946,8 +3946,8 @@ impl ActiveAIWidget {
     fn render_suggested_code_banners_section(
         &self,
         view: &AISettingsPageView,
-        app: &cuteui::AppContext,
-    ) -> Box<dyn cuteui::Element> {
+        app: &panelui::AppContext,
+    ) -> Box<dyn panelui::Element> {
         let ai_settings = AISettings::as_ref(app);
         let is_toggleable = ai_settings.is_active_ai_enabled(app);
         Flex::column()
@@ -3973,8 +3973,8 @@ impl ActiveAIWidget {
     fn render_natural_language_autosuggestions_section(
         &self,
         view: &AISettingsPageView,
-        app: &cuteui::AppContext,
-    ) -> Box<dyn cuteui::Element> {
+        app: &panelui::AppContext,
+    ) -> Box<dyn panelui::Element> {
         let ai_settings = AISettings::as_ref(app);
         let is_toggleable = ai_settings.is_active_ai_enabled(app);
         Flex::column()
@@ -4000,8 +4000,8 @@ impl ActiveAIWidget {
     fn render_shared_block_title_generation_section(
         &self,
         view: &AISettingsPageView,
-        app: &cuteui::AppContext,
-    ) -> Box<dyn cuteui::Element> {
+        app: &panelui::AppContext,
+    ) -> Box<dyn panelui::Element> {
         let ai_settings = AISettings::as_ref(app);
         let is_toggleable = ai_settings.is_active_ai_enabled(app);
         Flex::column()
@@ -4027,8 +4027,8 @@ impl ActiveAIWidget {
     fn render_git_operations_autogen_section(
         &self,
         view: &AISettingsPageView,
-        app: &cuteui::AppContext,
-    ) -> Box<dyn cuteui::Element> {
+        app: &panelui::AppContext,
+    ) -> Box<dyn panelui::Element> {
         let ai_settings = AISettings::as_ref(app);
         let is_toggleable = ai_settings.is_active_ai_enabled(app);
         Flex::column()
@@ -4578,7 +4578,7 @@ impl AgentsWidget {
         dropdown_menu: &ViewHandle<Dropdown<AISettingsPageAction>>,
         ai_settings: &AISettings,
         appearance: &Appearance,
-        app: &cuteui::AppContext,
+        app: &panelui::AppContext,
     ) -> Box<dyn Element> {
         let header = Container::new(render_body_item_label_with_icon::<AISettingsPageAction>(
             header_text.into(),
@@ -4598,7 +4598,7 @@ impl AgentsWidget {
         let alert_icon = Container::new(
             ConstrainedBox::new(
                 Icon::AlertCircle
-                    .to_cuteui_icon(
+                    .to_panelui_icon(
                         appearance
                             .theme()
                             .sub_text_color(appearance.theme().surface_2()),
@@ -4676,7 +4676,7 @@ impl AgentsWidget {
         );
         render_ai_list(
             "Command denylist",
-            "Regular expressions to match commands that the Cute Agent should always ask permission to execute.",
+            "Regular expressions to match commands that the Panel Agent should always ask permission to execute.",
             list,
             view,
             ai_settings,
@@ -4711,7 +4711,7 @@ impl AgentsWidget {
 
         render_ai_list(
             "Command allowlist",
-            "Regular expressions to match commands that can be automatically executed by the Cute Agent.",
+            "Regular expressions to match commands that can be automatically executed by the Panel Agent.",
             list,
             view,
             ai_settings,
@@ -4813,7 +4813,7 @@ impl AgentsWidget {
             appearance,
             "Base model",
             Some(
-                "This model serves as the primary engine behind the Cute Agent. It powers most interactions and invokes other models for tasks like planning or code generation when necessary. Cute may automatically switch to alternate models based on model availability or for auxiliary tasks such as conversation summarization.",
+                "This model serves as the primary engine behind the Panel Agent. It powers most interactions and invokes other models for tasks like planning or code generation when necessary. Panel may automatically switch to alternate models based on model availability or for auxiliary tasks such as conversation summarization.",
             ),
             Some(show_in_prompt_checkbox),
             LocalOnlyIconState::Hidden,
@@ -4829,7 +4829,7 @@ impl AgentsWidget {
         view: &AISettingsPageView,
         ai_settings: &AISettings,
         appearance: &Appearance,
-        app: &cuteui::AppContext,
+        app: &panelui::AppContext,
     ) -> Box<dyn Element> {
         let code_settings = CodeSettings::as_ref(app);
         let toggle = render_ai_setting_toggle::<CodebaseContextEnabled>(
@@ -4844,7 +4844,7 @@ impl AgentsWidget {
 
         let codebase_context_description = vec![
             FormattedTextFragment::plain_text(
-                "Allow the Cute Agent to generate an outline of your codebase that can be used for context. No code is ever stored on our servers. ",
+                "Allow the Panel Agent to generate an outline of your codebase that can be used for context. No code is ever stored on our servers. ",
             ),
             FormattedTextFragment::hyperlink(
                 "Learn more",
@@ -4917,7 +4917,7 @@ impl AgentsWidget {
         let subtext = {
             let subtext_fragments = vec![
                 FormattedTextFragment::plain_text(
-                    "You haven't added any MCP servers yet. Once you do, you'll be able to control how much autonomy the Cute Agent has when interacting with them. ",
+                    "You haven't added any MCP servers yet. Once you do, you'll be able to control how much autonomy the Panel Agent has when interacting with them. ",
                 ),
                 FormattedTextFragment::hyperlink_action(
                     "Add a server",
@@ -4998,7 +4998,7 @@ impl AgentsWidget {
         {
             let allowlist = self.render_mcp_list(
                 "MCP allowlist",
-                "Allow the Cute Agent to call these MCP servers.",
+                "Allow the Panel Agent to call these MCP servers.",
                 &view.mcp_allowlist_dropdown,
                 BlocklistAIPermissions::as_ref(app).get_mcp_allowlist(app, None),
                 view.mcp_allowlist_mouse_state_handles.clone(),
@@ -5015,7 +5015,7 @@ impl AgentsWidget {
         {
             let denylist = self.render_mcp_list(
                 "MCP denylist",
-                "The Cute Agent will always ask for permission before calling any MCP servers on this list.",
+                "The Panel Agent will always ask for permission before calling any MCP servers on this list.",
                 &view.mcp_denylist_dropdown,
                 BlocklistAIPermissions::as_ref(app).get_mcp_denylist(app, None),
                 view.mcp_denylist_mouse_state_handles.clone(),
@@ -5193,8 +5193,8 @@ impl AIInputWidget {
         view: &AISettingsPageView,
         ai_settings: &AISettings,
         appearance: &Appearance,
-        app: &cuteui::AppContext,
-    ) -> Box<dyn cuteui::Element> {
+        app: &panelui::AppContext,
+    ) -> Box<dyn panelui::Element> {
         let is_toggleable = ai_settings.is_any_ai_enabled(app);
         let is_nld_enabled = *ai_settings.ai_autodetection_enabled_internal.value();
 
@@ -5224,7 +5224,7 @@ impl AIInputWidget {
                         FormattedTextFragment::plain_text("Encountered an incorrect detection? "),
                         FormattedTextFragment::hyperlink(
                             "Let us know",
-                            "https://cute-dev.typeform.com/to/offrTIpq",
+                            "https://panel-dev.typeform.com/to/offrTIpq",
                         ),
                     ]
                 });
@@ -5283,7 +5283,7 @@ impl AIInputWidget {
                     ),
                     FormattedTextFragment::hyperlink(
                         "Let us know",
-                        "https://cute-dev.typeform.com/to/offrTIpq",
+                        "https://panel-dev.typeform.com/to/offrTIpq",
                     ),
                 ]
             });
@@ -5387,7 +5387,7 @@ impl SettingsWidget for MCPServersWidget {
 
         let mcp_description = vec![
             FormattedTextFragment::plain_text(
-                "Add MCP servers to extend the Cute Agent's capabilities. \
+                "Add MCP servers to extend the Panel Agent's capabilities. \
             MCP servers expose data sources or tools to agents through a standardized interface, essentially acting like plugins. ",
             ),
             FormattedTextFragment::hyperlink(
@@ -5504,7 +5504,7 @@ impl AIFactWidget {
         view: &AISettingsPageView,
         ai_settings: &AISettings,
         appearance: &Appearance,
-        app: &cuteui::AppContext,
+        app: &panelui::AppContext,
     ) -> Box<dyn Element> {
         let toggle = render_ai_setting_toggle::<MemoryEnabled>(
             "Rules",
@@ -5518,7 +5518,7 @@ impl AIFactWidget {
 
         let rules_description = vec![
             FormattedTextFragment::plain_text(
-                "Rules help the Cute Agent follow your conventions, whether for codebases or specific workflows. ",
+                "Rules help the Panel Agent follow your conventions, whether for codebases or specific workflows. ",
             ),
             FormattedTextFragment::hyperlink(
                 "Learn more",
@@ -5555,7 +5555,7 @@ impl AIFactWidget {
         &self,
         view: &AISettingsPageView,
         ai_settings: &AISettings,
-        app: &cuteui::AppContext,
+        app: &panelui::AppContext,
     ) -> Box<dyn Element> {
         let toggle = render_ai_setting_toggle::<RuleSuggestionsEnabled>(
             "Suggested Rules",
@@ -5584,7 +5584,7 @@ impl SettingsWidget for AIFactWidget {
     type View = AISettingsPageView;
 
     fn search_terms(&self) -> &str {
-        "agent oz ai a.i. knowledge fact memory memories rules cute drive context workflows notebooks environment variables"
+        "agent oz ai a.i. knowledge fact memory memories rules panel drive context workflows notebooks environment variables"
     }
 
     fn should_render(&self, _app: &AppContext) -> bool {
@@ -5752,7 +5752,7 @@ impl SettingsWidget for OtherAIWidget {
         // TODO: OpenConversationLayoutPreference should not depend on local_fs, but it lives under the external editor settings
         // which does require local_fs. It was a mistake to put it there, but now we keep it there for backward compatibility.
         #[cfg(feature = "local_fs")]
-        if FeatureFlag::OpenCuteNewSettingsModes.is_enabled() {
+        if FeatureFlag::OpenPanelNewSettingsModes.is_enabled() {
             use crate::util::file::external_editor::settings::OpenConversationLayoutPreference;
 
             column.add_child(render_dropdown_item(
@@ -5806,7 +5806,7 @@ impl SettingsWidget for CLIAgentWidget {
 
         // The Coding Agents section is always enabled, independent of the
         // global AI toggle, because these settings control third-party coding
-        // agents (Claude Code, Codex, Gemini CLI) rather than Cute's own AI.
+        // agents (Claude Code, Codex, Gemini CLI) rather than Panel's own AI.
         let cli_agent_footer_toggle = render_ai_setting_toggle::<ShouldRenderCLIAgentToolbar>(
             "Show coding agent toolbar",
             AISettingsPageAction::ToggleCLIAgentToolbar,
@@ -5876,7 +5876,7 @@ impl SettingsWidget for CLIAgentWidget {
                         on_click_action: None,
                         secondary_text: None,
                         tooltip_override_text: Some(
-                            "Requires the Cute plugin for your coding agent".to_owned(),
+                            "Requires the Panel plugin for your coding agent".to_owned(),
                         ),
                     }),
                     LocalOnlyIconState::for_setting(
@@ -6102,7 +6102,7 @@ impl SettingsWidget for AgentAttributionWidget {
     type View = AISettingsPageView;
 
     fn search_terms(&self) -> &str {
-        "agent attribution commit pull request co-author author credit oz cute"
+        "agent attribution commit pull request co-author author credit oz panel"
     }
 
     fn render(
@@ -6279,7 +6279,7 @@ impl SettingsWidget for CloudAgentComputerUseWidget {
             )
             .with_child(toggle_row)
             .with_child(render_ai_setting_description(
-                "Enable computer use in cloud agent conversations started from the Cute app.",
+                "Enable computer use in cloud agent conversations started from the Panel app.",
                 !is_disabled,
                 app,
             ))
@@ -6480,7 +6480,7 @@ impl ApiKeysWidget {
         let appearance = Appearance::as_ref(app);
         let text_fragments = vec![
             FormattedTextFragment::plain_text(
-                "Use your own API keys from model providers for Cute Agent. You can also add custom endpoints to use third-party models. Custom endpoints must support the OpenAI-compatible Chat Completions API. API keys are stored only on your device, never on Cute's servers. They're used to make requests to your chosen model provider. Using auto models or models from providers you have not provided API keys for will consume Cute credits. ",
+                "Use your own API keys from model providers for Panel Agent. You can also add custom endpoints to use third-party models. Custom endpoints must support the OpenAI-compatible Chat Completions API. API keys are stored only on your device, never on Panel's servers. They're used to make requests to your chosen model provider. Using auto models or models from providers you have not provided API keys for will consume Panel credits. ",
             ),
             FormattedTextFragment::hyperlink("Learn more", CUSTOM_INFERENCE_LEARN_MORE_URL),
         ];
@@ -6507,7 +6507,7 @@ impl ApiKeysWidget {
         let icon = Container::new(
             ConstrainedBox::new(
                 Icon::Info
-                    .to_cuteui_icon(appearance.theme().active_ui_text_color())
+                    .to_panelui_icon(appearance.theme().active_ui_text_color())
                     .finish(),
             )
             .with_width(13.)
@@ -6520,9 +6520,9 @@ impl ApiKeysWidget {
             FormattedTextFragment::plain_text(
                 "By using BYOK or custom endpoints, you agree to use them only as permitted by ",
             ),
-            FormattedTextFragment::hyperlink("Cute's Terms of Service", CUSTOM_INFERENCE_TERMS_URL),
+            FormattedTextFragment::hyperlink("Panel's Terms of Service", CUSTOM_INFERENCE_TERMS_URL),
             FormattedTextFragment::plain_text(
-                ". BYOK and custom endpoints are intended for individual use and small teams. Companies or organizations with more than 10 employees should use Cute Business or Enterprise.",
+                ". BYOK and custom endpoints are intended for individual use and small teams. Companies or organizations with more than 10 employees should use Panel Business or Enterprise.",
             ),
         ])]);
         let tooltip_background = appearance.theme().tooltip_background();
@@ -6756,7 +6756,7 @@ impl SettingsWidget for ApiKeysWidget {
             }
         }
 
-        // Simplified: local version has no cute credit fallback toggle
+        // Simplified: local version has no panel credit fallback toggle
 
         // Simplified: local version has no upgrade CTA for BYOK
         // No upgrade links for local version
@@ -6766,9 +6766,9 @@ impl SettingsWidget for ApiKeysWidget {
 }
 
 mod styles {
-    use cute_core::ui::appearance::Appearance;
-    use cute_core::ui::theme::Fill;
-    use cuteui::{AppContext, SingletonEntity};
+    use panel_core::ui::appearance::Appearance;
+    use panel_core::ui::theme::Fill;
+    use panelui::{AppContext, SingletonEntity};
 
     // Apply a negative margin to the description text so it appears closer to the main
     // settings option text.

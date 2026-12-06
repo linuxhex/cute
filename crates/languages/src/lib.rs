@@ -7,8 +7,8 @@ use arborium::tree_sitter::{Language as ParserGrammar, Query};
 use lazy_static::lazy_static;
 use rust_embed::RustEmbed;
 use serde::{Deserialize, Serialize};
-use cute_editor::content::text::IndentUnit;
-use cute_util::standardized_path::StandardizedPath;
+use panel_editor::content::text::IndentUnit;
+use panel_util::standardized_path::StandardizedPath;
 
 #[derive(RustEmbed)]
 #[folder = "grammars"]

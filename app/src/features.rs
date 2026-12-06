@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
-use cute_core::channel::ChannelState;
-pub use cute_core::features::*;
+use panel_core::channel::ChannelState;
+pub use panel_core::features::*;
 
 /// Mark all features which should be enabled on the current channel as enabled.
 /// This sets global feature flag state and should never be called in a unit test.
@@ -96,8 +96,8 @@ fn enabled_features() -> HashSet<FeatureFlag> {
         FeatureFlag::AutoupdateUIRevamp,
         #[cfg(all(not(windows), feature = "kitty_images"))]
         FeatureFlag::KittyImages,
-        #[cfg(feature = "cute_packs")]
-        FeatureFlag::CutePacks,
+        #[cfg(feature = "panel_packs")]
+        FeatureFlag::PanelPacks,
         #[cfg(feature = "global_ai_analytics_banner")]
         FeatureFlag::GlobalAIAnalyticsBanner,
         #[cfg(feature = "global_ai_analytics_collection")]
@@ -290,8 +290,8 @@ fn enabled_features() -> HashSet<FeatureFlag> {
         FeatureFlag::AgentView,
         #[cfg(feature = "agent_view_block_context")]
         FeatureFlag::AgentViewBlockContext,
-        #[cfg(feature = "cute_managed_secrets")]
-        FeatureFlag::CuteManagedSecrets,
+        #[cfg(feature = "panel_managed_secrets")]
+        FeatureFlag::PanelManagedSecrets,
         #[cfg(feature = "v4a_file_diffs")]
         FeatureFlag::V4AFileDiffs,
         #[cfg(feature = "interactive_conversation_management_view")]
@@ -344,8 +344,8 @@ fn enabled_features() -> HashSet<FeatureFlag> {
         FeatureFlag::OzChangelogUpdates,
         #[cfg(feature = "bundled_skills")]
         FeatureFlag::BundledSkills,
-        #[cfg(feature = "open_cute_launch_modal")]
-        FeatureFlag::OpenCuteLaunchModal,
+        #[cfg(feature = "open_panel_launch_modal")]
+        FeatureFlag::OpenPanelLaunchModal,
         #[cfg(feature = "new_tab_styling")]
         FeatureFlag::NewTabStyling,
         #[cfg(feature = "skill_arguments")]
@@ -368,8 +368,8 @@ fn enabled_features() -> HashSet<FeatureFlag> {
         FeatureFlag::InlineMenuHeaders,
         #[cfg(feature = "directory_tab_colors")]
         FeatureFlag::DirectoryTabColors,
-        #[cfg(feature = "open_cute_new_settings_modes")]
-        FeatureFlag::OpenCuteNewSettingsModes,
+        #[cfg(feature = "open_panel_new_settings_modes")]
+        FeatureFlag::OpenPanelNewSettingsModes,
         #[cfg(feature = "hoa_code_review")]
         FeatureFlag::HoaCodeReview,
         #[cfg(feature = "vertical_tabs")]
@@ -390,8 +390,8 @@ fn enabled_features() -> HashSet<FeatureFlag> {
         FeatureFlag::CLIAgentRichInput,
         #[cfg(feature = "transfer_control_tool")]
         FeatureFlag::TransferControlTool,
-        #[cfg(feature = "cuteify_footer")]
-        FeatureFlag::CuteifyFooter,
+        #[cfg(feature = "panelify_footer")]
+        FeatureFlag::PanelifyFooter,
         #[cfg(feature = "solo_user_byok")]
         FeatureFlag::SoloUserByok,
         #[cfg(feature = "hoa_onboarding_flow")]

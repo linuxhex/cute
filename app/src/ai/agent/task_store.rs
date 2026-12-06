@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use cute_multi_agent_api as api;
+use panel_multi_agent_api as api;
 
 use super::task::helper::{MessageExt, ToolCallExt};
 use super::task::{Task, TaskId};

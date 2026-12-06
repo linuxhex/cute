@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use cuteui::{Entity, ModelContext};
+use panelui::{Entity, ModelContext};
 
 use crate::workspace::view::global_search::view::GlobalSearchEvent;
 use crate::workspace::view::global_search::SearchConfig;

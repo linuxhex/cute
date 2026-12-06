@@ -9,7 +9,7 @@ pub use auth_manager::AuthManager;
 pub use auth_state::AuthStateProvider;
 pub use user_uid::UserUid;
 
-// Cute: 本地版始终已登录，不需要登录/注册UI。
+// Panel: 本地版始终已登录，不需要登录/注册UI。
 // 以下为原 auth_view_modal / auth_override_warning_modal 中的类型 stub，
 // 仅保留被 auth_manager 等模块引用的类型定义。
 
@@ -26,10 +26,10 @@ pub enum AuthViewVariant {
 #[derive(Debug, Clone, Default)]
 pub struct AuthRedirectPayload;
 
-use cuteui::{AppContext, SingletonEntity};
+use panelui::{AppContext, SingletonEntity};
 
 pub fn init(app: &mut AppContext) {
-    // Cute: In skip_login mode, emit SkippedLogin AND AuthComplete so all
+    // Panel: In skip_login mode, emit SkippedLogin AND AuthComplete so all
     // subscribers initialize correctly. Some subscribers (root_view onboarding)
     // listen for SkippedLogin; others (LLMPreferences, HarnessAvailabilityModel,
     // TeamUpdateManager) listen for AuthComplete to trigger model refreshes.
@@ -41,5 +41,5 @@ pub fn init(app: &mut AppContext) {
     });
 }
 
-// Cute: 本地版始终已登录，不需要登出功能。
+// Panel: 本地版始终已登录，不需要登出功能。
 // maybe_log_out / log_out / remove_cloud_persisted_settings 已删除。

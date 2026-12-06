@@ -1,7 +1,7 @@
-//! Context chips built into Cute
+//! Context chips built into Panel
 
 use chrono::Local;
-use cute_util::path::user_friendly_path;
+use panel_util::path::user_friendly_path;
 
 use super::context_chip::{GeneratorContext, ShellCommand, ShellCommandGenerator};
 use super::ChipValue;
@@ -87,7 +87,7 @@ pub fn ssh_session(ctx: &GeneratorContext) -> Option<ChipValue> {
     if session.is_legacy_ssh_session()
         || matches!(
             session.session_type(),
-            crate::terminal::model::session::SessionType::CuteifiedRemote { .. }
+            crate::terminal::model::session::SessionType::PanelifiedRemote { .. }
         )
     {
         let user = session.user();

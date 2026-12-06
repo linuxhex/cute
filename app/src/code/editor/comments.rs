@@ -1,5 +1,5 @@
 use chrono::{DateTime, Local};
-use cuteui::{Entity, ModelContext};
+use panelui::{Entity, ModelContext};
 
 use crate::code::editor::line::EditorLineLocation;
 use crate::code_review::comments::{

@@ -1,10 +1,10 @@
 use std::ops::Range;
 
 use ai::diff_validation::DiffType;
-use cute_editor::render::element::VerticalExpansionBehavior;
-use cuteui::elements::new_scrollable::ScrollableAppearance;
-use cuteui::elements::ScrollbarWidth;
-use cuteui::{AppContext, View, ViewContext, ViewHandle};
+use panel_editor::render::element::VerticalExpansionBehavior;
+use panelui::elements::new_scrollable::ScrollableAppearance;
+use panelui::elements::ScrollbarWidth;
+use panelui::{AppContext, View, ViewContext, ViewHandle};
 
 use super::editor::scroll::ScrollWheelBehavior;
 use super::editor::view::CodeEditorView;

@@ -5,8 +5,8 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use cute_util::path::CleanPathResult;
-use cuteui::{AppContext, Entity, SingletonEntity};
+use panel_util::path::CleanPathResult;
+use panelui::{AppContext, Entity, SingletonEntity};
 use futures_lite::FutureExt;
 use fuzzy_match::FuzzyMatchResult;
 use instant::Instant;
@@ -26,7 +26,7 @@ const MAX_RESULTS: usize = 100;
 enum FileRanking {
     None,
     ChangedInGit,
-    OpenedInCute { timestamp: Instant },
+    OpenedInPanel { timestamp: Instant },
 }
 
 pub struct FileDataSource {
@@ -155,7 +155,7 @@ impl FileDataSource {
                         .as_ref()
                         .and_then(|of: &OpenedFilesInRepo| of.get(&item.path))
                     {
-                        file_ranking = FileRanking::OpenedInCute {
+                        file_ranking = FileRanking::OpenedInPanel {
                             timestamp: *last_opened_timestamp,
                         };
                     }

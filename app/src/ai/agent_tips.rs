@@ -3,9 +3,9 @@ use std::sync::LazyLock;
 use std::time::Duration;
 
 use ai::index::full_source_code_embedding::manager::CodebaseIndexManager;
-use cuteui::keymap::Keystroke;
-use cuteui::r#async::{SpawnedFutureHandle, Timer};
-use cuteui::{AppContext, Entity, ModelContext, SingletonEntity};
+use panelui::keymap::Keystroke;
+use panelui::r#async::{SpawnedFutureHandle, Timer};
+use panelui::{AppContext, Entity, ModelContext, SingletonEntity};
 use markdown_parser::FormattedTextFragment;
 
 use crate::ai::persisted_workspace::PersistedWorkspace;
@@ -67,7 +67,7 @@ pub trait AITip: Clone {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AgentTipKind {
     CodebaseContext,
-    CuteDrive,
+    PanelDrive,
     General,
     Mcp,
     SlashCommands,
@@ -99,7 +99,7 @@ static DEFAULT_TIPS: LazyLock<Vec<AgentTip>> = LazyLock::new(|| {
             kind: AgentTipKind::SlashCommands,
         },
         AgentTip {
-            description: "<keybinding> to open the Command Palette and access Cute actions and shortcuts.".to_string(),
+            description: "<keybinding> to open the Command Palette and access Panel actions and shortcuts.".to_string(),
             binding_name: Some(TOGGLE_COMMAND_PALETTE_KEYBINDING_NAME),
             action: Some(WorkspaceAction::OpenPalette {
                 mode: PaletteMode::Command,
@@ -110,10 +110,10 @@ static DEFAULT_TIPS: LazyLock<Vec<AgentTip>> = LazyLock::new(|| {
         },
         // AgentTip {
         //     description: "Store reusable workflows, notebooks, and prompts in your".to_string(),
-        //     link: Some("https://docs.cute.dev/knowledge-and-collaboration/cute-drive".to_string()),
+        //     link: Some("https://docs.panel.dev/knowledge-and-collaboration/panel-drive".to_string()),
         //     binding_name: None,
-        //     action: Some(WorkspaceAction::OpenCuteDrive),
-        //     kind: AgentTipKind::CuteDrive,
+        //     action: Some(WorkspaceAction::OpenPanelDrive),
+        //     kind: AgentTipKind::PanelDrive,
         // },
         AgentTip {
             description: "Enter a new prompt to redirect the agent while it's running.".to_string(),
@@ -122,7 +122,7 @@ static DEFAULT_TIPS: LazyLock<Vec<AgentTip>> = LazyLock::new(|| {
             kind: AgentTipKind::General,
         },
         AgentTip {
-            description: "`@` to add context from files, blocks, or Cute Drive objects to your prompt.".to_string(),
+            description: "`@` to add context from files, blocks, or Panel Drive objects to your prompt.".to_string(),
             binding_name: None,
             action: None,
             kind: AgentTipKind::Context,
@@ -197,7 +197,7 @@ static DEFAULT_TIPS: LazyLock<Vec<AgentTip>> = LazyLock::new(|| {
             description: "`/add-prompt` to create a reusable prompt for repeatable workflows.".to_string(),
             binding_name: None,
             action: None,
-            kind: AgentTipKind::CuteDrive,
+            kind: AgentTipKind::PanelDrive,
         },
         AgentTip {
             description: "`/add-rule` to create a global agent rule.".to_string(),
@@ -260,7 +260,7 @@ static DEFAULT_TIPS: LazyLock<Vec<AgentTip>> = LazyLock::new(|| {
             kind: AgentTipKind::Context,
         },
         AgentTip {
-            description: "Cutefy a remote SSH session to enable Oz inside that environment.".to_string(),
+            description: "Panelfy a remote SSH session to enable Oz inside that environment.".to_string(),
             binding_name: None,
             action: None,
             kind: AgentTipKind::General,
@@ -272,7 +272,7 @@ static DEFAULT_TIPS: LazyLock<Vec<AgentTip>> = LazyLock::new(|| {
             kind: AgentTipKind::General,
         },
         AgentTip {
-            description: "`/init` to generate a `CUTE.md` file and define project rules for the agent.".to_string(),
+            description: "`/init` to generate a `PANEL.md` file and define project rules for the agent.".to_string(),
             binding_name: None,
             action: None,
             kind: AgentTipKind::SlashCommands,
@@ -380,8 +380,8 @@ impl WorkspaceAction {
     pub fn display_text(&self) -> Option<String> {
         match self {
             WorkspaceAction::OpenPalette { .. } => Some("Open palette".to_string()),
-            // REMOVED: Cloud feature - OpenCuteDrive disabled in local version
-            // WorkspaceAction::OpenCuteDrive => Some("Cute Drive.".to_string()),
+            // REMOVED: Cloud feature - OpenPanelDrive disabled in local version
+            // WorkspaceAction::OpenPanelDrive => Some("Panel Drive.".to_string()),
             WorkspaceAction::ToggleRightPanel => Some("Show diff view".to_string()),
             _ => None,
         }

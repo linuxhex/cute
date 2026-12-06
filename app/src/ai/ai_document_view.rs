@@ -2,20 +2,20 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use cute_core::ui::icons;
-use cute_core::ui::icons::ICON_DIMENSIONS;
-use cute_core::ui::theme::Fill as ThemeFill;
-use cuteui::clipboard::ClipboardContent;
-use cuteui::elements::{
+use panel_core::ui::icons;
+use panel_core::ui::icons::ICON_DIMENSIONS;
+use panel_core::ui::theme::Fill as ThemeFill;
+use panelui::clipboard::ClipboardContent;
+use panelui::elements::{
     ChildAnchor, ChildView, ConstrainedBox, Container, CrossAxisAlignment, Flex, Hoverable,
     MainAxisAlignment, MainAxisSize, MouseStateHandle, OffsetPositioning, ParentElement,
     PositionedElementAnchor, PositionedElementOffsetBounds, SavePosition, Stack,
 };
-use cuteui::keymap::{EditableBinding, FixedBinding};
-use cuteui::text_layout::ClipConfig;
-use cuteui::ui_components::button::ButtonTooltipPosition;
-use cuteui::ui_components::components::UiComponent;
-use cuteui::{
+use panelui::keymap::{EditableBinding, FixedBinding};
+use panelui::text_layout::ClipConfig;
+use panelui::ui_components::button::ButtonTooltipPosition;
+use panelui::ui_components::components::UiComponent;
+use panelui::{
     id, AppContext, Element, Entity, EntityId, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle,
 };
@@ -78,7 +78,7 @@ pub fn init(app: &mut AppContext) {
 }
 
 #[cfg(feature = "local_fs")]
-use cute_util::path::LineAndColumnArg;
+use panel_util::path::LineAndColumnArg;
 
 #[cfg(feature = "local_fs")]
 use crate::code::editor_management::CodeSource;
@@ -96,7 +96,7 @@ pub enum AIDocumentAction {
     SelectVersion(AIDocumentVersion),
     Export,
     OpenVersionMenu,
-    CreateCuteDriveNotebook,
+    CreatePanelDriveNotebook,
     RevertToDocumentVersion,
     SendUpdatedPlan,
     CopyLink(String),
@@ -109,7 +109,7 @@ pub enum AIDocumentEvent {
     Pane(PaneEvent),
     CloseRequested,
     #[cfg(feature = "local_fs")]
-    OpenCodeInCute {
+    OpenCodeInPanel {
         source: CodeSource,
         layout: EditorLayout,
         line_col: Option<LineAndColumnArg>,
@@ -390,7 +390,7 @@ impl AIDocumentView {
             pane_config.refresh_pane_header_overflow_menu_items(ctx)
         });
 
-        // Create sync button mouse state (for Cute Drive syncing)
+        // Create sync button mouse state (for Panel Drive syncing)
         let sync_button_mouse_state = MouseStateHandle::default();
 
         // Create Update Agent button
@@ -593,7 +593,7 @@ impl AIDocumentView {
         self.pane_configuration.update(ctx, |pc, ctx| {
             pc.set_shareable_object(
                 server_id.map(|id| {
-                    ShareableObject::CuteDriveObject(CloudObjectTypeAndId::Notebook(
+                    ShareableObject::PanelDriveObject(CloudObjectTypeAndId::Notebook(
                         crate::server::ids::SyncId::ServerId(id),
                     ))
                 }),
@@ -658,7 +658,7 @@ impl AIDocumentView {
                 let appearance = Appearance::as_ref(app);
                 let ui_builder = appearance.ui_builder().clone();
                 let tooltip = ui_builder
-                    .tool_tip("Save and auto-sync this plan to your Cute Drive".to_string())
+                    .tool_tip("Save and auto-sync this plan to your Panel Drive".to_string())
                     .build()
                     .finish();
                 let sync_button_mouse_state = self.sync_button_mouse_state.clone();
@@ -674,7 +674,7 @@ impl AIDocumentView {
                 .on_click(|ctx, _, _| {
                     ctx.dispatch_typed_action(
                         PaneHeaderAction::<AIDocumentAction, AIDocumentAction>::CustomAction(
-                            AIDocumentAction::CreateCuteDriveNotebook,
+                            AIDocumentAction::CreatePanelDriveNotebook,
                         ),
                     )
                 })
@@ -689,7 +689,7 @@ impl AIDocumentView {
                         Container::new(
                             ConstrainedBox::new(
                                 Icon::RefreshCw04
-                                    .to_cuteui_icon(ThemeFill::Solid(color))
+                                    .to_panelui_icon(ThemeFill::Solid(color))
                                     .finish(),
                             )
                             .with_width(16.)
@@ -711,7 +711,7 @@ impl AIDocumentView {
                 let color = theme.nonactive_ui_detail().into_solid();
                 let ui_builder = appearance.ui_builder().clone();
                 let tooltip_text =
-                    "This plan is synced to your Cute Drive and will auto save any edits you make."
+                    "This plan is synced to your Panel Drive and will auto save any edits you make."
                         .to_string();
                 let synced_status_mouse_state = self.synced_status_mouse_state.clone();
                 Container::new(
@@ -720,7 +720,7 @@ impl AIDocumentView {
                             Hoverable::new(synced_status_mouse_state, move |state| {
                                 let icon = {
                                     let icon_elem = Icon::RefreshCw04
-                                        .to_cuteui_icon(ThemeFill::Solid(color))
+                                        .to_panelui_icon(ThemeFill::Solid(color))
                                         .finish();
                                     ConstrainedBox::new(icon_elem)
                                         .with_width(16.)
@@ -736,8 +736,8 @@ impl AIDocumentView {
                                         tooltip,
                                         OffsetPositioning::offset_from_parent(
                                             vec2f(0., 4.),
-                                            cuteui::elements::ParentOffsetBounds::WindowByPosition,
-                                            cuteui::elements::ParentAnchor::BottomRight,
+                                            panelui::elements::ParentOffsetBounds::WindowByPosition,
+                                            panelui::elements::ParentAnchor::BottomRight,
                                             ChildAnchor::TopRight,
                                         ),
                                     );
@@ -943,21 +943,21 @@ impl AIDocumentView {
             EditorViewEvent::OpenFile {
                 path,
                 line_and_column_num,
-                force_open_in_cute,
+                force_open_in_panel,
             } => {
                 use crate::util::file::external_editor::EditorSettings;
                 use crate::util::openable_file_type::{
                     is_supported_image_file, resolve_file_target,
                 };
 
-                if *force_open_in_cute {
+                if *force_open_in_panel {
                     let layout = *EditorSettings::as_ref(ctx).open_file_layout;
                     let source = CodeSource::Link {
                         path: path.clone(),
                         range_start: *line_and_column_num,
                         range_end: None,
                     };
-                    ctx.emit(AIDocumentEvent::OpenCodeInCute {
+                    ctx.emit(AIDocumentEvent::OpenCodeInPanel {
                         source,
                         layout,
                         line_col: *line_and_column_num,
@@ -986,7 +986,7 @@ impl AIDocumentView {
     }
 
     /// Bind the underlying editor model to the given window, enabling render/event processing.
-    pub fn bind_window(&self, window_id: cuteui::WindowId, ctx: &mut ViewContext<Self>) {
+    pub fn bind_window(&self, window_id: panelui::WindowId, ctx: &mut ViewContext<Self>) {
         self.editor.update(ctx, |editor_view, ctx| {
             editor_view
                 .model()
@@ -997,7 +997,7 @@ impl AIDocumentView {
     /// Export the current content as a markdown file.
     #[cfg(feature = "local_fs")]
     fn export(&self, ctx: &mut ViewContext<Self>) {
-        use cuteui::platform::SaveFilePickerConfiguration;
+        use panelui::platform::SaveFilePickerConfiguration;
 
         use crate::local_storage_types::export::safe_filename;
         let markdown = self.editor.as_ref(ctx).markdown_unescaped(ctx);
@@ -1055,7 +1055,7 @@ impl View for AIDocumentView {
         "AIDocumentView"
     }
 
-    fn render(&self, app: &AppContext) -> Box<dyn cuteui::Element> {
+    fn render(&self, app: &AppContext) -> Box<dyn panelui::Element> {
         let has_orchestration_config = AIDocumentModel::as_ref(app)
             .get_conversation_id_for_document_id(&self.document_id)
             .and_then(|cid| {
@@ -1087,7 +1087,7 @@ impl View for AIDocumentView {
             .with_padding_left(8.)
             .with_padding_right(8.)
             .finish();
-        content_column.add_child(cuteui::elements::Expanded::new(1.0, editor).finish());
+        content_column.add_child(panelui::elements::Expanded::new(1.0, editor).finish());
 
         let mut stack = Stack::new().with_child(content_column.finish());
 
@@ -1234,8 +1234,8 @@ impl TypedActionView for AIDocumentView {
                 self.update_header_buttons(ctx);
             }
             #[allow(unreachable_patterns)]
-            AIDocumentAction::CreateCuteDriveNotebook => {
-                // CreateCuteDriveNotebook variant disabled
+            AIDocumentAction::CreatePanelDriveNotebook => {
+                // CreatePanelDriveNotebook variant disabled
             }
             AIDocumentAction::AttachToActiveSession => {
                 ctx.emit(AIDocumentEvent::AttachPlanAsContext(self.document_id));
@@ -1279,9 +1279,9 @@ impl BackingView for AIDocumentView {
     ) -> Vec<MenuItem<Self::PaneHeaderOverflowMenuAction>> {
         let mut menu_items = vec![];
 
-        // Only show shareable link when the document is synced to Cute Drive
+        // Only show shareable link when the document is synced to Panel Drive
         if let Some(link) =
-            AIDocumentModel::as_ref(ctx).get_document_cute_drive_object_link(&self.document_id, ctx)
+            AIDocumentModel::as_ref(ctx).get_document_panel_drive_object_link(&self.document_id, ctx)
         {
             menu_items.push(
                 MenuItemFields::new("Copy link")

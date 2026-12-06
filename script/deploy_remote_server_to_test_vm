@@ -13,7 +13,7 @@
 #   Linux: install an x86_64 musl cross toolchain that includes gcc and g++
 #          (CI uses cross-tools/musl-cross) and sudo apt-get install sshpass
 #   rustup target add x86_64-unknown-linux-musl
-#   gcloud CLI authenticated for the cute-ssh-integration-testing project
+#   gcloud CLI authenticated for the panel-ssh-integration-testing project
 #
 # Usage:
 #   script/deploy_remote_server_to_test_vm
@@ -26,26 +26,26 @@ WORKSPACE_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 TARGET="x86_64-unknown-linux-musl"
 CARGO_PROFILE="dev-remote"
 FEATURES="crash_reporting,standalone,agent_mode_debug,remote_codebase_indexing"
-CUTE_BIN="integration"
+PANEL_BIN="integration"
 # The integration test runner uses Channel::Integration, which maps to
-# cli_command_name() = "oz-integration", remote_server_dir() = "~/.cute-dev/remote-server",
+# cli_command_name() = "oz-integration", remote_server_dir() = "~/.panel-dev/remote-server",
 # and remote_server_binary() = "oz-integration-${pinned_version}".
-# See crates/cute_core/src/channel/mod.rs, crates/remote_server/src/setup.rs,
+# See crates/panel_core/src/channel/mod.rs, crates/remote_server/src/setup.rs,
 # and crates/integration/src/bin/integration.rs.
 #
 # We intentionally build app/src/bin/integration.rs instead of the normal
 # Local-channel app binary. The Local-channel release bundle requires
-# cute-channel-config to generate local_config.json at compile time, but this CI
+# panel-channel-config to generate local_config.json at compile time, but this CI
 # path should not depend on private channel config. The Integration-channel
 # binary embeds a static non-secret config instead.
-REMOTE_DIR=".cute-dev/remote-server"
+REMOTE_DIR=".panel-dev/remote-server"
 
 # Dedicated remote-server test VM, configured similarly to the SSH integration
 # test VM but isolated from the general SSH integration suite.
 REMOTE_USERS=(bash zsh)
 REMOTE_HOST="ssh-remote-server-testing"
 REMOTE_PORT="22"
-PROXY_COMMAND="gcloud compute start-iap-tunnel ssh-remote-server-testing ${REMOTE_PORT} --listen-on-stdin --project=cute-ssh-integration-testing --zone=us-east4-b"
+PROXY_COMMAND="gcloud compute start-iap-tunnel ssh-remote-server-testing ${REMOTE_PORT} --listen-on-stdin --project=panel-ssh-integration-testing --zone=us-east4-b"
 
 # ── Helpers ───────────────────────────────────────────────────────
 
@@ -128,7 +128,7 @@ BINARY_NAME="oz-integration-$(app_version)"
 
 CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$WORKSPACE_ROOT/target}"
 OUTPUT_DIR="$CARGO_TARGET_DIR/$TARGET/$CARGO_PROFILE"
-BUILT_BINARY="$OUTPUT_DIR/$CUTE_BIN"
+BUILT_BINARY="$OUTPUT_DIR/$PANEL_BIN"
 
 echo "==> Building Integration-channel Oz CLI for $TARGET (profile=$CARGO_PROFILE)"
 
@@ -137,8 +137,8 @@ CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUSTFLAGS="-C symbol-mangling-version=v0"
 CC_x86_64_unknown_linux_musl="$MUSL_LINKER" \
 CXX_x86_64_unknown_linux_musl="$MUSL_CXX" \
   cargo build \
-    -p cute \
-    --bin "$CUTE_BIN" \
+    -p panel \
+    --bin "$PANEL_BIN" \
     --target "$TARGET" \
     --profile "$CARGO_PROFILE" \
     --features "$FEATURES"

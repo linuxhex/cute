@@ -1,9 +1,9 @@
 #!/bin/bash
 #
-# Bundle Cute application for distribution.
+# Bundle Panel application for distribution.
 #
-# THIS SCRIPT ONLY SUPPORTS THE 'CUTE' APPLICATION.
-# No other channels (cute, cute-local, etc.) are supported.
+# THIS SCRIPT ONLY SUPPORTS THE 'PANEL' APPLICATION.
+# No other channels (panel, panel-local, etc.) are supported.
 #
 
 set -e
@@ -30,7 +30,7 @@ cleanup_dmg_files() {
         find "$target_dir" -name "*.dmg" -type f -delete
         find "$target_dir" -name "rw.*.dmg" -type f -delete
     fi
-    hdiutil info | grep "/Volumes/Cute.*" | awk '{print $1}' | while read -r disk; do
+    hdiutil info | grep "/Volumes/Panel.*" | awk '{print $1}' | while read -r disk; do
         echo "Unmounting disk image: $disk"
         hdiutil detach "$disk" -force || true
     done
@@ -40,8 +40,8 @@ cleanup_dmg_files() {
 # 删掉中间 app bundle 与空的中间目录。产物已复制到 OUT_DIR，安全。
 cleanup_bundle_dirs() {
     if [ -n "${BUNDLE_DIR:-}" ] && [ -d "$BUNDLE_DIR" ]; then
-        rm -Rf "$BUNDLE_DIR/$CUTE_APP_NAME.app" 2>/dev/null || true
-        rmdir "$BUNDLE_DIR/dmg/$CUTE_BIN" "$BUNDLE_DIR/dmg" "$BUNDLE_DIR" 2>/dev/null || true
+        rm -Rf "$BUNDLE_DIR/$PANEL_APP_NAME.app" 2>/dev/null || true
+        rmdir "$BUNDLE_DIR/dmg/$PANEL_BIN" "$BUNDLE_DIR/dmg" "$BUNDLE_DIR" 2>/dev/null || true
     fi
 }
 
@@ -52,7 +52,7 @@ function relpath() {
 }
 
 # Defaults for command-line flags
-# Cute: 默认只编译本机架构，需要 universal 时传 --universal
+# Panel: 默认只编译本机架构，需要 universal 时传 --universal
 UNIVERSAL_BINARY=false
 BUILD_BINARY=true
 TARGET_ARCH=""
@@ -123,11 +123,11 @@ while (( "$#" )); do
 done
 eval set -- "$PARAMS"
 
-# Cute channel configuration
-CUTE_BIN="cute"
-BUNDLE_ID="dev.cute.Cute"
-CUTE_APP_NAME="Cute"
-CUTE_SCHEME_NAME="cute"
+# Panel channel configuration
+PANEL_BIN="panel"
+BUNDLE_ID="dev.panel.Panel"
+PANEL_APP_NAME="Panel"
+PANEL_SCHEME_NAME="panel"
 FEATURES="release_bundle,extern_plist,gui"
 
 if [[ $DEBUG = true ]]; then
@@ -145,7 +145,7 @@ fi
 # DMG 与 .app 只落在这里；构建中间产物在 BUNDLE_DIR，由脚本 EXIT trap 清理。
 # 不要再新增其他输出位置。
 OUT_DIR="target/$TARGET_PROFILE_DIR"
-DOCK_TILE_PLUGIN_DIR="target/$TARGET_PROFILE_DIR/CuteDockTilePlugin.docktileplugin"
+DOCK_TILE_PLUGIN_DIR="target/$TARGET_PROFILE_DIR/PanelDockTilePlugin.docktileplugin"
 
 # Default to aarch64 (Apple Silicon) only
 DEFAULT_TARGET="$ARM_TARGET"
@@ -155,17 +155,17 @@ if [[ $UNIVERSAL_BINARY = true ]]; then
     rustup target add "$ADDITIONAL_TARGET"
 fi
 
-DMG_DIR="$BUNDLE_DIR/dmg/$CUTE_BIN"
-DMG_NAME="$CUTE_APP_NAME.dmg"
+DMG_DIR="$BUNDLE_DIR/dmg/$PANEL_BIN"
+DMG_NAME="$PANEL_APP_NAME.dmg"
 
 mkdir -p "$OUT_DIR"
-rm -R "$OUT_DIR/$CUTE_APP_NAME.app" || echo "No old app to remove"
+rm -R "$OUT_DIR/$PANEL_APP_NAME.app" || echo "No old app to remove"
 rm -f "$OUT_DIR/$DMG_NAME" || echo "No old dmg to remove"
 # 清理历史散落的产物位置（旧版脚本曾输出到 bundle/osx 子目录）
-rm -Rf "target/$TARGET_PROFILE_DIR/bundle/osx/$CUTE_APP_NAME.app" 2>/dev/null || true
+rm -Rf "target/$TARGET_PROFILE_DIR/bundle/osx/$PANEL_APP_NAME.app" 2>/dev/null || true
 rm -Rf "target/$TARGET_PROFILE_DIR/bundle/osx/$DMG_NAME" 2>/dev/null || true
-# 清理仓库根目录残留的 create-dmg 中间产物（rw.*.Cute.dmg）
-rm -f "$WORKSPACE_ROOT_DIR"/rw.*.Cute.dmg 2>/dev/null || true
+# 清理仓库根目录残留的 create-dmg 中间产物（rw.*.Panel.dmg）
+rm -f "$WORKSPACE_ROOT_DIR"/rw.*.Panel.dmg 2>/dev/null || true
 
 ###########################
 ## Step 1: Build the app ##
@@ -177,15 +177,15 @@ if [[ $BUILD_BINARY != true ]]; then
 fi
 
 pushd app > /dev/null
-echo "Building and bundling $DEFAULT_TARGET for channel cute with profile $CARGO_PROFILE"
-cargo bundle --profile "$CARGO_PROFILE" --bin "$CUTE_BIN" --target "$DEFAULT_TARGET" --features "$FEATURES"
+echo "Building and bundling $DEFAULT_TARGET for channel panel with profile $CARGO_PROFILE"
+cargo bundle --profile "$CARGO_PROFILE" --bin "$PANEL_BIN" --target "$DEFAULT_TARGET" --features "$FEATURES"
 popd > /dev/null
 
 echo "Adding rpath to support mac frameworks"
-install_name_tool -add_rpath "@executable_path/../Frameworks" "$BUNDLE_DIR/$CUTE_APP_NAME.app/Contents/MacOS/$CUTE_BIN" 2>/dev/null || true
+install_name_tool -add_rpath "@executable_path/../Frameworks" "$BUNDLE_DIR/$PANEL_APP_NAME.app/Contents/MacOS/$PANEL_BIN" 2>/dev/null || true
 
-export CUTE_SCHEME_NAME
-export CUTE_PLIST_PATH="$BUNDLE_DIR/$CUTE_APP_NAME.app/Contents/Info.plist"
+export PANEL_SCHEME_NAME
+export PANEL_PLIST_PATH="$BUNDLE_DIR/$PANEL_APP_NAME.app/Contents/Info.plist"
 ./script/update_plist
 
 plutil -insert NSServices -xml "
@@ -194,7 +194,7 @@ plutil -insert NSServices -xml "
     <key>NSMenuItem</key>
     <dict>
       <key>default</key>
-      <string>New Cute Tab Here</string>
+      <string>New Panel Tab Here</string>
     </dict>
     <key>NSMessage</key>
     <string>openTab</string>
@@ -213,7 +213,7 @@ plutil -insert NSServices -xml "
     <key>NSMenuItem</key>
     <dict>
       <key>default</key>
-      <string>New Cute Window Here</string>
+      <string>New Panel Window Here</string>
     </dict>
     <key>NSMessage</key>
     <string>openWindow</string>
@@ -228,17 +228,17 @@ plutil -insert NSServices -xml "
       <string>public.plain-text</string>
     </array>
   </dict>
-</array>" "$BUNDLE_DIR"/$CUTE_APP_NAME.app/Contents/Info.plist
+</array>" "$BUNDLE_DIR"/$PANEL_APP_NAME.app/Contents/Info.plist
 
-plutil -insert SUPPORTS_CHAT_GPT_WORK_WITH_APPS -bool true "$BUNDLE_DIR"/$CUTE_APP_NAME.app/Contents/Info.plist
-plutil -insert LSBackgroundOnly -bool false "$BUNDLE_DIR"/$CUTE_APP_NAME.app/Contents/Info.plist
-plutil -insert SMAuthorizedClients -xml "<array><string>$BUNDLE_ID</string></array>" "$BUNDLE_DIR"/$CUTE_APP_NAME.app/Contents/Info.plist
+plutil -insert SUPPORTS_CHAT_GPT_WORK_WITH_APPS -bool true "$BUNDLE_DIR"/$PANEL_APP_NAME.app/Contents/Info.plist
+plutil -insert LSBackgroundOnly -bool false "$BUNDLE_DIR"/$PANEL_APP_NAME.app/Contents/Info.plist
+plutil -insert SMAuthorizedClients -xml "<array><string>$BUNDLE_ID</string></array>" "$BUNDLE_DIR"/$PANEL_APP_NAME.app/Contents/Info.plist
 
 if [[ $UNIVERSAL_BINARY = true ]]; then
     if [[ $BUILD_BINARY = true ]]; then
         echo "Building $ADDITIONAL_TARGET to include in universal binary"
         pushd app > /dev/null
-        cargo build --profile "$CARGO_PROFILE" --bin "$CUTE_BIN" --target "$ADDITIONAL_TARGET" --features "$FEATURES"
+        cargo build --profile "$CARGO_PROFILE" --bin "$PANEL_BIN" --target "$ADDITIONAL_TARGET" --features "$FEATURES"
         popd > /dev/null
     else
         echo "Skipping build of $ADDITIONAL_TARGET due to --skip-build flag"
@@ -247,48 +247,48 @@ if [[ $UNIVERSAL_BINARY = true ]]; then
     tmp_bundle_dir=$(mktemp -d -t ci-XXXXXXXXXX)
 
     echo "Adding rpath to both binaries for universal executable"
-    install_name_tool -add_rpath "@executable_path/../Frameworks" "target/$INTEL_TARGET/$TARGET_PROFILE_DIR/$CUTE_BIN" 2>/dev/null || true
-    install_name_tool -add_rpath "@executable_path/../Frameworks"  "target/$ARM_TARGET/$TARGET_PROFILE_DIR/$CUTE_BIN" 2>/dev/null || true
+    install_name_tool -add_rpath "@executable_path/../Frameworks" "target/$INTEL_TARGET/$TARGET_PROFILE_DIR/$PANEL_BIN" 2>/dev/null || true
+    install_name_tool -add_rpath "@executable_path/../Frameworks"  "target/$ARM_TARGET/$TARGET_PROFILE_DIR/$PANEL_BIN" 2>/dev/null || true
 
     echo "Building universal binary using lipo."
-    lipo -create -output "$tmp_bundle_dir/$CUTE_BIN" \
-        "target/$INTEL_TARGET/$TARGET_PROFILE_DIR/$CUTE_BIN" \
-        "target/$ARM_TARGET/$TARGET_PROFILE_DIR/$CUTE_BIN"
+    lipo -create -output "$tmp_bundle_dir/$PANEL_BIN" \
+        "target/$INTEL_TARGET/$TARGET_PROFILE_DIR/$PANEL_BIN" \
+        "target/$ARM_TARGET/$TARGET_PROFILE_DIR/$PANEL_BIN"
 
-    INTEL_DSYM_NAME=$(basename "$(realpath target/$INTEL_TARGET/$TARGET_PROFILE_DIR/$CUTE_BIN.dSYM)" .dSYM)
-    INTEL_DSYM_PATH="target/$INTEL_TARGET/$TARGET_PROFILE_DIR/$CUTE_BIN.dSYM/Contents/Resources/DWARF/$INTEL_DSYM_NAME"
-    ARM_DSYM_NAME=$(basename "$(realpath target/$ARM_TARGET/$TARGET_PROFILE_DIR/$CUTE_BIN.dSYM)" .dSYM)
-    ARM_DSYM_PATH="target/$ARM_TARGET/$TARGET_PROFILE_DIR/$CUTE_BIN.dSYM/Contents/Resources/DWARF/$ARM_DSYM_NAME"
+    INTEL_DSYM_NAME=$(basename "$(realpath target/$INTEL_TARGET/$TARGET_PROFILE_DIR/$PANEL_BIN.dSYM)" .dSYM)
+    INTEL_DSYM_PATH="target/$INTEL_TARGET/$TARGET_PROFILE_DIR/$PANEL_BIN.dSYM/Contents/Resources/DWARF/$INTEL_DSYM_NAME"
+    ARM_DSYM_NAME=$(basename "$(realpath target/$ARM_TARGET/$TARGET_PROFILE_DIR/$PANEL_BIN.dSYM)" .dSYM)
+    ARM_DSYM_PATH="target/$ARM_TARGET/$TARGET_PROFILE_DIR/$PANEL_BIN.dSYM/Contents/Resources/DWARF/$ARM_DSYM_NAME"
     if [[ -e "$INTEL_DSYM_PATH" && -e "$ARM_DSYM_PATH" ]]; then
-      echo "Building universal binary .dSYM using lipo and storing in $OUT_DIR/$CUTE_BIN.dSYM"
-      lipo -create -output "$OUT_DIR/$CUTE_BIN.dSYM" "${INTEL_DSYM_PATH}" "${ARM_DSYM_PATH}"
+      echo "Building universal binary .dSYM using lipo and storing in $OUT_DIR/$PANEL_BIN.dSYM"
+      lipo -create -output "$OUT_DIR/$PANEL_BIN.dSYM" "${INTEL_DSYM_PATH}" "${ARM_DSYM_PATH}"
     fi
 
     echo "Storing result in $BUNDLE_DIR, replacing $DEFAULT_TARGET binary with fat binary."
-    mv "$tmp_bundle_dir/$CUTE_BIN" "$BUNDLE_DIR/$CUTE_APP_NAME.app/Contents/MacOS"
-elif [[ -n "$TARGET_ARCH" && -e "target/$DEFAULT_TARGET/$TARGET_PROFILE_DIR/$CUTE_BIN.dSYM" ]]; then
-  echo "Copying .dSYM into $OUT_DIR/$CUTE_BIN.dSYM"
-  cp -HR "target/$DEFAULT_TARGET/$TARGET_PROFILE_DIR/$CUTE_BIN.dSYM" "$OUT_DIR/"
+    mv "$tmp_bundle_dir/$PANEL_BIN" "$BUNDLE_DIR/$PANEL_APP_NAME.app/Contents/MacOS"
+elif [[ -n "$TARGET_ARCH" && -e "target/$DEFAULT_TARGET/$TARGET_PROFILE_DIR/$PANEL_BIN.dSYM" ]]; then
+  echo "Copying .dSYM into $OUT_DIR/$PANEL_BIN.dSYM"
+  cp -HR "target/$DEFAULT_TARGET/$TARGET_PROFILE_DIR/$PANEL_BIN.dSYM" "$OUT_DIR/"
 fi
 
 echo "Creating PlugIns directory and copying pre-built DockTilePlugin..."
-mkdir -p "$BUNDLE_DIR/$CUTE_APP_NAME.app/Contents/PlugIns"
-cp -R "$DOCK_TILE_PLUGIN_DIR" "$BUNDLE_DIR/$CUTE_APP_NAME.app/Contents/PlugIns/"
+mkdir -p "$BUNDLE_DIR/$PANEL_APP_NAME.app/Contents/PlugIns"
+cp -R "$DOCK_TILE_PLUGIN_DIR" "$BUNDLE_DIR/$PANEL_APP_NAME.app/Contents/PlugIns/"
 
 echo "Updating plist with dock tile plugin entries"
-plutil -insert NSDockTilePlugIn -string "CuteDockTilePlugin.docktileplugin" "$BUNDLE_DIR"/$CUTE_APP_NAME.app/Contents/Info.plist
-plutil -insert MainAppBundleIdentifier -string "$BUNDLE_ID" "$BUNDLE_DIR"/$CUTE_APP_NAME.app/Contents/PlugIns/CuteDockTilePlugin.docktileplugin/Contents/Info.plist
+plutil -insert NSDockTilePlugIn -string "PanelDockTilePlugin.docktileplugin" "$BUNDLE_DIR"/$PANEL_APP_NAME.app/Contents/Info.plist
+plutil -insert MainAppBundleIdentifier -string "$BUNDLE_ID" "$BUNDLE_DIR"/$PANEL_APP_NAME.app/Contents/PlugIns/PanelDockTilePlugin.docktileplugin/Contents/Info.plist
 
-BUNDLED_RESOURCES_DIR="$BUNDLE_DIR/$CUTE_APP_NAME.app/Contents/Resources"
+BUNDLED_RESOURCES_DIR="$BUNDLE_DIR/$PANEL_APP_NAME.app/Contents/Resources"
 echo "Preparing bundled resources..."
-"$WORKSPACE_ROOT_DIR/script/prepare_bundled_resources" "$BUNDLED_RESOURCES_DIR" "cute" "$CARGO_PROFILE"
+"$WORKSPACE_ROOT_DIR/script/prepare_bundled_resources" "$BUNDLED_RESOURCES_DIR" "panel" "$CARGO_PROFILE"
 
 REPO_ROOT="$WORKSPACE_ROOT_DIR"
-# shellcheck source=script/cute_icon.sh
-source "$WORKSPACE_ROOT_DIR/script/cute_icon.sh"
-apply_cute_app_icon "$BUNDLE_DIR/$CUTE_APP_NAME.app"
+# shellcheck source=script/panel_icon.sh
+source "$WORKSPACE_ROOT_DIR/script/panel_icon.sh"
+apply_panel_app_icon "$BUNDLE_DIR/$PANEL_APP_NAME.app"
 
-CLI_SCRIPT_PATH="$BUNDLED_RESOURCES_DIR/bin/cute"
+CLI_SCRIPT_PATH="$BUNDLED_RESOURCES_DIR/bin/panel"
 
 echo "Creating Resources/bin directory and CLI wrapper script..."
 mkdir -p "$BUNDLED_RESOURCES_DIR/bin"
@@ -296,12 +296,12 @@ mkdir -p "$BUNDLED_RESOURCES_DIR/bin"
 cat > "$CLI_SCRIPT_PATH" << 'EOF'
 #!/bin/bash
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-exec -a "$0" "$script_dir/../../MacOS/cute" "$@"
+exec -a "$0" "$script_dir/../../MacOS/panel" "$@"
 EOF
 
 chmod +x "$CLI_SCRIPT_PATH"
 
-BINARY_PATH="target/$DEFAULT_TARGET/$TARGET_PROFILE_DIR/$CUTE_BIN"
+BINARY_PATH="target/$DEFAULT_TARGET/$TARGET_PROFILE_DIR/$PANEL_BIN"
 DMG_PATH="$OUT_DIR/$DMG_NAME"
 
 ##############################
@@ -316,29 +316,29 @@ if [[ $SELFSIGN = true ]]; then
   else
     echo "Found Apple Development certificate"
   fi
-  echo "Self-signing $BUNDLE_DIR/$CUTE_APP_NAME.app with ${SIGNING_CERT}..."
-  codesign --force --deep --options runtime --sign "$SIGNING_CERT" "$BUNDLE_DIR/$CUTE_APP_NAME.app" --entitlements script/Debug-Entitlements.plist
+  echo "Self-signing $BUNDLE_DIR/$PANEL_APP_NAME.app with ${SIGNING_CERT}..."
+  codesign --force --deep --options runtime --sign "$SIGNING_CERT" "$BUNDLE_DIR/$PANEL_APP_NAME.app" --entitlements script/Debug-Entitlements.plist
 fi
 
 ########################
 ## Step 3: Create DMG ##
 ########################
 
-function create_cute_dmg() {
+function create_panel_dmg() {
   echo "Creating $DMG_DIR/$DMG_NAME..."
   rm "$DMG_DIR/$DMG_NAME" || true
   local source_folder="$1"
 
   local args=(
-    --volname Cute
-    --volicon "$WORKSPACE_ROOT_DIR/app/channels/cute/icon/Cute.icns"
+    --volname Panel
+    --volicon "$WORKSPACE_ROOT_DIR/app/channels/panel/icon/Panel.icns"
     --no-internet-enable
-    --background app/assets/resources/mac/cute_install_image.png
+    --background app/assets/resources/mac/panel_install_image.png
     --icon-size 128
     --window-size 700 500
     --format UDZO
     --app-drop-link 550 250
-    --icon "$CUTE_APP_NAME.app" 150 250
+    --icon "$PANEL_APP_NAME.app" 150 250
     --filesystem APFS
   )
 
@@ -365,14 +365,14 @@ mkdir -p "$DMG_DIR"
 echo "Cleaning up any existing DMG files before creating new ones..."
 cleanup_dmg_files "$DMG_DIR"
 
-create_cute_dmg "$BUNDLE_DIR"
+create_panel_dmg "$BUNDLE_DIR"
 
 #######################################
 ## Step 4: Copy and output artifacts ##
 #######################################
 
 echo "Copying dmg and app to $OUT_DIR"
-cp -R "$BUNDLE_DIR/$CUTE_APP_NAME.app" "$OUT_DIR"
+cp -R "$BUNDLE_DIR/$PANEL_APP_NAME.app" "$OUT_DIR"
 cp "$DMG_DIR/$DMG_NAME" "$OUT_DIR/$DMG_NAME"
 
 if [ "${GITHUB_ACTIONS}" == "true" ]; then

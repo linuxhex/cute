@@ -2,18 +2,18 @@ use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use cute_core::features::FeatureFlag;
-use cute_core::ui::appearance::AppearanceEvent;
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::Icon;
-use cuteui::elements::{
+use panel_core::features::FeatureFlag;
+use panel_core::ui::appearance::AppearanceEvent;
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::Icon;
+use panelui::elements::{
     Align, Border, ChildView, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment,
     Expanded, Fill, Flex, FormattedTextElement, HighlightedHyperlink, MainAxisAlignment,
     MainAxisSize, ParentElement, Radius, Text,
 };
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::ui_components::switch::SwitchStateHandle;
-use cuteui::{
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::ui_components::switch::SwitchStateHandle;
+use panelui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
 use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
@@ -67,7 +67,7 @@ use crate::workspace::Workspace;
 use crate::ToastStack;
 use crate::UserWorkspaces;
 
-const DESCRIPTION_TEXT: &str = "Add MCP servers to extend the Cute Agent's capabilities. MCP servers expose data sources or tools to agents through a standardized interface, essentially acting like plugins. Add a custom server, or use the presets to get started with popular servers. You can also find team servers that have been shared with you here. ";
+const DESCRIPTION_TEXT: &str = "Add MCP servers to extend the Panel Agent's capabilities. MCP servers expose data sources or tools to agents through a standardized interface, essentially acting like plugins. Add a custom server, or use the presets to get started with popular servers. You can also find team servers that have been shared with you here. ";
 
 #[derive(Debug, Clone)]
 pub enum MCPServersListPageViewEvent {
@@ -268,8 +268,8 @@ impl MCPServersListPageView {
                 folder_id: _,
             } if matches!(
                 object_type,
-                cute_server_client::cloud_object::GenericStringObjectFormat::Json(
-                    cute_server_client::cloud_object::JsonObjectType::MCPServer
+                panel_server_client::cloud_object::GenericStringObjectFormat::Json(
+                    panel_server_client::cloud_object::JsonObjectType::MCPServer
                 )
             ) =>
             {
@@ -1226,8 +1226,8 @@ impl MCPServersListPageView {
                         .current_team()
                         .map(|team| team.name.clone());
                     let shared_by_text = match team_name {
-                        Some(name) => format!("Shared by Cute and {name}"),
-                        None => "Shared by Cute and from other devices".to_string(),
+                        Some(name) => format!("Shared by Panel and {name}"),
+                        None => "Shared by Panel and from other devices".to_string(),
                     };
 
                     page.add_child(self.render_server_cards_section(
@@ -1238,7 +1238,7 @@ impl MCPServersListPageView {
                     ));
                 } else if !filtered_gallery_cards.is_empty() {
                     page.add_child(self.render_server_cards_section(
-                        "Shared from Cute",
+                        "Shared from Panel",
                         &filtered_gallery_cards,
                         appearance,
                         app,
@@ -1498,10 +1498,10 @@ impl MCPServersListPageView {
             }
         }
 
-        // If the path is the Cute data directory (e.g. ~/.cute or ~/.cute_dev), set the text to
-        // "global". The Cute provider stores its data directory as the root path rather than the
+        // If the path is the Panel data directory (e.g. ~/.panel or ~/.panel_dev), set the text to
+        // "global". The Panel provider stores its data directory as the root path rather than the
         // home directory, unlike other providers that store the home directory directly.
-        if root_path == &crate::cute_managed_paths_watcher::cute_data_dir() {
+        if root_path == &crate::panel_managed_paths_watcher::panel_data_dir() {
             return Some("global".to_string());
         }
 

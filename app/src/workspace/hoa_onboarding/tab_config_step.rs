@@ -1,11 +1,11 @@
 use std::path::Path;
 
-use cuteui::elements::{
+use panelui::elements::{
     Container, CrossAxisAlignment, Flex, MouseStateHandle, ParentElement, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::geometry::vector::Vector2F;
-use cuteui::{Element, EventContext};
+use panelui::fonts::{Properties, Weight};
+use panelui::geometry::vector::Vector2F;
+use panelui::{Element, EventContext};
 
 use crate::appearance::Appearance;
 use crate::tab_configs::session_config::SessionType;

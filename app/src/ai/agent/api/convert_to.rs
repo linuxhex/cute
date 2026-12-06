@@ -2,7 +2,7 @@
 
 use ai::agent::convert::ConvertToAPITypeError;
 use chrono::{DateTime, Local};
-use cute_multi_agent_api as api;
+use panel_multi_agent_api as api;
 
 use crate::ai::agent::{
     AIAgentActionResult, AIAgentActionResultType, AIAgentAttachment, DriveObjectPayload,
@@ -86,15 +86,15 @@ impl From<PassiveSuggestionTrigger> for api::request::input::generate_passive_su
     }
 }
 
-impl From<UserQueryMode> for cute_multi_agent_api::UserQueryMode {
+impl From<UserQueryMode> for panel_multi_agent_api::UserQueryMode {
     fn from(value: UserQueryMode) -> Self {
         match value {
-            UserQueryMode::Normal => cute_multi_agent_api::UserQueryMode { r#type: None },
-            UserQueryMode::Plan => cute_multi_agent_api::UserQueryMode {
-                r#type: Some(cute_multi_agent_api::user_query_mode::Type::Plan(())),
+            UserQueryMode::Normal => panel_multi_agent_api::UserQueryMode { r#type: None },
+            UserQueryMode::Plan => panel_multi_agent_api::UserQueryMode {
+                r#type: Some(panel_multi_agent_api::user_query_mode::Type::Plan(())),
             },
-            UserQueryMode::Orchestrate => cute_multi_agent_api::UserQueryMode {
-                r#type: Some(cute_multi_agent_api::user_query_mode::Type::Orchestrate(())),
+            UserQueryMode::Orchestrate => panel_multi_agent_api::UserQueryMode {
+                r#type: Some(panel_multi_agent_api::user_query_mode::Type::Orchestrate(())),
             },
         }
     }
@@ -254,16 +254,16 @@ impl TryFrom<AIAgentActionResult> for api::request::input::user_inputs::user_inp
                 Some(suggest_prompt_result.try_into()?)
             }
             AIAgentActionResultType::OpenCodeReview => Some(
-                cute_multi_agent_api::request::input::tool_call_result::Result::OpenCodeReview(
-                    cute_multi_agent_api::OpenCodeReviewResult {},
+                panel_multi_agent_api::request::input::tool_call_result::Result::OpenCodeReview(
+                    panel_multi_agent_api::OpenCodeReviewResult {},
                 ),
             ),
             AIAgentActionResultType::InsertReviewComments(insert_review_comments_result) => {
                 Some(insert_review_comments_result.try_into()?)
             }
             AIAgentActionResultType::InitProject => Some(
-                cute_multi_agent_api::request::input::tool_call_result::Result::InitProject(
-                    cute_multi_agent_api::InitProjectResult {},
+                panel_multi_agent_api::request::input::tool_call_result::Result::InitProject(
+                    panel_multi_agent_api::InitProjectResult {},
                 ),
             ),
             AIAgentActionResultType::ReadDocuments(read_documents_result) => {

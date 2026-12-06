@@ -5,7 +5,7 @@ use async_channel::{Receiver, Sender};
 use async_trait::async_trait;
 use futures::io::BufReader;
 use futures::{AsyncRead, AsyncWrite};
-use cuteui::r#async::executor::{Background, BackgroundTask};
+use panelui::r#async::executor::{Background, BackgroundTask};
 
 use super::protocol::{
     receive_message, send_message, ConnectionAddress, ProtocolError, Request, Response,

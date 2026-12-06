@@ -1,10 +1,10 @@
 use std::fmt;
 use std::ops::{Index, IndexMut};
 
-use cuteui::color::ColorU;
+use panelui::color::ColorU;
 
 use crate::terminal::model::ansi::color_index;
-use crate::themes::theme::{AnsiColors, CuteTheme};
+use crate::themes::theme::{AnsiColors, PanelTheme};
 
 pub const COUNT: usize = 269;
 
@@ -43,8 +43,8 @@ impl Colors {
     }
 }
 
-impl From<CuteTheme> for Colors {
-    fn from(theme: CuteTheme) -> Self {
+impl From<PanelTheme> for Colors {
+    fn from(theme: PanelTheme) -> Self {
         let colors = theme.terminal_colors();
         Colors::new(
             PrimaryColors::new(

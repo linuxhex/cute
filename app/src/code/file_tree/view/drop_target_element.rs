@@ -1,10 +1,10 @@
 use std::any::Any;
 
-use cuteui::elements::Point;
-use cuteui::event::DispatchedEvent;
-use cuteui::geometry::rect::RectF;
-use cuteui::geometry::vector::Vector2F;
-use cuteui::{
+use panelui::elements::Point;
+use panelui::event::DispatchedEvent;
+use panelui::geometry::rect::RectF;
+use panelui::geometry::vector::Vector2F;
+use panelui::{
     AfterLayoutContext, AppContext, Element, Event, EventContext, LayoutContext, PaintContext,
     SizeConstraint,
 };

@@ -92,5 +92,5 @@ cargo run --bin dev --features openbot
 
 遇到问题？查看日志：
 ```bash
-tail -f ~/Library/Logs/cute.log | grep -i bot
+tail -f ~/Library/Logs/panel.log | grep -i bot
 ```

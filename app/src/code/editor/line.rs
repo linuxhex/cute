@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use cute_editor::render::model::{LineCount, RenderLineLocation};
+use panel_editor::render::model::{LineCount, RenderLineLocation};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EditorLineLocation {

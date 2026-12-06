@@ -1,18 +1,18 @@
 use std::collections::HashMap;
 
-use cute_core::ui::theme::color::internal_colors;
-use cuteui::elements::{
+use panel_core::ui::theme::color::internal_colors;
+use panelui::elements::{
     Align, Border, ClippedScrollStateHandle, ClippedScrollable, ConstrainedBox, Container,
     CornerRadius, CrossAxisAlignment, DispatchEventResult, Empty, EventHandler, Fill, Flex,
     Hoverable, MouseState, MouseStateHandle, ParentElement, Radius, SavePosition, ScrollbarWidth,
     Shrinkable, Text, Wrap,
 };
-use cuteui::fonts::Weight;
-use cuteui::keymap::{DescriptionContext, Keystroke, Trigger};
-use cuteui::presenter::ChildView;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::units::Pixels;
-use cuteui::{
+use panelui::fonts::Weight;
+use panelui::keymap::{DescriptionContext, Keystroke, Trigger};
+use panelui::presenter::ChildView;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::units::Pixels;
+use panelui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
 use itertools::Itertools;
@@ -362,7 +362,7 @@ impl KeybindingRow {
                                 .with_margin_right(CLEAR_CANCEL_BUTTONS_SPACING)
                                 .finish(),
                         )
-                        .with_cross_axis_alignment(cuteui::elements::CrossAxisAlignment::Center)
+                        .with_cross_axis_alignment(panelui::elements::CrossAxisAlignment::Center)
                         .finish(),
                 )
                 .finish(),
@@ -594,7 +594,7 @@ impl KeybindingsView {
 
             self.conflict_map.update(&row.binding.trigger, None);
 
-            // Persist the keybinding into the `.cute` directory so that it will last beyond
+            // Persist the keybinding into the `.panel` directory so that it will last beyond
             // this session
             write_custom_keybinding(row.binding.name.clone(), UserDefinedKeybinding::Removed);
             update_binding_list(&row.binding.name, None, &mut self.bindings);

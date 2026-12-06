@@ -1,4 +1,4 @@
-//! Repository metadata utilities for Cute.
+//! Repository metadata utilities for Panel.
 //!
 //! This crate provides utilities for managing repository metadata, including file trees,
 //! gitignore processing, and filesystem watching capabilities.s
@@ -6,9 +6,9 @@ use std::borrow::Borrow;
 use std::path::{Path, PathBuf};
 
 use thiserror::Error;
-use cute_util::standardized_path::StandardizedPath;
+use panel_util::standardized_path::StandardizedPath;
 #[cfg(not(target_family = "wasm"))]
-use cuteui::SingletonEntity;
+use panelui::SingletonEntity;
 
 /// Errors that can occur when working with repository metadata.
 #[derive(Error, Debug)]
@@ -49,8 +49,8 @@ pub use repository::Repository;
 pub use watcher::{DirectoryWatcher, RepositoryUpdate, TargetFile};
 
 #[cfg(not(target_family = "wasm"))]
-pub fn is_in_repo(path: &str, app: &cuteui::AppContext) -> bool {
-    use cute_util::local_or_remote_path::LocalOrRemotePath;
+pub fn is_in_repo(path: &str, app: &panelui::AppContext) -> bool {
+    use panel_util::local_or_remote_path::LocalOrRemotePath;
 
     use crate::repositories::DetectedRepositories;
 
@@ -60,7 +60,7 @@ pub fn is_in_repo(path: &str, app: &cuteui::AppContext) -> bool {
 }
 
 #[cfg(target_family = "wasm")]
-pub fn is_in_repo(_path: &str, _app: &cuteui::AppContext) -> bool {
+pub fn is_in_repo(_path: &str, _app: &panelui::AppContext) -> bool {
     false
 }
 pub use file_tree_store::FileTreeEntry;

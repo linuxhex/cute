@@ -1,13 +1,13 @@
-use cute_core::ui::theme::phenomenon::PhenomenonStyle;
-use cute_core::ui::theme::Fill;
-use cuteui::assets::asset_cache::AssetSource;
-use cuteui::elements::{
+use panel_core::ui::theme::phenomenon::PhenomenonStyle;
+use panel_core::ui::theme::Fill;
+use panelui::assets::asset_cache::AssetSource;
+use panelui::elements::{
     CacheOption, ChildAnchor, ChildView, ConstrainedBox, Container, CornerRadius,
     CrossAxisAlignment, Expanded, Flex, Image, MainAxisSize, OffsetPositioning, ParentAnchor,
     ParentElement, ParentOffsetBounds, Radius, Stack, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::{Element, ViewHandle};
+use panelui::fonts::{Properties, Weight};
+use panelui::{Element, ViewHandle};
 use pathfinder_geometry::vector::vec2f;
 
 use crate::appearance::Appearance;
@@ -43,7 +43,7 @@ const FEATURE_ITEMS: &[FeatureItem] = &[
     FeatureItem {
         icon: Icon::MessageCheckSquare,
         title: "Native code review",
-        description: "Send inline comments from Cute's code review directly to Claude Code, Codex, or OpenCode",
+        description: "Send inline comments from Panel's code review directly to Claude Code, Codex, or OpenCode",
     },
 ];
 
@@ -105,7 +105,7 @@ pub fn render_welcome_banner(
 
     // Title
     let title = Text::new(
-        "Introducing universal agent support: level up any coding agent with Cute",
+        "Introducing universal agent support: level up any coding agent with Panel",
         appearance.ui_font_family(),
         20.,
     )
@@ -121,7 +121,7 @@ pub fn render_welcome_banner(
     for item in FEATURE_ITEMS {
         let icon_el = ConstrainedBox::new(
             item.icon
-                .to_cuteui_icon(Fill::Solid(PhenomenonStyle::modal_feature_title_text()))
+                .to_panelui_icon(Fill::Solid(PhenomenonStyle::modal_feature_title_text()))
                 .finish(),
         )
         .with_width(16.)

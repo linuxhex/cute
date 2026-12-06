@@ -1,7 +1,7 @@
 use std::any::Any;
 use std::sync::Arc;
 
-use cuteui::{AppContext, ModelHandle, SingletonEntity, ViewHandle, WindowId};
+use panelui::{AppContext, ModelHandle, SingletonEntity, ViewHandle, WindowId};
 use parking_lot::FairMutex;
 use pathfinder_geometry::vector::Vector2F;
 
@@ -132,8 +132,8 @@ impl TerminalManager for MockTerminalManager {
 
 #[cfg(test)]
 mod testing {
-    use cuteui::platform::WindowStyle;
-    use cuteui::{App, Element, SingletonEntity};
+    use panelui::platform::WindowStyle;
+    use panelui::{App, Element, SingletonEntity};
 
     use super::*;
     use crate::server::server_api::ServerApiProvider;
@@ -144,21 +144,21 @@ mod testing {
         terminal_view: ViewHandle<TerminalView>,
     }
 
-    impl cuteui::Entity for TerminalRootView {
+    impl panelui::Entity for TerminalRootView {
         type Event = ();
     }
 
-    impl cuteui::View for TerminalRootView {
+    impl panelui::View for TerminalRootView {
         fn ui_name() -> &'static str {
             "TerminalRootView"
         }
 
-        fn render(&self, _app: &cuteui::AppContext) -> Box<dyn cuteui::Element> {
-            cuteui::elements::ChildView::new(&self.terminal_view).finish()
+        fn render(&self, _app: &panelui::AppContext) -> Box<dyn panelui::Element> {
+            panelui::elements::ChildView::new(&self.terminal_view).finish()
         }
     }
 
-    impl cuteui::TypedActionView for TerminalRootView {
+    impl panelui::TypedActionView for TerminalRootView {
         type Action = ();
     }
 

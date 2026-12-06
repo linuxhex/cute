@@ -1,15 +1,15 @@
 use std::time::Duration;
 
-use cuteui::elements::{
+use panelui::elements::{
     ChildAnchor, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, DispatchEventResult,
     DropShadow, EventHandler, Expanded, Flex, Hoverable, Icon, MouseStateHandle, OffsetPositioning,
     Padding, ParentElement, PositionedElementAnchor, PositionedElementOffsetBounds, Radius,
     SavePosition, Stack,
 };
-use cuteui::keymap::Keystroke;
-use cuteui::r#async::{SpawnedFutureHandle, Timer};
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::{
+use panelui::keymap::Keystroke;
+use panelui::r#async::{SpawnedFutureHandle, Timer};
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::{
     AppContext, Element, Entity, EntityId, SingletonEntity, TypedActionView, View, ViewContext,
     WindowId,
 };
@@ -431,7 +431,7 @@ impl AgentToast {
         appearance: &Appearance,
         keystroke: Keystroke,
     ) -> Box<dyn Element> {
-        use cuteui::ui_components::keyboard_shortcut::KeyboardShortcut;
+        use panelui::ui_components::keyboard_shortcut::KeyboardShortcut;
 
         use crate::ui_components::blended_colors;
 

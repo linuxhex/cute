@@ -13,12 +13,12 @@ use std::rc::Rc;
 use std::str;
 
 use anyhow::{anyhow, Result};
-use cuteui::color::ColorU;
-use cuteui::text::point::Point;
-use cuteui::text::words::is_default_word_boundary;
-use cuteui::text::{BufferIndex, TextBuffer};
-use cuteui::text_layout::TextStyle;
-use cuteui::{Entity, ModelContext};
+use panelui::color::ColorU;
+use panelui::text::point::Point;
+use panelui::text::words::is_default_word_boundary;
+use panelui::text::{BufferIndex, TextBuffer};
+use panelui::text_layout::TextStyle;
+use panelui::{Entity, ModelContext};
 use itertools::Itertools;
 use lazy_static::lazy_static;
 use serde::{Deserialize, Serialize};
@@ -359,9 +359,9 @@ impl TextStyleOperation {
     ///
     /// # Example
     /// ```
-    /// use cuteui::color::ColorU;
-    /// use cuteui::text_layout::TextStyle;
-    /// use cute::editor::TextStyleOperation;
+    /// use panelui::color::ColorU;
+    /// use panelui::text_layout::TextStyle;
+    /// use panel::editor::TextStyleOperation;
     /// TextStyleOperation::apply_text_style_operation(
     ///     TextStyle::default(),
     ///     TextStyleOperation::default().set_error_underline_color(ColorU::black()),
@@ -1641,9 +1641,9 @@ impl Buffer {
     ///
     /// # Example
     /// ```ignore
-    /// use cuteui::{color::ColorU, App, ModelHandle};
-    /// use cute::Assets;
-    /// use cute::editor::model::buffer::{Buffer, TextStyleOperation, EditOrigin};
+    /// use panelui::{color::ColorU, App, ModelHandle};
+    /// use panel::Assets;
+    /// use panel::editor::model::buffer::{Buffer, TextStyleOperation, EditOrigin};
     /// use string_offset::CharOffset;
     /// App::test((), |mut app| async move {
     ///     let buffer_model: &mut ModelHandle<Buffer> =

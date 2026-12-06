@@ -1,8 +1,8 @@
 #[cfg(not(target_family = "wasm"))]
 use std::collections::HashMap;
 
-use cute_editor::editor::NavigationKey;
-use cuteui::elements::{
+use panel_editor::editor::NavigationKey;
+use panelui::elements::{
     Border, ChildAnchor, ChildView, Clipped, ClippedScrollStateHandle, ClippedScrollable,
     ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Dismiss, Element, Empty, Expanded,
     Fill, Flex, Hoverable, MainAxisAlignment, MainAxisSize, MouseStateHandle, OffsetPositioning,
@@ -10,13 +10,13 @@ use cuteui::elements::{
     PositionedElementOffsetBounds, Radius, SavePosition, ScrollTarget, ScrollToPositionMode,
     ScrollbarWidth, SizeConstraintCondition, SizeConstraintSwitch, Stack, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::geometry::vector::vec2f;
-use cuteui::keymap::FixedBinding;
-use cuteui::platform::Cursor;
-use cuteui::prelude::Coords;
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::{
+use panelui::fonts::{Properties, Weight};
+use panelui::geometry::vector::vec2f;
+use panelui::keymap::FixedBinding;
+use panelui::platform::Cursor;
+use panelui::prelude::Coords;
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::{
     AppContext, Entity, FocusContext, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle,
 };
@@ -48,7 +48,7 @@ use crate::UserWorkspaces;
 const SUBMIT_BUTTON_FOCUSED: &str = "SubmitButtonFocused";
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     app.register_fixed_bindings([
         FixedBinding::new(
@@ -1901,7 +1901,7 @@ impl UpdateEnvironmentForm {
                         .with_child(
                             ConstrainedBox::new(
                                 Icon::Github
-                                    .to_cuteui_icon(theme.active_ui_text_color())
+                                    .to_panelui_icon(theme.active_ui_text_color())
                                     .finish(),
                             )
                             .with_width(icon_size)
@@ -2015,7 +2015,7 @@ impl UpdateEnvironmentForm {
                             .with_child(
                                 ConstrainedBox::new(
                                     Icon::Refresh
-                                        .to_cuteui_icon(theme.active_ui_text_color())
+                                        .to_panelui_icon(theme.active_ui_text_color())
                                         .finish(),
                                 )
                                 .with_width(icon_size)
@@ -2876,7 +2876,7 @@ impl UpdateEnvironmentForm {
             "Suggest image"
         };
 
-        let tooltip_text = "Cute will suggest a Docker image based on your selected repositories.";
+        let tooltip_text = "Panel will suggest a Docker image based on your selected repositories.";
 
         let button = Hoverable::new(
             self.suggest_image_button_mouse_state.clone(),
@@ -2898,7 +2898,7 @@ impl UpdateEnvironmentForm {
                 };
 
                 let icon_size = appearance.ui_font_size();
-                let icon = ConstrainedBox::new(Icon::Lightbulb.to_cuteui_icon(text_fill).finish())
+                let icon = ConstrainedBox::new(Icon::Lightbulb.to_panelui_icon(text_fill).finish())
                     .with_width(icon_size)
                     .with_height(icon_size)
                     .finish();
@@ -3223,8 +3223,8 @@ impl TypedActionView for UpdateEnvironmentForm {
         &mut self,
         _action: &Self::Action,
         _ctx: &mut ViewContext<Self>,
-    ) -> cuteui::accessibility::ActionAccessibilityContent {
-        cuteui::accessibility::ActionAccessibilityContent::default()
+    ) -> panelui::accessibility::ActionAccessibilityContent {
+        panelui::accessibility::ActionAccessibilityContent::default()
     }
 }
 
@@ -3233,7 +3233,7 @@ impl View for UpdateEnvironmentForm {
         "UpdateEnvironmentForm"
     }
 
-    fn keymap_context(&self, app: &AppContext) -> cuteui::keymap::Context {
+    fn keymap_context(&self, app: &AppContext) -> panelui::keymap::Context {
         let mut context = Self::default_keymap_context();
         if self.submit_button.is_focused(app) {
             context.set.insert(SUBMIT_BUTTON_FOCUSED);

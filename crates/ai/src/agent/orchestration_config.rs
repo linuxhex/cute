@@ -1,4 +1,4 @@
-use cute_multi_agent_api as api;
+use panel_multi_agent_api as api;
 
 use super::action::RunAgentsRequest;
 

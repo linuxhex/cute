@@ -13,18 +13,18 @@ use super::{
 use crate::terminal::model::session::LocalCommandExecutor;
 use crate::terminal::shell::ShellType;
 
-const PLUGIN_KEY: &str = "cute@claude-code-cute";
-const MARKETPLACE_REPO: &str = "cutedotdev/claude-code-cute";
-const MARKETPLACE_NAME: &str = "claude-code-cute";
+const PLUGIN_KEY: &str = "panel@claude-code-panel";
+const MARKETPLACE_REPO: &str = "paneldotdev/claude-code-panel";
+const MARKETPLACE_NAME: &str = "claude-code-panel";
 
-const PLATFORM_PLUGIN_KEY: &str = "oz-harness-support@claude-code-cute";
+const PLATFORM_PLUGIN_KEY: &str = "oz-harness-support@claude-code-panel";
 // Note: we will eventually publish this to the same marketplace repo, but are using the internal one as we build out multi-harness.
-const PLATFORM_MARKETPLACE_REPO: &str = "cutedotdev/claude-code-cute-internal";
+const PLATFORM_MARKETPLACE_REPO: &str = "paneldotdev/claude-code-panel-internal";
 
-// Keep in sync with the plugin version in cute-dev/claude-code-cute.
+// Keep in sync with the plugin version in panel-dev/claude-code-panel.
 // (See the Versioning section of that repo's README.)
 const MINIMUM_PLUGIN_VERSION: &str = "2.1.0";
-// Keep in sync with the oz-harness-support plugin version in cute-dev/claude-code-cute-internal.
+// Keep in sync with the oz-harness-support plugin version in panel-dev/claude-code-panel-internal.
 const MINIMUM_PLATFORM_PLUGIN_VERSION: &str = "1.1.3";
 
 pub(super) struct ClaudeCodePluginManager {
@@ -146,11 +146,11 @@ impl CliAgentPluginManager for ClaudeCodePluginManager {
     }
 
     fn install_success_message(&self) -> &'static str {
-        "Cute plugin installed. Please run /reload-plugins to activate."
+        "Panel plugin installed. Please run /reload-plugins to activate."
     }
 
     fn update_success_message(&self) -> &'static str {
-        "Cute plugin updated. Please run /reload-plugins to activate."
+        "Panel plugin updated. Please run /reload-plugins to activate."
     }
 
     fn install_instructions(&self) -> &'static PluginInstructions {
@@ -228,18 +228,18 @@ impl CliAgentPluginManager for ClaudeCodePluginManager {
 
 static INSTALL_INSTRUCTIONS: LazyLock<PluginInstructions> = LazyLock::new(|| {
     PluginInstructions {
-        title: "Install Cute Plugin for Claude Code",
+        title: "Install Panel Plugin for Claude Code",
         subtitle: "Ensure that jq is installed on your machine. Then, run these commands.",
         steps: &[
             PluginInstructionStep {
-                description: "Add the Cute plugin marketplace repository",
-                command: "claude plugin marketplace add cutedotdev/claude-code-cute",
+                description: "Add the Panel plugin marketplace repository",
+                command: "claude plugin marketplace add paneldotdev/claude-code-panel",
                 executable: true,
                 link: None,
             },
             PluginInstructionStep {
-                description: "Install the Cute plugin",
-                command: "claude plugin install cute@claude-code-cute",
+                description: "Install the Panel plugin",
+                command: "claude plugin install panel@claude-code-panel",
                 executable: true,
                 link: None,
             },
@@ -253,24 +253,24 @@ static INSTALL_INSTRUCTIONS: LazyLock<PluginInstructions> = LazyLock::new(|| {
 });
 
 static UPDATE_INSTRUCTIONS: LazyLock<PluginInstructions> = LazyLock::new(|| PluginInstructions {
-    title: "Update Cute Plugin for Claude Code",
+    title: "Update Panel Plugin for Claude Code",
     subtitle: "Run the following commands.",
     steps: &[
         PluginInstructionStep {
             description: "Remove the existing marketplace (if present)",
-            command: "claude plugin marketplace remove claude-code-cute",
+            command: "claude plugin marketplace remove claude-code-panel",
             executable: true,
             link: None,
         },
         PluginInstructionStep {
             description: "Re-add the marketplace",
-            command: "claude plugin marketplace add cutedotdev/claude-code-cute",
+            command: "claude plugin marketplace add paneldotdev/claude-code-panel",
             executable: true,
             link: None,
         },
         PluginInstructionStep {
             description: "Install the latest plugin version",
-            command: "claude plugin install cute@claude-code-cute",
+            command: "claude plugin install panel@claude-code-panel",
             executable: true,
             link: None,
         },
@@ -302,7 +302,7 @@ fn check_plugin_installed(claude_dir: &Path, plugin_key: &str) -> bool {
         .unwrap_or(false)
 }
 
-/// Reads the installed version string for the Cute plugin, if present.
+/// Reads the installed version string for the Panel plugin, if present.
 fn installed_version(claude_dir: &Path) -> Option<String> {
     installed_plugin_version(claude_dir, PLUGIN_KEY)
 }

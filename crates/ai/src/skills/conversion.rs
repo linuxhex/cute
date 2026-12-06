@@ -1,10 +1,10 @@
 use std::path::PathBuf;
 use thiserror::Error;
-use cute_multi_agent_api as api;
-use cute_util::host_id::HostId;
-use cute_util::local_or_remote_path::LocalOrRemotePath;
-use cute_util::remote_path::RemotePath;
-use cute_util::standardized_path::StandardizedPath;
+use panel_multi_agent_api as api;
+use panel_util::host_id::HostId;
+use panel_util::local_or_remote_path::LocalOrRemotePath;
+use panel_util::remote_path::RemotePath;
+use panel_util::standardized_path::StandardizedPath;
 
 use crate::agent::action_result::{AnyFileContent, FileContext};
 use crate::skills::{ParsedSkill, SkillProvider, SkillReference, SkillScope};
@@ -152,7 +152,9 @@ impl From<SkillScope> for api::skill_descriptor::Scope {
 impl From<SkillProvider> for api::skill_descriptor::Provider {
     fn from(scope: SkillProvider) -> Self {
         let provider_type: api::skill_descriptor::provider::Type = match scope {
-            SkillProvider::Cute => api::skill_descriptor::provider::Type::Cute(()),
+            // `provider::Type::Cute` is a vendored proto variant name; it renames
+            // only when vendor/panel-proto-apis is renamed.
+            SkillProvider::Panel => api::skill_descriptor::provider::Type::Cute(()),
             SkillProvider::Agents => api::skill_descriptor::provider::Type::Agents(()),
             SkillProvider::Claude => api::skill_descriptor::provider::Type::Claude(()),
             SkillProvider::Codex => api::skill_descriptor::provider::Type::Codex(()),
@@ -246,7 +248,8 @@ fn convert_provider(
     };
 
     match provider_type {
-        api::skill_descriptor::provider::Type::Cute(_) => Ok(SkillProvider::Cute),
+        // Vendored proto variant name; see the note in `From<SkillProvider>`.
+        api::skill_descriptor::provider::Type::Cute(_) => Ok(SkillProvider::Panel),
         api::skill_descriptor::provider::Type::Agents(_) => Ok(SkillProvider::Agents),
         api::skill_descriptor::provider::Type::Claude(_) => Ok(SkillProvider::Claude),
         api::skill_descriptor::provider::Type::Codex(_) => Ok(SkillProvider::Codex),

@@ -1,6 +1,6 @@
-# Cute Bot Integration
+# Panel Bot Integration
 
-Cute now supports integration with messaging platforms like Telegram, enabling AI assistant capabilities in group chats and direct messages.
+Panel now supports integration with messaging platforms like Telegram, enabling AI assistant capabilities in group chats and direct messages.
 
 ## Features
 
@@ -36,7 +36,7 @@ export TELEGRAM_ADMIN_USERS="123456789,987654321"
 ### 3. Start the Bot
 
 ```rust
-use cute::bot::example::start_telegram_bot;
+use panel::bot::example::start_telegram_bot;
 
 #[tokio::main]
 async fn main() {
@@ -74,7 +74,7 @@ The bot can automatically route messages to specialized agents:
 ## Group Chat Behavior
 
 In group chats, the bot only responds when:
-1. Mentioned directly (`@cute` or `@Cute`)
+1. Mentioned directly (`@panel` or `@Panel`)
 2. Replying to a bot message
 3. A command is used (`/help`, etc.)
 
@@ -120,7 +120,7 @@ This prevents spam in busy groups.
 
 1. Check if `TELEGRAM_BOT_TOKEN` is set correctly
 2. Verify bot is added to the group (if using groups)
-3. Check logs for error messages: `tail -f ~/Library/Logs/cute.log`
+3. Check logs for error messages: `tail -f ~/Library/Logs/panel.log`
 
 ### Commands not working
 

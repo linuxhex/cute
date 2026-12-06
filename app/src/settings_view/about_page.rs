@@ -1,10 +1,10 @@
-use cuteui::assets::asset_cache::AssetSource;
-use cuteui::elements::{
+use panelui::assets::asset_cache::AssetSource;
+use panelui::elements::{
     Align, CacheOption, ConstrainedBox, Container, CrossAxisAlignment, Element, Flex, Image,
     MainAxisAlignment, MouseStateHandle, ParentElement, Wrap,
 };
-use cuteui::ui_components::components::UiComponent;
-use cuteui::{AppContext, Entity, View, ViewContext, ViewHandle};
+use panelui::ui_components::components::UiComponent;
+use panelui::{AppContext, Entity, View, ViewContext, ViewHandle};
 
 use super::settings_page::{
     MatchData, PageType, SettingsPageEvent, SettingsPageMeta, SettingsPageViewHandle,
@@ -50,7 +50,7 @@ impl SettingsWidget for AboutPageWidget {
     type View = AboutPageView;
 
     fn search_terms(&self) -> &str {
-        "about cute version"
+        "about panel version"
     }
 
     fn render(
@@ -109,7 +109,7 @@ impl SettingsWidget for AboutPageWidget {
                 .with_child(version_row.finish())
                 .with_child(
                     ui_builder
-                        .span("Copyright 2026 Cute")
+                        .span("Copyright 2026 Panel")
                         .build()
                         .with_margin_top(16.)
                         .finish(),
