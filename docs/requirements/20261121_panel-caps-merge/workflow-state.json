@@ -1,0 +1,49 @@
+{
+  "phase": "commit",
+  "requirement_key": "20261121_panel-caps-merge",
+  "convergence": {
+    "converged": true,
+    "round": 4,
+    "scope": "master 双向合并 + 编译修复 + 左栏品牌图标口径 + headless 自测通道恢复",
+    "acceptances": [
+      {
+        "name": "feature/20261205_panel_release_from_master 合并进 master",
+        "status": "✓",
+        "evidence": "git log master 首条 = efb369037『合并 feature/20261205_panel_release_from_master 进 master』；前置提交 b8599aad1（2218 文件改名）由 git commit 输出实测回显"
+      },
+      {
+        "name": "master 合并进 feature/20261120_panel_capabilities_merge，冲突以 master 为准",
+        "status": "✓",
+        "evidence": "merge commit e301f649f；-X theirs 后 git status 冲突计数归 0（工具实测输出 0）"
+      },
+      {
+        "name": "融合分支可编译",
+        "status": "✓",
+        "evidence": "cargo check --package panel 错误计数由 468 降至 0（工具返回 0）；cargo build --package panel exit 0（后台任务 b6m4bmqou/bo6b15j0e 均 exit 0，debug 产物 target/debug/panel 544MB Mach-O arm64 由 file 命令实测）"
+      },
+      {
+        "name": "左侧侧边栏显示应用图标（非换色剪影）",
+        "status": "✓",
+        "evidence": "gui_drive 实测腿 U26 brand face leg 输出『有品牌 4 档均画且字形逐字对上』：Claude→ClaudeLogo / Codex→OpenAILogo / Qoder→QoderLogo / Trae→TraeLogo，探针直调生产判据 brand_face_decidable；U26b 真读文件系统确认 4 个 bundled SVG 实存非空（claude.svg 2725B / openai.svg 4193B / qoder.svg 33728B / trae.svg 686B，wc -c 实测）"
+      },
+      {
+        "name": "左侧头像与群头像无兜底",
+        "status": "✓",
+        "evidence": "U26 腿输出『无品牌 3 档一律不画』：Hermes/Vibe/Unknown 的 roster_brand_face=false 且 roster_brand_glyph=None；seal 换色通路（ghost_seal_path/ghost_seal_for_identity/agent_ghost_seal/ghost_seal_face/role_ghost_face/ghost_cell/ghost_seal_image）与 FNV 散列现造身份色已整条删除，grep FIXME OMJF-00000 残留 = 0"
+      },
+      {
+        "name": "cwork-test 自测通过",
+        "status": "✓",
+        "evidence": "CUTE_DATA_PROFILE=panel_selftest cargo run -p panel --bin gui_drive --features gui_drive 实测输出『RESULT summary: 239 lines, 0 failed』（改前为 235 lines 1 failed，失败腿 S6e 已转绿：『右栏挂载→激活位归右栏；右栏收起→工具排切视图正常让位』）；U0 契约层 caps_check 实测『通过 111 项，失败 0 项』EXIT=0"
+      }
+    ],
+    "unverified": [
+      "真机像素级视觉验收：本环境 TCC 屏幕录制未授权（peekaboo-run.cjs --check 实测返回 state=BLOCKED『没有可用桥 socket』），且 elements::Icon 走 AssetSource::Bundled 异步栅格化，headless 单帧恒 AssetState::Loading —— 故 1440×900 dump 帧内 face 槽位为空块，该图不能证明图标已画出。已改用逻辑判据 + 资源存在性双证替代，真机肉眼点验仍待人工。",
+      "真实会话端到端（会烧额度、每次启动自动真跑一条 claude）：未执行，需用户点头。",
+      "跨进程锁与并发写：caps_check 自陈未覆盖。",
+      "clippy --workspace 存量红：实测 28 个 error 全为 `let x = false && ..` 形态的功能下线残留，分布于 terminal/input.rs、history_model.rs 等未改动文件；fmt 亦为存量不净（改造前基线同文件 6 处差异 vs 改后 5 处），未做全量重排（stash@{0} 显示该操作历史上被刻意回避）。"
+    ],
+    "open_decision": "U3d 座位层：SeatBoard 零消费者且无落盘载体，而左栏 roster_order.json/roster_pins.json 已有完整生产者+消费者链。plan.md U3d 原文写『真正接线』，但接线等于新建与 roster_pins/order 重叠的第二处持久化，直接违反 D2『避免两处真相』。需裁定：A 删除 SeatBoard（推荐，符合 D2/R-1）／B 把左栏 pins+order 迁到 SeatBoard 统一载体／C 保持现状留死层。",
+    "updated_at": "2026-12-06T21:30:00+08:00"
+  }
+}
