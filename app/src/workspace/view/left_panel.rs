@@ -9,7 +9,13 @@ use panelui::elements::{
     resizable_state_handle, ChildView, ConstrainedBox, Container, CrossAxisAlignment, DragBarSide,
     Element, Empty, Flex, MainAxisAlignment, MainAxisSize, MouseStateHandle, ParentElement,
     Resizable, ResizableStateHandle, Shrinkable,
+    ClippedScrollable, ClippedScrollStateHandle, DraggableState, Hoverable, Dismiss, SavePosition,
+    ScrollbarWidth, Align, Border, CornerRadius, Radius, Text,
+    ParentOffsetBounds, ParentAnchor, OffsetPositioning, ChildAnchor,
 };
+use panel_agent_group::contract::{Role, Group, RoleColor, TaskStatus, TaskBoard};
+use font_kit::properties::Properties;
+use font_kit::weight::Weight;
 use panelui::platform::Cursor;
 use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use panelui::{
@@ -4166,7 +4172,7 @@ fn render_handoff_card(
 
 /// mood 四态色（panel openbot.css `.ob-face-dot`：working=info 蓝、waiting=warn 琥珀、
 /// failed=danger 红、idle=text-tertiary 灰）。
-fn mood_color(mood: RosterMood, theme: &panel_core::ui::theme::CuteTheme) -> ColorU {
+fn mood_color(mood: RosterMood, theme: &panel_core::ui::theme::PanelTheme) -> ColorU {
     match mood {
         RosterMood::Working => ColorU::new(0xa5, 0xd5, 0xfe, 0xff),
         RosterMood::Waiting => ColorU::new(0xc2, 0x80, 0x00, 0xff),
@@ -4190,7 +4196,7 @@ enum RosterMood {
 
 fn roster_row_background(
     state: &MouseState,
-    theme: &panel_core::ui::theme::CuteTheme,
+    theme: &panel_core::ui::theme::PanelTheme,
 ) -> Option<ThemeFill> {
     if state.is_clicked() {
         Some(internal_colors::accent_overlay_2(theme))
@@ -5577,7 +5583,7 @@ fn render_agent_pick_row(
     agent: crate::terminal::CLIAgent,
     seats: usize,
     appearance: &Appearance,
-    theme: &panel_core::ui::theme::CuteTheme,
+    theme: &panel_core::ui::theme::PanelTheme,
     font: panelui::fonts::FamilyId,
 ) -> Box<dyn Element> {
     let key = agent.to_serialized_name();
@@ -5623,7 +5629,7 @@ fn render_agent_pick_row(
 fn render_existing_role_row(
     role: &Role,
     appearance: &Appearance,
-    theme: &panel_core::ui::theme::CuteTheme,
+    theme: &panel_core::ui::theme::PanelTheme,
     font: panelui::fonts::FamilyId,
 ) -> Box<dyn Element> {
     let role_id = role.id.as_str().to_string();
@@ -5663,7 +5669,7 @@ fn render_existing_role_row(
 
 /// 步骤②：「+ 新建角色」soft 按钮 → SwitchToNewRoleForm。
 fn render_new_role_button(
-    theme: &panel_core::ui::theme::CuteTheme,
+    theme: &panel_core::ui::theme::PanelTheme,
     font: panelui::fonts::FamilyId,
 ) -> Box<dyn Element> {
     let label_color = theme.sub_text_color(theme.background()).into_solid();
