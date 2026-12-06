@@ -12,10 +12,9 @@ use panelui::elements::{
     ClippedScrollable, ClippedScrollStateHandle, DraggableState, Hoverable, Dismiss, SavePosition,
     ScrollbarWidth, Align, Border, CornerRadius, Radius, Text,
     ParentOffsetBounds, ParentAnchor, OffsetPositioning, ChildAnchor,
-    Fill, ForceWidthBox, Stack, Image, CacheOption,
+    Fill, ForceWidthBox, Stack,
     Draggable, DropTarget, MouseState,
 };
-use panelui::assets::asset_cache::{AssetSource, AssetCache, AssetState};
 use panel_agent_group::contract::{Role, Group, RoleColor, TaskStatus, TaskBoard, color_for_identity};
 use panelui::fonts::{Properties, Weight};
 use panelui::platform::Cursor;
@@ -30,9 +29,6 @@ use pathfinder_geometry::vector::Vector2F;
 use crate::appearance::Appearance;
 use crate::code::buffer_location::LocalOrRemotePath;
 use crate::themes::theme::Fill as ThemeFill;
-use panelui::image_cache::ImageType;
-#[cfg(feature = "local_fs")]
-use crate::code::file_tree::FileTreeView;
 #[cfg(feature = "local_fs")]
 use crate::coding_panel_enablement_state::CodingPanelEnablementState;
 use crate::editor::{EditorOptions, EditorView, TextOptions};
@@ -44,6 +40,7 @@ use crate::pane_group::{PaneGroup, WorkingDirectoriesEvent, WorkingDirectoriesMo
 use crate::settings_view::keybindings::{KeybindingChangedEvent, KeybindingChangedNotifier};
 use crate::terminal::resizable_data::{ModalType, ResizableData};
 use crate::ui_components::buttons::{icon_button, icon_button_with_color};
+use crate::ui_components::icon_with_status::brand_glyph_face;
 use crate::ui_components::icons;
 use crate::util::bindings::keybinding_name_to_display_string;
 #[cfg(feature = "local_fs")]
@@ -4236,58 +4233,12 @@ fn letter_face(letter: String, appearance: &Appearance) -> Box<dyn Element> {
     .finish()
 }
 
-/// panel `GHOST_OF`：角色色 → 幽灵转色档（`scripts/gen-seals.mjs` 的 8 档，与来源工程同名）。
-fn ghost_seal_path(color: RoleColor) -> &'static str {
-    match color {
-        RoleColor::Red => "bundled/png/seal-coral.png",
-        RoleColor::Orange => "bundled/png/seal-amber.png",
-        RoleColor::Yellow => "bundled/png/seal-sand.png",
-        RoleColor::Green => "bundled/png/seal-lime.png",
-        RoleColor::Blue => "bundled/png/seal-azure.png",
-        RoleColor::Purple => "bundled/png/seal-violet.png",
-        RoleColor::Pink => "bundled/png/seal-rose.png",
-        RoleColor::Cyan => "bundled/png/seal-teal.png",
-    }
-}
-
-/// panel `faceFor` 未命中固定配色时的回落散列：`BLOB_HUES[hash % 8]` → 幽灵档。
-/// 名单顺序与 `contract::ROLE_COLORS` / panel `BLOB_HUES` 一致，两边才不会落异色。
-fn ghost_seal_for_identity(agent_id: &str, role_id: Option<&str>) -> &'static str {
-    let key = panel_agent_group::contract::identity_key(agent_id, role_id);
-    let hue = RoleColor::from_index(panel_agent_group::contract::fnv1a(&key) as usize);
-    ghost_seal_path(hue)
-}
-
-/// panel `AGENT_HUE` 的幽灵档对应（gen-seals.mjs AGENT_MAP 同一份判断）：
-/// claude→coral、qoder→azure；其余按显示名稳定散列落 8 档之一。
-fn agent_ghost_seal(agent: crate::terminal::CLIAgent) -> &'static str {
-    match agent {
-        crate::terminal::CLIAgent::Claude => "bundled/png/seal-claude.png",
-        crate::terminal::CLIAgent::Qoder => "bundled/png/seal-qoder.png",
-        _ => ghost_seal_for_identity(agent.display_name(), None),
-    }
-}
-
-/// panel `avatarSrcFor` 无官方图标时的「品牌幽灵」：应用图标本体转色 PNG
-/// （`gen-seals.mjs`，同一只 logo 穿不同工服；tile 自带圆角，四角透明）。
-fn ghost_seal_face(seal: &'static str, size: f32) -> Box<dyn Element> {
-    ConstrainedBox::new(
-        Image::new(AssetSource::Bundled { path: seal }, CacheOption::BySize)
-            .contain()
-            .finish(),
-    )
-    .with_width(size)
-    .with_height(size)
-    .finish()
-}
-
-/// 拼块格里的成员脸（panel `.group-face`：宽高压格子裁切）。cute 的 `Image::cover()`
-/// 会把放大的整图画进 bounds、不裁到元素框，这里用「外层窄框 + 内层负 padding」把
-/// 46×46 tile 居中塞进 w×h 格：水平方向按 panel n2/n3 左列 23px 取整裁掉两侧，
-/// 垂直方向完整保留（幽灵本体在下半部，等比放大再纵向裁会砍头）。
-fn role_ghost_face(color: RoleColor) -> Box<dyn Element> {
-    ghost_seal_face(ghost_seal_path(color), FACE_SIZE)
-}
+// OMJF-00000：删除 `ghost_seal_path` / `ghost_seal_for_identity` / `agent_ghost_seal`
+// / `ghost_seal_face` / `role_ghost_face` 整条换色剪影通路。它们是 panel-bk
+// `gen-seals.mjs`「同一只 logo 穿不同工服」的移植，在 cute 侧的净效果是让左栏所有品牌
+// 共用一张脸 + 无资产时靠 FNV 散列现造身份色 —— 用户 2026-12-06 明确否掉：
+// 「左侧侧边栏都不是应用图标，这个不对」「左侧的头像和群头像不能有兜底」。
+// 现在统一走 `CLIAgent::icon()` 真品牌表 + `brand_glyph_face` 单点。
 
 fn face_letter(
     letter: String,
@@ -4381,31 +4332,61 @@ fn session_belongs_to_role(
             .is_some_and(|c| c.contains(suffix))
 }
 
-/// 品牌图标脸（panel `avatarSrcFor` 分层的第一层：有厂商官方图标 → 真图标）。
-/// 图标本体是 bundled SVG（claude.svg 暖红 / qoder.svg·trae.svg 品牌绿），
-/// 底板吃该 agent 的品牌色（衬底压暗到 ~55% 亮度让图形浮出来）；无品牌色的
-/// agent 用中性 overlay 底。SVG 画布盖不住异色底，这里不重绘品牌图形。
+/// 品牌图标脸：吃 `CLIAgent::icon()` 这张真授权表（Claude sunburst / Qoder /
+/// OpenAI / Cursor / Trae / Gemini…），用 `brand_glyph_face` 以单色字形画进中性圆底。
+///
+/// OMJF-00000（用户 2026-12-06 拍板「左侧侧边栏要应用图标」）：此前本函数无条件
+/// 返回 `agent_ghost_seal_face` → `seal-*.png`，而 seal 档是「同一只 logo 穿不同工服」
+/// 的换色剪影，导致左栏所有品牌看起来共用一张脸。
+///
+/// 颜色口径：`role_color` 传已落盘的角色身份色（plan.md §3「身份色给 logo」）；
+/// 没有角色上下文（如 agent 挑选列表）时传 `None` → 用主题主文字色，**不现算散列色**
+/// （R-1：临时散列色没有真生产者，属于造数据）。
+///
+/// 返回 `None` = 该 agent 无授权品牌资产（Hermes / Vibe / Unknown）。调用方必须
+/// **不画脸**，禁止再落回换色剪影或首字母（plan.md「无能力就不画控件」）。
 fn brand_face(
     agent: crate::terminal::CLIAgent,
+    role_color: Option<RoleColor>,
+    size: f32,
     appearance: &Appearance,
 ) -> Option<Box<dyn Element>> {
-    // 名单脸统一走品牌幽灵 PNG（panel `avatarSrcFor` 第三层：tile 自带圆角与配色，
-    // cover 填满 46×46）。SVG 分支在本地资源下不可靠：gemini_cli.svg 等写死异色、
-    // 透明底白图形在黑底上洗成白块；PNG 档与群格同源（gen-seals.mjs 八色 + claude/
-    // qoder 固定档），行序稳定、色彩可预期。
-    Some(agent_ghost_seal_face(agent))
-}
-
-/// 品牌 agent 的幽灵脸：claude/qoder 固定档，其余按显示名散列落 8 档之一。
-fn agent_ghost_seal_face(agent: crate::terminal::CLIAgent) -> Box<dyn Element> {
-    ghost_seal_face(agent_ghost_seal(agent), FACE_SIZE)
+    let glyph = agent.icon()?;
+    let theme = appearance.theme();
+    let color = match role_color {
+        Some(color) => role_color_fill(color),
+        None => theme.main_text_color(theme.background()).into_solid(),
+    };
+    Some(brand_glyph_face(glyph, color, size, theme))
 }
 
 /// 角色行的脸（panel `avatarSrcFor` 分层）：自定义头像 > 厂商官方图标 > 品牌幽灵转色 PNG。
 /// cute 暂无头像上传生产者，第一层直通；没有来源的图不画（不猜品牌）。
-fn render_role_face(role: &Role, mood: RosterMood, appearance: &Appearance) -> Box<dyn Element> {
-    // panel 角色行 = 角色色脸（faceFor 的座位色）；品牌只用于标签/mood，不定脸色。
-    let inner = role_ghost_face(role.color);
+fn render_role_face(
+    role: &Role,
+    agent: Option<crate::terminal::CLIAgent>,
+    mood: RosterMood,
+    appearance: &Appearance,
+) -> Box<dyn Element> {
+    // OMJF-00000（用户 2026-12-06 拍板「左侧侧边栏要应用图标、头像不能有兜底」）：
+    // 脸 = `CLIAgent::icon()` 这张真品牌授权 logo，角色身份色只给 logo 染色
+    // （plan.md §3「身份色给 logo」）。此前这里走 `role_ghost_face(role.color)` →
+    // `seal-*.png`，而 seal 系列注释自陈是「同一只 logo 穿不同工服」的换色剪影，
+    // 等于所有品牌共用一张脸——这就是「左侧栏都不是应用图标」的根因。
+    //
+    // 无授权资产（Hermes / Vibe / 自定义 id）时**不画脸**，只留同尺寸槽位对齐文字：
+    // 不再落换色剪影、不再 FNV 散列造色、不再首字母占位（plan.md「无能力就不画控件」）。
+    // 复用 `brand_face` 单点（不在这里再展开一份 icon→face 的 match，避免第三处漂移）。
+    // 拿不到真品牌脸就留同尺寸空槽：不画剪影、不画首字母。
+    let blank = || {
+        ConstrainedBox::new(Empty::new().finish())
+            .with_width(FACE_SIZE)
+            .with_height(FACE_SIZE)
+            .finish()
+    };
+    let inner: Box<dyn Element> = agent
+        .and_then(|a| brand_face(a, Some(role.color), FACE_SIZE, appearance))
+        .unwrap_or_else(blank);
     render_face_with_mood(inner, mood, appearance)
 }
 
@@ -4458,72 +4439,40 @@ fn render_face_with_mood(
         .finish()
 }
 
-/// 成员格（panel `.group-face` 的幽灵档）：整张幽灵 contain 进格子后**底对齐、
-/// 水平居中**（panel ghost-*.png 56×48 在格内贴法）。cute image 管线没有
-/// object-position，用 `Align::bottom_center` 等价还原；n3 左列跨行格按整宽
-/// 渲染（与 panel 一致），头部不再被半格裁掉。
-fn ghost_cell(seal: &'static str, w: f32, h: f32, app: &AppContext) -> Box<dyn Element> {
-    // panel `.group-face`（openbot 皮肤 width/height 100%、无 object-fit）：整张幽灵
-    // contain 进**格子全宽**再底对齐——n2/n3 左列跨行格按 46×46 渲染（头部不裁），
-    // 越出格子的部分由外层圆角框裁掉。cute image 管线没有 object-position：
-    // 满尺寸图层 + `Align::bottom_center`；tall 元素的多余高度全部沉底。
-    ConstrainedBox::new(
-        Align::new(ghost_seal_image(seal, w, h, app))
-            .bottom_center()
+// OMJF-00000：删除 `ghost_cell` / `ghost_seal_image`（幽灵位图进格底对齐那套
+// panel 贴法）。群格现在画真品牌字形，尺寸由 `member_face` 按 `w.min(h)` 居中钉死，
+// 不再需要按资产原比例反推 contain 尺寸。
+
+/// 群拼脸的**单格**脸：真品牌 logo（与角色行同走 `brand_glyph_face` 单点）。
+///
+/// OMJF-00000（用户 2026-12-06 拍板「群头像不能有兜底」）：此前末档是
+/// `ghost_seal_for_identity` = 身份键 FNV 散列现造一个八色换色剪影——那张色既不是
+/// 用户选的、也没落盘（违反 plan.md R-1 生产者存在性），形状又不是该品牌的 logo。
+/// 现在：有授权 logo 才画，没有就返回 `None` 由调用方留空槽。
+///
+/// 格子可能是非正方形（n2/n3 左列为 23×46 跨行格），故取 `w.min(h)` 做 logo 尺寸
+/// 再居中，避免等比缩放被纵向裁切砍头。
+fn member_face(
+    agent_id: &str,
+    role: Option<&Role>,
+    w: f32,
+    h: f32,
+    appearance: &Appearance,
+) -> Option<Box<dyn Element>> {
+    let agent = cli_agent_for_id(seat_base(agent_id))?;
+    // 与角色行同一个 `brand_face` 单点：查品牌 logo + 取身份色，尺寸吃格子短边。
+    let face = brand_face(agent, role.map(|r| r.color), w.min(h), appearance)?;
+    Some(
+        ConstrainedBox::new(Align::new(face).finish())
+            .with_width(w)
+            .with_height(h)
             .finish(),
     )
-    .with_width(w)
-    .with_height(h)
-    .finish()
-}
-
-/// 幽灵档的 contain 图像元素：BySize 缓存键 = round(元素框 × scale)，tall 元素
-/// （46×58）会被压成方纹理（46×46）造成纵向失真；这里按资产原比例先算 contain
-/// 后的逻辑尺寸，用 tight 约束把 Image 的元素大小钉成该尺寸，纹理与显示 1:1。
-fn ghost_seal_image(seal: &'static str, w: f32, h: f32, app: &AppContext) -> Box<dyn Element> {
-    let source = AssetSource::Bundled { path: seal };
-    let native = AssetCache::as_ref(app).load_asset::<ImageType>(source.clone());
-    let size = match native {
-        AssetState::Loaded { data } => data.image_size().map(|s| s.to_f32()),
-        _ => None,
-    };
-    let img = || {
-        Image::new(AssetSource::Bundled { path: seal }, CacheOption::BySize)
-            .contain()
-            .finish()
-    };
-    if let Some(native) = size.filter(|s| s.x() > 0. && s.y() > 0.) {
-        let scale = (w / native.x()).min(h / native.y());
-        let tw = (native.x() * scale).round();
-        let th = (native.y() * scale).round();
-        return ConstrainedBox::new(img())
-            .with_width(tw.max(1.))
-            .with_height(th.max(1.))
-            .finish();
-    }
-    ConstrainedBox::new(img())
-        .with_width(w)
-        .with_height(h)
-        .finish()
-}
-
-/// 成员格的落色（panel `faceFor` + `avatarSrcFor` 第三层）：座位绑了角色 → 角色色
-/// （panel GroupAvatar 的 seat→role→color，品牌也不例外）；未绑角色 → 品牌固定色
-/// （claude→coral、qoder→azure，与 gen-seals.mjs AGENT_MAP 同一份判断）；两者皆无
-/// 按 (agent, 角色) 身份键 FNV 散列落 8 档之一。
-fn member_seal(agent_id: &str, role: Option<&Role>) -> &'static str {
-    if let Some(color) = role.map(|r| r.color) {
-        return ghost_seal_path(color);
-    }
-    let base = agent_id.split("::").next().unwrap_or(agent_id);
-    match cli_agent_for_id(base) {
-        Some(agent) => agent_ghost_seal(agent),
-        None => ghost_seal_for_identity(agent_id, None),
-    }
 }
 
 /// 群拼脸（panel `.group-avatar` n1..n4 + `.group-more` 角标）：方格拼块、1px 缝、
-/// radius-lg 裁边；每格 = 成员幽灵（品牌 agent 用真图标）。超过 4 人右下角「+N」。
+/// radius-lg 裁边；每格 = 该成员 agent 的**真品牌 logo**（无授权资产则留空格）。
+/// 超过 4 人右下角「+N」。
 fn render_group_face(
     group: &Group,
     roles_by_agent: &HashMap<String, Role>,
@@ -4533,16 +4482,21 @@ fn render_group_face(
 ) -> Box<dyn Element> {
     let half = (FACE_SIZE - GROUP_GAP) / 2.;
     let cell = |member_index: usize, w: f32, h: f32| -> Box<dyn Element> {
-        // panel GroupAvatar：所有成员脸同一口径（avatarSrcFor → .group-face 满宽
-        // contain + 底对齐）。座位绑了角色（`agent::role`）→ 角色色幽灵；未绑 →
-        // 品牌固定档（claude→coral、qoder→azure）或散列档。不再给品牌脸单独走
-        // 整图缩放——那会让拼格头部被半格裁掉。圆角由外层网格框负责。
+        // OMJF-00000：每格 = 该成员 agent 的**真品牌 logo**（`member_face` 单点），
+        // 色吃已落盘的角色身份色。无授权资产的成员**不画脸**，只保留同尺寸空格
+        // （格子的存在表示「这里有个成员」，不冒充任何图标）——圆角与底色仍由
+        // 外层网格框负责，布局不错位。
         let agent_id = group.members[member_index].agent_id.as_str();
         let role = match agent_id.split_once("::") {
             Some((_, rid)) => roles_by_agent.get(rid),
             None => None,
         };
-        ghost_cell(member_seal(agent_id, role), w, h, app)
+        member_face(agent_id, role, w, h, appearance).unwrap_or_else(|| {
+            ConstrainedBox::new(Empty::new().finish())
+                .with_width(w)
+                .with_height(h)
+                .finish()
+        })
     };
 
     let members = &group.members;
@@ -4922,12 +4876,15 @@ fn render_role_row(
         .session_name
         .clone()
         .unwrap_or_else(|| role.name.clone());
-    let tag = cli_agent_for_id(role.id.as_str()).map(|agent| agent.display_name().to_string());
-    let mood = cli_agent_for_id(role.id.as_str())
+    // CLIAgent 是 Copy（cli_agent.rs:143），查一次供 tag / mood / 脸三处共用，
+    // 不再三次走 `cli_agent_for_id` 查表。
+    let role_agent = cli_agent_for_id(role.id.as_str());
+    let tag = role_agent.map(|agent| agent.display_name().to_string());
+    let mood = role_agent
         .map(|agent| agent_session_mood(app, agent, role.id.as_str()))
         .unwrap_or(RosterMood::Idle);
     render_roster_row(
-        || render_role_face(role, mood, appearance),
+        || render_role_face(role, role_agent, mood, appearance),
         || render_row_texts(display_name, tag.clone(), preview.clone(), appearance),
         appearance,
         selected,
@@ -5597,8 +5554,16 @@ fn render_agent_pick_row(
     let key = agent.to_serialized_name();
     let hover_state = MouseStateHandle::default();
     Hoverable::new(hover_state, move |st| {
-        let face = brand_face(agent, appearance)
-            .unwrap_or_else(|| ghost_seal_face(agent_ghost_seal(agent), FACE_SIZE));
+        // OMJF-00000：无授权品牌的 agent（Hermes/Vibe）**不画脸**，只留同尺寸空槽
+        // 对齐文字——此前 `unwrap_or_else(ghost_seal_face(agent_ghost_seal(..)))`
+        // 会给它现造一个散列换色剪影，属于冒充。挑选列表无角色上下文，色传 None
+        // → 吃主题主文字色（不临时散列造身份色，R-1）。
+        let face = brand_face(agent, None, FACE_SIZE, appearance).unwrap_or_else(|| {
+            ConstrainedBox::new(Empty::new().finish())
+                .with_width(FACE_SIZE)
+                .with_height(FACE_SIZE)
+                .finish()
+        });
         let row = Flex::row()
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
             .with_spacing(ROSTER_FACE_TEXT_GAP)
@@ -5633,7 +5598,7 @@ fn render_agent_pick_row(
     .finish()
 }
 
-/// 步骤②：某已有角色行（幽灵脸 + 名字），点击=直接坐下。
+/// 步骤②：某已有角色行（真品牌 logo 脸 + 名字），点击=直接坐下。
 fn render_existing_role_row(
     role: &Role,
     appearance: &Appearance,
@@ -5645,7 +5610,13 @@ fn render_existing_role_row(
     let role_ref = role.clone();
     let hover_state = MouseStateHandle::default();
     Hoverable::new(hover_state, move |st| {
-        let face = render_role_face(&role_ref, RosterMood::Idle, appearance);
+        // 与名单角色行同口径：脸取该角色绑定的 agent 品牌 logo，无授权资产则不画。
+        let face = render_role_face(
+            &role_ref,
+            cli_agent_for_id(role_ref.id.as_str()),
+            RosterMood::Idle,
+            appearance,
+        );
         let row = Flex::row()
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
             .with_spacing(ROSTER_FACE_TEXT_GAP)

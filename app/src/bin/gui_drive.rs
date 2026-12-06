@@ -9,7 +9,7 @@
 //! lib.rs 新增了一个 `#[doc(hidden)] pub fn gui_drive_probe`（只读探测 +
 //! 直调既有 handle_action 链，无业务副作用）。除此之外零生产代码改动。
 //!
-//! 运行：`cargo run -p cute --bin gui_drive --features gui_drive`。
+//! 运行：`cargo run -p panel --bin gui_drive --features gui_drive`。
 //!
 //! 落盘口径必须写清楚，别再让人按「只读」理解：本驱动会 `seed_group_on_disk` /
 //! `seed_role_session` 往 `data_dir()/agent_group` 真写探针群与角色（用完自己删），
@@ -17,12 +17,12 @@
 //! `CUTE_DATA_PROFILE=<name>` 会把 `data_dir()`（角色/群/主题）和 state_dir（sqlite）
 //! 一起挪到 `~/.cute-oss-<name>`，单点口径见 `panel_core::paths::config_dir_name_with_profile`。
 
-use cute::gui_drive_probe::{LeftAction, LeftActiveView, RightAction, RightActiveView};
-use cute::root_view::NewWorkspaceSource;
-use cute::workspace::view::global_search::view::GlobalSearchEntryFocus;
-use cute::workspace::{Workspace, WorkspaceAction};
+use panel::gui_drive_probe::{LeftAction, LeftActiveView, RightAction, RightActiveView};
+use panel::root_view::NewWorkspaceSource;
+use panel::workspace::view::global_search::view::GlobalSearchEntryFocus;
+use panel::workspace::{Workspace, WorkspaceAction};
 use panel_assets::Assets;
-use panel_core::channel::{Channel, ChannelConfig, ChannelState, CuteServerConfig, OzConfig};
+use panel_core::channel::{Channel, ChannelConfig, ChannelState, PanelServerConfig, OzConfig};
 use panel_core::AppId;
 use panelui::platform::app::AppCallbacks;
 use panelui::platform::{AppBuilder, TerminationMode};
@@ -534,7 +534,7 @@ fn main() {
         ChannelConfig {
             app_id: AppId::new("dev", "panel", "Panel"),
             logfile_name: "gui_drive.log".into(),
-            server_config: CuteServerConfig::production(),
+            server_config: PanelServerConfig::production(),
             oz_config: OzConfig::production(),
             telemetry_config: None,
             crash_reporting_config: None,
@@ -545,7 +545,7 @@ fn main() {
     state = state.with_additional_features(panel_core::features::DEBUG_FLAGS);
     ChannelState::set(state);
     // 与 lib.rs run_internal 同序：先初始化 flags（读 channel 默认值），再建偏好存储。
-    cute::features::init_feature_flags();
+    panel::features::init_feature_flags();
     // 诊断链：log::* 需要全局 logger，否则 open_rename/mutate 的 warn/info 全被丢弃。
     // 调试开关 GUI_DRIVE_NO_LOG=1 时跳过（排查 logger 线程与 setlocale fork-lock 死锁）。
     if std::env::var("GUI_DRIVE_NO_LOG").is_err() {
@@ -558,14 +558,14 @@ fn main() {
 
     let mut builder = AppBuilder::new_headless(AppCallbacks::default(), Box::new(Assets), None);
     let result = builder.run(|ctx: &mut AppContext| {
-        let (public_preferences, _toml_err) = cute::settings::init_public_user_preferences();
-        let private_preferences = cute::settings::init_private_user_preferences();
+        let (public_preferences, _toml_err) = panel::settings::init_public_user_preferences();
+        let private_preferences = panel::settings::init_private_user_preferences();
         ctx.add_singleton_model(move |_ctx| settings::PublicPreferences::new(public_preferences));
         ctx.add_singleton_model(move |_ctx| private_preferences);
-        cute::gui_drive_probe::init_probe_singletons(ctx);
+        panel::gui_drive_probe::init_probe_singletons(ctx);
         // settings::init 内部会调 register_all_settings（含 appearance 注册），
         // probe 已提前完成全部注册，这里跳过 init 避免单例重复注册。
-        // cute::settings::init(None, ctx);
+        // panel::settings::init(None, ctx);
 
         // headless 平台无真实窗口：把布局画布钉成参考项目 panel 的桌面尺寸。
         // ExactPosition 让 window_bounds 缓存与测试平台 WindowContext::size()
@@ -588,9 +588,9 @@ fn main() {
             },
             |vc| {
                 Workspace::new(
-                    cute::gui_drive_probe::global_resource_handles(vc),
+                    panel::gui_drive_probe::global_resource_handles(vc),
                     None,
-                    cute::root_view::NewWorkspaceSource::Empty {
+                    panel::root_view::NewWorkspaceSource::Empty {
                         previous_active_window: None,
                         shell: None,
                     },
@@ -605,7 +605,7 @@ fn main() {
         let mut report = Report::new();
         // 驱动造数不经过 UI 失效链（S6n 曾因此把上个场景遗留的缓存当成「本档没装载」）：
         // 进入 run_steps 前强制失效一次名单缓存。
-        cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+        panel::gui_drive_probe::invalidate_roster(ctx, window_id);
         run_steps(ctx, window_id, &ws, &mut report);
 
         // 拼脸视觉验收（GUI_DRIVE_FACE_CASE=1 门控，默认关，不污染基线）：
@@ -663,13 +663,13 @@ fn face_acceptance_case(ctx: &mut AppContext, window_id: panelui::WindowId, rep:
         let name = format!("gui拼脸验收{tag}");
         let refs: Vec<&str> = keys.iter().map(String::as_str).collect();
         let Some((gid, path)) =
-            cute::gui_drive_probe::seed_group_on_disk(&name, "/tmp/probe-proj", &refs)
+            panel::gui_drive_probe::seed_group_on_disk(&name, "/tmp/probe-proj", &refs)
         else {
             rep.fail("face seed", format!("{tag}: seed_group_on_disk=None"));
             continue;
         };
         // 断言成员真值：文件回读应与种入序列一致（顺序 + 数量）。
-        match cute::gui_drive_probe::probe_group_members(ctx, &gid) {
+        match panel::gui_drive_probe::probe_group_members(ctx, &gid) {
             Some(members) if members == keys => {
                 rep.ok("face members", format!("{tag}: {members:?}"))
             }
@@ -678,18 +678,18 @@ fn face_acceptance_case(ctx: &mut AppContext, window_id: panelui::WindowId, rep:
                 format!("{tag}: 期望 {keys:?} 实际 {other:?}"),
             ),
         }
-        cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+        panel::gui_drive_probe::invalidate_roster(ctx, window_id);
         // 隔离：搜索词 = 本 case 群名（唯一前缀 "gui拼脸验收" + tag），
         // render_roster 按子串过滤后名单只剩目标行，逐布局帧可单独点验。
-        if cute::gui_drive_probe::set_roster_query_for_probe(ctx, window_id, &name).is_none() {
+        if panel::gui_drive_probe::set_roster_query_for_probe(ctx, window_id, &name).is_none() {
             rep.fail("face isolate", format!("{tag}: LeftPanelView 缺失"));
         }
         // 强制整窗重渲染：drive_render_frame 的 build_scene 只重画失效视图，
         // 探针直写 RefCell 不触发 notify；这里显式把全部视图标脏再成帧。
-        cute::gui_drive_probe::force_full_reframe(ctx, window_id);
+        panel::gui_drive_probe::force_full_reframe(ctx, window_id);
         render_all(ctx, window_id, rep, &format!("face {tag} render"));
         // 可见序断言：隔离必须真生效（渲染期采样写入 roster_visible_keys）。
-        let visible = cute::gui_drive_probe::probe_roster_visible_keys(ctx, window_id);
+        let visible = panel::gui_drive_probe::probe_roster_visible_keys(ctx, window_id);
         match &visible {
             Some(keys) if keys.len() == 1 && keys[0] == gid => {
                 rep.ok("face isolate", format!("{tag}: 可见行 {keys:?}"))
@@ -712,10 +712,10 @@ fn face_acceptance_case(ctx: &mut AppContext, window_id: panelui::WindowId, rep:
         // 场景里完全落在条带内的图片数 == min(成员数,4)。判据不变（仍是对真实
         // paint 产物的几何核对），但不再依赖「面板在窗口左侧」的写死像素。
         let expect_cells = keys.len().min(4);
-        let row_rect = cute::gui_drive_probe::probe_element_rect(
+        let row_rect = panel::gui_drive_probe::probe_element_rect(
             ctx,
             window_id,
-            &cute::gui_drive_probe::roster_row_anchor_id(gid.as_str()),
+            &panel::gui_drive_probe::roster_row_anchor_id(gid.as_str()),
         );
         // 行高对账（原为独立腿 G1，此处收编）：实测行矩形高等于渲染层声明口径
         // 「行高 + 2×行内边距」。独立腿在流程中段查同一锚点恒得 None——钉回 Roster
@@ -723,7 +723,7 @@ fn face_acceptance_case(ctx: &mut AppContext, window_id: panelui::WindowId, rep:
         // 之后）拿得到矩形。与其留一条常红灯冒充闸门，把断言并到实测能取到值的位置，
         // 判据本身不变。中段为何查不到，作为已知缺口记录，不在此掩盖。
         if let Some((_, _, rw, rh)) = row_rect {
-            let (row_h, row_pad) = cute::gui_drive_probe::roster_row_metrics();
+            let (row_h, row_pad) = panel::gui_drive_probe::roster_row_metrics();
             let want_h = row_h + row_pad * 2.;
             if (rh - want_h).abs() < 0.51 {
                 rep.ok(
@@ -740,7 +740,7 @@ fn face_acceptance_case(ctx: &mut AppContext, window_id: panelui::WindowId, rep:
             rep.fail("face row height", format!("{tag}: 行锚点 rect=None，无法对账"));
         }
         let cells = match row_rect {
-            Some((rx, ry, _rw, rh)) => cute::gui_drive_probe::probe_scene_images_in_band(
+            Some((rx, ry, _rw, rh)) => panel::gui_drive_probe::probe_scene_images_in_band(
                 ctx,
                 window_id,
                 rx - 1.,
@@ -788,9 +788,9 @@ fn face_acceptance_case(ctx: &mut AppContext, window_id: panelui::WindowId, rep:
         let _ = std::fs::remove_file(&path);
     }
     // 搜索词归零，恢复全量名单。
-    let _ = cute::gui_drive_probe::set_roster_query_for_probe(ctx, window_id, "");
-    cute::gui_drive_probe::force_full_reframe(ctx, window_id);
-    cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+    let _ = panel::gui_drive_probe::set_roster_query_for_probe(ctx, window_id, "");
+    panel::gui_drive_probe::force_full_reframe(ctx, window_id);
+    panel::gui_drive_probe::invalidate_roster(ctx, window_id);
 }
 
 /// 拼脸纹理计数：把脸区按 2×2 网格取样，统计含非黑像素的格数（≥1 视为该成员脸已落帧）。
@@ -806,7 +806,7 @@ fn lp_action(
     window_id: panelui::WindowId,
     action: LeftAction,
 ) -> Option<LeftActiveView> {
-    cute::gui_drive_probe::left_panel_action(ctx, window_id, action)
+    panel::gui_drive_probe::left_panel_action(ctx, window_id, action)
 }
 
 fn rp_action(
@@ -814,7 +814,7 @@ fn rp_action(
     window_id: panelui::WindowId,
     action: RightAction,
 ) -> Option<RightActiveView> {
-    cute::gui_drive_probe::right_panel_action(ctx, window_id, action)
+    panel::gui_drive_probe::right_panel_action(ctx, window_id, action)
 }
 
 fn run_steps(
@@ -847,7 +847,7 @@ fn run_steps(
     render_all(ctx, window_id, rep, "S2 open left panel");
 
     // S3 默认左栏视图 = Roster（名单）
-    let initial = cute::gui_drive_probe::left_panel_active(ctx, window_id);
+    let initial = panel::gui_drive_probe::left_panel_active(ctx, window_id);
     match initial {
         Some(LeftActiveView::Roster) => rep.ok("S3 roster default", "active_view == Roster"),
         Some(other) => rep.fail("S3 roster default", format!("active_view == {other:?}")),
@@ -866,7 +866,7 @@ fn run_steps(
     }
 
     // S5 布局指令：左栏工具排不再有目录按钮（视图重算后只剩名单）
-    let labels = cute::gui_drive_probe::refresh_left_toolbelt_labels(ctx, window_id);
+    let labels = panel::gui_drive_probe::refresh_left_toolbelt_labels(ctx, window_id);
     let has_tree_button = labels
         .as_ref()
         .map(|ls| ls.iter().any(|l| l == "Project explorer"))
@@ -879,7 +879,7 @@ fn run_steps(
     } else {
         rep.fail("S5 left toolbelt tree-free", format!("{labels:?}"));
     }
-    let after = cute::gui_drive_probe::left_panel_active(ctx, window_id);
+    let after = panel::gui_drive_probe::left_panel_active(ctx, window_id);
     if after == Some(LeftActiveView::Roster) {
         rep.ok("S5b roster stays active", "active_view == Roster");
     } else {
@@ -888,8 +888,8 @@ fn run_steps(
 
     // S6 目录开合快捷键改道右侧：ToggleProjectExplorer 开→切 Directory→再按收起
     dispatch_ws(ctx, ws, WorkspaceAction::ToggleProjectExplorer);
-    let opened = cute::gui_drive_probe::right_panel_open(ctx, window_id);
-    let tab = cute::gui_drive_probe::right_panel_active(ctx, window_id);
+    let opened = panel::gui_drive_probe::right_panel_open(ctx, window_id);
+    let tab = panel::gui_drive_probe::right_panel_active(ctx, window_id);
     if opened == Some(true) && tab.map(|t| t.is_directory()) == Some(true) {
         rep.ok(
             "S6 explorer keybinding → right",
@@ -903,7 +903,7 @@ fn run_steps(
     }
     render_all(ctx, window_id, rep, "S6 explorer keybinding → right");
     // S6c 右栏头行已接线左栏工具排（按钮归右侧）
-    let wired = cute::gui_drive_probe::right_panel_toolbelt_wired(ctx, window_id);
+    let wired = panel::gui_drive_probe::right_panel_toolbelt_wired(ctx, window_id);
     if wired == Some(true) {
         rep.ok(
             "S6c right toolbelt wired",
@@ -914,10 +914,10 @@ fn run_steps(
     }
     // S6d 工具排名单钮定向：左栏关着→打开、开着→收起（图标随状态换向）。
     // 前置：S1-S5 的左栏交互已把面板打开。
-    let left_open = cute::gui_drive_probe::left_panel_open(ctx, window_id);
+    let left_open = panel::gui_drive_probe::left_panel_open(ctx, window_id);
     render_all(ctx, window_id, rep, "S6d toolbelt direction (open)");
     dispatch_ws(ctx, ws, WorkspaceAction::ToggleLeftPanel);
-    let left_closed = cute::gui_drive_probe::left_panel_open(ctx, window_id);
+    let left_closed = panel::gui_drive_probe::left_panel_open(ctx, window_id);
     render_all(ctx, window_id, rep, "S6d toolbelt direction (closed)");
     if left_open == Some(true) && left_closed == Some(false) {
         rep.ok(
@@ -931,7 +931,7 @@ fn run_steps(
         );
     }
     dispatch_ws(ctx, ws, WorkspaceAction::ToggleProjectExplorer);
-    let closed = cute::gui_drive_probe::right_panel_open(ctx, window_id);
+    let closed = panel::gui_drive_probe::right_panel_open(ctx, window_id);
     if closed == Some(false) {
         rep.ok(
             "S6b collapse from right",
@@ -952,7 +952,7 @@ fn run_steps(
         },
     );
     lp_action(ctx, window_id, LeftAction::ProjectExplorer);
-    let held = cute::gui_drive_probe::file_tree_view(ctx, pg_id)
+    let held = panel::gui_drive_probe::file_tree_view(ctx, pg_id)
         .map(|t| t.read(ctx, |v, _| v.probe_is_active()))
         == Some(true);
     dispatch_ws(ctx, ws, WorkspaceAction::ToggleProjectExplorer);
@@ -964,7 +964,7 @@ fn run_steps(
         },
     );
     lp_action(ctx, window_id, LeftAction::ProjectExplorer);
-    let released = cute::gui_drive_probe::file_tree_view(ctx, pg_id)
+    let released = panel::gui_drive_probe::file_tree_view(ctx, pg_id)
         .map(|t| t.read(ctx, |v, _| v.probe_is_active()))
         == Some(false);
     if held && released {
@@ -980,13 +980,13 @@ fn run_steps(
     }
 
     // S6f 群行点击绑定链：无活成员会话时如实跳过（不写绑定、无 panic）。
-    let before = cute::gui_drive_probe::session_role_bindings(ctx).map(|(n, _)| n);
+    let before = panel::gui_drive_probe::session_role_bindings(ctx).map(|(n, _)| n);
     lp_action(
         ctx,
         window_id,
         LeftAction::RosterRowClicked("role:test-driver-probe".into()),
     );
-    let after = cute::gui_drive_probe::session_role_bindings(ctx).map(|(n, _)| n);
+    let after = panel::gui_drive_probe::session_role_bindings(ctx).map(|(n, _)| n);
     match (before, after) {
         (Some(b), Some(a)) if b == a => rep.ok(
             "S6f group binding chain",
@@ -1003,8 +1003,8 @@ fn run_steps(
     }
     // S6g 正向链：造一条 Claude 活跃会话 + 注入含该成员的测试群 → 点群行 →
     // SessionRoleModel 应写入「群名@cwd末段」绑定键。
-    let seeded = cute::gui_drive_probe::seed_probe_session(ctx, "Claude", "/tmp/probe-proj");
-    let gid = cute::gui_drive_probe::seed_probe_group(
+    let seeded = panel::gui_drive_probe::seed_probe_session(ctx, "Claude", "/tmp/probe-proj");
+    let gid = panel::gui_drive_probe::seed_probe_group(
         ctx,
         window_id,
         "驱动测试群",
@@ -1019,7 +1019,7 @@ fn run_steps(
             LeftAction::RosterRowClicked(gid.to_string()),
         );
     }
-    let keys = cute::gui_drive_probe::session_role_bindings(ctx).map(|(_, k)| k);
+    let keys = panel::gui_drive_probe::session_role_bindings(ctx).map(|(_, k)| k);
     let hit = keys
         .as_ref()
         .is_some_and(|ks| ks.iter().any(|k| k == "驱动测试群@probe-proj"));
@@ -1039,7 +1039,7 @@ fn run_steps(
     // 缓存失效、选中清空。结束前兜底清理同名驱动档（幂等）。
     const DRIVE_GROUP: &str = "gui驱动群S6h";
     let seeded_disk =
-        cute::gui_drive_probe::seed_group_on_disk(DRIVE_GROUP, "/tmp/probe-proj", &["Claude"]);
+        panel::gui_drive_probe::seed_group_on_disk(DRIVE_GROUP, "/tmp/probe-proj", &["Claude"]);
     let (dgid, dpath) = match seeded_disk.as_ref() {
         Some((id, path)) => (Some(id.clone()), Some(path.clone())),
         None => (None, None),
@@ -1053,7 +1053,7 @@ fn run_steps(
         lp_action(ctx, window_id, LeftAction::DeleteGroup(gid.to_string()));
     }
     let gone = dpath.as_ref().is_some_and(|p| !p.exists());
-    let state = cute::gui_drive_probe::roster_probe_state(ctx, window_id, DRIVE_GROUP);
+    let state = panel::gui_drive_probe::roster_probe_state(ctx, window_id, DRIVE_GROUP);
     // 期望：选中已清 + 缓存要么被删链清空（invalidate）、要么重读后不再含该群名。
     let state_ok = state
         .as_ref()
@@ -1084,8 +1084,8 @@ fn run_steps(
 
     // S6i 角色会话认领：种一条 {agent}::{角色名} 归属的活跃会话 → probe 应判「有活」；
     // 再点角色行（无匹配终端）→ dispatch 无 panic、渲染通过。
-    let claimed = cute::gui_drive_probe::seed_role_session(ctx, "Claude", "驱动角色");
-    let has_live = cute::gui_drive_probe::role_has_live_session(ctx, window_id, "驱动角色");
+    let claimed = panel::gui_drive_probe::seed_role_session(ctx, "Claude", "驱动角色");
+    let has_live = panel::gui_drive_probe::role_has_live_session(ctx, window_id, "驱动角色");
     if claimed.is_some() && has_live == Some(true) {
         lp_action(
             ctx,
@@ -1117,13 +1117,13 @@ fn run_steps(
                 format!("名单视图未激活，got {active:?}"),
             );
         } else {
-            cute::gui_drive_probe::force_full_reframe(ctx, window_id);
+            panel::gui_drive_probe::force_full_reframe(ctx, window_id);
             render_all(ctx, window_id, rep, "G1 add button");
-            let (add_size, _) = cute::gui_drive_probe::roster_add_button_metrics();
-            match cute::gui_drive_probe::probe_element_rect(
+            let (add_size, _) = panel::gui_drive_probe::roster_add_button_metrics();
+            match panel::gui_drive_probe::probe_element_rect(
                 ctx,
                 window_id,
-                cute::gui_drive_probe::roster_add_button_anchor_id(),
+                panel::gui_drive_probe::roster_add_button_anchor_id(),
             ) {
                 Some((_, _, aw, ah))
                     if (aw - add_size).abs() < 0.51 && (ah - add_size).abs() < 0.51 =>
@@ -1142,7 +1142,7 @@ fn run_steps(
     // → Workspace 宿主显示位置须与请求一致；角色行（非群）不造假入口 → 宿主保持隐藏。
     const MENU_GROUP: &str = "gui驱动群S6j";
     let menu_seed =
-        cute::gui_drive_probe::seed_group_on_disk(MENU_GROUP, "/tmp/probe-proj", &["Claude"]);
+        panel::gui_drive_probe::seed_group_on_disk(MENU_GROUP, "/tmp/probe-proj", &["Claude"]);
     let mgid = menu_seed.as_ref().map(|(id, _)| id.clone());
     lp_action(ctx, window_id, LeftAction::ProjectExplorer);
     render_all(ctx, window_id, rep, "S6j roster refresh");
@@ -1153,7 +1153,7 @@ fn run_steps(
             LeftAction::RosterRowClicked(mgid.to_string()),
         );
     }
-    let cache_hit = cute::gui_drive_probe::roster_probe_state(ctx, window_id, MENU_GROUP)
+    let cache_hit = panel::gui_drive_probe::roster_probe_state(ctx, window_id, MENU_GROUP)
         .is_some_and(|(_, _, has)| has);
     let menu_pos = Vector2F::new(120., 64.);
     if let Some(mgid) = mgid.as_deref() {
@@ -1166,7 +1166,7 @@ fn run_steps(
             },
         );
     }
-    let shown = cute::gui_drive_probe::row_menu_position(ctx, window_id);
+    let shown = panel::gui_drive_probe::row_menu_position(ctx, window_id);
     // 负例先断言群行正例状态：若角色行 dispatch 后仍显示同一位置，说明事件被正确
     // 抑制（handler 对非群不 emit）；render_all 触发缓存重刷后再跑负例。
     render_all(ctx, window_id, rep, "S6j row menu");
@@ -1183,12 +1183,12 @@ fn run_steps(
                     position: menu_pos,
                 },
             );
-            let role_gate = cute::gui_drive_probe::row_menu_position(ctx, window_id);
+            let role_gate = panel::gui_drive_probe::row_menu_position(ctx, window_id);
             rep.ok(
                 "S6j row context menu",
                 format!(
                     "群行菜单宿主显示于 ({x},{y})、条目数={:?}；角色行 dispatch 后消费位不变({role_gate:?})、缓存重刷后无残留显隐翻转",
-                    cute::gui_drive_probe::probe_row_menu_items(ctx, window_id)
+                    panel::gui_drive_probe::probe_row_menu_items(ctx, window_id)
                 ),
             );
         }
@@ -1201,27 +1201,27 @@ fn run_steps(
     // S6k 拖拽排序（panel onRowDrop 等价）：seed 两群 → 渲染取可见序 → drop 把后者
     // 插到前者前 → 手动序内存档 + roster_order.json 落盘一致 → 重渲染后新序生效。
     {
-        let ka = cute::gui_drive_probe::seed_group_on_disk(
+        let ka = panel::gui_drive_probe::seed_group_on_disk(
             "gui驱动群S6ka",
             "/tmp/probe-proj",
             &["Claude"],
         );
-        let kb = cute::gui_drive_probe::seed_group_on_disk(
+        let kb = panel::gui_drive_probe::seed_group_on_disk(
             "gui驱动群S6kb",
             "/tmp/probe-proj",
             &["Claude"],
         );
         lp_action(ctx, window_id, LeftAction::ProjectExplorer);
         render_all(ctx, window_id, rep, "S6k seed render");
-        let before = cute::gui_drive_probe::roster_order_probe_state(ctx, window_id)
+        let before = panel::gui_drive_probe::roster_order_probe_state(ctx, window_id)
             .map(|(_, visible, _)| visible);
         if let (Some((ak, _)), Some((bk, _))) = (ka.as_ref(), kb.as_ref()) {
             let ak = ak.clone();
             let bk = bk.clone();
             // 驱动造数走文件层，绕过 UI 的缓存失效链；显式失效后取基线。
-            cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+            panel::gui_drive_probe::invalidate_roster(ctx, window_id);
             render_all(ctx, window_id, rep, "S6k seed render2");
-            let before = cute::gui_drive_probe::roster_order_probe_state(ctx, window_id)
+            let before = panel::gui_drive_probe::roster_order_probe_state(ctx, window_id)
                 .map(|(_, visible, _)| visible);
             let pair = if before
                 .as_deref()
@@ -1241,9 +1241,9 @@ fn run_steps(
                         before: true,
                     },
                 );
-                let after_state = cute::gui_drive_probe::roster_order_probe_state(ctx, window_id);
+                let after_state = panel::gui_drive_probe::roster_order_probe_state(ctx, window_id);
                 render_all(ctx, window_id, rep, "S6k reorder render");
-                let after_visible = cute::gui_drive_probe::roster_order_probe_state(ctx, window_id)
+                let after_visible = panel::gui_drive_probe::roster_order_probe_state(ctx, window_id)
                     .map(|(_, visible, _)| visible);
                 let mem_ok = after_state
                     .as_ref()
@@ -1297,7 +1297,7 @@ fn run_steps(
     // S6l 未读角标（panel unreadOf 等价）：headless 无真实 paint，计数走测试面注入；
     // 验证注入→渲染链路通、清零即消失。
     {
-        let ka = cute::gui_drive_probe::seed_group_on_disk(
+        let ka = panel::gui_drive_probe::seed_group_on_disk(
             "gui驱动群S6la",
             "/tmp/probe-proj",
             &["Claude"],
@@ -1305,19 +1305,19 @@ fn run_steps(
         if let Some((gid, path)) = ka.as_ref() {
             let gid = gid.clone();
             lp_action(ctx, window_id, LeftAction::ProjectExplorer);
-            cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+            panel::gui_drive_probe::invalidate_roster(ctx, window_id);
             render_all(ctx, window_id, rep, "S6l seed render");
-            let zero_ok = cute::gui_drive_probe::probe_unread(ctx, window_id, &gid) == Some(0);
-            let _ = cute::gui_drive_probe::probe_set_unread(ctx, window_id, &gid, 3);
+            let zero_ok = panel::gui_drive_probe::probe_unread(ctx, window_id, &gid) == Some(0);
+            let _ = panel::gui_drive_probe::probe_set_unread(ctx, window_id, &gid, 3);
             render_all(ctx, window_id, rep, "S6l badge render");
-            let shown = cute::gui_drive_probe::probe_unread(ctx, window_id, &gid) == Some(3);
+            let shown = panel::gui_drive_probe::probe_unread(ctx, window_id, &gid) == Some(3);
             let head_shown =
-                cute::gui_drive_probe::probe_roster_head(ctx, window_id) == Some((3, 0));
-            let _ = cute::gui_drive_probe::probe_set_unread(ctx, window_id, &gid, 0);
+                panel::gui_drive_probe::probe_roster_head(ctx, window_id) == Some((3, 0));
+            let _ = panel::gui_drive_probe::probe_set_unread(ctx, window_id, &gid, 0);
             render_all(ctx, window_id, rep, "S6l clear render");
-            let cleared = cute::gui_drive_probe::probe_unread(ctx, window_id, &gid) == Some(0);
+            let cleared = panel::gui_drive_probe::probe_unread(ctx, window_id, &gid) == Some(0);
             let head_cleared =
-                cute::gui_drive_probe::probe_roster_head(ctx, window_id) == Some((0, 0));
+                panel::gui_drive_probe::probe_roster_head(ctx, window_id) == Some((0, 0));
             if zero_ok && shown && cleared && head_shown && head_cleared {
                 rep.ok(
                     "S6l unread badge",
@@ -1343,7 +1343,7 @@ fn run_steps(
     // （rename_target/prefill=现值、表单缓冲=现名现目录）→ SubmitCreate 走改名分支
     // → 载体显示名已换、id 不变、成员保留、旧文件名消失。
     {
-        let seed = cute::gui_drive_probe::seed_group_on_disk(
+        let seed = panel::gui_drive_probe::seed_group_on_disk(
             "gui驱动群S6ma",
             "/tmp/probe-proj",
             &["Claude"],
@@ -1351,11 +1351,11 @@ fn run_steps(
         if let Some((gid, path)) = seed.as_ref() {
             let gid = gid.clone();
             lp_action(ctx, window_id, LeftAction::ProjectExplorer);
-            cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+            panel::gui_drive_probe::invalidate_roster(ctx, window_id);
             render_all(ctx, window_id, rep, "S6m seed render");
             lp_action(ctx, window_id, LeftAction::OpenRename(gid.clone()));
-            let rename_state = cute::gui_drive_probe::probe_rename_state(ctx, window_id);
-            let form = cute::gui_drive_probe::probe_group_form_text(ctx, window_id);
+            let rename_state = panel::gui_drive_probe::probe_rename_state(ctx, window_id);
+            let form = panel::gui_drive_probe::probe_group_form_text(ctx, window_id);
             let prefill_ok = rename_state.as_ref().is_some_and(|(t, p)| {
                 t.as_deref() == Some(gid.as_str()) && p.as_deref() == Some("gui驱动群S6ma")
             });
@@ -1364,14 +1364,14 @@ fn run_steps(
                 .is_some_and(|(n, c)| n == "gui驱动群S6ma" && c == "/tmp/probe-proj");
             // 改名：把缓冲整体换成新名再提交（存量 set_buffer_text 链）。
             let renamed =
-                cute::gui_drive_probe::set_group_form_name(ctx, window_id, "gui驱动群S6mb");
+                panel::gui_drive_probe::set_group_form_name(ctx, window_id, "gui驱动群S6mb");
             lp_action(ctx, window_id, LeftAction::SubmitCreate);
             render_all(ctx, window_id, rep, "S6m rename render");
-            let after = cute::gui_drive_probe::probe_group_members(ctx, &gid);
+            let after = panel::gui_drive_probe::probe_group_members(ctx, &gid);
             // 旧档删除的判据必须是「原文件名消失」：改名后新文件仍带同一 --{id8}
             // 后缀，按 id 后缀匹配的存在性探测无法区分新旧。
             let old_exists = std::path::Path::new(path).exists();
-            let reset = cute::gui_drive_probe::probe_rename_state(ctx, window_id);
+            let reset = panel::gui_drive_probe::probe_rename_state(ctx, window_id);
             let rename_ok = prefill_ok
                 && form_prefill_ok
                 && renamed == Some(true)
@@ -1421,14 +1421,14 @@ fn run_steps(
     // S6n 角色行菜单 + 改名链：真载体角色行 ShowRowMenu 现在必须放行（旧 gate 只放群）；
     // OpenRename 预填 → 提交 → 载体名字已换、id 不变、旧文件删、弹层复位。
     {
-        let seed = cute::gui_drive_probe::seed_role_on_disk(
+        let seed = panel::gui_drive_probe::seed_role_on_disk(
             "gui驱动角色S6n",
             "驱动验收用",
             "你是驱动验收用的临时角色。",
         );
         if let Some((rid, path)) = seed.as_ref() {
             let rid = rid.clone();
-            cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+            panel::gui_drive_probe::invalidate_roster(ctx, window_id);
             render_all(ctx, window_id, rep, "S6n seed render");
             lp_action(
                 ctx,
@@ -1438,27 +1438,27 @@ fn run_steps(
                     position: Vector2F::new(140., 80.),
                 },
             );
-            let shown = cute::gui_drive_probe::row_menu_position(ctx, window_id);
+            let shown = panel::gui_drive_probe::row_menu_position(ctx, window_id);
             let menu_open = shown.is_some();
             lp_action(ctx, window_id, LeftAction::OpenRename(rid.clone()));
             // 人设缓冲整体替换为原值（改名分支留空=沿用，等价保真）。
-            let _ = cute::gui_drive_probe::set_role_form_persona(
+            let _ = panel::gui_drive_probe::set_role_form_persona(
                 ctx,
                 window_id,
                 "你是驱动验收用的临时角色。",
             );
-            let rename_state = cute::gui_drive_probe::probe_rename_state(ctx, window_id);
+            let rename_state = panel::gui_drive_probe::probe_rename_state(ctx, window_id);
             let prefill_ok = rename_state.as_ref().is_some_and(|(t, p)| {
                 t.as_deref() == Some(rid.as_str()) && p.as_deref() == Some("gui驱动角色S6n")
             });
             let renamed =
-                cute::gui_drive_probe::set_role_form_name(ctx, window_id, "gui驱动角色S6nz");
+                panel::gui_drive_probe::set_role_form_name(ctx, window_id, "gui驱动角色S6nz");
             lp_action(ctx, window_id, LeftAction::SubmitCreate);
             render_all(ctx, window_id, rep, "S6n rename render");
-            let new_id = cute::gui_drive_probe::probe_role_id_by_id(ctx, &rid);
+            let new_id = panel::gui_drive_probe::probe_role_id_by_id(ctx, &rid);
             // 同 S6m：旧档删除判据 = 原文件名消失（id 后缀在新档上仍存在）。
             let old_exists = std::path::Path::new(path).exists();
-            let reset = cute::gui_drive_probe::probe_rename_state(ctx, window_id);
+            let reset = panel::gui_drive_probe::probe_rename_state(ctx, window_id);
             let truth_ok = new_id
                 .as_ref()
                 .is_some_and(|(n, p)| n == "gui驱动角色S6nz" && p == "你是驱动验收用的临时角色。");
@@ -1480,7 +1480,7 @@ fn run_steps(
                     "S6n role menu + rename",
                     format!(
                         "menu_open={menu_open} prefill={rename_state:?} renamed={renamed:?} new_id={new_id:?} old_exists={old_exists} reset={reset:?} form={:?}",
-                        cute::gui_drive_probe::probe_role_form_text(ctx, window_id)
+                        panel::gui_drive_probe::probe_role_form_text(ctx, window_id)
                     ),
                 );
             }
@@ -1512,22 +1512,22 @@ fn run_steps(
     // group_menu_state 报出该成员且不在候选 → WorkspaceAction::LeftPanelRemoveGroupMember
     // （菜单 on_select 同款路由）→ 载体成员清空。加成员的反向断言：移空后候选应含该键。
     {
-        let seed = cute::gui_drive_probe::seed_group_on_disk(
+        let seed = panel::gui_drive_probe::seed_group_on_disk(
             "gui驱动群S6o",
             "/tmp/probe-proj",
             &["Claude"],
         );
         if let Some((gid, path)) = seed.as_ref() {
             let gid = gid.clone();
-            cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+            panel::gui_drive_probe::invalidate_roster(ctx, window_id);
             render_all(ctx, window_id, rep, "S6o seed render");
-            let state0 = cute::gui_drive_probe::probe_group_menu_state(ctx, window_id, &gid);
+            let state0 = panel::gui_drive_probe::probe_group_menu_state(ctx, window_id, &gid);
             let listed = state0.as_ref().is_some_and(|s| {
                 s.as_ref().is_some_and(|(m, c)| {
                     m.as_slice() == ["Claude".to_string()] && !c.contains(&"Claude".to_string())
                 })
             });
-            let dispatch_ok = cute::gui_drive_probe::dispatch_workspace_action(
+            let dispatch_ok = panel::gui_drive_probe::dispatch_workspace_action(
                 ctx,
                 window_id,
                 WorkspaceAction::LeftPanelRemoveGroupMember {
@@ -1535,11 +1535,11 @@ fn run_steps(
                     member_key: "Claude".into(),
                 },
             );
-            let mut members_after = cute::gui_drive_probe::probe_group_members(ctx, &gid);
+            let mut members_after = panel::gui_drive_probe::probe_group_members(ctx, &gid);
             // 对照腿：Workspace 事件路由在 probe 嵌套 update 里可能被 pending_flushes
             // 门控掐断（S6o 实测）；直调面板链若成功，则差异定位在事件投递层。
             let direct_ok = if members_after.as_deref() != Some(&[][..]) {
-                let _ = cute::gui_drive_probe::left_panel_direct(
+                let _ = panel::gui_drive_probe::left_panel_direct(
                     ctx,
                     window_id,
                     LeftAction::RemoveGroupMember {
@@ -1547,11 +1547,11 @@ fn run_steps(
                         member_key: "Claude".into(),
                     },
                 );
-                cute::gui_drive_probe::probe_group_members(ctx, &gid)
+                panel::gui_drive_probe::probe_group_members(ctx, &gid)
             } else {
                 members_after.clone()
             };
-            let state1 = cute::gui_drive_probe::probe_group_menu_state(ctx, window_id, &gid);
+            let state1 = panel::gui_drive_probe::probe_group_menu_state(ctx, window_id, &gid);
             let candidate_back = state1.as_ref().is_some_and(|s| {
                 s.as_ref()
                     .is_some_and(|(m, c)| m.is_empty() && c.iter().any(|k| k == "Claude"))
@@ -1565,7 +1565,7 @@ fn run_steps(
                 rep.fail(
                     "S6o group member chain",
                     format!("listed={listed} after={members_after:?} direct={direct_ok:?} state0={state0:?} state1={state1:?} dispatch={dispatch_ok:?} ws={:?}",
-                        cute::gui_drive_probe::probe_group_ws_exists(ctx, window_id)),
+                        panel::gui_drive_probe::probe_group_ws_exists(ctx, window_id)),
                 );
             }
             let _ = std::fs::remove_file(path);
@@ -1578,14 +1578,14 @@ fn run_steps(
     // 钉住态、可见序首位命中 → 再翻转取消（幂等回退）→ OpenRename 拿新档路径 →
     // LeftPanelDeleteRole 真删档 → 载体两形态都查无。
     {
-        let seed = cute::gui_drive_probe::seed_role_on_disk(
+        let seed = panel::gui_drive_probe::seed_role_on_disk(
             "gui驱动角色S6p",
             "钉住链验收",
             "你是驱动验收用的临时角色。",
         );
         if let Some((rid, path)) = seed.as_ref() {
             let rid = rid.clone();
-            cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+            panel::gui_drive_probe::invalidate_roster(ctx, window_id);
             render_all(ctx, window_id, rep, "S6p seed render");
             // 先摘历史遗留钉（S6p 重跑/异常留下的孤儿 key）再翻本行：置顶判据要求
             // 「本行浮在其余角色行之前」，历史 working 行若被钉住会合法压在本行上面。
@@ -1601,18 +1601,18 @@ fn run_steps(
             .filter(|k| k != &rid)
             .collect();
             for stale in &stale_pins {
-                let _ = cute::gui_drive_probe::left_panel_direct(
+                let _ = panel::gui_drive_probe::left_panel_direct(
                     ctx,
                     window_id,
                     LeftAction::TogglePin(stale.clone()),
                 );
             }
-            let dispatch_ok = cute::gui_drive_probe::left_panel_direct(
+            let dispatch_ok = panel::gui_drive_probe::left_panel_direct(
                 ctx,
                 window_id,
                 LeftAction::TogglePin(rid.clone()),
             );
-            let pin_state = cute::gui_drive_probe::probe_pin_state(ctx, window_id, &rid);
+            let pin_state = panel::gui_drive_probe::probe_pin_state(ctx, window_id, &rid);
             let file_pinned = std::fs::read_to_string(
                 panel_core::paths::data_dir()
                     .join("agent_group")
@@ -1624,7 +1624,7 @@ fn run_steps(
             render_all(ctx, window_id, rep, "S6p pin render");
             // 钉住置顶判据按「本行浮到其余角色行之前」核：headless 里历史场景遗留的
             // 活会话行可能 working 占首（自动序本就靠前），不与钉住互斥。
-            let first_key = cute::gui_drive_probe::roster_order_probe_state(ctx, window_id)
+            let first_key = panel::gui_drive_probe::roster_order_probe_state(ctx, window_id)
                 .map(|(_, visible, _)| visible)
                 .and_then(|v| {
                     v.iter()
@@ -1634,38 +1634,38 @@ fn run_steps(
                 .is_some_and(|(mine, first_role)| mine <= first_role);
             // 翻回：钉住是开关不是单向阀。直调链可能被嵌套 update 的 pending_flushes
             // 门控掐断（S6o 实测同款）——内存态仍钉住时补一次 Workspace 路由臂。
-            let _ = cute::gui_drive_probe::left_panel_direct(
+            let _ = panel::gui_drive_probe::left_panel_direct(
                 ctx,
                 window_id,
                 LeftAction::TogglePin(rid.clone()),
             );
-            if cute::gui_drive_probe::probe_pin_state(ctx, window_id, &rid).is_some_and(|(_, p)| p)
+            if panel::gui_drive_probe::probe_pin_state(ctx, window_id, &rid).is_some_and(|(_, p)| p)
             {
-                let _ = cute::gui_drive_probe::dispatch_workspace_action(
+                let _ = panel::gui_drive_probe::dispatch_workspace_action(
                     ctx,
                     window_id,
                     WorkspaceAction::LeftPanelTogglePin(rid.clone()),
                 );
             }
             for stale in &stale_pins {
-                let _ = cute::gui_drive_probe::left_panel_direct(
+                let _ = panel::gui_drive_probe::left_panel_direct(
                     ctx,
                     window_id,
                     LeftAction::TogglePin(stale.clone()),
                 );
             }
-            let unpin_state = cute::gui_drive_probe::probe_pin_state(ctx, window_id, &rid);
+            let unpin_state = panel::gui_drive_probe::probe_pin_state(ctx, window_id, &rid);
             // 改名到新名 → 取新档路径 → 走删除链（id8 稳定，slug 随名变）。
             // 注：删档定位复用改名同款「完整 id → 短 id」载体归一（rename 链已实测
             // 该口径），故删除断言使用改名返回的新档路径，而非 seed 原始路径。
             lp_action(ctx, window_id, LeftAction::OpenRename(rid.clone()));
-            let _ = cute::gui_drive_probe::set_role_form_persona(
+            let _ = panel::gui_drive_probe::set_role_form_persona(
                 ctx,
                 window_id,
                 "你是驱动验收用的临时角色。",
             );
             let renamed =
-                cute::gui_drive_probe::set_role_form_name(ctx, window_id, "gui驱动角色S6pd");
+                panel::gui_drive_probe::set_role_form_name(ctx, window_id, "gui驱动角色S6pd");
             lp_action(ctx, window_id, LeftAction::SubmitCreate);
             render_all(ctx, window_id, rep, "S6p rename render");
             let new_path = std::path::Path::new(path).parent().map(|dir| {
@@ -1674,24 +1674,24 @@ fn run_steps(
                     &rid,
                 ))
             });
-            let del_dispatch = cute::gui_drive_probe::dispatch_workspace_action(
+            let del_dispatch = panel::gui_drive_probe::dispatch_workspace_action(
                 ctx,
                 window_id,
                 WorkspaceAction::LeftPanelDeleteRole(rid.clone()),
             );
             // 同一门控兜底：载体仍在则直调面板删档链。
-            if !cute::gui_drive_probe::probe_role_id_by_id(ctx, &rid).is_none() {
-                let _ = cute::gui_drive_probe::left_panel_direct(
+            if !panel::gui_drive_probe::probe_role_id_by_id(ctx, &rid).is_none() {
+                let _ = panel::gui_drive_probe::left_panel_direct(
                     ctx,
                     window_id,
                     LeftAction::DeleteRole(rid.clone()),
                 );
             }
-            let gone_carrier = cute::gui_drive_probe::probe_role_id_by_id(ctx, &rid).is_none();
+            let gone_carrier = panel::gui_drive_probe::probe_role_id_by_id(ctx, &rid).is_none();
             let gone_slug =
-                cute::gui_drive_probe::probe_role_id_by_id(ctx, "gui驱动角色S6pd").is_none();
+                panel::gui_drive_probe::probe_role_id_by_id(ctx, "gui驱动角色S6pd").is_none();
             let gone_file = new_path.as_ref().is_some_and(|p| !p.exists());
-            cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+            panel::gui_drive_probe::invalidate_roster(ctx, window_id);
             render_all(ctx, window_id, rep, "S6p delete render");
             if dispatch_ok == Some(true)
                 && pin_state.as_ref().is_some_and(|(_, p)| *p)
@@ -1743,22 +1743,22 @@ fn run_steps(
     // →点已有角色 = 绑定键 {agent}::{角色名} 进 SessionRoleModel、弹层关闭；
     // 未先选 agent 直发 = 如实拒绝不造绑。
     {
-        let seed = cute::gui_drive_probe::seed_role_on_disk(
+        let seed = panel::gui_drive_probe::seed_role_on_disk(
             "gui驱动角色S6q",
             "坐下链验收",
             "你是驱动验收用的临时角色。",
         );
         if let Some((rid, path)) = seed.as_ref() {
             let rid = rid.clone();
-            cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+            panel::gui_drive_probe::invalidate_roster(ctx, window_id);
             render_all(ctx, window_id, rep, "S6q seed render");
             let bare_seeded =
-                cute::gui_drive_probe::seed_probe_session(ctx, "Claude", "/tmp/probe-s6q");
-            let bare_ids = cute::gui_drive_probe::bare_session_ids(ctx, "Claude");
-            let before = cute::gui_drive_probe::session_role_bindings(ctx).map(|(_, k)| k);
+                panel::gui_drive_probe::seed_probe_session(ctx, "Claude", "/tmp/probe-s6q");
+            let bare_ids = panel::gui_drive_probe::bare_session_ids(ctx, "Claude");
+            let before = panel::gui_drive_probe::session_role_bindings(ctx).map(|(_, k)| k);
             // 负例：未选 agent 直接坐下 → 拒绝，不动弹层状态也不写绑定。
             lp_action(ctx, window_id, LeftAction::SitExistingRole(rid.clone()));
-            let neg_keys = cute::gui_drive_probe::session_role_bindings(ctx).map(|(_, k)| k);
+            let neg_keys = panel::gui_drive_probe::session_role_bindings(ctx).map(|(_, k)| k);
             let rejected = neg_keys == before;
             // 正例：走完整两步流程。
             lp_action(ctx, window_id, LeftAction::OpenCreate);
@@ -1769,12 +1769,12 @@ fn run_steps(
             );
             lp_action(ctx, window_id, LeftAction::SitExistingRole(rid.clone()));
             render_all(ctx, window_id, rep, "S6q sit render");
-            let keys = cute::gui_drive_probe::session_role_bindings(ctx).map(|(_, k)| k);
+            let keys = panel::gui_drive_probe::session_role_bindings(ctx).map(|(_, k)| k);
             let bound = keys
                 .as_ref()
                 .is_some_and(|k| k.iter().any(|x| x == "Claude::gui驱动角色S6q"));
             let overlay_closed =
-                !cute::gui_drive_probe::probe_create_overlay_open(ctx, window_id).unwrap_or(true);
+                !panel::gui_drive_probe::probe_create_overlay_open(ctx, window_id).unwrap_or(true);
             if bare_seeded && !bare_ids.is_empty() && rejected && bound && overlay_closed {
                 rep.ok(
                     "S6q sit existing role",
@@ -1867,7 +1867,7 @@ fn run_steps(
     );
 
     // S10 右栏双标签：Directory 默认 + ActivateTab 往返
-    let before = cute::gui_drive_probe::right_panel_active(ctx, window_id);
+    let before = panel::gui_drive_probe::right_panel_active(ctx, window_id);
     match before {
         Some(t) if t.is_directory() => rep.ok("S10 right default", "active_tab == Directory"),
         Some(t) => rep.fail("S10 right default", format!("got {t:?}")),
@@ -1904,7 +1904,7 @@ fn run_steps(
 
     // S11 共享 FileTreeView：WD 模型登记可查 + set_is_active 往返
     let pg_id = ws.read(ctx, |w, _cx| w.active_tab_pane_group().id());
-    let tree = cute::gui_drive_probe::file_tree_view(ctx, pg_id);
+    let tree = panel::gui_drive_probe::file_tree_view(ctx, pg_id);
     match tree {
         Some(t) => {
             let ok = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -1959,11 +1959,11 @@ fn run_steps(
     // 关=ChevronRightDouble（朝左扩）（探针与渲染共用同一映射源）。
     {
         use panel_core::ui::Icon;
-        let closed = cute::gui_drive_probe::probe_roster_toolbelt_icon(ctx, window_id);
+        let closed = panel::gui_drive_probe::probe_roster_toolbelt_icon(ctx, window_id);
         dispatch_ws(ctx, ws, WorkspaceAction::ToggleLeftPanel);
-        let open = cute::gui_drive_probe::probe_roster_toolbelt_icon(ctx, window_id);
+        let open = panel::gui_drive_probe::probe_roster_toolbelt_icon(ctx, window_id);
         dispatch_ws(ctx, ws, WorkspaceAction::ToggleLeftPanel);
-        let closed2 = cute::gui_drive_probe::probe_roster_toolbelt_icon(ctx, window_id);
+        let closed2 = panel::gui_drive_probe::probe_roster_toolbelt_icon(ctx, window_id);
         if closed == Some(Icon::ChevronRightDouble)
             && open == Some(Icon::ChevronLeftDouble)
             && closed2 == Some(Icon::ChevronRightDouble)
@@ -1984,18 +1984,18 @@ fn run_steps(
     // （开=ChevronRightDouble 朝右收、关=ChevronLeftDouble 朝左扩）。
     {
         use panel_core::ui::Icon;
-        let side0 = cute::gui_drive_probe::probe_right_side_toggle_icon(ctx, window_id);
+        let side0 = panel::gui_drive_probe::probe_right_side_toggle_icon(ctx, window_id);
         let was_open = side0 == Some(Icon::ChevronLeftDouble);
         // 先归一到「关」态再测（右栏开合由前序用例遗留，状态不确定）。
         if was_open {
             dispatch_ws(ctx, ws, WorkspaceAction::ToggleRightPanel);
         }
         render_all(ctx, window_id, rep, "U20f open render");
-        let opn = cute::gui_drive_probe::probe_right_side_toggle_icon(ctx, window_id);
+        let opn = panel::gui_drive_probe::probe_right_side_toggle_icon(ctx, window_id);
         dispatch_ws(ctx, ws, WorkspaceAction::ToggleRightPanel);
-        let cls = cute::gui_drive_probe::probe_right_side_toggle_icon(ctx, window_id);
+        let cls = panel::gui_drive_probe::probe_right_side_toggle_icon(ctx, window_id);
         dispatch_ws(ctx, ws, WorkspaceAction::ToggleRightPanel);
-        let opn2 = cute::gui_drive_probe::probe_right_side_toggle_icon(ctx, window_id);
+        let opn2 = panel::gui_drive_probe::probe_right_side_toggle_icon(ctx, window_id);
         if opn == Some(Icon::ChevronRightDouble)
             && cls == Some(Icon::ChevronLeftDouble)
             && opn2 == Some(Icon::ChevronRightDouble)
@@ -2019,7 +2019,7 @@ fn run_steps(
     // U23b 真实点击链腿：右栏展开后按侧开钮锚点合成点击，必须真实翻转右栏开合
     // （区别于前序腿的 action 直派——证明确实是那个按钮在响应，命中链+dispatch 全通）。
     {
-        use cute::gui_drive_probe as gp;
+        use panel::gui_drive_probe as gp;
         let pg = ws.update(ctx, |w, _| w.active_tab_pane_group().clone());
         if !pg.read(ctx, |pg, _| !pg.right_panel_open) {
             dispatch_ws(ctx, ws, WorkspaceAction::ToggleRightPanel);
@@ -2036,7 +2036,7 @@ fn run_steps(
                     // 的真实链（ToggleRightPanel），并断言钮恢复后可再点合。
                     render_all(ctx, window_id, rep, "U23b collapsed reframe");
                     // 状态判定走右栏视图真值（锚点收起后是陈旧矩形，不可作判据）。
-                    let open_after = cute::gui_drive_probe::probe_right_panel_open(ctx, window_id);
+                    let open_after = panel::gui_drive_probe::probe_right_panel_open(ctx, window_id);
                     dispatch_ws(ctx, ws, WorkspaceAction::ToggleRightPanel);
                     render_all(ctx, window_id, rep, "U23b reopened reframe");
                     let back = pg.read(ctx, |pg, _| pg.right_panel_open);
@@ -2065,8 +2065,8 @@ fn run_steps(
     // （render_panels）是两条独立挂载链，U20e 回退各改了一处——横排下名单必须
     // 同样挂左（x<720），切回竖排不回弹。
     {
-        use cute::gui_drive_probe as gp;
-        use cute::workspace::tab_settings::TabSettings;
+        use panel::gui_drive_probe as gp;
+        use panel::workspace::tab_settings::TabSettings;
         use panelui::SingletonEntity as _;
         let vt0 = *TabSettings::as_ref(ctx).use_vertical_tabs;
         // 先确保左栏展开（名单挂载闸判据）。
@@ -2079,7 +2079,7 @@ fn run_steps(
         let h_rect = gp::probe_element_rect(
             ctx,
             window_id,
-            cute::gui_drive_probe::roster_add_button_anchor_id(),
+            panel::gui_drive_probe::roster_add_button_anchor_id(),
         );
         let h_ok = h_rect.is_some_and(|(x, _, _, _)| x < 720.);
         let _ = gp::set_use_vertical_tabs_for_probe(ctx, true);
@@ -2087,7 +2087,7 @@ fn run_steps(
         let v_rect = gp::probe_element_rect(
             ctx,
             window_id,
-            cute::gui_drive_probe::roster_add_button_anchor_id(),
+            panel::gui_drive_probe::roster_add_button_anchor_id(),
         );
         let v_ok = v_rect.is_some_and(|(x, _, _, _)| x < 720.);
         // 恢复现场（默认横排关=竖排开按原值）。
@@ -2118,10 +2118,10 @@ fn run_steps(
             dispatch_ws(ctx, ws, WorkspaceAction::ToggleLeftPanel);
         }
         render_all(ctx, window_id, rep, "U20e layout leg");
-        let ab = cute::gui_drive_probe::probe_element_rect(
+        let ab = panel::gui_drive_probe::probe_element_rect(
             ctx,
             window_id,
-            cute::gui_drive_probe::roster_add_button_anchor_id(),
+            panel::gui_drive_probe::roster_add_button_anchor_id(),
         );
         match ab {
             Some((ax, _, _, _)) if ax < 720. => rep.ok(
@@ -2134,7 +2134,7 @@ fn run_steps(
             ),
         }
         dispatch_ws(ctx, ws, WorkspaceAction::ToggleLeftPanel);
-        cute::gui_drive_probe::probe_flush_effects(ctx);
+        panel::gui_drive_probe::probe_flush_effects(ctx);
         render_all(ctx, window_id, rep, "U20e collapse reframe");
         // 收起后 LeftPanelView 整体不挂载，SavePosition 锚点不再被「最后帧」刷新，
         // element_position_by_id_at_last_frame 仍会返回陈旧矩形——改读 pane group 的
@@ -2154,8 +2154,8 @@ fn run_steps(
     // U22b chip 驱动负例腿：ToolsPanel∈right ⇒ 名单方位翻右（panel_position 由
     // sync_panel_positions_from_config 的 chip 判据驱动）；恢复 Default ⇒ 回左。
     {
-        use cute::workspace::header_toolbar_item::HeaderToolbarItemKind as Kind;
-        use cute::workspace::tab_settings::{HeaderToolbarChipSelection, TabSettings};
+        use panel::workspace::header_toolbar_item::HeaderToolbarItemKind as Kind;
+        use panel::workspace::tab_settings::{HeaderToolbarChipSelection, TabSettings};
         use panelui::SingletonEntity as _;
         let default = TabSettings::as_ref(ctx)
             .header_toolbar_chip_selection
@@ -2166,13 +2166,13 @@ fn run_steps(
                     .read(ctx, |lp, _| {
                         matches!(
                             lp.panel_position_for_probe(),
-                            cute::workspace::view::PanelPosition::Left
+                            panel::workspace::view::PanelPosition::Left
                         )
                     })
             })
         };
         let on_left0 = pos_of(ctx);
-        let flipped = cute::gui_drive_probe::set_chip_selection_for_probe(
+        let flipped = panel::gui_drive_probe::set_chip_selection_for_probe(
             ctx,
             window_id,
             HeaderToolbarChipSelection::Custom {
@@ -2182,7 +2182,7 @@ fn run_steps(
         );
         render_all(ctx, window_id, rep, "U22b flip render");
         let on_left1 = pos_of(ctx);
-        let restored = cute::gui_drive_probe::set_chip_selection_for_probe(ctx, window_id, default);
+        let restored = panel::gui_drive_probe::set_chip_selection_for_probe(ctx, window_id, default);
         render_all(ctx, window_id, rep, "U22b restore render");
         let on_left2 = pos_of(ctx);
         if on_left0 == Some(true)
@@ -2207,7 +2207,7 @@ fn run_steps(
     // （S6k 已证），走改名链形态——种无 model 角色 → OpenRename 预填 → 模型行
     // 写入 → SubmitCreate → 磁盘档 model 真值回读；再验留空提交=沿用现值。
     {
-        let seed = cute::gui_drive_probe::seed_role_on_disk(
+        let seed = panel::gui_drive_probe::seed_role_on_disk(
             "gui驱动角色U21",
             "驱动验收用",
             "你是驱动验收用的临时角色。",
@@ -2215,7 +2215,7 @@ fn run_steps(
         if let Some((rid, path)) = seed.as_ref() {
             let rid = rid.clone();
             let path = path.clone();
-            cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+            panel::gui_drive_probe::invalidate_roster(ctx, window_id);
             render_all(ctx, window_id, rep, "U21 seed render");
             lp_action(
                 ctx,
@@ -2227,11 +2227,11 @@ fn run_steps(
             );
             lp_action(ctx, window_id, LeftAction::OpenRename(rid.clone()));
             let prefill_empty =
-                cute::gui_drive_probe::probe_role_model_form(ctx, window_id) == Some(String::new());
-            let _ = cute::gui_drive_probe::set_role_model_form(ctx, window_id, "gpt-4o-mini");
+                panel::gui_drive_probe::probe_role_model_form(ctx, window_id) == Some(String::new());
+            let _ = panel::gui_drive_probe::set_role_model_form(ctx, window_id, "gpt-4o-mini");
             lp_action(ctx, window_id, LeftAction::SubmitCreate);
             render_all(ctx, window_id, rep, "U21 submit render");
-            let truth = cute::gui_drive_probe::probe_role_model_on_disk("gui驱动角色U21");
+            let truth = panel::gui_drive_probe::probe_role_model_on_disk("gui驱动角色U21");
             if prefill_empty && truth.as_ref().and_then(|t| t.as_deref()) == Some("gpt-4o-mini") {
                 rep.ok(
                     "U21 role model entry",
@@ -2253,11 +2253,11 @@ fn run_steps(
                 },
             );
             lp_action(ctx, window_id, LeftAction::OpenRename(rid.clone()));
-            let kept_prefill = cute::gui_drive_probe::probe_role_model_form(ctx, window_id)
+            let kept_prefill = panel::gui_drive_probe::probe_role_model_form(ctx, window_id)
                 == Some("gpt-4o-mini".to_string());
             lp_action(ctx, window_id, LeftAction::SubmitCreate);
             render_all(ctx, window_id, rep, "U21 keep render");
-            let kept = cute::gui_drive_probe::probe_role_model_on_disk("gui驱动角色U21");
+            let kept = panel::gui_drive_probe::probe_role_model_on_disk("gui驱动角色U21");
             if kept_prefill && kept.as_ref().and_then(|t| t.as_deref()) == Some("gpt-4o-mini") {
                 rep.ok(
                     "U21 role model keep-empty",
@@ -2298,10 +2298,10 @@ fn run_steps(
     // CLIAgentSessionsModel 的会话状态（Blocked→Waiting mood），未读走 paint 采样真分支。
     {
         lp_action(ctx, window_id, LeftAction::ProjectExplorer);
-        cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+        panel::gui_drive_probe::invalidate_roster(ctx, window_id);
         render_all(ctx, window_id, rep, "S13 pre render");
         // 行 key = 会话序列化名：渲染期 unread/mood 的行认领键就是它（S6l 注入同形）。
-        let tv = cute::gui_drive_probe::seed_probe_session_full(
+        let tv = panel::gui_drive_probe::seed_probe_session_full(
             ctx,
             window_id,
             "Claude",
@@ -2311,22 +2311,22 @@ fn run_steps(
         match tv {
             Some(tv) => {
                 // 腿0：Blocked 会话在册 → 模型侧直算应为 waiting（2，真状态非注入）。
-                let mood_blocked = cute::gui_drive_probe::probe_session_mood_by_key(ctx, "Claude");
+                let mood_blocked = panel::gui_drive_probe::probe_session_mood_by_key(ctx, "Claude");
                 // 腿1：强制采样 → 未读1（真采样分支，非注入）。
-                let seeded = cute::gui_drive_probe::probe_seed_activity(ctx, window_id, tv, 60, 1);
+                let seeded = panel::gui_drive_probe::probe_seed_activity(ctx, window_id, tv, 60, 1);
                 render_all(ctx, window_id, rep, "S13 waiting render");
-                let head = cute::gui_drive_probe::probe_roster_head(ctx, window_id);
-                let unread_c = cute::gui_drive_probe::probe_unread(ctx, window_id, "Claude");
+                let head = panel::gui_drive_probe::probe_roster_head(ctx, window_id);
+                let unread_c = panel::gui_drive_probe::probe_unread(ctx, window_id, "Claude");
                 let leg1 = seeded.is_some() && mood_blocked == 2 && unread_c == Some(1);
                 // 腿2：翻回 InProgress（working）→ 模型侧 working、未读不复活（基线已推后）。
-                let _ = cute::gui_drive_probe::seed_probe_session_full(
+                let _ = panel::gui_drive_probe::seed_probe_session_full(
                     ctx,
                     window_id,
                     "Claude",
                     false,
                     Some("s13w"),
                 );
-                let mood_working = cute::gui_drive_probe::probe_session_mood_by_key(ctx, "Claude");
+                let mood_working = panel::gui_drive_probe::probe_session_mood_by_key(ctx, "Claude");
                 render_all(ctx, window_id, rep, "S13 working render");
                 let leg2 = mood_working == 1;
                 if leg1 && leg2 {
@@ -2355,7 +2355,7 @@ fn run_steps(
     // S14 用户场景复演（「差很多」自测）：种 2 角色 + 1 群（成员 Claude::代码评审员、
     // Codex::开发规划师）+ Claude 会话 Blocked → 验右栏开合链与终端入口重指。
     {
-        let (_rid1, _p1) = match cute::gui_drive_probe::seed_role_on_disk(
+        let (_rid1, _p1) = match panel::gui_drive_probe::seed_role_on_disk(
             "代码评审员",
             "审查 diff 并给出可执行的修改意见",
             "你是严格的代码评审者。",
@@ -2366,7 +2366,7 @@ fn run_steps(
                 return;
             }
         };
-        let (_rid2, _p2) = match cute::gui_drive_probe::seed_role_on_disk(
+        let (_rid2, _p2) = match panel::gui_drive_probe::seed_role_on_disk(
             "开发规划师",
             "把目标拆成可落地的开发计划",
             "你是资深开发规划者。",
@@ -2377,7 +2377,7 @@ fn run_steps(
                 return;
             }
         };
-        let (gid, gpath) = match cute::gui_drive_probe::seed_group_on_disk(
+        let (gid, gpath) = match panel::gui_drive_probe::seed_group_on_disk(
             "验收演示群",
             "/tmp/demo-proj",
             &["Claude::代码评审员", "Codex::开发规划师"],
@@ -2388,18 +2388,18 @@ fn run_steps(
                 return;
             }
         };
-        let tv = cute::gui_drive_probe::seed_probe_session_full(
+        let tv = panel::gui_drive_probe::seed_probe_session_full(
             ctx,
             window_id,
             "Claude",
             true,
             Some("s14demo"),
         );
-        cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+        panel::gui_drive_probe::invalidate_roster(ctx, window_id);
         render_all(ctx, window_id, rep, "S14 seeded render");
-        let st = cute::gui_drive_probe::roster_probe_state(ctx, window_id, "验收演示群");
-        let members = cute::gui_drive_probe::probe_group_members(ctx, &gid);
-        let mood = cute::gui_drive_probe::probe_session_mood_by_key(ctx, "Claude");
+        let st = panel::gui_drive_probe::roster_probe_state(ctx, window_id, "验收演示群");
+        let members = panel::gui_drive_probe::probe_group_members(ctx, &gid);
+        let mood = panel::gui_drive_probe::probe_session_mood_by_key(ctx, "Claude");
         let leg_rows = matches!(st, Some((_, _, true))) && mood == 2 && tv.is_some();
         if leg_rows {
             rep.ok(
@@ -2418,29 +2418,29 @@ fn run_steps(
         // B6：目录开合入口现在必须落在**右栏**——ToggleProjectExplorer 开→停 Directory、
         // CodeReview↔Directory 往返、再按=收起。S13/S14 造数链可能已开过右栏，
         // 先归一到「关闭」态再验完整开合语义。
-        let mut before_open = cute::gui_drive_probe::right_panel_open(ctx, window_id);
+        let mut before_open = panel::gui_drive_probe::right_panel_open(ctx, window_id);
         if before_open == Some(true) {
             dispatch_ws(ctx, ws, WorkspaceAction::ToggleProjectExplorer);
-            before_open = cute::gui_drive_probe::right_panel_open(ctx, window_id);
+            before_open = panel::gui_drive_probe::right_panel_open(ctx, window_id);
         }
         dispatch_ws(ctx, ws, WorkspaceAction::ToggleProjectExplorer);
         render_all(ctx, window_id, rep, "S14 b6 open render");
-        let after_open = cute::gui_drive_probe::right_panel_open(ctx, window_id);
-        let tab_default = cute::gui_drive_probe::right_panel_active(ctx, window_id);
-        let tab_cr = cute::gui_drive_probe::right_panel_action(
+        let after_open = panel::gui_drive_probe::right_panel_open(ctx, window_id);
+        let tab_default = panel::gui_drive_probe::right_panel_active(ctx, window_id);
+        let tab_cr = panel::gui_drive_probe::right_panel_action(
             ctx,
             window_id,
             RightAction::ActivateTab(RightActiveView::CodeReview),
         );
         render_all(ctx, window_id, rep, "S14 b6 codereview render");
-        let tab_dir = cute::gui_drive_probe::right_panel_action(
+        let tab_dir = panel::gui_drive_probe::right_panel_action(
             ctx,
             window_id,
             RightAction::ActivateTab(RightActiveView::Directory),
         );
         dispatch_ws(ctx, ws, WorkspaceAction::ToggleProjectExplorer);
         render_all(ctx, window_id, rep, "S14 b6 close render");
-        let after_close = cute::gui_drive_probe::right_panel_open(ctx, window_id);
+        let after_close = panel::gui_drive_probe::right_panel_open(ctx, window_id);
         let leg_b6 = matches!(after_open, Some(true))
             && tab_default.map(|t| t.is_directory()) == Some(true)
             && matches!(tab_cr, Some(RightActiveView::CodeReview))
@@ -2465,26 +2465,26 @@ fn run_steps(
         let _ = std::fs::remove_file(gpath);
         let _ = std::fs::remove_file(_p1);
         let _ = std::fs::remove_file(_p2);
-        cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+        panel::gui_drive_probe::invalidate_roster(ctx, window_id);
     }
 
     // S15 肉眼差距对账（用户报「点击功能没有/位置不对/右侧也没有」）：
     // 逐腿实测左栏开合、行点击选中、＋菜单宿主态、右栏开合与挂载。
     {
         // 腿0：先归一到「左栏开、右栏关」。
-        if cute::gui_drive_probe::left_panel_open(ctx, window_id) == Some(false) {
+        if panel::gui_drive_probe::left_panel_open(ctx, window_id) == Some(false) {
             dispatch_ws(ctx, ws, WorkspaceAction::ToggleLeftPanel);
         }
-        if cute::gui_drive_probe::right_panel_open(ctx, window_id) == Some(true) {
+        if panel::gui_drive_probe::right_panel_open(ctx, window_id) == Some(true) {
             dispatch_ws(ctx, ws, WorkspaceAction::ToggleRightPanel);
         }
 
         // 腿1：左栏收起→再开，名单视图恢复（收起钮/入口钮链路）。
         dispatch_ws(ctx, ws, WorkspaceAction::ToggleLeftPanel);
-        let closed = cute::gui_drive_probe::left_panel_open(ctx, window_id);
+        let closed = panel::gui_drive_probe::left_panel_open(ctx, window_id);
         dispatch_ws(ctx, ws, WorkspaceAction::ToggleLeftPanel);
-        let reopened = cute::gui_drive_probe::left_panel_open(ctx, window_id);
-        let active = cute::gui_drive_probe::left_panel_active(ctx, window_id);
+        let reopened = panel::gui_drive_probe::left_panel_open(ctx, window_id);
+        let active = panel::gui_drive_probe::left_panel_active(ctx, window_id);
         render_all(ctx, window_id, rep, "S15 left reopen render");
         if closed == Some(false)
             && reopened == Some(true)
@@ -2502,7 +2502,7 @@ fn run_steps(
         }
 
         // 腿2：行点击→持久选中真翻转 + 再点取消（单选语言）。
-        let (_rid, rp) = match cute::gui_drive_probe::seed_role_on_disk(
+        let (_rid, rp) = match panel::gui_drive_probe::seed_role_on_disk(
             "点击验收员",
             "验证行点击选中链",
             "你是点击验收测试角色。",
@@ -2513,35 +2513,35 @@ fn run_steps(
                 return;
             }
         };
-        cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+        panel::gui_drive_probe::invalidate_roster(ctx, window_id);
         render_all(ctx, window_id, rep, "S15 click seed render");
         // 先归零选中（前序场景遗留 role:test-driver-probe 等），再验「无→点中→再点取消」。
         if !matches!(
-            cute::gui_drive_probe::probe_roster_selected(ctx, window_id),
+            panel::gui_drive_probe::probe_roster_selected(ctx, window_id),
             Some(None)
         ) {
-            let stale = cute::gui_drive_probe::probe_roster_selected(ctx, window_id)
+            let stale = panel::gui_drive_probe::probe_roster_selected(ctx, window_id)
                 .flatten()
                 .unwrap_or_default();
-            let _ = cute::gui_drive_probe::left_panel_action(
+            let _ = panel::gui_drive_probe::left_panel_action(
                 ctx,
                 window_id,
                 LeftAction::RosterRowClicked(stale),
             );
         }
-        let sel_before = cute::gui_drive_probe::probe_roster_selected(ctx, window_id);
-        let _ = cute::gui_drive_probe::left_panel_action(
+        let sel_before = panel::gui_drive_probe::probe_roster_selected(ctx, window_id);
+        let _ = panel::gui_drive_probe::left_panel_action(
             ctx,
             window_id,
             LeftAction::RosterRowClicked("点击验收员".to_owned()),
         );
-        let sel_after = cute::gui_drive_probe::probe_roster_selected(ctx, window_id);
-        let _ = cute::gui_drive_probe::left_panel_action(
+        let sel_after = panel::gui_drive_probe::probe_roster_selected(ctx, window_id);
+        let _ = panel::gui_drive_probe::left_panel_action(
             ctx,
             window_id,
             LeftAction::RosterRowClicked("点击验收员".to_owned()),
         );
-        let sel_toggled = cute::gui_drive_probe::probe_roster_selected(ctx, window_id);
+        let sel_toggled = panel::gui_drive_probe::probe_roster_selected(ctx, window_id);
         render_all(ctx, window_id, rep, "S15 click after render");
         let leg_click = sel_before == Some(None)
             && sel_after.as_ref().map(|o| o.as_deref()) == Some(Some("点击验收员"))
@@ -2561,9 +2561,9 @@ fn run_steps(
         // 腿2b：U6 任务板展开链——种任务档 → invalidate → render → 选中群时探针
         // 拿到可见任务 id；折叠（取消选中）后探针为 None。测完删档，不留 residue。
         {
-            use cute::gui_drive_probe as gp;
+            use panel::gui_drive_probe as gp;
             use panel_agent_group::contract::{GroupId, Task, TaskId};
-            let dir = cute::gui_drive_probe::tasks_dir_for_probe();
+            let dir = panel::gui_drive_probe::tasks_dir_for_probe();
             let _ = std::fs::create_dir_all(&dir);
             let before: Vec<_> = std::fs::read_dir(&dir)
                 .into_iter()
@@ -2679,7 +2679,7 @@ fn run_steps(
         // 腿2c：U7 派工写路径——运行时 API 建任务 → invalidate+render → UI 探针可见；
         // set_status 落盘自证（读载体回推状态）→ delete 收口零 residue。
         {
-            use cute::gui_drive_probe as gp;
+            use panel::gui_drive_probe as gp;
             let dir = gp::tasks_dir_for_probe();
             let _ = std::fs::create_dir_all(&dir);
             // 派工腿复用 S15b 的验收群（同名幂等）：先确保群档在盘上，
@@ -2749,7 +2749,7 @@ fn run_steps(
         // 腿2d：U8 真生产者——种 pending 任务（assignee=agent 裸键）→ 事件回写
         // in_progress/completed 落盘自证 → 无匹配事件零写入 → delete 收口零 residue。
         {
-            use cute::gui_drive_probe as gp;
+            use panel::gui_drive_probe as gp;
             use panel_agent_group::{AgentId, GroupId, Task, TaskId, TaskStatus};
             let dir = gp::tasks_dir_for_probe();
             let _ = std::fs::create_dir_all(&dir);
@@ -2817,7 +2817,7 @@ fn run_steps(
         // （TaskQuickAdd 懒建输入框 → SubmitTaskQuickAdd 落盘）→ 状态钮 set_status
         // 落盘自证 → delete 收口零 residue。
         {
-            use cute::gui_drive_probe as gp;
+            use panel::gui_drive_probe as gp;
             use panel_agent_group::{TaskId, TaskStatus};
             let group_seed9 = gp::seed_group_on_disk("交互验收群T9x", "/tmp/probe-proj", &[]);
             let outcome = match &group_seed9 {
@@ -2893,7 +2893,7 @@ fn run_steps(
         // 腿2f：U10 详情徽标——绑定键三态判读（角色档案命中 / 群键原样 / 档案缺失降级）
         // 与未绑定不画控件；渲染路径经真实 sidecar 函数体（徽标进 section）。
         {
-            use cute::gui_drive_probe as gp;
+            use panel::gui_drive_probe as gp;
             let b1 = gp::seed_session_binding(
                 ctx,
                 window_id,
@@ -2949,7 +2949,7 @@ fn run_steps(
         // 腿2g：U11 HANDOFF 同群校验接真载体——放行（带群名）/拒绝（不剥离→可见错误）
         // /非群降级三态，全部经 strip_handoff_and_validate 真函数体（判读零复制，R-1/R-3）。
         {
-            use cute::gui_drive_probe as gp;
+            use panel::gui_drive_probe as gp;
             let body_in = "请接手 [[HANDOFF member=Codex]]";
             let body_out = "越群试试 [[HANDOFF member=Gemini]]";
             let seed_in =
@@ -3105,7 +3105,7 @@ fn run_steps(
         // （TaskLinkBlock/TaskUnlinkBlock dispatch）、契约拒绝（自环）、UI 展开态往返、
         // 展开区元素级断言（debug_text_content 零复制判读），全部经真实函数体（R-1/R-3）。
         {
-            use cute::gui_drive_probe as gp;
+            use panel::gui_drive_probe as gp;
             const TITLE_A: &str = "[验收] 详情任务A";
             const TITLE_B: &str = "[验收] 挡住任务B";
             const DETAIL_A: &str = "这是任务A的详情正文。";
@@ -3400,16 +3400,16 @@ fn run_steps(
         }
 
         // 腿3：＋ 菜单事件到 Workspace 宿主（锚点被记录=浮层会画）；OpenCreate 开表单。
-        let _ = cute::gui_drive_probe::left_panel_action(
+        let _ = panel::gui_drive_probe::left_panel_action(
             ctx,
             window_id,
             LeftAction::ShowAddMenu(Vector2F::new(80., 120.)),
         );
-        let ui_add = cute::gui_drive_probe::probe_ui_state(ctx, window_id);
-        let _ = cute::gui_drive_probe::left_panel_action(ctx, window_id, LeftAction::OpenCreate);
-        let ui_create = cute::gui_drive_probe::probe_ui_state(ctx, window_id);
+        let ui_add = panel::gui_drive_probe::probe_ui_state(ctx, window_id);
+        let _ = panel::gui_drive_probe::left_panel_action(ctx, window_id, LeftAction::OpenCreate);
+        let ui_create = panel::gui_drive_probe::probe_ui_state(ctx, window_id);
         render_all(ctx, window_id, rep, "S15 add menu render");
-        let _ = cute::gui_drive_probe::left_panel_action(ctx, window_id, LeftAction::CancelCreate);
+        let _ = panel::gui_drive_probe::left_panel_action(ctx, window_id, LeftAction::CancelCreate);
         let leg_menu = matches!(ui_add, Some((Some((x, y)), _, _, _)) if (x, y) == (80., 120.))
             && matches!(ui_create, Some((_, _, true, _)));
         if leg_menu {
@@ -3430,12 +3430,12 @@ fn run_steps(
 
         // 腿4：右栏入口链——ToggleRightPanel 开→挂载且停 Directory→收。
         dispatch_ws(ctx, ws, WorkspaceAction::ToggleRightPanel);
-        let r_open = cute::gui_drive_probe::right_panel_open(ctx, window_id);
-        let r_tab = cute::gui_drive_probe::right_panel_active(ctx, window_id);
-        let ui_right = cute::gui_drive_probe::probe_ui_state(ctx, window_id);
+        let r_open = panel::gui_drive_probe::right_panel_open(ctx, window_id);
+        let r_tab = panel::gui_drive_probe::right_panel_active(ctx, window_id);
+        let ui_right = panel::gui_drive_probe::probe_ui_state(ctx, window_id);
         render_all(ctx, window_id, rep, "S15 right open render");
         dispatch_ws(ctx, ws, WorkspaceAction::ToggleRightPanel);
-        let r_closed = cute::gui_drive_probe::right_panel_open(ctx, window_id);
+        let r_closed = panel::gui_drive_probe::right_panel_open(ctx, window_id);
         let leg_right = r_open == Some(true)
             && r_tab.map(|t| t.is_directory()) == Some(true)
             && matches!(ui_right, Some((_, _, _, true)))
@@ -3452,28 +3452,28 @@ fn run_steps(
             );
         }
         let _ = std::fs::remove_file(rp);
-        cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+        panel::gui_drive_probe::invalidate_roster(ctx, window_id);
 
         // S16 像素级点击（用户报「点击功能没有」）：不直调 handle_action，而是合成
         // LeftMouseDown/Up 走 presenter 事件派发链——与真实鼠标同一条路。
         {
             // 归零选中
             if !matches!(
-                cute::gui_drive_probe::probe_roster_selected(ctx, window_id),
+                panel::gui_drive_probe::probe_roster_selected(ctx, window_id),
                 Some(None)
             ) {
-                let stale = cute::gui_drive_probe::probe_roster_selected(ctx, window_id)
+                let stale = panel::gui_drive_probe::probe_roster_selected(ctx, window_id)
                     .flatten()
                     .unwrap_or_default();
-                let _ = cute::gui_drive_probe::left_panel_action(
+                let _ = panel::gui_drive_probe::left_panel_action(
                     ctx,
                     window_id,
                     LeftAction::RosterRowClicked(stale),
                 );
             }
             // 空白处合成点击：事件应进入 presenter，但不得产生选中副作用
-            let consumed = cute::gui_drive_probe::probe_click(ctx, window_id, 240., 900.);
-            let sel_after_blank = cute::gui_drive_probe::probe_roster_selected(ctx, window_id);
+            let consumed = panel::gui_drive_probe::probe_click(ctx, window_id, 240., 900.);
+            let sel_after_blank = panel::gui_drive_probe::probe_roster_selected(ctx, window_id);
             render_all(ctx, window_id, rep, "S16 blank click render");
             if matches!(consumed, Some(_)) && sel_after_blank == Some(None) {
                 rep.ok(
@@ -3491,12 +3491,12 @@ fn run_steps(
             // tab 钮几何：右栏打开时读 Directory/CodeReview tab 的上一帧矩形
             dispatch_ws(ctx, ws, WorkspaceAction::ToggleRightPanel);
             render_all(ctx, window_id, rep, "S16 right for geometry render");
-            let dir_rect = cute::gui_drive_probe::probe_element_rect(
+            let dir_rect = panel::gui_drive_probe::probe_element_rect(
                 ctx,
                 window_id,
                 "right_panel:tab_directory",
             );
-            let cr_rect = cute::gui_drive_probe::probe_element_rect(
+            let cr_rect = panel::gui_drive_probe::probe_element_rect(
                 ctx,
                 window_id,
                 "right_panel:tab_code_review",
@@ -3516,7 +3516,7 @@ fn run_steps(
             // 左栏搜索行锚点几何（U20）：顶栏已移除搜索框，锚点必须消失——
             // 反向断言证明删除真正生效（paint 后位置缓存不再注册该键）。
             render_all(ctx, window_id, rep, "S16 left for anchor render");
-            let anchor_rect = cute::gui_drive_probe::probe_element_rect(
+            let anchor_rect = panel::gui_drive_probe::probe_element_rect(
                 ctx,
                 window_id,
                 "left_panel:roster_search",
@@ -3537,14 +3537,14 @@ fn run_steps(
             // （直接派发链 / ctx 真实事件链）的改写值可区分。
             // 注意 ShowAddMenu 处理器是「无条件置位」，不能用同坐标重复点击来
             // toggle-off。
-            let _ = cute::gui_drive_probe::left_panel_action(
+            let _ = panel::gui_drive_probe::left_panel_action(
                 ctx,
                 window_id,
                 LeftAction::ShowAddMenu(pathfinder_geometry::vector::Vector2F::new(-5., -5.)),
             );
             render_all(ctx, window_id, rep, "S16 anchor zero render");
             {
-                let ui0 = cute::gui_drive_probe::probe_ui_state(ctx, window_id);
+                let ui0 = panel::gui_drive_probe::probe_ui_state(ctx, window_id);
                 let a0 = ui0.and_then(|(m, _, _, _)| m);
                 if a0 == Some((-5., -5.)) {
                     rep.ok(
@@ -3558,10 +3558,10 @@ fn run_steps(
                     );
                 }
             }
-            let ab = cute::gui_drive_probe::probe_element_rect(
+            let ab = panel::gui_drive_probe::probe_element_rect(
                 ctx,
                 window_id,
-                cute::gui_drive_probe::roster_add_button_anchor_id(),
+                panel::gui_drive_probe::roster_add_button_anchor_id(),
             );
             // 直接腿用 paint 后元素树（probe_click_on_left_panel 内部建 fresh EC，
             // 不依赖 scene）；ctx 真实链依赖上一帧 hit_map/clip，菜单打开态会使其
@@ -3573,18 +3573,18 @@ fn run_steps(
             }
             // update_view 的收尾 flush 受 pending_flushes 嵌套计数门控（headless
             // 驱动全程跑在嵌套 update 内），显式排空让 Close→锚点 None 落地。
-            cute::gui_drive_probe::probe_flush_effects(ctx);
+            panel::gui_drive_probe::probe_flush_effects(ctx);
             render_all(ctx, window_id, rep, "S16 pre-click reframe");
             match ab {
                 Some((ax, ay, aw, ah)) => {
-                    let _ = cute::gui_drive_probe::probe_click_on_left_panel(
+                    let _ = panel::gui_drive_probe::probe_click_on_left_panel(
                         ctx,
                         window_id,
                         ax + aw / 2.,
                         ay + ah / 2.,
                     );
                     render_all(ctx, window_id, rep, "S16 direct click render");
-                    let ui_direct = cute::gui_drive_probe::probe_ui_state(ctx, window_id);
+                    let ui_direct = panel::gui_drive_probe::probe_ui_state(ctx, window_id);
                     let d_anchor = ui_direct.and_then(|(m, _, _, _)| m);
                     eprintln!("S16DBG after-direct-click anchor={d_anchor:?}");
                     if d_anchor != Some((-5., -5.)) {
@@ -3601,13 +3601,13 @@ fn run_steps(
                         );
                     }
                     // 归零到另一哨兵，令 probe_click 腿可区分。
-                    let _ = cute::gui_drive_probe::left_panel_action(
+                    let _ = panel::gui_drive_probe::left_panel_action(
                         ctx,
                         window_id,
                         LeftAction::ShowAddMenu(Vector2F::new(-7., -7.)),
                     );
                     // ctx 真实链（根树为 paint 后元素树）直接点 ＋ 钮中心。
-                    let clicked = cute::gui_drive_probe::probe_click(
+                    let clicked = panel::gui_drive_probe::probe_click(
                         ctx,
                         window_id,
                         ax + aw / 2.,
@@ -3618,9 +3618,9 @@ fn run_steps(
                     );
                     // probe_click 不冲刷 effects（headless 无平台回调），显式排空让
                     // LeftPanelEvent 送达 Workspace，与真实链收尾 flush_effects 同语义。
-                    cute::gui_drive_probe::probe_flush_effects(ctx);
+                    panel::gui_drive_probe::probe_flush_effects(ctx);
                     render_all(ctx, window_id, rep, "S16 add click render");
-                    let ui = cute::gui_drive_probe::probe_ui_state(ctx, window_id);
+                    let ui = panel::gui_drive_probe::probe_ui_state(ctx, window_id);
                     let anchor = ui.and_then(|(m, _, _, _)| m);
                     // 前置：锚点哨兵 (-7,-7)。本腿验 probe_click(ctx 级真实事件链)
                     // 触达 on_click：锚点被改写（值域与直接腿一致即可，精确坐标
@@ -3643,7 +3643,7 @@ fn run_steps(
                         rep.fail("S16 add-button click anchor", "合成点击未打开菜单");
                     }
                     // 收掉菜单，避免污染后续断言（同坐标重派即可覆盖锚点值）
-                    let _ = cute::gui_drive_probe::left_panel_action(
+                    let _ = panel::gui_drive_probe::left_panel_action(
                         ctx,
                         window_id,
                         LeftAction::ShowAddMenu(Vector2F::new(-9999., -9999.)),
@@ -3660,17 +3660,17 @@ fn run_steps(
         // test 链通）。现场兜底：出腿前把 use_system_theme 强制关（本腿只验 theme_kind
         // 直写路径），出腿恢复原值与原主题。
         {
-            use cute::gui_drive_probe as gp;
-            use cute::report_if_error;
-            use cute::settings::{active_theme_kind, ThemeSettings};
-            use cute::workspace::tab_settings::TabSettings;
+            use panel::gui_drive_probe as gp;
+            use panel::report_if_error;
+            use panel::settings::{active_theme_kind, ThemeSettings};
+            use panel::workspace::tab_settings::TabSettings;
             use panelui::SingletonEntity as _;
             use settings::Setting as _;
             // Appearance 联动订阅必须在本块任何 set_value 之前补挂：T1 现场恢复写回
             // kind0 时若链未接，Appearance 会被旧值覆盖（headless probe 初始化不跑
             // settings::init 的订阅接线，lib.rs init_probe_singletons 注释自证）。
             let _ = gp::probe_ensure_appearance_manager(ctx);
-            cute::gui_drive_probe::probe_flush_effects(ctx);
+            panel::gui_drive_probe::probe_flush_effects(ctx);
             let settings = ThemeSettings::handle(ctx);
             let sys0 = *settings.as_ref(ctx).use_system_theme.value();
             let kind0 = active_theme_kind(settings.as_ref(ctx), ctx);
@@ -3728,13 +3728,13 @@ fn run_steps(
                 report_if_error!(s.use_system_theme.set_value(true, cx));
             });
             dispatch_ws(ctx, ws, WorkspaceAction::ToggleThemeLightDark);
-            cute::gui_drive_probe::probe_flush_effects(ctx);
+            panel::gui_drive_probe::probe_flush_effects(ctx);
             let after1 = settings.as_ref(ctx).selected_system_themes.value().clone();
             let kind_after1 = settings.as_ref(ctx).theme_kind.value().clone();
             let sys_flip_ok =
                 after1.light != sel0.light && after1.dark == sel0.dark && kind_after1 == kind0;
             dispatch_ws(ctx, ws, WorkspaceAction::ToggleThemeLightDark);
-            cute::gui_drive_probe::probe_flush_effects(ctx);
+            panel::gui_drive_probe::probe_flush_effects(ctx);
             let after2 = settings.as_ref(ctx).selected_system_themes.value().clone();
             let sys_revert_ok = after2 == sel0;
             settings.update(ctx, |s, cx| {
@@ -3764,15 +3764,15 @@ fn run_steps(
             // 证 OS 不进判定）；② dispatch 后底色真的换了极（Appearance 渲染真值源翻面，不再
             // 是只有状态位动）；③ 再 dispatch 复原回原底色。现场兜底：出腿恢复 kind0/sys0。
             {
-                use cute::settings::{derived_theme_kind, theme_toggle_target_off};
-                use cute::themes::theme::ThemeKind;
+                use panel::settings::{derived_theme_kind, theme_toggle_target_off};
+                use panel::themes::theme::ThemeKind;
                 use panelui::platform::SystemTheme;
                 let sys_handle = ThemeSettings::handle(ctx);
                 sys_handle.update(ctx, |s, cx| {
                     report_if_error!(s.use_system_theme.set_value(false, cx));
                     report_if_error!(s.theme_kind.set_value(ThemeKind::Dark, cx));
                 });
-                cute::gui_drive_probe::probe_flush_effects(ctx);
+                panel::gui_drive_probe::probe_flush_effects(ctx);
                 let off_light =
                     derived_theme_kind(ThemeSettings::as_ref(ctx), SystemTheme::Light).clone();
                 let off_dark =
@@ -3784,13 +3784,13 @@ fn run_steps(
                 let target_ok = target == ThemeKind::Light;
                 let bg0 = gp::probe_appearance_bg_rgb(ctx);
                 dispatch_ws(ctx, ws, WorkspaceAction::ToggleThemeLightDark);
-                cute::gui_drive_probe::probe_flush_effects(ctx);
+                panel::gui_drive_probe::probe_flush_effects(ctx);
                 let bg1 = gp::probe_appearance_bg_rgb(ctx);
                 let kind1 = ThemeSettings::as_ref(ctx).theme_kind.value().clone();
                 // ② 底色真翻面（写入值同步进 Appearance，而不是只改状态位）。
                 let paint_flip_ok = bg0 != bg1 && kind1 == ThemeKind::Light;
                 dispatch_ws(ctx, ws, WorkspaceAction::ToggleThemeLightDark);
-                cute::gui_drive_probe::probe_flush_effects(ctx);
+                panel::gui_drive_probe::probe_flush_effects(ctx);
                 let bg2 = gp::probe_appearance_bg_rgb(ctx);
                 let kind2 = ThemeSettings::as_ref(ctx).theme_kind.value().clone();
                 // ③ 二次点击复原。
@@ -3824,12 +3824,12 @@ fn run_steps(
             let _ = gp::set_use_vertical_tabs_for_probe(ctx, true);
             // 排空+标脏必须夹在「写设置」与「渲染」之间：TabSettings 事件若滞留，
             // 本帧仍画旧布局（headless T1c 首帧陈旧实测坐实）。
-            cute::gui_drive_probe::probe_flush_effects(ctx);
+            panel::gui_drive_probe::probe_flush_effects(ctx);
             ctx.invalidate_all_views();
             render_all(ctx, window_id, rep, "T1b vertical render");
             let v_rect = gp::probe_element_rect(ctx, window_id, "workspace:theme_toggle_button");
             let _ = gp::set_use_vertical_tabs_for_probe(ctx, vt0);
-            cute::gui_drive_probe::probe_flush_effects(ctx);
+            panel::gui_drive_probe::probe_flush_effects(ctx);
             ctx.invalidate_all_views();
             if v_rect.is_some_and(|(_, _, _, h)| h > 0.0) {
                 rep.ok(
@@ -3888,16 +3888,16 @@ fn run_steps(
                 dispatch_ws(ctx, ws, WorkspaceAction::ToggleThemeLightDark);
                 // headless 无平台帧循环兜底 flush：dispatch/update 收尾的投递受
                 // pending_flushes 嵌套门控，显式排空让订阅链在取数前同步到位。
-                cute::gui_drive_probe::probe_flush_effects(ctx);
+                panel::gui_drive_probe::probe_flush_effects(ctx);
                 let light_rgb = gp::probe_active_theme_bg_rgb(ctx);
                 let app_appear = gp::probe_appearance_bg_rgb(ctx);
                 let raw = gp::probe_theme_settings_values(ctx);
-                let enters1 = cute::gui_drive_probe::AM_SUB_ENTER_COUNT.with(|c| c.get());
+                let enters1 = panel::gui_drive_probe::AM_SUB_ENTER_COUNT.with(|c| c.get());
                 let sub1 = gp::probe_theme_sub_count(ctx);
                 let (lr, la) = gp::probe_root_bg_fill(ctx, window_id);
                 let light_bytes = theme_frame(ctx, window_id, rep, "light", raster_size);
                 dispatch_ws(ctx, ws, WorkspaceAction::ToggleThemeLightDark);
-                cute::gui_drive_probe::probe_flush_effects(ctx);
+                panel::gui_drive_probe::probe_flush_effects(ctx);
                 let dark2_rgb = gp::probe_active_theme_bg_rgb(ctx);
                 // 同帧取数：复原帧期望色必须在此刻读（dr/da 是竖排恢复后的旧快照，
                 // 若驱动环境 Appearance 未与 settings 同步，拿旧值对账必假阴性）。
@@ -3971,7 +3971,7 @@ fn run_steps(
         // 仅在钉死画布尺寸时跑（默认 headless 零宽窗口出不了图）。
         if std::env::var("GUI_DRIVE_RASTER").is_ok() {
             dispatch_ws(ctx, ws, WorkspaceAction::ToggleRightPanel);
-            cute::gui_drive_probe::invalidate_roster(ctx, window_id);
+            panel::gui_drive_probe::invalidate_roster(ctx, window_id);
             render_all(ctx, window_id, rep, "S17 raster state render");
             match dump_scene_png(ctx, window_id, "/tmp/gui_drive_frame.png") {
                 Some((w, h, n)) => {

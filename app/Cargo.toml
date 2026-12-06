@@ -409,6 +409,11 @@ embed-resource = "3.0"
 
 # Note that we support channel-specific enables for these features
 [features]
+# headless 验证驱动（gui_drive bin）专用：打开 panelui test-util（合成鼠标事件链、
+# Element::debug_text_content / probe_visit_children、drive_render_frame 等钩子）。
+# 本条与 a16d981be 原定义等价（原写作 `gui_drive = ["cuteui/test-util"]`），
+# 在本次 master→fusion 合并中被 -X theirs 覆盖丢失，OMJF-00000 恢复。
+gui_drive = ["panelui/test-util"]
 integration_tests = ["panelui/integration_tests"]
 ai_resume_button = []
 figma_detection = []

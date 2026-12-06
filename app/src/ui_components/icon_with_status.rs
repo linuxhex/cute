@@ -286,18 +286,37 @@ fn brand_glyph(variant: &IconWithStatusVariant) -> Option<PanelIcon> {
 /// for hosts that render the identity icon themselves (e.g. the notch 灵动岛). Returns
 /// `None` for agents with no licensed brand asset (Hermes/Vibe/Unknown) and for avatar /
 /// prebuilt variants, so the caller can fall back to a status-only display.
+/// OMJF-00000：改为直接委托 `brand_glyph` 单点。此前这里自己又写了一份 match，且
+/// **漏了 `CLIAgent` 分支**（落进 `_ => None`），于是有授权 logo 的品牌（Claude/Qoder/
+/// Codex/Cursor/Trae…）在侧栏取不到字形、只能落回换色剪影——这就是用户反馈
+/// 「左侧侧边栏都不是应用图标」的直接根因。两份 match 漂移正是 `brand_glyph`
+/// 注释里点名要防的事，这里把它真正收成单点。
+///
+/// 无授权资产（Hermes/Vibe/Unknown）与头像/预制元素照实返回 `None`，由调用方
+/// **不画脸**，不退化成 Terminal 冒充（plan.md「无能力就不画控件」）。
 pub(crate) fn identity_glyph(variant: &IconWithStatusVariant) -> Option<PanelIcon> {
-    match variant {
-        IconWithStatusVariant::Neutral { icon, .. } => Some(*icon),
-        IconWithStatusVariant::OzAgent { is_ambient, .. } => {
-            if *is_ambient {
-                Some(PanelIcon::OzCloud)
-            } else {
-                Some(PanelIcon::Oz)
-            }
-        }
-        _ => None,
-    }
+    brand_glyph(variant)
+}
+
+/// OMJF-00000：侧栏 / 岛 / 页签共用的「品牌字形脸」**单点入口**。
+///
+/// `glyph` 必须来自 `CLIAgent::icon()` 这张真品牌授权表，`color` 是角色身份色
+/// （plan.md §3「身份色给 logo」——颜色跟身份走，状态只改形状不改色）。
+///
+/// 这里刻意**不提供任何回落**：调用方若拿不到 glyph（Hermes / Vibe / Unknown 等
+/// 无授权资产），就必须整张脸不画，而不是换色剪影、不是首字母、不是 Terminal。
+/// 静默冒充违反 plan.md R-3「静默失败零容忍」与「无能力就不画控件」。
+pub(crate) fn brand_glyph_face(
+    glyph: PanelIcon,
+    color: ColorU,
+    total_size: f32,
+    theme: &PanelTheme,
+) -> Box<dyn Element> {
+    render_neutral_circle(
+        glyph.to_panelui_icon(PanelThemeFill::Solid(color)).finish(),
+        internal_colors::fg_overlay_2(theme),
+        total_size,
+    )
 }
 
 pub(crate) fn render_identity_icon_neutral(
@@ -305,23 +324,14 @@ pub(crate) fn render_identity_icon_neutral(
     total_size: f32,
     theme: &PanelTheme,
 ) -> Box<dyn Element> {
-    let glyph = match variant {
-        IconWithStatusVariant::Neutral { icon, .. } => *icon,
-        IconWithStatusVariant::OzAgent { is_ambient, .. } => {
-            if *is_ambient {
-                PanelIcon::OzCloud
-            } else {
-                PanelIcon::Oz
-            }
-        }
-        IconWithStatusVariant::CLIAgent { agent, .. } => {
-            agent.icon().unwrap_or(PanelIcon::Terminal)
-        }
-        // Avatar / prebuilt element have no simple monochrome glyph to reuse;
-        // fall back to a neutral terminal glyph rather than a brand-colored logo.
-        IconWithStatusVariant::CustomAvatar { .. }
-        | IconWithStatusVariant::NeutralElement { .. } => PanelIcon::Terminal,
-    };
+    // OMJF-00000：委托 `brand_glyph` 单点，不再本地重复一份 match。逐分支与原实现
+    // 等价（Neutral/OzAgent/CLIAgent 同值；CLIAgent 无授权资产 与 CustomAvatar /
+    // NeutralElement 均落 `None` → 下面 `unwrap_or(Terminal)`），页签可观察行为零变化。
+    //
+    // 注意：这里的 Terminal 回落是**横排页签 Working 态**的既有基线（用户此前已拍），
+    // 与左侧栏的口径不同——侧栏要求「无授权品牌就不画脸」，见 `brand_face`。
+    // 若将来要统一，须先与用户确认页签基线，不可顺手改。
+    let glyph = brand_glyph(variant).unwrap_or(PanelIcon::Terminal);
     render_neutral_circle(
         glyph
             .to_panelui_icon(theme.main_text_color(theme.background()))
