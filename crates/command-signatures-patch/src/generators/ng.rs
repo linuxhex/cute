@@ -4,8 +4,6 @@ use panel_completion_metadata::{
     CommandBuilder, CommandSignatureGenerators, Generator, GeneratorResults,
     GeneratorResultsCollector, Suggestion,
 };
-use serde_json::Result;
-use std::collections::HashMap;
 
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]

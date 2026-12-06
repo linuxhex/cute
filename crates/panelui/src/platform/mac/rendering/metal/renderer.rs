@@ -5,11 +5,11 @@ use std::mem;
 use std::os::raw::c_void;
 use std::sync::Once;
 
-use cuteui_core::fonts::{self, canvas, RasterizedGlyph, SubpixelAlignment};
-use cuteui_core::platform::CapturedFrame;
-use cuteui_core::rendering::texture_cache::TextureCache;
-use cuteui_core::rendering::{self};
-use cuteui_core::scene::{CornerRadius, GlyphFade, GlyphKey, Icon, Image, Layer, Scene};
+use panelui_core::fonts::{self, canvas, RasterizedGlyph, SubpixelAlignment};
+use panelui_core::platform::CapturedFrame;
+use panelui_core::rendering::texture_cache::TextureCache;
+use panelui_core::rendering::{self};
+use panelui_core::scene::{CornerRadius, GlyphFade, GlyphKey, Icon, Image, Layer, Scene};
 use metal::{
     Function, MTLBlendFactor, MTLBlendOperation, MTLIndexType, MTLPrimitiveType,
     MTLResourceOptions, RenderPipelineDescriptor,
@@ -18,11 +18,6 @@ use objc::{msg_send, sel, sel_impl};
 use pathfinder_color::{ColorF, ColorU};
 use pathfinder_geometry::rect::{RectF, RectI};
 use pathfinder_geometry::vector::{vec2f, Vector2F};
-use panelui_core::fonts::{self, canvas, RasterizedGlyph, SubpixelAlignment};
-use panelui_core::platform::CapturedFrame;
-use panelui_core::rendering::texture_cache::TextureCache;
-use panelui_core::rendering::{self};
-use panelui_core::scene::{CornerRadius, GlyphFade, GlyphKey, Icon, Image, Layer, Scene};
 
 use super::frame_capture::capture_frame;
 use crate::platform::mac::rendering::renderer::Device;

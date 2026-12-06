@@ -7,11 +7,11 @@ use std::sync::{Arc, OnceLock};
 
 use arrayvec::ArrayString;
 use cute_core::features::FeatureFlag;
-use cuteui::AppContext;
-use cuteui::elements::ListIndentLevel;
-use cuteui::fonts::{Properties, Style, Weight};
-use cuteui::text::BlockHeaderSize as HeaderSize;
-use cuteui::text::point::Point;
+use panelui::AppContext;
+use panelui::elements::ListIndentLevel;
+use panelui::fonts::{Properties, Style, Weight};
+use panelui::text::BlockHeaderSize as HeaderSize;
+use panelui::text::point::Point;
 use enum_iterator::Sequence;
 use lazy_static::lazy_static;
 pub use markdown_parser::markdown_parser::TABLE_BLOCK_MARKDOWN_LANG;

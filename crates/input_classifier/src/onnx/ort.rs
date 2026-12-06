@@ -1,5 +1,5 @@
 use anyhow::{Result, ensure};
-use cute_completer::ParsedTokensSnapshot;
+use panel_completer::ParsedTokensSnapshot;
 use itertools::Itertools as _;
 use ort::execution_providers::CPUExecutionProvider;
 use ort::session::Session;

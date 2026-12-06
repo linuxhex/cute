@@ -6,10 +6,6 @@ use panel_completion_metadata::{
     CommandBuilder, CommandSignatureGenerators, Generator, GeneratorResults,
     GeneratorResultsCollector, Suggestion, TemplateFilter,
 };
-use lazy_static::lazy_static;
-use regex::Regex;
-use serde_json::Result;
-use std::collections::HashMap;
 
 lazy_static! {
     static ref LIST_RE: Regex = Regex::new(r"^(List)|\*").unwrap();

@@ -4,11 +4,11 @@
 //! 留下一行可读说明，不能只进 `log::info!`。沿用 `TelemetryBanner` 的 rich-content
 //! 形态：一条自带高度的 View，插在子 pane 的命令执行之前。
 
-use cuteui::elements::{
+use panelui::elements::{
     ConstrainedBox, Container, CrossAxisAlignment, Flex, MainAxisAlignment, MainAxisSize,
     ParentElement, Shrinkable, Text,
 };
-use cuteui::{AppContext, Element, Entity, SingletonEntity, View, ViewContext};
+use panelui::{AppContext, Element, Entity, SingletonEntity, View, ViewContext};
 
 use crate::appearance::Appearance;
 use crate::ui_components::icons::Icon;
@@ -36,7 +36,7 @@ impl View for PersonaNoticeBanner {
         let icon = Container::new(
             ConstrainedBox::new(
                 Icon::Info
-                    .to_cuteui_icon(theme.active_ui_text_color())
+                    .to_panelui_icon(theme.active_ui_text_color())
                     .finish(),
             )
             .with_height(16.)

@@ -2,7 +2,6 @@ use regex::Regex;
 use panel_completion_metadata::{
     CommandBuilder, CommandSignatureGenerators, Generator, GeneratorResultsCollector, Suggestion,
 };
-use regex::Regex;
 
 use lazy_static::lazy_static;
 

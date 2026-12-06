@@ -3,10 +3,9 @@
 //! These colors can be further understood here:
 //! https://docs.google.com/document/d/1YMovEoXsPRziPk99a4i9LZNEKGm_rjEyzhcHsFkT3ac/edit.
 
-use cuteui::color::ColorU;
+use panelui::color::ColorU;
 use getset::Getters;
 use serde::{Deserialize, Serialize};
-use panelui::color::ColorU;
 
 use self::internal_colors::{
     accent_overlay_2, fg_overlay_1, fg_overlay_2, fg_overlay_3, neutral_1, neutral_2, neutral_3,
@@ -480,10 +479,8 @@ impl PanelTheme {
 /// Internal color system tokens, defined in "Colors" [Figma project](https://www.figma.com/design/dnvTdLbfFaosFSP00F30S0/Colors).
 /// Should not be used directly outside of reusable components. Use color methods on `PanelTheme` instead.
 pub mod internal_colors {
-    use panelui::color::ColorU;
 
     use super::{Fill, PanelTheme};
-    use crate::ui::color::blend::Blend;
     use crate::ui::color::coloru_with_opacity;
 
     /// Calculates the font color based on contrast needs for text legibility.

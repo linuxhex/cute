@@ -7,10 +7,10 @@ use std::sync::Arc;
 use anyhow::{Error, Result};
 #[cfg(not(target_arch = "wasm32"))]
 use cute_core::features::FeatureFlag;
-use cuteui::r#async::executor::Background;
+use panelui::r#async::executor::Background;
 #[cfg(not(target_arch = "wasm32"))]
-use cuteui::SingletonEntity;
-use cuteui::{Entity, ModelContext};
+use panelui::SingletonEntity;
+use panelui::{Entity, ModelContext};
 use instant::Instant;
 use jsonrpc::ServerNotificationEvent;
 use lsp_types::notification::{self, Notification};

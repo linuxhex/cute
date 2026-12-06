@@ -3,8 +3,8 @@ use std::path::PathBuf;
 use std::pin::Pin;
 
 use async_channel::Sender;
-use cute_util::standardized_path::StandardizedPath;
-use cuteui::{ModelContext, SingletonEntity, WeakModelHandle};
+use panel_util::standardized_path::StandardizedPath;
+use panelui::{ModelContext, SingletonEntity, WeakModelHandle};
 use lsp_types::FileChangeType;
 use repo_metadata::repository::{RepositorySubscriber, SubscriberId};
 use repo_metadata::{DirectoryWatcher, Repository, RepositoryUpdate};

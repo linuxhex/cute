@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 
 use async_trait::async_trait;
-use cute_completer::ParsedTokensSnapshot;
+use panel_completer::ParsedTokensSnapshot;
 use itertools::Itertools as _;
 use natural_language_detection::natural_language_words_score;
 use panel_completer::ParsedTokensSnapshot;

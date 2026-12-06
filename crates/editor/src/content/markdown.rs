@@ -4,9 +4,9 @@ use std::ops::Range;
 use std::{io, iter};
 
 use anyhow::{Context, Result};
-use cuteui::elements::{ListIndentLevel, ListNumbering};
-use cuteui::text::point::Point;
-use cuteui::{AppContext, ModelContext, ModelHandle};
+use panelui::elements::{ListIndentLevel, ListNumbering};
+use panelui::text::point::Point;
+use panelui::{AppContext, ModelContext, ModelHandle};
 use html5ever::serialize::{Serialize, Serializer, TraversalScope};
 use html5ever::{QualName, serialize};
 use itertools::Itertools;

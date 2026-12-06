@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use anyhow::Result;
-use cute_util::on_cancel::OnCancelFutureExt;
+use panel_util::on_cancel::OnCancelFutureExt;
 use globset::{Glob, GlobMatcher};
 use jsonrpc::{JsonRpcService, RequestId, ServerNotificationEvent};
 use lsp_types::notification::{self, Notification};

@@ -7,7 +7,7 @@ use std::time::Duration;
 
 pub mod home_watcher;
 use anyhow::Result;
-use cuteui::{Entity, ModelContext};
+use panelui::{Entity, ModelContext};
 use futures::channel::oneshot;
 pub use home_watcher::{HomeDirectoryWatcher, HomeDirectoryWatcherEvent};
 use notify_debouncer_full::notify::event::{ModifyKind, RenameMode};
@@ -18,7 +18,6 @@ use notify_debouncer_full::{
     new_debouncer_opt, DebounceEventHandler, DebounceEventResult, DebouncedEvent, Debouncer,
     NoCache,
 };
-use panelui::{Entity, ModelContext};
 
 #[derive(Debug)]
 enum BackgroundFileWatcherCommand {

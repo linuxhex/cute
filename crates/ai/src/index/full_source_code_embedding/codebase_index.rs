@@ -8,7 +8,7 @@ use anyhow::anyhow;
 use async_channel;
 use chrono::{DateTime, Utc};
 use cute_core::safe_error;
-use cuteui::{Entity, ModelContext, ModelHandle};
+use panelui::{Entity, ModelContext, ModelHandle};
 use futures::stream::AbortHandle;
 use ignore::gitignore::Gitignore;
 use instant::Instant;

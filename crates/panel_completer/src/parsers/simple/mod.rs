@@ -6,7 +6,7 @@ mod lexer;
 mod parser;
 mod token;
 
-use cute_util::path::EscapeChar;
+use panel_util::path::EscapeChar;
 use lexer::Lexer;
 use parser::Parser;
 use string_offset::ByteOffset;

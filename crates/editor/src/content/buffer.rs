@@ -6,12 +6,12 @@ use std::sync::Arc;
 
 use cute_core::platform::SessionPlatform;
 use cute_core::safe_error;
-use cute_util::content_version::ContentVersion;
-use cuteui::elements::ListIndentLevel;
-use cuteui::fonts::Weight;
-use cuteui::text::point::Point;
-use cuteui::text::{TextBuffer, char_slice};
-use cuteui::{AppContext, Entity, EntityId, ModelContext, ModelHandle};
+use panel_util::content_version::ContentVersion;
+use panelui::elements::ListIndentLevel;
+use panelui::fonts::Weight;
+use panelui::text::point::Point;
+use panelui::text::{TextBuffer, char_slice};
+use panelui::{AppContext, Entity, EntityId, ModelContext, ModelHandle};
 use enum_iterator::all;
 use itertools::{Either, Itertools};
 use line_ending::LineEnding;

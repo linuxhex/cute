@@ -3,11 +3,11 @@
 use std::sync::Arc;
 
 use anyhow::Result;
-use cuteui_core::fonts::canvas::RasterFormat;
-use cuteui_core::fonts::{
+use panelui_core::fonts::canvas::RasterFormat;
+use panelui_core::fonts::{
     FontId, GlyphId, Properties, RasterizedGlyph, Style, SubpixelAlignment, Weight,
 };
-use cuteui_core::rendering;
+use panelui_core::rendering;
 use dashmap::DashMap;
 use font_kit::canvas::{AntialiasingStrategy, Canvas, RasterizationOptions};
 use font_kit::font::Font;
@@ -15,11 +15,6 @@ use font_kit::hinting::HintingOptions;
 use pathfinder_geometry::rect::RectI;
 use pathfinder_geometry::transform2d::Transform2F;
 use pathfinder_geometry::vector::{vec2i, Vector2F, Vector2I};
-use panelui_core::fonts::canvas::RasterFormat;
-use panelui_core::fonts::{
-    FontId, GlyphId, Properties, RasterizedGlyph, Style, SubpixelAlignment, Weight,
-};
-use panelui_core::rendering;
 
 #[cfg(target_os = "macos")]
 use crate::platform::mac::AutoreleasePoolGuard;

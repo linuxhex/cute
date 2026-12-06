@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use cuteui::{AppContext, Entity, ModelContext, ModelHandle};
+use panelui::{AppContext, Entity, ModelContext, ModelHandle};
 use rangemap::RangeSet;
 use string_offset::CharOffset;
 use panelui::{AppContext, Entity, ModelContext, ModelHandle};

@@ -11,7 +11,7 @@ mod screenshot;
 mod session;
 
 use async_trait::async_trait;
-use cuteui::r#async::Timer;
+use panelui::r#async::Timer;
 use keyboard::Keyboard;
 use mouse::Mouse;
 use pathfinder_geometry::vector::Vector2I;

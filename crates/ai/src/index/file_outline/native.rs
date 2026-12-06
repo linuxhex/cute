@@ -4,7 +4,7 @@ use std::path::Path;
 
 use anyhow::anyhow;
 use arborium::tree_sitter::{Parser, Query, QueryCursor, Tree};
-use cute_util::standardized_path::StandardizedPath;
+use panel_util::standardized_path::StandardizedPath;
 use futures::channel::oneshot;
 use ignore::gitignore::Gitignore;
 use itertools::Itertools;

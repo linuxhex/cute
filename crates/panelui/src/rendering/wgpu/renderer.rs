@@ -4,11 +4,10 @@ mod image;
 mod rect;
 mod util;
 
-use cuteui_core::platform::CapturedFrame;
+use panelui_core::platform::CapturedFrame;
 use frame::Frame;
 use pathfinder_geometry::vector::Vector2F;
 use util::with_error_scope;
-use panelui_core::platform::CapturedFrame;
 use wgpu::wgc::device::DeviceError;
 use wgpu::wgc::present::SurfaceError;
 

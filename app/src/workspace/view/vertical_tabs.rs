@@ -6255,7 +6255,7 @@ pub(crate) fn session_role_badge_text(binding: &str, lookup: impl FnOnce(&str) -
 }
 
 fn session_role_badge(
-    terminal_view_id: cuteui::EntityId,
+    terminal_view_id: panelui::EntityId,
     appearance: &Appearance,
     app: &AppContext,
 ) -> Option<Box<dyn Element>> {
@@ -6278,7 +6278,7 @@ fn session_role_badge(
 /// headless 驱动（U22）：某面板绑定的角色档案颜色下标；未绑定/解析不到 → `None`。
 #[doc(hidden)]
 pub(crate) fn probe_session_role_color_index(
-    terminal_view_id: cuteui::EntityId,
+    terminal_view_id: panelui::EntityId,
     app: &AppContext,
 ) -> Option<u8> {
     use crate::ai::agent_group::bindings::SessionRoleModel;
@@ -6297,7 +6297,7 @@ pub(crate) fn probe_session_role_color_index(
 /// headless 驱动（U10 S17）：某面板的绑定徽标文案；未绑定 → `None`。
 #[doc(hidden)]
 pub(crate) fn probe_session_role_badge_text(
-    terminal_view_id: cuteui::EntityId,
+    terminal_view_id: panelui::EntityId,
     app: &AppContext,
 ) -> Option<String> {
     use crate::ai::agent_group::bindings::SessionRoleModel;

@@ -1,8 +1,8 @@
 use std::ops::Range;
 
-use cuteui::clipboard::ClipboardContent;
-use cuteui::elements::ListIndentLevel;
-use cuteui::{AppContext, Entity, ModelAsRef, ModelContext, ModelHandle};
+use panelui::clipboard::ClipboardContent;
+use panelui::elements::ListIndentLevel;
+use panelui::{AppContext, Entity, ModelAsRef, ModelContext, ModelHandle};
 use itertools::{Either, Itertools};
 use line_ending::LineEnding;
 use string_offset::{ByteOffset, CharOffset};

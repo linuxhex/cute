@@ -1,8 +1,8 @@
 use std::ops::Range;
 
 use cute_core::ui::theme::Fill;
-use cuteui::r#async::SpawnedFutureHandle;
-use cuteui::{Entity, ModelContext, ModelHandle};
+use panelui::r#async::SpawnedFutureHandle;
+use panelui::{Entity, ModelContext, ModelHandle};
 use itertools::Itertools;
 use lazy_static::lazy_static;
 use pathfinder_color::ColorU;

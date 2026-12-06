@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use anyhow::{Context as _, Result, ensure};
 use candle_core::{IndexOp as _, Tensor};
 use candle_onnx::onnx::ModelProto;
-use cute_completer::ParsedTokensSnapshot;
+use panel_completer::ParsedTokensSnapshot;
 use prost::Message as _;
 use tokenizers::Tokenizer;
 use panel_completer::ParsedTokensSnapshot;

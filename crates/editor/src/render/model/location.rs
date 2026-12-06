@@ -1,6 +1,6 @@
 //! Hit-testing implementation for the rendering model.
 
-use cuteui::units::{IntoPixels, Pixels};
+use panelui::units::{IntoPixels, Pixels};
 use num_traits::SaturatingSub;
 use string_offset::CharOffset;
 use sum_tree::SeekBias;

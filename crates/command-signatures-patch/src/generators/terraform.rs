@@ -5,7 +5,6 @@ use panel_completion_metadata::{
     CommandBuilder, CommandSignatureGenerators, Generator, GeneratorResults,
     GeneratorResultsCollector, Suggestion,
 };
-use serde_json::Value;
 
 pub fn generator() -> CommandSignatureGenerators {
     CommandSignatureGenerators::new("terraform")

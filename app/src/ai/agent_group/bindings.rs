@@ -13,7 +13,7 @@
 //!   /`enter_agent_view` 调用，Path A 的新 run **没有本地会话行**，写了也没人读得到。
 //!
 //! **为什么每次启动都写（带角色 bind、不带 clear），而不是只 bind**：陈旧向量**不是**
-//! `EntityId` 被复用——`EntityId` 是全局单调计数器（`cuteui_core/src/core/entity.rs:19-23`
+//! `EntityId` 被复用——`EntityId` 是全局单调计数器（`panelui_core/src/core/entity.rs:19-23`
 //! 只有 `fetch_add`，没有 free list/generation），一个进程内永不重复。真正的向量是
 //! **同一个活着的面板承载了后一次启动**：面板的 id 一辈子不变，包括它内部 shell 重启。
 //! 所以让绑定永远等于**当前这一次启动**的选择即可——不依赖任何复验凭证，也不会把上一轮
@@ -35,7 +35,7 @@
 
 use std::collections::HashMap;
 
-use cuteui::{Entity, EntityId, ModelContext, SingletonEntity};
+use panelui::{Entity, EntityId, ModelContext, SingletonEntity};
 
 /// 按面板记录的「本次启动绑定的角色名」。
 ///

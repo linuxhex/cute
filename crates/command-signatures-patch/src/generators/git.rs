@@ -3,7 +3,6 @@ use panel_completion_metadata::{
     Alias, CommandBuilder, CommandSignatureGenerators, Generator, GeneratorName, GeneratorResults,
     GeneratorResultsCollector, IconType, Importance, Order, Priority, Suggestion,
 };
-use itertools::Itertools;
 
 use lazy_static::lazy_static;
 use regex::Regex;
@@ -904,7 +903,7 @@ mod tests {
         detect_refspec_prefix, post_process_branches, post_process_push_refspec_branches,
         post_process_push_refspec_tags, post_process_tags, post_process_tracked_files,
     };
-    use panel_completion_metadata::{
+    use crate::generators::{
         GeneratorResults, IconType, Importance, Order, Priority, Suggestion,
     };
 

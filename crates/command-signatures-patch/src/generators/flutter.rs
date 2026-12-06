@@ -3,7 +3,6 @@ use panel_completion_metadata::{
     CommandBuilder, CommandSignatureGenerators, Generator, GeneratorResultsCollector, Suggestion,
     TemplateFilter,
 };
-use regex::Regex;
 
 use lazy_static::lazy_static;
 

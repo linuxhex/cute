@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use cuteui::{AppContext, Entity, ModelHandle};
+use panelui::{AppContext, Entity, ModelHandle};
 use itertools::Itertools;
 use string_offset::CharOffset;
 use vec1::{Vec1, vec1};

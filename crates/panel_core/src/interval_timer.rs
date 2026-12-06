@@ -1,9 +1,8 @@
 use std::time::Duration;
 
-use cuteui::{Entity, SingletonEntity};
+use panelui::{Entity, SingletonEntity};
 use instant::Instant;
 use serde::{Deserialize, Serialize};
-use panelui::{Entity, SingletonEntity};
 
 /// This represents one interval, i.e. one stage in a multiple-stage timer.
 struct TimingInterval {

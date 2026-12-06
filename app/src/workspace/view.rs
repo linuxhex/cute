@@ -5927,7 +5927,7 @@ impl Workspace {
         if matches && self.left_panel_create_overlay.is_some() {
             return;
         }
-        // 先卸载旧的（若有），再按需重建。句柄置 None 即可，cuteui 在帧末回收无引用的视图。
+        // 先卸载旧的（若有），再按需重建。句柄置 None 即可，panelui 在帧末回收无引用的视图。
         if self.left_panel_create_overlay.take().is_some() {
             self.left_panel_create_overlay_owner = None;
         }

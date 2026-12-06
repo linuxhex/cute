@@ -7,8 +7,8 @@ use std::thread::available_parallelism;
 use std::time::Duration;
 
 use anyhow::Context;
-use cuteui_core::r#async::executor::Background;
-use cuteui_core::r#async::{Timer, block_on};
+use panelui_core::r#async::executor::Background;
+use panelui_core::r#async::{Timer, block_on};
 use futures::FutureExt as _;
 use instant::Instant;
 use itertools::Itertools;

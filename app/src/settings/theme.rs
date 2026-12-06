@@ -122,7 +122,7 @@ pub fn active_theme_kind(theme_settings: &ThemeSettings, app: &AppContext) -> Th
 /// 主题必然 miss 并回落到 dark 底色（`themes/theme.rs:511` 的 `unwrap_or_else(dark_theme)`），
 /// 会把自定义主题的明暗判反。
 pub fn theme_toggle_target_off(theme_settings: &ThemeSettings, app: &AppContext) -> ThemeKind {
-    use cuteui::SingletonEntity as _;
+    use panelui::SingletonEntity as _;
 
     use crate::appearance::Appearance;
 

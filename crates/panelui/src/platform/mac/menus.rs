@@ -5,9 +5,9 @@ use std::ffi::c_void;
 use std::rc::Rc;
 
 use cocoa::base::{id, nil};
-use cuteui_core::actions::StandardAction;
-use cuteui_core::keymap::Keystroke;
-use cuteui_core::platform::menu::{
+use panelui_core::actions::StandardAction;
+use panelui_core::keymap::Keystroke;
+use panelui_core::platform::menu::{
     ItemTriggeredCallback, Menu, MenuBar, MenuItem, MenuItemProperties, MenuItemPropertyChanges,
     UpdateMenuItemCallback,
 };
@@ -26,12 +26,6 @@ use objc2_app_kit::{
     NSUpArrowFunctionKey,
 };
 use objc2_foundation::{ns_string, NSInteger, NSString};
-use panelui_core::actions::StandardAction;
-use panelui_core::keymap::Keystroke;
-use panelui_core::platform::menu::{
-    ItemTriggeredCallback, Menu, MenuBar, MenuItem, MenuItemProperties, MenuItemPropertyChanges,
-    UpdateMenuItemCallback,
-};
 
 use super::app::callback_dispatcher;
 

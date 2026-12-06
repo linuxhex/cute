@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use cuteui::elements::ListIndentLevel;
+use panelui::elements::ListIndentLevel;
 use enum_iterator::all;
 use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
 use string_offset::CharOffset;

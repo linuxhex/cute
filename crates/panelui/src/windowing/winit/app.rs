@@ -11,7 +11,6 @@ use panelui_core::TestDriver;
 use crate::notification::RequestPermissionsOutcome;
 use crate::platform::{self, NotificationInfo, TerminationMode};
 use crate::{keymap, AppContext, AssetProvider, WindowId};
-use cuteui_core::TestDriver;
 
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 pub static WINDOWING_SYSTEM: OnceLock<WindowingSystem> = OnceLock::new();

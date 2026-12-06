@@ -10,7 +10,6 @@ use crate::platform::app::TerminationResult;
 use crate::platform::test::FontDB as TestFontDB;
 use crate::platform::{self};
 use crate::{AppContext, AssetProvider};
-use cuteui_core::TestDriver;
 
 pub struct App {
     callbacks: platform::app::AppCallbacks,

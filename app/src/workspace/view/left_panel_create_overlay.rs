@@ -1,4 +1,4 @@
-use cuteui::{
+use panelui::{
     AppContext, Element, Entity, FocusContext, SingletonEntity, TypedActionView, UpdateView, View,
     ViewContext, ViewHandle,
 };
@@ -40,7 +40,7 @@ impl View for LeftPanelCreateOverlay {
     }
 
     fn render(&self, _app: &AppContext) -> Box<dyn Element> {
-        cuteui::elements::Empty::new().finish()
+        panelui::elements::Empty::new().finish()
     }
 
     /// 打开弹层即把焦点抢回本 overlay：子编辑器（角色名等）在构建时尚未聚焦，

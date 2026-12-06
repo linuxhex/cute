@@ -4,8 +4,8 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use arborium::tree_sitter::{Language as ParserGrammar, Query};
-use cute_editor::content::text::IndentUnit;
-use cute_util::standardized_path::StandardizedPath;
+use panel_editor::content::text::IndentUnit;
+use panel_util::standardized_path::StandardizedPath;
 use lazy_static::lazy_static;
 use rust_embed::RustEmbed;
 use serde::{Deserialize, Serialize};

@@ -2,13 +2,12 @@ use std::fmt;
 use std::marker::PhantomData;
 
 // Re-export for macro use.
-use cuteui::{AppContext, Entity, SingletonEntity};
+use panelui::{AppContext, Entity, SingletonEntity};
 #[doc(hidden)]
 #[cfg(not(target_family = "wasm"))]
 pub use inventory::submit;
 use serde_json::Value;
 use strum::IntoEnumIterator;
-use panelui::{AppContext, Entity, SingletonEntity};
 
 use crate::channel::{Channel, ChannelState};
 use crate::features::FeatureFlag;

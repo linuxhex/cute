@@ -432,8 +432,8 @@ impl LeftPanelView {
     /// 弹层 Esc 关闭（panel Modal onCancel 语义）：存量模态同款固定绑定
     /// （lightbox_view.rs:17 模式），context predicate 吃 `LeftPanelView::ui_name()`。
     pub fn init(app: &mut AppContext) {
-        use cuteui::keymap::macros::*;
-        use cuteui::keymap::FixedBinding;
+        use panelui::keymap::macros::*;
+        use panelui::keymap::FixedBinding;
         app.register_fixed_bindings([FixedBinding::new(
             "escape",
             LeftPanelAction::CancelCreate,
@@ -1046,7 +1046,7 @@ impl LeftPanelView {
     /// U20 后顶栏不再挂搜索输入视图，但渲染期过滤链仍是唯一真源，probe 保留。
     #[cfg(feature = "gui_drive")]
     #[doc(hidden)]
-    pub fn set_roster_query_for_probe(&mut self, query: &str, ctx: &mut cuteui::ViewContext<Self>) {
+    pub fn set_roster_query_for_probe(&mut self, query: &str, ctx: &mut panelui::ViewContext<Self>) {
         *self.roster_query.borrow_mut() = query.to_string();
         // 不 notify 则窗口无失效标记，build_scene 的 iter==1 兜底帧用的还是旧 render。
         self.invalidate_roster_cache(ctx);
@@ -1381,7 +1381,7 @@ impl LeftPanelView {
         group_id: &str,
         task_title: &str,
         button_text: &str,
-        ctx: &cuteui::AppContext,
+        ctx: &panelui::AppContext,
     ) -> ButtonProbeRect {
         let (board, errors) = self.tasks_cached_fresh(true);
         let appearance = Appearance::as_ref(ctx);
@@ -2101,7 +2101,7 @@ impl LeftPanelView {
         // 原先这里是函数内局部 const，测试取不到，等于「32」没人守——所以提出来由
         // panel_parity_tests 钉住。
         let add_button = Hoverable::new(self.roster_add_button_mouse_state.clone(), move |state| {
-            let box_ = ConstrainedBox::new(Icon::Plus.to_cuteui_icon(icon_color).finish())
+            let box_ = ConstrainedBox::new(Icon::Plus.to_panelui_icon(icon_color).finish())
                 .with_height(ROSTER_ADD_BUTTON_SIZE)
                 .with_width(ROSTER_ADD_BUTTON_SIZE);
             let mut container = Container::new(box_.finish()).with_corner_radius(
@@ -2616,7 +2616,7 @@ impl LeftPanelView {
         ctx: &mut ViewContext<Self>,
     ) {
         use crate::ai::blocklist::orchestration_events::OrchestrationEventService;
-        use cuteui::SingletonEntity;
+        use panelui::SingletonEntity;
         let svc = OrchestrationEventService::handle(ctx);
         let proposals = svc.update(ctx, |svc, _| {
             svc.take_handoff_proposals_for(source_conversation_id)
@@ -2742,7 +2742,7 @@ impl LeftPanelView {
         use crate::terminal::cli_agent_sessions::CLIAgentSessionsModel;
         let sessions = CLIAgentSessionsModel::as_ref(ctx);
         // (terminal view id, agent key)：只绑当前活着的成员会话。
-        let targets: Vec<(cuteui::EntityId, String)> = sessions
+        let targets: Vec<(panelui::EntityId, String)> = sessions
             .all_sessions_with_ids()
             .filter_map(|(terminal_view_id, s)| {
                 let key = s.agent.to_serialized_name();
@@ -2810,7 +2810,7 @@ impl LeftPanelView {
         let suffix = role_session_key(&role.name);
         let owned = format!("{agent_key}{suffix}");
         use crate::terminal::cli_agent_sessions::CLIAgentSessionsModel;
-        let targets: Vec<cuteui::EntityId> = CLIAgentSessionsModel::as_ref(ctx)
+        let targets: Vec<panelui::EntityId> = CLIAgentSessionsModel::as_ref(ctx)
             .all_sessions_with_ids()
             .filter(|(_, s)| {
                 s.agent.to_serialized_name() == agent_key && !session_belongs_to_role(s, &suffix)
@@ -3156,7 +3156,7 @@ impl LeftPanelView {
     pub fn group_menu_state(
         &self,
         group_id: &str,
-        app: &cuteui::AppContext,
+        app: &panelui::AppContext,
     ) -> Option<(Vec<String>, Vec<String>)> {
         let dir = crate::ai::agent_group::groups_dir();
         let outcome = cute_agent_group::groups_file::load_groups_dir(&dir);
@@ -3228,7 +3228,7 @@ impl LeftPanelView {
 
     /// 驱动探测：角色表单（名字, 人设）当前缓冲。编辑器未建 → 空串。
     #[doc(hidden)]
-    pub fn probe_role_form_text(&self, app: &cuteui::AppContext) -> (String, String) {
+    pub fn probe_role_form_text(&self, app: &panelui::AppContext) -> (String, String) {
         let read = |slot: &RefCell<Option<ViewHandle<EditorView>>>| {
             slot.borrow()
                 .as_ref()
@@ -3243,7 +3243,7 @@ impl LeftPanelView {
 
     /// 驱动探测：角色「模型」行当前缓冲（U21 model 表单入口验收腿用）。
     #[doc(hidden)]
-    pub fn probe_role_model_text(&self, app: &cuteui::AppContext) -> String {
+    pub fn probe_role_model_text(&self, app: &panelui::AppContext) -> String {
         self.role_model_editor
             .borrow()
             .as_ref()
@@ -3253,7 +3253,7 @@ impl LeftPanelView {
 
     /// 驱动探测：群表单（群名, 目录）当前缓冲。编辑器未建 → 空串。
     #[doc(hidden)]
-    pub fn probe_group_form_text(&self, app: &cuteui::AppContext) -> (String, String) {
+    pub fn probe_group_form_text(&self, app: &panelui::AppContext) -> (String, String) {
         let read = |slot: &RefCell<Option<ViewHandle<EditorView>>>| {
             slot.borrow()
                 .as_ref()
@@ -3379,7 +3379,7 @@ impl View for LeftPanelView {
         // U5 提议闸：渲染期只读采样待确认交接（内存单例，零自造事实 R-1）。
         let handoff_proposals: Vec<crate::ai::blocklist::orchestration_events::HandoffProposal> = {
             use crate::ai::blocklist::orchestration_events::OrchestrationEventService;
-            use cuteui::SingletonEntity;
+            use panelui::SingletonEntity;
             let svc = OrchestrationEventService::handle(app);
             svc.read(app, |svc, _| svc.handoff_proposals_snapshot())
         };
@@ -4017,7 +4017,7 @@ fn render_group_tasks(
 /// U24：任务卡按钮下探——按 dispatch 链同构的无条件子节点遍历，找「debug 文本含
 /// {标题}\n{按钮}」的**最浅**元素（父行命中、再深不再命中的即钮所在层）。返回是否命中。
 #[cfg(feature = "gui_drive")]
-fn visit_task_buttons(el: &mut dyn cuteui::Element, needle: &str) -> bool {
+fn visit_task_buttons(el: &mut dyn panelui::Element, needle: &str) -> bool {
     if !el.debug_text_content().is_some_and(|t| t.contains(needle)) {
         return false;
     }
@@ -4064,9 +4064,9 @@ pub struct TaskCardProbe {
     pub link_candidates: usize,
 }
 
-/// 渲染树文本行收集：走 cuteui_core 的测试专用通道 `Element::debug_text_content`
+/// 渲染树文本行收集：走 panelui_core 的测试专用通道 `Element::debug_text_content`
 /// （`cfg(any(test, feature = "test-util"))`；app 的 gui_drive feature 已打开
-/// cuteui/test-util）。
+/// panelui/test-util）。
 /// 该通道构造期即可用（不依赖 layout），Vertical flex 以 `\n` 聚合子文本。
 /// 判读零复制：标记词与渲染代码同源——出边行 `挡住 · {title}`、入边行 `被挡于 {names}`
 /// （names 即 blocker 的 title）、解除钮行 `解除 · {blocker_id}`、候选行
@@ -4097,7 +4097,7 @@ fn collect_task_card_lines(
 /// U12：详情区的可点边动作行（解除/设为挡住），样式同状态步进钮。
 fn link_action_row(
     label: String,
-    font: cuteui::fonts::FamilyId,
+    font: panelui::fonts::FamilyId,
     appearance: &Appearance,
     action: LeftPanelAction,
 ) -> Box<dyn Element> {
@@ -4278,7 +4278,7 @@ fn role_ghost_face(color: RoleColor) -> Box<dyn Element> {
 fn face_letter(
     letter: String,
     size: f32,
-    font_family: cuteui::fonts::FamilyId,
+    font_family: panelui::fonts::FamilyId,
     color: ColorU,
 ) -> Box<dyn Element> {
     ConstrainedBox::new(
@@ -4806,7 +4806,7 @@ where
     })
     .with_cursor(Cursor::PointingHand)
     // 按下即选中（panel seat 单选语言）。这里必须**不**包 EventHandler：
-    // cuteui 的事件路由只沿「焦点链 ∪ 鼠标按下链」分发（app.rs dispatch_action），
+    // panelui 的事件路由只沿「焦点链 ∪ 鼠标按下链」分发（app.rs dispatch_action），
     // 而 ChildView 的可响应性取决于子视图是否 focusable（child_view.rs
     // `can_be_focused`）；名单列无可聚焦视图，EventHandler 挂在行外拿不到
     // LeftMouseDown，点击永远到不了 `RosterRowClicked`——这是「行点击不生效」的根因。
@@ -5053,7 +5053,7 @@ impl LeftPanelView {
             Hoverable::new(state, move |st| {
                 let mut c = Container::new(
                     ConstrainedBox::new(
-                        cuteui::elements::Icon::new(
+                        panelui::elements::Icon::new(
                             "bundled/svg/x-close.svg",
                             theme.sub_text_color(theme.background()),
                         )
@@ -5513,7 +5513,7 @@ impl LeftPanelView {
             )
             .finish(),
         );
-        // panel `.member-picker`：chip 胶囊流式换行。cuteui Flex 不 wrap，按每行 3 个分行铺。
+        // panel `.member-picker`：chip 胶囊流式换行。panelui Flex 不 wrap，按每行 3 个分行铺。
         const CHIPS_PER_ROW: usize = 3;
         let chip_agents: Vec<_> = enum_iterator::all::<crate::terminal::cli_agent::CLIAgent>()
             .filter(|agent| !matches!(agent, crate::terminal::cli_agent::CLIAgent::Unknown))
@@ -5578,7 +5578,7 @@ fn render_agent_pick_row(
     seats: usize,
     appearance: &Appearance,
     theme: &cute_core::ui::theme::CuteTheme,
-    font: cuteui::fonts::FamilyId,
+    font: panelui::fonts::FamilyId,
 ) -> Box<dyn Element> {
     let key = agent.to_serialized_name();
     let hover_state = MouseStateHandle::default();
@@ -5624,7 +5624,7 @@ fn render_existing_role_row(
     role: &Role,
     appearance: &Appearance,
     theme: &cute_core::ui::theme::CuteTheme,
-    font: cuteui::fonts::FamilyId,
+    font: panelui::fonts::FamilyId,
 ) -> Box<dyn Element> {
     let role_id = role.id.as_str().to_string();
     let role_name = role.name.clone();
@@ -5664,7 +5664,7 @@ fn render_existing_role_row(
 /// 步骤②：「+ 新建角色」soft 按钮 → SwitchToNewRoleForm。
 fn render_new_role_button(
     theme: &cute_core::ui::theme::CuteTheme,
-    font: cuteui::fonts::FamilyId,
+    font: panelui::fonts::FamilyId,
 ) -> Box<dyn Element> {
     let label_color = theme.sub_text_color(theme.background()).into_solid();
     let state = MouseStateHandle::default();
@@ -5845,7 +5845,7 @@ struct RosterRowDropTargetData {
     key: String,
 }
 
-impl cuteui::elements::DropTargetData for RosterRowDropTargetData {
+impl panelui::elements::DropTargetData for RosterRowDropTargetData {
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }

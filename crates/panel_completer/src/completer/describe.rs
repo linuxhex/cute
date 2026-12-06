@@ -1,4 +1,4 @@
-use cuteui::platform::OperatingSystem;
+use panelui::platform::OperatingSystem;
 use itertools::Itertools;
 use string_offset::ByteOffset;
 use panelui::platform::OperatingSystem;

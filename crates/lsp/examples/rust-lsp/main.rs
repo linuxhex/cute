@@ -12,8 +12,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::Utc;
-use cuteui::r#async::executor::Background;
-use cuteui::r#async::Timer;
+use panelui::r#async::executor::Background;
+use panelui::r#async::Timer;
 use log::LevelFilter;
 use lsp::supported_servers::LSPServerType;
 use lsp::{spawn_lsp_service, LspServerConfig, LspService, LspServiceInitializationResult};

@@ -3,8 +3,6 @@ use regex::Regex;
 use panel_completion_metadata::{
     CommandBuilder, CommandSignatureGenerators, Generator, GeneratorResultsCollector, Suggestion,
 };
-use lazy_static::lazy_static;
-use regex::Regex;
 
 pub fn generator() -> CommandSignatureGenerators {
     CommandSignatureGenerators::new("kill")

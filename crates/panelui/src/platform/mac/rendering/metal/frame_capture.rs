@@ -1,7 +1,6 @@
-use cuteui_core::platform::CapturedFrame;
+use panelui_core::platform::CapturedFrame;
 use metal::{MTLPixelFormat, MTLStorageMode};
 use pathfinder_geometry::vector::Vector2F;
-use panelui_core::platform::CapturedFrame;
 
 /// Captures a rendered frame from a Metal texture and returns the raw BGRA pixel data.
 ///

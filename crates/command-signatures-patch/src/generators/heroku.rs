@@ -3,7 +3,6 @@ use panel_completion_metadata::{
     CommandBuilder, CommandSignatureGenerators, Generator, GeneratorResults,
     GeneratorResultsCollector, Suggestion,
 };
-use serde_json::Result;
 
 #[derive(serde::Deserialize)]
 struct HerokuAppOutput {

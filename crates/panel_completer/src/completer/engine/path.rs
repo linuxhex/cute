@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use cute_command_signatures::{IconType, PathSuggestionType};
-use cute_util::path::{ShellFamily, HOME_DIR_ENV_VAR_PREFIX};
+use panel_util::path::{ShellFamily, HOME_DIR_ENV_VAR_PREFIX};
 use itertools::{iproduct, Itertools};
 use lazy_static::lazy_static;
 use serde::{Deserialize, Serialize};

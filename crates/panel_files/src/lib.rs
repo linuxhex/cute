@@ -12,11 +12,11 @@ use std::rc::Rc;
 use std::time::{Duration, SystemTime};
 
 use async_channel::Sender;
-use cute_util::content_version::ContentVersion;
-use cute_util::file::{FileId, FileLoadError, FileSaveError};
-use cute_util::remote_path::RemotePath;
-use cuteui::r#async::SpawnedFutureHandle;
-use cuteui::{Entity, ModelContext, ModelHandle, SingletonEntity};
+use panel_util::content_version::ContentVersion;
+use panel_util::file::{FileId, FileLoadError, FileSaveError};
+use panel_util::remote_path::RemotePath;
+use panelui::r#async::SpawnedFutureHandle;
+use panelui::{Entity, ModelContext, ModelHandle, SingletonEntity};
 use futures::io::{AsyncBufReadExt, BufReader};
 use futures::StreamExt;
 use notify_debouncer_full::notify::{RecursiveMode, WatchFilter};

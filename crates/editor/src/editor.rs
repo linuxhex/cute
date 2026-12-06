@@ -5,9 +5,9 @@ use std::any::Any;
 use std::cell::Ref;
 use std::ops::Range;
 
-use cuteui::elements::Border;
-use cuteui::text_layout::PaintStyleOverride;
-use cuteui::{Action, AppContext, Element, TypedActionView, View};
+use panelui::elements::Border;
+use panelui::text_layout::PaintStyleOverride;
+use panelui::{Action, AppContext, Element, TypedActionView, View};
 use num_traits::SaturatingSub;
 use pathfinder_color::ColorU;
 use rangemap::{RangeMap, RangeSet};

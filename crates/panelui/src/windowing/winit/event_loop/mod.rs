@@ -1904,7 +1904,6 @@ impl EventLoop {
     #[cfg(target_family = "wasm")]
     fn refocus_canvas() {
         use wasm_bindgen::prelude::Closure;
-        use wasm_bindgen::JsCast;
 
         // Defer focus to next frame to ensure we're outside the current event processing.
         let callback = Closure::once(Box::new(|| {

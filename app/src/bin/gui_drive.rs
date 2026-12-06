@@ -24,10 +24,10 @@ use cute::workspace::{Workspace, WorkspaceAction};
 use cute_assets::Assets;
 use cute_core::channel::{Channel, ChannelConfig, ChannelState, CuteServerConfig, OzConfig};
 use cute_core::AppId;
-use cuteui::platform::app::AppCallbacks;
-use cuteui::platform::{AppBuilder, TerminationMode};
-use cuteui::prelude::Vector2F;
-use cuteui::{AppContext, Entity, ViewHandle};
+use panelui::platform::app::AppCallbacks;
+use panelui::platform::{AppBuilder, TerminationMode};
+use panelui::prelude::Vector2F;
+use panelui::{AppContext, Entity, ViewHandle};
 use pathfinder_geometry::rect::RectF;
 
 // ---------------------------------------------------------------------------
@@ -66,7 +66,7 @@ impl Report {
 /// 描边——足以对账布局几何（左栏宽、搜索行、tab 条位置），不含文字。
 fn dump_scene_png(
     ctx: &AppContext,
-    window_id: cuteui::WindowId,
+    window_id: panelui::WindowId,
     path: &str,
 ) -> Option<(u32, u32, usize)> {
     let (w, h, n) = dump_scene_png_rects(ctx, window_id, path)?;
@@ -84,14 +84,14 @@ fn dump_scene_png(
 
 /// 把 Scene 的矩形指令（层序 + 边界 + 填充色）落盘为文本，供离线几何对账：
 /// 用 /tmp/layout_measure.py 对照 panel 参考帧的边缘线（x=259 / y=43）。
-fn dump_scene_rects(scene: &cuteui::scene::Scene, path: &str) -> anyhow::Result<()> {
+fn dump_scene_rects(scene: &panelui::scene::Scene, path: &str) -> anyhow::Result<()> {
     use std::fmt::Write as _;
     let mut out = String::new();
     for (li, layer) in scene.layers().enumerate() {
         for rect in &layer.rects {
             let b = rect.bounds;
             let fill = match &rect.background {
-                cuteui::elements::Fill::Solid(c) => {
+                panelui::elements::Fill::Solid(c) => {
                     format!("#{:02x}{:02x}{:02x}{:02x}", c.r, c.g, c.b, c.a)
                 }
                 _ => "none".to_string(),
@@ -224,8 +224,8 @@ fn paint_image_rect(
     }
 }
 
-fn image_corner_radius(cr: &cuteui::elements::CornerRadius) -> f32 {
-    use cuteui::elements::Radius;
+fn image_corner_radius(cr: &panelui::elements::CornerRadius) -> f32 {
+    use panelui::elements::Radius;
     let px = |r: Radius| match r {
         Radius::Pixels(v) => v,
         _ => 0.,
@@ -243,10 +243,10 @@ fn image_corner_radius(cr: &cuteui::elements::CornerRadius) -> f32 {
 
 fn dump_scene_png_rects(
     ctx: &AppContext,
-    window_id: cuteui::WindowId,
+    window_id: panelui::WindowId,
     path: &str,
 ) -> Option<(u32, u32, usize)> {
-    use cuteui::elements::Fill;
+    use panelui::elements::Fill;
 
     let presenter = ctx.presenter(window_id)?;
     let scene = {
@@ -302,10 +302,10 @@ fn dump_scene_png_rects(
                 rect.corner_radius.get_bottom_right(),
             ) {
                 (
-                    cuteui::elements::Radius::Pixels(r1),
-                    cuteui::elements::Radius::Pixels(r2),
-                    cuteui::elements::Radius::Pixels(r3),
-                    cuteui::elements::Radius::Pixels(r4),
+                    panelui::elements::Radius::Pixels(r1),
+                    panelui::elements::Radius::Pixels(r2),
+                    panelui::elements::Radius::Pixels(r3),
+                    panelui::elements::Radius::Pixels(r4),
                 ) => Some((r1, r2, r3, r4)),
                 _ => None,
             };
@@ -506,7 +506,7 @@ fn build_png(w: u32, h: u32, rgba_rows: &[u8]) -> Option<Vec<u8>> {
     Some(out)
 }
 
-fn render_all(ctx: &mut AppContext, window_id: cuteui::WindowId, rep: &mut Report, step: &str) {
+fn render_all(ctx: &mut AppContext, window_id: panelui::WindowId, rep: &mut Report, step: &str) {
     let res =
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ctx.render_views(window_id)));
     match res {
@@ -580,9 +580,9 @@ fn main() {
             Default::default()
         };
         let bounds =
-            cuteui::platform::WindowBounds::new((!raster_size.is_empty()).then_some(raster_size));
+            panelui::platform::WindowBounds::new((!raster_size.is_empty()).then_some(raster_size));
         let (window_id, ws) = ctx.add_window(
-            cuteui::AddWindowOptions {
+            panelui::AddWindowOptions {
                 window_bounds: bounds,
                 ..Default::default()
             },
@@ -639,7 +639,7 @@ static FAILED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::
 /// 拼脸视觉验收：种 n1..n5(+角标) 群，逐帧软件光栅 dump 到 `/tmp/face_n*.png`
 /// （+同名几何 `.txt`）供目检，并用 probe_group_members 断言成员真值落盘。
 /// 造数档跑完即删，不留在数据目录里污染后续基线。
-fn face_acceptance_case(ctx: &mut AppContext, window_id: cuteui::WindowId, rep: &mut Report) {
+fn face_acceptance_case(ctx: &mut AppContext, window_id: panelui::WindowId, rep: &mut Report) {
     // (标签, 成员键序列)：覆盖 panel n1/n2/n3/n4 与 >4 人 +N 角标。
     let cases: Vec<(&str, Vec<String>)> = vec![
         ("n1", vec!["claude".into()]),
@@ -803,7 +803,7 @@ fn dispatch_ws(ctx: &mut AppContext, ws: &ViewHandle<Workspace>, action: Workspa
 /// 面板动作：经 lib 侧唯一新增的探测入口（只转发到既有 handle_action 链）。
 fn lp_action(
     ctx: &mut AppContext,
-    window_id: cuteui::WindowId,
+    window_id: panelui::WindowId,
     action: LeftAction,
 ) -> Option<LeftActiveView> {
     cute::gui_drive_probe::left_panel_action(ctx, window_id, action)
@@ -811,7 +811,7 @@ fn lp_action(
 
 fn rp_action(
     ctx: &mut AppContext,
-    window_id: cuteui::WindowId,
+    window_id: panelui::WindowId,
     action: RightAction,
 ) -> Option<RightActiveView> {
     cute::gui_drive_probe::right_panel_action(ctx, window_id, action)
@@ -819,7 +819,7 @@ fn rp_action(
 
 fn run_steps(
     ctx: &mut AppContext,
-    window_id: cuteui::WindowId,
+    window_id: panelui::WindowId,
     ws: &ViewHandle<Workspace>,
     rep: &mut Report,
 ) {
@@ -2067,7 +2067,7 @@ fn run_steps(
     {
         use cute::gui_drive_probe as gp;
         use cute::workspace::tab_settings::TabSettings;
-        use cuteui::SingletonEntity as _;
+        use panelui::SingletonEntity as _;
         let vt0 = *TabSettings::as_ref(ctx).use_vertical_tabs;
         // 先确保左栏展开（名单挂载闸判据）。
         let pg = ws.update(ctx, |w, _| w.active_tab_pane_group().clone());
@@ -2156,7 +2156,7 @@ fn run_steps(
     {
         use cute::workspace::header_toolbar_item::HeaderToolbarItemKind as Kind;
         use cute::workspace::tab_settings::{HeaderToolbarChipSelection, TabSettings};
-        use cuteui::SingletonEntity as _;
+        use panelui::SingletonEntity as _;
         let default = TabSettings::as_ref(ctx)
             .header_toolbar_chip_selection
             .clone();
@@ -3664,7 +3664,7 @@ fn run_steps(
             use cute::report_if_error;
             use cute::settings::{active_theme_kind, ThemeSettings};
             use cute::workspace::tab_settings::TabSettings;
-            use cuteui::SingletonEntity as _;
+            use panelui::SingletonEntity as _;
             use settings::Setting as _;
             // Appearance 联动订阅必须在本块任何 set_value 之前补挂：T1 现场恢复写回
             // kind0 时若链未接，Appearance 会被旧值覆盖（headless probe 初始化不跑
@@ -3758,7 +3758,7 @@ fn run_steps(
                 );
             }
             // T1e 「跟随系统关 + OS 明暗不参与」专项验收：驱动平台 system_theme() 恒为
-            // Light（crates/cuteui/src/platform/headless/delegate.rs:63），正是现场「macOS
+            // Light（crates/panelui/src/platform/headless/delegate.rs:63），正是现场「macOS
             // 外观=Light、用户 settings 里 system_theme=false、theme=dark」的等价环境。
             // 三段判据：① Off 态 derived_theme_kind 与 OS 取值无关（喂 Dark 也返回 theme_kind，
             // 证 OS 不进判定）；② dispatch 后底色真的换了极（Appearance 渲染真值源翻面，不再
@@ -3766,7 +3766,7 @@ fn run_steps(
             {
                 use cute::settings::{derived_theme_kind, theme_toggle_target_off};
                 use cute::themes::theme::ThemeKind;
-                use cuteui::platform::SystemTheme;
+                use panelui::platform::SystemTheme;
                 let sys_handle = ThemeSettings::handle(ctx);
                 sys_handle.update(ctx, |s, cx| {
                     report_if_error!(s.use_system_theme.set_value(false, cx));
@@ -3865,7 +3865,7 @@ fn run_steps(
                 ctx.set_and_cache_window_bounds(window_id, raster_size);
                 fn theme_frame(
                     ctx: &mut AppContext,
-                    window_id: cuteui::WindowId,
+                    window_id: panelui::WindowId,
                     rep: &mut Report,
                     tag: &str,
                     raster_size: pathfinder_geometry::rect::RectF,
