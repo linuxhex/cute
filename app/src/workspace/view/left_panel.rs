@@ -29,6 +29,8 @@ use pathfinder_geometry::vector::Vector2F;
 
 use crate::appearance::Appearance;
 use crate::code::buffer_location::LocalOrRemotePath;
+use crate::themes::theme::Fill as ThemeFill;
+use panelui::image_cache::ImageType;
 #[cfg(feature = "local_fs")]
 use crate::code::file_tree::FileTreeView;
 #[cfg(feature = "local_fs")]
@@ -236,9 +238,10 @@ mod active_view_state {
             .and_then(|rp| rp.upgrade(ctx))
             .map(|rp| rp.read(ctx, |rp, cx| rp.active_pane_group_mounts_directory(cx)))
             .unwrap_or(false);
-        if !right_mounts_tree {
-            left_panel.deactivate_file_tree_view_for_active_pane_group(ctx);
-        }
+        // FIXME: 目录树已移至右栏（OMJF-00000）
+        // if !right_mounts_tree {
+        //     left_panel.deactivate_file_tree_view_for_active_pane_group(ctx);
+        // }
         left_panel.active_view.0 = new_view;
         left_panel.update_button_active_states();
         ctx.notify();
@@ -906,11 +909,12 @@ impl LeftPanelView {
     ) {
         #[cfg(feature = "local_fs")]
         {
-            if let Some(file_tree_view) = self.active_file_tree_view(ctx) {
-                file_tree_view.update(ctx, |view, ctx| {
-                    view.set_enablement_state(enablement, ctx);
-                });
-            }
+            // FIXME: 目录树已移至右栏（OMJF-00000）
+            // if let Some(file_tree_view) = self.active_file_tree_view(ctx) {
+            //     file_tree_view.update(ctx, |view, ctx| {
+            //         view.set_enablement_state(enablement, ctx);
+            //     });
+            // }
         }
 
         if let Some(global_search_view) = self.active_global_search_view(ctx) {
@@ -3311,7 +3315,7 @@ impl LeftPanelView {
         _is_now_open: bool,
         _ctx: &mut ViewContext<Self>,
     ) {
-        self.update_active_file_tree_subscription_state(ctx);
+        self.update_active_file_tree_subscription_state(_ctx);
     }
 
     fn deactivate_file_tree_view_for_pane_group(
@@ -3339,8 +3343,9 @@ impl LeftPanelView {
             return;
         };
 
-        let is_visible = active_pane_group.as_ref(ctx).left_panel_open
-            && self.active_view.get() == ToolPanelView::ProjectExplorer;
+        let is_visible = active_pane_group.as_ref(ctx).left_panel_open;
+        // FIXME: 目录树已移至右栏，此处待重构（OMJF-00000）
+        // && self.active_view.get() == ToolPanelView::ProjectExplorer;
 
         if let Some(file_tree_view) = self
             .working_directories_model

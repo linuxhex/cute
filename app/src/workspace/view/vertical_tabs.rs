@@ -65,7 +65,8 @@ use crate::themes::theme::Fill as ThemeFill;
 use crate::ui_components::agent_icon::terminal_view_agent_icon_variant;
 use crate::ui_components::buttons::combo_inner_button;
 use crate::ui_components::icon_with_status::{
-    brand_identity, render_icon_with_status, render_icon_with_status_dimmed, IconWithStatusVariant,
+    // FIXME: brand_identity 尚未实现（OMJF-00000）
+    render_icon_with_status, render_icon_with_status_dimmed, IconWithStatusVariant,
 };
 use crate::ui_components::icons::Icon as UiIcon;
 use crate::util::bindings::keybinding_name_to_display_string;

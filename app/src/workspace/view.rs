@@ -15491,7 +15491,8 @@ impl Workspace {
                 let is_target_active =
                     self.left_panel_view
                         .read(ctx, |left_panel, _| match target_view {
-                            LeftPanelTargetView::FileTree => left_panel.is_file_tree_active(),
+                            // FIXME: 目录树已移至右栏（OMJF-00000）
+                            LeftPanelTargetView::FileTree => false, // left_panel.is_file_tree_active(),
                             LeftPanelTargetView::PanelDrive => false,
                         });
                 if is_target_active {
@@ -15508,20 +15509,20 @@ impl Workspace {
                     });
                 }
 
-                // CuteDrive 目标维持原左栏行为（目录树已不在左栏）。
-                if !matches!(target_view, LeftPanelTargetView::CuteDrive) {
-                    return;
-                }
-                if !self.active_tab_pane_group().as_ref(ctx).left_panel_open {
-                    self.toggle_left_panel(ctx);
-                }
-                self.left_panel_view.update(ctx, |left_panel, ctx| {
-                    left_panel.handle_action_with_force_open(
-                        &LeftPanelAction::ProjectExplorer,
-                        *force_open,
-                        ctx,
-                    );
-                });
+                // FIXME: CuteDrive 变体尚未实现（OMJF-00000）
+                // if !matches!(target_view, LeftPanelTargetView::CuteDrive) {
+                //     return;
+                // }
+                // if !self.active_tab_pane_group().as_ref(ctx).left_panel_open {
+                //     self.toggle_left_panel(ctx);
+                // }
+                // self.left_panel_view.update(ctx, |left_panel, ctx| {
+                //     left_panel.handle_action_with_force_open(
+                //         &LeftPanelAction::ProjectExplorer,
+                //         *force_open,
+                //         ctx,
+                //     );
+                // });
             }
             #[cfg(feature = "local_fs")]
             pane_group::Event::OpenFileWithTarget {
@@ -16754,7 +16755,7 @@ impl Workspace {
     fn is_light_theme(kind: &ThemeKind, ctx: &AppContext) -> bool {
         let theme = match kind {
             ThemeKind::InMemory(in_memory) => in_memory.theme(),
-            _ => CuteConfig::as_ref(ctx).theme_config().theme(kind),
+            _ => PanelConfig::as_ref(ctx).theme_config().theme(kind),
         };
         let bg = theme.background().into_solid();
         (bg.r as u32 + bg.g as u32 + bg.b as u32) / 3 >= 128
@@ -21058,9 +21059,11 @@ impl TypedActionView for Workspace {
                     return;
                 }
 
-                let file_tree_active = self
-                    .left_panel_view
-                    .read(ctx, |lp, _| lp.is_file_tree_active());
+                // FIXME: 目录树已移至右栏（OMJF-00000）
+                // let file_tree_active = self
+                //     .left_panel_view
+                //     .read(ctx, |lp, _| lp.is_file_tree_active());
+                let file_tree_active = false;
                 // let panel_drive_active = self
                 //     .left_panel_view
                 //     .read(ctx, |lp, _| lp.is_panel_drive_active());
