@@ -14,8 +14,6 @@ use panelui::elements::{
     ParentOffsetBounds, ParentAnchor, OffsetPositioning, ChildAnchor,
 };
 use panel_agent_group::contract::{Role, Group, RoleColor, TaskStatus, TaskBoard};
-use font_kit::properties::Properties;
-use font_kit::weight::Weight;
 use panelui::platform::Cursor;
 use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use panelui::{
