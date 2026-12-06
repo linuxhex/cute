@@ -1,13 +1,13 @@
 //! SearchItem implementation for user query menu items.
 
-use cute_core::ui::color::coloru_with_opacity;
-use cute_core::ui::theme::Fill;
-use cute_core::ui::Icon;
-use cuteui::elements::{ConstrainedBox, Container, Highlight, Shrinkable, Text};
-use cuteui::fonts::{Properties, Weight};
-use cuteui::scene::{CornerRadius, Radius};
-use cuteui::text_layout::ClipConfig;
-use cuteui::{AppContext, Element, SingletonEntity};
+use panel_core::ui::color::coloru_with_opacity;
+use panel_core::ui::theme::Fill;
+use panel_core::ui::Icon;
+use panelui::elements::{ConstrainedBox, Container, Highlight, Shrinkable, Text};
+use panelui::fonts::{Properties, Weight};
+use panelui::scene::{CornerRadius, Radius};
+use panelui::text_layout::ClipConfig;
+use panelui::{AppContext, Element, SingletonEntity};
 use fuzzy_match::FuzzyMatchResult;
 use ordered_float::OrderedFloat;
 
@@ -65,7 +65,7 @@ impl SearchItem for UserQuerySearchItem {
         // Once this search item is used by multiple sources,
         // we'll want to set this icon based on which source is generating this item.
         let icon = Container::new(
-            ConstrainedBox::new(Icon::ArrowSplit.to_cuteui_icon(color).finish())
+            ConstrainedBox::new(Icon::ArrowSplit.to_panelui_icon(color).finish())
                 .with_width(appearance.monospace_font_size())
                 .with_height(appearance.monospace_font_size())
                 .finish(),

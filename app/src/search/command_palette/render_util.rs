@@ -1,6 +1,6 @@
-use cute_core::ui::theme::Fill;
-use cuteui::elements::{Align, ConstrainedBox, Container, Empty};
-use cuteui::Element;
+use panel_core::ui::theme::Fill;
+use panelui::elements::{Align, ConstrainedBox, Container, Empty};
+use panelui::Element;
 use pathfinder_color::ColorU;
 
 use crate::appearance::Appearance;
@@ -26,7 +26,7 @@ pub fn render_search_item_icon(
         background_color.into_solid(),
         MinimumAllowedContrast::NonText,
     );
-    let icon_element = icon.to_cuteui_icon(Fill::Solid(icon_color)).finish();
+    let icon_element = icon.to_panelui_icon(Fill::Solid(icon_color)).finish();
     render_search_item_icon_inner(appearance, icon_element)
 }
 
@@ -50,5 +50,5 @@ fn render_search_item_icon_inner(
 }
 
 pub mod colors {
-    pub const CUTE_AI: u32 = 0xF3B911FF;
+    pub const PANEL_AI: u32 = 0xF3B911FF;
 }

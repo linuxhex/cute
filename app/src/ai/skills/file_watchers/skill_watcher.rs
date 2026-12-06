@@ -7,8 +7,8 @@ use ai::skills::{
     ParsedSkill, SkillProvider, SkillScope, SKILL_PROVIDER_DEFINITIONS,
 };
 use async_channel::Sender;
-use cute_util::local_or_remote_path::LocalOrRemotePath;
-use cuteui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity};
+use panel_util::local_or_remote_path::LocalOrRemotePath;
+use panelui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity};
 use futures::future::BoxFuture;
 use repo_metadata::repositories::DetectedRepositories;
 use repo_metadata::repository::{Repository, SubscriberId};
@@ -23,9 +23,9 @@ use super::utils::{
     is_home_skill_directory, is_skill_file, read_local_project_skills_from_filesystem,
     read_skills_from_directories, read_skills_from_files,
 };
-use crate::cute_managed_paths_watcher::{
-    cute_managed_skill_dirs, filter_repository_update_by_prefix, CuteManagedPathsWatcher,
-    CuteManagedPathsWatcherEvent,
+use crate::panel_managed_paths_watcher::{
+    panel_managed_skill_dirs, filter_repository_update_by_prefix, PanelManagedPathsWatcher,
+    PanelManagedPathsWatcherEvent,
 };
 
 #[derive(Debug, PartialEq)]
@@ -139,8 +139,8 @@ impl SkillWatcher {
                     }
                 },
             );
-            ctx.subscribe_to_model(&CuteManagedPathsWatcher::handle(ctx), |me, event, ctx| {
-                me.handle_cute_managed_paths_event(event, ctx);
+            ctx.subscribe_to_model(&PanelManagedPathsWatcher::handle(ctx), |me, event, ctx| {
+                me.handle_panel_managed_paths_event(event, ctx);
             });
         }
 
@@ -159,10 +159,10 @@ impl SkillWatcher {
         // We use a separate HomeDirectoryWatcher to detect when those are created and start watching them after they are created.
         let mut home_provider_watchers = HashMap::new();
         if let Some(home_path) = home_dir {
-            Self::spawn_read_skills_from_directories(cute_managed_skill_dirs(), ctx);
+            Self::spawn_read_skills_from_directories(panel_managed_skill_dirs(), ctx);
             let skills_parent_paths: HashSet<PathBuf> = SKILL_PROVIDER_DEFINITIONS
                 .iter()
-                .filter(|provider| provider.provider != SkillProvider::Cute)
+                .filter(|provider| provider.provider != SkillProvider::Panel)
                 .filter_map(|provider| {
                     home_skills_path(provider.provider)
                         .and_then(|skills_path| skills_path.parent().map(Path::to_path_buf))
@@ -759,7 +759,7 @@ impl SkillWatcher {
             }
 
             let Ok(std_dir_path) =
-                cute_util::standardized_path::StandardizedPath::from_local_canonicalized(
+                panel_util::standardized_path::StandardizedPath::from_local_canonicalized(
                     &canonical_dir,
                 )
             else {
@@ -898,7 +898,7 @@ impl SkillWatcher {
 
         let provider_root_paths: HashSet<String> = SKILL_PROVIDER_DEFINITIONS
             .iter()
-            .filter(|provider| provider.provider != SkillProvider::Cute)
+            .filter(|provider| provider.provider != SkillProvider::Panel)
             .filter_map(|provider| {
                 let component = provider.skills_path.components().next();
                 component.map(|component| component.as_os_str().to_string_lossy().to_string())
@@ -983,13 +983,13 @@ impl SkillWatcher {
         }
     }
 
-    fn handle_cute_managed_paths_event(
+    fn handle_panel_managed_paths_event(
         &mut self,
-        event: &CuteManagedPathsWatcherEvent,
+        event: &PanelManagedPathsWatcherEvent,
         ctx: &mut ModelContext<Self>,
     ) {
-        let CuteManagedPathsWatcherEvent::FilesChanged(update) = event;
-        for skill_dir in cute_managed_skill_dirs() {
+        let PanelManagedPathsWatcherEvent::FilesChanged(update) = event;
+        for skill_dir in panel_managed_skill_dirs() {
             if let Some(filtered_update) = filter_repository_update_by_prefix(update, &skill_dir) {
                 self.handle_repository_update(&filtered_update, ctx);
             }
@@ -1006,7 +1006,7 @@ impl SkillWatcher {
         ctx: &mut ModelContext<Self>,
     ) {
         let Ok(std_path) =
-            cute_util::standardized_path::StandardizedPath::from_local_canonicalized(path)
+            panel_util::standardized_path::StandardizedPath::from_local_canonicalized(path)
         else {
             return;
         };

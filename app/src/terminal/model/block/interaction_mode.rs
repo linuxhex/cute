@@ -1,6 +1,6 @@
 use anyhow::anyhow;
-use cute_terminal::model::grid::Dimensions;
-use cute_terminal::model::Point;
+use panel_terminal::model::grid::Dimensions;
+use panel_terminal::model::Point;
 
 use super::{Block, SerializedAIMetadata};
 use crate::ai::agent::conversation::AIConversationId;

@@ -12,8 +12,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use background_task::spawn_find_task;
-use cuteui::r#async::SpawnedFutureHandle;
-use cuteui::{EntityId, ModelContext};
+use panelui::r#async::SpawnedFutureHandle;
+use panelui::{EntityId, ModelContext};
 use parking_lot::FairMutex;
 use sum_tree::SeekBias;
 use work_queue::FindWorkQueue;
@@ -1228,7 +1228,7 @@ pub fn collect_block_info(block_list: &BlockList, config: &AsyncFindConfig) -> V
     while let Some(item) = cursor.item() {
         match item {
             BlockHeightItem::Block(height)
-                if height.into_lines() > cuteui::units::Lines::zero() =>
+                if height.into_lines() > panelui::units::Lines::zero() =>
             {
                 let summary = cursor.start();
                 block_info.push(BlockInfo::Terminal {
@@ -1238,7 +1238,7 @@ pub fn collect_block_info(block_list: &BlockList, config: &AsyncFindConfig) -> V
             }
             BlockHeightItem::RichContent(rich_content_item)
                 if rich_content_item.last_laid_out_height.into_lines()
-                    > cuteui::units::Lines::zero() =>
+                    > panelui::units::Lines::zero() =>
             {
                 block_info.push(BlockInfo::RichContent {
                     view_id: rich_content_item.view_id,

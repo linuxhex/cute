@@ -3,19 +3,19 @@
 
 use std::rc::Rc;
 
-use cute_core::ui::appearance::Appearance;
-use cuteui::elements::{
+use panel_core::ui::appearance::Appearance;
+use panelui::elements::{
     Align, Border, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Flex, Hoverable,
     MainAxisAlignment, MainAxisSize, MouseStateHandle, ParentElement, Radius, Shrinkable, Text,
     Wrap,
 };
-use cuteui::keymap::Keystroke;
-use cuteui::platform::Cursor;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::ui_components::toggle_menu::{
+use panelui::keymap::Keystroke;
+use panelui::platform::Cursor;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::ui_components::toggle_menu::{
     ToggleMenuCallback, ToggleMenuItem, ToggleMenuStateHandle,
 };
-use cuteui::{AppContext, Element, EventContext, SingletonEntity};
+use panelui::{AppContext, Element, EventContext, SingletonEntity};
 use pathfinder_geometry::vector::Vector2F;
 
 use super::inline_action_header::{
@@ -347,7 +347,7 @@ fn script_status(
     };
     let is_expanded = (is_executing && is_viewing_detail) || (!is_executing && !is_collapsed);
     let icon = ConstrainedBox::new(
-        cuteui::elements::Icon::new(
+        panelui::elements::Icon::new(
             if is_expanded {
                 Icon::ChevronDown.into()
             } else {

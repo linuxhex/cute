@@ -2,14 +2,14 @@ use std::process;
 
 use anyhow::{anyhow, Result};
 use serde_json::json;
-use cute_cli::agent::OutputFormat;
-use cute_cli::federate::{FederateCommand, IssueGcpTokenArgs, IssueTokenArgs};
-use cute_cli::GlobalOptions;
-use cute_core::features::FeatureFlag;
-use cute_core::report_error;
-use cute_managed_secrets::ManagedSecretManager;
-use cuteui::platform::TerminationMode;
-use cuteui::{AppContext, SingletonEntity as _};
+use panel_cli::agent::OutputFormat;
+use panel_cli::federate::{FederateCommand, IssueGcpTokenArgs, IssueTokenArgs};
+use panel_cli::GlobalOptions;
+use panel_core::features::FeatureFlag;
+use panel_core::report_error;
+use panel_managed_secrets::ManagedSecretManager;
+use panelui::platform::TerminationMode;
+use panelui::{AppContext, SingletonEntity as _};
 
 use super::common::set_ambient_task_context_from_run_id;
 
@@ -44,7 +44,7 @@ fn issue_token(
 
     ManagedSecretManager::handle(ctx).update(ctx, move |manager, ctx| {
         let future =
-            manager.issue_task_identity_token(cute_managed_secrets::client::IdentityTokenOptions {
+            manager.issue_task_identity_token(panel_managed_secrets::client::IdentityTokenOptions {
                 audience,
                 requested_duration: duration,
                 subject_template,

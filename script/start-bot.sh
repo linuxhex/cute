@@ -1,5 +1,5 @@
 #!/bin/bash
-# Start Cute Telegram Bot
+# Start Panel Telegram Bot
 # Usage: ./script/start-bot.sh
 
 set -e
@@ -7,7 +7,7 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-echo "🦞 Starting Cute Telegram Bot..."
+echo "🦞 Starting Panel Telegram Bot..."
 
 # Check if token is set
 if [ -z "$TELEGRAM_BOT_TOKEN" ]; then

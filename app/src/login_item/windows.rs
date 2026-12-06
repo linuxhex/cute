@@ -9,8 +9,8 @@
 use std::path::{Path, PathBuf};
 
 use ::settings::Setting;
-use cute_core::channel::ChannelState;
-use cuteui::{AppContext, SingletonEntity};
+use panel_core::channel::ChannelState;
+use panelui::{AppContext, SingletonEntity};
 use winreg::enums::{HKEY_CURRENT_USER, KEY_SET_VALUE};
 use winreg::RegKey;
 
@@ -82,7 +82,7 @@ fn current_exe_path() -> Option<PathBuf> {
 /// Returns the per-channel registry value name used under the `Run` subkey.
 ///
 /// Using the channel's application name keeps Dogfood / Preview / Stable installs
-/// isolated (`Cute`, `CutePreview`, `CuteDev`, etc.) so installing multiple
+/// isolated (`Panel`, `PanelPreview`, `PanelDev`, etc.) so installing multiple
 /// channels doesn't cause one to overwrite another's startup entry.
 fn login_item_value_name() -> String {
     ChannelState::app_id().application_name().to_owned()
@@ -91,7 +91,7 @@ fn login_item_value_name() -> String {
 /// Writes the startup registry value pointing at `exe` under `value_name`.
 ///
 /// The path is wrapped in quotes so paths containing spaces (e.g.
-/// `C:\Program Files\Cute\cute.exe`) are parsed as a single executable path.
+/// `C:\Program Files\Panel\panel.exe`) are parsed as a single executable path.
 fn register(value_name: &str, exe: &Path) -> std::io::Result<()> {
     register_in(HKEY_CURRENT_USER, RUN_SUBKEY, value_name, exe)
 }
@@ -153,7 +153,7 @@ mod tests {
                     .as_nanos(),
                 name,
             );
-            let path = format!(r"Software\Cute\LoginItemTests\{suffix}");
+            let path = format!(r"Software\Panel\LoginItemTests\{suffix}");
             RegKey::predef(HKEY_CURRENT_USER)
                 .create_subkey(&path)
                 .expect("create scratch subkey");
@@ -239,8 +239,8 @@ mod tests {
         register_in(
             HKEY_CURRENT_USER,
             &scratch.path,
-            "CutePreview",
-            &PathBuf::from(r"C:\cute-preview.exe"),
+            "PanelPreview",
+            &PathBuf::from(r"C:\panel-preview.exe"),
         )
         .unwrap();
 
@@ -248,8 +248,8 @@ mod tests {
 
         assert!(scratch.read("Panel").is_none());
         assert_eq!(
-            scratch.read("CutePreview").as_deref(),
-            Some(r#""C:\cute-preview.exe""#)
+            scratch.read("PanelPreview").as_deref(),
+            Some(r#""C:\panel-preview.exe""#)
         );
     }
 
@@ -257,7 +257,7 @@ mod tests {
     fn unregister_missing_subkey_is_ok() {
         unregister_in(
             HKEY_CURRENT_USER,
-            r"Software\Cute\LoginItemTests\does-not-exist",
+            r"Software\Panel\LoginItemTests\does-not-exist",
             "Panel",
         )
         .unwrap();

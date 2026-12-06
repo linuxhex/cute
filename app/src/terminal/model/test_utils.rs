@@ -9,8 +9,8 @@
 use std::io::sink;
 use std::sync::Arc;
 
-use cute_core::command::ExitCode;
-use cuteui::r#async::executor::Background;
+use panel_core::command::ExitCode;
+use panelui::r#async::executor::Background;
 
 use super::ansi::{CommandFinishedValue, Handler, PrecmdValue, PreexecValue, Processor};
 use super::block::{Block, BlockId, BlockSize};
@@ -28,7 +28,7 @@ pub fn block_size() -> BlockSize {
         size: SizeInfo::new_without_font_metrics(10, 7),
         block_padding: block_padding(),
         max_block_scroll_limit: 1000,
-        cute_prompt_height_lines: 0.6,
+        panel_prompt_height_lines: 0.6,
     }
 }
 
@@ -47,7 +47,7 @@ fn block_padding() -> BlockPadding {
 /// prompt:
 ///
 /// ```no_run
-/// # use cute::terminal::model::test_utils::TestBlockListBuilder;
+/// # use panel::terminal::model::test_utils::TestBlockListBuilder;
 /// let block_list = TestBlockListBuilder::new()
 ///     .with_honor_ps1(true)
 ///     .build();
@@ -59,10 +59,10 @@ fn block_padding() -> BlockPadding {
 /// the channel event proxy:
 ///
 /// ```no_run
-/// # use cute::terminal::event::{BlockType, Event};
-/// # use cute::terminal::event_listener::ChannelEventListener;
-/// # use cute::terminal::model::block::SerializedBlock;
-/// # use cute::terminal::model::test_utils::TestBlockListBuilder;
+/// # use panel::terminal::event::{BlockType, Event};
+/// # use panel::terminal::event_listener::ChannelEventListener;
+/// # use panel::terminal::model::block::SerializedBlock;
+/// # use panel::terminal::model::test_utils::TestBlockListBuilder;
 ///
 /// let (events_tx, events_rx) = async_channel::unbounded();
 /// let channel_event_proxy = ChannelEventListener::builder_for_test()
@@ -125,8 +125,8 @@ impl<'a> TestBlockListBuilder<'a> {
             self.block_sizes,
             self.channel_event_proxy,
             Arc::new(Background::default()),
-            false, /* show_cute_bootstrap_input */
-            false, /* show_cute_bootstrap_input */
+            false, /* show_panel_bootstrap_input */
+            false, /* show_panel_bootstrap_input */
             false, /* show_memory_stats */
             self.honor_ps1,
             false, /* is_inverted */
@@ -153,7 +153,7 @@ impl Default for TestBlockListBuilder<'_> {
 /// For example, to create a [`Block`] that respects the user's custom prompt:
 ///
 /// ```no_run
-/// # use cute::terminal::model::test_utils::TestBlockBuilder;
+/// # use panel::terminal::model::test_utils::TestBlockBuilder;
 /// let block = TestBlockBuilder::new()
 ///     .with_honor_ps1(true)
 ///     .build();
@@ -210,7 +210,7 @@ impl TestBlockBuilder {
             self.event_proxy,
             Arc::new(Background::default()),
             self.bootstrap_stage,
-            false, /* show_cute_bootstrap_input */
+            false, /* show_panel_bootstrap_input */
             false, /* show_in_band_command_blocks */
             false, /* show_memory_stats */
             self.block_index,

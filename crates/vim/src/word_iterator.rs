@@ -1,10 +1,10 @@
 use std::iter::Peekable;
 
 use anyhow::Result;
-use cuteui::text::words::is_default_word_boundary;
-use cuteui::text::TextBuffer;
 use itertools::{peek_nth, Either, PeekNth};
 use string_offset::CharOffset;
+use panelui::text::words::is_default_word_boundary;
+use panelui::text::TextBuffer;
 
 use crate::vim::{Direction, WordBound, WordType};
 

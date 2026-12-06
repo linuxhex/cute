@@ -1,7 +1,7 @@
 use std::fmt::Write;
 
-use cuteui::modals::{AlertDialogWithCallbacks, AppModalCallback, ModalButton};
-use cuteui::{AppContext, EntityId, SingletonEntity, ViewContext, WeakViewHandle, WindowId};
+use panelui::modals::{AlertDialogWithCallbacks, AppModalCallback, ModalButton};
+use panelui::{AppContext, EntityId, SingletonEntity, ViewContext, WeakViewHandle, WindowId};
 use settings::ToggleableSetting as _;
 
 use crate::code::editor_management::CodeEditorStatus;
@@ -287,7 +287,7 @@ impl<'a> QuitWarningDialog<'a> {
             not(target_family = "wasm"),
             any(target_os = "linux", target_os = "freebsd", windows)
         )) {
-            // Find a window to show the Cute-native modal in. If there is no active window, use
+            // Find a window to show the Panel-native modal in. If there is no active window, use
             // one of the windows with a running process.
             let window_id_to_focus = ctx.windows().active_window();
             if let Some(window_id_to_focus) = window_id_to_focus {

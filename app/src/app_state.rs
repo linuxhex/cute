@@ -2,8 +2,8 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use cuteui::platform::FullscreenState;
-use cuteui::{AppContext, SingletonEntity as _};
+use panelui::platform::FullscreenState;
+use panelui::{AppContext, SingletonEntity as _};
 use pathfinder_geometry::rect::RectF;
 use serde::{Deserialize, Serialize};
 
@@ -12,7 +12,7 @@ use crate::ai::agent_conversations_model::AgentManagementFilters;
 use crate::ai::ambient_agent_types::AmbientAgentTaskId;
 use crate::ai::blocklist::{InputConfig, SerializedBlockListItem};
 use crate::code::editor_management::CodeSource;
-use crate::local_storage_types::OpenCuteDriveObjectSettings;
+use crate::local_storage_types::OpenPanelDriveObjectSettings;
 use crate::root_view::quake_mode_window_id;
 use crate::server::ids::SyncId;
 use crate::settings_view::environments_page::EnvironmentsPage;
@@ -48,7 +48,7 @@ pub struct WindowSnapshot {
     pub fullscreen_state: FullscreenState,
     pub quake_mode: bool,
     pub universal_search_width: Option<f32>,
-    pub cute_ai_width: Option<f32>,
+    pub panel_ai_width: Option<f32>,
     pub left_panel_open: bool,
     pub vertical_tabs_panel_open: bool,
     pub left_panel_width: Option<f32>,
@@ -214,7 +214,7 @@ pub struct FilePaneSnapshot {
 pub enum NotebookPaneSnapshot {
     CloudNotebook {
         notebook_id: Option<SyncId>,
-        settings: Option<crate::local_storage_types::OpenCuteDriveObjectSettings>,
+        settings: Option<crate::local_storage_types::OpenPanelDriveObjectSettings>,
     },
     LocalFileNotebook {
         path: PathBuf,
@@ -251,7 +251,7 @@ pub enum WorkflowPaneSnapshot {
     CloudWorkflow {
         workflow_id: Option<SyncId>,
         // Settings for the workflow pane when it's opened (such as a folder to focus upon opening)
-        settings: OpenCuteDriveObjectSettings,
+        settings: OpenPanelDriveObjectSettings,
     },
 }
 
@@ -297,7 +297,7 @@ pub enum LeftPanelDisplayedTab {
     AgentList,
     FileTree,
     GlobalSearch,
-    CuteDrive,
+    PanelDrive,
     ConversationListView,
 }
 

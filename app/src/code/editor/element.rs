@@ -3,27 +3,27 @@ use std::ops::Range;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-use cute_core::features::FeatureFlag;
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::Fill;
-use cute_editor::editor::EditorView;
-use cute_editor::render::element::lens_element::RichTextElementLens;
-use cute_editor::render::element::{RenderableBlock, RichTextElement, VerticalExpansionBehavior};
-use cute_editor::render::model::{
+use panel_core::features::FeatureFlag;
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::theme::Fill;
+use panel_editor::editor::EditorView;
+use panel_editor::render::element::lens_element::RichTextElementLens;
+use panel_editor::render::element::{RenderableBlock, RichTextElement, VerticalExpansionBehavior};
+use panel_editor::render::model::{
     gutter_expansion_button_types, BlockLocation, ExpansionType, LineCount, RenderState,
 };
-use cuteui::elements::new_scrollable::{NewScrollableElement, ScrollableAxis};
-use cuteui::elements::{
+use panelui::elements::new_scrollable::{NewScrollableElement, ScrollableAxis};
+use panelui::elements::{
     Align, Axis, Border, ChildAnchor, ConstrainedBox, Container, CornerRadius, Empty, F32Ext, Flex,
     Hoverable, MainAxisSize, MouseStateHandle, OffsetPositioning, ParentAnchor, ParentElement,
     ParentOffsetBounds, Point, Radius, ScrollData, Stack, Text, ZIndex,
 };
-use cuteui::event::DispatchedEvent;
-use cuteui::fonts::FamilyId;
-use cuteui::ui_components::components::UiComponent;
-use cuteui::units::{IntoPixels, Pixels};
-use cuteui::{
+use panelui::event::DispatchedEvent;
+use panelui::fonts::FamilyId;
+use panelui::ui_components::components::UiComponent;
+use panelui::units::{IntoPixels, Pixels};
+use panelui::{
     AfterLayoutContext, AppContext, ClipBounds, Element, Event, EventContext, LayoutContext,
     ModelHandle, PaintContext, SingletonEntity, SizeConstraint,
 };
@@ -937,7 +937,7 @@ impl<V: EditorView> EditorWrapper<V> {
         };
 
         let icon = ConstrainedBox::new(
-            cuteui::elements::Icon::new(
+            panelui::elements::Icon::new(
                 expansion_type.icon().into(),
                 line_number_config.text_color,
             )
@@ -993,7 +993,7 @@ impl<V: EditorView> EditorWrapper<V> {
 
             let container = Container::new(
                 ConstrainedBox::new(
-                    cuteui::elements::Icon::new(gutter_button.icon().into(), icon_color).finish(),
+                    panelui::elements::Icon::new(gutter_button.icon().into(), icon_color).finish(),
                 )
                 .with_width(icon_size)
                 .with_height(icon_size)
@@ -1033,7 +1033,7 @@ impl<V: EditorView> EditorWrapper<V> {
         });
 
         if enabled {
-            button = button.with_cursor(cuteui::platform::Cursor::PointingHand);
+            button = button.with_cursor(panelui::platform::Cursor::PointingHand);
 
             if let Some(on_click_action) = on_click_action {
                 let action = on_click_action.clone();

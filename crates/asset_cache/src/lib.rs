@@ -4,7 +4,8 @@ use std::sync::Arc;
 
 use anyhow::Result;
 use bytes::Bytes;
-use cuteui_core::assets::asset_cache::{
+use reqwest::Url;
+use panelui_core::assets::asset_cache::{
     Asset, AssetCache, AssetSource, AssetState, AsyncAssetId, AsyncAssetType,
 };
 use reqwest::Url;

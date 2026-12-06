@@ -5,10 +5,10 @@ use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 
-use cute_util::standardized_path::StandardizedPath;
-use cuteui::{Entity, ModelContext, ModelHandle, SingletonEntity, WeakModelHandle};
 #[cfg(feature = "local_fs")]
 use futures::{future::OptionFuture, FutureExt as _};
+use panel_util::standardized_path::StandardizedPath;
+use panelui::{Entity, ModelContext, ModelHandle, SingletonEntity, WeakModelHandle};
 
 use crate::repository::SubscriberId;
 use crate::{RepoMetadataError, Repository};

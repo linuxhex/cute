@@ -1,11 +1,11 @@
 use std::sync::Arc;
 
-use cute_core::ui::appearance::Appearance;
-use cuteui::elements::{
+use panel_core::ui::appearance::Appearance;
+use panelui::elements::{
     ChildView, ConstrainedBox, Container, CrossAxisAlignment, Flex, MainAxisAlignment,
     MainAxisSize, ParentElement,
 };
-use cuteui::{Action, AppContext, Element, TypedActionView, View, ViewContext, ViewHandle};
+use panelui::{Action, AppContext, Element, TypedActionView, View, ViewContext, ViewHandle};
 
 use crate::ai::blocklist::inline_action::inline_action_icons::icon_size;
 use crate::ui_components::icons::Icon;
@@ -230,7 +230,7 @@ pub fn render_expansion_icon(
     app: &AppContext,
 ) -> Box<dyn Element> {
     ConstrainedBox::new(
-        cuteui::elements::Icon::new(
+        panelui::elements::Icon::new(
             if expanded {
                 if expands_upwards {
                     Icon::ChevronUp.into()

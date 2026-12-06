@@ -1,13 +1,13 @@
-use cute_editor::content::buffer::{
+use panel_editor::content::buffer::{
     AutoScrollBehavior, BufferEditAction, EditOrigin, SelectionOffsets, ToBufferCharOffset as _,
     VimInsertPoint,
 };
-use cute_editor::model::{CoreEditorModel, PlainTextEditorModel};
-use cute_editor::render::model::AutoScrollMode;
-use cute_editor::selection::{TextDirection, TextUnit};
-use cuteui::text::point::Point;
-use cuteui::units::IntoPixels;
-use cuteui::{SingletonEntity, ViewContext};
+use panel_editor::model::{CoreEditorModel, PlainTextEditorModel};
+use panel_editor::render::model::AutoScrollMode;
+use panel_editor::selection::{TextDirection, TextUnit};
+use panelui::text::point::Point;
+use panelui::units::IntoPixels;
+use panelui::{SingletonEntity, ViewContext};
 use vim::vim::{
     BracketChar, CharacterMotion, Direction, FindCharMotion, FirstNonWhitespaceMotion,
     InsertPosition, LineMotion, ModeTransition, MotionType, TextObjectType, VimHandler, VimMode,
@@ -152,7 +152,7 @@ impl VimHandler for CodeEditorView {
     ) {
         // Selection logic is almost the same for all operators, so capture that in a closure first.
         let selection_change =
-            |model: &mut CodeEditorModel, ctx: &mut cuteui::ModelContext<CodeEditorModel>| {
+            |model: &mut CodeEditorModel, ctx: &mut panelui::ModelContext<CodeEditorModel>| {
                 match operand {
                     VimOperand::Motion {
                         motion,

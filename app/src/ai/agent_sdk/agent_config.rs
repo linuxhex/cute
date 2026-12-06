@@ -1,8 +1,8 @@
 //! Commands to interact with available agents via the public API.
 
-use cute_cli::agent::ListAgentSkillsArgs;
-use cuteui::platform::TerminationMode;
-use cuteui::{AppContext, ModelContext, SingletonEntity};
+use panel_cli::agent::ListAgentSkillsArgs;
+use panelui::platform::TerminationMode;
+use panelui::{AppContext, ModelContext, SingletonEntity};
 
 use crate::ai::cloud_environments::GithubRepo;
 use crate::server::server_api::ai::AgentSkillItem;
@@ -168,7 +168,7 @@ impl AgentConfigRunner {
     }
 }
 
-impl cuteui::Entity for AgentConfigRunner {
+impl panelui::Entity for AgentConfigRunner {
     type Event = ();
 }
 

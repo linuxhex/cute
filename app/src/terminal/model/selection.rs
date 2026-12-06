@@ -10,10 +10,10 @@ use std::mem;
 use std::ops::RangeInclusive;
 pub use std::ops::{Range, RangeBounds};
 
-use cute_core::semantic_selection::SemanticSelection;
-use cute_terminal::model::grid::cell;
-use cuteui::text::SelectionType;
-use cuteui::units::Lines;
+use panel_core::semantic_selection::SemanticSelection;
+use panel_terminal::model::grid::cell;
+use panelui::text::SelectionType;
+use panelui::units::Lines;
 use vec1::Vec1;
 
 use super::index::{Direction, VisibleRow};

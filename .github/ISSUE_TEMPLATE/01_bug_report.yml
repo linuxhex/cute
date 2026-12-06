@@ -6,13 +6,13 @@ body:
     attributes:
       label: "Pre-submit Checks"
       options:
-        - label: "I have [searched Cute bugs](https://github.com/cute-dev/cute/issues?q=is%3Aissue+label%3ABUG) and there are no duplicates"
+        - label: "I have [searched Panel bugs](https://github.com/panel-dev/panel/issues?q=is%3Aissue+label%3ABUG) and there are no duplicates"
           required: true
-        - label: "I have [searched Cute known issues page](https://localhost/help/known-issues) and my issue is not there"
+        - label: "I have [searched Panel known issues page](https://localhost/help/known-issues) and my issue is not there"
           required: true
         - label: "I have an issue with AI and have included the debugging ID (Optional, but helps expedite the AI quality fix). [Debugging ID instructions](https://localhost/agent-platform/agent/ai-faqs#gathering-ai-debugging-id)"
           required: false
-        - label: "I have technical issue and have included the logs (optional, but helps expedite the bug fix). [Log instructions](https://localhost/support-and-community/troubleshooting-and-support/sending-us-feedback#gathering-cute-logs)"
+        - label: "I have technical issue and have included the logs (optional, but helps expedite the bug fix). [Log instructions](https://localhost/support-and-community/troubleshooting-and-support/sending-us-feedback#gathering-panel-logs)"
           required: false
   - type: textarea
     id: "describe-the-bug"
@@ -72,9 +72,9 @@ body:
     validations:
       required: false
   - type: input
-    id: "cute-version"
+    id: "panel-version"
     attributes:
-      label: "Current Cute version"
+      label: "Current Panel version"
       description: "Open the Settings Dialog (CMD-,) using the Command Palette or by clicking the three dots > Settings > Account. Once you're on the Account page click the copy icon that's to the right of the version number. `v0.2047.04.07.47.47.stable_47`"
     validations:
       required: false
@@ -82,53 +82,53 @@ body:
     id: "regression"
     attributes:
       label: "Regression"
-      description: "Is this a regression (used to work in a previous Cute version)?"
+      description: "Is this a regression (used to work in a previous Panel version)?"
       multiple: false
       options:
-        - "No, this bug or issue has existed throughout my experience using Cute"
-        - "Yes, this bug started recently or with an X Cute version"
+        - "No, this bug or issue has existed throughout my experience using Panel"
+        - "Yes, this bug started recently or with an X Panel version"
     validations:
       required: true
   - type: input
-    id: "cute-version-regression-date"
+    id: "panel-version-regression-date"
     attributes:
-      label: "Recent working Cute date"
-      description: "Most recent date that Cute worked as expected"
+      label: "Recent working Panel date"
+      description: "Most recent date that Panel worked as expected"
     validations:
       required: false
   - type: textarea
     id: "additional-context"
     attributes:
       label: "Additional context"
-      description: "Add any other context about the problem here. If using Cute on Linux, tell us if you're using X11 or Wayland. If the issue is graphical, run Cute with the following command `RUST_LOG=wgpu_core=info,wgpu_hal=info MESA_DEBUG=1 EGL_LOG_LEVEL=debug cute-terminal` attach logs and tell us the result of `eglinfo`."
+      description: "Add any other context about the problem here. If using Panel on Linux, tell us if you're using X11 or Wayland. If the issue is graphical, run Panel with the following command `RUST_LOG=wgpu_core=info,wgpu_hal=info MESA_DEBUG=1 EGL_LOG_LEVEL=debug panel-terminal` attach logs and tell us the result of `eglinfo`."
     validations:
       required: false
   - type: dropdown
     id: "blocker"
     attributes:
-      label: "Does this block you from using Cute daily?"
+      label: "Does this block you from using Panel daily?"
       description: "All feedback will be reviewed, even if you select 'No'."
       multiple: false
       options:
         - "No"
-        - "Yes, this issue prevents me from using Cute daily."
+        - "Yes, this issue prevents me from using Panel daily."
     validations:
       required: true
   - type: dropdown
     id: "terminals"
     attributes:
-      label: "Is this an issue only in Cute?"
+      label: "Is this an issue only in Panel?"
       description: "Verifying this issue doesn't happen in other terminals helps us to prioritize the fix"
       multiple: false
       options:
-        - "Yes, I confirmed that this only happens in Cute, not other terminals."
-        - "No, this issue happens in Cute and other terminals."
+        - "Yes, I confirmed that this only happens in Panel, not other terminals."
+        - "No, this issue happens in Panel and other terminals."
     validations:
       required: true
   - type: dropdown
     id: "linear-label-bug"
     attributes:
-      label: "Cute Internal (ignore): linear-label:b9d78064-c89e-4973-b153-5178a31ee54e"
+      label: "Panel Internal (ignore): linear-label:b9d78064-c89e-4973-b153-5178a31ee54e"
       multiple: false
       options:
         - Ignore

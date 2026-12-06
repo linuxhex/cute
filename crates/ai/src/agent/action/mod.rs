@@ -11,6 +11,8 @@ use itertools::Itertools as _;
 use serde::{Deserialize, Serialize};
 use strum_macros::EnumDiscriminants;
 use uuid::Uuid;
+pub use panel_multi_agent_api::LifecycleEventType;
+use panel_terminal::model::BlockId;
 
 use crate::agent::action_result::{
     AIAgentActionResultType, AskUserQuestionResult, CallMCPToolResult, CreateDocumentsResult,
@@ -785,7 +787,7 @@ impl AIAgentPtyWriteMode {
         bytes: impl Into<Vec<u8>>,
         is_bracketed_paste_enabled: bool,
     ) -> Vec<u8> {
-        use cute_terminal::model::escape_sequences;
+        use panel_terminal::model::escape_sequences;
 
         let bytes = bytes.into();
         match self {

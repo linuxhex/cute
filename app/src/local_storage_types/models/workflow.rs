@@ -1,11 +1,11 @@
-use cute_server_client::{
+use panel_server_client::{
     cloud_object::{GenericCloudObject, GenericServerObject, ObjectType, ServerObjectModel},
     ids::{GenericStringObjectId, ServerId, SyncId},
 };
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
-/// Workflow model used by Cute and cute-internal.
+/// Workflow model used by Panel and panel-internal.
 #[derive(Clone, Debug, Serialize, Deserialize, Eq, PartialEq, Hash)]
 #[serde(tag = "type")]
 #[serde(rename_all = "snake_case")]
@@ -33,7 +33,7 @@ pub enum Workflow {
         author: Option<String>,
         author_url: Option<String>,
         #[serde(default)]
-        shells: Vec<cute_workflows::Shell>,
+        shells: Vec<panel_workflows::Shell>,
         #[serde(default)]
         environment_variables: Option<SyncId>,
     },
@@ -109,7 +109,7 @@ impl Workflow {
         }
     }
 
-    pub fn shells(&self) -> Option<&Vec<cute_workflows::Shell>> {
+    pub fn shells(&self) -> Option<&Vec<panel_workflows::Shell>> {
         match self {
             Self::Command { shells, .. } => Some(shells),
             Self::AgentMode { .. } => None,
@@ -252,10 +252,10 @@ impl Workflow {
     }
 }
 
-/// Create a cute-internal Workflow model from a public-facing workflow
-/// https://github.com/cute-dev/workflows/blob/main/workflow-types/src/lib.rs
-impl From<cute_workflows::Workflow> for Workflow {
-    fn from(workflow: cute_workflows::Workflow) -> Self {
+/// Create a panel-internal Workflow model from a public-facing workflow
+/// https://github.com/panel-dev/workflows/blob/main/workflow-types/src/lib.rs
+impl From<panel_workflows::Workflow> for Workflow {
+    fn from(workflow: panel_workflows::Workflow) -> Self {
         Workflow::Command {
             name: workflow.name,
             command: workflow.command,
@@ -271,7 +271,7 @@ impl From<cute_workflows::Workflow> for Workflow {
     }
 }
 
-/// Argument model to be used in `cute-internal`
+/// Argument model to be used in `panel-internal`
 #[derive(Clone, Debug, Deserialize, Serialize, Eq, PartialEq, Hash, Default)]
 pub struct Argument {
     pub name: String,
@@ -282,8 +282,8 @@ pub struct Argument {
     pub default_value: Option<String>,
 }
 
-impl From<cute_workflows::Argument> for Argument {
-    fn from(arg: cute_workflows::Argument) -> Self {
+impl From<panel_workflows::Argument> for Argument {
+    fn from(arg: panel_workflows::Argument) -> Self {
         Argument {
             name: arg.name,
             arg_type: ArgumentType::Text,
@@ -392,7 +392,7 @@ impl ServerObjectModel for CloudWorkflowModel {
 
 #[derive(Clone, Debug, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub struct WorkflowId(ServerId);
-cute_server_client::server_id_traits! { WorkflowId, "Workflow" }
+panel_server_client::server_id_traits! { WorkflowId, "Workflow" }
 
 impl From<WorkflowId> for SyncId {
     fn from(id: WorkflowId) -> Self {

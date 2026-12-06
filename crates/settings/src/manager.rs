@@ -2,9 +2,9 @@ use std::collections::HashMap;
 use std::ops::Deref;
 
 use anyhow::{Result, anyhow};
-use cute_features::FeatureFlag;
-use cuteui::{AppContext, Entity, ModelContext, SingletonEntity};
-use cuteui_extras::user_preferences::UserPreferences;
+use panel_features::FeatureFlag;
+use panelui::{AppContext, Entity, ModelContext, SingletonEntity};
+use panelui_extras::user_preferences::UserPreferences;
 
 use super::{PrivatePreferences, RespectUserSyncSetting, SupportedPlatforms, SyncToCloud};
 

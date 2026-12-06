@@ -3,17 +3,17 @@ use std::ops::Range;
 use std::time::Duration;
 
 use async_channel::Sender;
-use cute_core::features::FeatureFlag;
-use cuteui::elements::{
+use panel_core::features::FeatureFlag;
+use panelui::elements::{
     AnchorPair, Border, ChildView, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment,
     Dismiss, Empty, Fill, Flex, Hoverable, Icon, MouseStateHandle, OffsetPositioning, OffsetType,
     ParentElement, PositionedElementOffsetBounds, PositioningAxis, Radius, SavePosition,
     ScrollStateHandle, Scrollable, ScrollableElement, ScrollbarWidth, Shrinkable, Stack, Text,
     UniformList, UniformListState, XAxisAnchor, YAxisAnchor,
 };
-use cuteui::platform::Cursor;
-use cuteui::windowing::WindowManager;
-use cuteui::{
+use panelui::platform::Cursor;
+use panelui::windowing::WindowManager;
+use panelui::{
     AppContext, Element, Entity, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle, WeakViewHandle,
 };

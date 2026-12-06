@@ -1,30 +1,30 @@
 //! Generic inline menu view for rendering search results with selection and navigation.
 use std::sync::LazyLock;
 
-use cute_core::features::FeatureFlag;
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::color::blend::Blend;
-use cute_core::ui::theme::Fill;
-use cute_core::ui::Icon;
-use cuteui::color::ColorU;
-use cuteui::elements::drag_resize::drag_resize_handle;
-use cuteui::elements::{
+use panel_core::features::FeatureFlag;
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::color::blend::Blend;
+use panel_core::ui::theme::Fill;
+use panel_core::ui::Icon;
+use panelui::color::ColorU;
+use panelui::elements::drag_resize::drag_resize_handle;
+use panelui::elements::{
     ChildAnchor, Clipped, DispatchEventResult, DragResizeElement, DragResizeHandle, EventHandler,
     Expanded, Hoverable, MainAxisAlignment, MainAxisSize, MouseInBehavior, MouseStateHandle,
     OffsetPositioning, ParentAnchor, ParentElement, ParentOffsetBounds, ResizeEndFn,
     ScrollStateHandle, Scrollable, ScrollableElement, ScrollbarWidth, SizeConstraintCondition,
     SizeConstraintSwitch, Stack, UniformList, UniformListState,
 };
-use cuteui::fonts::Weight;
-use cuteui::platform::Cursor;
-use cuteui::prelude::{
+use panelui::fonts::Weight;
+use panelui::platform::Cursor;
+use panelui::prelude::{
     Align, ChildView, ConstrainedBox, Container, CrossAxisAlignment, Empty, Flex, SavePosition,
     Text,
 };
-use cuteui::scene::{Border, CornerRadius, Radius};
-use cuteui::ui_components::button::ButtonVariant;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::{
+use panelui::scene::{Border, CornerRadius, Radius};
+use panelui::ui_components::button::ButtonVariant;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::{
     Action, AppContext, Element, Entity, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle, WeakViewHandle,
 };
@@ -133,8 +133,8 @@ impl<A: InlineMenuAction> QueryResultRendererExt for QueryResultRenderer<A> {
         is_selected: bool,
         app: &AppContext,
     ) -> Box<dyn Element> {
-        use cuteui::elements::{DispatchEventResult, EventHandler, Hoverable};
-        use cuteui::platform::Cursor;
+        use panelui::elements::{DispatchEventResult, EventHandler, Hoverable};
+        use panelui::platform::Cursor;
 
         if self.search_result.is_static_separator() {
             return self.render_inline_with_highlight_state(ItemHighlightState::Default, true, app);
@@ -191,7 +191,7 @@ impl<A: InlineMenuAction> QueryResultRendererExt for QueryResultRenderer<A> {
         is_static_separator: bool,
         app: &AppContext,
     ) -> Box<dyn Element> {
-        use cuteui::elements::{MainAxisSize, Shrinkable};
+        use panelui::elements::{MainAxisSize, Shrinkable};
 
         let appearance = Appearance::as_ref(app);
         let icon = self.search_result.render_icon(highlight_state, appearance);
@@ -845,7 +845,7 @@ impl<A: InlineMenuAction, T: 'static + Send + Sync> InlineMenuView<A, T> {
         let drag_indicator = Hoverable::new(self.drag_indicator_mouse_state.clone(), |_| {
             ConstrainedBox::new(
                 Icon::DragIndicator
-                    .to_cuteui_icon(Fill::Solid(
+                    .to_panelui_icon(Fill::Solid(
                         theme.disabled_text_color(header_bg.into()).into_solid(),
                     ))
                     .finish(),
@@ -949,7 +949,7 @@ impl<A: InlineMenuAction, T: 'static + Send + Sync> InlineMenuView<A, T> {
             ScrollbarWidth::Auto,
             theme.nonactive_ui_detail().into(),
             theme.active_ui_detail().into(),
-            cuteui::elements::Fill::None,
+            panelui::elements::Fill::None,
         )
         .with_overlayed_scrollbar()
         .finish();

@@ -1,1 +1,1 @@
-pub use cute_core::channel::*;
+pub use panel_core::channel::*;

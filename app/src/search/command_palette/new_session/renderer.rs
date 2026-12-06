@@ -1,6 +1,6 @@
-use cuteui::elements::{Container, Flex, Highlight, ParentElement, Text};
-use cuteui::fonts::{Properties, Weight};
-use cuteui::Element;
+use panelui::elements::{Container, Flex, Highlight, ParentElement, Text};
+use panelui::fonts::{Properties, Weight};
+use panelui::Element;
 
 use super::new_session_option::NewSessionOption;
 use crate::appearance::Appearance;

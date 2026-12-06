@@ -1,17 +1,17 @@
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use cute_core::ui::Icon;
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::theme::color::internal_colors;
-use cuteui::elements::{
+use panel_core::ui::Icon;
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::theme::color::internal_colors;
+use panelui::elements::{
     Border, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Dismiss, Element, Flex,
     ParentElement, Radius, Shrinkable,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::keymap::Keystroke;
-use cuteui::prelude::{MainAxisAlignment, MainAxisSize, Text};
-use cuteui::{AppContext, EventContext};
+use panelui::fonts::{Properties, Weight};
+use panelui::keymap::Keystroke;
+use panelui::prelude::{MainAxisAlignment, MainAxisSize, Text};
+use panelui::{AppContext, EventContext};
 
 use crate::{Component, Options as _, Renderable, button};
 

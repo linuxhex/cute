@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use cuteui::{AppContext, ModelHandle};
+use panelui::{AppContext, ModelHandle};
 use fuzzy_match::match_indices_case_insensitive;
 use itertools::Itertools;
 
@@ -251,8 +251,8 @@ pub use full_text_searcher::FullTextSessionSearcher;
 mod full_text_searcher {
     use std::collections::HashMap;
 
-    use cute_search_core::define_search_schema;
-    use cuteui::{AppContext, ModelHandle};
+    use panel_search_core::define_search_schema;
+    use panelui::{AppContext, ModelHandle};
     use itertools::Itertools;
 
     use crate::pane_group::PaneId;

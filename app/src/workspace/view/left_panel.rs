@@ -2,28 +2,19 @@ use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
-use cute_agent_group::contract::color_for_identity;
-use cute_agent_group::{Group, Role, RoleColor, TaskBoard, TaskStatus};
-use cute_core::ui::theme::{color::internal_colors, Fill as ThemeFill};
-use cute_core::ui::Icon;
-use cute_util::path::LineAndColumnArg;
-use cuteui::assets::asset_cache::{AssetCache, AssetSource, AssetState};
-use cuteui::elements::{
-    resizable_state_handle, Align, Border, CacheOption, ChildAnchor, ChildView,
-    ClippedScrollStateHandle, ClippedScrollable, ConstrainedBox, Container, CornerRadius,
-    CrossAxisAlignment, Dismiss, DragBarSide, Draggable, DraggableState, DropTarget, Element,
-    Empty, Fill, Flex, ForceWidthBox, Hoverable, Image, MainAxisAlignment, MainAxisSize,
-    MouseState, MouseStateHandle, OffsetPositioning, ParentAnchor, ParentElement,
-    ParentOffsetBounds, Radius, Resizable, ResizableStateHandle, SavePosition, ScrollbarWidth,
-    Shrinkable, Stack, Text,
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::Icon;
+use panel_util::path::LineAndColumnArg;
+use panelui::elements::{
+    resizable_state_handle, ChildView, ConstrainedBox, Container, CrossAxisAlignment, DragBarSide,
+    Element, Empty, Flex, MainAxisAlignment, MainAxisSize, MouseStateHandle, ParentElement,
+    Resizable, ResizableStateHandle, Shrinkable,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::image_cache::ImageType;
-use cuteui::platform::Cursor;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::{
-    AppContext, Entity, EntityId, FocusContext, ModelHandle, SingletonEntity, TypedActionView,
-    View, ViewContext, ViewHandle, WeakViewHandle,
+use panelui::platform::Cursor;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::{
+    AppContext, Entity, FocusContext, ModelHandle, SingletonEntity, TypedActionView, View,
+    ViewContext, ViewHandle, WeakViewHandle,
 };
 use pathfinder_color::ColorU;
 use pathfinder_geometry::vector::Vector2F;
@@ -207,7 +198,7 @@ pub enum ToolPanelView {
 /// Encapsulates the active view state to enforce that all mutations go through
 /// `active_view_state::set`, which handles necessary side effects.
 mod active_view_state {
-    use cuteui::ViewContext;
+    use panelui::ViewContext;
 
     use super::ToolPanelView;
 
@@ -247,9 +238,9 @@ mod active_view_state {
 
 #[derive(Clone)]
 pub struct ToolbeltButtonConfig {
-    pub icon: cute_core::ui::Icon,
+    pub icon: panel_core::ui::Icon,
     /// Optional icon to use when the given toolbelt option is in an active state.
-    pub active_icon: Option<cute_core::ui::Icon>,
+    pub active_icon: Option<panel_core::ui::Icon>,
     pub tooltip_text: String,
     pub action: LeftPanelAction,
     /// Whether the button should be rendered with an "active" state.
@@ -754,7 +745,7 @@ impl LeftPanelView {
 
     fn get_or_create_global_search_view_for_pane_group(
         &mut self,
-        pane_group_id: cuteui::EntityId,
+        pane_group_id: panelui::EntityId,
         ctx: &mut ViewContext<Self>,
     ) -> ViewHandle<GlobalSearchView> {
         if let Some(view) = self
@@ -778,36 +769,9 @@ impl LeftPanelView {
         global_search_view
     }
 
-    #[cfg(feature = "local_fs")]
-    fn active_file_tree_view(&self, app: &AppContext) -> Option<ViewHandle<FileTreeView>> {
-        let pane_group_id = self
-            .active_pane_group
-            .as_ref()
-            .and_then(|pane_group| pane_group.upgrade(app))
-            .map(|pane_group| pane_group.id())?;
-        self.working_directories_model
-            .as_ref(app)
-            .get_file_tree_view(pane_group_id)
-    }
-
-    #[cfg(feature = "local_fs")]
-    fn deactivate_file_tree_view_for_active_pane_group(&self, ctx: &mut ViewContext<Self>) {
-        let Some(pane_group_id) = self
-            .active_pane_group
-            .as_ref()
-            .and_then(|pane_group| pane_group.upgrade(ctx))
-            .map(|pane_group| pane_group.id())
-        else {
-            return;
-        };
-        self.deactivate_file_tree_view(pane_group_id, ctx);
-    }
-
-    /// 让位闸由 workspace 侧处理（右栏未接管时点工具排才反激活共享树）。
-    #[cfg(feature = "local_fs")]
-    pub(crate) fn deactivate_file_tree_view(
-        &self,
-        pane_group_id: cuteui::EntityId,
+    fn get_or_create_file_tree_view_for_pane_group(
+        &mut self,
+        pane_group_id: panelui::EntityId,
         ctx: &mut ViewContext<Self>,
     ) {
         if let Some(view) = self
@@ -3338,7 +3302,46 @@ impl LeftPanelView {
         _is_now_open: bool,
         _ctx: &mut ViewContext<Self>,
     ) {
-        // 目录树已归右栏，左栏显隐不再需要联动文件树订阅状态。
+        self.update_active_file_tree_subscription_state(ctx);
+    }
+
+    fn deactivate_file_tree_view_for_pane_group(
+        &self,
+        pane_group_id: panelui::EntityId,
+        ctx: &mut ViewContext<Self>,
+    ) {
+        if let Some(view) = self
+            .working_directories_model
+            .as_ref(ctx)
+            .get_file_tree_view(pane_group_id)
+        {
+            view.update(ctx, |view, ctx| {
+                view.set_is_active(false, ctx);
+            });
+        }
+    }
+
+    fn update_active_file_tree_subscription_state(&self, ctx: &mut ViewContext<Self>) {
+        let Some(active_pane_group) = self
+            .active_pane_group
+            .as_ref()
+            .and_then(|pane_group| pane_group.upgrade(ctx))
+        else {
+            return;
+        };
+
+        let is_visible = active_pane_group.as_ref(ctx).left_panel_open
+            && self.active_view.get() == ToolPanelView::ProjectExplorer;
+
+        if let Some(file_tree_view) = self
+            .working_directories_model
+            .as_ref(ctx)
+            .get_file_tree_view(active_pane_group.id())
+        {
+            file_tree_view.update(ctx, |view, ctx| {
+                view.set_is_active(is_visible, ctx);
+            });
+        }
     }
 }
 
@@ -3520,7 +3523,7 @@ impl View for LeftPanelView {
         })
         .finish();
 
-        if cuteui::platform::is_mobile_device() {
+        if panelui::platform::is_mobile_device() {
             return panel_content;
         }
 

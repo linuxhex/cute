@@ -2,21 +2,20 @@ use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use cute_core::features::FeatureFlag;
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::Icon;
-use cute_util::path::LineAndColumnArg;
-use cuteui::elements::{
+use panel_core::features::FeatureFlag;
+use panel_core::ui::Icon;
+use panel_util::path::LineAndColumnArg;
+use panelui::elements::{
     resizable_state_handle, ChildAnchor, ChildView, Clipped, ConstrainedBox, Container,
     CornerRadius, CrossAxisAlignment, DragBarSide, Element, Empty, Flex, Hoverable,
     MainAxisAlignment, MainAxisSize, MouseStateHandle, ParentElement, PositionedElementAnchor,
     Radius, Resizable, ResizableStateHandle, SavePosition, Shrinkable, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::keymap::EditableBinding;
-use cuteui::platform::Cursor;
-use cuteui::ui_components::components::UiComponent;
-use cuteui::{
+use panelui::fonts::{Properties, Weight};
+use panelui::keymap::EditableBinding;
+use panelui::platform::Cursor;
+use panelui::ui_components::components::UiComponent;
+use panelui::{
     AppContext, Entity, EntityId, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle, WeakViewHandle,
 };
@@ -70,8 +69,8 @@ use crate::workspace::WorkspaceAction;
 pub enum ReviewDestination {
     /// No terminal is available to receive comments.
     None,
-    /// A Cute agent terminal is available (input box visible, not executing).
-    Cute,
+    /// A Panel agent terminal is available (input box visible, not executing).
+    Panel,
     /// A CLI agent (e.g. Claude Code, Gemini) is running in a terminal.
     Cli(CLIAgent),
 }
@@ -172,7 +171,7 @@ impl CodeReviewState {
                 dropdown.set_font_color(font_color, ctx);
                 dropdown.set_font_size(ui_font_size, ctx);
                 dropdown.set_vertical_margin(0., ctx);
-                dropdown.set_top_bar_height(cute_core::ui::icons::ICON_DIMENSIONS, ctx);
+                dropdown.set_top_bar_height(panel_core::ui::icons::ICON_DIMENSIONS, ctx);
                 dropdown.set_padding(HEADER_BUTTON_PADDING, ctx);
 
                 // The font color above is derived from the active theme and
@@ -453,7 +452,7 @@ pub struct RightPanelView {
 
 impl RightPanelView {
     pub fn init(app: &mut AppContext) {
-        use cuteui::keymap::macros::*;
+        use panelui::keymap::macros::*;
 
         app.register_editable_bindings([EditableBinding::new(
             "workspace:toggle_maximize_code_review_panel",
@@ -1495,8 +1494,8 @@ impl RightPanelView {
     #[cfg_attr(not(feature = "local_fs"), allow(dead_code))]
     fn render_maximize_pane_button(&self) -> Box<dyn Element> {
         ConstrainedBox::new(ChildView::new(&self.maximize_button).finish())
-            .with_height(cute_core::ui::icons::ICON_DIMENSIONS)
-            .with_width(cute_core::ui::icons::ICON_DIMENSIONS)
+            .with_height(panel_core::ui::icons::ICON_DIMENSIONS)
+            .with_width(panel_core::ui::icons::ICON_DIMENSIONS)
             .finish()
     }
 
@@ -2130,7 +2129,7 @@ impl RightPanelView {
     /// (CLI agents are long-running commands that accept review input).
     ///
     /// When `ai_enabled` is `false`, only terminals with an active CLI agent are
-    /// considered available (non-CLI Cute terminals require AI to be on).
+    /// considered available (non-CLI Panel terminals require AI to be on).
     fn is_terminal_available_for_review(
         tv: &ViewHandle<TerminalView>,
         repo_path: &LocalOrRemotePath,
@@ -2233,7 +2232,7 @@ impl RightPanelView {
                 tv.read(ctx, |t, ctx| {
                     t.active_cli_agent(ctx)
                         .map(ReviewDestination::Cli)
-                        .unwrap_or(ReviewDestination::Cute)
+                        .unwrap_or(ReviewDestination::Panel)
                 })
             })
             .unwrap_or(ReviewDestination::None);

@@ -1,23 +1,23 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use cute_core::features::FeatureFlag;
-use cute_core::settings::Setting;
-use cuteui::color::ColorU;
-use cuteui::elements::{
+use panel_core::features::FeatureFlag;
+use panel_core::settings::Setting;
+use panelui::color::ColorU;
+use panelui::elements::{
     self, Align, Border, Clipped, ClippedScrollStateHandle, ClippedScrollable, ConstrainedBox,
     Container, CornerRadius, CrossAxisAlignment, DropShadow, Flex, Highlight, Icon,
     MainAxisAlignment, MainAxisSize, MouseStateHandle, ParentElement, Radius, Rect, Shrinkable,
     Stack, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::geometry::vector::Vector2F;
-use cuteui::keymap::Keystroke;
-use cuteui::presenter::ChildView;
-use cuteui::text_layout::{ClipConfig, TextStyle};
-use cuteui::ui_components::button::ButtonVariant;
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::{
+use panelui::fonts::{Properties, Weight};
+use panelui::geometry::vector::Vector2F;
+use panelui::keymap::Keystroke;
+use panelui::presenter::ChildView;
+use panelui::text_layout::{ClipConfig, TextStyle};
+use panelui::ui_components::button::ButtonVariant;
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::{
     AppContext, Element, Entity, EventContext, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle,
 };
@@ -260,7 +260,7 @@ impl WorkflowsMoreInfoView {
             icons::Icon::Rename,
             Some(label.to_owned()),
             self.button_mouse_states.edit_cloud_workflow.clone(),
-            move |ctx: &mut cuteui::EventContext<'_>, _, _| {
+            move |ctx: &mut panelui::EventContext<'_>, _, _| {
                 ctx.dispatch_typed_action(TerminalAction::OpenWorkflowModalWithCloudWorkflow(
                     workflow.id,
                 ))
@@ -420,7 +420,7 @@ impl WorkflowsMoreInfoView {
                 Container::new(
                     ConstrainedBox::new(
                         icons::Icon::AlertCircle
-                            .to_cuteui_icon(
+                            .to_panelui_icon(
                                 appearance
                                     .theme()
                                     .sub_text_color(appearance.theme().surface_2()),

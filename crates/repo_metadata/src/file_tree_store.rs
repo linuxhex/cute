@@ -2,9 +2,9 @@ mod file_tree_state;
 
 use std::sync::Arc;
 
-use cute_util::standardized_path::StandardizedPath;
-use cuteui::ModelHandle;
 use ignore::gitignore::Gitignore;
+use panel_util::standardized_path::StandardizedPath;
+use panelui::ModelHandle;
 
 use crate::file_tree_store::file_tree_state::FileTreeMapStore;
 use crate::{BuildTreeError, Entry, FileId, FileMetadata, Repository};

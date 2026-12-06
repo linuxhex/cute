@@ -1,15 +1,15 @@
 //! This module contains the implementation of `BackingView` for `TerminalView`, as well as
 //! business logic for integrating the terminal view with the pane infra (`crate::pane_group`).
-use cuteui::elements::{
+use panelui::elements::{
     ConstrainedBox, CrossAxisAlignment, Flex, MainAxisAlignment, MainAxisSize, ParentElement,
     Shrinkable,
 };
-use cuteui::prelude::{ChildView, Container};
-use cuteui::text_layout::ClipConfig;
-use cuteui::ui_components::components::UiComponent;
+use panelui::prelude::{ChildView, Container};
+use panelui::text_layout::ClipConfig;
+use panelui::ui_components::components::UiComponent;
 #[cfg(not(target_arch = "wasm32"))]
-use cuteui::ui_components::components::UiComponentStyles;
-use cuteui::{
+use panelui::ui_components::components::UiComponentStyles;
+use panelui::{
     AppContext, Element, ModelHandle, SingletonEntity, TypedActionView, ViewContext,
     WeakModelHandle,
 };
@@ -150,7 +150,7 @@ impl TerminalView {
     /// Renders the back button for the pane header, or an empty element if the
     /// back button should not be shown.
     fn maybe_render_header_back_button(&self, app: &AppContext) -> Box<dyn Element> {
-        if !FeatureFlag::AgentView.is_enabled() || cuteui::platform::is_mobile_device() {
+        if !FeatureFlag::AgentView.is_enabled() || panelui::platform::is_mobile_device() {
             return Flex::row().finish();
         }
 
@@ -621,7 +621,7 @@ impl TerminalView {
             return Some(
                 ConstrainedBox::new(
                     icons::Icon::AlertTriangle
-                        .to_cuteui_icon(appearance.theme().ui_error_color().into())
+                        .to_panelui_icon(appearance.theme().ui_error_color().into())
                         .finish(),
                 )
                 .with_height(font_size)
@@ -634,7 +634,7 @@ impl TerminalView {
         if let Some(shell_indicator_type) = self.shell_indicator_type {
             let shell_indicator_icon = shell_indicator_type
                 .to_icon()
-                .to_cuteui_icon(
+                .to_panelui_icon(
                     blended_colors::text_sub(appearance.theme(), appearance.theme().background())
                         .into(),
                 )

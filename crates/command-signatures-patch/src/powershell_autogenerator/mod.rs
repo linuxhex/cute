@@ -7,7 +7,7 @@
 //! using `&str` for a field which has escaped values will actually cause a deserialization failure.
 //! The 2 ways around that are to use a `String` as I've done here, which simply always copies the
 //! data, or to use `Cow<'_, str>`. Since this for a script we'll run during development, and not
-//! during Cute runtime, a few extra copies don't really matter. It makes the code simpler. So, I've
+//! during Panel runtime, a few extra copies don't really matter. It makes the code simpler. So, I've
 //! gone with `String`.
 mod common_parameters;
 mod deserializers;

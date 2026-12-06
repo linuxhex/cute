@@ -1,6 +1,6 @@
-use cuteui::elements::{ConstrainedBox, Container, Highlight, Text};
-use cuteui::fonts::{Properties, Weight};
-use cuteui::{AppContext, Element, SingletonEntity};
+use panelui::elements::{ConstrainedBox, Container, Highlight, Text};
+use panelui::fonts::{Properties, Weight};
+use panelui::{AppContext, Element, SingletonEntity};
 use ordered_float::OrderedFloat;
 
 use super::external_secret_fuzzy_match::FuzzyMatchExternalSecretResult;
@@ -31,7 +31,7 @@ impl SearchItem for ExternalSecretSearchItem {
             ConstrainedBox::new(
                 self.external_secret
                     .icon()
-                    .to_cuteui_icon(appearance.theme().active_ui_text_color())
+                    .to_panelui_icon(appearance.theme().active_ui_text_color())
                     .finish(),
             )
             .with_width(ICON_SIZE)

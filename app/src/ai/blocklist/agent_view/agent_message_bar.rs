@@ -1,12 +1,12 @@
 use std::sync::Arc;
 
-use cute_core::features::FeatureFlag;
-use cute_core::ui::appearance::Appearance;
-use cuteui::assets::asset_cache::AssetSource;
-use cuteui::elements::{Container, Element, Empty, MouseStateHandle};
-use cuteui::keymap::Keystroke;
-use cuteui::platform::OperatingSystem;
-use cuteui::{AppContext, Entity, ModelHandle, SingletonEntity, View, ViewContext};
+use panel_core::features::FeatureFlag;
+use panel_core::ui::appearance::Appearance;
+use panelui::assets::asset_cache::AssetSource;
+use panelui::elements::{Container, Element, Empty, MouseStateHandle};
+use panelui::keymap::Keystroke;
+use panelui::platform::OperatingSystem;
+use panelui::{AppContext, Entity, ModelHandle, SingletonEntity, View, ViewContext};
 use parking_lot::FairMutex;
 
 use super::{AgentViewState, EphemeralMessageModel, EphemeralMessageModelEvent};
@@ -700,7 +700,7 @@ fn should_fork_from_last_known_good_state(
         | RenderableAIError::ServerOverloaded
         | RenderableAIError::ContextWindowExceeded(_)
         | RenderableAIError::InvalidApiKey { .. } => false,
-        RenderableAIError::InternalCuteError => true,
+        RenderableAIError::InternalPanelError => true,
         RenderableAIError::Other {
             will_attempt_resume,
             ..

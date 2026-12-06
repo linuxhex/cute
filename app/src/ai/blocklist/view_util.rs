@@ -1,21 +1,21 @@
 //! This module contains common utilities for rendering Blocklist AI UI.
 use std::sync::LazyLock;
 
-use cute_core::ui::appearance::Appearance;
-use cuteui::elements::{
+use panel_core::ui::appearance::Appearance;
+use panelui::elements::{
     ChildAnchor, ConstrainedBox, Container, CrossAxisAlignment, Flex, Hoverable, MainAxisAlignment,
     MainAxisSize, MouseStateHandle, OffsetPositioning, ParentAnchor, ParentElement,
     ParentOffsetBounds, Stack,
 };
-use cuteui::fonts::Weight;
-use cuteui::ui_components::button::ButtonVariant;
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::ui_components::text::Span;
-use cuteui::{AppContext, Element, EntityId, EventContext, SingletonEntity};
+use panelui::fonts::Weight;
+use panelui::ui_components::button::ButtonVariant;
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::ui_components::text::Span;
+use panelui::{AppContext, Element, EntityId, EventContext, SingletonEntity};
 use pathfinder_color::ColorU;
 use pathfinder_geometry::vector::vec2f;
 
-use crate::themes::theme::{AnsiColorIdentifier, CuteTheme, Fill};
+use crate::themes::theme::{AnsiColorIdentifier, PanelTheme, Fill};
 use crate::ui_components::icons::Icon;
 
 const PROVIDER_BUTTON_ICON_SIZE: f32 = 14.;
@@ -41,7 +41,7 @@ pub const CLAUDE_ORANGE: ColorU = ColorU {
 
 /// Returns the color to be used for various AI signifiers
 /// input with AI mode).
-pub fn ai_brand_color(theme: &CuteTheme) -> ColorU {
+pub fn ai_brand_color(theme: &PanelTheme) -> ColorU {
     AnsiColorIdentifier::Magenta
         .to_ansi_color(&theme.terminal_colors().normal)
         .into()
@@ -49,7 +49,7 @@ pub fn ai_brand_color(theme: &CuteTheme) -> ColorU {
 
 /// Returns the color to be used for error UI throughout Agent Mode (like the "request limit
 /// exceeded" chip).
-pub fn error_color(theme: &CuteTheme) -> ColorU {
+pub fn error_color(theme: &PanelTheme) -> ColorU {
     AnsiColorIdentifier::Red
         .to_ansi_color(&theme.terminal_colors().normal)
         .into()
@@ -82,7 +82,7 @@ pub fn render_ai_follow_up_icon(
                 .tool_tip("Follow up with existing conversation".to_owned())
                 .with_style(UiComponentStyles {
                     font_size: Some(12.),
-                    background: Some(cuteui::elements::Fill::Solid(tooltip_background)),
+                    background: Some(panelui::elements::Fill::Solid(tooltip_background)),
                     font_color: Some(appearance.theme().background().into_solid()),
                     ..Default::default()
                 });
@@ -107,7 +107,7 @@ fn render_input_icon(icon: Icon, color: Fill, app: &AppContext) -> Box<dyn Eleme
     // height.
     let icon_size = ai_indicator_height(app);
     ConstrainedBox::new(
-        Container::new(icon.to_cuteui_icon(color).finish())
+        Container::new(icon.to_panelui_icon(color).finish())
             .with_uniform_padding(icon_size / 8.)
             .finish(),
     )
@@ -171,7 +171,7 @@ where
 {
     let theme = appearance.theme();
     let font_color = theme.foreground().into_solid();
-    let mut label_children = vec![ConstrainedBox::new(icon.to_cuteui_icon(color).finish())
+    let mut label_children = vec![ConstrainedBox::new(icon.to_panelui_icon(color).finish())
         .with_width(PROVIDER_BUTTON_ICON_SIZE)
         .with_height(PROVIDER_BUTTON_ICON_SIZE)
         .finish()];

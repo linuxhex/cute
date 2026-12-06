@@ -1,8 +1,8 @@
 use std::collections::HashSet;
 
 use ai::skills::SkillReference;
-use cuteui::elements::ChildView;
-use cuteui::{AppContext, Element, Entity, ModelHandle, View, ViewContext, ViewHandle};
+use panelui::elements::ChildView;
+use panelui::{AppContext, Element, Entity, ModelHandle, View, ViewContext, ViewHandle};
 use lazy_static::lazy_static;
 
 use crate::ai::blocklist::agent_view::AgentViewController;
@@ -266,7 +266,7 @@ impl View for InlineSlashCommandView {
         "InlineSlashCommandView"
     }
 
-    fn render(&self, _app: &cuteui::AppContext) -> Box<dyn Element> {
+    fn render(&self, _app: &panelui::AppContext) -> Box<dyn Element> {
         ChildView::new(&self.menu_view).finish()
     }
 }

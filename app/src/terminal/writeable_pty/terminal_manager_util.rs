@@ -2,7 +2,7 @@ use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
 
 use async_channel::Receiver;
-use cuteui::{AppContext, ModelHandle, ViewHandle};
+use panelui::{AppContext, ModelHandle, ViewHandle};
 use parking_lot::FairMutex;
 
 use crate::persistence::ModelEvent;

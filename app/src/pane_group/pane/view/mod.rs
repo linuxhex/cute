@@ -1,12 +1,12 @@
 pub mod header;
 pub mod header_content;
 
-use cuteui::elements::{
+use panelui::elements::{
     Border, Container, DropTarget, DropTargetData, Flex, MainAxisSize, ParentElement, SavePosition,
     Shrinkable,
 };
-use cuteui::presenter::ChildView;
-use cuteui::{
+use panelui::presenter::ChildView;
+use panelui::{
     AppContext, Element, Entity, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle,
 };
@@ -404,7 +404,7 @@ impl<P: BackingView> View for PaneView<P> {
         .finish()
     }
 
-    fn keymap_context(&self, _ctx: &AppContext) -> cuteui::keymap::Context {
+    fn keymap_context(&self, _ctx: &AppContext) -> panelui::keymap::Context {
         Self::default_keymap_context()
     }
 }

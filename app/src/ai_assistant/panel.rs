@@ -2,29 +2,29 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::Local;
-use cute_editor::editor::NavigationKey;
-use cuteui::clipboard::ClipboardContent;
-use cuteui::elements::{
+use panel_editor::editor::NavigationKey;
+use panelui::clipboard::ClipboardContent;
+use panelui::elements::{
     resizable_state_handle, Align, Border, ChildAnchor, ConstrainedBox, Container, CornerRadius,
     CrossAxisAlignment, DispatchEventResult, DragBarSide, Element, Empty, EventHandler, Fill, Flex,
     HyperlinkUrl, Icon, MainAxisAlignment, MainAxisSize, MouseStateHandle, OffsetPositioning,
     ParentAnchor, ParentElement, PositionedElementAnchor, PositionedElementOffsetBounds, Radius,
     Resizable, ResizableStateHandle, SavePosition, Shrinkable, Stack, Text,
 };
-use cuteui::fonts::Properties;
-use cuteui::keymap::{EditableBinding, FixedBinding};
-use cuteui::platform::Cursor;
-use cuteui::presenter::ChildView;
-use cuteui::r#async::Timer;
-use cuteui::ui_components::button::ButtonVariant;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::{
+use panelui::fonts::Properties;
+use panelui::keymap::{EditableBinding, FixedBinding};
+use panelui::platform::Cursor;
+use panelui::presenter::ChildView;
+use panelui::r#async::Timer;
+use panelui::ui_components::button::ButtonVariant;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::{
     AppContext, Entity, FocusContext, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle,
 };
 use pathfinder_geometry::vector::{vec2f, Vector2F};
 
-use super::execution_context::CuteAiExecutionContext;
+use super::execution_context::PanelAiExecutionContext;
 use super::requests::{Event as RequestsEvent, RequestStatus, Requests};
 use super::transcript::{Transcript, TranscriptEvent};
 use super::utils::{render_prepared_response_button, render_request_limit_info, TranscriptPart};
@@ -39,7 +39,7 @@ use crate::editor::{
 use crate::input_suggestions::{Event as InputSuggestionsEvent, InputSuggestions};
 use crate::server::server_api::ai::AIClient;
 use crate::server::server_api::ServerApi;
-use crate::terminal::resizable_data::{ModalType, ResizableData, DEFAULT_CUTE_AI_WIDTH};
+use crate::terminal::resizable_data::{ModalType, ResizableData, DEFAULT_PANEL_AI_WIDTH};
 use crate::ui_components::blended_colors;
 use crate::ui_components::buttons::icon_button;
 use crate::util::bindings::{cmd_or_ctrl_shift, CustomAction};
@@ -136,7 +136,7 @@ pub enum AIAssistantAction {
 }
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     app.register_fixed_bindings([FixedBinding::custom(
         CustomAction::CloseCurrentSession,
@@ -223,12 +223,12 @@ impl AIAssistantPanelView {
         let resizable_data_handle = ResizableData::handle(ctx);
         let resizable_state_handle = match resizable_data_handle
             .as_ref(ctx)
-            .get_handle(ctx.window_id(), ModalType::CuteAIWidth)
+            .get_handle(ctx.window_id(), ModalType::PanelAIWidth)
         {
             Some(handle) => handle,
             None => {
-                log::error!("Couldn't retrieve cute ai resizable state handle.");
-                resizable_state_handle(DEFAULT_CUTE_AI_WIDTH)
+                log::error!("Couldn't retrieve panel ai resizable state handle.");
+                resizable_state_handle(DEFAULT_PANEL_AI_WIDTH)
             }
         };
 
@@ -259,7 +259,7 @@ impl AIAssistantPanelView {
             .as_ref(ctx)
             .session(window_id)
             .as_ref()
-            .map(CuteAiExecutionContext::new);
+            .map(PanelAiExecutionContext::new);
         self.requests_model.update(ctx, |requests, _| {
             requests.update_ai_execution_context(ai_execution_context);
         });
@@ -282,7 +282,7 @@ impl AIAssistantPanelView {
     fn format_as_code_block(&self, content: &str) -> String {
         // Intentionally choose a language that won't be interpreted as a shell language
         // i.e. (*sh)
-        format!("```cute\n{}\n```", content.trim())
+        format!("```panel\n{}\n```", content.trim())
     }
 
     // TODO: reconsider if we should be doing all the formatting in here as opposed
@@ -707,7 +707,7 @@ impl AIAssistantPanelView {
                         .with_style(UiComponentStyles {
                             font_family_id: Some(appearance.ui_font_family()),
                             font_size: Some(TITLE_FONT_SIZE),
-                            font_weight: Some(cuteui::fonts::Weight::Semibold),
+                            font_weight: Some(panelui::fonts::Weight::Semibold),
                             font_color: Some(appearance.theme().active_ui_text_color().into()),
                             ..Default::default()
                         })
@@ -833,7 +833,7 @@ impl AIAssistantPanelView {
                         BODY_FONT_SIZE,
                     )
                     .with_style(Properties {
-                        weight: cuteui::fonts::Weight::Bold,
+                        weight: panelui::fonts::Weight::Bold,
                         ..Default::default()
                     })
                     .with_color(appearance.theme().ui_error_color())
@@ -1107,7 +1107,7 @@ impl View for AIAssistantPanelView {
             .finish(),
             OffsetPositioning::offset_from_parent(
                 vec2f(0., HEADER_HEIGHT),
-                cuteui::elements::ParentOffsetBounds::Unbounded,
+                panelui::elements::ParentOffsetBounds::Unbounded,
                 ParentAnchor::TopLeft,
                 ChildAnchor::BottomLeft,
             ),

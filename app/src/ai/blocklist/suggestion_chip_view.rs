@@ -1,7 +1,7 @@
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::theme::Fill;
-use cuteui::elements::{Align, ChildView, Container, ParentElement, SavePosition, Stack};
-use cuteui::{
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::theme::Fill;
+use panelui::elements::{Align, ChildView, Container, ParentElement, SavePosition, Stack};
+use panelui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
 use pathfinder_color::ColorU;
@@ -190,7 +190,7 @@ pub struct SuggestionChipView {
 
 impl SuggestionChipView {
     pub fn new_rule_chip(rule: SuggestedRule, ctx: &mut ViewContext<Self>) -> Self {
-        Self::listen_for_cute_drive_events(ctx);
+        Self::listen_for_panel_drive_events(ctx);
 
         let chip = ctx.add_typed_action_view(|_| {
             ActionButton::new(rule.content.clone(), SecondaryTheme)
@@ -215,7 +215,7 @@ impl SuggestionChipView {
         workflow: SuggestedAgentModeWorkflow,
         ctx: &mut ViewContext<Self>,
     ) -> Self {
-        Self::listen_for_cute_drive_events(ctx);
+        Self::listen_for_panel_drive_events(ctx);
         let sync_id = SyncId::ClientId(ClientId::default());
 
         let chip = ctx.add_typed_action_view(|_| {
@@ -244,8 +244,8 @@ impl SuggestionChipView {
         }
     }
 
-    fn listen_for_cute_drive_events(ctx: &mut ViewContext<Self>) {
-        // Cute: 已禁用云端更新管理器
+    fn listen_for_panel_drive_events(ctx: &mut ViewContext<Self>) {
+        // Panel: 已禁用云端更新管理器
         // let update_manager = UpdateManager::handle(ctx);
         // ctx.subscribe_to_model(&update_manager, |me, _, event, ctx| {
         //     me.handle_update_manager_event(event, ctx);

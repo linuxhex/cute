@@ -2,8 +2,8 @@
 set -e
 
 # Configuration
-APP_NAME="Cute"
-BINARY_NAME="cute"
+APP_NAME="Panel"
+BINARY_NAME="panel"
 VERSION="0.1.0"
 DMG_NAME="${APP_NAME}-${VERSION}.dmg"
 BUILD_DIR="target/release"
@@ -41,7 +41,7 @@ cat > "${BUNDLE_DIR}/Contents/Info.plist" << EOF
     <key>CFBundleExecutable</key>
     <string>${BINARY_NAME}</string>
     <key>CFBundleIdentifier</key>
-    <string>dev.cute.app</string>
+    <string>dev.panel.app</string>
     <key>CFBundleName</key>
     <string>${APP_NAME}</string>
     <key>CFBundleVersion</key>
@@ -67,8 +67,8 @@ EOF
 # Generate icon using official compile_icon script
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 export REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-source "$REPO_ROOT/script/cute_icon.sh"
-apply_cute_app_icon "${BUNDLE_DIR}"
+source "$REPO_ROOT/script/panel_icon.sh"
+apply_panel_app_icon "${BUNDLE_DIR}"
 
 echo "App bundle created at: ${BUNDLE_DIR}"
 

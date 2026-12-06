@@ -1,4 +1,5 @@
-use cuteui::{AppContext, SingletonEntity};
+
+use panelui::{AppContext, SingletonEntity};
 
 use crate::context_chips::display_chip::GitLineChanges;
 use crate::context_chips::{git_line_changes_from_chips, ContextChipKind};
@@ -10,7 +11,7 @@ impl TerminalView {
     pub fn rename_current_conversation(
         &mut self,
         title: &str,
-        ctx: &mut cuteui::ViewContext<Self>,
+        ctx: &mut panelui::ViewContext<Self>,
     ) -> Result<(), String> {
         let cli_session = CLIAgentSessionsModel::as_ref(ctx).session(self.id());
         if let Some(session) = cli_session {
@@ -95,7 +96,7 @@ impl TerminalView {
             // 如果没有 session_id，直接退回下面的兜底逻辑（目录名/shell 标题）。
         }
 
-        // 兜底：插件未上报 session_id 时（claude 未装 cute 插件），从终端
+        // 兜底：插件未上报 session_id 时（claude 未装 panel 插件），从终端
         // 命令块里解析 `<agent> -r <session_id>` 恢复命令，反查会话标题。
         if let Some(title) = self.title_from_agent_launch_command() {
             return title;
@@ -134,7 +135,7 @@ impl TerminalView {
             .active_block_session_id()
             .and_then(|session_id| self.sessions.as_ref(ctx).get(session_id))
             .and_then(|session| session.home_dir().map(str::to_owned));
-        Some(cute_util::path::user_friendly_path(&raw, home_dir.as_deref()).to_string())
+        Some(panel_util::path::user_friendly_path(&raw, home_dir.as_deref()).to_string())
     }
 
     pub fn terminal_title_from_shell(&self) -> String {

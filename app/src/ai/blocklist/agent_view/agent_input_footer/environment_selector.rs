@@ -1,12 +1,12 @@
 use std::sync::Arc;
 
-use cute_core::ui::color::blend::Blend;
-use cute_core::ui::theme::Fill;
-use cuteui::elements::{
+use panel_core::ui::color::blend::Blend;
+use panel_core::ui::theme::Fill;
+use panelui::elements::{
     ChildAnchor, ChildView, ConstrainedBox, OffsetPositioning, ParentAnchor, ParentElement,
     ParentOffsetBounds, Stack,
 };
-use cuteui::{
+use panelui::{
     AppContext, Element, Entity, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle,
 };
@@ -15,7 +15,7 @@ use pathfinder_geometry::vector::vec2f;
 
 use super::{AgentInputButtonTheme, AmbientAgentViewModel};
 // Import from local_storage_types
-// use crate::ai::cloud_agent_settings::CloudAgentSettings; // Cute: 已注释，清理云端 Agent 设置
+// use crate::ai::cloud_agent_settings::CloudAgentSettings; // Panel: 已注释，清理云端 Agent 设置
 use crate::ai::cloud_environments::CloudAmbientAgentEnvironment;
 use crate::appearance::Appearance;
 use crate::context_chips::display_menu::{
@@ -29,7 +29,7 @@ use crate::terminal::input::{MenuPositioning, MenuPositioningProvider};
 use crate::terminal::view::ambient_agent::AmbientAgentViewModelEvent;
 use crate::ui_components::icons::Icon;
 use crate::view_components::action_button::{ActionButton, ActionButtonTheme, ButtonSize};
-// use crate::ai::cloud_agent_settings::CloudAgentSettings; // Cute: 已注释，清理云端 Agent 设置
+// use crate::ai::cloud_agent_settings::CloudAgentSettings; // Panel: 已注释，清理云端 Agent 设置
 
 /// Normalizes ambient-agent and handoff environment selection state behind one API.
 #[derive(Clone)]
@@ -133,7 +133,7 @@ impl GenericMenuItem for EnvironmentMenuItem {
         let theme = Appearance::as_ref(app).theme();
         let color = theme.main_text_color(theme.surface_2()).into_solid();
         Some(
-            ConstrainedBox::new(Icon::Check.to_cuteui_icon(Fill::Solid(color)).finish())
+            ConstrainedBox::new(Icon::Check.to_panelui_icon(Fill::Solid(color)).finish())
                 .with_width(ENV_MENU_CHECK_ICON_SIZE)
                 .with_height(ENV_MENU_CHECK_ICON_SIZE)
                 .finish(),

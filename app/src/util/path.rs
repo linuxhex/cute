@@ -6,8 +6,8 @@ use std::{
     path::{self, Path, PathBuf},
 };
 
-use cute_util::local_or_remote_path::LocalOrRemotePath;
-use cuteui::AppContext;
+use panel_util::local_or_remote_path::LocalOrRemotePath;
+use panelui::AppContext;
 #[cfg(not(target_family = "wasm"))]
 use is_executable::IsExecutable as _;
 #[cfg(not(target_family = "wasm"))]

@@ -5,18 +5,18 @@ use ai::agent::orchestration_config::{OrchestrationConfig, OrchestrationConfigSt
 use ai::document::AIDocumentId;
 use ai::skills::SkillPathOrigin;
 use chrono::{DateTime, Local, TimeZone};
-use cute_cli::agent::Harness;
-use cute_core::command::ExitCode;
-use cute_core::execution_mode::AppExecutionMode;
-use cute_core::features::FeatureFlag;
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::CuteTheme;
-use cute_multi_agent_api::response_event::stream_finished;
-use cute_multi_agent_api::response_event::stream_finished::TokenUsage;
-use cute_multi_agent_api::{self as api};
-use cuteui::color::ColorU;
-use cuteui::{AppContext, EntityId, ModelContext, SingletonEntity};
+use panel_cli::agent::Harness;
+use panel_core::command::ExitCode;
+use panel_core::execution_mode::AppExecutionMode;
+use panel_core::features::FeatureFlag;
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::theme::PanelTheme;
+use panel_multi_agent_api::response_event::stream_finished;
+use panel_multi_agent_api::response_event::stream_finished::TokenUsage;
+use panel_multi_agent_api::{self as api};
+use panelui::color::ColorU;
+use panelui::{AppContext, EntityId, ModelContext, SingletonEntity};
 use itertools::Itertools as _;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -91,13 +91,15 @@ fn footer_model_token_usage(
     usage_metadata: &stream_finished::ConversationUsageMetadata,
     llm_preferences: &LLMPreferences,
 ) -> Vec<ModelTokenUsage> {
-    // cute + byok rows merge on their server-known model id. Custom endpoint
+    // panel + byok rows merge on their server-known model id. Custom endpoint
     // rows live in a separate bucket keyed by their upstream `config_key` so
-    // they never collide with a cute/byok row that happens to share the same
+    // they never collide with a panel/byok row that happens to share the same
     // resolved alias. The `config_key` itself is not retained on
     // `ModelTokenUsage`; it is translated to an alias up front and only the
     // alias flows downstream (display + shared-session replay).
     let mut standard_usage: HashMap<String, ModelTokenUsage> = HashMap::new();
+    // `cute_token_usage` is a field on the *vendored* proto type
+    // (cute_multi_agent_api); it renames only with that package.
     for (model_id, usage) in &usage_metadata.cute_token_usage {
         let entry = standard_usage
             .entry(model_id.clone())
@@ -105,10 +107,10 @@ fn footer_model_token_usage(
                 model_id: model_id.clone(),
                 ..Default::default()
             });
-        entry.cute_tokens += usage.total_tokens;
+        entry.panel_tokens += usage.total_tokens;
         for (category, tokens) in &usage.token_usage_by_category {
             *entry
-                .cute_token_usage_by_category
+                .panel_token_usage_by_category
                 .entry(category.clone())
                 .or_default() += *tokens;
         }
@@ -195,7 +197,7 @@ pub struct AIConversation {
     /// Unique ID for this conversation.
     id: AIConversationId,
 
-    /// Whether this conversation is being shared from a different cute instance
+    /// Whether this conversation is being shared from a different panel instance
     /// (i.e. is not a local conversation).
     is_viewing_shared_session: bool,
     task_store: TaskStore,
@@ -1229,11 +1231,11 @@ impl AIConversation {
     ///
     /// This filters the full task list using DFS linearization to determine
     /// which tasks have open subagent tool calls without corresponding results.
-    pub fn compute_active_tasks(&self) -> Vec<cute_multi_agent_api::Task> {
+    pub fn compute_active_tasks(&self) -> Vec<panel_multi_agent_api::Task> {
         use std::collections::HashMap;
 
         let root_task_id = self.get_root_task_id().to_string();
-        let all_tasks: HashMap<&str, &cute_multi_agent_api::Task> = self
+        let all_tasks: HashMap<&str, &panel_multi_agent_api::Task> = self
             .all_tasks()
             .filter_map(|task| {
                 let source = task.source()?;
@@ -1626,7 +1628,7 @@ impl AIConversation {
         });
     }
 
-    /// Updates the notebook_uid for a plan artifact when it's synced to Cute Drive.
+    /// Updates the notebook_uid for a plan artifact when it's synced to Panel Drive.
     pub fn update_plan_notebook_uid(
         &mut self,
         document_uid: AIDocumentId,
@@ -1951,7 +1953,7 @@ impl AIConversation {
     pub fn initialize_output_for_response_stream(
         &mut self,
         stream_id: &ResponseStreamId,
-        init_event: cute_multi_agent_api::response_event::StreamInit,
+        init_event: panel_multi_agent_api::response_event::StreamInit,
         terminal_view_id: EntityId,
         ctx: &mut ModelContext<BlocklistAIHistoryModel>,
     ) -> Result<(), UpdateConversationError> {
@@ -2425,11 +2427,11 @@ impl AIConversation {
         &mut self,
         response_stream_id: &ResponseStreamId,
         terminal_view_id: EntityId,
-        action: cute_multi_agent_api::client_action::Action,
+        action: panel_multi_agent_api::client_action::Action,
         skill_path_origin: &SkillPathOrigin,
         ctx: &mut ModelContext<BlocklistAIHistoryModel>,
     ) -> Result<(), UpdateConversationError> {
-        use cute_multi_agent_api::client_action::*;
+        use panel_multi_agent_api::client_action::*;
         match action {
             Action::BeginTransaction(_) => {
                 self.begin_transaction();
@@ -3747,7 +3749,7 @@ impl AIConversation {
     /// Converts the conversation into a vector of serialized command blocks.
     /// When we open a new tab to restore a conversation in, we need to precompute this serialized list of blocks
     /// to pass into the TerminalModel constructor since command blocks must be created
-    /// before the cute input block to not break bootstrapping.
+    /// before the panel input block to not break bootstrapping.
     /// Only the command blocks are actually created in the terminal model. During restoration in the TerminalView,
     /// AI blocks are inserted relative to the command blocks based on timestamp.
     pub fn to_serialized_blocklist_items(&self) -> Vec<SerializedBlockListItem> {
@@ -4134,7 +4136,7 @@ pub enum AIAgentSerializedBlockFormat {
 /// Describes the format capabilities of a conversation.
 #[derive(Debug, Clone)]
 pub struct AIAgentConversationFormat {
-    /// Whether there is a Cute MAA task list available for this conversation.
+    /// Whether there is a Panel MAA task list available for this conversation.
     pub has_task_list: bool,
     /// The format of the TUI serialized block, if available.
     pub block_snapshot: Option<AIAgentSerializedBlockFormat>,
@@ -4296,7 +4298,7 @@ impl std::fmt::Display for ConversationStatus {
 }
 
 impl ConversationStatus {
-    pub fn render_icon(&self, appearance: &Appearance) -> cuteui::elements::Icon {
+    pub fn render_icon(&self, appearance: &Appearance) -> panelui::elements::Icon {
         match self {
             ConversationStatus::InProgress => in_progress_icon(appearance),
             ConversationStatus::Success => succeeded_icon(appearance),
@@ -4308,7 +4310,7 @@ impl ConversationStatus {
 
     pub fn status_icon_and_color(
         &self,
-        theme: &CuteTheme,
+        theme: &PanelTheme,
         color_style: StatusColorStyle,
     ) -> (Icon, ColorU) {
         match self {

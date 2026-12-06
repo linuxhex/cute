@@ -2,15 +2,15 @@
 //!
 //! Note: Cloud-specific logic has been removed. Simplified stub.
 
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::theme::Fill;
-use cuteui::elements::{
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::theme::Fill;
+use panelui::elements::{
     Align, ChildAnchor, ConstrainedBox, Container, CornerRadius, Flex, MainAxisSize,
     MouseStateHandle, OffsetPositioning, ParentAnchor, ParentElement, ParentOffsetBounds, Radius,
     Stack,
 };
-use cuteui::ui_components::components::UiComponent;
-use cuteui::{AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext};
+use panelui::ui_components::components::UiComponent;
+use panelui::{AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext};
 use pathfinder_color::ColorU;
 use pathfinder_geometry::vector::vec2f;
 
@@ -66,13 +66,13 @@ impl BuildPlanMigrationModal {
         Flex::column()
             .with_main_axis_size(MainAxisSize::Min)
             .with_child(
-                cuteui::elements::Text::new("Plan Updated", appearance.ui_font_family(), 24.)
+                panelui::elements::Text::new("Plan Updated", appearance.ui_font_family(), 24.)
                     .with_color(text_color)
                     .finish(),
             )
             .with_child(
                 Container::new(
-                    cuteui::elements::Text::new(
+                    panelui::elements::Text::new(
                         "Your workspace has been updated to the new plan.",
                         appearance.ui_font_family(),
                         14.,

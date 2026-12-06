@@ -1,4 +1,4 @@
-# Cute 架构设计方案
+# Panel 架构设计方案
 
 参考项目：
 - **OpenMausBot**: Telegram 风格的 AI Bot 聊天应用
@@ -11,7 +11,7 @@
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                        Cute 架构                            │
+│                        Panel 架构                            │
 ├─────────────────────────────────────────────────────────────┤
 │                                                             │
 │  ┌─────────────┐      ┌─────────────┐      ┌─────────────┐ │
@@ -591,7 +591,7 @@ app/src/workspace/view/
     ├── create_task.rs        # 创建任务
     └── create_project.rs     # 创建项目
 
-crates/cute_agent_group/src/
+crates/panel_agent_group/src/
 ├── lib.rs                    # 核心库
 ├── agent.rs                  # Agent 模型
 ├── project.rs                # Project 模型

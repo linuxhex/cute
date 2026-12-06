@@ -39,7 +39,7 @@ pub enum PaletteSource {
     CtrlTab { shift_pressed_initially: bool },
     TitleBarSearchBar,
     ConversationManager,
-    CuteDrive,
+    PanelDrive,
     ContextChip,
     AgentTip,
 }
@@ -143,9 +143,9 @@ impl CloseTarget {
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
-pub struct OpenedCuteAISource;
+pub struct OpenedPanelAISource;
 
-impl OpenedCuteAISource {
+impl OpenedPanelAISource {
     pub const FROM_AI_COMMAND_SEARCH: Self = Self;
     pub const HELP_WITH_BLOCK: Self = Self;
     pub const HELP_WITH_TEXT_SELECTION: Self = Self;
@@ -242,8 +242,8 @@ pub struct CloudObjectTelemetryMetadata {
 // Additional stub types
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum AgentModeCitation {
-    CuteDriveObject { object_type: String, uid: String },
-    CuteDocs { page: String },
+    PanelDriveObject { object_type: String, uid: String },
+    PanelDocs { page: String },
     WebPage { url: String },
 }
 
@@ -347,8 +347,8 @@ pub enum TelemetryEvent {
     ToggleRestoreSession(bool),
     // Show subshell banner
     ShowSubshellBanner,
-    // SSH tmux cuteify banner
-    SshTmuxCuteifyBannerDisplayed,
+    // SSH tmux panelify banner
+    SshTmuxPanelifyBannerDisplayed,
     // Baseline command latency
     BaselineCommandLatency(BlockLatencyInfo),
     // Session abandoned before bootstrap
@@ -369,7 +369,7 @@ pub enum TelemetryEvent {
     },
 }
 
-impl cute_core::telemetry::TelemetryEvent for TelemetryEvent {
+impl panel_core::telemetry::TelemetryEvent for TelemetryEvent {
     fn name(&self) -> &'static str {
         match self {
             TelemetryEvent::Stub => "Stub",
@@ -378,7 +378,7 @@ impl cute_core::telemetry::TelemetryEvent for TelemetryEvent {
             TelemetryEvent::PaletteSearchExited { .. } => "PaletteSearchExited",
             TelemetryEvent::ToggleRestoreSession(_) => "ToggleRestoreSession",
             TelemetryEvent::ShowSubshellBanner => "ShowSubshellBanner",
-            TelemetryEvent::SshTmuxCuteifyBannerDisplayed => "SshTmuxCuteifyBannerDisplayed",
+            TelemetryEvent::SshTmuxPanelifyBannerDisplayed => "SshTmuxPanelifyBannerDisplayed",
             TelemetryEvent::BaselineCommandLatency(_) => "BaselineCommandLatency",
             TelemetryEvent::SessionAbandonedBeforeBootstrap { .. } => {
                 "SessionAbandonedBeforeBootstrap"
@@ -396,7 +396,7 @@ impl cute_core::telemetry::TelemetryEvent for TelemetryEvent {
             TelemetryEvent::PaletteSearchExited { .. } => "Palette search exited",
             TelemetryEvent::ToggleRestoreSession(_) => "Toggle restore session",
             TelemetryEvent::ShowSubshellBanner => "Show subshell banner",
-            TelemetryEvent::SshTmuxCuteifyBannerDisplayed => "SSH tmux cuteify banner displayed",
+            TelemetryEvent::SshTmuxPanelifyBannerDisplayed => "SSH tmux panelify banner displayed",
             TelemetryEvent::BaselineCommandLatency(_) => "Baseline command latency",
             TelemetryEvent::SessionAbandonedBeforeBootstrap { .. } => {
                 "Session abandoned before bootstrap"
@@ -406,8 +406,8 @@ impl cute_core::telemetry::TelemetryEvent for TelemetryEvent {
         }
     }
 
-    fn enablement_state(&self) -> cute_core::telemetry::EnablementState {
-        cute_core::telemetry::EnablementState::Always
+    fn enablement_state(&self) -> panel_core::telemetry::EnablementState {
+        panel_core::telemetry::EnablementState::Always
     }
 
     fn payload(&self) -> Option<serde_json::Value> {
@@ -418,12 +418,12 @@ impl cute_core::telemetry::TelemetryEvent for TelemetryEvent {
         false
     }
 
-    fn event_descs() -> impl Iterator<Item = Box<dyn cute_core::telemetry::TelemetryEventDesc>> {
-        cute_core::telemetry::enum_events::<Self>()
+    fn event_descs() -> impl Iterator<Item = Box<dyn panel_core::telemetry::TelemetryEventDesc>> {
+        panel_core::telemetry::enum_events::<Self>()
     }
 }
 
-impl cute_core::telemetry::TelemetryEventDesc for TelemetryEventDiscriminants {
+impl panel_core::telemetry::TelemetryEventDesc for TelemetryEventDiscriminants {
     fn name(&self) -> &'static str {
         match self {
             TelemetryEventDiscriminants::Stub => "Stub",
@@ -434,8 +434,8 @@ impl cute_core::telemetry::TelemetryEventDesc for TelemetryEventDiscriminants {
             TelemetryEventDiscriminants::PaletteSearchExited => "PaletteSearchExited",
             TelemetryEventDiscriminants::ToggleRestoreSession => "ToggleRestoreSession",
             TelemetryEventDiscriminants::ShowSubshellBanner => "ShowSubshellBanner",
-            TelemetryEventDiscriminants::SshTmuxCuteifyBannerDisplayed => {
-                "SshTmuxCuteifyBannerDisplayed"
+            TelemetryEventDiscriminants::SshTmuxPanelifyBannerDisplayed => {
+                "SshTmuxPanelifyBannerDisplayed"
             }
             TelemetryEventDiscriminants::BaselineCommandLatency => "BaselineCommandLatency",
             TelemetryEventDiscriminants::SessionAbandonedBeforeBootstrap => {
@@ -456,8 +456,8 @@ impl cute_core::telemetry::TelemetryEventDesc for TelemetryEventDiscriminants {
             TelemetryEventDiscriminants::PaletteSearchExited => "Palette search exited",
             TelemetryEventDiscriminants::ToggleRestoreSession => "Toggle restore session",
             TelemetryEventDiscriminants::ShowSubshellBanner => "Show subshell banner",
-            TelemetryEventDiscriminants::SshTmuxCuteifyBannerDisplayed => {
-                "SSH tmux cuteify banner displayed"
+            TelemetryEventDiscriminants::SshTmuxPanelifyBannerDisplayed => {
+                "SSH tmux panelify banner displayed"
             }
             TelemetryEventDiscriminants::BaselineCommandLatency => "Baseline command latency",
             TelemetryEventDiscriminants::SessionAbandonedBeforeBootstrap => {
@@ -470,17 +470,17 @@ impl cute_core::telemetry::TelemetryEventDesc for TelemetryEventDiscriminants {
         }
     }
 
-    fn enablement_state(&self) -> cute_core::telemetry::EnablementState {
-        cute_core::telemetry::EnablementState::Always
+    fn enablement_state(&self) -> panel_core::telemetry::EnablementState {
+        panel_core::telemetry::EnablementState::Always
     }
 }
 
-cute_core::register_telemetry_event!(TelemetryEvent);
+panel_core::register_telemetry_event!(TelemetryEvent);
 
 pub mod context_provider {
     //! Context provider for telemetry
-    use cute_core::telemetry::TelemetryContextProvider;
-    use cuteui::AppContext;
+    use panel_core::telemetry::TelemetryContextProvider;
+    use panelui::AppContext;
 
     pub struct AppTelemetryContextProvider;
 
@@ -490,7 +490,7 @@ pub mod context_provider {
         }
 
         fn anonymous_id(&self, _ctx: &AppContext) -> String {
-            "cute-local".to_string()
+            "panel-local".to_string()
         }
     }
 

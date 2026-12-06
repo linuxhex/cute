@@ -1,7 +1,7 @@
 use std::ops::Deref;
 
-use cuteui::platform::Cursor;
-use cuteui::ViewContext;
+use panelui::platform::Cursor;
+use panelui::ViewContext;
 use serde::{Serialize, Serializer};
 
 use crate::terminal::model::grid::grid_handler::Link;
@@ -19,8 +19,8 @@ cfg_if::cfg_if! {
             util::openable_file_type::FileTarget,
         };
         use std::path::PathBuf;
-        use cute_util::path::CleanPathResult;
-        use cute_util::path::LineAndColumnArg;
+        use panel_util::path::CleanPathResult;
+        use panel_util::path::LineAndColumnArg;
     }
 }
 

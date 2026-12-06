@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 use std::mem;
 
-use cute_terminal::model::{KeyboardModes, KeyboardModesApplyBehavior};
+use panel_terminal::model::{KeyboardModes, KeyboardModesApplyBehavior};
 use pathfinder_color::ColorU;
 use string_offset::CharOffset;
 
@@ -18,17 +18,17 @@ use crate::terminal::view::CONTROL_MASTER_ERROR_REGEX;
 /// The approach we're using to detect user typeahead.
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum TypeaheadMode {
-    /// The shell reports its input buffer to Cute, and we use that for typeahead.
+    /// The shell reports its input buffer to Panel, and we use that for typeahead.
     ShellReported,
-    /// Cute matches user input against characters echoed to the PTY to estimate typeahead.
+    /// Panel matches user input against characters echoed to the PTY to estimate typeahead.
     /// This is only used on bash 3.2 and should be removed if we stop supporting
     /// such old bash versions.
     InputMatching,
 }
 
-/// Model for "early" terminal output. Early output is output that Cute receives
+/// Model for "early" terminal output. Early output is output that Panel receives
 /// from the PTY while no block is running. In concrete terms, it's output received
-/// after a `BlockFinished` hook but before Cute has written the next command from
+/// after a `BlockFinished` hook but before Panel has written the next command from
 /// the input editor to the PTY.
 ///
 /// This output belongs to one of two categories:
@@ -144,8 +144,8 @@ impl EarlyOutput {
                 full: ("Matched {ch:?} as typeahead")
             );
 
-            if cute_core::channel::ChannelState::channel()
-                == cute_core::channel::Channel::Integration
+            if panel_core::channel::ChannelState::channel()
+                == panel_core::channel::Channel::Integration
             {
                 log::info!(
                     "Sending input-matched typeahead event for {:?}",
@@ -164,8 +164,8 @@ impl EarlyOutput {
     /// internal count is then updated to match the new typeahead length.
     pub fn advance_typeahead(&mut self) -> Option<(&str, CharOffset)> {
         if self.typeahead.is_empty() {
-            if cute_core::channel::ChannelState::channel()
-                == cute_core::channel::Channel::Integration
+            if panel_core::channel::ChannelState::channel()
+                == panel_core::channel::Channel::Integration
             {
                 log::warn!("Tried to advance typeahead, but it was empty");
             }
@@ -203,9 +203,9 @@ impl EarlyOutput {
             // For most user-entered commands, we know when to switch from background
             // output to the active block's command grid because the input editor
             // marks the block as started right before it sends the command to the pty.
-            // When the command doesn't come from Cute, however, the active block isn't
+            // When the command doesn't come from Panel, however, the active block isn't
             // started until we receive the preexec hook. At this point, the shell has
-            // already written the command to the pty, resulting in Cute treating it as
+            // already written the command to the pty, resulting in Panel treating it as
             // background output.
             // We can't correctly identify the command in advance when this happens, so
             // instead we fix the block list afterwards.
@@ -312,8 +312,8 @@ impl ansi::Handler for EarlyOutputHandler<'_> {
     /// information, such as when the shell reports its input buffer.
     fn input_buffer(&mut self, data: ansi::InputBufferValue) {
         if data.buffer.is_empty() {
-            if cute_core::channel::ChannelState::channel()
-                == cute_core::channel::Channel::Integration
+            if panel_core::channel::ChannelState::channel()
+                == panel_core::channel::Channel::Integration
             {
                 log::info!("Ignoring empty input buffer");
             }
@@ -334,8 +334,8 @@ impl ansi::Handler for EarlyOutputHandler<'_> {
         let me = self.inner();
         if me.mode == TypeaheadMode::ShellReported {
             me.typeahead = data.buffer;
-            if cute_core::channel::ChannelState::channel()
-                == cute_core::channel::Channel::Integration
+            if panel_core::channel::ChannelState::channel()
+                == panel_core::channel::Channel::Integration
             {
                 log::info!(
                     "Sending shell-reported typeahead event for {:?}",

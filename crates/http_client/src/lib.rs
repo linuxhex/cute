@@ -21,35 +21,38 @@ use reqwest::IntoUrl;
 use reqwest_eventsource::RequestBuilderExt;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use panel_core::channel::{Channel, ChannelState};
+use panel_core::operating_system_info::OperatingSystemInfo;
+use panel_core::{execution_mode, report_error};
 
-// use crate::iap::{IAP_PROXY_AUTH_HEADER, IapTokenProvider}; // Cute: 已禁用IAP认证
+// use crate::iap::{IAP_PROXY_AUTH_HEADER, IapTokenProvider}; // Panel: 已禁用IAP认证
 
 pub mod headers {
-    /// Custom Cute header indicating the version of the Cute app.
-    pub const CLIENT_RELEASE_VERSION_HEADER_KEY: &str = "X-Cute-Client-Version";
+    /// Custom Panel header indicating the version of the Panel app.
+    pub const CLIENT_RELEASE_VERSION_HEADER_KEY: &str = "X-Panel-Client-Version";
 
-    /// Custom Cute header indicating the OS category the request was sent from.
-    pub(crate) const CUTE_OS_CATEGORY: &str = "X-Cute-OS-Category";
-    /// Custom Cute header indicating the OS name the request was sent from. On Linux this is the
+    /// Custom Panel header indicating the OS category the request was sent from.
+    pub(crate) const PANEL_OS_CATEGORY: &str = "X-Panel-OS-Category";
+    /// Custom Panel header indicating the OS name the request was sent from. On Linux this is the
     /// name of the distribution. On all other platforms it should be equivalent to
-    /// `CUTE_OS_CATEGORY`.
-    pub(crate) const CUTE_OS_NAME: &str = "X-Cute-OS-Name";
-    /// Custom Cute header indicating the version of the operating system. On Linux this is the
+    /// `PANEL_OS_CATEGORY`.
+    pub(crate) const PANEL_OS_NAME: &str = "X-Panel-OS-Name";
+    /// Custom Panel header indicating the version of the operating system. On Linux this is the
     /// version of the distribution, not the Linux kernel version.
-    pub(crate) const CUTE_OS_VERSION: &str = "X-Cute-OS-Version";
+    pub(crate) const PANEL_OS_VERSION: &str = "X-Panel-OS-Version";
 
-    /// Custom Cute header indicating the linux kernel version. This is only sent from Linux.
-    pub(crate) const CUTE_OS_LINUX_KERNEL_VERSION: &str = "X-Cute-OS-Linux-Kernel-Version";
+    /// Custom Panel header indicating the linux kernel version. This is only sent from Linux.
+    pub(crate) const PANEL_OS_LINUX_KERNEL_VERSION: &str = "X-Panel-OS-Linux-Kernel-Version";
 
-    /// Custom Cute header indicating the client role. We don't use the User-Agent header
+    /// Custom Panel header indicating the client role. We don't use the User-Agent header
     /// because it can't be set from WASM.
-    pub(crate) const CUTE_CLIENT_ID: &str = "X-Cute-Client-ID";
+    pub(crate) const PANEL_CLIENT_ID: &str = "X-Panel-Client-ID";
 }
 
 /// The environment variable containing extra HTTP headers to attach to requests.
 /// Only read when the channel is `Channel::Integration`. The value is a newline-separated
 /// list of `Name:Value` pairs, where each pair is split on the first colon.
-const EXTRA_HTTP_HEADERS_ENV_VAR: &str = "CUTE_EXTRA_HTTP_HEADERS";
+const EXTRA_HTTP_HEADERS_ENV_VAR: &str = "PANEL_EXTRA_HTTP_HEADERS";
 
 /// A wrapper around a `reqwest::Client` to execute requests. Returns a custom `RequestBuilder` type
 /// that ensures any call to the underlying `reqwest::Client` are properly adapted so that they can
@@ -65,9 +68,9 @@ pub struct Client {
     /// A callback that is executed on after each response is received.
     after_response_received: Option<ResponseHookFn>,
     // If set, provides IAP bearer tokens to attach as `Proxy-Authorization`
-    // headers on outbound requests to the Cute staging server. Wired in by
+    // headers on outbound requests to the Panel staging server. Wired in by
     // the app layer on IAP-enabled builds (staging).
-    // iap_token_provider: Option<Arc<dyn IapTokenProvider>>, // Cute: 已禁用IAP认证
+    // iap_token_provider: Option<Arc<dyn IapTokenProvider>>, // Panel: 已禁用IAP认证
 }
 
 /// Type for 'hook' functions to be executed prior to sending a request. A reference to the
@@ -163,7 +166,7 @@ impl Client {
             wrapped: client,
             before_request_sent: None,
             after_response_received: None,
-            // iap_token_provider: None, // Cute: 已禁用IAP认证
+            // iap_token_provider: None, // Panel: 已禁用IAP认证
         })
     }
 
@@ -175,7 +178,7 @@ impl Client {
         self.after_response_received = Some(hook_fn);
     }
 
-    // Cute: 已禁用IAP认证提供者设置
+    // Panel: 已禁用IAP认证提供者设置
     // pub fn set_iap_token_provider(&mut self, provider: Arc<dyn IapTokenProvider>) {
     //     self.iap_token_provider = Some(provider);
     // }
@@ -183,7 +186,7 @@ impl Client {
     fn builder(
         &self,
         wrapped: reqwest::RequestBuilder,
-        include_cute_headers: bool,
+        include_panel_headers: bool,
         _iap_token: Option<String>,
     ) -> RequestBuilder<'_> {
         let mut builder = RequestBuilder {
@@ -193,11 +196,11 @@ impl Client {
             prevent_sleep_reason: None,
         };
 
-        if include_cute_headers {
-            builder = Self::add_cute_http_headers(builder);
+        if include_panel_headers {
+            builder = Self::add_panel_http_headers(builder);
         }
 
-        // Cute: 已禁用IAP认证头
+        // Panel: 已禁用IAP认证头
         // if let Some(token) = iap_token {
         //     builder = builder.header(IAP_PROXY_AUTH_HEADER, format!("Bearer {token}"));
         // }
@@ -206,43 +209,43 @@ impl Client {
     }
 
     pub fn get<U: IntoUrl + Clone>(&self, url: U) -> RequestBuilder<'_> {
-        let include_cute_headers = Self::include_cute_http_headers(url.clone());
-        // let iap_token = self.iap_token_for(url.clone()); // Cute: 已禁用IAP认证
-        let iap_token = None; // Cute: 已禁用IAP认证
-        self.builder(self.wrapped.get(url), include_cute_headers, iap_token)
+        let include_panel_headers = Self::include_panel_http_headers(url.clone());
+        // let iap_token = self.iap_token_for(url.clone()); // Panel: 已禁用IAP认证
+        let iap_token = None; // Panel: 已禁用IAP认证
+        self.builder(self.wrapped.get(url), include_panel_headers, iap_token)
     }
 
     pub fn post<U: IntoUrl + Clone>(&self, url: U) -> RequestBuilder<'_> {
-        let include_cute_headers = Self::include_cute_http_headers(url.clone());
-        // let iap_token = self.iap_token_for(url.clone()); // Cute: 已禁用IAP认证
-        let iap_token = None; // Cute: 已禁用IAP认证
-        self.builder(self.wrapped.post(url), include_cute_headers, iap_token)
+        let include_panel_headers = Self::include_panel_http_headers(url.clone());
+        // let iap_token = self.iap_token_for(url.clone()); // Panel: 已禁用IAP认证
+        let iap_token = None; // Panel: 已禁用IAP认证
+        self.builder(self.wrapped.post(url), include_panel_headers, iap_token)
     }
 
     pub fn put<U: IntoUrl + Clone>(&self, url: U) -> RequestBuilder<'_> {
-        let include_cute_headers = Self::include_cute_http_headers(url.clone());
-        // let iap_token = self.iap_token_for(url.clone()); // Cute: 已禁用IAP认证
-        let iap_token = None; // Cute: 已禁用IAP认证
-        self.builder(self.wrapped.put(url), include_cute_headers, iap_token)
+        let include_panel_headers = Self::include_panel_http_headers(url.clone());
+        // let iap_token = self.iap_token_for(url.clone()); // Panel: 已禁用IAP认证
+        let iap_token = None; // Panel: 已禁用IAP认证
+        self.builder(self.wrapped.put(url), include_panel_headers, iap_token)
     }
 
     pub fn patch<U: IntoUrl + Clone>(&self, url: U) -> RequestBuilder<'_> {
-        let include_cute_headers = Self::include_cute_http_headers(url.clone());
-        // let iap_token = self.iap_token_for(url.clone()); // Cute: 已禁用IAP认证
-        let iap_token = None; // Cute: 已禁用IAP认证
-        self.builder(self.wrapped.patch(url), include_cute_headers, iap_token)
+        let include_panel_headers = Self::include_panel_http_headers(url.clone());
+        // let iap_token = self.iap_token_for(url.clone()); // Panel: 已禁用IAP认证
+        let iap_token = None; // Panel: 已禁用IAP认证
+        self.builder(self.wrapped.patch(url), include_panel_headers, iap_token)
     }
 
     pub fn delete<U: IntoUrl + Clone>(&self, url: U) -> RequestBuilder<'_> {
-        let include_cute_headers = Self::include_cute_http_headers(url.clone());
-        // let iap_token = self.iap_token_for(url.clone()); // Cute: 已禁用IAP认证
-        let iap_token = None; // Cute: 已禁用IAP认证
-        self.builder(self.wrapped.delete(url), include_cute_headers, iap_token)
+        let include_panel_headers = Self::include_panel_http_headers(url.clone());
+        // let iap_token = self.iap_token_for(url.clone()); // Panel: 已禁用IAP认证
+        let iap_token = None; // Panel: 已禁用IAP认证
+        self.builder(self.wrapped.delete(url), include_panel_headers, iap_token)
     }
 
     // Returns the IAP bearer token to attach to a request targeting
-    // `url`, scoped to the Cute server's origin.
-    // Cute: 已禁用IAP认证
+    // `url`, scoped to the Panel server's origin.
+    // Panel: 已禁用IAP认证
     // fn iap_token_for<U: IntoUrl>(&self, url: U) -> Option<String> {
     //     let provider = self.iap_token_provider.as_ref()?;
     //     let url = url.into_url().ok()?;
@@ -253,11 +256,11 @@ impl Client {
     //     provider.cached_token()
     // }
 
-    /// Helper method to determine if the request should include cute-specific headers. The only case
+    /// Helper method to determine if the request should include panel-specific headers. The only case
     /// where we should include custom headers is if the request is same-origin and is targetted to our server.
     /// For example, localhost --> localhost.
     #[cfg(target_family = "wasm")]
-    fn include_cute_http_headers<U: IntoUrl + Clone>(url: U) -> bool {
+    fn include_panel_http_headers<U: IntoUrl + Clone>(url: U) -> bool {
         url.into_url().is_ok_and(|url| {
             url.host_str().is_some_and(|dest_host| {
                 let window_hostname = gloo::utils::window()
@@ -275,14 +278,14 @@ impl Client {
     }
 
     #[cfg(not(target_family = "wasm"))]
-    fn include_cute_http_headers<U: IntoUrl + Clone>(_url: U) -> bool {
+    fn include_panel_http_headers<U: IntoUrl + Clone>(_url: U) -> bool {
         true
     }
 
-    fn add_cute_http_headers(mut builder: RequestBuilder) -> RequestBuilder {
+    fn add_panel_http_headers(mut builder: RequestBuilder) -> RequestBuilder {
         // Include the client ID header.
         if let Some(client_id) = execution_mode::current_client_id() {
-            builder = builder.header(headers::CUTE_CLIENT_ID, client_id);
+            builder = builder.header(headers::PANEL_CLIENT_ID, client_id);
         }
 
         // If there's an app version, include it as an HTTP request header.
@@ -324,12 +327,12 @@ impl Client {
             // Operating system category.
             let category = os_system_info.category().to_string();
             if let Ok(category) = HeaderValue::from_str(&category) {
-                builder = builder.header(headers::CUTE_OS_CATEGORY, category);
+                builder = builder.header(headers::PANEL_OS_CATEGORY, category);
             }
 
             // Operating system name.
             builder = builder.header(
-                headers::CUTE_OS_NAME,
+                headers::PANEL_OS_NAME,
                 HeaderValue::from_static(os_system_info.name()),
             );
 
@@ -338,7 +341,7 @@ impl Client {
                 .version()
                 .and_then(|version| HeaderValue::from_str(version).ok())
             {
-                builder = builder.header(headers::CUTE_OS_VERSION, version);
+                builder = builder.header(headers::PANEL_OS_VERSION, version);
             }
 
             // Linux kernel version.
@@ -347,7 +350,7 @@ impl Client {
                 .and_then(|kernel_version| HeaderValue::from_str(kernel_version).ok())
             {
                 builder =
-                    builder.header(headers::CUTE_OS_LINUX_KERNEL_VERSION, linux_kernel_version);
+                    builder.header(headers::PANEL_OS_LINUX_KERNEL_VERSION, linux_kernel_version);
             }
         }
 
@@ -612,7 +615,7 @@ impl<'a> RequestBuilder<'a> {
 }
 
 /// An error returned from `Response::error_for_status` that includes response metadata.
-/// This allows callers to inspect headers (like X-Cute-Error-Code) and the response body when
+/// This allows callers to inspect headers (like X-Panel-Error-Code) and the response body when
 /// handling errors.
 #[derive(Debug)]
 pub struct ResponseError {
@@ -735,16 +738,16 @@ impl<'c> oauth2::AsyncHttpClient<'c> for Client {
     fn call(&'c self, request: oauth2::HttpRequest) -> Self::Future {
         Box::pin(async move {
             let uri = request.uri().to_string();
-            let include_cute_headers = Self::include_cute_http_headers(uri.clone());
-            // let iap_token = self.iap_token_for(uri); // Cute: 已禁用IAP认证
-            let iap_token = None; // Cute: 已禁用IAP认证
+            let include_panel_headers = Self::include_panel_http_headers(uri.clone());
+            // let iap_token = self.iap_token_for(uri); // Panel: 已禁用IAP认证
+            let iap_token = None; // Panel: 已禁用IAP认证
             let builder = reqwest::RequestBuilder::from_parts(
                 self.wrapped.clone(),
                 request.try_into().map_err(Box::new)?,
             );
 
             let response = self
-                .builder(builder, include_cute_headers, iap_token)
+                .builder(builder, include_panel_headers, iap_token)
                 .send()
                 .await
                 .map_err(Box::new)?;

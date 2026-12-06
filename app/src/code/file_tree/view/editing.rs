@@ -3,9 +3,9 @@
 use std::cmp::Ordering;
 use std::sync::Arc;
 
-use cute_util::standardized_path::StandardizedPath;
-use cuteui::elements::MouseStateHandle;
-use cuteui::ViewContext;
+use panel_util::standardized_path::StandardizedPath;
+use panelui::elements::MouseStateHandle;
+use panelui::ViewContext;
 use repo_metadata::file_tree_store::FileTreeEntryState;
 use repo_metadata::{FileMetadata, FileTreeEntry};
 
@@ -100,7 +100,7 @@ impl FileTreeView {
                 metadata: FileMetadata::from_standardized(path.join("new_file"), false).into(),
                 depth: depth + 1,
                 mouse_state_handle: MouseStateHandle::default(),
-                draggable_state: cuteui::elements::DraggableState::default(),
+                draggable_state: panelui::elements::DraggableState::default(),
             },
         );
 

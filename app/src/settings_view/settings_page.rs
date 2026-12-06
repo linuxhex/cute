@@ -2,24 +2,24 @@ use core::fmt::{self, Display};
 use std::borrow::Cow;
 use std::collections::HashMap;
 
-use cute_core::settings::SyncToCloud;
-use cute_core::ui::theme::color::internal_colors;
-use cuteui::elements::new_scrollable::{
+use panel_core::settings::SyncToCloud;
+use panel_core::ui::theme::color::internal_colors;
+use panelui::elements::new_scrollable::{
     ClippedAxisConfiguration, DualAxisConfig, SingleAxisConfig,
 };
-use cuteui::elements::{
+use panelui::elements::{
     Align, Border, ChildAnchor, ChildView, ClippedScrollStateHandle, ConstrainedBox, Container,
     CornerRadius, CrossAxisAlignment, Element, Empty, Expanded, Flex, Hoverable, MainAxisAlignment,
     MainAxisSize, MouseStateHandle, NewScrollable, OffsetPositioning, ParentAnchor, ParentElement,
     ParentOffsetBounds, Radius, SavePosition, ScrollTarget, ScrollToPositionMode, Shrinkable,
     SizeConstraintCondition, SizeConstraintSwitch, Stack, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::platform::Cursor;
-use cuteui::ui_components::button::{Button, ButtonVariant};
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::units::Pixels;
-use cuteui::{Action, AppContext, SingletonEntity, ViewContext, ViewHandle};
+use panelui::fonts::{Properties, Weight};
+use panelui::platform::Cursor;
+use panelui::ui_components::button::{Button, ButtonVariant};
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::units::Pixels;
+use panelui::{Action, AppContext, SingletonEntity, ViewContext, ViewHandle};
 use itertools::Itertools as _;
 use pathfinder_color::ColorU;
 use pathfinder_geometry::vector::vec2f;
@@ -34,8 +34,8 @@ use super::keybindings::KeybindingsView;
 use super::mcp_servers_page::MCPServersSettingsPageView;
 use super::privacy_page::PrivacyPageView;
 // use super::referrals_page::ReferralsPageView; // Removed: referral feature
-// use super::cute_drive_page::CuteDriveSettingsPageView; // Removed: cute drive feature
-use super::cuteify_page::CuteifyPageView;
+// use super::panel_drive_page::PanelDriveSettingsPageView; // Removed: panel drive feature
+use super::panelify_page::PanelifyPageView;
 use super::SettingsSection;
 use crate::appearance::Appearance;
 use crate::themes::theme::Fill;
@@ -99,10 +99,10 @@ pub enum SettingsPageViewHandle {
     About(ViewHandle<AboutPageView>),
     Code(ViewHandle<CodeSettingsPageView>),
     Privacy(ViewHandle<PrivacyPageView>),
-    Cuteify(ViewHandle<CuteifyPageView>),
+    Panelify(ViewHandle<PanelifyPageView>),
     AI(ViewHandle<AISettingsPageView>),
     MCPServers(ViewHandle<MCPServersSettingsPageView>),
-    // CuteDrive removed - cloud feature not available in local version
+    // PanelDrive removed - cloud feature not available in local version
 }
 
 impl SettingsPageViewHandle {
@@ -115,10 +115,10 @@ impl SettingsPageViewHandle {
             About(view_handle) => ChildView::new(view_handle).finish(),
             Code(view_handle) => ChildView::new(view_handle).finish(),
             Privacy(view_handle) => ChildView::new(view_handle).finish(),
-            Cuteify(view_handle) => ChildView::new(view_handle).finish(),
+            Panelify(view_handle) => ChildView::new(view_handle).finish(),
             AI(view_handle) => ChildView::new(view_handle).finish(),
             MCPServers(view_handle) => ChildView::new(view_handle).finish(),
-            // CuteDrive removed - cloud feature not available in local version
+            // PanelDrive removed - cloud feature not available in local version
         }
     }
 }
@@ -380,7 +380,7 @@ pub fn render_full_pane_width_ai_button(
                 .with_child(
                     ConstrainedBox::new(
                         Icon::ChevronRight
-                            .to_cuteui_icon(appearance.theme().main_text_color(icon_bg))
+                            .to_panelui_icon(appearance.theme().main_text_color(icon_bg))
                             .finish(),
                     )
                     .with_width(16.)
@@ -502,7 +502,7 @@ pub fn render_info_icon<T: Clone + Action>(
     let icon = Container::new(
         ConstrainedBox::new(
             Icon::Info
-                .to_cuteui_icon(appearance.theme().active_ui_text_color())
+                .to_panelui_icon(appearance.theme().active_ui_text_color())
                 .finish(),
         )
         .with_width(13.)
@@ -625,7 +625,7 @@ pub fn render_body_item_label_internal<T: Clone + Action>(
     if let Some(icon) = label_icon {
         label.add_child(
             Container::new(
-                ConstrainedBox::new(icon.to_cuteui_icon(label_color).finish())
+                ConstrainedBox::new(icon.to_panelui_icon(label_color).finish())
                     .with_width(16.)
                     .with_height(16.)
                     .finish(),
@@ -642,15 +642,15 @@ pub fn render_body_item_label_internal<T: Clone + Action>(
         // `additional_info` gets moved into `render_info_icon()`.
         let secondary_text_child =
             if let Some(secondary_text) = additional_info.secondary_text.clone() {
-                let cute_theme = appearance.theme();
+                let panel_theme = appearance.theme();
                 Some(
                     appearance
                         .ui_builder()
                         .span(secondary_text)
                         .with_style(UiComponentStyles {
                             font_color: Some(
-                                cute_theme
-                                    .sub_text_color(cute_theme.surface_2())
+                                panel_theme
+                                    .sub_text_color(panel_theme.surface_2())
                                     .into_solid(),
                             ),
                             margin: Some(Coords {
@@ -818,14 +818,14 @@ pub fn render_dropdown_item_label(
         )
         .finish();
     let label = if let Some(secondary_text) = secondary_text {
-        let cute_theme = appearance.theme();
+        let panel_theme = appearance.theme();
         let secondary_text_child = appearance
             .ui_builder()
             .span(secondary_text)
             .with_style(UiComponentStyles {
                 font_color: Some(
                     color_override
-                        .unwrap_or(cute_theme.sub_text_color(cute_theme.surface_2()))
+                        .unwrap_or(panel_theme.sub_text_color(panel_theme.surface_2()))
                         .into_solid(),
                 ),
                 margin: Some(Coords {
@@ -1124,7 +1124,7 @@ where
 
 /// Structured contents of a settings tab page. This type breaks all the content into
 /// [`SettingsWidget`]s.
-pub(super) enum PageType<V: cuteui::View> {
+pub(super) enum PageType<V: panelui::View> {
     /// A page where the contents cannot be separated for showing search results. If any part
     /// matches the search query, the whole page must show. The whole page is one big
     /// [`SettingsWidget`].
@@ -1204,7 +1204,7 @@ impl From<usize> for MatchData {
     }
 }
 
-impl<V: cuteui::View> PageType<V> {
+impl<V: panelui::View> PageType<V> {
     /// A page where the contents cannot be separated for showing search results. If any part
     /// matches the search query, the whole page must show. The whole page is one big
     /// [`SettingsWidget`].
@@ -1625,7 +1625,7 @@ impl<V: cuteui::View> PageType<V> {
                 },
                 theme.nonactive_ui_detail().into(),
                 theme.active_ui_detail().into(),
-                cuteui::elements::Fill::None,
+                panelui::elements::Fill::None,
             )
             .finish(),
             vec![(
@@ -1652,7 +1652,7 @@ impl<V: cuteui::View> PageType<V> {
                     },
                     theme.nonactive_ui_detail().into(),
                     theme.active_ui_detail().into(),
-                    cuteui::elements::Fill::None,
+                    panelui::elements::Fill::None,
                 )
                 .finish(),
             )],
@@ -1676,7 +1676,7 @@ impl<V: cuteui::View> PageType<V> {
 }
 
 /// The results from a [`PageType`] with only matching [`SettingsWidget`]s.
-pub(super) enum FilteredPageType<'a, V: cuteui::View> {
+pub(super) enum FilteredPageType<'a, V: panelui::View> {
     Monolith {
         widget: Option<&'a dyn SettingsWidget<View = V>>,
         title: Option<&'static str>,
@@ -1700,13 +1700,13 @@ pub(super) enum FilteredPageType<'a, V: cuteui::View> {
 }
 
 /// A grouping of related [`SettingsWidget`]s that fall under the same sub-header.
-pub(super) struct Category<V: cuteui::View> {
+pub(super) struct Category<V: panelui::View> {
     title: &'static str,
     subtitle: Option<&'static str>,
     widgets: Vec<Box<dyn SettingsWidget<View = V>>>,
 }
 
-impl<V: cuteui::View> Category<V> {
+impl<V: panelui::View> Category<V> {
     pub(super) fn new(
         title: &'static str,
         widgets: Vec<Box<dyn SettingsWidget<View = V>>>,
@@ -1725,7 +1725,7 @@ impl<V: cuteui::View> Category<V> {
 }
 
 /// A [`Category`] with only the results which match a search query.
-pub(super) struct FilteredCategory<'a, V: cuteui::View> {
+pub(super) struct FilteredCategory<'a, V: panelui::View> {
     pub(super) title: &'static str,
     pub(super) subtitle: Option<&'static str>,
     pub(super) widgets: Vec<&'a dyn SettingsWidget<View = V>>,
@@ -1735,7 +1735,7 @@ pub(super) struct FilteredCategory<'a, V: cuteui::View> {
 /// content to match against.
 pub(super) trait SettingsWidget {
     /// Which View (settings page) this widget belongs to.
-    type View: cuteui::View;
+    type View: panelui::View;
 
     fn static_widget_id() -> &'static str
     where

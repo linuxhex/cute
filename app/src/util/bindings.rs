@@ -3,13 +3,13 @@ use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use cuteui::actions::StandardAction;
-use cuteui::keymap::{
+use panelui::actions::StandardAction;
+use panelui::keymap::{
     BindingDescription, BindingId, BindingLens, CustomTag, DescriptionContext, EditableBindingLens,
     IsBindingValid, Keystroke, Trigger,
 };
-use cuteui::platform::OperatingSystem;
-use cuteui::{Action, AppContext, SingletonEntity};
+use panelui::platform::OperatingSystem;
+use panelui::{Action, AppContext, SingletonEntity};
 use enum_iterator::{all, Sequence};
 use fuzzy_match::match_indices_case_insensitive;
 use itertools::Itertools;
@@ -27,7 +27,7 @@ pub const MAC_MENUS_CONTEXT: DescriptionContext = DescriptionContext::Custom("ma
 pub enum CustomAction {
     NewTab,
     NewFile,
-    ShowAboutCute,
+    ShowAboutPanel,
     ShowSettings,
     ConfigureKeybindings,
     ShowAccount,
@@ -76,7 +76,7 @@ pub enum CustomAction {
     SelectBlockAbove,
     SelectBlockBelow,
     SelectAllBlocks,
-    // Cute: CreateBlockPermalink removed - cloud feature
+    // Panel: CreateBlockPermalink removed - cloud feature
     ToggleBookmarkBlock,
     FindWithinBlock,
     CopyBlock,
@@ -97,7 +97,7 @@ pub enum CustomAction {
     ToggleSyncTerminalInputsInCurrentTab,
     DisableSyncTerminalInputs,
     ReopenClosedSession,
-    ToggleCuteDrive,
+    TogglePanelDrive,
     AddWindow,
     CloseCurrentSession,
     CloseWindow,
@@ -111,9 +111,9 @@ pub enum CustomAction {
     WindowsPaste,
     #[cfg(windows)]
     WindowsCopy,
-    /// Also applies to legacy Cute AI (toggles the panel)
+    /// Also applies to legacy Panel AI (toggles the panel)
     NewAgentModePane,
-    /// Also applies to legacy Cute AI (attaches the selection to the panel editor)
+    /// Also applies to legacy Panel AI (attaches the selection to the panel editor)
     AttachSelectionAsAgentModeContext,
     OpenAIFactCollection,
     OpenMCPServerCollection,
@@ -130,8 +130,8 @@ pub enum CustomAction {
 lazy_static! {
     /// Maps for converting from custom tags back to the action enum
     /// This layer of indirection is necessary because the UI framework can't
-    /// know about particular Cute specific actions, so it deals with all actions
-    /// as plain isizes.  Within Cute though we want to deal with them as the enum type.
+    /// know about particular Panel specific actions, so it deals with all actions
+    /// as plain isizes.  Within Panel though we want to deal with them as the enum type.
     pub static ref CUSTOM_TAG_TO_ACTION: HashMap<isize, CustomAction> = HashMap::from_iter(all::<CustomAction>().map(|action| {
         (action as isize, action)
     }));
@@ -191,7 +191,7 @@ lazy_static! {
     /// compliant. We weren't always diligent about avoiding bindings that could conflict with
     /// character codes, unfortunately some bindings on Mac currently conflict with the PTY. We have
     /// this allowlist to special case these legacy actions for the purposes of binding validation.
-    pub static ref MAC_PTY_NON_COMPLIANT_ACTIONS: HashSet<&'static str> = HashSet::from_iter(["terminal:cuteify_subshell", "terminal:open_block_list_context_menu_via_keybinding"]);
+    pub static ref MAC_PTY_NON_COMPLIANT_ACTIONS: HashSet<&'static str> = HashSet::from_iter(["terminal:panelify_subshell", "terminal:open_block_list_context_menu_via_keybinding"]);
 
     /// Set of actions on Windows that should be considered valid bindings even though they aren't
     /// PTY compliant. Windows users expect pasting to work using both `ctrl-v` and `ctrl-shift-v`,
@@ -349,7 +349,7 @@ pub fn custom_tag_to_keystroke(custom: CustomTag) -> Option<Keystroke> {
         CustomAction::ClearBlocks => Keystroke::parse(cmd_or_ctrl_shift("l")).ok(),
         CustomAction::SelectBlockAbove => Keystroke::parse("cmdorctrl-up").ok(),
         CustomAction::SelectBlockBelow => Keystroke::parse("cmdorctrl-down").ok(),
-        // Cute: CreateBlockPermalink binding removed - cloud feature
+        // Panel: CreateBlockPermalink binding removed - cloud feature
         CustomAction::ToggleBookmarkBlock => Keystroke::parse(cmd_or_ctrl_shift("b")).ok(),
         CustomAction::CopyBlockOutput => Keystroke::parse("cmdorctrl-alt-shift-C").ok(),
         // Set this to mac-only. On Linux this conflicts with the general binding to copy.
@@ -382,7 +382,7 @@ pub fn custom_tag_to_keystroke(custom: CustomTag) -> Option<Keystroke> {
 
         // This is one of the app's hardcoded keybindings.
         CustomAction::AddWindow => Keystroke::parse(cmd_or_ctrl_shift("n")).ok(),
-        CustomAction::ToggleCuteDrive => {
+        CustomAction::TogglePanelDrive => {
             if OperatingSystem::get().is_mac() {
                 Keystroke::parse("cmd-\\").ok()
             } else {
@@ -427,7 +427,7 @@ pub fn custom_tag_to_keystroke(custom: CustomTag) -> Option<Keystroke> {
         }
         CustomAction::NewTerminalTab
         | CustomAction::NewFile
-        | CustomAction::ShowAboutCute
+        | CustomAction::ShowAboutPanel
         | CustomAction::SplitPaneLeft
         | CustomAction::SelectAllBlocks
         | CustomAction::SplitPaneUp
@@ -783,13 +783,13 @@ fn materialize_description(desc: &BindingDescription, ctx: &AppContext) -> Bindi
 
 /// Possible groups a Binding can be part of. The string representation (produced in
 /// [`BindingGroup::as_str`]) is used as the group identifier within
-/// [`cuteui::keymap::FixedBinding`] or [`EditableBinding`].
+/// [`panelui::keymap::FixedBinding`] or [`EditableBinding`].
 #[derive(Copy, Clone, Debug, Sequence)]
 pub enum BindingGroup {
     Settings,
     Close,
     Navigation,
-    CuteAi,
+    PanelAi,
     Workflow,
     Notebooks,
     Folders,
@@ -805,7 +805,7 @@ impl BindingGroup {
     pub fn as_str(&self) -> &'static str {
         match self {
             Self::Settings => "settings",
-            Self::CuteAi => "cute_ai",
+            Self::PanelAi => "panel_ai",
             Self::Navigation => "navigation",
             Self::Workflow => "workflows",
             Self::Notebooks => "notebooks",
@@ -843,8 +843,8 @@ impl BindingGroup {
 /// framework and we can't easily produce the shift-modified version of the key ourselves. In this case the recommended
 /// solution is to to create separate [`Keystroke`]s for the Mac and non-Mac cases. For example:
 /// ```
-/// use cuteui::keymap::Keystroke;
-/// use cuteui::platform::OperatingSystem;
+/// use panelui::keymap::Keystroke;
+/// use panelui::platform::OperatingSystem;
 /// let keystroke = if OperatingSystem::get().is_mac() {
 ///    Keystroke::parse("cmd-[")
 /// } else {
@@ -871,7 +871,7 @@ pub fn cmd_or_ctrl_shift(key: &str) -> String {
             }
             // The need to uppercase the key because of the addition of the `shift`.
             // Keystroke::parse debug asserts if this the modifier is lowercase:
-            // https://github.com/cute-dev/cute-internal/blob/c225b8cedd94fdba33e957cf1efb99d84768d193/ui/src/keymap.rs#L637/
+            // https://github.com/panel-dev/panel-internal/blob/c225b8cedd94fdba33e957cf1efb99d84768d193/ui/src/keymap.rs#L637/
             key.to_ascii_uppercase().into()
         };
         format!("ctrl-shift-{key}")

@@ -1,15 +1,14 @@
 use std::net::SocketAddr;
 
-use cute_core::channel::{Channel, ChannelState};
-use cuteui::{Entity, ModelContext, SingletonEntity};
 use tower_http::trace::TraceLayer;
+use panel_core::channel::{Channel, ChannelState};
+use panelui::{Entity, ModelContext, SingletonEntity};
 
-// Spells "Cute" - should hopefully not conflict with other ports.
-// （端口 9277 在手机键盘上拼出 C-U-T-E，这是数值事实，不随产品名改而改）
+// Spells "Panel" - should hopefully not conflict with other ports.
 // Does not conflict with known ports on https://en.wikipedia.org/wiki/List_of_TCP_and_UDP_port_numbers
 const PORT_BASE: u16 = 9277;
 
-/// A singleton model for the small HTTP server that is run by the Cute client.
+/// A singleton model for the small HTTP server that is run by the Panel client.
 pub struct HttpServer {
     /// The tokio runtime that the HTTP server runs on.
     ///

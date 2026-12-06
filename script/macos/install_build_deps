@@ -1,5 +1,5 @@
 #!/bin/sh
 #
-# Installs macOS-specific build dependencies required to build Cute.
+# Installs macOS-specific build dependencies required to build Panel.
 
 xcodebuild -downloadComponent MetalToolchain

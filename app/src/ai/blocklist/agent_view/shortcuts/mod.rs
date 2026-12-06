@@ -2,14 +2,14 @@ mod model;
 
 use std::borrow::Cow;
 
-use cute_core::features::FeatureFlag;
-use cute_core::ui::appearance::Appearance;
-use cuteui::elements::{
+use panel_core::features::FeatureFlag;
+use panel_core::ui::appearance::Appearance;
+use panelui::elements::{
     Border, Container, CrossAxisAlignment, Expanded, Flex, ParentElement, Text,
 };
-use cuteui::keymap::Keystroke;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::{AppContext, Element, SingletonEntity};
+use panelui::keymap::Keystroke;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::{AppContext, Element, SingletonEntity};
 pub use model::*;
 use pathfinder_color::ColorU;
 
@@ -266,7 +266,7 @@ pub fn render_agent_shortcuts_view(
 }
 
 pub mod styles {
-    use cute_core::ui::appearance::Appearance;
+    use panel_core::ui::appearance::Appearance;
 
     pub fn keystroke_size(appearance: &Appearance) -> f32 {
         font_size(appearance) + 2.

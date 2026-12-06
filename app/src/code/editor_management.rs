@@ -3,8 +3,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use ai::skills::SkillReference;
-use cute_util::path::LineAndColumnArg;
-use cuteui::{AppContext, Entity, EntityId, ModelContext, SingletonEntity, ViewHandle, WindowId};
+use panel_util::path::LineAndColumnArg;
+use panelui::{AppContext, Entity, EntityId, ModelContext, SingletonEntity, ViewHandle, WindowId};
 use serde::{Deserialize, Serialize};
 
 use super::buffer_location::LocalOrRemotePath;
@@ -98,7 +98,7 @@ pub enum CodeSource {
     },
     /// Opened from an active AI agent conversation.
     AIAction { id: AIAgentActionId },
-    /// Opened from project rules (CUTE.md) file.
+    /// Opened from project rules (PANEL.md) file.
     ProjectRules { location: LocalOrRemotePath },
     /// Opened from file tree (local or remote).
     FileTree { location: LocalOrRemotePath },

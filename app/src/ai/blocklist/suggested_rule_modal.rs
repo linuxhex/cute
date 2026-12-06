@@ -1,16 +1,16 @@
 #![allow(dead_code)]
 
-use cute_core::ui::appearance::Appearance;
-use cute_editor::editor::NavigationKey;
-use cuteui::elements::{
+use panel_core::ui::appearance::Appearance;
+use panel_editor::editor::NavigationKey;
+use panelui::elements::{
     Align, Border, ChildAnchor, ChildView, ClippedScrollStateHandle, ClippedScrollable,
     ConstrainedBox, Container, CornerRadius, Flex, OffsetPositioning, ParentElement,
     PositionedElementAnchor, PositionedElementOffsetBounds, Radius, ScrollbarWidth,
 };
-use cuteui::fonts::Weight;
-use cuteui::keymap::FixedBinding;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::{
+use panelui::fonts::Weight;
+use panelui::keymap::FixedBinding;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::{
     AppContext, Element, Entity, FocusContext, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle,
 };
@@ -37,7 +37,7 @@ const HEADER_TEXT: &str = "Suggested rule";
 const MAX_EDITOR_HEIGHT: f32 = 240.;
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     app.register_fixed_bindings([FixedBinding::new(
         "escape",
@@ -539,7 +539,7 @@ impl SuggestedRuleView {
                             ScrollbarWidth::Auto,
                             appearance.theme().nonactive_ui_detail().into(),
                             appearance.theme().active_ui_detail().into(),
-                            cuteui::elements::Fill::None,
+                            panelui::elements::Fill::None,
                         )
                         .finish(),
                     )

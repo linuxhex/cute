@@ -1,14 +1,14 @@
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::theme::Fill;
-use cuteui::elements::{
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::theme::Fill;
+use panelui::elements::{
     ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Empty, Expanded, Flex, Hoverable,
     MainAxisSize, MouseStateHandle, ParentElement, Radius, Shrinkable, Text,
 };
-use cuteui::fonts::Properties;
-use cuteui::fonts::Weight::Bold;
-use cuteui::platform::Cursor;
-use cuteui::text_layout::ClipConfig;
-use cuteui::{AppContext, Element, EntityId, EventContext, SingletonEntity};
+use panelui::fonts::Properties;
+use panelui::fonts::Weight::Bold;
+use panelui::platform::Cursor;
+use panelui::text_layout::ClipConfig;
+use panelui::{AppContext, Element, EntityId, EventContext, SingletonEntity};
 use pathfinder_color::ColorU;
 use pathfinder_geometry::vector::Vector2F;
 
@@ -153,7 +153,7 @@ pub(crate) fn conversation_navigation_card_with_icon(
         if let Some((icon, color)) = icon {
             row.add_child(
                 Container::new(
-                    ConstrainedBox::new(icon.to_cuteui_icon(Fill::Solid(color)).finish())
+                    ConstrainedBox::new(icon.to_panelui_icon(Fill::Solid(color)).finish())
                         .with_width(16.)
                         .with_height(16.)
                         .finish(),
@@ -173,7 +173,7 @@ pub(crate) fn conversation_navigation_card_with_icon(
             Container::new(
                 ConstrainedBox::new(
                     Icon::ChevronRight
-                        .to_cuteui_icon(blended_colors::text_sub(theme, theme.background()).into())
+                        .to_panelui_icon(blended_colors::text_sub(theme, theme.background()).into())
                         .finish(),
                 )
                 .with_height(20.)

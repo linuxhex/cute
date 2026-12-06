@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use cuteui::elements::{MouseStateHandle, PartialClickableElement};
-use cuteui::platform::Cursor;
-use cuteui::text::char_slice;
-use cuteui::Action;
+use panelui::elements::{MouseStateHandle, PartialClickableElement};
+use panelui::platform::Cursor;
+use panelui::text::char_slice;
+use panelui::Action;
 use string_offset::ByteOffset;
 use urlocator::{UrlLocation, UrlLocator};
 
@@ -20,7 +20,7 @@ cfg_if::cfg_if! {
         use std::collections::HashSet;
         use std::path::Path;
         use std::path::PathBuf;
-        use cute_util::path::CleanPathResult;
+        use panel_util::path::CleanPathResult;
     }
 }
 
@@ -113,7 +113,7 @@ pub(crate) enum DetectedLinkType {
     #[cfg(feature = "local_fs")]
     FilePath {
         absolute_path: PathBuf,
-        line_and_column_num: Option<cute_util::path::LineAndColumnArg>,
+        line_and_column_num: Option<panel_util::path::LineAndColumnArg>,
     },
 }
 
@@ -392,7 +392,7 @@ pub(crate) fn detect_file_paths(
                             // Create a new DetectedLinkType with the same file path but with the line number
                             let line_range_link = DetectedLinkType::FilePath {
                                 absolute_path: absolute_path.clone(),
-                                line_and_column_num: Some(cute_util::path::LineAndColumnArg {
+                                line_and_column_num: Some(panel_util::path::LineAndColumnArg {
                                     line_num: line_number as usize,
                                     column_num: None,
                                 }),
@@ -409,8 +409,8 @@ pub(crate) fn detect_file_paths(
     file_paths
 }
 
-use cute_editor::content::buffer::Buffer;
-use cuteui::text::word_boundaries::WordBoundariesPolicy;
+use panel_editor::content::buffer::Buffer;
+use panelui::text::word_boundaries::WordBoundariesPolicy;
 use string_offset::CharOffset;
 
 /// Returns the range of the word surrounding the given offset.
@@ -419,9 +419,9 @@ pub(crate) fn get_word_range_at_offset(
     offset: CharOffset,
     word_boundary_policy: Option<WordBoundariesPolicy>,
 ) -> Option<Range<CharOffset>> {
-    use cute_editor::content::buffer::{ToBufferCharOffset, ToBufferPoint};
-    use cuteui::text::words::is_default_word_boundary;
-    use cuteui::text::TextBuffer;
+    use panel_editor::content::buffer::{ToBufferCharOffset, ToBufferPoint};
+    use panelui::text::words::is_default_word_boundary;
+    use panelui::text::TextBuffer;
 
     let word_boundary_policy = word_boundary_policy.unwrap_or(WordBoundariesPolicy::Default);
     let mut word_found_at: Option<CharOffset> = None;

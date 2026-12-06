@@ -22,7 +22,7 @@ pub struct Dirs {
 impl Dirs {
     #[allow(dead_code)]
     pub fn git_repository_fixture(&self) -> PathBuf {
-        Cute::fixtures().join("git_repository")
+        Panel::fixtures().join("git_repository")
     }
 }
 
@@ -39,18 +39,18 @@ impl VirtualFS {
     pub fn test(tag: &str, test_callback: impl FnOnce(Dirs, VirtualFS)) {
         let root = tempdir().expect("failed create root directory.");
 
-        let cutebox_dir = root.path().join(tag);
+        let panelbox_dir = root.path().join(tag);
 
-        if PathBuf::from(&cutebox_dir).exists() {
-            std::fs::remove_dir_all(PathBuf::from(&cutebox_dir)).expect("can not remove directory");
+        if PathBuf::from(&panelbox_dir).exists() {
+            std::fs::remove_dir_all(PathBuf::from(&panelbox_dir)).expect("can not remove directory");
         }
 
-        std::fs::create_dir(PathBuf::from(&cutebox_dir)).expect("can not create directory");
+        std::fs::create_dir(PathBuf::from(&panelbox_dir)).expect("can not create directory");
 
-        let tests = dunce::canonicalize(&cutebox_dir).unwrap_or_else(|e| {
+        let tests = dunce::canonicalize(&panelbox_dir).unwrap_or_else(|e| {
             panic!(
                 "Couldn't canonicalize test path {}: {:?}",
-                cutebox_dir.display(),
+                panelbox_dir.display(),
                 e
             )
         });
@@ -60,13 +60,13 @@ impl VirtualFS {
             tests,
         };
 
-        let cutebox = VirtualFS {
+        let panelbox = VirtualFS {
             root,
-            cwd: cutebox_dir,
+            cwd: panelbox_dir,
             tests: tag.to_string(),
         };
 
-        test_callback(directories, cutebox);
+        test_callback(directories, panelbox);
     }
 
     pub fn back_to_root(&mut self) -> &mut Self {
@@ -157,9 +157,9 @@ impl VirtualFS {
     }
 }
 
-pub struct Cute;
+pub struct Panel;
 
-impl Cute {
+impl Panel {
     #[allow(dead_code)]
     pub fn executable() -> PathBuf {
         let mut path = {
@@ -175,7 +175,7 @@ impl Cute {
                 .unwrap_or_else(|| Self::root().join(format!("target/{}", &build)))
         };
 
-        path.push("cute");
+        path.push("panel");
         path
     }
 

@@ -4,6 +4,7 @@ use async_trait::async_trait;
 use cute_completer::ParsedTokensSnapshot;
 use itertools::Itertools as _;
 use natural_language_detection::natural_language_words_score;
+use panel_completer::ParsedTokensSnapshot;
 
 use crate::parser::parse_query_into_tokens;
 use crate::util::{
@@ -75,7 +76,7 @@ impl InputClassifier for HeuristicClassifier {
 
     async fn classify_input(
         &self,
-        input: cute_completer::ParsedTokensSnapshot,
+        input: panel_completer::ParsedTokensSnapshot,
         context: &Context,
     ) -> anyhow::Result<super::ClassificationResult> {
         let word_tokens = parse_query_into_tokens(input.buffer_text.as_str());

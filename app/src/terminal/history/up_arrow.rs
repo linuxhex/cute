@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
-use cute_core::features::FeatureFlag;
-use cuteui::{AppContext, EntityId, SingletonEntity};
+use panel_core::features::FeatureFlag;
+use panelui::{AppContext, EntityId, SingletonEntity};
 
 use super::History;
 use crate::ai::blocklist::{BlocklistAIHistoryModel, InputConfig};

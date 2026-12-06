@@ -27,7 +27,7 @@ query GetConversationUsage(
             creditsSpent
             summarized
             tokenUsage { modelId totalTokens }
-            cuteTokenUsage { modelId totalTokens tokenUsageByCategory { category tokens } }
+            panelTokenUsage { modelId totalTokens tokenUsageByCategory { category tokens } }
             byokTokenUsage { modelId totalTokens tokenUsageByCategory { category tokens } }
             toolUsageMetadata {
               runCommandStats { count }
@@ -116,28 +116,28 @@ pub struct ConversationUsageMetadata {
     pub credits_spent: f64,
     pub summarized: bool,
     pub token_usage: Vec<ModelTokenUsage>,
-    pub cute_token_usage: Vec<TokenUsage>,
+    pub panel_token_usage: Vec<TokenUsage>,
     pub byok_token_usage: Vec<TokenUsage>,
     pub tool_usage_metadata: ToolUsageMetadata,
 }
 
 fn convert_token_usage(
-    cute_token_usage: &[TokenUsage],
+    panel_token_usage: &[TokenUsage],
     byok_token_usage: &[TokenUsage],
 ) -> Vec<persistence::model::ModelTokenUsage> {
     let mut usage_by_model: HashMap<String, persistence::model::ModelTokenUsage> = HashMap::new();
 
-    for usage in cute_token_usage {
+    for usage in panel_token_usage {
         let entry = usage_by_model
             .entry(usage.model_id.clone())
             .or_insert_with(|| persistence::model::ModelTokenUsage {
                 model_id: usage.model_id.clone(),
                 ..Default::default()
             });
-        entry.cute_tokens += u32::try_from(usage.total_tokens).unwrap_or_default();
+        entry.panel_tokens += u32::try_from(usage.total_tokens).unwrap_or_default();
         for category_breakdown in &usage.token_usage_by_category {
             *entry
-                .cute_token_usage_by_category
+                .panel_token_usage_by_category
                 .entry(category_breakdown.category.clone())
                 .or_default() += u32::try_from(category_breakdown.tokens).unwrap_or_default();
         }
@@ -171,7 +171,7 @@ impl From<&ConversationUsageMetadata> for persistence::model::ConversationUsageM
             context_window_usage: gql.context_window_usage as f32,
             credits_spent: gql.credits_spent as f32,
             credits_spent_for_last_block: None,
-            token_usage: convert_token_usage(&gql.cute_token_usage, &gql.byok_token_usage),
+            token_usage: convert_token_usage(&gql.panel_token_usage, &gql.byok_token_usage),
             tool_usage_metadata: (&gql.tool_usage_metadata).into(),
         }
     }

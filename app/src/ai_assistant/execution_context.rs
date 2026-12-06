@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::terminal::model::session::Session;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CuteAiOsContext {
+pub struct PanelAiOsContext {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub category: Option<String>,
 
@@ -16,18 +16,18 @@ pub struct CuteAiOsContext {
 /// The execution context of the active session. This struct
 /// is sent as a JSON blob in our AI prompts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CuteAiExecutionContext {
-    pub os: CuteAiOsContext,
+pub struct PanelAiExecutionContext {
+    pub os: PanelAiOsContext,
     pub shell_name: String,
 
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub shell_version: Option<String>,
 }
 
-impl CuteAiExecutionContext {
+impl PanelAiExecutionContext {
     pub fn new(session: &Arc<Session>) -> Self {
-        CuteAiExecutionContext {
-            os: CuteAiOsContext {
+        PanelAiExecutionContext {
+            os: PanelAiOsContext {
                 category: session.host_info().os_category.clone(),
                 distribution: session.host_info().linux_distribution.clone(),
             },
@@ -36,7 +36,7 @@ impl CuteAiExecutionContext {
         }
     }
 }
-impl CuteAiExecutionContext {
+impl PanelAiExecutionContext {
     pub fn to_json_string(&self) -> Option<String> {
         serde_json::to_string(self).ok()
     }

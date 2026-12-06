@@ -1,13 +1,13 @@
 use std::ops::Range;
 
-use cuteui::text::TextBuffer;
-use cuteui::text::point::Point;
-use cuteui::text::word_boundaries::WordBoundariesPolicy;
-use cuteui::units::Pixels;
-use cuteui::{AppContext, Entity, ModelAsRef, ModelContext, ModelHandle};
 use num_traits::SaturatingSub;
 use string_offset::CharOffset;
 use vec1::Vec1;
+use panelui::text::TextBuffer;
+use panelui::text::point::Point;
+use panelui::text::word_boundaries::WordBoundariesPolicy;
+use panelui::units::Pixels;
+use panelui::{AppContext, Entity, ModelAsRef, ModelContext, ModelHandle};
 
 use crate::content::buffer::{
     AutoScrollBehavior, Buffer, BufferEvent, BufferSelectAction, SelectionOffsets,

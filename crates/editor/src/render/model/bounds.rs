@@ -9,9 +9,9 @@
 //! * The **reserved box** is the rectangle containing a block's content, padding, borders, and
 //!   margin - all space reserved for the block.
 
-use cuteui::geometry::rect::RectF;
-use cuteui::geometry::vector::{Vector2F, vec2f};
-use cuteui::units::Pixels;
+use panelui::geometry::rect::RectF;
+use panelui::geometry::vector::{Vector2F, vec2f};
+use panelui::units::Pixels;
 
 use super::BlockSpacing;
 

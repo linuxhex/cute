@@ -5,9 +5,9 @@ use std::sync::Arc;
 
 use anyhow::Result;
 use async_trait::async_trait;
-use cute_cli::agent::Harness;
-use cute_managed_secrets::ManagedSecretValue;
-use cuteui::{ModelHandle, ModelSpawner};
+use panel_cli::agent::Harness;
+use panel_managed_secrets::ManagedSecretValue;
+use panelui::{ModelHandle, ModelSpawner};
 use parking_lot::Mutex;
 
 use super::super::terminal::{CommandHandle, TerminalDriver};

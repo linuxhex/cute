@@ -1,7 +1,7 @@
 use std::ops::Range;
 
-use cuteui::text::TextBuffer;
 use string_offset::CharOffset;
+use panelui::text::TextBuffer;
 
 use crate::vim::WordType;
 use crate::word_iterator::CharacterKind;

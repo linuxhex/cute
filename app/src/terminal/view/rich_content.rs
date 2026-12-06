@@ -1,5 +1,5 @@
-use cuteui::prelude::ChildView;
-use cuteui::{Element, EntityId, View, ViewContext, ViewHandle};
+use panelui::prelude::ChildView;
+use panelui::{Element, EntityId, View, ViewContext, ViewHandle};
 
 use super::{InitStepBlock, InitStepKind};
 use crate::ai::agent::conversation::AIConversationId;
@@ -11,11 +11,11 @@ use crate::ai::blocklist::telemetry_banner::TelemetryBanner;
 use crate::ai::blocklist::AIBlock;
 use crate::env_vars::env_var_collection_block::EnvVarCollectionBlock;
 use crate::terminal::block_list_viewport::ScrollPositionUpdate;
-use crate::terminal::cuteify::success_block::CuteifySuccessBlock;
+use crate::terminal::panelify::success_block::PanelifySuccessBlock;
 use crate::terminal::model::blocks::RichContentItem;
 use crate::terminal::model::rich_content::RichContentType;
 use crate::terminal::model::terminal_model::BlockIndex;
-use crate::terminal::ssh::cuteify::SshCuteifyBlock;
+use crate::terminal::ssh::panelify::SshPanelifyBlock;
 use crate::terminal::ssh::error::SshErrorBlock;
 use crate::terminal::ssh::install_tmux::SshInstallTmuxBlock;
 use crate::terminal::view::ambient_agent::AmbientAgentEntryBlock;
@@ -242,8 +242,8 @@ pub enum RichContentMetadata {
     EnvVarCollectionBlock {
         env_var_collection_block_handle: ViewHandle<EnvVarCollectionBlock>,
     },
-    SshCuteifyBlock {
-        ssh_cuteify_block_handle: ViewHandle<SshCuteifyBlock>,
+    SshPanelifyBlock {
+        ssh_panelify_block_handle: ViewHandle<SshPanelifyBlock>,
     },
     SshInstallTmuxBlock {
         ssh_install_tmux_block_handle: ViewHandle<SshInstallTmuxBlock>,
@@ -251,8 +251,8 @@ pub enum RichContentMetadata {
     SshErrorBlock {
         ssh_error_block_handle: ViewHandle<SshErrorBlock>,
     },
-    CuteifySuccessBlock {
-        bootstrap_success_block_handle: ViewHandle<CuteifySuccessBlock>,
+    PanelifySuccessBlock {
+        bootstrap_success_block_handle: ViewHandle<PanelifySuccessBlock>,
     },
     TelemetryBanner {
         telemetry_banner_handle: ViewHandle<TelemetryBanner>,

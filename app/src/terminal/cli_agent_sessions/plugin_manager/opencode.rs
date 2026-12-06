@@ -4,7 +4,7 @@ use async_trait::async_trait;
 
 use super::{CliAgentPluginManager, PluginInstructionStep, PluginInstructions};
 
-// Keep in sync with the opencode-cute npm package version.
+// Keep in sync with the opencode-panel npm package version.
 // This version is also hardcoded into UPDATE_INSTRUCTIONS below (so the update
 // instructions tell users to pin to this specific version to force OpenCode's
 // plugin cache to re-fetch). Update both together.
@@ -33,44 +33,45 @@ impl CliAgentPluginManager for OpenCodePluginManager {
 
 static INSTALL_INSTRUCTIONS: LazyLock<PluginInstructions> = LazyLock::new(|| {
     PluginInstructions {
-    title: "Install Panel Plugin for OpenCode",
-    subtitle: "Add the Panel plugin to your OpenCode configuration, then restart OpenCode.",
-    steps: &[
-        PluginInstructionStep {
-            description: "Open or create your opencode.json. This can be in your project root, or the global config path:",
-            command: "~/.config/opencode/opencode.json",
-            executable: false,
-            link: None,
-        },
-        PluginInstructionStep {
-            description: "Add \"@cute-dot-dev/opencode-cute\" to the \"plugin\" array in the top-level JSON object:",
-            command: "\"plugin\": [\"@cute-dot-dev/opencode-cute\"]",
-            executable: false,
-            link: None,
-        },
-    ],
-    post_install_notes: &["Restart OpenCode to activate the plugin."],
-}
+        title: "Install Panel Plugin for OpenCode",
+        subtitle:
+            "Add the Panel plugin to your OpenCode configuration, then restart OpenCode.",
+        steps: &[
+            PluginInstructionStep {
+                description: "Open or create your opencode.json. This can be in your project root, or the global config path:",
+                command: "~/.config/opencode/opencode.json",
+                executable: false,
+                link: None,
+            },
+            PluginInstructionStep {
+                description: "Add \"@panel-dot-dev/opencode-panel\" to the \"plugin\" array in the top-level JSON object:",
+                command: "\"plugin\": [\"@panel-dot-dev/opencode-panel\"]",
+                executable: false,
+                link: None,
+            },
+        ],
+        post_install_notes: &["Restart OpenCode to activate the plugin."],
+    }
 });
 
 static UPDATE_INSTRUCTIONS: LazyLock<PluginInstructions> = LazyLock::new(|| {
     PluginInstructions {
-    title: "Update Panel Plugin for OpenCode",
-    subtitle: "Pin the plugin to the latest version in your opencode.json. OpenCode caches plugins per version spec, so changing the pin forces it to re-fetch on restart.",
-    steps: &[
-        PluginInstructionStep {
-            description: "Open or create your opencode.json. This can be in your project root, or the global config path:",
-            command: "~/.config/opencode/opencode.json",
-            executable: false,
-            link: None,
-        },
-        PluginInstructionStep {
-            description: "Replace the existing \"@cute-dot-dev/opencode-cute\" entry in the \"plugin\" array with the explicit version:",
-            command: "\"plugin\": [\"@cute-dot-dev/opencode-cute@0.1.5\"]",
-            executable: false,
-            link: None,
-        },
-    ],
-    post_install_notes: &["Restart OpenCode to load the updated plugin."],
-}
+        title: "Update Panel Plugin for OpenCode",
+        subtitle: "Pin the plugin to the latest version in your opencode.json. OpenCode caches plugins per version spec, so changing the pin forces it to re-fetch on restart.",
+        steps: &[
+            PluginInstructionStep {
+                description: "Open or create your opencode.json. This can be in your project root, or the global config path:",
+                command: "~/.config/opencode/opencode.json",
+                executable: false,
+                link: None,
+            },
+            PluginInstructionStep {
+                description: "Replace the existing \"@panel-dot-dev/opencode-panel\" entry in the \"plugin\" array with the explicit version:",
+                command: "\"plugin\": [\"@panel-dot-dev/opencode-panel@0.1.5\"]",
+                executable: false,
+                link: None,
+            },
+        ],
+        post_install_notes: &["Restart OpenCode to load the updated plugin."],
+    }
 });

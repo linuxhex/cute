@@ -1,11 +1,11 @@
 //! Inline history menu view for up-arrow history with conversations, commands and prompts.
 use std::collections::HashSet;
 
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::Fill;
-use cuteui::elements::ChildView;
-use cuteui::{AppContext, Element, Entity, EntityId, ModelHandle, View, ViewContext, ViewHandle};
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::theme::Fill;
+use panelui::elements::ChildView;
+use panelui::{AppContext, Element, Entity, EntityId, ModelHandle, View, ViewContext, ViewHandle};
 use pathfinder_color::ColorU;
 
 use crate::ai::agent::conversation::AIConversationId;
@@ -268,7 +268,7 @@ impl InlineHistoryMenuView {
                     .on_click(|ctx| {
                         ctx.dispatch_typed_action(WorkspaceAction::ShowSettingsPageWithSearch {
                             search_query: "commands history".into(),
-                            section: Some(SettingsSection::CuteAgent),
+                            section: Some(SettingsSection::PanelAgent),
                         });
                     })
             });
@@ -542,7 +542,7 @@ impl View for InlineHistoryMenuView {
         "InlineHistoryMenuView"
     }
 
-    fn render(&self, _app: &cuteui::AppContext) -> Box<dyn Element> {
+    fn render(&self, _app: &panelui::AppContext) -> Box<dyn Element> {
         ChildView::new(&self.menu_view).finish()
     }
 }

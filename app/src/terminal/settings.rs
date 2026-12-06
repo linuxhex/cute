@@ -1,6 +1,6 @@
-use cute_core::features::FeatureFlag;
-use cuteui::units::Pixels;
-use cuteui::{AppContext, SingletonEntity};
+use panel_core::features::FeatureFlag;
+use panelui::units::Pixels;
+use panelui::{AppContext, SingletonEntity};
 use serde::{Deserialize, Serialize};
 use settings::macros::define_settings_group;
 use settings::{RespectUserSyncSetting, SupportedPlatforms, SyncToCloud};

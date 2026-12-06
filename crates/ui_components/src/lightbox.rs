@@ -1,15 +1,15 @@
 use std::sync::Arc;
 
-use cute_core::ui::Icon;
-use cute_core::ui::appearance::Appearance;
-use cuteui::assets::asset_cache::AssetSource;
-use cuteui::elements::{
+use pathfinder_geometry::vector::{Vector2F, vec2f};
+use panel_core::ui::Icon;
+use panel_core::ui::appearance::Appearance;
+use panelui::assets::asset_cache::AssetSource;
+use panelui::elements::{
     CacheOption, Dismiss, DispatchEventResult, EventHandler, Image, Shrinkable,
 };
-use cuteui::keymap::Keystroke;
-use cuteui::prelude::stack::*;
-use cuteui::prelude::*;
-use pathfinder_geometry::vector::{Vector2F, vec2f};
+use panelui::keymap::Keystroke;
+use panelui::prelude::stack::*;
+use panelui::prelude::*;
 
 use crate::{Component, Options as _, button};
 
@@ -308,17 +308,17 @@ impl button::Theme for ButtonTheme {
         &self,
         button_state: button::State,
         _appearance: &Appearance,
-    ) -> Option<cute_core::ui::theme::Fill> {
+    ) -> Option<panel_core::ui::theme::Fill> {
         match button_state {
             button::State::Default => None,
-            button::State::Hovered => Some(cute_core::ui::theme::Fill::white().with_opacity(10)),
-            button::State::Pressed => Some(cute_core::ui::theme::Fill::white().with_opacity(15)),
+            button::State::Hovered => Some(panel_core::ui::theme::Fill::white().with_opacity(10)),
+            button::State::Pressed => Some(panel_core::ui::theme::Fill::white().with_opacity(15)),
         }
     }
 
     fn text_color(
         &self,
-        _background: Option<cute_core::ui::theme::Fill>,
+        _background: Option<panel_core::ui::theme::Fill>,
         _appearance: &Appearance,
     ) -> ColorU {
         ColorU::new(255, 255, 255, 255)

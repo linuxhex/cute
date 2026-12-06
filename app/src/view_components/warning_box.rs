@@ -1,13 +1,13 @@
 //! A reusable warning callout component with optional action button.
 
-use cute_core::ui::color::blend::Blend;
-use cuteui::color::ColorU;
-use cuteui::elements::{
+use panel_core::ui::color::blend::Blend;
+use panelui::color::ColorU;
+use panelui::elements::{
     Border, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Element, Expanded, Flex,
     Hoverable, MainAxisSize, MouseStateHandle, ParentElement, Radius, Text,
 };
-use cuteui::platform::Cursor;
-use cuteui::EventContext;
+use panelui::platform::Cursor;
+use panelui::EventContext;
 
 use crate::appearance::Appearance;
 use crate::themes::theme::Fill as ThemeFill;
@@ -132,7 +132,7 @@ pub fn render_warning_box(config: WarningBoxConfig, appearance: &Appearance) -> 
             .with_cross_axis_alignment(CrossAxisAlignment::Start)
             .with_spacing(12.)
             .with_child(
-                ConstrainedBox::new(config.icon.to_cuteui_icon(icon_fill).finish())
+                ConstrainedBox::new(config.icon.to_panelui_icon(icon_fill).finish())
                     .with_width(icon_size)
                     .with_height(icon_size)
                     .finish(),
@@ -144,7 +144,7 @@ pub fn render_warning_box(config: WarningBoxConfig, appearance: &Appearance) -> 
             .with_cross_axis_alignment(CrossAxisAlignment::Start)
             .with_spacing(12.)
             .with_child(
-                ConstrainedBox::new(config.icon.to_cuteui_icon(icon_fill).finish())
+                ConstrainedBox::new(config.icon.to_panelui_icon(icon_fill).finish())
                     .with_width(icon_size)
                     .with_height(icon_size)
                     .finish(),

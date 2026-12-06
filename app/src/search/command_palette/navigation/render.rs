@@ -1,10 +1,10 @@
-use cuteui::elements::{
+use panelui::elements::{
     Align, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Flex, Highlight,
     ParentElement, Radius, Shrinkable,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::{AppContext, Element};
+use panelui::fonts::{Properties, Weight};
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::{AppContext, Element};
 
 use crate::appearance::Appearance;
 use crate::search::command_palette::navigation::search::SessionHighlightIndices;

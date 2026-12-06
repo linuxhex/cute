@@ -1,6 +1,6 @@
-use cute_core::ui::theme::{CuteTheme, Fill};
-use cute_core::ui::Icon;
-use cuteui::Element;
+use panel_core::ui::theme::{PanelTheme, Fill};
+use panel_core::ui::Icon;
+use panelui::Element;
 
 pub mod conversation_usage_view;
 pub mod rollup;
@@ -34,7 +34,7 @@ pub fn icon_for_context_window_usage(context_window_usage: f32) -> Icon {
 
 pub fn render_context_window_usage_icon(
     context_window_usage: f32,
-    theme: &CuteTheme,
+    theme: &PanelTheme,
     color_override: Option<Fill>,
 ) -> Box<dyn Element> {
     let icon = icon_for_context_window_usage(context_window_usage);
@@ -45,5 +45,5 @@ pub fn render_context_window_usage_icon(
         color_override.unwrap_or_else(|| theme.main_text_color(theme.background()))
     };
 
-    icon.to_cuteui_icon(fill).finish()
+    icon.to_panelui_icon(fill).finish()
 }

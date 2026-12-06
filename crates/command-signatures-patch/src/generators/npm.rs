@@ -1,4 +1,4 @@
-use cute_completion_metadata::{
+use panel_completion_metadata::{
     Alias, CommandBuilder, CommandSignatureGenerators, Generator, GeneratorResults,
     GeneratorResultsCollector, Suggestion,
 };
@@ -381,7 +381,7 @@ mod tests {
         npm_registry_search_generator, workspace_generator, workspace_packages_generator,
         yarn_workspace_names_generator,
     };
-    use cute_completion_metadata::{GeneratorResults, Suggestion};
+    use panel_completion_metadata::{GeneratorResults, Suggestion};
 
     #[test]
     pub fn test_workspace_generator() {

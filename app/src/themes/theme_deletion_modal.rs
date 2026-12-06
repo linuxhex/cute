@@ -1,10 +1,10 @@
 use std::default::Default;
 
-use cuteui::fonts::Weight;
-use cuteui::keymap::FixedBinding;
-use cuteui::presenter::ChildView;
-use cuteui::ui_components::components::{Coords, UiComponentStyles};
-use cuteui::{AppContext, Element, Entity, TypedActionView, View, ViewContext, ViewHandle};
+use panelui::fonts::Weight;
+use panelui::keymap::FixedBinding;
+use panelui::presenter::ChildView;
+use panelui::ui_components::components::{Coords, UiComponentStyles};
+use panelui::{AppContext, Element, Entity, TypedActionView, View, ViewContext, ViewHandle};
 
 use crate::modal::Modal;
 use crate::themes::theme::ThemeKind;
@@ -28,7 +28,7 @@ pub enum ThemeDeletionModalEvent {
 }
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     app.register_fixed_bindings([FixedBinding::new(
         "escape",

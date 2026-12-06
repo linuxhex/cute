@@ -1,10 +1,10 @@
 use std::borrow::Cow;
 
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::icons::Icon;
-use cuteui::keymap::Keystroke;
-use cuteui::platform::OperatingSystem;
-use cuteui::prelude::*;
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::icons::Icon;
+use panelui::keymap::Keystroke;
+use panelui::platform::OperatingSystem;
+use panelui::prelude::*;
 
 use crate::Component;
 

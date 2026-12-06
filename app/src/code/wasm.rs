@@ -1,9 +1,9 @@
 use std::path::{Path, PathBuf};
 
 use ai::diff_validation::DiffDelta;
-use cute_util::path::LineAndColumnArg;
-use cuteui::elements::{DraggableState, Empty, MouseStateHandle};
-use cuteui::{
+use panel_util::path::LineAndColumnArg;
+use panelui::elements::{DraggableState, Empty, MouseStateHandle};
+use panelui::{
     AppContext, Element, Entity, ModelHandle, TypedActionView, View, ViewContext, ViewHandle,
 };
 

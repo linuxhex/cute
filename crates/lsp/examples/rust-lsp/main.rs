@@ -18,6 +18,8 @@ use log::LevelFilter;
 use lsp::supported_servers::LSPServerType;
 use lsp::{spawn_lsp_service, LspServerConfig, LspService, LspServiceInitializationResult};
 use lsp_types::Position;
+use panelui::r#async::executor::Background;
+use panelui::r#async::Timer;
 
 fn init_logging() {
     let mut base_logger = env_logger::builder();
@@ -111,7 +113,7 @@ fn main() -> anyhow::Result<()> {
         }
     });
 
-    cuteui::r#async::block_on(task)?;
+    panelui::r#async::block_on(task)?;
     Ok(())
 }
 
@@ -122,7 +124,7 @@ async fn async_main(executor: Arc<Background>, workspace_root: PathBuf) -> anyho
         LSPServerType::RustAnalyzer,
         workspace_root,
         None,
-        "cute-dev-example".to_string(),
+        "panel-dev-example".to_string(),
         Arc::new(http_client::Client::new()),
     );
 

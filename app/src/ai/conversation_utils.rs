@@ -1,4 +1,4 @@
-use cuteui::{AppContext, EntityId, SingletonEntity};
+use panelui::{AppContext, EntityId, SingletonEntity};
 
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent_conversations_model::AgentConversationsModel;

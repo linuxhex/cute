@@ -4,17 +4,17 @@ use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use cute_core::ui::appearance::Appearance;
-use cuteui::elements::{
+use panel_core::ui::appearance::Appearance;
+use panelui::elements::{
     Border, ChildAnchor, ChildView, ClippedScrollable, ConstrainedBox, Container, CornerRadius,
     CrossAxisAlignment, DispatchEventResult, Empty, EventHandler, Fill, Flex, Hoverable,
     MainAxisAlignment, MainAxisSize, MouseStateHandle, OffsetPositioning, Padding, ParentAnchor,
     ParentElement, ParentOffsetBounds, Radius, Rect, SavePosition, Scrollable, ScrollableElement,
     ScrollbarWidth, Shrinkable, Stack, Text, UniformList,
 };
-use cuteui::fonts::{FamilyId, Properties, Weight};
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::{
+use panelui::fonts::{FamilyId, Properties, Weight};
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::{
     AppContext, Element, Entity, EventContext, ModelHandle, SingletonEntity as _, TypedActionView,
     UpdateView, View, ViewContext, ViewHandle,
 };
@@ -25,7 +25,7 @@ use crate::menu::{Menu, MenuItem, MenuItemFields};
 use crate::pane_group::focus_state::PaneFocusHandle;
 use crate::pane_group::pane::view;
 use crate::pane_group::{BackingView, PaneConfiguration, PaneEvent};
-use crate::themes::theme::CuteTheme;
+use crate::themes::theme::PanelTheme;
 use crate::ui_components::avatar::{Avatar, AvatarContent};
 use crate::util::time_format::format_approx_duration_from_now;
 use crate::workspace::branch_selector::{
@@ -235,7 +235,7 @@ fn build_row_graph_stack(
     row_height: f32,
     lane_spacing: f32,
     graph_col_width: f32,
-    theme: &CuteTheme,
+    theme: &PanelTheme,
 ) -> Box<dyn Element> {
     let lw = 2.0;
     let half_lw = lw / 2.0;
@@ -484,7 +484,7 @@ fn lane_for_email(email: &str) -> usize {
 /// 渲染单个 ref 装饰胶囊（HEAD / 分支 / 标签）
 fn render_ref_badge(
     ref_str: &str,
-    theme: &CuteTheme,
+    theme: &PanelTheme,
     font_family: FamilyId,
     font_size: f32,
 ) -> Box<dyn Element> {
@@ -1278,7 +1278,7 @@ impl BranchSelectorView {
     fn render_diff_modal(
         &self,
         diff: &FileDiff,
-        theme: &CuteTheme,
+        theme: &PanelTheme,
         font_family: FamilyId,
         font_size: f32,
     ) -> Box<dyn Element> {
@@ -1554,7 +1554,7 @@ impl BranchSelectorView {
     /// Render File History as a full-screen modal overlay
     fn render_file_history_modal(
         &self,
-        theme: &CuteTheme,
+        theme: &PanelTheme,
         font_family: FamilyId,
         font_size: f32,
     ) -> Box<dyn Element> {
@@ -1721,7 +1721,7 @@ impl BranchSelectorView {
     /// Render Create Branch Modal
     fn render_create_branch_modal(
         &self,
-        theme: &CuteTheme,
+        theme: &PanelTheme,
         font_family: FamilyId,
         font_size: f32,
     ) -> Box<dyn Element> {
@@ -1917,7 +1917,7 @@ impl BranchSelectorView {
 
     fn render_branch_list(
         &self,
-        theme: &CuteTheme,
+        theme: &PanelTheme,
         font_family: FamilyId,
         font_size: f32,
         position_id: &str,
@@ -2198,7 +2198,7 @@ impl BranchSelectorView {
 
     fn render_branch_detail(
         &self,
-        theme: &CuteTheme,
+        theme: &PanelTheme,
         font_family: FamilyId,
         font_size: f32,
         position_id: &str,
@@ -2378,7 +2378,7 @@ impl BranchSelectorView {
 
     fn render_file_list(
         &self,
-        theme: &CuteTheme,
+        theme: &PanelTheme,
         font_family: FamilyId,
         font_size: f32,
         position_id: &str,
@@ -2636,7 +2636,7 @@ impl BackingView for BranchSelectorView {
             title: "Git Branches".to_string(),
             title_secondary: None,
             title_style: None,
-            title_clip_config: cuteui::text_layout::ClipConfig::start(),
+            title_clip_config: panelui::text_layout::ClipConfig::start(),
             title_max_width: None,
             left_of_title: None,
             right_of_title: None,
@@ -2804,7 +2804,7 @@ impl TypedActionView for BranchSelectorView {
                 self.state.close_context_menu();
                 // 复制到剪贴板
                 ctx.clipboard()
-                    .write(cuteui::clipboard::ClipboardContent::plain_text(
+                    .write(panelui::clipboard::ClipboardContent::plain_text(
                         hash.clone(),
                     ));
                 ctx.notify();
@@ -2813,7 +2813,7 @@ impl TypedActionView for BranchSelectorView {
                 self.state.close_context_menu();
                 // 复制到剪贴板
                 ctx.clipboard()
-                    .write(cuteui::clipboard::ClipboardContent::plain_text(
+                    .write(panelui::clipboard::ClipboardContent::plain_text(
                         path.clone(),
                     ));
                 ctx.notify();

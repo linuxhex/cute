@@ -4,7 +4,7 @@
 - 作者：ui-ux
 - 状态：已定稿，可交 frontend 实现
 - 对应 PRD：`docs/requirements/20261105-agent-group-p0-prd.md`
-- 实现约束：遵循 `cute-ui-guidelines`——颜色一律走 `appearance.theme()` 访问器，禁止硬编码 `ColorU::new`；按钮复用既有 `ActionButtonTheme`，不新造主题
+- 实现约束：遵循 `panel-ui-guidelines`——颜色一律走 `appearance.theme()` 访问器，禁止硬编码 `ColorU::new`；按钮复用既有 `ActionButtonTheme`，不新造主题
 
 ---
 

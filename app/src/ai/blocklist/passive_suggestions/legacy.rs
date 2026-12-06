@@ -9,9 +9,9 @@ use std::time::Duration;
 use chrono::Utc;
 #[cfg(not(target_family = "wasm"))]
 use command::r#async::Command;
-use cute_core::features::FeatureFlag;
-use cuteui::r#async::{FutureExt as AsyncFutureExt, SpawnedFutureHandle, Timer};
-use cuteui::{Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
+use panel_core::features::FeatureFlag;
+use panelui::r#async::{FutureExt as AsyncFutureExt, SpawnedFutureHandle, Timer};
+use panelui::{Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
 use parking_lot::FairMutex;
 use serde_json::json;
 
@@ -28,7 +28,7 @@ use crate::ai::paths::host_native_absolute_path;
 use crate::ai::predict::generate_am_query_suggestions::{
     GenerateAMQuerySuggestionsRequest, GenerateAMQuerySuggestionsResponse, Suggestion,
 };
-use crate::ai_assistant::execution_context::CuteAiExecutionContext;
+use crate::ai_assistant::execution_context::PanelAiExecutionContext;
 use crate::network::NetworkStatus;
 use crate::report_error;
 use crate::server::server_api::AIApiError;
@@ -398,7 +398,7 @@ impl PassiveSuggestionsModel {
             .active_session
             .as_ref(ctx)
             .session_type(ctx)
-            .map(|session_type| matches!(session_type, SessionType::CuteifiedRemote { .. }))
+            .map(|session_type| matches!(session_type, SessionType::PanelifiedRemote { .. }))
             .unwrap_or(true);
         if !can_read_file || should_skip_for_remote {
             let reason = if !can_read_file {
@@ -599,7 +599,7 @@ fn fetch_static_prompt_suggestion(block: &UserBlockCompleted) -> Option<AgentMod
 
 fn build_prompt_suggestions_request(
     block: &UserBlockCompleted,
-    execution_context: CuteAiExecutionContext,
+    execution_context: PanelAiExecutionContext,
     terminal_model: &Arc<FairMutex<TerminalModel>>,
 ) -> Option<GenerateAMQuerySuggestionsRequest> {
     let exit_code = block.serialized_block.exit_code;

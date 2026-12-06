@@ -5,8 +5,8 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
-use cuteui::elements::ClippedScrollStateHandle;
-use cuteui::{Entity, ModelContext, SingletonEntity};
+use panelui::elements::ClippedScrollStateHandle;
+use panelui::{Entity, ModelContext, SingletonEntity};
 
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::blocklist::{BlocklistAIHistoryEvent, BlocklistAIHistoryModel};

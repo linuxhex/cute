@@ -1,6 +1,0 @@
----
-name: "Copy CuteDev Keychain to Cute local"
-command: "security add-generic-password -a User -U -s cute -w \"$(security find-generic-password -a User -s dev.cute.Cute-Dev -w)\""
-description: "Copies the refresh token from CuteDev into the local cute app so that it can authenticate."
-author: Cute Team
-shells: []

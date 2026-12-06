@@ -1,4 +1,4 @@
-use cuteui::{AppContext, Entity, ModelContext, ModelHandle};
+use panelui::{AppContext, Entity, ModelContext, ModelHandle};
 
 use super::pane::{PaneId, TerminalPaneId};
 use super::{PaneState, SplitPaneState};

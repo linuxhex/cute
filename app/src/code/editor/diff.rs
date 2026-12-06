@@ -6,12 +6,12 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use cute_core::ui::theme::{AnsiColorIdentifier, Fill};
-use cute_editor::content::edit::TemporaryBlock;
-use cute_editor::content::version::BufferVersion;
-use cute_editor::multiline::{AnyMultilineString, MultilineStr, MultilineString, LF};
-use cute_editor::render::model::{Decoration, LineCount, LineDecoration};
-use cuteui::{Entity, ModelContext};
+use panel_core::ui::theme::{AnsiColorIdentifier, Fill};
+use panel_editor::content::edit::TemporaryBlock;
+use panel_editor::content::version::BufferVersion;
+use panel_editor::multiline::{AnyMultilineString, MultilineStr, MultilineString, LF};
+use panel_editor::render::model::{Decoration, LineCount, LineDecoration};
+use panelui::{Entity, ModelContext};
 use futures::stream::AbortHandle;
 use itertools::Itertools;
 use pathfinder_color::ColorU;

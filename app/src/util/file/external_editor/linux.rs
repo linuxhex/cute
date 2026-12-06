@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use command::blocking::Command;
-use cute_util::path::LineAndColumnArg;
-use cuteui::AppContext;
+use panel_util::path::LineAndColumnArg;
+use panelui::AppContext;
 use freedesktop_desktop_entry::DesktopEntry;
 
 use super::Editor;
@@ -76,7 +76,7 @@ impl EditorMetadata {
     ///
     /// ```ignore
     /// use std::path::PathBuf;
-    /// use cute::util::file::external_editor::linux::EditorMetadata;
+    /// use panel::util::file::external_editor::linux::EditorMetadata;
     ///
     /// let desktop_file_path = PathBuf::from("/var/lib/snapd/desktop/applications/webstorm_webstorm.desktop");
     /// let metadata = EditorMetadata::try_new(desktop_file_path)?;

@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
-use cute_core::features::FeatureFlag;
+use panel_core::features::FeatureFlag;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -185,7 +185,7 @@ pub const INDEX: StaticCommand = StaticCommand {
 pub const INIT: StaticCommand = StaticCommand {
     name: "/init",
     description: "Index this codebase and generate an AGENTS.md file",
-    icon_path: "bundled/svg/cute-2.svg",
+    icon_path: "bundled/svg/panel-2.svg",
     availability: Availability::REPOSITORY
         .union(Availability::AGENT_VIEW)
         .union(Availability::AI_ENABLED),

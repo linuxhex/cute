@@ -3,12 +3,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use crate::session_ids::SessionId;
-use cute_util::path::LineAndColumnArg;
-use cuteui::accessibility::AccessibilityVerbosity;
-use cuteui::geometry::rect::RectF;
-use cuteui::geometry::vector::Vector2F;
-use cuteui::platform::Cursor;
-use cuteui::{EntityId, WeakViewHandle, WindowId};
+use panel_util::path::LineAndColumnArg;
+use panelui::accessibility::AccessibilityVerbosity;
+use panelui::geometry::rect::RectF;
+use panelui::geometry::vector::Vector2F;
+use panelui::platform::Cursor;
+use panelui::{EntityId, WeakViewHandle, WindowId};
 use ui_components::lightbox;
 
 use super::global_actions::{ForkFromExchange, ForkedConversationDestination};
@@ -23,7 +23,7 @@ use crate::ai::agent::AIAgentExchangeId;
 use crate::ai::ambient_agent_types::AmbientAgentTaskId;
 use crate::ai::document::ai_document_model::{AIDocumentId, AIDocumentVersion};
 use crate::auth::auth_manager::LoginGatedFeature;
-use crate::local_storage_types::items::CuteDriveItemId;
+use crate::local_storage_types::items::PanelDriveItemId;
 use crate::local_storage_types::CloudObjectTypeAndId;
 use crate::palette::PaletteMode;
 use crate::pane_group::{PaneGroup, PaneId};
@@ -166,11 +166,11 @@ pub enum WorkspaceAction {
     /// Toggle collapsed state for the given tab group.
     ToggleTabGroupCollapsed(TabGroupId),
     AddDefaultTab,
-    /// Cute: Open a directory in a new tab
+    /// Panel: Open a directory in a new tab
     OpenDirectoryInNewTab {
         path: PathBuf,
     },
-    /// Cute: Open an external agent session (claude -r, qoder -r, etc.)
+    /// Panel: Open an external agent session (claude -r, qoder -r, etc.)
     OpenExternalAgentSession {
         session_id: String,
         agent_type: String,
@@ -249,7 +249,7 @@ pub enum WorkspaceAction {
     ToggleErrorUnderlining,
     ToggleSyntaxHighlighting,
     CheckForUpdate,
-    ExportAllCuteDriveObjects,
+    ExportAllPanelDriveObjects,
     SetA11yVerbosityLevel(AccessibilityVerbosity),
     ToggleNotifications,
     ToggleTabColor {
@@ -278,15 +278,15 @@ pub enum WorkspaceAction {
         tab_position: RectF,
     },
     DropTab,
-    /// Toggles the left panel. In Code Mode V1 this toggles Cute Drive.
+    /// Toggles the left panel. In Code Mode V1 this toggles Panel Drive.
     /// In Code Mode V2 this toggles the left panel which contains both the project explorer and
-    /// Cute Drive. This happens as explicit action from the user.
+    /// Panel Drive. This happens as explicit action from the user.
     ToggleLeftPanel,
-    /// Toggles directly to the Cute Drive tab of the left panel in Code Mode V2
-    ToggleCuteDrive,
-    /// Unconditionally opens Cute Drive. This is used in the case of user lifecycle
+    /// Toggles directly to the Panel Drive tab of the left panel in Code Mode V2
+    TogglePanelDrive,
+    /// Unconditionally opens Panel Drive. This is used in the case of user lifecycle
     /// events like new user onboarding or when the user joins a team.
-    OpenCuteDrive,
+    OpenPanelDrive,
     /// Toggles the right panel. This happens as an explicit action from the user.
     ToggleRightPanel,
     /// Opens the code review panel (right panel) without toggling. If already open,
@@ -306,7 +306,7 @@ pub enum WorkspaceAction {
     /// Toggle the branch selector menu for a specific pane.
     ToggleBranchMenu {
         pane_id: PaneId,
-        click_position: Option<cuteui::geometry::vector::Vector2F>,
+        click_position: Option<panelui::geometry::vector::Vector2F>,
     },
     /// Closes the focused panel. This happens as an explicit action from the user.
     ClosePanel,
@@ -378,7 +378,7 @@ pub enum WorkspaceAction {
     SignupAnonymousUser,
     SignInAnonymousWebUser,
     OpenLink(String),
-    /// On WASM, opens a given URL in the desktop Cute app (if installed) or redirects to download page.
+    /// On WASM, opens a given URL in the desktop Panel app (if installed) or redirects to download page.
     #[cfg(target_family = "wasm")]
     OpenLinkOnDesktop(url::Url),
     ReopenClosedSession,
@@ -404,7 +404,7 @@ pub enum WorkspaceAction {
     /// Moves focus to the panel on the right
     FocusRightPanel,
     /// An action to view a newly created/edited workflow in WD from the toast
-    ViewObjectInCuteDrive(CuteDriveItemId),
+    ViewObjectInPanelDrive(PanelDriveItemId),
     UndoTrash(CloudObjectTypeAndId),
     /// Open a local path in the file explorer.
     OpenInExplorer {
@@ -416,7 +416,7 @@ pub enum WorkspaceAction {
     },
     TerminateApp,
     CloseWindow,
-    /// Help the user call the Cute executable with the [`crate::args::DEBUG_DUMP_FLAG`].
+    /// Help the user call the Panel executable with the [`crate::args::DEBUG_DUMP_FLAG`].
     DumpDebugInfo,
     /// Log review comment send eligibility for panes in the active tab.
     LogReviewCommentSendStatusForActiveTab,
@@ -541,7 +541,7 @@ pub enum WorkspaceAction {
     /// Open the workspace modal for creating a new managed auth secret.
     /// Dispatched by orchestration card pickers' "New API key…" item.
     OpenCreateAuthSecretModal {
-        harness: cute_cli::agent::Harness,
+        harness: panel_cli::agent::Harness,
     },
     /// Summarize the active AI conversation in the focused pane.
     SummarizeAIConversation {
@@ -549,10 +549,10 @@ pub enum WorkspaceAction {
         /// Optional prompt to send after summarization completes successfully.
         initial_prompt: Option<String>,
     },
-    /// Install the Cute CLI command to /usr/local/bin
+    /// Install the Panel CLI command to /usr/local/bin
     #[cfg(target_os = "macos")]
     InstallCLI,
-    /// Uninstall the Cute CLI command from /usr/local/bin
+    /// Uninstall the Panel CLI command from /usr/local/bin
     #[cfg(target_os = "macos")]
     UninstallCLI,
     UndoRevertInCodeReviewPane {
@@ -597,12 +597,12 @@ pub enum WorkspaceAction {
     /// Reset the build plan migration modal dismissed state (for debugging)
     #[cfg(debug_assertions)]
     ResetBuildPlanMigrationModalState,
-    /// Install the opencode-cute plugin from GitHub into the global opencode config.
+    /// Install the opencode-panel plugin from GitHub into the global opencode config.
     #[cfg(debug_assertions)]
-    InstallOpenCodeCutePlugin,
-    /// Use a local checkout of the opencode-cute plugin (for testing/development).
+    InstallOpenCodePanelPlugin,
+    /// Use a local checkout of the opencode-panel plugin (for testing/development).
     #[cfg(debug_assertions)]
-    UseLocalOpenCodeCutePlugin,
+    UseLocalOpenCodePanelPlugin,
     /// Take a process sample of the app (equivalent to Activity Monitor > Sample Process).
     #[cfg(target_os = "macos")]
     SampleProcess,
@@ -801,7 +801,7 @@ impl WorkspaceAction {
             | CopyVersion(_)
             | DownloadNewVersion
             | ConfigureKeybindingSettings { .. }
-            | ExportAllCuteDriveObjects
+            | ExportAllPanelDriveObjects
             | ShowSettings
             | ShowSettingsPage(_)
             | ShowSettingsPageWithSearch { .. }
@@ -851,8 +851,8 @@ impl WorkspaceAction {
             | DragTab { .. }
             | StartTabDrag
             | ToggleLeftPanel
-            | ToggleCuteDrive
-            | OpenCuteDrive
+            | TogglePanelDrive
+            | OpenPanelDrive
             | ClosePanel
             | ToggleRightPanel
             | OpenCodeReviewPanel(..)
@@ -923,7 +923,7 @@ impl WorkspaceAction {
             | AttemptLoginGatedAIUpgrade
             | UndoTrash(_)
             | OpenFilePath { .. }
-            | ViewObjectInCuteDrive(_)
+            | ViewObjectInPanelDrive(_)
             | TerminateApp
             | SignInAnonymousWebUser
             | TabHoverWidthStart { .. }
@@ -979,8 +979,8 @@ impl WorkspaceAction {
             #[cfg(debug_assertions)]
             OpenBuildPlanMigrationModal
             | ResetBuildPlanMigrationModalState
-            | InstallOpenCodeCutePlugin
-            | UseLocalOpenCodeCutePlugin => false,
+            | InstallOpenCodePanelPlugin
+            | UseLocalOpenCodePanelPlugin => false,
             #[cfg(not(target_family = "wasm"))]
             ViewLogs => false,
             #[cfg(target_os = "macos")]

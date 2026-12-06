@@ -2,8 +2,8 @@
 
 use std::collections::{HashMap, HashSet};
 
-use cute_multi_agent_api as api;
-use cuteui::{Entity, ModelContext, SingletonEntity};
+use panel_multi_agent_api as api;
+use panelui::{Entity, ModelContext, SingletonEntity};
 use uuid::Uuid;
 
 use super::history_model::{

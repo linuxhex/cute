@@ -1,12 +1,12 @@
 use std::sync::Arc;
 
 use async_channel::Receiver;
-use cuteui::{Entity, ModelContext, ModelHandle};
+use panelui::{Entity, ModelContext, ModelHandle};
 use instant::Instant;
 
 use super::event::{BootstrappedEvent, SshLoginStatus};
 use super::model::ansi;
-use super::model::ansi::{CuteificationUnavailableReason, FinishUpdateValue};
+use super::model::ansi::{PanelificationUnavailableReason, FinishUpdateValue};
 use super::model::block::BlockId;
 use super::model::completions::ShellCompletion;
 use super::model::session::{SessionId, SessionInfo};
@@ -158,7 +158,7 @@ impl ModelEventDispatcher {
                 context,
             }) => {
                 {
-                    if let Some(TmuxControlModeContext::CuteInitiatedForSsh(control_mode)) = context
+                    if let Some(TmuxControlModeContext::PanelInitiatedForSsh(control_mode)) = context
                     {
                         let _duration_ms = Instant::now()
                             .duration_since(control_mode.start_time)
@@ -215,8 +215,8 @@ impl ModelEventDispatcher {
             Event::DetectedEndOfSshLogin(check_type) => {
                 ModelEvent::DetectedEndOfSshLogin(check_type)
             }
-            Event::RemoteCuteificationIsUnavailable(reason) => {
-                ModelEvent::RemoteCuteificationIsUnavailable(reason)
+            Event::RemotePanelificationIsUnavailable(reason) => {
+                ModelEvent::RemotePanelificationIsUnavailable(reason)
             }
             Event::SshTmuxInstaller(tmux_installation) => {
                 ModelEvent::SshTmuxInstaller(tmux_installation)
@@ -355,9 +355,9 @@ pub enum ModelEvent {
     },
     /// Sent when a line of output from an interactive ssh session indicates login is complete.
     /// A line such as "Last login: Wed Oct 30" for example indicates login is complete. This is
-    /// useful for detecting when an ssh session becomes ready for cuteification.
+    /// useful for detecting when an ssh session becomes ready for panelification.
     DetectedEndOfSshLogin(SshLoginStatus),
-    RemoteCuteificationIsUnavailable(CuteificationUnavailableReason),
+    RemotePanelificationIsUnavailable(PanelificationUnavailableReason),
     SshTmuxInstaller(TmuxInstallationState),
     TmuxInstallFailed {
         line: String,
@@ -369,8 +369,8 @@ pub enum ModelEvent {
     InitSsh(InitSshEvent),
     /// Emitted when the active block's prompt has been updated.
     PromptUpdated,
-    /// Emitted when the honor_ps1 state of the shell is out-of-sync with Cute's settings.
-    /// This can happen in cases such as when the user changes between PS1 and Cute prompt inside
+    /// Emitted when the honor_ps1 state of the shell is out-of-sync with Panel's settings.
+    /// This can happen in cases such as when the user changes between PS1 and Panel prompt inside
     /// of an SSH session (the bindkeys are sent to the SSH session but not the local session, so
     /// they are out-of-sync when the user exits SSH).
     HonorPS1OutOfSync,

@@ -6,8 +6,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use anyhow::anyhow;
-use cuteui::elements::SecretRange;
-use cuteui::EntityId;
+use panelui::elements::SecretRange;
+use panelui::EntityId;
 use itertools::Itertools;
 use lazy_static::lazy_static;
 use parking_lot::Mutex;
@@ -540,8 +540,8 @@ pub mod regexes {
     /// We know those sections are JSON and should begin with '{"'.
     pub const JWT: &str = r"\b(ey[a-zA-z0-9_\-=]{10,}\.){2}[a-zA-z0-9_\-=]{10,}\b";
 
-    /// Identifies a Cute API Key. Format: wk- followed by a version number and any combination of hex digits, hyphens, or periods.
-    pub const CUTE_API_KEY: &str = r"\bwk-[0-9]+\.[A-Fa-f0-9.\-]+\b";
+    /// Identifies a Panel API Key. Format: wk- followed by a version number and any combination of hex digits, hyphens, or periods.
+    pub const PANEL_API_KEY: &str = r"\bwk-[0-9]+\.[A-Fa-f0-9.\-]+\b";
 
     /// Returns a slice of regex strings that can be used to identify secrets.
     // NOTE: All regexes added here must also be added server-side in logic/ai/util.go.
@@ -619,7 +619,7 @@ pub mod regexes {
             name: "Fireworks API Key",
         },
         DefaultRegex {
-            pattern: CUTE_API_KEY,
+            pattern: PANEL_API_KEY,
             name: "Panel API Key",
         },
     ];

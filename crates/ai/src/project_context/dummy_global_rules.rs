@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use cuteui::ModelContext;
+use panelui::ModelContext;
 
 use super::model::{ProjectContextModel, ProjectRule};
 

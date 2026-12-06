@@ -6,15 +6,15 @@
 mod channel_config;
 
 use anyhow::Result;
-use cute_core::channel::{Channel, ChannelState};
-use cute_core::features;
+use panel_core::channel::{Channel, ChannelState};
+use panel_core::features;
 
-// Simple wrapper around cute::run() for feature preview channel builds.
+// Simple wrapper around panel::run() for feature preview channel builds.
 fn main() -> Result<()> {
     ChannelState::set(
         ChannelState::new(Channel::Preview, channel_config::load_config!("preview"))
             .with_additional_features(features::PREVIEW_FLAGS),
     );
 
-    cute::run()
+    panel::run()
 }

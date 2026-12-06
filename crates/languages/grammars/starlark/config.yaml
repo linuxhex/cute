@@ -1,4 +1,4 @@
-# Starlark configuration for Cute
+# Starlark configuration for Panel
 # Starlark is used by Bazel and has Python-like syntax
 display_name: "Bazel (Starlark)"
 indent_unit:

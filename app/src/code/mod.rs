@@ -2,9 +2,9 @@ use std::any::Any;
 use std::fmt::Debug;
 use std::ops::AddAssign;
 
-use cute_util::file::FileSaveError;
-use cuteui::elements::DropTargetData;
-use cuteui::AppContext;
+use panel_util::file::FileSaveError;
+use panelui::elements::DropTargetData;
+use panelui::AppContext;
 use pathfinder_geometry::rect::RectF;
 
 #[cfg(not(target_family = "wasm"))]

@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use cuteui::{Entity, ModelContext, ModelHandle, SingletonEntity};
 use notify_debouncer_full::notify::{RecursiveMode, WatchFilter};
+use panelui::{Entity, ModelContext, ModelHandle, SingletonEntity};
 
 use crate::{BulkFilesystemWatcher, BulkFilesystemWatcherEvent};
 

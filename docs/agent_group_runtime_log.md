@@ -88,9 +88,9 @@ Runner 化后新增（与 ADR §4 `RunnerEvent` 对齐，字段同表）：
 
 ## 5. 日志薄封装说明
 
-`crates/cute_logging` 已有完整 logging 配置（native/rotation/wasm）。**本轮不改 view 主路径**，
-只在 `cute_agent_group`（纯内存编排 crate，无 spawn）侧留一个字段常量集合作为「字段名唯一来源」，
-供 Runner 引用，避免字段名散落。若 backend 需要可加 `cute_agent_group::log_fields` 模块；
+`crates/panel_logging` 已有完整 logging 配置（native/rotation/wasm）。**本轮不改 view 主路径**，
+只在 `panel_agent_group`（纯内存编排 crate，无 spawn）侧留一个字段常量集合作为「字段名唯一来源」，
+供 Runner 引用，避免字段名散落。若 backend 需要可加 `panel_agent_group::log_fields` 模块；
 本轮 devops 仅在文档定名，不强行加代码（避免与 backend 改 `run_agent_cli` 冲突）。
 
 ---
@@ -109,7 +109,7 @@ Runner 化后新增（与 ADR §4 `RunnerEvent` 对齐，字段同表）：
 
 ### A.2 关页签 kill 子树
 
-- **口径**：关闭 Agent Group 页签 / 退出 cute 时，所有在飞 `claude` 子进程必须被 kill，
+- **口径**：关闭 Agent Group 页签 / 退出 panel 时，所有在飞 `claude` 子进程必须被 kill，
   不得残留。
 - **验收**：开群跑长 prompt → 中途关页签 → `pgrep -f claude` 无残留；
   日志应有 `agent_group_cli_cancelled`（Runner 化后）。
@@ -151,14 +151,14 @@ Runner 化后新增（与 ADR §4 `RunnerEvent` 对齐，字段同表）：
 
 **结论：另开议题，本轮不做。**
 
-`cute_agent_group` 当前在 `AgentGroup::new` 里硬编码 `default_skills = ["cwork-do",
+`panel_agent_group` 当前在 `AgentGroup::new` 里硬编码 `default_skills = ["cwork-do",
 "cwork-implement"]`（`lib.rs:318-321`），仅作为 prompt 上下文提示，不涉及技能文件落盘。
-skills-lock.json 是 cute 自身的技能锁文件，与群聊运行时无关。
+skills-lock.json 是 panel 自身的技能锁文件，与群聊运行时无关。
 
 是否把群聊用的 skills 目录纳入 git 跟踪 / 版本对齐，涉及：
 - skills 目录归属（仓库内 vs 用户 `~/.claude/skills`）
 - 跨机器一致性 vs 个人定制
-- 与 cute 现有 skills-lock.json 的关系
+- 与 panel 现有 skills-lock.json 的关系
 
 本轮 devops 不动，留待后续单独议题。
 
@@ -166,9 +166,9 @@ skills-lock.json 是 cute 自身的技能锁文件，与群聊运行时无关。
 
 ## 附录 C — CI 挂接
 
-`cargo test -p cute_agent_group` 已挂入 `.github/workflows/ci.yml` 的 `tests` job，
+`cargo test -p panel_agent_group` 已挂入 `.github/workflows/ci.yml` 的 `tests` job，
 作为显式 gate step（`if: success() || failure()`，与其他 per-crate 步骤同模式）。
-详见 ci.yml `Run cute_agent_group unit tests` step。
+详见 ci.yml `Run panel_agent_group unit tests` step。
 
 > 主 `tests` job 用 `--workspace --locked` 已隐式覆盖；显式 step 用于：
 > 1. 在 CI 日志里单独标红 agent_group 回归，便于定位；

@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{anyhow, Context, Result};
 use command::blocking::Command;
-use cute_core::channel::ChannelState;
-use cute_util::path::ShellFamily;
+use panel_core::channel::ChannelState;
+use panel_util::path::ShellFamily;
 
 /// Compute the target path where the symlink should be installed, based on channel
 fn cli_install_target_path() -> PathBuf {
@@ -92,7 +92,7 @@ fn remove_file_with_admin(target: &Path) -> Result<()> {
 /// Install the CLI by creating a symlink (channel-specific target)
 ///
 /// This function:
-/// 1. Detects the current Cute channel and finds the appropriate binary
+/// 1. Detects the current Panel channel and finds the appropriate binary
 /// 2. Attempts to create a symlink without admin privileges first
 /// 3. Falls back to prompting for admin privileges if needed
 /// 4. Handles existing installations and edge cases

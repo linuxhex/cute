@@ -1,9 +1,9 @@
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::color::coloru_with_opacity;
-use cute_core::ui::theme::{CuteTheme, Fill};
-use cuteui::color::ColorU;
-use cuteui::elements::{ConstrainedBox, Container, CornerRadius, Radius};
-use cuteui::Element;
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::color::coloru_with_opacity;
+use panel_core::ui::theme::{PanelTheme, Fill};
+use panelui::color::ColorU;
+use panelui::elements::{ConstrainedBox, Container, CornerRadius, Radius};
+use panelui::Element;
 
 use crate::ai::agent::conversation::{ConversationStatus, StatusColorStyle};
 use crate::ai::agent_conversations_model::AgentRunDisplayStatus;
@@ -13,17 +13,17 @@ use crate::ui_components::icons::Icon;
 pub const STATUS_ELEMENT_PADDING: f32 = 2.;
 
 pub trait StatusElementStyle {
-    fn status_icon_and_color(&self, theme: &CuteTheme) -> (Icon, ColorU);
+    fn status_icon_and_color(&self, theme: &PanelTheme) -> (Icon, ColorU);
 }
 
 impl StatusElementStyle for ConversationStatus {
-    fn status_icon_and_color(&self, theme: &CuteTheme) -> (Icon, ColorU) {
+    fn status_icon_and_color(&self, theme: &PanelTheme) -> (Icon, ColorU) {
         ConversationStatus::status_icon_and_color(self, theme, StatusColorStyle::Standard)
     }
 }
 
 impl StatusElementStyle for AgentRunDisplayStatus {
-    fn status_icon_and_color(&self, theme: &CuteTheme) -> (Icon, ColorU) {
+    fn status_icon_and_color(&self, theme: &PanelTheme) -> (Icon, ColorU) {
         AgentRunDisplayStatus::status_icon_and_color(self, theme)
     }
 }
@@ -38,7 +38,7 @@ pub fn render_status_element(
     let (icon, color) = status.status_icon_and_color(theme);
 
     Container::new(
-        ConstrainedBox::new(icon.to_cuteui_icon(Fill::from(color)).finish())
+        ConstrainedBox::new(icon.to_panelui_icon(Fill::from(color)).finish())
             .with_width(icon_size)
             .with_height(icon_size)
             .finish(),

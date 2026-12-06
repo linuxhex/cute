@@ -2,7 +2,7 @@
 
 #import "services.h"
 
-@implementation CuteServicesProvider
+@implementation PanelServicesProvider
 
 // Opens a new tab for each file URL in the pasteboard, with the initial
 // directory set to the provided path (or parent directory, if the path
@@ -32,30 +32,30 @@
             [filePaths addObject:url.path];
         }
 
-        NSMutableArray<NSURL *> *cuteUrls = [NSMutableArray array];
+        NSMutableArray<NSURL *> *panelUrls = [NSMutableArray array];
         for (NSString *path in filePaths) {
             NSURLComponents *components = [[[NSURLComponents alloc] init] autorelease];
-            NSString *scheme = cute_services_provider_custom_url_scheme();
+            NSString *scheme = panel_services_provider_custom_url_scheme();
             [components setScheme:scheme];
             [components setHost:@"action"];
             [components setPath:action];
             NSMutableArray *queryItems = [NSMutableArray array];
             [queryItems addObject:[NSURLQueryItem queryItemWithName:@"path" value:path]];
             [components setQueryItems:queryItems];
-            [cuteUrls addObject:components.URL];
+            [panelUrls addObject:components.URL];
         };
 
         NSApplication *app = [NSApplication sharedApplication];
-        cute_app_open_urls(app, cuteUrls);
+        panel_app_open_urls(app, panelUrls);
     }
 }
 
 @end
 
-// Creates a new CuteServicesProvider and registers it as the global services
+// Creates a new PanelServicesProvider and registers it as the global services
 // provider for the application
-void cute_register_services_provider() {
-    CuteServicesProvider *provider = [[CuteServicesProvider alloc] init];
+void panel_register_services_provider() {
+    PanelServicesProvider *provider = [[PanelServicesProvider alloc] init];
 
     // Set the global NSServices provider for the application.  This holds a
     // strong reference to the provider, so we don't have to worry about it

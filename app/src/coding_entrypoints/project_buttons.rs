@@ -1,21 +1,21 @@
 use std::borrow::Cow;
 
-use cute_core::features::FeatureFlag;
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::color::blend::Blend as _;
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::Icon;
-use cuteui::elements::{
+use panel_core::features::FeatureFlag;
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::color::blend::Blend as _;
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::Icon;
+use panelui::elements::{
     ChildAnchor, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, DropShadow, Expanded,
     Flex, Hoverable, MouseStateHandle, OffsetPositioning, ParentAnchor, ParentElement as _,
     ParentOffsetBounds, Radius, Stack,
 };
-use cuteui::fonts::Weight;
-use cuteui::keymap::EditableBinding;
-use cuteui::platform::file_picker::FilePickerError;
-use cuteui::platform::{Cursor, FilePickerConfiguration};
-use cuteui::ui_components::components::{UiComponent as _, UiComponentStyles};
-use cuteui::{
+use panelui::fonts::Weight;
+use panelui::keymap::EditableBinding;
+use panelui::platform::file_picker::FilePickerError;
+use panelui::platform::{Cursor, FilePickerConfiguration};
+use panelui::ui_components::components::{UiComponent as _, UiComponentStyles};
+use panelui::{
     AppContext, Element, Entity, SingletonEntity as _, TypedActionView, View, ViewContext,
 };
 use pathfinder_color::ColorU;
@@ -26,7 +26,7 @@ use crate::util::bindings::{keybinding_name_to_display_string, BindingGroup, Cus
 const BUTTON_MIN_WIDTH: f32 = 149.;
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     app.register_editable_bindings([
         EditableBinding::new(
@@ -108,7 +108,7 @@ impl ProjectButtons {
 
         Hoverable::new(mouse_state, move |state| {
             let icon_el = Container::new(
-                ConstrainedBox::new(icon.to_cuteui_icon(icon_color).finish())
+                ConstrainedBox::new(icon.to_panelui_icon(icon_color).finish())
                     .with_height(20.)
                     .with_width(20.)
                     .finish(),

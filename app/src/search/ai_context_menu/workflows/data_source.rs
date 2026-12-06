@@ -1,4 +1,4 @@
-use cuteui::{AppContext, SingletonEntity};
+use panelui::{AppContext, SingletonEntity};
 use fuzzy_match::FuzzyMatchResult;
 
 use super::search_item::WorkflowSearchItem;
@@ -126,6 +126,6 @@ impl SyncDataSource for WorkflowDataSource {
     }
 }
 
-impl cuteui::Entity for WorkflowDataSource {
+impl panelui::Entity for WorkflowDataSource {
     type Event = ();
 }

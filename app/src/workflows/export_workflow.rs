@@ -3,7 +3,7 @@ use std::fmt;
 use std::result::Result;
 use std::str::FromStr;
 
-use cuteui::{AppContext, SingletonEntity};
+use panelui::{AppContext, SingletonEntity};
 use serde::de::{self, MapAccess, Visitor};
 use serde::ser::SerializeStruct;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -330,7 +330,7 @@ where
                 (SourceUrl, "source_url", source_url, Option<String>, true),
                 (Author, "author", author, Option<String>, true),
                 (AuthorUrl, "author_url", author_url, Option<String>, true),
-                (Shells, "shells", shells, Vec<cute_workflows::Shell>, true),
+                (Shells, "shells", shells, Vec<panel_workflows::Shell>, true),
                 (EnvironmentVariables, "environment_variables", environment_variables, Option<SyncId>, true),
             );
 

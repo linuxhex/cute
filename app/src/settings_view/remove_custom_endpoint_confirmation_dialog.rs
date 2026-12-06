@@ -1,10 +1,10 @@
-use cute_core::ui::theme::color::internal_colors;
-use cuteui::elements::{
+use panel_core::ui::theme::color::internal_colors;
+use panelui::elements::{
     Border, ChildView, Container, CornerRadius, Dismiss, Empty, Flex, ParentElement, Radius, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::ui_components::components::UiComponent;
-use cuteui::{
+use panelui::fonts::{Properties, Weight};
+use panelui::ui_components::components::UiComponent;
+use panelui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
 

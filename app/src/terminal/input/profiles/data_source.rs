@@ -1,4 +1,4 @@
-use cuteui::{AppContext, Entity, EntityId, SingletonEntity};
+use panelui::{AppContext, Entity, EntityId, SingletonEntity};
 use fuzzy_match::match_indices_case_insensitive;
 use ordered_float::OrderedFloat;
 

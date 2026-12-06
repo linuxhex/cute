@@ -2,8 +2,8 @@ pub mod new_session_shell;
 pub mod startup_shell;
 pub mod working_directory_config;
 
-use cute_core::settings::macros::define_settings_group;
-use cute_core::settings::{RespectUserSyncSetting, SupportedPlatforms, SyncToCloud};
+use panel_core::settings::macros::define_settings_group;
+use panel_core::settings::{RespectUserSyncSetting, SupportedPlatforms, SyncToCloud};
 use instant::Duration;
 use lazy_static::lazy_static;
 pub use new_session_shell::*;
@@ -58,7 +58,7 @@ pub enum NotificationsMode {
  * Added [serde(default)] to ensure that new notification settings are backwards compatible with old clients.
  * Otherwise, clients will fail to deserialize existing settings after updating.
  *
- * @see https://github.com/cute-dev/cute-internal/pull/14596/files#diff-90221c7ecae01c6faf8f170158dea3e49d34d40225a306da42ccc76489d1f84cR43-R44
+ * @see https://github.com/panel-dev/panel-internal/pull/14596/files#diff-90221c7ecae01c6faf8f170158dea3e49d34d40225a306da42ccc76489d1f84cR43-R44
  *
  * Alternative considered: Using Option<bool> fields would have required more
  * complex defaulting logic to set the default value to true.
@@ -364,7 +364,7 @@ define_settings_group!(SessionSettings, settings: [
         supported_platforms: SupportedPlatforms::ALL,
         sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
         private: false,
-        toml_path: "agents.cute_agent.input.show_model_selectors_in_prompt",
+        toml_path: "agents.panel_agent.input.show_model_selectors_in_prompt",
         description: "Whether to show AI model selectors in the input prompt.",
     },
     agent_footer_chip_selection: AgentToolbarChipSelectionSetting {
@@ -373,7 +373,7 @@ define_settings_group!(SessionSettings, settings: [
         supported_platforms: SupportedPlatforms::ALL,
         sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
         private: false,
-        toml_path: "agents.cute_agent.input.agent_toolbar_chip_selection_setting",
+        toml_path: "agents.panel_agent.input.agent_toolbar_chip_selection_setting",
         description: "Controls the layout of context chips in the Agent Mode toolbar.",
     },
     cli_agent_footer_chip_selection: CLIAgentToolbarChipSelectionSetting {

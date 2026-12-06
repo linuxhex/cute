@@ -1,13 +1,13 @@
 use std::iter;
 
-use cuteui::clipboard::ClipboardContent;
-use cuteui::elements::{
+use panelui::clipboard::ClipboardContent;
+use panelui::elements::{
     Border, ChildAnchor, ChildView, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment,
     Empty, Expanded, Flex, FormattedTextElement, HyperlinkLens, MainAxisAlignment, MainAxisSize,
     OffsetPositioning, ParentAnchor, ParentElement, ParentOffsetBounds, Radius, Stack, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::{
+use panelui::fonts::{Properties, Weight};
+use panelui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
 use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};

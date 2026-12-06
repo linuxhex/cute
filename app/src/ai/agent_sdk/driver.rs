@@ -10,15 +10,15 @@ use std::time::Duration;
 
 use ai::skills::ParsedSkill;
 use anyhow::{anyhow, Context as _};
-use cute_cli::agent::{Harness, OutputFormat};
-use cute_cli::mcp::MCPSpec;
-use cute_cli::share::ShareRequest;
-use cute_core::features::FeatureFlag;
-use cute_core::{report_error, report_if_error, safe_debug, safe_error, safe_info};
-use cute_graphql::ai::AgentTaskState;
-use cute_managed_secrets::ManagedSecretValue;
-use cuteui::r#async::{FutureExt, TimeoutError};
-use cuteui::{AppContext, Entity, ModelContext, ModelHandle, ModelSpawner, SingletonEntity};
+use panel_cli::agent::{Harness, OutputFormat};
+use panel_cli::mcp::MCPSpec;
+use panel_cli::share::ShareRequest;
+use panel_core::features::FeatureFlag;
+use panel_core::{report_error, report_if_error, safe_debug, safe_error, safe_info};
+use panel_graphql::ai::AgentTaskState;
+use panel_managed_secrets::ManagedSecretValue;
+use panelui::r#async::{FutureExt, TimeoutError};
+use panelui::{AppContext, Entity, ModelContext, ModelHandle, ModelSpawner, SingletonEntity};
 use futures::channel::oneshot;
 use futures::FutureExt as _;
 use oneshot::Canceled;
@@ -80,17 +80,17 @@ const HARNESS_SAVE_INTERVAL: Duration = Duration::from_secs(30);
 /// Timeout for individual harness auth preflight commands.
 const PREFLIGHT_CHECK_TIMEOUT: Duration = Duration::from_secs(30);
 const SETUP_FAILED_IDLE_TIMEOUT: Duration = Duration::from_secs(120);
-/// Signals to Claude child-harness hooks that Cute already owns the background
+/// Signals to Claude child-harness hooks that Panel already owns the background
 /// message-listener lifecycle, so the plugin should reuse the shared state
 /// files instead of spawning and cleaning up its own listener.
 ///
 /// When this variable is absent, the Claude plugin falls back to its legacy
-/// self-managed listener path so older Cute builds and standalone plugin
+/// self-managed listener path so older Panel builds and standalone plugin
 /// invocations keep working.
 pub(crate) const OZ_MESSAGE_LISTENER_MANAGED_EXTERNALLY_ENV: &str =
     "OZ_MESSAGE_LISTENER_MANAGED_EXTERNALLY";
 /// Optional root directory for the per-session Claude message-listener state
-/// that Cute and the Claude hook scripts share.
+/// that Panel and the Claude hook scripts share.
 pub(crate) const OZ_MESSAGE_LISTENER_STATE_ROOT_ENV: &str = "OZ_MESSAGE_LISTENER_STATE_ROOT";
 // Keep exporting the legacy `OZ_PARENT_*` names to child hooks until the
 // external Claude plugin has fully migrated to the canonical
@@ -141,7 +141,7 @@ impl<T: Send + 'static> IdleTimeoutSender<T> {
     /// 反复触发时线程持续堆积。async Timer 由 executor 调度，零新增线程。
     fn end_run_after(
         &self,
-        executor: &cuteui::r#async::executor::Background,
+        executor: &panelui::r#async::executor::Background,
         timeout: Duration,
         value: T,
     ) {
@@ -156,7 +156,7 @@ impl<T: Send + 'static> IdleTimeoutSender<T> {
         // generation counter).
         executor
             .spawn(async move {
-                cuteui::r#async::Timer::after(timeout).await;
+                panelui::r#async::Timer::after(timeout).await;
 
                 // Check if our timer generation is still current. If not, a follow-up
                 // query or other activity has "cancelled" this timer by bumping the generation.
@@ -220,7 +220,7 @@ pub struct AgentDriverOptions {
     pub persona: Option<cute_agent_group::persona::Persona>,
 }
 
-/// `AgentDriver` is a model for driving an ambient Cute agent to completion.
+/// `AgentDriver` is a model for driving an ambient Panel agent to completion.
 ///
 /// Its primary responsibility is to configure a headless terminal pane and execute an AI query within it.
 pub struct AgentDriver {
@@ -331,7 +331,7 @@ pub enum AgentDriverError {
     #[error("Agent profile \"{0}\" not found")]
     ProfileError(String),
     #[error(
-        "Failed to authenticate with server - please log in via 'oz login', provide an API key via '--api-key <key>', or set the CUTE_API_KEY environment variable"
+        "Failed to authenticate with server - please log in via 'oz login', provide an API key via '--api-key <key>', or set the PANEL_API_KEY environment variable"
     )]
     NotLoggedIn,
     #[error("Saved prompt not found for id {0}")]
@@ -344,7 +344,7 @@ pub enum AgentDriverError {
         error: terminal::ShareSessionError,
     },
     #[error("Error syncing Panel Drive")]
-    CuteDriveSyncFailed,
+    PanelDriveSyncFailed,
     #[error("Requested environment not found: {0}")]
     EnvironmentNotFound(String),
     #[error("Environment setup failed: {0}")]
@@ -425,8 +425,8 @@ pub enum AgentDriverError {
     },
 }
 
-impl From<cuteui::ModelDropped> for AgentDriverError {
-    fn from(_: cuteui::ModelDropped) -> Self {
+impl From<panelui::ModelDropped> for AgentDriverError {
+    fn from(_: panelui::ModelDropped) -> Self {
         AgentDriverError::InvalidRuntimeState
     }
 }
@@ -511,7 +511,7 @@ impl AgentDriver {
 
         // Signal to third-party harnesses (e.g. Claude Code) that we're in a sandbox
         // so they allow root execution with permissive flags.
-        if cute_isolation_platform::detect().is_some() {
+        if panel_isolation_platform::detect().is_some() {
             env_vars.insert(OsString::from("IS_SANDBOX"), OsString::from("1"));
         }
 
@@ -720,7 +720,7 @@ impl AgentDriver {
                 ) {
                     let timeout = idle_timeout.min(SETUP_FAILED_IDLE_TIMEOUT);
                     log::info!("Environment setup failed; keeping session alive for {timeout:?}");
-                    cuteui::r#async::Timer::after(timeout).await;
+                    panelui::r#async::Timer::after(timeout).await;
                 }
             }
 
@@ -1161,7 +1161,7 @@ impl AgentDriver {
     }
 
     /// Sets up the third-party harness by subscribing to CLI session events and
-    /// installing the Cute plugin and platform plugin, if applicable.
+    /// installing the Panel plugin and platform plugin, if applicable.
     ///
     /// Returns a oneshot receiver that fires when the harness should exit
     /// (either immediately on completion or after the idle-on-complete timeout).
@@ -1408,7 +1408,7 @@ impl AgentDriver {
         let command_result = loop {
             futures::select! {
                 exit_code = command_handle => break exit_code,
-                _ = cuteui::r#async::Timer::after(HARNESS_SAVE_INTERVAL).fuse() => {
+                _ = panelui::r#async::Timer::after(HARNESS_SAVE_INTERVAL).fuse() => {
                     log::debug!("Triggering periodic save of harness conversation data");
                     report_if_error!(runner
                         .save_conversation(SavePoint::Periodic, foreground)

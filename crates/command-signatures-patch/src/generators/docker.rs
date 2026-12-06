@@ -1,4 +1,6 @@
-use cute_completion_metadata::{
+use serde::Deserialize;
+use serde_json::Result;
+use panel_completion_metadata::{
     CommandBuilder, CommandSignatureGenerators, Generator, GeneratorResults,
     GeneratorResultsCollector, IconType, Suggestion, TemplateFilter,
 };

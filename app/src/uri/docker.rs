@@ -2,8 +2,8 @@ use std::collections::HashMap;
 use std::fmt::Display;
 
 use anyhow::{anyhow, Result};
-use cute_util::path::{is_posix_portable_pathname, ShellFamily};
-use cuteui::AppContext;
+use panel_util::path::{is_posix_portable_pathname, ShellFamily};
+use panelui::AppContext;
 use regex::Regex;
 use url::Url;
 
@@ -26,7 +26,7 @@ impl TryFrom<String> for DockerContainerId {
             ))
         } else if input.chars().any(|c| !c.is_ascii_hexdigit()) {
             Err(anyhow!(
-                "Could not find valid docker container id to open cuteified shell"
+                "Could not find valid docker container id to open panelified shell"
             ))
         } else {
             Ok(DockerContainerId(input))
@@ -42,7 +42,7 @@ impl Display for DockerContainerId {
 
 /// Given a Url with query parameters in the correct format, dispatch an action to create a new tab
 /// (or open a new window if there is no window), then run a command to open a subshell into the
-/// specified Docker container, and then cuteify that new subshell.
+/// specified Docker container, and then panelify that new subshell.
 pub fn open_docker_container(url: &Url, ctx: &mut AppContext) -> Result<()> {
     let query_params: HashMap<String, String> = url
         .query_pairs()

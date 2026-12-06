@@ -2,14 +2,14 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use cute_core::context_flag::ContextFlag;
-use cute_core::ui::appearance::Appearance;
-use cuteui::elements::{
+use panel_core::context_flag::ContextFlag;
+use panel_core::ui::appearance::Appearance;
+use panelui::elements::{
     Align, ChildView, ConstrainedBox, Container, CrossAxisAlignment, Flex, Icon, ParentElement,
 };
-use cuteui::keymap::EditableBinding;
-use cuteui::platform::FilePickerConfiguration;
-use cuteui::{
+use panelui::keymap::EditableBinding;
+use panelui::platform::FilePickerConfiguration;
+use panelui::{
     AppContext, Element, Entity, ModelHandle, SingletonEntity as _, TypedActionView, View,
     ViewContext, ViewHandle, WindowId,
 };
@@ -30,7 +30,7 @@ use crate::view_components::DismissibleToast;
 use crate::workspace::{ToastStack, Workspace};
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     app.register_editable_bindings([
         EditableBinding::new(
@@ -243,7 +243,7 @@ impl View for WelcomeView {
                     Container::new(
                         ConstrainedBox::new(
                             Icon::new(
-                                "bundled/svg/cute-logo-neutral.svg",
+                                "bundled/svg/panel-logo-neutral.svg",
                                 appearance.theme().foreground(),
                             )
                             .finish(),
@@ -274,7 +274,7 @@ impl BackingView for WelcomeView {
         _action: &Self::PaneHeaderOverflowMenuAction,
         _ctx: &mut ViewContext<Self>,
     ) {
-        // Cute: No overflow menu actions for WelcomeView
+        // Panel: No overflow menu actions for WelcomeView
     }
 
     fn close(&mut self, ctx: &mut ViewContext<Self>) {

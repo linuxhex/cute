@@ -1,10 +1,10 @@
 use std::path::Path;
 
-use cute_core::features::FeatureFlag;
-use cute_core::semantic_selection::SemanticSelection;
-use cuteui::rendering::GPUPowerPreference;
-use cuteui::{AppContext, SingletonEntity};
-use cuteui_extras::user_preferences;
+use panel_core::features::FeatureFlag;
+use panel_core::semantic_selection::SemanticSelection;
+use panelui::rendering::GPUPowerPreference;
+use panelui::{AppContext, SingletonEntity};
+use panelui_extras::user_preferences;
 use settings::{Setting as _, SettingsManager};
 
 use super::app_icon::AppIconSettings;
@@ -14,14 +14,14 @@ use super::initializer::SettingsInitializer;
 use super::native_preference::NativePreferenceSettings;
 use super::{
     AISettings, AccessibilitySettings, AliasExpansionSettings, AppEditorSettings,
-    BlockVisibilitySettings, CodeSettings, CuteDrivePrivacySettings, DebugSettings,
+    BlockVisibilitySettings, CodeSettings, PanelDrivePrivacySettings, DebugSettings,
     EmacsBindingsSettings, FontSettings, FontSettingsChangedEvent, GPUSettings, InputBoxType,
     InputModeSettings, InputSettings, PaneSettings, SameLinePromptBlockSettings, ScrollSettings,
     SelectionSettings, SshSettings, ThemeSettings, VimBannerSettings,
 };
-// use crate::ai::cloud_agent_settings::CloudAgentSettings; // Cute: 已注释，清理云端 Agent 设置
+// use crate::ai::cloud_agent_settings::CloudAgentSettings; // Panel: 已注释，清理云端 Agent 设置
 use crate::banner::BannerState;
-use crate::local_storage_types::settings::CuteDriveSettings;
+use crate::local_storage_types::settings::PanelDriveSettings;
 use crate::search::command_search::settings::CommandSearchSettings;
 use crate::terminal::alt_screen_reporting::AltScreenReporting;
 use crate::terminal::general_settings::GeneralSettings;
@@ -31,8 +31,8 @@ use crate::terminal::safe_mode_settings::SafeModeSettings;
 use crate::terminal::session_settings::{SessionSettings, SessionSettingsChangedEvent};
 use crate::terminal::settings::TerminalSettings;
 use crate::welcome_tips::TipsCompleted;
-// use crate::terminal::shared_session::settings::SharedSessionSettings; // Cute: 已禁用共享会话设置
-use crate::terminal::cuteify::settings::CuteifySettings;
+// use crate::terminal::shared_session::settings::SharedSessionSettings; // Panel: 已禁用共享会话设置
+use crate::terminal::panelify::settings::PanelifySettings;
 use crate::terminal::BlockListSettings;
 use crate::undo_close::UndoCloseSettings;
 use crate::window_settings::WindowSettings;
@@ -71,7 +71,7 @@ pub fn register_all_settings(ctx: &mut AppContext) {
     GPUSettings::register(ctx);
     GeneralSettings::register(ctx);
     AISettings::register_and_subscribe_to_events(ctx);
-    // CloudAgentSettings::register(ctx); // Cute: 已注释，清理云端 Agent 设置注册
+    // CloudAgentSettings::register(ctx); // Panel: 已注释，清理云端 Agent 设置注册
     ScrollSettings::register(ctx);
     SelectionSettings::register(ctx);
     InputModeSettings::register(ctx);
@@ -79,18 +79,18 @@ pub fn register_all_settings(ctx: &mut AppContext) {
     AccessibilitySettings::register(ctx);
     NativePreferenceSettings::register(ctx);
     CloudPreferencesSettings::register(ctx);
-    CuteDrivePrivacySettings::register(ctx);
+    PanelDrivePrivacySettings::register(ctx);
     UserAppInstallDetectionSettings::register(ctx);
     AppIconSettings::register(ctx);
     AppEditorSettings::register(ctx);
     InputSettings::register(ctx);
-    CuteifySettings::register(ctx);
+    PanelifySettings::register(ctx);
     AltScreenReporting::register(ctx);
     UndoCloseSettings::register(ctx);
     SshSettings::register(ctx);
     VimBannerSettings::register(ctx);
     // SharedSessionSettings::register(ctx);  // 已注释：清理 shared_session 共享会话功能
-    CuteDriveSettings::register(ctx);
+    PanelDriveSettings::register(ctx);
     WorkflowAliases::register(ctx);
     EmacsBindingsSettings::register(ctx);
     SameLinePromptBlockSettings::register(ctx);
@@ -198,16 +198,16 @@ pub fn init(
 
     appearance::register(ctx);
 
-    // Set up hot-reload for the settings file. When the CuteConfig watcher
+    // Set up hot-reload for the settings file. When the PanelConfig watcher
     // detects a change to settings.toml, reload preferences from disk and
     // push changed values into setting models.
     #[cfg(feature = "local_fs")]
     {
-        let prefs = <settings::PublicPreferences as cuteui::SingletonEntity>::as_ref(ctx);
+        let prefs = <settings::PublicPreferences as panelui::SingletonEntity>::as_ref(ctx);
         if prefs.is_settings_file() {
             ctx.subscribe_to_model(
-                &crate::user_config::CuteConfig::handle(ctx),
-                handle_cute_config_change,
+                &crate::user_config::PanelConfig::handle(ctx),
+                handle_panel_config_change,
             );
         }
     }
@@ -215,24 +215,24 @@ pub fn init(
     user_defaults_on_startup
 }
 
-/// Handles a `CuteConfig` change event, reloading settings from disk when
+/// Handles a `PanelConfig` change event, reloading settings from disk when
 /// the settings file is modified, created, or deleted.
 #[cfg(feature = "local_fs")]
-fn handle_cute_config_change(
-    _: cuteui::ModelHandle<crate::user_config::CuteConfig>,
-    event: &crate::user_config::CuteConfigUpdateEvent,
+fn handle_panel_config_change(
+    _: panelui::ModelHandle<crate::user_config::PanelConfig>,
+    event: &crate::user_config::PanelConfigUpdateEvent,
     ctx: &mut AppContext,
 ) {
-    use crate::user_config::{CuteConfig, CuteConfigUpdateEvent};
+    use crate::user_config::{PanelConfig, PanelConfigUpdateEvent};
 
-    if !matches!(event, CuteConfigUpdateEvent::Settings) {
+    if !matches!(event, PanelConfigUpdateEvent::Settings) {
         return;
     }
-    let prefs = <settings::PublicPreferences as cuteui::SingletonEntity>::as_ref(ctx);
+    let prefs = <settings::PublicPreferences as panelui::SingletonEntity>::as_ref(ctx);
     if let Err(err) = prefs.reload_from_disk() {
         log::warn!("Settings file reload failed: {err}");
-        CuteConfig::handle(ctx).update(ctx, |_, ctx| {
-            ctx.emit(CuteConfigUpdateEvent::SettingsErrors(
+        PanelConfig::handle(ctx).update(ctx, |_, ctx| {
+            ctx.emit(PanelConfigUpdateEvent::SettingsErrors(
                 super::SettingsFileError::FileParseFailed(err.to_string()),
             ));
         });
@@ -240,11 +240,11 @@ fn handle_cute_config_change(
     }
     let failed_keys = settings::SettingsManager::handle(ctx)
         .update(ctx, |manager, ctx| manager.reload_all_public_settings(ctx));
-    CuteConfig::handle(ctx).update(ctx, |_, ctx| {
+    PanelConfig::handle(ctx).update(ctx, |_, ctx| {
         if failed_keys.is_empty() {
-            ctx.emit(CuteConfigUpdateEvent::SettingsErrorsCleared);
+            ctx.emit(PanelConfigUpdateEvent::SettingsErrorsCleared);
         } else {
-            ctx.emit(CuteConfigUpdateEvent::SettingsErrors(
+            ctx.emit(PanelConfigUpdateEvent::SettingsErrors(
                 super::SettingsFileError::InvalidSettings(failed_keys),
             ));
         }
@@ -267,11 +267,11 @@ fn init_platform_native_preferences() -> user_preferences::Model {
                 }
             }
         } else if #[cfg(target_os = "windows")] {
-            let app_id = cute_core::channel::ChannelState::app_id();
+            let app_id = panel_core::channel::ChannelState::app_id();
             Box::new(user_preferences::registry_backed::RegistryBackedPreferences::new(app_id.application_name()))
         } else if #[cfg(target_os = "macos")] {
             Box::new(user_preferences::user_defaults::UserDefaultsPreferencesStorage::new(
-                cute_core::channel::ChannelState::data_domain_if_not_default()
+                panel_core::channel::ChannelState::data_domain_if_not_default()
             ))
         } else if #[cfg(target_family = "wasm")] {
             Box::<user_preferences::local_storage::LocalStoragePreferences>::default()
@@ -306,7 +306,7 @@ pub fn init_public_user_preferences() -> (user_preferences::Model, Option<user_p
         } else if #[cfg(target_family = "wasm")] {
             (Box::<user_preferences::local_storage::LocalStoragePreferences>::default(), None)
         } else {
-            if cute_core::features::FeatureFlag::SettingsFile.is_enabled() {
+            if panel_core::features::FeatureFlag::SettingsFile.is_enabled() {
                 let (prefs, parse_error) =
                     user_preferences::toml_backed::TomlBackedUserPreferences::new(
                         super::user_preferences_toml_file_path(),
@@ -342,7 +342,7 @@ fn needs_settings_file_migration_for_path(ctx: &AppContext, settings_file_path: 
         return false;
     }
 
-    use cute_core::user_preferences::GetUserPreferences as _;
+    use panel_core::user_preferences::GetUserPreferences as _;
 
     ctx.private_user_preferences()
         .read_value(SETTINGS_FILE_MIGRATION_COMPLETE_KEY)
@@ -360,7 +360,7 @@ fn needs_settings_file_migration_for_path(ctx: &AppContext, settings_file_path: 
 /// the in-memory setting, and writes to the TOML file with the correct
 /// hierarchy, `serialize_for_file` transforms, and `max_table_depth`.
 fn migrate_native_settings_to_settings_file(ctx: &mut AppContext) {
-    use cute_core::user_preferences::GetUserPreferences as _;
+    use panel_core::user_preferences::GetUserPreferences as _;
 
     log::info!("Migrating public settings from native store to settings.toml");
 

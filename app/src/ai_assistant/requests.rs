@@ -4,11 +4,11 @@ use std::sync::Arc;
 
 use anyhow::Result;
 use chrono::{OutOfRangeError, Utc};
-use cute_core::user_preferences::GetUserPreferences as _;
-use cuteui::{AppContext, Entity, ModelContext, SingletonEntity};
+use panel_core::user_preferences::GetUserPreferences as _;
+use panelui::{AppContext, Entity, ModelContext, SingletonEntity};
 use futures::stream::AbortHandle;
 
-use super::execution_context::CuteAiExecutionContext;
+use super::execution_context::PanelAiExecutionContext;
 use super::utils::{markdown_segments_from_text, FormattedTranscriptMessage, TranscriptPart};
 use crate::ai::{RequestLimitInfo, RequestUsageInfo};
 use crate::ai_assistant::utils::{AssistantTranscriptPart, TranscriptPartSubType};
@@ -20,7 +20,7 @@ use crate::server::server_api::ServerApi;
 /// Not wiring through Settings for now since this data is only needed by the panel view.
 pub const REQUEST_LIMIT_INFO_CACHE_KEY: &str = "AIAssistantRequestLimitInfo";
 
-/// Tracks the current request status for making Cute AI requests against server.
+/// Tracks the current request status for making Panel AI requests against server.
 pub enum RequestStatus {
     /// There isn't a request in flight right now.
     NotInFlight,
@@ -80,7 +80,7 @@ pub struct Requests {
     /// This list is mutually exclusive from current_transcript.  
     old_transcript_parts: Vec<TranscriptPart>,
 
-    ai_execution_context: Option<CuteAiExecutionContext>,
+    ai_execution_context: Option<PanelAiExecutionContext>,
 }
 
 impl Entity for Requests {
@@ -140,7 +140,7 @@ impl Requests {
 
     pub fn update_ai_execution_context(
         &mut self,
-        ai_execution_context: Option<CuteAiExecutionContext>,
+        ai_execution_context: Option<PanelAiExecutionContext>,
     ) {
         self.ai_execution_context = ai_execution_context;
     }
@@ -162,7 +162,7 @@ impl Requests {
         }
     }
 
-    /// Starts a Cute AI request against the server with the given request prompt.
+    /// Starts a Panel AI request against the server with the given request prompt.
     pub fn issue_request(&mut self, request: String, ctx: &mut ModelContext<Self>) {
         let server_api = self.server_api.clone();
         let raw_request = request.trim();

@@ -1,19 +1,19 @@
 use std::sync::Arc;
 
-use cuteui::elements::{
+use panelui::elements::{
     Align, ConstrainedBox, Container, Flex, Highlight, ParentElement, Shrinkable, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::keymap::{DescriptionContext, Keystroke};
-use cuteui::ui_components::components::UiComponent;
-use cuteui::{AppContext, Element, SingletonEntity};
+use panelui::fonts::{Properties, Weight};
+use panelui::keymap::{DescriptionContext, Keystroke};
+use panelui::ui_components::components::UiComponent;
+use panelui::{AppContext, Element, SingletonEntity};
 use fuzzy_match::FuzzyMatchResult;
 use ordered_float::OrderedFloat;
 use pathfinder_color::ColorU;
 
 use crate::appearance::Appearance;
 use crate::features::FeatureFlag;
-use crate::local_storage_types::cloud_object_styling::cute_drive_icon_color;
+use crate::local_storage_types::cloud_object_styling::panel_drive_icon_color;
 use crate::local_storage_types::DriveObjectType;
 use crate::search::command_palette::mixer::CommandPaletteItemAction;
 use crate::search::command_palette::render_util::{
@@ -182,7 +182,7 @@ impl SearchItemIcon for BindingGroup {
     fn icon(&self) -> Icon {
         match self {
             Self::Settings => Icon::Gear,
-            Self::CuteAi => {
+            Self::PanelAi => {
                 if !FeatureFlag::AgentMode.is_enabled() {
                     Icon::AiAssistant
                 } else {
@@ -212,12 +212,12 @@ impl SearchItemIcon for BindingGroup {
             | Self::Folders
             | Self::Terminal
             | Self::Notifications => appearance.theme().foreground().into_solid(),
-            Self::CuteAi if !FeatureFlag::AgentMode.is_enabled() => {
-                ColorU::from_u32(colors::CUTE_AI)
+            Self::PanelAi if !FeatureFlag::AgentMode.is_enabled() => {
+                ColorU::from_u32(colors::PANEL_AI)
             }
-            Self::CuteAi => appearance.theme().foreground().into_solid(),
-            Self::Workflow => cute_drive_icon_color(appearance, DriveObjectType::Workflow).into(),
-            Self::Notebooks => cute_drive_icon_color(
+            Self::PanelAi => appearance.theme().foreground().into_solid(),
+            Self::Workflow => panel_drive_icon_color(appearance, DriveObjectType::Workflow).into(),
+            Self::Notebooks => panel_drive_icon_color(
                 appearance,
                 DriveObjectType::Notebook {
                     is_ai_document: false,
@@ -225,7 +225,7 @@ impl SearchItemIcon for BindingGroup {
             )
             .into(),
             Self::EnvVarCollection => {
-                cute_drive_icon_color(appearance, DriveObjectType::EnvVarCollection).into()
+                panel_drive_icon_color(appearance, DriveObjectType::EnvVarCollection).into()
             }
         }
     }

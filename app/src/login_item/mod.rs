@@ -1,4 +1,4 @@
-//! Login-item registration — makes Cute start automatically when the user
+//! Login-item registration — makes Panel start automatically when the user
 //! signs in to their OS.
 //!
 //! The user-facing toggle and "already registered" bookkeeping live on
@@ -12,25 +12,25 @@ mod macos;
 mod windows;
 
 #[cfg(any(target_os = "macos", target_os = "windows"))]
-use cute_core::channel::ChannelState;
+use panel_core::channel::ChannelState;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
-use cuteui::AppContext;
+use panelui::AppContext;
 
-/// Reconciles whether Cute is registered to launch at login with the user's
+/// Reconciles whether Panel is registered to launch at login with the user's
 /// current preference.
 ///
 /// Respects the existing `app_added_as_login_item` bookkeeping so a user who
-/// removed Cute from their OS's startup UI isn't silently re-added — the
+/// removed Panel from their OS's startup UI isn't silently re-added — the
 /// platform backends only run the registration flow when the setting was
 /// explicitly re-toggled.
 ///
-/// Skipped entirely when the `CUTE_INTEGRATION` env var is set, so integration
+/// Skipped entirely when the `PANEL_INTEGRATION` env var is set, so integration
 /// tests never touch the user's real login items / registry. Also skipped for
 /// non-release-bundle builds (e.g. `cargo run`), so developer machines don't
-/// auto-launch `target/debug/{cute,opencute,...}` at sign-in.
+/// auto-launch `target/debug/{panel,openpanel,...}` at sign-in.
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub fn maybe_register_app_as_login_item(ctx: &mut AppContext) {
-    if std::env::var("CUTE_INTEGRATION").is_ok() {
+    if std::env::var("PANEL_INTEGRATION").is_ok() {
         log::debug!("Not registering as a login item in integration tests");
         return;
     }

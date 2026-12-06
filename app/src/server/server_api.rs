@@ -11,9 +11,9 @@ use std::time::Duration;
 use ai::AIClient;
 use anyhow::{anyhow, Context, Result};
 use auth::{AuthClient, AMBIENT_WORKLOAD_TOKEN_HEADER, CLOUD_AGENT_ID_HEADER};
-use cute_core::errors::{register_error, AnyhowErrorExt, ErrorExt};
-use cuteui::r#async::BoxFuture;
-use cuteui::{Entity, ModelContext, SingletonEntity};
+use panel_core::errors::{register_error, AnyhowErrorExt, ErrorExt};
+use panelui::r#async::BoxFuture;
+use panelui::{Entity, ModelContext, SingletonEntity};
 use parking_lot::{Mutex, RwLock};
 use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
@@ -26,19 +26,19 @@ use crate::auth::credentials::Credentials;
 use crate::server::graphql::default_request_options;
 use crate::ChannelState;
 
-/// We use a special error code header `X-Cute-Error-Code` to allow the server to send
+/// We use a special error code header `X-Panel-Error-Code` to allow the server to send
 /// more specific error code information, so that the client can discern between different
 /// errors with the same error code.
 /// See errors/http_error_codes.go on the server for possible values.
-const CUTE_ERROR_CODE_HEADER: &str = "X-Cute-Error-Code";
+const PANEL_ERROR_CODE_HEADER: &str = "X-Panel-Error-Code";
 
 /// An error indicating the user is out of credits. The server sends 429s to communicate this
 /// state, but if Cloud Run is overloaded, it can also send 429s that aren't credit-related.
 /// So we use this to distinguish between the two cases.
-const CUTE_ERROR_CODE_OUT_OF_CREDITS: &str = "OUT_OF_CREDITS";
+const PANEL_ERROR_CODE_OUT_OF_CREDITS: &str = "OUT_OF_CREDITS";
 
 /// Error code indicating the user has reached their cloud agent concurrency limit.
-const CUTE_ERROR_CODE_AT_CAPACITY: &str = "AT_CLOUD_AGENT_CAPACITY";
+const PANEL_ERROR_CODE_AT_CAPACITY: &str = "AT_CLOUD_AGENT_CAPACITY";
 
 /// Header used to communicate the source of an agent run (e.g. "CLI", "GITHUB_ACTION").
 pub(crate) const AGENT_SOURCE_HEADER: &str = "X-Oz-Api-Source";
@@ -51,7 +51,7 @@ pub const EVAL_USER_ID_HEADER: &str = "X-Eval-User-ID";
 /// DO NOT REMOVE OR CHANGE THESE USERS!
 ///
 /// Keep this list in sync with `script/populate_agent_mode_eval_user.sql`
-/// in cute-server. Those rows need to exist in the DB so the authz user loader
+/// in panel-server. Those rows need to exist in the DB so the authz user loader
 /// can resolve these IDs during task creation; otherwise the server will 500
 /// on every eval request with a nil-deref in `UserIDFromUser`.
 #[cfg(feature = "agent_mode_evals")]
@@ -160,7 +160,7 @@ impl AIApiError {
         headers: &::http::HeaderMap,
         body: Option<String>,
     ) -> Self {
-        // For HTTP 429 errors, check the X-Cute-Error-Code header to distinguish
+        // For HTTP 429 errors, check the X-Panel-Error-Code header to distinguish
         // between out-of-credits and server-overload.
         if err.status() == Some(http::StatusCode::TOO_MANY_REQUESTS) {
             return Self::error_for_429(headers, body);
@@ -198,12 +198,12 @@ impl AIApiError {
         AIApiError::Transport(err)
     }
 
-    /// Returns the appropriate error for a 429 response by checking the X-Cute-Error-Code header.
+    /// Returns the appropriate error for a 429 response by checking the X-Panel-Error-Code header.
     fn error_for_429(headers: &::http::HeaderMap, body: Option<String>) -> Self {
         if headers
-            .get(CUTE_ERROR_CODE_HEADER)
+            .get(PANEL_ERROR_CODE_HEADER)
             .and_then(|v| v.to_str().ok())
-            == Some(CUTE_ERROR_CODE_OUT_OF_CREDITS)
+            == Some(PANEL_ERROR_CODE_OUT_OF_CREDITS)
         {
             let user_display_message = body
                 .and_then(|body| serde_json::from_str::<OutOfCreditsResponse>(&body).ok())
@@ -275,7 +275,7 @@ impl fmt::Debug for ServerApiEvent {
     }
 }
 
-/// An API wrapper struct with methods to requests to cute-server.
+/// An API wrapper struct with methods to requests to panel-server.
 ///
 /// Prefer NOT adding new methods directly on this struct; instead, add to one of the existing
 /// client trait objects, or create your own. This helps keep `ServerApi` from being overloaded
@@ -285,7 +285,7 @@ pub struct ServerApi {
     auth_state: Arc<AuthState>,
     event_sender: async_channel::Sender<ServerApiEvent>,
     /// Cached ambient workload token for requests from ambient agents.
-    ambient_workload_token: Arc<Mutex<Option<cute_isolation_platform::WorkloadToken>>>,
+    ambient_workload_token: Arc<Mutex<Option<panel_isolation_platform::WorkloadToken>>>,
     /// The ambient agent task ID for requests from cloud agents.
     ambient_agent_task_id: Arc<RwLock<Option<AmbientAgentTaskId>>>,
     /// The source of agent runs (e.g. CLI, GitHub Action). Set once at startup and immutable.
@@ -440,7 +440,7 @@ impl ServerApi {
         }
     }
 
-    pub fn send_graphql_request<'a, QF, O: cute_graphql::client::Operation<QF> + Send + 'a>(
+    pub fn send_graphql_request<'a, QF, O: panel_graphql::client::Operation<QF> + Send + 'a>(
         &'a self,
         operation: O,
         timeout: Option<Duration>,
@@ -474,7 +474,7 @@ impl ServerApi {
                 headers.insert(name.to_string(), value);
             }
 
-            let options = cute_graphql::client::RequestOptions {
+            let options = panel_graphql::client::RequestOptions {
                 auth_token: auth_token.bearer_token(),
                 timeout,
                 headers,
@@ -501,7 +501,7 @@ impl ServerApi {
                     full: ("graphql response for {:?} had errors {:?}", operation_name, errors)
                 );
 
-                // "User not in context: Not found" comes from cute-server as an error when attempting
+                // "User not in context: Not found" comes from panel-server as an error when attempting
                 // to get a required user for some gql field. If we see that, since we have already
                 // successfully refreshed the user's access token earlier in this function, we know
                 // that this error is the result of the user's account being disabled/deleted.
@@ -565,7 +565,7 @@ impl ServerApi {
     /// items until the connection closes or an error occurs. The caller is
     /// responsible for reading the stream and handling reconnection.
     ///
-    /// The stream is served by cute-server-rtc (not the main cute-server pool),
+    /// The stream is served by panel-server-rtc (not the main panel-server pool),
     /// so the URL is built from `ChannelState::rtc_http_url()` rather than
     /// `server_root_url()`.
     pub async fn stream_agent_events(
@@ -658,14 +658,14 @@ impl ServerApi {
         let status = response.status();
         let is_at_capacity = response
             .headers()
-            .get(CUTE_ERROR_CODE_HEADER)
+            .get(PANEL_ERROR_CODE_HEADER)
             .and_then(|v| v.to_str().ok())
-            == Some(CUTE_ERROR_CODE_AT_CAPACITY);
+            == Some(PANEL_ERROR_CODE_AT_CAPACITY);
         let is_out_of_credits = response
             .headers()
-            .get(CUTE_ERROR_CODE_HEADER)
+            .get(PANEL_ERROR_CODE_HEADER)
             .and_then(|v| v.to_str().ok())
-            == Some(CUTE_ERROR_CODE_OUT_OF_CREDITS);
+            == Some(PANEL_ERROR_CODE_OUT_OF_CREDITS);
 
         let response_text = response.text().await.unwrap_or_default();
 
@@ -716,7 +716,7 @@ impl ServerApiProvider {
             move |_, event, ctx| {
                 match event {
                     ServerApiEvent::UserAccountDisabled => {
-                        // Cute: 本地版始终已登录，不再执行登出操作。
+                        // Panel: 本地版始终已登录，不再执行登出操作。
                         // 原代码: ctx.dispatch_global_action("app:log_out", ());
                         log::warn!(
                             "UserAccountDisabled event received but ignored in local-only mode"
@@ -766,7 +766,7 @@ impl ServerApiProvider {
     }
 
     /// Returns the shared HTTP client. This client is wired into network logging
-    /// and includes standard Cute request headers.
+    /// and includes standard Panel request headers.
     pub fn get_http_client(&self) -> Arc<http_client::Client> {
         self.server_api.client.clone()
     }
@@ -840,7 +840,7 @@ mod tests {
         }
     }
 
-    impl cute_graphql::client::Operation<()> for FakeGraphqlOperation {
+    impl panel_graphql::client::Operation<()> for FakeGraphqlOperation {
         fn operation_name(&self) -> Option<Cow<'_, str>> {
             Some(Cow::Borrowed("FakeGraphqlOperation"))
         }
@@ -848,7 +848,7 @@ mod tests {
         fn send_request(
             self,
             _client: Arc<http_client::Client>,
-            options: cute_graphql::client::RequestOptions,
+            options: panel_graphql::client::RequestOptions,
         ) -> Pin<
             Box<
                 dyn Future<Output = std::result::Result<GraphQlResponse<()>, GraphQLError>>

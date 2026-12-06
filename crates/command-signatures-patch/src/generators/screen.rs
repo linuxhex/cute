@@ -1,4 +1,5 @@
-use cute_completion_metadata::{
+use lazy_static::lazy_static;
+use panel_completion_metadata::{
     CommandBuilder, CommandSignatureGenerators, Generator, GeneratorResultsCollector, Suggestion,
 };
 use lazy_static::lazy_static;

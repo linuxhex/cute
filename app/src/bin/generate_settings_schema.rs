@@ -1,4 +1,4 @@
-//! Generates a JSON Schema file describing Cute's user-facing settings.
+//! Generates a JSON Schema file describing Panel's user-facing settings.
 //!
 //! Usage:
 //! ```
@@ -8,7 +8,7 @@
 use std::collections::HashSet;
 use std::io::Write;
 
-use cute_core::features::{FeatureFlag, DEBUG_FLAGS, DOGFOOD_FLAGS, PREVIEW_FLAGS, RELEASE_FLAGS};
+use panel_core::features::{FeatureFlag, DEBUG_FLAGS, DOGFOOD_FLAGS, PREVIEW_FLAGS, RELEASE_FLAGS};
 use schemars::SchemaGenerator;
 use serde_json::{Map, Value};
 use settings::schema::SettingSchemaEntry;
@@ -17,11 +17,11 @@ use settings::schema::SettingSchemaEntry;
 /// dependency tree are linked into the binary.
 ///
 /// Binary targets only link crate code that is transitively referenced.
-/// Without an explicit reference to the `cute` library, the linker will
+/// Without an explicit reference to the `panel` library, the linker will
 /// not include most of the app's object files and the `inventory`
 /// submissions they contain.
 fn ensure_settings_linked() {
-    let _ = std::hint::black_box(cute::settings::RESTORE_SESSION);
+    let _ = std::hint::black_box(panel::settings::RESTORE_SESSION);
 }
 
 /// Recursively strips `minimum`, `maximum`, and `format` from integer and

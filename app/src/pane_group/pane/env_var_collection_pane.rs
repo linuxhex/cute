@@ -1,5 +1,5 @@
 use anyhow::Context;
-use cuteui::{AppContext, ModelHandle, SingletonEntity, ViewContext, ViewHandle};
+use panelui::{AppContext, ModelHandle, SingletonEntity, ViewContext, ViewHandle};
 
 use super::view::PaneView;
 use super::{

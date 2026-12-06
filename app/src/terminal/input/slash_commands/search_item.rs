@@ -1,9 +1,9 @@
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::theme::Fill;
-use cuteui::elements::{Expanded, Highlight, Icon, ParentElement, Shrinkable};
-use cuteui::fonts::{Properties, Weight};
-use cuteui::prelude::{ConstrainedBox, Container, CrossAxisAlignment, Empty, Flex, Text};
-use cuteui::{AppContext, Element, SingletonEntity};
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::theme::Fill;
+use panelui::elements::{Expanded, Highlight, Icon, ParentElement, Shrinkable};
+use panelui::fonts::{Properties, Weight};
+use panelui::prelude::{ConstrainedBox, Container, CrossAxisAlignment, Empty, Flex, Text};
+use panelui::{AppContext, Element, SingletonEntity};
 use ordered_float::OrderedFloat;
 
 use super::{AcceptSlashCommandOrSavedPrompt, InlineItem};

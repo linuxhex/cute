@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
-use cuteui::assets::asset_cache::{AssetCache, AssetSource, AssetState};
-use cuteui::image_cache::ImageType;
-use cuteui::keymap::{FixedBinding, Keystroke};
-use cuteui::prelude::*;
-use cuteui::{AppContext, BlurContext, Element, Entity, SingletonEntity, View, ViewContext};
+use panelui::assets::asset_cache::{AssetCache, AssetSource, AssetState};
+use panelui::image_cache::ImageType;
+use panelui::keymap::{FixedBinding, Keystroke};
+use panelui::prelude::*;
+use panelui::{AppContext, BlurContext, Element, Entity, SingletonEntity, View, ViewContext};
 pub use lightbox::LightboxImage;
 use pathfinder_geometry::vector::Vector2F;
 use ui_components::{lightbox, Component as _};
@@ -12,7 +12,7 @@ use ui_components::{lightbox, Component as _};
 use crate::appearance::Appearance;
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
     let view_id = id!(LightboxView::ui_name());
     app.register_fixed_bindings([
         FixedBinding::new("escape", LightboxViewAction::Dismiss, view_id.clone()),

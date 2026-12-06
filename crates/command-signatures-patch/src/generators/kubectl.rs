@@ -1,4 +1,6 @@
-use cute_completion_metadata::{
+use itertools::Itertools;
+use lazy_static::lazy_static;
+use panel_completion_metadata::{
     CommandBuilder, CommandSignatureGenerators, Generator, GeneratorResults,
     GeneratorResultsCollector, IconType, Suggestion,
 };
@@ -269,7 +271,7 @@ pub fn generator() -> CommandSignatureGenerators {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cute_completion_metadata::Shell;
+    use panel_completion_metadata::Shell;
 
     #[test]
     fn test_kubeconfig_from_flag_in_tokens() {

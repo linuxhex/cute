@@ -1,6 +1,6 @@
 use ai::skills::SkillReference;
-use cuteui::elements::ChildView;
-use cuteui::{Element, Entity, EntityId, ModelHandle, View, ViewContext, ViewHandle};
+use panelui::elements::ChildView;
+use panelui::{Element, Entity, EntityId, ModelHandle, View, ViewContext, ViewHandle};
 
 use crate::ai::blocklist::agent_view::AgentViewController;
 use crate::search::data_source::Query;
@@ -155,7 +155,7 @@ impl View for InlineSkillSelectorView {
         "InlineSkillSelectorView"
     }
 
-    fn render(&self, _app: &cuteui::AppContext) -> Box<dyn Element> {
+    fn render(&self, _app: &panelui::AppContext) -> Box<dyn Element> {
         ChildView::new(&self.menu_view).finish()
     }
 }

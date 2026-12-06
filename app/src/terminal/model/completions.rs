@@ -1,4 +1,4 @@
-use cute_completer::completer::{Match, MatchedSuggestion, Suggestion, SuggestionType};
+use panel_completer::completer::{Match, MatchedSuggestion, Suggestion, SuggestionType};
 
 /// The completions data coming from the shell.
 ///

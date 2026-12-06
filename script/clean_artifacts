@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# clean_artifacts — manage cute's local build artifacts and caches.
+# clean_artifacts — manage panel's local build artifacts and caches.
 #
 # Problem this solves: target/ grows unbounded (measured 121GB on a dev
 # machine: 76G debug/deps, 31G debug/incremental, 9.2G release/deps). There
@@ -37,7 +37,7 @@ usage() {
   cat <<EOF
 Usage: $(basename "$0") [OPTIONS]
 
-Manage cute's local build artifacts (target/).
+Manage panel's local build artifacts (target/).
 
 Options:
   --apply            Actually delete (default: dry-run report only)
@@ -96,7 +96,7 @@ run_rm() {
   fi
 }
 
-echo "=== cute artifact cleanup ($([[ $APPLY -eq 1 ]] && echo 'APPLY' || echo 'DRY-RUN')) ==="
+echo "=== panel artifact cleanup ($([[ $APPLY -eq 1 ]] && echo 'APPLY' || echo 'DRY-RUN')) ==="
 echo "workspace: $WORKSPACE_ROOT"
 echo "target size: $(size_of target)"
 echo ""

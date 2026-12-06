@@ -1,7 +1,7 @@
 use std::ops::Range;
 
-use cuteui::text::TextBuffer;
 use string_offset::CharOffset;
+use panelui::text::TextBuffer;
 
 use crate::{find_next_paragraph_end, find_previous_paragraph_start};
 

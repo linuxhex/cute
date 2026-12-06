@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use cuteui::keymap::Keystroke;
+use panelui::keymap::Keystroke;
 use regex::Regex;
 
 use crate::terminal::model::escape_sequences::C0;

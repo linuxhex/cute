@@ -1,8 +1,8 @@
 use std::fmt::Debug;
 use std::path::PathBuf;
 
-use cuteui::elements::{ConstrainedBox, Container, Icon};
-use cuteui::{AppContext, Element};
+use panelui::elements::{ConstrainedBox, Container, Icon};
+use panelui::{AppContext, Element};
 use fuzzy_match::FuzzyMatchResult;
 use ordered_float::OrderedFloat;
 

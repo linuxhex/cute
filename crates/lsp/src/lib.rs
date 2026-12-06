@@ -53,10 +53,10 @@ impl std::fmt::Display for LspServerLogLevel {
 use std::sync::Arc;
 
 use anyhow::Result;
-use cuteui::r#async::executor::Background;
-use cuteui::AppContext;
 #[cfg(not(target_arch = "wasm32"))]
 use simple_logger::SimpleLogger;
+use panelui::r#async::executor::Background;
+use panelui::AppContext;
 
 pub struct LspServiceInitializationResult {
     pub service: LspService,

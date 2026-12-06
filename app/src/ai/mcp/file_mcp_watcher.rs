@@ -5,8 +5,8 @@ use std::pin::Pin;
 use std::sync::LazyLock;
 
 use async_channel::Sender;
-use cute_core::safe_warn;
-use cuteui::{Entity, ModelContext, ModelHandle, SingletonEntity};
+use panel_core::safe_warn;
+use panelui::{Entity, ModelContext, ModelHandle, SingletonEntity};
 use futures::Future;
 use regex::Regex;
 use repo_metadata::repositories::{
@@ -19,8 +19,8 @@ use watcher::HomeDirectoryWatcherEvent;
 
 use crate::ai::mcp::parsing::normalize_codex_toml_to_json;
 use crate::ai::mcp::{home_config_file_path, MCPProvider, ParsedTemplatableMCPServerResult};
-use crate::cute_managed_paths_watcher::{
-    cute_managed_mcp_config_path, CuteManagedPathsWatcher, CuteManagedPathsWatcherEvent,
+use crate::panel_managed_paths_watcher::{
+    panel_managed_mcp_config_path, PanelManagedPathsWatcher, PanelManagedPathsWatcherEvent,
 };
 use crate::HomeDirectoryWatcher;
 
@@ -28,13 +28,13 @@ static ENV_VAR_REGEX: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\$\{([^}]+)\}").expect("Regex is valid"));
 
 /// Matches home config paths that are exactly one directory deep (e.g. `.codex/config.toml`,
-/// `.cute/.mcp.json`), capturing the parent directory component.
+/// `.panel/.mcp.json`), capturing the parent directory component.
 static HOME_SUBDIR_REGEX: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^([^/]+)/[^/]+$").expect("Regex is valid"));
 
 /// Returns the subdirectory under the home directory that needs its own [`DirectoryWatcher`],
 /// inferred from the provider's home config path. Matches paths that are exactly one directory
-/// deep (e.g. `.codex/config.toml` → `.codex`, `.cute/.mcp.json` → `.cute`). Returns `None`
+/// deep (e.g. `.codex/config.toml` → `.codex`, `.panel/.mcp.json` → `.panel`). Returns `None`
 /// when the config file lives directly in the home dir (e.g. `.claude.json`) and is already
 /// covered by `HomeDirectoryWatcher`.
 fn home_subdir_to_watch(provider: MCPProvider) -> Option<PathBuf> {
@@ -172,23 +172,23 @@ impl FileMCPWatcher {
         ctx.subscribe_to_model(&HomeDirectoryWatcher::handle(ctx), |me, event, ctx| {
             me.handle_home_directory_watcher_event(event, ctx);
         });
-        ctx.subscribe_to_model(&CuteManagedPathsWatcher::handle(ctx), |me, event, ctx| {
-            me.handle_cute_managed_paths_event(event, ctx);
+        ctx.subscribe_to_model(&PanelManagedPathsWatcher::handle(ctx), |me, event, ctx| {
+            me.handle_panel_managed_paths_event(event, ctx);
         });
 
         let mut home_provider_watchers = HashMap::new();
-        if let Some(mcp_config_path) = cute_managed_mcp_config_path() {
+        if let Some(mcp_config_path) = panel_managed_mcp_config_path() {
             Self::spawn_config_parse(
                 mcp_config_path.config_path,
                 mcp_config_path.root_path,
-                MCPProvider::Cute,
+                MCPProvider::Panel,
                 ctx,
             );
         }
 
         if let Some(home_dir) = dirs::home_dir() {
             for provider in MCPProvider::iter() {
-                if provider == MCPProvider::Cute {
+                if provider == MCPProvider::Panel {
                     continue;
                 }
                 match home_subdir_to_watch(provider) {
@@ -285,7 +285,7 @@ impl FileMCPWatcher {
         }
 
         let Ok(std_path) =
-            cute_util::standardized_path::StandardizedPath::from_local_canonicalized(subdir_path)
+            panel_util::standardized_path::StandardizedPath::from_local_canonicalized(subdir_path)
         else {
             return;
         };
@@ -346,7 +346,7 @@ impl FileMCPWatcher {
         };
 
         for provider in MCPProvider::iter() {
-            if provider == MCPProvider::Cute {
+            if provider == MCPProvider::Panel {
                 continue;
             }
             match home_subdir_to_watch(provider) {
@@ -415,13 +415,13 @@ impl FileMCPWatcher {
         }
     }
 
-    fn handle_cute_managed_paths_event(
+    fn handle_panel_managed_paths_event(
         &mut self,
-        event: &CuteManagedPathsWatcherEvent,
+        event: &PanelManagedPathsWatcherEvent,
         ctx: &mut ModelContext<Self>,
     ) {
-        let CuteManagedPathsWatcherEvent::FilesChanged(update) = event;
-        let Some(mcp_config_path) = cute_managed_mcp_config_path() else {
+        let PanelManagedPathsWatcherEvent::FilesChanged(update) = event;
+        let Some(mcp_config_path) = panel_managed_mcp_config_path() else {
             return;
         };
         let config_path = mcp_config_path.config_path;
@@ -439,7 +439,7 @@ impl FileMCPWatcher {
             || update.moved.keys().any(|target| target.path == config_path);
         self.handle_single_config_update(
             mcp_config_path.root_path,
-            MCPProvider::Cute,
+            MCPProvider::Panel,
             config_path,
             was_deleted,
             was_added,
@@ -678,7 +678,7 @@ async fn parse_mcp_config_file(
                 return vec![];
             }
         },
-        MCPProvider::Claude | MCPProvider::Cute | MCPProvider::Agents => file_contents,
+        MCPProvider::Claude | MCPProvider::Panel | MCPProvider::Agents => file_contents,
     };
 
     let resolved_contents = match substitute_env_vars(&json) {

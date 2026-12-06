@@ -3,8 +3,8 @@ use comfy_table::presets::UTF8_FULL;
 use comfy_table::{Cell, Table};
 use serde::Serialize;
 use serde_json::{Map, Value};
-use cute_cli::agent::OutputFormat;
-use cute_graphql::queries::get_simple_integrations::{
+use panel_cli::agent::OutputFormat;
+use panel_graphql::queries::get_simple_integrations::{
     ListedSimpleIntegrationConfig, SimpleIntegration, SimpleIntegrationConnectionStatus,
     SimpleIntegrationsOutput,
 };
@@ -112,13 +112,13 @@ fn format_mcp_server_display(name: &str, config: &Value) -> String {
         return format!("{name}: {command} {}", args.join(" "));
     }
 
-    if let Some(cute_id) = obj
-        .get("cute_id")
+    if let Some(panel_id) = obj
+        .get("panel_id")
         .and_then(Value::as_str)
         .map(str::trim)
         .filter(|s| !s.is_empty())
     {
-        return format!("{name}: cute_id={cute_id}");
+        return format!("{name}: panel_id={panel_id}");
     }
 
     name.to_string()

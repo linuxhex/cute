@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use cuteui::{AppContext, SingletonEntity, ViewContext, WindowId};
+use panelui::{AppContext, SingletonEntity, ViewContext, WindowId};
 
 use super::Workspace;
 use crate::terminal::available_shells::AvailableShell;

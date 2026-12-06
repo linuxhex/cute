@@ -1,5 +1,5 @@
 // The code in this file is adapted from the alacritty_terminal crate under the
-// Apache license; see: crates/cute_terminal/src/model/LICENSE-ALACRITTY.
+// Apache license; see: crates/panel_terminal/src/model/LICENSE-ALACRITTY.
 
 //! A specialized 2D grid implementation optimized for use in a terminal.
 
@@ -8,7 +8,7 @@ mod resize;
 use std::cmp::min;
 use std::ops::{Index, IndexMut, Range};
 
-pub use cute_terminal::model::grid::Dimensions;
+pub use panel_terminal::model::grid::Dimensions;
 use serde::{Deserialize, Serialize};
 
 use crate::features::FeatureFlag;

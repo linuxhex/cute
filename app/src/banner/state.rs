@@ -1,4 +1,4 @@
-use cuteui::Entity;
+use panelui::Entity;
 use serde::{Deserialize, Serialize};
 
 #[derive(

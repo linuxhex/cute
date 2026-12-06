@@ -3,11 +3,11 @@ use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
 
-use cute_core::features::FeatureFlag;
-use cute_graphql::managed_secrets::ManagedSecret;
-use cute_graphql::queries::task_secrets::ManagedSecretValue as GqlManagedSecretValue;
-use cuteui::{Entity, SingletonEntity};
 use vec1::vec1;
+use panel_core::features::FeatureFlag;
+use panel_graphql::managed_secrets::ManagedSecret;
+use panel_graphql::queries::task_secrets::ManagedSecretValue as GqlManagedSecretValue;
+use panelui::{Entity, SingletonEntity};
 
 use crate::ManagedSecretValue;
 use crate::client::{
@@ -17,7 +17,7 @@ use crate::client::{
 use crate::envelope::UploadKey;
 use crate::gcp::{self, GcpWorkloadIdentityFederationError, GcpWorkloadIdentityFederationToken};
 
-/// Singleton model for working with Cute-managed secrets.
+/// Singleton model for working with Panel-managed secrets.
 pub struct ManagedSecretManager {
     client: Arc<dyn ManagedSecretsClient>,
     actor_provider: Arc<dyn ActorProvider>,
@@ -49,7 +49,7 @@ impl ManagedSecretManager {
         let client = self.client.clone();
         let actor_provider = self.actor_provider.clone();
         async move {
-            if !FeatureFlag::CuteManagedSecrets.is_enabled() {
+            if !FeatureFlag::PanelManagedSecrets.is_enabled() {
                 return Err(anyhow::anyhow!("This feature is not enabled"));
             }
             // We retrieve all upload keys on demand. These should potentially be fetched and stored
@@ -91,7 +91,7 @@ impl ManagedSecretManager {
     ) -> impl Future<Output = anyhow::Result<()>> + use<> {
         let client = self.client.clone();
         async move {
-            if !FeatureFlag::CuteManagedSecrets.is_enabled() {
+            if !FeatureFlag::PanelManagedSecrets.is_enabled() {
                 return Err(anyhow::anyhow!("This feature is not enabled"));
             }
 
@@ -110,7 +110,7 @@ impl ManagedSecretManager {
         let client = self.client.clone();
         let actor_provider = self.actor_provider.clone();
         async move {
-            if !FeatureFlag::CuteManagedSecrets.is_enabled() {
+            if !FeatureFlag::PanelManagedSecrets.is_enabled() {
                 return Err(anyhow::anyhow!("This feature is not enabled"));
             }
 
@@ -154,7 +154,7 @@ impl ManagedSecretManager {
         }
     }
 
-    /// Get Cute-managed secrets scoped to the currently-executing task.
+    /// Get Panel-managed secrets scoped to the currently-executing task.
     ///
     /// This will fail if not in an ambient agent.
     pub fn get_task_secrets(
@@ -165,7 +165,7 @@ impl ManagedSecretManager {
         async move {
             // We only need the workload token for the duration of the request.
             let workload_token =
-                cute_isolation_platform::issue_workload_token(Some(Duration::from_mins(5))).await?;
+                panel_isolation_platform::issue_workload_token(Some(Duration::from_mins(5))).await?;
             let gql_secrets = client
                 .get_task_secrets(task_id, workload_token.token)
                 .await?;

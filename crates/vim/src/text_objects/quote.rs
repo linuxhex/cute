@@ -3,6 +3,7 @@ use std::ops::Range;
 use cuteui::text::TextBuffer;
 use itertools::Itertools;
 use string_offset::CharOffset;
+use panelui::text::TextBuffer;
 
 use crate::vim::QuoteType;
 

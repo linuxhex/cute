@@ -1,6 +1,6 @@
 # Markdown ToC Manual Test
 
-Use this file in a Cute notebook to verify fragment link navigation.
+Use this file in a Panel notebook to verify fragment link navigation.
 
 ## Table of contents
 

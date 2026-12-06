@@ -1,9 +1,9 @@
 use std::collections::{HashMap, HashSet};
 
 use anyhow::Error;
-use cute_core::define_settings_group;
-use cute_core::settings::{RespectUserSyncSetting, Setting, SupportedPlatforms, SyncToCloud};
-use cuteui::{AppContext, ModelContext, SingletonEntity};
+use panel_core::define_settings_group;
+use panel_core::settings::{RespectUserSyncSetting, Setting, SupportedPlatforms, SyncToCloud};
+use panelui::{AppContext, ModelContext, SingletonEntity};
 use serde::{Deserialize, Serialize};
 use settings_value::SettingsValue;
 

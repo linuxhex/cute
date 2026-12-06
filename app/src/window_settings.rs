@@ -1,4 +1,4 @@
-use cuteui::{AppContext, WindowId};
+use panelui::{AppContext, WindowId};
 use settings::macros::define_settings_group;
 use settings::{RespectUserSyncSetting, SupportedPlatforms, SyncToCloud};
 
@@ -104,7 +104,7 @@ define_settings_group!(WindowSettings, settings: [
 /// settings each frame, so it has to be pushed out explicitly — both when the
 /// user toggles the setting and when a new window is created.
 ///
-/// Windows created with a non-default [`cuteui::platform::WindowStyle`] (the
+/// Windows created with a non-default [`panelui::platform::WindowStyle`] (the
 /// quake-mode panel, drag previews) ignore this; see
 /// `platform::Window::set_always_on_top`.
 pub fn apply_always_on_top_to_all_windows(always_on_top: bool, ctx: &AppContext) {

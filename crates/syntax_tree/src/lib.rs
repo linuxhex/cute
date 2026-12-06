@@ -4,14 +4,6 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use arborium::tree_sitter::{InputEdit, Parser, Tree};
-use cute_editor::content::buffer::{Buffer, BufferSnapshot};
-use cute_editor::content::edit::PreciseDelta;
-use cute_editor::content::text::IndentUnit;
-use cute_editor::content::version::BufferVersion;
-use cute_editor::decoration::DecorationLayer;
-use cuteui::color::ColorU;
-use cuteui::text::point::Point;
-use cuteui::{AppContext, Entity, ModelContext, WeakModelHandle};
 use futures::stream::AbortHandle;
 use languages::Language;
 use parking_lot::Mutex;
@@ -20,6 +12,14 @@ pub use queries::highlight_query::{ColorMap, TextSlice};
 use queries::indent_query::{indentation_delta, IndentDelta};
 use rangemap::{RangeMap, RangeSet};
 use string_offset::{ByteOffset, CharOffset};
+use panel_editor::content::buffer::{Buffer, BufferSnapshot};
+use panel_editor::content::edit::PreciseDelta;
+use panel_editor::content::text::IndentUnit;
+use panel_editor::content::version::BufferVersion;
+use panel_editor::decoration::DecorationLayer;
+use panelui::color::ColorU;
+use panelui::text::point::Point;
+use panelui::{AppContext, Entity, ModelContext, WeakModelHandle};
 
 const MAX_SYNTAX_TREES: usize = 3;
 

@@ -1,5 +1,5 @@
 <p align="center">
-  <img width="128" alt="Panel Terminal" src="https://raw.githubusercontent.com/linuxhex/cute/main/app/assets/cute.png" />
+  <img width="128" alt="Panel Terminal" src="https://raw.githubusercontent.com/linuxhex/panel/main/app/channels/panel/icon/no-padding/512x512.png" />
 </p>
 
 <h1 align="center">Panel</h1>
@@ -52,7 +52,7 @@ Panel is a modern, GPU-accelerated terminal emulator built with Rust. It combine
 
 ### Download
 
-Download the latest release from the [Releases](https://github.com/linuxhex/cute/releases) page.
+Download the latest release from the [Releases](https://github.com/linuxhex/panel/releases) page.
 
 ### Build from Source
 
@@ -69,7 +69,7 @@ Download the latest release from the [Releases](https://github.com/linuxhex/cute
 
 **Important:**
 - `./script/run` is the **recommended way** to run the app — it builds a proper `.app` bundle and opens it
-- Running `cargo run --bin cute` directly may not work correctly due to missing bundle resources
+- Running `cargo run --bin panel` directly may not work correctly due to missing bundle resources
 
 ## Licensing
 

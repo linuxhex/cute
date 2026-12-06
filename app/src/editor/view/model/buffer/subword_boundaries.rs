@@ -1,8 +1,8 @@
 use std::iter::Peekable;
 
-use cuteui::text::word_boundaries::WordBoundariesApproach;
-use cuteui::text::words::is_subword_boundary_char;
-use cuteui::text::TextBuffer;
+use panelui::text::word_boundaries::WordBoundariesApproach;
+use panelui::text::words::is_subword_boundary_char;
+use panelui::text::TextBuffer;
 use itertools::Either;
 
 use super::{CharOffset, Point};

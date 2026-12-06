@@ -38,12 +38,12 @@
 
 ### 单测（已绿）
 
-位置：`crates/cute_agent_group/src/lib.rs` — `parse_mentions_empty_when_no_at`
+位置：`crates/panel_agent_group/src/lib.rs` — `parse_mentions_empty_when_no_at`
 位置：`app/src/pane_group/pane/agent_group_model.rs` — `no_mention_routes_to_coordinator_only`
 
 ```
-cargo test --package cute_agent_group --lib parse_mentions_empty_when_no_at
-cargo test --package cute --lib agent_group_model::tests::no_mention_routes_to_coordinator_only
+cargo test --package panel_agent_group --lib parse_mentions_empty_when_no_at
+cargo test --package panel --lib agent_group_model::tests::no_mention_routes_to_coordinator_only
 ```
 
 契约：
@@ -52,7 +52,7 @@ cargo test --package cute --lib agent_group_model::tests::no_mention_routes_to_c
 
 ### 手工步骤（view 层，等 backend）
 
-1. 启动 cute，打开 Agent Group pane
+1. 启动 panel，打开 Agent Group pane
 2. 输入「大家帮我看看这个登录需求」（不含 @），回车
 3. 预期：只有协调者一条回复，其他 worker 不发言
 
@@ -68,7 +68,7 @@ cargo test --package cute --lib agent_group_model::tests::no_mention_routes_to_c
 
 ### 单测（已绿）
 
-位置：`crates/cute_agent_group/src/lib.rs`
+位置：`crates/panel_agent_group/src/lib.rs`
 - `parse_mentions_strips_ascii_punctuation_suffix`
 - `parse_mentions_strips_chinese_punctuation_suffix`
 - `parse_mentions_ignores_bare_at_sign`（裸 @ 不产出空名字）
@@ -76,7 +76,7 @@ cargo test --package cute --lib agent_group_model::tests::no_mention_routes_to_c
 - `parse_mentions_supports_chinese`（原有）
 
 ```
-cargo test --package cute_agent_group --lib parse_mentions
+cargo test --package panel_agent_group --lib parse_mentions
 ```
 
 契约：
@@ -92,7 +92,7 @@ cargo test --package cute_agent_group --lib parse_mentions
 
 ### 单测
 
-位置：`crates/cute_agent_group/src/lib.rs`
+位置：`crates/panel_agent_group/src/lib.rs`
 - `parse_mentions_excludes_broadcast_aliases`（backend 新增，绿）：`@all`/`@所有人` 不出现在 parse_mentions 结果里
 - `parse_mentions_preserves_order_and_duplicates`（绿）：多 @ 按序、不去重
 - `is_broadcast_mention_detects_aliases`（backend 新增，**失败**）：见下方已知问题
@@ -102,8 +102,8 @@ cargo test --package cute_agent_group --lib parse_mentions
 - `at_all_falls_back_to_coordinator_in_model`：model 层 @all 回退协调者
 
 ```
-cargo test --package cute_agent_group --lib parse_mentions
-cargo test --package cute --lib agent_group_model::tests::resolve_recipient_all_returns_none
+cargo test --package panel_agent_group --lib parse_mentions
+cargo test --package panel --lib agent_group_model::tests::resolve_recipient_all_returns_none
 ```
 
 ### 已知问题（backend 待修）
@@ -160,14 +160,14 @@ cargo test --package cute --lib agent_group_model::tests::resolve_recipient_all_
 
 ## TC-06：kill 后 JSON 恢复
 
-目标态：强杀 cute 进程后，重启能从本地 JSON 恢复群聊记录；InProgress 任务标 Cancelled。
+目标态：强杀 panel 进程后，重启能从本地 JSON 恢复群聊记录；InProgress 任务标 Cancelled。
 
 ### 单测（等 backend 修编译）
 
 位置：`app/src/pane_group/pane/agent_group_model.rs`（待补，依赖 `cancel_in_progress_tasks`）
 
 ```
-cargo test --package cute --lib agent_group_model::tests::<待补>
+cargo test --package panel --lib agent_group_model::tests::<待补>
 ```
 
 契约：
@@ -177,8 +177,8 @@ cargo test --package cute --lib agent_group_model::tests::<待补>
 ### 手工步骤
 
 1. 打开 Agent Group，发几条消息，dispatch 一个任务
-2. `kill -9` cute 进程（模拟强杀）
-3. 重启 cute，打开同名 Agent Group pane
+2. `kill -9` panel 进程（模拟强杀）
+3. 重启 panel，打开同名 Agent Group pane
 4. 预期：聊天记录恢复；上次未完成任务状态为 Cancelled，不是 Working
 
 证据要求：
@@ -216,7 +216,7 @@ cargo test --package cute --lib agent_group_model::tests::<待补>
 - `set_workspace_dir` / `set_bypass_permissions` / `set_max_inflight` 已由 backend 加
 
 ```
-cargo test --package cute --lib agent_group_model::tests::<待补>
+cargo test --package panel --lib agent_group_model::tests::<待补>
 ```
 
 契约：
@@ -253,7 +253,7 @@ cargo test --package cute --lib agent_group_model::tests::<待补>
 
 ## 已绿单测清单
 
-`crates/cute_agent_group/src/lib.rs`（15 绿 / 1 失败）：
+`crates/panel_agent_group/src/lib.rs`（15 绿 / 1 失败）：
 - create_group_has_coordinator
 - add_workers_unlimited
 - parse_mentions_finds_workers

@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use cuteui::{Entity, ModelContext, SingletonEntity};
+use panelui::{Entity, ModelContext, SingletonEntity};
 use serde::{Deserialize, Serialize};
 
 use crate::persistence::ModelEvent;

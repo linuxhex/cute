@@ -28,14 +28,14 @@ use crate::terminal::remote_tty::TerminalManager as RemoteTtyTerminalManager;
 #[cfg(feature = "local_tty")]
 use crate::terminal::TerminalManager;
 #[cfg(not(target_family = "wasm"))]
-use cute_cli::agent::Harness;
+use panel_cli::agent::Harness;
 #[cfg(feature = "local_tty")]
-use cuteui::geometry::vector::Vector2F;
+use panelui::geometry::vector::Vector2F;
 #[cfg(feature = "local_tty")]
-use cuteui::ModelHandle;
-use cuteui::ViewContext;
+use panelui::ModelHandle;
+use panelui::ViewContext;
 #[cfg(not(target_family = "wasm"))]
-use cuteui::{SingletonEntity, View, ViewHandle};
+use panelui::{SingletonEntity, View, ViewHandle};
 
 /// Default base Docker image used for newly created sandbox shells.
 ///

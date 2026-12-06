@@ -9,40 +9,40 @@ use std::sync::Arc;
 use std::{cmp, mem};
 
 use ai::diff_validation::DiffDelta;
-use cute_core::platform::SessionPlatform;
-use cute_core::semantic_selection::SemanticSelection;
-use cute_core::ui::theme::Fill;
-use cute_editor::content::anchor::Anchor;
-use cute_editor::content::buffer::{
+use panel_core::platform::SessionPlatform;
+use panel_core::semantic_selection::SemanticSelection;
+use panel_core::ui::theme::Fill;
+use panel_editor::content::anchor::Anchor;
+use panel_editor::content::buffer::{
     AutoScrollBehavior, Buffer, BufferEditAction, BufferEvent, BufferSelectAction, EditOrigin,
     InitialBufferState, SelectionOffsets, ShouldAutoscroll, ToBufferCharOffset, ToBufferPoint,
     VimInsertPoint,
 };
-use cute_editor::content::edit::EditDelta;
-use cute_editor::content::find::{SearchConfig, SearchResults};
-use cute_editor::content::hidden_lines_model::HiddenLinesModel;
-use cute_editor::content::selection_model::BufferSelectionModel;
-use cute_editor::content::text::{BufferBlockStyle, IndentBehavior, IndentUnit};
-use cute_editor::content::version::BufferVersion;
-use cute_editor::decoration::DecorationLayer;
-use cute_editor::editor::TextDecoration;
-use cute_editor::model::{CoreEditorModel, PlainTextEditorModel};
-use cute_editor::multiline::{AnyMultilineString, MultilineString, LF};
-use cute_editor::render::model::{
+use panel_editor::content::edit::EditDelta;
+use panel_editor::content::find::{SearchConfig, SearchResults};
+use panel_editor::content::hidden_lines_model::HiddenLinesModel;
+use panel_editor::content::selection_model::BufferSelectionModel;
+use panel_editor::content::text::{BufferBlockStyle, IndentBehavior, IndentUnit};
+use panel_editor::content::version::BufferVersion;
+use panel_editor::decoration::DecorationLayer;
+use panel_editor::editor::TextDecoration;
+use panel_editor::model::{CoreEditorModel, PlainTextEditorModel};
+use panel_editor::multiline::{AnyMultilineString, MultilineString, LF};
+use panel_editor::render::model::{
     AutoScrollMode, BlockItem, Decoration, LineCount, LineDecoration, RenderEvent,
     RenderLineLocation, RenderState, RichTextStyles, StyleUpdateAction,
     UpdateDecorationAfterLayout, WidthSetting,
 };
-use cute_editor::selection::{SelectionMode, SelectionModel, TextDirection, TextUnit};
-use cute_util::standardized_path::StandardizedPath;
-use cuteui::elements::{
+use panel_editor::selection::{SelectionMode, SelectionModel, TextDirection, TextUnit};
+use panel_util::standardized_path::StandardizedPath;
+use panelui::elements::{
     AnchorPair, OffsetPositioning, OffsetType, PositionedElementOffsetBounds, PositioningAxis,
     XAxisAnchor, YAxisAnchor,
 };
-use cuteui::text::point::Point;
-use cuteui::text::TextBuffer;
-use cuteui::units::{IntoPixels, Pixels};
-use cuteui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity};
+use panelui::text::point::Point;
+use panelui::text::TextBuffer;
+use panelui::units::{IntoPixels, Pixels};
+use panelui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity};
 use itertools::Itertools;
 use languages::{language_by_filename, language_by_local_filename, language_by_name, Language};
 use line_ending::LineEnding;
@@ -552,7 +552,7 @@ impl CodeEditorModel {
     // Set the following line ranges to be hidden in the editor.
     pub fn set_hidden_lines(
         &mut self,
-        ranges: RangeSet<cute_editor::content::text::LineCount>,
+        ranges: RangeSet<panel_editor::content::text::LineCount>,
         ctx: &mut ModelContext<Self>,
     ) {
         self.hidden_lines.update(ctx, |model, ctx| {
@@ -567,7 +567,7 @@ impl CodeEditorModel {
     // Set the following hidden line ranges to be visible. This is no-op if the lines are already visible.
     pub fn set_visible_line_range(
         &mut self,
-        range: Range<cute_editor::content::text::LineCount>,
+        range: Range<panel_editor::content::text::LineCount>,
         ctx: &mut ModelContext<Self>,
     ) {
         let version = self.content().as_ref(ctx).buffer_version();
@@ -1300,7 +1300,7 @@ impl CodeEditorModel {
             let line_count = self.line_count(ctx);
 
             // Calculate the visible line ranges (with context)
-            let mut visible_ranges: RangeSet<cute_editor::content::text::LineCount> =
+            let mut visible_ranges: RangeSet<panel_editor::content::text::LineCount> =
                 RangeSet::new();
 
             // Add ranges for diffs
@@ -1318,14 +1318,14 @@ impl CodeEditorModel {
             }
 
             // Calculate hidden ranges as the complement of visible ranges
-            let all_lines: Range<cute_editor::content::text::LineCount> =
-                cute_editor::content::text::LineCount::from(0)
-                    ..cute_editor::content::text::LineCount::from(line_count);
+            let all_lines: Range<panel_editor::content::text::LineCount> =
+                panel_editor::content::text::LineCount::from(0)
+                    ..panel_editor::content::text::LineCount::from(line_count);
 
             // Find gaps in the visible ranges
             let hidden_ranges = visible_ranges
                 .gaps(&all_lines)
-                .collect::<RangeSet<cute_editor::content::text::LineCount>>();
+                .collect::<RangeSet<panel_editor::content::text::LineCount>>();
 
             self.set_hidden_lines(hidden_ranges, ctx);
         }
@@ -2092,10 +2092,10 @@ impl CodeEditorModel {
                 self.update_content(
                     |mut content, ctx| {
                         content.apply_edit(
-                        cute_editor::content::buffer::BufferEditAction::InsertForEachSelection {
+                        panel_editor::content::buffer::BufferEditAction::InsertForEachSelection {
                             texts: &texts,
                         },
-                        cute_editor::content::buffer::EditOrigin::UserTyped,
+                        panel_editor::content::buffer::EditOrigin::UserTyped,
                         selection_model,
                         ctx,
                     );
@@ -2126,10 +2126,10 @@ impl CodeEditorModel {
             self.update_content(
                 |mut content, ctx| {
                     content.apply_edit(
-                        cute_editor::content::buffer::BufferEditAction::InsertAtCharOffsetRanges {
+                        panel_editor::content::buffer::BufferEditAction::InsertAtCharOffsetRanges {
                             edits: &edits,
                         },
-                        cute_editor::content::buffer::EditOrigin::UserTyped,
+                        panel_editor::content::buffer::EditOrigin::UserTyped,
                         selection_model,
                         ctx,
                     );
@@ -3728,10 +3728,10 @@ impl CoreEditorModel for CodeEditorModel {
     }
 
     // TODO(kevin): Add validation to the content model.
-    fn validate(&self, _ctx: &impl cuteui::ModelAsRef) {}
+    fn validate(&self, _ctx: &impl panelui::ModelAsRef) {}
 
     // Since this is a plain text editor, there is no text styles.
-    fn active_text_style(&self) -> cute_editor::content::text::TextStyles {
+    fn active_text_style(&self) -> panel_editor::content::text::TextStyles {
         Default::default()
     }
 

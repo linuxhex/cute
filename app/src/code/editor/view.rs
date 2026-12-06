@@ -7,41 +7,41 @@ use std::path::Path;
 use std::rc::Rc;
 
 use ai::diff_validation::DiffDelta;
-use cute_core::platform::SessionPlatform;
-use cute_editor::content::buffer::{
+use panel_core::platform::SessionPlatform;
+use panel_editor::content::buffer::{
     Buffer, BufferEditAction, EditOrigin, InitialBufferState, ToBufferCharOffset as _,
     ToBufferPoint,
 };
-use cute_editor::content::text::IndentUnit;
-use cute_editor::content::version::BufferVersion;
-use cute_editor::model::{CoreEditorModel, PlainTextEditorModel};
-use cute_editor::multiline::AnyMultilineString;
-use cute_editor::render::element::lens_element::RichTextElementLens;
-use cute_editor::render::element::{
+use panel_editor::content::text::IndentUnit;
+use panel_editor::content::version::BufferVersion;
+use panel_editor::model::{CoreEditorModel, PlainTextEditorModel};
+use panel_editor::multiline::AnyMultilineString;
+use panel_editor::render::element::lens_element::RichTextElementLens;
+use panel_editor::render::element::{
     DisplayOptions, DisplayStateHandle, RichTextElement, VerticalExpansionBehavior,
 };
-use cute_editor::render::model::{
+use panel_editor::render::model::{
     AutoScrollMode, BlockSpacing, Decoration, ExpansionType, LineCount, ParagraphStyles,
     RichTextStyles, CODE_EDITOR_HIDDEN_SECTION_EXPANSION_LINES,
 };
-use cute_editor::search::{SearchEvent, Searcher, MATCH_FILL, SELECTED_MATCH_FILL};
-use cute_util::content_version::ContentVersion;
-use cute_util::standardized_path::StandardizedPath;
-use cuteui::elements::new_scrollable::{
+use panel_editor::search::{SearchEvent, Searcher, MATCH_FILL, SELECTED_MATCH_FILL};
+use panel_util::content_version::ContentVersion;
+use panel_util::standardized_path::StandardizedPath;
+use panelui::elements::new_scrollable::{
     AxisConfiguration, DualAxisConfig, NewScrollableElement, ScrollableAppearance,
 };
-use cuteui::elements::{
+use panelui::elements::{
     ChildAnchor, ChildView, Dismiss, Fill, Flex, Margin, MouseStateHandle, NewScrollable,
     OffsetPositioning, Padding, ParentAnchor, ParentElement, ParentOffsetBounds, ScrollStateHandle,
     Shrinkable, Stack,
 };
-use cuteui::event::ModifiersState;
-use cuteui::keymap::Keystroke;
-use cuteui::platform::Cursor;
-use cuteui::prelude::RectF;
-use cuteui::text::point::Point;
-use cuteui::units::Pixels;
-use cuteui::{
+use panelui::event::ModifiersState;
+use panelui::keymap::Keystroke;
+use panelui::platform::Cursor;
+use panelui::prelude::RectF;
+use panelui::text::point::Point;
+use panelui::units::Pixels;
+use panelui::{
     AppContext, BlurContext, CursorInfo, Element, Entity, FocusContext, ModelHandle,
     SingletonEntity, View, ViewContext, ViewHandle, WeakViewHandle, WindowId,
 };
@@ -406,11 +406,11 @@ impl CodeEditorView {
                 // from truncating space for the code editor. We should not render it as an overlay
                 // for small code editors.
                 horizontal_scrollbar_appearance: ScrollableAppearance::new(
-                    cuteui::elements::ScrollbarWidth::Auto,
+                    panelui::elements::ScrollbarWidth::Auto,
                     false,
                 ),
                 vertical_scrollbar_appearance: ScrollableAppearance::new(
-                    cuteui::elements::ScrollbarWidth::Auto,
+                    panelui::elements::ScrollbarWidth::Auto,
                     false,
                 ),
                 gutter_hover_target: GutterHoverTarget::GutterElement,
@@ -880,21 +880,21 @@ impl CodeEditorView {
         let hidden_section_end = line_range.end.as_usize();
         let lines_to_unhide = match expansion_type {
             ExpansionType::Both => {
-                cute_editor::content::text::LineCount::from(hidden_section_start)
-                    ..cute_editor::content::text::LineCount::from(hidden_section_end)
+                panel_editor::content::text::LineCount::from(hidden_section_start)
+                    ..panel_editor::content::text::LineCount::from(hidden_section_end)
             }
             ExpansionType::ExpandDown => {
                 let end = hidden_section_end
                     .min(hidden_section_start + CODE_EDITOR_HIDDEN_SECTION_EXPANSION_LINES);
-                cute_editor::content::text::LineCount::from(hidden_section_start)
-                    ..cute_editor::content::text::LineCount::from(end)
+                panel_editor::content::text::LineCount::from(hidden_section_start)
+                    ..panel_editor::content::text::LineCount::from(end)
             }
             ExpansionType::ExpandUp => {
                 let start = hidden_section_start.max(
                     hidden_section_end.saturating_sub(CODE_EDITOR_HIDDEN_SECTION_EXPANSION_LINES),
                 );
-                cute_editor::content::text::LineCount::from(start)
-                    ..cute_editor::content::text::LineCount::from(hidden_section_end)
+                panel_editor::content::text::LineCount::from(start)
+                    ..panel_editor::content::text::LineCount::from(hidden_section_end)
             }
         };
         self.model.update(ctx, |model, ctx| {
@@ -1000,12 +1000,12 @@ impl CodeEditorView {
                 if let Some(results) = self.searcher.as_ref(ctx).results() {
                     if !results.matches.is_empty() {
                         // Convert all match ranges to selection offsets
-                        let selection_offsets: Vec<cute_editor::content::buffer::SelectionOffsets> =
+                        let selection_offsets: Vec<panel_editor::content::buffer::SelectionOffsets> =
                             results
                                 .matches
                                 .iter()
                                 .map(|match_result| {
-                                    cute_editor::content::buffer::SelectionOffsets {
+                                    panel_editor::content::buffer::SelectionOffsets {
                                         head: match_result.end,
                                         tail: match_result.start,
                                     }
@@ -1017,8 +1017,8 @@ impl CodeEditorView {
                             self.model.update(ctx, |model, ctx| {
                                 model.selection().update(ctx, |selection_model, ctx| {
                                     selection_model.update_selection(
-                                        cute_editor::content::buffer::BufferSelectAction::SetSelectionOffsets { selections },
-                                        cute_editor::content::buffer::AutoScrollBehavior::Selection,
+                                        panel_editor::content::buffer::BufferSelectAction::SetSelectionOffsets { selections },
+                                        panel_editor::content::buffer::AutoScrollBehavior::Selection,
                                         ctx,
                                     );
                                 });
@@ -1044,7 +1044,7 @@ impl CodeEditorView {
                     self.model.update(ctx, |model, ctx| {
                         model.update_content( |mut content_model, ctx| {
                             content_model.apply_edit(
-                                cute_editor::content::buffer::BufferEditAction::InsertAtCharOffsetRanges { edits: &edits },
+                                panel_editor::content::buffer::BufferEditAction::InsertAtCharOffsetRanges { edits: &edits },
                                 EditOrigin::UserInitiated,
                                 selection_model,
                                 ctx,
@@ -1096,7 +1096,7 @@ impl CodeEditorView {
                                 self.model.update(ctx, |model, ctx| {
                                     model.update_content(|mut content_model, ctx| {
                                         content_model.apply_edit(
-                                            cute_editor::content::buffer::BufferEditAction::InsertAtCharOffsetRanges { edits: &edits },
+                                            panel_editor::content::buffer::BufferEditAction::InsertAtCharOffsetRanges { edits: &edits },
                                             EditOrigin::UserInitiated,
                                             selection_model,
                                             ctx,
@@ -2039,8 +2039,8 @@ impl CodeEditorView {
                                 self.model.update(ctx, |model, ctx| {
                                     model.selection_model().update(ctx, |selection, ctx| {
                                         selection.update_selection(
-                                            cute_editor::content::buffer::BufferSelectAction::MoveRight,
-                                            cute_editor::content::buffer::AutoScrollBehavior::Selection,
+                                            panel_editor::content::buffer::BufferSelectAction::MoveRight,
+                                            panel_editor::content::buffer::AutoScrollBehavior::Selection,
                                             ctx,
                                         );
                                     });
@@ -2385,7 +2385,7 @@ impl View for CodeEditorView {
         }
     }
 
-    fn keymap_context(&self, app: &AppContext) -> cuteui::keymap::Context {
+    fn keymap_context(&self, app: &AppContext) -> panelui::keymap::Context {
         let mut context = Self::default_keymap_context();
 
         if self.interaction_state(app) != InteractionState::Editable {

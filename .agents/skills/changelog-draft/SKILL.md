@@ -36,11 +36,11 @@ Record the range as `previous_cut_tag..release_tag`.
 
 ### Step 2 — Fetch PR data
 
-Run the `fetch_prs.py` script to collect all public-release PRs merged in the release range and extract explicit changelog markers. Pass the repository that the workflow checked out, not necessarily the public repository. Release workflows run from `cutedotdev/cute-internal`, and the script deterministically resolves `cute-repo-sync[bot]` PRs back to their original public `cutedotdev/cute` PR metadata before emitting JSON. When running from `cutedotdev/cute-internal`, the script intentionally omits PRs that were not authored by the repo-sync bot, because those are private internal changes that must not be exposed to the changelog agent or generated artifacts.
+Run the `fetch_prs.py` script to collect all public-release PRs merged in the release range and extract explicit changelog markers. Pass the repository that the workflow checked out, not necessarily the public repository. Release workflows run from `paneldev/panel-internal`, and the script deterministically resolves `panel-repo-sync[bot]` PRs back to their original public `paneldev/panel` PR metadata before emitting JSON. When running from `paneldev/panel-internal`, the script intentionally omits PRs that were not authored by the repo-sync bot, because those are private internal changes that must not be exposed to the changelog agent or generated artifacts.
 
 ```bash
 python3 .agents/skills/changelog-draft/scripts/fetch_prs.py \
-  --repo "${GITHUB_REPOSITORY:-cutedotdev/cute}" \
+  --repo "${GITHUB_REPOSITORY:-paneldev/panel}" \
   --base-ref <previous_tag> \
   --head-ref <release_tag>
 ```
@@ -52,7 +52,7 @@ The script outputs JSON to stdout with this structure:
   "prs": [
     {
       "number": 1234,
-      "url": "https://github.com/cute-dev/cute/pull/1234",
+      "url": "https://github.com/panel-dev/panel/pull/1234",
       "title": "...",
       "author": "username",
       "body": "...",
@@ -62,14 +62,14 @@ The script outputs JSON to stdout with this structure:
         { "category": "NEW-FEATURE", "text": "Added dark mode" }
       ],
       "linked_issues": [5678],
-      "changed_files": ["app/src/ai/agent.rs", "crates/cute_features/src/lib.rs"],
-      "source_repo": "cutedotdev/cute",
+      "changed_files": ["app/src/ai/agent.rs", "crates/panel_features/src/lib.rs"],
+      "source_repo": "paneldev/panel",
       "internal_pr": {
         "number": 25712,
-        "url": "https://github.com/cute-dev/cute-internal/pull/25712",
-        "author": "cute-repo-sync[bot]",
+        "url": "https://github.com/panel-dev/panel-internal/pull/25712",
+        "author": "panel-repo-sync[bot]",
         "title": "...",
-        "repo": "cutedotdev/cute-internal"
+        "repo": "paneldev/panel-internal"
       }
     }
   ]
@@ -84,7 +84,7 @@ Run the `classify_contributors.py` script with the unique author logins from Ste
 
 ```bash
 python3 .agents/skills/changelog-draft/scripts/classify_contributors.py \
-  --org cutedotdev \
+  --org paneldev \
   --authors author1,author2,author3
 ```
 
@@ -104,7 +104,7 @@ Run the `extract_feature_flags.py` script to get the current flag gate lists:
 
 ```bash
 python3 .agents/skills/changelog-draft/scripts/extract_feature_flags.py \
-  --file crates/cute_features/src/lib.rs
+  --file crates/panel_features/src/lib.rs
 ```
 
 Output JSON:
@@ -122,8 +122,8 @@ Collect all unique `linked_issues` from Step 2 and fetch the original reporter f
 
 ```bash
 python3 .agents/skills/changelog-draft/scripts/fetch_issue_reporters.py \
-  --repo cutedotdev/cute \
-  --org cutedotdev \
+  --repo paneldev/panel \
+  --org paneldev \
   --issues 5678,9012
 ```
 
@@ -136,7 +136,7 @@ Output JSON (only external reporters are included):
       "title": "Crash when opening large file",
       "reporter": "community-user",
       "reporter_url": "https://github.com/community-user",
-      "url": "https://github.com/cute-dev/cute/issues/5678"
+      "url": "https://github.com/panel-dev/panel/issues/5678"
     }
   ]
 }
@@ -172,7 +172,7 @@ For each unmarked PR, produce a classification:
 - When in doubt, set `needs_review: true` and `confidence: "low"`
 - Bot PRs (dependabot, renovate, etc.) → `include: false`
 
-**Feature-flag detection:** Use the `changed_files` list from Step 2 to check if any PR touches `crates/cute_features/src/lib.rs` or references a `FeatureFlag` variant in its title/body. Cross-reference with the flag lists from Step 4 to determine channel visibility.
+**Feature-flag detection:** Use the `changed_files` list from Step 2 to check if any PR touches `crates/panel_features/src/lib.rs` or references a `FeatureFlag` variant in its title/body. Cross-reference with the flag lists from Step 4 to determine channel visibility.
 
 **Unknown contributors:** Authors in the `unknown` bucket (org membership check failed due to auth) should be treated conservatively — do not attribute them as external. Note them in the output for manual verification.
 
@@ -202,24 +202,24 @@ Write two files to `output_dir`:
 **Generated:** 2026-05-06T15:00:00Z
 
 ## New Features
-- Added dark mode ([#1234](https://github.com/cute-dev/cute/pull/1234)) — [@external-contributor](https://github.com/external-contributor) ✨
+- Added dark mode ([#1234](https://github.com/panel-dev/panel/pull/1234)) — [@external-contributor](https://github.com/external-contributor) ✨
 
 ## Improvements
-- Faster tab switching ([#1235](https://github.com/cute-dev/cute/pull/1235))
+- Faster tab switching ([#1235](https://github.com/panel-dev/panel/pull/1235))
 
 ## Bug Fixes
-- Fixed crash on startup ([#1236](https://github.com/cute-dev/cute/pull/1236))
+- Fixed crash on startup ([#1236](https://github.com/panel-dev/panel/pull/1236))
 
 ## Oz Updates
-- Improved agent memory ([#1237](https://github.com/cute-dev/cute/pull/1237))
+- Improved agent memory ([#1237](https://github.com/panel-dev/panel/pull/1237))
 
 ## Community
 ### Contributors
-- [@contributor1](https://github.com/contributor1) — [#1234](https://github.com/cute-dev/cute/pull/1234)  ✨
+- [@contributor1](https://github.com/contributor1) — [#1234](https://github.com/panel-dev/panel/pull/1234)  ✨
 
 ### Issue Reporters
 Thanks to the community members who reported issues fixed in this release:
-- [@reporter1](https://github.com/reporter1) — [#5678](https://github.com/cute-dev/cute/issues/5678) "Crash when opening large file"
+- [@reporter1](https://github.com/reporter1) — [#5678](https://github.com/panel-dev/panel/issues/5678) "Crash when opening large file"
 ```
 
 The markdown draft must **not** include "Needs Review" or "Skipped PRs" sections — those are internal details that belong only in the JSON audit artifact.
@@ -234,7 +234,7 @@ The markdown draft must **not** include "Needs Review" or "Skipped PRs" sections
   "entries": [
     {
       "pr_number": 1234,
-      "url": "https://github.com/cute-dev/cute/pull/1234",
+      "url": "https://github.com/panel-dev/panel/pull/1234",
       "category": "NEW-FEATURE",
       "text": "Added dark mode",
       "source": "explicit",
@@ -243,7 +243,7 @@ The markdown draft must **not** include "Needs Review" or "Skipped PRs" sections
       "confidence": "high",
       "rationale": null,
       "feature_flag": null,
-      "source_repo": "cutedotdev/cute",
+      "source_repo": "paneldev/panel",
       "internal_pr": null
     }
   ],

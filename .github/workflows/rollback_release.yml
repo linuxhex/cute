@@ -5,9 +5,9 @@
 #   This is the counterpart to create_release.yml: create_release publishes a
 #   new version forward; this workflow points a channel BACK at an older tag.
 #
-# How a rollback works for cute (self-updating client)
-#   cute clients poll the `channel-versions` manifest to decide which version
-#   to fetch from GCS (cute-releases/{channel}/{tag}). A rollback does NOT
+# How a rollback works for panel (self-updating client)
+#   panel clients poll the `channel-versions` manifest to decide which version
+#   to fetch from GCS (panel-releases/{channel}/{tag}). A rollback does NOT
 #   rebuild or redeploy anything — it re-points the manifest at an older tag
 #   whose artifacts are still in GCS (uploads are immutable: cache-control
 #   "private/public, max-age=604800, immutable"). Clients that already pulled
@@ -15,7 +15,7 @@
 #   rolled-back version.
 #
 # Prerequisite (NOT satisfiable in this fork — see ROLLOUT note below)
-#   The `cute-dev/channel-versions` repository must expose a receiving
+#   The `panel-dev/channel-versions` repository must expose a receiving
 #   workflow that listens for event-type `rollback-channel` and rewrites the
 #   channel's manifest entry to the given target_tag. create_release uses the
 #   same dispatch mechanism (event-type `update-channel-versions`) for forward
@@ -100,11 +100,11 @@ jobs:
           CHANNEL: ${{ inputs.channel }}
           TARGET_TAG: ${{ inputs.target_tag }}
         run: |
-          echo "Checking gs://cute-releases/${CHANNEL}/${TARGET_TAG}/ ..."
+          echo "Checking gs://panel-releases/${CHANNEL}/${TARGET_TAG}/ ..."
           # Fail loudly if the rolled-back-to artifacts are missing — without
           # them the manifest would point at a version clients cannot fetch.
-          if ! gsutil ls "gs://cute-releases/${CHANNEL}/${TARGET_TAG}/" >/dev/null 2>&1; then
-            echo "::error::No artifacts found at gs://cute-releases/${CHANNEL}/${TARGET_TAG}/ — cannot roll back to a tag with no published artifacts."
+          if ! gsutil ls "gs://panel-releases/${CHANNEL}/${TARGET_TAG}/" >/dev/null 2>&1; then
+            echo "::error::No artifacts found at gs://panel-releases/${CHANNEL}/${TARGET_TAG}/ — cannot roll back to a tag with no published artifacts."
             exit 1
           fi
           echo "Artifacts present. Safe to re-point manifest."
@@ -112,7 +112,7 @@ jobs:
       - name: Re-point channel-versions manifest (dispatch)
         uses: peter-evans/repository-dispatch@28959ce8df70de7be546dd1250a005dd32156697 # v4.0.1
         with:
-          repository: cute-dev/channel-versions
+          repository: panel-dev/channel-versions
           token: ${{ secrets.CHANNEL_VERSIONS_REPOSITORY_DISPATCH_TOKEN }}
           event-type: rollback-channel
           client-payload: |
@@ -156,4 +156,4 @@ jobs:
           echo "| Reason | ${{ inputs.reason }} |" >> "$GITHUB_STEP_SUMMARY"
           echo "| Initiated by | \`${{ github.actor }}\` |" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "⚠️ ROLLOUT NOTE: in the linuxhex/cute fork the channel-versions receiver and Slack webhook are NOT wired. See workflow header comment." >> "$GITHUB_STEP_SUMMARY"
+          echo "⚠️ ROLLOUT NOTE: in the linuxhex/panel fork the channel-versions receiver and Slack webhook are NOT wired. See workflow header comment." >> "$GITHUB_STEP_SUMMARY"

@@ -1,16 +1,16 @@
 use std::fmt::Debug;
 
-use cute_core::features::FeatureFlag;
-use cute_core::settings::Setting;
-use cuteui::elements::{
+use panel_core::features::FeatureFlag;
+use panel_core::settings::Setting;
+use panelui::elements::{
     AcceptedByDropTarget, Align, Border, ChildAnchor, Clipped, ConstrainedBox, Container,
     CornerRadius, CrossAxisAlignment, Dismiss, Draggable, DraggableState, Empty, Flex, Hoverable,
     Icon, MainAxisAlignment, MainAxisSize, MouseStateHandle, OffsetPositioning, ParentAnchor,
     ParentElement, ParentOffsetBounds, PositionedElementAnchor, PositionedElementOffsetBounds,
     Radius, SavePosition, Shrinkable, Stack, Text,
 };
-use cuteui::presenter::ChildView;
-use cuteui::{
+use panelui::presenter::ChildView;
+use panelui::{
     AppContext, Element, Entity, EntityId, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle,
 };
@@ -727,7 +727,7 @@ impl<P: BackingView> View for PaneHeader<P> {
         let element = match header_content {
             HeaderContent::Standard(mut header) => {
                 // On mobile devices, always show icons since hover effects don't work with touch
-                if cuteui::platform::is_mobile_device() {
+                if panelui::platform::is_mobile_device() {
                     header.options.always_show_icons = true;
                 }
                 self.render_standard_header(header, app)

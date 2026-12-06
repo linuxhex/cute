@@ -3,16 +3,16 @@ use std::iter::FromIterator;
 use std::path::{Component, Path, PathBuf};
 
 use anyhow::Result;
-pub use cute_core::ui::color::blend::Blend;
-use cute_core::ui::color::pick_foreground_color;
-pub use cute_core::ui::theme::*;
-use cuteui::assets::asset_cache::AssetSource;
-use cuteui::color::ColorU;
-use cuteui::elements::{
+pub use panel_core::ui::color::blend::Blend;
+use panel_core::ui::color::pick_foreground_color;
+pub use panel_core::ui::theme::*;
+use panelui::assets::asset_cache::AssetSource;
+use panelui::color::ColorU;
+use panelui::elements::{
     Align, Border, ConstrainedBox, Container, Element, Empty, Flex, ParentElement, Rect,
     Shrinkable, Stack, Text,
 };
-use cuteui::fonts::FamilyId;
+use panelui::fonts::FamilyId;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use super::default_themes::*;
@@ -418,7 +418,7 @@ impl InMemoryThemeOptions {
         self.path = path;
     }
 
-    pub fn theme(&self) -> CuteTheme {
+    pub fn theme(&self) -> PanelTheme {
         let bg_color = self.chosen_bg_color();
         let fg_color = pick_foreground_color(bg_color);
         let possible_accent_colors: Vec<ColorU> = self
@@ -437,7 +437,7 @@ impl InMemoryThemeOptions {
             (Details::Lighter, light_mode_colors())
         };
 
-        CuteTheme::new(
+        PanelTheme::new(
             bg_color.into(),
             fg_color,
             accent_color.into(),
@@ -457,14 +457,14 @@ impl InMemoryThemeOptions {
 }
 
 #[derive(Debug, Clone)]
-pub struct CuteThemeConfig {
-    theme_map: HashMap<ThemeKind, CuteTheme>,
+pub struct PanelThemeConfig {
+    theme_map: HashMap<ThemeKind, PanelTheme>,
 }
 
-impl CuteThemeConfig {
+impl PanelThemeConfig {
     pub fn new() -> Self {
         // preload with built-in themes
-        let theme_map: HashMap<ThemeKind, CuteTheme> = HashMap::from_iter([
+        let theme_map: HashMap<ThemeKind, PanelTheme> = HashMap::from_iter([
             (ThemeKind::SentReferralReward, sent_referral_reward()),
             (
                 ThemeKind::ReceivedReferralReward,
@@ -492,10 +492,10 @@ impl CuteThemeConfig {
             (ThemeKind::SolarFlare, solar_flare()),
             (ThemeKind::Adeberry, adeberry()),
         ]);
-        CuteThemeConfig { theme_map }
+        PanelThemeConfig { theme_map }
     }
 
-    pub fn add_new_theme(&mut self, theme_name: ThemeKind, theme: CuteTheme) {
+    pub fn add_new_theme(&mut self, theme_name: ThemeKind, theme: PanelTheme) {
         self.theme_map.insert(theme_name, theme);
     }
 
@@ -503,16 +503,16 @@ impl CuteThemeConfig {
         CustomTheme::new(name, path).into()
     }
 
-    pub fn theme_items(&self) -> impl Iterator<Item = (&ThemeKind, &CuteTheme)> {
+    pub fn theme_items(&self) -> impl Iterator<Item = (&ThemeKind, &PanelTheme)> {
         self.theme_map.iter()
     }
 
-    pub fn theme(&self, name: &ThemeKind) -> CuteTheme {
+    pub fn theme(&self, name: &ThemeKind) -> PanelTheme {
         self.theme_map.get(name).cloned().unwrap_or_else(dark_theme)
     }
 }
 
-impl Default for CuteThemeConfig {
+impl Default for PanelThemeConfig {
     fn default() -> Self {
         Self::new()
     }
@@ -581,8 +581,8 @@ pub struct PromptColors {
     pub input_prompt_ssh: ColorU,
 }
 
-impl From<CuteTheme> for PromptColors {
-    fn from(theme: CuteTheme) -> Self {
+impl From<PanelTheme> for PromptColors {
+    fn from(theme: PanelTheme) -> Self {
         PromptColors {
             input_prompt_conversation_management: theme.terminal_colors().normal.white.into(),
             input_prompt_pwd: theme.terminal_colors().normal.magenta.into(),
@@ -605,7 +605,7 @@ impl From<CuteTheme> for PromptColors {
 }
 
 pub fn render_preview(
-    theme: &CuteTheme,
+    theme: &PanelTheme,
     font_family: FamilyId,
     form_factor: Option<f32>,
 ) -> Box<dyn Element> {
@@ -687,9 +687,9 @@ pub fn render_preview(
         thumbnail.add_child(
             Shrinkable::new(
                 1.,
-                cuteui::elements::Image::new(
+                panelui::elements::Image::new(
                     background_image.source(),
-                    cuteui::elements::CacheOption::BySize,
+                    panelui::elements::CacheOption::BySize,
                 )
                 .cover()
                 .finish(),

@@ -15,6 +15,8 @@ use instant::Instant;
 #[cfg(feature = "local_fs")]
 use repo_metadata::entry::IgnoredPathStrategy;
 use repo_metadata::Repository;
+use panel_core::safe_error;
+use panelui::{Entity, ModelContext, ModelHandle};
 
 use super::fragment_metadata::{
     FragmentMetadata, LeafToFragmentMetadata, LeafToFragmentMetadataUpdates,
@@ -49,11 +51,11 @@ cfg_if::cfg_if! {
             matches_gitignores,
             full_source_code_embedding::sync_client::CodebaseIndexSyncOperation,
         };
-        use cute_core::send_telemetry_from_ctx;
-        use cute_core::interval_timer::IntervalTimer;
-        use cuteui::r#async::Timer;
-        use cuteui::SingletonEntity;
-        use cute_core::sync_queue::SyncQueue;
+        use panel_core::send_telemetry_from_ctx;
+        use panel_core::interval_timer::IntervalTimer;
+        use panelui::r#async::Timer;
+        use panelui::SingletonEntity;
+        use panel_core::sync_queue::SyncQueue;
         use sha2::Digest;
     }
 }
@@ -69,7 +71,10 @@ const FILE_TRAVERSAL_TIME: &str = "file_traversal_time";
 const MERKLE_TREE_BUILD_TIME: &str = "merkle_tree_build_time";
 const SYNC_TIME: &str = "sync_time";
 
-const SUPPORTED_IGNORES: [&str; 4] = [
+const SUPPORTED_IGNORES: [&str; 5] = [
+    ".panelindexingignore",
+    // Pre-rename spelling, kept so existing repositories keep their ignore
+    // rules. Reads only: nothing writes this file (see `code_page.rs`).
     ".cuteindexingignore",
     ".cursorignore",
     ".cursorindexingignore",
@@ -596,7 +601,7 @@ impl CodebaseIndex {
         let mut flushed_fragment_result = FlushFragmentResult::default();
 
         if !changed_files.deletions().is_empty() {
-            if cute_core::channel::ChannelState::enable_debug_features() {
+            if panel_core::channel::ChannelState::enable_debug_features() {
                 log::info!(
                     "Trying to remove changed files: {:?}",
                     changed_files.deletions()
@@ -662,7 +667,7 @@ impl CodebaseIndex {
         }
 
         if !changed_files.upsertions.is_empty() {
-            if cute_core::channel::ChannelState::enable_debug_features() {
+            if panel_core::channel::ChannelState::enable_debug_features() {
                 log::debug!(
                     "Trying to upsert changed files: {:?}",
                     &changed_files.upsertions

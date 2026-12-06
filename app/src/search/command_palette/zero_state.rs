@@ -1,10 +1,10 @@
 mod items;
 use std::collections::HashMap;
 
-use cute_core::context_flag::ContextFlag;
-use cute_core::features::FeatureFlag;
-use cuteui::elements::{Container, Flex, MouseStateHandle, ParentElement, Shrinkable, Wrap};
-use cuteui::{
+use panel_core::context_flag::ContextFlag;
+use panel_core::features::FeatureFlag;
+use panelui::elements::{Container, Flex, MouseStateHandle, ParentElement, Shrinkable, Wrap};
+use panelui::{
     AppContext, Element, Entity, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     WindowId,
 };

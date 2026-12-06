@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use cuteui::{AppContext, Entity, ModelContext, SingletonEntity};
+use panelui::{AppContext, Entity, ModelContext, SingletonEntity};
 use fuzzy_match::{
     contains_wildcards, match_indices_case_insensitive, match_wildcard_pattern_case_insensitive,
     FuzzyMatchResult,
@@ -20,7 +20,7 @@ cfg_if::cfg_if! {
         use repo_metadata::repositories::DetectedRepositories;
         use std::cell::RefCell;
         use std::collections::HashMap;
-        use cute_util::local_or_remote_path::LocalOrRemotePath;
+        use panel_util::local_or_remote_path::LocalOrRemotePath;
     }
 }
 
@@ -84,7 +84,7 @@ impl FileSearchModel {
     pub fn repo_root_location(
         &self,
         _app: &AppContext,
-    ) -> Option<cute_util::local_or_remote_path::LocalOrRemotePath> {
+    ) -> Option<panel_util::local_or_remote_path::LocalOrRemotePath> {
         None
     }
 

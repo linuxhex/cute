@@ -1,17 +1,17 @@
 use std::sync::Arc;
 
-use cute_completer::completer::Description;
-use cute_core::features::FeatureFlag;
-use cuteui::elements::{
+use panel_completer::completer::Description;
+use panel_core::features::FeatureFlag;
+use panelui::elements::{
     AnchorPair, Border, ChildAnchor, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment,
     DispatchEventResult, Element, EventHandler, Flex, OffsetPositioning, OffsetType, ParentAnchor,
     ParentElement, ParentOffsetBounds, PositionedElementOffsetBounds, PositioningAxis, Radius,
     Shrinkable, Stack, Text, XAxisAnchor,
 };
-use cuteui::fonts::Weight;
-use cuteui::presenter::ChildView;
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::{AppContext, SingletonEntity};
+use panelui::fonts::Weight;
+use panelui::presenter::ChildView;
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::{AppContext, SingletonEntity};
 use pathfinder_geometry::vector::vec2f;
 use vim::vim::{VimMode, VimState};
 
@@ -43,17 +43,17 @@ pub(super) fn render_vim_status(vim_state: &VimState, appearance: &Appearance) -
     let theme = appearance.theme();
     let ansi_colors = theme.terminal_colors().bright;
     let icon = match vim_state.mode {
-        VimMode::Normal => Icon::VimNormalMode.to_cuteui_icon(ansi_colors.green.into()),
+        VimMode::Normal => Icon::VimNormalMode.to_panelui_icon(ansi_colors.green.into()),
         VimMode::Insert => {
             use crate::themes::theme::Blend;
-            Icon::VimInsertMode.to_cuteui_icon(
+            Icon::VimInsertMode.to_panelui_icon(
                 theme
                     .background()
                     .blend(&theme.foreground().with_opacity(50)),
             )
         }
-        VimMode::Visual(_) => Icon::VimVisualMode.to_cuteui_icon(ansi_colors.blue.into()),
-        VimMode::Replace => Icon::VimReplaceMode.to_cuteui_icon(ansi_colors.red.into()),
+        VimMode::Visual(_) => Icon::VimVisualMode.to_panelui_icon(ansi_colors.blue.into()),
+        VimMode::Replace => Icon::VimReplaceMode.to_panelui_icon(ansi_colors.red.into()),
     };
     Container::new(
         Flex::row()

@@ -1,5 +1,5 @@
 use anyhow::Result;
-use cuteui::AppContext;
+use panelui::AppContext;
 
 use super::{DisplayMap, DisplayPoint};
 

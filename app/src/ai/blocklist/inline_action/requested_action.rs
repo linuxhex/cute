@@ -1,6 +1,6 @@
 //! This module contains rendering functions for various requested inline actions that have not yet
 //! been transformed into a [`View`] component. This currently encompasses UI for file retrieval,
-//! environmental variable collection, and SSH Cuteification, to name a few.
+//! environmental variable collection, and SSH Panelification, to name a few.
 //!
 //! There's quite a bit of duplication between function-based inline actions and view-based inline
 //! actions. Moreover, the header rendering functions here don't make use of the HeaderConfig.
@@ -12,18 +12,18 @@
 use std::borrow::Cow;
 use std::rc::Rc;
 
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::theme::color::internal_colors::neutral_2;
-use cuteui::elements::{
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::theme::color::internal_colors::neutral_2;
+use panelui::elements::{
     Align, Border, Clipped, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Empty,
     Flex, FormattedTextElement, Hoverable, MainAxisAlignment, MouseStateHandle, ParentElement,
     Radius, Shrinkable, SizeConstraintCondition, SizeConstraintSwitch, Text, Wrap, WrapFill,
 };
-use cuteui::fonts::FamilyId;
-use cuteui::keymap::Keystroke;
-use cuteui::platform::Cursor;
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::{AppContext, Element, EventContext, SingletonEntity};
+use panelui::fonts::FamilyId;
+use panelui::keymap::Keystroke;
+use panelui::platform::Cursor;
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::{AppContext, Element, EventContext, SingletonEntity};
 use lazy_static::lazy_static;
 use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
 use pathfinder_color::ColorU;

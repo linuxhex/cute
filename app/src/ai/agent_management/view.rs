@@ -2,28 +2,28 @@ use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
-use cute_core::features::FeatureFlag;
-use cute_core::ui::icons::Icon;
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::Fill;
-use cuteui::clipboard::ClipboardContent;
-use cuteui::elements::new_scrollable::{
+use panel_core::features::FeatureFlag;
+use panel_core::ui::icons::Icon;
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::theme::Fill;
+use panelui::clipboard::ClipboardContent;
+use panelui::elements::new_scrollable::{
     NewScrollableElement, ScrollableAppearance, SingleAxisConfig,
 };
-use cuteui::elements::{
+use panelui::elements::{
     Align, Border, ChildAnchor, ChildView, Clipped, ConstrainedBox, Container, CornerRadius,
     CrossAxisAlignment, Element, Empty, Expanded, Flex, Hoverable, List, ListState, MainAxisSize,
     MouseStateHandle, NewScrollable, OffsetPositioning, Padding, ParentAnchor, ParentElement,
     ParentOffsetBounds, Radius, Rect, ScrollStateHandle, ScrollbarWidth, Shrinkable,
     SizeConstraintCondition, SizeConstraintSwitch, Stack, Text, Wrap,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::keymap::FixedBinding;
-use cuteui::platform::Cursor;
-use cuteui::scene::DropShadow;
-use cuteui::ui_components::button::ButtonVariant;
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::{
+use panelui::fonts::{Properties, Weight};
+use panelui::keymap::FixedBinding;
+use panelui::platform::Cursor;
+use panelui::scene::DropShadow;
+use panelui::ui_components::button::ButtonVariant;
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::{
     AppContext, Entity, FocusContext, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle, WeakViewHandle,
 };
@@ -120,7 +120,7 @@ pub fn init(app: &mut AppContext) {
     app.register_fixed_bindings([FixedBinding::new(
         cmd_or_ctrl_shift("f"),
         AgentManagementViewAction::FocusSearch,
-        cuteui::keymap::macros::id!(AgentManagementView::ui_name()),
+        panelui::keymap::macros::id!(AgentManagementView::ui_name()),
     )]);
 }
 
@@ -1922,7 +1922,7 @@ impl AgentManagementView {
 
         let loading_icon = ConstrainedBox::new(
             Icon::Refresh
-                .to_cuteui_icon(theme.sub_text_color(theme.surface_1()))
+                .to_panelui_icon(theme.sub_text_color(theme.surface_1()))
                 .finish(),
         )
         .with_height(icon_size)
@@ -1966,7 +1966,7 @@ impl AgentManagementView {
 
         let loading_icon = ConstrainedBox::new(
             Icon::Loading
-                .to_cuteui_icon(Fill::Solid(internal_colors::neutral_6(theme)))
+                .to_panelui_icon(Fill::Solid(internal_colors::neutral_6(theme)))
                 .finish(),
         )
         .with_height(appearance.ui_font_size() + 2.)
@@ -2026,7 +2026,7 @@ impl AgentManagementView {
         let appearance = Appearance::as_ref(app);
         let icon = ConstrainedBox::new(
             Icon::FilterOff
-                .to_cuteui_icon(appearance.theme().nonactive_ui_text_color())
+                .to_panelui_icon(appearance.theme().nonactive_ui_text_color())
                 .finish(),
         )
         .with_width(24.)
@@ -2065,7 +2065,7 @@ impl AgentManagementView {
             axis_config,
             theme.nonactive_ui_detail().into(),
             theme.active_ui_detail().into(),
-            cuteui::elements::Fill::None,
+            panelui::elements::Fill::None,
         )
         .with_vertical_scrollbar(ScrollableAppearance::new(ScrollbarWidth::None, false))
         .with_always_handle_events_first(false)

@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 use std::ops::{Neg, RangeInclusive};
 
-use cuteui::fonts::{FamilyId, Properties, Weight};
-use cuteui::geometry::rect::RectF;
-use cuteui::geometry::vector::{vec2f, Vector2F};
-use cuteui::{AppContext, Element, EntityId, PaintContext};
+use panelui::fonts::{FamilyId, Properties, Weight};
+use panelui::geometry::rect::RectF;
+use panelui::geometry::vector::{vec2f, Vector2F};
+use panelui::{AppContext, Element, EntityId, PaintContext};
 use pathfinder_color::ColorU;
 
 use super::model::ansi::{CursorShape, CursorStyle};
@@ -18,10 +18,10 @@ use crate::terminal::model::grid::grid_handler::Link;
 use crate::terminal::model::index::Point;
 use crate::terminal::model::ObfuscateSecrets;
 use crate::terminal::{color, SizeInfo};
-use crate::themes::theme::CuteTheme;
+use crate::themes::theme::PanelTheme;
 
 pub struct GridRenderParams {
-    pub cute_theme: CuteTheme,
+    pub panel_theme: PanelTheme,
     pub font_family: FamilyId,
     pub font_size: f32,
     pub font_weight: Weight,
@@ -32,7 +32,7 @@ pub struct GridRenderParams {
     pub cell_size: Vector2F,
     pub use_ligature_rendering: bool,
     /// When true, suppresses cursor rendering for CLI agents when rich input is open. For agents that draw their own cursor (SHOW_CURSOR off),
-    /// the cursor cell is skipped. For agents that let Cute draw the cursor
+    /// the cursor cell is skipped. For agents that let Panel draw the cursor
     /// (SHOW_CURSOR on), the `draw_cursor` call and cursor contrast colouring
     /// are suppressed instead.
     pub hide_cursor_cell: bool,
@@ -91,7 +91,7 @@ impl BlockGrid {
             end_row,
             &block_grid_params.colors,
             &block_grid_params.override_colors,
-            &block_grid_params.grid_render_params.cute_theme,
+            &block_grid_params.grid_render_params.panel_theme,
             properties,
             block_grid_params.grid_render_params.font_family,
             block_grid_params.grid_render_params.font_size,

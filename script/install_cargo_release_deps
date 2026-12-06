@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Installs all cargo-managed dependencies required to build Cute release
+# Installs all cargo-managed dependencies required to build Panel release
 # artifacts (e.g., bundled license generation).
 
 # This script should be platform-agnostic (eg. no unix-only references like /dev/null).

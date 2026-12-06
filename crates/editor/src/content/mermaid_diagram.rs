@@ -2,13 +2,13 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
 use bytes::Bytes;
-use cuteui::assets::asset_cache::{
+use mermaid_to_svg::MermaidTheme;
+use panelui::assets::asset_cache::{
     AssetCache, AssetSource, AssetState, AsyncAssetId, AsyncAssetType,
 };
-use cuteui::image_cache::ImageType;
-use cuteui::units::{IntoPixels, Pixels};
-use cuteui::{AppContext, SingletonEntity};
-use mermaid_to_svg::MermaidTheme;
+use panelui::image_cache::ImageType;
+use panelui::units::{IntoPixels, Pixels};
+use panelui::{AppContext, SingletonEntity};
 
 use crate::render::layout::TextLayout;
 use crate::render::model::{BlockSpacing, ImageBlockConfig};

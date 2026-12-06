@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use cuteui_extras::secure_storage::AppContextExt as _;
+use panelui_extras::secure_storage::AppContextExt as _;
 use rmcp::transport::auth::StoredCredentials;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -54,7 +54,7 @@ impl TemplatableMCPServerManager {
     pub fn delete_credentials_from_secure_storage(
         &mut self,
         installation_uuid: Uuid,
-        app: &mut cuteui::AppContext,
+        app: &mut panelui::AppContext,
     ) {
         if let Some(template_uuid) = self.get_template_uuid(installation_uuid) {
             self.server_credentials.remove(&template_uuid);
@@ -71,13 +71,13 @@ impl TemplatableMCPServerManager {
 
 /// Loads credentials from secure storage at the provided key.
 pub(crate) fn load_credentials_from_secure_storage<T: DeserializeOwned + Default>(
-    app: &mut cuteui::AppContext,
+    app: &mut panelui::AppContext,
     key: &str,
 ) -> T {
     app.secure_storage()
         .read_value(key)
         .inspect_err(|err| {
-            if !matches!(err, cuteui_extras::secure_storage::Error::NotFound) {
+            if !matches!(err, panelui_extras::secure_storage::Error::NotFound) {
                 log::warn!("Failed to read MCP credentials from secure storage: {err:#}");
             }
         })
@@ -88,7 +88,7 @@ pub(crate) fn load_credentials_from_secure_storage<T: DeserializeOwned + Default
 
 /// Writes credentials to secure storage at the provided key.
 pub(crate) fn write_to_secure_storage<T: Serialize>(
-    app: &mut cuteui::AppContext,
+    app: &mut panelui::AppContext,
     key: &str,
     credentials: &T,
 ) {

@@ -1,12 +1,12 @@
-use cuteui::elements::{
+use panelui::elements::{
     Align, Border, Clipped, ConstrainedBox, Container, CornerRadius, Flex, FormattedTextElement,
     HighlightedHyperlink, Hoverable, HyperlinkUrl, MainAxisAlignment, MainAxisSize,
     MouseStateHandle, ParentElement, Radius, Shrinkable, Text, Wrap,
 };
-use cuteui::fonts::Weight;
-use cuteui::platform::Cursor;
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::{AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext};
+use panelui::fonts::Weight;
+use panelui::platform::Cursor;
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::{AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext};
 use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
 use settings::Setting as _;
 
@@ -26,7 +26,7 @@ const CONFIRM_MARGIN_TOP: f32 = 16.;
 pub struct OnboardingPromptBlock {
     learn_more_highlight_index: HighlightedHyperlink,
     mouse_state_handle_look_incorrect: MouseStateHandle,
-    mouse_state_handle_cute_prompt: MouseStateHandle,
+    mouse_state_handle_panel_prompt: MouseStateHandle,
     mouse_state_handle_existing_prompt: MouseStateHandle,
     mouse_state_handle_confirm: MouseStateHandle,
     ps1_grid_info: Option<(BlockGrid, SizeInfo)>,
@@ -39,7 +39,7 @@ impl OnboardingPromptBlock {
         Self {
             learn_more_highlight_index: Default::default(),
             mouse_state_handle_look_incorrect: Default::default(),
-            mouse_state_handle_cute_prompt: Default::default(),
+            mouse_state_handle_panel_prompt: Default::default(),
             mouse_state_handle_existing_prompt: Default::default(),
             mouse_state_handle_confirm: Default::default(),
             ps1_grid_info,
@@ -105,7 +105,7 @@ impl OnboardingPromptBlock {
         let mut confirm_button = appearance
             .ui_builder()
             .button(
-                cuteui::ui_components::button::ButtonVariant::Accent,
+                panelui::ui_components::button::ButtonVariant::Accent,
                 self.mouse_state_handle_confirm.clone(),
             )
             .with_style(UiComponentStyles {
@@ -176,8 +176,8 @@ impl OnboardingPromptBlock {
                         };
 
                     ConstrainedBox::new(
-                        Container::new(if prompt_type == OnboardingPromptType::CuteDefault {
-                            self.render_cute_prompt_button_interior(appearance)
+                        Container::new(if prompt_type == OnboardingPromptType::PanelDefault {
+                            self.render_panel_prompt_button_interior(appearance)
                         } else {
                             self.render_existing_prompt_button_interior(appearance)
                         })
@@ -238,7 +238,7 @@ impl OnboardingPromptBlock {
         const NO_PS1_TEXT: &str = "No existing prompt.";
         const CORRECTION_TEXT: &str = "Look incorrect? ";
         const LINK_TEXT: &str = "Let us know.";
-        const LINK_DESTINATION: &str = "https://github.com/cute-dev/Cute/issues/new?assignees=&labels=Bug&projects=&template=01_bug_report.yml";
+        const LINK_DESTINATION: &str = "https://github.com/panel-dev/panel/issues/new?assignees=&labels=Bug&projects=&template=01_bug_report.yml";
 
         const HEADER_MARGIN_LEFT: f32 = 4.;
         const PS1_PADDING_VERTICAL: f32 = 12.;
@@ -320,7 +320,7 @@ impl OnboardingPromptBlock {
             .finish()
     }
 
-    fn render_cute_prompt_button_interior(&self, appearance: &Appearance) -> Box<dyn Element> {
+    fn render_panel_prompt_button_interior(&self, appearance: &Appearance) -> Box<dyn Element> {
         // Pixel values pulled from Figma mocks
         // https://www.figma.com/file/y888viqzWBoMpFTxQqkQEN/Activation?node-id=568:1595&mode=dev
         const HEADER_TEXT: &str = "Panel prompt";
@@ -407,7 +407,7 @@ impl OnboardingPromptBlock {
 #[derive(Debug, PartialEq, Clone, Copy)]
 pub enum OnboardingPromptType {
     PS1,
-    CuteDefault,
+    PanelDefault,
 }
 
 impl Entity for OnboardingPromptBlock {
@@ -437,8 +437,8 @@ impl View for OnboardingPromptBlock {
                     .with_main_axis_alignment(MainAxisAlignment::Start)
                     .with_child(self.render_prompt_button(
                         appearance,
-                        self.mouse_state_handle_cute_prompt.clone(),
-                        OnboardingPromptType::CuteDefault,
+                        self.mouse_state_handle_panel_prompt.clone(),
+                        OnboardingPromptType::PanelDefault,
                     ))
                     .with_child(self.render_prompt_button(
                         appearance,
@@ -477,8 +477,8 @@ impl TypedActionView for OnboardingPromptBlock {
                 self.selected_prompt = Some(*prompt);
 
                 match prompt {
-                    OnboardingPromptType::CuteDefault => {
-                        self.selected_prompt = Some(OnboardingPromptType::CuteDefault);
+                    OnboardingPromptType::PanelDefault => {
+                        self.selected_prompt = Some(OnboardingPromptType::PanelDefault);
                         Prompt::handle(ctx).update(ctx, |prompt, ctx| {
                             report_if_error!(prompt.reset(ctx));
                         });

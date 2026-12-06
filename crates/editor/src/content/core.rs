@@ -5,6 +5,7 @@ use enum_iterator::all;
 use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
 use string_offset::CharOffset;
 use sum_tree::SumTree;
+use panelui::elements::ListIndentLevel;
 
 use super::buffer::{Buffer, EditOrigin, EditResult};
 use super::cursor::BufferSumTree;
@@ -217,7 +218,7 @@ impl Buffer {
             // Safety: if a previous edit in this batch caused the anchors for this
             // action to cross (start > end), skip the action rather than panicking.
             // This can happen when overlapping DiffDeltas slip through the diff
-            // matching layer (see CUTE-CLIENT-DEV-NYY).
+            // matching layer (see PANEL-CLIENT-DEV-NYY).
             if edit_start > edit_end {
                 log::warn!(
                     "Skipping edit action with inverted range {edit_start}..{edit_end} \

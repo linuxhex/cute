@@ -2,7 +2,7 @@
 
 - **状态**：Accepted
 - **日期**：2026-11-01
-- **工程 / 分支**：`cute` / `feature/20261101_agent_group_p0`
+- **工程 / 分支**：`panel` / `feature/20261101_agent_group_p0`
 - **范围**：只定边界；本 ADR **不写业务实现**
 - **现状偏差（须改）**：`agent_group_view` 无 `@` 现扇出全员；`AGENT_GROUP_BYPASS_PERMISSIONS=true`；`WORKSPACE_DIR` 写死；`run_agent_cli` 用 `.output()` 无 Child 可取消；无 per-member `session_id`/`--resume`
 
@@ -121,7 +121,7 @@ P0 = **可取消的 per-member `-p`/`resume` Runner + Shared cwd + 严格 @ 路�
 
 ## 6. 落地复核（2026-11-01，architect 对工作区实测）
 
-以下结论来自 `git diff` + `cargo test -p cute_agent_group` + `cargo check -p cute --lib`，
+以下结论来自 `git diff` + `cargo test -p panel_agent_group` + `cargo check -p panel --lib`，
 **不是**看文档转述。分支实际为 `master`（工作区未提交），本文档头部写的 feature 分支尚未创建。
 
 ### 6.1 已落地（可验收）
@@ -136,7 +136,7 @@ P0 = **可取消的 per-member `-p`/`resume` Runner + Shared cwd + 严格 @ 路�
 | Harness 标 deprecated 且无 UI 调用点 | `agent_group_harness.rs` 模块级 `#![deprecated]` + `#![allow(dead_code)]` |
 | 状态色语义拆开、状态文字、Stop 壳 | `render_members_sidebar` / `render_message` |
 | 结构化日志字段 | `docs/agent_group_runtime_log.md`（devops 维护），埋点已按字段输出 |
-| crate 单测门禁 | 17 passed（`cargo test --locked -p cute_agent_group`） |
+| crate 单测门禁 | 17 passed（`cargo test --locked -p panel_agent_group`） |
 
 ### 6.2 @ 解析契约（本轮修的一处真 bug）
 
@@ -158,7 +158,7 @@ P0 = **可取消的 per-member `-p`/`resume` Runner + Shared cwd + 严格 @ 路�
 3. **无 `session_id` / `--resume`**：每轮都是全新上下文。
 4. **无 path whitelist**：cwd 可配了，但越界没有拒绝逻辑。
 5. **`AgentTask` 未接 `dispatch_agent_turn`**：任务状态机在 crate 里完整，view 没调，侧栏任务板读不到。
-6. **`cargo check -p cute --lib` 当前不过**（`agent_group_view.rs` 的 `Fill` 类型混用，`stop_bg` 一支是 `cute_core::ui::theme::Fill`、一支是 `cuteui::elements::Fill`）。编译不过 → CI 门禁等于没有。
+6. **`cargo check -p panel --lib` 当前不过**（`agent_group_view.rs` 的 `Fill` 类型混用，`stop_bg` 一支是 `panel_core::ui::theme::Fill`、一支是 `panelui::elements::Fill`）。编译不过 → CI 门禁等于没有。
 
 ### 6.4 给 backend 的两条接口约束（不再改文档，直接照做）
 

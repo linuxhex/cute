@@ -1,16 +1,16 @@
-use cuteui::clipboard::ClipboardContent;
-use cuteui::elements::{
+use panelui::clipboard::ClipboardContent;
+use panelui::elements::{
     Align, AnchorPair, ChildAnchor, Clipped, ClippedScrollStateHandle, ClippedScrollable,
     ConstrainedBox, Container, CrossAxisAlignment, DispatchEventResult, EventHandler, Fill, Flex,
     MainAxisAlignment, MainAxisSize, MouseStateHandle, OffsetPositioning, OffsetType, ParentAnchor,
     ParentElement, ParentOffsetBounds, PositioningAxis, SavePosition, ScrollbarWidth, Shrinkable,
     Stack, XAxisAnchor, YAxisAnchor,
 };
-use cuteui::keymap::EditableBinding;
-use cuteui::platform::Cursor;
-use cuteui::presenter::ChildView;
-use cuteui::ui_components::components::UiComponent;
-use cuteui::{
+use panelui::keymap::EditableBinding;
+use panelui::platform::Cursor;
+use panelui::presenter::ChildView;
+use panelui::ui_components::components::UiComponent;
+use panelui::{
     id, AppContext, BlurContext, Element, Entity, FocusContext, ModelAsRef, ModelHandle,
     SingletonEntity, TypedActionView, View, ViewContext, ViewHandle, WindowId,
 };
@@ -640,7 +640,7 @@ impl EnvVarCollectionView {
         if let Some(server_id) = env_var_collection.id.into_server() {
             self.pane_configuration.update(ctx, |pane_config, ctx| {
                 pane_config
-                    .set_shareable_object(Some(ShareableObject::CuteDriveObject(CloudObjectTypeAndId::GenericStringObject { object_type: crate::local_storage_types::models::env_var_collection::ENV_VAR_COLLECTION_FORMAT, id: crate::server::ids::SyncId::ServerId(server_id) })), ctx);
+                    .set_shareable_object(Some(ShareableObject::PanelDriveObject(CloudObjectTypeAndId::GenericStringObject { object_type: crate::local_storage_types::models::env_var_collection::ENV_VAR_COLLECTION_FORMAT, id: crate::server::ids::SyncId::ServerId(server_id) })), ctx);
             });
         }
 
@@ -903,7 +903,7 @@ impl EnvVarCollectionView {
                 self.update_breadcrumbs(ctx);
                 self.pane_configuration.update(ctx, |pane_config, ctx| {
                     pane_config.set_shareable_object(
-                        Some(ShareableObject::CuteDriveObject(CloudObjectTypeAndId::GenericStringObject { object_type: crate::local_storage_types::models::env_var_collection::ENV_VAR_COLLECTION_FORMAT, id: crate::server::ids::SyncId::ServerId(*server_id) })),
+                        Some(ShareableObject::PanelDriveObject(CloudObjectTypeAndId::GenericStringObject { object_type: crate::local_storage_types::models::env_var_collection::ENV_VAR_COLLECTION_FORMAT, id: crate::server::ids::SyncId::ServerId(*server_id) })),
                         ctx,
                     );
                 });
@@ -1223,7 +1223,7 @@ impl View for EnvVarCollectionView {
         }
     }
 
-    fn render(&self, app: &AppContext) -> Box<dyn cuteui::Element> {
+    fn render(&self, app: &AppContext) -> Box<dyn panelui::Element> {
         let appearance = Appearance::as_ref(app);
         let theme = appearance.theme();
         let mut content = Flex::column();
@@ -1246,7 +1246,7 @@ impl View for EnvVarCollectionView {
                             self.breadcrumbs.clone(),
                             appearance,
                             |_ctx, _, _breadcrumb| {
-                                // CuteDrive navigation removed
+                                // PanelDrive navigation removed
                             },
                         ))
                         .with_horizontal_margin(CORE_HORIZONATAL_MARGIN)

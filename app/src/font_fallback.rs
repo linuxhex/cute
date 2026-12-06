@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use cuteui::fonts::ExternalFontFamily;
+use panelui::fonts::ExternalFontFamily;
 use lazy_static::lazy_static;
 
 fn url_for_font(_family_name: &str, _font_file: &str) -> String {

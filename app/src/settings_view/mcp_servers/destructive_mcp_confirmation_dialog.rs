@@ -1,6 +1,6 @@
-use cuteui::elements::{ChildView, Container, Dismiss, Empty};
-use cuteui::ui_components::components::UiComponent;
-use cuteui::{
+use panelui::elements::{ChildView, Container, Dismiss, Empty};
+use panelui::ui_components::components::UiComponent;
+use panelui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
 

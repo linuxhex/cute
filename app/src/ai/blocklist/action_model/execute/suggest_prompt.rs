@@ -1,5 +1,5 @@
-use cute_core::features::FeatureFlag;
-use cuteui::{Entity, ModelContext};
+use panel_core::features::FeatureFlag;
+use panelui::{Entity, ModelContext};
 use futures::channel::oneshot;
 use futures::future::BoxFuture;
 use futures::FutureExt;

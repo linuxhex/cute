@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
-use cute_core::user_preferences::GetUserPreferences as _;
-pub use cute_graphql::billing::BonusGrantType;
-use cute_graphql::scalars::time::ServerTimestamp;
-use cuteui::{AppContext, Entity, ModelContext, SingletonEntity};
+use panel_core::user_preferences::GetUserPreferences as _;
+pub use panel_graphql::billing::BonusGrantType;
+use panel_graphql::scalars::time::ServerTimestamp;
+use panelui::{AppContext, Entity, ModelContext, SingletonEntity};
 use instant::Instant;
 use serde::{Deserialize, Serialize};
 

@@ -1,6 +1,6 @@
-use cute_core::ui::appearance::Appearance;
-use cuteui::fonts::Weight;
-use cuteui::ui_components::components::{Coords, UiComponentStyles};
+use panel_core::ui::appearance::Appearance;
+use panelui::fonts::Weight;
+use panelui::ui_components::components::{Coords, UiComponentStyles};
 
 pub const ICON_MARGIN: f32 = 8.;
 pub const HEADER_FONT_SIZE: f32 = 18.;

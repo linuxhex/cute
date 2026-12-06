@@ -1,9 +1,9 @@
-use cuteui::keymap::{
+use panelui::keymap::{
     BindingDescription, ContextPredicate, EditableBinding, FixedBinding, PerPlatformKeystroke,
 };
-use cuteui::platform::OperatingSystem;
-use cuteui::units::IntoLines;
-use cuteui::AppContext;
+use panelui::platform::OperatingSystem;
+use panelui::units::IntoLines;
+use panelui::AppContext;
 
 use super::{AskAISource, ContextMenuAction, OnboardingVersion, TerminalAction};
 use crate::ai::predict::prompt_suggestions::ACCEPT_PROMPT_SUGGESTION_KEYBINDING;
@@ -54,7 +54,7 @@ pub const CAN_SHOW_CONVERSATION_DETAILS_KEY: &str = "CanShowConversationDetails"
 /// these into their own function to ensure we pay special attention to
 /// these overlaps, and ensure only 1 action is taken.
 fn init_overlapping_keybindings(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     let escape_key: &str = "escape";
     let cmd_or_ctrl_enter: &str = "cmdorctrl-enter";
@@ -74,12 +74,12 @@ fn init_overlapping_keybindings(app: &mut AppContext) {
     app.register_fixed_bindings([
         FixedBinding::new(
             escape_key,
-            TerminalAction::NotifySshErrorBlock(SshErrorBlockAction::ContinueWithoutCuteification),
+            TerminalAction::NotifySshErrorBlock(SshErrorBlockAction::ContinueWithoutPanelification),
             id!(SSH_ERROR_BLOCK_VISIBLE_KEY) & block_action_context(),
         ),
         FixedBinding::new(
             cmd_or_ctrl_enter,
-            TerminalAction::NotifySshErrorBlock(SshErrorBlockAction::ContinueWithoutCuteification),
+            TerminalAction::NotifySshErrorBlock(SshErrorBlockAction::ContinueWithoutPanelification),
             id!(SSH_ERROR_BLOCK_VISIBLE_KEY) & block_action_context(),
         ),
     ]);
@@ -87,13 +87,13 @@ fn init_overlapping_keybindings(app: &mut AppContext) {
 
 /// Register keybindings for [`TerminalView`] actions.
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     app.register_binding_validator::<TerminalView>(is_binding_pty_compliant);
 
     init_overlapping_keybindings(app);
-    // Register input mode bindings before cuteify bindings so ctrl-i cuteifies
-    // instead of opening inline agent when a cuteify banner is visible.
+    // Register input mode bindings before panelify bindings so ctrl-i panelifies
+    // instead of opening inline agent when a panelify banner is visible.
     register_input_mode_bindings(app);
 
     app.register_fixed_bindings([
@@ -178,7 +178,7 @@ pub fn init(app: &mut AppContext) {
         // On the web, we get pastes from system paste events.
         #[cfg(target_family = "wasm")]
         FixedBinding::standard(
-            cuteui::actions::StandardAction::Paste,
+            panelui::actions::StandardAction::Paste,
             TerminalAction::Paste,
             id!("Terminal") & !id!("IMEOpen"),
         ),
@@ -331,8 +331,8 @@ pub fn init(app: &mut AppContext) {
             | (id!("Terminal") & !id!("IMEOpen") & id!(flags::CLI_AGENT_RICH_INPUT_OPEN)),
         ),
         EditableBinding::new(
-            "terminal:cuteify_subshell",
-            "Cuteify subshell",
+            "terminal:panelify_subshell",
+            "Panelify subshell",
             TerminalAction::TriggerSubshellBootstrap,
         )
         .with_key_binding("ctrl-i")
@@ -340,16 +340,16 @@ pub fn init(app: &mut AppContext) {
             id!("Terminal") & !id!("IMEOpen") & id!("LongRunningCommand") & id!("SubshellBanner"),
         ),
         EditableBinding::new(
-            "terminal:cuteify_ssh_session",
-            "Cuteify ssh session",
-            TerminalAction::CuteifySSHSession,
+            "terminal:panelify_ssh_session",
+            "Panelify ssh session",
+            TerminalAction::PanelifySSHSession,
         )
         .with_key_binding("ctrl-i")
         .with_context_predicate(
             id!("Terminal")
                 & !id!("IMEOpen")
                 & id!("LongRunningCommand")
-                & id!("SshCuteificationBanner"),
+                & id!("SshPanelificationBanner"),
         ),
         EditableBinding::new(
             ACCEPT_PROMPT_SUGGESTION_KEYBINDING,
@@ -754,7 +754,7 @@ pub fn init(app: &mut AppContext) {
         )
         .with_enabled(|| FeatureFlag::AgentMode.is_enabled())
         .with_custom_action(CustomAction::AttachSelectionAsAgentModeContext)
-        .with_group(bindings::BindingGroup::CuteAi.as_str())
+        .with_group(bindings::BindingGroup::PanelAi.as_str())
         // When possible, prioritize the text selection action over attaching a block as
         // context.
         .with_context_predicate(
@@ -777,7 +777,7 @@ pub fn init(app: &mut AppContext) {
         )
         .with_enabled(|| FeatureFlag::AgentMode.is_enabled())
         .with_custom_action(CustomAction::AttachSelectionAsAgentModeContext)
-        .with_group(bindings::BindingGroup::CuteAi.as_str())
+        .with_group(bindings::BindingGroup::PanelAi.as_str())
         .with_context_predicate(
             id!("Terminal")
                 & (id!("ActiveBlockTextSelection") | id!("ActiveAltScreenSelection"))
@@ -794,7 +794,7 @@ pub fn init(app: &mut AppContext) {
         )
         .with_enabled(|| !FeatureFlag::AgentMode.is_enabled())
         .with_custom_action(CustomAction::AttachSelectionAsAgentModeContext)
-        .with_group(bindings::BindingGroup::CuteAi.as_str())
+        .with_group(bindings::BindingGroup::PanelAi.as_str())
         .with_context_predicate(
             id!("Terminal")
                 & id!(flags::IS_ANY_AI_ENABLED)
@@ -812,7 +812,7 @@ pub fn init(app: &mut AppContext) {
         )
         .with_enabled(|| !FeatureFlag::AgentMode.is_enabled())
         .with_key_binding("ctrl-shift->")
-        .with_group(bindings::BindingGroup::CuteAi.as_str())
+        .with_group(bindings::BindingGroup::PanelAi.as_str())
         .with_context_predicate(
             id!("Terminal") & id!("TerminalView_NonEmptyBlockList") & id!(flags::IS_ANY_AI_ENABLED),
         ),
@@ -822,7 +822,7 @@ pub fn init(app: &mut AppContext) {
             TerminalAction::ContextMenu(ContextMenuAction::AskAI(AskAISource::SelectedInputText)),
         )
         .with_enabled(|| !FeatureFlag::AgentMode.is_enabled())
-        .with_group(bindings::BindingGroup::CuteAi.as_str())
+        .with_group(bindings::BindingGroup::PanelAi.as_str())
         .with_key_binding("ctrl-shift-space")
         .with_context_predicate(id!("Input") & id!(flags::IS_ANY_AI_ENABLED)),
     ]);
@@ -874,7 +874,7 @@ pub fn init(app: &mut AppContext) {
             TerminalAction::ToggleAutoexecuteMode,
         )
         .with_key_binding("cmdorctrl-shift-I")
-        .with_group(bindings::BindingGroup::CuteAi.as_str())
+        .with_group(bindings::BindingGroup::PanelAi.as_str())
         .with_context_predicate(id!(flags::IS_ANY_AI_ENABLED) & id!("Terminal"))
         .with_enabled(|| FeatureFlag::FastForwardAutoexecuteButton.is_enabled()),
         EditableBinding::new(
@@ -883,7 +883,7 @@ pub fn init(app: &mut AppContext) {
             TerminalAction::ToggleQueueNextPrompt,
         )
         .with_key_binding("cmdorctrl-shift-J")
-        .with_group(bindings::BindingGroup::CuteAi.as_str())
+        .with_group(bindings::BindingGroup::PanelAi.as_str())
         .with_context_predicate(id!(flags::IS_ANY_AI_ENABLED) & id!("Terminal"))
         .with_enabled(|| FeatureFlag::QueueSlashCommand.is_enabled()),
         EditableBinding::new(
@@ -891,7 +891,7 @@ pub fn init(app: &mut AppContext) {
             "[Debug] Generate codebase index",
             TerminalAction::GenerateCodebaseIndex,
         )
-        .with_group(bindings::BindingGroup::CuteAi.as_str())
+        .with_group(bindings::BindingGroup::PanelAi.as_str())
         .with_context_predicate(id!("Terminal") & !id!("IMEOpen"))
         .with_enabled(|| {
             FeatureFlag::FullSourceCodeEmbedding.is_enabled()
@@ -948,7 +948,7 @@ pub fn init(app: &mut AppContext) {
 
     app.register_editable_bindings([EditableBinding::new(
         "workspace:init_project_rules",
-        BindingDescription::new("Initiate project for cute"),
+        BindingDescription::new("Initiate project for panel"),
         TerminalAction::InitProject,
     )
     .with_context_predicate(id!("Workspace") & id!(flags::IS_ANY_AI_ENABLED))]);
@@ -967,7 +967,7 @@ pub fn init(app: &mut AppContext) {
         "Toggle Conversation Details Panel",
         TerminalAction::ToggleConversationDetailsPanel,
     )
-    .with_group(bindings::BindingGroup::CuteAi.as_str())
+    .with_group(bindings::BindingGroup::PanelAi.as_str())
     .with_context_predicate(id!("Terminal") & id!(CAN_SHOW_CONVERSATION_DETAILS_KEY))]);
 
     // Register bindings for starting a new cloud agent conversation.
@@ -981,7 +981,7 @@ pub fn init(app: &mut AppContext) {
             id!("Terminal") & id!(flags::IS_ANY_AI_ENABLED),
         )
         .with_enabled(|| FeatureFlag::AgentView.is_enabled() && false && false)
-        .with_group(bindings::BindingGroup::CuteAi.as_str())]);
+        .with_group(bindings::BindingGroup::PanelAi.as_str())]);
         if cfg!(target_os = "macos") {
             // On MacOS, if the user has the 'Option as meta' setting enabled, the cmd-alt-enter
             // binding above will not match.
@@ -999,11 +999,11 @@ pub fn init(app: &mut AppContext) {
 
 /// Registers bindings related to input modes.
 fn register_input_mode_bindings(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     // A context predicate that matches when the input mode bindings are
     // available for use. Disabled when a CLI agent session is active — the
-    // Cute agent should not be tagged into a CLI agent's command, and the
+    // Panel agent should not be tagged into a CLI agent's command, and the
     // `!` prefix is the only way to toggle shell mode in the rich input.
     let base_context = id!(flags::IS_ANY_AI_ENABLED)
         & (id!("Input") | id!("Terminal"))
@@ -1055,7 +1055,7 @@ fn register_input_mode_bindings(app: &mut AppContext) {
             "Set Input Mode to Agent Mode",
             TerminalAction::SetInputModeAgent,
         )
-        .with_group(bindings::BindingGroup::CuteAi.as_str())
+        .with_group(bindings::BindingGroup::PanelAi.as_str())
         .with_context_predicate(agent_mode_predicate)
         .with_mac_key_binding("cmd-i")
         .with_linux_or_windows_key_binding("ctrl-i"),
@@ -1064,7 +1064,7 @@ fn register_input_mode_bindings(app: &mut AppContext) {
             "Set Input Mode to Terminal Mode",
             TerminalAction::SetInputModeTerminal,
         )
-        .with_group(bindings::BindingGroup::CuteAi.as_str())
+        .with_group(bindings::BindingGroup::PanelAi.as_str())
         .with_context_predicate(terminal_mode_predicate)
         .with_mac_key_binding("cmd-i")
         .with_linux_or_windows_key_binding("ctrl-i"),
@@ -1074,7 +1074,7 @@ fn register_input_mode_bindings(app: &mut AppContext) {
             TerminalAction::ToggleHideCliResponses,
         )
         .with_key_binding("cmdorctrl-g")
-        .with_group(bindings::BindingGroup::CuteAi.as_str())
+        .with_group(bindings::BindingGroup::PanelAi.as_str())
         .with_context_predicate(
             id!(flags::IS_ANY_AI_ENABLED) & !id!(LONG_RUNNING_AGENT_REQUESTED_COMMAND_CONTEXT_KEY),
         ),

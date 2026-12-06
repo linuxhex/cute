@@ -6,7 +6,7 @@
 /// - **文件监听增量更新**：用 notify 监听 ~/.claude/projects 与 ~/.qoder/projects，
 ///   有新 JSONL 写入就只解析那一个文件更新缓存（秒级、只读 8KB head），不重扫全部
 /// - 标题只读取文件**前 8KB**（第一条 user 消息通常在文件开头），绝不读完整 26MB 文件
-/// - 目录名已编码路径（`-Users-caomunian-Study-cute` → `/Users/caomunian/Study/cute`），
+/// - 目录名已编码路径（`-Users-caomunian-Study-panel` → `/Users/caomunian/Study/panel`），
 ///   cwd 仅作补充，不强依赖全文解析
 use std::collections::HashMap;
 use std::fs;
@@ -352,11 +352,9 @@ static MANUAL_SESSION_TITLES: std::sync::OnceLock<
 > = std::sync::OnceLock::new();
 
 fn manual_titles_path() -> Result<PathBuf> {
-    let dir = cute_core::paths::secure_state_dir().unwrap_or_else(cute_core::paths::state_dir);
-    anyhow::ensure!(
-        !dir.as_os_str().is_empty(),
-        "Panel state directory is unavailable"
-    );
+    let dir = panel_core::paths::secure_state_dir()
+        .unwrap_or_else(panel_core::paths::state_dir);
+    anyhow::ensure!(!dir.as_os_str().is_empty(), "Panel state directory is unavailable");
     Ok(dir.join("external_cli_session_title_overrides.json"))
 }
 
@@ -1162,7 +1160,7 @@ impl ExternalAgentScanner {
     }
 }
 
-/// 解析目录名编码：-Users-caomunian-Study-cute → /Users/caomunian/Study/cute
+/// 解析目录名编码：-Users-caomunian-Study-panel → /Users/caomunian/Study/panel
 fn decode_dir_name(name: &str) -> PathBuf {
     if name == "-" {
         return PathBuf::from("/");
@@ -1590,8 +1588,8 @@ mod tests {
     #[test]
     fn test_decode_dir_name() {
         assert_eq!(
-            decode_dir_name("-Users-caomunian-Study-cute"),
-            PathBuf::from("/Users/caomunian/Study/cute")
+            decode_dir_name("-Users-caomunian-Study-panel"),
+            PathBuf::from("/Users/caomunian/Study/panel")
         );
         assert_eq!(decode_dir_name("-"), PathBuf::from("/"));
         assert_eq!(

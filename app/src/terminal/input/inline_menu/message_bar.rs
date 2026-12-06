@@ -1,8 +1,8 @@
-use cute_core::ui::appearance::Appearance;
-use cuteui::elements::Element;
-use cuteui::prelude::Container;
-use cuteui::scene::Border;
-use cuteui::{AppContext, Entity, ModelHandle, SingletonEntity, View, ViewContext};
+use panel_core::ui::appearance::Appearance;
+use panelui::elements::Element;
+use panelui::prelude::Container;
+use panelui::scene::Border;
+use panelui::{AppContext, Entity, ModelHandle, SingletonEntity, View, ViewContext};
 
 use crate::ai::blocklist::agent_view::{AgentViewController, AgentViewControllerEvent};
 use crate::terminal::input::inline_menu::model::InlineMenuModel;

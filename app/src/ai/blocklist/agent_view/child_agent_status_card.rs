@@ -1,10 +1,10 @@
 use std::collections::{HashMap, HashSet};
 
-use cuteui::elements::{Element, Empty, Flex, MouseStateHandle, ParentElement};
-use cuteui::platform::Cursor;
-use cuteui::prelude::Container;
-use cuteui::ui_components::components::UiComponent;
-use cuteui::{
+use panelui::elements::{Element, Empty, Flex, MouseStateHandle, ParentElement};
+use panelui::platform::Cursor;
+use panelui::prelude::Container;
+use panelui::ui_components::components::UiComponent;
+use panelui::{
     AppContext, Entity, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
 };
 
@@ -220,7 +220,7 @@ impl View for ChildAgentStatusCard {
 
             let dismiss_button = close_button(appearance, dismiss_mouse_state)
                 .build()
-                .on_click(move |ctx: &mut cuteui::EventContext<'_>, _, _| {
+                .on_click(move |ctx: &mut panelui::EventContext<'_>, _, _| {
                     ctx.dispatch_typed_action(ChildAgentStatusCardAction::Dismiss(conversation_id));
                 })
                 .with_cursor(Cursor::PointingHand)

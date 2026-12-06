@@ -2,20 +2,20 @@ use std::default::Default;
 use std::fs;
 use std::fs::remove_file;
 
-use cuteui::assets::asset_cache::AssetSource;
-use cuteui::elements::{
+use panelui::assets::asset_cache::AssetSource;
+use panelui::elements::{
     Container, CornerRadius, CrossAxisAlignment, Flex, MainAxisSize, MouseStateHandle,
     ParentElement, Radius, SavePosition, Shrinkable, Text,
 };
-use cuteui::fonts::Weight;
-use cuteui::platform::Cursor;
-use cuteui::ui_components::button::ButtonVariant;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::{AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext};
+use panelui::fonts::Weight;
+use panelui::platform::Cursor;
+use panelui::ui_components::button::ButtonVariant;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::{AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext};
 
 use crate::appearance::Appearance;
 use crate::settings::{active_theme_kind, ThemeSettings};
-use crate::themes::theme::{CuteTheme, ThemeKind};
+use crate::themes::theme::{PanelTheme, ThemeKind};
 use crate::user_config;
 use crate::user_config::util::from_yaml;
 
@@ -75,10 +75,10 @@ impl ThemeDeletionBody {
         // Check if the theme directory exists
         if fs::metadata(&dir).is_ok() {
             if let Some(ThemeKind::Custom(custom_theme)) = &self.theme_kind {
-                if let Ok(theme_from_yaml) = from_yaml::<CuteTheme>(custom_theme.path()) {
+                if let Ok(theme_from_yaml) = from_yaml::<PanelTheme>(custom_theme.path()) {
                     // If theme has an image
                     if let Some(image) = theme_from_yaml.background_image() {
-                        // Only delete the image if it is in the ./cute/themes directory.
+                        // Only delete the image if it is in the ./panel/themes directory.
                         // We don't want to delete images from other parts of the user's filesystem.
                         if let AssetSource::LocalFile { path } = image.source() {
                             let image_path_in_themes_dir = dir.join(path.as_str());

@@ -1,4 +1,6 @@
-use cute_completion_metadata::{
+use serde::Deserialize;
+use std::collections::HashMap;
+use panel_completion_metadata::{
     CommandBuilder, Generator, GeneratorResults, GeneratorResultsCollector, Suggestion,
 };
 use serde::Deserialize;

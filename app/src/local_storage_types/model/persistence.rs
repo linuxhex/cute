@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::SyncSender;
 
 use chrono::{DateTime, Utc};
-use cuteui::{AppContext, Entity, ModelContext, SingletonEntity};
+use panelui::{AppContext, Entity, ModelContext, SingletonEntity};
 use itertools::Itertools;
 
 use crate::server::ids::HashableId;
@@ -14,8 +14,8 @@ use crate::local_storage_types::{
     CloudModelType, CloudObject, CloudObjectLocation, GenericCloudObject, ObjectIdType, ObjectType,
     Owner, Space,
 };
-//  // Removed: CuteDrive functionality
-// Import cloud stub types for removed CuteDrive functionality
+//  // Removed: PanelDrive functionality
+// Import cloud stub types for removed PanelDrive functionality
 use crate::env_vars::{CloudEnvVarCollection, CloudEnvVarCollectionModel, EnvVarCollection};
 use crate::{
     CloudFolder, CloudFolderModel, CloudNotebook, CloudObjectTypeAndId, DriveIndexVariant,
@@ -407,7 +407,7 @@ impl CloudModel {
                 folder.id,
                 CloudFolderModel {
                     is_open,
-                    is_cute_pack: folder.model().is_cute_pack,
+                    is_panel_pack: folder.model().is_panel_pack,
                     name: folder.model().name.clone(),
                 },
                 folder.metadata.clone(),
@@ -536,8 +536,8 @@ impl CloudModel {
             CloudObjectTypeAndId::GenericStringObject { object_type, id } => {
                 if matches!(
                     object_type,
-                    cute_server_client::cloud_object::GenericStringObjectFormat::Json(
-                        cute_server_client::cloud_object::JsonObjectType::EnvVarCollection
+                    panel_server_client::cloud_object::GenericStringObjectFormat::Json(
+                        panel_server_client::cloud_object::JsonObjectType::EnvVarCollection
                     )
                 ) {
                     self.force_expand_object_and_ancestors(id, ctx)
@@ -580,7 +580,7 @@ impl CloudModel {
     pub fn num_visible_errored_objects(&self) -> usize {
         self.objects_by_id
             .values()
-            .filter(|object| object.renders_in_cute_drive() && object.metadata().is_errored())
+            .filter(|object| object.renders_in_panel_drive() && object.metadata().is_errored())
             .count()
     }
 

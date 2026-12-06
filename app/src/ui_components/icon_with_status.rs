@@ -1,8 +1,8 @@
-use cute_core::ui::icons::Icon as CuteIcon;
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::{CuteTheme, Fill as CuteThemeFill};
-use cuteui::assets::asset_cache::AssetSource;
-use cuteui::elements::{
+use panel_core::ui::icons::Icon as PanelIcon;
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::theme::{PanelTheme, Fill as PanelThemeFill};
+use panelui::assets::asset_cache::AssetSource;
+use panelui::elements::{
     CacheOption, ChildAnchor, ConstrainedBox, Container, CornerRadius, Element, Image,
     OffsetPositioning, ParentAnchor, ParentElement, ParentOffsetBounds, Radius, Stack,
 };
@@ -124,8 +124,8 @@ fn corner_overlay_offset(total: f32, overlay_extra_overhang_ratio: f32) -> f32 {
 pub(crate) enum IconWithStatusVariant {
     /// A generic icon with a given color on an overlay background.
     Neutral {
-        icon: CuteIcon,
-        icon_color: CuteThemeFill,
+        icon: PanelIcon,
+        icon_color: PanelThemeFill,
     },
     /// A pre-built icon element on an overlay background.
     NeutralElement { icon_element: Box<dyn Element> },
@@ -178,8 +178,8 @@ pub(crate) fn render_icon_with_status(
     variant: IconWithStatusVariant,
     total_size: f32,
     overlay_extra_overhang_ratio: f32,
-    theme: &CuteTheme,
-    status_container_background: CuteThemeFill,
+    theme: &PanelTheme,
+    status_container_background: PanelThemeFill,
 ) -> Box<dyn Element> {
     render_icon_with_status_dimmed(
         variant,
@@ -200,8 +200,8 @@ pub(crate) fn render_icon_with_status_dimmed(
     variant: IconWithStatusVariant,
     total_size: f32,
     overlay_extra_overhang_ratio: f32,
-    theme: &CuteTheme,
-    status_container_background: CuteThemeFill,
+    theme: &PanelTheme,
+    status_container_background: PanelThemeFill,
     dim_when_idle: bool,
 ) -> Box<dyn Element> {
     let variant = if dim_when_idle {
@@ -210,9 +210,9 @@ pub(crate) fn render_icon_with_status_dimmed(
                 if !status_is_active(status.as_ref()) {
                     IconWithStatusVariant::Neutral {
                         icon: if *is_ambient {
-                            CuteIcon::OzCloud
+                            PanelIcon::OzCloud
                         } else {
-                            CuteIcon::Oz
+                            PanelIcon::Oz
                         },
                         // 空闲态不用品牌色，但用 main_text 保证图标清晰可辨
                         icon_color: theme.main_text_color(theme.background()),
@@ -228,7 +228,7 @@ pub(crate) fn render_icon_with_status_dimmed(
             } => {
                 if !status_is_active(status.as_ref()) {
                     IconWithStatusVariant::Neutral {
-                        icon: agent.icon().unwrap_or(CuteIcon::Terminal),
+                        icon: agent.icon().unwrap_or(PanelIcon::Terminal),
                         // 空闲态不用品牌色，但用 main_text 保证图标清晰可辨
                         icon_color: theme.main_text_color(theme.background()),
                     }
@@ -250,11 +250,11 @@ pub(crate) fn render_icon_with_status_dimmed(
         StatusBadgeStyle::DEFAULT,
         theme,
         status_container_background,
-        None, // Cute: No animation by default
+        None, // Panel: No animation by default
     )
 }
 
-/// Cute (OMJF-00000): Render the agent **identity glyph** in a single neutral
+/// Panel (OMJF-00000): Render the agent **identity glyph** in a single neutral
 /// color (`main_text`), regardless of session status. Used by the tab indicator
 /// where the running/waiting/done state must be conveyed by **shape and motion**
 /// (spinning vs frozen ring, check, triangle) — never by recoloring the logo.
@@ -286,26 +286,15 @@ fn brand_glyph(variant: &IconWithStatusVariant) -> Option<CuteIcon> {
 /// for hosts that render the identity icon themselves (e.g. the notch 灵动岛). Returns
 /// `None` for agents with no licensed brand asset (Hermes/Vibe/Unknown) and for avatar /
 /// prebuilt variants, so the caller can fall back to a status-only display.
-pub(crate) fn identity_glyph(variant: &IconWithStatusVariant) -> Option<CuteIcon> {
-    brand_glyph(variant)
-}
-
-/// 身份 → `(品牌字形, 品牌主色)`，**只对带厂商品牌的变体返回 `Some`**。
-///
-/// 与 [`brand_glyph`] 成对，是「这个品牌该长什么样、该是什么色」的唯一一处。
-/// Oz / 纯终端 / 头像类变体返回 `None`：它们没有厂商品牌色，调用方必须走自己的
-/// 回落配色（例如竖排详情徽标对 Oz 用的是 `oz_icon_fill`，不是 `accent`），
-/// 把它们混进来就会改掉既有观感。
-///
-/// 存在的理由：竖排详情徽标过去直接读 `CLIAgentSessionsModel::session(..).agent`
-/// 自己算一遍字形与色，等于在闸门之外另起一套解析，且漏掉了 task-backed（托管 run）
-/// 分支——同一个托管 run 在横排页签是自己的 harness 品牌、在竖排徽标退化成通用图标。
-pub(crate) fn brand_identity(
-    variant: &IconWithStatusVariant,
-) -> Option<(CuteIcon, Option<ColorU>)> {
-    match variant {
-        IconWithStatusVariant::CLIAgent { agent, .. } => {
-            agent.icon().map(|icon| (icon, agent.brand_color()))
+pub(crate) fn identity_glyph(variant: &IconWithStatusVariant) -> Option<PanelIcon> {
+    Some(match variant {
+        IconWithStatusVariant::Neutral { icon, .. } => *icon,
+        IconWithStatusVariant::OzAgent { is_ambient, .. } => {
+            if *is_ambient {
+                PanelIcon::OzCloud
+            } else {
+                PanelIcon::Oz
+            }
         }
         _ => None,
     }
@@ -314,37 +303,50 @@ pub(crate) fn brand_identity(
 pub(crate) fn render_identity_icon_neutral(
     variant: &IconWithStatusVariant,
     total_size: f32,
-    theme: &CuteTheme,
+    theme: &PanelTheme,
 ) -> Box<dyn Element> {
-    // Avatar / prebuilt element have no simple monochrome glyph to reuse;
-    // fall back to a neutral terminal glyph rather than a brand-colored logo.
-    // （自定义头像真正接进来时这条要改成直接渲染头像本体，见 U2b。）
-    let glyph = brand_glyph(variant).unwrap_or(CuteIcon::Terminal);
+    let glyph = match variant {
+        IconWithStatusVariant::Neutral { icon, .. } => *icon,
+        IconWithStatusVariant::OzAgent { is_ambient, .. } => {
+            if *is_ambient {
+                PanelIcon::OzCloud
+            } else {
+                PanelIcon::Oz
+            }
+        }
+        IconWithStatusVariant::CLIAgent { agent, .. } => {
+            agent.icon().unwrap_or(PanelIcon::Terminal)
+        }
+        // Avatar / prebuilt element have no simple monochrome glyph to reuse;
+        // fall back to a neutral terminal glyph rather than a brand-colored logo.
+        IconWithStatusVariant::CustomAvatar { .. }
+        | IconWithStatusVariant::NeutralElement { .. } => PanelIcon::Terminal,
+    };
     render_neutral_circle(
         glyph
-            .to_cuteui_icon(theme.main_text_color(theme.background()))
+            .to_panelui_icon(theme.main_text_color(theme.background()))
             .finish(),
         internal_colors::fg_overlay_2(theme),
         total_size,
     )
 }
 
-/// Cute: Full render function with animation support
+/// Panel: Full render function with animation support
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn render_icon_with_status_with_animation(
     variant: IconWithStatusVariant,
     total_size: f32,
     overlay_extra_overhang_ratio: f32,
     badge_style: StatusBadgeStyle,
-    theme: &CuteTheme,
-    status_container_background: CuteThemeFill,
-    animation_phase: Option<f32>, // Cute: Optional breathing animation phase
+    theme: &PanelTheme,
+    status_container_background: PanelThemeFill,
+    animation_phase: Option<f32>, // Panel: Optional breathing animation phase
 ) -> Box<dyn Element> {
     let sub_text = theme.sub_text_color(theme.background());
 
     match variant {
         IconWithStatusVariant::Neutral { icon, icon_color } => render_neutral_circle(
-            icon.to_cuteui_icon(icon_color).finish(),
+            icon.to_panelui_icon(icon_color).finish(),
             internal_colors::fg_overlay_2(theme),
             total_size,
         ),
@@ -363,20 +365,20 @@ pub(crate) fn render_icon_with_status_with_animation(
             // matching the treatment used in the agent view header. Non-ambient runs
             // continue to use the plain `Oz` glyph.
             let oz_glyph = if is_ambient {
-                CuteIcon::OzCloud
+                PanelIcon::OzCloud
             } else {
-                CuteIcon::Oz
+                PanelIcon::Oz
             };
             // Cloud (ambient) runs use a black glyph on the light-purple background
             // for consistency with the web app; local runs keep the theme text color.
             let glyph_color = if is_ambient {
-                CuteThemeFill::Solid(ColorU::black())
+                PanelThemeFill::Solid(ColorU::black())
             } else {
                 theme.main_text_color(theme.background())
             };
-            // Cute: Use animation for running agents
+            // Panel: Use animation for running agents
             let circle = render_circle_with_animation(
-                oz_glyph.to_cuteui_icon(glyph_color).finish(),
+                oz_glyph.to_panelui_icon(glyph_color).finish(),
                 circle_background,
                 total_size,
                 animation_phase,
@@ -402,7 +404,7 @@ pub(crate) fn render_icon_with_status_with_animation(
             // `unreachable!()`——那是个由映射不同步引爆的 panic 面，现在退回单色圆底分支。
             if agent.uses_full_color_icon() && agent.icon().is_some() {
                 let icon = render_full_color_cli_agent_icon(agent, total_size);
-                // Cute: Add breathing animation for full color icons too
+                // Panel: Add breathing animation for full color icons too
                 let animated_icon = if animation_phase.is_some() {
                     let brand_color = agent
                         .brand_color()
@@ -434,10 +436,10 @@ pub(crate) fn render_icon_with_status_with_animation(
                 let icon_element = agent
                     .icon()
                     .map(|icon| {
-                        icon.to_cuteui_icon(CuteThemeFill::Solid(icon_color))
+                        icon.to_panelui_icon(PanelThemeFill::Solid(icon_color))
                             .finish()
                     })
-                    .unwrap_or_else(|| CuteIcon::Terminal.to_cuteui_icon(sub_text).finish());
+                    .unwrap_or_else(|| PanelIcon::Terminal.to_panelui_icon(sub_text).finish());
                 let circle = render_circle_with_animation(
                     icon_element,
                     ThemeFill::Solid(brand_color),
@@ -492,14 +494,14 @@ fn render_full_color_cli_agent_icon(agent: CLIAgent, total_size: f32) -> Box<dyn
 /// Builds the brand-circle container around `icon_element`. The circle's diameter is
 /// `circle_size(total)` and the icon glyph is `icon_size(total)`, with the rest going
 /// to symmetric padding around the glyph.
-/// Cute: Render circle with optional animation phase (currently ignored - breathing glow removed from tabs)
+/// Panel: Render circle with optional animation phase (currently ignored - breathing glow removed from tabs)
 fn render_circle_with_animation(
     icon_element: Box<dyn Element>,
-    background: CuteThemeFill,
+    background: PanelThemeFill,
     total_size: f32,
     _animation_phase: Option<f32>,
 ) -> Box<dyn Element> {
-    // Cute: Always use static rendering - breathing light is in the status bar, not on tabs
+    // Panel: Always use static rendering - breathing light is in the status bar, not on tabs
     let icon = icon_size(total_size);
     let padding = circle_padding(total_size);
     let inner = ConstrainedBox::new(icon_element)
@@ -522,7 +524,7 @@ fn render_circle_with_animation(
 /// requested bounding box rather than shrinking to `circle_size(total)`.
 fn render_neutral_circle(
     icon_element: Box<dyn Element>,
-    background: CuteThemeFill,
+    background: PanelThemeFill,
     total_size: f32,
 ) -> Box<dyn Element> {
     let glyph = total_size * NEUTRAL_GLYPH_RATIO;
@@ -548,8 +550,8 @@ fn attach_status_overlay(
     total_size: f32,
     overlay_extra_overhang_ratio: f32,
     badge_style: StatusBadgeStyle,
-    theme: &CuteTheme,
-    status_container_background: CuteThemeFill,
+    theme: &PanelTheme,
+    status_container_background: PanelThemeFill,
 ) -> Box<dyn Element> {
     if is_ambient {
         render_with_cloud_status_badge(
@@ -579,12 +581,12 @@ fn render_with_cloud_status_badge(
     status: Option<&ConversationStatus>,
     total_size: f32,
     overlay_extra_overhang_ratio: f32,
-    theme: &CuteTheme,
+    theme: &PanelTheme,
 ) -> Box<dyn Element> {
     let cloud_diameter = cloud_icon_size(total_size);
     let cloud = ConstrainedBox::new(
-        CuteIcon::CloudFilled
-            .to_cuteui_icon(theme.foreground())
+        PanelIcon::CloudFilled
+            .to_panelui_icon(theme.foreground())
             .finish(),
     )
     .with_width(cloud_diameter)
@@ -596,7 +598,7 @@ fn render_with_cloud_status_badge(
             let (icon, color) = status.status_icon_and_color(theme, StatusColorStyle::Cloud);
             let inner = status_in_cloud_size(total_size);
             let status_icon =
-                ConstrainedBox::new(icon.to_cuteui_icon(CuteThemeFill::Solid(color)).finish())
+                ConstrainedBox::new(icon.to_panelui_icon(PanelThemeFill::Solid(color)).finish())
                     .with_width(inner)
                     .with_height(inner)
                     .finish();
@@ -648,8 +650,8 @@ fn render_with_optional_status_badge(
     total_size: f32,
     overlay_extra_overhang_ratio: f32,
     badge_style: StatusBadgeStyle,
-    theme: &CuteTheme,
-    status_container_background: CuteThemeFill,
+    theme: &PanelTheme,
+    status_container_background: PanelThemeFill,
 ) -> Box<dyn Element> {
     let Some(status) = status else {
         // No status badge: still occupy the full `total_size` footprint so the agent
@@ -663,7 +665,7 @@ fn render_with_optional_status_badge(
     let (icon, color) = status.status_icon_and_color(theme, StatusColorStyle::Standard);
     let badge_icon_diameter = badge_icon_size(total_size, badge_style);
     let pad = badge_padding(total_size, badge_style);
-    let badge_icon = ConstrainedBox::new(icon.to_cuteui_icon(CuteThemeFill::Solid(color)).finish())
+    let badge_icon = ConstrainedBox::new(icon.to_panelui_icon(PanelThemeFill::Solid(color)).finish())
         .with_width(badge_icon_diameter)
         .with_height(badge_icon_diameter)
         .finish();

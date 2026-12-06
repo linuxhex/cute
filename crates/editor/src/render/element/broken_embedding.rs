@@ -1,9 +1,9 @@
-use cuteui::elements::{
+use panelui::elements::{
     Align, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Empty, Flex, Icon,
     ParentElement, Radius, Shrinkable, Text,
 };
-use cuteui::geometry::vector::vec2f;
-use cuteui::{AppContext, Element, SizeConstraint};
+use panelui::geometry::vector::vec2f;
+use panelui::{AppContext, Element, SizeConstraint};
 
 use super::RenderableBlock;
 use crate::editor::EmbeddedItemModel;
@@ -73,8 +73,8 @@ impl RenderableBlock for RenderableBrokenEmbedding {
     fn layout(
         &mut self,
         model: &crate::render::model::RenderState,
-        ctx: &mut cuteui::LayoutContext,
-        app: &cuteui::AppContext,
+        ctx: &mut panelui::LayoutContext,
+        app: &panelui::AppContext,
     ) {
         self.row.layout(
             SizeConstraint::strict(vec2f(
@@ -98,7 +98,7 @@ impl RenderableBlock for RenderableBrokenEmbedding {
         &mut self,
         model: &crate::render::model::RenderState,
         ctx: &mut super::RenderContext,
-        app: &cuteui::AppContext,
+        app: &panelui::AppContext,
     ) {
         let content = model.content();
         let broken_link = extract_block!(self.viewport_item, content, (block, BlockItem::Embedded(item)) => block.embedded(item));
@@ -148,21 +148,21 @@ impl RenderableBlock for RenderableBrokenEmbedding {
             );
         }
 
-        ctx.paint.scene.start_layer(cuteui::ClipBounds::ActiveLayer);
+        ctx.paint.scene.start_layer(panelui::ClipBounds::ActiveLayer);
         self.row
             .paint(ctx.content_to_screen(content_origin), ctx.paint, app);
         ctx.paint.scene.stop_layer();
     }
 
-    fn after_layout(&mut self, ctx: &mut cuteui::AfterLayoutContext, app: &cuteui::AppContext) {
+    fn after_layout(&mut self, ctx: &mut panelui::AfterLayoutContext, app: &panelui::AppContext) {
         self.row.after_layout(ctx, app);
     }
 
     fn dispatch_event(
         &mut self,
         _model: &crate::render::model::RenderState,
-        event: &cuteui::event::DispatchedEvent,
-        ctx: &mut cuteui::EventContext,
+        event: &panelui::event::DispatchedEvent,
+        ctx: &mut panelui::EventContext,
         app: &AppContext,
     ) -> bool {
         self.row.dispatch_event(event, ctx, app)

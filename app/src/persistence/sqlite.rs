@@ -9,8 +9,8 @@ use std::{fs, thread};
 use ai::project_context::model::ProjectRulePath;
 use anyhow::{anyhow, bail, Context, Result};
 use chrono::{DateTime, Utc};
-use cute_graphql::scalars::time::ServerTimestamp;
-use cuteui::platform::FullscreenState;
+use panel_graphql::scalars::time::ServerTimestamp;
+use panelui::platform::FullscreenState;
 use diesel::connection::{DefaultLoadingMode, SimpleConnection};
 use diesel::result::Error;
 use diesel::sqlite::SqliteConnection;
@@ -31,8 +31,8 @@ use uuid::Uuid;
 use crate::persistence::{RevisionAndLastEditor, ServerCreationInfo};
 use crate::{CloudFolder, CloudNotebook, CloudWorkflow};
 use crate::{WorkspaceMetadata, WorkspaceUid};
-use cuteui::windowing::{MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH};
-use cuteui::{AppContext, SingletonEntity};
+use panelui::windowing::{MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH};
+use panelui::{AppContext, SingletonEntity};
 
 use super::agent::{delete_agent_conversations, upsert_agent_conversation};
 use super::block_list::{
@@ -91,13 +91,13 @@ use crate::terminal::ShellLaunchData;
 use crate::themes::theme::AnsiColorIdentifier;
 use crate::workflows::WorkflowId;
 use crate::{report_error, safe_info, safe_warn};
-use cute_server_client::cloud_object::{
+use panel_server_client::cloud_object::{
     CloudObjectMetadata, CloudObjectPermissions, JsonObjectType, ObjectIdType, ObjectType,
 };
 
 use crate::local_storage_types::model::actions::{ObjectAction, ObjectActionSubtype};
 use crate::local_storage_types::{
-    GenericStringObjectId, NotebookId, OpenCuteDriveObjectSettings, Owner, TeamMetadata,
+    GenericStringObjectId, NotebookId, OpenPanelDriveObjectSettings, Owner, TeamMetadata,
 };
 
 diesel::define_sql_function! {
@@ -109,7 +109,12 @@ diesel::define_sql_function! {
 const CHANNEL_SIZE: usize = 1024;
 const COMMANDS_COUNT_LIMIT: i64 = 10000;
 
-const CUTE_SQLITE_FILE_NAME: &str = "cute.sqlite";
+const PANEL_SQLITE_FILE_NAME: &str = "panel.sqlite";
+
+/// The database file name used before the app was renamed. Migrated once on
+/// startup by [`migrate_legacy_named_sqlite_file_if_needed`]; there is no
+/// fallback read of this name anywhere else.
+const LEGACY_PANEL_SQLITE_FILE_NAME: &str = "cute.sqlite";
 
 /// Runs any migrations and creates the Sqlite database if it doesn't exist.
 /// Reads from the sqlite database to get the app state for session restoration.
@@ -217,7 +222,7 @@ unsafe fn init_logging() {
             // According to the docs, this error means that the database file was moved (or deleted),
             // so SQLite can't safely modify it and the rollback journal:
             //     https://www.sqlite.org/rescode.html#readonly_dbmoved
-            // This is mostly outside of Cute's control (e.g. the user or some system program is
+            // This is mostly outside of Panel's control (e.g. the user or some system program is
             // moving around files in the user data directory), so downgrade to a warning.
             (_, sqlite3::SQLITE_READONLY_DBMOVED) => log::Level::Warn,
             _ => log::Level::Error,
@@ -287,6 +292,10 @@ pub(super) fn init_db(scope: &PersistenceScope) -> Result<SqliteConnection> {
     }
 
     if matches!(scope, PersistenceScope::App) {
+        // Brand rename first: it turns `cute.sqlite` into `panel.sqlite` in
+        // place, after which the container migration below sees matching file
+        // names and does its usual directory move.
+        migrate_legacy_named_sqlite_file_if_needed(&db_path);
         migrate_old_sqlite_into_secure_container_if_needed(&db_path);
     }
 
@@ -297,8 +306,66 @@ pub(super) fn init_db(scope: &PersistenceScope) -> Result<SqliteConnection> {
     Ok(conn)
 }
 
+/// Renames `cute.sqlite` -> `panel.sqlite`, together with its `-wal`/`-shm`
+/// sidecars, so an existing install keeps its session history after the brand
+/// rename instead of starting from an empty database.
+///
+/// Mirrors [`migrate_old_sqlite_into_secure_container_if_needed`]: real
+/// `fs::rename`, sidecars moved with the main file, `NotFound` tolerated (a
+/// fresh install has none of these), and an early return once the target exists
+/// so repeated launches do nothing.
+///
+/// Two source locations are checked because the database directory itself moved
+/// for non-OSS builds (`state_dir` -> `secure_state_dir`); doing the name rename
+/// against the old directory first means the container migration below then only
+/// has to do the directory move.
+fn migrate_legacy_named_sqlite_file_if_needed(db_path: &Path) {
+    if db_path.exists() {
+        return;
+    }
+
+    let candidates = [
+        db_path.parent().map(|dir| dir.join(LEGACY_PANEL_SQLITE_FILE_NAME)),
+        Some(panel_core::paths::state_dir().join(LEGACY_PANEL_SQLITE_FILE_NAME)),
+    ];
+
+    let Some(old_db_path) = candidates
+        .into_iter()
+        .flatten()
+        .find(|candidate| candidate != db_path && candidate.exists())
+    else {
+        return;
+    };
+
+    match std::fs::rename(&old_db_path, db_path) {
+        Ok(_) => {
+            safe_info!(
+                safe: ("Renamed the SQLite database to the current brand"),
+                full: ("Renamed SQLite database from `{}` to `{}`", old_db_path.display(), db_path.display())
+            );
+
+            for ext in ["sqlite-wal", "sqlite-shm"] {
+                let old_sidecar = old_db_path.with_extension(ext);
+                let new_sidecar = db_path.with_extension(ext);
+                if let Err(err) = std::fs::rename(&old_sidecar, &new_sidecar) {
+                    if err.kind() != std::io::ErrorKind::NotFound {
+                        report_error!(anyhow::Error::new(err).context(format!(
+                            "Failed to rename SQLite {ext} file to the current brand"
+                        )));
+                    }
+                }
+            }
+        }
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+        Err(err) => {
+            report_error!(anyhow::Error::new(err)
+                .context("Failed to rename SQLite database to the current brand"));
+        }
+    }
+}
+
 fn migrate_old_sqlite_into_secure_container_if_needed(db_path: &Path) {
-    let old_db_path = cute_core::paths::state_dir().join(CUTE_SQLITE_FILE_NAME);
+    let old_db_path = panel_core::paths::state_dir().join(PANEL_SQLITE_FILE_NAME);
     if old_db_path == db_path || !old_db_path.exists() || db_path.exists() {
         return;
     }
@@ -439,10 +506,10 @@ fn table_column_names(conn: &mut SqliteConnection, table: &str) -> Result<Vec<St
 
 /// 把旧品牌命名的列改名成当前列名，幂等：目标列已存在或表不存在时都不做改动。
 fn align_renamed_columns(conn: &mut SqliteConnection) -> Result<()> {
-    rename_legacy_column(conn, "folders", "is_cute_pack", |column| {
+    rename_legacy_column(conn, "folders", "is_panel_pack", |column| {
         column.starts_with("is_") && column.ends_with("_pack")
     })?;
-    rename_legacy_column(conn, "windows", "cute_ai_width", |column| {
+    rename_legacy_column(conn, "windows", "panel_ai_width", |column| {
         column.ends_with("_ai_width")
     })?;
     Ok(())
@@ -478,13 +545,13 @@ mod legacy_column_tests {
     #[derive(QueryableByName)]
     struct PackRow {
         #[diesel(sql_type = diesel::sql_types::Bool)]
-        is_cute_pack: bool,
+        is_panel_pack: bool,
     }
 
     #[derive(QueryableByName)]
     struct WidthRow {
         #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Float>)]
-        cute_ai_width: Option<f32>,
+        panel_ai_width: Option<f32>,
     }
 
     fn in_memory_connection() -> SqliteConnection {
@@ -519,32 +586,90 @@ mod legacy_column_tests {
         align_renamed_columns(&mut conn).unwrap();
 
         let folder_columns = table_column_names(&mut conn, "folders").unwrap();
-        assert!(folder_columns.iter().any(|column| column == "is_cute_pack"));
+        assert!(folder_columns.iter().any(|column| column == "is_panel_pack"));
         assert!(!folder_columns
             .iter()
             .any(|column| column == "is_legacy_brand_pack"));
-        let folder_rows = diesel::sql_query("SELECT is_cute_pack FROM folders WHERE id = 1")
+        let folder_rows = diesel::sql_query("SELECT is_panel_pack FROM folders WHERE id = 1")
             .load::<PackRow>(&mut conn)
             .unwrap();
-        assert!(folder_rows[0].is_cute_pack, "历史数据必须随列名一起保留");
+        assert!(folder_rows[0].is_panel_pack, "历史数据必须随列名一起保留");
 
-        let window_rows = diesel::sql_query("SELECT cute_ai_width FROM windows WHERE id = 1")
+        let window_rows = diesel::sql_query("SELECT panel_ai_width FROM windows WHERE id = 1")
             .load::<WidthRow>(&mut conn)
             .unwrap();
-        assert_eq!(window_rows[0].cute_ai_width, Some(320.0));
+        assert_eq!(window_rows[0].panel_ai_width, Some(320.0));
+    }
+
+    /// The spellings real existing databases carry: the previous brand wrote
+    /// `folders.is_cute_pack` and `windows.cute_ai_width`, and Diesel never
+    /// re-runs an already-applied migration, so those names are what is on disk.
+    ///
+    /// This is the case that a *new* timestamped `ALTER TABLE ... RENAME COLUMN`
+    /// migration would be unable to cover: `align_renamed_columns` runs before
+    /// `run_pending_migrations` (see `setup_database`), so by the time such a
+    /// migration executed the column would already be renamed and the raw
+    /// `ALTER TABLE` would fail with `no such column`, aborting the whole
+    /// migration batch and the upgrade. That is why the rename lives here.
+    #[test]
+    fn renames_previous_brand_columns_and_keeps_data() {
+        let mut conn = in_memory_connection();
+        diesel::sql_query(
+            "CREATE TABLE folders (id INTEGER PRIMARY KEY, is_cute_pack BOOLEAN NOT NULL \
+             DEFAULT FALSE)",
+        )
+        .execute(&mut conn)
+        .unwrap();
+        diesel::sql_query("INSERT INTO folders (id, is_cute_pack) VALUES (1, 1)")
+            .execute(&mut conn)
+            .unwrap();
+        diesel::sql_query("CREATE TABLE windows (id INTEGER PRIMARY KEY, cute_ai_width FLOAT)")
+            .execute(&mut conn)
+            .unwrap();
+        diesel::sql_query("INSERT INTO windows (id, cute_ai_width) VALUES (1, 420.0)")
+            .execute(&mut conn)
+            .unwrap();
+
+        align_renamed_columns(&mut conn).unwrap();
+        align_renamed_columns(&mut conn).unwrap();
+
+        let folder_columns = table_column_names(&mut conn, "folders").unwrap();
+        assert!(folder_columns.iter().any(|c| c == "is_panel_pack"));
+        assert!(!folder_columns.iter().any(|c| c == "is_cute_pack"));
+        let windows = table_column_names(&mut conn, "windows").unwrap();
+        assert!(windows.iter().any(|c| c == "panel_ai_width"));
+        assert!(!windows.iter().any(|c| c == "cute_ai_width"));
+
+        let pack = diesel::sql_query("SELECT is_panel_pack FROM folders WHERE id = 1")
+            .load::<PackRow>(&mut conn)
+            .unwrap();
+        assert!(pack[0].is_panel_pack, "改列名必须保留历史数据");
+        let width = diesel::sql_query("SELECT panel_ai_width FROM windows WHERE id = 1")
+            .load::<WidthRow>(&mut conn)
+            .unwrap();
+        assert_eq!(width[0].panel_ai_width, Some(420.0));
+    }
+
+    #[test]
+    fn align_is_a_noop_when_no_legacy_table_exists() {
+        // A fresh database has neither table yet; align must not create or
+        // fail on them.
+        let mut conn = in_memory_connection();
+        align_renamed_columns(&mut conn).unwrap();
+        align_renamed_columns(&mut conn).unwrap();
     }
 
     #[test]
     fn leaves_current_schema_untouched() {
         let mut conn = in_memory_connection();
-        diesel::sql_query("CREATE TABLE folders (id INTEGER PRIMARY KEY, is_cute_pack BOOLEAN NOT NULL DEFAULT FALSE)")
+        diesel::sql_query("CREATE TABLE folders (id INTEGER PRIMARY KEY, is_panel_pack BOOLEAN NOT NULL DEFAULT FALSE)")
             .execute(&mut conn)
             .unwrap();
 
         align_renamed_columns(&mut conn).unwrap();
 
         let columns = table_column_names(&mut conn, "folders").unwrap();
-        assert_eq!(columns, vec!["id".to_string(), "is_cute_pack".to_string()]);
+        assert_eq!(columns, vec!["id".to_string(), "is_panel_pack".to_string()]);
     }
 }
 
@@ -562,17 +687,17 @@ pub fn database_file_path_for_scope(scope: &PersistenceScope) -> PathBuf {
 }
 
 fn app_database_file_path() -> PathBuf {
-    cute_core::paths::secure_state_dir()
-        .unwrap_or_else(cute_core::paths::state_dir)
-        .join(CUTE_SQLITE_FILE_NAME)
+    panel_core::paths::secure_state_dir()
+        .unwrap_or_else(panel_core::paths::state_dir)
+        .join(PANEL_SQLITE_FILE_NAME)
 }
 
 fn remote_server_daemon_database_file_path(identity_key: &str) -> PathBuf {
     // The remote-server daemon no longer exists in the local build; keep a
     // stable (unused) path so PersistenceScope stays serializable.
-    let data_dir = format!("~/.cute/remote_server/{identity_key}");
+    let data_dir = format!("~/.panel/remote_server/{identity_key}");
     let expanded_data_dir = shellexpand::tilde(&data_dir).into_owned();
-    PathBuf::from(expanded_data_dir).join(CUTE_SQLITE_FILE_NAME)
+    PathBuf::from(expanded_data_dir).join(PANEL_SQLITE_FILE_NAME)
 }
 
 #[cfg(unix)]
@@ -1057,7 +1182,7 @@ fn save_app_state(conn: &mut SqliteConnection, app_state: &AppState) -> Result<(
                 origin_y,
                 quake_mode: window.quake_mode,
                 universal_search_width: window.universal_search_width,
-                cute_ai_width: window.cute_ai_width,
+                panel_ai_width: window.panel_ai_width,
                 left_panel_open: Some(window.left_panel_open),
                 vertical_tabs_panel_open: Some(window.vertical_tabs_panel_open),
                 fullscreen_state: window.fullscreen_state as i32,
@@ -2373,10 +2498,10 @@ fn upsert_folders(
         for cloud_folder in cloud_folders {
             let folder_name = cloud_folder.model().name.clone();
             let folder_is_open = cloud_folder.model().is_open;
-            let folder_is_cute_pack = cloud_folder.model().is_cute_pack;
+            let folder_is_panel_pack = cloud_folder.model().is_panel_pack;
             let update_name = cloud_folder.model().name.clone();
             let update_is_open = cloud_folder.model().is_open;
-            let update_is_cute_pack = cloud_folder.model().is_cute_pack;
+            let update_is_panel_pack = cloud_folder.model().is_panel_pack;
             let metadata = cloud_folder.metadata.clone();
             let permissions = cloud_folder.permissions.clone();
             let folder_id = cloud_folder.id;
@@ -2390,7 +2515,7 @@ fn upsert_folders(
                     let new_folder = NewFolder {
                         name: folder_name,
                         is_open: folder_is_open,
-                        is_cute_pack: folder_is_cute_pack,
+                        is_panel_pack: folder_is_panel_pack,
                     };
                     diesel::insert_into(schema::folders::dsl::folders)
                         .values(new_folder)
@@ -2406,7 +2531,7 @@ fn upsert_folders(
                         .set((
                             name.eq(update_name),
                             is_open.eq(update_is_open),
-                            is_cute_pack.eq(update_is_cute_pack),
+                            is_panel_pack.eq(update_is_panel_pack),
                         ))
                         .execute(conn)?;
                     Ok(())
@@ -2517,7 +2642,7 @@ fn read_node(conn: &mut SqliteConnection, node: model::PaneNode) -> Result<PaneN
                         Some(path) => NotebookPaneSnapshot::LocalFileNotebook { path },
                         None => NotebookPaneSnapshot::CloudNotebook {
                             notebook_id,
-                            settings: Some(OpenCuteDriveObjectSettings::default()),
+                            settings: Some(OpenPanelDriveObjectSettings::default()),
                         },
                     })
                 }
@@ -2535,7 +2660,7 @@ fn read_node(conn: &mut SqliteConnection, node: model::PaneNode) -> Result<PaneN
 
                     LeafContents::Workflow(WorkflowPaneSnapshot::CloudWorkflow {
                         workflow_id,
-                        settings: OpenCuteDriveObjectSettings::default(),
+                        settings: OpenPanelDriveObjectSettings::default(),
                     })
                 }
                 CODE_PANE_KIND => {
@@ -2827,7 +2952,7 @@ fn read_sqlite_data_inner(
 
             // The origin and size of the bound should be all null or all non-null.
             // Reject bounds smaller than the platform minimum window size so users
-            // with an already-corrupted cute.sqlite (see GH#10083) restore to
+            // with an already-corrupted panel.sqlite (see GH#10083) restore to
             // default geometry instead of a sliver.
             let bounds = match (
                 window.window_width,
@@ -2887,7 +3012,7 @@ fn read_sqlite_data_inner(
                 quake_mode: window.quake_mode,
                 bounds,
                 universal_search_width: window.universal_search_width,
-                cute_ai_width: window.cute_ai_width,
+                panel_ai_width: window.panel_ai_width,
                 left_panel_open: window_left_panel_open,
                 vertical_tabs_panel_open: window.vertical_tabs_panel_open.unwrap_or(false),
                 fullscreen_state: fullscreen_state_val,
@@ -3068,11 +3193,11 @@ fn rebuild_cloud_objects(
             let sid = row.shareable_object_id;
             if ot == "FOLDER" {
                 let f = folders.get(&sid)?;
-                let sync_id = id_from_metadata::<cute_server_client::ids::FolderId>(row)?;
+                let sync_id = id_from_metadata::<panel_server_client::ids::FolderId>(row)?;
                 let model = CloudFolderModel {
                     name: f.name.clone(),
                     is_open: f.is_open,
-                    is_cute_pack: f.is_cute_pack,
+                    is_panel_pack: f.is_panel_pack,
                 };
                 Some(Box::new(CloudFolder::new(
                     sync_id,

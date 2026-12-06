@@ -60,9 +60,9 @@ pub enum CommandSearchItemAction {
     /// The user requested to run the AI query search item with this query text.
     RunAIQuery(String),
 
-    /// The user accepted the search item to open Cute AI.
-    OpenCuteAI,
+    /// The user accepted the search item to open Panel AI.
+    OpenPanelAI,
 
-    /// The user accepted the search item to translate the query to a command using Cute AI.
-    TranslateUsingCuteAI,
+    /// The user accepted the search item to translate the query to a command using Panel AI.
+    TranslateUsingPanelAI,
 }

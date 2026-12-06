@@ -1,8 +1,8 @@
 use std::borrow::Cow;
 use std::time::Duration;
 
-use cuteui::r#async::SpawnedFutureHandle;
-use cuteui::{Entity, ModelContext};
+use panelui::r#async::SpawnedFutureHandle;
+use panelui::{Entity, ModelContext};
 
 use super::agent_message_bar::AgentMessageArgs;
 use crate::terminal::input::message_bar::{Message, MessageProvider};
@@ -92,7 +92,7 @@ impl EphemeralMessageModel {
         // If we are dismissing via timer, start the timer.
         if let DismissalStrategy::Timer(duration) = dismissal {
             let abort_handle = ctx.spawn_abortable(
-                async move { cuteui::r#async::Timer::after(duration).await },
+                async move { panelui::r#async::Timer::after(duration).await },
                 |me, _, ctx| {
                     me.current_message = None;
                     me.clear_timer_handle = None;

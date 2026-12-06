@@ -1,12 +1,12 @@
 use std::sync::Arc;
 
-use cute_core::ui::Icon;
-use cuteui::elements::{
+use panel_core::ui::Icon;
+use panelui::elements::{
     ConstrainedBox, Container, CrossAxisAlignment, Flex, ParentElement, SavePosition, Shrinkable,
     Text,
 };
-use cuteui::fonts::{Properties, Style};
-use cuteui::{Action, AppContext, Element, SingletonEntity as _};
+use panelui::fonts::{Properties, Style};
+use panelui::{Action, AppContext, Element, SingletonEntity as _};
 use itertools::Itertools;
 
 use crate::ai::llms::{
@@ -102,7 +102,7 @@ fn make_item_fields<A: Action + Clone>(
                 let icon_container = Container::new(
                     ConstrainedBox::new(
                         leading_icon
-                            .to_cuteui_icon(appearance.theme().foreground())
+                            .to_panelui_icon(appearance.theme().foreground())
                             .finish(),
                     )
                     .with_height(appearance.ui_font_size())
@@ -129,7 +129,7 @@ fn make_item_fields<A: Action + Clone>(
                 if let Some(icon) = trailing_credential_icon {
                     let credential_icon = Container::new(
                         ConstrainedBox::new(
-                            icon.to_cuteui_icon(appearance.theme().disabled_ui_text_color())
+                            icon.to_panelui_icon(appearance.theme().disabled_ui_text_color())
                                 .finish(),
                         )
                         .with_height(appearance.ui_font_size())

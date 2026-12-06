@@ -1,13 +1,13 @@
-use cute_core::ui::theme::color::internal_colors;
-use cuteui::elements::{
+use panel_core::ui::theme::color::internal_colors;
+use panelui::elements::{
     Border, ChildAnchor, ConstrainedBox, Container, CornerRadius, Expanded, Flex, Hoverable,
-    Icon as CuteUiIcon, MainAxisAlignment, MainAxisSize, MouseStateHandle, OffsetPositioning,
+    Icon as PanelUiIcon, MainAxisAlignment, MainAxisSize, MouseStateHandle, OffsetPositioning,
     ParentAnchor, ParentElement as _, ParentOffsetBounds, Percentage, Radius, Rect, Stack, Text,
 };
-use cuteui::prelude::{Align, CrossAxisAlignment};
-use cuteui::text_layout::ClipConfig;
-use cuteui::ui_components::components::UiComponent;
-use cuteui::{AppContext, Element, SingletonEntity as _};
+use panelui::prelude::{Align, CrossAxisAlignment};
+use panelui::text_layout::ClipConfig;
+use panelui::ui_components::components::UiComponent;
+use panelui::{AppContext, Element, SingletonEntity as _};
 use pathfinder_color::ColorU;
 use pathfinder_geometry::vector::vec2f;
 
@@ -274,7 +274,7 @@ fn render_info_tooltip(tooltip: CostRowTooltip, appearance: &Appearance) -> Box<
     let tooltip_text = tooltip.text.to_string();
     Hoverable::new(tooltip.mouse_state, move |state| {
         let info_icon = Container::new(
-            ConstrainedBox::new(CuteUiIcon::new("bundled/svg/info.svg", icon_color).finish())
+            ConstrainedBox::new(PanelUiIcon::new("bundled/svg/info.svg", icon_color).finish())
                 .with_width(13.)
                 .with_height(13.)
                 .finish(),

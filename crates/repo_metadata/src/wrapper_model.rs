@@ -8,9 +8,9 @@
 #[cfg(feature = "local_fs")]
 use std::path::Path;
 
-use cute_core::HostId;
-use cute_util::standardized_path::StandardizedPath;
-use cuteui::{AppContext, ModelContext, ModelHandle, SingletonEntity};
+use panel_core::HostId;
+use panel_util::standardized_path::StandardizedPath;
+use panelui::{AppContext, ModelContext, ModelHandle, SingletonEntity};
 
 use crate::file_tree_store::FileTreeState;
 use crate::file_tree_update::RepoMetadataUpdate;
@@ -395,7 +395,7 @@ impl RepoMetadataModel {
     }
 }
 
-impl cuteui::Entity for RepoMetadataModel {
+impl panelui::Entity for RepoMetadataModel {
     type Event = RepoMetadataEvent;
 }
 

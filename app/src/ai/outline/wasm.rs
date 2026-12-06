@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use cuteui::{Entity, ModelContext, SingletonEntity};
+use panelui::{Entity, ModelContext, SingletonEntity};
 
 use super::OutlineStatus;
 

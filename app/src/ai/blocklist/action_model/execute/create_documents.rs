@@ -1,4 +1,4 @@
-use cuteui::{Entity, ModelContext, ModelHandle, SingletonEntity};
+use panelui::{Entity, ModelContext, ModelHandle, SingletonEntity};
 use futures::future::BoxFuture;
 use futures::FutureExt;
 
@@ -16,13 +16,13 @@ use crate::terminal::model::session::active_session::ActiveSession;
 
 pub struct CreateDocumentsExecutor {
     active_session: ModelHandle<ActiveSession>,
-    terminal_view_id: cuteui::EntityId,
+    terminal_view_id: panelui::EntityId,
 }
 
 impl CreateDocumentsExecutor {
     pub fn new(
         active_session: ModelHandle<ActiveSession>,
-        terminal_view_id: cuteui::EntityId,
+        terminal_view_id: panelui::EntityId,
     ) -> Self {
         Self {
             active_session,

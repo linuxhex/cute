@@ -1,8 +1,8 @@
 //! Action buttons row for conversation details panel.
 
-use cute_core::ui::theme::AnsiColorIdentifier;
-use cuteui::elements::{ChildView, CrossAxisAlignment, Empty, Flex, ParentElement};
-use cuteui::{AppContext, Element, Entity, TypedActionView, View, ViewContext, ViewHandle};
+use panel_core::ui::theme::AnsiColorIdentifier;
+use panelui::elements::{ChildView, CrossAxisAlignment, Empty, Flex, ParentElement};
+use panelui::{AppContext, Element, Entity, TypedActionView, View, ViewContext, ViewHandle};
 
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent_conversations_model::{AgentConversationEntryId, AgentRunDisplayStatus};
@@ -270,7 +270,7 @@ impl TypedActionView for ConversationActionButtonsRow {
                     let duration = COPY_FEEDBACK_DURATION;
                     ctx.spawn(
                         async move {
-                            cuteui::r#async::Timer::after(duration).await;
+                            panelui::r#async::Timer::after(duration).await;
                         },
                         |me, _, ctx| {
                             me.copy_link_button.update(ctx, |button, ctx| {

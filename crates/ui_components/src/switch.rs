@@ -1,9 +1,9 @@
 use std::sync::LazyLock;
 
-use cute_core::ui::appearance::Appearance;
-use cuteui::elements::{MouseStateHandle, Rect};
-use cuteui::prelude::stack::*;
-use cuteui::prelude::*;
+use panel_core::ui::appearance::Appearance;
+use panelui::elements::{MouseStateHandle, Rect};
+use panelui::prelude::stack::*;
+use panelui::prelude::*;
 
 use crate::{Component, MouseEventHandler, Renderable};
 

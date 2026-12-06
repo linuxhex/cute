@@ -1,6 +1,6 @@
 [package]
 name = "markdown_parser"
-authors = ["Cute Team <dev@cute.dev>"]
+authors = ["Panel Team <dev@panel.dev>"]
 version = "0.1.0"
 edition = "2024"
 publish.workspace = true

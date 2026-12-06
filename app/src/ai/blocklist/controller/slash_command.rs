@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
-use cute_core::features::FeatureFlag;
-use cuteui::{AppContext, ModelContext, SingletonEntity};
+use panel_core::features::FeatureFlag;
+use panelui::{AppContext, ModelContext, SingletonEntity};
 
 use super::{
     input_context_for_request, parse_context_attachments, BlocklistAIController,

@@ -1,4 +1,4 @@
-use cuteui::ModelContext;
+use panelui::ModelContext;
 
 use crate::content::buffer::BufferSnapshot;
 use crate::content::edit::PreciseDelta;

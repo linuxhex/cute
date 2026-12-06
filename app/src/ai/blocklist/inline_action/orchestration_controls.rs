@@ -10,18 +10,18 @@ use std::collections::HashMap;
 
 use ai::agent::action::RunAgentsExecutionMode;
 use ai::agent::orchestration_config::{OrchestrationConfig, OrchestrationExecutionMode};
-use cute_cli::agent::Harness;
-use cute_core::ui::theme::Fill;
-use cuteui::elements::{
+use panel_cli::agent::Harness;
+use panel_core::ui::theme::Fill;
+use panelui::elements::{
     Border, ChildView, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Empty,
     Expanded, Flex, Hoverable, MainAxisAlignment, MainAxisSize, MouseStateHandle, ParentElement,
     Point, Radius, Text,
 };
-use cuteui::event::DispatchedEvent;
-use cuteui::platform::Cursor;
-use cuteui::ui_components::button::ButtonVariant;
-use cuteui::ui_components::components::{Coords, UiComponentStyles};
-use cuteui::{
+use panelui::event::DispatchedEvent;
+use panelui::platform::Cursor;
+use panelui::ui_components::button::ButtonVariant;
+use panelui::ui_components::components::{Coords, UiComponentStyles};
+use panelui::{
     AfterLayoutContext, AppContext, Element, EventContext, LayoutContext, PaintContext,
     SingletonEntity, SizeConstraint, View, ViewContext, ViewHandle,
 };
@@ -30,7 +30,7 @@ use pathfinder_geometry::vector::{vec2f, Vector2F};
 
 use crate::ai::auth_secret_types::auth_secret_types_for_harness;
 use crate::ai::blocklist::inline_action::host_picker::HostPicker;
-// use crate::ai::cloud_agent_settings::CloudAgentSettings; // Cute: 已注释，清理云端 Agent 设置
+// use crate::ai::cloud_agent_settings::CloudAgentSettings; // Panel: 已注释，清理云端 Agent 设置
 use crate::ai::cloud_environments::CloudAmbientAgentEnvironment;
 use crate::ai::execution_profiles::model_menu_items::available_model_menu_items;
 use crate::ai::harness_availability::{AuthSecretFetchState, HarnessAvailabilityModel};
@@ -54,12 +54,12 @@ use crate::UserWorkspaces;
 
 /// Env var override for the workspace default host (developer testing).
 /// Mirrors the single-agent ambient flow.
-const DEFAULT_HOST_ENV_VAR: &str = "CUTE_CLOUD_MODE_DEFAULT_HOST";
+const DEFAULT_HOST_ENV_VAR: &str = "PANEL_CLOUD_MODE_DEFAULT_HOST";
 
 // ── Shared constants ────────────────────────────────────────────────
 
-// Cute: 已注释，清理云端功能 - ORCHESTRATION_CUTE_WORKER_HOST 替换为空字符串
-pub const ORCHESTRATION_CUTE_WORKER_HOST: &str = "";
+// Panel: 已注释，清理云端功能 - ORCHESTRATION_PANEL_WORKER_HOST 替换为空字符串
+pub const ORCHESTRATION_PANEL_WORKER_HOST: &str = "";
 pub const ORCHESTRATION_ENV_NONE_LABEL: &str = "Empty environment";
 
 pub const ORCHESTRATION_PICKER_HEIGHT: f32 = 36.;
@@ -210,7 +210,7 @@ impl OrchestrationEditState {
             if !self.execution_mode.is_remote() {
                 self.execution_mode = RunAgentsExecutionMode::Remote {
                     environment_id: String::new(),
-                    worker_host: ORCHESTRATION_CUTE_WORKER_HOST.to_string(),
+                    worker_host: ORCHESTRATION_PANEL_WORKER_HOST.to_string(),
                     computer_use_enabled: false,
                 };
             }
@@ -382,7 +382,7 @@ pub fn picker_styles(appearance: &Appearance) -> (UiComponentStyles, PickerColor
     // card background in the config block shows through, and so that
     // gradient-background themes render correctly.
     let background_fill: Fill = theme.surface_overlay_1();
-    let background: cuteui::elements::Fill = background_fill.into();
+    let background: panelui::elements::Fill = background_fill.into();
     // Border and font colors are intentionally left to the dropdown's
     // default ButtonVariant::Secondary styling, which uses
     // theme.outline() and theme.main_text_color() — both are
@@ -409,7 +409,7 @@ pub fn picker_styles(appearance: &Appearance) -> (UiComponentStyles, PickerColor
 pub struct PickerColors {
     pub padding: Coords,
     pub corner_radius: CornerRadius,
-    pub background: cuteui::elements::Fill,
+    pub background: panelui::elements::Fill,
 }
 
 // ── Picker creation (generic over action type) ──────────────────────
@@ -460,7 +460,7 @@ pub fn new_standard_filterable_picker_dropdown<A: OrchestrationControlAction, V:
     })
 }
 
-/// Returns Cute base-model choices for orchestration.
+/// Returns Panel base-model choices for orchestration.
 fn get_base_model_choices<'a>(
     llm_prefs: &'a LLMPreferences,
     app: &'a AppContext,
@@ -472,7 +472,7 @@ fn get_base_model_choices<'a>(
 }
 /// Populates the model picker based on the active harness.
 ///
-/// - **Oz / empty**: shows the Cute LLM catalog (existing behavior).
+/// - **Oz / empty**: shows the Panel LLM catalog (existing behavior).
 /// - **Local Codex**: shows only a "Default model" entry (no model delivery
 ///   possible for local Codex children).
 /// - **Other non-Oz harnesses**: shows "Default model" at the top, followed
@@ -491,7 +491,7 @@ pub fn populate_model_picker_for_harness<A: OrchestrationControlAction, V: View>
         let harness = Harness::parse_orchestration_harness(&harness_type);
         match harness {
             Some(Harness::Claude) | None => {
-                // Oz / unset: Cute LLM catalog. Custom models excluded for
+                // Oz / unset: Panel LLM catalog. Custom models excluded for
                 // cloud runs (not supported by remote workers).
                 // Order: auto models first, then custom models, then other models.
                 let llm_prefs = LLMPreferences::as_ref(ctx_dropdown);
@@ -613,7 +613,7 @@ pub fn is_model_in_filtered_choices<V: View>(
 
 /// Returns the default model_id for the given harness.
 ///
-/// For Oz this is the first Cute LLM; for non-Oz harnesses it is an empty
+/// For Oz this is the first Panel LLM; for non-Oz harnesses it is an empty
 /// string (the "Default model" entry).
 pub fn first_filtered_model_id<V: View>(
     harness_type: &str,
@@ -866,7 +866,7 @@ fn render_new_environment_footer<A: OrchestrationControlAction>(
                 .with_cross_axis_alignment(CrossAxisAlignment::Center)
                 .with_spacing(8.)
                 .with_child(
-                    ConstrainedBox::new(Icon::Plus.to_cuteui_icon(text_color).finish())
+                    ConstrainedBox::new(Icon::Plus.to_panelui_icon(text_color).finish())
                         .with_width(icon_size)
                         .with_height(icon_size)
                         .finish(),
@@ -901,12 +901,12 @@ pub fn populate_host_picker<V: View>(
     let default_host = resolve_default_host_slug(ctx);
     let recent_host = resolve_recent_host_slug(ctx);
     let initial = if initial_host.trim().is_empty() {
-        ORCHESTRATION_CUTE_WORKER_HOST.to_string()
+        ORCHESTRATION_PANEL_WORKER_HOST.to_string()
     } else {
         initial_host.to_string()
     };
     let mut connected_hosts: Vec<String> = Vec::new();
-    if !initial.eq_ignore_ascii_case(ORCHESTRATION_CUTE_WORKER_HOST)
+    if !initial.eq_ignore_ascii_case(ORCHESTRATION_PANEL_WORKER_HOST)
         && default_host.as_deref() != Some(initial.as_str())
     {
         connected_hosts.push(initial.clone());
@@ -920,7 +920,7 @@ pub fn populate_host_picker<V: View>(
 }
 
 /// Resolves the workspace-configured default host slug, honoring the
-/// `CUTE_CLOUD_MODE_DEFAULT_HOST` env var override for developer
+/// `PANEL_CLOUD_MODE_DEFAULT_HOST` env var override for developer
 /// testing. Mirrors the single-agent ambient flow.
 pub fn resolve_default_host_slug(ctx: &AppContext) -> Option<String> {
     if let Ok(slug) = std::env::var(DEFAULT_HOST_ENV_VAR) {
@@ -936,22 +936,22 @@ pub fn resolve_default_host_slug(ctx: &AppContext) -> Option<String> {
 }
 
 /// Returns the user's last-selected custom host slug from
-/// `CloudAgentSettings.last_selected_host`, excluding `"cute"` and the
+/// `CloudAgentSettings.last_selected_host`, excluding `"panel"` and the
 /// workspace default (those are surfaced as separate menu rows).
-/// Cute: 已注释，清理云端 Agent host 选择逻辑
+/// Panel: 已注释，清理云端 Agent host 选择逻辑
 /// 本地 Agent 不需要云端 host 选择，直接返回 None
 pub fn resolve_recent_host_slug(_ctx: &AppContext) -> Option<String> {
     None
 }
 
 /// Persists the user's most-recent host selection to
-/// `CloudAgentSettings.last_selected_host`. Skipped for `"cute"` and
+/// `CloudAgentSettings.last_selected_host`. Skipped for `"panel"` and
 /// empty values (those don't represent a custom slug worth remembering).
 pub fn persist_host_selection<V: View>(_worker_host: &str, _ctx: &mut ViewContext<V>) {
-    // Cute: 已注释，清理云端 host 保存逻辑
+    // Panel: 已注释，清理云端 host 保存逻辑
     // 本地 Agent 不需要保存云端 host 选择
     // let trimmed = worker_host.trim();
-    // if trimmed.is_empty() || trimmed.eq_ignore_ascii_case(ORCHESTRATION_CUTE_WORKER_HOST) {
+    // if trimmed.is_empty() || trimmed.eq_ignore_ascii_case(ORCHESTRATION_PANEL_WORKER_HOST) {
     //     return;
     // }
     // let value = trimmed.to_string();
@@ -977,7 +977,7 @@ pub fn harness_save_key(harness_type: &str) -> &str {
 /// `/cloud-agent` environment selector: first tries the user's
 /// last-selected environment from settings, then falls back to the
 /// most recently used environment.
-/// Cute: 已注释，清理云端 environment 选择逻辑
+/// Panel: 已注释，清理云端 environment 选择逻辑
 /// 本地 Agent 不需要云端 environment 选择，直接返回 None
 pub fn resolve_default_environment_id(_ctx: &AppContext) -> Option<String> {
     None
@@ -990,7 +990,7 @@ pub fn persist_environment_selection<V: View>(environment_id: &str, _ctx: &mut V
     if environment_id.is_empty() {
         return;
     }
-    // Cute: 已注释，清理云端 environment 保存逻辑
+    // Panel: 已注释，清理云端 environment 保存逻辑
     // 本地 Agent 不需要保存云端 environment 选择
 }
 
@@ -1016,7 +1016,7 @@ pub fn should_show_auth_secret_picker(state: &OrchestrationEditState) -> bool {
 /// this harness. Prefers an explicit `Inherit` choice over a `Named`
 /// fallback so the plan card's "Inherit" survives across the RunAgents
 /// handoff (the `OrchestrationConfig` proto doesn't carry auth state).
-/// Cute: 已注释，清理云端 auth secret 选择逻辑
+/// Panel: 已注释，清理云端 auth secret 选择逻辑
 /// 本地 Agent 不需要云端 auth secret 选择
 pub fn resolve_auth_secret_selection_for_harness(
     harness_type: &str,
@@ -1192,7 +1192,7 @@ pub fn populate_auth_secret_picker_for_harness<A: OrchestrationControlAction, V:
 ///
 /// Does NOT repopulate the picker — doing so from inside the action the
 /// picker just dispatched would re-enter the dropdown's view and trip
-/// cuteui's circular-update guard. The dropdown already reflects the
+/// panelui's circular-update guard. The dropdown already reflects the
 /// chosen value.
 pub fn apply_auth_secret_change<A: OrchestrationControlAction, V: View>(
     state: &mut OrchestrationEditState,
@@ -1248,7 +1248,7 @@ pub fn apply_created_auth_secret_if_matches<V: View>(
 /// `Named` writes to `last_selected_auth_secret` and clears any prior
 /// `Inherit` flag. `Inherit` clears the named entry and sets the inherit
 /// flag. `Unset` clears both (no recorded choice). No-op for Oz / unknown.
-/// Cute: 已注释，清理云端 auth secret 保存逻辑
+/// Panel: 已注释，清理云端 auth secret 保存逻辑
 /// 本地 Agent 不需要保存云端 auth secret 选择
 fn persist_auth_secret_selection<V: View>(
     harness_type: &str,
@@ -1376,7 +1376,7 @@ pub fn apply_execution_mode_change<A: OrchestrationControlAction, V: View>(
     if let Some(handle) = &handles.host_picker {
         let initial_host = match &state.execution_mode {
             RunAgentsExecutionMode::Remote { worker_host, .. } => worker_host.as_str(),
-            RunAgentsExecutionMode::Local => ORCHESTRATION_CUTE_WORKER_HOST,
+            RunAgentsExecutionMode::Local => ORCHESTRATION_PANEL_WORKER_HOST,
         };
         populate_host_picker(handle, initial_host, ctx);
     }
@@ -1450,7 +1450,7 @@ pub fn repopulate_all_pickers<A: OrchestrationControlAction, V: View>(
     if let Some(handle) = &handles.host_picker {
         let initial_host = match &state.execution_mode {
             RunAgentsExecutionMode::Remote { worker_host, .. } => worker_host.as_str(),
-            RunAgentsExecutionMode::Local => ORCHESTRATION_CUTE_WORKER_HOST,
+            RunAgentsExecutionMode::Local => ORCHESTRATION_PANEL_WORKER_HOST,
         };
         populate_host_picker(handle, initial_host, ctx);
     }
@@ -1532,7 +1532,7 @@ pub fn sync_picker_selections<A: OrchestrationControlAction, V: View>(
     if let Some(host_picker) = handles.host_picker.clone() {
         let worker_host = match &state.execution_mode {
             RunAgentsExecutionMode::Remote { worker_host, .. } => worker_host.clone(),
-            RunAgentsExecutionMode::Local => ORCHESTRATION_CUTE_WORKER_HOST.to_string(),
+            RunAgentsExecutionMode::Local => ORCHESTRATION_PANEL_WORKER_HOST.to_string(),
         };
         host_picker.update(ctx, |picker, picker_ctx| {
             picker.set_selected(&worker_host, picker_ctx);
@@ -1732,7 +1732,7 @@ pub fn render_mode_toggle<A: OrchestrationControlAction>(
         active_segment_bg,
     );
 
-    let segment_outer_bg = cute_core::ui::theme::color::internal_colors::fg_overlay_2(theme);
+    let segment_outer_bg = panel_core::ui::theme::color::internal_colors::fg_overlay_2(theme);
     let segments_row = Flex::row()
         .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
         .with_main_axis_alignment(MainAxisAlignment::Start)
@@ -1785,7 +1785,7 @@ fn render_segment_button<A: OrchestrationControlAction>(
     let active_text_color = blended_colors::text_main(theme, theme.surface_1());
     let inactive_text_color = blended_colors::text_disabled(theme, theme.surface_1());
     let segment_active_bg = active_bg_override
-        .unwrap_or_else(|| cute_core::ui::theme::color::internal_colors::fg_overlay_4(theme));
+        .unwrap_or_else(|| panel_core::ui::theme::color::internal_colors::fg_overlay_4(theme));
     Hoverable::new(mouse_state, move |_| {
         let text = Text::new(label_owned.clone(), font_family, font_size)
             .with_color(if is_active {
@@ -1794,7 +1794,7 @@ fn render_segment_button<A: OrchestrationControlAction>(
                 inactive_text_color
             })
             .finish();
-        let centered = cuteui::elements::Align::new(text).finish();
+        let centered = panelui::elements::Align::new(text).finish();
         let mut container = Container::new(centered)
             .with_vertical_padding(ORCHESTRATION_SEGMENT_VERTICAL_PADDING)
             .with_corner_radius(CornerRadius::with_all(Radius::Pixels(4.)));
@@ -2009,7 +2009,7 @@ pub fn empty_env_recommendation_message(
     if !environment_id.trim().is_empty() {
         return None;
     }
-    if !worker_host.eq_ignore_ascii_case(ORCHESTRATION_CUTE_WORKER_HOST) {
+    if !worker_host.eq_ignore_ascii_case(ORCHESTRATION_PANEL_WORKER_HOST) {
         return None;
     }
     let env_count = CloudAmbientAgentEnvironment::get_all(app).len();

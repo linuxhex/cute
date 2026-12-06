@@ -1,16 +1,16 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use cute_core::command::ExitCode;
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::color::blend::Blend as _;
-use cuteui::elements::{
+use panel_core::command::ExitCode;
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::color::blend::Blend as _;
+use panelui::elements::{
     Border, Container, CornerRadius, CrossAxisAlignment, Flex, FormattedTextElement,
     HighlightedHyperlink, MainAxisSize, MouseStateHandle, ParentElement, Radius,
 };
-use cuteui::ui_components::button::ButtonVariant;
-use cuteui::ui_components::components::UiComponent as _;
-use cuteui::{Element, Entity, SingletonEntity, TypedActionView, View, ViewContext};
+use panelui::ui_components::button::ButtonVariant;
+use panelui::ui_components::components::UiComponent as _;
+use panelui::{Element, Entity, SingletonEntity, TypedActionView, View, ViewContext};
 use itertools::Itertools;
 use markdown_parser::{
     FormattedText, FormattedTextFragment, FormattedTextHeader, FormattedTextLine,
@@ -91,7 +91,7 @@ impl TypedActionView for FileUpload {
         &mut self,
         _action: &Self::Action,
         _ctx: &mut ViewContext<Self>,
-    ) -> cuteui::accessibility::ActionAccessibilityContent {
+    ) -> panelui::accessibility::ActionAccessibilityContent {
         Default::default()
     }
 }
@@ -101,7 +101,7 @@ impl View for FileUpload {
         "SSH File Upload"
     }
 
-    fn render(&self, app: &cuteui::AppContext) -> Box<dyn cuteui::Element> {
+    fn render(&self, app: &panelui::AppContext) -> Box<dyn panelui::Element> {
         let appearance = Appearance::as_ref(app);
         self.render_file_upload_element(&self.uploads, appearance)
     }
@@ -187,7 +187,7 @@ impl FileUpload {
         }
     }
 
-    /// Creates an sftp command that copies a given local file into the PWD of the cuteified ssh session, if any.
+    /// Creates an sftp command that copies a given local file into the PWD of the panelified ssh session, if any.
     fn transfer_file_sftp_command(&self, file_upload: &FileUploadInfo) -> String {
         // "sftp "
         let mut command = String::from("sftp ");

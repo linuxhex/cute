@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use ai::diff_validation::DiffDelta;
-use cuteui::{Entity, ModelContext, SingletonEntity};
+use panelui::{Entity, ModelContext, SingletonEntity};
 use futures::future::BoxFuture;
 use futures::FutureExt;
 

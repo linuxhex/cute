@@ -1,9 +1,9 @@
-use cuteui::elements::{
+use panelui::elements::{
     Border, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Dismiss, Element, Flex,
     MainAxisAlignment, MainAxisSize, ParentElement, Shrinkable, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::fonts::{Properties, Weight};
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
 
 use super::blended_colors;
 use crate::appearance::Appearance;
@@ -36,10 +36,10 @@ pub fn dialog_styles(appearance: &Appearance) -> UiComponentStyles {
         font_family_id: Some(appearance.header_font_family()),
         font_size: Some(16.),
         font_color: Some(blended_colors::text_main(theme, background)),
-        font_weight: Some(cuteui::fonts::Weight::Bold),
+        font_weight: Some(panelui::fonts::Weight::Bold),
         background: Some(background.into()),
         border_color: Some(theme.surface_3().into()),
-        border_radius: Some(CornerRadius::with_all(cuteui::elements::Radius::Pixels(8.))),
+        border_radius: Some(CornerRadius::with_all(panelui::elements::Radius::Pixels(8.))),
         border_width: Some(1.),
         ..Default::default()
     }

@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
 use ai::LLMId;
-use cute_core::{channel::ChannelState, features::FeatureFlag};
-use cute_server_client::{
+use panel_core::{channel::ChannelState, features::FeatureFlag};
+use panel_server_client::{
     cloud_object::{GenericCloudObject, GenericServerObject, GenericStringModel, JsonObjectType},
     ids::GenericStringObjectId,
 };
@@ -424,8 +424,8 @@ pub struct AIExecutionProfile {
 
     pub context_window_limit: Option<u32>,
 
-    /// Whether plans created by the agent should be automatically synced to Cute Drive
-    pub autosync_plans_to_cute_drive: bool,
+    /// Whether plans created by the agent should be automatically synced to Panel Drive
+    pub autosync_plans_to_panel_drive: bool,
 
     /// Whether the agent may use web search when helpful for completing tasks
     pub web_search_enabled: bool,
@@ -454,7 +454,7 @@ impl Default for AIExecutionProfile {
             cli_agent_model: None,
             computer_use_model: None,
             context_window_limit: None,
-            autosync_plans_to_cute_drive: true,
+            autosync_plans_to_panel_drive: true,
             web_search_enabled: true,
         }
     }
@@ -484,7 +484,7 @@ impl AIExecutionProfile {
             cli_agent_model: None,
             computer_use_model: None,
             context_window_limit: None,
-            autosync_plans_to_cute_drive: false,
+            autosync_plans_to_panel_drive: false,
             web_search_enabled: true,
         }
     }
@@ -540,7 +540,7 @@ impl AIExecutionProfile {
             cli_agent_model: None,
             computer_use_model: None,
             context_window_limit: None,
-            autosync_plans_to_cute_drive: false,
+            autosync_plans_to_panel_drive: false,
             web_search_enabled: true,
         }
     }

@@ -1,7 +1,7 @@
 //! Rust version of `GenerateAMQuerySuggestionsResponse` and its fields.
 //!
-//! These types correspond to the cute-go types defined in
-//! cute-server/model/types/generate_am_query_suggestions/response.go.
+//! These types correspond to the panel-go types defined in
+//! panel-server/model/types/generate_am_query_suggestions/response.go.
 //!
 //! Documentation on the types here is directly borrowed from the documentation on the go schema;
 //! see the go schema for the source-of-truth.

@@ -1,10 +1,10 @@
-use cute_core::ui::external_product_icon::ExternalProductIcon;
-use cute_core::ui::icons::Icon;
-use cuteui::elements::{
+use panel_core::ui::external_product_icon::ExternalProductIcon;
+use panel_core::ui::icons::Icon;
+use panelui::elements::{
     self, Align, Border, CacheOption, ChildAnchor, ConstrainedBox, Container, Element, Image,
     OffsetPositioning, ParentAnchor, ParentElement, ParentOffsetBounds, Stack, Text,
 };
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
 use pathfinder_geometry::vector::vec2f;
 
 use super::red_notification_dot::RedNotificationDot;

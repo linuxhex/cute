@@ -1,7 +1,7 @@
-use cuteui::elements::{Container, Flex, ParentElement};
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::ui_components::text::WrappableText;
-use cuteui::{AppContext, Element, Entity, ModelContext, SingletonEntity};
+use panelui::elements::{Container, Flex, ParentElement};
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::ui_components::text::WrappableText;
+use panelui::{AppContext, Element, Entity, ModelContext, SingletonEntity};
 
 use crate::appearance::Appearance;
 use crate::search::command_palette::mixer::CommandPaletteItemAction;

@@ -1,13 +1,13 @@
 {
     "name": "wd",
-    "description": "Cute to directories without using cd",
+    "description": "Panel to directories without using cd",
     "args": [
         {
             "name": "point",
-            "description": "Cute point to the specified directory",
+            "description": "Panel point to the specified directory",
             "generators": {
-                "script": "cat ~/.cuterc",
-                "postProcess": "_NuFrRa_i=>{let o=i.matchAll(/^(\\w+)/gm),t=[];for(let[n]of o)t.push({name:n,description:\"Cute point\",icon:\"\\u{1F518}\",priority:76});return t}"
+                "script": "cat ~/.panelrc",
+                "postProcess": "_NuFrRa_i=>{let o=i.matchAll(/^(\\w+)/gm),t=[];for(let[n]of o)t.push({name:n,description:\"Panel point\",icon:\"\\u{1F518}\",priority:76});return t}"
             }
         },
         {
@@ -19,64 +19,64 @@
     "subcommands": [
         {
             "name": "add",
-            "description": "Adds the current working directory to your cute points",
+            "description": "Adds the current working directory to your panel points",
             "args": {
                 "name": "point",
-                "description": "Name of the cute point to be created",
+                "description": "Name of the panel point to be created",
                 "isOptional": true
             }
         },
         {
             "name": "rm",
-            "description": "Removes the given cute point",
+            "description": "Removes the given panel point",
             "args": {
                 "name": "point",
-                "description": "Name of the cute point to be removed",
+                "description": "Name of the panel point to be removed",
                 "isOptional": true,
                 "generators": {
-                    "script": "cat ~/.cuterc",
-                    "postProcess": "_NuFrRa_i=>{let o=i.matchAll(/^(\\w+)/gm),t=[];for(let[n]of o)t.push({name:n,description:\"Cute point\",icon:\"\\u{1F518}\",priority:76});return t}"
+                    "script": "cat ~/.panelrc",
+                    "postProcess": "_NuFrRa_i=>{let o=i.matchAll(/^(\\w+)/gm),t=[];for(let[n]of o)t.push({name:n,description:\"Panel point\",icon:\"\\u{1F518}\",priority:76});return t}"
                 }
             }
         },
         {
             "name": "show",
-            "description": "Print path to given cute point",
+            "description": "Print path to given panel point",
             "args": {
                 "name": "point",
-                "description": "Name of the cute point",
+                "description": "Name of the panel point",
                 "isOptional": true,
                 "generators": {
-                    "script": "cat ~/.cuterc",
-                    "postProcess": "_NuFrRa_i=>{let o=i.matchAll(/^(\\w+)/gm),t=[];for(let[n]of o)t.push({name:n,description:\"Cute point\",icon:\"\\u{1F518}\",priority:76});return t}"
+                    "script": "cat ~/.panelrc",
+                    "postProcess": "_NuFrRa_i=>{let o=i.matchAll(/^(\\w+)/gm),t=[];for(let[n]of o)t.push({name:n,description:\"Panel point\",icon:\"\\u{1F518}\",priority:76});return t}"
                 }
             }
         },
         {
             "name": "list",
-            "description": "Print all stored cute points"
+            "description": "Print all stored panel points"
         },
         {
             "name": "ls",
-            "description": "Show files from given cute point (ls)",
+            "description": "Show files from given panel point (ls)",
             "args": {
                 "name": "point",
-                "description": "Name of the cute point",
+                "description": "Name of the panel point",
                 "generators": {
-                    "script": "cat ~/.cuterc",
-                    "postProcess": "_NuFrRa_i=>{let o=i.matchAll(/^(\\w+)/gm),t=[];for(let[n]of o)t.push({name:n,description:\"Cute point\",icon:\"\\u{1F518}\",priority:76});return t}"
+                    "script": "cat ~/.panelrc",
+                    "postProcess": "_NuFrRa_i=>{let o=i.matchAll(/^(\\w+)/gm),t=[];for(let[n]of o)t.push({name:n,description:\"Panel point\",icon:\"\\u{1F518}\",priority:76});return t}"
                 }
             }
         },
         {
             "name": "path",
-            "description": "Show the path to given cute point (pwd)",
+            "description": "Show the path to given panel point (pwd)",
             "args": {
                 "name": "point",
-                "description": "Name of the cute point",
+                "description": "Name of the panel point",
                 "generators": {
-                    "script": "cat ~/.cuterc",
-                    "postProcess": "_NuFrRa_i=>{let o=i.matchAll(/^(\\w+)/gm),t=[];for(let[n]of o)t.push({name:n,description:\"Cute point\",icon:\"\\u{1F518}\",priority:76});return t}"
+                    "script": "cat ~/.panelrc",
+                    "postProcess": "_NuFrRa_i=>{let o=i.matchAll(/^(\\w+)/gm),t=[];for(let[n]of o)t.push({name:n,description:\"Panel point\",icon:\"\\u{1F518}\",priority:76});return t}"
                 }
             }
         },
@@ -109,7 +109,7 @@
                 "-c",
                 "--config"
             ],
-            "description": "Specify config file (default ~/.cuterc)",
+            "description": "Specify config file (default ~/.panelrc)",
             "args": {
                 "name": "file"
             }

@@ -6,20 +6,20 @@
 use std::rc::Rc;
 
 use chrono::{Duration, Local};
-use cute_core::ui::theme::color::internal_colors::{neutral_1, neutral_2, text_sub};
-use cute_core::ui::theme::Fill;
-use cute_editor::content::buffer::InitialBufferState;
-use cute_editor::render::element::VerticalExpansionBehavior;
-use cuteui::elements::new_scrollable::ScrollableAppearance;
-use cuteui::elements::{
+use panel_core::ui::theme::color::internal_colors::{neutral_1, neutral_2, text_sub};
+use panel_core::ui::theme::Fill;
+use panel_editor::content::buffer::InitialBufferState;
+use panel_editor::render::element::VerticalExpansionBehavior;
+use panelui::elements::new_scrollable::ScrollableAppearance;
+use panelui::elements::{
     Border, ChildView, Container, CornerRadius, CrossAxisAlignment, Flex, Hoverable,
     MainAxisAlignment, MainAxisSize, MouseStateHandle, ParentElement, Radius, ScrollbarWidth,
     Shrinkable, Text,
 };
-use cuteui::platform::Cursor;
-use cuteui::text_layout::ClipConfig;
-use cuteui::units::Pixels;
-use cuteui::{AppContext, Element, EventContext, SingletonEntity, View, ViewContext, ViewHandle};
+use panelui::platform::Cursor;
+use panelui::text_layout::ClipConfig;
+use panelui::units::Pixels;
+use panelui::{AppContext, Element, EventContext, SingletonEntity, View, ViewContext, ViewHandle};
 use pathfinder_color::ColorU;
 
 use crate::appearance::Appearance;
@@ -43,7 +43,7 @@ pub(crate) struct HeaderClickHandler {
 /// (rounded corners, neutral background, outline border).
 fn comment_card_container(
     content: Box<dyn Element>,
-    theme: &cute_core::ui::theme::CuteTheme,
+    theme: &panel_core::ui::theme::PanelTheme,
 ) -> Box<dyn Element> {
     Container::new(content)
         .with_corner_radius(CornerRadius::with_all(Radius::Pixels(8.)))

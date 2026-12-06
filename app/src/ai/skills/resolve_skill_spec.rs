@@ -1,6 +1,6 @@
 //! Skill resolution for agent runs.
 //!
-//! This module exists primarily for `cute agent run --skill ...` (and related flows) where we need to
+//! This module exists primarily for `panel agent run --skill ...` (and related flows) where we need to
 //! resolve a CLI-provided `--skill` specifier (`SkillSpec`) into a concrete `SKILL.md` file and its
 //! parsed instruction body.
 //!
@@ -18,12 +18,12 @@ use ai::skills::{
 };
 use command::blocking::Command;
 use command::r#async::Command as AsyncCommand;
-use cute_cli::skill::SkillSpec;
-use cute_util::local_or_remote_path::LocalOrRemotePath;
-use cuteui::{AppContext, SingletonEntity as _};
+use panel_cli::skill::SkillSpec;
+use panel_util::local_or_remote_path::LocalOrRemotePath;
+use panelui::{AppContext, SingletonEntity as _};
 
 use super::SkillManager;
-use crate::cute_managed_paths_watcher::cute_managed_skill_dirs;
+use crate::panel_managed_paths_watcher::panel_managed_skill_dirs;
 
 const SKILL_FILE_NAME: &str = "SKILL.md";
 
@@ -63,8 +63,8 @@ fn resolve_from_skill_dirs_by_directory_scan(
 fn home_skill_dirs_for_resolution() -> Vec<PathBuf> {
     let mut skill_dirs = Vec::new();
     for provider in SKILL_PROVIDER_DEFINITIONS.iter() {
-        if provider.provider == SkillProvider::Cute {
-            for dir in cute_managed_skill_dirs() {
+        if provider.provider == SkillProvider::Panel {
+            for dir in panel_managed_skill_dirs() {
                 push_unique_path(&mut skill_dirs, dir);
             }
         } else if let Some(dir) = home_skills_path(provider.provider) {

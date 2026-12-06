@@ -9,6 +9,8 @@ use cute_util::standardized_path::StandardizedPath;
 use lazy_static::lazy_static;
 use rust_embed::RustEmbed;
 use serde::{Deserialize, Serialize};
+use panel_editor::content::text::IndentUnit;
+use panel_util::standardized_path::StandardizedPath;
 
 #[derive(RustEmbed)]
 #[folder = "grammars"]

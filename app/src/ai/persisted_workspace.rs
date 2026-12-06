@@ -11,11 +11,11 @@ use ai::workspace::{WorkspaceMetadata, WorkspaceMetadataEvent};
 use anyhow::Context;
 use chrono::Utc;
 #[cfg(feature = "local_fs")]
-use cute_core::channel::ChannelState;
-use cute_core::features::FeatureFlag;
+use panel_core::channel::ChannelState;
+use panel_core::features::FeatureFlag;
 #[cfg(feature = "local_fs")]
-use cuteui::windowing::WindowManager;
-use cuteui::{AppContext, Entity, ModelContext, SingletonEntity};
+use panelui::windowing::WindowManager;
+use panelui::{AppContext, Entity, ModelContext, SingletonEntity};
 use itertools::Itertools;
 use lsp::supported_servers::LSPServerType;
 use lsp::LanguageId;
@@ -684,7 +684,7 @@ impl PersistedWorkspace {
         }
     }
 
-    /// Cute: Ensure a workspace exists for the given directory path.
+    /// Panel: Ensure a workspace exists for the given directory path.
     /// This is called when closing tabs to save the working directory to history.
     /// 工作区数量超过上限时，清理最旧的工作区，避免无限积累。
     pub fn ensure_workspace_for_path(&mut self, directory: &PathBuf) {
@@ -822,7 +822,7 @@ impl PersistedWorkspace {
     /// This ensures that the codebase index is up-to-date before the conversation begins.
     fn trigger_incremental_sync_for_conversation(
         &mut self,
-        terminal_view_id: cuteui::EntityId,
+        terminal_view_id: panelui::EntityId,
         ctx: &mut ModelContext<Self>,
     ) {
         if true

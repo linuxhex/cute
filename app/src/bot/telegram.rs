@@ -85,10 +85,11 @@ impl TelegramBot {
         let text = msg.text().unwrap_or("").to_string();
 
         // Check if bot is mentioned (simplified - in production check properly)
-        let mentions_bot = text.contains("@cute") || text.contains("@Cute");
-
-        let reply_to = msg.reply_to_message.as_ref().map(|m| m.id.0.to_string());
-
+        let mentions_bot = text.contains("@panel") || text.contains("@Panel");
+        
+        let reply_to = msg.reply_to_message.as_ref()
+            .map(|m| m.id.0.to_string());
+        
         BotMessage {
             id: msg.id.0.to_string(),
             platform: super::config::BotPlatform::Telegram,

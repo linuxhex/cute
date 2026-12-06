@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use cuteui::keymap::{BindingId, DescriptionContext};
-use cuteui::{AppContext, Entity, ModelContext, ModelHandle};
+use panelui::keymap::{BindingId, DescriptionContext};
+use panelui::{AppContext, Entity, ModelContext, ModelHandle};
 use fuzzy_match::{match_indices_case_insensitive, FuzzyMatchResult};
 
 use crate::search::action::search_item::MatchedBinding;
@@ -21,7 +21,7 @@ pub struct CommandBindingDataSource {
 impl CommandBindingDataSource {
     #[cfg(not(target_family = "wasm"))]
     pub fn new(binding_source: ModelHandle<BindingSource>, ctx: &mut ModelContext<Self>) -> Self {
-        if cute_core::features::FeatureFlag::UseTantivySearch.is_enabled() {
+        if panel_core::features::FeatureFlag::UseTantivySearch.is_enabled() {
             Self::new_full_text(binding_source, ctx)
         } else {
             Self::new_fuzzy(binding_source, ctx)
@@ -183,7 +183,7 @@ mod full_text_searcher {
     use std::collections::HashMap;
     use std::sync::Arc;
 
-    use cuteui::keymap::{BindingId, DescriptionContext};
+    use panelui::keymap::{BindingId, DescriptionContext};
     use fuzzy_match::FuzzyMatchResult;
 
     use crate::search::action::data_source::{is_excluded_binding, ActionSearcher, SearcherAction};
@@ -193,7 +193,7 @@ mod full_text_searcher {
         SimpleFullTextSearcher, DEFAULT_MEMORY_BUDGET, SCORE_CONVERSION_FACTOR,
     };
     use crate::util::bindings::CommandBinding;
-    use cute_search_core::define_search_schema;
+    use panel_search_core::define_search_schema;
 
     define_search_schema!(
         schema_name: ACTION_SEARCH_SCHEMA,
@@ -303,7 +303,7 @@ mod full_text_searcher {
     }
 }
 
-// Context on why the search_drive action is excluded can be seen here: https://github.com/cute-dev/cute-internal/pull/11705
+// Context on why the search_drive action is excluded can be seen here: https://github.com/panel-dev/panel-internal/pull/11705
 fn is_excluded_binding(binding: &CommandBinding) -> bool {
     binding.name == *"workspace:search_drive"
 }

@@ -14,18 +14,18 @@ cfg_if::cfg_if! {
         use crate::index::{is_git_internal_path, matches_gitignores};
         use ignore::gitignore::Gitignore;
         use notify_debouncer_full::notify::{RecursiveMode, WatchFilter};
-        use cute_core::features::FeatureFlag;
+        use panel_core::features::FeatureFlag;
         use watcher::{BulkFilesystemWatcher, BulkFilesystemWatcherEvent};
-        use cuteui::r#async::Timer;
-        use cute_core::{send_telemetry_from_ctx, report_if_error};
+        use panelui::r#async::Timer;
+        use panel_core::{send_telemetry_from_ctx, report_if_error};
         use crate::telemetry::AITelemetryEvent;
         use instant::Instant;
-        use cute_core::channel::ChannelState;
-        use cute_core::safe_warn;
+        use panel_core::channel::ChannelState;
+        use panel_core::safe_warn;
     }
 }
-use cute_core::safe_anyhow;
-use cuteui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity};
+use panel_core::safe_anyhow;
+use panelui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity};
 
 use super::codebase_index::{CodebaseIndexEvent, RetrievalID, SyncProgress};
 use super::fragment_metadata::FragmentMetadata;
@@ -891,7 +891,7 @@ impl CodebaseIndexManager {
         };
 
         let standardized_path =
-            match cute_util::standardized_path::StandardizedPath::from_local_canonicalized(
+            match panel_util::standardized_path::StandardizedPath::from_local_canonicalized(
                 repo_path,
             ) {
                 Ok(path) => path,

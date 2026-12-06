@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use cuteui::{AppContext, ModelHandle, View, ViewContext, ViewHandle};
+use panelui::{AppContext, ModelHandle, View, ViewContext, ViewHandle};
 
 use super::PaneId;
 use crate::app_state::LeafContents;
@@ -54,7 +54,7 @@ impl PaneContent for WelcomePane {
         &self,
         _group: &PaneGroup,
         _detach_type: super::DetachType,
-        ctx: &mut cuteui::ViewContext<PaneGroup>,
+        ctx: &mut panelui::ViewContext<PaneGroup>,
     ) {
         let child = self.view.as_ref(ctx).child(ctx);
         ctx.unsubscribe_to_view(&child);
@@ -72,11 +72,11 @@ impl PaneContent for WelcomePane {
         }
     }
 
-    fn has_application_focus(&self, ctx: &mut cuteui::ViewContext<PaneGroup>) -> bool {
+    fn has_application_focus(&self, ctx: &mut panelui::ViewContext<PaneGroup>) -> bool {
         self.view.is_self_or_child_focused(ctx)
     }
 
-    fn focus(&self, ctx: &mut cuteui::ViewContext<PaneGroup>) {
+    fn focus(&self, ctx: &mut panelui::ViewContext<PaneGroup>) {
         self.view
             .as_ref(ctx)
             .child(ctx)

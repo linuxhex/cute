@@ -1,4 +1,4 @@
-use cuteui::{AppContext, SingletonEntity};
+use panelui::{AppContext, SingletonEntity};
 use itertools::Itertools;
 
 use super::AIQuerySearchResultItem;

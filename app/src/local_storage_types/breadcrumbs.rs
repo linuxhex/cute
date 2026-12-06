@@ -1,10 +1,10 @@
-// Minimal breadcrumbs stub - CuteDrive navigation removed
+// Minimal breadcrumbs stub - PanelDrive navigation removed
 // ContainingObject is retained for UI breadcrumb display but no longer
-// converts to CuteDriveItemId
+// converts to PanelDriveItemId
 
 use crate::local_storage_types::CloudObject;
 use crate::ui_components::breadcrumb::Breadcrumb;
-use cuteui::AppContext;
+use panelui::AppContext;
 
 /// Encapsulates an object that can contain other objects, and keeps
 /// information necessary to show breadcrumbs.

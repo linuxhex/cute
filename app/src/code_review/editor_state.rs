@@ -1,5 +1,5 @@
-use cuteui::elements::MouseStateHandle;
-use cuteui::{AppContext, ViewHandle};
+use panelui::elements::MouseStateHandle;
+use panelui::{AppContext, ViewHandle};
 
 use crate::code::local_code_editor::LocalCodeEditorView;
 

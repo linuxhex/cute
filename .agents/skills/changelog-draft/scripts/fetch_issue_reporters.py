@@ -4,7 +4,7 @@
 Uses `gh` CLI (must be authenticated) — stdlib only, no pip deps.
 
 Usage:
-    python3 fetch_issue_reporters.py --repo cute-dev/cute --issues 1234,5678,9012
+    python3 fetch_issue_reporters.py --repo panel-dev/panel --issues 1234,5678,9012
 
 Outputs JSON to stdout mapping issue numbers to reporter info.
 """
@@ -90,7 +90,7 @@ def main() -> None:
         "--org",
         required=False,
         default="",
-        help="GitHub org to filter out internal reporters (e.g. cute-dev)",
+        help="GitHub org to filter out internal reporters (e.g. panel-dev)",
     )
     parser.add_argument(
         "--issues",

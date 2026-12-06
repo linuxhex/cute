@@ -14,11 +14,11 @@
     {
       "type": "lldb",
       "request": "launch",
-      "name": "Debug executable 'cute'",
+      "name": "Debug executable 'panel'",
       "cargo": {
-        "args": ["build", "--bin=cute"],
+        "args": ["build", "--bin=panel"],
         "filter": {
-          "name": "cute",
+          "name": "panel",
           "kind": "bin"
         }
       },
@@ -30,8 +30,8 @@
       "type": "lldb",
       "request": "launch",
       "name": "Debug MacOS executable",
-      "preLaunchTask": "build_cutelocal",
-      "program": "${workspaceFolder}/target/debug/bundle/osx/CuteLocal.app/Contents/MacOS/cute",
+      "preLaunchTask": "build_panellocal",
+      "program": "${workspaceFolder}/target/debug/bundle/osx/PanelLocal.app/Contents/MacOS/panel",
       "args": [],
       "cwd": "${workspaceFolder}",
       "sourceLanguages": ["rust"]
@@ -39,11 +39,11 @@
     {
       "type": "lldb",
       "request": "launch",
-      "name": "Debug executable 'cute' with fast_dev",
+      "name": "Debug executable 'panel' with fast_dev",
       "cargo": {
-        "args": ["build", "--bin=cute", "--features=fast_dev"],
+        "args": ["build", "--bin=panel", "--features=fast_dev"],
         "filter": {
-          "name": "cute",
+          "name": "panel",
           "kind": "bin"
         }
       },
@@ -54,11 +54,11 @@
     {
       "type": "lldb",
       "request": "launch",
-      "name": "Debug executable 'cute' with with_local_server",
+      "name": "Debug executable 'panel' with with_local_server",
       "cargo": {
-        "args": ["build", "--bin=cute", "--features=with_local_server"],
+        "args": ["build", "--bin=panel", "--features=with_local_server"],
         "filter": {
-          "name": "cute",
+          "name": "panel",
           "kind": "bin"
         }
       },
@@ -70,8 +70,8 @@
       "type": "lldb",
       "request": "launch",
       "name": "Debug MacOS executable local session sharing server",
-      "preLaunchTask": "build_cutelocal_localsessionsharing",
-      "program": "${workspaceFolder}/target/debug/bundle/osx/CuteLocal.app/Contents/MacOS/cute",
+      "preLaunchTask": "build_panellocal_localsessionsharing",
+      "program": "${workspaceFolder}/target/debug/bundle/osx/PanelLocal.app/Contents/MacOS/panel",
       "args": [],
       "cwd": "${workspaceFolder}",
       "sourceLanguages": ["rust"]
@@ -83,8 +83,8 @@
       "env": {
         "RUST_BACKTRACE": "1"
       },
-      "preLaunchTask": "build_cutelocal_fastdev",
-      "program": "${workspaceFolder}/target/debug/bundle/osx/CuteLocal.app/Contents/MacOS/cute",
+      "preLaunchTask": "build_panellocal_fastdev",
+      "program": "${workspaceFolder}/target/debug/bundle/osx/PanelLocal.app/Contents/MacOS/panel",
       "args": [],
       "cwd": "${workspaceFolder}",
       "sourceLanguages": ["rust"]
@@ -93,8 +93,8 @@
       "type": "lldb",
       "request": "launch",
       "name": "Debug MacOS executable with fast_dev + local session sharing server",
-      "preLaunchTask": "build_cutelocal_fastdev_localsessionsharing",
-      "program": "${workspaceFolder}/target/debug/bundle/osx/CuteLocal.app/Contents/MacOS/cute",
+      "preLaunchTask": "build_panellocal_fastdev_localsessionsharing",
+      "program": "${workspaceFolder}/target/debug/bundle/osx/PanelLocal.app/Contents/MacOS/panel",
       "args": [],
       "cwd": "${workspaceFolder}",
       "sourceLanguages": ["rust"]
@@ -102,11 +102,11 @@
     {
       "type": "lldb",
       "request": "launch",
-      "name": "Debug unit tests in executable 'cute'",
+      "name": "Debug unit tests in executable 'panel'",
       "cargo": {
-        "args": ["test", "--no-run", "--bin=cute", "--package=cute"],
+        "args": ["test", "--no-run", "--bin=panel", "--package=panel"],
         "filter": {
-          "name": "cute",
+          "name": "panel",
           "kind": "bin"
         }
       },
@@ -119,9 +119,9 @@
       "request": "launch",
       "name": "Debug integration tests in executable 'integration'",
       "cargo": {
-        "args": ["build", "--bin=integration", "--package=cute"],
+        "args": ["build", "--bin=integration", "--package=panel"],
         "env": {
-          "CUTEUI_USE_REAL_DISPLAY_IN_INTEGRATION_TESTS": "1"
+          "PANELUI_USE_REAL_DISPLAY_IN_INTEGRATION_TESTS": "1"
         },
         "filter": {
           "name": "integration",
@@ -135,11 +135,11 @@
     {
       "type": "lldb",
       "request": "launch",
-      "name": "Debug unit tests in library 'cuteui'",
+      "name": "Debug unit tests in library 'panelui'",
       "cargo": {
-        "args": ["test", "--no-run", "--lib", "--package=cuteui"],
+        "args": ["test", "--no-run", "--lib", "--package=panelui"],
         "filter": {
-          "name": "cuteui",
+          "name": "panelui",
           "kind": "lib"
         }
       },

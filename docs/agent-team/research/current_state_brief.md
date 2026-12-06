@@ -6,7 +6,7 @@
 
 - 协调者（coordinator）+ 动态 worker 的两层结构，角色固定 8 个：architect / backend / devops / frontend / product-manager / qa / ui-ux / coordinator。
 - worker 可同角色扩编（`SPAWN:<role-base>`）与回收（`DESPAWN:<instance>`），扩编是协调者特权。
-- 实现层：`crates/cute_agent_group`（数据模型 + 任务状态）+ `app/src/ai/agent_sdk/agent_group_harness.rs`（进程管理 / 消息路由）。
+- 实现层：`crates/panel_agent_group`（数据模型 + 任务状态）+ `app/src/ai/agent_sdk/agent_group_harness.rs`（进程管理 / 消息路由）。
 - 协议文档：`docs/agent-team/collab.md`（可由团队自完善，下一回合读盘生效）；路由硬约束（@格式、SPAWN/DESPAWN、复读压制）锁在代码 prompt 里。
 
 ## 2. 消息路由现状

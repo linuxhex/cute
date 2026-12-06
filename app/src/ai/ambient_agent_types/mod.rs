@@ -436,8 +436,8 @@ pub mod spawn {
 
 /// `scheduled` submodule: scheduled ambient agent management (stubs + re-exports).
 pub mod scheduled {
-    use cute_server_client::cloud_object::Owner;
-    use cuteui::{Entity, SingletonEntity};
+    use panel_server_client::cloud_object::Owner;
+    use panelui::{Entity, SingletonEntity};
     use futures;
 
     // Re-export the real scheduled-agent types.
@@ -512,7 +512,7 @@ pub mod scheduled {
             _schedule_id: crate::server::ids::SyncId,
         ) -> impl std::future::Future<
             Output = anyhow::Result<
-                Option<cute_graphql::queries::get_scheduled_agent_history::ScheduledAgentHistory>,
+                Option<panel_graphql::queries::get_scheduled_agent_history::ScheduledAgentHistory>,
             >,
         > {
             futures::future::ok(None)
@@ -573,7 +573,7 @@ pub mod github_auth_url {
 
 /// `github_auth_notifier` submodule: GitHub auth completion notifier (stubs).
 pub mod github_auth_notifier {
-    use cuteui::{Entity, SingletonEntity};
+    use panelui::{Entity, SingletonEntity};
 
     /// Events emitted by the GitHub auth notifier (stub).
     #[derive(Debug, Clone)]

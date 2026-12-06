@@ -7,8 +7,8 @@ use std::borrow::Cow;
 
 use anyhow::Result;
 use async_trait::async_trait;
-use cute_completer::ParsedTokensSnapshot;
 use rust_embed::RustEmbed;
+use panel_completer::ParsedTokensSnapshot;
 
 use crate::parser::parse_query_into_tokens;
 use crate::util::{
@@ -146,7 +146,7 @@ impl InputClassifier for OnnxClassifier {
 
     async fn classify_input(
         &self,
-        input: cute_completer::ParsedTokensSnapshot,
+        input: panel_completer::ParsedTokensSnapshot,
         context: &Context,
     ) -> anyhow::Result<ClassificationResult> {
         // If we ever panicked while running inference, we should fall back to the heuristic classifier.
@@ -227,9 +227,9 @@ impl HasPanicked {
 #[cfg(test)]
 mod tests {
     use anyhow::Result;
-    use cute_completer::meta::SpannedItem;
-    use cute_completer::{ParsedTokenData, ParsedTokensSnapshot};
     use futures::executor::block_on;
+    use panel_completer::meta::SpannedItem;
+    use panel_completer::{ParsedTokenData, ParsedTokensSnapshot};
 
     use super::*;
 

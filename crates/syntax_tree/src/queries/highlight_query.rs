@@ -2,12 +2,12 @@ use std::iter;
 use std::ops::Range;
 
 use arborium::tree_sitter::{Node, Query, QueryCursor, TextProvider, Tree};
-use cute_editor::content::buffer::{Buffer, ToBufferByteOffset, ToBufferCharOffset};
-use cute_editor::content::text::Bytes;
-use cuteui::color::ColorU;
 use rangemap::RangeMap;
 use streaming_iterator::StreamingIterator;
 use string_offset::{ByteOffset, CharOffset};
+use panel_editor::content::buffer::{Buffer, ToBufferByteOffset, ToBufferCharOffset};
+use panel_editor::content::text::Bytes;
+use panelui::color::ColorU;
 
 /// Color mapping from parsed syntax token name to its corresponding highlighting color.
 #[derive(Clone, Copy)]

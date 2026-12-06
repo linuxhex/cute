@@ -1,7 +1,7 @@
 use std::time::Duration;
 use std::{pin, task};
 
-use cuteui::r#async::Timer;
+use panelui::r#async::Timer;
 use futures_lite::{ready, Stream};
 use pin::Pin;
 use task::{Context, Poll};

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use cuteui::{AppContext, Element, SingletonEntity};
+use panelui::{AppContext, Element, SingletonEntity};
 use fuzzy_match::FuzzyMatchResult;
 use ordered_float::OrderedFloat;
 

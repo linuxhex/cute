@@ -67,8 +67,7 @@ impl CommandHandler {
                    /run <cmd> - Execute terminal command\n\
                    /clear - Clear conversation history\n\
                    \n\
-                   In group chats, mention me (@cute) or reply to my messages to interact."
-                .to_string(),
+                   In group chats, mention me (@panel) or reply to my messages to interact.".to_string(),
             conversation_id: None,
             broadcast: false,
         }

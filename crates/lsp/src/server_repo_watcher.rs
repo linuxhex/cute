@@ -8,6 +8,8 @@ use cuteui::{ModelContext, SingletonEntity, WeakModelHandle};
 use lsp_types::FileChangeType;
 use repo_metadata::repository::{RepositorySubscriber, SubscriberId};
 use repo_metadata::{DirectoryWatcher, Repository, RepositoryUpdate};
+use panel_util::standardized_path::StandardizedPath;
+use panelui::{ModelContext, SingletonEntity, WeakModelHandle};
 
 use crate::model::LspServerModel;
 use crate::types::WatchedFileChangeEvent;

@@ -2,7 +2,7 @@
 
 ## 🎯 项目目标
 
-将 Orca 的多 Agent 编排能力集成到 cute 终端，实现：
+将 Orca 的多 Agent 编排能力集成到 panel 终端，实现：
 - 右上角 "T" 按钮打开 Agent Group Chat
 - 协调者（Claude Code agent）+ 动态 worker 的层级结构
 - 所有 agent 默认使用 cwork 技能体系
@@ -11,7 +11,7 @@
 
 ## ✅ 已完成的核心功能
 
-### 1. 数据模型层 (crates/cute_agent_group)
+### 1. 数据模型层 (crates/panel_agent_group)
 
 **核心结构：**
 - `AgentGroup` - 群聊核心（协调者 + worker 集合）
@@ -137,7 +137,7 @@
 ## 📊 代码统计
 
 **新增 crate：**
-- cute_agent_group (1 个文件，~400 行代码)
+- panel_agent_group (1 个文件，~400 行代码)
 
 **新增模块：**
 - agent_group_harness.rs (323 行)
@@ -280,7 +280,7 @@ AgentGroupView (UI View)
 ### 创建群聊
 
 ```rust
-use cute_agent_group::{AgentGroup, AgentRole};
+use panel_agent_group::{AgentGroup, AgentRole};
 
 // 创建新群（自动包含协调者）
 let mut group = AgentGroup::new(
@@ -368,37 +368,26 @@ harness.send_message_to_agent(
 ## 📚 参考资源
 
 - Orca 源码：`/tmp/orca_src/orca`
-- cute 架构：`app/src/pane_group/`
+- panel 架构：`app/src/pane_group/`
 - Agent SDK：`app/src/ai/agent_sdk/`
 - cwork 技能：项目根目录 `.claude/skills/`
 
 ## 🔧 调试技巧
 
-1. **运行测试**
+1. **检查编译**
    ```bash
-   cargo test --package cute_agent_group
+   cargo check --package panel
    ```
 
-2. **检查编译**
+2. **查看日志**
    ```bash
-   cargo check --package cute
-   ```
-
-3. **运行演示**
-   ```bash
-   ./demo_agent_group.sh
-   ```
-
-4. **查看日志**
-   ```bash
-   RUST_LOG=debug cargo run --package cute
+   RUST_LOG=debug cargo run --package panel
    ```
 
 ## 📞 联系与支持
 
 如有问题，请查看：
 - `AGENT_GROUP_IMPLEMENTATION.md` - 详细实现说明
-- `demo_agent_group.sh` - 自动化演示脚本
 - Git 历史 - 10 个提交记录完整实现过程
 
 ---

@@ -7,14 +7,14 @@ use std::path::PathBuf;
 
 use ai::skills::SkillReference;
 #[cfg(not(target_family = "wasm"))]
-use cute_cli::agent::Harness;
-use cute_core::features::FeatureFlag;
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::theme::AnsiColorIdentifier;
+use panel_cli::agent::Harness;
+use panel_core::features::FeatureFlag;
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::theme::AnsiColorIdentifier;
 #[cfg(feature = "local_fs")]
-use cute_util::path::{CleanPathResult, LineAndColumnArg};
-use cuteui::clipboard::ClipboardContent;
-use cuteui::{AppContext, SingletonEntity, ViewContext};
+use panel_util::path::{CleanPathResult, LineAndColumnArg};
+use panelui::clipboard::ClipboardContent;
+use panelui::{AppContext, SingletonEntity, ViewContext};
 pub use data_source::*;
 pub use view::{CloseReason, InlineSlashCommandView, SlashCommandsEvent};
 
@@ -298,7 +298,7 @@ impl Input {
 
                 self.show_workflows_info_box_on_workflow_selection(
                     WorkflowType::Cloud(Box::new(workflow)),
-                    WorkflowSource::CuteAI,
+                    WorkflowSource::PanelAI,
                     WorkflowSelectionSource::SlashMenu,
                     None,
                     ctx,
@@ -570,7 +570,7 @@ impl Input {
                             Ok(metadata) if metadata.is_file() => {
                                 use crate::util::file::external_editor;
 
-                                ctx.dispatch_typed_action(&TerminalAction::OpenCodeInCute {
+                                ctx.dispatch_typed_action(&TerminalAction::OpenCodeInPanel {
                                     path: file_path,
                                     layout: external_editor::settings::EditorLayout::SplitPane,
                                     line_col,

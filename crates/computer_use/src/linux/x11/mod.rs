@@ -5,8 +5,8 @@ mod mouse;
 mod screenshot;
 
 use async_trait::async_trait;
-use cuteui::r#async::Timer;
 use pathfinder_geometry::vector::Vector2I;
+use panelui::r#async::Timer;
 use x11rb::connection::Connection;
 use x11rb::protocol::xproto::{self, ConnectionExt as _};
 use x11rb::protocol::xtest::ConnectionExt as _;

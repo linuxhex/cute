@@ -1,7 +1,7 @@
 use std::os::fd::RawFd;
 use std::time::Duration;
 
-use cuteui::{Entity, ModelContext};
+use panelui::{Entity, ModelContext};
 use nix::sys::termios::{self, Termios};
 use nix::Result;
 
@@ -51,7 +51,7 @@ impl TerminalAttributesPoller {
         let fd = self.fd;
         ctx.spawn(
             async move {
-                cuteui::r#async::Timer::after(POLL_INTERVAL).await;
+                panelui::r#async::Timer::after(POLL_INTERVAL).await;
                 fetch_termial_attributes(fd)
             },
             move |me, termios, ctx| {

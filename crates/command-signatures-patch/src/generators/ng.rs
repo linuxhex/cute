@@ -1,4 +1,6 @@
-use cute_completion_metadata::{
+use serde_json::Result;
+use std::collections::HashMap;
+use panel_completion_metadata::{
     CommandBuilder, CommandSignatureGenerators, Generator, GeneratorResults,
     GeneratorResultsCollector, Suggestion,
 };

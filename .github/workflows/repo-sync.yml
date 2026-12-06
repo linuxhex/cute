@@ -16,15 +16,15 @@ on:
 jobs:
   sync:
     if: github.event_name == 'push' || inputs.action == 'sync'
-    uses: cute-dev/repo-sync/.github/workflows/sync.yml@main
+    uses: panel-dev/repo-sync/.github/workflows/sync.yml@main
     with:
       repo_sync_ref: main
       app_id: ${{ vars.REPO_SYNC_APP_ID }}
-      public_repo: cute-dev/cute
-      private_repo: cute-dev/cute-internal
+      public_repo: panel-dev/panel
+      private_repo: panel-dev/panel-internal
     secrets:
       app_private_key: ${{ secrets.REPO_SYNC_APP_PRIVATE_KEY }}
-      cute_api_key: ${{ secrets.CUTE_API_KEY }}
+      panel_api_key: ${{ secrets.PANEL_API_KEY }}
 
   restack:
     # Run the restack workflow on PRs for `repo-sync/`-prefixed branches
@@ -36,38 +36,38 @@ jobs:
        github.event.pull_request.merged == true ||
        (github.event.action == 'labeled' && github.event.label.name == 'repo-sync:needs-restack')
       )
-    uses: cute-dev/repo-sync/.github/workflows/restack.yml@main
+    uses: panel-dev/repo-sync/.github/workflows/restack.yml@main
     with:
       repo_sync_ref: main
       app_id: ${{ vars.REPO_SYNC_APP_ID }}
-      public_repo: cute-dev/cute
-      private_repo: cute-dev/cute-internal
+      public_repo: panel-dev/panel
+      private_repo: panel-dev/panel-internal
     secrets:
       app_private_key: ${{ secrets.REPO_SYNC_APP_PRIVATE_KEY }}
-      cute_api_key: ${{ secrets.CUTE_API_KEY }}
+      panel_api_key: ${{ secrets.PANEL_API_KEY }}
 
   approve:
     if: >-
       github.event_name == 'pull_request' &&
       github.event.action != 'closed' &&
       startsWith(github.event.pull_request.head.ref, 'repo-sync/')
-    uses: cute-dev/repo-sync/.github/workflows/approve.yml@main
+    uses: panel-dev/repo-sync/.github/workflows/approve.yml@main
     with:
       repo_sync_ref: main
       approver_app_id: ${{ vars.REPO_SYNC_APPROVER_APP_ID }}
-      public_repo: cute-dev/cute
-      private_repo: cute-dev/cute-internal
+      public_repo: panel-dev/panel
+      private_repo: panel-dev/panel-internal
     secrets:
       approver_app_private_key: ${{ secrets.REPO_SYNC_APPROVER_APP_PRIVATE_KEY }}
 
   escalation:
     if: inputs.action == 'escalation'
-    uses: cute-dev/repo-sync/.github/workflows/escalation.yml@main
+    uses: panel-dev/repo-sync/.github/workflows/escalation.yml@main
     with:
       repo_sync_ref: main
       app_id: ${{ vars.REPO_SYNC_APP_ID }}
-      public_repo: cute-dev/cute
-      private_repo: cute-dev/cute-internal
+      public_repo: panel-dev/panel
+      private_repo: panel-dev/panel-internal
       escalate_to: "@oncall-client-primary"
       escalate_after: "30m"
     secrets:

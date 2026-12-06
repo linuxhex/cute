@@ -1,7 +1,7 @@
 use std::time::Duration;
 
-use cuteui::r#async::SpawnedFutureHandle;
-use cuteui::{Entity, ModelContext, ModelHandle};
+use panelui::r#async::SpawnedFutureHandle;
+use panelui::{Entity, ModelContext, ModelHandle};
 
 use super::shell::ShellType;
 use super::{ModelEvent, ModelEventDispatcher};
@@ -11,7 +11,7 @@ use crate::terminal::model_events::AnsiHandlerEvent;
 /// The duration after a precmd/end prompt hook (depending on the shell type) to wait before
 /// assuming the shell's line editor is active again. If we receive a preexec hook in that time,
 /// we assume there are multiple queued typeahead commands and wait to request input.
-/// This prevents Cute sending an escape sequence to an arbitrary running program.
+/// This prevents Panel sending an escape sequence to an arbitrary running program.
 ///
 /// To avoid flickering, this must be less than `BACKGROUND_OUTPUT_RENDER_DELAY_MS`,
 /// which is the delay before a background block is rendered.
@@ -31,8 +31,8 @@ pub struct LineEditorStatus {
     ///
     /// When receiving an end prompt marker in zsh, this is used as a proxy to determine if the
     /// session is bootstrapped -- the prompt markers are emitted by zsh regardless of whether or
-    /// not its a Cuteified session, so to in order properly signal downstream that the line editor
-    /// (for Cuteified sessions) is active, we must check if there was a corresponding precmd
+    /// not its a Panelified session, so to in order properly signal downstream that the line editor
+    /// (for Panelified sessions) is active, we must check if there was a corresponding precmd
     /// emitted prior to the end prompt marker.
     ///
     /// Precmd is always emitted before prompt markers.
@@ -113,7 +113,7 @@ impl LineEditorStatus {
         // For zsh, we use this heuristic -- 10ms after EndPrompt -- to approximate when the line
         // editor is active.
         let abort_handle = ctx.spawn_abortable(
-            async move { cuteui::r#async::Timer::after(delay).await },
+            async move { panelui::r#async::Timer::after(delay).await },
             |me, _, ctx| {
                 me.is_line_editor_active = true;
                 ctx.emit(LineEditorStatusEvent::Active);

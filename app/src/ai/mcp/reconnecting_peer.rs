@@ -2,7 +2,7 @@
 
 use std::future::Future;
 
-use cuteui::ModelSpawner;
+use panelui::ModelSpawner;
 use uuid::Uuid;
 
 use super::TemplatableMCPServerManager;

@@ -9,8 +9,8 @@ license.workspace = true
 [dependencies]
 rangemap.workspace = true
 arborium.workspace = true
-cuteui.workspace = true
-cute_editor.workspace = true
+panelui.workspace = true
+panel_editor.workspace = true
 languages.workspace = true
 futures.workspace = true
 futures-lite.workspace = true
@@ -18,5 +18,5 @@ parking_lot.workspace = true
 log.workspace = true
 string-offset.workspace = true
 streaming-iterator = "0.1.9"
-cute_util.workspace = true
+panel_util.workspace = true
 

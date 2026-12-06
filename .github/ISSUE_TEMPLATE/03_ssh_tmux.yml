@@ -1,16 +1,16 @@
-name: SSH Cuteify Issues? Use this template
-description: "Issue template specialized for the circumstances where SSH Cuteification with tmux fails"
+name: SSH Panelify Issues? Use this template
+description: "Issue template specialized for the circumstances where SSH Panelification with tmux fails"
 labels: ["bug","area:ssh"]
 body:
   - type: checkboxes
     attributes:
       label: "Pre-submit Checks"
       options:
-        - label: "I have [searched Cute SSH issues](https://github.com/cute-dev/Cute/issues?q=is%3Aissue+is%3Aopen+label%3ASSH-TMUX) and there are no duplicates"
+        - label: "I have [searched Panel SSH issues](https://github.com/panel-dev/panel/issues?q=is%3Aissue+is%3Aopen+label%3ASSH-TMUX) and there are no duplicates"
           required: true
-        - label: "I have [searched Cute known issues page](https://localhost/help/known-issues) and my issue is not there"
+        - label: "I have [searched Panel known issues page](https://localhost/help/known-issues) and my issue is not there"
           required: true
-        - label: "I have technical issue and have included the logs (helps expedite the bug fix). [Log instructions](https://localhost/support-and-community/troubleshooting-and-support/sending-us-feedback#gathering-cute-logs)"
+        - label: "I have technical issue and have included the logs (helps expedite the bug fix). [Log instructions](https://localhost/support-and-community/troubleshooting-and-support/sending-us-feedback#gathering-panel-logs)"
           required: false    
   - type: textarea
     id: "shell-output"
@@ -47,16 +47,16 @@ body:
     validations:
       required: true
   - type: input
-    id: "cute-version"
+    id: "panel-version"
     attributes:
-      label: "Cute Version"
-      description: "Cute Version"
+      label: "Panel Version"
+      description: "Panel Version"
     validations:
       required: false
   - type: dropdown
     id: "linear-label-ssh-tmux"
     attributes:
-      label: "Cute Internal (ignore) - linear-label:7a739baa-09c3-499e-a0c9-a1a16c090597"
+      label: "Panel Internal (ignore) - linear-label:7a739baa-09c3-499e-a0c9-a1a16c090597"
       multiple: false
       options:
         - Ignore
@@ -65,7 +65,7 @@ body:
   - type: dropdown
     id: "linear-label-bug"
     attributes:
-      label: "Cute Internal (ignore): linear-label:b8107fdf-ba31-488d-b103-d271c89cac3e"
+      label: "Panel Internal (ignore): linear-label:b8107fdf-ba31-488d-b103-d271c89cac3e"
       multiple: false
       options:
         - Ignore

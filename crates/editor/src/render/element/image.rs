@@ -1,6 +1,6 @@
-use cuteui::elements::{CacheOption, Image};
-use cuteui::geometry::vector::vec2f;
-use cuteui::{Element, SizeConstraint};
+use panelui::elements::{CacheOption, Image};
+use panelui::geometry::vector::vec2f;
+use panelui::{Element, SizeConstraint};
 
 use super::{RenderContext, RenderableBlock};
 use crate::extract_block;
@@ -33,8 +33,8 @@ impl RenderableBlock for RenderableImage {
     fn layout(
         &mut self,
         model: &RenderState,
-        ctx: &mut cuteui::LayoutContext,
-        app: &cuteui::AppContext,
+        ctx: &mut panelui::LayoutContext,
+        app: &panelui::AppContext,
     ) {
         let content = model.content();
         let (asset_source, config) = extract_block!(
@@ -54,7 +54,7 @@ impl RenderableBlock for RenderableImage {
         self.image_element = Some(Box::new(image));
     }
 
-    fn paint(&mut self, model: &RenderState, ctx: &mut RenderContext, app: &cuteui::AppContext) {
+    fn paint(&mut self, model: &RenderState, ctx: &mut RenderContext, app: &panelui::AppContext) {
         let content = model.content();
         let positioned_image = extract_block!(
             self.viewport_item,
@@ -77,7 +77,7 @@ impl RenderableBlock for RenderableImage {
         }
 
         if selected {
-            let rect_bounds = cuteui::geometry::rect::RectF::new(screen_position, size);
+            let rect_bounds = panelui::geometry::rect::RectF::new(screen_position, size);
             ctx.paint
                 .scene
                 .draw_rect_with_hit_recording(rect_bounds)

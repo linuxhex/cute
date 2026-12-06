@@ -2,8 +2,8 @@
 
 use std::collections::HashMap;
 
-use cute_cli::agent::Harness;
-use cuteui::{Entity, ModelContext, SingletonEntity};
+use panel_cli::agent::Harness;
+use panelui::{Entity, ModelContext, SingletonEntity};
 use futures::future::BoxFuture;
 use futures::FutureExt;
 

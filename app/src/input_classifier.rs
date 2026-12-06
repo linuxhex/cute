@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use cuteui::{Entity, ModelContext, SingletonEntity};
+use panelui::{Entity, ModelContext, SingletonEntity};
 use input_classifier::{HeuristicClassifier, InputClassifier};
 #[cfg(any(feature = "nld_classifier_v1", feature = "nld_classifier_v2"))]
 use input_classifier::{OnnxClassifier, OnnxModel};

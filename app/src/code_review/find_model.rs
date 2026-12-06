@@ -2,14 +2,14 @@ use std::collections::HashMap;
 use std::ops::Range;
 
 #[cfg(not(target_family = "wasm"))]
-use cute_core::channel::ChannelState;
+use panel_core::channel::ChannelState;
 #[cfg(not(target_family = "wasm"))]
-use cute_editor::content::find::SearchConfig;
+use panel_editor::content::find::SearchConfig;
 #[cfg(not(target_family = "wasm"))]
-use cute_editor::search::Searcher;
-use cute_editor::search::{RestorableSearchResults, SelectedResult};
-use cuteui::r#async::SpawnedFutureHandle;
-use cuteui::{AppContext, Entity, EntityId, ModelContext, ViewHandle, WeakViewHandle};
+use panel_editor::search::Searcher;
+use panel_editor::search::{RestorableSearchResults, SelectedResult};
+use panelui::r#async::SpawnedFutureHandle;
+use panelui::{AppContext, Entity, EntityId, ModelContext, ViewHandle, WeakViewHandle};
 use string_offset::CharOffset;
 
 use crate::code::local_code_editor::LocalCodeEditorView;
@@ -211,7 +211,7 @@ impl CodeReviewFindModel {
         &self,
         editor_id: EntityId,
         ctx: &AppContext,
-    ) -> Option<cuteui::ModelHandle<Searcher>> {
+    ) -> Option<panelui::ModelHandle<Searcher>> {
         let view = self.weak_view_handle.upgrade(ctx);
         if view.is_none() {
             if ChannelState::enable_debug_features() {

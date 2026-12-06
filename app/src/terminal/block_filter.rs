@@ -1,14 +1,14 @@
-use cute_editor::editor::NavigationKey;
-use cuteui::accessibility::{AccessibilityContent, CuteA11yRole};
-use cuteui::elements::{
+use panel_editor::editor::NavigationKey;
+use panelui::accessibility::{AccessibilityContent, PanelA11yRole};
+use panelui::elements::{
     Align, Border, ChildAnchor, Clipped, ConstrainedBox, Container, CornerRadius,
     CrossAxisAlignment, Dash, Dismiss, DropShadow, Empty, Flex, Hoverable, MouseStateHandle,
     OffsetPositioning, ParentAnchor, ParentElement, ParentOffsetBounds, Radius, Rect, Shrinkable,
     Stack, Text,
 };
-use cuteui::presenter::ChildView;
-use cuteui::ui_components::components::UiComponent;
-use cuteui::{
+use panelui::presenter::ChildView;
+use panelui::ui_components::components::UiComponent;
+use panelui::{
     AppContext, Element, Entity, FocusContext, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle,
 };
@@ -447,7 +447,7 @@ impl BlockFilterEditor {
             };
             let icon = Container::new(
                 ConstrainedBox::new(
-                    icon.to_cuteui_icon(appearance.theme().active_ui_text_color())
+                    icon.to_panelui_icon(appearance.theme().active_ui_text_color())
                         .finish(),
                 )
                 .with_height(size)
@@ -613,7 +613,7 @@ impl View for BlockFilterEditor {
             |state| {
                 let context_line_icon = ConstrainedBox::new(
                     Icon::DistributeSpacingVertical
-                        .to_cuteui_icon(
+                        .to_panelui_icon(
                             blended_colors::text_main(
                                 appearance.theme(),
                                 appearance.theme().background(),
@@ -727,7 +727,7 @@ impl View for BlockFilterEditor {
         Some(AccessibilityContent::new(
             "Type searched phrase.",
             "Press escape to quit",
-            CuteA11yRole::TextareaRole,
+            PanelA11yRole::TextareaRole,
         ))
     }
 }

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use cuteui::{AppContext, SingletonEntity};
+use panelui::{AppContext, SingletonEntity};
 use futures_lite::future::yield_now;
 
 use super::HistorySearchItem;

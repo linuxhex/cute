@@ -1,10 +1,10 @@
 use std::time::Duration;
 
-pub mod cuteify;
+pub mod panelify;
 pub mod error;
 pub mod install_tmux;
 pub mod root_access;
 pub mod ssh_detection;
 pub mod util;
 
-pub const SSH_CUTEIFY_TIMEOUT_DURATION: Duration = Duration::from_secs(8);
+pub const SSH_PANELIFY_TIMEOUT_DURATION: Duration = Duration::from_secs(8);

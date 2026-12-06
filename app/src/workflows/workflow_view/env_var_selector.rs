@@ -1,5 +1,5 @@
-use cuteui::elements::ChildView;
-use cuteui::{
+use panelui::elements::ChildView;
+use panelui::{
     Element as _, Entity, SingletonEntity as _, TypedActionView, View, ViewAsRef, ViewContext,
     ViewHandle,
 };
@@ -109,7 +109,7 @@ impl EnvVarSelector {
                     CloudObjectTypeAndId::GenericStringObject {
                         object_type,
                         ..
-                    } if matches!(object_type, cute_server_client::cloud_object::GenericStringObjectFormat::Json(cute_server_client::cloud_object::JsonObjectType::EnvVarCollection))
+                    } if matches!(object_type, panel_server_client::cloud_object::GenericStringObjectFormat::Json(panel_server_client::cloud_object::JsonObjectType::EnvVarCollection))
                 ) || matches!(type_and_id, CloudObjectTypeAndId::EnvVarCollection(_))
                 {
                     self.refresh_dropdown_items(ctx);
@@ -129,7 +129,7 @@ impl View for EnvVarSelector {
         "EnvVarSelector"
     }
 
-    fn render(&self, _app: &cuteui::AppContext) -> Box<dyn cuteui::Element> {
+    fn render(&self, _app: &panelui::AppContext) -> Box<dyn panelui::Element> {
         ChildView::new(&self.dropdown).finish()
     }
 }

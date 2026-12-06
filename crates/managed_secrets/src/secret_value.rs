@@ -1,7 +1,7 @@
 use std::fmt;
 
-use cute_graphql::managed_secrets::ManagedSecretType;
 use serde::Serialize;
+use panel_graphql::managed_secrets::ManagedSecretType;
 
 #[derive(Serialize)]
 #[serde(untagged)]

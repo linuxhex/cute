@@ -1,11 +1,11 @@
 use std::sync::Arc;
 
-use cuteui::r#async::executor::Background;
+use panelui::r#async::executor::Background;
 
 use crate::auth::auth_state::AuthState;
 use crate::server::telemetry::DownloadSource;
 
-/// Determine the Cute download method (if possible) and send a telemetry event reporting that
+/// Determine the Panel download method (if possible) and send a telemetry event reporting that
 /// method
 pub fn determine_and_report(_auth_state: Arc<AuthState>, executor: Arc<Background>) {
     let _telemetry_executor = executor.clone();
@@ -16,16 +16,16 @@ pub fn determine_and_report(_auth_state: Arc<AuthState>, executor: Arc<Backgroun
         .detach();
 }
 
-/// Try to determine what method was used to download Cute. Currently, on macOS, we only support
+/// Try to determine what method was used to download Panel. Currently, on macOS, we only support
 /// two download methods:
 ///
 /// 1. The default download from our website.
 /// 2. Via `homebrew`
 ///
-/// To determine if Cute was installed with Homebrew, we run `brew list --cask cute`. That command
-/// will return an failure error code if Cute was not installed with Homebrew. It will also fail
+/// To determine if Panel was installed with Homebrew, we run `brew list --cask panel`. That command
+/// will return an failure error code if Panel was not installed with Homebrew. It will also fail
 /// to launch entirely if Homebrew isn't installed. In either of those cases, we treat the download
-/// as being from the Cute website.
+/// as being from the Panel website.
 #[cfg(target_os = "macos")]
 async fn check_download_source() -> DownloadSource {
     use std::env;
@@ -47,7 +47,7 @@ async fn check_download_source() -> DownloadSource {
     }
 
     let result = command::r#async::Command::new("brew")
-        .args(["list", "--cask", "cute"])
+        .args(["list", "--cask", "panel"])
         .env("HOMEBREW_NO_AUTO_UPDATE", "1")
         .env("PATH", new_path)
         .stdin(Stdio::null())

@@ -5,7 +5,7 @@ mod screenshot;
 mod util;
 
 use async_trait::async_trait;
-use cuteui::r#async::Timer;
+use panelui::r#async::Timer;
 
 use crate::{Action, ActionResult, Options};
 

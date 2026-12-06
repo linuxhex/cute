@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
-use cuteui::clipboard::ClipboardContent;
-use cuteui::{AppContext, Entity, ModelContext, SingletonEntity};
+use panelui::clipboard::ClipboardContent;
+use panelui::{AppContext, Entity, ModelContext, SingletonEntity};
 use settings::Setting as _;
 use vim::vim::MotionType;
 

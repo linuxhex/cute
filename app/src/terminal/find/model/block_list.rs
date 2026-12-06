@@ -3,8 +3,8 @@ use std::collections::HashMap;
 use std::iter;
 use std::ops::RangeInclusive;
 
-use cuteui::units::Lines;
-use cuteui::{AppContext, EntityId};
+use panelui::units::Lines;
+use panelui::{AppContext, EntityId};
 use itertools::Itertools;
 
 use super::rich_content::{FindableRichContentHandle, RichContentMatchId};

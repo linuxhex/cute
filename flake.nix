@@ -1,5 +1,5 @@
 {
-  description = "Cute is an agentic development environment, born out of the terminal (Experimental Nix Support, Linux-only).";
+  description = "Panel is an agentic development environment, born out of the terminal (Experimental Nix Support, Linux-only).";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -59,7 +59,7 @@
                     postPatch = (old.postPatch or "") + ''
                       find . -name 'Cargo.toml.orig' -delete
 
-                      ${lib.optionalString (hasCrate "cute_multi_agent_api") ''
+                      ${lib.optionalString (hasCrate "panel_multi_agent_api") ''
                         mkdir -p apis/multi_agent/v1/gen/rust/nix-vendored-protos
                         cp apis/multi_agent/v1/*.proto \
                           apis/multi_agent/v1/gen/rust/nix-vendored-protos/
@@ -86,7 +86,7 @@
             in
             # crane writes a root config.toml; buildRustPackage expects the
             # cargoDeps layout to include .cargo/config.toml and Cargo.lock.
-            pkgs.runCommand "cute-terminal-experimental-${version}-cargo-vendor" { } ''
+            pkgs.runCommand "panel-terminal-experimental-${version}-cargo-vendor" { } ''
               cp -R ${craneVendorDir}/. "$out"
               chmod u+w "$out"
               mkdir -p "$out/.cargo"
@@ -129,8 +129,8 @@
             "nld_improvements"
           ];
 
-          cute-terminal-experimental = rustPlatform.buildRustPackage {
-            pname = "cute-terminal-experimental";
+          panel-terminal-experimental = rustPlatform.buildRustPackage {
+            pname = "panel-terminal-experimental";
             inherit version;
 
             inherit src;
@@ -153,9 +153,9 @@
 
             cargoBuildFlags = [
               "-p"
-              "cute"
+              "panel"
               "--bin"
-              "cute-oss"
+              "panel-oss"
               "--bin"
               "generate_settings_schema"
             ];
@@ -166,7 +166,7 @@
             doCheck = false;
 
             env = {
-              APPIMAGE_NAME = "CuteOss-${pkgs.stdenv.hostPlatform.parsed.cpu.name}.AppImage";
+              APPIMAGE_NAME = "PanelOss-${pkgs.stdenv.hostPlatform.parsed.cpu.name}.AppImage";
               LIBCLANG_PATH = "${pkgs.llvmPackages.libclang.lib}/lib";
               PROTOC = "${pkgs.protobuf}/bin/protoc";
               PROTOC_INCLUDE = "${pkgs.protobuf}/include";
@@ -174,15 +174,15 @@
             };
             postInstall =
               let
-                installDir = "$out/opt/cute-dev/cute-terminal-experimental";
+                installDir = "$out/opt/panel-dev/panel-terminal-experimental";
                 resourcesDir = "${installDir}/resources";
                 releaseChannel = "stable";
                 libraryPath = lib.makeLibraryPath linuxRuntimeLibraries;
                 executablePath = lib.makeBinPath (with pkgs; [ xdg-utils ]);
               in
               ''
-                install -Dm755 "$out/bin/cute-oss" "${installDir}/cute-oss"
-                rm -f "$out/bin/cute-oss"
+                install -Dm755 "$out/bin/panel-oss" "${installDir}/panel-oss"
+                rm -f "$out/bin/panel-oss"
 
                 patchShebangs \
                   ./script/prepare_bundled_resources \
@@ -200,52 +200,56 @@
 
                 install -Dm644 \
                   "${resourcesDir}/THIRD_PARTY_LICENSES.txt" \
-                  "$out/share/licenses/cute-terminal-experimental/THIRD_PARTY_LICENSES.txt"
+                  "$out/share/licenses/panel-terminal-experimental/THIRD_PARTY_LICENSES.txt"
 
-                install -Dm644 LICENSE-AGPL "$out/share/licenses/cute-terminal-experimental/LICENSE-AGPL"
-                install -Dm644 LICENSE-MIT "$out/share/licenses/cute-terminal-experimental/LICENSE-MIT"
+                install -Dm644 LICENSE-AGPL "$out/share/licenses/panel-terminal-experimental/LICENSE-AGPL"
+                install -Dm644 LICENSE-MIT "$out/share/licenses/panel-terminal-experimental/LICENSE-MIT"
 
-                install -Dm644 app/channels/oss/dev.cute.CuteOss.desktop \
-                  "$out/share/applications/dev.cute.CuteOss.desktop"
-                substituteInPlace "$out/share/applications/dev.cute.CuteOss.desktop" \
-                  --replace-fail "Exec=cute-terminal-oss %U" "Exec=cute-terminal-experimental %U"
+                # NOTE: no .desktop file is installed here on purpose. The only
+                # desktop entry in the repo is app/channels/panel/dev.panel.Panel.desktop;
+                # app/channels/oss/dev.panel.PanelOss.desktop never existed (the
+                # per-channel desktop files were deleted in 6bb901769), so the
+                # previous unconditional `install -Dm644` of it (plus the
+                # `--replace-fail` on an Exec line it doesn't contain) made every
+                # Linux nix build fail. Re-add this once a PanelOss desktop entry
+                # is authored.
 
                 for size in 16x16 32x32 64x64 128x128 256x256 512x512; do
                   icon="app/channels/oss/icon/no-padding/$size.png"
                   if [ -f "$icon" ]; then
                     install -Dm644 "$icon" \
-                      "$out/share/icons/hicolor/$size/apps/dev.cute.CuteOss.png"
+                      "$out/share/icons/hicolor/$size/apps/dev.panel.PanelOss.png"
                   fi
                 done
 
-                wrapProgram "${installDir}/cute-oss" \
+                wrapProgram "${installDir}/panel-oss" \
                   --prefix LD_LIBRARY_PATH : "${libraryPath}" \
                   --prefix PATH : "${executablePath}"
 
                 mkdir -p "$out/bin"
-                ln -s "${installDir}/cute-oss" "$out/bin/cute-oss"
-                ln -s "${installDir}/cute-oss" "$out/bin/cute-terminal-experimental"
+                ln -s "${installDir}/panel-oss" "$out/bin/panel-oss"
+                ln -s "${installDir}/panel-oss" "$out/bin/panel-terminal-experimental"
               '';
 
             postFixup = lib.optionalString pkgs.stdenv.isLinux ''
-              wrapped="/opt/cute-dev/cute-terminal-experimental/.cute-oss-wrapped"
+              wrapped="/opt/panel-dev/panel-terminal-experimental/.panel-oss-wrapped"
               if [ -e "$out$wrapped" ] && ! patchelf --print-needed "$out$wrapped" | grep -q '^libfontconfig\.so\.1$'; then
                 patchelf --add-needed libfontconfig.so.1 "$out$wrapped"
               fi
             '';
 
             meta = {
-              description = "Cute is an agentic development environment, born out of the terminal (Experimental Nix Support, Linux-only).";
+              description = "Panel is an agentic development environment, born out of the terminal (Experimental Nix Support, Linux-only).";
               homepage = "https://localhost";
               license = lib.licenses.agpl3Only;
-              mainProgram = "cute-terminal-experimental";
+              mainProgram = "panel-terminal-experimental";
               platforms = systems;
               sourceProvenance = with lib.sourceTypes; [ fromSource ];
             };
           };
         in
         {
-          inherit cute-terminal-experimental;
+          inherit panel-terminal-experimental;
         }
       );
 
@@ -304,7 +308,7 @@
         {
           default = pkgs.mkShell {
             inherit nativeBuildInputs buildInputs;
-            APPIMAGE_NAME = "CuteOss-${pkgs.stdenv.hostPlatform.parsed.cpu.name}.AppImage";
+            APPIMAGE_NAME = "PanelOss-${pkgs.stdenv.hostPlatform.parsed.cpu.name}.AppImage";
             LIBCLANG_PATH = "${pkgs.llvmPackages.libclang.lib}/lib";
             PROTOC = "${pkgs.protobuf}/bin/protoc";
             PROTOC_INCLUDE = "${pkgs.protobuf}/include";

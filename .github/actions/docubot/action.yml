@@ -1,18 +1,18 @@
 name: "Docubot"
-description: "Helps Cute engineers identify PRs that need documentation updates in GitBook"
+description: "Helps Panel engineers identify PRs that need documentation updates in GitBook"
 inputs:
   prompt:
-    description: "Prompt to send to Cute"
+    description: "Prompt to send to Panel"
     required: true
-  cute_api_key:
-    description: "Cute API key"
+  panel_api_key:
+    description: "Panel API key"
     required: true
-  cute_channel:
-    description: "Cute release channel (e.g., dev, preview, stable)"
+  panel_channel:
+    description: "Panel release channel (e.g., dev, preview, stable)"
     required: false
     default: "dev"
   profile_id:
-    description: "Cute profile ID"
+    description: "Panel profile ID"
     required: false
   github_token:
     description: "GitHub token for cloning private repositories"
@@ -20,14 +20,14 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Setup Cute CLI
-      uses: ./.github/actions/setup_cute_cli
+    - name: Setup Panel CLI
+      uses: ./.github/actions/setup_panel_cli
       with:
-        cute_channel: ${{ inputs.cute_channel }}
-    - name: Clone Cute GitBook repository
+        panel_channel: ${{ inputs.panel_channel }}
+    - name: Clone Panel GitBook repository
       uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
       with:
-        repository: cute-dev/gitbook
+        repository: panel-dev/gitbook
         token: ${{ inputs.github_token }}
         path: gitbook
     - name: Create prompt file
@@ -120,19 +120,19 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        git config user.name "Cute Agent"
-        git config user.email "agent@cute.dev"
+        git config user.name "Panel Agent"
+        git config user.email "agent@panel.dev"
     
-    - name: Run Cute agent
+    - name: Run Panel agent
       shell: bash
       env:
-        CUTE_API_KEY: ${{ inputs.cute_api_key }}
+        PANEL_API_KEY: ${{ inputs.panel_api_key }}
         GH_TOKEN: ${{ inputs.github_token }}
         PROFILE_ID: ${{ inputs.profile_id }}
       run: |
         set -euo pipefail
         # Determine the CLI command name based on channel suffix
-        case "${{ inputs.cute_channel }}" in
+        case "${{ inputs.panel_channel }}" in
           stable|stable_release|"") suffix="" ;;
           preview|preview_release) suffix="-preview" ;;
           dev|dev_release) suffix="-dev" ;;
@@ -140,7 +140,7 @@ runs:
           integration|integration_test) suffix="-integration" ;;
           *) suffix="" ;;
         esac
-        cmd="cute-cli${suffix}"
+        cmd="panel-cli${suffix}"
 
         # Basic check the binary exists
         if ! command -v "$cmd" >/dev/null 2>&1; then
@@ -151,17 +151,17 @@ runs:
         # Execute the agent run
         "$cmd" agent run \
           --prompt "$(cat prompt.output.txt)" \
-          --api-key "$CUTE_API_KEY" \
+          --api-key "$PANEL_API_KEY" \
           --cwd "$GITHUB_WORKSPACE" \
           ${PROFILE_ID:+--profile "$PROFILE_ID"}
-    - name: Upload Cute logs
+    - name: Upload Panel logs
       if: ${{ always() }}
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
       with:
-        name: cute-logs.log
-        path: /home/runner/.local/state/cute-terminal-dev/cute_dev.log
+        name: panel-logs.log
+        path: /home/runner/.local/state/panel-terminal-dev/panel_dev.log
         if-no-files-found: ignore
-    - name: Upload Cute prompt
+    - name: Upload Panel prompt
       if: ${{ always() }}
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
       with:

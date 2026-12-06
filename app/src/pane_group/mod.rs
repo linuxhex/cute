@@ -8,22 +8,22 @@ use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
 
 use crate::session_ids::SessionId;
-use cute_cli::agent::Harness;
-use cute_core::command::ExitCode;
-use cute_core::context_flag::ContextFlag;
-use cute_terminal::shell::{ShellName, ShellType};
-use cute_util::path::convert_wsl_to_windows_host_path;
+use panel_cli::agent::Harness;
+use panel_core::command::ExitCode;
+use panel_core::context_flag::ContextFlag;
+use panel_terminal::shell::{ShellName, ShellType};
+use panel_util::path::convert_wsl_to_windows_host_path;
 #[cfg(feature = "local_fs")]
-use cute_util::path::LineAndColumnArg;
-use cute_util::remote_path::RemotePath;
-use cuteui::elements::{
+use panel_util::path::LineAndColumnArg;
+use panel_util::remote_path::RemotePath;
+use panelui::elements::{
     ChildView, CrossAxisAlignment, DispatchEventResult, Element, EventHandler, Flex, MainAxisSize,
     ParentElement, Shrinkable, Stack,
 };
-use cuteui::keymap::{Context, EditableBinding, FixedBinding};
-use cuteui::notification::NotificationSendError;
-use cuteui::windowing::WindowManager;
-use cuteui::{
+use panelui::keymap::{Context, EditableBinding, FixedBinding};
+use panelui::notification::NotificationSendError;
+use panelui::windowing::WindowManager;
+use panelui::{
     AppContext, Entity, EntityId, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle, WeakViewHandle, WindowId,
 };
@@ -79,13 +79,13 @@ use crate::code::view::{CodeView, CodeViewAction};
 use crate::code_review::comments::{AttachedReviewComment, PendingImportedReviewComment};
 use crate::code_review::diff_state::DiffMode;
 use crate::local_storage_types::Space;
-// Cute Drive imports enabled for local version
+// Panel Drive imports enabled for local version
 
 use crate::env_vars::EnvVarCollectionType;
 use crate::features::FeatureFlag;
 use crate::launch_configs::launch_config::{self, PaneMode, PaneTemplateType};
 use crate::local_storage_types::FileNotebookView;
-use crate::local_storage_types::OpenCuteDriveObjectArgs;
+use crate::local_storage_types::OpenPanelDriveObjectArgs;
 use crate::palette::PaletteMode;
 use crate::pane_group::focus_state::PaneGroupFocusEvent;
 use crate::pane_group::pane::get_started_pane::GetStartedPane;
@@ -226,7 +226,7 @@ fn get_minimum_pane_size(app: &AppContext) -> f32 {
 /// 2. Otherwise look up by command name in the already-discovered
 ///    [`AvailableShells`]. Its shell discovery supplements the process `PATH`
 ///    with well-known install locations (e.g. `/opt/homebrew/bin` on macOS,
-///    MSYS2/WSL on Windows) that a raw `PATH` lookup would miss when Cute is
+///    MSYS2/WSL on Windows) that a raw `PATH` lookup would miss when Panel is
 ///    launched outside an interactive shell.
 /// 3. As a final fallback, perform a plain `PATH` lookup via
 ///    [`AvailableShell::try_from`] in case the user put something exotic in
@@ -243,7 +243,7 @@ fn resolve_tab_config_shell(name: &str, ctx: &AppContext) -> Option<AvailableShe
 
     AvailableShell::try_from(name).ok()
 }
-const CUTE_SHELL_COMPATIBILITY_DOCS: &str = "https://localhost/getting-started/supported-shells";
+const PANEL_SHELL_COMPATIBILITY_DOCS: &str = "https://localhost/getting-started/supported-shells";
 // Default minimum width for a newly created Agent Mode pane so that it is legible. Called "default"
 // because this value may be too large for small windows. In that case, we fall back to 50% of the
 // window width.
@@ -293,7 +293,7 @@ enum PaneRemovalReason {
 }
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
     app.register_binding_validator::<PaneGroup>(is_binding_pty_compliant);
 
     self::pane::init(app);
@@ -508,24 +508,24 @@ pub enum Event {
     OpenPromptEditor,
     OpenAgentToolbarEditor,
     OpenCLIAgentToolbarEditor,
-    /// tell the workspace to open a file within Cute.
-    OpenFileInCute {
+    /// tell the workspace to open a file within Panel.
+    OpenFileInPanel {
         /// The file path to open.
         path: LocalOrRemotePath,
         /// The session that the path was opened from.
         session: Arc<Session>,
     },
-    OpenCuteDriveLink {
-        open_cute_drive_args: OpenCuteDriveObjectArgs,
+    OpenPanelDriveLink {
+        open_panel_drive_args: OpenPanelDriveObjectArgs,
     },
     #[cfg(feature = "local_fs")]
-    OpenCodeInCute {
+    OpenCodeInPanel {
         source: CodeSource,
         layout: crate::util::file::external_editor::settings::EditorLayout,
         line_col: Option<LineAndColumnArg>,
     },
     #[cfg(feature = "local_fs")]
-    PreviewCodeInCute {
+    PreviewCodeInPanel {
         source: CodeSource,
     },
     OpenCodeDiff {
@@ -589,7 +589,7 @@ pub enum Event {
     },
     /// Clears the hovered tab index so it no longer appears as highlighted drop target
     ClearHoveredTabIndex,
-    OpenCuteDriveObjectInPane(ObjectUid),
+    OpenPanelDriveObjectInPane(ObjectUid),
     /// Tell the workspace to open the given child agent conversation in a
     /// fresh tab. Bubbled up by `TerminalView::Event::OpenChildAgentInNewTab`
     /// from the orchestration pill bar's 3-dot menu.
@@ -1743,7 +1743,7 @@ impl PaneGroup {
                 Ok((PaneData::new(pane_id), focus))
             }
             LeafContents::Notebook(snapshot) => {
-                // Cute: Notebook/FileNotebook was a cloud feature, redirect to CodeEditor
+                // Panel: Notebook/FileNotebook was a cloud feature, redirect to CodeEditor
                 let local_path = match snapshot {
                     NotebookPaneSnapshot::CloudNotebook { .. } => None,
                     NotebookPaneSnapshot::LocalFileNotebook { path } => Some(path),
@@ -1771,7 +1771,7 @@ impl PaneGroup {
                 }
             }
             LeafContents::File(file_snapshot) => {
-                // Cute: FileNotebook was a cloud feature, redirect to CodeEditor
+                // Panel: FileNotebook was a cloud feature, redirect to CodeEditor
                 if let Some(ref path) = file_snapshot.path {
                     let source = CodeSource::Link {
                         path: path.clone(),
@@ -2511,7 +2511,7 @@ impl PaneGroup {
     }
 
     /// Send prompt change bindkey events to all terminal sessions in this pane group. This
-    /// is used for intra-session prompt switching between Cute prompt and PS1.
+    /// is used for intra-session prompt switching between Panel prompt and PS1.
     #[cfg_attr(not(feature = "local_tty"), allow(unused_variables))]
     pub fn send_prompt_change_bindkey_to_all_sessions(
         &self,
@@ -2532,7 +2532,7 @@ impl PaneGroup {
                                 if honor_ps1 {
                                     manager.send_switch_to_ps1_bindkey(ctx);
                                 } else {
-                                    manager.send_switch_to_cute_prompt_bindkey(ctx);
+                                    manager.send_switch_to_panel_prompt_bindkey(ctx);
                                 }
                             }
                         });
@@ -2634,7 +2634,7 @@ impl PaneGroup {
                     FormattedTextFragment::plain_text(
                         "Panel doesn't currently support your default shell, falling back to zsh.  ",
                     ),
-                    FormattedTextFragment::hyperlink("Learn more", CUTE_SHELL_COMPATIBILITY_DOCS),
+                    FormattedTextFragment::hyperlink("Learn more", PANEL_SHELL_COMPATIBILITY_DOCS),
                 ]),
             )
         });
@@ -5773,7 +5773,7 @@ impl PaneGroup {
                 });
             }
             BannerEvent::Action(_) => {
-                // Cute: Shell change banner action not supported
+                // Panel: Shell change banner action not supported
             }
         }
         ctx.notify();

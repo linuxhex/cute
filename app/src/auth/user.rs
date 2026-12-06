@@ -1,4 +1,4 @@
-pub use cute_server_client::auth::{TEST_USER_EMAIL, TEST_USER_UID};
+pub use panel_server_client::auth::{TEST_USER_EMAIL, TEST_USER_UID};
 use serde::{Deserialize, Serialize};
 
 use super::UserUid;

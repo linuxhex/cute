@@ -3,13 +3,13 @@ use std::hash::{Hash as _, Hasher as _};
 use std::sync::Arc;
 use std::time::Duration;
 
-use cute_completer::completer::CommandExitStatus;
-use cute_core::r#async::debounce;
-use cute_core::user_preferences::GetUserPreferences;
-use cuteui::r#async::{SpawnedFutureHandle, Timer};
+use panel_completer::completer::CommandExitStatus;
+use panel_core::r#async::debounce;
+use panel_core::user_preferences::GetUserPreferences;
+use panelui::r#async::{SpawnedFutureHandle, Timer};
 #[cfg(feature = "local_fs")]
-use cuteui::WeakModelHandle;
-use cuteui::{
+use panelui::WeakModelHandle;
+use panelui::{
     AppContext, Entity, ModelAsRef, ModelContext, ModelHandle, SingletonEntity, ViewHandle,
 };
 use futures::{pin_mut, FutureExt as _};
@@ -30,7 +30,7 @@ use crate::context_chips::display_chip::GitLineChanges;
 use crate::editor::EditorView;
 use crate::features::FeatureFlag;
 use crate::menu::{MenuItem, MenuItemFields};
-use crate::settings::{CutePromptSeparator, InputSettings};
+use crate::settings::{PanelPromptSeparator, InputSettings};
 use crate::terminal::event::{BlockType, UserBlockCompleted};
 use crate::terminal::model::block::{Block, BlockMetadata};
 use crate::terminal::model::session::{ExecuteCommandOptions, Session, Sessions, SessionsEvent};
@@ -146,8 +146,8 @@ pub struct CurrentPrompt {
     renderable_chips: HashSet<ContextChipKind>,
 
     same_line_prompt_enabled: bool,
-    /// The separator to use as a trailing character at the end of Cute prompt, if any.
-    separator: CutePromptSeparator,
+    /// The separator to use as a trailing character at the end of Panel prompt, if any.
+    separator: PanelPromptSeparator,
 
     latest_context: Option<PromptContext>,
     sessions: ModelHandle<Sessions>,
@@ -243,7 +243,7 @@ impl CurrentPrompt {
         // A WeakViewHandle is used here to avoid leaking the terminal model
         let weak_editor_handle = editor.downgrade();
         ctx.subscribe_to_view(&editor, move |me, _, ctx| {
-            // CurrentPrompt exists and this fn is called even if we're not using cute prompt.
+            // CurrentPrompt exists and this fn is called even if we're not using panel prompt.
             // We don't need to do anything if we're honoring PS1 unless universal developer input
             // or AgentView is enabled (agent view needs chips regardless of PS1 setting).
             if *SessionSettings::as_ref(ctx).honor_ps1
@@ -306,13 +306,13 @@ impl CurrentPrompt {
             .collect()
     }
 
-    /// Whether same line prompt is enabled for the Cute prompt.
+    /// Whether same line prompt is enabled for the Panel prompt.
     pub fn same_line_prompt_enabled(&self) -> bool {
         self.same_line_prompt_enabled
     }
 
-    /// The separator for the current Cute prompt.
-    pub fn separator(&self) -> CutePromptSeparator {
+    /// The separator for the current Panel prompt.
+    pub fn separator(&self) -> PanelPromptSeparator {
         self.separator
     }
 
@@ -580,7 +580,7 @@ impl CurrentPrompt {
         current_dir_path: Option<String>,
         environment_variables: Option<HashMap<String, String>>,
         timeout: Option<Duration>,
-    ) -> (Option<cute_completer::completer::CommandOutput>, bool) {
+    ) -> (Option<panel_completer::completer::CommandOutput>, bool) {
         let command_future = session
             .execute_command(
                 &command,
@@ -1168,7 +1168,7 @@ impl CurrentPrompt {
     #[cfg(test)]
     pub fn await_generators(
         &self,
-        ctx: &mut cuteui::AppContext,
+        ctx: &mut panelui::AppContext,
     ) -> futures_util::future::BoxFuture<'static, ()> {
         use futures_util::FutureExt;
         use itertools::Itertools;

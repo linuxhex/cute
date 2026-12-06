@@ -3,8 +3,8 @@ use std::sync::{Arc, Weak};
 
 use async_channel::Sender;
 use async_fs::OpenOptions;
-use cuteui::r#async::executor::{Background, BackgroundTask};
 use futures::AsyncWriteExt as _;
+use panelui::r#async::executor::{Background, BackgroundTask};
 
 pub mod manager;
 

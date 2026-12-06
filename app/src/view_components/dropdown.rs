@@ -1,18 +1,18 @@
 use std::fmt::Debug;
 use std::marker::PhantomData;
 
-use cuteui::elements::{
+use panelui::elements::{
     Border, ChildAnchor, ChildView, ConstrainedBox, Container, CornerRadius, Element, Fill, Icon,
     MainAxisAlignment, MainAxisSize, MouseStateHandle, OffsetPositioning, ParentElement,
     PositionedElementAnchor, PositionedElementOffsetBounds, SavePosition, Stack,
 };
-use cuteui::fonts::FamilyId;
-use cuteui::geometry::vector::vec2f;
-use cuteui::scene::DropShadow;
-use cuteui::text_layout::ClipConfig;
-use cuteui::ui_components::button::{ButtonVariant, TextAndIcon, TextAndIconAlignment};
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::{
+use panelui::fonts::FamilyId;
+use panelui::geometry::vector::vec2f;
+use panelui::scene::DropShadow;
+use panelui::text_layout::ClipConfig;
+use panelui::ui_components::button::{ButtonVariant, TextAndIcon, TextAndIconAlignment};
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::{
     Action, AppContext, BlurContext, Entity, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle,
 };

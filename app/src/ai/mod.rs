@@ -1,7 +1,7 @@
 //! This module should houses all horizontal/cross-cutting AI functionality throughout
-//! Cute (including Agent Mode).
+//! Panel (including Agent Mode).
 //!
-//! The side panel Cute AI implementation lives in `super::ai_assistant`.
+//! The side panel Panel AI implementation lives in `super::ai_assistant`.
 pub(crate) mod active_agent_views_model;
 pub(crate) mod agent;
 pub(crate) mod agent_conversations_model;
@@ -41,7 +41,7 @@ pub(crate) mod restored_conversations;
 pub(crate) mod session_island;
 pub(crate) mod skills;
 pub use agent_tips::*;
-use cuteui::AppContext;
+use panelui::AppContext;
 pub use request_usage_model::*;
 #[cfg(not(target_family = "wasm"))]
 pub mod agent_sdk;

@@ -1,9 +1,9 @@
 use std::path::PathBuf;
 
 use anyhow::Result;
-use cute_ripgrep::search::{Match as RipgrepMatch, Submatch};
-use cuteui::r#async::SpawnedFutureHandle;
-use cuteui::{Entity, ModelContext, ModelSpawner};
+use panel_ripgrep::search::{Match as RipgrepMatch, Submatch};
+use panelui::r#async::SpawnedFutureHandle;
+use panelui::{Entity, ModelContext, ModelSpawner};
 use futures::StreamExt as _;
 use instant::Instant;
 use num_traits::SaturatingSub;
@@ -87,7 +87,7 @@ impl GlobalSearch {
 
         let handle = ctx.spawn(
             async move {
-                Self::run_cute_ripgrep_cli(
+                Self::run_panel_ripgrep_cli(
                     search_id,
                     effective_pattern,
                     roots,
@@ -105,7 +105,7 @@ impl GlobalSearch {
                     });
                 }
                 Err(err) => {
-                    log::error!("GlobalSearch: cute_ripgrep CLI search failed or aborted: {err}");
+                    log::error!("GlobalSearch: panel_ripgrep CLI search failed or aborted: {err}");
                     ctx.emit(GlobalSearchEvent::Failed {
                         search_id,
                         error: "Global search failed.".to_string(),
@@ -117,7 +117,7 @@ impl GlobalSearch {
         self.search_handle = Some(handle);
     }
 
-    async fn run_cute_ripgrep_cli(
+    async fn run_panel_ripgrep_cli(
         search_id: u32,
         pattern: String,
         roots: Vec<PathBuf>,
@@ -127,12 +127,12 @@ impl GlobalSearch {
     ) -> Result<usize> {
         let roots_display: Vec<_> = roots.iter().map(|r| r.display().to_string()).collect();
         log::info!(
-            "GlobalSearch: starting cute_ripgrep CLI search with pattern={pattern}, roots={:?}",
+            "GlobalSearch: starting panel_ripgrep CLI search with pattern={pattern}, roots={:?}",
             roots_display
         );
 
         let stream =
-            cute_ripgrep::search::search_streaming(&[pattern], &roots, ignore_case, multiline)?;
+            panel_ripgrep::search::search_streaming(&[pattern], &roots, ignore_case, multiline)?;
         futures::pin_mut!(stream);
 
         let mut total_match_count: usize = 0;

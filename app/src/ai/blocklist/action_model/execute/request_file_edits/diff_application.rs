@@ -10,7 +10,7 @@ use ai::diff_validation::{
     fuzzy_match_diffs, fuzzy_match_v4a_diffs, AIRequestedCodeDiff, DiffDelta, DiffMatchFailures,
     DiffType, ParsedDiff, SearchAndReplace, V4AHunk,
 };
-use cuteui::r#async::executor::Background;
+use panelui::r#async::executor::Background;
 use itertools::Itertools;
 use vec1::Vec1;
 

@@ -1,17 +1,17 @@
 use std::cmp::Ordering;
 use std::sync::Arc;
 
-use cute_core::features::FeatureFlag;
-use cute_core::ui::appearance::Appearance;
-use cute_editor::editor::NavigationKey;
-use cuteui::elements::{
+use panel_core::features::FeatureFlag;
+use panel_core::ui::appearance::Appearance;
+use panel_editor::editor::NavigationKey;
+use panelui::elements::{
     ChildView, ConstrainedBox, Container, CrossAxisAlignment, Fill, Flex, MainAxisAlignment,
     MainAxisSize, ParentElement, Shrinkable,
 };
-use cuteui::text_layout::TextStyle;
-use cuteui::ui_components::button::ButtonVariant;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::{AppContext, Element, SingletonEntity as _, ViewContext, ViewHandle};
+use panelui::text_layout::TextStyle;
+use panelui::ui_components::button::ButtonVariant;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::{AppContext, Element, SingletonEntity as _, ViewContext, ViewHandle};
 use itertools::Itertools;
 use pathfinder_color::ColorU;
 
@@ -33,8 +33,8 @@ use crate::pane_group::PaneEvent;
 use crate::ui_components::buttons::icon_button;
 use crate::ui_components::icons::Icon;
 use crate::workflows::workflow::Workflow;
-// use crate::workflows::workflow_view::argument_editor::AliasArgumentSelector; // Cute: 已禁用别名参数选择器
-// use crate::workflows::workflow_view::argument_editor::AliasArgumentSelectorEvent; // Cute: 已禁用别名参数选择器事件
+// use crate::workflows::workflow_view::argument_editor::AliasArgumentSelector; // Panel: 已禁用别名参数选择器
+// use crate::workflows::workflow_view::argument_editor::AliasArgumentSelectorEvent; // Panel: 已禁用别名参数选择器事件
 
 const ARGUMENT_INPUT_HEIGHT: f32 = 30.;
 const ARGUMENT_LABEL_TEXT: &str = "Arguments";

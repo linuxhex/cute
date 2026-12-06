@@ -1,7 +1,7 @@
 //! Module to attribute AI-generated requested commands
-//! to known documents (e.g. Cute Drive objects).
+//! to known documents (e.g. Panel Drive objects).
 
-use cuteui::{AppContext, SingletonEntity};
+use panelui::{AppContext, SingletonEntity};
 use markdown_parser::{parse_markdown, FormattedTextLine};
 
 use crate::ai::agent::AIAgentCitation;
@@ -22,16 +22,16 @@ pub(crate) fn is_command_copied_from_document(
     let command = command.trim();
 
     match document {
-        AIAgentCitation::CuteDriveObject { uid } => {
-            is_command_copied_from_cute_drive_object(command, uid, shell_type, ctx)
+        AIAgentCitation::PanelDriveObject { uid } => {
+            is_command_copied_from_panel_drive_object(command, uid, shell_type, ctx)
         }
         _ => false,
     }
 }
 
 /// Returns true iff the `command` is directly copied from the
-/// Cute Drive object identified by `object_uid`.
-fn is_command_copied_from_cute_drive_object(
+/// Panel Drive object identified by `object_uid`.
+fn is_command_copied_from_panel_drive_object(
     command: &str,
     object_uid: &str,
     shell_type: Option<ShellType>,

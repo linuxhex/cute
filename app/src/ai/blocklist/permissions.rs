@@ -2,12 +2,12 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use anyhow::Result;
-use cute_completer::parsers::simple::decompose_command;
-use cute_core::features::FeatureFlag;
-use cute_core::settings::Setting;
-use cute_core::user_preferences::GetUserPreferences;
-use cute_util::path::EscapeChar;
-use cuteui::{AppContext, Entity, EntityId, ModelContext, SingletonEntity};
+use panel_completer::parsers::simple::decompose_command;
+use panel_core::features::FeatureFlag;
+use panel_core::settings::Setting;
+use panel_core::user_preferences::GetUserPreferences;
+use panel_util::path::EscapeChar;
+use panelui::{AppContext, Entity, EntityId, ModelContext, SingletonEntity};
 use serde::{Deserialize, Serialize};
 
 use super::BlocklistAIHistoryModel;
@@ -563,7 +563,7 @@ impl BlocklistAIPermissions {
         self.can_read_files(Some(conversation_id), paths, terminal_view_id, ctx)
     }
 
-    /// Returns whether or not Cute can auto-read the given files (e.g. for codebase indexing).
+    /// Returns whether or not Panel can auto-read the given files (e.g. for codebase indexing).
     pub fn can_read_files(
         &self,
         conversation_id: Option<&AIConversationId>,

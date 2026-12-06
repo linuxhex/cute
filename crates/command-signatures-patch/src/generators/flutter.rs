@@ -1,4 +1,5 @@
-use cute_completion_metadata::{
+use regex::Regex;
+use panel_completion_metadata::{
     CommandBuilder, CommandSignatureGenerators, Generator, GeneratorResultsCollector, Suggestion,
     TemplateFilter,
 };

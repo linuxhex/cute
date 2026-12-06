@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 
-use cute_util::path::ShellFamily;
-use cuteui::clipboard::ClipboardContent;
+use panel_util::path::ShellFamily;
+use panelui::clipboard::ClipboardContent;
 use itertools::Itertools;
 
 /// Returns a string representation of the ClipboardContent with any paths properly escaped if there is a known shell. If not, do not escape the paths.

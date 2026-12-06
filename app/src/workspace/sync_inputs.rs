@@ -1,13 +1,13 @@
 use std::collections::{HashMap, HashSet};
 
-use cuteui::keymap::EditableBinding;
-use cuteui::{AppContext, Entity, EntityId, SingletonEntity, WindowId};
+use panelui::keymap::EditableBinding;
+use panelui::{AppContext, Entity, EntityId, SingletonEntity, WindowId};
 
 use super::WorkspaceAction;
 use crate::util::bindings::{BindingGroup, CustomAction};
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     app.register_editable_bindings(vec![
         EditableBinding::new(

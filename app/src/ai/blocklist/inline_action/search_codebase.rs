@@ -1,13 +1,13 @@
 use std::ops::Range;
 use std::sync::{Arc, RwLock};
 
-use cute_core::ui::appearance::Appearance;
-use cuteui::elements::{
+use panel_core::ui::appearance::Appearance;
+use panelui::elements::{
     Container, CornerRadius, CrossAxisAlignment, Element, Flex, FormattedTextElement,
     MainAxisAlignment, ParentElement, Radius, SelectableArea, SelectionHandle, Shrinkable,
 };
-use cuteui::ui_components::components::UiComponentStyles;
-use cuteui::{
+use panelui::ui_components::components::UiComponentStyles;
+use panelui::{
     AppContext, Entity, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
 };
 
@@ -42,7 +42,7 @@ pub enum SearchCodebaseViewEvent {
     #[cfg(feature = "local_fs")]
     OpenDetectedFilePath {
         absolute_path: std::path::PathBuf,
-        line_and_column_num: Option<cute_util::path::LineAndColumnArg>,
+        line_and_column_num: Option<panel_util::path::LineAndColumnArg>,
     },
     TextSelected,
 }
@@ -265,7 +265,7 @@ impl SearchCodebaseView {
     fn create_header_text_style(
         &self,
         appearance: &Appearance,
-        header_background: cute_core::ui::theme::Fill,
+        header_background: panel_core::ui::theme::Fill,
     ) -> UiComponentStyles {
         UiComponentStyles {
             font_family_id: Some(appearance.ui_font_family()),
@@ -283,7 +283,7 @@ impl SearchCodebaseView {
     fn create_header_container(
         &self,
         header_row: Box<dyn Element>,
-        header_background: cute_core::ui::theme::Fill,
+        header_background: panel_core::ui::theme::Fill,
         corner_radius: CornerRadius,
         app: &AppContext,
     ) -> Box<dyn Element> {
@@ -321,7 +321,7 @@ impl SearchCodebaseView {
         &self,
         _appearance: &Appearance,
         text: String,
-        icon: cuteui::elements::Icon,
+        icon: panelui::elements::Icon,
         app: &AppContext,
     ) -> Box<dyn Element> {
         super::search_results_common::render_loading_header(text, icon, app)

@@ -1,21 +1,21 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::Icon;
-use cute_editor::editor::NavigationKey;
-use cuteui::elements::{
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::Icon;
+use panel_editor::editor::NavigationKey;
+use panelui::elements::{
     Border, ChildView, ClippedScrollStateHandle, ClippedScrollable, ConstrainedBox, Container,
     CornerRadius, CrossAxisAlignment, Fill, Flex, Hoverable, MainAxisAlignment, MainAxisSize,
     MouseStateHandle, Padding, ParentElement, Radius, SavePosition, ScrollTarget,
     ScrollToPositionMode, ScrollbarWidth, Shrinkable, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::keymap::macros::*;
-use cuteui::keymap::{FixedBinding, Keystroke};
-use cuteui::platform::Cursor;
-use cuteui::ui_components::components::UiComponent;
-use cuteui::{
+use panelui::fonts::{Properties, Weight};
+use panelui::keymap::macros::*;
+use panelui::keymap::{FixedBinding, Keystroke};
+use panelui::platform::Cursor;
+use panelui::ui_components::components::UiComponent;
+use panelui::{
     AppContext, Element, Entity, FocusContext, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle,
 };
@@ -504,7 +504,7 @@ impl View for TabConfigParamsModal {
             .with_corner_radius(CornerRadius::with_all(Radius::Pixels(3.)))
             .finish();
 
-            let close_icon = ConstrainedBox::new(Icon::X.to_cuteui_icon(sub_text).finish())
+            let close_icon = ConstrainedBox::new(Icon::X.to_panelui_icon(sub_text).finish())
                 .with_width(14.)
                 .with_height(14.)
                 .finish();

@@ -1,4 +1,4 @@
-use cuteui::{Entity, ModelContext, SingletonEntity};
+use panelui::{Entity, ModelContext, SingletonEntity};
 
 pub struct FileMCPWatcher {}
 

@@ -1,0 +1,33 @@
+[package]
+name = "panel_cli"
+edition = "2024"
+description = "CLI argument parsing for Panel"
+authors.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+chrono.workspace = true
+clap = { workspace = true, features = ["derive", "env"] }
+cfg-if = { workspace = true }
+humantime.workspace = true
+jaq-all.workspace = true
+serde = { workspace = true, features = ["derive"] }
+url = { workspace = true, features = ["serde"] }
+uuid = { workspace = true }
+panel_core = { path = "../panel_core" }
+color-print = "0.3"
+panel_util = { path = "../panel_util" }
+clap_complete = "4.5.58"
+anyhow.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true, features = [
+    "Win32_Foundation"
+] }
+
+[build-dependencies]
+cfg_aliases.workspace = true
+
+[features]
+api_key_authentication = []

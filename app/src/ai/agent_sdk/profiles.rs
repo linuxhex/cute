@@ -1,7 +1,7 @@
 use comfy_table::Cell;
-use cute_cli::agent::AgentProfileCommand;
-use cute_cli::GlobalOptions;
-use cuteui::{AppContext, ModelContext, SingletonEntity};
+use panel_cli::agent::AgentProfileCommand;
+use panel_cli::GlobalOptions;
+use panelui::{AppContext, ModelContext, SingletonEntity};
 use serde::Serialize;
 
 use crate::ai::agent_sdk::output::{self, TableFormat};
@@ -54,12 +54,12 @@ impl ProfilesCommandRunner {
 
             output::print_list(profiles, global_options.output_format);
 
-            ctx.terminate_app(cuteui::platform::TerminationMode::ForceTerminate, None);
+            ctx.terminate_app(panelui::platform::TerminationMode::ForceTerminate, None);
         });
     }
 }
 
-impl cuteui::Entity for ProfilesCommandRunner {
+impl panelui::Entity for ProfilesCommandRunner {
     type Event = ();
 }
 impl SingletonEntity for ProfilesCommandRunner {}

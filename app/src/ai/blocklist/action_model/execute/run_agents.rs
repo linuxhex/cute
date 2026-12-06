@@ -12,9 +12,9 @@ use ai::agent::action_result::{
 };
 use ai::agent::orchestration_config::OrchestrationConfig;
 use ai::skills::SkillReference;
-use cute_cli::agent::Harness;
-use cute_core::execution_mode::AppExecutionMode;
-use cuteui::{Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
+use panel_cli::agent::Harness;
+use panel_core::execution_mode::AppExecutionMode;
+use panelui::{Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
 use futures::future::BoxFuture;
 use futures::FutureExt;
 
@@ -31,7 +31,7 @@ use crate::ai::blocklist::inline_action::orchestration_controls::OrchestrationEd
 use crate::ai::blocklist::{BlocklistAIHistoryModel, BlocklistAIPermissions};
 // Import from local_storage_types
 use crate::ai::local_harness_setup::local_harness_product_disabled_message;
-// use crate::ai::cloud_agent_settings::CloudAgentSettings; // Cute: 已注释，清理云端 Agent 设置
+// use crate::ai::cloud_agent_settings::CloudAgentSettings; // Panel: 已注释，清理云端 Agent 设置
 
 /// Per-child spawn timeout. If a child agent doesn't report back within
 /// this window (e.g. binary not found, server error), the slot is failed
@@ -232,7 +232,7 @@ impl RunAgentsExecutor {
                     let kind = match slot {
                         ChildSlot::Failed(error) => RunAgentsAgentOutcomeKind::Failed { error },
                         ChildSlot::Pending(recv) => {
-                            let timeout = cuteui::r#async::Timer::after(SPAWN_TIMEOUT);
+                            let timeout = panelui::r#async::Timer::after(SPAWN_TIMEOUT);
                             match futures::future::select(Box::pin(recv.recv()), Box::pin(timeout))
                                 .await
                             {

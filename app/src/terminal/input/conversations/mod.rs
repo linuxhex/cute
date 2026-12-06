@@ -4,9 +4,9 @@ mod data_source;
 mod search_item;
 mod view;
 
-use cute_core::ui::appearance::Appearance;
-use cuteui::keymap::Keystroke;
-use cuteui::SingletonEntity;
+use panel_core::ui::appearance::Appearance;
+use panelui::keymap::Keystroke;
+use panelui::SingletonEntity;
 use pathfinder_color::ColorU;
 pub use view::{InlineConversationMenuEvent, InlineConversationMenuView};
 

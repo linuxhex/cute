@@ -1,5 +1,5 @@
 // The code in this file is adapted from the alacritty_terminal crate under the
-// Apache license; see: crates/cute_terminal/src/model/LICENSE-ALACRITTY.
+// Apache license; see: crates/panel_terminal/src/model/LICENSE-ALACRITTY.
 
 //! TTY related functionality.
 use std::collections::HashMap;
@@ -13,9 +13,9 @@ use std::{io, ptr};
 
 use anyhow::{Context as _, Error, Result};
 use command::blocking::Command;
-use cute_core::channel::ChannelState;
-use cute_core::features::FeatureFlag;
-use cuteui::{AppContext, SingletonEntity};
+use panel_core::channel::ChannelState;
+use panel_core::features::FeatureFlag;
+use panelui::{AppContext, SingletonEntity};
 use itertools::Itertools;
 use libc::{self, c_int, winsize, TIOCSCTTY};
 use mio::unix::SourceFd;
@@ -257,7 +257,7 @@ fn build_host_shell_command(
 
     // Specify terminal name and capabilities.
     builder.env("TERM", "xterm-256color");
-    builder.env("TERM_PROGRAM", "CuteTerminal");
+    builder.env("TERM_PROGRAM", "PanelTerminal");
     // Advertise 24-bit color support.
     builder.env("COLORTERM", "truecolor");
 
@@ -265,24 +265,24 @@ fn build_host_shell_command(
     // See: https://specifications.freedesktop.org/startup-notification-spec/startup-notification-latest.txt
     builder.env_remove("DESKTOP_STARTUP_ID");
 
-    // 清掉继承的 CLAUDE_CODE_CHILD_SESSION：cute 自身可能是被父 agent（如 Qoder）
-    // 以子会话模式启动的，会继承这个 marker。若不清，从 cute 终端启动的 claude/qoder
+    // 清掉继承的 CLAUDE_CODE_CHILD_SESSION：panel 自身可能是被父 agent（如 Qoder）
+    // 以子会话模式启动的，会继承这个 marker。若不清，从 panel 终端启动的 claude/qoder
     // 都会被判定为"子会话"，关闭 transcript 持久化——用户在 sidecar 里看不到这些会话。
-    // 清掉后，cute 终端里启动的 agent 都以独立会话模式运行，transcript 正常持久化。
+    // 清掉后，panel 终端里启动的 agent 都以独立会话模式运行，transcript 正常持久化。
     builder.env_remove("CLAUDE_CODE_CHILD_SESSION");
 
     if let Some(version) = ChannelState::app_version() {
         builder.env("TERM_PROGRAM_VERSION", version);
 
-        // We also insert this cute-specific version so that
-        // plugins can do cute-specific version checks without worrying
+        // We also insert this panel-specific version so that
+        // plugins can do panel-specific version checks without worrying
         // that the version env var might be coming from a different terminal
         // (for ex., in the ssh case).
-        builder.env("CUTE_CLIENT_VERSION", version);
+        builder.env("PANEL_CLIENT_VERSION", version);
     } else {
         // Local builds don't have GIT_RELEASE_TAG, so app_version() is None.
         // Use "local" so plugins can still distinguish this from a missing value.
-        builder.env("CUTE_CLIENT_VERSION", "local");
+        builder.env("PANEL_CLIENT_VERSION", "local");
     }
 
     // Set the `SHELL` environment variable to match the path of the shell we are using.
@@ -297,9 +297,9 @@ fn build_host_shell_command(
 
     // Set whether or not we should utilize the SSH wrapper in this shell.
     if enable_ssh_wrapper {
-        builder.env("CUTE_USE_SSH_WRAPPER", "1");
+        builder.env("PANEL_USE_SSH_WRAPPER", "1");
     } else {
-        builder.env("CUTE_USE_SSH_WRAPPER", "0");
+        builder.env("PANEL_USE_SSH_WRAPPER", "0");
     }
 
     // For integration tests, put SSH control master sockets under the actual
@@ -310,32 +310,32 @@ fn build_host_shell_command(
 
     // We currently don't support bootstrapping recursive SSH sessions so we will only run the SSH
     // logic if this flag is set.
-    builder.env("CUTE_IS_LOCAL_SHELL_SESSION", "1");
+    builder.env("PANEL_IS_LOCAL_SHELL_SESSION", "1");
 
     // Only advertise the protocol version when the HOA notifications feature is enabled.
-    // Without it, Cute can't render structured CLI agent notifications,
+    // Without it, Panel can't render structured CLI agent notifications,
     // so the plugin should fall back to legacy notifications.
     if FeatureFlag::HOANotifications.is_enabled() {
         builder.env(
-            "CUTE_CLI_AGENT_PROTOCOL_VERSION",
+            "PANEL_CLI_AGENT_PROTOCOL_VERSION",
             current_protocol_version().to_string(),
         );
     }
 
     if shell_debug_mode {
-        builder.env("CUTE_SHELL_DEBUG_MODE", "1");
+        builder.env("PANEL_SHELL_DEBUG_MODE", "1");
     }
     if honor_ps1 {
-        builder.env("CUTE_HONOR_PS1", "1");
+        builder.env("PANEL_HONOR_PS1", "1");
     } else {
-        builder.env("CUTE_HONOR_PS1", "0");
+        builder.env("PANEL_HONOR_PS1", "0");
     }
 
     // Pass through any additional entries to add to PATH.
     let path_append = extra_path_entries()
         .map(|p| p.to_string_lossy().into_owned())
         .join(":");
-    builder.env("CUTE_PATH_APPEND", path_append);
+    builder.env("PANEL_PATH_APPEND", path_append);
 
     if matches!(shell_starter.shell_type(), ShellType::Bash) {
         // Set initial very large values so bash imports the user's existing
@@ -344,8 +344,8 @@ fn build_host_shell_command(
         builder.env("HISTSIZE", BASH_HISTORY_SIZE_SENTINEL);
         // Set second environment variables that we can use to know whether
         // the user rcfiles set these variables or not.
-        builder.env("CUTE_INITIAL_HISTFILESIZE", BASH_HISTORY_SIZE_SENTINEL);
-        builder.env("CUTE_INITIAL_HISTSIZE", BASH_HISTORY_SIZE_SENTINEL);
+        builder.env("PANEL_INITIAL_HISTFILESIZE", BASH_HISTORY_SIZE_SENTINEL);
+        builder.env("PANEL_INITIAL_HISTSIZE", BASH_HISTORY_SIZE_SENTINEL);
     }
 
     // Pass the desired initial working directory as an environment variable
@@ -358,7 +358,7 @@ fn build_host_shell_command(
     // directory could be on a network filesystem; deferring the `cd` to
     // shell bootstrap avoids that.
     if let Some(start_dir) = start_dir {
-        builder.env("CUTE_INITIAL_WORKING_DIR", start_dir);
+        builder.env("PANEL_INITIAL_WORKING_DIR", start_dir);
     }
 
     // Apply any caller-provided environment overrides last, so they win.
@@ -404,7 +404,7 @@ fn spawn_command_in_pty(
 
     // Detect isolation platform outside pre_exec, since detect() is not async-signal-safe.
     #[cfg(any(target_os = "linux", target_os = "freebsd"))]
-    let is_isolated = cute_isolation_platform::detect().is_some();
+    let is_isolated = panel_isolation_platform::detect().is_some();
 
     unsafe {
         let fdlimit = libc::sysconf(libc::_SC_OPEN_MAX) as i32;
@@ -474,7 +474,7 @@ fn spawn_command_in_pty(
             if is_isolated {
                 // If running in a sandbox on Linux, adjust the OOM score
                 // to make the child process more likely to be killed than the parent process
-                // in case of OOM. If the Cute process is killed while hosting an ambient
+                // in case of OOM. If the Panel process is killed while hosting an ambient
                 // agent, its shared session will abruptly end with no user-visible error.
                 // Instead, we want to kill whatever process the agent spawned that's using
                 // lots of memory. This gives the agent a chance to gracefully fail.
@@ -761,8 +761,8 @@ fn build_docker_sandbox_command(
     // TODO(advait): audit this list. It currently mirrors what the
     // pre-refactor host-shell `spawn` set when the starter happened to
     // be a Docker sandbox, so behaviour is unchanged from before the
-    // split. Many of these (e.g. `CUTE_USE_SSH_WRAPPER`,
-    // `SSH_SOCKET_DIR`, `HISTFILESIZE`, `CUTE_IS_LOCAL_SHELL_SESSION`)
+    // split. Many of these (e.g. `PANEL_USE_SSH_WRAPPER`,
+    // `SSH_SOCKET_DIR`, `HISTFILESIZE`, `PANEL_IS_LOCAL_SHELL_SESSION`)
     // are set on the *host* `sbx` process and may or may not propagate
     // into the container depending on `sbx`'s env passthrough rules.
     // Once we've validated what the container bootstrap actually needs,
@@ -772,48 +772,48 @@ fn build_docker_sandbox_command(
     builder.env("USER", pw.name);
     builder.env("HOME", &home_dir);
     builder.env("TERM", "xterm-256color");
-    builder.env("TERM_PROGRAM", "CuteTerminal");
+    builder.env("TERM_PROGRAM", "PanelTerminal");
     builder.env("COLORTERM", "truecolor");
     builder.env_remove("DESKTOP_STARTUP_ID");
     // 同上：清掉继承的 CLAUDE_CODE_CHILD_SESSION，避免子会话 marker 传播
     builder.env_remove("CLAUDE_CODE_CHILD_SESSION");
     if let Some(version) = ChannelState::app_version() {
         builder.env("TERM_PROGRAM_VERSION", version);
-        builder.env("CUTE_CLIENT_VERSION", version);
+        builder.env("PANEL_CLIENT_VERSION", version);
     } else {
-        builder.env("CUTE_CLIENT_VERSION", "local");
+        builder.env("PANEL_CLIENT_VERSION", "local");
     }
     builder.env("SHELL", docker_starter.logical_shell_path());
     if let Some(window_id) = window_id {
         builder.env("WINDOWID", format!("{window_id}"));
     }
     builder.env(
-        "CUTE_USE_SSH_WRAPPER",
+        "PANEL_USE_SSH_WRAPPER",
         if enable_ssh_wrapper { "1" } else { "0" },
     );
     builder.env("SSH_SOCKET_DIR", ssh_socket_dir());
-    builder.env("CUTE_IS_LOCAL_SHELL_SESSION", "1");
+    builder.env("PANEL_IS_LOCAL_SHELL_SESSION", "1");
     if FeatureFlag::HOANotifications.is_enabled() {
         builder.env(
-            "CUTE_CLI_AGENT_PROTOCOL_VERSION",
+            "PANEL_CLI_AGENT_PROTOCOL_VERSION",
             current_protocol_version().to_string(),
         );
     }
     if shell_debug_mode {
-        builder.env("CUTE_SHELL_DEBUG_MODE", "1");
+        builder.env("PANEL_SHELL_DEBUG_MODE", "1");
     }
-    builder.env("CUTE_HONOR_PS1", if honor_ps1 { "1" } else { "0" });
+    builder.env("PANEL_HONOR_PS1", if honor_ps1 { "1" } else { "0" });
     let path_append = extra_path_entries()
         .map(|p| p.to_string_lossy().into_owned())
         .join(":");
-    builder.env("CUTE_PATH_APPEND", path_append);
+    builder.env("PANEL_PATH_APPEND", path_append);
     // Sandbox shell is always bash (per the container image convention),
     // matching the host-shell path's behavior for bash shells.
     builder.env("HISTFILESIZE", BASH_HISTORY_SIZE_SENTINEL);
     builder.env("HISTSIZE", BASH_HISTORY_SIZE_SENTINEL);
-    builder.env("CUTE_INITIAL_HISTFILESIZE", BASH_HISTORY_SIZE_SENTINEL);
-    builder.env("CUTE_INITIAL_HISTSIZE", BASH_HISTORY_SIZE_SENTINEL);
-    // Intentionally do NOT set `CUTE_INITIAL_WORKING_DIR` for sandboxes:
+    builder.env("PANEL_INITIAL_HISTFILESIZE", BASH_HISTORY_SIZE_SENTINEL);
+    builder.env("PANEL_INITIAL_HISTSIZE", BASH_HISTORY_SIZE_SENTINEL);
+    // Intentionally do NOT set `PANEL_INITIAL_WORKING_DIR` for sandboxes:
     // the container's init script cds into the sandbox home dir, not
     // the host's startup dir.
 
@@ -834,28 +834,28 @@ fn build_docker_sandbox_command(
 ///    the sandbox.
 ///
 /// Both paths are derived from `starter.sandbox_id` so multiple concurrent
-/// Cute panes/sandboxes don't race on or share the same host directories.
+/// Panel panes/sandboxes don't race on or share the same host directories.
 ///
 /// The actual sandbox creation + attachment happens via
-/// `sbx run --name cute-sandbox-<id> shell WORKSPACE ... -- -c "cd /home/agent && exec bash --rcfile ..."`
+/// `sbx run --name panel-sandbox-<id> shell WORKSPACE ... -- -c "cd /home/agent && exec bash --rcfile ..."`
 /// when the PTY process is spawned.
 ///
 /// TODO(advait): Wire up cleanup on pane close. Today, closing a Docker
 /// sandbox pane leaves behind (1) the per-sandbox host init + workspace dirs
-/// under the Cute cache dir, and (2) the stopped `cute-sandbox-<id>`
+/// under the Panel cache dir, and (2) the stopped `panel-sandbox-<id>`
 /// container. Both are per-sandbox so they don't clobber each other, but
 /// they accumulate over repeated sessions. The right hook is likely on the
 /// PTY/pane lifecycle (alongside `Pty::kill`) and should:
-///   - `sbx rm --force cute-sandbox-<id>` to drop the container,
+///   - `sbx rm --force panel-sandbox-<id>` to drop the container,
 ///   - `fs::remove_dir_all` on `starter.init_dir()` and
 ///     `starter.workspace_dir()` to reclaim host disk.
 /// Tracking as a follow-up.
 fn prepare_docker_sandbox(starter: &DockerSandboxShellStarter) -> Result<()> {
     // Build each per-sandbox subdirectory with mode 0700 so other local users
     // cannot traverse into them, which (combined with the parent living under
-    // the per-user Cute cache dir rather than `/tmp`) prevents the init
+    // the per-user Panel cache dir rather than `/tmp`) prevents the init
     // script from being read or symlink-attacked by anyone other than the
-    // Cute user. The file itself is left at the default mode so the
+    // Panel user. The file itself is left at the default mode so the
     // container's shell (which may run as a different uid than the host
     // user) can still read it via `--rcfile`.
     let mk_owner_only_dir = |path: &Path| -> Result<()> {
@@ -915,11 +915,11 @@ mod tests {
             Some(Some(BASH_HISTORY_SIZE_SENTINEL.to_owned()))
         );
         assert_eq!(
-            env_value(&command, "CUTE_INITIAL_HISTFILESIZE"),
+            env_value(&command, "PANEL_INITIAL_HISTFILESIZE"),
             Some(Some(BASH_HISTORY_SIZE_SENTINEL.to_owned()))
         );
         assert_eq!(
-            env_value(&command, "CUTE_INITIAL_HISTSIZE"),
+            env_value(&command, "PANEL_INITIAL_HISTSIZE"),
             Some(Some(BASH_HISTORY_SIZE_SENTINEL.to_owned()))
         );
     }
@@ -938,8 +938,8 @@ mod tests {
 
         assert_eq!(env_value(&command, "HISTFILESIZE"), None);
         assert_eq!(env_value(&command, "HISTSIZE"), None);
-        assert_eq!(env_value(&command, "CUTE_INITIAL_HISTFILESIZE"), None);
-        assert_eq!(env_value(&command, "CUTE_INITIAL_HISTSIZE"), None);
+        assert_eq!(env_value(&command, "PANEL_INITIAL_HISTFILESIZE"), None);
+        assert_eq!(env_value(&command, "PANEL_INITIAL_HISTSIZE"), None);
     }
 
     #[test]
@@ -964,11 +964,11 @@ mod tests {
             Some(Some(BASH_HISTORY_SIZE_SENTINEL.to_owned()))
         );
         assert_eq!(
-            env_value(&command, "CUTE_INITIAL_HISTFILESIZE"),
+            env_value(&command, "PANEL_INITIAL_HISTFILESIZE"),
             Some(Some(BASH_HISTORY_SIZE_SENTINEL.to_owned()))
         );
         assert_eq!(
-            env_value(&command, "CUTE_INITIAL_HISTSIZE"),
+            env_value(&command, "PANEL_INITIAL_HISTSIZE"),
             Some(Some(BASH_HISTORY_SIZE_SENTINEL.to_owned()))
         );
     }

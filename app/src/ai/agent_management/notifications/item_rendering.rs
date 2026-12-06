@@ -1,18 +1,18 @@
 use std::sync::Arc;
 
-use cute_core::ui::appearance::Appearance as CoreAppearance;
-use cute_core::ui::icons::Icon;
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::{CuteTheme, Fill};
-use cuteui::clipboard::ClipboardContent;
-use cuteui::elements::{
+use panel_core::ui::appearance::Appearance as CoreAppearance;
+use panel_core::ui::icons::Icon;
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::theme::{PanelTheme, Fill};
+use panelui::clipboard::ClipboardContent;
+use panelui::elements::{
     ChildView, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, DispatchEventResult,
     Element, EventHandler, Flex, MainAxisAlignment, MainAxisSize, ParentElement, Radius, Rect,
     Shrinkable,
 };
-use cuteui::fonts::Weight;
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::{View, ViewContext, ViewHandle};
+use panelui::fonts::Weight;
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::{View, ViewContext, ViewHandle};
 use pathfinder_color::ColorU;
 
 use crate::ai::agent::conversation::ConversationStatus;
@@ -80,7 +80,7 @@ impl ActionButtonTheme for NotificationArtifactButtonTheme {
 }
 
 /// Callback invoked when the user clicks the expand/collapse affordance on a clamped message.
-pub(crate) type OnExpandClick = Box<dyn Fn(&mut cuteui::EventContext)>;
+pub(crate) type OnExpandClick = Box<dyn Fn(&mut panelui::EventContext)>;
 
 /// Renders the inner content of a notification item.
 /// Dispatches to the rich layout (with branch row) or simple layout based on `item.branch`.
@@ -253,7 +253,7 @@ fn render_branch_label(branch: &str, appearance: &Appearance) -> Box<dyn Element
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
             .with_spacing(2.)
             .with_child(
-                ConstrainedBox::new(Icon::GitBranch.to_cuteui_icon(color).finish())
+                ConstrainedBox::new(Icon::GitBranch.to_panelui_icon(color).finish())
                     .with_width(10.)
                     .with_height(10.)
                     .finish(),
@@ -326,7 +326,7 @@ fn render_timestamp_with_dot(item: &NotificationItem, appearance: &Appearance) -
 fn render_expand_chevron(
     expanded: bool,
     on_click: OnExpandClick,
-    theme: &CuteTheme,
+    theme: &PanelTheme,
 ) -> Box<dyn Element> {
     let icon = if expanded {
         Icon::ChevronDown
@@ -334,7 +334,7 @@ fn render_expand_chevron(
         Icon::ChevronRight
     };
     let chevron = ConstrainedBox::new(
-        icon.to_cuteui_icon(theme.disabled_text_color(theme.surface_1()))
+        icon.to_panelui_icon(theme.disabled_text_color(theme.surface_1()))
             .finish(),
     )
     .with_width(12.)
@@ -400,7 +400,7 @@ const NOTIFICATION_AVATAR_SIZE: f32 = 32.;
 fn render_agent_avatar(
     agent: NotificationSourceAgent,
     category: NotificationCategory,
-    theme: &CuteTheme,
+    theme: &PanelTheme,
 ) -> Box<dyn Element> {
     let status = notification_category_to_conversation_status(category);
     let variant = match agent {

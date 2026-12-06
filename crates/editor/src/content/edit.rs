@@ -5,16 +5,6 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Result, anyhow};
-use cute_core::features::FeatureFlag;
-use cute_core::ui::theme::Fill as ThemeFill;
-use cuteui::assets::asset_cache::{AssetCache, AssetSource, AssetState};
-use cuteui::fonts::Weight;
-use cuteui::image_cache::ImageType;
-use cuteui::text::char_slice;
-use cuteui::text::point::Point;
-use cuteui::text_layout::{StyleAndFont, TextAlignment};
-use cuteui::units::{IntoPixels, Pixels};
-use cuteui::{AppContext, SingletonEntity};
 use itertools::Itertools;
 use markdown_parser::{Hyperlink, TableAlignment};
 use num_traits::SaturatingSub;
@@ -23,6 +13,16 @@ use rayon::iter::{IndexedParallelIterator, IntoParallelIterator, ParallelIterato
 use string_offset::{ByteOffset, CharOffset};
 use urlocator::{UrlLocation, UrlLocator};
 use vec1::Vec1;
+use panel_core::features::FeatureFlag;
+use panel_core::ui::theme::Fill as ThemeFill;
+use panelui::assets::asset_cache::{AssetCache, AssetSource, AssetState};
+use panelui::fonts::Weight;
+use panelui::image_cache::ImageType;
+use panelui::text::char_slice;
+use panelui::text::point::Point;
+use panelui::text_layout::{StyleAndFont, TextAlignment};
+use panelui::units::{IntoPixels, Pixels};
+use panelui::{AppContext, SingletonEntity};
 
 use super::buffer::{StyledBufferBlock, StyledBufferRun, StyledTextBlock};
 use super::mermaid_diagram::{mermaid_asset_source, mermaid_diagram_layout};

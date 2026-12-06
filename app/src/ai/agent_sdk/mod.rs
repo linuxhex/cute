@@ -9,31 +9,31 @@ use std::sync::Arc;
 
 use crate::local_storage_types::{CloudModel, CloudObjectLookup};
 use anyhow::Context;
-use cute_cli::agent::{
+use panel_cli::agent::{
     AgentCommand, AgentProfileCommand, Harness, OutputFormat, Prompt, RunAgentArgs,
 };
-use cute_cli::api_key::ApiKeyCommand;
-use cute_cli::artifact::ArtifactCommand;
-use cute_cli::environment::{EnvironmentCommand, ImageCommand};
-use cute_cli::federate::FederateCommand;
-use cute_cli::harness_support::{HarnessSupportCommand, ReportArtifactCommand, TaskStatus};
-use cute_cli::integration::IntegrationCommand;
-use cute_cli::mcp::MCPCommand;
-use cute_cli::model::ModelCommand;
-use cute_cli::provider::ProviderCommand;
-use cute_cli::schedule::ScheduleSubcommand;
-use cute_cli::secret::SecretCommand;
-use cute_cli::share::ShareRequest;
-use cute_cli::task::{MessageCommand, TaskCommand};
-use cute_cli::{CliCommand, GlobalOptions, OZ_HARNESS_ENV};
-use cute_core::features::FeatureFlag;
-use cute_graphql::object_permissions::OwnerType;
-use cute_isolation_platform::IsolationPlatformError;
+use panel_cli::api_key::ApiKeyCommand;
+use panel_cli::artifact::ArtifactCommand;
+use panel_cli::environment::{EnvironmentCommand, ImageCommand};
+use panel_cli::federate::FederateCommand;
+use panel_cli::harness_support::{HarnessSupportCommand, ReportArtifactCommand, TaskStatus};
+use panel_cli::integration::IntegrationCommand;
+use panel_cli::mcp::MCPCommand;
+use panel_cli::model::ModelCommand;
+use panel_cli::provider::ProviderCommand;
+use panel_cli::schedule::ScheduleSubcommand;
+use panel_cli::secret::SecretCommand;
+use panel_cli::share::ShareRequest;
+use panel_cli::task::{MessageCommand, TaskCommand};
+use panel_cli::{CliCommand, GlobalOptions, OZ_HARNESS_ENV};
+use panel_core::features::FeatureFlag;
+use panel_graphql::object_permissions::OwnerType;
+use panel_isolation_platform::IsolationPlatformError;
 #[cfg(not(target_family = "wasm"))]
-use cute_logging::log_file_path;
-use cute_managed_secrets::ManagedSecretManager;
-use cuteui::platform::TerminationMode;
-use cuteui::{AppContext, ModelSpawner, SingletonEntity};
+use panel_logging::log_file_path;
+use panel_managed_secrets::ManagedSecretManager;
+use panelui::platform::TerminationMode;
+use panelui::{AppContext, ModelSpawner, SingletonEntity};
 pub(crate) use driver::harness::{task_env_vars, validate_cli_installed};
 pub use driver::AgentDriver;
 use driver::AgentDriverError;
@@ -100,7 +100,7 @@ fn maybe_warn_team_api_key(ctx: &AppContext) {
     );
 }
 
-/// Run a Cute CLI command.
+/// Run a Panel CLI command.
 pub fn run(
     ctx: &mut AppContext,
     command: CliCommand,
@@ -158,7 +158,7 @@ fn dispatch_command(
             ));
         }
         CliCommand::Secret(secret_cmd) => {
-            if !FeatureFlag::CuteManagedSecrets.is_enabled() {
+            if !FeatureFlag::PanelManagedSecrets.is_enabled() {
                 return Err(anyhow::anyhow!("invalid value 'secret'"));
             }
             secret::run(ctx, global_options, secret_cmd)
@@ -181,7 +181,7 @@ fn dispatch_command(
             artifact::run(ctx, global_options, artifact_cmd)
         }
         CliCommand::ApiKey(_api_key_cmd) => {
-            // Cute: APIKeyManagement feature removed
+            // Panel: APIKeyManagement feature removed
             // if !FeatureFlag::APIKeyManagement.is_enabled() {
             //     return Err(anyhow::anyhow!("invalid value 'api-key'"));
             // }
@@ -564,11 +564,11 @@ fn run_task(
 /// requires spawning an async task, which requires a ModelContext.
 struct AgentDriverRunner;
 
-impl cuteui::Entity for AgentDriverRunner {
+impl panelui::Entity for AgentDriverRunner {
     type Event = ();
 }
 
-impl cuteui::SingletonEntity for AgentDriverRunner {}
+impl panelui::SingletonEntity for AgentDriverRunner {}
 
 impl AgentDriverRunner {
     async fn setup_and_run_driver(
@@ -599,18 +599,18 @@ impl AgentDriverRunner {
             )
             .await?;
 
-        // Wait for Cute Drive to sync before building the task config, since
+        // Wait for Panel Drive to sync before building the task config, since
         // prompt resolution (SavedPrompt -> workflow lookup) and environment
         // resolution (CloudAmbientAgentEnvironment lookup) depend on it.
         setup_events
-            .record_result(SetupStep::CuteDriveSync, async {
+            .record_result(SetupStep::PanelDriveSync, async {
                 if foreground
-                    .spawn(|_, ctx| common::refresh_cute_drive(ctx))
+                    .spawn(|_, ctx| common::refresh_panel_drive(ctx))
                     .await?
                     .await
                     .is_err()
                 {
-                    return Err(AgentDriverError::CuteDriveSyncFailed);
+                    return Err(AgentDriverError::PanelDriveSyncFailed);
                 }
                 Ok(())
             })
@@ -920,7 +920,7 @@ impl AgentDriverRunner {
     }
 
     /// Creates a new task on the server for this agent run, sets the task ID on the driver
-    /// options, and updates the Server API provider so that all subsequent requests to cute-server
+    /// options, and updates the Server API provider so that all subsequent requests to panel-server
     /// contain this new task ID.
     async fn initialize_new_task(
         foreground: &ModelSpawner<Self>,
@@ -1023,7 +1023,7 @@ impl AgentDriverRunner {
         let _handoff_snapshot_server_api = server_api.clone();
         let _handoff_snapshot_download_dir = attachments_download_dir.clone();
         let handoff_snapshot = async move {
-            // Cute: OzHandoff feature removed
+            // Panel: OzHandoff feature removed
             // if !FeatureFlag::OzHandoff.is_enabled() {
             //     return Ok(None);
             // }
@@ -1048,7 +1048,7 @@ impl AgentDriverRunner {
             if !FeatureFlag::GitCredentialRefresh.is_enabled() {
                 return Ok(vec![]);
             }
-            let workload_token = match cute_isolation_platform::issue_workload_token(Some(
+            let workload_token = match panel_isolation_platform::issue_workload_token(Some(
                 std::time::Duration::from_secs(5 * 60),
             ))
             .await
@@ -1375,7 +1375,7 @@ fn launch_command(
         return dispatch_command(ctx, command, global_options);
     }
 
-    let cli_name = cute_cli::binary_name().unwrap_or_else(|| "cute".to_string());
+    let cli_name = panel_cli::binary_name().unwrap_or_else(|| "panel".to_string());
 
     let auth_state = AuthStateProvider::handle(ctx).as_ref(ctx).get();
     if !auth_state.is_logged_in() {
@@ -1402,7 +1402,7 @@ fn launch_command(
                 dispatched = true;
                 let auth_state = AuthStateProvider::handle(ctx).as_ref(ctx).get();
                 let message = if auth_state.is_api_key_authenticated() {
-                    "Your API key is invalid. Please provide a valid key via '--api-key' or the CUTE_API_KEY environment variable.".to_string()
+                    "Your API key is invalid. Please provide a valid key via '--api-key' or the PANEL_API_KEY environment variable.".to_string()
                 } else {
                     format!("Your credentials are invalid. Please log in again with `{cli_name} login`.")
                 };

@@ -8,12 +8,12 @@ use std::path::{Path, PathBuf};
 use ai::skills::{
     home_skills_path, provider_rank, ParsedSkill, SkillProvider, SKILL_PROVIDER_DEFINITIONS,
 };
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::Icon;
-use cute_util::local_or_remote_path::LocalOrRemotePath;
-use cuteui::prelude::MouseStateHandle;
-use cuteui::{AppContext, Element, EventContext, SingletonEntity};
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::Icon;
+use panel_util::local_or_remote_path::LocalOrRemotePath;
+use panelui::prelude::MouseStateHandle;
+use panelui::{AppContext, Element, EventContext, SingletonEntity};
 use lazy_static::lazy_static;
 use siphasher::sip::SipHasher;
 
@@ -21,7 +21,7 @@ use super::{SkillDescriptor, SkillManager};
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::blocklist::view_util::render_provider_icon_button;
 use crate::ai::blocklist::BlocklistAIHistoryModel;
-use crate::cute_managed_paths_watcher::cute_managed_skill_dirs;
+use crate::panel_managed_paths_watcher::panel_managed_skill_dirs;
 
 lazy_static! {
     static ref CONTENT_HASHER: SipHasher = SipHasher::new_with_keys(0, 0);
@@ -60,7 +60,7 @@ fn try_insert_skill(
 ///
 /// Two skills are considered duplicates only when they share the same owning directory
 /// **and** identical content — which is the common case when a tool like `npx skills`
-/// symlinks the same skill under `~/.agents/skills/`, `~/.cute/skills/`, `~/.claude/skills/`, etc.
+/// symlinks the same skill under `~/.agents/skills/`, `~/.panel/skills/`, `~/.claude/skills/`, etc.
 ///
 /// Each element of `skill_paths` is a `(dir_path, skill_file_path)` tuple where
 /// `dir_path` is the directory that owns the skill.
@@ -183,8 +183,8 @@ pub fn skill_path_from_location(location: &LocalOrRemotePath) -> Option<LocalOrR
 
 pub fn skill_path_from_file_path(file_path: &Path) -> Option<PathBuf> {
     for definition in SKILL_PROVIDER_DEFINITIONS.iter() {
-        let home_skill_dirs = if definition.provider == SkillProvider::Cute {
-            cute_managed_skill_dirs()
+        let home_skill_dirs = if definition.provider == SkillProvider::Panel {
+            panel_managed_skill_dirs()
         } else {
             home_skills_path(definition.provider).into_iter().collect()
         };

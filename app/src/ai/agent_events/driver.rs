@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
-use cuteui::r#async::Timer;
+use panelui::r#async::Timer;
 use futures::future::Either;
 use futures::StreamExt;
 use instant::Instant;

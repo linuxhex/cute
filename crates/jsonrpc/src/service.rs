@@ -9,6 +9,7 @@ use futures::lock::Mutex as AsyncMutex;
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 use serde_json::Value;
+use panelui::r#async::executor::Background;
 
 use crate::transport::Transport;
 

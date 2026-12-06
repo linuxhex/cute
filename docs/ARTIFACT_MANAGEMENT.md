@@ -1,4 +1,4 @@
-# cute 产物与缓存管理约定
+# panel 产物与缓存管理约定
 
 > devops 第一波 #5 落地。解决本地产物失控（当前 `target/` 实测 121GB，debug 110G + release 11G）。
 
@@ -8,7 +8,7 @@
   - `target/debug/deps` 76G（依赖中间产物，重编译即重建）
   - `target/debug/incremental` 31G（增量编译缓存，过期即无用）
   - `target/release/deps` 9.2G
-  - `target/release/Cute.app` + `.dmg` ~200M（分发物，发布后应归档或删）
+  - `target/release/Panel.app` + `.dmg` ~200M（分发物，发布后应归档或删）
 - `.gitignore` 只忽略 `/target`、`/app/target`，**没有任何清理策略**。
 - `.git` 486M、`~/.cargo/registry` 1.6G——这两项不在本次治理范围（git 由仓库治理，registry 是共享缓存）。
 
@@ -19,7 +19,7 @@
 | `target/debug/` | 本地开发增量编译 | **易失**，随时可删 | 开发者 |
 | `target/release/` | release 构建产物 | **易失**，发布产物除外 | 开发者 |
 | `target/release/*.app` `*.dmg` | 分发物 | 发布上传 GCS 后归档或删 | CI + 开发者 |
-| `target/release/{stable,dev,preview,cute}` | 通道二进制 | **易失**，由 build 重建 | 开发者 |
+| `target/release/{stable,dev,preview,panel}` | 通道二进制 | **易失**，由 build 重建 | 开发者 |
 | `~/.cargo/registry/` | 共享依赖源码缓存 | 跨工程共享，**不在本地清理范围** | — |
 
 ### 不变量

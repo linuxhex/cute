@@ -1,10 +1,10 @@
-use cuteui::SizeConstraint;
-use cuteui::geometry::rect::RectF;
-use cuteui::geometry::vector::{Vector2F, vec2f};
-use cuteui::units::{IntoPixels, Pixels};
 use float_cmp::ApproxEq;
 use string_offset::CharOffset;
 use sum_tree::{SeekBias, SumTree};
+use panelui::SizeConstraint;
+use panelui::geometry::rect::RectF;
+use panelui::geometry::vector::{Vector2F, vec2f};
+use panelui::units::{IntoPixels, Pixels};
 
 use super::positioned::PositionedCursor;
 use super::{

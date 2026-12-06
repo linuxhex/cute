@@ -12,7 +12,7 @@ use std::path::PathBuf;
 use child::ChildExitWatcher;
 pub use conpty_api::ConptyApi;
 use conpty_api::ConptyApiError;
-use cuteui::{AppContext, SingletonEntity};
+use panelui::{AppContext, SingletonEntity};
 use environment::get_shell_environment_variables;
 pub use environment::get_user_and_system_env_variable;
 use thiserror::Error;

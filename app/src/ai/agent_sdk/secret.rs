@@ -4,20 +4,20 @@ use std::io::{self, IsTerminal as _, Read};
 use anyhow::{Context, Result};
 use chrono::{DateTime, Utc};
 use comfy_table::Cell;
-use cute_cli::agent::OutputFormat;
-use cute_cli::scope::ObjectScope;
-use cute_cli::secret::{
+use panel_cli::agent::OutputFormat;
+use panel_cli::scope::ObjectScope;
+use panel_cli::secret::{
     AnthropicMethod, CodexMethod, CreateProvider, CreateSecretArgs, DeleteSecretArgs,
     ListSecretsArgs, SecretCommand, SecretType, UpdateSecretArgs, ValueArgs,
 };
-use cute_cli::GlobalOptions;
-use cute_core::features::FeatureFlag;
-use cute_graphql::managed_secrets::{ManagedSecret, ManagedSecretType};
-use cute_graphql::object::SpaceType;
-use cute_managed_secrets::client::SecretOwner;
-use cute_managed_secrets::{ManagedSecretManager, ManagedSecretValue};
-use cuteui::platform::TerminationMode;
-use cuteui::{AppContext, SingletonEntity as _};
+use panel_cli::GlobalOptions;
+use panel_core::features::FeatureFlag;
+use panel_graphql::managed_secrets::{ManagedSecret, ManagedSecretType};
+use panel_graphql::object::SpaceType;
+use panel_managed_secrets::client::SecretOwner;
+use panel_managed_secrets::{ManagedSecretManager, ManagedSecretValue};
+use panelui::platform::TerminationMode;
+use panelui::{AppContext, SingletonEntity as _};
 use inquire::{Confirm, InquireError, Password};
 use serde::Serialize;
 
@@ -67,7 +67,7 @@ pub fn run(
     global_options: GlobalOptions,
     command: SecretCommand,
 ) -> Result<()> {
-    if !FeatureFlag::CuteManagedSecrets.is_enabled() {
+    if !FeatureFlag::PanelManagedSecrets.is_enabled() {
         return Err(anyhow::anyhow!("This feature is not enabled"));
     }
 

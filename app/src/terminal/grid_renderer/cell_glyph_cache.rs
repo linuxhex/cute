@@ -1,12 +1,12 @@
 //! This module defines CellGlyphCache, a struct which manages the caching of glyph values for cells
-//! when rendering Grids within Cute.
+//! when rendering Grids within Panel.
 use std::collections::HashMap;
 
-use cuteui::elements::DEFAULT_LINE_HEIGHT_RATIO;
-use cuteui::fonts::{Cache as FontCache, FamilyId, FontId, GlyphId, Properties};
-use cuteui::platform::LineStyle;
-use cuteui::text_layout::{StyleAndFont, DEFAULT_TOP_BOTTOM_RATIO};
-use cuteui::PaintContext;
+use panelui::elements::DEFAULT_LINE_HEIGHT_RATIO;
+use panelui::fonts::{Cache as FontCache, FamilyId, FontId, GlyphId, Properties};
+use panelui::platform::LineStyle;
+use panelui::text_layout::{StyleAndFont, DEFAULT_TOP_BOTTOM_RATIO};
+use panelui::PaintContext;
 
 /// Stores cached glyph values for characters/strings. Note that we normally only need to look up
 /// characters - we only look up strings in the case of zerowidth characters (which act as modifiers

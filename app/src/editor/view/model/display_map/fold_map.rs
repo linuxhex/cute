@@ -3,8 +3,8 @@ use std::iter::Take;
 use std::ops::Range;
 
 use anyhow::{anyhow, Result};
-use cuteui::text_layout::TextStyle;
-use cuteui::{AppContext, ModelHandle};
+use panelui::text_layout::TextStyle;
+use panelui::{AppContext, ModelHandle};
 use string_offset::CharOffset;
 use sum_tree::{self, Cursor, Dimension, SeekBias, SumTree};
 

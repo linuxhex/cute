@@ -8,8 +8,8 @@
 use std::ops::RangeInclusive;
 use std::sync::Arc;
 
-use cute_terminal::model::grid::Dimensions;
-use cuteui::{Entity, ModelContext};
+use panel_terminal::model::grid::Dimensions;
+use panelui::{Entity, ModelContext};
 use futures_lite::future::yield_now;
 use instant::Instant;
 use parking_lot::FairMutex;
@@ -38,7 +38,7 @@ pub fn spawn_find_task<E: Entity>(
     queue: FindWorkQueue,
     result_tx: async_channel::Sender<FindTaskMessage>,
     ctx: &mut ModelContext<E>,
-) -> cuteui::r#async::SpawnedFutureHandle {
+) -> panelui::r#async::SpawnedFutureHandle {
     ctx.spawn(
         async move {
             run_find_task_loop(config, terminal_model, queue, result_tx).await;

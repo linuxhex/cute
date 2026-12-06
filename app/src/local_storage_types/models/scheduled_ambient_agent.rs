@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
-use cute_cli::agent::Harness;
-use cute_server_client::{
+use panel_cli::agent::Harness;
+use panel_server_client::{
     cloud_object::{GenericCloudObject, GenericServerObject, GenericStringModel, JsonObjectType},
     ids::GenericStringObjectId,
 };
@@ -35,7 +35,7 @@ pub struct AgentConfigSnapshot {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub profile_id: Option<String>,
     /// Self-hosted worker ID that should execute this task.
-    /// If None or Some("cute"), the task will be dispatched to Cute-hosted (Namespace) workers.
+    /// If None or Some("panel"), the task will be dispatched to Panel-hosted (Namespace) workers.
     /// Otherwise, the task will only be assigned to a connected self-hosted worker with matching ID.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worker_host: Option<String>,
@@ -49,7 +49,7 @@ pub struct AgentConfigSnapshot {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub computer_use_enabled: Option<bool>,
     /// Execution harness for the agent run.
-    /// If None, we use Cute's default ("oz").
+    /// If None, we use Panel's default ("oz").
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub harness: Option<HarnessConfig>,
     /// Authentication secrets for third-party harnesses.
@@ -210,8 +210,8 @@ impl StringModel for ScheduledAmbientAgent {
         false
     }
 
-    fn model_format() -> cute_server_client::cloud_object::GenericStringObjectFormat {
-        cute_server_client::cloud_object::GenericStringObjectFormat::Json(Self::json_object_type())
+    fn model_format() -> panel_server_client::cloud_object::GenericStringObjectFormat {
+        panel_server_client::cloud_object::GenericStringObjectFormat::Json(Self::json_object_type())
     }
 
     fn should_show_activity_toasts() -> bool {

@@ -28,18 +28,18 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::icons::Icon;
-use cute_core::ui::theme::Fill as ThemeFill;
-use cuteui::elements::auto_scroll_text::{AutoScrollTextElement, AutoScrollTextStateHandle};
-use cuteui::elements::{
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::icons::Icon;
+use panel_core::ui::theme::Fill as ThemeFill;
+use panelui::elements::auto_scroll_text::{AutoScrollTextElement, AutoScrollTextStateHandle};
+use panelui::r#async::Timer;
+use panelui::elements::{
     Align, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, DispatchEventResult,
     Element, Empty, EventHandler, Fill, Flex, MainAxisAlignment, ParentElement, Point, Radius,
     SizeConstraint, Text,
 };
-use cuteui::platform::TerminationMode;
-use cuteui::r#async::Timer;
-use cuteui::{
+use panelui::platform::TerminationMode;
+use panelui::{
     AddWindowOptions, AppContext, Entity, EntityId, LayoutContext, ModelContext, PaintContext,
     SingletonEntity, TypedActionView, View, ViewContext, WindowId,
 };
@@ -102,10 +102,10 @@ enum IslandMode {
     Expanded(Vec<IslandItem>),
 }
 
-/// 是否开启自检 demo：`CUTE_ISLAND_DEMO=1` 时注入合成条目，release 也生效
+/// 是否开启自检 demo：`PANEL_ISLAND_DEMO=1` 时注入合成条目，release 也生效
 /// （用于安装包上手验证岛真的在渲染，无真实 agent 也能看到一条横幅）。
 fn island_demo_enabled() -> bool {
-    std::env::var_os("CUTE_ISLAND_DEMO").is_some()
+    std::env::var_os("PANEL_ISLAND_DEMO").is_some()
 }
 
 /// 粗略估算一行文本像素宽（CJK 整宽、拉丁半宽），用于把岛宽收到贴合内容。
@@ -224,7 +224,7 @@ impl Element for RingElement {
         vec2f(s, s)
     }
 
-    fn after_layout(&mut self, _c: &mut cuteui::AfterLayoutContext, _a: &AppContext) {}
+    fn after_layout(&mut self, _c: &mut panelui::AfterLayoutContext, _a: &AppContext) {}
 
     fn paint(&mut self, origin: Vector2F, ctx: &mut PaintContext, _app: &AppContext) {
         self.origin = Some(Point::from_vec2f(origin, ctx.scene.z_index()));
@@ -290,8 +290,8 @@ impl Element for RingElement {
 
     fn dispatch_event(
         &mut self,
-        _event: &cuteui::event::DispatchedEvent,
-        _ctx: &mut cuteui::EventContext,
+        _event: &panelui::event::DispatchedEvent,
+        _ctx: &mut panelui::EventContext,
         _app: &AppContext,
     ) -> bool {
         false
@@ -351,7 +351,7 @@ impl Element for PillBox {
         own
     }
 
-    fn after_layout(&mut self, ctx: &mut cuteui::AfterLayoutContext, app: &AppContext) {
+    fn after_layout(&mut self, ctx: &mut panelui::AfterLayoutContext, app: &AppContext) {
         self.child.after_layout(ctx, app);
     }
 
@@ -370,8 +370,8 @@ impl Element for PillBox {
 
     fn dispatch_event(
         &mut self,
-        event: &cuteui::event::DispatchedEvent,
-        ctx: &mut cuteui::EventContext,
+        event: &panelui::event::DispatchedEvent,
+        ctx: &mut panelui::EventContext,
         app: &AppContext,
     ) -> bool {
         self.child.dispatch_event(event, ctx, app)
@@ -459,7 +459,7 @@ impl SessionIslandView {
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
             .with_spacing(LOGO_GAP);
         if let Some(icon) = item.agent_icon {
-            let logo = icon.to_cuteui_icon(ThemeFill::Solid(mono_white())).finish();
+            let logo = icon.to_panelui_icon(ThemeFill::Solid(mono_white())).finish();
             row.add_child(
                 ConstrainedBox::new(logo)
                     .with_width(LOGO_SIZE)
@@ -786,7 +786,7 @@ impl SessionIslandController {
 
         let mut new_items = collect_island_items(ctx);
 
-        // 自检注入：`CUTE_ISLAND_DEMO=1` 时塞合成条目（缓存一次 → key 稳定）。
+        // 自检注入：`PANEL_ISLAND_DEMO=1` 时塞合成条目（缓存一次 → key 稳定）。
         // 既可用于 debug 视觉自测，也可在 **release 安装包** 上手验证岛真的在渲染
         // （无真实 agent 也能看到一条 demo 横幅）。不设该环境变量时不注入。
         if island_demo_enabled() {
@@ -1037,11 +1037,11 @@ impl SessionIslandController {
         let rect = self.pill_rect(notch, ctx);
         let (id, _) = ctx.add_window(
             AddWindowOptions {
-                window_style: cuteui::platform::WindowStyle::Island,
-                window_bounds: cuteui::platform::WindowBounds::ExactPosition(rect),
+                window_style: panelui::platform::WindowStyle::Island,
+                window_bounds: panelui::platform::WindowBounds::ExactPosition(rect),
                 title: Some("Panel 灵动岛".to_owned()),
                 anchor_new_windows_from_closed_position:
-                    cuteui::NextNewWindowsHasThisWindowsBoundsUponClose::No,
+                    panelui::NextNewWindowsHasThisWindowsBoundsUponClose::No,
                 ..Default::default()
             },
             |ctx| SessionIslandView::new(ctx),
@@ -1111,7 +1111,7 @@ impl SingletonEntity for SessionIslandController {}
 
 /// 白色单色图标（对勾 / 三角），尺寸与点环一致。
 fn mono_icon(icon: Icon) -> Box<dyn Element> {
-    let glyph = icon.to_cuteui_icon(ThemeFill::Solid(mono_white())).finish();
+    let glyph = icon.to_panelui_icon(ThemeFill::Solid(mono_white())).finish();
     ConstrainedBox::new(glyph)
         .with_width(GLYPH_SIZE)
         .with_height(GLYPH_SIZE)
@@ -1119,7 +1119,7 @@ fn mono_icon(icon: Icon) -> Box<dyn Element> {
 }
 
 /// 自检 demo：合成覆盖四种状态 + 一条超长标题的条目（各带不同 agent logo）。
-/// 由 `island_demo_enabled()`（读取 `CUTE_ISLAND_DEMO` 环境变量）决定是否注入，
+/// 由 `island_demo_enabled()`（读取 `PANEL_ISLAND_DEMO` 环境变量）决定是否注入，
 /// debug 与 **release 构建都编入**——这样装好 release 安装包后也能设环境变量验证岛在渲染。
 fn demo_items() -> Vec<IslandItem> {
     [
@@ -1152,7 +1152,7 @@ fn demo_items() -> Vec<IslandItem> {
         status,
         agent_icon: Some(logo),
         // 自检合成条目没有真实面板 → 不给定位，岛让这一行不可点，
-        // 免得 CUTE_ISLAND_DEMO=1 时点一下跳去不存在的位置。
+        // 免得 PANEL_ISLAND_DEMO=1 时点一下跳去不存在的位置。
         target: None,
     })
     .collect()

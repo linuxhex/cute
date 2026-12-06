@@ -1,13 +1,13 @@
 use std::path::PathBuf;
 
-use cute_core::ui::theme::Fill;
-use cuteui::elements::{
+use panel_core::ui::theme::Fill;
+use panelui::elements::{
     Align, ChildAnchor, ChildView, Container, OffsetPositioning, ParentAnchor, ParentOffsetBounds,
     Stack,
 };
-use cuteui::keymap::{FixedBinding, Keystroke};
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::{
+use panelui::keymap::{FixedBinding, Keystroke};
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
 use pathfinder_geometry::vector::vec2f;
@@ -19,7 +19,7 @@ use crate::view_components::action_button::{
 };
 
 pub(crate) fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     app.register_fixed_bindings([
         FixedBinding::new(
@@ -96,7 +96,7 @@ impl View for RemoveTabConfigConfirmationDialog {
         "RemoveTabConfigConfirmationDialog"
     }
 
-    fn on_focus(&mut self, _focus_ctx: &cuteui::FocusContext, ctx: &mut ViewContext<Self>) {
+    fn on_focus(&mut self, _focus_ctx: &panelui::FocusContext, ctx: &mut ViewContext<Self>) {
         ctx.focus_self();
     }
 

@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use cuteui::{AppContext, SingletonEntity};
+use panelui::{AppContext, SingletonEntity};
 use fuzzy_match::FuzzyMatchResult;
 
 use super::search_item::CommandSearchItem;
@@ -120,6 +120,6 @@ impl SyncDataSource for CommandDataSource {
     }
 }
 
-impl cuteui::Entity for CommandDataSource {
+impl panelui::Entity for CommandDataSource {
     type Event = ();
 }

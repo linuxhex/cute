@@ -1,9 +1,9 @@
-//! General-purpose administrative commands in the Cute CLI.
+//! General-purpose administrative commands in the Panel CLI.
 
 use anyhow::{Context, Result};
-use cute_cli::agent::OutputFormat;
-use cuteui::platform::TerminationMode;
-use cuteui::{AppContext, SingletonEntity};
+use panel_cli::agent::OutputFormat;
+use panelui::platform::TerminationMode;
+use panelui::{AppContext, SingletonEntity};
 use serde::Serialize;
 
 use crate::auth::auth_manager::{AuthManager, AuthManagerEvent};
@@ -110,7 +110,7 @@ struct WhoamiOutput {
 /// Singleton model that provides a `ModelContext` for the `whoami` command's async work.
 struct WhoamiRunner;
 
-impl cuteui::Entity for WhoamiRunner {
+impl panelui::Entity for WhoamiRunner {
     type Event = ();
 }
 
@@ -214,8 +214,8 @@ pub fn whoami(ctx: &mut AppContext, output_format: OutputFormat) -> Result<()> {
     Ok(())
 }
 
-/// Log out of Cute using the same logic as the app.
-/// Cute: 本地版始终已登录，登出为空操作。
+/// Log out of Panel using the same logic as the app.
+/// Panel: 本地版始终已登录，登出为空操作。
 pub fn logout(ctx: &mut AppContext) -> Result<()> {
     println!("Logout is not available in local-only mode.");
     ctx.terminate_app(TerminationMode::ForceTerminate, None);

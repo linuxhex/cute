@@ -1,10 +1,10 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use cute_core::ui::appearance::Appearance;
-use cuteui::keymap::Keystroke;
-use cuteui::r#async::SpawnedFutureHandle;
-use cuteui::{AppContext, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
+use panel_core::ui::appearance::Appearance;
+use panelui::keymap::Keystroke;
+use panelui::r#async::SpawnedFutureHandle;
+use panelui::{AppContext, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
 use instant::Instant;
 use parking_lot::FairMutex;
 
@@ -131,7 +131,7 @@ pub enum AgentViewEntryOrigin {
     /// Entered agent view by opening an existing non-Oz cloud agent run (live shared-session
     /// viewer or transcript viewer).
     ThirdPartyCloudAgent,
-    /// Entered agent view via the CLI (e.g. `cute agent run`).
+    /// Entered agent view via the CLI (e.g. `panel agent run`).
     Cli,
     /// Entered agent view by adding an image (drag-and-drop or paste).
     ImageAdded,
@@ -488,7 +488,7 @@ impl AgentViewController {
         self.pending_confirmation = Some(pending_confirmation);
 
         let abort_handle = ctx.spawn_abortable(
-            async move { cuteui::r#async::Timer::after(ENTER_OR_EXIT_CONFIRMATION_WINDOW).await },
+            async move { panelui::r#async::Timer::after(ENTER_OR_EXIT_CONFIRMATION_WINDOW).await },
             move |me, _, _ctx| {
                 me.pending_confirmation = None;
                 me.pending_confirmation_abort_handle = None;
@@ -967,7 +967,7 @@ fn exit_confirmation_message(
     should_stop_and_exit: bool,
     app: &AppContext,
 ) -> Message {
-    use cuteui::SingletonEntity;
+    use panelui::SingletonEntity;
 
     use crate::terminal::input::message_bar::{Message, MessageItem};
 

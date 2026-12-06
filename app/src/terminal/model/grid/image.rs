@@ -1,4 +1,4 @@
-use cute_terminal::model::Point;
+use panel_terminal::model::Point;
 
 use super::{AbsolutePoint, AbsoluteRectangle, GridHandler};
 use crate::terminal::model::image_map::ImagePlacementData;

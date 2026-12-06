@@ -1,9 +1,9 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use cute_completer::completer::{GeneratorContext, PathCompletionContext};
-use cute_completer::signatures::CommandRegistry;
 use smol_str::SmolStr;
+use panel_completer::completer::{GeneratorContext, PathCompletionContext};
+use panel_completer::signatures::CommandRegistry;
 
 /// An implementation of `CompletionContext` for testing purposes.
 pub struct CompletionContext {
@@ -19,7 +19,7 @@ impl CompletionContext {
     }
 }
 
-impl cute_completer::completer::CompletionContext for CompletionContext {
+impl panel_completer::completer::CompletionContext for CompletionContext {
     fn top_level_commands(&self) -> Box<dyn Iterator<Item = &str> + '_> {
         Box::new(self.command_registry.registered_commands())
     }

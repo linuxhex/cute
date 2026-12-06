@@ -1,15 +1,15 @@
-use cute_core::ui::color::blend::Blend;
-use cute_core::ui::theme::color::internal_colors;
-use cuteui::elements::{
+use panel_core::ui::color::blend::Blend;
+use panel_core::ui::theme::color::internal_colors;
+use panelui::elements::{
     Align, Border, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Dismiss,
     DropShadow, Element, Flex, Hoverable, MainAxisAlignment, MainAxisSize, MouseStateHandle,
     ParentElement, Radius, Shrinkable, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::keymap::{FixedBinding, Keystroke};
-use cuteui::platform::Cursor;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::{AppContext, Entity, SingletonEntity, TypedActionView, View, ViewContext};
+use panelui::fonts::{Properties, Weight};
+use panelui::keymap::{FixedBinding, Keystroke};
+use panelui::platform::Cursor;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::{AppContext, Entity, SingletonEntity, TypedActionView, View, ViewContext};
 use pathfinder_color::ColorU;
 use pathfinder_geometry::vector::vec2f;
 
@@ -74,7 +74,7 @@ pub struct EnvironmentSetupModeSelector {
 }
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     app.register_fixed_bindings(vec![
         FixedBinding::new(
@@ -228,7 +228,7 @@ impl EnvironmentSetupModeSelector {
                 (base_background, base_border)
             };
 
-            let avatar_icon = ConstrainedBox::new(icon.to_cuteui_icon(icon_color).finish())
+            let avatar_icon = ConstrainedBox::new(icon.to_panelui_icon(icon_color).finish())
                 .with_width(AVATAR_ICON_SIZE)
                 .with_height(AVATAR_ICON_SIZE)
                 .finish();

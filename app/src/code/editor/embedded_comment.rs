@@ -3,18 +3,18 @@ use std::collections::HashMap;
 use std::str::FromStr;
 use std::sync::Arc;
 
-use cute_editor::content::markdown::MarkdownStyle;
-use cute_editor::editor::EmbeddedItemModel;
-use cute_editor::render::element::{RenderContext, RenderableBlock};
-use cute_editor::render::layout::TextLayout;
-use cute_editor::render::model::viewport::ViewportItem;
-use cute_editor::render::model::{
+use panel_editor::content::markdown::MarkdownStyle;
+use panel_editor::editor::EmbeddedItemModel;
+use panel_editor::render::element::{RenderContext, RenderableBlock};
+use panel_editor::render::layout::TextLayout;
+use panel_editor::render::model::viewport::ViewportItem;
+use panel_editor::render::model::{
     BlockSpacing, EmbeddedItem, EmbeddedItemHTMLRepresentation, EmbeddedItemRichFormat,
     LaidOutEmbeddedItem, RenderState,
 };
-use cuteui::event::DispatchedEvent;
-use cuteui::units::Pixels;
-use cuteui::{AppContext, EntityId, EventContext, LayoutContext, ViewHandle, WindowId};
+use panelui::event::DispatchedEvent;
+use panelui::units::Pixels;
+use panelui::{AppContext, EntityId, EventContext, LayoutContext, ViewHandle, WindowId};
 use pathfinder_geometry::vector::{vec2f, Vector2F};
 use serde_yaml::Mapping;
 use uuid::Uuid;

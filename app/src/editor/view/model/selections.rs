@@ -2,8 +2,8 @@ use std::cmp::Ordering;
 use std::mem;
 use std::ops::Range;
 
-use cuteui::text::point::Point;
-use cuteui::AppContext;
+use panelui::text::point::Point;
+use panelui::AppContext;
 use pathfinder_geometry::vector::Vector2F;
 use serde::{Deserialize, Serialize};
 use string_offset::{ByteOffset, CharOffset};

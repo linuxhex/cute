@@ -1,7 +1,7 @@
 use std::sync::LazyLock;
 
-use cute_core::channel::ChannelState;
-use cuteui::{Entity, ModelContext, SingletonEntity};
+use panel_core::channel::ChannelState;
+use panelui::{Entity, ModelContext, SingletonEntity};
 use ipc::ServerBuilder;
 use parking_lot::Mutex;
 use windows::core::Error;
@@ -44,7 +44,7 @@ static SOLE_INSTANCE_MUTEX: LazyLock<Mutex<Result<Option<MutexHandle>, Error>>> 
     LazyLock::new(|| Mutex::new(try_create_mutex()));
 
 pub(super) fn uri_named_pipe_name() -> String {
-    format!("Cute{:?}_URI_CHANNEL", ChannelState::channel())
+    format!("Panel{:?}_URI_CHANNEL", ChannelState::channel())
 }
 
 fn try_create_mutex() -> Result<Option<MutexHandle>, Error> {
@@ -54,9 +54,9 @@ fn try_create_mutex() -> Result<Option<MutexHandle>, Error> {
     //   session namespace"
     //
     // NOTE: This lock name must stay in sync with `AppMutexName` in
-    // `script/windows/windows-installer.iss`, which the installer uses to detect whether Cute is
+    // `script/windows/windows-installer.iss`, which the installer uses to detect whether Panel is
     // running.
-    let name = format!("Local\\Cute{:?}_SingleInstance", ChannelState::channel())
+    let name = format!("Local\\Panel{:?}_SingleInstance", ChannelState::channel())
         .encode_utf16()
         .chain(std::iter::once(0))
         .collect::<Vec<u16>>();
@@ -81,7 +81,7 @@ fn try_create_mutex() -> Result<Option<MutexHandle>, Error> {
         })
 }
 
-/// A singleton model that is responsible for ensuring there is only one instance of Cute running.
+/// A singleton model that is responsible for ensuring there is only one instance of Panel running.
 /// Uses a Windows named mutex (via `CreateMutexW`) which is a kernel object automatically cleaned
 /// up by the OS when all handles are closed, including on crash.
 pub(super) struct SingleInstanceManager {
@@ -89,7 +89,7 @@ pub(super) struct SingleInstanceManager {
 }
 
 impl SingleInstanceManager {
-    /// Attempts to upgrade the current Cute instance to the "main" instance (i.e. the one that
+    /// Attempts to upgrade the current Panel instance to the "main" instance (i.e. the one that
     /// holds the named mutex). This function enforces that a URI server is created iff the mutex
     /// is held.
     pub(super) fn new(ctx: &mut ModelContext<Self>) -> Self {
@@ -129,7 +129,7 @@ impl SingleInstanceManager {
         }
     }
 
-    /// Returns whether or not this process should be treated as the main instance of Cute.
+    /// Returns whether or not this process should be treated as the main instance of Panel.
     ///
     /// NOTE: If an unexpected error occurs, we return `true` since it's better to open a second
     /// instance than to fail to create a first instance.

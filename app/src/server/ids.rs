@@ -1,7 +1,7 @@
-// Re-export types from cute_server_client.
+// Re-export types from panel_server_client.
 #[allow(unused_imports)]
-pub use cute_server_client::ids::GenericStringObjectId;
-pub use cute_server_client::ids::{
+pub use panel_server_client::ids::GenericStringObjectId;
+pub use panel_server_client::ids::{
     parse_sqlite_id_to_uid, ClientId, HashableId, HashedSqliteId, ObjectUid, ServerId, SyncId,
     ToServerId,
 };
@@ -10,8 +10,8 @@ pub use cute_server_client::ids::{
 /// ServerId. It implements different To/From and Display, and HashableId traits.
 /// Takes type and desired prefix for HashableId.
 ///
-/// Note: This macro uses `$crate::server::ids::*` paths, so it only works within the cute crate.
-/// For types defined in cute_server_client, use `cute_server_client::server_id_traits!` instead.
+/// Note: This macro uses `$crate::server::ids::*` paths, so it only works within the panel crate.
+/// For types defined in panel_server_client, use `panel_server_client::server_id_traits!` instead.
 #[macro_export]
 macro_rules! server_id_traits {
     ($t:ty, $prefix:literal) => {
