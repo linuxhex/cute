@@ -3,6 +3,7 @@ use std::sync::{Arc, OnceLock};
 use panel_core::channel::Channel;
 
 pub mod registry;
+pub use registry::CommandRegistry;
 
 #[cfg(feature = "test-util")]
 use panel_command_signatures::Signature;

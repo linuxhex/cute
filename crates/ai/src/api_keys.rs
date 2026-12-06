@@ -274,7 +274,7 @@ impl ApiKeyManager {
                 openai,
                 google,
                 open_router,
-                allow_use_of_cute_credits: false, // vendored proto field (cute_multi_agent_api)
+                allow_use_of_cute_credits: false, // vendored proto field (panel_multi_agent_api)
                 aws_credentials: None,
             })
         }

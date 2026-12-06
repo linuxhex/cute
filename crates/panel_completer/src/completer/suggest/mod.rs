@@ -10,13 +10,12 @@ use std::hash::{Hash, Hasher};
 
 use alias::{expand_command_aliases, AliasExpansionResult};
 use async_recursion::async_recursion;
-use cute_command_signatures::IconType;
+use panel_command_signatures::IconType;
 use panel_core::ui::theme::AnsiColorIdentifier;
 use imp::*;
 use itertools::Itertools;
 pub use priority::Priority;
 use smol_str::SmolStr;
-use panel_command_signatures::IconType;
 
 use super::coalesce::coalesce_completion_results;
 use super::context::CompletionContext;

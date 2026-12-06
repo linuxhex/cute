@@ -15495,7 +15495,7 @@ impl Workspace {
                             LeftPanelTargetView::FileTree => left_panel.is_file_tree_active(),
                             LeftPanelTargetView::PanelDrive => false,
                         });
-                    }
+                if is_target_active {
                 } else {
                     if !self.active_tab_pane_group().as_ref(ctx).left_panel_open {
                         self.toggle_left_panel(ctx);

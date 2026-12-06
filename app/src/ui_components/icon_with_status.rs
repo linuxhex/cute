@@ -287,13 +287,13 @@ fn brand_glyph(variant: &IconWithStatusVariant) -> Option<CuteIcon> {
 /// `None` for agents with no licensed brand asset (Hermes/Vibe/Unknown) and for avatar /
 /// prebuilt variants, so the caller can fall back to a status-only display.
 pub(crate) fn identity_glyph(variant: &IconWithStatusVariant) -> Option<PanelIcon> {
-    Some(match variant {
-        IconWithStatusVariant::Neutral { icon, .. } => *icon,
+    match variant {
+        IconWithStatusVariant::Neutral { icon, .. } => Some(*icon),
         IconWithStatusVariant::OzAgent { is_ambient, .. } => {
             if *is_ambient {
-                PanelIcon::OzCloud
+                Some(PanelIcon::OzCloud)
             } else {
-                PanelIcon::Oz
+                Some(PanelIcon::Oz)
             }
         }
         _ => None,

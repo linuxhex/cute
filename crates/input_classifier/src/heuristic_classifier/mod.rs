@@ -4,7 +4,6 @@ use async_trait::async_trait;
 use panel_completer::ParsedTokensSnapshot;
 use itertools::Itertools as _;
 use natural_language_detection::natural_language_words_score;
-use panel_completer::ParsedTokensSnapshot;
 
 use crate::parser::parse_query_into_tokens;
 use crate::util::{

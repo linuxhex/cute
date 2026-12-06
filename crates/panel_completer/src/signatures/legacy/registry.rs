@@ -1,9 +1,8 @@
 use std::collections::HashMap;
 
-use cute_command_signatures::{Argument, DynamicCompletionData, IsArgumentOptional, Signature};
+use panel_command_signatures::{Argument, DynamicCompletionData, IsArgumentOptional, Signature};
 use itertools::Itertools;
 use memo_map::MemoMap;
-use panel_command_signatures::{Argument, DynamicCompletionData, IsArgumentOptional, Signature};
 
 use crate::completer::{CommandExitStatus, CompletionContext, TopLevelCommandCaseSensitivity};
 use crate::parsers::SignatureAtTokenIndex;

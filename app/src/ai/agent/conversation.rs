@@ -99,7 +99,7 @@ fn footer_model_token_usage(
     // alias flows downstream (display + shared-session replay).
     let mut standard_usage: HashMap<String, ModelTokenUsage> = HashMap::new();
     // `cute_token_usage` is a field on the *vendored* proto type
-    // (cute_multi_agent_api); it renames only with that package.
+    // (panel_multi_agent_api); it renames only with that package.
     for (model_id, usage) in &usage_metadata.cute_token_usage {
         let entry = standard_usage
             .entry(model_id.clone())

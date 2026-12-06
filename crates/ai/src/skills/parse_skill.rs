@@ -10,7 +10,6 @@ use panel_util::local_or_remote_path::LocalOrRemotePath;
 use lazy_static::lazy_static;
 use regex::Regex;
 use thiserror::Error;
-use panel_util::local_or_remote_path::LocalOrRemotePath;
 
 const MAX_SKILL_DESCRIPTION_CHARS: usize = 512;
 
