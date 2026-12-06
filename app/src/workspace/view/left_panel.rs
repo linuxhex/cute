@@ -235,10 +235,20 @@ mod active_view_state {
             .and_then(|rp| rp.upgrade(ctx))
             .map(|rp| rp.read(ctx, |rp, cx| rp.active_pane_group_mounts_directory(cx)))
             .unwrap_or(false);
-        // FIXME: 目录树已移至右栏（OMJF-00000）
-        // if !right_mounts_tree {
-        //     left_panel.deactivate_file_tree_view_for_active_pane_group(ctx);
-        // }
+        // OMJF-00000：恢复让位闸的调用。原写法调
+        // `deactivate_file_tree_view_for_active_pane_group(ctx)`，该方法在本次合并后
+        // 已不存在（合并前 gui_drive 层整体丢失，无人发现生产码也缺了这个入口）；
+        // 实际可用的是按 pane group 取句柄的 `deactivate_file_tree_view_for_pane_group`。
+        if !right_mounts_tree {
+            if let Some(pg) = left_panel
+                .active_pane_group
+                .as_ref()
+                .and_then(|pg| pg.upgrade(ctx))
+            {
+                let pg_id = pg.id();
+                left_panel.deactivate_file_tree_view_for_pane_group(pg_id, ctx);
+            }
+        }
         left_panel.active_view.0 = new_view;
         left_panel.update_button_active_states();
         ctx.notify();
@@ -904,16 +914,11 @@ impl LeftPanelView {
         enablement: CodingPanelEnablementState,
         ctx: &mut ViewContext<Self>,
     ) {
-        #[cfg(feature = "local_fs")]
-        {
-            // FIXME: 目录树已移至右栏（OMJF-00000）
-            // if let Some(file_tree_view) = self.active_file_tree_view(ctx) {
-            //     file_tree_view.update(ctx, |view, ctx| {
-            //         view.set_enablement_state(enablement, ctx);
-            //     });
-            // }
-        }
-
+        // OMJF-00000：删除原 `#[cfg(local_fs)] { active_file_tree_view(..) →
+        // set_enablement_state }` 段。目录树已归右栏（ad8102788），左栏不再持有它，
+        // 且 `active_file_tree_view` 在合并后已不存在；该传播改由
+        // `RightPanelView::update_coding_panel_enablement` 承担（见 workspace/view.rs
+        // 两处 right_panel_view.update 调用）。这里只剩全局搜索视图的 enablement。
         if let Some(global_search_view) = self.active_global_search_view(ctx) {
             global_search_view.update(ctx, |view, view_ctx| {
                 view.set_enablement_state(enablement, view_ctx);
@@ -3340,9 +3345,24 @@ impl LeftPanelView {
             return;
         };
 
+        // 让位闸（S6e 的语义本体，OMJF-00000 补回）：目录树已归右栏 Directory 标签，
+        // 激活位真源在右栏。右栏正接管时左栏**完全不写**这个位——否则左栏只是切个
+        // 视图（Roster/GlobalSearch），就会按自己的 `left_panel_open` 把右栏刚设好的
+        // active 抹成 false，这正是 1f65bed85「右栏接管时左栏切视图不再抢激活位」
+        // 要防的事。此前这里写的是 `active_view == ToolPanelView::ProjectExplorer`，
+        // 而 ad8102788 把该变体改成名单（Roster）后这个判据已失效但留在码里。
+        // 判据用 `right_panel_view` 字段——其声明注释本就写着「让位闸判右栏是否接管」。
+        let right_mounts_tree = self
+            .right_panel_view
+            .as_ref()
+            .and_then(|rp| rp.upgrade(ctx))
+            .map(|rp| rp.read(ctx, |rp, cx| rp.active_pane_group_mounts_directory(cx)))
+            .unwrap_or(false);
+        if right_mounts_tree {
+            return;
+        }
+
         let is_visible = active_pane_group.as_ref(ctx).left_panel_open;
-        // FIXME: 目录树已移至右栏，此处待重构（OMJF-00000）
-        // && self.active_view.get() == ToolPanelView::ProjectExplorer;
 
         if let Some(file_tree_view) = self
             .working_directories_model
@@ -4345,6 +4365,13 @@ fn session_belongs_to_role(
 ///
 /// 返回 `None` = 该 agent 无授权品牌资产（Hermes / Vibe / Unknown）。调用方必须
 /// **不画脸**，禁止再落回换色剪影或首字母（plan.md「无能力就不画控件」）。
+/// OMJF-00000：左栏脸的**有无判据**（生产单点，供 `brand_face` 与验收腿共用，
+/// 不是测试平行实现）。真值唯一来自 `CLIAgent::icon()` 授权表——改造前这里恒为
+/// `Some(换色剪影)`，所以「无授权品牌就不画」必须能被断言钉住。
+pub(crate) fn brand_face_decidable(agent: crate::terminal::CLIAgent) -> bool {
+    agent.icon().is_some()
+}
+
 fn brand_face(
     agent: crate::terminal::CLIAgent,
     role_color: Option<RoleColor>,
@@ -4478,7 +4505,8 @@ fn render_group_face(
     roles_by_agent: &HashMap<String, Role>,
     mood: RosterMood,
     appearance: &Appearance,
-    app: &AppContext,
+    // OMJF-00000：删去原 `app: &AppContext` 参数——它只为旧 `ghost_cell`/`ghost_seal_image`
+    // 查 bundled 位图原始尺寸而存在；品牌字形是同步矢量渲染，不再需要资产缓存句柄。
 ) -> Box<dyn Element> {
     let half = (FACE_SIZE - GROUP_GAP) / 2.;
     let cell = |member_index: usize, w: f32, h: f32| -> Box<dyn Element> {
@@ -4931,7 +4959,7 @@ fn render_group_row(
         .unwrap_or(RosterMood::Idle);
     render_roster_row(
         || {
-            let face = render_group_face(group, roles_by_agent, mood, appearance, app);
+            let face = render_group_face(group, roles_by_agent, mood, appearance);
             if !selected {
                 return face;
             }

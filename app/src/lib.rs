@@ -3898,7 +3898,7 @@ pub mod gui_drive_probe {
         persona: &str,
     ) -> Option<(String, std::path::PathBuf)> {
         use panel_agent_group::contract::{NewRole, Role, RoleColor};
-        let mut role = Role::create(NewRole {
+        let role = Role::create(NewRole {
             name: name.to_owned(),
             description: description.to_owned(),
             persona: persona.to_owned(),
@@ -4052,5 +4052,27 @@ pub mod gui_drive_probe {
         wd.read(ctx, |m: &WorkingDirectoriesModel, _cx| {
             m.get_file_tree_view(pane_group_id)
         })
+    }
+
+    /// OMJF-00000 品牌脸验收探针：查「左栏会不会给这个 agent 画脸」。
+    /// 直调生产判据 `brand_face_decidable`（与 brand_face / render_role_face /
+    /// member_face / render_agent_pick_row 同源），不在测试侧另写一份规则。
+    /// 入参用枚举而非序列化名，避免 `from_serialized_name` 的 serde 口径引入歧义。
+    pub fn roster_brand_face(agent: crate::terminal::CLIAgent) -> bool {
+        crate::workspace::view::left_panel::brand_face_decidable(agent)
+    }
+
+    /// 取该 agent 期望的品牌字形（`CLIAgent::icon()` 原值），供验收腿比对
+    /// 「左栏画的确实是这张 logo，而不是换色剪影」。
+    pub fn roster_brand_glyph(agent: crate::terminal::CLIAgent) -> Option<String> {
+        agent.icon().map(|icon| format!("{icon:?}"))
+    }
+
+    /// OMJF-00000 R-1 生产者存在性证明：返回该 agent 品牌字形对应的 bundled SVG
+    /// 源码树路径。图标走 `elements::Icon` → `AssetSource::Bundled` 异步栅格化，
+    /// headless 单帧内资源恒为 `Loading`（`repaint_after_load` 只排队不出图），
+    /// 所以像素图无法证明「logo 真能画出来」；改为直接验资源文件本体存在且非空。
+    pub fn roster_brand_svg_path(agent: crate::terminal::CLIAgent) -> Option<&'static str> {
+        agent.icon().map(|icon| -> &'static str { icon.into() })
     }
 }

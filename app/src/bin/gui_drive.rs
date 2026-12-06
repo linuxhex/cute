@@ -2946,6 +2946,94 @@ fn run_steps(
             }
         }
 
+        // 腿：OMJF-00000 左栏品牌脸。判据是「脸的有无完全由 CLIAgent::icon() 授权表
+        // 决定」——改造前 brand_face 恒返回 Some(换色剪影)、且无资产时靠 FNV 散列现造
+        // 一档，所以「无授权品牌必须不画」这条正是能抓住旧缺陷的反例断言。
+        // 探针直调生产判据（非平行实现），字形名与 icons.rs 枚举逐字比对。
+        {
+            use panel::gui_drive_probe as gp;
+            use panel::terminal::CLIAgent;
+            let branded = [
+                (CLIAgent::Claude, "ClaudeLogo"),
+                (CLIAgent::Codex, "OpenAILogo"),
+                (CLIAgent::Qoder, "QoderLogo"),
+                (CLIAgent::Trae, "TraeLogo"),
+            ];
+            let unbranded = [CLIAgent::Hermes, CLIAgent::Vibe, CLIAgent::Unknown];
+            let mut bad: Vec<String> = Vec::new();
+            for (agent, want) in branded {
+                if !gp::roster_brand_face(agent) {
+                    bad.push(format!("{agent:?} 有授权 logo 却被判不画"));
+                }
+                match gp::roster_brand_glyph(agent) {
+                    Some(g) if g == want => {}
+                    Some(g) => bad.push(format!("{agent:?} 字形={g} 期望={want}")),
+                    None => bad.push(format!("{agent:?} 取不到品牌字形")),
+                }
+            }
+            for agent in unbranded {
+                if gp::roster_brand_face(agent) {
+                    bad.push(format!("{agent:?} 无授权资产却仍画脸（兜底未清干净）"));
+                }
+                if gp::roster_brand_glyph(agent).is_some() {
+                    bad.push(format!("{agent:?} icon() 不该有值"));
+                }
+            }
+            if bad.is_empty() {
+                rep.ok(
+                    "U26 brand face leg",
+                    format!(
+                        "有品牌 {} 档均画且字形逐字对上；无品牌 {} 档一律不画（seal 换色通路已删）",
+                        branded.len(),
+                        unbranded.len()
+                    ),
+                )
+            } else {
+                rep.fail("U26 brand face leg", bad.join(" / "))
+            }
+
+            // U26b：R-1 生产者存在性——每个要画的品牌 logo，其 bundled SVG 必须真存在且非空。
+            // 为什么不用像素图判定：图标走 elements::Icon → AssetSource::Bundled 异步栅格化，
+            // headless 单帧内资源恒为 AssetState::Loading（只 repaint_after_load 排队、不出图），
+            // 首轮实测 dump 出的 1440×900 帧里 face 槽位就是空块。拿它当「图标已画出」的证据
+            // 是假证据，所以这里直接验资源文件本体——真读文件系统，非推演。
+            let mut missing: Vec<String> = Vec::new();
+            let mut checked = 0usize;
+            for (agent, _) in branded {
+                match gp::roster_brand_svg_path(agent) {
+                    Some(rel) => {
+                        checked += 1;
+                        // CARGO_MANIFEST_DIR = app/，rel = "bundled/svg/x.svg"
+                        // → app/assets/bundled/svg/x.svg
+                        let abs = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                            .join("assets")
+                            .join(rel);
+                        match std::fs::metadata(&abs) {
+                            Ok(md) if md.len() > 0 => {}
+                            Ok(md) => missing.push(format!("{agent:?} {rel} 空文件(len=0)")),
+                            Err(e) => missing.push(format!("{agent:?} {rel} 读不到: {e}")),
+                        }
+                    }
+                    None => missing.push(format!("{agent:?} 判据说该画脸，却拿不到 SVG 路径")),
+                }
+            }
+            if missing.is_empty() {
+                rep.ok(
+                    "U26b brand svg producer",
+                    format!("{checked} 个品牌 logo 的 bundled SVG 均实存非空（R-1 生产者证明）"),
+                )
+            } else {
+                rep.fail("U26b brand svg producer", missing.join(" / "))
+            }
+
+            // 渲染管线健康度（不主张像素正确性）：开左栏成帧，确认视图数与 build_scene
+            // 正常，只证明「换了脸之后没把渲染搞崩」。
+            if !panel::gui_drive_probe::left_panel_open(ctx, window_id).unwrap_or(false) {
+                dispatch_ws(ctx, ws, WorkspaceAction::ToggleLeftPanel);
+            }
+            render_all(ctx, window_id, rep, "U26 roster render");
+        }
+
         // 腿2g：U11 HANDOFF 同群校验接真载体——放行（带群名）/拒绝（不剥离→可见错误）
         // /非群降级三态，全部经 strip_handoff_and_validate 真函数体（判读零复制，R-1/R-3）。
         {

@@ -64,8 +64,10 @@ use crate::terminal::{CLIAgent, TerminalView};
 use crate::themes::theme::Fill as ThemeFill;
 use crate::ui_components::agent_icon::terminal_view_agent_icon_variant;
 use crate::ui_components::buttons::combo_inner_button;
+// OMJF-00000：原 import 里的 `brand_identity` 在本文件只出现于 import 行本身、
+// 无任何使用点（全文件计数=1），且 icon_with_status 也从未导出该符号——属改名合并
+// 期遗留的死 import，直接删除而非留 FIXME。
 use crate::ui_components::icon_with_status::{
-    // FIXME: brand_identity 尚未实现（OMJF-00000）
     render_icon_with_status, render_icon_with_status_dimmed, IconWithStatusVariant,
 };
 use crate::ui_components::icons::Icon as UiIcon;

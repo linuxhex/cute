@@ -29,6 +29,8 @@ use crate::appearance::{Appearance, AppearanceEvent};
 use crate::code::buffer_location::LocalOrRemotePath;
 #[cfg(feature = "local_fs")]
 use crate::code::file_tree::{FileTreeEvent, FileTreeView};
+#[cfg(feature = "local_fs")]
+use crate::coding_panel_enablement_state::CodingPanelEnablementState;
 use crate::code_review::code_review_header::HEADER_BUTTON_PADDING;
 #[cfg(feature = "local_fs")]
 use crate::code_review::code_review_view::CodeReviewAction;
@@ -563,6 +565,35 @@ impl RightPanelView {
 
     /// 右栏是否正在挂载共享 FileTreeView（开着 + 停在 Directory tab）：
     /// 左栏工具排切视图时的让位闸判据。
+    /// OMJF-00000：把 `CodingPanelEnablementState` 下发给右栏持有的共享目录树。
+    ///
+    /// 为什么必须搬过来：目录树已归右栏 Directory 标签（ad8102788），但 enablement
+    /// 传播链仍留在左栏的 `update_coding_panel_enablement` 里，而它依赖的
+    /// `active_file_tree_view` 在合并后已不存在（左栏不再持有树）——于是 SSH/远程
+    /// 会话切换时右栏的树收不到 `PendingRemoteSession`/`Disabled`，会一直显示
+    /// 过期的本地树。这是真功能缺口，不是可以靠默认值糊过去的显示问题。
+    ///
+    /// 口径与左栏原实现一致：只对 active pane group 的那棵树下发（树本身由
+    /// `working_directories_model` 按 pane group 共享登记）。
+    #[cfg(feature = "local_fs")]
+    pub(crate) fn update_coding_panel_enablement(
+        &mut self,
+        enablement: CodingPanelEnablementState,
+        ctx: &mut ViewContext<Self>,
+    ) {
+        let Some(pane_group) = self.active_pane_group.as_ref() else {
+            return;
+        };
+        let pane_group_id = pane_group.id();
+        if let Some(view) = self
+            .working_directories_model
+            .as_ref(ctx)
+            .get_file_tree_view(pane_group_id)
+        {
+            view.update(ctx, |view, cx| view.set_enablement_state(enablement, cx));
+        }
+    }
+
     pub fn active_pane_group_mounts_directory(&self, app: &AppContext) -> bool {
         self.active_pane_group
             .as_ref()

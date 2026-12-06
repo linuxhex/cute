@@ -15485,44 +15485,30 @@ impl Workspace {
                 self.open_palette_action(PaletteMode::Files, *source, None, ctx);
             }
             pane_group::Event::ToggleLeftPanel {
-                target_view,
+                // 显式忽略 target_view：两档 target 的 action 同为 ProjectExplorer
+                // （落点=名单），删除失效判据后它在本分支已无区分作用。
+                target_view: _,
                 force_open,
             } => {
-                let is_target_active =
-                    self.left_panel_view
-                        .read(ctx, |left_panel, _| match target_view {
-                            // FIXME: 目录树已移至右栏（OMJF-00000）
-                            LeftPanelTargetView::FileTree => false, // left_panel.is_file_tree_active(),
-                            LeftPanelTargetView::PanelDrive => false,
-                        });
-                if is_target_active {
-                } else {
-                    if !self.active_tab_pane_group().as_ref(ctx).left_panel_open {
-                        self.toggle_left_panel(ctx);
-                    }
-                    self.left_panel_view.update(ctx, |left_panel, ctx| {
-                        let action = match target_view {
-                            LeftPanelTargetView::FileTree => LeftPanelAction::ProjectExplorer,
-                            LeftPanelTargetView::PanelDrive => LeftPanelAction::ProjectExplorer,
-                        };
-                        left_panel.handle_action_with_force_open(&action, *force_open, ctx);
-                    });
+                // OMJF-00000 清理合并期临时假值：原写法为绕开 `is_file_tree_active`
+                // 缺位而让两个分支恒返回 false，使 `if is_target_active {}` 空分支永不可达。
+                // 目录树已归右栏 Directory 标签（ad8102788），左栏不再有「FileTree 是否激活」
+                // 这个概念，该判据本身失效，故删除而非留常量 false。
+                // else 分支里的 `if !left_panel_open { toggle }` 本就幂等，不依赖此守卫；
+                // 且两个 target_view 的 action 同为 ProjectExplorer（落点=名单），
+                // 因此删除判据后行为逐路径等价。
+                // 下方被注释的 CuteDrive 段一并移除：该变体从未存在于 LeftPanelTargetView
+                // （terminal/view.rs:1739 只有 FileTree / PanelDrive），属 panel-bk 侧未移植能力。
+                if !self.active_tab_pane_group().as_ref(ctx).left_panel_open {
+                    self.toggle_left_panel(ctx);
                 }
-
-                // FIXME: CuteDrive 变体尚未实现（OMJF-00000）
-                // if !matches!(target_view, LeftPanelTargetView::CuteDrive) {
-                //     return;
-                // }
-                // if !self.active_tab_pane_group().as_ref(ctx).left_panel_open {
-                //     self.toggle_left_panel(ctx);
-                // }
-                // self.left_panel_view.update(ctx, |left_panel, ctx| {
-                //     left_panel.handle_action_with_force_open(
-                //         &LeftPanelAction::ProjectExplorer,
-                //         *force_open,
-                //         ctx,
-                //     );
-                // });
+                self.left_panel_view.update(ctx, |left_panel, ctx| {
+                    left_panel.handle_action_with_force_open(
+                        &LeftPanelAction::ProjectExplorer,
+                        *force_open,
+                        ctx,
+                    );
+                });
             }
             #[cfg(feature = "local_fs")]
             pane_group::Event::OpenFileWithTarget {
@@ -15972,6 +15958,10 @@ impl Workspace {
             {
                 self.right_panel_view.update(ctx, |right_panel, ctx| {
                     right_panel.update_session_env(is_remote, is_wsl_session, ctx);
+                    // OMJF-00000：目录树已归右栏，enablement 必须同时下发给右栏那棵树，
+                    // 否则左栏侧的传播随 active_file_tree_view 缺位失效后，
+                    // PendingRemoteSession/Disabled 到不了 UI（会显示过期本地树）。
+                    right_panel.update_coding_panel_enablement(enablement, ctx);
                 });
 
                 // Code review panel setup is handled by the RepositoriesChanged
@@ -15995,6 +15985,8 @@ impl Workspace {
             {
                 self.right_panel_view.update(ctx, |right_panel, ctx| {
                     right_panel.update_session_env(false, false, ctx);
+                    // OMJF-00000：本地分支同样要下发（与上面远程分支同口径）。
+                    right_panel.update_coding_panel_enablement(enablement, ctx);
                 });
             }
         }
@@ -21059,15 +21051,11 @@ impl TypedActionView for Workspace {
                     return;
                 }
 
-                // FIXME: 目录树已移至右栏（OMJF-00000）
-                // let file_tree_active = self
-                //     .left_panel_view
-                //     .read(ctx, |lp, _| lp.is_file_tree_active());
-                let file_tree_active = false;
-                // let panel_drive_active = self
-                //     .left_panel_view
-                //     .read(ctx, |lp, _| lp.is_panel_drive_active());
-
+                // OMJF-00000：删除 `file_tree_active` / `panel_drive_active` 两个死变量。
+                // 它们被算出来之后在本分支后续从未被读（下面只用 was_open / is_open），
+                // 合并期我为了绕 `is_file_tree_active` 缺位临时写了 `= false`，
+                // 那反而把「这是死代码」这件事盖住了。目录树已归右栏（ad8102788），
+                // 左栏不再有这两个激活态概念，直接删计算。
                 self.toggle_left_panel(ctx);
 
                 let is_open = active_pane_group.read(ctx, |pg, _| pg.left_panel_open);
