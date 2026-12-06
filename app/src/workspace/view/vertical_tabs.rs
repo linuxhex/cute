@@ -6265,7 +6265,7 @@ fn session_role_badge(
     let role_color = probe_session_role_color_index(terminal_view_id, app);
     let text_color = match role_color {
         Some(index) => crate::workspace::view::left_panel::role_color_fill(
-            cute_agent_group::RoleColor::from_index(index as usize),
+            panel_agent_group::RoleColor::from_index(index as usize),
         )
         .into(),
         None => detail_sidecar_text_colors(appearance.theme()).sub,

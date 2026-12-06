@@ -1415,7 +1415,7 @@ fn dispatch_start_agent_conversation(
             // 所以走到这里必然是 `None`，丢弃是安全的、且不是静默的。
             role_name: _,
         } => {
-            // U3b：继承走同一条规则（`cute_agent_group::persona::decide_child_role`），
+            // U3b：继承走同一条规则（`panel_agent_group::persona::decide_child_role`），
             // 不在这里另写一份 `if`。Oz 内嵌路径不支持注入 ⇒ 继承结果是 `skipped`：
             // **跳过、不登记绑定、也不报错**——报错会让带角色的主会话直接丧失 spawn
             // Oz 子代理的能力（每个 Oz 孙辈硬失败），那是把路径能力差异升级成启动故障。
@@ -1427,8 +1427,8 @@ fn dispatch_start_agent_conversation(
                     crate::ai::agent_group::bindings::SessionRoleModel::as_ref(ctx)
                         .role_for(parent_view_id)
                 });
-            let decision = cute_agent_group::persona::decide_child_role(
-                cute_agent_group::persona::ChildLaunchKind::OzEmbedded,
+            let decision = panel_agent_group::persona::decide_child_role(
+                panel_agent_group::persona::ChildLaunchKind::OzEmbedded,
                 None,
                 inherited,
             );
@@ -1714,8 +1714,8 @@ fn launch_local_harness_child(
         .and_then(|parent_view_id| {
             crate::ai::agent_group::bindings::SessionRoleModel::as_ref(ctx).role_for(parent_view_id)
         });
-    let child_role_name = cute_agent_group::persona::decide_child_role(
-        cute_agent_group::persona::ChildLaunchKind::ThirdPartyHarness,
+    let child_role_name = panel_agent_group::persona::decide_child_role(
+        panel_agent_group::persona::ChildLaunchKind::ThirdPartyHarness,
         role_name,
         inherited,
     )

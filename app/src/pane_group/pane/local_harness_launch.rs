@@ -202,16 +202,16 @@ pub(super) async fn prepare_local_harness_child_launch(
     // 只给一条诚实的能力说明；判定为 Preamble 才真的正文前置。
     // `Unsupported` 已由 `resolve` 报错拦下，到这里不会静默继续。
     let persona_notice = persona.as_ref().map(|spec| match spec.channel {
-        cute_agent_group::persona::PersonaChannel::SystemPrompt => {
-            cute_agent_group::persona::Persona::local_child_limitation()
+        panel_agent_group::persona::PersonaChannel::SystemPrompt => {
+            panel_agent_group::persona::Persona::local_child_limitation()
         }
         _ => spec.notice(),
     });
     let prompt = if persona
         .as_ref()
-        .is_some_and(|spec| spec.channel == cute_agent_group::persona::PersonaChannel::Preamble)
+        .is_some_and(|spec| spec.channel == panel_agent_group::persona::PersonaChannel::Preamble)
     {
-        cute_agent_group::persona::apply(persona.as_ref(), &prompt).0
+        panel_agent_group::persona::apply(persona.as_ref(), &prompt).0
     } else {
         prompt
     };

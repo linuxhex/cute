@@ -708,7 +708,7 @@ impl OrchestrationEventService {
                 .into_iter()
                 .map(|agent| (agent.name, agent.agent_id))
                 .collect();
-            let resolved = cute_agent_group::persona::resolve_agent_addresses(
+            let resolved = panel_agent_group::persona::resolve_agent_addresses(
                 target_agent_ids,
                 &roster,
                 |address| history_model.conversation_id_for_agent_id(address),
@@ -1478,7 +1478,7 @@ fn strip_handoff_and_validate(
         .into_iter()
         .find(|a| a.agent_id == source_conversation_id.to_string())
         .map(|a| a.name);
-    let outcome = cute_agent_group::groups_file::load_groups_dir(&agent_group::groups_dir());
+    let outcome = panel_agent_group::groups_file::load_groups_dir(&agent_group::groups_dir());
     for err in &outcome.errors {
         log::warn!(
             "HANDOFF group check: carrier rejected {}: {}",

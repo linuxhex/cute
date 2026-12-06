@@ -2943,16 +2943,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "cute_agent_group"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "thiserror 2.0.17",
- "uuid",
-]
-
-[[package]]
 name = "cvt"
 version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8534,6 +8524,7 @@ dependencies = [
  "os_info",
  "palette",
  "panel-command-signatures",
+ "panel_agent_group",
  "panel_assets",
  "panel_cli",
  "panel_completer",
@@ -8673,6 +8664,16 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_with 2.3.3",
+]
+
+[[package]]
+name = "panel_agent_group"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.17",
+ "uuid",
 ]
 
 [[package]]

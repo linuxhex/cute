@@ -41,7 +41,7 @@ use panelui::{Entity, EntityId, ModelContext, SingletonEntity};
 ///
 /// 存**名字**而不是 `RoleId`：角色定义本身是文件式载体
 /// （`<data_dir>/agent_group/roles/*.md`，按 frontmatter 的 `name` 逐字匹配，
-/// 见 `cute_agent_group::roles_file`），全仓没有按 id 查角色的通道。存 id 会当场
+/// 见 `panel_agent_group::roles_file`），全仓没有按 id 查角色的通道。存 id 会当场
 /// 造出一个没人能解析的字段（R-1）。
 pub struct SessionRoleModel {
     bindings: HashMap<EntityId, String>,

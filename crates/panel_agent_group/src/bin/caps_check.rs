@@ -1,6 +1,6 @@
 //! U0 契约层 / 落盘层的**构造校验工具**（不是单元测试，不参与 `cargo test`）。
 //!
-//! 用法：`cargo run -p cute_agent_group --bin caps_check -- <一个空目录>`
+//! 用法：`cargo run -p panel_agent_group --bin caps_check -- <一个空目录>`
 //!
 //! 为什么要有它：本仓纪律是「不写、不跑、不改、不适配 `cargo test`」，
 //! 但契约与落盘的不变量又不能只靠"看着对"就算过。所以这里把每条死规矩都真跑一遍：
@@ -15,25 +15,25 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use cute_agent_group::contract::{
+use panel_agent_group::contract::{
     AgentId, Group, GroupId, Membership, NewRole, ROLE_COLORS, Role, RoleColor, RoleId, SeatBoard,
     Task, TaskBoard, TaskId, TaskStatus, color_for_identity, identity_key,
 };
-use cute_agent_group::error::ContractError;
-use cute_agent_group::groups_file::{
+use panel_agent_group::error::ContractError;
+use panel_agent_group::groups_file::{
     group_filename, load_groups_dir, parse_group_file, render_group_file, slugify as group_slugify,
     write_group_file,
 };
-use cute_agent_group::persona::{
+use panel_agent_group::persona::{
     ChildLaunchKind, ChildRoleDecision, Persona, PersonaChannel, apply, decide_child_role,
     persona_body, resolve_agent_addresses,
 };
-use cute_agent_group::roles_file::{
+use panel_agent_group::roles_file::{
     load_roles_dir, palette_names, parse_role_file, render_role_file, role_filename, slugify,
     write_role_file,
 };
-use cute_agent_group::storage::{ArchiveRoot, Load, Store};
-use cute_agent_group::tasks_file::{
+use panel_agent_group::storage::{ArchiveRoot, Load, Store};
+use panel_agent_group::tasks_file::{
     load_tasks_dir, parse_task_file, render_task_file, task_filename, write_task_file,
 };
 
@@ -41,7 +41,7 @@ use cute_agent_group::tasks_file::{
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 struct RolesFile {
     v: u32,
-    roles: BTreeMap<RoleId, cute_agent_group::Role>,
+    roles: BTreeMap<RoleId, panel_agent_group::Role>,
 }
 
 /// 群档形状。

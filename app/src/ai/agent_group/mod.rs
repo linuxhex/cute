@@ -3,7 +3,7 @@
 //! 这里刻意只做两件**没有 UI 也能成立**的事：
 //!
 //! 1. **装载角色**：角色来自 `data_dir()/agent_group/roles/*.md`（载体与解析在
-//!    `cute_agent_group::roles_file`，契约校验在 `cute_agent_group::contract`）。
+//!    `panel_agent_group::roles_file`，契约校验在 `panel_agent_group::contract`）。
 //!    文件形态就是生产者——不用先做角色管理 UI，也就不会出现「UI 上有字段但没人能写」
 //!    那类空转（本仓最贵的一次方法论错误就是这么来的）。
 //! 2. **判定注入方式**：同一个 persona 在不同 harness 上的可达性差别很大，判定必须
@@ -18,7 +18,7 @@ pub(crate) mod persona;
 
 use std::path::{Path, PathBuf};
 
-use cute_agent_group::{Role, Task, TaskId, TaskStatus};
+use panel_agent_group::{Role, Task, TaskId, TaskStatus};
 
 /// 角色定义目录：`<data_dir>/agent_group/roles`。
 pub(crate) fn roles_dir() -> PathBuf {
@@ -48,7 +48,7 @@ pub(crate) fn tasks_dir() -> PathBuf {
 
 /// 一次按名字查群的结果。三种都要能给出**可读的下一步**，不许只回 `None`。
 pub(crate) enum GroupLookup {
-    Found(cute_agent_group::Group),
+    Found(panel_agent_group::Group),
     /// 名字不在名单里——附带现有可选名字，用户能立刻看出是拼错了还是没建过。
     NotFound {
         available: Vec<String>,
@@ -62,7 +62,7 @@ pub(crate) enum GroupLookup {
 
 /// 按 `name` 精确查群。
 pub(crate) fn lookup_group(name: &str) -> GroupLookup {
-    let outcome = cute_agent_group::groups_file::load_groups_dir(&groups_dir());
+    let outcome = panel_agent_group::groups_file::load_groups_dir(&groups_dir());
     if let Some(group) = outcome.groups.iter().find(|g| g.display_name == name) {
         return GroupLookup::Found(group.clone());
     }
@@ -101,7 +101,7 @@ pub(crate) enum RoleLookup {
 
 /// 按 `name` 精确查角色。
 pub(crate) fn lookup_role(name: &str) -> RoleLookup {
-    let outcome = cute_agent_group::roles_file::load_roles_dir(&roles_dir());
+    let outcome = panel_agent_group::roles_file::load_roles_dir(&roles_dir());
     if let Some(role) = outcome.roles.iter().find(|role| role.name == name) {
         return RoleLookup::Found(role.clone());
     }
@@ -143,13 +143,13 @@ impl std::fmt::Display for DispatchError {
 
 /// 新建任务并落盘（status 由调用方显式给——状态不从依赖边反推）。
 pub(crate) fn dispatch_create(task: &Task) -> Result<PathBuf, DispatchError> {
-    cute_agent_group::tasks_file::write_task_file(&tasks_dir(), task)
+    panel_agent_group::tasks_file::write_task_file(&tasks_dir(), task)
         .map_err(|e| DispatchError::Carrier(e.reason))
 }
 
 /// 删任务档：只认 frontmatter `id`（文件名 `<slug>--<id8>` 不是主键），
 /// 同名多档全部删除；返回删掉的档数。悬空依赖边不用这里管——
-/// 加载侧 [`cute_agent_group::tasks_file::reconcile_edges`] 整表兜底。
+/// 加载侧 [`panel_agent_group::tasks_file::reconcile_edges`] 整表兜底。
 pub(crate) fn dispatch_delete(task_id: &TaskId) -> Result<usize, DispatchError> {
     let dir = tasks_dir();
     let entries = match std::fs::read_dir(&dir) {
@@ -170,7 +170,7 @@ pub(crate) fn dispatch_delete(task_id: &TaskId) -> Result<usize, DispatchError> 
         let Ok(text) = std::fs::read_to_string(&path) else {
             continue; // 不可读档由加载侧计错，这里不冒充它的 id
         };
-        let Ok(task) = cute_agent_group::tasks_file::parse_task_file(&path, &text) else {
+        let Ok(task) = panel_agent_group::tasks_file::parse_task_file(&path, &text) else {
             continue;
         };
         if task.id == *task_id {
@@ -201,15 +201,15 @@ pub(crate) fn dispatch_set_status(
     let path = find_task_path(&dir, task_id).ok_or(DispatchError::UnknownTask)?;
     let text = std::fs::read_to_string(&path)
         .map_err(|e| DispatchError::Carrier(format!("读取失败：{e}")))?;
-    let mut task = cute_agent_group::tasks_file::parse_task_file(&path, &text)
+    let mut task = panel_agent_group::tasks_file::parse_task_file(&path, &text)
         .map_err(|e| DispatchError::Carrier(e.reason))?;
     task.set_status(status);
-    cute_agent_group::tasks_file::write_task_file(&dir, &task)
+    panel_agent_group::tasks_file::write_task_file(&dir, &task)
         .map_err(|e| DispatchError::Carrier(e.reason))?;
     // 写后自证：新档必须能按同一 id 解析回来且状态一致。
     let written = std::fs::read_to_string(&path)
         .ok()
-        .and_then(|t| cute_agent_group::tasks_file::parse_task_file(&path, &t).ok());
+        .and_then(|t| panel_agent_group::tasks_file::parse_task_file(&path, &t).ok());
     match written {
         Some(t) if t.status == status && t.id == task.id => Ok(()),
         Some(_) => Err(DispatchError::Carrier("回读状态与写入不一致".to_owned())),
@@ -227,7 +227,7 @@ fn find_task_path(dir: &Path, task_id: &TaskId) -> Option<PathBuf> {
         let Ok(text) = std::fs::read_to_string(&path) else {
             continue;
         };
-        if let Ok(task) = cute_agent_group::tasks_file::parse_task_file(&path, &text) {
+        if let Ok(task) = panel_agent_group::tasks_file::parse_task_file(&path, &text) {
             if task.id == *task_id {
                 return Some(path);
             }
@@ -244,7 +244,7 @@ pub(crate) fn dispatch_add_dependency(
     blocker: &TaskId,
 ) -> Result<(), DispatchError> {
     let dir = tasks_dir();
-    let outcome = cute_agent_group::tasks_file::load_tasks_dir(&dir);
+    let outcome = panel_agent_group::tasks_file::load_tasks_dir(&dir);
     let mut board = outcome.board;
     board
         .add_dependency(blocked, blocker)
@@ -254,11 +254,11 @@ pub(crate) fn dispatch_add_dependency(
             .get(id)
             .ok_or_else(|| DispatchError::Carrier(format!("回读缺任务 {id}")))?
             .clone();
-        cute_agent_group::tasks_file::write_task_file(&dir, &task)
+        panel_agent_group::tasks_file::write_task_file(&dir, &task)
             .map_err(|e| DispatchError::Carrier(e.reason))?;
     }
     // 写后整表重读自证：边必须从载体里重新长出来，不靠内存态冒充。
-    let after = cute_agent_group::tasks_file::load_tasks_dir(&dir).board;
+    let after = panel_agent_group::tasks_file::load_tasks_dir(&dir).board;
     let ok = after
         .get(blocked)
         .is_some_and(|t| t.blocked_by.contains(blocker))
@@ -278,17 +278,17 @@ pub(crate) fn dispatch_remove_dependency(
     blocker: &TaskId,
 ) -> Result<(), DispatchError> {
     let dir = tasks_dir();
-    let outcome = cute_agent_group::tasks_file::load_tasks_dir(&dir);
+    let outcome = panel_agent_group::tasks_file::load_tasks_dir(&dir);
     let mut board = outcome.board;
     board.remove_dependency(blocked, blocker);
     for id in [blocked, blocker] {
         let Some(task) = board.get(id).cloned() else {
             continue;
         };
-        cute_agent_group::tasks_file::write_task_file(&dir, &task)
+        panel_agent_group::tasks_file::write_task_file(&dir, &task)
             .map_err(|e| DispatchError::Carrier(e.reason))?;
     }
-    let after = cute_agent_group::tasks_file::load_tasks_dir(&dir).board;
+    let after = panel_agent_group::tasks_file::load_tasks_dir(&dir).board;
     let gone = after
         .get(blocked)
         .is_none_or(|t| !t.blocked_by.contains(blocker))
@@ -314,12 +314,12 @@ pub(crate) fn dispatch_remove_dependency(
 /// 调用方据此失效缓存 + log。
 pub(crate) fn handle_session_event(
     agent_key: &str,
-    status: cute_agent_group::TaskStatus,
-    from: Option<cute_agent_group::TaskStatus>,
+    status: panel_agent_group::TaskStatus,
+    from: Option<panel_agent_group::TaskStatus>,
 ) -> Vec<String> {
     let dir = tasks_dir();
-    let outcome = cute_agent_group::tasks_file::load_tasks_dir(&dir);
-    let wanted = from.unwrap_or(cute_agent_group::TaskStatus::Pending);
+    let outcome = panel_agent_group::tasks_file::load_tasks_dir(&dir);
+    let wanted = from.unwrap_or(panel_agent_group::TaskStatus::Pending);
     let mut actions = Vec::new();
     for task in outcome.board.tasks.values() {
         if task.status != wanted {
@@ -335,7 +335,7 @@ pub(crate) fn handle_session_event(
         }
         let mut next = task.clone();
         next.set_status(status);
-        match cute_agent_group::tasks_file::write_task_file(&dir, &next) {
+        match panel_agent_group::tasks_file::write_task_file(&dir, &next) {
             Ok(_) => actions.push(format!("{} -> {:?}", task.id.as_str(), status)),
             Err(e) => {
                 log::warn!("派工状态落盘失败 {}：{}", task.id.as_str(), e.reason);

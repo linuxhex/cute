@@ -5512,7 +5512,7 @@ impl Workspace {
         // actionable 恒真、置灰从未命中，注释已按实测更正。保留逐候选判定只为防
         // Unknown 会话（to_serialized_name 空串）混进菜单造成静默失败（R-3）。
         let actionable =
-            |key: &str| cute_agent_group::contract::AgentId::try_from(key.to_string()).is_ok();
+            |key: &str| panel_agent_group::contract::AgentId::try_from(key.to_string()).is_ok();
         let mut items: Vec<MenuItem<WorkspaceAction>> = Vec::new();
         items.push(
             MenuItemFields::new(if is_pinned { "取消钉住" } else { "钉住" })

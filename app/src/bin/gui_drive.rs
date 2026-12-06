@@ -1669,7 +1669,7 @@ fn run_steps(
             lp_action(ctx, window_id, LeftAction::SubmitCreate);
             render_all(ctx, window_id, rep, "S6p rename render");
             let new_path = std::path::Path::new(path).parent().map(|dir| {
-                dir.join(cute_agent_group::roles_file::role_filename(
+                dir.join(panel_agent_group::roles_file::role_filename(
                     "gui驱动角色S6pd",
                     &rid,
                 ))
@@ -2562,7 +2562,7 @@ fn run_steps(
         // 拿到可见任务 id；折叠（取消选中）后探针为 None。测完删档，不留 residue。
         {
             use cute::gui_drive_probe as gp;
-            use cute_agent_group::contract::{GroupId, Task, TaskId};
+            use panel_agent_group::contract::{GroupId, Task, TaskId};
             let dir = cute::gui_drive_probe::tasks_dir_for_probe();
             let _ = std::fs::create_dir_all(&dir);
             let before: Vec<_> = std::fs::read_dir(&dir)
@@ -2587,8 +2587,8 @@ fn run_steps(
                 if let Some(b) = blocked_by {
                     task.blocked_by = vec![b.clone()];
                 }
-                let path = cute_agent_group::tasks_file::write_task_file(&dir, &task).ok()?;
-                let reread = cute_agent_group::tasks_file::load_tasks_dir(&dir);
+                let path = panel_agent_group::tasks_file::write_task_file(&dir, &task).ok()?;
+                let reread = panel_agent_group::tasks_file::load_tasks_dir(&dir);
                 log::info!(
                     "seed 任务 id={} path={} 含id={}",
                     task.id.as_str(),
@@ -2693,12 +2693,12 @@ fn run_steps(
                 let path = std::path::PathBuf::from(parts.next().unwrap_or_default());
                 gp::invalidate_roster(ctx, window_id);
                 render_all(ctx, window_id, rep, "S15c dispatch render");
-                let board = cute_agent_group::tasks_file::load_tasks_dir(&dir);
+                let board = panel_agent_group::tasks_file::load_tasks_dir(&dir);
                 let in_carrier = board
                     .board
                     .tasks
-                    .get(&cute_agent_group::TaskId::from_raw(&tid))
-                    .is_some_and(|t| t.status == cute_agent_group::TaskStatus::Pending);
+                    .get(&panel_agent_group::TaskId::from_raw(&tid))
+                    .is_some_and(|t| t.status == panel_agent_group::TaskStatus::Pending);
                 let gid7 = group_seed7
                     .as_ref()
                     .map(|(g, _)| g.clone())
@@ -2712,12 +2712,12 @@ fn run_steps(
                     .flatten()
                     .is_some_and(|(ids, _)| ids.contains(&tid));
                 let st_ok = gp::dispatch_probe(&format!("status:{tid}:in_progress")).is_ok();
-                let reread = cute_agent_group::tasks_file::load_tasks_dir(&dir);
+                let reread = panel_agent_group::tasks_file::load_tasks_dir(&dir);
                 let status_stuck = reread
                     .board
                     .tasks
-                    .get(&cute_agent_group::TaskId::from_raw(&tid))
-                    .is_some_and(|t| t.status == cute_agent_group::TaskStatus::InProgress);
+                    .get(&panel_agent_group::TaskId::from_raw(&tid))
+                    .is_some_and(|t| t.status == panel_agent_group::TaskStatus::InProgress);
                 let del_ok = gp::dispatch_probe(&format!("delete:{tid}")).is_ok();
                 let gone = !path.exists() && {
                     let md: Vec<_> = std::fs::read_dir(&dir)
@@ -2750,7 +2750,7 @@ fn run_steps(
         // in_progress/completed 落盘自证 → 无匹配事件零写入 → delete 收口零 residue。
         {
             use cute::gui_drive_probe as gp;
-            use cute_agent_group::{AgentId, GroupId, Task, TaskId, TaskStatus};
+            use panel_agent_group::{AgentId, GroupId, Task, TaskId, TaskStatus};
             let dir = gp::tasks_dir_for_probe();
             let _ = std::fs::create_dir_all(&dir);
             let mut task = Task::new(
@@ -2764,20 +2764,20 @@ fn run_steps(
             }
             let seeded = task
                 .as_mut()
-                .and_then(|t| cute_agent_group::tasks_file::write_task_file(&dir, t).ok())
+                .and_then(|t| panel_agent_group::tasks_file::write_task_file(&dir, t).ok())
                 .map(|path| (task.as_ref().expect("seeded").id.clone(), path));
             let outcome: Result<String, String> = match &seeded {
                 None => Err("seed 任务失败".to_owned()),
                 Some((tid, path)) => {
                     let dir = &dir;
                     let w1 = gp::handle_session_event_probe("claude", "in_progress");
-                    let st1 = cute_agent_group::tasks_file::load_tasks_dir(dir)
+                    let st1 = panel_agent_group::tasks_file::load_tasks_dir(dir)
                         .board
                         .tasks
                         .get(tid)
                         .is_some_and(|t| t.status == TaskStatus::InProgress);
                     let w2 = gp::handle_session_event_probe("claude", "completed");
-                    let st2 = cute_agent_group::tasks_file::load_tasks_dir(dir)
+                    let st2 = panel_agent_group::tasks_file::load_tasks_dir(dir)
                         .board
                         .tasks
                         .get(tid)
@@ -2818,7 +2818,7 @@ fn run_steps(
         // 落盘自证 → delete 收口零 residue。
         {
             use cute::gui_drive_probe as gp;
-            use cute_agent_group::{TaskId, TaskStatus};
+            use panel_agent_group::{TaskId, TaskStatus};
             let group_seed9 = gp::seed_group_on_disk("交互验收群T9x", "/tmp/probe-proj", &[]);
             let outcome = match &group_seed9 {
                 None => Err("seed 群失败".to_owned()),
@@ -2863,7 +2863,7 @@ fn run_steps(
                     )
                     .is_some();
                     let dir = gp::tasks_dir_for_probe();
-                    let stuck = cute_agent_group::tasks_file::load_tasks_dir(&dir)
+                    let stuck = panel_agent_group::tasks_file::load_tasks_dir(&dir)
                         .board
                         .tasks
                         .get(&TaskId::from_raw(&tid9))
@@ -2926,7 +2926,7 @@ fn run_steps(
                         && b3.unwrap_or(false) =>
                 {
                     // U22 判据：档案命中=Blue 下标；群键/档案缺失不取色（降级中性）。
-                    let blue = cute_agent_group::RoleColor::Blue.index() as u8;
+                    let blue = panel_agent_group::RoleColor::Blue.index() as u8;
                     if c1 == Some(blue) && c2.is_none() && c3.is_none() {
                         Ok(
                             "三态可区分、未绑定不画；身份色接页签（命中吃档案色、降级中性）"
@@ -3235,7 +3235,7 @@ fn run_steps(
                     window_id,
                     LeftAction::TaskStatusStep {
                         task_id: cc.to_owned(),
-                        next: cute_agent_group::TaskStatus::Pending,
+                        next: panel_agent_group::TaskStatus::Pending,
                     },
                 )
                 .is_some()

@@ -522,10 +522,10 @@ impl LeftPanelView {
                 };
                 let next = match status {
                     crate::terminal::cli_agent_sessions::CLIAgentSessionStatus::InProgress => {
-                        cute_agent_group::TaskStatus::InProgress
+                        panel_agent_group::TaskStatus::InProgress
                     }
                     crate::terminal::cli_agent_sessions::CLIAgentSessionStatus::Success => {
-                        cute_agent_group::TaskStatus::Completed
+                        panel_agent_group::TaskStatus::Completed
                     }
                     crate::terminal::cli_agent_sessions::CLIAgentSessionStatus::Blocked {
                         ..
@@ -534,10 +534,10 @@ impl LeftPanelView {
                     }
                 };
                 // 进行中收 pending；完成收当前进行中的那件（多工并行不误收最早的）。
-                let from = if next == cute_agent_group::TaskStatus::Completed {
-                    cute_agent_group::TaskStatus::InProgress
+                let from = if next == panel_agent_group::TaskStatus::Completed {
+                    panel_agent_group::TaskStatus::InProgress
                 } else {
-                    cute_agent_group::TaskStatus::Pending
+                    panel_agent_group::TaskStatus::Pending
                 };
                 let actions = crate::ai::agent_group::handle_session_event(
                     &agent.to_serialized_name(),
@@ -984,14 +984,14 @@ impl LeftPanelView {
         let _ = app;
         let roles = crate::ai::agent_group::roles_dir();
         let groups = crate::ai::agent_group::groups_dir();
-        let roles_outcome = cute_agent_group::roles_file::load_roles_dir(&roles);
+        let roles_outcome = panel_agent_group::roles_file::load_roles_dir(&roles);
         for error in &roles_outcome.errors {
             log::warn!("角色文件未加载 {}：{}", error.path.display(), error.reason);
         }
         if !roles_outcome.errors.is_empty() {
             log::warn!("角色名单：{}", roles_outcome.summary());
         }
-        let groups_outcome = cute_agent_group::groups_file::load_groups_dir(&groups);
+        let groups_outcome = panel_agent_group::groups_file::load_groups_dir(&groups);
         for error in &groups_outcome.errors {
             log::warn!("群文件未加载 {}：{}", error.path.display(), error.reason);
         }
@@ -1292,7 +1292,7 @@ impl LeftPanelView {
             let cache = cache.as_ref().expect("fresh=false 必有缓存");
             return (cache.board.clone(), cache.errors.clone());
         }
-        let outcome = cute_agent_group::tasks_file::load_tasks_dir(&dir);
+        let outcome = panel_agent_group::tasks_file::load_tasks_dir(&dir);
         for error in &outcome.errors {
             let path = error.path.display().to_string();
             log::warn!(
@@ -1353,7 +1353,7 @@ impl LeftPanelView {
         let group_id = self.selected_group_id()?;
         let (board, errors) = self.tasks_cached();
         let ids = board
-            .tasks_in_group(&cute_agent_group::GroupId::from_raw(&group_id))
+            .tasks_in_group(&panel_agent_group::GroupId::from_raw(&group_id))
             .into_iter()
             .map(|t| t.id.as_str().to_owned())
             .collect();
@@ -1395,14 +1395,14 @@ impl LeftPanelView {
         }
         // 步进钮占位在展开钮之前：按「标题\n步进词」最浅元素即步进钮所在行层。
         let step_word = match board
-            .tasks_in_group(&cute_agent_group::GroupId::from_raw(group_id))
+            .tasks_in_group(&panel_agent_group::GroupId::from_raw(group_id))
             .iter()
             .find(|t| t.title == task_title)
             .map(|t| t.status)
         {
-            Some(cute_agent_group::TaskStatus::Pending) => "推进",
-            Some(cute_agent_group::TaskStatus::InProgress) => "完成",
-            Some(cute_agent_group::TaskStatus::Completed) => "重开",
+            Some(panel_agent_group::TaskStatus::Pending) => "推进",
+            Some(panel_agent_group::TaskStatus::InProgress) => "完成",
+            Some(panel_agent_group::TaskStatus::Completed) => "重开",
             _ => return (true, None),
         };
         let step_needle = format!("{task_title}\n{step_word}");
@@ -1664,7 +1664,7 @@ impl LeftPanelView {
                 persona.trim().chars().count()
             );
             let dir = crate::ai::agent_group::roles_dir();
-            let outcome = cute_agent_group::roles_file::load_roles_dir(&dir);
+            let outcome = panel_agent_group::roles_file::load_roles_dir(&dir);
             let Some(mut role) = outcome.roles.into_iter().find(|r| r.id.as_str() == target) else {
                 log::warn!("改名角色被拒：角色目录里没有 id={target} 的档（或为坏档）");
                 *self.rename_prefill.borrow_mut() = None;
@@ -1674,7 +1674,7 @@ impl LeftPanelView {
             };
             // 改名分支内 role.id 仍是载体的 short id，slug 拼法与磁盘旧档一致。
             let old_filename =
-                cute_agent_group::roles_file::role_filename(&role.name, role.id.as_str());
+                panel_agent_group::roles_file::role_filename(&role.name, role.id.as_str());
             if let Err(e) = role.rename(name.trim()) {
                 log::warn!("改名角色契约校验失败：{e}");
                 ctx.notify();
@@ -1690,11 +1690,11 @@ impl LeftPanelView {
             }
             if !description.trim().is_empty() {
                 let len = description.trim().chars().count();
-                if len > cute_agent_group::contract::ROLE_DESCRIPTION_MAX {
+                if len > panel_agent_group::contract::ROLE_DESCRIPTION_MAX {
                     log::warn!(
                         "改描述跳过：{} 字超出上限 {}",
                         len,
-                        cute_agent_group::contract::ROLE_DESCRIPTION_MAX
+                        panel_agent_group::contract::ROLE_DESCRIPTION_MAX
                     );
                 } else {
                     role.description = description.trim().to_owned();
@@ -1711,7 +1711,7 @@ impl LeftPanelView {
             if let Some(color) = *self.role_color.borrow() {
                 role.set_color(color);
             }
-            match cute_agent_group::roles_file::write_role_file(&dir, &role) {
+            match panel_agent_group::roles_file::write_role_file(&dir, &role) {
                 Ok(path) => {
                     let old_path = dir.join(&old_filename);
                     if old_path != path {
@@ -1739,12 +1739,12 @@ impl LeftPanelView {
             let role_id = format!(
                 "{}::{}",
                 agent_key.unwrap_or("custom"),
-                cute_agent_group::contract::RoleId::generate().as_str()
+                panel_agent_group::contract::RoleId::generate().as_str()
             );
             color_for_identity(agent_key.unwrap_or("custom"), Some(&role_id))
         });
         let magpie_route = self.role_magpie_route.borrow().clone();
-        match Role::create(cute_agent_group::contract::NewRole {
+        match Role::create(panel_agent_group::contract::NewRole {
             name: name.trim().to_owned(),
             description: description.trim().to_owned(),
             persona: persona.trim().to_owned(),
@@ -1755,7 +1755,7 @@ impl LeftPanelView {
         }) {
             Ok(role) => {
                 let dir = crate::ai::agent_group::roles_dir();
-                match cute_agent_group::roles_file::write_role_file(&dir, &role) {
+                match panel_agent_group::roles_file::write_role_file(&dir, &role) {
                     Ok(path) => {
                         log::info!("已落盘角色 {}", path.display());
                         self.clear_role_fields(ctx);
@@ -1806,7 +1806,7 @@ impl LeftPanelView {
                 cwd.trim()
             );
             let dir = crate::ai::agent_group::groups_dir();
-            let outcome = cute_agent_group::groups_file::load_groups_dir(&dir);
+            let outcome = panel_agent_group::groups_file::load_groups_dir(&dir);
             let Some(mut group) = outcome.groups.into_iter().find(|g| g.id.as_str() == target)
             else {
                 log::warn!("改名群被拒：群目录里没有 id={target} 的档（或为坏档）");
@@ -1815,7 +1815,7 @@ impl LeftPanelView {
                 ctx.notify();
                 return;
             };
-            let old_filename = cute_agent_group::groups_file::group_filename(
+            let old_filename = panel_agent_group::groups_file::group_filename(
                 &group.display_name,
                 group.id.as_str(),
             );
@@ -1825,8 +1825,8 @@ impl LeftPanelView {
                 return;
             }
             group.cwd = cwd.trim().to_owned();
-            group.updated_at = cute_agent_group::contract::now_millis();
-            match cute_agent_group::groups_file::write_group_file(&dir, &group) {
+            group.updated_at = panel_agent_group::contract::now_millis();
+            match panel_agent_group::groups_file::write_group_file(&dir, &group) {
                 Ok(path) => {
                     let old_path = dir.join(&old_filename);
                     if old_path != path {
@@ -1876,7 +1876,7 @@ impl LeftPanelView {
             Ok(mut group) => {
                 let mut rejected = 0usize;
                 for agent in checked {
-                    match cute_agent_group::contract::AgentId::build(agent) {
+                    match panel_agent_group::contract::AgentId::build(agent) {
                         Ok(id) => {
                             if group.add_member(id).is_err() {
                                 rejected += 1;
@@ -1889,7 +1889,7 @@ impl LeftPanelView {
                     log::warn!("新建群：{} 个成员因超出上限/非法被跳过", rejected);
                 }
                 let dir = crate::ai::agent_group::groups_dir();
-                match cute_agent_group::groups_file::write_group_file(&dir, &group) {
+                match panel_agent_group::groups_file::write_group_file(&dir, &group) {
                     Ok(path) => {
                         log::info!("已落盘群 {}", path.display());
                         self.clear_group_fields(ctx);
@@ -1934,7 +1934,7 @@ impl LeftPanelView {
         if self.role_color.borrow().is_none() {
             let idx = {
                 use rand::Rng;
-                rand::thread_rng().gen_range(0..cute_agent_group::contract::ROLE_COLORS.len())
+                rand::thread_rng().gen_range(0..panel_agent_group::contract::ROLE_COLORS.len())
             };
             *self.role_color.borrow_mut() = Some(RoleColor::from_index(idx));
         }
@@ -2526,7 +2526,7 @@ impl LeftPanelView {
 
     /// 任务卡状态步进（U9）：dispatch_set_status 真写路径，成功失效缓存、失败 warn 可见。
     fn task_status_step(&mut self, task_id: &str, next: TaskStatus, ctx: &mut ViewContext<Self>) {
-        let id = match cute_agent_group::TaskId::build(task_id.to_string()) {
+        let id = match panel_agent_group::TaskId::build(task_id.to_string()) {
             Ok(id) => id,
             Err(e) => {
                 log::warn!("任务状态钮被拒（非法 id）：{e}");
@@ -2570,8 +2570,8 @@ impl LeftPanelView {
     /// U12：详情区「挡住」钮——真写路径 dispatch_add_dependency，成功失效缓存、失败 warn 可见。
     fn task_link_block(&mut self, blocker: &str, blocked: &str, ctx: &mut ViewContext<Self>) {
         let (Ok(b1), Ok(b2)) = (
-            cute_agent_group::TaskId::build(blocker.to_string()),
-            cute_agent_group::TaskId::build(blocked.to_string()),
+            panel_agent_group::TaskId::build(blocker.to_string()),
+            panel_agent_group::TaskId::build(blocked.to_string()),
         ) else {
             log::warn!("依赖边被拒（非法 id）");
             return;
@@ -2589,8 +2589,8 @@ impl LeftPanelView {
     /// U12：解除一条依赖边（两面一起删 + 整表回读自证）。
     fn task_unlink_block(&mut self, blocker: &str, blocked: &str, ctx: &mut ViewContext<Self>) {
         let (Ok(b1), Ok(b2)) = (
-            cute_agent_group::TaskId::build(blocker.to_string()),
-            cute_agent_group::TaskId::build(blocked.to_string()),
+            panel_agent_group::TaskId::build(blocker.to_string()),
+            panel_agent_group::TaskId::build(blocked.to_string()),
         ) else {
             log::warn!("解除依赖被拒（非法 id）");
             return;
@@ -2691,9 +2691,9 @@ impl LeftPanelView {
             ctx.notify();
             return;
         }
-        let task = match cute_agent_group::GroupId::build(group_id.clone())
+        let task = match panel_agent_group::GroupId::build(group_id.clone())
             .ok()
-            .and_then(|gid| cute_agent_group::Task::new(title.trim(), "", Some(gid)).ok())
+            .and_then(|gid| panel_agent_group::Task::new(title.trim(), "", Some(gid)).ok())
         {
             Some(task) => task,
             None => {
@@ -2793,7 +2793,7 @@ impl LeftPanelView {
             .and_then(|c| c.roles.iter().find(|r| r.id.as_str() == role_id).cloned())
             .or_else(|| {
                 let dir = crate::ai::agent_group::roles_dir();
-                cute_agent_group::roles_file::load_roles_dir(&dir)
+                panel_agent_group::roles_file::load_roles_dir(&dir)
                     .roles
                     .into_iter()
                     .find(|r| r.id.as_str() == role_id)
@@ -2958,14 +2958,14 @@ impl LeftPanelView {
     /// 文件名（缓存快照可能过期，按旧名删会留幽灵档）；坏档拒绝时如实中止。
     fn delete_group(&mut self, group_id: &str, ctx: &mut ViewContext<Self>) {
         let dir = crate::ai::agent_group::groups_dir();
-        let outcome = cute_agent_group::groups_file::load_groups_dir(&dir);
+        let outcome = panel_agent_group::groups_file::load_groups_dir(&dir);
         let Some(group) = outcome.groups.iter().find(|g| g.id.as_str() == group_id) else {
             log::warn!("删除群被拒：群目录里没有 id={group_id} 的群（或为坏档）");
             ctx.notify();
             return;
         };
         let filename =
-            cute_agent_group::groups_file::group_filename(&group.display_name, group.id.as_str());
+            panel_agent_group::groups_file::group_filename(&group.display_name, group.id.as_str());
         let path = dir.join(&filename);
         match std::fs::remove_file(&path).map_err(|e| e.to_string()) {
             Ok(()) => {
@@ -2985,7 +2985,7 @@ impl LeftPanelView {
     /// 群走单页表单（成员勾选清空——改名不动成员，成员管理是独立动作）。
     fn open_rename(&mut self, id: &str, ctx: &mut ViewContext<Self>) {
         let dir_roles = crate::ai::agent_group::roles_dir();
-        let loaded = cute_agent_group::roles_file::load_roles_dir(&dir_roles);
+        let loaded = panel_agent_group::roles_file::load_roles_dir(&dir_roles);
         if let Some(role) = loaded.roles.into_iter().find(|r| r.id.as_str() == id) {
             *self.rename_target.borrow_mut() = Some(id.to_string());
             *self.rename_prefill.borrow_mut() = Some(role.name.clone());
@@ -3007,7 +3007,7 @@ impl LeftPanelView {
             return;
         }
         let dir_groups = crate::ai::agent_group::groups_dir();
-        if let Some(group) = cute_agent_group::groups_file::load_groups_dir(&dir_groups)
+        if let Some(group) = panel_agent_group::groups_file::load_groups_dir(&dir_groups)
             .groups
             .into_iter()
             .find(|g| g.id.as_str() == id)
@@ -3038,7 +3038,7 @@ impl LeftPanelView {
         ctx: &mut ViewContext<Self>,
     ) {
         let dir_roles = crate::ai::agent_group::roles_dir();
-        let loaded = cute_agent_group::roles_file::load_roles_dir(&dir_roles);
+        let loaded = panel_agent_group::roles_file::load_roles_dir(&dir_roles);
         let Some(mut role) = loaded.roles.into_iter().find(|r| r.id.as_str() == role_id) else {
             log::warn!("设置会话名称被拒：名单载体里没有 id={role_id} 的角色");
             ctx.notify();
@@ -3047,7 +3047,7 @@ impl LeftPanelView {
         // 设置或清除 session_name
         role.session_name = session_name.filter(|v| !v.trim().is_empty());
         // 原子写回磁盘
-        match cute_agent_group::roles_file::write_role_file(&dir_roles, &role) {
+        match panel_agent_group::roles_file::write_role_file(&dir_roles, &role) {
             Ok(path) => {
                 log::info!(
                     "已更新角色「{}」的会话名称为 {:?} → {}",
@@ -3091,7 +3091,7 @@ impl LeftPanelView {
         ctx: &mut ViewContext<Self>,
     ) {
         let dir = crate::ai::agent_group::groups_dir();
-        let outcome = cute_agent_group::groups_file::load_groups_dir(&dir);
+        let outcome = panel_agent_group::groups_file::load_groups_dir(&dir);
         let Some(mut group) = outcome
             .groups
             .into_iter()
@@ -3102,10 +3102,10 @@ impl LeftPanelView {
             return;
         };
         if let Some(key) = add {
-            match cute_agent_group::contract::AgentId::build(key) {
+            match panel_agent_group::contract::AgentId::build(key) {
                 Ok(id) => match group.add_member(id) {
-                    Ok(cute_agent_group::contract::Membership::Added) => {}
-                    Ok(cute_agent_group::contract::Membership::Already) => {
+                    Ok(panel_agent_group::contract::Membership::Added) => {}
+                    Ok(panel_agent_group::contract::Membership::Already) => {
                         log::info!("群「{}」已含成员 {key}，未重复添加", group.display_name);
                         ctx.notify();
                         return;
@@ -3124,7 +3124,7 @@ impl LeftPanelView {
             }
         }
         if let Some(key) = remove {
-            match cute_agent_group::contract::AgentId::build(key) {
+            match panel_agent_group::contract::AgentId::build(key) {
                 Ok(id) => {
                     if group.remove_member(&id).is_err() {
                         log::info!("群「{}」没有成员 {key}，无需移出", group.display_name);
@@ -3139,7 +3139,7 @@ impl LeftPanelView {
                 }
             }
         }
-        match cute_agent_group::groups_file::write_group_file(&dir, &group) {
+        match panel_agent_group::groups_file::write_group_file(&dir, &group) {
             Ok(path) => {
                 log::info!("群成员变更已落盘 {}", path.display());
                 self.invalidate_roster_cache(ctx);
@@ -3159,7 +3159,7 @@ impl LeftPanelView {
         app: &panelui::AppContext,
     ) -> Option<(Vec<String>, Vec<String>)> {
         let dir = crate::ai::agent_group::groups_dir();
-        let outcome = cute_agent_group::groups_file::load_groups_dir(&dir);
+        let outcome = panel_agent_group::groups_file::load_groups_dir(&dir);
         let group = outcome.groups.iter().find(|g| g.id.as_str() == group_id)?;
         let members: Vec<String> = group
             .members
@@ -3189,9 +3189,9 @@ impl LeftPanelView {
     /// 删档链（panel removeSeat/removeGroup 的载体等价）：按 id 现读磁盘真值定位
     /// `--{id8}.md` 档并删除，成功即失效名单缓存。找不到如实报 false，不静默造档。
     pub fn delete_row(&mut self, id: &str, ctx: &mut ViewContext<Self>) {
-        use cute_agent_group::roles_file::role_filename;
+        use panel_agent_group::roles_file::role_filename;
         let roles_dir = crate::ai::agent_group::roles_dir();
-        let loaded = cute_agent_group::roles_file::load_roles_dir(&roles_dir);
+        let loaded = panel_agent_group::roles_file::load_roles_dir(&roles_dir);
         if let Some(role) = loaded.roles.into_iter().find(|r| r.id.as_str() == id) {
             let path = roles_dir.join(role_filename(&role.name, role.id.as_str()));
             let existed = path.exists();
@@ -3711,13 +3711,13 @@ fn render_group_tasks(
     let theme = appearance.theme();
     let font = appearance.ui_font_family();
     let mut tasks: Vec<_> = board
-        .tasks_in_group(&cute_agent_group::GroupId::from_raw(group_id))
+        .tasks_in_group(&panel_agent_group::GroupId::from_raw(group_id))
         .into_iter()
         .cloned()
         .collect();
     // 未完成在前、同级按标题稳定序（BTreeMap 原序不表达优先级）。
     tasks.sort_by(|a, b| {
-        let rank = |t: &cute_agent_group::Task| match t.status {
+        let rank = |t: &panel_agent_group::Task| match t.status {
             TaskStatus::InProgress => 0,
             TaskStatus::Blocked => 1,
             TaskStatus::Pending => 2,
@@ -4239,8 +4239,8 @@ fn ghost_seal_path(color: RoleColor) -> &'static str {
 /// panel `faceFor` 未命中固定配色时的回落散列：`BLOB_HUES[hash % 8]` → 幽灵档。
 /// 名单顺序与 `contract::ROLE_COLORS` / panel `BLOB_HUES` 一致，两边才不会落异色。
 fn ghost_seal_for_identity(agent_id: &str, role_id: Option<&str>) -> &'static str {
-    let key = cute_agent_group::contract::identity_key(agent_id, role_id);
-    let hue = RoleColor::from_index(cute_agent_group::contract::fnv1a(&key) as usize);
+    let key = panel_agent_group::contract::identity_key(agent_id, role_id);
+    let hue = RoleColor::from_index(panel_agent_group::contract::fnv1a(&key) as usize);
     ghost_seal_path(hue)
 }
 
@@ -5294,7 +5294,7 @@ impl LeftPanelView {
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
             .with_spacing(8.)
             .with_main_axis_size(MainAxisSize::Min);
-        for (idx, color) in cute_agent_group::contract::ROLE_COLORS.iter().enumerate() {
+        for (idx, color) in panel_agent_group::contract::ROLE_COLORS.iter().enumerate() {
             let dot_state = MouseStateHandle::default();
             let picked = current_color == Some(*color);
             let index = idx as u8;

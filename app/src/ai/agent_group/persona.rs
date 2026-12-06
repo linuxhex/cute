@@ -1,5 +1,5 @@
 //! persona 注入的 **harness 映射表**（与拼装语义分离；拼装语义在
-//! `cute_agent_group::persona`，那边可以被构造校验真跑到）。
+//! `panel_agent_group::persona`，那边可以被构造校验真跑到）。
 //!
 //! 为什么要单点：cute 有两条起会话的路径（`agent_sdk::driver::prepare_harness` 与
 //! `pane_group::pane::local_harness_launch`），各家 harness 的参数通道又各不相同——
@@ -14,12 +14,12 @@
 //! - **降级必须可见**。走正文前置时提示里写清注入方式（见 `Persona::notice`），不冒充 system prompt。
 //! - **完全不可注入时报错退出**，不静默丢掉 `--role`。
 
-use cute_agent_group::persona::{Persona, PersonaChannel};
+use panel_agent_group::persona::{Persona, PersonaChannel};
 use panel_cli::agent::Harness;
 
 use super::{lookup_role, RoleLookup};
 
-pub(crate) use cute_agent_group::persona::apply;
+pub(crate) use panel_agent_group::persona::apply;
 
 /// harness → 注入通道。**这张表是全仓唯一的一份。**
 pub(crate) fn channel_for(harness: Harness) -> PersonaChannel {

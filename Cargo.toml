@@ -66,6 +66,7 @@ vim = { path = "crates/vim" }
 virtual-fs = { path = "crates/virtual_fs" }
 panel = { path = "app" }
 panel_assets = { path = "crates/panel_assets" }
+panel_agent_group = { path = "crates/panel_agent_group" }
 panel_cli = { path = "crates/panel_cli" }
 panel_completer = { path = "crates/panel_completer" }
 panel_js = { path = "crates/panel_js" }

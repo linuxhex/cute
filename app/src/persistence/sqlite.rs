@@ -3496,9 +3496,9 @@ fn sync_object_actions(
 /// 这里可以自然升级为「内存真源 → 写回」。
 fn sync_agent_groups() -> Result<()> {
     let dir = agent_group::groups_dir();
-    let outcome = cute_agent_group::groups_file::load_groups_dir(&dir);
+    let outcome = panel_agent_group::groups_file::load_groups_dir(&dir);
     for group in &outcome.groups {
-        if let Err(e) = cute_agent_group::groups_file::write_group_file(&dir, group) {
+        if let Err(e) = panel_agent_group::groups_file::write_group_file(&dir, group) {
             log::warn!(
                 "sync_agent_groups: 写回群档失败 {} — {}",
                 group.display_name,

@@ -208,6 +208,7 @@ vte.workspace = true
 walkdir.workspace = true
 panel-workflows.workspace = true
 panel_assets.workspace = true
+panel_agent_group.workspace = true
 panel_completer.workspace = true
 panel_cli.workspace = true
 panel_core.workspace = true

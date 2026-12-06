@@ -217,7 +217,7 @@ pub struct AgentDriverOptions {
     /// 注入方式（真 system prompt / 正文前置 / 不可注入）由
     /// [`crate::ai::agent_group::persona`] 单点判定，两条起会话的路径共用同一结论，
     /// 免得在两处各写一份 harness 规则而漂移。
-    pub persona: Option<cute_agent_group::persona::Persona>,
+    pub persona: Option<panel_agent_group::persona::Persona>,
 }
 
 /// `AgentDriver` is a model for driving an ambient Panel agent to completion.
@@ -244,7 +244,7 @@ pub struct AgentDriver {
     task_id: Option<AmbientAgentTaskId>,
 
     /// 角色注入正文与其可达方式；`None` = 这次运行没带 `--role`。
-    persona: Option<cute_agent_group::persona::Persona>,
+    persona: Option<panel_agent_group::persona::Persona>,
 
     /// Harness adapter for the running agent. This is only set if:
     /// - The harness has started successfully.
