@@ -14,6 +14,7 @@ use panelui::elements::{
     ParentOffsetBounds, ParentAnchor, OffsetPositioning, ChildAnchor,
 };
 use panel_agent_group::contract::{Role, Group, RoleColor, TaskStatus, TaskBoard};
+use panelui::fonts::{Properties, Weight};
 use panelui::platform::Cursor;
 use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use panelui::{
@@ -54,6 +55,7 @@ use crate::workspace::view::{
     OPEN_GLOBAL_SEARCH_BINDING_NAME, TOGGLE_PROJECT_EXPLORER_BINDING_NAME,
 };
 use crate::workspace::WorkspaceAction;
+use panelui::EntityId;
 
 #[derive(Clone, Debug)]
 pub enum LeftPanelAction {
