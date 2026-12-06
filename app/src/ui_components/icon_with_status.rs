@@ -268,13 +268,13 @@ pub(crate) fn render_icon_with_status_dimmed(
 /// 一份一模一样的 match，两份一旦漂移就会出现「同一个 agent 在不同面板上是不同的脸」；
 /// 这里收成一处，两个入口只剩回落策略不同。
 /// 头像 / 预制元素没有单字形可取，返回 `None`，由调用方各自决定回落。
-fn brand_glyph(variant: &IconWithStatusVariant) -> Option<CuteIcon> {
+fn brand_glyph(variant: &IconWithStatusVariant) -> Option<PanelIcon> {
     match variant {
         IconWithStatusVariant::Neutral { icon, .. } => Some(*icon),
         IconWithStatusVariant::OzAgent { is_ambient, .. } => Some(if *is_ambient {
-            CuteIcon::OzCloud
+            PanelIcon::OzCloud
         } else {
-            CuteIcon::Oz
+            PanelIcon::Oz
         }),
         IconWithStatusVariant::CLIAgent { agent, .. } => agent.icon(),
         IconWithStatusVariant::CustomAvatar { .. }
@@ -483,7 +483,7 @@ pub(crate) fn render_icon_with_status_with_animation(
 /// 且对表外 agent 直接 `unreachable!()`。
 fn render_full_color_cli_agent_icon(agent: CLIAgent, total_size: f32) -> Box<dyn Element> {
     // 调用方已用 `agent.icon().is_some()` 把关；这层回落只为绝对不走 panic 分支。
-    let icon = agent.icon().unwrap_or(CuteIcon::Terminal);
+    let icon = agent.icon().unwrap_or(PanelIcon::Terminal);
     let path: &'static str = icon.into();
     ConstrainedBox::new(Image::new(AssetSource::Bundled { path }, CacheOption::BySize).finish())
         .with_width(total_size)

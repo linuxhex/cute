@@ -12,6 +12,8 @@ use panelui::elements::{
     ClippedScrollable, ClippedScrollStateHandle, DraggableState, Hoverable, Dismiss, SavePosition,
     ScrollbarWidth, Align, Border, CornerRadius, Radius, Text,
     ParentOffsetBounds, ParentAnchor, OffsetPositioning, ChildAnchor,
+    Fill, ForceWidthBox, Stack, Image, CacheOption,
+    Draggable, DropTarget, MouseState,
 };
 use panel_agent_group::contract::{Role, Group, RoleColor, TaskStatus, TaskBoard};
 use panelui::fonts::{Properties, Weight};
