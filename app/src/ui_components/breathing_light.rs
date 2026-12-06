@@ -10,12 +10,12 @@ use pathfinder_geometry::rect::RectF;
 use pathfinder_geometry::vector::vec2f;
 use pathfinder_geometry::vector::Vector2F;
 
-use cuteui::elements::{
+use panelui::elements::{
     Container, CornerRadius, CrossAxisAlignment, Element, Flex, ParentElement, Point, Radius, Text,
 };
 use crate::themes::theme::Fill as ThemeFill;
-use cuteui::event::DispatchedEvent;
-use cuteui::{
+use panelui::event::DispatchedEvent;
+use panelui::{
     AfterLayoutContext, AppContext, EventContext, LayoutContext, PaintContext, SingletonEntity,
     SizeConstraint,
 };

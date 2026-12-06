@@ -7,8 +7,8 @@ use std::{
 };
 
 use ai::skills::{provider_rank, ParsedSkill};
-use cute_cli::skill::SkillSpec;
-use cute_util::local_or_remote_path::LocalOrRemotePath;
+use panel_cli::skill::SkillSpec;
+use panel_util::local_or_remote_path::LocalOrRemotePath;
 
 use crate::ai::cloud_environments::GithubRepo;
 

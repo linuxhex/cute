@@ -1,5 +1,5 @@
 use ai::agent::action_result::{AskUserQuestionAnswerItem, AskUserQuestionResult};
-use cuteui::{Entity, EntityId, ModelContext, SingletonEntity};
+use panelui::{Entity, EntityId, ModelContext, SingletonEntity};
 use futures::future::BoxFuture;
 use futures::FutureExt;
 

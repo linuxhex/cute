@@ -1,11 +1,11 @@
-use cute_core::ui::theme::Fill;
-use cuteui::elements::{Align, Container, CrossAxisAlignment, Dismiss, Flex, ParentElement, Stack};
-use cuteui::fonts::Weight;
-use cuteui::keymap::FixedBinding;
-use cuteui::platform::Cursor;
-use cuteui::ui_components::button::ButtonVariant;
-use cuteui::ui_components::components::{BorderStyle, Coords, UiComponent, UiComponentStyles};
-use cuteui::{AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext};
+use panel_core::ui::theme::Fill;
+use panelui::elements::{Align, Container, CrossAxisAlignment, Dismiss, Flex, ParentElement, Stack};
+use panelui::fonts::Weight;
+use panelui::keymap::FixedBinding;
+use panelui::platform::Cursor;
+use panelui::ui_components::button::ButtonVariant;
+use panelui::ui_components::components::{BorderStyle, Coords, UiComponent, UiComponentStyles};
+use panelui::{AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext};
 use pathfinder_geometry::vector::vec2f;
 
 use crate::appearance::Appearance;
@@ -13,7 +13,7 @@ use crate::ui_components::buttons;
 use crate::ui_components::dialog::{dialog_styles, Dialog};
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     app.register_fixed_bindings([
         FixedBinding::new(
@@ -45,7 +45,7 @@ pub enum SummarizationCancelDialogAction {
     Continue,
 }
 
-use cuteui::elements::MouseStateHandle;
+use panelui::elements::MouseStateHandle;
 
 #[derive(Default)]
 pub struct SummarizationCancelDialog {
@@ -63,7 +63,7 @@ impl View for SummarizationCancelDialog {
         "SummarizationCancelDialog"
     }
 
-    fn on_focus(&mut self, _focus_ctx: &cuteui::FocusContext, ctx: &mut ViewContext<Self>) {
+    fn on_focus(&mut self, _focus_ctx: &panelui::FocusContext, ctx: &mut ViewContext<Self>) {
         // Ensure this dialog takes focus away from the terminal editor
         ctx.focus_self();
     }
@@ -118,7 +118,7 @@ impl View for SummarizationCancelDialog {
             .finish();
 
         // Close header with Icon::X and ESC pill
-        let esc_keystroke = cuteui::keymap::Keystroke::parse("escape").expect("Valid keystroke");
+        let esc_keystroke = panelui::keymap::Keystroke::parse("escape").expect("Valid keystroke");
         let close_header = Flex::row()
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
             .with_children([
@@ -190,11 +190,11 @@ impl View for SummarizationCancelDialog {
         let mut stack = Stack::new();
         stack.add_positioned_child(
             dialog_dismiss,
-            cuteui::elements::OffsetPositioning::offset_from_parent(
+            panelui::elements::OffsetPositioning::offset_from_parent(
                 vec2f(0., 0.),
-                cuteui::elements::ParentOffsetBounds::WindowByPosition,
-                cuteui::elements::ParentAnchor::Center,
-                cuteui::elements::ChildAnchor::Center,
+                panelui::elements::ParentOffsetBounds::WindowByPosition,
+                panelui::elements::ParentAnchor::Center,
+                panelui::elements::ChildAnchor::Center,
             ),
         );
 

@@ -25,10 +25,10 @@ use std::thread::JoinHandle;
 use ai::project_context::model::ProjectRulePath;
 use ai::workspace::WorkspaceMetadata as CodeWorkspaceMetadata;
 use chrono::{DateTime, Local};
-use cute_core::command::ExitCode;
-use cute_graphql::scalars::time::ServerTimestamp;
-use cute_multi_agent_api as api;
-use cuteui::{AppContext, Entity, SingletonEntity};
+use panel_core::command::ExitCode;
+use panel_graphql::scalars::time::ServerTimestamp;
+use panel_multi_agent_api as api;
+use panelui::{AppContext, Entity, SingletonEntity};
 use instant::Instant;
 use lsp::supported_servers::LSPServerType;
 #[cfg(any(feature = "local_fs", feature = "integration_tests"))]

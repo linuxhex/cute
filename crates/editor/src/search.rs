@@ -4,9 +4,9 @@ use itertools::Itertools;
 use lazy_static::lazy_static;
 use pathfinder_color::ColorU;
 use string_offset::CharOffset;
-use cute_core::ui::theme::Fill;
-use cuteui::r#async::SpawnedFutureHandle;
-use cuteui::{Entity, ModelContext, ModelHandle};
+use panel_core::ui::theme::Fill;
+use panelui::r#async::SpawnedFutureHandle;
+use panelui::{Entity, ModelContext, ModelHandle};
 
 use crate::content::anchor::Anchor;
 use crate::content::buffer::{Buffer, BufferEvent};
@@ -271,7 +271,7 @@ impl Searcher {
     #[cfg(test)]
     pub fn search_finished(
         &self,
-        ctx: &mut cuteui::AppContext,
+        ctx: &mut panelui::AppContext,
     ) -> impl std::future::Future<Output = ()> + use<> {
         let maybe_search = self
             .search_handle

@@ -2,17 +2,17 @@ use std::fmt::Debug;
 use std::path::PathBuf;
 
 use ai::project_context::model::{ProjectContextModel, ProjectContextModelEvent};
-use cute_core::ui::appearance::{Appearance, AppearanceEvent};
-use cute_core::ui::theme::color::internal_colors;
-use cuteui::elements::{
+use panel_core::ui::appearance::{Appearance, AppearanceEvent};
+use panel_core::ui::theme::color::internal_colors;
+use panelui::elements::{
     Align, Border, ChildView, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment,
     Expanded, Flex, FormattedTextElement, HighlightedHyperlink, Hoverable, MainAxisAlignment,
     MainAxisSize, MouseStateHandle, ParentElement, Shrinkable,
 };
-use cuteui::platform::{Cursor, FilePickerConfiguration};
-use cuteui::ui_components::button::ButtonVariant;
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::{
+use panelui::platform::{Cursor, FilePickerConfiguration};
+use panelui::ui_components::button::ButtonVariant;
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::{
     AppContext, Element, Entity, FocusContext, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle,
 };
@@ -47,7 +47,7 @@ const SEARCH_PLACEHOLDER_TEXT: &str = "Search rules";
 const ZERO_STATE_TEXT: &str =
     "Add a rule above, or drop one at ~/.agents/AGENTS.md to apply it across every project.";
 const ZERO_STATE_TEXT_PROJECT: &str =
-    "Once you generate a CUTE.md rules file for a project, it will appear here.";
+    "Once you generate a PANEL.md rules file for a project, it will appear here.";
 
 const DISABLED_BANNER_TEXT: &str =
     "Your rules are disabled and won't be used as context in sessions. You can ";
@@ -93,7 +93,7 @@ struct CloudRuleRow {
 }
 
 /// A rule row backed by a file on disk — used for both project-scoped rules
-/// (e.g. `<repo>/CUTE.md`) and file-based global rules (e.g.
+/// (e.g. `<repo>/PANEL.md`) and file-based global rules (e.g.
 /// `~/.agents/AGENTS.md`). The render path is identical for both: a path label
 /// plus an "Open file" button.
 #[derive(Debug, Clone)]
@@ -441,7 +441,7 @@ impl RuleView {
             .with_child(
                 Container::new(
                     ConstrainedBox::new(
-                        cuteui::elements::Icon::new(
+                        panelui::elements::Icon::new(
                             Icon::BookOpen.into(),
                             appearance
                                 .theme()
@@ -544,13 +544,13 @@ impl RuleView {
             if is_selected {
                 container = container
                     .with_background(appearance.theme().surface_2())
-                    .with_corner_radius(CornerRadius::with_all(cuteui::elements::Radius::Pixels(
+                    .with_corner_radius(CornerRadius::with_all(panelui::elements::Radius::Pixels(
                         4.,
                     )));
             } else if state.is_hovered() {
                 container = container
                     .with_background(appearance.theme().surface_1())
-                    .with_corner_radius(CornerRadius::with_all(cuteui::elements::Radius::Pixels(
+                    .with_corner_radius(CornerRadius::with_all(panelui::elements::Radius::Pixels(
                         4.,
                     )));
             }
@@ -608,7 +608,7 @@ impl RuleView {
                     Container::new(
                         ConstrainedBox::new(
                             Icon::Info
-                                .to_cuteui_icon(
+                                .to_panelui_icon(
                                     appearance
                                         .theme()
                                         .sub_text_color(appearance.theme().background()),
@@ -626,7 +626,7 @@ impl RuleView {
                 .finish(),
         )
         .with_background(appearance.theme().accent_overlay())
-        .with_corner_radius(CornerRadius::with_all(cuteui::elements::Radius::Pixels(4.)))
+        .with_corner_radius(CornerRadius::with_all(panelui::elements::Radius::Pixels(4.)))
         .with_uniform_padding(style::BANNER_PADDING)
         .with_margin_bottom(style::ITEM_BOTTOM_MARGIN)
         .finish()
@@ -656,7 +656,7 @@ impl RuleView {
             return None;
         }
 
-        let item = ai_row.fact.to_cute_drive_item(appearance)?;
+        let item = ai_row.fact.to_panel_drive_item(appearance)?;
         let icon = item.sync_status_icon(
             false, // SyncQueue removed: cloud sync disabled
             ai_row.mouse_states.sync_status_icon.clone(),
@@ -721,7 +721,7 @@ impl RuleView {
         Some(
             Container::new(row.finish())
                 .with_background(internal_colors::neutral_1(appearance.theme()))
-                .with_corner_radius(CornerRadius::with_all(cuteui::elements::Radius::Pixels(4.)))
+                .with_corner_radius(CornerRadius::with_all(panelui::elements::Radius::Pixels(4.)))
                 .with_border(
                     Border::all(1.)
                         .with_border_color(internal_colors::neutral_2(appearance.theme())),
@@ -802,7 +802,7 @@ impl RuleView {
 
             Container::new(row.finish())
                 .with_background(bg_color)
-                .with_corner_radius(CornerRadius::with_all(cuteui::elements::Radius::Pixels(4.)))
+                .with_corner_radius(CornerRadius::with_all(panelui::elements::Radius::Pixels(4.)))
                 .with_border(
                     Border::all(1.)
                         .with_border_color(internal_colors::neutral_2(appearance.theme())),

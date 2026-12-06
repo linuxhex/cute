@@ -3,7 +3,7 @@ members = [
   "crates/*",
   "app",
 ]
-# vendor/ 下是本地 vendored 的第三方 crate（原 cute-dev git 源），
+# vendor/ 下是本地 vendored 的第三方 crate（原 panel-dev git 源），
 # 它们是独立 workspace 或外部 path 依赖，不纳入本项目 workspace 成员。
 exclude = ["vendor"]
 resolver = "2"
@@ -17,14 +17,14 @@ default-members = [
   "crates/graphql",
   "crates/markdown_parser",
   "crates/sum_tree",
-  "crates/cuteui",
-  "crates/cute_completer",
-  "crates/cute_terminal",
-  "crates/cute_util",
+  "crates/panelui",
+  "crates/panel_completer",
+  "crates/panel_terminal",
+  "crates/panel_util",
 ]
 
 [workspace.package]
-authors = ["Cute Team <dev@cute.dev>"]
+authors = ["Panel Team <dev@panel.dev>"]
 edition = "2021"
 license = "AGPL-3.0-only"
 publish = false
@@ -64,29 +64,29 @@ syntax_tree = { path = "crates/syntax_tree" }
 ui_components = { path = "crates/ui_components" }
 vim = { path = "crates/vim" }
 virtual-fs = { path = "crates/virtual_fs" }
-cute = { path = "app" }
-cute_assets = { path = "crates/cute_assets" }
-cute_cli = { path = "crates/cute_cli" }
-cute_completer = { path = "crates/cute_completer" }
-cute_js = { path = "crates/cute_js" }
-cute_core = { path = "crates/cute_core" }
-cute_editor = { path = "crates/editor" }
-cute_features = { path = "crates/cute_features" }
-cute_files = { path = "crates/cute_files" }
-cute_graphql = { path = "crates/graphql" }
-cute_graphql_schema = { path = "crates/cute_graphql_schema" }
-cute_isolation_platform = { path = "crates/isolation_platform" }
-cute_logging = { path = "crates/cute_logging" }
-cute_managed_secrets = { path = "crates/managed_secrets" }
-cute_ripgrep = { path = "crates/cute_ripgrep" }
-cute_search_core = { path = "crates/cute_search_core" }
-cute_server_client = { path = "crates/cute_server_client" }
-cute_terminal = { path = "crates/cute_terminal" }
-cute_util = { path = "crates/cute_util" }
-cute_web_event_bus = { path = "crates/cute_web_event_bus" }
-cuteui = { path = "crates/cuteui" }
-cuteui_core = { path = "crates/cuteui_core" }
-cuteui_extras = { path = "crates/cuteui_extras", default-features = false }
+panel = { path = "app" }
+panel_assets = { path = "crates/panel_assets" }
+panel_cli = { path = "crates/panel_cli" }
+panel_completer = { path = "crates/panel_completer" }
+panel_js = { path = "crates/panel_js" }
+panel_core = { path = "crates/panel_core" }
+panel_editor = { path = "crates/editor" }
+panel_features = { path = "crates/panel_features" }
+panel_files = { path = "crates/panel_files" }
+panel_graphql = { path = "crates/graphql" }
+panel_graphql_schema = { path = "crates/panel_graphql_schema" }
+panel_isolation_platform = { path = "crates/isolation_platform" }
+panel_logging = { path = "crates/panel_logging" }
+panel_managed_secrets = { path = "crates/managed_secrets" }
+panel_ripgrep = { path = "crates/panel_ripgrep" }
+panel_search_core = { path = "crates/panel_search_core" }
+panel_server_client = { path = "crates/panel_server_client" }
+panel_terminal = { path = "crates/panel_terminal" }
+panel_util = { path = "crates/panel_util" }
+panel_web_event_bus = { path = "crates/panel_web_event_bus" }
+panelui = { path = "crates/panelui" }
+panelui_core = { path = "crates/panelui_core" }
+panelui_extras = { path = "crates/panelui_extras", default-features = false }
 watcher = { path = "crates/watcher" }
 websocket = { path = "crates/websocket" }
 
@@ -290,8 +290,8 @@ vec1 = { version = "1.8.0", features = ["serde"] }
 version-compare = "0.1"
 vte = { path = "vendor/vte", default-features = false }
 walkdir = "2"
-cute-workflows = { path = "vendor/workflows/workflows", package = "cute-workflows" }
-cute_multi_agent_api = { path = "vendor/cute-proto-apis/apis/multi_agent/v1/gen/rust", package = "cute_multi_agent_api" }
+panel-workflows = { path = "vendor/workflows/workflows", package = "cute-workflows" }
+panel_multi_agent_api = { path = "vendor/panel-proto-apis/apis/multi_agent/v1/gen/rust", package = "panel_multi_agent_api" }
 wasm-bindgen = "0.2.89"
 wasm-bindgen-futures = "0.4.42"
 web-sys = { version = "0.3.69", features = [
@@ -332,7 +332,7 @@ dirs = "6.0.0"
 rayon = "1.10.0"
 sha2 = "0.10"
 shellexpand = "3.1.1"
-cute-command-signatures = { path = "crates/command-signatures-patch", default-features = false }
+panel-command-signatures = { path = "crates/command-signatures-patch", default-features = false }
 winit = { path = "vendor/winit" }
 x11rb = "0.13.0"
 mockito = "1.7.0"
@@ -390,7 +390,7 @@ split-debuginfo = "unpacked"
 
 [profile.dev.package]
 # Improve the performance of core terminal logic.
-cute_terminal.opt-level = 3
+panel_terminal.opt-level = 3
 # Minimize the runtime overhead of CPU profiling at the cost of a small
 # increase in compile time for this crate.
 backtrace.opt-level = 3

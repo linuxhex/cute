@@ -30,9 +30,9 @@
 |---|---|---|
 | `app/src/pane_group/pane/agent_group_view.rs` | 2526 | dispatch 重构 + UI 渲染 + 删补丁 |
 | `app/src/pane_group/pane/agent_group_model.rs` | 2538 | prompt 简化 + 消息路由辅助 |
-| `crates/cute_agent_group/src/lib.rs` | 2276 | 数据模型 + 消息路由 |
-| `crates/cute_agent_group/src/scaleout.rs` | 251 | **删除** |
-| `crates/cute_agent_group/src/blocker.rs` | 241 | **删除**（view 层 0 引用） |
+| `crates/panel_agent_group/src/lib.rs` | 2276 | 数据模型 + 消息路由 |
+| `crates/panel_agent_group/src/scaleout.rs` | 251 | **删除** |
+| `crates/panel_agent_group/src/blocker.rs` | 241 | **删除**（view 层 0 引用） |
 
 ### 1.4 要删除的补丁机制（27 处引用）
 
@@ -101,7 +101,7 @@ agent X 的上下文 =
 
 ## 三、数据结构变更
 
-### 3.1 GroupMessage 增加 channel（crates/cute_agent_group/src/lib.rs:162）
+### 3.1 GroupMessage 增加 channel（crates/panel_agent_group/src/lib.rs:162）
 
 ```rust
 /// 消息投递通道。
@@ -143,7 +143,7 @@ fn default_channel_broadcast() -> MessageChannel {
 - `unknown_mention_message` → **删除**（不再产生 UnknownMention）
 - `task_dispatch_message` → `channel: Direct`（任务分派是 a2a）
 
-### 3.2 AgentGroup 增加 direct_conversations（crates/cute_agent_group/src/lib.rs:338）
+### 3.2 AgentGroup 增加 direct_conversations（crates/panel_agent_group/src/lib.rs:338）
 
 ```rust
 pub struct AgentGroup {
@@ -215,7 +215,7 @@ impl AgentGroup {
 }
 ```
 
-### 3.3 push_message 分通道（crates/cute_agent_group/src/lib.rs:590）
+### 3.3 push_message 分通道（crates/panel_agent_group/src/lib.rs:590）
 
 ```rust
 pub fn push_message(&mut self, mut msg: GroupMessage) {
@@ -458,8 +458,8 @@ fn render_direct_summaries(&self, model: &AgentGroupModel) -> Vec<Box<dyn Elemen
 
 | 文件/模块 | 行数 | 处理 |
 |---|---|---|
-| `crates/cute_agent_group/src/blocker.rs` | 241 | 删除文件 |
-| `crates/cute_agent_group/src/scaleout.rs` | 251 | 删除文件（`role_base_of` 迁到 lib.rs） |
+| `crates/panel_agent_group/src/blocker.rs` | 241 | 删除文件 |
+| `crates/panel_agent_group/src/scaleout.rs` | 251 | 删除文件（`role_base_of` 迁到 lib.rs） |
 | `docs/agent-team/collab.md` | 79 行 | 删除（prompt 不再读盘） |
 | `AGENT_GROUP_ROUTING_STATE_SYNC_DESIGN.md` | - | 删除（旧设计） |
 | `AgentGroup.open_blockers` 字段 | lib.rs:364 | 删除 |
@@ -504,5 +504,5 @@ fn render_direct_summaries(&self, model: &AgentGroupModel) -> Vec<Box<dyn Elemen
 | 群聊时间线干净 | 只有 Broadcast 消息（用户/结论/系统） |
 | 不再中断 | a2a 两人对话自然收敛，无 reentry 上限砍断 |
 | prompt 简短 | build_agent_prompt 输出 < 1000 字符（当前 ~2000+） |
-| 编译通过 | cargo check -p cute + cargo check -p cute_agent_group |
+| 编译通过 | cargo check -p panel + cargo check -p panel_agent_group |
 | 存档兼容 | 旧 archive 加载不 panic，旧消息当 Broadcast |

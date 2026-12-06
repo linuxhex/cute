@@ -1,13 +1,13 @@
-use cute_core::ui::icons::ICON_DIMENSIONS;
-use cute_core::ui::theme::Fill;
-use cuteui::elements::{
+use panel_core::ui::icons::ICON_DIMENSIONS;
+use panel_core::ui::theme::Fill;
+use panelui::elements::{
     Align, Clipped, ConstrainedBox, Container, CrossAxisAlignment, Flex, Hoverable,
     MainAxisAlignment, MainAxisSize, MouseStateHandle, ParentElement, SavePosition, Shrinkable,
     Text,
 };
-use cuteui::text_layout::ClipConfig;
-use cuteui::ui_components::components::UiComponent;
-use cuteui::Element;
+use panelui::text_layout::ClipConfig;
+use panelui::ui_components::components::UiComponent;
+use panelui::Element;
 
 use super::super::header_content::HeaderRenderContext;
 use super::{ActionPayload, PaneHeaderAction};

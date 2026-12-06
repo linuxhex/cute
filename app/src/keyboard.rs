@@ -2,16 +2,16 @@
 use std::env::var_os;
 
 use anyhow::Context;
-use cuteui::keymap::Keystroke;
+use panelui::keymap::Keystroke;
 #[cfg(not(test))]
-use cuteui::keymap::Trigger;
-use cuteui::AppContext;
+use panelui::keymap::Trigger;
+use panelui::AppContext;
 use itertools::Itertools;
 use serde::{Deserialize, Serialize};
 use vec1::{vec1, Vec1};
 
 /// Environment variable to disable saving keybindings to file (used in integration tests)
-pub const DISABLE_SAVE_ENV_VAR: &str = "CUTE_TEST_DISABLE_KEYBINDING_SAVE";
+pub const DISABLE_SAVE_ENV_VAR: &str = "PANEL_TEST_DISABLE_KEYBINDING_SAVE";
 const REMOVED_KEYBINDING_SERIALIZATION: &str = "none";
 
 #[derive(PartialEq, Debug)]
@@ -93,7 +93,7 @@ where
 }
 
 pub fn keybinding_file_path() -> std::path::PathBuf {
-    cute_core::paths::config_local_dir().join(KEYBINDINGS_FILE_NAME)
+    panel_core::paths::config_local_dir().join(KEYBINDINGS_FILE_NAME)
 }
 
 /// Save the custom keybindings map to disk.

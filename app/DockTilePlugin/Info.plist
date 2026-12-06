@@ -3,11 +3,11 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleIdentifier</key>
-    <string>dev.cute.CuteDockTilePlugin</string>
+    <string>dev.panel.PanelDockTilePlugin</string>
     <key>CFBundleExecutable</key>
-    <string>CuteDockTilePlugin</string>
+    <string>PanelDockTilePlugin</string>
     <key>CFBundleName</key>
-    <string>CuteDockTilePlugin</string>
+    <string>PanelDockTilePlugin</string>
     <key>CFBundlePackageType</key>
     <string>BNDL</string>
     <key>CFBundleShortVersionString</key>
@@ -15,7 +15,7 @@
     <key>CFBundleVersion</key>
     <string>1</string>
     <key>NSPrincipalClass</key>
-    <string>CuteDockTilePlugin</string>
+    <string>PanelDockTilePlugin</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
 </dict>

@@ -20,8 +20,8 @@ pub(crate) mod diff_selector;
 pub(crate) mod file_invalidation_queue;
 
 use code_review_view::CodeReviewAction;
-use cuteui::keymap::{EditableBinding, FixedBinding};
-use cuteui::{
+use panelui::keymap::{EditableBinding, FixedBinding};
+use panelui::{
     id, AppContext, Entity, EntityId, ModelContext, SingletonEntity, WeakViewHandle, WindowId,
 };
 

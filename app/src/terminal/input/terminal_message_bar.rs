@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
-use cute_core::ui::theme::CuteTheme;
-use cuteui::elements::{Container, Element};
-use cuteui::keymap::Keystroke;
-use cuteui::{AppContext, Entity, ModelHandle, SingletonEntity, View, ViewContext};
+use panel_core::ui::theme::PanelTheme;
+use panelui::elements::{Container, Element};
+use panelui::keymap::Keystroke;
+use panelui::{AppContext, Entity, ModelHandle, SingletonEntity, View, ViewContext};
 use parking_lot::FairMutex;
 use pathfinder_color::ColorU;
 
@@ -272,7 +272,7 @@ mod internal {
 
             // When we insert rich content (including agent view blocks) we insert it immediately before
             // the active block (unless explicitly inserting below a long-running block). The active
-            // block is a special "cute input" block that often exists even when it isn't user-visible.
+            // block is a special "panel input" block that often exists even when it isn't user-visible.
             //
             // So, for dedupe we check the first visible (non-zero height) item *immediately before the
             // active block*. This avoids false negatives caused by the active block itself.
@@ -458,7 +458,7 @@ impl MessageTransformer<TerminalMessageArgs<'_>> for AttachedTextSelectionMessag
     }
 }
 
-fn message_magenta(theme: &CuteTheme) -> ColorU {
+fn message_magenta(theme: &PanelTheme) -> ColorU {
     let mut color = theme.ansi_fg_magenta();
     color.a = (255. * 0.65) as u8;
     color

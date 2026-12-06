@@ -1,9 +1,9 @@
 use std::path::Path;
 
-use cute_core::ui::appearance::Appearance;
-use cuteui::assets::asset_cache::AssetSource;
-use cuteui::elements::{CacheOption, Icon, Image};
-use cuteui::Element;
+use panel_core::ui::appearance::Appearance;
+use panelui::assets::asset_cache::AssetSource;
+use panelui::elements::{CacheOption, Icon, Image};
+use panelui::Element;
 
 /// Returns a special icon for the given file path, if any.
 pub fn icon_from_file_path(path: &str, appearance: &Appearance) -> Option<Box<dyn Element>> {

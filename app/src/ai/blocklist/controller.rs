@@ -19,10 +19,10 @@ use itertools::Itertools;
 use parking_lot::FairMutex;
 use pending_response_streams::PendingResponseStreams;
 
-use cute_core::assertions::safe_assert;
-use cute_multi_agent_api::{message, Task, ToolType};
-use cuteui::r#async::SpawnedFutureHandle;
-use cuteui::{AppContext, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
+use panel_core::assertions::safe_assert;
+use panel_multi_agent_api::{message, Task, ToolType};
+use panelui::r#async::SpawnedFutureHandle;
+use panelui::{AppContext, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
 pub use slash_command::*;
 
 use self::response_stream::{ResponseStream, ResponseStreamEvent};
@@ -92,11 +92,11 @@ impl SessionContext {
         &self.current_working_directory
     }
 
-    /// Returns the remote host ID if this is a `CutefiedRemote` session with
+    /// Returns the remote host ID if this is a `PanelfiedRemote` session with
     /// a connected `RemoteServerClient`.
-    pub fn host_id(&self) -> Option<&cute_core::HostId> {
+    pub fn host_id(&self) -> Option<&panel_core::HostId> {
         match &self.session_type {
-            Some(SessionType::CuteifiedRemote { host_id }) => host_id.as_ref(),
+            Some(SessionType::PanelifiedRemote { host_id }) => host_id.as_ref(),
             Some(SessionType::Local) | None => None,
         }
     }
@@ -110,10 +110,10 @@ impl SessionContext {
 
     pub fn skill_path_origin(&self) -> SkillPathOrigin {
         match &self.session_type {
-            // CutefiedRemote removed - cloud sessions disabled
+            // PanelfiedRemote removed - cloud sessions disabled
             Some(SessionType::Local) | None => SkillPathOrigin::Local,
-            // CuteifiedRemote disabled in local version
-            Some(SessionType::CuteifiedRemote { .. }) => SkillPathOrigin::Local,
+            // PanelifiedRemote disabled in local version
+            Some(SessionType::PanelifiedRemote { .. }) => SkillPathOrigin::Local,
         }
     }
 
@@ -288,12 +288,12 @@ pub struct BlocklistAIController {
     should_refresh_available_llms_on_stream_finish: bool,
 
     /// Ambient agent task ID attached to this controller. This is a property of the controller, and not an individual
-    /// conversation, because the ambient agent task driver owns the entire Cute window working on a task, and any
+    /// conversation, because the ambient agent task driver owns the entire Panel window working on a task, and any
     /// sessions within it. In the future, one task may span several sessions with background processes.
     ambient_agent_task_id: Option<AmbientAgentTaskId>,
 
     /// Per-session directory for downloading file attachments.
-    /// Set by the agent driver based on the workspace directory (e.g. `{working_dir}/.cute/attachments`).
+    /// Set by the agent driver based on the workspace directory (e.g. `{working_dir}/.panel/attachments`).
     attachments_download_dir: Option<std::path::PathBuf>,
 
     /// Pending auto-resume tasks that are waiting for network connectivity.
@@ -2141,7 +2141,7 @@ impl BlocklistAIController {
                             return;
                         };
                         match event {
-                            cute_multi_agent_api::response_event::Type::Init(init_event) => {
+                            panel_multi_agent_api::response_event::Type::Init(init_event) => {
                                 history_model.update(ctx, |history_model, ctx| {
                                     history_model.initialize_output_for_response_stream(
                                         &stream_id,
@@ -2162,7 +2162,7 @@ impl BlocklistAIController {
                                     }
                                 });
                             }
-                            cute_multi_agent_api::response_event::Type::Finished(
+                            panel_multi_agent_api::response_event::Type::Finished(
                                 finished_event,
                             ) => {
                                 self.handle_response_stream_finished(
@@ -2173,7 +2173,7 @@ impl BlocklistAIController {
                                     ctx,
                                 );
                             }
-                            cute_multi_agent_api::response_event::Type::ClientActions(actions) => {
+                            panel_multi_agent_api::response_event::Type::ClientActions(actions) => {
                                 let client_actions = actions.actions;
                                 let skill_path_origin = SessionContext::from_session(
                                     self.active_session.as_ref(ctx),
@@ -2404,7 +2404,7 @@ impl BlocklistAIController {
     pub(super) fn handle_response_stream_finished(
         &mut self,
         stream_id: &ResponseStreamId,
-        mut finished_event: cute_multi_agent_api::response_event::StreamFinished,
+        mut finished_event: panel_multi_agent_api::response_event::StreamFinished,
         conversation_id: AIConversationId,
         did_request_contain_user_query: bool,
         ctx: &mut ModelContext<Self>,
@@ -2428,7 +2428,7 @@ impl BlocklistAIController {
 
         let history_model = BlocklistAIHistoryModel::handle(ctx);
         match finished_event.reason {
-            Some(cute_multi_agent_api::response_event::stream_finished::Reason::Done(_)) | None => {
+            Some(panel_multi_agent_api::response_event::stream_finished::Reason::Done(_)) | None => {
                 history_model.update(ctx, |history_model, ctx| {
                     history_model.mark_response_stream_completed_successfully(
                         stream_id,
@@ -2438,7 +2438,7 @@ impl BlocklistAIController {
                     );
                 });
             }
-            Some(cute_multi_agent_api::response_event::stream_finished::Reason::Other(_)) => {
+            Some(panel_multi_agent_api::response_event::stream_finished::Reason::Other(_)) => {
                 let error_message = "Response stream finished unexpectedly (with finish reason `Other`).";
                 history_model.update(ctx, |history_model, ctx| {
                     history_model.mark_response_stream_completed_with_error(
@@ -2454,7 +2454,7 @@ impl BlocklistAIController {
                     );
                 });
             }
-            Some(cute_multi_agent_api::response_event::stream_finished::Reason::ContextWindowExceeded(_)) => {
+            Some(panel_multi_agent_api::response_event::stream_finished::Reason::ContextWindowExceeded(_)) => {
                 let error_message = "Input exceeded context window limit.";
                 history_model.update(ctx, |history_model, ctx| {
                     history_model.mark_response_stream_completed_with_error(
@@ -2468,7 +2468,7 @@ impl BlocklistAIController {
             }
             // Simplified: Local version has no quota limits, skip QuotaLimit handling
             // QuotaLimit case removed - local version has unlimited usage
-            Some(cute_multi_agent_api::response_event::stream_finished::Reason::QuotaLimit(_)) => {
+            Some(panel_multi_agent_api::response_event::stream_finished::Reason::QuotaLimit(_)) => {
                 // Local version has unlimited usage, QuotaLimit should not occur
                 log::warn!("QuotaLimit received in local version (unexpected)");
                 history_model.update(ctx, |history_model, ctx| {
@@ -2485,7 +2485,7 @@ impl BlocklistAIController {
                     );
                 });
             }
-            Some(cute_multi_agent_api::response_event::stream_finished::Reason::LlmUnavailable(_)) => {
+            Some(panel_multi_agent_api::response_event::stream_finished::Reason::LlmUnavailable(_)) => {
                 let error_message = "The LLM is currently unavailable.";
                 history_model.update(ctx, |history_model, ctx| {
                     history_model.mark_response_stream_completed_with_error(
@@ -2501,8 +2501,8 @@ impl BlocklistAIController {
                     );
                 });
             }
-            Some(cute_multi_agent_api::response_event::stream_finished::Reason::InvalidApiKey(details)) => {
-                use cute_multi_agent_api::LlmProvider;
+            Some(panel_multi_agent_api::response_event::stream_finished::Reason::InvalidApiKey(details)) => {
+                use panel_multi_agent_api::LlmProvider;
                 let provider = details.provider.try_into().ok().and_then(|p| match p {
                     LlmProvider::Google => Some("Google"),
                     LlmProvider::Anthropic => Some("Anthropic"),
@@ -2526,8 +2526,8 @@ impl BlocklistAIController {
                     );
                 });
             }
-            Some(cute_multi_agent_api::response_event::stream_finished::Reason::InternalError(
-                cute_multi_agent_api::response_event::stream_finished::InternalError{ message})) => {
+            Some(panel_multi_agent_api::response_event::stream_finished::Reason::InternalError(
+                panel_multi_agent_api::response_event::stream_finished::InternalError{ message})) => {
                 let error_message = format!(
                     "Response stream finished unexpectedly with internal error: {message}",
                 );
@@ -2545,7 +2545,7 @@ impl BlocklistAIController {
                     );
                 });
             }
-            Some(cute_multi_agent_api::response_event::stream_finished::Reason::MaxTokenLimit(_)) => {
+            Some(panel_multi_agent_api::response_event::stream_finished::Reason::MaxTokenLimit(_)) => {
                 let error_message = "Input exceeded context window limit.";
                 history_model.update(ctx, |history_model, ctx| {
                     history_model.mark_response_stream_completed_with_error(
@@ -2620,9 +2620,9 @@ fn input_for_query(
         .and_then(|c| c.get_task(task_id))
         .and_then(|task| {
             if task.is_root_task() {
-                Some(cute_multi_agent_api::AgentType::Primary)
+                Some(panel_multi_agent_api::AgentType::Primary)
             } else if task.is_cli_subagent() {
-                Some(cute_multi_agent_api::AgentType::Cli)
+                Some(panel_multi_agent_api::AgentType::Cli)
             } else {
                 None
             }

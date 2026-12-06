@@ -1,21 +1,21 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::{AnsiColorIdentifier, CuteTheme, Fill as ThemeFill};
-use cute_core::ui::Icon;
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::theme::{AnsiColorIdentifier, PanelTheme, Fill as ThemeFill};
+use panel_core::ui::Icon;
 #[cfg(feature = "local_fs")]
-use cute_util::local_or_remote_path::LocalOrRemotePath;
-use cuteui::elements::{
+use panel_util::local_or_remote_path::LocalOrRemotePath;
+use panelui::elements::{
     Border, ChildAnchor, ChildView, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment,
     Dismiss, Empty, Fill, Flex, Hoverable, MainAxisAlignment, MainAxisSize, MouseStateHandle,
     OffsetPositioning, Padding, ParentAnchor, ParentElement, ParentOffsetBounds, Radius, Rect,
     Shrinkable, Stack,
 };
-use cuteui::platform::Cursor;
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::{
+use panelui::platform::Cursor;
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::{
     AppContext, Element, Entity, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle, WeakModelHandle,
 };
@@ -163,7 +163,7 @@ enum LSPServerRenderStatus {
 }
 
 impl LSPServerRenderStatus {
-    fn to_icon_color(&self, theme: &CuteTheme) -> ColorU {
+    fn to_icon_color(&self, theme: &PanelTheme) -> ColorU {
         match self {
             LSPServerRenderStatus::Available => AnsiColorIdentifier::Green
                 .to_ansi_color(&theme.terminal_colors().normal)
@@ -281,11 +281,11 @@ impl CodeFooterView {
         })
     }
 
-    fn render_tab_config_info_icon(theme: &CuteTheme) -> Box<dyn Element> {
+    fn render_tab_config_info_icon(theme: &PanelTheme) -> Box<dyn Element> {
         Container::new(
             ConstrainedBox::new(
                 Icon::Info
-                    .to_cuteui_icon(theme.active_ui_text_color())
+                    .to_panelui_icon(theme.active_ui_text_color())
                     .finish(),
             )
             .with_width(12.)
@@ -1167,7 +1167,7 @@ impl CodeFooterView {
             mouse_states.open_logs.clone(),
             move || {
                 Icon::Code1
-                    .to_cuteui_icon(ThemeFill::Solid(text_color))
+                    .to_panelui_icon(ThemeFill::Solid(text_color))
                     .finish()
             },
             "Open logs",
@@ -1189,7 +1189,7 @@ impl CodeFooterView {
             mouse_states.restart_server.clone(),
             move || {
                 Icon::RefreshCcw
-                    .to_cuteui_icon(ThemeFill::Solid(text_color))
+                    .to_panelui_icon(ThemeFill::Solid(text_color))
                     .finish()
             },
             "Restart server",
@@ -1234,7 +1234,7 @@ impl CodeFooterView {
             mouse_states.start_server.clone(),
             move || {
                 Icon::Play
-                    .to_cuteui_icon(ThemeFill::Solid(text_color))
+                    .to_panelui_icon(ThemeFill::Solid(text_color))
                     .finish()
             },
             "Start server",
@@ -1256,7 +1256,7 @@ impl CodeFooterView {
             mouse_states.remove_server.clone(),
             move || {
                 Icon::Trash
-                    .to_cuteui_icon(ThemeFill::Solid(text_color))
+                    .to_panelui_icon(ThemeFill::Solid(text_color))
                     .finish()
             },
             "Remove server",
@@ -1279,7 +1279,7 @@ impl CodeFooterView {
             mouse_states.restart_all.clone(),
             move || {
                 Icon::RefreshCcw
-                    .to_cuteui_icon(ThemeFill::Solid(text_color))
+                    .to_panelui_icon(ThemeFill::Solid(text_color))
                     .finish()
             },
             if is_plural {
@@ -1335,7 +1335,7 @@ impl CodeFooterView {
             mouse_states.start_all.clone(),
             move || {
                 Icon::Play
-                    .to_cuteui_icon(ThemeFill::Solid(text_color))
+                    .to_panelui_icon(ThemeFill::Solid(text_color))
                     .finish()
             },
             if !is_plural {
@@ -1363,7 +1363,7 @@ impl CodeFooterView {
             mouse_states.manage_servers.clone(),
             move || {
                 Icon::Gear
-                    .to_cuteui_icon(ThemeFill::Solid(text_color))
+                    .to_panelui_icon(ThemeFill::Solid(text_color))
                     .finish()
             },
             "Manage servers",
@@ -1373,7 +1373,7 @@ impl CodeFooterView {
 
     /// Computes the aggregate indicator color across all tracked servers.
     /// Priority: Failed > Busy > Stopped > Available.
-    fn aggregate_indicator_color(&self, theme: &CuteTheme, app: &AppContext) -> ColorU {
+    fn aggregate_indicator_color(&self, theme: &PanelTheme, app: &AppContext) -> ColorU {
         if self.lsp_servers.is_empty() {
             return LSPServerRenderStatus::Stopped.to_icon_color(theme);
         }
@@ -1446,7 +1446,7 @@ impl CodeFooterView {
     }
 
     fn render_status_text(
-        theme: &CuteTheme,
+        theme: &PanelTheme,
         appearance: &Appearance,
         message: String,
     ) -> Box<dyn Element> {

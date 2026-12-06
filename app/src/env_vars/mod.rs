@@ -1,7 +1,7 @@
 pub use crate::local_storage_types::models::{
     CloudEnvVarCollection, CloudEnvVarCollectionModel, EnvVar, EnvVarCollection, EnvVarValue,
 };
-use cute_util::path::ShellFamily;
+use panel_util::path::ShellFamily;
 use itertools::Itertools;
 
 pub mod active_env_var_collection_data;
@@ -154,7 +154,7 @@ pub fn serialize_variables_for_shell<'s, I: IntoIterator<Item = (&'s str, &'s En
     shell_type: ShellType,
 ) -> String {
     match shell_type {
-        // Cute doesn't support newlines in fish so we can't use env syntax
+        // Panel doesn't support newlines in fish so we can't use env syntax
         ShellType::Fish => {
             serialize_variables_internal(pairs, "set -x ", " ", ";", " ", shell_type.into())
         }

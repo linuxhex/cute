@@ -1,20 +1,20 @@
 use std::fmt::Debug;
 
 use async_trait::async_trait;
-use cute_server_client::cloud_object::{CloudObjectUpsertParams, SerializedModel};
+use panel_server_client::cloud_object::{CloudObjectUpsertParams, SerializedModel};
 // Re-exported from cloud_objects.
-pub use cute_server_client::cloud_object::{GenericStringModel, Serializer};
-pub use cute_server_client::ids::GenericStringObjectId;
+pub use panel_server_client::cloud_object::{GenericStringModel, Serializer};
+pub use panel_server_client::ids::GenericStringObjectId;
 
 use crate::appearance::Appearance;
 use crate::local_storage_types::{
     CloudModelType, CloudObject, GenericCloudObject, GenericStringObjectFormat,
     GenericStringObjectUniqueKey, ObjectType, Revision,
 };
-// Import cloud stub types for removed CuteDrive functionality
+// Import cloud stub types for removed PanelDrive functionality
 use crate::persistence::ModelEvent;
 use crate::server::ids::SyncId;
-use crate::{CloudObjectTypeAndId, CuteDriveItem};
+use crate::{CloudObjectTypeAndId, PanelDriveItem};
 
 /// A trait that generic string-based objects should implement.
 pub trait CloudStringObject: CloudObject + Send + Sync {
@@ -65,8 +65,8 @@ pub trait StringModel: Clone + Debug + PartialEq + Send + Sync + 'static {
     /// Returns the display name for this model.
     fn display_name(&self) -> String;
 
-    /// Returns whether to render this model as a CuteDriveItem.
-    fn renders_in_cute_drive(&self) -> bool {
+    /// Returns whether to render this model as a PanelDriveItem.
+    fn renders_in_panel_drive(&self) -> bool {
         false
     }
 
@@ -83,14 +83,14 @@ pub trait StringModel: Clone + Debug + PartialEq + Send + Sync + 'static {
     /// Sets the display name for this model
     fn set_display_name(&mut self, _name: &str) {}
 
-    /// Creates a new cute drive item for this model type. Returns None
-    /// if this object does not render in Cute Drive.
-    fn to_cute_drive_item(
+    /// Creates a new panel drive item for this model type. Returns None
+    /// if this object does not render in Panel Drive.
+    fn to_panel_drive_item(
         &self,
         _id: SyncId,
         _appearance: &Appearance,
         _object: &Self::CloudObjectType,
-    ) -> Option<Box<dyn CuteDriveItem>> {
+    ) -> Option<Box<dyn PanelDriveItem>> {
         None
     }
 
@@ -225,16 +225,16 @@ where
         true
     }
 
-    fn renders_in_cute_drive(&self) -> bool {
-        self.string_model.renders_in_cute_drive()
+    fn renders_in_panel_drive(&self) -> bool {
+        self.string_model.renders_in_panel_drive()
     }
 
-    fn to_cute_drive_item(
+    fn to_panel_drive_item(
         &self,
         id: SyncId,
         appearance: &Appearance,
         object: &GenericCloudObject<GenericStringObjectId, Self>,
-    ) -> Option<Box<dyn CuteDriveItem>> {
-        self.string_model.to_cute_drive_item(id, appearance, object)
+    ) -> Option<Box<dyn PanelDriveItem>> {
+        self.string_model.to_panel_drive_item(id, appearance, object)
     }
 }

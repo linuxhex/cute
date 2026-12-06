@@ -8,7 +8,7 @@ use std::time::Duration;
 use instant::Instant;
 
 use super::history::HistoryEntry;
-use super::model::ansi::{CuteificationUnavailableReason, FinishUpdateValue};
+use super::model::ansi::{PanelificationUnavailableReason, FinishUpdateValue};
 use super::model::block::BlockId;
 use super::model::session::{SessionId, SessionInfo};
 use super::model::terminal_model::{BlockIndex, ExitReason, TmuxInstallationState};
@@ -85,7 +85,7 @@ pub enum Event {
     },
     /// See comment above [crate::terminal::ModelEvent::DetectedEndOfSshLogin].
     DetectedEndOfSshLogin(SshLoginStatus),
-    RemoteCuteificationIsUnavailable(CuteificationUnavailableReason),
+    RemotePanelificationIsUnavailable(PanelificationUnavailableReason),
     SshTmuxInstaller(TmuxInstallationState),
     TmuxInstallFailed {
         line: String,
@@ -97,8 +97,8 @@ pub enum Event {
     SourcedRcFileInSubshell(SourcedRcFileInSubshellEvent),
     /// Emitted when the active block's prompt has been updated.
     PromptUpdated,
-    /// Emitted when the honor_ps1 state of the shell is out-of-sync with Cute's settings.
-    /// This can happen in cases such as when the user changes between PS1 and Cute prompt inside
+    /// Emitted when the honor_ps1 state of the shell is out-of-sync with Panel's settings.
+    /// This can happen in cases such as when the user changes between PS1 and Panel prompt inside
     /// of an SSH session (the bindkeys are sent to the SSH session but not the local session, so
     /// they are out-of-sync when the user exits SSH).
     HonorPS1OutOfSync,
@@ -128,7 +128,7 @@ pub enum Event {
     },
     BootstrapPrecmdDone,
     /// A pluggable notification triggered via OSC 9 or OSC 777 escape sequences.
-    /// External programs can use this to trigger notifications in Cute.
+    /// External programs can use this to trigger notifications in Panel.
     ///
     /// References:
     /// - OSC 9: <https://conemu.github.io/en/AnsiEscapeCodes.html#OSC_Operating_system_commands>
@@ -174,9 +174,9 @@ pub enum TerminalMode {
 #[derive(Clone, Debug)]
 pub enum SshLoginStatus {
     /// We have some evidence login is complete but should check again.
-    RecheckBeforeCuteifying,
+    RecheckBeforePanelifying,
     /// We have high confidence login is complete.
-    ReadyToCuteify,
+    ReadyToPanelify,
 }
 
 #[derive(Clone, Debug)]
@@ -254,7 +254,7 @@ pub enum BlockType {
     /// This is a block containing background process output.
     Background(Arc<SerializedBlock>),
 
-    /// This is a block containing static/hardcoded content (e.g. the subshell Cuteification
+    /// This is a block containing static/hardcoded content (e.g. the subshell Panelification
     /// welcome block).
     Static,
 }
@@ -482,8 +482,8 @@ impl Debug for Event {
             Event::DetectedEndOfSshLogin(check_type) => {
                 write!(f, "DetectedEndOfSshLogin: {check_type:?}")
             }
-            Event::RemoteCuteificationIsUnavailable(_) => {
-                write!(f, "RemoteCuteificationIsUnavailable")
+            Event::RemotePanelificationIsUnavailable(_) => {
+                write!(f, "RemotePanelificationIsUnavailable")
             }
             Event::SshTmuxInstaller(installer) => {
                 write!(f, "SshTmuxInstaller({installer:?})")

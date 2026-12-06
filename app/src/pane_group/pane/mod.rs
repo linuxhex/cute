@@ -34,10 +34,10 @@ pub mod workflow_pane;
 use std::any::Any;
 use std::fmt::Display;
 
-use cute_util::remote_path::RemotePath;
-use cuteui::elements::{DispatchEventResult, EventHandler, MouseInBehavior};
-use cuteui::presenter::ChildView;
-use cuteui::{
+use panel_util::remote_path::RemotePath;
+use panelui::elements::{DispatchEventResult, EventHandler, MouseInBehavior};
+use panelui::presenter::ChildView;
+use panelui::{
     Action, AppContext, Element, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity,
     View, ViewContext, ViewHandle, WeakModelHandle,
 };
@@ -395,7 +395,7 @@ impl PaneId {
     pub(super) fn deferred_placeholder_pane_id() -> Self {
         Self(IPaneId {
             pane_type: IPaneType::DeferredPlaceholder,
-            pane_view_id: cuteui::EntityId::new(),
+            pane_view_id: panelui::EntityId::new(),
         })
     }
 
@@ -404,7 +404,7 @@ impl PaneId {
     pub fn dummy_pane_id() -> Self {
         Self(IPaneId {
             pane_type: IPaneType::Dummy,
-            pane_view_id: cuteui::EntityId::new(),
+            pane_view_id: panelui::EntityId::new(),
         })
     }
 
@@ -449,8 +449,8 @@ impl PaneId {
         matches!(self.0.pane_type, IPaneType::EnvironmentManagement)
     }
 
-    /// Returns true if this pane contains a Cute Drive object (notebook, workflow, etc.).
-    pub fn is_cute_drive_object_pane(&self) -> bool {
+    /// Returns true if this pane contains a Panel Drive object (notebook, workflow, etc.).
+    pub fn is_panel_drive_object_pane(&self) -> bool {
         matches!(
             self.0.pane_type,
             IPaneType::Notebook
@@ -510,10 +510,10 @@ impl PaneId {
                 PaneView<branch_selector_view::BranchSelectorView>,
             >::with_id(self.0.pane_view_id)
             .finish(),
-            IPaneType::DeferredPlaceholder => cuteui::elements::Empty::new().finish(),
-            IPaneType::NetworkLog => cuteui::elements::Empty::new().finish(),
+            IPaneType::DeferredPlaceholder => panelui::elements::Empty::new().finish(),
+            IPaneType::NetworkLog => panelui::elements::Empty::new().finish(),
             #[cfg(test)]
-            IPaneType::Dummy => cuteui::elements::Empty::new().finish(),
+            IPaneType::Dummy => panelui::elements::Empty::new().finish(),
         };
         if *PaneSettings::as_ref(app).focus_panes_on_hover {
             element = EventHandler::new(element)

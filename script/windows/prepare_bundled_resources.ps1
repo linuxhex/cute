@@ -61,7 +61,7 @@ if ($env:GIT_RELEASE_TAG) {
         New-Item -ItemType Directory -Path $VersionMetadataDir -Force | Out-Null
     }
 
-    @{ cute_version = $env:GIT_RELEASE_TAG } |
+    @{ panel_version = $env:GIT_RELEASE_TAG } |
         ConvertTo-Json |
         Set-Content -Path $VersionMetadataPath -Encoding utf8
 }
@@ -122,7 +122,7 @@ if ($Channel -and (Test-Path $GatedSource -PathType Container)) {
 # to the repo alongside the component and add an entry here.
 # Cross-platform components:
 $AdditionalLicenses = @(
-    @{ Name = 'Alacritty (alacritty_terminal)'; License = 'Apache-2.0'; Path = 'crates\cute_terminal\src\model\LICENSE-ALACRITTY' },
+    @{ Name = 'Alacritty (alacritty_terminal)'; License = 'Apache-2.0'; Path = 'crates\panel_terminal\src\model\LICENSE-ALACRITTY' },
     @{ Name = 'Hack Font'; License = 'MIT'; Path = 'app\assets\bundled\fonts\hack\LICENSE.md' },
     @{ Name = 'Roboto Font'; License = 'SIL Open Font License'; Path = 'app\assets\bundled\fonts\roboto\LICENSE.txt' },
     @{ Name = 'bash-preexec'; License = 'MIT'; Path = 'app\assets\bundled\bootstrap\bash-preexec-LICENSE.md' },

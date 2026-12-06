@@ -1,16 +1,16 @@
 use std::ops::Range;
 
 use string_offset::CharOffset;
-use cuteui::elements::{
+use panelui::elements::{
     Axis, CornerRadius, DEFAULT_SCROLL_WHEEL_PIXELS_PER_LINE, Radius, ScrollData,
     ScrollbarAppearance, ScrollbarGeometry, ScrollbarWidth, compute_scrollbar_geometry,
     project_scroll_delta_by_sensitivity, scroll_delta_for_pointer_movement,
 };
-use cuteui::event::DispatchedEvent;
-use cuteui::geometry::rect::RectF;
-use cuteui::geometry::vector::{Vector2F, vec2f};
-use cuteui::units::{IntoPixels, Pixels};
-use cuteui::{AppContext, ClipBounds, Event, EventContext};
+use panelui::event::DispatchedEvent;
+use panelui::geometry::rect::RectF;
+use panelui::geometry::vector::{Vector2F, vec2f};
+use panelui::units::{IntoPixels, Pixels};
+use panelui::{AppContext, ClipBounds, Event, EventContext};
 
 use super::paint::{CursorData, CursorDisplayType};
 use super::{RenderContext, RenderableBlock};
@@ -97,7 +97,7 @@ impl RenderableBlock for RenderableTable {
         &self.viewport_item
     }
 
-    fn layout(&mut self, _: &RenderState, _: &mut cuteui::LayoutContext, _: &AppContext) {}
+    fn layout(&mut self, _: &RenderState, _: &mut panelui::LayoutContext, _: &AppContext) {}
 
     fn paint(&mut self, model: &RenderState, ctx: &mut RenderContext, _app: &AppContext) {
         let content = model.content();

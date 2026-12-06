@@ -4,8 +4,8 @@ use std::cmp;
 use std::ops::Range;
 
 use anyhow::{Context, Result};
-use cuteui::text::point::Point;
-use cuteui::{AppContext, Entity, ModelContext, ModelHandle};
+use panelui::text::point::Point;
+use panelui::{AppContext, Entity, ModelContext, ModelHandle};
 pub use fold_map::BufferRows;
 use fold_map::FoldMap;
 use string_offset::CharOffset;

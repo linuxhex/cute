@@ -1,4 +1,4 @@
-use cuteui::ViewContext;
+use panelui::ViewContext;
 
 use super::TerminalView;
 use crate::server::telemetry::InteractionSource;

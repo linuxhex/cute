@@ -8,18 +8,18 @@ use anyhow::anyhow;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 
-use cute_core::report_error;
-use cute_graphql::ai::{AgentTaskState, PlatformErrorCode};
-use cute_graphql::mutations::generate_metadata_for_command::{
+use panel_core::report_error;
+use panel_graphql::ai::{AgentTaskState, PlatformErrorCode};
+use panel_graphql::mutations::generate_metadata_for_command::{
     GenerateMetadataForCommandFailureType, GenerateMetadataForCommandSuccess,
 };
 #[cfg(test)]
 use mockall::automock;
 // Note: request_bonus mutation has been removed
 
-use cute_graphql::queries::get_scheduled_agent_history::ScheduledAgentHistory;
+use panel_graphql::queries::get_scheduled_agent_history::ScheduledAgentHistory;
 
-use cute_multi_agent_api::ConversationData;
+use panel_multi_agent_api::ConversationData;
 
 use super::harness_support::{
     ResolvePromptRequest, ResolvedHarnessPrompt, UploadField, UploadTarget,
@@ -48,7 +48,7 @@ use crate::ai::llms::{
 #[cfg(feature = "agent_mode_evals")]
 use crate::ai::request_usage_model::RequestLimitInfo;
 use crate::ai::RequestUsageInfo;
-use crate::ai_assistant::execution_context::CuteAiExecutionContext;
+use crate::ai_assistant::execution_context::PanelAiExecutionContext;
 use crate::ai_assistant::requests::GenerateDialogueResult;
 use crate::ai_assistant::utils::TranscriptPart;
 use crate::ai_assistant::{AIGeneratedCommand, GenerateCommandsFromNaturalLanguageError};
@@ -131,10 +131,10 @@ pub struct SpawnAgentRequest {
     /// Not yet wired through the local start_agent flow.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub parent_run_id: Option<String>,
-    /// Base64-encoded `cute.multi_agent.v1.Skill` payloads to restore as runtime skills.
+    /// Base64-encoded `panel.multi_agent.v1.Skill` payloads to restore as runtime skills.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub runtime_skills: Vec<String>,
-    /// Base64-encoded `cute.multi_agent.v1.Attachment` payloads to restore as referenced attachments.
+    /// Base64-encoded `panel.multi_agent.v1.Attachment` payloads to restore as referenced attachments.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub referenced_attachments: Vec<String>,
     /// Server-side conversation id to resume against (sets `task.AgentConversationID`).
@@ -724,14 +724,14 @@ pub trait AIClient: 'static + Send + Sync {
     async fn generate_commands_from_natural_language(
         &self,
         prompt: String,
-        ai_execution_context: Option<CuteAiExecutionContext>,
+        ai_execution_context: Option<PanelAiExecutionContext>,
     ) -> Result<Vec<AIGeneratedCommand>, GenerateCommandsFromNaturalLanguageError>;
 
     async fn generate_dialogue_answer(
         &self,
         transcript: Vec<TranscriptPart>,
         prompt: String,
-        ai_execution_context: Option<CuteAiExecutionContext>,
+        ai_execution_context: Option<PanelAiExecutionContext>,
     ) -> anyhow::Result<GenerateDialogueResult>;
 
     async fn generate_metadata_for_command(
@@ -1055,7 +1055,7 @@ impl AIClient for ServerApi {
     async fn generate_commands_from_natural_language(
         &self,
         _prompt: String,
-        _ai_execution_context: Option<CuteAiExecutionContext>,
+        _ai_execution_context: Option<PanelAiExecutionContext>,
     ) -> Result<Vec<AIGeneratedCommand>, GenerateCommandsFromNaturalLanguageError> {
         Err(GenerateCommandsFromNaturalLanguageError::Other)
     }
@@ -1064,7 +1064,7 @@ impl AIClient for ServerApi {
         &self,
         _transcript: Vec<TranscriptPart>,
         _prompt: String,
-        _ai_execution_context: Option<CuteAiExecutionContext>,
+        _ai_execution_context: Option<PanelAiExecutionContext>,
     ) -> anyhow::Result<GenerateDialogueResult> {
         Err(anyhow!(
             "AI dialogue generation not supported in local version"
@@ -1504,13 +1504,13 @@ impl AIClient for ServerApi {
     }
 }
 
-impl TryFrom<cute_graphql::queries::get_feature_model_choices::FeatureModelChoice>
+impl TryFrom<panel_graphql::queries::get_feature_model_choices::FeatureModelChoice>
     for ModelsByFeature
 {
     type Error = anyhow::Error;
 
     fn try_from(
-        value: cute_graphql::queries::get_feature_model_choices::FeatureModelChoice,
+        value: panel_graphql::queries::get_feature_model_choices::FeatureModelChoice,
     ) -> Result<Self, Self::Error> {
         Ok(Self {
             agent_mode: value.agent_mode.try_into()?,
@@ -1521,10 +1521,10 @@ impl TryFrom<cute_graphql::queries::get_feature_model_choices::FeatureModelChoic
     }
 }
 
-impl TryFrom<cute_graphql::workspace::FeatureModelChoice> for ModelsByFeature {
+impl TryFrom<panel_graphql::workspace::FeatureModelChoice> for ModelsByFeature {
     type Error = anyhow::Error;
 
-    fn try_from(value: cute_graphql::workspace::FeatureModelChoice) -> Result<Self, Self::Error> {
+    fn try_from(value: panel_graphql::workspace::FeatureModelChoice) -> Result<Self, Self::Error> {
         Ok(Self {
             agent_mode: value.agent_mode.try_into()?,
             coding: value.coding.try_into()?,
@@ -1534,11 +1534,11 @@ impl TryFrom<cute_graphql::workspace::FeatureModelChoice> for ModelsByFeature {
     }
 }
 
-impl TryFrom<cute_graphql::queries::get_feature_model_choices::AvailableLlms> for AvailableLLMs {
+impl TryFrom<panel_graphql::queries::get_feature_model_choices::AvailableLlms> for AvailableLLMs {
     type Error = anyhow::Error;
 
     fn try_from(
-        value: cute_graphql::queries::get_feature_model_choices::AvailableLlms,
+        value: panel_graphql::queries::get_feature_model_choices::AvailableLlms,
     ) -> Result<Self, Self::Error> {
         Self::new(
             value.default_id.into(),
@@ -1548,10 +1548,10 @@ impl TryFrom<cute_graphql::queries::get_feature_model_choices::AvailableLlms> fo
     }
 }
 
-impl TryFrom<cute_graphql::workspace::AvailableLlms> for AvailableLLMs {
+impl TryFrom<panel_graphql::workspace::AvailableLlms> for AvailableLLMs {
     type Error = anyhow::Error;
 
-    fn try_from(value: cute_graphql::workspace::AvailableLlms) -> Result<Self, Self::Error> {
+    fn try_from(value: panel_graphql::workspace::AvailableLlms) -> Result<Self, Self::Error> {
         Self::new(
             value.default_id.into(),
             value.choices.into_iter().map(LLMInfo::from),
@@ -1560,8 +1560,8 @@ impl TryFrom<cute_graphql::workspace::AvailableLlms> for AvailableLLMs {
     }
 }
 
-impl From<cute_graphql::queries::get_feature_model_choices::LlmInfo> for LLMInfo {
-    fn from(value: cute_graphql::queries::get_feature_model_choices::LlmInfo) -> Self {
+impl From<panel_graphql::queries::get_feature_model_choices::LlmInfo> for LLMInfo {
+    fn from(value: panel_graphql::queries::get_feature_model_choices::LlmInfo) -> Self {
         let host_configs = {
             let mut map = std::collections::HashMap::new();
             for config in value.host_configs {
@@ -1599,8 +1599,8 @@ impl From<cute_graphql::queries::get_feature_model_choices::LlmInfo> for LLMInfo
     }
 }
 
-impl From<cute_graphql::workspace::LlmInfo> for LLMInfo {
-    fn from(value: cute_graphql::workspace::LlmInfo) -> Self {
+impl From<panel_graphql::workspace::LlmInfo> for LLMInfo {
+    fn from(value: panel_graphql::workspace::LlmInfo) -> Self {
         let host_configs = {
             let mut map = std::collections::HashMap::new();
             for config in value.host_configs {
@@ -1638,10 +1638,10 @@ impl From<cute_graphql::workspace::LlmInfo> for LLMInfo {
     }
 }
 
-impl From<cute_graphql::queries::get_feature_model_choices::RoutingHostConfig>
+impl From<panel_graphql::queries::get_feature_model_choices::RoutingHostConfig>
     for RoutingHostConfig
 {
-    fn from(value: cute_graphql::queries::get_feature_model_choices::RoutingHostConfig) -> Self {
+    fn from(value: panel_graphql::queries::get_feature_model_choices::RoutingHostConfig) -> Self {
         Self {
             enabled: value.enabled,
             model_routing_host: value.model_routing_host.into(),
@@ -1649,8 +1649,8 @@ impl From<cute_graphql::queries::get_feature_model_choices::RoutingHostConfig>
     }
 }
 
-impl From<cute_graphql::workspace::RoutingHostConfig> for RoutingHostConfig {
-    fn from(value: cute_graphql::workspace::RoutingHostConfig) -> Self {
+impl From<panel_graphql::workspace::RoutingHostConfig> for RoutingHostConfig {
+    fn from(value: panel_graphql::workspace::RoutingHostConfig) -> Self {
         Self {
             enabled: value.enabled,
             model_routing_host: value.model_routing_host.into(),
@@ -1658,13 +1658,13 @@ impl From<cute_graphql::workspace::RoutingHostConfig> for RoutingHostConfig {
     }
 }
 
-impl From<cute_graphql::queries::get_feature_model_choices::LlmModelHost> for LLMModelHost {
-    fn from(value: cute_graphql::queries::get_feature_model_choices::LlmModelHost) -> Self {
+impl From<panel_graphql::queries::get_feature_model_choices::LlmModelHost> for LLMModelHost {
+    fn from(value: panel_graphql::queries::get_feature_model_choices::LlmModelHost) -> Self {
         match value {
-            cute_graphql::queries::get_feature_model_choices::LlmModelHost::DirectApi => {
+            panel_graphql::queries::get_feature_model_choices::LlmModelHost::DirectApi => {
                 LLMModelHost::DirectApi
             }
-            cute_graphql::queries::get_feature_model_choices::LlmModelHost::CustomEndpoint => {
+            panel_graphql::queries::get_feature_model_choices::LlmModelHost::CustomEndpoint => {
                 LLMModelHost::CustomEndpoint
             }
             _ => LLMModelHost::Unknown,
@@ -1672,33 +1672,33 @@ impl From<cute_graphql::queries::get_feature_model_choices::LlmModelHost> for LL
     }
 }
 
-impl From<cute_graphql::workspace::LlmModelHost> for LLMModelHost {
-    fn from(value: cute_graphql::workspace::LlmModelHost) -> Self {
+impl From<panel_graphql::workspace::LlmModelHost> for LLMModelHost {
+    fn from(value: panel_graphql::workspace::LlmModelHost) -> Self {
         match value {
-            cute_graphql::workspace::LlmModelHost::DirectApi => LLMModelHost::DirectApi,
-            cute_graphql::workspace::LlmModelHost::CustomEndpoint => LLMModelHost::CustomEndpoint,
+            panel_graphql::workspace::LlmModelHost::DirectApi => LLMModelHost::DirectApi,
+            panel_graphql::workspace::LlmModelHost::CustomEndpoint => LLMModelHost::CustomEndpoint,
             _ => LLMModelHost::Unknown,
         }
     }
 }
 
-impl From<cute_graphql::queries::get_feature_model_choices::LlmProvider> for LLMProvider {
-    fn from(value: cute_graphql::queries::get_feature_model_choices::LlmProvider) -> Self {
+impl From<panel_graphql::queries::get_feature_model_choices::LlmProvider> for LLMProvider {
+    fn from(value: panel_graphql::queries::get_feature_model_choices::LlmProvider) -> Self {
         match value {
-            cute_graphql::queries::get_feature_model_choices::LlmProvider::Openai => {
+            panel_graphql::queries::get_feature_model_choices::LlmProvider::Openai => {
                 LLMProvider::OpenAI
             }
-            cute_graphql::queries::get_feature_model_choices::LlmProvider::Anthropic => {
+            panel_graphql::queries::get_feature_model_choices::LlmProvider::Anthropic => {
                 LLMProvider::Anthropic
             }
-            cute_graphql::queries::get_feature_model_choices::LlmProvider::Google => {
+            panel_graphql::queries::get_feature_model_choices::LlmProvider::Google => {
                 LLMProvider::Google
             }
-            cute_graphql::queries::get_feature_model_choices::LlmProvider::Xai => LLMProvider::Xai,
-            cute_graphql::queries::get_feature_model_choices::LlmProvider::Unknown => {
+            panel_graphql::queries::get_feature_model_choices::LlmProvider::Xai => LLMProvider::Xai,
+            panel_graphql::queries::get_feature_model_choices::LlmProvider::Unknown => {
                 LLMProvider::Unknown
             }
-            cute_graphql::queries::get_feature_model_choices::LlmProvider::Other(value) => {
+            panel_graphql::queries::get_feature_model_choices::LlmProvider::Other(value) => {
                 report_error!(anyhow!(
                     "Invalid LlmProvider '{value}'. Make sure to update client GraphQL types!"
                 ));
@@ -1708,15 +1708,15 @@ impl From<cute_graphql::queries::get_feature_model_choices::LlmProvider> for LLM
     }
 }
 
-impl From<cute_graphql::workspace::LlmProvider> for LLMProvider {
-    fn from(value: cute_graphql::workspace::LlmProvider) -> Self {
+impl From<panel_graphql::workspace::LlmProvider> for LLMProvider {
+    fn from(value: panel_graphql::workspace::LlmProvider) -> Self {
         match value {
-            cute_graphql::workspace::LlmProvider::Openai => LLMProvider::OpenAI,
-            cute_graphql::workspace::LlmProvider::Anthropic => LLMProvider::Anthropic,
-            cute_graphql::workspace::LlmProvider::Google => LLMProvider::Google,
-            cute_graphql::workspace::LlmProvider::Xai => LLMProvider::Xai,
-            cute_graphql::workspace::LlmProvider::Unknown => LLMProvider::Unknown,
-            cute_graphql::workspace::LlmProvider::Other(value) => {
+            panel_graphql::workspace::LlmProvider::Openai => LLMProvider::OpenAI,
+            panel_graphql::workspace::LlmProvider::Anthropic => LLMProvider::Anthropic,
+            panel_graphql::workspace::LlmProvider::Google => LLMProvider::Google,
+            panel_graphql::workspace::LlmProvider::Xai => LLMProvider::Xai,
+            panel_graphql::workspace::LlmProvider::Unknown => LLMProvider::Unknown,
+            panel_graphql::workspace::LlmProvider::Other(value) => {
                 report_error!(anyhow!(
                     "Invalid LlmProvider '{value}'. Make sure to update client GraphQL types!"
                 ));
@@ -1726,8 +1726,8 @@ impl From<cute_graphql::workspace::LlmProvider> for LLMProvider {
     }
 }
 
-impl From<cute_graphql::queries::get_feature_model_choices::LlmSpec> for LLMSpec {
-    fn from(value: cute_graphql::queries::get_feature_model_choices::LlmSpec) -> Self {
+impl From<panel_graphql::queries::get_feature_model_choices::LlmSpec> for LLMSpec {
+    fn from(value: panel_graphql::queries::get_feature_model_choices::LlmSpec) -> Self {
         Self {
             cost: value.cost as f32,
             quality: value.quality as f32,
@@ -1736,8 +1736,8 @@ impl From<cute_graphql::queries::get_feature_model_choices::LlmSpec> for LLMSpec
     }
 }
 
-impl From<cute_graphql::workspace::LlmSpec> for LLMSpec {
-    fn from(value: cute_graphql::workspace::LlmSpec) -> Self {
+impl From<panel_graphql::workspace::LlmSpec> for LLMSpec {
+    fn from(value: panel_graphql::workspace::LlmSpec) -> Self {
         Self {
             cost: value.cost as f32,
             quality: value.quality as f32,
@@ -1746,8 +1746,8 @@ impl From<cute_graphql::workspace::LlmSpec> for LLMSpec {
     }
 }
 
-impl From<cute_graphql::queries::get_feature_model_choices::LlmUsageMetadata> for LLMUsageMetadata {
-    fn from(value: cute_graphql::queries::get_feature_model_choices::LlmUsageMetadata) -> Self {
+impl From<panel_graphql::queries::get_feature_model_choices::LlmUsageMetadata> for LLMUsageMetadata {
+    fn from(value: panel_graphql::queries::get_feature_model_choices::LlmUsageMetadata) -> Self {
         Self {
             request_multiplier: value.request_multiplier.max(1) as usize,
             credit_multiplier: value.credit_multiplier.map(|v| v as f32),
@@ -1755,8 +1755,8 @@ impl From<cute_graphql::queries::get_feature_model_choices::LlmUsageMetadata> fo
     }
 }
 
-impl From<cute_graphql::workspace::LlmUsageMetadata> for LLMUsageMetadata {
-    fn from(value: cute_graphql::workspace::LlmUsageMetadata) -> Self {
+impl From<panel_graphql::workspace::LlmUsageMetadata> for LLMUsageMetadata {
+    fn from(value: panel_graphql::workspace::LlmUsageMetadata) -> Self {
         Self {
             request_multiplier: value.request_multiplier.max(1) as usize,
             credit_multiplier: value.credit_multiplier.map(|v| v as f32),
@@ -1764,51 +1764,51 @@ impl From<cute_graphql::workspace::LlmUsageMetadata> for LLMUsageMetadata {
     }
 }
 
-impl From<cute_graphql::queries::get_feature_model_choices::DisableReason> for DisableReason {
-    fn from(value: cute_graphql::queries::get_feature_model_choices::DisableReason) -> Self {
+impl From<panel_graphql::queries::get_feature_model_choices::DisableReason> for DisableReason {
+    fn from(value: panel_graphql::queries::get_feature_model_choices::DisableReason) -> Self {
         match value {
-            cute_graphql::queries::get_feature_model_choices::DisableReason::AdminDisabled => {
+            panel_graphql::queries::get_feature_model_choices::DisableReason::AdminDisabled => {
                 DisableReason::AdminDisabled
             }
-            cute_graphql::queries::get_feature_model_choices::DisableReason::OutOfRequests => {
+            panel_graphql::queries::get_feature_model_choices::DisableReason::OutOfRequests => {
                 DisableReason::OutOfRequests
             }
-            cute_graphql::queries::get_feature_model_choices::DisableReason::ProviderOutage => {
+            panel_graphql::queries::get_feature_model_choices::DisableReason::ProviderOutage => {
                 DisableReason::ProviderOutage
             }
-            cute_graphql::queries::get_feature_model_choices::DisableReason::RequiresUpgrade => {
+            panel_graphql::queries::get_feature_model_choices::DisableReason::RequiresUpgrade => {
                 DisableReason::RequiresUpgrade
             }
-            cute_graphql::queries::get_feature_model_choices::DisableReason::Other(_) => {
+            panel_graphql::queries::get_feature_model_choices::DisableReason::Other(_) => {
                 DisableReason::Unavailable
             }
         }
     }
 }
 
-impl From<cute_graphql::workspace::DisableReason> for DisableReason {
-    fn from(value: cute_graphql::workspace::DisableReason) -> Self {
+impl From<panel_graphql::workspace::DisableReason> for DisableReason {
+    fn from(value: panel_graphql::workspace::DisableReason) -> Self {
         match value {
-            cute_graphql::workspace::DisableReason::AdminDisabled => DisableReason::AdminDisabled,
-            cute_graphql::workspace::DisableReason::OutOfRequests => DisableReason::OutOfRequests,
-            cute_graphql::workspace::DisableReason::ProviderOutage => DisableReason::ProviderOutage,
-            cute_graphql::workspace::DisableReason::RequiresUpgrade => {
+            panel_graphql::workspace::DisableReason::AdminDisabled => DisableReason::AdminDisabled,
+            panel_graphql::workspace::DisableReason::OutOfRequests => DisableReason::OutOfRequests,
+            panel_graphql::workspace::DisableReason::ProviderOutage => DisableReason::ProviderOutage,
+            panel_graphql::workspace::DisableReason::RequiresUpgrade => {
                 DisableReason::RequiresUpgrade
             }
-            cute_graphql::workspace::DisableReason::Other(_) => DisableReason::Unavailable,
+            panel_graphql::workspace::DisableReason::Other(_) => DisableReason::Unavailable,
         }
     }
 }
 
 // Conversions for AIConversationMetadata from GraphQL types
 
-fn convert_harness(harness: cute_graphql::ai::AgentHarness) -> AIAgentHarness {
+fn convert_harness(harness: panel_graphql::ai::AgentHarness) -> AIAgentHarness {
     match harness {
-        cute_graphql::ai::AgentHarness::Oz => AIAgentHarness::Unknown,
-        cute_graphql::ai::AgentHarness::ClaudeCode => AIAgentHarness::ClaudeCode,
-        cute_graphql::ai::AgentHarness::Gemini => AIAgentHarness::Unknown,
-        cute_graphql::ai::AgentHarness::Codex => AIAgentHarness::Codex,
-        cute_graphql::ai::AgentHarness::Other(value) => {
+        panel_graphql::ai::AgentHarness::Oz => AIAgentHarness::Unknown,
+        panel_graphql::ai::AgentHarness::ClaudeCode => AIAgentHarness::ClaudeCode,
+        panel_graphql::ai::AgentHarness::Gemini => AIAgentHarness::Unknown,
+        panel_graphql::ai::AgentHarness::Codex => AIAgentHarness::Codex,
+        panel_graphql::ai::AgentHarness::Other(value) => {
             report_error!(anyhow!(
                 "Invalid AgentHarness '{value}'. Make sure to update client GraphQL types!"
             ));
@@ -1833,10 +1833,10 @@ fn convert_usage_metadata(
     }
 }
 
-impl TryFrom<cute_graphql::ai::AIConversation> for ServerAIConversationMetadata {
+impl TryFrom<panel_graphql::ai::AIConversation> for ServerAIConversationMetadata {
     type Error = anyhow::Error;
 
-    fn try_from(value: cute_graphql::ai::AIConversation) -> Result<Self, Self::Error> {
+    fn try_from(value: panel_graphql::ai::AIConversation) -> Result<Self, Self::Error> {
         let usage = convert_usage_metadata(
             value.usage.usage_metadata.summarized,
             value.usage.usage_metadata.context_window_usage,
@@ -1873,13 +1873,13 @@ impl TryFrom<cute_graphql::ai::AIConversation> for ServerAIConversationMetadata 
     }
 }
 
-impl TryFrom<cute_graphql::queries::list_ai_conversations::AIConversationMetadata>
+impl TryFrom<panel_graphql::queries::list_ai_conversations::AIConversationMetadata>
     for ServerAIConversationMetadata
 {
     type Error = anyhow::Error;
 
     fn try_from(
-        value: cute_graphql::queries::list_ai_conversations::AIConversationMetadata,
+        value: panel_graphql::queries::list_ai_conversations::AIConversationMetadata,
     ) -> Result<Self, Self::Error> {
         let usage = convert_usage_metadata(
             value.usage.usage_metadata.summarized,

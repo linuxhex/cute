@@ -8,14 +8,14 @@ use std::task::{Context, Poll};
 use std::time::Duration;
 
 use crate::session_ids::{Role, SessionId};
-use cute_cli::share::{ShareAccessLevel, ShareRequest};
-use cute_completer::completer::CommandOutput;
-use cute_core::command::ExitCode;
-use cute_terminal::model::grid::Dimensions;
-use cute_util::path::ShellFamily;
-use cute_util::sync::Condition;
-use cuteui::r#async::FutureExt;
-use cuteui::{AppContext, Entity, ModelContext, ModelHandle, ViewHandle};
+use panel_cli::share::{ShareAccessLevel, ShareRequest};
+use panel_completer::completer::CommandOutput;
+use panel_core::command::ExitCode;
+use panel_terminal::model::grid::Dimensions;
+use panel_util::path::ShellFamily;
+use panel_util::sync::Condition;
+use panelui::r#async::FutureExt;
+use panelui::{AppContext, Entity, ModelContext, ModelHandle, ViewHandle};
 use futures::channel::oneshot;
 
 use super::AgentDriverError;
@@ -258,7 +258,7 @@ impl TerminalDriver {
     pub fn with_terminal_view(
         &self,
         ctx: &mut ModelContext<Self>,
-        f: impl FnOnce(&mut TerminalView, &mut cuteui::ViewContext<TerminalView>),
+        f: impl FnOnce(&mut TerminalView, &mut panelui::ViewContext<TerminalView>),
     ) {
         self.terminal_view.update(ctx, f);
     }

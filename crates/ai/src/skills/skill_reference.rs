@@ -1,14 +1,14 @@
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
-use cute_util::local_or_remote_path::LocalOrRemotePath;
+use panel_util::local_or_remote_path::LocalOrRemotePath;
 
 /// An unique reference to a skill.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize, Serialize)]
 pub enum SkillReference {
     /// A skill identified by the path to its SKILL.md file.
     Path(LocalOrRemotePath),
-    /// A bundled skill distributed with Cute.
+    /// A bundled skill distributed with Panel.
     BundledSkillId(String),
 }
 
@@ -16,19 +16,19 @@ impl fmt::Display for SkillReference {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
             SkillReference::Path(path) => path.display_path().fmt(f),
-            SkillReference::BundledSkillId(id) => write!(f, "@cute-skill:{id}"),
+            SkillReference::BundledSkillId(id) => write!(f, "@panel-skill:{id}"),
         }
     }
 }
 
-impl From<SkillReference> for cute_multi_agent_api::skill_descriptor::SkillReference {
+impl From<SkillReference> for panel_multi_agent_api::skill_descriptor::SkillReference {
     fn from(reference: SkillReference) -> Self {
         match reference {
             SkillReference::Path(path) => {
-                cute_multi_agent_api::skill_descriptor::SkillReference::Path(path.display_path())
+                panel_multi_agent_api::skill_descriptor::SkillReference::Path(path.display_path())
             }
             SkillReference::BundledSkillId(id) => {
-                cute_multi_agent_api::skill_descriptor::SkillReference::BundledSkillId(id)
+                panel_multi_agent_api::skill_descriptor::SkillReference::BundledSkillId(id)
             }
         }
     }

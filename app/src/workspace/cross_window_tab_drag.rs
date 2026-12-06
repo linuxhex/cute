@@ -1,10 +1,10 @@
 use std::collections::HashSet;
 
-use cuteui::elements::DraggableState;
-use cuteui::geometry::vector::{vec2f, Vector2F};
-use cuteui::platform::TerminationMode;
-use cuteui::windowing::WindowManager;
-use cuteui::{AppContext, Entity, ModelContext, SingletonEntity, WindowId};
+use panelui::elements::DraggableState;
+use panelui::geometry::vector::{vec2f, Vector2F};
+use panelui::platform::TerminationMode;
+use panelui::windowing::WindowManager;
+use panelui::{AppContext, Entity, ModelContext, SingletonEntity, WindowId};
 use pathfinder_geometry::rect::RectF;
 
 /// Singleton model that owns all cross-window tab drag state.
@@ -17,7 +17,7 @@ use pathfinder_geometry::rect::RectF;
 /// handed off into another window's tab bar), and `Transitioning` (a view-tree
 /// transfer is in progress). The `Transitioning` phase blocks `on_drag` from
 /// re-entering the drag handler while views are being moved between windows,
-/// which the CuteUI framework does not support within a single event cycle.
+/// which the PanelUI framework does not support within a single event cycle.
 ///
 /// # Relationship with Workspace views
 ///

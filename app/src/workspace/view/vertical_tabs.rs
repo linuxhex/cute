@@ -5,14 +5,14 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use cute_core::context_flag::ContextFlag;
-use cute_core::ui::color::blend::Blend;
-use cute_core::ui::color::coloru_with_opacity;
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::{AnsiColorIdentifier, CuteTheme, Fill as CuteThemeFill};
-use cute_core::ui::Icon as CuteIcon;
-use cuteui::elements::marquee_text::{MarqueeTextElement, MarqueeTextStateHandle};
-use cuteui::elements::{
+use panel_core::context_flag::ContextFlag;
+use panel_core::ui::color::blend::Blend;
+use panel_core::ui::color::coloru_with_opacity;
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::theme::{AnsiColorIdentifier, PanelTheme, Fill as PanelThemeFill};
+use panel_core::ui::Icon as PanelIcon;
+use panelui::elements::marquee_text::{MarqueeTextElement, MarqueeTextStateHandle};
+use panelui::elements::{
     resizable_state_handle, Border, ChildAnchor, Clipped, ClippedScrollStateHandle,
     ClippedScrollable, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment,
     DispatchEventResult, DragAxis, DragBarSide, Draggable, DropShadow, DropTarget, Element, Empty,
@@ -22,13 +22,13 @@ use cuteui::elements::{
     ResizableStateHandle, SavePosition, ScrollTarget, ScrollToPositionMode, ScrollbarWidth,
     Shrinkable, Stack, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::platform::Cursor;
-use cuteui::prelude::Align;
-use cuteui::text_layout::ClipConfig;
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::ui_components::text_input::TextInput;
-use cuteui::{AppContext, EntityId, SingletonEntity, ViewHandle, WindowId};
+use panelui::fonts::{Properties, Weight};
+use panelui::platform::Cursor;
+use panelui::prelude::Align;
+use panelui::text_layout::ClipConfig;
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::ui_components::text_input::TextInput;
+use panelui::{AppContext, EntityId, SingletonEntity, ViewHandle, WindowId};
 use languages::language_by_local_filename;
 use pathfinder_color::ColorU;
 use pathfinder_geometry::rect::RectF;
@@ -46,9 +46,9 @@ use crate::context_chips::display_chip::GitLineChanges;
 use crate::context_chips::github_pr_display_text_from_url;
 use crate::local_storage_types::model::generic_string_model::StringModel;
 use crate::local_storage_types::CloudObjectLookup as _;
-// use crate::local_storage_types::cloud_object_styling::cute_drive_icon_color;
+// use crate::local_storage_types::cloud_object_styling::panel_drive_icon_color;
 use crate::editor::EditorView;
-use crate::local_storage_types::cloud_object_styling::cute_drive_icon_color;
+use crate::local_storage_types::cloud_object_styling::panel_drive_icon_color;
 use crate::local_storage_types::DriveObjectType;
 use crate::pane_group::pane::IPaneType;
 use crate::pane_group::{
@@ -249,13 +249,13 @@ enum TerminalPrimaryLineFont {
     Monospace,
 }
 
-fn oz_icon_fill(theme: &CuteTheme) -> CuteThemeFill {
+fn oz_icon_fill(theme: &PanelTheme) -> PanelThemeFill {
     theme.main_text_color(theme.background())
 }
 
 fn render_pane_icon_with_status(
     variant: IconWithStatusVariant,
-    theme: &CuteTheme,
+    theme: &PanelTheme,
 ) -> Box<dyn Element> {
     render_icon_with_status_dimmed(
         variant,
@@ -263,7 +263,7 @@ fn render_pane_icon_with_status(
         0.,
         theme,
         theme.background(),
-        // Cute: 页签图标降噪——空闲态去色，仅活动态（运行中/出错/被阻塞）点亮品牌色。
+        // Panel: 页签图标降噪——空闲态去色，仅活动态（运行中/出错/被阻塞）点亮品牌色。
         true,
     )
 }
@@ -292,7 +292,7 @@ fn pane_row_background(
     is_selected: bool,
     is_hovered: bool,
     is_being_dragged: bool,
-    theme: &CuteTheme,
+    theme: &PanelTheme,
 ) -> Option<ThemeFill> {
     if let Some(color) = pane_color {
         let opacity = if is_selected || is_hovered {
@@ -315,7 +315,7 @@ fn render_pane_row_element(
     padding: Padding,
     defer_events_to_children: bool,
     content: Box<dyn Element>,
-    theme: &CuteTheme,
+    theme: &PanelTheme,
 ) -> Box<dyn Element> {
     let detail_target = supports_vertical_tabs_detail_sidecar(&props.typed).then(|| {
         detail_target_for_hovered_row(
@@ -1173,7 +1173,7 @@ fn vertical_tabs_tab_bar_location(insert_index: usize, tab_count: usize) -> TabB
     }
 }
 
-fn render_vertical_tab_hover_indicator(theme: &CuteTheme) -> Box<dyn Element> {
+fn render_vertical_tab_hover_indicator(theme: &PanelTheme) -> Box<dyn Element> {
     ConstrainedBox::new(
         Container::new(Empty::new().finish())
             .with_background(ThemeFill::Solid(theme.accent().into()))
@@ -1204,7 +1204,7 @@ fn render_vertical_tab_insertion_target(
     insert_index: usize,
     tab_count: usize,
     is_drag_target: bool,
-    theme: &CuteTheme,
+    theme: &PanelTheme,
 ) -> Box<dyn Element> {
     let content = if is_drag_target {
         render_vertical_tab_hover_indicator(theme)
@@ -1229,7 +1229,7 @@ fn add_vertical_tab_insertion_target_overlay(
     is_drag_target: bool,
     parent_anchor: ParentAnchor,
     child_anchor: ChildAnchor,
-    theme: &CuteTheme,
+    theme: &PanelTheme,
 ) {
     stack.add_positioned_overlay_child(
         render_vertical_tab_insertion_target(insert_index, tab_count, is_drag_target, theme),
@@ -1252,7 +1252,7 @@ fn render_control_bar(
     let theme = appearance.theme();
     let sub_text = theme.sub_text_color(theme.background());
 
-    let search_icon = ConstrainedBox::new(CuteIcon::Search.to_cuteui_icon(sub_text).finish())
+    let search_icon = ConstrainedBox::new(PanelIcon::Search.to_panelui_icon(sub_text).finish())
         .with_width(SEARCH_ICON_SIZE)
         .with_height(SEARCH_ICON_SIZE)
         .finish();
@@ -1312,38 +1312,38 @@ fn render_detail_kind_badge_icon(
             if let Some(icon) = cli_agent_session.and_then(|session| session.agent.icon()) {
                 let color = cli_agent_session
                     .and_then(|session| session.agent.brand_color())
-                    .map(CuteThemeFill::Solid)
+                    .map(PanelThemeFill::Solid)
                     .unwrap_or_else(|| theme.accent());
-                return icon.to_cuteui_icon(color).finish();
+                return icon.to_panelui_icon(color).finish();
             }
 
             let icon = if terminal_view.is_ambient_agent_session(app) {
-                CuteIcon::OzCloud
+                PanelIcon::OzCloud
             } else if terminal_view
                 .selected_conversation_display_title(app)
                 .is_some()
             {
-                CuteIcon::Oz
+                PanelIcon::Oz
             } else {
-                CuteIcon::Terminal
+                PanelIcon::Terminal
             };
             let color = match icon {
-                CuteIcon::Oz | CuteIcon::OzCloud => oz_icon_fill(theme),
-                CuteIcon::Terminal => disabled_text,
+                PanelIcon::Oz | PanelIcon::OzCloud => oz_icon_fill(theme),
+                PanelIcon::Terminal => disabled_text,
                 _ => sub_text,
             };
-            icon.to_cuteui_icon(color).finish()
+            icon.to_panelui_icon(color).finish()
         }
         TypedPane::Code(_) => icon_from_file_path(&props.title, appearance)
-            .unwrap_or_else(|| CuteIcon::Code2.to_cuteui_icon(sub_text).finish()),
+            .unwrap_or_else(|| PanelIcon::Code2.to_panelui_icon(sub_text).finish()),
         typed => {
             let fill = typed
-                .cute_drive_object_type()
+                .panel_drive_object_type()
                 .map(|object_type| {
-                    CuteThemeFill::Solid(cute_drive_icon_color(appearance, object_type).into())
+                    PanelThemeFill::Solid(panel_drive_icon_color(appearance, object_type).into())
                 })
                 .unwrap_or(sub_text);
-            typed.icon().to_cuteui_icon(fill).finish()
+            typed.icon().to_panelui_icon(fill).finish()
         }
     }
 }
@@ -1362,8 +1362,8 @@ fn render_settings_button(
         state.settings_button_mouse_state.clone(),
         move |hover_state| {
             let icon = ConstrainedBox::new(
-                CuteIcon::Settings
-                    .to_cuteui_icon(if is_popup_open { main_text } else { sub_text })
+                PanelIcon::Settings
+                    .to_panelui_icon(if is_popup_open { main_text } else { sub_text })
                     .finish(),
             )
             .with_width(16.)
@@ -1405,7 +1405,7 @@ fn render_settings_button(
             }
         },
     )
-    // Cute: Settings button click disabled - settings accessible via app menu only
+    // Panel: Settings button click disabled - settings accessible via app menu only
     .with_cursor(Cursor::PointingHand)
     .finish();
 
@@ -2311,13 +2311,13 @@ fn render_group_action_buttons(
     action_buttons_mouse_state: MouseStateHandle,
     kebab_mouse_state: MouseStateHandle,
     close_mouse_state: MouseStateHandle,
-    theme: &CuteTheme,
+    theme: &PanelTheme,
 ) -> Box<dyn Element> {
     let meta_color = theme.sub_text_color(theme.background());
 
     let kebab_button = Hoverable::new(kebab_mouse_state, move |button_state| {
         let mut container = Container::new(
-            ConstrainedBox::new(CuteIcon::DotsVertical.to_cuteui_icon(meta_color).finish())
+            ConstrainedBox::new(PanelIcon::DotsVertical.to_panelui_icon(meta_color).finish())
                 .with_width(GROUP_ACTION_BUTTON_ICON_SIZE)
                 .with_height(GROUP_ACTION_BUTTON_ICON_SIZE)
                 .finish(),
@@ -2340,7 +2340,7 @@ fn render_group_action_buttons(
 
     let close_button = Hoverable::new(close_mouse_state, move |button_state| {
         let mut container = Container::new(
-            ConstrainedBox::new(CuteIcon::X.to_cuteui_icon(meta_color).finish())
+            ConstrainedBox::new(PanelIcon::X.to_panelui_icon(meta_color).finish())
                 .with_width(GROUP_ACTION_BUTTON_ICON_SIZE)
                 .with_height(GROUP_ACTION_BUTTON_ICON_SIZE)
                 .finish(),
@@ -2414,16 +2414,16 @@ pub(crate) fn render_tab_group_for_drag_ghost(
 
 /// Small icon button for the tab-group header; consumes clicks so they don't bubble.
 fn render_tab_group_header_icon_button(
-    icon: CuteIcon,
+    icon: PanelIcon,
     icon_size: f32,
-    icon_color: CuteThemeFill,
-    hover_background: CuteThemeFill,
+    icon_color: PanelThemeFill,
+    hover_background: PanelThemeFill,
     mouse_state: MouseStateHandle,
     on_click_action: Option<WorkspaceAction>,
 ) -> Box<dyn Element> {
     Hoverable::new(mouse_state, move |button_state| {
         let mut container = Container::new(
-            ConstrainedBox::new(icon.to_cuteui_icon(icon_color).finish())
+            ConstrainedBox::new(icon.to_panelui_icon(icon_color).finish())
                 .with_width(icon_size)
                 .with_height(icon_size)
                 .finish(),
@@ -2463,9 +2463,9 @@ fn render_grouped_tabs_header(
     let group_id = group.id;
 
     let chevron_icon = if is_collapsed {
-        CuteIcon::ChevronRight
+        PanelIcon::ChevronRight
     } else {
-        CuteIcon::ChevronDown
+        PanelIcon::ChevronDown
     };
     let chevron_button = render_tab_group_header_icon_button(
         chevron_icon,
@@ -2515,7 +2515,7 @@ fn render_grouped_tabs_header(
 
     let action_buttons = if show_action_buttons {
         let kebab_button = render_tab_group_header_icon_button(
-            CuteIcon::DotsVertical,
+            PanelIcon::DotsVertical,
             TAB_GROUP_HEADER_ACTION_ICON_SIZE,
             sub_text_color,
             internal_colors::fg_overlay_2(theme),
@@ -2524,7 +2524,7 @@ fn render_grouped_tabs_header(
             None,
         );
         let close_button = render_tab_group_header_icon_button(
-            CuteIcon::X,
+            PanelIcon::X,
             TAB_GROUP_HEADER_ACTION_ICON_SIZE,
             sub_text_color,
             internal_colors::fg_overlay_3(theme),
@@ -2566,7 +2566,7 @@ fn render_grouped_tabs_header(
         let border_fill = if is_header_selected {
             internal_colors::fg_overlay_3(theme)
         } else {
-            CuteThemeFill::Solid(ColorU::transparent_black())
+            PanelThemeFill::Solid(ColorU::transparent_black())
         };
         let mut container = Container::new(row)
             .with_padding(Padding::uniform(GROUP_HORIZONTAL_PADDING))
@@ -2782,8 +2782,8 @@ fn resolve_icon_with_status_variant(
     let main_text = theme.main_text_color(theme.background());
     let sub_text = theme.sub_text_color(theme.background());
 
-    let drive_color = |object_type: DriveObjectType| -> CuteThemeFill {
-        CuteThemeFill::Solid(cute_drive_icon_color(appearance, object_type).into())
+    let drive_color = |object_type: DriveObjectType| -> PanelThemeFill {
+        PanelThemeFill::Solid(panel_drive_icon_color(appearance, object_type).into())
     };
 
     match typed {
@@ -2795,7 +2795,7 @@ fn resolve_icon_with_status_variant(
             } else {
                 // Plain terminal: use foreground color per design spec
                 IconWithStatusVariant::Neutral {
-                    icon: CuteIcon::Terminal,
+                    icon: PanelIcon::Terminal,
                     icon_color: main_text,
                 }
             }
@@ -2805,7 +2805,7 @@ fn resolve_icon_with_status_variant(
                 IconWithStatusVariant::NeutralElement { icon_element }
             } else {
                 IconWithStatusVariant::Neutral {
-                    icon: CuteIcon::Code2,
+                    icon: PanelIcon::Code2,
                     icon_color: sub_text,
                 }
             }
@@ -2815,7 +2815,7 @@ fn resolve_icon_with_status_variant(
             icon: typed.icon(),
             icon_color: main_text,
         },
-        // Cute Drive object types use their established index colors
+        // Panel Drive object types use their established index colors
         TypedPane::Notebook { is_plan } => IconWithStatusVariant::Neutral {
             icon: typed.icon(),
             icon_color: drive_color(DriveObjectType::Notebook {
@@ -2864,10 +2864,10 @@ fn has_unread_activity_for_terminal_view(terminal_view_id: EntityId, app: &AppCo
 
 const INDICATOR_DOT_SIZE: f32 = 8.;
 
-fn render_title_indicator(theme: &CuteTheme) -> Box<dyn Element> {
+fn render_title_indicator(theme: &PanelTheme) -> Box<dyn Element> {
     ConstrainedBox::new(
-        CuteIcon::CircleFilled
-            .to_cuteui_icon(theme.accent())
+        PanelIcon::CircleFilled
+            .to_panelui_icon(theme.accent())
             .finish(),
     )
     .with_width(INDICATOR_DOT_SIZE)
@@ -3067,13 +3067,13 @@ impl TypedPane<'_> {
         }
     }
 
-    fn cute_drive_object_type(&self) -> Option<DriveObjectType> {
-        typed_pane_cute_drive_object_type(self)
+    fn panel_drive_object_type(&self) -> Option<DriveObjectType> {
+        typed_pane_panel_drive_object_type(self)
     }
 
     fn supports_vertical_tabs_detail_sidecar(&self) -> bool {
         matches!(self, TypedPane::Terminal(_) | TypedPane::Code(_))
-            || self.cute_drive_object_type().is_some()
+            || self.panel_drive_object_type().is_some()
     }
     fn kind_label(&self) -> &'static str {
         match self {
@@ -3115,24 +3115,24 @@ impl TypedPane<'_> {
         }
     }
 
-    fn icon(&self) -> CuteIcon {
+    fn icon(&self) -> PanelIcon {
         match self {
-            TypedPane::Terminal(_) => CuteIcon::Terminal,
-            TypedPane::Code(_) => CuteIcon::Code2,
-            TypedPane::CodeDiff => CuteIcon::Diff,
-            TypedPane::File => CuteIcon::File,
-            TypedPane::Notebook { is_plan: true } => CuteIcon::Compass,
-            TypedPane::Notebook { is_plan: false } => CuteIcon::Notebook,
-            TypedPane::Workflow { is_ai_prompt: true } => CuteIcon::Prompt,
+            TypedPane::Terminal(_) => PanelIcon::Terminal,
+            TypedPane::Code(_) => PanelIcon::Code2,
+            TypedPane::CodeDiff => PanelIcon::Diff,
+            TypedPane::File => PanelIcon::File,
+            TypedPane::Notebook { is_plan: true } => PanelIcon::Compass,
+            TypedPane::Notebook { is_plan: false } => PanelIcon::Notebook,
+            TypedPane::Workflow { is_ai_prompt: true } => PanelIcon::Prompt,
             TypedPane::Workflow {
                 is_ai_prompt: false,
-            } => CuteIcon::Workflow,
-            TypedPane::Settings | TypedPane::EnvironmentManagement => CuteIcon::Gear,
-            TypedPane::EnvVarCollection => CuteIcon::EnvVarCollection,
-            TypedPane::AIFact => CuteIcon::BookOpen,
-            TypedPane::AIDocument => CuteIcon::Compass,
-            TypedPane::ExecutionProfileEditor => CuteIcon::Lightning,
-            TypedPane::Other => CuteIcon::File,
+            } => PanelIcon::Workflow,
+            TypedPane::Settings | TypedPane::EnvironmentManagement => PanelIcon::Gear,
+            TypedPane::EnvVarCollection => PanelIcon::EnvVarCollection,
+            TypedPane::AIFact => PanelIcon::BookOpen,
+            TypedPane::AIDocument => PanelIcon::Compass,
+            TypedPane::ExecutionProfileEditor => PanelIcon::Lightning,
+            TypedPane::Other => PanelIcon::File,
         }
     }
 }
@@ -3154,7 +3154,7 @@ fn pane_display_title_and_subtitle(
             .unwrap_or_default();
         let home_dir = dirs::home_dir();
         let home_str = home_dir.as_ref().and_then(|path| path.to_str());
-        let parent = cute_util::path::user_friendly_path(&parent_raw, home_str).to_string();
+        let parent = panel_util::path::user_friendly_path(&parent_raw, home_str).to_string();
         (filename, parent)
     } else {
         (
@@ -3975,7 +3975,7 @@ fn compact_branch_subtitle_display(
 
 fn render_git_branch_text(
     branch: &str,
-    text_color: CuteThemeFill,
+    text_color: PanelThemeFill,
     font_size: f32,
     appearance: &Appearance,
 ) -> Box<dyn Element> {
@@ -3983,7 +3983,7 @@ fn render_git_branch_text(
         .with_cross_axis_alignment(CrossAxisAlignment::Center)
         .with_spacing(2.)
         .with_child(
-            ConstrainedBox::new(UiIcon::GitBranch.to_cuteui_icon(text_color).finish())
+            ConstrainedBox::new(UiIcon::GitBranch.to_panelui_icon(text_color).finish())
                 .with_width(font_size - 2.)
                 .with_height(font_size - 2.)
                 .finish(),
@@ -4008,7 +4008,7 @@ enum MetadataLeftContent {
 
 fn render_text_line(
     text: &str,
-    text_color: CuteThemeFill,
+    text_color: PanelThemeFill,
     clip: ClipConfig,
     appearance: &Appearance,
 ) -> Box<dyn Element> {
@@ -4024,7 +4024,7 @@ fn render_text_line(
 fn render_marquee_title(
     text: &str,
     font_size: f32,
-    text_color: CuteThemeFill,
+    text_color: PanelThemeFill,
     marquee_state: Option<&MarqueeTextStateHandle>,
     appearance: &Appearance,
 ) -> Box<dyn Element> {
@@ -4067,7 +4067,7 @@ fn render_inline_tab_rename_editor(
 fn render_title_override(
     props: &PaneProps<'_>,
     font_size: f32,
-    text_color: CuteThemeFill,
+    text_color: PanelThemeFill,
     clip: ClipConfig,
     appearance: &Appearance,
     app: &AppContext,
@@ -4104,7 +4104,7 @@ fn render_pane_title_slot(
     props: &PaneProps<'_>,
     generated_title: impl FnOnce() -> Box<dyn Element>,
     font_size: f32,
-    text_color: CuteThemeFill,
+    text_color: PanelThemeFill,
     clip: ClipConfig,
     appearance: &Appearance,
     app: &AppContext,
@@ -4329,7 +4329,7 @@ fn render_summary_tab_item(
 fn render_summary_primary_label_line(
     label: &VerticalTabsSummaryPrimaryLabel,
     reserve_prefix_slot: bool,
-    text_color: CuteThemeFill,
+    text_color: PanelThemeFill,
     appearance: &Appearance,
 ) -> Box<dyn Element> {
     // Reserve a slot wide enough for the status pill so non-conversation lines align with
@@ -4368,7 +4368,7 @@ fn render_summary_primary_label_line(
 
 fn render_summary_overflow_line(
     hidden_count: usize,
-    text_color: CuteThemeFill,
+    text_color: PanelThemeFill,
     appearance: &Appearance,
 ) -> Box<dyn Element> {
     Text::new_inline(
@@ -4473,13 +4473,13 @@ fn render_summary_pane_kind_icon_circle(
             );
         }
         SummaryPaneKind::OzAgent { .. } => (
-            CuteIcon::Oz.to_cuteui_icon(oz_icon_fill(theme)).finish(),
+            PanelIcon::Oz.to_panelui_icon(oz_icon_fill(theme)).finish(),
             theme.background().into(),
         ),
         SummaryPaneKind::Code { title } => (
             icon_from_file_path(&title, appearance).unwrap_or_else(|| {
-                CuteIcon::Code2
-                    .to_cuteui_icon(theme.sub_text_color(theme.background()))
+                PanelIcon::Code2
+                    .to_panelui_icon(theme.sub_text_color(theme.background()))
                     .finish()
             }),
             internal_colors::fg_overlay_2(theme).into(),
@@ -4498,7 +4498,7 @@ fn render_summary_pane_kind_icon_circle(
         | SummaryPaneKind::Other => {
             let (icon, icon_color) = summary_pane_kind_icon(kind, appearance);
             (
-                icon.to_cuteui_icon(icon_color).finish(),
+                icon.to_panelui_icon(icon_color).finish(),
                 internal_colors::fg_overlay_2(theme).into(),
             )
         }
@@ -4541,34 +4541,34 @@ fn ambient_agent_variant(kind: &SummaryPaneKind) -> Option<IconWithStatusVariant
 fn summary_pane_kind_icon(
     kind: SummaryPaneKind,
     appearance: &Appearance,
-) -> (CuteIcon, CuteThemeFill) {
+) -> (PanelIcon, PanelThemeFill) {
     let theme = appearance.theme();
     let main_text = theme.main_text_color(theme.background());
     let sub_text = theme.sub_text_color(theme.background());
-    let drive_color = |object_type: DriveObjectType| -> CuteThemeFill {
-        CuteThemeFill::Solid(cute_drive_icon_color(appearance, object_type).into())
+    let drive_color = |object_type: DriveObjectType| -> PanelThemeFill {
+        PanelThemeFill::Solid(panel_drive_icon_color(appearance, object_type).into())
     };
 
     match kind {
-        SummaryPaneKind::Terminal => (CuteIcon::Terminal, main_text),
-        SummaryPaneKind::OzAgent { .. } => (CuteIcon::Oz, main_text),
+        SummaryPaneKind::Terminal => (PanelIcon::Terminal, main_text),
+        SummaryPaneKind::OzAgent { .. } => (PanelIcon::Oz, main_text),
         SummaryPaneKind::CLIAgent { agent, .. } => (
-            agent.icon().unwrap_or(CuteIcon::Terminal),
+            agent.icon().unwrap_or(PanelIcon::Terminal),
             // 侧边栏 summary 图标本身不带品牌圆底，这里使用品牌主色，避免 Claude 等显示成纯白图标。
-            CuteThemeFill::Solid(
+            PanelThemeFill::Solid(
                 agent
                     .brand_color()
                     .unwrap_or_else(|| agent.brand_icon_color()),
             ),
         ),
-        SummaryPaneKind::Code { .. } => (CuteIcon::Code2, sub_text),
-        SummaryPaneKind::CodeDiff => (CuteIcon::Diff, sub_text),
-        SummaryPaneKind::File => (CuteIcon::File, sub_text),
+        SummaryPaneKind::Code { .. } => (PanelIcon::Code2, sub_text),
+        SummaryPaneKind::CodeDiff => (PanelIcon::Diff, sub_text),
+        SummaryPaneKind::File => (PanelIcon::File, sub_text),
         SummaryPaneKind::Notebook { is_plan } => (
             if is_plan {
-                CuteIcon::Compass
+                PanelIcon::Compass
             } else {
-                CuteIcon::Notebook
+                PanelIcon::Notebook
             },
             drive_color(DriveObjectType::Notebook {
                 is_ai_document: is_plan,
@@ -4576,9 +4576,9 @@ fn summary_pane_kind_icon(
         ),
         SummaryPaneKind::Workflow { is_ai_prompt } => (
             if is_ai_prompt {
-                CuteIcon::Prompt
+                PanelIcon::Prompt
             } else {
-                CuteIcon::Workflow
+                PanelIcon::Workflow
             },
             if is_ai_prompt {
                 drive_color(DriveObjectType::AgentModeWorkflow)
@@ -4587,16 +4587,16 @@ fn summary_pane_kind_icon(
             },
         ),
         SummaryPaneKind::Settings | SummaryPaneKind::EnvironmentManagement => {
-            (CuteIcon::Gear, main_text)
+            (PanelIcon::Gear, main_text)
         }
         SummaryPaneKind::EnvVarCollection => (
-            CuteIcon::EnvVarCollection,
+            PanelIcon::EnvVarCollection,
             drive_color(DriveObjectType::EnvVarCollection),
         ),
-        SummaryPaneKind::AIFact => (CuteIcon::BookOpen, drive_color(DriveObjectType::AIFact)),
-        SummaryPaneKind::AIDocument => (CuteIcon::Compass, sub_text),
-        SummaryPaneKind::ExecutionProfileEditor => (CuteIcon::Lightning, sub_text),
-        SummaryPaneKind::Other => (CuteIcon::File, sub_text),
+        SummaryPaneKind::AIFact => (PanelIcon::BookOpen, drive_color(DriveObjectType::AIFact)),
+        SummaryPaneKind::AIDocument => (PanelIcon::Compass, sub_text),
+        SummaryPaneKind::ExecutionProfileEditor => (PanelIcon::Lightning, sub_text),
+        SummaryPaneKind::Other => (PanelIcon::File, sub_text),
     }
 }
 
@@ -4676,7 +4676,7 @@ pub(crate) fn terminal_primary_title_for_view(
 fn render_terminal_primary_line_for_view(
     terminal_view: &TerminalView,
     appearance: &Appearance,
-    text_color: CuteThemeFill,
+    text_color: PanelThemeFill,
     app: &AppContext,
     marquee_state: Option<&MarqueeTextStateHandle>,
 ) -> Box<dyn Element> {
@@ -4712,7 +4712,7 @@ fn render_terminal_primary_line(
     primary_line: TerminalPrimaryLineData,
     terminal_view: &TerminalView,
     appearance: &Appearance,
-    text_color: CuteThemeFill,
+    text_color: PanelThemeFill,
     marquee_state: Option<&MarqueeTextStateHandle>,
 ) -> Box<dyn Element> {
     let theme = appearance.theme();
@@ -4731,7 +4731,7 @@ fn render_terminal_primary_line(
             .with_child(
                 ConstrainedBox::new(
                     UiIcon::AlertTriangle
-                        .to_cuteui_icon(error_color.into())
+                        .to_panelui_icon(error_color.into())
                         .finish(),
                 )
                 .with_width(BADGE_ICON_SIZE)
@@ -5003,7 +5003,7 @@ fn render_pull_request_badge_content(label: &str, appearance: &Appearance) -> Bo
         .with_cross_axis_alignment(CrossAxisAlignment::Center)
         .with_spacing(4.)
         .with_child(
-            ConstrainedBox::new(UiIcon::Github.to_cuteui_icon(main_text_color).finish())
+            ConstrainedBox::new(UiIcon::Github.to_panelui_icon(main_text_color).finish())
                 .with_width(BADGE_ICON_SIZE)
                 .with_height(BADGE_ICON_SIZE)
                 .finish(),
@@ -5020,7 +5020,7 @@ fn compute_tab_group_color_mode(
     tab: &TabData,
     pane_group: &PaneGroup,
     visible_pane_ids: &[PaneId],
-    theme: &CuteTheme,
+    theme: &PanelTheme,
     app: &AppContext,
 ) -> TabGroupColorMode {
     // Manual override applies to the whole group.
@@ -5049,8 +5049,8 @@ fn compute_tab_group_color_mode(
                 })
             } else if let Some(code_view) = pane_group.code_view_from_pane_id(pane_id, app) {
                 // Code pane: determine color from the open file path using longest-prefix
-                // matching against configured directories, so e.g. cute-internal/code.rs
-                // inherits the color assigned to cute-internal.
+                // matching against configured directories, so e.g. panel-internal/code.rs
+                // inherits the color assigned to panel-internal.
                 code_view
                     .as_ref(app)
                     .local_path(app)
@@ -5315,7 +5315,7 @@ pub(super) fn render_settings_popup(
                 Expanded::new(
                     1.,
                     render_popup_segment(
-                        CuteIcon::Menu01,
+                        PanelIcon::Menu01,
                         matches!(current_mode, VerticalTabsViewMode::Compact),
                         state.compact_segment_mouse_state.clone(),
                         VerticalTabsViewMode::Compact,
@@ -5329,7 +5329,7 @@ pub(super) fn render_settings_popup(
                 Expanded::new(
                     1.,
                     render_popup_segment(
-                        CuteIcon::Grid,
+                        PanelIcon::Grid,
                         matches!(current_mode, VerticalTabsViewMode::Expanded),
                         state.expanded_segment_mouse_state.clone(),
                         VerticalTabsViewMode::Expanded,
@@ -5354,7 +5354,7 @@ pub(super) fn render_settings_popup(
         .finish();
 
     // Divider between toggle and "Pane title as" section
-    let make_divider = |theme: &CuteTheme| {
+    let make_divider = |theme: &PanelTheme| {
         Container::new(
             ConstrainedBox::new(
                 Container::new(Empty::new().finish())
@@ -5555,7 +5555,7 @@ fn render_compact_subtitle_option(
     mouse_state: MouseStateHandle,
     value: VerticalTabsCompactSubtitle,
     appearance: &Appearance,
-    theme: &CuteTheme,
+    theme: &PanelTheme,
 ) -> Box<dyn Element> {
     const ICON_SIZE: f32 = 16.;
     const FONT_SIZE: f32 = 12.;
@@ -5565,7 +5565,7 @@ fn render_compact_subtitle_option(
     let main_text = theme.main_text_color(theme.background());
     Hoverable::new(mouse_state, move |hover_state| {
         let check_icon: Box<dyn Element> = if is_selected {
-            ConstrainedBox::new(CuteIcon::Check.to_cuteui_icon(main_text).finish())
+            ConstrainedBox::new(PanelIcon::Check.to_panelui_icon(main_text).finish())
                 .with_width(ICON_SIZE)
                 .with_height(ICON_SIZE)
                 .finish()
@@ -5608,7 +5608,7 @@ fn render_tab_item_mode_option(
     mouse_state: MouseStateHandle,
     value: VerticalTabsTabItemMode,
     appearance: &Appearance,
-    theme: &CuteTheme,
+    theme: &PanelTheme,
 ) -> Box<dyn Element> {
     const ICON_SIZE: f32 = 16.;
     const FONT_SIZE: f32 = 12.;
@@ -5618,7 +5618,7 @@ fn render_tab_item_mode_option(
     let main_text = theme.main_text_color(theme.background());
     Hoverable::new(mouse_state, move |hover_state| {
         let check_icon: Box<dyn Element> = if is_selected {
-            ConstrainedBox::new(CuteIcon::Check.to_cuteui_icon(main_text).finish())
+            ConstrainedBox::new(PanelIcon::Check.to_panelui_icon(main_text).finish())
                 .with_width(ICON_SIZE)
                 .with_height(ICON_SIZE)
                 .finish()
@@ -5661,7 +5661,7 @@ fn render_primary_info_option(
     mouse_state: MouseStateHandle,
     value: VerticalTabsPrimaryInfo,
     appearance: &Appearance,
-    theme: &CuteTheme,
+    theme: &PanelTheme,
 ) -> Box<dyn Element> {
     const ICON_SIZE: f32 = 16.;
     const FONT_SIZE: f32 = 12.;
@@ -5671,7 +5671,7 @@ fn render_primary_info_option(
     let main_text = theme.main_text_color(theme.background());
     Hoverable::new(mouse_state, move |hover_state| {
         let check_icon: Box<dyn Element> = if is_selected {
-            ConstrainedBox::new(CuteIcon::Check.to_cuteui_icon(main_text).finish())
+            ConstrainedBox::new(PanelIcon::Check.to_panelui_icon(main_text).finish())
                 .with_width(ICON_SIZE)
                 .with_height(ICON_SIZE)
                 .finish()
@@ -5720,7 +5720,7 @@ fn render_show_toggle_option(
     action: WorkspaceAction,
     info_tooltip: Option<ShowToggleInfoTooltip>,
     appearance: &Appearance,
-    theme: &CuteTheme,
+    theme: &PanelTheme,
 ) -> Box<dyn Element> {
     const ICON_SIZE: f32 = 16.;
     const FONT_SIZE: f32 = 12.;
@@ -5738,7 +5738,7 @@ fn render_show_toggle_option(
 
     Hoverable::new(mouse_state, move |hover_state| {
         let check_icon: Box<dyn Element> = if is_enabled {
-            ConstrainedBox::new(CuteIcon::Check.to_cuteui_icon(main_text).finish())
+            ConstrainedBox::new(PanelIcon::Check.to_panelui_icon(main_text).finish())
                 .with_width(ICON_SIZE)
                 .with_height(ICON_SIZE)
                 .finish()
@@ -5761,7 +5761,7 @@ fn render_show_toggle_option(
         {
             let builder = ui_builder.clone();
             let info_icon = Hoverable::new(info_ms, move |info_hover| {
-                let icon = ConstrainedBox::new(UiIcon::Info.to_cuteui_icon(info_color).finish())
+                let icon = ConstrainedBox::new(UiIcon::Info.to_panelui_icon(info_color).finish())
                     .with_width(INFO_ICON_SIZE)
                     .with_height(INFO_ICON_SIZE)
                     .finish();
@@ -5808,12 +5808,12 @@ fn render_show_toggle_option(
 }
 
 fn render_popup_segment(
-    icon: CuteIcon,
+    icon: PanelIcon,
     is_selected: bool,
     mouse_state: MouseStateHandle,
     mode: VerticalTabsViewMode,
-    theme: &CuteTheme,
-    icon_color: CuteThemeFill,
+    theme: &PanelTheme,
+    icon_color: PanelThemeFill,
 ) -> Box<dyn Element> {
     Hoverable::new(mouse_state, move |hover_state| {
         let background = if is_selected {
@@ -5826,7 +5826,7 @@ fn render_popup_segment(
 
         Container::new(
             Align::new(
-                ConstrainedBox::new(icon.to_cuteui_icon(icon_color).finish())
+                ConstrainedBox::new(icon.to_panelui_icon(icon_color).finish())
                     .with_width(COMPACT_ICON_SIZE)
                     .with_height(COMPACT_ICON_SIZE)
                     .finish(),
@@ -5851,7 +5851,7 @@ fn render_popup_text_segment(
     mouse_state: MouseStateHandle,
     granularity: VerticalTabsDisplayGranularity,
     appearance: &Appearance,
-    theme: &CuteTheme,
+    theme: &PanelTheme,
 ) -> Box<dyn Element> {
     let label = label.to_string();
     let main_text = theme.main_text_color(theme.background());
@@ -6019,25 +6019,25 @@ fn detail_sidecar_width_and_bounds(available_width: f32) -> (f32, PositionedElem
 }
 
 struct DetailSidecarTextColors {
-    main: CuteThemeFill,
-    sub: CuteThemeFill,
-    disabled: CuteThemeFill,
+    main: PanelThemeFill,
+    sub: PanelThemeFill,
+    disabled: PanelThemeFill,
 }
 
-fn detail_sidecar_background(theme: &CuteTheme) -> ColorU {
+fn detail_sidecar_background(theme: &PanelTheme) -> ColorU {
     theme
         .background()
         .blend(&internal_colors::fg_overlay_2(theme))
         .into_solid()
 }
 
-fn detail_sidecar_border_fill(theme: &CuteTheme) -> ThemeFill {
+fn detail_sidecar_border_fill(theme: &PanelTheme) -> ThemeFill {
     theme
         .background()
         .blend(&internal_colors::fg_overlay_4(theme))
 }
 
-fn detail_sidecar_text_colors(theme: &CuteTheme) -> DetailSidecarTextColors {
+fn detail_sidecar_text_colors(theme: &PanelTheme) -> DetailSidecarTextColors {
     let bg = ThemeFill::Solid(detail_sidecar_background(theme));
     DetailSidecarTextColors {
         main: theme.main_text_color(bg),
@@ -6050,7 +6050,7 @@ fn render_detail_badge(
     label: impl Into<String>,
     icon: Option<Box<dyn Element>>,
     background: Option<ThemeFill>,
-    text_color: CuteThemeFill,
+    text_color: PanelThemeFill,
     appearance: &Appearance,
 ) -> Box<dyn Element> {
     let mut content = Flex::row()
@@ -6093,14 +6093,14 @@ fn render_detail_status_pill(
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
             .with_spacing(4.)
             .with_child(
-                ConstrainedBox::new(icon.to_cuteui_icon(CuteThemeFill::Solid(color)).finish())
+                ConstrainedBox::new(icon.to_panelui_icon(PanelThemeFill::Solid(color)).finish())
                     .with_width(12.)
                     .with_height(12.)
                     .finish(),
             )
             .with_child(
                 Text::new_inline(status.to_string(), appearance.ui_font_family(), 10.)
-                    .with_color(CuteThemeFill::Solid(color).into())
+                    .with_color(PanelThemeFill::Solid(color).into())
                     .finish(),
             )
             .finish(),
@@ -6114,7 +6114,7 @@ fn render_detail_status_pill(
 fn render_detail_wrapping_text(
     text: impl Into<String>,
     font_size: f32,
-    color: CuteThemeFill,
+    color: PanelThemeFill,
     style: Option<Properties>,
     appearance: &Appearance,
 ) -> Box<dyn Element> {
@@ -6129,7 +6129,7 @@ fn render_detail_wrapping_text(
 
 fn render_terminal_detail_primary_line(
     primary_line: &TerminalPrimaryLineData,
-    color: CuteThemeFill,
+    color: PanelThemeFill,
     appearance: &Appearance,
 ) -> Box<dyn Element> {
     let font_family = match primary_line {
@@ -6375,7 +6375,7 @@ fn render_code_detail_section(
         .finish()
 }
 
-fn render_cute_drive_object_detail_section(
+fn render_panel_drive_object_detail_section(
     props: &PaneProps<'_>,
     appearance: &Appearance,
     app: &AppContext,
@@ -6411,7 +6411,7 @@ fn code_detail_kind_label(file_name: &str) -> Option<String> {
         .map(|language| language.display_name().to_string())
 }
 
-fn typed_pane_cute_drive_object_type(typed: &TypedPane<'_>) -> Option<DriveObjectType> {
+fn typed_pane_panel_drive_object_type(typed: &TypedPane<'_>) -> Option<DriveObjectType> {
     match typed {
         TypedPane::Notebook { is_plan } => Some(DriveObjectType::Notebook {
             is_ai_document: *is_plan,
@@ -6453,7 +6453,7 @@ fn render_detail_section(
         | TypedPane::Workflow { .. }
         | TypedPane::EnvVarCollection
         | TypedPane::AIFact
-        | TypedPane::AIDocument => render_cute_drive_object_detail_section(props, appearance, app),
+        | TypedPane::AIDocument => render_panel_drive_object_detail_section(props, appearance, app),
         TypedPane::CodeDiff
         | TypedPane::File
         | TypedPane::Settings

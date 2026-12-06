@@ -16,21 +16,21 @@ use serde::Serialize;
 // Use local_storage_types::SessionSourceType instead of session_sharing_protocol::sharer::SessionSourceType
 use crate::local_storage_types::{SessionSourceType, SharedSessionSource};
 use crate::SharedSessionStatus;
-use cute_core::features::FeatureFlag;
-use cute_core::report_error;
-use cute_core::semantic_selection::SemanticSelection;
-pub use cute_terminal::model::BlockIndex;
-use cute_terminal::model::{KeyboardModes, KeyboardModesApplyBehavior};
-use cuteui::assets::asset_cache::Asset;
-use cuteui::image_cache::ImageType;
-use cuteui::r#async::executor::Background;
+use panel_core::features::FeatureFlag;
+use panel_core::report_error;
+use panel_core::semantic_selection::SemanticSelection;
+pub use panel_terminal::model::BlockIndex;
+use panel_terminal::model::{KeyboardModes, KeyboardModesApplyBehavior};
+use panelui::assets::asset_cache::Asset;
+use panelui::image_cache::ImageType;
+use panelui::r#async::executor::Background;
 #[cfg(not(target_family = "wasm"))]
-use cuteui::util::save_as_file;
-use cuteui::AppContext;
+use panelui::util::save_as_file;
+use panelui::AppContext;
 
 use super::super::{AltScreen, BlockList};
 use super::ansi::{
-    BootstrappedValue, CuteificationUnavailableReason, FinishUpdateValue, InputBufferValue, Mode,
+    BootstrappedValue, PanelificationUnavailableReason, FinishUpdateValue, InputBufferValue, Mode,
     PendingHook, TmuxInstallFailedInfo,
 };
 use super::block::{
@@ -67,7 +67,7 @@ use crate::terminal::model::ansi;
 use crate::terminal::model::ansi::{
     ClearValue, CommandFinishedValue, ExitShellValue, Handler, InitShellValue, InitSshValue,
     InitSubshellValue, PreInteractiveSSHSessionValue, PrecmdValue, PreexecValue, SSHValue,
-    SourcedRcFileForCuteValue,
+    SourcedRcFileForPanelValue,
 };
 use crate::terminal::model::bootstrap::BootstrapStage;
 use crate::terminal::model::completions::{
@@ -375,7 +375,7 @@ enum IsReceivingHook {
     No,
 }
 
-/// Information needed to render a cuteify "success" block upon successful subshell bootstrap.
+/// Information needed to render a panelify "success" block upon successful subshell bootstrap.
 #[derive(Debug, Clone)]
 pub struct SubshellSuccessBlockInfo {
     /// The ID of the newly bootstrapped subshell session.
@@ -395,15 +395,15 @@ pub struct SubshellSuccessBlockInfo {
 #[derive(Debug, Default, Clone, Copy, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TmuxInstallationState {
-    /// This means tmux was installed by Cute in this session, successfully or unsuccessfully.
+    /// This means tmux was installed by Panel in this session, successfully or unsuccessfully.
     /// It also means we had root access and used a package manager to install tmux and all
     /// dependencies.
-    InstalledByCuteRootInThisSession,
-    /// This means tmux was installed by Cute in this session, successfully or unsuccessfully.
-    InstalledByCuteInThisSession,
-    InstalledByCuteInPriorSession,
-    /// This means that cute did not install it locally. It was either installed by the user
-    /// or it was installed by cute in a prior session using the package manager.
+    InstalledByPanelRootInThisSession,
+    /// This means tmux was installed by Panel in this session, successfully or unsuccessfully.
+    InstalledByPanelInThisSession,
+    InstalledByPanelInPriorSession,
+    /// This means that panel did not install it locally. It was either installed by the user
+    /// or it was installed by panel in a prior session using the package manager.
     InstalledByUser,
     /// This means we never tried to install tmux in this session.
     #[default]
@@ -414,16 +414,21 @@ impl FromStr for TmuxInstallationState {
     type Err = anyhow::Error;
 
     fn from_str(input: &str) -> Result<Self, Self::Err> {
+        // These tokens arrive from the *remote* `execute_tmux.sh` that runs on
+        // the user's SSH host. A host may still be running an older bundled
+        // script that reports the `cute` spellings, and that script cannot be
+        // upgraded from here, so both spellings are accepted deliberately.
         match input {
-            "installed_by_cute_root_in_this_session" => {
-                Ok(TmuxInstallationState::InstalledByCuteRootInThisSession)
+            "installed_by_panel_root_in_this_session" | "installed_by_cute_root_in_this_session" => {
+                Ok(TmuxInstallationState::InstalledByPanelRootInThisSession)
             }
-            "installed_by_cute_in_this_session" => {
-                Ok(TmuxInstallationState::InstalledByCuteInThisSession)
+            "installed_by_panel_in_this_session" | "installed_by_cute_in_this_session" => {
+                Ok(TmuxInstallationState::InstalledByPanelInThisSession)
             }
-            "cute" | "installed_by_cute_in_prior_session" => {
-                Ok(TmuxInstallationState::InstalledByCuteInPriorSession)
-            }
+            "panel"
+            | "installed_by_panel_in_prior_session"
+            | "cute"
+            | "installed_by_cute_in_prior_session" => Ok(TmuxInstallationState::InstalledByPanelInPriorSession),
             "user" | "installed_by_user" => Ok(TmuxInstallationState::InstalledByUser),
             "not_installed" => Ok(TmuxInstallationState::NotInstalled),
             _ => Err(anyhow::anyhow!("Invalid TmuxInstallationState")),
@@ -432,12 +437,12 @@ impl FromStr for TmuxInstallationState {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct CuteInitiatedTmuxControlMode {
+pub struct PanelInitiatedTmuxControlMode {
     pub start_time: Instant,
     pub tmux_installation: Option<TmuxInstallationState>,
 }
 
-impl CuteInitiatedTmuxControlMode {
+impl PanelInitiatedTmuxControlMode {
     pub fn new(tmux_installation: Option<TmuxInstallationState>) -> Self {
         Self {
             start_time: Instant::now(),
@@ -449,15 +454,15 @@ impl CuteInitiatedTmuxControlMode {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum TmuxControlModeContext {
     UserInitiated,
-    CuteInitiatedForSsh(CuteInitiatedTmuxControlMode),
+    PanelInitiatedForSsh(PanelInitiatedTmuxControlMode),
 }
 
 impl TmuxControlModeContext {
     pub fn tmux_installation(&self) -> Option<TmuxInstallationState> {
         match self {
             TmuxControlModeContext::UserInitiated => None,
-            TmuxControlModeContext::CuteInitiatedForSsh(cute_initiated) => {
-                cute_initiated.tmux_installation
+            TmuxControlModeContext::PanelInitiatedForSsh(panel_initiated) => {
+                panel_initiated.tmux_installation
             }
         }
     }
@@ -510,11 +515,11 @@ pub struct TerminalModel {
     /// machine) and when the remote shell sends the `InitShell` DCS.
     pending_legacy_ssh_session: Option<SSHValue>,
 
-    /// This variable allows us to differentiate between cute-initiated and user-initiated invocations of
-    /// control mode. Whenever we attempt to cuteify an ssh session, we track the context of when cute initiated
+    /// This variable allows us to differentiate between panel-initiated and user-initiated invocations of
+    /// control mode. Whenever we attempt to panelify an ssh session, we track the context of when panel initiated
     /// control mode, indicating that we expect the shell to enter control mode. We reset to None whenever
     /// the active block finishes. If we enter control mode and option is None, then we know it's user-initiated.
-    pending_cute_initiated_control_mode: Option<CuteInitiatedTmuxControlMode>,
+    pending_panel_initiated_control_mode: Option<PanelInitiatedTmuxControlMode>,
 
     tmux_control_mode_context: Option<TmuxControlModeContext>,
 
@@ -659,7 +664,7 @@ pub struct SubshellInitializationInfo {
     pub spawning_command: String,
 
     /// `true` if the subshell bootstrap was triggered by an RC file snippet that emits the
-    /// `SourcedRcFileForCute` DCS.
+    /// `SourcedRcFileForPanel` DCS.
     pub was_triggered_by_rc_file_snippet: bool,
 
     /// The subshell was triggered from an EVC invocation
@@ -1035,7 +1040,7 @@ impl SelectedBlocks {
 pub enum TerminalInputState {
     /// Alt-screen on which programs like vim run is visible.
     AltScreen,
-    /// Cute Input View is visible.
+    /// Panel Input View is visible.
     InputEditor,
     /// Block-list is visible but input will go to the running command.
     LongRunningCommand,
@@ -1191,7 +1196,7 @@ impl TerminalModel {
             is_receiving_agent_conversation_replay: false,
             tmux_background_outputs: HashMap::new(),
             tmux_control_mode_context: None,
-            pending_cute_initiated_control_mode: None,
+            pending_panel_initiated_control_mode: None,
             notify_on_end_of_ssh_login: None,
             is_receiving_hook: IsReceivingHook::No,
             image_id_to_metadata: HashMap::new(),
@@ -1367,7 +1372,7 @@ impl TerminalModel {
     /// link the new server-assigned token to an existing conversation from historical replay.
     pub fn send_agent_response_for_shared_session(
         &mut self,
-        _response: &cute_multi_agent_api::ResponseEvent,
+        _response: &panel_multi_agent_api::ResponseEvent,
         response_initiator: Option<ParticipantId>,
         _forked_from_conversation_token: Option<String>,
     ) {
@@ -2188,7 +2193,7 @@ impl TerminalModel {
     pub fn set_custom_title(&mut self, custom_title: Option<String>) {
         self.custom_title.clone_from(&custom_title);
         // If the custom title set by the user is None, we "reset" to whatever the title was set by
-        // the shell / Cute itself.
+        // the shell / Panel itself.
         self.send_title_event(match custom_title {
             Some(_) => custom_title,
             None => self.title.clone(),
@@ -2220,25 +2225,25 @@ impl TerminalModel {
         self.env_var_collection_name = value;
     }
 
-    pub fn set_pending_cute_initiated_control_mode(&mut self) {
+    pub fn set_pending_panel_initiated_control_mode(&mut self) {
         let tmux_installation = self
             .tmux_control_mode_context
             .and_then(|context| context.tmux_installation());
-        self.pending_cute_initiated_control_mode =
-            Some(CuteInitiatedTmuxControlMode::new(tmux_installation));
+        self.pending_panel_initiated_control_mode =
+            Some(PanelInitiatedTmuxControlMode::new(tmux_installation));
     }
 
-    pub fn set_pending_cute_initiated_control_mode_with_install_tmux(&mut self, with_root: bool) {
-        self.pending_cute_initiated_control_mode =
-            Some(CuteInitiatedTmuxControlMode::new(Some(if with_root {
-                TmuxInstallationState::InstalledByCuteRootInThisSession
+    pub fn set_pending_panel_initiated_control_mode_with_install_tmux(&mut self, with_root: bool) {
+        self.pending_panel_initiated_control_mode =
+            Some(PanelInitiatedTmuxControlMode::new(Some(if with_root {
+                TmuxInstallationState::InstalledByPanelRootInThisSession
             } else {
-                TmuxInstallationState::InstalledByCuteInThisSession
+                TmuxInstallationState::InstalledByPanelInThisSession
             })));
     }
 
-    pub fn clear_pending_cute_initiated_control_mode(&mut self) {
-        self.pending_cute_initiated_control_mode = None;
+    pub fn clear_pending_panel_initiated_control_mode(&mut self) {
+        self.pending_panel_initiated_control_mode = None;
     }
 
     /// Informs the terminal model to start watching for ssh output that indicates the session
@@ -2267,7 +2272,7 @@ impl TerminalModel {
     /// a line of output that is not a known SSH output, we consider that to be some mild evidence that
     /// login is complete. Though, because that output line might be a false alarm (i.e., it could be
     /// an SSH banner OR a line like "Permission denied."), we wait some amount of time and check again
-    /// before indicating we're ready for cuteification.
+    /// before indicating we're ready for panelification.
     pub fn check_for_end_of_ssh_login(&mut self, confirmation_check: bool) {
         let Some(mut ssh_login_state) = self.notify_on_end_of_ssh_login.clone() else {
             return;
@@ -2290,7 +2295,7 @@ impl TerminalModel {
             SshLoginState::LastLogin | SshLoginState::PromptDetected => {
                 self.event_proxy
                     .send_terminal_event(Event::DetectedEndOfSshLogin(
-                        SshLoginStatus::ReadyToCuteify,
+                        SshLoginStatus::ReadyToPanelify,
                     ));
 
                 ssh_login_state.notification_state = SshLoginNotificationState::Completed;
@@ -2301,7 +2306,7 @@ impl TerminalModel {
                     if ssh_login_state.notification_state == SshLoginNotificationState::Monitoring {
                         self.event_proxy
                             .send_terminal_event(Event::DetectedEndOfSshLogin(
-                                SshLoginStatus::RecheckBeforeCuteifying,
+                                SshLoginStatus::RecheckBeforePanelifying,
                             ));
 
                         // We want to avoid emitting redundant events for the initial check.
@@ -2311,7 +2316,7 @@ impl TerminalModel {
                 } else {
                     self.event_proxy
                         .send_terminal_event(Event::DetectedEndOfSshLogin(
-                            SshLoginStatus::ReadyToCuteify,
+                            SshLoginStatus::ReadyToPanelify,
                         ));
 
                     ssh_login_state.notification_state = SshLoginNotificationState::Completed;
@@ -2339,14 +2344,14 @@ impl TerminalModel {
         self.tmux_control_mode_context.is_some()
     }
 
-    pub fn is_pending_cute_initiated_control_mode(&self) -> bool {
-        self.pending_cute_initiated_control_mode.is_some()
+    pub fn is_pending_panel_initiated_control_mode(&self) -> bool {
+        self.pending_panel_initiated_control_mode.is_some()
     }
 
-    pub fn is_cuteified_ssh(&self) -> bool {
+    pub fn is_panelified_ssh(&self) -> bool {
         matches!(
             self.tmux_control_mode_context,
-            Some(TmuxControlModeContext::CuteInitiatedForSsh { .. })
+            Some(TmuxControlModeContext::PanelInitiatedForSsh { .. })
         )
     }
 }
@@ -2706,7 +2711,7 @@ impl ansi::Handler for TerminalModel {
         delegate!(self.configure_charset(index, charset));
     }
 
-    fn set_color(&mut self, index: usize, color: cuteui::color::ColorU) {
+    fn set_color(&mut self, index: usize, color: panelui::color::ColorU) {
         self.override_colors[index] = Some(color);
     }
 
@@ -2827,7 +2832,7 @@ impl ansi::Handler for TerminalModel {
         // remote shell's bytes through this same Performer, so a remote box
         // with a coincident hostname could still slip through. Drop the
         // update entirely while we know we're inside an SSH-launching block.
-        if self.is_ssh_block() || self.is_cuteified_ssh() {
+        if self.is_ssh_block() || self.is_panelified_ssh() {
             log::debug!("Ignoring OSC 7 CWD update inside SSH session: {path:?}");
             return;
         }
@@ -2958,7 +2963,7 @@ impl ansi::Handler for TerminalModel {
                 self.pending_legacy_ssh_session.take(),
                 matches!(
                     self.tmux_control_mode_context,
-                    Some(TmuxControlModeContext::CuteInitiatedForSsh { .. })
+                    Some(TmuxControlModeContext::PanelInitiatedForSsh { .. })
                 ),
                 self.block_list().active_block().session_id(),
             );
@@ -2983,7 +2988,7 @@ impl ansi::Handler for TerminalModel {
     }
 
     fn init_subshell(&mut self, data: InitSubshellValue) {
-        let is_tmux_ssh = self.pending_cute_initiated_control_mode.is_some();
+        let is_tmux_ssh = self.pending_panel_initiated_control_mode.is_some();
         let shell_type = ShellType::from_name(data.shell.as_str());
         if let Some(shell_type) = shell_type {
             self.event_proxy
@@ -2999,8 +3004,8 @@ impl ansi::Handler for TerminalModel {
             );
             if is_tmux_ssh {
                 self.event_proxy
-                    .send_terminal_event(Event::RemoteCuteificationIsUnavailable(
-                        CuteificationUnavailableReason::UnsupportedShell {
+                    .send_terminal_event(Event::RemotePanelificationIsUnavailable(
+                        PanelificationUnavailableReason::UnsupportedShell {
                             shell_name: data.shell,
                         },
                     ))
@@ -3008,7 +3013,7 @@ impl ansi::Handler for TerminalModel {
         }
     }
 
-    fn sourced_rc_file(&mut self, data: SourcedRcFileForCuteValue) {
+    fn sourced_rc_file(&mut self, data: SourcedRcFileForPanelValue) {
         // If the blocklist is already bootstrapped, the user's RC file must be sourced in a
         // subshell.
         if self.block_list.is_bootstrapped() {
@@ -3027,7 +3032,7 @@ impl ansi::Handler for TerminalModel {
                 }
                 None => {
                     log::error!(
-                        "Received invalid shell name in SourcedRCFileForCuteValue: {}",
+                        "Received invalid shell name in SourcedRCFileForPanelValue: {}",
                         data.shell
                     );
                 }
@@ -3046,8 +3051,8 @@ impl ansi::Handler for TerminalModel {
                 })),
             _ => self
                 .event_proxy
-                .send_terminal_event(Event::RemoteCuteificationIsUnavailable(
-                    CuteificationUnavailableReason::UnsupportedShell {
+                .send_terminal_event(Event::RemotePanelificationIsUnavailable(
+                    PanelificationUnavailableReason::UnsupportedShell {
                         shell_name: data.shell,
                     },
                 )),
@@ -3059,14 +3064,14 @@ impl ansi::Handler for TerminalModel {
             .send_terminal_event(Event::FinishUpdate(data));
     }
 
-    fn remote_cuteification_is_unavailable(&mut self, data: CuteificationUnavailableReason) {
+    fn remote_panelification_is_unavailable(&mut self, data: PanelificationUnavailableReason) {
         self.event_proxy
-            .send_terminal_event(Event::RemoteCuteificationIsUnavailable(data));
+            .send_terminal_event(Event::RemotePanelificationIsUnavailable(data));
     }
 
     fn notify_ssh_tmux_is_installed(&mut self, tmux_installation: TmuxInstallationState) {
-        if let Some(ref mut cute_initiated_for_ssh) = self.pending_cute_initiated_control_mode {
-            cute_initiated_for_ssh.tmux_installation = Some(tmux_installation);
+        if let Some(ref mut panel_initiated_for_ssh) = self.pending_panel_initiated_control_mode {
+            panel_initiated_for_ssh.tmux_installation = Some(tmux_installation);
         }
         self.event_proxy
             .send_terminal_event(Event::SshTmuxInstaller(tmux_installation));
@@ -3191,9 +3196,9 @@ impl ansi::Handler for TerminalModel {
                 }
             }
             tmux::ControlModeEvent::Starting => {
-                if let Some(cute_initiated_for_ssh) = self.pending_cute_initiated_control_mode {
+                if let Some(panel_initiated_for_ssh) = self.pending_panel_initiated_control_mode {
                     self.tmux_control_mode_context = Some(
-                        TmuxControlModeContext::CuteInitiatedForSsh(cute_initiated_for_ssh),
+                        TmuxControlModeContext::PanelInitiatedForSsh(panel_initiated_for_ssh),
                     );
                 } else {
                     self.tmux_control_mode_context = Some(TmuxControlModeContext::UserInitiated);
@@ -3604,7 +3609,7 @@ impl ModeProvider for TerminalModel {
     }
 }
 
-/// Validates and decodes in-band command output sent via `cute_send_generator_output_osc_message`.
+/// Validates and decodes in-band command output sent via `panel_send_generator_output_osc_message`.
 /// Upon success, returns the string content of the generator output. The OSC payload is expected
 /// to conform to the following format:
 ///

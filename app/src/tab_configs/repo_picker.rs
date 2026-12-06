@@ -1,11 +1,11 @@
 use std::path::PathBuf;
 
-use cute_util::path::user_friendly_path;
-use cuteui::elements::{Border, ChildView, Container, Hoverable, MouseStateHandle, Text};
-use cuteui::platform::Cursor;
-use cuteui::text_layout::ClipConfig;
-use cuteui::ui_components::components::UiComponentStyles;
-use cuteui::{
+use panel_util::path::user_friendly_path;
+use panelui::elements::{Border, ChildView, Container, Hoverable, MouseStateHandle, Text};
+use panelui::platform::Cursor;
+use panelui::text_layout::ClipConfig;
+use panelui::ui_components::components::UiComponentStyles;
+use panelui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
 

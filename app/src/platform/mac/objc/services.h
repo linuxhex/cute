@@ -1,7 +1,7 @@
 // Our class for handling NSServices messages.
-@interface CuteServicesProvider : NSObject
+@interface PanelServicesProvider : NSObject
 @end
 
 // Functions implemented in Rust.
-id cute_services_provider_custom_url_scheme();
-void cute_app_open_urls(id app, id urls);
+id panel_services_provider_custom_url_scheme();
+void panel_app_open_urls(id app, id urls);

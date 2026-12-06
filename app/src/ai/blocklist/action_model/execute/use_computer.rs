@@ -1,5 +1,5 @@
 use ai::agent::action_result::AIAgentActionResultType;
-use cuteui::{Entity, ModelContext};
+use panelui::{Entity, ModelContext};
 use futures::future::BoxFuture;
 use futures::FutureExt;
 

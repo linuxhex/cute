@@ -6,16 +6,16 @@
 //! without a LayoutContext. Use the exported BLOCK_BANNER_HEIGHT const when the banner height
 //! needs to be taken into account.
 
-mod cuteify;
+mod panelify;
 
-pub use cuteify::*;
-use cuteui::elements::{
+pub use panelify::*;
+use panelui::elements::{
     ConstrainedBox, Container, CornerRadius, Hoverable, MouseState, MouseStateHandle,
     ParentElement, Radius, Stack,
 };
-use cuteui::Element;
+use panelui::Element;
 
-use crate::themes::theme::CuteTheme;
+use crate::themes::theme::PanelTheme;
 
 const CONSTRAINED_BANNER_HEIGHT: f32 = 48.;
 const BANNER_TOP_MARGIN: f32 = 16.;
@@ -26,22 +26,22 @@ pub const BLOCK_BANNER_HEIGHT: f32 = CONSTRAINED_BANNER_HEIGHT + BANNER_TOP_MARG
 pub const BLOCK_BANNER_DESCRIPTION_MAX_HEIGHT: f32 = 24.;
 
 pub enum WithinBlockBanner {
-    CuteifyBanner(CuteifyBannerState),
+    PanelifyBanner(PanelifyBannerState),
 }
 
 impl WithinBlockBanner {
     pub fn banner_height(&self) -> f32 {
-        match self.cuteify_mode() {
-            Some(CuteificationMode::Ssh { .. }) => {
+        match self.panelify_mode() {
+            Some(PanelificationMode::Ssh { .. }) => {
                 BLOCK_BANNER_HEIGHT + BLOCK_BANNER_DESCRIPTION_MAX_HEIGHT
             }
-            Some(CuteificationMode::Subshell { .. }) | None => BLOCK_BANNER_HEIGHT,
+            Some(PanelificationMode::Subshell { .. }) | None => BLOCK_BANNER_HEIGHT,
         }
     }
 
-    pub fn cuteify_mode(&self) -> Option<&CuteificationMode> {
+    pub fn panelify_mode(&self) -> Option<&PanelificationMode> {
         match self {
-            WithinBlockBanner::CuteifyBanner(state) => Some(&state.mode),
+            WithinBlockBanner::PanelifyBanner(state) => Some(&state.mode),
         }
     }
 }
@@ -51,7 +51,7 @@ impl WithinBlockBanner {
 fn render_block_banner(
     build_child: impl FnOnce(&MouseState) -> Box<dyn Element>,
     hover_state: MouseStateHandle,
-    theme: &CuteTheme,
+    theme: &PanelTheme,
 ) -> Box<dyn Element> {
     Stack::new()
         .with_child(

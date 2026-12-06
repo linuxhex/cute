@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
-use cute_util::local_or_remote_path::LocalOrRemotePath;
-use cute_util::remote_path::RemotePath;
-use cute_util::standardized_path::StandardizedPath;
+use panel_util::local_or_remote_path::LocalOrRemotePath;
+use panel_util::remote_path::RemotePath;
+use panel_util::standardized_path::StandardizedPath;
 
 /// Identifies a repository across local and remote environments.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

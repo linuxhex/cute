@@ -2,11 +2,11 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use cute_core::ui::color::hex_color::HexColorError as UiHexColorError;
-use cute_core::ui::theme::{AnsiColors, CuteTheme};
-use cuteui::fonts::FontInfo;
-use cuteui::keymap::Keystroke;
-use cuteui::DisplayIdx;
+use panel_core::ui::color::hex_color::HexColorError as UiHexColorError;
+use panel_core::ui::theme::{AnsiColors, PanelTheme};
+use panelui::fonts::FontInfo;
+use panelui::keymap::Keystroke;
+use panelui::DisplayIdx;
 use pathfinder_color::ColorU;
 use serde::Serialize;
 use strum_macros::EnumIter;
@@ -26,8 +26,8 @@ use crate::{themes::theme_creator_body::ThemeCreatorBody, user_config};
 
 #[derive(Debug)]
 pub enum ThemeType {
-    LightAndDark { light: CuteTheme, dark: CuteTheme },
-    Single(CuteTheme),
+    LightAndDark { light: PanelTheme, dark: PanelTheme },
+    Single(PanelTheme),
 }
 
 #[derive(Clone, Debug)]
@@ -390,7 +390,7 @@ pub trait ParseableConfig: PartialEq + Sized + Send {
     /// Reads the file at the given path into the struct implementing ParseableConfig.
     async fn from_file(path: PathBuf) -> Result<Vec<Self>, ConfigError>;
 
-    /// Creates a Cute-readable `Config`. Sets corresponding errors if values have
+    /// Creates a Panel-readable `Config`. Sets corresponding errors if values have
     /// not been configured from the default.
     fn parse(self, fonts: &[FontInfo]) -> Config;
 

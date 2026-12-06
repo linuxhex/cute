@@ -7,9 +7,9 @@ use std::time::SystemTime;
 use chrono::{DateTime, Local};
 use itertools::Itertools as _;
 use serde::{Deserialize, Serialize};
-use cute_core::command::ExitCode;
-use cute_multi_agent_api::apply_file_diffs_result::success::UpdatedFileContent;
-use cute_terminal::model::BlockId;
+use panel_core::command::ExitCode;
+use panel_multi_agent_api::apply_file_diffs_result::success::UpdatedFileContent;
+use panel_terminal::model::BlockId;
 
 use crate::agent::FileLocations;
 use crate::document::{AIDocumentId, AIDocumentVersion};
@@ -664,7 +664,7 @@ impl From<UpdatedFileContext> for Vec<UpdatedFileContent> {
     fn from(value: UpdatedFileContext) -> Self {
         // Note: This method only makes sense for FileContexts that have a string content.
         // TODO: How do we gracefully fail binary files here?
-        let file_content: Vec<cute_multi_agent_api::FileContent> = value.file_context.into();
+        let file_content: Vec<panel_multi_agent_api::FileContent> = value.file_context.into();
 
         file_content
             .into_iter()

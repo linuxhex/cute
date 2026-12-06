@@ -2,10 +2,10 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::sync::MutexGuard;
 
-use cute_core::features::FeatureFlag;
-use cuteui::elements::ClippedScrollStateHandle;
-use cuteui::units::{IntoLines, IntoPixels, Lines, Pixels};
-use cuteui::{AppContext, ModelHandle};
+use panel_core::features::FeatureFlag;
+use panelui::elements::ClippedScrollStateHandle;
+use panelui::units::{IntoLines, IntoPixels, Lines, Pixels};
+use panelui::{AppContext, ModelHandle};
 use pathfinder_geometry::vector::Vector2F;
 use serde::{Deserialize, Serialize};
 use sum_tree::{Cursor, SeekBias};

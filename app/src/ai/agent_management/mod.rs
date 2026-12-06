@@ -10,7 +10,7 @@ pub(crate) mod view;
 pub(crate) use agent_management_model::{AgentManagementEvent, AgentNotificationsModel};
 
 #[allow(dead_code)]
-pub fn init(app: &mut cuteui::AppContext) {
+pub fn init(app: &mut panelui::AppContext) {
     view::init(app);
     agent_type_selector::init(app);
     notifications::view::NotificationMailboxView::init(app);

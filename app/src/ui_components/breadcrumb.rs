@@ -1,10 +1,10 @@
 use std::fmt::Debug;
 
-use cuteui::elements::{
+use panelui::elements::{
     CrossAxisAlignment, Flex, Hoverable, MainAxisSize, MouseStateHandle, ParentElement, Shrinkable,
 };
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::{AppContext, Element, EventContext};
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::{AppContext, Element, EventContext};
 use itertools::{Itertools, Position};
 
 use crate::appearance::Appearance;

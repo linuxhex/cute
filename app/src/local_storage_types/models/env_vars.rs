@@ -1,8 +1,8 @@
-use cute_server_client::{
+use panel_server_client::{
     cloud_object::{GenericCloudObject, GenericServerObject, GenericStringModel, JsonObjectType},
     ids::GenericStringObjectId,
 };
-use cute_util::path::ShellFamily;
+use panel_util::path::ShellFamily;
 use serde::{Deserialize, Serialize};
 
 use super::{JsonModel, JsonSerializer};

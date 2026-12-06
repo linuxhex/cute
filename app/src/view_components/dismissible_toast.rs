@@ -1,19 +1,19 @@
 use std::rc::Rc;
 use std::time::Duration;
 
-use cute_core::ui::builder::UiBuilder;
-use cute_core::ui::theme::color::internal_colors;
-use cuteui::elements::{
+use panel_core::ui::builder::UiBuilder;
+use panel_core::ui::theme::color::internal_colors;
+use panelui::elements::{
     Border, ChildAnchor, ChildView, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment,
     DispatchEventResult, EventHandler, Flex, Hoverable, Icon, MainAxisAlignment, MainAxisSize,
     MouseStateHandle, OffsetPositioning, ParentElement, PositionedElementAnchor,
     PositionedElementOffsetBounds, Radius, SavePosition, Shrinkable, Stack,
 };
-use cuteui::fonts::Weight;
-use cuteui::keymap::Keystroke;
-use cuteui::r#async::{SpawnedFutureHandle, Timer};
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::{
+use panelui::fonts::Weight;
+use panelui::keymap::Keystroke;
+use panelui::r#async::{SpawnedFutureHandle, Timer};
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::{
     Action, AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle,
 };
@@ -453,14 +453,14 @@ impl<A: Action + Clone> DismissibleToast<A> {
 
         let is_clickable = self.is_clickable();
         // On mobile devices, always show close button since hover effects don't work with touch
-        let is_mobile = cuteui::platform::is_mobile_device();
+        let is_mobile = panelui::platform::is_mobile_device();
 
         Hoverable::new(self.close_button_hover_state.clone(), move |mouse_state| {
             let toast_container = Container::new(row.finish())
                 .with_vertical_padding(VERTICAL_PADDING)
                 .with_horizontal_padding(HORIZONTAL_PADDING)
                 .with_background(self.flavor.bg_color(appearance))
-                .with_corner_radius(cuteui::elements::CornerRadius::with_all(Radius::Pixels(
+                .with_corner_radius(panelui::elements::CornerRadius::with_all(Radius::Pixels(
                     TOAST_CORNER_RADIUS,
                 )))
                 .with_border(Border::all(1.).with_border_fill(self.flavor.border_color(appearance)))

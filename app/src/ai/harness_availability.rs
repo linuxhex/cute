@@ -3,12 +3,12 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use cute_cli::agent::Harness;
-use cute_core::features::FeatureFlag;
-use cute_core::user_preferences::GetUserPreferences;
-use cute_managed_secrets::client::SecretOwner;
-use cute_managed_secrets::{ManagedSecretManager, ManagedSecretValue};
-use cuteui::{Entity, ModelContext, SingletonEntity};
+use panel_cli::agent::Harness;
+use panel_core::features::FeatureFlag;
+use panel_core::user_preferences::GetUserPreferences;
+use panel_managed_secrets::client::SecretOwner;
+use panel_managed_secrets::{ManagedSecretManager, ManagedSecretValue};
+use panelui::{Entity, ModelContext, SingletonEntity};
 use instant::Instant;
 use serde::{Deserialize, Serialize};
 
@@ -17,8 +17,8 @@ use crate::ai::harness_display;
 // use crate::auth::AuthStateProvider;
 use crate::network::{NetworkStatus, NetworkStatusEvent, NetworkStatusKind};
 use crate::report_error;
-// use crate::local_storage_types::AuthManager; // Cute: 已禁用认证管理器
-// use crate::local_storage_types::AuthManagerEvent; // Cute: 已禁用认证管理器事件
+// use crate::local_storage_types::AuthManager; // Panel: 已禁用认证管理器
+// use crate::local_storage_types::AuthManagerEvent; // Panel: 已禁用认证管理器事件
 
 const CACHE_KEY: &str = "AvailableHarnesses";
 const AUTH_SECRET_FETCH_FAILURE_COOLDOWN: Duration = Duration::from_secs(60);
@@ -124,7 +124,7 @@ impl HarnessAvailabilityModel {
             }
         });
 
-        // Cute: 已禁用认证管理器订阅
+        // Panel: 已禁用认证管理器订阅
         // ctx.subscribe_to_model(&AuthManager::handle(ctx), |me, event, ctx| {
         //     if let AuthManagerEvent::AuthComplete = event {
         //         let cached_harnesses: Vec<Harness> = me.auth_secrets.keys().copied().collect();
@@ -341,12 +341,12 @@ fn get_cached(ctx: &ModelContext<HarnessAvailabilityModel>) -> Option<Vec<Harnes
     serde_json::from_str::<Vec<HarnessAvailability>>(&raw).ok()
 }
 
-fn secret_owner_from_space(space: &cute_graphql::object::Space) -> SecretOwner {
+fn secret_owner_from_space(space: &panel_graphql::object::Space) -> SecretOwner {
     match space.type_ {
-        cute_graphql::object::SpaceType::Team => SecretOwner::Team {
+        panel_graphql::object::SpaceType::Team => SecretOwner::Team {
             team_uid: space.uid.clone().into_inner(),
         },
-        cute_graphql::object::SpaceType::User => SecretOwner::CurrentUser,
+        panel_graphql::object::SpaceType::User => SecretOwner::CurrentUser,
     }
 }
 
@@ -357,10 +357,10 @@ fn remove_deleted_auth_secret_entry(
 ) {
     entries.retain(|entry| entry.name.as_str() != name || &entry.owner != owner);
 }
-fn harness_to_graphql_harness(harness: Harness) -> Option<cute_graphql::ai::AgentHarness> {
+fn harness_to_graphql_harness(harness: Harness) -> Option<panel_graphql::ai::AgentHarness> {
     match harness {
-        Harness::Claude | Harness::OpenBot => Some(cute_graphql::ai::AgentHarness::ClaudeCode),
-        Harness::Codex => Some(cute_graphql::ai::AgentHarness::Codex),
+        Harness::Claude | Harness::OpenBot => Some(panel_graphql::ai::AgentHarness::ClaudeCode),
+        Harness::Codex => Some(panel_graphql::ai::AgentHarness::Codex),
         Harness::Qoder | Harness::Cursor | Harness::Unknown => None,
     }
 }

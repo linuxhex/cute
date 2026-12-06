@@ -1,4 +1,4 @@
-use cuteui::{Entity, ModelContext, ViewHandle};
+use panelui::{Entity, ModelContext, ViewHandle};
 
 use crate::editor::{self, EditorView, Point};
 

@@ -1,26 +1,26 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Cute GitHub Search
-    url: https://github.com/cute-dev/cute/issues?q=is%3Aissue+is%3Aopen+a+sort%3Areactions-%2B1-desc
-    about: Search Cute's open bugs and enhancements.
-  - name: Cute Documentation
+  - name: Panel GitHub Search
+    url: https://github.com/panel-dev/panel/issues?q=is%3Aissue+is%3Aopen+a+sort%3Areactions-%2B1-desc
+    about: Search Panel's open bugs and enhancements.
+  - name: Panel Documentation
     url: https://localhost/support-and-billing/known-issues?q=
     about: Documentation for features, known issues, troubleshooting, keyboard shortcuts, telemetry table, and more!
-  - name: Cute Changelog
+  - name: Panel Changelog
     url: https://localhost/changelog
     about: See our changelog to learn about new features, improvements, bug fixes, and Oz updates.
   - name: Contact Us
     url: https://localhost/support-and-community/troubleshooting-and-support/sending-us-feedback
-    about: Submit feedback and contact the Cute support team for things like Billing, Enterprise, and other issues.
-  - name: Cute Preview Slack Community
+    about: Submit feedback and contact the Panel support team for things like Billing, Enterprise, and other issues.
+  - name: Panel Preview Slack Community
     url: https://localhost/join-preview
-    about: Discuss give feedback on the new features with other Cute Preview users.
-  - name: Cute Discord Community
-    url: https://discord.com/invite/cute-dev
-    about: Discuss what you want to see in a Modern ADE with a community of other Cute users.
-  - name: Cute Homepage
+    about: Discuss give feedback on the new features with other Panel Preview users.
+  - name: Panel Discord Community
+    url: https://discord.com/invite/panel-dev
+    about: Discuss what you want to see in a Modern ADE with a community of other Panel users.
+  - name: Panel Homepage
     url: https://localhost/
-    about: Homepage for all things Cute.
-  - name: Cute Licenses
+    about: Homepage for all things Panel.
+  - name: Panel Licenses
     url: https://localhost/support-and-community/privacy-security-and-licensing/open-source-licenses
-    about: See the open source projects Cute depends on and their licenses.
+    about: See the open source projects Panel depends on and their licenses.

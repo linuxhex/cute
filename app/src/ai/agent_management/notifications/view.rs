@@ -1,18 +1,18 @@
-use cute_core::ui::theme::color::internal_colors;
-use cuteui::elements::new_scrollable::{ScrollableAppearance, SingleAxisConfig};
-use cuteui::elements::{
+use panel_core::ui::theme::color::internal_colors;
+use panelui::elements::new_scrollable::{ScrollableAppearance, SingleAxisConfig};
+use panelui::elements::{
     Border, ChildView, ClippedScrollStateHandle, ConstrainedBox, Container, CornerRadius,
     CrossAxisAlignment, Dismiss, DispatchEventResult, Element, Empty, EventHandler,
     Fill as ElementFill, Flex, Hoverable, MainAxisAlignment, MainAxisSize, MouseStateHandle,
     NewScrollable, Padding, ParentElement, Radius, SavePosition, ScrollTarget,
     ScrollToPositionMode, ScrollbarWidth, Shrinkable,
 };
-use cuteui::fonts::Weight;
-use cuteui::keymap::macros::id;
-use cuteui::keymap::FixedBinding;
-use cuteui::platform::Cursor;
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::{AppContext, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle};
+use panelui::fonts::Weight;
+use panelui::keymap::macros::id;
+use panelui::keymap::FixedBinding;
+use panelui::platform::Cursor;
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::{AppContext, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle};
 
 use crate::ai::agent_management::notifications::item::NotificationFilter;
 use crate::ai::agent_management::notifications::item_rendering::{
@@ -56,7 +56,7 @@ impl Entity for NotificationMailboxView {
 
 #[derive(Debug, Clone)]
 pub enum NotificationMailboxViewEvent {
-    NavigateToTerminal { terminal_view_id: cuteui::EntityId },
+    NavigateToTerminal { terminal_view_id: panelui::EntityId },
     Dismissed,
 }
 

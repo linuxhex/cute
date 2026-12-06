@@ -4,9 +4,9 @@ use std::path::PathBuf;
 
 use async_recursion::async_recursion;
 use async_trait::async_trait;
-use cute_core::ui::color::hex_color::coloru_from_hex_string;
-use cute_core::ui::theme::{AnsiColor, AnsiColors, CuteTheme, TerminalColors};
-use cuteui::fonts::FontInfo;
+use panel_core::ui::color::hex_color::coloru_from_hex_string;
+use panel_core::ui::theme::{AnsiColor, AnsiColors, PanelTheme, TerminalColors};
+use panelui::fonts::FontInfo;
 use pathfinder_color::ColorU;
 use serde::Deserialize;
 
@@ -290,7 +290,7 @@ impl AlacrittyTheme {
         } else {
             let bright = terminal_colors.bright;
             let accent = calculate_accent_color(background, foreground, cursor_color, bright);
-            Ok(ThemeType::Single(CuteTheme::new(
+            Ok(ThemeType::Single(PanelTheme::new(
                 background.into(),
                 foreground.into(),
                 accent.into(),
@@ -305,7 +305,7 @@ impl AlacrittyTheme {
 }
 
 impl AlacrittyColors {
-    /// Returns terminal colors with Cute's default colors substituted in for any
+    /// Returns terminal colors with Panel's default colors substituted in for any
     /// missing terminal colors.
     fn into_ansi_with_default(self, default: AnsiColors) -> Result<AnsiColors, ThemeError> {
         Ok(AnsiColors {

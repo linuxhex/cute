@@ -1,7 +1,7 @@
-use cuteui::elements::{ScrollData, ScrollableElement, ZIndex};
-use cuteui::event::ModifiersState;
-use cuteui::units::{IntoLines, IntoPixels, Pixels};
-use cuteui::{AppContext, Element, EventContext, ModelHandle, SizeConstraint};
+use panelui::elements::{ScrollData, ScrollableElement, ZIndex};
+use panelui::event::ModifiersState;
+use panelui::units::{IntoLines, IntoPixels, Pixels};
+use panelui::{AppContext, Element, EventContext, ModelHandle, SizeConstraint};
 use pathfinder_geometry::vector::{vec2f, Vector2F};
 
 use super::block_list_element::BlockListMenuSource;
@@ -56,7 +56,7 @@ pub struct WaterfallGapElement {
     child_max_z_index: Option<ZIndex>,
 
     /// Standard element size and origin fields
-    origin: Option<cuteui::elements::Point>,
+    origin: Option<panelui::elements::Point>,
     size: Option<Vector2F>,
 
     inline_menu_positioner: ModelHandle<InlineMenuPositioner>,
@@ -137,8 +137,8 @@ impl WaterfallGapElement {
 impl Element for WaterfallGapElement {
     fn layout(
         &mut self,
-        constraint: cuteui::SizeConstraint,
-        ctx: &mut cuteui::LayoutContext,
+        constraint: panelui::SizeConstraint,
+        ctx: &mut panelui::LayoutContext,
         app: &AppContext,
     ) -> Vector2F {
         // To layout the gap element, we first layout the input element and then
@@ -187,13 +187,13 @@ impl Element for WaterfallGapElement {
         constraint.max
     }
 
-    fn after_layout(&mut self, ctx: &mut cuteui::AfterLayoutContext, app: &AppContext) {
+    fn after_layout(&mut self, ctx: &mut panelui::AfterLayoutContext, app: &AppContext) {
         self.input_element.after_layout(ctx, app);
         self.block_list_element.after_layout(ctx, app);
     }
 
-    fn paint(&mut self, origin: Vector2F, ctx: &mut cuteui::PaintContext, app: &AppContext) {
-        self.origin = Some(cuteui::elements::Point::from_vec2f(
+    fn paint(&mut self, origin: Vector2F, ctx: &mut panelui::PaintContext, app: &AppContext) {
+        self.origin = Some(panelui::elements::Point::from_vec2f(
             origin,
             ctx.scene.z_index(),
         ));
@@ -217,14 +217,14 @@ impl Element for WaterfallGapElement {
         self.size
     }
 
-    fn origin(&self) -> Option<cuteui::elements::Point> {
+    fn origin(&self) -> Option<panelui::elements::Point> {
         self.origin
     }
 
     fn dispatch_event(
         &mut self,
-        event: &cuteui::event::DispatchedEvent,
-        ctx: &mut cuteui::EventContext,
+        event: &panelui::event::DispatchedEvent,
+        ctx: &mut panelui::EventContext,
         app: &AppContext,
     ) -> bool {
         let mut handled = false;
@@ -236,10 +236,10 @@ impl Element for WaterfallGapElement {
                 ctx,
             );
             handled |= match event_at_z_index {
-                Some(cuteui::Event::LeftMouseDown { position, .. }) => {
+                Some(panelui::Event::LeftMouseDown { position, .. }) => {
                     self.mouse_down(*position, ctx)
                 }
-                Some(cuteui::Event::RightMouseDown { position, .. }) => {
+                Some(panelui::Event::RightMouseDown { position, .. }) => {
                     let position_in_terminal_view =
                         *position - self.origin().expect("origin set after paint").xy();
                     ctx.dispatch_typed_action(TerminalAction::BlockListContextMenu(
@@ -249,7 +249,7 @@ impl Element for WaterfallGapElement {
                     ));
                     true
                 }
-                Some(cuteui::Event::ScrollWheel {
+                Some(panelui::Event::ScrollWheel {
                     position,
                     delta,
                     precise,
@@ -264,7 +264,7 @@ impl Element for WaterfallGapElement {
 }
 
 impl ScrollableElement for WaterfallGapElement {
-    fn scroll_data(&self, app: &AppContext) -> Option<cuteui::elements::ScrollData> {
+    fn scroll_data(&self, app: &AppContext) -> Option<panelui::elements::ScrollData> {
         // You might be wondering - 'what is this blocklist top inset'?
         //
         // This is the height of the inline menu when it is open and rendered above the input.

@@ -1,11 +1,11 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use cute_core::features::FeatureFlag;
-use cuteui::elements::{Flex, MouseStateHandle, ParentElement};
-use cuteui::ui_components::components::UiComponent;
-use cuteui::ui_components::switch::SwitchStateHandle;
-use cuteui::{Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle};
+use panel_core::features::FeatureFlag;
+use panelui::elements::{Flex, MouseStateHandle, ParentElement};
+use panelui::ui_components::components::UiComponent;
+use panelui::ui_components::switch::SwitchStateHandle;
+use panelui::{Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle};
 use settings::{Setting, ToggleableSetting};
 
 use crate::appearance::Appearance;
@@ -149,7 +149,7 @@ impl ExternalEditorView {
 
         let mut items = vec![default_app];
 
-        items.push(DropdownItem::new("Panel", make_action(EditorChoice::Cute)));
+        items.push(DropdownItem::new("Panel", make_action(EditorChoice::Panel)));
         if FeatureFlag::AllowOpeningFileLinksUsingEditorEnv.is_enabled() {
             items.push(DropdownItem::new(
                 "$EDITOR",
@@ -171,7 +171,7 @@ impl ExternalEditorView {
             EditorChoice::ExternalEditor(editor) => {
                 dropdown.set_selected_by_name(format!("{editor}"), ctx)
             }
-            EditorChoice::Cute => dropdown.set_selected_by_name("Panel", ctx),
+            EditorChoice::Panel => dropdown.set_selected_by_name("Panel", ctx),
             EditorChoice::EnvEditor => dropdown.set_selected_by_name("$EDITOR", ctx),
             EditorChoice::SystemDefault => dropdown.set_selected_by_name(default_option_text, ctx),
         };
@@ -230,7 +230,7 @@ impl View for ExternalEditorView {
         "ExternalEditorView"
     }
 
-    fn render(&self, app: &cuteui::AppContext) -> Box<dyn cuteui::Element> {
+    fn render(&self, app: &panelui::AppContext) -> Box<dyn panelui::Element> {
         let appearance = Appearance::as_ref(app);
 
         let default_editor = render_dropdown_item(

@@ -5,16 +5,16 @@
 //! and the agent input footer editor.
 pub(crate) mod modal_shell;
 
-use cute_core::ui::theme::Fill;
-use cuteui::elements::{
+use panel_core::ui::theme::Fill;
+use panelui::elements::{
     Border, ConstrainedBox, Container, CrossAxisAlignment, Dash, DispatchEventResult, Draggable,
     DraggableState, Element, Empty, EventHandler, Flex, Hoverable, MouseStateHandle,
     OffsetPositioning, ParentElement, ParentOffsetBounds, SavePosition, Stack, Text, Wrap,
 };
-use cuteui::fonts::Properties;
-use cuteui::platform::Cursor;
-use cuteui::ui_components::components::UiComponent;
-use cuteui::{Action, View, ViewContext};
+use panelui::fonts::Properties;
+use panelui::platform::Cursor;
+use panelui::ui_components::components::UiComponent;
+use panelui::{Action, View, ViewContext};
 pub(crate) use modal_shell::{
     render_chip_editor_modal, render_chip_editor_sections, ChipEditorModalConfig,
     ChipEditorMouseHandles, ChipEditorSectionsConfig,
@@ -183,7 +183,7 @@ impl ControlItemRenderer {
         let button = Hoverable::new(self.remove_button_state_handle.clone(), |_| {
             ConstrainedBox::new(
                 icons::Icon::X
-                    .to_cuteui_icon(appearance.theme().ui_error_color().into())
+                    .to_panelui_icon(appearance.theme().ui_error_color().into())
                     .finish(),
             )
             .with_height(icon_size)
@@ -238,7 +238,7 @@ impl ControlItemRenderer {
             if let Some(icon) = icon {
                 content.add_child(
                     Container::new(
-                        ConstrainedBox::new(icon.to_cuteui_icon(Fill::Solid(color)).finish())
+                        ConstrainedBox::new(icon.to_panelui_icon(Fill::Solid(color)).finish())
                             .with_height(font_size)
                             .with_width(font_size)
                             .finish(),
@@ -277,8 +277,8 @@ impl ControlItemRenderer {
                 OffsetPositioning::offset_from_parent(
                     vec2f(0., -2.5 * font_size),
                     ParentOffsetBounds::Unbounded,
-                    cuteui::elements::ParentAnchor::Center,
-                    cuteui::elements::ChildAnchor::Center,
+                    panelui::elements::ParentAnchor::Center,
+                    panelui::elements::ChildAnchor::Center,
                 ),
             );
             stack.finish()

@@ -1,19 +1,19 @@
 use std::time::Duration;
 
-use cute_core::ui::color::blend::Blend;
-use cute_core::ui::theme::color::internal_colors;
-use cuteui::elements::{
+use panel_core::ui::color::blend::Blend;
+use panel_core::ui::theme::color::internal_colors;
+use panelui::elements::{
     Border, ChildAnchor, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment,
     DispatchEventResult, Element, EventHandler, Flex, Hoverable, MouseStateHandle,
     OffsetPositioning, Padding, ParentElement, PositionedElementAnchor,
     PositionedElementOffsetBounds, Radius, SavePosition, Shrinkable, Stack,
 };
-use cuteui::keymap::Keystroke;
-use cuteui::platform::Cursor;
-use cuteui::r#async::{SpawnedFutureHandle, Timer};
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::ui_components::keyboard_shortcut::KeyboardShortcut;
-use cuteui::{AppContext, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle};
+use panelui::keymap::Keystroke;
+use panelui::platform::Cursor;
+use panelui::r#async::{SpawnedFutureHandle, Timer};
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::ui_components::keyboard_shortcut::KeyboardShortcut;
+use panelui::{AppContext, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle};
 use pathfinder_geometry::vector::vec2f;
 
 use crate::ai::agent_management::notifications::item_rendering::{
@@ -367,7 +367,7 @@ fn render_toast(
     appearance: &Appearance,
 ) -> Box<dyn Element> {
     let theme = appearance.theme();
-    let on_expand: OnExpandClick = Box::new(move |ctx: &mut cuteui::EventContext| {
+    let on_expand: OnExpandClick = Box::new(move |ctx: &mut panelui::EventContext| {
         ctx.dispatch_typed_action(AgentNotificationToastAction::ToggleMessageExpanded(id));
     });
     let keybinding_hint = keystroke.map(|ks| render_keybinding_hint(ks, appearance));

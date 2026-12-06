@@ -2,10 +2,10 @@
 #
 # Cross-platform entrypoint for running Panel application.
 #
-# This script ONLY builds and runs the 'cute' application.
+# This script ONLY builds and runs the 'panel' application.
 # On macOS this delegates to `./script/macos/run`, which builds and runs Panel
 # as a real `.app` bundle (with code signing, plist updates, etc.). On Linux
-# and Windows it invokes `cargo run` directly for the cute binary.
+# and Windows it invokes `cargo run` directly for the panel binary.
 #
 # This script owns all cross-platform setup (running install_channel_config,
 # detecting internal vs OSS builds, and mapping legacy `--features` entries
@@ -24,28 +24,28 @@ FEATURES="default"
 # Skip common skills installation for OSS version (no access to private repos)
 INSTALL_COMMON_SKILLS=0
 FORCE_COMMON_SKILLS=0
-COMMON_SKILLS_TARGET="${CUTE_COMMON_SKILLS_INSTALL_TARGET:-}"
+COMMON_SKILLS_TARGET="${PANEL_COMMON_SKILLS_INSTALL_TARGET:-}"
 
 # Skip internal config installation for OSS version (no SSH access to private repo)
 # ./script/install_channel_config || echo "Skipping internal channel config installation (no repo access)."
 
 
-# Panel application only - no cute support
-CUTE_BIN_NAME="cute"
-CUTE_CHANNEL="oss"
+# Panel application only - no panel support
+PANEL_BIN_NAME="panel"
+PANEL_CHANNEL="oss"
 
 # Shared argument parsing. macOS-specific flags (--dont-open,
 # --open_with_launchd, --generate-schema) are forwarded through MAC_ARGS and
 # silently ignored on other platforms.
 MAC_ARGS=()
 CARGO_PARAMS=()
-CUTE_ARGS=()
+PANEL_ARGS=()
 
 while (( "$#" )); do
   case "$1" in
     --)
       shift
-      CUTE_ARGS=("$@")
+      PANEL_ARGS=("$@")
       break
       ;;
     --features)
@@ -59,7 +59,7 @@ while (( "$#" )); do
       ;;
     --host-id)
       if [ -n "$2" ] && [ "${2:0:1}" != "-" ]; then
-        export CUTE_CLOUD_MODE_DEFAULT_HOST="$2"
+        export PANEL_CLOUD_MODE_DEFAULT_HOST="$2"
         shift 2
       else
         echo "Error: Argument for $1 is missing" >&2
@@ -104,7 +104,7 @@ if [[ "$INSTALL_COMMON_SKILLS" -eq 1 ]]; then
   if [[ "${COMMON_SKILLS_TARGET}" = "project" || "${COMMON_SKILLS_TARGET}" = "global" ]]; then
     COMMON_SKILLS_ARGS=("--${COMMON_SKILLS_TARGET}")
   fi
-  if [[ "${CUTE_SKIP_COMMON_SKILLS_INSTALL:-}" = "1" ]]; then
+  if [[ "${PANEL_SKIP_COMMON_SKILLS_INSTALL:-}" = "1" ]]; then
     :
   elif [[ "$FORCE_COMMON_SKILLS" -eq 1 ]]; then
     if [[ "${#COMMON_SKILLS_ARGS[@]}" -gt 0 ]]; then
@@ -122,7 +122,7 @@ if [[ "$INSTALL_COMMON_SKILLS" -eq 1 ]]; then
 fi
 
 # These cargo features were removed and replaced by environment variables read
-# by cute-channel-config. Intercept them here so that existing --features
+# by panel-channel-config. Intercept them here so that existing --features
 # invocations keep working.
 for mapping in \
     "with_local_server:WITH_LOCAL_SERVER" \
@@ -139,29 +139,29 @@ for mapping in \
 done
 
 export FEATURES
-export CUTE_BIN_NAME
-export CUTE_CHANNEL
+export PANEL_BIN_NAME
+export PANEL_CHANNEL
 
-# Panel 图标固定使用 cute 渠道 + no-padding 资源（画布铺满、无白边）
-export CUTE_ICON_CHANNEL="cute"
-export CUTE_ICON_VARIANT="no-padding"
+# Panel 图标固定使用 panel 渠道 + no-padding 资源（画布铺满、无白边）
+export PANEL_ICON_CHANNEL="panel"
+export PANEL_ICON_VARIANT="no-padding"
 
 if [[ "$OS_TYPE" = "Darwin" ]]; then
-  # 打包前校验图标资源，避免误用 no-padding 或无 AppIcon.icon 的旧配置
-  # shellcheck source=script/cute_icon.sh
-  source "${REPO_ROOT}/script/cute_icon.sh"
-  verify_cute_icon_assets
-  if [[ ${#CUTE_ARGS[@]} -gt 0 ]]; then
-    exec ./script/macos/run "${MAC_ARGS[@]}" -- "${CUTE_ARGS[@]}"
+  # 打包前校验图标资源，避免误用 no-padding 或缺 Panel.icns 的旧配置
+  # shellcheck source=script/panel_icon.sh
+  source "${REPO_ROOT}/script/panel_icon.sh"
+  verify_panel_icon_assets
+  if [[ ${#PANEL_ARGS[@]} -gt 0 ]]; then
+    exec ./script/macos/run "${MAC_ARGS[@]}" -- "${PANEL_ARGS[@]}"
   else
     exec ./script/macos/run "${MAC_ARGS[@]}"
   fi
 elif [[ "$OS_TYPE" = "Linux" ]] || [[ "$OS_TYPE" =~ ^(MINGW64_NT|MSYS_NT) ]]; then
-  echo "Running cargo run --bin $CUTE_BIN_NAME --features \"$FEATURES\" ${CARGO_PARAMS[*]}"
-  if [[ ${#CUTE_ARGS[@]} -gt 0 ]]; then
-    cargo run --bin "$CUTE_BIN_NAME" --features "$FEATURES" "${CARGO_PARAMS[@]}" -- "${CUTE_ARGS[@]}"
+  echo "Running cargo run --bin $PANEL_BIN_NAME --features \"$FEATURES\" ${CARGO_PARAMS[*]}"
+  if [[ ${#PANEL_ARGS[@]} -gt 0 ]]; then
+    cargo run --bin "$PANEL_BIN_NAME" --features "$FEATURES" "${CARGO_PARAMS[@]}" -- "${PANEL_ARGS[@]}"
   else
-    cargo run --bin "$CUTE_BIN_NAME" --features "$FEATURES" "${CARGO_PARAMS[@]}"
+    cargo run --bin "$PANEL_BIN_NAME" --features "$FEATURES" "${CARGO_PARAMS[@]}"
   fi
 else
   echo "No run script defined for the current platform ($OS_TYPE)!" >&2

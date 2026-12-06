@@ -2,13 +2,13 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use anyhow::{Context, Result};
-use cute_cli::agent::OutputFormat;
-use cute_cli::artifact::{
+use panel_cli::agent::OutputFormat;
+use panel_cli::artifact::{
     ArtifactCommand, DownloadArtifactArgs, GetArtifactArgs, UploadArtifactArgs,
 };
-use cute_cli::GlobalOptions;
-use cuteui::platform::TerminationMode;
-use cuteui::{AppContext, ModelContext, SingletonEntity};
+use panel_cli::GlobalOptions;
+use panelui::platform::TerminationMode;
+use panelui::{AppContext, ModelContext, SingletonEntity};
 use serde::Serialize;
 
 use super::artifact_upload::{
@@ -130,7 +130,7 @@ impl ArtifactCommandRunner {
     }
 }
 
-impl cuteui::Entity for ArtifactCommandRunner {
+impl panelui::Entity for ArtifactCommandRunner {
     type Event = ();
 }
 

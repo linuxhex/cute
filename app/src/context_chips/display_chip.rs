@@ -2,19 +2,19 @@ use std::borrow::Cow;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use cute_core::features::FeatureFlag;
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::Fill;
-use cuteui::elements::{
+use panel_core::features::FeatureFlag;
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::theme::Fill;
+use panelui::elements::{
     Border, ChildAnchor, ChildView, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment,
     Empty, Flex, Hoverable, MouseStateHandle, OffsetPositioning, ParentAnchor, ParentElement,
     ParentOffsetBounds, Radius, Stack, Text, DEFAULT_UI_LINE_HEIGHT_RATIO,
 };
-use cuteui::fonts::{Cache, FamilyId, Properties, Weight};
-use cuteui::keymap::Keystroke;
-use cuteui::platform::Cursor;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::{
+use panelui::fonts::{Cache, FamilyId, Properties, Weight};
+use panelui::keymap::Keystroke;
+use panelui::platform::Cursor;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::{
     AppContext, Element, Entity, EntityId, Gradient, ModelHandle, SingletonEntity, TypedActionView,
     View, ViewContext, ViewHandle,
 };
@@ -79,12 +79,12 @@ pub fn render_git_diff_stats_content(
     let icon_element = if has_changes {
         // Use file icon when there are changes
         Icon::File
-            .to_cuteui_icon(Fill::Solid(internal_colors::neutral_6(theme)))
+            .to_panelui_icon(Fill::Solid(internal_colors::neutral_6(theme)))
             .finish()
     } else {
         // Use diff icon when there are no changes
         Icon::Diff
-            .to_cuteui_icon(Fill::Solid(internal_colors::neutral_6(theme)))
+            .to_panelui_icon(Fill::Solid(internal_colors::neutral_6(theme)))
             .finish()
     };
 
@@ -509,9 +509,9 @@ impl GenericMenuItem for GitBranch {
     }
 
     fn right_side_element(&self, app: &AppContext) -> Option<Box<dyn Element>> {
-        use cute_core::ui::theme::color::internal_colors;
-        use cuteui::elements::{Flex, MainAxisSize, Text};
-        use cuteui::fonts::{Properties, Weight};
+        use panel_core::ui::theme::color::internal_colors;
+        use panelui::elements::{Flex, MainAxisSize, Text};
+        use panelui::fonts::{Properties, Weight};
 
         let appearance = Appearance::handle(app).as_ref(app);
         let theme = appearance.theme();
@@ -1450,8 +1450,8 @@ impl DisplayChip {
             .as_ref()
             .map(|ctx| match ctx.session.session_type() {
                 SessionType::Local => true,
-                SessionType::CuteifiedRemote { host_id: Some(_) } => false,
-                SessionType::CuteifiedRemote { host_id: None } => false,
+                SessionType::PanelifiedRemote { host_id: Some(_) } => false,
+                SessionType::PanelifiedRemote { host_id: None } => false,
             })
             .unwrap_or(false);
 
@@ -2130,7 +2130,7 @@ pub(crate) fn render_udi_chip(config: UdiChipConfig, appearance: &Appearance) ->
     if let Some(icon) = config.icon {
         content.add_child(
             Container::new(
-                ConstrainedBox::new(icon.to_cuteui_icon(Fill::Solid(config.color)).finish())
+                ConstrainedBox::new(icon.to_panelui_icon(Fill::Solid(config.color)).finish())
                     .with_height(icon_size)
                     .with_width(icon_size)
                     .finish(),

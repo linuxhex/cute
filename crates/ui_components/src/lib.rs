@@ -6,8 +6,8 @@ pub mod switch;
 pub mod tooltip;
 
 pub use keyboard_shortcut::KeyboardShortcut;
-use cute_core::ui::appearance::Appearance;
-use cuteui::Element;
+use panel_core::ui::appearance::Appearance;
+use panelui::Element;
 
 /// A reusable UI component that can be rendered with configurable parameters.
 ///
@@ -30,8 +30,8 @@ use cuteui::Element;
 ///
 /// ```rust
 /// use ui_components::{Component, Options, button};
-/// use cute_core::ui::appearance::Appearance;
-/// use cuteui::prelude::*;
+/// use panel_core::ui::appearance::Appearance;
+/// use panelui::prelude::*;
 ///
 /// // Store component as a field in your view.
 /// struct MyView {
@@ -39,7 +39,7 @@ use cuteui::Element;
 /// }
 ///
 /// impl MyView {
-///     fn render_button(&self, appearance: &Appearance) -> Box<dyn cuteui::Element> {
+///     fn render_button(&self, appearance: &Appearance) -> Box<dyn panelui::Element> {
 ///         self.my_button.render(
 ///             appearance,
 ///             button::Params {
@@ -61,8 +61,8 @@ use cuteui::Element;
 ///
 /// ```rust
 /// use ui_components::Component;
-/// use cute_core::ui::appearance::Appearance;
-/// use cuteui::prelude::*;
+/// use panel_core::ui::appearance::Appearance;
+/// use panelui::prelude::*;
 ///
 /// // 1. Define the component struct with any persistent state.
 /// #[derive(Default)]
@@ -135,7 +135,7 @@ pub trait Component: Default {
 ///
 /// ```rust
 /// use ui_components::{Params, Options};
-/// use cute_core::ui::appearance::Appearance;
+/// use panel_core::ui::appearance::Appearance;
 ///
 /// pub struct MyParams {
 ///     pub content: String,   // Required.
@@ -176,7 +176,7 @@ pub trait Params {
 ///
 /// ```rust
 /// use ui_components::{Options, MouseEventHandler};
-/// use cute_core::ui::appearance::Appearance;
+/// use panel_core::ui::appearance::Appearance;
 ///
 /// pub struct MyOptions {
 ///     pub disabled: bool,
@@ -231,8 +231,8 @@ pub trait Options {
 ///
 /// ```rust
 /// use ui_components::{Renderable, Options};
-/// use cute_core::ui::appearance::Appearance;
-/// use cuteui::prelude::*;
+/// use panel_core::ui::appearance::Appearance;
+/// use panelui::prelude::*;
 ///
 /// pub struct SwitchOptions<'a> {
 ///     pub disabled: bool,
@@ -282,8 +282,8 @@ where
 /// A function that handles mouse events.
 pub type MouseEventHandler = Box<
     dyn FnMut(
-        &mut cuteui::EventContext,
-        &cuteui::AppContext,
+        &mut panelui::EventContext,
+        &panelui::AppContext,
         pathfinder_geometry::vector::Vector2F,
     ),
 >;

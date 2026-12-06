@@ -1,5 +1,5 @@
-use cuteui::elements::Container;
-use cuteui::{AppContext, Element, SingletonEntity};
+use panelui::elements::Container;
+use panelui::{AppContext, Element, SingletonEntity};
 use ordered_float::OrderedFloat;
 
 use crate::appearance::Appearance;

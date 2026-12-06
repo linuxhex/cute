@@ -25,12 +25,12 @@ use rand::Rng;
 use serde::{Deserialize, Serialize};
 use string_offset::{ByteOffset, CharOffset, impl_offset};
 use sum_tree::{Cursor, SeekBias, SumTree};
-use cute_core::features::FeatureFlag;
-use cuteui::AppContext;
-use cuteui::elements::ListIndentLevel;
-use cuteui::fonts::{Properties, Style, Weight};
-use cuteui::text::BlockHeaderSize as HeaderSize;
-use cuteui::text::point::Point;
+use panel_core::features::FeatureFlag;
+use panelui::AppContext;
+use panelui::elements::ListIndentLevel;
+use panelui::fonts::{Properties, Style, Weight};
+use panelui::text::BlockHeaderSize as HeaderSize;
+use panelui::text::point::Point;
 
 use super::buffer::Buffer;
 use super::core::CursorType;

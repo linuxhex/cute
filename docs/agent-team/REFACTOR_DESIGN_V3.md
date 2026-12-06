@@ -7,7 +7,7 @@
 
 ### 1.1 系统约束（决定设计边界）
 
-- **单进程 Mac 桌面应用**，cuteui 单线程事件循环（`ctx.spawn` 回调排队执行）
+- **单进程 Mac 桌面应用**，panelui 单线程事件循环（`ctx.spawn` 回调排队执行）
 - 每个群成员 = 一次性 `claude -p` CLI 调用（3~20s），不是常驻 agent
 - 无网络、无多机、无并发线程争抢——消息 push 到 `Vec` 不会失败
 - 因此：**不需要分布式协调机制**（QoS/网络重试/持久化订阅）
@@ -424,8 +424,8 @@ fn render_whisper_summaries(&self, model: &AgentGroupModel) -> Vec<Box<dyn Eleme
 
 | 删除项 | 文件 | 行数 |
 |---|---|---|
-| `blocker.rs` 整个文件 | crates/cute_agent_group/src/blocker.rs | 241 |
-| `scaleout.rs` 整个文件 | crates/cute_agent_group/src/scaleout.rs | 251 |
+| `blocker.rs` 整个文件 | crates/panel_agent_group/src/blocker.rs | 241 |
+| `scaleout.rs` 整个文件 | crates/panel_agent_group/src/scaleout.rs | 251 |
 | `collab.md` | docs/agent-team/collab.md | 79 行 |
 | `AGENT_GROUP_ROUTING_STATE_SYNC_DESIGN.md` | 根目录 | 旧设计 |
 | `AgentGroup.open_blockers` 字段 | lib.rs | - |

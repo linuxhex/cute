@@ -8,6 +8,6 @@ license.workspace = true
 [dependencies]
 pathfinder_color.workspace = true
 pathfinder_geometry.workspace = true
-cuteui.workspace = true
-cute_core.workspace = true
+panelui.workspace = true
+panel_core.workspace = true
 

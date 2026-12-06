@@ -1,4 +1,4 @@
-use cute_completion_metadata::CommandSignatureGenerators;
+use panel_completion_metadata::CommandSignatureGenerators;
 
 use super::git::{commits_generator, local_branches_generator};
 

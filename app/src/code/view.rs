@@ -1,28 +1,28 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use cute_core::channel::{Channel, ChannelState};
-use cute_core::features::FeatureFlag;
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::icons::ICON_DIMENSIONS;
-use cute_editor::render::element::VerticalExpansionBehavior;
-use cute_util::path::LineAndColumnArg;
+use panel_core::channel::{Channel, ChannelState};
+use panel_core::features::FeatureFlag;
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::icons::ICON_DIMENSIONS;
+use panel_editor::render::element::VerticalExpansionBehavior;
+use panel_util::path::LineAndColumnArg;
 #[cfg(feature = "local_fs")]
-use cuteui::clipboard::ClipboardContent;
-use cuteui::elements::{
+use panelui::clipboard::ClipboardContent;
+use panelui::elements::{
     AcceptedByDropTarget, Align, Border, ChildAnchor, ChildView, Clipped, ConstrainedBox,
     Container, CornerRadius, CrossAxisAlignment, Draggable, DraggableState, DropTarget, Empty,
     Expanded, Flex, FormattedTextElement, Hoverable, MainAxisAlignment, MainAxisSize,
     MouseStateHandle, OffsetPositioning, Padding, ParentAnchor, ParentElement, ParentOffsetBounds,
     Radius, Rect, SavePosition, Shrinkable, Stack, Text,
 };
-use cuteui::fonts::{Properties, Style, Weight};
-use cuteui::keymap::EditableBinding;
-use cuteui::text::point::Point;
-use cuteui::text_layout::ClipConfig;
-use cuteui::ui_components::button::ButtonVariant;
-use cuteui::ui_components::components::UiComponent;
-use cuteui::{
+use panelui::fonts::{Properties, Style, Weight};
+use panelui::keymap::EditableBinding;
+use panelui::text::point::Point;
+use panelui::text_layout::ClipConfig;
+use panelui::ui_components::button::ButtonVariant;
+use panelui::ui_components::components::UiComponent;
+use panelui::{
     id, AppContext, Element, Entity, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle, WindowId,
 };
@@ -388,8 +388,8 @@ impl CodeView {
                             ctx,
                         )
                         .with_horizontal_scrollbar_appearance(
-                            cuteui::elements::new_scrollable::ScrollableAppearance::new(
-                                cuteui::elements::ScrollbarWidth::Auto,
+                            panelui::elements::new_scrollable::ScrollableAppearance::new(
+                                panelui::elements::ScrollbarWidth::Auto,
                                 true,
                             ),
                         )
@@ -432,8 +432,8 @@ impl CodeView {
                 ctx,
             )
             .with_horizontal_scrollbar_appearance(
-                cuteui::elements::new_scrollable::ScrollableAppearance::new(
-                    cuteui::elements::ScrollbarWidth::Auto,
+                panelui::elements::new_scrollable::ScrollableAppearance::new(
+                    panelui::elements::ScrollbarWidth::Auto,
                     true,
                 ),
             )

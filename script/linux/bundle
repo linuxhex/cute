@@ -147,35 +147,35 @@ mkdir -p "$OUT_DIR"
 # APP_NAME here must match the value used in Rust as the
 # application name; see app/src/channel.rs.
 #
-# CUTE_BIN is the name of the binary produced by cargo;
+# PANEL_BIN is the name of the binary produced by cargo;
 # BINARY_NAME is the desired name of the binary in the final package.
 if [[ $RELEASE_CHANNEL = "local" ]]; then
-  CUTE_BIN="cute"
-  BINARY_NAME="cute-local"
-  APP_NAME="CuteLocal"
+  PANEL_BIN="panel"
+  BINARY_NAME="panel-local"
+  APP_NAME="PanelLocal"
   FEATURES="$FEATURES,agent_mode_debug"
   export HANDLE_MARKDOWN=1
 elif [[ $RELEASE_CHANNEL = "dev" ]]; then
-  CUTE_BIN="dev"
-  BINARY_NAME="cute-dev"
-  APP_NAME="CuteDev"
+  PANEL_BIN="dev"
+  BINARY_NAME="panel-dev"
+  APP_NAME="PanelDev"
   FEATURES="$FEATURES,agent_mode_debug"
   # Enable heap profiling using jemalloc through pprof.
   FEATURES="$FEATURES,jemalloc_pprof"
   export HANDLE_MARKDOWN=1
 elif [[ $RELEASE_CHANNEL = "preview" ]]; then
-  CUTE_BIN="preview"
-  BINARY_NAME="cute-preview"
-  APP_NAME="CutePreview"
+  PANEL_BIN="preview"
+  BINARY_NAME="panel-preview"
+  APP_NAME="PanelPreview"
   FEATURES="$FEATURES,preview_channel"
 elif [[ $RELEASE_CHANNEL = "stable" ]]; then
-  CUTE_BIN="stable"
-  BINARY_NAME="cute"
+  PANEL_BIN="stable"
+  BINARY_NAME="panel"
   APP_NAME="Panel"
 elif [[ $RELEASE_CHANNEL = "oss" ]]; then
-  CUTE_BIN="cute-oss"
-  BINARY_NAME="cute-oss"
-  APP_NAME="CuteOss"
+  PANEL_BIN="panel-oss"
+  BINARY_NAME="panel-oss"
+  APP_NAME="PanelOss"
   # The OSS channel does not ship Sentry, so drop the crash_reporting feature
   # (which would otherwise pull in the Sentry SDK as a dependency).
   FEATURES="release_bundle"
@@ -183,11 +183,11 @@ fi
 
 # Artifact-specific binary naming
 if [[ "$ARTIFACT" == "cli" ]]; then
-  # For CLI artifacts, use oz instead of cute as the binary name.  The OSS
-  # channel is an exception: its CLI command name is `cute-oss`, matching
+  # For CLI artifacts, use oz instead of panel as the binary name.  The OSS
+  # channel is an exception: its CLI command name is `panel-oss`, matching
   # `Channel::cli_command_name` in the Rust source.
   if [[ $RELEASE_CHANNEL != "oss" ]]; then
-    BINARY_NAME="${BINARY_NAME/cute/oz}"
+    BINARY_NAME="${BINARY_NAME/panel/oz}"
   fi
 fi
 
@@ -203,8 +203,8 @@ elif [[ "$ARTIFACT" == "app" ]]; then
   fi
 fi
 
-BUNDLE_ID="dev.cute.$APP_NAME"
-EXECUTABLE_PATH="$CARGO_TARGET_OUTPUT_DIR/$CUTE_BIN"
+BUNDLE_ID="dev.panel.$APP_NAME"
+EXECUTABLE_PATH="$CARGO_TARGET_OUTPUT_DIR/$PANEL_BIN"
 DEBUG_EXECUTABLE_PATH="$EXECUTABLE_PATH.debug"
 
 # Note that this variable must be set (and exported!) before we compile the
@@ -216,14 +216,14 @@ export APPIMAGE_NAME="$APP_NAME-$BUILD_ARCH.AppImage"
 # then exit.  We use this script to invoke `cargo check` to ensure that we are
 # using the same feature flags and profile that we would be using in production.
 if [[ "$CHECK_ONLY" == "true" ]]; then
-  cargo check -p cute --profile "$CARGO_PROFILE" --bin "$CUTE_BIN" --features "$FEATURES"
+  cargo check -p panel --profile "$CARGO_PROFILE" --bin "$PANEL_BIN" --features "$FEATURES"
   exit 0
 fi
 
 # Build the binary.
 if [[ "$BUILD" == "true" ]]; then
   echo "Building and bundling Panel for channel $RELEASE_CHANNEL and bundle id $BUNDLE_ID"
-  cargo build -p cute --profile "$CARGO_PROFILE" --bin "$CUTE_BIN" --features "$FEATURES"
+  cargo build -p panel --profile "$CARGO_PROFILE" --bin "$PANEL_BIN" --features "$FEATURES"
   echo "Making debug copy of '$EXECUTABLE_PATH' at '$DEBUG_EXECUTABLE_PATH'"
   cp "$EXECUTABLE_PATH" "$DEBUG_EXECUTABLE_PATH"
 

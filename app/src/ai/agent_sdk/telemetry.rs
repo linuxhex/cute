@@ -1,4 +1,4 @@
-use cute_core::telemetry::{EnablementState, TelemetryEvent, TelemetryEventDesc};
+use panel_core::telemetry::{EnablementState, TelemetryEvent, TelemetryEventDesc};
 use serde_json::{json, Value};
 use strum_macros::{EnumDiscriminants, EnumIter};
 
@@ -7,7 +7,7 @@ use crate::features::FeatureFlag;
 #[derive(Debug, EnumDiscriminants)]
 #[strum_discriminants(derive(EnumIter))]
 pub(super) enum CliTelemetryEvent {
-    /// Executing `cute agent run`
+    /// Executing `panel agent run`
     AgentRun {
         gui: bool,
         requested_mcp_servers: usize,
@@ -17,105 +17,105 @@ pub(super) enum CliTelemetryEvent {
         /// Which execution harness was selected (e.g. "oz", "claude").
         harness: String,
     },
-    /// Executing `cute agent run-ambient`
+    /// Executing `panel agent run-ambient`
     AgentRunAmbient,
-    /// Executing `cute agent profile list`
+    /// Executing `panel agent profile list`
     AgentProfileList,
-    /// Executing `cute agent list`
+    /// Executing `panel agent list`
     AgentList,
-    /// Executing `cute agent get`
+    /// Executing `panel agent get`
     AgentGet,
-    /// Executing `cute agent create`
+    /// Executing `panel agent create`
     AgentCreate,
-    /// Executing `cute agent update`
+    /// Executing `panel agent update`
     AgentUpdate,
-    /// Executing `cute agent delete`
+    /// Executing `panel agent delete`
     AgentDelete,
-    /// Executing `cute agent skills`
+    /// Executing `panel agent skills`
     AgentSkills,
-    /// Executing `cute environment list`
+    /// Executing `panel environment list`
     EnvironmentList,
-    /// Executing `cute environment create`
+    /// Executing `panel environment create`
     EnvironmentCreate,
-    /// Executing `cute environment delete`
+    /// Executing `panel environment delete`
     EnvironmentDelete,
-    /// Executing `cute environment update`
+    /// Executing `panel environment update`
     EnvironmentUpdate,
-    /// Executing `cute environment get`
+    /// Executing `panel environment get`
     EnvironmentGet,
-    /// Executing `cute environment image list`
+    /// Executing `panel environment image list`
     EnvironmentImageList,
-    /// Executing `cute mcp list`
+    /// Executing `panel mcp list`
     MCPList,
-    /// Executing `cute model list`
+    /// Executing `panel model list`
     ModelList,
-    /// Executing `cute task list`
+    /// Executing `panel task list`
     TaskList,
-    /// Executing `cute task get`
+    /// Executing `panel task get`
     TaskGet,
-    /// Executing `cute run conversation get`
+    /// Executing `panel run conversation get`
     ConversationGet,
-    /// Executing `cute run get <id> --conversation`
+    /// Executing `panel run get <id> --conversation`
     RunConversationGet,
-    /// Executing `cute run message watch`
+    /// Executing `panel run message watch`
     RunMessageWatch { harness: &'static str },
-    /// Executing `cute run message send`
+    /// Executing `panel run message send`
     RunMessageSend { harness: &'static str },
-    /// Executing `cute run message list`
+    /// Executing `panel run message list`
     RunMessageList { harness: &'static str },
-    /// Executing `cute run message read`
+    /// Executing `panel run message read`
     RunMessageRead { harness: &'static str },
-    /// Executing `cute run message mark-delivered`
+    /// Executing `panel run message mark-delivered`
     RunMessageMarkDelivered { harness: &'static str },
-    /// Executing `cute login`
+    /// Executing `panel login`
     Login,
-    /// Executing `cute logout`
+    /// Executing `panel logout`
     Logout,
-    /// Executing `cute whoami`
+    /// Executing `panel whoami`
     Whoami,
-    /// Executing `cute provider setup`
+    /// Executing `panel provider setup`
     ProviderSetup,
-    /// Executing `cute provider list`
+    /// Executing `panel provider list`
     ProviderList,
-    /// Executing `cute integration create`
+    /// Executing `panel integration create`
     IntegrationCreate,
-    /// Executing `cute integration update`
+    /// Executing `panel integration update`
     IntegrationUpdate,
-    /// Executing `cute integration list`
+    /// Executing `panel integration list`
     IntegrationList,
-    /// Executing `cute artifact upload`
+    /// Executing `panel artifact upload`
     ArtifactUpload,
-    /// Executing `cute artifact get`
+    /// Executing `panel artifact get`
     ArtifactGet,
-    /// Executing `cute artifact download`
+    /// Executing `panel artifact download`
     ArtifactDownload,
-    /// Executing `cute api-key list`
+    /// Executing `panel api-key list`
     ApiKeyList,
-    /// Executing `cute api-key create`
+    /// Executing `panel api-key create`
     ApiKeyCreate,
-    /// Executing `cute api-key expire`
+    /// Executing `panel api-key expire`
     ApiKeyExpire,
-    /// Executing `cute schedule create`
+    /// Executing `panel schedule create`
     ScheduleCreate,
-    /// Executing `cute schedule list`
+    /// Executing `panel schedule list`
     ScheduleList,
-    /// Executing `cute schedule get`
+    /// Executing `panel schedule get`
     ScheduleGet,
-    /// Executing `cute schedule pause`
+    /// Executing `panel schedule pause`
     SchedulePause,
-    /// Executing `cute schedule unpause`
+    /// Executing `panel schedule unpause`
     ScheduleUnpause,
-    /// Executing `cute schedule update`
+    /// Executing `panel schedule update`
     ScheduleUpdate,
-    /// Executing `cute schedule delete`
+    /// Executing `panel schedule delete`
     ScheduleDelete,
-    /// Executing `cute secret create`
+    /// Executing `panel secret create`
     SecretCreate,
-    /// Executing `cute secret delete`
+    /// Executing `panel secret delete`
     SecretDelete,
-    /// Executing `cute secret update`
+    /// Executing `panel secret update`
     SecretUpdate,
-    /// Executing `cute secret list`
+    /// Executing `panel secret list`
     SecretList,
     /// FederateIssueToken => "CLI.Execute.Federate.IssueToken",
     /// FederateIssueGcpToken => "CLI.Execute.Federate.IssueGcpToken",
@@ -124,15 +124,15 @@ pub(super) enum CliTelemetryEvent {
     FederateIssueToken,
     #[allow(dead_code)]
     FederateIssueGcpToken,
-    /// Executing `cute harness-support ping`
+    /// Executing `panel harness-support ping`
     HarnessSupportPing,
-    /// Executing `cute harness-support report-artifact`
+    /// Executing `panel harness-support report-artifact`
     HarnessSupportReportArtifact { artifact_type: &'static str },
-    /// Executing `cute harness-support notify-user`
+    /// Executing `panel harness-support notify-user`
     HarnessSupportNotifyUser,
-    /// Executing `cute harness-support finish-task`
+    /// Executing `panel harness-support finish-task`
     HarnessSupportFinishTask { success: bool },
-    /// Executing `cute harness-support report-shutdown`
+    /// Executing `panel harness-support report-shutdown`
     HarnessSupportReportShutdown,
 }
 
@@ -237,7 +237,7 @@ impl TelemetryEvent for CliTelemetryEvent {
     }
 
     fn event_descs() -> impl Iterator<Item = Box<dyn TelemetryEventDesc>> {
-        cute_core::telemetry::enum_events::<Self>()
+        panel_core::telemetry::enum_events::<Self>()
     }
 }
 
@@ -487,4 +487,4 @@ impl TelemetryEventDesc for CliTelemetryEventDiscriminants {
     }
 }
 
-cute_core::register_telemetry_event!(CliTelemetryEvent);
+panel_core::register_telemetry_event!(CliTelemetryEvent);

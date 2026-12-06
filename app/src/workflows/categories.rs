@@ -2,22 +2,22 @@ use std::collections::HashMap;
 use std::ops::Deref;
 use std::sync::Arc;
 
-use cute_core::ui::builder::UiBuilder;
-use cute_core::ui::theme::color::internal_colors;
-use cute_workflows::workflows as global_workflows;
-use cuteui::accessibility::{AccessibilityContent, CuteA11yRole};
-use cuteui::color::ColorU;
-use cuteui::elements::{
+use panel_core::ui::builder::UiBuilder;
+use panel_core::ui::theme::color::internal_colors;
+use panel_workflows::workflows as global_workflows;
+use panelui::accessibility::{AccessibilityContent, PanelA11yRole};
+use panelui::color::ColorU;
+use panelui::elements::{
     Align, ConstrainedBox, Container, CrossAxisAlignment, DispatchEventResult, Element,
     EventHandler, Fill, Flex, Highlight, Hoverable, MainAxisSize, MouseStateHandle, ParentElement,
     ScrollStateHandle, Scrollable, ScrollableElement, ScrollbarWidth, Shrinkable, Text,
     UniformList, UniformListState, LEFT_PADDING as SCROLLABLE_LEFT_PADDING,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::keymap::FixedBinding;
-use cuteui::text_layout::TextStyle;
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::{
+use panelui::fonts::{Properties, Weight};
+use panelui::keymap::FixedBinding;
+use panelui::text_layout::TextStyle;
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::{
     AppContext, Entity, SingletonEntity, TypedActionView, View, ViewContext, WeakViewHandle,
 };
 use fuzzy_match::{match_indices_case_insensitive, FuzzyMatchResult};
@@ -26,8 +26,8 @@ use itertools::Itertools;
 use super::workflow::Workflow;
 use super::WorkflowSource;
 use crate::appearance::Appearance;
-use crate::themes::theme::{self, Blend, CuteTheme};
-use crate::user_config::{CuteConfig, CuteConfigUpdateEvent};
+use crate::themes::theme::{self, Blend, PanelTheme};
+use crate::user_config::{PanelConfig, PanelConfigUpdateEvent};
 use crate::workflows::WorkflowType;
 
 const SCROLLBAR_WIDTH: ScrollbarWidth = ScrollbarWidth::Auto;
@@ -41,7 +41,7 @@ const WORKFLOW_LIST_PADDING_MIDDLE: f32 = 5.;
 pub const WORKFLOW_SUBTEXT_FONT_SIZE: f32 = 14.0;
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     app.register_fixed_bindings(vec![
         FixedBinding::new("up", WorkflowsViewAction::Up, id!("WorkflowsView")),
@@ -161,7 +161,7 @@ impl WorkflowViewType {
             WorkflowViewType::Team => "Showing team workflows".into(),
         };
 
-        AccessibilityContent::new_without_help(a11y_content, CuteA11yRole::UserAction)
+        AccessibilityContent::new_without_help(a11y_content, PanelA11yRole::UserAction)
     }
 }
 
@@ -326,7 +326,7 @@ impl SelectionState {
         }
     }
 
-    fn background_color(&self, theme: &CuteTheme) -> theme::Fill {
+    fn background_color(&self, theme: &PanelTheme) -> theme::Fill {
         match self {
             SelectionState::Unselected => theme.surface_2(),
             SelectionState::Selected => theme.surface_2().blend(&theme.accent_overlay()),
@@ -362,7 +362,7 @@ impl CategoriesView {
             Self::categorize_workflows(
                 global_workflows()
                     .into_iter()
-                    .map(Workflow::from) // convert from the public-facing Workflow type to the cute-internal Workflow type
+                    .map(Workflow::from) // convert from the public-facing Workflow type to the panel-internal Workflow type
                     .map(WorkflowType::Local)
                     .map(Arc::new),
             ),
@@ -392,8 +392,8 @@ impl CategoriesView {
         //     ctx.notify();
         // });
 
-        ctx.subscribe_to_model(&CuteConfig::handle(ctx), |me, _, event, ctx| {
-            if let CuteConfigUpdateEvent::LocalUserWorkflows = event {
+        ctx.subscribe_to_model(&PanelConfig::handle(ctx), |me, _, event, ctx| {
+            if let PanelConfigUpdateEvent::LocalUserWorkflows = event {
                 me.update_workflows(ctx);
             }
         });
@@ -642,7 +642,7 @@ impl CategoriesView {
             );
             ctx.emit_a11y_content(AccessibilityContent::new_without_help(
                 a11y_content_text,
-                CuteA11yRole::MenuItemRole,
+                PanelA11yRole::MenuItemRole,
             ));
         }
     }
@@ -659,7 +659,7 @@ impl CategoriesView {
                 .ui_builder()
                 .link(
                     "creating your own workflow".into(),
-                    Some("https://github.com/linuxhex/cute/docs/workflows".into()),
+                    Some("https://github.com/linuxhex/panel/docs/workflows".into()),
                     None,
                     self.link_mouse_state_handles
                         .documentation_link_handle
@@ -1043,7 +1043,7 @@ impl CategoriesView {
     }
 
     fn update_workflows(&mut self, ctx: &mut ViewContext<Self>) {
-        let workflows = CuteConfig::as_ref(ctx)
+        let workflows = PanelConfig::as_ref(ctx)
             .local_user_workflows()
             .iter()
             .map(Clone::clone)
@@ -1099,7 +1099,7 @@ impl View for CategoriesView {
         Some(AccessibilityContent::new(
             "Workflows",
             "Search or use arrow up and arrow down keys to navigate and find a workflow. Use enter to confirm the workflow and esc to quit.",
-            CuteA11yRole::MenuRole,
+            PanelA11yRole::MenuRole,
         ))
     }
 

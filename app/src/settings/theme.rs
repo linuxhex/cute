@@ -1,5 +1,5 @@
-use cuteui::platform::SystemTheme;
-use cuteui::AppContext;
+use panelui::platform::SystemTheme;
+use panelui::AppContext;
 use settings::macros::define_settings_group;
 use settings::{RespectUserSyncSetting, Setting, SupportedPlatforms, SyncToCloud};
 

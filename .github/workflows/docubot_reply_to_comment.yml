@@ -17,9 +17,9 @@ on:
         description: Prompt to send to Docubot
         required: true
         default: "Analyze this PR for documentation needs"
-      cute_channel:
+      panel_channel:
         type: choice
-        description: Cute release channel
+        description: Panel release channel
         required: true
         default: dev
         options:
@@ -27,7 +27,7 @@ on:
           - preview
           - stable
       profile_id:
-        description: Cute profile ID
+        description: Panel profile ID
         required: false
 permissions:
   contents: write
@@ -63,7 +63,7 @@ jobs:
         uses: ./.github/actions/docubot
         with:
           prompt: ${{ github.event.comment.body || inputs.prompt}}
-          cute_api_key: ${{ secrets.CUTE_DEV_API_KEY }}
-          cute_channel: ${{ inputs.cute_channel || 'dev' }}
-          profile_id: ${{ inputs.profile_id || vars.CUTE_DEV_API_PROFILE_ID }}
+          panel_api_key: ${{ secrets.PANEL_DEV_API_KEY }}
+          panel_channel: ${{ inputs.panel_channel || 'dev' }}
+          profile_id: ${{ inputs.profile_id || vars.PANEL_DEV_API_PROFILE_ID }}
           github_token: ${{ secrets.PEI_GH_TOKEN_PLS_DEL }}

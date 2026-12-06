@@ -1,7 +1,7 @@
-use cuteui::elements::{
+use panelui::elements::{
     ConstrainedBox, Container, CrossAxisAlignment, Flex, Icon, ParentElement, Text,
 };
-use cuteui::{AppContext, Element, SingletonEntity};
+use panelui::{AppContext, Element, SingletonEntity};
 use fuzzy_match::FuzzyMatchResult;
 use ordered_float::OrderedFloat;
 

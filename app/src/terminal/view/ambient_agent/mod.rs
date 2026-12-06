@@ -6,11 +6,11 @@ pub use model::{AmbientAgentViewModel, AmbientAgentViewModelEvent, Status};
 use crate::ai::blocklist::BlocklistAIHistoryModel;
 use crate::terminal::model::TerminalModel;
 use crate::terminal::view::AgentViewController;
-use cuteui::prelude::{ModelHandle, SingletonEntity};
-use cuteui::{AppContext, Element};
+use panelui::prelude::{ModelHandle, SingletonEntity};
+use panelui::{AppContext, Element};
 
 /// Returns true while the active cloud-agent conversation has `exchange_count() == 0`.
-/// This gates: the "Setting up environment" cuteing indicator, the pre-harness
+/// This gates: the "Setting up environment" paneling indicator, the pre-harness
 /// input-box hiding, remote-input suppression, and setup-command rendering.
 pub fn is_cloud_agent_pre_first_exchange(
     ambient_agent_view_model: Option<&ModelHandle<AmbientAgentViewModel>>,
@@ -49,17 +49,17 @@ pub fn is_cloud_agent_pre_first_exchange(
 #[derive(Debug, Clone, Default)]
 pub struct ModelSelector;
 
-impl cuteui::Entity for ModelSelector {
+impl panelui::Entity for ModelSelector {
     type Event = ();
 }
 
-impl cuteui::View for ModelSelector {
+impl panelui::View for ModelSelector {
     fn ui_name() -> &'static str {
         "ModelSelector"
     }
 
-    fn render(&self, _app: &cuteui::AppContext) -> Box<dyn cuteui::Element> {
-        cuteui::elements::Empty::new().finish()
+    fn render(&self, _app: &panelui::AppContext) -> Box<dyn panelui::Element> {
+        panelui::elements::Empty::new().finish()
     }
 }
 
@@ -70,7 +70,7 @@ impl ModelSelector {
     }
 
     /// Opens the model selector menu.
-    pub fn open_menu(&mut self, _ctx: &mut cuteui::ViewContext<Self>) {
+    pub fn open_menu(&mut self, _ctx: &mut panelui::ViewContext<Self>) {
         // Stub implementation
     }
 }
@@ -79,30 +79,30 @@ impl ModelSelector {
 pub struct AuthSecretFtuxView;
 
 impl AuthSecretFtuxView {
-    pub fn focus_dropdown_editor(&mut self, _ctx: &mut cuteui::ViewContext<Self>) {
+    pub fn focus_dropdown_editor(&mut self, _ctx: &mut panelui::ViewContext<Self>) {
         // Stub implementation
     }
 
-    pub fn select_previous_in_dropdown(&mut self, _ctx: &mut cuteui::ViewContext<Self>) {
+    pub fn select_previous_in_dropdown(&mut self, _ctx: &mut panelui::ViewContext<Self>) {
         // Stub implementation
     }
 
-    pub fn select_next_in_dropdown(&mut self, _ctx: &mut cuteui::ViewContext<Self>) {
+    pub fn select_next_in_dropdown(&mut self, _ctx: &mut panelui::ViewContext<Self>) {
         // Stub implementation
     }
 }
 
-impl cuteui::View for AuthSecretFtuxView {
+impl panelui::View for AuthSecretFtuxView {
     fn ui_name() -> &'static str {
         "AuthSecretFtuxView"
     }
 
-    fn render(&self, _app: &cuteui::AppContext) -> Box<dyn cuteui::Element> {
-        cuteui::elements::Empty::new().finish()
+    fn render(&self, _app: &panelui::AppContext) -> Box<dyn panelui::Element> {
+        panelui::elements::Empty::new().finish()
     }
 }
 
-impl cuteui::Entity for AuthSecretFtuxView {
+impl panelui::Entity for AuthSecretFtuxView {
     type Event = ();
 }
 
@@ -112,34 +112,34 @@ pub struct AuthSecretSelector {
 }
 
 impl AuthSecretSelector {
-    pub fn delete_confirmation_dialog_element(&self) -> Box<dyn cuteui::Element> {
-        cuteui::elements::Empty::new().finish()
+    pub fn delete_confirmation_dialog_element(&self) -> Box<dyn panelui::Element> {
+        panelui::elements::Empty::new().finish()
     }
 
     pub fn is_menu_open(&self) -> bool {
         self.is_menu_open
     }
 
-    pub fn select_previous(&mut self, _ctx: &mut cuteui::ViewContext<Self>) {
+    pub fn select_previous(&mut self, _ctx: &mut panelui::ViewContext<Self>) {
         // Stub implementation
     }
 
-    pub fn select_next(&mut self, _ctx: &mut cuteui::ViewContext<Self>) {
+    pub fn select_next(&mut self, _ctx: &mut panelui::ViewContext<Self>) {
         // Stub implementation
     }
 }
 
-impl cuteui::View for AuthSecretSelector {
+impl panelui::View for AuthSecretSelector {
     fn ui_name() -> &'static str {
         "AuthSecretSelector"
     }
 
-    fn render(&self, _app: &cuteui::AppContext) -> Box<dyn cuteui::Element> {
-        cuteui::elements::Empty::new().finish()
+    fn render(&self, _app: &panelui::AppContext) -> Box<dyn panelui::Element> {
+        panelui::elements::Empty::new().finish()
     }
 }
 
-impl cuteui::Entity for AuthSecretSelector {
+impl panelui::Entity for AuthSecretSelector {
     type Event = ();
 }
 
@@ -164,13 +164,13 @@ impl HarnessSelector {
         _menu_positioning_provider: std::sync::Arc<
             dyn crate::terminal::input::MenuPositioningProvider,
         >,
-        _view_model: cuteui::ModelHandle<model::AmbientAgentViewModel>,
-        _ctx: &mut cuteui::ViewContext<Self>,
+        _view_model: panelui::ModelHandle<model::AmbientAgentViewModel>,
+        _ctx: &mut panelui::ViewContext<Self>,
     ) -> Self {
         Self::default()
     }
 
-    pub fn open_menu(&mut self, _ctx: &mut cuteui::ViewContext<Self>) {
+    pub fn open_menu(&mut self, _ctx: &mut panelui::ViewContext<Self>) {
         self.is_menu_open = true;
     }
 
@@ -179,21 +179,21 @@ impl HarnessSelector {
     }
 }
 
-impl cuteui::View for HarnessSelector {
+impl panelui::View for HarnessSelector {
     fn ui_name() -> &'static str {
         "HarnessSelector"
     }
 
-    fn render(&self, _app: &cuteui::AppContext) -> Box<dyn cuteui::Element> {
-        cuteui::elements::Empty::new().finish()
+    fn render(&self, _app: &panelui::AppContext) -> Box<dyn panelui::Element> {
+        panelui::elements::Empty::new().finish()
     }
 }
 
-impl cuteui::Entity for HarnessSelector {
+impl panelui::Entity for HarnessSelector {
     type Event = HarnessSelectorEvent;
 }
 
-impl cuteui::TypedActionView for HarnessSelector {
+impl panelui::TypedActionView for HarnessSelector {
     type Action = HarnessSelectorAction;
 }
 
@@ -203,7 +203,7 @@ pub struct HostSelector {
 }
 
 impl HostSelector {
-    pub fn open_menu(&mut self, _ctx: &mut cuteui::ViewContext<Self>) {
+    pub fn open_menu(&mut self, _ctx: &mut panelui::ViewContext<Self>) {
         self.is_menu_open = true;
     }
 
@@ -212,17 +212,17 @@ impl HostSelector {
     }
 }
 
-impl cuteui::View for HostSelector {
+impl panelui::View for HostSelector {
     fn ui_name() -> &'static str {
         "HostSelector"
     }
 
-    fn render(&self, _app: &cuteui::AppContext) -> Box<dyn cuteui::Element> {
-        cuteui::elements::Empty::new().finish()
+    fn render(&self, _app: &panelui::AppContext) -> Box<dyn panelui::Element> {
+        panelui::elements::Empty::new().finish()
     }
 }
 
-impl cuteui::Entity for HostSelector {
+impl panelui::Entity for HostSelector {
     type Event = ();
 }
 
@@ -265,26 +265,26 @@ pub enum FirstTimeCloudAgentSetupAction {
 }
 
 impl FirstTimeCloudAgentSetupView {
-    pub fn new(_ctx: &mut cuteui::ViewContext<Self>) -> Self {
+    pub fn new(_ctx: &mut panelui::ViewContext<Self>) -> Self {
         Self::default()
     }
 }
 
-impl cuteui::View for FirstTimeCloudAgentSetupView {
+impl panelui::View for FirstTimeCloudAgentSetupView {
     fn ui_name() -> &'static str {
         "FirstTimeCloudAgentSetupView"
     }
 
-    fn render(&self, _app: &cuteui::AppContext) -> Box<dyn cuteui::Element> {
-        cuteui::elements::Empty::new().finish()
+    fn render(&self, _app: &panelui::AppContext) -> Box<dyn panelui::Element> {
+        panelui::elements::Empty::new().finish()
     }
 }
 
-impl cuteui::Entity for FirstTimeCloudAgentSetupView {
+impl panelui::Entity for FirstTimeCloudAgentSetupView {
     type Event = ();
 }
 
-impl cuteui::TypedActionView for FirstTimeCloudAgentSetupView {
+impl panelui::TypedActionView for FirstTimeCloudAgentSetupView {
     type Action = FirstTimeCloudAgentSetupAction;
 }
 
@@ -294,7 +294,7 @@ impl cuteui::TypedActionView for FirstTimeCloudAgentSetupView {
 pub struct CloudModeTip;
 
 impl crate::ai::agent_tips::AITip for CloudModeTip {
-    fn keystroke(&self, _app: &cuteui::AppContext) -> Option<cuteui::keymap::Keystroke> {
+    fn keystroke(&self, _app: &panelui::AppContext) -> Option<panelui::keymap::Keystroke> {
         None
     }
 
@@ -307,8 +307,8 @@ impl crate::ai::agent_tips::AITip for CloudModeTip {
 /// Placeholder for not-yet-integrated loading footer rendering.
 pub fn render_loading_footer(
     _appearance: &crate::appearance::Appearance,
-) -> Box<dyn cuteui::Element> {
-    cuteui::elements::Empty::new().finish()
+) -> Box<dyn panelui::Element> {
+    panelui::elements::Empty::new().finish()
 }
 
 /// Stub function for creating cloud mode view.
@@ -317,12 +317,12 @@ pub fn render_loading_footer(
 pub fn create_cloud_mode_view(
     _resources: crate::pane_group::TerminalViewResources,
     _view_bounds_size: pathfinder_geometry::vector::Vector2F,
-    _window_id: cuteui::WindowId,
+    _window_id: panelui::WindowId,
     _enable_orchestration_polling: bool,
-    _ctx: &mut cuteui::ViewContext<crate::pane_group::PaneGroup>,
+    _ctx: &mut panelui::ViewContext<crate::pane_group::PaneGroup>,
 ) -> (
-    cuteui::ViewHandle<crate::terminal::view::TerminalView>,
-    cuteui::ModelHandle<Box<dyn crate::terminal::terminal_manager::TerminalManager>>,
+    panelui::ViewHandle<crate::terminal::view::TerminalView>,
+    panelui::ModelHandle<Box<dyn crate::terminal::terminal_manager::TerminalManager>>,
 ) {
     // Cloud features are disabled in local version.
     // This stub should never be called in local builds.

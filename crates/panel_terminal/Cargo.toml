@@ -1,0 +1,41 @@
+[package]
+authors = ["Panel Team <dev@panel.dev>"]
+edition = "2021"
+name = "panel_terminal"
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+bitflags.workspace = true
+bitflags-serde-legacy.workspace = true
+cfg-if.workspace = true
+command-corrections.workspace = true
+enum-iterator.workspace = true
+get-size.workspace = true
+itertools.workspace = true
+lazy_static.workspace = true
+log.workspace = true
+pathfinder_color.workspace = true
+regex.workspace = true
+serde.workspace = true
+smol_str.workspace = true
+string-offset.workspace = true
+static_assertions.workspace = true
+thiserror.workspace = true
+typed-path.workspace = true
+unicode-width.workspace = true
+uuid.workspace = true
+version-compare.workspace = true
+vte.workspace = true
+panel_completer.workspace = true
+panel_core.workspace = true
+panel_util.workspace = true
+panelui.workspace = true
+
+
+[features]
+test-util = []
+
+[dev-dependencies]
+unicode-segmentation = "1.11"

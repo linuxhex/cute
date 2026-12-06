@@ -1,22 +1,22 @@
 use std::collections::HashMap;
 
-use cute_core::ui::color::blend::Blend;
-use cute_core::ui::theme::color::internal_colors;
-use cute_editor::editor::NavigationKey;
-use cute_graphql::scalars::time::ServerTimestamp;
-use cuteui::elements::{
+use panel_core::ui::color::blend::Blend;
+use panel_core::ui::theme::color::internal_colors;
+use panel_editor::editor::NavigationKey;
+use panel_graphql::scalars::time::ServerTimestamp;
+use panelui::elements::{
     Align, Border, ChildAnchor, Clipped, ConstrainedBox, Container, CornerRadius,
     CrossAxisAlignment, Element, Empty, Expanded, Flex, Hoverable, MainAxisAlignment, MainAxisSize,
     MouseStateHandle, OffsetPositioning, ParentAnchor, ParentElement, ParentOffsetBounds, Radius,
     Shrinkable, SizeConstraintCondition, SizeConstraintSwitch, Stack, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::prelude::ChildView;
-use cuteui::ui_components::button::ButtonVariant;
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::windowing::state::ApplicationStage;
-use cuteui::windowing::{self, WindowManager};
-use cuteui::{
+use panelui::fonts::{Properties, Weight};
+use panelui::prelude::ChildView;
+use panelui::ui_components::button::ButtonVariant;
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::windowing::state::ApplicationStage;
+use panelui::windowing::{self, WindowManager};
+use panelui::{
     AppContext, Entity, FocusContext, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle,
 };
@@ -70,7 +70,7 @@ use new_environment_button::NewEnvironmentButtonView;
 #[allow(unused_imports)]
 use {
     crate::server::server_api::ServerApiProvider,
-    cute_graphql::queries::user_github_info::UserGithubInfoResult,
+    panel_graphql::queries::user_github_info::UserGithubInfoResult,
 };
 
 const PAGE_TITLE_TEXT: &str = "Environments";
@@ -732,7 +732,7 @@ impl TypedActionView for EnvironmentsPageView {
             }
             EnvironmentsPageAction::CopyEnvId(sync_id, env_id_string) => {
                 ctx.clipboard()
-                    .write(cuteui::clipboard::ClipboardContent::plain_text(
+                    .write(panelui::clipboard::ClipboardContent::plain_text(
                         env_id_string.clone(),
                     ));
                 // Track when this was copied for feedback
@@ -741,7 +741,7 @@ impl TypedActionView for EnvironmentsPageView {
                 let duration = COPY_FEEDBACK_DURATION;
                 ctx.spawn(
                     async move {
-                        cuteui::r#async::Timer::after(duration).await;
+                        panelui::r#async::Timer::after(duration).await;
                     },
                     |me, _, ctx| {
                         ctx.notify();
@@ -787,8 +787,8 @@ impl TypedActionView for EnvironmentsPageView {
         &mut self,
         _action: &Self::Action,
         _ctx: &mut ViewContext<Self>,
-    ) -> cuteui::accessibility::ActionAccessibilityContent {
-        cuteui::accessibility::ActionAccessibilityContent::default()
+    ) -> panelui::accessibility::ActionAccessibilityContent {
+        panelui::accessibility::ActionAccessibilityContent::default()
     }
 }
 
@@ -829,7 +829,7 @@ impl SettingsWidget for EnvironmentsPageWidget {
     type View = EnvironmentsPageView;
 
     fn search_terms(&self) -> &str {
-        "environments environment ambient agents github cute assisted manual configuration"
+        "environments environment ambient agents github panel assisted manual configuration"
     }
 
     fn render(
@@ -1029,7 +1029,7 @@ impl EnvironmentsPageWidget {
 
         let search_icon = ConstrainedBox::new(
             Icon::Search
-                .to_cuteui_icon(blended_colors::text_sub(theme, theme.surface_2()).into())
+                .to_panelui_icon(blended_colors::text_sub(theme, theme.surface_2()).into())
                 .finish(),
         )
         .with_width(icon_size)
@@ -1331,7 +1331,7 @@ impl EnvironmentsPageWidget {
         let theme = appearance.theme();
         let build_icon = || {
             Container::new(
-                ConstrainedBox::new(icon.to_cuteui_icon(theme.active_ui_text_color()).finish())
+                ConstrainedBox::new(icon.to_panelui_icon(theme.active_ui_text_color()).finish())
                     .with_width(icon_size)
                     .with_height(icon_size)
                     .finish(),
@@ -1707,7 +1707,7 @@ impl EnvironmentsPageWidget {
             let icon_color: ThemeFill = if is_card_hovered {
                 theme.foreground()
             } else {
-                ThemeFill::Solid(cuteui::color::ColorU::transparent_black())
+                ThemeFill::Solid(panelui::color::ColorU::transparent_black())
             };
 
             let should_render_share_button = list_scope == EnvironmentListScope::Personal

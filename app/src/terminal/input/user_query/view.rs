@@ -1,7 +1,7 @@
 //! View for the user query menu.
 
-use cuteui::elements::ChildView;
-use cuteui::{Element, Entity, ModelHandle, View, ViewContext, ViewHandle};
+use panelui::elements::ChildView;
+use panelui::{Element, Entity, ModelHandle, View, ViewContext, ViewHandle};
 
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent::AIAgentExchangeId;
@@ -148,7 +148,7 @@ impl View for UserQueryMenuView {
         "UserQueryMenuView"
     }
 
-    fn render(&self, _app: &cuteui::AppContext) -> Box<dyn Element> {
+    fn render(&self, _app: &panelui::AppContext) -> Box<dyn Element> {
         ChildView::new(&self.menu_view).finish()
     }
 }

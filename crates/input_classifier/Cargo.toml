@@ -1,6 +1,6 @@
 [package]
 name = "input_classifier"
-authors = ["Cute Team <dev@cute.dev>"]
+authors = ["Panel Team <dev@panel.dev>"]
 edition = "2024"
 publish.workspace = true
 license.workspace = true
@@ -54,5 +54,5 @@ rust-embed = { workspace = true, optional = true }
 serde.workspace = true
 smol_str.workspace = true
 tokenizers = { version = "0.21.4", optional = true }
-cute_completer.workspace = true
+panel_completer.workspace = true
 

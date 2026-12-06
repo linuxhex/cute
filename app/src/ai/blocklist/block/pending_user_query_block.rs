@@ -1,13 +1,13 @@
 use std::sync::Arc;
 
-use cute_core::features::FeatureFlag;
-use cute_core::semantic_selection::SemanticSelection;
-use cuteui::elements::{
+use panel_core::features::FeatureFlag;
+use panel_core::semantic_selection::SemanticSelection;
+use panelui::elements::{
     get_rich_content_position_id, ChildView, Container, CrossAxisAlignment, Expanded, Flex,
     ParentElement, SavePosition, SelectableArea, SelectionHandle, Text,
 };
-use cuteui::fonts::{Properties, Style, Weight};
-use cuteui::{
+use panelui::fonts::{Properties, Style, Weight};
+use panelui::{
     AppContext, Element, Entity, EntityId, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle,
 };

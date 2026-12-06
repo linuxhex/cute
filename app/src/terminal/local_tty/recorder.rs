@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
 
 use async_broadcast::Receiver;
-use cuteui::r#async::executor::Background;
+use panelui::r#async::executor::Background;
 use futures_lite::StreamExt;
 use instant::{Duration, Instant};
 use parking_lot::FairMutex;

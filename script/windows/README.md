@@ -39,7 +39,7 @@ iscc .\script\windows\windows-installer.iss
 ```
 3. Run the generated executable:
 ```shell
-.\script\windows\Output\Cute-Windows-Setup.exe
+.\script\windows\Output\Panel-Windows-Setup.exe
 ```
 
 The script begins with a series of preprocessor definitions.
@@ -49,7 +49,7 @@ Usage: `iscc <script path> /D<name>[=<value>]`
 
 The following constants can be overwritten:
 * `MyAppVersion` (default: `0.1.0`)
-* `MyAppExeName` (default: `cute.exe`)
+* `MyAppExeName` (default: `panel.exe`)
 * `ReleaseChannel` (default: `dev`)
 * `TargetProfileDir` (default: `debug`)
 

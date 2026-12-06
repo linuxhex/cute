@@ -1,13 +1,13 @@
 use chrono::{DateTime, Local};
-use cute_core::ui::color::coloru_with_opacity;
-use cute_core::ui::theme::Fill;
-use cute_core::ui::Icon;
-use cuteui::elements::{ConstrainedBox, Container, Highlight, ParentElement, Shrinkable, Text};
-use cuteui::fonts::{Properties, Weight};
-use cuteui::prelude::{Align, CrossAxisAlignment, Flex, MainAxisAlignment, MainAxisSize};
-use cuteui::scene::{CornerRadius, Radius};
-use cuteui::text_layout::ClipConfig;
-use cuteui::{AppContext, Element, SingletonEntity};
+use panel_core::ui::color::coloru_with_opacity;
+use panel_core::ui::theme::Fill;
+use panel_core::ui::Icon;
+use panelui::elements::{ConstrainedBox, Container, Highlight, ParentElement, Shrinkable, Text};
+use panelui::fonts::{Properties, Weight};
+use panelui::prelude::{Align, CrossAxisAlignment, Flex, MainAxisAlignment, MainAxisSize};
+use panelui::scene::{CornerRadius, Radius};
+use panelui::text_layout::ClipConfig;
+use panelui::{AppContext, Element, SingletonEntity};
 use fuzzy_match::FuzzyMatchResult;
 use ordered_float::OrderedFloat;
 
@@ -124,7 +124,7 @@ impl SearchItem for InlineHistoryItem {
             HistoryItemType::Command { .. } => {
                 let icon_color = inline_styles::icon_color(appearance);
                 Container::new(
-                    ConstrainedBox::new(Icon::Terminal.to_cuteui_icon(icon_color).finish())
+                    ConstrainedBox::new(Icon::Terminal.to_panelui_icon(icon_color).finish())
                         .with_width(icon_size)
                         .with_height(icon_size)
                         .finish(),
@@ -139,7 +139,7 @@ impl SearchItem for InlineHistoryItem {
             HistoryItemType::AIPrompt { .. } => {
                 let icon_color = inline_styles::icon_color(appearance);
                 Container::new(
-                    ConstrainedBox::new(Icon::Prompt.to_cuteui_icon(icon_color).finish())
+                    ConstrainedBox::new(Icon::Prompt.to_panelui_icon(icon_color).finish())
                         .with_width(icon_size)
                         .with_height(icon_size)
                         .finish(),

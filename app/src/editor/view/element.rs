@@ -4,26 +4,26 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use std::{cmp, mem};
 
-use cute_core::features::FeatureFlag;
-use cute_core::ui::appearance::DEFAULT_UI_FONT_SIZE;
-use cute_util::user_input::UserInput;
-use cuteui::elements::{
+use panel_core::features::FeatureFlag;
+use panel_core::ui::appearance::DEFAULT_UI_FONT_SIZE;
+use panel_util::user_input::UserInput;
+use panelui::elements::{
     AfterLayoutContext, ChildView, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment,
     Element, Event, EventContext, Flex, LayoutContext, PaintContext, ParentElement, Point, Radius,
     SizeConstraint, Text, DEFAULT_UI_LINE_HEIGHT_RATIO,
 };
-use cuteui::event::{DispatchedEvent, KeyState, ModifiersState};
-use cuteui::keymap::Keystroke;
-use cuteui::platform::keyboard::KeyCode;
-use cuteui::text_layout::{
+use panelui::event::{DispatchedEvent, KeyState, ModifiersState};
+use panelui::keymap::Keystroke;
+use panelui::platform::keyboard::KeyCode;
+use panelui::text_layout::{
     self, ComputeBaselinePositionArgs, LayoutCache, DEFAULT_TOP_BOTTOM_RATIO,
 };
-use cuteui::text_selection_utils::{
+use panelui::text_selection_utils::{
     calculate_tick_width, create_newline_tick_rect, selection_crosses_newline_row_based,
     NewlineTickParams,
 };
-use cuteui::ui_components::components::UiComponent;
-use cuteui::{AppContext, SingletonEntity, TaskId, ViewHandle};
+use panelui::ui_components::components::UiComponent;
+use panelui::{AppContext, SingletonEntity, TaskId, ViewHandle};
 use instant::Instant;
 use itertools::Itertools;
 use pathfinder_geometry::rect::RectF;
@@ -838,7 +838,7 @@ impl EditorElement {
                         cursor.origin.y() - cursor_height,
                     );
                     // New layer is started so avatars are rendered over text and prompt
-                    ctx.scene.start_layer(cuteui::ClipBounds::None);
+                    ctx.scene.start_layer(panelui::ClipBounds::None);
                     drawable_selections_data
                         .avatar
                         .paint(avatar_origin, ctx, app);
@@ -1436,7 +1436,7 @@ impl EditorElement {
         let cycle_next_command_hint = if self.should_show_cycle_next_command_hint(is_cycling, ctx) {
             let appearance = Appearance::as_ref(ctx);
             Some(
-                self.render_cycle_next_command_hint(cute_core::ui::theme::Fill::Solid(
+                self.render_cycle_next_command_hint(panel_core::ui::theme::Fill::Solid(
                     blended_colors::semantic_text_disabled(appearance.theme()),
                 )),
             )
@@ -1456,7 +1456,7 @@ impl EditorElement {
             .with_cross_axis_alignment(CrossAxisAlignment::End)
             .with_children([
                 Container::new(
-                    ConstrainedBox::new(Icon::ArrowDown.to_cuteui_icon(color).finish())
+                    ConstrainedBox::new(Icon::ArrowDown.to_panelui_icon(color).finish())
                         .with_max_height(icon_height)
                         .with_max_width(icon_height)
                         .finish(),

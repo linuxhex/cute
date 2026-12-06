@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-use cuteui::{AppContext, Entity, SingletonEntity};
+use panelui::{AppContext, Entity, SingletonEntity};
 use parking_lot::RwLock;
 use uuid::Uuid;
 
@@ -93,12 +93,12 @@ impl AuthState {
         self.set_credentials(credentials);
     }
 
-    // Cute: 本地版本始终处于已登录状态
+    // Panel: 本地版本始终处于已登录状态
     pub fn is_logged_in(&self) -> bool {
         true
     }
 
-    // Cute: 本地版本始终不为匿名或未登录状态
+    // Panel: 本地版本始终不为匿名或未登录状态
     pub fn is_anonymous_or_logged_out(&self) -> bool {
         false
     }
@@ -236,12 +236,12 @@ impl AuthState {
             .unwrap_or_default()
     }
 
-    pub fn api_key_owner_type(&self) -> Option<cute_graphql::object_permissions::OwnerType> {
+    pub fn api_key_owner_type(&self) -> Option<panel_graphql::object_permissions::OwnerType> {
         self.credentials.read().as_ref()?.api_key_owner_type()
     }
 }
 
-impl cute_managed_secrets::ActorProvider for AuthState {
+impl panel_managed_secrets::ActorProvider for AuthState {
     fn actor_uid(&self) -> Option<String> {
         self.user_id().map(|uid| uid.as_string())
     }

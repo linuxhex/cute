@@ -1,16 +1,16 @@
-pub use cuteui::accessibility::{AccessibilityContent, CuteA11yRole};
-use cuteui::elements::{
+pub use panelui::accessibility::{AccessibilityContent, PanelA11yRole};
+use panelui::elements::{
     Align, Border, ChildAnchor, Clipped, ConstrainedBox, Container, CornerRadius,
     CrossAxisAlignment, DropShadow, Element, Flex, Hoverable, MouseStateHandle, OffsetPositioning,
     ParentAnchor, ParentOffsetBounds, Radius, SavePosition, Shrinkable, Text,
 };
-pub use cuteui::elements::{ParentElement as _, Stack};
-pub use cuteui::geometry::vector::vec2f;
-use cuteui::keymap::EditableBinding;
-use cuteui::presenter::ChildView;
-use cuteui::ui_components::components::UiComponent;
-pub use cuteui::AppContext;
-use cuteui::{
+pub use panelui::elements::{ParentElement as _, Stack};
+pub use panelui::geometry::vector::vec2f;
+use panelui::keymap::EditableBinding;
+use panelui::presenter::ChildView;
+use panelui::ui_components::components::UiComponent;
+pub use panelui::AppContext;
+use panelui::{
     Entity, FocusContext, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle,
 };
@@ -125,7 +125,7 @@ pub enum FindAction {
 }
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     app.register_editable_bindings([
         EditableBinding::new(
@@ -258,10 +258,10 @@ impl<T: FindModel + Entity<Event = FindEvent> + 'static> Find<T> {
                     self.model.as_ref(ctx).match_count()
                 ),
                 "Use enter and shift-enter to navigate between matches. Escape to quit.",
-                CuteA11yRole::UserAction,
+                PanelA11yRole::UserAction,
             )
         } else {
-            AccessibilityContent::new_without_help("No results.", CuteA11yRole::UserAction)
+            AccessibilityContent::new_without_help("No results.", PanelA11yRole::UserAction)
         };
         ctx.emit_a11y_content(content);
     }
@@ -356,7 +356,7 @@ impl<T: FindModel + Entity<Event = FindEvent> + 'static> Find<T> {
             };
             let icon = Container::new(
                 ConstrainedBox::new(
-                    icon.to_cuteui_icon(appearance.theme().active_ui_text_color())
+                    icon.to_panelui_icon(appearance.theme().active_ui_text_color())
                         .finish(),
                 )
                 .with_height(size)
@@ -420,7 +420,7 @@ impl<T: FindModel + Entity<Event = FindEvent> + 'static> Find<T> {
             appearance.theme().active_ui_text_color()
         };
         Container::new(
-            ConstrainedBox::new(match_icon.to_cuteui_icon(icon_color).finish())
+            ConstrainedBox::new(match_icon.to_panelui_icon(icon_color).finish())
                 .with_height(height)
                 .with_width(height)
                 .finish(),
@@ -447,7 +447,7 @@ impl<T: FindModel + Entity<Event = FindEvent> + 'static> Find<T> {
         Container::new(
             ConstrainedBox::new(
                 Icon::X
-                    .to_cuteui_icon(appearance.theme().active_ui_text_color())
+                    .to_panelui_icon(appearance.theme().active_ui_text_color())
                     .finish(),
             )
             .with_height(height)
@@ -497,7 +497,7 @@ impl<T: FindModel + Entity<Event = FindEvent> + 'static> View for Find<T> {
         Some(AccessibilityContent::new(
             "Type searched phrase.",
             "Press escape to quit, use enter and shift-enter to navigate between matches",
-            CuteA11yRole::TextareaRole,
+            PanelA11yRole::TextareaRole,
         ))
     }
 

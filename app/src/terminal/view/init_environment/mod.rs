@@ -1,10 +1,10 @@
 pub mod mode_selector;
 
-use cuteui::elements::{
+use panelui::elements::{
     ChildView, Container, CornerRadius, CrossAxisAlignment, Flex, MouseStateHandle, ParentElement,
     Radius, Text,
 };
-use cuteui::{
+use panelui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
 

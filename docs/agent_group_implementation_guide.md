@@ -115,7 +115,7 @@ pub struct MemberData {
 
 impl AgentGroupData {
     pub fn save_to_disk(&self) -> Result<(), String> {
-        let dir = cute_core::paths::data_dir().join("agent_groups");
+        let dir = panel_core::paths::data_dir().join("agent_groups");
         fs::create_dir_all(&dir).map_err(|e| format!("创建目录失败: {}", e))?;
         
         let path = dir.join(format!("{}.json", self.id));
@@ -127,7 +127,7 @@ impl AgentGroupData {
     }
     
     pub fn load_all() -> Vec<Self> {
-        let dir = cute_core::paths::data_dir().join("agent_groups");
+        let dir = panel_core::paths::data_dir().join("agent_groups");
         if !dir.exists() {
             return Vec::new();
         }

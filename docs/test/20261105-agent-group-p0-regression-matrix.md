@@ -48,7 +48,7 @@
 - **T3-2 阈值触发**：Working + 120s 无输出 → 警告出现；恢复输出 → 1 刷新周期内消失且 `AgentStatus` 仍为 Working（**状态机不被污染，红线**）
 - **T3-3 状态限定**：Waiting/Done/Blocked/Retiring 长时间无输出 → **不**显示警告（交互稿 §3.1 限定 Working/Spawning；PRD 验收只提了 Waiting，其余态我按交互稿全测）
 - **T3-4 误报窗口**：GIVEN agent 在跑长构建（进程存活、120s+ 无 stdout）THEN 显示警告但状态不抖动——警告是提示不是状态变更
-- **T3-5 重启恢复**：重启 cute 后时长从恢复时刻起算，不显示穿越数值；`last_output_at` 不持久化（backend 单测断言序列化不含该字段）
+- **T3-5 重启恢复**：重启 panel 后时长从恢复时刻起算，不显示穿越数值；`last_output_at` 不持久化（backend 单测断言序列化不含该字段）
 - **T3-6 边界**：恰好 120s（含/不含按 D4 拍板口径）；59s/60s 秒→分钟切换显示
 
 ## 5. 旧档兼容回归（依据 architect 契约文档 + lib.rs:220-244 实际核对）

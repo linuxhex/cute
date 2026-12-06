@@ -1,6 +1,6 @@
 //! Compact free-form text input used by inline AI block actions.
-use cuteui::presenter::ChildView;
-use cuteui::{
+use panelui::presenter::ChildView;
+use panelui::{
     AppContext, Element, Entity, FocusContext, SingletonEntity, View, ViewContext, ViewHandle,
 };
 

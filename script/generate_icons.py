@@ -3,7 +3,8 @@
 
 ## 为什么没有"生成"这一步
 
-历史上这个脚本用 PIL 从 `images/logoimg.png` 重采样出各尺寸，结果有两类问题：
+历史上这个脚本用 PIL 从仓库根目录下一张已删除的源图（`images/logoimg.png`）
+重采样出各尺寸，结果有两类问题：
 
 1. 产物和 panel-bk 的同尺寸图标不是同一批像素（bk 先裁透明边再铺满画布，
    我们直接等比缩放，512 档内容占比 83% vs 87%），"参考 bk 图标"就变成了一句
@@ -13,16 +14,16 @@
    Windows 拿到的是 16px 放大图。
 
 产品口径（2026-12-05）：**图标一律直接用 panel-bk 的产物，不白边、不重采样、
-不加任何处理**。所以像素级的产物由 `app/channels/cute/icon/no-padding/` 这一份
+不加任何处理**。所以像素级的产物由 `app/channels/panel/icon/no-padding/` 这一份
 canonical 资产承载，本脚本只负责把它同步到其余渠道并校验一致性。
 
 ## 用法
 
-    python3 script/generate_icons.py            # 同步：cute -> 其余 5 渠道
+    python3 script/generate_icons.py            # 同步：panel -> 其余 5 渠道
     python3 script/generate_icons.py --verify   # 校验：漂移即非零退出（CI 用）
 
 要换图标，就替换 canonical 资产本身（来源与授权见
-`app/channels/cute/icon/README.md`），不要在这里加 resize/crop/blur。
+`app/channels/panel/icon/README.md`），不要在这里加 resize/crop/blur。
 """
 
 from __future__ import annotations
@@ -34,9 +35,9 @@ import sys
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# canonical 渠道：script/cute_icon.sh 里的 CUTE_ICON_CHANNEL，Panel 图标的唯一来源。
-CANONICAL_CHANNEL = "cute"
-CHANNELS = ["stable", "local", "oss", "dev", "preview", "cute"]
+# canonical 渠道：script/panel_icon.sh 里的 PANEL_ICON_CHANNEL，Panel 图标的唯一来源。
+CANONICAL_CHANNEL = "panel"
+CHANNELS = ["stable", "local", "oss", "dev", "preview", "panel"]
 SIZES = [16, 32, 48, 64, 128, 256, 512]
 
 # canonical 目录里必须存在的文件；缺一个就是资产被人删过。
@@ -98,9 +99,12 @@ def verify() -> int:
 def check_appicon_fill() -> int:
     """硬校验 AppIcon.icon/icon.json 的 fill 是全透明。
 
-    actool 编译 .icon 时若没有显式透明 fill，会给图层垫一块默认浅色底板，
-    Dock 里就是"白圆角方块 + 内嵌深色板"（实测白色占比 19.55% vs 1.46%）。
-    这个退化不报错、不出空图标，肉眼在 CI 里看不出来，所以必须机器把关。
+    注意：2026-12-05 起 macOS 打包**已不走 actool**（改用 canonical Panel.icns
+    逐字节拷贝），所以这条不再是发布路径上的闸，而是**回归哨兵**：一旦有人把
+    actool 重新接回 compile_icon，这个 .icon bundle 会立刻生效，而没写透明 fill 的
+    actool 会给图层垫一块浅色底板（实测产物 icns 浅底板 13.47%，iconutil 直出 0.00%）。
+    真正拦得住发布的是 script/panel_icon.sh 里那四条产物级硬验收（含 md5 比对），
+    因为底板这种退化不报错、不出空图标，肉眼在 CI 里看不出来。
     """
     import json
 
@@ -143,7 +147,7 @@ def sync() -> int:
     canonical = channel_dir(CANONICAL_CHANNEL)
     if not os.path.isfile(os.path.join(canonical, "512x512.png")):
         print(f"error: canonical 图标目录不存在或为空: {canonical}", file=sys.stderr)
-        print("hint: 图标来源与授权见 app/channels/cute/icon/README.md", file=sys.stderr)
+        print("hint: 图标来源与授权见 app/channels/panel/icon/README.md", file=sys.stderr)
         return 1
 
     for channel in CHANNELS:

@@ -1,7 +1,7 @@
 use std::collections::hash_map::Entry;
 use std::collections::HashMap;
 
-use cuteui::{Entity, EntityId, ModelContext, SingletonEntity};
+use panelui::{Entity, EntityId, ModelContext, SingletonEntity};
 
 use crate::env_vars::view::env_var_collection::EnvVarCollectionView;
 use crate::local_storage_types::model::persistence::CloudModel;

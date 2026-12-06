@@ -1,5 +1,5 @@
-use cute_util::local_or_remote_path::LocalOrRemotePath;
-use cuteui::{AppContext, Entity, SingletonEntity};
+use panel_util::local_or_remote_path::LocalOrRemotePath;
+use panelui::{AppContext, Entity, SingletonEntity};
 use fuzzy_match::FuzzyMatchResult;
 
 use super::search_item::SkillSearchItem;

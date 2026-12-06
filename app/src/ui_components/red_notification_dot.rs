@@ -1,10 +1,10 @@
-use cute_core::ui::theme::AnsiColorIdentifier;
-use cuteui::elements::{
+use panel_core::ui::theme::AnsiColorIdentifier;
+use panelui::elements::{
     ChildAnchor, ConstrainedBox, Container, CornerRadius, Empty, Fill, OffsetPositioning,
     ParentAnchor, ParentElement as _, ParentOffsetBounds, Radius, Stack,
 };
-use cuteui::ui_components::components::UiComponentStyles;
-use cuteui::Element;
+use panelui::ui_components::components::UiComponentStyles;
+use panelui::Element;
 use pathfinder_geometry::vector::vec2f;
 
 use crate::appearance::Appearance;

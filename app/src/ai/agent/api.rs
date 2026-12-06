@@ -13,10 +13,10 @@ pub use convert_from::{
     user_inputs_from_messages, ConversionParams, ConvertAPIMessageToClientOutputMessage,
     MaybeAIAgentOutputMessage, MessageToAIAgentOutputMessageError,
 };
-use cute_core::execution_mode::AppExecutionMode;
-use cute_core::features::FeatureFlag;
-use cute_core::user_preferences::GetUserPreferences;
-use cuteui::{AppContext, EntityId, SingletonEntity as _};
+use panel_core::execution_mode::AppExecutionMode;
+use panel_core::features::FeatureFlag;
+use panel_core::user_preferences::GetUserPreferences;
+use panelui::{AppContext, EntityId, SingletonEntity as _};
 use futures_lite::Stream;
 pub use r#impl::generate_multi_agent_output;
 use serde::Serialize;
@@ -84,7 +84,7 @@ pub struct RequestParams {
     pub conversation_token: Option<ServerConversationToken>,
     pub forked_from_conversation_token: Option<ServerConversationToken>,
     pub ambient_agent_task_id: Option<AmbientAgentTaskId>,
-    pub tasks: Vec<cute_multi_agent_api::Task>,
+    pub tasks: Vec<panel_multi_agent_api::Task>,
     pub existing_suggestions: Option<Suggestions>,
     pub metadata: Option<RequestMetadata>,
     pub session_context: SessionContext,
@@ -101,26 +101,26 @@ pub struct RequestParams {
     should_redact_secrets: bool,
 
     /// User-provided API keys for AI providers (BYO API Key).
-    pub api_keys: Option<cute_multi_agent_api::request::settings::ApiKeys>,
+    pub api_keys: Option<panel_multi_agent_api::request::settings::ApiKeys>,
     /// User-provided custom model providers (BYOK endpoints).
     pub custom_model_providers:
-        Option<cute_multi_agent_api::request::settings::CustomModelProviders>,
-    pub allow_use_of_cute_credits: bool,
-    pub autonomy_level: cute_multi_agent_api::AutonomyLevel,
-    pub isolation_level: cute_multi_agent_api::IsolationLevel,
+        Option<panel_multi_agent_api::request::settings::CustomModelProviders>,
+    pub allow_use_of_panel_credits: bool,
+    pub autonomy_level: panel_multi_agent_api::AutonomyLevel,
+    pub isolation_level: panel_multi_agent_api::IsolationLevel,
     pub web_search_enabled: bool,
     pub computer_use_enabled: bool,
     pub ask_user_question_enabled: bool,
     pub research_agent_enabled: bool,
     pub orchestration_enabled: bool,
-    pub supported_tools_override: Option<Vec<cute_multi_agent_api::ToolType>>,
+    pub supported_tools_override: Option<Vec<panel_multi_agent_api::ToolType>>,
     /// The conversation ID of the parent agent that spawned this child agent, if any.
     pub parent_agent_id: Option<String>,
     /// The display name for this agent (e.g. "Agent 1"), assigned by the orchestrator.
     pub agent_name: Option<String>,
 }
 
-pub type Event = Result<cute_multi_agent_api::ResponseEvent, Arc<AIApiError>>;
+pub type Event = Result<panel_multi_agent_api::ResponseEvent, Arc<AIApiError>>;
 
 #[cfg(not(target_family = "wasm"))]
 pub type ResponseStream = Pin<Box<dyn Stream<Item = Event> + Send + 'static>>;
@@ -134,7 +134,7 @@ pub type ResponseStream = Pin<Box<dyn Stream<Item = Event>>>;
 #[derive(Debug, Clone)]
 pub struct ConversationData {
     pub id: AIConversationId,
-    pub tasks: Vec<cute_multi_agent_api::Task>,
+    pub tasks: Vec<panel_multi_agent_api::Task>,
     pub server_conversation_token: Option<ServerConversationToken>,
     pub forked_from_conversation_token: Option<ServerConversationToken>,
     pub ambient_agent_task_id: Option<AmbientAgentTaskId>,
@@ -232,19 +232,19 @@ impl RequestParams {
                 api_key_manager.custom_model_providers_for_request(is_custom_inference_enabled)
             })
             .flatten();
-        let allow_use_of_cute_credits = false; // Simplified: local version does not use Cute credits fallback
+        let allow_use_of_panel_credits = false; // Simplified: local version does not use Panel credits fallback
 
         let app_execution_mode = AppExecutionMode::as_ref(app);
         let autonomy_level = if app_execution_mode.is_autonomous() {
-            cute_multi_agent_api::AutonomyLevel::Unsupervised
+            panel_multi_agent_api::AutonomyLevel::Unsupervised
         } else {
-            cute_multi_agent_api::AutonomyLevel::Supervised
+            panel_multi_agent_api::AutonomyLevel::Supervised
         };
 
         let isolation_level = if app_execution_mode.is_sandboxed() {
-            cute_multi_agent_api::IsolationLevel::Sandbox
+            panel_multi_agent_api::IsolationLevel::Sandbox
         } else {
-            cute_multi_agent_api::IsolationLevel::None
+            panel_multi_agent_api::IsolationLevel::None
         };
 
         let web_search_enabled =
@@ -316,7 +316,7 @@ impl RequestParams {
             should_redact_secrets,
             api_keys,
             custom_model_providers,
-            allow_use_of_cute_credits: allow_use_of_cute_credits,
+            allow_use_of_panel_credits: allow_use_of_panel_credits,
             autonomy_level,
             isolation_level,
             web_search_enabled,

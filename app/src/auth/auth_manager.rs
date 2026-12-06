@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use cuteui::{Entity, ModelContext, SingletonEntity};
+use panelui::{Entity, ModelContext, SingletonEntity};
 
 use super::auth_state::AuthState;
 use super::AuthStateProvider;
@@ -39,7 +39,7 @@ impl AuthManager {
         self.auth_state.set_is_onboarded(true);
     }
 
-    // Cute: 本地版始终已登录，log_out 方法已删除。
+    // Panel: 本地版始终已登录，log_out 方法已删除。
 
     pub fn initiate_anonymous_user_linking(
         &mut self,
@@ -65,14 +65,14 @@ impl AuthManager {
     }
 
     pub fn authorize_device(&mut self, ctx: &mut ModelContext<Self>) {
-        // Cute: In skip_login mode, there is no device authorization flow.
+        // Panel: In skip_login mode, there is no device authorization flow.
         // Emit AuthComplete immediately so subscribers (launch_command, login, etc.)
         // can proceed without waiting for a server response that will never come.
         ctx.emit(AuthManagerEvent::AuthComplete);
     }
 
     pub fn refresh_user(&mut self, ctx: &mut ModelContext<Self>) {
-        // Cute: In skip_login mode, there is no server to refresh from.
+        // Panel: In skip_login mode, there is no server to refresh from.
         // Emit AuthComplete immediately so subscribers (launch_command, etc.)
         // can proceed without waiting for a server response that will never come.
         ctx.emit(AuthManagerEvent::AuthComplete);

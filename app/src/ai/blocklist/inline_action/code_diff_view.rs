@@ -9,22 +9,22 @@ use ai::diff_validation::{
     SearchAndReplace, V4AHunk,
 };
 use anyhow::Result;
-use cute_core::features::FeatureFlag;
-use cute_core::platform::SessionPlatform;
-use cute_core::settings::ToggleableSetting;
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::color::CLAUDE_ORANGE;
-use cute_core::ui::theme::color::internal_colors::{fg_overlay_6, neutral_1, neutral_4};
-use cute_core::ui::theme::Fill;
-use cute_core::HostId;
-use cute_editor::content::buffer::InitialBufferState;
-use cute_editor::render::element::VerticalExpansionBehavior;
-use cute_util::file::FileSaveError;
-use cute_util::local_or_remote_path::LocalOrRemotePath;
-use cute_util::remote_path::RemotePath;
-use cute_util::standardized_path::StandardizedPath;
-use cuteui::elements::new_scrollable::{ScrollableAppearance, SingleAxisConfig};
-use cuteui::elements::{
+use panel_core::features::FeatureFlag;
+use panel_core::platform::SessionPlatform;
+use panel_core::settings::ToggleableSetting;
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::color::CLAUDE_ORANGE;
+use panel_core::ui::theme::color::internal_colors::{fg_overlay_6, neutral_1, neutral_4};
+use panel_core::ui::theme::Fill;
+use panel_core::HostId;
+use panel_editor::content::buffer::InitialBufferState;
+use panel_editor::render::element::VerticalExpansionBehavior;
+use panel_util::file::FileSaveError;
+use panel_util::local_or_remote_path::LocalOrRemotePath;
+use panel_util::remote_path::RemotePath;
+use panel_util::standardized_path::StandardizedPath;
+use panelui::elements::new_scrollable::{ScrollableAppearance, SingleAxisConfig};
+use panelui::elements::{
     Align, Border, ChildAnchor, ChildView, Clipped, ClippedScrollStateHandle, ConstrainedBox,
     Container, CornerRadius, CrossAxisAlignment, DispatchEventResult, Empty, EventHandler, Flex,
     FormattedTextElement, HighlightedHyperlink, Hoverable, MainAxisAlignment, MainAxisSize,
@@ -33,10 +33,10 @@ use cuteui::elements::{
     SavePosition, ScrollTarget, ScrollToPositionMode, ScrollbarWidth, Shrinkable,
     SizeConstraintCondition, SizeConstraintSwitch, Stack, Text,
 };
-use cuteui::keymap::{EditableBinding, FixedBinding, Keystroke};
-use cuteui::platform::{Cursor, OperatingSystem};
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::{
+use panelui::keymap::{EditableBinding, FixedBinding, Keystroke};
+use panelui::platform::{Cursor, OperatingSystem};
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::{
     AppContext, Element, Entity, FocusContext, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle,
 };
@@ -137,7 +137,7 @@ lazy_static! {
 }
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     app.register_fixed_bindings([
         FixedBinding::new(
@@ -565,8 +565,8 @@ impl CodeDiffView {
                 ctx,
             )
             .with_horizontal_scrollbar_appearance(
-                cuteui::elements::new_scrollable::ScrollableAppearance::new(
-                    cuteui::elements::ScrollbarWidth::Auto,
+                panelui::elements::new_scrollable::ScrollableAppearance::new(
+                    panelui::elements::ScrollbarWidth::Auto,
                     true,
                 ),
             )
@@ -1216,7 +1216,7 @@ impl CodeDiffView {
 
     fn render_scroll_icon_for_inline_banner(&self, appearance: &Appearance) -> Box<dyn Element> {
         let background = appearance.theme().foreground();
-        let icon = cuteui::elements::Icon::new(
+        let icon = panelui::elements::Icon::new(
             Icon::ArrowDown.into(),
             appearance.theme().main_text_color(background).into_solid(),
         )
@@ -1422,7 +1422,7 @@ impl CodeDiffView {
             }
             CodeDiffState::WaitingForUser => {
                 if self.display_mode().is_inline_banner() {
-                    cuteui::elements::Icon::new(
+                    panelui::elements::Icon::new(
                         Icon::Code2.into(),
                         appearance
                             .theme()
@@ -1599,7 +1599,7 @@ impl CodeDiffView {
 
         // Renders the 'open config' button only when every MCP config file in this diff
         // belongs to the same provider. Mixed-provider diffs (e.g. editing both a Claude
-        // config and a Cute config at once) show no badge to avoid misleading attribution.
+        // config and a Panel config at once) show no badge to avoid misleading attribution.
         // MCP config actions currently operate on local paths only.
         let local_file_paths: Vec<PathBuf> = file_locations
             .iter()
@@ -1933,7 +1933,7 @@ impl CodeDiffView {
                 },
                 theme.nonactive_ui_detail().into(),
                 theme.active_ui_detail().into(),
-                cuteui::elements::Fill::None,
+                panelui::elements::Fill::None,
             )
             .with_horizontal_scrollbar(ScrollableAppearance::new(ScrollbarWidth::Custom(4.), true))
             .with_propagate_mousewheel_if_not_handled(true)
@@ -2657,7 +2657,7 @@ impl View for CodeDiffView {
         root_stack.finish()
     }
 
-    fn keymap_context(&self, _app: &AppContext) -> cuteui::keymap::Context {
+    fn keymap_context(&self, _app: &AppContext) -> panelui::keymap::Context {
         let mut context = Self::default_keymap_context();
 
         if self.display_mode().is_full_pane() {
@@ -3059,7 +3059,7 @@ impl BackingView for CodeDiffView {
             title: "Requested Edit".to_string(),
             title_secondary: None,
             title_style: None,
-            title_clip_config: cuteui::text_layout::ClipConfig::start(),
+            title_clip_config: panelui::text_layout::ClipConfig::start(),
             title_max_width: None,
             left_of_title: None,
             right_of_title: None,

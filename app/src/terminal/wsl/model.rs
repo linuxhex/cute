@@ -1,5 +1,5 @@
-use cuteui::{Entity, ModelContext, SingletonEntity};
-use cuteui_extras::user_preferences::registry_backed::KEY_NOT_FOUND_ERR;
+use panelui::{Entity, ModelContext, SingletonEntity};
+use panelui_extras::user_preferences::registry_backed::KEY_NOT_FOUND_ERR;
 use itertools::Itertools as _;
 use windows_registry::CURRENT_USER;
 use windows_result::Error as WindowsError;

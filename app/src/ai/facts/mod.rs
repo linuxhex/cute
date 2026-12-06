@@ -1,11 +1,11 @@
 pub use crate::local_storage_types::models::{AIFact, AIMemory, CloudAIFact, CloudAIFactModel};
-use cute_core::ui::appearance::Appearance;
+use panel_core::ui::appearance::Appearance;
 
-use crate::local_storage_types::items::ai_fact::CuteDriveAIFact;
+use crate::local_storage_types::items::ai_fact::PanelDriveAIFact;
 use crate::local_storage_types::model::generic_string_model::StringModel;
 use crate::local_storage_types::model::json_model::JsonModel;
 use crate::local_storage_types::CloudObjectTypeAndId;
-use crate::local_storage_types::CuteDriveItem;
+use crate::local_storage_types::PanelDriveItem;
 use crate::local_storage_types::{
     GenericStringObjectFormat, GenericStringObjectUniqueKey, JsonObjectType, Revision,
 };
@@ -57,17 +57,17 @@ impl StringModel for AIFact {
         None
     }
 
-    fn renders_in_cute_drive(&self) -> bool {
+    fn renders_in_panel_drive(&self) -> bool {
         false
     }
 
-    fn to_cute_drive_item(
+    fn to_panel_drive_item(
         &self,
         id: SyncId,
         _appearance: &Appearance,
         ai_fact: &CloudAIFact,
-    ) -> Option<Box<dyn CuteDriveItem>> {
-        Some(Box::new(CuteDriveAIFact::new(
+    ) -> Option<Box<dyn PanelDriveItem>> {
+        Some(Box::new(PanelDriveAIFact::new(
             CloudObjectTypeAndId::GenericStringObject {
                 object_type: GenericStringObjectFormat::Json(JsonObjectType::AIFact),
                 id,

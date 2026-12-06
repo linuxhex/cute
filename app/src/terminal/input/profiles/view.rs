@@ -1,5 +1,5 @@
-use cuteui::elements::ChildView;
-use cuteui::{
+use panelui::elements::ChildView;
+use panelui::{
     Element, Entity, EntityId, ModelHandle, SingletonEntity as _, View, ViewContext, ViewHandle,
 };
 
@@ -210,7 +210,7 @@ impl View for InlineProfileSelectorView {
         "InlineProfileSelectorView"
     }
 
-    fn render(&self, _app: &cuteui::AppContext) -> Box<dyn Element> {
+    fn render(&self, _app: &panelui::AppContext) -> Box<dyn Element> {
         ChildView::new(&self.menu_view).finish()
     }
 }

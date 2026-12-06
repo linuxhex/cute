@@ -7,9 +7,9 @@ pub mod theme_creator_modal;
 pub mod theme_deletion_body;
 pub mod theme_deletion_modal;
 
-use cute_core::ui::theme::CuteTheme;
+use panel_core::ui::theme::PanelTheme;
 
-pub fn onboarding_theme_picker_themes() -> [CuteTheme; 4] {
+pub fn onboarding_theme_picker_themes() -> [PanelTheme; 4] {
     [
         default_themes::phenomenon(),
         default_themes::dark_theme(),

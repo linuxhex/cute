@@ -1,12 +1,12 @@
 use std::default::Default;
 use std::path::PathBuf;
 
-use cuteui::fonts::Weight;
-use cuteui::keymap::FixedBinding;
-use cuteui::platform::{FilePickerConfiguration, FileType};
-use cuteui::presenter::ChildView;
-use cuteui::ui_components::components::{Coords, UiComponentStyles};
-use cuteui::{
+use panelui::fonts::Weight;
+use panelui::keymap::FixedBinding;
+use panelui::platform::{FilePickerConfiguration, FileType};
+use panelui::presenter::ChildView;
+use panelui::ui_components::components::{Coords, UiComponentStyles};
+use panelui::{
     AppContext, Element, Entity, SingletonEntity as _, TypedActionView, View, ViewContext,
     ViewHandle,
 };
@@ -37,7 +37,7 @@ pub enum ThemeCreatorModalEvent {
 }
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     app.register_fixed_bindings([FixedBinding::new(
         "escape",

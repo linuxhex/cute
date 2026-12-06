@@ -1,5 +1,5 @@
-use cuteui::elements::{ChildView, Flex, ParentElement as _};
-use cuteui::{
+use panelui::elements::{ChildView, Flex, ParentElement as _};
+use panelui::{
     AppContext, Element, Entity, FocusContext, TypedActionView, View, ViewContext, ViewHandle,
 };
 

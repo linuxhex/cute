@@ -4,18 +4,18 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_channel::Sender;
-use cute_core::features::FeatureFlag;
-use cuteui::accessibility::{AccessibilityContent, CuteA11yRole};
-use cuteui::elements::{
+use panel_core::features::FeatureFlag;
+use panelui::accessibility::{AccessibilityContent, PanelA11yRole};
+use panelui::elements::{
     resizable_state_handle, Align, AnchorPair, Border, ConstrainedBox, Container, CornerRadius,
     CrossAxisAlignment, Dismiss, Fill, Flex, OffsetPositioning, OffsetType, ParentElement,
     ParentOffsetBounds, PositionedElementOffsetBounds, PositioningAxis, Radius, Resizable,
     ResizableStateHandle, SavePosition, ScrollStateHandle, Scrollable, ScrollableElement,
     Shrinkable, Stack, UniformList, UniformListState, XAxisAnchor, YAxisAnchor,
 };
-use cuteui::presenter::ChildView;
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::{
+use panelui::presenter::ChildView;
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::{
     AppContext, Element, Entity, FocusContext, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle, WeakViewHandle,
 };
@@ -25,12 +25,12 @@ use pathfinder_color::ColorU;
 use pathfinder_geometry::vector::Vector2F;
 
 use super::ai_queries::AIQueriesDataSource;
-use super::cute_ai::CuteAIDataSource;
+use super::panel_ai::PanelAIDataSource;
 use super::env_var_collections::EnvVarCollectionDataSource;
 use super::history::history_data_source_for_session;
 use super::workflows::WorkflowsDataSource;
 use super::zero_state::{CommandSearchZeroStateEvent, CommandSearchZeroStateView};
-use crate::ai_assistant::execution_context::CuteAiExecutionContext;
+use crate::ai_assistant::execution_context::PanelAiExecutionContext;
 use crate::ai_assistant::GenerateCommandsFromNaturalLanguageError;
 use crate::appearance::Appearance;
 use crate::completer::SessionContext;
@@ -211,7 +211,7 @@ impl CommandSearchView {
         &mut self,
         session_id: SessionId,
         session_context: Option<SessionContext>,
-        ai_execution_context: Option<CuteAiExecutionContext>,
+        ai_execution_context: Option<PanelAiExecutionContext>,
         ctx: &mut ViewContext<Self>,
     ) {
         self.mixer.update(ctx, |mixer, ctx| {
@@ -222,11 +222,11 @@ impl CommandSearchView {
             // will show up higher in the list (i.e.: further away from the input).
             if AISettings::as_ref(ctx).is_any_ai_enabled(ctx) {
                 mixer.add_sync_source(
-                    CuteAIDataSource::new(self.ai_client.clone(), None),
+                    PanelAIDataSource::new(self.ai_client.clone(), None),
                     HashSet::from([QueryFilter::NaturalLanguage]),
                 );
                 mixer.add_async_source(
-                    CuteAIDataSource::new(self.ai_client.clone(), ai_execution_context),
+                    PanelAIDataSource::new(self.ai_client.clone(), ai_execution_context),
                     HashSet::from([QueryFilter::NaturalLanguage]),
                     AddAsyncSourceOptions {
                         debounce_interval: Some(Duration::from_millis(50)),
@@ -238,7 +238,7 @@ impl CommandSearchView {
             }
 
             if false {
-                // CuteDriveSettings::is_cute_drive_enabled disabled
+                // PanelDriveSettings::is_panel_drive_enabled disabled
                 mixer.add_sync_source(
                     WorkflowsDataSource::new(session_context.as_ref(), ctx),
                     HashSet::from([QueryFilter::Workflows]),
@@ -322,7 +322,7 @@ impl CommandSearchView {
         initial_query: String,
         query_filter: Option<QueryFilter>,
         menu_positioning: MenuPositioning,
-        ai_execution_context: Option<CuteAiExecutionContext>,
+        ai_execution_context: Option<PanelAiExecutionContext>,
         ctx: &mut ViewContext<Self>,
     ) {
         self.reset_command_search_mixer(session_id, session_context, ai_execution_context, ctx);
@@ -438,9 +438,9 @@ impl CommandSearchView {
                 AcceptHistory(_)
                 | AcceptWorkflow(_)
                 | AcceptNotebook(_)
-                | OpenCuteAI
+                | OpenPanelAI
                 | AcceptEnvVarCollection(_)
-                | TranslateUsingCuteAI
+                | TranslateUsingPanelAI
                 | AcceptAIQuery(_) => false,
             };
 
@@ -458,7 +458,7 @@ impl CommandSearchView {
             ctx.emit_a11y_content(AccessibilityContent::new(
                 a11y_content,
                 a11y_help_content,
-                CuteA11yRole::UserAction,
+                PanelA11yRole::UserAction,
             ));
 
             // Recompute the result index - the incoming index is the index in the
@@ -505,7 +505,7 @@ impl CommandSearchView {
             .build()
             .finish();
         let row = Flex::row()
-            .with_main_axis_size(cuteui::elements::MainAxisSize::Max)
+            .with_main_axis_size(panelui::elements::MainAxisSize::Max)
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
             .with_child(Shrinkable::new(1., text).finish());
 
@@ -545,7 +545,7 @@ impl CommandSearchView {
 
         Container::new(
             Flex::row()
-                .with_main_axis_size(cuteui::elements::MainAxisSize::Max)
+                .with_main_axis_size(panelui::elements::MainAxisSize::Max)
                 .with_cross_axis_alignment(CrossAxisAlignment::Center)
                 .with_child(Shrinkable::new(1., text).finish())
                 .finish(),
@@ -802,11 +802,11 @@ impl View for CommandSearchView {
         Some(AccessibilityContent::new(
             "Command Search".to_owned(),
             "Search your history, workflows, and more.  Use the Up and Down arrows to browse search results after typing.  Press Enter to accept a selected result, inserting it into the terminal input.  Press Escape to close.".to_owned(),
-            CuteA11yRole::MenuRole,
+            PanelA11yRole::MenuRole,
         ))
     }
 
-    fn render(&self, app: &AppContext) -> Box<dyn cuteui::Element> {
+    fn render(&self, app: &AppContext) -> Box<dyn panelui::Element> {
         let appearance = Appearance::as_ref(app);
         let mixer = self.mixer.as_ref(app);
 
@@ -923,7 +923,7 @@ impl CommandSearchView {
 }
 
 pub mod styles {
-    use cuteui::elements::{Border, DropShadow, ScrollbarWidth};
+    use panelui::elements::{Border, DropShadow, ScrollbarWidth};
     use lazy_static::lazy_static;
     use pathfinder_color::ColorU;
 

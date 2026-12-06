@@ -1,12 +1,12 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use cute_core::context_flag::ContextFlag;
-use cute_core::ui::builder::UiBuilder;
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::AnsiColors;
-use cuteui::elements::marquee_text::{MarqueeTextElement, MarqueeTextStateHandle};
-use cuteui::elements::{
+use panel_core::context_flag::ContextFlag;
+use panel_core::ui::builder::UiBuilder;
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::theme::AnsiColors;
+use panelui::elements::marquee_text::{MarqueeTextElement, MarqueeTextStateHandle};
+use panelui::elements::{
     Align, Border, ChildAnchor, Clipped, ConstrainedBox, Container, CornerRadius,
     CrossAxisAlignment, DragAxis, Draggable, DraggableState, DropTarget, Element, Empty, Fill,
     Flex, Hoverable, MainAxisAlignment, MainAxisSize, MouseStateHandle, OffsetPositioning, Padding,
@@ -14,12 +14,12 @@ use cuteui::elements::{
     PositionedElementOffsetBounds, Radius, Rect, SavePosition, Shrinkable, SizeConstraintCondition,
     SizeConstraintSwitch, Stack, Text,
 };
-use cuteui::event::DispatchedEvent;
-use cuteui::fonts::Weight;
-use cuteui::text_layout::ClipConfig;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::ui_components::text_input::TextInput;
-use cuteui::{
+use panelui::event::DispatchedEvent;
+use panelui::fonts::Weight;
+use panelui::text_layout::ClipConfig;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::ui_components::text_input::TextInput;
+use panelui::{
     AfterLayoutContext, AppContext, EventContext, LayoutContext, PaintContext, SingletonEntity,
     SizeConstraint, ViewHandle,
 };
@@ -99,8 +99,8 @@ const MAX_TOOLTIP_LENGTH: usize = 80;
 
 const TAB_INDICATOR_SYNCED_COLOR: u32 = 0x4A93FFFF;
 
-// Cute: Activity indicator constants.
-// 注意：每次 repaint_after 都触发整窗 layout+paint（cuteui 无局部重绘），
+// Panel: Activity indicator constants.
+// 注意：每次 repaint_after 都触发整窗 layout+paint（panelui 无局部重绘），
 // 多 agent 页签时 N 个动画 × 20fps 全量重排会卡死 UI（实测采样主线程
 // 100% 耗在 build_scene 递归）。采用分级降频策略：
 // - 窗口失焦：完全暂停动画（不调用 repaint_after）
@@ -142,7 +142,7 @@ impl RollingDotsStateHandle {
     }
 }
 
-/// Cute: Multiple small dots that roll/cycle to indicate agent activity on inactive tabs.
+/// Panel: Multiple small dots that roll/cycle to indicate agent activity on inactive tabs.
 /// Only animates when the agent is actively working.
 pub(crate) struct RollingDotsElement {
     size: Option<Vector2F>,
@@ -284,7 +284,7 @@ impl Element for RollingDotsElement {
     }
 }
 
-/// Cute: Render rolling dots to indicate agent activity on inactive tabs.
+/// Panel: Render rolling dots to indicate agent activity on inactive tabs.
 /// `Spinning` = 运行中（彗星尾旋转）；`Frozen` = 等待确认（静态 3 亮 5 暗）。
 /// `state` 跨帧保留时间基准，保证每帧重建 element 时动画不复位。
 pub(crate) fn render_agent_activity_indicator(
@@ -362,9 +362,9 @@ pub struct TabData {
     /// Color chosen manually by the user (e.g. right-click menu).
     pub selected_color: SelectedTabColor,
     pub indicator_hover_state: MouseStateHandle,
-    /// Cute: 页签标题跑马灯状态（hover 时滚动展示全文）。
+    /// Panel: 页签标题跑马灯状态（hover 时滚动展示全文）。
     pub marquee_state: MarqueeTextStateHandle,
-    /// Cute: 运行中/等待确认点环的跨帧时间基准（保证每帧重建 element 时动画不复位）。
+    /// Panel: 运行中/等待确认点环的跨帧时间基准（保证每帧重建 element 时动画不复位）。
     pub rolling_dots_state: RollingDotsStateHandle,
     // Used by a later drag-tab branch to distinguish tabs that have moved into detached windows.
     pub detached: bool,
@@ -772,7 +772,7 @@ impl TabData {
                             dot_color,
                             is_selected,
                             ring_color,
-                            false, // Cute: No "no-color" option
+                            false, // Panel: No "no-color" option
                             theme.foreground(),
                             tooltip,
                             appearance,
@@ -856,7 +856,7 @@ enum Indicator {
         conversation_status: Option<ConversationStatus>,
     },
     AmbientAgent,
-    /// Cute: Agent is active - show agent icon with status
+    /// Panel: Agent is active - show agent icon with status
     AgentActive,
 }
 
@@ -900,7 +900,7 @@ pub struct TabComponent<'a> {
     ///     flicker), and
     ///   * does not act as its own draggable / drop target.
     for_drag_ghost: bool,
-    /// Cute: AppContext reference for agent icon rendering
+    /// Panel: AppContext reference for agent icon rendering
     ctx: &'a AppContext,
 }
 
@@ -1010,14 +1010,14 @@ impl<'a> TabComponent<'a> {
         let is_maximized = tab.pane_group.as_ref(ctx).is_focused_pane_maximized(ctx);
         let shell_indicator_type = tab.pane_group.as_ref(ctx).focused_shell_indicator_type(ctx);
 
-        // Cute: Agent indicator always shows, regardless of should_show_indicators setting
+        // Panel: Agent indicator always shows, regardless of should_show_indicators setting
         let indicator = if active_pane_is_ambient_agent_session {
             Indicator::AmbientAgent
         } else if let Some(agent) = Self::agent_indicator(tab, ctx) {
             agent
         } else if active_pane_has_unsaved_code_changes {
             Indicator::UnsavedChanges
-        // Cute: CreatingSharedSessions feature removed
+        // Panel: CreatingSharedSessions feature removed
         // } else if FeatureFlag::CreatingSharedSessions.is_enabled() && is_being_shared {
         //     Indicator::Shared
         } else if !should_show_indicators {
@@ -1076,7 +1076,7 @@ impl<'a> TabComponent<'a> {
     /// When a shell command is long-running the status is overridden to
     /// `InProgress`, matching vertical-tab behavior.
     fn agent_indicator(tab: &TabData, app: &AppContext) -> Option<Indicator> {
-        // Cute: Check all terminal panes in the tab, not just the focused one
+        // Panel: Check all terminal panes in the tab, not just the focused one
         // This ensures agent indicator shows even when the tab is not active
         let pane_group = tab.pane_group.as_ref(app);
 
@@ -1306,7 +1306,7 @@ impl<'a> TabComponent<'a> {
             )
             .finish()
         } else {
-            // Cute: 标题超宽时 hover 触发跑马灯滚动展示全文，不 hover 保持截断。
+            // Panel: 标题超宽时 hover 触发跑马灯滚动展示全文，不 hover 保持截断。
             let font_family = self
                 .styles
                 .default
@@ -1465,12 +1465,12 @@ impl<'a> TabComponent<'a> {
         ))
     }
 
-    /// Cute (OMJF-00000): 单色状态形状（Check/Triangle）。用 main_text 着色、ConstrainedBox
+    /// Panel (OMJF-00000): 单色状态形状（Check/Triangle）。用 main_text 着色、ConstrainedBox
     /// 钉到页签指示器高度；不染色、不借全局彩色色板（Icon 从布局约束取尺寸，必须包一层）。
     fn mono_status_glyph(&self, icon: Icon, size: f32) -> Box<dyn Element> {
         let theme = self.appearance.theme();
         let glyph = icon
-            .to_cuteui_icon(theme.main_text_color(theme.background()))
+            .to_panelui_icon(theme.main_text_color(theme.background()))
             .finish();
         ConstrainedBox::new(glyph)
             .with_width(size)
@@ -1514,17 +1514,17 @@ impl<'a> TabComponent<'a> {
             Indicator::None => None,
             Indicator::Synced => Some(
                 Icon::LinkHorizontal
-                    .to_cuteui_icon(self.styles.synced_input_indicator_color.into())
+                    .to_panelui_icon(self.styles.synced_input_indicator_color.into())
                     .finish(),
             ),
             Indicator::Error => Some(
                 Icon::AlertTriangle
-                    .to_cuteui_icon(self.styles.error_color.into())
+                    .to_panelui_icon(self.styles.error_color.into())
                     .finish(),
             ),
             Indicator::Maximized => Some(
                 Icon::Maximize
-                    .to_cuteui_icon(
+                    .to_panelui_icon(
                         self.styles
                             .default
                             .font_color
@@ -1536,30 +1536,30 @@ impl<'a> TabComponent<'a> {
             Indicator::Shell(shell_indicator_type) => Some(
                 shell_indicator_type
                     .to_icon()
-                    .to_cuteui_icon(internal_colors::neutral_5(self.appearance.theme()).into())
+                    .to_panelui_icon(internal_colors::neutral_5(self.appearance.theme()).into())
                     .finish(),
             ),
             Indicator::Agent {
                 conversation_status,
             } => {
-                // Cute: Always show agent indicator with status, no hover required
+                // Panel: Always show agent indicator with status, no hover required
                 if let Some(status) = conversation_status {
                     let icon_size = 18.0;
                     Some(render_status_element(status, icon_size, self.appearance))
                 } else {
                     // Show Oz icon when agent is active but no specific status
                     let icon_color = self.appearance.theme().accent();
-                    Some(Icon::Oz.to_cuteui_icon(icon_color).finish())
+                    Some(Icon::Oz.to_panelui_icon(icon_color).finish())
                 }
             }
             Indicator::AmbientAgent => {
-                // Cute: Always show ambient agent icon directly, no hover required
+                // Panel: Always show ambient agent icon directly, no hover required
                 let active_styles = self.styles.default.merge(self.styles.active);
                 let icon_color = active_styles
                     .font_color
                     .unwrap_or_else(|| self.appearance.theme().active_ui_text_color().into());
 
-                Some(Icon::OzCloud.to_cuteui_icon(icon_color.into()).finish())
+                Some(Icon::OzCloud.to_panelui_icon(icon_color.into()).finish())
             }
             Indicator::AgentActive => {
                 // 单一取数源：横排页签、竖排页签、灵动岛共用 `ai::agent_status` 里同
@@ -1571,7 +1571,7 @@ impl<'a> TabComponent<'a> {
                 );
                 let theme = self.appearance.theme();
 
-                // Cute (OMJF-00000 验收): 状态一律「单色形状/动效」表达，绝不给
+                // Panel (OMJF-00000 验收): 状态一律「单色形状/动效」表达，绝不给
                 // 图标或 logo 染色（品牌色/琥珀/绿/红都不要）。运行=白环转，等待=
                 // 同环冻结，完成/失败=中性 Check/Triangle。用户原话：「点亮和搞颜色
                 // 是两回事」「这些也不要有颜色，只是有图像，参考以前的转圈」。
@@ -1621,7 +1621,7 @@ impl<'a> TabComponent<'a> {
         };
 
         icon.map(|icon| {
-            // Cute: Ensure indicator doesn't get compressed
+            // Panel: Ensure indicator doesn't get compressed
             // Add size constraints to prevent infinite width crash
             // For AgentActive on inactive tabs, we need extra width for bouncing dots
             let max_width =
@@ -1660,7 +1660,7 @@ impl<'a> TabComponent<'a> {
         // 保证所有未激活 tab 颜色一致；hover 时换成该 tab 自己的自定义颜色（40%）提示其
         // 真实配色；激活 tab 保留各自的自定义颜色高亮（60%），无自定义色则用 surface_2 浮起
         let (background_color, border_fill) = {
-            // 显式标注为 cuteui Fill，避免 ColorU::into() 在两个 Fill 类型间产生歧义
+            // 显式标注为 panelui Fill，避免 ColorU::into() 在两个 Fill 类型间产生歧义
             let bg: Fill = if is_active {
                 if let Some(custom_background) = self.styles.background {
                     let opacity = (60 as f32 * self.background_opacity as f32 / 100.) as u8;
@@ -1709,7 +1709,7 @@ impl<'a> TabComponent<'a> {
             let mut flex_row = Flex::row()
                 .with_main_axis_size(MainAxisSize::Max)
                 .with_main_axis_alignment(MainAxisAlignment::Center)
-                .with_cross_axis_alignment(cuteui::elements::CrossAxisAlignment::Center);
+                .with_cross_axis_alignment(panelui::elements::CrossAxisAlignment::Center);
             if let Some(indicator) = self.render_indicator() {
                 flex_row.add_child(indicator);
             }
@@ -1732,7 +1732,7 @@ impl<'a> TabComponent<'a> {
             } else {
                 // Fallback to terminal icon if no indicator is present
                 Icon::Terminal
-                    .to_cuteui_icon(
+                    .to_panelui_icon(
                         self.styles
                             .default
                             .font_color
@@ -1746,7 +1746,7 @@ impl<'a> TabComponent<'a> {
             Flex::row()
                 .with_main_axis_size(MainAxisSize::Max)
                 .with_main_axis_alignment(MainAxisAlignment::Center)
-                .with_cross_axis_alignment(cuteui::elements::CrossAxisAlignment::Center)
+                .with_cross_axis_alignment(panelui::elements::CrossAxisAlignment::Center)
                 .with_child(
                     ConstrainedBox::new(compact_icon)
                         .with_max_width(TAB_INDICATOR_HEIGHT)
@@ -1859,7 +1859,7 @@ impl<'a> TabComponent<'a> {
             Container::new(tab.finish())
                 .with_background_color(
                     self.ui_builder
-                        .cute_theme()
+                        .panel_theme()
                         .background()
                         .into_solid_bias_top_color(),
                 )
@@ -1946,7 +1946,7 @@ impl UiComponent for TabComponent<'_> {
 
                         if let Some(directory) = &tooltip_directory_clone {
                             let folder_icon = Icon::Folder
-                                .to_cuteui_icon(ThemeFill::Solid(font_color))
+                                .to_panelui_icon(ThemeFill::Solid(font_color))
                                 .finish();
 
                             let directory_row = Flex::row()
@@ -1979,7 +1979,7 @@ impl UiComponent for TabComponent<'_> {
 
                         if let Some(branch) = &tooltip_git_branch_clone {
                             let branch_icon = Icon::GitBranch
-                                .to_cuteui_icon(ThemeFill::Solid(font_color))
+                                .to_panelui_icon(ThemeFill::Solid(font_color))
                                 .finish();
 
                             let branch_row = Flex::row()

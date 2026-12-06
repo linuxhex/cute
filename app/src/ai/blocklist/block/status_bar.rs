@@ -2,16 +2,16 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 
-use cute_core::features::FeatureFlag;
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::theme::Fill;
-use cute_multi_agent_api as api;
-use cuteui::elements::shimmering_text::ShimmeringTextStateHandle;
-use cuteui::elements::{Border, Container, Empty, Flex, MouseStateHandle, ParentElement, Text};
-use cuteui::keymap::Keystroke;
-use cuteui::presenter::ChildView;
-use cuteui::r#async::{SpawnedFutureHandle, Timer};
-use cuteui::{
+use panel_core::features::FeatureFlag;
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::theme::Fill;
+use panel_multi_agent_api as api;
+use panelui::elements::shimmering_text::ShimmeringTextStateHandle;
+use panelui::elements::{Border, Container, Empty, Flex, MouseStateHandle, ParentElement, Text};
+use panelui::keymap::Keystroke;
+use panelui::presenter::ChildView;
+use panelui::r#async::{SpawnedFutureHandle, Timer};
+use panelui::{
     AppContext, Element, Entity, EntityId, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle,
 };
@@ -22,8 +22,8 @@ use pathfinder_color::ColorU;
 use super::cli_controller::{CLISubagentController, CLISubagentEvent, UserTakeOverReason};
 use super::model::{AIBlockModel, AIBlockModelImpl, AIBlockOutputStatus};
 use super::view_impl::common::{
-    render_cuteing_indicator, render_cuteing_indicator_base, render_switch_control_to_user_button,
-    AutoExecuteButtonProps, ButtonProps, CuteingIndicatorProps, CuteingProps,
+    render_paneling_indicator, render_paneling_indicator_base, render_switch_control_to_user_button,
+    AutoExecuteButtonProps, ButtonProps, PanelingIndicatorProps, PanelingProps,
     ForceRefreshButtonProps, MaybeShimmeringText, LOAD_OUTPUT_MESSAGE,
     WAITING_FOR_USER_INPUT_MESSAGE,
 };
@@ -52,7 +52,7 @@ use crate::ai::llms::LLMPreferences;
 use crate::ai::AgentTip;
 use crate::settings::{InputModeSettings, InputSettings};
 use crate::settings_view::keybindings::KeybindingChangedNotifier;
-use crate::terminal::cuteify::render::LEFT_STRIPE_WIDTH;
+use crate::terminal::panelify::render::LEFT_STRIPE_WIDTH;
 use crate::terminal::input::buffer_model::{InputBufferModel, InputBufferUpdateEvent};
 use crate::terminal::input::slash_command_model::SlashCommandModel;
 use crate::terminal::input::suggestions_mode_model::InputSuggestionsModeModel;
@@ -110,12 +110,12 @@ pub struct BlocklistAIStatusBar {
     summarization_timer_handle: Option<SpawnedFutureHandle>,
     summarization_start_time: Option<Instant>,
     /// Handle for the 1-second periodic timer that refreshes the "Last read …" suffix in
-    /// the cuteing indicator while the active block has a recorded LRC snapshot.
+    /// the paneling indicator while the active block has a recorded LRC snapshot.
     last_read_refresh_handle: Option<SpawnedFutureHandle>,
 
     latest_response_stream_id: Option<ResponseStreamId>,
 
-    /// Agent tip to display below the cuteing indicator.
+    /// Agent tip to display below the paneling indicator.
     current_tip: Option<AgentTip>,
 
     ephemeral_message_model: ModelHandle<EphemeralMessageModel>,
@@ -731,7 +731,7 @@ impl BlocklistAIStatusBar {
         }
     }
 
-    fn render_cuteing_indicator_for_latest_exchange(
+    fn render_paneling_indicator_for_latest_exchange(
         &self,
         app: &AppContext,
     ) -> Option<Box<dyn Element>> {
@@ -746,12 +746,12 @@ impl BlocklistAIStatusBar {
                 .is_some_and(|metadata| {
                     !metadata.should_hide_block() && metadata.long_running_control_state().is_none()
                 });
-        let should_render_cuteing = !model.request_type(app).is_passive()
+        let should_render_paneling = !model.request_type(app).is_passive()
             && !has_expanded_requested_command_with_no_subagent
             && (conversation.status().is_in_progress()
                 || (active_block.is_agent_in_control() && !active_block.is_agent_blocked()));
 
-        if !should_render_cuteing {
+        if !should_render_paneling {
             return None;
         }
 
@@ -786,24 +786,24 @@ impl BlocklistAIStatusBar {
             })
             .unwrap_or((None, None));
 
-        let fallback_cuteing_text = resolve_fallback_cuteing_message(
+        let fallback_paneling_text = resolve_fallback_paneling_message(
             current_is_fallback,
             current_display_name,
             model.as_ref(),
             app,
         );
-        let default_cuteing_text = fallback_cuteing_text
+        let default_paneling_text = fallback_paneling_text
             .as_deref()
             .unwrap_or(LOAD_OUTPUT_MESSAGE)
             .to_owned();
-        let secondary_element = if fallback_cuteing_text.is_some() {
+        let secondary_element = if fallback_paneling_text.is_some() {
             Some(render_fallback_explanation(model.as_ref(), app))
         } else {
             self.render_tip(app)
         };
 
-        Some(render_cuteing_indicator(
-            CuteingProps {
+        Some(render_paneling_indicator(
+            PanelingProps {
                 model: model.as_ref(),
                 terminal_model: &terminal_model,
                 action_model: self.action_model.as_ref(app),
@@ -850,7 +850,7 @@ impl BlocklistAIStatusBar {
                     should_hide_responses,
                 )),
                 force_refresh_button,
-                default_cuteing_text,
+                default_paneling_text,
                 secondary_element,
                 last_snapshot_at,
             },
@@ -894,7 +894,7 @@ fn latest_model_used_before_exchange<V: View>(
 }
 
 fn render_agent_tip(tip: &AgentTip, app: &AppContext) -> Box<dyn Element> {
-    use cuteui::text_layout::ClipConfig;
+    use panelui::text_layout::ClipConfig;
     use markdown_parser::{FormattedTextFragment, FormattedTextLine};
 
     use crate::ai::agent_tips::AITip;
@@ -914,7 +914,7 @@ fn render_agent_tip(tip: &AgentTip, app: &AppContext) -> Box<dyn Element> {
 
     let formatted_text =
         markdown_parser::FormattedText::new(vec![FormattedTextLine::Line(fragments)]);
-    cuteui::elements::FormattedTextElement::new(
+    panelui::elements::FormattedTextElement::new(
         formatted_text,
         appearance.monospace_font_size() - 3.,
         appearance.ui_font_family(),
@@ -926,7 +926,7 @@ fn render_agent_tip(tip: &AgentTip, app: &AppContext) -> Box<dyn Element> {
     .set_selectable(true)
     .with_clip(ClipConfig::ellipsis())
     .register_default_click_handlers_with_action_support(move |link, evt, app| {
-        use cuteui::elements::HyperlinkLens;
+        use panelui::elements::HyperlinkLens;
         match link {
             HyperlinkLens::Url(url) => {
                 app.open_url(url);
@@ -971,16 +971,16 @@ fn render_fallback_explanation<V: View>(
     .finish()
 }
 
-/// If the current exchange is using a fallback model, returns the cuteing message to display
-/// (e.g. "Cuteing with Claude 3.5 Haiku."). When the current exchange's output doesn't have
+/// If the current exchange is using a fallback model, returns the paneling message to display
+/// (e.g. "Paneling with Claude 3.5 Haiku."). When the current exchange's output doesn't have
 /// model info yet (the ModelUsed message hasn't arrived), we check the most recent previous
 /// exchange as a best guess — if the conversation already fell back, the next exchange likely
-/// will too. This avoids a flicker from "Cuteing..." to "Cuteing with {name}." on follow-ups.
+/// will too. This avoids a flicker from "Paneling..." to "Paneling with {name}." on follow-ups.
 ///
 /// We skip the lookback for new user queries because the underlying model may have recovered
 /// since the previous exchange. For agent-initiated follow-up exchanges (action results, etc.)
 /// the lookback is still applied.
-fn resolve_fallback_cuteing_message<V: View>(
+fn resolve_fallback_paneling_message<V: View>(
     current_is_fallback: Option<bool>,
     current_display_name: Option<String>,
     model: &dyn AIBlockModel<View = V>,
@@ -1010,8 +1010,8 @@ fn resolve_fallback_cuteing_message<V: View>(
         return None;
     }
     Some(match display_name.as_deref() {
-        Some(name) => format!("Cuteing with {name}."),
-        None => "Cuteing with another model.".to_owned(),
+        Some(name) => format!("Paneling with {name}."),
+        None => "Paneling with another model.".to_owned(),
     })
 }
 
@@ -1020,7 +1020,7 @@ impl View for BlocklistAIStatusBar {
         "BlocklistAIStatusBar"
     }
 
-    fn render(&self, app: &AppContext) -> Box<dyn cuteui::Element> {
+    fn render(&self, app: &AppContext) -> Box<dyn panelui::Element> {
         let appearance = Appearance::as_ref(app);
         let agent_view_controller = self.agent_view_controller.as_ref(app);
         if let Some(cloud_mode_setup_terminal_message) =
@@ -1043,10 +1043,10 @@ impl View for BlocklistAIStatusBar {
                     .current_message()
                     .is_none()
             {
-                render_cuteing_indicator_base(
-                    CuteingIndicatorProps {
+                render_paneling_indicator_base(
+                    PanelingIndicatorProps {
                         icon: Some(icons::gray_clock_icon(appearance).finish()),
-                        cuteing_indicator_text: MaybeShimmeringText::Static(
+                        paneling_indicator_text: MaybeShimmeringText::Static(
                             WAITING_FOR_USER_INPUT_MESSAGE.into(),
                         ),
                         non_shimmering_text: None,
@@ -1066,14 +1066,14 @@ impl View for BlocklistAIStatusBar {
                     },
                     app,
                 )
-            } else if let (Some(cuteing_indicator), true) = (
-                self.render_cuteing_indicator_for_latest_exchange(app),
+            } else if let (Some(paneling_indicator), true) = (
+                self.render_paneling_indicator_for_latest_exchange(app),
                 self.ephemeral_message_model
                     .as_ref(app)
                     .current_message()
                     .is_none(),
             ) {
-                cuteing_indicator
+                paneling_indicator
             } else if self.ambient_agent_view_model.as_ref().is_some_and(
                 |ambient_agent_view_model| {
                     ambient_agent_view_model
@@ -1081,7 +1081,7 @@ impl View for BlocklistAIStatusBar {
                         .is_waiting_for_session()
                 },
             ) {
-                // Don't render cuteing indicator - the loading screen is shown in the main view
+                // Don't render paneling indicator - the loading screen is shown in the main view
                 return Empty::new().finish();
             } else if agent_view_controller.is_active() {
                 // The new orchestration pill bar in the agent view header
@@ -1155,7 +1155,7 @@ impl View for BlocklistAIStatusBar {
         }
 
         // When the agent view is active, keep the child agent status card
-        // visible above the cuteing/status indicator so it doesn't disappear
+        // visible above the paneling/status indicator so it doesn't disappear
         // while the agent is working. The new orchestration pill bar
         // replaces this card, so skip it when that flag is on.
         if agent_view_controller.is_active() && !false {
@@ -1186,7 +1186,7 @@ pub enum BlocklistAIStatusBarAction {
     Stop,
     /// Force the agent's pending poll for a long-running command to resolve
     /// immediately with a fresh snapshot, bypassing its agent-set timer. Dispatched
-    /// by the inline `Check now` affordance in the cuteing indicator.
+    /// by the inline `Check now` affordance in the paneling indicator.
     ForceRefreshAgentView {
         block_id: crate::terminal::model::block::BlockId,
     },

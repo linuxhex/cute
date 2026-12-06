@@ -14,7 +14,7 @@ use alt_screen::{run_find_on_alt_screen, AltScreenFindRun};
 pub use async_find::{AsyncFindController, AsyncFindStatus};
 use block_list::run_find_on_block_list;
 pub use block_list::{BlockGridMatch, BlockListFindRun, BlockListMatch};
-use cuteui::{AppContext, Entity, EntityId, ModelContext, SingletonEntity, ViewHandle};
+use panelui::{AppContext, Entity, EntityId, ModelContext, SingletonEntity, ViewHandle};
 use parking_lot::FairMutex;
 use rich_content::FindableRichContentHandle;
 pub use rich_content::{FindableRichContentView, RichContentMatchId};

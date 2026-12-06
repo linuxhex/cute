@@ -20,7 +20,7 @@
 - ✅ Action/Event 定义
 
 ### 数据模型
-- ✅ `AgentGroup` 基础结构（在 `cute_agent_group` crate）
+- ✅ `AgentGroup` 基础结构（在 `panel_agent_group` crate）
 - ✅ `GroupMember` 和角色定义
 - ✅ 本地 JSON 持久化路径
 
@@ -37,7 +37,7 @@
 fn handle_create_group_modal_action(...) {
     // 1. 获取模态框数据
     // 2. 构建 AgentGroup 对象
-    // 3. 保存到 ~/.local/share/cute/agent_groups/<id>.json
+    // 3. 保存到 ~/.local/share/panel/agent_groups/<id>.json
     // 4. 刷新群列表
 }
 ```
@@ -80,7 +80,7 @@ RightPanelEvent::OpenAgentGroup { group_id, .. } => {
 ✅ app/src/workspace/view/create_group_modal.rs (已创建)
 ⏳ app/src/workspace/view/group_conversation_view.rs (需创建)
 ⏳ app/src/workspace/agent_group_storage.rs (需创建)
-✅ crates/cute_agent_group/src/lib.rs (已有)
+✅ crates/panel_agent_group/src/lib.rs (已有)
 ✅ app/src/pane_group/pane/agent_group_model.rs (已有)
 ```
 

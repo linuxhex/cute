@@ -2,7 +2,7 @@ use anyhow::{bail, Result};
 use async_trait::async_trait;
 
 use super::ServerApi;
-use cute_core::errors::AnyhowErrorExt as _;
+use panel_core::errors::AnyhowErrorExt as _;
 
 // 注释掉 OAuth2 客户端类型定义 - 本地版本不需要 OAuth 认证
 // /// OAuth2 client type alias for device authentication flow.
@@ -24,8 +24,8 @@ pub struct AgentIdentity {
     pub available: bool,
 }
 
-pub const AMBIENT_WORKLOAD_TOKEN_HEADER: &str = "X-Cute-Ambient-Workload-Token";
-pub const CLOUD_AGENT_ID_HEADER: &str = "X-Cute-Cloud-Agent-ID";
+pub const AMBIENT_WORKLOAD_TOKEN_HEADER: &str = "X-Panel-Ambient-Workload-Token";
+pub const CLOUD_AGENT_ID_HEADER: &str = "X-Panel-Cloud-Agent-ID";
 const AMBIENT_WORKLOAD_TOKEN_DURATION: instant::Duration =
     instant::Duration::from_secs(3 * 60 * 60);
 
@@ -36,7 +36,7 @@ pub trait AuthClient: 'static + Send + Sync {
     async fn get_or_refresh_access_token(&self) -> Result<AuthToken>;
     #[allow(dead_code)]
     async fn list_api_keys(&self)
-        -> Result<Vec<cute_graphql::queries::api_keys::ApiKeyProperties>>;
+        -> Result<Vec<panel_graphql::queries::api_keys::ApiKeyProperties>>;
     #[allow(dead_code)]
     async fn list_agent_identities(&self) -> Result<Vec<AgentIdentity>>;
     async fn get_or_create_ambient_workload_token(&self) -> Result<Option<String>>;
@@ -70,7 +70,7 @@ impl AuthClient for ServerApi {
 
     async fn list_api_keys(
         &self,
-    ) -> Result<Vec<cute_graphql::queries::api_keys::ApiKeyProperties>> {
+    ) -> Result<Vec<panel_graphql::queries::api_keys::ApiKeyProperties>> {
         Ok(vec![])
     }
 
@@ -95,13 +95,13 @@ impl AuthClient for ServerApi {
             }
         }
 
-        let workload_token = match cute_isolation_platform::issue_workload_token(Some(
+        let workload_token = match panel_isolation_platform::issue_workload_token(Some(
             AMBIENT_WORKLOAD_TOKEN_DURATION,
         ))
         .await
         {
             Ok(token) => token,
-            Err(cute_isolation_platform::IsolationPlatformError::NoIsolationPlatformDetected) => {
+            Err(panel_isolation_platform::IsolationPlatformError::NoIsolationPlatformDetected) => {
                 return Ok(None);
             }
             Err(e) => return Err(e.into()),
@@ -124,7 +124,7 @@ pub enum UserAuthenticationError {
     Unexpected(#[from] anyhow::Error),
 }
 
-impl cute_core::errors::ErrorExt for UserAuthenticationError {
+impl panel_core::errors::ErrorExt for UserAuthenticationError {
     fn is_actionable(&self) -> bool {
         match self {
             UserAuthenticationError::Unexpected(err) => err.is_actionable(),

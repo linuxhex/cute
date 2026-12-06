@@ -38,17 +38,17 @@ impl FromStr for NodeHash {
     }
 }
 
-impl From<NodeHash> for cute_graphql::full_source_code_embedding::NodeHash {
+impl From<NodeHash> for panel_graphql::full_source_code_embedding::NodeHash {
     fn from(value: NodeHash) -> Self {
-        cute_graphql::full_source_code_embedding::NodeHash(value.0.to_string())
+        panel_graphql::full_source_code_embedding::NodeHash(value.0.to_string())
     }
 }
 
-impl TryFrom<cute_graphql::full_source_code_embedding::NodeHash> for NodeHash {
+impl TryFrom<panel_graphql::full_source_code_embedding::NodeHash> for NodeHash {
     type Error = Error;
 
     fn try_from(
-        value: cute_graphql::full_source_code_embedding::NodeHash,
+        value: panel_graphql::full_source_code_embedding::NodeHash,
     ) -> Result<Self, Self::Error> {
         Ok(Self(MerkleHash::from_str(&value.0)?))
     }
@@ -102,17 +102,17 @@ impl FromStr for ContentHash {
     }
 }
 
-impl From<ContentHash> for cute_graphql::full_source_code_embedding::ContentHash {
+impl From<ContentHash> for panel_graphql::full_source_code_embedding::ContentHash {
     fn from(value: ContentHash) -> Self {
-        cute_graphql::full_source_code_embedding::ContentHash(value.0.to_string())
+        panel_graphql::full_source_code_embedding::ContentHash(value.0.to_string())
     }
 }
 
-impl TryFrom<cute_graphql::full_source_code_embedding::ContentHash> for ContentHash {
+impl TryFrom<panel_graphql::full_source_code_embedding::ContentHash> for ContentHash {
     type Error = Error;
 
     fn try_from(
-        value: cute_graphql::full_source_code_embedding::ContentHash,
+        value: panel_graphql::full_source_code_embedding::ContentHash,
     ) -> Result<Self, Self::Error> {
         Ok(Self(MerkleHash::from_str(&value.0)?))
     }

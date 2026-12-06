@@ -1,19 +1,19 @@
-use cute_editor::editor::NavigationKey;
-use cuteui::accessibility::{AccessibilityContent, CuteA11yRole};
-use cuteui::elements::{
+use panel_editor::editor::NavigationKey;
+use panelui::accessibility::{AccessibilityContent, PanelA11yRole};
+use panelui::elements::{
     Align, ChildAnchor, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment,
     DispatchEventResult, Element, Empty, EventHandler, Fill, Flex, Hoverable, Icon,
     MainAxisAlignment, MainAxisSize, MouseStateHandle, OffsetPositioning, ParentAnchor,
     ParentElement, ParentOffsetBounds, Radius, Rect, SavePosition, ScrollStateHandle, Scrollable,
     ScrollableElement, ScrollbarWidth, Shrinkable, Stack, Text, UniformList, UniformListState,
 };
-use cuteui::fonts::{FamilyId, Weight};
-use cuteui::geometry::vector::vec2f;
-use cuteui::keymap::FixedBinding;
-use cuteui::platform::{Cursor, SystemTheme};
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::windowing::{StateEvent, WindowManager};
-use cuteui::{
+use panelui::fonts::{FamilyId, Weight};
+use panelui::geometry::vector::vec2f;
+use panelui::keymap::FixedBinding;
+use panelui::platform::{Cursor, SystemTheme};
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::windowing::{StateEvent, WindowManager};
+use panelui::{
     AppContext, Entity, FocusContext, ModelHandle, SingletonEntity, Tracked, TypedActionView,
     UpdateModel, View, ViewContext, ViewHandle,
 };
@@ -29,12 +29,12 @@ use crate::editor::{
 use crate::report_if_error;
 use crate::settings::{respect_system_theme, ThemeSettings};
 use crate::themes::theme::{
-    CuteTheme, CuteThemeConfig, RespectSystemTheme, SelectedSystemThemes, ThemeKind,
+    PanelTheme, PanelThemeConfig, RespectSystemTheme, SelectedSystemThemes, ThemeKind,
 };
 use crate::ui_components::buttons::{close_button, icon_button};
 use crate::ui_components::icons;
 use crate::ui_components::window_focus_dimming::WindowFocusDimming;
-use crate::user_config::{load_theme_configs, themes_dir, CuteConfig, CuteConfigUpdateEvent};
+use crate::user_config::{load_theme_configs, themes_dir, PanelConfig, PanelConfigUpdateEvent};
 use crate::util::traffic_lights::{traffic_light_data, TrafficLightData, TrafficLightSide};
 use crate::welcome_tips::{
     mark_feature_used_and_write_to_user_defaults, Tip, TipAction, TipsCompleted,
@@ -140,7 +140,7 @@ pub struct ThemeChooser {
     mode: ThemeChooserMode,
     search_editor: ViewHandle<EditorView>,
     tips_completed: ModelHandle<TipsCompleted>,
-    window_id: cuteui::WindowId,
+    window_id: panelui::WindowId,
 }
 
 #[derive(Debug)]
@@ -155,7 +155,7 @@ pub enum ThemeChooserAction {
 }
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     app.register_fixed_bindings(vec![
         FixedBinding::new("up", ThemeChooserAction::Up, id!("ThemeChooser")),
@@ -165,7 +165,7 @@ pub fn init(app: &mut AppContext) {
     ]);
 }
 
-fn theme_chooser_items(theme_config: &CuteThemeConfig) -> Vec<ThemeChooserItem> {
+fn theme_chooser_items(theme_config: &PanelThemeConfig) -> Vec<ThemeChooserItem> {
     let mut theme_items: Vec<ThemeChooserItem> = theme_config
         .theme_items()
         .filter(|(key, _)| match key {
@@ -199,9 +199,9 @@ impl ThemeChooser {
             me.handle_editor_event(event, ctx);
         });
 
-        let cute_config_handle = CuteConfig::handle(ctx);
-        ctx.subscribe_to_model(&cute_config_handle, |me, _, event, ctx| {
-            if let CuteConfigUpdateEvent::Themes = event {
+        let panel_config_handle = PanelConfig::handle(ctx);
+        ctx.subscribe_to_model(&panel_config_handle, |me, _, event, ctx| {
+            if let PanelConfigUpdateEvent::Themes = event {
                 me.update_themes(ctx);
                 ctx.notify();
             }
@@ -220,7 +220,7 @@ impl ThemeChooser {
             }
         });
 
-        let themes = theme_chooser_items(CuteConfig::as_ref(ctx).theme_config());
+        let themes = theme_chooser_items(PanelConfig::as_ref(ctx).theme_config());
 
         Self {
             themes: Tracked::new(themes),
@@ -282,8 +282,8 @@ impl ThemeChooser {
         ctx.spawn(
             async move { load_theme_configs(&themes_dir()) },
             move |theme_chooser, loaded_themes, ctx| {
-                ctx.update_model(&CuteConfig::handle(ctx), move |cute_config, ctx| {
-                    cute_config.update_theme_config(loaded_themes, ctx);
+                ctx.update_model(&PanelConfig::handle(ctx), move |panel_config, ctx| {
+                    panel_config.update_theme_config(loaded_themes, ctx);
                 });
                 theme_chooser.update_themes(ctx);
                 theme_chooser.select_and_save_theme(&theme, ctx);
@@ -295,8 +295,8 @@ impl ThemeChooser {
         ctx.spawn(
             async move { load_theme_configs(&themes_dir()) },
             move |theme_chooser, loaded_themes, ctx| {
-                ctx.update_model(&CuteConfig::handle(ctx), move |cute_config, ctx| {
-                    cute_config.update_theme_config(loaded_themes, ctx);
+                ctx.update_model(&PanelConfig::handle(ctx), move |panel_config, ctx| {
+                    panel_config.update_theme_config(loaded_themes, ctx);
                 });
                 theme_chooser.update_themes(ctx);
                 theme_chooser.select_latest_theme(ctx);
@@ -478,7 +478,7 @@ impl ThemeChooser {
     }
 
     fn update_themes(&mut self, ctx: &mut ViewContext<Self>) {
-        *self.themes = theme_chooser_items(CuteConfig::as_ref(ctx).theme_config());
+        *self.themes = theme_chooser_items(PanelConfig::as_ref(ctx).theme_config());
     }
 
     fn up(&mut self, ctx: &mut ViewContext<Self>) {
@@ -753,16 +753,16 @@ impl ThemeChooser {
                     .collect::<Vec<_>>()
                     .into_iter()
             });
-            let cute_theme = appearance.theme();
+            let panel_theme = appearance.theme();
 
             Scrollable::vertical(
                 self.scroll_state.clone(),
                 list.finish_scrollable(),
                 SCROLLBAR_WIDTH,
-                cute_theme
-                    .disabled_text_color(cute_theme.surface_2())
+                panel_theme
+                    .disabled_text_color(panel_theme.surface_2())
                     .into(),
-                cute_theme.main_text_color(cute_theme.surface_2()).into(),
+                panel_theme.main_text_color(panel_theme.surface_2()).into(),
                 Fill::None,
             )
             .finish()
@@ -807,7 +807,7 @@ impl View for ThemeChooser {
         Some(AccessibilityContent::new(
                 "Theme chooser. Unfortunately, theme chooser window isn't compatible with screen readers yet.",
                 "Press escape to close.",
-                CuteA11yRole::WindowRole,
+                PanelA11yRole::WindowRole,
         ))
     }
 
@@ -837,21 +837,21 @@ impl View for ThemeChooser {
 #[derive(Clone)]
 struct ThemeChooserItem {
     pub kind: ThemeKind,
-    cute_theme: CuteTheme,
+    panel_theme: PanelTheme,
     mouse_state: MouseStateHandle,
 }
 
 impl ThemeChooserItem {
-    pub fn new(kind: ThemeKind, cute_theme: CuteTheme) -> Self {
+    pub fn new(kind: ThemeKind, panel_theme: PanelTheme) -> Self {
         Self {
             kind,
-            cute_theme,
+            panel_theme,
             mouse_state: MouseStateHandle::default(),
         }
     }
 
     fn render_thumbnail(&self, font_family: FamilyId) -> Box<dyn Element> {
-        theme::render_preview(&self.cute_theme, font_family, None)
+        theme::render_preview(&self.panel_theme, font_family, None)
     }
 
     pub fn render(

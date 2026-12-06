@@ -1,6 +1,6 @@
 use itertools::Itertools;
 use string_offset::CharOffset;
-use cuteui::text::TextBuffer;
+use panelui::text::TextBuffer;
 
 use crate::vim::{BracketChar, BracketEnd};
 

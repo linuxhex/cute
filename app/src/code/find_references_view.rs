@@ -6,23 +6,23 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::icons::Icon as CuteIcon;
-use cute_core::ui::theme::color::internal_colors;
-use cute_editor::content::buffer::InitialBufferState;
-use cute_editor::render::element::VerticalExpansionBehavior;
-use cute_files::FileModel;
-use cuteui::elements::{
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::icons::Icon as PanelIcon;
+use panel_core::ui::theme::color::internal_colors;
+use panel_editor::content::buffer::InitialBufferState;
+use panel_editor::render::element::VerticalExpansionBehavior;
+use panel_files::FileModel;
+use panelui::elements::{
     Border, ChildAnchor, ChildView, ClippedScrollStateHandle, ClippedScrollable, ConstrainedBox,
     Container, CornerRadius, CrossAxisAlignment, Fill, Flex, Hoverable, MouseStateHandle,
     OffsetPositioning, ParentAnchor, ParentElement, ParentOffsetBounds, Radius, ScrollbarWidth,
     Shrinkable, Stack, Text,
 };
-use cuteui::keymap::FixedBinding;
-use cuteui::platform::Cursor;
-use cuteui::prelude::Align;
-use cuteui::ui_components::components::UiComponent;
-use cuteui::{
+use panelui::keymap::FixedBinding;
+use panelui::platform::Cursor;
+use panelui::prelude::Align;
+use panelui::ui_components::components::UiComponent;
+use panelui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
 use lsp::ReferenceLocation;
@@ -40,7 +40,7 @@ pub const FIND_REFERENCES_CARD_MAX_HEIGHT: f32 = 300.;
 const HAS_REFERENCES: &str = "HasReferences";
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     app.register_fixed_bindings([
         FixedBinding::new(
@@ -319,15 +319,15 @@ impl FindReferencesView {
             .with_can_show_diff_ui(false)
             .with_show_line_numbers(false)
             .with_horizontal_scrollbar_appearance(
-                cuteui::elements::new_scrollable::ScrollableAppearance::new(
-                    cuteui::elements::ScrollbarWidth::None,
+                panelui::elements::new_scrollable::ScrollableAppearance::new(
+                    panelui::elements::ScrollbarWidth::None,
                     false,
                 ),
             );
 
             editor_view.set_vertical_scrollbar_appearance(
-                cuteui::elements::new_scrollable::ScrollableAppearance::new(
-                    cuteui::elements::ScrollbarWidth::None,
+                panelui::elements::new_scrollable::ScrollableAppearance::new(
+                    panelui::elements::ScrollbarWidth::None,
                     false,
                 ),
             );
@@ -400,7 +400,7 @@ impl View for FindReferencesView {
         "FindReferencesView"
     }
 
-    fn keymap_context(&self, _app: &AppContext) -> cuteui::keymap::Context {
+    fn keymap_context(&self, _app: &AppContext) -> panelui::keymap::Context {
         let mut context = Self::default_keymap_context();
         if !self.references.is_empty() {
             context.set.insert(HAS_REFERENCES);
@@ -410,7 +410,7 @@ impl View for FindReferencesView {
 
     fn render(&self, app: &AppContext) -> Box<dyn Element> {
         if self.references.is_empty() {
-            return cuteui::elements::Empty::new().finish();
+            return panelui::elements::Empty::new().finish();
         }
 
         let appearance = Appearance::handle(app).as_ref(app);
@@ -517,7 +517,7 @@ fn render_header(
     let icon_color = theme.sub_text_color(theme.background());
     let close_button = Hoverable::new(back_mouse_state, move |state| {
         let close_icon = ConstrainedBox::new(
-            cuteui::elements::Icon::new(CuteIcon::X.into(), icon_color).finish(),
+            panelui::elements::Icon::new(PanelIcon::X.into(), icon_color).finish(),
         )
         .with_width(16.)
         .with_height(16.)

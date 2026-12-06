@@ -12,11 +12,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ai::document::{AIDocumentId, AIDocumentVersion};
-use cute_core::report_if_error;
-use cute_core::ui::color::blend::Blend;
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::{AnsiColorIdentifier, Fill};
-use cuteui::elements::{
+use panel_core::report_if_error;
+use panel_core::ui::color::blend::Blend;
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::theme::{AnsiColorIdentifier, Fill};
+use panelui::elements::{
     Border, ChildAnchor, ChildView, Clipped, ConstrainedBox, Container, CornerRadius,
     CrossAxisAlignment, DispatchEventResult, Element, EventHandler, Expanded, Flex,
     MainAxisAlignment, MainAxisSize, OffsetPositioning, ParentElement, PositionedElementAnchor,
@@ -24,8 +24,8 @@ use cuteui::elements::{
     WrapFillEntireRun, DEFAULT_UI_LINE_HEIGHT_RATIO,
 };
 #[cfg(not(target_family = "wasm"))]
-use cuteui::r#async::Timer;
-use cuteui::{
+use panelui::r#async::Timer;
+use panelui::{
     AppContext, Entity, EntityId, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle,
 };
@@ -804,7 +804,7 @@ impl AgentInputFooter {
     fn select_cli_file(&mut self, ctx: &mut ViewContext<Self>) {
         let window_id = ctx.window_id();
         let view_id = ctx.view_id();
-        let file_picker_config = cuteui::platform::FilePickerConfiguration::new();
+        let file_picker_config = panelui::platform::FilePickerConfiguration::new();
 
         ctx.open_file_picker(
             move |result, ctx| match result {
@@ -1034,7 +1034,7 @@ impl AgentInputFooter {
             // executor so it runs inside the container and targets the
             // container's shell / package layout. A common use case will be
             // running a 3p harness (e.g. Claude Code) inside a sandbox and
-            // needing the Cute plugin to integrate with it.
+            // needing the Panel plugin to integrate with it.
             Some(ShellLaunchData::DockerSandbox { .. }) => return false,
         };
 
@@ -1205,12 +1205,12 @@ impl AgentInputFooter {
             AgentToolbarItemKind::ContextChip(chip_kind) => {
                 self.cli_display_chip(chip_kind.clone(), app)
             }
-            // Cute: Hide file explorer button
+            // Panel: Hide file explorer button
             AgentToolbarItemKind::FileExplorer => None,
-            // Cute: Hide rich input button
+            // Panel: Hide rich input button
             AgentToolbarItemKind::RichInput => None,
             AgentToolbarItemKind::FileAttach => Some(ChildView::new(&self.file_button).finish()),
-            // Cute: Hide remote-control button
+            // Panel: Hide remote-control button
             AgentToolbarItemKind::ShareSession => None,
             AgentToolbarItemKind::Settings => Some(ChildView::new(&self.settings_button).finish()),
             // Handled by the available_in() guard above; included for exhaustiveness.
@@ -1454,7 +1454,7 @@ impl AgentInputFooter {
         );
         drop(terminal_model);
 
-        // Read directly from the conversation, same data source as the cuteing
+        // Read directly from the conversation, same data source as the paneling
         // indicator footer's auto-approve chip.
         let is_active = BlocklistAIHistoryModel::as_ref(ctx)
             .active_conversation(self.terminal_view_id)
@@ -1487,7 +1487,7 @@ impl AgentInputFooter {
     /// user is anonymous or logged out, since session sharing requires a
     /// real account.
     fn sync_remote_control_button(&self, ctx: &mut ViewContext<Self>) {
-        // Cute: 本地版本始终为已登录状态，不需要登录提示
+        // Panel: 本地版本始终为已登录状态，不需要登录提示
         let login_required = false;
         let tooltip = START_REMOTE_CONTROL_TOOLTIP;
         self.start_remote_control_button.update(ctx, |button, ctx| {
@@ -1616,7 +1616,7 @@ impl View for AgentInputFooter {
         "AgentViewFooter"
     }
 
-    fn render(&self, app: &cuteui::AppContext) -> Box<dyn cuteui::Element> {
+    fn render(&self, app: &panelui::AppContext) -> Box<dyn panelui::Element> {
         // When a CLI agent session is active, render the CLI agent toolbar instead.
         if self.is_cli_agent_session_active(app) {
             return self.render_cli_mode_footer(app);
@@ -1800,7 +1800,7 @@ fn render_ftu_callout(
         .with_child(
             ConstrainedBox::new(
                 Icon::CalloutTriangleBorderDown
-                    .to_cuteui_icon(Fill::Solid(theme.accent().into_solid()))
+                    .to_panelui_icon(Fill::Solid(theme.accent().into_solid()))
                     .finish(),
             )
             .with_width(24.)
@@ -1810,7 +1810,7 @@ fn render_ftu_callout(
         .with_child(
             ConstrainedBox::new(
                 Icon::CalloutTriangleFillDown
-                    .to_cuteui_icon(background)
+                    .to_panelui_icon(background)
                     .finish(),
             )
             .with_width(24.)
@@ -1854,7 +1854,7 @@ pub enum AgentInputFooterAction {
 impl TypedActionView for AgentInputFooter {
     type Action = AgentInputFooterAction;
 
-    fn handle_action(&mut self, action: &Self::Action, ctx: &mut cuteui::ViewContext<Self>) {
+    fn handle_action(&mut self, action: &Self::Action, ctx: &mut panelui::ViewContext<Self>) {
         match action {
             AgentInputFooterAction::SelectFile => {
                 // Fork based on CLI agent session: in CLI mode, open a file
@@ -2075,7 +2075,7 @@ impl ActionButtonTheme for AgentInputButtonTheme {
         true
     }
 
-    fn font_properties(&self) -> Option<cuteui::fonts::Properties> {
+    fn font_properties(&self) -> Option<panelui::fonts::Properties> {
         None
     }
 }
@@ -2142,10 +2142,10 @@ impl ActionButtonTheme for InstallPluginButtonTheme {
 /// Returns the log file path on success, or `None` if writing failed.
 #[cfg(not(target_family = "wasm"))]
 async fn write_install_log(agent: CLIAgent, err: &PluginInstallError) -> Option<PathBuf> {
-    let log_path = env::temp_dir().join("cute-plugin-install.log");
+    let log_path = env::temp_dir().join("panel-plugin-install.log");
     let now = chrono::Utc::now().format("%Y-%m-%d %H:%M:%S UTC");
     let contents = format!(
-        "Cute plugin installation — {agent:?}\n\
+        "Panel plugin installation — {agent:?}\n\
          {now}\n\
          \n\
          {log}",

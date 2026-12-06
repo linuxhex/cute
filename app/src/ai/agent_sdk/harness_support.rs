@@ -1,18 +1,18 @@
-//! `cute harness-support` CLI dispatch and the singleton model all subcommands run async work on.
+//! `panel harness-support` CLI dispatch and the singleton model all subcommands run async work on.
 //!
 //! Subcommands:
 //! - [`ping`] — fetches the current run by task ID and prints its info.
 //! - [`report_artifact`] — reports an artifact (e.g. a PR) back to the Oz platform.
 use anyhow::Result;
-use cute_cli::agent::OutputFormat;
-use cute_cli::harness_support::{
+use panel_cli::agent::OutputFormat;
+use panel_cli::harness_support::{
     FinishTaskArgs, HarnessSupportArgs, HarnessSupportCommand, NotifyUserArgs, ReportArtifactArgs,
     ReportArtifactCommand, ReportShutdownArgs, TaskStatus,
 };
-use cute_cli::GlobalOptions;
-use cute_core::features::FeatureFlag;
-use cuteui::platform::TerminationMode;
-use cuteui::{AppContext, ModelHandle, SingletonEntity};
+use panel_cli::GlobalOptions;
+use panel_core::features::FeatureFlag;
+use panelui::platform::TerminationMode;
+use panelui::{AppContext, ModelHandle, SingletonEntity};
 
 use super::common::set_ambient_task_context_from_run_id;
 use crate::ai::ambient_agent_types::AmbientAgentTaskId;
@@ -257,7 +257,7 @@ fn report_shutdown(
 /// Singleton model for running async harness-support operations.
 struct HarnessSupportRunner;
 
-impl cuteui::Entity for HarnessSupportRunner {
+impl panelui::Entity for HarnessSupportRunner {
     type Event = ();
 }
 

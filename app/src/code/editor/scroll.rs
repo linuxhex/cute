@@ -1,5 +1,5 @@
-use cute_editor::content::version::BufferVersion;
-use cute_util::path::LineAndColumnArg;
+use panel_editor::content::version::BufferVersion;
+use panel_util::path::LineAndColumnArg;
 
 #[derive(Debug, Clone, Copy)]
 pub enum ScrollWheelBehavior {

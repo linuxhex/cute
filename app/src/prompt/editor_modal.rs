@@ -1,14 +1,14 @@
-use cute_core::ui::theme::Fill;
-use cuteui::elements::{
+use panel_core::ui::theme::Fill;
+use panelui::elements::{
     Align, Border, ChildAnchor, ChildView, Clipped, ConstrainedBox, Container, CornerRadius,
     CrossAxisAlignment, Empty, Flex, Hoverable, MainAxisAlignment, MainAxisSize, MouseStateHandle,
     OffsetPositioning, ParentAnchor, ParentElement, ParentOffsetBounds, Radius, Stack,
 };
-use cuteui::keymap::FixedBinding;
-use cuteui::platform::Cursor;
-use cuteui::ui_components::button::ButtonVariant;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::{
+use panelui::keymap::FixedBinding;
+use panelui::platform::Cursor;
+use panelui::ui_components::button::ButtonVariant;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
 use pathfinder_geometry::vector::vec2f;
@@ -22,7 +22,7 @@ use crate::context_chips::{
     available_chips, ChipAvailability, ChipRuntimeCapabilities, ContextChipKind,
 };
 use crate::server::telemetry::PromptChoice;
-use crate::settings::{CutePromptSeparator, FontSettings};
+use crate::settings::{PanelPromptSeparator, FontSettings};
 use crate::terminal::blockgrid_element::BlockGridElement;
 use crate::terminal::model::blockgrid::BlockGrid;
 use crate::terminal::model::ObfuscateSecrets;
@@ -51,12 +51,12 @@ const MODAL_CONTENT_FONT_SIZE: f32 = 14.;
 const CHECKBOX_SIZE: f32 = 16.;
 
 const MODAL_TITLE: &str = "Edit prompt";
-const CUTE_PROMPT_SECTION_HEADER: &str = "Panel terminal prompt";
+const PANEL_PROMPT_SECTION_HEADER: &str = "Panel terminal prompt";
 const SHELL_PROMPT_SECTION_HEADER: &str = "Shell prompt (PS1)";
 const RESTORE_DEFAULT_BUTTON: &str = "Restore default";
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     app.register_fixed_bindings([FixedBinding::new(
         "escape",
@@ -80,8 +80,8 @@ pub enum EditorModalEvent {
 struct MouseStateHandles {
     cancel_button_handle: MouseStateHandle,
     save_button_handle: MouseStateHandle,
-    restore_default_cute_prompt_handle: MouseStateHandle,
-    cute_prompt_mouse_state_handle: MouseStateHandle,
+    restore_default_panel_prompt_handle: MouseStateHandle,
+    panel_prompt_mouse_state_handle: MouseStateHandle,
     ps1_mouse_state_handle: MouseStateHandle,
     same_line_prompt_checkbox_state_handle: MouseStateHandle,
 }
@@ -107,11 +107,11 @@ pub struct EditorModal {
     /// used for saving changes.
     same_line_prompt_enabled: bool,
 
-    /// Dropdown to select the separator for the Cute prompt, in the case of
-    /// same line prompt. This separator is added at the end of the Cute prompt.
-    cute_prompt_separator_dropdown: ViewHandle<Dropdown<EditorModalAction>>,
-    /// The separator currently selected for the Cute prompt.
-    cute_prompt_separator: CutePromptSeparator,
+    /// Dropdown to select the separator for the Panel prompt, in the case of
+    /// same line prompt. This separator is added at the end of the Panel prompt.
+    panel_prompt_separator_dropdown: ViewHandle<Dropdown<EditorModalAction>>,
+    /// The separator currently selected for the Panel prompt.
+    panel_prompt_separator: PanelPromptSeparator,
 
     /// True if there was any change while the modal was open.
     is_dirty: bool,
@@ -122,17 +122,17 @@ pub struct EditorModal {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum PromptType {
     PS1,
-    Cute,
-    CuteDefault,
+    Panel,
+    PanelDefault,
 }
 
 impl PromptType {
-    fn cute_prompt_from_settings(app: &AppContext) -> PromptType {
+    fn panel_prompt_from_settings(app: &AppContext) -> PromptType {
         let session_settings = SessionSettings::as_ref(app);
         if matches!(*session_settings.saved_prompt, PromptSelection::Default) {
-            PromptType::CuteDefault
+            PromptType::PanelDefault
         } else {
-            PromptType::Cute
+            PromptType::Panel
         }
     }
 
@@ -141,7 +141,7 @@ impl PromptType {
         if *session_settings.honor_ps1 {
             PromptType::PS1
         } else {
-            Self::cute_prompt_from_settings(app)
+            Self::panel_prompt_from_settings(app)
         }
     }
 }
@@ -152,10 +152,10 @@ pub enum EditorModalAction {
     Save,
     Chip(ChipConfiguratorAction),
     UsePS1,
-    UseCutePrompt,
-    ResetCutePrompt,
+    UsePanelPrompt,
+    ResetPanelPrompt,
     ToggleSameLinePrompt,
-    SetCutePromptSeparator { separator: CutePromptSeparator },
+    SetPanelPromptSeparator { separator: PanelPromptSeparator },
 }
 
 impl EditorModal {
@@ -167,40 +167,40 @@ impl EditorModal {
             .value()
             .same_line_prompt_enabled();
 
-        let cute_prompt_separator = match SessionSettings::as_ref(ctx).saved_prompt.value() {
+        let panel_prompt_separator = match SessionSettings::as_ref(ctx).saved_prompt.value() {
             PromptSelection::CustomChipSelection(config) => config.separator(),
-            // If the "default Panel prompt" i.e. no context chips, is selected, then default to no Cute prompt separator.
-            _ => CutePromptSeparator::None,
+            // If the "default Panel prompt" i.e. no context chips, is selected, then default to no Panel prompt separator.
+            _ => PanelPromptSeparator::None,
         };
-        let cute_prompt_separator_label = cute_prompt_separator.dropdown_item_label().to_owned();
+        let panel_prompt_separator_label = panel_prompt_separator.dropdown_item_label().to_owned();
 
-        let cute_prompt_separator_dropdown = ctx.add_typed_action_view(|ctx| {
+        let panel_prompt_separator_dropdown = ctx.add_typed_action_view(|ctx| {
             let mut dropdown = Dropdown::new(ctx);
             dropdown.set_top_bar_max_width(DROPDOWN_WIDTH);
             dropdown.set_menu_width(DROPDOWN_WIDTH, ctx);
             let items = vec![
                 DropdownItem::new(
-                    CutePromptSeparator::None.dropdown_item_label(),
-                    EditorModalAction::SetCutePromptSeparator {
-                        separator: CutePromptSeparator::None,
+                    PanelPromptSeparator::None.dropdown_item_label(),
+                    EditorModalAction::SetPanelPromptSeparator {
+                        separator: PanelPromptSeparator::None,
                     },
                 ),
                 DropdownItem::new(
-                    CutePromptSeparator::PercentSign.dropdown_item_label(),
-                    EditorModalAction::SetCutePromptSeparator {
-                        separator: CutePromptSeparator::PercentSign,
+                    PanelPromptSeparator::PercentSign.dropdown_item_label(),
+                    EditorModalAction::SetPanelPromptSeparator {
+                        separator: PanelPromptSeparator::PercentSign,
                     },
                 ),
                 DropdownItem::new(
-                    CutePromptSeparator::DollarSign.dropdown_item_label(),
-                    EditorModalAction::SetCutePromptSeparator {
-                        separator: CutePromptSeparator::DollarSign,
+                    PanelPromptSeparator::DollarSign.dropdown_item_label(),
+                    EditorModalAction::SetPanelPromptSeparator {
+                        separator: PanelPromptSeparator::DollarSign,
                     },
                 ),
                 DropdownItem::new(
-                    CutePromptSeparator::ChevronSymbol.dropdown_item_label(),
-                    EditorModalAction::SetCutePromptSeparator {
-                        separator: CutePromptSeparator::ChevronSymbol,
+                    PanelPromptSeparator::ChevronSymbol.dropdown_item_label(),
+                    EditorModalAction::SetPanelPromptSeparator {
+                        separator: PanelPromptSeparator::ChevronSymbol,
                     },
                 ),
             ];
@@ -212,7 +212,7 @@ impl EditorModal {
             }
 
             dropdown.set_items(items, ctx);
-            dropdown.set_selected_by_name(cute_prompt_separator_label, ctx);
+            dropdown.set_selected_by_name(panel_prompt_separator_label, ctx);
             dropdown
         });
 
@@ -224,8 +224,8 @@ impl EditorModal {
             prompt_type,
             chip_runtime_capabilities: Default::default(),
             same_line_prompt_enabled,
-            cute_prompt_separator_dropdown,
-            cute_prompt_separator,
+            panel_prompt_separator_dropdown,
+            panel_prompt_separator,
         }
     }
 
@@ -286,16 +286,16 @@ impl EditorModal {
         ctx.notify();
     }
 
-    /// Updates the state of the Cute prompt separator dropdown to be enabled/disabled based on the current state of the modal.
-    fn update_cute_separator_dropdown_state(&mut self, ctx: &mut ViewContext<Self>) {
-        // If we are using the Cute prompt and SLP is enabled, then we enable the dropdown. Otherwise, disable it.
+    /// Updates the state of the Panel prompt separator dropdown to be enabled/disabled based on the current state of the modal.
+    fn update_panel_separator_dropdown_state(&mut self, ctx: &mut ViewContext<Self>) {
+        // If we are using the Panel prompt and SLP is enabled, then we enable the dropdown. Otherwise, disable it.
         if self.prompt_type != PromptType::PS1 && self.same_line_prompt_enabled {
-            self.cute_prompt_separator_dropdown
+            self.panel_prompt_separator_dropdown
                 .update(ctx, |dropdown, ctx| {
                     dropdown.set_enabled(ctx);
                 });
         } else {
-            self.cute_prompt_separator_dropdown
+            self.panel_prompt_separator_dropdown
                 .update(ctx, |dropdown, ctx| {
                     dropdown.set_disabled(ctx);
                 });
@@ -306,17 +306,17 @@ impl EditorModal {
         if self.is_dirty {
             match self.prompt_type {
                 PromptType::PS1 => {
-                    // TODO: we need to stop the Cute prompt generators from running at this point
+                    // TODO: we need to stop the Panel prompt generators from running at this point
                     SessionSettings::handle(ctx).update(ctx, |settings, ctx| {
                         report_if_error!(settings.honor_ps1.set_value(true, ctx));
                     });
                 }
-                PromptType::CuteDefault => {
+                PromptType::PanelDefault => {
                     Prompt::handle(ctx).update(ctx, |prompt, ctx| {
                         report_if_error!(prompt.reset(ctx));
                     });
                 }
-                PromptType::Cute => {
+                PromptType::Panel => {
                     let new_setup = self
                         .chip_configurator
                         .used_chips
@@ -333,7 +333,7 @@ impl EditorModal {
                         report_if_error!(prompt.update(
                             new_setup,
                             self.same_line_prompt_enabled,
-                            self.cute_prompt_separator,
+                            self.panel_prompt_separator,
                             ctx
                         ));
                     });
@@ -342,8 +342,8 @@ impl EditorModal {
 
             let _prompt_info = match self.prompt_type {
                 PromptType::PS1 => PromptChoice::PS1,
-                PromptType::CuteDefault => PromptChoice::DEFAULT,
-                PromptType::Cute => PromptChoice::CUSTOM,
+                PromptType::PanelDefault => PromptChoice::DEFAULT,
+                PromptType::Panel => PromptChoice::CUSTOM,
             };
         }
     }
@@ -376,33 +376,33 @@ impl TypedActionView for EditorModal {
                 let mutated = self.chip_configurator.handle_action(chip_action, ctx);
                 if mutated {
                     self.is_dirty = true;
-                    self.prompt_type = PromptType::Cute;
+                    self.prompt_type = PromptType::Panel;
                 }
                 ctx.notify();
             }
             Self::Action::UsePS1 => {
                 self.is_dirty = true;
                 self.prompt_type = PromptType::PS1;
-                // Disable the Cute separator dropdown (only applies to Cute prompt).
-                self.update_cute_separator_dropdown_state(ctx);
+                // Disable the Panel separator dropdown (only applies to Panel prompt).
+                self.update_panel_separator_dropdown_state(ctx);
                 ctx.notify();
             }
-            Self::Action::UseCutePrompt => {
+            Self::Action::UsePanelPrompt => {
                 self.is_dirty = true;
-                self.prompt_type = PromptType::cute_prompt_from_settings(ctx);
-                // Enable the Cute separator dropdown, if SLP is on.
-                self.update_cute_separator_dropdown_state(ctx);
+                self.prompt_type = PromptType::panel_prompt_from_settings(ctx);
+                // Enable the Panel separator dropdown, if SLP is on.
+                self.update_panel_separator_dropdown_state(ctx);
                 ctx.notify();
             }
-            Self::Action::ResetCutePrompt => {
+            Self::Action::ResetPanelPrompt => {
                 self.is_dirty = true;
-                self.prompt_type = PromptType::CuteDefault;
+                self.prompt_type = PromptType::PanelDefault;
 
                 let default_prompt = PromptConfiguration::default_prompt();
                 self.same_line_prompt_enabled = default_prompt.same_line_prompt_enabled();
-                self.cute_prompt_separator = default_prompt.separator();
-                // Disable the Cute separator dropdown, since SLP is off for the default Cute prompt.
-                self.update_cute_separator_dropdown_state(ctx);
+                self.panel_prompt_separator = default_prompt.separator();
+                // Disable the Panel separator dropdown, since SLP is off for the default Panel prompt.
+                self.update_panel_separator_dropdown_state(ctx);
                 let restored_chips = default_prompt.chip_kinds();
                 self.update_used_chips(restored_chips, ctx);
                 ctx.notify();
@@ -411,16 +411,16 @@ impl TypedActionView for EditorModal {
                 self.is_dirty = true;
                 self.same_line_prompt_enabled = !self.same_line_prompt_enabled;
 
-                // In case we had previously picked default Cute prompt, but now the user toggled
+                // In case we had previously picked default Panel prompt, but now the user toggled
                 // same line prompt - it's no longer the default prompt.
-                self.prompt_type = PromptType::Cute;
+                self.prompt_type = PromptType::Panel;
 
-                self.update_cute_separator_dropdown_state(ctx);
+                self.update_panel_separator_dropdown_state(ctx);
                 ctx.notify();
             }
-            Self::Action::SetCutePromptSeparator { separator } => {
+            Self::Action::SetPanelPromptSeparator { separator } => {
                 self.is_dirty = true;
-                self.cute_prompt_separator = *separator;
+                self.panel_prompt_separator = *separator;
                 ctx.notify();
             }
         }
@@ -460,7 +460,7 @@ impl EditorModal {
             .span(MODAL_TITLE.to_string())
             .with_style(UiComponentStyles {
                 font_size: Some(MODAL_TITLE_FONT_SIZE),
-                font_weight: Some(cuteui::fonts::Weight::Bold),
+                font_weight: Some(panelui::fonts::Weight::Bold),
                 ..Default::default()
             })
             .build()
@@ -469,7 +469,7 @@ impl EditorModal {
 
     fn render_unused_chips(&self, appearance: &Appearance) -> Box<dyn Element> {
         self.chip_configurator.render_unused_chips_bank(
-            EditorModalAction::UseCutePrompt,
+            EditorModalAction::UsePanelPrompt,
             EditorModalAction::Chip,
             appearance,
         )
@@ -477,7 +477,7 @@ impl EditorModal {
 
     fn render_used_chips(&self, appearance: &Appearance) -> Box<dyn Element> {
         self.chip_configurator.render_used_drop_zone(
-            EditorModalAction::UseCutePrompt,
+            EditorModalAction::UsePanelPrompt,
             EditorModalAction::Chip,
             appearance,
         )
@@ -537,13 +537,13 @@ impl EditorModal {
         .finish()
     }
 
-    fn render_restore_default_cute_prompt_button(
+    fn render_restore_default_panel_prompt_button(
         &self,
         appearance: &Appearance,
     ) -> Box<dyn Element> {
         let button = Hoverable::new(
             self.mouse_state_handles
-                .restore_default_cute_prompt_handle
+                .restore_default_panel_prompt_handle
                 .clone(),
             |_state| {
                 appearance
@@ -557,17 +557,17 @@ impl EditorModal {
                     .finish()
             },
         )
-        .on_click(|ctx, _, _| ctx.dispatch_typed_action(EditorModalAction::ResetCutePrompt))
+        .on_click(|ctx, _, _| ctx.dispatch_typed_action(EditorModalAction::ResetPanelPrompt))
         .with_cursor(Cursor::PointingHand);
 
-        if matches!(self.prompt_type, PromptType::CuteDefault) && !self.is_dirty {
+        if matches!(self.prompt_type, PromptType::PanelDefault) && !self.is_dirty {
             button.disable().finish()
         } else {
             button.finish()
         }
     }
 
-    // TODO: consider supporting SLP with the new Cute prompt.
+    // TODO: consider supporting SLP with the new Panel prompt.
     #[allow(dead_code)]
     fn render_same_line_prompt_section(&self, appearance: &Appearance) -> Box<dyn Element> {
         let label = appearance
@@ -623,14 +623,14 @@ impl EditorModal {
                 .finish(),
             )
             .with_child(
-                Container::new(ChildView::new(&self.cute_prompt_separator_dropdown).finish())
+                Container::new(ChildView::new(&self.panel_prompt_separator_dropdown).finish())
                     .with_margin_left(DROPDOWN_LABEL_MARGIN_RIGHT)
                     .finish(),
             )
             .finish()
     }
 
-    fn render_cute_prompt_section(&self, appearance: &Appearance) -> Box<dyn Element> {
+    fn render_panel_prompt_section(&self, appearance: &Appearance) -> Box<dyn Element> {
         let body = Flex::column()
             .with_child(
                 Container::new(self.render_unused_chips(appearance))
@@ -648,30 +648,30 @@ impl EditorModal {
             .with_child(
                 appearance
                     .ui_builder()
-                    .span(CUTE_PROMPT_SECTION_HEADER.to_string())
+                    .span(PANEL_PROMPT_SECTION_HEADER.to_string())
                     .with_style(UiComponentStyles {
                         font_size: Some(MODAL_CONTENT_FONT_SIZE),
-                        font_weight: Some(cuteui::fonts::Weight::Semibold),
+                        font_weight: Some(panelui::fonts::Weight::Semibold),
                         ..Default::default()
                     })
                     .build()
                     .finish(),
             )
-            .with_child(self.render_restore_default_cute_prompt_button(appearance))
+            .with_child(self.render_restore_default_panel_prompt_button(appearance))
             .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
             .with_main_axis_size(MainAxisSize::Max)
             .finish();
 
         self.render_prompt_section(
             appearance,
-            matches!(self.prompt_type, PromptType::Cute | PromptType::CuteDefault),
+            matches!(self.prompt_type, PromptType::Panel | PromptType::PanelDefault),
             header_row,
             None,
             body,
             self.mouse_state_handles
-                .cute_prompt_mouse_state_handle
+                .panel_prompt_mouse_state_handle
                 .clone(),
-            EditorModalAction::UseCutePrompt,
+            EditorModalAction::UsePanelPrompt,
         )
     }
 
@@ -700,7 +700,7 @@ impl EditorModal {
             .span(SHELL_PROMPT_SECTION_HEADER.to_string())
             .with_style(UiComponentStyles {
                 font_size: Some(MODAL_CONTENT_FONT_SIZE),
-                font_weight: Some(cuteui::fonts::Weight::Semibold),
+                font_weight: Some(panelui::fonts::Weight::Semibold),
                 ..Default::default()
             })
             .build()
@@ -767,9 +767,9 @@ impl EditorModal {
 
         // We disable the save button in a couple of cases:
         // - there are no changes
-        // - the Cute prompt is used but there are no chips selected
+        // - the Panel prompt is used but there are no chips selected
         let save_disabled = !self.is_dirty
-            || (matches!(self.prompt_type, PromptType::Cute)
+            || (matches!(self.prompt_type, PromptType::Panel)
                 && self.chip_configurator.used_chips.is_empty());
         let save_button = self.render_primary_button(
             "Save changes".to_string(),
@@ -818,7 +818,7 @@ impl View for EditorModal {
             ConstrainedBox::new(
                 column
                     .with_child(
-                        Container::new(self.render_cute_prompt_section(appearance))
+                        Container::new(self.render_panel_prompt_section(appearance))
                             .with_margin_bottom(MARGIN_BETWEEN_MODAL_SECTIONS)
                             .finish(),
                     )

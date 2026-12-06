@@ -11,14 +11,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use chrono::{DateTime, Duration, FixedOffset, Local};
-use cute_core::command::ExitCode;
-use cute_core::features::FeatureFlag;
-use cute_terminal::model::grid::Dimensions as _;
-use cute_terminal::model::{KeyboardModes, KeyboardModesApplyBehavior};
-use cute_util::path::user_friendly_path;
-use cuteui::r#async::executor::Background;
-use cuteui::record_trace_event;
-use cuteui::units::{IntoLines, Lines};
+use panel_core::command::ExitCode;
+use panel_core::features::FeatureFlag;
+use panel_terminal::model::grid::Dimensions as _;
+use panel_terminal::model::{KeyboardModes, KeyboardModesApplyBehavior};
+use panel_util::path::user_friendly_path;
+use panelui::r#async::executor::Background;
+use panelui::record_trace_event;
+use panelui::units::{IntoLines, Lines};
 use enum_iterator::all;
 use hex;
 use instant::Instant;
@@ -72,7 +72,7 @@ pub const LONG_RUNNING_BOTTOM_PADDING_LINES: f32 = 0.2;
 /// commands that didn't start execution (i.e. `preexec` was never called), as the exit code is
 /// only for the last point of execution.
 /// Note: we should keep this in sync with the command-corrections list:
-/// https://github.com/cute-dev/command-corrections/blob/main/src/lib.rs#L109
+/// https://github.com/panel-dev/command-corrections/blob/main/src/lib.rs#L109
 pub(super) fn has_block_failed(exit_code: ExitCode, block_state: BlockState) -> bool {
     block_state == BlockState::DoneWithExecution && !exit_code.was_successful()
 }
@@ -515,7 +515,7 @@ impl From<&Block> for BlockType {
 
         match block.bootstrap_stage() {
             BootstrapStage::RestoreBlocks => BlockType::Restored,
-            BootstrapStage::CuteInput | BootstrapStage::Bootstrapped => BlockType::BootstrapHidden,
+            BootstrapStage::PanelInput | BootstrapStage::Bootstrapped => BlockType::BootstrapHidden,
             BootstrapStage::ScriptExecution => {
                 if block.is_empty(&AgentViewState::Inactive) {
                     BlockType::BootstrapHidden
@@ -602,7 +602,7 @@ pub struct BlockSize {
     pub block_padding: BlockPadding,
     pub size: SizeInfo,
     pub max_block_scroll_limit: usize,
-    pub cute_prompt_height_lines: f32,
+    pub panel_prompt_height_lines: f32,
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
@@ -627,7 +627,7 @@ pub enum BlockState {
     /// any particular execution or command.
     Background,
 
-    /// This block holds static content and is programmatically added to the blocklist by Cute. An
+    /// This block holds static content and is programmatically added to the blocklist by Panel. An
     /// example is the information subshell bootstrap "success" block.
     Static,
 }
@@ -916,7 +916,7 @@ impl Block {
         event_proxy: ChannelEventListener,
         background_executor: Arc<Background>,
         bootstrap_stage: BootstrapStage,
-        show_cute_bootstrap_input: bool,
+        show_panel_bootstrap_input: bool,
         show_in_band_command_blocks: bool,
         show_memory_stats: bool,
         block_index: BlockIndex,
@@ -977,7 +977,7 @@ impl Block {
             background_executor,
             event_proxy,
             bootstrap_stage,
-            show_bootstrap_block: show_cute_bootstrap_input,
+            show_bootstrap_block: show_panel_bootstrap_input,
             show_in_band_command_blocks,
             show_memory_stats,
             creation_ts: Local::now(),
@@ -1422,7 +1422,7 @@ impl Block {
             }
         }
 
-        let is_bootstrap_block = self.bootstrap_stage == BootstrapStage::CuteInput;
+        let is_bootstrap_block = self.bootstrap_stage == BootstrapStage::PanelInput;
         let is_empty_bootstrap_script_execution_block = self.bootstrap_stage
             == BootstrapStage::ScriptExecution
             && self.command_should_show_as_empty_when_finished()
@@ -1527,7 +1527,7 @@ impl Block {
     }
 
     /// Whether we render the prompt on the same line, in the context of a finished block. Post-same
-    /// line prompt, we render on the same line for PS1, but not for Cute prompt!
+    /// line prompt, we render on the same line for PS1, but not for Panel prompt!
     pub fn render_prompt_on_same_line(&self) -> bool {
         self.honor_ps1()
     }
@@ -1665,7 +1665,7 @@ impl Block {
 
     /// A command-grid is active in the period after we have received the precmd
     /// hook but before the command has started executing. This includes the time
-    /// when the shell echoes the command bytes that Cute wrote to the PTY.
+    /// when the shell echoes the command bytes that Panel wrote to the PTY.
     pub fn is_command_grid_active(&self) -> bool {
         self.state == BlockState::BeforeExecution
     }
@@ -1892,7 +1892,7 @@ impl Block {
         if self.header_grid.honor_ps1() {
             self.block_banner_height() + self.padding_top()
         } else {
-            // Grid is drawn below custom Cute prompt in finished blocks.
+            // Grid is drawn below custom Panel prompt in finished blocks.
             self.block_banner_height()
                 + self.padding_top()
                 + self.prompt_height()
@@ -1930,7 +1930,7 @@ impl Block {
     }
 
     /// Returns the ENTIRE HEIGHT of the prompt and command (no padding top or middle included).
-    /// In the case of combined grid: for Cute prompt, this includes the height of both the Cute prompt
+    /// In the case of combined grid: for Panel prompt, this includes the height of both the Panel prompt
     /// AND combined grid; for PS1, this is just the combined grid (PS1 is included there).
     pub fn prompt_and_command_height(&self) -> Lines {
         if !self.ready_to_render() || self.should_hide_command_grid {
@@ -1939,7 +1939,7 @@ impl Block {
             // No padding between prompt and command in the case of PS1 (combined grid).
             self.header_grid.prompt_and_command_height()
         } else {
-            // Handle the case of Cute built-in prompt with combined grid.
+            // Handle the case of Panel built-in prompt with combined grid.
             // Note that we have non-zero `command_padding_top` in this case, unlike above!
             if self.header_grid.is_command_empty() {
                 Lines::zero()
@@ -2172,7 +2172,7 @@ impl Block {
         let escape_char = session.shell_family().escape_char();
 
         // Parse the raw command string to get the top-level command.
-        let command = cute_completer::parsers::simple::top_level_command(
+        let command = panel_completer::parsers::simple::top_level_command(
             self.command_to_string(),
             escape_char,
         )?;
@@ -2182,7 +2182,7 @@ impl Block {
             .alias_value(command.as_str())
             .map(|s| s.to_owned())
             // An alias can technically expand into an entire command (e.g. "gl" => "PAGER=0 git log").
-            .and_then(|s| cute_completer::parsers::simple::top_level_command(s, escape_char))
+            .and_then(|s| panel_completer::parsers::simple::top_level_command(s, escape_char))
             // If alias expansion didn't work, then just return the original top-level command.
             .or(Some(command))
     }
@@ -2512,7 +2512,7 @@ impl Block {
 
         self.background_executor
             .spawn(async move {
-                cuteui::r#async::Timer::after(std::time::Duration::from_millis(delay_ms)).await;
+                panelui::r#async::Timer::after(std::time::Duration::from_millis(delay_ms)).await;
                 ready_to_render.store(true, Ordering::Relaxed);
                 event_proxy.send_wakeup_event();
             })
@@ -2857,7 +2857,7 @@ impl Block {
     }
 
     pub fn grid_storage_lines(&self) -> usize {
-        use cute_terminal::model::grid::Dimensions as _;
+        use panel_terminal::model::grid::Dimensions as _;
 
         self.all_grids_iter()
             .map(|grid| grid.grid_storage().total_rows())
@@ -3026,7 +3026,7 @@ impl ansi::Handler for Block {
         // If we're processing a prompt and we receive an initial blank line,
         // ignore it.  This is sometimes used in prompts (e.g.: oh-my-zsh's
         // "re5et" theme) to separate the previous command's output from the
-        // prompt, but this is not needed in Cute due to us visually separating
+        // prompt, but this is not needed in Panel due to us visually separating
         // blocks.
         match self.header_grid.receiving_chars_for_prompt {
             Some(ansi::PromptKind::Initial) if !self.header_grid.prompt_has_received_content() => {

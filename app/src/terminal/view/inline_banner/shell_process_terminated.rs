@@ -1,5 +1,5 @@
-use cuteui::elements::Text;
-use cuteui::Element;
+use panelui::elements::Text;
+use panelui::Element;
 
 use super::{
     render_inline_block_list_banner, InlineBannerContent, InlineBannerIcon, InlineBannerStyle,

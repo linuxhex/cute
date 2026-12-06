@@ -9,10 +9,10 @@ use ordered_float::Float;
 use pathfinder_geometry::vector::vec2f;
 use serde::{Deserialize, Serialize};
 mod package_installers;
-pub use cute_terminal::shell::{self, ShellLaunchData};
-use cuteui::geometry::vector::Vector2F;
-use cuteui::units::{IntoPixels, Lines, Pixels};
-use cuteui::{AppContext, WindowId};
+pub use panel_terminal::shell::{self, ShellLaunchData};
+use panelui::geometry::vector::Vector2F;
+use panelui::units::{IntoPixels, Lines, Pixels};
+use panelui::{AppContext, WindowId};
 pub use history::{History, HistoryEntry, HistoryEvent, ShellHost, UpArrowHistoryConfig};
 pub use view::{Event, TerminalView};
 mod block_list_settings;
@@ -70,7 +70,7 @@ pub mod settings;
 mod shell_launch_state;
 pub mod universal_developer_input;
 
-pub mod cuteify;
+pub mod panelify;
 pub mod ssh;
 pub mod terminal_manager;
 mod terminal_size_element;
@@ -358,7 +358,7 @@ impl SizeInfo {
     }
 
     /// Create SizeInfo for a [`TerminalModel`] instance that doesn't have font metrics,
-    /// which comes from either a headless Cute instance or tests.
+    /// which comes from either a headless Panel instance or tests.
     pub fn new_without_font_metrics(rows: usize, cols: usize) -> Self {
         let width = cols as f32;
         let height = rows as f32;

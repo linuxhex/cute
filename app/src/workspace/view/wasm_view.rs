@@ -1,7 +1,7 @@
 //! WASM-only view functions for the Workspace.
 
-use cuteui::elements::{ChildView, Element};
-use cuteui::{AppContext, SingletonEntity, ViewContext, ViewHandle};
+use panelui::elements::{ChildView, Element};
+use panelui::{AppContext, SingletonEntity, ViewContext, ViewHandle};
 
 use super::PanelPosition;
 use crate::ai::agent_conversations_model::AgentConversationsModel;
@@ -15,13 +15,13 @@ use crate::view_components::action_button::{
     ActionButton, ButtonSize, NakedTheme, PrimaryTheme, SecondaryTheme,
 };
 use crate::workspace::action::WorkspaceAction;
-use crate::workspace::view::{NotebookSource, OpenCuteDriveObjectSettings, Workspace};
+use crate::workspace::view::{NotebookSource, OpenPanelDriveObjectSettings, Workspace};
 use crate::BlocklistAIHistoryModel;
 
 const TRANSCRIPT_PANEL_WIDTH: f32 = 280.0;
 
 impl Workspace {
-    pub(super) fn build_open_in_cute_button(
+    pub(super) fn build_open_in_panel_button(
         ctx: &mut ViewContext<Self>,
     ) -> ViewHandle<ActionButton> {
         ctx.add_typed_action_view(|_ctx| {
@@ -79,7 +79,7 @@ impl Workspace {
             ConversationDetailsPanelEvent::OpenPlanNotebook { notebook_uid } => {
                 me.open_notebook(
                     &NotebookSource::Existing((*notebook_uid).into()),
-                    &OpenCuteDriveObjectSettings::default(),
+                    &OpenPanelDriveObjectSettings::default(),
                     ctx,
                     true,
                 );

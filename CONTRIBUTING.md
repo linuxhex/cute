@@ -49,14 +49,14 @@ flowchart TD
     E --> F[Oz review → SME review → CI → merge]
 
     classDef contributor fill:#fef3c7,stroke:#b45309,color:#78350f;
-    classDef cuteTeam fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a;
+    classDef panelTeam fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a;
     class A,C,E contributor;
-    class B,D,F cuteTeam;
+    class B,D,F panelTeam;
 ```
 
 ## Filing a Good Issue
 
-Search [existing issues](https://github.com/cute-dev/cute/issues) before filing to avoid duplicates. Use the issue templates when filing.
+Search [existing issues](https://github.com/panel-dev/panel/issues) before filing to avoid duplicates. Use the issue templates when filing.
 
 If you're already running Panel, the fastest way to file is the `/feedback` command — it opens a public GitHub issue with relevant context (logs, environment details) automatically attached.
 
@@ -128,7 +128,7 @@ Then, **ensure your PR passes code review and includes relevant tests** per our 
 
 ## Using a Coding Agent
 
-You can use **any coding agent** to implement a contribution — for example, Panel's built-in agent, Claude Code, Codex, Gemini CLI, or others — or no agent at all. This repository ships agent-readable context (skills under [`.agents/skills/`](.agents/skills/), specs under [`specs/`](specs/), and [`CUTE.md`](CUTE.md)) that any harness supporting these formats can pick up.
+You can use **any coding agent** to implement a contribution — for example, Panel's built-in agent, Claude Code, Codex, Gemini CLI, or others — or no agent at all. This repository ships agent-readable context (skills under [`.agents/skills/`](.agents/skills/), specs under [`specs/`](specs/), and [`PANEL.md`](PANEL.md)) that any harness supporting these formats can pick up.
 
 If you'd rather have an **Oz cloud agent** implement a ready issue for you, mention **@oss-maintainers** on the issue to request it. Approved requests run **for free** on complimentary Oz credits — you don't need to set up your own Oz account or pay for compute.
 
@@ -145,7 +145,7 @@ You do not need to manually request reviewers at any stage. After pushing change
 
 ## Development Setup
 
-See [README.md](README.md) and [CUTE.md](CUTE.md) for the full engineering guide. Quick start:
+See [README.md](README.md) and [PANEL.md](PANEL.md) for the full engineering guide. Quick start:
 
 ```bash
 ./script/bootstrap   # platform-specific setup
@@ -160,7 +160,7 @@ Tests are required for most code changes:
 ### Manual Testing
 Manual testing is required for changes that can be manually tested, and almost all changes can be manually tested. For small, isolated, and visual changes, you should include **before and after screenshots**. For larger, broad, or interactive changes, you should also include a **narrated screen recording**.
 
-You can run the app locally using `./script/run` - see [CUTE.md](CUTE.md) for more details on how to get set up.
+You can run the app locally using `./script/run` - see [PANEL.md](PANEL.md) for more details on how to get set up.
 
 ### Automated Tests
 - **Bug fixes** should include a regression test that would have caught the bug.
@@ -173,7 +173,7 @@ Run unit tests with `cargo nextest run`.
 
 - `cargo fmt` and `cargo clippy --workspace --all-targets --all-features --tests -- -D warnings` must pass.
 - Prefer imports over path qualifiers, inline format args (`println!("{x}")`), and exhaustive `match` over `_` wildcards.
-- See [CUTE.md](CUTE.md) for the full style guide, including CuteUI patterns and terminal model locking rules.
+- See [PANEL.md](PANEL.md) for the full style guide, including PanelUI patterns and terminal model locking rules.
 
 ## Commit and Branch Conventions
 
@@ -182,7 +182,7 @@ Run unit tests with `cargo nextest run`.
 
 ## Code of Conduct
 
-This project adopts the [Contributor Covenant](https://www.contributor-covenant.org/) (v2.1) as its code of conduct. All contributors and maintainers are expected to follow it in every project space. See [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) for the full text, or report violations to cute-coc at cute.dev.
+This project adopts the [Contributor Covenant](https://www.contributor-covenant.org/) (v2.1) as its code of conduct. All contributors and maintainers are expected to follow it in every project space. See [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) for the full text, or report violations to panel-coc at panel.dev.
 
 ## Reporting Security Issues
 
@@ -192,4 +192,4 @@ See [`SECURITY.md`](SECURITY.md) for our security disclosure policy and private 
 
 - Chat with other contributors and the Panel team in [`#oss-contributors`](https://localhost/archives/C0B0LM8N4DB) on the [Panel Slack community](https://localhost/join-preview) (join the workspace first if you're new).
 - Browse the [Panel docs](https://localhost/).
-- Open a [GitHub issue](https://github.com/cute-dev/cute/issues) for bugs or feature requests.
+- Open a [GitHub issue](https://github.com/panel-dev/panel/issues) for bugs or feature requests.

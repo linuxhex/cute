@@ -9,7 +9,7 @@ use std::collections::VecDeque;
 use std::ops::RangeInclusive;
 use std::sync::{Arc, Mutex};
 
-use cuteui::EntityId;
+use panelui::EntityId;
 use event_listener::Event;
 
 use super::BlockInfo;

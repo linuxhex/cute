@@ -1,7 +1,7 @@
 //! Utilities to check whether a command at the cursor position is likely a package installer command.
 
-use cute_completer::parsers::simple::command_at_cursor_position;
-use cute_util::path::ShellFamily;
+use panel_completer::parsers::simple::command_at_cursor_position;
+use panel_util::path::ShellFamily;
 use string_offset::ByteOffset;
 
 use crate::completer::SessionContext;

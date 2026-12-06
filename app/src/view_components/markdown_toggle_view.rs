@@ -1,10 +1,10 @@
-use cuteui::elements::{CornerRadius, Fill as UiFill, Radius};
-use cuteui::presenter::ChildView;
-use cuteui::ui_components::components::UiComponentStyles;
-use cuteui::ui_components::segmented_control::{
+use panelui::elements::{CornerRadius, Fill as UiFill, Radius};
+use panelui::presenter::ChildView;
+use panelui::ui_components::components::UiComponentStyles;
+use panelui::ui_components::segmented_control::{
     LabelConfig, RenderableOptionConfig, SegmentedControl, SegmentedControlEvent,
 };
-use cuteui::{
+use panelui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
 
@@ -108,8 +108,8 @@ fn markdown_toggle_styles(app: &AppContext) -> UiComponentStyles {
         border_color: Some(UiFill::Solid(theme.surface_3().into())),
         background: Some(UiFill::Solid(theme.background().into())),
         height: Some(20.0),
-        padding: Some(cuteui::ui_components::components::Coords::uniform(0.0)),
-        margin: Some(cuteui::ui_components::components::Coords {
+        padding: Some(panelui::ui_components::components::Coords::uniform(0.0)),
+        margin: Some(panelui::ui_components::components::Coords {
             top: 0.0,
             bottom: 0.0,
             left: 0.0,

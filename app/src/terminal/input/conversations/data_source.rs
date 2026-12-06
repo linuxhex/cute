@@ -1,6 +1,6 @@
 //! Data source for the inline conversation menu.
 
-use cuteui::{AppContext, Entity, ModelHandle, SingletonEntity};
+use panelui::{AppContext, Entity, ModelHandle, SingletonEntity};
 use itertools::Itertools;
 use ordered_float::OrderedFloat;
 

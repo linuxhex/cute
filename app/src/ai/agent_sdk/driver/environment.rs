@@ -7,12 +7,12 @@ use std::time::Duration;
 use ai::index::full_source_code_embedding::manager::{
     CodebaseIndexManager, CodebaseIndexManagerEvent,
 };
-use cute_cli::agent::Harness;
-use cute_completer::completer::CommandExitStatus;
-use cute_core::command::ExitCode;
-use cute_core::{safe_info, safe_warn};
-use cuteui::r#async::FutureExt;
-use cuteui::{ModelContext, ModelSpawner, SingletonEntity};
+use panel_cli::agent::Harness;
+use panel_completer::completer::CommandExitStatus;
+use panel_core::command::ExitCode;
+use panel_core::{safe_info, safe_warn};
+use panelui::r#async::FutureExt;
+use panelui::{ModelContext, ModelSpawner, SingletonEntity};
 use futures::channel::oneshot;
 use futures::future::join_all;
 use repo_metadata::repositories::{DetectedRepositories, RepoDetectionSource};

@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
-use cute_multi_agent_api as api;
-use cuteui::{Entity, ModelContext, SingletonEntity};
-use cuteui_extras::secure_storage::{self, AppContextExt};
+use panel_multi_agent_api as api;
+use panelui::{Entity, ModelContext, SingletonEntity};
+use panelui_extras::secure_storage::{self, AppContextExt};
 
 
 const SECURE_STORAGE_KEY: &str = "AiApiKeys";
@@ -16,7 +16,7 @@ pub enum ApiKeyManagerEvent {
 /// User-provided API keys for AI providers.
 ///
 /// These are used for "Bring Your Own API Key" functionality, allowing
-/// users to use their own API keys instead of Cute's.
+/// users to use their own API keys instead of Panel's.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ApiKeys {
@@ -275,7 +275,7 @@ impl ApiKeyManager {
                 openai,
                 google,
                 open_router,
-                allow_use_of_cute_credits: false,
+                allow_use_of_cute_credits: false, // vendored proto field (cute_multi_agent_api)
                 aws_credentials: None,
             })
         }

@@ -2,9 +2,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use cute_core::features::FeatureFlag;
-use cuteui::r#async::FutureExt as AsyncFutureExt;
-use cuteui::{AppContext, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
+use panel_core::features::FeatureFlag;
+use panelui::r#async::FutureExt as AsyncFutureExt;
+use panelui::{AppContext, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
 use futures::future::BoxFuture;
 use futures::FutureExt;
 use itertools::Itertools;

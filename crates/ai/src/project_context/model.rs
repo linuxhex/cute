@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use anyhow::Result;
 #[cfg(feature = "local_fs")]
 use repo_metadata::repositories::RepoDetectionSource;
-use cuteui::{Entity, ModelContext, SingletonEntity};
+use panelui::{Entity, ModelContext, SingletonEntity};
 
 use super::GlobalRules;
 
@@ -18,7 +18,7 @@ cfg_if::cfg_if! {
         use repo_metadata::repository::RepositorySubscriber;
         use repo_metadata::{DirectoryWatcher, Repository, RepositoryUpdate};
 
-        const RULES_FILE_PATTERN: [&str; 2] = ["CUTE.md", "AGENTS.md"];
+        const RULES_FILE_PATTERN: [&str; 3] = ["PANEL.md", "CUTE.md", "AGENTS.md"];
         const MAX_SCAN_DEPTH: usize = 3;
         const MAX_FILES_TO_SCAN: usize = 5000;
     }
@@ -33,13 +33,21 @@ pub struct ProjectRule {
 #[derive(Debug, Default, Clone)]
 struct RuleAtPath {
     parent_path: PathBuf,
-    cute_md: Option<ProjectRule>,
+    panel_md: Option<ProjectRule>,
+    /// Pre-rename spelling of the same per-directory rules file. Repositories
+    /// are the user's, so we cannot migrate `CUTE.md` -> `PANEL.md` for them;
+    /// it is read as a fallback and never written.
+    legacy_cute_md: Option<ProjectRule>,
     agents_md: Option<ProjectRule>,
 }
 
 impl RuleAtPath {
     fn respected_rule(&self) -> Option<&ProjectRule> {
-        self.cute_md.as_ref().or(self.agents_md.as_ref())
+        self
+            .panel_md
+            .as_ref()
+            .or(self.legacy_cute_md.as_ref())
+            .or(self.agents_md.as_ref())
     }
 }
 
@@ -114,8 +122,10 @@ impl ProjectRules {
             .iter_mut()
             .find(|rule| rule.parent_path == parent)?;
 
-        if file_name.to_lowercase() == "cute.md" {
-            rule.cute_md.take()
+        if file_name.to_lowercase() == "panel.md" {
+            rule.panel_md.take()
+        } else if file_name.to_lowercase() == "cute.md" {
+            rule.legacy_cute_md.take()
         } else if file_name.to_lowercase() == "agents.md" {
             rule.agents_md.take()
         } else {
@@ -146,8 +156,10 @@ impl ProjectRules {
 
         match existing_rule {
             Some(rule) => {
-                if file_name.to_lowercase() == "cute.md" {
-                    rule.cute_md = rule_file;
+                if file_name.to_lowercase() == "panel.md" {
+                    rule.panel_md = rule_file;
+                } else if file_name.to_lowercase() == "cute.md" {
+                    rule.legacy_cute_md = rule_file;
                 } else if file_name.to_lowercase() == "agents.md" {
                     rule.agents_md = rule_file;
                 }
@@ -157,8 +169,10 @@ impl ProjectRules {
                     parent_path: parent.to_path_buf(),
                     ..Default::default()
                 };
-                if file_name.to_lowercase() == "cute.md" {
-                    rule.cute_md = rule_file;
+                if file_name.to_lowercase() == "panel.md" {
+                    rule.panel_md = rule_file;
+                } else if file_name.to_lowercase() == "cute.md" {
+                    rule.legacy_cute_md = rule_file;
                 } else if file_name.to_lowercase() == "agents.md" {
                     rule.agents_md = rule_file;
                 }
@@ -169,7 +183,7 @@ impl ProjectRules {
 }
 
 /// Singleton model that keeps track of mapping between paths and rule files
-/// Currently supports CUTE.md files, but designed to be extensible
+/// Currently supports PANEL.md files, but designed to be extensible
 #[cfg_attr(not(feature = "local_fs"), allow(dead_code))]
 #[derive(Debug, Default)]
 pub struct ProjectContextModel {
@@ -290,7 +304,7 @@ impl ProjectContextModel {
                                 .rules
                                 .iter()
                                 .filter_map(|rule| {
-                                    rule.cute_md.as_ref().map(|rule| ProjectRulePath {
+                                    rule.panel_md.as_ref().map(|rule| ProjectRulePath {
                                         project_root: root_clone.clone(),
                                         path: rule.path.clone(),
                                     })
@@ -532,9 +546,9 @@ impl ProjectContextModel {
     /// Returns the rules applicable to `path`, layering global rules on top of
     /// any project rules discovered up the directory tree.
     ///
-    /// Precedence is `global > project CUTE.md > project AGENTS.md`. Globals
+    /// Precedence is `global > project PANEL.md > project AGENTS.md`. Globals
     /// are always included (when present) regardless of project state; the
-    /// existing in-directory `CUTE.md > AGENTS.md` shadow inside
+    /// existing in-directory `PANEL.md > AGENTS.md` shadow inside
     /// [`RuleAtPath::respected_rule`] still applies to project rules.
     ///
     /// This is the entry point used by `BlocklistAIContextModel` when packing
@@ -662,7 +676,7 @@ impl ProjectContextModel {
         (existing_rules, rules_delta)
     }
 
-    /// Scan a directory for rule files (currently CUTE.md, extensible for future file types)
+    /// Scan a directory for rule files (currently PANEL.md, extensible for future file types)
     /// Uses repo_metadata::entry::build_tree for efficient directory traversal
     #[cfg(feature = "local_fs")]
     async fn scan_directory_for_rules(dir_path: &Path) -> Result<ProjectRules> {

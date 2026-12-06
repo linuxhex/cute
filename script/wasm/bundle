@@ -21,7 +21,7 @@ CARGO_TARGET_DIR="$WORKSPACE_ROOT_DIR/target/wasm32-unknown-unknown"
 # By default we build dev bundles.
 RELEASE_CHANNEL="dev"
 # TODO: We should enable crash_reporting and before enabling for trusted testers.
-# https://linear.app/cute-dev/issue/PLAT-428/crash-reporting-on-web
+# https://linear.app/panel-dev/issue/PLAT-428/crash-reporting-on-web
 FEATURES="release_bundle,gui"
 DEBUG=false
 
@@ -114,20 +114,20 @@ mkdir -p "$EXTRAS_DIR"
 
 # Update parameters based on the target release channel.
 #
-# CUTE_BIN is the name of the binary produced by cargo.
-# N.B. The bundled outputs will always be cute.js and cute_bg.wasm.
+# PANEL_BIN is the name of the binary produced by cargo.
+# N.B. The bundled outputs will always be panel.js and panel_bg.wasm.
 if [[ $RELEASE_CHANNEL = "local" ]]; then
-  CUTE_BIN="cute"
+  PANEL_BIN="panel"
   FEATURES="$FEATURES,remote_tty"
 elif [[ $RELEASE_CHANNEL = "dev" ]]; then
-  CUTE_BIN="dev"
+  PANEL_BIN="dev"
 elif [[ $RELEASE_CHANNEL = "preview" ]]; then
-  CUTE_BIN="preview"
+  PANEL_BIN="preview"
   FEATURES="$FEATURES,preview_channel"
 elif [[ $RELEASE_CHANNEL = "stable" ]]; then
-  CUTE_BIN="stable"
+  PANEL_BIN="stable"
 elif [[ $RELEASE_CHANNEL = "oss" ]]; then
-  CUTE_BIN="cute-oss"
+  PANEL_BIN="panel-oss"
 fi
 
 if [ -n "${FEATURES_OVERRIDE+x}" ]; then
@@ -138,20 +138,20 @@ fi
 # then exit.  We use this script to invoke `cargo check` to ensure that we are
 # using the same feature flags and profile that we would be using in production.
 if [[ "$CHECK_ONLY" == "true" ]]; then
-  ASSET_TARGET_DIR="$ASSET_TARGET_DIR" cargo check --target wasm32-unknown-unknown --profile "$CARGO_PROFILE" --bin "$CUTE_BIN" --features "$FEATURES"
+  ASSET_TARGET_DIR="$ASSET_TARGET_DIR" cargo check --target wasm32-unknown-unknown --profile "$CARGO_PROFILE" --bin "$PANEL_BIN" --features "$FEATURES"
   exit 0
 fi
 
 # Build the wasm binary.
 echo "Building and bundling Panel for channel $RELEASE_CHANNEL"
-ASSET_TARGET_DIR="$ASSET_TARGET_DIR" cargo build --target wasm32-unknown-unknown --profile "$CARGO_PROFILE" --bin "$CUTE_BIN" --features "$FEATURES"
+ASSET_TARGET_DIR="$ASSET_TARGET_DIR" cargo build --target wasm32-unknown-unknown --profile "$CARGO_PROFILE" --bin "$PANEL_BIN" --features "$FEATURES"
 
 # Generate linked JS and wasm files that can be run in the browser.
-echo "Running wasm-bindgen on $CARGO_TARGET_OUTPUT_DIR/$CUTE_BIN.wasm"
-wasm-bindgen --target web --out-dir "$OUT_DIR" --out-name "cute" --keep-debug --no-typescript "$CARGO_TARGET_OUTPUT_DIR/$CUTE_BIN.wasm"
+echo "Running wasm-bindgen on $CARGO_TARGET_OUTPUT_DIR/$PANEL_BIN.wasm"
+wasm-bindgen --target web --out-dir "$OUT_DIR" --out-name "panel" --keep-debug --no-typescript "$CARGO_TARGET_OUTPUT_DIR/$PANEL_BIN.wasm"
 
-WASM_BINARY_OUT="${OUT_DIR}/cute_bg.wasm"
-WASM_BINARY_DEBUG="${EXTRAS_DIR}/cute_bg.debug.wasm"
+WASM_BINARY_OUT="${OUT_DIR}/panel_bg.wasm"
+WASM_BINARY_DEBUG="${EXTRAS_DIR}/panel_bg.debug.wasm"
 
 if [[ "$NO_SPLIT" != "true" ]]; then
   # Run Sentry's wasm-split binary to separate out debug information from the

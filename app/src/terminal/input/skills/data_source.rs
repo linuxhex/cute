@@ -1,14 +1,14 @@
 use ai::skills::{SkillProvider, SkillReference, SkillScope};
-use cute_core::ui::icons::Icon;
-use cute_core::ui::theme::Fill;
-use cuteui::elements::{
+use panel_core::ui::icons::Icon;
+use panel_core::ui::theme::Fill;
+use panelui::elements::{
     ConstrainedBox, Container, CrossAxisAlignment, Flex, Highlight, ParentElement, Shrinkable, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::keymap::Keystroke;
-use cuteui::scene::{CornerRadius, Radius};
-use cuteui::text_layout::ClipConfig;
-use cuteui::{
+use panelui::fonts::{Properties, Weight};
+use panelui::keymap::Keystroke;
+use panelui::scene::{CornerRadius, Radius};
+use panelui::text_layout::ClipConfig;
+use panelui::{
     AppContext, Element, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity as _,
 };
 use fuzzy_match::{match_indices_case_insensitive, FuzzyMatchResult};
@@ -27,7 +27,7 @@ use crate::terminal::input::inline_menu::{
 };
 use crate::terminal::input::message_bar::{Message, MessageItem};
 use crate::terminal::model::session::active_session::{ActiveSession, ActiveSessionEvent};
-use cute_util::local_or_remote_path::LocalOrRemotePath;
+use panel_util::local_or_remote_path::LocalOrRemotePath;
 
 #[derive(Clone, Debug)]
 pub struct AcceptSkill {
@@ -263,11 +263,11 @@ impl SearchItem for SkillSearchItem {
 
         // Use icon_override if set (e.g. Figma skills), otherwise derive from provider.
         let icon = if let Some(override_icon) = self.icon_override {
-            override_icon.to_cuteui_icon(icon_color).finish()
+            override_icon.to_panelui_icon(icon_color).finish()
         } else {
             self.provider
                 .icon()
-                .to_cuteui_icon(self.provider.icon_fill(icon_color))
+                .to_panelui_icon(self.provider.icon_fill(icon_color))
                 .finish()
         };
 

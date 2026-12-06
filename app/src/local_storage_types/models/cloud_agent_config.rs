@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use cute_server_client::{
+use panel_server_client::{
     cloud_object::{GenericCloudObject, GenericServerObject, GenericStringModel, JsonObjectType},
     ids::GenericStringObjectId,
 };

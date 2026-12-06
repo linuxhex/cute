@@ -14,6 +14,6 @@ schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 settings_value = { workspace = true, features = ["derive"] }
-cute_features.workspace = true
-cuteui = { workspace = true, features = ["settings_value"] }
-cuteui_extras = { workspace = true, features = ["default"] }
+panel_features.workspace = true
+panelui = { workspace = true, features = ["settings_value"] }
+panelui_extras = { workspace = true, features = ["default"] }

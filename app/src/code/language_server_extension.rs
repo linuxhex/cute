@@ -1,15 +1,15 @@
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::CuteTheme;
-use cute_editor::content::buffer::InitialBufferState;
-use cute_editor::render::element::VerticalExpansionBehavior;
-use cute_editor::render::model::Decoration;
-use cuteui::elements::{
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::theme::PanelTheme;
+use panel_editor::content::buffer::InitialBufferState;
+use panel_editor::render::element::VerticalExpansionBehavior;
+use panel_editor::render::model::Decoration;
+use panelui::elements::{
     Border, ChildView, ClippedScrollStateHandle, ClippedScrollable, ConstrainedBox, Container,
     CornerRadius, CrossAxisAlignment, Flex, FormattedTextElement, HighlightedHyperlink, Hoverable,
     MouseStateHandle, ParentElement, Radius, Rect, ScrollbarWidth,
 };
-use cuteui::{AppContext, Element, SingletonEntity, ViewContext};
+use panelui::{AppContext, Element, SingletonEntity, ViewContext};
 use lsp::{HoverContents, LspServerLogLevel, MarkupKind};
 use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
 use num_traits::SaturatingSub;
@@ -533,7 +533,7 @@ impl LocalCodeEditorView {
             ScrollbarWidth::Auto,
             theme.disabled_ui_text_color().into(),
             theme.active_ui_text_color().into(),
-            cuteui::elements::Fill::None,
+            panelui::elements::Fill::None,
         )
         .finish();
 
@@ -559,7 +559,7 @@ impl LocalCodeEditorView {
     }
 
     /// Render a separator line between hover card sections.
-    fn render_separator(theme: &CuteTheme) -> Box<dyn Element> {
+    fn render_separator(theme: &PanelTheme) -> Box<dyn Element> {
         Container::new(
             ConstrainedBox::new(
                 Rect::new()

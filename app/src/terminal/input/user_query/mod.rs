@@ -5,8 +5,8 @@ mod data_source;
 mod search_item;
 mod view;
 
-use cuteui::keymap::Keystroke;
-use cuteui::platform::OperatingSystem;
+use panelui::keymap::Keystroke;
+use panelui::platform::OperatingSystem;
 pub use data_source::SelectUserQuery;
 pub use view::{UserQueryMenuEvent, UserQueryMenuView};
 

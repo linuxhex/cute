@@ -5,17 +5,17 @@ use ai::skills::{
     SKILL_PROVIDER_DEFINITIONS,
 };
 use anyhow::Error;
-use cute_util::{
+use panel_util::{
     local_or_remote_path::LocalOrRemotePath, remote_path::RemotePath,
     standardized_path::StandardizedPath,
 };
-use cuteui::AppContext;
+use panelui::AppContext;
 use repo_metadata::{
     local_model::GetContentsArgs, RepoContent, RepoMetadataModel, RepositoryIdentifier,
 };
 use walkdir::{DirEntry, WalkDir};
 
-use crate::cute_managed_paths_watcher::cute_managed_skill_dirs;
+use crate::panel_managed_paths_watcher::panel_managed_skill_dirs;
 
 fn local_or_remote_path_for_repo_path(
     repo_id: &RepositoryIdentifier,
@@ -198,7 +198,7 @@ pub fn is_skill_file(path: &Path) -> bool {
 pub fn extract_skill_parent_directory(
     path: &LocalOrRemotePath,
 ) -> Result<LocalOrRemotePath, Error> {
-    let is_cute_home_skill = path
+    let is_panel_home_skill = path
         .to_local_path()
         .and_then(Path::file_name)
         .and_then(|name| name.to_str())
@@ -207,8 +207,8 @@ pub fn extract_skill_parent_directory(
             .to_local_path()
             .and_then(Path::parent)
             .and_then(Path::parent)
-            .is_some_and(|parent| cute_managed_skill_dirs().iter().any(|dir| parent == dir));
-    if is_cute_home_skill {
+            .is_some_and(|parent| panel_managed_skill_dirs().iter().any(|dir| parent == dir));
+    if is_panel_home_skill {
         return dirs::home_dir()
             .map(LocalOrRemotePath::Local)
             .ok_or_else(|| {
@@ -267,8 +267,8 @@ pub fn is_home_skill_directory(path: &Path) -> bool {
 /// E.g. ~/.agents/skills
 pub fn is_home_provider_path(path: &Path) -> bool {
     SKILL_PROVIDER_DEFINITIONS.iter().any(|provider| {
-        if provider.provider == SkillProvider::Cute {
-            return cute_managed_skill_dirs().iter().any(|dir| path == dir);
+        if provider.provider == SkillProvider::Panel {
+            return panel_managed_skill_dirs().iter().any(|dir| path == dir);
         }
         home_skills_path(provider.provider)
             .as_ref()

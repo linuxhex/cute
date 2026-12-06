@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use ai::index::build_outline;
 use async_channel::Sender;
-use cuteui::{Entity, ModelContext, ModelHandle, SingletonEntity};
+use panelui::{Entity, ModelContext, ModelHandle, SingletonEntity};
 use futures::stream::AbortHandle;
 use instant::Instant;
 use repo_metadata::repositories::{DetectedRepositories, DetectedRepositoriesEvent};

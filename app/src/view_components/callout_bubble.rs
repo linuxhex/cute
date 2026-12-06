@@ -1,12 +1,12 @@
-use cute_core::ui::theme::phenomenon::PhenomenonStyle;
-use cute_core::ui::theme::Fill;
-use cuteui::elements::{
+use panel_core::ui::theme::phenomenon::PhenomenonStyle;
+use panel_core::ui::theme::Fill;
+use panelui::elements::{
     Border, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Flex, MainAxisSize,
     MouseStateHandle, ParentElement, Radius, Stack,
 };
-use cuteui::ui_components::checkbox::Checkbox;
-use cuteui::ui_components::components::UiComponentStyles;
-use cuteui::Element;
+use panelui::ui_components::checkbox::Checkbox;
+use panelui::ui_components::components::UiComponentStyles;
+use panelui::Element;
 use pathfinder_color::ColorU;
 
 use crate::appearance::Appearance;
@@ -115,7 +115,7 @@ pub fn render_callout_bubble(
         .with_child(
             ConstrainedBox::new(
                 border_icon
-                    .to_cuteui_icon(Fill::Solid(border_color))
+                    .to_panelui_icon(Fill::Solid(border_color))
                     .finish(),
             )
             .with_width(24.)
@@ -123,7 +123,7 @@ pub fn render_callout_bubble(
             .finish(),
         )
         .with_child(
-            ConstrainedBox::new(fill_icon.to_cuteui_icon(background).finish())
+            ConstrainedBox::new(fill_icon.to_panelui_icon(background).finish())
                 .with_width(24.)
                 .with_height(24.)
                 .finish(),

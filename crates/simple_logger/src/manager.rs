@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Weak};
 
 use thiserror::Error;
-use cuteui::r#async::executor::Background;
-use cuteui::{Entity, SingletonEntity};
+use panelui::r#async::executor::Background;
+use panelui::{Entity, SingletonEntity};
 
 use crate::{LogFileWriter, SimpleLogger};
 
@@ -38,10 +38,10 @@ pub fn resolve_log_path(namespace: &str, relative_path: impl AsRef<Path>) -> Pat
 
 /// Returns the base log directory for a given namespace name.
 fn log_directory_path(namespace: &str) -> PathBuf {
-    let base_dir = cute_core::paths::secure_state_dir().unwrap_or_else(cute_core::paths::state_dir);
+    let base_dir = panel_core::paths::secure_state_dir().unwrap_or_else(panel_core::paths::state_dir);
     if cfg!(windows) {
         base_dir
-            .join(cute_core::paths::CUTE_LOGS_DIR)
+            .join(panel_core::paths::PANEL_LOGS_DIR)
             .join(namespace)
     } else {
         base_dir.join(namespace)

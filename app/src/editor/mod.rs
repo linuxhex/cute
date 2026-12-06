@@ -6,8 +6,8 @@ mod view;
 use std::cmp;
 use std::ops::Range;
 
-pub use cuteui::text::point::Point;
-use cuteui::AppContext;
+pub use panelui::text::point::Point;
+use panelui::AppContext;
 /// Consumers of the editor should only interface with the view.
 /// They should _not_ be able to interface with the internal
 /// details of the editor (e.g. the [`Buffer`]).

@@ -1,0 +1,9 @@
+---
+name: "Run Panel locally with shell"
+command: "PANEL_SHELL_PATH={{shell}} cargo run"
+description: "Runs panel with the particular shell so devs don't need to change their login shell to test a different shell locally"
+arguments:
+  - name: shell
+    description: path of shell to use
+author: Panel Team
+shells: []

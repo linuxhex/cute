@@ -14,10 +14,10 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: cute-dev/oz-for-oss/.github/workflows/update-triage.yml@main
+    uses: panel-dev/oz-for-oss/.github/workflows/update-triage.yml@main
     with:
       lookback_days: ${{ github.event.inputs.lookback_days || '7' }}
     secrets:
       OZ_MGMT_GHA_APP_ID: ${{ secrets.OZ_MGMT_GHA_APP_ID }}
       OZ_MGMT_GHA_PRIVATE_KEY: ${{ secrets.OZ_MGMT_GHA_PRIVATE_KEY }}
-      OSS_CUTE_API_KEY: ${{ secrets.OSS_CUTE_API_KEY }}
+      OSS_PANEL_API_KEY: ${{ secrets.OSS_PANEL_API_KEY }}

@@ -6,16 +6,16 @@ use std::collections::HashMap;
 
 use ai::agent::action::RunAgentsExecutionMode;
 use ai::agent::orchestration_config::OrchestrationConfigStatus;
-use cute_cli::agent::Harness;
-use cute_core::ui::theme::CuteTheme;
-use cuteui::elements::{
+use panel_cli::agent::Harness;
+use panel_core::ui::theme::PanelTheme;
+use panelui::elements::{
     ChildAnchor, ChildView, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Empty,
     Flex, Hoverable, MainAxisAlignment, MainAxisSize, MouseStateHandle, OffsetPositioning,
     ParentAnchor, ParentElement, ParentOffsetBounds, Radius, Stack, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::platform::Cursor;
-use cuteui::{
+use panelui::fonts::{Properties, Weight};
+use panelui::platform::Cursor;
+use panelui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
 use pathfinder_color::ColorU;
@@ -41,7 +41,7 @@ use crate::workspace::WorkspaceAction;
 use crate::BlocklistAIHistoryModel;
 
 /// Renders a pill-shaped toggle switch (36×18) matching the Figma mock.
-fn render_pill_toggle(is_on: bool, theme: &CuteTheme) -> Box<dyn Element> {
+fn render_pill_toggle(is_on: bool, theme: &PanelTheme) -> Box<dyn Element> {
     let thumb_size = 14.;
     let thumb = ConstrainedBox::new(
         Container::new(Empty::new().finish())
@@ -56,7 +56,7 @@ fn render_pill_toggle(is_on: bool, theme: &CuteTheme) -> Box<dyn Element> {
     let track_bg = if is_on {
         theme.accent().into_solid()
     } else {
-        cute_core::ui::theme::color::internal_colors::fg_overlay_4(theme).into_solid()
+        panel_core::ui::theme::color::internal_colors::fg_overlay_4(theme).into_solid()
     };
     let alignment = if is_on {
         MainAxisAlignment::End
@@ -326,7 +326,7 @@ impl OrchestrationConfigBlockView {
     /// Auto-pops the create-key modal once per view per harness/mode
     /// change when the harness has no loaded secrets. Also auto-expands
     /// the details panel so the modal opens with context visible behind it.
-    /// 【Cute定制】彻底禁用自动弹出密钥弹框
+    /// 【Panel定制】彻底禁用自动弹出密钥弹框
     fn maybe_auto_open_create_modal(&mut self, _ctx: &mut ViewContext<Self>) {
         // 不自动打开弹框，用户可以在设置中自行配置API密钥
     }
@@ -405,11 +405,11 @@ impl OrchestrationConfigBlockView {
         let mut filled_defaults = false;
         if needs_host {
             // Prefer the workspace default (or the dev env-var override)
-            // over the bare "cute" fallback so self-hosted teams see
+            // over the bare "panel" fallback so self-hosted teams see
             // their default pre-selected. Mirrors the Oz webapp's
             // `HostSelector` initial-selection behavior.
             let default_host = oc::resolve_default_host_slug(ctx)
-                .unwrap_or_else(|| oc::ORCHESTRATION_CUTE_WORKER_HOST.to_string());
+                .unwrap_or_else(|| oc::ORCHESTRATION_PANEL_WORKER_HOST.to_string());
             self.edit_state.set_worker_host(default_host);
             filled_defaults = true;
         }
@@ -432,7 +432,7 @@ impl OrchestrationConfigBlockView {
 
         let initial_host = match &self.edit_state.execution_mode {
             RunAgentsExecutionMode::Remote { worker_host, .. } => worker_host.as_str(),
-            RunAgentsExecutionMode::Local => oc::ORCHESTRATION_CUTE_WORKER_HOST,
+            RunAgentsExecutionMode::Local => oc::ORCHESTRATION_PANEL_WORKER_HOST,
         };
         let host_handle = ctx.add_typed_action_view(HostPicker::new);
         // Paint the open menu in the overlay layer so it doesn't get covered
@@ -541,7 +541,7 @@ impl View for OrchestrationConfigBlockView {
 
         let header_row = Flex::row()
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
-            .with_child(cuteui::elements::Expanded::new(1.0, header_label).finish())
+            .with_child(panelui::elements::Expanded::new(1.0, header_label).finish())
             .with_child(
                 Hoverable::new(self.toggle_mouse_state.clone(), move |_| {
                     render_pill_toggle(is_on, theme)
@@ -579,9 +579,9 @@ impl View for OrchestrationConfigBlockView {
 
             // "View details" link row
             let chevron_icon = if self.details_expanded {
-                cute_core::ui::Icon::ChevronDown
+                panel_core::ui::Icon::ChevronDown
             } else {
-                cute_core::ui::Icon::ChevronRight
+                panel_core::ui::Icon::ChevronRight
             };
             let disabled_text_color = blended_colors::text_disabled(theme, theme.background());
             let details_text = Text::new(
@@ -593,7 +593,7 @@ impl View for OrchestrationConfigBlockView {
             .finish();
             let chevron = ConstrainedBox::new(
                 chevron_icon
-                    .to_cuteui_icon(cute_core::ui::theme::Fill::Solid(disabled_text_color))
+                    .to_panelui_icon(panel_core::ui::theme::Fill::Solid(disabled_text_color))
                     .finish(),
             )
             .with_width(14.)
@@ -622,7 +622,7 @@ impl View for OrchestrationConfigBlockView {
             if self.details_expanded {
                 // Cloud / Local mode toggle (full width)
                 let active_seg_bg =
-                    cute_core::ui::theme::color::internal_colors::accent_overlay_2(theme);
+                    panel_core::ui::theme::color::internal_colors::accent_overlay_2(theme);
                 column.add_child(
                     Container::new(oc::render_mode_toggle(
                         self.edit_state.execution_mode.is_remote(),
@@ -676,8 +676,8 @@ impl View for OrchestrationConfigBlockView {
         let card = Container::new(column.finish())
             .with_uniform_padding(12.)
             .with_corner_radius(CornerRadius::with_all(Radius::Pixels(4.)))
-            .with_background(cute_core::ui::theme::color::internal_colors::accent_overlay_1(theme))
-            .with_border(cuteui::elements::Border::all(1.).with_border_fill(theme.accent()))
+            .with_background(panel_core::ui::theme::color::internal_colors::accent_overlay_1(theme))
+            .with_border(panelui::elements::Border::all(1.).with_border_fill(theme.accent()))
             .finish();
 
         let mut stack = Stack::new().with_child(card);

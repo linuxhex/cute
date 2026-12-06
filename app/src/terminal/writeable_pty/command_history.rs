@@ -1,7 +1,7 @@
 use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
 
-use cuteui::{AppContext, ModelHandle, SingletonEntity};
+use panelui::{AppContext, ModelHandle, SingletonEntity};
 use parking_lot::FairMutex;
 
 use crate::persistence::{ModelEvent, StartedCommandMetadata};

@@ -1,7 +1,7 @@
 #![allow(dead_code)]
 
 use ai::skills::{SkillProvider, SkillReference, SkillScope};
-use cute_core::telemetry::{EnablementState, TelemetryEvent, TelemetryEventDesc};
+use panel_core::telemetry::{EnablementState, TelemetryEvent, TelemetryEventDesc};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use strum_macros::{EnumDiscriminants, EnumIter};
@@ -33,7 +33,7 @@ pub enum SkillTelemetryEvent {
         name: Option<String>,
         /// Specifies the scope of the skill (home or project)
         scope: Option<SkillScope>,
-        /// Specifies the provider of the skill (Cute, Claude, Codex, etc.)
+        /// Specifies the provider of the skill (Panel, Claude, Codex, etc.)
         provider: Option<SkillProvider>,
         /// Whether the ReadSkill lookup failed (reference could not be resolved)
         error: bool,
@@ -96,7 +96,7 @@ impl TelemetryEvent for SkillTelemetryEvent {
     }
 
     fn event_descs() -> impl Iterator<Item = Box<dyn TelemetryEventDesc>> {
-        cute_core::telemetry::enum_events::<Self>()
+        panel_core::telemetry::enum_events::<Self>()
     }
 }
 
@@ -120,4 +120,4 @@ impl TelemetryEventDesc for SkillTelemetryEventDiscriminants {
     }
 }
 
-cute_core::register_telemetry_event!(SkillTelemetryEvent);
+panel_core::register_telemetry_event!(SkillTelemetryEvent);

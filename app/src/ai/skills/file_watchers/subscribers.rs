@@ -2,7 +2,7 @@ use std::pin::Pin;
 
 use ai::skills::{read_skills, ParsedSkill, SKILL_PROVIDER_DEFINITIONS};
 use async_channel::Sender;
-use cuteui::ModelContext;
+use panelui::ModelContext;
 use futures::Future;
 use repo_metadata::repository::RepositorySubscriber;
 use repo_metadata::{Repository, RepositoryUpdate};

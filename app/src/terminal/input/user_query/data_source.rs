@@ -1,6 +1,6 @@
 //! Data source for the user query menu.
 
-use cuteui::{AppContext, Entity, SingletonEntity};
+use panelui::{AppContext, Entity, SingletonEntity};
 use itertools::Itertools;
 use ordered_float::OrderedFloat;
 

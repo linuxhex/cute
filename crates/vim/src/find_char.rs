@@ -1,4 +1,4 @@
-use cuteui::text::TextBuffer;
+use panelui::text::TextBuffer;
 
 use crate::vim::{Direction, FindCharDestination, FindCharMotion};
 

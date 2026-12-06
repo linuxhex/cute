@@ -9,12 +9,12 @@ use std::time::Duration;
 
 use ai::index::Symbol;
 #[cfg(not(target_family = "wasm"))]
-use cute_util::local_or_remote_path::LocalOrRemotePath;
-use cuteui::AppContext;
+use panel_util::local_or_remote_path::LocalOrRemotePath;
+use panelui::AppContext;
 #[cfg(not(target_family = "wasm"))]
-use cuteui::ModelSpawner;
+use panelui::ModelSpawner;
 #[cfg(not(target_family = "wasm"))]
-use cuteui::SingletonEntity;
+use panelui::SingletonEntity;
 use fuzzy_match::FuzzyMatchResult;
 #[cfg(not(target_family = "wasm"))]
 use instant::Instant;
@@ -73,13 +73,13 @@ pub struct CodeSymbolCache {
     spawner: ModelSpawner<Self>,
 }
 
-impl cuteui::Entity for CodeSymbolCache {
+impl panelui::Entity for CodeSymbolCache {
     type Event = ();
 }
 
 impl CodeSymbolCache {
     #[cfg(not(target_family = "wasm"))]
-    pub fn new(ctx: &mut cuteui::ModelContext<Self>) -> Self {
+    pub fn new(ctx: &mut panelui::ModelContext<Self>) -> Self {
         let spawner = ctx.spawner();
         let cache = Self {
             symbol_cache: RefCell::new(HashMap::new()),

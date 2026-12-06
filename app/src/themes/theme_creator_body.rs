@@ -5,18 +5,18 @@ use std::path::PathBuf;
 use std::{fs::copy, io::Write};
 
 #[cfg(feature = "local_fs")]
-use cute_core::ui::theme::CuteTheme;
-use cuteui::elements::{
+use panel_core::ui::theme::PanelTheme;
+use panelui::elements::{
     Border, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, DispatchEventResult,
     EventHandler, Fill, Flex, Icon, MainAxisAlignment, MainAxisSize, MouseStateHandle,
     ParentElement, Radius, Rect, SavePosition, Shrinkable, Text,
 };
-use cuteui::fonts::Weight;
-use cuteui::platform::Cursor;
-use cuteui::ui_components::button::{ButtonVariant, TextAndIcon, TextAndIconAlignment};
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::ui_components::text_input::TextInput;
-use cuteui::{
+use panelui::fonts::Weight;
+use panelui::platform::Cursor;
+use panelui::ui_components::button::{ButtonVariant, TextAndIcon, TextAndIconAlignment};
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::ui_components::text_input::TextInput;
+use panelui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
 use pathfinder_color::ColorU;
@@ -218,7 +218,7 @@ impl ThemeCreatorBody {
     /// Note: the image option should be (original_theme_image_path, theme_name, image_extension).
     #[cfg(feature = "local_fs")]
     pub fn write_theme<T>(
-        theme: &CuteTheme,
+        theme: &PanelTheme,
         dir: PathBuf,
         theme_yaml_file_name: String,
         image_option: Option<(PathBuf, String, &str)>,

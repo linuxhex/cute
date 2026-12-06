@@ -1,14 +1,14 @@
-//! Cute input editor logic related to decorating the input's text, such as
+//! Panel input editor logic related to decorating the input's text, such as
 //! applying syntax highlighting and error underlining.
 
 use std::collections::HashMap;
 use std::ops::Range;
 
-pub use cute_completer::completer::SuggestionTypeName;
-pub use cute_completer::util::parse_current_commands_and_tokens;
-pub use cute_completer::{ParsedTokenData, ParsedTokensSnapshot};
-use cute_core::features::FeatureFlag;
-use cuteui::{AppContext, SingletonEntity, ViewContext};
+pub use panel_completer::completer::SuggestionTypeName;
+pub use panel_completer::util::parse_current_commands_and_tokens;
+pub use panel_completer::{ParsedTokenData, ParsedTokensSnapshot};
+use panel_core::features::FeatureFlag;
+use panelui::{AppContext, SingletonEntity, ViewContext};
 use settings::Setting as _;
 use string_offset::{ByteOffset, CharOffset};
 

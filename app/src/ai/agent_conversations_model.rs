@@ -6,16 +6,16 @@ use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use clap::ValueEnum;
-use cute_cli::agent::Harness;
-use cute_core::execution_mode::AppExecutionMode;
-use cute_core::features::FeatureFlag;
-use cute_core::report_error;
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::CuteTheme;
-use cuteui::color::ColorU;
-use cuteui::r#async::Timer;
-use cuteui::windowing::{StateEvent, WindowManager};
-use cuteui::{
+use panel_cli::agent::Harness;
+use panel_core::execution_mode::AppExecutionMode;
+use panel_core::features::FeatureFlag;
+use panel_core::report_error;
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::theme::PanelTheme;
+use panelui::color::ColorU;
+use panelui::r#async::Timer;
+use panelui::windowing::{StateEvent, WindowManager};
+use panelui::{
     duration_with_jitter, AppContext, Entity, EntityId, ModelContext, RequestState,
     SingletonEntity, WindowId,
 };
@@ -429,7 +429,7 @@ impl AgentRunDisplayStatus {
         )
     }
 
-    pub fn status_icon_and_color(&self, theme: &CuteTheme) -> (Icon, ColorU) {
+    pub fn status_icon_and_color(&self, theme: &PanelTheme) -> (Icon, ColorU) {
         match self {
             AgentRunDisplayStatus::TaskQueued
             | AgentRunDisplayStatus::TaskPending

@@ -1,10 +1,10 @@
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::color::contrast::MinimumAllowedContrast;
-use cute_core::ui::color::ContrastingColor;
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::Fill;
-use cute_core::ui::Icon;
-use cuteui::elements::MouseState;
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::color::contrast::MinimumAllowedContrast;
+use panel_core::ui::color::ContrastingColor;
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::theme::Fill;
+use panel_core::ui::Icon;
+use panelui::elements::MouseState;
 
 use crate::view_components::action_button::{
     ActionButtonTheme, DisabledSecondaryTheme, SecondaryTheme,

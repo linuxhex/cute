@@ -3,9 +3,9 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use cute_core::channel::ChannelState;
-use cute_core::user_preferences::GetUserPreferences;
-use cuteui::{AppContext, Entity, EntityId, ModelContext, SingletonEntity};
+use panel_core::channel::ChannelState;
+use panel_core::user_preferences::GetUserPreferences;
+use panelui::{AppContext, Entity, EntityId, ModelContext, SingletonEntity};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -18,7 +18,7 @@ use crate::ai::mcp::TemplatableMCPServerManager;
 use crate::local_storage_types::model::generic_string_model::GenericStringObjectId;
 use crate::local_storage_types::model::persistence::{CloudModelEvent, UpdateSource};
 use crate::local_storage_types::CloudObjectTypeAndId;
-use cute_server_client::cloud_object::{GenericStringObjectFormat, JsonObjectType};
+use panel_server_client::cloud_object::{GenericStringObjectFormat, JsonObjectType};
 // DELETED: 云端功能 UpdateManager 导入已移除
 // use crate::server::cloud_objects::update_manager::UpdateManager;
 use crate::server::ids::{ClientId, SyncId};
@@ -59,7 +59,7 @@ impl AIExecutionProfileInfo {
         &self.id
     }
 
-    /// The Cute Drive sync ID of this profile, if it has been synced.
+    /// The Panel Drive sync ID of this profile, if it has been synced.
     #[cfg_attr(target_family = "wasm", allow(dead_code))]
     pub fn sync_id(&self) -> Option<SyncId> {
         self.sync_id
@@ -787,7 +787,7 @@ impl AIExecutionProfilesModel {
         );
     }
 
-    pub fn set_autosync_plans_to_cute_drive(
+    pub fn set_autosync_plans_to_panel_drive(
         &mut self,
         profile_id: ClientProfileId,
         enabled: bool,
@@ -796,8 +796,8 @@ impl AIExecutionProfilesModel {
         self.edit_profile_internal(
             profile_id,
             |profile| {
-                if profile.autosync_plans_to_cute_drive != enabled {
-                    profile.autosync_plans_to_cute_drive = enabled;
+                if profile.autosync_plans_to_panel_drive != enabled {
+                    profile.autosync_plans_to_panel_drive = enabled;
                     return true;
                 }
                 false

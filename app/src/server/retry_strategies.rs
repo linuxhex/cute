@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use cuteui::RetryOption;
+use panelui::RetryOption;
 
 use crate::server::server_api::presigned_upload::HttpStatusError;
 

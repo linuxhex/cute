@@ -37,7 +37,7 @@ pub use block_visibility::*;
 // pub use changelog::*; // removed: changelog module deleted
 pub use cloud_preferences::*;
 pub use code::*;
-use cute_core::user_preferences::GetUserPreferences as _;
+use panel_core::user_preferences::GetUserPreferences as _;
 pub use debug::*;
 pub use editor::*;
 pub use emacs_bindings::*;
@@ -111,10 +111,10 @@ use std::collections::HashMap;
 use std::ops::Mul;
 use std::path::PathBuf;
 
-use cute_core::features::FeatureFlag;
-use cuteui::elements::DEFAULT_UI_LINE_HEIGHT_RATIO;
-use cuteui::keymap::Keystroke;
-use cuteui::{AppContext, DisplayIdx, SingletonEntity};
+use panel_core::features::FeatureFlag;
+use panelui::elements::DEFAULT_UI_LINE_HEIGHT_RATIO;
+use panelui::keymap::Keystroke;
+use panelui::{AppContext, DisplayIdx, SingletonEntity};
 use lazy_static::lazy_static;
 use pathfinder_geometry::rect::RectF;
 use pathfinder_geometry::vector::Vector2F;
@@ -124,8 +124,8 @@ use settings::Setting as _;
 
 use crate::root_view::QuakeModePinPosition;
 use crate::terminal::{BlockListSettings, BlockPadding};
-use crate::themes::theme::{CuteTheme, ThemeKind};
-use crate::user_config::CuteConfig;
+use crate::themes::theme::{PanelTheme, ThemeKind};
+use crate::user_config::PanelConfig;
 
 // The following are user preferences keys.
 pub const CHANGELOG_VERSIONS: &str = "ChangelogVersions";
@@ -133,7 +133,7 @@ pub const RESTORE_SESSION: &str = "RestoreSession";
 pub const INPUT_MODE: &str = "InputMode";
 pub const ACTIVATION_HOTKEY_ENABLED: &str = "ActivationHotkeyEnabled";
 pub const ACTIVATION_HOTKEY_KEYBINDING: &str = "ActivationHotkeyKeybinding";
-pub const DISMISSED_AI_ASSISTANT_WELCOME_KEY: &str = "DismissedCuteAIWarmWelcome";
+pub const DISMISSED_AI_ASSISTANT_WELCOME_KEY: &str = "DismissedPanelAIWarmWelcome";
 
 pub const TIMES_TO_SHOW_AUTOSUGGESTION_HINT: i8 = 2;
 pub const QUAKE_WINDOW_AUTOHIDE_SUPPORTED: bool = cfg!(any(target_os = "macos", windows));
@@ -333,7 +333,7 @@ pub struct QuakeModeSettings {
     #[schemars(description = "Display to pin the hotkey window to.")]
     pub pin_screen: Option<DisplayIdx>,
     /// Whether we should hide quake mode window when it loses focus, this could happen either when
-    /// user focuses on another cute window or another app.
+    /// user focuses on another panel window or another app.
     #[schemars(description = "Whether to hide the hotkey window when it loses focus.")]
     pub hide_window_when_unfocused: bool,
 }
@@ -512,10 +512,10 @@ impl Settings {
             })
     }
 
-    pub fn theme_for_theme_kind(theme_kind: &ThemeKind, ctx: &mut AppContext) -> CuteTheme {
+    pub fn theme_for_theme_kind(theme_kind: &ThemeKind, ctx: &mut AppContext) -> PanelTheme {
         match theme_kind {
             ThemeKind::InMemory(in_memory_theme) => in_memory_theme.theme(),
-            _ => CuteConfig::as_ref(ctx).theme_config().theme(theme_kind),
+            _ => PanelConfig::as_ref(ctx).theme_config().theme(theme_kind),
         }
     }
 }
@@ -579,12 +579,12 @@ pub struct ExtraMetaKeysChangedArg {
 
 /// Returns the path to the user preferences file.
 pub fn user_preferences_file_path() -> PathBuf {
-    cute_core::paths::config_local_dir().join("user_preferences.json")
+    panel_core::paths::config_local_dir().join("user_preferences.json")
 }
 
 /// Returns the path to the TOML settings file.
 pub fn user_preferences_toml_file_path() -> PathBuf {
-    cute_core::paths::config_local_dir().join("settings.toml")
+    panel_core::paths::config_local_dir().join("settings.toml")
 }
 
 // Re-export types from local_storage_types for settings compatibility

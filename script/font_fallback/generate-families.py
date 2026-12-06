@@ -7,8 +7,8 @@ This script will read our cloud storage bucket to retrieve the names of the font
 we support, and generate the code required to initialize static references for
 each font family.
 
-Assumes that the fallback fonts in the prod `cute-static-assets` bucket are
-identical to the ones stored in the staging `cute-server-staging-static-assets`
+Assumes that the fallback fonts in the prod `panel-static-assets` bucket are
+identical to the ones stored in the staging `panel-server-staging-static-assets`
 bucket.
 
 Usage:
@@ -23,14 +23,14 @@ from collections import defaultdict
 
 
 def list_fonts():
-    command = "gcloud storage ls --recursive 'gs://cute-static-assets/fallback-fonts/**.ttf'"
+    command = "gcloud storage ls --recursive 'gs://panel-static-assets/fallback-fonts/**.ttf'"
     return subprocess.check_output(command, shell=True, text=True).splitlines()
 
 
 def generate_families(font_uris):
     family_map = defaultdict(list)
     for uri in font_uris:
-        parts = uri.removeprefix("gs://cute-static-assets/fallback-fonts/").split('/')
+        parts = uri.removeprefix("gs://panel-static-assets/fallback-fonts/").split('/')
         family_name = parts[0]
         font_name = parts[1]
         family_map[family_name].append(font_name)

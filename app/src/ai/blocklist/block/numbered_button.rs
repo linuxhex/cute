@@ -1,13 +1,13 @@
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::theme::color::internal_colors;
-use cuteui::elements::{
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::theme::color::internal_colors;
+use panelui::elements::{
     Border, Container, CornerRadius, CrossAxisAlignment, Expanded, Flex, FormattedTextElement,
     MainAxisSize, MouseStateHandle, ParentElement, Radius, Shrinkable, Text,
     DEFAULT_UI_LINE_HEIGHT_RATIO,
 };
-use cuteui::ui_components::button::{Button, ButtonVariant};
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::{AppContext, Element, SingletonEntity, ViewHandle};
+use panelui::ui_components::button::{Button, ButtonVariant};
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::{AppContext, Element, SingletonEntity, ViewHandle};
 
 use super::compact_agent_input::CompactAgentInput;
 use crate::context_chips::spacing;
@@ -172,5 +172,5 @@ pub(super) fn build_text_button_content(
 pub(super) fn build_inline_input_content(
     input_view: &ViewHandle<CompactAgentInput>,
 ) -> Box<dyn Element> {
-    cuteui::presenter::ChildView::new(input_view).finish()
+    panelui::presenter::ChildView::new(input_view).finish()
 }

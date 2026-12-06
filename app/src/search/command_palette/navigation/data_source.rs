@@ -1,4 +1,4 @@
-use cuteui::{AppContext, Entity, ModelHandle};
+use panelui::{AppContext, Entity, ModelHandle};
 
 use crate::search::command_palette::mixer::CommandPaletteItemAction;
 use crate::search::command_palette::navigation::search::{
@@ -20,7 +20,7 @@ pub struct DataSource {
 impl DataSource {
     #[cfg(not(target_family = "wasm"))]
     pub fn new(active_session_handle: ModelHandle<SessionSource>) -> Self {
-        if cute_core::features::FeatureFlag::UseTantivySearch.is_enabled() {
+        if panel_core::features::FeatureFlag::UseTantivySearch.is_enabled() {
             Self::new_full_text(active_session_handle)
         } else {
             Self::new_fuzzy(active_session_handle)

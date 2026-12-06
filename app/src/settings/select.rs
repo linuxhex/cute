@@ -1,7 +1,7 @@
 use std::ops::Not;
 
-use cuteui::clipboard::ClipboardContent;
-use cuteui::AppContext;
+use panelui::clipboard::ClipboardContent;
+use panelui::AppContext;
 use settings::macros::define_settings_group;
 use settings::{RespectUserSyncSetting, Setting, SupportedPlatforms, SyncToCloud};
 

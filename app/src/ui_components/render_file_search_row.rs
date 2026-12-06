@@ -14,13 +14,13 @@
 
 use std::path::Path;
 
-use cute_core::ui::theme::Fill;
-use cuteui::elements::{
+use panel_core::ui::theme::Fill;
+use panelui::elements::{
     Container, CrossAxisAlignment, Flex, Highlight, MainAxisSize, ParentElement, Shrinkable, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::text_layout::{ClipConfig, ClipDirection, ClipStyle};
-use cuteui::{AppContext, Element, SingletonEntity};
+use panelui::fonts::{Properties, Weight};
+use panelui::text_layout::{ClipConfig, ClipDirection, ClipStyle};
+use panelui::{AppContext, Element, SingletonEntity};
 use fuzzy_match::FuzzyMatchResult;
 
 use crate::appearance::Appearance;

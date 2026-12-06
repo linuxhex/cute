@@ -13,10 +13,10 @@ use super::{
 use crate::terminal::model::session::LocalCommandExecutor;
 use crate::terminal::shell::ShellType;
 
-const EXTENSION_REPO: &str = "https://github.com/cute-dev/gemini-cli-cute";
-const EXTENSION_NAME: &str = "gemini-cute";
+const EXTENSION_REPO: &str = "https://github.com/panel-dev/gemini-cli-panel";
+const EXTENSION_NAME: &str = "gemini-panel";
 
-// Keep in sync with the plugin version in cute-dev/gemini-cute.
+// Keep in sync with the plugin version in panel-dev/gemini-panel.
 const MINIMUM_PLUGIN_VERSION: &str = "1.0.0";
 
 pub(super) struct GeminiPluginManager {
@@ -127,7 +127,7 @@ static INSTALL_INSTRUCTIONS: LazyLock<PluginInstructions> = LazyLock::new(|| Plu
     subtitle: "Run the following command, then restart Gemini CLI.",
     steps: &[PluginInstructionStep {
         description: "Install the Panel extension",
-        command: "gemini extensions install https://github.com/cute-dev/gemini-cli-cute --consent",
+        command: "gemini extensions install https://github.com/panel-dev/gemini-cli-panel --consent",
         executable: true,
         link: None,
     }],
@@ -139,7 +139,7 @@ static UPDATE_INSTRUCTIONS: LazyLock<PluginInstructions> = LazyLock::new(|| Plug
     subtitle: "Run the following command, then restart Gemini CLI.",
     steps: &[PluginInstructionStep {
         description: "Update the Panel extension",
-        command: "gemini extensions update gemini-cute",
+        command: "gemini extensions update gemini-panel",
         executable: true,
         link: None,
     }],
@@ -156,7 +156,7 @@ fn check_installed(extensions_dir: &Path) -> bool {
     serde_json::from_str::<Value>(&contents).is_ok()
 }
 
-/// Reads the installed version string for the Cute extension, if present.
+/// Reads the installed version string for the Panel extension, if present.
 fn installed_version(extensions_dir: &Path) -> Option<String> {
     let manifest_path = extensions_dir
         .join(EXTENSION_NAME)

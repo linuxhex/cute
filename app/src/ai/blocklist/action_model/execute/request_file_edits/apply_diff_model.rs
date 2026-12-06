@@ -9,8 +9,8 @@
 //! - **Remote**: calls [`apply_edits`] with a [`RemoteServerClient`]-backed closure.
 
 use ai::diff_validation::AIRequestedCodeDiff;
-use cuteui::r#async::BoxFuture;
-use cuteui::{Entity, ModelContext, ModelHandle, SingletonEntity as _};
+use panelui::r#async::BoxFuture;
+use panelui::{Entity, ModelContext, ModelHandle, SingletonEntity as _};
 use futures::FutureExt;
 use vec1::Vec1;
 

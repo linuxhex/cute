@@ -1,13 +1,13 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use cute_util::local_or_remote_path::LocalOrRemotePath;
-use cute_util::remote_path::RemotePath;
-use cute_util::standardized_path::StandardizedPath;
-use cuteui::{AppContext, Entity, ModelContext, ModelHandle};
+use panel_util::local_or_remote_path::LocalOrRemotePath;
+use panel_util::remote_path::RemotePath;
+use panel_util::standardized_path::StandardizedPath;
+use panelui::{AppContext, Entity, ModelContext, ModelHandle};
 
 use super::{Session, SessionType, Sessions};
-use crate::ai_assistant::execution_context::CuteAiExecutionContext;
+use crate::ai_assistant::execution_context::PanelAiExecutionContext;
 use crate::terminal::model::session::SessionsEvent;
 use crate::terminal::model_events::{ModelEvent, ModelEventDispatcher};
 use crate::terminal::shell::ShellType;
@@ -100,12 +100,12 @@ impl ActiveSession {
     /// the connected host ID.
     pub fn location_for_path(&self, path: &str, app: &AppContext) -> Option<LocalOrRemotePath> {
         match self.session_type(app) {
-            Some(SessionType::CuteifiedRemote {
+            Some(SessionType::PanelifiedRemote {
                 host_id: Some(host_id),
             }) => StandardizedPath::try_new(path)
                 .ok()
                 .map(|path| LocalOrRemotePath::Remote(RemotePath::new(host_id, path))),
-            Some(SessionType::CuteifiedRemote { host_id: None }) => None,
+            Some(SessionType::PanelifiedRemote { host_id: None }) => None,
             Some(SessionType::Local) | None => {
                 let path =
                     dunce::canonicalize(Path::new(path)).unwrap_or_else(|_| PathBuf::from(path));
@@ -122,9 +122,9 @@ impl ActiveSession {
         self.location_for_path(cwd.as_str(), app)
     }
 
-    /// Returns the `CuteAiExecutionContext` for the active session.
-    pub fn ai_execution_environment(&self, app: &AppContext) -> Option<CuteAiExecutionContext> {
-        self.session(app).as_ref().map(CuteAiExecutionContext::new)
+    /// Returns the `PanelAiExecutionContext` for the active session.
+    pub fn ai_execution_environment(&self, app: &AppContext) -> Option<PanelAiExecutionContext> {
+        self.session(app).as_ref().map(PanelAiExecutionContext::new)
     }
 }
 

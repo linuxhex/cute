@@ -49,5 +49,5 @@
 ## 前置依赖
 
 1. @architect：ADR v2 定稿，且必须回答 CP-WL-3/6/7 对应的三个语义问题，缺任一我门 3 不放行。
-2. @backend：`crates/cute_agent_group/src/signals.rs` 导出前缀常量与匹配函数（已落地），测试只 import 符号，不允许出现裸字符串前缀。
-3. 期望值补全项已全部落定，以集成测试 `crates/cute_agent_group/tests/collab_protocol.rs` 为可执行版本。
+2. @backend：`crates/panel_agent_group/src/signals.rs` 导出前缀常量与匹配函数（已落地），测试只 import 符号，不允许出现裸字符串前缀。
+3. 期望值补全项已全部落定，以集成测试 `crates/panel_agent_group/tests/collab_protocol.rs` 为可执行版本。

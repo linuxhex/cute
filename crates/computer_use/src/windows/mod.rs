@@ -7,7 +7,7 @@ mod mouse;
 mod screenshot;
 
 use async_trait::async_trait;
-use cuteui::r#async::Timer;
+use panelui::r#async::Timer;
 use windows::Win32::System::StationsAndDesktops::{
     CloseDesktop, DESKTOP_ACCESS_FLAGS, DESKTOP_CONTROL_FLAGS, HDESK, OpenInputDesktop,
 };

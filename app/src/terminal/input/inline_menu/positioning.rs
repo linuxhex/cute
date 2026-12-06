@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
-use cute_core::features::FeatureFlag;
-use cuteui::units::{IntoPixels, Pixels};
-use cuteui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity, WindowId};
+use panel_core::features::FeatureFlag;
+use panelui::units::{IntoPixels, Pixels};
+use panelui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity, WindowId};
 use settings::Setting as _;
 
 use super::styles::{HEADER_BORDER, HEADER_ROW_HEIGHT};

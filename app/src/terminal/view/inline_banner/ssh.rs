@@ -1,5 +1,5 @@
-use cuteui::elements::MouseStateHandle;
-use cuteui::Element;
+use panelui::elements::MouseStateHandle;
+use panelui::Element;
 
 use super::{
     render_inline_block_list_banner, InlineBannerButtonState, InlineBannerContent,

@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use cuteui::{AppContext, Entity, ModelContext, SingletonEntity};
+use panelui::{AppContext, Entity, ModelContext, SingletonEntity};
 use uuid::Uuid;
 
 use super::MCPProvider;

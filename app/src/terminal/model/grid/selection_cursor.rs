@@ -1,4 +1,4 @@
-use cute_terminal::model::grid::CellType;
+use panel_terminal::model::grid::CellType;
 
 use super::grid_handler::GridHandler;
 use super::{CursorDirection, CursorState, Dimensions as _};

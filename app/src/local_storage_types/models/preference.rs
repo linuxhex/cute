@@ -1,5 +1,5 @@
 use anyhow::{anyhow, Result};
-use cute_server_client::{
+use panel_server_client::{
     cloud_object::{
         GenericCloudObject, GenericServerObject, GenericStringModel, GenericStringObjectFormat,
         GenericStringObjectUniqueKey, JsonObjectType,

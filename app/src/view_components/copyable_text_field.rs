@@ -3,14 +3,14 @@
 
 use std::time::Duration;
 
-use cuteui::color::ColorU;
-use cuteui::elements::{
+use panelui::color::ColorU;
+use panelui::elements::{
     ConstrainedBox, Container, CrossAxisAlignment, Element, Expanded, Flex, MouseStateHandle,
     ParentElement, Shrinkable, Text,
 };
-use cuteui::text_layout::ClipConfig;
-use cuteui::ui_components::components::UiComponent;
-use cuteui::{AppContext, SingletonEntity};
+use panelui::text_layout::ClipConfig;
+use panelui::ui_components::components::UiComponent;
+use panelui::{AppContext, SingletonEntity};
 use instant::Instant;
 
 use crate::appearance::Appearance;
@@ -146,7 +146,7 @@ pub fn render_copyable_text_field<F>(
     app: &AppContext,
 ) -> Box<dyn Element>
 where
-    F: FnMut(&mut cuteui::EventContext) + 'static,
+    F: FnMut(&mut panelui::EventContext) + 'static,
 {
     let appearance = Appearance::as_ref(app);
     let theme = appearance.theme();
@@ -170,7 +170,7 @@ where
 
     let copy_button: Box<dyn Element> = if show_checkmark {
         // Show green checkmark
-        let check_icon = cuteui::elements::Icon::new(Icon::Check.into(), theme.ansi_fg_green());
+        let check_icon = panelui::elements::Icon::new(Icon::Check.into(), theme.ansi_fg_green());
         ConstrainedBox::new(check_icon.finish())
             .with_width(config.icon_size)
             .with_height(config.icon_size)

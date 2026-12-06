@@ -1,14 +1,14 @@
 //! Renders the AI block "header", which includes a version of the AI "prompt" as it was rendered
 //! when the query was submitted.
-use cute_core::features::FeatureFlag;
-use cute_util::path::user_friendly_path;
-use cuteui::elements::{
+use panel_core::features::FeatureFlag;
+use panel_util::path::user_friendly_path;
+use panelui::elements::{
     ChildView, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Flex, Hoverable,
     Icon as ElementIcon, MainAxisAlignment, MainAxisSize, MouseStateHandle, ParentElement, Radius,
     SavePosition, Text,
 };
-use cuteui::platform::Cursor;
-use cuteui::{AppContext, Element, EntityId, SingletonEntity, ViewHandle};
+use panelui::platform::Cursor;
+use panelui::{AppContext, Element, EntityId, SingletonEntity, ViewHandle};
 
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent::AIAgentExchangeId;
@@ -18,7 +18,7 @@ use crate::ai::blocklist::{
 };
 use crate::appearance::Appearance;
 use crate::terminal::block_list_element::render_hoverable_block_button;
-use crate::terminal::view::{TerminalAction, CUTE_PROMPT_HEIGHT_LINES};
+use crate::terminal::view::{TerminalAction, PANEL_PROMPT_HEIGHT_LINES};
 use crate::ui_components::blended_colors;
 use crate::ui_components::icons::Icon;
 use crate::view_components::action_button::ActionButton;
@@ -158,7 +158,7 @@ fn render_attached_context_chip(
                         Container::new(
                             ConstrainedBox::new(
                                 Icon::Paperclip
-                                    .to_cuteui_icon(block_count_color.into())
+                                    .to_panelui_icon(block_count_color.into())
                                     .finish(),
                             )
                             .with_height(font_size)
@@ -251,7 +251,7 @@ pub(super) fn render_overflow_menu_button(
 
 /// Returns the font size to be used to render text in the AI block "prompt" line.
 ///
-/// This matches the font size used for the cute prompt in completed command blocks.
+/// This matches the font size used for the panel prompt in completed command blocks.
 fn prompt_font_size(appearance: &Appearance) -> f32 {
-    appearance.monospace_font_size() * CUTE_PROMPT_HEIGHT_LINES
+    appearance.monospace_font_size() * PANEL_PROMPT_HEIGHT_LINES
 }

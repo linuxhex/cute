@@ -52,7 +52,7 @@ if ($ARCH -eq 'arm64') {
     $FILE_ENDING = 'Setup-arm64'
     $PLATFORM_TARGET = 'aarch64-pc-windows-msvc'
 } else {
-    # If x64, then we just use the filename "CuteSetup.exe" for example
+    # If x64, then we just use the filename "PanelSetup.exe" for example
     $FILE_ENDING = 'Setup'
     $PLATFORM_TARGET = 'x86_64-pc-windows-msvc'
 }
@@ -79,37 +79,37 @@ if ($CARGO_PROFILE -eq 'dev') {
 } else {
     $CARGO_TARGET_OUTPUT_DIR = "$CARGO_TARGET_DIR" + '\' + $PLATFORM_TARGET + '\' + "$CARGO_PROFILE"
 }
-$BUNDLE_ID = "dev.cute.$app_name"
+$BUNDLE_ID = "dev.panel.$app_name"
 
 # Update parameters based on the target release channel.
 #
 # APP_NAME here must match the value used in Rust as the
 # application name; see app/src/channel.rs.
 #
-# CUTE_BIN is the name of the binary produced by cargo;
+# PANEL_BIN is the name of the binary produced by cargo;
 # BINARY_NAME is the desired name of the binary in the final package.
 if ("$CHANNEL" -eq 'local') {
-    $CUTE_BIN = 'cute'
-    $BINARY_NAME = 'cute.exe'
-    $APP_NAME = 'CuteLocal'
+    $PANEL_BIN = 'panel'
+    $BINARY_NAME = 'panel.exe'
+    $APP_NAME = 'PanelLocal'
 } elseif ("$CHANNEL" -eq 'dev') {
-    $CUTE_BIN = 'dev'
+    $PANEL_BIN = 'dev'
     $BINARY_NAME = 'dev.exe'
-    $APP_NAME = 'CuteDev'
+    $APP_NAME = 'PanelDev'
     $FEATURES = "$FEATURES,agent_mode_debug"
 } elseif ("$CHANNEL" -eq 'preview') {
-    $CUTE_BIN = 'preview'
+    $PANEL_BIN = 'preview'
     $BINARY_NAME = 'preview.exe'
-    $APP_NAME = 'CutePreview'
+    $APP_NAME = 'PanelPreview'
     $FEATURES = "$FEATURES,preview_channel"
 } elseif ("$CHANNEL" -eq 'stable') {
-    $CUTE_BIN = 'stable'
-    $BINARY_NAME = 'cute.exe'
+    $PANEL_BIN = 'stable'
+    $BINARY_NAME = 'panel.exe'
     $APP_NAME = 'Panel'
 } elseif ("$CHANNEL" -eq 'oss') {
-    $CUTE_BIN = 'cute-oss'
-    $BINARY_NAME = 'cute-oss.exe'
-    $APP_NAME = 'CuteOss'
+    $PANEL_BIN = 'panel-oss'
+    $BINARY_NAME = 'panel-oss.exe'
+    $APP_NAME = 'PanelOss'
     # The OSS channel does not ship Sentry, so drop the crash_reporting feature
     # (which would otherwise pull in the Sentry SDK as a dependency).
     $FEATURES = 'release_bundle,gui'
@@ -122,11 +122,11 @@ if (("$CHANNEL" -eq 'local') -or ("$CHANNEL" -eq 'dev') -or ("$CHANNEL" -eq 'pre
 }
 
 $BINARY_PATH = "$CARGO_TARGET_OUTPUT_DIR\$BINARY_NAME"
-$BUNDLE_ID = "dev.cute.$APP_NAME"
+$BUNDLE_ID = "dev.panel.$APP_NAME"
 $INSTALLER_OUTPUT_DIR = "$WINDOWS_INSTALLER_DIR\Output"
 $INSTALLER_NAME = "$($APP_NAME)$($FILE_ENDING)"
 $INSTALLER_PATH = "$($INSTALLER_OUTPUT_DIR)\$($INSTALLER_NAME).exe"
-$PDB_PATH = "$CARGO_TARGET_OUTPUT_DIR\$CUTE_BIN.pdb"
+$PDB_PATH = "$CARGO_TARGET_OUTPUT_DIR\$PANEL_BIN.pdb"
 
 # The CARGO_FULL_PROFILE environment variable is read by the `cargo` build
 # script (`app/build.rs`) to determine where to place `conpty.dll`.
@@ -140,9 +140,9 @@ if ($DEBUG_BUILD) {
 # then exit.  We use this script to invoke `cargo check` to ensure that we are
 # using the same feature flags and profile that we would be using in production.
 if ($CHECK_ONLY) {
-    cargo check -p cute --profile "$CARGO_PROFILE" --bin "$CUTE_BIN" --features "$FEATURES" --target $PLATFORM_TARGET
+    cargo check -p panel --profile "$CARGO_PROFILE" --bin "$PANEL_BIN" --features "$FEATURES" --target $PLATFORM_TARGET
     if (-Not $?) {
-        Write-Error "Failed to verify Panel $CUTE_BIN compilation with profile $CARGO_PROFILE"
+        Write-Error "Failed to verify Panel $PANEL_BIN compilation with profile $CARGO_PROFILE"
         exit 1
     }
     exit 0
@@ -151,17 +151,17 @@ if ($CHECK_ONLY) {
 if (-Not $SKIP_BUILD_BINARY) {
     Write-Output "Building Panel for channel $CHANNEL and bundle id $BUNDLE_ID"
     $env:CARGO_BIN_NAME = $CHANNEL
-    $env:CUTE_APP_NAME = $APP_NAME
-    cargo build -p cute --profile "$CARGO_PROFILE" --bin "$CUTE_BIN" --features "$FEATURES" --target $PLATFORM_TARGET
+    $env:PANEL_APP_NAME = $APP_NAME
+    cargo build -p panel --profile "$CARGO_PROFILE" --bin "$PANEL_BIN" --features "$FEATURES" --target $PLATFORM_TARGET
     if (-Not $?) {
-        Write-Error "Failed to build Panel $CUTE_BIN binary with profile $CARGO_PROFILE"
+        Write-Error "Failed to build Panel $PANEL_BIN binary with profile $CARGO_PROFILE"
         exit 1
     }
 
     # If we desire an executable name different from the cargo bin, rename it.
-    if ("$CUTE_BIN.exe" -ne $BINARY_NAME) {
-        $binarySource = "$CARGO_TARGET_OUTPUT_DIR\$CUTE_BIN.exe"
-        Write-Output "Renaming executable $CUTE_BIN.exe to $BINARY_NAME"
+    if ("$PANEL_BIN.exe" -ne $BINARY_NAME) {
+        $binarySource = "$CARGO_TARGET_OUTPUT_DIR\$PANEL_BIN.exe"
+        Write-Output "Renaming executable $PANEL_BIN.exe to $BINARY_NAME"
         Move-Item -Path "$binarySource" -Destination "$BINARY_PATH" -Force
     }
 }

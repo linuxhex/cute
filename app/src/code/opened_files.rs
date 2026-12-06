@@ -3,8 +3,8 @@
 
 use std::collections::HashMap;
 
-use cute_util::local_or_remote_path::LocalOrRemotePath;
-use cuteui::{Entity, ModelContext, SingletonEntity};
+use panel_util::local_or_remote_path::LocalOrRemotePath;
+use panelui::{Entity, ModelContext, SingletonEntity};
 use instant::Instant;
 
 /// Tracks opened files within a single repository.

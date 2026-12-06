@@ -1,17 +1,17 @@
-use cute_core::ui::builder::AnimatedButtonOptions;
-use cuteui::clipboard::ClipboardContent;
-use cuteui::elements::{
+use panel_core::ui::builder::AnimatedButtonOptions;
+use panelui::clipboard::ClipboardContent;
+use panelui::elements::{
     Align, Border, ChildAnchor, ClippedScrollStateHandle, ClippedScrollable, ConstrainedBox,
     Container, CornerRadius, CrossAxisAlignment, DispatchEventResult, EventHandler, Fill, Flex,
     FormattedTextElement, HyperlinkUrl, Icon, MainAxisAlignment, MainAxisSize, MouseStateHandle,
     ParentAnchor, ParentElement, Radius, SavePosition, ScrollbarWidth, Shrinkable, Stack, Text,
     Wrap,
 };
-use cuteui::keymap::Keystroke;
-use cuteui::platform::Cursor;
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::units::{IntoPixels, Pixels};
-use cuteui::{
+use panelui::keymap::Keystroke;
+use panelui::platform::Cursor;
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::units::{IntoPixels, Pixels};
+use panelui::{
     AppContext, BlurContext, Element, Entity, FocusContext, ModelHandle, SingletonEntity,
     TypedActionView, View, ViewContext, WeakViewHandle,
 };

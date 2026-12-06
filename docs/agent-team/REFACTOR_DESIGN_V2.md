@@ -424,7 +424,7 @@ fn default_topic_broadcast() -> MessageTopic {
 ### Phase 1：Freshness Gate（P0，本次必须）
 
 **改动文件**：
-- `crates/cute_agent_group/src/lib.rs`：添加 `FreshnessGate` 结构
+- `crates/panel_agent_group/src/lib.rs`：添加 `FreshnessGate` 结构
 - `app/src/pane_group/pane/agent_group_view.rs`：在 dispatch 前检查
 
 **测试**：
@@ -434,7 +434,7 @@ fn default_topic_broadcast() -> MessageTopic {
 ### Phase 2：Whisper 重命名（P1，本次应该）
 
 **改动文件**：
-- `crates/cute_agent_group/src/lib.rs`：`Direct` → `Whisper`
+- `crates/panel_agent_group/src/lib.rs`：`Direct` → `Whisper`
 - `app/src/pane_group/pane/agent_group_view.rs`：更新路由逻辑
 - `app/src/pane_group/pane/agent_group_model.rs`：更新 prompt
 
@@ -445,8 +445,8 @@ fn default_topic_broadcast() -> MessageTopic {
 ### Phase 3：Atomic Claims（P2，本次可以）
 
 **改动文件**：
-- `crates/cute_agent_group/src/lib.rs`：添加 `TaskClaimService`
-- `crates/cute_agent_group/src/lib.rs`：修改 `dispatch_task`
+- `crates/panel_agent_group/src/lib.rs`：添加 `TaskClaimService`
+- `crates/panel_agent_group/src/lib.rs`：修改 `dispatch_task`
 
 **测试**：
 - 并发认领测试
@@ -455,7 +455,7 @@ fn default_topic_broadcast() -> MessageTopic {
 ### Phase 4：QoS 配置（P3，未来考虑）
 
 **改动文件**：
-- `crates/cute_agent_group/src/lib.rs`：添加 `TopicQoS`
+- `crates/panel_agent_group/src/lib.rs`：添加 `TopicQoS`
 - 消息投递逻辑：根据 QoS 重试
 
 **测试**：

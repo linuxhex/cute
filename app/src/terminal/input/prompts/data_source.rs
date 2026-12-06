@@ -1,8 +1,8 @@
-use cute_core::ui::icons::Icon;
-use cuteui::elements::{ConstrainedBox, Container, Highlight, Text};
-use cuteui::fonts::{Properties, Weight};
-use cuteui::text_layout::ClipConfig;
-use cuteui::{AppContext, Element, Entity, SingletonEntity};
+use panel_core::ui::icons::Icon;
+use panelui::elements::{ConstrainedBox, Container, Highlight, Text};
+use panelui::fonts::{Properties, Weight};
+use panelui::text_layout::ClipConfig;
+use panelui::{AppContext, Element, Entity, SingletonEntity};
 use fuzzy_match::FuzzyMatchResult;
 use ordered_float::OrderedFloat;
 
@@ -157,7 +157,7 @@ impl SearchItem for PromptSearchItem {
         let icon_color = inline_styles::icon_color(appearance);
         let icon_size = inline_styles::font_size(appearance);
 
-        let icon = Icon::Prompt.to_cuteui_icon(icon_color).finish();
+        let icon = Icon::Prompt.to_panelui_icon(icon_color).finish();
 
         Container::new(
             ConstrainedBox::new(icon)
@@ -202,7 +202,7 @@ impl SearchItem for PromptSearchItem {
         &self,
         highlight_state: ItemHighlightState,
         appearance: &Appearance,
-    ) -> Option<cute_core::ui::theme::Fill> {
+    ) -> Option<panel_core::ui::theme::Fill> {
         inline_styles::item_background(highlight_state, appearance)
     }
 

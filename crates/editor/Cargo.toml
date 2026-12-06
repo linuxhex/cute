@@ -1,9 +1,9 @@
 [package]
-name = "cute_editor"
-authors = ["Cute Team <dev@cute.dev>"]
+name = "panel_editor"
+authors = ["Panel Team <dev@panel.dev>"]
 version = "0.1.0"
 edition = "2024"
-description = "Text editing for Cute"
+description = "Text editing for Panel"
 publish.workspace = true
 license.workspace = true
 
@@ -45,14 +45,14 @@ sum_tree.workspace = true
 thiserror.workspace = true
 pathfinder_color = "0.5.0"
 vec1.workspace = true
-cuteui.workspace = true
-cute_core.workspace = true
-cute_util.workspace = true
+panelui.workspace = true
+panel_core.workspace = true
+panel_util.workspace = true
 rayon.workspace = true
 line-ending.workspace = true
 vim.workspace = true
 imara-diff = "0.2"
 
 [dev-dependencies]
-cuteui = { workspace = true, features = ["test-util"] }
+panelui = { workspace = true, features = ["test-util"] }
 env_logger = "0.11"

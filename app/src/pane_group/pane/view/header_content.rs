@@ -3,11 +3,11 @@
 //! This module provides the infrastructure for backing views to declaratively
 //! specify their header content without worrying about draggable behavior.
 
-use cute_core::ui::theme::Fill;
-use cuteui::elements::{DraggableState, MouseStateHandle};
-use cuteui::fonts::Properties;
-use cuteui::text_layout::ClipConfig;
-use cuteui::{AppContext, Element};
+use panel_core::ui::theme::Fill;
+use panelui::elements::{DraggableState, MouseStateHandle};
+use panelui::fonts::Properties;
+use panelui::text_layout::ClipConfig;
+use panelui::{AppContext, Element};
 
 /// Context provided to backing views when rendering header content.
 ///

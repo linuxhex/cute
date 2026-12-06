@@ -1,0 +1,6 @@
+---
+name: "Copy PanelDev Keychain to Panel local"
+command: "security add-generic-password -a User -U -s panel -w \"$(security find-generic-password -a User -s dev.panel.Panel-Dev -w)\""
+description: "Copies the refresh token from PanelDev into the local panel app so that it can authenticate."
+author: Panel Team
+shells: []

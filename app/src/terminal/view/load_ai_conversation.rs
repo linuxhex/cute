@@ -4,11 +4,11 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use chrono::{DateTime, Local};
-use cute_core::channel::ChannelState;
-use cute_core::features::FeatureFlag;
-use cute_multi_agent_api as api;
-use cuteui::units::IntoPixels;
-use cuteui::{EntityId, ModelHandle, SingletonEntity, ViewContext};
+use panel_core::channel::ChannelState;
+use panel_core::features::FeatureFlag;
+use panel_multi_agent_api as api;
+use panelui::units::IntoPixels;
+use panelui::{EntityId, ModelHandle, SingletonEntity, ViewContext};
 use itertools::Itertools;
 use prost::Message;
 use vec1::Vec1;
@@ -94,7 +94,7 @@ pub enum ConversationRestorationInNewPaneType {
         /// True when the fork is paired with a follow-up prompt or summarize that
         /// will be sent immediately after restore.
         /// We skip the `couldn't find original conversation directory` ephemeral
-        /// hint in that case so the cuteing indicator (gated on
+        /// hint in that case so the paneling indicator (gated on
         /// `ephemeral_message_model.current_message().is_none()` in
         /// `BlocklistAIStatusBar::render`) isn't suppressed by the hint.
         has_initial_query: bool,

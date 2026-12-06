@@ -3,10 +3,10 @@ use std::sync::{Arc, OnceLock};
 
 use ai::api_keys::{ApiKeyManager, ApiKeyManagerEvent, CustomEndpoint, CustomEndpointModel};
 pub use ai::LLMId;
-use cute_core::features::FeatureFlag;
-use cute_core::ui::icons::Icon;
-use cute_core::user_preferences::GetUserPreferences;
-use cuteui::{AppContext, Entity, EntityId, ModelContext, SingletonEntity};
+use panel_core::features::FeatureFlag;
+use panel_core::ui::icons::Icon;
+use panel_core::user_preferences::GetUserPreferences;
+use panelui::{AppContext, Entity, EntityId, ModelContext, SingletonEntity};
 use parking_lot::FairMutex;
 use serde::{de, Deserialize, Serialize};
 
@@ -315,7 +315,7 @@ impl LLMInfo {
 /// The set of LLMs available for a feature.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct AvailableLLMs {
-    /// The Cute "default" LLM.
+    /// The Panel "default" LLM.
     default_id: LLMId,
     choices: Vec<LLMInfo>,
     #[serde(skip)]
@@ -960,7 +960,7 @@ impl LLMPreferences {
 
     pub fn new_choices_since_last_update(&self) -> Option<Vec<LLMInfo>> {
         self.last_update.as_ref().map(|update| {
-            // We don't want to display new choices if they are cute branded.
+            // We don't want to display new choices if they are panel branded.
             let filter_choices: Vec<LLMInfo> = update
                 .new_choices
                 .clone()

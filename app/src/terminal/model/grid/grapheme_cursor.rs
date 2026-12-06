@@ -1,8 +1,8 @@
 use std::borrow::Cow;
 
-use cute_terminal::model::grid::cell::{self, Cell};
-use cute_terminal::model::grid::row::Row;
-use cute_terminal::model::grid::CellType;
+use panel_terminal::model::grid::cell::{self, Cell};
+use panel_terminal::model::grid::row::Row;
+use panel_terminal::model::grid::CellType;
 
 use super::grid_handler::GridHandler;
 use super::{CursorDirection, CursorState, Dimensions as _};

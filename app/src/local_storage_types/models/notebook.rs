@@ -1,9 +1,9 @@
 use crate::appearance::Appearance;
 use crate::local_storage_types::{CloudModelType, CloudObjectUpsertParams};
 use crate::persistence::ModelEvent;
-use crate::{CloudObjectTypeAndId, CuteDriveItem};
+use crate::{CloudObjectTypeAndId, PanelDriveItem};
 use ai::document::AIDocumentId;
-use cute_server_client::{
+use panel_server_client::{
     cloud_object::{GenericCloudObject, GenericServerObject, ObjectType, ServerObjectModel},
     ids::{ServerId, SyncId},
 };
@@ -68,16 +68,16 @@ impl CloudModelType for CloudNotebookModel {
         ModelEvent::UpsertNotebooks(objects.into_iter().map(CloudNotebook::from).collect())
     }
 
-    fn renders_in_cute_drive(&self) -> bool {
+    fn renders_in_panel_drive(&self) -> bool {
         true
     }
 
-    fn to_cute_drive_item(
+    fn to_panel_drive_item(
         &self,
         _id: SyncId,
         _appearance: &Appearance,
         _object: &GenericCloudObject<NotebookId, Self>,
-    ) -> Option<Box<dyn CuteDriveItem>> {
+    ) -> Option<Box<dyn PanelDriveItem>> {
         // Notebook items not implemented in stub
         None
     }
@@ -86,7 +86,7 @@ impl CloudModelType for CloudNotebookModel {
 /// This is the notebook_id in the database associated with this notebook.
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq, Serialize, Deserialize, Hash)]
 pub struct NotebookId(ServerId);
-cute_server_client::server_id_traits! { NotebookId, "Notebook" }
+panel_server_client::server_id_traits! { NotebookId, "Notebook" }
 
 impl From<NotebookId> for SyncId {
     fn from(id: NotebookId) -> Self {

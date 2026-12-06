@@ -7,8 +7,8 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use ai::project_context::model::ProjectContextModel;
-use cute_core::features::FeatureFlag;
-use cuteui::{
+use panel_core::features::FeatureFlag;
+use panelui::{
     AppContext, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity, WeakModelHandle,
 };
 use parking_lot::FairMutex;
@@ -272,7 +272,7 @@ impl BlocklistAIContextModel {
         // In sandboxed/autonomous mode (SDK mode with --sandboxed flag), automatically set
         // conversations to RunToCompletion mode so they don't wait for user confirmation.
         let pending_query_state =
-            if cute_core::execution_mode::AppExecutionMode::as_ref(ctx).is_sandboxed() {
+            if panel_core::execution_mode::AppExecutionMode::as_ref(ctx).is_sandboxed() {
                 PendingQueryState::New {
                     autoexecute_override: AIConversationAutoexecuteMode::RunToCompletion,
                 }

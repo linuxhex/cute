@@ -1,15 +1,15 @@
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::color::blend::Blend as _;
-use cute_core::ui::{self};
-use cuteui::elements::{
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::color::blend::Blend as _;
+use panel_core::ui::{self};
+use panelui::elements::{
     Align, ChildView, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Flex, Icon,
     MainAxisAlignment, MainAxisSize, MouseStateHandle, ParentElement as _, Radius,
 };
-use cuteui::keymap::EditableBinding;
-use cuteui::platform::Cursor;
-use cuteui::ui_components::button::{ButtonVariant, TextAndIcon, TextAndIconAlignment};
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::{
+use panelui::keymap::EditableBinding;
+use panelui::platform::Cursor;
+use panelui::ui_components::button::{ButtonVariant, TextAndIcon, TextAndIconAlignment};
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::{
     AppContext, Element, Entity, ModelHandle, SingletonEntity as _, TypedActionView, View,
     ViewContext, ViewHandle,
 };
@@ -27,7 +27,7 @@ use crate::view_components::DismissibleToast;
 use crate::workspace::{ToastStack, Workspace, WorkspaceAction};
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     app.register_editable_bindings([EditableBinding::new(
         "workspace:new_tab",
@@ -208,7 +208,7 @@ impl GetStartedView {
             .with_children([
                 Container::new(
                     ConstrainedBox::new(
-                        Icon::new("bundled/svg/cute-logo-neutral.svg", theme.foreground()).finish(),
+                        Icon::new("bundled/svg/panel-logo-neutral.svg", theme.foreground()).finish(),
                     )
                     .with_height(40.)
                     .with_width(40.)
@@ -275,7 +275,7 @@ impl GetStartedView {
                             keybinding_name_to_display_string("workspace:new_tab", app)
                                 .unwrap_or_default()
                         ),
-                        ui::Icon::Terminal.to_cuteui_icon(theme.foreground()),
+                        ui::Icon::Terminal.to_panelui_icon(theme.foreground()),
                         MainAxisSize::Min,
                         MainAxisAlignment::Center,
                         vec2f(16., 16.),

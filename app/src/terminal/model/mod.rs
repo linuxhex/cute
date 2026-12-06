@@ -6,9 +6,9 @@ pub use terminal_model::TerminalModel;
 macro_rules! assert_lines_approx_eq {
     ($actual:expr, $expected:expr) => {{
         float_cmp::assert_approx_eq!(
-            cuteui::units::Lines,
+            panelui::units::Lines,
             $actual,
-            cuteui::units::IntoLines::into_lines($expected)
+            panelui::units::IntoLines::into_lines($expected)
         )
     }};
 }
@@ -38,8 +38,8 @@ pub mod terminal_model;
 #[cfg(test)]
 pub mod test_utils;
 
-pub use cute_terminal::model::grid::cell;
-pub use cute_terminal::model::{char_or_str, escape_sequences, mouse, BlockId};
+pub use panel_terminal::model::grid::cell;
+pub use panel_terminal::model::{char_or_str, escape_sequences, mouse, BlockId};
 pub use secrets::{
     set_user_and_enterprise_secret_regexes, ObfuscateSecrets, RespectObfuscatedSecrets, Secret,
     SecretHandle,

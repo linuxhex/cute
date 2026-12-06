@@ -2,16 +2,16 @@
 //! Repository metadata model singleton.
 //!
 //! This module provides a singleton model that manages repository metadata across
-//! all repositories tracked by Cute.
+//! all repositories tracked by Panel.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use futures::future::{self, BoxFuture, FutureExt as _};
-use cute_core::{safe_warn, send_telemetry_from_ctx};
-use cute_util::sync::Condition;
-use cuteui::ModelHandle;
+use panel_core::{safe_warn, send_telemetry_from_ctx};
+use panel_util::sync::Condition;
+use panelui::ModelHandle;
 
 /// Represents either a file or directory in a repository.
 #[derive(Debug, Clone)]
@@ -20,7 +20,7 @@ pub enum RepoContent<'a> {
     Directory(&'a FileTreeDirectoryEntryState),
 }
 
-use cute_util::standardized_path::StandardizedPath;
+use panel_util::standardized_path::StandardizedPath;
 
 use crate::entry::{BuildTreeError, BuildTreeOptions, Entry, FileId, IgnoredPathStrategy};
 use crate::repository::Repository;
@@ -32,7 +32,7 @@ cfg_if::cfg_if! {
         use crate::entry::repo_watch_filter;
         use crate::repositories::{DetectedRepositories, DetectedRepositoriesEvent};
         use watcher::{BulkFilesystemWatcher, BulkFilesystemWatcherEvent};
-        use cuteui::SingletonEntity as _;
+        use panelui::SingletonEntity as _;
 
         /// Duration between filesystem watch events in seconds
         const FILESYSTEM_WATCHER_DEBOUNCE_SECS: u64 = 1;
@@ -40,7 +40,7 @@ cfg_if::cfg_if! {
 }
 
 use ignore::gitignore::Gitignore;
-use cuteui::ModelContext;
+use panelui::ModelContext;
 
 use crate::file_tree_store::{
     FileTreeDirectoryEntryState, FileTreeEntry, FileTreeEntryState, FileTreeFileMetadata,
@@ -1123,7 +1123,7 @@ impl LocalRepoMetadataModel {
     }
 }
 
-impl cuteui::Entity for LocalRepoMetadataModel {
+impl panelui::Entity for LocalRepoMetadataModel {
     type Event = RepositoryMetadataEvent;
 }
 

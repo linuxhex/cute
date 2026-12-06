@@ -2,7 +2,7 @@
 name = "simple_logger"
 version = "0.1.0"
 edition = "2021"
-authors = ["Cute Team <dev@cute.dev>"]
+authors = ["Panel Team <dev@panel.dev>"]
 publish.workspace = true
 license.workspace = true
 description = "Simple file-based async logger for server stderr output"
@@ -14,5 +14,5 @@ chrono = { workspace = true }
 futures = { workspace = true }
 log = { workspace = true }
 thiserror.workspace = true
-cute_core = { workspace = true }
-cuteui.workspace = true
+panel_core = { workspace = true }
+panelui.workspace = true

@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::sync::Arc;
 
-use cuteui::{AppContext, SingletonEntity};
+use panelui::{AppContext, SingletonEntity};
 use futures::FutureExt;
 use itertools::Itertools as _;
 use persistence::model::AgentConversationRecord;
@@ -109,9 +109,9 @@ pub async fn load_conversation_from_server(
 
 /// Boxes a future with the right type for the platform.
 /// On WASM, futures must not implement Send.
-fn box_future<F>(f: F) -> cuteui::r#async::BoxFuture<'static, Option<CloudConversationData>>
+fn box_future<F>(f: F) -> panelui::r#async::BoxFuture<'static, Option<CloudConversationData>>
 where
-    F: Future<Output = Option<CloudConversationData>> + cuteui::r#async::Spawnable,
+    F: Future<Output = Option<CloudConversationData>> + panelui::r#async::Spawnable,
 {
     cfg_if::cfg_if! {
         if #[cfg(target_family = "wasm")] {
@@ -153,7 +153,7 @@ impl BlocklistAIHistoryModel {
         &self,
         conversation_id: AIConversationId,
         ctx: &AppContext,
-    ) -> cuteui::r#async::BoxFuture<'static, Option<CloudConversationData>> {
+    ) -> panelui::r#async::BoxFuture<'static, Option<CloudConversationData>> {
         // First check if the conversation is already in memory
         if let Some(conversation) = self.conversations_by_id.get(&conversation_id) {
             return box_future(futures::future::ready(Some(CloudConversationData::Oz(
@@ -209,7 +209,7 @@ impl BlocklistAIHistoryModel {
         &mut self,
         server_token: &ServerConversationToken,
         ctx: &AppContext,
-    ) -> cuteui::r#async::BoxFuture<'static, Option<CloudConversationData>> {
+    ) -> panelui::r#async::BoxFuture<'static, Option<CloudConversationData>> {
         let conversation_id =
             self.get_or_set_canonical_conversation_id_for_server_token(server_token);
         if self.conversations_by_id.contains_key(&conversation_id)
@@ -477,12 +477,12 @@ impl BlocklistAIHistoryModel {
                 for task in &agent_conversation.tasks {
                     for message in &task.messages {
                         match &message.message {
-                            Some(cute_multi_agent_api::message::Message::UserQuery(_)) => {
+                            Some(panel_multi_agent_api::message::Message::UserQuery(_)) => {
                                 has_user_query = true;
                             }
-                            Some(cute_multi_agent_api::message::Message::SystemQuery(sys)) => {
+                            Some(panel_multi_agent_api::message::Message::SystemQuery(sys)) => {
                                 if let Some(
-                                    cute_multi_agent_api::message::system_query::Type::AutoCodeDiff(_),
+                                    panel_multi_agent_api::message::system_query::Type::AutoCodeDiff(_),
                                 ) = &sys.r#type
                                 {
                                     has_autocodediff = true;
@@ -508,17 +508,17 @@ impl BlocklistAIHistoryModel {
                         task.messages
                             .iter()
                             .find_map(|msg| match &msg.message {
-                                Some(cute_multi_agent_api::message::Message::UserQuery(
+                                Some(panel_multi_agent_api::message::Message::UserQuery(
                                     user_query,
                                 )) => Some(user_query.query.clone()),
-                                Some(cute_multi_agent_api::message::Message::ToolCall(
+                                Some(panel_multi_agent_api::message::Message::ToolCall(
                                     tool_call,
                                 )) => {
                                     let Some(tool) = &tool_call.tool else {
                                         return None;
                                     };
 
-                                    if let cute_multi_agent_api::message::tool_call::Tool::ApplyFileDiffs(diff_suggestion) = tool
+                                    if let panel_multi_agent_api::message::tool_call::Tool::ApplyFileDiffs(diff_suggestion) = tool
                                     {
                                         Some(diff_suggestion.summary.clone())
                                     } else {

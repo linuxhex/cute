@@ -1,11 +1,11 @@
 use std::path::PathBuf;
 
-use cute_editor::model::CoreEditorModel;
-use cute_editor::render::model::{
+use panel_editor::model::CoreEditorModel;
+use panel_editor::render::model::{
     BlockItem, HitTestOptions, LineCount, Location, RenderLineLocation,
 };
-use cuteui::units::Pixels;
-use cuteui::{AppContext, ViewContext};
+use panelui::units::Pixels;
+use panelui::{AppContext, ViewContext};
 
 use super::{CodeReviewView, CodeReviewViewState, FILE_HEADER_HEIGHT};
 use crate::code::buffer_location::LocalOrRemotePath;

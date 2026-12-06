@@ -7,7 +7,7 @@ pub struct Folder {
     pub name: String,
     pub metadata: ObjectMetadata,
     pub permissions: ObjectPermissions,
-        pub is_cute_pack: bool,
+        pub is_panel_pack: bool,
 }
 
 #[derive(cynic::QueryFragment, Debug, Clone)]

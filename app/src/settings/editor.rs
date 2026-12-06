@@ -1,6 +1,6 @@
 use std::fmt::{Display, Formatter};
 
-use cuteui::ModelContext;
+use panelui::ModelContext;
 use enum_iterator::{all, Sequence};
 use serde::{Deserialize, Serialize};
 use settings::macros::define_settings_group;
@@ -128,8 +128,8 @@ impl TabBehavior {
     }
 }
 
-/// This enum is used to enforce options in the dropdown for selecting a separator with the Cute prompt.
-/// Note that these separators are added at the END of the Cute prompt (used in the case of same line prompt).
+/// This enum is used to enforce options in the dropdown for selecting a separator with the Panel prompt.
+/// Note that these separators are added at the END of the Panel prompt (used in the case of same line prompt).
 #[derive(
     Clone,
     Copy,
@@ -146,7 +146,7 @@ impl TabBehavior {
     description = "Trailing separator character displayed at the end of the prompt.",
     rename_all = "snake_case"
 )]
-pub enum CutePromptSeparator {
+pub enum PanelPromptSeparator {
     /// No separator for the prompt.
     #[default]
     None,
@@ -158,7 +158,7 @@ pub enum CutePromptSeparator {
     ChevronSymbol,
 }
 
-impl CutePromptSeparator {
+impl PanelPromptSeparator {
     pub fn dropdown_item_label(&self) -> &'static str {
         match self {
             Self::None => "None",

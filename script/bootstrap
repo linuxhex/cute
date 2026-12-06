@@ -2,14 +2,14 @@
 set -eo pipefail
 
 # Bootstrap dispatches to the platform-specific install scripts. Each step
-# that needs root sources `script/cute_sudo` and asks for confirmation
-# before running. Pass -y / --yes (or set CUTE_SKIP_SUDO_PROMPT=1) to skip
+# that needs root sources `script/panel_sudo` and asks for confirmation
+# before running. Pass -y / --yes (or set PANEL_SKIP_SUDO_PROMPT=1) to skip
 # the prompts in unattended environments.
 
 OS_TYPE="$(uname -s)"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")"/.. && pwd)"
 INSTALL_COMMON_SKILLS=1
-COMMON_SKILLS_TARGET="${CUTE_COMMON_SKILLS_INSTALL_TARGET:-}"
+COMMON_SKILLS_TARGET="${PANEL_COMMON_SKILLS_INSTALL_TARGET:-}"
 PLATFORM_ARGS=()
 
 cd "${REPO_ROOT}"
@@ -30,18 +30,18 @@ Options:
   --skip-common-skills     Skip installing common agent skills.
 
 Environment:
-  CUTE_SKIP_COMMON_SKILLS_INSTALL=1
+  PANEL_SKIP_COMMON_SKILLS_INSTALL=1
       Skip installing common agent skills, even when --install-common-skills is provided.
-  CUTE_COMMON_SKILLS_INSTALL_TARGET=project|global
+  PANEL_COMMON_SKILLS_INSTALL_TARGET=project|global
       Choose the install target when no explicit prompt answer is provided.
       Target prompting and duplicate checks are delegated to
-      cute-dev/common-skills/scripts/install_common_skills.
-  CUTE_COMMON_SKILLS_SCRIPTS_DIR=/path/to/common-skills/scripts
+      panel-dev/common-skills/scripts/install_common_skills.
+  PANEL_COMMON_SKILLS_SCRIPTS_DIR=/path/to/common-skills/scripts
       Override where common-skills management scripts are loaded from.
       If unset, ./script/resolve_common_skills executes the raw script from
-      cute-dev/common-skills.
-  CUTE_COMMON_SKILLS_REF=<git-ref>
-      Override the remote cute-dev/common-skills ref for raw script fallback.
+      panel-dev/common-skills.
+  PANEL_COMMON_SKILLS_REF=<git-ref>
+      Override the remote panel-dev/common-skills ref for raw script fallback.
 EOF
 }
 
@@ -63,8 +63,8 @@ print_bootstrap_preview() {
 
   if [[ "${INSTALL_COMMON_SKILLS}" -eq 0 ]]; then
     echo "  - Skip common agent skills because --skip-common-skills was provided."
-  elif [[ "${CUTE_SKIP_COMMON_SKILLS_INSTALL:-}" = "1" ]]; then
-    echo "  - Skip common agent skills because CUTE_SKIP_COMMON_SKILLS_INSTALL=1."
+  elif [[ "${PANEL_SKIP_COMMON_SKILLS_INSTALL:-}" = "1" ]]; then
+    echo "  - Skip common agent skills because PANEL_SKIP_COMMON_SKILLS_INSTALL=1."
   elif [[ "${COMMON_SKILLS_TARGET}" = "global" ]]; then
     echo "  - Install or update common agent skills in ~/.agents/skills if needed."
   elif [[ "${COMMON_SKILLS_TARGET}" = "project" ]]; then
@@ -72,7 +72,7 @@ print_bootstrap_preview() {
   else
     echo "  - Prompt for where common agent skills should be installed before installing or updating them."
   fi
-  if [[ "${INSTALL_COMMON_SKILLS}" -eq 1 && "${CUTE_SKIP_COMMON_SKILLS_INSTALL:-}" != "1" ]]; then
+  if [[ "${INSTALL_COMMON_SKILLS}" -eq 1 && "${PANEL_SKIP_COMMON_SKILLS_INSTALL:-}" != "1" ]]; then
     echo "  - Verify installed common skills match skills-lock.json."
   fi
   echo "Run ./script/bootstrap --help to see options and environment overrides."
@@ -87,7 +87,7 @@ for arg in "$@"; do
       exit 0
       ;;
     -y|--yes)
-      export CUTE_SKIP_SUDO_PROMPT=1
+      export PANEL_SKIP_SUDO_PROMPT=1
       if [[ ! "$OS_TYPE" =~ ^(MINGW64_NT|MSYS_NT) ]]; then
         PLATFORM_ARGS+=("${arg}")
       fi
@@ -115,7 +115,7 @@ done
 maybe_install_common_skills() {
   if [[ "${INSTALL_COMMON_SKILLS}" -eq 1 ]]; then
     local target_args=()
-    if [[ "${CUTE_SKIP_COMMON_SKILLS_INSTALL:-}" = "1" ]]; then
+    if [[ "${PANEL_SKIP_COMMON_SKILLS_INSTALL:-}" = "1" ]]; then
       return
     fi
     if [[ "${COMMON_SKILLS_TARGET}" = "project" || "${COMMON_SKILLS_TARGET}" = "global" ]]; then

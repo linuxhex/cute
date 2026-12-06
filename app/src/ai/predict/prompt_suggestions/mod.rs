@@ -1,7 +1,7 @@
 use std::sync::LazyLock;
 
-use cuteui::keymap::Keystroke;
-use cuteui::AppContext;
+use panelui::keymap::Keystroke;
+use panelui::AppContext;
 
 use crate::terminal::TerminalModel;
 use crate::util::bindings::keybinding_name_to_keystroke;

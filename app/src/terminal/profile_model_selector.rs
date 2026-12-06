@@ -1,17 +1,17 @@
 use std::sync::Arc;
 
 use ai::api_keys::{ApiKeyManager, ApiKeyManagerEvent};
-use cuteui::elements::{
+use panelui::elements::{
     Border, ChildAnchor, ChildView, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment,
     DropShadow, Empty, Expanded, Flex, Hoverable, MainAxisAlignment, MainAxisSize,
     MouseStateHandle, OffsetPositioning, ParentAnchor, ParentElement as _, ParentOffsetBounds,
     Percentage, PositionedElementAnchor, PositionedElementOffsetBounds, Radius, Rect, SavePosition,
     Stack, Text, DEFAULT_UI_LINE_HEIGHT_RATIO,
 };
-use cuteui::platform::Cursor;
-use cuteui::text_layout::ClipConfig;
-use cuteui::ui_components::components::UiComponent;
-use cuteui::{
+use panelui::platform::Cursor;
+use panelui::text_layout::ClipConfig;
+use panelui::ui_components::components::UiComponent;
+use panelui::{
     AppContext, Element, Entity, EntityId, ModelHandle, SingletonEntity as _, TypedActionView,
     View, ViewContext, ViewHandle,
 };
@@ -24,17 +24,17 @@ use pathfinder_geometry::vector::vec2f;
 const SIDECAR_HORIZONTAL_GAP: f32 = 8.;
 const SIDECAR_POSITION_ID: &str = "model_sidecar_panel";
 
-use cute_cli::agent::Harness;
-use cute_core::features::FeatureFlag;
-use cute_core::ui::color::{coloru_with_opacity, Opacity};
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::Fill;
+use panel_cli::agent::Harness;
+use panel_core::features::FeatureFlag;
+use panel_core::ui::color::{coloru_with_opacity, Opacity};
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::theme::Fill;
 
 use crate::ai::blocklist::prompt::PromptIconButtonTheme;
 use crate::ai::blocklist::{
     BlocklistAIController, BlocklistAIControllerEvent, BlocklistAIInputEvent, BlocklistAIInputModel,
 };
-// use crate::ai::cloud_agent_settings::CloudAgentSettings; // Cute: 已注释，清理云端 Agent 设置
+// use crate::ai::cloud_agent_settings::CloudAgentSettings; // Panel: 已注释，清理云端 Agent 设置
 use crate::ai::execution_profiles::model_menu_items::{
     available_model_menu_items, has_reasoning_variants, is_auto,
 };
@@ -87,7 +87,7 @@ const MODEL_LOCKED_FOR_FOLLOWUP_TOOLTIP: &str = "Follow-ups use the original run
 const MODEL_REQUIRES_EDIT_ACCESS_TOOLTIP: &str = "Request edit access to change model";
 const HARNESS_DEFAULT_MODEL_LABEL: &str = "default";
 
-pub fn calculate_scaled_font_size(appearance: &cute_core::ui::appearance::Appearance) -> f32 {
+pub fn calculate_scaled_font_size(appearance: &panel_core::ui::appearance::Appearance) -> f32 {
     if FeatureFlag::AgentView.is_enabled() {
         udi_font_size(appearance)
     } else {
@@ -96,7 +96,7 @@ pub fn calculate_scaled_font_size(appearance: &cute_core::ui::appearance::Appear
 }
 
 /// Calculate the maximum width for profile name text (we will clip to this width)
-pub fn calculate_max_profile_name_width(appearance: &cute_core::ui::appearance::Appearance) -> f32 {
+pub fn calculate_max_profile_name_width(appearance: &panel_core::ui::appearance::Appearance) -> f32 {
     let scaled_font_size = calculate_scaled_font_size(appearance);
     scaled_font_size * MAX_PROFILE_NAME_WIDTH_SCALE_FACTOR
 }
@@ -145,7 +145,7 @@ impl ActionButtonTheme for SelectorChipTheme {
         }
     }
 
-    fn font_properties(&self) -> Option<cuteui::fonts::Properties> {
+    fn font_properties(&self) -> Option<panelui::fonts::Properties> {
         None
     }
 }
@@ -434,7 +434,7 @@ impl ProfileModelSelector {
                     llm_preferences.hide_llm_popup(terminal_view_id);
                 } else if config.input_type.is_ai() {
                     ctx.spawn(
-                        cuteui::r#async::Timer::after(NEW_MODEL_CHOICES_POPUP_DELAY),
+                        panelui::r#async::Timer::after(NEW_MODEL_CHOICES_POPUP_DELAY),
                         |_, _, ctx| {
                             ctx.notify();
                         },
@@ -507,7 +507,7 @@ impl ProfileModelSelector {
             },
         );
 
-        // Cute: 已注释，清理云端 Agent 事件订阅
+        // Panel: 已注释，清理云端 Agent 事件订阅
         // 本地 Agent 不需要订阅云端 Agent 的 harness/model 选择事件
         // if let Some(ref ambient_model) = ambient_agent_view_model {
         //     ctx.subscribe_to_model(ambient_model, |me, _, event, ctx| {
@@ -541,7 +541,7 @@ impl ProfileModelSelector {
                 .on_click(|ctx| {
                     ctx.dispatch_typed_action(WorkspaceAction::ShowSettingsPageWithSearch {
                         search_query: "api".to_string(),
-                        section: Some(SettingsSection::CuteAgent),
+                        section: Some(SettingsSection::PanelAgent),
                     });
                 })
         });
@@ -1555,7 +1555,7 @@ impl ProfileModelSelector {
         let (vertical_padding, horizontal_padding) = self.get_padding_values(scaled_font_size);
 
         let profile_icon = Icon::Psychology
-            .to_cuteui_icon(Fill::Solid(text_color))
+            .to_panelui_icon(Fill::Solid(text_color))
             .finish();
 
         let max_label_width = calculate_max_profile_name_width(appearance);
@@ -1694,7 +1694,7 @@ impl ProfileModelSelector {
         let mut content = Flex::row().with_cross_axis_alignment(CrossAxisAlignment::Center);
         if is_lrc {
             let terminal_icon = Icon::Terminal
-                .to_cuteui_icon(Fill::Solid(text_color))
+                .to_panelui_icon(Fill::Solid(text_color))
                 .finish();
             content = content.with_child(
                 Container::new(
@@ -1715,7 +1715,7 @@ impl ProfileModelSelector {
         // (when enabled, clicking opens the inline model selector instead of a dropdown).
         if has_edit_access && !FeatureFlag::InlineMenuHeaders.is_enabled() {
             let chevron_icon = Icon::ChevronDown
-                .to_cuteui_icon(Fill::Solid(text_color))
+                .to_panelui_icon(Fill::Solid(text_color))
                 .finish();
 
             content = content.with_child(
@@ -2305,7 +2305,7 @@ impl View for ProfileModelSelector {
             crate::settings::InputSettings::as_ref(app).is_universal_developer_input_enabled(app);
 
         // The popup overflows the viewport on wasm mobile.
-        let is_wasm_mobile = cuteui::platform::is_mobile_device();
+        let is_wasm_mobile = panelui::platform::is_mobile_device();
 
         if !is_wasm_mobile
             && (is_udi_enabled

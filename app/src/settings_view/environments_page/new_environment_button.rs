@@ -1,11 +1,11 @@
-use cute_core::ui::appearance::Appearance;
-use cuteui::elements::{
+use panel_core::ui::appearance::Appearance;
+use panelui::elements::{
     Border, Container, CornerRadius, DispatchEventResult, EventHandler, Flex, MainAxisAlignment,
     MouseStateHandle, ParentElement as _, Radius, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::platform::Cursor;
-use cuteui::{
+use panelui::fonts::{Properties, Weight};
+use panelui::platform::Cursor;
+use panelui::{
     AppContext, BlurContext, Element, Entity, FocusContext, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle, WeakViewHandle,
 };
@@ -83,7 +83,7 @@ impl View for NewEnvironmentButtonView {
         let is_focused = self.is_focused(app);
 
         let trigger = {
-            cuteui::elements::Hoverable::new(self.trigger_mouse_state.clone(), move |s| {
+            panelui::elements::Hoverable::new(self.trigger_mouse_state.clone(), move |s| {
                 let is_hovered = s.is_hovered();
                 let background = if is_hovered || is_focused {
                     Some(theme.surface_3())

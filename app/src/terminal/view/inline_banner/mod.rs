@@ -6,7 +6,7 @@ mod alias_expansion;
 mod anonymous_user_ai_sign_up;
 mod notifications_discovery;
 mod notifications_error;
-mod open_in_cute;
+mod open_in_panel;
 mod passive_code_diff;
 pub(crate) mod prompt_suggestions;
 
@@ -19,19 +19,19 @@ pub use alias_expansion::*;
 pub use anonymous_user_ai_sign_up::*;
 pub use notifications_discovery::*;
 pub use notifications_error::*;
-pub use open_in_cute::*;
+pub use open_in_panel::*;
 pub use passive_code_diff::*;
 use pathfinder_color::ColorU;
 
-use cuteui::elements::{
+use panelui::elements::{
     Align, Clipped, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Flex, Icon,
     MainAxisAlignment, MainAxisSize, MouseStateHandle, ParentElement, Radius, SavePosition,
     Shrinkable, Text,
 };
-use cuteui::fonts::{FamilyId, Properties, Weight};
-use cuteui::ui_components::button::ButtonVariant;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::Element;
+use panelui::fonts::{FamilyId, Properties, Weight};
+use panelui::ui_components::button::ButtonVariant;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::Element;
 pub use shell_process_terminated::*;
 pub use ssh::*;
 pub use vim_mode::*;
@@ -171,7 +171,7 @@ fn render_inline_block_list_banner(
     let theme = appearance.theme();
     let title_font_size = appearance.ui_font_size() + 1.;
     let button_text_size = title_font_size;
-    let hover_background_fill = cuteui::elements::Fill::from(
+    let hover_background_fill = panelui::elements::Fill::from(
         theme
             .active_ui_text_color()
             .with_opacity(INLINE_BANNER_BUTTON_HOVER_OPACITY),
@@ -397,7 +397,7 @@ fn render_inline_banner_text_button(
             font_color: Some(coloru_with_opacity(button_info.text_color, text_opacity)),
             font_family_id: button_info.font.family,
             font_weight: button_info.font.weight,
-            border_color: Some(cuteui::elements::Fill::Solid(coloru_with_opacity(
+            border_color: Some(panelui::elements::Fill::Solid(coloru_with_opacity(
                 button_info.text_color,
                 text_opacity,
             ))),

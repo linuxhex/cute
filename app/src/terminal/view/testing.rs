@@ -1,5 +1,5 @@
 //! Module for test-only convenience methods on `TerminalView`.
-use cuteui::ModelHandle;
+use panelui::ModelHandle;
 
 use crate::terminal::find::TerminalFindModel;
 cfg_if::cfg_if! {
@@ -7,7 +7,7 @@ cfg_if::cfg_if! {
         use std::sync::Arc;
 
         use parking_lot::FairMutex;
-        use cuteui::{ViewContext};
+        use panelui::{ViewContext};
 
         use crate::{
             ai::blocklist::SerializedBlockListItem, pane_group::TerminalViewResources,
@@ -15,7 +15,7 @@ cfg_if::cfg_if! {
         };
         use crate::terminal::model::session::Sessions;
         use crate::terminal::model_events::ModelEventDispatcher;
-        use crate::terminal::view::CUTE_PROMPT_HEIGHT_LINES;
+        use crate::terminal::view::PANEL_PROMPT_HEIGHT_LINES;
         use crate::terminal::{SizeInfo, TerminalModel};
 
         use crate::context_chips::prompt_type::PromptType;
@@ -42,7 +42,7 @@ impl TerminalView {
         is_cloud_mode: bool,
         ctx: &mut ViewContext<Self>,
     ) -> Self {
-        use cuteui::units::{IntoPixels as _, Pixels};
+        use panelui::units::{IntoPixels as _, Pixels};
         use pathfinder_geometry::vector::vec2f;
 
         use crate::server::server_api::ServerApiProvider;
@@ -77,7 +77,7 @@ impl TerminalView {
             block_padding,
             size: size_info,
             max_block_scroll_limit,
-            cute_prompt_height_lines: CUTE_PROMPT_HEIGHT_LINES,
+            panel_prompt_height_lines: PANEL_PROMPT_HEIGHT_LINES,
         };
 
         let server_api = ServerApiProvider::new_for_test().get();

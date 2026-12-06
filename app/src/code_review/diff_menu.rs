@@ -2,19 +2,19 @@
 //! a filtered list of label-only rows with a left check slot.
 use std::cmp;
 
-use cute_core::ui::theme::Fill;
-use cute_editor::editor::NavigationKey;
-use cuteui::color::ColorU;
-use cuteui::elements::{
+use panel_core::ui::theme::Fill;
+use panel_editor::editor::NavigationKey;
+use panelui::color::ColorU;
+use panelui::elements::{
     Border, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Dismiss,
     DispatchEventResult, DropShadow, Element, Empty, EventHandler, Flex, Highlight, MainAxisSize,
     MouseInBehavior, ParentElement, Radius, ScrollStateHandle, Scrollable, ScrollableElement,
     ScrollbarWidth, Text, UniformList, UniformListState,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::keymap::FixedBinding;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::{
+use panelui::fonts::{Properties, Weight};
+use panelui::keymap::FixedBinding;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::{
     id, AppContext, Entity, FocusContext, SingletonEntity as _, TypedActionView, View, ViewContext,
     ViewHandle,
 };
@@ -331,7 +331,7 @@ impl CodeReviewDiffMenu {
 
                         let check_slot: Box<dyn Element> = if target.is_selected {
                             ConstrainedBox::new(
-                                Icon::Check.to_cuteui_icon(Fill::Solid(text_color)).finish(),
+                                Icon::Check.to_panelui_icon(Fill::Solid(text_color)).finish(),
                             )
                             .with_width(CHECK_SLOT_SIZE)
                             .with_height(CHECK_SLOT_SIZE)
@@ -412,7 +412,7 @@ impl CodeReviewDiffMenu {
             ScrollbarWidth::None,
             theme.nonactive_ui_detail().into(),
             theme.active_ui_detail().into(),
-            cuteui::elements::Fill::None,
+            panelui::elements::Fill::None,
         )
         .with_padding_end(0.)
         .with_padding_start(0.);

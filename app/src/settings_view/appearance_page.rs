@@ -5,27 +5,27 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use ::settings::{Setting, SettingSection, ToggleableSetting};
-use cute_core::ui::theme::color::internal_colors;
-use cute_util::path::user_friendly_path;
-use cuteui::elements::{
+use panel_core::ui::theme::color::internal_colors;
+use panel_util::path::user_friendly_path;
+use panelui::elements::{
     Align, Border, ChildView, Clipped, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment,
     Dismiss, Element, Empty, Fill, Flex, FormattedTextElement, Hoverable, MainAxisAlignment,
     MainAxisSize, MouseStateHandle, ParentElement, Radius, Shrinkable, Text, Wrap,
     DEFAULT_UI_LINE_HEIGHT_RATIO,
 };
-use cuteui::fonts::{FamilyId, FontInfo, Weight};
-use cuteui::keymap::{ContextPredicate, FixedBinding};
-use cuteui::platform::{Cursor, FilePickerConfiguration, GraphicsBackend, SystemTheme};
-use cuteui::rendering::ThinStrokes;
-use cuteui::ui_components::button::ButtonVariant;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::ui_components::radio_buttons::{
+use panelui::fonts::{FamilyId, FontInfo, Weight};
+use panelui::keymap::{ContextPredicate, FixedBinding};
+use panelui::platform::{Cursor, FilePickerConfiguration, GraphicsBackend, SystemTheme};
+use panelui::rendering::ThinStrokes;
+use panelui::ui_components::button::ButtonVariant;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::ui_components::radio_buttons::{
     RadioButtonItem, RadioButtonLayout, RadioButtonStateHandle,
 };
-use cuteui::ui_components::slider::SliderStateHandle;
-use cuteui::ui_components::switch::SwitchStateHandle;
-use cuteui::units::IntoPixels;
-use cuteui::{
+use panelui::ui_components::slider::SliderStateHandle;
+use panelui::ui_components::switch::SwitchStateHandle;
+use panelui::units::IntoPixels;
+use panelui::{
     id, Action, AppContext, Entity, ModelHandle, SingletonEntity, TypedActionView, UpdateModel,
     View, ViewContext, ViewHandle, WindowId,
 };
@@ -75,11 +75,11 @@ use crate::terminal::settings::{
 use crate::terminal::{
     BlockListSettings, ShowBlockDividers, ShowJumpToBottomOfBlockButton, SizeInfo,
 };
-use crate::themes::theme::{self, CuteTheme, RespectSystemTheme, SelectedSystemThemes, ThemeKind};
+use crate::themes::theme::{self, PanelTheme, RespectSystemTheme, SelectedSystemThemes, ThemeKind};
 use crate::themes::theme_chooser::ThemeChooserMode;
 use crate::ui_components::color_dot::{render_color_dot, TAB_COLOR_OPTIONS};
 use crate::ui_components::icons::Icon;
-use crate::user_config::CuteConfig;
+use crate::user_config::PanelConfig;
 use crate::util::bindings;
 use crate::view_components::action_button::{ActionButton, ButtonSize, NakedTheme};
 use crate::view_components::{Dropdown, DropdownItem, FilterableDropdown};
@@ -258,7 +258,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
         context.to_owned(),
     )]);
 
-    // Add command palette entry for toggling between Cute and Classic input modes
+    // Add command palette entry for toggling between Panel and Classic input modes
     app.register_fixed_bindings(vec![FixedBinding::empty(
         "Toggle Input Mode (Panel/Classic)".to_string(),
         builder(SettingsAction::AppearancePageToggle(
@@ -328,7 +328,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
         ),
     );
 
-    if !FeatureFlag::OpenCuteNewSettingsModes.is_enabled() {
+    if !FeatureFlag::OpenPanelNewSettingsModes.is_enabled() {
         toggle_binding_pairs.push(
             ToggleSettingActionPair::custom(
                 SettingActionPairDescriptions::new(
@@ -594,7 +594,7 @@ pub struct AppearanceSettingsPageView {
     header_toolbar_inline_editor: ViewHandle<HeaderToolbarInlineEditor>,
 
     /// The context chip renderers based on the most recently
-    /// selected Cute prompt configuration.
+    /// selected Panel prompt configuration.
     context_chips: Vec<ContextChipRenderer>,
 
     /// The information we need to render the PS1 as a grid when we're
@@ -1065,7 +1065,7 @@ impl AppearanceSettingsPageView {
             // `all_system_fonts` API doesn't exist.
             #[cfg(not(target_family = "wasm"))]
             {
-                let all_system_fonts = cuteui::fonts::Cache::handle(ctx)
+                let all_system_fonts = panelui::fonts::Cache::handle(ctx)
                     .update(ctx, |font_cache, ctx| font_cache.all_system_fonts(ctx));
                 ctx.spawn(all_system_fonts, Self::set_system_fonts);
             }
@@ -1462,7 +1462,7 @@ impl AppearanceSettingsPageView {
         let tab_settings = TabSettings::as_ref(ctx);
         let mut tab_settings_widgets: Vec<Box<dyn SettingsWidget<View = Self>>> =
             vec![Box::new(TabIndicatorWidget::default())];
-        if !FeatureFlag::OpenCuteNewSettingsModes.is_enabled() {
+        if !FeatureFlag::OpenPanelNewSettingsModes.is_enabled() {
             tab_settings_widgets.push(Box::new(CodeReviewButtonWidget::default()));
         }
         if FeatureFlag::FullScreenZenMode.is_enabled()
@@ -1634,7 +1634,7 @@ impl AppearanceSettingsPageView {
             AppIcon::Original => "Original",
             AppIcon::Starburst => "Starburst",
             AppIcon::Sticker => "Sticker",
-            AppIcon::CuteOne => "Panel 1",
+            AppIcon::PanelOne => "Panel 1",
             AppIcon::Rakazo => "Rakazo",
         }
     }
@@ -2645,7 +2645,7 @@ impl ThemeSelectWidget {
         is_selected: bool,
         app: &AppContext,
     ) -> Box<dyn Element> {
-        let theme: CuteTheme = CuteConfig::as_ref(app).theme_config().theme(&theme_kind);
+        let theme: PanelTheme = PanelConfig::as_ref(app).theme_config().theme(&theme_kind);
         let mode_ui_label = match theme_chooser_mode {
             ThemeChooserMode::SystemLight => "Light",
             ThemeChooserMode::SystemDark => "Dark",
@@ -3282,7 +3282,7 @@ impl SettingsWidget for ToolsPanelStateScopeWidget {
     type View = AppearanceSettingsPageView;
 
     fn search_terms(&self) -> &str {
-        "left tools panel open closed across tabs file tree project explorer global search cute drive conversation list"
+        "left tools panel open closed across tabs file tree project explorer global search panel drive conversation list"
     }
 
     fn render(
@@ -3335,7 +3335,7 @@ impl SettingsWidget for InputTypeWidget {
     type View = AppearanceSettingsPageView;
 
     fn search_terms(&self) -> &str {
-        "input type cute universal classic style prompt terminal ai developer mode interface shell chips ps1"
+        "input type panel universal classic style prompt terminal ai developer mode interface shell chips ps1"
     }
 
     fn render(
@@ -3424,7 +3424,7 @@ impl SettingsWidget for PromptWidget {
     type View = AppearanceSettingsPageView;
 
     fn search_terms(&self) -> &str {
-        "prompt ps1 terminal cute shell custom"
+        "prompt ps1 terminal panel shell custom"
     }
 
     fn render(

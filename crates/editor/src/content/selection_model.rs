@@ -3,7 +3,7 @@ use std::ops::Range;
 use itertools::Itertools;
 use string_offset::CharOffset;
 use vec1::{Vec1, vec1};
-use cuteui::{AppContext, Entity, ModelHandle};
+use panelui::{AppContext, Entity, ModelHandle};
 
 use crate::content::anchor::{Anchor, AnchorSide, AnchorUpdate, Anchors};
 use crate::content::buffer::{Buffer, SelectionOffsets, ToBufferPoint};
@@ -307,7 +307,7 @@ impl BufferSelectionModel {
     }
 
     /// Validate the buffer content with this selection model's anchors.
-    pub fn validate_buffer(&self, ctx: &impl cuteui::ModelAsRef) {
+    pub fn validate_buffer(&self, ctx: &impl panelui::ModelAsRef) {
         self.buffer.as_ref(ctx).validate(&self.anchors);
     }
 

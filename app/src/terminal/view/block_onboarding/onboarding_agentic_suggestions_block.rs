@@ -1,14 +1,14 @@
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::theme::color::internal_colors;
-use cuteui::elements::{
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::theme::color::internal_colors;
+use panelui::elements::{
     Border, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Flex,
     FormattedTextElement, Hoverable, MainAxisAlignment, MainAxisSize, MouseStateHandle,
     ParentElement, Radius, Text, Wrap,
 };
-use cuteui::keymap::Keystroke;
-use cuteui::platform::Cursor;
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::{
+use panelui::keymap::Keystroke;
+use panelui::platform::Cursor;
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::{
     AppContext, Element, Entity, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
     WeakViewHandle,
 };
@@ -172,7 +172,7 @@ impl OnboardingAgenticSuggestionsBlock {
                 AgenticSuggestionsContent {
                     title: "Create a Matrix-styled custom theme".to_string(),
                     description: "Make your terminal look like you entered the Matrix".to_string(),
-                    prompt: format!("First check if {matrix_save_directory} exists, and create this path if it doesn't already exist. Then create a matrix theme for my Panel terminal without a background image field, following exact YAML structure on the cute website without any extra or missing fields. Call it matrix.yaml and save it in the directory we previously created. Once you've verified that the theme is correct and ready to be applied, let me know by only saying 'The matrix theme is now available at <path>.'."),
+                    prompt: format!("First check if {matrix_save_directory} exists, and create this path if it doesn't already exist. Then create a matrix theme for my Panel terminal without a background image field, following exact YAML structure on the panel website without any extra or missing fields. Call it matrix.yaml and save it in the directory we previously created. Once you've verified that the theme is correct and ready to be applied, let me know by only saying 'The matrix theme is now available at <path>.'."),
                     chip_type: OnboardingChipType::MatrixThemePicker,
                     icon: UIIcon::Icon::PaintBrush,
                 },
@@ -436,7 +436,7 @@ impl OnboardingAgenticSuggestionsBlock {
                 self.agent_suggestions[index]
                     .0
                     .icon
-                    .to_cuteui_icon(main_text_color)
+                    .to_panelui_icon(main_text_color)
                     .finish(),
             )
             .with_height(KEYBOARD_ICON_SIZE)
@@ -518,7 +518,7 @@ impl OnboardingAgenticSuggestionsBlock {
                         // Use a more muted background for disabled state
                         theme.surface_1()
                     } else {
-                        cute_core::ui::theme::Fill::Solid(internal_colors::neutral_1(theme))
+                        panel_core::ui::theme::Fill::Solid(internal_colors::neutral_1(theme))
                     };
 
                     let mut button_content =
@@ -630,7 +630,7 @@ impl OnboardingAgenticSuggestionsBlock {
                         Container::new(
                             ConstrainedBox::new(
                                 UIIcon::Icon::Loading
-                                    .to_cuteui_icon(ai_brand_color(appearance.theme()).into())
+                                    .to_panelui_icon(ai_brand_color(appearance.theme()).into())
                                     .finish(),
                             )
                             .with_height(icon_size)

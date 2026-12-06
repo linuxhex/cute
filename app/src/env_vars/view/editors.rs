@@ -1,10 +1,10 @@
-use cute_editor::editor::NavigationKey;
-use cuteui::elements::{
+use panel_editor::editor::NavigationKey;
+use panelui::elements::{
     Align, ConstrainedBox, Container, Flex, ParentElement, SavePosition, Shrinkable, Stack,
 };
-use cuteui::fonts::FamilyId;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::{AppContext, Element, ViewContext, ViewHandle};
+use panelui::fonts::FamilyId;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::{AppContext, Element, ViewContext, ViewHandle};
 
 use crate::editor::{
     EditOrigin, EditorOptions, EditorView, Event as EditorEvent, InteractionState,

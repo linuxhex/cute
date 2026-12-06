@@ -4,24 +4,24 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use cute_core::features::FeatureFlag;
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::color::contrast::{
+use panel_core::features::FeatureFlag;
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::color::contrast::{
     foreground_color_with_minimum_contrast, MinimumAllowedContrast,
 };
-use cute_core::ui::color::{coloru_with_opacity, Opacity, Rgb};
-use cute_core::ui::theme;
-use cute_core::ui::theme::color::internal_colors;
-use cuteui::elements::{
+use panel_core::ui::color::{coloru_with_opacity, Opacity, Rgb};
+use panel_core::ui::theme;
+use panel_core::ui::theme::color::internal_colors;
+use panelui::elements::{
     ChildView, Clipped, Container, CornerRadius, CrossAxisAlignment, Fill, Flex, MainAxisAlignment,
     MainAxisSize, ParentElement, Radius, Rect, Shrinkable, SizeConstraintCondition,
     SizeConstraintSwitch,
 };
-use cuteui::ui_components::components::UiComponentStyles;
-use cuteui::ui_components::segmented_control::{
+use panelui::ui_components::components::UiComponentStyles;
+use panelui::ui_components::segmented_control::{
     RenderableOptionConfig, SegmentedControl, SegmentedControlEvent, TooltipConfig,
 };
-use cuteui::{
+use panelui::{
     AppContext, Element, Entity, EntityId, ModelHandle, SingletonEntity as _, TypedActionView,
     View, ViewAsRef, ViewContext, ViewHandle,
 };
@@ -125,23 +125,23 @@ impl AtContextMenuDisabledReason {
                 let session_type = session.session_type();
                 let has_connected_remote_server = matches!(
                     session_type,
-                    SessionType::CuteifiedRemote { host_id: Some(_) }
+                    SessionType::PanelifiedRemote { host_id: Some(_) }
                 );
                 // The @ menu requires repo metadata which is only available for:
                 // - Local sessions
-                // - CuteifiedRemote sessions with a connected remote server (host_id is Some)
+                // - PanelifiedRemote sessions with a connected remote server (host_id is Some)
                 //
                 // Block when:
                 // - Legacy SSH without a remote server upgrade
-                // - CuteifiedRemote still connecting (host_id is None)
+                // - PanelifiedRemote still connecting (host_id is None)
                 //
                 // Note: is_legacy_ssh_session() is set at bootstrap time and stays true
-                // even after the session transitions to CuteifiedRemote with a host_id.
+                // even after the session transitions to PanelifiedRemote with a host_id.
                 // So we must check has_connected_remote_server first to avoid
                 // incorrectly blocking upgraded sessions.
                 let is_ssh_without_remote_server = !has_connected_remote_server
                     && (session.is_legacy_ssh_session()
-                        || matches!(session_type, SessionType::CuteifiedRemote { host_id: None }));
+                        || matches!(session_type, SessionType::PanelifiedRemote { host_id: None }));
                 let is_subshell = session.subshell_info().is_some();
                 (is_ssh_without_remote_server, is_subshell)
             })
@@ -744,14 +744,14 @@ impl View for UniversalDeveloperInputButtonBar {
         "UniversalDeveloperInputButtonBar"
     }
 
-    fn render(&self, app: &AppContext) -> Box<dyn cuteui::Element> {
+    fn render(&self, app: &AppContext) -> Box<dyn panelui::Element> {
         let appearance = Appearance::as_ref(app);
         let theme = appearance.theme();
 
         // Helper function to create a 1px vertical divider
         let create_divider = || {
             Container::new(
-                cuteui::elements::ConstrainedBox::new(
+                panelui::elements::ConstrainedBox::new(
                     Rect::new().with_background(theme.surface_3()).finish(),
                 )
                 .with_width(1.0)
@@ -763,7 +763,7 @@ impl View for UniversalDeveloperInputButtonBar {
             .finish()
         };
 
-        let build_buttons = |model_selector_element: Box<dyn cuteui::Element>| {
+        let build_buttons = |model_selector_element: Box<dyn panelui::Element>| {
             // Create a horizontal layout with buttons arranged in a row
             let mut buttons = Flex::row()
                 .with_main_axis_size(MainAxisSize::Max)

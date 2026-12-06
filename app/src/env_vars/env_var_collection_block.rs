@@ -2,16 +2,16 @@ use std::borrow::Cow;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use cute_core::features::FeatureFlag;
-use cute_core::semantic_selection::SemanticSelection;
-use cute_core::ui::Icon;
-use cuteui::elements::{
+use panel_core::features::FeatureFlag;
+use panel_core::semantic_selection::SemanticSelection;
+use panel_core::ui::Icon;
+use panelui::elements::{
     get_rich_content_position_id, Border, Clipped, Container, CornerRadius, CrossAxisAlignment,
     Flex, FormattedTextElement, MouseStateHandle, ParentElement, Radius, SavePosition,
     SelectableArea, SelectionHandle,
 };
-use cuteui::keymap::{FixedBinding, Keystroke};
-use cuteui::{
+use panelui::keymap::{FixedBinding, Keystroke};
+use panelui::{
     AppContext, Element, Entity, EntityId, FocusContext, SingletonEntity, TypedActionView, View,
     ViewContext,
 };
@@ -118,7 +118,7 @@ pub struct EnvVarCollectionBlock {
 }
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::*;
+    use panelui::keymap::macros::*;
 
     app.register_fixed_bindings([
         FixedBinding::new(

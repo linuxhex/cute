@@ -15,11 +15,11 @@ use lsp_types::{
 #[cfg(not(target_arch = "wasm32"))]
 use simple_logger::manager::LogManager;
 #[cfg(not(target_arch = "wasm32"))]
-use cute_core::features::FeatureFlag;
-use cuteui::r#async::executor::Background;
+use panel_core::features::FeatureFlag;
+use panelui::r#async::executor::Background;
 #[cfg(not(target_arch = "wasm32"))]
-use cuteui::SingletonEntity;
-use cuteui::{Entity, ModelContext};
+use panelui::SingletonEntity;
+use panelui::{Entity, ModelContext};
 
 use crate::config::{lsp_uri_to_path, LanguageId};
 use crate::server_repo_watcher::LspRepoWatcher;

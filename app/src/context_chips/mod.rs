@@ -19,9 +19,9 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use context_chip::PromptGenerator;
-use cuteui::color::ColorU;
-use cuteui::elements::Text;
-use cuteui::fonts::{Properties, Weight};
+use panelui::color::ColorU;
+use panelui::elements::Text;
+use panelui::fonts::{Properties, Weight};
 use serde::{Deserialize, Serialize};
 use smol_str::SmolStr;
 

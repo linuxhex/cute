@@ -1,16 +1,16 @@
 //! SearchItem implementation for rewind menu items.
 //! Renders two lines: query text and code changes summary.
 
-use cute_core::ui::color::coloru_with_opacity;
-use cute_core::ui::theme::Fill;
-use cute_core::ui::Icon;
-use cuteui::elements::{
+use panel_core::ui::color::coloru_with_opacity;
+use panel_core::ui::theme::Fill;
+use panel_core::ui::Icon;
+use panelui::elements::{
     ConstrainedBox, Container, CrossAxisAlignment, Flex, Highlight, ParentElement, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::scene::{CornerRadius, Radius};
-use cuteui::text_layout::ClipConfig;
-use cuteui::{AppContext, Element, SingletonEntity};
+use panelui::fonts::{Properties, Weight};
+use panelui::scene::{CornerRadius, Radius};
+use panelui::text_layout::ClipConfig;
+use panelui::{AppContext, Element, SingletonEntity};
 use fuzzy_match::FuzzyMatchResult;
 use ordered_float::OrderedFloat;
 
@@ -93,7 +93,7 @@ impl SearchItem for RewindSearchItem {
         let color = icon_color(appearance);
 
         let icon = Container::new(
-            ConstrainedBox::new(Icon::ClockRewind.to_cuteui_icon(color).finish())
+            ConstrainedBox::new(Icon::ClockRewind.to_panelui_icon(color).finish())
                 .with_width(appearance.monospace_font_size())
                 .with_height(appearance.monospace_font_size())
                 .finish(),
@@ -135,7 +135,7 @@ impl SearchItem for RewindSearchItem {
         }
 
         // Line 2: Code changes summary
-        let secondary_text_color: cuteui::color::ColorU =
+        let secondary_text_color: panelui::color::ColorU =
             theme.sub_text_color(theme.surface_1()).into();
 
         let changes_element: Box<dyn Element> = if self.is_current {

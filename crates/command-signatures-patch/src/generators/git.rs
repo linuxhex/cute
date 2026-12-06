@@ -1,5 +1,5 @@
 use itertools::Itertools;
-use cute_completion_metadata::{
+use panel_completion_metadata::{
     Alias, CommandBuilder, CommandSignatureGenerators, Generator, GeneratorName, GeneratorResults,
     GeneratorResultsCollector, IconType, Importance, Order, Priority, Suggestion,
 };
@@ -903,7 +903,7 @@ mod tests {
         detect_refspec_prefix, post_process_branches, post_process_push_refspec_branches,
         post_process_push_refspec_tags, post_process_tags, post_process_tracked_files,
     };
-    use cute_completion_metadata::{
+    use panel_completion_metadata::{
         GeneratorResults, IconType, Importance, Order, Priority, Suggestion,
     };
 

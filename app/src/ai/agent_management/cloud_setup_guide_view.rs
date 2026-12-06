@@ -1,22 +1,22 @@
 use std::collections::HashMap;
 
-use cute_completer::signatures::CommandRegistry;
-use cute_completer::util::parse_current_commands_and_tokens;
-use cute_completer::ParsedTokensSnapshot;
-use cute_core::report_error;
-use cute_core::ui::theme::{AnsiColorIdentifier, AnsiColors};
-use cuteui::clipboard::ClipboardContent;
-use cuteui::elements::new_scrollable::{ClippedAxisConfiguration, DualAxisConfig, NewScrollable};
-use cuteui::elements::{
+use panel_completer::signatures::CommandRegistry;
+use panel_completer::util::parse_current_commands_and_tokens;
+use panel_completer::ParsedTokensSnapshot;
+use panel_core::report_error;
+use panel_core::ui::theme::{AnsiColorIdentifier, AnsiColors};
+use panelui::clipboard::ClipboardContent;
+use panelui::elements::new_scrollable::{ClippedAxisConfiguration, DualAxisConfig, NewScrollable};
+use panelui::elements::{
     Align, Border, ClippedScrollStateHandle, ConstrainedBox, Container, CornerRadius,
     CrossAxisAlignment, Element, Empty, Expanded, Flex, Highlight, HighlightedRange,
     MainAxisAlignment, MainAxisSize, MouseStateHandle, ParentElement, Radius, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::prelude::ChildView;
-use cuteui::text_layout::TextStyle;
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::{AppContext, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle};
+use panelui::fonts::{Properties, Weight};
+use panelui::prelude::ChildView;
+use panelui::text_layout::TextStyle;
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::{AppContext, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle};
 use serde::Serialize;
 use string_offset::CharCounter;
 
@@ -289,7 +289,7 @@ impl CloudSetupGuideView {
     }
 
     /// Render a description that includes a link at the end
-    /// (e.g. "Use cute's environment setup command to have an agent help you through it. LINK[Visit docs]")
+    /// (e.g. "Use panel's environment setup command to have an agent help you through it. LINK[Visit docs]")
     fn render_description_with_link(
         prefix: &'static str,
         link_text: &'static str,
@@ -618,7 +618,7 @@ impl View for CloudSetupGuideView {
             },
             theme.nonactive_ui_detail().into(),
             theme.active_ui_detail().into(),
-            cuteui::elements::Fill::None,
+            panelui::elements::Fill::None,
         )
         .finish();
 

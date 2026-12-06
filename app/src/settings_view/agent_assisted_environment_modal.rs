@@ -12,20 +12,20 @@ use ai::index::full_source_code_embedding::manager::CodebaseIndexManager;
     not(any(test, feature = "integration_tests"))
 ))]
 use ai::index::full_source_code_embedding::manager::CodebaseIndexManagerEvent;
-use cute_core::features::FeatureFlag;
-use cute_core::paths::home_relative_path;
-use cute_core::ui::theme::color::internal_colors;
-use cuteui::elements::{
+use panel_core::features::FeatureFlag;
+use panel_core::paths::home_relative_path;
+use panel_core::ui::theme::color::internal_colors;
+use panelui::elements::{
     Align, Border, ChildView, ClippedScrollStateHandle, ClippedScrollable, ConstrainedBox,
     Container, CornerRadius, CrossAxisAlignment, Dismiss, Element, Empty, Expanded, Flex,
     MainAxisSize, MouseStateHandle, ParentElement, Radius, ScrollbarWidth, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::platform::file_picker::FilePickerError;
-use cuteui::platform::FilePickerConfiguration;
-use cuteui::r#async::{SpawnedFutureHandle, Timer};
-use cuteui::ui_components::components::UiComponent;
-use cuteui::{AppContext, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle};
+use panelui::fonts::{Properties, Weight};
+use panelui::platform::file_picker::FilePickerError;
+use panelui::platform::FilePickerConfiguration;
+use panelui::r#async::{SpawnedFutureHandle, Timer};
+use panelui::ui_components::components::UiComponent;
+use panelui::{AppContext, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle};
 #[cfg(all(feature = "local_fs", not(target_family = "wasm")))]
 use git2::Repository as GitRepository;
 use pathfinder_color::ColorU;
@@ -522,7 +522,7 @@ impl AgentAssistedEnvironmentModal {
             ScrollbarWidth::Auto,
             theme.nonactive_ui_text_color().into(),
             theme.active_ui_text_color().into(),
-            cuteui::elements::Fill::None,
+            panelui::elements::Fill::None,
         )
         .with_overlayed_scrollbar()
         .with_padding_start(0.)

@@ -1,5 +1,5 @@
 mod ai_queries;
-mod cute_ai;
+mod panel_ai;
 mod env_var_collections;
 mod history;
 pub mod projects;

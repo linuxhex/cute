@@ -1,4 +1,4 @@
-use cute_server_client::cloud_object::{GenericStringObjectFormat, SerializedModel};
+use panel_server_client::cloud_object::{GenericStringObjectFormat, SerializedModel};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 

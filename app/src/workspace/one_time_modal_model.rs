@@ -1,5 +1,5 @@
-use cute_core::features::FeatureFlag;
-use cuteui::{Entity, ModelContext, SingletonEntity, WindowId};
+use panel_core::features::FeatureFlag;
+use panelui::{Entity, ModelContext, SingletonEntity, WindowId};
 use settings::Setting as _;
 
 use super::hoa_onboarding;
@@ -41,7 +41,7 @@ impl OneTimeModalModel {
             }
         });
 
-        // Cute OMJF-11111: 本地模式启动时标记云弹窗已处理，避免后续误触发
+        // Panel OMJF-11111: 本地模式启动时标记云弹窗已处理，避免后续误触发
         {
             AISettings::handle(ctx).update(ctx, |settings, ctx| {
                 let _ = settings
@@ -53,7 +53,7 @@ impl OneTimeModalModel {
             });
             GeneralSettings::handle(ctx).update(ctx, |settings, ctx| {
                 let _ = settings
-                    .did_check_to_trigger_opencute_launch_modal
+                    .did_check_to_trigger_openpanel_launch_modal
                     .set_value(true, ctx);
             });
         }
@@ -96,7 +96,7 @@ impl OneTimeModalModel {
     }
 
     fn check_and_trigger_all_modals(&mut self, _ctx: &mut ModelContext<Self>) {
-        // Cute OMJF-11111: 本地模式不展示云相关一次性弹窗
+        // Panel OMJF-11111: 本地模式不展示云相关一次性弹窗
     }
 
     fn set_hoa_onboarding_open(&mut self, is_open: bool, ctx: &mut ModelContext<Self>) -> bool {

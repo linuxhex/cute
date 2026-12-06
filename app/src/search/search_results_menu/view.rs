@@ -1,12 +1,12 @@
 use std::marker::PhantomData;
 use std::ops::Range;
 
-use cuteui::elements::{
+use panelui::elements::{
     ConstrainedBox, Container, Empty, Flex, ParentElement, SavePosition, ScrollStateHandle,
     Scrollable, ScrollableElement, ScrollbarWidth, Text, UniformList, UniformListState,
 };
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::{
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::{
     Action, AppContext, Element, Entity, ModelHandle, SingletonEntity, View, ViewContext,
     ViewHandle, WeakViewHandle,
 };
@@ -177,7 +177,7 @@ impl<T: Action + Clone> SearchResultsMenuView<T> {
                 ScrollbarWidth::Auto,
                 theme.nonactive_ui_detail().into(),
                 theme.active_ui_detail().into(),
-                cuteui::elements::Fill::None,
+                panelui::elements::Fill::None,
             )
             .with_overlayed_scrollbar()
             .finish(),

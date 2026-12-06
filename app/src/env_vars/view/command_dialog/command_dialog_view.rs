@@ -1,12 +1,12 @@
-use cute_core::ui::appearance::Appearance;
-use cute_editor::editor::NavigationKey;
-use cuteui::elements::{
+use panel_core::ui::appearance::Appearance;
+use panel_editor::editor::NavigationKey;
+use panelui::elements::{
     Border, ConstrainedBox, Container, CornerRadius, Flex, MouseStateHandle, ParentElement, Radius,
     Shrinkable,
 };
-use cuteui::ui_components::button::ButtonVariant;
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::{
+use panelui::ui_components::button::ButtonVariant;
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::{
     AppContext, Element, Entity, FocusContext, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle,
 };
@@ -198,7 +198,7 @@ impl EnvVarCommandDialog {
             .with_centered_text_label(label_text.to_owned())
             .with_style(UiComponentStyles {
                 font_size: Some(BUTTON_FONT_SIZE),
-                font_weight: Some(cuteui::fonts::Weight::Normal),
+                font_weight: Some(panelui::fonts::Weight::Normal),
                 ..Default::default()
             });
 
@@ -209,7 +209,7 @@ impl EnvVarCommandDialog {
         button
             .build()
             .on_click(move |ctx, _, _| ctx.dispatch_typed_action(action.clone()))
-            .with_cursor(cuteui::platform::Cursor::PointingHand)
+            .with_cursor(panelui::platform::Cursor::PointingHand)
             .finish()
     }
 

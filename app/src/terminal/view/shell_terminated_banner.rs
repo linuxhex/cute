@@ -1,16 +1,16 @@
 use std::borrow::Cow;
 use std::cell::RefCell;
 
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::builder::UiBuilder;
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::CuteTheme;
-use cuteui::clipboard::ClipboardContent;
-use cuteui::elements::*;
-use cuteui::text_layout::ClipConfig;
-use cuteui::ui_components::button::ButtonVariant;
-use cuteui::ui_components::components::UiComponent as _;
-use cuteui::{Entity, SingletonEntity as _, TypedActionView, View, ViewContext};
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::builder::UiBuilder;
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::theme::PanelTheme;
+use panelui::clipboard::ClipboardContent;
+use panelui::elements::*;
+use panelui::text_layout::ClipConfig;
+use panelui::ui_components::button::ButtonVariant;
+use panelui::ui_components::components::UiComponent as _;
+use panelui::{Entity, SingletonEntity as _, TypedActionView, View, ViewContext};
 
 use crate::terminal::model::terminal_model::ExitReason;
 use crate::ui_components;
@@ -152,7 +152,7 @@ impl TerminationType {
         Container::new(
             ConstrainedBox::new(
                 icon_type
-                    .to_cuteui_icon(appearance.theme().background())
+                    .to_panelui_icon(appearance.theme().background())
                     .finish(),
             )
             .with_width(ICON_SIZE)
@@ -183,8 +183,8 @@ impl TerminationType {
                 format!("{pty_spawn_error:#}").into()
             }
             TerminationType::Premature { shell_detail, .. } => format!(
-                "Something went wrong while starting {shell_detail} and Cuteifying it, causing the \
-                process to terminate. Cuteify script output is displayed here, which may point at \
+                "Something went wrong while starting {shell_detail} and Panelifying it, causing the \
+                process to terminate. Panelify script output is displayed here, which may point at \
                 a cause."
             )
             .into(),
@@ -216,7 +216,7 @@ impl TerminationType {
                         .build()
                         .on_click(|ctx, _, _| {
                             ctx.dispatch_typed_action(Action::OpenUrl(
-                                "https://github.com/cute-dev/Cute/issues/new/choose".to_string(),
+                                "https://github.com/panel-dev/panel/issues/new/choose".to_string(),
                             ));
                         })
                         .finish(),
@@ -254,7 +254,7 @@ impl TerminationType {
                         .build()
                         .on_click(|ctx, _, _| {
                             ctx.dispatch_typed_action(Action::OpenUrl(
-                                "https://github.com/cute-dev/Cute/issues/new/choose".to_string(),
+                                "https://github.com/panel-dev/panel/issues/new/choose".to_string(),
                             ));
                         })
                         .finish(),
@@ -276,7 +276,7 @@ impl TerminationType {
 
 fn inverted_color_ui_builder(appearance: &Appearance) -> UiBuilder {
     let theme = appearance.theme();
-    let theme = CuteTheme::new(
+    let theme = PanelTheme::new(
         theme.foreground(),
         theme.background().into_solid(),
         theme.background(),

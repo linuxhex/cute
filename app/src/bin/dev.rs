@@ -6,10 +6,10 @@
 mod channel_config;
 
 use anyhow::Result;
-use cute_core::channel::{Channel, ChannelState};
-use cute_core::features;
+use panel_core::channel::{Channel, ChannelState};
+use panel_core::features;
 
-// Simple wrapper around cute::run() for dev channel builds.
+// Simple wrapper around panel::run() for dev channel builds.
 fn main() -> Result<()> {
     ChannelState::set(
         ChannelState::new(Channel::Dev, channel_config::load_config!("dev"))
@@ -18,5 +18,5 @@ fn main() -> Result<()> {
             .with_additional_features(features::PREVIEW_FLAGS),
     );
 
-    cute::run()
+    panel::run()
 }

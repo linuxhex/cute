@@ -1,16 +1,16 @@
 # Agent 编排层接口契约
 
 > 状态：v1 初稿（2026-11-05，architect）
-> 范围：`cute_agent_group` crate 与其调用方之间的跨 crate 契约。
+> 范围：`panel_agent_group` crate 与其调用方之间的跨 crate 契约。
 > 性质：**描述现状**，不是目标设计。任何重构以本文档为准绳，改动须同步更新本文档。
 
 ## 1. 跨 crate 调用清单（C4 - Component 视角）
 
 | 调用方 | 被调方 | 入口 | 语义 |
 |---|---|---|---|
-| `app/src/pane_group/pane/agent_group_model.rs` | `cute_agent_group` | `AgentGroup` 全部公开方法（25 处引用） | 群状态唯一属主：持有 `AgentGroup` 实例，驱动状态机、消息流、持久化 |
-| `app/src/pane_group/pane/agent_group_view.rs` | `cute_agent_group` | 只读访问（16 处引用） | UI 投影：渲染看板/时间线，**禁止写状态** |
-| `app/src/ai/agent_sdk/agent_group_harness.rs` | `cute_agent_group` | `GroupMessage` 构造、`MessageType`、`MessageChannel`（2 处引用） | 进程边界适配：把 agent stdout 行转成 `GroupMessage` 经回调投回 model |
+| `app/src/pane_group/pane/agent_group_model.rs` | `panel_agent_group` | `AgentGroup` 全部公开方法（25 处引用） | 群状态唯一属主：持有 `AgentGroup` 实例，驱动状态机、消息流、持久化 |
+| `app/src/pane_group/pane/agent_group_view.rs` | `panel_agent_group` | 只读访问（16 处引用） | UI 投影：渲染看板/时间线，**禁止写状态** |
+| `app/src/ai/agent_sdk/agent_group_harness.rs` | `panel_agent_group` | `GroupMessage` 构造、`MessageType`、`MessageChannel`（2 处引用） | 进程边界适配：把 agent stdout 行转成 `GroupMessage` 经回调投回 model |
 | `app/src/pane_group/pane/agent_group_model.rs` | 文件系统 | `save_group_state` / `load_group_state` | 群状态持久化（JSON 文件，非 sqlite） |
 | `crates/persistence` | — | `agent_group_panes` 表 | 仅存 pane 注册（id + group_name），**不存群内容** |
 
@@ -20,7 +20,7 @@
 
 ### 2.1 `AgentStatus`（成员状态机，7 态）
 
-`crates/cute_agent_group/src/lib.rs:102`
+`crates/panel_agent_group/src/lib.rs:102`
 
 Working / Blocked / Waiting / Done / Spawning / Retiring / Failed
 

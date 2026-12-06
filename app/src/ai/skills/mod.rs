@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use cute_util::local_or_remote_path::LocalOrRemotePath;
+use panel_util::local_or_remote_path::LocalOrRemotePath;
 mod telemetry;
 pub use telemetry::SkillOpenOrigin;
 

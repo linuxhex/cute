@@ -1,5 +1,5 @@
 use chrono::DateTime;
-use cuteui::elements::{ClippedScrollStateHandle, ScrollStateHandle, UniformListState};
+use panelui::elements::{ClippedScrollStateHandle, ScrollStateHandle, UniformListState};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 

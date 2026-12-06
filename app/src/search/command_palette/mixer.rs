@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
-use cute_util::path::LineAndColumnArg;
-use cuteui::keymap::BindingId;
-use cuteui::{EntityId, WindowId};
+use panel_util::path::LineAndColumnArg;
+use panelui::keymap::BindingId;
+use panelui::{EntityId, WindowId};
 use strum_macros::IntoStaticStr;
 
 use crate::ai::agent::conversation::AIConversationId;

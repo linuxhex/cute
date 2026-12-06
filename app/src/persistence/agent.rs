@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use cute_multi_agent_api as api;
+use panel_multi_agent_api as api;
 use diesel::associations::HasTable;
 use diesel::prelude::*;
 use diesel::result::Error;

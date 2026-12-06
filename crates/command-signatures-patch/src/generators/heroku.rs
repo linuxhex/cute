@@ -1,5 +1,5 @@
 use serde_json::Result;
-use cute_completion_metadata::{
+use panel_completion_metadata::{
     CommandBuilder, CommandSignatureGenerators, Generator, GeneratorResults,
     GeneratorResultsCollector, Suggestion,
 };

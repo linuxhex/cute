@@ -3,13 +3,13 @@
 use std::ops::Range;
 use std::sync::Arc;
 
-use cuteui::color::ColorU;
-use cuteui::fonts::TextLayoutSystem;
-use cuteui::text_layout::{
+use panelui::color::ColorU;
+use panelui::fonts::TextLayoutSystem;
+use panelui::text_layout::{
     ClipConfig, LayoutCache, Line, StyleAndFont, TextAlignment, TextBorder, TextFrame, TextStyle,
 };
-use cuteui::units::{IntoPixels, Pixels};
-use cuteui::{AppContext, LayoutContext};
+use panelui::units::{IntoPixels, Pixels};
+use panelui::{AppContext, LayoutContext};
 
 use super::model::{BlockSpacing, ParagraphStyles, RenderState, RichTextStyles};
 use crate::content::text::{BufferBlockStyle, TextStylesWithMetadata};

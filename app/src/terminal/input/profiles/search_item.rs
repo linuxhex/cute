@@ -1,10 +1,10 @@
-use cute_core::ui::theme::Fill;
-use cute_core::ui::Icon;
-use cuteui::elements::{ConstrainedBox, Container, Flex, Highlight, ParentElement as _, Text};
-use cuteui::fonts::{Properties, Style, Weight};
-use cuteui::prelude::CrossAxisAlignment;
-use cuteui::text_layout::ClipConfig;
-use cuteui::{AppContext, Element, SingletonEntity as _};
+use panel_core::ui::theme::Fill;
+use panel_core::ui::Icon;
+use panelui::elements::{ConstrainedBox, Container, Flex, Highlight, ParentElement as _, Text};
+use panelui::fonts::{Properties, Style, Weight};
+use panelui::prelude::CrossAxisAlignment;
+use panelui::text_layout::ClipConfig;
+use panelui::{AppContext, Element, SingletonEntity as _};
 use fuzzy_match::FuzzyMatchResult;
 use ordered_float::OrderedFloat;
 
@@ -81,7 +81,7 @@ impl SearchItem for ProfileSearchItem {
             ProfileSearchItemKind::Profile { .. } => Icon::Psychology,
             ProfileSearchItemKind::ManageProfiles => Icon::Gear,
         }
-        .to_cuteui_icon(inline_styles::icon_color(appearance));
+        .to_panelui_icon(inline_styles::icon_color(appearance));
 
         Container::new(
             ConstrainedBox::new(icon.finish())

@@ -2,8 +2,8 @@ use crate::appearance::Appearance;
 use crate::local_storage_types::{CloudModelType, CloudObjectUpsertParams};
 use crate::persistence::ModelEvent;
 use crate::server::ids::SyncId;
-use crate::{CloudObjectTypeAndId, CuteDriveItem};
-use cute_server_client::{
+use crate::{CloudObjectTypeAndId, PanelDriveItem};
+use panel_server_client::{
     cloud_object::{GenericCloudObject, GenericServerObject, ObjectType, ServerObjectModel},
     ids::FolderId,
 };
@@ -16,15 +16,15 @@ pub struct CloudFolderModel {
     // CloudViewModel. Right now, every server folder uses CloudFolderModel, which means it
     // hardcodes a value of `false` for this property since it can't know what the local state is.
     pub is_open: bool,
-    pub is_cute_pack: bool,
+    pub is_panel_pack: bool,
 }
 
 impl CloudFolderModel {
-    pub fn new(name: &str, is_cute_pack: bool) -> Self {
+    pub fn new(name: &str, is_panel_pack: bool) -> Self {
         Self {
             name: name.to_owned(),
             is_open: false,
-            is_cute_pack,
+            is_panel_pack,
         }
     }
 }
@@ -69,16 +69,16 @@ impl CloudModelType for CloudFolderModel {
         ModelEvent::UpsertFolders(objects.into_iter().map(CloudFolder::from).collect())
     }
 
-    fn renders_in_cute_drive(&self) -> bool {
+    fn renders_in_panel_drive(&self) -> bool {
         true
     }
 
-    fn to_cute_drive_item(
+    fn to_panel_drive_item(
         &self,
         _id: SyncId,
         _appearance: &Appearance,
         _object: &GenericCloudObject<FolderId, Self>,
-    ) -> Option<Box<dyn CuteDriveItem>> {
+    ) -> Option<Box<dyn PanelDriveItem>> {
         // Folder items not implemented in stub
         None
     }

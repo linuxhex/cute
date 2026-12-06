@@ -1,21 +1,21 @@
-use cute_core::features::FeatureFlag;
-use cute_core::ui::external_product_icon::ExternalProductIcon;
-use cute_core::ui::icons::{Icon, ICON_DIMENSIONS};
-use cute_core::ui::theme::color::internal_colors;
-use cute_core::ui::theme::AnsiColorIdentifier;
-use cuteui::accessibility::ActionAccessibilityContent;
-use cuteui::elements::{
+use panel_core::features::FeatureFlag;
+use panel_core::ui::external_product_icon::ExternalProductIcon;
+use panel_core::ui::icons::{Icon, ICON_DIMENSIONS};
+use panel_core::ui::theme::color::internal_colors;
+use panel_core::ui::theme::AnsiColorIdentifier;
+use panelui::accessibility::ActionAccessibilityContent;
+use panelui::elements::{
     Border, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Expanded, Fill, Flex,
     FormattedTextElement, HighlightedHyperlink, Hoverable, MainAxisAlignment, MainAxisSize,
     MouseState, MouseStateHandle, Padding, ParentElement, Radius, Text, Wrap,
 };
-use cuteui::fonts::Weight;
-use cuteui::platform::Cursor;
-use cuteui::ui_components::button::ButtonVariant;
-use cuteui::ui_components::chip::Chip;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::ui_components::switch::SwitchStateHandle;
-use cuteui::{AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext};
+use panelui::fonts::Weight;
+use panelui::platform::Cursor;
+use panelui::ui_components::button::ButtonVariant;
+use panelui::ui_components::chip::Chip;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::ui_components::switch::SwitchStateHandle;
+use panelui::{AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext};
 use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
 use pathfinder_color::ColorU;
 
@@ -514,7 +514,7 @@ impl ServerCardView {
                 .with_child(
                     Container::new(
                         ConstrainedBox::new(
-                            chevron_icon.to_cuteui_icon(text_color.into()).finish(),
+                            chevron_icon.to_panelui_icon(text_color.into()).finish(),
                         )
                         .with_width(chevron_dimensions)
                         .with_height(chevron_dimensions)
@@ -551,7 +551,7 @@ impl ServerCardView {
                 .with_cross_axis_alignment(CrossAxisAlignment::Center)
                 .with_spacing(2.)
                 .with_child(
-                    ConstrainedBox::new(icon.to_cuteui_icon(chip_color.into()).finish())
+                    ConstrainedBox::new(icon.to_panelui_icon(chip_color.into()).finish())
                         .with_width(style::TITLE_CHIP_FONT_SIZE)
                         .with_height(style::TITLE_CHIP_FONT_SIZE)
                         .finish(),
@@ -861,7 +861,7 @@ impl ServerCardView {
         }
 
         if self.render_options.show_add_icon {
-            let add_icon = cuteui::elements::Icon::new(
+            let add_icon = panelui::elements::Icon::new(
                 Icon::Plus.into(),
                 blended_colors::text_main(appearance.theme(), appearance.theme().background()),
             );

@@ -10,17 +10,17 @@ use pathfinder_geometry::rect::RectF;
 use pathfinder_geometry::vector::{vec2f, Vector2F};
 use serde::{Deserialize, Serialize};
 
-use cute_core::context_flag::ContextFlag;
-use cute_core::user_preferences::GetUserPreferences as _;
-use cuteui::elements::{
+use panel_core::context_flag::ContextFlag;
+use panel_core::user_preferences::GetUserPreferences as _;
+use panelui::elements::{
     ChildAnchor, OffsetPositioning, ParentAnchor, ParentElement, ParentOffsetBounds, Stack,
 };
-use cuteui::keymap::{EditableBinding, FixedBinding};
-use cuteui::platform::{WindowBounds, WindowStyle};
-use cuteui::presenter::ChildView;
-use cuteui::rendering::OnGPUDeviceSelected;
-use cuteui::windowing::WindowManager;
-use cuteui::{
+use panelui::keymap::{EditableBinding, FixedBinding};
+use panelui::platform::{WindowBounds, WindowStyle};
+use panelui::presenter::ChildView;
+use panelui::rendering::OnGPUDeviceSelected;
+use panelui::windowing::WindowManager;
+use panelui::{
     id, AddWindowOptions, AppContext, DisplayId, Element, Entity, EntityId, FocusContext,
     NextNewWindowsHasThisWindowsBoundsUponClose, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle, WindowId,
@@ -36,7 +36,7 @@ use crate::appearance::Appearance;
 use crate::interval_timer::IntervalTimer;
 use crate::launch_configs::launch_config;
 use crate::linear::LinearIssueWork;
-use crate::local_storage_types::OpenCuteDriveObjectSettings;
+use crate::local_storage_types::OpenPanelDriveObjectSettings;
 use crate::pane_group::{NewTerminalOptions, PanesLayout};
 use crate::persistence::ModelEvent;
 // use crate::server::cloud_objects::update_manager::UpdateManager;
@@ -181,11 +181,11 @@ impl CreateEnvironmentArg {
                 // Accept valid URLs (e.g., https://github.com/user/repo)
                 Url::parse(repo).is_ok()
                     // Or valid POSIX portable pathnames (e.g., user/repo)
-                    || cute_util::path::is_posix_portable_pathname(repo)
+                    || panel_util::path::is_posix_portable_pathname(repo)
                     // Or absolute POSIX paths with portable components (e.g., /Users/me/repo)
                     || repo
                         .strip_prefix('/')
-                        .is_some_and(cute_util::path::is_posix_portable_pathname)
+                        .is_some_and(panel_util::path::is_posix_portable_pathname)
             })
             .join(" ");
 
@@ -270,11 +270,11 @@ pub fn init(app: &mut AppContext) {
     );
     // app.add_global_action(
     //     "root_view:open_drive_object_new_window",
-    //     open_cute_drive_object,
+    //     open_panel_drive_object,
     // );
     // app.add_action(
     //     "root_view:open_drive_object_existing_window",
-    //     RootView::open_cute_drive_object_in_existing_window,
+    //     RootView::open_panel_drive_object_in_existing_window,
     // );
 
     app.add_global_action(
@@ -696,7 +696,7 @@ fn path_if_directory(path: &Path) -> Option<&Path> {
 /// Opens a new window with the workspace configured according to `source`. Returns the
 /// newly-opened window ID and a handle to the root view in that window.
 ///
-/// This is the canonical way to open a new Cute window - all other entrypoints should delegate to
+/// This is the canonical way to open a new Panel window - all other entrypoints should delegate to
 /// it if possible.
 pub(crate) fn open_new_with_workspace_source(
     source: NewWorkspaceSource,
@@ -845,7 +845,7 @@ fn open_codex_in_new_window(_: &(), ctx: &mut AppContext) {
     let root_handle = open_new_window_get_handles(None, ctx).1;
     root_handle.update(ctx, |root_view, _ctx| {
         let AuthOnboardingState::Terminal(workspace_view_handle) = &root_view.auth_onboarding_state;
-        // Cute: Codex modal removed in local version
+        // Panel: Codex modal removed in local version
         let _ = workspace_view_handle;
     });
 }
@@ -1127,7 +1127,7 @@ fn toggle_quake_mode_window(global_resource_handles: &GlobalResourceHandles, ctx
                     background_blur_texture: *window_settings.background_blur_texture,
                     // Ignore the quake window for positioning the next window
                     anchor_new_windows_from_closed_position:
-                        cuteui::NextNewWindowsHasThisWindowsBoundsUponClose::No,
+                        panelui::NextNewWindowsHasThisWindowsBoundsUponClose::No,
                     on_gpu_driver_selected: on_gpu_driver_selected_callback(),
                     window_instance: Some(ChannelState::app_id().to_string() + "-hotkey"),
                     ..Default::default()
@@ -1192,11 +1192,11 @@ fn toggle_quake_mode_window(global_resource_handles: &GlobalResourceHandles, ctx
     };
 }
 
-/// This action will show or hide all of Cute's windows except the quake window
+/// This action will show or hide all of Panel's windows except the quake window
 ///
-/// - If Cute is active and has any windows, hide those windows.
-/// - If Cute is hidden, show all windows.
-/// - If Cute is active but has 0 normal windows, create a new window with a new session.
+/// - If Panel is active and has any windows, hide those windows.
+/// - If Panel is hidden, show all windows.
+/// - If Panel is active but has 0 normal windows, create a new window with a new session.
 fn show_or_hide_non_quake_mode_windows(_: &(), ctx: &mut AppContext) {
     let quake_window_id = get_quake_mode_state(ctx).map(|state| state.window_id);
     let non_quake_mode_window_ids = ctx
@@ -1207,7 +1207,7 @@ fn show_or_hide_non_quake_mode_windows(_: &(), ctx: &mut AppContext) {
         open_new(&(), ctx);
     }
     let windowing_model = ctx.windows();
-    // Now there is at least one window. If a Cute window is active, hide the app.
+    // Now there is at least one window. If a Panel window is active, hide the app.
     // Otherwise, show activate the app to show it in front.
     let active_window_id = windowing_model.active_window();
     match active_window_id {
@@ -1245,11 +1245,11 @@ pub enum NewWorkspaceSource {
     },
     NotebookById {
         id: SyncId,
-        settings: OpenCuteDriveObjectSettings,
+        settings: OpenPanelDriveObjectSettings,
     },
     WorkflowById {
         id: SyncId,
-        settings: OpenCuteDriveObjectSettings,
+        settings: OpenPanelDriveObjectSettings,
     },
     AgentSession {
         options: Box<NewTerminalOptions>,
@@ -1350,7 +1350,7 @@ impl RootView {
             workspace_setting,
         };
 
-        // Cute OMJF-11111: 本地模式跳过登录前引导，直接进入 workspace
+        // Panel OMJF-11111: 本地模式跳过登录前引导，直接进入 workspace
         {
             mark_local_onboarding_completed(ctx);
         }
@@ -1562,7 +1562,7 @@ impl RootView {
     }
 
     /// Insert a command that should create a subshell. If we support bootstrapping AKA
-    /// "cuteifying" its [`ShellType`], set a flag to automatically bootstrap it when the command's
+    /// "panelifying" its [`ShellType`], set a flag to automatically bootstrap it when the command's
     /// block receives the [`AfterBlockStarted`] event.
     pub fn insert_subshell_command_and_bootstrap_if_supported(
         &mut self,
@@ -1626,7 +1626,7 @@ impl RootView {
 
     /// Opens the Codex modal in an existing window.
     pub fn open_codex_in_existing_window(&mut self, _: &(), ctx: &mut ViewContext<Self>) -> bool {
-        // Cute: Codex modal removed in local version
+        // Panel: Codex modal removed in local version
         let _ = ctx;
         true
     }
@@ -1731,7 +1731,7 @@ impl View for RootView {
         stack.finish()
     }
 
-    fn keymap_context(&self, app: &AppContext) -> cuteui::keymap::Context {
+    fn keymap_context(&self, app: &AppContext) -> panelui::keymap::Context {
         let mut context = Self::default_keymap_context();
         if quake_mode_window_is_open() {
             context.set.insert(flags::QUAKE_WINDOW_OPEN_FLAG);

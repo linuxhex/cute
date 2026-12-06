@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use cuteui::Entity;
+use panelui::Entity;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use settings_value::SettingsValue;
@@ -15,7 +15,7 @@ pub enum Tip {
 pub enum TipAction {
     ThemePicker,
     SplitPane,
-    CuteAI,
+    PanelAI,
     AiCommandSearch,
     SaveNewLaunchConfig,
     CommandPalette,

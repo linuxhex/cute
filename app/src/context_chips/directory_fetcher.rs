@@ -1,9 +1,9 @@
 use std::cmp::Ordering;
 
-use cute_completer::completer::{EngineDirEntry, EngineFileType, PathCompletionContext};
-use cute_util::file_type::is_binary_file;
-use cuteui::r#async::SpawnedFutureHandle;
-use cuteui::{AppContext, Entity, ModelContext};
+use panel_completer::completer::{EngineDirEntry, EngineFileType, PathCompletionContext};
+use panel_util::file_type::is_binary_file;
+use panelui::r#async::SpawnedFutureHandle;
+use panelui::{AppContext, Entity, ModelContext};
 use typed_path::TypedPathBuf;
 
 use super::display_menu::GenericMenuItem;

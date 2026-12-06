@@ -1,4 +1,4 @@
-use cuteui::AppContext;
+use panelui::AppContext;
 
 use super::search_item::DiffSetSearchItem;
 use crate::code_review::diff_state::DiffMode;
@@ -53,6 +53,6 @@ impl SyncDataSource for DiffSetDataSource {
     }
 }
 
-impl cuteui::Entity for DiffSetDataSource {
+impl panelui::Entity for DiffSetDataSource {
     type Event = ();
 }

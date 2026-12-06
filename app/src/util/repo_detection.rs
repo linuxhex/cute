@@ -7,12 +7,12 @@
 
 use std::future::Future;
 
-use cute_core::SessionId;
-use cute_util::local_or_remote_path::LocalOrRemotePath;
-use cute_util::remote_path::RemoteNavigationResult;
+use panel_core::SessionId;
+use panel_util::local_or_remote_path::LocalOrRemotePath;
+use panel_util::remote_path::RemoteNavigationResult;
 #[cfg(not(target_family = "wasm"))]
-use cuteui::SingletonEntity;
-use cuteui::{View, ViewContext};
+use panelui::SingletonEntity;
+use panelui::{View, ViewContext};
 use futures::future::ready;
 #[cfg(not(target_family = "wasm"))]
 use futures::future::Either;

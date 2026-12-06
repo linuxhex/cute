@@ -1,1 +1,1 @@
-pub use cute_core::interval_timer::IntervalTimer;
+pub use panel_core::interval_timer::IntervalTimer;

@@ -3,11 +3,11 @@
 #[cfg(feature = "local_fs")]
 use std::path::Path;
 
-use cuteui::elements::{
+use panelui::elements::{
     Border, Container, CornerRadius, Flex, MouseStateHandle, ParentElement, Radius, Text,
 };
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::{AppContext, Element, EventContext};
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::{AppContext, Element, EventContext};
 
 use crate::appearance::Appearance;
 use crate::terminal::model::secrets::SecretLevel;
@@ -235,12 +235,12 @@ where
 /// Returns whether "Open in Panel" should be offered for the given file path.
 ///
 /// This checks:
-/// - Whether Cute is already the default editor (skip if so)
-/// - Whether this file is openable in Cute (skips binary files and directories)
-/// - Whether Cute is an OS-level default editor (skips Markdown files)
+/// - Whether Panel is already the default editor (skip if so)
+/// - Whether this file is openable in Panel (skips binary files and directories)
+/// - Whether Panel is an OS-level default editor (skips Markdown files)
 #[cfg(feature = "local_fs")]
-pub fn should_show_open_in_cute_link(path: &Path, app: &AppContext) -> bool {
-    use cuteui::SingletonEntity;
+pub fn should_show_open_in_panel_link(path: &Path, app: &AppContext) -> bool {
+    use panelui::SingletonEntity;
 
     use crate::code::view::is_binary_file;
     use crate::local_storage_types::is_markdown_file;
@@ -249,7 +249,7 @@ pub fn should_show_open_in_cute_link(path: &Path, app: &AppContext) -> bool {
 
     let settings = EditorSettings::as_ref(app);
 
-    if matches!(*settings.open_file_editor, EditorChoice::Cute) {
+    if matches!(*settings.open_file_editor, EditorChoice::Panel) {
         return false;
     }
 
@@ -257,6 +257,6 @@ pub fn should_show_open_in_cute_link(path: &Path, app: &AppContext) -> bool {
 }
 
 #[cfg(not(feature = "local_fs"))]
-pub fn should_show_open_in_cute_link(_path: &std::path::Path, _app: &AppContext) -> bool {
+pub fn should_show_open_in_panel_link(_path: &std::path::Path, _app: &AppContext) -> bool {
     false
 }

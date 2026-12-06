@@ -1,18 +1,18 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use cute_core::ui::appearance::Appearance;
-use cute_core::ui::theme::color::internal_colors;
-use cute_editor::content::buffer::InitialBufferState;
-use cute_editor::render::element::VerticalExpansionBehavior;
-use cuteui::elements::{
+use panel_core::ui::appearance::Appearance;
+use panel_core::ui::theme::color::internal_colors;
+use panel_editor::content::buffer::InitialBufferState;
+use panel_editor::render::element::VerticalExpansionBehavior;
+use panelui::elements::{
     Border, ChildAnchor, ChildView, Container, CornerRadius, CrossAxisAlignment, Flex,
     MainAxisAlignment, MainAxisSize, MouseStateHandle, OffsetPositioning, ParentAnchor,
     ParentElement, ParentOffsetBounds, Radius, Shrinkable, Stack, Text,
 };
-use cuteui::platform::Cursor;
-use cuteui::ui_components::components::UiComponent;
-use cuteui::{
+use panelui::platform::Cursor;
+use panelui::ui_components::components::UiComponent;
+use panelui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
 use pathfinder_geometry::vector::vec2f;
@@ -150,8 +150,8 @@ impl MCPServersEditPageView {
                 ctx,
             )
             .with_horizontal_scrollbar_appearance(
-                cuteui::elements::new_scrollable::ScrollableAppearance::new(
-                    cuteui::elements::ScrollbarWidth::Auto,
+                panelui::elements::new_scrollable::ScrollableAppearance::new(
+                    panelui::elements::ScrollbarWidth::Auto,
                     true,
                 ),
             );

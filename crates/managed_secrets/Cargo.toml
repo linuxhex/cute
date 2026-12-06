@@ -1,5 +1,5 @@
 [package]
-name = "cute_managed_secrets"
+name = "panel_managed_secrets"
 version = "0.1.0"
 authors.workspace = true
 publish.workspace = true
@@ -20,11 +20,11 @@ tink-core = "0.3"
 tink-proto = "0.3"
 tink-hybrid = "0.3"
 zeroize = "1.8"
-cuteui.workspace = true
-cute_core.workspace = true
-cute_graphql.workspace = true
+panelui.workspace = true
+panel_core.workspace = true
+panel_graphql.workspace = true
 vec1.workspace = true
-cute_isolation_platform.workspace = true
+panel_isolation_platform.workspace = true
 
 # Pure-Rust HPKE implementation (RFC 9180).
 hpke = { version = "0.13", default-features = false, features = ["alloc", "x25519"] }

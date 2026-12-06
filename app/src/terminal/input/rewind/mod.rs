@@ -5,7 +5,7 @@ mod data_source;
 mod search_item;
 mod view;
 
-use cuteui::keymap::Keystroke;
+use panelui::keymap::Keystroke;
 pub use data_source::SelectRewindPoint;
 pub use view::{RewindMenuEvent, RewindMenuView};
 

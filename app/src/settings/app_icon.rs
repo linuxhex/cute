@@ -1,12 +1,12 @@
-use cute_core::channel::{Channel, ChannelState};
-use cute_core::settings::macros::define_settings_group;
-use cute_core::settings::{SupportedPlatforms, SyncToCloud};
+use panel_core::channel::{Channel, ChannelState};
+use panel_core::settings::macros::define_settings_group;
+use panel_core::settings::{SupportedPlatforms, SyncToCloud};
 use enum_iterator::Sequence;
 use serde::{Deserialize, Serialize};
 
 /// The app icon to use (mac-only).
 ///
-/// IMPORTANT NOTE: If you add a new icon, you will need to update the logic in CuteDockTilePlugin.m
+/// IMPORTANT NOTE: If you add a new icon, you will need to update the logic in PanelDockTilePlugin.m
 /// to read the new icon and also add the icon to app/DockTilePlugin/Resources.
 #[derive(
     Default,
@@ -39,7 +39,7 @@ pub enum AppIcon {
     Classic3,
     #[schemars(description = "Comets")]
     Comets,
-    /// Cow icon, for Code on Cute launch.
+    /// Cow icon, for Code on Panel launch.
     #[schemars(description = "Cow")]
     Cow,
     #[schemars(description = "Glass Sky")]
@@ -64,7 +64,7 @@ pub enum AppIcon {
     Sticker,
     /// Previous default icon with solid blue background.
     #[schemars(description = "Panel 1")]
-    CuteOne,
+    PanelOne,
     /// Rakazo 风格图标（用户指定：运行 app 默认改用它）。
     #[schemars(description = "Rakazo")]
     Rakazo,
@@ -89,7 +89,7 @@ impl std::fmt::Display for AppIcon {
             AppIcon::Original => "Original",
             AppIcon::Starburst => "Starburst",
             AppIcon::Sticker => "Sticker",
-            AppIcon::CuteOne => "Panel 1",
+            AppIcon::PanelOne => "Panel 1",
             AppIcon::Rakazo => "Rakazo",
         };
         write!(f, "{value}")
@@ -116,7 +116,7 @@ impl AppIconSettings {
             AppIcon::Original => "original",
             AppIcon::Starburst => "starburst",
             AppIcon::Sticker => "sticker",
-            AppIcon::CuteOne => "blue",
+            AppIcon::PanelOne => "blue",
         }
     }
 }

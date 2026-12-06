@@ -1,5 +1,5 @@
 use bounded_vec_deque::BoundedVecDeque;
-use cuteui::{Entity, SingletonEntity};
+use panelui::{Entity, SingletonEntity};
 
 use crate::search::command_palette::mixer::ItemSummary;
 

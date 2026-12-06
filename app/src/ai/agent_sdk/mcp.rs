@@ -1,7 +1,7 @@
 use comfy_table::Cell;
-use cute_cli::mcp::MCPCommand;
-use cute_cli::GlobalOptions;
-use cuteui::{AppContext, ModelContext, SingletonEntity};
+use panel_cli::mcp::MCPCommand;
+use panel_cli::GlobalOptions;
+use panelui::{AppContext, ModelContext, SingletonEntity};
 use serde::Serialize;
 
 use crate::ai::agent_sdk::output::{self, TableFormat};
@@ -38,12 +38,12 @@ impl MCPCommandRunner {
                 global_options.output_format,
             );
 
-            ctx.terminate_app(cuteui::platform::TerminationMode::ForceTerminate, None);
+            ctx.terminate_app(panelui::platform::TerminationMode::ForceTerminate, None);
         });
     }
 }
 
-impl cuteui::Entity for MCPCommandRunner {
+impl panelui::Entity for MCPCommandRunner {
     type Event = ();
 }
 impl SingletonEntity for MCPCommandRunner {}

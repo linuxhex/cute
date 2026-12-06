@@ -1,10 +1,10 @@
-use cute_core::ui::theme::color::internal_colors;
-use cuteui::elements::{
+use panel_core::ui::theme::color::internal_colors;
+use panelui::elements::{
     ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Flex, Hoverable, Icon,
     MouseStateHandle, ParentElement, Radius, Text,
 };
-use cuteui::platform::Cursor;
-use cuteui::{Element, EventContext};
+use panelui::platform::Cursor;
+use panelui::{Element, EventContext};
 
 use crate::appearance::Appearance;
 use crate::search::QueryFilter;

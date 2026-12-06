@@ -8,8 +8,8 @@ mod imp;
 use std::path::Path;
 use std::path::PathBuf;
 
-use cute_core::ui::theme::CuteTheme;
-use cuteui::{Entity, ModelContext, SingletonEntity};
+use panel_core::ui::theme::PanelTheme;
+use panelui::{Entity, ModelContext, SingletonEntity};
 pub(crate) use imp::load_tab_configs;
 #[cfg(feature = "local_fs")]
 pub use imp::load_workflows;
@@ -18,12 +18,12 @@ use lazy_static::lazy_static;
 
 use crate::launch_configs::launch_config::LaunchConfig;
 use crate::tab_configs::{TabConfig, TabConfigError};
-use crate::themes::theme::{CuteThemeConfig, ThemeKind};
+use crate::themes::theme::{PanelThemeConfig, ThemeKind};
 use crate::workflows::workflow::Workflow;
 
 lazy_static! {
     pub static ref LAUNCH_CONFIG_COMMENT: String = format!(
-        "# Cute Launch Configuration
+        "# Panel Launch Configuration
 #
 #
 # Use this to start a certain configuration of windows, tabs, and panes.
@@ -31,7 +31,7 @@ lazy_static! {
 #
 # This file defines your launch configuration.
 # More on how to do so here:
-# https://github.com/linuxhex/cute/docs/launch-configurations
+# https://github.com/linuxhex/panel/docs/launch-configurations
 #
 # All launch configurations are stored under {}.
 # Edit them anytime!
@@ -42,16 +42,16 @@ lazy_static! {
 # windows:
 #  - tabs:
 #      - layout:
-#          cwd: /Users/cute-user/project
+#          cwd: /Users/panel-user/project
 #          commands:
 #            - exec: code .
 ",
-        cute_core::paths::home_relative_path(&crate::user_config::launch_configs_dir())
+        panel_core::paths::home_relative_path(&crate::user_config::launch_configs_dir())
     );
 }
 
 #[derive(Clone)]
-pub enum CuteConfigUpdateEvent {
+pub enum PanelConfigUpdateEvent {
     Themes,
     #[cfg_attr(not(feature = "local_fs"), expect(dead_code))]
     LocalUserWorkflows,
@@ -80,24 +80,24 @@ pub enum CuteConfigUpdateEvent {
 /// tab configs, etc.) and, on platforms where it differs, `config_local_dir()`
 /// (`settings.toml`, `keybindings.yaml`, `user_preferences.json`).
 #[derive(Default)]
-pub struct CuteConfig {
+pub struct PanelConfig {
     launch_configs: Vec<LaunchConfig>,
     tab_configs: Vec<TabConfig>,
     #[cfg_attr(target_family = "wasm", allow(dead_code))]
     tab_config_errors: Vec<TabConfigError>,
-    theme_config: CuteThemeConfig,
+    theme_config: PanelThemeConfig,
     local_user_workflows: Vec<Workflow>,
 }
 
-/// Platform-independent parts of CuteConfig.
+/// Platform-independent parts of PanelConfig.
 ///
 /// Additional platform-dependent functionality can be found in impl blocks
 /// in native.rs and wasm.rs.
-impl CuteConfig {
+impl PanelConfig {
     #[cfg(test)]
     pub fn mock(_ctx: &mut ModelContext<Self>) -> Self {
         Self {
-            theme_config: CuteThemeConfig::new(),
+            theme_config: PanelThemeConfig::new(),
             ..Default::default()
         }
     }
@@ -110,7 +110,7 @@ impl CuteConfig {
         &self.tab_configs
     }
 
-    pub fn theme_config(&self) -> &CuteThemeConfig {
+    pub fn theme_config(&self) -> &PanelThemeConfig {
         &self.theme_config
     }
 
@@ -118,7 +118,7 @@ impl CuteConfig {
         &self.local_user_workflows
     }
 
-    /// Saving the newly created launch configuration to the CuteConfig that we currently
+    /// Saving the newly created launch configuration to the PanelConfig that we currently
     /// have.
     pub fn append_launch_config(
         &mut self,
@@ -127,27 +127,27 @@ impl CuteConfig {
     ) {
         if !self.launch_configs.contains(launch_config) {
             self.launch_configs.push(launch_config.to_owned());
-            ctx.emit(CuteConfigUpdateEvent::LaunchConfigs);
+            ctx.emit(PanelConfigUpdateEvent::LaunchConfigs);
         }
     }
 
     pub fn update_theme_config(
         &mut self,
-        theme_config: CuteThemeConfig,
+        theme_config: PanelThemeConfig,
         ctx: &mut ModelContext<Self>,
     ) {
         self.theme_config = theme_config;
-        ctx.emit(CuteConfigUpdateEvent::Themes);
+        ctx.emit(PanelConfigUpdateEvent::Themes);
     }
 
     pub fn add_new_theme_to_config(
         &mut self,
         theme_name: ThemeKind,
-        theme: CuteTheme,
+        theme: PanelTheme,
         ctx: &mut ModelContext<Self>,
     ) {
         self.theme_config.add_new_theme(theme_name, theme);
-        ctx.emit(CuteConfigUpdateEvent::Themes);
+        ctx.emit(PanelConfigUpdateEvent::Themes);
     }
 
     /// Eagerly removes a tab config by its source path and emits a `TabConfigs` event.
@@ -159,19 +159,19 @@ impl CuteConfig {
         self.tab_configs
             .retain(|c| c.source_path.as_deref() != Some(path));
         if self.tab_configs.len() != before {
-            ctx.emit(CuteConfigUpdateEvent::TabConfigs);
+            ctx.emit(PanelConfigUpdateEvent::TabConfigs);
         }
     }
 }
 
 /// Returns the base directory in which all of the user's data is stored.
 fn base_dir() -> PathBuf {
-    cute_core::paths::data_dir()
+    panel_core::paths::data_dir()
 }
 
 /// Returns the path to the directory containing the user's custom themes.
 pub fn themes_dir() -> PathBuf {
-    cute_core::paths::themes_dir()
+    panel_core::paths::themes_dir()
 }
 
 /// Returns the path to the directory containing the user's custom workflows.
@@ -192,13 +192,13 @@ pub fn tab_configs_dir() -> PathBuf {
 }
 
 /// Returns the path to the directory containing the built-in default tab configs.
-/// These are shipped with Cute and user-editable (Cute does not overwrite modifications).
+/// These are shipped with Panel and user-editable (Panel does not overwrite modifications).
 #[cfg_attr(target_family = "wasm", expect(dead_code))]
 pub fn default_tab_configs_dir() -> PathBuf {
     base_dir().join("default_tab_configs")
 }
 
-/// Returns whether the path points to a tab config TOML file under one of Cute's
+/// Returns whether the path points to a tab config TOML file under one of Panel's
 /// tab config directories.
 #[cfg(feature = "local_fs")]
 pub fn is_tab_config_toml(path: &Path) -> bool {
@@ -215,7 +215,7 @@ pub fn is_tab_config_toml(path: &Path) -> bool {
         .any(|dir| path.starts_with(dir))
 }
 
-/// Ensures `~/.cute/default_tab_configs/worktree.toml` exists, creating it
+/// Ensures `~/.panel/default_tab_configs/worktree.toml` exists, creating it
 /// from the embedded template if missing. Returns the path to the file.
 #[cfg(feature = "local_fs")]
 pub(crate) fn ensure_default_worktree_config() -> PathBuf {
@@ -390,8 +390,8 @@ pub(crate) fn find_unused_worktree_config_path(dir: &Path, branch_name: &str) ->
     }
 }
 
-impl Entity for CuteConfig {
-    type Event = CuteConfigUpdateEvent;
+impl Entity for PanelConfig {
+    type Event = PanelConfigUpdateEvent;
 }
 
-impl SingletonEntity for CuteConfig {}
+impl SingletonEntity for PanelConfig {}

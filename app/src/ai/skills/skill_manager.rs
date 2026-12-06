@@ -4,12 +4,12 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use ai::skills::{parse_bundled_skill, provider_rank, ParsedSkill, SkillProvider, SkillReference};
-use cute_core::channel::ChannelState;
-use cute_core::features::FeatureFlag;
-use cute_core::ui::icons::Icon;
-use cute_core::{report_error, safe_warn};
-use cute_util::local_or_remote_path::LocalOrRemotePath;
-use cuteui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity};
+use panel_core::channel::ChannelState;
+use panel_core::features::FeatureFlag;
+use panel_core::ui::icons::Icon;
+use panel_core::{report_error, safe_warn};
+use panel_util::local_or_remote_path::LocalOrRemotePath;
+use panelui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity};
 pub use file_watchers::{extract_skill_parent_directory, SkillWatcher, SkillWatcherEvent};
 
 use super::{SkillDescriptor, SkillPathQuery};
@@ -66,7 +66,7 @@ pub struct SkillManager {
     /// Reverse lookup: skill name → set of paths with that name.
     /// This allows efficient lookup by skill name without scanning all paths.
     skills_by_name: HashMap<String, HashSet<LocalOrRemotePath>>,
-    /// Skills bundled into Cute, each with activation condition and icon.
+    /// Skills bundled into Panel, each with activation condition and icon.
     bundled_skills: HashMap<String, BundledSkill>,
     /// When true, all skills in `directory_skills` are in scope regardless of
     /// the current working directory. Set by `AgentDriver` when a cloud
@@ -457,9 +457,9 @@ impl SkillManager {
         }
     }
 
-    /// Load skill definitions bundled with Cute.
+    /// Load skill definitions bundled with Panel.
     async fn load_bundled_skills() -> HashMap<String, BundledSkill> {
-        let Some(resources_dir) = cute_core::paths::bundled_resources_dir() else {
+        let Some(resources_dir) = panel_core::paths::bundled_resources_dir() else {
             return HashMap::new();
         };
         let skills_dir = resources_dir.join("bundled").join("skills");
@@ -481,7 +481,7 @@ impl SkillManager {
 
     /// Load Figma-specific bundled skills from the `figma/` subdirectory.
     async fn load_figma_skills() -> HashMap<String, BundledSkill> {
-        let Some(resources_dir) = cute_core::paths::bundled_resources_dir() else {
+        let Some(resources_dir) = panel_core::paths::bundled_resources_dir() else {
             return HashMap::new();
         };
         let figma_skills_dir = resources_dir
@@ -582,21 +582,21 @@ async fn read_bundled_skills(skills_dir: &Path) -> HashMap<String, ParsedSkill> 
 /// Builds the context map for bundled skill variable substitution.
 ///
 /// Supported variables:
-/// - `{{cute_server_url}}` - The server root URL (e.g., `https://api.cute.dev`)
-/// - `{{cute_cli_binary_name}}` - The CLI binary name (e.g., `cute` or `cute-cli`)
-/// - `{{cute_url_scheme}}` - The URL scheme (e.g., `cute`, `cutedev`, `cutepreview`)
+/// - `{{panel_server_url}}` - The server root URL (e.g., `https://api.panel.dev`)
+/// - `{{panel_cli_binary_name}}` - The CLI binary name (e.g., `panel` or `panel-cli`)
+/// - `{{panel_url_scheme}}` - The URL scheme (e.g., `panel`, `paneldev`, `panelpreview`)
 /// - `{{settings_schema_path}}` - Path to the bundled JSON settings schema
 /// - `{{settings_file_path}}` - Path to the user's settings TOML file
 /// - `{{keybindings_file_path}}` - Path to the user's keybindings YAML file
 fn build_bundled_skill_context() -> HashMap<String, String> {
     let mut context: HashMap<String, String> = [
-        ("cute_server_url".to_owned(), String::new()),
+        ("panel_server_url".to_owned(), String::new()),
         (
-            "cute_cli_binary_name".to_owned(),
+            "panel_cli_binary_name".to_owned(),
             ChannelState::channel().cli_command_name().to_owned(),
         ),
         (
-            "cute_url_scheme".to_owned(),
+            "panel_url_scheme".to_owned(),
             ChannelState::url_scheme().to_owned(),
         ),
         (
@@ -612,7 +612,7 @@ fn build_bundled_skill_context() -> HashMap<String, String> {
     .collect();
 
     if let Some(schema_path) =
-        cute_core::paths::bundled_resources_dir().map(|dir| dir.join("settings_schema.json"))
+        panel_core::paths::bundled_resources_dir().map(|dir| dir.join("settings_schema.json"))
     {
         context.insert(
             "settings_schema_path".to_owned(),
@@ -625,11 +625,11 @@ fn build_bundled_skill_context() -> HashMap<String, String> {
 
 /// Returns the icon for a bundled skill, given its directory-based ID.
 /// Skills with a known brand (e.g. `pr-comments` → GitHub) get a
-/// branded icon; everything else falls back to the Cute logo.
+/// branded icon; everything else falls back to the Panel logo.
 fn icon_for_bundled_skill(skill_id: &str) -> Icon {
     match skill_id {
         "pr-comments" => Icon::Github,
-        _ => Icon::CuteLogoLight,
+        _ => Icon::PanelLogoLight,
     }
 }
 
@@ -646,17 +646,17 @@ fn activation_for_bundled_skill(skill_id: &str, resources_dir: &Path) -> Bundled
     }
 }
 
-/// Copy Cute bundled skills into `~/.claude/skills` so the Claude CLI can
-/// discover them natively (Claude does not load Cute's in-memory SkillManager).
+/// Copy Panel bundled skills into `~/.claude/skills` so the Claude CLI can
+/// discover them natively (Claude does not load Panel's in-memory SkillManager).
 ///
 /// Behavior:
 /// - Syncs every directory under `resources/bundled/skills/`
-/// - Overwrites same-named destinations (Cute is source of truth for bundled ids)
+/// - Overwrites same-named destinations (Panel is source of truth for bundled ids)
 /// - Never deletes user-created skills that aren't in the bundled set
 async fn sync_bundled_skills_to_claude_home() -> usize {
     use std::fs;
 
-    let Some(resources_dir) = cute_core::paths::bundled_resources_dir() else {
+    let Some(resources_dir) = panel_core::paths::bundled_resources_dir() else {
         return 0;
     };
     let src_root = resources_dir.join("bundled").join("skills");

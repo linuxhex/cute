@@ -2,7 +2,7 @@ use std::path::Path;
 
 use string_offset::ByteOffset;
 #[cfg(not(target_family = "wasm"))]
-use cute_util::standardized_path::StandardizedPath;
+use panel_util::standardized_path::StandardizedPath;
 
 mod naive;
 #[cfg(not(target_family = "wasm"))]

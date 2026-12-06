@@ -2,10 +2,10 @@ use std::cmp::Ordering;
 use std::path::PathBuf;
 
 use chrono::NaiveDateTime;
-use cute_core::ui::theme::Fill;
-use cuteui::elements::{Align, ConstrainedBox, Flex, Highlight, ParentElement, Shrinkable, Text};
-use cuteui::fonts::{Properties, Weight};
-use cuteui::{AppContext, Element, SingletonEntity};
+use panel_core::ui::theme::Fill;
+use panelui::elements::{Align, ConstrainedBox, Flex, Highlight, ParentElement, Shrinkable, Text};
+use panelui::fonts::{Properties, Weight};
+use panelui::{AppContext, Element, SingletonEntity};
 use fuzzy_match::FuzzyMatchResult;
 use ordered_float::OrderedFloat;
 

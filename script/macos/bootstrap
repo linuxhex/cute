@@ -5,7 +5,7 @@
 
 set -e
 
-. "$PWD/script/cute_sudo"
+. "$PWD/script/panel_sudo"
 
 DEVELOPER_DIR="$(xcode-select -p 2>/dev/null || true)"
 if [ -z "$DEVELOPER_DIR" ] || [ ! -x "$DEVELOPER_DIR/usr/bin/xcodebuild" ] || [ "$DEVELOPER_DIR" = "/Library/Developer/CommandLineTools" ]; then
@@ -28,7 +28,7 @@ if [ -z "$DEVELOPER_DIR" ] || [ ! -x "$DEVELOPER_DIR/usr/bin/xcodebuild" ] || [ 
     fi
     echo "Selected Xcode at $XCODE_APP"
     echo "You may be prompted for your password so bootstrap can set Xcode as the active developer directory."
-    cute_sudo xcode-select --switch "$XCODE_APP/Contents/Developer"
+    panel_sudo xcode-select --switch "$XCODE_APP/Contents/Developer"
 fi
 # Mimic actually launching XCode, which performs some necessary set-up of the
 # development environment.

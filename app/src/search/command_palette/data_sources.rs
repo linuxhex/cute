@@ -1,10 +1,10 @@
 use std::collections::HashSet;
 use std::path::PathBuf;
 
-use cute_core::context_flag::ContextFlag;
-use cute_core::features::FeatureFlag;
-use cuteui::keymap::BindingId;
-use cuteui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity};
+use panel_core::context_flag::ContextFlag;
+use panel_core::features::FeatureFlag;
+use panelui::keymap::BindingId;
+use panelui::{AppContext, Entity, ModelContext, ModelHandle, SingletonEntity};
 
 use crate::search::action::CommandBindingDataSource;
 use crate::search::binding_source::BindingSource;
@@ -177,7 +177,7 @@ impl DataSourceStore {
             }
             ItemSummary::CloudObject => {
                 // We don't yet support all cloud objects in the command palette but
-                // we have a `ViewInCuteDrive` action that supports all of them, so
+                // we have a `ViewInPanelDrive` action that supports all of them, so
                 // this is necessary to make the compiler happy.
                 None
             }

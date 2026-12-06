@@ -1,13 +1,13 @@
 use std::borrow::Cow;
 
-use cuteui::{AppContext, AssetProvider, SingletonEntity};
+use panelui::{AppContext, AssetProvider, SingletonEntity};
 use itertools::Itertools;
 use lazy_static::lazy_static;
 use memo_map::MemoMap;
 
 #[cfg(feature = "local_fs")]
 use super::{
-    cuteify::settings::{PIPENV_SUBSHELL_COMMAND_REGEX, POETRY_SUBSHELL_COMMAND_REGEX},
+    panelify::settings::{PIPENV_SUBSHELL_COMMAND_REGEX, POETRY_SUBSHELL_COMMAND_REGEX},
     model::session::{BootstrapSessionType, SessionInfo},
 };
 use crate::env_vars::{EnvVar, EnvVarExt};
@@ -37,7 +37,7 @@ pub fn is_container_subshell(session_info: &SessionInfo) -> bool {
     })
 }
 
-/// Returns `true` if Cute should use an RC-file based bootstrap (e.g. dump the bootstrap script to
+/// Returns `true` if Panel should use an RC-file based bootstrap (e.g. dump the bootstrap script to
 /// a temp file and `source` it) for a newly spawned session with the given `shell_type`, and
 /// associated `session_type` and `subshell_initialization_info`.
 ///
@@ -97,7 +97,7 @@ pub fn should_use_rc_file_bootstrap_method(
                     && shell_type == ShellType::Zsh)
                 || is_msys2
         }
-        BootstrapSessionType::CuteifiedRemote => false,
+        BootstrapSessionType::PanelifiedRemote => false,
     }
 }
 
@@ -231,7 +231,7 @@ pub fn init_subshell_command(
         Some(shell_type) => {
             let subshell_script =
                 init_subshell_script_for_shell(shell_type, &crate::ASSETS, vars, ctx);
-            format!(r#" [ -z $CUTE_BOOTSTRAPPED ] && eval '{subshell_script}'"#)
+            format!(r#" [ -z $PANEL_BOOTSTRAPPED ] && eval '{subshell_script}'"#)
         }
         None => init_subshell_script_for_unknown_shell(&crate::ASSETS),
     }
@@ -253,7 +253,7 @@ fn init_subshell_script_for_shell(
 
     // Prepend environment variable settings to the script
     let env_setup_script = format!(
-        "export CUTE_HONOR_PS1={}; {}",
+        "export PANEL_HONOR_PS1={}; {}",
         honor_ps1_env_var_value,
         env_vars
             .iter()

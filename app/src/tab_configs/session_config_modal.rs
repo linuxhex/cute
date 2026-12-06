@@ -1,15 +1,15 @@
 use std::path::PathBuf;
 
-use cuteui::elements::{
+use panelui::elements::{
     ChildAnchor, ChildView, ConstrainedBox, Container, CrossAxisAlignment, Flex,
     FormattedTextElement, MouseStateHandle, OffsetPositioning, ParentAnchor, ParentElement,
     ParentOffsetBounds, Stack,
 };
-use cuteui::fonts::Weight;
-use cuteui::keymap::macros::id;
-use cuteui::keymap::{FixedBinding, Keystroke};
-use cuteui::platform::file_picker::FilePickerConfiguration;
-use cuteui::{
+use panelui::fonts::Weight;
+use panelui::keymap::macros::id;
+use panelui::keymap::{FixedBinding, Keystroke};
+use panelui::platform::file_picker::FilePickerConfiguration;
+use panelui::{
     AppContext, Element, Entity, FocusContext, SingletonEntity, TypedActionView, View, ViewContext,
     ViewHandle,
 };
@@ -23,7 +23,7 @@ use crate::view_components::action_button::{
     ActionButton, ButtonSize, KeystrokeSource, NakedTheme, PrimaryTheme,
 };
 
-pub fn init(app: &mut cuteui::AppContext) {
+pub fn init(app: &mut panelui::AppContext) {
     app.register_fixed_bindings([FixedBinding::new(
         "enter",
         SessionConfigModalAction::Submit,
@@ -37,7 +37,7 @@ const SECTION_GAP: f32 = 16.;
 pub enum SessionConfigModalAction {
     SelectSessionType(usize),
     OpenDirectoryPicker,
-    DirectorySelected(Result<String, cuteui::platform::file_picker::FilePickerError>),
+    DirectorySelected(Result<String, panelui::platform::file_picker::FilePickerError>),
     ToggleWorktree,
     ToggleAutogenerateWorktreeBranchName,
     Submit,
@@ -86,7 +86,7 @@ impl SessionConfigModal {
         });
 
         let submit_button = ctx.add_view(|ctx| {
-            ActionButton::new("Get Cuteing", PrimaryTheme)
+            ActionButton::new("Get Paneling", PrimaryTheme)
                 .with_full_width(true)
                 .with_keybinding(
                     KeystrokeSource::Fixed(Keystroke::parse("enter").unwrap_or_default()),

@@ -13,7 +13,7 @@
 - ✅ Hover 效果和交互反馈
 
 ### 2. 数据加载 (100%)
-- ✅ 从 `~/.local/share/cute/agent_groups/*.json` 加载
+- ✅ 从 `~/.local/share/panel/agent_groups/*.json` 加载
 - ✅ 按最后活跃时间排序
 - ✅ 解析群基本信息
 

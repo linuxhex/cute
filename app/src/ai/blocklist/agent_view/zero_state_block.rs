@@ -3,17 +3,17 @@ use std::cmp::Reverse;
 use std::path::Path;
 use std::sync::Arc;
 
-use cute_core::features::FeatureFlag;
-use cute_core::ui::Icon;
-use cuteui::elements::{
+use panel_core::features::FeatureFlag;
+use panel_core::ui::Icon;
+use panelui::elements::{
     Container, CornerRadius, CrossAxisAlignment, Flex, FormattedTextElement, HighlightedHyperlink,
     MainAxisSize, MouseStateHandle, ParentElement, Radius, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::keymap::Keystroke;
-use cuteui::prelude::{ConstrainedBox, Cursor, Empty, Hoverable, SavePosition};
-use cuteui::scene::Border;
-use cuteui::{
+use panelui::fonts::{Properties, Weight};
+use panelui::keymap::Keystroke;
+use panelui::prelude::{ConstrainedBox, Cursor, Empty, Hoverable, SavePosition};
+use panelui::scene::Border;
+use panelui::{
     AppContext, Element, Entity, ModelHandle, SingletonEntity, TypedActionView, View, ViewContext,
 };
 use itertools::Itertools as _;
@@ -314,7 +314,7 @@ fn format_session_location(session: &Session, working_directory: Option<&str>) -
     let hostname = session.hostname();
     match session_type {
         SessionType::Local => Some(display_path),
-        SessionType::CuteifiedRemote { .. } => Some(format!("{user}@{hostname}:{display_path}")),
+        SessionType::PanelifiedRemote { .. } => Some(format!("{user}@{hostname}:{display_path}")),
     }
 }
 
@@ -462,7 +462,7 @@ fn current_working_directory_for_zero_state(terminal_model: &TerminalModel) -> O
                     .is_some_and(|pending_session_info| {
                         matches!(
                             pending_session_info.session_type,
-                            BootstrapSessionType::CuteifiedRemote
+                            BootstrapSessionType::PanelifiedRemote
                         )
                     });
             (!terminal_model.block_list().is_bootstrapped() && !is_bootstrapping_remote_shell)
@@ -505,7 +505,7 @@ fn render_title_and_description(props: HeaderProps, app: &AppContext) -> Vec<Box
         .with_child(
             Container::new(
                 ConstrainedBox::new(
-                    icon.to_cuteui_icon(
+                    icon.to_panelui_icon(
                         theme
                             .main_text_color(theme.background())
                             .into_solid()
@@ -931,7 +931,7 @@ pub fn render_ambient_credits_banner(credits: i32, app: &AppContext) -> Box<dyn 
 }
 
 mod styles {
-    use cute_core::ui::appearance::Appearance;
+    use panel_core::ui::appearance::Appearance;
 
     pub const CONTAINER_VERTICAL_PADDING: f32 = 16.;
     pub const TITLE_MARGIN_BOTTOM: f32 = 8.;

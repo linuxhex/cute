@@ -1,12 +1,12 @@
-use cute_core::features::FeatureFlag;
-use cuteui::elements::{
+use panel_core::features::FeatureFlag;
+use panelui::elements::{
     ChildAnchor, ChildView, ConstrainedBox, Container, CrossAxisAlignment, Dismiss, Flex,
     Hoverable, MainAxisAlignment, MainAxisSize, MouseStateHandle, OffsetPositioning, ParentAnchor,
     ParentElement, ParentOffsetBounds, Shrinkable, Stack, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::{AppContext, Element, SingletonEntity, ViewHandle};
+use panelui::fonts::{Properties, Weight};
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::{AppContext, Element, SingletonEntity, ViewHandle};
 use pathfinder_geometry::vector::vec2f;
 use thousands::Separable;
 use uuid::Uuid;
@@ -172,7 +172,7 @@ fn render_info_section(
     let alert_icon = Container::new(
         ConstrainedBox::new(
             Icon::AlertCircle
-                .to_cuteui_icon(
+                .to_panelui_icon(
                     appearance
                         .theme()
                         .sub_text_color(appearance.theme().surface_2()),
@@ -209,7 +209,7 @@ fn render_permission_row<T: DropdownItemAction>(
 ) -> Box<dyn Element> {
     let icon_elem = Container::new(
         ConstrainedBox::new(
-            icon.to_cuteui_icon(appearance.theme().active_ui_text_color())
+            icon.to_panelui_icon(appearance.theme().active_ui_text_color())
                 .finish(),
         )
         .with_width(16.)
@@ -432,7 +432,7 @@ pub fn render_permissions_section(
     appearance: &Appearance,
     view: &ExecutionProfileEditorView,
     profile_data: &AIExecutionProfile,
-    app: &cuteui::AppContext,
+    app: &panelui::AppContext,
 ) -> Box<dyn Element> {
     let ai_settings = AISettings::as_ref(app);
     let mut column = Flex::column().with_children([
@@ -703,7 +703,7 @@ fn render_directory_allowlist_section(
     view: &ExecutionProfileEditorView,
     profile_data: &AIExecutionProfile,
     appearance: &Appearance,
-    app: &cuteui::AppContext,
+    app: &panelui::AppContext,
 ) -> Box<dyn Element> {
     let ai_settings = AISettings::as_ref(app);
     let is_editable = ai_settings.is_directory_allowlist_editable(app);
@@ -728,7 +728,7 @@ fn render_command_allowlist_section(
     view: &ExecutionProfileEditorView,
     profile_data: &AIExecutionProfile,
     appearance: &Appearance,
-    app: &cuteui::AppContext,
+    app: &panelui::AppContext,
 ) -> Box<dyn Element> {
     let ai_settings = AISettings::as_ref(app);
     let is_editable = ai_settings.is_command_allowlist_editable(app);
@@ -754,7 +754,7 @@ fn render_command_denylist_section(
     view: &ExecutionProfileEditorView,
     profile_data: &AIExecutionProfile,
     appearance: &Appearance,
-    app: &cuteui::AppContext,
+    app: &panelui::AppContext,
 ) -> Box<dyn Element> {
     use crate::ai::blocklist::BlocklistAIPermissions;
 
@@ -821,7 +821,7 @@ fn display_mcp_name(uuid: &Uuid, app: &AppContext) -> String {
 fn render_mcp_allowlist_section(
     view: &ExecutionProfileEditorView,
     profile_data: &AIExecutionProfile,
-    app: &cuteui::AppContext,
+    app: &panelui::AppContext,
     appearance: &Appearance,
 ) -> Box<dyn Element> {
     let ai_settings = AISettings::as_ref(app);
@@ -847,7 +847,7 @@ fn render_mcp_allowlist_section(
 fn render_mcp_denylist_section(
     view: &ExecutionProfileEditorView,
     profile_data: &AIExecutionProfile,
-    app: &cuteui::AppContext,
+    app: &panelui::AppContext,
     appearance: &Appearance,
 ) -> Box<dyn Element> {
     let ai_settings = AISettings::as_ref(app);
@@ -878,7 +878,7 @@ pub fn render_plan_auto_sync_toggle(
     let icon_elem = Container::new(
         ConstrainedBox::new(
             Icon::Compass
-                .to_cuteui_icon(appearance.theme().active_ui_text_color())
+                .to_panelui_icon(appearance.theme().active_ui_text_color())
                 .finish(),
         )
         .with_width(icon_size)
@@ -910,7 +910,7 @@ pub fn render_plan_auto_sync_toggle(
     )
     .finish();
 
-    let current_value = profile_data.autosync_plans_to_cute_drive;
+    let current_value = profile_data.autosync_plans_to_panel_drive;
     let switch = appearance
         .ui_builder()
         .switch(view.plan_auto_sync_switch.clone())
@@ -952,7 +952,7 @@ pub fn render_web_search_toggle(
     let icon_elem = Container::new(
         ConstrainedBox::new(
             Icon::Globe
-                .to_cuteui_icon(appearance.theme().active_ui_text_color())
+                .to_panelui_icon(appearance.theme().active_ui_text_color())
                 .finish(),
         )
         .with_width(icon_size)

@@ -10,7 +10,7 @@ pub mod session_config_rendering;
 pub mod tab_config;
 pub mod telemetry;
 
-use cute_core::ui::theme::Fill;
+use panel_core::ui::theme::Fill;
 pub use new_worktree_modal::{NewWorktreeModal, NewWorktreeModalEvent};
 pub use params_modal::{TabConfigParamsModal, TabConfigParamsModalEvent};
 #[cfg(feature = "local_fs")]

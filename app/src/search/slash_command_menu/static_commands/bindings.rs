@@ -1,4 +1,4 @@
-use cuteui::keymap::{BindingDescription, PerPlatformKeystroke};
+use panelui::keymap::{BindingDescription, PerPlatformKeystroke};
 
 use super::StaticCommand;
 

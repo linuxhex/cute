@@ -1,26 +1,26 @@
 use std::path::Path;
 
-use cuteui::ModelContext;
+use panelui::ModelContext;
 
 use crate::launch_configs::launch_config::LaunchConfig;
 use crate::tab_configs::{TabConfig, TabConfigError};
-use crate::themes::theme::CuteThemeConfig;
+use crate::themes::theme::PanelThemeConfig;
 use crate::workflows::workflow::Workflow;
 
-impl super::CuteConfig {
+impl super::PanelConfig {
     pub fn new(_ctx: &mut ModelContext<Self>) -> Self {
         Self {
             launch_configs: Default::default(),
             tab_configs: Default::default(),
             tab_config_errors: Default::default(),
-            theme_config: CuteThemeConfig::new(),
+            theme_config: PanelThemeConfig::new(),
             local_user_workflows: Default::default(),
         }
     }
 }
 
 /// Loads all themes relative to the `workflow_path`.
-pub fn load_theme_configs(_theme_path: &Path) -> CuteThemeConfig {
+pub fn load_theme_configs(_theme_path: &Path) -> PanelThemeConfig {
     // There's no local filesystem for wasm, so we'll never be able to retrieve
     // themes from any path.
     Default::default()

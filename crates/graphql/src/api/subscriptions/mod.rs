@@ -1,4 +1,4 @@
-pub mod get_cute_drive_updates;
+pub mod get_panel_drive_updates;
 
 use std::collections::HashMap;
 

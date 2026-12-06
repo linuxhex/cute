@@ -3,8 +3,8 @@ use std::ffi::OsStr;
 
 use byte_unit::Byte;
 use chrono::{DateTime, Local, Utc};
-use cute_core::channel::ChannelState;
-use cuteui::{App, AppContext, Entity, ModelContext, SingletonEntity};
+use panel_core::channel::ChannelState;
+use panelui::{App, AppContext, Entity, ModelContext, SingletonEntity};
 use itertools::Itertools as _;
 use num_traits::Zero;
 use ordered_float::OrderedFloat;
@@ -127,7 +127,7 @@ impl SystemInfo {
     fn schedule_refresh(ctx: &mut ModelContext<Self>) {
         ctx.spawn(
             async {
-                cuteui::r#async::Timer::after(REFRESH_INTERVAL).await;
+                panelui::r#async::Timer::after(REFRESH_INTERVAL).await;
             },
             |me, _, ctx| {
                 me.refresh(ctx);

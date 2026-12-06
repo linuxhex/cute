@@ -2,9 +2,9 @@ use std::{collections::HashMap, sync::Arc};
 
 use ai::index::full_source_code_embedding::manager::CodebaseIndexManager;
 use chrono::Local;
-use cute_core::features::FeatureFlag;
-use cute_graphql::generic_string_object::GenericStringObjectFormat as GraphQLFormat;
-use cuteui::{AppContext, SingletonEntity};
+use panel_core::features::FeatureFlag;
+use panel_graphql::generic_string_object::GenericStringObjectFormat as GraphQLFormat;
+use panelui::{AppContext, SingletonEntity};
 use lazy_static::lazy_static;
 use regex::Regex;
 
@@ -32,7 +32,7 @@ lazy_static! {
     // Regex to match <block:[block_id]> patterns
     pub static ref BLOCK_CONTEXT_ATTACHMENT_REGEX: Regex = Regex::new(r"<block:([^>]+)>")
         .expect("Block context attachment regex should be parsed");
-    // Regex to match cute drive objects inserted via at-context. Ex: <notebook:[workflow_id]>
+    // Regex to match panel drive objects inserted via at-context. Ex: <notebook:[workflow_id]>
     pub static ref DRIVE_OBJECT_ATTACHMENT_REGEX: Regex = Regex::new(r"<(workflow|notebook|plan|rule):([^>]+)>")
         .expect("Drive object attachment regex should be parsed");
     // Regex to match <change:filename:line_start-line_end> patterns

@@ -2,7 +2,7 @@
 param(
     [switch]$Help,
     [switch]$InstallCommonSkills,
-    [string]$CommonSkillsTarget = $env:CUTE_COMMON_SKILLS_INSTALL_TARGET
+    [string]$CommonSkillsTarget = $env:PANEL_COMMON_SKILLS_INSTALL_TARGET
 )
 
 $ErrorActionPreference = 'Stop'
@@ -19,15 +19,15 @@ function Show-Usage {
     Write-Output '  -CommonSkillsTarget   Install into project .agents/skills or global ~/.agents/skills.'
     Write-Output ''
     Write-Output 'Environment:'
-    Write-Output '  CUTE_SKIP_COMMON_SKILLS_INSTALL=1'
+    Write-Output '  PANEL_SKIP_COMMON_SKILLS_INSTALL=1'
     Write-Output '      Skip installing common agent skills.'
-    Write-Output '  CUTE_COMMON_SKILLS_INSTALL_TARGET=project|global'
+    Write-Output '  PANEL_COMMON_SKILLS_INSTALL_TARGET=project|global'
     Write-Output '      Choose the install target when -CommonSkillsTarget is omitted.'
-    Write-Output '      Target prompting and duplicate checks are delegated to cute-dev/common-skills/scripts/install_common_skills.'
-    Write-Output '  CUTE_COMMON_SKILLS_SCRIPTS_DIR=/path/to/common-skills/scripts'
+    Write-Output '      Target prompting and duplicate checks are delegated to panel-dev/common-skills/scripts/install_common_skills.'
+    Write-Output '  PANEL_COMMON_SKILLS_SCRIPTS_DIR=/path/to/common-skills/scripts'
     Write-Output '      Override where common-skills management scripts are loaded from.'
-    Write-Output '  CUTE_COMMON_SKILLS_REF=<git-ref>'
-    Write-Output '      Override the remote cute-dev/common-skills ref used when fetching scripts.'
+    Write-Output '  PANEL_COMMON_SKILLS_REF=<git-ref>'
+    Write-Output '      Override the remote panel-dev/common-skills ref used when fetching scripts.'
 }
 
 function ConvertTo-CommonSkillsTarget {
@@ -51,8 +51,8 @@ function Show-BootstrapPreview {
 
     if (-not $InstallCommonSkills) {
         Write-Output '  - Skip common agent skills unless -InstallCommonSkills is provided.'
-    } elseif ($env:CUTE_SKIP_COMMON_SKILLS_INSTALL -eq '1') {
-        Write-Output '  - Skip common agent skills because CUTE_SKIP_COMMON_SKILLS_INSTALL=1.'
+    } elseif ($env:PANEL_SKIP_COMMON_SKILLS_INSTALL -eq '1') {
+        Write-Output '  - Skip common agent skills because PANEL_SKIP_COMMON_SKILLS_INSTALL=1.'
     } elseif ($script:ResolvedCommonSkillsTarget -eq 'global') {
         Write-Output '  - Install or update common agent skills in ~/.agents/skills if needed.'
     } elseif ($script:ResolvedCommonSkillsTarget -eq 'project') {
@@ -91,20 +91,20 @@ $env:PATH = "$gitBinDir;$env:PATH"
 function Resolve-CommonSkillsScript {
     param([string]$ScriptName)
 
-    if ($env:CUTE_COMMON_SKILLS_SCRIPTS_DIR) {
-        $scriptPath = Join-Path $env:CUTE_COMMON_SKILLS_SCRIPTS_DIR $ScriptName
+    if ($env:PANEL_COMMON_SKILLS_SCRIPTS_DIR) {
+        $scriptPath = Join-Path $env:PANEL_COMMON_SKILLS_SCRIPTS_DIR $ScriptName
         if (Test-Path -PathType Leaf $scriptPath) { return $scriptPath }
-        throw "Could not find $ScriptName in CUTE_COMMON_SKILLS_SCRIPTS_DIR=$env:CUTE_COMMON_SKILLS_SCRIPTS_DIR."
+        throw "Could not find $ScriptName in PANEL_COMMON_SKILLS_SCRIPTS_DIR=$env:PANEL_COMMON_SKILLS_SCRIPTS_DIR."
     }
 
-    $commonSkillsRef = if ($env:CUTE_COMMON_SKILLS_REF) { $env:CUTE_COMMON_SKILLS_REF } else { 'main' }
-    $rawBaseUrl = if ($env:CUTE_COMMON_SKILLS_RAW_BASE_URL) {
-        $env:CUTE_COMMON_SKILLS_RAW_BASE_URL.TrimEnd('/')
+    $commonSkillsRef = if ($env:PANEL_COMMON_SKILLS_REF) { $env:PANEL_COMMON_SKILLS_REF } else { 'main' }
+    $rawBaseUrl = if ($env:PANEL_COMMON_SKILLS_RAW_BASE_URL) {
+        $env:PANEL_COMMON_SKILLS_RAW_BASE_URL.TrimEnd('/')
     } else {
-        "https://raw.githubusercontent.com/cute-dev/common-skills/$commonSkillsRef/scripts"
+        "https://raw.githubusercontent.com/panel-dev/common-skills/$commonSkillsRef/scripts"
     }
     $rawUrl = "$rawBaseUrl/$ScriptName"
-    $scriptPath = Join-Path $env:TEMP "cute-$ScriptName"
+    $scriptPath = Join-Path $env:TEMP "panel-$ScriptName"
 
     Invoke-WebRequest -Uri $rawUrl -OutFile $scriptPath
     return $scriptPath

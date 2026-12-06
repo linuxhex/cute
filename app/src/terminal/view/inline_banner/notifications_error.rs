@@ -1,6 +1,6 @@
-use cuteui::elements::MouseStateHandle;
-use cuteui::notification::NotificationSendError;
-use cuteui::Element;
+use panelui::elements::MouseStateHandle;
+use panelui::notification::NotificationSendError;
+use panelui::Element;
 use serde::Serialize;
 
 use super::{

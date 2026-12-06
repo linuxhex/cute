@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
-use cute_core::features::FeatureFlag;
-use cute_editor::render::model::LineCount;
-use cuteui::{Entity, ModelContext};
+use panel_core::features::FeatureFlag;
+use panel_editor::render::model::LineCount;
+use panelui::{Entity, ModelContext};
 
 use super::{
     AttachedReviewComment, AttachedReviewCommentTarget, CommentId, PendingImportedReviewComment,

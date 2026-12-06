@@ -1,4 +1,4 @@
-use cuteui::{AppContext, ViewContext};
+use panelui::{AppContext, ViewContext};
 
 use crate::ai::{
     agent::{

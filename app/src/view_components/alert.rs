@@ -1,10 +1,10 @@
-use cute_core::ui::theme::color::internal_colors;
-use cuteui::elements::{
+use panel_core::ui::theme::color::internal_colors;
+use panelui::elements::{
     Border, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Flex, Icon, MainAxisSize,
     ParentElement, Radius, Shrinkable,
 };
-use cuteui::ui_components::components::{UiComponent, UiComponentStyles};
-use cuteui::Element;
+use panelui::ui_components::components::{UiComponent, UiComponentStyles};
+use panelui::Element;
 use pathfinder_color::ColorU;
 
 use crate::appearance::Appearance;

@@ -1,4 +1,4 @@
-# Cute 更新日志 - Bot 集成与闪退修复
+# Panel 更新日志 - Bot 集成与闪退修复
 
 ## 🎉 主要更新
 
@@ -21,7 +21,7 @@
 
 ### 2. 🤖 Telegram Bot 功能集成
 
-参考 [OpenClaw](https://github.com/openclaw/openclaw) 等开源项目,为 cute 集成了完整的群组 bot 能力。
+参考 [OpenClaw](https://github.com/openclaw/openclaw) 等开源项目,为 panel 集成了完整的群组 bot 能力。
 
 #### 核心功能
 
@@ -64,7 +64,7 @@
 
 ```
 ┌─────────────────────────────────────────────┐
-│              Cute Application               │
+│              Panel Application               │
 ├─────────────────────────────────────────────┤
 │  ┌───────────┐  ┌──────────┐  ┌──────────┐ │
 │  │ Terminal  │  │   AI     │  │   Code   │ │
@@ -127,13 +127,13 @@ Bot: 🤖 [Coder Agent]
 ```
 [开发群组]
 
-开发者 A: "@cute 帮我 review 这个 PR #123"
+开发者 A: "@panel 帮我 review 这个 PR #123"
 Bot: 🤖 [Reviewer Agent] 正在分析 PR #123...
      发现 2 个安全问题:
      1. SQL 注入风险 (line 45)
      2. 未处理的异常 (line 78)
 
-开发者 B: "@cute 修复这些问题"
+开发者 B: "@panel 修复这些问题"
 Bot: 🤖 [Coder Agent] 已生成修复方案...
      [提交 PR #124]
 ```

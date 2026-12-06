@@ -1,12 +1,12 @@
 use std::path::PathBuf;
 
-use cute_core::features::FeatureFlag;
-use cuteui::elements::{
+use panel_core::features::FeatureFlag;
+use panelui::elements::{
     ConstrainedBox, Container, CrossAxisAlignment, Flex, MainAxisAlignment, MainAxisSize,
     ParentElement, Shrinkable, Text, Wrap,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::{
+use panelui::fonts::{Properties, Weight};
+use panelui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
 use uuid::Uuid;
@@ -379,10 +379,10 @@ impl View for ExecutionProfileView {
         )
         .with_background(appearance.theme().surface_2())
         .with_border(
-            cuteui::elements::Border::new(1.).with_border_fill(appearance.theme().outline()),
+            panelui::elements::Border::new(1.).with_border_fill(appearance.theme().outline()),
         )
-        .with_corner_radius(cuteui::elements::CornerRadius::with_all(
-            cuteui::elements::Radius::Pixels(4.),
+        .with_corner_radius(panelui::elements::CornerRadius::with_all(
+            panelui::elements::Radius::Pixels(4.),
         ))
         .with_horizontal_padding(16.)
         .with_vertical_padding(12.)
@@ -438,11 +438,11 @@ where
                         )
                         .with_background(appearance.theme().surface_2())
                         .with_border(
-                            cuteui::elements::Border::all(1.)
+                            panelui::elements::Border::all(1.)
                                 .with_border_fill(appearance.theme().outline()),
                         )
-                        .with_corner_radius(cuteui::elements::CornerRadius::with_all(
-                            cuteui::elements::Radius::Pixels(3.),
+                        .with_corner_radius(panelui::elements::CornerRadius::with_all(
+                            panelui::elements::Radius::Pixels(3.),
                         ))
                         .with_horizontal_padding(6.)
                         .with_vertical_padding(2.)
@@ -469,7 +469,7 @@ fn render_allowlist_denylist_row(
             .with_child(
                 Container::new(
                     ConstrainedBox::new(
-                        icon.to_cuteui_icon(if is_ai_enabled {
+                        icon.to_panelui_icon(if is_ai_enabled {
                             appearance
                                 .theme()
                                 .sub_text_color(appearance.theme().surface_1())
@@ -507,7 +507,7 @@ fn render_allowlist_denylist_row(
             .finish(),
     )
     .with_margin_left(8.)
-    .with_border(cuteui::elements::Border::left(1.).with_border_fill(appearance.theme().outline()))
+    .with_border(panelui::elements::Border::left(1.).with_border_fill(appearance.theme().outline()))
     .with_padding_left(8.)
     .finish()
 }
@@ -572,7 +572,7 @@ fn render_model_line_with_icon(
             .with_child(
                 Container::new(
                     ConstrainedBox::new(
-                        icon.to_cuteui_icon(if is_ai_enabled {
+                        icon.to_panelui_icon(if is_ai_enabled {
                             appearance
                                 .theme()
                                 .sub_text_color(appearance.theme().surface_1())
@@ -633,7 +633,7 @@ fn render_permission_line_with_icon(
         .with_child(
             Container::new(
                 ConstrainedBox::new(
-                    icon.to_cuteui_icon(if is_ai_enabled {
+                    icon.to_panelui_icon(if is_ai_enabled {
                         appearance
                             .theme()
                             .sub_text_color(appearance.theme().surface_1())

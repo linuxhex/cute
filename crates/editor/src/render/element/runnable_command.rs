@@ -1,6 +1,6 @@
-use cuteui::elements::{Border, CornerRadius, Empty, Radius};
-use cuteui::geometry::vector::vec2f;
-use cuteui::{AppContext, Element, SizeConstraint};
+use panelui::elements::{Border, CornerRadius, Empty, Radius};
+use panelui::geometry::vector::vec2f;
+use panelui::{AppContext, Element, SizeConstraint};
 
 use super::{RenderContext, RenderableBlock};
 use crate::editor::RunnableCommandModel;
@@ -42,7 +42,7 @@ impl RenderableBlock for RenderableRunnableCommand {
         &self.viewport_item
     }
 
-    fn layout(&mut self, _model: &RenderState, ctx: &mut cuteui::LayoutContext, app: &AppContext) {
+    fn layout(&mut self, _model: &RenderState, ctx: &mut panelui::LayoutContext, app: &AppContext) {
         self.footer.layout(
             SizeConstraint::strict(vec2f(
                 self.viewport_item.content_size.x(),
@@ -81,7 +81,7 @@ impl RenderableBlock for RenderableRunnableCommand {
 
         // Place the button at a higher z-index for event handling. See the comment on
         // `RichTextElement::content_z_index` for context.
-        ctx.paint.scene.start_layer(cuteui::ClipBounds::ActiveLayer);
+        ctx.paint.scene.start_layer(panelui::ClipBounds::ActiveLayer);
 
         // Position the block footer right below the content area, flush with its right-hand edge.
         // This gives the footer some padding relative to the visible area with a background.
@@ -96,15 +96,15 @@ impl RenderableBlock for RenderableRunnableCommand {
         ctx.paint.scene.stop_layer();
     }
 
-    fn after_layout(&mut self, ctx: &mut cuteui::AfterLayoutContext, app: &cuteui::AppContext) {
+    fn after_layout(&mut self, ctx: &mut panelui::AfterLayoutContext, app: &panelui::AppContext) {
         self.footer.after_layout(ctx, app);
     }
 
     fn dispatch_event(
         &mut self,
         _model: &crate::render::model::RenderState,
-        event: &cuteui::event::DispatchedEvent,
-        ctx: &mut cuteui::EventContext,
+        event: &panelui::event::DispatchedEvent,
+        ctx: &mut panelui::EventContext,
         app: &AppContext,
     ) -> bool {
         self.footer.dispatch_event(event, ctx, app)

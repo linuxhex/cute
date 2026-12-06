@@ -1146,13 +1146,13 @@ mod tests {
             hidden: false,
         };
 
-        let cute_suggestion = Vec::<crate::Suggestion>::from(fig_suggestion);
+        let panel_suggestion = Vec::<crate::Suggestion>::from(fig_suggestion);
 
-        assert_eq!(cute_suggestion.first().unwrap().priority, Priority::Default);
+        assert_eq!(panel_suggestion.first().unwrap().priority, Priority::Default);
     }
 
     #[test]
-    fn test_fig_suggestion_into_cute_suggestions() {
+    fn test_fig_suggestion_into_panel_suggestions() {
         let description = Some("hdd".into());
         let priority = Priority::Global(Importance::Less(Order(42)));
         let fig_suggestion = Suggestion {
@@ -1165,7 +1165,7 @@ mod tests {
             hidden: false,
         };
 
-        let cute_suggestions = vec![
+        let panel_suggestions = vec![
             crate::Suggestion {
                 exact_string: "first".into(),
                 display_name: Some("Suggestion Display Name".into()),
@@ -1186,7 +1186,7 @@ mod tests {
 
         assert_eq!(
             Vec::<crate::Suggestion>::from(fig_suggestion),
-            cute_suggestions
+            panel_suggestions
         );
     }
 }

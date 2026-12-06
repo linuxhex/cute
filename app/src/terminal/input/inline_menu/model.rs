@@ -1,8 +1,8 @@
 //! Generic model for tracking the selected item in an inline menu.
 use std::collections::HashSet;
 
-use cuteui::elements::MouseStateHandle;
-use cuteui::{Entity, ModelContext};
+use panelui::elements::MouseStateHandle;
+use panelui::{Entity, ModelContext};
 
 use crate::search::data_source::QueryFilter;
 use crate::terminal::input::inline_menu::view::InlineMenuAction;

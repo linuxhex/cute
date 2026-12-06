@@ -7,7 +7,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tempfile::NamedTempFile;
-use cute_core::safe_debug;
+use panel_core::safe_debug;
 
 use crate::client::TaskIdentityToken;
 
@@ -44,7 +44,7 @@ pub struct GcpFederationConfig {
 pub struct GcpCredentials {
     /// Temporary file holding the GCP credentials configuration file.
     config_file: NamedTempFile,
-    /// Temporary file where Cute OIDC tokens are cached.
+    /// Temporary file where Panel OIDC tokens are cached.
     output_file: NamedTempFile,
 }
 

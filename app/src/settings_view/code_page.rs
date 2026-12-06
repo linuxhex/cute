@@ -9,23 +9,23 @@ use ai::index::full_source_code_embedding::manager::{
 use ai::index::full_source_code_embedding::SyncProgress;
 use ai::project_context::model::{ProjectContextModel, ProjectContextModelEvent};
 use ai::workspace::WorkspaceMetadata;
-use cute_core::features::FeatureFlag;
-use cute_core::report_if_error;
-use cute_core::settings::ToggleableSetting as _;
-use cute_core::ui::theme::{AnsiColorIdentifier, Fill as ThemeFill};
-use cute_util::path::user_friendly_path;
-use cuteui::elements::{
+use panel_core::features::FeatureFlag;
+use panel_core::report_if_error;
+use panel_core::settings::ToggleableSetting as _;
+use panel_core::ui::theme::{AnsiColorIdentifier, Fill as ThemeFill};
+use panel_util::path::user_friendly_path;
+use panelui::elements::{
     ChildView, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Element, Empty,
     Expanded, Fill, Flex, MainAxisAlignment, MainAxisSize, MouseStateHandle, ParentElement, Radius,
     Shrinkable,
 };
-use cuteui::fonts::Weight;
-use cuteui::keymap::ContextPredicate;
-use cuteui::platform::{Cursor, FilePickerConfiguration};
-use cuteui::ui_components::button::ButtonVariant;
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::ui_components::switch::{SwitchStateHandle, TooltipConfig};
-use cuteui::{
+use panelui::fonts::Weight;
+use panelui::keymap::ContextPredicate;
+use panelui::platform::{Cursor, FilePickerConfiguration};
+use panelui::ui_components::button::ButtonVariant;
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::ui_components::switch::{SwitchStateHandle, TooltipConfig};
+use panelui::{
     id, Action, AppContext, Entity, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle,
 };
@@ -69,7 +69,7 @@ const CODE_FEATURE_NAME: &str = "Code";
 const INITIALIZATION_SETTINGS_HEADER: &str = "Initialization Settings";
 const CODEBASE_INDEXING_LABEL: &str = "Codebase indexing";
 const CODEBASE_INDEX_DESCRIPTION: &str = "Panel can automatically index code repositories as you navigate them, helping agents quickly understand context and provide solutions. Code is never stored on the server. If a codebase is unable to be indexed, Panel can still navigate your codebase and gain insights via grep and find tool calling.";
-const CUTE_INDEXING_IGNORE_DESCRIPTION: &str = "To exclude specific files or directories from indexing, add them to the .cuteindexingignore file in your repository directory. These files will still be accessible to AI features, but they won't be included in codebase embeddings.";
+const PANEL_INDEXING_IGNORE_DESCRIPTION: &str = "To exclude specific files or directories from indexing, add them to the .panelindexingignore file in your repository directory. These files will still be accessible to AI features, but they won't be included in codebase embeddings.";
 const AUTO_INDEX_FEATURE_NAME: &str = "Index new folders by default";
 const AUTO_INDEX_DESCRIPTION: &str = "When set to true, Panel will automatically index code repositories as you navigate them - helping agents quickly understand context and provide targeted solutions.";
 const INDEXING_DISABLED_GLOBAL_AI_TEXT: &str =
@@ -289,7 +289,7 @@ impl CodeSettingsPageView {
 
         #[cfg(feature = "local_fs")]
         let external_editor_view;
-        let page = if FeatureFlag::OpenCuteNewSettingsModes.is_enabled() {
+        let page = if FeatureFlag::OpenPanelNewSettingsModes.is_enabled() {
             #[cfg(feature = "local_fs")]
             {
                 external_editor_view = Some(ctx.add_typed_action_view(ExternalEditorView::new));
@@ -406,7 +406,7 @@ impl CodeSettingsPageView {
     /// Builds the full categorized page with all Code widgets.
     /// Used for the default/legacy view and when resetting to all-widgets mode for search.
     fn build_full_page(ctx: &mut ViewContext<Self>) -> PageType<Self> {
-        if FeatureFlag::OpenCuteNewSettingsModes.is_enabled() {
+        if FeatureFlag::OpenPanelNewSettingsModes.is_enabled() {
             let manual_add_directory_button = ctx.add_typed_action_view(|_| {
                 ActionButton::new("Index new folder", SecondaryTheme)
                     .with_icon(Icon::FindAll)
@@ -775,7 +775,7 @@ pub fn init_actions_from_parent_view<T: Action + Clone>(
         );
     }
 
-    if FeatureFlag::OpenCuteNewSettingsModes.is_enabled() {
+    if FeatureFlag::OpenPanelNewSettingsModes.is_enabled() {
         ToggleSettingActionPair::add_toggle_setting_action_pairs_as_bindings(
             vec![
                 ToggleSettingActionPair::new(
@@ -865,7 +865,7 @@ impl SettingsWidget for CodePageWidget {
         ));
         content.add_child(self.render_settings_subtext(
             global_ai_enabled,
-            CUTE_INDEXING_IGNORE_DESCRIPTION,
+            PANEL_INDEXING_IGNORE_DESCRIPTION,
             appearance,
         ));
 
@@ -1312,15 +1312,15 @@ impl CodePageWidget {
                     ..Default::default()
                 })
                 .with_text_and_icon_label(
-                    cuteui::ui_components::button::TextAndIcon::new(
-                        cuteui::ui_components::button::TextAndIconAlignment::IconFirst,
+                    panelui::ui_components::button::TextAndIcon::new(
+                        panelui::ui_components::button::TextAndIconAlignment::IconFirst,
                         "Open project rules",
-                        cuteui::elements::Icon::new(
+                        panelui::elements::Icon::new(
                             "bundled/svg/file-code-02.svg",
                             theme.foreground(),
                         ),
-                        cuteui::elements::MainAxisSize::Min,
-                        cuteui::elements::MainAxisAlignment::Center,
+                        panelui::elements::MainAxisSize::Min,
+                        panelui::elements::MainAxisAlignment::Center,
                         pathfinder_geometry::vector::vec2f(14., 14.),
                     )
                     .with_inner_padding(4.),
@@ -1580,7 +1580,7 @@ impl CodePageWidget {
                 Container::new(
                     ConstrainedBox::new(
                         status_icon
-                            .to_cuteui_icon(ThemeFill::Solid(presentation.color))
+                            .to_panelui_icon(ThemeFill::Solid(presentation.color))
                             .finish(),
                     )
                     .with_width(STATUS_ICON_SIZE)
@@ -1864,7 +1864,7 @@ impl CodePageWidget {
         &self,
         workspace_path: &Path,
         server_type: LSPServerType,
-        server_model: Option<&cuteui::ModelHandle<LspServerModel>>,
+        server_model: Option<&panelui::ModelHandle<LspServerModel>>,
         is_enabled: bool,
         mouse_states: LspServerRowMouseStates,
         appearance: &Appearance,
@@ -2053,9 +2053,9 @@ impl CodePageWidget {
     /// Gets the status color and text for an LSP server.
     fn get_lsp_status_info(
         &self,
-        server_model: Option<&cuteui::ModelHandle<LspServerModel>>,
+        server_model: Option<&panelui::ModelHandle<LspServerModel>>,
         app: &AppContext,
-        theme: &cute_core::ui::theme::CuteTheme,
+        theme: &panel_core::ui::theme::PanelTheme,
     ) -> (ColorU, &'static str) {
         match server_model {
             Some(model) => {
@@ -2306,7 +2306,7 @@ impl SettingsPageMeta for CodeSettingsPageView {
 
     fn should_render(&self, _ctx: &AppContext) -> bool {
         FeatureFlag::FullSourceCodeEmbedding.is_enabled()
-            || FeatureFlag::OpenCuteNewSettingsModes.is_enabled()
+            || FeatureFlag::OpenPanelNewSettingsModes.is_enabled()
     }
 
     fn on_page_selected(&mut self, _: bool, _ctx: &mut ViewContext<Self>) {

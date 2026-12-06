@@ -4,13 +4,13 @@ use std::path::{Path, PathBuf};
 use ai::index::full_source_code_embedding::manager::{
     CodebaseIndexManager, CodebaseIndexManagerEvent,
 };
-use cute_util::path::user_friendly_path;
-use cuteui::elements::{
+use panel_util::path::user_friendly_path;
+use panelui::elements::{
     Border, ChildView, ConstrainedBox, Container, CrossAxisAlignment, Flex, Hoverable,
     MainAxisSize, MouseStateHandle, ParentElement, Text,
 };
-use cuteui::platform::Cursor;
-use cuteui::{
+use panelui::platform::Cursor;
+use panelui::{
     AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext, ViewHandle,
 };
 use settings::Setting;

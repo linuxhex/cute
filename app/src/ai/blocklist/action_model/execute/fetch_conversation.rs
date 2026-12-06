@@ -1,5 +1,5 @@
 use ai::agent::action_result::FetchConversationResult;
-use cuteui::{Entity, ModelContext, SingletonEntity};
+use panelui::{Entity, ModelContext, SingletonEntity};
 use futures::future::BoxFuture;
 use futures::FutureExt;
 
@@ -76,7 +76,7 @@ fn materialize_conversation(
         ));
     };
 
-    let tasks: Vec<cute_multi_agent_api::Task> = conversation
+    let tasks: Vec<panel_multi_agent_api::Task> = conversation
         .all_tasks()
         .filter_map(|task| task.source().cloned())
         .collect();

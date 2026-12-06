@@ -1,11 +1,11 @@
-use cuteui::elements::{
+use panelui::elements::{
     Align, Border, ConstrainedBox, Container, CornerRadius, Flex, Highlight, ParentElement, Radius,
     Shrinkable, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::ui_components::text::Span;
-use cuteui::Element;
+use panelui::fonts::{Properties, Weight};
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::ui_components::text::Span;
+use panelui::Element;
 
 use crate::appearance::Appearance;
 use crate::launch_configs::launch_config::LaunchConfig;

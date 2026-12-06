@@ -14,9 +14,9 @@ use ai::agent::action_result::{
 };
 use ai::skills::{ParsedSkill, SkillPathOrigin};
 use chrono::{DateTime, Local, TimeZone};
-use cute_core::command::ExitCode;
-use cute_multi_agent_api as api;
-use cute_multi_agent_api::ask_user_question_result::answer_item::Answer as AskUserQuestionAnswer;
+use panel_core::command::ExitCode;
+use panel_multi_agent_api as api;
+use panel_multi_agent_api::ask_user_question_result::answer_item::Answer as AskUserQuestionAnswer;
 use persistence::model::AgentConversationData;
 
 use crate::ai::agent::api::convert_from::{
@@ -45,7 +45,7 @@ use crate::ai::agent::{
 use crate::ai::block_context::BlockContext;
 use crate::ai::document::ai_document_model::{AIDocumentId, AIDocumentVersion};
 use crate::ai::llms::LLMId;
-use crate::ai_assistant::execution_context::{CuteAiExecutionContext, CuteAiOsContext};
+use crate::ai_assistant::execution_context::{PanelAiExecutionContext, PanelAiOsContext};
 use crate::terminal::model::block::BlockId;
 use crate::terminal::model::terminal_model::BlockIndex;
 
@@ -199,8 +199,8 @@ pub(crate) fn convert_input_context(context: Option<&api::InputContext>) -> Arc<
     // Convert operating system and shell to execution environment
     if let (Some(os), Some(shell)) = (&context.operating_system, &context.shell) {
         result.push(AIAgentContext::ExecutionEnvironment(
-            CuteAiExecutionContext {
-                os: CuteAiOsContext {
+            PanelAiExecutionContext {
+                os: PanelAiOsContext {
                     category: if os.platform.is_empty() {
                         None
                     } else {
@@ -583,7 +583,7 @@ pub(crate) fn convert_tool_call_result_to_input(
     tool_call_map: &HashMap<String, &api::message::ToolCall>,
     document_versions: &mut HashMap<AIDocumentId, AIDocumentVersion>,
 ) -> Option<AIAgentInput> {
-    use cute_multi_agent_api::message::tool_call_result::Result as ToolCallResultType;
+    use panel_multi_agent_api::message::tool_call_result::Result as ToolCallResultType;
 
     let tool_call_id = tool_call_result.tool_call_id.clone();
     let context = convert_input_context(tool_call_result.context.as_ref());
@@ -1522,7 +1522,7 @@ pub(crate) fn convert_tool_call_result_to_input(
         }
         Some(ToolCallResultType::AskUserQuestion(result)) => {
             let ask_result = match &result.result {
-                Some(cute_multi_agent_api::ask_user_question_result::Result::Success(success)) => {
+                Some(panel_multi_agent_api::ask_user_question_result::Result::Success(success)) => {
                     AskUserQuestionResult::Success {
                         answers: success
                             .answers
@@ -1544,7 +1544,7 @@ pub(crate) fn convert_tool_call_result_to_input(
                             .collect(),
                     }
                 }
-                Some(cute_multi_agent_api::ask_user_question_result::Result::Error(err)) => {
+                Some(panel_multi_agent_api::ask_user_question_result::Result::Error(err)) => {
                     AskUserQuestionResult::Error(err.message.clone())
                 }
                 None => AskUserQuestionResult::Cancelled,

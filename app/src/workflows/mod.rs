@@ -1,6 +1,6 @@
 pub use crate::local_storage_types::models::{CloudWorkflow, CloudWorkflowModel, WorkflowId};
-use cute_core::context_flag::ContextFlag;
-use cuteui::{AppContext, SingletonEntity};
+use panel_core::context_flag::ContextFlag;
+use panelui::{AppContext, SingletonEntity};
 pub use manager::WorkflowOpenSource;
 use serde::{Deserialize, Serialize};
 
@@ -23,14 +23,14 @@ pub use categories::{CategoriesView, CategoriesViewEvent, WorkflowsViewAction};
 use crate::appearance::Appearance;
 use crate::local_storage_types::model::view::CloudViewModel;
 use crate::local_storage_types::{CloudModelType, CloudObjectUpsertParams, ObjectType};
-// use crate::local_storage_types::items::workflow::CuteDriveWorkflow;
+// use crate::local_storage_types::items::workflow::PanelDriveWorkflow;
 use crate::local_storage_types::CloudObjectTypeAndId;
-use crate::local_storage_types::CuteDriveItem;
+use crate::local_storage_types::PanelDriveItem;
 use crate::local_storage_types::{NotebookId, NotebookLocation};
 use crate::persistence::ModelEvent;
 use crate::server::ids::{ServerId, SyncId};
 // use crate::server::server_api::object::ObjectClient; // Removed: dead code stub
-use crate::local_storage_types::CuteDriveWorkflow;
+use crate::local_storage_types::PanelDriveWorkflow;
 
 pub fn init(app: &mut AppContext) {
     categories::init(app);
@@ -46,24 +46,24 @@ pub enum WorkflowSource {
         team_uid: ServerId,
     },
     PersonalCloud,
-    CuteAI,
+    PanelAI,
     Notebook {
         notebook_id: Option<NotebookId>,
         team_uid: Option<ServerId>,
         location: NotebookLocation,
     },
 
-    /// A hardcoded workflow type that allows Cute to surface features as Workflows (e.g.
+    /// A hardcoded workflow type that allows Panel to surface features as Workflows (e.g.
     /// a command to see our network log)
     App,
 }
 
 #[derive(Copy, Clone, Debug, Deserialize, Serialize, Eq, PartialEq, Hash, PartialOrd)]
 pub enum WorkflowSelectionSource {
-    CuteDrive,
+    PanelDrive,
     CommandPalette,
     UniversalSearch,
-    CuteAI,
+    PanelAI,
     Notebook,
     SlashMenu,
     UpArrowHistory,
@@ -132,7 +132,7 @@ impl WorkflowViewMode {
 pub enum AIWorkflowOrigin {
     CommandSearch,
     AgentMode,
-    LegacyCuteAI,
+    LegacyPanelAI,
 }
 
 /// Wrapper type for a workflow that may be saved locally or using cloud sync.
@@ -142,7 +142,7 @@ pub enum WorkflowType {
     Local(Workflow),
     /// Saved workflows from personal or team collections, saved using cloud-sync.
     Cloud(Box<CloudWorkflow>),
-    /// Ephemeral/transient workflows created from Cute AI output
+    /// Ephemeral/transient workflows created from Panel AI output
     AIGenerated {
         workflow: Workflow,
         origin: AIWorkflowOrigin,
@@ -247,17 +247,17 @@ impl CloudModelType for CloudWorkflowModel {
     // Removed: send_create_request and send_update_request overrides
     // (ObjectClient was deleted; trait defaults return "cloud sync has been removed" errors)
 
-    fn renders_in_cute_drive(&self) -> bool {
+    fn renders_in_panel_drive(&self) -> bool {
         true
     }
 
-    fn to_cute_drive_item(
+    fn to_panel_drive_item(
         &self,
         id: SyncId,
         _appearance: &Appearance,
         workflow: &CloudWorkflow,
-    ) -> Option<Box<dyn CuteDriveItem>> {
-        Some(Box::new(CuteDriveWorkflow::new(
+    ) -> Option<Box<dyn PanelDriveItem>> {
+        Some(Box::new(PanelDriveWorkflow::new(
             self.cloud_object_type_and_id(id),
             workflow.clone(),
             workflow.model().data.is_agent_mode_workflow(),

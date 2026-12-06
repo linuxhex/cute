@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
-use cute_core::features::FeatureFlag;
-use cute_core::settings::Setting;
-use cuteui::{Entity, ModelContext, SingletonEntity};
+use panel_core::features::FeatureFlag;
+use panel_core::settings::Setting;
+use panelui::{Entity, ModelContext, SingletonEntity};
 
 use crate::auth::auth_state::AuthState;
 use crate::report_if_error;
@@ -132,7 +132,7 @@ impl SettingsInitializer {
         //
         // TODO(jefflloyd): Remove this approximately 6 weeks from 3/19/26.
         {
-            use cute_core::user_preferences::GetUserPreferences as _;
+            use panel_core::user_preferences::GetUserPreferences as _;
 
             AISettings::handle(ctx).update(ctx, |ai_settings, ctx| {
                 // If the new setting already has a value in preferences, the

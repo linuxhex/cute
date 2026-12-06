@@ -117,7 +117,7 @@ pub trait HarnessSupportClient: 'static + Send + Sync {
 #[cfg_attr(target_family = "wasm", async_trait(?Send))]
 impl HarnessSupportClient for ServerApi {
     async fn create_external_conversation(&self, _format: &str) -> Result<AIConversationId> {
-        // Cute: Generate a local conversation ID for skip_login mode
+        // Panel: Generate a local conversation ID for skip_login mode
         let id = AIConversationId::new();
         log::info!("Created local external conversation id: {id}");
         Ok(id)

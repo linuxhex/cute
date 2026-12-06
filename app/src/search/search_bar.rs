@@ -1,13 +1,13 @@
 use std::collections::HashSet;
 
-use cute_editor::editor::NavigationKey;
-use cuteui::accessibility::{AccessibilityContent, CuteA11yRole};
-use cuteui::elements::{
+use panel_editor::editor::NavigationKey;
+use panelui::accessibility::{AccessibilityContent, PanelA11yRole};
+use panelui::elements::{
     Clipped, ConstrainedBox, Container, CrossAxisAlignment, Flex, ParentElement, Shrinkable, Text,
 };
-use cuteui::fonts::{FamilyId, Properties, Style, Weight};
-use cuteui::presenter::ChildView;
-use cuteui::{
+use panelui::fonts::{FamilyId, Properties, Style, Weight};
+use panelui::presenter::ChildView;
+use panelui::{
     Action, AppContext, Element, Entity, FocusContext, ModelContext, ModelHandle, SingletonEntity,
     TypedActionView, View, ViewContext, ViewHandle,
 };
@@ -691,7 +691,7 @@ impl<T: Action + Clone> SearchBar<T> {
             for loading_filter in loading_filters.into_iter() {
                 ctx.emit_a11y_content(AccessibilityContent::new_without_help(
                     format!("Loading {} suggestions", loading_filter.display_name()),
-                    CuteA11yRole::MenuItemRole,
+                    PanelA11yRole::MenuItemRole,
                 ));
             }
 
@@ -702,7 +702,7 @@ impl<T: Action + Clone> SearchBar<T> {
             ctx.emit_a11y_content(AccessibilityContent::new(
                 "Error finding results",
                 data_source_err.user_facing_error(),
-                CuteA11yRole::MenuItemRole,
+                PanelA11yRole::MenuItemRole,
             ));
             return;
         }
@@ -712,12 +712,12 @@ impl<T: Action + Clone> SearchBar<T> {
             let a11y_content = match selected_result.accessibility_help_message() {
                 None => AccessibilityContent::new_without_help(
                     a11y_content_text,
-                    CuteA11yRole::MenuItemRole,
+                    PanelA11yRole::MenuItemRole,
                 ),
                 Some(help_message) => AccessibilityContent::new(
                     a11y_content_text,
                     help_message,
-                    CuteA11yRole::MenuItemRole,
+                    PanelA11yRole::MenuItemRole,
                 ),
             };
             ctx.emit_a11y_content(a11y_content);
@@ -909,7 +909,7 @@ impl<T: Action + Clone> View for SearchBar<T> {
             let magnifying_glass = Container::new(
                 ConstrainedBox::new(
                     Icon::Search
-                        .to_cuteui_icon(blended_colors::text_sub(theme, theme.surface_2()).into())
+                        .to_panelui_icon(blended_colors::text_sub(theme, theme.surface_2()).into())
                         .finish(),
                 )
                 .with_height(size)

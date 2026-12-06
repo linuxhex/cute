@@ -10,13 +10,13 @@ use ai::diff_validation::DiffDelta;
 // TODO(vorporeal): Remove this re-export at some point.
 pub use ai::document::{AIDocumentId, AIDocumentVersion};
 use chrono::{DateTime, Local, Utc};
-use cute_editor::model::RichTextEditorModel;
-use cute_editor::render::model::RichTextStyles;
-use cuteui::color::ColorU;
-use cuteui::{AppContext, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity, WindowId};
+use panel_editor::model::RichTextEditorModel;
+use panel_editor::render::model::RichTextStyles;
+use panelui::color::ColorU;
+use panelui::{AppContext, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity, WindowId};
 use itertools::Itertools;
 use uuid::Uuid;
-use {anyhow, cute_multi_agent_api as maa_api};
+use {anyhow, panel_multi_agent_api as maa_api};
 
 use crate::ai::agent::conversation::AIConversationId;
 use crate::ai::agent::AIAgentActionId;
@@ -57,13 +57,13 @@ struct AIDocumentSaveRequest {
     document_id: AIDocumentId,
 }
 
-/// The status of saving an AI Document to Cute Drive
+/// The status of saving an AI Document to Panel Drive
 pub enum AIDocumentSaveStatus {
-    /// Not being synced with Cute Drive at all
+    /// Not being synced with Panel Drive at all
     NotSaved,
-    /// Is being saved to Cute Drive, but has not finished yet
+    /// Is being saved to Panel Drive, but has not finished yet
     Saving,
-    /// Has been saved to Cute Drive
+    /// Has been saved to Panel Drive
     Saved,
 }
 
@@ -91,7 +91,7 @@ impl AIDocumentUserEditStatus {
 
 const PLAN_FOLDER_NAME: &str = "Plans";
 
-/// Represents a document queued for creation in Cute Drive.
+/// Represents a document queued for creation in Panel Drive.
 #[derive(Debug, Clone)]
 struct PendingDocument {
     id: AIDocumentId,
@@ -111,7 +111,7 @@ pub struct AIDocumentEarlierVersion {
 #[derive(Debug, Clone)]
 pub struct AIDocument {
     /// ID to sync with a cloud model with the server.
-    /// Set when a document is saved to Cute Drive.
+    /// Set when a document is saved to Panel Drive.
     pub sync_id: Option<SyncId>,
     pub title: String,
     pub version: AIDocumentVersion,
@@ -240,7 +240,7 @@ impl AIDocumentModel {
     /// Sends a request to create a new cloud notebook with the document's contents.
     /// Returns true if the create document request was sent successfully (or if there was already a notebook entry).
     /// Cloud sync disabled for local version - documents stored in SQLite only.
-    pub fn sync_to_cute_drive(&mut self, id: AIDocumentId, ctx: &mut ModelContext<Self>) -> bool {
+    pub fn sync_to_panel_drive(&mut self, id: AIDocumentId, ctx: &mut ModelContext<Self>) -> bool {
         // Cloud sync disabled - AI documents stored locally only
         let Some(document) = self.documents.get(&id) else {
             return false;
@@ -304,7 +304,7 @@ impl AIDocumentModel {
         id
     }
 
-    /// Create a document from an existing Cute Drive notebook.
+    /// Create a document from an existing Panel Drive notebook.
     pub fn create_document_from_notebook(
         &mut self,
         ai_document_id: AIDocumentId,
@@ -616,7 +616,7 @@ impl AIDocumentModel {
         }
     }
 
-    pub fn get_document_cute_drive_object_link(
+    pub fn get_document_panel_drive_object_link(
         &self,
         id: &AIDocumentId,
         ctx: &AppContext,
@@ -634,7 +634,7 @@ impl AIDocumentModel {
     pub fn get_document_content(
         &self,
         id: &AIDocumentId,
-        ctx: &cuteui::AppContext,
+        ctx: &panelui::AppContext,
     ) -> Option<String> {
         let doc = self.documents.get(id)?;
         Some(doc.editor.as_ref(ctx).markdown_unescaped(ctx))
@@ -835,7 +835,7 @@ impl AIDocumentModel {
             ctx,
         );
 
-        // Update the sync status of a document by checking if it exists in Cute Drive.
+        // Update the sync status of a document by checking if it exists in Panel Drive.
         let Some(doc) = self.documents.get(&id) else {
             return;
         };
@@ -1226,7 +1226,7 @@ impl AIDocumentModel {
 }
 
 impl AIDocumentEarlierVersion {
-    pub fn get_content(&self, ctx: &cuteui::AppContext) -> String {
+    pub fn get_content(&self, ctx: &panelui::AppContext) -> String {
         self.editor.as_ref(ctx).markdown_unescaped(ctx)
     }
 }

@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 
 use crate::util::git::{PrInfo, RepositoryInfo};
 #[cfg(feature = "local_fs")]
-use cuteui::ModelContext;
-use cuteui::{Entity, SingletonEntity};
+use panelui::ModelContext;
+use panelui::{Entity, SingletonEntity};
 #[cfg(feature = "local_fs")]
 use settings::Setting as _;
 #[cfg(feature = "local_fs")]
@@ -16,7 +16,7 @@ use {
         get_pr_for_branch, get_repository_info, is_gh_auth_error, is_gh_missing_error,
     },
     async_channel::Sender,
-    cuteui::{r#async::SpawnedFutureHandle, EntityId, ModelHandle, WeakModelHandle},
+    panelui::{r#async::SpawnedFutureHandle, EntityId, ModelHandle, WeakModelHandle},
     repo_metadata::{
         repositories::DetectedRepositories,
         repository::{RepositorySubscriber, SubscriberId},
@@ -365,7 +365,7 @@ impl GitRepoStatusModel {
         let repo_path_buf = self.repo_path.clone();
         #[cfg(feature = "local_tty")]
         let path_future = {
-            // Use the shell's interactive PATH so `git` can be found when Cute
+            // Use the shell's interactive PATH so `git` can be found when Panel
             // was launched outside of a login shell, e.g. from the macOS GUI.
             use crate::terminal::local_shell::LocalShellState;
             LocalShellState::handle(ctx).update(ctx, |shell_state, ctx| {
@@ -394,7 +394,7 @@ impl GitRepoStatusModel {
         let repo_path = self.repo_path.clone();
         #[cfg(feature = "local_tty")]
         let path_future = {
-            // Use the shell's interactive PATH so `gh` can be found when Cute
+            // Use the shell's interactive PATH so `gh` can be found when Panel
             // was launched outside of a login shell, e.g. from the macOS GUI.
             use crate::terminal::local_shell::LocalShellState;
             LocalShellState::handle(ctx).update(ctx, |shell_state, ctx| {
@@ -467,7 +467,7 @@ impl GitRepoStatusModel {
         let repo_path = self.repo_path.clone();
         #[cfg(feature = "local_tty")]
         let path_future = {
-            // Use the shell's interactive PATH so `gh` can be found when Cute
+            // Use the shell's interactive PATH so `gh` can be found when Panel
             // was launched outside of a login shell, e.g. from the macOS GUI.
             use crate::terminal::local_shell::LocalShellState;
             LocalShellState::handle(ctx).update(ctx, |shell_state, ctx| {

@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use ai::agent::action_result::RequestFileEditsResult;
-use cuteui::{AppContext, Entity, SingletonEntity};
+use panelui::{AppContext, Entity, SingletonEntity};
 use itertools::Itertools;
 use ordered_float::OrderedFloat;
 

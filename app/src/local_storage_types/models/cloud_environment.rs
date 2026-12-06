@@ -1,6 +1,6 @@
 use std::fmt;
 
-use cute_server_client::{
+use panel_server_client::{
     cloud_object::{
         GenericCloudObject, GenericServerObject, GenericStringModel, GenericStringObjectFormat,
         JsonObjectType,
@@ -15,9 +15,9 @@ use crate::local_storage_types::GenericStringObjectUniqueKey;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct GithubRepo {
-    /// Repository owner (e.g. "cute-dev")
+    /// Repository owner (e.g. "panel-dev")
     pub owner: String,
-    /// Repository name (e.g. "cute-internal")
+    /// Repository name (e.g. "panel-internal")
     pub repo: String,
 }
 
@@ -85,7 +85,7 @@ impl ProvidersConfig {
     }
 }
 
-/// An AmbientAgentEnvironment represents an environment that we would run a Cute agent in.
+/// An AmbientAgentEnvironment represents an environment that we would run a Panel agent in.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct AmbientAgentEnvironment {
     /// Environment name

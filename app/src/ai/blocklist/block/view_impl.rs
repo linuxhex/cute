@@ -31,23 +31,23 @@ mod todos;
 use std::collections::{HashMap, HashSet};
 
 use common::get_highlight_ranges_for_find_matches;
-use cute_core::features::FeatureFlag;
-use cute_core::semantic_selection::SemanticSelection;
-use cute_core::ui::color::contrast::{
+use panel_core::features::FeatureFlag;
+use panel_core::semantic_selection::SemanticSelection;
+use panel_core::ui::color::contrast::{
     foreground_color_with_minimum_contrast, MinimumAllowedContrast,
 };
-use cute_core::ui::color::Rgb;
-use cute_core::ui::theme::CuteTheme;
-use cuteui::elements::{
+use panel_core::ui::color::Rgb;
+use panel_core::ui::theme::PanelTheme;
+use panelui::elements::{
     Align, Border, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Empty, Expanded,
     Flex, FormattedTextElement, Highlight, HighlightedRange, Hoverable, MainAxisAlignment,
     MainAxisSize, MouseStateHandle, ParentElement, Radius, SavePosition, SelectableArea, Text,
 };
-use cuteui::fonts::Properties;
-use cuteui::platform::Cursor;
-use cuteui::text_layout::TextStyle;
-use cuteui::ui_components::components::UiComponent;
-use cuteui::{AppContext, Element, SingletonEntity, View, ViewContext};
+use panelui::fonts::Properties;
+use panelui::platform::Cursor;
+use panelui::text_layout::TextStyle;
+use panelui::ui_components::components::UiComponent;
+use panelui::{AppContext, Element, SingletonEntity, View, ViewContext};
 use itertools::Itertools;
 use settings::Setting as _;
 
@@ -88,7 +88,7 @@ use crate::workspace::WorkspaceAction;
 fn create_secret_gray_highlight() -> Highlight {
     Highlight::new().with_text_style(
         TextStyle::new()
-            .with_foreground_color(cuteui::color::ColorU::new(128, 128, 128, 255))
+            .with_foreground_color(panelui::color::ColorU::new(128, 128, 128, 255))
             .with_show_strikethrough(true),
     )
 }
@@ -127,7 +127,7 @@ fn add_slash_command_highlight(
 
         let current_properties = existing.properties();
         let mut bold_properties = current_properties;
-        bold_properties.weight = cuteui::fonts::Weight::Bold;
+        bold_properties.weight = panelui::fonts::Weight::Bold;
 
         Highlight::new()
             .with_text_style(updated_style)
@@ -135,7 +135,7 @@ fn add_slash_command_highlight(
     } else {
         // Create new highlight with default properties and bold weight
         let default_properties = Properties {
-            weight: cuteui::fonts::Weight::Bold,
+            weight: panelui::fonts::Weight::Bold,
             ..Default::default()
         };
         Highlight::new()
@@ -402,7 +402,7 @@ pub(crate) fn add_highlights_to_rich_text(
     find_context: Option<FindContext<'_>>,
     location_index: usize,
     line_count: usize,
-    theme: &CuteTheme,
+    theme: &PanelTheme,
     is_selecting: bool,
     is_action: bool,
     app: &AppContext,
@@ -447,7 +447,7 @@ pub(crate) fn add_highlights_to_rich_text(
                     .detected_links
                     .iter()
                     .filter_map(|(range, link)| {
-                        // Stylings like [](https://example.com) would cause cute to panic. We need to filter that out.
+                        // Stylings like [](https://example.com) would cause panel to panic. We need to filter that out.
                         if range.is_empty() {
                             return None;
                         }
@@ -652,19 +652,19 @@ pub fn render_citation(
     let theme = appearance.theme();
 
     let (icon, name) = match citation {
-        AIAgentCitation::CuteDriveObject { uid: _ } => {
-            // CuteDrive item disabled
+        AIAgentCitation::PanelDriveObject { uid: _ } => {
+            // PanelDrive item disabled
             let name = String::from("Untitled");
             (None, name)
         }
-        AIAgentCitation::CuteDocumentation { .. } => {
-            let icon = Icon::Cute.to_cuteui_icon(theme.foreground()).finish();
+        AIAgentCitation::PanelDocumentation { .. } => {
+            let icon = Icon::Panel.to_panelui_icon(theme.foreground()).finish();
             let name = String::from("Panel Docs");
             (Some(icon), name)
         }
         AIAgentCitation::WebPage { url } => {
             let icon = Icon::LinkExternal
-                .to_cuteui_icon(theme.foreground())
+                .to_panelui_icon(theme.foreground())
                 .finish();
             let name = url.clone();
             (Some(icon), name)
@@ -718,7 +718,7 @@ pub fn render_citation(
 /// [`render_autonomy_checkbox_setting_speedbump_footer`].
 pub fn render_autonomy_dropdown_setting_speedbump_footer<A>(
     description: &'static str,
-    dropdown: &cuteui::ViewHandle<crate::view_components::dropdown::Dropdown<A>>,
+    dropdown: &panelui::ViewHandle<crate::view_components::dropdown::Dropdown<A>>,
     settings_link_handle: MouseStateHandle,
     app: &AppContext,
 ) -> Box<dyn Element>
@@ -744,7 +744,7 @@ where
             .with_margin_right(8.)
             .finish(),
         )
-        .with_child(cuteui::elements::ChildView::new(dropdown).finish())
+        .with_child(panelui::elements::ChildView::new(dropdown).finish())
         .with_child(
             Expanded::new(
                 1.,
@@ -831,7 +831,7 @@ pub fn render_autonomy_checkbox_setting_speedbump_footer(
                                 ctx.dispatch_typed_action(
                                     WorkspaceAction::ShowSettingsPageWithSearch {
                                         search_query: "Autonomy".to_string(),
-                                        section: Some(SettingsSection::CuteAgent),
+                                        section: Some(SettingsSection::PanelAgent),
                                     },
                                 );
                             })),
@@ -1200,13 +1200,13 @@ impl View for AIBlock {
         selectable.finish()
     }
 
-    fn on_focus(&mut self, focus_ctx: &cuteui::FocusContext, ctx: &mut ViewContext<Self>) {
+    fn on_focus(&mut self, focus_ctx: &panelui::FocusContext, ctx: &mut ViewContext<Self>) {
         if focus_ctx.is_self_focused() {
             self.focus_subview_if_necessary(ctx);
         }
     }
 
-    fn keymap_context(&self, app: &AppContext) -> cuteui::keymap::Context {
+    fn keymap_context(&self, app: &AppContext) -> panelui::keymap::Context {
         let mut context = Self::default_keymap_context();
 
         if self

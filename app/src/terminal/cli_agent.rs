@@ -7,12 +7,12 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 
 use ai::skills::SkillProvider;
-use cute_cli::agent::Harness;
-use cute_completer::parsers::simple::top_level_command;
-use cute_editor::content::buffer::Buffer;
-use cute_editor::content::markdown::MarkdownStyle;
-use cute_util::path::EscapeChar;
-use cuteui::AppContext;
+use panel_cli::agent::Harness;
+use panel_completer::parsers::simple::top_level_command;
+use panel_editor::content::buffer::Buffer;
+use panel_editor::content::markdown::MarkdownStyle;
+use panel_util::path::EscapeChar;
+use panelui::AppContext;
 use enum_iterator::Sequence;
 use markdown_parser::parse_markdown;
 use pathfinder_color::ColorU;
@@ -199,7 +199,7 @@ impl CLIAgent {
     }
 
     /// Returns the [`CLIAgent`] corresponding to a cloud-agent [`Harness`] when it represents a
-    /// third-party agent. Returns `None` for [`Harness::Oz`] (Cute's built-in harness has no
+    /// third-party agent. Returns `None` for [`Harness::Oz`] (Panel's built-in harness has no
     /// distinct CLI agent identity).
     pub fn from_harness(harness: Harness) -> Option<Self> {
         match harness {

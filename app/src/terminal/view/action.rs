@@ -4,15 +4,15 @@ use std::path::PathBuf;
 
 use ai::skills::SkillReference;
 use command_corrections::Correction;
-use cute_util::user_input::UserInput;
-use cuteui::elements::HyperlinkUrl;
-use cuteui::event::ModifiersState;
-use cuteui::units::Lines;
-use cuteui::EntityId;
+use panel_util::user_input::UserInput;
+use panelui::elements::HyperlinkUrl;
+use panelui::event::ModifiersState;
+use panelui::units::Lines;
+use panelui::EntityId;
 use pathfinder_geometry::vector::Vector2F;
 
 use super::inline_banner::{
-    AnonymousUserLoginBannerAction, OpenInCuteBannerAction, VimModeBannerAction,
+    AnonymousUserLoginBannerAction, OpenInPanelBannerAction, VimModeBannerAction,
 };
 use super::{
     AliasExpansionBannerAction, ContextMenuAction, GridHighlightedLink, InputContextMenuAction,
@@ -58,7 +58,7 @@ pub enum OnboardingVersion {
 /// This represents whether entering a subshell for a particular command should become automatic in
 /// the future, or to ask again.
 #[derive(Clone, Debug)]
-pub enum RememberForCuteification {
+pub enum RememberForPanelification {
     /// If yes, need to transmit the command itself so it can be persisted to user-defaults
     RememberSubshellCommand(String),
     RememberSSHHost(String),
@@ -66,22 +66,22 @@ pub enum RememberForCuteification {
     DoNotRememberSSHHost,
 }
 
-impl RememberForCuteification {
+impl RememberForPanelification {
     pub fn as_bool(&self) -> bool {
         match self {
-            RememberForCuteification::RememberSubshellCommand(_) => true,
-            RememberForCuteification::RememberSSHHost(_) => true,
-            RememberForCuteification::DoNotRememberSubshellCommand => false,
-            RememberForCuteification::DoNotRememberSSHHost => false,
+            RememberForPanelification::RememberSubshellCommand(_) => true,
+            RememberForPanelification::RememberSSHHost(_) => true,
+            RememberForPanelification::DoNotRememberSubshellCommand => false,
+            RememberForPanelification::DoNotRememberSSHHost => false,
         }
     }
 
     pub fn is_ssh(&self) -> bool {
         match self {
-            RememberForCuteification::RememberSSHHost(_) => true,
-            RememberForCuteification::DoNotRememberSSHHost => true,
-            RememberForCuteification::RememberSubshellCommand(_) => false,
-            RememberForCuteification::DoNotRememberSubshellCommand => false,
+            RememberForPanelification::RememberSSHHost(_) => true,
+            RememberForPanelification::DoNotRememberSSHHost => true,
+            RememberForPanelification::RememberSubshellCommand(_) => false,
+            RememberForPanelification::DoNotRememberSubshellCommand => false,
         }
     }
 }
@@ -253,12 +253,12 @@ pub enum TerminalAction {
     },
     CopyRichContentSecret(RichContentSecretTooltipInfo),
     ShowInFileExplorer(PathBuf),
-    OpenFileInCute(PathBuf),
+    OpenFileInPanel(PathBuf),
     #[cfg(feature = "local_fs")]
-    OpenCodeInCute {
+    OpenCodeInPanel {
         path: PathBuf,
         layout: crate::util::file::external_editor::settings::EditorLayout,
-        line_col: Option<cute_util::path::LineAndColumnArg>,
+        line_col: Option<panel_util::path::LineAndColumnArg>,
     },
     OpenWorkflowModal,
     OpenWorkflowModalForAIWorkflow(Workflow),
@@ -269,17 +269,17 @@ pub enum TerminalAction {
     },
     /// Starts a subshell in the active session.
     TriggerSubshellBootstrap,
-    /// If the user says "no" to Cuteification, possibly requesting not to be asked again
-    DismissCuteifyBanner(RememberForCuteification),
+    /// If the user says "no" to Panelification, possibly requesting not to be asked again
+    DismissPanelifyBanner(RememberForPanelification),
     /// Triggers the banner asking to turn the running block into a subshell. The String is the
     /// command that the user entered.
     ShowSubshellBanner(String),
-    /// Triggers the banner asking to Cuteify the active ssh session. The String is the
+    /// Triggers the banner asking to Panelify the active ssh session. The String is the
     /// command that the user entered.
-    ShowCuteifySshBanner(String, Option<String>),
+    ShowPanelifySshBanner(String, Option<String>),
     InsertMostRecentCommandCorrection,
     AliasExpansionBanner(AliasExpansionBannerAction),
-    OpenInCuteBanner(OpenInCuteBannerAction),
+    OpenInPanelBanner(OpenInPanelBannerAction),
     OpenBlockFilterEditor(BlockIndex),
     OnboardingFlow(OnboardingVersion),
     ImportSettings,
@@ -290,8 +290,8 @@ pub enum TerminalAction {
     /// it if possible.
     SelectAIAttachedBlock(BlockIndex),
     DragAndDropFiles(Vec<String>),
-    /// Triggers an ssh session to cuteify, even if there is no Cuteify Block.
-    CuteifySSHSession,
+    /// Triggers an ssh session to panelify, even if there is no Panelify Block.
+    PanelifySSHSession,
     NotifySshErrorBlock(SshErrorBlockAction),
     /// Sets the input mode to Agent Mode
     SetInputModeAgent,
@@ -314,7 +314,7 @@ pub enum TerminalAction {
     GenerateCodebaseIndex,
     /// This is for debugging, dev only for now
     LoadAgentModeConversation,
-    ShowCuteifySettings,
+    ShowPanelifySettings,
     /// Removes a pending attachment (image or file) by index in the unified list.
     DeleteAttachment {
         index: usize,
@@ -359,9 +359,9 @@ pub enum TerminalAction {
     DismissCodeToolbeltTooltip,
     /// Start a Language Server for the current working directory (if supported)
     StartLspServer,
-    /// Start the guided Cute Environment setup flow (inserts the inline setup block).
+    /// Start the guided Panel Environment setup flow (inserts the inline setup block).
     SetupCloudEnvironment(Vec<String>),
-    /// Start the guided Cute Environment setup flow immediately (no inline setup block).
+    /// Start the guided Panel Environment setup flow immediately (no inline setup block).
     SetupCloudEnvironmentAndStart(Vec<String>),
     /// Show the environment setup mode selector to choose between remote GitHub or local agent flow.
     TriggerEnvironmentSetupSelection(Vec<String>),
@@ -556,9 +556,9 @@ impl fmt::Debug for TerminalAction {
             CopyGridSecret(_) => f.write_str("CopyGridSecret"),
             CopyRichContentSecret(_) => f.write_str("CopyRichContentSecret"),
             ShowInFileExplorer(_) => f.write_str("ShowInFileExplorer"),
-            OpenFileInCute(_) => f.write_str("OpenFileInCute"),
+            OpenFileInPanel(_) => f.write_str("OpenFileInPanel"),
             #[cfg(feature = "local_fs")]
-            OpenCodeInCute { .. } => f.write_str("OpenCodeInCute"),
+            OpenCodeInPanel { .. } => f.write_str("OpenCodeInPanel"),
             OpenWorkflowModal => f.write_str("OpenWorkflowModal"),
             OpenWorkflowModalForAIWorkflow(_) => f.write_str("OpenWorkflowModalForAIWorkflow"),
             OpenWorkflowModalForBlock(block_index) => {
@@ -570,12 +570,12 @@ impl fmt::Debug for TerminalAction {
             OpenBlockListContextMenu => f.write_str("OpenBlockListContextMenu"),
             AskAIAssistant { block_index } => write!(f, "AskAIAssistant({block_index:?})"),
             TriggerSubshellBootstrap => f.write_str("TriggerSubshellBootstrap"),
-            DismissCuteifyBanner(remember) => write!(f, "DismissCuteifyBanner({remember:?})"),
+            DismissPanelifyBanner(remember) => write!(f, "DismissPanelifyBanner({remember:?})"),
             ShowSubshellBanner(_) => f.write_str("ShowSubshellBanner"),
-            ShowCuteifySshBanner(_, _) => f.write_str("ShowCuteifySshBanner"),
+            ShowPanelifySshBanner(_, _) => f.write_str("ShowPanelifySshBanner"),
             InsertMostRecentCommandCorrection => f.write_str("InsertMostRecentCommandCorrection"),
             AliasExpansionBanner(action) => write!(f, "AliasExpansionBanner({action:?}"),
-            OpenInCuteBanner(action) => write!(f, "OpenInCuteBanner({action:?})"),
+            OpenInPanelBanner(action) => write!(f, "OpenInPanelBanner({action:?})"),
             OpenBlockFilterEditor(block_index) => {
                 write!(f, "OpenBlockFilterEditor({block_index:?})")
             }
@@ -597,7 +597,7 @@ impl fmt::Debug for TerminalAction {
             ExecuteRewindFromInlineMenu { .. } => write!(f, "ExecuteRewindFromInlineMenu"),
             SelectAIAttachedBlock(_) => write!(f, "SelectAIAttachedBlock"),
             DragAndDropFiles(_) => write!(f, "DragAndDropFiles"),
-            CuteifySSHSession => write!(f, "CuteifySSHSession"),
+            PanelifySSHSession => write!(f, "PanelifySSHSession"),
             NotifySshErrorBlock(action) => write!(f, "NotifySshErrorBlock({action:?})"),
             SetInputModeAgent => write!(f, "SetInputModeAgent"),
             SetInputModeTerminal => write!(f, "SetInputModeTerminal"),
@@ -619,7 +619,7 @@ impl fmt::Debug for TerminalAction {
             ShowInitializationBlock => write!(f, "ShowInitializationBlock"),
             GenerateCodebaseIndex => write!(f, "GenerateIndexForRepo"),
             LoadAgentModeConversation => write!(f, "LoadAgentModeConversation"),
-            ShowCuteifySettings => write!(f, "ShowCuteifySettings"),
+            ShowPanelifySettings => write!(f, "ShowPanelifySettings"),
             DeleteAttachment { index } => write!(f, "DeleteAttachment({index:?})"),
             OpenAttachmentLightbox { index } => {
                 write!(f, "OpenAttachmentLightbox({index:?})")

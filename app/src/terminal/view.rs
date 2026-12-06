@@ -25,7 +25,7 @@ use crate::ai::block_context::BlockContext;
 use crate::global_resource_handles::GlobalResourceHandlesProvider;
 pub(crate) mod docker_sandbox;
 mod link_detection;
-mod open_in_cute;
+mod open_in_panel;
 mod pane_impl;
 mod passive_suggestions;
 mod pending_user_query;
@@ -60,12 +60,12 @@ use crate::session_ids::{
     AgentAttachment, LongRunningCommandAgentInteractionState,
     ServerConversationToken as SessionSharingServerConversationToken,
 };
-use action::RememberForCuteification;
+use action::RememberForPanelification;
 pub use action::{AgentOnboardingVersion, OnboardingVersion, TerminalAction};
 use ai::index::full_source_code_embedding::manager::{BuildSource, CodebaseIndexManager};
 use async_channel::{Receiver, Sender};
 use base64::Engine as _;
-use block_banner::{render_cuteification_banner, CuteificationMode, CuteifyBannerState};
+use block_banner::{render_panelification_banner, PanelificationMode, PanelifyBannerState};
 pub use block_banner::{WithinBlockBanner, BLOCK_BANNER_HEIGHT};
 use block_onboarding::onboarding_agentic_suggestions_block::{
     OnboardingAgenticSuggestionsBlock, OnboardingAgenticSuggestionsBlockEvent, OnboardingChipType,
@@ -75,26 +75,26 @@ use chrono::{Local, NaiveDateTime};
 use command_corrections::rules::generic::history::History as CommandCorrectionsHistoryRule;
 use command_corrections::rules::{Rule, RuleId as CommandCorrectionsRuleId};
 use command_corrections::{correct_command, Command, Correction, HistoryItem, SessionMetadata};
-use cute_core::channel::ChannelState;
-use cute_core::command::ExitCode;
-use cute_core::context_flag::ContextFlag;
-use cute_core::r#async::debounce;
-use cute_core::semantic_selection::SemanticSelection;
-use cute_core::user_preferences::GetUserPreferences as _;
-use cute_util::local_or_remote_path::LocalOrRemotePath;
+use panel_core::channel::ChannelState;
+use panel_core::command::ExitCode;
+use panel_core::context_flag::ContextFlag;
+use panel_core::r#async::debounce;
+use panel_core::semantic_selection::SemanticSelection;
+use panel_core::user_preferences::GetUserPreferences as _;
+use panel_util::local_or_remote_path::LocalOrRemotePath;
 #[cfg(feature = "local_fs")]
-use cute_util::path::LineAndColumnArg;
-use cute_util::path::ShellFamily;
-use cuteui::accessibility::{AccessibilityContent, ActionAccessibilityContent, CuteA11yRole};
-use cuteui::assets::asset_cache::{AssetCache, AssetCacheEvent};
-use cuteui::clipboard::ClipboardContent;
-use cuteui::clipboard_utils::get_image_filepaths_from_paths;
-use cuteui::elements::new_scrollable::{
+use panel_util::path::LineAndColumnArg;
+use panel_util::path::ShellFamily;
+use panelui::accessibility::{AccessibilityContent, ActionAccessibilityContent, PanelA11yRole};
+use panelui::assets::asset_cache::{AssetCache, AssetCacheEvent};
+use panelui::clipboard::ClipboardContent;
+use panelui::clipboard_utils::get_image_filepaths_from_paths;
+use panelui::elements::new_scrollable::{
     AxisConfiguration, ClippedAxisConfiguration, DualAxisConfig, NewScrollableElement,
     ScrollableAppearance, SingleAxisConfig,
 };
-use cuteui::elements::shimmering_text::ShimmeringTextStateHandle;
-use cuteui::elements::{
+use panelui::elements::shimmering_text::ShimmeringTextStateHandle;
+use panelui::elements::{
     get_rich_content_position_id, Align, Border, ChildAnchor, ChildView, Clipped,
     ClippedScrollStateHandle, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment,
     DispatchEventResult, DropTarget, DropTargetData, Empty, EventHandler, Fill, Flex, Hoverable,
@@ -103,20 +103,20 @@ use cuteui::elements::{
     Radius, Rect, SavePosition, ScrollStateHandle, Scrollable, ScrollableElement, ScrollbarWidth,
     Shrinkable, Stack, Text,
 };
-use cuteui::event::ModifiersState;
-use cuteui::fonts::{Cache as FontCache, FamilyId, Properties};
-use cuteui::geometry::vector::{vec2f, Vector2F};
-use cuteui::image_cache::ImageType;
-use cuteui::keymap::Keystroke;
-use cuteui::notification::{NotificationSendError, RequestPermissionsOutcome, UserNotification};
-use cuteui::platform::{Cursor, OperatingSystem};
-use cuteui::r#async::executor::Background;
-use cuteui::r#async::{SpawnedFutureHandle, Timer};
-use cuteui::text::SelectionType;
-use cuteui::ui_components::components::UiComponent;
-use cuteui::units::{IntoLines, IntoPixels, Lines, Pixels};
-use cuteui::windowing::WindowManager;
-use cuteui::{
+use panelui::event::ModifiersState;
+use panelui::fonts::{Cache as FontCache, FamilyId, Properties};
+use panelui::geometry::vector::{vec2f, Vector2F};
+use panelui::image_cache::ImageType;
+use panelui::keymap::Keystroke;
+use panelui::notification::{NotificationSendError, RequestPermissionsOutcome, UserNotification};
+use panelui::platform::{Cursor, OperatingSystem};
+use panelui::r#async::executor::Background;
+use panelui::r#async::{SpawnedFutureHandle, Timer};
+use panelui::text::SelectionType;
+use panelui::ui_components::components::UiComponent;
+use panelui::units::{IntoLines, IntoPixels, Lines, Pixels};
+use panelui::windowing::WindowManager;
+use panelui::{
     end_trace_after_next, record_trace_event, windowing, AccessibilityData, AppContext,
     BlurContext, CursorInfo, Element, Entity, EntityId, EventContext, FocusContext, ModelAsRef,
     ModelHandle, SingletonEntity, Tracked, TypedActionView, View, ViewAsRef, ViewContext,
@@ -131,9 +131,9 @@ use init::{INPUT_BOX_VISIBLE_KEY, TOGGLE_BLOCK_FILTER_KEYBINDING};
 use inline_banner::{
     render_alias_expansion_banner, render_inline_notifications_discovery_banner,
     render_inline_notifications_error_banner, render_inline_ssh_wrapper_banner,
-    render_open_in_cute_banner, render_shell_process_terminated_banner, render_vim_mode_banner,
+    render_open_in_panel_banner, render_shell_process_terminated_banner, render_vim_mode_banner,
     AliasExpansionBanner, AliasExpansionBannerAction, AnonymousUserAISignUpBannerState,
-    AnonymousUserLoginBannerAction, OpenInCuteBannerState, SSHBannerAction, SSHBannerState,
+    AnonymousUserLoginBannerAction, OpenInPanelBannerState, SSHBannerAction, SSHBannerState,
     VimModeBannerAction,
 };
 pub use inline_banner::{NotificationsDiscoveryBannerAction, NotificationsErrorBannerAction};
@@ -160,12 +160,12 @@ use self::link_detection::HighlightedLinkOption;
 pub use self::link_detection::{GridHighlightedLink, RichContentLink, RichContentLinkTooltipInfo};
 use super::available_shells::AvailableShell;
 use super::block_list_viewport::FindMatchScrollLocation;
-use super::cuteify::success_block::{CuteifySuccessBlock, CuteifySuccessBlockEvent};
-use super::cuteify::trigger_state::{CuteifyState, SshBlockState};
-use super::cuteify::CuteificationSource;
+use super::panelify::success_block::{PanelifySuccessBlock, PanelifySuccessBlockEvent};
+use super::panelify::trigger_state::{PanelifyState, SshBlockState};
+use super::panelify::PanelificationSource;
 use super::event::SshLoginStatus;
 use super::find::FindOptions;
-use super::model::ansi::{CuteificationUnavailableReason, SystemDetails};
+use super::model::ansi::{PanelificationUnavailableReason, SystemDetails};
 use super::model::block::{
     BlockSection, BlocklistEnvVarMetadata, LONG_RUNNING_COMMAND_DURATION_MS,
 };
@@ -176,9 +176,9 @@ use super::model::secrets::RichContentSecretTooltipInfo;
 use super::model::selection::ExpandedSelectionRange;
 use super::model::session::SessionBootstrappedEvent;
 use super::settings::AltScreenPaddingMode;
-use super::ssh::cuteify::{
-    begin_cuteify_ssh_session_command, cuteify_ssh_session_command, SshCuteifyBlock,
-    SshCuteifyBlockEvent,
+use super::ssh::panelify::{
+    begin_panelify_ssh_session_command, panelify_ssh_session_command, SshPanelifyBlock,
+    SshPanelifyBlockEvent,
 };
 use super::ssh::error::{SshErrorBlock, SshErrorBlockEvent, SSH_ERROR_BLOCK_VISIBLE_KEY};
 use super::ssh::install_tmux::{
@@ -186,12 +186,12 @@ use super::ssh::install_tmux::{
     SshKeyEvent, TmuxInstallMethod,
 };
 use super::ssh::root_access::RootAccess;
-use super::ssh::ssh_detection::evaluate_cuteify_ssh_host;
+use super::ssh::ssh_detection::evaluate_panelify_ssh_host;
 use super::ssh::util::{
     convert_script_to_one_line, parse_interactive_ssh_command, InteractiveSshCommand,
-    SshCuteifyCommand,
+    SshPanelifyCommand,
 };
-use super::ssh::SSH_CUTEIFY_TIMEOUT_DURATION;
+use super::ssh::SSH_PANELIFY_TIMEOUT_DURATION;
 use super::{cli_agent, CLIAgent, GridType, HistoryEvent};
 use crate::ai::agent::api::ServerConversationToken;
 use crate::ai::agent::conversation::{AIConversation, AIConversationId, ConversationStatus};
@@ -382,9 +382,9 @@ use crate::terminal::cli_agent_sessions::{
 };
 use crate::terminal::color::List;
 use crate::terminal::command_corrections_denylist::COMMAND_CORRECTIONS_PREFERRED_DENYLIST;
-use crate::terminal::cuteify::render::render_subshell_separator;
-use crate::terminal::cuteify::settings::CuteifySettings;
-use crate::terminal::cuteify::SubshellSource;
+use crate::terminal::panelify::render::render_subshell_separator;
+use crate::terminal::panelify::settings::PanelifySettings;
+use crate::terminal::panelify::SubshellSource;
 use crate::terminal::event::{
     AfterBlockCompletedEvent, BlockLatencyData, BlockType, TerminalMode, UserBlockCompleted,
 };
@@ -472,7 +472,7 @@ use crate::terminal::{
     CellSizeAndWindowPadding, History, HistoryEntry, ShellHost, ShellLaunchData, SizeInfo,
     SizeUpdate, SizeUpdateReason,
 };
-use crate::themes::theme::CuteTheme;
+use crate::themes::theme::PanelTheme;
 use crate::ui_components::icons::{self};
 use crate::util::bindings::{
     custom_tag_to_keystroke, keybinding_name_to_display_string, keybinding_name_to_keystroke,
@@ -574,7 +574,7 @@ pub const WAKEUP_ADAPTIVE_HIGH_RATE_THRESHOLD: f64 = 40.0;
 
 pub const EXECUTE_PENDING_COMMAND_DELAY: Duration = Duration::from_millis(100);
 
-pub const CUTE_PROMPT_HEIGHT_LINES: f32 = 0.9;
+pub const PANEL_PROMPT_HEIGHT_LINES: f32 = 0.9;
 
 const SCROLLBAR_WIDTH: ScrollbarWidth = ScrollbarWidth::Auto;
 
@@ -597,13 +597,13 @@ const BOOTSTRAP_FAILED_DURATION: Duration = Duration::from_secs(3);
 /// a user needing to type in one or many secret manager passwords
 /// during the bootstrap period.
 const ENV_VAR_BOOTSTRAP_FAILED_DURATION: Duration = Duration::from_secs(60);
-const KNOWN_ISSUES_URL: &str = "https://github.com/linuxhex/cute/issues";
+const KNOWN_ISSUES_URL: &str = "https://github.com/linuxhex/panel/issues";
 
 /// Link to supported custom prompts.
-const PROMPT_COMPATIBILITY_URL: &str = "https://github.com/linuxhex/cute/docs/prompt-compatibility";
+const PROMPT_COMPATIBILITY_URL: &str = "https://github.com/linuxhex/panel/docs/prompt-compatibility";
 
 /// Link to troubleshooting steps for ControlMaster errors.
-const CONTROLMASTER_ISSUES_URL: &str = "https://github.com/linuxhex/cute/docs/ssh-troubleshooting";
+const CONTROLMASTER_ISSUES_URL: &str = "https://github.com/linuxhex/panel/docs/ssh-troubleshooting";
 
 /// Link to instructions on how to update p10k.
 const P10K_UPDATE_INSTRUCTIONS_URL: &str =
@@ -618,19 +618,19 @@ const MIN_DELTA_FOR_TEXT_SELECTION: f32 = 0.5;
 
 /// Notifications-specific info
 /// TODO (suraj): add documentation for notifications in gitbook
-const NOTIFICATIONS_LEARN_MORE_URL: &str = "https://github.com/linuxhex/cute/docs/notifications";
+const NOTIFICATIONS_LEARN_MORE_URL: &str = "https://github.com/linuxhex/panel/docs/notifications";
 pub const NOTIFICATIONS_TROUBLESHOOT_URL: &str =
-    "https://github.com/linuxhex/cute/docs/notifications#troubleshooting";
+    "https://github.com/linuxhex/panel/docs/notifications#troubleshooting";
 
 const DEBOUNCE_PERIOD: Duration = Duration::from_millis(40);
 
 /// Key used in user defaults to save whether the user has seen the banner.
 pub const ALIAS_EXPANSION_BANNER_SEEN_KEY: &str = "AliasExpansionBannerSeen";
 
-/// Delay between receiving preexec hook for a command we want to auto-cuteify
-/// and triggering the cuteification (subshell bootstrapping).
+/// Delay between receiving preexec hook for a command we want to auto-panelify
+/// and triggering the panelification (subshell bootstrapping).
 /// Reached this number after experimenting with different values to find a reliable delay.
-const AUTO_CUTEIFY_DELAY: u64 = 1000;
+const AUTO_PANELIFY_DELAY: u64 = 1000;
 
 /// Binding names to be customized if the user indicates they prefer
 /// Emacs-style keybindings instead of IDE-style keybindings.
@@ -643,7 +643,7 @@ const DEFAULT_AI_BLOCK_HEIGHT: f32 = 96.;
 
 pub const DEFAULT_ASK_AI_AUTOSUGGESTION_TEXT: &str = "What happened here?";
 
-const CUTE_MD_PATH: &str = "CUTE.md";
+const PANEL_MD_PATH: &str = "PANEL.md";
 
 pub const LONG_RUNNING_AGENT_REQUESTED_COMMAND_CONTEXT_KEY: &str = "LongRunningRequestedCommand";
 pub const LONG_RUNNING_AGENT_REQUESTED_COMMAND_USER_TOOK_OVER_CONTEXT_KEY: &str =
@@ -944,7 +944,7 @@ pub enum InlineBannerType {
     PromptSuggestions,
     AliasExpansion,
     ShellProcessTerminated,
-    OpenInCute,
+    OpenInPanel,
     VimMode,
     CodebaseIndexSpeedbump,
     AgentModeSetup,
@@ -967,7 +967,7 @@ impl InlineBannerType {
             | Self::Ssh
             | Self::AliasExpansion
             | Self::ShellProcessTerminated
-            | Self::OpenInCute
+            | Self::OpenInPanel
             | Self::VimMode => false,
         }
     }
@@ -1011,7 +1011,7 @@ struct InlineBannersState {
     /// banner to display.
     shell_process_terminated_banner: Option<ShellProcessTerminatedBanner>,
 
-    open_in_cute_banner: Option<OpenInCuteBannerState>,
+    open_in_panel_banner: Option<OpenInPanelBannerState>,
 
     vim_banner_state: Option<VimModeBannerState>,
 
@@ -1276,7 +1276,7 @@ pub enum InputContextMenuAction {
     Paste,
     ShowCommandSearch,
     ShowAICommandSearch,
-    AskCuteAI,
+    AskPanelAI,
     SaveAsWorkflow,
     ToggleInputHintText,
 }
@@ -1359,7 +1359,7 @@ impl fmt::Debug for InputContextMenuAction {
             Paste => f.write_str("Paste"),
             ShowCommandSearch => f.write_str("CommandSearch"),
             ShowAICommandSearch => f.write_str("AICommandSearch"),
-            AskCuteAI => f.write_str("AskCuteAI"),
+            AskPanelAI => f.write_str("AskPanelAI"),
             SaveAsWorkflow => f.write_str("SaveAsWorkflow"),
             ToggleInputHintText => f.write_str("ToggleInputHintText"),
         }
@@ -1489,7 +1489,7 @@ pub enum Event {
     OpenWorkflowModalWithCloudWorkflow(SyncId),
     // Tell the pane group to open the workflow modal with an unsaved workflow.
     OpenWorkflowModalWithTemporary(Box<Workflow>),
-    OpenCuteDriveObjectInPane(ObjectUid),
+    OpenPanelDriveObjectInPane(ObjectUid),
     OpenSuggestedAgentModeWorkflowModal {
         workflow_and_id: SuggestedAgentModeWorkflowAndId,
     },
@@ -1544,19 +1544,19 @@ pub enum Event {
     BlockStarted {
         is_for_in_band_command: bool,
     },
-    /// Tell the pane group to open a file within Cute.
-    OpenFileInCute {
+    /// Tell the pane group to open a file within Panel.
+    OpenFileInPanel {
         path: PathBuf,
         /// The session that the file belongs to.
         session: Arc<Session>,
     },
     #[cfg(feature = "local_fs")]
-    OpenCodeInCute {
+    OpenCodeInPanel {
         source: CodeSource,
         layout: EditorLayout,
     },
     #[cfg(feature = "local_fs")]
-    PreviewCodeInCute {
+    PreviewCodeInPanel {
         source: CodeSource,
     },
     OpenCodeDiff {
@@ -1737,7 +1737,7 @@ pub enum Event {
 #[derive(Clone, Copy, Debug)]
 pub enum LeftPanelTargetView {
     FileTree,
-    CuteDrive,
+    PanelDrive,
 }
 
 #[derive(Clone)]
@@ -1975,7 +1975,7 @@ impl BlocklistAIRenderContext {
     }
 
     /// Returns the AI context stripe color to use for a block, if any.
-    pub fn context_color_for_block(&self, block: &Block, theme: &CuteTheme) -> Option<ColorU> {
+    pub fn context_color_for_block(&self, block: &Block, theme: &PanelTheme) -> Option<ColorU> {
         match self.context_inclusion_state_for_block(block) {
             Some(AIContextInclusionState::Active) => self.context_color(theme),
             _ => None,
@@ -1986,7 +1986,7 @@ impl BlocklistAIRenderContext {
     pub fn context_color_for_rich_content(
         &self,
         rich_content: &RichContentMetadata,
-        theme: &CuteTheme,
+        theme: &PanelTheme,
     ) -> Option<ColorU> {
         match rich_content {
             RichContentMetadata::AIBlock(ai_metadata)
@@ -2005,7 +2005,7 @@ impl BlocklistAIRenderContext {
 
     /// The context color to use for a block, given its conversation phase.
     /// This assumes the block is part of the active conversation.
-    fn context_color(&self, theme: &CuteTheme) -> Option<ColorU> {
+    fn context_color(&self, theme: &PanelTheme) -> Option<ColorU> {
         (self.is_ai_input_enabled && self.should_highlight_context).then(|| ai_brand_color(theme))
     }
 }
@@ -2053,7 +2053,7 @@ struct TerminalViewMouseStates {
     copy_secrets_tooltip: MouseStateHandle,
 
     #[cfg_attr(not(feature = "local_fs"), allow(dead_code))]
-    open_in_cute_tooltip: MouseStateHandle,
+    open_in_panel_tooltip: MouseStateHandle,
     #[cfg_attr(not(feature = "local_fs"), allow(dead_code))]
     show_in_file_explorer_tooltip: MouseStateHandle,
     jump_to_bottom_of_block_button: MouseStateHandle,
@@ -2119,7 +2119,7 @@ impl Default for TerminalViewStateChange {
 }
 
 /// Whether or not this is the active terminal session. The active session for a pane group
-/// is the one used for executing workflows, Cute AI suggestions, etc.
+/// is the one used for executing workflows, Panel AI suggestions, etc.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ActiveSessionState {
     Active,
@@ -2284,7 +2284,7 @@ pub struct TerminalView {
     control_master_error_banner_state: ControlMasterErrorBannerState,
 
     /// Banner to show if we detect a configuration in the user's rc files that
-    /// is incompatible with Cute.
+    /// is incompatible with Panel.
     incompatible_configuration_banner: ViewHandle<Banner<TerminalAction>>,
     is_incompatible_configuration_banner_open: bool,
 
@@ -2344,14 +2344,14 @@ pub struct TerminalView {
     ///   2. Whether this View's window is the active window.
     ///
     /// We need to derive and cache this state on this View in order to correctly implement focus
-    /// reporting. Because focus is window-scoped, i.e. cuteui does not consider activating a
+    /// reporting. Because focus is window-scoped, i.e. panelui does not consider activating a
     /// different window as blurring the focused View in the previously active window, we cannot
-    /// simply rely on the cuteui::View::on_blur and on_focus methods to report focus-in/out to the
+    /// simply rely on the panelui::View::on_blur and on_focus methods to report focus-in/out to the
     /// PTY, as those methods will not trigger when changing active windows. The singleton model
-    /// [`cuteui::windowing::State`] will allow us to subscribe to active window change. So, we can
+    /// [`panelui::windowing::State`] will allow us to subscribe to active window change. So, we can
     /// subscribe to that and have that callback also report focus-in/out. However, that will still
     /// leave cases for potential double-reporting, as a single click can trigger both
-    /// [`cuteui::View::on_focus`] and emit a [`cuteui::windowing::StateEvent`]. This field will
+    /// [`panelui::View::on_focus`] and emit a [`panelui::windowing::StateEvent`]. This field will
     /// guard against that double- reporting case, though it needs to be kept in sync with the
     /// focused view and active window.
     is_focused_and_active: bool,
@@ -2381,7 +2381,7 @@ pub struct TerminalView {
     // If the agentic suggestions onboarding block is pending, mark it here.
     pending_onboarding_agentic_suggestions_block: bool,
 
-    /// The type of the subshell that we will bootstrap/"cuteify"" on the next [`AfterBlockStarted`]
+    /// The type of the subshell that we will bootstrap/"panelify"" on the next [`AfterBlockStarted`]
     /// terminal model event. Will only be `Some` with a [`ShellType`] we can bootstrap.
     pending_auto_bootstrap_shell_type: Option<ShellType>,
     env_vars: Vec<EnvVar>,
@@ -2434,7 +2434,7 @@ pub struct TerminalView {
 
     find_model: ModelHandle<TerminalFindModel>,
 
-    cuteify_state: CuteifyState,
+    panelify_state: PanelifyState,
 
     /// The keystroke bound to canceling a command.
     ///
@@ -2538,9 +2538,9 @@ pub struct TerminalView {
     /// Mouse state handle for the conversation details panel toggle button in the pane header.
     /// Only available on non-WASM platforms (WASM uses a per-window button instead).
     #[cfg(not(target_arch = "wasm32"))]
-    conversation_details_panel_toggle_mouse_state: cuteui::elements::MouseStateHandle,
+    conversation_details_panel_toggle_mouse_state: panelui::elements::MouseStateHandle,
     /// Mouse state handle for the ambient agent cancel button in the pane header.
-    ambient_agent_cancel_mouse_state: cuteui::elements::MouseStateHandle,
+    ambient_agent_cancel_mouse_state: panelui::elements::MouseStateHandle,
 
     /// First-time cloud agent setup view (full-screen overlay for creating initial environment).
     first_time_cloud_agent_setup_view: ViewHandle<ambient_agent::FirstTimeCloudAgentSetupView>,
@@ -3543,7 +3543,7 @@ impl TerminalView {
                 FormattedTextFragment::plain_text("). Enabling the SSH extension in "),
                 FormattedTextFragment::hyperlink_action(
                     "settings",
-                    TerminalAction::ShowCuteifySettings,
+                    TerminalAction::ShowPanelifySettings,
                 ),
                 FormattedTextFragment::plain_text(" may resolve this issue."),
             ]))
@@ -3841,7 +3841,7 @@ impl TerminalView {
                 ConversationDetailsPanelEvent::OpenPlanNotebook { notebook_uid } => {
                     // Convert NotebookId -> SyncId -> ObjectUid (String)
                     let object_uid = SyncId::from(*notebook_uid).uid();
-                    ctx.emit(Event::OpenCuteDriveObjectInPane(object_uid));
+                    ctx.emit(Event::OpenPanelDriveObjectInPane(object_uid));
                 }
             }
         });
@@ -3946,7 +3946,7 @@ impl TerminalView {
             input_position_id,
             input_hoverable_handle: Default::default(),
             find_model,
-            cuteify_state: Default::default(),
+            panelify_state: Default::default(),
             cancel_command_keystroke: keybinding_name_to_keystroke(CANCEL_COMMAND_KEYBINDING, ctx),
             is_file_drop_target: false,
             is_ssh_file_uploader: false,
@@ -4254,15 +4254,15 @@ impl TerminalView {
             return true;
         }
 
-        // Terminal prompt path: the Cute prompt is active when honor_ps1 is
+        // Terminal prompt path: the Panel prompt is active when honor_ps1 is
         // off, or when UDI overrides PS1. The prompt must include a chip backed
         // by git status.
-        let is_using_cute_prompt = !*SessionSettings::as_ref(ctx).honor_ps1
+        let is_using_panel_prompt = !*SessionSettings::as_ref(ctx).honor_ps1
             || InputSettings::as_ref(ctx).is_universal_developer_input_enabled(ctx);
-        if is_using_cute_prompt && Self::should_retry_default_pr_chip_validation(ctx) {
+        if is_using_panel_prompt && Self::should_retry_default_pr_chip_validation(ctx) {
             return true;
         }
-        is_using_cute_prompt && Self::uses_git_status_chips(Prompt::as_ref(ctx).chip_kinds())
+        is_using_panel_prompt && Self::uses_git_status_chips(Prompt::as_ref(ctx).chip_kinds())
     }
 
     #[cfg(feature = "local_fs")]
@@ -4295,9 +4295,9 @@ impl TerminalView {
             return true;
         }
 
-        let is_using_cute_prompt = !*SessionSettings::as_ref(ctx).honor_ps1
+        let is_using_panel_prompt = !*SessionSettings::as_ref(ctx).honor_ps1
             || InputSettings::as_ref(ctx).is_universal_developer_input_enabled(ctx);
-        is_using_cute_prompt
+        is_using_panel_prompt
             && (Self::should_retry_default_pr_chip_validation(ctx)
                 || Prompt::as_ref(ctx)
                     .chip_kinds()
@@ -4643,7 +4643,7 @@ impl TerminalView {
         _app: &AppContext,
     ) -> Box<dyn Element> {
         // Stub implementation - return empty element
-        cuteui::elements::Empty::new().finish()
+        panelui::elements::Empty::new().finish()
     }
 
     fn handle_legacy_passive_suggestions_event(
@@ -6112,7 +6112,7 @@ impl TerminalView {
                     .unwrap_or(false);
 
                 if maybe_modified_files {
-                    self.refresh_cute_prompt(ctx);
+                    self.refresh_panel_prompt(ctx);
                     ctx.notify();
                 }
 
@@ -6302,7 +6302,7 @@ impl TerminalView {
                             .requested_command_copied_from_doc(action_id, ctx)
                     })
                     .and_then(|citation| {
-                        if let AIAgentCitation::CuteDriveObject { uid } = citation {
+                        if let AIAgentCitation::PanelDriveObject { uid } = citation {
                             CloudModel::as_ref(ctx).get_workflow_by_uid(&uid)
                         } else {
                             None
@@ -6556,7 +6556,7 @@ impl TerminalView {
     }
 
     #[cfg(any(test, feature = "integration_tests"))]
-    pub fn sessions<'a, A: cuteui::ModelAsRef>(&self, ctx: &'a A) -> &'a Sessions {
+    pub fn sessions<'a, A: panelui::ModelAsRef>(&self, ctx: &'a A) -> &'a Sessions {
         self.sessions.as_ref(ctx)
     }
 
@@ -7413,7 +7413,7 @@ impl TerminalView {
     /// events, allow it to handle the event.
     ///
     /// TODO(CORE-3415): We should probably remove the FixedBindings for ctrl-c
-    /// in the SSH cuteification blocks and handle them here as well.
+    /// in the SSH panelification blocks and handle them here as well.
     fn maybe_handle_ctrl_c_in_rich_content_block(&mut self, ctx: &mut ViewContext<Self>) {
         if self.active_ai_block(ctx).is_some() {
             self.cancel_active_conversation_via_status_bar(ctx);
@@ -7489,7 +7489,7 @@ impl TerminalView {
     /// the workspace to derive `PendingRemoteSession` without storing
     /// mutable state on the workspace itself.
     pub fn has_pending_ssh_command(&self) -> bool {
-        self.cuteify_state.get_pending_ssh_host().is_some() && self.is_long_running()
+        self.panelify_state.get_pending_ssh_host().is_some() && self.is_long_running()
     }
 
     /// Like `is_long_running`, but also requires the user to be in control of the command
@@ -7533,7 +7533,7 @@ impl TerminalView {
 
     fn control_sequence_on_terminal(&mut self, bytes: &[u8], ctx: &mut ViewContext<Self>) {
         if self.is_long_running() {
-            self.on_ssh_cuteification_key_event(Some(SshKeyEvent::from_bytes(bytes)), ctx);
+            self.on_ssh_panelification_key_event(Some(SshKeyEvent::from_bytes(bytes)), ctx);
             self.write_user_bytes_to_pty(bytes.to_owned(), ctx);
         } else {
             safe_warn!(
@@ -7594,11 +7594,11 @@ impl TerminalView {
         });
     }
 
-    /// Receiving the cuteui::Event::KeyDown event from a child element.
+    /// Receiving the panelui::Event::KeyDown event from a child element.
     /// Generally, this should be control characters rather than printable characters.
     fn keydown_on_terminal(&mut self, characters: &str, ctx: &mut ViewContext<Self>) {
         if self.is_long_running() {
-            self.on_ssh_cuteification_key_event(Some(SshKeyEvent::from_chars(characters)), ctx);
+            self.on_ssh_panelification_key_event(Some(SshKeyEvent::from_chars(characters)), ctx);
             self.highlighted_link.invalidate();
             self.report_possible_typeahead(characters);
             self.write_user_bytes_to_pty(characters.as_bytes().to_vec(), ctx);
@@ -7634,11 +7634,11 @@ impl TerminalView {
             .as_ref(ctx)
             .has_pending_or_bootstrapped_session()
     }
-    /// Receiving a cuteui::Event::TypedCharacters event from a child element.
+    /// Receiving a panelui::Event::TypedCharacters event from a child element.
     /// We can assume `characters` consists of all printable characters, and therefore,
     /// can go into the input box.
     fn typed_characters_on_terminal(&mut self, characters: &str, ctx: &mut ViewContext<Self>) {
-        self.on_ssh_cuteification_key_event(Some(SshKeyEvent::from_chars(characters)), ctx);
+        self.on_ssh_panelification_key_event(Some(SshKeyEvent::from_chars(characters)), ctx);
 
         if self.should_write_typed_chars_to_pty(ctx) {
             self.highlighted_link.invalidate();
@@ -8100,7 +8100,7 @@ impl TerminalView {
                     .is_some_and(|session| {
                         matches!(
                             session.session_type(),
-                            SessionType::CuteifiedRemote {
+                            SessionType::PanelifiedRemote {
                                 host_id: Some(_),
                                 ..
                             }
@@ -8147,7 +8147,7 @@ impl TerminalView {
         _triggered_by_rc_file_snippet: bool,
         ctx: &mut ViewContext<Self>,
     ) {
-        self.dismiss_cuteify_banner(&RememberForCuteification::DoNotRememberSubshellCommand, ctx);
+        self.dismiss_panelify_banner(&RememberForPanelification::DoNotRememberSubshellCommand, ctx);
 
         // Record the active long-running block so we can hide it later once the remote
         // actually confirms subshell bootstrap is in progress.
@@ -8160,7 +8160,7 @@ impl TerminalView {
                 .is_active_and_long_running()
             {
                 let block_id = model.block_list().active_block_id().clone();
-                self.cuteify_state.set_block_id(block_id);
+                self.panelify_state.set_block_id(block_id);
             }
         }
 
@@ -8176,7 +8176,7 @@ impl TerminalView {
 
     /// Util method to update the ssh block, with a lock
     fn update_long_running_ssh_block_with_lock(&self, f: impl FnOnce(&mut Block)) -> bool {
-        if let Some(block_id) = self.cuteify_state.block_id() {
+        if let Some(block_id) = self.panelify_state.block_id() {
             if let Some(block) = self
                 .model
                 .lock()
@@ -8195,7 +8195,7 @@ impl TerminalView {
         self.update_long_running_ssh_block_with_lock(|block| {
             block.unhide();
         });
-        self.cuteify_state.delete_state();
+        self.panelify_state.delete_state();
         ctx.notify();
     }
 
@@ -8207,32 +8207,32 @@ impl TerminalView {
     }
 
     fn clear_ssh_blocks(&mut self, ctx: &mut ViewContext<Self>) {
-        self.dismiss_cuteify_banner(&RememberForCuteification::DoNotRememberSSHHost, ctx);
-        if let Some(ssh_block) = self.cuteify_state.ssh_block_state() {
+        self.dismiss_panelify_banner(&RememberForPanelification::DoNotRememberSSHHost, ctx);
+        if let Some(ssh_block) = self.panelify_state.ssh_block_state() {
             let view_id = ssh_block.get_block_view_id();
 
             self.remove_ssh_block_by_id(view_id);
 
             self.redetermine_global_focus(ctx);
 
-            self.cuteify_state.clear_ssh_block_state();
+            self.panelify_state.clear_ssh_block_state();
         }
     }
 
     /// Collapses any expanded UX within SSH blocks.
     /// To ensure we can always see what we're typing, we collapse
     /// the SSH block when typing.
-    fn on_ssh_cuteification_key_event(
+    fn on_ssh_panelification_key_event(
         &mut self,
         key_event: Option<SshKeyEvent>,
         ctx: &mut ViewContext<Self>,
     ) {
-        if self.cuteify_state.ssh_block_state().is_some() {
+        if self.panelify_state.ssh_block_state().is_some() {
             if key_event.is_some_and(|key| key.is_ctrl_c()) {
                 self.cancel_bootstrap_workflow(ctx);
-            } else if self.cuteify_state.should_prevent_input() {
-                self.cuteify_state.focus(ctx);
-                self.cuteify_state.collapse_ssh_block(ctx);
+            } else if self.panelify_state.should_prevent_input() {
+                self.panelify_state.focus(ctx);
+                self.panelify_state.collapse_ssh_block(ctx);
                 self.update_scroll_position_locking(
                     ScrollPositionUpdate::AfterRichBlockUpdated,
                     ctx,
@@ -8242,15 +8242,15 @@ impl TerminalView {
         }
     }
 
-    fn handle_remote_cuteification_is_unavailable(
+    fn handle_remote_panelification_is_unavailable(
         &mut self,
-        reason: CuteificationUnavailableReason,
+        reason: PanelificationUnavailableReason,
         ctx: &mut ViewContext<Self>,
     ) {
-        // Stop the pending timeout on cuteification.
-        self.cuteify_state.abort_ssh_cuteify_timeout();
+        // Stop the pending timeout on panelification.
+        self.panelify_state.abort_ssh_panelify_timeout();
         match &reason {
-            CuteificationUnavailableReason::TmuxNotInstalled {
+            PanelificationUnavailableReason::TmuxNotInstalled {
                 system_details,
                 root_access,
             } => {
@@ -8282,7 +8282,7 @@ impl TerminalView {
                     return;
                 }
             }
-            CuteificationUnavailableReason::UnsupportedTmuxVersion { system_details } => {
+            PanelificationUnavailableReason::UnsupportedTmuxVersion { system_details } => {
                 if system_details.writable_home != Some(true) {
                     if let Some(shell_type) = ShellType::from_name(&system_details.shell) {
                         self.trigger_subshell_bootstrap(Some(shell_type), false, ctx);
@@ -8306,7 +8306,7 @@ impl TerminalView {
         self.add_ssh_error_block(reason, ctx);
     }
 
-    fn add_ssh_cuteify_prompt(
+    fn add_ssh_panelify_prompt(
         &mut self,
         command: &str,
         ssh_host: Option<String>,
@@ -8314,14 +8314,14 @@ impl TerminalView {
     ) {
         self.clear_ssh_blocks(ctx);
         self.handle_action(
-            &TerminalAction::ShowCuteifySshBanner(command.to_owned(), ssh_host),
+            &TerminalAction::ShowPanelifySshBanner(command.to_owned(), ssh_host),
             ctx,
         );
     }
 
     /// This method assumes the active block in the blocklist is a long-running SSH command.
-    fn add_ssh_cuteifying_block(&mut self, ctx: &mut ViewContext<Self>) {
-        // Shared session viewers can't initiate cuteification currently.
+    fn add_ssh_panelifying_block(&mut self, ctx: &mut ViewContext<Self>) {
+        // Shared session viewers can't initiate panelification currently.
         if self.model.lock().shared_session_status().is_viewer() {
             return;
         }
@@ -8343,17 +8343,17 @@ impl TerminalView {
             )
         };
 
-        let ssh_cuteify_block_handle =
-            ctx.add_typed_action_view(|_| SshCuteifyBlock::new(full_ssh_command));
-        ctx.subscribe_to_view(&ssh_cuteify_block_handle, move |me, _, event, ctx| {
-            me.handle_ssh_cuteify_block_event(event, ctx);
+        let ssh_panelify_block_handle =
+            ctx.add_typed_action_view(|_| SshPanelifyBlock::new(full_ssh_command));
+        ctx.subscribe_to_view(&ssh_panelify_block_handle, move |me, _, event, ctx| {
+            me.handle_ssh_panelify_block_event(event, ctx);
         });
 
         self.insert_rich_content(
             None,
-            ssh_cuteify_block_handle.clone(),
-            Some(RichContentMetadata::SshCuteifyBlock {
-                ssh_cuteify_block_handle: ssh_cuteify_block_handle.clone(),
+            ssh_panelify_block_handle.clone(),
+            Some(RichContentMetadata::SshPanelifyBlock {
+                ssh_panelify_block_handle: ssh_panelify_block_handle.clone(),
             }),
             RichContentInsertionPosition::Append {
                 insert_below_long_running_block: true,
@@ -8361,15 +8361,15 @@ impl TerminalView {
             ctx,
         );
 
-        ctx.focus(&ssh_cuteify_block_handle);
+        ctx.focus(&ssh_panelify_block_handle);
 
-        self.cuteify_state.set_block_id(hidden_ssh_block_id);
-        self.cuteify_state
-            .set_ssh_block_state(SshBlockState::Cuteifying {
-                handle: ssh_cuteify_block_handle,
+        self.panelify_state.set_block_id(hidden_ssh_block_id);
+        self.panelify_state
+            .set_ssh_block_state(SshBlockState::Panelifying {
+                handle: ssh_panelify_block_handle,
             });
 
-        self.cuteify_ssh_session(ctx);
+        self.panelify_ssh_session(ctx);
     }
 
     /// This method assumes the active block in the blocklist is a long-running SSH command.
@@ -8397,7 +8397,7 @@ impl TerminalView {
             )
         };
 
-        let ssh_host = self.cuteify_state.get_pending_ssh_host();
+        let ssh_host = self.panelify_state.get_pending_ssh_host();
 
         let ssh_install_tmux_block_handle = ctx.add_typed_action_view(|_| {
             SshInstallTmuxBlock::new(
@@ -8427,8 +8427,8 @@ impl TerminalView {
 
         ctx.focus(&ssh_install_tmux_block_handle);
 
-        self.cuteify_state.set_block_id(hidden_ssh_block_id);
-        self.cuteify_state
+        self.panelify_state.set_block_id(hidden_ssh_block_id);
+        self.panelify_state
             .set_ssh_block_state(SshBlockState::InstallTmux {
                 handle: ssh_install_tmux_block_handle,
             });
@@ -8436,12 +8436,12 @@ impl TerminalView {
 
     fn add_ssh_error_block(
         &mut self,
-        error_reason: CuteificationUnavailableReason,
+        error_reason: PanelificationUnavailableReason,
         ctx: &mut ViewContext<Self>,
     ) {
         // If there's already an error block showing, don't overwrite the existing one.
         if matches!(
-            self.cuteify_state.ssh_block_state(),
+            self.panelify_state.ssh_block_state(),
             Some(SshBlockState::Error { .. })
         ) {
             return;
@@ -8452,7 +8452,7 @@ impl TerminalView {
             block.unhide();
         });
 
-        let ssh_host = self.cuteify_state.take_pending_ssh_host();
+        let ssh_host = self.panelify_state.take_pending_ssh_host();
 
         let ssh_error_block_handle =
             ctx.add_typed_action_view(|_| SshErrorBlock::new(error_reason.clone(), ssh_host));
@@ -8472,11 +8472,11 @@ impl TerminalView {
             ctx,
         );
 
-        self.cuteify_state
+        self.panelify_state
             .set_ssh_block_state(SshBlockState::Error {
                 handle: ssh_error_block_handle,
             });
-        self.cuteify_state.focus(ctx);
+        self.panelify_state.focus(ctx);
     }
 
     fn add_bootstrap_success_block(
@@ -8499,16 +8499,16 @@ impl TerminalView {
             });
         }
 
-        let cuteification_source = match session_type {
-            BootstrapSessionType::CuteifiedRemote => CuteificationSource::Ssh,
-            BootstrapSessionType::Local => CuteificationSource::Subshell,
+        let panelification_source = match session_type {
+            BootstrapSessionType::PanelifiedRemote => PanelificationSource::Ssh,
+            BootstrapSessionType::Local => PanelificationSource::Subshell,
         };
         let disable_tmux = FeatureFlag::SSHTmuxWrapper.is_enabled()
-            && matches!(cuteification_source, CuteificationSource::Ssh)
+            && matches!(panelification_source, PanelificationSource::Ssh)
             && { !self.model.lock().tmux_control_mode_active() };
         let ssh_success_block_handle = ctx.add_typed_action_view(|ctx| {
-            CuteifySuccessBlock::new(
-                cuteification_source,
+            PanelifySuccessBlock::new(
+                panelification_source,
                 spawning_command,
                 subshell_info,
                 shell,
@@ -8522,9 +8522,9 @@ impl TerminalView {
 
         self.clear_ssh_blocks(ctx);
         self.insert_rich_content(
-            Some(RichContentType::CuteifySuccessBlock),
+            Some(RichContentType::PanelifySuccessBlock),
             ssh_success_block_handle.clone(),
-            Some(RichContentMetadata::CuteifySuccessBlock {
+            Some(RichContentMetadata::PanelifySuccessBlock {
                 bootstrap_success_block_handle: ssh_success_block_handle.clone(),
             }),
             RichContentInsertionPosition::Append {
@@ -8532,36 +8532,36 @@ impl TerminalView {
             },
             ctx,
         );
-        self.cuteify_state
-            .set_ssh_block_state(SshBlockState::CuteifySuccess {
+        self.panelify_state
+            .set_ssh_block_state(SshBlockState::PanelifySuccess {
                 handle: ssh_success_block_handle,
             });
         let active_session_id = self.active_block_session_id();
-        self.cuteify_state.on_cuteify_start(active_session_id);
-        self.refresh_cute_prompt(ctx);
+        self.panelify_state.on_panelify_start(active_session_id);
+        self.refresh_panel_prompt(ctx);
     }
 
-    fn handle_ssh_cuteify_block_event(
+    fn handle_ssh_panelify_block_event(
         &mut self,
-        event: &SshCuteifyBlockEvent,
+        event: &SshPanelifyBlockEvent,
         ctx: &mut ViewContext<Self>,
     ) {
-        fn dismiss_ssh_cuteify_block(me: &mut TerminalView, ctx: &mut ViewContext<TerminalView>) {
+        fn dismiss_ssh_panelify_block(me: &mut TerminalView, ctx: &mut ViewContext<TerminalView>) {
             me.cancel_bootstrap_workflow(ctx);
         }
 
         match event {
-            SshCuteifyBlockEvent::Cancel => {
-                self.cuteify_state.replace_timeout_id();
-                dismiss_ssh_cuteify_block(self, ctx);
+            SshPanelifyBlockEvent::Cancel => {
+                self.panelify_state.replace_timeout_id();
+                dismiss_ssh_panelify_block(self, ctx);
             }
-            SshCuteifyBlockEvent::Interrupt => {
-                dismiss_ssh_cuteify_block(self, ctx);
-                self.cuteify_state.abort_ssh_cuteify_timeout();
+            SshPanelifyBlockEvent::Interrupt => {
+                dismiss_ssh_panelify_block(self, ctx);
+                self.panelify_state.abort_ssh_panelify_timeout();
                 self.user_write_ctrl_c_to_pty(ctx);
             }
-            SshCuteifyBlockEvent::CuteifySession => {
-                self.add_ssh_cuteifying_block(ctx);
+            SshPanelifyBlockEvent::PanelifySession => {
+                self.add_ssh_panelifying_block(ctx);
                 self.update_scroll_position_locking(
                     ScrollPositionUpdate::AfterRichBlockUpdated,
                     ctx,
@@ -8586,12 +8586,12 @@ impl TerminalView {
             }
             SshInstallTmuxBlockEvent::Interrupt => {
                 cancel_tmux_install(self, ctx);
-                self.cuteify_state.abort_ssh_cuteify_timeout();
+                self.panelify_state.abort_ssh_panelify_timeout();
                 self.user_write_ctrl_c_to_pty(ctx);
             }
-            SshInstallTmuxBlockEvent::InstallTmuxAndCuteify(install_source) => {
+            SshInstallTmuxBlockEvent::InstallTmuxAndPanelify(install_source) => {
                 self.clear_ssh_blocks(ctx);
-                self.install_tmux_and_cuteify(ctx, install_source);
+                self.install_tmux_and_panelify(ctx, install_source);
                 self.update_scroll_position_locking(
                     ScrollPositionUpdate::AfterRichBlockUpdated,
                     ctx,
@@ -8606,7 +8606,7 @@ impl TerminalView {
                 ctx.notify();
             }
             SshInstallTmuxBlockEvent::ToggleTmuxInstallVisibility => {
-                if let Some(ssh_block_id) = self.cuteify_state.block_id() {
+                if let Some(ssh_block_id) = self.panelify_state.block_id() {
                     if let Some(is_visible) = self
                         .model
                         .lock()
@@ -8621,7 +8621,7 @@ impl TerminalView {
                 }
             }
             SshInstallTmuxBlockEvent::UnhideTmuxInstall => {
-                if let Some(ssh_block_id) = self.cuteify_state.block_id() {
+                if let Some(ssh_block_id) = self.panelify_state.block_id() {
                     self.model
                         .lock()
                         .block_list_mut()
@@ -8639,12 +8639,12 @@ impl TerminalView {
         ctx: &mut ViewContext<Self>,
     ) {
         match event {
-            SshErrorBlockEvent::CuteifyWithoutTmux => {
-                let shell_type = self.cuteify_state.get_shell_type();
+            SshErrorBlockEvent::PanelifyWithoutTmux => {
+                let shell_type = self.panelify_state.get_shell_type();
                 self.clear_ssh_blocks(ctx);
                 self.trigger_subshell_bootstrap(shell_type, false, ctx);
             }
-            SshErrorBlockEvent::ContinueWithoutCuteification => {
+            SshErrorBlockEvent::ContinueWithoutPanelification => {
                 self.cancel_bootstrap_workflow(ctx);
             }
         }
@@ -8652,19 +8652,19 @@ impl TerminalView {
 
     fn handle_ssh_success_block_events(
         &mut self,
-        event: &CuteifySuccessBlockEvent,
+        event: &PanelifySuccessBlockEvent,
         ctx: &mut ViewContext<Self>,
     ) {
         match event {
-            CuteifySuccessBlockEvent::OpenCuteifySettings => {
-                ctx.emit(Event::OpenSettings(SettingsSection::Cuteify));
+            PanelifySuccessBlockEvent::OpenPanelifySettings => {
+                ctx.emit(Event::OpenSettings(SettingsSection::Panelify));
             }
         }
     }
 
-    fn dismiss_cuteify_banner(
+    fn dismiss_panelify_banner(
         &mut self,
-        remember_command: &RememberForCuteification,
+        remember_command: &RememberForPanelification,
         ctx: &mut ViewContext<Self>,
     ) {
         {
@@ -8672,72 +8672,72 @@ impl TerminalView {
             model.block_list_mut().set_active_block_banner(None);
         }
 
-        // Also clear the cuteify footer so it doesn't linger after cuteification
+        // Also clear the panelify footer so it doesn't linger after panelification
         // starts, fails, or is cancelled.
-        if FeatureFlag::CuteifyFooter.is_enabled() {
+        if FeatureFlag::PanelifyFooter.is_enabled() {
             self.use_agent_footer.update(ctx, |footer, ctx| {
-                footer.clear_cuteify_mode(ctx);
+                footer.clear_panelify_mode(ctx);
             });
         }
 
         match remember_command {
-            RememberForCuteification::RememberSubshellCommand(command) => {
-                CuteifySettings::handle(ctx).update(ctx, |cuteify, ctx| {
-                    cuteify.denylist_subshell_command(command, ctx);
+            RememberForPanelification::RememberSubshellCommand(command) => {
+                PanelifySettings::handle(ctx).update(ctx, |panelify, ctx| {
+                    panelify.denylist_subshell_command(command, ctx);
                 });
             }
-            RememberForCuteification::RememberSSHHost(host) => {
-                CuteifySettings::handle(ctx).update(ctx, |cuteify, ctx| {
-                    cuteify.denylist_ssh_host(host, ctx);
+            RememberForPanelification::RememberSSHHost(host) => {
+                PanelifySettings::handle(ctx).update(ctx, |panelify, ctx| {
+                    panelify.denylist_ssh_host(host, ctx);
                 });
             }
-            RememberForCuteification::DoNotRememberSubshellCommand
-            | RememberForCuteification::DoNotRememberSSHHost => {}
+            RememberForPanelification::DoNotRememberSubshellCommand
+            | RememberForPanelification::DoNotRememberSSHHost => {}
         }
     }
 
-    fn show_cuteify_banner(
+    fn show_panelify_banner(
         &mut self,
-        input: CuteificationMode,
+        input: PanelificationMode,
         title: &str,
         lowercase_title: &str,
-        cuteify_keybinding: Option<Keystroke>,
+        panelify_keybinding: Option<Keystroke>,
         _telemetry_event: TelemetryEvent,
         ctx: &mut ViewContext<Self>,
     ) {
-        if FeatureFlag::CuteifyFooter.is_enabled() {
+        if FeatureFlag::PanelifyFooter.is_enabled() {
             return;
         }
 
         let mut model = self.model.lock();
 
-        // Shared session viewers can't initiate cuteification currently.
-        // Don't show the cuteify banner when an agent is monitoring the command either.
+        // Shared session viewers can't initiate panelification currently.
+        // Don't show the panelify banner when an agent is monitoring the command either.
         if model.shared_session_status().is_viewer()
             || model.block_list().active_block().is_agent_monitoring()
         {
             return;
         }
 
-        let a11y_message = match &cuteify_keybinding {
+        let a11y_message = match &panelify_keybinding {
             Some(keystroke) => format!(
-                "You can press {} to Cuteify this {} for more Panel features.",
+                "You can press {} to Panelify this {} for more Panel features.",
                 keystroke.displayed(),
                 lowercase_title
             ),
-            None => format!("You can Cuteify this {lowercase_title} for more Panel features."),
+            None => format!("You can Panelify this {lowercase_title} for more Panel features."),
         };
 
         model
             .block_list_mut()
-            .set_active_block_banner(Some(WithinBlockBanner::CuteifyBanner(
-                CuteifyBannerState::new(input, cuteify_keybinding),
+            .set_active_block_banner(Some(WithinBlockBanner::PanelifyBanner(
+                PanelifyBannerState::new(input, panelify_keybinding),
             )));
 
         let a11y_content = AccessibilityContent::new(
             format!("{title} recognized."),
             a11y_message,
-            CuteA11yRole::TextRole,
+            PanelA11yRole::TextRole,
         );
         ctx.emit_a11y_content(a11y_content);
 
@@ -8836,7 +8836,7 @@ impl TerminalView {
         let a11y_content = AccessibilityContent::new(
             trigger.discovery_banner_copy(),
             "You can enable notifications through the command palette.",
-            CuteA11yRole::TextRole,
+            PanelA11yRole::TextRole,
         );
         ctx.emit_a11y_content(a11y_content);
 
@@ -8874,7 +8874,7 @@ impl TerminalView {
         let a11y_content = AccessibilityContent::new(
             banner_title,
             "Make sure you have enabled access for Panel notifications in System Preferences.",
-            CuteA11yRole::TextRole,
+            PanelA11yRole::TextRole,
         );
         ctx.emit_a11y_content(a11y_content);
 
@@ -9551,8 +9551,8 @@ impl TerminalView {
         reset_focus
     }
 
-    /// Recomputes the chip values for the Cute prompt (i.e. _not_ PS1).
-    fn refresh_cute_prompt(&mut self, ctx: &mut ViewContext<Self>) {
+    /// Recomputes the chip values for the Panel prompt (i.e. _not_ PS1).
+    fn refresh_panel_prompt(&mut self, ctx: &mut ViewContext<Self>) {
         // Ask the per-repo sub-model to re-fetch metadata so the chip values
         // reflect the latest git state (branch, diff stats, etc.).
         #[cfg(feature = "local_fs")]
@@ -9629,7 +9629,7 @@ impl TerminalView {
         {
             self.model
                 .lock()
-                .clear_pending_cute_initiated_control_mode();
+                .clear_pending_panel_initiated_control_mode();
         }
         self.model.lock().end_notify_on_ssh_login_complete();
 
@@ -9705,7 +9705,7 @@ impl TerminalView {
     /// Returns true if the block is considered remote.
     ///
     /// Note that we don't know for sure if a block is remote, because we can only detect
-    /// cuteified remote blocks.
+    /// panelified remote blocks.
     ///
     /// For some organizations, we accept a regex list that we run against commands to
     /// further make the determination.
@@ -9715,7 +9715,7 @@ impl TerminalView {
         command: Option<&str>,
         app: &AppContext,
     ) -> bool {
-        let is_cuteified_remote = session_id
+        let is_panelified_remote = session_id
             .map(|id| {
                 self.sessions
                     .as_ref(app)
@@ -9725,7 +9725,7 @@ impl TerminalView {
             })
             .unwrap_or_default();
 
-        if is_cuteified_remote {
+        if is_panelified_remote {
             return true;
         }
 
@@ -9762,7 +9762,7 @@ impl TerminalView {
         };
         let escape_char = session.shell_family().escape_char();
         let Some(top_level_command) =
-            cute_completer::parsers::simple::top_level_command(command, escape_char)
+            panel_completer::parsers::simple::top_level_command(command, escape_char)
         else {
             return false;
         };
@@ -10372,7 +10372,7 @@ impl TerminalView {
 
                 // If this block ran a possible subshell command, and it exited before the 1s timer
                 // completed, abort showing the banner.
-                if let Some(abort_handle) = self.cuteify_state.take_subshell_banner_abort_handle() {
+                if let Some(abort_handle) = self.panelify_state.take_subshell_banner_abort_handle() {
                     abort_handle.abort();
                 }
 
@@ -10406,9 +10406,9 @@ impl TerminalView {
                     self.on_user_block_completed(&block_completed_event.block_id, ctx);
                 }
 
-                // Clear any stale cuteify mode so it doesn't leak into the next command's footer rendering.
+                // Clear any stale panelify mode so it doesn't leak into the next command's footer rendering.
                 self.use_agent_footer.update(ctx, |footer, ctx| {
-                    footer.clear_cuteify_mode(ctx);
+                    footer.clear_panelify_mode(ctx);
                 });
                 self.hide_use_agent_footer_in_blocklist(ctx);
                 if matches!(block_completed_event.block_type, BlockType::User(_)) {
@@ -10517,7 +10517,7 @@ impl TerminalView {
                 self.drop_hidden_passive_ai_blocks(ctx);
 
                 // If the first word of the command is a shell alias, expand it
-                // for subshell/SSH detection. This enables cuteification for
+                // for subshell/SSH detection. This enables panelification for
                 // aliased SSH commands (e.g. `alias myssh='ssh user@host'`).
                 let expanded_command = self
                     .active_block_session_id()
@@ -10527,19 +10527,19 @@ impl TerminalView {
                         let alias_value = session.alias_value(first_word)?;
                         Some(format!("{alias_value}{rest}"))
                     });
-                let cuteify_command = expanded_command.as_deref().unwrap_or(command.as_str());
+                let panelify_command = expanded_command.as_deref().unwrap_or(command.as_str());
 
-                // Check if the current running command spawns a subshell eligible for Cuteification.
+                // Check if the current running command spawns a subshell eligible for Panelification.
                 let shell_family = self.shell_family(ctx);
-                let cuteify_settings = CuteifySettings::as_ref(ctx);
-                let is_compatible_subshell_command = cuteify_settings
+                let panelify_settings = PanelifySettings::as_ref(ctx);
+                let is_compatible_subshell_command = panelify_settings
                     .is_compatible_subshell_command(command, shell_family)
-                    || cuteify_settings
-                        .is_compatible_subshell_command(cuteify_command, shell_family);
-                let command_is_denylisted = cuteify_settings
+                    || panelify_settings
+                        .is_compatible_subshell_command(panelify_command, shell_family);
+                let command_is_denylisted = panelify_settings
                     .is_denylisted_subshell_command(command)
-                    || cuteify_settings.is_denylisted_subshell_command(cuteify_command);
-                // Never cuteify or surface cuteification for agent-requested commands.
+                    || panelify_settings.is_denylisted_subshell_command(panelify_command);
+                // Never panelify or surface panelification for agent-requested commands.
                 let has_ai_metadata = self
                     .model
                     .lock()
@@ -10558,31 +10558,31 @@ impl TerminalView {
 
                 if is_compatible_subshell_command {
                     if command_is_denylisted || has_ai_metadata {
-                        // Don't auto-cuteify or surface cuteification for these commands.
+                        // Don't auto-panelify or surface panelification for these commands.
                     } else if let Some(shell_type) = self.pending_auto_bootstrap_shell_type.take() {
                         // If there is a subshell we're waiting to bootstrap until we receive
                         // the preexec hook, now we can bootstrap it.
-                        let auto_cuteify_abort_handle = ctx.spawn_abortable(
-                            Timer::after(Duration::from_millis(AUTO_CUTEIFY_DELAY)),
+                        let auto_panelify_abort_handle = ctx.spawn_abortable(
+                            Timer::after(Duration::from_millis(AUTO_PANELIFY_DELAY)),
                             move |me, _, ctx| {
                                 me.trigger_subshell_bootstrap(Some(shell_type), false, ctx);
                             },
                             |_, _| (),
                         );
-                        self.cuteify_state
-                            .add_auto_cuteify_abort_handle(auto_cuteify_abort_handle);
+                        self.panelify_state
+                            .add_auto_panelify_abort_handle(auto_panelify_abort_handle);
                     } else {
                         // Wait 1 second before showing the banner, just to make sure the
                         // command stays running for a bit. If the command fails instantly,
                         // we don't want to flicker the banner away so quickly.
                         let command = command.clone();
-                        self.cuteify_state
+                        self.panelify_state
                             .add_subshell_banner_abort_handle(ctx.spawn_abortable(
                                 Timer::after(*SUBSHELL_BANNER_DELAY_DURATION),
                                 |view, _, ctx| {
-                                    if FeatureFlag::CuteifyFooter.is_enabled() {
-                                        view.show_cuteify_footer(
-                                            CuteificationMode::subshell(command),
+                                    if FeatureFlag::PanelifyFooter.is_enabled() {
+                                        view.show_panelify_footer(
+                                            PanelificationMode::subshell(command),
                                             ctx,
                                         );
                                     } else {
@@ -10598,16 +10598,16 @@ impl TerminalView {
                 } else {
                     if !has_ai_metadata {
                         if let Some(ssh_host) =
-                            parse_interactive_ssh_command(cuteify_command).map(|cmd| cmd.host)
+                            parse_interactive_ssh_command(panelify_command).map(|cmd| cmd.host)
                         {
                             if !self.model.lock().tmux_control_mode_active() {
-                                self.cuteify_state
-                                    .set_pending_ssh_host(cuteify_command.to_string(), ssh_host);
+                                self.panelify_state
+                                    .set_pending_ssh_host(panelify_command.to_string(), ssh_host);
                                 self.model.lock().start_notify_on_end_of_ssh_login();
                                 ctx.emit(Event::TerminalViewStateChanged);
                             }
                         } else {
-                            self.cuteify_state.clear_pending_ssh_host();
+                            self.panelify_state.clear_pending_ssh_host();
 
                             // 钉住「跑这条命令的块」的身份，作为命令探测会话后续判活/判
                             // 结束的唯一依据。必须在 preexec（AfterBlockStarted）当下取：
@@ -10716,14 +10716,14 @@ impl TerminalView {
                     cloud_workflow_id,
                     cloud_env_var_collection_id,
                 } = after_block_event;
-                // To automatically cuteify a subshell, we run the relevant command to open the
+                // To automatically panelify a subshell, we run the relevant command to open the
                 // subshell and create a future to delay bootstrapping the subshell long enough for
                 // the command to complete. We receive AfterBlockCompleted if the subshell command
                 // returns an error or the user exits the subshell. Here we abort the future to
                 // avoid an attempt to trigger bootstrapping if the subshell command failed. If the
                 // future already resolved, abort has no effect. We handle this as early as possible
                 // because the abort is time sensitive.
-                self.cuteify_state.abort_auto_cuteify();
+                self.panelify_state.abort_auto_panelify();
 
                 let active_session = self
                     .active_block_session_id()
@@ -10756,20 +10756,20 @@ impl TerminalView {
                         let _is_in_agent_view = self.agent_view_controller.as_ref(ctx).is_active();
 
                         // On dogfood only, we're interested in the block commands, durations,
-                        // and exit codes to trial Cute Analytics.
+                        // and exit codes to trial Panel Analytics.
                         if ChannelState::channel().is_dogfood() {}
                     }
                 }
                 let active_session_id = self.active_block_session_id();
                 if let Some(block_id) = self
-                    .cuteify_state
-                    .get_completed_cuteify_session_id(active_session_id, ctx)
+                    .panelify_state
+                    .get_completed_panelify_session_id(active_session_id, ctx)
                 {
                     self.remove_ssh_block_by_id(block_id);
                 }
 
-                self.dismiss_cuteify_banner(
-                    &RememberForCuteification::DoNotRememberSubshellCommand,
+                self.dismiss_panelify_banner(
+                    &RememberForPanelification::DoNotRememberSubshellCommand,
                     ctx,
                 );
 
@@ -10819,12 +10819,12 @@ impl TerminalView {
                 // command list, we execute the command after a delay.
                 // The delay is necessary because the shell needs a tiny bit of
                 // extra time after the last precmd function is finished.
-                // Additionally, it's possible for hooks to install themselves after the cute
+                // Additionally, it's possible for hooks to install themselves after the panel
                 // precmd. For example, `fig_precmd` does this.
                 if self.is_login_shell_bootstrapped {
                     let _ = ctx.spawn(
                         async move {
-                            cuteui::r#async::Timer::after(EXECUTE_PENDING_COMMAND_DELAY).await;
+                            panelui::r#async::Timer::after(EXECUTE_PENDING_COMMAND_DELAY).await;
                         },
                         Self::execute_pending_command,
                     );
@@ -10844,7 +10844,7 @@ impl TerminalView {
                         .block_list()
                         .is_bootstrapping_precmd_done()
                 {
-                    self.refresh_cute_prompt(ctx);
+                    self.refresh_panel_prompt(ctx);
 
                     // If the completed command was a `gh` or `gt` invocation, eagerly refresh PR
                     // info since these don't touch .git/ and won't be caught by the filesystem watcher.
@@ -10863,14 +10863,14 @@ impl TerminalView {
                                     .and_then(|session| {
                                         let escape_char = session.shell_family().escape_char();
                                         let cmd =
-                                            cute_completer::parsers::simple::top_level_command(
+                                            panel_completer::parsers::simple::top_level_command(
                                                 command,
                                                 escape_char,
                                             )?;
                                         let cmd = session
                                             .alias_value(cmd.as_str())
                                             .and_then(|alias| {
-                                                cute_completer::parsers::simple::top_level_command(
+                                                panel_completer::parsers::simple::top_level_command(
                                                     alias,
                                                     escape_char,
                                                 )
@@ -10910,7 +10910,7 @@ impl TerminalView {
                             self.maybe_suggest_alias_expansion(&block_completed, ctx);
                         }
 
-                        self.maybe_suggest_open_in_cute(&block_completed, ctx);
+                        self.maybe_suggest_open_in_panel(&block_completed, ctx);
                     }
 
                     // Check for environment creation command completion during /init flow
@@ -11097,11 +11097,11 @@ impl TerminalView {
                     BlockMetadataUpdateSource::Osc7,
                     ctx,
                 );
-                // Recompute Cute-prompt chip values (notably the
+                // Recompute Panel-prompt chip values (notably the
                 // `WorkingDirectory` chip text that feeds the vertical-tab
                 // subtitle via `display_working_directory`). The chip
                 // generator reads from `CurrentPrompt::latest_context`, which
-                // is only refreshed through `refresh_cute_prompt` →
+                // is only refreshed through `refresh_panel_prompt` →
                 // `current_prompt.update_context`. In the normal precmd flow
                 // that refresh is triggered by `BlockCompleted`, but an OSC 7
                 // fires mid-command — the block never completes — so without
@@ -11114,7 +11114,7 @@ impl TerminalView {
                 // can re-fire chip generators that schedule another in-band
                 // command, leading to a refresh loop.
                 if !block_working_directory_updated_event.is_for_in_band_command {
-                    self.refresh_cute_prompt(ctx);
+                    self.refresh_panel_prompt(ctx);
                 }
             }
 
@@ -11229,21 +11229,21 @@ impl TerminalView {
             ModelEvent::DetectedEndOfSshLogin(check_type) => {
                 self.handle_detected_end_of_ssh_login(check_type, ctx);
             }
-            ModelEvent::RemoteCuteificationIsUnavailable(reason) => {
-                self.handle_remote_cuteification_is_unavailable(reason.clone(), ctx);
+            ModelEvent::RemotePanelificationIsUnavailable(reason) => {
+                self.handle_remote_panelification_is_unavailable(reason.clone(), ctx);
             }
             ModelEvent::SshTmuxInstaller(tmux_installation) => {
-                self.cuteify_state
+                self.panelify_state
                     .set_tmux_installation_state(tmux_installation.clone());
             }
             ModelEvent::TmuxInstallFailed { line, command } => {
                 let system_details = self
-                    .cuteify_state
+                    .panelify_state
                     .ssh_block_state()
                     .and_then(|s| s.get_system_details(ctx));
-                self.cuteify_state.abort_ssh_cuteify_timeout();
+                self.panelify_state.abort_ssh_panelify_timeout();
                 self.add_ssh_error_block(
-                    CuteificationUnavailableReason::TmuxInstallFailed {
+                    PanelificationUnavailableReason::TmuxInstallFailed {
                         system_details,
                         line: Some(line.to_string()),
                         command: Some(command.to_string()),
@@ -11268,7 +11268,7 @@ impl TerminalView {
             ModelEvent::InitSsh(event) => {
                 let shell_type = event.shell_type;
                 let uname = event.uname.as_ref().unwrap_or(&String::default()).clone();
-                self.continue_cuteify_ssh_session(&uname, shell_type, ctx);
+                self.continue_panelify_ssh_session(&uname, shell_type, ctx);
             }
             ModelEvent::SourcedRcFileInSubshell(event) => {
                 let shell_type = event.shell_type;
@@ -11277,7 +11277,7 @@ impl TerminalView {
 
                 ctx.spawn(
                     async {
-                        cuteui::r#async::Timer::after(*TRIGGER_RC_FILE_SUBSHELL_BOOTSTRAP_DELAY)
+                        panelui::r#async::Timer::after(*TRIGGER_RC_FILE_SUBSHELL_BOOTSTRAP_DELAY)
                             .await
                     },
                     move |me, _, ctx| {
@@ -11295,16 +11295,16 @@ impl TerminalView {
                                 has_ai_metadata,
                             )
                         };
-                        // Never cuteify for agent-requested commands.
+                        // Never panelify for agent-requested commands.
                         if has_ai_metadata {
                             return;
                         }
-                        // To simplify the implementation, we do not support cuteifying while SSH-cuteified.
+                        // To simplify the implementation, we do not support panelifying while SSH-panelified.
                         if is_tmux_control_mode_active {
                             return;
                         }
                         if is_ssh && !disable_tmux {
-                            me.continue_cuteify_ssh_session(&uname, shell_type, ctx);
+                            me.continue_panelify_ssh_session(&uname, shell_type, ctx);
                         } else {
                             me.trigger_subshell_bootstrap(Some(shell_type), true, ctx);
                         }
@@ -11427,7 +11427,7 @@ impl TerminalView {
         }
     }
 
-    /// Handles an OSC 777 event with the `cute://cli-agent` sentinel title.
+    /// Handles an OSC 777 event with the `panel://cli-agent` sentinel title.
     /// On `session_start`, creates a `CLIAgentSessionListener` that subscribes
     /// to subsequent events from this terminal's PTY.
     fn handle_cli_agent_notification(
@@ -11556,7 +11556,7 @@ impl TerminalView {
             .then_some(child_conversation_id)
     }
 
-    /// 判断按键是否应进入 CLI agent 原生 PTY 输入框，而非 Cute rich input composer。
+    /// 判断按键是否应进入 CLI agent 原生 PTY 输入框，而非 Panel rich input composer。
     ///
     /// alt screen 已激活时始终走 PTY；Claude 等全屏 TUI agent 在启动后很快会
     /// 进入 alt screen，若在 TUI 就绪前 auto-open composer 会抢走焦点。
@@ -11799,7 +11799,7 @@ impl TerminalView {
         self.update_incompatible_configuration_banner(session.shell().plugins(), ctx);
 
         if let Some(subshell_info) = session.subshell_info() {
-            self.cuteify_state
+            self.panelify_state
                 .add_subshell_separator(subshell_info, self.model.clone(), ctx);
         }
 
@@ -11808,7 +11808,7 @@ impl TerminalView {
 
         // 注释掉匿名用户注册 Banner - 本地版本不需要
         // if self.auth_state.is_anonymous_or_logged_out()
-        //     && !FeatureFlag::OpenCuteNewSettingsModes.is_enabled()
+        //     && !FeatureFlag::OpenPanelNewSettingsModes.is_enabled()
         // {
         //     self.insert_anonymous_user_ai_sign_up_banner(ctx);
         // }
@@ -11851,12 +11851,12 @@ impl TerminalView {
                         ctx,
                     );
                 });
-                me.refresh_cute_prompt(ctx);
+                me.refresh_panel_prompt(ctx);
             },
         );
 
-        // If we were waiting for a successful cuteification, it's come. Stop the timeout.
-        self.cuteify_state.abort_ssh_cuteify_timeout();
+        // If we were waiting for a successful panelification, it's come. Stop the timeout.
+        self.panelify_state.abort_ssh_panelify_timeout();
 
         if bootstrap_event.subshell_info.is_some() {
             self.add_bootstrap_success_block(bootstrap_event, ctx);
@@ -11937,7 +11937,7 @@ impl TerminalView {
             }
         }
 
-        self.refresh_cute_prompt(ctx);
+        self.refresh_panel_prompt(ctx);
         ctx.emit(Event::SessionBootstrapped);
     }
 
@@ -12492,7 +12492,7 @@ impl TerminalView {
         ctx.emit(Event::OpenEnvironmentManagementPane);
     }
 
-    /// Check if completed command was `cute environment create` and emit event if successful
+    /// Check if completed command was `panel environment create` and emit event if successful
     fn maybe_handle_environment_create_command(
         &mut self,
         block_completed: &UserBlockCompleted,
@@ -13012,10 +13012,10 @@ impl TerminalView {
         }
         session_metadata.set_git_branches(git_branches.iter().flatten().map(|s| s.as_str()));
 
-        // https://github.com/cute-dev/command-corrections/blob/df7848d4fb3da7883623e959889a296a07d88053/src/rules/cd/mod.rs#L31-L36
+        // https://github.com/panel-dev/command-corrections/blob/df7848d4fb3da7883623e959889a296a07d88053/src/rules/cd/mod.rs#L31-L36
         // We don't currently support dynamic rules over SSH, so we should not attempt to correct commands if
         // inside ssh session.
-        let is_ssh_command = SshCuteifyCommand::matches(input).is_some();
+        let is_ssh_command = SshPanelifyCommand::matches(input).is_some();
         if is_ssh_command {
             return vec![];
         }
@@ -13075,7 +13075,7 @@ impl TerminalView {
             let a11y_content = AccessibilityContent::new(
                 format!("Suggested corrected command: {}", correction.command),
                 "Press right arrow to insert or keep editing to ignore",
-                CuteA11yRole::HelpRole,
+                PanelA11yRole::HelpRole,
             );
             ctx.emit_a11y_content(a11y_content);
 
@@ -13811,7 +13811,7 @@ impl TerminalView {
     }
 
     /// Shared logic for sending a desktop notification (or showing a discovery banner)
-    /// for any agent status change (both Cute's agent and any CLI agent).
+    /// for any agent status change (both Panel's agent and any CLI agent).
     fn send_agent_desktop_notification_or_show_banner(
         &mut self,
         trigger: NotificationsTrigger,
@@ -13931,7 +13931,7 @@ impl TerminalView {
     fn start_bootstrap_timer(&self, duration: Duration, ctx: &mut ViewContext<Self>) {
         let _ = ctx.spawn(
             async move {
-                cuteui::r#async::Timer::after(duration).await;
+                panelui::r#async::Timer::after(duration).await;
             },
             Self::on_bootstrap_failed_timer_complete,
         );
@@ -14494,10 +14494,10 @@ impl TerminalView {
                             if is_markdown_file(&path) {
                                 items.push(
                                     MenuItemFields::new("Open in Panel")
-                                        .with_on_select_action(TerminalAction::OpenFileInCute(path))
+                                        .with_on_select_action(TerminalAction::OpenFileInPanel(path))
                                         .into_item(),
                                 );
-                                // Because the default for cmd-click is to open in Cute, we also
+                                // Because the default for cmd-click is to open in Panel, we also
                                 // have an open-in-editor option.
                                 items.push(
                                     MenuItemFields::new("Open in editor")
@@ -14637,7 +14637,7 @@ impl TerminalView {
                         .into_item(),
                 ];
 
-                // Cute: CuteDrive disabled, "Save as workflow" menu removed
+                // Panel: PanelDrive disabled, "Save as workflow" menu removed
 
                 if AISettings::as_ref(ctx).is_any_ai_enabled(ctx) {
                     if FeatureFlag::AgentMode.is_enabled() {
@@ -15283,7 +15283,7 @@ impl TerminalView {
                 .into_item(),
         );
 
-        // Section 2: AI Command Search, Ask Cute AI
+        // Section 2: AI Command Search, Ask Panel AI
         items.extend([
             MenuItem::Separator,
             MenuItemFields::new("Command search")
@@ -15316,14 +15316,14 @@ impl TerminalView {
                 items.push(
                     MenuItemFields::new("Ask Panel AI")
                         .with_on_select_action(TerminalAction::InputContextMenuItem(
-                            InputContextMenuAction::AskCuteAI,
+                            InputContextMenuAction::AskPanelAI,
                         ))
                         .into_item(),
                 );
             }
         }
 
-        // Cute: Section 3: Teams related - disabled, CuteDrive not available
+        // Panel: Section 3: Teams related - disabled, PanelDrive not available
 
         // Section 4: input hint text toggle
         if !is_editor_disabled {
@@ -16182,24 +16182,24 @@ impl TerminalView {
         self.paste(true, ctx);
     }
 
-    /// Tell the pane group to open a file within Cute.
-    fn open_file_in_cute(&mut self, path: PathBuf, ctx: &mut ViewContext<Self>) {
+    /// Tell the pane group to open a file within Panel.
+    fn open_file_in_panel(&mut self, path: PathBuf, ctx: &mut ViewContext<Self>) {
         if let Some(session) = self
             .active_block_session_id()
             .and_then(|session_id| self.sessions.as_ref(ctx).get(session_id))
         {
-            ctx.emit(Event::OpenFileInCute { path, session })
+            ctx.emit(Event::OpenFileInPanel { path, session })
         }
     }
 
     #[cfg(feature = "local_fs")]
-    fn open_code_in_cute(
+    fn open_code_in_panel(
         &mut self,
         source: CodeSource,
         layout: EditorLayout,
         ctx: &mut ViewContext<Self>,
     ) {
-        ctx.emit(Event::OpenCodeInCute { source, layout })
+        ctx.emit(Event::OpenCodeInPanel { source, layout })
     }
 
     fn open_code_diff(&self, view: ViewHandle<CodeDiffView>, ctx: &mut ViewContext<Self>) {
@@ -16644,7 +16644,7 @@ impl TerminalView {
             .and_then(|id| self.sessions.as_ref(ctx).get(id))
         {
             if let Some(info) = session.subshell_info() {
-                self.cuteify_state
+                self.panelify_state
                     .add_subshell_separator(info, self.model.clone(), ctx);
             }
         }
@@ -17622,9 +17622,9 @@ impl TerminalView {
                         env_var_collection_block.clear_selection(ctx);
                     });
                 }
-                Some(RichContentMetadata::CuteifySuccessBlock { .. }) => {
-                    // TODO(Simon): We should be checking for CuteifySuccessBlocks here as well.
-                    // The `CuteifySuccessBlock` implements a `SelectableArea`.
+                Some(RichContentMetadata::PanelifySuccessBlock { .. }) => {
+                    // TODO(Simon): We should be checking for PanelifySuccessBlocks here as well.
+                    // The `PanelifySuccessBlock` implements a `SelectableArea`.
                 }
                 _ => {}
             }
@@ -17838,11 +17838,11 @@ impl TerminalView {
                 ctx.notify();
             }
             AIBlockEvent::OpenCitation(citation) => match citation {
-                AIAgentCitation::CuteDriveObject { uid } => {
-                    ctx.emit(Event::OpenCuteDriveObjectInPane(uid.clone()));
+                AIAgentCitation::PanelDriveObject { uid } => {
+                    ctx.emit(Event::OpenPanelDriveObjectInPane(uid.clone()));
                 }
-                AIAgentCitation::CuteDocumentation { path } => {
-                    ctx.open_url(&format!("https://github.com/linuxhex/cute/docs/{path}"));
+                AIAgentCitation::PanelDocumentation { path } => {
+                    ctx.open_url(&format!("https://github.com/linuxhex/panel/docs/{path}"));
                 }
                 AIAgentCitation::WebPage { url } => {
                     ctx.open_url(url);
@@ -17853,7 +17853,7 @@ impl TerminalView {
             }
             AIBlockEvent::OpenWorkflow { sync_id } => {
                 if let Some(object) = CloudModel::as_ref(ctx).get_workflow(sync_id) {
-                    ctx.emit(Event::OpenCuteDriveObjectInPane(object.uid()));
+                    ctx.emit(Event::OpenPanelDriveObjectInPane(object.uid()));
                 }
             }
             AIBlockEvent::OpenSuggestedAgentModeWorkflowModal { workflow_and_id } => {
@@ -17923,11 +17923,11 @@ impl TerminalView {
                 self.handle_usage_footer_toggled(block.id(), *conversation_id, *is_expanded, ctx);
             }
             AIBlockEvent::OpenSettings => {
-                ctx.emit(Event::OpenSettings(SettingsSection::CuteAgent));
+                ctx.emit(Event::OpenSettings(SettingsSection::PanelAgent));
             }
             #[cfg(feature = "local_fs")]
-            AIBlockEvent::OpenCodeInCute { source, layout } => {
-                ctx.emit(Event::OpenCodeInCute {
+            AIBlockEvent::OpenCodeInPanel { source, layout } => {
+                ctx.emit(Event::OpenCodeInPanel {
                     source: source.clone(),
                     layout: *layout,
                 });
@@ -18248,7 +18248,7 @@ impl TerminalView {
     /// WARNING: this method takes a lock on the TerminalModel.
     /// Caller must ensure the model is not already locked!
     ///
-    /// TODO: https://linear.app/cute-dev/issue/CORE-277
+    /// TODO: https://linear.app/panel-dev/issue/CORE-277
     pub fn redetermine_global_focus(&mut self, ctx: &mut ViewContext<Self>) {
         if self.context_menu_state.is_some() {
             // This is a hack to avoid focusing on the terminal which
@@ -18961,8 +18961,8 @@ impl TerminalView {
                 ctx.emit(Event::OpenSettings(*section));
             }
             #[cfg(feature = "local_fs")]
-            InputEvent::OpenCodeInCute { source, layout } => {
-                ctx.emit(Event::OpenCodeInCute {
+            InputEvent::OpenCodeInPanel { source, layout } => {
+                ctx.emit(Event::OpenCodeInPanel {
                     source: source.clone(),
                     layout: *layout,
                 });
@@ -19113,7 +19113,7 @@ impl TerminalView {
 
         // When we insert rich content (including agent view blocks) we insert it immediately before
         // the active block (unless explicitly inserting below a long-running block). The active
-        // block is a special "cute input" block that often exists even when it isn't user-visible.
+        // block is a special "panel input" block that often exists even when it isn't user-visible.
         //
         // So, for dedupe we check the first visible (non-zero height) item *immediately before the
         // active block*. This avoids false negatives caused by the active block itself.
@@ -19460,7 +19460,7 @@ impl TerminalView {
             } else if shell_plugins.contains("pure") {
                 Some(BannerTextContent::formatted_text(vec![
                     FormattedTextFragment::plain_text(
-                        "Pure is not yet supported in Cute. You might consider one of the \
+                        "Pure is not yet supported in Panel. You might consider one of the \
                         supported prompts as an alternative.  ",
                     ),
                     FormattedTextFragment::hyperlink("Learn more", PROMPT_COMPATIBILITY_URL),
@@ -19499,7 +19499,7 @@ impl TerminalView {
                 ctx.notify();
             }
             BannerEvent::Action(_) => {
-                // Cute: Control master error banner action not supported
+                // Panel: Control master error banner action not supported
             }
         }
     }
@@ -19539,7 +19539,7 @@ impl TerminalView {
                 }
             }
         } else if self.is_long_running() {
-            self.on_ssh_cuteification_key_event(None, ctx);
+            self.on_ssh_panelification_key_event(None, ctx);
             let sequence =
                 EscCodes::build_escape_sequence(self.model.lock().deref(), &[EscCodes::ARROW_UP]);
             self.write_user_bytes_to_pty(sequence, ctx);
@@ -20145,7 +20145,7 @@ impl TerminalView {
                     self.update_incompatible_configuration_banner(session.shell().plugins(), ctx)
                 }
 
-                // honor_ps1 affects whether the Cute prompt is active, which
+                // honor_ps1 affects whether the Panel prompt is active, which
                 // determines if we need git status updates.
                 self.update_git_status_subscription(ctx);
             }
@@ -20314,12 +20314,12 @@ impl TerminalView {
         } else {
             // Remote session: pair CWD with the session's host_id.
             let host_id = match session.session_type() {
-                SessionType::CuteifiedRemote { host_id } => host_id,
+                SessionType::PanelifiedRemote { host_id } => host_id,
                 SessionType::Local => return None,
             }?;
-            let std_path = cute_util::standardized_path::StandardizedPath::try_new(cwd_str).ok()?;
+            let std_path = panel_util::standardized_path::StandardizedPath::try_new(cwd_str).ok()?;
             Some(LocalOrRemotePath::Remote(
-                cute_util::remote_path::RemotePath::new(host_id, std_path),
+                panel_util::remote_path::RemotePath::new(host_id, std_path),
             ))
         }
     }
@@ -20411,11 +20411,11 @@ impl TerminalView {
         let icon = Container::new(
             ConstrainedBox::new(if has_active_filter {
                 icons::Icon::FilterFunnelFilled
-                    .to_cuteui_icon(appearance.theme().accent())
+                    .to_panelui_icon(appearance.theme().accent())
                     .finish()
             } else {
                 icons::Icon::FilterFunnel
-                    .to_cuteui_icon(
+                    .to_panelui_icon(
                         appearance
                             .theme()
                             .sub_text_color(appearance.theme().surface_2()),
@@ -20606,7 +20606,7 @@ impl TerminalView {
         let prompt = Text::new_inline(
             Self::block_prompt(model, sessions, index),
             appearance.monospace_font_family(),
-            appearance.monospace_font_size() * CUTE_PROMPT_HEIGHT_LINES,
+            appearance.monospace_font_size() * PANEL_PROMPT_HEIGHT_LINES,
         )
         .with_style(Properties::default().weight(appearance.monospace_font_weight()))
         .with_color(terminal_theme_prompt)
@@ -20619,7 +20619,7 @@ impl TerminalView {
             let duration = Text::new_inline(
                 duration_string,
                 appearance.monospace_font_family(),
-                appearance.monospace_font_size() * CUTE_PROMPT_HEIGHT_LINES,
+                appearance.monospace_font_size() * PANEL_PROMPT_HEIGHT_LINES,
             )
             .with_style(Properties::default().weight(appearance.monospace_font_weight()))
             .with_color(terminal_theme_prompt)
@@ -20783,10 +20783,10 @@ impl TerminalView {
             );
         }
 
-        if let Some(open_in_cute_banner) = &self.inline_banners_state.open_in_cute_banner {
+        if let Some(open_in_panel_banner) = &self.inline_banners_state.open_in_panel_banner {
             inline_banners.insert(
-                open_in_cute_banner.id,
-                render_open_in_cute_banner(open_in_cute_banner, self.view_id, appearance),
+                open_in_panel_banner.id,
+                render_open_in_panel_banner(open_in_panel_banner, self.view_id, appearance),
             );
         }
 
@@ -20971,10 +20971,10 @@ impl TerminalView {
         let inline_banners = self.render_inline_banners(appearance, app, model);
 
         // 预分配 HashMap 容量，避免多次重新分配
-        let subshell_count = self.cuteify_state.get_subshell_separators().len();
+        let subshell_count = self.panelify_state.get_subshell_separators().len();
         let mut subshell_separators = HashMap::with_capacity(subshell_count);
 
-        for (id, command) in self.cuteify_state.get_subshell_separators() {
+        for (id, command) in self.panelify_state.get_subshell_separators() {
             subshell_separators.insert(*id, render_subshell_separator(command.clone(), appearance));
         }
 
@@ -20986,8 +20986,8 @@ impl TerminalView {
             .active_block()
             .block_banner()
             .map(|banner| match banner {
-                WithinBlockBanner::CuteifyBanner(state) => {
-                    render_cuteification_banner(state, appearance, app)
+                WithinBlockBanner::PanelifyBanner(state) => {
+                    render_panelification_banner(state, appearance, app)
                 }
             });
 
@@ -21915,7 +21915,7 @@ impl TerminalView {
             SelectAll => self.select_all_text_from_input(ctx),
             Paste => self.paste_in_input(ctx),
             ShowCommandSearch => self.command_search_from_input(ctx),
-            AskCuteAI => self.ask_ai(&AskAISource::SelectedInputText, ctx),
+            AskPanelAI => self.ask_ai(&AskAISource::SelectedInputText, ctx),
             ShowAICommandSearch => self.ai_command_search_from_input(ctx),
             SaveAsWorkflow => self.save_as_workflow_from_input(ctx),
             ToggleInputHintText => self.toggle_input_hint_text(ctx),
@@ -21943,7 +21943,7 @@ impl TerminalView {
                 // TODO (a11y) Keybindings should be taken from the actual user's
                 // configuration
                 "Press cmd-C to read and copy both command and output, and cmd-option-shift-C to read and copy output only. Press cmd-B to bookmark the block: you could navigate between bookmarked blocks quickly using option-up and option-down.",
-                CuteA11yRole::TextRole,
+                PanelA11yRole::TextRole,
             )
         })
     }
@@ -22081,11 +22081,11 @@ impl TerminalView {
 
         match action {
             LearnMore => {
-                ctx.open_url("https://github.com/linuxhex/cute/docs/ssh-legacy#implementation");
+                ctx.open_url("https://github.com/linuxhex/panel/docs/ssh-legacy#implementation");
             }
             Settings => {
                 if FeatureFlag::SSHTmuxWrapper.is_enabled() {
-                    ctx.emit(Event::OpenSettings(SettingsSection::Cuteify));
+                    ctx.emit(Event::OpenSettings(SettingsSection::Panelify));
                 } else {
                     ctx.emit(Event::OpenSettings(SettingsSection::Features));
                 }
@@ -22186,7 +22186,7 @@ impl TerminalView {
     }
 
     /// Replace the terminal input buffer with the given command that is meant to open a subshell.
-    /// Set a flag that we should automatically bootstrap AKA "cuteify" the subshell when we
+    /// Set a flag that we should automatically bootstrap AKA "panelify" the subshell when we
     /// receive the [`AfterBlockStarted`] event.
     pub fn insert_subshell_command_and_bootstrap_if_supported(
         &mut self,
@@ -22421,7 +22421,7 @@ impl TerminalView {
         shell_type: ShellType,
         ctx: &mut ViewContext<Self>,
     ) {
-        // Attempt to auto cuteify the subshell when bootstrapped
+        // Attempt to auto panelify the subshell when bootstrapped
         self.pending_auto_bootstrap_shell_type = Some(shell_type);
 
         self.input.update(ctx, |input, ctx| {
@@ -22559,7 +22559,7 @@ impl TerminalView {
             return;
         };
 
-        let sshed = self.model.lock().is_cuteified_ssh() || session.is_legacy_ssh_session();
+        let sshed = self.model.lock().is_panelified_ssh() || session.is_legacy_ssh_session();
         if sshed && !paths.is_empty() && FeatureFlag::SshDragAndDrop.is_enabled() {
             self.initiate_ssh_file_upload(paths, ctx);
         } else {
@@ -22572,7 +22572,7 @@ impl TerminalView {
                 && session.shell_family() == ShellFamily::Posix
                 && is_in_long_running_command;
             if is_msys2_long_running {
-                let input = cuteui::clipboard_utils::escaped_paths_str(paths, None);
+                let input = panelui::clipboard_utils::escaped_paths_str(paths, None);
                 self.typed_characters_on_terminal(&input, ctx);
                 return;
             }
@@ -22583,7 +22583,7 @@ impl TerminalView {
             let paths = if session.is_wsl() {
                 paths_converted = paths
                     .iter()
-                    .map(|p| cute_util::path::convert_windows_path_to_wsl(p))
+                    .map(|p| panel_util::path::convert_windows_path_to_wsl(p))
                     .collect::<Vec<_>>();
                 paths_converted.as_slice()
             } else {
@@ -22591,7 +22591,7 @@ impl TerminalView {
             };
 
             let input =
-                cuteui::clipboard_utils::escaped_paths_str(paths, Some(self.shell_family(ctx)));
+                panelui::clipboard_utils::escaped_paths_str(paths, Some(self.shell_family(ctx)));
             self.typed_characters_on_terminal(&input, ctx);
         }
     }
@@ -22637,31 +22637,31 @@ impl TerminalView {
             .and_then(|info| info.ssh_connection_info.clone())
     }
 
-    fn cuteify_ssh_session(&mut self, ctx: &mut ViewContext<Self>) {
-        self.cuteify_state.set_shell_detection_in_progress();
-        self.begin_ssh_cuteify_timeout(SSH_CUTEIFY_TIMEOUT_DURATION, ctx);
+    fn panelify_ssh_session(&mut self, ctx: &mut ViewContext<Self>) {
+        self.panelify_state.set_shell_detection_in_progress();
+        self.begin_ssh_panelify_timeout(SSH_PANELIFY_TIMEOUT_DURATION, ctx);
         self.clear_line_editor_and_write_to_pty(
-            convert_script_to_one_line(&begin_cuteify_ssh_session_command(ctx)).into_bytes(),
+            convert_script_to_one_line(&begin_panelify_ssh_session_command(ctx)).into_bytes(),
             ctx,
         );
     }
 
-    fn continue_cuteify_ssh_session(
+    fn continue_panelify_ssh_session(
         &mut self,
         uname: &str,
         shell_type: ShellType,
         ctx: &mut ViewContext<Self>,
     ) {
-        self.cuteify_state.set_shell_type(&shell_type);
-        self.model.lock().set_pending_cute_initiated_control_mode();
-        if let Some(script) = cuteify_ssh_session_command(uname, shell_type, ctx) {
+        self.panelify_state.set_shell_type(&shell_type);
+        self.model.lock().set_pending_panel_initiated_control_mode();
+        if let Some(script) = panelify_ssh_session_command(uname, shell_type, ctx) {
             self.clear_line_editor_and_write_to_pty_with_mac_workaround_hack(
                 convert_script_to_one_line(&script).into_bytes(),
                 ctx,
             );
         } else {
             self.add_ssh_error_block(
-                CuteificationUnavailableReason::UnsupportedShell {
+                PanelificationUnavailableReason::UnsupportedShell {
                     shell_name: shell_type.name().to_string(),
                 },
                 ctx,
@@ -22669,7 +22669,7 @@ impl TerminalView {
         }
     }
 
-    fn install_tmux_and_cuteify(
+    fn install_tmux_and_panelify(
         &mut self,
         ctx: &mut ViewContext<Self>,
         install_method: &TmuxInstallMethod,
@@ -22678,34 +22678,34 @@ impl TerminalView {
         let install_script = &install_method.script;
         self.model
             .lock()
-            .set_pending_cute_initiated_control_mode_with_install_tmux(install_with_root_method);
+            .set_pending_panel_initiated_control_mode_with_install_tmux(install_with_root_method);
         self.clear_line_editor_and_write_to_pty(
             convert_script_to_one_line(install_script).into_bytes(),
             ctx,
         );
     }
 
-    fn begin_ssh_cuteify_timeout(&mut self, duration: Duration, ctx: &mut ViewContext<Self>) {
-        let timeout_id = self.cuteify_state.replace_timeout_id();
+    fn begin_ssh_panelify_timeout(&mut self, duration: Duration, ctx: &mut ViewContext<Self>) {
+        let timeout_id = self.panelify_state.replace_timeout_id();
         let active_block_id = self.model.lock().block_list().active_block_id().clone();
         let system_details = self
-            .cuteify_state
+            .panelify_state
             .ssh_block_state()
             .and_then(|s| s.get_system_details(ctx))
             .to_owned();
-        self.cuteify_state.add_ssh_cuteify_timeout_handle(ctx.spawn(
+        self.panelify_state.add_ssh_panelify_timeout_handle(ctx.spawn(
             async move {
                 Timer::after(duration).await;
                 (timeout_id, active_block_id, system_details)
             },
             |terminal_view, (timeout_id, active_block_id, system_details), ctx| {
                 let is_shell_detection =
-                    terminal_view.cuteify_state.is_shell_detection_in_progress();
-                if timeout_id == terminal_view.cuteify_state.timeout_id()
+                    terminal_view.panelify_state.is_shell_detection_in_progress();
+                if timeout_id == terminal_view.panelify_state.timeout_id()
                     && terminal_view.model.lock().block_list().active_block_id() == &active_block_id
                 {
                     terminal_view.add_ssh_error_block(
-                        CuteificationUnavailableReason::Timeout {
+                        PanelificationUnavailableReason::Timeout {
                             is_tmux_install: false,
                             is_shell_detection,
                             system_details,
@@ -22723,7 +22723,7 @@ impl TerminalView {
         ctx: &mut ViewContext<TerminalView>,
     ) {
         match check_type {
-            SshLoginStatus::RecheckBeforeCuteifying => {
+            SshLoginStatus::RecheckBeforePanelifying => {
                 // After we receive a line of output from ssh that is NOT prompting for user input (unlike "Enter passphrase: "),
                 // we wait and repeat the check after a small delay in case the state returned to something that's user-input bound.
                 // For example, say the output that kicked off this event was "Permission denied, please try again." and
@@ -22734,7 +22734,7 @@ impl TerminalView {
                 let active_block_id = self.model.lock().block_list().active_block_id().clone();
                 ctx.spawn(
                     async {
-                        cuteui::r#async::Timer::after(Duration::from_secs(3)).await;
+                        panelui::r#async::Timer::after(Duration::from_secs(3)).await;
                         active_block_id
                     },
                     move |terminal_view, active_block_id, _| {
@@ -22745,35 +22745,35 @@ impl TerminalView {
                     },
                 );
             }
-            SshLoginStatus::ReadyToCuteify => {
-                // After the confirmation check, we are confident enough to auto-cuteify or offer cuteification.
-                let Some(command) = &self.cuteify_state.get_pending_ssh_command() else {
+            SshLoginStatus::ReadyToPanelify => {
+                // After the confirmation check, we are confident enough to auto-panelify or offer panelification.
+                let Some(command) = &self.panelify_state.get_pending_ssh_command() else {
                     return;
                 };
-                let ssh_host = &self.cuteify_state.get_pending_ssh_host();
+                let ssh_host = &self.panelify_state.get_pending_ssh_host();
 
                 let shell_family = self.shell_family(ctx);
-                let cuteify_settings = CuteifySettings::as_ref(ctx);
+                let panelify_settings = PanelifySettings::as_ref(ctx);
 
-                let ssh_interactive_session_event = evaluate_cuteify_ssh_host(
+                let ssh_interactive_session_event = evaluate_panelify_ssh_host(
                     command,
                     ssh_host.as_deref(),
                     shell_family,
-                    cuteify_settings,
+                    panelify_settings,
                 );
 
-                if let SshInteractiveSessionDetected::ShouldPromptCuteification {
+                if let SshInteractiveSessionDetected::ShouldPromptPanelification {
                     ref host,
                     ref command,
                 } = ssh_interactive_session_event
                 {
-                    if FeatureFlag::CuteifyFooter.is_enabled() {
-                        self.show_cuteify_footer(
-                            CuteificationMode::ssh(command.clone(), host.to_owned()),
+                    if FeatureFlag::PanelifyFooter.is_enabled() {
+                        self.show_panelify_footer(
+                            PanelificationMode::ssh(command.clone(), host.to_owned()),
                             ctx,
                         );
                     } else {
-                        self.add_ssh_cuteify_prompt(command, host.to_owned(), ctx)
+                        self.add_ssh_panelify_prompt(command, host.to_owned(), ctx)
                     }
                 }
             }
@@ -22808,12 +22808,12 @@ impl TerminalView {
         self.shell_indicator_type
     }
 
-    /// Shows the cuteify footer for a detected subshell/SSH command.
-    fn show_cuteify_footer(&mut self, mode: CuteificationMode, ctx: &mut ViewContext<Self>) {
+    /// Shows the panelify footer for a detected subshell/SSH command.
+    fn show_panelify_footer(&mut self, mode: PanelificationMode, ctx: &mut ViewContext<Self>) {
         let model = self.model.lock();
 
-        // Shared session viewers can't initiate cuteification currently.
-        // Don't show the cuteify footer when an agent is monitoring the command either.
+        // Shared session viewers can't initiate panelification currently.
+        // Don't show the panelify footer when an agent is monitoring the command either.
         if model.shared_session_status().is_viewer()
             || model.block_list().active_block().is_agent_monitoring()
         {
@@ -22823,7 +22823,7 @@ impl TerminalView {
 
         let _is_ssh = mode.is_ssh();
         self.use_agent_footer.update(ctx, |footer, ctx| {
-            footer.set_cuteify_mode(mode, ctx);
+            footer.set_panelify_mode(mode, ctx);
         });
         self.maybe_show_use_agent_footer_in_blocklist(ctx);
     }
@@ -22918,7 +22918,7 @@ impl TypedActionView for TerminalView {
                     .map_or(Empty, |selected| {
                         Custom(AccessibilityContent::new_without_help(
                             selected,
-                            CuteA11yRole::TextRole,
+                            PanelA11yRole::TextRole,
                         ))
                     })
             }
@@ -22944,7 +22944,7 @@ impl TypedActionView for TerminalView {
             BookmarkBlock(_) | BookmarkSelectedBlock => {
                 Custom(AccessibilityContent::new_without_help(
                     "Toggle Bookmark block",
-                    CuteA11yRole::TextRole,
+                    PanelA11yRole::TextRole,
                 ))
             }
             ExpandBlockSelectionAbove | ExpandBlockSelectionBelow => {
@@ -22966,19 +22966,19 @@ impl TypedActionView for TerminalView {
                     "Selected all {} blocks.",
                     self.num_non_hidden_selected_blocks()
                 ),
-                CuteA11yRole::TextRole,
+                PanelA11yRole::TextRole,
             )),
             ScrollToBottomOfSelectedBlocks => Custom(AccessibilityContent::new_without_help(
                 "Scrolled to bottom of selected block".to_string(),
-                CuteA11yRole::TextRole,
+                PanelA11yRole::TextRole,
             )),
             ScrollToTopOfSelectedBlocks => Custom(AccessibilityContent::new_without_help(
                 "Scrolled to top of selected block".to_string(),
-                CuteA11yRole::TextRole,
+                PanelA11yRole::TextRole,
             )),
             ScrollToBottomOfOverhangingBlock(_) => Custom(AccessibilityContent::new_without_help(
                 "Scrolled to bottom of bottommost visible block".to_string(),
-                CuteA11yRole::TextRole,
+                PanelA11yRole::TextRole,
             )),
             CopyOutputs => {
                 let mut outputs = vec![];
@@ -22999,7 +22999,7 @@ impl TypedActionView for TerminalView {
                 );
                 Custom(AccessibilityContent::new_without_help(
                     text,
-                    CuteA11yRole::TextRole,
+                    PanelA11yRole::TextRole,
                 ))
             }
             Copy => {
@@ -23018,7 +23018,7 @@ impl TypedActionView for TerminalView {
                 let text = format!("Copied {} blocks.\n{}", blocks.len(), blocks.join("\n"));
                 Custom(AccessibilityContent::new_without_help(
                     text,
-                    CuteA11yRole::TextRole,
+                    PanelA11yRole::TextRole,
                 ))
             }
             FocusInputAndClearSelection => {
@@ -23026,7 +23026,7 @@ impl TypedActionView for TerminalView {
                     INPUT_A11Y_LABEL,
                     // TODO (a11y) use bindings from user settings
                     INPUT_A11Y_HELPER,
-                    CuteA11yRole::TextareaRole,
+                    PanelA11yRole::TextareaRole,
                 ))
             }
             KeyDown(key) => {
@@ -23037,24 +23037,24 @@ impl TypedActionView for TerminalView {
                 };
                 Custom(AccessibilityContent::new_without_help(
                     label,
-                    CuteA11yRole::TextareaRole,
+                    PanelA11yRole::TextareaRole,
                 ))
             }
             OpenBlockFilterEditor(block_index) => Custom(AccessibilityContent::new_without_help(
                 format!("Open block filter editor for block {block_index}"),
-                CuteA11yRole::TextRole,
+                PanelA11yRole::TextRole,
             )),
             ShowInitializationBlock => Custom(AccessibilityContent::new_without_help(
                 "Showed initialization block",
-                CuteA11yRole::TextareaRole,
+                PanelA11yRole::TextareaRole,
             )),
-            ShowCuteifySettings => Custom(AccessibilityContent::new_without_help(
-                "Opened Cuteify Settings",
-                CuteA11yRole::ButtonRole,
+            ShowPanelifySettings => Custom(AccessibilityContent::new_without_help(
+                "Opened Panelify Settings",
+                PanelA11yRole::ButtonRole,
             )),
             OpenFilesPalette { .. } => Custom(AccessibilityContent::new_without_help(
                 "Opened file search palette",
-                CuteA11yRole::ButtonRole,
+                PanelA11yRole::ButtonRole,
             )),
             InsertCommandCorrection { .. }
             | BlockListContextMenu(_)
@@ -23087,7 +23087,7 @@ impl TypedActionView for TerminalView {
             | CopyGridSecret(_)
             | CopyRichContentSecret(_)
             | ShowInFileExplorer(_)
-            | OpenFileInCute(_)
+            | OpenFileInPanel(_)
             | CtrlD
             | CtrlC
             | ClearSelectionsWhenShellMode
@@ -23097,7 +23097,7 @@ impl TypedActionView for TerminalView {
             | ControlSequence(_)
             | TriggerSubshellBootstrap
             | ShowSubshellBanner(_)
-            | DismissCuteifyBanner(_)
+            | DismissPanelifyBanner(_)
             | OpenBlockListContextMenu
             | AliasExpansionBanner(_)
             | VimModeBanner(_)
@@ -23105,8 +23105,8 @@ impl TypedActionView for TerminalView {
             | OnboardingFlow(_)
             | ImportSettings
             | DragAndDropFiles(_)
-            | CuteifySSHSession
-            | ShowCuteifySshBanner(_, _)
+            | PanelifySSHSession
+            | ShowPanelifySshBanner(_, _)
             | NotifySshErrorBlock(_)
             | ToggleBlockFilterOnSelectedOrLastBlock(_)
             | SetMarkedText { .. }
@@ -23116,32 +23116,32 @@ impl TypedActionView for TerminalView {
             | ClearMarkedText
             | StartLspServer => ActionAccessibilityContent::from_debug(),
             #[cfg(feature = "local_fs")]
-            OpenCodeInCute { .. } => ActionAccessibilityContent::from_debug(),
-            OpenInCuteBanner(action) => self.open_in_cute_banner_accessibility_content(*action),
+            OpenCodeInPanel { .. } => ActionAccessibilityContent::from_debug(),
+            OpenInPanelBanner(action) => self.open_in_panel_banner_accessibility_content(*action),
             OpenAIBlockAttachedBlocksMenu { .. } => Custom(AccessibilityContent::new_without_help(
                 "Open list of blocks attached as context to this AI query.".to_owned(),
-                CuteA11yRole::PopoverRole,
+                PanelA11yRole::PopoverRole,
             )),
             OpenAIBlockOverflowMenu { .. } => Custom(AccessibilityContent::new_without_help(
                 "Open overflow menu with copy options for this AI block.".to_owned(),
-                CuteA11yRole::PopoverRole,
+                PanelA11yRole::PopoverRole,
             )),
             RewindAIConversation { .. } => Custom(AccessibilityContent::new_without_help(
                 "Show confirmation dialog to rewind to before this point in the AI conversation."
                     .to_owned(),
-                CuteA11yRole::ButtonRole,
+                PanelA11yRole::ButtonRole,
             )),
             ExecuteRewindAIConversation { .. } => Custom(AccessibilityContent::new_without_help(
                 "Execute rewind to before this point in the AI conversation.".to_owned(),
-                CuteA11yRole::ButtonRole,
+                PanelA11yRole::ButtonRole,
             )),
             SelectAIAttachedBlock(_) => Custom(AccessibilityContent::new_without_help(
                 "Click on a block attached as context to this AI query.".to_owned(),
-                CuteA11yRole::ButtonRole,
+                PanelA11yRole::ButtonRole,
             )),
             PickRepoToOpen => Custom(AccessibilityContent::new_without_help(
                 "Use file picker to select a git repository".to_owned(),
-                CuteA11yRole::PopoverRole,
+                PanelA11yRole::PopoverRole,
             )),
             // Below are actions that are most likely irrelevant to users or are very noisy and the
             // debug version shouldn't be announced.
@@ -23515,16 +23515,16 @@ impl TypedActionView for TerminalView {
             ShowInFileExplorer(path) => {
                 ctx.open_file_path_in_explorer(path);
             }
-            OpenFileInCute(path) => {
-                self.open_file_in_cute(path.clone(), ctx);
+            OpenFileInPanel(path) => {
+                self.open_file_in_panel(path.clone(), ctx);
             }
             #[cfg(feature = "local_fs")]
-            OpenCodeInCute {
+            OpenCodeInPanel {
                 path,
                 layout,
                 line_col,
             } => {
-                self.open_code_in_cute(
+                self.open_code_in_panel(
                     CodeSource::Link {
                         path: path.clone(),
                         range_start: *line_col,
@@ -23553,40 +23553,40 @@ impl TypedActionView for TerminalView {
             TriggerSubshellBootstrap => self.trigger_subshell_bootstrap(None, false, ctx),
             ShowSubshellBanner(command) => {
                 // Abort handle is no longer needed since we've waited the 1s already.
-                self.cuteify_state.take_subshell_banner_abort_handle();
+                self.panelify_state.take_subshell_banner_abort_handle();
 
-                let cuteify_keybinding =
-                    keybinding_name_to_keystroke("terminal:cuteify_subshell", ctx);
-                self.show_cuteify_banner(
-                    CuteificationMode::subshell(command.to_owned()),
+                let panelify_keybinding =
+                    keybinding_name_to_keystroke("terminal:panelify_subshell", ctx);
+                self.show_panelify_banner(
+                    PanelificationMode::subshell(command.to_owned()),
                     "Subshell",
                     "subshell",
-                    cuteify_keybinding,
+                    panelify_keybinding,
                     TelemetryEvent::ShowSubshellBanner,
                     ctx,
                 );
             }
-            ShowCuteifySshBanner(command, host) => {
-                let cuteify_keybinding =
-                    keybinding_name_to_keystroke("terminal:cuteify_ssh_session", ctx);
-                self.show_cuteify_banner(
-                    CuteificationMode::ssh(command.to_string(), host.to_owned()),
+            ShowPanelifySshBanner(command, host) => {
+                let panelify_keybinding =
+                    keybinding_name_to_keystroke("terminal:panelify_ssh_session", ctx);
+                self.show_panelify_banner(
+                    PanelificationMode::ssh(command.to_string(), host.to_owned()),
                     "SSH Session",
                     "SSH session",
-                    cuteify_keybinding,
-                    TelemetryEvent::SshTmuxCuteifyBannerDisplayed,
+                    panelify_keybinding,
+                    TelemetryEvent::SshTmuxPanelifyBannerDisplayed,
                     ctx,
                 );
             }
-            DismissCuteifyBanner(remember) => {
-                self.dismiss_cuteify_banner(remember, ctx);
+            DismissPanelifyBanner(remember) => {
+                self.dismiss_panelify_banner(remember, ctx);
                 if remember.is_ssh() {
                 } else {
                 }
             }
             InsertMostRecentCommandCorrection => self.insert_most_recent_command_correction(ctx),
             AliasExpansionBanner(action) => self.alias_expansion_banner_action(*action, ctx),
-            OpenInCuteBanner(action) => self.handle_open_in_cute_banner_action(*action, ctx),
+            OpenInPanelBanner(action) => self.handle_open_in_panel_banner_action(*action, ctx),
             OpenBlockFilterEditor(block_index) => {
                 self.open_block_filter_editor(*block_index, OpenedFromClick::Yes, ctx)
             }
@@ -23647,11 +23647,11 @@ impl TypedActionView for TerminalView {
             DragAndDropFiles(paths) => {
                 self.drag_and_drop_files(paths, ctx);
             }
-            CuteifySSHSession => self.add_ssh_cuteifying_block(ctx),
+            PanelifySSHSession => self.add_ssh_panelifying_block(ctx),
             NotifySshErrorBlock(action) => {
                 if let Some(SshBlockState::Error {
                     handle: ssh_error_block_handle,
-                }) = self.cuteify_state.ssh_block_state()
+                }) = self.panelify_state.ssh_block_state()
                 {
                     ssh_error_block_handle.update(ctx, |error_block, ctx| {
                         error_block.handle_action(action, ctx);
@@ -23775,7 +23775,7 @@ impl TypedActionView for TerminalView {
                 else {
                     return;
                 };
-                let sshed = self.model.lock().is_cuteified_ssh() || session.is_legacy_ssh_session();
+                let sshed = self.model.lock().is_panelified_ssh() || session.is_legacy_ssh_session();
                 if sshed && !self.is_file_drop_target {
                     self.is_file_drop_target = true;
                     ctx.notify();
@@ -23819,7 +23819,7 @@ impl TypedActionView for TerminalView {
             LoadAgentModeConversation => {
                 self.load_agent_mode_conversation(ctx);
             }
-            ShowCuteifySettings => ctx.emit(Event::OpenSettings(SettingsSection::Cuteify)),
+            ShowPanelifySettings => ctx.emit(Event::OpenSettings(SettingsSection::Panelify)),
             DeleteAttachment { index } => {
                 self.ai_context_model.update(ctx, |context_model, ctx| {
                     context_model.remove_pending_attachment(*index, ctx);
@@ -23865,7 +23865,7 @@ impl TypedActionView for TerminalView {
                     }
                     images.push(ui_components::lightbox::LightboxImage {
                         source: ui_components::lightbox::LightboxImageSource::Resolved {
-                            asset_source: cuteui::assets::asset_cache::AssetSource::Raw {
+                            asset_source: panelui::assets::asset_cache::AssetSource::Raw {
                                 id: asset_id,
                             },
                         },
@@ -24094,12 +24094,12 @@ impl TypedActionView for TerminalView {
             }
             OpenProjectRulesPane => {
                 if let Some(current_dir) = self.pwd() {
-                    let mut cute_md_path = PathBuf::from(&current_dir);
-                    cute_md_path.push(CUTE_MD_PATH);
+                    let mut panel_md_path = PathBuf::from(&current_dir);
+                    panel_md_path.push(PANEL_MD_PATH);
                     #[cfg(feature = "local_fs")]
-                    ctx.emit(Event::OpenCodeInCute {
+                    ctx.emit(Event::OpenCodeInPanel {
                         source: CodeSource::ProjectRules {
-                            location: LocalOrRemotePath::Local(cute_md_path),
+                            location: LocalOrRemotePath::Local(panel_md_path),
                         },
                         layout: *crate::util::file::external_editor::EditorSettings::as_ref(ctx)
                             .open_file_layout
@@ -24130,7 +24130,7 @@ impl TypedActionView for TerminalView {
 
                     match skill_reference {
                         SkillReference::Path(path) => {
-                            ctx.emit(Event::OpenCodeInCute {
+                            ctx.emit(Event::OpenCodeInPanel {
                                 source: CodeSource::Skill {
                                     reference: skill_reference.clone(),
                                     location: path.clone(),
@@ -24759,7 +24759,7 @@ impl View for TerminalView {
 
             Container::new(
                 Flex::row()
-                    .with_main_axis_size(cuteui::elements::MainAxisSize::Max)
+                    .with_main_axis_size(panelui::elements::MainAxisSize::Max)
                     .with_cross_axis_alignment(CrossAxisAlignment::Stretch)
                     .with_child(Shrinkable::new(1., final_element).finish())
                     .with_child(panel_with_background)
@@ -24792,7 +24792,7 @@ impl View for TerminalView {
         }
     }
 
-    fn keymap_context(&self, app: &AppContext) -> cuteui::keymap::Context {
+    fn keymap_context(&self, app: &AppContext) -> panelui::keymap::Context {
         let mut context = Self::default_keymap_context();
         context.map.insert(
             "TerminalView_BlockSelectionCardinality",
@@ -24889,27 +24889,27 @@ impl View for TerminalView {
             context.set.insert(init::ROOT_CLOUD_MODE_PANE_KEY);
         }
 
-        if let Some(WithinBlockBanner::CuteifyBanner(state)) =
+        if let Some(WithinBlockBanner::PanelifyBanner(state)) =
             model_lock.block_list().active_block().block_banner()
         {
             if state.is_ssh() {
-                context.set.insert("SshCuteificationBanner");
+                context.set.insert("SshPanelificationBanner");
             } else {
                 context.set.insert("SubshellBanner");
             }
         }
 
-        // Also set the cuteify context when the footer (flag-gated replacement
+        // Also set the panelify context when the footer (flag-gated replacement
         // for the in-block banner) is active, so the ctrl-i keybinding works.
-        if let Some(cuteify_mode) = self.use_agent_footer.as_ref(app).cuteify_mode(app) {
-            if cuteify_mode.is_ssh() {
-                context.set.insert("SshCuteificationBanner");
+        if let Some(panelify_mode) = self.use_agent_footer.as_ref(app).panelify_mode(app) {
+            if panelify_mode.is_ssh() {
+                context.set.insert("SshPanelificationBanner");
             } else {
                 context.set.insert("SubshellBanner");
             }
         }
 
-        if let Some(SshBlockState::Error { .. }) = self.cuteify_state.ssh_block_state() {
+        if let Some(SshBlockState::Error { .. }) = self.panelify_state.ssh_block_state() {
             context.set.insert(SSH_ERROR_BLOCK_VISIBLE_KEY);
         }
 
@@ -25302,7 +25302,7 @@ fn maybe_wrap_terminal_element_in_scrollable(
     vertical_scroll_handle: ScrollStateHandle,
     horizontal_scroll_handle: ClippedScrollStateHandle,
     required_terminal_width: f32,
-    theme: &CuteTheme,
+    theme: &PanelTheme,
     element: impl NewScrollableElement + 'static,
 ) -> Box<dyn Element> {
     let nonactive_thumb_background = theme.disabled_text_color(theme.background()).into();

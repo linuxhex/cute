@@ -1,12 +1,12 @@
-//! This module contains the code path for the [`cute_cli::Command::DumpDebugInfo`] subcommand.
+//! This module contains the code path for the [`panel_cli::Command::DumpDebugInfo`] subcommand.
 //!
 //! This is intended to never be used by a vast majority of users. This is only intended for users
-//! who are unable to run Cute and want to provide us, the dev team, with useful debugging
+//! who are unable to run Panel and want to provide us, the dev team, with useful debugging
 //! information.
 #[cfg(not(windows))]
 use command::blocking::Command;
-use cute_core::channel::ChannelState;
-use cuteui::windowing;
+use panel_core::channel::ChannelState;
+use panelui::windowing;
 
 pub(crate) fn run() -> anyhow::Result<()> {
     println!("Panel version: {:?}", ChannelState::app_version());
@@ -28,7 +28,7 @@ pub(crate) fn run() -> anyhow::Result<()> {
     #[cfg(not(target_os = "macos"))]
     {
         if let Ok(event_loop) = winit::event_loop::EventLoop::new() {
-            cuteui::rendering::wgpu::init_wgpu_instance(Box::new(
+            panelui::rendering::wgpu::init_wgpu_instance(Box::new(
                 event_loop.owned_display_handle(),
             ));
 
@@ -55,7 +55,7 @@ pub(crate) fn run() -> anyhow::Result<()> {
     {
         use std::ops::Deref as _;
 
-        use cuteui::rendering::GPUPowerPreference;
+        use panelui::rendering::GPUPowerPreference;
         use settings::Setting as _;
 
         use crate::settings::{
@@ -81,7 +81,7 @@ pub(crate) fn run() -> anyhow::Result<()> {
         println!("##################################################");
         println!("# wgpu Adapters");
         println!("##################################################");
-        cuteui::r#async::block_on(cuteui::rendering::wgpu::print_wgpu_adapters(
+        panelui::r#async::block_on(panelui::rendering::wgpu::print_wgpu_adapters(
             gpu_power_preference,
             backend_preference,
             windowing_system,

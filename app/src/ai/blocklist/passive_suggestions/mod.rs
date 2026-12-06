@@ -2,7 +2,7 @@ mod legacy;
 mod maa;
 mod static_prompt_suggestions;
 
-use cuteui::ModelHandle;
+use panelui::ModelHandle;
 pub use legacy::{
     PassiveSuggestionsEvent as LegacyPassiveSuggestionsEvent,
     PassiveSuggestionsModel as LegacyPassiveSuggestionsModel,

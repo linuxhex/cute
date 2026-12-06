@@ -9,30 +9,30 @@ use crate::appearance::Appearance;
 use crate::auth::auth_state::AuthState;
 use crate::auth::{AuthStateProvider, UserUid};
 use crate::local_storage_types::breadcrumbs::ContainingObject;
-use crate::local_storage_types::cloud_object_styling::cute_drive_icon_color;
+use crate::local_storage_types::cloud_object_styling::panel_drive_icon_color;
 use crate::local_storage_types::drive_helpers::has_feature_gated_anonymous_user_reached_workflow_limit;
 use crate::local_storage_types::model::persistence::{CloudModel, CloudModelEvent};
 use crate::local_storage_types::model::view::CloudViewModel;
 use crate::local_storage_types::{CloudObject, Owner, Revision, Space};
 use argument_editor::{ArgumentEditorRow, DEFAULT_ARGUMENT_PREFIX};
-use cute_core::context_flag::ContextFlag;
-use cute_core::settings::Setting;
-use cute_core::ui::theme::AnsiColorIdentifier;
-use cute_editor::editor::NavigationKey;
-use cuteui::clipboard::ClipboardContent;
-use cuteui::elements::{
+use panel_core::context_flag::ContextFlag;
+use panel_core::settings::Setting;
+use panel_core::ui::theme::AnsiColorIdentifier;
+use panel_editor::editor::NavigationKey;
+use panelui::clipboard::ClipboardContent;
+use panelui::elements::{
     Align, Border, ChildAnchor, ChildView, Clipped, ClippedScrollStateHandle, ClippedScrollable,
     ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Empty, Flex, MainAxisAlignment,
     MainAxisSize, MouseStateHandle, OffsetPositioning, ParentAnchor, ParentElement,
     ParentOffsetBounds, Radius, Rect, ScrollbarWidth, Shrinkable, Stack,
 };
-use cuteui::fonts::{FamilyId, Weight};
-use cuteui::keymap::EditableBinding;
-use cuteui::platform::Cursor;
-use cuteui::text_layout::TextStyle;
-use cuteui::ui_components::button::{Button, ButtonVariant, TextAndIcon, TextAndIconAlignment};
-use cuteui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
-use cuteui::{
+use panelui::fonts::{FamilyId, Weight};
+use panelui::keymap::EditableBinding;
+use panelui::platform::Cursor;
+use panelui::text_layout::TextStyle;
+use panelui::ui_components::button::{Button, ButtonVariant, TextAndIcon, TextAndIconAlignment};
+use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
+use panelui::{
     AppContext, Element, Entity, FocusContext, ModelHandle, SingletonEntity, TypedActionView, View,
     ViewContext, ViewHandle, WindowId,
 };
@@ -61,14 +61,14 @@ use crate::local_storage_types::workflows::workflow_arg_type_helpers::{
     self, ArgumentEditorRowIndex,
 };
 use crate::local_storage_types::{
-    CloudObjectTypeAndId, DriveObjectType, OpenCuteDriveObjectSettings,
+    CloudObjectTypeAndId, DriveObjectType, OpenPanelDriveObjectSettings,
 };
 use crate::menu::{MenuItem, MenuItemFields};
 use crate::network::NetworkStatus;
 use crate::pane_group::focus_state::PaneFocusHandle;
 use crate::pane_group::pane::view;
 use crate::pane_group::{BackingView, PaneConfiguration, PaneEvent};
-use cute_server_client::drive::sharing::SharingAccessLevel;
+use panel_server_client::drive::sharing::SharingAccessLevel;
 
 use crate::server::ids::{ClientId, ServerId, SyncId};
 use crate::server::server_api::ai::AIClient;
@@ -96,7 +96,7 @@ pub(crate) mod argument_editor;
 pub mod env_var_selector;
 
 pub fn init(app: &mut AppContext) {
-    use cuteui::keymap::macros::id;
+    use panelui::keymap::macros::id;
     app.register_editable_bindings([EditableBinding::new(
         "workflowview:save",
         "Save workflow",
@@ -520,7 +520,7 @@ impl WorkflowView {
         if let Some(workflow) = cloud_workflow {
             self.load(
                 workflow,
-                &OpenCuteDriveObjectSettings::default(),
+                &OpenPanelDriveObjectSettings::default(),
                 self.workflow_view_mode,
                 ctx,
             );
@@ -530,7 +530,7 @@ impl WorkflowView {
     pub fn wait_for_initial_load_then_load(
         &mut self,
         workflow_id: SyncId,
-        settings: &OpenCuteDriveObjectSettings,
+        settings: &OpenPanelDriveObjectSettings,
         mode: WorkflowViewMode,
         window_id: WindowId,
         ctx: &mut ViewContext<Self>,
@@ -553,7 +553,7 @@ impl WorkflowView {
     pub fn load(
         &mut self,
         workflow: CloudWorkflow,
-        _settings: &OpenCuteDriveObjectSettings,
+        _settings: &OpenPanelDriveObjectSettings,
         mode: WorkflowViewMode,
         ctx: &mut ViewContext<Self>,
     ) {
@@ -598,7 +598,7 @@ impl WorkflowView {
                 pane_config.set_title(workflow_name, ctx);
                 if let Some(server_id) = workflow.id.into_server() {
                     pane_config.set_shareable_object(
-                        Some(ShareableObject::CuteDriveObject(
+                        Some(ShareableObject::PanelDriveObject(
                             CloudObjectTypeAndId::Workflow(crate::server::ids::SyncId::ServerId(
                                 server_id,
                             )),
@@ -678,7 +678,7 @@ impl WorkflowView {
         self.update_editors_interactivity(ctx);
         self.refresh_pane_overflow_menu(ctx);
 
-        // CuteDrive navigation removed: focused_folder_id no longer opens drive
+        // PanelDrive navigation removed: focused_folder_id no longer opens drive
 
         if matches!(mode, WorkflowViewMode::View) {
             self.focus_first_argument_value(ctx);
@@ -1326,7 +1326,7 @@ impl WorkflowView {
     }
 
     /// Save the workflow and associated state. This makes a best-effort attempt to not
-    /// unnecessarily modify the backing Cute Drive object.
+    /// unnecessarily modify the backing Panel Drive object.
     fn save(&mut self, ctx: &mut ViewContext<Self>) {
         // Cloud feature disabled: aliases not supported in local version
         if self.is_workflow_dirty(ctx) {
@@ -1423,7 +1423,7 @@ impl WorkflowView {
                     return true;
                 }
                 if let Some(text_editor) = arg.arg_type_editor.as_ref(app).text_editor() {
-                    let text_editor: &cuteui::ViewHandle<crate::editor::EditorView> = text_editor;
+                    let text_editor: &panelui::ViewHandle<crate::editor::EditorView> = text_editor;
                     if !find_secrets_in_text(&text_editor.as_ref(app).buffer_text(app)).is_empty() {
                         return true;
                     }
@@ -1743,8 +1743,8 @@ impl WorkflowView {
                 } else {
                     Icon::Workflow
                 }
-                .to_cuteui_icon(
-                    cute_drive_icon_color(
+                .to_panelui_icon(
+                    panel_drive_icon_color(
                         appearance,
                         if self.is_for_agent_mode {
                             DriveObjectType::AgentModeWorkflow
@@ -1891,7 +1891,7 @@ impl WorkflowView {
 
     fn render_alias_section(&self, _appearance: &Appearance) -> Box<dyn Element> {
         // Cloud feature disabled: return empty element
-        Box::new(cuteui::elements::Empty::new())
+        Box::new(panelui::elements::Empty::new())
     }
 
     fn render_unsaved_changes_dialog(
@@ -1994,7 +1994,7 @@ impl WorkflowView {
                 let text_and_icon = TextAndIcon::new(
                     alignment,
                     label,
-                    icon.to_cuteui_icon(appearance.theme().active_ui_text_color()),
+                    icon.to_panelui_icon(appearance.theme().active_ui_text_color()),
                     MainAxisSize::Min,
                     MainAxisAlignment::Center,
                     vec2f(10., 10.),
@@ -2312,7 +2312,7 @@ impl WorkflowView {
         let upgrade_link = "".to_string(); // Default empty link for local version
 
         let window_id = ctx.window_id();
-        // Cute: 本地版本始终不为匿名用户，直接显示升级链接
+        // Panel: 本地版本始终不为匿名用户，直接显示升级链接
         let toast_link = ToastLink::new("Upgrade for more credits.".into()).with_href(upgrade_link);
 
         crate::workspace::ToastStack::handle(ctx).update(ctx, |stack, ctx| {
@@ -2428,7 +2428,7 @@ impl WorkflowView {
                     .with_children([
                         ConstrainedBox::new(
                             Icon::Trash
-                                .to_cuteui_icon(appearance.theme().foreground())
+                                .to_panelui_icon(appearance.theme().foreground())
                                 .finish(),
                         )
                         .with_width(16.)
@@ -2550,7 +2550,7 @@ impl View for WorkflowView {
                 Container::new(render_breadcrumbs(
                     self.breadcrumbs.clone(),
                     appearance,
-                    |_, _, _| { /* CuteDrive navigation removed */ },
+                    |_, _, _| { /* PanelDrive navigation removed */ },
                 ))
                 .with_horizontal_margin(CORE_HORIZONATAL_MARGIN)
                 .with_vertical_margin(vertical_margin / 2.)
@@ -2636,7 +2636,7 @@ impl View for WorkflowView {
                 SCROLLBAR_WIDTH,
                 theme.nonactive_ui_detail().into(),
                 theme.active_ui_detail().into(),
-                cuteui::elements::Fill::None,
+                panelui::elements::Fill::None,
             )
             .finish(),
         );

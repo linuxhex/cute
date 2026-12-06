@@ -1,5 +1,5 @@
 [package]
-authors = ["Cute Team <dev@cute.dev>"]
+authors = ["Panel Team <dev@panel.dev>"]
 edition = "2021"
 name = "ipc"
 version = "0.1.0"
@@ -18,7 +18,7 @@ rand.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 uuid.workspace = true
-cuteui.workspace = true
+panelui.workspace = true
 
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]

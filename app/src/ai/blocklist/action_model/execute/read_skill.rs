@@ -1,5 +1,5 @@
 use ai::agent::action_result::{AnyFileContent, FileContext};
-use cuteui::{Entity, ModelContext, SingletonEntity};
+use panelui::{Entity, ModelContext, SingletonEntity};
 use futures::future::{BoxFuture, FutureExt};
 
 use super::{ActionExecution, AnyActionExecution, ExecuteActionInput, PreprocessActionInput};

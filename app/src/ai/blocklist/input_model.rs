@@ -7,9 +7,9 @@
 
 use std::sync::Arc;
 
-use cute_completer::completer::CompletionContext;
-use cute_core::features::FeatureFlag;
-use cuteui::{AppContext, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
+use panel_completer::completer::CompletionContext;
+use panel_core::features::FeatureFlag;
+use panelui::{AppContext, Entity, EntityId, ModelContext, ModelHandle, SingletonEntity};
 use futures::stream::AbortHandle;
 use input_classifier::util::{is_agent_follow_up_input, is_one_off_natural_language_word};
 pub use input_classifier::{InputClassifierDecisionSource, InputType};
@@ -807,7 +807,7 @@ impl BlocklistAIInputModel {
                     futures_lite::future::yield_now().await;
 
                     let input =
-                        cute_completer::util::expand_aliases(input, &completion_context).await;
+                        panel_completer::util::expand_aliases(input, &completion_context).await;
 
                     futures_lite::future::yield_now().await;
 

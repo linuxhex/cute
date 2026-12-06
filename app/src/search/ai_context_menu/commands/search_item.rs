@@ -1,5 +1,5 @@
-use cuteui::elements::{ConstrainedBox, Container, Icon, Text};
-use cuteui::{AppContext, Element, SingletonEntity};
+use panelui::elements::{ConstrainedBox, Container, Icon, Text};
+use panelui::{AppContext, Element, SingletonEntity};
 use fuzzy_match::FuzzyMatchResult;
 use ordered_float::OrderedFloat;
 
@@ -52,9 +52,9 @@ impl SearchItem for CommandSearchItem {
         )
         .with_color(highlight_state.main_text_fill(appearance).into_solid())
         .with_single_highlight(
-            cuteui::elements::Highlight::new()
+            panelui::elements::Highlight::new()
                 .with_properties(
-                    cuteui::fonts::Properties::default().weight(cuteui::fonts::Weight::Bold),
+                    panelui::fonts::Properties::default().weight(panelui::fonts::Weight::Bold),
                 )
                 .with_foreground_color(highlight_state.main_text_fill(appearance).into_solid()),
             self.match_result.matched_indices.clone(),

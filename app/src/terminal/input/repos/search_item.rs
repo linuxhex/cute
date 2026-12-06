@@ -2,12 +2,12 @@
 
 use std::path::{Path, PathBuf};
 
-use cute_core::ui::theme::{AnsiColorIdentifier, Fill};
-use cute_core::ui::Icon;
-use cuteui::elements::{ConstrainedBox, Container, Highlight, Text};
-use cuteui::fonts::{Properties, Weight};
-use cuteui::text_layout::ClipConfig;
-use cuteui::{AppContext, Element, SingletonEntity};
+use panel_core::ui::theme::{AnsiColorIdentifier, Fill};
+use panel_core::ui::Icon;
+use panelui::elements::{ConstrainedBox, Container, Highlight, Text};
+use panelui::fonts::{Properties, Weight};
+use panelui::text_layout::ClipConfig;
+use panelui::{AppContext, Element, SingletonEntity};
 use fuzzy_match::FuzzyMatchResult;
 use ordered_float::OrderedFloat;
 
@@ -62,7 +62,7 @@ impl SearchItem for RepoSearchItem {
         let icon_size = inline_styles::font_size(appearance);
         let icon_color = inline_styles::icon_color(appearance);
 
-        let icon = ConstrainedBox::new(Icon::Folder.to_cuteui_icon(icon_color).finish())
+        let icon = ConstrainedBox::new(Icon::Folder.to_panelui_icon(icon_color).finish())
             .with_width(icon_size)
             .with_height(icon_size)
             .finish();

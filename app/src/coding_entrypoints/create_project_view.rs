@@ -1,11 +1,11 @@
-use cute_core::ui::icons::Icon;
-use cuteui::elements::{
+use panel_core::ui::icons::Icon;
+use panelui::elements::{
     ChildView, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Expanded, Fill, Flex,
     Hoverable, MainAxisAlignment, MainAxisSize, MouseStateHandle, ParentElement as _, Radius, Text,
 };
-use cuteui::fonts::{Properties, Weight};
-use cuteui::platform::Cursor;
-use cuteui::{
+use panelui::fonts::{Properties, Weight};
+use panelui::platform::Cursor;
+use panelui::{
     AppContext, Element, Entity, FocusContext, SingletonEntity as _, TypedActionView, View,
     ViewContext, ViewHandle,
 };
@@ -114,7 +114,7 @@ impl CreateProjectView {
             .with_main_axis_size(MainAxisSize::Max)
             .with_children([
                 Container::new(
-                    ConstrainedBox::new(icon.to_cuteui_icon(icon_color).finish())
+                    ConstrainedBox::new(icon.to_panelui_icon(icon_color).finish())
                         .with_height(font_size)
                         .with_width(font_size)
                         .finish(),

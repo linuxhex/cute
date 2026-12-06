@@ -7,10 +7,10 @@ use std::path::Path;
 use std::path::PathBuf;
 
 #[cfg(feature = "local_fs")]
-use cute_util::remote_path::RemotePath;
+use panel_util::remote_path::RemotePath;
 #[cfg(feature = "local_fs")]
-use cuteui::{AppContext, SingletonEntity as _};
-use cuteui::{Entity, EntityId, ModelContext, ModelHandle, ViewHandle};
+use panelui::{AppContext, SingletonEntity as _};
+use panelui::{Entity, EntityId, ModelContext, ModelHandle, ViewHandle};
 #[cfg(feature = "local_fs")]
 use indexmap::IndexSet;
 #[cfg(feature = "local_fs")]
