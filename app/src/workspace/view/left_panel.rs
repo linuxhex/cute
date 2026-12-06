@@ -15,6 +15,7 @@ use panelui::elements::{
     Fill, ForceWidthBox, Stack, Image, CacheOption,
     Draggable, DropTarget, MouseState,
 };
+use panelui::assets::asset_cache::{AssetSource, AssetCache, AssetState};
 use panel_agent_group::contract::{Role, Group, RoleColor, TaskStatus, TaskBoard};
 use panelui::fonts::{Properties, Weight};
 use panelui::platform::Cursor;

@@ -213,7 +213,6 @@ use crate::local_storage_types::items::PanelDriveItemId;
 use crate::local_storage_types::panel::MIN_SIDEBAR_WIDTH;
 use crate::local_storage_types::model::persistence::CloudModel;
 use crate::local_storage_types::models::workflow::WorkflowId;
-use crate::local_storage_types::panel::MIN_SIDEBAR_WIDTH;
 use crate::local_storage_types::workflows::arguments::ArgumentsState;
 use crate::local_storage_types::workflows::modal::{WorkflowModal, WorkflowModalEvent};
 use crate::local_storage_types::{
