@@ -17,9 +17,6 @@ use markdown_parser::{
 };
 use markup5ever::ns;
 use string_offset::CharOffset;
-use panelui::elements::{ListIndentLevel, ListNumbering};
-use panelui::text::point::Point;
-use panelui::{AppContext, ModelContext, ModelHandle};
 
 use super::buffer::{
     ActionWithSelectionDelta, Buffer, EditOrigin, EditResult, StyledBufferBlock,

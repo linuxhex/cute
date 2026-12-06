@@ -1230,12 +1230,12 @@ impl RightPanelView {
     /// headless 驱动探测：右栏对称侧开钮当前图标（U20f）。与
     /// render_side_toggle_button 同一映射源：开=朝右收、关=朝左扩。
     #[doc(hidden)]
-    pub fn side_toggle_icon_for_probe(&self, app: &AppContext) -> Option<cute_core::ui::Icon> {
+    pub fn side_toggle_icon_for_probe(&self, app: &AppContext) -> Option<panel_core::ui::Icon> {
         self.right_panel_open_for_probe(app).map(|open| {
             if open {
-                cute_core::ui::Icon::ChevronRightDouble
+                panel_core::ui::Icon::ChevronRightDouble
             } else {
-                cute_core::ui::Icon::ChevronLeftDouble
+                panel_core::ui::Icon::ChevronLeftDouble
             }
         })
     }
@@ -1311,13 +1311,13 @@ impl RightPanelView {
     /// headless 驱动探测：右栏目录头行名单钮当前图标（U20e 方向断言用）。
     /// 与 render_left_panel_toolbelt 同一映射源，不另写一份判读。
     #[doc(hidden)]
-    pub fn roster_toolbelt_icon_for_probe(&self, app: &AppContext) -> Option<cute_core::ui::Icon> {
+    pub fn roster_toolbelt_icon_for_probe(&self, app: &AppContext) -> Option<panel_core::ui::Icon> {
         let lp = self.left_panel_view.as_ref()?;
         let left_open = lp.read(app, |lp, _| lp.is_left_panel_open(app));
         Some(if left_open {
-            cute_core::ui::Icon::ChevronLeftDouble
+            panel_core::ui::Icon::ChevronLeftDouble
         } else {
-            cute_core::ui::Icon::ChevronRightDouble
+            panel_core::ui::Icon::ChevronRightDouble
         })
     }
 

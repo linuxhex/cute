@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use cute_js::{JsFunctionId, SerializedJsValue, TypedJsFunctionRef};
+use panel_js::{JsFunctionId, SerializedJsValue, TypedJsFunctionRef};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 use panel_js::{JsFunctionId, SerializedJsValue, TypedJsFunctionRef};

@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 pub use codebase_index::{CodebaseIndex, RetrievalID, SyncProgress};
-use cute_graphql::queries::rerank_fragments::FragmentLocationInput;
+use panel_graphql::queries::rerank_fragments::FragmentLocationInput;
 pub use fragment_metadata::{FragmentLocation as FragmentMetadataLocation, FragmentMetadata};
 pub use merkle_tree::{ContentHash, NodeHash};
 pub use snapshot::SnapshotStorage;

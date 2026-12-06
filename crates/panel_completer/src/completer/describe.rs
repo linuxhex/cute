@@ -1,7 +1,6 @@
 use panelui::platform::OperatingSystem;
 use itertools::Itertools;
 use string_offset::ByteOffset;
-use panelui::platform::OperatingSystem;
 
 use super::context::CompletionContext;
 use super::suggest::{suggestions, CompleterOptions, CompletionsFallbackStrategy, SuggestionType};

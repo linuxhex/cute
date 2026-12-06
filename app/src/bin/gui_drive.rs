@@ -15,15 +15,15 @@
 //! `seed_role_session` 往 `data_dir()/agent_group` 真写探针群与角色（用完自己删），
 //! 所以**不是**只读工具。要完全不碰真实数据，带 data profile 跑——
 //! `CUTE_DATA_PROFILE=<name>` 会把 `data_dir()`（角色/群/主题）和 state_dir（sqlite）
-//! 一起挪到 `~/.cute-oss-<name>`，单点口径见 `cute_core::paths::config_dir_name_with_profile`。
+//! 一起挪到 `~/.cute-oss-<name>`，单点口径见 `panel_core::paths::config_dir_name_with_profile`。
 
 use cute::gui_drive_probe::{LeftAction, LeftActiveView, RightAction, RightActiveView};
 use cute::root_view::NewWorkspaceSource;
 use cute::workspace::view::global_search::view::GlobalSearchEntryFocus;
 use cute::workspace::{Workspace, WorkspaceAction};
-use cute_assets::Assets;
-use cute_core::channel::{Channel, ChannelConfig, ChannelState, CuteServerConfig, OzConfig};
-use cute_core::AppId;
+use panel_assets::Assets;
+use panel_core::channel::{Channel, ChannelConfig, ChannelState, CuteServerConfig, OzConfig};
+use panel_core::AppId;
 use panelui::platform::app::AppCallbacks;
 use panelui::platform::{AppBuilder, TerminationMode};
 use panelui::prelude::Vector2F;
@@ -542,16 +542,16 @@ fn main() {
             mcp_static_config: None,
         },
     );
-    state = state.with_additional_features(cute_core::features::DEBUG_FLAGS);
+    state = state.with_additional_features(panel_core::features::DEBUG_FLAGS);
     ChannelState::set(state);
     // 与 lib.rs run_internal 同序：先初始化 flags（读 channel 默认值），再建偏好存储。
     cute::features::init_feature_flags();
     // 诊断链：log::* 需要全局 logger，否则 open_rename/mutate 的 warn/info 全被丢弃。
     // 调试开关 GUI_DRIVE_NO_LOG=1 时跳过（排查 logger 线程与 setlocale fork-lock 死锁）。
     if std::env::var("GUI_DRIVE_NO_LOG").is_err() {
-        let _ = cute_logging::init(cute_logging::LogConfig {
+        let _ = panel_logging::init(panel_logging::LogConfig {
             is_cli: false,
-            log_destination: Some(cute_logging::LogDestination::Stderr),
+            log_destination: Some(panel_logging::LogDestination::Stderr),
             ..Default::default()
         });
     }
@@ -1288,7 +1288,7 @@ fn run_steps(
             }
         }
         let _ = std::fs::remove_file(
-            cute_core::paths::data_dir()
+            panel_core::paths::data_dir()
                 .join("agent_group")
                 .join("roster_order.json"),
         );
@@ -1395,7 +1395,7 @@ fn run_steps(
             }
             let _ = std::fs::remove_file(path);
             // 清理改名后的新档（按 id 后缀定位，不依赖 slug 规则）。
-            let dir = cute_core::paths::data_dir()
+            let dir = panel_core::paths::data_dir()
                 .join("agent_group")
                 .join("groups");
             if let Ok(rd) = std::fs::read_dir(&dir) {
@@ -1485,7 +1485,7 @@ fn run_steps(
                 );
             }
             let _ = std::fs::remove_file(path);
-            let dir = cute_core::paths::data_dir()
+            let dir = panel_core::paths::data_dir()
                 .join("agent_group")
                 .join("roles");
             if let Ok(rd) = std::fs::read_dir(&dir) {
@@ -1590,7 +1590,7 @@ fn run_steps(
             // 先摘历史遗留钉（S6p 重跑/异常留下的孤儿 key）再翻本行：置顶判据要求
             // 「本行浮在其余角色行之前」，历史 working 行若被钉住会合法压在本行上面。
             let stale_pins: Vec<String> = std::fs::read_to_string(
-                cute_core::paths::data_dir()
+                panel_core::paths::data_dir()
                     .join("agent_group")
                     .join("roster_pins.json"),
             )
@@ -1614,7 +1614,7 @@ fn run_steps(
             );
             let pin_state = cute::gui_drive_probe::probe_pin_state(ctx, window_id, &rid);
             let file_pinned = std::fs::read_to_string(
-                cute_core::paths::data_dir()
+                panel_core::paths::data_dir()
                     .join("agent_group")
                     .join("roster_pins.json"),
             )
@@ -1716,7 +1716,7 @@ fn run_steps(
                     ),
                 );
             }
-            let dir = cute_core::paths::data_dir()
+            let dir = panel_core::paths::data_dir()
                 .join("agent_group")
                 .join("roles");
             if let Ok(rd) = std::fs::read_dir(&dir) {
@@ -1787,7 +1787,7 @@ fn run_steps(
                 );
             }
             let _ = std::fs::remove_file(path);
-            let dir = cute_core::paths::data_dir()
+            let dir = panel_core::paths::data_dir()
                 .join("agent_group")
                 .join("roles");
             if let Ok(rd) = std::fs::read_dir(&dir) {
@@ -1958,7 +1958,7 @@ fn run_steps(
     // U20e 图标方向腿：名单面板回左栏后，右栏头行名单钮开=ChevronLeftDouble（朝左收）、
     // 关=ChevronRightDouble（朝左扩）（探针与渲染共用同一映射源）。
     {
-        use cute_core::ui::Icon;
+        use panel_core::ui::Icon;
         let closed = cute::gui_drive_probe::probe_roster_toolbelt_icon(ctx, window_id);
         dispatch_ws(ctx, ws, WorkspaceAction::ToggleLeftPanel);
         let open = cute::gui_drive_probe::probe_roster_toolbelt_icon(ctx, window_id);
@@ -1983,7 +1983,7 @@ fn run_steps(
     // U20f 右栏对称侧开钮腿：开→收→开往返，图标映射与渲染同源
     // （开=ChevronRightDouble 朝右收、关=ChevronLeftDouble 朝左扩）。
     {
-        use cute_core::ui::Icon;
+        use panel_core::ui::Icon;
         let side0 = cute::gui_drive_probe::probe_right_side_toggle_icon(ctx, window_id);
         let was_open = side0 == Some(Icon::ChevronLeftDouble);
         // 先归一到「关」态再测（右栏开合由前序用例遗留，状态不确定）。
@@ -2270,7 +2270,7 @@ fn run_steps(
                 );
             }
             let _ = std::fs::remove_file(&path);
-            let dir = cute_core::paths::data_dir()
+            let dir = panel_core::paths::data_dir()
                 .join("agent_group")
                 .join("roles");
             if let Ok(rd) = std::fs::read_dir(&dir) {

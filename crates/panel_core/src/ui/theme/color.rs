@@ -11,7 +11,7 @@ use self::internal_colors::{
     accent_overlay_2, fg_overlay_1, fg_overlay_2, fg_overlay_3, neutral_1, neutral_2, neutral_3,
     neutral_4,
 };
-use super::{AnsiColor, AnsiColorIdentifier, Fill, TerminalColors, PanelTheme};
+use super::{AnsiColor, AnsiColorIdentifier, ColorScheme, Fill, TerminalColors, PanelTheme};
 use crate::ui::color::blend::Blend;
 use crate::ui::color::contrast::{pick_best_foreground_color, MinimumAllowedContrast};
 use crate::ui::color::Opacity;
@@ -481,7 +481,9 @@ impl PanelTheme {
 pub mod internal_colors {
 
     use super::{Fill, PanelTheme};
+    use crate::ui::color::blend::Blend;
     use crate::ui::color::coloru_with_opacity;
+    use panelui::color::ColorU;
 
     /// Calculates the font color based on contrast needs for text legibility.
     /// The font color is a mixture of the `panel_theme`'s background and foreground

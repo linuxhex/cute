@@ -11,7 +11,7 @@ mod registry;
 
 use std::cmp::Ordering;
 
-use cute_js::TypedJsFunctionRef;
+use panel_js::TypedJsFunctionRef;
 pub use lookup::*;
 pub use registry::*;
 use serde::{Deserialize, Serialize};

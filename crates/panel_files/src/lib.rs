@@ -23,11 +23,6 @@ use notify_debouncer_full::notify::{RecursiveMode, WatchFilter};
 use repo_metadata::repositories::DetectedRepositories;
 use repo_metadata::repository::{RepositorySubscriber, SubscriberId};
 use repo_metadata::{CanonicalizedPath, Repository, RepositoryUpdate};
-use panel_util::content_version::ContentVersion;
-use panel_util::file::{FileId, FileLoadError, FileSaveError};
-use panel_util::remote_path::RemotePath;
-use panelui::r#async::SpawnedFutureHandle;
-use panelui::{Entity, ModelContext, ModelHandle, SingletonEntity};
 use watcher::{BulkFilesystemWatcher, BulkFilesystemWatcherEvent};
 
 pub mod text_file_reader;

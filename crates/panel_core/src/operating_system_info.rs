@@ -3,6 +3,9 @@
 use std::fmt::{Display, Formatter};
 use std::sync::OnceLock;
 
+use serde::Serialize;
+use serde_with::SerializeDisplay;
+
 #[cfg(target_family = "wasm")]
 use panelui::platform::wasm;
 #[cfg(target_family = "wasm")]

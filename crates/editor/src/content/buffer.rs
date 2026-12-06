@@ -4,8 +4,8 @@ use std::mem;
 use std::ops::Range;
 use std::sync::Arc;
 
-use cute_core::platform::SessionPlatform;
-use cute_core::safe_error;
+use panel_core::platform::SessionPlatform;
+use panel_core::safe_error;
 use panel_util::content_version::ContentVersion;
 use panelui::elements::ListIndentLevel;
 use panelui::fonts::Weight;
@@ -28,14 +28,6 @@ use serde_yaml::Mapping;
 use string_offset::{ByteOffset, CharOffset};
 use sum_tree::{SeekBias, SumTree};
 use vec1::{Vec1, vec1};
-use panel_core::platform::SessionPlatform;
-use panel_core::safe_error;
-use panel_util::content_version::ContentVersion;
-use panelui::elements::ListIndentLevel;
-use panelui::fonts::Weight;
-use panelui::text::point::Point;
-use panelui::text::{TextBuffer, char_slice};
-use panelui::{AppContext, Entity, EntityId, ModelContext, ModelHandle};
 
 use super::anchor::{Anchor, AnchorSide, Anchors};
 use super::cursor::BufferCursor;

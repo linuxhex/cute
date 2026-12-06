@@ -10,7 +10,6 @@ use panel_util::path::EscapeChar;
 use lexer::Lexer;
 use parser::Parser;
 use string_offset::ByteOffset;
-use panel_util::path::EscapeChar;
 
 use crate::parsers::LiteCommand;
 

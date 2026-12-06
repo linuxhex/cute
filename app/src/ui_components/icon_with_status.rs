@@ -400,7 +400,7 @@ pub(crate) fn render_icon_with_status_with_animation(
             is_ambient,
         } => {
             // 全彩分支额外要求「确实有品牌素材」：素材表唯一真源是 `CLIAgent::icon()` →
-            // `Icon` 的 SVG 表（`cute_core/src/ui/icons.rs:338`）。两表漂移时旧代码会走到
+            // `Icon` 的 SVG 表（`panel_core/src/ui/icons.rs:338`）。两表漂移时旧代码会走到
             // `unreachable!()`——那是个由映射不同步引爆的 panic 面，现在退回单色圆底分支。
             if agent.uses_full_color_icon() && agent.icon().is_some() {
                 let icon = render_full_color_cli_agent_icon(agent, total_size);
@@ -478,7 +478,7 @@ pub(crate) fn render_icon_with_status_with_animation(
 /// Claude / Qoder / Trae 等 SVG 自带品牌色，不走单色 tint 与圆底。
 ///
 /// 素材路径经 `CLIAgent::icon()` → `Icon`（`From<Icon> for &'static str`，
-/// `cute_core/src/ui/icons.rs:338`）解析，这里**不再自己写第二份文件名表**：
+/// `panel_core/src/ui/icons.rs:338`）解析，这里**不再自己写第二份文件名表**：
 /// 旧写法把 `claude.svg` / `qoder.svg` / `trae.svg` 抄了一遍，和 `icons.rs` 的表是两份真相，
 /// 且对表外 agent 直接 `unreachable!()`。
 fn render_full_color_cli_agent_icon(agent: CLIAgent, total_size: f32) -> Box<dyn Element> {

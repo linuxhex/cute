@@ -7,7 +7,7 @@ use std::time::Duration;
 use anyhow::anyhow;
 use async_channel;
 use chrono::{DateTime, Utc};
-use cute_core::safe_error;
+use panel_core::safe_error;
 use panelui::{Entity, ModelContext, ModelHandle};
 use futures::stream::AbortHandle;
 use ignore::gitignore::Gitignore;

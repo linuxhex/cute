@@ -46,7 +46,7 @@ fn check_relative(rel: &str) -> Result<(), StorageError> {
     Ok(())
 }
 
-/// 协作数据的落点（上层传 `cute_core::paths::data_dir()` 的子目录即可）。
+/// 协作数据的落点（上层传 `panel_core::paths::data_dir()` 的子目录即可）。
 #[derive(Clone, Debug)]
 pub struct ArchiveRoot {
     dir: PathBuf,

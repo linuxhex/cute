@@ -1,15 +1,12 @@
 use std::ops::Range;
 
-use cute_core::ui::theme::Fill;
+use panel_core::ui::theme::Fill;
 use panelui::r#async::SpawnedFutureHandle;
 use panelui::{Entity, ModelContext, ModelHandle};
 use itertools::Itertools;
 use lazy_static::lazy_static;
 use pathfinder_color::ColorU;
 use string_offset::CharOffset;
-use panel_core::ui::theme::Fill;
-use panelui::r#async::SpawnedFutureHandle;
-use panelui::{Entity, ModelContext, ModelHandle};
 
 use crate::content::anchor::Anchor;
 use crate::content::buffer::{Buffer, BufferEvent};

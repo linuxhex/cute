@@ -11,7 +11,6 @@ use lazy_static::lazy_static;
 use serde::{Deserialize, Serialize};
 use typed_path::{TypedPath, TypedPathBuf};
 use panel_command_signatures::{IconType, PathSuggestionType};
-use panel_util::path::{ShellFamily, HOME_DIR_ENV_VAR_PREFIX};
 
 use crate::completer::context::{PathCompletionContext, PathSeparators};
 use crate::completer::matchers::MatchStrategy;

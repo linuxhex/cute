@@ -9,9 +9,9 @@ use std::{fmt, future};
 use async_compat::{Compat, CompatExt};
 use async_stream::stream;
 use bytes::Bytes;
-use cute_core::channel::{Channel, ChannelState};
-use cute_core::operating_system_info::OperatingSystemInfo;
-use cute_core::{execution_mode, report_error};
+use panel_core::channel::{Channel, ChannelState};
+use panel_core::operating_system_info::OperatingSystemInfo;
+use panel_core::{execution_mode, report_error};
 use futures::{Stream, StreamExt};
 use http::HeaderValue;
 pub use http::header::AUTHORIZATION;
@@ -21,9 +21,6 @@ use reqwest::IntoUrl;
 use reqwest_eventsource::RequestBuilderExt;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use panel_core::channel::{Channel, ChannelState};
-use panel_core::operating_system_info::OperatingSystemInfo;
-use panel_core::{execution_mode, report_error};
 
 // use crate::iap::{IAP_PROXY_AUTH_HEADER, IapTokenProvider}; // Panel: 已禁用IAP认证
 

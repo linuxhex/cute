@@ -19,7 +19,6 @@ pub mod get_user;
 pub mod get_user_settings;
 pub mod get_workspaces_metadata_for_user;
 pub mod list_ai_conversations;
-pub mod list_cute_dev_images;
 pub mod list_harness_auth_secrets;
 pub mod list_managed_secrets;
 pub mod list_panel_dev_images;

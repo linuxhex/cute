@@ -9,7 +9,7 @@
 //! 2. **判定注入方式**：同一个 persona 在不同 harness 上的可达性差别很大，判定必须
 //!    单点（见 [`persona`]），两条起会话的路径都消费同一个结论，不在各处各写一遍。
 //!
-//! 注意 `data_dir()` 在 macOS 上可能给出**相对路径**（`cute_core/src/paths.rs:103-104`
+//! 注意 `data_dir()` 在 macOS 上可能给出**相对路径**（`panel_core/src/paths.rs:103-104`
 //! 自己有 TODO 承认这点），所以这里返回的路径一律先 canonicalize 再用；头像之类要喂给
 //! 渲染层的更是要规范成绝对路径，否则同一个角色在两次启动里解析到不同位置。
 
@@ -22,7 +22,7 @@ use cute_agent_group::{Role, Task, TaskId, TaskStatus};
 
 /// 角色定义目录：`<data_dir>/agent_group/roles`。
 pub(crate) fn roles_dir() -> PathBuf {
-    let dir = cute_core::paths::data_dir()
+    let dir = panel_core::paths::data_dir()
         .join("agent_group")
         .join("roles");
     // 相对路径在这里就钉死成绝对路径；拿不到（目录还不存在且父链不可解析）时原样返回，
@@ -32,7 +32,7 @@ pub(crate) fn roles_dir() -> PathBuf {
 
 /// 群定义目录：`<data_dir>/agent_group/groups`。
 pub(crate) fn groups_dir() -> PathBuf {
-    let dir = cute_core::paths::data_dir()
+    let dir = panel_core::paths::data_dir()
         .join("agent_group")
         .join("groups");
     dunce::canonicalize(&dir).unwrap_or(dir)
@@ -40,7 +40,7 @@ pub(crate) fn groups_dir() -> PathBuf {
 
 /// 任务板目录：`<data_dir>/agent_group/tasks`（U6 文件式载体，口径同群档）。
 pub(crate) fn tasks_dir() -> PathBuf {
-    let dir = cute_core::paths::data_dir()
+    let dir = panel_core::paths::data_dir()
         .join("agent_group")
         .join("tasks");
     dunce::canonicalize(&dir).unwrap_or(dir)

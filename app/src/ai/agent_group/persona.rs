@@ -15,7 +15,7 @@
 //! - **完全不可注入时报错退出**，不静默丢掉 `--role`。
 
 use cute_agent_group::persona::{Persona, PersonaChannel};
-use cute_cli::agent::Harness;
+use panel_cli::agent::Harness;
 
 use super::{lookup_role, RoleLookup};
 

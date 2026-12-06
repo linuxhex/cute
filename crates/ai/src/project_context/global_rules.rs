@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
 use async_channel::Sender;
-use cute_core::safe_warn;
+use panel_core::safe_warn;
 use panel_util::standardized_path::StandardizedPath;
 use panelui::{ModelContext, ModelHandle, SingletonEntity};
 use repo_metadata::repository::{RepositorySubscriber, SubscriberId};
