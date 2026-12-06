@@ -16,7 +16,7 @@ use panelui::elements::{
     Draggable, DropTarget, MouseState,
 };
 use panelui::assets::asset_cache::{AssetSource, AssetCache, AssetState};
-use panel_agent_group::contract::{Role, Group, RoleColor, TaskStatus, TaskBoard};
+use panel_agent_group::contract::{Role, Group, RoleColor, TaskStatus, TaskBoard, color_for_identity};
 use panelui::fonts::{Properties, Weight};
 use panelui::platform::Cursor;
 use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};

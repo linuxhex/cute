@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use panel_core::features::FeatureFlag;
 use panel_core::ui::Icon;
+use panel_core::ui::theme::color::internal_colors;
 use panel_util::path::LineAndColumnArg;
 use panelui::elements::{
     resizable_state_handle, ChildAnchor, ChildView, Clipped, ConstrainedBox, Container,
