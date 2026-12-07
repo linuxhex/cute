@@ -34,10 +34,6 @@ pub const GROUP_CWD_MAX: usize = 1_024;
 pub const MODEL_NAME_MAX: usize = 120;
 /// 群成员上限（`collab/store.ts:33`：成员宜少，人多排队久）。
 pub const MEMBER_LIMIT: usize = 10;
-/// 座位上限（`UiStore.tsx:151-172`）。
-pub const SEAT_LIMIT: usize = 12;
-/// 座位 id 上限（身份键 + 实例后缀）。
-pub const SEAT_ID_MAX: usize = 128;
 /// 任务标题上限。
 pub const TASK_TITLE_MAX: usize = 200;
 /// 任务详情上限。
@@ -189,7 +185,6 @@ string_id!(RoleId, "角色");
 string_id!(GroupId, "群");
 string_id!(TaskId, "任务");
 string_id!(AgentId, "agent");
-string_id!(SeatId, "座位");
 
 // ---------------------------------------------------------------------------
 // 时间与小工具
@@ -411,121 +406,23 @@ impl Group {
 }
 
 // ---------------------------------------------------------------------------
-// 座位 (agent, role)
+// 座位层（已删除，OMJF-00000 改判 A）
 // ---------------------------------------------------------------------------
-
-/// 座位：`(agent_id, role_id)` 二元组的一次占用。
-///
-/// id 自带实例后缀，所以**删掉角色只会让座位降级为裸座，不会把整排座位弄丢**；
-/// 反过来角色重建也不会误认领旧座位。去重键是 [`identity_key`]，不是 agent_id：
-/// 同一个 qoder 可以同时坐「代码审查」和「文档撰写」两把椅子。
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Seat {
-    pub id: SeatId,
-    pub agent_id: AgentId,
-    pub role_id: Option<RoleId>,
-    /// 用户给座位起的标签；`None` = 显示角色名（角色也没有就显示 agent 名）。
-    pub label: Option<String>,
-    pub created_at: i64,
-    pub updated_at: i64,
-}
-
-impl Seat {
-    /// 开一把椅子：id = 身份键 + 实例后缀，此后换角色也不变。
-    pub fn new(agent_id: AgentId, role_id: Option<RoleId>) -> Result<Self, ContractError> {
-        let key = identity_key(agent_id.as_str(), role_id.as_ref().map(RoleId::as_str));
-        let suffix: String = uuid::Uuid::new_v4()
-            .simple()
-            .to_string()
-            .chars()
-            .take(6)
-            .collect();
-        let id = SeatId::build(format!("{key}#{suffix}"))?;
-        let at = now_millis();
-        Ok(Self {
-            id,
-            agent_id,
-            role_id,
-            label: None,
-            created_at: at,
-            updated_at: at,
-        })
-    }
-
-    /// 去重键（同一 (agent, role) 的座位互相识别用这个）。
-    pub fn key(&self) -> String {
-        identity_key(
-            self.agent_id.as_str(),
-            self.role_id.as_ref().map(RoleId::as_str),
-        )
-    }
-
-    /// 换角色或降级为裸座；**座位 id 不变**，所以钉位顺序不会被打乱。
-    pub fn set_role(&mut self, role_id: Option<RoleId>) {
-        self.role_id = role_id;
-        self.updated_at = now_millis();
-    }
-
-    pub fn set_label(&mut self, label: Option<String>) -> Result<(), ContractError> {
-        if let Some(label) = label.as_deref() {
-            check_len("座位标签", label, ROLE_NAME_MAX)?;
-        }
-        self.label = label;
-        self.updated_at = now_millis();
-        Ok(())
-    }
-}
-
-/// 座位名单：负责上限与去重（上限 12）。
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SeatBoard {
-    pub seats: Vec<Seat>,
-}
-
-impl SeatBoard {
-    /// 加座位；同身份键已存在就返回 [`Membership::Already`]，不重复占位。
-    pub fn add(
-        &mut self,
-        agent_id: AgentId,
-        role_id: Option<RoleId>,
-    ) -> Result<Membership, ContractError> {
-        let candidate = Seat::new(agent_id, role_id)?;
-        if self.seats.iter().any(|s| s.key() == candidate.key()) {
-            return Ok(Membership::Already);
-        }
-        if self.seats.len() >= SEAT_LIMIT {
-            return Err(ContractError::SeatsFull { max: SEAT_LIMIT });
-        }
-        self.seats.push(candidate);
-        Ok(Membership::Added)
-    }
-
-    pub fn remove(&mut self, seat_id: &SeatId) -> bool {
-        let before = self.seats.len();
-        self.seats.retain(|s| &s.id != seat_id);
-        self.seats.len() != before
-    }
-
-    pub fn find(&self, seat_id: &SeatId) -> Option<&Seat> {
-        self.seats.iter().find(|s| &s.id == seat_id)
-    }
-
-    pub fn find_mut(&mut self, seat_id: &SeatId) -> Option<&mut Seat> {
-        self.seats.iter_mut().find(|s| &s.id == seat_id)
-    }
-
-    /// 角色被删后调用：把指向它的座位降级为裸座，**不删座位本身**。
-    pub fn demote_seats_of_role(&mut self, role_id: &RoleId) -> usize {
-        let mut touched = 0;
-        for seat in &mut self.seats {
-            if seat.role_id.as_ref() == Some(role_id) {
-                seat.set_role(None);
-                touched += 1;
-            }
-        }
-        touched
-    }
-}
+//
+// 此处原有 `Seat` / `SeatBoard` / `SeatId` / `SEAT_LIMIT` / `demote_seats_of_role`，
+// 2026-12-06 整体删除。理由：
+//
+// 1. 零消费者——全仓引用面只有本定义、`lib.rs` 再导出、`caps_check` 自己造测试数据；
+//    app 层两处命中均为注释文本（left_panel.rs:5920、tasks_file.rs:5），无一处真调用。
+//    正是 plan.md R-1 点名的「只写不读死层」，`tasks_file.rs:5` 甚至已把它当反面教材写进注释。
+// 2. 接线它等于造第二处真相——座位语义（钉住 + 手动序）在左栏已有完整链路：
+//    `roster_order.json` / `roster_pins.json` 落盘（data_dir()/agent_group/），
+//    load→render→drag/pin 写回→probe 验收全通；而 SeatBoard 连落盘载体都没有。
+//    plan.md D2 已拍「座位只是 UI 偏好层，身份真源在会话 roleId，避免两处真相」。
+//
+// 保留：`Membership`（Group::add_member 的真返回类型，与座位无关）。
+// 若将来要「跨窗口共享的座位真源」，正确做法是把左栏 pins/order 迁进统一载体（改判 B），
+// 而不是让两套并存。
 
 // ---------------------------------------------------------------------------
 // 任务板

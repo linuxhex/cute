@@ -43,9 +43,11 @@ pub mod roles_file;
 pub mod storage;
 pub mod tasks_file;
 
+// OMJF-00000 改判 A：`Seat` / `SeatBoard` / `SeatId` 随死层一并从契约与导出中移除
+// （座位语义由左栏 roster_order.json / roster_pins.json 单点承载，见 contract.rs 说明）。
 pub use contract::{
-    AgentId, Group, GroupId, GroupMember, Membership, NewRole, Role, RoleColor, RoleId, Seat,
-    SeatBoard, SeatId, Task, TaskBoard, TaskId, TaskStatus,
+    AgentId, Group, GroupId, GroupMember, Membership, NewRole, Role, RoleColor, RoleId, Task,
+    TaskBoard, TaskId, TaskStatus,
 };
 pub use error::{ContractError, StorageError};
 pub use storage::{ArchiveRoot, Load, Store};

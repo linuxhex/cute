@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use panel_agent_group::contract::{
-    AgentId, Group, GroupId, Membership, NewRole, ROLE_COLORS, Role, RoleColor, RoleId, SeatBoard,
+    AgentId, Group, GroupId, Membership, NewRole, ROLE_COLORS, Role, RoleColor, RoleId,
     Task, TaskBoard, TaskId, TaskStatus, color_for_identity, identity_key,
 };
 use panel_agent_group::error::ContractError;
@@ -327,64 +327,11 @@ fn main() {
         format!("读到 {} 条：{names:?}", names.len()),
     );
 
-    // --- 7. 座位 ------------------------------------------------------------
-    let mut seats = SeatBoard::default();
-    let mut seat_err = None;
-    for i in 0..12 {
-        if let Err(e) = seats.add(agent(&i.to_string()), Some(RoleId::generate())) {
-            seat_err = Some(e);
-        }
-    }
-    r.check(
-        "前 12 把座位都收到",
-        seat_err.is_none() && seats.seats.len() == 12,
-        format!("{:?}", seat_err.map(|e| e.to_string())),
-    );
-    match seats.add(agent("13"), Some(RoleId::generate())) {
-        Ok(_) => r.check("第 13 把座位拒", false, "竟然加上了"),
-        Err(e) => {
-            r.check(
-                "第 13 把座位拒且给出可见原因",
-                e.to_string().contains("上限"),
-                e.to_string(),
-            );
-        }
-    }
-    let first_key = seats.seats[0].key();
-    let same_again = seats.add(
-        seats.seats[0].agent_id.clone(),
-        seats.seats[0].role_id.clone(),
-    );
-    r.check(
-        "同 (agent, role) 不重复占位",
-        same_again == Ok(Membership::Already) && seats.seats[0].key() == first_key,
-        format!("{same_again:?}"),
-    );
-    let seat_id_before = seats.seats[0].id.clone();
-    seats.seats[0].set_role(None);
-    r.check(
-        "座位换角色后 id 不变（钉位顺序不乱）",
-        seats.seats[0].id == seat_id_before && seats.seats[0].role_id.is_none(),
-        "座位 id 跟着角色变了",
-    );
-    let tail_id = seats.seats[11].id.clone();
-    let removed = seats.remove(&tail_id);
-    r.check(
-        "收起一把座位后名单减一",
-        removed && seats.seats.len() == 11,
-        format!("removed={removed} len={}", seats.seats.len()),
-    );
-    let orphan = RoleId::generate();
-    seats
-        .add(agent("z"), Some(orphan.clone()))
-        .expect("加一把带角色的座位");
-    let before = seats.seats.len();
-    let touched = seats.demote_seats_of_role(&orphan);
-    r.check(
-        "删角色只把座位降级为裸座，不丢椅子",
-        touched == 1 && seats.seats.len() == before,
-        format!("touched={touched} len {} → {before}", seats.seats.len()),
-    );
+    // --- 7. 座位：本段随 SeatBoard 死层一并删除（OMJF-00000 改判 A）-----------
+    // 原 6 项全在测 SeatBoard 自身的上限/去重/降级/移除——即「自己造数自己验」，
+    // app 层零消费者，正是 plan.md R-1 点名的死层机制：caps_check 全绿也证明不了有生产者。
+    // 座位语义（钉住 + 手动序）的真链在左栏 roster_order.json / roster_pins.json，
+    // 由 gui_drive 的 U23/S14 等腿实测覆盖，不在本工具重复校验。
 
     // --- 8/9. 任务双向边与未完成挡路者 --------------------------------------
     let mut board = TaskBoard::default();

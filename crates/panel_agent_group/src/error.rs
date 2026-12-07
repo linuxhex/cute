@@ -22,9 +22,6 @@ pub enum ContractError {
     #[error("群成员已达上限 {max}，请先移出成员再加")]
     MembersFull { max: usize },
 
-    #[error("座位已达上限 {max}，请先收起座位再加")]
-    SeatsFull { max: usize },
-
     #[error("这个 agent 不在群里")]
     NotMember,
 
