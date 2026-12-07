@@ -714,6 +714,17 @@ impl Element for Hoverable {
     fn probe_visit_children(&mut self, visit: &mut dyn FnMut(&mut dyn Element)) {
         visit(self.child.as_mut());
     }
+
+    /// 驱动验收用：本 Hoverable 持有的那份鼠标态 Arc 的指针标识。
+    #[cfg(any(test, feature = "test-util"))]
+    fn probe_hover_state_ptr(&self) -> Option<usize> {
+        Some(Arc::as_ptr(&self.state) as usize)
+    }
+
+    #[cfg(any(test, feature = "test-util"))]
+    fn probe_element_kind(&self) -> Option<&'static str> {
+        Some("hoverable")
+    }
 }
 
 impl SelectableElement for Hoverable {

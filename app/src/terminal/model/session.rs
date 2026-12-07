@@ -296,11 +296,24 @@ impl Sessions {
 
         let bootstrap_duration_seconds =
             pending_session_start_time.map(|start| start.elapsed().as_secs_f64());
-        let _panel_attributed_bootstrap_duration_seconds =
+        // OMJF-00000：这两个值原先算完就丢给 `_panel_attributed_...`（下划线前缀 =
+        // 从不使用），于是「开新页签长时间停在 Starting zsh …」这类问题在现场
+        // 完全无法归因——分不清慢的是用户的 rc 文件还是 panel 自己的开销。
+        // 现在把它打出来：total = 端到端 bootstrap 耗时，rc = rc 文件耗时，
+        // panel_attributed = 两者之差（>0 才是 panel 侧的责任）。
+        // 本机实测参考：`zsh -i -l` 1.5–5.4s（nvm_auto 44% + compinit/compdump 56%），
+        // 所以 rc 占大头时应当由 shell 侧优化，不该误记到 panel 头上。
+        let panel_attributed_bootstrap_duration_seconds =
             match (bootstrap_duration_seconds, rcfiles_duration_seconds) {
                 (Some(total), Some(rcfiles)) => Some(total - rcfiles),
                 _ => None,
             };
+        log::info!(
+            "Shell bootstrap timing: total={:?}s rc_files={:?}s panel_attributed={:?}s",
+            bootstrap_duration_seconds,
+            rcfiles_duration_seconds,
+            panel_attributed_bootstrap_duration_seconds,
+        );
         let _was_triggered_by_rc_file = session
             .subshell_info()
             .clone()

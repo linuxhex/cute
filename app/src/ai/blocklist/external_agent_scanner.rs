@@ -484,6 +484,23 @@ impl ExternalAgentCache {
     /// 若从未扫描过，立即启动后台扫描；若距上次扫描完成超过 RESCAN_INTERVAL，
     /// 也重新扫描（增量刷新，让用户新开的会话能出现在 sidecar 里）。
     /// 已有扫描线程在跑时不重复 spawn。
+    /// 驱动验收（gui_drive）用：把「上次扫描完成」时间戳清空，使下一次
+    /// `ensure_scan_started()` 必定重新起一轮全量扫描；`scanning` 标志**不动**，
+    /// 所以不会与正在跑的扫描线程并发写缓存。headless 驱动先种合成会话档、
+    /// 再调本方法触发重扫，才能在同一个进程里看到索引命中。
+    /// 返回是否真的清空了时间戳（原本就是 None 时返回 false）。
+    #[doc(hidden)]
+    pub fn invalidate_last_scan_for_probe(&self) -> bool {
+        let mut last_complete = match self.last_scan_complete.lock() {
+            Ok(g) => g,
+            Err(e) => e.into_inner(),
+        };
+        let had = last_complete.take().is_some();
+        drop(last_complete);
+        self.ensure_scan_started();
+        had
+    }
+
     pub fn ensure_scan_started(&self) {
         let mut last_complete = match self.last_scan_complete.lock() {
             Ok(g) => g,
@@ -1190,31 +1207,53 @@ struct JsonlMessage {
 
 /// 只读取文件**前 8KB** 提取标题和 cwd，避免读完整大文件（可能 26MB）
 fn parse_jsonl_session_head(path: &Path, fallback_dir: &Path) -> (String, Vec<PathBuf>) {
-    use std::io::Read;
+    use std::io::{BufRead, BufReader};
 
-    let mut file = match fs::File::open(path) {
+    let file = match fs::File::open(path) {
         Ok(f) => f,
         Err(_) => return (fallback_title(path), vec![fallback_dir.to_path_buf()]),
     };
 
-    // 只读前 8KB
-    let mut head = [0u8; 8192];
-    let n = match file.read(&mut head) {
-        Ok(n) => n,
-        Err(_) => return (fallback_title(path), vec![fallback_dir.to_path_buf()]),
-    };
+    // OMJF-00000：改为**找到首条用户消息即停**的流式读取，并把上限从固定 8KB 提到 64KB。
+    //
+    // 真实理由（实测，别误读成标题缺陷的修复）：
+    // - 成本：原先每次扫一个会话档都无脑读满 8KB；早停后读到首条用户消息即退出。
+    //   单项目目录下有数千个档、且每 30s 全量重扫，读盘量必须按早停算。
+    //   注意不能反过来简单放大固定窗口——那会把每轮重扫读盘量抬到数百 MB，
+    //   正是当年总结队列拖死后台的同型坑。
+    // - 上限：留出余量，防未来 CLI 在首条用户消息前塞更多元记录
+    //   （`mode`/`permission-mode`/`api-request-route`/`file-history-snapshot`）。
+    //
+    // 已排除的假设（留档免得重复误判）：曾怀疑「8KB 窗口太小导致新会话漏掉首条
+    // 用户消息 → 落 fallback → 页签显示目录名」。对近 2 天 133 个真实会话档实测：
+    // 首条用户消息落在 8KB 之外的有 **0 个**，该假设不成立。页签显示目录名的真因是
+    // CLI 插件未安装（`~/.claude/settings.json` 的 hooks 为空）导致 pane 拿不到
+    // session_id，`preferred_tab_title` 因此根本不会去查这张已有好标题的索引。
+    const HEAD_SCAN_LIMIT: u64 = 64 * 1024;
 
-    let text = String::from_utf8_lossy(&head[..n]);
-    let mut title = None;
+    let mut reader = BufReader::new(file);
+    let mut title: Option<String> = None;
     let mut cwd_set: std::collections::HashSet<PathBuf> = std::collections::HashSet::new();
+    let mut scanned_bytes: u64 = 0;
 
-    for line in text.lines() {
+    loop {
+        let mut line = String::new();
+        match reader.read_line(&mut line) {
+            Ok(0) => break, // EOF
+            Ok(n) => scanned_bytes += n as u64,
+            Err(_) => break,
+        }
+        if scanned_bytes > HEAD_SCAN_LIMIT {
+            break;
+        }
         if line.trim().is_empty() {
             continue;
         }
 
-        let parsed: JsonlLine = match serde_json::from_str(line) {
+        let parsed: JsonlLine = match serde_json::from_str(line.trim()) {
             Ok(p) => p,
+            // 超长行被截断在字节中点时 JSON 解析会失败，这里不把它当数据丢掉，
+            // 只是本轮读不到；继续读下一整行即可。
             Err(_) => continue,
         };
 
@@ -1227,14 +1266,14 @@ fn parse_jsonl_session_head(path: &Path, fallback_dir: &Path) -> (String, Vec<Pa
         }
 
         // 提取标题：顶层 type=="user" 的行的 message.content 的前 60 字符
-        if title.is_none() {
-            if parsed.line_type.as_deref() == Some("user") {
-                if let Some(ref msg) = parsed.message {
-                    if let Some(ref content) = msg.content {
-                        let text = extract_text(content);
-                        if !text.is_empty() {
-                            title = Some(truncate_title(&text, 60));
-                        }
+        if title.is_none() && parsed.line_type.as_deref() == Some("user") {
+            if let Some(ref msg) = parsed.message {
+                if let Some(ref content) = msg.content {
+                    let text = extract_text(content);
+                    if !text.is_empty() {
+                        title = Some(truncate_title(&text, 60));
+                        // 首条用户消息一般就带 cwd；取到即可早停。
+                        break;
                     }
                 }
             }

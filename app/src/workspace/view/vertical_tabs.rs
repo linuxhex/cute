@@ -3011,6 +3011,7 @@ fn render_pane_row(props: PaneProps<'_>, app: &AppContext) -> Box<dyn Element> {
                             12.,
                             theme.main_text_color(theme.background()),
                             props.marquee_state.as_ref(),
+                            props.title_mouse_state.as_ref(),
                             appearance,
                         )
                     },
@@ -3860,6 +3861,7 @@ fn render_terminal_row_content(
                         main_text_color,
                         app,
                         props.marquee_state.as_ref(),
+                        props.title_mouse_state.as_ref(),
                     )
                 },
                 12.,
@@ -3899,6 +3901,7 @@ fn render_terminal_row_content(
                 sub_text_color,
                 app,
                 None,
+                None,
             ),
             MetadataLeftContent::GitBranch(git_branch),
         ),
@@ -3931,6 +3934,7 @@ fn render_terminal_row_content(
                     appearance,
                     sub_text_color,
                     app,
+                    None,
                     None,
                 ),
                 MetadataLeftContent::WorkingDirectory(working_directory),
@@ -4073,22 +4077,36 @@ fn render_text_line(
 /// Renders a pane title that marquee-scrolls on hover when it overflows.
 /// Falls back to a statically clipped `Text` when no marquee state is
 /// available (e.g. search results, summary mode).
+///
+/// `mouse_state` 必须是**跨帧持久**的那份（`pane_title_mouse_states` 里的句柄）。
+/// OMJF-00000 修复：此前这里写死 `MouseStateHandle::default()`，而
+/// `MouseStateHandle = Arc<Mutex<MouseState>>`（hoverable.rs:165）——每帧新建一个，
+/// 于是外层 `Hoverable::new(title_mouse_state, …)`（本文件 4130）记下的 hover
+/// 永远传不进 marquee，`is_hovered()` 恒 false，跑马灯**从来不滚动**。
+/// 横排页签传的是持久的 `tab_mouse_state`，所以只有竖排坏了——正是用户说的
+/// 「这个之前有的能力」。
 fn render_marquee_title(
     text: &str,
     font_size: f32,
     text_color: PanelThemeFill,
     marquee_state: Option<&MarqueeTextStateHandle>,
+    mouse_state: Option<&MouseStateHandle>,
     appearance: &Appearance,
 ) -> Box<dyn Element> {
     match marquee_state {
-        Some(state) => Box::new(MarqueeTextElement::new(
-            text.to_string(),
-            appearance.ui_font_family(),
-            font_size,
-            text_color.into(),
-            MouseStateHandle::default(),
-            state.clone(),
-        )),
+        Some(state) => {
+            // 没有持久 hover 态的路径（搜索项、摘要行等）保持旧行为：给一份新句柄，
+            // 此时 marquee 依赖自身 dispatch_event 跟踪，不保证生效，但不回退成截断文本。
+            let hover_state = mouse_state.cloned().unwrap_or_default();
+            Box::new(MarqueeTextElement::new(
+                text.to_string(),
+                appearance.ui_font_family(),
+                font_size,
+                text_color.into(),
+                hover_state,
+                state.clone(),
+            ))
+        }
         None => Text::new_inline(text.to_string(), appearance.ui_font_family(), font_size)
             .with_clip(ClipConfig::ellipsis())
             .with_color(text_color.into())
@@ -4147,6 +4165,7 @@ fn render_title_override(
                 font_size,
                 text_color,
                 props.marquee_state.as_ref(),
+                props.title_mouse_state.as_ref(),
                 appearance,
             )
         })
@@ -4161,7 +4180,10 @@ fn render_pane_title_slot(
     appearance: &Appearance,
     app: &AppContext,
 ) -> Box<dyn Element> {
-    let title = render_title_override(props, font_size, text_color, clip, appearance, app)
+    // `mut` 只为 gui_drive 验收腿（`find_marquee_hover_ptr` 需要 `&mut dyn Element`）；
+    // 不带该 feature 时这里是只读的，故把 unused_mut 限定在非 gui_drive 构建上。
+    #[cfg_attr(not(feature = "gui_drive"), allow(unused_mut))]
+    let mut title = render_title_override(props, font_size, text_color, clip, appearance, app)
         .unwrap_or_else(generated_title);
 
     if !matches!(
@@ -4179,6 +4201,24 @@ fn render_pane_title_slot(
         pane_group_id: props.pane_group_id,
         pane_id: props.pane_id,
     };
+    // OMJF-00000 需求2 验收腿（只在 gui_drive 下编译，生产二进制零增量）：
+    // 这里正是「外层 Hoverable 与内层跑马灯共用哪份 MouseStateHandle」的唯一决策点。
+    // 修复前 `render_marquee_title` 收的是每帧新建的 `MouseStateHandle::default()`，
+    // 于是外层记下的 hover 永远传不进跑马灯、`is_hovered()` 恒 false、跑马灯不滚动。
+    // 把两侧的 Arc 指针对记下来，让 headless 驱动能做真正的 ptr_eq 断言，
+    // 而不是靠「hover 后偏移量变了」这类需要多帧动画的间接证据。
+    #[cfg(feature = "gui_drive")]
+    {
+        let marquee_arc = find_marquee_hover_ptr(title.as_mut(), 8);
+        let text = title.debug_text_content().unwrap_or_default();
+        MARQUEE_HOVER_CAPTURES.with(|c| {
+            c.borrow_mut().push(MarqueeHoverCapture {
+                title: text,
+                outer_arc: std::sync::Arc::as_ptr(&title_mouse_state) as usize,
+                marquee_arc,
+            })
+        });
+    }
     Hoverable::new(title_mouse_state, move |_| title)
         .on_double_click(move |ctx, _, _| {
             ctx.dispatch_typed_action(WorkspaceAction::RenamePane(locator));
@@ -4731,6 +4771,7 @@ fn render_terminal_primary_line_for_view(
     text_color: PanelThemeFill,
     app: &AppContext,
     marquee_state: Option<&MarqueeTextStateHandle>,
+    title_mouse_state: Option<&MouseStateHandle>,
 ) -> Box<dyn Element> {
     let title_text = terminal_view.terminal_title_from_shell();
     let working_directory = resolved_terminal_working_directory(terminal_view, app)
@@ -4753,6 +4794,7 @@ fn render_terminal_primary_line_for_view(
         appearance,
         text_color,
         marquee_state,
+        title_mouse_state,
     )
 }
 
@@ -4766,6 +4808,7 @@ fn render_terminal_primary_line(
     appearance: &Appearance,
     text_color: PanelThemeFill,
     marquee_state: Option<&MarqueeTextStateHandle>,
+    title_mouse_state: Option<&MouseStateHandle>,
 ) -> Box<dyn Element> {
     let theme = appearance.theme();
 
@@ -4795,7 +4838,14 @@ fn render_terminal_primary_line(
     };
     match primary_line {
         TerminalPrimaryLineData::StatusText { text, .. } => {
-            render_marquee_title(&text, 12., text_color, marquee_state, appearance)
+            render_marquee_title(
+                &text,
+                12.,
+                text_color,
+                marquee_state,
+                title_mouse_state,
+                appearance,
+            )
         }
         TerminalPrimaryLineData::Text { text, font } => {
             let font_family = match font {
@@ -6819,6 +6869,7 @@ fn render_compact_pane_row(props: PaneProps<'_>, app: &AppContext) -> Box<dyn El
                         main_text_color,
                         app,
                         props.marquee_state.as_ref(),
+                        props.title_mouse_state.as_ref(),
                     ),
                     VerticalTabsPrimaryInfo::WorkingDirectory => {
                         Text::new_inline(working_directory_text.clone(), font_family, 12.)
@@ -6995,4 +7046,51 @@ impl Workspace {
     ) -> Box<dyn Element> {
         render_vertical_tabs_panel(&self.vertical_tabs_panel, self, side, app)
     }
+}
+
+/// OMJF-00000 需求2 验收腿：`render_pane_title_slot` 记下的配对结果。
+/// `outer_arc` = 外层 `Hoverable::new(…)` 拿到的 `Arc<Mutex<MouseState>>` 裸指针；
+/// `marquee_arc` = 标题子树里 `MarqueeTextElement` 实际持有的那份（None=没找到跑马灯，
+/// 例如 `marquee_state` 为空时退化成静态截断文本）。
+#[cfg(feature = "gui_drive")]
+#[derive(Clone, Debug)]
+pub struct MarqueeHoverCapture {
+    pub title: String,
+    pub outer_arc: usize,
+    pub marquee_arc: Option<usize>,
+}
+
+#[cfg(feature = "gui_drive")]
+thread_local! {
+    static MARQUEE_HOVER_CAPTURES: std::cell::RefCell<Vec<MarqueeHoverCapture>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// 取走并清空当前线程已记录的配对（驱动每帧前清空，避免读到上一帧的残留）。
+#[cfg(feature = "gui_drive")]
+pub fn probe_drain_marquee_hover_captures() -> Vec<MarqueeHoverCapture> {
+    MARQUEE_HOVER_CAPTURES.with(|c| {
+        let mut guard = c.borrow_mut();
+        std::mem::take(&mut *guard)
+    })
+}
+
+/// 在已构建的标题元素子树里找跑马灯那份 hover 句柄。
+/// 只穿 `render_pane_title_slot` 实际会用到的容器（Container/Flex/Shrinkable/Expanded），
+/// 深度有限；找不到返回 None（不当成「共享」放过）。
+#[cfg(feature = "gui_drive")]
+fn find_marquee_hover_ptr(el: &mut dyn panelui::Element, depth: usize) -> Option<usize> {
+    if el.probe_element_kind() == Some("marquee_text") {
+        return el.probe_hover_state_ptr();
+    }
+    if depth == 0 {
+        return None;
+    }
+    let mut found: Option<usize> = None;
+    el.probe_visit_children(&mut |child| {
+        if found.is_none() {
+            found = find_marquee_hover_ptr(child, depth - 1);
+        }
+    });
+    found
 }

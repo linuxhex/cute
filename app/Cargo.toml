@@ -43,6 +43,8 @@ name = "generate_settings_schema"
 path = "src/bin/generate_settings_schema.rs"
 test = false
 
+# OMJF-00000：headless GUI 验收驱动（移植自融合分支 579b6fb62）。
+# 见 app/src/bin/gui_drive.rs 顶部说明；跑它必须带 PANEL_DATA_PROFILE + HOME 隔离。
 [[bin]]
 name = "gui_drive"
 path = "src/bin/gui_drive.rs"
@@ -411,8 +413,9 @@ embed-resource = "3.0"
 [features]
 # headless 验证驱动（gui_drive bin）专用：打开 panelui test-util（合成鼠标事件链、
 # Element::debug_text_content / probe_visit_children、drive_render_frame 等钩子）。
-# 本条与 a16d981be 原定义等价（原写作 `gui_drive = ["cuteui/test-util"]`），
-# 在本次 master→fusion 合并中被 -X theirs 覆盖丢失，OMJF-00000 恢复。
+# 本条与 a16d981be 原定义等价（原写作 `gui_drive = ["cuteui/test-util"]`，改名后为
+# panelui），在本次 master→fusion 合并中曾被 -X theirs 覆盖丢失，OMJF-00000 恢复。
+# 合并去重：master 84cf7dd77 带回来的同名条目与本条等价，只留这一处。
 gui_drive = ["panelui/test-util"]
 integration_tests = ["panelui/integration_tests"]
 ai_resume_button = []

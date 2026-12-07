@@ -2028,6 +2028,13 @@ fn init_logging_for_unit_tests_glue() {
     panel_logging::init_logging_for_unit_tests();
 }
 
+// ---------------------------------------------------------------------------
+// OMJF-00000：headless GUI 验收驱动（`--bin gui_drive --features gui_drive`）
+// 的唯一生产入口。本分支是它的原产地（579b6fb62 起）；master 侧 84cf7dd77
+// 移植的是同一层的子集（无名单/群/角色/任务板/右栏双标签那套 UI 的 probe）。
+// 合并口径：**两侧取并集**——本分支既有面全部保留，master 新增的「三处修复
+// 验收面」整块接在后面，不用 -X ours/theirs 单方面覆盖。
+// ---------------------------------------------------------------------------
 pub mod gui_drive_probe {
     use crate::code::file_tree::FileTreeView;
     use crate::pane_group::WorkingDirectoriesModel;
@@ -4074,5 +4081,307 @@ pub mod gui_drive_probe {
     /// 所以像素图无法证明「logo 真能画出来」；改为直接验资源文件本体存在且非空。
     pub fn roster_brand_svg_path(agent: crate::terminal::CLIAgent) -> Option<&'static str> {
         agent.icon().map(|icon| -> &'static str { icon.into() })
+    }
+
+    // ======================================================================
+    // OMJF-00000 三处修复的验收面（master 移植后新增，融合分支没有这些腿）
+    // ======================================================================
+
+    /// 验收腿1（需求2 悬停跑马灯）：让竖排页签真渲一遍，取回
+    /// `render_pane_title_slot` 在构造外层 `Hoverable` 处记下的配对
+    /// （外层 Arc 指针 vs 标题子树里 `MarqueeTextElement` 实际持有的 Arc 指针）。
+    ///
+    /// 刻意不走「整窗元素树遍历」：那要给 panelui 二十多个容器元素逐个开
+    /// `probe_visit_children`，生产面铺得太宽；而配对关系唯一的决策点就在这一个
+    /// 函数里，就地取证的判据更强、也更贴被测代码。
+    #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
+    pub fn probe_marquee_hover_captures(
+        ctx: &AppContext,
+        window_id: WindowId,
+    ) -> Vec<crate::workspace::view::MarqueeHoverCapture> {
+        // 清掉上一帧残留，否则会把旧 pane 的配对当成本帧证据。
+        let stale = crate::workspace::view::probe_drain_marquee_hover_captures().len();
+        log::debug!("[gui_drive] marquee captures: dropped {stale} stale");
+        let Ok(elements) = ctx.render_views(window_id) else {
+            return Vec::new();
+        };
+        drop(elements);
+        crate::workspace::view::probe_drain_marquee_hover_captures()
+    }
+
+    /// 验收腿2/3/4 共用：取当前活动 PaneGroup 里第一个可见终端视图句柄。
+    #[cfg(feature = "gui_drive")]
+    fn active_terminal_view(
+        ctx: &AppContext,
+        window_id: WindowId,
+    ) -> Option<panelui::ViewHandle<crate::terminal::TerminalView>> {
+        use crate::workspace::view::Workspace;
+        let ws = ctx.root_view::<Workspace>(window_id)?;
+        let pg = ws.read(ctx, |w, _| w.active_tab_pane_group().clone());
+        let view = pg.read(ctx, |pg, cx| pg.visible_terminal_views(cx).into_iter().next())?;
+        Some(view)
+    }
+
+    /// 验收腿2/3：把一条合成 CLI agent 会话按**真实终端视图 id** 装进
+    /// `CLIAgentSessionsModel`。与 `seed_probe_session` 的区别是后者用
+    /// `EntityId::new()` 造了个对不上任何 pane 的键，页签取标题时根本查不到，
+    /// 因此测不到 `bound_agent_session_id` 这条链。
+    ///
+    /// `session_id = None` 正是需求1 的真实场景：CLI 插件未安装、插件事件链没上报
+    /// session_id，此时 `bound_agent_session_id` 必须靠 cwd + detected_at 下界认领。
+    #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
+    pub fn probe_seed_cli_session_for_active_terminal(
+        ctx: &mut AppContext,
+        window_id: WindowId,
+        cwd: &str,
+        session_id: Option<&str>,
+        detected_at: std::time::SystemTime,
+    ) -> Option<String> {
+        use crate::terminal::cli_agent_sessions::{
+            CLIAgentInputState, CLIAgentSession, CLIAgentSessionContext, CLIAgentSessionStatus,
+            CLIAgentSessionsModel,
+        };
+        let view = active_terminal_view(ctx, window_id)?;
+        let view_id = view.id();
+        let agent = crate::terminal::CLIAgent::Claude;
+        let model: panelui::ModelHandle<CLIAgentSessionsModel> =
+            ctx.models_of_type().into_iter().next()?;
+        let cwd = cwd.to_owned();
+        let session_id = session_id.map(str::to_owned);
+        model.update(ctx, |m, cx| {
+            m.set_session(
+                view_id,
+                CLIAgentSession {
+                    agent,
+                    status: CLIAgentSessionStatus::InProgress,
+                    session_context: CLIAgentSessionContext {
+                        cwd: Some(cwd),
+                        session_id,
+                        ..Default::default()
+                    },
+                    input_state: CLIAgentInputState::Closed,
+                    should_auto_toggle_input: false,
+                    listener: None,
+                    plugin_version: None,
+                    remote_host: None,
+                    draft_text: None,
+                    custom_command_prefix: None,
+                    probe_block: None,
+                    detected_at,
+                },
+                cx,
+            );
+        });
+        Some(format!("{view_id:?}"))
+    }
+
+    /// 验收腿2/3：直接调被测对象 `TerminalView::bound_agent_session_id`。
+    /// 外层 Option = 有没有活动终端 pane；内层 Option = 认领到会话没有。
+    #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
+    pub fn probe_bound_agent_session_id(
+        ctx: &AppContext,
+        window_id: WindowId,
+    ) -> Option<Option<String>> {
+        let view = active_terminal_view(ctx, window_id)?;
+        Some(view.read(ctx, |v, cx| v.bound_agent_session_id(cx)))
+    }
+
+    /// 验收腿2/3：直接调被测对象 `TerminalView::preferred_tab_title`。
+    #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
+    pub fn probe_preferred_tab_title(ctx: &AppContext, window_id: WindowId) -> Option<String> {
+        let view = active_terminal_view(ctx, window_id)?;
+        Some(view.read(ctx, |v, cx| v.preferred_tab_title(cx)))
+    }
+
+    /// 验收腿2/3：活动 pane 的工作目录（用来断言「标题不是目录名」）。
+    #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
+    pub fn probe_display_working_directory(
+        ctx: &AppContext,
+        window_id: WindowId,
+    ) -> Option<Option<String>> {
+        let view = active_terminal_view(ctx, window_id)?;
+        Some(view.read(ctx, |v, cx| v.display_working_directory(cx)))
+    }
+
+    /// 验收腿4：走真实改名入口 `TerminalView::rename_current_conversation`，
+    /// 把 `TabRenamePersistence` 翻成可读串回传（Err 带原因）。
+    #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
+    pub fn probe_rename_active_terminal_tab(
+        ctx: &mut AppContext,
+        window_id: WindowId,
+        title: &str,
+    ) -> Option<Result<&'static str, String>> {
+        let view = active_terminal_view(ctx, window_id)?;
+        let title = title.to_owned();
+        Some(view.update(ctx, |v, cx| {
+            match v.rename_current_conversation(&title, cx) {
+                Ok(crate::terminal::view::TabRenamePersistence::Durable) => Ok("Durable"),
+                Ok(crate::terminal::view::TabRenamePersistence::DisplayOnly) => Ok("DisplayOnly"),
+                Err(e) => Err(e),
+            }
+        }))
+    }
+
+    /// 验收腿2/3/4 造数前置：在隔离 HOME 下种一份**合成** Claude 会话档，
+    /// 形态与真 CLI 一致——头部若干条系统元记录（`mode` / `permission-mode` /
+    /// `file-history-snapshot`，都会被解析器跳过），之后才是一条 `type=="user"`
+    /// 的真实文本。目录名用 CLI 的编码口径（`/` → `-`）。
+    ///
+    /// 只写 `HOME`（驱动侧已强制指向 /tmp 下的隔离目录）指向的 projects 目录，
+    /// 绝不读、也绝不复制用户真实 `~/.claude/projects` 里的任何会话内容。
+    ///
+    /// 返回 (session_id, jsonl 路径, 编码后的 projects 子目录)。
+    /// `mtime` 用于反例腿：把文件修改时间钉到指定时刻（模拟「旧会话」）。
+    /// 把文件 mtime 设成指定时刻（unix `utimes`，µs 粒度）。返回 Err 描述。
+    #[cfg(feature = "gui_drive")]
+    fn set_mtime(path: &std::path::Path, when: std::time::SystemTime) -> Option<()> {
+        let dur = when
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default();
+        #[cfg(unix)]
+        {
+            let tv = [
+                libc::timeval {
+                    tv_sec: dur.as_secs() as libc::time_t,
+                    tv_usec: dur.subsec_micros() as libc::suseconds_t,
+                },
+                libc::timeval {
+                    tv_sec: dur.as_secs() as libc::time_t,
+                    tv_usec: dur.subsec_micros() as libc::suseconds_t,
+                },
+            ];
+            let c = match std::ffi::CString::new(path.to_string_lossy().into_owned()) {
+                Ok(c) => c,
+                Err(_) => return None,
+            };
+            // SAFETY: `c` is a valid NUL-terminated path and `tv` is a live
+            // 2-element array passed with the length `utimes` expects.
+            let rc = unsafe { libc::utimes(c.as_ptr(), tv.as_ptr()) };
+            if rc == 0 {
+                Some(())
+            } else {
+                None
+            }
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = (path, when);
+            None
+        }
+    }
+
+    #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
+    pub fn probe_write_synthetic_session(
+        session_dir: &std::path::Path,
+        session_id: &str,
+        user_text: &str,
+        mtime: std::time::SystemTime,
+    ) -> Option<(String, String, String)> {
+        use std::io::Write;
+
+        let encoded = session_dir
+            .to_string_lossy()
+            .replace('/', "-");
+        let home = dirs::home_dir()?;
+        let projects = home.join(".claude").join("projects");
+        let target_dir = projects.join(&encoded);
+        std::fs::create_dir_all(&target_dir).ok()?;
+        let file_path = target_dir.join(format!("{session_id}.jsonl"));
+
+        let lines = [
+            format!(r#"{{"type":"mode","mode":"normal","sessionId":"{session_id}"}}"#),
+            format!(r#"{{"type":"permission-mode","permissionMode":"default"}}"#),
+            format!(
+                r#"{{"type":"file-history-snapshot","messageId":"{}","snapshot":{{"traceHash":"0000"}}}}"#,
+                session_id
+            ),
+            format!(
+                r#"{{"type":"user","message":{{"role":"user","content":"{escaped}"}},"cwd":"{}","sessionId":"{session_id}"}}"#,
+                session_dir.to_string_lossy().replace('\\', "\\\\"),
+                escaped = user_text.replace('\\', "\\\\").replace('"', "\\\"")
+            ),
+        ];
+        let mut f = std::fs::File::create(&file_path).ok()?;
+        for line in &lines {
+            f.write_all(line.as_bytes()).ok()?;
+            f.write_all(b"\n").ok()?;
+        }
+        f.flush().ok()?;
+        drop(f);
+
+        // 把 mtime 钉到调用方指定的时刻（正例=晚于 detected_at，反例=早于）。
+        // 用已有的 libc 依赖（`utimes`，µs 粒度足够），不为此新增 crate。
+        if set_mtime(&file_path, mtime).is_none() {
+            return None;
+        }
+
+        Some((
+            session_id.to_owned(),
+            file_path.to_string_lossy().into_owned(),
+            target_dir.to_string_lossy().into_owned(),
+        ))
+    }
+
+    /// 验收腿2/3：种完合成档后强制外部会话索引重扫，并轮询等待本 cwd 命中
+    /// `expected_session_id`（扫描在后台线程做，是真实生产链路，不能同步假定完成）。
+    /// 返回 (是否命中, 该目录索引到的会话数, 等待轮次)。
+    #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
+    pub fn probe_rescan_and_wait_for_session(
+        cwd: &std::path::Path,
+        expected_session_id: &str,
+        max_polls: usize,
+    ) -> (bool, usize, usize) {
+        use crate::ai::blocklist::external_agent_scanner::global_cache;
+
+        let cache = global_cache();
+        let polled = cache.invalidate_last_scan_for_probe();
+        let mut hits = 0usize;
+        for i in 0..max_polls {
+            let sessions = cache.sessions_for_directory(cwd);
+            hits = sessions.iter().filter(|s| s.session_id == expected_session_id).count();
+            if hits > 0 {
+                return (true, sessions.len(), i + 1);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+        let sessions = cache.sessions_for_directory(cwd);
+        (hits > 0, sessions.len(), max_polls + usize::from(!polled))
+    }
+
+    /// 验收腿2/3：按 session_id 查索引里的标题（确认合成档的首条用户消息真被解析出来）。
+    #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
+    pub fn probe_session_title_by_id(session_id: &str) -> Option<String> {
+        crate::ai::blocklist::external_agent_scanner::global_cache()
+            .session_title_by_id(session_id)
+    }
+
+    /// 验收腿4：`external_cli_session_title_overrides.json` 的落盘路径。
+    #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
+    pub fn probe_manual_title_override_path() -> Option<String> {
+        let dir = panel_core::paths::secure_state_dir()
+            .unwrap_or_else(panel_core::paths::state_dir);
+        Some(dir.join("external_cli_session_title_overrides.json").to_string_lossy().into_owned())
+    }
+
+    /// 验收腿4：**从磁盘回读** override 档，拿 session_id 对应的手动标题。
+    /// 刻意不复用内存里的 MANUAL_SESSION_TITLES——那证明不了「真落盘」。
+    #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
+    pub fn probe_read_manual_title_override(session_id: &str) -> Option<String> {
+        let path = probe_manual_title_override_path()?;
+        let bytes = std::fs::read(&path).ok()?;
+        let map: std::collections::HashMap<String, String> =
+            serde_json::from_slice(&bytes).ok()?;
+        map.get(session_id).cloned()
     }
 }

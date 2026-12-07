@@ -1,22 +1,53 @@
-//! Headless GUI verification driver (cwork-do 实测通道).
+//! Headless GUI verification driver（cwork-do 实测通道）— 融合分支完整版。
 //!
-//! 用途：在 TCC（屏幕录制/辅助功能）未授权、无法像素截图时，用 cute 的
-//! headless 平台后端把「今天说的每个功能每个页面」真实操作一遍——动作一律
-//! 走与鼠标点击同一条 responder-chain（`dispatch_typed_action_for_view`），
-//! 断言读的是真实视图状态（active_view / active_tab / snapshot），不是推演。
+//! 用途：在 TCC（屏幕录制/辅助功能）未授权、无法像素截图时，用 panel 的
+//! headless 平台后端把「说过的每个功能每个页面」真实操作一遍——动作一律走与
+//! 鼠标点击同一条 responder-chain（`dispatch_typed_action_for_view` / presenter
+//! 事件派发），断言读的是真实视图状态（active_view / active_tab / snapshot /
+//! 元素树），不是推演。
 //!
 //! 最小生产面声明：为让 bin 能定位被 `pub(crate)` 藏住的左/右面板句柄，
-//! lib.rs 新增了一个 `#[doc(hidden)] pub fn gui_drive_probe`（只读探测 +
+//! lib.rs 新增了一个 `#[doc(hidden)] pub mod gui_drive_probe`（只读探测 +
 //! 直调既有 handle_action 链，无业务副作用）。除此之外零生产代码改动。
 //!
-//! 运行：`cargo run -p panel --bin gui_drive --features gui_drive`。
+//! 腿的来源（2026-12-07 合并 master 后取**并集**，两侧都保留）：
+//! 1. 本分支自有面：名单/群/角色/任务板/右栏双标签那套 UI 的全部腿
+//!    （S3/S4/S5/S6e–S6q/G1/S8/S9/S10/S13/S14/S15/S18/S19/U20e/U21/U22b/U23/U25/T1…），
+//!    以及 `face_acceptance_case`、`rp_action` 助手。本文件是这套驱动的原产地
+//!    （579b6fb62 起）；master 的 84cf7dd77 是它的**裁剪移植版**。
+//! 2. master 合入的 `run_master_fix_legs` 四条腿，验 master 上刚做的三处修复：
+//!    L1 竖排页签悬停跑马灯的 hover Arc 共享、L2 无插件事件时按 cwd+detected_at
+//!    认领会话、L3 detected_at 下界的误认领反例、L4 页签改名真落盘。
+//!    master 把 S17 光栅抽成了 `leg_scene_raster` 函数，与本分支 run_steps 末尾的
+//!    内联段同源等价 → **不重复接**，避免同一断言出现两份计数。
 //!
-//! 落盘口径必须写清楚，别再让人按「只读」理解：本驱动会 `seed_group_on_disk` /
-//! `seed_role_session` 往 `data_dir()/agent_group` 真写探针群与角色（用完自己删），
-//! 所以**不是**只读工具。要完全不碰真实数据，带 data profile 跑——
-//! `CUTE_DATA_PROFILE=<name>` 会把 `data_dir()`（角色/群/主题）和 state_dir（sqlite）
-//! 一起挪到 `~/.cute-oss-<name>`，单点口径见 `panel_core::paths::config_dir_name_with_profile`。
+//! 运行（**必须带 profile + HOME 隔离，见下**）：
+//! `PANEL_DATA_PROFILE=panel_selftest HOME=/tmp/panel_test_home \`
+//! `  cargo run -q -p panel --bin gui_drive --features gui_drive`
+//!
+//! 落盘口径必须写清楚，别再让人按「只读」理解：本驱动**不是**只读工具。
+//! 它会 `seed_group_on_disk` / `seed_role_session` 往 `data_dir()/agent_group`
+//! 真写探针群与角色（用完自己删）；`run_master_fix_legs` 还会在
+//! `$HOME/.claude/projects/` 下种两份**合成**会话档（正例 mtime=-5s、反例
+//! mtime=-3600s，跑完自删），并让外部会话扫描器真扫、把改名写进
+//! `external_cli_session_title_overrides.json`。合成档只落在本进程 HOME 下的
+//! 临时目录，绝不读、也绝不复制用户真实 `~/.claude/projects` 里的任何内容。
+//!
+//! 隔离口径：`PANEL_DATA_PROFILE=<name>`（cute→panel 改名后的真名；旧名
+//! `CUTE_DATA_PROFILE` 只由 `brand_migration` 兼容读取。且
+//! `ChannelState::data_profile()` 只在 `cfg!(debug_assertions)` 下生效，
+//! release 里恒为 None → 探针隔离会失效）把 `data_dir()`（角色/群/主题）与
+//! `state_dir()`（sqlite）一起挪到 `~/.panel-oss-<name>`（channel=Oss，单点见
+//! `panel_core::paths`）；`HOME` 覆盖则同时挪走 `~/.claude/projects` 与 macOS 的
+//! Group Containers。
+//!
+//! 可选开关：`GUI_DRIVE_RASTER=1` 把 headless 画布钉成 1440×900 并跑 S17 软件光栅
+//! （PNG + 矩形 dump）；`GUI_DRIVE_FACE_CASE=1` 另跑拼脸视觉验收。默认都关闭，
+//! 以保持既有几何基线不变。
 
+// 合并口径：本分支是这套驱动的原产地，master 84cf7dd77 是其裁剪版；合回来时不用
+// -X ours/theirs（e301f649f 那次 -X theirs 把本分支验收层冲掉过，恢复记录见 ab65b3dc8）。
+// 右栏双标签是本分支才有的能力，故保留 RightActiveView 与 rp_action。
 use panel::gui_drive_probe::{LeftAction, LeftActiveView, RightAction, RightActiveView};
 use panel::root_view::NewWorkspaceSource;
 use panel::workspace::view::global_search::view::GlobalSearchEntryFocus;
@@ -833,12 +864,19 @@ fn run_steps(
     }
     render_all(ctx, window_id, rep, "S1 boot");
 
-    // S2 打开左栏（pg.set_left_panel_open 真值变化）
-    ws.update(ctx, |w, cx| {
-        let pg = w.active_tab_pane_group().clone();
-        pg.update(cx, |pg, cx| pg.set_left_panel_open(true, cx));
-    });
+    // S2 打开左栏（真动作链：WorkspaceAction::ToggleLeftPanel）。
+    // 移植改动（master 与融合分支的语义差）：原版直接
+    // `pg.set_left_panel_open(true)` 绕过 workspace，而 master 上
+    // `reconcile_left_panel_open_for_active_tab`（view.rs:4636）会把
+    // `self.left_panel_open` 这个镜像位**推回** pane group——于是 S2 刚设的
+    // true 在下一帧被冲掉，S12 的收起断言拿到的其实是「从关态打开」而翻红。
+    // 改走真动作入口后两侧状态同源，断言本身一字未改。
+    let before = ws.read(ctx, |w, cx| w.is_left_panel_open(cx));
+    dispatch_ws(ctx, ws, WorkspaceAction::ToggleLeftPanel);
     let open = ws.read(ctx, |w, cx| w.is_left_panel_open(cx));
+    if before {
+        rep.fail("S2 open left panel", format!("起点就是开的（{before}），本腿要求关态起步"));
+    }
     if open {
         rep.ok("S2 open left panel", "is_left_panel_open == true");
     } else {
@@ -1928,12 +1966,37 @@ fn run_steps(
     }
 
     // S12 收起左栏 + 终态快照（走 workspace 收口：同步自身镜像位 left_panel_open）
+    // 移植改动：S7/S7b 的嵌套 `ctx.update` 会把 typed-action 留在 pending 队列里
+    // （融合分支靠 `invalidate_roster` 顺带排空，那个 probe 在 master 已随名单裁掉），
+    // 所以这里显式排空 effects 再派发，否则 ToggleLeftPanel 根本到不了 handler。
+    panel::gui_drive_probe::probe_flush_effects(ctx);
+    let mut pre = ws.read(ctx, |w, cx| w.is_left_panel_open(cx));
+    // 移植改动：本腿要求「开态起步」，但 S7（切全局搜索页）/ S7b（ToggleGlobalSearch）
+    // 在 master 上已经把左栏收掉了（融合分支的名单栏不收）。这里显式补一次开，
+    // 让 S12 自洽、不再依赖上游腿遗留的状态——收起断言本身一字未改。
+    if !pre {
+        dispatch_ws(ctx, ws, WorkspaceAction::ToggleLeftPanel);
+        panel::gui_drive_probe::probe_flush_effects(ctx);
+        pre = ws.read(ctx, |w, cx| w.is_left_panel_open(cx));
+        rep.ok(
+            "S12 precondition",
+            format!("补开左栏后 pane_group={pre}（开态起步）"),
+        );
+    }
     dispatch_ws(ctx, ws, WorkspaceAction::ToggleLeftPanel);
+    panel::gui_drive_probe::probe_flush_effects(ctx);
     let snap = ws.read(ctx, |w, cx| w.snapshot(window_id, false, cx));
+    let pg_open = ws.read(ctx, |w, cx| w.is_left_panel_open(cx));
     if !snap.left_panel_open {
         rep.ok("S12 collapse left", "snapshot.left_panel_open == false");
     } else {
-        rep.fail("S12 collapse left", "still open");
+        rep.fail(
+            "S12 collapse left",
+            format!(
+                "still open（toggle 前 pane_group={pre} / toggle 后 pane_group={pg_open} / snapshot={}）",
+                snap.left_panel_open
+            ),
+        );
     }
     if !snap.tabs.is_empty() {
         rep.ok(
@@ -4105,4 +4168,381 @@ fn run_steps(
             dispatch_ws(ctx, ws, WorkspaceAction::ToggleRightPanel);
         }
     }
+    // 合并新增（master 三处修复的验收腿 L1–L4），接在 run_steps 收尾前。
+    run_master_fix_legs(ctx, window_id, ws, rep);
+}
+
+
+// ===========================================================================
+// 合入自 master 84cf7dd77：三处修复的验收腿（融合分支原先没有这四条）。
+//
+// 全部走真实生产链：合成会话档写进隔离 HOME 的 `~/.claude/projects/<编码目录>/`，
+// 由真实扫描线程建索引，再直接调被测函数
+// `TerminalView::bound_agent_session_id` / `preferred_tab_title` /
+// `rename_current_conversation`，并到元素树里核对跑马灯的 hover Arc 配对。
+//
+// 造数只在 `HOME` 覆盖下的临时目录，绝不读/复制用户真实 `~/.claude/projects`。
+// ===========================================================================
+
+
+/// 合成会话档的目录名（同时也是「目录名兜底」断言要排除的串）。
+const LEG_CWD_POS: &str = "/tmp/gui_drive_leg_cwd_pos";
+const LEG_CWD_NEG: &str = "/tmp/gui_drive_leg_cwd_neg";
+/// 首条用户消息文本——刻意取到 8 字符以下：`title_is_fallback` 为假时
+/// `needs_summary=false`，扫描链不会把这条合成会话投给 AI 总结（不 spawn claude -p）。
+const LEG_PROMPT_POS: &str = "验收甲";
+const LEG_PROMPT_NEG: &str = "旧会话乙";
+
+fn fake_session_id(tag: &str) -> String {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    format!("{tag}-0000-0000-0000-{:012x}", nanos as u64 & 0xffff_ffff_ffff)
+}
+
+fn ago(secs: u64) -> std::time::SystemTime {
+    std::time::SystemTime::now() - std::time::Duration::from_secs(secs)
+}
+
+/// 在「外层 hoverable → 内层跑马灯」配对里找文本匹配的那一条。
+/// 腿 L1（需求2：竖排页签悬停跑马灯）：断言传给 `MarqueeTextElement` 的
+/// mouse_state 与外层 `Hoverable` 是**同一个 Arc**，且该句柄跨帧持久
+/// —— 修复前这里每帧 `MouseStateHandle::default()`，两个判据都会翻红。
+fn leg_marquee_hover_arc(
+    ctx: &mut AppContext,
+    window_id: panelui::WindowId,
+    rep: &mut Report,
+    want_text: &str,
+) {
+    let switched = panel::gui_drive_probe::set_use_vertical_tabs_for_probe(ctx, true);
+    if switched {
+        rep.ok("L0 vertical tabs on", "use_vertical_tabs.set_value(true) 成功");
+    } else {
+        rep.fail("L0 vertical tabs on", "setter 返回 false");
+    }
+    // 切布局是 effect 驱动的：不冲刷的话竖排视图这一轮根本不会挂上。
+    panel::gui_drive_probe::probe_flush_effects(ctx);
+    panel::gui_drive_probe::force_full_reframe(ctx, window_id);
+    render_all(ctx, window_id, rep, "L0 vertical tabs");
+
+    let captures = panel::gui_drive_probe::probe_marquee_hover_captures(ctx, window_id);
+    if captures.is_empty() {
+        rep.fail(
+            "L1 marquee captures",
+            "render_pane_title_slot 一次都没走到（竖排页签没挂载，或 title_mouse_state 全为 None）",
+        );
+        return;
+    }
+    rep.ok(
+        "L1 marquee captures",
+        format!(
+            "页签标题槽配对 {} 条: {:?}",
+            captures.len(),
+            captures
+                .iter()
+                .map(|c| (c.title.clone(), c.marquee_arc.is_some()))
+                .collect::<Vec<_>>()
+        ),
+    );
+
+    let pick = captures.iter().find(|c| c.title == want_text);
+    let Some(cap) = pick else {
+        rep.fail(
+            "L1 定位页签标题跑马灯",
+            format!("找不到 title={want_text:?} 的配对"),
+        );
+        return;
+    };
+    match cap.marquee_arc {
+        Some(m) if m == cap.outer_arc => rep.ok(
+            "L1 Arc::ptr_eq(outer Hoverable, MarqueeTextElement)",
+            format!("同一个 Arc (ptr={:#x})，标题={:?}", cap.outer_arc, cap.title),
+        ),
+        Some(m) => rep.fail(
+            "L1 Arc::ptr_eq(outer Hoverable, MarqueeTextElement)",
+            format!(
+                "不是同一个 Arc：outer={:#x} marquee={:#x}——跑马灯收不到外层 hover，正是需求2 的原 bug",
+                cap.outer_arc, m
+            ),
+        ),
+        None => rep.fail(
+            "L1 Arc::ptr_eq(outer Hoverable, MarqueeTextElement)",
+            format!("标题子树里没找到 marquee_text（退化成静态截断文本？）标题={:?}", cap.title),
+        ),
+    }
+
+    // 跨帧稳定性：修复前每帧新建 default 句柄，指针必然漂移。
+    let again = panel::gui_drive_probe::probe_marquee_hover_captures(ctx, window_id);
+    match again.iter().find(|c| c.title == want_text) {
+        Some(c2) if Some(c2.outer_arc) == cap.marquee_arc && c2.outer_arc == cap.outer_arc => rep.ok(
+            "L1 hover Arc 跨帧持久",
+            format!("第二帧仍是 {:#x}（不是每帧新建的 default 句柄）", c2.outer_arc),
+        ),
+        Some(c2) => rep.fail(
+            "L1 hover Arc 跨帧持久",
+            format!(
+                "第一帧 outer={:#x} marquee={:#?} → 第二帧 outer={:#x} marquee={:#?}",
+                cap.outer_arc, cap.marquee_arc, c2.outer_arc, c2.marquee_arc
+            ),
+        ),
+        None => rep.fail("L1 hover Arc 跨帧持久", "第二帧找不到该页签标题的配对"),
+    }
+}
+
+/// 腿 L2（需求1：无插件事件时新会话不再显示目录名）。
+fn leg_session_claim_by_cwd_and_detected_at(
+    ctx: &mut AppContext,
+    window_id: panelui::WindowId,
+    rep: &mut Report,
+    pos_session_id: &str,
+) -> Option<String> {
+    let pos_dir = std::path::Path::new(LEG_CWD_POS);
+    // detected_at 取 10s 前，合成档 mtime 取 5s 前 → 下界应放行。
+    let detected = ago(10);
+    let view_id = panel::gui_drive_probe::probe_seed_cli_session_for_active_terminal(
+        ctx,
+        window_id,
+        LEG_CWD_POS,
+        None, // 关键：插件未装，session_id 为空
+        detected,
+    );
+    match view_id {
+        Some(id) => rep.ok("L2 seed cli session (no plugin session_id)", format!("pane view_id={id}")),
+        None => {
+            rep.fail("L2 seed cli session (no plugin session_id)", "没有可用的活动终端 pane");
+            return None;
+        }
+    }
+
+    let (hit, n_sessions, polls) =
+        panel::gui_drive_probe::probe_rescan_and_wait_for_session(pos_dir, pos_session_id, 60);
+    if hit {
+        rep.ok(
+            "L2 external scan indexed fixture",
+            format!("{LEG_CWD_POS} 命中合成档 {pos_session_id}（目录会话数={n_sessions}，轮询={polls}）"),
+        );
+    } else {
+        rep.fail(
+            "L2 external scan indexed fixture",
+            format!("轮询 {polls} 次仍未命中（目录会话数={n_sessions}）——索引链断，后续断言不可信"),
+        );
+        return None;
+    }
+
+    match panel::gui_drive_probe::probe_bound_agent_session_id(ctx, window_id) {
+        Some(Some(id)) if id == pos_session_id => rep.ok(
+            "L2 bound_agent_session_id 靠 cwd+detected_at 认领",
+            format!("= {id}"),
+        ),
+        Some(other) => {
+            rep.fail(
+                "L2 bound_agent_session_id 靠 cwd+detected_at 认领",
+                format!("期望 {pos_session_id}，实际 {other:?}"),
+            );
+            return None;
+        }
+        None => {
+            rep.fail("L2 bound_agent_session_id 靠 cwd+detected_at 认领", "无活动终端 pane");
+            return None;
+        }
+    }
+
+    let title = panel::gui_drive_probe::probe_preferred_tab_title(ctx, window_id);
+    let dir_name = pos_dir
+        .file_name()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    match title.as_deref() {
+        Some(t) if t.trim().is_empty() => {
+            rep.fail("L1 preferred_tab_title 不再是目录名", "标题为空串");
+            None
+        }
+        Some(t) if t == dir_name => {
+            rep.fail(
+                "L1 preferred_tab_title 不再是目录名",
+                format!("仍返回目录名 {t:?}"),
+            );
+            None
+        }
+        Some(t) => {
+            rep.ok(
+                "L1 preferred_tab_title 不再是目录名",
+                format!("标题={t:?}（目录名={dir_name:?}，索引标题={:?}）",
+                    panel::gui_drive_probe::probe_session_title_by_id(pos_session_id)),
+            );
+            title
+        }
+        None => {
+            rep.fail("L1 preferred_tab_title 不再是目录名", "取不到活动终端 pane");
+            None
+        }
+    }
+}
+
+/// 腿 L3（需求1 反例：detected_at 下界不得误认领旧会话）。
+fn leg_detected_at_lower_bound_negative(
+    ctx: &mut AppContext,
+    window_id: panelui::WindowId,
+    rep: &mut Report,
+    neg_session_id: &str,
+) {
+    let neg_dir = std::path::Path::new(LEG_CWD_NEG);
+    // 合成档 mtime = 1 小时前；detected_at = 现在 → 下界必须把它挡掉。
+    let view_id = panel::gui_drive_probe::probe_seed_cli_session_for_active_terminal(
+        ctx,
+        window_id,
+        LEG_CWD_NEG,
+        None,
+        std::time::SystemTime::now(),
+    );
+    if view_id.is_none() {
+        rep.fail("L3 seed stale session", "没有可用的活动终端 pane");
+        return;
+    }
+    let (hit, n, polls) =
+        panel::gui_drive_probe::probe_rescan_and_wait_for_session(neg_dir, neg_session_id, 60);
+    if !hit {
+        rep.fail(
+            "L3 stale fixture indexed (前提)",
+            format!("合成旧会话 {neg_session_id} 没进索引（目录会话数={n}，轮询={polls}），下界判据无从验证"),
+        );
+        return;
+    }
+    rep.ok(
+        "L3 stale fixture indexed (前提)",
+        format!("{LEG_CWD_NEG} 里确有会话 {neg_session_id}（mtime 早于 detected_at）"),
+    );
+
+    match panel::gui_drive_probe::probe_bound_agent_session_id(ctx, window_id) {
+        Some(None) => rep.ok(
+            "L3 detected_at 下界挡住旧会话",
+            "bound_agent_session_id = None（没有把同目录旧会话抢来当标题，符合 ad8102788 的产品决策）",
+        ),
+        Some(Some(id)) => rep.fail(
+            "L3 detected_at 下界挡住旧会话",
+            format!("误认领 {id}（mtime 早于 detected_at，本应被下界挡掉）"),
+        ),
+        None => rep.fail("L3 detected_at 下界挡住旧会话", "无活动终端 pane"),
+    }
+}
+
+/// 腿 L4（需求3：页签改名持久化降级可见 + 真落盘）。
+fn leg_rename_persistence(
+    ctx: &mut AppContext,
+    window_id: panelui::WindowId,
+    rep: &mut Report,
+    session_id: &str,
+) {
+    let new_title = "验收改名丙";
+    let result = panel::gui_drive_probe::probe_rename_active_terminal_tab(ctx, window_id, new_title);
+    match result {
+        Some(Ok("Durable")) => rep.ok(
+            "L4 rename_current_conversation 落点",
+            "TabRenamePersistence::Durable（不再静默退到 DisplayOnly）",
+        ),
+        Some(Ok(other)) => rep.fail(
+            "L4 rename_current_conversation 落点",
+            format!("落点={other:?}，期望 Durable"),
+        ),
+        Some(Err(e)) => {
+            rep.fail("L4 rename_current_conversation 落点", format!("Err: {e}"));
+            return;
+        }
+        None => {
+            rep.fail("L4 rename_current_conversation 落点", "无活动终端 pane");
+            return;
+        }
+    }
+
+    let path = panel::gui_drive_probe::probe_manual_title_override_path();
+    let path_str = match path.as_deref() {
+        Some(p) => p,
+        None => {
+            rep.fail("L4 override 档落盘", "取不到 external_cli_session_title_overrides.json 路径");
+            return;
+        }
+    };
+    let written = std::path::Path::new(path_str).exists();
+    if written {
+        rep.ok("L4 override 档落盘", path_str.to_owned());
+    } else {
+        rep.fail("L4 override 档落盘", format!("{path_str} 不存在"));
+    }
+
+    match panel::gui_drive_probe::probe_read_manual_title_override(session_id) {
+        Some(t) if t == new_title => rep.ok(
+            "L4 从磁盘回读 override",
+            format!("{session_id} → {t:?}"),
+        ),
+        other => rep.fail(
+            "L4 从磁盘回读 override",
+            format!("期望 {new_title:?}，实际 {other:?}（文件={path_str}）"),
+        ),
+    }
+}
+
+fn run_master_fix_legs(
+    ctx: &mut AppContext,
+    window_id: panelui::WindowId,
+    _ws: &ViewHandle<Workspace>,
+    rep: &mut Report,
+) {
+    // 造数前置：两个互不相干的临时工作目录 + 两份合成会话档。
+    let pos_id = fake_session_id("1111");
+    let neg_id = fake_session_id("2222");
+    if std::fs::create_dir_all(LEG_CWD_POS).is_err() || std::fs::create_dir_all(LEG_CWD_NEG).is_err() {
+        rep.fail("L-prep fixture dirs", "create_dir_all 失败");
+        return;
+    }
+    let pos = panel::gui_drive_probe::probe_write_synthetic_session(
+        std::path::Path::new(LEG_CWD_POS),
+        &pos_id,
+        LEG_PROMPT_POS,
+        ago(5),
+    );
+    let neg = panel::gui_drive_probe::probe_write_synthetic_session(
+        std::path::Path::new(LEG_CWD_NEG),
+        &neg_id,
+        LEG_PROMPT_NEG,
+        ago(3600),
+    );
+    match (&pos, &neg) {
+        (Some((_, p, _)), Some((_, n, _))) => rep.ok(
+            "L-prep synthetic jsonl",
+            format!("正例 mtime=-5s {p}；反例 mtime=-3600s {n}"),
+        ),
+        other => {
+            rep.fail("L-prep synthetic jsonl", format!("种档失败 {other:?}"));
+            return;
+        }
+    }
+
+    // L2 在前：L1 需要页签已有会话标题，L4 也依赖同一条绑定。
+    let title = leg_session_claim_by_cwd_and_detected_at(ctx, window_id, rep, &pos_id);
+    match title {
+        Some(t) => leg_marquee_hover_arc(ctx, window_id, rep, &t),
+        None => rep.fail(
+            "L1 marquee hover Arc",
+            "跳过：L2 没拿到会话标题，无从定位页签跑马灯",
+        ),
+    }
+    leg_rename_persistence(ctx, window_id, rep, &pos_id);
+    leg_detected_at_lower_bound_negative(ctx, window_id, rep, &neg_id);
+
+    // 造数收尾：删掉合成会话档与临时目录，不给隔离 profile 留 residue。
+    let home = dirs::home_dir();
+    for (r, dir) in [(&pos, LEG_CWD_POS), (&neg, LEG_CWD_NEG)] {
+        if let Some((_, path, target_dir)) = r {
+            let _ = std::fs::remove_file(path);
+            let _ = std::fs::remove_dir(target_dir);
+            if let Some(h) = &home {
+                let _ = std::fs::remove_dir(h.join(".claude").join("projects").join(
+                    dir.replace('/', "-"),
+                ));
+            }
+            let _ = std::fs::remove_dir(dir);
+        }
+    }
+    rep.ok("L-cleanup", "合成会话档与临时目录已删除");
 }
