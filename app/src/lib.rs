@@ -887,6 +887,24 @@ fn run_internal(mut launch_mode: LaunchMode) -> Result<()> {
     })
 }
 
+/// 群能力（OMJF-00000 融合）单例的**单点注册**入口。
+///
+/// 两个调用方：生产 `initialize_app`（lib.rs:878 那条链）与 headless 验收驱动
+/// `gui_drive_probe::init_probe_singletons`。刻意收成一处——两侧各写一份时，
+/// 一次 `-X theirs` 合并就能只删掉生产那份而 probe 那份照常工作，结果是
+/// **验收全绿、真实 app 崩溃**。2026-12-07 合并 master 后审计发现本分支正是这个
+/// 状态：取证 = `git show e301f649f^1:app/src/lib.rs`（合并前生产侧有这行）+
+/// `SingletonEntity::handle` 的未注册即 panic 分支（`panelui_core/src/core/entity.rs:47`），
+/// **未做真机复现**（要占用户键鼠，见 changes.md 待点验清单）。
+///
+/// 以后新增群能力单例只改这里，别在两个 init 里分别补。
+///
+/// 注册时机不敏感的说明：`SessionRoleModel` 无人订阅，只在「启动」与「面板卸载」
+/// 两个时刻被显式读写（见 `ai::agent_group::bindings` 模块头）。
+fn register_agent_group_singletons(ctx: &mut panelui::AppContext) {
+    ctx.add_singleton_model(ai::agent_group::bindings::SessionRoleModel::new);
+}
+
 pub struct UpdateQuakeModeEventArg {
     active_window_id: Option<WindowId>,
 }
@@ -1384,6 +1402,13 @@ pub(crate) fn initialize_app(
     // ActiveAgentViewsModel is used to track active agent conversations and notify listeners when they change.
     ctx.add_singleton_model(|_| ActiveAgentViewsModel::new());
     ctx.add_singleton_model(ai::agent_status::AgentTabLatchModel::new);
+    // OMJF-00000 U3b：会话角色绑定的按面板登记（启动时写入，供子代理继承读取）。
+    // 必须走下面的单点 helper，不要再在这里直写一行：上一次用 `-X theirs` 合并
+    // master 时这一行被 master 侧覆盖丢失，而 headless probe 那份还活着，于是
+    // gui_drive 验收 231 行全绿、真实 app 却一进 `AgentDriver::new`（driver.rs:548）
+    // 或关面板（terminal_pane.rs:462）就 panic——`SingletonEntity::handle` 对未注册的
+    // 类型是直接 `panic!("Cannot get singleton model of type … never registered")`。
+    register_agent_group_singletons(ctx);
     // Panel (OMJF-00000 P3b): 物理刘海灵动岛控制器。订阅 agent 事件流、负责开/关/重排 island 窗口。
     // 必须在 AgentTabLatchModel / CLIAgentSessionsModel / BlocklistAIHistoryModel 之后注册（它订阅这些）。
     ctx.add_singleton_model(ai::session_island::SessionIslandController::new);
@@ -2140,7 +2165,10 @@ pub mod gui_drive_probe {
         ctx.add_singleton_model(|_| {
             crate::terminal::cli_agent_sessions::CLIAgentSessionsModel::new()
         });
-        ctx.add_singleton_model(crate::ai::agent_group::bindings::SessionRoleModel::new);
+        // 群能力单例走与生产 initialize_app 同一个入口，两侧不再各写一份。
+        // （必须带 `crate::`：这里是 gui_drive_probe 子模块，根模块的私有项不在作用域内。
+        // 不带时 `cargo build` 报 E0425，实测踩过。）
+        crate::register_agent_group_singletons(ctx);
         ctx.add_singleton_model(crate::ai::agent_conversations_model::AgentConversationsModel::new);
         ctx.add_singleton_model(crate::ai::harness_availability::HarnessAvailabilityModel::new);
         // 持久化子系统（agent 历史链 / PersistedWorkspace / ProjectContextModel 消费其数据）。
@@ -3565,7 +3593,11 @@ pub mod gui_drive_probe {
     /// driver 先按锚点矩形算条带再调本探针——断言判据不变、坐标自适应。
     #[doc(hidden)]
     #[cfg(feature = "gui_drive")]
-    pub fn probe_scene_images_in_band(
+    /// 条带内的「图元」计数：`layer.images`（位图元素）**加** `layer.icons`
+    /// （`Scene::draw_icon` 走的是这条，scene.rs:637）。2026-12-07 实测补上 icons：
+    /// 左栏品牌脸从 seal PNG 改成 bundled SVG 之后画的是 `Icon`，只数 images 会让
+    /// 这条腿恒为 0——那是量错容器，不是没画。
+    pub fn probe_scene_faces_in_band(
         ctx: &AppContext,
         window_id: WindowId,
         x0: f32,
@@ -3580,8 +3612,12 @@ pub mod gui_drive_probe {
         };
         let mut count = 0usize;
         for layer in scene.layers() {
-            for image in &layer.images {
-                let b = image.bounds;
+            for b in layer
+                .images
+                .iter()
+                .map(|image| image.bounds)
+                .chain(layer.icons.iter().map(|icon| icon.bounds))
+            {
                 let (ix, iy) = (b.origin().x(), b.origin().y());
                 let (iw, ih) = (b.size().x(), b.size().y());
                 if ix >= x0 && iy >= y0 && ix + iw <= x1 && iy + ih <= y1 {
@@ -4079,6 +4115,16 @@ pub mod gui_drive_probe {
     /// 源码树路径。图标走 `elements::Icon` → `AssetSource::Bundled` 异步栅格化，
     /// headless 单帧内资源恒为 `Loading`（`repaint_after_load` 只排队不出图），
     /// 所以像素图无法证明「logo 真能画出来」；改为直接验资源文件本体存在且非空。
+    /// headless 驱动验收用：把品牌 logo 的 SVG 字节交给与生产同一份 usvg 解析器，
+    /// 只问「能不能解析」。用来挡住「文件在且非空、但内容写坏」这一类
+    /// 存在性检查与像素检查都看不见的缺陷（见 `panelui::image_cache::probe_svg_parses`
+    /// 的 trae.svg 实测案例）。
+    #[cfg(feature = "gui_drive")]
+    #[doc(hidden)]
+    pub fn probe_svg_parses(data: &[u8]) -> Result<(), String> {
+        panelui::image_cache::probe_svg_parses(data)
+    }
+
     pub fn roster_brand_svg_path(agent: crate::terminal::CLIAgent) -> Option<&'static str> {
         agent.icon().map(|icon| -> &'static str { icon.into() })
     }

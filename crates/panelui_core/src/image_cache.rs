@@ -270,6 +270,29 @@ impl CustomImageHeader {
     }
 }
 
+/// 驱动验收用：用与生产**完全相同**的 `usvg::Options` 解析一段 SVG 字节，只回答
+/// 「能不能解析」，不栅格化、不写缓存、不产生副作用。
+///
+/// 为什么要有它：品牌 logo 走 `elements::Icon` → `AssetSource::Bundled` 的**异步**栅格化，
+/// headless 单帧里资产恒为 `AssetState::Loading`（`icon.rs:107` 只排队 `repaint_after_load`），
+/// 所以像素腿与「文件存在」腿都证明不了图标画得出来。而「SVG 档本身写坏了」是纯静态事实，
+/// 用这条就能确定性地挡住。
+///
+/// 实测动因（2026-12-07）：`app/assets/bundled/svg/trae.svg` 里有**两个** `<svg>` 根元素
+/// （`3ef7af476` 想换设计，却把新版追加在旧版后面而不是替换），usvg 自 2026-06-23 起一直在
+/// 报 `SVG data parsing failed cause unknown token at 15:1`，只在日志里留一条 WARN——
+/// 存在性检查（文件非空）与像素检查（headless 恒空块）都看不见它。
+#[cfg(any(test, feature = "test-util"))]
+pub fn probe_svg_parses(data: &[u8]) -> Result<(), String> {
+    let options = usvg::Options {
+        fontdb: SVG_FONT_DB.clone(),
+        ..Default::default()
+    };
+    usvg::Tree::from_data(data, &options)
+        .map(|_| ())
+        .map_err(|err| err.to_string())
+}
+
 impl Asset for ImageType {
     fn try_from_bytes(data: &[u8]) -> anyhow::Result<ImageType> {
         // SVGs are not handled by the guess_format helper function, so we have to manually check

@@ -770,19 +770,46 @@ fn face_acceptance_case(ctx: &mut AppContext, window_id: panelui::WindowId, rep:
         } else {
             rep.fail("face row height", format!("{tag}: 行锚点 rect=None，无法对账"));
         }
-        let cells = match row_rect {
-            Some((rx, ry, _rw, rh)) => panel::gui_drive_probe::probe_scene_images_in_band(
-                ctx,
-                window_id,
-                rx - 1.,
-                ry - 1.,
-                rx + 70.,
-                // 条带下缘按行高自适应（右置后行 y 原点随 tab bar 布局变化，
-                // 不能沿用左置时代实测的 60px 余量）。
-                ry + rh + 1.,
-            ),
-            None => None,
-        };
+        // 条带采样要**重复成帧**：品牌脸走 `elements::Icon` → `AssetSource::Bundled` 的异步
+        // 栅格化，首帧只会 `repaint_after_load` 排队（icon.rs:107），此时条带计数为 0 的含义是
+        // 「还没轮到画」，不是「没画出来」。所以这里按「最多 12 轮，每轮 整窗重渲→同步成帧→
+        // 采样，未达标让出 40ms」推到达标为止；12 轮仍不达标才判 fail。
+        // 轮数写进断言行，勉强通过与一次通过看得出来。
+        let mut cells = None;
+        let mut attempts = 0usize;
+        let mut total_images: Option<usize> = None;
+        if let Some((rx, ry, _rw, rh)) = row_rect {
+            for attempt in 1..=12usize {
+                attempts = attempt;
+                panel::gui_drive_probe::force_full_reframe(ctx, window_id);
+                let _ = ctx.drive_render_frame(window_id);
+                cells = panel::gui_drive_probe::probe_scene_faces_in_band(
+                    ctx,
+                    window_id,
+                    rx - 1.,
+                    ry - 1.,
+                    rx + 70.,
+                    // 条带下缘按行高自适应（右置后行 y 原点随 tab bar 布局变化，
+                    // 不能沿用左置时代实测的 60px 余量）。
+                    ry + rh + 1.,
+                );
+                if cells == Some(expect_cells) {
+                    break;
+                }
+                // 诊断用（不参与判据）：同一帧**整幅画面**里的图片格总数。
+                // 用来区分两种失败——整幅也是 0 ⇒ 资产没落地 / Icon 根本不走 image 通道；
+                // 整幅 >0 而条带 =0 ⇒ 是采样带坐标错了，不是没画。
+                total_images = panel::gui_drive_probe::probe_scene_faces_in_band(
+                    ctx,
+                    window_id,
+                    -1e6,
+                    -1e6,
+                    1e6,
+                    1e6,
+                );
+                std::thread::sleep(std::time::Duration::from_millis(40));
+            }
+        }
         // U20e 布局断言：名单面板回左栏后行锚点必须落在窗口左半（x < w/2）。
         let panel_left = row_rect.is_some_and(|(rx, _, _, _)| rx < 720.);
         if panel_left {
@@ -802,11 +829,15 @@ fn face_acceptance_case(ctx: &mut AppContext, window_id: panelui::WindowId, rep:
         match cells {
             Some(cells) if cells == expect_cells => rep.ok(
                 "face imgcount",
-                format!("{tag}: 脸区图片格 {cells} == {expect_cells}（行锚点 rect={row_rect:?}）"),
+                format!(
+                    "{tag}: 脸区图元格 {cells} == {expect_cells}（{attempts} 轮成帧后达标；行锚点 rect={row_rect:?}）"
+                ),
             ),
             other => rep.fail(
                 "face imgcount",
-                format!("{tag}: 脸区图片格 {other:?} != {expect_cells}（rect={row_rect:?}）"),
+                format!(
+                    "{tag}: 脸区图元格 {other:?} != {expect_cells}（{attempts} 轮成帧仍不达标；整幅图元格={total_images:?}；rect={row_rect:?}）"
+                ),
             ),
         }
         if let Some(presenter) = ctx.presenter(window_id) {
@@ -865,18 +896,32 @@ fn run_steps(
     render_all(ctx, window_id, rep, "S1 boot");
 
     // S2 打开左栏（真动作链：WorkspaceAction::ToggleLeftPanel）。
-    // 移植改动（master 与融合分支的语义差）：原版直接
-    // `pg.set_left_panel_open(true)` 绕过 workspace，而 master 上
-    // `reconcile_left_panel_open_for_active_tab`（view.rs:4636）会把
-    // `self.left_panel_open` 这个镜像位**推回** pane group——于是 S2 刚设的
-    // true 在下一帧被冲掉，S12 的收起断言拿到的其实是「从关态打开」而翻红。
-    // 改走真动作入口后两侧状态同源，断言本身一字未改。
-    let before = ws.read(ctx, |w, cx| w.is_left_panel_open(cx));
-    dispatch_ws(ctx, ws, WorkspaceAction::ToggleLeftPanel);
-    let open = ws.read(ctx, |w, cx| w.is_left_panel_open(cx));
+    // 合并判定（2026-12-07，两侧都改）：
+    // - 不用原版（本分支）的 `pg.set_left_panel_open(true)`：那条绕过 workspace，会被
+    //   `reconcile_left_panel_open_for_active_tab`（view.rs:4772）用镜像位推回来冲掉，
+    //   断言读到的是「pane group 临时 true」而非两侧同源的真值——master 84cf7dd77 已实测坐实。
+    // - 也不用 master 版的「要求关态起步」：本分支左栏**默认就是开的**（名单是左栏默认视图），
+    //   那条前置断言在本分支恒红（实测 `起点就是开的（true）`），并且把 S2 之后的状态整体
+    //   反转，连带 S6d 翻红。那不是功能坏，是腿依赖了上游遗留状态。
+    // 改法：先用同一条真动作链把现场**归一到关态**，再验一次 toggle 打开；断言与起点无关。
+    let origin = ws.read(ctx, |w, cx| w.is_left_panel_open(cx));
+    let mut before = origin;
     if before {
-        rep.fail("S2 open left panel", format!("起点就是开的（{before}），本腿要求关态起步"));
+        dispatch_ws(ctx, ws, WorkspaceAction::ToggleLeftPanel);
+        panel::gui_drive_probe::probe_flush_effects(ctx);
+        before = ws.read(ctx, |w, cx| w.is_left_panel_open(cx));
     }
+    if before {
+        rep.fail("S2 open left panel", "归一到关态起点失败：toggle 后左栏仍为开态");
+    } else {
+        rep.ok(
+            "S2 open left panel",
+            format!("起点 origin={origin} → 已归一到关态，再验打开"),
+        );
+    }
+    dispatch_ws(ctx, ws, WorkspaceAction::ToggleLeftPanel);
+    panel::gui_drive_probe::probe_flush_effects(ctx);
+    let open = ws.read(ctx, |w, cx| w.is_left_panel_open(cx));
     if open {
         rep.ok("S2 open left panel", "is_left_panel_open == true");
     } else {
@@ -3071,9 +3116,22 @@ fn run_steps(
                         let abs = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
                             .join("assets")
                             .join(rel);
-                        match std::fs::metadata(&abs) {
-                            Ok(md) if md.len() > 0 => {}
-                            Ok(md) => missing.push(format!("{agent:?} {rel} 空文件(len=0)")),
+                        // 两道判据：①文件实存非空；②**真解析**（与生产同一份 usvg 选项）。
+                        // 只查①会漏掉「非空但内容写坏」——`trae.svg` 就是两个 `<svg>` 根
+                        // 叠在一起，usvg 报 `unknown token at 15:1`，从 2026-06-23 起只在
+                        // 日志里留一条 WARN，存在性腿与像素腿都看不见（2026-12-07 实测坐实）。
+                        match std::fs::read(&abs) {
+                            Ok(bytes) if bytes.is_empty() => {
+                                missing.push(format!("{agent:?} {rel} 空文件(len=0)"))
+                            }
+                            Ok(bytes) => {
+                                if let Err(err) = gp::probe_svg_parses(&bytes) {
+                                    missing.push(format!(
+                                        "{agent:?} {rel} 解析失败: {err}（len={}）",
+                                        bytes.len()
+                                    ));
+                                }
+                            }
                             Err(e) => missing.push(format!("{agent:?} {rel} 读不到: {e}")),
                         }
                     }
@@ -3083,7 +3141,9 @@ fn run_steps(
             if missing.is_empty() {
                 rep.ok(
                     "U26b brand svg producer",
-                    format!("{checked} 个品牌 logo 的 bundled SVG 均实存非空（R-1 生产者证明）"),
+                    format!(
+                        "{checked} 个品牌 logo 的 bundled SVG 均实存、非空且可被生产同款 usvg 解析（R-1 生产者证明）"
+                    ),
                 )
             } else {
                 rep.fail("U26b brand svg producer", missing.join(" / "))
