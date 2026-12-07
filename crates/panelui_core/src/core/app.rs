@@ -849,6 +849,27 @@ impl AppContext {
         self.window_bounds.insert(window_id, Some(bounds));
     }
 
+    /// 驱动验收用：覆盖测试平台窗口的 `WindowContext::size()`，让布局与光栅
+    /// 在指定画布尺寸上进行（真实平台窗口无此覆盖，返回 false）。
+    #[cfg(feature = "test-util")]
+    pub fn set_test_window_size_for_probe(
+        &self,
+        window_id: WindowId,
+        size: pathfinder_geometry::vector::Vector2F,
+    ) -> bool {
+        use crate::platform::test::Window as TestWindow;
+        let Some(window) = self.windows().platform_window(window_id) else {
+            return false;
+        };
+        match window.as_any().downcast_ref::<TestWindow>() {
+            Some(w) => {
+                w.set_size_override_for_probe(size);
+                true
+            }
+            None => false,
+        }
+    }
+
     /// Moves the OS window to `bounds` and immediately updates the local cache.
     /// Unlike `update_window_bounds` (which only updates the cache when the
     /// platform reports a move), this also commands the platform — so
@@ -1314,6 +1335,53 @@ impl AppContext {
 
     pub fn pending_flushes(&self) -> usize {
         self.pending_flushes
+    }
+
+    /// headless 驱动诊断：某 model 当前登记的订阅条目数（含正在回调的存活订阅）。
+    #[doc(hidden)]
+    pub fn subscription_count_for_model(&self, entity_id: EntityId) -> usize {
+        self.subscriptions.get(&entity_id).map_or(0, |s| s.len())
+    }
+
+    /// headless 驱动测试面：忽略 `pending_flushes` 计数，强制排空排队 effects
+    /// （投递语义同 `flush_effects` 主循环，仅去掉门控）。嵌套 update 场景下
+    /// 计数会被抬回 >0 导致事件滞留，headless 探针用本方法补齐投递链。
+    #[doc(hidden)]
+    pub fn force_drain_effects_for_probe(&mut self) {
+        if self.flushing_effects {
+            return;
+        }
+        self.flushing_effects = true;
+        self.remove_dropped_items();
+        while let Some(effect) = self.pending_effects.pop_front() {
+            match effect {
+                Effect::Event { entity_id, payload } => self.emit_event(entity_id, payload),
+                Effect::ModelNotification { model_id } => self.notify_model_observers(model_id),
+                Effect::ViewNotification { window_id, view_id } => {
+                    self.notify_view_observers(window_id, view_id)
+                }
+                Effect::Focus { window_id, view_id } => {
+                    self.focus(window_id, view_id);
+                }
+                Effect::TypedAction {
+                    window_id,
+                    view_id,
+                    action,
+                } => {
+                    self.dispatch_typed_action_for_view(window_id, view_id, action.as_ref());
+                }
+                Effect::GlobalAction {
+                    name,
+                    location,
+                    arg,
+                } => {
+                    self.dispatch_global_action_internal(name, location, arg.as_ref());
+                }
+            }
+            self.remove_dropped_items();
+        }
+        self.flushing_effects = false;
+        self.update_windows();
     }
 
     pub fn models_of_type<M: Entity>(&self) -> Vec<ModelHandle<M>> {
@@ -2775,6 +2843,17 @@ impl AppContext {
             return;
         };
         self.build_scene(window_id, window.as_ctx());
+    }
+
+    /// 驱动验收用：同步为窗口跑一帧 build_scene，让 `last_frame_position_cache`
+    /// 立即反映当前视图树（headless 无真实事件循环，失效回调不会自动建帧）。
+    #[cfg(feature = "test-util")]
+    pub fn drive_render_frame(&mut self, window_id: WindowId) -> bool {
+        let Some(window) = self.windows().platform_window(window_id) else {
+            return false;
+        };
+        self.build_scene(window_id, window.as_ctx());
+        true
     }
 
     pub fn add_view<T, F>(&mut self, window_id: WindowId, build_view: F) -> ViewHandle<T>

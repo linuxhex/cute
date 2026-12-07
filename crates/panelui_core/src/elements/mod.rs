@@ -178,6 +178,28 @@ pub trait Element {
     fn debug_text_content(&self) -> Option<String> {
         None
     }
+
+    /// 驱动验收用：把访问者传给全部子元素（与 dispatch_event 的子级遍历同集合）。
+    /// 容器元素实现之；叶子默认空。仅测试/harness 使用。
+    #[cfg(any(test, feature = "test-util"))]
+    fn probe_visit_children(&mut self, _visit: &mut dyn FnMut(&mut dyn Element)) {}
+
+    /// 驱动验收用：容器元素的稳定类型标签（`Some("hoverable")` / `Some("marquee_text")` …）。
+    /// 只给 harness 用来配对「外层 Hoverable ↔ 内层跑马灯」，避免依赖
+    /// `std::any::type_name`（那个只在 debug_assertions 下存在）。
+    #[cfg(any(test, feature = "test-util"))]
+    fn probe_element_kind(&self) -> Option<&'static str> {
+        None
+    }
+
+    /// 驱动验收用：本元素若自身持有一份 hover 鼠标态（`MouseStateHandle =
+    /// Arc<Mutex<MouseState>>`），返回该 Arc 的裸指针标识（`Arc::as_ptr`）。
+    /// 用来断言「外层 Hoverable 与它包住的跑马灯共用同一个 Arc」——
+    /// 指针相等即同一份共享状态，不需要把具体类型暴露给 harness。
+    #[cfg(any(test, feature = "test-util"))]
+    fn probe_hover_state_ptr(&self) -> Option<usize> {
+        None
+    }
 }
 
 pub trait ParentElement: Extend<Box<dyn Element>> + Sized {

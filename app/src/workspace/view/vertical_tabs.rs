@@ -4128,7 +4128,10 @@ fn render_pane_title_slot(
     appearance: &Appearance,
     app: &AppContext,
 ) -> Box<dyn Element> {
-    let title = render_title_override(props, font_size, text_color, clip, appearance, app)
+    // `mut` 只为 gui_drive 验收腿（`find_marquee_hover_ptr` 需要 `&mut dyn Element`）；
+    // 不带该 feature 时这里是只读的，故把 unused_mut 限定在非 gui_drive 构建上。
+    #[cfg_attr(not(feature = "gui_drive"), allow(unused_mut))]
+    let mut title = render_title_override(props, font_size, text_color, clip, appearance, app)
         .unwrap_or_else(generated_title);
 
     if !matches!(
@@ -4146,6 +4149,24 @@ fn render_pane_title_slot(
         pane_group_id: props.pane_group_id,
         pane_id: props.pane_id,
     };
+    // OMJF-00000 需求2 验收腿（只在 gui_drive 下编译，生产二进制零增量）：
+    // 这里正是「外层 Hoverable 与内层跑马灯共用哪份 MouseStateHandle」的唯一决策点。
+    // 修复前 `render_marquee_title` 收的是每帧新建的 `MouseStateHandle::default()`，
+    // 于是外层记下的 hover 永远传不进跑马灯、`is_hovered()` 恒 false、跑马灯不滚动。
+    // 把两侧的 Arc 指针对记下来，让 headless 驱动能做真正的 ptr_eq 断言，
+    // 而不是靠「hover 后偏移量变了」这类需要多帧动画的间接证据。
+    #[cfg(feature = "gui_drive")]
+    {
+        let marquee_arc = find_marquee_hover_ptr(title.as_mut(), 8);
+        let text = title.debug_text_content().unwrap_or_default();
+        MARQUEE_HOVER_CAPTURES.with(|c| {
+            c.borrow_mut().push(MarqueeHoverCapture {
+                title: text,
+                outer_arc: std::sync::Arc::as_ptr(&title_mouse_state) as usize,
+                marquee_arc,
+            })
+        });
+    }
     Hoverable::new(title_mouse_state, move |_| title)
         .on_double_click(move |ctx, _, _| {
             ctx.dispatch_typed_action(WorkspaceAction::RenamePane(locator));
@@ -6894,4 +6915,51 @@ impl Workspace {
     ) -> Box<dyn Element> {
         render_vertical_tabs_panel(&self.vertical_tabs_panel, self, side, app)
     }
+}
+
+/// OMJF-00000 需求2 验收腿：`render_pane_title_slot` 记下的配对结果。
+/// `outer_arc` = 外层 `Hoverable::new(…)` 拿到的 `Arc<Mutex<MouseState>>` 裸指针；
+/// `marquee_arc` = 标题子树里 `MarqueeTextElement` 实际持有的那份（None=没找到跑马灯，
+/// 例如 `marquee_state` 为空时退化成静态截断文本）。
+#[cfg(feature = "gui_drive")]
+#[derive(Clone, Debug)]
+pub struct MarqueeHoverCapture {
+    pub title: String,
+    pub outer_arc: usize,
+    pub marquee_arc: Option<usize>,
+}
+
+#[cfg(feature = "gui_drive")]
+thread_local! {
+    static MARQUEE_HOVER_CAPTURES: std::cell::RefCell<Vec<MarqueeHoverCapture>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// 取走并清空当前线程已记录的配对（驱动每帧前清空，避免读到上一帧的残留）。
+#[cfg(feature = "gui_drive")]
+pub fn probe_drain_marquee_hover_captures() -> Vec<MarqueeHoverCapture> {
+    MARQUEE_HOVER_CAPTURES.with(|c| {
+        let mut guard = c.borrow_mut();
+        std::mem::take(&mut *guard)
+    })
+}
+
+/// 在已构建的标题元素子树里找跑马灯那份 hover 句柄。
+/// 只穿 `render_pane_title_slot` 实际会用到的容器（Container/Flex/Shrinkable/Expanded），
+/// 深度有限；找不到返回 None（不当成「共享」放过）。
+#[cfg(feature = "gui_drive")]
+fn find_marquee_hover_ptr(el: &mut dyn panelui::Element, depth: usize) -> Option<usize> {
+    if el.probe_element_kind() == Some("marquee_text") {
+        return el.probe_hover_state_ptr();
+    }
+    if depth == 0 {
+        return None;
+    }
+    let mut found: Option<usize> = None;
+    el.probe_visit_children(&mut |child| {
+        if found.is_none() {
+            found = find_marquee_hover_ptr(child, depth - 1);
+        }
+    });
+    found
 }

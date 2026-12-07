@@ -8,6 +8,8 @@ pub(crate) mod right_panel;
 mod startup_directory;
 mod vertical_tabs;
 pub(crate) use vertical_tabs::terminal_primary_title_for_view;
+#[cfg(feature = "gui_drive")]
+pub(crate) use vertical_tabs::{probe_drain_marquee_hover_captures, MarqueeHoverCapture};
 #[cfg(target_family = "wasm")]
 mod wasm_view;
 

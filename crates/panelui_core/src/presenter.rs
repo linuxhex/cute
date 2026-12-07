@@ -320,6 +320,12 @@ impl Presenter {
         }
     }
 
+    /// 驱动验收用：当前持有已渲染元素的全部视图 id（强制整窗重渲染时标脏用）。
+    #[cfg(any(test, feature = "test-util"))]
+    pub fn rendered_view_ids(&self) -> Vec<EntityId> {
+        self.rendered_views.keys().copied().collect()
+    }
+
     pub fn invalidate(&mut self, invalidation: WindowInvalidation, app: &AppContext) {
         // Don't try to update views that were also removed
         for &view_id in invalidation.updated.difference(&invalidation.removed) {
@@ -536,6 +542,32 @@ impl Presenter {
     #[cfg(test)]
     pub fn mock_event_context<'a>(&'a mut self, font_cache: &'a fonts::Cache) -> EventContext<'a> {
         self.create_event_context(font_cache)
+    }
+
+    /// headless 驱动测试面：在自建 EventContext 上跑一段闭包（同 dispatch_event
+    /// 内部语境），用于对单个视图元素树派发事件。
+    #[cfg(any(test, feature = "test-util"))]
+    pub fn with_event_context_for_probe<R>(
+        &mut self,
+        font_cache: &fonts::Cache,
+        f: impl FnOnce(&mut EventContext, &AppContext) -> R,
+        app: &AppContext,
+    ) -> R {
+        let mut ctx = self.create_event_context(font_cache);
+        f(&mut ctx, app)
+    }
+
+    /// 驱动验收用：对指定视图树派发事件并回传 (handled, 排队的 actions)。
+    #[cfg(any(test, feature = "test-util"))]
+    pub fn probe_dispatch_event_on_view(
+        &mut self,
+        view_id: EntityId,
+        event: &DispatchedEvent,
+        app: &AppContext,
+    ) -> (bool, Vec<DispatchedAction>) {
+        let mut ctx = self.create_event_context(app.font_cache());
+        let handled = ctx.dispatch_event_on_view(view_id, event, app);
+        (handled, std::mem::take(&mut ctx.actions))
     }
 
     pub fn dispatch_event(&mut self, event: Event, app: &AppContext) -> DispatchResult {
@@ -906,4 +938,3 @@ impl<T> Element for ChildView<T> {
         self.origin
     }
 }
-

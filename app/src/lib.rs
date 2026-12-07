@@ -2023,3 +2023,1130 @@ fn init_logging_for_unit_tests_glue() {
     // Initialize terminal-friendly logging for tests from the shared logger crate.
     panel_logging::init_logging_for_unit_tests();
 }
+
+// ---------------------------------------------------------------------------
+// OMJF-00000：headless GUI 验收驱动（`--bin gui_drive --features gui_drive`）
+// 的唯一生产入口。移植自 feature/20261120_panel_capabilities_merge 的
+// 579b6fb62（"headless 实测通道 + probe 最小生产面"）。
+//
+// 移植时的裁剪（master 无 crates/panel_agent_group，也没有名单/群/角色/任务板/
+// 右栏双标签那套 UI）：删除了 81 个依赖它们的 probe 用例，并从
+// init_probe_singletons 里去掉 SessionRoleModel 单例注册一行。除此之外与融合分支一致。
+// ---------------------------------------------------------------------------
+pub mod gui_drive_probe {
+    use crate::code::file_tree::FileTreeView;
+    use crate::pane_group::WorkingDirectoriesModel;
+    use crate::workspace::view::left_panel::{LeftPanelAction, LeftPanelView, ToolPanelView};
+    use crate::workspace::view::right_panel::RightPanelAction;
+    use crate::{GlobalResourceHandles, GlobalResourceHandlesProvider};
+    use panelui::{AppContext, EntityId, ModelHandle, ViewHandle, WindowId};
+
+    /// 驱动步骤直接使用的动作/视图类型（模块本身保持 pub(crate)，零扩散）。
+    pub type LeftAction = LeftPanelAction;
+    pub type LeftActiveView = ToolPanelView;
+    pub type RightAction = RightPanelAction;
+
+    /// headless 驱动的最小单例注册（镜像 initialize_app 的 settings 前置项；
+    /// 仅注册模型，不触碰 auth/telemetry/网络等重初始化）。
+    pub fn init_probe_singletons(ctx: &mut AppContext) {
+        use std::sync::Arc;
+
+        ctx.add_singleton_model(crate::panel_managed_paths_watcher::PanelManagedPathsWatcher::new);
+        ctx.add_singleton_model(crate::user_config::PanelConfig::new);
+        ctx.add_singleton_model(|_ctx| settings::manager::SettingsManager::default());
+        ctx.add_singleton_model(|_ctx| crate::terminal::resizable_data::ResizableData::default());
+        ctx.add_singleton_model(|_| crate::network::NetworkStatus::new());
+        ctx.add_singleton_model(|_| {
+            crate::settings_view::keybindings::KeybindingChangedNotifier::new()
+        });
+        // 驱动环境走已登出的真实 initialize 路径（不发网络请求）。
+        let auth_state = Arc::new(crate::auth::auth_state::AuthState::initialize(ctx, None));
+        let server_api_provider = ctx.add_singleton_model({
+            let auth_state = auth_state.clone();
+            move |_ctx| crate::server::server_api::ServerApiProvider::new(auth_state, None, _ctx)
+        });
+        ctx.add_singleton_model(move |_ctx| {
+            crate::auth::AuthStateProvider::new(auth_state.clone())
+        });
+        ctx.add_singleton_model({
+            let server_api = server_api_provider.as_ref(ctx).get();
+            let auth_client = server_api_provider.as_ref(ctx).get_auth_client();
+            move |ctx: &mut panelui::ModelContext<_>| {
+                crate::auth::auth_manager::AuthManager::new(
+                    server_api.clone(),
+                    auth_client.clone(),
+                    ctx,
+                )
+            }
+        });
+        ctx.add_singleton_model(|_ctx| crate::gpu_state::GPUState::new());
+        let display_count = ctx.windows().display_count();
+        ctx.add_singleton_model(move |_| crate::settings_view::DisplayCount(display_count));
+        // DefaultTerminal 构造订阅 WindowManager（headless 平台后端已登记）。
+        ctx.add_singleton_model(crate::default_terminal::DefaultTerminal::new);
+        ctx.add_singleton_model(|_ctx| crate::local_storage_types::UserWorkspaces::default());
+        // ApiKeyManager 读安全存储（真实初始化同样用 noop，避免 keychain 弹窗）。
+        panelui_extras::secure_storage::register_noop(
+            &panel_core::channel::ChannelState::data_domain(),
+            ctx,
+        );
+        // AIExecutionProfilesModel 构造读 CloudModel；probe 未跑 settings::init，无事件线程，sender 传 None。
+        ctx.add_singleton_model(move |_ctx| {
+            crate::local_storage_types::CloudModel::new(None, vec![], None)
+        });
+        // FileSearchModel 构造依赖 RepoMetadataModel 单例，注册顺序有向。
+        ctx.add_singleton_model(|_ctx| {
+            repo_metadata::repositories::DetectedRepositories::default()
+        });
+        ctx.add_singleton_model(repo_metadata::RepoMetadataModel::new);
+        // 设置组单例（SessionSettings 等）必须先于 Prompt / LocalShellState / FileBasedMCPManager。
+        crate::settings::register_all_settings(ctx);
+        // PrivacyPageView 读 PrivacySettings 单例（真实 app 在 initialize 早期登记）。
+        crate::settings::PrivacySettings::register_singleton(ctx);
+        ctx.add_singleton_model(crate::ai::blocklist::BlocklistAIPermissions::new);
+        // CodeSettingsPageView 构造读 LspManagerModel（真实 app 经 lsp::init 登记）。
+        ctx.add_singleton_model(|_| lsp::LspManagerModel::new());
+        #[cfg(all(not(target_family = "wasm"), feature = "local_tty"))]
+        {
+            ctx.add_singleton_model(crate::terminal::available_shells::AvailableShells::new);
+            ctx.add_singleton_model(crate::terminal::local_shell::LocalShellState::new);
+            ctx.add_singleton_model(crate::system::SystemInfo::new);
+        }
+        // AIExecutionProfilesModel 构造订阅 TemplatableMCPServerManager（镜像 initialize_app 的 MCP 链）。
+        ctx.add_singleton_model(|ctx| {
+            panel_core::execution_mode::AppExecutionMode::new(
+                panel_core::execution_mode::ExecutionMode::App,
+                false,
+                ctx,
+            )
+        });
+        ctx.add_singleton_model(repo_metadata::watcher::DirectoryWatcher::new);
+        if let Some(home_dir) = dirs::home_dir() {
+            ctx.add_singleton_model(|ctx| watcher::HomeDirectoryWatcher::new(home_dir, ctx));
+        }
+        ctx.add_singleton_model(crate::ai::mcp::file_mcp_watcher::FileMCPWatcher::new);
+        ctx.add_singleton_model(crate::ai::mcp::file_based_manager::FileBasedMCPManager::new);
+        ctx.add_singleton_model(|ctx| {
+            crate::ai::mcp::TemplatableMCPServerManager::new(Default::default(), vec![], &[], ctx)
+        });
+        ctx.add_singleton_model(crate::ai::mcp::gallery::MCPGalleryManager::new);
+        ctx.add_singleton_model(|_| crate::settings_view::pane_manager::SettingsPaneManager::new());
+        ctx.add_singleton_model(|_| crate::ai::facts::manager::AIFactManager::new());
+        ctx.add_singleton_model(|_| {
+            crate::terminal::cli_agent_sessions::CLIAgentSessionsModel::new()
+        });
+        ctx.add_singleton_model(crate::ai::agent_conversations_model::AgentConversationsModel::new);
+        ctx.add_singleton_model(crate::ai::harness_availability::HarnessAvailabilityModel::new);
+        // 持久化子系统（agent 历史链 / PersistedWorkspace / ProjectContextModel 消费其数据）。
+        let (mut sqlite_data, writer_handles) =
+            crate::persistence::initialize(ctx, crate::persistence::PersistenceScope::App);
+        let command_history_for_model = sqlite_data
+            .as_mut()
+            .map(|d| std::mem::take(&mut d.command_history))
+            .unwrap_or_default();
+        let ignored_suggestions_for_model = sqlite_data
+            .as_mut()
+            .map(|d| std::mem::take(&mut d.ignored_suggestions))
+            .unwrap_or_default();
+        let (persisted_queries, persisted_conversations) = sqlite_data
+            .as_ref()
+            .map(|d| (d.ai_queries.clone(), d.multi_agent_conversations.clone()))
+            .unwrap_or_default();
+        // agent 历史链（BlocklistAIHistoryModel 及订阅它的队列/恢复模型）。
+        let conversations_for_history = persisted_conversations.clone();
+        ctx.add_singleton_model(move |_ctx| {
+            crate::ai::blocklist::BlocklistAIHistoryModel::new(
+                persisted_queries.clone(),
+                &conversations_for_history,
+            )
+        });
+        ctx.add_singleton_model(crate::ai::blocklist::QueuedQueryModel::new);
+        ctx.add_singleton_model(crate::ai::agent_status::AgentTabLatchModel::new);
+        ctx.add_singleton_model(|ctx| {
+            crate::ai::blocklist::agent_view::orchestration_pill_bar_model::OrchestrationPillBarModel::new(
+                Default::default(),
+                ctx,
+            )
+        });
+        ctx.add_singleton_model(|_| {
+            crate::ai::active_agent_views_model::ActiveAgentViewsModel::new()
+        });
+        // U5 提议闸：编排服务（S18b 腿走真 send_message 链）。镜像 initialize_app 的
+        // 注册序——订阅历史模型，必须在其之后。
+        ctx.add_singleton_model(
+            crate::ai::blocklist::orchestration_events::OrchestrationEventService::new,
+        );
+        ctx.add_singleton_model(|_| crate::workspace::ActiveSession::default());
+        ctx.add_singleton_model(|_| crate::workspace::ToastStack);
+        ctx.add_singleton_model(crate::undo_close::UndoCloseStack::new);
+        ctx.add_singleton_model(|_ctx| crate::workspace::sync_inputs::SyncedInputState::new());
+        ctx.add_singleton_model(|_| crate::workspace::WorkspaceRegistry::new());
+        ctx.add_singleton_model(crate::terminal::keys::TerminalKeybindings::new);
+        ctx.add_singleton_model(|_| {
+            crate::workspace::cross_window_tab_drag::CrossWindowTabDrag::new()
+        });
+        #[cfg(feature = "local_tty")]
+        {
+            // 驱动不 spawn PTY：用 server=None 的测试构造，避免真实 terminal server 子进程。
+            ctx.add_singleton_model(move |_ctx| {
+                crate::terminal::local_tty::spawner::PtySpawner::new_for_test()
+            });
+        }
+        ctx.add_singleton_model(crate::workspace::OneTimeModalModel::new);
+        ctx.add_singleton_model(crate::workflows::local_workflows::LocalWorkflows::new);
+        ctx.add_singleton_model(crate::ai::document::ai_document_model::AIDocumentModel::new);
+        ctx.add_singleton_model(crate::ai::skills::SkillManager::new);
+        ctx.add_singleton_model(|ctx| {
+            crate::ai::agent_tips::AITipModel::<crate::ai::AgentTip>::new_for_agent_tips(ctx)
+        });
+        ctx.add_singleton_model(|ctx| {
+            crate::ai::outline::RepoOutlines::new_with_indexing_enabled(false, ctx)
+        });
+        ctx.add_singleton_model(move |_ctx| {
+            crate::terminal::history::History::new(command_history_for_model)
+        });
+        ctx.add_singleton_model(move |_ctx| {
+            crate::suggestions::ignored_suggestions_model::IgnoredSuggestionsModel::new(
+                ignored_suggestions_for_model,
+            )
+        });
+        ctx.add_singleton_model(crate::ai::agent_management::AgentNotificationsModel::new);
+        ctx.add_singleton_model(move |_ctx| {
+            crate::ai::restored_conversations::RestoredAgentConversations::new(
+                persisted_conversations.clone(),
+            )
+        });
+        ctx.add_singleton_model(|_ctx| {
+            crate::ai::execution_profiles::profiles::AIExecutionProfilesModel::new(
+                &crate::LaunchMode::Test {
+                    driver: Box::new(None),
+                    is_integration_test: false,
+                },
+                _ctx,
+            )
+        });
+        // ApiKeyManager 构造可能读 UserWorkspaces 单例，用注册闭包延迟构造。
+        ctx.add_singleton_model(|ctx| ::ai::api_keys::ApiKeyManager::new(ctx));
+        ctx.add_singleton_model(crate::ai::llms::LLMPreferences::new);
+        crate::appearance::register(ctx);
+        ctx.add_singleton_model(crate::context_chips::prompt::Prompt::new);
+        // FileSearchModel 构造依赖 RepoMetadataModel 单例，注册顺序有向。
+        ctx.add_singleton_model(crate::search::files::model::FileSearchModel::new);
+        // Workspace 根视图链上的 AI 索引相关单例（镜像 initialize_app 的构造式）。
+        let usage_model = ctx.add_singleton_model({
+            let ai_client = server_api_provider.as_ref(ctx).get_ai_client();
+            move |ctx: &mut panelui::ModelContext<_>| {
+                crate::ai::request_usage_model::AIRequestUsageModel::new(ai_client.clone(), ctx)
+            }
+        });
+        ctx.add_singleton_model({
+            let server_api = server_api_provider.as_ref(ctx).get();
+            let limits = usage_model.as_ref(ctx).codebase_context_limits();
+            move |ctx: &mut panelui::ModelContext<_>| {
+                let config = ai::index::full_source_code_embedding::manager::CodebaseIndexManagerConfig::new(
+                    vec![],
+                    limits.max_indices_allowed,
+                    limits.max_files_per_repo,
+                    limits.embedding_generation_batch_size,
+                    server_api.clone(),
+                    true,
+                );
+                ai::index::full_source_code_embedding::manager::CodebaseIndexManager::new_with_config(
+                    config, ctx,
+                )
+            }
+        });
+        // PersistedWorkspace / ProjectContextModel（Workspace 根视图直接消费）。
+        let project_rules: Vec<::ai::project_context::model::ProjectRulePath> = sqlite_data
+            .as_ref()
+            .map(|d| d.project_rules.clone())
+            .unwrap_or_default();
+        let persisted_workspaces: Vec<::ai::workspace::WorkspaceMetadata> = sqlite_data
+            .as_ref()
+            .map(|d| d.codebase_indices.clone())
+            .unwrap_or_default();
+        let workspace_language_servers = sqlite_data
+            .as_ref()
+            .map(|d| d.workspace_language_servers.clone())
+            .unwrap_or_default();
+        drop(sqlite_data);
+        ctx.add_singleton_model(move |ctx| {
+            ::ai::project_context::model::ProjectContextModel::new_from_persisted(
+                project_rules.clone(),
+                ctx,
+            )
+        });
+        ctx.add_singleton_model(move |ctx| {
+            crate::ai::persisted_workspace::PersistedWorkspace::new(
+                persisted_workspaces.clone(),
+                workspace_language_servers.clone(),
+                None,
+                ctx,
+            )
+        });
+        ctx.add_singleton_model(move |_| {
+            crate::persistence::PersistenceWriter::new(writer_handles)
+        });
+    }
+
+    /// Workspace::new 需要的资源句柄（镜像 lib.rs 初始化时的构造）。
+    pub fn global_resource_handles(ctx: &mut AppContext) -> GlobalResourceHandles {
+        let tips_handle = ctx.add_model(|_| crate::welcome_tips::TipsCompleted::default());
+        let banner_handle = ctx.add_model(|_| crate::banner::BannerState::default());
+        let handles = GlobalResourceHandles {
+            model_event_sender: None,
+            tips_completed: tips_handle,
+            user_default_shell_unsupported_banner_model_handle: banner_handle,
+            settings_file_error: None,
+        };
+        let provider = GlobalResourceHandlesProvider::new(handles.clone());
+        ctx.add_singleton_model(move |_ctx| provider);
+        handles
+    }
+
+    fn left_panel_view(ctx: &AppContext, window_id: WindowId) -> Option<ViewHandle<LeftPanelView>> {
+        ctx.views_of_type(window_id)?.into_iter().next()
+    }
+
+    /// 驱动专用：把 pending effects（含面板 emit 的 LeftPanelEvent）冲刷到订阅者。
+    /// 真实点击链里 dispatch 收尾会调 flush_effects；headless 探针嵌套 update 时
+    /// pending_flushes 被抬回 >0，门控断裂导致事件滞留——改用测试面强制排空，
+    /// 投递语义与真实链一致（同一 subscriptions / emit_event 总线）。
+    fn flush_effects(ctx: &mut AppContext, _window_id: WindowId) {
+        ctx.force_drain_effects_for_probe();
+    }
+
+    pub fn left_panel_active(ctx: &AppContext, window_id: WindowId) -> Option<ToolPanelView> {
+        let lp = left_panel_view(ctx, window_id)?;
+        Some(lp.read(ctx, |lp, _| lp.active_view()))
+    }
+
+    /// 与鼠标点击同一处理链：dispatch 后回读 active_view。
+    pub fn left_panel_action(
+        ctx: &mut AppContext,
+        window_id: WindowId,
+        action: LeftPanelAction,
+    ) -> Option<ToolPanelView> {
+        let lp = left_panel_view(ctx, window_id)?;
+        // 嵌套 update（run_steps 在 ctx.update 内）时 pending_flushes>0，emit 的
+        // 事件不会立即投递；显式 flush 让 LeftPanelEvent 走真实订阅链到达 Workspace。
+        flush_effects(ctx, window_id);
+        lp.update(ctx, move |lp, cx| {
+            lp.handle_action_with_force_open(&action, false, cx)
+        });
+        flush_effects(ctx, window_id);
+        // ctx.update 会 flush pending effects，把本次 emit 的 LeftPanelEvent
+        // 真实投递给 Workspace 订阅者（与 responder-chain 同一事件总线）。
+        Some(lp.read(ctx, |lp, _| lp.active_view()))
+    }
+
+    /// 右栏当前是否展开（pane_group.right_panel_open 真值）。
+    pub fn right_panel_open(ctx: &AppContext, window_id: WindowId) -> Option<bool> {
+        let ws = ctx.root_view::<crate::workspace::Workspace>(window_id)?;
+        Some(ws.read(ctx, |w, cx| {
+            w.active_tab_pane_group().as_ref(cx).right_panel_open
+        }))
+    }
+
+    /// 左栏当前是否展开（右栏工具排按钮定向断言用）。
+    pub fn left_panel_open(ctx: &AppContext, window_id: WindowId) -> Option<bool> {
+        let ws = ctx.root_view::<crate::workspace::Workspace>(window_id)?;
+        Some(ws.read(ctx, |w, cx| {
+            w.active_tab_pane_group().as_ref(cx).left_panel_open
+        }))
+    }
+
+    thread_local! {
+        static ROLES_SEED: std::cell::RefCell<Option<std::path::PathBuf>> = const { std::cell::RefCell::new(None) };
+    }
+
+    /// headless 驱动（U10 S17）：清理 seed 的角色档。
+    #[doc(hidden)]
+    pub fn clear_seeded_role_file() {
+        ROLES_SEED.with(|p| {
+            if let Some(path) = p.borrow_mut().take() {
+                let _ = std::fs::remove_file(path);
+            }
+        });
+    }
+
+    /// headless 驱动（U23）：切换竖排/横排 tab 布局（真 setter，与 appearance
+    /// 开关同一条 set_value 链），供双渲染路径一致性腿用。
+    #[doc(hidden)]
+    pub fn set_use_vertical_tabs_for_probe(ctx: &mut AppContext, value: bool) -> bool {
+        use crate::workspace::tab_settings::TabSettings;
+        use panelui::SingletonEntity as _;
+        use settings::Setting as _;
+        TabSettings::handle(ctx).update(ctx, |settings, cx| {
+            settings.use_vertical_tabs.set_value(value, cx).is_ok()
+        })
+    }
+
+    /// headless 驱动（U11 S18）：种一个源会话——新会话 + server token 走真 setter 链。
+    /// token 是 send_message 里 sender/roster 的同款机器货币；群反查按它命中成员键。
+    #[doc(hidden)]
+    pub fn seed_source_conversation(
+        ctx: &mut AppContext,
+        window_id: WindowId,
+        token: &str,
+    ) -> Option<crate::ai::agent::conversation::AIConversationId> {
+        use crate::ai::blocklist::BlocklistAIHistoryModel;
+        let tv = ctx
+            .views_of_type::<crate::terminal::TerminalView>(window_id)?
+            .into_iter()
+            .next()?;
+        let history: panelui::ModelHandle<BlocklistAIHistoryModel> =
+            ctx.models_of_type().into_iter().next()?;
+        let cid = history.update(ctx, |m, cx| {
+            m.start_new_conversation(tv.id(), false, false, true, cx)
+        });
+        let ok = history.update(ctx, |m, _| {
+            m.set_server_conversation_token_for_conversation(cid, token.to_owned())
+        });
+        if ok {
+            Some(cid)
+        } else {
+            None
+        }
+    }
+
+    /// headless 驱动（U5 提议闸）：某 token 当前是否有可解析会话（路由在场即真）。
+    #[doc(hidden)]
+    pub fn probe_pending_route(ctx: &AppContext, token: &str) -> Option<bool> {
+        use crate::ai::blocklist::BlocklistAIHistoryModel;
+        let history = ctx
+            .models_of_type::<BlocklistAIHistoryModel>()
+            .into_iter()
+            .next()?;
+        Some(history.read(ctx, |m, _| m.conversation_id_for_agent_id(token).is_some()))
+    }
+
+    /// headless 驱动（U5 提议闸）：取某 token 当前路由到的会话 id（投递证据按它查）。
+    #[doc(hidden)]
+    pub fn probe_route_conv(
+        ctx: &AppContext,
+        token: &str,
+    ) -> Option<crate::ai::agent::conversation::AIConversationId> {
+        use crate::ai::blocklist::BlocklistAIHistoryModel;
+        let history = ctx
+            .models_of_type::<BlocklistAIHistoryModel>()
+            .into_iter()
+            .next()?;
+        history.read(ctx, |m, _| m.conversation_id_for_agent_id(token))
+    }
+
+    /// headless 驱动造数：把「agent key + cwd」伪装成一条活跃 CLI 会话塞进
+    /// CLIAgentSessionsModel，让群绑定正向链（RosterRowClicked → bind_group_to_sessions）
+    /// 在驱动里可被实测。仅 gui_drive 使用。
+    pub fn seed_probe_session(ctx: &mut AppContext, agent_key: &str, cwd: &str) -> bool {
+        use crate::terminal::cli_agent_sessions::{
+            CLIAgentInputState, CLIAgentSession, CLIAgentSessionContext, CLIAgentSessionStatus,
+            CLIAgentSessionsModel,
+        };
+        let agent = crate::terminal::CLIAgent::from_serialized_name(agent_key);
+        if agent.to_serialized_name() != agent_key {
+            return false;
+        }
+        let Some(model): Option<panelui::ModelHandle<CLIAgentSessionsModel>> =
+            ctx.models_of_type().into_iter().next()
+        else {
+            return false;
+        };
+        model.update(ctx, |m, cx| {
+            m.set_session(
+                panelui::EntityId::new(),
+                CLIAgentSession {
+                    agent,
+                    status: CLIAgentSessionStatus::InProgress,
+                    session_context: CLIAgentSessionContext {
+                        cwd: Some(cwd.to_owned()),
+                        ..Default::default()
+                    },
+                    input_state: CLIAgentInputState::Closed,
+                    should_auto_toggle_input: false,
+                    listener: None,
+                    plugin_version: None,
+                    remote_host: None,
+                    draft_text: None,
+                    custom_command_prefix: None,
+                    probe_block: None,
+                    detected_at: std::time::SystemTime::now(),
+                },
+                cx,
+            );
+        });
+        true
+    }
+
+    /// headless 驱动：走 Workspace 动作链派发（菜单项 on_select 的同款路由）。
+    /// 嵌套 update 内 dispatch 的事件要显式 flush 才到达 handler（同 left_panel_action）。
+    /// 注意：这里刻意不用 `dispatch_typed_action_for_view`——它与真实鼠标链一样会抬升
+    /// `pending_flushes`，在 probe 的嵌套 `ctx.update` 里把后续排空门控掐断（S6o 实测：
+    /// action 进入 dispatch 但 handler 永不执行）。与 `left_panel_action` 同理，用
+    /// `ws.update + dispatch_typed_action + 前后显式 flush` 保证投递。
+    #[doc(hidden)]
+    pub fn dispatch_workspace_action(
+        ctx: &mut AppContext,
+        window_id: WindowId,
+        action: crate::workspace::WorkspaceAction,
+    ) -> Option<bool> {
+        use crate::workspace::view::Workspace;
+        let ws = ctx.root_view::<Workspace>(window_id)?;
+        flush_effects(ctx, window_id);
+        ws.update(ctx, move |_, cx| cx.dispatch_typed_action(&action));
+        flush_effects(ctx, window_id);
+        Some(true)
+    }
+
+    /// headless 驱动：直调 LeftPanelView 的处理链（跳过 Workspace 事件路由）。
+    /// 与 `left_panel_action` 同一形态；用于验证 mutate 本身是否落盘。
+    #[doc(hidden)]
+    pub fn left_panel_direct(
+        ctx: &mut AppContext,
+        window_id: WindowId,
+        action: LeftPanelAction,
+    ) -> Option<bool> {
+        let lp = left_panel_view(ctx, window_id)?;
+        flush_effects(ctx, window_id);
+        lp.update(ctx, move |lp, cx| {
+            lp.handle_action_with_force_open(&action, false, cx)
+        });
+        flush_effects(ctx, window_id);
+        Some(true)
+    }
+
+    /// headless 驱动诊断：Workspace 根视图是否存在（dispatch_workspace_action 的前置）。
+    #[doc(hidden)]
+    pub fn probe_group_ws_exists(ctx: &AppContext, window_id: WindowId) -> bool {
+        use crate::workspace::view::Workspace;
+        ctx.root_view::<Workspace>(window_id).is_some()
+    }
+
+    /// headless 驱动：把窗口全部视图标脏并同步成帧。
+    /// build_scene 只重画失效视图，探针直写 RefCell 不触发通知，强制整窗重渲染取证。
+    #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
+    pub fn force_full_reframe(ctx: &mut AppContext, window_id: WindowId) {
+        let Some(presenter) = ctx.presenter(window_id) else {
+            return;
+        };
+        // build_scene 只重画失效视图（rendered_views 是 paint 输入）；探针直写
+        // RefCell 不触发通知，这里直接标脏全部已渲染视图再同步成帧。
+        let ids: Vec<_> = presenter.borrow().rendered_view_ids();
+        let mut invalidation = panelui::WindowInvalidation::default();
+        for id in ids {
+            invalidation.updated.insert(id);
+        }
+        presenter.borrow_mut().invalidate(invalidation, ctx);
+        ctx.drive_render_frame(window_id);
+    }
+
+    /// headless 驱动：合成一次真实鼠标点击（LeftMouseDown+Up 走 presenter 事件链，
+    /// 与 mac 平台 NSEvent→Event 同形）。返回框架判定「是否被消费」。
+    /// 这是「点击功能」像素级验收的底座：先取元素 rect，再点 rect 中心。
+    #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
+    pub fn probe_click(ctx: &mut AppContext, window_id: WindowId, x: f32, y: f32) -> Option<bool> {
+        use panelui::event::{Event, ModifiersState};
+        let presenter = ctx.presenter(window_id)?;
+        let position = pathfinder_geometry::vector::Vector2F::new(x, y);
+        let modifiers = ModifiersState::default();
+        // 先合成 MouseMoved：headless 无平台 hover，Hoverable 的 up 命中判定
+        // 依赖此前置（真实 mac 上鼠标进入按钮即有该事件）。
+        ctx.simulate_window_event(
+            Event::MouseMoved {
+                position,
+                cmd: false,
+                shift: false,
+                is_synthetic: false,
+            },
+            window_id,
+            presenter.clone(),
+        );
+        let down = ctx.simulate_window_event(
+            Event::LeftMouseDown {
+                position,
+                modifiers,
+                click_count: 1,
+                is_first_mouse: false,
+            },
+            window_id,
+            presenter.clone(),
+        );
+        let up = ctx.simulate_window_event(
+            Event::LeftMouseUp {
+                position,
+                modifiers,
+            },
+            window_id,
+            presenter,
+        );
+        Some(down || up)
+    }
+
+    /// headless 驱动探测：上一帧场景里完全落在 x∈[x0,x1]、y∈[y0,y1] 条带内的
+    /// 图片数量（拼脸头像纹理计数）。U20b 名单右置后脸区坐标不能写死，
+    /// driver 先按锚点矩形算条带再调本探针——断言判据不变、坐标自适应。
+    #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
+    pub fn probe_scene_images_in_band(
+        ctx: &AppContext,
+        window_id: WindowId,
+        x0: f32,
+        y0: f32,
+        x1: f32,
+        y1: f32,
+    ) -> Option<usize> {
+        let presenter = ctx.presenter(window_id)?;
+        let scene = {
+            let borrowed = presenter.borrow();
+            borrowed.scene()?.clone()
+        };
+        let mut count = 0usize;
+        for layer in scene.layers() {
+            for image in &layer.images {
+                let b = image.bounds;
+                let (ix, iy) = (b.origin().x(), b.origin().y());
+                let (iw, ih) = (b.size().x(), b.size().y());
+                if ix >= x0 && iy >= y0 && ix + iw <= x1 && iy + ih <= y1 {
+                    count += 1;
+                }
+            }
+        }
+        Some(count)
+    }
+
+    /// headless 驱动探测：上一帧某 SavePosition 元素的屏幕矩形。
+    #[doc(hidden)]
+    pub fn probe_element_rect(
+        ctx: &AppContext,
+        window_id: WindowId,
+        position_id: &str,
+    ) -> Option<(f32, f32, f32, f32)> {
+        let rect = ctx.element_position_by_id_at_last_frame(window_id, position_id)?;
+        Some((
+            rect.origin().x(),
+            rect.origin().y(),
+            rect.size().x(),
+            rect.size().y(),
+        ))
+    }
+
+    /// headless 驱动：显式冲刷 pending effects（真实链在平台回调里做，headless 无）。
+    #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
+    pub fn probe_flush_effects(ctx: &mut AppContext) {
+        ctx.force_drain_effects_for_probe();
+    }
+
+    /// headless 驱动诊断：合成 MouseMoved→Down→Up 到 presenter 元素树，并把每次
+    /// dispatch_event 返回的 actions 立即按 responder chain 投递（与真实链
+    /// handle_non_keybound_event 收尾同语义）。先对指定视图的元素树派发并回传
+    /// handled 序列，用于区分「根链路由断」与「元素 hit-test 断」。
+    #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
+    pub fn probe_click_on_left_panel(
+        ctx: &mut AppContext,
+        window_id: WindowId,
+        x: f32,
+        y: f32,
+    ) -> Option<bool> {
+        use panelui::event::{Event, ModifiersState};
+        use panelui::presenter::DispatchedActionKind;
+        let lp = left_panel_view(ctx, window_id)?;
+        let presenter = ctx.presenter(window_id)?;
+        let position = pathfinder_geometry::vector::Vector2F::new(x, y);
+        let modifiers = ModifiersState::default();
+        let _ = lp.id();
+        for event in [
+            Event::MouseMoved {
+                position,
+                cmd: false,
+                shift: false,
+                is_synthetic: false,
+            },
+            Event::LeftMouseDown {
+                position,
+                modifiers,
+                click_count: 1,
+                is_first_mouse: false,
+            },
+            Event::LeftMouseUp {
+                position,
+                modifiers,
+            },
+        ] {
+            let is_up = matches!(event, Event::LeftMouseUp { .. });
+            let tag = if is_up {
+                "up"
+            } else if matches!(event, Event::LeftMouseDown { .. }) {
+                "down"
+            } else {
+                "moved"
+            };
+            // 根树未覆盖到左栏元素时，视图级派发补链（先冲刷根链滞留的 effects）。
+            let up_consumed =
+                ctx.simulate_window_event(event.clone(), window_id, presenter.clone());
+            ctx.force_drain_effects_for_probe();
+            {
+                let view_id = lp.id();
+                let dispatched = panelui::event::DispatchedEvent::from(event.clone());
+                let (view_handled, view_actions) = presenter
+                    .borrow_mut()
+                    .probe_dispatch_event_on_view(view_id, &dispatched, ctx);
+                eprintln!(
+                    "S16DBG view-dispatch {tag} root_consumed={up_consumed} handled={view_handled} actions={}",
+                    view_actions.len()
+                );
+                for action in view_actions {
+                    match action.kind {
+                        DispatchedActionKind::Typed(boxed) => {
+                            let is_lp = boxed
+                                .as_any()
+                                .downcast_ref::<crate::workspace::view::left_panel::LeftPanelAction>()
+                                .is_some();
+                            eprintln!("S16DBG view-action LeftPanelAction={is_lp}");
+                            let chain = presenter.borrow().ancestors(action.view_id);
+                            ctx.dispatch_typed_action(
+                                window_id,
+                                &chain,
+                                boxed.as_ref(),
+                                log::Level::Info,
+                            );
+                        }
+                        DispatchedActionKind::Legacy { .. } => {}
+                    }
+                }
+                ctx.force_drain_effects_for_probe();
+            }
+        }
+        ctx.force_drain_effects_for_probe();
+        Some(true)
+    }
+
+    /// T1c：当前生效主题的 background RGB（`user_config` 是私有模块，bin 侧经此取）。
+    pub fn probe_active_theme_bg_rgb(ctx: &AppContext) -> [u8; 3] {
+        use crate::settings::{active_theme_kind, ThemeSettings};
+        use crate::themes::theme::ThemeKind;
+        use panelui::SingletonEntity as _;
+        let kind = active_theme_kind(ThemeSettings::as_ref(ctx), ctx);
+        let theme = match &kind {
+            ThemeKind::InMemory(m) => m.theme(),
+            _ => crate::user_config::PanelConfig::as_ref(ctx)
+                .theme_config()
+                .theme(&kind),
+        };
+        let c = theme.background().into_solid();
+        [c.r, c.g, c.b]
+    }
+
+    /// T1c 诊断：直接读 ThemeSettings 各字段当前值（绕开 active_theme_kind 推导）。
+    #[doc(hidden)]
+    pub fn probe_theme_settings_values(ctx: &AppContext) -> (String, bool, String) {
+        use crate::settings::ThemeSettings;
+        use panelui::SingletonEntity as _;
+        use settings::Setting as _;
+        let s = ThemeSettings::as_ref(ctx);
+        (
+            format!("{:?}", s.theme_kind.value()),
+            *s.use_system_theme.value(),
+            format!("{:?}", s.selected_system_themes.value()),
+        )
+    }
+
+    /// T1c：Appearance 渲染真值源的 background RGB（与 probe_active_theme_bg_rgb 对照，
+    /// 可二分「设置端已翻但 Appearance 未同步」vs「两端同步但场景未重绘」）。
+    #[doc(hidden)]
+    pub fn probe_appearance_bg_rgb(ctx: &AppContext) -> [u8; 3] {
+        use panelui::SingletonEntity as _;
+        let c = crate::Appearance::as_ref(ctx)
+            .theme()
+            .background()
+            .into_solid();
+        [c.r, c.g, c.b]
+    }
+
+    thread_local! {
+        /// T1c 诊断：订阅回调进入次数（fail 行取证「从未挂上」vs「挂上没触发」）。
+        pub static AM_SUB_ENTER_COUNT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    /// T1c 诊断：当前 AppContext 里 ThemeSettings(entity) 的订阅条目数。
+    #[doc(hidden)]
+    pub fn probe_theme_sub_count(ctx: &AppContext) -> usize {
+        use crate::settings::ThemeSettings;
+        use panelui::SingletonEntity as _;
+        ctx.subscription_count_for_model(ThemeSettings::handle(ctx).id())
+    }
+
+    /// T1c：headless probe 初始化只登记了 Appearance/AppearanceManager 单例、没跑
+    /// settings::init 的订阅接线（本文件 init_probe_singletons 注释自证）——真实链
+    /// （appearance.rs:43）里 ThemeSettings→refresh_theme_state→Appearance::set_theme
+    /// 在驱动环境断在订阅这一环。按真实链同式补挂订阅，让换肤像素腿验的是应用同款
+    /// 联动而不是绕过它。只在 T1 块首调用一次（早于任何 set_value；驱动全程无其他
+    /// ThemeSettings 订阅方）。headless 没有平台帧循环兜底 flush，dispatch/update
+    /// 收尾的投递受 pending_flushes 嵌套门控，驱动侧须在取数前显式排空。
+    #[doc(hidden)]
+    pub fn probe_ensure_appearance_manager(ctx: &mut AppContext) -> bool {
+        use crate::appearance::AppearanceManager;
+        use crate::settings::ThemeSettings;
+        use panelui::SingletonEntity as _;
+        let handle = ThemeSettings::handle(ctx);
+        // AppearanceManager 单例在 probe init 已登记（lib.rs:1826 appearance::register）；
+        // 取既有 handle 闭包捕获，避免嵌套 update 里再查句柄。
+        let am_handle = AppearanceManager::handle(ctx);
+        // 挂载即排空：真实链里 settings::init 的订阅早于一切驱动期写设置；probe 补挂
+        // 晚于 init，期间滞留的 ThemeSettings 事件（携带旧值）若留到 T1c dispatch 后
+        // 一起投递，会用陈旧值覆盖 Appearance（headless 实测坐实）。先清历史再挂新链。
+        ctx.force_drain_effects_for_probe();
+        ctx.subscribe_to_model(&handle, move |_me, _event, ctx| {
+            AM_SUB_ENTER_COUNT.with(|c| c.set(c.get() + 1));
+            am_handle.update(ctx, |am, cx| am.refresh_theme_state(cx));
+            // set_theme 的 invalidate_all_views effect 同样会被嵌套门控掐断；
+            // 真实链下一帧 update_windows 必做这件事，headless 显式补做。
+            ctx.invalidate_all_views();
+        });
+        true
+    }
+
+    /// T1c：workspace 根容器实际铺的 background fill（get_terminal_background_fill
+    /// 同式：theme.background() × window background_opacity），返回 (rgb, alpha)。
+    /// 光栅器按 src-over 合成该 rect，像素判据必须用这个真值而不是主题裸色。
+    pub fn probe_root_bg_fill(ctx: &AppContext, window_id: WindowId) -> ([u8; 3], u8) {
+        use crate::window_settings::WindowSettings;
+        use panelui::SingletonEntity as _;
+        let theme = crate::Appearance::as_ref(ctx).theme();
+        let opacity = WindowSettings::as_ref(ctx)
+            .background_opacity
+            .effective_opacity(window_id, ctx);
+        let c = theme.background().with_opacity(opacity).into_solid();
+        ([c.r, c.g, c.b], c.a)
+    }
+
+    pub fn file_tree_view(
+        ctx: &AppContext,
+        pane_group_id: EntityId,
+    ) -> Option<ViewHandle<FileTreeView>> {
+        // WorkingDirectoriesModel 是 per-workspace 普通模型（非单例），按类型枚举取实例。
+        let wd: ModelHandle<WorkingDirectoriesModel> = ctx.models_of_type().into_iter().next()?;
+        wd.read(ctx, |m: &WorkingDirectoriesModel, _cx| {
+            m.get_file_tree_view(pane_group_id)
+        })
+    }
+
+    /// 取该 agent 期望的品牌字形（`CLIAgent::icon()` 原值），供验收腿比对
+    /// 「左栏画的确实是这张 logo，而不是换色剪影」。
+    pub fn roster_brand_glyph(agent: crate::terminal::CLIAgent) -> Option<String> {
+        agent.icon().map(|icon| format!("{icon:?}"))
+    }
+
+    /// OMJF-00000 R-1 生产者存在性证明：返回该 agent 品牌字形对应的 bundled SVG
+    /// 源码树路径。图标走 `elements::Icon` → `AssetSource::Bundled` 异步栅格化，
+    /// headless 单帧内资源恒为 `Loading`（`repaint_after_load` 只排队不出图），
+    /// 所以像素图无法证明「logo 真能画出来」；改为直接验资源文件本体存在且非空。
+    pub fn roster_brand_svg_path(agent: crate::terminal::CLIAgent) -> Option<&'static str> {
+        agent.icon().map(|icon| -> &'static str { icon.into() })
+    }
+
+    // ======================================================================
+    // OMJF-00000 三处修复的验收面（master 移植后新增，融合分支没有这些腿）
+    // ======================================================================
+
+    /// 验收腿1（需求2 悬停跑马灯）：让竖排页签真渲一遍，取回
+    /// `render_pane_title_slot` 在构造外层 `Hoverable` 处记下的配对
+    /// （外层 Arc 指针 vs 标题子树里 `MarqueeTextElement` 实际持有的 Arc 指针）。
+    ///
+    /// 刻意不走「整窗元素树遍历」：那要给 panelui 二十多个容器元素逐个开
+    /// `probe_visit_children`，生产面铺得太宽；而配对关系唯一的决策点就在这一个
+    /// 函数里，就地取证的判据更强、也更贴被测代码。
+    #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
+    pub fn probe_marquee_hover_captures(
+        ctx: &AppContext,
+        window_id: WindowId,
+    ) -> Vec<crate::workspace::view::MarqueeHoverCapture> {
+        // 清掉上一帧残留，否则会把旧 pane 的配对当成本帧证据。
+        let stale = crate::workspace::view::probe_drain_marquee_hover_captures().len();
+        log::debug!("[gui_drive] marquee captures: dropped {stale} stale");
+        let Ok(elements) = ctx.render_views(window_id) else {
+            return Vec::new();
+        };
+        drop(elements);
+        crate::workspace::view::probe_drain_marquee_hover_captures()
+    }
+
+    /// 验收腿2/3/4 共用：取当前活动 PaneGroup 里第一个可见终端视图句柄。
+    #[cfg(feature = "gui_drive")]
+    fn active_terminal_view(
+        ctx: &AppContext,
+        window_id: WindowId,
+    ) -> Option<panelui::ViewHandle<crate::terminal::TerminalView>> {
+        use crate::workspace::view::Workspace;
+        let ws = ctx.root_view::<Workspace>(window_id)?;
+        let pg = ws.read(ctx, |w, _| w.active_tab_pane_group().clone());
+        let view = pg.read(ctx, |pg, cx| pg.visible_terminal_views(cx).into_iter().next())?;
+        Some(view)
+    }
+
+    /// 验收腿2/3：把一条合成 CLI agent 会话按**真实终端视图 id** 装进
+    /// `CLIAgentSessionsModel`。与 `seed_probe_session` 的区别是后者用
+    /// `EntityId::new()` 造了个对不上任何 pane 的键，页签取标题时根本查不到，
+    /// 因此测不到 `bound_agent_session_id` 这条链。
+    ///
+    /// `session_id = None` 正是需求1 的真实场景：CLI 插件未安装、插件事件链没上报
+    /// session_id，此时 `bound_agent_session_id` 必须靠 cwd + detected_at 下界认领。
+    #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
+    pub fn probe_seed_cli_session_for_active_terminal(
+        ctx: &mut AppContext,
+        window_id: WindowId,
+        cwd: &str,
+        session_id: Option<&str>,
+        detected_at: std::time::SystemTime,
+    ) -> Option<String> {
+        use crate::terminal::cli_agent_sessions::{
+            CLIAgentInputState, CLIAgentSession, CLIAgentSessionContext, CLIAgentSessionStatus,
+            CLIAgentSessionsModel,
+        };
+        let view = active_terminal_view(ctx, window_id)?;
+        let view_id = view.id();
+        let agent = crate::terminal::CLIAgent::Claude;
+        let model: panelui::ModelHandle<CLIAgentSessionsModel> =
+            ctx.models_of_type().into_iter().next()?;
+        let cwd = cwd.to_owned();
+        let session_id = session_id.map(str::to_owned);
+        model.update(ctx, |m, cx| {
+            m.set_session(
+                view_id,
+                CLIAgentSession {
+                    agent,
+                    status: CLIAgentSessionStatus::InProgress,
+                    session_context: CLIAgentSessionContext {
+                        cwd: Some(cwd),
+                        session_id,
+                        ..Default::default()
+                    },
+                    input_state: CLIAgentInputState::Closed,
+                    should_auto_toggle_input: false,
+                    listener: None,
+                    plugin_version: None,
+                    remote_host: None,
+                    draft_text: None,
+                    custom_command_prefix: None,
+                    probe_block: None,
+                    detected_at,
+                },
+                cx,
+            );
+        });
+        Some(format!("{view_id:?}"))
+    }
+
+    /// 验收腿2/3：直接调被测对象 `TerminalView::bound_agent_session_id`。
+    /// 外层 Option = 有没有活动终端 pane；内层 Option = 认领到会话没有。
+    #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
+    pub fn probe_bound_agent_session_id(
+        ctx: &AppContext,
+        window_id: WindowId,
+    ) -> Option<Option<String>> {
+        let view = active_terminal_view(ctx, window_id)?;
+        Some(view.read(ctx, |v, cx| v.bound_agent_session_id(cx)))
+    }
+
+    /// 验收腿2/3：直接调被测对象 `TerminalView::preferred_tab_title`。
+    #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
+    pub fn probe_preferred_tab_title(ctx: &AppContext, window_id: WindowId) -> Option<String> {
+        let view = active_terminal_view(ctx, window_id)?;
+        Some(view.read(ctx, |v, cx| v.preferred_tab_title(cx)))
+    }
+
+    /// 验收腿2/3：活动 pane 的工作目录（用来断言「标题不是目录名」）。
+    #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
+    pub fn probe_display_working_directory(
+        ctx: &AppContext,
+        window_id: WindowId,
+    ) -> Option<Option<String>> {
+        let view = active_terminal_view(ctx, window_id)?;
+        Some(view.read(ctx, |v, cx| v.display_working_directory(cx)))
+    }
+
+    /// 验收腿4：走真实改名入口 `TerminalView::rename_current_conversation`，
+    /// 把 `TabRenamePersistence` 翻成可读串回传（Err 带原因）。
+    #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
+    pub fn probe_rename_active_terminal_tab(
+        ctx: &mut AppContext,
+        window_id: WindowId,
+        title: &str,
+    ) -> Option<Result<&'static str, String>> {
+        let view = active_terminal_view(ctx, window_id)?;
+        let title = title.to_owned();
+        Some(view.update(ctx, |v, cx| {
+            match v.rename_current_conversation(&title, cx) {
+                Ok(crate::terminal::view::TabRenamePersistence::Durable) => Ok("Durable"),
+                Ok(crate::terminal::view::TabRenamePersistence::DisplayOnly) => Ok("DisplayOnly"),
+                Err(e) => Err(e),
+            }
+        }))
+    }
+
+    /// 验收腿2/3/4 造数前置：在隔离 HOME 下种一份**合成** Claude 会话档，
+    /// 形态与真 CLI 一致——头部若干条系统元记录（`mode` / `permission-mode` /
+    /// `file-history-snapshot`，都会被解析器跳过），之后才是一条 `type=="user"`
+    /// 的真实文本。目录名用 CLI 的编码口径（`/` → `-`）。
+    ///
+    /// 只写 `HOME`（驱动侧已强制指向 /tmp 下的隔离目录）指向的 projects 目录，
+    /// 绝不读、也绝不复制用户真实 `~/.claude/projects` 里的任何会话内容。
+    ///
+    /// 返回 (session_id, jsonl 路径, 编码后的 projects 子目录)。
+    /// `mtime` 用于反例腿：把文件修改时间钉到指定时刻（模拟「旧会话」）。
+    /// 把文件 mtime 设成指定时刻（unix `utimes`，µs 粒度）。返回 Err 描述。
+    #[cfg(feature = "gui_drive")]
+    fn set_mtime(path: &std::path::Path, when: std::time::SystemTime) -> Option<()> {
+        let dur = when
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default();
+        #[cfg(unix)]
+        {
+            let tv = [
+                libc::timeval {
+                    tv_sec: dur.as_secs() as libc::time_t,
+                    tv_usec: dur.subsec_micros() as libc::suseconds_t,
+                },
+                libc::timeval {
+                    tv_sec: dur.as_secs() as libc::time_t,
+                    tv_usec: dur.subsec_micros() as libc::suseconds_t,
+                },
+            ];
+            let c = match std::ffi::CString::new(path.to_string_lossy().into_owned()) {
+                Ok(c) => c,
+                Err(_) => return None,
+            };
+            // SAFETY: `c` is a valid NUL-terminated path and `tv` is a live
+            // 2-element array passed with the length `utimes` expects.
+            let rc = unsafe { libc::utimes(c.as_ptr(), tv.as_ptr()) };
+            if rc == 0 {
+                Some(())
+            } else {
+                None
+            }
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = (path, when);
+            None
+        }
+    }
+
+    #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
+    pub fn probe_write_synthetic_session(
+        session_dir: &std::path::Path,
+        session_id: &str,
+        user_text: &str,
+        mtime: std::time::SystemTime,
+    ) -> Option<(String, String, String)> {
+        use std::io::Write;
+
+        let encoded = session_dir
+            .to_string_lossy()
+            .replace('/', "-");
+        let home = dirs::home_dir()?;
+        let projects = home.join(".claude").join("projects");
+        let target_dir = projects.join(&encoded);
+        std::fs::create_dir_all(&target_dir).ok()?;
+        let file_path = target_dir.join(format!("{session_id}.jsonl"));
+
+        let lines = [
+            format!(r#"{{"type":"mode","mode":"normal","sessionId":"{session_id}"}}"#),
+            format!(r#"{{"type":"permission-mode","permissionMode":"default"}}"#),
+            format!(
+                r#"{{"type":"file-history-snapshot","messageId":"{}","snapshot":{{"traceHash":"0000"}}}}"#,
+                session_id
+            ),
+            format!(
+                r#"{{"type":"user","message":{{"role":"user","content":"{escaped}"}},"cwd":"{}","sessionId":"{session_id}"}}"#,
+                session_dir.to_string_lossy().replace('\\', "\\\\"),
+                escaped = user_text.replace('\\', "\\\\").replace('"', "\\\"")
+            ),
+        ];
+        let mut f = std::fs::File::create(&file_path).ok()?;
+        for line in &lines {
+            f.write_all(line.as_bytes()).ok()?;
+            f.write_all(b"\n").ok()?;
+        }
+        f.flush().ok()?;
+        drop(f);
+
+        // 把 mtime 钉到调用方指定的时刻（正例=晚于 detected_at，反例=早于）。
+        // 用已有的 libc 依赖（`utimes`，µs 粒度足够），不为此新增 crate。
+        if set_mtime(&file_path, mtime).is_none() {
+            return None;
+        }
+
+        Some((
+            session_id.to_owned(),
+            file_path.to_string_lossy().into_owned(),
+            target_dir.to_string_lossy().into_owned(),
+        ))
+    }
+
+    /// 验收腿2/3：种完合成档后强制外部会话索引重扫，并轮询等待本 cwd 命中
+    /// `expected_session_id`（扫描在后台线程做，是真实生产链路，不能同步假定完成）。
+    /// 返回 (是否命中, 该目录索引到的会话数, 等待轮次)。
+    #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
+    pub fn probe_rescan_and_wait_for_session(
+        cwd: &std::path::Path,
+        expected_session_id: &str,
+        max_polls: usize,
+    ) -> (bool, usize, usize) {
+        use crate::ai::blocklist::external_agent_scanner::global_cache;
+
+        let cache = global_cache();
+        let polled = cache.invalidate_last_scan_for_probe();
+        let mut hits = 0usize;
+        for i in 0..max_polls {
+            let sessions = cache.sessions_for_directory(cwd);
+            hits = sessions.iter().filter(|s| s.session_id == expected_session_id).count();
+            if hits > 0 {
+                return (true, sessions.len(), i + 1);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+        let sessions = cache.sessions_for_directory(cwd);
+        (hits > 0, sessions.len(), max_polls + usize::from(!polled))
+    }
+
+    /// 验收腿2/3：按 session_id 查索引里的标题（确认合成档的首条用户消息真被解析出来）。
+    #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
+    pub fn probe_session_title_by_id(session_id: &str) -> Option<String> {
+        crate::ai::blocklist::external_agent_scanner::global_cache()
+            .session_title_by_id(session_id)
+    }
+
+    /// 验收腿4：`external_cli_session_title_overrides.json` 的落盘路径。
+    #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
+    pub fn probe_manual_title_override_path() -> Option<String> {
+        let dir = panel_core::paths::secure_state_dir()
+            .unwrap_or_else(panel_core::paths::state_dir);
+        Some(dir.join("external_cli_session_title_overrides.json").to_string_lossy().into_owned())
+    }
+
+    /// 验收腿4：**从磁盘回读** override 档，拿 session_id 对应的手动标题。
+    /// 刻意不复用内存里的 MANUAL_SESSION_TITLES——那证明不了「真落盘」。
+    #[doc(hidden)]
+    #[cfg(feature = "gui_drive")]
+    pub fn probe_read_manual_title_override(session_id: &str) -> Option<String> {
+        let path = probe_manual_title_override_path()?;
+        let bytes = std::fs::read(&path).ok()?;
+        let map: std::collections::HashMap<String, String> =
+            serde_json::from_slice(&bytes).ok()?;
+        map.get(session_id).cloned()
+    }
+}

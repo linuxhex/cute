@@ -369,6 +369,25 @@ impl Element for MarqueeTextElement {
         }
         false
     }
+
+    /// 驱动验收用：跑马灯读取 hover 的那份 `MouseStateHandle` 的 Arc 指针标识。
+    /// 与外层 `Hoverable` 的同名返回值比对即可判定「hover 是否真能传进来」
+    /// （OMJF-00000 竖排跑马灯不滚动的根因就是这里每帧新建了一份 handle）。
+    #[cfg(any(test, feature = "test-util"))]
+    fn probe_hover_state_ptr(&self) -> Option<usize> {
+        Some(Arc::as_ptr(&self.mouse_state) as usize)
+    }
+
+    #[cfg(any(test, feature = "test-util"))]
+    fn probe_element_kind(&self) -> Option<&'static str> {
+        Some("marquee_text")
+    }
+
+    /// 驱动验收用：跑马灯当前渲染的文本，用于在元素树里定位「页签标题」那一个。
+    #[cfg(any(test, feature = "test-util"))]
+    fn debug_text_content(&self) -> Option<String> {
+        Some(self.text.to_string())
+    }
 }
 
 #[cfg(test)]

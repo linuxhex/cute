@@ -473,6 +473,23 @@ impl ExternalAgentCache {
     /// 若从未扫描过，立即启动后台扫描；若距上次扫描完成超过 RESCAN_INTERVAL，
     /// 也重新扫描（增量刷新，让用户新开的会话能出现在 sidecar 里）。
     /// 已有扫描线程在跑时不重复 spawn。
+    /// 驱动验收（gui_drive）用：把「上次扫描完成」时间戳清空，使下一次
+    /// `ensure_scan_started()` 必定重新起一轮全量扫描；`scanning` 标志**不动**，
+    /// 所以不会与正在跑的扫描线程并发写缓存。headless 驱动先种合成会话档、
+    /// 再调本方法触发重扫，才能在同一个进程里看到索引命中。
+    /// 返回是否真的清空了时间戳（原本就是 None 时返回 false）。
+    #[doc(hidden)]
+    pub fn invalidate_last_scan_for_probe(&self) -> bool {
+        let mut last_complete = match self.last_scan_complete.lock() {
+            Ok(g) => g,
+            Err(e) => e.into_inner(),
+        };
+        let had = last_complete.take().is_some();
+        drop(last_complete);
+        self.ensure_scan_started();
+        had
+    }
+
     pub fn ensure_scan_started(&self) {
         let mut last_complete = match self.last_scan_complete.lock() {
             Ok(g) => g,
