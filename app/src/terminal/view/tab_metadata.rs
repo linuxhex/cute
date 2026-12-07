@@ -31,16 +31,19 @@ impl TerminalView {
         ctx: &mut panelui::ViewContext<Self>,
     ) -> Result<TabRenamePersistence, String> {
         let cli_session = CLIAgentSessionsModel::as_ref(ctx).session(self.id());
-        if let Some(session) = cli_session {
-            if let Some(session_id) = session.session_context.session_id.clone()
-                .filter(|id| !id.trim().is_empty())
-            {
+        if cli_session.is_some() {
+            // OMJF-00000：用 `bound_agent_session_id` 单点取 id。插件没装时它也会按
+            // cwd + detected_at 下界认领到本 pane 的会话，因此改名能落进
+            // `external_cli_session_title_overrides.json` 持久真源，
+            // 不再退到 DisplayOnly。带下界也保证不会误改同目录其他 tab 的会话。
+            if let Some(session_id) = self.bound_agent_session_id(ctx) {
                 crate::ai::blocklist::external_agent_scanner::global_cache()
                     .rename_session(&session_id, title)
                     .map_err(|error| error.to_string())?;
                 return Ok(TabRenamePersistence::Durable);
             }
-            // CLI 无明确 session_id 时只保留页签改名，不误改被选中的旧托管会话。
+            // 认领不到会话（该 cwd 下本 pane 启动后还没有落盘的会话）时，
+            // 只保留页签改名，不误改被选中的旧托管会话。
             // 这是「降级」不是「成功」——交调用方提示（R-3）。
             return Ok(TabRenamePersistence::DisplayOnly);
         }
@@ -53,6 +56,53 @@ impl TerminalView {
         }
         // 既无 CLI 会话也无托管会话：没有任何可写持久真源，仅显示位生效。
         Ok(TabRenamePersistence::DisplayOnly)
+    }
+
+    /// OMJF-00000：本 pane 绑定的 CLI agent 会话 id —— **单一真源**，
+    /// 页签取标题与用户改名持久化都必须走它，避免两处各算一份而漂移。
+    ///
+    /// 1) 优先插件上报的 `session_context.session_id`（OSC 777 事件链）。
+    /// 2) 拿不到时，接上 `detected_at` 这条**已设计、已落字段、但全仓零调用者**的
+    ///    能力：在 pane 的 cwd 下，只认 `last_modified` 晚于本会话检测时刻的 JSONL。
+    ///    `detected_at` 的文档注释本就写着「用于页签标题的外部会话匹配…
+    ///    避免误匹配到启动前的旧会话」，`latest_session_in_directory_since` 的注释
+    ///    也写着「用于裸启动的新 agent 会话」——两处都备好了，只是没接。
+    ///
+    /// 为什么这不是「兜底/猜测」：带 `since` 下界的匹配正是
+    /// `ad8102788` 撤掉「目录下最新会话」匹配后留下的**正确形态**——旧写法会让
+    /// 同目录多个 tab 共享一个标题，而每个 pane 的 `detected_at` 互不相同，
+    /// 各自只会认领自己启动之后落盘的那条会话，不违背那条已定过的产品决策。
+    ///
+    /// 这一接同时消掉两条降级：新会话不再因为「没装 CLI 插件」而只能显示目录名；
+    /// 页签手动改名也不再落到 `DisplayOnly`（能解析出 session_id 就能写持久真源）。
+    pub fn bound_agent_session_id(&self, ctx: &AppContext) -> Option<String> {
+        let cli_session = CLIAgentSessionsModel::as_ref(ctx).session(self.id())?;
+
+        if let Some(id) = cli_session
+            .session_context
+            .session_id
+            .as_deref()
+            .filter(|id| !id.trim().is_empty())
+        {
+            return Some(id.to_owned());
+        }
+
+        // 无插件事件：用 cwd + detected_at 下界去扫描索引里认领本 pane 的会话。
+        let cwd = cli_session
+            .session_context
+            .cwd
+            .as_deref()
+            .filter(|cwd| !cwd.trim().is_empty())?;
+        // `command_prefix()` 返回 `&'static str`（cli_agent.rs），扫描索引里的
+        // `agent_type` 存的就是这个拼法（external_agent_scanner.rs KNOWN_AGENT_NAMES）。
+        let agent_type = cli_session.agent.command_prefix();
+        let matched = crate::ai::blocklist::external_agent_scanner::global_cache()
+            .latest_session_in_directory_since(
+                std::path::Path::new(cwd),
+                (!agent_type.trim().is_empty()).then_some(agent_type),
+                Some(cli_session.detected_at),
+            )?;
+        (!matched.session_id.trim().is_empty()).then_some(matched.session_id)
     }
 
     pub fn preferred_tab_title(&self, ctx: &AppContext) -> String {
@@ -79,17 +129,14 @@ impl TerminalView {
             // 之前，导致总结出的会话名永远压不过原始长 prompt——页签显示的还是用户那句话的
             // 截断，达不到「页签名 = 会话名」的需求。这里调换顺序：先按 session_id 取总结名，
             // 取不到（还没总结完/无 session_id）再退回原始 prompt。
-            if let Some(session_id) = cli_session
-                .session_context
-                .session_id
-                .as_deref()
-                .filter(|id: &&str| !id.trim().is_empty())
-            {
+            // OMJF-00000：改用 `bound_agent_session_id` 单点——插件没装时它也会
+            // 用 cwd + detected_at 下界认领到本 pane 的会话，标题链因此不再断。
+            if let Some(session_id) = self.bound_agent_session_id(ctx) {
                 let cache = crate::ai::blocklist::external_agent_scanner::global_cache();
                 // session_title_by_id 内部先读会话名稳定真源（分级：提炼名为最终名，
                 // 原文截断名为过渡名、只允许被提炼名升级一次），再读每 30s 重扫重建的
                 // 索引。名字一旦定过，这里就不再降级到下面的每轮原始 prompt。
-                if let Some(title) = cache.session_title_by_id(session_id) {
+                if let Some(title) = cache.session_title_by_id(&session_id) {
                     return title;
                 }
             }
