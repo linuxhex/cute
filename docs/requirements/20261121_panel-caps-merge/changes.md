@@ -424,3 +424,123 @@ cargo build -p cute   EXIT=0   Finished dev profile in 4m 57s   产物 target/de
 - **T1d 判据（两段式断言）**：① dispatch 后 `selected_system_themes.light` 换极（Light→Dark）且 `dark` 侧与 `theme_kind` 未被污染；② 二次 dispatch 复原回原两极（`after2 == sel0`）。现场兜底：进腿记录 `sel0`/`sys0`，出腿恢复三字段原值。
 - **验收证据（2026-12-02）**：默认套件 `231 lines, 0 failed`、RASTER `236 lines, 0 failed`、FACE `266 lines, 0 failed`，三套均含 `✓ T1d theme toggle system path: 跟随系统下 light 侧换极 Light->Dark->Light，dark 侧与 theme_kind 未动；二次点击复原`；T1c 像素腿在三套中保持全绿（修 T1d 后曾现 dark 帧陈旧，由 T1b 夹心时序修复消解）。caps_check 111 PASS/0 FAIL；rustfmt 零 diff；clippy 逐条集合与基线 worktree 恒等（diff 空）。推演：`set_value` 先 write_to_preferences 再 emit（macros.rs:345），flush 投递 → AppearanceManager.refresh_theme_state → derived_theme_kind 在 On 态按 system_theme 取 selected 对应槽（theme.rs:77），故写对槽即换肤、写错槽即失灵——T1d 断言精确压在「写哪个槽」这一点上。
 - **按授权自行决定的事项（M016）**：① T1d 用行为断言而非像素断言——依据=跟随系统态的像素腿需再钉一帧且判据与 T1c 同构（连带的效果已由 T1c 证明），本腿职责是坐实「换极写对槽」这一缺陷点；可怎么纠=需要时可再加跟随系统态像素帧。② 修复取「只写生效槽」而非「同时写两极」——依据=OS 联动下非生效槽不该被用户点击改动，双写会让 OS 切暗时出现未经用户意图的翻转；可怎么纠=若产品要「一次点击两极同换」改一行构造即可。③ 夹心时序固化为驱动标准口径（写设置→flush→invalidate→render）——依据=headless 无平台帧循环兜底 flush，事件滞留已被两次实测坐实（T1c fired 回归、T1b 陈旧帧）；后续所有驱动腿沿用。
+
+## 合并 master（2026-12-07，轮次：合并 + 两项回归收口）
+
+**动作**：`8107411ff` 把 master 的 6 个提交（`99f47b94b`…`84cf7dd77`）并进本分支。冲突
+**逐个手工判定，不再用 `-X ours/theirs`**——上次 `e301f649f` 用 `-X theirs` 的代价见 `ab65b3dc8`。
+
+### 冲突判定明细（6 文件）
+
+| 文件 | 判定 | 依据 |
+|---|---|---|
+| `app/Cargo.toml` | 取 master 的 `[[bin]] gui_drive` 注释；`[features] gui_drive` 两侧等价 → **删重复键** | 重复键让 cargo 直接 `error: duplicate key`，manifest 加载失败 |
+| `crates/panelui_core/src/elements/mod.rs`、`hoverable.rs` | 纯新增 → **取并集**（`probe_element_kind` / `probe_hover_state_ptr`） | HEAD 侧该 hunk 为空，master 侧只加 trait 默认实现与两处实现 |
+| `app/src/terminal/view/tab_metadata.rs` | **取 master**：改名改走 `bound_agent_session_id` 单点真源；托管会话分支补 `return Durable` | HEAD 侧那份是旧签名 `Result<(), String>` 时代的形态，留着会静默退回 `DisplayOnly` |
+| `app/src/lib.rs` | **取并集**：本分支 121 个 probe 全留，master 的「三处修复验收面」整块接在后面 | 逐名查重实测无重定义（`pub fn` 去重计数 = 0） |
+| `app/src/bin/gui_drive.rs`（add/add） | 以**本分支那份为基底**，接 master 的 `run_master_fix_legs`(L1–L4)；S2/S12 两条腿取 master 版 | 两侧都验真动作链；master 把 S17 抽成 `leg_scene_raster`，与本分支 run_steps 末尾内联段同源等价 → **不重复接**，避免同一断言两份计数 |
+| `crates/panelui_core/src/elements/flex/mod.rs` | 删自动合并造成的 `probe_visit_children` **重复定义**（E0201） | 同 impl 块内两份同体函数 |
+
+### 回归一（P0，`e301f649f` 遗留，本轮抓出并修复）
+
+**`SessionRoleModel` 的生产侧单例注册被那次 `-X theirs` 吃掉，probe 侧那份还活着。**
+
+- 取证：`git show e301f649f^1:app/src/lib.rs` 的 **1382** 行有 `ctx.add_singleton_model(ai::agent_group::bindings::SessionRoleModel::new);`，
+  合并后全仓只剩 `gui_drive_probe::init_probe_singletons` 里那一处（1 个命中，位置在 probe 模块内）。
+- 后果：`SingletonEntity::handle/as_ref` 对未注册类型是直接 panic
+  （`panelui_core/src/core/entity.rs:47` → `core/app.rs:4658` `Cannot get singleton model of type … that was never registered`），
+  而生产调用点**无闸门**：`ai/agent_sdk/driver.rs:548`（每次 `AgentDriver::new`）、
+  `pane_group/pane/terminal_pane.rs:462`（每次 `DetachType::Closed`）、`:1777`、`:1427`、`:1715`、
+  `workspace/view/left_panel.rs:2776`/`:2841`、`vertical_tabs.rs:6338`/`:6357`。
+  → **gui_drive 231 行全绿，真实 app 一跑 agent 或关页签就崩**。
+- 修法：新增 `lib.rs::register_agent_group_singletons(ctx)`，**生产 `initialize_app` 与 probe `init_probe_singletons` 同调一处**，
+  两侧不可能再各写一份而漂移。（踩点记录两条：① probe 模块里必须写 `crate::register_agent_group_singletons`，
+  漏 `crate::` 会 E0425；② **别把后台任务的 exit code 当 cargo 的**——本轮我一开始按
+  「任务通知 exit 0」判定 check 通过，实际 `cargo check` 与 `cargo build` 都报了 E0425，
+  是日志里 `EXIT=` 那行才是命令自己的退出码。判据必须读日志里的 EXIT，不接受壳层的 0。）
+- 顺带把同类漂移扫了一遍：把 `e301f649f^1` 里所有含
+  `agent_group|roster|persona|handoff|Seat|TaskBoard|role_for|SessionRoleModel` 的 1005 行代码逐行归一化
+  （cute→panel）后在现树里回查，**只有这 1 行真丢**。其余"缺失"项经核为刻意删除
+  （`213215ce4` 删 SeatBoard 死层、`b283da1c4` 删 seal 换色通路与 FNV 现造身份色）。
+
+### 回归二（资产，2026-06-23 起就坏，本轮抓出）
+
+**`app/assets/bundled/svg/trae.svg` 里有两个 `<svg>` 根元素**：`f43cb1feb` 建的是 24×24 单色 T，
+`3ef7af476`「更新图标设计」把 180×180 渐变圆**追加**在后面而没删旧的 → usvg 一直报
+`SVG data parsing failed cause unknown token at 15:1`，`elements/icon.rs:113` 只落一条 WARN。
+后果：**Trae 的左栏品牌脸从来没画出来过**（其余 3 个资产单根、可解析，全目录扫过只有这 1 个坏）。
+
+- 修法：只留 24×24 单色那份。理由是它合本仓管线口径——`brand_face` 是
+  「形状取 `CLIAgent::icon()`、**颜色由角色身份色染**」（`left_panel.rs` `brand_face`/`render_role_face`），
+  自带 indigo 渐变的版本与染色管线冲突。可怎么纠=若要回到 180×180 渐变观感，删另一段即可（一行资产改动，真机点验后定）。
+- **闸门补强**（这条能永久挡住同类）：`panelui_core::image_cache::probe_svg_parses`（test-util 门）
+  用与生产同一份 `usvg::Options` 只问「能不能解析」，接进 U26b 腿的第二道判据。
+  为什么不能只靠存在性或像素：文件非空证明不了可解析；而 headless 单帧资产恒 `Loading`，像素证明不了已画。
+
+
+### FACE 拼脸腿：本轮从「恒红」查到两层真因，还剩一层
+
+`face imgcount` 5 条恒红（n1..n5badge）。分层取证：
+
+1. **第一层（本轮已修）：探针数错了容器。** 脸自 2026-12-06 起走 `elements::Icon`，
+   `Scene::draw_icon` 把图元放进 **`layer.icons`**（`scene.rs:637`），而
+   `probe_scene_images_in_band` 只数 **`layer.images`** → 恒 0。旧 seal PNG 时代数的是 images，
+   所以 Nov 30 前这条是绿的；Dec 6 换口径后 **FACE 没再跑过**，红到本轮才暴露。
+   修法：探针改名 `probe_scene_faces_in_band`，计数改为 `images ∪ icons`；并把「首帧恒 Loading」
+   的异步问题改成「最多 12 轮 重渲→成帧→采样，帧间让出 40ms」，轮数写进断言行。
+2. **第二层（顺带抓出，已修）：`trae.svg` 资产写坏**（见「回归二」）。修后面板里不再有
+   `Unable to render svg` 告警，U26b 腿升级为「实存 + 非空 + **可被生产同款 usvg 解析**」并转绿 ✓。
+3. **第三层（未结，下一轮）**：12 轮成帧后**整幅画面有 9 个图元，而验收条带内仍是 0**。
+   即「画是画了，但不在采的那块」。条带取自行锚点 `rect=(258,82,214.4×78)` → 采样 x∈[257,328]，
+   而左栏本体在 `x=1..249`（同帧 dump 的 `L2 [1.0,36.0 248.0x863.0]`）——**行锚点的 x 落在面板外**，
+   这个锚点记的是谁、脸格子真在哪，需要一轮带坐标 dump 的排查，不是把断言放宽就能收工。
+   判据保持原样（宁红不改），已列「待用户点验」第 1 条。
+
+### 闸口证据（2026-12-07，退出码均直读，未接管道）
+
+```
+cargo check -p panel --features gui_drive --all-targets   EXIT=0（0 error）
+cargo build  -p panel --bin gui_drive --features gui_drive EXIT=0
+caps_check <空临时目录>                                    通过 105 项 / 失败 0 项  EXIT=0
+                                                            （111→105 是 213215ce4 删 SeatBoard 断言，非本轮）
+gui_drive 默认套件   RESULT summary: 257 lines, 0 failed   RUN_EXIT=0   （合并前基线 231，+26 = master L1–L4 腿与 S2/S12 归一）
+gui_drive RASTER     RESULT summary: 262 lines, 0 failed   RUN_EXIT=0   （基线 236）
+gui_drive FACE       RESULT summary: 302 lines, **5 failed**  RUN_EXIT=1 （基线 266/0）——见下「FACE 拼脸腿」
+隔离核对：PANEL_DATA_PROFILE + HOME=/tmp/panel_test_home_20261207 双隔离，
+  合成会话档与 override json 全落在隔离 HOME 下，真实 `~/.panel*` 与
+  `~/Library/Application Support/dev.panel.Panel*` 本轮零写入（mtime 复核）。
+  ⚠️ 顺带发现：`PANEL_DATA_PROFILE` 只搬 `state_dir`，**`data_dir()/agent_group`
+  仍落在 `$HOME/.panel-oss/`**（本轮靠 HOME 覆盖才没污染真实数据）——与
+  `gui_drive.rs` 头部「data_dir 一起挪走」的说法不符，记为待查。
+rustfmt：本分支基底文件 gui_drive.rs 22 个 hunk、master 那份 17 个、合并后 22 个 →
+  未新增违规（两侧存量债务的并集）；elements/{mod,hoverable,flex} 与 lib.rs 新增行零 diff。
+```
+
+### 待用户点验 / 待查清单（不自签 ✓）
+
+1. **真机像素**：左栏 4 个品牌脸是否真画出来（TCC 屏幕录制仍未授权，peekaboo 无桥 socket；
+   headless 单帧资产恒 `Loading`，本轮把 face 条带改成最多 12 轮重渲取证，仍不能替代肉眼）。
+2. **Trae 图标观感**：本轮取 24×24 单色 T（与染色管线一致）；180×180 渐变圆被弃用，需肉眼裁定。
+3. `cute agent run --role X` 的真实端到端（烧额度 + 真实写操作），仍未执行。
+4. U3b 的「主面板绑定→关标签→撤销→spawn 孙辈，角色仍在」活测。
+5. `PANEL_DATA_PROFILE` 是否应把 `data_dir()/agent_group` 一并挪走（见上）。
+
+### 审计发现的融合缺口（事实核对后留存，供下一单元取用）
+
+以下每条都在现树里逐个 grep 核对过调用点，不是抄文档：
+
+| 能力 | 真实状态 | 证据 |
+|---|---|---|
+| 角色 CRUD / 群 CRUD / 成员增删 | 已接真 UI | `left_panel.rs:2435`→`Role::create:1762`→`write_role_file`；群 `:1796`/`:2471`/`:2970` |
+| 任务板渲染 + 依赖边 | 已接（被挡于/挡住/设为挡住） | `left_panel.rs:3734`、`:3964`、`:4006`、`:4020` |
+| **无 @ 路由（D1）** | **代码里不存在** | 全仓唯一的地址解析是 `panel_agent_group/src/persona.rs:167` `resolve_agent_addresses`：token 直命中→名单里的归一化名先到先得→报错；**无 `@` 解析、无「最近活跃→第一个成员」、无广播**。`changes.md:8` 说 D1 已采用且落在「单个路由函数」——该函数不存在，`plan.md:73` 仍列待拍板 |
+| **接力 1 跳封顶** | **未实现** | `HandoffProposal`（`orchestration_events.rs:121`）无 hop/depth 字段；`app/src`+`crates` 里 `hop|depth_limit|A2A_DEPTH` 零命中。实际边界=每跳都要人点一次确认 |
+| **HANDOFF 确认后起下一跳** | 只投递、不起会话 | `left_panel.rs:2627` `confirm_handoff` 只写进**已活着**的会话（`:2659`），`:2625` 注释自陈「这里**不**起新进程」；plan §10 第 1 条未满足 |
+| **任务写回闭环（U8）** | 生产者不可达 | `mod.rs:328` 以 `task.assignee` 为硬闸门，而 `assignee` **生产侧零写入**（只有 `lib.rs:3300`/`gui_drive.rs:2826` 造数）→ 真实会话状态变化永远落不进任务档 |
+| **角色行→带角色的会话** | 断链 | `left_panel.rs:2899` `create_new_session_for_role` 只发 `CreateSessionForAgent(agent_key)`（角色名被 `split("::")` 丢掉）→ `view.rs:4199` `add_terminal_tab_for_agent` 往 PTY 写**裸 `command_prefix`**，既不带 `--role` 也不记绑定 |
+| **绑定键命名空间** | 两种格式混存 | 同一张 `SessionRoleModel` 里既有 `{agent}::{role}`（`left_panel.rs:2826`）又有 `{group}@{cwd末段}`（`:2756`）；显示层各自判别（`vertical_tabs.rs:6297`/`:6341`），**继承层不判别**——把原样键喂给 `lookup_role`（按 `role.name` 逐字匹配，`mod.rs:105`）必然「找不到角色」 |
+| `Role.magpie_route` / `Role.builtin` | 有表单无消费者 | 写入 `left_panel.rs:2455`/`:1769`、落盘 `roles_file.rs:25`/`:131`，`app/src`+`crates` 里**零读取** |
+| `Role.model` | 只发提示不生效 | `app/agent_group/persona.rs:70` 仅 log/warn；`harness_model_env_vars` 的两个喂值点（`driver.rs:507`、`local_harness_launch.rs:333`）都不接它 |
+| `sync_agent_groups` | 纯空转 | `persistence/sqlite.rs:3497` 每次 `save_app` 把群档 load 后原样重写，自身注释「目前只做加载即落盘」 |
+| Seat/SeatBoard | 类型层已清干净 | `struct Seat|SeatBoard|demote_seats_of_role` 零命中，只剩注释与 `seat_base()` 这类**词汇债**（`left_panel.rs:4292`） |
+| `agent_group_panes` 表 | 仍在，未复用未删 | `persistence/src/schema.rs:72`、`model.rs:12`/`:682`、`sqlite.rs:1140` 整表删 |

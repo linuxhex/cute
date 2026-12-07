@@ -3,47 +3,52 @@
   "requirement_key": "20261121_panel-caps-merge",
   "convergence": {
     "converged": true,
-    "round": 4,
-    "scope": "master 双向合并 + 编译修复 + 左栏品牌图标口径 + headless 自测通道恢复",
+    "round": 5,
+    "scope": "master 二次合并（6 提交，冲突逐个手工判定，不用 -X）+ 两项回归收口（SessionRoleModel 生产注册、trae.svg 双根）+ 融合缺口事实核对",
     "acceptances": [
       {
-        "name": "feature/20261205_panel_release_from_master 合并进 master",
+        "name": "master 合并进本分支，冲突逐个手工判定（不使用 -X ours/theirs）",
         "status": "✓",
-        "evidence": "git log master 首条 = efb369037『合并 feature/20261205_panel_release_from_master 进 master』；前置提交 b8599aad1（2218 文件改名）由 git commit 输出实测回显"
+        "evidence": "merge commit 8107411ff；6 个冲突文件（app/Cargo.toml、app/src/bin/gui_drive.rs[add/add]、app/src/lib.rs、tab_metadata.rs、elements/{mod,hoverable}.rs）+ flex/mod.rs 去重；工作树 conflict marker 实测 0"
       },
       {
-        "name": "master 合并进 feature/20261120_panel_capabilities_merge，冲突以 master 为准",
+        "name": "合并后可编译",
         "status": "✓",
-        "evidence": "merge commit e301f649f；-X theirs 后 git status 冲突计数归 0（工具实测输出 0）"
+        "evidence": "cargo check -p panel --features gui_drive --all-targets EXIT=0；cargo build -p panel --bin gui_drive --features gui_drive EXIT=0（日志 EXIT 行直读）"
       },
       {
-        "name": "融合分支可编译",
+        "name": "U0 契约层构造校验",
         "status": "✓",
-        "evidence": "cargo check --package panel 错误计数由 468 降至 0（工具返回 0）；cargo build --package panel exit 0（后台任务 b6m4bmqou/bo6b15j0e 均 exit 0，debug 产物 target/debug/panel 544MB Mach-O arm64 由 file 命令实测）"
+        "evidence": "caps_check 在空临时目录真跑：通过 105 项 / 失败 0 项，EXIT=0（111→105 由 213215ce4 删 SeatBoard 断言造成，非本轮）"
       },
       {
-        "name": "左侧侧边栏显示应用图标（非换色剪影）",
+        "name": "headless 验收套件（默认 / RASTER）",
         "status": "✓",
-        "evidence": "gui_drive 实测腿 U26 brand face leg 输出『有品牌 4 档均画且字形逐字对上』：Claude→ClaudeLogo / Codex→OpenAILogo / Qoder→QoderLogo / Trae→TraeLogo，探针直调生产判据 brand_face_decidable；U26b 真读文件系统确认 4 个 bundled SVG 实存非空（claude.svg 2725B / openai.svg 4193B / qoder.svg 33728B / trae.svg 686B，wc -c 实测）"
+        "evidence": "PANEL_DATA_PROFILE + HOME=/tmp/panel_test_home_20261207 双隔离实测：默认 257 lines / 0 failed，RASTER 262 lines / 0 failed，RUN_EXIT=0（合并前基线 231/236）"
       },
       {
-        "name": "左侧头像与群头像无兜底",
+        "name": "SessionRoleModel 生产侧注册回归（e301f649f 遗留）",
         "status": "✓",
-        "evidence": "U26 腿输出『无品牌 3 档一律不画』：Hermes/Vibe/Unknown 的 roster_brand_face=false 且 roster_brand_glyph=None；seal 换色通路（ghost_seal_path/ghost_seal_for_identity/agent_ghost_seal/ghost_seal_face/role_ghost_face/ghost_cell/ghost_seal_image）与 FNV 散列现造身份色已整条删除，grep FIXME OMJF-00000 残留 = 0"
+        "evidence": "取证 git show e301f649f^1:app/src/lib.rs:1382 有该行、合并后全仓仅 probe 模块 1 处；9 个无闸门生产调用点（driver.rs:548、terminal_pane.rs:462/1427/1715/1777、left_panel.rs:2776/2841、vertical_tabs.rs:6338/6357）在未注册时经 entity.rs:47→app.rs:4658 直接 panic。修法：新增 register_agent_group_singletons，initialize_app 与 init_probe_singletons 同调一处"
       },
       {
-        "name": "cwork-test 自测通过",
+        "name": "trae.svg 资产坏（2026-06-23 起）",
         "status": "✓",
-        "evidence": "CUTE_DATA_PROFILE=panel_selftest cargo run -p panel --bin gui_drive --features gui_drive 实测输出『RESULT summary: 239 lines, 0 failed』（改前为 235 lines 1 failed，失败腿 S6e 已转绿：『右栏挂载→激活位归右栏；右栏收起→工具排切视图正常让位』）；U0 契约层 caps_check 实测『通过 111 项，失败 0 项』EXIT=0"
+        "evidence": "实测告警 `Unable to render svg: SVG data parsing failed cause unknown token at 15:1`；文件含 2 个 <svg> 根（f43cb1feb 建 24×24 单色，3ef7af476 追加 180×180 渐变未删旧）。修后 face 运行日志 0 条该告警，U26b 腿升级为「实存+非空+可被生产同款 usvg 解析」并 ✓"
+      },
+      {
+        "name": "同类漂移全仓扫",
+        "status": "✓",
+        "evidence": "把 e301f649f^1 中 1005 行含 agent_group|roster|persona|handoff|Seat|TaskBoard|role_for|SessionRoleModel 的代码行 cute→panel 归一化后在现树逐行回查，真丢仅 1 行（即上条）；其余缺失项核对为刻意删除（213215ce4、b283da1c4）"
       }
     ],
     "unverified": [
-      "真机像素级视觉验收：本环境 TCC 屏幕录制未授权（peekaboo-run.cjs --check 实测返回 state=BLOCKED『没有可用桥 socket』），且 elements::Icon 走 AssetSource::Bundled 异步栅格化，headless 单帧恒 AssetState::Loading —— 故 1440×900 dump 帧内 face 槽位为空块，该图不能证明图标已画出。已改用逻辑判据 + 资源存在性双证替代，真机肉眼点验仍待人工。",
-      "真实会话端到端（会烧额度、每次启动自动真跑一条 claude）：未执行，需用户点头。",
-      "跨进程锁与并发写：caps_check 自陈未覆盖。",
-      "clippy --workspace 存量红：实测 28 个 error 全为 `let x = false && ..` 形态的功能下线残留，分布于 terminal/input.rs、history_model.rs 等未改动文件；fmt 亦为存量不净（改造前基线同文件 6 处差异 vs 改后 5 处），未做全量重排（stash@{0} 显示该操作历史上被刻意回避）。"
+      "真机像素视觉验收：TCC 屏幕录制仍未授权（peekaboo 无桥 socket）。且本轮实测：FACE 拼脸腿 5 条恒红根因分三层——① 探针数 layer.images 而 Icon 走 layer.icons（scene.rs:637）已修；② trae.svg 已修；③ 仍未结：12 轮成帧后整幅画面 9 个图元、验收条带内 0 个，行锚点 x=258 落在左栏本体(1..249)之外，采样坐标与锚点归属待查。判据未放宽（宁红不改）。",
+      "真实会话端到端（`panel agent run --role X`，烧额度+真实写操作）：未执行，需用户点头。",
+      "U3b 绑定活测（主面板→关标签→撤销→spawn 孙辈角色仍在）：未执行。",
+      "clippy --workspace 存量红（28 个 `let x = false && ..` 下线残留）与 fmt 存量不净：未做全量重排。gui_drive.rs 的 rustfmt hunk：融合基底 7、master 基底 17、合并后 22 = 两侧存量并集，未新增。"
     ],
-    "open_decision": "U3d 座位层：SeatBoard 零消费者且无落盘载体，而左栏 roster_order.json/roster_pins.json 已有完整生产者+消费者链。plan.md U3d 原文写『真正接线』，但接线等于新建与 roster_pins/order 重叠的第二处持久化，直接违反 D2『避免两处真相』。需裁定：A 删除 SeatBoard（推荐，符合 D2/R-1）／B 把左栏 pins+order 迁到 SeatBoard 统一载体／C 保持现状留死层。",
-    "updated_at": "2026-12-06T21:30:00+08:00"
+    "open_decision": "融合缺口已按调用点逐条核对（详见 changes.md「审计发现的融合缺口」表）：无 @ 路由（D1）代码里不存在、接力 1 跳封顶未实现、HANDOFF 确认后不起下一跳会话、Task.assignee 生产侧零写入、角色行启动丢角色名、绑定键两种命名空间混存、Role.magpie_route/builtin/model 三字段无消费者。下一单元建议按 Orca 的 Dispatch 形态给 assignee/session_id 造真生产者（并把 D1 的 @ 语义一次做对——plan.md §7 的 D1 至今未获用户认，代码里也确实没有那条路由）。",
+    "updated_at": "2026-12-08T00:20:00+08:00"
   }
 }
