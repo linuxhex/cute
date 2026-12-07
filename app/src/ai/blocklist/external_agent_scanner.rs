@@ -1233,16 +1233,14 @@ fn parse_jsonl_session_head(path: &Path, fallback_dir: &Path) -> (String, Vec<Pa
         }
 
         // 提取标题：顶层 type=="user" 的行的 message.content 的前 60 字符
-        if title.is_none() {
-            if parsed.line_type.as_deref() == Some("user") {
-                if let Some(ref msg) = parsed.message {
-                    if let Some(ref content) = msg.content {
-                        let text = extract_text(content);
-                        if !text.is_empty() {
-                            title = Some(truncate_title(&text, 60));
-                            // 首条用户消息一般就带 cwd；取到即可早停。
-                            break;
-                        }
+        if title.is_none() && parsed.line_type.as_deref() == Some("user") {
+            if let Some(ref msg) = parsed.message {
+                if let Some(ref content) = msg.content {
+                    let text = extract_text(content);
+                    if !text.is_empty() {
+                        title = Some(truncate_title(&text, 60));
+                        // 首条用户消息一般就带 cwd；取到即可早停。
+                        break;
                     }
                 }
             }
