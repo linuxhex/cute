@@ -324,6 +324,7 @@ use crate::terminal::settings::{SpacingMode, TerminalSettings};
 // use crate::terminal::shared_session::SharedSessionActionSource; // Removed: session sharing feature
 use crate::terminal::panelify::settings::PanelifySettings;
 use crate::terminal::shell::ShellType;
+use crate::terminal::view::TabRenamePersistence;
 use crate::terminal::view::ambient_agent::AuthSecretFtuxView;
 #[cfg(feature = "local_tty")]
 use crate::terminal::view::docker_sandbox::DEFAULT_DOCKER_SANDBOX_BASE_IMAGE;
@@ -1529,14 +1530,22 @@ impl Workspace {
 
             // 用户显式输入不是自动 shell 标题：允许任何非空名称，也允许重复改名。
             let mut rename_error = None;
+            // OMJF-00000：区分「已持久化」与「仅显示位」，后者必须让用户看见（R-3）。
+            let mut rename_display_only = false;
             if !title.trim().is_empty() {
                 tab.pane_group.update(ctx, |pane_group, ctx| {
                     // 如果是终端 pane，设置 terminal 的 custom_title
                     if let Some(terminal_view) = pane_group.focused_session_view(ctx) {
                         terminal_view.update(ctx, |view, ctx| {
-                            if let Err(error) = view.rename_current_conversation(&title, ctx) {
-                                rename_error = Some(error);
-                                return;
+                            match view.rename_current_conversation(&title, ctx) {
+                                Err(error) => {
+                                    rename_error = Some(error);
+                                    return;
+                                }
+                                Ok(TabRenamePersistence::DisplayOnly) => {
+                                    rename_display_only = true;
+                                }
+                                Ok(TabRenamePersistence::Durable) => {}
                             }
                             view.model.lock().set_custom_title(Some(title.clone()));
                             view.update_pane_configuration(ctx);
@@ -1557,6 +1566,19 @@ impl Workspace {
                         ctx,
                     );
                 });
+            } else if rename_display_only {
+                // 中性档（不是 error：页签这次确实改好了；也不是静默：重启会退回）。
+                self.toast_stack.update(ctx, |stack, ctx| {
+                    stack.add_ephemeral_toast(
+                        DismissibleToast::default(
+                            "这条会话还没绑定到可持久化的会话 ID，本次改名只在当前页签生效，重启后会退回自动名；等插件上报会话 ID 后再改名即可长期保存。"
+                                .to_owned(),
+                        ),
+                        ctx,
+                    );
+                });
+                ctx.dispatch_global_action("workspace:save_app", ());
+                ctx.invalidate_all_views();
             } else {
                 ctx.dispatch_global_action("workspace:save_app", ());
                 ctx.invalidate_all_views();

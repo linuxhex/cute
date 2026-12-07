@@ -35,6 +35,10 @@ pub mod rich_content;
 mod shell_terminated_banner;
 pub mod ssh_file_upload;
 mod tab_metadata;
+// OMJF-00000：`TabRenamePersistence` 出现在 `TerminalView::rename_current_conversation`
+// 这个 pub fn 的签名里，必须随之外泄，否则调用方（workspace/view.rs 改名入口）
+// 无法区分「已持久化」与「仅显示位」。
+pub use tab_metadata::TabRenamePersistence;
 #[cfg(any(test, feature = "integration_tests"))]
 mod testing;
 mod tooltips;

@@ -6,13 +6,30 @@ use crate::context_chips::{git_line_changes_from_chips, ContextChipKind};
 use crate::terminal::cli_agent_sessions::CLIAgentSessionsModel;
 use crate::terminal::TerminalView;
 
+/// 页签改名的**落点**结果。
+///
+/// OMJF-00000（用户反馈「页签手动改的会话名称没持久化」）：此前本函数在
+/// 「有 cli_session 但无 session_id」时直接 `return Ok(())` —— 改名只落到 pane 的
+/// `custom_title`，而 app 态恢复被硬关（`lib.rs` 的 `should_skip_restore = … || true`），
+/// 于是「写了但永不回读」，重启后页签退回目录名，且**全程无任何提示**。
+/// 这违反 plan.md R-3「静默失败零容忍（降级必须可见）」：不是失败，也不能报成功。
+/// 现在把两种落点区分出来，交给入口如实说给用户。
+pub enum TabRenamePersistence {
+    /// 已按 session_id 写入会话级持久真源
+    /// （`external_cli_session_title_overrides.json`），重启后仍在。
+    Durable,
+    /// 只改到页签显示位：本 pane 尚无 CLI agent session_id 可作键，
+    /// 重启后会退回目录名/会话自动名。
+    DisplayOnly,
+}
+
 impl TerminalView {
     /// 将用户页签改名同步到当前明确绑定的会话，不按目录猜测其他会话。
     pub fn rename_current_conversation(
         &mut self,
         title: &str,
         ctx: &mut panelui::ViewContext<Self>,
-    ) -> Result<(), String> {
+    ) -> Result<TabRenamePersistence, String> {
         let cli_session = CLIAgentSessionsModel::as_ref(ctx).session(self.id());
         if let Some(session) = cli_session {
             if let Some(session_id) = session.session_context.session_id.clone()
@@ -21,17 +38,21 @@ impl TerminalView {
                 crate::ai::blocklist::external_agent_scanner::global_cache()
                     .rename_session(&session_id, title)
                     .map_err(|error| error.to_string())?;
+                return Ok(TabRenamePersistence::Durable);
             }
             // CLI 无明确 session_id 时只保留页签改名，不误改被选中的旧托管会话。
-            return Ok(());
+            // 这是「降级」不是「成功」——交调用方提示（R-3）。
+            return Ok(TabRenamePersistence::DisplayOnly);
         }
         let conversation_id = self.ai_context_model.as_ref(ctx).selected_conversation_id(ctx);
         if let Some(conversation_id) = conversation_id {
             crate::ai::blocklist::BlocklistAIHistoryModel::handle(ctx).update(ctx, |history, ctx| {
                 history.rename_conversation(conversation_id, title.to_owned(), ctx);
             });
+            return Ok(TabRenamePersistence::Durable);
         }
-        Ok(())
+        // 既无 CLI 会话也无托管会话：没有任何可写持久真源，仅显示位生效。
+        Ok(TabRenamePersistence::DisplayOnly)
     }
 
     pub fn preferred_tab_title(&self, ctx: &AppContext) -> String {

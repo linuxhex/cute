@@ -2960,6 +2960,7 @@ fn render_pane_row(props: PaneProps<'_>, app: &AppContext) -> Box<dyn Element> {
                             12.,
                             theme.main_text_color(theme.background()),
                             props.marquee_state.as_ref(),
+                            props.title_mouse_state.as_ref(),
                             appearance,
                         )
                     },
@@ -3809,6 +3810,7 @@ fn render_terminal_row_content(
                         main_text_color,
                         app,
                         props.marquee_state.as_ref(),
+                        props.title_mouse_state.as_ref(),
                     )
                 },
                 12.,
@@ -3848,6 +3850,7 @@ fn render_terminal_row_content(
                 sub_text_color,
                 app,
                 None,
+                None,
             ),
             MetadataLeftContent::GitBranch(git_branch),
         ),
@@ -3880,6 +3883,7 @@ fn render_terminal_row_content(
                     appearance,
                     sub_text_color,
                     app,
+                    None,
                     None,
                 ),
                 MetadataLeftContent::WorkingDirectory(working_directory),
@@ -4021,22 +4025,36 @@ fn render_text_line(
 /// Renders a pane title that marquee-scrolls on hover when it overflows.
 /// Falls back to a statically clipped `Text` when no marquee state is
 /// available (e.g. search results, summary mode).
+///
+/// `mouse_state` 必须是**跨帧持久**的那份（`pane_title_mouse_states` 里的句柄）。
+/// OMJF-00000 修复：此前这里写死 `MouseStateHandle::default()`，而
+/// `MouseStateHandle = Arc<Mutex<MouseState>>`（hoverable.rs:165）——每帧新建一个，
+/// 于是外层 `Hoverable::new(title_mouse_state, …)`（本文件 4130）记下的 hover
+/// 永远传不进 marquee，`is_hovered()` 恒 false，跑马灯**从来不滚动**。
+/// 横排页签传的是持久的 `tab_mouse_state`，所以只有竖排坏了——正是用户说的
+/// 「这个之前有的能力」。
 fn render_marquee_title(
     text: &str,
     font_size: f32,
     text_color: PanelThemeFill,
     marquee_state: Option<&MarqueeTextStateHandle>,
+    mouse_state: Option<&MouseStateHandle>,
     appearance: &Appearance,
 ) -> Box<dyn Element> {
     match marquee_state {
-        Some(state) => Box::new(MarqueeTextElement::new(
-            text.to_string(),
-            appearance.ui_font_family(),
-            font_size,
-            text_color.into(),
-            MouseStateHandle::default(),
-            state.clone(),
-        )),
+        Some(state) => {
+            // 没有持久 hover 态的路径（搜索项、摘要行等）保持旧行为：给一份新句柄，
+            // 此时 marquee 依赖自身 dispatch_event 跟踪，不保证生效，但不回退成截断文本。
+            let hover_state = mouse_state.cloned().unwrap_or_default();
+            Box::new(MarqueeTextElement::new(
+                text.to_string(),
+                appearance.ui_font_family(),
+                font_size,
+                text_color.into(),
+                hover_state,
+                state.clone(),
+            ))
+        }
         None => Text::new_inline(text.to_string(), appearance.ui_font_family(), font_size)
             .with_clip(ClipConfig::ellipsis())
             .with_color(text_color.into())
@@ -4095,6 +4113,7 @@ fn render_title_override(
                 font_size,
                 text_color,
                 props.marquee_state.as_ref(),
+                props.title_mouse_state.as_ref(),
                 appearance,
             )
         })
@@ -4679,6 +4698,7 @@ fn render_terminal_primary_line_for_view(
     text_color: PanelThemeFill,
     app: &AppContext,
     marquee_state: Option<&MarqueeTextStateHandle>,
+    title_mouse_state: Option<&MouseStateHandle>,
 ) -> Box<dyn Element> {
     let title_text = terminal_view.terminal_title_from_shell();
     let working_directory = resolved_terminal_working_directory(terminal_view, app)
@@ -4701,6 +4721,7 @@ fn render_terminal_primary_line_for_view(
         appearance,
         text_color,
         marquee_state,
+        title_mouse_state,
     )
 }
 
@@ -4714,6 +4735,7 @@ fn render_terminal_primary_line(
     appearance: &Appearance,
     text_color: PanelThemeFill,
     marquee_state: Option<&MarqueeTextStateHandle>,
+    title_mouse_state: Option<&MouseStateHandle>,
 ) -> Box<dyn Element> {
     let theme = appearance.theme();
 
@@ -4743,7 +4765,14 @@ fn render_terminal_primary_line(
     };
     match primary_line {
         TerminalPrimaryLineData::StatusText { text, .. } => {
-            render_marquee_title(&text, 12., text_color, marquee_state, appearance)
+            render_marquee_title(
+                &text,
+                12.,
+                text_color,
+                marquee_state,
+                title_mouse_state,
+                appearance,
+            )
         }
         TerminalPrimaryLineData::Text { text, font } => {
             let font_family = match font {
@@ -6688,6 +6717,7 @@ fn render_compact_pane_row(props: PaneProps<'_>, app: &AppContext) -> Box<dyn El
                         main_text_color,
                         app,
                         props.marquee_state.as_ref(),
+                        props.title_mouse_state.as_ref(),
                     ),
                     VerticalTabsPrimaryInfo::WorkingDirectory => {
                         Text::new_inline(working_directory_text.clone(), font_family, 12.)
