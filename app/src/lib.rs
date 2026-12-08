@@ -4119,6 +4119,18 @@ pub mod gui_drive_probe {
     /// 只问「能不能解析」。用来挡住「文件在且非空、但内容写坏」这一类
     /// 存在性检查与像素检查都看不见的缺陷（见 `panelui::image_cache::probe_svg_parses`
     /// 的 trae.svg 实测案例）。
+    /// headless 驱动验收用：按 `ROLE_COLORS` 顺序取**生产表**里的八张头像资产路径。
+    /// 验收腿拿它去核对「文件实存、真是 128×128、八张互不相同」，而不是在腿里
+    /// 再抄一份文件名——抄一份就是两处真相（表改了，腿还绿）。
+    #[cfg(feature = "gui_drive")]
+    #[doc(hidden)]
+    pub fn probe_role_face_seals() -> Vec<&'static str> {
+        panel_agent_group::contract::ROLE_COLORS
+            .iter()
+            .map(|c| crate::workspace::view::left_panel::role_face_seal(*c))
+            .collect()
+    }
+
     #[cfg(feature = "gui_drive")]
     #[doc(hidden)]
     pub fn probe_svg_parses(data: &[u8]) -> Result<(), String> {

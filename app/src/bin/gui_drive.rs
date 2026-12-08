@@ -3091,7 +3091,7 @@ fn run_steps(
                 rep.ok(
                     "U26 brand face leg",
                     format!(
-                        "有品牌 {} 档均画且字形逐字对上；无品牌 {} 档一律不画（seal 换色通路已删）",
+                        "有品牌 {} 档均画且字形逐字对上；无品牌 {} 档一律不画（本腿只管**选 agent** 的行；角色/群头像走换色应用图标，见 U26c）",
                         branded.len(),
                         unbranded.len()
                     ),
@@ -3147,6 +3147,71 @@ fn run_steps(
                 )
             } else {
                 rep.fail("U26b brand svg producer", missing.join(" / "))
+            }
+
+            // U26c：角色/群头像的资产闸（2026-12-08 口径：头像 = **应用图标换色**，
+            // 不是厂商品牌 logo）。八条路径取自**生产表** `role_face_seal`
+            // （经 `probe_role_face_seals`），腿里不抄文件名——抄一份就是两处真相。
+            // 三道判据：①文件实存；②合法 PNG 且 IHDR 是 128×128（bk 的 gen-avatars
+            // 产物尺寸，`script/verify_role_faces.py` 同一口径）；③八张两两不同
+            // （撞成一张就等于「所有角色共用一张脸」，那是用户最早抱怨的形态）。
+            {
+                let seals = gp::probe_role_face_seals();
+                let mut problems: Vec<String> = Vec::new();
+                let mut digests: Vec<(String, u64)> = Vec::new();
+                for rel in &seals {
+                    // CARGO_MANIFEST_DIR = app/，rel = "bundled/png/seal-x.png"
+                    let abs = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                        .join("assets")
+                        .join(rel);
+                    let bytes = match std::fs::read(&abs) {
+                        Ok(b) => b,
+                        Err(e) => {
+                            problems.push(format!("{rel} 读不到: {e}"));
+                            continue;
+                        }
+                    };
+                    if bytes.len() < 24 || &bytes[..8] != b"\x89PNG\r\n\x1a\n" {
+                        problems.push(format!("{rel} 不是合法 PNG（len={}）", bytes.len()));
+                        continue;
+                    }
+                    if &bytes[12..16] != b"IHDR" {
+                        problems.push(format!("{rel} 缺 IHDR"));
+                        continue;
+                    }
+                    let w = u32::from_be_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]) as i32;
+                    let h = u32::from_be_bytes([bytes[20], bytes[21], bytes[22], bytes[23]]) as i32;
+                    if (w, h) != (128, 128) {
+                        problems.push(format!("{rel} 尺寸 {w}x{h}，应为 128x128"));
+                    }
+                    let mut d: u64 = 0xcbf2_9ce4_8422_2325;
+                    for byte in &bytes {
+                        d ^= u64::from(*byte);
+                        d = d.wrapping_mul(0x0000_0100_0000_01b3);
+                    }
+                    digests.push((rel.to_string(), d));
+                }
+                for i in 0..digests.len() {
+                    for j in (i + 1)..digests.len() {
+                        if digests[i].1 == digests[j].1 {
+                            problems.push(format!(
+                                "{} 与 {} 字节完全相同（两色撞成一张脸）",
+                                digests[i].0, digests[j].0
+                            ));
+                        }
+                    }
+                }
+                if seals.len() != 8 {
+                    problems.push(format!("生产表只给出 {} 条路径，应为 8", seals.len()));
+                }
+                if problems.is_empty() {
+                    rep.ok(
+                        "U26c role face seal assets",
+                        format!("{} 张换色应用图标实存、128×128、两两不同", seals.len()),
+                    );
+                } else {
+                    rep.fail("U26c role face seal assets", problems.join(" / "));
+                }
             }
 
             // 渲染管线健康度（不主张像素正确性）：开左栏成帧，确认视图数与 build_scene

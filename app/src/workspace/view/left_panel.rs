@@ -13,8 +13,10 @@ use panelui::elements::{
     ScrollbarWidth, Align, Border, CornerRadius, Radius, Text,
     ParentOffsetBounds, ParentAnchor, OffsetPositioning, ChildAnchor,
     Fill, ForceWidthBox, Stack,
-    Draggable, DropTarget, MouseState,
+    Draggable, DropTarget, MouseState, CacheOption, Image,
 };
+use panelui::assets::asset_cache::{AssetCache, AssetSource, AssetState};
+use panelui::image_cache::ImageType;
 use panel_agent_group::contract::{Role, Group, RoleColor, TaskStatus, TaskBoard, color_for_identity};
 use panelui::fonts::{Properties, Weight};
 use panelui::platform::Cursor;
@@ -4352,6 +4354,109 @@ fn session_belongs_to_role(
             .is_some_and(|c| c.contains(suffix))
 }
 
+// ---------------------------------------------------------------------------
+// 角色头像 / 群头像：**应用图标换色**（`seal-<色>.png`）
+// ---------------------------------------------------------------------------
+//
+// 口径（用户三次同一句话，别再改第四种）：
+// - 2026-11-15「角色头像为什么不用给你的应用的图，改颜色呢，你自己做的不好看」
+// - 2026-11-20「群和 agent 角色的头像太丑了，不是给你应用图标了吗，照着应用图标一样换换颜色」
+//   （落进 panel-bk `src/app/agentAvatar.ts` 头注释）
+// - 2026-12-08「角色头像和群头像用应用图标，只是改不同颜色」
+//
+// 2026-12-06 的 `b283da1c4` 把这两处换成厂商品牌 logo（Claude/Codex/Qoder/Trae 的 SVG），
+// 那是把「应用图标」读成了「品牌图标」，与上面三句话相反——本轮改回。
+// **品牌 logo 仍然保留在「选 agent」的地方**（agent 挑选行、坐下流程行、页签上的 agent
+// 图标）：那里回答的是「这是哪个 CLI」，不是「这个角色长什么样」。
+//
+// 资产来源：`panel-bk/src/assets/avatars/ghost-<色>.png` 的**逐字节拷贝**。转色由 bk 的
+// `scripts/gen-avatars.mjs` 从 `buildResources/icon.png` 做（只转色相、保留每像素饱和度与
+// 明度，所以高光/暗部/投影一起跟着走）。本仓不自建转色管线——2026-12-05 的图标口径就是
+// 「直取 bk 产物、不重采样、不加处理」（`script/generate_icons.py` 同源），
+// 漂移由 `python3 script/verify_role_faces.py` 拦（实测我们自制的旧版 8/8 字节不同，
+// 且右下角带白色弧边）。
+
+/// 八色 → 头像资产，**唯一一张表**（色名对应关系照 panel-bk `agentAvatar.ts:84-87`
+/// 的 `GHOST_OF`：red→coral、orange→amber、yellow→sand、green→lime、blue→azure、
+/// purple→violet、pink→rose、cyan→teal）。
+pub(crate) fn role_face_seal(color: RoleColor) -> &'static str {
+    match color {
+        RoleColor::Red => "bundled/png/seal-coral.png",
+        RoleColor::Orange => "bundled/png/seal-amber.png",
+        RoleColor::Yellow => "bundled/png/seal-sand.png",
+        RoleColor::Green => "bundled/png/seal-lime.png",
+        RoleColor::Blue => "bundled/png/seal-azure.png",
+        RoleColor::Purple => "bundled/png/seal-violet.png",
+        RoleColor::Pink => "bundled/png/seal-rose.png",
+        RoleColor::Cyan => "bundled/png/seal-teal.png",
+    }
+}
+
+/// 身份展示色（**单点**）：角色档案色优先；没有角色上下文时按 panel-bk
+/// `agentAvatar.ts:16-19 + ghostFor` 的同一条规则落色——已知 agent 恒定色
+/// （claude→Red、qoder→Blue），其余按身份键稳定散列（`color_for_identity`，
+/// 不用随机数、不用列表下标）。
+///
+/// 抽出来之前这条规则在 `render_member_chip` 里内联写了一份；头像与 chip 圆点
+/// 必须同色，否则同一个成员在群脸格子和在 chip 上是两种颜色——那是两处真相。
+pub(crate) fn identity_display_color(agent_key: &str, role: Option<&Role>) -> RoleColor {
+    if let Some(role) = role {
+        return role.color;
+    }
+    match cli_agent_for_id(agent_key) {
+        Some(crate::terminal::CLIAgent::Claude) => RoleColor::Red,
+        Some(crate::terminal::CLIAgent::Qoder) => RoleColor::Blue,
+        // 其余（含未知 agent id）按身份键稳定散列：输入就是成员键原文，与
+        // `color_for_identity` 的键口径一致，chip 圆点和群格脸才不会两色。
+        _ => color_for_identity(agent_key, None),
+    }
+}
+
+/// 角色行的头像：一张换色应用图标，contain 进 `size`×`size`。
+fn seal_face(seal: &'static str, size: f32) -> Box<dyn Element> {
+    ConstrainedBox::new(
+        Image::new(AssetSource::Bundled { path: seal }, CacheOption::BySize)
+            .contain()
+            .finish(),
+    )
+    .with_width(size)
+    .with_height(size)
+    .finish()
+}
+
+/// 群拼脸里的一个格子（panel `.group-face`：`width/height:100%`、无 `object-fit`）：
+/// 整张幽灵按格子**短边等比**缩放后底对齐，越出格子的部分由外层圆角框裁掉。
+///
+/// 为什么要先查资产原始尺寸再算：不查就会把 128×128 直接塞进 22.5×46 的跨行格，
+/// `contain` 出来的图被压扁——这正是 2026-11 用户说「头像太丑」的那次失真
+/// （`eebcf2aca` 的实测结论，这里照抄它的算法，不重新发明）。
+/// 资产还没落地（首帧 `Loading`）时退回格子全尺寸，与旧实现一致。
+fn seal_cell(seal: &'static str, w: f32, h: f32, app: &AppContext) -> Box<dyn Element> {
+    let source = AssetSource::Bundled { path: seal };
+    let native = match AssetCache::as_ref(app).load_asset::<ImageType>(source) {
+        AssetState::Loaded { data } => data.image_size().map(|s| s.to_f32()),
+        _ => None,
+    };
+    let img = || {
+        Image::new(AssetSource::Bundled { path: seal }, CacheOption::BySize)
+            .contain()
+            .finish()
+    };
+    if let Some(native) = native.filter(|s| s.x() > 0. && s.y() > 0.) {
+        let scale = (w / native.x()).min(h / native.y());
+        let tw = (native.x() * scale).round();
+        let th = (native.y() * scale).round();
+        return ConstrainedBox::new(Align::new(img()).bottom_center().finish())
+            .with_width(tw.max(1.))
+            .with_height(th.max(1.))
+            .finish();
+    }
+    ConstrainedBox::new(Align::new(img()).bottom_center().finish())
+        .with_width(w)
+        .with_height(h)
+        .finish()
+}
+
 /// 品牌图标脸：吃 `CLIAgent::icon()` 这张真授权表（Claude sunburst / Qoder /
 /// OpenAI / Cursor / Trae / Gemini…），用 `brand_glyph_face` 以单色字形画进中性圆底。
 ///
@@ -4391,30 +4496,21 @@ fn brand_face(
 /// cute 暂无头像上传生产者，第一层直通；没有来源的图不画（不猜品牌）。
 fn render_role_face(
     role: &Role,
-    agent: Option<crate::terminal::CLIAgent>,
+    _agent: Option<crate::terminal::CLIAgent>,
     mood: RosterMood,
     appearance: &Appearance,
 ) -> Box<dyn Element> {
-    // OMJF-00000（用户 2026-12-06 拍板「左侧侧边栏要应用图标、头像不能有兜底」）：
-    // 脸 = `CLIAgent::icon()` 这张真品牌授权 logo，角色身份色只给 logo 染色
-    // （plan.md §3「身份色给 logo」）。此前这里走 `role_ghost_face(role.color)` →
-    // `seal-*.png`，而 seal 系列注释自陈是「同一只 logo 穿不同工服」的换色剪影，
-    // 等于所有品牌共用一张脸——这就是「左侧栏都不是应用图标」的根因。
-    //
-    // 无授权资产（Hermes / Vibe / 自定义 id）时**不画脸**，只留同尺寸槽位对齐文字：
-    // 不再落换色剪影、不再 FNV 散列造色、不再首字母占位（plan.md「无能力就不画控件」）。
-    // 复用 `brand_face` 单点（不在这里再展开一份 icon→face 的 match，避免第三处漂移）。
-    // 拿不到真品牌脸就留同尺寸空槽：不画剪影、不画首字母。
-    let blank = || {
-        ConstrainedBox::new(Empty::new().finish())
-            .with_width(FACE_SIZE)
-            .with_height(FACE_SIZE)
-            .finish()
-    };
-    let inner: Box<dyn Element> = agent
-        .and_then(|a| brand_face(a, Some(role.color), FACE_SIZE, appearance))
-        .unwrap_or_else(blank);
-    render_face_with_mood(inner, mood, appearance)
+    // OMJF-00000（2026-12-08 改回，口径见文件上方「角色头像 / 群头像」段）：
+    // 脸 = **应用图标换色**，色取 `role.color`（八色单点、已落盘）。
+    // 角色行一定有角色档案，所以这里不需要 agent——Hermes/Vibe 这类无品牌资产的
+    // agent 也照样有脸，这正是用户要的「同一只幽灵穿不同工服」。
+    // 不再画厂商品牌 logo（那是 2026-12-06 `b283da1c4` 读错口径引入的），
+    // 也不落首字母占位（`_agent` 参数保留只为调用方签名稳定）。
+    render_face_with_mood(
+        seal_face(role_face_seal(role.color), FACE_SIZE),
+        mood,
+        appearance,
+    )
 }
 
 fn render_face_with_mood(
@@ -4484,17 +4580,14 @@ fn member_face(
     role: Option<&Role>,
     w: f32,
     h: f32,
-    appearance: &Appearance,
-) -> Option<Box<dyn Element>> {
-    let agent = cli_agent_for_id(seat_base(agent_id))?;
-    // 与角色行同一个 `brand_face` 单点：查品牌 logo + 取身份色，尺寸吃格子短边。
-    let face = brand_face(agent, role.map(|r| r.color), w.min(h), appearance)?;
-    Some(
-        ConstrainedBox::new(Align::new(face).finish())
-            .with_width(w)
-            .with_height(h)
-            .finish(),
-    )
+    app: &AppContext,
+) -> Box<dyn Element> {
+    // OMJF-00000（2026-12-08）：群格每格 = **同一张换色应用图标**，色按身份单点取
+    // （角色档案色优先，无角色按稳定散列）。此前这里画厂商品牌 logo，且「无授权资产
+    // 就不画」——用户口径是「角色头像和群头像用应用图标，只是改不同颜色」，未知 agent
+    // 也该有自己的色，所以两个分支一起取消。
+    let color = identity_display_color(seat_base(agent_id), role);
+    seal_cell(role_face_seal(color), w, h, app)
 }
 
 /// 群拼脸（panel `.group-avatar` n1..n4 + `.group-more` 角标）：方格拼块、1px 缝、
@@ -4505,26 +4598,21 @@ fn render_group_face(
     roles_by_agent: &HashMap<String, Role>,
     mood: RosterMood,
     appearance: &Appearance,
-    // OMJF-00000：删去原 `app: &AppContext` 参数——它只为旧 `ghost_cell`/`ghost_seal_image`
-    // 查 bundled 位图原始尺寸而存在；品牌字形是同步矢量渲染，不再需要资产缓存句柄。
+    // OMJF-00000（2026-12-08 恢复）：`app` 只为 `seal_cell` 查 bundled 位图原始尺寸而存在——
+    // 不查就会把 128×128 压进跨行格，正是上次「头像太丑」的失真根因（见 `seal_cell`）。
+    app: &AppContext,
 ) -> Box<dyn Element> {
     let half = (FACE_SIZE - GROUP_GAP) / 2.;
     let cell = |member_index: usize, w: f32, h: f32| -> Box<dyn Element> {
-        // OMJF-00000：每格 = 该成员 agent 的**真品牌 logo**（`member_face` 单点），
-        // 色吃已落盘的角色身份色。无授权资产的成员**不画脸**，只保留同尺寸空格
-        // （格子的存在表示「这里有个成员」，不冒充任何图标）——圆角与底色仍由
-        // 外层网格框负责，布局不错位。
+        // 每格 = 换色应用图标（`member_face` 单点）。色取成员角色档案色；成员键里
+        // 没有角色时按身份键稳定散列（与 chip 圆点同源）。圆角与底色由外层网格框负责，
+        // 越出格子的部分被裁掉，布局不错位。
         let agent_id = group.members[member_index].agent_id.as_str();
         let role = match agent_id.split_once("::") {
             Some((_, rid)) => roles_by_agent.get(rid),
             None => None,
         };
-        member_face(agent_id, role, w, h, appearance).unwrap_or_else(|| {
-            ConstrainedBox::new(Empty::new().finish())
-                .with_width(w)
-                .with_height(h)
-                .finish()
-        })
+        member_face(agent_id, role, w, h, app)
     };
 
     let members = &group.members;
@@ -4959,7 +5047,7 @@ fn render_group_row(
         .unwrap_or(RosterMood::Idle);
     render_roster_row(
         || {
-            let face = render_group_face(group, roles_by_agent, mood, appearance);
+            let face = render_group_face(group, roles_by_agent, mood, appearance, app);
             if !selected {
                 return face;
             }
@@ -5726,11 +5814,10 @@ fn render_member_chip(
 ) -> Box<dyn Element> {
     let theme = appearance.theme();
     let font = appearance.ui_font_family();
-    let dot_color = match agent {
-        crate::terminal::CLIAgent::Claude => role_color_fill(RoleColor::Red),
-        crate::terminal::CLIAgent::Qoder => role_color_fill(RoleColor::Blue),
-        _ => role_color_fill(color_for_identity(agent.display_name(), None)),
-    };
+    // 与群格脸同一个 `identity_display_color`、同一个键原文做输入，
+    // 否则同一成员在格子里和在 chip 上是两种颜色——那是两处真相。
+    let _ = agent;
+    let dot_color = role_color_fill(identity_display_color(seat_base(&key), None));
     let hover_state = MouseStateHandle::default();
     Hoverable::new(hover_state, move |state| {
         let dot = ConstrainedBox::new(
