@@ -71,8 +71,6 @@ use input_classifier::{OnnxClassifier, OnnxModel};
 use panel_completer::ParsedTokensSnapshot;
 use panel_completer::util::parse_current_commands_and_tokens;
 #[cfg(feature = "onnx")]
-use input_classifier::{OnnxClassifier, OnnxModel};
-#[cfg(feature = "onnx")]
 fn default_onnx_model() -> Option<OnnxModel> {
     cfg_if::cfg_if! {
         if #[cfg(feature = "nld_classifier_v1")] {

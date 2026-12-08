@@ -16,7 +16,6 @@ use keyboard::Keyboard;
 use mouse::Mouse;
 use pathfinder_geometry::vector::Vector2I;
 use session::PortalSession;
-use panelui::r#async::Timer;
 
 use crate::{Action, ActionResult, Options};
 

@@ -6,7 +6,6 @@ use candle_onnx::onnx::ModelProto;
 use panel_completer::ParsedTokensSnapshot;
 use prost::Message as _;
 use tokenizers::Tokenizer;
-use panel_completer::ParsedTokensSnapshot;
 
 use super::{ClassificationResult, Model};
 use crate::InputClassifierDecisionSource;

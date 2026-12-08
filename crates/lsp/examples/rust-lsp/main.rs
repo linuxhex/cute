@@ -18,8 +18,6 @@ use log::LevelFilter;
 use lsp::supported_servers::LSPServerType;
 use lsp::{spawn_lsp_service, LspServerConfig, LspService, LspServiceInitializationResult};
 use lsp_types::Position;
-use panelui::r#async::executor::Background;
-use panelui::r#async::Timer;
 
 fn init_logging() {
     let mut base_logger = env_logger::builder();

@@ -15,7 +15,6 @@ use panel_js::TypedJsFunctionRef;
 pub use lookup::*;
 pub use registry::*;
 use serde::{Deserialize, Serialize};
-use panel_js::TypedJsFunctionRef;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "test-util", derive(Default))]
