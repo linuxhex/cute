@@ -30,7 +30,19 @@
     python3 script/verify_role_faces.py            # 校验，漂移即非零退出
     python3 script/verify_role_faces.py --list     # 打印期望清单（重新同步后更新本脚本用）
 
-只依赖标准库：尺寸直接读 PNG IHDR，不引图像库。
+只依赖标准库：PNG 解码/轮廓/主色相走 `script/png_identity.py`（含 16-bit 母图），不引图像库。
+
+## 除了字节，还锁「同源」
+
+字节比对只拦「资产被重新处理过」。另一类缺陷是**头像与 Dock 图标根本不是同一张图**，
+2026-12-08 实测到：`Panel.icns`（macOS 打包真正用的那份）在融合分支上还是上一代旧图，
+而八张 seal 已是 panel-bk 幽灵 —— 轮廓 IoU 只有 0.6207（同源的实测值是 0.9707）。
+所以这里额外钉三条**像素级**判据：
+
+1. 每张 seal 的 alpha 轮廓必须与 `appicon.png` 同源（IoU ≥ `IOU_MIN_SAME_ART`）；
+2. 八张的主色相两两至少差 `HUE_SEP_MIN_DEG`（撞色 = 所有角色同一张脸）；
+3. `amber` 档应与母图同色相（bk `gen-avatars.mjs` 的 `HUES` 里 amber 是 delta=0 那档），
+   其余七档必须偏离母图 —— 偏离 0 就说明转色那一步没生效。
 """
 
 from __future__ import annotations
@@ -40,8 +52,13 @@ import os
 import struct
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import png_identity as pi  # noqa: E402
+
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FACE_DIR = os.path.join(REPO_ROOT, "app", "assets", "bundled", "png")
+APPICON_PNG = os.path.join(FACE_DIR, "appicon.png")
 
 # 八色 → 资产名。键是文件名里的色名，与 panel-bk `agentAvatar.ts` 的 GHOST_NAMES 同集合。
 # 值是 2026-12-08 从 bk 产物同步后的 sha256；任何重采样/重压缩都会改变它。
@@ -83,6 +100,69 @@ def listing() -> int:
     return 0
 
 
+def check_homology(bad: list[str]) -> None:
+    """像素级同源：轮廓像应用图标、八档色相确实分开了。"""
+    if not os.path.isfile(APPICON_PNG):
+        bad.append(f"应用图标母图不存在：{APPICON_PNG}（头像声称是它换色，没有它无从对账）")
+        return
+    try:
+        appicon = open(APPICON_PNG, "rb").read()
+        app_mask = pi.alpha_mask(appicon)
+        app_hue = pi.dominant_hue_deg(appicon)
+    except pi.PngError as err:
+        bad.append(f"应用图标母图解不开：{err}")
+        return
+    if app_hue is None:
+        bad.append("应用图标母图没有饱和像素，主色相无从取值")
+
+    hues: dict[str, int] = {}
+    for name in EXPECTED:
+        path = os.path.join(FACE_DIR, f"seal-{name}.png")
+        if not os.path.isfile(path):
+            continue
+        try:
+            data = open(path, "rb").read()
+            ratio = pi.iou(app_mask, pi.alpha_mask(data))
+            hue = pi.dominant_hue_deg(data)
+        except pi.PngError as err:
+            bad.append(f"seal-{name}.png 像素判据跳过：{err}")
+            continue
+        if ratio < pi.IOU_MIN_SAME_ART:
+            bad.append(
+                f"seal-{name}.png 与应用图标不是同一张图：轮廓 IoU={ratio:.4f}"
+                f"（阈值 {pi.IOU_MIN_SAME_ART}，实测同源 0.97 / 换图 0.62）"
+            )
+        if hue is None:
+            bad.append(f"seal-{name}.png 没有饱和像素（整张是灰的？转色那一步没生效）")
+            continue
+        hues[name] = hue
+        gap = pi.hue_gap_deg(hue, app_hue) if app_hue is not None else None
+        if gap is None:
+            continue
+        if name == "amber":
+            # bk HUES 里 amber 的 delta = 0，它就该等于母图色相
+            if gap > pi.HUE_BRAND_MAX_DEG:
+                bad.append(
+                    f"seal-amber.png 本应等于应用图标原色（bk HUES 里 amber delta=0），"
+                    f"实测色相差 {gap}° > {pi.HUE_BRAND_MAX_DEG}°"
+                )
+        elif gap < pi.HUE_SEP_MIN_DEG:
+            bad.append(
+                f"seal-{name}.png 色相只比应用图标偏了 {gap}°（应 ≥ {pi.HUE_SEP_MIN_DEG}°），"
+                "等于没换色"
+            )
+
+    names = sorted(hues)
+    for i in range(len(names)):
+        for j in range(i + 1, len(names)):
+            gap = pi.hue_gap_deg(hues[names[i]], hues[names[j]])
+            if gap < pi.HUE_SEP_MIN_DEG:
+                bad.append(
+                    f"seal-{names[i]}.png 与 seal-{names[j]}.png 主色相差仅 {gap}°"
+                    f"（应 ≥ {pi.HUE_SEP_MIN_DEG}°）—— 两色会撞成一张脸"
+                )
+
+
 def verify() -> int:
     bad: list[str] = []
     for name, want in EXPECTED.items():
@@ -112,11 +192,16 @@ def verify() -> int:
                 f"{stray} 又回来了：它是「同一张幽灵换个色」的重复拷贝，"
                 f"色由 RoleColor→seal 名表决定，不该按 agent 造第二份资产"
             )
+    check_homology(bad)
+
     if bad:
         for line in bad:
             print(f"error: {line}", file=sys.stderr)
         return 1
-    print(f"OK: 8 张头像资产与 panel-bk 产物逐字节一致（{SIDE_PX}x{SIDE_PX}）")
+    print(
+        f"OK: 8 张头像资产与 panel-bk 产物逐字节一致（{SIDE_PX}x{SIDE_PX}），"
+        f"且轮廓与 appicon.png 同源、八档色相两两相差 ≥{pi.HUE_SEP_MIN_DEG:.0f}°"
+    )
     return 0
 
 

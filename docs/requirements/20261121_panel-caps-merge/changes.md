@@ -544,3 +544,210 @@ rustfmt：本分支基底文件 gui_drive.rs 22 个 hunk、master 那份 17 个�
 | `sync_agent_groups` | 纯空转 | `persistence/sqlite.rs:3497` 每次 `save_app` 把群档 load 后原样重写，自身注释「目前只做加载即落盘」 |
 | Seat/SeatBoard | 类型层已清干净 | `struct Seat|SeatBoard|demote_seats_of_role` 零命中，只剩注释与 `seat_base()` 这类**词汇债**（`left_panel.rs:4292`） |
 | `agent_group_panes` 表 | 仍在，未复用未删 | `persistence/src/schema.rs:72`、`model.rs:12`/`:682`、`sqlite.rs:1140` 整表删 |
+
+## 头像口径改回 + 合并残留清理（2026-12-08，轮次：round 6）
+
+### 一、用户口径纠正：角色头像与群头像 = **应用图标换色**
+
+用户原话（第三次说同一件事）：**「角色头像和群头像用应用图标，只是改不同颜色」**。
+同一口径的历史两次：2026-11-15「角色头像为什么不用给你的应用的图，改颜色呢，你自己做的不好看」、
+2026-11-20「不是给你应用图标了吗，照着应用图标一样换换颜色」（后者落在 panel-bk
+`src/app/agentAvatar.ts` 的头注释里）。
+
+**「后来不知为什么不对」的两个真因，都实测定位到了：**
+
+1. **`b283da1c4`（2026-12-06）把「应用图标」读成了「品牌图标」**，将左栏头像整条换成
+   Claude/Codex/Qoder/Trae 的厂商 SVG，并删掉换色剪影通路。本轮改回；品牌 logo 只保留在
+   **选 agent** 的位置（agent 挑选行、坐下流程、页签 agent 图标）——那里回答「这是哪个 CLI」。
+2. **资产本身从一开始就不是 bk 产物**：我们自制的 8 张 `seal-*.png` 与 bk
+   `src/assets/avatars/ghost-*.png` **8/8 字节不同**，右下角带白色弧边（肉眼可见），
+   违反本仓 2026-12-05 起的图标口径「直取 bk 产物、不重采样、不加处理」。
+   → 八张全部逐字节替换，并删掉 `seal-claude.png`/`seal-qoder.png`（coral/azure 的重复拷贝，
+   agent→色本该是代码表而不是第二份资产）。新增 `script/verify_role_faces.py`（纯标准库，
+   查实存 / 128×128 / sha256 清单 / 反向拦住重复资产复活）。
+
+**落点**（`app/src/workspace/view/left_panel.rs`，全部单点化）：
+`role_face_seal(RoleColor)` 八臂表 · `seal_face`（角色行）· `seal_cell`（群格，按资产原始
+尺寸等比 + 底对齐，沿用 `eebcf2aca` 的失真修法）· `identity_display_color(agent_key, role)`
+（角色档案色优先，无角色按 bk 同规则：claude→Red、qoder→Blue，其余稳定散列）。
+`render_member_chip` 的圆点原来内联写了一份且拿 `display_name()` 当散列输入，与群格不同源
+（同一成员两处两色），已并入同一函数、同一键原文。
+
+**验收**：新增 **U26c role face seal assets** 腿——八条路径取自**生产表**
+（`probe_role_face_seals`），腿里不抄文件名；判据 = 实存 + IHDR 128×128 + 两两不同。
+U26 腿的断言文案原写「seal 换色通路已删」，与实现相反，已改为写明本腿只管选 agent 的行。
+
+### 二、上一轮 FACE 五条红的第三层，随本轮自动消解
+
+`face imgcount` n1..n4 现在 **1 轮成帧即达标**（1/2/3/4）。也就是说上一轮留下的
+「整幅 9 个图元、条带 0 个」不是坐标错，而是两件事叠加：头像走 `elements::Icon` 时图元进
+`layer.icons`（探针只数 `layer.images`）**且** 该路径在 headless 首帧恒 `AssetState::Loading`。
+头像回到 `Image` 元素后两个问题一起消失。**判据未放宽过**，全程靠改实现而不是改断言。
+
+### 三、cwork-rust 完成度闸抓出的合并残留（7 处重复 `use`）
+
+按技能要求跑 `bash ~/.claude/skills/cwork-rust/scripts/rust-check.sh done .`，
+`cargo check --workspace --all-targets --all-features` 报 E0252。三基线对照实测：
+**只存在于本分支**（master `84cf7dd77` 与本分支开工前 `213215ce4` 都干净），
+即历次合并（`e301f649f` 的 `-X theirs` / `ab65b3dc8` 的找回）留下的，与本轮
+`flex/mod.rs` 那份重复 `probe_visit_children`（E0201）同类。
+
+为什么长期看不见——全在编译面盲区：`panel_completer/*/v2.rs`、`input_classifier/src/onnx/*`、
+`lsp/examples/rust-lsp` 在 **feature 门**后；`computer_use/src/linux/wayland/mod.rs` 是
+**Linux 专属模块**，macOS 不参与编译（平台维度盲区，同 `panel-rename-landmines` 记的 paths.rs）。
+已清 7 处；`cargo check -p panel_completer / -p lsp / -p input_classifier --all-targets
+--all-features` 均 EXIT=0；Linux 那处**未机验**（本机无 linux target）。
+
+### 四、闸口证据（2026-12-08，退出码直读）
+
+```
+cargo check -p panel --features gui_drive --all-targets        EXIT=0
+caps_check <空临时目录>                                         通过 105 / 失败 0  EXIT=0
+gui_drive 默认   RESULT summary: 258 lines, 0 failed            RUN_EXIT=0
+gui_drive RASTER RESULT summary: 263 lines, 0 failed            RUN_EXIT=0
+gui_drive FACE   RESULT summary: 303 lines, 0 failed            RUN_EXIT=0
+python3 script/verify_role_faces.py                             EXIT=0
+rustfmt left_panel.rs：改动前 5 个存量 hunk / 改动后 5 个，新增函数零 diff
+rust-check.sh done .：RC=1，剩余项全部是**存量债**（clippy unwrap/todo/unimplemented 计数、
+  --no-default-features 组合）——见下「未验证面」，不因本轮引入。
+```
+
+### 五、未验证面（沉默即谎报）
+
+1. **真机肉眼点验头像观感**：TCC 无录屏权限，八张换色图标在 46px / 22.5px 格子里的实际效果
+   （尤其群格底对齐裁切）仍需用户看一眼。这是本轮唯一无法自证的一条。
+2. `computer_use/src/linux/wayland/mod.rs` 的修复未经编译验证（无 linux target）。
+3. `rust-check.sh done` 仍 RC=1：`unimplemented!/todo!` 29 处、`unwrap/expect` 1870 处、
+   unsafe 411 行 vs SAFETY 注释 52 处、clippy `-D warnings` 大面积存量红——**均为改造前既有**，
+   本轮没有新增（rustfmt/clippy 按文件+行号范围过滤核对）。要不要单开一个「静态债」单元，请用户定。
+4. `--no-default-features` 组合编译不过：未逐 feature 显式矩阵验证（`cargo hack --feature-powerset`
+   未跑），该面**未机验**。
+
+## 头像↔应用图标同源 + 两道新闸（2026-12-08，轮次：round 7）
+
+用户原话（本轮四条，全部照录）：
+「参考panel-bk和开源的orca继续的做升级」/「用cwork-do完成，用cwork-rust写」/
+「master分支合并进当前分支，有冲突，优先使用master的」/
+「**角色agent的头像使用应用的图标，这是改颜色，记得你之前有段时间这个是对的，你可以参考下panel-bk**」（同一口径第四次）。
+
+### 一、两条与既有说法相反的事实
+
+**1. 「把 master 并进来」今天已无 merge 可做，但确实有一处被历次合并吃掉了。**
+`git log --oneline HEAD..master` 为空、`git merge-base --is-ancestor master HEAD` = YES，
+且 origin 上根本没有 master 分支（`git ls-remote --heads origin` 只有 `main`、本特性分支、dependabot）。
+round 5（`8107411ff`）已并完。**「优先用 master」在这棵树上唯一的真实落点是一个二进制**：
+`app/channels/panel/icon/Panel.icns` —— 本分支 `ff5c9946…`/719107B，master `377b6017…`/3082570B
+（后者正是 `c7ae8e5d6`「应用图标统一换成 panel-bk 那款」的产物，而 `c7ae8e5d6` **不在 HEAD 的祖先里**，
+它是通过 master 进来的；`e301f649f` 那次「冲突以 master 为准」在二进制上并没有真的以 master 为准）。
+
+**2. 头像与 Dock 图标从来没同时成立过（这才是「之前对、后来不对」的一半）。**
+像素量出来的（`script/png_identity.py`，128×128 最近邻网格）：
+
+| 对象 | alpha 覆盖 | 主色相 | 与 `appicon.png` 轮廓 IoU |
+|---|---|---|---|
+| 本分支旧 `Panel.icns`（ic10） | **1.000（整幅不透明=带底板）** | **190°（青蓝）** | **0.6254** |
+| master 的 `Panel.icns`（ic10，已恢复） | 0.625 | 25°（品牌橙） | **1.0000** |
+| `app/assets/bundled/png/appicon.png` | 0.625 | 25° | — |
+| 八张 `seal-*.png` | 0.617 | 7°…325° 八档 | **0.9707** |
+
+即：`no-padding/` 七档、`AppIcon.icon/Assets/4-2.png`（md5 `011af52b…` 与 `appicon.png` 全等）、
+八张 seal 早已是 panel-bk 那只幽灵，**唯独 macOS 打包真正用的 `Panel.icns` 是上一代旧图**。
+资产链条本身今天可自证：`appicon.png` 与 bk `buildResources/icon.png` md5 全等
+（`011af52b321e01df4e03bf65e333fd60`），而 bk `scripts/gen-avatars.mjs:23/216-226` 确认
+`ghost-<色>.png` 就是把这张母图**只转色相**（`HUES` 八档 delta，amber 的 delta=0）再 `sips` 降到 128。
+
+### 二、为什么这种退化的闸门一个都不响（本轮真正修的是这个）
+
+| 既有闸 | 为什么放行 |
+|---|---|
+| `script/generate_icons.py --verify` | `REQUIRED` 只含 `no-padding/*.png` + `icon.ico`，**不含 icns**（旧 `:46`） |
+| `script/panel_icon.sh:85-91` | 比的是「bundle 里的 `AppIcon.icns` == canonical `Panel.icns`」，canonical 自己就是旧的 → 必然相等 |
+| `script/verify_role_faces.py` | 只比 头像 ↔ bk 字节，不比 头像 ↔ **应用图标** 是否同一张图 |
+| `gui_drive` U26c 腿 | 只核「实存 / IHDR 128×128 / 两两不同」，且八条路径取自生产表 `probe_role_face_seals` 本身（`gui_drive.rs:3159`），映射整体写反照绿 |
+
+**头像口径从来没有一道闸把它和「应用图标」钉在一起，全靠肉眼 —— 这就是它反复回退的机制。**
+
+### 三、做了什么（本轮零 `.rs` 改动，故不需编译闸；见下）
+
+1. `git checkout master -- app/channels/panel/icon/Panel.icns`（恢复 master 那份，md5 与 master 全等）。
+2. 新增 `script/png_identity.py`（**纯标准库**）：PNG 解码（8/16-bit、五种 filter 全还原，
+   16-bit 取每样本高字节降位，与 bk 生成脚本同口径）、alpha 轮廓（最近邻 128 网格 —— 不用插值，
+   否则阈值随缩放算法漂移就不可复现）、中位主色相（环量，取中位数不取均值：350° 与 10° 的均值是 180°）、
+   `.icns` 容器条目遍历。阈值 `IOU_MIN_SAME_ART=0.95` 的实测依据写在文件头（同源 0.9707 / 换图 0.6254）。
+3. `script/generate_icons.py` 新增 `check_mac_icns()` 并接进 `verify()`：icns 最大 PNG 档必须 ≥512、
+   且与 `appicon.png` 轮廓同源；另钉 `AppIcon.icon/Assets/4-2.png == appicon.png` 逐字节。
+4. `script/verify_role_faces.py` 新增 `check_homology()`：八张 seal 轮廓与应用图标同源；
+   `amber` 档色相必须等于母图（bk `HUES` 里 amber delta=0）；其余七档必须偏离母图且八档两两相差 ≥12°。
+
+### 四、闸口证据（正向 + 反向对照都做了，退出码直读）
+
+```
+python3 script/generate_icons.py --verify
+  恢复前 → error: Panel.icns 的 ic10 档与 appicon.png 不是同一张图：轮廓 IoU=0.6254（阈值 0.95…）
+           图标校验失败：1 处不一致                                RC≠0  ← 反向对照，证明这道闸会咬
+  恢复后 → 图标校验通过：6 个渠道 × 8 个文件，与 canonical 逐字节一致   RC=0
+python3 script/verify_role_faces.py
+  → OK: 8 张头像资产与 panel-bk 产物逐字节一致（128x128），
+        且轮廓与 appicon.png 同源、八档色相两两相差 ≥12°          RC=0
+逐档实测：seal-amber/coral/sand/lime/teal/azure/violet/rose vs appicon  IoU 全 = 0.9707
+  主色相 25/7/67/100/155/190/270/325°；与 amber 的环量色差 0/18/42/75/130/165/115/60°
+  （amber=0° 正是 bk HUES delta=0 的那档，说明「换色」这一步真的只转了色相）
+md5 app/channels/panel/icon/Panel.icns = 377b60171ae0642904073b4b60428176（与 master 逐字节一致）
+```
+
+### 五、上一轮写进文档的归因，有一条是错的，以本条为准
+
+`40823c142` 的 commit message 与上一节「二」都写着「该路径在 headless 首帧恒 `AssetState::Loading`」。
+**读代码证否**：`crates/panelui_core/src/assets/asset_cache.rs:288-323` —— `load_asset` 只对
+`AssetSource::Async`（`:300`）与 `AssetSource::LocalFile`（`:325`）插 `loading()` 并异步装载；
+`AssetSource::Bundled`（`:304-322`）是**同步**分支，成功即 `Loaded`、失败即 `Error`，**不存在 Loading 态**。
+所以上一轮「条带 0 个图元」的真因只有一条：当时探针只数 `layer.images` 而头像走 `elements::Icon` 进
+`layer.icons`。`gui_drive.rs` 那个「最多 12 轮重渲成帧」的循环对 bundled 资产是多余的（无害，
+但它掩盖了「1 轮即达标」的真实原因）。这条纠正影响的是**归因**，不影响上一轮的结论与判据。
+
+### 六、本轮未做 / 仍未验证（沉默即谎报）
+
+1. **用户看到的还是旧产物** —— 这是「不对」的另一半，且与代码无关（实测取证）：
+   - `/Applications/Panel.app/Contents/MacOS/panel` 构建于 **2026-12-07 16:11:33**，
+     早于修复提交 `40823c142`（12-08 09:14）约 17 小时；
+   - 那个二进制 `strings` 搜 `seal-coral`/`seal-amber` **0 命中**、`trae.svg` **3 命中**
+     → 跑的是 `b283da1c4` 厂商 logo 那一版；同文件的 `x-close.svg` 能搜到，证明探针有效；
+   - `ps` 显示本仓 Panel 自 **12-07 21:01** 起再没启动，12-08 15:47 起活着的是
+     **`/Applications/Cute.app`（Electron，出自 `~/Study/gitea/cute`，`com.desk-mate.app`）**
+     —— **必须先跟用户确认他说的是哪个窗口**，否则本轮所有修复都不解释他看到的现象；
+   - 装载机制：`crates/panel_assets/src/lib.rs:7-10` 的 rust-embed（`folder = "../../app/assets"`）
+     在 release 是**编译期内嵌**、debug（`debug_assertions`）走运行期读文件系统
+     （`rust-embed-impl-8.7.2/src/lib.rs:47-51` / `:150-165`，`crates/panel_assets/Cargo.toml:20-23`
+     只给 wasm 开了 `debug-embed`）→ **debug 包改图不重编就能看到新头像，所以 debug 观感不能当 release 产物正确的证据**；
+   - 出包正解：`./script/macos/bundle --selfsign --nouniversal` → `target/release/Panel.app`，
+     验产物 `strings -a target/release/Panel.app/Contents/MacOS/panel | grep -c "seal-coral"` 应为 1，
+     再替换 `/Applications/Panel.app`。**本轮未执行**：`target/` 现为空（冷编译要几十分钟），
+     且替换用户正在用的 App 属对外动作，等用户点头。
+2. **6 处 Oz 编排头像不符合口径**（画的是「哈希色圆盘 + 首字母」，既非换色 seal 也非品牌 logo）：
+   `app/src/ai/blocklist/agent_view/orchestration_pill_bar.rs:686`、`:706`、`:1353`、`:1355`，
+   `app/src/ai/blocklist/usage/conversation_usage_view.rs:727`、`:730`；机制单一
+   （`orchestration_pill_bar.rs:97 pill_avatar_color` + `:105 pill_initial` + `:2141 render_avatar_disc`）。
+   它们是 Oz 云端编排的子 agent，不是 `panel_agent_group::Role` —— 要不要纳入「角色头像」口径，需用户裁定。
+3. **一颗仍在仓里的地雷**：`app/scripts/gen-seals.mjs`（9923B，2026-11 那批「与 bk 8/8 字节不同、
+   右下角带白弧边」自制产物的生成器）还在，且硬编码 `ROOT='/Users/caomunian/Study/cute'`、
+   `SOURCE='/Users/caomunian/Study/panel/buildResources/icon.png'`（本仓无此文件，跑了必失败）。
+   全仓无 build/CI 调用（只有 `left_panel.rs:4260` 一条注释提到），但**谁顺手跑一下就覆盖掉八张**。
+   现在有 `verify_role_faces.py` 的 sha256 + 同源双闸兜着，但删掉它才是根治 —— 删文件属破坏性操作，待用户点头。
+4. **欢迎页/开始页引用了不存在的资产**：`bundled/svg/panel-logo-neutral.svg` 被
+   `app/src/pane_group/pane/welcome_view.rs:246` 与 `get_started_view.rs:211` 引用，但
+   `app/assets/bundled/svg/` 里没有这个文件 → 按 `asset_cache.rs:320` 会落 `Error`，**静默不画**
+   （bundled 路径无 `Loading` 态，所以也不会「等一下就有」）。
+5. 与 panel-bk 渲染层的偏差（本轮只核对、未改）：已亲自复核两枚最要紧的——
+   - `.group-face` 在 bk 是 `views.css:389-394` 的 **`object-fit: cover`**，
+     而我们 `left_panel.rs:4427` 的注释写着「panel `.group-face`：无 `object-fit`」并据此实现成
+     等比 + 底对齐（`seal_cell:4445-4449`）→ **注释与真值相反，n2/n3 的 22.5×46 长格会画小了**；
+   - 座位行取色优先级：bk 是 `SidebarLists.tsx:709` 的 `agent.brandColor ?? role?.color`
+     （brandColor 生产者 `electron/main/registry/agents.ts:82/97`，claude=orange、qoder=green），
+     我们 `left_panel.rs:4510` 只用 `role.color`，不查 brandColor；
+   其余（未读角标位置/配色、状态点尺寸、未知 agent 兜底散列的 32 位与裸 agentId、
+   亮色档 `role_color_fill` 缺主题分支…**均来自本轮派出的只读审计，尚未逐条亲验**，
+   动手前先按本节口径复核，不当既成事实用）；
+6. 真机肉眼点验（46px 角色行、22.5px 群格、Dock 图标）：TCC 无录屏权限，仍需用户看一眼。
+7. 本轮**没有任何 `.rs` 改动**（只动 1 个二进制资产 + 3 个 python 脚本 + 文档），
+   故 `rust-check.sh done` 与 `gui_drive` 三套件**本轮未重跑**；`script/png_identity.py` 是新增
+   纯标准库脚本，无 Rust 侧消费者。上一轮的闸口证据仍然有效（`changes.md` 上一节「四」）。

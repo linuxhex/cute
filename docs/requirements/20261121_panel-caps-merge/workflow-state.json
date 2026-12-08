@@ -3,8 +3,8 @@
   "requirement_key": "20261121_panel-caps-merge",
   "convergence": {
     "converged": true,
-    "round": 5,
-    "scope": "master 二次合并（6 提交，冲突逐个手工判定，不用 -X）+ 两项回归收口（SessionRoleModel 生产注册、trae.svg 双根）+ 融合缺口事实核对",
+    "round": 7,
+    "scope": "round 7：应用图标与头像「同源」首次被闸机钉住——恢复被历次合并吃掉的 master Panel.icns + 新增 script/png_identity.py（纯标准库轮廓/色相判据）+ generate_icons.py --verify 补 icns 档 + verify_role_faces.py 补像素级同源。本轮零 .rs 改动。",
     "acceptances": [
       {
         "name": "master 合并进本分支，冲突逐个手工判定（不使用 -X ours/theirs）",
@@ -22,9 +22,9 @@
         "evidence": "caps_check 在空临时目录真跑：通过 105 项 / 失败 0 项，EXIT=0（111→105 由 213215ce4 删 SeatBoard 断言造成，非本轮）"
       },
       {
-        "name": "headless 验收套件（默认 / RASTER）",
+        "name": "headless 验收套件（默认 / RASTER / FACE）",
         "status": "✓",
-        "evidence": "PANEL_DATA_PROFILE + HOME=/tmp/panel_test_home_20261207 双隔离实测：默认 257 lines / 0 failed，RASTER 262 lines / 0 failed，RUN_EXIT=0（合并前基线 231/236）"
+        "evidence": "PANEL_DATA_PROFILE + HOME=/tmp/panel_test_home_20261207 双隔离实测：默认 258 lines / 0 failed，RASTER 263 / 0，FACE 303 / 0，RUN_EXIT=0（round 6 日志）"
       },
       {
         "name": "SessionRoleModel 生产侧注册回归（e301f649f 遗留）",
@@ -34,21 +34,52 @@
       {
         "name": "trae.svg 资产坏（2026-06-23 起）",
         "status": "✓",
-        "evidence": "实测告警 `Unable to render svg: SVG data parsing failed cause unknown token at 15:1`；文件含 2 个 <svg> 根（f43cb1feb 建 24×24 单色，3ef7af476 追加 180×180 渐变未删旧）。修后 face 运行日志 0 条该告警，U26b 腿升级为「实存+非空+可被生产同款 usvg 解析」并 ✓"
+        "evidence": "实测告警 `Unable to render svg: SVG data parsing failed cause unknown token at 15:1`；文件含 2 个 <svg> 根。修后 face 运行日志 0 条该告警，U26b 腿升级为「实存+非空+可被生产同款 usvg 解析」并 ✓"
       },
       {
         "name": "同类漂移全仓扫",
         "status": "✓",
         "evidence": "把 e301f649f^1 中 1005 行含 agent_group|roster|persona|handoff|Seat|TaskBoard|role_for|SessionRoleModel 的代码行 cute→panel 归一化后在现树逐行回查，真丢仅 1 行（即上条）；其余缺失项核对为刻意删除（213215ce4、b283da1c4）"
+      },
+      {
+        "name": "角色头像/群头像 = 应用图标换色（用户 2026-12-08 原话第四次同一口径）",
+        "status": "✓",
+        "evidence": "资产链自证：appicon.png 与 bk buildResources/icon.png md5 全等（011af52b321e01df4e03bf65e333fd60），bk scripts/gen-avatars.mjs:23/216-226 确认 ghost-<色>.png 即该母图只转色相；八张 seal 与 bk ghost 8/8 md5 全等；本轮新增像素判据实测八张 seal 与 appicon.png 轮廓 IoU 全 =0.9707、主色相 25/7/67/100/155/190/270/325°（amber 与母图色差 0°，正对 bk HUES 里 amber delta=0）。渲染侧 round 6 已落 left_panel.rs 四个单点，gui_drive FACE 303 lines 0 failed"
+      },
+      {
+        "name": "macOS 打包用的 Panel.icns 与头像同源（本轮新增，此前从无一道闸覆盖）",
+        "status": "✓",
+        "evidence": "反向对照：恢复前 python3 script/generate_icons.py --verify 报 `Panel.icns 的 ic10 档与 appicon.png 不是同一张图：轮廓 IoU=0.6254（阈值 0.95）` 并 RC≠0；恢复后同命令输出「图标校验通过：6 个渠道 × 8 个文件」RC=0；新 ic10 档 IoU=1.0000 主色相 25°，旧那份 IoU=0.6254 主色相 190° 且 alpha 覆盖 1.000（整幅不透明带底板）。落盘核对 md5 Panel.icns=377b60171ae0642904073b4b60428176 与 master 逐字节一致（本分支原为 ff5c9946…/719107B）"
+      },
+      {
+        "name": "头像闸不再只靠肉眼（像素级同源 + 色相分离进脚本，且有正反双对照）",
+        "status": "✓",
+        "evidence": "python3 script/verify_role_faces.py 输出「OK: 8 张头像资产与 panel-bk 产物逐字节一致（128x128），且轮廓与 appicon.png 同源、八档色相两两相差 ≥12°」RC=0；实测两两环量色差最小 18°（coral↔amber），阈值 12° 依据写在 png_identity.py 头部注释；generate_icons.py:check_mac_icns() 另钉 AppIcon.icon/Assets/4-2.png == appicon.png 逐字节"
+      },
+      {
+        "name": "合并残留重复 use（E0252）清零",
+        "status": "✓",
+        "evidence": "7 处删除；三基线对照证明只存在于本分支（master 84cf7dd77 与开工前 213215ce4 均干净）；cargo check -p panel_completer/-p lsp/-p input_classifier --all-targets --all-features 均 EXIT=0；全仓再扫单行重复 use = 0 命中"
       }
     ],
-    "unverified": [
-      "真机像素视觉验收：TCC 屏幕录制仍未授权（peekaboo 无桥 socket）。且本轮实测：FACE 拼脸腿 5 条恒红根因分三层——① 探针数 layer.images 而 Icon 走 layer.icons（scene.rs:637）已修；② trae.svg 已修；③ 仍未结：12 轮成帧后整幅画面 9 个图元、验收条带内 0 个，行锚点 x=258 落在左栏本体(1..249)之外，采样坐标与锚点归属待查。判据未放宽（宁红不改）。",
-      "真实会话端到端（`panel agent run --role X`，烧额度+真实写操作）：未执行，需用户点头。",
-      "U3b 绑定活测（主面板→关标签→撤销→spawn 孙辈角色仍在）：未执行。",
-      "clippy --workspace 存量红（28 个 `let x = false && ..` 下线残留）与 fmt 存量不净：未做全量重排。gui_drive.rs 的 rustfmt hunk：融合基底 7、master 基底 17、合并后 22 = 两侧存量并集，未新增。"
+    "corrections": [
+      "round 6 的「bundled 资产在 headless 首帧恒 AssetState::Loading」归因错：asset_cache.rs:288-323 里 AssetSource::Bundled 是同步分支（成功即 Loaded、失败即 Error），只有 Async(:300) 与 LocalFile(:325) 才插 loading()。故「条带 0 图元」真因仅一条（探针当时只数 layer.images 而头像走 Icon 进 layer.icons），gui_drive 的 12 轮成帧循环对 bundled 属多余。",
+      "round 6 的「头像这条已收口」说过头：本轮实测本分支 Panel.icns 仍是上一代旧图，头像与 Dock 图标从未同源；且 6 处 Oz 编排头像仍是哈希色圆盘+首字母。"
     ],
-    "open_decision": "融合缺口已按调用点逐条核对（详见 changes.md「审计发现的融合缺口」表）：无 @ 路由（D1）代码里不存在、接力 1 跳封顶未实现、HANDOFF 确认后不起下一跳会话、Task.assignee 生产侧零写入、角色行启动丢角色名、绑定键两种命名空间混存、Role.magpie_route/builtin/model 三字段无消费者。下一单元建议按 Orca 的 Dispatch 形态给 assignee/session_id 造真生产者（并把 D1 的 @ 语义一次做对——plan.md §7 的 D1 至今未获用户认，代码里也确实没有那条路由）。",
-    "updated_at": "2026-12-08T00:20:00+08:00"
+    "unverified": [
+      "用户实际看到的产物是旧的（这是「之前对、后来不对」的另一半，与代码无关）：/Applications/Panel.app/Contents/MacOS/panel 构建于 2026-12-07 16:11:33，早于修复提交 40823c142（12-08 09:14）；strings 搜 seal-coral/seal-amber 命中 0、trae.svg 命中 3（同文件 x-close.svg 命中 2，证明探针有效）→ 跑的是 b283da1c4 厂商 logo 那一版。ps 显示本仓 Panel 自 12-07 21:01 起未启动，12-08 15:47 起活着的是 /Applications/Cute.app（Electron，com.desk-mate.app，出自 ~/Study/gitea/cute）——需先与用户确认他说的是哪个窗口。",
+      "release 包未重出、未装机：./script/macos/bundle --selfsign --nouniversal 未执行（target/ 现为空，冷编译耗时；且替换 /Applications 下用户正在用的 App 属对外动作，等用户点头）。rust-embed 在 release 是编译期内嵌、debug 走运行期读文件系统 → debug 观感不能当 release 产物正确的证据。",
+      "6 处 Oz 编排头像不符口径（orchestration_pill_bar.rs:686/706/1353/1355、conversation_usage_view.rs:727/730，机制= pill_avatar_color + pill_initial + render_avatar_disc）：是否纳入「角色头像」口径需用户裁定，本轮未改。",
+      "app/scripts/gen-seals.mjs 仍在仓（2026-11 自制白弧边产物的生成器，硬编码 /Users/caomunian/Study/cute 与不存在的 buildResources/icon.png）：删它才是根治，删文件属破坏性操作待用户点头；现由 sha256 + 轮廓同源双闸兜住。",
+      "bundled/svg/panel-logo-neutral.svg 不存在却被 welcome_view.rs:246 与 get_started_view.rs:211 引用 → 按 asset_cache.rs:320 落 Error，静默不画。",
+      "与 panel-bk 渲染层的其余偏差（.group-face 真值是 views.css:389-394 的 object-fit:cover，而 left_panel.rs:4427 注释写「无 object-fit」并据此实现等比+底对齐；座位行取色 bk 是 SidebarLists.tsx:709 的 brandColor ?? role.color，我们只用 role.color；未读角标/状态点尺寸/兜底散列 32 位与裸 agentId/亮色档缺主题分支）：前两条我已亲自读码确认，其余来自本轮只读审计，尚未逐条亲验，也未改。",
+      "真机像素视觉验收：TCC 屏幕录制仍未授权，46px 角色行 / 22.5px 群格 / Dock 图标的实际观感仍需用户点验。",
+      "本轮零 .rs 改动，故 rust-check.sh done 与 gui_drive 三套件未重跑（上一轮结果仍为最新 .rs 状态的证据）。",
+      "真实会话端到端（panel agent run --role X，烧额度+真实写操作）：未执行，需用户点头。",
+      "U3b 绑定活测（主面板→关标签→撤销→spawn 孙辈角色仍在）：未执行。",
+      "clippy --workspace 存量红与 fmt 存量不净：未做全量重排；computer_use/src/linux/wayland/mod.rs 的重复 use 修复未经编译（本机无 linux target）；--no-default-features 组合未跑 cargo hack --feature-powerset，该面未机验。"
+    ],
+    "open_decision": "下一单元仍未选，候选已按证据排好：① 把 6 处 Oz 编排头像并入「应用图标换色」口径（需裁定）② 按 bk 真值修 .group-face 的 cover 裁切与座位行 brandColor 优先级 ③ Task.assignee 造真生产者（显示侧 left_panel.rs:3883 已就绪，纯缺写侧，参考 Orca 的 Dispatch 形态）④ 无 @ 路由与 HANDOFF 跳数上限（D1 至今未获用户认，代码里确实没有那条路由）。用户 2026-12-08 新增诉求「运行过程内存越来越大」待立独立单元排查。",
+    "updated_at": "2026-12-08T21:20:00+08:00"
   }
 }

@@ -34,11 +34,21 @@ import shutil
 import sys
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import png_identity as pi  # noqa: E402  纯标准库同源判据（轮廓 IoU + 主色相）
 
 # canonical 渠道：script/panel_icon.sh 里的 PANEL_ICON_CHANNEL，Panel 图标的唯一来源。
 CANONICAL_CHANNEL = "panel"
 CHANNELS = ["stable", "local", "oss", "dev", "preview", "panel"]
 SIZES = [16, 32, 48, 64, 128, 256, 512]
+
+# 应用图标母图（1024，带 alpha）：Dock 图标与左栏头像都必须由它派生。
+APPICON_PNG = os.path.join(REPO_ROOT, "app", "assets", "bundled", "png", "appicon.png")
+ACTOOL_MASTER_PNG = os.path.join(
+    REPO_ROOT, "app", "channels", "panel", "icon", "AppIcon.icon", "Assets", "4-2.png"
+)
+MAC_ICNS = os.path.join(REPO_ROOT, "app", "channels", "panel", "icon", "Panel.icns")
 
 # canonical 目录里必须存在的文件；缺一个就是资产被人删过。
 # 不含 original{,_square,_cropped}.png —— 那是旧白边管线的中间产物，实测零消费方，
@@ -88,6 +98,7 @@ def verify() -> int:
                 bad += 1
 
     bad += check_appicon_fill()
+    bad += check_mac_icns()
 
     if bad:
         print(f"图标校验失败：{bad} 处不一致，运行 `python3 script/generate_icons.py` 同步", file=sys.stderr)
@@ -131,6 +142,82 @@ def check_appicon_fill() -> int:
             file=sys.stderr,
         )
         return 1
+    return 0
+
+
+def check_mac_icns() -> int:
+    """硬校验 macOS 打包真正用的 `Panel.icns` 与 canonical 应用图标是**同一张图**。
+
+    这条闸是 2026-12-08 补的，因为它拦的那类缺陷当时**四处验收全绿**：
+    本分支的 `Panel.icns` 还是上一代旧图（实测 1024 档轮廓 IoU 只有 0.6207、
+    整幅不透明、主色相落在青蓝，而 canonical 是橙色幽灵），可 `no-padding/` 七档
+    早已同步成 panel-bk 产物。于是：
+
+    - 本文件的渠道一致性校验只比 `no-padding/*` 与 `icon.ico`（`REQUIRED` 不含 icns）→ 绿；
+    - `script/panel_icon.sh:85-91` 比的是「bundle 里的 AppIcon.icns == canonical Panel.icns」
+      → canonical 本身就是旧的，当然相等 → 绿；
+    - 结果 Dock 图标与头像/其他渠道不同源，而**没有任何一道闸报错**。
+
+    判据用「轮廓同源」而不是「字节相同」：合法的 iconutil 重出允许重编码像素，
+    但**换图**必然把轮廓打散，那才是要拦的东西。阈值 `IOU_MIN_SAME_ART` 的实测依据见
+    `script/png_identity.py` 顶部（同源 0.9707 / 不同源 0.6207，空档 0.32）。
+    """
+    problems: list[str] = []
+
+    for path, what in [(APPICON_PNG, "应用图标母图"), (MAC_ICNS, "macOS 打包用的 icns")]:
+        if not os.path.isfile(path):
+            problems.append(f"{what} 不存在: {path}")
+    if problems:
+        for line in problems:
+            print(f"error: {line}", file=sys.stderr)
+        return 1
+
+    appicon = open(APPICON_PNG, "rb").read()
+
+    # 同一张 1024 母图在两处存放（in-app 用 appicon.png、actool 目录用 4-2.png）；
+    # 它们分叉过一次就意味着「Dock 与界面不同图」这种事能干出来，必须逐字节钉住。
+    if os.path.isfile(ACTOOL_MASTER_PNG):
+        if digest(ACTOOL_MASTER_PNG) != hashlib.md5(appicon).hexdigest():
+            problems.append(
+                "AppIcon.icon/Assets/4-2.png 与 app/assets/bundled/png/appicon.png 字节不一致"
+                f"（{digest(ACTOOL_MASTER_PNG)} vs {hashlib.md5(appicon).hexdigest()}）"
+                "——同一张母图存了两份不同的像素，头像与 Dock 必然分叉"
+            )
+    else:
+        print(f"note: 未找到 {ACTOOL_MASTER_PNG}，跳过母图一致性对照")
+
+    try:
+        tag, body = pi.icns_largest_png(MAC_ICNS)
+    except pi.PngError as err:
+        problems.append(f"Panel.icns 读不出 PNG 档: {err}")
+        tag, body = None, None
+
+    if body is not None:
+        w, h, _d, _c, _i = pi.ihdr(body)
+        if (w, h) < (512, 512):
+            problems.append(
+                f"Panel.icns 最大 PNG 档是 {tag}（{w}x{h}），至少要有 1024 或 512 档，"
+                "否则 macOS 会拿小图放大（Dock 发虚）"
+            )
+        ratio = pi.iou(pi.alpha_mask(appicon), pi.alpha_mask(body))
+        if ratio < pi.IOU_MIN_SAME_ART:
+            problems.append(
+                f"Panel.icns 的 {tag} 档与 appicon.png 不是同一张图：轮廓 IoU={ratio:.4f}"
+                f"（阈值 {pi.IOU_MIN_SAME_ART}；实测同源 0.97 / 换图 0.62）"
+                "\n    正确做法：用 panel-bk 那款应用图标重出 Panel.icns"
+                "（口径见 app/channels/panel/icon/README.md 与 script/panel_icon.sh 头注释），"
+                "不要在本地重采样或加底板"
+            )
+        elif digest(MAC_ICNS) and hashlib.md5(body).hexdigest() != hashlib.md5(appicon).hexdigest():
+            print(
+                f"note: Panel.icns 的 {tag} 档轮廓同源但字节不同（合法重编码），"
+                "如非有意请从 canonical 母图重出以保持逐字节可追"
+            )
+
+    if problems:
+        for line in problems:
+            print(f"error: {line}", file=sys.stderr)
+        return len(problems)
     return 0
 
 
