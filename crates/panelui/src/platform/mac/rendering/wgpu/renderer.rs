@@ -75,12 +75,6 @@ impl super::super::Renderer for Renderer {
             }
         }
     }
-
-    fn resize(&mut self, window: &WindowState) {
-        let _ = window
-            .unwrap_wgpu_resources()
-            .update_surface_size(window.physical_size());
-    }
 }
 
 impl WindowState {
@@ -89,7 +83,7 @@ impl WindowState {
             Device::Metal(_) => {
                 panic!("called the WGPU renderer with a metal device");
             }
-            Device::WGPU(resources) => resources,
+            Device::WGPU(window_resources) => &window_resources.resources,
         }
     }
 }

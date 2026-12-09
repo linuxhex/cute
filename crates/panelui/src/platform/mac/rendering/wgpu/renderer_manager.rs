@@ -1,44 +1,27 @@
-use std::collections::HashMap;
-use std::hash::{DefaultHasher, Hash, Hasher};
-
-use pathfinder_geometry::vector::Vector2F;
-use wgpu::Device;
+use std::cell::RefCell;
 
 use crate::rendering::wgpu::{Renderer, Resources};
 use crate::rendering::GlyphConfig;
 
-pub struct RendererManager {
-    renderers: HashMap<DeviceID, Renderer>,
+pub struct WindowResources {
+    // Each AppKit window opens its own wgpu device. Drop the renderer's GPU
+    // resources with that window, before dropping the device and surface.
+    renderer: RefCell<Option<Renderer>>,
+    pub(crate) resources: Resources,
 }
 
-#[derive(Copy, Clone, Hash, Eq, PartialEq)]
-struct DeviceID(u64);
-
-impl From<&Device> for DeviceID {
-    fn from(value: &Device) -> Self {
-        let mut s = DefaultHasher::new();
-        value.hash(&mut s);
-        DeviceID(s.finish())
-    }
-}
-
-impl RendererManager {
-    pub fn new() -> Self {
+impl WindowResources {
+    pub(super) fn new(resources: Resources) -> Self {
         Self {
-            renderers: Default::default(),
+            renderer: RefCell::new(None),
+            resources,
         }
     }
 
-    /// Returns a [`Renderer`] identified by the device contained in [`Resources`].
-    pub fn renderer_for_resources(
-        &mut self,
-        resources: &Resources,
-        _window_size: Vector2F,
-    ) -> &mut Renderer {
-        use std::collections::hash_map::Entry::*;
-        match self.renderers.entry((&resources.device).into()) {
-            Occupied(entry) => entry.into_mut(),
-            Vacant(entry) => entry.insert(Renderer::new(resources, GlyphConfig::default())),
-        }
+    pub(in crate::platform::mac::rendering) fn with_renderer(&self, f: impl FnOnce(&mut Renderer)) {
+        let mut renderer = self.renderer.borrow_mut();
+        let renderer =
+            renderer.get_or_insert_with(|| Renderer::new(&self.resources, GlyphConfig::default()));
+        f(renderer);
     }
 }

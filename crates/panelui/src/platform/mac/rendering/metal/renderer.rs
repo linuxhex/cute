@@ -1083,11 +1083,6 @@ impl super::super::Renderer for Renderer {
             callback(frame);
         }
     }
-
-    fn resize(&mut self, _window: &WindowState) {
-        // TODO(alokedesai): Backport the optimization to only set the size of surface when a
-        // window is resized to the Metal renderer.
-    }
 }
 
 /// Writes the bytes of the `glyph` into a region of the current texture identified by `region`.
