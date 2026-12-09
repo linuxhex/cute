@@ -20,8 +20,6 @@ use itertools::Itertools;
 use num_traits::FromPrimitive;
 use objc::runtime::{Object, BOOL, NO, YES};
 use objc::{class, msg_send, sel, sel_impl};
-use pathfinder_geometry::rect::RectF;
-use pathfinder_geometry::vector::{vec2f, Vector2F};
 use panelui_core::accessibility::AccessibilityContent;
 use panelui_core::actions::StandardAction;
 use panelui_core::event::ModifiersState;
@@ -34,6 +32,9 @@ use panelui_core::r#async::{executor, Timer};
 use panelui_core::rendering::GPUPowerPreference;
 use panelui_core::windowing::WindowCallbacks;
 use panelui_core::{DisplayId, DisplayIdx, Event, OptionalPlatformWindow, Scene, WindowId};
+use parking_lot::Mutex;
+use pathfinder_geometry::rect::RectF;
+use pathfinder_geometry::vector::{vec2f, Vector2F};
 
 use super::delegate::DispatchDelegate;
 use super::rendering::{is_integrated_gpu, Device, RendererManager};
@@ -493,17 +494,13 @@ extern "C" {
         backgroundBlurRadiusPixels: u8,
         testMode: BOOL,
     ) -> id;
-    fn create_panel_island_panel(
-        contentRect: NSRect,
-        metalDevice: id,
-        testMode: BOOL,
-    ) -> id;
+    fn create_panel_island_panel(contentRect: NSRect, metalDevice: id, testMode: BOOL) -> id;
     fn is_panel_window(window: id) -> BOOL;
     fn get_frontmost_window() -> id;
     fn set_accessibility_contents(
         window: id,
-        value: id,    /* NSString */
-        help: id,     /* NSString */
+        value: id,     /* NSString */
+        help: id,      /* NSString */
         panelRole: id, /* NSString */
         setFrame: BOOL,
         frame: NSRect,
@@ -1127,15 +1124,14 @@ impl WindowState {
         next_id
     }
 
-    /// Attempts to resize the renderer with the new physical size of the window. Noops if there is
-    /// no device or the renderer manager is unset.
     fn resize_renderer(&self) {
-        if let Some((renderer_manager, device)) = self.renderer_manager.as_ref().zip(self.device())
-        {
-            let mut renderer_manager = renderer_manager.borrow_mut();
-            let renderer = renderer_manager.renderer_for_device(device, self.physical_size());
-
-            renderer.resize(self);
+        // Resizing updates the surface without compiling a renderer for a window
+        // that has yet to draw its first frame.
+        #[cfg(wgpu)]
+        if let Some(Device::WGPU(window_resources)) = self.device() {
+            let _ = window_resources
+                .resources
+                .update_surface_size(self.physical_size());
         }
     }
 
@@ -1416,32 +1412,44 @@ static LAST_FRAME_RENDERED: std::sync::atomic::AtomicI64 = std::sync::atomic::At
 /// process is healthy" reports: it tells us whether the render loop stopped
 /// being scheduled entirely, or is running but failing every frame.
 fn start_render_watchdog() {
-    std::thread::Builder::new()
+    static STARTED: Mutex<bool> = Mutex::new(false);
+    let mut started = STARTED.lock();
+    if *started {
+        return;
+    }
+
+    match std::thread::Builder::new()
         .name("render-watchdog".into())
-        .spawn(|| loop {
-            std::thread::sleep(Duration::from_secs(10));
-            let last = LAST_FRAME_RENDERED.load(std::sync::atomic::Ordering::Relaxed);
-            if last == 0 {
-                // No frame rendered yet; nothing to compare against.
-                continue;
-            }
-            let now_secs = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_secs() as i64)
-                .unwrap_or(0);
-            let stalled_for = now_secs.saturating_sub(last);
-            if stalled_for >= 30 {
-                log::warn!(
-                    "Render watchdog: no frame rendered for {stalled_for}s. \
-                     If the app appears frozen, capture a sample with `sample <pid> 5` \
-                     to identify which thread is stuck."
-                );
-                // Avoid log spam: only report once per stall by refreshing the
-                // baseline after reporting.
-                LAST_FRAME_RENDERED.store(now_secs, std::sync::atomic::Ordering::Relaxed);
-            }
-        })
-        .ok();
+        .spawn(run_render_watchdog)
+    {
+        Ok(_) => *started = true,
+        Err(err) => log::warn!("Failed to start render watchdog: {err}"),
+    }
+}
+
+fn run_render_watchdog() {
+    loop {
+        std::thread::sleep(Duration::from_secs(10));
+        let last = LAST_FRAME_RENDERED.load(std::sync::atomic::Ordering::Relaxed);
+        if last == 0 {
+            // No frame rendered yet; nothing to compare against.
+            continue;
+        }
+        let now_secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0);
+        let stalled_for = now_secs.saturating_sub(last);
+        if stalled_for >= 30 {
+            log::warn!(
+                "Render watchdog: no frame rendered for {stalled_for}s. \
+                 If the app appears frozen, capture a sample with `sample <pid> 5` \
+                 to identify which thread is stuck."
+            );
+            // Avoid log spam by refreshing the baseline after reporting.
+            LAST_FRAME_RENDERED.store(now_secs, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
 }
 
 #[no_mangle]
@@ -1485,23 +1493,22 @@ extern "C-unwind" fn panel_update_layer(this: &Object) {
 
         // SAFETY: panel_update_layer should only be invoked for windows
         // created via Window::open(), which always sets a non-None device.
-        let device = window
-            .device
-            .as_ref()
-            .expect("panel_update_layer should not be called for a window that has no real display");
+        let device = window.device.as_ref().expect(
+            "panel_update_layer should not be called for a window that has no real display",
+        );
         // SAFETY: panel_update_layer is only invoked by the event loop,
         // which should never attempt to draw a window while it is already
         // being drawn.
-        let mut renderer_manager = window
+        window
             .renderer_manager
             .as_ref()
-            .expect("panel_update_layer should never be called twice in parallel")
-            .borrow_mut();
-        let renderer = renderer_manager.renderer_for_device(device, window.physical_size());
-
-        app::callback_dispatcher().with_mutable_app_context(|ctx| {
-            renderer.render(&scene, window.as_ref(), ctx.font_cache());
-        });
+            .expect("panel_update_layer requires a renderer manager")
+            .borrow_mut()
+            .with_renderer(device, |renderer| {
+                app::callback_dispatcher().with_mutable_app_context(|ctx| {
+                    renderer.render(&scene, window.as_ref(), ctx.font_cache());
+                });
+            });
 
         let now_secs = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)

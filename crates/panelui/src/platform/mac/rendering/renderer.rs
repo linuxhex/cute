@@ -10,8 +10,6 @@ use crate::platform::mac::window::WindowState;
 /// Trait to render the [`Scene`] onto the screen using the provided [`WindowState`].
 pub trait Renderer {
     fn render(&mut self, scene: &Scene, window: &WindowState, font_cache: &fonts::Cache);
-
-    fn resize(&mut self, window: &WindowState);
 }
 
 /// Set of available physical graphics devices that can be used to render.
@@ -20,7 +18,7 @@ pub enum Device {
     #[allow(dead_code)]
     Metal(metal::Device),
     #[cfg(wgpu)]
-    WGPU(Box<crate::rendering::wgpu::Resources>),
+    WGPU(Box<super::wgpu::WindowResources>),
 }
 impl Device {
     pub fn new(

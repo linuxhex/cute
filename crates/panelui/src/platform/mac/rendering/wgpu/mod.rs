@@ -1,13 +1,13 @@
 mod renderer;
 mod renderer_manager;
 
+pub(super) use renderer_manager::WindowResources;
 use std::ptr::NonNull;
 
 use anyhow::{anyhow, Result};
 use cocoa::appkit::NSView;
 use cocoa::base::id;
 use pathfinder_geometry::vector::vec2f;
-pub use renderer_manager::RendererManager;
 use wgpu::rwh::{
     AppKitDisplayHandle, AppKitWindowHandle, DisplayHandle, HandleError, HasDisplayHandle,
     HasWindowHandle, RawDisplayHandle, RawWindowHandle, WindowHandle,
@@ -53,7 +53,7 @@ impl Device {
             surface_size,
             false, /* downrank_non_nvidia_vulkan_adapters */
         )?;
-        Ok(Device::WGPU(Box::new(resources)))
+        Ok(Device::WGPU(Box::new(WindowResources::new(resources))))
     }
 }
 
