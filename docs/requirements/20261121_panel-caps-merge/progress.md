@@ -118,3 +118,79 @@
 - Panel 是即时模式 UI，无 AX 控件树，原生验收只能用「截图 + 坐标 + 应用侧回读」，语义选择器断言注定失效。
 - 无头套件判据是日志末行 `RESULT summary: N lines, M failed`；默认 270 行，`GUI_DRIVE_FACE_CASE=1`（目录名含 `face`）加拼脸视觉腿到 310 行。
 - 本轮夹具在 `/tmp/panel-p5/`，`run-case.sh <名称> <策略=noip|loopback> [驱动参数]`；`--check-restarted-task` 需 `ACCEPTED_SEED` 指向上一轮产出的 `accepted-task.md`。
+
+## 提交后基线（2026-12-10 18:50，`2bdb8f3f6`，已推 origin）
+
+57 文件 / +5842 −986。入库前自跑的闸：`cargo check --profile release --bin panel --bin gui_drive --features "release_bundle,extern_plist,gui,task_handoff,gui_drive"` EXIT=0；去掉 `task_handoff` 同样 EXIT=0；`cargo check -p panel_agent_group --all-targets` EXIT=0；新增格式债清零（**只判本次改动文件**，且按各 crate 自身 edition——`panel_agent_group` 是 2024，仓内其余 2021，混用会把 let-chains 误判成脏）；敏感信息闸通过；暂存区无测试产物；`.cwork-rust-clippy.json` 属工具产物不入库。
+
+两个修复 agent 的实际交回情况（**fix-ui 撞 300 轮上限，只拿到部分进度**）：
+- 契约层完整：caps 147 通过/0 失败（改前 105），clippy 0 告警。
+- 驱动件遗留编译错由我接手补齐：动作 `SitExistingRole` 改名 `SeatRoleWithAgent` 且流程从「agent 优先」翻成「角色优先」，S6q 的两步序列随之改为 `OpenRolePicker → SeatRoleWithAgent → PickAgentForCreate`，判据未放宽（仍要求绑定键 `Claude::<角色名>` 且弹层关闭）。
+- **仍未做**：群消息载体在 `app/src` 零消费者；`left_panel.rs` 内「座位」16 处、「坐下」3 处文案未清；`~/.panel` 与 `~/.panel-oss` 双根未收口；绑定层仍以角色 name 为键（`app/src/ai/agent_group/bindings.rs:43,66,102`）。
+
+## 数据层实测（18:35 版 caps_check 只读 probe，两份都是真盘）
+
+1. 恒空态真根因：`~/.panel-oss/agent_group/roles/` 7 个档**全部没有 `id:` 键**，读侧每次现掷 32 字 uuid → 主键在磁盘上不存在，任何按 id 的绑定/过滤都站不住。
+2. 双数据根硬冲突：代码 `crates/panel_core/src/paths.rs:29` 写 `PANEL_CONFIG_DIR=".panel"`，发布包实际写 `~/.panel-oss/`。`~/.panel` 里的存量档是上一代写侧产物（`role001`/`grp00001` 序列 id、正文为空被全拒「正文就是要注入给模型的人设」），同名「前端小组」在两根里 id 与成员表完全不同 → 换根即换一套身份，无兼容读。
+3. 写侧去重、读侧没去重：`groups_file.rs:226` 新档名 `<slug>--<id8>.md`，但 `load_groups_dir:275` 只是 `groups.push(group)`，**不按 id 去重**，旧 `前端小组.md` 未迁移 → 实测加载 4 个群 = 2 个逻辑群 × 2 份文件，用户看到的重复群项就是它。
+4. `threads/*.jsonl` 在两个根里都是「尚无」→ 群聊有壳无载体。
+5. `~/.panel-oss/agent_group/tasks/` 空目录 → 用户从未从界面建出可读任务。
+
+## 阶段 B 验收清单（逐功能，页面全集用代码权威口径）
+
+设置页权威口径（`app/src/settings_view/mod.rs:1159-1177`）：`SettingsSection` 共 **21** 个，实际注册进 `settings_pages` 的只有 **10** 个 backing page（ai/code/appearance/features/keybindings/panelify/mcp_servers/privacy/about/environments），侧栏 `nav_items` 只挂 **8** 个 section。差的 11 个（Account、Teams、PanelDrive、PanelAgent、AgentProfiles、AgentMCPServers、Knowledge、ThirdPartyCLIAgents、OzCloudAPIKeys、AI、Code）每一项都必须给出四态之一：**有页面 / 有意隐藏并写明原因 / 点了有诊断 / 缺失即缺陷**——`mod.rs:1765` 已把静默 return 改成点名诊断，实测要回读这条日志。
+
+每个功能按同一模板验：`进入动作（导航/URI/按钮）→ 首屏是否非空 → 一次真实写（落盘文件回读）→ 重开进程是否还在 → 失败时是否有可见反馈`。优先级：
+1. 建角色（不选 agent）→ 角色列表立即可见 → 重开仍在 → 改名不换主键且绑定不断。
+2. 建群（含 cwd 归一）→ 不再出现同名双档 → 群列表去重后计数正确。
+3. 群内发消息 → 必须落到 `threads/<group_id>.jsonl` 并能读回（当前零消费者，预期失败，失败即坐实缺陷而非空断言）。
+4. 群加/移成员、群任务新增/派工/接单/完成/退回（`task_handoff` 打开态）。
+5. 角色下新增各类任务会话（对应 LeftPanelAction 全集 31 个动作逐个可达性）。
+6. 冷启动恢复：杀进程重启后任务档状态机不丢标记。
+7. 主题/群头像/角色绑定三项回归（融合带入的能力）。
+
+**产物身份纠正（别把用户的判断挂错包上）**：对 `target/release/Panel.app/Contents/MacOS/panel`（18:08、148306520 字节）逐串实测命中数：`为已有角色开工`=0、`选已有角色`=0、`添加座位`=1、`坐下并保存`=1。→ 用户 18:32 手工点选、并给出「现在对很多了」评价的那一份，**仍是座位优先的旧 UI**；角色优先流程是 fix-ui 在 18:2x 之后写入的，没进这个包。因此 18:32 的盘上变化（新增 `--a1b2c3d4` 群档、`roles/` 零新增）只能作为**旧包行为**的证据，不能当作修复后的验收。新包在 `2bdb8f3f6` 重建（`/tmp/panel-p6/build3.log`）。
+
+## 覆盖率缺口盘点（决定第二轮要补什么，全部为代码级取证）
+
+- 驱动件有 **43 个 S 编号**（S1–S19，其中 S6a–S6q 17 条腿），但 `grep -c "settings_view|SettingsSection"` 在 `app/src/bin/gui_drive.rs` 与 `gui_drive/runtime_finish.rs` 均为 **0** → **21 个设置 section 一条验收腿都没有**，「二级页面没法用」此前只被静态数过、从未被点过。
+- `grep -rc "messages_file|threads/"` 同样 **0** → 群消息载体既无 app 侧消费者，也无驱动腿，属双重空层。
+- 发布的 `panel` 二进制**没有驱动入口**：`gui_drive` 是独立 bin（`app/Cargo.toml` 的 `[[bin]]`），`app/src/lib.rs:2072` 的 `gui_drive_probe` 只是探子集合。→ 我此前「发布包加 gui_drive 就等于测的就是发的」的判断只对了一半：**锚点进了发布二进制，操作器没有**，真 `.app` 依然不可自动驱动。这条必须记为未完成，不能拿 `--bin gui_drive` 的绿冒充真包绿。
+- 参照实现核对（`/Users/caomunian/Study/panel-bk/electron/main/runtime.ts:1013-1019`）：`groupFor(agentId, cwd)` 是**取第一个命中即返回**，不做歧义拒绝。我们的 `GroupMatch::Ambiguous → 拒绝路由` 比参照更严，而在真实数据上「两个群配同一个仓库目录」是常态（用户机器上 `前端小组` 与 `单人组` 归一后同为 `Study/panel`）→ 严格化直接把派工打死。第二轮口径：**先去重（同主键双档是数据 bug，不该进判定），真·不同群同目录保留显式歧义但必须给现场可见的原因**，并把「一群一目录」做成建群时的硬校验而不是事后拒。
+
+## 派工死锁的修法已在数据层验掉（未触碰线上数据）
+
+在 `/tmp/panel-p6/migrated/agent_group`（`~/.panel-oss/agent_group` 的副本）上只删掉两份遗留裸名档 `前端小组.md`/`单人组.md`，保留带主键段的新档，再用 18:35 版 `caps_check --probe` 复探：
+
+| 状态 | 加载群数 | 歧义条数 | `claude` 接力 | `qoder` 接力 |
+|---|---|---|---|---|
+| 现状 | 4（=2 逻辑群 × 2 文件） | 6 | 被拒（与自身冲突） | 被拒 |
+| 去重后 | 2 | 2 | **可路由** | 仍被拒（真·共用目录） |
+
+拆成两个不同性质的修法：
+1. 读侧按主键去重属**数据 bug**（`groups_file.rs:275` 的 `groups.push` 无去重）——它会把本来无歧义的成员一起打死，优先级最高。
+2. `qoder` 剩余歧义是**合法歧义**（用户确实把两个群配在同一仓库）。第二轮不是放松 fail-closed，而是把「一群一工作目录」提前到建群校验并给现场可见的提示；存量冲突要有可读诊断，禁止留到派工那一刻静默拒绝。
+
+## 第二轮编排（18:55 起，两个 agent 并行，文件所有权硬切分）
+
+上一批的教训是并发写入互相覆盖（fix-contract 报告 `crates/panel_agent_group/**` 在 18:12–18:19 被另一写者替换回旧版，`orchestration_events.rs` 从 1789 行缩到 1639 行、`try_consume_direct_handoff` 整块消失；我这边 progress.md 一次编辑也被打回，靠 git 跟踪后才知道没丢主体）。所以本轮按目录切死归属，且**两边都禁止碰 docs/**：
+
+- `r2-contract`（a21f931742ba5b085）：只改 `crates/panel_agent_group/**` + `app/src/ai/agent_group/bindings.rs`。交付：群读侧按主键去重（含重复计数/明细，不许静默丢）、角色无 id 键档的一次性回写补齐、绑定键 name→roleId（含存量兼容）、`storage.rs` JSON 层删除决策。
+- `r2-ui`（aab34c1744d181bb3）：只改 `app/src/**`（除 bindings.rs）+ `script/**`。交付优先级 1→3：驱动入口做进 `panel` 本体（让真 `.app` 自己可被沙箱驱动，替掉被 TCC 挡死的原生腿）、建群写侧 cwd 归一 + 一群一目录当场校验、群消息 threads 载体接线（发消息必须磁盘回读），其次座位文案清理与 21 个设置 section 的可达性腿。
+- 两者都以哨兵 `/tmp/panel-p6/R2_GO` 为开工闸（我看到 release 驱动件产出、跑完基线套件后才创建），避免和持锁构建抢身份。
+
+## 本轮决策：跳过中间那次 bundle
+
+驱动件一旦产出就**掐掉脚本后续的 `script/macos/bundle`**：那份 `.app` 会被第二轮改动立刻覆盖，重打一次约 30–100 分钟不划算。基线改用同 profile / 同 features / 同提交（`2bdb8f3f6`）的 release 驱动件跑 43 条 S 腿，`.app` 级验收留到第二轮之后，且那时用「发布二进制内嵌驱动入口」跑，才是字面意义的测的就是发的。
+
+## 命名与布局定稿（19:05，用户三张实机截图为准，头像资产不动）
+
+截图（本机已装那份 Panel 的真实侧栏，项目名 brook-content/叁保融合--门户/增强 panel 可证）确立口径：**面向用户的实体名是 bot 与群组，不是 agent、不是座位、不是「角色」**。原图存于 `/Users/caomunian/.qoder/tmp/-Users-caomunian-Study-panel/images/18c9e17f-9e73-4528-8b4f-94648cfb2e97/`（0-clipboard…1796901178413.png 侧栏全貌、1-…1796901224230.png ＋ 菜单、2-…1796901236632.png 创建工作树弹窗）。
+
+侧栏结构（自上而下）：搜索框 → 「入门清单」行（右侧「隐藏」）→ **区标题「Bots」** + 右侧 🔍 与 ＋ → bot 行（头像 + 名称 + 次行「N 个需要你」+ 右侧 💡计数；选中态浅底、行尾 ›）→ 展开子项 🏠「主聊天」+ 相对时间 › → 消息摘要行 💬「**<bot名>**: <内容摘要>」+ 相对时间 → 空行分隔 → 区标题「项目」+ ＋ → 项目行（徽标 + 名称）/ 分支行（`master` 🏠、`feature/…` 🏠 🌙）/ 进行中 spinner / 「已隐藏 N 个检测到的工作树 ›」+ ✕。
+
+＋ 菜单**只有两项**：「新建 bot」（带 › 二级）、「新建群组」。
+
+「创建工作树」弹窗字段：标题 + ✕；两列「项目」（下拉带徽标）/「运行于」（下拉，值如「本地 Mac」）；「创建来源 [可选]」+ 右侧 `origin/master` 选择器；四个 tab（智能 / 工单 / 分支 / 文本 Aa）；搜索框占位「输入名称、#1234、分支、GitHub、GitLab 或 Jira URL」+ 表情按钮；「代理 [可选]」+ 设置图标，下拉值带徽标（Claude）+ 行尾 💬 与 ⌄；「高级 ⌄」折叠；底部「创建更多」开关 + 「创建 ⌘↵」。
+
+口径边界（防跑偏）：**只改布局与用户可见名称**，头像沿用提交 40823c142 定下的「应用图标换色」产物、逐字节不动；内部契约字段（`Role`/`Group`/`AgentId`）不改名，避免无意义 churn；bot 在语义上 = 角色 + 其运行代理（弹窗里「代理[可选]」正对应我们「为该角色选 agent」这一步）。
