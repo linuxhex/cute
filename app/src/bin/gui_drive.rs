@@ -1746,16 +1746,14 @@ fn run_steps(
             .and_then(|raw| serde_json::from_str::<Vec<String>>(&raw).ok())
             .is_some_and(|v| v.iter().any(|k| k == &rid));
             render_all(ctx, window_id, rep, "S6p pin render");
-            // 钉住置顶判据按「本行浮到其余角色行之前」核：headless 里历史场景遗留的
-            // 活会话行可能 working 占首（自动序本就靠前），不与钉住互斥。
+            // 钉住置顶判据（32 位真主键口径）：可见键只来自 roster entries（角色+群，
+            // `left_panel.rs:7539`），而排序是「pins → 最前，再 working，再名字」
+            // （`left_panel.rs:7492`），且本腿开跑前已摘掉历史遗留钉，所以钉住生效 ⇔
+            // 本行就是第 0 行。旧判据靠 `k.len() == 8` 认角色行形状，契约批补齐主键后
+            // 该形状不再存在，恒判 false —— 是判据过期，不是产品序坏。
             let first_key = panel::gui_drive_probe::roster_order_probe_state(ctx, window_id)
                 .map(|(_, visible, _)| visible)
-                .and_then(|v| {
-                    v.iter()
-                        .position(|k| *k == rid)
-                        .zip(v.iter().position(|k| k.len() == 8))
-                })
-                .is_some_and(|(mine, first_role)| mine <= first_role);
+                .is_some_and(|v| v.iter().position(|k| *k == rid) == Some(0));
             // 翻回：钉住是开关不是单向阀。直调链可能被嵌套 update 的 pending_flushes
             // 门控掐断（S6o 实测同款）——内存态仍钉住时补一次 Workspace 路由臂。
             let _ = panel::gui_drive_probe::left_panel_direct(
@@ -4366,6 +4364,10 @@ fn run_steps(
             dispatch_ws(ctx, ws, WorkspaceAction::ToggleRightPanel);
         }
     }
+    // 第三批（建 bot / 建群组 / 一群一目录闸 / threads 接线 / 加减成员）的验收腿
+    // S20a–S20f，接在 L1–L4 之前：这些腿会自建并清理载体，放在最后段减少对前段
+    // 既有断言的扰动面。
+    run_r3_bot_group_legs(ctx, window_id, ws, rep);
     // 合并新增（master 三处修复的验收腿 L1–L4），接在 run_steps 收尾前。
     run_master_fix_legs(ctx, window_id, ws, rep);
     #[cfg(feature = "task_handoff")]
@@ -5250,6 +5252,966 @@ fn leg_rename_persistence(
             "L4 从磁盘回读 override",
             format!("期望 {new_title:?}，实际 {other:?}（文件={path_str}）"),
         ),
+    }
+}
+
+/// 载体目录的文件名快照（排序，便于「当场新增且仅新增一份」做差集）。
+fn carrier_names(dir: &std::path::Path) -> Vec<String> {
+    let mut out: Vec<String> = std::fs::read_dir(dir)
+        .into_iter()
+        .flat_map(|rd| rd.filter_map(|e| e.ok()))
+        .filter_map(|e| e.file_name().into_string().ok())
+        .collect();
+    out.sort();
+    out
+}
+
+/// after 里比 before 多出来的文件名（= 本次操作真正写进载体的东西）。
+fn only_added(before: &[String], after: &[String]) -> Vec<String> {
+    after
+        .iter()
+        .filter(|n| !before.contains(n))
+        .cloned()
+        .collect()
+}
+
+/// 取群/角色档 frontmatter 里某个键的值。**只读盘上文本**，不碰任何内存副本——
+/// 「视图侧数字同步」这类判据必须由这份文本先站住。
+fn frontmatter(text: &str, key: &str) -> Option<String> {
+    let fm = text.strip_prefix("---")?.split("\n---").next()?;
+    let prefix = format!("{key}:");
+    fm.lines()
+        .find_map(|line| line.trim().strip_prefix(prefix.as_str()))
+        .map(|value| value.trim().to_string())
+}
+
+/// 读群线程档的每一行 JSON 正文（盘上真相，顺序即文件序）。
+fn thread_bodies(path: &std::path::Path) -> Vec<(String, String, String)> {
+    std::fs::read_to_string(path)
+        .unwrap_or_default()
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .filter_map(|line| {
+            let value = serde_json::from_str::<serde_json::Value>(line).ok()?;
+            Some((
+                value.get("author")?.as_str()?.to_string(),
+                value.get("body")?.as_str()?.to_string(),
+                value.get("thread_id")?.as_str()?.to_string(),
+            ))
+        })
+        .collect()
+}
+
+/// S20b 造数：往任务板写一条指定指派/状态/前置的任务档（`tasks_file::write_task_file`
+/// 的原子写，与运行时生产者同一落盘口径），返回 (id, 路径)。
+fn r3_seed_task(
+    dir: &std::path::Path,
+    group_id: &str,
+    title: &str,
+    assignee: Option<&str>,
+    status: panel_agent_group::TaskStatus,
+    blocked_by: Vec<panel_agent_group::TaskId>,
+) -> Option<(panel_agent_group::TaskId, std::path::PathBuf)> {
+    let mut task = panel_agent_group::Task::new(
+        title,
+        "驱动验收造数（S20b：对账 probe_bot_derived 的「需要你」）",
+        Some(panel_agent_group::GroupId::from_raw(group_id)),
+    )
+    .ok()?;
+    if let Some(key) = assignee {
+        task.assignee = Some(panel_agent_group::AgentId::from_raw(key));
+    }
+    task.status = status;
+    task.blocked_by = blocked_by;
+    let path = panel_agent_group::tasks_file::write_task_file(dir, &task).ok()?;
+    Some((task.id, path))
+}
+
+/// 独立重算「这个群里真有几条算『需要你』的待办」。
+///
+/// 判据按 `LeftPanelView::bot_needs_you` 的口径（pending + 前置齐 + 无主或指派尾巴
+/// 命中本 bot）在驱动侧重写一遍，**不复用视图那份数**——否则就成了探针自证探针，
+/// 上一批「probe 直写冒充 UI」的空心断言就是这么来的。返回 `(命中条数, 该群任务总数)`。
+fn r3_expect_needs_you(
+    tasks_dir: &std::path::Path,
+    group_id: &str,
+    bot: &str,
+) -> (usize, usize) {
+    let loaded = panel_agent_group::tasks_file::load_tasks_dir(tasks_dir);
+    let board = &loaded.board;
+    let mine: Vec<&panel_agent_group::Task> = board
+        .tasks
+        .values()
+        .filter(|t| t.group_id.as_ref().is_some_and(|g| g.as_str() == group_id))
+        .collect();
+    let hits = mine
+        .iter()
+        .filter(|t| {
+            t.status == panel_agent_group::TaskStatus::Pending
+                && t.blocked_by.iter().all(|blocker| {
+                    board.get(blocker).is_some_and(|task| {
+                        task.status == panel_agent_group::TaskStatus::Completed
+                    })
+                })
+                && t.assignee.as_ref().map_or(true, |agent| {
+                    agent.as_str() == bot || agent.as_str().rsplit("::").next() == Some(bot)
+                })
+        })
+        .count();
+    (hits, mine.len())
+}
+
+/// 走真 responder-chain 开群组表单：＋ 菜单 → 宿主转发臂「新建群组」→ 写群名/目录。
+/// 返回 `(表单缓冲回声, 两个写入口是否都落到活编辑器, 提交回执)`。
+///
+/// 提交后的成/败**不由这里判**：调用方各自读盘 + 读 toast 镜像来定，免得 helper 再造
+/// 一份「我说成功了」的内存口径。路由必须走 `dispatch_ws`（根视图顶层派发），
+/// `gui_drive_probe::dispatch_workspace_action` 那层把 dispatch 套在 `ws.update` 里，
+/// 嵌套更新中的 dispatch 会被 pending_flush 拦下（S6o 已踩过：动作静默不生效）。
+fn r3_group_via_ui(
+    ctx: &mut AppContext,
+    window_id: panelui::WindowId,
+    ws: &ViewHandle<Workspace>,
+    name: &str,
+    cwd: &str,
+) -> (Option<(String, String)>, Option<bool>) {
+    dispatch_ws(
+        ctx,
+        ws,
+        WorkspaceAction::ShowLeftPanelAddMenu {
+            position: Vector2F::zero(),
+        },
+    );
+    dispatch_ws(ctx, ws, WorkspaceAction::LeftPanelCreateGroup);
+    // 转发臂落到面板后，面板是**发事件**（LeftPanelEvent::CreateOverlayRequest）申报弹层的，
+    // 事件要等 effects 排空才送达 Workspace —— 真链路收尾本就有这一步（见 3939 行附近）。
+    // 不排空就会看到「表单已在面板里、弹层视图却还没建」这一帧中间态。
+    panel::gui_drive_probe::probe_flush_effects(ctx);
+    let named = panel::gui_drive_probe::set_group_form_name(ctx, window_id, name);
+    let directed = panel::gui_drive_probe::set_group_form_cwd(ctx, window_id, cwd);
+    let echo = panel::gui_drive_probe::probe_group_form_text(ctx, window_id);
+    // 两个写入口都要真命中活编辑器（Some(true) = 面板在且该编辑器已建）。
+    let filled = Some(named == Some(true) && directed == Some(true));
+    (echo, filled)
+}
+
+/// 群组腿的提交：与「建群组」按钮同一个 responder 入口（`LeftAction::SubmitCreate`）。
+fn r3_group_submit(ctx: &mut AppContext, window_id: panelui::WindowId) -> Option<LeftActiveView> {
+    lp_action(ctx, window_id, LeftAction::SubmitCreate)
+}
+
+/// 第三批 bot/群组能力的验收腿（S20a–S20f）。上一批只把功能做进了视图层、并在
+/// `gui_drive_probe` 里开了 6 个探测口而全仓零调用点；这六条腿把这些口逐个接回真
+/// responder-chain，判据一律「盘上有没有 + 视图自己报的那份数对不对得上」。
+/// 造数只落在 `probe_carrier_dir()` 报出的当前数据目录（沙箱 HOME 下），跑完自删。
+fn run_r3_bot_group_legs(
+    ctx: &mut AppContext,
+    window_id: panelui::WindowId,
+    ws: &ViewHandle<Workspace>,
+    rep: &mut Report,
+) {
+    use panel::gui_drive_probe as gp;
+
+    let carrier = std::path::PathBuf::from(gp::probe_carrier_dir());
+    let roles_dir = carrier.join("roles");
+    let groups_dir = carrier.join("groups");
+    let threads_dir = carrier.join("threads");
+    let tasks_dir = gp::tasks_dir_for_probe();
+    // 造数用的「项目目录」放在数据目录底下：沙箱 HOME 内、跑完整棵删掉，
+    // 绝不拿用户真实仓库路径当群目录。
+    let proj_root = carrier.join("r3-proj");
+    for dir in [&roles_dir, &groups_dir, &tasks_dir, &proj_root] {
+        if let Err(e) = std::fs::create_dir_all(dir) {
+            rep.fail("S20 造数前置", format!("{} 建不出来：{e}", dir.display()));
+        }
+    }
+    // probe_carrier_dir 报的目录必须就是视图自己读写的那个：不一致的话本批所有
+    // 「读盘」判据都会核到错的地方去（假通过的一种），所以先把它钉死。
+    {
+        let live = gp::groups_dir_for_probe();
+        let same = carrier
+            .join("groups")
+            .canonicalize()
+            .ok()
+            .zip(live.canonicalize().ok())
+            .is_some_and(|(a, b)| a == b);
+        if same {
+            rep.ok(
+                "S20 carrier 同址",
+                format!("probe_carrier_dir()={} 与视图 groups 载体同址", carrier.display()),
+            );
+        } else {
+            rep.fail(
+                "S20 carrier 同址",
+                format!(
+                    "probe_carrier_dir()={} 下的 groups 与 groups_dir_for_probe()={} 不是同一处，本批读盘判据不可信",
+                    carrier.display(),
+                    live.display()
+                ),
+            );
+        }
+    }
+
+    // ── S20a 建 bot 的坐下链：负例（只坐下不选 agent）+ 正例（完整两步）─────
+    // 负例：把名字缓冲用真输入口敲成空白，再 OpenRolePicker → SeatRoleWithAgent →
+    // SubmitCreate。判据：绑定集合一个键都不许多、载体目录一份都不许多，而且用户可见
+    // 结论必须点名为什么被拒（静默失败也算不过）。
+    // 正例：备好该 agent 名下未认领的裸会话 → SeatRoleWithAgent → PickAgentForCreate。
+    // 判据：绑定键 `{agent}::{bot名}` 出现在模型里，且该键尾巴能按 id 从盘上读回同一份
+    // 角色载体（bindings 本身不落盘，见交付报告的「需生产配合」条目）。
+    {
+        let bot = "gui驱动botS20a";
+        let seeded = gp::seed_role_on_disk(
+            bot,
+            "驱动验收 S20a 座位",
+            "你是驱动验收 S20a 的临时 bot，用来核对坐下链。",
+        );
+        let roles_before = carrier_names(&roles_dir);
+        let bind_before = gp::session_role_bindings(ctx).map(|(_, keys)| keys);
+        if let Some((rid, rpath)) = seeded.clone() {
+            gp::invalidate_roster(ctx, window_id);
+            render_all(ctx, window_id, rep, "S20a seeded render");
+            let in_roster = gp::probe_role_id_by_name(ctx, bot).as_ref() == Some(&rid);
+            // 负例
+            let blank = gp::set_role_form_name(ctx, window_id, "  ");
+            let picker = lp_action(ctx, window_id, LeftAction::OpenRolePicker);
+            let seated = lp_action(ctx, window_id, LeftAction::SeatRoleWithAgent(rid.clone()));
+            let neg_submit = lp_action(ctx, window_id, LeftAction::SubmitCreate);
+            render_all(ctx, window_id, rep, "S20a no-agent submit render");
+            let bind_neg = gp::session_role_bindings(ctx).map(|(_, keys)| keys);
+            let roles_neg = carrier_names(&roles_dir);
+            let notice_neg = gp::probe_last_notice(ctx, window_id);
+            let bindings_frozen = bind_neg == bind_before;
+            let carriers_frozen = roles_neg == roles_before;
+            let says_why = notice_neg
+                .as_deref()
+                .is_some_and(|n| n.starts_with("新建 bot 被拒") && n.contains("不能为空"));
+            // 正例：完整两步
+            let bare = gp::seed_probe_session(ctx, "Claude", &proj_root.display().to_string());
+            let seated2 = lp_action(ctx, window_id, LeftAction::SeatRoleWithAgent(rid.clone()));
+            let picked = lp_action(ctx, window_id, LeftAction::PickAgentForCreate("Claude".into()));
+            render_all(ctx, window_id, rep, "S20a two-step render");
+            let keys = gp::session_role_bindings(ctx).map(|(_, keys)| keys);
+            let bound_key = format!("Claude::{bot}");
+            let bound = keys
+                .as_ref()
+                .is_some_and(|k| k.iter().any(|x| x == &bound_key));
+            // 尾巴回读：绑定键的角色段必须能按 id 指回盘上那份载体。
+            let tail_back = bound_key
+                .rsplit("::")
+                .next()
+                .is_some_and(|tail| tail == bot)
+                && gp::probe_role_id_by_name(ctx, bot).as_ref() == Some(&rid)
+                && gp::probe_role_id_by_id(ctx, &rid)
+                    .is_some_and(|(name, persona)| name == bot && persona.contains("S20a"));
+            let overlay_after = gp::probe_create_overlay_open(ctx, window_id) == Some(false);
+            if in_roster
+                && blank == Some(true)
+                && picker.is_some()
+                && seated.is_some()
+                && neg_submit.is_some()
+                && bindings_frozen
+                && carriers_frozen
+                && says_why
+                && bare
+                && seated2.is_some()
+                && picked.is_some()
+                && bound
+                && tail_back
+                && overlay_after
+            {
+                rep.ok(
+                    "S20a bot seat chain",
+                    format!(
+                        "只坐下不选 agent：绑定集与载体零变化（{bind_before:?}→{bind_neg:?}/{roles_before:?}→{roles_neg:?}）且结论点名空名（{notice_neg:?}）；完整两步后绑定键 {bound_key:?} 进模型、尾巴按 id={rid} 回指盘上角色载体、弹层关闭"
+                    ),
+                );
+            } else {
+                rep.fail(
+                    "S20a bot seat chain",
+                    format!(
+                        "种档={seeded:?} 名单认得={in_roster} 空白名写入口={blank:?} 挑角色={picker:?} 坐下={seated:?} 负例提交={neg_submit:?} 绑定不变={bindings_frozen}(前{bind_before:?}/后{bind_neg:?}) 载体不变={carriers_frozen}(前{roles_before:?}/后{roles_neg:?}) 负例结论={notice_neg:?} 裸会话={bare} 再坐下={seated2:?} 选agent={picked:?} 绑定键命中={bound}(期望{bound_key:?}) 尾巴回读={tail_back} 末态弹层关={overlay_after}",
+                    ),
+                );
+            }
+            if let Err(e) = std::fs::remove_file(&rpath) {
+                eprintln!("S20a 清载体失败 {}：{e}", rpath.display());
+            }
+        } else {
+            rep.fail(
+                "S20a bot seat chain",
+                format!("角色载体造不出来：seeded={seeded:?}"),
+            );
+        }
+        lp_action(ctx, window_id, LeftAction::CancelCreate);
+        gp::invalidate_roster(ctx, window_id);
+    }
+
+    // ── S20a2 真表单建 bot：驱动能填的两格都填了，仍须当场可见拒绝且不写脏档 ──
+    // 现实是 `gui_drive_probe` 只给了名字/人设/模型三个输入口，**没有描述口**，而
+    // `Role::create` 契约要求描述非空 → 驱动的「表单建 bot」正向路径不可能凑齐。
+    // 这里把当前真实可观察行为钉死：名字+人设写进活表单（缓冲回读命中）、提交后
+    // 一条档都不许多、结论必须点名是「描述」这一格没过、弹层留在原地让用户补。
+    {
+        let bot = "gui驱动botS20a2";
+        let before = carrier_names(&roles_dir);
+        let opened = lp_action(ctx, window_id, LeftAction::OpenCreate);
+        dispatch_ws(ctx, ws, WorkspaceAction::LeftPanelCreateRole);
+        let to_form = lp_action(ctx, window_id, LeftAction::SwitchToNewRoleForm);
+        let named = gp::set_role_form_name(ctx, window_id, bot);
+        let persona =
+            gp::set_role_form_persona(ctx, window_id, "你是驱动验收 S20a2 的临时 bot。");
+        let form = gp::probe_role_form_text(ctx, window_id);
+        let echo = form
+            .as_ref()
+            .is_some_and(|(n, p)| n.as_str() == bot && p.contains("S20a2"));
+        let submitted = lp_action(ctx, window_id, LeftAction::SubmitCreate);
+        render_all(ctx, window_id, rep, "S20a2 form submit render");
+        let after = carrier_names(&roles_dir);
+        let added = only_added(&before, &after);
+        let notice = gp::probe_last_notice(ctx, window_id);
+        let names_missing_field = notice.as_deref().is_some_and(|n| {
+            n.starts_with("新建 bot 被拒") && (n.contains("描述") || n.contains("人设"))
+        });
+        let overlay_open = gp::probe_create_overlay_open(ctx, window_id) == Some(true);
+        if opened.is_some()
+            && to_form.is_some()
+            && named == Some(true)
+            && persona == Some(true)
+            && echo
+            && submitted.is_some()
+            && added.is_empty()
+            && names_missing_field
+            && overlay_open
+        {
+            rep.ok(
+                "S20a2 bot form guard",
+                format!(
+                    "真表单填名字+人设后提交：零脏写（新增 {added:?}），结论点名缺的那格 {notice:?}，弹层仍开着等用户补 —— 驱动侧缺「描述」输入口，正向建 bot 无法凑齐（已记入交付报告）"
+                ),
+            );
+        } else {
+            rep.fail(
+                "S20a2 bot form guard",
+                format!(
+                    "开层={opened:?} 进表单={to_form:?} 写名={named:?} 写人设={persona:?} 缓冲回读={echo}(实际{form:?}) 提交={submitted:?} 新增档={added:?} 结论点名缺格={names_missing_field}(现{notice:?}) 弹层仍在={overlay_open:?}",
+                ),
+            );
+        }
+        lp_action(ctx, window_id, LeftAction::CancelCreate);
+        gp::invalidate_roster(ctx, window_id);
+    }
+
+    // ── S20b probe_bot_derived 的「需要你」对账 ───────────────────────────
+    {
+        let bot = "gui驱动botS20b";
+        let group_name = "gui驱动群S20b对账";
+        let member = format!("Claude::{bot}");
+        let proj = proj_root.join("s20b");
+        let mkdir = std::fs::create_dir_all(&proj);
+        let seeded = gp::seed_role_on_disk(bot, "对账验收", "你是驱动验收 S20b 的临时 bot。");
+        let group = mkdir
+            .is_ok()
+            .then(|| gp::seed_group_on_disk(group_name, &proj.display().to_string(), &[member.as_str()]));
+        if let (Some((rid, rpath)), Some((gid, gpath))) = (seeded.clone(), group.clone().flatten())
+        {
+            // 五条挂在这个群上：2 条真该本 bot 管（无主 / 指派尾巴命中），1 条派给别人，
+            // 1 条在做，1 条 pending 但被「在做」挡住 → 期望必须是 2，且必须 < 总数 5。
+            let t1 = r3_seed_task(
+                &tasks_dir,
+                &gid,
+                "[验收] S20b 待办无主",
+                None,
+                panel_agent_group::TaskStatus::Pending,
+                vec![],
+            );
+            let t2 = r3_seed_task(
+                &tasks_dir,
+                &gid,
+                "[验收] S20b 待办归本bot",
+                Some(member.as_str()),
+                panel_agent_group::TaskStatus::Pending,
+                vec![],
+            );
+            let t3 = r3_seed_task(
+                &tasks_dir,
+                &gid,
+                "[验收] S20b 待办归他bot",
+                Some("Claude::gui驱动botS20b他"),
+                panel_agent_group::TaskStatus::Pending,
+                vec![],
+            );
+            let t4 = r3_seed_task(
+                &tasks_dir,
+                &gid,
+                "[验收] S20b 在做挡人",
+                None,
+                panel_agent_group::TaskStatus::InProgress,
+                vec![],
+            );
+            let t5 = r3_seed_task(
+                &tasks_dir,
+                &gid,
+                "[验收] S20b 被挡待办",
+                None,
+                panel_agent_group::TaskStatus::Pending,
+                t4.as_ref().map(|(id, _)| vec![id.clone()]).unwrap_or_default(),
+            );
+            let mut tpaths: Vec<std::path::PathBuf> =
+                [&t1, &t2, &t3, &t4, &t5]
+                    .into_iter()
+                    .filter_map(|t| t.as_ref().map(|(_, p)| p.clone()))
+                    .collect();
+            let all_seeded =
+                t1.is_some() && t2.is_some() && t3.is_some() && t4.is_some() && t5.is_some();
+            gp::invalidate_roster(ctx, window_id);
+            render_all(ctx, window_id, rep, "S20b derived render");
+            let (expect, total) = r3_expect_needs_you(&tasks_dir, &gid, bot);
+            let derived = gp::probe_bot_derived(ctx, window_id);
+            let row = derived.as_ref().and_then(|v| {
+                v.iter()
+                    .find(|(id, _, _, _)| id == &rid)
+                    .map(|(id, needs, last, msgs)| (id.clone(), *needs, *last, *msgs))
+            });
+            let row_hit = row.as_ref().is_some_and(|(_, needs, _, _)| *needs == expect);
+            // 二段：再补一条无主 pending，视图那份数必须跟着涨——硬编码过不了这关。
+            let t6 = r3_seed_task(
+                &tasks_dir,
+                &gid,
+                "[验收] S20b 追加待办",
+                None,
+                panel_agent_group::TaskStatus::Pending,
+                vec![],
+            );
+            if let Some((_, p)) = t6.as_ref() {
+                tpaths.push(p.clone());
+            }
+            gp::invalidate_roster(ctx, window_id);
+            render_all(ctx, window_id, rep, "S20b derived render2");
+            let (expect2, total2) = r3_expect_needs_you(&tasks_dir, &gid, bot);
+            let row2 = gp::probe_bot_derived(ctx, window_id)
+                .and_then(|v| v.into_iter().find(|(id, _, _, _)| id == &rid));
+            let row2_hit = row2.as_ref().is_some_and(|(_, needs, _, _)| *needs == expect2);
+            // › 展开态（probe_expanded_bots）：开→表里有、再点开→表里没。
+            lp_action(ctx, window_id, LeftAction::ToggleBotExpand(rid.clone()));
+            let expanded = gp::probe_expanded_bots(ctx, window_id);
+            let shown = expanded
+                .as_ref()
+                .is_some_and(|v| v.iter().any(|x| x == &rid));
+            lp_action(ctx, window_id, LeftAction::ToggleBotExpand(rid.clone()));
+            let collapsed = gp::probe_expanded_bots(ctx, window_id)
+                .is_some_and(|v| !v.iter().any(|x| x == &rid));
+            if all_seeded
+                && total == 5
+                && expect == 2
+                && expect < total
+                && row_hit
+                && total2 == 6
+                && expect2 == expect + 1
+                && row2_hit
+                && shown
+                && collapsed
+            {
+                rep.ok(
+                    "S20b bot needs-you reconciles disk",
+                    format!(
+                        "盘上该群 {total} 条任务里真待办 {expect} 条，probe_bot_derived 报 {expect}；追加 1 条后独立算 {expect2} 条、视图报 {expect2} 条；› 展开态开合可回读"
+                    ),
+                );
+            } else {
+                rep.fail(
+                    "S20b bot needs-you reconciles disk",
+                    format!(
+                        "种档={all_seeded} 该群任务数={total}/{total2}(期望5/6) 独立算真待办={expect}/{expect2}(期望2/3) 视图报={row:?}/{row2:?} 展开命中={shown} 收起命中={collapsed} 展开表={expanded:?}",
+                    ),
+                );
+            }
+            for p in &tpaths {
+                if let Err(e) = std::fs::remove_file(p) {
+                    eprintln!("S20b 清任务档失败 {}：{e}", p.display());
+                }
+            }
+            for p in [&gpath, &rpath] {
+                if let Err(e) = std::fs::remove_file(p) {
+                    eprintln!("S20b 清载体失败 {}：{e}", p.display());
+                }
+            }
+        } else {
+            rep.fail(
+                "S20b bot needs-you reconciles disk",
+                format!("造数没成：mkdir={mkdir:?} 角色档={seeded:?} 群档={group:?}"),
+            );
+        }
+        gp::invalidate_roster(ctx, window_id);
+    }
+
+    // ── S20c 建群组：真路径 + 载体「当场新增且仅新增一份」+ 弹层/输入框状态 ──
+    {
+        let name = "gui驱动群S20c";
+        let proj = proj_root.join("s20c");
+        let _ = std::fs::create_dir_all(&proj);
+        // 故意敲一个带尾斜杠的脏路径：写进载体的必须是归一串（P3 写侧收口）。
+        let raw_cwd = format!("{}/", proj.display());
+        let before = carrier_names(&groups_dir);
+        let ed_before = gp::probe_group_editor_open(ctx, window_id);
+        let (form, filled) = r3_group_via_ui(ctx, window_id, ws, name, &raw_cwd);
+        // 缓冲回声：两格都落到活表单上了（群编辑器由宿主转发臂那一步建出来）。
+        let form_hit = form
+            .as_ref()
+            .is_some_and(|(n, c)| n.as_str() == name && c.as_str() == raw_cwd.as_str());
+        let overlay_before = gp::probe_create_overlay_open(ctx, window_id);
+        let submitted = r3_group_submit(ctx, window_id);
+        render_all(ctx, window_id, rep, "S20c group create render");
+        let after = carrier_names(&groups_dir);
+        let added = only_added(&before, &after);
+        let text = added
+            .first()
+            .and_then(|f| std::fs::read_to_string(groups_dir.join(f)).ok());
+        let gid = text.as_deref().and_then(|t| frontmatter(t, "id"));
+        let written_cwd = text.as_deref().and_then(|t| frontmatter(t, "cwd"));
+        let expect_file = gid
+            .as_deref()
+            .map(|id| panel_agent_group::groups_file::group_filename(name, id));
+        let exactly_one = added.len() == 1;
+        let file_exact = added
+            .first()
+            .zip(expect_file.as_ref())
+            .is_some_and(|(f, e)| f == e);
+        let name_back = text
+            .as_deref()
+            .and_then(|t| frontmatter(t, "name"))
+            .as_deref()
+            == Some(name);
+        let cwd_normalized = written_cwd.as_deref().is_some_and(|c| {
+            !c.is_empty() && c == panel_agent_group::canonical_cwd(&raw_cwd) && c != raw_cwd
+        });
+        let view_sees_group = gid
+            .as_deref()
+            .is_some_and(|id| gp::probe_group_members(ctx, id).is_some());
+        let overlay_closed = gp::probe_create_overlay_open(ctx, window_id) == Some(false);
+        let ed_after = gp::probe_group_editor_open(ctx, window_id);
+        let (notice, ack) = gp::probe_group_guard(ctx, window_id).unwrap_or((None, true));
+        let said_saved = notice
+            .as_deref()
+            .is_some_and(|n| n.contains(name) && n.contains("已保存"));
+        if form_hit
+            && filled == Some(true)
+            && submitted.is_some()
+            && overlay_before == Some(true)
+            && exactly_one
+            && file_exact
+            && name_back
+            && cwd_normalized
+            && view_sees_group
+            && overlay_closed
+            && ed_before == Some(false)
+            && ed_after == Some(false)
+            && said_saved
+            && !ack
+        {
+            rep.ok(
+                "S20c group create carrier",
+                format!(
+                    "真路径建群：groups 只新增 {added:?}（档名 == group_filename(名, id={gid:?})）、目录归一为 {written_cwd:?}（输入 {raw_cwd:?}）、弹层关闭、消息输入框没被顺手建出（{ed_before:?}→{ed_after:?}）、结论 {notice:?} 且同名确认位复位"
+                ),
+            );
+        } else {
+            rep.fail(
+                "S20c group create carrier",
+                format!(
+                    "表单缓冲={form:?} 缓冲命中={form_hit} 填表={filled:?} 提交={submitted:?} 提交前弹层={overlay_before:?} 新增档={added:?}(期望恰好1份={expect_file:?}) 档名精确={file_exact} 盘上name={name_back} cwd归一={cwd_normalized}(实际{written_cwd:?}) 视图查得到={view_sees_group} 弹层关={overlay_closed} 输入框建群前后={ed_before:?}/{ed_after:?} 结论={notice:?} 同名确认位={ack}",
+                ),
+            );
+        }
+        for f in &added {
+            if let Err(e) = std::fs::remove_file(groups_dir.join(f)) {
+                eprintln!("S20c 清理失败 {}：{e}", groups_dir.join(f).display());
+            }
+        }
+        lp_action(ctx, window_id, LeftAction::CancelCreate);
+        gp::invalidate_roster(ctx, window_id);
+    }
+
+    // ── S20d 一群一目录闸 ───────────────────────────────────────────────
+    {
+        let first = "gui驱动群S20d占位";
+        let second = "gui驱动群S20d冲突";
+        let proj = proj_root.join("s20d");
+        let _ = std::fs::create_dir_all(&proj);
+        // 第二个群填的是**同一个目录的另一条路径**（软链，realpath 归一后相同）。
+        // 拿软链而不是「再敲一遍同样的串」：串相同被拒是平凡结果，归一后相同才是闸的本意。
+        let link = proj_root.join("s20d-link");
+        #[cfg(unix)]
+        let via = {
+            let _ = std::fs::remove_file(&link);
+            match std::os::unix::fs::symlink(&proj, &link) {
+                Ok(()) => link.display().to_string(),
+                Err(e) => {
+                    eprintln!("S20d 软链建不出来（退化到尾斜杠串）：{e}");
+                    format!("{}/", proj.display())
+                }
+            }
+        };
+        #[cfg(not(unix))]
+        let via = proj.display().to_string();
+        let before_first = carrier_names(&groups_dir);
+        let (form, filled) =
+            r3_group_via_ui(ctx, window_id, ws, first, &proj.display().to_string());
+        let submitted = r3_group_submit(ctx, window_id);
+        render_all(ctx, window_id, rep, "S20d first group render");
+        let after_first = carrier_names(&groups_dir);
+        let made = only_added(&before_first, &after_first);
+        let first_cwd = made
+            .first()
+            .and_then(|f| std::fs::read_to_string(groups_dir.join(f)).ok())
+            .and_then(|t| frontmatter(&t, "cwd"));
+        let (notice_before, ack_before) = gp::probe_group_guard(ctx, window_id)
+            .unwrap_or((None, false));
+        let before_second = carrier_names(&groups_dir);
+        let (form2, _f2) = r3_group_via_ui(ctx, window_id, ws, second, &via);
+        // 表单缓冲回读：证明被拒这次填的是**活表单**（真输入口），不是探针另写的一份串。
+        let conflict_submit = r3_group_submit(ctx, window_id);
+        let form_hit = form2
+            .as_ref()
+            .is_some_and(|(n, c)| n.as_str() == second && c.as_str() == via.as_str());
+        render_all(ctx, window_id, rep, "S20d conflict render");
+        let after_second = carrier_names(&groups_dir);
+        let (notice, ack) = gp::probe_group_guard(ctx, window_id).unwrap_or((None, false));
+        let overlay_open = gp::probe_create_overlay_open(ctx, window_id);
+        let rejected = notice
+            .as_deref()
+            .is_some_and(|n| n.starts_with("新建群组被拒"));
+        // 拒绝原因必须**点名**冲突的群名与目录，不是只回一句「被拒」。
+        let names_group = notice
+            .as_deref()
+            .is_some_and(|n| n.contains("已被群组") && n.contains(first));
+        let names_dir = notice.as_deref().is_some_and(|n| {
+            first_cwd
+                .as_deref()
+                .is_some_and(|cwd| !cwd.is_empty() && n.contains(cwd))
+        });
+        let fresh_notice = notice.is_some() && notice != notice_before;
+        let no_new_file = after_second == before_second;
+        let second_absent = panel_agent_group::groups_file::load_groups_dir(&groups_dir)
+            .groups
+            .into_iter()
+            .all(|g| g.display_name != second);
+        if filled == Some(true)
+            && submitted.is_some()
+            && form.is_some()
+            && made.len() == 1
+            && first_cwd.is_some()
+            && conflict_submit.is_some()
+            && rejected
+            && names_group
+            && names_dir
+            && fresh_notice
+            && no_new_file
+            && second_absent
+            && form_hit
+            && !ack_before
+            && overlay_open == Some(true)
+        {
+            rep.ok(
+                "S20d one-group-per-dir gate",
+                format!(
+                    "同 realpath（{via:?} → 占位群记的 {}）建第二个群被拒，结论点名冲突群「{first}」与目录、盘上群档数不变（{} 份）、弹层留着让用户换目录 —— 结论原文：{notice:?}",
+                    first_cwd.as_deref().unwrap_or_default(),
+                    after_second.len()
+                ),
+            );
+        } else {
+            rep.fail(
+                "S20d one-group-per-dir gate",
+                format!(
+                    "建占位群填表={filled:?} 提交={submitted:?} 占位表单缓冲={form:?} 新增={made:?} 占位群记的cwd={first_cwd:?} 冲突提交={conflict_submit:?} 冲突表单缓冲={form2:?} 缓冲命中={form_hit} 被拒措辞={rejected} 点名群名={names_group} 点名目录={names_dir} 结论有更新={fresh_notice}(现{notice:?}/前{notice_before:?}) 群档数不变={no_new_file}({before_second:?}→{after_second:?}) 第二个群未落盘={second_absent} 同名确认位={ack_before}→{ack}(期望全程 false，目录冲突不该放行同名) 弹层仍在={overlay_open:?}",
+                ),
+            );
+        }
+        for f in &made {
+            if let Err(e) = std::fs::remove_file(groups_dir.join(f)) {
+                eprintln!("S20d 清理失败 {}：{e}", groups_dir.join(f).display());
+            }
+        }
+        #[cfg(unix)]
+        {
+            if let Err(e) = std::fs::remove_file(&link) {
+                eprintln!("S20d 清软链失败 {}：{e}", link.display());
+            }
+        }
+        lp_action(ctx, window_id, LeftAction::CancelCreate);
+        gp::invalidate_roster(ctx, window_id);
+    }
+
+    // ── S20e threads 接线：SendGroupMessage 真落盘 + 读盘顺序/内容一致 ──────
+    {
+        let name = "gui驱动群S20e";
+        let proj = proj_root.join("s20e");
+        let _ = std::fs::create_dir_all(&proj);
+        let before = carrier_names(&groups_dir);
+        let (form, filled) = r3_group_via_ui(ctx, window_id, ws, name, &proj.display().to_string());
+        let form_hit = form
+            .as_ref()
+            .is_some_and(|(n, c)| n.as_str() == name && c.as_str() == proj.display().to_string());
+        let submitted = r3_group_submit(ctx, window_id);
+        render_all(ctx, window_id, rep, "S20e group render");
+        let added = only_added(&before, &carrier_names(&groups_dir));
+        let gid = added
+            .first()
+            .and_then(|f| std::fs::read_to_string(groups_dir.join(f)).ok())
+            .and_then(|t| frontmatter(&t, "id"));
+        if let (Some(gid), true) = (gid, filled == Some(true) && submitted.is_some()) {
+            let gpath = groups_dir.join(added.first().cloned().unwrap_or_default());
+            let thread = threads_dir.join(format!("{gid}.jsonl"));
+            // 发言者必须是在册成员：先用真动作把 Claude 加进群，再拿它发言。
+            let add_member = lp_action(ctx, window_id, LeftAction::AddGroupMember {
+                group_id: gid.clone(),
+                agent_key: "Claude".into(),
+            });
+            gp::invalidate_roster(ctx, window_id);
+            render_all(ctx, window_id, rep, "S20e member render");
+            // 成员判据读盘（probe_group_members 现读群档）：加进来的这个才是合法发言者。
+            let members = gp::probe_group_members(ctx, gid.as_str());
+            let members_only_claude =
+                members.as_ref().map(|v| v.join("|")) == Some("Claude".to_string());
+            let ed_before = gp::probe_group_editor_open(ctx, window_id);
+            // 第一段：只有输入框、没正文 → 只懒建编辑器，一个字节都不许写。
+            let first_click = lp_action(ctx, window_id, LeftAction::SendGroupMessage {
+                group_id: gid.clone(),
+            });
+            let ed_after = gp::probe_group_editor_open(ctx, window_id);
+            let wrote_nothing = !thread.exists();
+            let body1 = "S20e 第一条：验收 threads 接线是否真落盘";
+            let typed1 = gp::set_group_message_text(ctx, window_id, body1);
+            let second_click = lp_action(ctx, window_id, LeftAction::SendGroupMessage {
+                group_id: gid.clone(),
+            });
+            render_all(ctx, window_id, rep, "S20e send render");
+            let once = thread_bodies(&thread);
+            let author_ok = once.first().is_some_and(|(a, _, _)| a.as_str() == "Claude");
+            let body_ok = once.first().is_some_and(|(_, b, _)| b.as_str() == body1);
+            let tid_ok = once.first().is_some_and(|(_, _, t)| t.as_str() == gid.as_str());
+            let one_line = once.len() == 1 && thread.exists();
+            // 视图侧那份：probe_group_thread 直接调 load_thread 读盘，不是内存副本。
+            let view = gp::probe_group_thread(ctx, window_id, &gid);
+            let view_hit = view.as_ref().is_some_and(|v| {
+                v.len() == 1 && v[0].0 == "Claude" && v[0].2 == body1 && v[0].3 > 0
+            });
+            // 第二条 + 顺序：模拟重启后的视图必须与盘上逐行同序同内容。
+            let body2 = "S20e 第二条：核顺序与作者";
+            let typed2 = gp::set_group_message_text(ctx, window_id, body2);
+            let third_click = lp_action(ctx, window_id, LeftAction::SendGroupMessage {
+                group_id: gid.clone(),
+            });
+            gp::invalidate_roster(ctx, window_id);
+            render_all(ctx, window_id, rep, "S20e restart view render");
+            let file_pairs: Vec<(String, String)> = thread_bodies(&thread)
+                .into_iter()
+                .map(|(a, b, _)| (a, b))
+                .collect();
+            let view_pairs: Vec<(String, String)> = gp::probe_group_thread(ctx, window_id, &gid)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|(a, _role, body, _ms)| (a, body))
+                .collect();
+            let order_ok = file_pairs
+                == vec![
+                    ("Claude".to_string(), body1.to_string()),
+                    ("Claude".to_string(), body2.to_string()),
+                ]
+                && view_pairs == file_pairs;
+            let notice = gp::probe_last_notice(ctx, window_id);
+            // 结论口径「已发送 · 回读 N 行 @ <档路径>」：路径按 threads_dir 的
+            // canonical 形态打印，与本腿拼的 carrier/threads 串可能差一层软链，
+            // 故核对「已发送 + 行数 + 线程档名（群 id）」而不是整串路径。
+            let said_sent = notice
+                .as_deref()
+                .is_some_and(|n| n.contains("已发送") && n.contains(&format!("{gid}.jsonl")));
+            if form_hit
+                && filled == Some(true)
+                && submitted.is_some()
+                && add_member.is_some()
+                && members_only_claude
+                && ed_before == Some(false)
+                && first_click.is_some()
+                && ed_after == Some(true)
+                && wrote_nothing
+                && typed1 == Some(true)
+                && second_click.is_some()
+                && one_line
+                && author_ok
+                && body_ok
+                && tid_ok
+                && view_hit
+                && typed2 == Some(true)
+                && third_click.is_some()
+                && order_ok
+                && said_sent
+            {
+                rep.ok(
+                    "S20e group thread wiring",
+                    format!(
+                        "{}：首点只懒建输入框零写字节，写正文后再点落盘 2 行（作者 Claude、thread_id={gid}），失效重读后视图与盘上逐行同序同内容 —— 结论原文：{notice:?}",
+                        thread.display()
+                    ),
+                );
+            } else {
+                rep.fail(
+                    "S20e group thread wiring",
+                    format!(
+                        "群与表单={form:?} 填表={filled:?} 建群提交={submitted:?} 加成员={add_member:?} 成员={members:?} 输入框首点前/后={ed_before:?}/{ed_after:?} 首点后未写盘={wrote_nothing} 写正文1/2={typed1:?}/{typed2:?} 二点/三点={second_click:?}/{third_click:?} 档存在且1行={one_line} 作者={author_ok} 正文={body_ok} thread_id={tid_ok} 视图首读命中={view_hit}(实际{view:?}) 重读同序={order_ok}(盘上{file_pairs:?}/视图{view_pairs:?}) 发送结论={notice:?} 已发送且点名线程档={said_sent}",
+                    ),
+                );
+            }
+            if let Err(e) = std::fs::remove_file(&thread) {
+                eprintln!("S20e 清线程档失败 {}：{e}", thread.display());
+            }
+            if let Err(e) = std::fs::remove_file(&gpath) {
+                eprintln!("S20e 清群档失败 {}：{e}", gpath.display());
+            }
+        } else {
+            rep.fail(
+                "S20e group thread wiring",
+                format!("群没建起来，接线段未执行：填表={filled:?} 提交={submitted:?} 表单缓冲={form:?} 新增档={added:?}"),
+            );
+        }
+        lp_action(ctx, window_id, LeftAction::CancelCreate);
+        gp::invalidate_roster(ctx, window_id);
+    }
+
+    // ── S20f 加减成员：群档 frontmatter 真变 + 视图侧成员/候选同步 ──────────
+    {
+        let name = "gui驱动群S20f";
+        let key = "Claude";
+        let proj = proj_root.join("s20f");
+        let _ = std::fs::create_dir_all(&proj);
+        let before = carrier_names(&groups_dir);
+        let (form, filled) = r3_group_via_ui(ctx, window_id, ws, name, &proj.display().to_string());
+        let submitted = r3_group_submit(ctx, window_id);
+        render_all(ctx, window_id, rep, "S20f group render");
+        let added = only_added(&before, &carrier_names(&groups_dir));
+        let gpath = groups_dir.join(added.first().cloned().unwrap_or_default());
+        let gid = std::fs::read_to_string(&gpath)
+            .ok()
+            .and_then(|t| frontmatter(&t, "id"));
+        let live = gp::seed_probe_session(ctx, key, &proj.display().to_string());
+        gp::invalidate_roster(ctx, window_id);
+        render_all(ctx, window_id, rep, "S20f live session render");
+        let probe_id = gid.as_deref().unwrap_or_default();
+        let menu0 = gp::probe_group_menu_state(ctx, window_id, probe_id);
+        // 先留一份「面板认得这个群」的证据：下面 flatten 会把 menu0 用掉。
+        let menu0_present = menu0.is_some();
+        let (members0, cands0) = menu0
+            .flatten()
+            .unwrap_or_else(|| (Vec::new(), Vec::new()));
+        let add = lp_action(ctx, window_id, LeftAction::AddGroupMember {
+            group_id: probe_id.to_string(),
+            agent_key: key.to_string(),
+        });
+        gp::invalidate_roster(ctx, window_id);
+        render_all(ctx, window_id, rep, "S20f added render");
+        let raw_added = std::fs::read_to_string(&gpath).unwrap_or_default();
+        let fm_added = frontmatter(&raw_added, "members");
+        let view_added = gp::probe_group_members(ctx, probe_id);
+        let menu1 = gp::probe_group_menu_state(ctx, window_id, probe_id).flatten();
+        let remove = lp_action(ctx, window_id, LeftAction::RemoveGroupMember {
+            group_id: probe_id.to_string(),
+            member_key: key.to_string(),
+        });
+        gp::invalidate_roster(ctx, window_id);
+        render_all(ctx, window_id, rep, "S20f removed render");
+        let raw_removed = std::fs::read_to_string(&gpath).unwrap_or_default();
+        let fm_removed = frontmatter(&raw_removed, "members");
+        let view_removed = gp::probe_group_members(ctx, probe_id);
+        let menu2 = gp::probe_group_menu_state(ctx, window_id, probe_id).flatten();
+        let disk_grew = fm_added.as_deref() == Some(key);
+        let disk_shrank = fm_removed.as_deref() == Some("");
+        let view_grew = view_added.as_ref().map(|v| v.join("|")) == Some(key.to_string());
+        let view_shrank = view_removed
+            .as_ref()
+            .map(|v| v.join("|"))
+            == Some(String::new());
+        let menu_sync = members0.is_empty()
+            && cands0.iter().any(|c| c.as_str() == key)
+            && menu1
+                .as_ref()
+                .is_some_and(|(m, c)| {
+                    m.iter().any(|x| x.as_str() == key) && !c.iter().any(|x| x.as_str() == key)
+                })
+            && menu2
+                .as_ref()
+                .is_some_and(|(m, c)| m.is_empty() && c.iter().any(|x| x.as_str() == key));
+        if form.is_some()
+            && filled == Some(true)
+            && submitted.is_some()
+            && added.len() == 1
+            && gid.is_some()
+            && live
+            && menu0_present
+            && add.is_some()
+            && disk_grew
+            && view_grew
+            && remove.is_some()
+            && disk_shrank
+            && view_shrank
+            && menu_sync
+        {
+            rep.ok(
+                "S20f group member add/remove",
+                format!(
+                    "加/减成员走真动作链：群档 frontmatter 从 members: {fm_removed:?} → members: {fm_added:?} → members: {fm_removed:?}（回盘读），视图侧成员/候选同步（成员 0→1→0，{key} 在册时不进候选、移出后重回候选）",
+                ),
+            );
+        } else {
+            rep.fail(
+                "S20f group member add/remove",
+                format!(
+                    "群档链证据: 填表={filled:?} 提交={submitted:?} 表单缓冲={form:?} 新增档={added:?} id={gid:?} 活会话={live} 初始成员/候选={members0:?}/{cands0:?} 加={add:?} 盘上加后={fm_added:?} 视图加后={view_added:?} 菜单加后={menu1:?} 移={remove:?} 盘上移后={fm_removed:?} 视图移后={view_removed:?} 菜单移后={menu2:?} 判据: 盘上加={disk_grew} 盘上移={disk_shrank} 视图加={view_grew} 视图移={view_shrank} 菜单同步={menu_sync}",
+                ),
+            );
+        }
+        if gpath.exists() {
+            if let Err(e) = std::fs::remove_file(&gpath) {
+                eprintln!("S20f 清理失败 {}：{e}", gpath.display());
+            }
+        }
+        lp_action(ctx, window_id, LeftAction::CancelCreate);
+        gp::invalidate_roster(ctx, window_id);
+    }
+
+    // ── S20 收尾：本批造数必须全部回收，且在盘上查无 ──────────────────────
+    {
+        let mut residue: Vec<String> = Vec::new();
+        for dir in [&roles_dir, &groups_dir, &tasks_dir, &threads_dir] {
+            for name in carrier_names(dir) {
+                if name.contains("S20") {
+                    residue.push(format!("{}/{name}", dir.display()));
+                }
+            }
+        }
+        if let Err(e) = std::fs::remove_dir_all(&proj_root) {
+            residue.push(format!("{} 没删干净：{e}", proj_root.display()));
+        }
+        // 视图侧残留也要量出来：弹层须已被 CancelCreate 收掉；群发言输入框是懒建的、
+        // 全仓没有任何一处把它 take() 回 None（left_panel.rs:386 字段 / 3291 建 / 2766
+        // CancelCreate 只清 create_form），所以本批之后它必然还开着。这条不是「不断言」，
+        // 是把生产侧「输入框无释放路径」这个事实量进日志，供拼脸视觉验收（L0）知情。
+        let overlay_now = gp::probe_create_overlay_open(ctx, window_id);
+        let editor_now = gp::probe_group_editor_open(ctx, window_id);
+        if residue.is_empty() && overlay_now == Some(false) {
+            rep.ok(
+                "S20 造数回收",
+                format!(
+                    "{} 下本批角色/群/任务/线程造数全部清零；弹层已关={overlay_now:?}；群发言输入框仍开着={editor_now:?}（生产侧无释放路径，已记入报告）",
+                    carrier.display()
+                ),
+            );
+        } else {
+            rep.fail(
+                "S20 造数回收",
+                format!("残留 {residue:?} 弹层={overlay_now:?} 输入框={editor_now:?}"),
+            );
+        }
     }
 }
 

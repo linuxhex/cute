@@ -2094,6 +2094,12 @@ pub mod gui_drive_probe {
         ctx.add_singleton_model(crate::user_config::PanelConfig::new);
         ctx.add_singleton_model(|_ctx| settings::manager::SettingsManager::default());
         ctx.add_singleton_model(|_ctx| crate::terminal::resizable_data::ResizableData::default());
+        // `SettingsView::new` 会 eager 构造 `EnvironmentsPageView` → `UpdateEnvironmentForm::new`，
+        // 后者订阅 `GitHubAuthNotifier` 单例（initialize_app 在 lib.rs:1354 登记）。
+        // 驱动不跑 initialize_app，缺这一条就会在 `add_window(Workspace::new)` 里 panic。
+        ctx.add_singleton_model(|_| {
+            crate::ai::ambient_agent_types::github_auth_notifier::GitHubAuthNotifier::new()
+        });
         ctx.add_singleton_model(|_| crate::network::NetworkStatus::new());
         ctx.add_singleton_model(|_| {
             crate::settings_view::keybindings::KeybindingChangedNotifier::new()
@@ -3021,6 +3027,94 @@ pub mod gui_drive_probe {
         let text = text.to_string();
         lp.update(ctx, move |lp, cx| lp.set_group_name_text(&text, cx));
         Some(true)
+    }
+
+    /// headless 驱动写入：把群表单的「工作目录」缓冲整体设为给定文本。
+    /// P3 的归一/冲突闸必须有真输入口，否则验收只能证明「代码没崩」。
+    #[doc(hidden)]
+    pub fn set_group_form_cwd(
+        ctx: &mut AppContext,
+        window_id: WindowId,
+        text: &str,
+    ) -> Option<bool> {
+        let lp = left_panel_view(ctx, window_id)?;
+        let text = text.to_string();
+        lp.update(ctx, move |lp, cx| lp.set_group_cwd_text(&text, cx));
+        Some(true)
+    }
+
+    /// headless 驱动读取：最近一次用户可见提示（toast 正文镜像）。
+    #[doc(hidden)]
+    pub fn probe_last_notice(ctx: &AppContext, window_id: WindowId) -> Option<String> {
+        let lp = left_panel_view(ctx, window_id)?;
+        lp.read(ctx, |lp, _| lp.probe_last_notice())
+    }
+
+    /// headless 驱动读取：展开的 bot 行 id（排序后）。
+    #[doc(hidden)]
+    pub fn probe_expanded_bots(ctx: &AppContext, window_id: WindowId) -> Option<Vec<String>> {
+        let lp = left_panel_view(ctx, window_id)?;
+        Some(lp.read(ctx, |lp, _| lp.probe_expanded_bots()))
+    }
+
+    /// headless 驱动读取：bot 行派生量（id, 需要你, 最后活动毫秒, 摘要条数）。
+    #[doc(hidden)]
+    pub fn probe_bot_derived(
+        ctx: &AppContext,
+        window_id: WindowId,
+    ) -> Option<Vec<(String, usize, i64, usize)>> {
+        let lp = left_panel_view(ctx, window_id)?;
+        Some(lp.read(ctx, |lp, app| lp.probe_bot_derived(app)))
+    }
+
+    /// headless 驱动读取：某群线程的磁盘真相（作者, 署名 bot, 正文, 毫秒）。
+    #[doc(hidden)]
+    pub fn probe_group_thread(
+        ctx: &AppContext,
+        window_id: WindowId,
+        group_id: &str,
+    ) -> Option<Vec<(String, String, String, i64)>> {
+        let lp = left_panel_view(ctx, window_id)?;
+        Some(lp.read(ctx, |lp, _| lp.probe_group_thread(group_id)))
+    }
+
+    /// headless 驱动：群消息输入框状态（是否已建 / 写入文本）。
+    #[doc(hidden)]
+    pub fn probe_group_editor_open(ctx: &AppContext, window_id: WindowId) -> Option<bool> {
+        let lp = left_panel_view(ctx, window_id)?;
+        Some(lp.read(ctx, |lp, _| lp.probe_group_editor_open()))
+    }
+
+    #[doc(hidden)]
+    pub fn set_group_message_text(
+        ctx: &mut AppContext,
+        window_id: WindowId,
+        text: &str,
+    ) -> Option<bool> {
+        let lp = left_panel_view(ctx, window_id)?;
+        let text = text.to_string();
+        lp.update(ctx, move |lp, cx| lp.set_group_message_text(&text, cx));
+        Some(true)
+    }
+
+    /// headless 驱动读取：群组创建守卫的用户可见结论 + 同名确认闸状态。
+    #[doc(hidden)]
+    pub fn probe_group_guard(
+        ctx: &AppContext,
+        window_id: WindowId,
+    ) -> Option<(Option<String>, bool)> {
+        let lp = left_panel_view(ctx, window_id)?;
+        Some(lp.read(ctx, |lp, _| lp.probe_group_guard()))
+    }
+
+    /// headless 驱动读取：契约载体根目录（`<data_dir>/agent_group`，绝对）。
+    /// 验收 harness 用它把「真往盘上写一遍」落在 app 实际读写的目录上。
+    #[doc(hidden)]
+    pub fn probe_carrier_dir() -> String {
+        panel_core::paths::data_dir()
+            .join("agent_group")
+            .display()
+            .to_string()
     }
 
     /// 驱动诊断：菜单宿主视图是否已建、item 数。

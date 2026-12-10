@@ -119,6 +119,108 @@ pub(crate) fn lookup_role(name: &str) -> RoleLookup {
     RoleLookup::NotFound { available }
 }
 
+/// 群消息线程目录：`<data_dir>/agent_group/threads`（与 roles/groups/tasks 平级）。
+///
+/// 载体口径不在这里重复定义：档名一律 `<群主键>.jsonl`，由
+/// [`panel_agent_group::messages_file::thread_path`] 单点给出——**绝不用群名拼路径**，
+/// 否则群改名就把历史甩在旧档上（`messages_file` 头注释的死规矩第 2 条）。
+pub(crate) fn threads_dir() -> PathBuf {
+    let dir = panel_core::paths::data_dir()
+        .join("agent_group")
+        .join("threads");
+    dunce::canonicalize(&dir).unwrap_or(dir)
+}
+
+/// 发言身份 → 角色名快照：成员键 `{agent}::{bot名}` 的尾段若在 roles 载体里查得到，
+/// 就带进 `GroupMessage.role_name`（左侧 bot 行的消息摘要行按它认领）。查不到给
+/// `None`——**不拿身份键的字面尾巴冒充角色名**（那会让摘要行挂在不存在的 bot 上）。
+pub(crate) fn role_name_of_author(author: &str) -> Option<String> {
+    let tail = author.rsplit("::").next().filter(|t| !t.is_empty())?;
+    if tail == author {
+        // 裸成员键（"Claude"）：那是 CLI 身份，不是 bot 档案。
+        return None;
+    }
+    let outcome = panel_agent_group::roles_file::load_roles_dir(&roles_dir());
+    outcome
+        .roles
+        .into_iter()
+        .find(|role| role.name == tail)
+        .map(|role| role.name)
+}
+
+/// 以 `author`（必须是群在册成员的 agentId）身份发一条群消息，并**整档回读自证**：
+/// 新行读不回来就等于没发出去，必须报错而不是「发送成功」。
+/// 返回（档路径，回读到的条数）。
+pub(crate) fn append_group_message(
+    group: &panel_agent_group::Group,
+    author: &str,
+    body: &str,
+) -> Result<(PathBuf, usize), String> {
+    use panel_agent_group::contract::AgentId;
+    let author_id = AgentId::build(author.to_owned()).map_err(|e| e.to_string())?;
+    if !group.has_member(&author_id) {
+        return Err(format!(
+            "发言被拒：「{author}」不在群「{}」的成员表里（消息作者必须是群成员）",
+            group.display_name
+        ));
+    }
+    let role_name = role_name_of_author(author);
+    let message = panel_agent_group::GroupMessage::new(
+        group.thread_id().clone(),
+        author_id,
+        role_name,
+        body,
+    )
+    .map_err(|e| e.to_string())?;
+    let dir = threads_dir();
+    let path = panel_agent_group::messages_file::append_message(&dir, group, &message)
+        .map_err(|e| format!("{}（{}）", e.reason, e.path.display()))?;
+    let after = panel_agent_group::messages_file::load_thread(&dir, group);
+    let found = after
+        .messages
+        .iter()
+        .any(|m| m.id.as_str() == message.id.as_str() && m.body == message.body);
+    if !found {
+        return Err(format!(
+            "群消息回读失败：{} 里读不到刚写的消息（{}）",
+            path.display(),
+            after.summary()
+        ));
+    }
+    Ok((path, after.messages.len()))
+}
+
+/// 建群前置闸用的目录冲突查询：把用户输入的 cwd 归一（realpath + 去尾斜杠，与
+/// `Group::owns_cwd` 同一单点判据），列出**归一后指向同一处**的既有群。
+/// 返回 `(id, 群名, 载体里记的 cwd 原串)`——报错要能点名是哪个群占了这台目录。
+///
+/// 为什么拦在当场而不是等路由：归属判据是 realpath 归一 cwd + 成员表，多群同目录会
+/// 返回 `GroupMatch::Ambiguous` 并拒绝路由（比参照实现 `runtime.ts:1013` 的「取第一个
+/// 命中」更严）。放松判据不是选项——那就把「谁拿到路由权」交回读盘序。用户真实数据里
+/// `…/Study/Panel` 与 `…/Study/panel` 归一后是同一 inode，字符串判等根本看不出来。
+pub(crate) fn cwd_conflicts(raw_cwd: &str) -> Vec<(String, String, String)> {
+    let here = panel_agent_group::contract::canonical_cwd(raw_cwd);
+    if here.is_empty() {
+        return Vec::new();
+    }
+    panel_agent_group::groups_file::load_groups_dir(&groups_dir())
+        .groups
+        .into_iter()
+        .filter(|g| panel_agent_group::contract::canonical_cwd(&g.cwd) == here)
+        .map(|g| (g.id.as_str().to_owned(), g.display_name, g.cwd))
+        .collect()
+}
+
+/// 一次群名占用查询（建群/改名共用）：同名群的 `(id, 载体目录)`。
+pub(crate) fn groups_named(name: &str) -> Vec<(String, String)> {
+    panel_agent_group::groups_file::load_groups_dir(&groups_dir())
+        .groups
+        .into_iter()
+        .filter(|g| g.display_name == name)
+        .map(|g| (g.id.as_str().to_owned(), g.cwd.clone()))
+        .collect()
+}
+
 // ---------------------------------------------------------------------------
 // 派工写路径（U7）：运行时是任务档的**生产者**，载体仍是唯一真相。
 // ---------------------------------------------------------------------------

@@ -5539,16 +5539,15 @@ impl Workspace {
         menu
     }
 
-    /// 在指定位置弹出「新建角色 / 为已有角色开工 / 新建群」小菜单（panel roster-ctx）。
+    /// 在指定位置弹出「新建 bot / 新建群组」两项小菜单（截图口径）。
+    /// bot 项的二级分叉（新建一个 bot / 为已有 bot 开工）在弹层里给：框架侧
+    /// `MenuItem::submenu` 已 deprecated 且无渲染路径，不拿来撑二级。
     fn show_left_panel_add_menu(&mut self, position: Vector2F, ctx: &mut ViewContext<Self>) {
         let items = vec![
-            MenuItemFields::new("新建角色")
+            MenuItemFields::new("新建 bot")
                 .with_on_select_action(WorkspaceAction::LeftPanelCreateRole)
                 .into_item(),
-            MenuItemFields::new("为已有角色开工")
-                .with_on_select_action(WorkspaceAction::LeftPanelSeatRole)
-                .into_item(),
-            MenuItemFields::new("新建群")
+            MenuItemFields::new("新建群组")
                 .with_on_select_action(WorkspaceAction::LeftPanelCreateGroup)
                 .into_item(),
         ];
@@ -5661,7 +5660,7 @@ impl Workspace {
             }
             items.push(MenuItem::Separator);
             items.push(
-                MenuItemFields::new("删除群")
+                MenuItemFields::new("删除群组")
                     .with_on_select_action(WorkspaceAction::LeftPanelDeleteGroup(row_id.clone()))
                     .into_item(),
             );
@@ -5673,7 +5672,7 @@ impl Workspace {
             );
             items.push(MenuItem::Separator);
             items.push(
-                MenuItemFields::new("删除角色")
+                MenuItemFields::new("删除 bot")
                     .with_on_select_action(WorkspaceAction::LeftPanelDeleteRole(row_id.clone()))
                     .into_item(),
             );

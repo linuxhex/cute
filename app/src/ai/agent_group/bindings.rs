@@ -43,6 +43,13 @@ use panelui::{Entity, EntityId, ModelContext, SingletonEntity};
 /// （`<data_dir>/agent_group/roles/*.md`，按 frontmatter 的 `name` 逐字匹配，
 /// 见 `panel_agent_group::roles_file`），全仓没有按 id 查角色的通道。存 id 会当场
 /// 造出一个没人能解析的字段（R-1）。
+///
+/// **这个名字寻址成立的前提，由读路径兜住**（`roles_file::load_roles_dir` 的重复档收拢）：
+/// 一个角色名在加载结果里最多对应一条档、且优先留的是 frontmatter 真写了 `id:` 的那条。
+/// 没有这个前提会出什么事：目录里同时躺着 `代码审查.md`（老载体，无 `id:`，每次扫描
+/// 现生成主键）和 `代码审查--xxxxxxxx.md`（新载体）时，名单出现两个同名角色，
+/// 本表按名字解析到的那个可能没有主键——落色每次启动换脸、跨载体寻址指错角色。
+/// 因此改这张表的查找语义之前，先确认那边仍是「同名只留一条」，别在两侧各修一半。
 pub struct SessionRoleModel {
     bindings: HashMap<EntityId, SessionBinding>,
 }

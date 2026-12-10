@@ -35,7 +35,7 @@ use panel_agent_group::persona::{
 };
 use panel_agent_group::roles_file::{
     ID_SHORT, is_legacy_truncated_id, load_roles_dir, palette_names, parse_role_file,
-    render_role_file, role_filename, slugify, write_role_file,
+    raw_frontmatter_id, render_role_file, role_filename, slugify, write_role_file,
 };
 use panel_agent_group::storage::{ArchiveRoot, Load, Store};
 use panel_agent_group::tasks_file::{
@@ -100,7 +100,10 @@ fn main() {
     let mut argv = std::env::args().skip(1);
     let Some(target) = argv.next() else {
         eprintln!("用法：caps_check <一个空目录>          # 跑闸口（只在空目录里造数据）");
-        eprintln!("      caps_check --probe <已有载体目录>  # 只读体检存量数据，不计入闸口");
+        eprintln!("      caps_check --probe <已有载体目录>         # 只读体检存量数据，不计入闸口");
+        eprintln!(
+            "      caps_check --repair <载体根目录> [--apply]  # 回填存量档到当前口径，缺省 dry-run"
+        );
         std::process::exit(2);
     };
     // `--probe`：给**已有**载体目录做只读体检。为什么需要它——闸口段只能在空目录里造数，
@@ -114,6 +117,21 @@ fn main() {
             std::process::exit(2);
         };
         probe_existing(&PathBuf::from(dir));
+        return;
+    }
+    // `--repair`：把存量档**回填**成当前载体口径（默认只说不动，`--apply` 才落盘）。
+    // 为什么需要一个会写的体检口：读侧收拢（`load_*_dir` 去重）只保证「界面看到的是两个群」，
+    // 修不掉数据本身——那 7 个没有 `id:` 的角色档仍然每次扫描换主键（落色抖、bindings 指空），
+    // 旧的裸名群档仍然躺在目录里等着被下一次改名盖错位置。不回填就等于把缺陷永久留在盘上。
+    // 纪律：只写"我们刚完整读通的那条"（解析失败的档一律不碰），删旧档只在
+    // **新档写成功且旧档主键与新档相同**时发生——主键不同的两条是两个群，谁也不许替用户删。
+    if target == "--repair" {
+        let Some(dir) = argv.next() else {
+            eprintln!("用法：caps_check --repair <载体根目录> [--apply]   # 缺省为 dry-run");
+            std::process::exit(2);
+        };
+        let apply = argv.any(|a| a == "--apply");
+        repair_existing(&PathBuf::from(dir), apply);
         return;
     }
     let target = PathBuf::from(target);
@@ -1858,6 +1876,620 @@ fn main() {
         );
     }
 
+    // --- 24. 存量重复档：读路径收拢 + 逐条点名（ defect 1/2/4 的实盘形状） --------
+    // 这一段刻意不用"干净夹具"：全部照 `~/.panel-oss/agent_group` 里**真实存在过**的
+    // 档形来造（裸名旧档 + `<slug>--<id8>.md` 新档并存、两个群主键前 8 字相同、
+    // 两个群登记同一个目录）。真实数据的形状才是闸口该钉的东西，
+    // 自造理想夹具只会测出「代码对自己很合适」。
+    {
+        let dup_dir = target.join("dup_carrier/groups");
+        std::fs::create_dir_all(&dup_dir).expect("建重复档夹具应成功");
+        let home = target.join("dup_carrier/home");
+        std::fs::create_dir_all(&home).expect("建群目录应成功");
+        let home_s = home.display().to_string();
+        // 实盘主键：两条群 id 只差最后一字，**前 8 字完全相同**（`a1b2c3d4`）。
+        let id_a = "a1b2c3d4e5f6470890abcdef12345601";
+        let id_b = "a1b2c3d4e5f6470890abcdef12345602";
+        let body = |id: &str, name: &str| {
+            format!("---\nid: {id}\nname: {name}\ncwd: {home_s}\nmembers: claude, qoder\n---\n")
+        };
+        // 每个群两条档：裸名旧档（上一代写路径留下的）+ 新口径档。
+        std::fs::write(dup_dir.join("前端小组.md"), body(id_a, "前端小组")).expect("写旧档应成功");
+        std::fs::write(
+            dup_dir.join(group_filename("前端小组", id_a)),
+            body(id_a, "前端小组"),
+        )
+        .expect("写新档应成功");
+        std::fs::write(dup_dir.join("单人组.md"), body(id_b, "单人组")).expect("写旧档应成功");
+        std::fs::write(
+            dup_dir.join(group_filename("单人组", id_b)),
+            body(id_b, "单人组"),
+        )
+        .expect("写新档应成功");
+
+        let loaded = load_groups_dir(&dup_dir);
+        r.check(
+            "四份档收拢成两个群（旧裸名档不再算第三个真相）",
+            loaded.groups.len() == 2 && loaded.duplicates == 2 && loaded.errors.len() == 2,
+            loaded.summary(),
+        );
+        r.check(
+            "收拢保留的是新口径那条（档名可被写路径原样重算）",
+            loaded.groups.iter().all(|g| {
+                std::fs::metadata(dup_dir.join(group_filename(&g.display_name, g.id.as_str())))
+                    .is_ok()
+            }),
+            loaded.summary(),
+        );
+        r.check(
+            "每条重复都点名要删谁（含对方档名，不许只报个数）",
+            loaded
+                .errors
+                .iter()
+                .all(|e| e.reason.contains(".md") && e.reason.contains("请删除"))
+                && loaded
+                    .errors
+                    .iter()
+                    .map(|e| e.path.display().to_string())
+                    .collect::<Vec<_>>()
+                    .iter()
+                    .all(|p| p.ends_with("前端小组.md") || p.ends_with("单人组.md")),
+            format!(
+                "{:?}",
+                loaded.errors.iter().map(|e| &e.reason).collect::<Vec<_>>()
+            ),
+        );
+        r.check(
+            "同主键的重复不算「两个群被登记成一个」（distinct 计数为 0）",
+            loaded.distinct_ids_conflict == 0,
+            loaded.summary(),
+        );
+        // 一群一目录：两群同目录 + 成员重叠 → `group_for` 必然判 Ambiguous，
+        // 这件事必须在**加载结果**里点名（不靠调用方自己重扫一遍）。
+        r.check(
+            "两群同目录且共用成员 → 加载结果里点出这一对（含两个群名与目录）",
+            loaded.conflicts.len() == 1
+                && loaded.conflicts[0].shared_members
+                    == vec!["claude".to_owned(), "qoder".to_owned()]
+                && loaded.conflicts[0].reason.contains("前端小组")
+                && loaded.conflicts[0].reason.contains("单人组")
+                && loaded.conflicts[0].cwd == canonical_cwd(&home_s),
+            format!(
+                "{:?}",
+                loaded
+                    .conflicts
+                    .iter()
+                    .map(|c| &c.reason)
+                    .collect::<Vec<_>>()
+            ),
+        );
+        r.check(
+            "冲突不丢档：两个群都还在名单里",
+            loaded.groups.len() == 2 && loaded.groups.iter().all(|g| g.members.len() == 2),
+            loaded.summary(),
+        );
+        r.check(
+            "summary 把冲突报出来（界面只读这一句也不能漏）",
+            loaded.summary().contains("共用同一个归一后目录"),
+            loaded.summary(),
+        );
+
+        // 同名同目录但**主键不同**：这是两个群被登记成同一个，收拢必须另外计数。
+        let key_dir = target.join("dup_key/groups");
+        std::fs::create_dir_all(&key_dir).expect("建主键冲突夹具应成功");
+        std::fs::write(
+            key_dir.join("重名群--deadbeef.md"),
+            format!("---\nid: deadbeef0000470890abcdef12345601\nname: 重名群\ncwd: {home_s}\nmembers: claude\n---\n"),
+        )
+        .expect("写档应成功");
+        std::fs::write(
+            key_dir.join("重名群--cafebabe.md"),
+            format!("---\nid: cafebabe0000470890abcdef12345602\nname: 重名群\ncwd: {home_s}\nmembers: qoder\n---\n"),
+        )
+        .expect("写档应成功");
+        let keyed = load_groups_dir(&key_dir);
+        r.check(
+            "同名同目录不同主键：收拢成一条，但另计为「两个群登记成一个」",
+            keyed.groups.len() == 1
+                && keyed.duplicates == 1
+                && keyed.distinct_ids_conflict == 1
+                && keyed.summary().contains("主键不同"),
+            keyed.summary(),
+        );
+        r.check(
+            "这类收拢的原因里写清主键不同（不许伪装成同一条档写重了）",
+            keyed
+                .errors
+                .first()
+                .is_some_and(|e| e.reason.contains("主键不同")),
+            format!("{:?}", keyed.errors.first().map(|e| &e.reason)),
+        );
+
+        // 写侧兜住档名撞车：id 段只取前 8 字，前 8 字相同的两个主键不得共用一条档。
+        let clash_dir = target.join("clash_write/groups");
+        std::fs::create_dir_all(&clash_dir).expect("建撞名夹具应成功");
+        let g_a = parse_group_file(
+            &clash_dir.join("x"),
+            &format!("---\nid: {id_a}\nname: 同前缀群\ncwd: {home_s}\nmembers: claude\n---\n"),
+        )
+        .expect("群档应可解析");
+        let g_b = parse_group_file(
+            &clash_dir.join("y"),
+            &format!("---\nid: {id_b}\nname: 同前缀群\ncwd: {home_s}\nmembers: qoder\n---\n"),
+        )
+        .expect("群档应可解析");
+        let first_write = write_group_file(&clash_dir, &g_a);
+        let second_write = write_group_file(&clash_dir, &g_b);
+        r.check(
+            "两条不同主键的群算出同一个档名时，第二次写被拒（不静默盖掉前一个）",
+            first_write.is_ok()
+                && second_write.is_err()
+                && second_write
+                    .as_ref()
+                    .err()
+                    .is_some_and(|e| e.reason.contains(id_a) && e.reason.contains("共用一条档")),
+            format!("{second_write:?}"),
+        );
+        r.check(
+            "被拒的这次写盘没改动原档（前 8 字相同的另一个群内容完好）",
+            std::fs::read_to_string(clash_dir.join(group_filename("同前缀群", id_a)))
+                .is_ok_and(|t| t.contains(id_a) && t.contains("claude")),
+            "撞名写盘拒了却仍然动了档".to_owned(),
+        );
+
+        // 角色侧同形状：裸名旧档（无 id）+ 新口径档（有 id）→ 留可寻址那条。
+        let role_dir = target.join("dup_carrier/roles");
+        std::fs::create_dir_all(&role_dir).expect("建角色夹具应成功");
+        let role_uuid = "f714a02a316049b5a8c60c1b96f0ced2";
+        std::fs::write(
+            role_dir.join("代码审查.md"),
+            "---\nname: 代码审查\ndescription: 裸名旧档\n---\n旧档正文。\n",
+        )
+        .expect("写角色旧档应成功");
+        std::fs::write(
+            role_dir.join(role_filename("代码审查", role_uuid)),
+            format!(
+                "---\nid: {role_uuid}\nname: 代码审查\ndescription: 新口径档\n---\n新档正文。\n"
+            ),
+        )
+        .expect("写角色新档应成功");
+        let roles = load_roles_dir(&role_dir);
+        r.check(
+            "角色同名两条档收拢成一条，且留下带主键的那条（bindings 按名字找角色）",
+            roles.roles.len() == 1
+                && roles.roles[0].id.as_str() == role_uuid
+                && roles.duplicates == 1
+                && roles.id_absent == 1,
+            format!(
+                "{} / {:?}",
+                roles.summary(),
+                roles
+                    .roles
+                    .iter()
+                    .map(|x| x.id.as_str())
+                    .collect::<Vec<_>>()
+            ),
+        );
+        r.check(
+            "被拒的角色档也点名删谁（原因指留下那条，path 指向该删的那条）",
+            roles.errors.iter().any(|e| {
+                e.reason.contains("代码审查--f714a02a.md")
+                    && e.reason.contains("同一个角色不能有两条档")
+                    && e.path.file_name().is_some_and(|n| n == "代码审查.md")
+            }),
+            format!(
+                "{:?}",
+                roles.errors.iter().map(|e| &e.reason).collect::<Vec<_>>()
+            ),
+        );
+
+        // mtime 决胜：改名留下两条同主键、都是新口径的档时，必须留**后写的那条**，
+        // 否则「改完名重启又变回旧名」（按文件名序赌就会赌错）。
+        let rn_dir = target.join("rename_residue/roles");
+        std::fs::create_dir_all(&rn_dir).expect("建改名残留夹具应成功");
+        let mut rn = Role::create(NewRole {
+            name: "aaa旧名".to_owned(),
+            description: "改名残留".to_owned(),
+            persona: "正文甲。".to_owned(),
+            model: None,
+            color: RoleColor::Blue,
+            magpie_route: None,
+            builtin: true,
+        })
+        .expect("建角色应成功");
+        write_role_file(&rn_dir, &rn).expect("写旧名档应成功");
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        rn.rename("zzz新名").expect("角色改名应成功");
+        write_role_file(&rn_dir, &rn).expect("写新名档应成功");
+        let residue = load_roles_dir(&rn_dir);
+        r.check(
+            "改名后两条同主键档并存时留下后写的那条（读路径不否决已成功的写盘）",
+            residue.roles.len() == 1
+                && residue.roles[0].name == "zzz新名"
+                // 旧名档在文件名序上更靠前，靠序留者必然选错——这条断言就是钉这个。
+                && "aaa旧名" < "zzz新名",
+            format!(
+                "{:?} / 序：aaa 在前",
+                residue
+                    .roles
+                    .iter()
+                    .map(|x| x.name.clone())
+                    .collect::<Vec<_>>()
+            ),
+        );
+        r.check(
+            "这条收拢也报出重复计数",
+            residue.duplicates == 1,
+            residue.summary(),
+        );
+
+        // 目录拼写漂移（2026-12-10 实测 `~/.panel-oss/agent_group/groups`：一个群写
+        // `/Users/…/Study/Panel`、另一个写 `/Users/…/Study/panel`，同一个目录两种串）。
+        // 只比字符串会当成"两个目录"，一群一目录的冲突就此隐身；
+        // 这条钉的是载体体检走 `canonical_cwd`，不是 `==`。
+        let drift_dir = target.join("cwd_drift/groups");
+        std::fs::create_dir_all(&drift_dir).expect("建目录漂移夹具应成功");
+        let real_dir = target.join("cwd_drift/proj");
+        std::fs::create_dir_all(&real_dir).expect("建真实目录应成功");
+        let plain = real_dir.display().to_string();
+        let slashed = format!("{plain}/");
+        std::fs::write(
+            drift_dir.join("甲群--11111111.md"),
+            format!(
+                "---\nid: 111111110000470890abcdef12345601\nname: 甲群\ncwd: {plain}\nmembers: claude\n---\n"
+            ),
+        )
+        .expect("写甲群档应成功");
+        std::fs::write(
+            drift_dir.join("乙群--22222222.md"),
+            format!(
+                "---\nid: 222222220000470890abcdef12345602\nname: 乙群\ncwd: {slashed}\nmembers: claude\n---\n"
+            ),
+        )
+        .expect("写乙群档应成功");
+        let drifted = load_groups_dir(&drift_dir);
+        r.check(
+            "两种拼写的同一个目录仍算同目录冲突（不是两个安全目录），且两档都不丢",
+            drifted.groups.len() == 2
+                && drifted.duplicates == 0
+                && drifted.conflicts.len() == 1
+                && drifted.conflicts[0].cwd == canonical_cwd(&plain)
+                && drifted.conflicts[0].shared_members == ["claude".to_owned()],
+            format!(
+                "{} / 归一到 {:?}",
+                drifted.summary(),
+                drifted
+                    .conflicts
+                    .iter()
+                    .map(|c| c.cwd.clone())
+                    .collect::<Vec<_>>()
+            ),
+        );
+
+        // 没有 `id:` 的存量档（实盘 7 个角色档全是这种）：主键是每次加载现编的，
+        // 所以**跨次加载不稳定**。读侧仍算可寻址（不计缺陷），但这条断言把
+        // "回填之前，任何按主键的引用都不成立、只有名字成立"这件事钉在闸口上。
+        let unstable_dir = target.join("id_absent/roles");
+        std::fs::create_dir_all(&unstable_dir).expect("建无主键夹具应成功");
+        std::fs::write(
+            unstable_dir.join("bug-analyzer.md"),
+            "---\nname: bug-analyzer\ndescription: 无 id 旧档\n---\n正文。\n",
+        )
+        .expect("写无主键档应成功");
+        let first_load = load_roles_dir(&unstable_dir);
+        let second_load = load_roles_dir(&unstable_dir);
+        r.check(
+            "无主键档两次加载：名字稳、主键不稳（所以按主键的引用不能落在回填前的档上）",
+            first_load.roles.len() == 1
+                && second_load.roles.len() == 1
+                && first_load.roles[0].name == second_load.roles[0].name
+                && first_load.roles[0].id.as_str() != second_load.roles[0].id.as_str()
+                && first_load.id_absent == 1,
+            format!(
+                "{:?} vs {:?}",
+                (
+                    &first_load.roles[0].name,
+                    first_load.roles[0].id.as_str().to_owned()
+                ),
+                (
+                    &second_load.roles[0].name,
+                    second_load.roles[0].id.as_str().to_owned()
+                )
+            ),
+        );
+        write_role_file(&unstable_dir, &first_load.roles[0]).expect("回填无主键档应成功");
+        let backfilled = load_roles_dir(&unstable_dir);
+        r.check(
+            "回填后主键落进档里（留下的是新口径那条），旧裸名档当场变成一条待删重复",
+            backfilled.roles.len() == 1
+                && backfilled.roles[0].id.as_str() == first_load.roles[0].id.as_str()
+                && backfilled.duplicates == 1
+                // id_absent 是**按档**计数的体检值：旧裸名档物理上还在目录里，就还该被数到
+                // （修的是"哪几个档没有身份"，不是"留下了几个"）。它归零的时点是下面删除之后。
+                && backfilled.id_absent == 1,
+            format!(
+                "{} / 回填前 {:?} → 回填后 {:?} / 档 {:?}",
+                backfilled.summary(),
+                first_load.roles[0].id.as_str(),
+                backfilled
+                    .roles
+                    .iter()
+                    .map(|x| x.id.as_str().to_owned())
+                    .collect::<Vec<_>>(),
+                std::fs::read_dir(&unstable_dir)
+                    .map(|it| it
+                        .flatten()
+                        .map(|e| e.file_name().to_string_lossy().to_string())
+                        .collect::<Vec<_>>())
+                    .unwrap_or_default()
+            ),
+        );
+        // 按 `--repair` 的口径把被顶掉的旧档删掉，再看稳定性：这一步是"回填收敛"的终点。
+        std::fs::remove_file(unstable_dir.join("bug-analyzer.md")).expect("删被顶掉的旧档应成功");
+        let repaired_a = load_roles_dir(&unstable_dir);
+        let repaired_b = load_roles_dir(&unstable_dir);
+        r.check(
+            "收拢后只剩一条档：主键跨次加载恒定、无身份档归零，重复计数归零（repair 的收敛判据）",
+            repaired_a.roles.len() == 1
+                && repaired_a.duplicates == 0
+                && repaired_a.id_absent == 0
+                && repaired_a.errors.is_empty()
+                && repaired_a.roles[0].id.as_str() == repaired_b.roles[0].id.as_str()
+                && std::fs::read_dir(&unstable_dir)
+                    .map(|it| it.count())
+                    .unwrap_or(0)
+                    == 1,
+            repaired_a.summary(),
+        );
+    }
+
+    // --- 25. `--repair` 自己也得有执行证据（只说过"能回填"，没测过它到底动了几次盘） --
+    // 直接调 `--repair` 用的那同一个函数（不另起子进程：本 crate 的 lint 禁
+    // `std::process::Command`，而且起子进程测的是"进程装配"，这里要测的是判删逻辑本身）。
+    // 缺省 dry-run 不许动盘，`--apply` 才动，且只代删
+    // **同主键 + 按当前口径渲染字节完全一致**的纯副本；主键不同或内容有差的一律留给人。
+    // 删档是不可撤销的数据动作，所以这条必须钉在闸口里，不能只靠人跑一遍看看。
+    {
+        let rp = target.join("repair_prune");
+        let rg = rp.join("groups");
+        let rr = rp.join("roles");
+        let proj = rp.join("proj");
+        for d in [&rg, &rr, &proj] {
+            std::fs::create_dir_all(d).expect("建 repair 夹具应成功");
+        }
+        let home_s = proj.display().to_string();
+
+        // 群：一条纯副本（该删）+ 一条同主键但成员不同（不该删）。
+        let g_dup = parse_group_file(
+            &rg.join("x"),
+            &format!(
+                "---\nid: 515151510000470890abcdef12345601\nname: 副本群\ncwd: {home_s}\nmembers: claude, qoder\n---\n"
+            ),
+        )
+        .expect("副本群档应可解析");
+        let g_dup_path = write_group_file(&rg, &g_dup).expect("写群档应成功");
+        std::fs::copy(&g_dup_path, rg.join("副本群.md")).expect("复制纯副本应成功");
+        let g_real = parse_group_file(
+            &rg.join("y"),
+            &format!(
+                "---\nid: 525252520000470890abcdef12345602\nname: 改过群\ncwd: {home_s}\nmembers: claude, qoder\n---\n"
+            ),
+        )
+        .expect("改过群档应可解析");
+        write_group_file(&rg, &g_real).expect("写改过群档应成功");
+        std::fs::write(
+            rg.join("改过群.md"),
+            format!(
+                "---\nid: 525252520000470890abcdef12345602\nname: 改过群\ncwd: {home_s}\nmembers: claude\n---\n"
+            ),
+        )
+        .expect("写同主键不同成员的旧档应成功");
+
+        // 角色：同样一纯一改。
+        let r_dup = parse_role_file(
+            &rr.join("x"),
+            "---\nid: 616161610000470890abcdef12345601\nname: 副本角色\ndescription: 存量\
+             \n---\n同一份正文。\n",
+        )
+        .expect("副本角色档应可解析");
+        let r_dup_path = write_role_file(&rr, &r_dup).expect("写角色档应成功");
+        std::fs::copy(&r_dup_path, rr.join("副本角色.md")).expect("复制角色纯副本应成功");
+        let r_real = parse_role_file(
+            &rr.join("y"),
+            "---\nid: 626262620000470890abcdef12345602\nname: 改过角色\ndescription: 存量\
+             \n---\n新正文。\n",
+        )
+        .expect("改过角色档应可解析");
+        write_role_file(&rr, &r_real).expect("写改过角色档应成功");
+        std::fs::write(
+            rr.join("改过角色.md"),
+            "---\nid: 626262620000470890abcdef12345602\nname: 改过角色\ndescription: 存量\
+             \n---\n旧正文，有人只改了旧档。\n",
+        )
+        .expect("写同主键不同正文的旧档应成功");
+
+        let count = |dir: &Path| -> usize {
+            std::fs::read_dir(dir)
+                .map(|it| it.flatten().count())
+                .unwrap_or(0)
+        };
+        let join = |v: &[String]| v.join(" ┃ ");
+
+        let dry = prune_identical_duplicates(&rg, &rr, false);
+        r.check(
+            "dry-run 判得清该删谁、该留谁，但一个文件也不动（dry 是真 dry）",
+            dry.pruned_groups == 1
+                && dry.pruned_roles == 1
+                && dry.held_groups == 1
+                && dry.held_roles == 1
+                // 夹具每边 4 条：两个群/角色各一条正档 + 一条旧名档，dry-run 后一条不少。
+                && count(&rg) == 4
+                && count(&rr) == 4,
+            join(&dry.notes),
+        );
+        r.check(
+            "两类决定各自点名到档名（将删的是纯副本，不代删的是有人单独改过的那条）",
+            dry.notes
+                .iter()
+                .any(|n| n.starts_with("将删除 群档 副本群.md"))
+                && dry
+                    .notes
+                    .iter()
+                    .any(|n| n.starts_with("将删除 角色档 副本角色.md"))
+                && dry
+                    .notes
+                    .iter()
+                    .any(|n| n.starts_with("不代删 群档 改过群.md"))
+                && dry
+                    .notes
+                    .iter()
+                    .any(|n| n.starts_with("不代删 角色档 改过角色.md")),
+            join(&dry.notes),
+        );
+
+        let applied = prune_identical_duplicates(&rg, &rr, true);
+        let after: Vec<String> = {
+            let mut v = Vec::new();
+            for d in [&rg, &rr] {
+                for e in std::fs::read_dir(d).expect("读夹具目录应成功").flatten() {
+                    v.push(e.file_name().to_string_lossy().to_string());
+                }
+            }
+            v.sort();
+            v
+        };
+        r.check(
+            "纯副本被删掉，有信息差的那条留下（不替用户取舍）",
+            applied
+                .notes
+                .iter()
+                .all(|n| !n.starts_with("将删除") && !n.contains("失败"))
+                && after
+                    == [
+                        "副本群--51515151.md",
+                        "副本角色--61616161.md",
+                        "改过群--52525252.md",
+                        "改过群.md",
+                        "改过角色--62626262.md",
+                        "改过角色.md",
+                    ]
+                    .iter()
+                    .map(|x| x.to_string())
+                    .collect::<Vec<_>>(),
+            format!("{} ┃ 剩 {after:?}", join(&applied.notes)),
+        );
+
+        let again = prune_identical_duplicates(&rg, &rr, true);
+        r.check(
+            "再跑一次不再删任何东西（repair 收敛，不是每次启动都动盘）",
+            again.pruned_groups == 0
+                && again.pruned_roles == 0
+                // 每边剩 3 条：正档 + 那条"有人只改了旧档"的（该留），纯副本已不在。
+                && count(&rg) == 3
+                && count(&rr) == 3,
+            join(&again.notes),
+        );
+
+        // 收拢结果仍能读出两个群、且那条"只改了旧档"的信息没被抹掉：它留在盘上等人取舍。
+        let pruned = load_groups_dir(&rg);
+        r.check(
+            "删完纯副本后读路径只剩两条真群，剩下的重复仍按逐条原因点名（含档名）",
+            pruned.groups.len() == 2
+                && pruned.duplicates == 1
+                && pruned
+                    .errors
+                    .first()
+                    .is_some_and(|e| e.path.file_name().is_some_and(|n| n == "改过群.md")),
+            format!(
+                "{} / {:?}",
+                pruned.summary(),
+                pruned
+                    .errors
+                    .iter()
+                    .map(|e| e
+                        .path
+                        .file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .to_string())
+                    .collect::<Vec<_>>()
+            ),
+        );
+    }
+
+    // --- 23b. 回填写侧的两处守恒（旧版都漏了，且都是"读到了但没留下"）------------
+    {
+        let rt_dir = target.join("roles_roundtrip/roles");
+        std::fs::create_dir_all(&rt_dir).expect("建回填夹具应成功");
+        // 存量档形状：8 字截断主键 + 路由键。`magpie_route` 此前**读侧解析、写侧不落**，
+        // 于是用户编辑一次（或体检回填一次）路由键就没了，而下次加载看不出它存在过。
+        let legacy_raw = "---\nid: a1b2c3d4\nname: 截断路由角色\ndescription: 存量\
+                          \nmagpie_route: cwork-deep\n---\n存量正文。\n";
+        let mut routed = parse_role_file(&rt_dir.join("x.md"), legacy_raw)
+            .expect("存量角色档应可解析（8 字 id 照原样采纳）");
+        r.check(
+            "读侧确实拿到了路由键（否则写侧漏落这件事无从谈起）",
+            routed.magpie_route.as_deref() == Some("cwork-deep"),
+            format!("{:?}", routed.magpie_route),
+        );
+        let wrote = write_role_file(&rt_dir, &routed);
+        let on_disk = wrote
+            .as_ref()
+            .ok()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .unwrap_or_default();
+        r.check(
+            "回填写盘保留主键原值（8 字截断 id 不被换成新 uuid，也不再截短）",
+            wrote.is_ok() && on_disk.contains("id: a1b2c3d4\n"),
+            format!("{wrote:?} / {on_disk:?}"),
+        );
+        r.check(
+            "回填写盘把 magpie_route 落回去（往返守恒，不是只读不写）",
+            on_disk.contains("magpie_route: cwork-deep"),
+            on_disk,
+        );
+        let back = load_roles_dir(&rt_dir);
+        r.check(
+            "写后再读：主键、路由键、旧版截断计数三项都不变（编辑保存不再是破坏性动作）",
+            back.roles.len() == 1
+                && back.roles[0].id.as_str() == "a1b2c3d4"
+                && back.roles[0].magpie_route.as_deref() == Some("cwork-deep")
+                && back.id_truncated == 1
+                && back.id_absent == 0,
+            format!(
+                "{} / {:?}",
+                back.summary(),
+                back.roles.first().map(|r| r.id.as_str())
+            ),
+        );
+        // 同一条档再写一次：档名与内容都不该变（回填必须是幂等的，否则体检每跑一次
+        // 就多留一份档，把"一个角色一条档"重新变成多个真相）。
+        let again = write_role_file(&rt_dir, &back.roles[0]);
+        let files_now: Vec<String> = std::fs::read_dir(&rt_dir)
+            .expect("目录应可读")
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .collect();
+        r.check(
+            "重复回填幂等：不产生第二条档，档名仍是 <slug>--<id8>.md",
+            again.is_ok()
+                && files_now.len() == 1
+                && files_now[0] == role_filename("截断路由角色", "a1b2c3d4"),
+            format!("{files_now:?}"),
+        );
+        routed.rename("改名后角色").expect("改名应成功");
+        let renamed = write_role_file(&rt_dir, &routed);
+        r.check(
+            "改名回填换新档名，主键与路由键不动",
+            renamed.is_ok()
+                && renamed.as_ref().is_ok_and(|p| {
+                    p.file_name()
+                        .is_some_and(|n| n == role_filename("改名后角色", "a1b2c3d4").as_str())
+                }),
+            format!("{renamed:?}"),
+        );
+    }
+
     // --- 汇总 ---------------------------------------------------------------
     println!();
     println!("通过 {} 项，失败 {} 项", r.pass, r.fail);
@@ -1865,22 +2497,350 @@ fn main() {
         "本工具未覆盖（须在后续单元实测）：视觉验收、真实会话端到端、跨进程锁、并发写；图片头像单元已按 panel 上游结论砍掉，不再校验。"
     );
     // caps 接不住、必须人来裁定的三件事，每次运行都打在结论后面（R-3：未收口的东西
-    // 不该只躺在源码注释里）。刻意分成三行，避免 rustfmt 把续行折成一整条长串。
+    // 不该只躺在源码注释里）。每条按行拆开，避免 rustfmt 把续行折成一整条长串。
     println!("接不住 1/3 谁是真相：storage.rs 的 JSON 单档与 *_file.rs 的 md 载体并存，");
     println!(
         "  两边 id 口径不同（JSON 收调用方给的 seq id、md 用 uuid），收口前 caps 只能各自自证。"
     );
+    println!("接不住 2/3 群消息线程的读者只有侧栏（app 侧 `messages_file::load_thread` 渲染 + ");
     println!(
-        "接不住 2/3 群消息载体 messages_file 至今零消费者（全仓除本工具与 lib.rs 注释外无人调用，"
+        "  `agent_group::append_group_message` 发言写盘）；agent 运行时不读 threads——群里发言不驱动任何 bot，"
     );
+    println!("  派工仍是 tasks 单通道，这条接缝没接（本工具只能证明载体读写两侧自洽）。");
     println!(
-        "  UI 属第二批），本工具是它唯一的执行证据——没有消费者的载体就是死层，故必须在此钉住。"
+        "接不住 3/3 群 cwd 归一只发生在 UI 建群路径（`left_panel.rs` realpath 后写入）：本工具的写侧仍原样落串，"
     );
-    println!(
-        "接不住 3/3 群 cwd 的写侧归一在 UI 建群路径里：caps 只钉判定侧，写侧仍原样落用户给的字符串。"
-    );
+    println!("  非 UI 入口（--repair / 直接调 API / 旧档迁移）照样能把未归一路径写上盘。");
     if r.fail > 0 {
         std::process::exit(1);
+    }
+}
+
+/// 回填存量载体目录到当前口径（`--repair`，缺省 dry-run，`--apply` 才动盘）。
+///
+/// 只做四件事，且前每件都要求「这条档我们刚完整读通」：
+/// 1. 按 `*_filename` 现算的名字重写角色/群档（补上缺失的 `id:`、换掉旧裸名档名）；
+/// 2. 新档写成功后，删除被它取代的旧档——**只在旧档没有自己的身份时**：
+///    角色档要求 frontmatter 无 `id:`（那条身份是本工具刚生成的，旧档没有可被抹掉的主键），
+///    群档要求旧档主键与本次相同（不同主键的是两个群，删谁都是替用户做取舍）；
+/// 3. 解析失败的档一律不碰（宁可留着坏档让人看，不许用"修"的名义把它盖掉）；
+/// 4. 读路径判为重复而拒用的档（`errors` 里那些「请删除本档」），只代删
+///    **同主键且按当前口径渲染字节完全一致**的纯副本——判据是字节一致，不是"看着差不多"，
+///    所以删除是无信息差的；主键不同或内容有差的仍是用户改过的那条，只点名不代删。
+///
+/// 幂等：回填后的档名已等于现算口径，副本删过一次就不存在，第二次跑无事可做。
+fn repair_existing(root: &Path, apply: bool) {
+    let pick = |sub: &str| {
+        let nested = root.join(sub);
+        if nested.is_dir() {
+            nested
+        } else {
+            root.to_path_buf()
+        }
+    };
+    println!(
+        "== repair（{}）：{} ==",
+        if apply {
+            "已落盘"
+        } else {
+            "dry-run，未写盘"
+        },
+        root.display()
+    );
+
+    let report = |moved: &mut usize, note: String| {
+        *moved += 1;
+        println!("  {note}");
+    };
+
+    // --- 角色 ---
+    let roles_dir = pick("roles");
+    let roles = load_roles_dir(&roles_dir);
+    println!("[roles] {}（{}）", roles_dir.display(), roles.summary());
+    if roles.id_absent > 0 {
+        // 无 `id:` 的档每次加载都现编主键，跨进程的 dry-run 与 apply 必然给出不同档名。
+        // 不写这句，用户会去核对一个永远不会出现的文件名（R-3）。
+        println!(
+            "  ⚠ 其中 {} 个档没有 id 键，主键是本次加载现编的：dry-run 预览的档名 ≠ --apply 落盘档名（每次运行重新生成），最终档名以 --apply 后 probe 为准。",
+            roles.id_absent
+        );
+    }
+    let mut moved = 0usize;
+    let mut held = 0usize;
+    for (i, role) in roles.roles.iter().enumerate() {
+        let want = role_filename(&role.name, role.id.as_str());
+        let got = roles.files.get(i).cloned().unwrap_or_default();
+        if got == want {
+            continue;
+        }
+        if !apply {
+            report(&mut moved, format!("将回填 角色 {got} → {want}"));
+            continue;
+        }
+        match write_role_file(&roles_dir, role) {
+            Ok(path) => {
+                let old = roles_dir.join(&got);
+                let supersede = std::fs::read_to_string(&old)
+                    .ok()
+                    // 旧档自己没写主键 → 它没有可被抹掉的身份，新档是它的严格超集。
+                    .is_some_and(|t| {
+                        raw_frontmatter_id(&t).is_none_or(|v| v.trim().is_empty())
+                            || parse_role_file(&old, &t).is_ok_and(|x| x.id == role.id)
+                    });
+                if old != path && supersede {
+                    match std::fs::remove_file(&old) {
+                        Ok(_) => report(
+                            &mut moved,
+                            format!("已回填 角色 {got} → {want}，旧档已删除"),
+                        ),
+                        Err(e) => report(
+                            &mut moved,
+                            format!(
+                                "已回填 角色 {got} → {want}，旧档删除失败：{e}（读路径已按口径留新档）"
+                            ),
+                        ),
+                    }
+                } else {
+                    held += 1;
+                    report(
+                        &mut moved,
+                        format!(
+                            "已回填 角色 → {want}，但保留 {got}（它另有主键，两个角色不替用户删）"
+                        ),
+                    );
+                }
+            }
+            Err(e) => {
+                held += 1;
+                println!("  拒绝回填 角色 {got}：{}", e.reason);
+            }
+        }
+    }
+    if moved == 0 && apply {
+        println!("  角色侧无需回填（档名与主键都已是当前口径）");
+    }
+    if held > 0 {
+        println!("  角色侧有 {held} 条被刻意保留，需人来取舍");
+    }
+
+    // --- 群 ---
+    let groups_dir = pick("groups");
+    let groups = load_groups_dir(&groups_dir);
+    println!("[groups] {}（{}）", groups_dir.display(), groups.summary());
+    let mut gmoved = 0usize;
+    let mut gheld = 0usize;
+    for (i, group) in groups.groups.iter().enumerate() {
+        let want = group_filename(&group.display_name, group.id.as_str());
+        let got = groups.files.get(i).cloned().unwrap_or_default();
+        if got == want {
+            continue;
+        }
+        if !apply {
+            println!("  将回填 群 {got} → {want}");
+            gmoved += 1;
+            continue;
+        }
+        match write_group_file(&groups_dir, group) {
+            Ok(path) => {
+                let old = groups_dir.join(&got);
+                let same_key = std::fs::read_to_string(&old)
+                    .ok()
+                    .is_some_and(|t| parse_group_file(&old, &t).is_ok_and(|x| x.id == group.id));
+                if old != path && same_key {
+                    match std::fs::remove_file(&old) {
+                        Ok(_) => {
+                            println!("  已回填 群 {got} → {want}，旧档已删除");
+                        }
+                        Err(e) => {
+                            println!("  已回填 群 {got} → {want}，旧档删除失败：{e}");
+                        }
+                    }
+                    gmoved += 1;
+                } else {
+                    gheld += 1;
+                    println!("  已回填 群 → {want}，但保留 {got}（主键不同 = 两个群，不替用户删）");
+                }
+            }
+            Err(e) => {
+                gheld += 1;
+                println!("  拒绝回填 群 {got}：{}", e.reason);
+            }
+        }
+    }
+    if gmoved == 0 && apply {
+        println!("  群侧无需回填");
+    }
+    if gheld > 0 {
+        println!("  群侧有 {gheld} 条被刻意保留，需人来取舍");
+    }
+
+    // 同主键纯副本的代删：判据、逐条说明、计数都收在 `prune_identical_duplicates` 里，
+    // 那里既是 `--repair` 的动手处，也是闸口（第 25 段）断言的对象——删档不可撤销，
+    // 这个判断不能只打印一次就过去。
+    let prune = prune_identical_duplicates(&groups_dir, &roles_dir, apply);
+    for note in &prune.notes {
+        println!("  {note}");
+    }
+    if prune.residual_groups + prune.residual_roles > 0 {
+        println!(
+            "待用户取舍：群 {} 条、角色 {} 条被读路径拒用（本工具已按无损判据清掉纯副本 群 {} 条、角色 {} 条；剩下的逐条原因见 --probe）",
+            prune.residual_groups, prune.residual_roles, prune.pruned_groups, prune.pruned_roles
+        );
+    }
+    if apply && prune.pruned_groups + prune.pruned_roles > 0 {
+        println!("（上面这些删除不可撤销，故只在 --apply 下发生；再跑一次应无删除 = 幂等）");
+    }
+    println!(
+        "（{}；再跑一次应无动作 = 幂等）",
+        if apply { "已落盘" } else { "dry-run" }
+    );
+}
+
+/// `--repair` 的"代删纯副本"这一步的全部判断与计数。
+///
+/// 判据不是「两条档看起来差不多」，而是「两条档按**当前口径渲染出来的字节**完全一致」：
+/// 一致 ⇒ 旧档不含任何新档没有的信息（群名/目录/成员、角色名/人设/模型全同），删掉不丢数据；
+/// 不一致 ⇒ 里面真有人改过的那一条，删谁都是替用户做取舍，这里只点名不动手。
+/// 主键不同（两个群/两个角色登记成一个）同样不动手——那是两个身份，不是一个副本。
+/// 解析失败的档一律不碰（宁可留着坏档让人看，不许借"修"的名义把它盖掉）。
+///
+/// 返回值既是打印材料，也是闸口第 25 段的断言对象：删档是不可撤销的数据动作，
+/// 它的判定必须可被检查，不能只 `println!` 一次就过去了。
+struct PruneReport {
+    /// 逐条说明（`将删除…` / `已删除…` / `不代删…`），顺序与判定顺序一致。
+    notes: Vec<String>,
+    /// 判定为纯副本的条数：dry-run 下是"将删"的计划数，`--apply` 下是实删数。
+    pruned_roles: usize,
+    pruned_groups: usize,
+    /// 刻意留下的条数（有信息差 / 主键不同 / 删除失败）。
+    held_roles: usize,
+    held_groups: usize,
+    /// 本轮结束后仍被读路径拒用的档数（= 拒用总数 − 本轮清掉的纯副本数）。
+    residual_roles: usize,
+    residual_groups: usize,
+}
+
+fn prune_identical_duplicates(groups_dir: &Path, roles_dir: &Path, apply: bool) -> PruneReport {
+    // 重新读一遍：回填那两轮可能已经改过目录，用旧 `errors` 判删会数错。
+    let roles_now = load_roles_dir(roles_dir);
+    let groups_now = load_groups_dir(groups_dir);
+    let mut notes = Vec::new();
+    let mut pruned_roles = 0usize;
+    let mut pruned_groups = 0usize;
+    let mut held_roles = 0usize;
+    let mut held_groups = 0usize;
+
+    for err in &roles_now.errors {
+        let Some(name) = err
+            .path
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+        else {
+            continue;
+        };
+        if !name.ends_with(".md") {
+            continue;
+        }
+        let pure_copy = std::fs::read_to_string(&err.path)
+            .ok()
+            .and_then(|t| parse_role_file(&err.path, &t).ok())
+            .and_then(|loser| {
+                let keeper = roles_now.roles.iter().find(|x| x.id == loser.id)?;
+                // 字节级判据：两条档按当前口径渲染出来完全一致才算纯副本。
+                let identical = match (render_role_file(keeper), render_role_file(&loser)) {
+                    (Ok(a), Ok(b)) => a == b,
+                    _ => false,
+                };
+                identical.then(|| loser.id.as_str().to_owned())
+            });
+        match pure_copy {
+            Some(id) if apply => match std::fs::remove_file(&err.path) {
+                Ok(_) => {
+                    pruned_roles += 1;
+                    notes.push(format!(
+                        "已删除 角色档 {name}（主键 {id} 的纯副本，渲染字节一致）"
+                    ));
+                }
+                Err(e) => {
+                    held_roles += 1;
+                    notes.push(format!("删除 角色档 {name} 失败：{e}"));
+                }
+            },
+            Some(id) => {
+                pruned_roles += 1;
+                notes.push(format!(
+                    "将删除 角色档 {name}（主键 {id} 的纯副本，渲染字节一致）"
+                ));
+            }
+            // 主键不同（两个角色撞成一个名字）或内容有差：都是真取舍，不代删。
+            None => {
+                held_roles += 1;
+                notes.push(format!(
+                    "不代删 角色档 {name}：与留下的那条主键不同或内容不一致（真取舍，见 --probe 逐条原因）"
+                ));
+            }
+        }
+    }
+
+    for err in &groups_now.errors {
+        let Some(name) = err
+            .path
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+        else {
+            continue;
+        };
+        if !name.ends_with(".md") {
+            continue;
+        }
+        let pure_copy = std::fs::read_to_string(&err.path)
+            .ok()
+            .and_then(|t| parse_group_file(&err.path, &t).ok())
+            .and_then(|loser| {
+                let keeper = groups_now.groups.iter().find(|g| g.id == loser.id)?;
+                // 同上：只有渲染字节一致的重复档才代删。
+                let identical = match (render_group_file(keeper), render_group_file(&loser)) {
+                    (Ok(a), Ok(b)) => a == b,
+                    _ => false,
+                };
+                identical.then(|| loser.id.as_str().to_owned())
+            });
+        match pure_copy {
+            Some(id) if apply => match std::fs::remove_file(&err.path) {
+                Ok(_) => {
+                    pruned_groups += 1;
+                    notes.push(format!(
+                        "已删除 群档 {name}（主键 {id} 的纯副本，渲染字节一致）"
+                    ));
+                }
+                Err(e) => {
+                    held_groups += 1;
+                    notes.push(format!("删除 群档 {name} 失败：{e}"));
+                }
+            },
+            Some(id) => {
+                pruned_groups += 1;
+                notes.push(format!(
+                    "将删除 群档 {name}（主键 {id} 的纯副本，渲染字节一致）"
+                ));
+            }
+            None => {
+                held_groups += 1;
+                notes.push(format!(
+                    "不代删 群档 {name}：与留下的那条主键不同或内容不一致（真取舍，见 --probe 逐条原因）"
+                ));
+            }
+        }
+    }
+
+    PruneReport {
+        residual_roles: roles_now.errors.len().saturating_sub(pruned_roles),
+        residual_groups: groups_now.errors.len().saturating_sub(pruned_groups),
+        notes,
+        pruned_roles,
+        pruned_groups,
+        held_roles,
+        held_groups,
     }
 }
 
@@ -1903,9 +2863,17 @@ fn probe_existing(root: &Path) {
     let roles = load_roles_dir(&roles_dir);
     println!("[roles] 目录 {}", roles_dir.display());
     println!("  结论：{}", roles.summary());
-    for role in &roles.roles {
+    for (i, role) in roles.roles.iter().enumerate() {
+        let want = role_filename(&role.name, role.id.as_str());
+        let got = roles.files.get(i).cloned().unwrap_or_default();
         println!(
-            "  可读 id={:?}（{} 字{}）名={:?} 人设 {} 字",
+            "  可读 档={}{} id={:?}（{} 字{}）名={:?} 人设 {} 字",
+            got,
+            if got == want {
+                String::new()
+            } else {
+                format!("（旧载体：写路径会用 {want}）")
+            },
             role.id.as_str(),
             role.id.as_str().chars().count(),
             if is_legacy_truncated_id(role.id.as_str()) {
@@ -1929,9 +2897,19 @@ fn probe_existing(root: &Path) {
     let groups = load_groups_dir(&groups_dir);
     println!("[groups] 目录 {}", groups_dir.display());
     println!("  结论：{}", groups.summary());
-    for g in &groups.groups {
+    for (i, g) in groups.groups.iter().enumerate() {
+        // 报**实际档名**，并标出它是否就是写路径会算出的那个（不是 = 旧载体，
+        // 改名/删除都找不回这条，正是「一个群两份真相」的残留形状）。
+        let want = group_filename(&g.display_name, g.id.as_str());
+        let got = groups.files.get(i).cloned().unwrap_or_default();
         println!(
-            "  可读 id={:?} 名={:?} cwd={:?}（归一后 {:?}）成员 {:?}",
+            "  可读 档={}{} id={:?} 名={:?} cwd={:?}（归一后 {:?}）成员 {:?}",
+            got,
+            if got == want {
+                String::new()
+            } else {
+                format!("（旧载体：写路径会用 {want}）")
+            },
             g.id.as_str(),
             g.display_name,
             g.cwd,
@@ -2000,6 +2978,19 @@ fn probe_existing(root: &Path) {
     }
     if collisions == 0 && !groups.groups.is_empty() {
         println!("  无歧义：每个成员在本群登记的 cwd 上都唯一命中该群");
+    }
+    // 一群一目录：加载侧直接给出的冲突对（含两个档名与那个归一后目录）。
+    // 上面 [归属] 那段是"按成员问一次判据"的间接观测，这段是"两两比目录"的直接结论，
+    // 两者互为交叉验证：目录撞了但成员不重叠时，只有这里会报出来。
+    println!("[同目录] 一个目录上挂了几个群：");
+    if groups.groups.is_empty() {
+        println!("  （无群档，跳过）");
+    } else if groups.conflicts.is_empty() {
+        println!("  无冲突：每个归一后目录上最多一个群");
+    } else {
+        for c in &groups.conflicts {
+            println!("  冲突：{}", c.reason);
+        }
     }
     println!(
         "[tasks] 目录 {}：{}",

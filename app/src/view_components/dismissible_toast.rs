@@ -349,6 +349,12 @@ impl<A: Action + Clone> DismissibleToast<A> {
         Self::new(main_text, ToastFlavor::Success)
     }
 
+    /// 这条 toast 说了什么（正文串）。加它的唯一理由：toast 会自己消失，而
+    /// 「用户到底看见过什么结论」必须能在事后被核对（`left_panel` 侧镜像一份）。
+    pub fn summary(&self) -> String {
+        self.main_text.clone()
+    }
+
     pub fn error(main_text: String) -> Self {
         Self::new(main_text, ToastFlavor::Error)
     }

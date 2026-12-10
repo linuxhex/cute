@@ -24,12 +24,21 @@
 //! 是同源的，两边不再互斥。
 //!
 //! **存量档的兼容读法**（三条都必须是活的读路径，见 `caps_check` 第 7 段）：
-//! - 无 `id:` 键（实盘 5 个角色档就是这样）：沿用 `Role::create` 生成的新 uuid 并**在下次写盘时补齐**；
+//! - 无 `id:` 键（实盘 `~/.panel-oss/agent_group/roles` 7 个档全是这种，2026-12-10 实测）：
+//!   沿用 `Role::create` 生成的新 uuid 并**在下次写盘时补齐**（写路径见
+//!   `caps_check --repair`，或用户在界面里编辑保存一次）；
 //!   代价是老档在补齐前每次扫描换 id，所以 `summary()` 会把这类档计入「无主键」报出来。
 //! - `id:` 是旧版截断的 8 字（`is_legacy_truncated_id`）：**照原样采纳**——它已经是该档
 //!   唯一可寻址的身份，换成新 uuid 会让既有 bindings 指向别的东西。计入 `summary()` 的
 //!   「旧版截断 id」，且后续写盘不再截断（id 从此稳定在 8 字，不再每轮变短）。
 //! - 完整 uuid：无损往返（写→读→写 id 恒等）。
+//!
+//! **一个角色只留一条档**（`load_roles_dir` 的收拢，见 `CarrierKey`）：主键相同、或角色名相同
+//! 的两条档只算一个角色，留下的那条按「载体口径 → 最后写盘时间」决定，被弃的那条以
+//! [`RoleFileError`] 逐条点名（`errors` 里的 `path` 就是该删的档名）。
+//! 名字必须一起比：老裸名档没有 `id:`、每次扫描现生成主键，只比主键就永远收不掉它，
+//! 于是名单里出现两个同名角色，而 `bindings` 是按名字找角色的——同名两条 = 一个指向真身份、
+//! 一个指向本次刚编出来的 uuid。
 //!
 //! 任何解析失败都以 [`RoleFileError`] 原样返回给调用方，由上层显示——
 //! 本模块不 `println`、不吞错、也不"跳过坏文件继续"以外的自作主张。
@@ -70,12 +79,22 @@ pub struct RolesLoadOutcome {
     /// 被拒绝的文件，逐条带原因——**计数也必须报出来**，
     /// 否则「三个文件里有一个没加载」就是静默失败。
     pub errors: Vec<RoleFileError>,
+    /// 与 `roles` 同序的**实际档名**（读到的那个文件）。
+    ///
+    /// 为什么必须有它：没有 `id:` 的老档本次现生成主键，`role_filename(name, id)` 算出来的是
+    /// 「下次写盘会落成的名字」，磁盘上并不存在那个文件。体检工具拿它当现状报，
+    /// 用户就会去删一个根本不存在的档（R-3：报出来的东西必须可对号）。
+    pub files: Vec<String>,
     /// 档里**没写 `id:` 键**、本次由 `Role::create` 现生成 uuid 的条数。
-    /// 这类档在下次写盘前每次扫描都会换主键（实盘 5 个老档正是这种），
+    /// 这类档在下次写盘前每次扫描都会换主键（实盘 7 个老档正是这种，见模块头注释），
     /// 报出来是为了让「先补主键再改别的」这件事可见（R-3）。
     pub id_absent: usize,
     /// 档里写的是**旧版截断的 8 字 id** 的条数（照原样采纳，见模块头注释）。
     pub id_truncated: usize,
+    /// 「同一个逻辑角色有两条档」被收拢的次数（同主键，或同名不同主键）。
+    /// 必须报数：静默留两条会让名单里出现两个同名角色，而按名字找角色的那条链
+    /// 只会命中先出现的那个（R-3：降级要可见，且不能靠档序赌）。
+    pub duplicates: usize,
 }
 
 /// 旧版 `render_role_file` 把 id 截成 8 字再落盘，读回侧原样采纳 → 主键被腰斩。
@@ -100,6 +119,12 @@ impl RolesLoadOutcome {
             out.push_str(&format!(
                 "，其中 {} 个档没有 id 键（本次现生成主键，编辑保存后即补齐）、{} 个沿用旧版截断的 8 字 id",
                 self.id_absent, self.id_truncated
+            ));
+        }
+        if self.duplicates > 0 {
+            out.push_str(&format!(
+                "，{} 条是同一个角色的重复档（已留可寻址的那条，多余的按逐条原因点名）",
+                self.duplicates
             ));
         }
         out
@@ -153,7 +178,10 @@ fn short_id(role_id: &str) -> String {
 /// frontmatter 里 `id:` 键的原始值：`None` = 没写这个键（老档），
 /// 空串 = 写了但值为空（`parse_role_file` 按「没写」处理）。
 /// 与 [`parse_role_file`] 共用同一份 `split_frontmatter`，不另立解析规则。
-fn raw_frontmatter_id(text: &str) -> Option<String> {
+///
+/// 对外可见是因为回填工具必须区分「这条档没有身份」与「这条档有另一个身份」：
+/// 前者可以安全地被新档取代并删除，后者是两个角色，谁也不许替用户删。
+pub fn raw_frontmatter_id(text: &str) -> Option<String> {
     let (frontmatter, _) = split_frontmatter(text)?;
     for raw in frontmatter.lines() {
         let line = raw.trim();
@@ -292,35 +320,69 @@ pub fn load_roles_dir(dir: &Path) -> RolesLoadOutcome {
         .collect();
     paths.sort();
 
+    // 已收拢的档：`档名 + 角色 + 载体比较键`。留哪条由 `carrier_key` 定，不由 read_dir 顺序定。
+    let mut seen: Vec<(String, Role, CarrierKey)> = Vec::new();
+
     for path in paths {
         match std::fs::read_to_string(&path) {
             Ok(text) => match parse_role_file(&path, &text) {
                 Ok(role) => {
                     // 主键来源分类（只为让降级可见，不改变采纳到的 id）。
-                    match raw_frontmatter_id(&text).filter(|v| !v.trim().is_empty()) {
-                        None => outcome.id_absent += 1,
-                        Some(raw) if is_legacy_truncated_id(&raw) => outcome.id_truncated += 1,
-                        Some(_) => {}
+                    let explicit_id = raw_frontmatter_id(&text)
+                        .filter(|v| !v.trim().is_empty())
+                        .is_some();
+                    if !explicit_id {
+                        outcome.id_absent += 1;
+                    } else if is_legacy_truncated_id(role.id.as_str()) {
+                        outcome.id_truncated += 1;
                     }
-                    // 同一个 id 出现两份档：主键不再唯一，跨载体寻址会指错角色。
-                    // 与 `tasks_file.rs::reject_alias` 同纪律——报可见原因，不静默留两条。
-                    if let Some(previous) = outcome.roles.iter().find(|seen| seen.id == role.id) {
-                        let stem = path
-                            .file_name()
-                            .map(|n| n.to_string_lossy().to_string())
-                            .unwrap_or_default();
-                        let previous_name = role_filename(&previous.name, previous.id.as_str());
-                        outcome.errors.push(RoleFileError {
-                            path: path.clone(),
-                            reason: format!(
-                                "主键 {} 已被档 {previous_name} 占用，本档 {stem} 被拒：\
-                                 同一个角色不能有两条档（删掉多余的那条）",
-                                role.id
-                            ),
-                        });
-                        continue;
+                    let stem = path
+                        .file_name()
+                        .map(|n| n.to_string_lossy().to_string())
+                        .unwrap_or_default();
+                    let mine = carrier_key(&path, &stem, &role, explicit_id);
+                    // 同一个逻辑角色只留一条档：主键相同，或**角色名相同**都算重复。
+                    // 名字必须一起比，否则修不掉实盘那件事：老裸名档没有 `id:`，
+                    // 每次扫描现生成 uuid → 它和新口径档永不同主键 → 名单里同一个角色出现两次，
+                    // 而 bindings 是按 `name` 找角色的（`app/src/ai/agent_group/bindings.rs`），
+                    // 于是同一个名字指向两个不同主键。
+                    let clash = seen.iter().position(|(_, seen_role, _)| {
+                        seen_role.id == role.id || seen_role.name == role.name
+                    });
+                    match clash {
+                        Some(index) => {
+                            outcome.duplicates += 1;
+                            let (kept_name, kept, kept_key) = &seen[index];
+                            let kind = if kept.id == role.id {
+                                "主键相同"
+                            } else {
+                                "角色名相同但主键不同"
+                            };
+                            // 带 `id:` 的档优先——它是唯一可跨载体寻址的那条（bindings、
+                            // 稳定落色都靠它），裸名老档每次扫都会换主键，留下它等于留下抖动。
+                            if mine < *kept_key {
+                                outcome.errors.push(RoleFileError {
+                                    path: path.clone(),
+                                    reason: format!(
+                                        "档 {kept_name}（角色 {:?}，{kind}）与本档重复：\
+                                         同一个角色不能有两条档，已改用本档，请删除 {kept_name}",
+                                        kept.name
+                                    ),
+                                });
+                                seen[index] = (stem, role, mine);
+                            } else {
+                                outcome.errors.push(RoleFileError {
+                                    path: path.clone(),
+                                    reason: format!(
+                                        "与档 {kept_name} 重复（角色 {:?}，{kind}）：\
+                                         同一个角色不能有两条档，请删除本档",
+                                        kept.name
+                                    ),
+                                });
+                            }
+                        }
+                        None => seen.push((stem, role, mine)),
                     }
-                    outcome.roles.push(role);
                 }
                 Err(error) => outcome.errors.push(error),
             },
@@ -330,7 +392,53 @@ pub fn load_roles_dir(dir: &Path) -> RolesLoadOutcome {
             }),
         }
     }
+    // 一次拆分同时得到「角色」与「同序档名」，避免两处各自遍历 `seen` 时顺序走偏。
+    let (files, roles): (Vec<String>, Vec<Role>) =
+        seen.into_iter().map(|(stem, role, _)| (stem, role)).unzip();
+    outcome.files = files;
+    outcome.roles = roles;
     outcome
+}
+
+/// 重复档之间决定去留的比较键：**越小越该留下**。
+///
+/// 两级判据都是拿事故换来的：
+/// 1. `rank`（见 [`carrier_rank`]）——档名能否被本仓写路径原样重算。
+/// 2. `newer_first`——`rank` 相同时的第二级。不取时间戳会怎样：角色改名会写新档，
+///    旧档只有在上层删除成功时才消失；删除一旦失败（只读卷、权限、写盘中途崩溃），
+///    两条同主键档都是 `rank = 0`，此时若按文件名序留者，留下的很可能是**旧名字**那条——
+///    用户改完名、重启，角色又变回旧名：一次成功的写盘被读路径否决了。
+///    取 mtime 不是猜语义，而是「最后一次写的那条更接近用户意图」这个事实。
+///    拿不到 mtime 的档退到 `UNIX_EPOCH`（判不出就输给有证据的那条，别靠随机赢）。
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct CarrierKey {
+    rank: u8,
+    newer_first: std::cmp::Reverse<std::time::SystemTime>,
+}
+
+/// 档名的载体口径等级，只决定重复档去留，**不参与身份判定**（身份一律是 frontmatter 的 `id`）：
+/// 0 = frontmatter 写了 `id:` 且档名可被 [`role_filename`] 原样重算（改名/删除都找得回来）；
+/// 1 = 写了 `id:` 但档名是手写的（名字对不上主键，写路径找不到回来）；
+/// 2 = 没写 `id:`（每次扫描现生成主键，跨载体寻址对它不成立）。
+fn carrier_rank(filename: &str, role: &Role, explicit_id: bool) -> u8 {
+    match (
+        explicit_id,
+        filename == role_filename(&role.name, role.id.as_str()),
+    ) {
+        (true, true) => 0,
+        (true, false) => 1,
+        (false, _) => 2,
+    }
+}
+
+fn carrier_key(path: &Path, filename: &str, role: &Role, explicit_id: bool) -> CarrierKey {
+    let mtime = std::fs::metadata(path)
+        .and_then(|m| m.modified())
+        .unwrap_or(std::time::UNIX_EPOCH);
+    CarrierKey {
+        rank: carrier_rank(filename, role, explicit_id),
+        newer_first: std::cmp::Reverse(mtime),
+    }
 }
 
 /// 把角色渲染成 `.md` 文本（frontmatter + 正文人设）。与 `parse_role_file` 往返一致。
@@ -353,6 +461,13 @@ pub fn render_role_file(role: &Role) -> Result<String, RoleFileError> {
         && (model.lines().count() > 1 || model.contains(':'))
     {
         return Err(fail(format!("模型名不能含换行或冒号：{model:?}")));
+    }
+    if let Some(route) = &role.magpie_route
+        && (route.lines().count() > 1 || route.contains(':'))
+    {
+        return Err(fail(format!(
+            "路由键不能含换行或冒号（会撞坏 frontmatter）：{route:?}"
+        )));
     }
     if let Some(session_name) = &role.session_name
         && (session_name.lines().count() > 1 || session_name.contains(':'))
@@ -379,6 +494,12 @@ pub fn render_role_file(role: &Role) -> Result<String, RoleFileError> {
         out.push_str(&format!("model: {model}\n"));
     }
     out.push_str(&format!("color: {:?}\n", role.color));
+    // **magpie_route 必须回写**：读侧解析它、`Role` 带着它，此前写侧漏掉这一行——
+    // 于是「读到一个字段」在这条链上是假的：用户编辑保存一次（或体检工具回填一次）
+    // 路由键就没了，且下一次加载看不出曾经存在过。往返不守恒比没有这个字段更坏。
+    if let Some(route) = &role.magpie_route {
+        out.push_str(&format!("magpie_route: {route}\n"));
+    }
     if let Some(session_name) = &role.session_name {
         out.push_str(&format!("session_name: {session_name}\n"));
     }
@@ -397,6 +518,26 @@ pub fn write_role_file(dir: &Path, role: &Role) -> Result<PathBuf, RoleFileError
     let text = render_role_file(role).map_err(|e| fail(e.reason, dir.to_path_buf()))?;
     let filename = role_filename(&role.name, role.id.as_str());
     let path = dir.join(&filename);
+    // **不许盖掉别人的档**：档名的 id 段只取主键前 8 字（`ID_SHORT`），所以「不同主键、
+    // 前 8 字相同、同名」的两个角色会算出同一个文件名（群侧同口径的实盘形状：
+    // `a1b2…5601` 与 `a1b2…5602` 前 8 字都是 `a1b2c3d4`）。不拦就是编辑一次保存
+    // 静默抹掉另一个角色，而角色名是 bindings 的查找键——被抹掉那个角色还会让
+    // 已登记的会话指向一个不存在的身份。
+    if let Ok(existing_text) = std::fs::read_to_string(&path)
+        && let Ok(existing) = parse_role_file(&path, &existing_text)
+        && existing.id != role.id
+    {
+        return Err(RoleFileError {
+            path,
+            reason: format!(
+                "档名 {filename} 已被角色 {:?}（主键 {}）占用，本角色主键 {}：\
+                     两个不同主键的角色不能共用一条档，请改掉其中一个的角色名",
+                existing.name,
+                existing.id.as_str(),
+                role.id.as_str()
+            ),
+        });
+    }
     if let Err(e) = std::fs::create_dir_all(dir) {
         return Err(fail(format!("创建角色目录失败：{e}"), dir.to_path_buf()));
     }

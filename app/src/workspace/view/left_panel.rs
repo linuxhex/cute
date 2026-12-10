@@ -2,21 +2,22 @@ use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
+use panel_agent_group::contract::{
+    color_for_identity, Group, Role, RoleColor, TaskBoard, TaskStatus,
+};
 use panel_core::ui::theme::color::internal_colors;
 use panel_core::ui::Icon;
 use panel_util::path::LineAndColumnArg;
-use panelui::elements::{
-    resizable_state_handle, ChildView, ConstrainedBox, Container, CrossAxisAlignment, DragBarSide,
-    Element, Empty, Flex, MainAxisAlignment, MainAxisSize, MouseStateHandle, ParentElement,
-    Resizable, ResizableStateHandle, Shrinkable,
-    Clipped, ClippedScrollable, ClippedScrollStateHandle, DraggableState, Hoverable, Dismiss, SavePosition,
-    ScrollbarWidth, Align, Border, CornerRadius, Radius, Text,
-    ParentOffsetBounds, ParentAnchor, OffsetPositioning, ChildAnchor,
-    Fill, ForceWidthBox, Stack,
-    Draggable, DropTarget, MouseState, CacheOption, Image,
-};
 use panelui::assets::asset_cache::AssetSource;
-use panel_agent_group::contract::{Role, Group, RoleColor, TaskStatus, TaskBoard, color_for_identity};
+use panelui::elements::{
+    resizable_state_handle, Align, Border, CacheOption, ChildAnchor, ChildView, Clipped,
+    ClippedScrollStateHandle, ClippedScrollable, ConstrainedBox, Container, CornerRadius,
+    CrossAxisAlignment, Dismiss, DragBarSide, Draggable, DraggableState, DropTarget, Element,
+    Empty, Fill, Flex, ForceWidthBox, Hoverable, Image, MainAxisAlignment, MainAxisSize,
+    MouseState, MouseStateHandle, OffsetPositioning, ParentAnchor, ParentElement,
+    ParentOffsetBounds, Radius, Resizable, ResizableStateHandle, SavePosition, ScrollbarWidth,
+    Shrinkable, Stack, Text,
+};
 use panelui::fonts::{Properties, Weight};
 use panelui::platform::Cursor;
 use panelui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
@@ -29,7 +30,6 @@ use pathfinder_geometry::vector::Vector2F;
 
 use crate::appearance::Appearance;
 use crate::code::buffer_location::LocalOrRemotePath;
-use crate::themes::theme::Fill as ThemeFill;
 #[cfg(feature = "local_fs")]
 use crate::coding_panel_enablement_state::CodingPanelEnablementState;
 use crate::editor::{EditorOptions, EditorView, TextOptions};
@@ -40,6 +40,7 @@ use crate::pane_group::working_directories::WorkingDirectory;
 use crate::pane_group::{PaneGroup, WorkingDirectoriesEvent, WorkingDirectoriesModel};
 use crate::settings_view::keybindings::{KeybindingChangedEvent, KeybindingChangedNotifier};
 use crate::terminal::resizable_data::{ModalType, ResizableData};
+use crate::themes::theme::Fill as ThemeFill;
 use crate::ui_components::buttons::{icon_button, icon_button_with_color};
 use crate::ui_components::icon_with_status::brand_glyph_face;
 use crate::ui_components::icons;
@@ -166,6 +167,16 @@ pub enum LeftPanelAction {
         source_conversation_id: crate::ai::agent::conversation::AIConversationId,
         target_token: String,
     },
+    /// bot 行行尾 ›：展开/收起「主聊天 + 消息摘要」。纯 UI 偏好不落盘（与折叠同口径）。
+    ToggleBotExpand(String),
+    /// 群聊发言：以当前选定的**在册成员**身份 append 一行到 `threads/<群主键>.jsonl`，
+    /// 写完整档回读自证（读不回来即报错，不许「发送成功」）。
+    SendGroupMessage {
+        group_id: String,
+    },
+    /// 群聊发言身份在成员表里循环切换：消息作者必须是群成员，界面必须说清「是谁在说」，
+    /// 不许拿用户身份冒充某个 agent。
+    CycleGroupAuthor(String),
 }
 
 /// 弹层 overlay-view 的动作枚举：overlay 树内元素 dispatch 到这里，
@@ -369,6 +380,21 @@ pub struct LeftPanelView {
     task_detail_editor: RefCell<Option<ViewHandle<EditorView>>>,
     /// U12：展开详情的任务 id 集合（纯 UI 偏好不落盘，与折叠同口径）。
     task_expanded: RefCell<HashSet<String>>,
+    /// 展开的 bot 行 id 集合（截图口径：bot 行可展开出「主聊天」+ 消息摘要行）。
+    /// 与 `task_expanded` 同档——纯 UI 偏好，重启不回灌。
+    expanded_bots: RefCell<HashSet<String>>,
+    /// 群聊输入框（懒建；`render(&self)` 只读，建视图必须走动作路径）。
+    group_message_editor: RefCell<Option<ViewHandle<EditorView>>>,
+    /// 群聊发言身份（成员键）；`None` = 取该群成员表首个在册成员。
+    group_author: RefCell<Option<String>>,
+    /// P3 同名群组的「二次确认」令牌：记住刚被拒的名字，同一次弹层里再点一次才放行。
+    /// 既不静默覆盖，也不落盘（关掉弹层/换名即失效）。
+    group_name_ack: RefCell<Option<String>>,
+    /// 群消息线程快照（`threads/<群主键>.jsonl`）：目录指纹未变则复用，避免每帧读盘。
+    threads_cache: RefCell<Option<ThreadsCache>>,
+    /// 最近一次**用户可见**提示（toast 文案的镜像）。加它的理由不是「给测试用」：
+    /// 建群被拒这类结论必须有个可核对的单点，而不是只散在 log 里（发布形态不写日志）。
+    last_notice: RefCell<Option<String>>,
 }
 
 /// ＋ 新建弹层的两种形态。
@@ -382,12 +408,50 @@ pub(crate) enum CreateKind {
 /// 群表单不用状态机（单页），故仅 Role 分支消费本枚举。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum CreateStep {
+    /// 截图口径的 bot 二级屏（＋ 菜单收敛成「新建 bot」/「新建群组」两项后，bot 的
+    /// 两条路在这里分叉：新建一个 bot，还是给已有 bot 开一条会话）。
+    PickBot,
     /// 选可驱动 agent（为某个已存在的角色开一条会话）。
     PickAgent,
     /// 选已有角色：列**全部**角色，不按 agent 过滤。
     PickRole,
     /// 新建角色表单（名字/描述/人设/颜色）。
     NewRoleForm,
+}
+
+/// 群消息线程快照：`群 id → 文件序消息`（追加序即时间序，`messages_file` 不再排序）。
+/// `fingerprint` = threads 目录最新 mtime（秒）+ `.jsonl` 计数，口径同 [`TasksCache`]。
+struct ThreadsCache {
+    threads: HashMap<String, Vec<panel_agent_group::GroupMessage>>,
+    /// 读档时被拒的线程（逐条原因）——坏行会让该线程**拒绝继续追加**，必须可见。
+    errors: Vec<String>,
+    fingerprint: (Option<i64>, usize),
+}
+
+/// 目录 `.jsonl` 的最新 mtime（秒）+ 文件数；空/不存在 → (None, 0)。
+/// 与 [`latest_md_mtime`] 同口径，只是载体换成群消息档。
+fn latest_jsonl_mtime(dir: &std::path::Path) -> (Option<i64>, usize) {
+    let mut max: Option<i64> = None;
+    let mut count = 0usize;
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().and_then(|e| e.to_str()) != Some("jsonl") {
+                continue;
+            }
+            count += 1;
+            if let Ok(meta) = path.metadata() {
+                if let Ok(m) = meta.modified() {
+                    let secs = m
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_secs() as i64)
+                        .unwrap_or(0);
+                    max = Some(max.map(|cur| cur.max(secs)).unwrap_or(secs));
+                }
+            }
+        }
+    }
+    (max, count)
 }
 
 /// 一次名单加载的结果快照（含原始数据与用于失效判定的目录 mtime 指纹）。
@@ -601,6 +665,12 @@ impl LeftPanelView {
             task_title_editor: RefCell::new(None),
             task_detail_editor: RefCell::new(None),
             task_expanded: RefCell::new(HashSet::new()),
+            expanded_bots: RefCell::new(HashSet::new()),
+            group_message_editor: RefCell::new(None),
+            group_author: RefCell::new(None),
+            group_name_ack: RefCell::new(None),
+            threads_cache: RefCell::new(None),
+            last_notice: RefCell::new(None),
         };
         view.update_button_active_states();
 
@@ -1051,7 +1121,11 @@ impl LeftPanelView {
     /// U20 后顶栏不再挂搜索输入视图，但渲染期过滤链仍是唯一真源，probe 保留。
     #[cfg(feature = "gui_drive")]
     #[doc(hidden)]
-    pub fn set_roster_query_for_probe(&mut self, query: &str, ctx: &mut panelui::ViewContext<Self>) {
+    pub fn set_roster_query_for_probe(
+        &mut self,
+        query: &str,
+        ctx: &mut panelui::ViewContext<Self>,
+    ) {
         *self.roster_query.borrow_mut() = query.to_string();
         // 不 notify 则窗口无失效标记，build_scene 的 iter==1 兜底帧用的还是旧 render。
         self.invalidate_roster_cache(ctx);
@@ -1339,6 +1413,135 @@ impl LeftPanelView {
         (board, errors)
     }
 
+    /// 带缓存的群消息线程读取：`threads_dir` 指纹未变则复用快照。
+    /// 读的是**载体**（`messages_file::load_thread`），不是内存态——「群里发过什么」的
+    /// 真相只有 jsonl 文件，UI 每帧从它派生，才不会出现「界面上有、磁盘上没有」。
+    fn threads_cached(
+        &self,
+    ) -> (
+        HashMap<String, Vec<panel_agent_group::GroupMessage>>,
+        Vec<String>,
+    ) {
+        let dir = crate::ai::agent_group::threads_dir();
+        let fp = latest_jsonl_mtime(&dir);
+        let reuse = self
+            .threads_cache
+            .borrow()
+            .as_ref()
+            .is_some_and(|c| c.fingerprint == fp);
+        if reuse {
+            let cache = self.threads_cache.borrow();
+            let cache = cache.as_ref().expect("reuse=true 必有缓存");
+            return (cache.threads.clone(), cache.errors.clone());
+        }
+        let groups: Vec<Group> = self
+            .roster_cache
+            .borrow()
+            .as_ref()
+            .map(|c| c.groups.clone())
+            .unwrap_or_default();
+        let mut threads: HashMap<String, Vec<panel_agent_group::GroupMessage>> = HashMap::new();
+        let mut errors: Vec<String> = Vec::new();
+        let mut seen: HashSet<String> = HashSet::new();
+        for group in &groups {
+            if !seen.insert(group.id.as_str().to_string()) {
+                continue;
+            }
+            let outcome = panel_agent_group::messages_file::load_thread(&dir, group);
+            for error in &outcome.errors {
+                errors.push(format!(
+                    "{}：第 {} 行 {}",
+                    error.path.display(),
+                    error.line,
+                    error.reason
+                ));
+            }
+            threads.insert(group.id.as_str().to_string(), outcome.messages);
+        }
+        *self.threads_cache.borrow_mut() = Some(ThreadsCache {
+            threads: threads.clone(),
+            errors: errors.clone(),
+            fingerprint: fp,
+        });
+        (threads, errors)
+    }
+
+    /// 写盘后强制重读线程快照（同秒追加时 mtime 秒粒度可能不变，故直接置空）。
+    fn invalidate_threads_cache(&self) {
+        *self.threads_cache.borrow_mut() = None;
+    }
+
+    /// bot 的「需要你」计数——**只统计本仓真实实体**：
+    /// 该 bot 在册的群里、状态 `Pending` 且前置已清、且（未指派 或 指派给这个 bot）的任务，
+    /// 就是「等这个 bot 接单」的条数（口径同 `render_group_tasks` 的派工卡判据）。
+    /// 没有对应任务就是 0，不摆假数字。
+    fn bot_needs_you(
+        &self,
+        roles: &[Role],
+        groups: &[Group],
+        board: &TaskBoard,
+    ) -> HashMap<String, usize> {
+        let mut out: HashMap<String, usize> = HashMap::new();
+        for role in roles {
+            let mut hits: HashSet<String> = HashSet::new();
+            for group in groups {
+                if !group_has_role(group, &role.name) {
+                    continue;
+                }
+                for task in board.tasks_in_group(group.thread_id()) {
+                    if !matches!(task.status, TaskStatus::Pending) {
+                        continue;
+                    }
+                    if !board.prerequisites_complete(&task.id) {
+                        continue;
+                    }
+                    match task.assignee.as_ref() {
+                        None => {
+                            hits.insert(task.id.as_str().to_string());
+                        }
+                        Some(agent) => {
+                            if role_owns_member(role.name.as_str(), agent.as_str()) {
+                                hits.insert(task.id.as_str().to_string());
+                            }
+                        }
+                    }
+                }
+            }
+            out.insert(role.id.as_str().to_string(), hits.len());
+        }
+        out
+    }
+
+    /// bot 的「主聊天」相对时间来源：该 bot 认领到的会话里**最后一次真实活动时间**
+    /// （`Block::completed_ts`，与未读采样同一个时间源）。没有任何真实时间戳的 bot
+    /// 不进表——渲染侧据此**不画**时间列，而不是画一个假的「刚刚」。
+    fn bot_last_active(&self, app: &AppContext, roles: &[Role]) -> HashMap<String, i64> {
+        use crate::terminal::cli_agent_sessions::CLIAgentSessionsModel;
+        let model = CLIAgentSessionsModel::as_ref(app);
+        let mut out: HashMap<String, i64> = HashMap::new();
+        for (terminal_view_id, session) in model.all_sessions_with_ids() {
+            let Some(activity) = Self::panel_terminal_model(app, terminal_view_id)
+                .and_then(|m| Self::session_last_activity(&m))
+            else {
+                continue;
+            };
+            let millis = activity.timestamp_millis();
+            let agent_key = session.agent.to_serialized_name();
+            for role in roles {
+                let suffix = role_session_key(&role.name);
+                if agent_key.ends_with(suffix.as_str())
+                    || session_belongs_to_role(&session, &suffix)
+                {
+                    let entry = out.entry(role.id.as_str().to_string()).or_insert(0);
+                    if millis > *entry {
+                        *entry = millis;
+                    }
+                }
+            }
+        }
+        out
+    }
+
     /// 选中群的展开态：`Some(group_id)` 且该群在名单里 → 渲染其任务板。
     /// 折叠是纯 UI 偏好不落盘（真相只有文件载体，避免第二处状态）。
     fn selected_group_id(&self) -> Option<String> {
@@ -1575,7 +1778,7 @@ impl LeftPanelView {
                     *self.role_name_editor.borrow_mut() = Some(handle);
                 }
                 if self.role_desc_editor.borrow().is_none() {
-                    let handle = line_field(ctx, "一句话说明这个角色干什么、盯什么");
+                    let handle = line_field(ctx, "一句话说明这个 bot 干什么、盯什么");
                     *self.role_desc_editor.borrow_mut() = Some(handle);
                 }
                 if self.role_model_editor.borrow().is_none() {
@@ -1594,7 +1797,7 @@ impl LeftPanelView {
                         };
                         let mut editor = EditorView::new(options, ctx);
                         editor.set_placeholder_text(
-                            "这个角色是谁、盯什么、怎么干活。开会话时原样追加给 agent。",
+                            "这个 bot 是谁、盯什么、怎么干活。开会话时原样追加给 agent。",
                             ctx,
                         );
                         editor
@@ -1604,7 +1807,7 @@ impl LeftPanelView {
             }
             CreateKind::Group => {
                 if self.group_name_editor.borrow().is_none() {
-                    let handle = line_field(ctx, "群名");
+                    let handle = line_field(ctx, "群组名");
                     *self.group_name_editor.borrow_mut() = Some(handle);
                 }
                 if self.group_cwd_editor.borrow().is_none() {
@@ -1661,9 +1864,9 @@ impl LeftPanelView {
         let renaming = self.rename_target.borrow().is_some();
         if !renaming && (name.trim().is_empty() || persona.trim().is_empty()) {
             let reason = if name.trim().is_empty() {
-                "新建角色被拒：角色名不能为空"
+                "新建 bot 被拒：名字不能为空"
             } else {
-                "新建角色被拒：人设正文不能为空（模型要知道这张脸是谁）"
+                "新建 bot 被拒：人设正文不能为空（模型要知道这张脸是谁）"
             };
             log::warn!("{}", reason);
             self.toast_error(reason, ctx);
@@ -1671,7 +1874,7 @@ impl LeftPanelView {
             return;
         }
         if renaming && name.trim().is_empty() {
-            let reason = "改名角色被拒：名字不能为空";
+            let reason = "改名被拒：名字不能为空";
             log::warn!("{}", reason);
             self.toast_error(reason, ctx);
             ctx.notify();
@@ -1688,16 +1891,20 @@ impl LeftPanelView {
             );
             let dir = crate::ai::agent_group::roles_dir();
             let outcome = panel_agent_group::roles_file::load_roles_dir(&dir);
-            let Some(mut role) = outcome.roles.into_iter().find(|r| r.id.as_str() == target) else {
+            // 档名取**盘上真实文件名**，不按 name+id 现算：没有 `id:` 的老档现算出来的是
+            // 「下次写盘会落成的名字」，那个文件此刻并不存在，按它删/改名会静默落空。
+            let Some((mut role, old_filename)) = outcome
+                .roles
+                .into_iter()
+                .zip(outcome.files)
+                .find(|(r, _)| r.id.as_str() == target)
+            else {
                 log::warn!("改名角色被拒：角色目录里没有 id={target} 的档（或为坏档）");
                 *self.rename_prefill.borrow_mut() = None;
                 self.dismiss_create_overlay(ctx);
                 ctx.notify();
                 return;
             };
-            // 改名分支内 role.id 仍是载体的 short id，slug 拼法与磁盘旧档一致。
-            let old_filename =
-                panel_agent_group::roles_file::role_filename(&role.name, role.id.as_str());
             if let Err(e) = role.rename(name.trim()) {
                 log::warn!("改名角色契约校验失败：{e}");
                 ctx.notify();
@@ -1760,9 +1967,10 @@ impl LeftPanelView {
         // 颜色：表单里点选优先；未点过则按「角色名」稳定落色兜底。
         // 不再拼 `{agent}::{随机 uuid}` 当身份输入——那会让同一个名字每次建都换色，
         // 且 agent 键与角色无关（panel-bk `store.ts:544`），拿它定色是假口径。
-        let color = self.role_color.borrow().unwrap_or_else(|| {
-            color_for_identity(name.trim(), Some(name.trim()))
-        });
+        let color = self
+            .role_color
+            .borrow()
+            .unwrap_or_else(|| color_for_identity(name.trim(), Some(name.trim())));
         let magpie_route = self.role_magpie_route.borrow().clone();
         match Role::create(panel_agent_group::contract::NewRole {
             name: name.trim().to_owned(),
@@ -1791,10 +1999,10 @@ impl LeftPanelView {
                         } else {
                             *self.selected_agent.borrow_mut() = None;
                         }
-                        self.toast_success(format!("角色「{}」已保存", role.name), ctx);
+                        self.toast_success(format!("bot「{}」已保存", role.name), ctx);
                     }
                     Err(e) => {
-                        let reason = format!("保存角色失败：{}（{}）", e.reason, e.path.display());
+                        let reason = format!("保存 bot 失败：{}（{}）", e.reason, e.path.display());
                         log::warn!("{}", reason);
                         self.toast_error(reason, ctx);
                         ctx.notify();
@@ -1802,7 +2010,7 @@ impl LeftPanelView {
                 }
             }
             Err(e) => {
-                let reason = format!("新建角色被拒：{e}");
+                let reason = format!("新建 bot 被拒：{e}");
                 log::warn!("{}", reason);
                 self.toast_error(reason, ctx);
                 ctx.notify();
@@ -1825,9 +2033,9 @@ impl LeftPanelView {
             .unwrap_or_default();
         if name.trim().is_empty() || cwd.trim().is_empty() {
             let reason = if name.trim().is_empty() {
-                "建群被拒：群名不能为空"
+                "新建群组被拒：群组名不能为空"
             } else {
-                "建群被拒：工作目录不能为空"
+                "新建群组被拒：工作目录不能为空"
             };
             log::warn!("{}", reason);
             self.toast_error(reason, ctx);
@@ -1837,6 +2045,76 @@ impl LeftPanelView {
         // 改名模式（行菜单入口）：id 永不换、成员原样保留（成员管理走独立动作），
         // 只换展示名/目录；同名前置闸豁免自己。落盘后清掉旧文件名。
         let rename_target = self.rename_target.borrow().clone();
+        // ── P3 写侧收口（创建与改名同一判据）────────────────────────────
+        // ① 目录先 realpath 归一再写入：归属判据（`Group::owns_cwd`）比较的就是归一串，
+        //    写用户敲的原始串会让 `…/Panel` 与 `…/panel`（同一 inode）各自成群，路由当场
+        //    返回 `GroupMatch::Ambiguous`。判据**不放松**（那是契约侧的正确行为），
+        //    所以只能在写入前把脏数据挡在门外。目录不存在时 `canonical_cwd` 退化为
+        //    去尾斜杠，不会因为「目录还没建」就拒用户。
+        // ② 归一后与**别的**既有群组指向同一处 → 当场拒绝，错误点名双方群组与目录。
+        // ③ 与既有群组同名 → 先明确提示「不会覆盖它」，同一次弹层里再点一次才是确认。
+        let trimmed_name = name.trim().to_owned();
+        let raw_cwd = cwd.trim();
+        let normalized_cwd = panel_agent_group::contract::canonical_cwd(raw_cwd);
+        if normalized_cwd != raw_cwd {
+            log::info!("群组目录已归一：{raw_cwd} → {normalized_cwd}");
+        }
+        let verb = if rename_target.is_some() {
+            "群组改名"
+        } else {
+            "新建群组"
+        };
+        let self_id = rename_target.as_deref();
+        let clashes: Vec<String> = crate::ai::agent_group::cwd_conflicts(&normalized_cwd)
+            .into_iter()
+            .filter(|(id, _, _)| Some(id.as_str()) != self_id)
+            .map(|(_, other, other_cwd)| {
+                format!(
+                    "「{other}」（其载体目录 {}）",
+                    panel_agent_group::contract::canonical_cwd(&other_cwd)
+                )
+            })
+            .collect();
+        if !clashes.is_empty() {
+            let reason = format!(
+                "{verb}被拒：目录 {normalized_cwd} 已被群组 {} 占用 · 两个群组指向同一目录会让消息路由歧义（判据不放松），请换一个目录，或改为编辑已有群组",
+                clashes.join(" 与 ")
+            );
+            log::warn!("{}", reason);
+            self.toast_error(reason, ctx);
+            ctx.notify();
+            return;
+        }
+        let twins: Vec<String> = crate::ai::agent_group::groups_named(&trimmed_name)
+            .into_iter()
+            .filter(|(id, _)| Some(id.as_str()) != self_id)
+            .map(|(id, twin_cwd)| {
+                format!(
+                    "id={id} 目录={}",
+                    panel_agent_group::contract::canonical_cwd(&twin_cwd)
+                )
+            })
+            .collect();
+        if !twins.is_empty() {
+            let acknowledged = self
+                .group_name_ack
+                .borrow()
+                .as_deref()
+                .is_some_and(|ack| ack == trimmed_name.as_str());
+            if !acknowledged {
+                let reason = format!(
+                    "{verb}被拒：已有同名群组（{}）· 不会覆盖它 · 确认要再建一个同名群组，请再点一次「建群组」",
+                    twins.join("；")
+                );
+                log::warn!("{}", reason);
+                *self.group_name_ack.borrow_mut() = Some(trimmed_name.clone());
+                self.toast_error(reason, ctx);
+                ctx.notify();
+                return;
+            }
+            log::info!("同名群组已由用户二次确认：{trimmed_name}");
+            *self.group_name_ack.borrow_mut() = None;
+        }
         if let Some(target) = rename_target.as_deref() {
             log::info!(
                 "改名分支(群)：target={target} name={:?} cwd={:?}",
@@ -1845,7 +2123,12 @@ impl LeftPanelView {
             );
             let dir = crate::ai::agent_group::groups_dir();
             let outcome = panel_agent_group::groups_file::load_groups_dir(&dir);
-            let Some(mut group) = outcome.groups.into_iter().find(|g| g.id.as_str() == target)
+            // 同上：改名要落到**当前真正存在的那个文件**上，存量裸名档不能按新命名现算。
+            let Some((mut group, old_filename)) = outcome
+                .groups
+                .into_iter()
+                .zip(outcome.files)
+                .find(|(g, _)| g.id.as_str() == target)
             else {
                 log::warn!("改名群被拒：群目录里没有 id={target} 的档（或为坏档）");
                 *self.rename_prefill.borrow_mut() = None;
@@ -1853,16 +2136,12 @@ impl LeftPanelView {
                 ctx.notify();
                 return;
             };
-            let old_filename = panel_agent_group::groups_file::group_filename(
-                &group.display_name,
-                group.id.as_str(),
-            );
             if let Err(e) = group.rename(name.trim()) {
                 log::warn!("改名群契约校验失败：{e}");
                 ctx.notify();
                 return;
             }
-            group.cwd = cwd.trim().to_owned();
+            group.cwd = normalized_cwd.clone();
             group.updated_at = panel_agent_group::contract::now_millis();
             match panel_agent_group::groups_file::write_group_file(&dir, &group) {
                 Ok(path) => {
@@ -1894,7 +2173,10 @@ impl LeftPanelView {
         // 那在写盘前用同一套 `group_filename` 现算一次就能查出，故这里拦的是路径冲突。
         match crate::ai::agent_group::lookup_group(name.trim()) {
             crate::ai::agent_group::GroupLookup::Broken { reasons } => {
-                let reason = format!("建群被拒：群目录有坏档（{}），先修复再建", reasons.join("；"));
+                let reason = format!(
+                    "新建群组被拒：群组目录有坏档（{}），先修复再建",
+                    reasons.join("；")
+                );
                 log::warn!("{}", reason);
                 self.toast_error(reason, ctx);
                 ctx.notify();
@@ -1904,7 +2186,8 @@ impl LeftPanelView {
             | crate::ai::agent_group::GroupLookup::NotFound { .. } => {}
         }
         let checked: Vec<String> = self.member_checked.borrow().iter().cloned().collect();
-        match Group::new(name.trim(), cwd.trim()) {
+        // 落盘的是归一串（见上方 P3 注释）；`Group::new` 内部还会过一遍契约校验。
+        match Group::new(&trimmed_name, &normalized_cwd) {
             Ok(mut group) => {
                 let mut rejected = 0usize;
                 for agent in checked {
@@ -1918,36 +2201,45 @@ impl LeftPanelView {
                     }
                 }
                 let dir = crate::ai::agent_group::groups_dir();
-                let filename =
-                    panel_agent_group::groups_file::group_filename(&group.display_name, group.id.as_str());
+                let filename = panel_agent_group::groups_file::group_filename(
+                    &group.display_name,
+                    group.id.as_str(),
+                );
                 let target = dir.join(&filename);
                 if target.exists() {
                     // 同名同 short-id 的档已存在（手改过文件或 id 截断撞车）：
                     // 覆盖等于把别人的群换成这个，必须停下并说明。
-                    let reason = format!("建群被拒：{} 已存在一个同名同 id 的档，请改名后重试", filename);
+                    let reason = format!(
+                        "新建群组被拒：{} 已存在一个同名同 id 的档，请改名后重试",
+                        filename
+                    );
                     log::warn!("{}", reason);
                     self.toast_error(reason, ctx);
                     ctx.notify();
                     return;
                 }
                 if rejected > 0 {
-                    let reason = format!("建群：{} 个成员超出上限（最多 10）或非法，已跳过", rejected);
+                    let reason = format!(
+                        "新建群组：{} 个成员超出上限（最多 10）或非法，已跳过",
+                        rejected
+                    );
                     log::warn!("{}", reason);
                     self.toast_error(reason, ctx);
                 }
                 match panel_agent_group::groups_file::write_group_file(&dir, &group) {
                     Ok(path) => {
                         log::info!("已落盘群 {}", path.display());
+                        *self.group_name_ack.borrow_mut() = None;
                         self.clear_group_fields(ctx);
                         *self.create_form.borrow_mut() = None;
                         *self.create_step.borrow_mut() = None;
                         *self.selected_agent.borrow_mut() = None;
                         self.dismiss_create_overlay(ctx);
                         self.invalidate_roster_cache(ctx);
-                        self.toast_success(format!("群「{}」已保存", group.display_name), ctx);
+                        self.toast_success(format!("群组「{}」已保存", group.display_name), ctx);
                     }
                     Err(e) => {
-                        let reason = format!("群落盘失败：{}（{}）", e.reason, e.path.display());
+                        let reason = format!("群组落盘失败：{}（{}）", e.reason, e.path.display());
                         log::warn!("{}", reason);
                         self.toast_error(reason, ctx);
                         ctx.notify();
@@ -1955,7 +2247,7 @@ impl LeftPanelView {
                 }
             }
             Err(e) => {
-                let reason = format!("建群被拒：{e}");
+                let reason = format!("新建群组被拒：{e}");
                 log::warn!("{}", reason);
                 self.toast_error(reason, ctx);
                 ctx.notify();
@@ -2011,6 +2303,8 @@ impl LeftPanelView {
             }
         }
         self.member_checked.borrow_mut().clear();
+        // 同名确认令牌跟着表单一起复位：换名再提交必须重新确认一次。
+        *self.group_name_ack.borrow_mut() = None;
     }
 
     /// 右栏目录头行同款按钮，图标换成朝左变体（布局指令：按钮在右侧、方向朝内）。
@@ -2249,6 +2543,9 @@ impl LeftPanelView {
                 | LeftPanelAction::TaskLinkBlock { .. }
                 | LeftPanelAction::TaskUnlinkBlock { .. }
                 | LeftPanelAction::ConfirmHandoff { .. }
+                | LeftPanelAction::ToggleBotExpand(_)
+                | LeftPanelAction::SendGroupMessage { .. }
+                | LeftPanelAction::CycleGroupAuthor(_)
                 | LeftPanelAction::RosterRowDropped { .. } => false,
                 #[cfg(feature = "task_handoff")]
                 LeftPanelAction::ConfirmTaskOffer { .. } => false,
@@ -2406,8 +2703,10 @@ impl LeftPanelView {
                 save_roster_order(&next);
             }
             LeftPanelAction::OpenCreate => {
-                // 角色是独立实体：点「新建角色」直接进表单，不再要求先有一个 agent。
-                self.open_role_form(ctx);
+                // 截图口径：＋ 菜单只有「新建 bot」「新建群组」两项，bot 的分叉放在这层
+                // 二级屏（新建一个 bot / 为已有 bot 开工）。框架侧 `MenuItem::submenu`
+                // 已 deprecated 且无渲染路径，故二级做成弹层里的一屏，而不是原生子菜单。
+                self.open_bot_picker(ctx);
                 self.request_create_overlay(ctx);
                 ctx.notify();
             }
@@ -2427,7 +2726,7 @@ impl LeftPanelView {
                         // 群表单是单页，无步骤机；确保编辑器就绪并聚焦群名。
                         self.ensure_form_editors(kind, ctx);
                         *self.create_step.borrow_mut() = None;
-                        self.set_save_label("建群", ctx);
+                        self.set_save_label("建群组", ctx);
                         if let Some(handle) = self.group_name_editor.borrow().clone() {
                             ctx.focus(&handle);
                         }
@@ -2476,7 +2775,7 @@ impl LeftPanelView {
                 *self.create_step.borrow_mut() = Some(CreateStep::PickRole);
                 *self.rename_target.borrow_mut() = None;
                 *self.rename_prefill.borrow_mut() = None;
-                self.set_save_label("保存角色", ctx);
+                self.set_save_label("保存 bot", ctx);
                 ctx.notify();
             }
             LeftPanelAction::ToggleMember(agent) => {
@@ -2593,6 +2892,21 @@ impl LeftPanelView {
                 target_token,
             } => {
                 self.confirm_handoff(source_conversation_id, target_token, ctx);
+            }
+            LeftPanelAction::ToggleBotExpand(id) => {
+                // 展开态是纯 UI 偏好（真相只有文件载体），与任务卡折叠同口径。
+                let mut expanded = std::mem::take(&mut *self.expanded_bots.borrow_mut());
+                if !expanded.remove(id.as_str()) {
+                    expanded.insert(id.clone());
+                }
+                *self.expanded_bots.borrow_mut() = expanded;
+                ctx.notify();
+            }
+            LeftPanelAction::SendGroupMessage { group_id } => {
+                self.send_group_message(group_id, ctx);
+            }
+            LeftPanelAction::CycleGroupAuthor(group_id) => {
+                self.cycle_group_author(group_id, ctx);
             }
             LeftPanelAction::TogglePin(key) => {
                 let mut pins = std::mem::take(&mut *self.roster_pins.borrow_mut());
@@ -2802,9 +3116,9 @@ impl LeftPanelView {
             .as_ref()
             .map(|h| h.read(ctx, |ed, app| ed.buffer_text(app)))
             .unwrap_or_default();
-        let task = match panel_agent_group::GroupId::build(group_id.clone())
-            .and_then(|gid| panel_agent_group::Task::new(title.trim(), detail.trim_end(), Some(gid)))
-        {
+        let task = match panel_agent_group::GroupId::build(group_id.clone()).and_then(|gid| {
+            panel_agent_group::Task::new(title.trim(), detail.trim_end(), Some(gid))
+        }) {
             Ok(task) => task,
             Err(error) => {
                 log::warn!("建任务被拒：{error}");
@@ -2821,6 +3135,262 @@ impl LeftPanelView {
             }
             Err(e) => {
                 log::warn!("建任务落盘失败：{e}");
+            }
+        }
+        ctx.notify();
+    }
+
+    /// 选中群的消息流区块：读 `threads/<群主键>.jsonl`（磁盘真相，不是内存副本）+ 发言入口。
+    /// 输入框在动作里懒建（render 只有 &self），故首轮只有「写消息」入口。
+    fn build_group_chat_block(
+        &self,
+        group: &Group,
+        messages: &[panel_agent_group::GroupMessage],
+        errors: &[String],
+        appearance: &Appearance,
+    ) -> Box<dyn Element> {
+        let theme = appearance.theme();
+        let font = appearance.ui_font_family();
+        let gid = group.id.as_str().to_string();
+        let head_color = theme.sub_text_color(theme.background()).into_solid();
+        let mut column = Flex::column()
+            .with_spacing(4.)
+            .with_main_axis_size(MainAxisSize::Min);
+        let author = self
+            .group_author
+            .borrow()
+            .clone()
+            .or_else(|| {
+                group
+                    .members
+                    .first()
+                    .map(|m| m.agent_id.as_str().to_string())
+            })
+            .unwrap_or_default();
+        column.add_child(
+            Flex::row()
+                .with_spacing(6.)
+                .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                .with_child(
+                    Text::new("群组消息", font, 11.)
+                        .with_style(Properties::default().weight(Weight::Semibold))
+                        .with_color(head_color)
+                        .finish(),
+                )
+                .with_child(
+                    Text::new(messages.len().to_string(), font, 11.)
+                        .with_color(head_color)
+                        .finish(),
+                )
+                .with_child(Shrinkable::new(1., Empty::new().finish()).finish())
+                .with_child(render_group_author_toggle(
+                    gid.clone(),
+                    author.clone(),
+                    appearance,
+                ))
+                .finish(),
+        );
+        for reason in errors {
+            column.add_child(empty_hint(format!("消息文件有问题：{reason}"), appearance));
+        }
+        if messages.is_empty() && errors.is_empty() {
+            column.add_child(empty_hint("这个群组还没有消息", appearance));
+        }
+        // 最近 6 条，正序读（截图的会话摘要语言：作者 + 正文 + 相对时间）。
+        for message in messages.iter().rev().take(6).rev() {
+            let who = message
+                .role_name
+                .as_deref()
+                .unwrap_or_else(|| message.author.as_str());
+            column.add_child(
+                Flex::row()
+                    .with_spacing(6.)
+                    .with_cross_axis_alignment(CrossAxisAlignment::Start)
+                    .with_child(
+                        Text::new(format!("{who}:"), font, 11.)
+                            .with_color(theme.foreground().into_solid())
+                            .finish(),
+                    )
+                    .with_child(
+                        Shrinkable::new(
+                            1.,
+                            Text::new(message_summary(&message.body), font, 11.)
+                                .with_color(head_color)
+                                .finish(),
+                        )
+                        .finish(),
+                    )
+                    .with_child(
+                        Text::new(relative_time_cn(message.created_at), font, 11.)
+                            .with_color(theme.hint_text_color(theme.background()).into_solid())
+                            .finish(),
+                    )
+                    .finish(),
+            );
+        }
+        let editor = self.group_message_editor.borrow().clone();
+        let send_state: MouseStateHandle = Default::default();
+        let submit_state: MouseStateHandle = Default::default();
+        match editor {
+            Some(handle) => column.add_child(
+                Flex::row()
+                    .with_spacing(6.)
+                    .with_cross_axis_alignment(CrossAxisAlignment::Center)
+                    .with_child(
+                        ForceWidthBox::new(
+                            ConstrainedBox::new(ChildView::new(&handle).finish())
+                                .with_height(24.)
+                                .finish(),
+                        )
+                        .with_width(GROUP_COMPOSER_WIDTH)
+                        .finish(),
+                    )
+                    .with_child(
+                        Hoverable::new(submit_state, |_| {
+                            Text::new("发送", font, 11.)
+                                .with_color(ColorU::new(0x00, 0x8e, 0x41, 0xff))
+                                .finish()
+                        })
+                        .with_cursor(Cursor::PointingHand)
+                        .on_click(move |ctx, _, _| {
+                            ctx.dispatch_typed_action(LeftPanelAction::SendGroupMessage {
+                                group_id: gid.clone(),
+                            });
+                        })
+                        .finish(),
+                    )
+                    .finish(),
+            ),
+            None => column.add_child(
+                Hoverable::new(send_state, |_| {
+                    Text::new("＋ 写消息", font, 11.)
+                        .with_color(ColorU::new(0xa5, 0xd5, 0xfe, 0xff))
+                        .finish()
+                })
+                .with_cursor(Cursor::PointingHand)
+                .on_click(move |ctx, _, _| {
+                    ctx.dispatch_typed_action(LeftPanelAction::SendGroupMessage {
+                        group_id: gid.clone(),
+                    });
+                })
+                .finish(),
+            ),
+        }
+        Container::new(column.finish())
+            .with_horizontal_padding(ROSTER_LIST_H_PADDING)
+            .with_padding_top(4.)
+            .with_padding_bottom(6.)
+            .finish()
+    }
+
+    /// 发言身份切换（「以 X 发言」→ 下一位在册成员）。作者必须是群成员，
+    /// 否则契约侧 `has_member` 直接拒——这里只在在册名单里轮转。
+    fn cycle_group_author(&mut self, group_id: &str, ctx: &mut ViewContext<Self>) {
+        let groups: Vec<Group> = self
+            .roster_cache
+            .borrow()
+            .as_ref()
+            .map(|c| c.groups.clone())
+            .unwrap_or_default();
+        let Some(group) = groups.iter().find(|g| g.id.as_str() == group_id) else {
+            return;
+        };
+        if group.members.is_empty() {
+            *self.group_author.borrow_mut() = None;
+            ctx.notify();
+            return;
+        }
+        let keys: Vec<String> = group
+            .members
+            .iter()
+            .map(|m| m.agent_id.as_str().to_string())
+            .collect();
+        let current = self
+            .group_author
+            .borrow()
+            .clone()
+            .or_else(|| keys.first().cloned())
+            .unwrap_or_default();
+        let next = keys
+            .iter()
+            .position(|k| k == &current)
+            .map(|at| keys[(at + 1) % keys.len()].clone())
+            .unwrap_or_else(|| keys[0].clone());
+        *self.group_author.borrow_mut() = Some(next);
+        ctx.notify();
+    }
+
+    /// 群发言写路径：懒建输入框 → 有框则读正文 → `append_group_message` 落盘，
+    /// 落盘函数内部自带「整文件回读须命中该行」的自证，读不回来就报错不装成功。
+    fn send_group_message(&mut self, group_id: &str, ctx: &mut ViewContext<Self>) {
+        if self.group_message_editor.borrow().is_none() {
+            let handle = ctx.add_typed_action_view(|ctx| {
+                let appearance = Appearance::as_ref(ctx);
+                let options = EditorOptions {
+                    text: TextOptions::ui_text(Some(14.), appearance),
+                    clear_selections_on_blur: true,
+                    autogrow: false,
+                    single_line: true,
+                    ..Default::default()
+                };
+                let mut editor = EditorView::new(options, ctx);
+                editor.set_placeholder_text("群组消息 · 再点「发送」落盘", ctx);
+                editor
+            });
+            *self.group_message_editor.borrow_mut() = Some(handle);
+            ctx.notify();
+            return;
+        }
+        let body = self
+            .group_message_editor
+            .borrow()
+            .as_ref()
+            .map(|h| h.read(ctx, |ed, app| ed.buffer_text(app)))
+            .unwrap_or_default();
+        if body.trim().is_empty() {
+            self.toast_error("消息为空，未落盘", ctx);
+            ctx.notify();
+            return;
+        }
+        let groups: Vec<Group> = self
+            .roster_cache
+            .borrow()
+            .as_ref()
+            .map(|c| c.groups.clone())
+            .unwrap_or_default();
+        let Some(group) = groups.iter().find(|g| g.id.as_str() == group_id) else {
+            self.toast_error("群组已不在名单里，未落盘", ctx);
+            return;
+        };
+        let author = self
+            .group_author
+            .borrow()
+            .clone()
+            .or_else(|| {
+                group
+                    .members
+                    .first()
+                    .map(|m| m.agent_id.as_str().to_string())
+            })
+            .unwrap_or_default();
+        match crate::ai::agent_group::append_group_message(group, &author, body.trim_end()) {
+            Ok((path, lines)) => {
+                log::info!("群消息已落盘并回读命中：{}（{} 行）", path.display(), lines);
+                self.toast_success(
+                    format!("已发送 · 回读 {} 行 @ {}", lines, path.display()),
+                    ctx,
+                );
+                if let Some(handle) = self.group_message_editor.borrow().clone() {
+                    handle.update(ctx, |ed, cx| {
+                        ed.set_buffer_text("", cx);
+                    });
+                }
+                self.invalidate_threads_cache();
+                self.invalidate_roster_cache(ctx);
+            }
+            Err(error) => {
+                log::warn!("群消息落盘失败：{error}");
+                self.toast_error(format!("发送失败：{error}"), ctx);
             }
         }
         ctx.notify();
@@ -2873,7 +3443,7 @@ impl LeftPanelView {
             }
         });
         log::info!(
-            "群「{}」已绑定 {} 个活跃会话（键={}）",
+            "群组「{}」已绑定 {} 个活跃会话（键={}）",
             group.display_name,
             bound,
             binding_key
@@ -2888,6 +3458,9 @@ impl LeftPanelView {
         toast: crate::view_components::DismissibleToast<crate::workspace::WorkspaceAction>,
         ctx: &mut ViewContext<Self>,
     ) {
+        // 镜像一份到视图态：toast 会自己消失，驱动/验收需要在任意时刻读到
+        // 「最近一次用户可见结论」，否则「界面有反馈」这件事根本无从证伪。
+        *self.last_notice.borrow_mut() = Some(toast.summary());
         let window = ctx.window_id();
         crate::workspace::ToastStack::handle(ctx).update(ctx, |toasts, cx| {
             toasts.add_ephemeral_toast(toast, window, cx);
@@ -2926,6 +3499,17 @@ impl LeftPanelView {
             .find(|r| r.id.as_str() == role_id)
     }
 
+    /// 进入「新建 bot」二级屏（＝ ＋ 菜单 bot 项的落点）。不预建表单编辑器：
+    /// 二级屏只是分叉，选「新建一个 bot」时才由 `open_role_form` 建并聚焦。
+    fn open_bot_picker(&mut self, _ctx: &mut ViewContext<Self>) {
+        *self.create_form.borrow_mut() = Some(CreateKind::Role);
+        *self.create_step.borrow_mut() = Some(CreateStep::PickBot);
+        *self.seat_role.borrow_mut() = None;
+        *self.selected_agent.borrow_mut() = None;
+        *self.rename_target.borrow_mut() = None;
+        *self.rename_prefill.borrow_mut() = None;
+    }
+
     /// 进入「新建角色」表单：角色是独立实体，不依赖先有一个 agent，
     /// 因此这是 `＋菜单「新建角色」` 与弹层里「+ 新建角色」的共用入口。
     fn open_role_form(&mut self, ctx: &mut ViewContext<Self>) {
@@ -2936,7 +3520,7 @@ impl LeftPanelView {
         *self.rename_target.borrow_mut() = None;
         *self.rename_prefill.borrow_mut() = None;
         self.ensure_form_editors(CreateKind::Role, ctx);
-        self.set_save_label("保存角色", ctx);
+        self.set_save_label("保存 bot", ctx);
         self.focus_role_name(ctx);
     }
 
@@ -2951,7 +3535,7 @@ impl LeftPanelView {
             return;
         };
         let Some(role) = self.role_by_id(role_id) else {
-            let reason = format!("开工被拒：角色目录里没有 id={role_id} 的档");
+            let reason = format!("开工被拒：bot 名单里没有 id={role_id} 的档");
             log::warn!("{}", reason);
             self.toast_error(reason, ctx);
             *self.create_form.borrow_mut() = None;
@@ -3038,23 +3622,19 @@ impl LeftPanelView {
     /// 两者都没有时**不编造默认 agent**，改为打开「选可驱动 agent」屏让用户选。
     fn create_new_session_for_role(&mut self, role_id: &str, ctx: &mut ViewContext<Self>) {
         let Some(role) = self.role_by_id(role_id) else {
-            let reason = format!("开工被拒：角色目录里没有 id={role_id} 的档");
+            let reason = format!("开工被拒：bot 名单里没有 id={role_id} 的档");
             log::warn!("{}", reason);
             self.toast_error(reason, ctx);
             return;
         };
         use crate::terminal::cli_agent_sessions::CLIAgentSessionsModel;
         let suffix = role_session_key(&role.name);
-        let agent_key = self
-            .selected_agent
-            .borrow()
-            .clone()
-            .or_else(|| {
-                CLIAgentSessionsModel::as_ref(ctx)
-                    .all_sessions_with_ids()
-                    .find(|(_, s)| session_belongs_to_role(s, &suffix))
-                    .map(|(_, s)| seat_base(&s.agent.to_serialized_name()).to_string())
-            });
+        let agent_key = self.selected_agent.borrow().clone().or_else(|| {
+            CLIAgentSessionsModel::as_ref(ctx)
+                .all_sessions_with_ids()
+                .find(|(_, s)| session_belongs_to_role(s, &suffix))
+                .map(|(_, s)| seat_base(&s.agent.to_serialized_name()).to_string())
+        });
         match agent_key {
             Some(agent_key) => {
                 *self.selected_agent.borrow_mut() = Some(agent_key.clone());
@@ -3065,7 +3645,10 @@ impl LeftPanelView {
                 );
             }
             None => {
-                log::info!("角色「{}」无可推断的 agent，转入「选可驱动 agent」", role.name);
+                log::info!(
+                    "角色「{}」无可推断的 agent，转入「选可驱动 agent」",
+                    role.name
+                );
                 ctx.dispatch_typed_action_deferred(LeftPanelAction::SeatRoleWithAgent(
                     role.id.as_str().to_string(),
                 ));
@@ -3088,7 +3671,7 @@ impl LeftPanelView {
             .map(|c| c.groups.clone())
             .unwrap_or_default();
         let Some(group) = groups.iter().find(|g| g.id.as_str() == group_id).cloned() else {
-            let reason = format!("打开群被拒：群目录里没有 id={group_id} 的档");
+            let reason = format!("打开群组被拒：群组目录里没有 id={group_id} 的档");
             log::warn!("{}", reason);
             self.toast_error(reason, ctx);
             return;
@@ -3096,13 +3679,19 @@ impl LeftPanelView {
         *self.selected_roster_id.borrow_mut() = Some(group.id.as_str().to_string());
         let cwd = std::path::PathBuf::from(group.cwd.trim());
         if cwd.is_absolute() {
-            ctx.dispatch_typed_action_deferred(WorkspaceAction::OpenDirectoryInNewTab { path: cwd });
+            ctx.dispatch_typed_action_deferred(WorkspaceAction::OpenDirectoryInNewTab {
+                path: cwd,
+            });
         } else {
-            log::warn!("群「{}」的 cwd 不是绝对路径（{:?}），未开工作页签", group.display_name, group.cwd);
+            log::warn!(
+                "群「{}」的 cwd 不是绝对路径（{:?}），未开工作页签",
+                group.display_name,
+                group.cwd
+            );
         }
         self.bind_group_to_sessions(group_id, ctx);
         log::info!(
-            "打开群「{}」落地页（cwd={}，成员 {} 人）",
+            "打开群组「{}」落地页（cwd={}，成员 {} 人）",
             group.display_name,
             group.cwd,
             group.members.len()
@@ -3115,14 +3704,23 @@ impl LeftPanelView {
     fn delete_group(&mut self, group_id: &str, ctx: &mut ViewContext<Self>) {
         let dir = crate::ai::agent_group::groups_dir();
         let outcome = panel_agent_group::groups_file::load_groups_dir(&dir);
-        let Some(group) = outcome.groups.iter().find(|g| g.id.as_str() == group_id) else {
+        let Some(idx) = outcome
+            .groups
+            .iter()
+            .position(|g| g.id.as_str() == group_id)
+        else {
             log::warn!("删除群被拒：群目录里没有 id={group_id} 的群（或为坏档）");
             ctx.notify();
             return;
         };
-        let filename =
-            panel_agent_group::groups_file::group_filename(&group.display_name, group.id.as_str());
-        let path = dir.join(&filename);
+        let group = &outcome.groups[idx];
+        // 删的是**盘上那个文件**：存量裸名档按新命名现算会得到不存在的文件名，删除静默落空。
+        let Some(filename) = outcome.files.get(idx) else {
+            log::warn!("删除群被拒：id={group_id} 在加载结果里没有对应档名（群/档名错位）");
+            ctx.notify();
+            return;
+        };
+        let path = dir.join(filename);
         match std::fs::remove_file(&path).map_err(|e| e.to_string()) {
             Ok(()) => {
                 log::info!("已删除群 {}（{}）", group.display_name, path.display());
@@ -3344,25 +3942,35 @@ impl LeftPanelView {
             .unwrap_or_default()
     }
 
-    /// 删档链（panel removeSeat/removeGroup 的载体等价）：按 id 现读磁盘真值定位
-    /// `--{id8}.md` 档并删除，成功即失效名单缓存。找不到如实报 false，不静默造档。
+    /// 删档链（`panel removeBot/removeGroup` 的载体等价）：按 id 现读磁盘真值，删**加载结果里
+    /// 那个真实档名**（存量裸名档按 `--{id8}` 现算会得到不存在的文件，静默落空 = 用户以为删了）。
+    /// 档不存在时如实报错，不当成功。
     pub fn delete_row(&mut self, id: &str, ctx: &mut ViewContext<Self>) {
-        use panel_agent_group::roles_file::role_filename;
         let roles_dir = crate::ai::agent_group::roles_dir();
         let loaded = panel_agent_group::roles_file::load_roles_dir(&roles_dir);
-        if let Some(role) = loaded.roles.into_iter().find(|r| r.id.as_str() == id) {
-            let path = roles_dir.join(role_filename(&role.name, role.id.as_str()));
+        if let Some(idx) = loaded.roles.iter().position(|r| r.id.as_str() == id) {
+            let role = &loaded.roles[idx];
+            let Some(filename) = loaded.files.get(idx) else {
+                log::warn!("删除被拒：id={id} 在加载结果里没有对应档名（角色/档名错位）");
+                ctx.notify();
+                return;
+            };
+            let path = roles_dir.join(filename);
             let existed = path.exists();
-            let removed = !existed || std::fs::remove_file(&path).is_ok();
+            let removed = existed && std::fs::remove_file(&path).is_ok();
             if existed {
                 match removed {
-                    true => log::info!("已删除角色 {}（{}）", role.name, path.display()),
+                    true => log::info!("已删除 bot {}（{}）", role.name, path.display()),
                     false => {
-                        log::warn!("删除角色「{}」失败：文件仍在 {}", role.name, path.display());
+                        log::warn!("删除 bot「{}」失败：文件仍在 {}", role.name, path.display());
                         ctx.notify();
                         return;
                     }
                 }
+            } else {
+                log::warn!("删除 bot 被拒：档名 {} 在磁盘上不存在", path.display());
+                ctx.notify();
+                return;
             }
             *self.selected_roster_id.borrow_mut() = None;
             self.invalidate_roster_cache(ctx);
@@ -3433,6 +4041,118 @@ impl LeftPanelView {
     #[doc(hidden)]
     pub fn set_group_name_text(&mut self, text: &str, ctx: &mut ViewContext<Self>) {
         if let Some(handle) = self.group_name_editor.borrow().clone() {
+            let text = text.to_string();
+            handle.update(ctx, move |ed, ed_ctx| ed.set_buffer_text(&text, ed_ctx));
+        }
+    }
+
+    /// 驱动写入：整体替换群组「工作目录」缓冲（P3 归一与冲突闸的验收入口）。
+    #[doc(hidden)]
+    pub fn set_group_cwd_text(&mut self, text: &str, ctx: &mut ViewContext<Self>) {
+        if let Some(handle) = self.group_cwd_editor.borrow().clone() {
+            let text = text.to_string();
+            handle.update(ctx, move |ed, ed_ctx| ed.set_buffer_text(&text, ed_ctx));
+        }
+    }
+
+    /// 驱动读取：最近一次**用户可见**结论（toast 正文镜像）。
+    /// 「拒绝只在 log 里」等于没拒绝——发布形态根本不写日志。
+    #[doc(hidden)]
+    pub fn probe_last_notice(&self) -> Option<String> {
+        self.last_notice.borrow().clone()
+    }
+
+    /// 驱动读取：当前展开的 bot 行 id（› 的开合状态）。
+    #[doc(hidden)]
+    pub fn probe_expanded_bots(&self) -> Vec<String> {
+        let mut ids: Vec<String> = self.expanded_bots.borrow().iter().cloned().collect();
+        ids.sort();
+        ids
+    }
+
+    /// 驱动读取：bot 行派生量（`(bot_id, 需要你条数, 最后活动毫秒, 摘要条数)`）。
+    /// 走的是渲染同一个计算函数，不是另写一份口径——数字必须能对得上屏。
+    #[doc(hidden)]
+    pub fn probe_bot_derived(&self, app: &AppContext) -> Vec<(String, usize, i64, usize)> {
+        let (roles, groups) = self
+            .roster_cache
+            .borrow()
+            .as_ref()
+            .map(|c| (c.roles.clone(), c.groups.clone()))
+            .unwrap_or_default();
+        let (board, _) = self.tasks_cached();
+        let needs_you = self.bot_needs_you(&roles, &groups, &board);
+        let last_active = self.bot_last_active(app, &roles);
+        let (threads, _) = self.threads_cached();
+        let mut out = Vec::new();
+        for role in &roles {
+            let id = role.id.as_str().to_string();
+            let msgs = threads
+                .values()
+                .flatten()
+                .filter(|m| m.role_name.as_deref() == Some(role.name.as_str()))
+                .count();
+            out.push((
+                id.clone(),
+                needs_you.get(id.as_str()).copied().unwrap_or(0),
+                last_active.get(id.as_str()).copied().unwrap_or(0),
+                msgs,
+            ));
+        }
+        out.sort_by(|a, b| a.0.cmp(&b.0));
+        out
+    }
+
+    /// 驱动读取：某群线程的磁盘真相（`(作者, 署名 bot, 正文, 毫秒)`，文件序）。
+    /// 直接调 `load_thread`——验收要的是「盘上有没有」，不是「内存里有没有」。
+    #[doc(hidden)]
+    pub fn probe_group_thread(&self, group_id: &str) -> Vec<(String, String, String, i64)> {
+        let dir = crate::ai::agent_group::threads_dir();
+        let groups = self
+            .roster_cache
+            .borrow()
+            .as_ref()
+            .map(|c| c.groups.clone())
+            .unwrap_or_default();
+        let Some(group) = groups.iter().find(|g| g.id.as_str() == group_id) else {
+            return Vec::new();
+        };
+        panel_agent_group::messages_file::load_thread(&dir, group)
+            .messages
+            .into_iter()
+            .map(|m| {
+                (
+                    m.author.as_str().to_string(),
+                    m.role_name.clone().unwrap_or_default(),
+                    m.body.clone(),
+                    m.created_at,
+                )
+            })
+            .collect()
+    }
+
+    /// 驱动读取：群消息输入框是否已建（懒建路径的二段式判据）。
+    #[doc(hidden)]
+    pub fn probe_group_editor_open(&self) -> bool {
+        self.group_message_editor.borrow().is_some()
+    }
+
+    /// 驱动读取：群组创建守卫的**两侧**证据——`(最近一次用户可见结论, 同名确认闸是否已放行)`。
+    /// 两个键都不是新造的业务字段，就是界面自己写、自己用的那份：
+    /// `last_notice` 是 toast 正文镜像（「拒绝」那一半），`group_name_ack` 是同名确认
+    /// 待确认态（第二次点击才为真）。P3 断言「拒绝可见」与「确认后才落子」都读这里。
+    #[doc(hidden)]
+    pub fn probe_group_guard(&self) -> (Option<String>, bool) {
+        (
+            self.last_notice.borrow().clone(),
+            self.group_name_ack.borrow().is_some(),
+        )
+    }
+
+    /// 驱动写入：群消息输入框文本。
+    #[doc(hidden)]
+    pub fn set_group_message_text(&mut self, text: &str, ctx: &mut ViewContext<Self>) {
+        if let Some(handle) = self.group_message_editor.borrow().clone() {
             let text = text.to_string();
             handle.update(ctx, move |ed, ed_ctx| ed.set_buffer_text(&text, ed_ctx));
         }
@@ -3592,6 +4312,44 @@ impl View for LeftPanelView {
                 let mut visible_keys = Vec::new();
                 let mut head_counts = (0usize, 0usize);
                 let unread = self.roster_unread.borrow().clone();
+                // 截图派生量（全部有真实来源，缺就是缺，不摆假数字）：
+                // · needs_you ← tasks 载体的待接单任务；
+                // · last_active ← 会话块的真实活动时间戳；
+                // · bot_messages ← threads/<群主键>.jsonl 里该 bot 署过名的消息。
+                // · hints（截图的 💡 列）：**本仓没有对应实体**（无建议/提示类载体），
+                //   按诚实性要求画 0，不伪造计数——见交付报告同节。
+                let (board, _task_errors) = self.tasks_cached();
+                let needs_you = self.bot_needs_you(&roles, &groups, &board);
+                let last_active = self.bot_last_active(app, &roles);
+                let (threads, thread_errors) = self.threads_cached();
+                let mut bot_messages: HashMap<String, Vec<(String, i64)>> = HashMap::new();
+                for msgs in threads.values() {
+                    for message in msgs {
+                        if let Some(name) = message.role_name.as_deref() {
+                            bot_messages
+                                .entry(name.to_string())
+                                .or_default()
+                                .push((message.body.clone(), message.created_at));
+                        }
+                    }
+                }
+                for list in bot_messages.values_mut() {
+                    list.sort_by(|a, b| b.1.cmp(&a.1));
+                    list.truncate(4);
+                }
+                let expanded = self.expanded_bots.borrow().clone();
+                let derived = RosterDerived {
+                    needs_you: &needs_you,
+                    last_active: &last_active,
+                    bot_messages: &bot_messages,
+                    expanded: &expanded,
+                };
+                // 选中群的消息流区块（载体 = threads/<群主键>.jsonl，读的是磁盘不是内存）。
+                let chat_block = self.selected_group_id().and_then(|group_id| {
+                    let group = groups.iter().find(|g| g.id.as_str() == group_id)?.clone();
+                    let messages = threads.get(group_id.as_str()).cloned().unwrap_or_default();
+                    Some(self.build_group_chat_block(&group, &messages, &thread_errors, appearance))
+                });
                 let roster = render_roster(
                     &roles,
                     &groups,
@@ -3610,6 +4368,8 @@ impl View for LeftPanelView {
                     &mut head_counts,
                     tasks_block,
                     &handoff_proposals,
+                    &derived,
+                    chat_block,
                     #[cfg(feature = "task_handoff")]
                     selected
                         .as_ref()
@@ -3756,6 +4516,21 @@ const ROSTER_CHIP_RADIUS: f32 = 4.;
 /// panel `.ob-line1{gap: 6px}` 与 `.ob-line2{margin-top: 2px}`。
 const ROSTER_LINE1_GAP: f32 = 6.;
 const ROSTER_LINE2_TOP: f32 = 2.;
+/// 段标题（截图「Bots」/「群组」行）右端图标钮边长。
+const ROSTER_HEAD_ICON_SIZE: f32 = 16.;
+/// bot 展开子项（主聊天 / 消息摘要）的图标尺寸与缩进：比行脸小一档，
+/// 视觉上明确「是子项不是同级行」。
+const ROSTER_CHILD_ICON_SIZE: f32 = 16.;
+const ROSTER_CHILD_INDENT: f32 = ROSTER_LIST_H_PADDING + FACE_SIZE;
+/// bot 展开子项锚点前缀（驱动侧按 id 定位矩形/存在性，口径与行锚点一致）。
+pub const ROSTER_BOT_HOME_ANCHOR: &str = "left_panel:bot_home:";
+pub const ROSTER_BOT_MESSAGE_ANCHOR: &str = "left_panel:bot_message:";
+/// 群消息「以 X 发言」身份钮锚点前缀（后接群 id）：驱动断言身份确实轮转过。
+pub const GROUP_AUTHOR_ANCHOR: &str = "left_panel:group_author:";
+/// 群消息区块的输入框宽（同任务快建输入框口径，吃有限宽约束防无限宽 panic）。
+const GROUP_COMPOSER_WIDTH: f32 = 220.;
+/// 摘要行正文截断长度（按字素簇截，不切进中文字节）。
+const ROSTER_MESSAGE_SUMMARY_CHARS: usize = 28;
 /// ＋ 新建弹层卡片宽度（panel `.modal{width:min(520px,100vw-48px)}` 的等价式）。
 const FORM_WIDTH: f32 = 520.;
 /// 卡片可用宽：扣掉左右 padding（16×2）与边框（1×2）。
@@ -3932,7 +4707,7 @@ fn render_group_tasks(
     );
     if tasks.is_empty() && errors.is_empty() {
         column.add_child(empty_hint(
-            "这个群还没有任务 · 点「＋建任务」直接建，或在 data_dir()/agent_group/tasks/ 放 .md",
+            "这个群组还没有任务 · 点「＋建任务」直接建，或在 data_dir()/agent_group/tasks/ 放 .md",
             appearance,
         ));
         let add_state: MouseStateHandle = Default::default();
@@ -4074,7 +4849,8 @@ fn render_group_tasks(
                 row.add_child(step_btn);
             }
             // In-progress tasks have a recovery action, even if they have no detail text.
-            let has_more = task.status == TaskStatus::InProgress || !task.detail.trim().is_empty()
+            let has_more = task.status == TaskStatus::InProgress
+                || !task.detail.trim().is_empty()
                 || !task.blocks.is_empty()
                 || !board.open_blockers(&task.id).is_empty();
             if has_more {
@@ -4137,7 +4913,8 @@ fn render_group_tasks(
                         },
                     );
                     #[cfg(feature = "gui_drive")]
-                    let unlink = anchor_task_button(unlink, task.id.as_str(), &format!("解除 · {bid}"));
+                    let unlink =
+                        anchor_task_button(unlink, task.id.as_str(), &format!("解除 · {bid}"));
                     lines.add_child(unlink);
                 }
             }
@@ -4512,6 +5289,76 @@ fn role_session_key(role_name: &str) -> String {
     format!("::{role_name}")
 }
 
+/// 群成员表里是否有这个 bot：成员键形态是 `{agent}::{bot名}`（建群写侧
+/// `submit_group_create`）或裸 `{agent}`（vendor 成员，不指向任何 bot 档案）。
+/// 裸键与「名字恰好等于 bot 名」的畸形键都按名字尾段判，口径与
+/// [`session_belongs_to_role`] 一致——同一判据不在 UI 里写两遍。
+fn group_has_role(group: &Group, role_name: &str) -> bool {
+    group
+        .members
+        .iter()
+        .any(|m| role_owns_member(role_name, m.agent_id.as_str()))
+}
+
+/// 某个成员/指派键是否属于这个 bot。
+fn role_owns_member(role_name: &str, member_key: &str) -> bool {
+    member_key == role_name
+        || member_key
+            .rsplit("::")
+            .next()
+            .is_some_and(|tail| tail == role_name)
+}
+
+/// 相对时间（截图口径「6小时 / 1天」）。**输入必须是真实时间戳**：
+/// bot 行取会话最后活动时间或载体 `updated_at`，消息行取 `created_at`。
+/// 拿不到时间戳的调用方应当**不画**这一列，而不是画一个「刚刚」。
+fn relative_time_cn(millis: i64) -> String {
+    let now = panel_agent_group::contract::now_millis();
+    let delta = now.saturating_sub(millis).max(0);
+    let mins = delta / 60_000;
+    if mins < 1 {
+        return "刚刚".to_string();
+    }
+    if mins < 60 {
+        return format!("{mins}分钟");
+    }
+    let hours = mins / 60;
+    if hours < 24 {
+        return format!("{hours}小时");
+    }
+    let days = hours / 24;
+    if days < 30 {
+        return format!("{days}天");
+    }
+    let months = days / 30;
+    if months < 12 {
+        return format!("{months}个月");
+    }
+    format!("{}年", months / 12)
+}
+
+/// 消息摘要：压掉换行、按字素簇截断（中文不能按字节切，会 panic/乱码）。
+/// 只做展示裁剪，正文原文仍以 `threads/*.jsonl` 为准。
+fn message_summary(body: &str) -> String {
+    let flat: String = body
+        .char_indices()
+        .map(|(_, c)| {
+            if c == '\n' || c == '\r' || c == '\t' {
+                ' '
+            } else {
+                c
+            }
+        })
+        .collect();
+    let flat = flat.trim();
+    let count = flat.chars().count();
+    if count <= ROSTER_MESSAGE_SUMMARY_CHARS {
+        return flat.to_string();
+    }
+    let cut: String = flat.chars().take(ROSTER_MESSAGE_SUMMARY_CHARS).collect();
+    format!("{cut}…")
+}
+
 /// 会话是否归属某角色名（认领判据与 U4a `{agent}::{角色名}` 对齐）。
 fn session_belongs_to_role(
     s: &crate::terminal::cli_agent_sessions::CLIAgentSession,
@@ -4604,7 +5451,13 @@ fn seal_cell(seal: &'static str, w: f32, h: f32) -> Box<dyn Element> {
     let image = Image::new(AssetSource::Bundled { path: seal }, CacheOption::Original)
         .cover()
         .finish();
-    Clipped::new(ConstrainedBox::new(image).with_width(w).with_height(h).finish()).finish()
+    Clipped::new(
+        ConstrainedBox::new(image)
+            .with_width(w)
+            .with_height(h)
+            .finish(),
+    )
+    .finish()
 }
 
 /// 品牌图标脸：吃 `CLIAgent::icon()` 这张真授权表（Claude sunburst / Qoder /
@@ -4973,7 +5826,7 @@ fn render_row_texts(
 /// face/texts 在闭包内现建——`Box<dyn Element>` 不可克隆。
 /// `selected` 为真时画持久选中底；点击整行发 `RosterRowClicked(id)`；
 /// 右键发 `ShowRowMenu`（panel onCtx：菜单宿主在 Workspace）。
-fn render_roster_row<F, T>(
+fn render_roster_row<F, T, L>(
     face: F,
     texts: T,
     appearance: &Appearance,
@@ -4981,21 +5834,26 @@ fn render_roster_row<F, T>(
     id: String,
     drag: Option<&RosterRowDrag>,
     unread: usize,
+    trailing: L,
 ) -> Box<dyn Element>
 where
     F: FnOnce() -> Box<dyn Element>,
     T: FnOnce() -> Box<dyn Element>,
+    L: Fn() -> Option<Box<dyn Element>>,
 {
     let theme = appearance.theme();
     let row_state: MouseStateHandle = Default::default();
     let row: Box<dyn Element> = Hoverable::new(row_state, move |state| {
-        let body = Flex::row()
+        let mut main = Flex::row()
             .with_spacing(ROSTER_FACE_TEXT_GAP)
             .with_cross_axis_alignment(CrossAxisAlignment::Center)
             .with_child(with_unread_badge(face(), unread, appearance))
-            .with_child(Shrinkable::new(1., texts()).finish())
-            .with_main_axis_size(MainAxisSize::Max)
-            .finish();
+            .with_child(Shrinkable::new(1., texts()).finish());
+        // 右端控件（bot 行的展开 ›）吃固定宽，不进 Shrinkable，否则文字区被挤没。
+        if let Some(tail) = trailing() {
+            main.add_child(tail);
+        }
+        let body = main.with_main_axis_size(MainAxisSize::Max).finish();
         let mut container = Container::new(
             ConstrainedBox::new(body)
                 .with_height(ROSTER_ROW_HEIGHT)
@@ -5098,8 +5956,11 @@ fn anchor_task_button(el: Box<dyn Element>, task_id: &str, word: &str) -> Box<dy
     .finish()
 }
 
-/// 角色行（panel SeatRow）：主名=角色名，chip=绑定的 agent 显示名（没绑定就不画，
-/// R-2：没有生产者的字段不上界面），预览=角色描述（空则「还没有会话」）。
+/// bot 行（截图口径）：头像 + 名字 + 次行「N 个需要你」，右端 › 展开/收起。
+/// 内部字段仍是 `Role`（契约不改名），用户可见文案一律 bot。
+/// 次行计数来自 `bot_needs_you`（tasks 载体的待接单任务）；为 0 时回落角色描述，
+/// 描述也空才写「暂无需要你处理的待办」——没有来源的数字不上屏（R-2）。
+/// 截图右侧的 💡 列**不画**：本仓没有「建议/提示」类实体，画出来只能是伪造计数。
 fn render_role_row(
     role: &Role,
     app: &AppContext,
@@ -5108,11 +5969,20 @@ fn render_role_row(
     id: String,
     drag: Option<&RosterRowDrag>,
     unread: usize,
+    needs_you: usize,
+    expanded: bool,
 ) -> Box<dyn Element> {
     let preview = if role.description.trim().is_empty() {
         "还没有会话".to_string()
     } else {
         role.description.clone()
+    };
+    let second_line = if needs_you > 0 {
+        format!("{needs_you} 个需要你")
+    } else if role.description.trim().is_empty() {
+        "暂无需要你处理的待办".to_string()
+    } else {
+        preview
     };
     // 优先显示自定义会话名称，其次显示角色名
     let display_name = role
@@ -5128,13 +5998,298 @@ fn render_role_row(
         .unwrap_or(RosterMood::Idle);
     render_roster_row(
         || render_role_face(role, role_agent, mood, appearance),
-        || render_row_texts(display_name, tag.clone(), preview.clone(), appearance),
+        || {
+            render_row_texts(
+                display_name.clone(),
+                tag.clone(),
+                second_line.clone(),
+                appearance,
+            )
+        },
         appearance,
         selected,
-        id,
+        id.clone(),
         drag,
         unread,
+        bot_row_trailing(id.clone(), expanded, appearance),
     )
+}
+
+/// bot 行的右端控件构造器（`render_roster_row` 每帧重建，故传闭包而非现成 Box）。
+fn bot_row_trailing<'a>(
+    id: String,
+    expanded: bool,
+    appearance: &'a Appearance,
+) -> impl Fn() -> Option<Box<dyn Element>> + 'a {
+    move || Some(render_bot_expand_toggle(id.clone(), expanded, appearance))
+}
+
+/// bot 行右端的展开钮（截图 › ）。展开态换 ⌄，两态都是真图标而非文本猜测。
+/// 事件走 `Hoverable::on_mouse_down`（名单无可聚焦视图，EventHandler 收不到，
+/// 见 `render_roster_row` 的根因注释）；同时整行按下会选中该 bot，两者不冲突。
+fn render_bot_expand_toggle(
+    id: String,
+    expanded: bool,
+    appearance: &Appearance,
+) -> Box<dyn Element> {
+    let theme = appearance.theme();
+    let state: MouseStateHandle = Default::default();
+    let icon = if expanded {
+        icons::Icon::ChevronDown
+    } else {
+        icons::Icon::ChevronRight
+    };
+    Hoverable::new(state, move |_state| {
+        ConstrainedBox::new(
+            icon.to_panelui_icon(theme.sub_text_color(theme.background()))
+                .finish(),
+        )
+        .with_height(16.)
+        .with_width(16.)
+        .finish()
+    })
+    .with_cursor(Cursor::PointingHand)
+    .on_mouse_down(move |ctx, _, _pos| {
+        ctx.dispatch_typed_action(LeftPanelAction::ToggleBotExpand(id.clone()));
+    })
+    .finish()
+}
+
+/// 段标题（截图 `.ob-head` 版）：标题 + 右端控件（🔍 可选、＋ 必给动作）。
+/// `with_search` = bot 段（搜索入口走既有全局搜索动作，不自建第二处搜索状态）。
+fn roster_section_head(
+    label: &str,
+    with_search: bool,
+    appearance: &Appearance,
+    plus_action: Option<LeftPanelAction>,
+) -> Box<dyn Element> {
+    let theme = appearance.theme();
+    let font = appearance.ui_font_family();
+    let head_color = theme.sub_text_color(theme.background()).into_solid();
+    let mut row = Flex::row()
+        .with_spacing(6.)
+        .with_cross_axis_alignment(CrossAxisAlignment::Center)
+        .with_child(
+            Text::new(label.to_string(), font, 12.)
+                .with_style(Properties::default().weight(Weight::Semibold))
+                .with_color(head_color)
+                .finish(),
+        )
+        .with_child(Shrinkable::new(1., Empty::new().finish()).finish());
+    if with_search {
+        let state: MouseStateHandle = Default::default();
+        row.add_child(
+            Hoverable::new(state, move |_| {
+                ConstrainedBox::new(
+                    icons::Icon::Search
+                        .to_panelui_icon(theme.sub_text_color(theme.background()))
+                        .finish(),
+                )
+                .with_height(ROSTER_HEAD_ICON_SIZE)
+                .with_width(ROSTER_HEAD_ICON_SIZE)
+                .finish()
+            })
+            .with_cursor(Cursor::PointingHand)
+            .on_click(move |ctx, _, _pos| {
+                ctx.dispatch_typed_action(LeftPanelAction::GlobalSearch {
+                    entry_focus: GlobalSearchEntryFocus::QueryEditor,
+                });
+            })
+            .finish(),
+        );
+    }
+    if let Some(action) = plus_action {
+        let state: MouseStateHandle = Default::default();
+        row.add_child(
+            Hoverable::new(state, move |_| {
+                ConstrainedBox::new(
+                    icons::Icon::Plus
+                        .to_panelui_icon(theme.sub_text_color(theme.background()))
+                        .finish(),
+                )
+                .with_height(ROSTER_HEAD_ICON_SIZE)
+                .with_width(ROSTER_HEAD_ICON_SIZE)
+                .finish()
+            })
+            .with_cursor(Cursor::PointingHand)
+            .on_click(move |ctx, _app, _pos| {
+                // ＋ 的动作是「打开新建面板」（不带菜单位置），与顶栏钮的菜单不同源；
+                // 位置参数只在 ShowAddMenu 里有意义，这里按动作原样投递。
+                ctx.dispatch_typed_action(action.clone());
+            })
+            .finish(),
+        );
+    }
+    Container::new(row.finish())
+        .with_padding_left(ROSTER_LIST_H_PADDING + 2.)
+        .with_padding_right(ROSTER_LIST_H_PADDING + 2.)
+        .with_padding_top(6.)
+        .with_padding_bottom(2.)
+        .finish()
+}
+
+/// 段间分隔（截图 bot 段与项目/群组段之间的细线）。
+fn roster_section_divider(appearance: &Appearance) -> Box<dyn Element> {
+    let theme = appearance.theme();
+    Container::new(
+        ConstrainedBox::new(Empty::new().finish())
+            .with_height(1.)
+            .finish(),
+    )
+    .with_horizontal_padding(ROSTER_LIST_H_PADDING)
+    .with_padding_top(4.)
+    .with_padding_bottom(2.)
+    .with_background(internal_colors::fg_overlay_2(theme))
+    .finish()
+}
+
+/// bot 展开态第一子项（截图 🏠「主聊天」+ 相对时间 + ›）。
+/// 相对时间只在有真实时间戳时画（会话块 `completed_ts`），缺就缺、不编「刚刚」。
+/// 点击 = 该 bot 的双击语义（打开主聊天会话）。
+fn render_bot_main_chat_row(
+    role: &Role,
+    derived: &RosterDerived<'_>,
+    appearance: &Appearance,
+) -> Box<dyn Element> {
+    let theme = appearance.theme();
+    let font = appearance.ui_font_family();
+    let id = role.id.as_str().to_string();
+    let when = derived
+        .last_active
+        .get(id.as_str())
+        .copied()
+        .map(relative_time_cn)
+        .unwrap_or_default();
+    let state: MouseStateHandle = Default::default();
+    let row = Hoverable::new(state, move |state| {
+        let mut line = Flex::row()
+            .with_spacing(6.)
+            .with_cross_axis_alignment(CrossAxisAlignment::Center)
+            .with_child(
+                ConstrainedBox::new(
+                    icons::Icon::MessageChatSquare
+                        .to_panelui_icon(theme.sub_text_color(theme.background()))
+                        .finish(),
+                )
+                .with_height(ROSTER_CHILD_ICON_SIZE)
+                .with_width(ROSTER_CHILD_ICON_SIZE)
+                .finish(),
+            )
+            .with_child(
+                Text::new("主聊天", font, 12.)
+                    .with_color(theme.foreground().into_solid())
+                    .finish(),
+            )
+            .with_child(Shrinkable::new(1., Empty::new().finish()).finish());
+        if !when.is_empty() {
+            line.add_child(
+                Text::new(when.clone(), font, 11.)
+                    .with_color(theme.hint_text_color(theme.background()).into_solid())
+                    .finish(),
+            );
+        }
+        line.add_child(
+            ConstrainedBox::new(
+                icons::Icon::ChevronRight
+                    .to_panelui_icon(theme.hint_text_color(theme.background()))
+                    .finish(),
+            )
+            .with_height(14.)
+            .with_width(14.)
+            .finish(),
+        );
+        let mut container = Container::new(line.finish())
+            .with_padding_left(ROSTER_CHILD_INDENT)
+            .with_padding_right(ROSTER_LIST_H_PADDING + 2.)
+            .with_padding_top(5.)
+            .with_padding_bottom(5.)
+            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)));
+        if state.is_hovered() || state.is_clicked() {
+            container = container.with_background(internal_colors::fg_overlay_2(theme));
+        }
+        container.finish()
+    })
+    .with_cursor(Cursor::PointingHand)
+    .on_mouse_down({
+        let id = id.clone();
+        move |ctx, _, _pos| {
+            ctx.dispatch_typed_action(LeftPanelAction::RosterRowClicked(id.clone()));
+        }
+    })
+    .on_double_click({
+        let id = id.clone();
+        move |ctx, _, _pos| {
+            ctx.dispatch_typed_action(LeftPanelAction::RosterRowDoubleClicked(id.clone()));
+        }
+    })
+    .finish();
+    SavePosition::new(row, format!("{ROSTER_BOT_HOME_ANCHOR}{id}").as_str()).finish()
+}
+
+/// bot 展开态的消息摘要行（截图 💬「<bot名>: 摘要」+ 相对时间）。
+/// 来源 = threads/<群主键>.jsonl 中该 bot 署名的消息，正文截断、时间来自 created_at。
+fn render_bot_message_row(
+    role: &Role,
+    body: &str,
+    millis: i64,
+    appearance: &Appearance,
+) -> Box<dyn Element> {
+    let theme = appearance.theme();
+    let font = appearance.ui_font_family();
+    let id = role.id.as_str().to_string();
+    let summary = message_summary(body);
+    let label = format!("{}: {}", role.name, summary);
+    let when = relative_time_cn(millis);
+    let state: MouseStateHandle = Default::default();
+    let row = Hoverable::new(state, move |state| {
+        let line = Flex::row()
+            .with_spacing(6.)
+            .with_cross_axis_alignment(CrossAxisAlignment::Center)
+            .with_child(
+                ConstrainedBox::new(
+                    icons::Icon::MessageText
+                        .to_panelui_icon(theme.sub_text_color(theme.background()))
+                        .finish(),
+                )
+                .with_height(ROSTER_CHILD_ICON_SIZE)
+                .with_width(ROSTER_CHILD_ICON_SIZE)
+                .finish(),
+            )
+            .with_child(
+                Shrinkable::new(
+                    1.,
+                    Text::new(label.clone(), font, 12.)
+                        .with_color(theme.sub_text_color(theme.background()).into_solid())
+                        .finish(),
+                )
+                .finish(),
+            )
+            .with_child(
+                Text::new(when.clone(), font, 11.)
+                    .with_color(theme.hint_text_color(theme.background()).into_solid())
+                    .finish(),
+            )
+            .finish();
+        let mut container = Container::new(line)
+            .with_padding_left(ROSTER_CHILD_INDENT)
+            .with_padding_right(ROSTER_LIST_H_PADDING + 2.)
+            .with_padding_top(4.)
+            .with_padding_bottom(4.)
+            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)));
+        if state.is_hovered() || state.is_clicked() {
+            container = container.with_background(internal_colors::fg_overlay_2(theme));
+        }
+        container.finish()
+    })
+    .with_cursor(Cursor::PointingHand)
+    .on_mouse_down({
+        let id = id.clone();
+        move |ctx, _, _pos| {
+            ctx.dispatch_typed_action(LeftPanelAction::RosterRowClicked(id.clone()));
+        }
+    })
+    .finish();
+    SavePosition::new(row, format!("{ROSTER_BOT_MESSAGE_ANCHOR}{id}").as_str()).finish()
 }
 
 /// 群行（panel GroupRow）：主名=群名，chip=N 人，预览=cwd 末段。
@@ -5201,7 +6356,13 @@ fn render_group_row(
         id,
         drag,
         unread,
+        no_row_trailing,
     )
+}
+
+/// `render_roster_row` 的「无右端控件」占位（群行不需要展开钮）。
+fn no_row_trailing() -> Option<Box<dyn Element>> {
+    None
 }
 
 /// 选中群行的删除钮。按钮回调只有 EventContext/&AppContext（无 ViewHandle 更新能力），
@@ -5218,6 +6379,45 @@ fn render_group_delete_button(group_id: String, appearance: &Appearance) -> Box<
         })
         .with_cursor(Cursor::PointingHand)
         .finish()
+}
+
+/// 发言身份钮：明说「现在是以谁的身份在说」。作者必须是该群在册成员
+/// （契约侧 `Group::has_member` 会拒非成员），所以这里只在成员名单里轮转，
+/// 展示键的尾段（`{agent}::{bot名}` → bot 名），与列表其余地方的认领口径一致。
+fn render_group_author_toggle(
+    group_id: String,
+    author: String,
+    appearance: &Appearance,
+) -> Box<dyn Element> {
+    let theme = appearance.theme();
+    let shown = author.rsplit("::").next().unwrap_or(author.as_str());
+    let anchor_key = group_id.clone();
+    let state: MouseStateHandle = Default::default();
+    SavePosition::new(
+        Hoverable::new(state, move |state| {
+            let mut box_ = Container::new(
+                Text::new(format!("以 {shown} 发言"), appearance.ui_font_family(), 11.)
+                    .with_color(theme.sub_text_color(theme.background()).into_solid())
+                    .finish(),
+            )
+            .with_padding_left(5.)
+            .with_padding_right(5.)
+            .with_padding_top(1.)
+            .with_padding_bottom(1.)
+            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(ROSTER_CHIP_RADIUS)));
+            if state.is_hovered() || state.is_clicked() {
+                box_ = box_.with_background(internal_colors::fg_overlay_2(theme));
+            }
+            box_.finish()
+        })
+        .with_cursor(Cursor::PointingHand)
+        .on_click(move |ctx, _, _| {
+            ctx.dispatch_typed_action(LeftPanelAction::CycleGroupAuthor(group_id.clone()));
+        })
+        .finish(),
+        format!("{GROUP_AUTHOR_ANCHOR}{anchor_key}").as_str(),
+    )
+    .finish()
 }
 
 fn empty_hint(
@@ -5255,10 +6455,11 @@ impl LeftPanelView {
             "重命名"
         } else {
             match kind {
-                CreateKind::Group => "新建群",
+                CreateKind::Group => "新建群组",
                 CreateKind::Role => match *self.create_step.borrow() {
-                    Some(CreateStep::NewRoleForm) => "新建角色",
-                    Some(CreateStep::PickRole) => "选角色开工",
+                    Some(CreateStep::NewRoleForm) => "新建 bot",
+                    Some(CreateStep::PickBot) => "新建 bot",
+                    Some(CreateStep::PickRole) => "为已有 bot 开工",
                     _ => "选可驱动的 agent",
                 },
             }
@@ -5322,6 +6523,7 @@ impl LeftPanelView {
             CreateKind::Group => self.build_group_body(appearance, app),
             CreateKind::Role => match *self.create_step.borrow() {
                 Some(CreateStep::PickAgent) => self.build_pick_agent_body(appearance, app),
+                Some(CreateStep::PickBot) => self.build_pick_bot_body(appearance),
                 Some(CreateStep::PickRole) => self.build_pick_role_body(appearance),
                 Some(CreateStep::NewRoleForm) | None => self.build_role_form_body(appearance),
             },
@@ -5404,14 +6606,15 @@ impl LeftPanelView {
     ) -> Vec<Box<dyn Element>> {
         let theme = appearance.theme();
         let font = appearance.ui_font_family();
-        let seat_keys: Vec<String> = crate::ai::agent_group::bindings::SessionRoleModel::handle(app)
-            .read(app, |m, _| m.bindings())
-            .into_iter()
-            .map(|(_, key)| key)
-            .collect();
+        let seat_keys: Vec<String> =
+            crate::ai::agent_group::bindings::SessionRoleModel::handle(app)
+                .read(app, |m, _| m.bindings())
+                .into_iter()
+                .map(|(_, key)| key)
+                .collect();
         let mut out: Vec<Box<dyn Element>> = Vec::new();
         out.push(render_step_back(
-            "回到角色列表",
+            "回到 bot 列表",
             Some(LeftPanelAction::BackToPickRole),
             appearance,
         ));
@@ -5420,12 +6623,32 @@ impl LeftPanelView {
                 continue;
             }
             let key = agent.to_serialized_name();
-            let seats = seat_keys
-                .iter()
-                .filter(|k| seat_base(k) == key)
-                .count();
+            let seats = seat_keys.iter().filter(|k| seat_base(k) == key).count();
             out.push(render_agent_pick_row(agent, seats, appearance, theme, font));
         }
+        out
+    }
+
+    /// ＋ 菜单 bot 项的二级屏（截图里 bot 带 ›）：两条路——新建一个 bot，或给已有 bot
+    /// 开一条会话。内部实体仍叫 Role/AgentId，界面口径是 bot。
+    fn build_pick_bot_body(&self, appearance: &Appearance) -> Vec<Box<dyn Element>> {
+        let mut out: Vec<Box<dyn Element>> = Vec::new();
+        out.push(render_bot_option_row(
+            icons::Icon::Plus,
+            "新建 bot",
+            "给它名字、描述、人设，之后随时开工",
+            LeftPanelAction::SwitchToNewRoleForm,
+            "new",
+            appearance,
+        ));
+        out.push(render_bot_option_row(
+            icons::Icon::Terminal,
+            "为已有 bot 开工",
+            "挑一个 bot，再挑跑它的 agent",
+            LeftPanelAction::OpenRolePicker,
+            "start",
+            appearance,
+        ));
         out
     }
 
@@ -5437,7 +6660,7 @@ impl LeftPanelView {
         let roles = self.roster_snapshot();
         let mut out: Vec<Box<dyn Element>> = Vec::new();
         out.push(render_step_back(
-            "新建一个角色",
+            "新建一个 bot",
             Some(LeftPanelAction::SwitchToNewRoleForm),
             appearance,
         ));
@@ -5445,7 +6668,7 @@ impl LeftPanelView {
             out.push(render_existing_role_row(role, appearance, theme, font));
         }
         if roles.is_empty() {
-            out.push(empty_hint("还没有角色 · 点上方新建一个", appearance));
+            out.push(empty_hint("还没有 bot · 点上方新建一个", appearance));
         }
         out
     }
@@ -5457,7 +6680,7 @@ impl LeftPanelView {
         let label_color = theme.sub_text_color(theme.background()).into_solid();
         let mut out: Vec<Box<dyn Element>> = Vec::new();
         out.push(render_step_back(
-            "回到已有角色",
+            "回到已有 bot",
             Some(LeftPanelAction::BackToPickRole),
             appearance,
         ));
@@ -5497,7 +6720,7 @@ impl LeftPanelView {
         let model = self.role_model_editor.borrow().clone();
         let persona = self.role_persona_editor.borrow().clone();
         if let (Some(name), Some(desc), Some(model), Some(persona)) = (name, desc, model, persona) {
-            out.push(field("角色名", &name, FORM_FIELD_HEIGHT));
+            out.push(field("bot 名字", &name, FORM_FIELD_HEIGHT));
             out.push(field("能力描述（可留空）", &desc, FORM_FIELD_HEIGHT));
             out.push(field("模型（可留空）", &model, FORM_FIELD_HEIGHT));
             out.push(field("人设正文", &persona, FORM_TEXTAREA_HEIGHT));
@@ -5646,7 +6869,7 @@ impl LeftPanelView {
                         let mut c = Container::new(
                             ConstrainedBox::new(
                                 Align::new(
-                                    Text::new(format!("坐下并保存 · {}", label), font, 13.)
+                                    Text::new(format!("开工并保存 · {}", label), font, 13.)
                                         .with_style(Properties::default().weight(Weight::Semibold))
                                         .with_color(theme.accent().into_solid())
                                         .finish(),
@@ -5718,7 +6941,7 @@ impl LeftPanelView {
         let name = self.group_name_editor.borrow().clone();
         let cwd = self.group_cwd_editor.borrow().clone();
         if let (Some(name), Some(cwd)) = (name, cwd) {
-            out.push(field("群名", &name, FORM_FIELD_HEIGHT));
+            out.push(field("群组名", &name, FORM_FIELD_HEIGHT));
             out.push(field("工作目录", &cwd, FORM_FIELD_HEIGHT));
         }
         let checked = self.member_checked.borrow().clone();
@@ -5745,10 +6968,11 @@ impl LeftPanelView {
         // 候选 = 内置枚举（去掉 `Unknown` 这个占位值）**并上**当前有活跃会话、但序列化名
         // 不在枚举里的 agent（用户自配的 CLI）。只列枚举会把 `gemini` 这类真实存在的
         // agent 整类排除在建群成员之外。
-        let mut chip_keys: Vec<String> = enum_iterator::all::<crate::terminal::cli_agent::CLIAgent>()
-            .filter(|agent| !matches!(agent, crate::terminal::cli_agent::CLIAgent::Unknown))
-            .map(|agent| agent.to_serialized_name())
-            .collect();
+        let mut chip_keys: Vec<String> =
+            enum_iterator::all::<crate::terminal::cli_agent::CLIAgent>()
+                .filter(|agent| !matches!(agent, crate::terminal::cli_agent::CLIAgent::Unknown))
+                .map(|agent| agent.to_serialized_name())
+                .collect();
         use crate::terminal::cli_agent_sessions::CLIAgentSessionsModel;
         for key in CLIAgentSessionsModel::as_ref(app)
             .all_sessions()
@@ -5778,6 +7002,88 @@ impl LeftPanelView {
 
 /// 步骤内「← 回退」链接行（panel AddSeatDialog 的 "← 换 agent"）。`back=true` 时可点，
 /// 触发 `action`；`false` 时仅作标题提示（第一步无回退目标）。
+/// ＋ 弹层二级屏选项行的锚点前缀（后接选项尾段：new/start）。
+pub const CREATE_BOT_OPTION_ANCHOR: &str = "left_panel:create_bot_option:";
+
+/// 二级屏的一条选项：图标 + 主名 + 副说明 + 右端 ›，整行可点。
+/// 事件走 `Hoverable::on_mouse_down`（同名单行的根因口径：无可聚焦视图时
+/// EventHandler 收不到按下）。锚点供驱动定位与真点击。
+fn render_bot_option_row(
+    icon: icons::Icon,
+    label: &'static str,
+    hint: &'static str,
+    action: LeftPanelAction,
+    anchor_tail: &'static str,
+    appearance: &Appearance,
+) -> Box<dyn Element> {
+    let theme = appearance.theme();
+    let font = appearance.ui_font_family();
+    let state: MouseStateHandle = Default::default();
+    let row = Hoverable::new(state, move |st| {
+        let body = Flex::row()
+            .with_spacing(8.)
+            .with_cross_axis_alignment(CrossAxisAlignment::Center)
+            .with_child(
+                ConstrainedBox::new(
+                    icon.to_panelui_icon(theme.sub_text_color(theme.background()))
+                        .finish(),
+                )
+                .with_height(ROSTER_CHILD_ICON_SIZE)
+                .with_width(ROSTER_CHILD_ICON_SIZE)
+                .finish(),
+            )
+            .with_child(
+                Flex::column()
+                    .with_spacing(2.)
+                    .with_child(
+                        Text::new(label, font, 13.)
+                            .with_style(Properties::default().weight(Weight::Semibold))
+                            .with_color(theme.foreground().into_solid())
+                            .finish(),
+                    )
+                    .with_child(
+                        Text::new(hint, font, 11.)
+                            .with_color(theme.sub_text_color(theme.background()).into_solid())
+                            .finish(),
+                    )
+                    .with_main_axis_size(MainAxisSize::Min)
+                    .finish(),
+            )
+            .with_child(Shrinkable::new(1., Empty::new().finish()).finish())
+            .with_child(
+                ConstrainedBox::new(
+                    icons::Icon::ChevronRight
+                        .to_panelui_icon(theme.hint_text_color(theme.background()))
+                        .finish(),
+                )
+                .with_height(14.)
+                .with_width(14.)
+                .finish(),
+            )
+            .with_main_axis_size(MainAxisSize::Max)
+            .finish();
+        let mut c = Container::new(body)
+            .with_padding_left(8.)
+            .with_padding_right(8.)
+            .with_padding_top(7.)
+            .with_padding_bottom(7.)
+            .with_corner_radius(CornerRadius::with_all(Radius::Pixels(8.)))
+            .with_border(Border::all(1.).with_border_fill(theme.surface_3()));
+        if st.is_hovered() || st.is_clicked() {
+            c = c.with_background(internal_colors::fg_overlay_2(theme));
+        }
+        c.finish()
+    })
+    .with_cursor(Cursor::PointingHand)
+    .on_mouse_down(move |ctx, _, _| ctx.dispatch_typed_action(action.clone()))
+    .finish();
+    SavePosition::new(
+        row,
+        format!("{CREATE_BOT_OPTION_ANCHOR}{anchor_tail}").as_str(),
+    )
+    .finish()
+}
+
 fn render_step_back(
     label: &'static str,
     action: Option<LeftPanelAction>,
@@ -6098,6 +7404,19 @@ fn roster_head(label: &str, count: usize, appearance: &Appearance, warn: bool) -
     .finish()
 }
 
+/// 名单渲染的派生量（截图对齐：bot 行的「N 个需要你」、展开态的主聊天与消息摘要）。
+/// 每一项都必须来自真实载体/会话；没有来源的字段由渲染侧**不画**，不填假值。
+struct RosterDerived<'a> {
+    /// 角色 id → 待接单任务数（`bot_needs_you`）。
+    needs_you: &'a HashMap<String, usize>,
+    /// 角色 id → 会话最后活动时间（毫秒）；缺 = 无真实时间戳 → 不画相对时间。
+    last_active: &'a HashMap<String, i64>,
+    /// bot 名 → 最近 4 条群消息摘要（正文, 毫秒），按时间倒序。
+    bot_messages: &'a HashMap<String, Vec<(String, i64)>>,
+    /// 展开的 bot 行 id。
+    expanded: &'a HashSet<String>,
+}
+
 fn render_roster(
     roles: &[Role],
     groups: &[Group],
@@ -6113,10 +7432,13 @@ fn render_roster(
     head_counts_out: &mut (usize, usize),
     tasks_block: Option<Box<dyn Element>>,
     handoff_proposals: &[crate::ai::blocklist::orchestration_events::HandoffProposal],
+    derived: &RosterDerived<'_>,
+    chat_block: Option<Box<dyn Element>>,
     #[cfg(feature = "task_handoff")] offer_tasks: Option<TaskBoard>,
 ) -> Box<dyn Element> {
     // 展开块在行循环后追加，先留在这里（Box 只能 move 一次）。
     let mut tasks_block = tasks_block;
+    let mut chat_block = chat_block;
     // 群成员脸要认领角色色（panel GroupAvatar：seat→role→color）。座位认领键的形态是
     // `{agent}::{角色名}`（`role_session_key`/U4a send_message 同法），所以索引必须按
     // **角色名**建；按 `role.id` 建在角色主键改成 uuid 后恒查不中，成员脸全部回落品牌色。
@@ -6145,11 +7467,11 @@ fn render_roster(
     let mut column = Flex::column();
     // 坏档如实展示（三态：读失败 ≠ 没有群）；有错误时保留的是旧快照，行照常渲染。
     for reason in group_errors {
-        column.add_child(empty_hint(format!("群文件有问题：{reason}"), appearance));
+        column.add_child(empty_hint(format!("群组文件有问题：{reason}"), appearance));
     }
     if roles.is_empty() && groups.is_empty() && group_errors.is_empty() {
         column.add_child(empty_hint(
-            "还没有角色或群 · 在 data_dir()/agent_group/{roles,groups}/ 放 .md 定义",
+            "还没有 bot 或群组 · 在 data_dir()/agent_group/{roles,groups}/ 放 .md 定义",
             appearance,
         ));
     }
@@ -6214,7 +7536,7 @@ fn render_roster(
         ));
     }
     if !needle.is_empty() && entries.is_empty() {
-        let msg = format!("没有匹配「{}」的角色或群", query.trim());
+        let msg = format!("没有匹配「{}」的 bot 或群组", query.trim());
         column.add_child(empty_hint(msg, appearance));
     }
     // 钉住最前（panel rank：pins → 0，两档通用），其余维持自动序。
@@ -6256,6 +7578,14 @@ fn render_roster(
             });
         }
     }
+    // 截图口径是「Bots」段在上、「群组」段在下，两段各自有序、互不穿插。上面的排序是
+    // 一张混合名单（钉住/活跃优先 + 名字序），直接渲染会让群行夹在 bot 行中间，
+    // 于是再按「是否群行」做一次稳定排序：段内顺序完全保留，只把两段分开。
+    entries.sort_by(|(_, _, a), (_, _, b)| match (a, b) {
+        (RosterEntry::Group(_), RosterEntry::Role(_)) => std::cmp::Ordering::Greater,
+        (RosterEntry::Role(_), RosterEntry::Group(_)) => std::cmp::Ordering::Less,
+        _ => std::cmp::Ordering::Equal,
+    });
     // 可见序快照 = 最终显示序（manual 档排序之后）：drop 以此为底，即拖即所见
     // （panel onRowDrop 同源）。
     *visible_keys_out = entries
@@ -6289,21 +7619,67 @@ fn render_roster(
         state: d.state.clone(),
         order: d.order.clone(),
     });
+    // 分区标题（截图口径）：bot 段标题「Bots」带 🔍 与 ＋，群组段标题「群组」带 ＋。
+    // 标题只在**该段真有行**时出现——空段挂标题等于给用户一个点不开的入口。
+    let mut bots_headed = false;
+    let mut groups_headed = false;
     for (_, _, entry) in entries {
+        match &entry {
+            RosterEntry::Role(_) if !bots_headed => {
+                bots_headed = true;
+                column.add_child(roster_section_head(
+                    "Bots",
+                    true,
+                    appearance,
+                    Some(LeftPanelAction::OpenCreate),
+                ));
+            }
+            RosterEntry::Group(_) if !groups_headed => {
+                if bots_headed {
+                    column.add_child(roster_section_divider(appearance));
+                }
+                groups_headed = true;
+                column.add_child(roster_section_head(
+                    "群组",
+                    false,
+                    appearance,
+                    Some(LeftPanelAction::SwitchCreateKind(CreateKind::Group)),
+                ));
+            }
+            _ => {}
+        }
         let row_unread = match &entry {
             RosterEntry::Role(role) => unread.get(role.id.as_str()).copied().unwrap_or(0),
             RosterEntry::Group(group) => unread.get(group.id.as_str()).copied().unwrap_or(0),
         };
         match entry {
-            RosterEntry::Role(role) => column.add_child(render_role_row(
-                &role,
-                app,
-                appearance,
-                selected_id == Some(role.id.as_str()),
-                role.id.as_str().to_string(),
-                row_drag.as_ref(),
-                row_unread,
-            )),
+            RosterEntry::Role(role) => {
+                let rid = role.id.as_str().to_string();
+                // 选中即展开（截图里选中的 bot 就带子项），› 可再单独展开/收起。
+                let expanded =
+                    derived.expanded.contains(rid.as_str()) || selected_id == Some(rid.as_str());
+                column.add_child(render_role_row(
+                    &role,
+                    app,
+                    appearance,
+                    selected_id == Some(role.id.as_str()),
+                    rid.clone(),
+                    row_drag.as_ref(),
+                    row_unread,
+                    derived.needs_you.get(rid.as_str()).copied().unwrap_or(0),
+                    expanded,
+                ));
+                if expanded {
+                    column.add_child(render_bot_main_chat_row(&role, derived, appearance));
+                    if let Some(messages) = derived.bot_messages.get(role.name.as_str()) {
+                        for (body, millis) in messages {
+                            column.add_child(render_bot_message_row(
+                                &role, body, *millis, appearance,
+                            ));
+                        }
+                    }
+                }
+            }
             RosterEntry::Group(group) => {
                 column.add_child(render_group_row(
                     &group,
@@ -6318,6 +7694,9 @@ fn render_roster(
                 // 选中群的展开块紧跟该行（panel GroupView 展开态的紧凑等价）。
                 if selected_id == Some(group.id.as_str()) {
                     if let Some(block) = tasks_block.take() {
+                        column.add_child(block);
+                    }
+                    if let Some(block) = chat_block.take() {
                         column.add_child(block);
                     }
                 }
@@ -6349,11 +7728,25 @@ fn render_roster(
                                     })
                                 {
                                     use panel_agent_group::tasks_file::{dispatch, task_filename};
-                                    let path = crate::ai::agent_group::tasks_dir().join(task_filename(&task.title, task.id.as_str()));
-                                    let Ok(snapshot) = dispatch::read(&path) else { continue };
-                                    if snapshot.task.id != task.id || snapshot.task.group_id.as_ref() != Some(&group.id)
-                                        || snapshot.task.status != TaskStatus::Pending || snapshot.task.session_id.is_some()
-                                        || snapshot.attribution.as_ref().is_some_and(|a| matches!(a.phase, dispatch::Phase::Accepted | dispatch::Phase::Finished)) { continue; }
+                                    let path = crate::ai::agent_group::tasks_dir()
+                                        .join(task_filename(&task.title, task.id.as_str()));
+                                    let Ok(snapshot) = dispatch::read(&path) else {
+                                        continue;
+                                    };
+                                    if snapshot.task.id != task.id
+                                        || snapshot.task.group_id.as_ref() != Some(&group.id)
+                                        || snapshot.task.status != TaskStatus::Pending
+                                        || snapshot.task.session_id.is_some()
+                                        || snapshot.attribution.as_ref().is_some_and(|a| {
+                                            matches!(
+                                                a.phase,
+                                                dispatch::Phase::Accepted
+                                                    | dispatch::Phase::Finished
+                                            )
+                                        })
+                                    {
+                                        continue;
+                                    }
                                     let detail = snapshot.task.detail.trim();
                                     if !detail.is_empty() {
                                         let mut chars = detail.chars();
@@ -6372,7 +7765,11 @@ fn render_roster(
                                                 appearance.ui_font_family(),
                                                 11.,
                                             )
-                                            .with_color(theme.sub_text_color(theme.background()).into_solid())
+                                            .with_color(
+                                                theme
+                                                    .sub_text_color(theme.background())
+                                                    .into_solid(),
+                                            )
                                             .finish(),
                                         );
                                     }
