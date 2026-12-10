@@ -1746,7 +1746,7 @@ impl BlocklistAIController {
         });
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "task_handoff"))]
     pub fn get_ambient_agent_task_id(&self) -> Option<AmbientAgentTaskId> {
         self.ambient_agent_task_id
     }

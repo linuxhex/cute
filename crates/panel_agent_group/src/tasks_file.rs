@@ -14,9 +14,15 @@
 //!    多前置就写多个下游档。**不自动解挡**：上游 completed 不把下游 blocked 弹回
 //!    pending——status 只认显式写入（恒显 Paused 那类 bug 的形状就是从边反推状态）。
 //!
+//! `session_id` 仅在绑定后写入。旧版读取器会以未知键拒绝带此键的整份任务档；
+//! 先升级所有读取器，再启用绑定写入。
+//!
 //! 时间戳不进文件格式（同群档：明文可 diff，避免每次扫描抖动）。
 
+pub mod dispatch;
+
 use std::path::{Path, PathBuf};
+use std::{fs, io::Write};
 
 use crate::contract::{
     AgentId, GroupId, TASK_DETAIL_MAX, TASK_TITLE_MAX, Task, TaskBoard, TaskId, TaskStatus,
@@ -30,6 +36,7 @@ pub const SUPPORTED_KEYS: &[&str] = &[
     "title",
     "detail",
     "assignee",
+    "session_id",
     "status",
     "blocks",
     "blocked_by",
@@ -144,6 +151,10 @@ pub fn render_task_file(task: &Task) -> Result<String, TaskFileError> {
     if let Some(assignee) = &task.assignee {
         out.push_str(&format!("assignee: {}\n", assignee.as_str()));
     }
+    if let Some(session_id) = &task.session_id {
+        validate_session_id(session_id).map_err(|reason| fail(reason.to_owned()))?;
+        out.push_str(&format!("session_id: {session_id}\n"));
+    }
     out.push_str(&format!("status: {}\n", status_name(task.status)));
     if let Some(blocker) = task.blocked_by.first() {
         out.push_str(&format!("blocked_by: {}\n", blocker.as_str()));
@@ -153,6 +164,20 @@ pub fn render_task_file(task: &Task) -> Result<String, TaskFileError> {
     }
     out.push_str("---\n");
     Ok(out)
+}
+
+// 会话标识保持不透明，只限制现有单行标量语法无法原样读回的值。
+fn validate_session_id(value: &str) -> Result<(), &'static str> {
+    if value.is_empty()
+        || value.trim() != value
+        || value.chars().any(char::is_control)
+        || value.starts_with(['\'', '"'])
+        || value.ends_with(['\'', '"'])
+        || matches!(value, "|" | "|-")
+    {
+        return Err("session_id 必须是可原样读回的非空单行标识");
+    }
+    Ok(())
 }
 
 /// 解析单个任务文件。未知键、缺 id/title、非法 status、超长字段都报明确原因。
@@ -197,6 +222,9 @@ pub fn parse_task_file(path: &Path, text: &str) -> Result<Task, TaskFileError> {
         let key = key.trim().to_owned();
         let value = value.trim();
         if value == "|-" || value == "|" {
+            if key == "session_id" {
+                return Err(fail("session_id 不支持块标量".to_owned()));
+            }
             let mut body: Vec<String> = Vec::new();
             while let Some(cont) = lines.peek() {
                 let cont = cont.trim_end_matches('\r');
@@ -204,9 +232,12 @@ pub fn parse_task_file(path: &Path, text: &str) -> Result<Task, TaskFileError> {
                 if !cont.chars().next().is_some_and(char::is_whitespace) {
                     break;
                 }
-                // 字节数与字符数在中文详情上不等，必须按 char 边界剥前导空白；
-                // 按字节 cut 会切进多字节字符或干脆不剥。
-                let dedented = cont.trim_start();
+                // 写侧给详情每行补两格；正文自己的缩进也要往返保留。
+                let dedented = if key == "detail" {
+                    cont.strip_prefix("  ").unwrap_or_else(|| cont.trim_start())
+                } else {
+                    cont.trim_start()
+                };
                 body.push(dedented.to_owned());
                 lines.next();
             }
@@ -222,6 +253,7 @@ pub fn parse_task_file(path: &Path, text: &str) -> Result<Task, TaskFileError> {
     let mut title: Option<String> = None;
     let mut detail = String::new();
     let mut assignee: Option<String> = None;
+    let mut session_id = None;
     let mut status = TaskStatus::Pending;
     let mut blocks: Option<String> = None;
     let mut blocked_by: Option<String> = None;
@@ -232,6 +264,12 @@ pub fn parse_task_file(path: &Path, text: &str) -> Result<Task, TaskFileError> {
             "title" => title = Some(value),
             "detail" => detail = value,
             "assignee" => assignee = Some(value),
+            "session_id" => {
+                validate_session_id(&value).map_err(|reason| fail(reason.to_owned()))?;
+                if session_id.replace(value).is_some() {
+                    return Err(fail("重复的 session_id".to_owned()));
+                }
+            }
             "status" => {
                 status = parse_status(&value).ok_or_else(|| {
                     fail(format!("非法 status `{value}`；支持 {TASK_STATUS_NAMES}"))
@@ -269,6 +307,7 @@ pub fn parse_task_file(path: &Path, text: &str) -> Result<Task, TaskFileError> {
     let mut task = Task::new(&title, &detail, group_id).map_err(|e| fail(e.to_string()))?;
     task.id = parsed_id;
     task.status = status;
+    task.session_id = session_id;
     if let Some(a) = assignee.filter(|v| !v.trim().is_empty()) {
         task.assignee =
             Some(AgentId::build(a).map_err(|e| fail(format!("派工对象 id 非法：{e}")))?);
@@ -289,27 +328,173 @@ const TASK_STATUS_NAMES: &str = "pending, in_progress, completed, blocked";
 /// 原子写任务文件到 `<dir>/<slug>--<id8>.md`，返回落盘路径。
 /// 口径照 [`crate::groups_file::write_group_file`]：临时档 + `0600` + rename。
 pub fn write_task_file(dir: &Path, task: &Task) -> Result<PathBuf, TaskFileError> {
-    let fail = |reason: String, path: PathBuf| TaskFileError { path, reason };
-    let text = render_task_file(task).map_err(|e| fail(e.reason, dir.to_path_buf()))?;
-    let filename = task_filename(&task.title, task.id.as_str());
-    let path = dir.join(&filename);
-    if let Err(e) = std::fs::create_dir_all(dir) {
-        return Err(fail(format!("创建任务目录失败：{e}"), dir.to_path_buf()));
+    fs::create_dir_all(dir).map_err(|e| TaskFileError {
+        path: dir.into(),
+        reason: e.to_string(),
+    })?;
+    let _lock = lock_writers(dir)?;
+    let (path, text) = prepare_ordinary(dir, task)?;
+    replace_task(&path, &text)?;
+    Ok(path)
+}
+
+/// Apply an edge change to both task files under one lock. The board is re-read after the
+/// lock is held, so a concurrent offer or status change cannot be overwritten by a stale view.
+pub fn write_dependency_edge(
+    dir: &Path,
+    blocked: &TaskId,
+    blocker: &TaskId,
+    add: bool,
+) -> Result<(), TaskFileError> {
+    let _lock = lock_writers(dir)?;
+    let outcome = load_tasks_dir(dir);
+    let mut board = outcome.board;
+    if add {
+        board
+            .add_dependency(blocked, blocker)
+            .map_err(|e| TaskFileError {
+                path: dir.into(),
+                reason: e.to_string(),
+            })?;
+    } else {
+        board.remove_dependency(blocked, blocker);
     }
-    let tmp = path.with_extension("md.tmp");
-    if let Err(e) = std::fs::write(&tmp, &text) {
-        return Err(fail(format!("写临时档失败：{e}"), tmp));
+    if let Some(cycle) = find_cycle(&board) {
+        return Err(TaskFileError {
+            path: dir.into(),
+            reason: format!("依赖成环：{}", cycle.join(" → ")),
+        });
     }
+    let tasks = [blocked, blocker]
+        .into_iter()
+        .filter_map(|id| board.get(id))
+        .collect::<Vec<_>>();
+    let writes = tasks
+        .into_iter()
+        .map(|task| prepare_dependency_update(dir, task))
+        .collect::<Result<Vec<_>, _>>()?;
+    for (path, text) in writes {
+        replace_task(&path, &text)?;
+    }
+    Ok(())
+}
+
+fn prepare_dependency_update(dir: &Path, task: &Task) -> Result<(PathBuf, String), TaskFileError> {
+    let path = dir.join(task_filename(&task.title, task.id.as_str()));
+    let bytes = fs::read_to_string(&path).map_err(|e| TaskFileError {
+        path: path.clone(),
+        reason: e.to_string(),
+    })?;
+    if !dispatch::marked(&bytes) {
+        return prepare_ordinary(dir, task);
+    }
+    reject_alias(dir, &path, &task.id)?;
+    let updated = dispatch::update_retired_dependencies(&path, task)?;
+    Ok((path, updated))
+}
+
+fn reject_alias(dir: &Path, path: &Path, id: &TaskId) -> Result<(), TaskFileError> {
+    let fail = |e: std::io::Error| TaskFileError {
+        path: dir.into(),
+        reason: e.to_string(),
+    };
+    for entry in fs::read_dir(dir).map_err(fail)? {
+        let other = entry.map_err(fail)?.path();
+        if other == path || other.extension().is_none_or(|e| e != "md") {
+            continue;
+        }
+        let bytes = fs::read_to_string(&other).map_err(fail)?;
+        if parse_task_file(&other, &bytes).is_ok_and(|t| &t.id == id) {
+            return Err(TaskFileError {
+                path: other,
+                reason: "同一任务 ID 对应多个路径，请复核".into(),
+            });
+        }
+    }
+    Ok(())
+}
+
+fn prepare_ordinary(dir: &Path, task: &Task) -> Result<(PathBuf, String), TaskFileError> {
+    let path = dir.join(task_filename(&task.title, task.id.as_str()));
+    reject_alias(dir, &path, &task.id)?;
+    match fs::read_to_string(&path) {
+        Ok(existing) => {
+            let previous = parse_task_file(&path, &existing)?;
+            if dispatch::marked(&existing)
+                || previous.id != task.id
+                || (previous.session_id.is_some() && previous.session_id != task.session_id)
+            {
+                return Err(TaskFileError {
+                    path,
+                    reason: "ordinary write would replace a task or its ownership".into(),
+                });
+            }
+        }
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+            return Err(TaskFileError {
+                path,
+                reason: e.to_string(),
+            });
+        }
+        _ => {}
+    }
+    Ok((path, render_task_file(task)?))
+}
+
+/// Delete a selected ordinary task under the same lock used to establish attribution.
+pub fn delete_unbound(path: &Path, id: &TaskId) -> Result<(), TaskFileError> {
+    let fail = |reason: String| TaskFileError {
+        path: path.into(),
+        reason,
+    };
+    let _lock = lock_writers(path.parent().ok_or_else(|| fail("任务缺少目录".into()))?)?;
+    let current = dispatch::read(path)?;
+    if &current.task.id != id || current.attribution.is_some() || current.task.session_id.is_some()
+    {
+        return Err(fail("任务身份已更改或带有派工归属，无法删除".into()));
+    }
+    fs::remove_file(path).map_err(|e| fail(e.to_string()))
+}
+
+fn lock_writers(dir: &Path) -> Result<fs::File, TaskFileError> {
+    let path = dir.join(".task-writers.lock");
+    let fail = |e: std::io::Error| TaskFileError {
+        path: path.clone(),
+        reason: e.to_string(),
+    };
+    let file = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(&path)
+        .map_err(fail)?;
+    file.lock().map_err(fail)?;
+    Ok(file)
+}
+
+fn replace_task(path: &Path, text: &str) -> Result<(), TaskFileError> {
+    let fail = |e: std::io::Error| TaskFileError {
+        path: path.to_owned(),
+        reason: e.to_string(),
+    };
+    let tmp = path.with_extension(format!("{}.tmp", uuid::Uuid::new_v4()));
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create_new(true);
     #[cfg(unix)]
     {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600));
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
     }
-    if let Err(e) = std::fs::rename(&tmp, &path) {
-        let _ = std::fs::remove_file(&tmp);
-        return Err(fail(format!("落盘失败：{e}"), path));
+    let mut file = options.open(&tmp).map_err(fail)?;
+    let result = file
+        .write_all(text.as_bytes())
+        .and_then(|()| file.sync_all())
+        .and_then(|()| fs::rename(&tmp, path));
+    if result.is_err() {
+        let _ = fs::remove_file(&tmp);
     }
-    Ok(path)
+    result.map_err(fail)
 }
 
 /// 扫目录下所有 `*.md` 任务文件，装进 [`TaskBoard`]（依赖边的双向补齐由

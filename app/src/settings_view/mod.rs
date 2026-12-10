@@ -30,6 +30,7 @@ use features_page::{FeaturesPageView, FeaturesSettingsPageEvent};
 use itertools::Itertools as _;
 use keybindings::KeybindingsView;
 use mcp_servers_page::MCPServersSettingsPageView;
+use environments_page::EnvironmentsPageView;
 use nav::{SettingsNavItem, SettingsUmbrella};
 use pathfinder_geometry::vector::Vector2F;
 use privacy_page::{PrivacyPageView, PrivacyPageViewEvent};
@@ -1017,6 +1018,7 @@ macro_rules! update_page {
             SettingsPageViewHandle::About(handle) => $ctx.update_view(handle, $update),
             SettingsPageViewHandle::Code(handle) => $ctx.update_view(handle, $update),
             SettingsPageViewHandle::MCPServers(handle) => $ctx.update_view(handle, $update),
+            SettingsPageViewHandle::Environments(handle) => $ctx.update_view(handle, $update),
             // PanelDrive removed - cloud feature not available in local version
         }
     };
@@ -1123,6 +1125,12 @@ impl SettingsView {
             me.handle_mcp_servers_page_event(event, ctx);
         });
 
+        // Environments page（页面本体早就存在，只是没注册进设置：见 `should_render_page`）。
+        let environments_page_handle = ctx.add_typed_action_view(EnvironmentsPageView::new);
+        ctx.subscribe_to_view(&environments_page_handle, |me, _, event, ctx| {
+            me.handle_environments_page_event(event, ctx);
+        });
+
         let font_family = Appearance::as_ref(ctx).ui_font_family();
         let search_editor = ctx.add_typed_action_view(|ctx| {
             let options = SingleLineEditorOptions {
@@ -1167,6 +1175,7 @@ impl SettingsView {
             SettingsPage::new(mcp_servers_page_handle),
             SettingsPage::new(privacy_page_handle),
             SettingsPage::new(about_page_handle),
+            SettingsPage::new(environments_page_handle),
         ]);
 
         // Build sidebar nav items. Removed account and cloud-related pages for Panel.
@@ -1182,6 +1191,7 @@ impl SettingsView {
             SettingsNavItem::Page(SettingsSection::Features),
             SettingsNavItem::Page(SettingsSection::Keybindings),
             SettingsNavItem::Page(SettingsSection::Privacy),
+            SettingsNavItem::Page(SettingsSection::CloudEnvironments),
             SettingsNavItem::Page(SettingsSection::About),
         ];
 
@@ -1596,6 +1606,22 @@ impl SettingsView {
         }
     }
 
+    fn handle_environments_page_event(
+        &mut self,
+        event: &SettingsPageEvent,
+        ctx: &mut ViewContext<Self>,
+    ) {
+        match event {
+            SettingsPageEvent::FocusModal => ctx.focus(&self.search_editor),
+            SettingsPageEvent::Pane(_)
+            | SettingsPageEvent::EnvironmentSetupModeSelectorToggled { .. }
+            | SettingsPageEvent::AgentAssistedEnvironmentModalToggled { .. } => {
+                // 与 panelify 同口径：这三个事件只在视图被塞进 pane 时才有人消费。
+                ctx.notify();
+            }
+        }
+    }
+
     fn handle_privacy_page_event(
         &mut self,
         event: &PrivacyPageViewEvent,
@@ -1739,9 +1765,11 @@ impl SettingsView {
         // For AI subpages, the backing page is the AI page. Check it exists.
         let page_section = section.parent_page_section();
         if self.settings_page(page_section).is_none() {
+            // 不静默 return：调用方（菜单项/URI/右键）点了却没任何页面，是「菜单里
+            // 存在但点不开」的唯一现场证据。说清是哪个 section 没注册。
+            log::warn!("打开设置页被拒：section {section:?}（载体页 {page_section:?}）未注册进 settings_pages");
             return;
         }
-        let previous_section = self.current_settings_page;
 
         ctx.enable_key_bindings_dispatching();
 
@@ -1760,7 +1788,6 @@ impl SettingsView {
             self.clear_search_query(ctx);
         }
         self.current_settings_page = section;
-        if previous_section != section && section == SettingsSection::CloudEnvironments {}
 
         // When navigating to a subpage, update the backing page's active subpage mode
         // and auto-expand the umbrella containing it.
@@ -1829,6 +1856,7 @@ impl SettingsView {
             SettingsPageViewHandle::AI(v) => v.as_ref(app).should_render(app),
             SettingsPageViewHandle::MCPServers(v) => v.as_ref(app).should_render(app),
             SettingsPageViewHandle::Code(v) => v.as_ref(app).should_render(app),
+            SettingsPageViewHandle::Environments(v) => v.as_ref(app).should_render(app),
             // PanelDrive removed - cloud feature not available in local version
         }
     }

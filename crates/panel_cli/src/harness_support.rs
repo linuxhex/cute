@@ -71,6 +71,10 @@ pub enum TaskStatus {
 
 #[derive(Debug, Clone, Args)]
 pub struct FinishTaskArgs {
+    /// Dispatch receipt to acknowledge for a local Panel handoff.
+    #[arg(long)]
+    pub dispatch_id: Option<uuid::Uuid>,
+
     /// Whether the task succeeded or failed.
     #[arg(long)]
     pub status: TaskStatus,

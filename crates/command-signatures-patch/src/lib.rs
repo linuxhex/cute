@@ -53,8 +53,8 @@ pub fn commands() -> Vec<Signature> {
         .collect()
 }
 
-#[cfg(test)]
-mod tests {
+#[cfg(all(test, feature = "embed-signatures"))]
+mod embedded_signature_tests {
     use std::collections::HashSet;
 
     use itertools::Itertools;
@@ -156,6 +156,11 @@ mod tests {
             signature_by_name(name).unwrap_or_else(|| panic!("{} failed to deserialize", name));
         }
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
 
     /// Ensures no unquoted '\n' can be found.
     fn has_unsafe_newlines(str: &str) -> bool {

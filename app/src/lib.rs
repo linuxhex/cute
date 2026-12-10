@@ -531,6 +531,15 @@ pub fn run() -> Result<()> {
                 return panel_cli::completions::generate_to_stdout(*shell);
             }
             panel_cli::Command::CommandLine(cmd) => {
+                #[cfg(all(feature = "task_handoff", not(target_family = "wasm")))]
+                if let Some(result) =
+                    ai::blocklist::orchestration_events::task_handoff::local_finish::cli(
+                        cmd,
+                        args.output_format(),
+                    )
+                {
+                    return result;
+                }
                 let (is_sandboxed, computer_use_override) = match cmd.as_ref() {
                     panel_cli::CliCommand::Agent(panel_cli::agent::AgentCommand::Run(run_args)) => (
                         run_args.sandboxed,
@@ -2540,6 +2549,28 @@ pub mod gui_drive_probe {
         }
     }
 
+    /// Drive the existing window's display and launch binding paths separately.
+    #[doc(hidden)]
+    pub fn probe_sidebar_binding_inheritance(
+        ctx: &mut AppContext,
+        terminal_view_id: EntityId,
+    ) -> bool {
+        use crate::ai::agent_group::bindings::SessionRoleModel;
+        use panelui::SingletonEntity;
+        SessionRoleModel::handle(ctx).update(ctx, |model, _| {
+            model.record_display_binding(terminal_view_id, "验收群@proj".to_owned());
+            let display_only = model.inheritable_role_for(terminal_view_id).is_none();
+            model.record(terminal_view_id, Some("验收角色U10x".to_owned()));
+            model.record_display_binding(terminal_view_id, "claude::座位角色".to_owned());
+            let inherited = model.inheritable_role_for(terminal_view_id);
+            let display = model.role_for(terminal_view_id);
+            model.unbind(terminal_view_id);
+            display_only
+                && inherited.as_deref() == Some("验收角色U10x")
+                && display.as_deref() == Some("claude::座位角色")
+        })
+    }
+
     /// headless 驱动（U10 S17）：某面板的详情徽标文案（与竖排详情同一判读函数）。
     #[doc(hidden)]
     pub fn probe_session_role_badge(
@@ -3330,6 +3361,14 @@ pub mod gui_drive_probe {
         }
     }
 
+    #[cfg(feature = "gui_drive")]
+    #[doc(hidden)]
+    pub fn fill_task_form(ctx: &mut AppContext, window_id: WindowId, title: &str, detail: &str) -> Option<()> {
+        let lp = left_panel_view(ctx, window_id)?;
+        lp.update(ctx, |lp, ctx| lp.probe_fill_task_form(title, detail, ctx));
+        Some(())
+    }
+
     /// headless 驱动（U9）：任务标题 → dispatch_create 落进真选中群，返回 `id path`。
     /// 与 UI「＋建任务」提交同一条写路径（Task::new 校验 + dispatch_create），
     /// 验收腿借此证明按钮背后确实有能写的通道，而不是只画了个控件。
@@ -3495,22 +3534,45 @@ pub mod gui_drive_probe {
         Ok(format!("{agent_key} in {group_id}"))
     }
 
-    /// headless 驱动：U8 真生产者入口——按会话事件语义回写任务档，
-    /// 返回动作列表（空 = 无匹配、零写入）。from 与订阅侧同法：completed 收进行中。
+    /// Drive ordinary CLI lifecycle notifications through the session model in the GUI fixture.
     #[doc(hidden)]
-    pub fn handle_session_event_probe(agent_key: &str, status: &str) -> Vec<String> {
-        let (next, from) = match status {
-            "in_progress" => (
-                panel_agent_group::TaskStatus::InProgress,
-                panel_agent_group::TaskStatus::Pending,
-            ),
-            "completed" => (
-                panel_agent_group::TaskStatus::Completed,
-                panel_agent_group::TaskStatus::InProgress,
-            ),
-            _ => return Vec::new(),
-        };
-        crate::ai::agent_group::handle_session_event(agent_key, next, Some(from))
+    #[cfg(feature = "gui_drive")]
+    pub fn drive_task_unrelated_session(
+        ctx: &mut AppContext,
+        window_id: WindowId,
+        session_id: &str,
+    ) -> Option<()> {
+        use crate::terminal::cli_agent_sessions::event::{CLIAgentEvent, CLIAgentEventType};
+        use crate::terminal::cli_agent_sessions::CLIAgentSessionsModel;
+        let view = seed_probe_session_full(ctx, window_id, "Claude", false, Some(session_id))?;
+        let model: panelui::ModelHandle<CLIAgentSessionsModel> =
+            ctx.models_of_type().into_iter().next()?;
+        for event in [
+            CLIAgentEventType::PromptSubmit,
+            CLIAgentEventType::IdlePrompt,
+            CLIAgentEventType::Stop,
+            CLIAgentEventType::Stop,
+        ] {
+            model.update(ctx, |m, cx| {
+                m.update_from_event(
+                    view,
+                    &CLIAgentEvent {
+                        v: 1,
+                        agent: crate::terminal::CLIAgent::Claude,
+                        event,
+                        session_id: Some(session_id.to_owned()),
+                        cwd: None,
+                        project: None,
+                        payload: Default::default(),
+                    },
+                    cx,
+                );
+            });
+            ctx.force_drain_effects_for_probe();
+        }
+        model.update(ctx, |m, cx| m.remove_session(view, cx));
+        ctx.force_drain_effects_for_probe();
+        Some(())
     }
 
     /// headless 驱动探测：Workspace 侧弹层状态——＋菜单/行菜单锚点坐标、建群表单开合、
@@ -3618,9 +3680,13 @@ pub mod gui_drive_probe {
                 .map(|image| image.bounds)
                 .chain(layer.icons.iter().map(|icon| icon.bounds))
             {
-                let (ix, iy) = (b.origin().x(), b.origin().y());
-                let (iw, ih) = (b.size().x(), b.size().y());
-                if ix >= x0 && iy >= y0 && ix + iw <= x1 && iy + ih <= y1 {
+                // Cover-sized images extend past the cell, but only the clipped portion is drawn.
+                let Some(visible) = layer.clip_bounds.map_or(Some(b), |clip| b.intersection(clip)) else {
+                    continue;
+                };
+                let (ix, iy) = (visible.origin().x(), visible.origin().y());
+                let (iw, ih) = (visible.size().x(), visible.size().y());
+                if iw > 0. && ih > 0. && ix >= x0 && iy >= y0 && ix + iw <= x1 && iy + ih <= y1 {
                     count += 1;
                 }
             }
@@ -4179,6 +4245,264 @@ pub mod gui_drive_probe {
         let pg = ws.read(ctx, |w, _| w.active_tab_pane_group().clone());
         let view = pg.read(ctx, |pg, cx| pg.visible_terminal_views(cx).into_iter().next())?;
         Some(view)
+    }
+
+    #[cfg(all(feature = "gui_drive", feature = "task_handoff"))]
+    pub fn seed_task_receiver(
+        ctx: &mut AppContext,
+        window: WindowId,
+        token: &str,
+        parent: Option<crate::ai::agent::conversation::AIConversationId>,
+    ) -> Option<crate::ai::agent::conversation::AIConversationId> {
+        use crate::ai::blocklist::BlocklistAIHistoryModel;
+        use panelui::SingletonEntity;
+        let view = active_terminal_view(ctx, window)?;
+        BlocklistAIHistoryModel::handle(ctx).update(ctx, |history, cx| {
+            let id = history.start_new_conversation(view.id(), false, false, false, cx);
+            if let Some(parent) = parent {
+                history.set_parent_for_conversation(id, parent);
+            }
+            history
+                .set_server_conversation_token_for_conversation(id, token.into())
+                .then_some(id)
+        })
+    }
+
+    #[cfg(all(feature = "gui_drive", feature = "task_handoff"))]
+    pub fn select_task_receiver(
+        ctx: &mut AppContext,
+        window: WindowId,
+        id: crate::ai::agent::conversation::AIConversationId,
+        replay: bool,
+    ) -> Option<()> {
+        let view = active_terminal_view(ctx, window)?;
+        use crate::ai::blocklist::agent_view::AgentViewEntryOrigin;
+        let origin = if replay {
+            AgentViewEntryOrigin::RestoreExistingConversation
+        } else {
+            AgentViewEntryOrigin::ConversationSelector
+        };
+        view.update(ctx, |v, cx| {
+            v.enter_agent_view_for_conversation(None, origin, id, cx)
+        });
+        ctx.force_drain_effects_for_probe();
+        (view.read(ctx, |v, cx| v.active_conversation_id(cx)) == Some(id)).then_some(())
+    }
+
+    /// Isolated stand-in for a host-owned child callback. Only the driver seeds runs.
+    #[cfg(all(feature = "gui_drive", feature = "task_handoff"))]
+    pub struct ProbeFinishOrigin(
+        crate::ai::blocklist::orchestration_events::task_handoff::HostTaskRun,
+    );
+
+    #[cfg(all(feature = "gui_drive", feature = "task_handoff"))]
+    pub fn seed_finish_origin(
+        ctx: &mut AppContext,
+        window: WindowId,
+        conversation: crate::ai::agent::conversation::AIConversationId,
+    ) -> Option<ProbeFinishOrigin> {
+        use crate::ai::blocklist::{
+            orchestration_events::task_handoff::HostTaskRun, BlocklistAIHistoryModel,
+        };
+        use panelui::SingletonEntity;
+        let view = active_terminal_view(ctx, window)?;
+        let run = uuid::Uuid::new_v4().to_string().parse().ok()?;
+        BlocklistAIHistoryModel::handle(ctx).update(ctx, |history, _| {
+            history.conversation_mut(&conversation)?.set_task_id(run);
+            Some(())
+        })?;
+        let controller = view.read(ctx, |v, _| v.ai_controller().clone());
+        controller.update(ctx, |c, cx| c.set_ambient_agent_task_id(Some(run), cx));
+        view.read(ctx, |v, cx| HostTaskRun::capture(v, cx))
+            .map(ProbeFinishOrigin)
+    }
+
+    #[cfg(all(feature = "gui_drive", feature = "task_handoff", unix))]
+    pub fn start_pty_finish_probe(
+        ctx: &mut AppContext,
+        window: WindowId,
+        source: crate::ai::agent::conversation::AIConversationId,
+    ) -> anyhow::Result<()> {
+        use crate::ai::{agent::StartAgentExecutionMode, blocklist::StartAgentRequest};
+        let view = active_terminal_view(ctx, window)
+            .ok_or_else(|| anyhow::anyhow!("missing source terminal"))?;
+        anyhow::ensure!(
+            view.as_ref(ctx).active_session_shell_type(ctx).is_some(),
+            "source shell has not bootstrapped"
+        );
+        view.update(ctx, |_, cx| {
+            cx.emit(crate::terminal::Event::StartAgentConversation(
+                StartAgentRequest {
+                    id: Default::default(),
+                    name: "runtime-accept".into(),
+                    prompt: "local-finish-probe".into(),
+                    execution_mode: StartAgentExecutionMode::Local {
+                        harness_type: Some("qoder".into()),
+                        model_id: None,
+                        role_name: None,
+                    },
+                    lifecycle_subscription: None,
+                    parent_conversation_id: source,
+                    parent_run_id: None,
+                },
+            ))
+        });
+        Ok(())
+    }
+
+    #[cfg(all(feature = "gui_drive", feature = "task_handoff", unix))]
+    pub fn reveal_pty_finish_child(
+        ctx: &mut AppContext,
+        window: WindowId,
+        token: &str,
+    ) -> Option<crate::ai::agent::conversation::AIConversationId> {
+        use crate::ai::blocklist::BlocklistAIHistoryModel;
+        use panelui::SingletonEntity;
+        let conversation =
+            BlocklistAIHistoryModel::as_ref(ctx).conversation_id_for_agent_id(token)?;
+        let parent = active_terminal_view(ctx, window)?;
+        parent.update(ctx, |_, cx| {
+            cx.emit(crate::terminal::Event::SwapPaneToConversation {
+                conversation_id: conversation,
+            })
+        });
+        ctx.force_drain_effects_for_probe();
+        Some(conversation)
+    }
+
+    #[cfg(all(feature = "gui_drive", feature = "task_handoff", unix))]
+    pub fn prepare_probe_finish_child(
+        ctx: &mut AppContext,
+        window: WindowId,
+        conversation: crate::ai::agent::conversation::AIConversationId,
+    ) -> Result<std::collections::HashMap<std::ffi::OsString, std::ffi::OsString>, String> {
+        use crate::ai::blocklist::{
+            orchestration_events::OrchestrationEventService, BlocklistAIHistoryModel,
+        };
+        use crate::pane_group::pane::local_harness_launch::prepare_local_harness_child_launch;
+        use crate::server::server_api::ServerApiProvider;
+        use panelui::SingletonEntity;
+        let view = active_terminal_view(ctx, window).ok_or("missing terminal")?;
+        let launch = futures::executor::block_on(prepare_local_harness_child_launch(
+            "controlled local CLI exercise".into(),
+            "qoder".into(),
+            None,
+            None,
+            None,
+            None,
+            Some(crate::terminal::shell::ShellType::Zsh),
+            None,
+            ServerApiProvider::as_ref(ctx).get_ai_client(),
+        ))?;
+        let run = launch.task_id;
+        println!(
+            "prepared local child: conversation={conversation} run={run} command={}",
+            launch.command
+        );
+        BlocklistAIHistoryModel::handle(ctx).update(ctx, |history, cx| {
+            history.assign_run_id_for_conversation(
+                conversation,
+                launch.run_id,
+                Some(run),
+                view.id(),
+                cx,
+            );
+        });
+        view.as_ref(ctx)
+            .ai_controller()
+            .clone()
+            .update(ctx, |c, cx| c.set_ambient_agent_task_id(Some(run), cx));
+        OrchestrationEventService::handle(ctx).update(ctx, |service, cx| {
+            service.register_finish_channel(launch.finish_channel, &view, conversation, run, cx);
+        });
+        Ok(launch.env_vars)
+    }
+
+    #[cfg(all(feature = "gui_drive", feature = "task_handoff"))]
+    pub fn probe_finish_receipt(
+        ctx: &mut AppContext,
+        origin: Option<&ProbeFinishOrigin>,
+        task: &panel_agent_group::TaskId,
+        attempt: uuid::Uuid,
+        status: panel_cli::harness_support::TaskStatus,
+    ) -> Result<bool, String> {
+        use crate::ai::blocklist::orchestration_events::OrchestrationEventService;
+        use panelui::SingletonEntity;
+        OrchestrationEventService::handle(ctx).update(ctx, |service, cx| {
+            service.finish_accepted_task(origin.map(|o| &o.0), task, attempt, status, cx)
+        })
+    }
+
+    #[cfg(all(feature = "gui_drive", feature = "task_handoff"))]
+    pub fn probe_local_finish_client(ctx: &AppContext) -> Result<(), String> {
+        use crate::server::server_api::ServerApiProvider;
+        use futures::FutureExt;
+        use panelui::SingletonEntity;
+        ServerApiProvider::as_ref(ctx)
+            .get_harness_support_client()
+            .finish_task(true, "isolated driver finish")
+            .now_or_never()
+            .ok_or("local finish did not return synchronously")?
+            .map_err(|e| e.to_string())
+    }
+
+    #[cfg(all(feature = "gui_drive", feature = "task_handoff"))]
+    pub fn probe_handoff_body(
+        ctx: &AppContext,
+        target: crate::ai::agent::conversation::AIConversationId,
+        title: &str,
+    ) -> Option<String> {
+        use crate::ai::blocklist::orchestration_events::OrchestrationEventService;
+        use panelui::SingletonEntity;
+        OrchestrationEventService::as_ref(ctx)
+            .probe_message_body(target, title)
+            .map(str::to_owned)
+    }
+
+    #[cfg(all(feature = "gui_drive", feature = "task_handoff"))]
+    pub fn exhaust_offer_delivery(
+        ctx: &mut AppContext,
+        target: crate::ai::agent::conversation::AIConversationId,
+    ) -> bool {
+        use crate::ai::blocklist::orchestration_events::OrchestrationEventService;
+        use panelui::SingletonEntity;
+        OrchestrationEventService::handle(ctx).update(ctx, |service, cx| {
+            for _ in 0..3 {
+                if service.drain_events_for_request(target, cx).is_none() {
+                    return false;
+                }
+                service.requeue_awaiting_events(target, cx);
+            }
+            true
+        })
+    }
+
+    #[cfg(all(feature = "gui_drive", feature = "task_handoff"))]
+    pub fn stale_offer_action(
+        ctx: &mut AppContext,
+        window: WindowId,
+        task: &panel_agent_group::TaskId,
+        target: crate::ai::agent::conversation::AIConversationId,
+    ) -> Option<uuid::Uuid> {
+        use crate::ai::blocklist::orchestration_events::OrchestrationEventService;
+        use panelui::SingletonEntity;
+        let view = active_terminal_view(ctx, window)?;
+        let action = OrchestrationEventService::as_ref(ctx)
+            .offers_for(target, view.id())
+            .find(|(t, _, _)| t.id == *task)
+            .map(|(_, attempt, message)| {
+                (
+                    attempt,
+                    crate::terminal::view::TerminalAction::AcceptTaskOffer(
+                        task.clone(),
+                        attempt,
+                        message.to_owned(),
+                    ),
+                )
+            })?;
+        ctx.dispatch_typed_action_for_view(window, view.id(), &action.1);
+        ctx.force_drain_effects_for_probe();
+        Some(action.0)
     }
 
     /// 验收腿2/3：把一条合成 CLI agent 会话按**真实终端视图 id** 装进

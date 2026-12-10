@@ -16,21 +16,26 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use panel_agent_group::contract::{
-    AgentId, Group, GroupId, Membership, NewRole, ROLE_COLORS, Role, RoleColor, RoleId,
-    Task, TaskBoard, TaskId, TaskStatus, color_for_identity, identity_key,
+    AgentId, GROUP_MESSAGE_MAX, Group, GroupId, GroupMatch, GroupMessage, Membership, NewRole,
+    ROLE_COLORS, Role, RoleColor, RoleId, THREAD_MESSAGE_CAP, Task, TaskBoard, TaskId, TaskStatus,
+    canonical_cwd, color_for_identity, group_for, identity_key,
 };
 use panel_agent_group::error::ContractError;
 use panel_agent_group::groups_file::{
     group_filename, load_groups_dir, parse_group_file, render_group_file, slugify as group_slugify,
     write_group_file,
 };
+use panel_agent_group::messages_file::{
+    append_message, is_thread_name_safe, list_threads, load_thread, render_message_line,
+    thread_filename, thread_path,
+};
 use panel_agent_group::persona::{
     ChildLaunchKind, ChildRoleDecision, Persona, PersonaChannel, apply, decide_child_role,
     persona_body, resolve_agent_addresses,
 };
 use panel_agent_group::roles_file::{
-    load_roles_dir, palette_names, parse_role_file, render_role_file, role_filename, slugify,
-    write_role_file,
+    ID_SHORT, is_legacy_truncated_id, load_roles_dir, palette_names, parse_role_file,
+    render_role_file, role_filename, slugify, write_role_file,
 };
 use panel_agent_group::storage::{ArchiveRoot, Load, Store};
 use panel_agent_group::tasks_file::{
@@ -94,9 +99,23 @@ fn agent(id: &str) -> AgentId {
 fn main() {
     let mut argv = std::env::args().skip(1);
     let Some(target) = argv.next() else {
-        eprintln!("用法：caps_check <一个空目录>");
+        eprintln!("用法：caps_check <一个空目录>          # 跑闸口（只在空目录里造数据）");
+        eprintln!("      caps_check --probe <已有载体目录>  # 只读体检存量数据，不计入闸口");
         std::process::exit(2);
     };
+    // `--probe`：给**已有**载体目录做只读体检。为什么需要它——闸口段只能在空目录里造数，
+    // 于是「实盘存量档能不能被现口径读回来」这件事没有命令能回答，只能靠人肉 cat + 读源码。
+    // 存量能不能读正是「谁是真相」收口的前置条件（收口方向取决于要搬多少数据），
+    // 所以这里补一个绝不写盘的观测口：只 `load_*` / `thread_path`，
+    // **刻意不调用 `load_thread`**（它遇坏行会写 `.corrupt-<ts>` 备份，那是写操作）。
+    if target == "--probe" {
+        let Some(dir) = argv.next() else {
+            eprintln!("用法：caps_check --probe <已有载体目录>");
+            std::process::exit(2);
+        };
+        probe_existing(&PathBuf::from(dir));
+        return;
+    }
     let target = PathBuf::from(target);
     if target.exists()
         && std::fs::read_dir(&target)
@@ -156,7 +175,7 @@ fn main() {
         persona: "你是代码审查者".into(),
         model: None,
         color: RoleColor::Cyan,
-        magpie_route: None,  // HEAD 加字段时漏改本 bin，这里补齐（无路由=跟随默认）
+        magpie_route: None, // HEAD 加字段时漏改本 bin，这里补齐（无路由=跟随默认）
         builtin: false,
     });
     r.check(
@@ -171,7 +190,7 @@ fn main() {
         persona: "x".into(),
         model: None,
         color: RoleColor::Red,
-        magpie_route: None,  // HEAD 加字段时漏改本 bin，这里补齐（无路由=跟随默认）
+        magpie_route: None, // HEAD 加字段时漏改本 bin，这里补齐（无路由=跟随默认）
         builtin: false,
     });
     r.check_rejected("角色名 81 字拒", too_long);
@@ -182,7 +201,7 @@ fn main() {
         persona: "p".repeat(8_001),
         model: None,
         color: RoleColor::Red,
-        magpie_route: None,  // HEAD 加字段时漏改本 bin，这里补齐（无路由=跟随默认）
+        magpie_route: None, // HEAD 加字段时漏改本 bin，这里补齐（无路由=跟随默认）
         builtin: false,
     });
     r.check_rejected("人设正文 8001 字拒", persona_over);
@@ -193,7 +212,7 @@ fn main() {
         persona: "x".into(),
         model: None,
         color: RoleColor::Red,
-        magpie_route: None,  // HEAD 加字段时漏改本 bin，这里补齐（无路由=跟随默认）
+        magpie_route: None, // HEAD 加字段时漏改本 bin，这里补齐（无路由=跟随默认）
         builtin: false,
     });
     r.check_rejected("空白角色名拒", empty_name);
@@ -227,7 +246,7 @@ fn main() {
         persona: "x".into(),
         model: Some("m".repeat(121)),
         color: RoleColor::Red,
-        magpie_route: None,  // HEAD 加字段时漏改本 bin，这里补齐（无路由=跟随默认）
+        magpie_route: None, // HEAD 加字段时漏改本 bin，这里补齐（无路由=跟随默认）
         builtin: false,
     });
     r.check_rejected("模型名 121 字拒（create 侧）", model_over);
@@ -809,7 +828,7 @@ fn main() {
         persona: "你是代码审查者。".into(),
         model: None,
         color: RoleColor::Cyan,
-        magpie_route: None,  // HEAD 加字段时漏改本 bin，这里补齐（无路由=跟随默认）
+        magpie_route: None, // HEAD 加字段时漏改本 bin，这里补齐（无路由=跟随默认）
         builtin: false,
     })
     .expect("构造角色应成功");
@@ -1183,7 +1202,7 @@ fn main() {
         persona: "你是严格的代码评审员。".into(),
         model: Some("gpt-5".into()),
         color: RoleColor::Blue,
-        magpie_route: None,  // HEAD 加字段时漏改本 bin，这里补齐（无路由=跟随默认）
+        magpie_route: None, // HEAD 加字段时漏改本 bin，这里补齐（无路由=跟随默认）
         builtin: true,
     })
     .expect("建角色应成功");
@@ -1224,15 +1243,775 @@ fn main() {
         "换行角色名竟然写出来了",
     );
 
+    // --- 21. 群的归属判据：realpath 后的 cwd + 成员表，歧义不许静默选第一个 ------
+    // 旧运行时用「反扫成员表 `.find(|g| g.members … )`」定归属：一个 agent 同属两群时，
+    // 只有读盘序第一个群拿到路由权，第二个群的接力**永久失败**。运行时侧已改调
+    // `group_for`（位置：`app/src/ai/blocklist/orchestration_events.rs` 里
+    // `strip_handoff_and_validate` 取 `source_group` 那一段；caps 是本 crate 内的工具，
+    // 读不到 app 源码，所以这里钉的是它所依赖的四条判据本身）。
+    // 触发这次修正的是真实数据：`前端小组`(claude,qoder,trae) 与 `单人组`(qoder) 共含
+    // `qoder`，两群 cwd 分别写成 `…/Study/Panel` 与 `…/Study/panel`——APFS 大小写不敏感，
+    // `stat -f "%i"` 确认同一个 inode。字符串判等给出「两个群」，realpath 判定给出
+    // 「一个目录上的歧义」，后者才是可以显式报错的东西。
+    let own_root = target.join("own");
+    let own_a = own_root.join("a");
+    let own_b = own_root.join("b");
+    std::fs::create_dir_all(&own_a).expect("建归属目录 a 应成功");
+    std::fs::create_dir_all(&own_b).expect("建归属目录 b 应成功");
+    let a_plain = own_a.display().to_string();
+    let b_plain = own_b.display().to_string();
+    // 同一个目录的四种拼写：原文、尾斜杠、`./`、`.`。
+    let a_spellings = [
+        a_plain.clone(),
+        format!("{a_plain}/"),
+        format!("{}/./a", own_root.display()),
+        format!("{a_plain}/."),
+    ];
+    let a_canon = canonical_cwd(&a_plain);
+    r.check(
+        "canonical_cwd：同一目录的多种拼写归一到同一个值（尾斜杠 / ./ / 尾 .）",
+        a_spellings.iter().all(|s| canonical_cwd(s) == a_canon) && a_spellings.len() == 4,
+        format!("{a_canon:?} vs {a_spellings:?}"),
+    );
+    r.check(
+        "canonical_cwd：路径不存在时退回「去尾斜杠的原串」，不 panic 也不清空",
+        canonical_cwd("/definitely/not/here/") == "/definitely/not/here"
+            && canonical_cwd("   ").is_empty(),
+        format!(
+            "{:?} / {:?}",
+            canonical_cwd("/definitely/not/here/"),
+            canonical_cwd("   ")
+        ),
+    );
+    // 符号链接：两条**字符串不同、目录相同**的路径。这就是 Panel/panel 那对值的等价物，
+    // 区别是它可以跨平台造出来。
+    #[cfg(unix)]
+    let link_ok = {
+        let link = own_root.join("link");
+        let _ = std::fs::remove_file(&link);
+        std::os::unix::fs::symlink(&own_a, &link).is_ok()
+            && canonical_cwd(&link.display().to_string()) == a_canon
+    };
+    #[cfg(not(unix))]
+    let link_ok = true;
+    r.check(
+        "canonical_cwd：换名不换目录（symlink 与目标归一到同一值 → 同目录是可判定事实）",
+        link_ok,
+        "symlink 归一后与目标不同，归属判据会把它当成另一个目录",
+    );
+
+    let qoder = agent("qoder");
+    let mut g_front = Group::new("前端小组", &a_plain).expect("建群应成功");
+    g_front.add_member(agent("claude")).expect("加成员应成功");
+    g_front.add_member(qoder.clone()).expect("加成员应成功");
+    let mut g_solo = Group::new("单人组", &a_spellings[2]).expect("建群应成功");
+    g_solo.add_member(qoder.clone()).expect("加成员应成功");
+    let mut g_back = Group::new("后端小组", &b_plain).expect("建群应成功");
+    g_back.add_member(qoder.clone()).expect("加成员应成功");
+
+    // ① 同目录两群 → 必须是 Ambiguous，且把两个群名都列出来。
+    let both = group_for([&g_front, &g_solo], qoder.as_str(), Some(&a_plain));
+    r.check(
+        "一个 agent 在同目录的两个群里 → 归属是 Ambiguous，不是「读盘序第一个」",
+        matches!(&both, GroupMatch::Ambiguous(v) if v.len() == 2)
+            && both.names().contains(&"前端小组")
+            && both.names().contains(&"单人组")
+            && both.clone().found().is_none(),
+        format!("{both:?}"),
+    );
+    // ② 调过来的顺序也必须一样是 Ambiguous（`Found` 分支的顺序无关性见 ③）。
+    let both_rev = group_for([&g_solo, &g_front], qoder.as_str(), Some(&a_plain));
+    r.check(
+        "歧义判定与群在数组里的顺序无关（换成 [单人组, 前端小组] 仍报歧义）",
+        matches!(&both_rev, GroupMatch::Ambiguous(v) if v.len() == 2),
+        format!("{both_rev:?}"),
+    );
+    // ③ 两群含同一 agent 但各占一个目录 → cwd 唯一命中，且**与数组顺序无关**。
+    let by_dir = group_for([&g_back, &g_front], qoder.as_str(), Some(&a_plain));
+    let by_dir_rev = group_for([&g_front, &g_back], qoder.as_str(), Some(&a_plain));
+    r.check(
+        "跨目录时用 cwd 定归属：两种数组顺序都命中同一个群（证明不是取第一个）",
+        by_dir.clone().found().is_some_and(|g| g.id == g_front.id)
+            && by_dir_rev
+                .clone()
+                .found()
+                .is_some_and(|g| g.id == g_front.id),
+        format!("{by_dir:?} / {by_dir_rev:?}"),
+    );
+    // ④ 拿不到会话目录时退回成员表，但**歧义照旧要报**（不许退化成挑第一个）。
+    let no_cwd = group_for([&g_front, &g_back], qoder.as_str(), None);
+    r.check(
+        "cwd 缺失（None）时退回成员表：多群命中仍然 Ambiguous",
+        matches!(&no_cwd, GroupMatch::Ambiguous(v) if v.len() == 2),
+        format!("{no_cwd:?}"),
+    );
+    // ⑤ 给了目录但没一个群占它 → 退回成员表。这是**有意**的放宽：若严格按
+    //    「目录不符即无群」判，`strip_handoff_and_validate` 会走「非群会话」分支
+    //    把同群闸整个跳过，那是拿归属修正在换一条更松的闸。唯一成员命中要给 Found。
+    let stray = group_for([&g_front], qoder.as_str(), Some("/no/such/group/dir"));
+    r.check(
+        "会话目录谁都不占时退回成员表判定（唯一命中给 Found，绝不因此旁挂同群闸）",
+        stray.clone().found().is_some_and(|g| g.id == g_front.id),
+        format!("{stray:?}"),
+    );
+    r.check(
+        "agent 不在任何群里 → None（不给一个「看起来像」的群）",
+        group_for([&g_front, &g_solo, &g_back], "agent-nobody", Some(&a_plain)) == GroupMatch::None,
+        "未命中竟然也返回了群",
+    );
+    r.check(
+        "Group::owns_cwd 与 group_for 用同一个归一函数（判据不会两处各写一份）",
+        g_front.owns_cwd(&a_spellings[1]) && !g_front.owns_cwd(&b_plain),
+        "owns_cwd 的归一口径与 group_for 不一致",
+    );
+
+    // --- 22. 群消息载体：`threads/<thread_id>.jsonl` 的追加日志语义 --------------
+    // 这一节钉的是「第二批 UI 消费前载体必须先自证」的四件事：档名只从主键来
+    // （改名不孤史）、坏行判坏且备份、上限拒写不丢历史、未知字段容忍不锁死线程。
+    // 消费者（UI/运行时）本轮刻意不接：**没有消费者的载体是死层**，所以这里必须由
+    // caps 当真读写一遍（位置：`crates/panel_agent_group/src/messages_file.rs`）。
+    let th_dir = target.join("threads");
+    let mut th_group = Group::new("前端小组", "/repo/fe").expect("建消息测试群应成功");
+    th_group.add_member(agent("claude")).expect("加成员应成功");
+    let th_dir_absent = target.join("threads_absent");
+    let absent = load_thread(&th_dir_absent, &th_group);
+    r.check(
+        "线程目录不存在 = 空结果而不是错误（群里还没说过话是正常态）",
+        absent.messages.is_empty() && absent.errors.is_empty() && absent.backup.is_none(),
+        absent.summary(),
+    );
+    // 档名只从主键来：群名、群目录都不参与，因此改名之后路径不变。
+    let before_rename = thread_path(&th_dir, &th_group).expect("档路径应合法");
+    let renamed = {
+        let mut g = th_group.clone();
+        g.rename("前端小组-改").expect("群改名应成功");
+        thread_path(&th_dir, &g).expect("改名后档路径仍应合法")
+    };
+    r.check(
+        "档名 = thread_id（= 群主键），群改名后历史仍挂在同一档上（换名不孤史）",
+        thread_filename(th_group.thread_id().as_str()) == format!("{}.jsonl", th_group.id)
+            && before_rename == renamed
+            && !before_rename
+                .file_name()
+                .map(|n| n.to_string_lossy().contains("前端"))
+                .unwrap_or(true),
+        format!("{} vs {}", before_rename.display(), renamed.display()),
+    );
+    let unsafe_id = {
+        let mut g = th_group.clone();
+        g.id = GroupId::build("../../escape").expect("id 构造本身应通过（身份层不拦路径字符）");
+        g
+    };
+    let escaped = thread_path(&th_dir, &unsafe_id);
+    r.check(
+        "群主键含 `..`/`/` 时 thread_path 返回 Err（不给调用方可用的越界路径）",
+        escaped.is_err()
+            && escaped
+                .as_ref()
+                .err()
+                .is_some_and(|e| !e.reason.is_empty() && e.reason.contains("档名")),
+        format!("{escaped:?}"),
+    );
+    // 判据本身的边界要单钉：`is_thread_name_safe` 只保证**档名安全**（拦 `/`、`..`、
+    // 空段、超长），不承担身份合法性——身份仍由 `GroupId` 自己管（见其文档）。
+    r.check(
+        "is_thread_name_safe 拦住目录分隔符 / 空段 / 首字符非字母数字 / 超长，放行 id 形态",
+        !is_thread_name_safe("../x")
+            && !is_thread_name_safe("a/b")
+            && !is_thread_name_safe("-lead")
+            && !is_thread_name_safe("")
+            && !is_thread_name_safe(&"a".repeat(panel_agent_group::contract::ID_MAX + 1))
+            && is_thread_name_safe(th_group.id.as_str())
+            && is_thread_name_safe("grp-0001_x"),
+        format!("真实群 id={}", th_group.id),
+    );
+
+    let m1 = GroupMessage::new(
+        th_group.thread_id().clone(),
+        agent("claude"),
+        Some("前端开发".into()),
+        "先看契约，再动 UI。",
+    )
+    .expect("第一条消息应合法");
+    let p1 = append_message(&th_dir, &th_group, &m1);
+    let m2 = GroupMessage::new(
+        th_group.thread_id().clone(),
+        agent("qoder"),
+        None,
+        "第一行\n第二行\n第三行",
+    )
+    .expect("第二条消息应合法");
+    let p2 = append_message(&th_dir, &th_group, &m2);
+    r.check(
+        "追加两条消息落盘且返回真实路径",
+        p1.as_ref().is_ok_and(|p| p.is_file()) && p2.as_ref().is_ok_and(|p| p.is_file()),
+        format!("{p1:?} {p2:?}"),
+    );
+    let read_back = load_thread(&th_dir, &th_group);
+    r.check(
+        "读回顺序 = 追加序、字段全等、多行正文原样回来（JSON 转义吃下换行）",
+        read_back.errors.is_empty()
+            && read_back.messages.len() == 2
+            && read_back.messages[0].body == "先看契约，再动 UI。"
+            && read_back.messages[0].role_name.as_deref() == Some("前端开发")
+            && read_back.messages[0].author == agent("claude")
+            && read_back.messages[1].body == "第一行\n第二行\n第三行"
+            && read_back.messages[1].role_name.is_none(),
+        read_back.summary(),
+    );
+    r.check(
+        "一条线程是一个档：追加不会把每条消息摊成一个文件",
+        std::fs::read_dir(&th_dir).map(|rd| rd.count()).unwrap_or(0) == 1,
+        format!(
+            "目录项 {:?}",
+            std::fs::read_dir(&th_dir).map(|rd| rd.count()).ok()
+        ),
+    );
+    r.check(
+        "线程档 0600 / 目录 0700（口径同 storage 与 session/store.ts:205-213）",
+        std::fs::metadata(&th_dir).is_ok_and(|m| m.is_dir() && unix_mode_is(&th_dir, 0o700))
+            && p1.as_ref().is_ok_and(|p| unix_mode_is(p, 0o600)),
+        format!("dir={} file={:?}", th_dir.display(), p1.as_ref().ok()),
+    );
+    // 未知键必须容忍：这是 JSONL 与 frontmatter 载体**有意不同**的一处，
+    // 若在这里判坏，将来任何一个版本多写一个字段就会把整条线程锁死（追加被拒）。
+    {
+        let path = p1.as_ref().expect("线程档应已存在");
+        let line = format!(
+            "{{\"id\":\"m-future\",\"thread_id\":\"{}\",\"author\":\"agent-future\",\
+             \"role_name\":null,\"body\":\"带未知字段的一条\",\"created_at\":1,\
+             \"future_field\":{{\"a\":1}}}}",
+            th_group.id
+        );
+        std::fs::OpenOptions::new()
+            .append(true)
+            .open(path)
+            .and_then(|mut f| {
+                use std::io::Write;
+                f.write_all(line.as_bytes())
+                    .and_then(|()| f.write_all(b"\n"))
+            })
+            .expect("手工追加应成功");
+        let with_future = load_thread(&th_dir, &th_group);
+        r.check(
+            "行里出现未知字段仍可读回（与 frontmatter 的「未知键即坏档」有意相反）",
+            with_future.errors.is_empty()
+                && with_future.messages.len() == 3
+                && with_future.messages[2].body == "带未知字段的一条",
+            with_future.summary(),
+        );
+        r.check(
+            "未知字段可读但不可写回：render→parse 往返不保留它（不假装支持双向）",
+            render_message_line(&with_future.messages[2])
+                .is_ok_and(|s| !s.contains("future_field")),
+            "渲染结果里竟然还有未知字段",
+        );
+    }
+    // 跨线程串档：行里的 thread_id 是别家的，读回来就是「别的群说过这话」。
+    {
+        let path = p1.as_ref().expect("线程档应已存在");
+        let stray = "{\"id\":\"m-stray\",\"thread_id\":\"other-group\",\"author\":\"agent-x\",\"role_name\":null,\"body\":\"串档\",\"created_at\":2}\n";
+        std::fs::OpenOptions::new()
+            .append(true)
+            .open(path)
+            .and_then(|mut f| {
+                use std::io::Write;
+                f.write_all(stray.as_bytes())
+            })
+            .expect("手工追加应成功");
+        let crossed = load_thread(&th_dir, &th_group);
+        r.check(
+            "行内 thread_id 与档名不符 → 判坏并整档备份（跨线程串档不混进上下文）",
+            crossed.errors.iter().any(|e| e.reason.contains("不一致"))
+                && crossed.backup.is_some()
+                && crossed.messages.len() == 3
+                && crossed.is_corrupt(),
+            format!(
+                "{} / {:?}",
+                crossed.summary(),
+                crossed.errors.first().map(|e| &e.reason)
+            ),
+        );
+        let refused = append_message(&th_dir, &th_group, &m1);
+        r.check(
+            "坏行存在时追加被拒（不粘连新行），且原因里带备份去向",
+            refused
+                .as_ref()
+                .err()
+                .is_some_and(|e| e.reason.contains("拒绝追加") && e.line > 0)
+                && load_thread(&th_dir, &th_group).messages.len() == 3,
+            format!("{refused:?}"),
+        );
+        let backups = std::fs::read_dir(&th_dir)
+            .map(|rd| {
+                rd.flatten()
+                    .filter(|e| e.file_name().to_string_lossy().contains(".corrupt-"))
+                    .count()
+            })
+            .unwrap_or(0);
+        r.check(
+            "损坏备份沿用 `.corrupt-<时间戳>` 口径，且是复制不是搬走（原档还在）",
+            backups >= 1 && p1.as_ref().is_ok_and(|p| p.is_file()),
+            format!("备份数 {backups}"),
+        );
+    }
+    // 消息本体在契约侧的拒绝（空正文/超长/挂错线程）。
+    r.check(
+        "空正文与纯空白正文在契约侧被拒（不落一条空气）",
+        GroupMessage::new(th_group.thread_id().clone(), agent("claude"), None, "   ").is_err(),
+        "空白正文竟然合法",
+    );
+    r.check(
+        "正文超过 GROUP_MESSAGE_MAX 被拒且原因带上下限",
+        GroupMessage::new(
+            th_group.thread_id().clone(),
+            agent("claude"),
+            None,
+            &"字".repeat(GROUP_MESSAGE_MAX + 1),
+        )
+        .err()
+        .is_some_and(|e| e.to_string().contains(&GROUP_MESSAGE_MAX.to_string())),
+        "超长正文没被拒或原因不含上限",
+    );
+    let foreign = {
+        let other = Group::new("别的群", "/repo/x").expect("建群应成功");
+        GroupMessage::new(
+            other.thread_id().clone(),
+            agent("claude"),
+            None,
+            "写进别人线程",
+        )
+        .expect("消息本身应合法")
+    };
+    r.check(
+        "消息归属的线程与目标群不符时拒写（一条消息只能属于一个群）",
+        append_message(&th_dir, &th_group, &foreign)
+            .err()
+            .is_some_and(|e| e.reason.contains("不一致")),
+        "串群写入没被拦住",
+    );
+    // 上限：5000 条时是**拒写**，不是环形丢弃。整档预置一次写完，避免真跑 5000 次 sync。
+    {
+        let cap_dir = target.join("threads_cap");
+        let cap_group = Group::new("长群", "/repo/long").expect("建群应成功");
+        let seed = GroupMessage::new(
+            cap_group.thread_id().clone(),
+            agent("claude"),
+            None,
+            "种子行",
+        )
+        .expect("种子消息应合法");
+        let cap_path = append_message(&cap_dir, &cap_group, &seed).expect("首条应能追加");
+        let one_line = std::fs::read_to_string(&cap_path).expect("读种子行应成功");
+        std::fs::write(&cap_path, one_line.repeat(THREAD_MESSAGE_CAP)).expect("预置上限行数应成功");
+        let over = append_message(
+            &cap_dir,
+            &cap_group,
+            &GroupMessage::new(
+                cap_group.thread_id().clone(),
+                agent("claude"),
+                None,
+                "第 5001 条",
+            )
+            .expect("消息应合法"),
+        );
+        let kept = std::fs::read_to_string(&cap_path)
+            .map(|t| t.lines().count())
+            .unwrap_or(0);
+        r.check(
+            "达到 THREAD_MESSAGE_CAP 时拒写并说明原因，历史一条不丢（不做环形截断）",
+            over.as_ref()
+                .err()
+                .is_some_and(|e| e.reason.contains("上限"))
+                && kept == THREAD_MESSAGE_CAP
+                && load_thread(&cap_dir, &cap_group).messages.len() == THREAD_MESSAGE_CAP,
+            format!("{over:?} 行数={kept}"),
+        );
+    }
+    // 左栏「群里有 N 条」这类展示走 list_threads，档名解析口径单点。
+    {
+        let second = Group::new("第二个群", "/repo/two").expect("建群应成功");
+        append_message(
+            &target.join("threads_list"),
+            &second,
+            &GroupMessage::new(second.thread_id().clone(), agent("trae"), None, "在")
+                .expect("消息应合法"),
+        )
+        .expect("第二个群应能追加");
+        let listed = list_threads(
+            &target.join("threads_list"),
+            &[second.clone(), th_group.clone()],
+        );
+        r.check(
+            "list_threads 每群一条结论：有消息的报 1 条，没档的报 0 条且不算错误",
+            listed.len() == 2
+                && listed
+                    .iter()
+                    .any(|(id, o)| *id == second.id.to_string() && o.messages.len() == 1)
+                && listed.iter().any(|(id, o)| {
+                    *id == th_group.id.to_string() && o.messages.is_empty() && o.errors.is_empty()
+                }),
+            format!(
+                "{:?}",
+                listed
+                    .iter()
+                    .map(|(id, o)| (id.clone(), o.summary()))
+                    .collect::<Vec<_>>()
+            ),
+        );
+    }
+
+    // --- 23. 角色主键口径与「角色 ≠ agent 的从属记录」 --------------------------
+    // 座位不变量删掉后补回来的等价强度（R-3）：角色可独立于 agent 存在、可被任意多个
+    // agent 引用、改名换名不换主键、存量截断 id 兼容读。
+    let key_dir = target.join("roles_key");
+    let keyed = Role::create(NewRole {
+        name: "口径角色".into(),
+        description: "主键稳定性用".into(),
+        persona: "你是用来钉主键口径的角色。".into(),
+        model: None,
+        color: RoleColor::Green,
+        magpie_route: None,
+        builtin: true,
+    })
+    .expect("建角色应成功");
+    r.check(
+        "新建角色拿满长主键（uuid simple，32 字），不是被腰斩的 8 字",
+        keyed.id.as_str().chars().count() == 32,
+        format!("实际 id {:?}", keyed.id.as_str()),
+    );
+    std::fs::create_dir_all(&key_dir).expect("建角色目录应成功");
+    std::fs::write(
+        key_dir.join(role_filename("口径角色", keyed.id.as_str())),
+        render_role_file(&keyed).expect("渲染应成功"),
+    )
+    .expect("预置角色档应成功");
+    let keyed_back = load_roles_dir(&key_dir);
+    r.check(
+        "frontmatter 写全量 id（旧版在这里截 8 字：读侧原样采纳 → 一次编辑即断链）",
+        std::fs::read_to_string(key_dir.join(role_filename("口径角色", keyed.id.as_str())))
+            .is_ok_and(|t| t.contains(&format!("id: {}", keyed.id))),
+        "档里没写全量 id",
+    );
+    r.check(
+        "id 往返保真：写→读主键不变，且降级计数为 0",
+        keyed_back.roles.len() == 1
+            && keyed_back.roles[0].id == keyed.id
+            && keyed_back.id_absent == 0
+            && keyed_back.id_truncated == 0,
+        keyed_back.summary(),
+    );
+    // 改名只动名字：id 不变，且**同 id 的两条档会被拒**——改名后必须由写侧替换旧档，
+    // 不能两条并存（并存等于同一主键有两个真相源）。
+    let mut renamed_role = keyed.clone();
+    renamed_role.rename("换名角色").expect("角色改名应成功");
+    let renamed_written = write_role_file(&key_dir, &renamed_role);
+    r.check(
+        "改名不换主键（rename 只动 name，id 原样保留）",
+        renamed_role.id == keyed.id && renamed_written.is_ok(),
+        format!("{renamed_written:?}"),
+    );
+    let after_rename = load_roles_dir(&key_dir);
+    r.check(
+        "同 id 两条档：第二条被拒且原因指名删谁（主键唯一性由载体兜住）",
+        after_rename.roles.len() == 1
+            && after_rename.roles[0].id == keyed.id
+            && after_rename
+                .errors
+                .iter()
+                .any(|e| e.reason.contains("同一个角色不能有两条档")),
+        format!(
+            "{} / {:?}",
+            after_rename.summary(),
+            after_rename.errors.len()
+        ),
+    );
+    // 存量兼容：旧版截断档照原样采纳（那是它们唯一可寻址的身份），但必须**被数出来**。
+    let legacy_dir = target.join("roles_legacy");
+    std::fs::create_dir_all(&legacy_dir).expect("建存量目录应成功");
+    let legacy_hex = "a1b2c3d4";
+    std::fs::write(
+        legacy_dir.join(format!("老角色--{legacy_hex}.md")),
+        format!(
+            "---\nid: {legacy_hex}\nname: 老角色\ndescription: 存量档\ncolor: Blue\n---\n存量人设正文。\n"
+        ),
+    )
+    .expect("写存量档应成功");
+    std::fs::write(
+        legacy_dir.join("没主键--role.md"),
+        "---\nname: 没主键\ndescription: 老老档\ncolor: Red\n---\n正文。\n",
+    )
+    .expect("写无 id 档应成功");
+    let legacy = load_roles_dir(&legacy_dir);
+    r.check(
+        "存量 8 字截断 id 兼容读：原样采纳、不擅自换 uuid（换了旧 bindings 就指错东西）",
+        is_legacy_truncated_id(legacy_hex)
+            && legacy
+                .roles
+                .iter()
+                .any(|role| role.id.as_str() == legacy_hex)
+            && legacy.id_truncated == 1,
+        format!(
+            "{} / ids={:?}",
+            legacy.summary(),
+            legacy
+                .roles
+                .iter()
+                .map(|role| role.id.as_str())
+                .collect::<Vec<_>>()
+        ),
+    );
+    r.check(
+        "没写 id 键的老档：现生成主键 + 计数报出来（summary 里必须能看到这条降级）",
+        legacy.id_absent == 1
+            && legacy.roles.len() == 2
+            && legacy.summary().contains("没有 id 键")
+            && legacy.roles.iter().all(|role| {
+                role.id.as_str().chars().count() == ID_SHORT
+                    || role.id.as_str().chars().count() == 32
+            }),
+        legacy.summary(),
+    );
+    r.check(
+        "文件名 id8 段只是显示：档名的 id 段与 frontmatter 全量 id 前 8 字一致，不参与身份",
+        role_filename("口径角色", keyed.id.as_str()).starts_with(&format!(
+            "口径角色--{}",
+            keyed.id.as_str().chars().take(ID_SHORT).collect::<String>()
+        )),
+        role_filename("口径角色", keyed.id.as_str()),
+    );
+    // 角色是独立表，不是 agent 的从属记录（对齐 panel-bk `roles.json` 独立表 +
+    // 主键 `sha256(name:at)` 与 agent 无关）：三个 agent 引用同一个角色，
+    // 角色表仍只有一行；身份差异落在 `(agent, role)` 上。
+    {
+        let mut table = RolesFile::default();
+        table.roles.insert(keyed.id.clone(), keyed.clone());
+        let bound: Vec<(AgentId, RoleId)> = ["claude", "qoder", "trae"]
+            .iter()
+            .map(|name| (agent(name), keyed.id.clone()))
+            .collect();
+        let round = serde_json::from_str::<RolesFile>(&serde_json::to_string(&table).unwrap());
+        r.check(
+            "同一角色被三个 agent 引用仍只占角色表一行（角色独立于 agent，可复用）",
+            bound.len() == 3
+                && round.as_ref().is_ok_and(|t| t.roles.len() == 1)
+                && bound
+                    .iter()
+                    .map(|(_, role)| role)
+                    .collect::<Vec<_>>()
+                    .windows(2)
+                    .all(|w| w[0] == w[1]),
+            format!("{bound:?} → {:?}", round.as_ref().map(|t| t.roles.len())),
+        );
+        r.check(
+            "落色是 (agent, role) 的纯函数：同一对身份两次落色相等（角色不靠落色携带身份）",
+            color_for_identity("agent-claude", Some(keyed.id.as_str()))
+                == color_for_identity("agent-claude", Some(keyed.id.as_str())),
+            "同一 (agent, role) 的颜色不稳定，说明落色不是纯函数",
+        );
+        r.check(
+            "不带角色的身份与带角色的身份是两条键（删角色不该抹掉历史的前提）",
+            identity_key("agent-claude", None)
+                != identity_key("agent-claude", Some(keyed.id.as_str())),
+            "无角色与有角色算同一个身份",
+        );
+    }
+    // 自定义 agent（不在任何名册里的 id）能否入群：**能**，契约层不做身份白名单。
+    // 这条替代原先的座位不变量，钉的是「谁能成为成员」的口径边界。
+    {
+        let mut g = Group::new("自定义群", "/repo/custom").expect("建群应成功");
+        let custom = AgentId::build("我自己起的名字");
+        let added = custom
+            .as_ref()
+            .map(|id| g.add_member(id.clone()))
+            .expect("自定义 id 应能通过身份构造");
+        r.check(
+            "自定义 agent id（不在任何名册里）可以入群：契约不做身份白名单，名册属会话层",
+            added.as_ref().is_ok_and(|m| *m == Membership::Added)
+                && g.has_member(custom.as_ref().expect("id 应在")),
+            format!("{added:?}"),
+        );
+        r.check(
+            "但空白 id 仍然不行：`AgentId` 自己就拒，不留到入群时才炸",
+            AgentId::build("   ").is_err() && AgentId::build("").is_err(),
+            "空白 agent id 竟然构造成功了",
+        );
+        r.check(
+            "成员上限 = MEMBER_LIMIT 且第 11 个被拒时前 10 个不动（不写一半）",
+            {
+                let mut big = Group::new("满群", "/repo/big").expect("建群应成功");
+                let mut n = 0;
+                for i in 0..panel_agent_group::contract::MEMBER_LIMIT {
+                    if big
+                        .add_member(agent(&format!("m{i}")))
+                        .is_ok_and(|m| m == Membership::Added)
+                    {
+                        n += 1;
+                    }
+                }
+                let overflow = big.add_member(agent("溢出"));
+                n == panel_agent_group::contract::MEMBER_LIMIT
+                    && big.members.len() == n
+                    && matches!(overflow, Err(ContractError::MembersFull { .. }))
+            },
+            "成员上限或溢出拒绝行为不对",
+        );
+    }
+
     // --- 汇总 ---------------------------------------------------------------
     println!();
     println!("通过 {} 项，失败 {} 项", r.pass, r.fail);
     println!(
         "本工具未覆盖（须在后续单元实测）：视觉验收、真实会话端到端、跨进程锁、并发写；图片头像单元已按 panel 上游结论砍掉，不再校验。"
     );
+    // caps 接不住、必须人来裁定的三件事，每次运行都打在结论后面（R-3：未收口的东西
+    // 不该只躺在源码注释里）。刻意分成三行，避免 rustfmt 把续行折成一整条长串。
+    println!("接不住 1/3 谁是真相：storage.rs 的 JSON 单档与 *_file.rs 的 md 载体并存，");
+    println!(
+        "  两边 id 口径不同（JSON 收调用方给的 seq id、md 用 uuid），收口前 caps 只能各自自证。"
+    );
+    println!(
+        "接不住 2/3 群消息载体 messages_file 至今零消费者（全仓除本工具与 lib.rs 注释外无人调用，"
+    );
+    println!(
+        "  UI 属第二批），本工具是它唯一的执行证据——没有消费者的载体就是死层，故必须在此钉住。"
+    );
+    println!(
+        "接不住 3/3 群 cwd 的写侧归一在 UI 建群路径里：caps 只钉判定侧，写侧仍原样落用户给的字符串。"
+    );
     if r.fail > 0 {
         std::process::exit(1);
     }
+}
+
+/// 只读体检存量载体目录（`--probe`）。布局按 app 侧约定：`<root>/{roles,groups,tasks}`，
+/// 传进来的若本身就是某一层的目录（含 `*.md`），也照该层读。
+/// 输出是**观测**，不参与 pass/fail 计数——收口方向没定之前，把存量读不回当成闸口失败
+/// 会让人误以为本轮改坏了数据。
+fn probe_existing(root: &Path) {
+    let pick = |sub: &str| {
+        let nested = root.join(sub);
+        if nested.is_dir() {
+            nested
+        } else {
+            root.to_path_buf()
+        }
+    };
+    println!("== probe（只读）：{} ==", root.display());
+
+    let roles_dir = pick("roles");
+    let roles = load_roles_dir(&roles_dir);
+    println!("[roles] 目录 {}", roles_dir.display());
+    println!("  结论：{}", roles.summary());
+    for role in &roles.roles {
+        println!(
+            "  可读 id={:?}（{} 字{}）名={:?} 人设 {} 字",
+            role.id.as_str(),
+            role.id.as_str().chars().count(),
+            if is_legacy_truncated_id(role.id.as_str()) {
+                "，旧版截断档"
+            } else {
+                ""
+            },
+            role.name,
+            role.persona.chars().count(),
+        );
+    }
+    for err in &roles.errors {
+        println!(
+            "  被拒 {}：{}",
+            err.path.file_name().unwrap_or_default().to_string_lossy(),
+            err.reason
+        );
+    }
+
+    let groups_dir = pick("groups");
+    let groups = load_groups_dir(&groups_dir);
+    println!("[groups] 目录 {}", groups_dir.display());
+    println!("  结论：{}", groups.summary());
+    for g in &groups.groups {
+        println!(
+            "  可读 id={:?} 名={:?} cwd={:?}（归一后 {:?}）成员 {:?}",
+            g.id.as_str(),
+            g.display_name,
+            g.cwd,
+            canonical_cwd(&g.cwd),
+            g.members
+                .iter()
+                .map(|m| m.agent_id.as_str())
+                .collect::<Vec<_>>(),
+        );
+        match thread_path(&root.join("threads"), g) {
+            Ok(path) => println!(
+                "    线程档 {}（{}）",
+                path.display(),
+                if path.exists() { "已存在" } else { "尚无" }
+            ),
+            Err(e) => println!("    线程档不可寻址：{}", e.reason),
+        }
+    }
+    for err in &groups.errors {
+        println!(
+            "  被拒 {}：{}",
+            err.path.file_name().unwrap_or_default().to_string_lossy(),
+            err.reason
+        );
+    }
+
+    // 归属体检：拿每个成员在该群自己登记的 cwd 上问一次 `group_for`。
+    // 期望永远是 Found(本群)；给出 Ambiguous 就是「同一 agent 在同一目录上占多个群」，
+    // 即接力会被归属判据卡住的那些数据（R-3：这件事必须在数据上看得见）。
+    println!("[归属] 逐成员 × 本群 cwd：");
+    let all: Vec<&Group> = groups.groups.iter().collect();
+    let mut collisions = 0usize;
+    for g in &groups.groups {
+        for m in &g.members {
+            match group_for(all.iter().copied(), m.agent_id.as_str(), Some(&g.cwd)) {
+                GroupMatch::Found(hit) if hit.id == g.id => {}
+                GroupMatch::Found(hit) => {
+                    collisions += 1;
+                    println!(
+                        "  串群：agent {:?} 在 {:?} 的 cwd 上算到别的群 {:?}",
+                        m.agent_id, g.display_name, hit.display_name
+                    );
+                }
+                GroupMatch::Ambiguous(cands) => {
+                    collisions += 1;
+                    println!(
+                        "  歧义：agent {:?} 在群 {:?} 的 cwd {:?} 上同时命中 {:?} → 该群接力会被拒",
+                        m.agent_id,
+                        g.display_name,
+                        g.cwd,
+                        cands
+                            .iter()
+                            .map(|c| c.display_name.as_str())
+                            .collect::<Vec<_>>()
+                    );
+                }
+                GroupMatch::None => {
+                    collisions += 1;
+                    println!(
+                        "  落空：agent {:?} 在群 {:?} 上查不到归属",
+                        m.agent_id, g.display_name
+                    );
+                }
+            }
+        }
+    }
+    if collisions == 0 && !groups.groups.is_empty() {
+        println!("  无歧义：每个成员在本群登记的 cwd 上都唯一命中该群");
+    }
+    println!(
+        "[tasks] 目录 {}：{}",
+        pick("tasks").display(),
+        if pick("tasks").is_dir() {
+            let t = panel_agent_group::tasks_file::load_tasks_dir(&pick("tasks"));
+            format!("{} 条可读、{} 条被拒", t.board.tasks.len(), t.errors.len())
+        } else {
+            "目录不存在（尚无任务板）".to_owned()
+        }
+    );
+    println!("（probe 不写盘、不计入 pass/fail；本轮结论仍以空目录闸口运行为准）");
 }
 
 fn reloaded_to_names(load: &Load<GroupsFile>) -> Option<Vec<String>> {

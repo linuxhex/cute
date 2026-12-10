@@ -462,7 +462,8 @@ const SIDE_BUTTON_FOOTPRINT: f32 = 24. + 4. * 2. + TAB_BAR_ICON_PADDING;
 
 /// Upper bound on total side-button width, used as a cheap early-out in
 /// [`Workspace::compute_visible_tab_count`] before reading the toolbar config.
-const MAX_SIDE_BUTTONS_WIDTH: f32 = 6. * SIDE_BUTTON_FOOTPRINT;
+const MAX_SIDE_BUTTONS_WIDTH: f32 = 6. * SIDE_BUTTON_FOOTPRINT + THEME_MENU_BUTTON_WIDTH;
+const THEME_MENU_BUTTON_WIDTH: f32 = 16.;
 
 // Ratio of terminal : theme chooser when theme chooser is active
 const THEME_CHOOSER_RATIO: f32 = 3.5;
@@ -501,6 +502,8 @@ const USER_AVATAR_BUTTON_POSITION_ID: &str = "workspace:user_avatar_button";
 const NOTIFICATIONS_MAILBOX_POSITION_ID: &str = "workspace:notifications_mailbox";
 /// 右上主题切换钮锚点（headless 驱动定位点击用）。
 const THEME_TOGGLE_BUTTON_POSITION_ID: &str = "workspace:theme_toggle_button";
+const THEME_MENU_BUTTON_POSITION_ID: &str = "workspace:theme_menu_button";
+const HEADER_TOOLBAR_MENU_POSITION_ID: &str = "workspace:header_toolbar_menu";
 pub(crate) const JUMP_TO_LATEST_TOAST_BINDING_NAME: &str = "workspace:jump_to_latest_toast";
 pub(crate) const TOGGLE_NOTIFICATION_MAILBOX_BINDING_NAME: &str =
     "workspace:toggle_notification_mailbox";
@@ -5464,6 +5467,60 @@ impl Workspace {
         let items = vec![MenuItemFields::new("Re-arrange toolbar items")
             .with_on_select_action(WorkspaceAction::OpenHeaderToolbarEditor)
             .into_item()];
+        self.open_header_toolbar_menu(items, position, ctx);
+    }
+
+    fn show_theme_menu(&mut self, ctx: &mut ViewContext<Self>) {
+        let Some(position) = ctx
+            .element_position_by_id_at_last_frame(self.window_id, THEME_MENU_BUTTON_POSITION_ID)
+        else {
+            return;
+        };
+        let settings = ThemeSettings::as_ref(ctx);
+        let follow_system = *settings.use_system_theme.value();
+        let selected = settings.selected_system_themes.value();
+        let is_light = Self::is_light_theme(&active_theme_kind(settings, ctx), ctx);
+        let light = if Self::is_light_theme(&selected.light, ctx) {
+            selected.light.clone()
+        } else {
+            ThemeKind::Light
+        };
+        let dark = if Self::is_light_theme(&selected.dark, ctx) {
+            ThemeKind::Dark
+        } else {
+            selected.dark.clone()
+        };
+        let choices = [
+            ("浅色", Some(light), !follow_system && is_light),
+            ("深色", Some(dark), !follow_system && !is_light),
+            ("跟随系统", None, follow_system),
+        ];
+        let mut items: Vec<_> = choices
+            .into_iter()
+            .map(|(label, kind, current)| {
+                let item = MenuItemFields::new(label)
+                    .with_on_select_action(WorkspaceAction::SetThemeAppearance(kind));
+                if current {
+                    item.with_icon(icons::Icon::Check).into_item()
+                } else {
+                    item.into_item()
+                }
+            })
+            .collect();
+        items.push(
+            MenuItemFields::new("主题设置")
+                .with_on_select_action(WorkspaceAction::ShowSettingsPage(SettingsSection::Appearance))
+                .into_item(),
+        );
+        self.open_header_toolbar_menu(items, vec2f(position.max_x(), position.max_y()), ctx);
+    }
+
+    fn open_header_toolbar_menu(
+        &mut self,
+        items: Vec<MenuItem<WorkspaceAction>>,
+        position: Vector2F,
+        ctx: &mut ViewContext<Self>,
+    ) {
         self.header_toolbar_context_menu
             .update(ctx, |menu, ctx| menu.set_items(items, ctx));
         self.show_header_toolbar_context_menu = Some(position);
@@ -5482,11 +5539,14 @@ impl Workspace {
         menu
     }
 
-    /// 在指定位置弹出「新建角色 / 新建群」小菜单（panel roster-ctx）。
+    /// 在指定位置弹出「新建角色 / 为已有角色开工 / 新建群」小菜单（panel roster-ctx）。
     fn show_left_panel_add_menu(&mut self, position: Vector2F, ctx: &mut ViewContext<Self>) {
         let items = vec![
             MenuItemFields::new("新建角色")
                 .with_on_select_action(WorkspaceAction::LeftPanelCreateRole)
+                .into_item(),
+            MenuItemFields::new("为已有角色开工")
+                .with_on_select_action(WorkspaceAction::LeftPanelSeatRole)
                 .into_item(),
             MenuItemFields::new("新建群")
                 .with_on_select_action(WorkspaceAction::LeftPanelCreateGroup)
@@ -10526,6 +10586,9 @@ impl Workspace {
     /// 仅当终端仍开着、Panel 进程未退出时生效；进程重启后从启动钩子重新起。
     /// 用进程级标记避免多窗口重复调度。
     fn spawn_daily_cwork_note_schedule(&self, ctx: &mut ViewContext<Self>) {
+        if ctx.is_headless() {
+            return;
+        }
         static SCHEDULED: AtomicBool = AtomicBool::new(false);
         if SCHEDULED.swap(true, AtomicOrdering::SeqCst) {
             return;
@@ -10585,7 +10648,8 @@ impl Workspace {
     }
 
     fn open_cwork_note_tab_inner(&mut self, ctx: &mut ViewContext<Self>, force: bool) -> bool {
-        if self.is_tab_drag_preview() {
+        // Headless workspaces should boot a plain shell without launching an external agent.
+        if ctx.is_headless() || self.is_tab_drag_preview() {
             return false;
         }
         if !AISettings::as_ref(ctx).is_any_ai_enabled(ctx) {
@@ -18433,11 +18497,26 @@ impl Workspace {
                 false,
             )
             .finish();
-        SavePosition::new(
-            Container::new(Align::new(button).finish()).finish(),
-            THEME_TOGGLE_BUTTON_POSITION_ID,
+        let menu_button = combo_inner_button(
+            appearance,
+            icons::Icon::ChevronDown,
+            false,
+            self.mouse_states.theme_menu.clone(),
         )
-        .finish()
+        .with_style(UiComponentStyles::default().set_width(THEME_MENU_BUTTON_WIDTH))
+        .with_tooltip(self.render_tab_bar_icon_button_tooltip(
+            appearance,
+            "选择主题模式".to_owned(),
+            None,
+        ))
+        .build()
+        .on_click(|ctx, _, _| ctx.dispatch_typed_action(WorkspaceAction::ShowThemeMenu))
+        .finish();
+        Flex::row()
+            .with_cross_axis_alignment(CrossAxisAlignment::Center)
+            .with_child(SavePosition::new(button, THEME_TOGGLE_BUTTON_POSITION_ID).finish())
+            .with_child(SavePosition::new(menu_button, THEME_MENU_BUTTON_POSITION_ID).finish())
+            .finish()
     }
 
     /// Adds the configurable right-side toolbar items plus the fixed controls
@@ -18558,13 +18637,19 @@ impl Workspace {
             return (tab_count, tab_count);
         }
 
-        let side_button_count = config
+        let side_buttons_width: f32 = config
             .left_items_ref()
             .iter()
             .chain(config.right_items_ref().iter())
             .filter(|item| item.is_available(ctx))
-            .count();
-        let side_buttons_width = side_button_count as f32 * SIDE_BUTTON_FOOTPRINT;
+            .map(|item| {
+                if *item == HeaderToolbarItemKind::ThemeToggle {
+                    SIDE_BUTTON_FOOTPRINT + THEME_MENU_BUTTON_WIDTH
+                } else {
+                    SIDE_BUTTON_FOOTPRINT
+                }
+            })
+            .sum();
 
         let available = width_without_side_buttons - side_buttons_width;
 
@@ -20946,6 +21031,15 @@ impl TypedActionView for Workspace {
             } => self.show_settings_with_search(search_query, *section, ctx),
             ShowThemeChooser(mode) => self.show_theme_chooser(Some(*mode), ctx),
             ShowThemeChooserForActiveTheme => self.show_theme_chooser_for_active_theme(ctx),
+            ShowThemeMenu => self.show_theme_menu(ctx),
+            SetThemeAppearance(kind) => {
+                report_if_error!(ThemeSettings::handle(ctx).update(ctx, |settings, ctx| {
+                    if let Some(kind) = kind {
+                        settings.theme_kind.set_value(kind.clone(), ctx)?;
+                    }
+                    settings.use_system_theme.set_value(kind.is_none(), ctx)
+                }));
+            }
             ToggleThemeLightDark => {
                 // 跟随系统开时不动 theme_kind（会被 OS 联动覆盖），只翻 selected_system_themes
                 // 的「当前生效侧」：OS=亮 → light 槽，OS=暗 → dark 槽。换极目标取该槽现值的
@@ -21513,6 +21607,11 @@ impl TypedActionView for Workspace {
             LeftPanelCreateRole => {
                 self.left_panel_view.update(ctx, |lp, ctx| {
                     lp.handle_action(&LeftPanelAction::OpenCreate, ctx)
+                });
+            }
+            LeftPanelSeatRole => {
+                self.left_panel_view.update(ctx, |lp, ctx| {
+                    lp.handle_action(&LeftPanelAction::OpenRolePicker, ctx)
                 });
             }
             LeftPanelCreateGroup => {
@@ -22648,8 +22747,11 @@ impl View for Workspace {
 
         // ＋ 新建弹层：全窗遮罩 + 居中卡片，挂在根 Stack 之上（尺寸吃满窗口，
         // 使 520px 卡片不被窄面板裁切）。overlay-view 由 sync_left_panel_create_overlay 维护。
+        // 必须走 `ChildView`（而不是内联 `build_base`）：元素回调里的 dispatch 以「元素所属
+        // view」为路由叶子，内联时叶子是 Workspace（Action=WorkspaceAction），scrim 的
+        // `LeftPanelOverlayAction::CancelCreate` 就永远无人接（点遮罩关不掉弹层）。
         if let Some(overlay) = &self.left_panel_create_overlay {
-            stack.add_child(overlay.read(app, |lp, app| lp.build_base(app)));
+            stack.add_child(ChildView::new(overlay).finish());
         }
 
         if !use_simplified_wasm_tab_bar
@@ -22756,7 +22858,11 @@ impl View for Workspace {
 
         if let Some(position) = self.show_header_toolbar_context_menu {
             stack.add_positioned_overlay_child(
-                ChildView::new(&self.header_toolbar_context_menu).finish(),
+                SavePosition::new(
+                    ChildView::new(&self.header_toolbar_context_menu).finish(),
+                    HEADER_TOOLBAR_MENU_POSITION_ID,
+                )
+                .finish(),
                 OffsetPositioning::offset_from_parent(
                     position,
                     ParentOffsetBounds::WindowByPosition,

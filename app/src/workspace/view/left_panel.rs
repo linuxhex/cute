@@ -9,14 +9,13 @@ use panelui::elements::{
     resizable_state_handle, ChildView, ConstrainedBox, Container, CrossAxisAlignment, DragBarSide,
     Element, Empty, Flex, MainAxisAlignment, MainAxisSize, MouseStateHandle, ParentElement,
     Resizable, ResizableStateHandle, Shrinkable,
-    ClippedScrollable, ClippedScrollStateHandle, DraggableState, Hoverable, Dismiss, SavePosition,
+    Clipped, ClippedScrollable, ClippedScrollStateHandle, DraggableState, Hoverable, Dismiss, SavePosition,
     ScrollbarWidth, Align, Border, CornerRadius, Radius, Text,
     ParentOffsetBounds, ParentAnchor, OffsetPositioning, ChildAnchor,
     Fill, ForceWidthBox, Stack,
     Draggable, DropTarget, MouseState, CacheOption, Image,
 };
-use panelui::assets::asset_cache::{AssetCache, AssetSource, AssetState};
-use panelui::image_cache::ImageType;
+use panelui::assets::asset_cache::AssetSource;
 use panel_agent_group::contract::{Role, Group, RoleColor, TaskStatus, TaskBoard, color_for_identity};
 use panelui::fonts::{Properties, Weight};
 use panelui::platform::Cursor;
@@ -79,27 +78,28 @@ pub enum LeftPanelAction {
         id: String,
         position: Vector2F,
     },
-    /// ＋ 按钮：打开新建弹层（角色走两步流程，第一步选 agent）。
+    /// ＋ 按钮：打开新建弹层。角色是独立实体（对齐 panel-bk `store.ts:544`），
+    /// 建角色直接进表单，不需要先有一个 agent。
     OpenCreate,
-    /// ＋ 定位菜单里点「新建群」：直接切到群表单。
+    /// ＋ 菜单里点「新建角色 / 新建群」：直接切到对应表单。
     SwitchCreateKind(CreateKind),
-    /// 步骤①：选中某个可驱动 agent，进入步骤②（选已有角色 / 新建）。
+    /// ＋ 菜单里点「为已有角色开工」：进「选已有角色」屏（列全部角色）。
+    OpenRolePicker,
+    /// 弹层里选中某角色 → 进入「为该角色选 agent」屏。
+    SeatRoleWithAgent(String),
+    /// 步骤「选 agent」：选中某个可驱动 agent，为该角色开会话并绑定认领键。
     PickAgentForCreate(String),
-    /// 步骤②：点「+ 新建角色」进入建角色表单。
+    /// 选角色屏的「← 新建一个角色」：进入建角色表单。
     SwitchToNewRoleForm,
-    /// 「← 换 agent」回退到步骤①。
-    BackToPickAgent,
-    /// 「← 回到已有角色」回退到步骤②。
+    /// 「← 回到角色列表」回退到选角色屏。
     BackToPickRole,
-    /// 步骤②点已有角色：直接坐下并关闭。
-    SitExistingRole(String),
     /// 取消（关闭弹层，不落盘）。
     CancelCreate,
     /// 提交：读表单字段 → 契约校验 → 写 `.md` 载体 → 刷新名单。
     SubmitCreate,
     /// 群加人：勾选/取消某个候选 agent。
     ToggleMember(String),
-    /// 步骤②b：新建角色表单里「坐下并保存」，座位绑定到步骤①选中的 agent。
+    /// 角色表单里「保存角色」：`Some(agent_key)` = 建完立刻在该 agent 下开会话。
     SaveNewRoleForAgent(String),
     /// 角色颜色 chip：按 `ROLE_COLORS` 下标定色（panel 随机默认 + 可点选改）。
     PickRoleColor(u8),
@@ -139,8 +139,7 @@ pub enum LeftPanelAction {
         task_id: String,
         next: TaskStatus,
     },
-    /// 任务空态的「＋建任务」（U9）：先只填标题——契约上 title 是唯一必填，
-    /// detail/assignee 留空即诚实形态，不造假默认值。
+    /// 展开任务表单；标题必填，任务上下文可选。
     TaskQuickAdd,
     /// 「＋建任务」提交：dispatch_create 落盘（group 用当前选中群真 id）。
     SubmitTaskQuickAdd,
@@ -155,6 +154,12 @@ pub enum LeftPanelAction {
     TaskUnlinkBlock {
         blocker: String,
         blocked: String,
+    },
+    #[cfg(feature = "task_handoff")]
+    ConfirmTaskOffer {
+        proposal_id: uuid::Uuid,
+        task: Box<panel_agent_group::tasks_file::dispatch::Snapshot>,
+        target: crate::ai::agent::conversation::AIConversationId,
     },
     /// U5 提议闸：确认一条待确认交接——把剥标正文投递给同群在线目标会话。
     ConfirmHandoff {
@@ -328,8 +333,11 @@ pub struct LeftPanelView {
     create_form: RefCell<Option<CreateKind>>,
     /// 新建角色的两步流程步骤（仅 Role 分支消费；群表单为 None）。
     create_step: RefCell<Option<CreateStep>>,
-    /// 步骤①选中的 agent（`to_serialized_name`），供步骤②过滤其名下角色。
+    /// 步骤「选 agent」里选中的 agent（`to_serialized_name`），供开会话/认领键用。
     selected_agent: RefCell<Option<String>>,
+    /// 「开工」流程里已选定的角色 id（`Role.id`，uuid）；`PickAgentForCreate` 消费它。
+    /// 主键与 agent 无关，故这里存 id 而不是 `{agent}::{role}` 复合键。
+    seat_role: RefCell<Option<String>>,
     /// 表单字段编辑器：首次打开对应形态时惰性建（`render(&self)` 只读，故用 RefCell 内部可变）。
     role_name_editor: RefCell<Option<ViewHandle<EditorView>>>,
     role_desc_editor: RefCell<Option<ViewHandle<EditorView>>>,
@@ -358,6 +366,7 @@ pub struct LeftPanelView {
     rename_target: RefCell<Option<String>>,
     /// U9「＋建任务」表单的标题输入（懒建，提交后清空）。
     task_title_editor: RefCell<Option<ViewHandle<EditorView>>>,
+    task_detail_editor: RefCell<Option<ViewHandle<EditorView>>>,
     /// U12：展开详情的任务 id 集合（纯 UI 偏好不落盘，与折叠同口径）。
     task_expanded: RefCell<HashSet<String>>,
 }
@@ -369,15 +378,15 @@ pub(crate) enum CreateKind {
     Group,
 }
 
-/// 新建角色的两步流程状态机（panel AddSeatDialog：picked→creatingRole）。
+/// 新建/开工弹层的分屏（角色是独立实体，座位只在「开工」这一步临时选 agent）。
 /// 群表单不用状态机（单页），故仅 Role 分支消费本枚举。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum CreateStep {
-    /// 步骤①：选可驱动 agent。
+    /// 选可驱动 agent（为某个已存在的角色开一条会话）。
     PickAgent,
-    /// 步骤②：在选中 agent 下选已有角色，或点「+ 新建角色」。
+    /// 选已有角色：列**全部**角色，不按 agent 过滤。
     PickRole,
-    /// 步骤②b：新建角色表单（名字/描述/人设/颜色）。
+    /// 新建角色表单（名字/描述/人设/颜色）。
     NewRoleForm,
 }
 
@@ -499,6 +508,20 @@ impl LeftPanelView {
             },
         );
 
+        #[cfg(feature = "task_handoff")]
+        {
+            use crate::ai::blocklist::orchestration_events::{
+                OrchestrationEventService, OrchestrationEventServiceEvent,
+            };
+            ctx.subscribe_to_model(
+                &OrchestrationEventService::handle(ctx),
+                |me, _, event, ctx| {
+                    if matches!(event, OrchestrationEventServiceEvent::TaskOffersChanged) {
+                        me.invalidate_roster_cache(ctx);
+                    }
+                },
+            );
+        }
         ctx.subscribe_to_model(&working_directories_model, |me, _, event, ctx| {
             if let WorkingDirectoriesEvent::DirectoriesChanged {
                 pane_group_id,
@@ -531,47 +554,6 @@ impl LeftPanelView {
             }
         });
 
-        // U8：CLI 会话状态 → 任务档（派工链的真生产者）。InProgress→进行中、
-        // Success→已完成；Blocked 不写——blocked_by 边是契约真相，不从运行时反推
-        // （恒显 Paused 教训的反面：别让第二处状态源混进载体）。
-        ctx.subscribe_to_model(
-            &crate::terminal::cli_agent_sessions::CLIAgentSessionsModel::handle(ctx),
-            |me, _, event, ctx| {
-                use crate::terminal::cli_agent_sessions::CLIAgentSessionsModelEvent;
-                let CLIAgentSessionsModelEvent::StatusChanged { status, agent, .. } = event else {
-                    return;
-                };
-                let next = match status {
-                    crate::terminal::cli_agent_sessions::CLIAgentSessionStatus::InProgress => {
-                        panel_agent_group::TaskStatus::InProgress
-                    }
-                    crate::terminal::cli_agent_sessions::CLIAgentSessionStatus::Success => {
-                        panel_agent_group::TaskStatus::Completed
-                    }
-                    crate::terminal::cli_agent_sessions::CLIAgentSessionStatus::Blocked {
-                        ..
-                    } => {
-                        return;
-                    }
-                };
-                // 进行中收 pending；完成收当前进行中的那件（多工并行不误收最早的）。
-                let from = if next == panel_agent_group::TaskStatus::Completed {
-                    panel_agent_group::TaskStatus::InProgress
-                } else {
-                    panel_agent_group::TaskStatus::Pending
-                };
-                let actions = crate::ai::agent_group::handle_session_event(
-                    &agent.to_serialized_name(),
-                    next,
-                    Some(from),
-                );
-                if !actions.is_empty() {
-                    log::info!("派工回写：{}", actions.join("、"));
-                    me.invalidate_roster_cache(ctx);
-                }
-            },
-        );
-
         let mut view = Self {
             resizable_state_handle,
             active_view: active_view_state::new(active_view),
@@ -601,6 +583,7 @@ impl LeftPanelView {
             create_form: RefCell::new(None),
             create_step: RefCell::new(None),
             selected_agent: RefCell::new(None),
+            seat_role: RefCell::new(None),
             role_name_editor: RefCell::new(None),
             role_desc_editor: RefCell::new(None),
             role_model_editor: RefCell::new(None),
@@ -616,6 +599,7 @@ impl LeftPanelView {
             rename_prefill: RefCell::new(None),
             rename_target: RefCell::new(None),
             task_title_editor: RefCell::new(None),
+            task_detail_editor: RefCell::new(None),
             task_expanded: RefCell::new(HashSet::new()),
         };
         view.update_button_active_states();
@@ -643,8 +627,12 @@ impl LeftPanelView {
     /// 沿用存量全窗模态写法（info_box.rs:479 / mode_selector.rs:408），
     /// 但把 scrim+card 提到窗口尺寸，使 520px 卡片不再被窄面板裁切。
     /// 必须用 Shrinkable(1.0) 包裹来撑满 Stack 父容器（否则只覆盖内容区域）。
-    pub fn build_create_overlay(&self, appearance: &Appearance) -> Box<dyn Element> {
-        let card = self.render_create_form(appearance);
+    pub fn build_create_overlay(
+        &self,
+        appearance: &Appearance,
+        app: &AppContext,
+    ) -> Box<dyn Element> {
+        let card = self.render_create_form(appearance, app);
         // Dismiss 的 scrim 点击回调在 overlay 自己的 view_stack 顶触发，dispatch 沿
         // overlay→Workspace→root 路由；overlay 的 handle_action 负责转投回面板。
         Container::new(
@@ -1382,6 +1370,12 @@ impl LeftPanelView {
         self.task_title_editor.borrow().is_some()
     }
 
+    #[cfg(feature = "gui_drive")]
+    pub fn probe_fill_task_form(&self, title: &str, detail: &str, ctx: &mut ViewContext<Self>) {
+        self.prefill_editor(&self.task_title_editor, title, ctx);
+        self.prefill_editor(&self.task_detail_editor, detail, ctx);
+    }
+
     /// U12 驱动：某任务详情是否处于展开态。
     pub fn probe_task_expanded(&self, task_id: &str) -> bool {
         self.task_expanded.borrow().contains(task_id)
@@ -1529,11 +1523,15 @@ impl LeftPanelView {
     /// 而 render 阶段只有 `&Appearance`、拿不到 `AppContext`。名单每帧在 `render_roster`
     /// 里经 `roster_cached` 回填，故此处命中缓存即可；极端未命中则返回空（不阻塞渲染）。
     fn roster_snapshot(&self) -> Vec<Role> {
-        self.roster_cache
-            .borrow()
-            .as_ref()
-            .map(|c| c.roles.clone())
-            .unwrap_or_default()
+        if let Some(cache) = self.roster_cache.borrow().as_ref() {
+            if !cache.roles.is_empty() {
+                return cache.roles.clone();
+            }
+        }
+        // 缓存冷（首帧订阅未触发/被失效）时回落磁盘载体：文件是真源，
+        // 刚建好的角色不该因为缓存没热就在选择列表里消失。
+        let dir = crate::ai::agent_group::roles_dir();
+        panel_agent_group::roles_file::load_roles_dir(&dir).roles
     }
 
     /// 在具备 `ViewContext` 的时机（动作处理里）真正创建表单编辑器句柄。
@@ -1662,12 +1660,20 @@ impl LeftPanelView {
         // 自行判空跳过）；新建模式：名字与人设都不能为空。
         let renaming = self.rename_target.borrow().is_some();
         if !renaming && (name.trim().is_empty() || persona.trim().is_empty()) {
-            log::warn!("新建角色被拒：名字与人设都不能为空");
+            let reason = if name.trim().is_empty() {
+                "新建角色被拒：角色名不能为空"
+            } else {
+                "新建角色被拒：人设正文不能为空（模型要知道这张脸是谁）"
+            };
+            log::warn!("{}", reason);
+            self.toast_error(reason, ctx);
             ctx.notify();
             return;
         }
         if renaming && name.trim().is_empty() {
-            log::warn!("改名角色被拒：名字不能为空");
+            let reason = "改名角色被拒：名字不能为空";
+            log::warn!("{}", reason);
+            self.toast_error(reason, ctx);
             ctx.notify();
             return;
         }
@@ -1751,14 +1757,11 @@ impl LeftPanelView {
             }
             return;
         }
-        // 颜色：表单里点选优先；未点过则按身份稳定落色兜底（与随机默认同源规则）。
+        // 颜色：表单里点选优先；未点过则按「角色名」稳定落色兜底。
+        // 不再拼 `{agent}::{随机 uuid}` 当身份输入——那会让同一个名字每次建都换色，
+        // 且 agent 键与角色无关（panel-bk `store.ts:544`），拿它定色是假口径。
         let color = self.role_color.borrow().unwrap_or_else(|| {
-            let role_id = format!(
-                "{}::{}",
-                agent_key.unwrap_or("custom"),
-                panel_agent_group::contract::RoleId::generate().as_str()
-            );
-            color_for_identity(agent_key.unwrap_or("custom"), Some(&role_id))
+            color_for_identity(name.trim(), Some(name.trim()))
         });
         let magpie_route = self.role_magpie_route.borrow().clone();
         match Role::create(panel_agent_group::contract::NewRole {
@@ -1778,18 +1781,30 @@ impl LeftPanelView {
                         self.clear_role_fields(ctx);
                         *self.create_form.borrow_mut() = None;
                         *self.create_step.borrow_mut() = None;
-                        *self.selected_agent.borrow_mut() = None;
                         self.dismiss_create_overlay(ctx);
                         self.invalidate_roster_cache(ctx);
+                        // 「保存并开工」：表单里已选定 agent 就当场为该角色开会话，
+                        // 不留下「存了但坐不下」的半成品（旧口径只落盘、agent_key 白传）。
+                        if agent_key.is_some() {
+                            let role_id = role.id.as_str().to_string();
+                            self.start_role_session(&role_id, ctx);
+                        } else {
+                            *self.selected_agent.borrow_mut() = None;
+                        }
+                        self.toast_success(format!("角色「{}」已保存", role.name), ctx);
                     }
                     Err(e) => {
-                        log::warn!("角色落盘失败 {}：{}", e.path.display(), e.reason);
+                        let reason = format!("保存角色失败：{}（{}）", e.reason, e.path.display());
+                        log::warn!("{}", reason);
+                        self.toast_error(reason, ctx);
                         ctx.notify();
                     }
                 }
             }
             Err(e) => {
-                log::warn!("新建角色契约校验失败：{e}");
+                let reason = format!("新建角色被拒：{e}");
+                log::warn!("{}", reason);
+                self.toast_error(reason, ctx);
                 ctx.notify();
             }
         }
@@ -1809,7 +1824,13 @@ impl LeftPanelView {
             .map(|h| h.read(ctx, |ed, app| ed.buffer_text(app)))
             .unwrap_or_default();
         if name.trim().is_empty() || cwd.trim().is_empty() {
-            log::warn!("新建群被拒：群名与目录都不能为空");
+            let reason = if name.trim().is_empty() {
+                "建群被拒：群名不能为空"
+            } else {
+                "建群被拒：工作目录不能为空"
+            };
+            log::warn!("{}", reason);
+            self.toast_error(reason, ctx);
             ctx.notify();
             return;
         }
@@ -1866,27 +1887,21 @@ impl LeftPanelView {
             }
             return;
         }
-        // 重名/坏档前置闸（lookup_group 的第一个真消费者）：群文件按文件名落盘，
-        // 同名会静默覆盖既有群；坏档时名单显示的是旧快照，此时写入同样会盖掉
-        // 用户还没看见的档——两种都拦下，给出可读的下一步。
+        // 坏档前置闸：坏档时名单显示的是旧快照，此时写入会盖掉用户还没看见的档。
+        // **同名的群不再被拒**——对齐 panel-bk（`display_name` 不是唯一键），且载体文件名
+        // 是 `{slug}--{id8}.md`（`groups_file::group_filename`），uuid 主键已把两名同群
+        // 分到两个文件上，不存在互相覆盖。真正会覆盖的只有「文件名撞上别的 id 的档」，
+        // 那在写盘前用同一套 `group_filename` 现算一次就能查出，故这里拦的是路径冲突。
         match crate::ai::agent_group::lookup_group(name.trim()) {
-            crate::ai::agent_group::GroupLookup::Found(_) => {
-                log::warn!(
-                    "新建群被拒：已存在同名群「{}」，换个名字或先处理旧群",
-                    name.trim()
-                );
-                ctx.notify();
-                return;
-            }
             crate::ai::agent_group::GroupLookup::Broken { reasons } => {
-                log::warn!(
-                    "新建群被拒：群目录有坏档（{}），先修复再建",
-                    reasons.join("；")
-                );
+                let reason = format!("建群被拒：群目录有坏档（{}），先修复再建", reasons.join("；"));
+                log::warn!("{}", reason);
+                self.toast_error(reason, ctx);
                 ctx.notify();
                 return;
             }
-            crate::ai::agent_group::GroupLookup::NotFound { .. } => {}
+            crate::ai::agent_group::GroupLookup::Found(_)
+            | crate::ai::agent_group::GroupLookup::NotFound { .. } => {}
         }
         let checked: Vec<String> = self.member_checked.borrow().iter().cloned().collect();
         match Group::new(name.trim(), cwd.trim()) {
@@ -1902,10 +1917,24 @@ impl LeftPanelView {
                         Err(_) => rejected += 1,
                     }
                 }
-                if rejected > 0 {
-                    log::warn!("新建群：{} 个成员因超出上限/非法被跳过", rejected);
-                }
                 let dir = crate::ai::agent_group::groups_dir();
+                let filename =
+                    panel_agent_group::groups_file::group_filename(&group.display_name, group.id.as_str());
+                let target = dir.join(&filename);
+                if target.exists() {
+                    // 同名同 short-id 的档已存在（手改过文件或 id 截断撞车）：
+                    // 覆盖等于把别人的群换成这个，必须停下并说明。
+                    let reason = format!("建群被拒：{} 已存在一个同名同 id 的档，请改名后重试", filename);
+                    log::warn!("{}", reason);
+                    self.toast_error(reason, ctx);
+                    ctx.notify();
+                    return;
+                }
+                if rejected > 0 {
+                    let reason = format!("建群：{} 个成员超出上限（最多 10）或非法，已跳过", rejected);
+                    log::warn!("{}", reason);
+                    self.toast_error(reason, ctx);
+                }
                 match panel_agent_group::groups_file::write_group_file(&dir, &group) {
                     Ok(path) => {
                         log::info!("已落盘群 {}", path.display());
@@ -1915,15 +1944,20 @@ impl LeftPanelView {
                         *self.selected_agent.borrow_mut() = None;
                         self.dismiss_create_overlay(ctx);
                         self.invalidate_roster_cache(ctx);
+                        self.toast_success(format!("群「{}」已保存", group.display_name), ctx);
                     }
                     Err(e) => {
-                        log::warn!("群落盘失败 {}：{}", e.path.display(), e.reason);
+                        let reason = format!("群落盘失败：{}（{}）", e.reason, e.path.display());
+                        log::warn!("{}", reason);
+                        self.toast_error(reason, ctx);
                         ctx.notify();
                     }
                 }
             }
             Err(e) => {
-                log::warn!("新建群契约校验失败：{e}");
+                let reason = format!("建群被拒：{e}");
+                log::warn!("{}", reason);
+                self.toast_error(reason, ctx);
                 ctx.notify();
             }
         }
@@ -1960,7 +1994,7 @@ impl LeftPanelView {
         }
     }
 
-    /// 提交按钮文案跟随表单形态（panel：角色=「建好并坐下」、群=「建群」）。
+    /// 提交按钮文案跟随表单形态（角色=「保存角色」、改名=「保存改名」、群=「建群」）。
     fn set_save_label(&self, label: &'static str, ctx: &mut ViewContext<Self>) {
         if let Some(handle) = self.save_button.borrow().as_ref() {
             let handle = handle.clone();
@@ -2189,11 +2223,11 @@ impl LeftPanelView {
                 LeftPanelAction::OpenCreate
                 | LeftPanelAction::ShowAddMenu(_)
                 | LeftPanelAction::SwitchCreateKind(_)
+                | LeftPanelAction::OpenRolePicker
                 | LeftPanelAction::PickAgentForCreate(_)
                 | LeftPanelAction::SwitchToNewRoleForm
-                | LeftPanelAction::BackToPickAgent
                 | LeftPanelAction::BackToPickRole
-                | LeftPanelAction::SitExistingRole(_)
+                | LeftPanelAction::SeatRoleWithAgent(_)
                 | LeftPanelAction::CancelCreate
                 | LeftPanelAction::SubmitCreate
                 | LeftPanelAction::ToggleMember(_)
@@ -2216,6 +2250,8 @@ impl LeftPanelView {
                 | LeftPanelAction::TaskUnlinkBlock { .. }
                 | LeftPanelAction::ConfirmHandoff { .. }
                 | LeftPanelAction::RosterRowDropped { .. } => false,
+                #[cfg(feature = "task_handoff")]
+                LeftPanelAction::ConfirmTaskOffer { .. } => false,
             };
         }
     }
@@ -2370,12 +2406,8 @@ impl LeftPanelView {
                 save_roster_order(&next);
             }
             LeftPanelAction::OpenCreate => {
-                // 角色走两步流程：第一步选 agent（panel AddSeatDialog picked===null）。
-                *self.rename_target.borrow_mut() = None;
-                *self.rename_prefill.borrow_mut() = None;
-                *self.create_form.borrow_mut() = Some(CreateKind::Role);
-                *self.create_step.borrow_mut() = Some(CreateStep::PickAgent);
-                *self.selected_agent.borrow_mut() = None;
+                // 角色是独立实体：点「新建角色」直接进表单，不再要求先有一个 agent。
+                self.open_role_form(ctx);
                 self.request_create_overlay(ctx);
                 ctx.notify();
             }
@@ -2384,10 +2416,12 @@ impl LeftPanelView {
                 *self.rename_target.borrow_mut() = None;
                 *self.rename_prefill.borrow_mut() = None;
                 *self.create_form.borrow_mut() = Some(kind);
+                *self.seat_role.borrow_mut() = None;
                 match kind {
                     CreateKind::Role => {
-                        *self.create_step.borrow_mut() = Some(CreateStep::PickAgent);
-                        *self.selected_agent.borrow_mut() = None;
+                        self.open_role_form(ctx);
+                        self.request_create_overlay(ctx);
+                        ctx.notify();
                     }
                     CreateKind::Group => {
                         // 群表单是单页，无步骤机；确保编辑器就绪并聚焦群名。
@@ -2397,34 +2431,53 @@ impl LeftPanelView {
                         if let Some(handle) = self.group_name_editor.borrow().clone() {
                             ctx.focus(&handle);
                         }
+                        self.request_create_overlay(ctx);
+                        ctx.notify();
                     }
                 }
+            }
+            LeftPanelAction::SeatRoleWithAgent(role_id) => {
+                // 角色已选定 → 只剩「用哪个 agent 跑它」。座位是渲染层偏好，不落盘。
+                *self.seat_role.borrow_mut() = Some(role_id.clone());
+                *self.selected_agent.borrow_mut() = None;
+                *self.create_step.borrow_mut() = Some(CreateStep::PickAgent);
                 self.request_create_overlay(ctx);
                 ctx.notify();
             }
             LeftPanelAction::PickAgentForCreate(agent) => {
                 *self.selected_agent.borrow_mut() = Some(agent.clone());
+                let seat = self.seat_role.borrow().clone();
+                match seat.as_deref() {
+                    // 已带角色：当场开工，不再回到角色列表。
+                    Some(role_id) => self.start_role_session(role_id, ctx),
+                    None => {
+                        *self.create_step.borrow_mut() = Some(CreateStep::PickRole);
+                        ctx.notify();
+                    }
+                }
+            }
+            LeftPanelAction::OpenRolePicker => {
+                // 「为已有角色开工」：先挑角色，下一步再挑跑它的 agent。
+                *self.create_form.borrow_mut() = Some(CreateKind::Role);
                 *self.create_step.borrow_mut() = Some(CreateStep::PickRole);
+                *self.seat_role.borrow_mut() = None;
+                *self.selected_agent.borrow_mut() = None;
+                *self.rename_target.borrow_mut() = None;
+                *self.rename_prefill.borrow_mut() = None;
+                self.request_create_overlay(ctx);
                 ctx.notify();
             }
             LeftPanelAction::SwitchToNewRoleForm => {
-                *self.create_step.borrow_mut() = Some(CreateStep::NewRoleForm);
-                self.ensure_form_editors(CreateKind::Role, ctx);
-                self.set_save_label("建好并坐下", ctx);
-                self.focus_role_name(ctx);
-                ctx.notify();
-            }
-            LeftPanelAction::BackToPickAgent => {
-                *self.create_step.borrow_mut() = Some(CreateStep::PickAgent);
-                *self.selected_agent.borrow_mut() = None;
+                self.open_role_form(ctx);
+                self.request_create_overlay(ctx);
                 ctx.notify();
             }
             LeftPanelAction::BackToPickRole => {
                 *self.create_step.borrow_mut() = Some(CreateStep::PickRole);
+                *self.rename_target.borrow_mut() = None;
+                *self.rename_prefill.borrow_mut() = None;
+                self.set_save_label("保存角色", ctx);
                 ctx.notify();
-            }
-            LeftPanelAction::SitExistingRole(role_id) => {
-                self.sit_existing_role(role_id, ctx);
             }
             LeftPanelAction::ToggleMember(agent) => {
                 let mut set = self.member_checked.borrow_mut();
@@ -2513,6 +2566,28 @@ impl LeftPanelView {
             LeftPanelAction::TaskUnlinkBlock { blocker, blocked } => {
                 self.task_unlink_block(blocker, blocked, ctx);
             }
+            #[cfg(feature = "task_handoff")]
+            LeftPanelAction::ConfirmTaskOffer {
+                proposal_id,
+                task,
+                target,
+            } => {
+                use crate::ai::blocklist::orchestration_events::OrchestrationEventService;
+                let result = OrchestrationEventService::handle(ctx).update(ctx, |svc, cx| {
+                    svc.confirm_task_offer(*proposal_id, task, *target, cx)
+                });
+                if let Err(reason) = result {
+                    let window = ctx.window_id();
+                    crate::workspace::ToastStack::handle(ctx).update(ctx, |toasts, cx| {
+                        toasts.add_ephemeral_toast(
+                            crate::view_components::DismissibleToast::error(reason),
+                            window,
+                            cx,
+                        );
+                    });
+                }
+                ctx.notify();
+            }
             LeftPanelAction::ConfirmHandoff {
                 source_conversation_id,
                 target_token,
@@ -2562,7 +2637,7 @@ impl LeftPanelView {
         ctx.notify();
     }
 
-    /// 「＋建任务」展开态懒建标题输入框。
+    /// Lazily create the title and context editors for a new task.
     fn ensure_task_editor(&mut self, ctx: &mut ViewContext<Self>) {
         if self.task_title_editor.borrow().is_some() {
             return;
@@ -2581,6 +2656,19 @@ impl LeftPanelView {
             editor
         });
         *self.task_title_editor.borrow_mut() = Some(handle);
+        let detail = ctx.add_typed_action_view(|ctx| {
+            let options = EditorOptions {
+                text: TextOptions::ui_text(Some(14.), Appearance::as_ref(ctx)),
+                clear_selections_on_blur: true,
+                autogrow: false,
+                single_line: false,
+                ..Default::default()
+            };
+            let mut editor = EditorView::new(options, ctx);
+            editor.set_placeholder_text("任务上下文（可选）", ctx);
+            editor
+        });
+        *self.task_detail_editor.borrow_mut() = Some(detail);
     }
 
     /// 「＋建任务」提交：读标题 → dispatch_create 落盘（真生产者口径，失败 warn 可见）。
@@ -2708,13 +2796,18 @@ impl LeftPanelView {
             ctx.notify();
             return;
         }
+        let detail = self
+            .task_detail_editor
+            .borrow()
+            .as_ref()
+            .map(|h| h.read(ctx, |ed, app| ed.buffer_text(app)))
+            .unwrap_or_default();
         let task = match panel_agent_group::GroupId::build(group_id.clone())
-            .ok()
-            .and_then(|gid| panel_agent_group::Task::new(title.trim(), "", Some(gid)).ok())
+            .and_then(|gid| panel_agent_group::Task::new(title.trim(), detail.trim_end(), Some(gid)))
         {
-            Some(task) => task,
-            None => {
-                log::warn!("建任务被拒：契约校验未过（群 id 或标题非法）");
+            Ok(task) => task,
+            Err(error) => {
+                log::warn!("建任务被拒：{error}");
                 ctx.notify();
                 return;
             }
@@ -2722,12 +2815,8 @@ impl LeftPanelView {
         match crate::ai::agent_group::dispatch_create(&task) {
             Ok(path) => {
                 log::info!("已建任务 {} → {}", task.id.as_str(), path.display());
-                // 输入框保留（不销毁）：提交后 buffer_text 仍是原文，重开会「凭空多出
-                // 一条同题任务」。改为清空 + 折叠表单，与改名提交的 clear_role_fields 同法。
-                if let Some(handle) = self.task_title_editor.borrow().as_ref() {
-                    handle.update(ctx, |ed, ed_ctx| ed.clear_buffer(ed_ctx));
-                }
-                *self.task_title_editor.borrow_mut() = None;
+                self.task_title_editor.borrow_mut().take();
+                self.task_detail_editor.borrow_mut().take();
                 self.invalidate_roster_cache(ctx);
             }
             Err(e) => {
@@ -2779,7 +2868,7 @@ impl LeftPanelView {
         let mut bound = 0usize;
         model.update(ctx, |m, _| {
             for (terminal_view_id, _) in &targets {
-                m.record(*terminal_view_id, Some(binding_key.clone()));
+                m.record_display_binding(*terminal_view_id, binding_key.clone());
                 bound += 1;
             }
         });
@@ -2792,31 +2881,79 @@ impl LeftPanelView {
         ctx.notify();
     }
 
-    /// 角色行点击聚焦：按 `{agent}::{角色名}` 认领键找到该角色的活跃会话终端，
-    /// dispatch FocusTerminalViewInWorkspace（workspace 已有跨 tab/跨窗聚焦链）。
-    /// 步骤②点已有角色「坐下」：把弹层选中 agent 名下**裸键**会话绑定到该角色
-    /// （键 = `{agent}::{角色名}`，与 U4a send_message / 群绑定的认领键同法）。
-    /// 无选中 agent（绕过步骤①直发）→ 如实拒绝；有角色无裸键会话 → 只关弹层，
-    /// 开新会话是另一条链（与行点击同口径，不造假绑定）。
-    fn sit_existing_role(&mut self, role_id: &str, ctx: &mut ViewContext<Self>) {
-        let Some(agent_key) = self.selected_agent.borrow().clone() else {
-            log::warn!("坐下被拒：未先选中 agent（role={role_id}）");
-            return;
-        };
-        let role = self
+    /// 把一条结果摆到用户眼前。弹层里的成败只写 log 等于静默失败
+    /// （`realpkg-defects.md` P0-3 的病灶之一就是「所有拒绝只走 log::warn」）。
+    fn toast(
+        &self,
+        toast: crate::view_components::DismissibleToast<crate::workspace::WorkspaceAction>,
+        ctx: &mut ViewContext<Self>,
+    ) {
+        let window = ctx.window_id();
+        crate::workspace::ToastStack::handle(ctx).update(ctx, |toasts, cx| {
+            toasts.add_ephemeral_toast(toast, window, cx);
+        });
+    }
+
+    fn toast_error(&self, message: impl Into<String>, ctx: &mut ViewContext<Self>) {
+        self.toast(
+            crate::view_components::DismissibleToast::error(message.into()),
+            ctx,
+        );
+    }
+
+    fn toast_success(&self, message: impl Into<String>, ctx: &mut ViewContext<Self>) {
+        self.toast(
+            crate::view_components::DismissibleToast::success(message.into()),
+            ctx,
+        );
+    }
+
+    /// 按 id 取角色：缓存命中优先，未命中回落磁盘载体（缓存冷/写盘后未刷新时
+    /// 不能让「刚建的角色」查不到）。
+    fn role_by_id(&self, role_id: &str) -> Option<Role> {
+        if let Some(role) = self
             .roster_cache
             .borrow()
             .as_ref()
             .and_then(|c| c.roles.iter().find(|r| r.id.as_str() == role_id).cloned())
-            .or_else(|| {
-                let dir = crate::ai::agent_group::roles_dir();
-                panel_agent_group::roles_file::load_roles_dir(&dir)
-                    .roles
-                    .into_iter()
-                    .find(|r| r.id.as_str() == role_id)
-            });
-        let Some(role) = role else {
-            log::warn!("坐下被拒：名单载体里没有 id={role_id} 的角色");
+        {
+            return Some(role);
+        }
+        let dir = crate::ai::agent_group::roles_dir();
+        panel_agent_group::roles_file::load_roles_dir(&dir)
+            .roles
+            .into_iter()
+            .find(|r| r.id.as_str() == role_id)
+    }
+
+    /// 进入「新建角色」表单：角色是独立实体，不依赖先有一个 agent，
+    /// 因此这是 `＋菜单「新建角色」` 与弹层里「+ 新建角色」的共用入口。
+    fn open_role_form(&mut self, ctx: &mut ViewContext<Self>) {
+        *self.create_form.borrow_mut() = Some(CreateKind::Role);
+        *self.create_step.borrow_mut() = Some(CreateStep::NewRoleForm);
+        *self.seat_role.borrow_mut() = None;
+        *self.selected_agent.borrow_mut() = None;
+        *self.rename_target.borrow_mut() = None;
+        *self.rename_prefill.borrow_mut() = None;
+        self.ensure_form_editors(CreateKind::Role, ctx);
+        self.set_save_label("保存角色", ctx);
+        self.focus_role_name(ctx);
+    }
+
+    /// 步骤②选定 agent 后为该角色开工：把该 agent 名下**未认领**会话绑到
+    /// `{agent}::{角色名}`（与 U4a send_message / 群绑定同法）；一个都没有就请求
+    /// Workspace 新建该 agent 的会话。无选中 agent（绕过步骤①直发）→ 如实拒绝并提示。
+    fn start_role_session(&mut self, role_id: &str, ctx: &mut ViewContext<Self>) {
+        let Some(agent_key) = self.selected_agent.borrow().clone() else {
+            let reason = format!("开工被拒：还没选定可驱动的 agent（role={role_id}）");
+            log::warn!("{}", reason);
+            self.toast_error(reason, ctx);
+            return;
+        };
+        let Some(role) = self.role_by_id(role_id) else {
+            let reason = format!("开工被拒：角色目录里没有 id={role_id} 的档");
+            log::warn!("{}", reason);
+            self.toast_error(reason, ctx);
             *self.create_form.borrow_mut() = None;
             *self.create_step.borrow_mut() = None;
             *self.selected_agent.borrow_mut() = None;
@@ -2836,55 +2973,51 @@ impl LeftPanelView {
             .collect();
         if targets.is_empty() {
             log::info!(
-                "角色「{}」在 agent「{agent_key}」名下无未认领会话，仅关闭弹层",
+                "角色「{}」在 agent「{agent_key}」名下无未认领会话，请求新建会话（键={owned}）",
                 role.name
             );
+            ctx.emit(LeftPanelEvent::CreateSessionForAgent(agent_key));
         } else {
             let model = crate::ai::agent_group::bindings::SessionRoleModel::handle(ctx);
             let count = targets.len();
             let binding_key = owned.clone();
             model.update(ctx, move |m, _| {
                 for terminal_view_id in &targets {
-                    m.record(*terminal_view_id, Some(binding_key.clone()));
+                    m.record_display_binding(*terminal_view_id, binding_key.clone());
                 }
             });
             log::info!(
-                "坐下：角色「{}」已绑定 {count} 个会话（键={owned}）",
+                "开工：角色「{}」已绑定 {count} 个会话（键={owned}）",
                 role.name
             );
         }
         *self.selected_roster_id.borrow_mut() = Some(role.id.as_str().to_string());
         *self.create_form.borrow_mut() = None;
         *self.create_step.borrow_mut() = None;
+        *self.seat_role.borrow_mut() = None;
         *self.selected_agent.borrow_mut() = None;
         self.dismiss_create_overlay(ctx);
         ctx.notify();
     }
 
     fn focus_role_session(&mut self, role_id: &str, ctx: &mut ViewContext<Self>) {
-        let Some(role) = self
-            .roster_cache
-            .borrow()
-            .as_ref()
-            .and_then(|c| c.roles.iter().find(|r| r.id.as_str() == role_id).cloned())
-        else {
+        let Some(role) = self.role_by_id(role_id) else {
             return;
         };
 
-        // 提取 agent key（格式为 "agent::role_name"）
-        let agent_key = role.id.as_str().split("::").next().map(String::from);
-
         use crate::terminal::cli_agent_sessions::CLIAgentSessionsModel;
         let suffix = role_session_key(&role.name);
+        // agent 取**会话真值**，不取 `role.id` 前缀：角色主键与 agent 无关（对齐
+        // panel-bk `store.ts:544`），自建角色的 id 是 uuid，按前缀解析必然解析不出。
         let target = CLIAgentSessionsModel::as_ref(ctx)
             .all_sessions_with_ids()
             .find(|(_, s)| session_belongs_to_role(s, &suffix))
-            .map(|(id, _)| id);
+            .map(|(id, s)| (id, seat_base(&s.agent.to_serialized_name()).to_string()));
 
         match target {
-            Some(target) => {
+            Some((target, agent_key)) => {
                 // 有活跃会话：发送页签过滤事件 + 聚焦
-                ctx.emit(LeftPanelEvent::FilterTabsByAgent(agent_key));
+                ctx.emit(LeftPanelEvent::FilterTabsByAgent(Some(agent_key)));
                 ctx.dispatch_typed_action_deferred(WorkspaceAction::FocusTerminalViewInWorkspace {
                     terminal_view_id: target,
                 });
@@ -2897,41 +3030,56 @@ impl LeftPanelView {
         }
     }
 
-    /// 为角色创建新会话（双击角色行时调用）。
+    /// 为角色创建新会话（双击角色行时调用）。角色不绑 agent，
+    /// 因此 agent 取「本次流程已选定的 agent」，没有就退回选 agent 那一步，
+    /// 不再从 `role.id` 里 `split("::")` 猜（角色主键是 uuid，猜不出）。
+    /// 双击角色行：有活跃会话就聚焦，没有就为该角色开一条。
+    /// agent 取「本次流程已选定的 agent」→「该角色已有会话的 agent 真值」→
+    /// 两者都没有时**不编造默认 agent**，改为打开「选可驱动 agent」屏让用户选。
     fn create_new_session_for_role(&mut self, role_id: &str, ctx: &mut ViewContext<Self>) {
-        let Some(role) = self
-            .roster_cache
-            .borrow()
-            .as_ref()
-            .and_then(|c| c.roles.iter().find(|r| r.id.as_str() == role_id).cloned())
-        else {
-            log::warn!("创建会话被拒：找不到 id={role_id} 的角色");
+        let Some(role) = self.role_by_id(role_id) else {
+            let reason = format!("开工被拒：角色目录里没有 id={role_id} 的档");
+            log::warn!("{}", reason);
+            self.toast_error(reason, ctx);
             return;
         };
-
-        // 获取该角色对应的 agent key（从 role id 中提取，格式为 "agent::role_name"）
-        let agent_key = role
-            .id
-            .as_str()
-            .split("::")
-            .next()
-            .unwrap_or("")
-            .to_string();
-        if agent_key.is_empty() {
-            log::warn!("创建会话被拒：角色「{}」没有关联的 agent", role.name);
-            return;
+        use crate::terminal::cli_agent_sessions::CLIAgentSessionsModel;
+        let suffix = role_session_key(&role.name);
+        let agent_key = self
+            .selected_agent
+            .borrow()
+            .clone()
+            .or_else(|| {
+                CLIAgentSessionsModel::as_ref(ctx)
+                    .all_sessions_with_ids()
+                    .find(|(_, s)| session_belongs_to_role(s, &suffix))
+                    .map(|(_, s)| seat_base(&s.agent.to_serialized_name()).to_string())
+            });
+        match agent_key {
+            Some(agent_key) => {
+                *self.selected_agent.borrow_mut() = Some(agent_key.clone());
+                ctx.emit(LeftPanelEvent::CreateSessionForAgent(agent_key.clone()));
+                log::info!(
+                    "已请求为角色「{}」(agent={agent_key}) 创建新会话",
+                    role.name
+                );
+            }
+            None => {
+                log::info!("角色「{}」无可推断的 agent，转入「选可驱动 agent」", role.name);
+                ctx.dispatch_typed_action_deferred(LeftPanelAction::SeatRoleWithAgent(
+                    role.id.as_str().to_string(),
+                ));
+            }
         }
-
-        // 发送事件请求 Workspace 创建指定 agent 的新会话
-        ctx.emit(LeftPanelEvent::CreateSessionForAgent(agent_key.clone()));
-        log::info!(
-            "已请求为角色「{}」(agent={}) 创建新会话",
-            role.name,
-            agent_key
-        );
     }
 
-    /// 打开或创建群消息（双击群行时调用）。
+    /// 双击群行 = 打开这个群的落地页。
+    /// 旧口径写成「打开群消息」，实际只取 `members.first()` 开一条会话、既不带
+    /// `group.cwd` 也不碰其余成员（`realpkg-defects.md` P0-6）——那是在开一个
+    /// 与群无关的单人会话。这里改成群的真落地页：选中该行展开群任务板（本 fork
+    /// 现有的群视图）、按群目录开一个工作页签把 cwd 带下去、再给在册成员打群绑定键。
+    /// **群聊天载体（成员间消息流）本轮不实现**：它需要 `GroupWire.threadId` 等价字段，
+    /// 而该契约由并行 agent 在 `crates/panel_agent_group` 定义，此处不私造第二套格式。
     fn open_or_create_group_chat(&mut self, group_id: &str, ctx: &mut ViewContext<Self>) {
         let groups: Vec<Group> = self
             .roster_cache
@@ -2939,36 +3087,27 @@ impl LeftPanelView {
             .as_ref()
             .map(|c| c.groups.clone())
             .unwrap_or_default();
-
-        let Some(group) = groups.iter().find(|g| g.id.as_str() == group_id) else {
-            log::warn!("打开群消息被拒：找不到 id={group_id} 的群");
+        let Some(group) = groups.iter().find(|g| g.id.as_str() == group_id).cloned() else {
+            let reason = format!("打开群被拒：群目录里没有 id={group_id} 的档");
+            log::warn!("{}", reason);
+            self.toast_error(reason, ctx);
             return;
         };
-
-        // 群聊使用第一个成员的 agent，或者创建一个通用会话
-        // TODO: 未来可扩展为专门的群聊会话类型
-        if let Some(first_member) = group.members.first() {
-            let agent_key = first_member
-                .agent_id
-                .as_str()
-                .split("::")
-                .next()
-                .unwrap_or("")
-                .to_string();
-            if !agent_key.is_empty() {
-                ctx.emit(LeftPanelEvent::CreateSessionForAgent(agent_key.clone()));
-                log::info!(
-                    "已请求为群「{}」创建新会话 (使用成员 agent={})",
-                    group.display_name,
-                    agent_key
-                );
-                return;
-            }
+        *self.selected_roster_id.borrow_mut() = Some(group.id.as_str().to_string());
+        let cwd = std::path::PathBuf::from(group.cwd.trim());
+        if cwd.is_absolute() {
+            ctx.dispatch_typed_action_deferred(WorkspaceAction::OpenDirectoryInNewTab { path: cwd });
+        } else {
+            log::warn!("群「{}」的 cwd 不是绝对路径（{:?}），未开工作页签", group.display_name, group.cwd);
         }
-
-        // 如果没有成员或无法提取 agent key，创建空会话
-        ctx.dispatch_typed_action_deferred(WorkspaceAction::AddAgentTab);
-        log::info!("已为群「{}」创建空会话", group.display_name);
+        self.bind_group_to_sessions(group_id, ctx);
+        log::info!(
+            "打开群「{}」落地页（cwd={}，成员 {} 人）",
+            group.display_name,
+            group.cwd,
+            group.members.len()
+        );
+        ctx.notify();
     }
 
     /// 删除群：文件载体是真源（U4b），删档即删群。先重读磁盘拿**当前真值**再定位
@@ -3008,8 +3147,10 @@ impl LeftPanelView {
             *self.rename_prefill.borrow_mut() = Some(role.name.clone());
             *self.create_form.borrow_mut() = Some(CreateKind::Role);
             *self.create_step.borrow_mut() = Some(CreateStep::NewRoleForm);
-            *self.selected_agent.borrow_mut() =
-                role.id.as_str().split("::").next().map(String::from);
+            // 改名不隐含「该角色属于某个 agent」：角色主键是 uuid，从前缀解析只会
+            // 把 uuid 当 agent 名渲染出一个假按钮。清空座位选择，改完名 stays agent-agnostic。
+            *self.selected_agent.borrow_mut() = None;
+            *self.seat_role.borrow_mut() = None;
             *self.role_color.borrow_mut() = Some(role.color);
             self.ensure_form_editors(CreateKind::Role, ctx);
             self.set_save_label("保存改名", ctx);
@@ -3469,6 +3610,11 @@ impl View for LeftPanelView {
                     &mut head_counts,
                     tasks_block,
                     &handoff_proposals,
+                    #[cfg(feature = "task_handoff")]
+                    selected
+                        .as_ref()
+                        .filter(|_| !handoff_proposals.is_empty())
+                        .map(|_| self.tasks_cached().0),
                 );
                 *self.roster_visible_keys.borrow_mut() = visible_keys;
                 *self.roster_head_counts.borrow_mut() = head_counts;
@@ -3598,7 +3744,7 @@ const ROSTER_LIST_H_PADDING: f32 = 8.;
 /// （tokens.css:83）。它是顶栏唯一控件，尺寸错一分，「新建」浮层的锚点
 /// （panel `r.right-176 / r.bottom+6`）就跟着错位，所以与行高同级放常量区、
 /// 交给 panel_parity_tests 钉住，不再窝在函数里当局部 const。
-const ROSTER_ADD_BUTTON_SIZE: f32 = 32.;
+const ROSTER_ADD_BUTTON_SIZE: f32 = 24.;
 const ROSTER_ADD_BUTTON_RADIUS: f32 = 6.;
 /// 名单行文字档：panel `.ob-name` 14px / `.ob-chip` 11px / `.ob-line2` 12px
 /// （openbot.css:320-329、330-342、361-370）。
@@ -3837,6 +3983,17 @@ fn render_group_tasks(
                 .finish(),
         );
     }
+    if let Some(editor) = me.task_detail_editor.borrow().as_ref() {
+        column.add_child(
+            ForceWidthBox::new(
+                ConstrainedBox::new(ChildView::new(editor).finish())
+                    .with_height(64.)
+                    .finish(),
+            )
+            .with_width(180.)
+            .finish(),
+        );
+    }
     for task in &tasks {
         let status_color = match task.status {
             TaskStatus::InProgress => ColorU::new(0xa5, 0xd5, 0xfe, 0xff),
@@ -3916,8 +4073,8 @@ fn render_group_tasks(
                 }
                 row.add_child(step_btn);
             }
-            // U12 展开钮：有详情/出边/入边任一才画（无能力不画控件）。
-            let has_more = !task.detail.trim().is_empty()
+            // In-progress tasks have a recovery action, even if they have no detail text.
+            let has_more = task.status == TaskStatus::InProgress || !task.detail.trim().is_empty()
                 || !task.blocks.is_empty()
                 || !board.open_blockers(&task.id).is_empty();
             if has_more {
@@ -3970,20 +4127,37 @@ fn render_group_tasks(
             if expanded {
                 for b in &blockers {
                     let bid = b.to_string();
-                    lines.add_child(link_action_row(
+                    let unlink = link_action_row(
                         format!("解除 · {bid}"),
                         font,
                         appearance,
                         LeftPanelAction::TaskUnlinkBlock {
-                            blocker: bid,
+                            blocker: bid.clone(),
                             blocked: task.id.as_str().to_string(),
                         },
-                    ));
+                    );
+                    #[cfg(feature = "gui_drive")]
+                    let unlink = anchor_task_button(unlink, task.id.as_str(), &format!("解除 · {bid}"));
+                    lines.add_child(unlink);
                 }
             }
         }
         // U12 详情展开：detail 正文（载体有真生产者：Task::new/表单）+ 出边清单。
         if expanded {
+            if task.status == TaskStatus::InProgress {
+                let button = link_action_row(
+                    "退回待办".to_owned(),
+                    font,
+                    appearance,
+                    LeftPanelAction::TaskStatusStep {
+                        task_id: task.id.as_str().to_owned(),
+                        next: TaskStatus::Pending,
+                    },
+                );
+                #[cfg(feature = "gui_drive")]
+                let button = anchor_task_button(button, task.id.as_str(), "退回待办");
+                lines.add_child(button);
+            }
             if !task.detail.trim().is_empty() {
                 lines.add_child(
                     Text::new(task.detail.trim().to_string(), font, 11.)
@@ -4424,37 +4598,13 @@ fn seal_face(seal: &'static str, size: f32) -> Box<dyn Element> {
     .finish()
 }
 
-/// 群拼脸里的一个格子（panel `.group-face`：`width/height:100%`、无 `object-fit`）：
-/// 整张幽灵按格子**短边等比**缩放后底对齐，越出格子的部分由外层圆角框裁掉。
-///
-/// 为什么要先查资产原始尺寸再算：不查就会把 128×128 直接塞进 22.5×46 的跨行格，
-/// `contain` 出来的图被压扁——这正是 2026-11 用户说「头像太丑」的那次失真
-/// （`eebcf2aca` 的实测结论，这里照抄它的算法，不重新发明）。
-/// 资产还没落地（首帧 `Loading`）时退回格子全尺寸，与旧实现一致。
-fn seal_cell(seal: &'static str, w: f32, h: f32, app: &AppContext) -> Box<dyn Element> {
-    let source = AssetSource::Bundled { path: seal };
-    let native = match AssetCache::as_ref(app).load_asset::<ImageType>(source) {
-        AssetState::Loaded { data } => data.image_size().map(|s| s.to_f32()),
-        _ => None,
-    };
-    let img = || {
-        Image::new(AssetSource::Bundled { path: seal }, CacheOption::BySize)
-            .contain()
-            .finish()
-    };
-    if let Some(native) = native.filter(|s| s.x() > 0. && s.y() > 0.) {
-        let scale = (w / native.x()).min(h / native.y());
-        let tw = (native.x() * scale).round();
-        let th = (native.y() * scale).round();
-        return ConstrainedBox::new(Align::new(img()).bottom_center().finish())
-            .with_width(tw.max(1.))
-            .with_height(th.max(1.))
-            .finish();
-    }
-    ConstrainedBox::new(Align::new(img()).bottom_center().finish())
-        .with_width(w)
-        .with_height(h)
-        .finish()
+/// Match panel-bk's `.group-face` cover sizing and clip to each cell before
+/// compositing the group, so a tall cell never paints over its neighbors.
+fn seal_cell(seal: &'static str, w: f32, h: f32) -> Box<dyn Element> {
+    let image = Image::new(AssetSource::Bundled { path: seal }, CacheOption::Original)
+        .cover()
+        .finish();
+    Clipped::new(ConstrainedBox::new(image).with_width(w).with_height(h).finish()).finish()
 }
 
 /// 品牌图标脸：吃 `CLIAgent::icon()` 这张真授权表（Claude sunburst / Qoder /
@@ -4562,45 +4712,18 @@ fn render_face_with_mood(
         .finish()
 }
 
-// OMJF-00000：删除 `ghost_cell` / `ghost_seal_image`（幽灵位图进格底对齐那套
-// panel 贴法）。群格现在画真品牌字形，尺寸由 `member_face` 按 `w.min(h)` 居中钉死，
-// 不再需要按资产原比例反推 contain 尺寸。
-
-/// 群拼脸的**单格**脸：真品牌 logo（与角色行同走 `brand_glyph_face` 单点）。
-///
-/// OMJF-00000（用户 2026-12-06 拍板「群头像不能有兜底」）：此前末档是
-/// `ghost_seal_for_identity` = 身份键 FNV 散列现造一个八色换色剪影——那张色既不是
-/// 用户选的、也没落盘（违反 plan.md R-1 生产者存在性），形状又不是该品牌的 logo。
-/// 现在：有授权 logo 才画，没有就返回 `None` 由调用方留空槽。
-///
-/// 格子可能是非正方形（n2/n3 左列为 23×46 跨行格），故取 `w.min(h)` 做 logo 尺寸
-/// 再居中，避免等比缩放被纵向裁切砍头。
-fn member_face(
-    agent_id: &str,
-    role: Option<&Role>,
-    w: f32,
-    h: f32,
-    app: &AppContext,
-) -> Box<dyn Element> {
-    // OMJF-00000（2026-12-08）：群格每格 = **同一张换色应用图标**，色按身份单点取
-    // （角色档案色优先，无角色按稳定散列）。此前这里画厂商品牌 logo，且「无授权资产
-    // 就不画」——用户口径是「角色头像和群头像用应用图标，只是改不同颜色」，未知 agent
-    // 也该有自己的色，所以两个分支一起取消。
+/// 群成员使用与角色行同源的换色应用图标。
+fn member_face(agent_id: &str, role: Option<&Role>, w: f32, h: f32) -> Box<dyn Element> {
     let color = identity_display_color(seat_base(agent_id), role);
-    seal_cell(role_face_seal(color), w, h, app)
+    seal_cell(role_face_seal(color), w, h)
 }
 
-/// 群拼脸（panel `.group-avatar` n1..n4 + `.group-more` 角标）：方格拼块、1px 缝、
-/// radius-lg 裁边；每格 = 该成员 agent 的**真品牌 logo**（无授权资产则留空格）。
-/// 超过 4 人右下角「+N」。
+/// 群头像最多显示四个成员格，更多成员由右下角「+N」标记。
 fn render_group_face(
     group: &Group,
     roles_by_agent: &HashMap<String, Role>,
     mood: RosterMood,
     appearance: &Appearance,
-    // OMJF-00000（2026-12-08 恢复）：`app` 只为 `seal_cell` 查 bundled 位图原始尺寸而存在——
-    // 不查就会把 128×128 压进跨行格，正是上次「头像太丑」的失真根因（见 `seal_cell`）。
-    app: &AppContext,
 ) -> Box<dyn Element> {
     let half = (FACE_SIZE - GROUP_GAP) / 2.;
     let cell = |member_index: usize, w: f32, h: f32| -> Box<dyn Element> {
@@ -4608,11 +4731,13 @@ fn render_group_face(
         // 没有角色时按身份键稳定散列（与 chip 圆点同源）。圆角与底色由外层网格框负责，
         // 越出格子的部分被裁掉，布局不错位。
         let agent_id = group.members[member_index].agent_id.as_str();
+        // 认领键有两种现存形态：`{agent}::{角色名}`（角色座位）与裸 `{agent}`（vendor 成员）。
+        // 前者查尾段，后者整串查——都查不到才回落品牌色。
         let role = match agent_id.split_once("::") {
-            Some((_, rid)) => roles_by_agent.get(rid),
-            None => None,
+            Some((_, tail)) => roles_by_agent.get(tail),
+            None => roles_by_agent.get(agent_id),
         };
-        member_face(agent_id, role, w, h, app)
+        member_face(agent_id, role, w, h)
     };
 
     let members = &group.members;
@@ -4957,7 +5082,9 @@ where
 
 /// U25：任务卡按钮锚点 id 前缀（后接 `任务id:钮字面`）。渲染层与驱动层共用同一构造
 /// 口径，判读零复制；同任务内钮字面唯一（推进/完成/重开互斥、详情/收起互斥），跨任务
-/// 由 id 隔离。
+/// 由 id 隔离。只有驱动需要定位锚点，故与 `anchor_task_button` 同门，避免 release 侧
+/// 出现无人使用的常量。
+#[cfg(feature = "gui_drive")]
 pub const TASK_BUTTON_ANCHOR_PREFIX: &str = "left_panel:task_btn:";
 
 /// U25：给任务卡按钮套位置锚点（post-paint 几何断言与合成点击定位用；平台陈旧矩形行为
@@ -5047,7 +5174,7 @@ fn render_group_row(
         .unwrap_or(RosterMood::Idle);
     render_roster_row(
         || {
-            let face = render_group_face(group, roles_by_agent, mood, appearance, app);
+            let face = render_group_face(group, roles_by_agent, mood, appearance);
             if !selected {
                 return face;
             }
@@ -5113,7 +5240,7 @@ impl LeftPanelView {
     /// ＋ 新建弹层（panel AddSeatDialog/CreateGroupForm 的等价式）：覆盖名单区、点外部取消。
     /// Modal 三段式（head/body/actions）。角色走两步流程（PickAgent→PickRole→NewRoleForm），
     /// 群为单页表单（chip-toggle 成员）。真源状态在 LeftPanelView，这里只按步骤分叉渲染。
-    fn render_create_form(&self, appearance: &Appearance) -> Box<dyn Element> {
+    fn render_create_form(&self, appearance: &Appearance, app: &AppContext) -> Box<dyn Element> {
         let Some(kind) = *self.create_form.borrow() else {
             return Empty::new().finish();
         };
@@ -5121,6 +5248,8 @@ impl LeftPanelView {
         let font = appearance.ui_font_family();
 
         // head 标题随形态/步骤而变（panel modal-head）；改名模式覆盖为「重命名」。
+        // 「添加座位」不再作为任何一屏的标题——座位是渲染层偏好（panel-bk 的
+        // `UiStore.tsx` localStorage），产品语义是「角色 agent」。
         let renaming = self.rename_target.borrow().is_some();
         let title: &'static str = if renaming {
             "重命名"
@@ -5129,7 +5258,8 @@ impl LeftPanelView {
                 CreateKind::Group => "新建群",
                 CreateKind::Role => match *self.create_step.borrow() {
                     Some(CreateStep::NewRoleForm) => "新建角色",
-                    _ => "添加座位",
+                    Some(CreateStep::PickRole) => "选角色开工",
+                    _ => "选可驱动的 agent",
                 },
             }
         };
@@ -5189,9 +5319,9 @@ impl LeftPanelView {
 
         // ── body：按步骤/形态分叉（panel .modal-body flex-col gap12 padding14）──
         let body_children: Vec<Box<dyn Element>> = match kind {
-            CreateKind::Group => self.build_group_body(appearance),
+            CreateKind::Group => self.build_group_body(appearance, app),
             CreateKind::Role => match *self.create_step.borrow() {
-                Some(CreateStep::PickAgent) => self.build_pick_agent_body(appearance),
+                Some(CreateStep::PickAgent) => self.build_pick_agent_body(appearance, app),
                 Some(CreateStep::PickRole) => self.build_pick_role_body(appearance),
                 Some(CreateStep::NewRoleForm) | None => self.build_role_form_body(appearance),
             },
@@ -5264,54 +5394,59 @@ impl LeftPanelView {
         }
     }
 
-    /// 步骤①：可驱动 agent 列表（panel dock-pick-list，显示名下已占座位数）。
-    fn build_pick_agent_body(&self, appearance: &Appearance) -> Vec<Box<dyn Element>> {
+    /// 步骤「选可驱动 agent」：agent 列表 + 名下已占座位数（panel dock-pick-list）。
+    /// 座位数按 `SessionRoleModel` 的认领键统计——它是进程内唯一座位真源；
+    /// 旧口径拿 `role.id.split("::")` 计数，而角色主键与 agent 无关（uuid），恒为 0。
+    fn build_pick_agent_body(
+        &self,
+        appearance: &Appearance,
+        app: &AppContext,
+    ) -> Vec<Box<dyn Element>> {
         let theme = appearance.theme();
         let font = appearance.ui_font_family();
-        let roles = self.roster_snapshot();
+        let seat_keys: Vec<String> = crate::ai::agent_group::bindings::SessionRoleModel::handle(app)
+            .read(app, |m, _| m.bindings())
+            .into_iter()
+            .map(|(_, key)| key)
+            .collect();
         let mut out: Vec<Box<dyn Element>> = Vec::new();
-        out.push(render_step_back("选择一个 agent 坐下", None, appearance));
+        out.push(render_step_back(
+            "回到角色列表",
+            Some(LeftPanelAction::BackToPickRole),
+            appearance,
+        ));
         for agent in enum_iterator::all::<crate::terminal::cli_agent::CLIAgent>() {
-            if matches!(agent, crate::terminal::cli_agent::CLIAgent::Unknown) {
+            if matches!(agent, crate::terminal::CLIAgent::Unknown) {
                 continue;
             }
             let key = agent.to_serialized_name();
-            let seats = roles
+            let seats = seat_keys
                 .iter()
-                .filter(|r| r.id.as_str().split("::").next() == Some(key.as_str()))
+                .filter(|k| seat_base(k) == key)
                 .count();
             out.push(render_agent_pick_row(agent, seats, appearance, theme, font));
         }
         out
     }
 
-    /// 步骤②：选中 agent 名下已有角色 + 「+ 新建角色」。
+    /// 步骤「选已有角色」：列**全部**角色，不按 agent 过滤（角色是独立实体，
+    /// 对齐 panel-bk `store.ts:544`；绑到哪个 agent 是下一步的事）。
     fn build_pick_role_body(&self, appearance: &Appearance) -> Vec<Box<dyn Element>> {
         let font = appearance.ui_font_family();
         let theme = appearance.theme();
-        let selected = self.selected_agent.borrow().clone();
         let roles = self.roster_snapshot();
         let mut out: Vec<Box<dyn Element>> = Vec::new();
         out.push(render_step_back(
-            "换 agent",
-            Some(LeftPanelAction::BackToPickAgent),
+            "新建一个角色",
+            Some(LeftPanelAction::SwitchToNewRoleForm),
             appearance,
         ));
-        let mut any = false;
         for role in &roles {
-            let head = role.id.as_str().split("::").next().unwrap_or("");
-            if Some(head) == selected.as_deref() {
-                any = true;
-                out.push(render_existing_role_row(role, appearance, theme, font));
-            }
+            out.push(render_existing_role_row(role, appearance, theme, font));
         }
-        if !any {
-            out.push(empty_hint(
-                "该 agent 还没有角色 · 点下方新建一个",
-                appearance,
-            ));
+        if roles.is_empty() {
+            out.push(empty_hint("还没有角色 · 点上方新建一个", appearance));
         }
-        out.push(render_new_role_button(theme, font));
         out
     }
 
@@ -5544,7 +5679,7 @@ impl LeftPanelView {
     }
 
     /// 群表单 body：群名 / 工作目录 / 成员 chip-toggle 横排。
-    fn build_group_body(&self, appearance: &Appearance) -> Vec<Box<dyn Element>> {
+    fn build_group_body(&self, appearance: &Appearance, app: &AppContext) -> Vec<Box<dyn Element>> {
         let theme = appearance.theme();
         let font = appearance.ui_font_family();
         let label_color = theme.sub_text_color(theme.background()).into_solid();
@@ -5587,11 +5722,16 @@ impl LeftPanelView {
             out.push(field("工作目录", &cwd, FORM_FIELD_HEIGHT));
         }
         let checked = self.member_checked.borrow().clone();
-        let total = checked.len();
+        // 计数按契约上限（`MEMBER_LIMIT`）夹住：勾选集合是用户可点出来的状态，
+        // 超出上限时字面写「13，最多 10 个」是自相矛盾的假文案（真拦在写盘那步）。
+        let total = checked.len().min(panel_agent_group::contract::MEMBER_LIMIT);
         out.push(
             Container::new(
                 Text::new(
-                    format!("成员（{total}，最多 10 个，只能选可驱动的 agent）"),
+                    format!(
+                        "成员（{total}/{}，只能选可驱动的 agent）",
+                        panel_agent_group::contract::MEMBER_LIMIT
+                    ),
                     font,
                     12.,
                 )
@@ -5602,17 +5742,33 @@ impl LeftPanelView {
         );
         // panel `.member-picker`：chip 胶囊流式换行。panelui Flex 不 wrap，按每行 3 个分行铺。
         const CHIPS_PER_ROW: usize = 3;
-        let chip_agents: Vec<_> = enum_iterator::all::<crate::terminal::cli_agent::CLIAgent>()
+        // 候选 = 内置枚举（去掉 `Unknown` 这个占位值）**并上**当前有活跃会话、但序列化名
+        // 不在枚举里的 agent（用户自配的 CLI）。只列枚举会把 `gemini` 这类真实存在的
+        // agent 整类排除在建群成员之外。
+        let mut chip_keys: Vec<String> = enum_iterator::all::<crate::terminal::cli_agent::CLIAgent>()
             .filter(|agent| !matches!(agent, crate::terminal::cli_agent::CLIAgent::Unknown))
+            .map(|agent| agent.to_serialized_name())
             .collect();
-        for row_agents in chip_agents.chunks(CHIPS_PER_ROW) {
+        use crate::terminal::cli_agent_sessions::CLIAgentSessionsModel;
+        for key in CLIAgentSessionsModel::as_ref(app)
+            .all_sessions()
+            .filter_map(|s| {
+                let name = s.agent.to_serialized_name();
+                (!name.is_empty() && cli_agent_for_id(&name).is_none()).then_some(name)
+            })
+        {
+            if !chip_keys.contains(&key) {
+                chip_keys.push(key);
+            }
+        }
+        for row_keys in chip_keys.chunks(CHIPS_PER_ROW) {
             let mut chips = Flex::row()
                 .with_cross_axis_alignment(CrossAxisAlignment::Center)
                 .with_spacing(8.);
-            for &agent in row_agents {
-                let key = agent.to_serialized_name();
-                let on = checked.contains(&key);
-                chips.add_child(render_member_chip(agent, key, on, appearance));
+            for key in row_keys {
+                let agent = crate::terminal::CLIAgent::from_serialized_name(key);
+                let on = checked.contains(key);
+                chips.add_child(render_member_chip(agent, key.clone(), on, appearance));
             }
             out.push(chips.finish());
         }
@@ -5757,50 +5913,7 @@ fn render_existing_role_row(
     })
     .with_cursor(Cursor::PointingHand)
     .on_mouse_down(move |ctx, _, _| {
-        ctx.dispatch_typed_action(LeftPanelAction::SitExistingRole(role_id.clone()));
-    })
-    .finish()
-}
-
-/// 步骤②：「+ 新建角色」soft 按钮 → SwitchToNewRoleForm。
-fn render_new_role_button(
-    theme: &panel_core::ui::theme::PanelTheme,
-    font: panelui::fonts::FamilyId,
-) -> Box<dyn Element> {
-    let label_color = theme.sub_text_color(theme.background()).into_solid();
-    let state = MouseStateHandle::default();
-    Hoverable::new(state, move |st| {
-        let row = Flex::row()
-            .with_cross_axis_alignment(CrossAxisAlignment::Center)
-            .with_spacing(6.)
-            .with_child(
-                Text::new("+", font, 14.)
-                    .with_style(Properties::default().weight(Weight::Semibold))
-                    .with_color(label_color)
-                    .finish(),
-            )
-            .with_child(
-                Text::new("新建角色", font, 13.)
-                    .with_color(label_color)
-                    .finish(),
-            )
-            .with_main_axis_size(MainAxisSize::Min)
-            .finish();
-        let mut c = Container::new(row)
-            .with_border(Border::all(1.).with_border_fill(theme.surface_3()))
-            .with_padding_left(10.)
-            .with_padding_right(10.)
-            .with_padding_top(6.)
-            .with_padding_bottom(6.);
-        if st.is_hovered() {
-            c = c.with_background(internal_colors::fg_overlay_1(theme));
-        }
-        c.with_corner_radius(CornerRadius::with_all(Radius::Pixels(6.)))
-            .finish()
-    })
-    .with_cursor(Cursor::PointingHand)
-    .on_click(move |ctx, _, _| {
-        ctx.dispatch_typed_action(LeftPanelAction::SwitchToNewRoleForm);
+        ctx.dispatch_typed_action(LeftPanelAction::SeatRoleWithAgent(role_id.clone()));
     })
     .finish()
 }
@@ -6000,24 +6113,22 @@ fn render_roster(
     head_counts_out: &mut (usize, usize),
     tasks_block: Option<Box<dyn Element>>,
     handoff_proposals: &[crate::ai::blocklist::orchestration_events::HandoffProposal],
+    #[cfg(feature = "task_handoff")] offer_tasks: Option<TaskBoard>,
 ) -> Box<dyn Element> {
     // 展开块在行循环后追加，先留在这里（Box 只能 move 一次）。
     let mut tasks_block = tasks_block;
-    // 群成员脸要认领角色色（panel GroupAvatar：seat→role→color）。文件载体的座位键就是
-    // 「agent::role」（contract::Seat 的 identity_key 形态）：按 `::` 后段建角色索引，
-    // 座位查不到就回落品牌固定色——这是推导，不是新造的持久化真相。
+    // 群成员脸要认领角色色（panel GroupAvatar：seat→role→color）。座位认领键的形态是
+    // `{agent}::{角色名}`（`role_session_key`/U4a send_message 同法），所以索引必须按
+    // **角色名**建；按 `role.id` 建在角色主键改成 uuid 后恒查不中，成员脸全部回落品牌色。
+    // 兼容历史 `{agent}::{role_id}` 形态：那种键的尾段就是 id，同表里共存。
     let mut roles_by_agent: HashMap<String, Role> = HashMap::new();
     for role in roles {
-        let rid = role.id.as_str();
-        if let Some(key) = rid.split_once("::").map(|(_, tail)| tail) {
-            roles_by_agent
-                .entry(key.to_string())
-                .or_insert_with(|| role.clone());
-        } else {
-            roles_by_agent
-                .entry(rid.to_string())
-                .or_insert_with(|| role.clone());
-        }
+        roles_by_agent
+            .entry(role.name.clone())
+            .or_insert_with(|| role.clone());
+        roles_by_agent
+            .entry(role.id.as_str().to_string())
+            .or_insert_with(|| role.clone());
     }
 
     // 过滤判据对齐 panel SidebarLists.tsx:369：大小写不敏感，命中「名字 / 角色描述 /
@@ -6219,6 +6330,66 @@ fn render_roster(
                         .any(|m| m.agent_id.as_str() == p.target_token)
                 }) {
                     column.add_child(render_handoff_card(proposal, appearance));
+                    #[cfg(feature = "task_handoff")]
+                    if selected_id == Some(group.id.as_str())
+                        && group.display_name == proposal.group_name
+                    {
+                        use crate::ai::blocklist::BlocklistAIHistoryModel;
+                        let history = BlocklistAIHistoryModel::as_ref(app);
+                        if let (Some(board), Some(target)) = (
+                            &offer_tasks,
+                            history.conversation_id_for_agent_id(&proposal.target_token),
+                        ) {
+                            if history.terminal_view_id_for_conversation(&target).is_some() {
+                                for task in
+                                    board.tasks_in_group(&group.id).into_iter().filter(|t| {
+                                        t.status == TaskStatus::Pending
+                                            && t.session_id.is_none()
+                                            && board.prerequisites_complete(&t.id)
+                                    })
+                                {
+                                    use panel_agent_group::tasks_file::{dispatch, task_filename};
+                                    let path = crate::ai::agent_group::tasks_dir().join(task_filename(&task.title, task.id.as_str()));
+                                    let Ok(snapshot) = dispatch::read(&path) else { continue };
+                                    if snapshot.task.id != task.id || snapshot.task.group_id.as_ref() != Some(&group.id)
+                                        || snapshot.task.status != TaskStatus::Pending || snapshot.task.session_id.is_some()
+                                        || snapshot.attribution.as_ref().is_some_and(|a| matches!(a.phase, dispatch::Phase::Accepted | dispatch::Phase::Finished)) { continue; }
+                                    let detail = snapshot.task.detail.trim();
+                                    if !detail.is_empty() {
+                                        let mut chars = detail.chars();
+                                        let mut preview: String = chars
+                                            .by_ref()
+                                            .take(96)
+                                            .map(|ch| if ch == '\n' { ' ' } else { ch })
+                                            .collect();
+                                        if chars.next().is_some() {
+                                            preview.push('…');
+                                        }
+                                        let theme = appearance.theme();
+                                        column.add_child(
+                                            Text::new(
+                                                format!("任务上下文 · {preview}"),
+                                                appearance.ui_font_family(),
+                                                11.,
+                                            )
+                                            .with_color(theme.sub_text_color(theme.background()).into_solid())
+                                            .finish(),
+                                        );
+                                    }
+                                    column.add_child(link_action_row(
+                                        format!("确认转交任务「{}」", snapshot.task.title),
+                                        appearance.ui_font_family(),
+                                        appearance,
+                                        LeftPanelAction::ConfirmTaskOffer {
+                                            proposal_id: proposal.proposal_id,
+                                            task: Box::new(snapshot),
+                                            target,
+                                        },
+                                    ));
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

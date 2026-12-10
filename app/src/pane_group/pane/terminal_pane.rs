@@ -1425,7 +1425,7 @@ fn dispatch_start_agent_conversation(
                 .map(|parent_view| parent_view.id())
                 .and_then(|parent_view_id| {
                     crate::ai::agent_group::bindings::SessionRoleModel::as_ref(ctx)
-                        .role_for(parent_view_id)
+                        .inheritable_role_for(parent_view_id)
                 });
             let decision = panel_agent_group::persona::decide_child_role(
                 panel_agent_group::persona::ChildLaunchKind::OzEmbedded,
@@ -1712,7 +1712,8 @@ fn launch_local_harness_child(
         .terminal_view_from_pane_id(parent_pane_id, ctx)
         .map(|parent_view| parent_view.id())
         .and_then(|parent_view_id| {
-            crate::ai::agent_group::bindings::SessionRoleModel::as_ref(ctx).role_for(parent_view_id)
+            crate::ai::agent_group::bindings::SessionRoleModel::as_ref(ctx)
+                .inheritable_role_for(parent_view_id)
         });
     let child_role_name = panel_agent_group::persona::decide_child_role(
         panel_agent_group::persona::ChildLaunchKind::ThirdPartyHarness,
@@ -1743,6 +1744,8 @@ fn launch_local_harness_child(
         move |group, result, ctx| match result {
             Ok(launch) => {
                 let PreparedLocalHarnessLaunch {
+                    #[cfg(feature = "task_handoff")]
+                    finish_channel,
                     command,
                     persona_notice,
                     env_vars,
@@ -1764,7 +1767,12 @@ fn launch_local_harness_child(
                         parent_conversation_id,
                         orchestration_harness: Some(orchestration_harness),
                         env_vars,
-                        task_context: None,
+                        task_context: cfg!(feature = "task_handoff").then_some(
+                            HiddenChildAgentTaskContext {
+                                task_id,
+                                working_dir: None,
+                            },
+                        ),
                         is_shared_session_creator,
                     },
                     ctx,
@@ -1788,6 +1796,11 @@ fn launch_local_harness_child(
                     });
 
                     BlocklistAIHistoryModel::handle(ctx).update(ctx, |history_model, ctx| {
+                        #[cfg(feature = "task_handoff")]
+                        history_model.set_server_conversation_token_for_conversation(
+                            conversation_id,
+                            run_id.clone(),
+                        );
                         history_model.assign_run_id_for_conversation(
                             conversation_id,
                             run_id,
@@ -1804,6 +1817,16 @@ fn launch_local_harness_child(
                         ctx,
                     );
 
+                    #[cfg(feature = "task_handoff")]
+                    OrchestrationEventService::handle(ctx).update(ctx, |service, cx| {
+                        service.register_finish_channel(
+                            finish_channel,
+                            &new_terminal_view,
+                            conversation_id,
+                            task_id,
+                            cx,
+                        );
+                    });
                     new_terminal_view.update(ctx, |terminal_view, ctx| {
                         // 会话事实先入转录，再下发命令（notice 必须在会话登记/命令启动前 push）。
                         if let Some(text) = persona_notice {

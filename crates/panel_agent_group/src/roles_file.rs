@@ -14,6 +14,23 @@
 //! 2. **未知 frontmatter 键一律报错，不静默忽略**（照 `agent_sdk/config_file.rs:96` 的既有口径）。
 //!    静默忽略的代价是用户写了 `person:` 少一个 a，结果角色带着空人设跑起来。
 //!
+//! ## id 的口径（2026-12-10 修）
+//!
+//! **写全量，读全量**：`id:` 段与群档（`groups_file.rs:211`）、与来源工程
+//! （`groupFile.ts:120` 写 `group.id` 全量）同口径。此前这里写的是
+//! `short_id(role.id)`（8 字），而读侧原样采纳 → 一个 32 字 uuid 经一次 UI 编辑落盘
+//! 再读回就只剩 8 字，跨载体寻址（`{agent}::{role}` 身份键、bindings 表）当场断。
+//! 文件名继续只取 `id8` 段（人读 + 避撞名），所以「档名 id8 段」= 「frontmatter id 的前 8 字」
+//! 是同源的，两边不再互斥。
+//!
+//! **存量档的兼容读法**（三条都必须是活的读路径，见 `caps_check` 第 7 段）：
+//! - 无 `id:` 键（实盘 5 个角色档就是这样）：沿用 `Role::create` 生成的新 uuid 并**在下次写盘时补齐**；
+//!   代价是老档在补齐前每次扫描换 id，所以 `summary()` 会把这类档计入「无主键」报出来。
+//! - `id:` 是旧版截断的 8 字（`is_legacy_truncated_id`）：**照原样采纳**——它已经是该档
+//!   唯一可寻址的身份，换成新 uuid 会让既有 bindings 指向别的东西。计入 `summary()` 的
+//!   「旧版截断 id」，且后续写盘不再截断（id 从此稳定在 8 字，不再每轮变短）。
+//! - 完整 uuid：无损往返（写→读→写 id 恒等）。
+//!
 //! 任何解析失败都以 [`RoleFileError`] 原样返回给调用方，由上层显示——
 //! 本模块不 `println`、不吞错、也不"跳过坏文件继续"以外的自作主张。
 
@@ -22,7 +39,19 @@ use std::path::{Path, PathBuf};
 use crate::contract::{NewRole, ROLE_COLORS, Role, RoleColor};
 
 /// frontmatter 允许的键（唯一名单）。不在名单里的键 = 报错。
-pub const SUPPORTED_KEYS: &[&str] = &["id", "name", "description", "model", "color", "magpie_route", "session_name"];
+pub const SUPPORTED_KEYS: &[&str] = &[
+    "id",
+    "name",
+    "description",
+    "model",
+    "color",
+    "magpie_route",
+    "session_name",
+];
+
+/// 文件名里 `--<idN>` 段的长度。**只用于文件名**，与 `groups_file::group_filename`
+/// 的 8 字同口径；frontmatter 的 `id:` 段写的是**全量**，两者是「前 8 字」的关系。
+pub const ID_SHORT: usize = 8;
 
 /// 单个文件的解析/校验失败。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -41,16 +70,39 @@ pub struct RolesLoadOutcome {
     /// 被拒绝的文件，逐条带原因——**计数也必须报出来**，
     /// 否则「三个文件里有一个没加载」就是静默失败。
     pub errors: Vec<RoleFileError>,
+    /// 档里**没写 `id:` 键**、本次由 `Role::create` 现生成 uuid 的条数。
+    /// 这类档在下次写盘前每次扫描都会换主键（实盘 5 个老档正是这种），
+    /// 报出来是为了让「先补主键再改别的」这件事可见（R-3）。
+    pub id_absent: usize,
+    /// 档里写的是**旧版截断的 8 字 id** 的条数（照原样采纳，见模块头注释）。
+    pub id_truncated: usize,
+}
+
+/// 旧版 `render_role_file` 把 id 截成 8 字再落盘，读回侧原样采纳 → 主键被腰斩。
+/// 这个判据**只用来计数与报错**，不用来改身份：截断值是这些档唯一可寻址的身份，
+/// 擅自换成新 uuid 会让既有 bindings 指向别的东西。
+pub fn is_legacy_truncated_id(id: &str) -> bool {
+    id.chars().count() == ID_SHORT && id.chars().all(|c| c.is_ascii_hexdigit())
 }
 
 impl RolesLoadOutcome {
     /// 一句话结论，供 UI 与日志直接引用（R-3：降级必须可见）。
+    ///
+    /// 后半句只在真有降级时出现——「加载了 3 个」和「加载了 3 个，其中 2 个没有主键」
+    /// 对用户的下一步完全不同，但全绿时不该制造噪声。
     pub fn summary(&self) -> String {
-        format!(
+        let mut out = format!(
             "加载角色 {} 个，拒绝 {} 个",
             self.roles.len(),
             self.errors.len()
-        )
+        );
+        if self.id_absent > 0 || self.id_truncated > 0 {
+            out.push_str(&format!(
+                "，其中 {} 个档没有 id 键（本次现生成主键，编辑保存后即补齐）、{} 个沿用旧版截断的 8 字 id",
+                self.id_absent, self.id_truncated
+            ));
+        }
+        out
     }
 }
 
@@ -93,8 +145,30 @@ pub fn slugify(name: &str) -> String {
     }
 }
 
+/// 文件名里的 id 段（**只用于文件名**，frontmatter 写全量）。
 fn short_id(role_id: &str) -> String {
-    role_id.chars().take(8).collect()
+    role_id.chars().take(ID_SHORT).collect()
+}
+
+/// frontmatter 里 `id:` 键的原始值：`None` = 没写这个键（老档），
+/// 空串 = 写了但值为空（`parse_role_file` 按「没写」处理）。
+/// 与 [`parse_role_file`] 共用同一份 `split_frontmatter`，不另立解析规则。
+fn raw_frontmatter_id(text: &str) -> Option<String> {
+    let (frontmatter, _) = split_frontmatter(text)?;
+    for raw in frontmatter.lines() {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let Some((key, value)) = line.split_once(':') else {
+            continue;
+        };
+        if key.trim() == "id" {
+            let value = value.trim().trim_matches('"').trim_matches('\'');
+            return Some(value.to_owned());
+        }
+    }
+    None
 }
 
 /// 解析单个角色文件的文本。`path` 只用于把错误指回具体文件。
@@ -190,8 +264,7 @@ pub fn parse_role_file(path: &Path, text: &str) -> Result<Role, RoleFileError> {
         let parsed =
             crate::contract::RoleId::build(raw).map_err(|e| fail(format!("角色 id 非法：{e}")))?;
         role.id = parsed;
-    }
-    // session_name 从 frontmatter 加载（用户手动修改会话名后持久化到此字段）。
+    } // session_name 从 frontmatter 加载（用户手动修改会话名后持久化到此字段）。
     role.session_name = fm.session_name.filter(|v| !v.trim().is_empty());
     Ok(role)
 }
@@ -222,7 +295,33 @@ pub fn load_roles_dir(dir: &Path) -> RolesLoadOutcome {
     for path in paths {
         match std::fs::read_to_string(&path) {
             Ok(text) => match parse_role_file(&path, &text) {
-                Ok(role) => outcome.roles.push(role),
+                Ok(role) => {
+                    // 主键来源分类（只为让降级可见，不改变采纳到的 id）。
+                    match raw_frontmatter_id(&text).filter(|v| !v.trim().is_empty()) {
+                        None => outcome.id_absent += 1,
+                        Some(raw) if is_legacy_truncated_id(&raw) => outcome.id_truncated += 1,
+                        Some(_) => {}
+                    }
+                    // 同一个 id 出现两份档：主键不再唯一，跨载体寻址会指错角色。
+                    // 与 `tasks_file.rs::reject_alias` 同纪律——报可见原因，不静默留两条。
+                    if let Some(previous) = outcome.roles.iter().find(|seen| seen.id == role.id) {
+                        let stem = path
+                            .file_name()
+                            .map(|n| n.to_string_lossy().to_string())
+                            .unwrap_or_default();
+                        let previous_name = role_filename(&previous.name, previous.id.as_str());
+                        outcome.errors.push(RoleFileError {
+                            path: path.clone(),
+                            reason: format!(
+                                "主键 {} 已被档 {previous_name} 占用，本档 {stem} 被拒：\
+                                 同一个角色不能有两条档（删掉多余的那条）",
+                                role.id
+                            ),
+                        });
+                        continue;
+                    }
+                    outcome.roles.push(role);
+                }
                 Err(error) => outcome.errors.push(error),
             },
             Err(e) => outcome.errors.push(RoleFileError {
@@ -269,9 +368,11 @@ pub fn render_role_file(role: &Role) -> Result<String, RoleFileError> {
     }
     let mut out = String::new();
     out.push_str("---\n");
-    // 渲染前归一：frontmatter 的 id 段与文件名 `--{id8}` 段必须同源（存完整 uuid
-    // 会让读回的 id 与文件名段对不上，跨载体寻址就断了）。
-    out.push_str(&format!("id: {}\n", short_id(role.id.as_str())));
+    // **写全量 id**（对齐群档 `groups_file.rs:211` 与来源工程 `groupFile.ts:120`）。
+    // 此前这里写 `short_id(role.id)`：读侧原样采纳 → 32 字 uuid 一次编辑就断链，
+    // 且与群档口径互斥（群档全量、角色档截断）。文件名仍取 id8 段（人读 + 避撞名），
+    // 由 `role_filename` 现算，不依赖这里的输出。
+    out.push_str(&format!("id: {}\n", role.id.as_str()));
     out.push_str(&format!("name: {}\n", role.name));
     out.push_str(&format!("description: {}\n", role.description));
     if let Some(model) = &role.model {

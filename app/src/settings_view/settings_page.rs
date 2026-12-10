@@ -29,6 +29,7 @@ use super::about_page::AboutPageView;
 use super::ai_page::{AISettingsPageAction, AISettingsPageView};
 use super::appearance_page::AppearanceSettingsPageView;
 use super::code_page::CodeSettingsPageView;
+use super::environments_page::EnvironmentsPageView;
 use super::features_page::FeaturesPageView;
 use super::keybindings::KeybindingsView;
 use super::mcp_servers_page::MCPServersSettingsPageView;
@@ -102,6 +103,7 @@ pub enum SettingsPageViewHandle {
     Panelify(ViewHandle<PanelifyPageView>),
     AI(ViewHandle<AISettingsPageView>),
     MCPServers(ViewHandle<MCPServersSettingsPageView>),
+    Environments(ViewHandle<EnvironmentsPageView>),
     // PanelDrive removed - cloud feature not available in local version
 }
 
@@ -118,6 +120,7 @@ impl SettingsPageViewHandle {
             Panelify(view_handle) => ChildView::new(view_handle).finish(),
             AI(view_handle) => ChildView::new(view_handle).finish(),
             MCPServers(view_handle) => ChildView::new(view_handle).finish(),
+            Environments(view_handle) => ChildView::new(view_handle).finish(),
             // PanelDrive removed - cloud feature not available in local version
         }
     }
@@ -126,6 +129,12 @@ impl SettingsPageViewHandle {
 impl From<ViewHandle<MCPServersSettingsPageView>> for SettingsPageViewHandle {
     fn from(view_handle: ViewHandle<MCPServersSettingsPageView>) -> Self {
         SettingsPageViewHandle::MCPServers(view_handle)
+    }
+}
+
+impl From<ViewHandle<EnvironmentsPageView>> for SettingsPageViewHandle {
+    fn from(view_handle: ViewHandle<EnvironmentsPageView>) -> Self {
+        SettingsPageViewHandle::Environments(view_handle)
     }
 }
 

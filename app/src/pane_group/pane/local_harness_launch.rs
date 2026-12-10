@@ -14,10 +14,13 @@ use crate::ai::agent_sdk::driver::harness::{
 };
 use crate::ai::agent_sdk::driver::AgentDriverError;
 use crate::ai::agent_sdk::{task_env_vars, validate_cli_installed};
-use crate::ai::ambient_agent_types::task::{
-    normalize_orchestrator_agent_name, HarnessConfig, HarnessModelConfig,
+use crate::ai::ambient_agent_types::task::HarnessModelConfig;
+use crate::ai::ambient_agent_types::AmbientAgentTaskId;
+#[cfg(not(feature = "task_handoff"))]
+use crate::ai::ambient_agent_types::{
+    task::{normalize_orchestrator_agent_name, HarnessConfig},
+    AgentConfigSnapshot,
 };
-use crate::ai::ambient_agent_types::{AgentConfigSnapshot, AmbientAgentTaskId};
 use crate::ai::local_harness_setup::local_harness_product_disabled_message;
 use crate::server::server_api::ai::AIClient;
 use crate::terminal::cli_agent_sessions::plugin_manager::plugin_manager_for;
@@ -25,7 +28,10 @@ use crate::terminal::cli_agent_sessions::plugin_manager::CliAgentPluginManager;
 use crate::terminal::shell::ShellType;
 
 #[derive(Clone)]
-pub(super) struct PreparedLocalHarnessLaunch {
+pub(crate) struct PreparedLocalHarnessLaunch {
+    #[cfg(feature = "task_handoff")]
+    pub finish_channel:
+        crate::ai::blocklist::orchestration_events::task_handoff::local_finish::Channel,
     pub command: String,
     /// U2c：要在这条会话的终端转录里显示的注入说明（无角色时为 `None`）。
     pub persona_notice: Option<String>,
@@ -140,6 +146,7 @@ pub(super) fn build_local_codex_child_command(prompt: &str) -> String {
     format!("codex --dangerously-bypass-approvals-and-sandbox {quoted_prompt}")
 }
 
+#[cfg(not(feature = "task_handoff"))]
 pub(super) fn local_child_task_config(
     harness: Harness,
     agent_name: Option<String>,
@@ -160,7 +167,7 @@ pub(super) fn local_child_task_config(
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(super) async fn prepare_local_harness_child_launch(
+pub(crate) async fn prepare_local_harness_child_launch(
     prompt: String,
     harness_type: String,
     model_id: Option<String>,
@@ -304,6 +311,17 @@ pub(super) async fn prepare_local_harness_child_launch(
         }
     };
 
+    // Local handoffs belong to this host process. The OSS API has no task creation backend.
+    #[cfg(feature = "task_handoff")]
+    let (task_id, finish_channel) = {
+        let _ = (agent_name, ai_client);
+        (
+            AmbientAgentTaskId::default(),
+            crate::ai::blocklist::orchestration_events::task_handoff::local_finish::Channel::bind()
+                .map_err(|e| e.to_string())?,
+        )
+    };
+    #[cfg(not(feature = "task_handoff"))]
     let task_id = ai_client
         .create_agent_task(
             prompt.clone(),
@@ -320,6 +338,8 @@ pub(super) async fn prepare_local_harness_child_launch(
         })?;
 
     let mut env_vars = task_env_vars(Some(&task_id), parent_run_id.as_deref(), harness);
+    #[cfg(feature = "task_handoff")]
+    finish_channel.add_child_environment(&mut env_vars);
     if harness == Harness::Claude {
         // Local Claude child panes are launched directly in hidden terminals,
         // not through AgentDriver's ClaudeHarnessRunner. Let the Claude plugin
@@ -336,6 +356,8 @@ pub(super) async fn prepare_local_harness_child_launch(
     ));
 
     Ok(PreparedLocalHarnessLaunch {
+        #[cfg(feature = "task_handoff")]
+        finish_channel,
         command,
         persona_notice,
         env_vars,

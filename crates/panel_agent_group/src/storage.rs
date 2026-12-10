@@ -8,8 +8,9 @@
 //!    当年「坏档 → 建空群 → Drop 无条件写回」就是不可逆毁档。
 //! 2. **原子写**：先写 `.tmp-*` 再 rename，不留半截文件。空文件判 `Corrupt`
 //!    而不是 `NotFound`——我们这边不可能原子地写出空档，出现就说明出事了。
-//! 3. **文件名与主键无关**。档名固定（`roles.json` / `groups.json` / `seats.json` /
-//!    `tasks.json`），条目按 uuid 主键存 map，所以 `sanitize("a b") == sanitize("a_b")`
+//! 3. **文件名与主键无关**。档名固定（`roles.json` / `groups.json` / `tasks.json`；
+//!    原有的 `seats.json` 随座位层一并删除，见 `contract.rs` 末尾说明），
+//!    条目按 uuid 主键存 map，所以 `sanitize("a b") == sanitize("a_b")`
 //!    那一整类碰撞在本层结构上不存在，不是靠正则挡的。
 //! 4. **写所有权按路径仲裁**：同进程内一个档只允许一个 [`Store`] 实例持有。
 //!    （跨进程要靠锁文件，本层没做——见 plan.md §6 风险，别把它当成多开保护。）

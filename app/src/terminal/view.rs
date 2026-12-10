@@ -2801,6 +2801,20 @@ impl TerminalView {
             )
         });
 
+        #[cfg(feature = "task_handoff")]
+        {
+            use crate::ai::blocklist::orchestration_events::{
+                OrchestrationEventService, OrchestrationEventServiceEvent,
+            };
+            ctx.subscribe_to_model(
+                &OrchestrationEventService::handle(ctx),
+                |_, _, event, ctx| {
+                    if matches!(event, OrchestrationEventServiceEvent::TaskOffersChanged) {
+                        ctx.notify();
+                    }
+                },
+            );
+        }
         ctx.subscribe_to_model(&agent_view_controller, |me, _, event, ctx| {
             match event {
                 AgentViewControllerEvent::EnteredAgentView {
@@ -6708,6 +6722,37 @@ impl TerminalView {
             .as_ref(app)
             .agent_view_state()
             .active_conversation_id()
+    }
+
+    #[cfg(feature = "task_handoff")]
+    fn live_task_receiver(
+        &self,
+        app: &AppContext,
+        model: &TerminalModel,
+    ) -> Option<AIConversationId> {
+        use crate::ai::blocklist::agent_view::AgentViewState;
+        if model.is_conversation_transcript_viewer() || model.shared_session_status().is_viewer() {
+            return None;
+        }
+        let state = self.agent_view_controller.as_ref(app).agent_view_state();
+        let AgentViewState::Active {
+            conversation_id,
+            origin,
+            ..
+        } = state
+        else {
+            return None;
+        };
+        if matches!(
+            origin,
+            AgentViewEntryOrigin::RestoreExistingConversation
+                | AgentViewEntryOrigin::SharedSessionSelection
+        ) {
+            return None;
+        }
+        (BlocklistAIHistoryModel::as_ref(app).active_conversation_id(self.view_id)
+            == Some(*conversation_id))
+        .then_some(*conversation_id)
     }
 
     pub fn active_conversation_task_id(&self, app: &AppContext) -> Option<AmbientAgentTaskId> {
@@ -22930,6 +22975,16 @@ impl TypedActionView for TerminalView {
         use TerminalAction::*;
 
         match action {
+            #[cfg(feature = "task_handoff")]
+            AcceptTaskOffer(..) => Custom(AccessibilityContent::new_without_help(
+                "接单",
+                PanelA11yRole::TextRole,
+            )),
+            #[cfg(feature = "task_handoff")]
+            DeclineTaskOffer(..) => Custom(AccessibilityContent::new_without_help(
+                "拒绝接单",
+                PanelA11yRole::TextRole,
+            )),
             BlockHover(_)
             | BlockSnackbarHover { .. }
             | BlockNearSnackbarHover { .. }
@@ -23197,7 +23252,6 @@ impl TypedActionView for TerminalView {
             | StartFileDropTarget
             | StopFileDropTarget
             | RunNativeShellCompletions { .. }
-            | OpenTeamSettingsPage
             | SelectAgenticSuggestion(_)
             | HideTelemetryBannerPermanently
             | GenerateCodebaseIndex
@@ -23258,6 +23312,36 @@ impl TypedActionView for TerminalView {
         let input_mode = *InputModeSettings::as_ref(ctx).input_mode.value();
 
         match action {
+            #[cfg(feature = "task_handoff")]
+            AcceptTaskOffer(id, attempt, message) => {
+                use crate::ai::blocklist::orchestration_events::OrchestrationEventService;
+                let active = self.live_task_receiver(ctx, &self.model.lock());
+                if let Some(active) = active {
+                    let result = OrchestrationEventService::handle(ctx).update(ctx, |svc, cx| {
+                        let run = crate::ai::blocklist::orchestration_events::task_handoff::HostTaskRun::capture(self, cx);
+                        svc.accept_task_offer(id, *attempt, message, active, self.view_id, run, cx)
+                    });
+                    if let Err(reason) = result {
+                        log::warn!("接单失败：{reason}");
+                        self.show_error_toast(reason, ctx);
+                    }
+                    ctx.notify();
+                }
+            }
+            #[cfg(feature = "task_handoff")]
+            DeclineTaskOffer(id, attempt, message) => {
+                use crate::ai::blocklist::orchestration_events::OrchestrationEventService;
+                let active = self.live_task_receiver(ctx, &self.model.lock());
+                if let Some(active) = active {
+                    let result = OrchestrationEventService::handle(ctx).update(ctx, |svc, cx| {
+                        svc.decline_task_offer(id, *attempt, message, active, self.view_id, cx)
+                    });
+                    if let Err(reason) = result {
+                        self.show_error_toast(reason, ctx);
+                    }
+                    ctx.notify();
+                }
+            }
             Scroll { delta } => self.scroll(*delta, ctx),
             AltScroll { delta } => self.alt_scroll(*delta, ctx),
             ScrollToTopOfBlock { topmost_block } => {
@@ -23819,9 +23903,6 @@ impl TypedActionView for TerminalView {
                     buffer_text: buffer_text.clone(),
                     results_tx: results_tx.clone(),
                 });
-            }
-            OpenTeamSettingsPage => {
-                ctx.emit(Event::OpenSettings(SettingsSection::Teams));
             }
             SetMarkedText {
                 marked_text,
@@ -24763,6 +24844,54 @@ impl View for TerminalView {
                 .finish()
         } else {
             element
+        };
+
+        #[cfg(feature = "task_handoff")]
+        let final_element = if let Some(active) = self.live_task_receiver(app, &model) {
+            use crate::ai::blocklist::orchestration_events::OrchestrationEventService;
+            let mut cards = Flex::column();
+            let mut has_offer = false;
+            for (task, attempt, message) in
+                OrchestrationEventService::as_ref(app).offers_for(active, self.view_id)
+            {
+                has_offer = true;
+                let action =
+                    TerminalAction::AcceptTaskOffer(task.id.clone(), attempt, message.to_owned());
+                let label = format!("接单 · {}", task.title);
+                let button = Hoverable::new(Default::default(), |_| {
+                    Text::new(label.clone(), appearance.ui_font_family(), 13.)
+                        .with_color(appearance.theme().foreground().into_solid())
+                        .finish()
+                })
+                .with_cursor(Cursor::PointingHand)
+                .on_click(move |ctx, _, _| ctx.dispatch_typed_action(action.clone()))
+                .finish();
+                let decline = TerminalAction::DeclineTaskOffer(task.id.clone(), attempt, message.to_owned());
+                let decline_button = Hoverable::new(Default::default(), |_| {
+                    Text::new("拒绝接单", appearance.ui_font_family(), 13.)
+                        .with_color(appearance.theme().foreground().into_solid())
+                        .finish()
+                })
+                .with_cursor(Cursor::PointingHand)
+                .on_click(move |ctx, _, _| ctx.dispatch_typed_action(decline.clone()))
+                .finish();
+                cards.add_child(
+                    Flex::row()
+                        .with_spacing(8.)
+                        .with_child(SavePosition::new(button, &format!("task-accept-{}", task.id)).for_single_frame().finish())
+                        .with_child(SavePosition::new(decline_button, &format!("task-decline-{}", task.id)).for_single_frame().finish())
+                        .finish(),
+                );
+            }
+            if has_offer {
+                cards
+                    .with_child(Shrinkable::new(1., final_element).finish())
+                    .finish()
+            } else {
+                final_element
+            }
+        } else {
+            final_element
         };
 
         // Wrap with conversation details panel on the right if open.

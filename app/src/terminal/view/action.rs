@@ -88,6 +88,10 @@ impl RememberForPanelification {
 
 #[derive(Clone)]
 pub enum TerminalAction {
+    #[cfg(feature = "task_handoff")]
+    AcceptTaskOffer(panel_agent_group::TaskId, uuid::Uuid, String),
+    #[cfg(feature = "task_handoff")]
+    DeclineTaskOffer(panel_agent_group::TaskId, uuid::Uuid, String),
     Scroll {
         delta: Lines,
     },
@@ -302,7 +306,7 @@ pub enum TerminalAction {
     AttemptLoginGatedFeature,
     StartFileDropTarget,
     StopFileDropTarget,
-    OpenTeamSettingsPage,
+
     SetMarkedText {
         marked_text: UserInput<String>,
         selected_range: Range<usize>,
@@ -434,6 +438,10 @@ impl fmt::Debug for TerminalAction {
         use TerminalAction::*;
 
         match self {
+            #[cfg(feature = "task_handoff")]
+            AcceptTaskOffer(..) => f.write_str("AcceptTaskOffer"),
+            #[cfg(feature = "task_handoff")]
+            DeclineTaskOffer(..) => f.write_str("DeclineTaskOffer"),
             Scroll { delta } => write!(f, "Scroll {{ delta: {delta} }}"),
             AltScroll { delta } => write!(f, "AltScroll {{ delta: {delta} }}"),
             ScrollToTopOfBlock { topmost_block } => write!(
@@ -608,7 +616,6 @@ impl fmt::Debug for TerminalAction {
             RunNativeShellCompletions { buffer_text, .. } => {
                 write!(f, "RunNativeShellCompletions({buffer_text:?})")
             }
-            OpenTeamSettingsPage => write!(f, "OpenTeamSettingsPage"),
             SetMarkedText {
                 marked_text,
                 selected_range,

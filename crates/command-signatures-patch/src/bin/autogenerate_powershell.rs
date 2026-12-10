@@ -1,5 +1,6 @@
-use std::{fs, path, process};
+use std::{fs, path};
 
+use command::blocking::Command as ProcessCommand;
 use itertools::Itertools;
 use rayon::prelude::*;
 
@@ -108,7 +109,7 @@ fn main() {
 }
 
 fn run_pwsh_command<S: AsRef<str>>(command: S) -> String {
-    let stdout_bytes = process::Command::new("pwsh")
+    let stdout_bytes = ProcessCommand::new("pwsh")
         .args(["-NoProfile", "-NoLogo", "-Command", command.as_ref()])
         .output()
         .expect("pwsh must be installed")

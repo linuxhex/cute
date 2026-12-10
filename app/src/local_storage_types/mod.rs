@@ -337,7 +337,6 @@ pub enum DrivePanelEvent {
         env_var_collection: CloudObjectTypeAndId,
         in_subshell: bool,
     },
-    OpenTeamSettingsPage,
     OpenImportModal {
         owner: Owner,
         initial_folder_id: Option<String>,

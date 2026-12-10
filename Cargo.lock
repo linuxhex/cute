@@ -8642,6 +8642,7 @@ name = "panel-command-signatures"
 version = "0.0.0"
 dependencies = [
  "cfg-if",
+ "command",
  "itertools 0.10.5",
  "lazy_static",
  "log",

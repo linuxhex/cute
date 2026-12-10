@@ -1,4 +1,10 @@
-//! 契约层：角色 / 座位 / 群 / 任务的数据形状与不变量。
+//! 契约层：角色 / 群 / 群消息 / 任务的数据形状与不变量。
+//!
+//! **这里没有座位**：`Seat` / `SeatBoard` / `SEAT_LIMIT` 已于 2026-12-06 整段删除
+//! （见本模块末尾的历史说明）。「把角色摆到 dock 上」是渲染层偏好，不进契约、不落主进程
+//! ——来源工程 `electron/ipc/contract.ts` 全文 grep `seat` 零命中，座位在它那边是
+//! `UiStore.tsx` 的 localStorage。本层的身份只有两件事：**角色**（独立实体，主键与 agent 无关）
+//! 与**群**（一条数据 + 一个工作目录）。
 //!
 //! 这里是**唯一的字面量来源**：上限、色板名单、身份键格式都只在本模块声明一次，
 //! 上层（页签、岛、侧栏、右栏）与落盘层都从这里取，两侧各写一份必然漂移
@@ -34,6 +40,15 @@ pub const GROUP_CWD_MAX: usize = 1_024;
 pub const MODEL_NAME_MAX: usize = 120;
 /// 群成员上限（`collab/store.ts:33`：成员宜少，人多排队久）。
 pub const MEMBER_LIMIT: usize = 10;
+/// 群消息正文上限（**本仓新定的线，来源工程没有**：panel-bk 的群 feed 不落正文，
+/// 只落 `previewOf(entry)` 的会话摘要，所以它不需要这个常量）。
+/// 定在这里是为了让「一行一条」的 JSONL 载体有可证明的上界：
+/// `> ROLE_PERSONA_MAX(8_000)` 与注入块上限 16_000，消息不会因为比人设短而被截。
+pub const GROUP_MESSAGE_MAX: usize = 32_000;
+/// 单条线程（= 一个群）允许的消息条数上限。**超限是拒绝写入并报可见原因，不是截断历史**——
+/// 静默环形丢弃等于把「群里说过什么」变成取决于缓冲区大小，那是第二份真相。
+/// 收缩策略（归档/滚动）属产品裁定，见契约层 `messages_file` 的头注释。
+pub const THREAD_MESSAGE_CAP: usize = 5_000;
 /// 任务标题上限。
 pub const TASK_TITLE_MAX: usize = 200;
 /// 任务详情上限。
@@ -98,13 +113,16 @@ pub fn fnv1a(value: &str) -> u64 {
     hash
 }
 
-/// 身份键：`(agent, role)`——同一个 agent 坐不同角色就是不同的「谁」，该换一张脸。
-/// 页签、岛、头像、座位去重都必须用这一个函数算，不许各自拼。
+/// 身份键：`(agent, role)` 这一对「谁」。它**不是座位**——没有生命周期、不落盘、
+/// 不参与任何寻址，唯一用途是给同一个 `(agent, role)` 组合算出一个**稳定**的显示色，
+/// 所以页签、岛、头像必须共用这一个函数算，不许各自拼（各自拼必然漂移）。
+/// 角色是独立实体：`role_id` 可以是 `None`（该会话没挂角色），此时键尾是空段，
+/// 色也随之变化——那不是同一个「谁」，这是预期语义。
 pub fn identity_key(agent_id: &str, role_id: Option<&str>) -> String {
     format!("{agent_id}::{}", role_id.unwrap_or_default())
 }
 
-/// 按身份稳定落色。座位降级成裸座（role 为 None）时身份键变化，色随之变化，
+/// 按身份稳定落色。身份键变化（换了角色、或摘掉角色）时色随之变化，
 /// 这是预期语义：那已经不是刚才那个「谁」了。
 pub fn color_for_identity(agent_id: &str, role_id: Option<&str>) -> RoleColor {
     RoleColor::from_index(fnv1a(&identity_key(agent_id, role_id)) as usize)
@@ -127,7 +145,8 @@ macro_rules! string_id {
                 Self(uuid::Uuid::new_v4().simple().to_string())
             }
 
-            /// 由调用方拼好的键构造（座位那种「身份键#实例后缀」走这里），同样过校验。
+            /// 由调用方已有的稳定字符串构造（外部种档方的 `id:` 段、`claude::审查` 这类
+            /// 历史身份键形态都走这里），同样过校验。
             pub fn build(value: impl Into<String>) -> Result<Self, ContractError> {
                 Self::try_from(value.into())
             }
@@ -185,6 +204,7 @@ string_id!(RoleId, "角色");
 string_id!(GroupId, "群");
 string_id!(TaskId, "任务");
 string_id!(AgentId, "agent");
+string_id!(MessageId, "群消息");
 
 // ---------------------------------------------------------------------------
 // 时间与小工具
@@ -274,7 +294,8 @@ impl Role {
         })
     }
 
-    /// patch 语义：只改传入的字段，**id 永不换**（座位与会话按 id 指向它）。
+    /// patch 语义：只改传入的字段，**id 永不换**（会话与绑定都按 id 指向它，
+    /// 换 id 等于换一个人——来源工程 `store.ts:569 updateRole(id, patch)` 同口径）。
     pub fn rename(&mut self, name: &str) -> Result<(), ContractError> {
         check_len("角色名", name, ROLE_NAME_MAX)?;
         self.name = name.to_owned();
@@ -321,14 +342,19 @@ pub struct GroupMember {
     pub added_at: i64,
 }
 
-/// 工作群。**没有 threadId 字段**：一群一条共享上下文由 `id` 承担，
-/// 再挂一个等于自造第二份真相。
+/// 工作群。**没有 `thread_id` 字段**（[`Group::thread_id`] 是它的读出口）：
+/// 一群一条共享上下文由 `id` 承担，再存一份等于自造第二处真相，还会开出
+/// `thread_id != id` 这个非法态。来源工程同样把 `threadId` 钉成 `group.id`
+/// （`store.ts:357` 建群、`store.ts:378` 导入、`groupFile.ts:99` md 载体不落该键、
+/// 解析时按 id 重建），群的消息线程一律按这个 id 寻址。
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Group {
     pub id: GroupId,
     /// 展示名。**主键 `id` 永不随改名变化**，改名只动这里。
     pub display_name: String,
     /// 群的归属判据：realpath 后的工作目录（只在模型层判定，界面传来的 groupId 不算）。
+    /// 落盘写的是用户给的那条原文，**判定一律走 [`Group::owns_cwd`] 现场归一**——
+    /// 写侧归一要改 UI 的建群路径，收口见 `messages_file` 头注释与交付报告。
     pub cwd: String,
     pub members: Vec<GroupMember>,
     pub created_at: i64,
@@ -402,6 +428,190 @@ impl Group {
             .filter(|m| &m.agent_id != keep)
             .map(|m| &m.agent_id)
             .collect()
+    }
+
+    /// 这个群的共享上下文线程号 = 群主键本身（口径见 [`Group`] 的字段注释）。
+    /// 群消息载体（[`crate::messages_file`]）只认这一个值寻址，
+    /// 所以**改名不会把历史甩在原档名上**：路径由 id 给出，不由名字给出。
+    pub fn thread_id(&self) -> &GroupId {
+        &self.id
+    }
+
+    /// 群是否登记在给定的工作目录上。两边都先归一（realpath + 去尾斜杠），
+    /// 所以 `/tmp` 与 `/private/tmp`、大小写不敏感卷上的 `Panel` 与 `panel`
+    /// 都判为同一处——这是**实测过的真实数据**，不是假想：
+    /// `前端小组` 与 `单人组` 的 `cwd` 分别是 `…/Study/Panel` 与 `…/Study/panel`，
+    /// `stat -f "%i"` 确认同一 inode，字符串判等会给两个、realpath 判定给一个。
+    pub fn owns_cwd(&self, cwd: &str) -> bool {
+        canonical_cwd(&self.cwd) == canonical_cwd(cwd)
+    }
+}
+
+/// 工作目录归一，照来源工程 `git/repo.ts:354 sameDirectory` 的 `canon()`：
+/// 去尾斜杠 → `realpath` → 再去尾斜杠；`realpath` 失败（目录还没建、无权限）
+/// 退回**去尾斜杠的原串**，绝不 panic、也绝不返回空串。
+///
+/// 为什么必须有它：不归一时「两个群占同一目录」这件事在数据上看不出来，
+/// 归属判定就退化成「看谁先被读到」。归一之后同一目录是**可判定的歧义**，
+/// 可以显式报错（见 [`group_for`]），而不是静默选第一个。
+pub fn canonical_cwd(raw: &str) -> String {
+    fn untrail(value: &str) -> String {
+        let trimmed = value.trim_end_matches('/');
+        if trimmed.is_empty() {
+            "/".to_owned()
+        } else {
+            trimmed.to_owned()
+        }
+    }
+    let want = raw.trim();
+    if want.is_empty() {
+        return String::new();
+    }
+    match std::fs::canonicalize(want) {
+        Ok(real) => untrail(&real.to_string_lossy()),
+        Err(_) => untrail(want),
+    }
+}
+
+/// 「这个 agent 在这个目录里算哪个群」的判定结果。
+///
+/// **刻意没有「取第一个命中」这一支**：旧实现 `groups.iter().find(…)` 在
+/// 一个 agent 同属两群时只让读盘序第一个群拿到路由权，第二个群的接力永久失败
+/// （实盘 `前端小组` / `单人组` 共含成员 `qoder`，正是这种数据）。
+/// 多群命中现在是一个**必须被调用方显式处理**的状态。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum GroupMatch<'a> {
+    /// 唯一命中，可以给路由权。
+    Found(&'a Group),
+    /// 多个群同时命中（同目录 + 同成员）——**不许挑一个**。列表按载体的文件名序，
+    /// 调用方必须把群名列出来报错，让用户去改群目录，而不是替用户决定。
+    Ambiguous(Vec<&'a Group>),
+    /// 没有任何群含这个 agent。
+    None,
+}
+
+impl<'a> GroupMatch<'a> {
+    /// 拿到唯一命中；歧义与未命中都给 `None`（歧义**不会**被伪装成未命中：
+    /// 要区分就得显式匹配 `Ambiguous`，正是为了让调用方无法忽略它）。
+    pub fn found(self) -> Option<&'a Group> {
+        match self {
+            GroupMatch::Found(group) => Some(group),
+            GroupMatch::Ambiguous(_) | GroupMatch::None => None,
+        }
+    }
+
+    /// 候选群名，供报错文案直接引用（R-3：降级必须可见）。
+    pub fn names(&self) -> Vec<&'a str> {
+        match self {
+            GroupMatch::Found(group) => vec![group.display_name.as_str()],
+            GroupMatch::Ambiguous(groups) => {
+                groups.iter().map(|g| g.display_name.as_str()).collect()
+            }
+            GroupMatch::None => Vec::new(),
+        }
+    }
+}
+
+/// 归属判定，照来源工程 `runtime.ts:1013-1019 groupFor(agentId, cwd)`：
+/// **判据是目录 + 成员**，不是界面传来的 groupId。
+///
+/// `cwd` 给 `None` 表示「会话侧拿不到工作目录」，此时退回纯成员表判定——
+/// 但**仍然**保留歧义必报，绝不静默取第一个。
+/// 给了 `cwd` 却没有一个群占这个目录时同样退回成员表：本仓 `Group::cwd`
+/// 是原样落盘的用户输入（写侧归一在 UI 路径，属第二批），若严格按
+/// 「目录不匹配即无群」判，`strip_handoff_and_validate` 会走「非群会话」分支
+/// 跳过同群闸——那是**放宽既有断言**，不接受。
+pub fn group_for<'a, I>(groups: I, agent_id: &str, cwd: Option<&str>) -> GroupMatch<'a>
+where
+    I: IntoIterator<Item = &'a Group>,
+{
+    let by_member: Vec<&'a Group> = groups
+        .into_iter()
+        .filter(|g| g.members.iter().any(|m| m.agent_id.as_str() == agent_id))
+        .collect();
+    if by_member.is_empty() {
+        return GroupMatch::None;
+    }
+    if let Some(cwd) = cwd {
+        let here = canonical_cwd(cwd);
+        let by_cwd: Vec<&'a Group> = by_member
+            .iter()
+            .copied()
+            .filter(|g| canonical_cwd(&g.cwd) == here)
+            .collect();
+        match by_cwd.len() {
+            1 => return GroupMatch::Found(by_cwd[0]),
+            n if n > 1 => return GroupMatch::Ambiguous(by_cwd),
+            _ => {}
+        }
+    }
+    if by_member.len() == 1 {
+        GroupMatch::Found(by_member[0])
+    } else {
+        GroupMatch::Ambiguous(by_member)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 群消息（共享上下文的正文，thread = 群）
+// ---------------------------------------------------------------------------
+
+/// 群里的一条消息。**消息是数据，不是进程**：它只记「谁在这个群的线程里说了什么」，
+/// 起会话、找目标、跳数控制都不在这里（属第二批的运行时层）。
+///
+/// 口径对齐来源工程的两件事：
+/// - 一条线程就是一个群（[`Group::thread_id`]），不存在第二个线程主键；
+/// - 成员一律用 `agent_id` 指认（`GroupWire.members[].agentId`），
+///   所以这里的 `author` 必须是群成员表里那个键，不是显示名快照。
+///
+/// 角色只落 `role_name` 快照、不落 `role_id`：来源工程在**会话**上存
+/// `roleId` + `roleName`（`contract.ts:268-321`，注释「删了角色不该抹掉历史」），
+/// 那是会话档案的事。消息这一层要的是「说的时候是谁的人设」，
+/// 一个名字快照就够——多存一个 id 就多一处可能指向已删角色的悬空引用。
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GroupMessage {
+    pub id: MessageId,
+    /// 归属线程 = 群主键（[`Group::thread_id`]）。落盘时与文件名必须一致，
+    /// 不一致即坏行（见 `messages_file::parse_message_line`）。
+    pub thread_id: GroupId,
+    /// 谁说的：群成员表里的 agentId。
+    pub author: AgentId,
+    /// 说的时候挂的角色名快照；`None` = 没挂角色。
+    pub role_name: Option<String>,
+    pub body: String,
+    pub created_at: i64,
+}
+
+impl GroupMessage {
+    /// 一条新消息的入参（`id` / `created_at` 由这里盖，不接受调用方传，
+    /// 否则时间序就成了调用方可控的东西）。
+    pub fn new(
+        thread_id: GroupId,
+        author: AgentId,
+        role_name: Option<String>,
+        body: &str,
+    ) -> Result<Self, ContractError> {
+        let len = body.chars().count();
+        if len > GROUP_MESSAGE_MAX {
+            return Err(ContractError::TooLong {
+                field: "群消息正文",
+                len,
+                max: GROUP_MESSAGE_MAX,
+            });
+        }
+        if body.trim().is_empty() {
+            return Err(ContractError::Empty {
+                field: "群消息正文",
+            });
+        }
+        Ok(Self {
+            id: MessageId::generate(),
+            thread_id,
+            author,
+            role_name,
+            body: body.to_owned(),
+            created_at: now_millis(),
+        })
     }
 }
 
@@ -581,6 +791,16 @@ impl TaskBoard {
                     .is_some_and(|other| other.status != TaskStatus::Completed)
             })
             .collect()
+    }
+
+    /// A task can be offered only when each prerequisite exists and is complete.
+    pub fn prerequisites_complete(&self, id: &TaskId) -> bool {
+        self.get(id).is_some_and(|task| {
+            task.blocked_by.iter().all(|blocker| {
+                self.get(blocker)
+                    .is_some_and(|task| task.status == TaskStatus::Completed)
+            })
+        })
     }
 
     pub fn tasks_in_group(&self, group_id: &GroupId) -> Vec<&Task> {

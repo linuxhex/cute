@@ -44,7 +44,12 @@ use panelui::{Entity, EntityId, ModelContext, SingletonEntity};
 /// 见 `panel_agent_group::roles_file`），全仓没有按 id 查角色的通道。存 id 会当场
 /// 造出一个没人能解析的字段（R-1）。
 pub struct SessionRoleModel {
-    bindings: HashMap<EntityId, String>,
+    bindings: HashMap<EntityId, SessionBinding>,
+}
+
+struct SessionBinding {
+    persona: Option<String>,
+    display_key: String,
 }
 
 impl SessionRoleModel {
@@ -61,7 +66,13 @@ impl SessionRoleModel {
     pub fn record(&mut self, terminal_view_id: EntityId, role_name: Option<String>) {
         match role_name {
             Some(name) if !name.trim().is_empty() => {
-                self.bindings.insert(terminal_view_id, name);
+                self.bindings.insert(
+                    terminal_view_id,
+                    SessionBinding {
+                        persona: Some(name.clone()),
+                        display_key: name,
+                    },
+                );
             }
             // 空串同样按「没绑定」处理：角色名来自用户输入，空值不该变成一张没有名字的脸。
             _ => {
@@ -70,9 +81,38 @@ impl SessionRoleModel {
         }
     }
 
-    /// 读某个面板当前这次启动绑定的角色名。
+    /// Register the sidebar label for an existing session without changing its persona.
+    pub fn record_display_binding(&mut self, terminal_view_id: EntityId, key: String) {
+        let binding = self
+            .bindings
+            .entry(terminal_view_id)
+            .or_insert_with(|| SessionBinding {
+                persona: None,
+                display_key: String::new(),
+            });
+        binding.display_key = key;
+    }
+
+    /// Return the role from the parent session's launch, for persona inheritance.
+    pub fn inheritable_role_for(&self, terminal_view_id: EntityId) -> Option<String> {
+        self.bindings.get(&terminal_view_id)?.persona.clone()
+    }
+
+    /// Return the binding key used by the sidebar and tab badge.
     pub fn role_for(&self, terminal_view_id: EntityId) -> Option<String> {
-        self.bindings.get(&terminal_view_id).cloned()
+        self.bindings
+            .get(&terminal_view_id)
+            .map(|binding| binding.display_key.clone())
+    }
+
+    /// 当前在册的全部 `(面板, 认领键)`。名单侧算「某 agent 名下已占几个座位」要用它——
+    /// 另一候选 `CLIAgentSessionsModel` 只由插件上报或命令探测生产，driver 起的 run
+    /// 常常不在册（见文件头），拿它数座位会系统性少数。
+    pub fn bindings(&self) -> Vec<(EntityId, String)> {
+        self.bindings
+            .iter()
+            .map(|(id, binding)| (*id, binding.display_key.clone()))
+            .collect()
     }
 
     /// 面板**永久关闭**时清掉登记。调用点必须只在 `DetachType::Closed` 走这里：
@@ -89,7 +129,10 @@ impl SessionRoleModel {
 
     #[doc(hidden)]
     pub fn probe_binding_keys(&self) -> Vec<String> {
-        self.bindings.values().cloned().collect()
+        self.bindings
+            .values()
+            .map(|binding| binding.display_key.clone())
+            .collect()
     }
 }
 

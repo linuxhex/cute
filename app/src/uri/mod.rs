@@ -224,15 +224,9 @@ impl UriHost {
                                 ctx,
                             );
                         }
-                        "platform" => {
-                            dispatch_action_in_new_or_existing_window(
-                                primary_window_id,
-                                "root_view:open_settings_page_in_existing_window",
-                                "root_view:open_settings_page_in_new_window",
-                                &SettingsSection::OzCloudAPIKeys,
-                                ctx,
-                            );
-                        }
+                        // `panel://settings/platform`（Oz Cloud API Keys）已摘除：本 fork
+                        // 没有该设置页的注册（`settings_pages` 里不存在该 section），
+                        // 留着就是一条解析得到 section、却永远开不出页面的死路由。
                         "appearance" => {
                             dispatch_action_in_new_or_existing_window(
                                 primary_window_id,

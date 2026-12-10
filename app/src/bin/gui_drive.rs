@@ -442,7 +442,10 @@ fn dump_scene_png_rects(
                     }
                 }
             }
-            // contain 语义下 scene bounds 就是元素框本身；painter 需要元素框。
+            // An explicit scene clip is the same scissor applied by the GPU renderer.
+            if let Some(bounds) = layer.clip_bounds {
+                clip = (bounds.min_x(), bounds.min_y(), bounds.max_x(), bounds.max_y());
+            }
             paint_image_rect(
                 &mut buf,
                 w,
@@ -560,6 +563,14 @@ fn render_all(ctx: &mut AppContext, window_id: panelui::WindowId, rep: &mut Repo
 }
 
 fn main() {
+    #[cfg(all(feature = "task_handoff", unix))]
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--prompt")) {
+        if let Err(error) = runtime_finish::pty_child() {
+            eprintln!("{error:#}");
+            std::process::exit(1);
+        }
+        return;
+    }
     let mut state = ChannelState::new(
         Channel::Oss,
         ChannelConfig {
@@ -587,7 +598,19 @@ fn main() {
         });
     }
 
-    let mut builder = AppBuilder::new_headless(AppCallbacks::default(), Box::new(Assets), None);
+    #[cfg(target_os = "macos")]
+    let builder = if std::env::args().any(|arg| arg == "--native-fonts") {
+        AppBuilder::new_headless_with_fonts(
+            AppCallbacks::default(),
+            Box::new(Assets),
+            None,
+            Box::new(panelui::platform::mac::FontDB::new()),
+        )
+    } else {
+        AppBuilder::new_headless(AppCallbacks::default(), Box::new(Assets), None)
+    };
+    #[cfg(not(target_os = "macos"))]
+    let builder = AppBuilder::new_headless(AppCallbacks::default(), Box::new(Assets), None);
     let result = builder.run(|ctx: &mut AppContext| {
         let (public_preferences, _toml_err) = panel::settings::init_public_user_preferences();
         let private_preferences = panel::settings::init_private_user_preferences();
@@ -637,6 +660,16 @@ fn main() {
         // 驱动造数不经过 UI 失效链（S6n 曾因此把上个场景遗留的缓存当成「本档没装载」）：
         // 进入 run_steps 前强制失效一次名单缓存。
         panel::gui_drive_probe::invalidate_roster(ctx, window_id);
+        #[cfg(all(feature = "task_handoff", unix))]
+        if std::env::args().any(|arg| arg == "--pty-finish") {
+            runtime_finish::start(ctx, window_id, true);
+            return;
+        }
+        #[cfg(all(feature = "task_handoff", unix))]
+        if std::env::args().any(|arg| arg == "--runtime-finish") {
+            runtime_finish::start(ctx, window_id, false);
+            return;
+        }
         run_steps(ctx, window_id, &ws, &mut report);
 
         // 拼脸视觉验收（GUI_DRIVE_FACE_CASE=1 门控，默认关，不污染基线）：
@@ -885,6 +918,14 @@ fn run_steps(
     ws: &ViewHandle<Workspace>,
     rep: &mut Report,
 ) {
+    #[cfg(feature = "task_handoff")]
+    if std::env::args().any(|arg| arg == "--check-restarted-task") {
+        match drive_restarted_task(ctx, window_id) {
+            Ok(()) => rep.ok("cold host", "accepted attribution readable, finish without a handshake refused"),
+            Err(e) => rep.fail("cold host", e),
+        }
+        return;
+    }
     // S1 启动：headless 窗口 + Workspace 根视图存在
     match ctx.root_view::<Workspace>(window_id) {
         Some(_) => rep.ok("S1 boot", "workspace window created (headless)"),
@@ -1839,18 +1880,18 @@ fn run_steps(
                 panel::gui_drive_probe::seed_probe_session(ctx, "Claude", "/tmp/probe-s6q");
             let bare_ids = panel::gui_drive_probe::bare_session_ids(ctx, "Claude");
             let before = panel::gui_drive_probe::session_role_bindings(ctx).map(|(_, k)| k);
-            // 负例：未选 agent 直接坐下 → 拒绝，不动弹层状态也不写绑定。
-            lp_action(ctx, window_id, LeftAction::SitExistingRole(rid.clone()));
+            // 负例：只挑了角色、还没选 agent 就「坐下」→ 不得写任何绑定。
+            lp_action(ctx, window_id, LeftAction::SeatRoleWithAgent(rid.clone()));
             let neg_keys = panel::gui_drive_probe::session_role_bindings(ctx).map(|(_, k)| k);
             let rejected = neg_keys == before;
-            // 正例：走完整两步流程。
-            lp_action(ctx, window_id, LeftAction::OpenCreate);
+            // 正例：走完整的「选已有角色 → 为该角色选 agent」两步流程。
+            lp_action(ctx, window_id, LeftAction::OpenRolePicker);
+            lp_action(ctx, window_id, LeftAction::SeatRoleWithAgent(rid.clone()));
             lp_action(
                 ctx,
                 window_id,
                 LeftAction::PickAgentForCreate("Claude".into()),
             );
-            lp_action(ctx, window_id, LeftAction::SitExistingRole(rid.clone()));
             render_all(ctx, window_id, rep, "S6q sit render");
             let keys = panel::gui_drive_probe::session_role_bindings(ctx).map(|(_, k)| k);
             let bound = keys
@@ -2776,7 +2817,8 @@ fn run_steps(
                 .flat_map(|rd| rd.filter_map(|e| e.ok()))
                 .map(|e| e.path())
                 .collect();
-            let residue = after.len() != before.len();
+            let ordinary = |paths: &[std::path::PathBuf]| paths.iter().filter(|p| p.file_name().is_none_or(|f| f != ".task-writers.lock")).count();
+            let residue = ordinary(&after) != ordinary(&before);
             match outcome {
                 Ok(detail) if !residue => rep.ok("S15b task-board leg", detail),
                 Ok(_) => rep.fail("S15b task-board leg", "任务目录有 residue 未清理"),
@@ -2854,70 +2896,64 @@ fn run_steps(
             }
         }
 
-        // 腿2d：U8 真生产者——种 pending 任务（assignee=agent 裸键）→ 事件回写
-        // in_progress/completed 落盘自证 → 无匹配事件零写入 → delete 收口零 residue。
+        // Ordinary notifications from two successive Claude sessions on one pane.
         {
             use panel::gui_drive_probe as gp;
-            use panel_agent_group::{AgentId, GroupId, Task, TaskId, TaskStatus};
-            let dir = gp::tasks_dir_for_probe();
-            let _ = std::fs::create_dir_all(&dir);
-            let mut task = Task::new(
-                "[验收] 生产者任务T8x",
-                "会话事件回写链造数",
-                Some(GroupId::from_raw("grp-t8x")),
-            )
-            .ok();
-            if let Some(t) = task.as_mut() {
-                t.assignee = Some(AgentId::from_raw("claude"));
-            }
-            let seeded = task
-                .as_mut()
-                .and_then(|t| panel_agent_group::tasks_file::write_task_file(&dir, t).ok())
-                .map(|path| (task.as_ref().expect("seeded").id.clone(), path));
-            let outcome: Result<String, String> = match &seeded {
-                None => Err("seed 任务失败".to_owned()),
-                Some((tid, path)) => {
-                    let dir = &dir;
-                    let w1 = gp::handle_session_event_probe("claude", "in_progress");
-                    let st1 = panel_agent_group::tasks_file::load_tasks_dir(dir)
-                        .board
-                        .tasks
-                        .get(tid)
-                        .is_some_and(|t| t.status == TaskStatus::InProgress);
-                    let w2 = gp::handle_session_event_probe("claude", "completed");
-                    let st2 = panel_agent_group::tasks_file::load_tasks_dir(dir)
-                        .board
-                        .tasks
-                        .get(tid)
-                        .is_some_and(|t| t.status == TaskStatus::Completed);
-                    // completed 之后不再动（只认 pending）；别的 agent 事件也不动。
-                    let quiet = gp::handle_session_event_probe("claude", "in_progress");
-                    let other = gp::handle_session_event_probe("qoder", "completed");
-                    let del = std::fs::remove_file(path).is_ok();
-                    if !w1.is_empty()
-                        && st1
-                        && !w2.is_empty()
-                        && st2
-                        && quiet.is_empty()
-                        && other.is_empty()
-                        && del
-                    {
-                        Ok(format!(
-                            "事件回写 {}→进行中、{}→已完成，非 pending/他人零写入",
-                            w1.len(),
-                            w2.len()
-                        ))
-                    } else {
-                        Err(format!(
-                            "w1={:?} st1={} w2={:?} st2={} quiet={quiet:?} other={other:?}",
-                            w1, st1, w2, st2
-                        ))
+            use panel_agent_group::dispatch::{DispatchEvent, TaskDispatch};
+            use panel_agent_group::{tasks_file, AgentId, Task, TaskStatus};
+            let mut check = || -> Result<(), String> {
+                let dir = gp::tasks_dir_for_probe();
+                let mut task = Task::new("[验收] 未接单任务", "", None).map_err(|e| e.to_string())?;
+                task.assignee = Some(AgentId::from_raw("Claude"));
+                let path = tasks_file::write_task_file(&dir, &task).map_err(|e| e.reason)?;
+                let verify = (|| {
+                    let before = std::fs::read(&path).map_err(|e| e.to_string())?;
+                    for sid in ["s15d-a", "s15d-b"] {
+                        gp::drive_task_unrelated_session(ctx, window_id, sid)
+                            .ok_or_else(|| format!("无法驱动会话 {sid}"))?;
+                        if std::fs::read(&path).map_err(|e| e.to_string())? != before {
+                            return Err(format!("普通会话 {sid} 改写未认领任务"));
+                        }
                     }
-                }
+                    // Exercise the receipt consumer with fixture identities. The production CLI
+                    // events below still travel through the session model and all subscribers.
+                    let mut dispatch = TaskDispatch::new(task.id.clone(), "s15d-a".to_owned());
+                    let attempt = dispatch.id();
+                    let accept = |dispatch: &mut TaskDispatch, observed: &str| {
+                        dispatch.apply(&task, &task.id, attempt, observed, DispatchEvent::Accepted, |next| {
+                            tasks_file::write_task_file(&dir, next).map(|_| ()).map_err(|e| e.reason)
+                        })
+                    };
+                    if accept(&mut dispatch, "s15d-b")? || std::fs::read(&path).map_err(|e| e.to_string())? != before {
+                        return Err("B 的回执改写了 A 的任务".into());
+                    }
+                    let failed = with_blocked_writer(&dir, || accept(&mut dispatch, "s15d-a"))?;
+                    if failed.is_ok() || std::fs::read(&path).map_err(|e| e.to_string())? != before {
+                        return Err("写入失败时回执或任务状态异常".into());
+                    }
+                    if !accept(&mut dispatch, "s15d-a")? {
+                        return Err("A 无法重试同一接单回执".into());
+                    }
+                    let accepted = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+                    let actual = tasks_file::parse_task_file(&path, &accepted).map_err(|e| e.reason)?;
+                    if actual.status != TaskStatus::InProgress || actual.session_id.as_deref() != Some("s15d-a") {
+                        return Err("接单回读缺少会话或进行中状态".into());
+                    }
+                    for sid in ["s15d-a", "s15d-b"] {
+                        gp::drive_task_unrelated_session(ctx, window_id, sid)
+                            .ok_or_else(|| format!("无法驱动会话 {sid}"))?;
+                        if std::fs::read_to_string(&path).map_err(|e| e.to_string())? != accepted {
+                            return Err(format!("普通会话 {sid} 的停止事件改写已接单任务"));
+                        }
+                    }
+                    Ok(())
+                })();
+                std::fs::remove_file(path).map_err(|e| e.to_string())?;
+                verify
             };
-            match outcome {
-                Ok(detail) => rep.ok("S15d producer leg", detail),
-                Err(e) => rep.fail("S15d producer leg", e),
+            match check() {
+                Ok(()) => rep.ok("S15d unclaimed task", "双会话通知零写，合成接单只认 A，磁盘写失败可重试，普通停止不结单"),
+                Err(e) => rep.fail("S15d unclaimed task", e),
             }
         }
 
@@ -2944,19 +2980,22 @@ fn run_steps(
                     let _ = lp_action(ctx, window_id, LeftAction::TaskQuickAdd);
                     render_all(ctx, window_id, rep, "S16 quick-add form render");
                     let form_open = gp::probe_task_form_open(ctx, window_id).unwrap_or(false);
-                    let created = gp::task_quick_add_probe(gid9, "[验收] 交互任务T9x");
-                    // 造档后必须重渲染：probe_group_tasks 读渲染期缓存，S15c 同款时序。
+                    let title = "[验收] 交互任务T9x";
+                    let detail = "目标：验证共享任务上下文\n下一步：由接手会话继续";
+                    let _ = gp::fill_task_form(ctx, window_id, title, detail);
+                    let _ = lp_action(ctx, window_id, LeftAction::SubmitTaskQuickAdd);
                     render_all(ctx, window_id, rep, "S16 task created render");
-                    let (tid9, tpath) = match &created {
-                        Ok(s) => {
-                            let mut it = s.split(' ');
-                            (
-                                it.next().unwrap_or("").to_owned(),
-                                it.next().map(std::path::PathBuf::from),
-                            )
-                        }
-                        Err(_) => (String::new(), None),
-                    };
+                    let dir = gp::tasks_dir_for_probe();
+                    let loaded = panel_agent_group::tasks_file::load_tasks_dir(&dir);
+                    let task = loaded.board.tasks.values().find(|task| {
+                        task.title == title
+                            && task.group_id.as_ref().is_some_and(|group| group.as_str() == gid9)
+                    });
+                    let context_saved = task.is_some_and(|task| task.detail == detail);
+                    let tid9 = task.map_or_else(String::new, |task| task.id.as_str().to_owned());
+                    let tpath = task.map(|task| {
+                        dir.join(panel_agent_group::tasks_file::task_filename(&task.title, task.id.as_str()))
+                    });
                     let shown = gp::probe_group_tasks(ctx, window_id)
                         .flatten()
                         .is_some_and(|(ids, _)| ids.contains(&tid9));
@@ -2970,7 +3009,6 @@ fn run_steps(
                         },
                     )
                     .is_some();
-                    let dir = gp::tasks_dir_for_probe();
                     let stuck = panel_agent_group::tasks_file::load_tasks_dir(&dir)
                         .board
                         .tasks
@@ -2979,11 +3017,11 @@ fn run_steps(
                     let del_ok = gp::dispatch_probe(&format!("delete:{tid9}")).is_ok();
                     let gone = tpath.as_ref().map(|p| !p.exists()).unwrap_or(false);
                     match added {
-                        Ok(_) if shown && stepped && stuck && del_ok && gone && form_open => {
-                            Ok("加成员可行动、建任务可见、状态钮落盘、零 residue".to_owned())
+                        Ok(_) if shown && stepped && stuck && del_ok && gone && form_open && context_saved => {
+                            Ok("真实表单落盘任务上下文、状态钮落盘、清理后无残留".to_owned())
                         }
                         Ok(msg) => Err(format!(
-                            "added={msg} shown={shown} stepped={stepped} stuck={stuck} del={del_ok} gone={gone} form_open={form_open}"
+                            "added={msg} shown={shown} stepped={stepped} stuck={stuck} del={del_ok} gone={gone} form_open={form_open} context_saved={context_saved}"
                         )),
                         Err(e) => Err(format!("加成员被拒：{e}")),
                     }
@@ -3023,6 +3061,11 @@ fn run_steps(
                 .map(|id| gp::set_session_binding(ctx, id, None))
                 .unwrap_or(false)
                 && b1.is_some_and(|id| gp::probe_session_role_badge(ctx, id).is_none());
+            if b1.is_some_and(|id| gp::probe_sidebar_binding_inheritance(ctx, id)) {
+                rep.ok("S17 persona inheritance", "座位或群徽标与实际注入的角色独立");
+            } else {
+                rep.fail("S17 persona inheritance", "展示绑定改变了子代理可继承的角色");
+            }
             gp::clear_seeded_role_file();
             let outcome = match (t1.as_deref(), t2.as_deref(), t3.as_deref()) {
                 (Some(x), Some(y), Some(z))
@@ -3994,6 +4037,36 @@ fn run_steps(
                     ),
                 );
             }
+            render_all(ctx, window_id, rep, "T1 theme menu pre-render");
+            if let Some((x, y, width, height)) =
+                gp::probe_element_rect(ctx, window_id, "workspace:theme_menu_button")
+            {
+                let _ = gp::probe_click(ctx, window_id, x + width / 2., y + height / 2.);
+            }
+            render_all(ctx, window_id, rep, "T1 theme menu render");
+            let opened = gp::probe_element_rect(ctx, window_id, "workspace:header_toolbar_menu")
+                .is_some_and(|(_, _, width, height)| width > 0. && height > 0.);
+            let selected_before_menu = settings.as_ref(ctx).selected_system_themes.value().clone();
+            dispatch_ws(ctx, ws, WorkspaceAction::SetThemeAppearance(None));
+            let follows = *settings.as_ref(ctx).use_system_theme.value();
+            let mut explicit_modes = true;
+            for kind in [panel::themes::theme::ThemeKind::Light, panel::themes::theme::ThemeKind::Dark] {
+                dispatch_ws(ctx, ws, WorkspaceAction::SetThemeAppearance(Some(kind.clone())));
+                explicit_modes &= !*settings.as_ref(ctx).use_system_theme.value()
+                    && active_theme_kind(settings.as_ref(ctx), ctx) == kind;
+            }
+            let slots_unchanged = *settings.as_ref(ctx).selected_system_themes.value() == selected_before_menu;
+            settings.update(ctx, |s, cx| {
+                report_if_error!(s.theme_kind.set_value(kind0.clone(), cx));
+                report_if_error!(s.use_system_theme.set_value(sys0, cx));
+            });
+            if opened && follows && explicit_modes && slots_unchanged {
+                rep.ok("T1 theme menu options", "右上角下拉可打开，浅色／深色／跟随系统均生效");
+            } else {
+                rep.fail("T1 theme menu options", format!(
+                    "opened={opened} follow={follows} explicit={explicit_modes} slots={slots_unchanged}"
+                ));
+            }
             // T1d 跟随系统分支：use_system_theme=true 时钮翻 selected_system_themes 的
             // 对应侧而不动 theme_kind（直写会被 OS 联动覆盖）。测试平台 system_theme()
             // 恒为 Light，active 恒取 selected.light 侧，判据可确定。两段式断言：
@@ -4295,6 +4368,14 @@ fn run_steps(
     }
     // 合并新增（master 三处修复的验收腿 L1–L4），接在 run_steps 收尾前。
     run_master_fix_legs(ctx, window_id, ws, rep);
+    #[cfg(feature = "task_handoff")]
+    match drive_target_accept(ctx, window_id) {
+        Ok(()) => rep.ok(
+            "target accepts task",
+            "A 点击接单，隔离宿主回执结单；B、旧运行、无身份、失败、错任务/派工与重复回执零写；本地 finish_task 成功及普通停止零写",
+        ),
+        Err(e) => rep.fail("target accepts task", e),
+    }
 }
 
 
@@ -4310,7 +4391,572 @@ fn run_steps(
 // ===========================================================================
 
 
+#[cfg(feature = "task_handoff")]
+fn drive_restarted_task(ctx: &mut AppContext, win: panelui::WindowId) -> Result<(), String> {
+    use panel::gui_drive_probe as gp;
+    use panel_agent_group::tasks_file::dispatch;
+    let path = gp::tasks_dir_for_probe().join("restart--coldtask.md");
+    let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
+    let snapshot = dispatch::read(&path).map_err(|e| e.reason)?;
+    let owner = snapshot.attribution.ok_or("missing durable attribution")?;
+    let fresh =
+        gp::seed_task_receiver(ctx, win, "restarted-receiver", None).ok_or("missing terminal")?;
+    gp::select_task_receiver(ctx, win, fresh, false).ok_or("no active terminal")?;
+    let origin = gp::seed_finish_origin(ctx, win, fresh).ok_or("no fresh run")?;
+    if owner.phase != dispatch::Phase::Accepted
+        || snapshot.task.status != panel_agent_group::TaskStatus::InProgress
+        || snapshot.task.session_id.is_some()
+    {
+        return Err("unexpected persisted task".into());
+    }
+    for sender in [None, Some(&origin)] {
+        if gp::probe_finish_receipt(
+            ctx,
+            sender,
+            &snapshot.task.id,
+            owner.dispatch_id,
+            panel_cli::harness_support::TaskStatus::Success,
+        )? || std::fs::read(&path).map_err(|e| e.to_string())? != bytes
+        {
+            return Err("cold host consumed receipt".into());
+        }
+    }
+    Ok(())
+}
+
 /// 合成会话档的目录名（同时也是「目录名兜底」断言要排除的串）。
+// The isolated task store opens this lock as a regular file. A directory in its place
+// gives a repeatable I/O error without changing permissions or touching other profiles.
+fn with_blocked_writer<T>(dir: &std::path::Path, f: impl FnOnce() -> T) -> Result<T, String> {
+    let lock = dir.join(".task-writers.lock");
+    let saved = dir.join(format!(".lock-{}", uuid::Uuid::new_v4()));
+    std::fs::rename(&lock, &saved).map_err(|e| e.to_string())?;
+    if let Err(e) = std::fs::create_dir(&lock) {
+        std::fs::rename(saved, lock).map_err(|e| e.to_string())?;
+        return Err(e.to_string());
+    }
+    let result = f();
+    std::fs::remove_dir(&lock).map_err(|e| e.to_string())?;
+    std::fs::rename(saved, lock).map_err(|e| e.to_string())?;
+    Ok(result)
+}
+
+#[cfg(feature = "task_handoff")]
+fn drive_target_accept(ctx: &mut AppContext, win: panelui::WindowId) -> Result<(), String> {
+    use panel::gui_drive_probe as gp;
+    use panel_agent_group::{tasks_file, GroupId, Task, TaskStatus};
+    let source = gp::seed_task_receiver(ctx, win, "accept-source", None).ok_or("缺发送会话")?;
+    let a = gp::seed_task_receiver(ctx, win, "accept-a", Some(source)).ok_or("缺目标 A")?;
+    let b = gp::seed_task_receiver(ctx, win, "accept-b", Some(source)).ok_or("缺目标 B")?;
+    let (group, _) = gp::seed_group_on_disk(
+        "接单验证",
+        "/tmp",
+        &["accept-source", "accept-a", "accept-b"],
+    )
+    .ok_or("建群失败")?;
+    let dir = gp::tasks_dir_for_probe();
+    let title = "接单目标";
+    let detail = "宿主任务详情\n下一步：按原验收条件继续";
+    if !gp::left_panel_open(ctx, win).unwrap_or(false) {
+        let ws = ctx.root_view::<Workspace>(win).ok_or("缺工作区")?;
+        dispatch_ws(ctx, &ws, WorkspaceAction::ToggleLeftPanel);
+    }
+    lp_action(ctx, win, LeftAction::ProjectExplorer);
+    gp::set_roster_query_for_probe(ctx, win, "");
+    gp::invalidate_roster(ctx, win);
+    gp::probe_flush_effects(ctx);
+    gp::force_full_reframe(ctx, win);
+    ctx.drive_render_frame(win);
+    lp_action(ctx, win, LeftAction::RosterRowClicked(group.clone()));
+    if gp::probe_group_tasks(ctx, win).flatten().is_none() {
+        return Err("测试未进入新群的任务板".into());
+    }
+    lp_action(ctx, win, LeftAction::TaskQuickAdd);
+    if !gp::probe_task_form_open(ctx, win).unwrap_or(false) {
+        return Err("没有打开任务表单".into());
+    }
+    gp::fill_task_form(ctx, win, title, detail).ok_or("任务表单无法填写")?;
+    lp_action(ctx, win, LeftAction::SubmitTaskQuickAdd);
+    let task = tasks_file::load_tasks_dir(&dir)
+        .board
+        .tasks
+        .into_values()
+        .find(|task| {
+            task.title == title && task.group_id.as_ref().is_some_and(|id| id.as_str() == group)
+        })
+        .ok_or("任务表单没有保存到当前群")?;
+    if task.detail != detail {
+        return Err("任务档缺少表单输入的上下文".into());
+    }
+    let path = dir.join(tasks_file::task_filename(&task.title, task.id.as_str()));
+    let group_id = GroupId::from_raw(group);
+    let old = Task::new("旧待办", "", Some(group_id.clone())).map_err(|e| e.to_string())?;
+    let old_path = tasks_file::write_task_file(&dir, &old).map_err(|e| e.reason)?;
+    let blocker = Task::new("未完成的前置", "", Some(group_id)).map_err(|e| e.to_string())?;
+    tasks_file::write_task_file(&dir, &blocker).map_err(|e| e.reason)?;
+    gp::task_link_probe(task.id.as_str(), blocker.id.as_str())?;
+    let read = |p: &std::path::Path| std::fs::read_to_string(p).map_err(|e| e.to_string());
+    let before = read(&path)?;
+    let snapshot = tasks_file::dispatch::read(&path).map_err(|e| e.reason)?;
+    if tasks_file::dispatch::offer(&path, &snapshot, &format!("panel:{a}")).is_ok()
+        || read(&path)? != before
+    {
+        return Err("前置未完成时仍能派发或改写任务".into());
+    }
+    gp::dispatch_probe(&format!("status:{}:completed", blocker.id))?;
+    let untouched = read(&old_path)?;
+    let frame = |ctx: &mut AppContext| {
+        ctx.force_drain_effects_for_probe();
+        ctx.drive_render_frame(win);
+    };
+    let anchor = format!("task-accept-{}", task.id);
+    let click = |ctx: &mut AppContext| -> Result<(), String> {
+        frame(ctx);
+        let (x, y, w, h) =
+            gp::probe_element_rect(ctx, win, &anchor).ok_or("目标会话缺少接单按钮")?;
+        println!(
+            "accept hit bounds: ({x},{y},{w},{h}) label=接单 · {}",
+            task.title
+        );
+        #[cfg(target_os = "macos")]
+        if std::env::args().any(|arg| arg == "--native-fonts") {
+            runtime_finish::capture_label(ctx, win, (x, y, w, h)).map_err(|e| e.to_string())?;
+        }
+        gp::probe_click(ctx, win, x + w / 2., y + h / 2.).ok_or("点击事件未发出")?;
+        ctx.force_drain_effects_for_probe();
+        Ok(())
+    };
+    gp::select_task_receiver(ctx, win, a, false).ok_or("切入 A 失败")?;
+    let ordinary =
+        gp::send_message_gate_probe(ctx, source, "accept-a", "接单 完成").ok_or("普通投递失败")?;
+    frame(ctx);
+    if ordinary.0 != "sent"
+        || gp::probe_element_rect(ctx, win, &anchor).is_some()
+        || read(&path)? != before
+    {
+        return Err("普通消息产生任务动作".into());
+    }
+    let review = |ctx: &mut AppContext| -> Result<(), String> {
+        gp::send_message_gate_probe(
+            ctx,
+            source,
+            "accept-a",
+            "请处理 [[HANDOFF member=accept-a]]",
+        )
+        .ok_or("提议失败")?;
+        let proposal = gp::probe_handoff_proposals(ctx)
+            .into_iter()
+            .find(|p| p.source_conversation_id == source && p.target_token == "accept-a")
+            .ok_or("缺交接审核")?;
+        lp_action(
+            ctx,
+            win,
+            LeftAction::ConfirmTaskOffer {
+                proposal_id: proposal.proposal_id,
+                task: Box::new(tasks_file::dispatch::read(&path).map_err(|e| e.reason)?),
+                target: a,
+            },
+        );
+        frame(ctx);
+        Ok(())
+    };
+    review(ctx)?;
+    let expected = format!("任务上下文：\n{detail}\n\n转办说明：\n");
+    if !gp::probe_handoff_body(ctx, a, &task.title).is_some_and(|body| body.starts_with(&expected))
+        || gp::probe_handoff_body(ctx, b, &task.title).is_some()
+    {
+        return Err("目标会话未收到完整任务上下文，或上下文投递到了别的会话".into());
+    }
+    println!("PASS reviewed multiline task context reaches only the selected receiver");
+    let lost = tasks_file::dispatch::read(&path)
+        .map_err(|e| e.reason)?
+        .attribution
+        .ok_or("missing initial offer")?;
+    let undelivered = read(&path)?;
+    if !gp::exhaust_offer_delivery(ctx, a) {
+        return Err("missing retry deliveries".into());
+    }
+    frame(ctx);
+    if gp::probe_element_rect(ctx, win, &anchor).is_some() || read(&path)? != undelivered {
+        return Err("exhausted delivery remained actionable".into());
+    }
+    review(ctx)?;
+    let before = read(&path)?;
+    let offered = tasks_file::dispatch::read(&path)
+        .map_err(|e| e.reason)?
+        .attribution
+        .ok_or("审核未持久化")?;
+    if gp::probe_element_rect(ctx, win, &anchor).is_none()
+        || offered.phase != tasks_file::dispatch::Phase::Offered
+        || offered.dispatch_id == lost.dispatch_id
+    {
+        return Err("审核后目标按钮缺失或提前落盘".into());
+    }
+    gp::dispatch_probe(&format!("status:{}:pending", blocker.id))?;
+    if tasks_file::dispatch::accept(&path, &task.id, offered.dispatch_id, &format!("panel:{a}")).is_ok()
+        || read(&path)? != before
+    {
+        return Err("前置任务重开后仍能接单或改写任务".into());
+    }
+    gp::dispatch_probe(&format!("status:{}:completed", blocker.id))?;
+    println!("PASS prerequisites block offers and acceptances without writes");
+    gp::select_task_receiver(ctx, win, b, false).ok_or("切入 B 失败")?;
+    frame(ctx);
+    if gp::probe_element_rect(ctx, win, &anchor).is_some() {
+        return Err("B 看到 A 的接单按钮".into());
+    }
+    let attempt = gp::stale_offer_action(ctx, win, &task.id, a).ok_or("缺过期动作")?;
+    if attempt != offered.dispatch_id || read(&path)? != before {
+        return Err("B 冒领成功".into());
+    }
+    gp::select_task_receiver(ctx, win, a, true).ok_or("打开历史视图失败")?;
+    frame(ctx);
+    if gp::probe_element_rect(ctx, win, &anchor).is_some() {
+        return Err("历史视图暴露了接单动作".into());
+    }
+    gp::stale_offer_action(ctx, win, &task.id, a).ok_or("缺历史回放动作")?;
+    if read(&path)? != before {
+        return Err("历史回放写入任务".into());
+    }
+    gp::select_task_receiver(ctx, win, b, false).ok_or("退出历史视图失败")?;
+    #[cfg(unix)]
+    if std::env::args().any(|arg| arg == "--runtime-finish") {
+        let other = gp::prepare_probe_finish_child(ctx, win, b)?;
+        gp::select_task_receiver(ctx, win, a, false).ok_or("无法回到 A")?;
+        let channels = [
+            other,
+            gp::prepare_probe_finish_child(ctx, win, a)?,
+            gp::prepare_probe_finish_child(ctx, win, a)?,
+        ];
+        click(ctx)?;
+        let accepted = read(&path)?;
+        gp::drive_task_unrelated_session(ctx, win, "accept-a").ok_or("CLI 通知失败")?;
+        if read(&path)? != accepted {
+            return Err("普通停止改写了任务".into());
+        }
+        let ws = ctx.root_view::<Workspace>(win).ok_or("workspace missing")?;
+        ws.update(ctx, |_, cx| {
+            cx.spawn(
+                async move { runtime_finish::exercise(channels, attempt, path) },
+                |_, result, cx| {
+                    if let Err(error) = result {
+                        eprintln!("runtime finish: {error}");
+                        FAILED.store(1, std::sync::atomic::Ordering::SeqCst);
+                    } else {
+                        println!("runtime finish: PASS");
+                    }
+                    cx.terminate_app(TerminationMode::ForceTerminate, None);
+                },
+            )
+        });
+        return Ok(());
+    }
+    let other = gp::seed_finish_origin(ctx, win, b).ok_or("缺 B 运行")?;
+    gp::select_task_receiver(ctx, win, a, false).ok_or("无法回到 A")?;
+    let stale = gp::seed_finish_origin(ctx, win, a).ok_or("缺 A 旧运行")?;
+    let current = gp::seed_finish_origin(ctx, win, a).ok_or("缺 A 当前运行")?;
+    let clicked = with_blocked_writer(&dir, || click(ctx))?;
+    clicked?;
+    if read(&path)? != before {
+        return Err("失败写改变原档".into());
+    }
+    click(ctx)?;
+    let after = read(&path)?;
+    let accepted = tasks_file::parse_task_file(&path, &after).map_err(|e| e.reason)?;
+    gp::drive_task_unrelated_session(ctx, win, "accept-a").ok_or("CLI 通知失败")?;
+    if read(&path)? != after {
+        return Err("普通停止改写了任务".into());
+    }
+    if accepted.id != task.id
+        || accepted.status != TaskStatus::InProgress
+        || accepted.session_id.is_some()
+        || !tasks_file::dispatch::read(&path)
+            .map_err(|e| e.reason)?
+            .attribution
+            .is_some_and(|r| {
+                r.phase == tasks_file::dispatch::Phase::Accepted
+                    && r.dispatch_id == attempt
+                    && r.session_id == format!("panel:{a}")
+            })
+        || read(&old_path)? != untouched
+    {
+        return Err(format!(
+            "点击后档案不符：{:?} {:?}",
+            accepted.status, accepted.session_id
+        ));
+    }
+    if let Some(path) = std::env::var_os("GUI_DRIVE_ACCEPTED_FIXTURE") {
+        std::fs::write(path, &after).map_err(|e| e.to_string())?;
+    }
+    use panel_cli::harness_support::TaskStatus::{Failure, Success};
+    gp::probe_local_finish_client(ctx)?;
+    ctx.force_drain_effects_for_probe();
+    for (origin, id, dispatch, status) in [
+        (None, &task.id, attempt, Success),
+        (Some(&other), &task.id, attempt, Success),
+        (Some(&stale), &task.id, attempt, Success),
+        (Some(&current), &old.id, attempt, Success),
+        (Some(&current), &task.id, uuid::Uuid::new_v4(), Success),
+        (Some(&current), &task.id, attempt, Failure),
+    ] {
+        if gp::probe_finish_receipt(ctx, origin, id, dispatch, status)? || read(&path)? != after {
+            return Err("未授权回执或本地 finish_task 改写任务".into());
+        }
+    }
+    if with_blocked_writer(&dir, || {
+        gp::probe_finish_receipt(ctx, Some(&current), &task.id, attempt, Success)
+    })?
+    .is_ok()
+    {
+        return Err("有效完成回执应命中写入障碍".into());
+    }
+    if read(&path)? != after
+        || !gp::probe_finish_receipt(ctx, Some(&current), &task.id, attempt, Success)?
+    {
+        return Err("A 完成写入失败后不能重试".into());
+    }
+    let completed = read(&path)?;
+    let result = tasks_file::parse_task_file(&path, &completed).map_err(|e| e.reason)?;
+    if result.status != TaskStatus::Completed
+        || !tasks_file::dispatch::read(&path)
+            .map_err(|e| e.reason)?
+            .attribution
+            .is_some_and(|r| {
+                r.phase == tasks_file::dispatch::Phase::Finished
+                    && r.dispatch_id == attempt
+                    && r.session_id == format!("panel:{a}")
+            })
+        || result.session_id != accepted.session_id
+        || gp::probe_finish_receipt(ctx, Some(&current), &task.id, attempt, Success)?
+        || read(&path)? != completed
+        || read(&old_path)? != untouched
+    {
+        return Err("完成档案、重放或旧档不符".into());
+    }
+
+    lp_action(
+        ctx,
+        win,
+        LeftAction::TaskStatusStep {
+            task_id: task.id.as_str().to_owned(),
+            next: TaskStatus::Pending,
+        },
+    );
+    let reopened = tasks_file::dispatch::read(&path).map_err(|e| e.reason)?;
+    if reopened.task.status != TaskStatus::Pending || reopened.task.detail != detail {
+        return Err("重开没有保留任务和上下文".into());
+    }
+    review(ctx)?;
+    let reoffered = tasks_file::dispatch::read(&path).map_err(|e| e.reason)?;
+    let new_offer = reoffered.attribution.ok_or("重开后没有派工记录")?;
+    if new_offer.phase != tasks_file::dispatch::Phase::Offered || new_offer.dispatch_id == attempt {
+        return Err("重开的任务不能产生新的派工".into());
+    }
+    let before_replay = read(&path)?;
+    if gp::probe_finish_receipt(ctx, Some(&current), &task.id, attempt, Success)?
+        || read(&path)? != before_replay
+    {
+        return Err("旧派工结果改写了重开后的任务".into());
+    }
+    println!("PASS a reopened task can be reassigned without accepting older receipts");
+
+    click(ctx)?;
+    let current_offer = tasks_file::dispatch::read(&path).map_err(|e| e.reason)?;
+    if current_offer.task.status != TaskStatus::InProgress {
+        return Err("第二次接单未进入进行中".into());
+    }
+    if !gp::probe_task_expanded(ctx, win, task.id.as_str()).unwrap_or(false) {
+        lp_action(ctx, win, LeftAction::TaskToggleDetail(task.id.as_str().to_owned()));
+    }
+    frame(ctx);
+    let return_anchor = gp::task_button_anchor_id(task.id.as_str(), "退回待办");
+    let (x, y, w, h) = gp::probe_element_rect(ctx, win, &return_anchor)
+        .ok_or("进行中任务详情没有退回待办按钮")?;
+    if w <= 0. || h <= 0. {
+        return Err("退回待办按钮没有可点击区域".into());
+    }
+    gp::probe_click(ctx, win, x + w / 2., y + h / 2.).ok_or("未点击退回待办")?;
+    frame(ctx);
+    let reset = tasks_file::dispatch::read(&path).map_err(|e| e.reason)?;
+    if reset.task.status != TaskStatus::Pending
+        || reset.task.detail != detail
+        || !reset.attribution.is_some_and(|record| {
+            record.phase == tasks_file::dispatch::Phase::Retired
+                && record.dispatch_id == new_offer.dispatch_id
+        })
+    {
+        return Err("退回待办后，任务正文、状态或旧派工标记有误".into());
+    }
+    let reset_bytes = read(&path)?;
+    if gp::probe_finish_receipt(ctx, Some(&current), &task.id, new_offer.dispatch_id, Success)?
+        || read(&path)? != reset_bytes
+    {
+        return Err("退回待办后，旧会话仍能完成任务".into());
+    }
+    review(ctx)?;
+    let replacement = tasks_file::dispatch::read(&path).map_err(|e| e.reason)?;
+    if !replacement.attribution.is_some_and(|record| {
+        record.phase == tasks_file::dispatch::Phase::Offered
+            && record.dispatch_id != new_offer.dispatch_id
+    }) {
+        return Err("从进行中退回待办的任务无法重新派发".into());
+    }
+    println!("PASS in-progress task returned via the UI, stale receipt rejected, new offer issued");
+
+    let replacement = tasks_file::dispatch::read(&path).map_err(|e| e.reason)?;
+    let attempt = replacement.attribution.ok_or("缺少待拒绝邀约")?.dispatch_id;
+    let before_decline = read(&path)?;
+    if gp::task_link_probe(task.id.as_str(), old.id.as_str()).is_ok()
+        || read(&path)? != before_decline
+        || read(&old_path)? != untouched
+    {
+        return Err("仍有效的邀约允许了依赖写入".into());
+    }
+    if tasks_file::dispatch::decline(&path, &task.id, attempt, &format!("panel:{b}")).is_ok()
+        || read(&path)? != before_decline
+    {
+        return Err("非接收会话能够拒绝邀约".into());
+    }
+    frame(ctx);
+    let decline_anchor = format!("task-decline-{}", task.id);
+    let (x, y, w, h) = gp::probe_element_rect(ctx, win, &decline_anchor)
+        .ok_or("当前接收会话缺少拒绝入口")?;
+    gp::probe_click(ctx, win, x + w / 2., y + h / 2.).ok_or("没有点击拒绝接单")?;
+    frame(ctx);
+    let declined = tasks_file::dispatch::read(&path).map_err(|e| e.reason)?;
+    if declined.task.status != TaskStatus::Pending
+        || declined.task.detail != detail
+        || !declined.attribution.is_some_and(|record| {
+            record.phase == tasks_file::dispatch::Phase::Retired && record.dispatch_id == attempt
+        })
+        || gp::probe_element_rect(ctx, win, &decline_anchor).is_some()
+    {
+        return Err("拒绝未保留待办、未退役旧邀约或按钮仍在".into());
+    }
+    let after_decline = read(&path)?;
+    if tasks_file::dispatch::accept(&path, &task.id, attempt, &format!("panel:{a}")).is_ok()
+        || read(&path)? != after_decline
+    {
+        return Err("已拒绝的邀约仍能被接单".into());
+    }
+    // A task file stores one prerequisite; replace the completed edge first.
+    lp_action(
+        ctx,
+        win,
+        LeftAction::TaskUnlinkBlock {
+            blocker: blocker.id.as_str().to_owned(),
+            blocked: task.id.as_str().to_owned(),
+        },
+    );
+    if gp::task_edges_probe(task.id.as_str(), blocker.id.as_str()) != (false, false) {
+        return Err("已失效的派工无法解除已完成的前置依赖".into());
+    }
+    gp::task_link_probe(task.id.as_str(), old.id.as_str())?;
+    let revised = tasks_file::dispatch::read(&path).map_err(|e| e.reason)?;
+    if revised.task.detail != detail
+        || revised.task.blocked_by.as_slice() != std::slice::from_ref(&old.id)
+        || !revised.attribution.as_ref().is_some_and(|r| {
+            r.phase == tasks_file::dispatch::Phase::Retired && r.dispatch_id == attempt
+        })
+    {
+        return Err("拒绝后修改依赖没有保留正文及旧邀约记录".into());
+    }
+    let revised_bytes = read(&path)?;
+    if tasks_file::dispatch::offer(&path, &revised, &format!("panel:{a}")).is_ok()
+        || read(&path)? != revised_bytes
+    {
+        return Err("新增的未完成依赖没有阻止再次派发".into());
+    }
+    lp_action(
+        ctx,
+        win,
+        LeftAction::TaskUnlinkBlock {
+            blocker: old.id.as_str().to_owned(),
+            blocked: task.id.as_str().to_owned(),
+        },
+    );
+    if gp::task_edges_probe(task.id.as_str(), old.id.as_str()) != (false, false) {
+        return Err("已失效的派工无法解除新增依赖".into());
+    }
+    review(ctx)?;
+    if !tasks_file::dispatch::read(&path).map_err(|e| e.reason)?.attribution.is_some_and(|r| {
+        r.phase == tasks_file::dispatch::Phase::Offered && r.dispatch_id != attempt
+    }) {
+        return Err("拒绝后无法再次发出邀约".into());
+    }
+    let cycle_dir = dir.clone();
+    let x = Task::new("环X", "", None).map_err(|e| e.to_string())?;
+    let y = Task::new("环Y", "", None).map_err(|e| e.to_string())?;
+    let x_path = tasks_file::write_task_file(&cycle_dir, &x).map_err(|e| e.reason)?;
+    let y_path = tasks_file::write_task_file(&cycle_dir, &y).map_err(|e| e.reason)?;
+    gp::task_link_probe(x.id.as_str(), y.id.as_str())?;
+    let x_before = read(&x_path)?;
+    let y_before = read(&y_path)?;
+    if gp::task_link_probe(y.id.as_str(), x.id.as_str()).is_ok()
+        || read(&x_path)? != x_before
+        || read(&y_path)? != y_before
+    {
+        return Err("新增循环依赖未被阻止或改动了任务档".into());
+    }
+    let mut x_unlinked = x.clone();
+    x_unlinked.blocked_by.clear();
+    let mut y_unlinked = y.clone();
+    y_unlinked.blocks.clear();
+    tasks_file::write_task_file(&cycle_dir, &x_unlinked).map_err(|e| e.reason)?;
+    tasks_file::write_task_file(&cycle_dir, &y_unlinked).map_err(|e| e.reason)?;
+    let existing_cycle_dir = cycle_dir.clone();
+    let a_cycle = Task::new("旧环A", "", None).map_err(|e| e.to_string())?;
+    let b_cycle = Task::new("旧环B", "", None).map_err(|e| e.to_string())?;
+    let (a_cycle_id, b_cycle_id) = (a_cycle.id.clone(), b_cycle.id.clone());
+    let a_path = tasks_file::write_task_file(&existing_cycle_dir, &a_cycle).map_err(|e| e.reason)?;
+    let b_path = tasks_file::write_task_file(&existing_cycle_dir, &b_cycle).map_err(|e| e.reason)?;
+    let mut a_current = a_cycle.clone();
+    let mut b_current = b_cycle.clone();
+    a_current.blocked_by = vec![b_cycle_id.clone()];
+    b_current.blocked_by = vec![a_cycle_id.clone()];
+    tasks_file::write_task_file(&existing_cycle_dir, &a_current).map_err(|e| e.reason)?;
+    tasks_file::write_task_file(&existing_cycle_dir, &b_current).map_err(|e| e.reason)?;
+    if gp::task_link_probe(a_cycle_id.as_str(), b_cycle_id.as_str()).is_ok() {
+        return Err("已有循环依赖仍允许重复写入".into());
+    }
+    lp_action(ctx, win, LeftAction::TaskUnlinkBlock {
+        blocker: b_cycle_id.as_str().to_owned(),
+        blocked: a_cycle_id.as_str().to_owned(),
+    });
+    if gp::task_edges_probe(a_cycle_id.as_str(), b_cycle_id.as_str()) != (false, false) {
+        return Err("从被挡方向无法解除已有环".into());
+    }
+    let mut a_relinked = a_cycle.clone();
+    let mut b_relinked = b_cycle.clone();
+    a_relinked.blocked_by = vec![b_cycle_id.clone()];
+    b_relinked.blocked_by = vec![a_cycle_id.clone()];
+    tasks_file::write_task_file(&existing_cycle_dir, &a_relinked).map_err(|e| e.reason)?;
+    tasks_file::write_task_file(&existing_cycle_dir, &b_relinked).map_err(|e| e.reason)?;
+    lp_action(ctx, win, LeftAction::TaskUnlinkBlock {
+        blocker: b_cycle_id.as_str().to_owned(),
+        blocked: a_cycle_id.as_str().to_owned(),
+    });
+    if gp::task_edges_probe(a_cycle_id.as_str(), b_cycle_id.as_str()) != (false, false) {
+        return Err("从阻挡方向无法解除已有环".into());
+    }
+    for file in [&x_path, &y_path, &a_path, &b_path] {
+        let _ = std::fs::remove_file(file);
+    }
+    // Exercise the ordinary status control through the painted hit-test path.
+    // The task card's detail state was already toggled by the recovery case above.
+    let step_anchor = gp::task_button_anchor_id(task.id.as_str(), "推进");
+    let (x, y, w, h) = gp::probe_element_rect(ctx, win, &step_anchor)
+        .ok_or("待办任务缺少推进按钮")?;
+    gp::probe_click(ctx, win, x + w / 2., y + h / 2.).ok_or("点击推进失败")?;
+    let stepped = tasks_file::dispatch::read(&path).map_err(|e| e.reason)?;
+    if stepped.task.status != TaskStatus::InProgress {
+        return Err("推进按钮点击后任务未进入进行中".into());
+    }
+    println!("PASS task card detail and status controls respond to real clicks");
+    println!("PASS recipient can decline, edit prerequisites and issue a fresh offer");
+    Ok(())
+}
+
 const LEG_CWD_POS: &str = "/tmp/gui_drive_leg_cwd_pos";
 const LEG_CWD_NEG: &str = "/tmp/gui_drive_leg_cwd_neg";
 /// 首条用户消息文本——刻意取到 8 字符以下：`title_is_fallback` 为假时
@@ -4671,3 +5317,6 @@ fn run_master_fix_legs(
     }
     rep.ok("L-cleanup", "合成会话档与临时目录已删除");
 }
+#[cfg(all(feature = "task_handoff", unix))]
+#[path = "gui_drive/runtime_finish.rs"]
+mod runtime_finish;

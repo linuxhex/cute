@@ -497,7 +497,11 @@ define_settings_group!(TabSettings, settings: [
     },
     use_vertical_tabs: UseVerticalTabs {
         type: bool,
-        default: true,
+        // 默认关：竖排页签会自己占一列，和左栏名单叠成「两个侧边栏」。
+        // panel-bk 的口径是单侧边栏（SessionRail 里混排角色+群，会话挂在座位上），
+        // 所以这里默认走横排页签，把左侧唯一一列留给名单。需要竖排时可在
+        // 设置 → 外观 → 页签 里打开。
+        default: false,
         supported_platforms: SupportedPlatforms::ALL,
         sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
         private: false,

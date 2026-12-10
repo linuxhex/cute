@@ -17,7 +17,8 @@ impl super::SecureStorage for SecureStorage {
     }
 
     fn read_value(&self, _key: &str) -> Result<String, Error> {
-        Ok("".to_string())
+        // The noop provider never stores a value. Report an absent key to callers.
+        Err(Error::NotFound)
     }
 
     fn remove_value(&self, _key: &str) -> Result<(), Error> {

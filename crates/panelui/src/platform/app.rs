@@ -67,7 +67,22 @@ impl AppBuilder {
         assets: Box<dyn AssetProvider>,
         test_driver: Option<TestDriver>,
     ) -> Self {
-        let inner = super::headless::App::new(callbacks, assets, test_driver.as_ref());
+        Self::new_headless_with_fonts(
+            callbacks,
+            assets,
+            test_driver,
+            Box::new(super::test::FontDB::new()),
+        )
+    }
+
+    /// Runs the headless event loop with a caller-supplied layout and rasterization backend.
+    pub fn new_headless_with_fonts(
+        callbacks: AppCallbacks,
+        assets: Box<dyn AssetProvider>,
+        test_driver: Option<TestDriver>,
+        fonts: Box<dyn super::FontDB>,
+    ) -> Self {
+        let inner = super::headless::App::new(callbacks, assets, fonts);
         Self {
             inner: AppBackend::Headless(Box::new(inner)),
             test_driver,

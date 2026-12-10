@@ -5,34 +5,38 @@ use futures::future::LocalBoxFuture;
 use super::delegate::{self, AppDelegate};
 use super::event_loop::{self, AppEvent};
 use super::windowing::WindowManager;
-use panelui_core::TestDriver;
 use crate::platform::app::TerminationResult;
-use crate::platform::test::FontDB as TestFontDB;
 use crate::platform::{self};
 use crate::{AppContext, AssetProvider};
 
 pub struct App {
     callbacks: platform::app::AppCallbacks,
     assets: Box<dyn AssetProvider>,
+    fonts: Box<dyn platform::FontDB>,
 }
 
 impl App {
     pub(in crate::platform) fn new(
         callbacks: platform::app::AppCallbacks,
         assets: Box<dyn AssetProvider>,
-        test_driver: Option<&TestDriver>,
+        fonts: Box<dyn platform::FontDB>,
     ) -> Self {
-        // Other platforms use the test_driver parameter to enable an alternative platform delegate implementation
-        // in integration tests - that doesn't apply here.
-        let _ = test_driver;
-        Self { callbacks, assets }
+        Self {
+            callbacks,
+            assets,
+            fonts,
+        }
     }
 
     pub(in crate::platform) fn run(
         self,
         init_fn: impl FnOnce(&mut AppContext, LocalBoxFuture<'static, crate::App>) + 'static,
     ) -> TerminationResult {
-        let App { callbacks, assets } = self;
+        let App {
+            callbacks,
+            assets,
+            fonts,
+        } = self;
 
         let (sender, receiver) = mpsc::channel::<AppEvent>();
 
@@ -41,10 +45,7 @@ impl App {
 
         let platform_delegate = Box::new(AppDelegate::new(sender.clone()));
         let window_manager = Box::new(WindowManager::new(sender.clone()));
-        // Reuse the testing FontDB implementation, as no font features are needed in headless mode.
-        let font_db: Box<dyn platform::FontDB> = Box::new(TestFontDB::new());
-
-        let ui_app = crate::App::new(platform_delegate, window_manager, font_db, assets)
+        let ui_app = crate::App::new(platform_delegate, window_manager, fonts, assets)
             .expect("should not fail to construct application");
 
         let mut callbacks =

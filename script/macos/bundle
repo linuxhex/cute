@@ -128,7 +128,11 @@ PANEL_BIN="panel"
 BUNDLE_ID="dev.panel.Panel"
 PANEL_APP_NAME="Panel"
 PANEL_SCHEME_NAME="panel"
-FEATURES="release_bundle,extern_plist,gui"
+# task_handoff: 群任务转办（邀约/接单/完成回执走文件载体 + 本机回执通道）。
+# 打开前所有写入方都走同一把 .task-writers.lock，旧任务档无派工标记也可正常读写。
+# gui_drive 让发布形态的二进制可被沙箱驱动验收；不带它时自动化断言只能跑 debug 件，
+# 被测产物和用户实际用的包不是同一个。
+FEATURES="release_bundle,extern_plist,gui,task_handoff,gui_drive"
 
 if [[ $DEBUG = true ]]; then
   CARGO_PROFILE="dev"
@@ -355,7 +359,19 @@ function create_panel_dmg() {
     echo "Warning: create-dmg failed (likely Finder automation permission); retrying without Finder prettifying." >&2
     rm -f "$DMG_DIR/$DMG_NAME"
     args+=(--skip-jenkins)
-    create-dmg "${args[@]}"
+    if create-dmg "${args[@]}"; then
+      return
+    fi
+    # 两次都失败（实测：create-dmg 的 rw 中间镜像会在 /Volumes 上撑爆空间）：
+    # 退回 hdiutil 直接打包，内容仍是 .app + Applications 链接，只是没有美化。
+    echo "Warning: create-dmg unavailable; falling back to hdiutil (no Finder prettifying)." >&2
+    rm -f "$DMG_DIR/$DMG_NAME"
+    local staging
+    staging=$(mktemp -d /tmp/panel-dmg-staging.XXXXXX)
+    ditto "$source_folder/$PANEL_APP_NAME.app" "$staging/$PANEL_APP_NAME.app"
+    ln -s /Applications "$staging/Applications"
+    hdiutil create -quiet -volname Panel -srcfolder "$staging" -format UDZO "$DMG_DIR/$DMG_NAME"
+    rm -rf "$staging"
   fi
 }
 

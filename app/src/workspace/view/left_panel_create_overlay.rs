@@ -8,11 +8,10 @@ use crate::appearance::Appearance;
 
 /// ＋ 新建弹层的全窗宿主视图。
 ///
-/// 面板自身宽度容不下 520px 卡片，故把「遮罩 + 居中卡片」基座的渲染责任交给 Workspace 根 Stack
+/// 面板自身宽度容不下 520px 卡片，故把「遮罩 + 居中卡片」基座挂进 Workspace 根 Stack
 /// （存量全窗模态同款）。本视图不缓存任何 element（`Box<dyn Element>` 非 Clone/Send，无法存字段），
-/// 每次由 Workspace 在 render 时通过 `build_base` 重建；卡片内部的字段编辑器是独立 `ChildView`，
-/// 随各自视图重绘刷新。表单状态（kind/颜色/成员勾选）的真源始终在 LeftPanelView，这里只借它的
-/// 只读构造器产出基座。
+/// 每次 `render` 时向面板借只读构造器重建；卡片内部的字段编辑器是独立 `ChildView`，
+/// 随各自视图重绘刷新。表单状态（kind/颜色/成员勾选）的真源始终在 LeftPanelView。
 pub(crate) struct LeftPanelCreateOverlay {
     panel_view: ViewHandle<LeftPanelView>,
 }
@@ -20,13 +19,6 @@ pub(crate) struct LeftPanelCreateOverlay {
 impl LeftPanelCreateOverlay {
     pub fn new(panel_view: ViewHandle<LeftPanelView>) -> Self {
         Self { panel_view }
-    }
-
-    /// 由 Workspace 根 Stack 调用：按当前表单状态重建全窗遮罩基座。
-    pub fn build_base(&self, app: &AppContext) -> Box<dyn Element> {
-        let appearance = Appearance::as_ref(app);
-        self.panel_view
-            .read(app, |lp, _app| lp.build_create_overlay(appearance))
     }
 }
 
@@ -39,8 +31,15 @@ impl View for LeftPanelCreateOverlay {
         "LeftPanelCreateOverlay"
     }
 
-    fn render(&self, _app: &AppContext) -> Box<dyn Element> {
-        panelui::elements::Empty::new().finish()
+    fn render(&self, app: &AppContext) -> Box<dyn Element> {
+        // 基座必须由**本视图**渲染：元素回调里的 dispatch 沿「元素所属 view → 祖先」路由，
+        // 若由 Workspace 在 render 时内联 `build_base`，scrim 的 `CancelCreate` 就会以
+        // Workspace 为叶子（其 Action 是 WorkspaceAction），任何 handler 都接不住——
+        // 这正是 e2e.md 记的「点遮罩关不掉弹层」。挂进本视图树后 dispatch 命中下面的
+        // `TypedActionView`，再转投回面板。
+        let appearance = Appearance::as_ref(app);
+        self.panel_view
+            .read(app, |lp, app| lp.build_create_overlay(appearance, app))
     }
 
     /// 打开弹层即把焦点抢回本 overlay：子编辑器（角色名等）在构建时尚未聚焦，

@@ -419,14 +419,16 @@ fn setup_database(database_path: &Path) -> Result<SqliteConnection> {
         safe: ("Connecting to SQLite database"),
         full: ("Connecting to SQLite database at {db_url}")
     );
-    // 历史迁移文件里的列名已随品牌重命名改掉，但 Diesel 以迁移目录的时间戳前缀作为版本号：
-    // 旧库中这些迁移早已记录为“已执行”，不会重跑，列名仍是旧名，后续查询会因缺列直接报错。
-    // 因此这里在跑增量迁移之前，把旧列名原地对齐到当前列名（新库上这些表/列不存在，自动跳过）。
+    // Normalize existing databases before any pending migrations run.
     align_renamed_columns(&mut conn)?;
 
     conn.run_pending_migrations(persistence::MIGRATIONS)
         .map_err(|e| anyhow!(e))
         .context("Failed to perform migrations")?;
+
+    // The historical migrations also create legacy columns in a fresh database.
+    // Normalize them before the first query; the alignment is idempotent.
+    align_renamed_columns(&mut conn)?;
 
     // 迁移完成后再做数据滚动清理，避免旧库里缺少新列时误删。
     prune_stale_blocks(&mut conn)?;

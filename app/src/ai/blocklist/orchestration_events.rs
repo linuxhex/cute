@@ -18,6 +18,9 @@ use crate::ai::agent::{
 use crate::ai::agent_group;
 use regex;
 
+#[cfg(feature = "task_handoff")]
+pub(crate) mod task_handoff;
+
 const MAX_RETRY_ATTEMPTS: i32 = 3;
 const MAX_PENDING_LIFECYCLE_EVENTS_PER_TARGET: usize = 200;
 
@@ -101,6 +104,8 @@ pub enum OrchestrationEventServiceEvent {
     /// Signals that a conversation may have pending orchestration events
     /// ready to drain.
     EventsReady { conversation_id: AIConversationId },
+    #[cfg(feature = "task_handoff")]
+    TaskOffersChanged,
 }
 
 /// Synchronous state manager for orchestration event queuing, delivery
@@ -113,12 +118,18 @@ pub struct OrchestrationEventService {
     lifecycle_subscription_routes: HashMap<AIConversationId, Vec<LifecycleSubscriptionRoute>>,
     conversation_statuses: HashMap<AIConversationId, ConversationStatus>,
     handoff_proposals: Vec<HandoffProposal>,
+    #[cfg(feature = "task_handoff")]
+    task_offers: HashMap<panel_agent_group::TaskId, task_handoff::TaskOffer>,
+    #[cfg(all(feature = "task_handoff", not(target_family = "wasm")))]
+    finish_channels: HashMap<AIConversationId, (Uuid, futures::future::AbortHandle)>,
 }
 
 /// U5：一条待用户确认的群内交接。内存单例、进程生命周期——与座位角色绑定表同口径
 /// （不持久化：跨重启的「幽灵提议」没有可投递的目标会话，落盘只会造出第二处真相）。
 #[derive(Clone, Debug, PartialEq)]
 pub struct HandoffProposal {
+    #[cfg(feature = "task_handoff")]
+    pub proposal_id: Uuid,
     pub source_conversation_id: AIConversationId,
     pub target_token: String,
     /// 源会话所属群的 display_name（提议卡展示用；消费侧按成员表反查 group id）。
@@ -143,6 +154,10 @@ impl OrchestrationEventService {
             lifecycle_subscription_routes: HashMap::new(),
             conversation_statuses: HashMap::new(),
             handoff_proposals: Vec::new(),
+            #[cfg(feature = "task_handoff")]
+            task_offers: HashMap::new(),
+            #[cfg(all(feature = "task_handoff", not(target_family = "wasm")))]
+            finish_channels: HashMap::new(),
         }
     }
 
@@ -354,6 +369,10 @@ impl OrchestrationEventService {
                 ..
             } => {
                 let is_restored = matches!(update, ConversationStatusUpdate::Restored);
+                #[cfg(feature = "task_handoff")]
+                if is_restored {
+                    self.retire_task_offers(*conversation_id);
+                }
                 self.on_conversation_status_updated(*conversation_id, is_restored, ctx)
             }
             BlocklistAIHistoryEvent::UpdatedStreamingExchange {
@@ -370,6 +389,8 @@ impl OrchestrationEventService {
             } => {
                 for conversation_id in conversation_ids {
                     self.sync_conversation_status(*conversation_id, ctx);
+                    #[cfg(feature = "task_handoff")]
+                    self.retire_task_offers(*conversation_id);
                     self.restore_v1_lifecycle_subscription(*conversation_id, ctx);
                 }
             }
@@ -379,6 +400,8 @@ impl OrchestrationEventService {
             | BlocklistAIHistoryEvent::DeletedConversation {
                 conversation_id, ..
             } => {
+                #[cfg(feature = "task_handoff")]
+                self.retire_task_offers(*conversation_id);
                 self.pending_events.remove(conversation_id);
                 self.awaiting_server_echo_events.remove(conversation_id);
                 self.lifecycle_subscription_routes.remove(conversation_id);
@@ -613,6 +636,8 @@ impl OrchestrationEventService {
             return;
         }
         self.handoff_proposals.push(HandoffProposal {
+            #[cfg(feature = "task_handoff")]
+            proposal_id: Uuid::new_v4(),
             source_conversation_id,
             target_token,
             group_name,
@@ -633,6 +658,30 @@ impl OrchestrationEventService {
             .get(conversation_id)
             .map(Vec::len)
             .unwrap_or(0)
+    }
+
+    /// Read the queued or delivered body without draining either message queue.
+    #[cfg(all(feature = "gui_drive", feature = "task_handoff"))]
+    pub(crate) fn probe_message_body(&self, target: AIConversationId, title: &str) -> Option<&str> {
+        self.pending_events
+            .get(&target)
+            .into_iter()
+            .flatten()
+            .chain(
+                self.awaiting_server_echo_events
+                    .get(&target)
+                    .into_iter()
+                    .flatten(),
+            )
+            .rev()
+            .find_map(|event| match &event.detail {
+                PendingEventDetail::Message {
+                    subject,
+                    message_body,
+                    ..
+                } if subject == title => Some(message_body.as_str()),
+                _ => None,
+            })
     }
 
     /// 驱动腿间隔离用：清空全部提议。业务消费口不走这里。
@@ -759,6 +808,8 @@ impl OrchestrationEventService {
                     group_name,
                     cleaned_body.clone(),
                 );
+                #[cfg(feature = "task_handoff")]
+                ctx.emit(OrchestrationEventServiceEvent::TaskOffersChanged);
                 return SendMessageResult::Proposed;
             }
         }
@@ -1037,6 +1088,12 @@ impl OrchestrationEventService {
             increment_attempt_and_partition_by_retry_limit(events, MAX_RETRY_ATTEMPTS);
 
         if !exhausted.is_empty() {
+            #[cfg(feature = "task_handoff")]
+            for event in &exhausted {
+                if let PendingEventDetail::Message { message_id, .. } = &event.detail {
+                    self.expire_undelivered_offer(conversation_id, message_id, ctx);
+                }
+            }
             log::warn!(
                 "Dropping {} orchestration events after exhausting retries",
                 exhausted.len()
@@ -1487,12 +1544,71 @@ fn strip_handoff_and_validate(
         );
     }
     let source_key = own_key.as_deref().or(roster_key.as_deref());
-    let source_group = source_key.and_then(|key| {
-        outcome
-            .groups
-            .iter()
-            .find(|g| g.members.iter().any(|m| m.agent_id.as_str() == key))
-    });
+    // 归属判据：**realpath 归一后的 cwd + 成员表**，对齐来源工程
+    // `runtime.ts:1013-1019 groupFor(agentId, cwd)`（判据是目录 + 成员，不是界面传来的群）。
+    // 会话目录优先取「最近一次交换带的 cwd」，拿不到再退回建档时的 `initial_working_directory`
+    // ——同 panel-bk `sessionCwd(id) ?? view.cwd`：群登记的是用户填的原始目录，
+    // 会话被挪进隔离工作树时要能回落到那一条。
+    //
+    // 为什么不能再 `.find()` 取第一个命中：一个 agent 同属两群时，只有读盘序第一个群
+    // 拿到路由权，第二个群的接力**永久失败**。这不是假想——实盘 `前端小组`(claude,qoder,trae)
+    // 与 `单人组`(qoder) 共含 `qoder`，且两者 cwd 分别是 `…/Study/Panel` 与 `…/Study/panel`，
+    // APFS 大小写不敏感 → 同一 inode。realpath 归一后它们**是同一个目录**，
+    // 于是这里得到一个必须显式处理的歧义，而不是一个凭运气的答案。
+    let source_cwd = history_model
+        .conversation(source_conversation_id)
+        .and_then(|conversation| {
+            conversation
+                .current_working_directory()
+                .or_else(|| conversation.initial_working_directory())
+        });
+    let mut source_group = None;
+    let mut ambiguous = false;
+    if let Some(key) = source_key {
+        match panel_agent_group::contract::group_for(
+            outcome.groups.iter(),
+            key,
+            source_cwd.as_deref(),
+        ) {
+            panel_agent_group::contract::GroupMatch::Found(group) => source_group = Some(group),
+            panel_agent_group::contract::GroupMatch::Ambiguous(candidates) => {
+                ambiguous = true;
+                let count = candidates.len();
+                let names: Vec<&str> = candidates.iter().map(|g| g.display_name.as_str()).collect();
+                let dirs: Vec<&str> = candidates.iter().map(|g| g.cwd.as_str()).collect();
+                log::error!(
+                    "HANDOFF aborted: agent '{key}' resolves to {count} groups at the same working \
+                     directory — {names:?} (registered cwd {dirs:?}). Ownership by membership is \
+                     ambiguous and picking the first one silently is exactly the bug this gate \
+                     used to have; give these groups different cwd values before relaying.\n\
+                     拒绝路由：一个 agent 同时属于多个群且这些群的 cwd 指向同一目录，\
+                     归属判据无法唯一确定，因此本次不剥离标记、不交接；请给这些群配不同的 \
+                     工作目录（角色群 → 编辑群 → 工作目录）。"
+                );
+            }
+            panel_agent_group::contract::GroupMatch::None => {}
+        }
+    }
+    // 歧义时**既不剥离标记也不路由**：走下面 `source_group.is_none()` 那条路等于
+    // 让同群闸被旁挂，所以这里直接返回，把决定权交回给用户（R-3）。
+    if ambiguous {
+        return (message_body.to_string(), None);
+    }
+    // app 是 edition 2021，let 链在这里不可用，用 `Option::zip` 取两个 Some。
+    if let Some((group, cwd)) = source_group.zip(source_cwd.as_deref()) {
+        if !group.owns_cwd(cwd) {
+            // 退回成员表判定这件事必须可见：群的 cwd 对不上会话目录，
+            // 说明群档写的是另一条路径（或会话被挪进了隔离工作树）。
+            log::warn!(
+                "HANDOFF: group '{}' is the only membership match for agent '{:?}' but its \
+                 registered cwd {:?} does not match the conversation cwd {cwd:?}; routed by \
+                 membership only — check the group's cwd if this relay was not intended.",
+                group.display_name,
+                source_key,
+                group.cwd
+            );
+        }
+    }
     if let Some(group) = source_group {
         let same_group = group
             .members

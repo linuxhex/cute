@@ -177,6 +177,10 @@ fn finish_task(
     args: FinishTaskArgs,
     output_format: OutputFormat,
 ) -> Result<()> {
+    anyhow::ensure!(
+        args.dispatch_id.is_none(),
+        "Local dispatch requires a host-issued finish channel"
+    );
     runner.update(ctx, |_, ctx| {
         let client = ServerApiProvider::as_ref(ctx).get_harness_support_client();
 

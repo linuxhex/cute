@@ -36,7 +36,7 @@ use crate::tab::{NewSessionMenuItem, SelectedTabColor};
 use crate::tab_configs::TabConfig;
 use crate::terminal::available_shells::AvailableShell;
 use crate::terminal::view::inline_banner::ZeroStatePromptSuggestionType;
-use crate::themes::theme::AnsiColorIdentifier;
+use crate::themes::theme::{AnsiColorIdentifier, ThemeKind};
 use crate::themes::theme_chooser::ThemeChooserMode;
 use crate::workflows::{WorkflowSelectionSource, WorkflowSource, WorkflowType};
 use crate::workspace::tab_group::TabGroupId;
@@ -219,6 +219,8 @@ pub enum WorkspaceAction {
     /// 一键明↔暗切主题（右上按钮）。落点与语义见 `Workspace::theme_toggle_target`：
     /// 跟随系统开时翻 selected_system_themes 对应侧，关时写 theme_kind。
     ToggleThemeLightDark,
+    ShowThemeMenu,
+    SetThemeAppearance(Option<ThemeKind>),
     IncreaseFontSize,
     DecreaseFontSize,
     ResetFontSize,
@@ -352,8 +354,10 @@ pub enum WorkspaceAction {
     ShowLeftPanelAddMenu {
         position: Vector2F,
     },
-    /// ＋ 菜单里点「新建角色」→ 转发回左栏走两步流程。
+    /// ＋ 菜单里点「新建角色」→ 转发回左栏直接开角色表单（角色不依赖先有 agent）。
     LeftPanelCreateRole,
+    /// ＋ 菜单里点「为已有角色开工」→ 转发回左栏进「选角色」屏。
+    LeftPanelSeatRole,
     /// ＋ 菜单里点「新建群」→ 转发回左栏直接开群表单。
     LeftPanelCreateGroup,
     /// 名单行右键菜单里点「删除群」→ 转发回左栏走真实删档链。
@@ -808,6 +812,8 @@ impl WorkspaceAction {
             | ShowThemeChooser(_)
             | ShowThemeChooserForActiveTheme
             | ToggleThemeLightDark
+            | ShowThemeMenu
+            | SetThemeAppearance(_)
             | IncreaseFontSize
             | DecreaseFontSize
             | ResetFontSize
@@ -892,6 +898,7 @@ impl WorkspaceAction {
             | ShowHeaderToolbarContextMenu { .. }
             | ShowLeftPanelAddMenu { .. }
             | LeftPanelCreateRole
+            | LeftPanelSeatRole
             | LeftPanelCreateGroup
             | LeftPanelDeleteGroup(..)
             | LeftPanelRenameRow(..)

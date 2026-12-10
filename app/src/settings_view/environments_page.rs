@@ -1807,7 +1807,10 @@ impl SettingsPageMeta for EnvironmentsPageView {
     }
 
     fn should_render(&self, _ctx: &AppContext) -> bool {
-        false
+        // 此前恒为 `false`：页面本体是活的（同一视图已作为
+        // `EnvironmentManagementPane` 在终端页脚可达），但设置里永远不渲染，
+        // 于是 `panel://settings/environments` 两条 URI 路由点开是空白。
+        true
     }
 
     fn update_filter(&mut self, query: &str, ctx: &mut ViewContext<Self>) -> MatchData {

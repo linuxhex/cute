@@ -174,12 +174,13 @@ pub(crate) fn dispatch_delete(task_id: &TaskId) -> Result<usize, DispatchError> 
             continue;
         };
         if task.id == *task_id {
-            match std::fs::remove_file(&path) {
+            match panel_agent_group::tasks_file::delete_unbound(&path, task_id) {
                 Ok(()) => removed += 1,
                 Err(e) => {
                     return Err(DispatchError::Carrier(format!(
-                        "删除任务档失败 {}：{e}",
-                        path.display()
+                        "删除任务档失败 {}：{}",
+                        path.display(),
+                        e.reason
                     )));
                 }
             }
@@ -199,22 +200,13 @@ pub(crate) fn dispatch_set_status(
 ) -> Result<(), DispatchError> {
     let dir = tasks_dir();
     let path = find_task_path(&dir, task_id).ok_or(DispatchError::UnknownTask)?;
-    let text = std::fs::read_to_string(&path)
-        .map_err(|e| DispatchError::Carrier(format!("读取失败：{e}")))?;
-    let mut task = panel_agent_group::tasks_file::parse_task_file(&path, &text)
+    let reviewed = panel_agent_group::tasks_file::dispatch::read(&path)
         .map_err(|e| DispatchError::Carrier(e.reason))?;
-    task.set_status(status);
-    panel_agent_group::tasks_file::write_task_file(&dir, &task)
-        .map_err(|e| DispatchError::Carrier(e.reason))?;
-    // 写后自证：新档必须能按同一 id 解析回来且状态一致。
-    let written = std::fs::read_to_string(&path)
-        .ok()
-        .and_then(|t| panel_agent_group::tasks_file::parse_task_file(&path, &t).ok());
-    match written {
-        Some(t) if t.status == status && t.id == task.id => Ok(()),
-        Some(_) => Err(DispatchError::Carrier("回读状态与写入不一致".to_owned())),
-        None => Err(DispatchError::Carrier("回读任务档解析失败".to_owned())),
+    if &reviewed.task.id != task_id {
+        return Err(DispatchError::UnknownTask);
     }
+    panel_agent_group::tasks_file::dispatch::set_manual_status(&path, &reviewed, status)
+        .map_err(|e| DispatchError::Carrier(e.reason))
 }
 
 fn find_task_path(dir: &Path, task_id: &TaskId) -> Option<PathBuf> {
@@ -244,19 +236,8 @@ pub(crate) fn dispatch_add_dependency(
     blocker: &TaskId,
 ) -> Result<(), DispatchError> {
     let dir = tasks_dir();
-    let outcome = panel_agent_group::tasks_file::load_tasks_dir(&dir);
-    let mut board = outcome.board;
-    board
-        .add_dependency(blocked, blocker)
-        .map_err(|e| DispatchError::Carrier(e.to_string()))?;
-    for id in [blocked, blocker] {
-        let task = board
-            .get(id)
-            .ok_or_else(|| DispatchError::Carrier(format!("回读缺任务 {id}")))?
-            .clone();
-        panel_agent_group::tasks_file::write_task_file(&dir, &task)
-            .map_err(|e| DispatchError::Carrier(e.reason))?;
-    }
+    panel_agent_group::tasks_file::write_dependency_edge(&dir, blocked, blocker, true)
+        .map_err(|e| DispatchError::Carrier(e.reason))?;
     // 写后整表重读自证：边必须从载体里重新长出来，不靠内存态冒充。
     let after = panel_agent_group::tasks_file::load_tasks_dir(&dir).board;
     let ok = after
@@ -278,16 +259,8 @@ pub(crate) fn dispatch_remove_dependency(
     blocker: &TaskId,
 ) -> Result<(), DispatchError> {
     let dir = tasks_dir();
-    let outcome = panel_agent_group::tasks_file::load_tasks_dir(&dir);
-    let mut board = outcome.board;
-    board.remove_dependency(blocked, blocker);
-    for id in [blocked, blocker] {
-        let Some(task) = board.get(id).cloned() else {
-            continue;
-        };
-        panel_agent_group::tasks_file::write_task_file(&dir, &task)
-            .map_err(|e| DispatchError::Carrier(e.reason))?;
-    }
+    panel_agent_group::tasks_file::write_dependency_edge(&dir, blocked, blocker, false)
+        .map_err(|e| DispatchError::Carrier(e.reason))?;
     let after = panel_agent_group::tasks_file::load_tasks_dir(&dir).board;
     let gone = after
         .get(blocked)
@@ -300,47 +273,4 @@ pub(crate) fn dispatch_remove_dependency(
     } else {
         Err(DispatchError::Carrier("回读仍残留依赖边".to_owned()))
     }
-}
-
-// ---------------------------------------------------------------------------
-// U8：会话事件 → 任务档（派工链的**真生产者**，不是测试面）
-// ---------------------------------------------------------------------------
-
-/// 处理一次 CLI 会话状态变化。`from` = 只动处于该状态的任务（缺省 pending）：
-/// InProgress→进行中认 pending，Success→已完成认**进行中**——同一 agent 多工并行时，
-/// 「跑完」收口的是它正在干的那件，不是最早派出去的那件（首版恒认 pending，
-/// S15d 实测 w2 空即此坑）。认领键与 U4a/坐下链同法：assignee 的 agent 段与会话裸键一致才动。
-/// **无匹配即零写入**（R-1：没有上游声明的事实不进载体）；返回动作列表 = 确实写动了载体，
-/// 调用方据此失效缓存 + log。
-pub(crate) fn handle_session_event(
-    agent_key: &str,
-    status: panel_agent_group::TaskStatus,
-    from: Option<panel_agent_group::TaskStatus>,
-) -> Vec<String> {
-    let dir = tasks_dir();
-    let outcome = panel_agent_group::tasks_file::load_tasks_dir(&dir);
-    let wanted = from.unwrap_or(panel_agent_group::TaskStatus::Pending);
-    let mut actions = Vec::new();
-    for task in outcome.board.tasks.values() {
-        if task.status != wanted {
-            continue;
-        }
-        let Some(assignee) = task.assignee.as_ref() else {
-            continue;
-        };
-        // assignee 形态 "agent" 或 "agent::角色"；带 :: 时按段比对，宁可漏更新不可错改别人的工。
-        let owner = assignee.as_str().split("::").next().unwrap_or("");
-        if owner != agent_key {
-            continue;
-        }
-        let mut next = task.clone();
-        next.set_status(status);
-        match panel_agent_group::tasks_file::write_task_file(&dir, &next) {
-            Ok(_) => actions.push(format!("{} -> {:?}", task.id.as_str(), status)),
-            Err(e) => {
-                log::warn!("派工状态落盘失败 {}：{}", task.id.as_str(), e.reason);
-            }
-        }
-    }
-    actions
 }
